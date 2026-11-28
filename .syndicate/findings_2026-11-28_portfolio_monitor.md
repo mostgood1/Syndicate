@@ -162,3 +162,96 @@ probability is made: the cell calibration and the shrink w* that the daily optim
 stake scale. An additive haircut (EV - c, dropping bets under c) would change relative stakes, but it is an EV floor by
 another name. The live EV floor, which CHANGE P set to 0%, has its own 7-day reading on 12-01, so it is not proposed
 here. Nothing live changed.
+
+## Where the 30-day totals loss sits, by sport and pregame vs in-play -- HYPOTHESIS WRITTEN BEFORE COMPUTING (1:34 PM CST)
+
+Asked by the user 11-28 ("Yes, break it down"). Read-only. The 11-26 daily summary had totals at -13.63% [-25.4, -1.83]
+(354 bets / 278 games; won 43.8% vs 49.3% breakeven), beyond noise every day since 11-17. Nobody had split it.
+
+- **Data:** one fresh GET of /api/portfolio/live, bets built by `live_book_edge_readout.bets_from_orders` (the page's own
+  predicate). Window 10-29..11-27 by selected_date (the page's 30 d tile on 11-28). Market `totals`; `totals_alt` is
+  reported as its own line, not pooled. Dollar ROI with the event-clustered SE (`summarize`).
+- **In-play** = submitted_at >= commence_time. The cross-tab against `sizing_basis` (`inplay_order_dollars` vs
+  `model_edge`) is printed so the definition can be checked.
+- **H1 (sport):** the loss is a college problem. NCAAB + NCAAF together carry >= 60% of the totals P&L loss, and NCAAB
+  pregame (lane `ncaab-total-overprojection`, #816) and NCAAF in-play (lane `ncaaf-live-total-dispersion`, #835) are the
+  two largest losing cells.
+- **H2 (phase):** in-play totals lose more per dollar than pregame totals.
+- **Falsification:** H1 is false if NCAAB + NCAAF carry < 60% of the loss, or if any other sport's totals have a 95%
+  range that excludes 0 on their own. H2 is false if the in-play ROI is >= the pregame ROI.
+- **What each cell gets:** bets / games, ROI [95%], won vs breakeven, share of the totals loss, and fee-net same-book CLV
+  where a close exists. Negative CLV says we paid bad prices; flat or positive CLV with a loss points at the outcome
+  model instead. A cell carrying >= 15% of the loss is handed to its owning lane, or named as unowned. Counts and
+  percentages only.
+
+### RESULT (1:37 PM CST): H1 FALSE, H2 FALSE. The loss leans on NCAAF in both phases, and pregame loses more than in-play. It is thin: without its worst 5 games the family is back inside noise.
+
+Ledger read 19:35:06Z (1:35 PM CST), window 10-29..11-27. Scripts (local, not committed):
+`C:\tmp\pfmon\totals\totals_split.py` and `totals_drill.py`.
+
+**Family.** totals: **342 bets / 268 games, -16.00% [-28.1, -3.9]**; won 43.6% vs 49.4% breakeven (excess -20.0).
+Same-book net CLV -2.05 pp (se 0.28, 149 bets / 118 games). The whole book is -9.60% [-15.3, -3.9] on 1,560 / 708.
+totals_alt (NBA pregame only) is -15.88% [-35.4, +3.6] on 190 / 103, which is noise.
+
+| cell (totals) | bets / games | ROI [95%] | won vs be | share of the loss | stake share | same-book net CLV |
+|---|---|---|---|---|---|---|
+| NCAAF pregame | 45 / 34 | **-43.3% [-83.3, -3.3]** | 42.2 vs 49.7 | 24.7% | 9.1% | +0.45 pp (25 bets) |
+| NCAAF in-play | 22 / 22 | -26.3% [-61.1, +8.6] | 27.3 vs 47.0 | 18.9% | 11.5% | none (in-play) |
+| NBA in-play | 69 / 69 | -4.9% [-25.5, +15.7] | 49.3 vs 45.5 | 11.1% | 36.1% | none |
+| NFL in-play | 26 / 25 | -12.7% [-51.5, +26.1] | 30.8 vs 46.1 | 10.4% | 13.1% | none |
+| NCAAB pregame | 103 / 72 | -10.1% [-34.4, +14.2] | 42.7 vs 49.8 | 8.7% | 13.8% | -2.65 pp (88) |
+| NBA pregame | 6 / 6 | -87.0% | 16.7 vs 50.1 | 8.6% | 1.6% | none |
+| soccer pregame | 39 / 31 | -11.0% [-51.1, +29.1] | 56.4 vs 58.1 | 6.7% | 9.8% | -2.38 pp (35) |
+| WNBA pregame | 1 / 1 | (one bet) | | 6.6% | 1.1% | |
+| NFL pregame | 31 / 22 | -17.4% [-71.7, +37.0] | 48.4 vs 49.6 | 4.4% | 4.0% | none |
+
+- **H1 is false by its own rule.** NCAAB + NCAAF carry 52.3% of the loss, not the 60% the rule asked for. The two
+  largest cells are NCAAF pregame and NCAAF in-play. NCAAB pregame is fifth, at 8.7%. NCAAF alone is
+  **-33.8% [-57.1, -10.4]** on 67 / 52: 43.6% of the loss on 20.7% of the stake. No other sport's totals exclude 0.
+  (WNBA is a single bet, so its interval is degenerate.) There were no NCAAB in-play totals in the window.
+- **H2 is false.** Pregame is **-24.3% [-42.8, -5.7]** on 225 / 166, against in-play's -10.7% [-26.9, +5.6] on 117 /
+  116. Pregame loses more per dollar. In-play is 60.7% of the stake.
+- **The loss rests on a handful of games.**
+  - With the worst 3 games out (25% of the loss), totals are -12.5% [-24.5, -0.5].
+  - With the worst 5 out (39%), they are -10.4% [-22.4, +1.5]; with the worst 10 out (67%), -6.0% [-18.1, +6.0].
+  - NCAAF pregame is the extreme case. Three games carry 85% of its net loss (the largest is 12.1% of the cell's
+    stake). Without those three it is -10.3% [-56.4, +35.8].
+  - NCAAF in-play is spread more evenly: its worst 3 games carry 56%.
+- **Price: we bought at the close, and the fee is the whole negative CLV.** These are pregame same-book closes, split by
+  venue and execution style:
+  - Kalshi taker: 67 of 94 bets have a close. Gross +0.28 pp (se 0.38), fee 1.72 pp, net -1.44.
+  - Kalshi maker pilot: 7 of 7 have a close. Gross -2.43 pp (se 2.54), net -2.74.
+  - Polymarket: 75 of 124 have a close. Gross -0.09 pp (se 0.29), fee 2.44 pp, net -2.53.
+  - So the totals did not buy bad prices. They bought prices the close confirmed, and the fees put them 1.4-2.5 pp
+    behind. Any edge would have had to come from the model beating the close, and on totals it did not.
+  - **None of the 117 in-play totals has a closing mark**, so in-play CLV cannot be read at all.
+- **Venue.** Polymarket totals are **-38.8% [-63.2, -14.3]** on 124 / 113: 49.6% of the loss on 20.5% of the stake.
+  Without their worst 3 games they are -26.3% [-52.6, +0.1]. Kalshi totals are -10.2% [-23.6, +3.3] on 218 / 207.
+- **Post hoc, a lead and not a verdict:** overs are -20.3% [-36.7, -3.8] (190 / 154, 70% of the loss); unders are
+  -10.7% [-30.2, +8.9] (152 / 126). The over lean appears in four places, while NCAAF pregame and NFL in-play lean the
+  other way:
+
+  | where | overs | unders |
+  |---|---|---|
+  | NBA in-play | -14.7% | +5.1% |
+  | NCAAB pregame | -16.6% | -0.2% |
+  | soccer pregame | -24.8% | +30.3% |
+  | NBA totals_alt | -24.4% | -5.1% |
+
+  Not pre-registered. It needs its own test before anything acts on it.
+
+**Hand-offs (the rule: a cell with >= 15% of the loss).**
+- **NCAAF in-play (18.9%, noise)** goes to lane `ncaaf-live-total-dispersion`. Its #835 fix (the over-confident live
+  final-total distribution) is queued for 12-08 with #852/#859. This cell is that load's pre-load baseline: 22 / 22,
+  -26.3% [-61.1, +8.6], won 27.3% against a 47.0% breakeven, and no close to read CLV against.
+- **NCAAF pregame (24.7%, beyond noise on 3 games)** has no owning lane at the totals level. The nearest is
+  `football-scenario-calibration` (the smartsim2 pregame engine, NFL+NCAAF). Its 3-game concentration and +0.45 pp CLV
+  say this is not yet a systematic signal, so it is named, not handed off.
+- **Polymarket (49.6%)** is a venue cut. Its gross CLV is about 0, so it is not a fill-price problem, and the
+  stale-cancel lane does not own it.
+
+**Reading.** The totals loss is broad and thin. No sport-and-phase cell stays beyond noise once its 3 worst games are
+dropped. What does hold is the price picture: pregame totals buy at the close on both venues and pay 1.7-2.4 pp of fees
+on top. With no price edge, the result depends on the model beating the close, and on totals it has not. That is the
+same probability problem the 11-26 EV 2-5 finding reached. Its lever is the cell calibration and the optimizer's w*
+(lanes `cell-calibration-847*`, loading 12-08), not a totals-specific pause. Per-line rules stand. Nothing live changed.
