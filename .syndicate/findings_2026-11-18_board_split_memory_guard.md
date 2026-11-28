@@ -1415,3 +1415,66 @@ some other reason.
 - Reader: `C:\tmp\w1208_headrule\parent_trend.py <pid>`, read-only. Run it on the fleet with
   `wsl -- nice -n 19 python3 /mnt/c/tmp/w1208_headrule/parent_trend.py 469`. Its boot time is hard-coded for pid
   469.
+
+## 29. What the held parent costs the board child (read 2026-11-28 ~19:35Z = 1:35 PM CST, read-only, nice 19)
+
+**This corrects §28's second watch line.** On the fleet, `container_memory_headroom_mb` is not the VM's memory and not
+page cache. It is the refresh-worker's DECLARED ceiling (7,936 MB, `SYNDICATE_LOCAL_MEMORY_LIMIT_MB`) minus the RSS of
+the role's process tree (`_local_process_tree_rss_bytes`, `memory_observability.py:115`). Nothing enforces that
+ceiling, but the board child's memory guard reads it. `container_memory_unreclaimable_mb` is None on the fleet, because
+there is no cgroup.
+
+- **The lows on 11-28:**
+  - 58 MB at 16:43:49Z (10:43 AM CST). The tree was 7,878 MB: board child 5,275 MB, parent 469 at 2,266 MB.
+  - 282 MB at 16:44:13Z, and 464 MB at 18:51:08Z.
+- **The VM at 19:37Z:** MemAvailable 3,876 MB of 15,746 MB; 1,386 MB of the 4,096 MB swap in use.
+- **The VM's one OOM kill since it booted (11-26 17:18Z):**
+  - About 09:13Z 11-28 (3:13 AM CST). dmesg time is off by minutes.
+  - The victim was a python process at 7,657 MB anon RSS, `oom_score_adj` 1000.
+  - Only the CI suite runs at 1000 (`local_production.py` `CI_SUITE_OOM_SCORE_ADJ`, §15). Its janitor logged at
+    09:06:03Z.
+  - No role was killed: 469 is still up. The guard did its job. The runaway chunk is a lead.
+
+**The tree split**, per 6-hour bucket from 469's boot (11-26 17:12Z). Columns:
+
+- `tree`: the role tree's RSS (`container_memory_mb`).
+- `rest`: tree minus parent. Mostly the board child, plus job children.
+- `recycles`: `RECYCLE_EXIT reason=heavy_build_refused` lines. This is `worker_recycle`'s exit and not the parent's,
+  because 469 is still up.
+- `builds`: `BOARD_BUILD_TIMING` lines.
+
+| hours | samples | tree p50 | tree p90 | tree max | parent p50 | rest p50 | recycles | builds | `MEMORY_GUARD_ABORT` |
+|---|---|---|---|---|---|---|---|---|---|
+| 0-6 | 1,472 | 5,233 | 5,465 | 6,121 | 1,096 | 4,150 | 0 | 64 | 0 |
+| 6-12 | 1,548 | 5,522 | 5,796 | 6,352 | 1,181 | 4,357 | 0 | 68 | 2 |
+| 12-18 | 1,658 | 5,415 | 5,880 | 6,417 | 1,297 | 4,115 | 0 | 75 | 1 |
+| 18-24 | 1,621 | 5,643 | 6,081 | 6,672 | 1,550 | 4,184 | 2 | 71 | 7 |
+| 24-30 | 1,186 | 5,451 | 6,086 | 6,751 | 1,659 | 3,785 | 0 | 42 | 4 |
+| 30-36 | 1,042 | 5,666 | 6,385 | 7,153 | 2,166 | 3,639 | 6 | 30 | 28 |
+| 36-42 | 1,488 | 5,794 | 6,252 | 7,011 | 2,188 | 3,615 | 2 | 56 | 22 |
+| 42-48 | 1,394 | 5,788 | 6,359 | 7,878 | 2,189 | 3,620 | 7 | 45 | 47 |
+| 48-54 (partial) | 449 | 5,797 | 6,530 | 7,472 | 2,260 | 3,532 | 2 | 14 | 12 |
+
+- **The rest of the tree did not grow.** Its median fell from 4,150 to 3,532 MB.
+- **The parent grew** from 1,096 to 2,189-2,260 MB. The tree's p90 rose by about the same amount, from 5,465 to
+  6,250-6,530 MB.
+- **The aborts and recycles followed the parent:**
+  - Guard aborts went from 0-7 per 6 hours to 12-47 once the parent passed about 2,100 MB (hours 30 onward).
+  - `heavy_build_refused` recycles per day, from every rotation (oldest line 11-22 12:31Z): 11-22: 1, 11-23: 1,
+    11-24: 3, 11-25: 0, 11-26: 0, 11-27: 2, **11-28: 17** (01:09Z-18:27Z). Their `consecutive_refusals` sum to 76.
+- **Completed board builds** went from 64-75 per 6 hours on day one to 30-56 since.
+  - This is not a controlled comparison: the build count also moves with the slate.
+  - But the same clock hours one day apart (hours 0-6 against 24-30) still fell, from 64 to 42.
+- **So J's hold costs more than the parent's own memory.** It takes about 1.1 GB of the declared ceiling the board
+  child builds in.
+- **Item B, the host overdraft at 1,024 MB,** is the switch that lets the child build past the declared ceiling when
+  the VM has room. It is queued for 12-08.
+- **Before 12-08, the only lever is a refresh-worker restart, and that is a code load.**
+  - The fleet checkout is at `3f50a330d`, 223 commits past 469's boot SHA `e37a9697f`.
+  - At least 40 role-code `.py` files changed, among them `execution_exits.py`, `cell_calibration.py`,
+    `optimizer_overlay.py`, `daily_optimizer.py` and `board_build_process.py`.
+  - A restart needs a betting-change classification first. A `yes` outside a window needs `--outside-window` and the
+    user's decision.
+- **Leads not chased:**
+  - live-odds-worker pid 1997705 booted about 18:12:33Z (from ps elapsed time); I saw no deploys.md entry for it.
+  - Which CI chunk reached 7.7 GB at about 09:13Z.
