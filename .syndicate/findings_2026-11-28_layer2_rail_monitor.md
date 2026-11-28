@@ -135,3 +135,21 @@ The user's answers to the two follow-up questions (~10:20 AM CST, session d58574
 
 **Board, R2 (`board_slow`, max 706 s):** the same refresh-worker parent (pid 469, up since the 11-26 11:10 AM reboot).
 At 20:05Z the board child was 4,124 MB. P2's known cause (the #850 note); lane `board-split-memory-guard`.
+
+## R11 overlay gaps over 360 s (2:13 PM CST 11-28; the fleet-watcher's flag)
+
+Read-only (`C:\tmp\railmon\overlay_gaps_1128.sh`, output `overlay_gaps_1128.txt`):
+
+- **NCAAF:** 460 s with no overlay write, 19:34:23Z -> 19:42:03Z (cards 144 -> 131).
+- **Soccer:** 430 s, 19:36:02Z -> 19:43:12Z (1 card). Then 412 s, 19:43:12Z -> 19:50:04Z (R12 will count it).
+- **Cause: the book-grid tick's build cost and its slow-sport schedule (#790).**
+  - The 19:36:17Z round built NCAAF in 58.3 s and soccer in 63.2 s (NCAAB 30.3 s).
+  - The next round deferred both as slow sports (`deferred_slow`, 19:39:53Z).
+  - The loop between ran NCAAB price-on-pull passes of 14-43 s each (NCAAB 5-7 s per build on 11-27's evening).
+  - It is a Saturday slate of 65 live games.
+- **Not the live-odds-worker's memory gate** (another role). No `MEMORY_GUARD`, `BOARD_PROCESS` recycle, rc 75 or
+  `POST_BUILD_CHECK` line inside either gap.
+- These are stalls by the 11-25 rule: cards were live before and after. A live row's quote aged past the 120 s
+  pricing ceiling, so it was withheld for those minutes rather than priced stale.
+- Whether the slow-sport schedule should run differently on a big live slate is the #790 owner's question. Not
+  changed here.
