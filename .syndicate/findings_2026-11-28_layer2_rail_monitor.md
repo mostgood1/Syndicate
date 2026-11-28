@@ -100,3 +100,38 @@ The user's answers to the two follow-up questions (~10:20 AM CST, session d58574
   dummy file; the key is ABSENT on all three roles.
 - Owed: a place in the 12-08 batch (lane `window-1208-batch`), the user's 12-07 LOAD YES, and the after-load reading
   (`C:\tmp\w1208_prior_live\kit_after_up_prior_live.sh <D>`).
+
+## Fleet-watcher flags answered (2:10 PM CST 11-28): soccer lens freezes, WNCAAB "orientation_reversed"
+
+**Soccer, R2 / R8 (`stale_snapshot:soccer`).** Read-only, 13:00-20:00Z (`C:\tmp\railmon\soccer_freeze_1128.sh`,
+`soccer_orders_1128.py`, output `soccer_freeze_1128.txt`):
+- The lens froze 7 times: 14:59-15:17Z, 15:17-15:39Z, **15:42-17:16Z (94 min)**, **17:16-18:13Z (57 min)**,
+  18:15-18:46Z, 19:06-19:31Z, 19:45-20:00Z. Fresh at 20:00Z.
+- The cause is the same memory gate as 11-27: 245 soccer `LIVE_LENS_TICK_DIAG ... reason=low_headroom` lines. At 20:01Z
+  live-odds-worker read 3,371 MB against its 3,072 MB cap (headroom -299 MB).
+- Rows priced on a lens over 600 s old: 36 builds, 1,265 rows summed (max 75 per build); fresh builds 48 / 935.
+- **Money: 0.** Soccer placed 8,371 orders in November, every one PAPER. Today 121 soccer orders, all paper; 20 in
+  play, 11 of them inside a frozen stretch.
+- So #865 `on` outside the window protects paper only. It is not a money risk reduction today. It stays the 12-08
+  shadow item (the user's call).
+
+**WNCAAB, R7-R8 (Boise State @ Missouri, North Dakota St @ McNeese, "orientation_reversed").**
+- Change G is armed: `SYNDICATE_COLLEGE_LIVE_JOIN_ORIENTATION=on` on all three roles. It works for WNCAAB:
+  `COLLEGE_ORIENTATION_JOIN sport=wncaab` joined Quinnipiac @ Wake Forest in 47 of 47 passes 16:00-20:00Z, 0 refused.
+- The two games never reached G. The WNCAAB re-sim refused them: `WNCAAB_LIVE_RESIM_TICK ... live=21 resimmed=3
+  refused=18 refusals={'no_margin_anchor': 18}` (20:05Z); at 18:3x-18:4xZ the snapshot had 17 games, 1 with a live
+  lane, 16 pregame-only.
+- **Why no anchor:** no pregame spread was captured. Of the 15 WNCAAB games tipping 11-28, 7 have NO pregame full-game
+  spread in any file (`wncaab_close_1128.py`). Their first capture came 1-2 min after tip: McNeese 17:00Z tip, 17:02Z;
+  Missouri 18:15Z, 18:17Z; Georgia Tech, Wake Forest, BYU, South Carolina, Providence the same. The last pregame capture
+  was 16:36Z. A run-date filing gap is FALSIFIED: 0 of these games' pregame rows are in the 11-27 file.
+- **The label was this helper's:** `p29_orient` passed the snapshot's own refusal (`no_margin_anchor`, "no closing
+  full-game spread in the quote log") with `resim=REVERSED`, and `dash_update` reported the order instead.
+- **Fixed in this lane:** a reversed entry the snapshot itself refused now reads as that refusal, with the order as
+  detail. A reversed, re-simmed game stays `orientation_reversed`, because that would be a real G miss. Replay of R8:
+  both games `orientation_reversed` -> `no_margin_anchor`. Live for the next tick (`C:\tmp\railmon\dash\`).
+- **Not fixed (not this lane's):** WNCAAB pregame capture misses lines posted in the last ~30-90 min before tip, so
+  those games get no live model. That is the WNCAAB odds sweep cadence. A lead for the user.
+
+**Board, R2 (`board_slow`, max 706 s):** the same refresh-worker parent (pid 469, up since the 11-26 11:10 AM reboot).
+At 20:05Z the board child was 4,124 MB. P2's known cause (the #850 note); lane `board-split-memory-guard`.

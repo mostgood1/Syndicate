@@ -247,6 +247,15 @@ def row(args):
         o = orient.get(k)
         if o is None:
             reasons[k] = "unknown" if not orient else ("not_in_resim" if k.split(" ", 1)[0] in covered else "sport_absent_from_helper_read")
+        elif o.get("resim") == "REVERSED" and o.get("reason") and o.get("reason") != "resimmed":
+            # 11-28 (the fleet-watcher's R8 flag): the snapshot lists the game the other way round AND refused it
+            # itself. Boise State @ Missouri and North Dakota St @ McNeese (WNCAAB) were `no_margin_anchor`: no
+            # pregame spread was captured before tip (first captures 1-2 min after it), so the re-sim had no anchor
+            # and no live lane existed for change G (#854) to join. The refusal is the reason; the order is detail.
+            # A reversed game the snapshot RE-SIMMED stays orientation_reversed below: that would be a join miss.
+            reasons[k] = o["reason"]
+            details[k] = ("the snapshot lists the teams the other way round (I-29) and refused the game itself: "
+                          + str(o["reason"]) + (f"; {o['detail']}" if o.get("detail") else ""))
         elif o.get("resim") == "REVERSED":
             reasons[k] = "orientation_reversed"
         elif o.get("resim") in ("not_in_resim", "no_snapshot", "snapshot_stale"):
