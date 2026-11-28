@@ -992,6 +992,11 @@ call back in passes `False`. Depth **247 -> 1**, and the failure is now NAMED
   - Per market it is about 1 for points (0.97 / 1.13), P+R and rebounds: no information beyond the line.
   - Holdout mean error is +8.1% [+5.0, +11.2] of the line, and the lines show the same offset.
   - Do not build a form shrink. Findings: `.syndicate/findings_2026-11-28_sim_form_regression.md`.
+  - **A line anchor on the mean FAILED its pre-registered bar** `[verified 2026-11-28 afternoon, same rows]`. The fit
+    gave g 0.49 [0.40, 0.61] (the median, LAD).
+    - It flattens section 8's table: 0.7-1.0 goes -16.1% -> -7.9%.
+    - It worsens the form-ranked table beyond noise: +3.5 pts [+0.6, +5.7].
+    - It is not on main; the code is kept at `refs/keep/prop-line-anchor-868`.
 
 ## [nba-layer2-projections] NBA LINES CARRY THE MODEL ON LAYER 2 -- game lines LIVE and VERIFIED; props wired but no NBA prop quote exists yet `[2026-10-04, lane nba-layer2-projections, 92f86f64, fleet restart 05:38:39Z]`
 

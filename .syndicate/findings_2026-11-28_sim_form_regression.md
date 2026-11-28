@@ -10,8 +10,12 @@ The rival holds (H-B): the projection's distance from the line is 50-90% noise, 
 of the way back to the line. Section 8's slope by "L10 hit rate at the line" ranks rows on a statistic
 that contains the LINE. That is the artefact `learnings.md` 2026-10-19 (UEFA) names.
 **No form-shrink was built**, as the falsification rule required. A fitted line anchor would flatten
-section 8's table and improve Brier, but it does not improve ROI. Whether to build it is the user's
+section 8's table and improve Brier, but it does not improve ROI. Whether to build it was the user's
 decision (below).
+
+**UPDATE 2026-11-28 ~2:00 PM CST: the user said "Build the anchor". It was built and FAILED its pre-registered
+bar in all three sports, so nothing landed on main** (last section). The code is kept at
+`refs/keep/prop-line-anchor-868` (`a503d67d5`).
 
 ## What the numbers rest on
 
@@ -209,7 +213,7 @@ ladder probabilities plus a book blend, and NFL serves a Normal/log-normal blend
    - So it is not a drift of the projection alone against the market. It is the actual running above both.
      That fits the mean-vs-median point above.
 
-## Decision owed (the user's) — a fitted line anchor, default-off
+## The decision (ANSWERED 11-28: "Build the anchor"; built, FAILED its bar; see the last section): a fitted line anchor, default-off
 
 - **What it is:** a shrink of the sim's view toward the line, by a per-sport (or per-market) trust weight `g`,
   behind a default-off flag. It is applied to the side PROBABILITY or to a median, because the naive pull
@@ -235,3 +239,111 @@ ladder probabilities plus a book blend, and NFL serves a Normal/log-normal blend
 ## Not proposed
 
 Any market, side or sport exclusion.
+
+## The line anchor, built and graded: it FAILED its pre-registered bar (2026-11-28 afternoon)
+
+In session 9abb92a5, before 1:42 PM CST, the user typed "Build the anchor". The question was "Build a fitted line
+anchor (default-off, for the 12-08 window), or hand the input fixes to the engine owners?".
+
+### What was built
+
+It is kept at `refs/keep/prop-line-anchor-868` (`a503d67d5`), with copies in the kit's `anchor_code/`. It is NOT on
+main.
+
+- **Where.** `board_enrichment.attach_projections`, the wrapper all three call sites pass through, calls
+  `prop_line_anchor.apply`. No engine changes and no re-sim.
+- **What it changes.** Only the pregame prop MEAN, `projection.projected`. Its readers are "Sim vs the line", the
+  card's Projected column, and the direction tag.
+  - It does not touch the probability. That belongs to #847's per-cell calibration (b/c/d queued for 12-08) and to
+    NBA's book blend (on since 10-05).
+  - A second probability curve would correct the same over-confidence twice. The pricing seam's `market_shrink` would
+    too (#847 STATUS 11-27 4:40 PM).
+- **The transform.** `projected' = projected + g·(main - projected)`, per (event, segment, market base, player).
+  - `main` is the group's main line by the board's rule: most books quoting, then nearest the median, then the lower.
+    An alt rung is never pulled toward its own line.
+  - `projected_raw` and a `line_anchor` stamp are kept on the row.
+  - It runs pregame only, is idempotent, and never raises.
+- **g.** Least absolute deviation through the origin, which estimates the median, clipped to [0, 0.90].
+- **The switch.** `SYNDICATE_PROP_LINE_ANCHOR`. Absent means off and adds no key, which is tested. An unknown value is
+  off.
+- **Tests.** 15. The reachability test (off != on, through the real wrapper) is first. 49 pass together with the
+  wrapper's neighbour suites.
+- **Fitter.** `scripts/fit_prop_line_anchor.py`: `extract` on the fleet, then `fit`. The fit grades with the seam's
+  own `anchor_value`.
+
+### The fit
+
+4,755 usable fit-window rows, 95% by game:
+
+| sport | g (LAD) | 95% | LS, for comparison | g served |
+|---|---|---|---|---|
+| NBA | 0.49 | [0.40, 0.61] | 0.61 | 0.49 |
+| NFL | 0.91 | [0.73, 1.18] | 0.88 | 0.90 (ceiling) |
+| NCAAF | 0.51 | [0.35, 0.87] | 0.47 | 0.51 |
+
+### The holdout (11-13..11-27) against the bar
+
+The bar was pushed in `985aee384` at about 1:47 PM CST, before the fit ran.
+
+| | bar 1: section-8 table, 0.7-1.0 bucket | bar 2: share of actuals above (raw → anchored; the line itself) | bar 3: x_f-ranked, anchored minus raw | bar 4: sim-backed rows kept | verdict |
+|---|---|---|---|---|---|
+| pooled | -20.8% → -3.4% [-9.3, +3.1]; spread halves | 0.478 → 0.479 | **+19.9 pts [+6.1, +24.8]** | 55% | FAIL (bar 3) |
+| NBA | -16.1% → -7.9% [-16.2, -0.8] | 0.515 → 0.512; line 0.507 | **+3.5 [+0.6, +5.7]** (per-sport diagnostic) | 66% | FAIL (bar 3) |
+| NFL | -27.6% → +3.3% (0-0.3 bucket n8, so the spread is n/a) | **0.437 → 0.440**; line 0.446 | +19.8 [-36.9, +59.2] | **16%** | FAIL (bars 2 and 4) |
+| NCAAF | -21.1% → -3.8% | **0.390 → 0.404**; line 0.407 | +5.3 [-36.6, +21.9] | 83% | FAIL (bar 2) |
+
+- **The (p-l)-ranked table improves:** pooled -22.9 pts [-38.1, -9.9].
+- **ROI on the sim-backed side** (reported, not gated):
+  - pooled -6.2% (1,746) → -5.8% [-12.7, +1.0] (969);
+  - NBA -0.3% → -2.8%;
+  - NFL -13.3% → -9.3% (81 bets);
+  - NCAAF -9.8% → -10.0%.
+
+**The pre-registered rule applied: no sport's g goes into `WEIGHTS`, and nothing lands on main.** Code holding an
+empty table would be inert code on the board path.
+
+### What the failures say
+
+1. **Bar 1 passes mostly by construction.**
+   - The anchored number is 49-90% the line, and section 8's table ranks on a statistic that contains the line.
+   - So a line-anchored projection flattens a line-ranked table whatever it does anywhere else.
+   - This is the 2026-10-19 UEFA rule one level up: a fix judged on the artefact's own table is not judged.
+2. **Bar 3 shows where the error goes.** Ranked by form against the projection, a ranking with no line in it, the
+   anchored error grows at both ends of the pooled table:
+   - bottom quartile +4.7% → +17.5%;
+   - top quartile +7.1% → +11.8%.
+
+   The projection carries information the line lacks in exactly those rows, and the anchor throws it away. NBA alone
+   is worse beyond noise.
+3. **Bar 2 is a property of the LINES, not of the anchor.** In football the actual landed above the line on:
+   - NFL: 44.6% of holdout rows (fit 45.6%);
+   - NCAAF: 40.7% of holdout rows (fit 50.2%).
+
+   An anchor toward the line can only inherit that.
+4. **The NFL weight that fits leaves too little.** Its g is 0.90, the ceiling, and it keeps 16% of Sim vs the line's
+   NFL rows. That is in effect a withholding by a fitted rule, which the prime directive forbids.
+
+### Observed, for the cheat-sheet lane (not acted on; no side is proposed for exclusion)
+
+On the holdout, Sim vs the line's football picks split by side:
+
+| sport | overs | unders |
+|---|---|---|
+| NCAAF | -25.2% (232) | +11.0% (172) |
+| NFL | -16.5% (289) | -9.0% (217) |
+
+`sim_edge` compares the projection's MEAN with a line that sits near, or above, the MEDIAN of a right-skewed stat.
+So by construction it leans to overs. The structural question for that section's owner: should it compare the sim's
+own median or its P(over) with the line, instead of its mean?
+
+### If the user overrides the bar
+
+That is the user's call: for example, NBA only, accepting bar 3. The steps would be:
+1. one reviewed commit that adds the sport to `WEIGHTS` on the kept branch;
+2. main, default-off;
+3. a live population check on the served board: rows anchored per sport, groups with more than one line, alt-only
+   groups;
+4. a kit and a reader;
+5. the 12-08 batch's add yes (lane `window-1208-batch`).
+
+Kit outputs: `anchor_fit_out.txt`, `anchor_diag.py` / `anchor_diag_out.txt`, `anchor_code/`.

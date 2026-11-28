@@ -3755,3 +3755,14 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
 - **How we found out:** a pre-registered decomposition, `e ~ (f10-p)/L + (l-p)/L` per sport and window (lanes.md `e2baffeae`, before the run). The section-8 fix fitted in its linear form came out with the OPPOSITE sign and steepened the table. Findings: `.syndicate/findings_2026-11-28_sim_form_regression.md`.
 - **The rule going forward:** before reading an error-by-X table as "the engine over-weights X", check whether X's definition contains the line, the price or the close. If it does, the table can only show that the market sits away from the projection. Fit `e ~ (X-p) + (line-p)` and read X's coefficient holding the line. Report the line-ranked table only beside that one, never alone.
 - **Cost:** a proposed betting change aimed at the wrong mechanism. Caught by the pre-registered rival before anything was built.
+
+## 2026-11-28 -- OVERTURNED: "a fitted line anchor fixes the over-stated prop projection". It flattens only the tables that contain the line `[lane sim-form-regression, session 9abb92a5, todo #868]`
+- **What we believed:** at 11:10 AM a line arm `p + g(l-p)` flattened section 8's holdout table (0.7-1.0: -20.8% -> -3.1%) and improved Brier. So an anchor on the median looked like the fix for "Sim vs the line"'s over-stated gaps, and the user said "Build the anchor".
+- **What was actually true:** graded on a bar that also ranks by something WITHOUT the line, the anchor fails in all three sports.
+  - Ranked by form against the projection, anchoring worsens the error: pooled +19.9 pts [+6.1, +24.8], and NBA alone +3.5 [+0.6, +5.7] beyond noise. The projection carried information the line lacks in exactly those rows.
+  - Its median honesty cannot beat the lines' own. In football the actual landed above the line on 41-45% of holdout rows.
+  - NFL's fitted weight (0.90) keeps 16% of the sim-backed rows.
+  - An estimator that IS mostly the line flattens a table ranked on the line by construction.
+- **How we found out:** a four-part bar was pushed in `985aee384` before the LAD fit. `scripts/fit_prop_line_anchor.py` grades it with the seam's own transform. The code was kept off main (`refs/keep/prop-line-anchor-868`). Findings: `.syndicate/findings_2026-11-28_sim_form_regression.md`, last section.
+- **The rule going forward:** a fix aimed at a line-ranked artefact is graded on two things. First, tables ranked by predictors that do NOT contain the line (the 2026-10-19 rule, applied to the FIX as well as to the diagnosis). Second, its median honesty against the line's own. Its passing the line-ranked table is not evidence.
+- **Cost:** one build (module, wrapper call, 15 tests, fitter; about 1.5 h) that did not land. Caught before main by the pre-registered bar.

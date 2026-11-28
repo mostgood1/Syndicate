@@ -1959,6 +1959,13 @@ simulated ladder like MLB's pitcher props.
   - Both means are equal-weighted season means (NFL `player_stats.py:706`, NCAAF `prop_projections.py:572`), so there is no recency weight to shrink.
   - A naive pull of the mean toward the line biases it +9-10% low, because a line sits near the median.
   - Findings: `.syndicate/findings_2026-11-28_sim_form_regression.md`.
+  - **A line anchor on the median (LAD) FAILED its pre-registered bar** `[verified 2026-11-28 afternoon, same rows]`.
+    The fit gave g NFL 0.90 (the ceiling) and NCAAF 0.51. It is not on main.
+    - The lines themselves miss the median: actuals land above the line in 44.6% (NFL) and 40.7% (NCAAF) of holdout
+      rows.
+    - NFL keeps only 16% of the sim-backed rows.
+    - Sim vs the line's NCAAF holdout overs went -25.2% (232) against unders +11.0% (172): `sim_edge` compares a mean
+      with a median-like line. That section belongs to the cheat-sheet lane.
 
 ## [nfl-data-ingestion-autoruns] NFL ROSTER/DEPTH-CHART/INJURIES INGESTION — ALL 3 AUTORUNS ARMED, DEPLOYED, CONFIRMED FIRING — ONE PUBLISH SUCCESS STILL PENDING `[2026-08-21]`
 
