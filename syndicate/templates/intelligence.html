@@ -3739,6 +3739,67 @@
     return out;
   }
 
+  // THE CARRIED CARD'S ROWS (lane layer2-rail-monitor; user 2026-11-28 "1: Yes" to "should the after-midnight card
+  // also show the game's live rows and flags?"). After midnight CT a game from the evening before that is still live
+  // keeps a scoreboard card (`railKeepsChip`, `carried_onto`), but no rows: today's board keeps today's games only
+  // (#779's lower date bound, on purpose, because the board's rows are what the plan is built from). The rail's own
+  // 15 s read already brings that game's live rows: measured 11-28, after the 06:00Z roll the two late 11-27 NCAAB
+  // games were priced only in TODAY's in-play overlay (LIVE_GAMELINE_BUILD date=2026-11-28 index=2), and
+  // `mergeLiveRailFresh` drops them because the board shows no such identity. This hands them to the RAIL only, for a
+  // game whose chip is carried onto this rail's date: rows of today's read (`liveRailFresh`), plus the previous
+  // date's own read (`liveRailCarried`, for when that date's overlay is still built after midnight), the newer
+  // group per identity. A row joins by its game's own Central date (`game_date`, from its tip time on the server)
+  // and sport. Display only: the rows never reach the board's list, the shortlist or the plan. Off with the carry
+  // itself (SYNDICATE_RAIL_PRIOR_DATE_LIVE_CHIPS=off: no carried chip, so no carried row).
+  let liveRailCarried = null;
+
+  function railCarriedFromDates() {
+    const railDate = String(state.date || "").slice(0, 10);
+    const out = new Map();
+    if (!railDate) return out;
+    for (const chip of new Set(gameChipsById.values())) {
+      if (!chip || chip.state !== "live" || String(chip.carried_onto || "") !== railDate) continue;
+      const from = String(chip.carried_from_date || "").slice(0, 10);
+      const sport = String(chip.sport || "").trim().toLowerCase();
+      if (!from || !sport) continue;
+      if (!out.has(from)) out.set(from, new Set());
+      out.get(from).add(sport);
+    }
+    return out;
+  }
+
+  function withCarriedRailRows(items, sources) {
+    const carried = railCarriedFromDates();
+    if (!carried.size) return items;
+    const onBoard = new Set();
+    for (const item of items) if (liveRailMarketKey(item)) onBoard.add(liveRailIdentity(item));
+    const byId = new Map();
+    for (const source of sources || []) {
+      const rows = source && Array.isArray(source.rows) ? source.rows : [];
+      const groups = new Map();
+      for (const row of rows) {
+        if (!row || typeof row !== "object" || !liveRailMarketKey(row)) continue;
+        const sports = carried.get(String(row.game_date || "").slice(0, 10));
+        if (!sports) continue;
+        const slug = String(row.sport_slug || "").trim().toLowerCase();
+        const sport = String(row.sport || "").trim().toLowerCase();
+        if (!sports.has(slug) && !sports.has(sport)) continue;
+        const id = liveRailIdentity(row);
+        if (onBoard.has(id)) continue;
+        if (!groups.has(id)) groups.set(id, []);
+        groups.get(id).push(row);
+      }
+      for (const [id, group] of groups) {
+        const held = byId.get(id);
+        if (!held || liveRailNewestMs(group) > liveRailNewestMs(held)) byId.set(id, group);
+      }
+    }
+    if (!byId.size) return items;
+    const out = items.slice();
+    for (const group of byId.values()) out.push(...group);
+    return out;
+  }
+
   // RAIL SPORT SELECTOR (todo #806; user 2026-11-14, relayed by session 8062940b: "The rail needs a sport
   // selector"). A VIEW over the rail, like the live-edge filter: it narrows the rail only -- never the board's
   // rows -- and is kept out of FILTER_DEFAULTS. The panel's own sport row still narrows both. The options are the
@@ -4553,7 +4614,9 @@
   function renderGameCards(items) {
     const container = document.getElementById("board-game-cards");
     if (!container) return;
-    const games = deriveGameCards(items);
+    // The rail's rows: the board's, plus a carried game's own live rows (withCarriedRailRows; the rail only).
+    const railItems = withCarriedRailRows(items, [liveRailFresh, liveRailCarried]);
+    const games = deriveGameCards(railItems);
     if (!games.length) {
       container.innerHTML = "";
       return;
@@ -4582,7 +4645,7 @@
     // keyed through the #165 merge map exactly as the board's game filter is.
     const liveRowsByGame = new Map();
     // The rail's own 15 s refresh swaps fresher rows in here, and only here (todo #803; mergeLiveRailFresh).
-    for (const item of mergeLiveRailFresh(items, liveRailFresh)) {
+    for (const item of mergeLiveRailFresh(railItems, liveRailFresh)) {
       if (!liveRailMarketKey(item)) continue;
       const raw = gameKey(item);
       const key = raw ? (gameKeyMergeMap.get(raw) || raw) : null;
@@ -6415,6 +6478,26 @@
   // nothing new (same newest overlay) re-renders nothing; the ages tick on their own (tickLiveRailAges). The
   // re-render keeps the strip's horizontal scroll, which a 15 s refresh would otherwise reset under the reader.
   let liveRailPoller = null;
+  // The previous date's live-rail rows for a carried game (withCarriedRailRows), or null with no carried chip.
+  async function loadCarriedLiveRail() {
+    const dates = [...railCarriedFromDates().keys()];
+    if (!dates.length) return null;
+    const rows = [];
+    const stamps = [];
+    for (const day of dates) {
+      try {
+        const res = await fetch(`/api/board/live-rail?date=${encodeURIComponent(day)}`, { cache: "no-store" });
+        if (!res.ok) continue;
+        const body = await res.json();
+        if (!body || body.enabled === false || !Array.isArray(body.rows)) continue;
+        rows.push(...body.rows);
+        stamps.push(`${day}:${body.newest_written_at || ""}:${body.rows.length}`);
+      } catch (error) {
+        continue;
+      }
+    }
+    return { rows, newest: stamps.join("|"), fetchedAt: Date.now() };
+  }
   async function loadLiveRail() {
     if (!liveRailHasLive) return;
     let body = null;
@@ -6433,7 +6516,11 @@
     if (!Array.isArray(body.rows)) return;
     const previous = liveRailFresh;
     liveRailFresh = { rows: body.rows, newest: body.newest_written_at || null, fetchedAt: Date.now() };
-    if (previous && previous.newest === liveRailFresh.newest) return;
+    // A carried game's own date, read too, only while such a chip is on this rail (withCarriedRailRows).
+    const previousCarried = liveRailCarried;
+    liveRailCarried = await loadCarriedLiveRail();
+    const carriedSame = (previousCarried ? previousCarried.newest : null) === (liveRailCarried ? liveRailCarried.newest : null);
+    if (previous && previous.newest === liveRailFresh.newest && carriedSame) return;
     const strip = document.querySelector("#board-game-cards .game-card-strip");
     const scrollLeft = strip ? strip.scrollLeft : 0;
     renderGameCards(lastRenderItems.filter(matchesDateFilter));

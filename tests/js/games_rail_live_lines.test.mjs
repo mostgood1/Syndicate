@@ -395,7 +395,8 @@ check('the rail\'s total row reads the fresh line', railFresh.markets.find((m) =
 
 // The page wiring (source checks): renderGameCards merges, the poller is the shared one, the off switch stops it,
 // and the strip keeps its scroll.
-check('renderGameCards builds the rail rows through the merge', /for \(const item of mergeLiveRailFresh\(items, liveRailFresh\)\)/.test(html), true);
+// `railItems`: the board's rows plus a carried game's own live rows (withCarriedRailRows, 2026-11-28).
+check('renderGameCards builds the rail rows through the merge', /for \(const item of mergeLiveRailFresh\((?:items|railItems), liveRailFresh\)\)/.test(html), true);
 check('renderGameCards records whether the rail shows a live game', /liveRailHasLive = liveSummaries\.size > 0;/.test(html), true);
 const loader = html.match(/ {2}async function loadLiveRail\(\)[\s\S]*?\n {2}}\n/);
 check('loadLiveRail exists', Boolean(loader), true);
@@ -403,7 +404,8 @@ const ld = loader ? loader[0] : '';
 check('it polls only while the rail shows a live game', /if \(!liveRailHasLive\) return;/.test(ld), true);
 check('it reads the light endpoint, uncached', /fetch\("\/api\/board\/live-rail", \{ cache: "no-store" \}\)/.test(ld), true);
 check('the server\'s off switch stops it for good', /body\.enabled === false[\s\S]*liveRailPoller\.stop\(\)/.test(ld), true);
-check('nothing new (same newest overlay): no re-render', /previous\.newest === liveRailFresh\.newest\) return;/.test(ld), true);
+// From 2026-11-28 the carried game's own read must be unchanged too (`carriedSame`).
+check('nothing new (same newest overlay): no re-render', /previous\.newest === liveRailFresh\.newest(?: && carriedSame)?\) return;/.test(ld), true);
 check('the re-render keeps the strip\'s horizontal scroll', /scrollLeft = strip \? strip\.scrollLeft : 0[\s\S]*after\.scrollLeft = scrollLeft/.test(ld), true);
 check('the poller is the shared one, paused when hidden and idle, its own interval',
   /SyndicatePolling\.start\(\{\s*intervalMs: LIVE_RAIL_FAST_POLL_MS,\s*onTick: loadLiveRail,\s*skipWhenHidden: true,[\s\S]*idleTimeoutMs: 15 \* 60 \* 1000,/.test(html), true);
