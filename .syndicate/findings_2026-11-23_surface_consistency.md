@@ -1190,6 +1190,31 @@ across 11 suites.
   orders either: a plan drops a line once it is held or its game starts (Kalshi plan 19:28:15Z: 0 positions; Polymarket: 1, a line
   no order holds). Membership at read time measures age, not the rule.
 
+## Reading 11 -- the order check rebuilt: `live_plan_follows_board` `[2026-11-28 19:44-19:49Z, fleet, read-only; main 8d83b3157]`
+
+**What it reads:** the board and both live venue plans fleet-side, through the portfolio monitor's own reader
+(`portfolio_alignment_reader.py`). Per position, two tests:
+- **The plan's own tag:** a position marked `live_ev_floor: 0` is a row the board refused on EV alone. It is bad on every read.
+- **The board's flag:** a position that is not Suggested, or is not on the board, counts as bad only when the plan came from the
+  board build being read. A full build writes the board and then the plans (fleet log 11-28: board 19:26:36Z, plans 19:28:15Z),
+  and the fast refresh rewrites the board alone about every 10 minutes (19:40:23Z). A plan older than the board read is
+  `board_rebuilt`: reported, not counted.
+- A venue with no live plan is bad, and an unreadable fleet read exits 2.
+
+**Reachability, on plans still in the store:**
+
+| plan day | EV floor | positions | bad | why |
+|---|---|---|---|---|
+| 11-23 | on | 5 | 4 | all `ev_floor_extra` |
+| 11-24 | off | 1 | 0 | -- |
+
+**Today, 19:44Z and 19:47Z, rc 0, 8 of 8 OK:** `live_plan_follows_board` bad 0 of 1. The one position (Polymarket, an h2h whose
+game started at 17:45Z) is `board_rebuilt`: board 19:40:05Z, plans 19:28:15-23Z. Today's 5 orders: 0 on the board now.
+**The same-build test is unread today:** no full build ran between 19:28Z and 19:49Z.
+
+**HYPOTHESIS (lane, written ~1:45 PM CST): HELD on the plan's tag** (0 EV-floor positions with the floor off; 4 of 5 with it on);
+the board cross-check is still owed a same-build reading.
+
 ## Evidence on what earns ROI (from the ledger, not re-measured here)
 
 Nothing has cleared the bar yet:
