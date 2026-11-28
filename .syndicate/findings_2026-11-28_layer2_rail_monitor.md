@@ -75,3 +75,28 @@ size is expensive. Put to the user 11-28 ~10:15 AM CST.
   rows never enter the shortlist or the plan.
 - Files: `syndicate/templates/intelligence.html` (claimed by `surface-consistency-oversight` and
   `ncaab-total-overprojection`) and a JS test. Loan put to the user 11-28 ~10:15 AM CST.
+
+## Built 1:56 PM CST 11-28: (a2) on main `8691fdc11`, (b) both parts on main `561f34aad` (default off)
+
+The user's answers to the two follow-up questions (~10:20 AM CST, session d58574cb): chose "Both parts" for (b) and
+"Yes, lend it" for the page.
+
+**(a2) the carried card's rows** (`8691fdc11`, display only, not loaded)
+- `withCarriedRailRows` (beside `mergeLiveRailFresh`) adds a carried game's own live rows to the RAIL's items. The
+  rows come from today's live-rail read and, while a chip is carried, from `/api/board/live-rail?date=<its date>`.
+  The rail's own derive, join and flag code then shows them. Rows join by their Central game date and sport.
+- Off with the carry (`SYNDICATE_RAIL_PRIOR_DATE_LIVE_CHIPS=off`).
+- Tests: `tests/js/game_rail_carried_rows.test.mjs`, 11 checks; FAILS on the pre-change page. All tests/js suites
+  pass. `board_chip_freshness_badge` fails on this Windows checkout's CRLF copy for the old page too, and passes on
+  an LF copy of the new one.
+
+**(b) prior-date live pricing + tip-day filing** (`561f34aad`, lane `ncaab-prior-date-live-pricing`, todo #869)
+- One key, `SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS` (absent = OFF), drives both halves, so tip-day filing can never
+  load without the pricing it needs.
+- Cost reading (BOOK_GRID_TICK, 11-28 04:00-07:00Z): an NCAAB build of the 11-27 file cost 4.5-11.5 s (mostly 5-7 s)
+  before midnight; after it, today's builds took 0.6-7.6 s. INPLAY_OVERLAY for 11-27: 17-31 cards before midnight, 31
+  at the one 06:02Z rebuild; 11-28's file after midnight: 20-21 cards at 06:01-06:04Z, then 0, 5, 1.
+- Tests 12 new (real tick and writer, off != on) + 98 book-grid tick + 82 NCAAB writer pass. Kit self-tested on a
+  dummy file; the key is ABSENT on all three roles.
+- Owed: a place in the 12-08 batch (lane `window-1208-batch`), the user's 12-07 LOAD YES, and the after-load reading
+  (`C:\tmp\w1208_prior_live\kit_after_up_prior_live.sh <D>`).
