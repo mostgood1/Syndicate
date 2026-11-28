@@ -1176,6 +1176,20 @@ across 11 suites.
   is lost on a price disagreement, not on a missing price.
 - **Not landed:** the user's choice was asked on "far fewer picks"; it is none. Back to the user before anything lands.
 
+### Step 2 decision -- the picks stay at the sportsbook price; each pick shows the live verdict `[2026-11-28 ~1:35 PM CST, user "Sportsbook, live tag"]`
+
+- **The rule:** the board's Suggested flag stays judged at the best bettable book (+2% gross, plus the net check where that book
+  charges a fee). The live book keeps its intersection rule: Suggested rows only, re-priced at the venue's own feed, at its net floor.
+- **The venue-net switch is dropped,** not landed: nothing would set it, so it would be dead code. Discarded from the worktree; the
+  patch is kept outside the repo (`<scratchpad>\step2_venue_net_discarded.patch`). Main never held it.
+- **Next (step 3):** every surface that shows a pick shows the BUYER's verdict beside it -- bought, in the live plan at a venue price,
+  or not bought and why -- read from the live plans, never re-derived. Step 1e's note stands: per-line reasons need the live plan to
+  persist its verdict for every line it judged, not only its positions.
+- **The check:** `plan_vs_orders` compared live orders with the Stage A plan. Measured 19:30Z: the Stage A `position_key` carries the
+  sportsbook and an order's carries the venue, so the two key spaces cannot meet (D15). The CURRENT live plans held 0 of today's 5
+  orders either: a plan drops a line once it is held or its game starts (Kalshi plan 19:28:15Z: 0 positions; Polymarket: 1, a line
+  no order holds). Membership at read time measures age, not the rule.
+
 ## Evidence on what earns ROI (from the ledger, not re-measured here)
 
 Nothing has cleared the bar yet:
