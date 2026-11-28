@@ -385,3 +385,96 @@ rows. Its reading does not.
    vig, and the page should say so in numbers.
 3. **For `fair-price-v2`, already proposal 5:** NFL form-row overs -23.8% in the holdout are the same over-lean.
 Not proposed: any side, market or sport exclusion.
+
+## 9. The price-drift study -- the market does move against the featured side before tip, by ~0.17 pp: real and predictable in aggregate, too small to explain the losses; NO v6 rule passes
+
+User 2026-11-28 "Yes, run it" to "Run the price-drift study?". Hypotheses H1-H5, the parity guard and the engine read
+were pushed (`87ca3b6f8`) BEFORE the run. Read-only, nice 19, fleet checkout `3f50a330d`, 19:50-20:00Z (1:50-2:00 PM
+CST; 10 min 14 s, 130 MB). Kit, durable: `C:\SyndicateProd\research\cheat_sheet_price_drift_2026-11-28\` (`price_drift.py`, `run_price_drift.sh`,
+`price_drift_out.txt`, `drift_rows.jsonl.gz`; exploratory follow-ups `followup_close_calibration.py` and
+`followup_pick_fair.py`, each with its `_out.txt`).
+
+**Why.** A probe of the grader's `clv_pp` (the closing fair minus the sheet's fair) on every featured bet read the
+market moving against the featured side in every section and both windows: -0.49 / -0.47 pp, picks -1.17 / -1.32,
+growing with the EV shown at the best price. The probe was not pre-registered.
+
+**Method.**
+- Each row's fair is rebuilt from the fleet's quote logs with the grader's own method (`grade_play_cards.closing_fair`:
+  each book's last quote on both sides of the line, per-book Shin, median), at the sheet's final build and at the tip.
+- `move` = close - build (one method at both ends). `gap` = build - the sheet's fair (the board's fair vs the grader's
+  method, same moment). `clv` = move + gap. All in pp toward the row's side.
+- Population: 13,618 two-sided primary rows (fit 9,035, holdout 4,583) and 8,095 featured bets (the record's own set).
+  The move needs the game to start after the final build: population 7,299 / 3,667, featured 3,423 / 1,645.
+- **Parity guard: PASS.** This study's close equals the postmortem's on 5,515 of 5,515 shared bets.
+
+**Verdicts:**
+
+| | result (fit / holdout) | verdict |
+|---|---|---|
+| H1 a real move | featured move -0.17 [-0.21, -0.13] (3,423 / 513 games) / -0.18 [-0.27, -0.09] (1,645 / 289) | **PASS** |
+| H2 shape | by EV: <0 -0.13 / -0.08, 0-2 -0.24 / -0.30, 2-5 -0.31 / -0.26, 5+ -0.01 / -0.08. By books: 1-3 -0.14 / -0.05, 4-6 -0.15 / -0.14, 7+ -0.24 / -0.25 | **FAIL**: not monotone (5+ is flat), and MORE books move MORE, the opposite of the prediction |
+| H3 predictable | holdout residual +0.02 [-0.04, +0.07]; slope of holdout cell means on fit cell means (10 cells) +0.61 [+0.17, +1.06] | **PASS** |
+| H4 Value haircut | kept 65% in both windows; EV at the close kept - removed +1.26 [+0.54, +1.98] / +1.62 [+0.76, +2.55]; outcome excess kept - removed **-13.2 [-23.2, -2.6]** / -3.5 [-15.7, +8.6] (fit ROI: removed +19.0%, kept -3.6%) | **FAIL** on the outcome guard |
+| H5 display | H1 and H3 pass, so it is eligible | not recommended (proposal 2) |
+
+**Where the probe's number came from.**
+- Section bets (props and game lines): clv -0.25 / -0.18 = move -0.18 / -0.19 + gap -0.04 / -0.01. Real movement, and
+  small.
+- Picks: clv -1.12 / -1.32, but the move from the sheet's final build is about 0 (exploratory, measured from
+  `generated_at`: -0.04 [-0.13, +0.04] / -0.08 [-0.17, +0.01]), and the gap is -1.21 / -1.31.
+  - A pick's fair is stamped when the pick is promoted, a median 14.7 h before the sheet's final build (p10 4.7 h,
+    p90 26.1 h).
+  - On the 500 of 1,419 prop picks that match a sheet row on the same line and side, the pick's fair sits +0.77 / +1.25
+    pp (mean) above the row's fair at that build.
+  - So the market moves against the board's picks between promotion and the build, not after it (exploratory,
+    `followup_pick_fair.py`).
+- The board's fair against the grader's method on consensus rows: gap -0.03 / -0.00. The method is not the cause.
+- By section (featured, move):
+  - Value -0.31 [-0.42, -0.22] / -0.40 [-0.63, -0.18], the largest.
+  - Consistency -0.13 / -0.20.
+  - Hot streaks -0.12 / -0.15.
+  - Matchups -0.18 / -0.11 (the holdout is within noise).
+  - Sim vs the line (holdout only) -0.16.
+  - NBA bets -0.19 / -0.34, the deepest sport.
+
+**Size.** -0.17 pp is about -0.35% of EV on a bet near even money. The featured bets measured here returned -1.5% /
+-3.8%. The move is a small part of that; the rest is the price itself, as sections 1, 3 and 8 found.
+
+**The closing line does not judge these bets** (exploratory, `followup_close_calibration.py`, written after the run).
+- EV at the close, by section:
+  - Value +2.81% [+2.58, +3.03] / +2.36% [+1.91, +2.79].
+  - Price plays +1.08 / +0.67, and game-line value +3.3 / +3.3.
+  - Consistency -1.16 / -1.44, Hot streaks -1.80 / -1.84, Matchups -1.67 / -0.61, Sim vs the line -1.61.
+- Yet Value's outcomes hit **3.6 pts BELOW the closing fair** [-7.0, -0.2] in the fit window (holdout -0.8 [-8.3,
+  +6.5]), with ROI -5.2% / +0.1%. The form sections hit above the close in the fit window (+2.0 / +2.6, within noise).
+- Population rows with EV 0-5 at the best price hit 1.5-2.4 pts below the closing fair in both windows (within noise
+  in each band).
+- So a best price that beats the consensus still beats it at the close, and the outcomes side with the off-consensus
+  book anyway. EV at the close is NOT a usable early verdict for these sheets. The idea of grading sections on the
+  closing line (this session, 11-28) is withdrawn. This matches section 3 ("EV at the best price predicts nothing") and
+  the 11-13 note that Value's close is circular.
+
+**Engine read.** The market does not move toward the sim's side:
+- population fit -0.01 [-0.04, +0.02] (5,886 rows), holdout -0.06 [-0.14, +0.01] (3,545);
+- NBA holdout -0.12 [-0.24, -0.02], slightly AWAY;
+- no pattern by edge size (fit 10-20% -0.07 is the only interval that excludes 0).
+
+The market does not later price what the sim sees. That is consistent with todo #868: the sim's gap to the line is
+mostly noise.
+
+**Proposals (a person decides):**
+1. **No v6 selection rule.** H4 fails: the Value rows a drift haircut would remove did better on outcomes (fit +19.0%
+   against -3.6%).
+2. **H5 is eligible, but not recommended.** The expected move is -0.04 to -0.46 pp a line (about 0.1-0.9% of EV), and
+   the close itself over-states Value's side, so a "drift-adjusted edge" would print a second overstated number.
+   Label instead: Value, Matchups and the picks print their own official record in their headers, as Sim vs the line
+   and the form sections now do (display only, the `section_records` mechanism). Value would then show in numbers what
+   this study found.
+3. **For the Layer 2 board / pick owners (a lead, not this lane):** the board's picks are promoted about 15 h before
+   the sheet's last build, and by that build the market has moved about 0.8-1.3 pp against the picked side (500 of
+   1,419 matched; exploratory). `leads.md` 2026-11-28.
+4. **For `fair-price-v2`, with proposal 5 of section 4 and proposal 8 of the 11-13 findings:** where one book's price
+   beats the consensus, outcomes side with that book even against the CLOSING consensus (Value fit -3.6 [-7.0, -0.2]).
+   The median consensus under-weights the off-consensus book.
+
+Not proposed: any market, side, sport or price-band exclusion.
