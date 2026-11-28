@@ -178,13 +178,78 @@ def test_sim_attribution_catches_the_market_number_under_the_sims_name():
     assert scc.check_sim_attribution(honest, l2)["bad"] == 0
 
 
-def test_plan_vs_orders():
-    plan = {"positions": [{"position_key": "p1"}]}
-    live_ok = {"orders": [{"mode": "live", "position_key": "p1"}]}
-    live_bad = {"orders": [{"mode": "live", "position_key": "p9"}, {"mode": "paper", "position_key": "p8"}]}
-    assert scc.check_plan_vs_orders(plan, live_ok, {})["bad"] == 0
-    out = scc.check_plan_vs_orders(plan, live_bad, {})
-    assert out["n"] == 1 and out["bad"] == 1  # paper orders are not counted
+_LINE = {"event_id": "e1", "market": "player_points", "player_name": "A Player", "side": "over", "line": 20.5, "segment": "full"}
+
+
+def _fleet(*, board_at="2026-11-28T19:27:00+00:00", plan_at="2026-11-28T13:28:15-06:00", suggested=True, positions=None, polymarket=None):
+    """The alignment reader's document: compact board rows and the live plans' compact positions."""
+    row = dict(_LINE, suggested=suggested)
+    other = dict(_LINE, event_id="e2", suggested=True)
+    return {
+        "board": {"written_at": board_at, "rows": [row, other]},
+        "plans": {
+            "live_kalshi": {"generated_at": plan_at, "positions": positions if positions is not None else [dict(_LINE, placeable=True)]},
+            "live_polymarket": polymarket if polymarket is not None else {"generated_at": plan_at, "positions": []},
+        },
+    }
+
+
+def test_live_plan_follows_board_passes_on_a_suggested_position_of_the_same_build():
+    out = scc.check_live_plan_follows_board(_fleet(), {}, {})
+    assert out["n"] == 1 and out["bad"] == 0 and out["board_rebuilt"] == 0
+    assert out["venues"]["kalshi"]["same_build"] is True and out["venues"]["kalshi"]["suggested"] == 1
+
+
+def test_live_plan_follows_board_counts_a_same_build_position_that_is_not_a_pick():
+    out = scc.check_live_plan_follows_board(_fleet(suggested=False), {}, {})
+    assert out["bad"] == 1 and out["examples"][0]["state"] == "not_suggested"
+    off = scc.check_live_plan_follows_board(_fleet(positions=[dict(_LINE, event_id="e9")]), {}, {})
+    assert off["bad"] == 1 and off["examples"][0]["state"] == "off_board"
+
+
+def test_live_plan_follows_board_reports_an_older_plan_as_rebuilt_not_bad():
+    # board written 19:40Z, the plan 19:28:15Z: the plan came from the build before, so its flags may have moved since
+    out = scc.check_live_plan_follows_board(_fleet(board_at="2026-11-28T19:40:00Z", suggested=False), {}, {})
+    assert out["bad"] == 0 and out["board_rebuilt"] == 1 and out["venues"]["kalshi"]["same_build"] is False
+
+
+def test_live_plan_follows_board_counts_an_ev_floor_position_on_any_build():
+    tagged = [dict(_LINE, live_ev_floor=0)]
+    for board_at in ("2026-11-28T19:27:00+00:00", "2026-11-28T19:40:00Z"):  # same build, then rebuilt since
+        out = scc.check_live_plan_follows_board(_fleet(board_at=board_at, positions=tagged), {}, {})
+        assert out["bad"] == 1 and out["board_rebuilt"] == 0
+        assert out["examples"][0]["state"] == "ev_floor_extra"
+
+
+def test_live_plan_follows_board_unparseable_stamp_is_not_same_build():
+    out = scc.check_live_plan_follows_board(_fleet(board_at="not a time", suggested=False), {}, {})
+    assert out["bad"] == 0 and out["board_rebuilt"] == 1
+
+
+def test_live_plan_follows_board_counts_a_missing_venue_plan():
+    out = scc.check_live_plan_follows_board(_fleet(polymarket={"absent": True}), {}, {})
+    assert out["bad"] == 1 and out["venues"]["polymarket"] == {"plan": "absent"}
+
+
+def test_live_plan_follows_board_reports_orders_without_judging_them():
+    l2 = scc.layer2_records({"rows": [_l2_row(suggested=False)]})
+    live = {"orders": [dict(_LINE, mode="live"), dict(_LINE, mode="paper")]}
+    out = scc.check_live_plan_follows_board(_fleet(), live, l2)
+    assert out["orders_today"] == 1 and out["orders_on_board_now"] == 1 and out["orders_suggested_now"] == 0
+    assert out["bad"] == 0
+
+
+def test_the_stage_a_plan_is_no_longer_fetched():
+    assert all("/api/portfolio/plan" not in path for _m, path, _b in scc._endpoints("2026-11-28").values())
+
+
+def test_main_reads_an_unreadable_fleet_as_incomplete(monkeypatch):
+    monkeypatch.setattr(scc, "fetch_all", lambda *a, **k: ({}, {}))
+    monkeypatch.setattr(scc, "read_fleet_plans", lambda day: ({}, "reader rc 1"))
+    import _base_url  # scripts/ is on sys.path once the module is loaded
+
+    monkeypatch.setattr(_base_url, "admin_token", lambda *a, **k: "t")
+    assert scc.main(["--base-url", "http://127.0.0.1:10000", "--date", "2026-11-28"]) == 2
 
 
 def test_venue_price_hidden():

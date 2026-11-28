@@ -31,7 +31,10 @@ block per check:
                      the asked sport (model-skill counts reported, not judged)
   sim_attribution    Ask card text "Our sim has ... at X%" where X is the market fair
                      and the sim's own ladder differs by more than 5 pp
-  plan_vs_orders     today's live orders absent from the Stage A plan, or not Suggested
+  live_plan_follows_board
+                     live venue plan positions that are not a Suggested row of the board
+                     build they were made from (read fleet-side; replaced plan_vs_orders
+                     2026-11-28, whose two key spaces could not meet)
   venue_price_hidden orders bought at a better price than the board's best for the
                      same line
   sport_card_bias    NHL sport-card win probability minus the Layer 1 consensus fair,
@@ -348,25 +351,93 @@ def check_sim_attribution(answer: dict, l2: dict, *, gap_pp: float = SIM_GAP_PP)
     return {"check": "sim_attribution:ask_cards", "n": n, "bad": len(bad), "limit": 0, "examples": bad[:5]}
 
 
-def check_plan_vs_orders(plan: dict, live: dict, l2: dict) -> dict:
-    plan_keys = {p.get("position_key") for p in plan.get("positions") or []}
+LIVE_VENUES = ("kalshi", "polymarket")
+
+
+def _ts(value: Any) -> dt.datetime | None:
+    try:
+        t = dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else None  # a naive stamp cannot be ordered against an aware one: unknown, not a guess
+
+
+def _fleet_key(x: dict) -> tuple:
+    return line_key(x.get("event_id"), x.get("market"), x.get("player_name"), x.get("side"), x.get("line"), x.get("segment"))
+
+
+def check_live_plan_follows_board(fleet: dict, live: dict, l2: dict) -> dict:
+    """Is every live-plan position a board pick of the board build it was made from?
+
+    Replaces `plan_vs_orders` `[2026-11-28, user "Sportsbook, live tag"]`, which compared live ORDERS with the Stage A
+    plan. Those two key spaces cannot meet: the Stage A `position_key` carries the sportsbook and an order's carries the
+    venue (D15). Orders against the CURRENT live plan do not work either: a plan drops a line once it is held or its game
+    starts (11-28 19:30Z: 0 of 5 orders in the plans). So this reads the plans themselves, fleet-side
+    (`portfolio_alignment_reader.py`, the board and both live plans in one read).
+
+    Two tests per position:
+      * the plan's own tag. A position carrying `live_ev_floor: 0` is a row the board refused on EV alone, admitted by
+        the live EV floor. It is bad on every read.
+      * the board's flag. A full build writes the board and then the plans; the fast refresh (about every 10 min)
+        rewrites the board alone (fleet log 11-28: board 19:26:36Z, plans 19:28:15Z, board again 19:40:23Z). When the
+        board read is NEWER than a plan, its flags may have moved since: that plan's untagged positions are
+        `board_rebuilt`, reported and not counted.
+    A venue with no live plan is bad (the executor then falls back to paper2's book). Today's orders ride along as
+    information only.
+    """
+    board = (fleet or {}).get("board") or {}
+    rows = [r for r in board.get("rows") or [] if isinstance(r, dict)]
+    by_key: dict[tuple, dict] = {}
+    for r in rows:
+        by_key.setdefault(_fleet_key(r), r)
+    board_at = _ts(board.get("written_at"))
+    plans = (fleet or {}).get("plans") or {}
+    n = bad = rebuilt = 0
+    venues: dict[str, Any] = {}
+    examples: list[dict] = []
+    for v in LIVE_VENUES:
+        lp = plans.get(f"live_{v}") or {}
+        if not fleet or lp.get("absent") or not lp:
+            venues[v] = {"plan": "absent"}
+            bad += bool(fleet)
+            continue
+        plan_at = _ts(lp.get("generated_at"))
+        same_build = board_at is not None and plan_at is not None and plan_at >= board_at
+        pos = [p for p in lp.get("positions") or [] if isinstance(p, dict)]
+        rec = Counter()
+        for p in pos:
+            n += 1
+            if p.get("live_ev_floor") == 0:
+                # The plan's OWN tag for a row the board refused on EV alone (`portfolio_commit` TAGs what the live EV
+                # floor admitted). Not a board pick, and readable whatever build the board read is from.
+                state = "ev_floor_extra"
+            else:
+                r = by_key.get(_fleet_key(p))
+                state = "off_board" if r is None else ("suggested" if r.get("suggested") else "not_suggested")
+            rec[state] += 1
+            if state == "suggested":
+                continue
+            if state != "ev_floor_extra" and not same_build:
+                rebuilt += 1
+                continue
+            bad += 1
+            examples.append({"venue": v, "state": state, "market": p.get("market"), "side": p.get("side"), "line": p.get("line"), "player": p.get("player_name")})
+        venues[v] = {"plan_at": lp.get("generated_at"), "same_build": same_build, "positions": len(pos), **dict(rec),
+                     "not_placeable": sum(p.get("placeable") is False for p in pos)}
     orders = [o for o in live.get("orders") or [] if o.get("mode") == "live"]
-    not_in_plan = [o for o in orders if o.get("position_key") not in plan_keys]
-    on_board = []
-    for o in orders:
-        row = l2.get(line_key(o.get("event_id"), o.get("market"), o.get("player_name"), o.get("side"), o.get("line"), o.get("segment")))
-        if row:
-            on_board.append((o, row))
+    on_board = [l2.get(_fleet_key(o)) for o in orders]
     return {
-        "check": "plan_vs_orders",
-        "n": len(orders),
-        "bad": len(not_in_plan),
+        "check": "live_plan_follows_board",
+        "n": n,
+        "bad": bad,
         "limit": 0,
-        "plan_positions": len(plan_keys),
-        "orders_on_board": len(on_board),
-        "orders_on_board_suggested": sum(1 for _, r in on_board if r.get("suggested")),
-        "side_picked_by": dict(Counter(str(o.get("side_picked_by")) for o in orders)),
-        "venues": dict(Counter(str(o.get("book")) for o in orders)),
+        "board_written_at": board.get("written_at"),
+        "board_rebuilt": rebuilt,
+        "venues": venues,
+        "orders_today": len(orders),
+        "orders_on_board_now": sum(1 for r in on_board if r),
+        "orders_suggested_now": sum(1 for r in on_board if r and r.get("suggested")),
+        "examples": examples[:5],
     }
 
 
@@ -421,7 +492,6 @@ def check_sport_card_bias(cards: dict, layer1: dict, *, limit_pp: float = 2.0) -
 def _endpoints(day: str) -> dict[str, tuple[str, str, dict | None]]:
     eps: dict[str, tuple[str, str, dict | None]] = {
         "l2": ("GET", f"/api/board/layer2-shortlist?date={day}&limit=2000", None),
-        "plan": ("GET", f"/api/portfolio/plan?date={day}", None),
         "live": ("GET", f"/api/portfolio/live?date={day}", None),
         "l1_nhl": ("GET", f"/api/board/layer1?date={day}&sport=nhl", None),
         "nhl_cards": ("GET", f"/nhl/api/cards?date={day}", None),
@@ -465,6 +535,20 @@ def fetch_all(base_url: str, token: str, day: str, *, timeout: float = 150.0) ->
     return got, errors
 
 
+def read_fleet_plans(day: str) -> tuple[dict[str, Any], str | None]:
+    """The board and both live venue plans, read fleet-side in one pass (web serves neither whole).
+
+    The portfolio monitor's own reader and runner (`portfolio_alignment_reader.py` under refresh-worker's interpreter,
+    nice 19, through WSL): measured 2026-11-23 at 1.9 s and 205 MB peak on the fleet."""
+    import tempfile
+
+    from portfolio_monitor_probe import fleet_alignment
+
+    with tempfile.TemporaryDirectory(prefix="scc_fleet_") as tmp:
+        # resolve(): the long name. TEMP can be an 8.3 path (TEMPAD~1), which WSL's /mnt/c does not resolve.
+        return fleet_alignment(Path(tmp).resolve(), day)
+
+
 def run_checks(got: dict[str, Any]) -> list[dict]:
     l2 = layer2_records(got.get("l2") or {})
     cheat: dict[tuple, dict] = {}
@@ -477,7 +561,7 @@ def run_checks(got: dict[str, Any]) -> list[dict]:
         check_ask_headline(got.get("ask_all") or {}, asked_sport=None),
         check_ask_headline(got.get("ask_nba") or {}, asked_sport="nba"),
         check_sim_attribution(got.get("ask_nba") or {}, l2),
-        check_plan_vs_orders(got.get("plan") or {}, got.get("live") or {}, l2),
+        check_live_plan_follows_board(got.get("fleet") or {}, got.get("live") or {}, l2),
         check_venue_price_hidden(got.get("live") or {}, l2),
         check_sport_card_bias(got.get("nhl_cards") or {}, got.get("l1_nhl") or {}),
     ]
@@ -508,6 +592,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     started = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     got, errors = fetch_all(args.base_url.rstrip("/"), token, day)
+    fleet, fleet_err = read_fleet_plans(day)
+    if fleet_err:
+        errors["fleet"] = fleet_err  # the live-plan check cannot be judged: the reading is incomplete, not a pass
+    else:
+        got["fleet"] = fleet
     finished = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     checks = run_checks(got)
     reading = {"date": day, "base_url": args.base_url, "read_from": started, "read_to": finished, "fetch_errors": errors, "checks": checks}
