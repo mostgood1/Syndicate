@@ -2561,6 +2561,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - FALSIFIED for a sport if (1) or (2) fails. Its g then stays out of the table: that sport keeps its raw projection with the switch on, and the others still land default-off.
 
 ### web-anon-limit-load-1128 — OPEN — opened 2026-11-28 — session 9ef6a9cf-ad23-41e7-9802-e8acc9debce7
+- STATUS 2026-11-28 2:05 PM CST: NOT LOADED, aborted before the down (deploys.md 2026-11-28 19:54:29Z). live-odds-worker read CLEAR in 0 of 24 preflight rounds (3-15 odds jobs in flight; ~40 live college basketball games) while the drain held the board 22 min stale, so I undrained at 19:54:29Z, released the claims and restored the env file byte-identical (sha16 290f86bd5493eb45). 12-08 item M is unchanged. Retry needs a quiet fleet (late night, e.g. ~2 AM CST); the user's call.
 - Goal: Load todo #857's web recycle limit WEB__SYNDICATE_WEB_WORKER_ANON_LIMIT_MB=1500 now (user 'Load it now' 2026-11-28 ~1:30 PM CST) with one drained full down/up of the fleet: every WEB_MEMORY_GUARD_ARMED after the up reads 1425-1500 MB with margins 150/600, the gunicorn master carries the key, env compare shows only this key added on web, 0 Tracebacks, money LIVE; not a betting change
 - Files: docs/ai_context/todo.md (#857 one LOADED bullet only)
 - Also writes, as additions those files invite (no claim): one `- LOADED` line under `#### M` in .syndicate/window_2026-12-08_batch.md (lane window-1208-batch's file), one deploys.md entry, one LOADED line in lane web-recycle-anon-limit
