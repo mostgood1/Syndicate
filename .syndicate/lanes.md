@@ -2526,6 +2526,15 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - A fitted line arm (g = 0.61 / 0.88 / 0.47) flattens the holdout table (0.7-1.0: -20.8% to -3.1% [-8.9, +3.5]) and improves Brier beyond noise (NBA -0.0071, NFL -0.0259, NCAAF -0.0114). It is still worse than the market, it gives no ROI gain on the sim-backed side (-6.2% to -7.0%), and its naive mean pull biases football low (+9-10%).
   - **Building an anchor is the user's decision.** Kit: `C:\SyndicateProd\research\sim_form_regression_2026-11-28\`.
 
+### web-anon-limit-load-1128 — OPEN — opened 2026-11-28 — session 9ef6a9cf-ad23-41e7-9802-e8acc9debce7
+- Goal: Load todo #857's web recycle limit WEB__SYNDICATE_WEB_WORKER_ANON_LIMIT_MB=1500 now (user 'Load it now' 2026-11-28 ~1:30 PM CST) with one drained full down/up of the fleet: every WEB_MEMORY_GUARD_ARMED after the up reads 1425-1500 MB with margins 150/600, the gunicorn master carries the key, env compare shows only this key added on web, 0 Tracebacks, money LIVE; not a betting change
+- Files: docs/ai_context/todo.md (#857 one LOADED bullet only)
+- Also writes, as additions those files invite (no claim): one `- LOADED` line under `#### M` in .syndicate/window_2026-12-08_batch.md (lane window-1208-batch's file), one deploys.md entry, one LOADED line in lane web-recycle-anon-limit
+- Hypothesis: n/a (a load; predictions from findings_2026-11-20_web_recycle_anon_limit.md: web memory recycles fall from ~46-57/h with a board page open to <=2/h)
+- Falsification test: n/a for the load; the load check fails if any ARMED line after the up reads outside 1425-1500 or the master lacks the key
+- Verification: kit_after_up_857.sh <up_utc> ARMED_all_in_1425_1500_with_margins_150_600= True + gunicorn_master env 1500; fleet_role_env_reading.py compare --expect-added SYNDICATE_WEB_WORKER_ANON_LIMIT_MB COMPARE OK; kit_after_up.sh healthz 200 and 0 Tracebacks; deploys.md entry with the readings
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
