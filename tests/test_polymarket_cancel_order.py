@@ -204,26 +204,42 @@ def test_an_order_with_no_market_slug_is_refused_because_the_cancel_needs_one(mo
     assert sends == []
 
 
-def test_the_POLYMARKET_cancel_is_not_yet_wired_into_any_automatic_path():
-    """Operator capability only, FOR NOW -- and the distinction is deliberate.
+#: The ONE automatic caller whose argument has been made (see the test below).
+#: Adding a path here is the act of making that argument for a new caller.
+_ARGUED_AUTOMATIC_CANCEL_CALLERS = ["syndicate/features/shared/polymarket_stale_cancel.py"]
+
+
+def test_the_POLYMARKET_cancel_has_no_automatic_caller_beyond_the_argued_stale_cancel():
+    """One automatic caller, argued; any other one fails here until it is argued too.
 
     Kalshi already HAS an automatic cancel: `execution_ledger._cancel_stale_resting`
     pulls resting orders past an age and price-band rule, bounded by
-    `SYNDICATE_EXECUTION_MAX_CANCELS` and logged by name. That is a sound design
-    and this adapter is its missing Polymarket sibling.
+    `SYNDICATE_EXECUTION_MAX_CANCELS` and logged by name. That function's own
+    reasoning is: *"Cancelling costs nothing at Kalshi -- an unfilled order carries
+    no fee -- so the asymmetry runs the right way: a cancel we should not have made
+    costs a re-place, a fill we should not have taken costs the stake."*
 
-    But wiring it there has a PRECONDITION that is verified for one venue and
-    unknown for the other. That function's own reasoning is: *"Cancelling costs
-    nothing at Kalshi -- an unfilled order carries no fee -- so the asymmetry
-    runs the right way: a cancel we should not have made costs a re-place, a
-    fill we should not have taken costs the stake."* **Nobody has established
-    that Polymarket charges nothing to cancel.** Its fee model was falsified at
-    low prices only today, so importing the asymmetry argument on faith is
-    exactly the move this lane keeps catching.
+    Until 2026-11-28 nobody had established that Polymarket charges nothing to
+    cancel, so this test asserted NO automatic caller (its fee model had been
+    falsified at low prices, and importing the asymmetry argument on faith was the
+    move this file exists to catch).
 
-    Until that is measured, choosing WHICH leg of a duplicate pair to retire
-    stays a human judgement about sizing intent. This test fails the day someone
-    wires it up, which is when that argument needs making explicitly.
+    **ESTABLISHED 2026-11-28 (lane `polymarket-stale-cancel`):** Polymarket US's fee
+    schedule (https://docs.polymarket.us/fees, effective 2026-11-25 9:45 PM ET, read
+    2026-11-28) answers "Do I pay fees when my order is canceled or expires?" with
+    "No. Fees are only charged when a trade executes" -- a cancelled, expired or
+    rejected order is charged nothing. The asymmetry therefore holds at Polymarket
+    too. One caveat travels with it: the fee COEFFICIENT is fixed when an order is
+    inserted, so a re-place after a cancel pays the schedule in force at the
+    re-place.
+
+    The argued caller is `polymarket_stale_cancel.py` (default OFF behind
+    `SYNDICATE_POLYMARKET_STALE_CANCEL`). It makes no duplicate-leg judgement: it
+    names one order WE placed, a taker order resting untouched >= 15 min whose price
+    the book has left, and `cancel_order` still reads first and refuses a filled,
+    cancelled, expired or mismatched order. Choosing WHICH leg of a duplicate pair to
+    retire stays a human judgement about sizing intent -- a caller that does that is
+    a different argument, and this test fails until it is made.
     """
     import pathlib
     import re
@@ -238,10 +254,26 @@ def test_the_POLYMARKET_cancel_is_not_yet_wired_into_any_automatic_path():
         # and `execution_exits` imports `_read_book` from this module -- a
         # substring match called that a Polymarket cancel caller (2026-10-20).
         if "polymarket_us_orders import" in text and re.search(r"\bcancel_order\b", text):
-            callers.append(str(path.relative_to(root)))
+            callers.append(path.relative_to(root).as_posix())
         elif "polymarket_us_orders.cancel_order(" in text:
-            callers.append(str(path.relative_to(root)))
-    assert callers == [], (
-        "the Polymarket cancel is now called automatically by "
-        f"{callers} -- establish the cancellation FEE first (see docstring)"
+            callers.append(path.relative_to(root).as_posix())
+    assert sorted(callers) == sorted(_ARGUED_AUTOMATIC_CANCEL_CALLERS), (
+        "the Polymarket cancel's automatic callers changed: found "
+        f"{sorted(callers)}, argued {_ARGUED_AUTOMATIC_CANCEL_CALLERS} -- a new caller needs "
+        "its own argument (see docstring); a removed one should leave the allowlist"
     )
+
+
+def test_the_argued_stale_cancel_caller_is_still_default_OFF(monkeypatch):
+    """The allowlist above argued a caller that does nothing unless switched on.
+
+    Absent, blank and unknown values must all read OFF, so the allowlisting cannot
+    by itself turn a cancel on anywhere.
+    """
+    from syndicate.features.shared import polymarket_stale_cancel as stale
+
+    monkeypatch.delenv(stale.ENV, raising=False)
+    assert stale.mode() == stale.MODE_OFF
+    for raw in ("", "  ", "bogus", "OFFF", "off"):
+        monkeypatch.setenv(stale.ENV, raw)
+        assert stale.mode() == stale.MODE_OFF, raw

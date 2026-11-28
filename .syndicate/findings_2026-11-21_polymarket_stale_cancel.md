@@ -206,3 +206,33 @@ User, typed in this session, 11-23 about 8:00 AM CST: **"load the polymarket sta
     12-08 `on` load would rest on a cancel call never exercised in production. Order flow is thin (26 orders in 3.3 days,
     cf. lead venue-order-family-census 11-27: polymarket placed 0 in 24 h).
 - 2026-11-27 (CST) daily tally (daily review, 2:10 AM CST 11-28; window 06:00Z 11-27..06:00Z 11-28, covered=yes): would_cancel 0 (0 distinct), S2 n/a (mismatch_refusals 0), S3 n/a, untouched_15m_orders 0 of 17 polymarket_orders_with_state_lines, cancel_stale 0, cancel_sent 0.
+
+## Cancellation fee established; the tripwire is argued (2026-11-28 1:47 PM CST)
+
+The user asked for this ("Yes, fix the test"). `tests/test_polymarket_cancel_order.py::test_the_POLYMARKET_cancel_is_not_yet_wired_into_any_automatic_path`
+had been red on main since this lane's module landed. By design, it failed the day anything called
+`polymarket_us_orders.cancel_order` automatically. It named its precondition: establish that Polymarket charges
+nothing to cancel, which Kalshi's stale-cancel asymmetry argument assumes.
+
+- **Evidence.** Polymarket US's fee schedule is https://docs.polymarket.us/fees, linked from
+  polymarketexchange.com/fees-hours.html. It was read 2026-11-28 and is effective exchange-wide from 11-25 9:45 PM ET.
+  - Its FAQ says: "Fees are only charged when a trade executes."
+  - A cancelled, expired or rejected order is charged nothing.
+  - So the asymmetry holds at Polymarket too. A wrong cancel costs a re-place, and a wrong fill costs the stake.
+  - **Caveat:** the fee coefficient is fixed when an order is inserted, so a re-placed order pays the schedule in force
+    at the re-place.
+- **The test now (renamed `test_the_POLYMARKET_cancel_has_no_automatic_caller_beyond_the_argued_stale_cancel`):**
+  - the automatic callers must equal the allowlist `[syndicate/features/shared/polymarket_stale_cancel.py]`;
+  - any other caller fails, and the error asks for that caller's own argument;
+  - duplicate-leg selection stays a human judgement.
+  - Probe: a temporary second caller made the test fail as intended, and the probe was then removed.
+  - A new test, `test_the_argued_stale_cancel_caller_is_still_default_OFF`, pins `mode()` to OFF for absent, blank and
+    unknown values.
+- **Result:** 59 of 59 pass (`tests/test_polymarket_cancel_order.py` + `tests/test_polymarket_stale_cancel.py`).
+  Test-only: no runtime code changed, nothing ships to the fleet, and it is not a betting change. The 12-08 `on` load
+  still waits for the user's final yes in the window.
+- **Lead for lane `portfolio-monitor` (not followed here).** The same page describes a **70% taker rebate for API
+  traders, 11-21..12-31**, plus API taker trades at a flat coefficient of 0.0695 (fee = coefficient × contracts × p ×
+  (1 − p)). If our Polymarket taker fills qualify, the ledger's `fees_dollars` (which carries `fee_is_upper_bound`) may
+  overstate the net fee since 11-21. That would make the Polymarket net-of-fee CLV and ROI readings pessimistic. Check it
+  against the venue's own fee fields before using it.
