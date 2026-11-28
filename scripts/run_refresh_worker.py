@@ -7181,6 +7181,85 @@ def _book_grid_sports_with_new_live_quotes(selected_date: str, now: float) -> li
     return due
 
 
+# PRIOR-DATE LIVE PRICING (todo #869, lane ncaab-prior-date-live-pricing; user 2026-11-28 chose "Both parts").
+#
+# WHY. After midnight Central a game of the previous date that is still in play was priced only from TODAY's quote
+# file. Measured 11-28 (findings 2026-11-28): the tick rebuilt 11-27 once after the roll (06:02Z, 31 overlay cards)
+# and never again, while that file took the #792 in-play pull's 60 s quotes for the two late games, 403-430 rows per
+# 10 min, unread. Today's builds priced only the shared sweep's copies (74-98 rows every 10-20 min): written 0-29
+# rows per 10 min, the overlay 0-5 cards, against 17-31 cards before midnight on the same games.
+#
+# WHAT. For a sport this switch lists, the tick also builds the PREVIOUS date -- grid and in-play overlay, in the
+# foreground, on regular rounds and price-on-pull passes -- while that date's quote file took new quotes since it
+# was last built, within the last `_PRIOR_DATE_LIVE_QUIET_SECONDS`, and within `_prior_date_live_pricing_hours()`
+# of midnight. Fresh quotes on a past date mean a game still in play: only the in-play pull files there after the
+# roll. Each such build costs about what that file's build cost every 30-60 s before midnight (11-28: 4.5-11.5 s).
+# While one runs the tick stays on the live cadence. The same switch files NCAAB's quotes by their Central tip day
+# (`refresh_ncaab_odds_history._append_ncaab_book_quotes`), so neither half loads without the other: tip-day filing
+# alone would empty the only file still priced.
+#
+# A BETTING CHANGE (the previous date's carryover board prices rows it did not), so a window load only.
+# `SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS=ncaab` (a comma list); absent or empty = OFF, today's behaviour.
+_PRIOR_DATE_LIVE_PRICING_ENV = "SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS"
+_PRIOR_DATE_LIVE_PRICING_HOURS_ENV = "SYNDICATE_PRIOR_DATE_LIVE_PRICING_HOURS"
+_PRIOR_DATE_LIVE_PRICING_HOURS_DEFAULT = 6.0
+_PRIOR_DATE_LIVE_QUIET_SECONDS = 600.0
+# sport -> {"date", "built_at", "quotes_read_at"} of its last prior-date live build, in THIS process.
+_BOOK_GRID_PRIOR_LIVE_STATE: dict[str, dict[str, Any]] = {}
+
+
+def _prior_date_live_pricing_sports() -> frozenset[str]:
+    """The sports the switch lists, among the grid's own. Absent, empty or unknown names = none (OFF)."""
+    raw = str(os.environ.get(_PRIOR_DATE_LIVE_PRICING_ENV) or "")
+    listed = {token.strip().lower() for token in raw.split(",") if token.strip()}
+    return frozenset(listed & set(_BOOK_GRID_SPORTS))
+
+
+def _prior_date_live_pricing_hours() -> float:
+    raw = str(os.environ.get(_PRIOR_DATE_LIVE_PRICING_HOURS_ENV) or "").strip()
+    try:
+        value = float(raw) if raw else _PRIOR_DATE_LIVE_PRICING_HOURS_DEFAULT
+    except ValueError:
+        value = _PRIOR_DATE_LIVE_PRICING_HOURS_DEFAULT
+    return max(0.0, min(12.0, value))
+
+
+def _book_grid_prior_live_due(selected_date: str, now: float, *, on_pull: bool) -> list[str]:
+    """Listed sports whose PREVIOUS date is due a live build now (see the block above). [] when the switch is off,
+    outside the window after midnight, or with nothing new. A price-on-pull pass also keeps the pull's own gaps."""
+    sports = _prior_date_live_pricing_sports()
+    if not sports:
+        return []
+    from zoneinfo import ZoneInfo
+
+    try:
+        start = date.fromisoformat(selected_date)
+        midnight = datetime(start.year, start.month, start.day, tzinfo=ZoneInfo("America/Chicago")).timestamp()
+    except (TypeError, ValueError):
+        return []
+    if not 0.0 <= now - midnight <= _prior_date_live_pricing_hours() * 3600.0:
+        return []
+    previous_date = (start - timedelta(days=1)).isoformat()
+    due: list[str] = []
+    for sport in sorted(sports):
+        changed = _book_grid_shard_mtime(sport, previous_date)
+        if changed is None or now - changed > _PRIOR_DATE_LIVE_QUIET_SECONDS:
+            continue
+        info = _BOOK_GRID_PRIOR_LIVE_STATE.get(sport) or {}
+        same_date = info.get("date") == previous_date
+        read_at = float(info.get("quotes_read_at") or 0.0) if same_date else 0.0
+        if changed <= read_at:
+            continue
+        if on_pull:
+            built_at = float(info.get("built_at") or 0.0) if same_date else 0.0
+            if now - built_at < _BOOK_GRID_PRICE_ON_PULL_MIN_GAP_SECONDS:
+                continue
+            if now - changed < _BOOK_GRID_PRICE_ON_PULL_QUIET_SECONDS:
+                continue
+        due.append(sport)
+    return due
+
+
 def _book_grid_per_sport_window_enabled() -> bool:
     """Prune (sport, date) pairs no board will ever read. `#565`.
 
@@ -7344,12 +7423,17 @@ def _run_book_grid_artifact_tick(*, pull_only: bool = False) -> dict[str, Any] |
     # PRICE ON PULL (see `_book_grid_sports_with_new_live_quotes`): between ticks, rebuild only the live
     # sports whose quotes just landed. The regular clock is not touched by such a pass.
     on_pull: list[str] = []
+    # A pull pass for the PREVIOUS date's live sports alone (todo #869, `_book_grid_prior_live_due`): today builds
+    # nothing on it. Always False with the switch off.
+    prior_only = False
     # `pull_only` (todo #803, `_book_grid_pull_check`): a look between the loop's other steps runs a price-on-pull
     # pass or nothing -- never the regular round, which stays at the grid step.
     if pull_only or now - _BOOK_GRID_LAST_RUN.get("all", 0.0) < interval:
         on_pull = _book_grid_sports_with_new_live_quotes(central_today_iso(), now)
         if not on_pull:
-            return None
+            if not _book_grid_prior_live_due(central_today_iso(), now, on_pull=True):
+                return None
+            prior_only = True
     else:
         _BOOK_GRID_LAST_RUN["all"] = now
         # Regular ticks only: a slow sport skips the tick right after the one that built it (#790).
@@ -7395,6 +7479,9 @@ def _run_book_grid_artifact_tick(*, pull_only: bool = False) -> dict[str, Any] |
         # A price-on-pull pass is today's live sports and nothing else: no previous date, no
         # requested rebuilds, no forward dates. Those stay on the regular tick.
         dates, rebuild_previous, rebuild_only = [selected_date], False, {}
+    if prior_only:
+        # Nothing of today's: the previous date's live builds below are the whole pass (todo #869).
+        dates, rebuild_previous, rebuild_only = [], False, {}
 
     # FORWARD DATES, so a slate window has something to read (`#329`).
     #
@@ -7420,7 +7507,7 @@ def _run_book_grid_artifact_tick(*, pull_only: bool = False) -> dict[str, Any] |
     # BOOK_GRID_TICK already logs what it built, so the first ticks after this
     # ships are the measurement.
     forward_days = _book_grid_forward_days()
-    if forward_days > 0 and not on_pull:
+    if forward_days > 0 and not on_pull and not prior_only:
         interval_forward = interval * _BOOK_GRID_FORWARD_INTERVAL_MULTIPLE
         if now - _BOOK_GRID_LAST_RUN.get("forward", 0.0) >= interval_forward:
             _BOOK_GRID_LAST_RUN["forward"] = now
@@ -7443,7 +7530,7 @@ def _run_book_grid_artifact_tick(*, pull_only: bool = False) -> dict[str, Any] |
     live_cadence = _book_grid_live_cadence_active()
     # LIVE FIRST (todo #803; see `_book_grid_is_background_job`): on the live cadence, or on the first round after
     # a start (no sport's state for today yet), background work is queued and drained under a budget.
-    live_first = (not on_pull and _book_grid_live_first_enabled()
+    live_first = (not on_pull and not prior_only and _book_grid_live_first_enabled()
                   and (live_cadence or not any(info.get("date") == selected_date for info in _BOOK_GRID_SPORT_STATE.values())))
     if _BOOK_GRID_LAST_RUN.get("background_date") != selected_date:
         _BOOK_GRID_BACKGROUND_QUEUE.clear()
@@ -7625,6 +7712,21 @@ def _run_book_grid_artifact_tick(*, pull_only: bool = False) -> dict[str, Any] |
         if (build_date, sport) in _BOOK_GRID_BACKGROUND_QUEUE:
             _BOOK_GRID_BACKGROUND_QUEUE.remove((build_date, sport))  # built now: it leaves the queue
         _build_one(build_date, sport)
+    # PRIOR-DATE LIVE PRICING (todo #869; `_book_grid_prior_live_due`): the previous date of a listed sport whose
+    # quote file took fresh quotes, in the foreground. [] with the switch off, so nothing below runs.
+    prior_live_built: list[str] = []
+    for sport in _book_grid_prior_live_due(selected_date, now, on_pull=bool(on_pull) or prior_only):
+        pair = (previous_date, sport)
+        if pair in foreground:
+            continue  # this round already built it
+        if pair in _BOOK_GRID_BACKGROUND_QUEUE:
+            _BOOK_GRID_BACKGROUND_QUEUE.remove(pair)  # built now: it leaves the queue
+        read_at = time.time()
+        before = len(written)
+        _build_one(*pair)
+        _BOOK_GRID_PRIOR_LIVE_STATE[sport] = {"date": previous_date, "built_at": now, "quotes_read_at": read_at}
+        if len(written) > before:
+            prior_live_built.append(sport)
     # The queue, after the foreground: until the budget is spent, always at least one job (todo #803).
     background_built: list[str] = []
     background_seconds = 0.0
@@ -7661,15 +7763,17 @@ def _run_book_grid_artifact_tick(*, pull_only: bool = False) -> dict[str, Any] |
         sport for sport, info in _BOOK_GRID_SPORT_STATE.items()
         if info.get("date") == selected_date and not info.get("live") and _book_grid_sport_starting_soon(info, now)
     )
-    if on_pull:
+    # A previous-date game still in play holds the live cadence too (todo #869): bounded by the switch, the window
+    # after midnight and fresh quotes on that date's file, so it cannot latch the cadence on.
+    if on_pull or prior_only:
         # A price-on-pull pass built only its own sports; every other sport's state is as the last
         # full tick left it, so liveness is read across all of today's state, never just this pass.
         any_live_state = any(
             info.get("live") for info in _BOOK_GRID_SPORT_STATE.values() if info.get("date") == selected_date
         )
-        _BOOK_GRID_LAST_RUN["any_live"] = bool(any_live_state or starting_soon)
+        _BOOK_GRID_LAST_RUN["any_live"] = bool(any_live_state or starting_soon or prior_live_built)
     else:
-        _BOOK_GRID_LAST_RUN["any_live"] = bool(any_live_today or starting_soon)
+        _BOOK_GRID_LAST_RUN["any_live"] = bool(any_live_today or starting_soon or prior_live_built)
 
     # Marked only after the pass, so a crash mid-rebuild retries next tick
     # rather than marking the day done and leaving it frozen for good.
@@ -7683,7 +7787,7 @@ def _run_book_grid_artifact_tick(*, pull_only: bool = False) -> dict[str, Any] |
 
     if not written and not skipped and not deferred_slow and not queued_now and not skipped_fresh:
         return None
-    return {
+    report = {
         "date": selected_date,
         "written": written,
         "skipped_no_shard": skipped,
@@ -7719,6 +7823,13 @@ def _run_book_grid_artifact_tick(*, pull_only: bool = False) -> dict[str, Any] |
         # todo #803: live sports this round skipped because a price-on-pull pass rebuilt them moments ago.
         "skipped_fresh": skipped_fresh,
     }
+    # todo #869: the previous date's live builds this round (also in `written` as `sport:rows@date`). Only when
+    # there were any, so the line is unchanged with the switch off.
+    if prior_live_built:
+        report["prior_live"] = prior_live_built
+    if prior_only:
+        report["prior_only"] = True
+    return report
 
 
 # Sports we would trade if Kalshi lists them. MATCHED against tickers Kalshi

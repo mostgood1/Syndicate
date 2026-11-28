@@ -724,12 +724,30 @@ def _append_ncaab_book_quotes(rows: list[dict], *, date_iso: str, league: str = 
                     continue
                 quotes.append({**base, "market": market, "selection": selection, "price": price, "line": line})
 
-        append_book_quotes(
-            sport=league,
-            date_str=str(date_iso),
-            rows=quotes,
-            captured_at=dt.datetime.now(dt.timezone.utc).isoformat(),
-        )
+        captured_at = dt.datetime.now(dt.timezone.utc).isoformat()
+        # BY THE CENTRAL TIP DAY, when the league is listed in SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS (todo #869,
+        # lane ncaab-prior-date-live-pricing; user 2026-11-28 chose "Both parts"). Off (absent, the default), every
+        # quote of a run is filed under the run's date, as always. The bulk `/odds` call returns every event, so a
+        # run files other days' games too. Measured 11-28: the 11-27 file held 12,830 pregame rows of 62 11-28 games;
+        # the 11-29 file held the two late 11-27 games' in-play rows. On, each quote goes to the shard of its own
+        # game's Central day (`kickoff_shard_date`, like NCAAF and soccer's change O). A quote with no kickoff stays
+        # under the run's date. THE SAME SWITCH makes the book-grid tick price the previous date while its file
+        # takes fresh quotes (`run_refresh_worker._book_grid_prior_live_due`): filed by tip day without that, a
+        # game still live after midnight would leave the one file still priced. A BETTING CHANGE: window load only.
+        listed = {token.strip().lower() for token in str(os.environ.get("SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS") or "").split(",")}
+        if league not in listed or not quotes:
+            append_book_quotes(sport=league, date_str=str(date_iso), rows=quotes, captured_at=captured_at)
+            return
+        from syndicate.features.shared.odds_book_quotes import kickoff_shard_date
+
+        shards: dict[str, list[dict]] = {}
+        for quote in quotes:
+            shards.setdefault(kickoff_shard_date(quote) or str(date_iso), []).append(quote)
+        for shard_date, shard_rows in sorted(shards.items()):
+            append_book_quotes(sport=league, date_str=shard_date, rows=shard_rows, captured_at=captured_at)
+        if set(shards) != {str(date_iso)}:
+            print(f"[odds_book_quotes] QUOTE_SHARD_TIP_DAY league={league} run_date={date_iso} "
+                  f"shards={','.join(f'{d}:{len(r)}' for d, r in sorted(shards.items()))}", flush=True)
     except Exception as exc:  # noqa: BLE001
         print(f"[odds_book_quotes] ncaab append FAILED {type(exc).__name__}: {exc}")
 
