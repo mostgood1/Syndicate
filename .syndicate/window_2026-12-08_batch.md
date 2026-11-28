@@ -6,6 +6,9 @@ The window is Tue 2026-12-08, 2:00-7:00 AM CST (08:00-13:00Z), per `.syndicate/b
 - **Batch task:** `window-batch-load-1208`, firing 2026-12-08 2:15 AM CST (08:15Z).
 - **Backup task:** `window-batch-load-1208-backup`, firing 3:45 AM CST (09:45Z). It runs the batch only if the batch
   never started, and it runs the same prompt, checked by sha256.
+- **Ask task:** `window-ask-1207`, Mon 12-07 2:00 PM CST (backup `window-ask-1207-backup`, 6:00 PM). It puts each
+  item's load question to the user and records the user's own answers under `#### <letter>` below. An answer given in
+  another session still counts if its line follows the form below.
 - **Shape:** one claimed ff to an exact `origin/main` SHA and ONE drained full down/up, modelled on the 11-24 batch
   (`nfl-level-refit-load-1120`, deploys.md 2026-11-24 08:30:10Z). Every item is lettered and droppable on its own.
 
