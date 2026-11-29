@@ -356,6 +356,7 @@ Two lanes the triage proposed closing were left OPEN on purpose:
   - **STILL OPEN:** the price a pick is judged at. Suggested uses the best sportsbook; the purchaser re-prices at the venue, where 3 of 30 venue-listed picks cleared +2% gross at 20:15Z.
   - Re-run `scripts/surface_consistency_check.py` after the load. `plan_vs_orders` should drop, and the number of rows bought is the reading to watch.
   - **ANSWERED 2026-11-28 ~1:35 PM CST** (user "Sportsbook, live tag", after the step 2 replay: venue net at +2% left 0 pregame picks of 40). Picks stay judged at the best sportsbook; the live book keeps its intersection rule. Step 3: every pick surface shows the buyer's own verdict (bought / in the live plan at a venue price / not bought and why), read from the live plans. The venue-net switch was dropped unlanded. `plan_vs_orders` compared two key spaces that cannot meet; it is replaced (findings "Step 2 decision").
+  - **CHEAT SHEETS 2026-11-29 20:51Z: tag LOADED** (`026a16fe8`, joint web load with v6). The cheat_page reading is 3 of 3 match. Owed: a "buying" reading; the "not judged yet" detail wording (lead to live-rail).
   - **STEP 3b LOADED 2026-11-29 18:24-18:47Z (12:24-12:47 PM CST), MET**, betting change no.
     - Web reload, plus a board-child TERM under a drain.
     - Writer: 11-29's document has 135 Suggested picks and 0 unaccounted. The board shows 88 "Live buyer" chips, and `live_tag_follows_verdict` reads 0 of 25 bad.

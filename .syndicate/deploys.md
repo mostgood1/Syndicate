@@ -64927,3 +64927,16 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - "Sim projects" is in Every prop, filled on 188 of 196 rows.
 - **OWED (verify):** the 8:00 PM CST Tomorrow build (~02:00Z 11-30) stamps the 11-30 sheets `section_rules` 6, with `sections.sim_edge` empty on every sport. The page for `?date=2026-11-30` then prints the v6 note and no Sim vs the line section. Watcher: `watch_v6_2000.sh`. The oversight lane records its own `cheat_page` reading under this entry.
 - Claim released after this entry.
+- **READING, lane `surface-consistency-oversight` (the live-verdict half of this load; todo #861 step 3b; user "Load both now" in that session too, 2:36 PM CST), read-only:**
+  - **Same load observed independently:** the fleet checkout contains `026a16fe8` and `cfc39bd9d` (in `fd18080c7`); web.log `Handling signal: hup` 20:51:47.7Z.
+  - **The page, before / after** (`C:\tmp\scc_oversight_d5aa\cheat_page_probe_861.py`, one GET of `/cheatsheets?date=2026-11-29`):
+    - 20:38:36Z: 56 picks, 0 tagged, the template's `p.live_verdict` 0.
+    - 20:54:43Z: 56 picks, **3 tagged** (1 "passed", 2 "not judged yet"), `p.live_verdict` 3. MET.
+  - **Why only 3 of 56:** 54 of the 56 picks are `on_board` false by mid-afternoon (the board no longer suggests them), and the buyer's document does not hold them, so they get NO tag. That is by design: a dropped pick is never shown as "not judged yet".
+    - The 2 picks still on the board are not in the 14:32 CST document, so they read "not judged yet".
+    - The NFL "Over 1.5 Receptions" pick is `on_board` false but in the document: "Live buyer: passed -- Kalshi's own feed doesn't price it; Polymarket doesn't list it (as of 2:32 PM CT)".
+  - **`surface_consistency_check.py --date 2026-11-29`** (20:55:29-20:56:31Z, the new `cheat_page` surface reads the page's own data): **`live_tag_follows_verdict` 0 of 5 bad** (cheat_page 3 of 3, nhl_cards 2 of 2).
+    - rc 2: 2 of the reading's fetches (`cheat_nhl`, `ask_all`) got ConnectionResetError while web's workers were recycling, booting about once a minute 20:43-20:45Z. The reading is incomplete for those two; nothing contradicts the tag.
+  - **Wording note, owed:** on the cheat sheets, "not judged yet" says "Picked after the live buyer's last build". The sheet's `on_board` is as of the sheet's own refresh, which can be older than that build, so the detail can be untrue there. "Not in the live buyer's last build" is true everywhere. It is a lead for `live-rail`, which owns `live_verdict.py` since 11-29.
+  - **Board, seen in passing (lead to `board`, not chased):** the board child started 18:47Z (lane surface-consistency-oversight's TERM) builds slowly again within 2 h. 811 s at 20:02-20:16Z; a build entered 20:34:44Z was still running at 20:56:52Z. That is the same climb as the old child's 1,240 s build at 4.2 GB.
+  - Loan from `cheat-sheets` (sublet by `cheat-sheet-optimization`) RETURNED at this reading.
