@@ -73,6 +73,24 @@
 
 ---
 
+### `#877` — **NHL CARDS SAID "SCHEDULED" FOR FINAL AND LIVE GAMES, AND THE PAGE'S PUCK DROP WAS A DAY EARLY: THE SCOREBOARD SNAPSHOT WRITES `gameState`/`gameDate`, THE PAGE'S BUNDLE JOIN READS `game_state`/`scheduled_start_utc`, AND `/nhl/api/cards` NEVER JOINS IT. FIX ON MAIN, DEFAULT OFF; LOAD IS WEB ONLY, NOT A BETTING CHANGE** `[2026-11-29, lane nhl-cards-game-state (area nhl), session db579b68; lead from surface-consistency-oversight; findings `.syndicate/findings_2026-11-29_nhl_cards_game_state.md`]`
+
+- **Measured, read-only, 11-29:**
+  - At 23:05:42Z, `/nhl/api/cards` said Scheduled for MIN @ CHI (final 3-2) and VAN @ BOS (live). Layer 1 had them final and live.
+  - The `/nhl/cards` page fixed the badges client-side but showed "PUCK DROP 11/28, 6:00 PM CST" for both (real starts 19:00Z and 22:00Z on 11-29) and a stale "FUT" badge.
+- **Cause:** one artifact, two readers, neither correct.
+  - (a) `_prediction_bundle_rows` matches the snapshot row (the real `gamePk` lands) but reads keys it never has, so the state stays FUT and the start stays the bare date.
+  - (b) `_games_from_artifact` builds the API cards from the predictions row alone.
+- **Fix:** `SYNDICATE_NHL_CARDS_SCOREBOARD_STATE` (absent = today).
+  - (a) reads the snapshot's own column names.
+  - (b) `_apply_scoreboard_state` copies state, scores and start time onto prediction-row games. It reads disk only and leaves `gamePk` alone.
+  - Tests: 22 new; 40 of 40 NHL cards tests pass.
+  - Fleet replay (23:20Z): off is byte-identical to the fleet's current code; on reads Final / Live P2 with the real starts.
+- **Why web only:** the BOARD is built from the same `build_cards_page_context` on refresh-worker, and its game state reads `shared_game_state.final`. `WEB__SYNDICATE_NHL_CARDS_SCOREBOARD_STATE=on` reaches web only: checked 11-29 against the loaded `WEB__` key, present on web and absent on both workers.
+- **OWED:**
+  - the user's load decision: one `WEB__` line at a drained full down/up (not a betting change, so no window needed);
+  - after the load, the findings section 5 prediction on the first NHL evening.
+
 ### `#876` — **OWED ITEMS FROM 11 STALE LANES CLOSED BY THE 2026-11-29 LANE TRIAGE** `[2026-11-29, user "proceed" on the triage proposal; lanes.md blocks now read CLOSED 2026-11-29]`
 
 Closing a lane released its file claims; it did not settle what the lane still owed. Each line below is the owed piece. A session that picks one up opens a NEW lane for it. The old CLOSED block in `lanes.md` (later `lanes_closed.md`) holds the history. Evidence for each call is in the triage doc: https://claude.ai/artifact/36bdjZkdQ6jUxTPkvV6KY8

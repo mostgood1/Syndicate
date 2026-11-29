@@ -2944,7 +2944,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - STATUS 2026-11-29 22:55Z: item P of the 12-08 batch (`0863e273c`). Kit `C:\tmp\w1208_nhl875\kit_env_nhl875.sh` (sha16 `0871a38c2dd7812b`, self-test PASS). REQUIRED `502e10567`, already in the fleet checkout (HEAD `fd18080c7`, 22:33Z). Load check `C:\tmp\w1208_batch\nhl875_lens_check.py` (MET = `P_LOADED_MET`; read `P_NOT_LOADED` 11-29). Detail: findings, todo #875, the window file's `### P`, log 2026-11-29 22:55Z. The superseded RESULT and ADD YES lines are in `lanes_history.md`.
 
 ### nhl-owner — OPEN — opened 2026-11-29 — session db579b68-ac5e-48f6-8fbd-f9c3e3f7b480
-- GOAL (verbatim): Own the NHL area (.syndicate/owners.md; user 'Yes, as drawn' 2026-11-29; ownership change relayed to session db579b68 2026-11-29): one NHL queue of readings and fleet events in this block; at most 4 open NHL child lanes; every NHL child carries an Area: nhl line and a pointer line here. EDITS NO CODE: each child keeps its own files and readings — **GOAL: MET as of 2026-11-29 22:55Z (session db579b68); stays OPEN as the standing NHL owner.** Reading: `python scripts/check_area_owners.py` reports no NHL finding (digest "4 NO_OWNER, 1 TOO_MANY_KIDS", none of them nhl). Open NHL children: 1 of at most 4. The queue's one load and one reading each have a dated line naming the window.
+- GOAL (verbatim): Own the NHL area (.syndicate/owners.md; user 'Yes, as drawn' 2026-11-29; ownership change relayed to session db579b68 2026-11-29): one NHL queue of readings and fleet events in this block; at most 4 open NHL child lanes; every NHL child carries an Area: nhl line and a pointer line here. EDITS NO CODE: each child keeps its own files and readings — **GOAL: MET as of 2026-11-29 22:55Z (session db579b68); stays OPEN as the standing NHL owner.** Reading: `python scripts/check_area_owners.py` reports no NHL finding (digest "4 NO_OWNER, 1 TOO_MANY_KIDS", none of them nhl). Open NHL children: 2 of at most 4 (re-read 2026-11-29 ~5:35 PM CST when nhl-cards-game-state opened). Each queued load and reading has a dated line naming its window.
 - Area: nhl
 - Goal: Own the NHL area (.syndicate/owners.md; user 'Yes, as drawn' 2026-11-29; ownership change relayed to session db579b68 2026-11-29): one NHL queue of readings and fleet events in this block; at most 4 open NHL child lanes; every NHL child carries an Area: nhl line and a pointer line here. EDITS NO CODE: each child keeps its own files and readings
 - Files: none (ledger-only: this block and one Area or pointer line per NHL child lane)
@@ -2952,10 +2952,12 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Falsification test: n/a
 - Verification: scripts/check_area_owners.py reports no NHL finding (no NO_OWNER for nhl and no TOO_MANY_KIDS for nhl); each NHL reading or fleet event has a dated line here naming its window
 - Blocked by: none
-- CHILD 2026-11-29: lane nhl-live-lane-flicker (todo #875) -- opened before areas existed; its Area: nhl line was added at this lane's open. Open NHL children: 1 of at most 4.
+- CHILD 2026-11-29: lane nhl-live-lane-flicker (todo #875) -- opened before areas existed; its Area: nhl line was added at this lane's open. Open NHL children: 2 of at most 4 (with nhl-cards-game-state, 2026-11-29).
 - QUEUE 2026-11-29 (NHL readings and fleet events, in order):
   - (1) #875 = item P of the 12-08 batch (`0863e273c`, on origin/main 22:48:55Z 11-29; recorder A-P, A..P rehearsal PASS; load check `C:\tmp\w1208_batch\nhl875_lens_check.py`). OWED: the user's 12-07 LOAD YES under `#### P` (the ask task runs 12-07 2:00 PM CST). Betting change: yes. Window 2026-12-08 2-7 AM CST. The unarchive and brief history is in `lanes_history.md`.
   - (2) After any #875 load: the first slate with >= 7 NHL games is read with `nice -n 19 python3 scripts/nhl_live_lane_coverage.py --date <slate>` against the pre-registered prediction (findings section 5).
+  - (3) #877 load (lane nhl-cards-game-state): `WEB__SYNDICATE_NHL_CARDS_SCOREBOARD_STATE=on` at a drained full down/up, on the user's decision. Betting change: no (web only), so no window is needed. It can ride any planned drained down/up.
+  - (4) After the #877 load: the first NHL evening is read against findings section 5 (`/nhl/api/cards` state vs the snapshot for every game, the page's puck drop vs `gameDate`, and Layer 1 states unchanged).
 - CROSS-AREA HOLDERS of NHL files (lanes of other areas; each keeps its own claim):
   - `live-player-exit-gate`: `nhl/live_resim.py`, the player-exit section;
   - `cheat-sheets`: `nhl/skater_vs_goalie.py`;
@@ -3043,7 +3045,11 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Hypothesis: Stated 2026-11-29 ~5:20 PM CST before any fix is tested. Two defects with one cause each. (a) The cards page's FUT badge and its puck drop of 11/28 6:00 PM CST come from _prediction_bundle_rows (cards.py:574-577) reading schedule-row keys game_state and scheduled_start_utc, which the scoreboard snapshot does not have: local_nhl_odds.write_scoreboard_snapshot writes gameState and gameDate. The join matches (the real gamePk lands) but state and start never do, so the start stays the bare date. (b) /nhl/api/cards says Scheduled because _games_from_artifact (cards.py:473) builds each game from the predictions row alone and never joins the snapshot.
 - Falsification test: (a) is false if, in a read-only fleet replay of 2026-11-29 with the switch on, the bundle rows still carry game_state FUT or a date-only start. (b) is false if, in the same replay with the switch on, the /nhl/api/cards games still read Scheduled while the snapshot says LIVE or OFF.
 - Verification: Tests: off == today exactly for build_cards_page_context and the bundle rows; on: LIVE -> Live, OFF -> Final, FUT -> Scheduled, the real start time, the T00:00:00Z placeholder ignored, an unmatched game untouched, a missing snapshot a no-op; off != on. A read-only fleet replay of 2026-11-29 off vs on. After a web-only load: /nhl/api/cards status matches the snapshot's state for every game, and the page's puck drop matches the NHL schedule.
-- Blocked by: none
+- Blocked by: the user's load decision (one WEB__ line at a drained full down/up; not a betting change)
+- **STATUS 2026-11-29 ~5:35 PM CST: CAUSE MEASURED, BOTH HYPOTHESES HELD; FIX ON MAIN DEFAULT OFF; NOT LOADED** (todo `#877`, findings `.syndicate/findings_2026-11-29_nhl_cards_game_state.md`).
+  - Switch `SYNDICATE_NHL_CARDS_SCOREBOARD_STATE` (absent = today). Tests: 22 new; 40 of 40 NHL cards tests pass.
+  - Fleet replay 23:20Z (read-only, nice 19): off is byte-identical to the fleet's current code (full context and bundle). On: MIN @ CHI Final, VAN @ BOS Live P2, with the real starts; the bundle reads OFF/LIVE.
+  - Load: `WEB__SYNDICATE_NHL_CARDS_SCOREBOARD_STATE=on`. Checked 11-29 ~23:24Z: a loaded WEB__ key is present on web only. The prediction is findings section 5. The page's puck drop and FUT badge need (a), which only web serves.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 

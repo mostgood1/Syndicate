@@ -502,6 +502,7 @@ def _prediction_bundle_rows(selected_date: str) -> tuple[list[dict[str, Any]], s
     sim_rows_by_game = _prediction_sim_rows_by_game(selected_date)
     goalie_names_by_team = _sim_goalie_names_by_game_team(selected_date)
     schedule_rows_by_game = _schedule_rows_by_game(selected_date)
+    scoreboard_state = cards_scoreboard_state_enabled()
     out: list[dict[str, Any]] = []
     for idx, row in enumerate(rows, start=1):
         enriched = dict(row)
@@ -577,6 +578,17 @@ def _prediction_bundle_rows(selected_date: str) -> tuple[list[dict[str, Any]], s
             enriched["game_state"] = schedule_row.get("game_state")
         if schedule_row.get("gamePk") is not None:
             enriched["gamePk"] = schedule_row.get("gamePk")
+        if scoreboard_state and schedule_row:
+            # The snapshot's own column names (lane nhl-cards-game-state, todo
+            # #877): the two reads above never match it, so the page kept `FUT`
+            # and a date-only start (shown as 6 PM CST the day before).
+            snapshot_start = _scoreboard_start_utc(schedule_row, selected_date)
+            if snapshot_start:
+                enriched["scheduled_start_utc"] = snapshot_start
+                enriched["start_time_utc"] = snapshot_start
+            snapshot_state = _scoreboard_game_state(schedule_row)
+            if snapshot_state:
+                enriched["game_state"] = snapshot_state
         out.append(enriched)
     return out, str(source_path)
 
@@ -651,6 +663,147 @@ def _schedule_rows_by_game(selected_date: str) -> dict[tuple[str, str], dict[str
         home_name = str(row.get("home") or row.get("home_team") or "").strip()
         if away_name and home_name:
             out[(away_name, home_name)] = row
+    return out
+
+
+# SCOREBOARD STATE ON THE CARDS (lane nhl-cards-game-state, todo #877).
+#
+# Measured 2026-11-29 23:05:42Z, read-only on the fleet: `/nhl/api/cards` served
+# `status: "Scheduled"` for MIN @ CHI (final 3-2) and VAN @ BOS (live), while the
+# board's Layer 1 had them `final` and `live`. In the browser the page fixed
+# both badges client-side, but it showed "PUCK DROP 11/28, 6:00 PM CST" for both
+# (the real starts were 19:00Z and 22:00Z on 11-29), plus a stale "FUT" badge.
+#
+# TWO CAUSES, ONE ARTIFACT. The scoreboard snapshot
+# (`local_nhl_odds.write_scoreboard_snapshot`, `odds/games/date=<d>/scoreboard.csv`)
+# names its columns `gameState` and `gameDate`.
+#   (a) `_prediction_bundle_rows` (the page's `/nhl/api/cards/bundle`) joins
+#       that row, but it reads `game_state` and `scheduled_start_utc`, which are
+#       never there. The real `gamePk` lands; the state stays `FUT`, and the start
+#       stays the bare date, which a browser reads as UTC midnight: 6 PM CST the
+#       day before.
+#   (b) `_games_from_artifact` (the `/nhl/api/cards` games) never joins the
+#       snapshot at all, so nothing can make a game Live or Final.
+#
+# BEHIND A SWITCH, absent = today, because the (b) games are not display-only.
+# `home.py`'s NHL provider builds the BOARD from `build_cards_page_context`, and
+# `_game_status_state` reads `shared_game_state.final`, which `live_state` feeds.
+# Load it on web only (`WEB__...`): the board builds on refresh-worker, and web
+# places no bets.
+#
+# THE SNAPSHOT IS ONLY AS FRESH AS THE ODDS SWEEP THAT WROTE IT (`22:54:17Z` and
+# still period 1 at 23:10:53Z, on 11-29). This join gives the API a state that
+# is never "Scheduled" for a game the sweep saw start. The page's own client
+# overlay (`/nhl/api/scoreboard`) still supplies the live clock. `gamePk` is
+# left alone on (b): it is the board's game identity, and this lane changes only
+# state and start time.
+NHL_CARDS_SCOREBOARD_STATE_ENV = "SYNDICATE_NHL_CARDS_SCOREBOARD_STATE"
+_SCOREBOARD_STATE_TRUE = {"1", "true", "yes", "on"}
+_SCOREBOARD_LIVE_STATES = {"LIVE", "CRIT"}
+_SCOREBOARD_FINAL_STATES = {"OFF", "FINAL"}
+
+
+def cards_scoreboard_state_enabled(env: Any = None) -> bool:
+    source = os.environ if env is None else env
+    return str(source.get(NHL_CARDS_SCOREBOARD_STATE_ENV) or "").strip().lower() in _SCOREBOARD_STATE_TRUE
+
+
+def _scoreboard_game_state(row: dict[str, Any]) -> str:
+    return str(row.get("gameState") or row.get("game_state") or row.get("state") or "").strip().upper()
+
+
+def _scoreboard_start_utc(row: dict[str, Any], selected_date: str) -> str | None:
+    """The scheduled start, or None for a date-only value or the writer's placeholder.
+
+    `NhlWebClient.scoreboard_day` writes `<date>T00:00:00Z` when the API gives no
+    `startTimeUTC`. That is a placeholder, not a start at 6 PM CST the day before
+    (the same rule `home._apply_nhl_live_scores` applies).
+    """
+    text = str(row.get("gameDate") or row.get("startTimeUTC") or row.get("scheduled_start_utc") or "").strip()
+    if "T" not in text or text.startswith(f"{selected_date}T00:00:00"):
+        return None
+    return text
+
+
+def _scoreboard_row_keys(away: Any, home: Any) -> tuple[str, str] | None:
+    a, h = str(away or "").strip().upper(), str(home or "").strip().upper()
+    return (a, h) if a and h else None
+
+
+def _apply_scoreboard_state(games: list[dict[str, Any]], selected_date: str) -> list[dict[str, Any]]:
+    """Copy each matched game's state, scores and start time off the scoreboard snapshot (disk only)."""
+    path = scoreboard_snapshot_path(selected_date)
+    rows = _load_csv_rows(path) if path.exists() else []
+    if not rows:
+        return games
+    keyed: dict[tuple[str, str], dict[str, str]] = {}
+    for row in rows:
+        for pair in ((row.get("away"), row.get("home")), (row.get("away_team"), row.get("home_team")), (row.get("away_abbr"), row.get("home_abbr"))):
+            key = _scoreboard_row_keys(*pair)
+            if key is not None:
+                keyed.setdefault(key, row)
+    out: list[dict[str, Any]] = []
+    for game in games:
+        away = game.get("away") if isinstance(game.get("away"), dict) else {}
+        home = game.get("home") if isinstance(game.get("home"), dict) else {}
+        row = None
+        for pair in ((game.get("away_name"), game.get("home_name")), (game.get("away_tri") or away.get("abbr"), game.get("home_tri") or home.get("abbr"))):
+            key = _scoreboard_row_keys(*pair)
+            if key is not None and key in keyed:
+                row = keyed[key]
+                break
+        if row is None:
+            out.append(game)
+            continue
+        state = _scoreboard_game_state(row)
+        start = _scoreboard_start_utc(row, selected_date)
+        away_goals = _safe_float(row.get("away_goals"))
+        home_goals = _safe_float(row.get("home_goals"))
+        normalized = _normalized_game_status(
+            status_text=state,
+            detail_text="",
+            start_time_utc=start or "",
+            in_progress=state in _SCOREBOARD_LIVE_STATES,
+            final=state in _SCOREBOARD_FINAL_STATES,
+            away_pts=away_goals,
+            home_pts=home_goals,
+        )
+        period = str(row.get("period") or "").strip()
+        if period.endswith(".0"):
+            period = period[:-2]
+        clock = str(row.get("clock") or "").strip()
+        if normalized["in_progress"]:
+            detail = " ".join(bit for bit in (f"P{period}" if period else "", clock) if bit) or "Live"
+        elif normalized["final"]:
+            detail = "Final"
+        else:
+            detail = str(game.get("detail") or "").strip() or normalized["detail"]
+        updated = dict(game)
+        updated["status"] = normalized["status"]
+        updated["detail"] = detail
+        updated["live_state"] = {
+            "in_progress": bool(normalized["in_progress"]),
+            "final": bool(normalized["final"]),
+            "away_pts": away_goals,
+            "home_pts": home_goals,
+            "period": period or None,
+            "clock": clock or None,
+            "status": detail,
+            "startTime": start,
+            "source": "scoreboard_snapshot",
+        }
+        if normalized["in_progress"] or normalized["final"]:
+            if away_goals is not None:
+                updated["away"] = dict(away, score=away_goals)
+            if home_goals is not None:
+                updated["home"] = dict(home, score=home_goals)
+        if start:
+            updated["startTime"] = start
+            updated["gameDate"] = start
+            odds = dict(game.get("odds") or {}) if isinstance(game.get("odds"), dict) else {}
+            odds["commence_time"] = start
+            updated["odds"] = odds
+        out.append(updated)
     return out
 
 
@@ -1120,6 +1273,10 @@ def build_cards_page_context(selected_date: str | None) -> dict[str, Any]:
             games = scoreboard_games
             source_path = scoreboard_path
             source_title = "NHL archived scoreboard"
+    elif cards_scoreboard_state_enabled():
+        # Prediction-row games only; the scoreboard fallback above already reads
+        # the snapshot's state (lane nhl-cards-game-state, todo #877).
+        games = _apply_scoreboard_state(games, resolved_date)
     using_sample_data = False
 
     # WHICH FILE, AND WHETHER LOOKAHEAD FIRED. Refresh-worker and web read
