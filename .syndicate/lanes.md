@@ -2944,6 +2944,15 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - CHILD 2026-11-29: lane football-scenario-calibration (session 20aa7f5b, archive-now group; quiet since 11-21). Its session closes it or moves what is owed to todo.md.
 - SEQUENCE 2026-11-29 2:51 PM CST (read-only unless named; no football fleet event is scheduled before the window): (1) Mon 11-30 10:30 AM CST, task engine-ncaaf-checks-1130 (#835/#852 on the 11-28 slate); this session reads it at 11:47 AM and puts the 12-08 choice to the user. (2) Tuesdays 10:04 AM, nfl-weekly-prop-artifact. (3) Sun 12-06 9 AM, #780 fourth look; Mon 12-07 9 AM, #854 orientation re-check; 12-07 10 AM, #805 NCAAF segment re-grade; Tue 12-08 10 AM, #808 NFL segment re-grade. (4) WINDOW Tue 12-08 2-7 AM CST, NCAAF candidates, each the user's yes: the #835 + #852 pair only if the 11-28 checks agree (#835 is off if item 1 or 2 fails); the #859 end game only on top of the pair AND only with a timeouts fix (as built it fails C1/C2, row above); the market anchor (`cf12ae61f`) is NOT for 12-08 (its anchored spreads k needs a longer re-fit).
 
+### ci-full-suite-green — OPEN — opened 2026-11-29 — session be655cd6-ecbf-4bef-abcc-050003dc7d12
+- Area: fleet-ops
+- Goal: the pytest-baseline CI job on main passes: each of the 43 new failures (run 46304738895) fixed in its test or its code, none skipped to hide it
+- Files: tests/test_backtest_ncaaf_inseason_blend.py, tests/test_basketball_live_tick_parity.py, tests/test_basketball_rotation_stints.py, tests/test_combined_board_shared_copy.py, tests/test_inplay_recorder_priority.py, tests/test_live_gameline_orientation.py, tests/test_local_production.py, tests/test_memory_observability_local_limit.py, tests/test_mlb_refresh_runner.py, tests/test_nba_history_refresh.py, tests/test_ncaaf_game_projections.py, tests/test_ncaaf_unratable_opponent.py, tests/test_nfl_sgp.py, tests/test_ops_live_lens_status.py, tests/test_probability_differential.py, tests/test_process_liveness.py, tests/test_record_wnba_engine_inputs_asof.py, tests/test_session_start_jobs.py, tests/test_session_worktree_close.py, syndicate/features/shared/combined_board_shared_copy.py, scripts/probability_differential.py, requirements.txt, .github/workflows/ci.yml
+- Hypothesis: 5 fail on every platform (stale test fixtures and new converters/exclusions not registered); the other 38 fail only on the Linux CI runner for environment reasons (no pyarrow in requirements.txt, POSIX dir-mode checks, Python 3.11/numpy 1.26 pins, full data/ on CI)
+- Falsification test: a failure that reproduces in a Python 3.11 venv with the pinned requirements and is not explained by its platform
+- Verification: local runs of each fixed test (Windows 3.12 and a pinned 3.11 venv), then the PR's own pytest-baseline CI run green
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
