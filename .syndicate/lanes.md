@@ -2647,6 +2647,14 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Verification: Per-request, per-sport wall + thread-CPU timing with pid for every inline past-date build (fleet web.log); past-date full-board browser GET p99/max on the next busy Saturday (12-05) vs 11-28 (72-80 s), with recycles per day beside it
 - Blocked by: none
 
+### wncaab-inplay-anchor-build — OPEN — opened 2026-11-29 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
+- Goal: A WNCAAB game no book priced before the tip gets a live margin anchor from its first three in-play full-game spreads (each backed out with the score and clock at the book's update time; used only when the third came with >= 75% of regulation left), behind SYNDICATE_COLLEGE_LIVE_INPLAY_ANCHOR_LEAGUES (absent = off), with an off != on test; on main default-off; the load is the user's call in a betting-change window
+- Files: syndicate/features/ncaab/live_resim.py (ResumeFacts score_timeline field + resume_from_summary's timeline fill + MarginAnchor source + the new in-play anchor helpers + margin_anchor_for's in-play fallback + the anchor block and marginAnchor meta in build_live_lens_snapshot ONLY; disjoint from live-player-exit-gate's exit sections), tests/test_college_live_inplay_anchor.py (NEW), .syndicate/findings_2026-11-29_wncaab_inplay_anchor_build.md (NEW), docs/ai_context/todo.md (the new in-play anchor item ONLY)
+- Hypothesis: n/a (a build; the rule was tested in lane wncaab-inplay-anchor-test: E_first3 median abs error 0.81 vs the close, n 79)
+- Falsification test: n/a
+- Verification: off: a game with only in-play quotes refuses no_margin_anchor and the snapshot is unchanged; on: the same game is anchored on the median back-out, source inplay_first3; a third quote below 75% regulation left, fewer than 3 quotes, or a play log that has not reached the quote time refuses; the existing anchor tests pass; after a window load, the live-odds-worker's WNCAAB no_margin_anchor count falls and inplay_first3 anchors appear
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
