@@ -259,6 +259,10 @@ death, never life — do not invert it.
   - Section 8: NFL form-row overs -23.8% in the holdout.
   - Section 12 (`ba20a5368`): NFL lost about -16% in both form sections, and its other rows at the same price lost as much.
   - Nothing is owed from section 9's proposal 4 (book-weighted fair): section 10 withdrew it on 11-28.
+- **RESULT `[2026-11-29 5:14 PM CST]`, the owed over-lean RE-DERIVED** (user "Yes, re-derive it"; `.syndicate/findings_2026-11-29_fair_price_v2_football_overlean.md`, read-only on the fleet's cheat-sheet artifacts). Both numbers reproduce (NFL holdout primary rows -12.1% ROI, excess -4.9 [-8.5, -1.6] on 799 / 30 g; NCAAF holdout overs -7.7).
+  - **NFL: mostly the side the sheet picks, not the fair.** Since 11-13, -4.6 [-8.2, -1.4] of the -4.8 pts is selection; the fair's lean on the same lines is -2.7 [-7.3, +2.3]. Sim-chosen sides -4.9 [-9.9, -0.1] (509), EV-chosen -4.4 [-10.8, +1.6] (288). The season-wide NFL over-lean is small: -3.4 [-6.7, -0.1] (3,722 / 89 g).
+  - **NCAAF: a real over-lean, midweek only, cancelling out of the picks.** Holdout -8.4 [-13.2, -3.2] on the primary lines. Non-Saturday holdout + forward -12.0 [-18.1, -5.5] (31 g); Saturday +0.1 [-7.3, +7.6] (85 g); fit +1.4. The sheets choose overs and unders about equally, so the chosen side nets +0.6.
+  - **No fair-method change indicated; nothing registered or loaded.** The NFL side-choice result goes to the cheat-sheets and football owners as leads. Not checked: whether any order prices NFL / NCAAF props off this fair.
 
 ### cheat-sheets — OPEN — opened 2026-10-14 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
 - Area: cheat-sheets (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
