@@ -559,6 +559,69 @@ def _soccer_live_lens_headroom_snapshot() -> dict[str, Any] | None:
 	return memory_headroom_snapshot(_soccer_live_lens_min_headroom_bytes())
 
 
+# THE SOCCER LENS HOST RESERVE (lane layer2-live-rail, 2026-11-29; user "proceed with solving all the issues").
+#
+# On the fleet the gate above compares the role's summed process-tree RSS with SYNDICATE_LOCAL_MEMORY_LIMIT_MB
+# 3,072, a declared Render-era budget that nothing enforces (no cgroup; an OOM kill acts on the VM). Measured:
+# 581 of 1,028 soccer lens ticks on 11-28 skipped `low_headroom` (56.5%), and on 11-29 the lens sat frozen from
+# 12:15 PM CST for 47+ min with six matches in play (tree 3,622 MB, headroom -550 MB). The HOST is not that
+# full: 15.7 GB, MemAvailable 2.67 GB at that reading.
+#
+# With SYNDICATE_SOCCER_LIVE_LENS_HOST_RESERVE_MB set, a tick the declared budget refuses still runs when the
+# host's MemAvailable covers the reserve PLUS the tick's own floor (_soccer_live_lens_min_headroom_bytes). Only
+# on the declared-budget path (`_local_memory_limit_active`): under a real cgroup the cgroup limit is what kills,
+# and this never applies. Absent / 0 / junk = OFF = the gate exactly as before. A set value below
+# _SOCCER_HOST_RESERVE_FLOOR_MB is raised to it, so a typo cannot turn the reserve into nothing.
+# Every refused snapshot it is asked about prints SOCCER_LENS_HOST_RESERVE, granted or not, so a reading can
+# count both.
+_SOCCER_HOST_RESERVE_ENV = "SYNDICATE_SOCCER_LIVE_LENS_HOST_RESERVE_MB"
+_SOCCER_HOST_RESERVE_FLOOR_MB = 1024
+
+
+def _soccer_live_lens_host_reserve_mb() -> int:
+	raw = str(os.environ.get(_SOCCER_HOST_RESERVE_ENV) or "").strip()
+	try:
+		value = int(float(raw)) if raw else 0
+	except (TypeError, ValueError):
+		return 0
+	if value <= 0:
+		return 0
+	return max(_SOCCER_HOST_RESERVE_FLOOR_MB, value)
+
+
+def _soccer_live_lens_host_override(snapshot: dict[str, Any] | None) -> dict[str, Any] | None:
+	"""A refused soccer snapshot, re-judged against the HOST when the reserve switch is on. Off: the same object."""
+	if snapshot is None or snapshot.get("sufficient", True):
+		return snapshot
+	reserve_mb = _soccer_live_lens_host_reserve_mb()
+	if reserve_mb <= 0:
+		return snapshot
+	from syndicate.features.shared import memory_observability as _mo
+
+	if not _mo._local_memory_limit_active():
+		return snapshot
+	floor_bytes = _soccer_live_lens_min_headroom_bytes()
+	available = _mo.host_mem_available_bytes()
+	needed = reserve_mb * 1024 * 1024 + floor_bytes
+	granted = available is not None and available >= needed
+	judged = dict(snapshot)
+	judged["declared_sufficient"] = False
+	judged["host_override"] = granted
+	judged["host_available_mb"] = None if available is None else round(available / 1024 / 1024, 1)
+	judged["host_reserve_mb"] = reserve_mb
+	judged["host_needed_mb"] = round(needed / 1024 / 1024, 1)
+	if granted:
+		judged["sufficient"] = True
+	print(
+		f"[LIVE_LENS_TICK_DIAG] SOCCER_LENS_HOST_RESERVE granted={granted} "
+		f"host_available_mb={judged['host_available_mb']} needed_mb={judged['host_needed_mb']} "
+		f"reserve_mb={reserve_mb} declared_headroom_mb={snapshot.get('headroom_mb')} "
+		f"declared_current_mb={snapshot.get('current_mb')}",
+		flush=True,
+	)
+	return judged
+
+
 def _wnba_live_lens_memory_gate_enabled() -> bool:
 	return _env_bool("SYNDICATE_WNBA_LIVE_LENS_MEMORY_GATE_ENABLED", default=True)
 
@@ -699,7 +762,9 @@ def _run_live_lens_tick_for_sport(sport: str, date_str: str) -> dict[str, Any]:
 				print(f"[LIVE_LENS_TICK_DIAG] sport={sport} ok=False reason=low_headroom headroom={headroom_snapshot}", flush=True)
 				return meta
 		if sport == "soccer":
-			headroom_snapshot = _soccer_live_lens_headroom_snapshot()
+			headroom_snapshot = _soccer_live_lens_host_override(_soccer_live_lens_headroom_snapshot())
+			if headroom_snapshot is not None and headroom_snapshot.get("host_override") is True:
+				meta["memoryHeadroom"] = headroom_snapshot
 			if headroom_snapshot is not None and not headroom_snapshot["sufficient"]:
 				meta["ok"] = False
 				meta["skipped"] = True

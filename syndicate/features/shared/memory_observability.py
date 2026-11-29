@@ -152,6 +152,27 @@ def _local_memory_limit_active() -> bool:
     return _local_memory_limit_bytes() is not None and _read_cgroup_memory_max_bytes() is None
 
 
+_HOST_MEMINFO_PATH = Path("/proc/meminfo")
+
+
+def host_mem_available_bytes(path: Path | None = None) -> int | None:
+    """The host's `MemAvailable` in bytes, or None when it cannot be read (no /proc, a junk line).
+
+    Lane layer2-live-rail (2026-11-29). On the fleet the role ceiling `SYNDICATE_LOCAL_MEMORY_LIMIT_MB` is a
+    declared Render-era budget that nothing enforces; an OOM kill acts on the VM's MemAvailable. This is that
+    number, for a gate that wants to know whether the HOST can afford a step its declared budget refuses. A
+    reader, never a decision: None must always refuse at the caller.
+    """
+    try:
+        with open(_HOST_MEMINFO_PATH if path is None else path, "r", encoding="ascii", errors="replace") as handle:
+            for line in handle:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
 def _read_container_memory_current_bytes() -> int | None:
     if _local_memory_limit_active():
         return _local_process_tree_rss_bytes()

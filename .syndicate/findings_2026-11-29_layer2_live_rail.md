@@ -162,3 +162,16 @@ Each is its own decision; nothing below is built or loaded without a yes.
 - D4: build the NFL live moneyline skill grade in the 0.35-0.65 band (gap 4, NFL).
 
 Answers are recorded below, verbatim, when given.
+
+**User, ~1:40 PM CST 11-29, in this session:** "we need to stop asking to reconnect render, that just needs to stop in
+general.  Then I need you to proceed with solving all the issues".
+- Render: now a CLAUDE.md rule (`7b4fbc11c`); the coordinator was told to drop its Render item.
+- D2 BUILT, default-off, todo `#873`: `SYNDICATE_SOCCER_LIVE_LENS_HOST_RESERVE_MB` (soccer lens only, declared-budget
+  path only), 14 new tests + 136 existing pass. Not a betting change by the evidence (soccer paper-only); its load
+  (ff + one env key, drained down/up) is put to the user.
+- D3 TESTED, todo `#874`: listing `ncaaf,wncaab` beside `ncaab` in #869's switch needs no code (8 new tests through
+  the real tick and writers; 20 of 20 with #869's). Soccer and NBA are left out (section 4). A betting change: its
+  "queue" yes is put to the user, for lane `window-1208-batch`.
+- D1 and D4: read-only studies running (pre-registration first); results get their own sections below.
+- NHL's missing lanes: already owned by session "NHL live re-sim lane coverage cycling" (local_0b4e3713, I-30), so
+  this lane does not duplicate it.
