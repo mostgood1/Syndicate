@@ -64590,3 +64590,35 @@ cal816\wncaab_fb_watch.py`, every 180 s). The first WNCAAB full-game totals row 
 - Watcher (09:00 CST 11-28 → 01:00 CST 11-29): Myles Turner (7723fde12) was the only catch.
 - Grid recorder: logged 206 NBA grid writes on 11-29Z. 15 had OUT=['Myles Turner'], and all 15 had 0 Turner cards. The other 191 had OUT=[].
 - Standing reading across 11-26 → 11-28: books stopped quoting the out player before our flag in 4 of 4 timed NBA exits. The one measured grid had no props for him before or after the flag. The out-player props layer has never been the one doing the work.
+
+## 2026-11-29 07:14:03Z (1:14 AM CST 11-29) -- READING (no deploy): the 6-hour verify of `2026-11-29 01:13:05Z`, the refresh-worker TERM for a fresh board-split parent (lane `board-split-memory-guard`, todo #850; read-only, nice 19) -- **MET**
+
+- betting change: no (a reading).
+- **Reader.** `C:\tmp\w1208_headrule\reading_6h_ad43.sh 2026-11-29T01:13:05 2366959`.
+  - It ran at 07:14:03Z over `refresh-worker.log.1` + `.log`, on timestamped lines that are not `ALL_PROCESS_MEMORY`.
+  - The parent's percentiles come from `C:\tmp\w1208_headrule\median_6h_ad43.py`, over 01:13:05-07:13:05Z.
+- **`memory_guard_aborts_6h` 25 -> <=7: 3, MET.**
+  - All 3 were at 02:37:50-02:42:49Z (8:37-8:42 PM CST), at stage `pre_source_state_fingerprint`.
+  - Declared headroom read 1,690-1,865 MB, against the 1,900 floor.
+  - There were none in the 4.5 h after 02:42:49Z.
+- **Same 6 h, against the 6 h before the TERM:**
+  - `heavy_build_refused` recycles: 1 (02:43:25Z, 3 consecutive refusals), against 6.
+  - `BOARD_BUILD_TIMING`: 42, against 22. The build count also follows build cost (findings §31).
+  - `BOARD_PROCESS_EXITED`: 5, all `rc=75 reason=recycle` (02:07:27, 02:43:33, 03:19:14, 04:04:07, 05:50:30Z). 0 were rc -6.
+  - `Traceback`: 1, at 02:45:47Z, in `syndicate/features/shared/prop_evidence/soccer.py:461 scan_boxes` ->
+    `common.py:163 load_json`. It is a soccer box-file load, not this lane's mechanism, and was not chased.
+- **Parent 2366959.** It was alive at the read: etimes 21,656 s, rss 1,790 MB.
+  - Over its first 6 h: n 1,152, p50 1,805, p90 1,851, max 2,021 MB.
+  - Hourly p50 was 1,483 MB at 01Z, then 1,790-1,834 MB for 02-07Z.
+  - **The verify's second item does not compare like with like:** 11-26's 1,096 / 1,181 MB came from parent 469, which
+    booted at 11:12 AM CST into a quiet day. This one booted into Saturday's evening slate.
+  - The like-for-like reading is findings §31's table, 8 PM-midnight CST: 1,790-1,834 MB with 3 aborts, against
+    2,190-2,441 MB with 27 the night before.
+- **Declared headroom, minimum per hour from 02Z:** 1,134 / 1,514 / 1,678 / 1,631 / 1,382 / 1,696 MB (07Z partial).
+  - These are minima over every sample. The guard reads at a build's start, so a minimum under the floor is not a refusal.
+  - 01Z's 1,124 includes parent 469's last 13 minutes.
+- **J.** It is armed: threshold 1,500 MB, window 09-12Z, `head_rule=any`.
+  - The parent is at 1,790 MB. Its uptime passed 21,600 s at 07:13:05Z.
+  - The fleet HEAD read `ad43edc61` at 07:15:02Z, equal to its boot head.
+  - So the first fleet J recycle is due at the 09Z check (3 AM CST), unless an ff moves the checkout first.
+  - Reader: `C:\tmp\w1208_headrule\j_morning_1129.sh`, at 12:05Z (6:05 AM CST).
