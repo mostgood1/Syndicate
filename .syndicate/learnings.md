@@ -3786,3 +3786,16 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
   - Grep the stage you copy for `write_json_file`, `refresh(` and `record_` before running it with the store address loaded.
   - Do not drop the probe's own `[module]` stdout lines: they were the only record of what it did, and the run filtered them out.
 - **Cost:** one production state write, measured as behaviour-neutral, found 25 minutes later from a stray local copy of the same file.
+
+## 2026-11-29 -- OVERTURNED: "the past-date board loads were slow because the other web worker was recycling" (and "#857's 1,500 MB limit may already have removed it") `[lane past-date-chips-latency, session f796f721, todo #871]`
+- **Belief:**
+  - Each 68-80 s past-date load overlapped "the other worker's" memory recycle and drain (deploys.md `2026-11-29 15:30:59Z`).
+  - So fewer recycles (#857) might fix it.
+- **Measured:** the recycle and drain were the SERVING worker's own. Each one exited the instant it answered.
+  - That worker's anon had grown past its limit from what ran beside the request: the page's board query, an overlay build from an empty copy, an embed build.
+  - The recycle came late in each request and stopped new work arriving. It was a symptom, not the cause.
+  - With recycles down to 6 in ~10.7 h, the same request took 97.4 s with no recycle in its window.
+- **Rule:**
+  - When a log has no pid on most lines, pin the serving pid from `Worker exiting` / `WEB_WORKER_DRAINED` before attributing an overlap to "the other worker".
+  - Measure wall against thread CPU before blaming a stage (`GAME_CHIPS_INLINE_BUILD`). A stage 4-10x over its CPU is waiting on its neighbours.
+- **Also (ID hygiene):** I took todo #870 from a worktree that was behind main; another session had taken it minutes earlier. Take an ID only from `git fetch` + `git show origin/main:...` in the same command as the commit that uses it.

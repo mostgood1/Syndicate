@@ -662,6 +662,18 @@ minutes — behind StatsAPI. `BOS` read `TOP 3` against `Bottom 5`; `MIL` read
 `[board-quote-staleness]`. A board build that takes ~750s cold stamps its
 artifact at the END.
 
+**A PAST DATE IS SERVED FROM ITS ARTIFACT WHATEVER ITS AGE `[verified 2026-11-29 19:03:54Z, web `e0fe19f7f`, lane
+`past-date-chips-latency`, todo #871]`.**
+- The 120 s bound applies to today only. A date before Central today, whose artifact was written after that date's
+  Central midnight, serves `source=worker_artifact_past_date`. The worker's last write lands 12:37-5:53 AM CST the
+  next morning (11-19..11-28).
+- Later-dated and unclosed same-day chips take the newest artifact's copy; only a sport no artifact closes is rebuilt
+  inline (11-25: NBA + NCAAB).
+- Switch `SYNDICATE_GAME_CHIP_PAST_DATE_ARTIFACT`: absent = on, `off` = the old full inline build.
+- Before the change, every past-date request rebuilt all nine sports inline: ~8.6 s CPU, 68-97 s wall in a contended
+  web worker. At the load: 0.37-4.4 s, same-day chips identical to the inline build on 4 dates.
+- `GAME_CHIPS_INLINE_BUILD` prints per-sport `[wall_ms, cpu_ms, chips]` for every request-path build.
+
 **NINE DAYS, NOT FIFTEEN MINUTES, AND THE CONTENT WAS ANOTHER DATE'S SLATE
 ENTIRELY `[verified 2026-09-28 18:2x-18:5x CT, refresh-worker `fae9aab8`]`.** The
 Layer 2 rail carried **7 NHL chips on a date the NHL's own API says has ZERO
