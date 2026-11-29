@@ -3776,3 +3776,13 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
   - Say "loaded" only on the running role's environ after an up (`kit_role_env.py` / `kit_web_env.py`), or on that lane's own LOADED or deploys.md outcome line.
   - A reading taken while another lane holds a claim shows that lane's intermediate state.
 - **Cost:** one wrong status given to the user (M "already loaded"), corrected about 5 h later. Nothing was changed on its strength.
+
+## 2026-11-28 -- FORBIDDEN: a "read-only" replay that calls a stage's own refresh. It wrote the fleet's live cell gate state `[lane surface-consistency-oversight, session d5aa3287]`
+- **What happened:** a probe meant to replay the live plans in memory ran on the fleet with refresh-worker's behaviour keys and the store address. It copied the build's cell-gate step, `live_cell_gate.refresh()`. That function EVALUATES AND PERSISTS (`write_json_file(_state_path(), new_state)`). The probe stubbed `write_json_file` in the pipeline module only, so the gate's own import was untouched.
+- **Measured effect:** the fleet state's `evaluated_at` moved from 00:19:25Z to 00:54:15Z, with 0 events. All 67 cells and the 6 tripped ones were unchanged, so live placement saw identical allows/refuses. The in-game reader fails closed on a stale gate (`_read_only_gate`), so the fresher stamp could have hidden a stopped evaluator for up to ~35 minutes. Nothing stopped.
+- **The rule going forward:**
+  - A replay on the fleet stubs EVERY writer at its source module (`refresh_state_store.write_*` and `_atomic_write_*`), not one caller's import of it.
+  - It reads a stateful gate through its read-only path (`live_cell_gate._read_only_gate()`), never its `refresh()` or `evaluate`-and-persist path.
+  - Grep the stage you copy for `write_json_file`, `refresh(` and `record_` before running it with the store address loaded.
+  - Do not drop the probe's own `[module]` stdout lines: they were the only record of what it did, and the run filtered them out.
+- **Cost:** one production state write, measured as behaviour-neutral, found 25 minutes later from a stray local copy of the same file.

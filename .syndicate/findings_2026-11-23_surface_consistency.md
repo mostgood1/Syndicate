@@ -1215,6 +1215,37 @@ game started at 17:45Z) is `board_rebuilt`: board 19:40:05Z, plans 19:28:15-23Z.
 **HYPOTHESIS (lane, written ~1:45 PM CST): HELD on the plan's tag** (0 EV-floor positions with the floor off; 4 of 5 with it on);
 the board cross-check is still owed a same-build reading.
 
+## Reading 12 -- the live verdict, replayed on the fleet before any load `[2026-11-29 00:54Z, fleet, worktree code; main acf61d888]`
+
+**What was built (step 3b, user "In the buyer's build"):** refresh-worker's portfolio build writes
+`reports/intelligence/live_verdict_<date>.json` after both live plans. Per Suggested pick (keyed by the board's own
+`pick_id`) and per venue in `SYNDICATE_EXECUTION_VENUE` it holds one of: bought, ordered, buying (the plan's price and net EV),
+or passed, with the stage and reason that refused it. The reasons come from observer callbacks on the buyer's own stages
+(scoping, the cell gate, the placeable check, sizing; compounding and the stake band by their refused keys). Nothing reads
+an observer back.
+
+**The join holds (fleet, 11-28 board):** `pick_id(row)` equals the card's `pick_id` for 118 of 118 Suggested rows, and
+9 of 9 live orders on that board's lines match `position_key` at their venue (any slate date).
+
+**The replay** rebuilt both live plans in memory from the 00:50:58Z board with the observers attached; nothing was written
+(but see the incident below).
+
+| venue | Suggested | scope | cell gate | placeable | sizing | unaccounted | observed == plain | plan positions |
+|---|---|---|---|---|---|---|---|---|
+| kalshi | 93 | 74 | 6 (`live_cell_tripped`) | 7 (`aggregator_priced`) | 6 | 0 | yes | 0 |
+| polymarket | 93 | 77 | 0 | 4 | 12 | 0 | yes | 0 |
+
+The document holds 101 lines: 93 Suggested picks, plus 8 lines that are bought (filled live orders), 7 of them no longer
+Suggested. It weighs 38 KB. **HYPOTHESIS (lane, ~6:40 PM CST): HELD** on accounting and neutrality. "Buying equals the plan"
+held only vacuously, because both plans were empty at that instant; the unit tests exercise a non-empty plan.
+
+**Incident -- the replay wrote production state.** The first run called `live_cell_gate.refresh()`. That function
+persists its evaluation, so the fleet's gate state read `evaluated_at` 00:54:15Z, where the worker's last evaluation was
+00:19:25Z. It fired 0 events, and the same 6 cells stayed tripped with their original stamps, so every `allows()` answer
+was unchanged. The one effect: the in-game reader's staleness fail-closed would have fired up to ~35 minutes late, had the
+worker stopped evaluating. The worker overwrites the state at its next evaluation. The replay now makes every store writer
+raise and reads the gate through `_read_only_gate()`. Rule: learnings 2026-11-28.
+
 ## Evidence on what earns ROI (from the ledger, not re-measured here)
 
 Nothing has cleared the bar yet:
