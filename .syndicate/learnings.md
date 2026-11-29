@@ -3799,3 +3799,17 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
   - When a log has no pid on most lines, pin the serving pid from `Worker exiting` / `WEB_WORKER_DRAINED` before attributing an overlap to "the other worker".
   - Measure wall against thread CPU before blaming a stage (`GAME_CHIPS_INLINE_BUILD`). A stage 4-10x over its CPU is waiting on its neighbours.
 - **Also (ID hygiene):** I took todo #870 from a worktree that was behind main; another session had taken it minutes earlier. Take an ID only from `git fetch` + `git show origin/main:...` in the same command as the commit that uses it.
+
+## 2026-11-29 -- OVERTURNED (in part): "the sim's number stopped carrying information around 11-13". It still carries it; the books' lines caught up with the current-season averages it is built from `[lane sim-projection-info-loss, session b7ea4e63]`
+- **What we believed:** cheat-sheet findings 2026-11-27 §11 (H4, post-hoc) read the fall of the excess-on-sim-edge slope (pooled +1.26 fit -> +0.20 forward) as the sim's number ceasing to carry information from 11-13, with something upstream to find (the sims, what fills `projected`).
+- **What was actually true:**
+  - Nothing upstream changed. The sheet's `projected` equals the NBA sim file's served mean on 100% of rows in every period. The file is ~19 h old at tip throughout. The calibration file is unchanged since 10-04. The sim's minutes error has no step. NCAAF rows match their own week's artifact.
+  - The sim still predicts the actual stat beyond the LINE: NBA `c_rel` 0.28 / 0.47 / 0.29 / 0.49 by period.
+  - What it lost is the part beyond the PRICE. The NBA projection is ~95% the player's season-to-date average (corr of the gaps +0.95). The books moved their lines onto that average over 10-22..11-13 (median |season avg - line| / line 0.136 -> 0.091, flat after), and the plain season average lost its excess with the sim (joint fit +2.02 -> +0.36).
+  - NCAAF's fall is mostly slate x side level shocks: overs -11.2 pts vs the fair on every row 11-13..11-20. Within slate x side it is +1.25 -> +0.29 [-1.20, +3.44], not distinguishable.
+- **How we found out:** pre-registered H1-H6 (`6d8b4dbbe`). The excess slope was split into an outcome slope and a price slope. The same split was run on the public baselines the projection is built from (season avg, last-5, prior season). Each slate x side's mean was removed, with a bootstrap over dates. Findings: `.syndicate/findings_2026-11-29_sim_projection_info_loss.md`.
+- **The rule going forward:** when a model's edge over the PRICE vanishes, do two things before searching the engine for a break:
+  - split excess = outcome - price, and check the model's information on the actual beyond the LINE (it can hold while the excess goes);
+  - run the same measure on the public baseline the model is built from. If the baseline lost its edge too, the market moved, and no engine change explains it.
+  Bootstrap over DATES (or demean by slate x side) whenever a slate shares weather or news. A game bootstrap counts a Saturday's 40 games as 40 independent draws.
+- **Cost:** none built. It redirects the "owed upstream" engine diff (§11 proposal 3) away from a defect that does not exist.
