@@ -20,6 +20,12 @@ into.** A lane is warranted when the work has its own testable outcome and you
 intend to reach it now.
 
 1. Read `.syndicate/lanes.md` and `.syndicate/learnings.md`.
+1a. **Find the lane's AREA in `.syndicate/owners.md`** `[2026-11-29, user decision]`.
+   Every lane files under ONE area, and each area has ONE owner lane. If you are
+   not that owner, either send the work to it (`/lead area:<slug> ...`) or open
+   this lane as its child with `--area <slug>` (the tool adds the pointer line to
+   the owner block). A lane that edits another area's files also carries
+   `- Cross-area: <slug>`. A NEW area needs the user's yes.
 2. Determine the file set this lane will touch. Grep if unsure — do not guess.
 3. Check for collisions against every OPEN lane. If any file overlaps, STOP
    and report the conflict. Do not open the lane.
@@ -45,7 +51,7 @@ intend to reach it now.
    **USE THE TOOL. Do not hand-write the header.**
 
 ```
-py -3 scripts/lane_open.py --slug <slug> --goal "<single testable outcome>" \
+py -3 scripts/lane_open.py --slug <slug> --area <area> --goal "<single testable outcome>" \
     --files "<explicit paths>" [--hypothesis ...] [--falsification ...] \
     [--verification ...] [--blocked-by none] [--dry-run]
 ```
@@ -70,6 +76,7 @@ py -3 scripts/lane_open.py --slug <slug> --goal "<single testable outcome>" \
 
 ```
 ### <slug> — OPEN — opened <date> — session <id or name>
+- Area: <area slug from .syndicate/owners.md>
 - Goal: <single testable outcome>
 - Files: <explicit paths>
 - Hypothesis: <if diagnostic; else "n/a">
