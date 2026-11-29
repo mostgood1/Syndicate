@@ -3840,3 +3840,9 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
   - Before writing or saying "the user's call on X", read X's own todo item and lane, and the next window's batch file, on a freshly fetched origin/main. Look for a queue or load answer dated after the source you are reading.
   - A long run must re-read a lane's state when it writes, not only when the run starts.
 - **Cost:** two correction commits (`9bfeb25f9`, `7bde7b477`) and one stale question to the user.
+
+## 2026-11-29 -- OVERTURNED: "a lane's STATUS line is the line right after its header" (lane nfl-request-path-espn, session 34a25e50)
+- **What was true:** the owners scheme (user "Yes, as drawn", 11-29) put an `- Area: <slug>` line directly under every OPEN lane's header. A scheduled task was due to run `C:\tmp\nfl864\record.py` and `record_w12.py` on 12-01. Both asserted that `rows[header + 1]` starts with `- STATUS `, so the 12-01 task would have stopped at its first ledger write, after the reading had already been taken.
+- **How we found out:** reading the lane block on main during the hand-off. The pre-edit copies raise on main's lanes.md; the fixed ones insert after STATUS.
+- **The rule going forward:** a helper that edits a ledger block finds its anchor line by searching the block (header to the next `### `), never by a fixed offset from the header. Before a scheduled task fires, run its ledger helpers once against main as it is that day. Any other session's helper written before 11-29 with the same offset assumption breaks the same way.
+- **Cost:** none; caught 2 days before the task.
