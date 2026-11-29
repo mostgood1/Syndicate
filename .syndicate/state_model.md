@@ -872,6 +872,8 @@ lockout and busy by the time it lifts, which is exactly why waiting kept losing.
 
 ## [nhl-live-resim] NHL HAS A LIVE RE-SIM, IT SEES ITS SLATE, AND A LIVE NHL GAME REACHES THE BOARD -- moneyline and totals, not puck lines `[measured on the fleet 2026-11-10T01:48Z, lane nhl-live-resim-slate-root; first measured 2026-09-25T03:01:14Z, lane nhl-live-resim]`
 
+- **2026-11-29 `[measured on the fleet, lane nhl-live-lane-flicker, todo #875]`: A LIVE NHL GAME CARRIES A MODEL FOR 71.9% OF ITS LIVE MINUTES, NOT ALL OF THEM.** 17,706 live game-minutes, 11-13..11-28, from `live_evidence/nhl`. The rest are the producer's own refusals: `in_intermission` 19.4% (every intermission, by design until now) and `budget_exhausted` 8.3% (the 25 s tick budget under live-odds-worker contention). One writer (only live-odds-worker runs the live-lens loop), not two. A fix is ON MAIN DEFAULT OFF (`502e10567`): `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME` resumes a P1/P2 intermission at the next period's 20:00, and `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS` sets the budget. NOT LOADED: a betting change, for a window. Findings `.syndicate/findings_2026-11-29_nhl_live_lane_flicker.md`.
+
 - **2026-11-09 `[verified on the fleet, lane nhl-live-resim-slate-root]`: ON THE FLEET THE RE-SIM COULD NOT SEE ITS SLATE
   AGAIN, and that is fixed.** `build_live_lens_snapshot` called `build_slate_features(date)` with no root, and
   hockeysim `loaders.nhl_source_root()` honours only `SYNDICATE_ARTIFACT_ROOT_NHL` (unset), so it read the fleet
