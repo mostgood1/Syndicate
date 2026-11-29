@@ -914,6 +914,11 @@ On top of the live candidate (#852 damping 1.0/17 + #855 college OT), with REAL 
     is a recompute from the de-duplicated vs the duplicated history (the latter is the git mirror or a backup).
   - **P6:** 0 added OddsAPI calls.
   - Tonight's switch-off prediction (H4) could not be read: the fix loaded first.
+- **READ 2026-11-29 ~5:30 PM CST (lane `basketball-owner`, read-only at nice 19, `C:	mpb843_nights.py`; the 11-19 script reads only the 11-19 night whatever `MN1800_MIDNIGHT` says, so it is not reusable):**
+  - **P3 MET on every night that had the run.** The ~00:01 CST `nba,ncaab,wncaab` run on 6 nights 11-22..11-27: 847, 163, 19 + 61, 18 and 234 s (max 847 <= 1,100), with 0 NBA step timeouts. On 11-20, 11-21, 11-25, 11-28 and 11-29 no run with exactly those sports started 11:55 PM-12:25 AM CST, so those nights are unread, not met.
+  - **P4 MET: 8 of 8 bounded fetches saved (100%, baseline 61%)** over 11-21..11-29 props logs. The history is 285 season rows / 285 ids, newest 2026-11-28: no duplication and caught up to the day before.
+  - Every midnight run returns rc 1, and the failing step is always `wncaab_odds_snapshot` (the lead below; college-basketball area), never an NBA step.
+  - **Still owed:** P5 (Elo shift recompute) and P6 (0 added OddsAPI calls). Owner: lane `basketball-owner`.
 - **Leads:**
   - `wncaab_odds_snapshot` reports ok false on every run;
   - the WNBA twin's id handling is unchecked;
