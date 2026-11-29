@@ -759,7 +759,8 @@ of this paragraph said "the user's OK" was owed and "H-F graded exactly the prob
 
 - **The user:**
   - ~~#847 (b) now, or not~~ DECIDED: "load (b) in the next window" (~10:12 PM CST 11-26), riding with #861 (§12.5);
-  - #847 (c) / (d) for 12-08;
+  - ~~#847 (c) / (d) for 12-08~~ already QUEUED by the user on 11-27 ("Queue both"); the LOAD yes is the 12-07 ask's,
+    and this program recommends loading both (§12.7);
   - #816 needs a default-off build before it can be a candidate;
   - #836 `on` is the owner's ask, without an outcome grade.
 - **The portfolio monitor:** its longshot forward read needs a model probability that 265 of 281 band bets do not
@@ -768,3 +769,40 @@ of this paragraph said "the user's OK" was owed and "H-F graded exactly the prob
 - **The calendar:** 11-27 prop holdout (L3); 11-30 NCAAF check and P1 `ev_lb` look; 12-02 #830 verdict; 12-07 L1
   verdict; 12-08 the window.
 
+
+### 12.7 #847 (c) and (d): already queued; this program recommends loading both (added 2026-11-29 1:25 PM CST)
+
+- **Correction to 12.5 / 12.6.** Both said (c) and (d) needed "the user's yes". The user had already queued both:
+  "Queue both", typed ~10:19 AM CST 11-27 in session e32fef1a (`findings_2026-11-18_cell_calibration.md` §7). They
+  are items E and F of the 12-08 batch (`.syndicate/window_2026-12-08_batch.md`). The re-rank was written on 11-26,
+  before that answer, and this session's closing message repeated the stale line on 11-29.
+- **The user, ~1:17 PM CST 11-29, in session 72de20c5:** "yes they should go if you recoomend it" (verbatim). This is
+  NOT a LOAD YES. The batch counts only a line dated 12-07 or later that answers a question naming the item (batch
+  file, "When it counts"). The ask task `window-ask-1207` (Mon 12-07 2:00 PM CST) collects that line. Nothing was
+  written to the batch file.
+- **Recommendation: load both.**
+  - **(c) rank/stake.** It changes no probability. Rank and stake use the per-cell k whose probabilities beat the
+    raw model held out twice: H-S −0.0062 [−0.0102, −0.0021]; H-F −0.006815 [−0.009606, −0.004426], 38 of 41 cells.
+    - Its effect is smaller rank and stake where the model is over-confident (19 cells below k 0.5 on 11-27).
+    - That is a risk reduction on a book at −7.51% [−13.19, −1.83] over 30 days (§12.1 h).
+    - The money effect is predicted to be undetectable (P-c4).
+    - Caveat: production serves the DAILY table, not the graded frozen one. Three NCAAB totals pregame cells (k
+      0.348) joined after 11-18 and rest on their own window only (cell findings §7.1).
+  - **(d) live probability.** H-F graded its live cells:
+    - `ncaaf|totals|full|live` −0.019;
+    - `ncaaf|spreads|full|live` −0.013;
+    - `ncaab|spreads|full|live` −0.0009.
+
+    Its three fixes and the fit fix are on main and tested (`d381a806a`, `d3ec5b72e`), and F's `FIT FIX ON MAIN`
+    condition was MET on 11-27. It does not reach live money: in-play live orders come from the Kalshi in-game module,
+    which sizes on market fair (cell findings §8.1). It moves rank, paper and decision records.
+  - **Not blocking; weigh these at the 12-07 ask:**
+    - NCAAF live SPREADS: (d) moves them on top of H's damping if H loads. Totals are skipped in code while #835 is
+      on. Only Army-Navy and the bowls are left.
+    - The staked-probability fitter could read (d)'s paper in-play edges. It is manual, so nothing refits unattended.
+    - `join_reproduction` will report (d)-moved rows as false mismatches.
+    - The pricing seam's second curve is identity until an in-season profile exists. It must be fixed before MLB
+      returns (cell findings §9.7).
+  - **Cost.** Both are betting changes. They load in the same drained down/up as the batch's other betting items, so
+    the gate's 800-event count restarts once either way.
+- Nothing loaded, and no task or batch line was edited.
