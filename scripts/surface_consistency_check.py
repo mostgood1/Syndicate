@@ -467,7 +467,36 @@ def _tagged_items(payload: Any, out: list | None = None) -> list[dict]:
     return out
 
 
-LIVE_TAG_SURFACES = ("ask_all", "ask_nba", "nhl_cards") + tuple(f"cheat_{s}" for s in CHEAT_SPORTS)
+LIVE_TAG_SURFACES = ("ask_all", "ask_nba", "nhl_cards", "cheat_page") + tuple(f"cheat_{s}" for s in CHEAT_SPORTS)
+
+
+def cheat_page_picks(html: str) -> dict[str, Any]:
+    """The cheat-sheet PAGE's own picks, from its embedded `const DATA = ...` (`cs.render_page` -> `cs.page_payload`).
+
+    The tag is stamped in `page_payload` (`cs._stamp_live_verdict`), so only the page carries it:
+    `/api/cheatsheets/<sport>/<day>` returns the sheet as written. Each pick's `suggested` is the stamp's own rule,
+    `on_board is not False`. A pick keyed to a neighbouring day's shortlist carries that day's document, so it reads
+    `doc_rewritten` against today's (reported, not counted).
+    """
+    marker = "const DATA = "
+    at = html.find(marker)
+    if at < 0:
+        return {}
+    try:
+        data, _ = json.JSONDecoder().raw_decode(html, at + len(marker))
+    except ValueError:
+        return {}
+    picks = []
+    for sport, doc in (data or {}).items():
+        if not isinstance(doc, dict):
+            continue
+        for p in doc.get("picks") or []:
+            if isinstance(p, dict) and p.get("pick_id"):
+                item = {"pick_id": p["pick_id"], "sport": sport, "suggested": p.get("on_board") is not False}
+                if "live_verdict" in p:
+                    item["live_verdict"] = p["live_verdict"]
+                picks.append(item)
+    return {"picks": picks}
 
 
 def check_live_tag_follows_verdict(verdict: dict, got: dict) -> dict:
@@ -574,6 +603,7 @@ def _endpoints(day: str) -> dict[str, tuple[str, str, dict | None]]:
         "live": ("GET", f"/api/portfolio/live?date={day}", None),
         "l1_nhl": ("GET", f"/api/board/layer1?date={day}&sport=nhl", None),
         "nhl_cards": ("GET", f"/nhl/api/cards?date={day}", None),
+        "cheat_page": ("GET", f"/cheatsheets?date={day}", None),  # HTML: `cheat_page_picks` reads its embedded data
     }
     for s in CHEAT_SPORTS:
         eps[f"cheat_{s}"] = ("GET", f"/api/cheatsheets/{s}/{day}", None)
@@ -595,7 +625,10 @@ def fetch_all(base_url: str, token: str, day: str, *, timeout: float = 150.0) ->
         req = urllib.request.Request(base_url + path, data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                return name, json.loads(resp.read()), None
+                raw = resp.read()
+                if name == "cheat_page":
+                    return name, cheat_page_picks(raw.decode("utf-8", "replace")), None
+                return name, json.loads(raw), None
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 return name, {}, None  # no sheet for that sport today: absent, not failed

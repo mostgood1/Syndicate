@@ -332,6 +332,25 @@ def test_live_tag_skips_the_ask_answers_unrendered_board_contract():
     assert out["bad"] == 0
 
 
+def test_cheat_page_picks_read_from_the_pages_embedded_data_and_follow_the_verdict():
+    """The tag lives only on the cheat-sheet PAGE (`page_payload`); its picks are read from `const DATA = ...`."""
+    import json
+
+    data = {"nfl": {"picks": [
+        {"pick_id": "l2_a", "on_board": True, "bet": "Under 2.5 </b>",
+         "live_verdict": _served("Live buyer: bought", "bought")},
+        {"pick_id": "l2_b", "on_board": True},                      # Suggested, judged, untagged: missing
+        {"pick_id": "l2_gone", "on_board": False},                 # dropped and unjudged: not counted
+    ]}, "nhl": {"rows": []}}
+    html = ("<script>const DATA = " + json.dumps(data).replace("</", "<\\/") + ";\nconst META = {};</script>")
+    got = {"cheat_page": scc.cheat_page_picks(html)}
+    assert [p["pick_id"] for p in got["cheat_page"]["picks"]] == ["l2_a", "l2_b", "l2_gone"]
+    assert got["cheat_page"]["picks"][2]["suggested"] is False
+    out = scc.check_live_tag_follows_verdict(_verdict({"l2_a": _BOUGHT, "l2_b": _BOUGHT}), got)
+    assert out["surfaces"]["cheat_page"] == {"n": 2, "match": 1, "missing": 1}
+    assert scc.cheat_page_picks("<html>no data</html>") == {}
+
+
 def test_live_tag_non_picks_without_a_tag_are_not_counted_and_no_document_counts_nothing():
     verdict = _verdict({})
     got = {"ask_all": {"structured_response": {"top_opportunities": [{"pick_id": "l2_x", "suggested": False}]}}}

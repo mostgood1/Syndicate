@@ -2101,6 +2101,27 @@ def align_news(sheet: dict[str, Any]) -> dict[str, int]:
     return {"kept": len(kept), "dropped_off_sheet": dropped_off, "dropped_no_change": no_change}
 
 
+def _stamp_live_verdict(picks: list[dict[str, Any]], day: str) -> None:
+    """The LIVE BUYER's verdict on each pick (#861 step 3b, `live_verdict`), joined on the board's own `pick_id`.
+
+    The sheet's day first, then its neighbours: a pick is keyed by the shortlist it came from. A pick the board no
+    longer backs (`on_board` false) is never shown as `pending`. Display only; never raises into the page.
+    """
+    try:
+        from datetime import date, timedelta
+
+        from syndicate.features.shared import live_verdict
+
+        base = date.fromisoformat(str(day)[:10])
+        dates = [base.isoformat(), (base - timedelta(days=1)).isoformat(), (base + timedelta(days=1)).isoformat()]
+        for p in picks:
+            tag = live_verdict.tag_for_dates(p.get("pick_id"), dates, suggested=p.get("on_board") is not False)
+            if tag is not None:
+                p["live_verdict"] = tag
+    except Exception:  # noqa: BLE001
+        return
+
+
 def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     """sport -> the sheet as the page shows it, sports in board order.
 
@@ -2212,6 +2233,7 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
                 p["result"] = result_for(p.get("price"), graded_picks.get(pick_result_key(p)))
                 if p["result"] is None and pick_result_key(p) in pick_void:
                     p["result_note"] = void_label(pick_void[pick_result_key(p)])
+        _stamp_live_verdict(picks, day)
         doc["picks"] = picks
         tickets = with_posted_sgps(sheet.get("sgp") or [], posted)   # posted parlays stay and lead (2026-10-17)
         if rec is not None:                              # the parlays graded from this day's results (2026-10-17)

@@ -386,6 +386,10 @@ function pickRow(p, i) {
   const live = started(p.commence_time) ? `<span class="chip started">Started</span>` : "";
   // The board's suggested set moves with prices; a pick it no longer backs keeps its record price and says so.
   const off = p.on_board === false && !started(p.commence_time) ? `<span class="chip neutral" title="Picks move with prices: at today's price this no longer qualifies. It stays on the record at the price shown.">No longer a pick at this price</span>` : "";
+  // The live buyer's verdict (todo 861 step 3b, `cs._stamp_live_verdict`): bought / passed and why, at the exchanges it
+  // places at. The app only: `no-export` keeps it off every graphic.
+  const lv = p.live_verdict && p.live_verdict.label ? p.live_verdict : null;
+  const buyer = lv ? `<span class="chip ${["bought", "ordered"].includes(lv.state) ? "value" : lv.state === "buying" ? "playchip" : "neutral"} no-export" title="${esc(lv.detail || "")}">${esc(lv.label)}</span>` : "";
   const proj = p.kind === "prop" && typeof p.projected === "number" ? `proj ${p.projected.toFixed(1)} vs ${p.line}` : "sim win rate";
   const why = [play
     ? `<li><b>Price</b>The edge is the price: ${p.books > 1 ? `${p.books} books put it at ` : p.books === 1 ? "its one book's no-vig price is " : "the market puts it at "}${pct(p.p_market)} (fair ${odds(p.fair_price)}); ${esc(p.book_name || p.book || "the best book")} pays ${odds(p.price)}, ${evs(p.ev_pct)}</li>`
@@ -393,7 +397,7 @@ function pickRow(p, i) {
     .concat((p.points || []).map(pt => `<li class="${pt.tone === "for" ? "for" : pt.tone === "against" ? "against" : "ctx"}">${pt.label ? `<b>${esc(pt.label)}</b>` : ""}${esc(pt.text)}</li>`));
   return `<div class="prop pick" data-pk="${i}">
     <div class="who">${face({...p, player: p.display_name})}
-      <div class="line1">${play ? `<span class="chip playchip">Price play</span>` : `<span class="chip value">Syndicate pick</span>`}${sim}${off}${live}${card}</div>
+      <div class="line1">${play ? `<span class="chip playchip">Price play</span>` : `<span class="chip value">Syndicate pick</span>`}${sim}${off}${buyer}${live}${card}</div>
       <div class="line1"><b>${esc(p.display_name || "")}</b>${p.pos ? `<span class="pos">${esc(p.pos)}</span>` : ""}</div>
       <div class="bet">${esc(p.bet || "")}</div>
       <div class="meta">${[p.display_name === p.matchup ? "" : esc(p.matchup || ""), p.kickoff_ct ? `<span class="kick">${esc(p.kickoff_ct)}</span>` : ""].filter(Boolean).join(" · ")}</div></div>
@@ -557,10 +561,10 @@ function sgpRecap(d, sgps) {
 // Section rules are versioned per sheet (`section_rules`, 2026-11-13): a past sheet reads under the rules it was built with.
 const rulesOf = d => (d && d.section_rules) || 1;
 const VALUE_V2 = "The best available price beats the no-vig fair price by 2% or more AND SmartSim projects this side at least 5% beyond the line. Measured Oct 15 - Nov 12, a price edge alone hit 4 points below its own fair over 871 bets, so Value now needs the sim to agree.";
-// Rules v4 (todo #861 step 1c, 2026-11-24): "value" is the board's own Suggested pick, so the sheet never features a line
+// Rules v4 (todo 861 step 1c, 2026-11-24): "value" is the board's own Suggested pick, so the sheet never features a line
 // the board refused (a stale quote, a fair price from one book).
-const VALUE_V4 = "The board suggests this bet: its best price beats the no-vig fair price by 2% or more after any exchange fee, the quote is fresh and the fair price comes from at least two books. SmartSim must also project this side at least 5% beyond the line. Measured Oct 15 - Nov 12, a price edge alone hit 4 points below its own fair over 871 bets, so Value needs the sim to agree.";
-const LINES_VALUE_V4 = "Spreads, moneylines and totals the board suggests: the best price beats the no-vig fair by 2% or more after any exchange fee, on a fresh quote with a fair price from at least two books. Pick a game for its full line card.";
+const VALUE_V4 = "We suggest this bet: its best price beats the no-vig fair price by 2% or more after any exchange fee, the quote is fresh and the fair price comes from at least two books. SmartSim must also project this side at least 5% beyond the line. Measured Oct 15 - Nov 12, a price edge alone hit 4 points below its own fair over 871 bets, so Value needs the sim to agree.";
+const LINES_VALUE_V4 = "Spreads, moneylines and totals we suggest: the best price beats the no-vig fair by 2% or more after any exchange fee, on a fresh quote with a fair price from at least two books. Pick a game for its full line card.";
 const SECTIONS = [
   ["value", "Value at the best price", "The best available price beats the no-vig fair price by 2% or more."],
   ["hot_streaks", "Hot streaks: already in the price", "Cleared this line in at least 4 of the last 5. We tested streaks like these across NFL, NBA and MLB: they hit about 2.6 points less often than the no-vig price says. A streak alone is not a bet; the EV shown is the price against the fair. Dots: the last 10 games on this line, newest first -- green cleared it, grey did not."],
