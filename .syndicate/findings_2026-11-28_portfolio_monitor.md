@@ -255,3 +255,89 @@ dropped. What does hold is the price picture: pregame totals buy at the close on
 on top. With no price edge, the result depends on the model beating the close, and on totals it has not. That is the
 same probability problem the 11-26 EV 2-5 finding reached. Its lever is the cell calibration and the optimizer's w*
 (lanes `cell-calibration-847*`, loading 12-08), not a totals-specific pause. Per-line rules stand. Nothing live changed.
+
+## Are Polymarket fees overstated since 11-21 (the 70% API taker rebate)? -- HYPOTHESIS WRITTEN BEFORE COMPUTING (6:35 PM CST)
+
+User "Yes, check it" (the lead from the stale-cancel tripwire work, 1:47 PM). Read-only.
+
+**What is known before computing.** For a live Polymarket order, the ledger's `fees_dollars` is the venue's own
+`commissionNotionalTotalCollected`, read by `polymarket_us_orders._commission_dollars`. Nothing in the repo models it.
+docs.polymarket.us/fees (read 6:33 PM): from 11-21 12:01 AM ET, API taker trades pay Θ 0.0695 and get a 70% rebate on
+those fees, through 12-31. The page does not say whether the rebate is netted at the fill or paid later. It does say
+"Taker fees are deducted from your balance at the time of the trade," and its tiered-rebate section says taker rebates
+"are paid weekly." The data-model page's commission field does not say whether it is gross or net of the rebate.
+
+- **H1 (recording):** on our Polymarket taker fills since 11-21, `fees_dollars` is the GROSS filed fee. The effective
+  coefficient Θ_eff = fees / (C × p × (1−p)) has a median in [0.06, 0.08], the same as the pre-11-21 control.
+  Falsified if the post-11-21 median is ≤ 0.035: a 70% rebate netted at the fill gives 0.021.
+- **H2 (size):** if H1 holds and the rebate is a later credit, the ledger overstates Polymarket fees since 11-21 by
+  70% of the qualifying taker fees. Polymarket ROI since 11-21 is understated by 0.7 × (those fees as a share of
+  stake). Predicted: 1.0-1.7 pp of Polymarket stake since 11-21, and about a third of that on the 30-day figure.
+  Falsified if the qualifying fees are under 0.5 pp of stake (then the correction does not matter).
+- **H3 (arrival):** whether a credit has arrived cannot be read from the order ledger. It would show only as account
+  cash the ledger cannot explain. I will say what the readable fields can and cannot settle.
+
+### RESULT (6:37 PM CST): H1 HOLDS -- the ledger records the GROSS fee; H2 holds on the window and is small on the book; H3 cannot be settled from the readable fields
+
+One fresh GET of /api/portfolio/live (703 Polymarket orders, 702 filled). Scratch: `C:\tmp\pfmon\pmfee\` (not committed).
+
+**H1, recording: HOLDS.** The fees on 570 of the 702 fills were readable. The 132 with no fee are all from 08-25..09-27,
+before the commission reader existed, so none falls in the 30-day window.
+
+| fills | n | aggregate Θ_eff | median Θ_eff (fills whose predicted fee ≥ $0.10) | fees as % of stake |
+|---|---|---|---|---|
+| before 11-21 12:01 AM ET | 499 | 0.0777 | 0.0697 (n=77, p10-p90 0.067-0.071) | 3.33% |
+| since 11-21 | 71 | 0.0852 | none that large | 3.69% |
+| since the 11-25 9:45 PM ET schedule | 9 | 0.0567 | none | 2.80% |
+
+The aggregate sits above 0.0695 because small fees round to the cent. The fills since 11-21 are all small, so the
+deciding test is per fill. Each observed fee was compared with the gross fee and with a 70%-netted fee, both rounded to
+the cent with banker's rounding. Since 11-21 the gross fee alone matches **49 of 71 fills** and the netted fee alone
+matches **1 of 71**; 8 match both and 13 match neither, the partial fills rounded per fill. A netted 70% rebate would
+have put most of these fees at $0.00; 9 of 71 are $0.00, 8 of them because even the gross fee rounds to zero. So the
+venue's `commissionNotionalTotalCollected` is the gross fee and the rebate is not taken off at the fill. This agrees
+with the fee page's "deducted from your balance at the time of the trade" and its "paid weekly." Check:
+`pnl_gross - pnl` equals `fees_dollars` on 56 of 56 rows that carry both, so ROI nets exactly this gross fee.
+
+**H2, size: HOLDS on the window (above the prediction), small on the book.** Taking 70% of the gross fee on
+qualifying fills, i.e. Polymarket bets submitted since 11-21 (all 64 decided ones paid a taker-shaped fee):
+
+| scope | bets / events | ROI as recorded [95%] | ROI with the rebate | shift |
+|---|---|---|---|---|
+| Polymarket, submitted since 11-21 | 64 / 49 | -33.66% [-61.46, -5.86] | -31.05% | +2.61 pp |
+| Polymarket, 30 d (10-30..11-28) | 492 / 326 | -14.19% [-27.05, -1.33] | -14.05% | +0.14 pp |
+| whole book, 30 d | 1,560 / 713 | -8.11% [-13.89, -2.33] | -8.08% | +0.03 pp |
+
+On the window the shift is +2.61 pp, above the predicted 1.0-1.7 pp: these fills sit near p 0.5, where the fee is about
+3.5% of stake, and small fills round up. The prediction for the 30-day figure ("about a third") was **wrong**: it assumed
+even stake across days. Polymarket placed far less after 11-21 (decided bets by date fell from 13-33 a day, 11-14..11-21,
+to 2-14 a day since 11-22). It is 19.3% of the 30-day stake but 8.9% of the stake since 11-21, and the window's
+bets are small. No reported ROI moves materially.
+
+**Where it does matter: Polymarket's fee-net CLV since 11-21 changes sign.**
+
+| Polymarket, with a resolved close | n / events | gross CLV [95%] | fee | net CLV [95%] | net with the rebate [95%] |
+|---|---|---|---|---|---|
+| submitted since 11-21 | 53 / 41 | +1.15 [+0.10, +2.20] | 1.83 pp | -0.68 [-1.79, +0.44] | +0.60 [-0.46, +1.66] |
+| 10-30..11-20 (control) | 375 / 254 | +1.52 [+1.01, +2.03] | -- | -0.41 [-0.95, +0.13] | (no rebate then) |
+
+Both net figures are inside noise, so the sign flip is not a finding about edge. But the readout's Polymarket fee-net
+CLV since 11-21 is pessimistic by about 1.3 pp *if the rebate is paid*, and any reading of Polymarket net CLV across the
+rebate period has to say which fee it used.
+
+**H3, arrival: CANNOT BE SETTLED HERE.** Nothing in the repo reads a Polymarket rebate or account-activity endpoint
+(grep of `polymarket_us*.py`: none). `venue_balance_history.json` keeps 128 readings, about half a day, so a weekly
+credit cannot be seen in it. The first payout window (11-21..11-27) has only just closed. Two ways to see a credit:
+the venue account's own activity screen (the user's), or a cash reconciliation over a week of balance readings from
+the role logs (a job of its own, with dollars kept private).
+
+**Leads (not acted on).**
+- **The pre-trade cost model charges the gross fee too.** `venue_fees.POLYMARKET_TAKER_THETA` 0.0695 has no rebate
+  term, so while the program runs, the board understates a Polymarket taker edge by 0.7 × Θ × (1−p), about 2.4 pp at
+  p 0.5. Counting the rebate before one payment has been
+  seen is the direction that manufactures edges, and it would be a betting change (12-08 window at the earliest). Gate
+  it on an observed credit. No owning lane is open; `polymarket-fee-quadratic` wrote the constant.
+- **Readout convention.** Until a credit is observed, the readout should keep the gross fee (the money actually
+  debited) and state the rebate as a bound: Polymarket net CLV since 11-21 is -0.68 recorded, or +0.60 if the rebate pays.
+
+Betting change: no. Nothing live changed.
