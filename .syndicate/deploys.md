@@ -64888,3 +64888,42 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - Board: `LIVE_GAMELINE_BUILD sport=nfl` builds showed full_games=4 → 3 at 20:02:00Z, then 3 → 4 at 20:08:09Z, 70 s after the clearing tick. So the game was re-priced. (The first withdrawal is in the 19:43Z entry: 5 → 4 at 19:41:35Z. The 20:02 drop is another game or a re-count, and I did not attribute it.)
 - Out player's props after the return: the 20:14:37Z grid carries 0 Shough cards (it had 2 unmarked cards at 19:42:06Z); why they dropped off is unread.
 - NFL ticks are ~5.5 min apart, which bounds the clear latency: the flag can clear up to one tick after his return.
+
+## 2026-11-29 20:51:46Z (2:51 PM CST) -- DEPLOY (claimed web, ff + reload-web, no env change): cheat-sheet section rules v6 (Sim vs the line stops featuring) + the live buyer's verdict chip on the sheet's picks, ONE joint load, `fd18080c7` (lanes `cheat-sheet-optimization` / `cheat-sheets`, todo #862; and `surface-consistency-oversight`, todo #861 step 3b) -- **MET**
+- betting change: **no**.
+  - v6 and the chip only change what the sheet displays. Nothing that bets reads the sheet's sections or its picks' display (as BC-078 for v5 and the 00:45:53Z 11-29 load).
+- **User, verbatim:** "Load both now". This answered "Load v6 (with the live-verdict chip) on the fleet now?". Lane `surface-consistency-oversight`'s user said the same at 2:36 PM CST, and that session agreed this one runs the single load: it took no claim and did no reload.
+- **What it loads:**
+  - `d400af52b` (v6, findings_2026-11-27 section 11). `cs.SECTION_RULES` goes 6, and `RETIRED_IN_V6 = ("sim_edge",)`. `RETIRED_SECTIONS["sim_edge"] = "2026-11-30"`, the first day v6 can stamp. A v6 sheet prints a note where the section was, with the sport's record before and since launch. Every prop gains a sortable "Sim projects" column.
+  - `026a16fe8` (the oversight lane's loan): `page_payload` stamps each pick's `live_verdict`, and `pickRow` shows the chip.
+  - `cfc39bd9d`: a comment tag only.
+- **Ride-alongs.** The web runs `e0fe19f7f` code (the 19:03:54Z reload, todo #871). The preflight's "live commit ad43edc6" is the role's `up`-time marker, which a reload does not refresh. Runtime code in `e0fe19f7f..fd18080c7`, listed in its own call before the merge:
+  - `502e10567` (todo #875): `nhl/live_resim.py`, behind `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME` and `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS`. Absent = off in code: refuses an intermission as before, a 25 s budget, the scoreboard's order (the in-play-first sort sits inside `if intermission_resume`).
+  - `d4fc4b0ae` (#873): `live_lens_loop.py`, behind `SYNDICATE_SOCCER_LIVE_LENS_HOST_RESERVE_MB` (absent = off). Also a new reader, `memory_observability.host_mem_available_bytes`, which only that path calls.
+  - All three keys: 0 matches in `fleet_role_spec.json`, `fleet_env/{web,refresh-worker,live-odds-worker}.json` and `local_production.env`, and in no running process's environ. Read at 20:45:18Z, key names only.
+  - The rest are tools that load nothing: `check_area_owners.py`, `lane_open.py`, `live_gameline_age_grade.py`, `nhl_live_lane_coverage.py`, `nhl_live_resim_input_checklist.py`, `past_date_chips_reading.sh`, `rail_monitor/d4metrics.py` and `surface_consistency_check.py`.
+  - The fleet's 6 dirty data / report files are touched by none of the 37 commits.
+- **Locks:** web claim acquired 20:46:29Z (token `83fb39fe`). Preflight from a worktree at origin/main returned CLEAR at 20:47:37Z for `fd18080c778dbfe69ab1b0b62ea2aba5dcf8d90f`, with `--betting-change no`, 7 expectations, and a baseline read at 20:46:58Z.
+- **Event:**
+  - ff `e0fe19f7f -> fd18080c7` at 20:50:12Z (the merge took ~90 s).
+  - `reload-web` at 20:51:46Z: master 2724428 HUP; workers 3274950 / 3276478 -> 3278442 / 3278444.
+  - One healthz probe timed out (5.16 s) during the swap, then 200; done in 8.2 s.
+  - No worker was restarted. The cheat-sheet builder reads the checkout at its next scheduled run.
+- **Measured, 20:52:16Z (`read_v6_page.sh`, `/cheatsheets?date=2026-11-29`), baseline -> after:**
+
+  | reading | before | after |
+  |---|---|---|
+  | fleet_commit | e0fe19f7f | fd18080c7 |
+  | template_sim_projects_col | 0 | **1** |
+  | template_v6_note | 0 | **1** |
+  | template_live_verdict | 0 | **3** |
+  | data_live_verdict_picks | 0 | **3** |
+  | data_section_rules_5 | 5 | 5 |
+  | healthz | 200 | 200 |
+
+  Web log: 0 Tracebacks in the last 300 lines. Every prediction **MET**.
+- **In the in-app browser,** `?sport=nba`, ~20:53Z, 0 console errors:
+  - 11-29 is a v5 day (its games started), so it keeps its Sim vs the line section and shows no v6 note. That is correct.
+  - "Sim projects" is in Every prop, filled on 188 of 196 rows.
+- **OWED (verify):** the 8:00 PM CST Tomorrow build (~02:00Z 11-30) stamps the 11-30 sheets `section_rules` 6, with `sections.sim_edge` empty on every sport. The page for `?date=2026-11-30` then prints the v6 note and no Sim vs the line section. Watcher: `watch_v6_2000.sh`. The oversight lane records its own `cheat_page` reading under this entry.
+- Claim released after this entry.
