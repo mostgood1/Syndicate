@@ -3638,6 +3638,112 @@ def _game_chip_artifact_max_age_seconds() -> float:
     return 120.0
 
 
+def _past_date_chip_artifact_enabled() -> bool:
+    """On unless SYNDICATE_GAME_CHIP_PAST_DATE_ARTIFACT says 0/false/no/off. ABSENT IS ON (display only)."""
+    raw = str(os.environ.get("SYNDICATE_GAME_CHIP_PAST_DATE_ARTIFACT") or "").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
+
+
+def _past_date_chip_artifact_decision(
+    selected_date: str, published: Any, *, today: str | None = None
+) -> tuple[bool, str]:
+    """Whether a PAST date's worker chip artifact is final, so it is served whatever its age.
+
+    Lane past-date-chips-latency, 2026-11-29. THE COST: for a past date the worker's artifact is always older
+    than the 120 s freshness bound (`_game_chip_artifact_max_age_seconds`), so every past-date request rebuilt
+    every sport inline in the request thread. On Saturday 11-28 the three browser loads of 11-27's full board
+    took 80.0, 72.5 and 68.7 s. Each ran on a web worker that was also serving the page's board query
+    (36-50 s), its home page or embed (35 s) and an overlay board build, with gen-2 GC pauses, and each
+    recycled for memory before it answered. The same build took 2-10 s for the 8 AM grader that morning.
+
+    THE 120 s BOUND IS ABOUT LIVE STATE, and a past date's own games are over. The worker keeps publishing the
+    prior date while its games run (`_maybe_carry_over_prior_date_layer2`), and its last write lands after the
+    date ends: 12:37-5:53 AM CST the next morning for 11-19..11-28 (fleet keyvalue, read 2026-11-29). On a clean
+    date that artifact equals the inline build on every chip dated that day except `plays` (prop grading lands
+    later; the serve re-reads it). Measured 11-21, 11-26, 11-27.
+
+    Served only when ALL of these hold (each refusal is named in the reason):
+    - the switch is on, and the date is before Central today (`not_past`);
+    - the artifact exists and holds a chip list (`no_artifact`);
+    - it was written after the date ended, at Central midnight (`undateable`, `written_before_day_end`);
+    - no chip dated on or before that day is `live` (`stale_live`). The last write can hold a game the feed
+      had not yet marked final: 11-25's held 5 NBA and 3 NCAAB games `live` at 5:32 AM CST. An undated chip
+      counts as that day's.
+    Otherwise the request builds inline, as before.
+    """
+    if not _past_date_chip_artifact_enabled():
+        return False, "off"
+    today_value = str(today or "").strip() or central_today_iso()
+    selected = str(selected_date or "").strip()
+    try:
+        day = datetime.fromisoformat(selected).date()
+        today_date = datetime.fromisoformat(today_value).date()
+    except ValueError:
+        return False, "bad_date"
+    if day >= today_date:
+        return False, "not_past"
+    if not isinstance(published, Mapping) or not isinstance(published.get("chips"), list):
+        return False, "no_artifact"
+    raw = str(published.get("written_at") or "").strip()
+    try:
+        written = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return False, "undateable"
+    if written.tzinfo is None:
+        written = written.replace(tzinfo=timezone.utc)
+    from syndicate.features.shared.timezone import CENTRAL_TIMEZONE
+
+    next_day = day + timedelta(days=1)
+    day_end = datetime(next_day.year, next_day.month, next_day.day, tzinfo=CENTRAL_TIMEZONE)
+    if written < day_end:
+        return False, "written_before_day_end"
+    for chip in published["chips"]:
+        if not isinstance(chip, Mapping) or str(chip.get("state") or "").strip().lower() != "live":
+            continue
+        chip_day = _chip_central_date(chip) or selected
+        if chip_day <= selected:
+            return False, "stale_live"
+    return True, "ok"
+
+
+def _splice_later_dated_chips(chips: list, selected_date: str) -> int:
+    """Replace each chip dated AFTER `selected_date` with the same game's chip from its own date's artifact.
+
+    A date's chip list also holds games after that date (soccer's matchday window, the NFL week), and the
+    inline build gives them their state NOW. The past-date artifact froze them at its write. Each one is taken
+    from the worker artifact of the day it is on (today's is the live one; a past day's is that day's own),
+    keyed (sport, game_key). A game with no artifact copy keeps the frozen one. Reads artifacts only. Returns
+    how many were replaced.
+    """
+    from pipeline.intelligence_state import read_game_chips
+
+    later = sorted(
+        {d for d in (_chip_central_date(c) for c in chips if isinstance(c, Mapping)) if d and d > selected_date}
+    )
+    replaced = 0
+    for later_date in later[:14]:
+        try:
+            own = read_game_chips(later_date)
+        except Exception:  # noqa: BLE001 -- keep the frozen copy
+            continue
+        if not isinstance(own, Mapping) or not isinstance(own.get("chips"), list):
+            continue
+        index = {
+            (str(c.get("sport") or "").strip().lower(), str(c.get("game_key") or "").strip()): c
+            for c in own["chips"]
+            if isinstance(c, Mapping) and str(c.get("game_key") or "").strip()
+        }
+        for position, chip in enumerate(chips):
+            if not isinstance(chip, Mapping) or _chip_central_date(chip) != later_date:
+                continue
+            key = (str(chip.get("sport") or "").strip().lower(), str(chip.get("game_key") or "").strip())
+            fresh = index.get(key)
+            if fresh is not None:
+                chips[position] = dict(fresh)
+                replaced += 1
+    return replaced
+
+
 @intelligence_bp.get("/api/board/live-rail")
 def board_live_rail_api():
     # The games rail's live game-line rows between whole-board polls (todo #803, lane live-rail-fast-poll):
@@ -3879,6 +3985,13 @@ def board_game_chips_api():
     artifact_is_fresh = (
         has_artifact and artifact_age is not None and artifact_age <= artifact_max_age
     )
+    # A PAST date's artifact is older than the bound by construction; when it is final it is served anyway
+    # (`_past_date_chip_artifact_decision`, lane past-date-chips-latency). `None` for a fresh serve or today.
+    past_date_artifact: dict[str, Any] | None = None
+    if not artifact_is_fresh:
+        past_used, past_reason = _past_date_chip_artifact_decision(selected_date, published)
+        if past_reason != "not_past":
+            past_date_artifact = {"used": past_used, "reason": past_reason}
 
     if artifact_is_fresh:
         chips = _from_artifact()
@@ -3890,7 +4003,44 @@ def board_game_chips_api():
             attach_served_linescores(chips, selected_date)
         except Exception:  # noqa: BLE001 -- never cost the scoreboard
             pass
+    elif past_date_artifact is not None and past_date_artifact["used"]:
+        # Its own `source`: the page's staleness badge keys on `worker_artifact`, and a final past date is
+        # not stale. Later-dated games take their own date's artifact; plays are re-read, because prop
+        # results are graded after the worker's last write (the only field that differed, 11-21/26/27).
+        serve_started = time.monotonic()
+        source = "worker_artifact_past_date"
+        chips = _from_artifact()
+        try:
+            past_date_artifact["spliced"] = _splice_later_dated_chips(chips, selected_date)
+        except Exception:  # noqa: BLE001 -- keep the frozen copies
+            past_date_artifact["spliced"] = None
+        try:
+            from syndicate.features.shared.game_chip_scoreboard import attach_served_linescores
+
+            attach_served_linescores(chips, selected_date)
+        except Exception:  # noqa: BLE001 -- never cost the scoreboard
+            pass
+        try:
+            from syndicate.features.shared.game_chip_plays import attach_plays
+
+            attach_plays(chips, selected_date)
+        except Exception:  # noqa: BLE001 -- the plays line must never cost the scoreboard
+            pass
+        print(
+            f"GAME_CHIPS_PAST_DATE date={selected_date} used=True reason={past_date_artifact['reason']} "
+            f"written_at={(published or {}).get('written_at')} chips={len(chips)} "
+            f"spliced={past_date_artifact.get('spliced')} serve_ms={round((time.monotonic() - serve_started) * 1000.0)} "
+            f"pid={os.getpid()}",
+            flush=True,
+        )
     else:
+        if past_date_artifact is not None:
+            print(
+                f"GAME_CHIPS_PAST_DATE date={selected_date} used=False reason={past_date_artifact['reason']} "
+                f"written_at={(published or {}).get('written_at') if isinstance(published, dict) else None} "
+                f"pid={os.getpid()}",
+                flush=True,
+            )
         source = (
             "inline_artifact_stale" if has_artifact else "inline_artifact_missing"
         )
@@ -3939,6 +4089,8 @@ def board_game_chips_api():
                 "published_at": (published or {}).get("written_at") if isinstance(published, dict) else None,
                 "artifact_age_seconds": None if artifact_age is None else round(artifact_age, 1),
                 "artifact_max_age_seconds": artifact_max_age,
+                # A past date only: whether its final artifact was served, and why not when it was not.
+                "past_date_artifact": past_date_artifact,
             }
         )
     )

@@ -1,0 +1,219 @@
+"""A PAST date's final chip artifact is served whatever its age (lane past-date-chips-latency, 2026-11-29).
+
+THE COST IT REMOVES, measured on the fleet: for a past date the worker's chip artifact is always older than the
+120 s freshness bound, so every past-date `/api/board/game-chips` request rebuilt all nine sports inline in the
+request thread. On Saturday 11-28 the three browser loads of 11-27's full board took 80.0, 72.5 and 68.7 s. Each
+shared its web worker with the page's board query (36-50 s), a home-page embed build (35 s) and an overlay board
+build, and the same build took 2-10 s for the 8 AM grader. The worker's last write for a past date lands after the
+date ends (12:37-5:53 AM CST the next morning, 11-19..11-28), and on a clean date it equals the inline build on
+every chip dated that day except `plays`, which the serve re-reads.
+
+`off != on`: with SYNDICATE_GAME_CHIP_PAST_DATE_ARTIFACT=off the same request builds inline
+(`test_the_switch_off_restores_the_inline_build`), so the branch is reachable and is what changes the outcome.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from datetime import date, datetime, timedelta, timezone
+from unittest.mock import patch
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from syndicate.blueprints import intelligence as bp
+from syndicate.features.shared.timezone import CENTRAL_TIMEZONE, central_today_iso
+
+
+def _iso_z(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _past(days: int = 3) -> str:
+    return (date.fromisoformat(central_today_iso()) - timedelta(days=days)).isoformat()
+
+
+def _start_on(day: str, hour: int = 19) -> str:
+    d = date.fromisoformat(day)
+    return _iso_z(datetime(d.year, d.month, d.day, hour, 0, tzinfo=CENTRAL_TIMEZONE))
+
+
+def _chip(sport: str, key: str, day: str, state: str = "final", **extra) -> dict:
+    chip = {"sport": sport, "game_key": key, "state": state, "start_time_utc": _start_on(day)}
+    chip.update(extra)
+    return chip
+
+
+def _artifact(chips, *, written_at: str | None = None) -> dict:
+    return {
+        "written_at": written_at or _iso_z(datetime.now(timezone.utc) - timedelta(seconds=600)),
+        "chips": chips,
+    }
+
+
+@pytest.fixture()
+def client():
+    from flask import Flask
+
+    app = Flask(__name__)
+    app.register_blueprint(bp.intelligence_bp)
+    return app.test_client()
+
+
+def _get(client, selected, artifacts, *, env=None, sports="nba,soccer"):
+    """GET the endpoint with `artifacts` as the worker's store ({date: payload}); returns (body, built, plays)."""
+    calls = {"built": 0, "plays": [], "linescores": 0}
+
+    def fake_build(selected_date, sports_list):
+        calls["built"] += 1
+        return [{"sport": "nba", "game_key": "inline", "state": "final"}]
+
+    def fake_plays(chips, day, *, cards=None):
+        calls["plays"].append(day)
+        for chip in chips:
+            chip["plays"] = {"total": 1, "from": "record"}
+
+    def fake_linescores(chips, day):
+        calls["linescores"] += 1
+
+    def fake_read(day):
+        payload = artifacts.get(day)
+        # A fresh copy per read, as the store's JSON decode gives.
+        return None if payload is None else {**payload, "chips": [dict(c) for c in payload["chips"]]}
+
+    env = {"SYNDICATE_GAME_CHIP_PAST_DATE_ARTIFACT": "", **(env or {})}
+    with patch("pipeline.intelligence_state.read_game_chips", side_effect=fake_read), \
+         patch.object(bp, "build_game_chips", side_effect=fake_build), \
+         patch("syndicate.features.shared.game_chip_plays.attach_plays", side_effect=fake_plays), \
+         patch("syndicate.features.shared.game_chip_scoreboard.attach_served_linescores", side_effect=fake_linescores), \
+         patch.dict(os.environ, env):
+        body = client.get(f"/api/board/game-chips?date={selected}&sports={sports}").get_json()
+    return body, calls
+
+
+def test_a_final_past_date_artifact_is_served_without_building(client):
+    day = _past()
+    body, calls = _get(client, day, {day: _artifact([_chip("nba", "g1", day), _chip("nhl", "g2", day)])})
+    assert body["source"] == "worker_artifact_past_date"
+    assert calls["built"] == 0, "a final past date must not rebuild inline"
+    assert [c["game_key"] for c in body["chips"]] == ["g1"], "the sports filter still applies"
+    assert body["past_date_artifact"]["used"] is True
+    assert body["past_date_artifact"]["reason"] == "ok"
+    assert calls["linescores"] == 1
+
+
+def test_the_switch_off_restores_the_inline_build(client):
+    # off != on: the SAME request, the switch the only difference.
+    day = _past()
+    store = {day: _artifact([_chip("nba", "g1", day)])}
+    on, on_calls = _get(client, day, store)
+    off, off_calls = _get(client, day, store, env={"SYNDICATE_GAME_CHIP_PAST_DATE_ARTIFACT": "off"})
+    assert on["source"] == "worker_artifact_past_date" and on_calls["built"] == 0
+    assert off["source"] == "inline_artifact_stale" and off_calls["built"] == 1
+    assert off["past_date_artifact"] == {"used": False, "reason": "off"}
+    assert [c["game_key"] for c in off["chips"]] == ["inline"]
+
+
+def test_plays_are_re_read_from_the_record(client):
+    # Prop grading lands after the worker's last write: `plays.prop_results` was the only field that differed
+    # from the inline build on 11-21 / 11-26 / 11-27.
+    day = _past()
+    stale_plays = {"total": 1, "prop_results": {"win": 0, "loss": 0, "pending": 9}}
+    body, calls = _get(client, day, {day: _artifact([_chip("nba", "g1", day, plays=stale_plays)])})
+    assert calls["plays"] == [day]
+    assert body["chips"][0]["plays"] == {"total": 1, "from": "record"}
+
+
+def test_today_keeps_the_120s_rule(client):
+    today = central_today_iso()
+    body, calls = _get(client, today, {today: _artifact([_chip("nba", "g1", today)])})
+    assert body["source"] == "inline_artifact_stale"
+    assert calls["built"] == 1
+    assert body["past_date_artifact"] is None
+
+
+def test_an_artifact_written_before_the_day_ended_builds_inline(client):
+    day = _past()
+    d = date.fromisoformat(day)
+    late_evening = _iso_z(datetime(d.year, d.month, d.day, 23, 30, tzinfo=CENTRAL_TIMEZONE))
+    body, calls = _get(client, day, {day: _artifact([_chip("nba", "g1", day)], written_at=late_evening)})
+    assert calls["built"] == 1
+    assert body["past_date_artifact"] == {"used": False, "reason": "written_before_day_end"}
+
+
+def test_a_live_chip_on_that_day_builds_inline(client):
+    # 11-25's last write held 5 NBA and 3 NCAAB games `live` at 5:32 AM CST; the inline build had them final.
+    day = _past()
+    body, calls = _get(client, day, {day: _artifact([_chip("nba", "g1", day, state="live")])})
+    assert calls["built"] == 1
+    assert body["past_date_artifact"] == {"used": False, "reason": "stale_live"}
+
+
+def test_an_undated_live_chip_counts_as_that_days(client):
+    day = _past()
+    chip = {"sport": "nba", "game_key": "g1", "state": "live"}
+    body, calls = _get(client, day, {day: _artifact([chip])})
+    assert calls["built"] == 1
+    assert body["past_date_artifact"]["reason"] == "stale_live"
+
+
+def test_a_missing_artifact_builds_inline_and_says_why(client):
+    day = _past()
+    body, calls = _get(client, day, {})
+    assert body["source"] == "inline_artifact_missing"
+    assert calls["built"] == 1
+    assert body["past_date_artifact"] == {"used": False, "reason": "no_artifact"}
+
+
+def test_later_dated_games_take_their_own_dates_artifact(client):
+    # A date's list also holds later games (soccer's matchday window, the NFL week). They are not that day's,
+    # so a live one does not block, and each takes its state from the artifact of the day it is on.
+    day = _past(3)
+    later = _past(1)
+    store = {
+        day: _artifact([
+            _chip("soccer", "s-today", day),
+            _chip("soccer", "s-later", later, state="pregame"),
+            _chip("soccer", "s-future-unknown", later, state="pregame"),
+        ]),
+        later: _artifact([_chip("soccer", "s-later", later, state="final", away={"score": "2"})]),
+    }
+    body, calls = _get(client, day, store, sports="soccer")
+    assert calls["built"] == 0
+    by_key = {c["game_key"]: c for c in body["chips"]}
+    assert by_key["s-later"]["state"] == "final"
+    assert by_key["s-later"]["away"] == {"score": "2"}
+    assert by_key["s-future-unknown"]["state"] == "pregame", "no copy elsewhere: the frozen one stays"
+    assert by_key["s-today"]["state"] == "final"
+    assert body["past_date_artifact"]["spliced"] == 1
+
+
+def test_a_live_later_dated_game_does_not_block_the_past_date():
+    day = _past(3)
+    later = _past(0)
+    published = _artifact([_chip("nba", "g1", day), _chip("soccer", "s1", later, state="live")])
+    assert bp._past_date_chip_artifact_decision(day, published) == (True, "ok")
+
+
+@pytest.mark.parametrize(
+    "selected, published, reason",
+    [
+        ("not-a-date", {"chips": [], "written_at": "2026-11-28T11:00:00Z"}, "bad_date"),
+        ("2026-11-27", {"chips": [], "written_at": "garbage"}, "undateable"),
+        ("2026-11-27", {"chips": [], "written_at": ""}, "undateable"),
+        ("2026-11-27", {"written_at": "2026-11-28T11:53:15Z"}, "no_artifact"),
+        ("2026-11-27", None, "no_artifact"),
+        # 2026-11-28 06:00Z is 00:00 CST: the earliest write that counts.
+        ("2026-11-27", {"chips": [], "written_at": "2026-11-28T05:59:59Z"}, "written_before_day_end"),
+        ("2026-11-27", {"chips": [], "written_at": "2026-11-28T06:00:00Z"}, "ok"),
+        # The fleet's own 11-27 artifact: written 5:53 AM CST 11-28, nothing live.
+        ("2026-11-27", {"chips": [{"sport": "nba", "state": "final"}], "written_at": "2026-11-28T11:53:15Z"}, "ok"),
+        ("2026-11-29", {"chips": [], "written_at": "2026-11-30T11:00:00Z"}, "not_past"),
+    ],
+)
+def test_the_decision_names_each_refusal(selected, published, reason):
+    used, why = bp._past_date_chip_artifact_decision(selected, published, today="2026-11-29")
+    assert why == reason
+    assert used is (reason == "ok")

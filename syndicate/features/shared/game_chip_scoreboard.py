@@ -1210,12 +1210,67 @@ def _provider_games(provider: Any, date_value: str, today_value: str) -> list[di
     return provider.games(context, is_active_today=is_active_today)
 
 
+def _in_request_context() -> bool:
+    try:
+        from flask import has_request_context
+    except Exception:  # noqa: BLE001 -- no Flask, no request
+        return False
+    return bool(has_request_context())
+
+
+def _print_inline_build_timing(date_value: str, normalized_sports, stages: dict, started: float, cpu_started: float,
+                               chip_count: int) -> None:
+    """`GAME_CHIPS_INLINE_BUILD`: one line per chip build that runs INSIDE a web request (lane
+    past-date-chips-latency, 2026-11-29). Never raises.
+
+    WHY: on Saturday 11-28 three browser loads of a past date's full board took 68-80 s, while the same
+    build for the same date took 2-10 s for the 8 AM grader. The log could not say which sport held the time:
+    only some providers print a line, none prints a pid, and two web workers interleave. Each stage here is
+    `[wall_ms, thread_cpu_ms, chips]`. Thread CPU is this request thread's own CPU, so WALL MINUS CPU is time
+    spent waiting (the interpreter lock held by another thread in the same worker, a GC pause, I/O). A
+    stage whose cpu ~= wall is intrinsically slow; a stage whose wall >> cpu was slowed by what ran beside it.
+    Builds outside a request (the worker's publisher, web's background restate) do not print.
+    """
+    try:
+        import json as _json
+
+        wall_ms = round((time.monotonic() - started) * 1000.0)
+        cpu_ms = round((time.thread_time() - cpu_started) * 1000.0)
+        print(
+            "GAME_CHIPS_INLINE_BUILD "
+            + _json.dumps(
+                {
+                    "pid": os.getpid(),
+                    "thread": threading.current_thread().name,
+                    "threads": threading.active_count(),
+                    "date": date_value,
+                    "today": central_today_iso(),
+                    "sports": len(normalized_sports),
+                    "chips": chip_count,
+                    "wall_ms": wall_ms,
+                    "cpu_ms": cpu_ms,
+                    "wait_ms": max(0, wall_ms - cpu_ms),
+                    "stages": stages,
+                },
+                separators=(",", ":"),
+            ),
+            flush=True,
+        )
+    except Exception:  # noqa: BLE001 -- timing must never cost the scoreboard
+        return
+
+
 def _build_game_chips_uncached(date_value, normalized_sports, cache_key, now, *, lean: bool = False):
     from syndicate.features.shared.sport_data_provider import get_sport_data_provider
 
     today_value = central_today_iso()
     chips: list[dict[str, Any]] = []
+    # Per-stage timing for the request-path build only (see `_print_inline_build_timing`).
+    timed = (not lean) and _in_request_context()
+    stages: dict[str, list[int]] = {}
+    build_started, build_cpu_started = time.monotonic(), time.thread_time()
     for slug in normalized_sports:
+        stage_started, stage_cpu_started, chips_before = time.monotonic(), time.thread_time(), len(chips)
         provider = get_sport_data_provider(slug)
         if provider is None:
             continue
@@ -1225,6 +1280,9 @@ def _build_game_chips_uncached(date_value, normalized_sports, cache_key, now, *,
             with (_read_only_cards_scope(slug) if lean else nullcontext()):
                 games = _provider_games(provider, date_value, today_value)
         except Exception:
+            if timed:
+                stages[slug] = [round((time.monotonic() - stage_started) * 1000.0),
+                                round((time.thread_time() - stage_cpu_started) * 1000.0), -1]
             continue
         if slug == "wnba":
             # A past date's WNBA games never flip to final on their own
@@ -1240,11 +1298,20 @@ def _build_game_chips_uncached(date_value, normalized_sports, cache_key, now, *,
                     if not lean:
                         _attach_trend(slug, game, chip, date_value)
                 chips.append(chip)
+        if timed:
+            stages[slug] = [round((time.monotonic() - stage_started) * 1000.0),
+                            round((time.thread_time() - stage_cpu_started) * 1000.0), len(chips) - chips_before]
 
     if not lean:
         # The board's plays line and the interval projections: `plays` / `intervals`, which the grid never reads.
+        attach_started, attach_cpu_started = time.monotonic(), time.thread_time()
         _attach_board_plays(chips, date_value, normalized_sports)
         _attach_intervals(chips, date_value, live_only=False)
+        if timed:
+            stages["attach"] = [round((time.monotonic() - attach_started) * 1000.0),
+                                round((time.thread_time() - attach_cpu_started) * 1000.0), len(chips)]
+            _print_inline_build_timing(date_value, normalized_sports, stages, build_started, build_cpu_started,
+                                       len(chips))
 
     with _cache_lock:
         _cache[cache_key] = (now, chips)

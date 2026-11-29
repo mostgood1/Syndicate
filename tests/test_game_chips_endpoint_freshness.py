@@ -31,6 +31,7 @@ from unittest.mock import patch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from syndicate.blueprints import intelligence as bp
+from syndicate.features.shared.timezone import central_today_iso
 
 
 def _stamp(seconds_ago: float) -> str:
@@ -66,7 +67,9 @@ class ChipEndpointFreshnessTests(unittest.TestCase):
              patch("pipeline.intelligence_state.read_game_chips", return_value=artifact), \
              patch.object(bp, "build_game_chips", side_effect=fake_build), \
              patch.dict(os.environ, env or {}):
-            resp = self.client.get("/api/board/game-chips?date=2026-08-25&sports=mlb")
+            # CENTRAL TODAY: the 120 s bound is about a live scoreboard. A past date with a final artifact is
+            # served whatever its age (lane past-date-chips-latency; tests/test_game_chips_past_date_artifact.py).
+            resp = self.client.get(f"/api/board/game-chips?date={central_today_iso()}&sports=mlb")
         return resp.get_json(), built["called"]
 
     def test_a_fresh_artifact_is_served_without_building(self):
