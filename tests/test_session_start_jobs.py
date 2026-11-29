@@ -190,13 +190,29 @@ def _env(tree, with_python=True):
         if with_python:
             dirs.insert(0, os.path.dirname(sys.executable))
         env["PATH"] = os.pathsep.join(dirs)
-    else:
+    elif with_python:
         bindir = tree.parent / "bin"
         bindir.mkdir(exist_ok=True)
         shim = bindir / "python"
-        if with_python and not shim.exists():
+        if not shim.exists():
             shim.symlink_to(sys.executable)
         env["PATH"] = os.pathsep.join([str(bindir), "/usr/bin", "/bin"])
+    else:
+        # /usr/bin itself may hold a `python` (the GitHub ubuntu runner's does), so "no python"
+        # cannot keep /usr/bin on PATH: link every tool there EXCEPT python* into a bin of its own.
+        bindir = tree.parent / "bin-nopython"
+        bindir.mkdir(exist_ok=True)
+        for system_dir in ("/usr/bin", "/bin"):
+            try:
+                entries = list(os.scandir(system_dir))
+            except OSError:
+                continue
+            for entry in entries:
+                link = bindir / entry.name
+                if entry.name.startswith("python") or os.path.lexists(link):
+                    continue
+                link.symlink_to(entry.path)
+        env["PATH"] = str(bindir)
     return env
 
 

@@ -115,3 +115,21 @@ class WallClockCacheIsolationMixin:
         self.addCleanup(clear_mlb_wall_clock_caches)
         self.addCleanup(clear_nba_cards_caches)
         self.addCleanup(clear_wnba_wall_clock_caches)
+
+
+def clear_ncaaf_team_registry_caches() -> None:
+    """Reset the NCAAF team-registry caches (`oddsapi_lines`).
+
+    `_alias_map`, `_mascot_tails` and `fbs_canonical_names` are `lru_cache`d on NO
+    argument, but each reads `team_registry_snapshot_path()`, which follows
+    `SYNDICATE_NCAAF_SOURCE_ROOT` / `SYNDICATE_DATA_ROOT`. The first test in a process to
+    resolve a team under a scratch data root caches an EMPTY map
+    (`TEAM_REGISTRY_EMPTY`) for every test after it. Measured 2026-11-29 (lane
+    `ci-full-suite-green`): one such call ahead of `test_ncaaf_game_projections.py`
+    fails exactly the 12 tests the CI `pytest-baseline` job failed there, where
+    `--dist=loadscope` put some earlier file on the same worker.
+    """
+    from syndicate.features.ncaaf import oddsapi_lines
+
+    for cache_owner in (oddsapi_lines._alias_map, oddsapi_lines._mascot_tails, oddsapi_lines.fbs_canonical_names):
+        cache_owner.cache_clear()

@@ -319,6 +319,9 @@ AMERICAN_TO_PROBABILITY: list[Impl] = [
          "goes through `_parse_american_odds`, so a FLOAT price is TRUNCATED; accepts 'EVEN'/'EV' as +100"),
     Impl("american_to_probability", "syndicate.features.shared.kalshi_maker_shadow", "american_to_prob",
          "keeps float precision; refuses 0 and NaN"),
+    # ADDED 2026-11-29 (lane `ci-full-suite-green`): the tripwire caught it on main.
+    Impl("american_to_probability", "scripts.surface_consistency_check", "american_to_prob",
+         "float() coercion; refuses None/text/0 AND |price| < 100"),
 ]
 
 AMERICAN_TO_DECIMAL: list[Impl] = [
@@ -500,6 +503,12 @@ NOT_REACHABLE: list[tuple[str, str]] = []
 # Converter-SHAPED names that are not scalar prob<->odds converters. Each needs
 # a reason, so that "it isn't one" is a claim someone made and not an omission.
 NOT_A_SCALAR_CONVERTER: dict[str, str] = {
+    # ADDED 2026-11-29 (lane `ci-full-suite-green`): five the tripwire caught on main.
+    "scripts/grade_suggested_set.py:_decimal": "one-line alias; delegates to daily_optimizer._decimal_odds, which IS registered",
+    "scripts/s6_adverse_selection.py:_implied": "wraps pinnacle_edge_deciles.implied (registered) and maps TypeError/ValueError to None",
+    "scripts/soccer_season_audit/understat_staleness_backtest.py:_devig": "a list of decimal prices in, proportionally de-vigged probabilities out; not scalar",
+    "syndicate/features/shared/board_game_picks.py:american_text": "display formatting ('+150'; '-' for no price)",
+    "syndicate/features/shared/live_verdict.py:_american": "display formatting ('+150')",
     # ADDED 2026-11-17 (lane `ci-suite-red-1116`): scripts/nfl_segment_skill.py (fee389971). Its scalar
     # `american_to_prob` IS registered above.
     "scripts/nfl_segment_skill.py:devig_pair": "two prices in, one proportionally de-vigged P(home/over) out; not scalar (same shape as devig_home). Its scalar half, `american_to_prob`, IS registered",

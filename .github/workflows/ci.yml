@@ -145,6 +145,11 @@ jobs:
           pip install -r requirements.txt
           pip install "$(grep -E '^pytest>' requirements-dev.txt)"
           pip install "$(grep -E '^pytest-xdist' requirements-dev.txt)"
+          # psutil is dev-only on purpose (requirements-dev.txt says why), but the
+          # process-tree tests need it: without it `local_production`'s orphan reap
+          # and `memory_observability`'s local ceiling read nothing (2 failures,
+          # 2026-11-29). `-o` drops the line's trailing comment.
+          pip install "$(grep -oE '^psutil[^ #]*' requirements-dev.txt)"
 
       # `.syndicate/scope_2026-08-25_ci_pytest_parallelization.md`. Measured
       # 3.7x (45min -> 12min) on this same 4-core runner, `--dist=loadscope`

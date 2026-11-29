@@ -183,7 +183,9 @@ def test_evaluation_games_are_rated_fbs_pairs_in_weeks_3_to_15():
 def test_the_dispersion_control_is_the_prior_rescaled_and_never_a_candidate():
     games, ppa = _season()
     same = bt.ratings_asof(bt.Setting("control_scale", 1.0), PRIOR, games, ppa, 6, 60.0)
-    assert same == pytest.approx(PRIOR)
+    # Per team: pytest 9.2 refuses approx() over a dict whose values are tuples.
+    assert same.keys() == PRIOR.keys()
+    assert all(same[t] == pytest.approx(PRIOR[t]) for t in PRIOR)
     half = bt.ratings_asof(bt.Setting("control_scale", 0.5), PRIOR, games, ppa, 6, 60.0)
     # Same mean, half the spread -- i.e. SP_RATING_SCALE doubled.
     assert np.std([v[0] for v in half.values()]) == pytest.approx(0.5 * np.std([v[0] for v in PRIOR.values()]))
