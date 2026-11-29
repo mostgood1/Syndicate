@@ -74,6 +74,26 @@
 
 ---
 
+### `#876` — **OWED ITEMS FROM 11 STALE LANES CLOSED BY THE 2026-11-29 LANE TRIAGE** `[2026-11-29, user "proceed" on the triage proposal; lanes.md blocks now read CLOSED 2026-11-29]`
+
+Closing a lane released its file claims; it did not settle what the lane still owed. Each line below is the owed piece. A session that picks one up opens a NEW lane for it. The old CLOSED block in `lanes.md` (later `lanes_closed.md`) holds the history. Evidence for each call is in the triage doc: https://claude.ai/artifact/36bdjZkdQ6jUxTPkvV6KY8
+
+- **board-interval-charts** (BLOCKED since 10-22): segment game rows carry `team_recent` for their own interval. It waits on producers: NHL period lines, plus a served-card coverage count for NFL q/h.
+- **live-cell-scorecard** (NOT MET 10-31): the reproducible live+paper cell scorecard verdict, and the gate policy taken to the user.
+- **wnba-native-live-cutover** (NOT MET 10-16): P5 of `basketball_live_native_plan.md`. This is WNBA offseason work, so pick it up before the 2027 season.
+- **gate-smooth-family** (built `058931934`, opt-in, never run): the #784 family-wise SMOOTH-cell run. A fleet restart killed its waiter `/mnt/c/tmp/score_effect_load/run_3l_when_ready.sh` and nothing re-armed it. #766's follow-up (deleting `deploy_preflight._api_key` / `_get` once the test patches go) no longer waits on that lane.
+- **board-market-gone-snapshot-age** (the 11-15 Sunday tally FALSIFIED it): the NFL market-gone kept line on the board; the cause is still unexplained.
+- **engine-live-prior** (NOT MET 11-18, user decision owed): M1 slice 5 (Kalshi stored in-play mid as the live prior) failed one registered rule. Local commits `4cc351497` + `7e0c7459b` sat in worktree `loving-einstein-b3c45e`. The state-instant fix is on main `85af16b35` (shadow).
+- **inplay-recorder-weeknight-stalls** (the close-out probe was FALSIFIED on 11-18): host CPU starvation of the Idle-priority recorder is not confirmed. See section 7 of `findings_2026-11-18_inplay_recorder_weeknight_stalls.md`, plus the still-open loan of the recorder files.
+- **nfl-live-segment-every-run** (the TNF 11-19 reading was NOT MET): capture stopped before the 04:05Z final. A full-game reading on a later NFL night is owed.
+- **college-quote-capture-midnight** (NOT MET, no reading since 11-20): prior-date in-play pulls for a college game live past midnight CT. Overlaps `#874`, so read the two together.
+- **layer2-board-process-split** (NOT MET, quiet since 11-21): the evening board build at 5-11x its calm wall. Lane `layer2-board-slate-cost` (`#872`) now covers the build cost.
+- **nba-lineup-pools**: already carried by `#696`; nothing new here.
+
+Two lanes the triage proposed closing were left OPEN on purpose:
+- `book-quotes-splice-repair` stays open per the user's 2026-09-17 "leave book-quotes open".
+- `dh-state-aware-pairing` stays open because scheduled task `dh-verify-2027-opening-day` (2027-03-25) is built around that block.
+
 ### `#875` — **A LIVE NHL GAME HAD A MODEL IN ONE BOARD BUILD AND NOT THE NEXT (rail monitor I-30) BECAUSE THE NHL LIVE RE-SIM REFUSES EVERY INTERMISSION AND RUNS OUT OF ITS 25 s TICK BUDGET -- NOT A SECOND WRITER. Live NHL game-minutes with a model, 11-13..11-28: 71.9% of 17,706 (11-18: 82.6% of 426; 11-19: 69.5% of 1,852); `in_intermission` 19.4%, `budget_exhausted` 8.3%. FIX ON MAIN, DEFAULT OFF: an intermission after P1/P2 resumes at the next period's 20:00, and the budget is an env value. A BETTING CHANGE, for a window** `[2026-11-29, lane nhl-live-lane-flicker, session db579b68; findings `.syndicate/findings_2026-11-29_nhl_live_lane_flicker.md`]`
 
 - **The cause (measured, read-only):** one writer. Only live-odds-worker runs the live-lens loop
