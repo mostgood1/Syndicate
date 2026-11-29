@@ -486,3 +486,41 @@ def test_a_thin_or_raw_winning_phase_still_serves_raw(tmp_path):
                                           "walk_forward": {"games": 250.0, "market": 0.25, "raw": 0.24, "calibrated": 0.2515}}})
     assert tpc.calibration_for("wncaab", "live", dt.date(2026, 11, 18), directory=tmp_path) is None
     assert tpc.calibration_for("wncaab", "pregame", dt.date(2026, 11, 18), directory=tmp_path) is None
+
+
+# --------------------------------------------------------------------------------------------- spread only by league
+# 2026-11-29 (#816 T3 flip, user "procceed with your recos"): SYNDICATE_COLLEGE_TOTAL_SPREAD_ONLY_LEAGUES lists the
+# leagues whose refit fixes the level at 0. Absent = none = today's FIT_LEVEL.
+
+def test_spread_only_switch_absent_is_today(monkeypatch):
+    monkeypatch.delenv(tpc.SPREAD_ONLY_ENV, raising=False)
+    assert tpc.spread_only_leagues() == frozenset()
+    assert tpc.fit_level_for("ncaab") is tpc.FIT_LEVEL and tpc.fit_level_for("wncaab") is tpc.FIT_LEVEL
+
+
+def test_spread_only_switch_names_leagues_only(monkeypatch):
+    env = {tpc.SPREAD_ONLY_ENV: " NCAAB , bogus,"}
+    assert tpc.spread_only_leagues(env) == frozenset({"ncaab"})
+    assert tpc.fit_level_for("ncaab", env) is False and tpc.fit_level_for("wncaab", env) is tpc.FIT_LEVEL
+
+
+def test_spread_only_switch_off_is_not_on_through_the_refresh(monkeypatch, tmp_path):
+    monkeypatch.delenv(tpc.SPREAD_ONLY_ENV, raising=False)
+    off = _write_fit(monkeypatch, tmp_path / "off")
+    monkeypatch.setenv(tpc.SPREAD_ONLY_ENV, "ncaab")
+    on = _write_fit(monkeypatch, tmp_path / "on")
+    assert off["level"] == tpc.LEVEL_FITTED and off["phases"]["live"]["a"] < -0.2
+    assert on["level"] == tpc.LEVEL_ZERO and on["phases"]["live"]["a"] == 0.0
+    got = tpc.calibration_for("ncaab", "live", dt.date(2026, 11, 17), directory=tmp_path / "on")
+    assert got is not None and got.level == tpc.LEVEL_ZERO
+
+
+def test_spread_only_switch_other_league_is_unchanged(monkeypatch, tmp_path):
+    monkeypatch.setenv(tpc.SPREAD_ONLY_ENV, "wncaab")
+    payload = _write_fit(monkeypatch, tmp_path)                                    # _write_fit refits ncaab
+    assert payload["level"] == tpc.LEVEL_FITTED
+
+
+def test_explicit_level_argument_still_wins(monkeypatch, tmp_path):
+    monkeypatch.setenv(tpc.SPREAD_ONLY_ENV, "ncaab")
+    assert _write_fit(monkeypatch, tmp_path, level=True)["level"] == tpc.LEVEL_FITTED

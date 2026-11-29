@@ -56,13 +56,13 @@ def _consistency_players(rows, ids):
 def test_the_10_16_failure_a_side_flip_drops_a_posted_row_from_its_section():
     lacombe = _row("Jackson LaCombe", "under", 1.5, price=-103, ev=-1.85, hits=7)
     at_post = _sheet([lacombe] + _karlsson(under_ev=-3.6, over_ev=-6.0))
-    assert ("Erik Karlsson", "under") in _consistency_players(at_post["rows"], cs.sections(at_post["rows"])["consistency"])
+    assert ("Erik Karlsson", "under") in _consistency_players(at_post["rows"], cs.sections(at_post["rows"], rules=6)["consistency"])
     later = _sheet([lacombe] + _karlsson(under_ev=-4.14, over_ev=-0.94))       # the 8:27 PM build's numbers
-    secs = cs.sections(later["rows"])["consistency"]
+    secs = cs.sections(later["rows"], rules=6)["consistency"]
     assert _consistency_players(later["rows"], secs) == [("Jackson LaCombe", "under")]   # Karlsson gone: the old behaviour
     posted = _post(at_post, "consistency", at_post["rows"][:2])
     cids = [pc.card_id("nhl", DAY, r) for r in later["rows"]]
-    pinned = cs.pin_posted(cs.sections(later["rows"]), cids, cs.posted_entries(posted, "rows"))["consistency"]
+    pinned = cs.pin_posted(cs.sections(later["rows"], rules=6), cids, cs.posted_entries(posted, "rows"))["consistency"]
     assert _consistency_players(later["rows"], pinned) == [("Jackson LaCombe", "under"), ("Erik Karlsson", "under")]
 
 
@@ -70,7 +70,7 @@ def test_pinned_rows_lead_in_posted_order_and_are_never_repeated():
     rows = [_row(f"P{i}", "under", 1.5, price=-110, ev=-1.0, hits=8) for i in range(4)]
     cids = [pc.card_id("nhl", DAY, r) for r in rows]
     posted = _post(_sheet(rows), "consistency", [rows[2], rows[0]])
-    secs = cs.pin_posted(cs.sections(rows), cids, cs.posted_entries(posted, "rows"))
+    secs = cs.pin_posted(cs.sections(rows, rules=6), cids, cs.posted_entries(posted, "rows"))
     assert secs["consistency"][:2] == [2, 0] and sorted(secs["consistency"]) == [0, 1, 2, 3]
 
 

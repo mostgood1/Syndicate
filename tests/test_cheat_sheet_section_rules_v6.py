@@ -36,8 +36,8 @@ def _slate():
             _row("Rival", vs_opponent=strong, market="player_threes", line=2.5, event_id="e2")]
 
 
-def test_the_current_version_is_6():
-    assert cs.SECTION_RULES == 6 and cs.RETIRED_IN_V6 == ("sim_edge",)
+def test_v6_still_stands_in_the_current_version():
+    assert cs.SECTION_RULES >= 6 and cs.RETIRED_IN_V6 == ("sim_edge",)     # v7 keeps v6's retirement
     assert cs.RETIRED_SECTIONS["sim_edge"] == "2026-11-30"
     assert cs.RETIRED_IN_V5 == ("pvp_skaters", "pvp_receivers")             # v5's retirements stand
 

@@ -565,6 +565,10 @@ const VALUE_V2 = "The best available price beats the no-vig fair price by 2% or 
 // the board refused (a stale quote, a fair price from one book).
 const VALUE_V4 = "We suggest this bet: its best price beats the no-vig fair price by 2% or more after any exchange fee, the quote is fresh and the fair price comes from at least two books. SmartSim must also project this side at least 5% beyond the line. Measured Oct 15 - Nov 12, a price edge alone hit 4 points below its own fair over 871 bets, so Value needs the sim to agree.";
 const LINES_VALUE_V4 = "Spreads, moneylines and totals we suggest: the best price beats the no-vig fair by 2% or more after any exchange fee, on a fresh quote with a fair price from at least two books. Pick a game for its full line card.";
+// Rules v7 (todo 862, 2026-11-29; findings section 12): the form sections stopped counting as picks. The reason, said
+// where the rows still show: they did not beat their price or matched props since Nov 13, and recent form stopped
+// predicting results beyond the price. `d.retired_on` carries the day (cheat_sheets.RETIRED_SECTIONS).
+const TREND_V7 = (d, key, short) => `Shown for the trend, not as a pick: from ${esc((d.retired_on || {})[key] || "Nov 30")} these rows no longer count in the record. Since Nov 13, across every sport, they did not beat their price (${short}) or other props at the same sport, market, side and price, and a player's recent hit rate on the line stopped predicting results beyond the price.`;
 const SECTIONS = [
   ["value", "Value at the best price", "The best available price beats the no-vig fair price by 2% or more."],
   ["hot_streaks", "Hot streaks: already in the price", "Cleared this line in at least 4 of the last 5. We tested streaks like these across NFL, NBA and MLB: they hit about 2.6 points less often than the no-vig price says. A streak alone is not a bet; the EV shown is the price against the fair. Dots: the last 10 games on this line, newest first -- green cleared it, grey did not."],
@@ -832,10 +836,18 @@ function render() {
   if (rulesOf(d) >= 6) html += `<section class="sheet"><div class="note">Sim vs the line is no longer a featured section (from Nov 30). Since its Nov 13 launch its picks did not beat their price (2.1 points under the fair price over 1,101 bets) or other props at the same sport, market, side and price, and the sim's projection stopped predicting results beyond the price. ${esc(d.sim_edge_measured || "")} The sim's projection still shows on every prop ("Sim projects" in Every prop).</div></section>`;
   if (rulesOf(d) >= 2 && rulesOf(d) < 6) html += sectionShell("sim_edge", "Sim vs the line", `The main line, on the side SmartSim projects at least 5% beyond it, the biggest gap first${rulesOf(d) >= 3 ? ", at most two per player (one player's props move together)" : ""}. ${esc(d.sim_edge_measured || "")} The sim's projection is the reason here; the price and its fair sit beside it.`, `${(secs.sim_edge || []).length} props`, withAfter("sim_edge", ids => simTable(d, ids)));
   html += SECTIONS.map(([key, title, blurb]) => {
+    const recordKey = key;
+    // Rules v7 (todo 862, 2026-11-29): Hot streaks is a trend display, not a pick -- its rows sit under a key the
+    // record does not count (`hot_streaks_trend`), with the reason and its record in the header.
+    if (key === "hot_streaks" && rulesOf(d) >= 7) {
+      key = "hot_streaks_trend";
+      title = "Hot streaks: a trend, not a pick";
+      blurb = `Cleared this line in at least 4 of the last 5. ${TREND_V7(d, "hot_streaks", "1.3 points under it over 735 bets")} The EV shown is the price against the fair. Dots: the last 10 games on this line, newest first -- green cleared it, grey did not.`;
+    }
     const ids = secs[key] || [];
     if (key === "value" && rulesOf(d) >= 2) blurb = VALUE_V2;
     if (key === "value" && rulesOf(d) >= 4) blurb = VALUE_V4;
-    blurb += RECORD(key);                                   // Value and Hot streaks (hot_form carries none)
+    blurb += RECORD(recordKey);                             // Value and Hot streaks (hot_form carries none)
     if (!ids.length && key !== "value") return "";
     return sectionShell(key, title, blurb, `${ids.length} rows`, `<div class="rowlist">${ids.length ? ids.map(i => propRow(d.rows[i], i)).join("") : `<div class="empty">Nothing qualifies on this ${game ? "game" : "slate"}.</div>`}</div>`
       + afterPost(after[key], later => `<div class="rowlist">${later.map(i => propRow(d.rows[i], i)).join("")}</div>`));
@@ -843,6 +855,8 @@ function render() {
   html += ladderBlock(d, game);
   // Rules v5 (todo 862, 2026-11-27): a bet section never features a one-sided fair (findings_2026-11-27).
   const ONE_SIDED_V5 = rulesOf(d) >= 5 ? " One-sided markets are left out: their fair price assumes a hold, and they lost 26% and 33% in the two periods measured (Oct 15 - Nov 26). They stay on Every prop." : "";
+  // Rules v7: Consistency is a trend display, not a pick (`consistency_trend`, which the record does not count).
+  if (rulesOf(d) >= 7 && (secs.consistency_trend || []).length) html += sectionShell("consistency_trend", "Consistency: recent hit rates, a trend, not a pick", "Every prop with a full 10-game sample that cleared its line 70% of the time or more, with the trend (last 5 against last 10). " + TREND_V7(d, "consistency", "2.6 points under it over 868 bets") + ONE_SIDED_V5 + RECORD("consistency"), `${secs.consistency_trend.length} props`, withAfter("consistency_trend", ids => consistencyTable(d, ids)));
   if ((secs.consistency || []).length) html += sectionShell("consistency", "Consistency: recent hit rates", "Every prop with a full 10-game sample that cleared its line 70% of the time or more, with the trend (last 5 against last 10). We tested consistency across NFL, NBA and MLB: the price already accounts for it, so read the EV column, not the streak." + ONE_SIDED_V5 + RECORD("consistency"), `${secs.consistency.length} props`, withAfter("consistency", ids => consistencyTable(d, ids)));
   const PVP_V2 = rulesOf(d) >= 2 ? " Featured only when the history points to this bet's side -- on probation since Nov 13, judged by its record." : "";
   if ((secs.matchup_spots || []).length) html += sectionShell("matchups", rulesOf(d) >= 2 ? "Matchups: his record against this opponent" : "Matchups: where the defense gives it up", (rulesOf(d) >= 2
