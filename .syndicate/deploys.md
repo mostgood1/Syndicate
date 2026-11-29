@@ -64453,3 +64453,45 @@ cal816\wncaab_fb_watch.py`, every 180 s). The first WNCAAB full-game totals row 
 - **verify (owed):** at the first after-midnight carry (11-29 CST, from 12:00 AM), the served page requests `/api/board/live-rail?date=2026-11-28`, and the carried card shows its game's own live rows (and its flag when one is up). It is falsified if a carried game has live rows on the 11-28 rail after 12:00 AM and its card shows none. To be read at the nightly close (~1:17 AM CST) if a game is still carried then; otherwise at the first night one is.
 - **Revert:** `git revert 8691fdc11` on main, then ff + reload-web. Nothing on disk changes.
 - Claim released after this entry.
+
+## 2026-11-29 00:45:53Z (6:45 PM CST 11-28) -- DEPLOY (claimed web, ff + reload-web, no env change): Value, Matchups and the picks block print their own official record in their headers, `ad43edc61` (lane `cheat-sheet-optimization`, todo #862; proposal 2 of findings section 9; the user answered "Yes, add it" to "Add each section's own record to the Value, Matchups and picks headers?") -- **LOADED on web; MET at the load; the stamped text is owed at the 8:00 PM CST Tomorrow build**
+- betting change: **no**.
+  - Display only: `section_records` now carries Value, Matchups, Syndicate picks and Price plays as well, and the page prints them in those headers.
+  - No section's members change, and `SECTION_RULES` stays 5. The page test pins `on["sections"] == off["sections"]`.
+  - Nothing that bets reads the sheet's sections (as BC-078 for v5 and the 16:27:04Z load).
+- **What changed:**
+  - `cheat_sheets.py`: `RECORD_SECTIONS` (the form sections plus `value`, `matchup_spots`, `picks`, `price_plays`) and `section_records()`.
+  - `section_record_text` takes a name and a price wording for the picks block's two kinds: "Syndicate picks, official record, ... at the price shown -- they have not beaten the price". A pick is graded at the price it was promoted at.
+  - `build_cheat_sheets.py`: v5 days stamp all six. A picks-only sheet stamps the picks' two; `refresh_picks` reads `record.json` once, and only when it builds one.
+  - `cheat_sheets.html`: `sectionRecord()` prints them in the Value, Matchups and picks headers.
+- **Ride-alongs** (`8691fdc11..ad43edc61`; listed in its own call before the merge). The runtime paths are four scripts:
+  - `561f34aad` (lane `ncaab-prior-date-live-pricing`, todo #869): `run_refresh_worker.py` and `refresh_ncaab_odds_history.py`, behind `SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS`. Absent = OFF in code: `_book_grid_prior_live_due` returns `[]`, so `prior_only` stays False and every new branch is skipped.
+    - The key is set in no layer: `fleet_role_spec.json`, `fleet_env/{web,refresh-worker,live-odds-worker}.json` and `local_production.env` each have 0 matches. No running worker or web process carries it in `/proc/<pid>/environ`. Read at 00:44Z, key name only.
+    - Its owner's plan is the 12-08 window with that key. The refresh-worker parent loads the file at its next restart, inert either way.
+  - `8d83b3157` (`surface_consistency_check.py`) and `a2c9d9afa` (`rail_monitor/dash_update.py`): monitoring scripts, not web.
+  - The rest is tests and the ledger.
+- **Tests:** `tests/test_cheat_sheet_form_records.py`, 9. They include the build through `main` (it stamps value and picks, not pvp), a picks-only sheet carrying the picks' records through `refresh_picks`, and an unknown key being ignored.
+  - 255 passed across the cheat-sheet, record, review, reconcile, scorecard, play-card and surface-consistency suites. The page script passes `node --check`.
+- **Computed on the fleet's own `record.json`** (generated 12:59:05Z) with this code before the load. Since launch, then the last 14 days:
+  - NBA: Value 718 bets -2.5%, 180 +2.1%. Matchups 174 +15.2%, 26 -18.2%. Syndicate picks 5, -59.0%. Price plays 441 -3.0%, 149 -12.4%.
+  - NFL: Value 75 -14.0%, 14 -33.8%. Matchups 228 -7.6%.
+  - NHL: Value 284 -1.6%. Matchups 590 -2.3%. Picks 226 +1.3%. Price plays 399 +0.9%.
+  - NCAAB: picks and price plays only.
+  - Served through the worktree's `/cheatsheets` route on a stamped copy of the fleet's NBA 11-28 sheet, every one of the six keys appeared in `section_records_text`. The members were unchanged: Value 10, Matchups 25, picks 12.
+- **Locks:**
+  - Claim web at ~00:45Z (ACQUIRED).
+  - Baseline at 00:45:15Z.
+  - Preflight `--service web --target-commit ad43edc61 --betting-change no`, 5 pairs, from the worktree at origin/main: **CLEAR 00:45:39Z**.
+- **ff + reload:**
+  - `git merge --ff-only ad43edc61` at **00:45:53Z** (`8691fdc11` -> `ad43edc61`).
+  - `reload-web` at 00:45:55Z: `RELOAD_WEB {"elapsed_s": 2.0, "failures": 0, "state": "done"}`, workers 2340564, 2340971 -> 2341375, 2341376.
+- **expect / measured** (00:46:21Z; counts are occurrences, `grep -o | wc -l`, on `/cheatsheets?date=2026-11-28`):
+  - `fleet_commit` 8691fdc11 -> ad43edc61: **MET**.
+  - healthz 200: **MET**.
+  - `page_section_record_fn` 0 -> 1: **MET**.
+  - `page_its_official_record` 8 -> 8: **MET**. The 11-28 sheets carry only the form sections' stamp until a build runs.
+  - `page_picks_official_record` 0 -> 0: **MET**.
+  - web.log last 200 lines: 0 Traceback, 0 `WORKER TIMEOUT`.
+- **verify (owed):** the 8:00 PM CST `SyndicateCheatSheetsTomorrow` build (watcher `watch_2000.sh`) stamps the 11-29 sheets' `section_records` with `value`, `matchup_spots`, `picks` and `price_plays` where the record holds them. `/cheatsheets?date=2026-11-29` then prints "Its official record, ..." in the Value and Matchups headers and "Syndicate picks, official record, ..." / "Price plays, official record, ..." in the picks header, where a sheet has picks.
+- **Revert:** `git revert ad43edc61` on main, then ff + reload-web. A stamped sheet's extra keys are then ignored. Nothing to clean on disk.
+- Claim released after this entry.
