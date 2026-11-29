@@ -2592,6 +2592,14 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Verification: Tests: off byte-identical (no prior-date build; one append per run under the run date); on: the previous date builds while its file is fresh inside the window and not when quiet or outside it, on regular ticks and pull passes, in the foreground; NCAAB quotes bucket by Central tip day; off != on; on main default-off; queued for the 12-08 window. After the load, on the next late night: LIVE_GAMELINE_BUILD sport=ncaab date=<prior> after 06:05Z with written > 0 and INPLAY_OVERLAY cards for it, and the carried card shows rows
 - Blocked by: none
 
+### wncaab-pregame-anchor-capture — OPEN — opened 2026-11-28 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
+- Goal: Name why WNCAAB games that books price get no pregame full-game spread in their own date's quote shard (7 of 15 on 11-28, first quote 1-2 min after tip, so the live re-sim refuses no_margin_anchor), with a rate over 11-21..11-28 and a verdict on each hypothesis; diagnostic and read-only (user 'Yes, diagnose it' 11-28 ~7:05 PM CST); any fix is the user's call and a betting change
+- Files: .syndicate/findings_2026-11-28_wncaab_pregame_anchor.md (NEW) + scripts/rail_monitor/wncaab_pregame/ (NEW read-only readers)
+- Hypothesis: H1 cadence: the books had the spread up before tip but no sweep that fetches PREGAME WNCAAB events ran between the post and the tip (sparse pregame sweeps; in-play sweeps cover live events). H2 late posting: the books first posted at or after the tip. H3 filing: a pre-tip spread WAS captured but filed under another date's shard (a look-ahead run's date), which the anchor (iter_book_quotes of the live date only) never reads.
+- Falsification test: H1 falsified if for the 7 games a pregame-fetching sweep ran within 10 min before each tip and returned no spread for the game, or every first spread row's book_updated_at is at or after the tip. H2 falsified if any of the 7 games' first spread rows carries a book_updated_at before its tip. H3 falsified if no shard other than the game's own date holds a pre-tip full-game spread for any of the 7.
+- Verification: Findings carry per-game evidence for 11-28 (tip, last sweep before tip, first capture, book_updated_at, shards holding pre-tip rows) and the 11-21..11-28 rate with its denominator; each H marked CONFIRMED / FALSIFIED / OPEN
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
