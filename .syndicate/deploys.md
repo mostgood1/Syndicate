@@ -64559,3 +64559,19 @@ cal816\wncaab_fb_watch.py`, every 180 s). The first WNCAAB full-game totals row 
 - **verify (owed):**
   - `memory_guard_aborts_6h` <= 7 at 07:13Z, with `heavy_build_refused` recycles and `BOARD_BUILD_TIMING` over the same 6 h. Reader: `C:\tmp\w1208_headrule\baseline_rw_ad43.sh`; its "last 6 h" line.
   - The parent's 6-hour median against 11-26's 1,096 / 1,181 MB (`parent_trend.py`, after changing its hard-coded boot to 01:13Z 11-29).
+
+## 2026-11-29 02:12:00Z (8:12 PM CST 11-28) -- READING (no deploy): Value, Matchups and the picks block's records on the 8:00 PM CST Tomorrow build (lane `cheat-sheet-optimization`, todo #862; the verify of `2026-11-29 00:45:53Z`; read-only) -- **MET**
+- betting change: no (a reading).
+- **The build.** The `SyndicateCheatSheetsTomorrow` run's end marker was logged by 02:05:27Z (watcher `watch_2000.sh`, fleet `ad43edc61`). The 11-29 sheets, all `section_rules` 5, with `section_records` as (since launch n, last 14 days n):
+  - NFL (generated 02:00:59Z): Value (75, 14), Matchups (228, 69), Syndicate picks (60, 29), Price plays (107, 45), plus Consistency (321, 148) and Hot streaks (306, 137).
+  - NHL (02:04:06Z): Value (284, 40), Matchups (590, 197), picks (226, 40), price plays (399, 102).
+  - Soccer (02:05:13Z): Value (5, 5), Matchups (30, 12), picks (36, 8), price plays (219, 48).
+  - NCAAB (02:05:19Z): picks (4, 4) and price plays (207, 112) only, as its record holds no section bet.
+  - No 11-29 NBA sheet: "no 2026-11-29 games with pregame props -- nothing written", the same as the 1 PM run. Sunday's NBA props are not posted yet, and the 7:30 AM CST build writes the sheet. NCAAF has no games, and MLB and WNBA are out of season.
+- **The page.** `/cheatsheets?date=2026-11-29` carries "Its official record" 12 times, "Syndicate picks, official record" 4 and "Price plays, official record" 4 (occurrences).
+- **In the in-app browser,** `?sport=nfl`, ~02:10Z, 0 console errors:
+  - Syndicate picks: "Syndicate picks, official record, Oct 18 - Nov 27: 60 bets (30-30), ROI -0.1% at the price shown -- they have not beaten the price. The last 14 days (Nov 14 - Nov 27): 29 bets (16-13), ROI +8.6%. Under 30 bets a record is a reading, not a trend." Then "Price plays, official record, Oct 15 - Nov 27: 107 bets (57-50), ROI +8.1% ...".
+  - Value: "Its official record, Oct 15 - Nov 27: 75 bets (32-43), ROI -14.0% at the best price -- it has not beaten the price. The last 14 days (Nov 14 - Nov 27): 14 bets (5-9), ROI -33.8%. Under 30 bets a record is a reading, not a trend." (screenshot taken).
+  - Matchups: "Its official record, Oct 15 - Nov 26: 228 bets (112-116), ROI -7.6% ... The last 14 days (Nov 13 - Nov 26): 69 bets (36-33), ROI -2.9%."
+  - Consistency and Hot streaks print as before.
+- The numbers equal the pre-load dry run on the same `record.json`.
