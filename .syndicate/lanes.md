@@ -882,6 +882,11 @@ death, never life — do not invert it.
 - Falsification test: n/a
 - Verification: Findings file carries a dated Central-time block per reading with rates and denominators; each actionable anomaly names its owner lane or a new lane; a daily summary with per-metric trend after the last game settles
 - Blocked by: none
+- OWNER 2026-11-29 2:46 PM CST: this lane is the owner of area `live-rail` (`.syndicate/owners.md`, user "Yes, as drawn"), driven by session d58574cb, which also drives `soccer-owner` (2 owner lanes, the limit). Children: 4 of 4 (below).
+- CHILD 2026-11-29: lane live-market-fair-cells (opened 2026-10-14, session 9e18a0e7) filed under this area by the owner assignment.
+- CHILD 2026-11-29: lane live-player-exit-gate (opened 2026-11-15, session 86352bc9) filed under this area by the owner assignment.
+- CHILD 2026-11-29: lane cell-calibration-847d-fixes (opened 2026-11-27, session 77184c63) filed under this area by the owner assignment.
+- CHILD 2026-11-29: lane layer2-live-rail (opened 2026-11-29, session f5ac7c0d, started by this session for the live half of the rail) filed under this area; its session is on the FINISH THEN HAND OFF list, so its work comes back to this lane when it hands off.
 
 ### engine-live-prior — CLOSED 2026-11-29 (GOAL NOT MET 2026-11-18, user decision owed; state-instant fix on main 85af16b35 (shadow); owed item moved to todo #876) — opened 2026-11-15 — session e32fef1a-01e8-4afe-a284-01acd3728545
 - **CLOSED 2026-11-29 by the lane triage 2026-11-29 (user "proceed", 2:21 PM CST, thread "Triage the 77 open lanes"; evidence in the triage doc https://claude.ai/artifact/36bdjZkdQ6jUxTPkvV6KY8):** GOAL NOT MET 2026-11-18, user decision owed; state-instant fix on main 85af16b35 (shadow); owed item moved to todo #876. Previous header status: `OPEN`.
@@ -2872,6 +2877,17 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - Fix: `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME` (absent = refuse) and `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS` (absent = 25 s). 38 + 4 new tests; 129 existing NHL live tests pass; off byte-identical to origin/main (A/B, real engine).
   - Prediction pre-registered (findings section 5): with a model >= 90%, `in_intermission` <= 1% on the first slate with >= 7 games after the load.
   - A BETTING change when switched on: it loads only in a window (next 2026-12-08). The load is put to the user; joining the 12-08 batch needs their add yes (lane `window-1208-batch`).
+
+### soccer-owner — OPEN — opened 2026-11-29 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
+- Area: soccer
+- Goal: One owner for the soccer area (.syndicate/owners.md; user "Yes, as drawn" 2026-11-29): sequence soccer's readings and fleet events in this block, hold its child lanes (at most 4) and its leads, and put each soccer decision to the user. Soccer is paper-only (8,371 of 8,371 November soccer orders paper), so its live changes are display or paper until the user says otherwise
+- Files: none (ledger-only: this block and its CHILD pointer lines; each child lane holds its own files)
+- Hypothesis: n/a (an owner lane, not diagnostic)
+- Falsification test: n/a
+- Verification: Per reading or fleet event touching soccer: a line here naming its window first. Children today: soccer-live-lane-age-ceiling (#865, 12-08 SHADOW) and mls-ratings-season-rollover (#866, the 2027 opener check). Owed: the 12-08 #845 Understat splice condition and the #865 shadow reading; the after-roll soccer pricing lead (leads.md 2026-11-29)
+- Blocked by: none
+- CHILD 2026-11-29: lane soccer-live-lane-age-ceiling (opened 2026-11-27, session d58574cb; #865, 12-08 SHADOW) filed under this area by the owner assignment.
+- CHILD 2026-11-29: lane mls-ratings-season-rollover (opened 2026-11-27, session d58574cb; #866) filed under this area by the owner assignment.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
