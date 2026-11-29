@@ -4,6 +4,9 @@ Consistency and Hot streaks returned about the price minus the vig since 11-13 (
 headers now say so in numbers: the record since launch and the last 14 days, stamped by the build from `record.json`
 (`section_records`) and printed by the page. Display only: no section's members change. The build is driven through
 `main`, so a stamp that never reaches a sheet fails here.
+
+Value, Matchups and the picks block's two kinds print theirs too (user 2026-11-28 "Yes, add it", after findings section
+9: Value showed +2.4% to +2.8% EV at the close while its outcomes hit 3.6 pts below that closing fair).
 """
 from __future__ import annotations
 
@@ -87,16 +90,37 @@ def test_the_page_prints_the_records_only_when_the_build_stamped_them():
     records = {k: cs.section_since_launch(rec, "nba", k) for k in cs.FORM_RECORD_SECTIONS}
     rows = [_row("Hot")]
     base = {"sport": "nba", "date": "2026-11-28", "rows": rows, "games": [], "section_rules": 5}
-    on = cs.page_payload([dict(base, section_records=dict(records, value={"n": 5, "roi_pct": 1.0}))])["nba"]
+    one = {"n": 5, "w": 2, "l": 3, "roi_pct": -9.0, "from": "2026-11-20", "through": "2026-11-27"}
+    stamp = dict(records, value=one, matchup_spots=one, picks=one, price_plays=one, pvp_batters=one)
+    on = cs.page_payload([dict(base, section_records=stamp)])["nba"]
     off = cs.page_payload([base])["nba"]
-    assert set(on["section_records_text"]) == {"consistency", "hot_streaks"}        # an unknown key is ignored
+    # an unknown key (pvp_batters) is ignored
+    assert set(on["section_records_text"]) == {"consistency", "hot_streaks", "value", "matchup_spots", "picks",
+                                               "price_plays"}
     assert on["section_records_text"]["consistency"].startswith("Its official record, Oct 15 - Nov 27: 877 bets")
+    assert on["section_records_text"]["value"].startswith("Its official record, Nov 20 - Nov 27: 5 bets (2-3), ROI "
+                                                          "-9.0% at the best price -- it has not beaten the price.")
+    assert on["section_records_text"]["picks"].startswith(
+        "Syndicate picks, official record, Nov 20 - Nov 27: 5 bets (2-3), ROI -9.0% at the price shown -- they have not "
+        "beaten the price.")
+    assert on["section_records_text"]["price_plays"].startswith("Price plays, official record, Nov 20 - Nov 27")
     assert off["section_records_text"] == {}
     # display only: the same members either way
     assert on["sections"] == off["sections"] and on["sections"]["consistency"] == [0] == on["sections"]["hot_streaks"]
     page = (REPO / "syndicate" / "templates" / "cheat_sheets.html").read_text(encoding="utf-8")
-    assert 'RECORD("consistency")' in page and 'blurb += RECORD("hot_streaks")' in page
+    assert 'RECORD("consistency")' in page and "blurb += RECORD(key)" in page and 'RECORD("matchup_spots")' in page
+    assert 'sectionRecord(d, "picks") + sectionRecord(d, "price_plays")' in page
     assert "d.section_records_text" in page
+
+
+def test_a_named_record_says_they_and_a_winning_one_says_nothing_extra():
+    got = cs.section_record_text({"n": 40, "w": 24, "l": 16, "roi_pct": 6.5, "from": "2026-10-15", "through": "2026-11-27"},
+                                 name="Price plays", price="the price shown")
+    assert got == "Price plays, official record, Oct 15 - Nov 27: 40 bets (24-16), ROI +6.5% at the price shown."
+    assert set(cs.RECORD_NAMES) == {"picks", "price_plays"}
+    assert set(cs.FORM_RECORD_SECTIONS) < set(cs.RECORD_SECTIONS)
+    assert cs.section_records(_record(), "nba").keys() == {"consistency", "hot_streaks"}   # the ones the record holds
+    assert cs.section_records(None, "nba") == {}
 
 
 def _script():
@@ -142,8 +166,12 @@ def test_the_build_stamps_the_form_records_on_a_v5_day(monkeypatch, tmp_path, pr
     (sheets / "nfl").mkdir(parents=True)
     rec = {"generated_at": "2026-11-27T12:55:37+00:00",
            "official": {"by_sport": {"nfl": {"consistency": {"w": 60, "l": 70, "n": 130, "units": -18.2, "roi_pct": -14.0},
-                                             "hot_streaks": {"w": 50, "l": 52, "n": 102, "units": -7.0, "roi_pct": -6.9}}}},
-           "days": [_day("2026-11-23", sport="nfl", consistency=_t(8, 12, -5.1), hot_streaks=_t(7, 9, -2.8))]}
+                                             "hot_streaks": {"w": 50, "l": 52, "n": 102, "units": -7.0, "roi_pct": -6.9},
+                                             "value": {"w": 90, "l": 95, "n": 185, "units": -9.4, "roi_pct": -5.1},
+                                             "picks": {"w": 30, "l": 33, "n": 63, "units": -4.0, "roi_pct": -6.3},
+                                             "pvp_receivers": {"w": 50, "l": 78, "n": 128, "units": -12.7}}}},
+           "days": [_day("2026-11-23", sport="nfl", consistency=_t(8, 12, -5.1), hot_streaks=_t(7, 9, -2.8),
+                         value=_t(10, 11, -1.9))]}
     (sheets / "record.json").write_text(json.dumps(rec), encoding="utf-8")
     target = sheets / "nfl" / "2026-11-27.json"
     if prior_start:
@@ -155,8 +183,46 @@ def test_the_build_stamps_the_form_records_on_a_v5_day(monkeypatch, tmp_path, pr
     sheet = json.loads(target.read_text(encoding="utf-8"))
     if stamped:
         got = sheet["section_records"]
-        assert set(got) == {"consistency", "hot_streaks"}
+        assert set(got) == {"consistency", "hot_streaks", "value", "picks"}     # not pvp_receivers; no matchup bet
         assert got["consistency"]["n"] == 130 and got["consistency"]["recent"]["n"] == 20
         assert got["hot_streaks"]["roi_pct"] == -6.9
+        assert got["value"]["n"] == 185 and got["value"]["recent"]["n"] == 21
+        assert got["picks"]["n"] == 63 and "recent" not in got["picks"]        # no picks day in the record's days
     else:
         assert sheet["section_rules"] == 4 and "section_records" not in sheet
+
+def _card(pick_id, *, sport="mlb", day="2026-10-15"):
+    return {"pick_id": pick_id, "kind": "game", "sport": sport, "event_id": "e7", "market": "h2h", "side": "away",
+            "line": None, "segment": "full", "suggested": True, "market_state": "pregame", "game_date": day,
+            "board_score": 1.0, "board_lane": "opportunity", "player_name": None, "display_name": "Milwaukee Brewers",
+            "matchup": "Milwaukee Brewers @ Los Angeles Dodgers", "home_team": "Los Angeles Dodgers",
+            "away_team": "Milwaukee Brewers", "odds": 138,
+            "quote": {"bookmaker": "betrivers", "books_quoting": 5, "fair_probability": 0.437},
+            "fair_price": 129, "ev_pct": 3.9, "model_probability": 0.51, "detail": "Our sim has it.",
+            "commence_time": "2026-10-16T00:00:00Z"}
+
+
+@pytest.mark.parametrize("with_record", [True, False])
+def test_a_picks_only_sheet_carries_the_picks_records(monkeypatch, tmp_path, with_record):
+    # The picks refresh builds a picks-only sheet for a day with no sheet yet; its picks block prints the record too.
+    m = _script()
+    monkeypatch.setattr(m, "attach_images", lambda sheet, cache: {"urls": 0, "cached": 0})
+    monkeypatch.setattr(m, "fill_pick_history", lambda pick, *, day, intervals: None)
+    (tmp_path / "cheatsheets").mkdir()
+    if with_record:
+        rec = {"generated_at": "2026-10-15T12:00:00+00:00",
+               "official": {"by_sport": {"mlb": {"picks": {"w": 7, "l": 9, "n": 16, "units": -3.1, "roi_pct": -19.4},
+                                                 "price_plays": {"w": 3, "l": 1, "n": 4, "units": 1.6, "roi_pct": 40.0},
+                                                 "value": {"w": 40, "l": 44, "n": 84, "units": -6.0, "roi_pct": -7.1}}}},
+               "days": []}
+        (tmp_path / "cheatsheets" / "record.json").write_text(json.dumps(rec), encoding="utf-8")
+    m.refresh_picks(tmp_path, ["mlb"], ["2026-10-15"], [_card("l2_a")], intervals=None)
+    sheet = json.loads((tmp_path / "cheatsheets" / "mlb" / "2026-10-15.json").read_text(encoding="utf-8"))
+    assert sheet["picks_only"] is True
+    if with_record:
+        assert set(sheet["section_records"]) == {"picks", "price_plays"}          # only what its page prints
+        text = cs.page_payload([sheet])["mlb"]["section_records_text"]
+        assert text["picks"].startswith("Syndicate picks, official record, from Oct 15: 16 bets (7-9), ROI -19.4%")
+        assert text["picks"].endswith("Under 30 bets a record is a reading, not a trend.")
+    else:
+        assert "section_records" not in sheet

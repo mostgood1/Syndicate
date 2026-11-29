@@ -538,6 +538,12 @@ def _month_day(day: Any) -> str:
 # record since launch, and the last FORM_RECENT_DAYS days beside it so a good October cannot cover a bad fortnight.
 # Stamped on the sheet at build time as `section_records` (`build_cheat_sheets`); display only, no section changes.
 FORM_RECORD_SECTIONS = ("consistency", "hot_streaks")
+# ... and Value, Matchups and the picks block's two kinds (todo #862, user 2026-11-28 "Yes, add it", after findings
+# section 9): Value showed +2.4% to +2.8% EV even at the close while its outcomes hit 3.6 pts below that closing fair, so
+# its header says its record in numbers too. A pick is graded at the price it was promoted at, a section row at its best
+# price (`cheat_sheet_record.day_record`).
+RECORD_SECTIONS = FORM_RECORD_SECTIONS + ("value", "matchup_spots", "picks", "price_plays")
+RECORD_NAMES = {"picks": ("Syndicate picks", "the price shown"), "price_plays": ("Price plays", "the price shown")}
 FORM_RECENT_DAYS = 14
 OFFICIAL_LAUNCH = "2026-10-15"
 READING_MIN_BETS = 30          # the review's own floor: fewer bets than this is a reading, not a trend
@@ -587,8 +593,9 @@ def section_since_launch(record: Mapping[str, Any] | None, sport: str, section: 
     return out
 
 
-def section_record_text(since: Mapping[str, Any] | None) -> str:
-    """The line a form section prints for its record (`section_since_launch`), or "" without one."""
+def section_record_text(since: Mapping[str, Any] | None, *, name: str | None = None, price: str = "the best price") -> str:
+    """The line a section prints for its record (`section_since_launch`), or "" without one. `name` heads the line
+    for a header that holds more than one record (the picks block: Syndicate picks and Price plays)."""
     if not isinstance(since, Mapping) or not isinstance(since.get("n"), int) or since["n"] <= 0 \
             or not isinstance(since.get("roi_pct"), (int, float)):
         return ""
@@ -599,9 +606,10 @@ def section_record_text(since: Mapping[str, Any] | None) -> str:
 
     bets = lambda n: f"{n:,} bet{'' if n == 1 else 's'}"
     roi = float(since["roi_pct"])
-    text = (f"Its official record, {span(since.get('from'), since.get('through'))}: {bets(since['n'])} "
-            f"({since.get('w', 0)}-{since.get('l', 0)}), ROI {roi:+.1f}% at the best price"
-            f"{'' if roi > 0 else ' -- it has not beaten the price'}.")
+    text = (f"{f'{name}, official record' if name else 'Its official record'}, "
+            f"{span(since.get('from'), since.get('through'))}: {bets(since['n'])} "
+            f"({since.get('w', 0)}-{since.get('l', 0)}), ROI {roi:+.1f}% at {price}"
+            f"{'' if roi > 0 else (' -- they have not beaten the price' if name else ' -- it has not beaten the price')}.")
     thin = since["n"] < READING_MIN_BETS
     recent = since.get("recent")
     if isinstance(recent, Mapping) and isinstance(recent.get("n"), int) and recent["n"] > 0 \
@@ -612,6 +620,16 @@ def section_record_text(since: Mapping[str, Any] | None) -> str:
     if thin:
         text += f" Under {READING_MIN_BETS} bets a record is a reading, not a trend."
     return text
+
+
+def _record_words(key: str) -> dict[str, str]:
+    name, price = RECORD_NAMES.get(key, (None, "the best price"))
+    return {"name": name, "price": price} if name else {}
+
+
+def section_records(record: Mapping[str, Any] | None, sport: str) -> dict[str, Any]:
+    """Each RECORD_SECTIONS section's record for `sport` (`section_since_launch`), the ones the record holds."""
+    return {k: r for k in RECORD_SECTIONS if (r := section_since_launch(record, sport, k))}
 
 
 def sim_edge_since_launch(record: Mapping[str, Any] | None, sport: str) -> dict[str, Any] | None:
@@ -2147,10 +2165,11 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
         doc["section_rules"] = rules
         # Rules v5: the record since launch the build stamped (`sim_edge_record`) prints beside the pre-launch one.
         doc["sim_edge_measured"] = sim_edge_measured_text(sport, since=sheet.get("sim_edge_record") if rules >= 5 else None)
-        # The form sections' own record, as the build stamped it (`section_records`, 2026-11-28); a sheet without the
-        # stamp prints nothing extra.
+        # The sections' own record, as the build stamped it (`section_records`, 2026-11-28); a sheet without the stamp
+        # prints nothing extra.
         stamped = sheet.get("section_records") if isinstance(sheet.get("section_records"), Mapping) else {}
-        doc["section_records_text"] = {k: t for k in FORM_RECORD_SECTIONS if (t := section_record_text(stamped.get(k)))}
+        doc["section_records_text"] = {k: t for k in RECORD_SECTIONS
+                                       if (t := section_record_text(stamped.get(k), **_record_words(k)))}
         if posted:
             doc["posted"] = {"posts": len(posted.get("posts") or []), "rows": len(posted_rows), "lines": len(posted_lines)}
         finals = (rec or {}).get("scores") or {}

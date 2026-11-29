@@ -1256,9 +1256,10 @@ def release_build_lock(lock: Path | None) -> None:
 
 
 def picks_only_sheet(sport: str, selected: str, board_cards: list[dict[str, Any]], prior: dict[str, Any] | None, *,
-                     intervals: Any) -> dict[str, Any]:
+                     intervals: Any, season_record: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """A sheet carrying only the board's picks: a sport out of its season (2026-10-15: a preseason NBA spread was one
-    of the board's 7), or a day whose full build has not run yet when the picks refresh finds a pick for it."""
+    of the board's 7), or a day whose full build has not run yet when the picks refresh finds a pick for it. It carries
+    the picks' own record too (`section_records`, 2026-11-28), since its picks block prints it."""
     sheet = build_sport(sport, [], selected_date=selected, cap=1, dvp={}, context={}, positions={})
     pending = dict((prior or {}).get("pick_pending") or {})
     sheet["picks"] = merge_picks(build_picks(board_cards, sheet, sport=sport, day=selected, now=datetime.now(timezone.utc)),
@@ -1266,6 +1267,9 @@ def picks_only_sheet(sport: str, selected: str, board_cards: list[dict[str, Any]
     sheet["pick_pending"] = pending
     sheet["phase"] = season_phase(sport, selected) or "preseason"
     sheet["picks_only"] = True
+    records = {k: r for k, r in cs.section_records(season_record, sport).items() if k in cs.RECORD_NAMES}
+    if records:
+        sheet["section_records"] = records
     return sheet
 
 
@@ -1277,6 +1281,7 @@ def refresh_picks(data_root: Path, sports: list[str], dates: list[str], board_ca
     off the board) -- without re-pricing the rows. A day with no sheet yet gets a picks-only sheet when the board has
     a pick for it; the next full build keeps those picks (it merges with the file it finds)."""
     totals = {"sheets": 0, "new": 0, "picks": 0}
+    season_record: list[Any] = []                   # read once, and only when a picks-only sheet is built
     for selected in dates:
         for sport in sports:
             target = data_root / "cheatsheets" / sport / f"{selected}.json"
@@ -1289,7 +1294,10 @@ def refresh_picks(data_root: Path, sports: list[str], dates: list[str], board_ca
             before = {p.get("pick_id") for p in (prior or {}).get("picks") or []}
             try:
                 if prior is None:
-                    sheet = picks_only_sheet(sport, selected, board_cards, None, intervals=intervals)
+                    if not season_record:
+                        season_record.append(load_season_record(data_root))
+                    sheet = picks_only_sheet(sport, selected, board_cards, None, intervals=intervals,
+                                             season_record=season_record[0])
                 else:
                     sheet = dict(prior)
                     pending = dict(prior.get("pick_pending") or {})
@@ -1463,7 +1471,7 @@ def main_build(args: Any, data_root: Path) -> int:
                 prior = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else None
             except (OSError, ValueError):
                 prior = None
-            sheet = picks_only_sheet(sport, selected, board_cards, prior, intervals=intervals)
+            sheet = picks_only_sheet(sport, selected, board_cards, prior, intervals=intervals, season_record=season_record)
             attach_images(sheet, data_root / "cheatsheets" / ".img_cache")
             write_atomic(target, sheet)
             print(f"CHEAT_SHEET {sport} date={selected} picks-only sheet: {len(sheet['picks'])} picks", flush=True)
@@ -1514,8 +1522,8 @@ def main_build(args: Any, data_root: Path) -> int:
         sheet["sections"], sheet["section_rules"] = cs.sections(sheet["rows"], rules=rules), rules
         if rules >= 5:
             sheet["sim_edge_record"] = cs.sim_edge_since_launch(season_record, sport)
-            # The form sections' own record (2026-11-28): display only, printed in their headers.
-            records = {k: r for k in cs.FORM_RECORD_SECTIONS if (r := cs.section_since_launch(season_record, sport, k))}
+            # The sections' own record (2026-11-28): display only, printed in their headers.
+            records = cs.section_records(season_record, sport)
             if records:
                 sheet["section_records"] = records
             else:
