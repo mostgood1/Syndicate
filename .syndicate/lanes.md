@@ -2736,6 +2736,12 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Falsification test: The two-writer hypothesis is false if one process writes the lens and the pregame_only lanes carry the producer's own refusal tokens (MET: falsified). The fix hypothesis is false if, on the first NHL evening after a load, the share of live NHL game-minutes with a live_resim lane (scripts/nhl_live_lane_coverage.py over live_evidence/nhl) is not above 85% with in_intermission under 2%
 - Verification: Findings file with the per-date coverage table (11-13..11-28, denominators in live game-minutes) and file:line for the lens path, its writer and each refusal; tests: off == today byte-for-byte on the lane, on resumes P1/P2 intermissions at the next period 20:00, in-play games keep budget priority, budget env parsed and reachable; the pre-registered prediction read back from live_evidence/nhl on the first NHL evening after the load
 - Blocked by: none
+- **RESULT 2026-11-29 ~2:05 PM CST, cause MEASURED, fix ON MAIN DEFAULT OFF, NOT LOADED** (todo `#875`, findings `.syndicate/findings_2026-11-29_nhl_live_lane_flicker.md`).
+  - One writer, not two: the `pregame_only` lanes are the NHL re-sim's own refusals, `in_intermission` and `budget_exhausted`.
+  - Live NHL game-minutes with a model: 11-18 82.6% of 426.1; 11-19 69.5% of 1,851.5; 11-13..11-28 71.9% of 17,705.8 (`in_intermission` 19.4%, `budget_exhausted` 8.3%, `key_player_out` 0.4%).
+  - Fix: `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME` (absent = refuse) and `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS` (absent = 25 s). 38 + 4 new tests; 129 existing NHL live tests pass; off byte-identical to origin/main (A/B, real engine).
+  - Prediction pre-registered (findings section 5): with a model >= 90%, `in_intermission` <= 1% on the first slate with >= 7 games after the load.
+  - A BETTING change when switched on: it loads only in a window (next 2026-12-08). The load is put to the user; joining the 12-08 batch needs their add yes (lane `window-1208-batch`).
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 

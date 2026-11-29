@@ -74,6 +74,46 @@
 
 ---
 
+### `#875` — **A LIVE NHL GAME HAD A MODEL IN ONE BOARD BUILD AND NOT THE NEXT (rail monitor I-30) BECAUSE THE NHL LIVE RE-SIM REFUSES EVERY INTERMISSION AND RUNS OUT OF ITS 25 s TICK BUDGET -- NOT A SECOND WRITER. Live NHL game-minutes with a model, 11-13..11-28: 71.9% of 17,706 (11-18: 82.6% of 426; 11-19: 69.5% of 1,852); `in_intermission` 19.4%, `budget_exhausted` 8.3%. FIX ON MAIN, DEFAULT OFF: an intermission after P1/P2 resumes at the next period's 20:00, and the budget is an env value. A BETTING CHANGE, for a window** `[2026-11-29, lane nhl-live-lane-flicker, session db579b68; findings `.syndicate/findings_2026-11-29_nhl_live_lane_flicker.md`]`
+
+- **The cause (measured, read-only):** one writer. Only live-odds-worker runs the live-lens loop
+  (`SYNDICATE_ENABLE_LIVE_LENS_LOOP` is true there, false on refresh-worker), and `nhl/live_resim.build_live_lens_snapshot`
+  is the only code that writes `live/nhl_live_lens.json`. The join reads it at `board_enrichment.py:2986`. The
+  `pregame_only` lanes are the producer's own refusals:
+  - `in_intermission` (`live_resim.py:540-544`): every intermission, about 2 x 16.5 min a game. Games that start
+    together break together: on 11-19 at 6:55 PM CST six of seven were in their first intermission.
+  - `budget_exhausted` (`:1096-1100`): the 25 s per-tick budget. Sims took 3 s per game at p50 and up to 36 s under
+    contention in live-odds-worker.
+  - The per-game history comes from `live_evidence/nhl`; it reproduces the rail monitor's 3, 6, 4, 6, 4, 3 ... counts.
+- **The fix, `nhl/live_resim.py`** (absent = byte-identical: an A/B against origin/main on the real engine):
+  - `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME=on`: an intermission after P1/P2 re-sims from the next period's 20:00.
+    During an intermission the scoreboard shows the period just played (verified live, MIN @ CHI, 2026-11-29
+    19:50:27Z).
+    - P3 and OT still refuse.
+    - Games in play are simmed first.
+    - A frozen intermission state is simmed once (`_INTERMISSION_MEMO`; an exact reuse, because the seed is fixed
+      per game).
+  - `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS` (absent 25, capped 120). The estimate: 60 s recovers 73% of
+    budget-refused game-ticks.
+- **Tests:**
+  - `tests/test_nhl_live_intermission_resume.py` (38), including off != on through the snapshot builder and the on
+    number equal to a direct P2 20:00 re-sim;
+  - `tests/test_nhl_live_lane_coverage.py` (4);
+  - the existing NHL live suites, 129 passed.
+  - The read-back tool is `scripts/nhl_live_lane_coverage.py`.
+- **The load (the user's decision; not loaded):** `LIVE_ODDS_WORKER__SYNDICATE_NHL_LIVE_INTERMISSION_RESUME=on` +
+  `LIVE_ODDS_WORKER__SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS=60`, a fleet ff carrying the code, and a drained
+  down/up. It belongs in a betting-change window (next 2026-12-08 2-7 AM CST). Joining the 12-08 batch takes the
+  user's own add yes (lane `window-1208-batch`).
+- **Prediction, pre-registered** (findings section 5): on the first slate after the load with >= 7 NHL games:
+  - with a model >= 90%;
+  - `in_intermission` <= 1%;
+  - `intermission_resumed` >= 15%;
+  - `budget_exhausted` <= 5%;
+  - live-lens cycle p50 <= 125 s.
+
+  Falsified below 85% or above 2% `in_intermission`.
+
 ### `#874` — **A NCAAF OR WNCAAB GAME STILL LIVE AFTER MIDNIGHT CT LOSES THE RAIL'S LIVE LINES, AS NCAAB DID (#869): on the 11-28 night four NCAAF games still took in-play quotes 2-78 min past the 06:00Z roll (Baylor @ Houston +2, Oregon St @ Fresno St +27, Sacramento St @ Hawaii +78, Texas St @ Utah St +27, all filed in the 11-28 file) and nothing rebuilt the 11-28 live rail after 06:01-06:03Z. #869's switch already covers them: list `ncaaf` and `wncaab` beside `ncaab`. TESTED ON MAIN (no code change), DEFAULT OFF; a BETTING CHANGE, for a window** `[2026-11-29, lane layer2-live-rail, session f5ac7c0d; user "proceed with solving all the issues"; findings `.syndicate/findings_2026-11-29_layer2_live_rail.md` sections 2 and 6]`
 
 - **Why no code:** `run_refresh_worker._prior_date_live_pricing_sports` accepts any book-grid sport, and both writers already file a late game's quotes in its tip-day file: NCAAF's `fetch_ncaaf_oddsapi_game_lines.append_quotes` always files by `kickoff_shard_date`; WNCAAB shares `refresh_ncaab_odds_history._append_ncaab_book_quotes`, which files by tip day for any LISTED league (both write paths pass `league` through).

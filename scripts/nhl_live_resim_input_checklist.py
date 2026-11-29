@@ -83,7 +83,9 @@ LIVE_STATE_INPUTS = {
     "gameState": "game_state_unrecognised / game_not_started / game_final",
     "periodDescriptor.number": "no_period",
     "clock.timeRemaining": "no_clock",
-    "clock.inIntermission": "in_intermission",
+    # SYNDICATE_NHL_LIVE_INTERMISSION_RESUME on: an intermission after P1 / P2 resumes at the next period's 20:00
+    # instead (lane nhl-live-lane-flicker); one after P3 or in OT still refuses.
+    "clock.inIntermission": "in_intermission (every intermission while the resume switch is off)",
     "homeTeam.score": "no_score",
     "awayTeam.score": "no_score",
     "homeTeam.name": "no_team_names",

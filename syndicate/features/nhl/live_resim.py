@@ -112,7 +112,9 @@ third would publish a confident number about a game that is nearly over.
 
 from __future__ import annotations
 
+import copy
 import json
+import math
 import os
 import random
 import time
@@ -237,6 +239,77 @@ LIVE_OVERTIME_ENV = "SYNDICATE_NHL_LIVE_OVERTIME"
 # +0.00045], +-1.5 -0.00002, total CRPS +0.0014 [-0.0015, +0.0044]).
 # Off switch: SYNDICATE_NHL_LIVE_PERIOD_REMAINDER=off (the old play).
 LIVE_PERIOD_REMAINDER_ENV = "SYNDICATE_NHL_LIVE_PERIOD_REMAINDER"
+
+# WHY A LIVE NHL GAME HAS A MODEL IN ONE BOARD BUILD AND NOT THE NEXT (lane nhl-live-lane-flicker, rail monitor I-30,
+# 2026-11-29; findings_2026-11-29_nhl_live_lane_flicker.md). It is NOT a second writer: only live-odds-worker runs the
+# live-lens loop, and this module is the only writer of `live/nhl_live_lens.json`. The `pregame_only` lanes between
+# the `live_resim` ones are THIS producer's own refusals. Measured from `live_evidence/nhl` over 14 slates
+# (11-13..11-28): of the live game-minutes, `in_intermission` took 18-22% on every busy slate and `budget_exhausted`
+# 5-16% (the 25 s tick budget, spent by sims that took 3 s at p50 and up to 36 s under live-odds-worker contention).
+#
+# INTERMISSION RESUME, behind `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME`. ABSENT, or anything but an explicit on,
+# refuses `in_intermission` exactly as before. On: an intermission after period 1 or 2 resumes at the start of the
+# next period (20:00) with the current score. NOT A NEW MECHANISM: that state is the end of the period just played,
+# which `regulation_seconds_left` already treats as the same state, and the puck-line backtest grades it at its
+# `P2 20:00` and `P3 20:00` cutoffs. Every intermission in those 14 slates followed P1 (117) or P2 (117); one after
+# P3 or in OT still refuses. During an intermission the scoreboard's `periodDescriptor.number` is the period just
+# completed (`bet_status_nhl` grades a period complete on exactly that). When on, live games are simmed before
+# intermission games, so their claim on the budget is unchanged. An intermission state is frozen for ~17 minutes, so
+# it is simmed once and reused (`_INTERMISSION_MEMO`): the seed is fixed per game, so reuse publishes the number a
+# re-sim would. A BETTING CHANGE (more live NHL game-time carries a model): it loads only in a betting-change window.
+LIVE_INTERMISSION_RESUME_ENV = "SYNDICATE_NHL_LIVE_INTERMISSION_RESUME"
+# THE TICK BUDGET, behind `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS`. ABSENT, or not a positive finite number = 25 s,
+# today's. Capped at 120 s so a typo cannot stall the live-lens loop, which ticks every sport in turn. An explicit
+# `budget_seconds` argument still wins. Also a betting change.
+LIVE_RESIM_BUDGET_ENV = "SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS"
+_MAX_BUDGET_SECONDS = 120.0
+_INTERMISSION_MEMO_TTL_SECONDS = 30 * 60.0
+# (date, game_pk, resume period, home score, away score, sims, features signature) -> (monotonic time, result).
+_INTERMISSION_MEMO: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
+
+
+def live_intermission_resume_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    """True only for an explicit on (`on`, `1`, `true`, `yes`). Absent or unrecognised is off: the default-off
+    switch of a betting change must not read a typo as a yes."""
+    raw = str((env if env is not None else os.environ).get(LIVE_INTERMISSION_RESUME_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
+
+
+def live_resim_budget_seconds(env: Optional[Mapping[str, str]] = None) -> float:
+    """The tick budget: the env value when it is a positive finite number (capped at 120 s), else 25 s."""
+    raw = str((env if env is not None else os.environ).get(LIVE_RESIM_BUDGET_ENV) or "").strip()
+    if not raw:
+        return _DEFAULT_BUDGET_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        return _DEFAULT_BUDGET_SECONDS
+    if not math.isfinite(value) or value <= 0.0:
+        return _DEFAULT_BUDGET_SECONDS
+    return min(value, _MAX_BUDGET_SECONDS)
+
+
+def _row_in_intermission(row: Any) -> bool:
+    """The scoreboard says this game is between periods (`clock.inIntermission`)."""
+    clock = row.get("clock") if isinstance(row, Mapping) else None
+    return isinstance(clock, Mapping) and bool(clock.get("inIntermission"))
+
+
+def _features_signature(features: Any) -> tuple[Any, ...]:
+    """Everything `resim_live_game` reads from the slate features (team rates, special teams, roster and lineup rows),
+    so a changed input is never served from the memo. Unreadable features get a signature no other call shares."""
+    try:
+        sig: list[Any] = []
+        for side in ("home", "away"):
+            feat = getattr(features, side, None)
+            sig.extend(repr(getattr(feat, name, None)) for name in ("shots_per_60", "goals_per_60", "faceoff_win_pct"))
+            sig.append(repr(sorted(dict(getattr(feat, "special_teams", {}) or {}).items())))
+            players = tuple(getattr(features, f"{side}_players", ()) or ())
+            sig.append(tuple((repr(sorted(p.roster_row().items())), repr(sorted(p.lineup_row().items())))
+                             for p in players))
+        return tuple(sig)
+    except Exception:
+        return ("unreadable", object())
 
 
 def live_period_remainder_regulation() -> bool:
@@ -403,6 +476,9 @@ class NhlLiveGameState:
     period: int
     clock_seconds: int
     as_of: str
+    # 0 on a game in play. N when the scoreboard is in the intermission after period N and the state is the
+    # start of period N + 1 (`SYNDICATE_NHL_LIVE_INTERMISSION_RESUME` on only).
+    intermission_after_period: int = 0
 
 
 def _utc_now_iso() -> str:
@@ -537,11 +613,18 @@ def live_state_from_score_row(row: Mapping[str, Any]) -> NhlLiveGameState | NhlR
         # even that is absent the game is not resumable this tick.
         return NhlResimRefusal("no_clock", str(raw_clock))
 
+    intermission_after = 0
     if clock_block is not None and bool(clock_block.get("inIntermission")):
         # An intermission clock counts DOWN TO THE NEXT PERIOD, not within the
         # current one. Reading it as time-remaining-in-period would shorten the
         # game by up to 20 minutes.
-        return NhlResimRefusal("in_intermission")
+        period_type = str(period_desc.get("periodType") or "REG").strip().upper() if isinstance(period_desc, Mapping) else "REG"
+        if not live_intermission_resume_enabled() or period >= _REGULATION_PERIODS or period_type != "REG":
+            return NhlResimRefusal("in_intermission")
+        # INTERMISSION RESUME (switch on; see LIVE_INTERMISSION_RESUME_ENV): `period` is the one just played, so
+        # the game resumes at the start of the next one. The intermission countdown is never read as game time.
+        intermission_after = period
+        period, clock_seconds = period + 1, _PERIOD_SECONDS
 
     away_name, home_name = team_names_from_score_row(row)
     if not home_name or not away_name:
@@ -556,6 +639,7 @@ def live_state_from_score_row(row: Mapping[str, Any]) -> NhlLiveGameState | NhlR
         period=period,
         clock_seconds=clock_seconds,
         as_of=_utc_now_iso(),
+        intermission_after_period=intermission_after,
     )
 
 
@@ -836,7 +920,21 @@ def build_game_lens(
         }]
 
     assert state is not None  # a result implies a state
-    return [{
+    lane = _live_lane(state, result, live_state_as_of=live_state_as_of)
+    if state.intermission_after_period:
+        # INTERMISSION RESUME (switch on only, so `off` publishes no such key): the scoreboard is between periods and
+        # this number is the start of the next one. Lane-level, so no pricer reads it; `reused` = from the memo.
+        lane["liveIntermission"] = {
+            "afterPeriod": int(state.intermission_after_period),
+            "resumedAtPeriod": int(state.period),
+            "reused": bool(result.get("intermission_reused")),
+        }
+    return [lane]
+
+
+def _live_lane(state: NhlLiveGameState, result: Mapping[str, Any], *, live_state_as_of: str) -> dict[str, Any]:
+    """The `live_resim` lane for one re-simmed game (`build_game_lens`)."""
+    return {
         "key": "live",
         "label": "Live",
         "source": LIVE_RESIM_LENS_SOURCE,
@@ -871,7 +969,7 @@ def build_game_lens(
             "period": state.period,
             "clockSeconds": state.clock_seconds,
         },
-    }]
+    }
 
 
 def live_lens_snapshot_path():
@@ -1012,12 +1110,15 @@ def build_live_lens_snapshot(
     date_str: str,
     *,
     sims: int = _DEFAULT_SIMS,
-    budget_seconds: float = _DEFAULT_BUDGET_SECONDS,
+    budget_seconds: Optional[float] = None,
     score_rows: Optional[Sequence[Mapping[str, Any]]] = None,
     slate_features: Optional[Sequence[Any]] = None,
     player_stats_fetch_json: Any = None,
 ) -> dict[str, Any]:
     """The shared `gameLens` snapshot for one date.
+
+    `budget_seconds` None (production) reads `live_resim_budget_seconds()`: 25 s unless
+    `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS` says otherwise.
 
     A SIMULATION. Runs on the worker that owns the live-lens loop and writes an
     artifact the web service reads; the join never calls this.
@@ -1067,8 +1168,19 @@ def build_live_lens_snapshot(
             slate_features = []
     by_pk = {str(getattr(g, "game_pk", "")).strip(): g for g in (slate_features or [])}
 
-    out_games: list[dict[str, Any]] = []
-    for row in rows:
+    budget = float(budget_seconds) if budget_seconds is not None else live_resim_budget_seconds()
+    intermission_resume = live_intermission_resume_enabled()
+    # THE ORDER GAMES ARE SIMMED IN, which is not the order they are published in (`_attach_live_player_stats`
+    # zips `rows` with `out_games`). Off: the scoreboard's order, as before. On: games in play first, so an
+    # intermission sim can never spend budget a game in play would have had (see LIVE_INTERMISSION_RESUME_ENV).
+    order = list(range(len(rows)))
+    if intermission_resume:
+        order.sort(key=lambda i: _row_in_intermission(rows[i]))
+        _prune_intermission_memo()
+    intermission_tally = {"resumed": 0, "reused": 0}
+    slots: list[Optional[dict[str, Any]]] = [None] * len(rows)
+    for idx in order:
+        row = rows[idx]
         state = live_state_from_score_row(row)
         if isinstance(state, NhlResimRefusal):
             # NAMES COME FROM THE RAW ROW, not from the state -- there is no
@@ -1081,33 +1193,46 @@ def build_live_lens_snapshot(
             # cannot match is indistinguishable from a game the producer never
             # saw, which is the ambiguity this whole module exists to remove.
             ref_away, ref_home = _published_team_names(row, by_pk)
-            out_games.append({
+            slots[idx] = {
                 "away_name": ref_away,
                 "home_name": ref_home,
                 "gameLens": build_game_lens(None, state, live_state_as_of=generated_at),
-            })
+            }
             continue
 
         features = by_pk.get(state.game_pk)
+        # An intermission state is frozen: the memo serves the number its first tick computed (switch on only).
+        memo_key = None
+        if features is not None and state.intermission_after_period:
+            memo_key = (date_key, state.game_pk, state.period, state.home_score, state.away_score, int(sims),
+                        _features_signature(features))
+        memo_hit = _INTERMISSION_MEMO.get(memo_key) if memo_key is not None else None
         if features is None:
             result: dict[str, Any] | NhlResimRefusal = NhlResimRefusal(
                 "no_slate_features", state.game_pk
             )
-        elif (time.monotonic() - started) >= float(budget_seconds):
+        elif memo_hit is not None:
+            result = dict(copy.deepcopy(memo_hit[1]), intermission_reused=True)
+        elif (time.monotonic() - started) >= budget:
             # THE BUDGET IS A REFUSAL, NOT A SHORTER SIM. Cutting `sims` to fit
             # would publish a probability whose interval nobody bounded, and
             # `prob_std_err` derives that interval from `simsRun`.
             result = NhlResimRefusal("budget_exhausted", state.game_pk)
         else:
             result = resim_live_game(features, state, sims=sims)
+            if memo_key is not None and isinstance(result, dict):
+                _INTERMISSION_MEMO[memo_key] = (time.monotonic(), copy.deepcopy(result))
+        if state.intermission_after_period and isinstance(result, dict):
+            intermission_tally["reused" if result.get("intermission_reused") else "resumed"] += 1
 
         # The board's spelling, not the state's short names -- see `_published_team_names`.
         pub_away, pub_home = _published_team_names(row, by_pk)
-        out_games.append({
+        slots[idx] = {
             "away_name": pub_away,
             "home_name": pub_home,
             "gameLens": build_game_lens(state, result, live_state_as_of=state.as_of),
-        })
+        }
+    out_games: list[dict[str, Any]] = [game for game in slots if game is not None]
 
     # LIVE BOX SCORES, AFTER EVERY RE-SIM, so a slow feed can never spend the
     # budget a priced lane needed. See `_attach_live_player_stats`.
@@ -1129,7 +1254,7 @@ def build_live_lens_snapshot(
         "date": date_key,
         "generatedAt": generated_at,
         "simsPerGame": int(sims),
-        "budgetSeconds": float(budget_seconds),
+        "budgetSeconds": float(budget),
         "elapsedSeconds": round(time.monotonic() - started, 3),
         "games": out_games,
         # COVERAGE, so a zero is never bare. `slateRows` separates "the slate
@@ -1151,9 +1276,19 @@ def build_live_lens_snapshot(
             ),
             "refusalsByReason": _refusals_by_reason(out_games),
             "livePlayerStats": player_stats_tally,
+            # Switch on only, so `off` publishes exactly the old coverage block: intermission games re-simmed
+            # this tick (`resumed`) and served from the memo (`reused`).
+            **({"intermissionResume": dict(intermission_tally)} if intermission_resume else {}),
         },
         "playerExits": player_exits,
     }
+
+
+def _prune_intermission_memo(now: Optional[float] = None) -> None:
+    """Drop memo entries older than the TTL: an intermission is ~17 minutes, so an older entry is a past one."""
+    cutoff = (time.monotonic() if now is None else now) - _INTERMISSION_MEMO_TTL_SECONDS
+    for key in [k for k, (stored, _) in _INTERMISSION_MEMO.items() if stored < cutoff]:
+        _INTERMISSION_MEMO.pop(key, None)
 
 
 # The scoreboard states whose box is a game IN PROGRESS. An intermission is still
