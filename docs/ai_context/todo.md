@@ -46,15 +46,14 @@
 
 ### 3. Decisions waiting on the user now (not window-bound)
 
-- **#862 cheat-sheet rules v6:** built, not loaded, display only. Load = fleet ff + reload-web; to be the first v6
-  day on 11-30 it must load before the 8:00 PM CST build.
-- **#861 step 3b** (cheat sheets show the live buyer's verdict) landed on main `026a16fe`, display only; it reaches web
-  with the next ff.
+- (none of the 11-29 ones are left: **#862 v6** and **#861 step 3b on the cheat sheets** both LOADED on web
+  2026-11-29 20:51:46Z in one joint load, `fd18080c7`; see each item.)
 
 ### 4. Programs in flight (read the item before adding to them)
 
-- **#861 surface consistency** (lane `surface-consistency-oversight`): 8 of 8 cross-surface checks over their
-  limit on 11-23; steps 1a/1b loaded, C queued, 3b on main.
+- **#861 surface consistency** (lane `surface-consistency-oversight`, the `surfaces` owner): 8 of 8 cross-surface
+  checks over their limit on 11-23; **0 of 9 on 11-29 22:40Z**. Steps 1a-1g and 3b loaded; C (one model number) is
+  in the 12-08 batch.
 - **#862 cheat-sheet optimization:** featured sections −196 u (−2.6%) 10-15..11-26; NBA Matchups lost its
   evidence after the 11-13 name join (a defect, fix owed).
 - **#847 per-cell calibration:** (b) display, (c) rank/stake, (d) live probability are D/E/F in the batch.
@@ -356,6 +355,14 @@ Two lanes the triage proposed closing were left OPEN on purpose:
   - **STILL OPEN:** the price a pick is judged at. Suggested uses the best sportsbook; the purchaser re-prices at the venue, where 3 of 30 venue-listed picks cleared +2% gross at 20:15Z.
   - Re-run `scripts/surface_consistency_check.py` after the load. `plan_vs_orders` should drop, and the number of rows bought is the reading to watch.
   - **ANSWERED 2026-11-28 ~1:35 PM CST** (user "Sportsbook, live tag", after the step 2 replay: venue net at +2% left 0 pregame picks of 40). Picks stay judged at the best sportsbook; the live book keeps its intersection rule. Step 3: every pick surface shows the buyer's own verdict (bought / in the live plan at a venue price / not bought and why), read from the live plans. The venue-net switch was dropped unlanded. `plan_vs_orders` compared two key spaces that cannot meet; it is replaced (findings "Step 2 decision").
+  - **"BUYING" READ 2026-11-29 22:36-22:38Z (4:36 PM CST), MET.** The 4:27 PM CST build's plans held 1 position
+    at each venue. The document has 1 buying line (a WNCAAB moneyline, "buying at Kalshi -1011, +2.9% net; buying
+    at Polymarket -1150, +1.9% net") and 3 bought lines. The board serves "Live buyer: buying" on that pick in
+    `ranked_all`, `top_opportunities` and `board_contract.cards`, and "bought" on the one bought pick still on the
+    board. The untagged copies are in `by_sport` and `top_live_opportunities`, which no page renders.
+    - Check fix: `sport_card_bias` compared pregame NHL cards with in-play prices (+27.78 pp on 2 games, one live,
+      one final). It now skips Layer 1 `live` / `final` games. After the fix, `surface_consistency_check.py` read
+      **0 of 9 checks over** (rc 0) at 22:40Z. Step 3b has nothing owed except the live-rail wording lead.
   - **CHEAT SHEETS 2026-11-29 20:51Z: tag LOADED** (`026a16fe8`, joint web load with v6). The cheat_page reading is 3 of 3 match. Owed: a "buying" reading; the "not judged yet" detail wording (lead to live-rail).
   - **STEP 3b LOADED 2026-11-29 18:24-18:47Z (12:24-12:47 PM CST), MET**, betting change no.
     - Web reload, plus a board-child TERM under a drain.

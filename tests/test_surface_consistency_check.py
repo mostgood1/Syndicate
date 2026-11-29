@@ -272,6 +272,21 @@ def test_sport_card_bias():
     assert out["bad"] == 1 and abs(out["mean_signed_pp"] - 5.0) < 0.01
 
 
+def test_sport_card_bias_skips_games_already_in_play():
+    # 2026-11-29 22:34Z: a pregame card's 0.34 against a live +769/-1403 read as +27.78 pp of "away bias"
+    rows = [{"market": "h2h", "segment": "full", "consensus": {"away": 769, "home": -1403}}]
+    cards = {"games": [{"away_name": "Away Club", "home_name": "Home Club", "betting": {"p_away_win": 0.34}}]}
+    for state in ("live", "final", "LIVE"):
+        out = scc.check_sport_card_bias(cards, {"games": [{"away_team": "Away Club", "home_team": "Home Club",
+                                                           "state": state, "rows": rows}]})
+        assert (out["n"], out["bad"], out["skipped_in_play"]) == (0, 0, 1)
+    # pregame, or no state at all: still compared
+    for extra in ({"state": "pregame"}, {}):
+        out = scc.check_sport_card_bias(cards, {"games": [{"away_team": "Away Club", "home_team": "Home Club",
+                                                           "rows": rows, **extra}]})
+        assert (out["n"], out["bad"], out["skipped_in_play"]) == (1, 1, 0)
+
+
 def test_run_checks_on_an_empty_reading_is_all_ok_with_n_zero():
     # nothing to compare is not a disagreement; main() separately exits 2 on fetch errors
     checks = scc.run_checks({})

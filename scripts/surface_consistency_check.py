@@ -563,8 +563,15 @@ def check_venue_price_hidden(live: dict, l2: dict) -> dict:
     return {"check": "venue_price_hidden", "n": n, "bad": len(bad), "limit": 0, "examples": bad[:5]}
 
 
+#: Layer 1 game states whose consensus is an in-play price. A pregame card's win probability is not comparable to
+#: it: on 2026-11-29 22:34Z both NHL games were in play (one final at +262/-348, one live at +769/-1403) and the
+#: check read +27.78 pp "away bias" off them. Absent / "unknown" is still compared, as before.
+IN_PLAY_STATES = frozenset({"live", "final"})
+
+
 def check_sport_card_bias(cards: dict, layer1: dict, *, limit_pp: float = 2.0) -> dict:
     diffs = []
+    skipped_in_play = 0
     for g in cards.get("games") or []:
         b = g.get("betting") or {}
         if b.get("p_away_win") is None:
@@ -573,6 +580,9 @@ def check_sport_card_bias(cards: dict, layer1: dict, *, limit_pp: float = 2.0) -
         for G in layer1.get("games") or []:
             if norm_team(G.get("away_team"))[:5] != norm_team(away)[:5] or norm_team(G.get("home_team"))[:5] != norm_team(home)[:5]:
                 continue
+            if str(G.get("state") or "").strip().lower() in IN_PLAY_STATES:
+                skipped_in_play += 1
+                break
             rows = [r for r in G.get("rows") or [] if r.get("market") == "h2h" and (r.get("segment") or "full") == "full"]
             if not rows:
                 continue
@@ -591,6 +601,7 @@ def check_sport_card_bias(cards: dict, layer1: dict, *, limit_pp: float = 2.0) -
         "limit": 0,
         "mean_signed_pp": round(mean, 2) if mean is not None else None,
         "same_sign_games": same_sign,
+        "skipped_in_play": skipped_in_play,
     }
 
 
