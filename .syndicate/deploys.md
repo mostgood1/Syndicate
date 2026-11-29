@@ -64880,3 +64880,11 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - **Lead, count-only (no outcome read):** the PREREG_780 cell selects on the calibrated NCAAB total probability since 11-17 (first qualifying games 11-16..11-28: served 110, engine 499). The weekly task's one registered grade (next Wed 12-02 9:15 AM CST) may fire on that sample. The user's decision; nothing changed.
 - **verify:** a re-run of the same command after Saturday 12-05 (new `--priced-before`) reads NCAAF totals realised - claimed within +- 0.05 of 0, `line_check.py` still reads its consensus-line Brier as a tie, and NBA totals after 08:30Z 11-24 keep a Brier interval covering 0 at ~60 games.
 - **betting change:** no (reading only).
+
+### 2026-11-29T20:15Z — READING (lane live-player-exit-gate, todo #814): NFL Tyler Shough LIFT, the first NFL key-player return
+- betting change: no (read-only watch)
+- Producer: the last `PLAYER_OUT ... 'Tyler Shough' ... key=True` was at 20:01:22.511Z, and the 20:01:24Z tick had key_players_out=1. The next nfl tick, at 20:06:59.984Z (2:06 PM CST), had key_players_out=0 and no Shough line, so the flag cleared. That was 28 min 40 s after the play that hurt him (19:38:20Z). The watcher's last play naming him is 20:13:15Z.
+- Hold: `ExitHold.check` = `pass` (snapshot 14:13:07 CST). Only Quincy Riley (key=False) is still out for NO.
+- Board: `LIVE_GAMELINE_BUILD sport=nfl` builds showed full_games=4 → 3 at 20:02:00Z, then 3 → 4 at 20:08:09Z, 70 s after the clearing tick. So the game was re-priced. (The first withdrawal is in the 19:43Z entry: 5 → 4 at 19:41:35Z. The 20:02 drop is another game or a re-count, and I did not attribute it.)
+- Out player's props after the return: the 20:14:37Z grid carries 0 Shough cards (it had 2 unmarked cards at 19:42:06Z); why they dropped off is unread.
+- NFL ticks are ~5.5 min apart, which bounds the clear latency: the flag can clear up to one tick after his return.
