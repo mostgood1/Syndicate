@@ -251,6 +251,7 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   1,818-match backtest favours it at 4+ rounds.
 - The SA-arm re-read through the 12-05/06 weekend is owed, and no task holds it.
   - UPDATE 2026-11-29 12:58 PM CST: now held by tasks `understat-845-reread-1207` (Mon 12-07 10:45 AM CST) and `understat-845-reread-1207-late` (12:40 PM, only if the first is not COMPLETE), on the user's "Yes, schedule it" (session e32fef1a) to "Schedule the #845 SA re-read for Mon 12-07 morning, before the 2 PM ask?". Each records a `RE-READ 2026-12-07` line under todo `#845` before the 2 PM ask. Before 2 PM it may be PARTIAL: E0/SP1/I1 updated only at 5:53 PM CST on 11-23.
+  - UPDATE 2026-11-29 1:29 PM CST: an evening run, task `understat-845-reread-1207-eve`, was added at 6:15 PM CST (retry 7:15 PM if still PARTIAL), on the user's "Yes, add the 6:15 PM run" (session e32fef1a). It records after football-data's evening update and reports K's `#### K` line; a `- LOAD NO` or `- HOLD` line before 2:15 AM cancels a yes. It never writes one.
 - **Condition:** `bash /mnt/c/tmp/w1208_batch/understat_status.sh` reads `understat_state=down` when the batch runs.
   2026-11-27 21:07Z: `down` since 2026-11-18T19:22:04Z, `last_ok_at=None`.
 - Kit: `C:\tmp\w1208_batch\kit_env_845.sh`, built 11-27 by this lane; self-test 13/13 PASS.

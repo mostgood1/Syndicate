@@ -467,3 +467,21 @@ readout: byte-identical to C:/tmp/u845_reread/1127/sa_now_readout.txt (the 11-27
 - **Timing:** football-data's 2627 files still carry Last-Modified Mon 11-23: 16:28Z for D1 and F1, and 23:53:15Z for
   E0, SP1 and I1, all in the same second. If 12-07 follows that pattern, a run before the 2 PM ask covers the 12-05/06
   weekend for Bundesliga and Ligue 1 only. A complete reading needs a run after about 5:55 PM CST, and no task holds one.
+
+### 11b. Addendum 2026-11-29 1:29 PM CST: an evening run added (session e32fef1a)
+
+- The user answered "Yes, add the 6:15 PM run" to the offer "I can add a 6:15 PM run, before the 2:15 AM batch, if you want the complete reading after football-data's evening update.". This replaces 11a's last line, which said no
+  task holds an evening reading.
+- **Task:** `understat-845-reread-1207-eve`, Mon 12-07 6:15 PM CST, prompt sha256 `7999c112b7322833`.
+  - It follows the 10:45 AM task's steps with tag `1207c` and retries once with tag `1207d`, at 7:15 PM CST, if the
+    reading is VALID but still PARTIAL.
+  - It writes to the ledger once, from the later VALID run.
+  - It compares its reading with the earlier 12-07 line, and reports K's recorded load line under `#### K`. A
+    `- LOAD NO` or `- HOLD` line there before 2:15 AM cancels a yes; the task never writes one.
+- **Changed:** the 12:40 PM task's PARTIAL todo line now names the evening run instead of saying no task reads the
+  evening update. Its prompt sha256 is now `e2369a1e5583b0fd`. The 10:45 AM prompt is unchanged (`e05dcb4769d40506`), and
+  both later tasks still check that hash.
+- **Mode:** all three tasks are saved in Bypass mode, read back from the app's task registry
+  (`permissionMode=bypassPermissions`).
+  - The first two were saved without it at 12:57 PM, because that turn included background events.
+  - They were deleted and re-created with identical prompts on the user's "Yes, re-save them".
