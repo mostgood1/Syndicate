@@ -166,3 +166,44 @@ def endgame_verdict(sport: Any, period: Any, clock_seconds: Any, as_of: Any, now
     if age > limit:
         return {**verdict, "withheld_reason": REASON_STALE}
     return None
+
+
+# THE RAIL'S STALE-STATE HOLD (lane live-state-freshness-guard; user 2026-11-29 5:24 PM CST: "we have to find a way to
+# solve the staleness issue across all areas - the NCAAB endgame problem, and the NBA problem. These are risks and need
+# immediate solves vs waiting").
+#
+# DISPLAY ONLY. This never refuses a price: the pricing gate above keeps `GATED_SPORTS`, its own switch and its own
+# shadow default. The hold only tells the Games rail not to draw its MODEL != LINE green box for a game whose model
+# state is older than the line in the end game, the cell where a stale state was measured to lose:
+#   - NBA / NCAAF / NHL: #836's own read (last 5% of regulation or OT, state > 30 s old: +0.174 nats against Kalshi).
+#   - NCAAB: the college basketball owner's 11-29 reading (lanes.md `college-basketball-owner`, bf2ae2d33): in the
+#     last 4 minutes and OT, 40-44% of priced spreads sat >= 15 pp off the fair, and stale late h2h lost to the market
+#     (Brier 0.135 vs 0.117 with the quote > 90 s newer than the state). So the window is the last 4 minutes (10%).
+#   - WNCAAB: not measured on its own; it shares NCAAB's producer and loop, so it takes NCAAB's window.
+# NFL lanes publish no period / clock on the projection, so NFL is not judged here (its 1,800 s lane ceiling stands).
+RAIL_HOLD_SPORTS: dict[str, tuple[int, int, float]] = {
+    **{sport: (periods, length, ENDGAME_SHARE) for sport, (periods, length) in GATED_SPORTS.items()},
+    "ncaab": (2, 1200, 0.90),
+    "wncaab": (4, 600, 0.90),
+}
+
+
+def rail_hold_reason(sport: Any, period: Any, clock_seconds: Any, as_of: Any, now: datetime, *,
+                     env: Optional[Mapping[str, str]] = None) -> Optional[str]:
+    """The reason the rail must not flag this game's live lines, or None. In the end game only (`RAIL_HOLD_SPORTS`),
+    a state older than `max_state_age_seconds()` holds; an absent or unparseable state time holds too (`unknown
+    must not default permissive`). Outside the end game, or for an unlisted sport, None."""
+    spec = RAIL_HOLD_SPORTS.get(str(sport or "").strip().lower())
+    p, c = _f(period), _f(clock_seconds)
+    if spec is None or p is None or c is None or p < 1:
+        return None
+    periods, length, share_floor = spec
+    if p <= periods:
+        c = min(max(c, 0.0), float(length))
+        share = ((p - 1.0) * length + (length - c)) / float(periods * length)
+        if share < share_floor:
+            return None
+    age = state_age_seconds(as_of, now)
+    if age is None:
+        return REASON_TIME_ABSENT
+    return REASON_STALE if age > max_state_age_seconds(env) else None
