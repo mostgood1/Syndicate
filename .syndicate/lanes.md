@@ -2629,6 +2629,14 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Verification: kit_after_up_857.sh ARMED band + master env 1500; fleet_role_env_reading.py compare rc 0; healthz 200; 0 Tracebacks; deploys.md entry with the readings
 - Blocked by: none
 
+### betting-change-bold-tag — OPEN — opened 2026-11-29 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- Goal: betting_change.py candidates classifies a deploys.md body whose tag is bold or italic (betting change: **no**), so the digest stops reporting 5 false unclassified loads; a bold yes with no register row is still listed; tooling only, nothing loads on the fleet
+- Files: scripts/betting_change.py (_BODY_TAG regex ONLY), tests/test_betting_change.py (fixture + candidates test ONLY)
+- Hypothesis: n/a (diagnosed 11-29 in findings_2026-11-28_portfolio_monitor.md: _BODY_TAG requires the word right after the colon, all 5 flagged entries write **no**)
+- Falsification test: after the fix, candidates on origin/main's ledger still lists any of the 5, or a bold yes entry with no register row disappears from the list
+- Verification: targeted pytest of tests/test_betting_change.py + tests/test_betting_change_windows.py green; python scripts/betting_change.py candidates on origin/main's ledger exits 0 with 0 listed
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
