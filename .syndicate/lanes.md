@@ -3051,6 +3051,23 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - Fleet replay 23:20Z (read-only, nice 19): off is byte-identical to the fleet's current code (full context and bundle). On: MIN @ CHI Final, VAN @ BOS Live P2, with the real starts; the bundle reads OFF/LIVE.
   - Load: `WEB__SYNDICATE_NHL_CARDS_SCOREBOARD_STATE=on`. Checked 11-29 ~23:24Z: a loaded WEB__ key is present on web only. The prediction is findings section 5. The page's puck drop and FUT badge need (a), which only web serves.
 
+### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
+- Area: fleet-ops
+- Goal: Own the fleet-ops area (.syndicate/owners.md; user 'Yes, as drawn' 2026-11-29; owner session started on the user's approval of new owner sessions, relayed by the project coordinator 2026-11-29): one fleet-ops queue of readings and fleet events in this block; at most 4 open fleet-ops child lanes, each with an Area: fleet-ops line and a pointer line here; no fleet event (ff, reload-web, role TERM, down/up) and no betting change without the user's own yes. EDITS NO CODE: each child keeps its own files and readings
+- Files: docs/ai_context/todo.md (#878 section only) (ledger-only otherwise: this block, plus one Area or pointer line per fleet-ops child lane)
+- Hypothesis: n/a (an owner lane, not diagnostic)
+- Falsification test: n/a
+- Verification: scripts/check_area_owners.py prints no finding for area fleet-ops; every fleet event this lane sequences has a deploys.md measurement and a dated line here naming the user's yes
+- Blocked by: none
+- CHILD 2026-11-29: lane ci-full-suite-green (pytest-baseline CI, draft PR #126) -- driven by another project thread; this lane only sequences it. Open fleet-ops children: 2 of at most 4.
+- CHILD 2026-11-29: lane window-1208-batch (the 12-08 betting-change window batch, `.syndicate/window_2026-12-08_batch.md`; ask task window-ask-1207, batch window-batch-load-1208). Open fleet-ops children: 2 of at most 4.
+- QUEUE `[2026-11-29 ~5:05 PM CST, at open]` (fleet events below are NOT this lane's to fire; each needs its owner's claim + preflight and the user's own yes):
+  - 11-29 5-11 PM CST: #857 P1-P9 evening reading on the 1,500 MB web limit (owner board-memory-owner). No fleet event.
+  - 11-30 3:30 AM CST (backup 4:15): #873 drained full down/up, task w873-soccer-reserve-load-1130, user "Schedule 3:30 AM" (owner layer2-rail-monitor). Must wait for supervisor jobs and the data-backup (09:15-~09:39Z) per project_down_kills_supervisor_jobs.
+  - 12-07 2:00 PM CST ask, 12-08 2:15 AM CST batch: window-1208-batch (one claimed ff + one drained down/up).
+  - READING `[2026-11-29 ~5:30 PM CST, read-only, user "proceed"]` -> todo #878. live-odds-worker's 60 s ALL_PROCESS_MEMORY samples 11-25..11-29 (role tree vs the declared 3,072 MB): tree p50 2,229-2,835 MB a day, p90 2,848-3,542, max 5,340; share of samples over 2,772 MB (the 300 MB lens floor) 13-18% on 11-25..11-27, 54% 11-28, 48% 11-29. Main process p50 ~1.65-1.75 GB in the 06-11Z quiet hours, ~2.3 GB on slate evenings, and it falls back each morning: a slate-driven daily cycle, not a leak. Low-headroom lens skips per day (soccer / MLB / WNBA): 49/32/48 on 11-25 rising to 581/528/570 on 11-28 and 446/403/437 on 11-29. MLB and WNBA are offseason, so their skips cost nothing today; the odds-refresh headroom gate printed 0 checks (it runs only beside an MLB sim). Money impact today: none (soccer is paper-only; #873 fixes its lens tonight). Recommendation: do NOT raise the declared cap now; before the 2027 MLB opener, move every live-odds-worker gate to #873's host-reserve basis.
+  - OPEN QUESTION (fleet-ops): live-odds-worker's declared SYNDICATE_LOCAL_MEMORY_LIMIT_MB is the Render-era 3,072 MB and nothing enforces it; the tree runs over it most afternoons, and every live-lens memory gate (MLB, WNBA, soccer) skips ticks on it. Spot reading 2026-11-29 ~23:00Z: main process RSS 2,651 MB + odds/soccer children ~0.9 GB, host MemAvailable 3,490 MB of 15,746. #873 fixes soccer only. Next step: measure skip share by sport against host headroom, then propose a fleet-sized budget (env only; a betting change if it lets MLB/WNBA live ticks run).
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
