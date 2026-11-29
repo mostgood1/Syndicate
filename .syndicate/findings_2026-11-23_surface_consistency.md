@@ -1278,6 +1278,14 @@ not compare with an in-play price. The check now skips Layer 1 `live` / `final` 
 **Seen in passing (lead to `nhl`, not chased):** `/nhl/api/cards` still gave `status: "Scheduled"` for both games
 while Layer 1 had them `final` and `live`.
 
+## The daily reading `[scheduled 2026-11-29 ~4:55 PM CST; user "Yes, schedule it"]`
+
+Claude scheduled task `surface-consistency-daily` (user "Yes, schedule it", 2026-11-29 ~4:47 PM CST; saved in Bypass mode), daily 5:15 PM CT (the app shows 5:18 PM). It runs `C:\SyndicateProd\surface_consistency\checkout\scripts\surface_consistency_daily.ps1`: its own detached checkout at origin/main without data/, then the check at Idle priority with its real exit code. Output `C:\SyndicateProd\surface_consistency\latest.txt` / `latest.json`, one line per run in `history.jsonl`. The task only reports (OVER: the checks, examples, whether each was OK on the previous run). It edits nothing, commits nothing, runs no fleet event. Hand run 22:50Z (4:50 PM CST): RC=0, 0 of 9, checkout `f75e14c5e`.
+
+- Why its own checkout: the primary tree lacked that day's check fix (`21f263297`) at 22:45Z. A detached worktree has its own index and HEAD, so moving it touches no session.
+- `--history` (new, `f75e14c5e`) appends `{date, read_from, read_to, rc, fetch_errors, checks: {name: {n, bad, verdict}}}` and none of the examples.
+- The task runs only while the desktop app is open; a missed run starts at the next launch.
+
 ## Evidence on what earns ROI (from the ledger, not re-measured here)
 
 Nothing has cleared the bar yet:
