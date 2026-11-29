@@ -64418,3 +64418,38 @@ cal816\wncaab_fb_watch.py`, every 180 s). The first WNCAAB full-game totals row 
 - **Ride-along check, for a retry:** an `up` loads refresh-worker's parent from `e37a9697f` to the fleet HEAD. Every runtime commit in `e37a9697f..c0950cdaf` was read and classed no (entry `2026-11-27`, "Ride-alongs the TERM would have loaded", 149 commits). Of the commits after it, `bcbb5465f` (NBA cards display), `4bfaa108a` (NCAAF cards, web), `0cc34ecd0` (J head-rule rail_monitor exemption, DEFAULT OFF) and `3f50a330d` (cheat-sheet records, display) are all no. live-odds-worker and the board child already run the HEAD.
 - **Lesson:** on a college Saturday, midday is not a quiet window. A full drained down/up needs live-odds-worker idle, and with ~40 live college basketball games its odds jobs overlap continuously. Late night after the last games, as on 11-24 2:30 AM (joint CLEAR on round 1), is the time.
 - verify: nothing to verify; nothing loaded. The fleet reads as before the attempt: the key ABSENT on all roles, the env sha16 `290f86bd5493eb45`, claims free, drain cleared.
+
+## 2026-11-29 00:36:00Z (6:36 PM CST 11-28) -- DEPLOY (claimed web, ff + reload-web, no env change): the carried after-midnight card shows its game's own live rows and flags, `8691fdc11` (lane `layer2-rail-monitor`; user "1: Yes" to the carried card's rows, "Yes, lend it" to the page loan, and "Yes, load it" to "Load the carried card's rows on web now?") -- **LOADED on web; MET at the load; the carried branch is owed at the first after-midnight carry**
+- betting change: **no**. Display only: the rail's carried card reads the previous date's `/api/board/live-rail?date=` rows. Nothing that places, sizes, holds or exits money reads the rail page.
+- **Why:** after Central midnight the rail keeps a still-live game from the previous date on Today (`8455f25c0`, (a1)). But its card had no rows and no flags, because the page read the live rail for today's date only.
+- **What changed** (`syndicate/templates/intelligence.html`):
+  - `railCarriedFromDates()` maps each live chip with `carried_onto === state.date` to its `carried_from_date`.
+  - `loadCarriedLiveRail()` fetches `/api/board/live-rail?date=<that date>` for each carried date.
+  - `withCarriedRailRows()` adds those rows, for the carried sports only, to the rail items. It skips identities already on the board, and the newer group wins per identity.
+  - With no carried chip it returns the items unchanged and makes no extra request.
+  - Tests: `tests/js/game_rail_carried_rows.test.mjs` (NEW, 11 checks, pass); two regexes in `games_rail_live_lines.test.mjs` widened.
+- **Ride-alongs `3f50a330d..8691fdc11`** (15 commits):
+  - The only runtime code is `syndicate/templates/intelligence.html` (this change). The rest is the two JS tests, the ledger and `docs/ai_context/todo.md`.
+  - `561f34aad` (todo #869, `run_refresh_worker.py` + `refresh_ncaab_odds_history.py`, default off) is AFTER the target, so it did NOT ride along. Ff'd to the exact SHA.
+  - No overlap with the fleet checkout's modified or untracked files (reports/, engines/mlb statcast features, data/).
+- **Locks:**
+  - Claim web at 00:34:22Z (ACQUIRED, rc 0).
+  - Baseline at 00:34:38Z (`C:\tmp\railmon\carried_load\served_check.sh baseline`).
+  - Preflight `--service web --target-commit 8691fdc11 --betting-change no`, 4 pairs, from the worktree at origin/main (`98663ba47`): **CLEAR 00:35:34Z**.
+- **ff + reload:**
+  - `git fetch github` first, then the ancestor check (`3f50a330d` is an ancestor of `8691fdc11`).
+  - `git merge --ff-only 8691fdc11` at **00:36:00Z** (`3f50a330d` -> `8691fdc11`, 16 files).
+  - `reload-web` at 00:36:00Z: `RELOAD_WEB {"elapsed_s": 3.8, "failures": 0, "healthz_ok_last": true, "max_latency_s": 1.74, "probes": 2, "state": "done"}`.
+  - Workers 2319039 / 2321585 -> **2332018 / 2332019**; master 413 unchanged.
+- **expect / measured** (00:36:31Z, `served_check.sh after`):
+  - `fleet_commit` 3f50a330d -> 8691fdc11: **MET**.
+  - `intelligence_http` 200 -> 200: **MET**.
+  - `served_withCarriedRailRows` 0 -> 5: **MET**.
+  - `served_loadCarriedLiveRail` 0 -> 2: **MET**.
+  - Not predicted: `served_liveRailCarried` 0 -> 6 (the template's own line count).
+  - web.log 00:36:00-00:37:16Z (93 lines): UNHANDLED_500 0, Traceback 0, WORKER TIMEOUT 0, TemplateSyntaxError 0, Internal Server Error 0.
+  - Live page in the built-in browser, 00:38:18Z: 252 rail cards, 0 skeletons, 0 console errors. It requests `/api/board/live-rail` with no `?date=`, as it should with nothing carried before midnight.
+- **Thin population, said plainly:** at the load (6:36 PM CST) nothing was carried, so only the no-op path ran on the served page. The carried branch has run in the unit test only.
+- **verify (owed):** at the first after-midnight carry (11-29 CST, from 12:00 AM), the served page requests `/api/board/live-rail?date=2026-11-28`, and the carried card shows its game's own live rows (and its flag when one is up). It is falsified if a carried game has live rows on the 11-28 rail after 12:00 AM and its card shows none. To be read at the nightly close (~1:17 AM CST) if a game is still carried then; otherwise at the first night one is.
+- **Revert:** `git revert 8691fdc11` on main, then ff + reload-web. Nothing on disk changes.
+- Claim released after this entry.
