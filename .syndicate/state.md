@@ -490,7 +490,7 @@ once this index exists: re-splitting would orphan the parts.
 | [substrate-rule] | A CLAIM MUST NAME ITS SUBSTRATE, AND THERE ARE THREE — the standard's §3b was widened and strengthened at the  | `state.md` |
 | [how-to-use] | HOW TO USE THIS FILE | `state.md` |
 | [user-decisions] | USER DECISIONS `[2026-08-14 ~21:5x CDT]` | `state.md` |
-| [open-problems] | OPEN PROBLEMS | `state.md` |
+| [open-problems] | OPEN PROBLEMS `[refreshed 2026-11-29 from the ledger, fleet era; the previous list is archived verbatim in sta | `state.md` |
 | [shipped-verified] | SHIPPED / VERIFIED — current status by item `[2026-08-18; replaces a dozen dated snapshot sections]` | `state.md` |
 | [live-sha-authority] | LIVE SHAs — ASK THE SERVICE, NOT THE LEDGER `[2026-08-18 ~21:2xZ]` | `state.md` |
 | [nba-betting-card-assets-404] | THE NBA BETTING-CARD CSS AND JS WERE 404 IN PRODUCTION -- FIXED, DEPLOYED AND VERIFIED ON THE SERVED PAYLOAD ` | `state_basketball.md` |
@@ -552,6 +552,7 @@ once this index exists: re-splitting would orphan the parts.
 | [ncaaf-polymarket-spread-no-fair] | 73 NCAAF SPREAD ROWS REACH THE BOARD WITH NO FAIR AND NO REASON, BECAUSE POLYMARKET ALONE QUOTES THEM AND PRIC | `state_board.md` |
 | [live-player-exit-gate] | LIVE PLAYER-EXIT GATE -- a key player out of a live game refuses its live lines, his props and its in-play bet | `state_board.md` |
 | [live-endgame-freshness] | LIVE RE-SIM NUMBERS IN THE LAST 5% OF A GAME: THE STATE IS 1.5-2.5 MIN OLD BY CADENCE, AND AN END-GAME FRESHNE | `state_board.md` |
+| [board-build-clv-cost] | THE BOARD BUILD'S ONE SLATE-QUADRATIC IS THE CLV JOIN, ~65 s OF A SATURDAY BUILD p50 `[verified 2026-11-29 on  | `state_board.md` |
 | [nfl-model-accuracy-backtest] | NFL GAME LINES AND PROPS LOSE TO THE CLOSE IN EVERY MARKET; THE PROP PROBABILITY CARRIES NO INFORMATION AT THE | `state_football.md` |
 | [ncaaf-sim-view-coverage] | NCAAF GAME LINES CARRY A SIM VIEW ON EVERY MARKET; EDGES ARE BOUNDED BY THE 15-POINT CAP; STAKES STAY ON PRICE | `state_football.md` |
 | [nfl-live-prop-capture] | NFL PER-QUARTER PLAYER PRODUCTION IS CAPTURED AND RETRIEVABLE — the allowlist alone moved ZERO bytes `[verifie | `state_football.md` |
@@ -645,7 +646,7 @@ once this index exists: re-splitting would orphan the parts.
 | [nhl-nfl-live-prop-actuals] | LIVE NHL / NFL PROPS GET A DISPLAY-ONLY BOX-SCORE ACTUAL -- LOADED 11-09 (b2a5013e2), VERIFIED LIVE 11-10 02:5 | `state_layer2.md` |
 | [layer2-live-display-other-sports] | LIVE GAME-LINE ROWS THE JOIN WON'T PRICE SHOW A DISPLAY-ONLY Live proj. IN NCAAB / WNCAAB / NFL / NHL (NBA's # | `state_layer2.md` |
 | [layer2-live-rail-edges] | LIVE RAIL CARDS SHOW OUR LIVE RE-SIM VS THE BOOK'S LIVE LINE PER MARKET; A "MODEL ≠ LINE" FLAG ONLY ON A QUOTE | `state_layer2.md` |
-| [board-query-cold-read] | THE LAYER 2 BOARD QUERY'S COLD `board_read` IS A NEW WEB WORKER BUILDING A BOARD THE OTHER WORKER ALREADY HOLDS -- | `state_layer2.md` |
+| [board-query-cold-read] | THE LAYER 2 BOARD QUERY'S COLD `board_read` IS A NEW WEB WORKER BUILDING A BOARD THE OTHER WORKER ALREADY HOLD | `state_layer2.md` |
 | [segment-misgrade-regrade] | 53 OF 173 SETTLED SEGMENT ORDERS WERE GRADED AGAINST THE WRONG ACTUAL — 30.6%, AND THE ERRORS NEARLY CANCEL `[ | `state_ledger.md` |
 | [stale-test-triage] | "THE TEST IS STALE" IS A HYPOTHESIS, AND IT WAS WRONG FOR 4 OF 18 `[2026-09-05, lane stale-test-repair, commit | `state_ledger.md` |
 | [full-suite-completes] | THE FULL SUITE RAN TO COMPLETION FOR THE FIRST TIME -- 15,307 tests, 61m06s, and the 27 "NEW" failures are 6 p | `state_ledger.md` |
@@ -767,7 +768,7 @@ once this index exists: re-splitting would orphan the parts.
 | [soccer-moneyline-precision] | SOCCER'S MONEYLINE EDGE IS NOW GATED ON ITS OWN SIM NOISE, AND 61% OF IT WAS INSIDE THAT NOISE `[measured 2026 | `state_soccer.md` |
 | [soccer-shot-woodwork-undercount] | EVERY SHOT OFF THE WOODWORK WAS MISSING FROM SHOT TOTALS — FIXED, LIVE ON live-odds-worker `20d589ed` 2026-09- | `state_soccer.md` |
 | [soccer-understat-outage] | UNDERSTAT IS DOWN SITE-WIDE SINCE 2026-11-03, SO BIG-5 SOCCER TEAM/PLAYER HISTORY IS FROZEN AT 10-31; THE FETC | `state_soccer.md` |
-| [soccer-quote-shard-utc] | SOCCER QUOTES SHARD BY THE UTC KICKOFF DAY, SO EVENING MLS (KICKOFF >= 00:00Z) HAS NO LIVE MODEL; THE CENTRA | `state_soccer.md` |
+| [soccer-quote-shard-utc] | SOCCER QUOTES SHARD BY THE UTC KICKOFF DAY, SO EVENING MLS (KICKOFF >= 00:00Z) HAS NO LIVE MODEL; THE CENTRAL- | `state_soccer.md` |
 | [live-lens-snapshot] | THE LIVE-LENS SNAPSHOT CANNOT BE DATED — it is a 4 MB KEYVALUE key, not a file, and archiving it would cost ~5 | `state_ui.md` |
 | [live-surface-tier5] | THE LIVE SURFACE — Tier 5 `[measured 08-15 02:3x–03:0xZ]` | `state_ui.md` |
 | [ask-the-syndicate] | ASK THE SYNDICATE | `state_ui.md` |
