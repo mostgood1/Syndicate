@@ -1636,3 +1636,100 @@ reads timestamped lines only. Output: `C:\tmp\w1208_headrule\parent_curves_1129.
   That is the 11-22 / 11-23 morning-reset shape in section 31's table, on `ad43edc61`.
 - **J's next chance.** At 09Z 11-30 it is 24.6 h old, and probably over 1,500 MB after the evening. Under `head_rule=any`,
   any ff during Sunday holds it.
+
+## 33. The parent's 7 AM CST step is the daily accuracy summary, run inside the parent; and today's four ffs will hold J at 3 AM (read 2026-11-29 19:26-19:39Z = 1:26-1:39 PM CST, read-only, nice 19)
+
+**Readers.** All are in `C:\tmp\w1208_headrule\`: `window_read.sh` (12:00-19:30Z), `step_13z.py` (per-minute parent RSS),
+`tag_diff.py` (line kinds new at 13:00Z), `accsum3.sh` (the summary's own lines, every rotated log) and
+`fleet_pulse.sh`. The `loaded` replay is `head_rule_replay_1130.py`, in session 644b05ff's scratchpad. Counts are of
+timestamped lines that are not `ALL_PROCESS_MEMORY` lines.
+
+**The step at 13:00Z 11-29 (7:00 AM CST):**
+- Parent 2724497 read 981-1,104 MB in every minute from 12:50 to 12:59Z. It then read:
+  - 1,623 MB at 13:00Z;
+  - 2,726 MB at 13:03Z;
+  - 2,040-2,083 MB at 13:04-13:07Z;
+  - 1,585-1,646 MB by 13:16-13:19Z.
+- Its hourly p50 has been 1,497-1,598 MB ever since (14-19Z). The first NFL kickoff was at 18Z, five hours after the step.
+- **The job is `_launch_autorun_accuracy_summary` (`scripts/run_refresh_worker.py:3626`).** The parent's own main loop
+  calls it inline (`:8831`), directly behind settlement.
+  - Its gate (`ACCURACY_SUMMARY_TARGET_HOUR_CENTRAL`, default 7) refused for the last time at 12:59:45Z.
+  - `[accuracy_summary] AUTORUN_DONE sports=8 elapsed_s=88.872 error=none` was logged at 13:04:13Z.
+  - In between, the log has `LEDGER_CHUNKS_ACCEPTED count=45 bytes=4022021316 records=818757` (13:03:25Z), 8 sports
+    scored (NBA `sample_size=378934`), and `PROJECTION_DONE bytes_in=318322228` (13:04:13Z).
+- **It runs every day.** An NBA `SPORT_SCORED` line falls at 13:02-13:07Z on all 7 days the logs still hold
+  (11-23..11-29).
+- **Today's peak also cost the board child.** `BOARD_PROCESS_RECYCLE pid=2724549 reason=post_build_headroom` fired at
+  13:03:10Z (headroom 1,742.2 MB, pair RSS 6,192.9 MB), and the child respawned at 13:03:24Z.
+
+**The parent steps up at 13Z on every day of `parent_curves_1129.txt`, and again today:**
+
+| day | parent age at 13Z | 12Z p50 | 13Z max | 14Z p50 | 12Z -> 14Z |
+|---|---|---|---|---|---|
+| 11-22 | 0.5 h | 906 | 2,611 | 1,265 | +359 |
+| 11-23 | 2.7 h | 678 | 2,367 | 1,338 | +660 |
+| 11-24 | 4.5 h | 687 | 2,386 | 982 | +295 |
+| 11-25 | 28.5 h | 1,642 | 2,927 | 1,789 | +147 |
+| 11-26 | 52.5 h | 2,027 | 2,484 | 2,098 | +71 (n 103-108 per hour, in the DNS outage) |
+| 11-27 | 19.8 h | 1,315 | 2,963 | 1,585 | +270 |
+| 11-28 | 43.8 h | 2,102 | 3,397 | 2,205 | +103 |
+| 11-29 | 4.6 h | 998 | 2,726 | 1,505 | +507 |
+
+- **At its peak the run adds 1,295-1,728 MB** to the parent's 12Z p50 (8 of 8 days; 11-22's run is before the oldest
+  log, so its line is only the RSS).
+- **What it leaves behind depends on the parent's age:**
+  - parents under 5 h old kept +295 to +660 MB (4 of 4);
+  - parents 19.8-52.5 h old kept +71 to +270 MB (4 of 4).
+  - A plausible reading, not tested: an older heap already holds freed arenas that the run reuses, and a fresh heap has
+    to grow.
+- **What this changes:**
+  - **H2 needs a third term.** Sections 13 and 32 read a quiet morning's parent at 730-890 MB, and section 31
+    attributes the rise to the slate. A morning-reset parent also gains about +300-660 MB at 7 AM CST from the summary
+    alone, before any NFL game.
+  - **J recycles before the summary, not after it.** J's window is 09-12Z (3-6 AM CST), and the summary runs at 13Z
+    (7 AM CST). So a J recycle hands the summary a fresh parent an hour later, and on the 4 young-parent days above the
+    run kept +295 to +660 MB.
+  - **A third lever, not built.** Running the summary in a child process that exits would return its residue every
+    day, and its peak would still need room while it ran. It moves the parent's memory and therefore the board's
+    cadence, so by BC-053's rule it is a betting change to classify when it is built. It would be default-off on main,
+    and loaded in a window. That is the user's call.
+
+**J at 3 AM CST 11-30: held by the checkout. PRE-REGISTERED (written before 09Z 11-30).**
+- **The fleet checkout moved 4 times today**, all ffs:
+  - `69b899bc4` at 12:24:42 PM CST (deploys.md `2026-11-29 18:24:43Z`, lane `surface-consistency-oversight`);
+  - `0963b75db`, `f7ae4c3e4` and `e0fe19f7f` at 12:50:25, 12:57:32 and 1:03:52 PM CST (deploys.md
+    `2026-11-29 18:50:41Z / 18:57:39Z / 19:03:54Z`, lane `past-date-chips-latency`).
+- **Read at 19:26:12Z:** HEAD `e0fe19f7f`; parent 2724497 alive (etimes 39,758 s, 1,641 MB); boot head `ad43edc61`.
+- **J is already past its threshold.** 51 `BOARD_PROCESS_PARENT_RECYCLE_CHECK held=outside_window` lines since 13Z
+  carry `parent_rss_mb` 1,501-1,557 MB.
+- **Prediction:** 0 `RECYCLE_EXIT reason=board_parent_rss` in 09-12Z 11-30.
+  - Each check that J's other rules clear holds with `code_on_disk_changed` (boot `ad43edc61c04`, disk `e0fe19f7f625`),
+    unless something replaces the parent first.
+  - That makes two mornings in a row that J cannot act: 11-29 because of a down/up, and 11-30 because of four ffs.
+  - Reader: `wait_j_1130.sh` (task bl15qs4qn), at 12:05Z 11-30.
+- **Under `loaded`:** the replay ran on `fa83ec8d9`'s code, with the rail-monitor exemption, using section 22's 93-file
+  proxy.
+  - 53 files changed between boot and disk, and the proxy holds on 0 of them.
+  - 9 changed `.py` files lie outside the proxy. Each would hold only if the parent had imported it lazily:
+    - `pipeline/portfolio_commit.py`;
+    - `syndicate/blueprints/ask_the_syndicate_adapter.py` and `intelligence.py`;
+    - `syndicate/features/ncaab/live_resim.py`;
+    - `syndicate/features/shared/`: `board_game_picks.py`, `game_chip_scoreboard.py`, `live_verdict.py`,
+      `portfolio_commit.py` and `venue_scope.py`.
+  - That is section 22's 11-27 shape: unknown.
+
+**The day, 12:00-19:30Z (6 AM-1:30 PM CST):**
+- 3 `MEMORY_GUARD_ABORT`, at 15:35:16, 15:45:30 and 18:11:09Z (9:35 AM, 9:45 AM and 12:11 PM CST). Headroom read
+  1,832 / 1,819 / 1,896 MB.
+- 0 `heavy_build_refused`, and 82 builds.
+- 3 board exits:
+  - 13:03:19Z, the post-build-headroom recycle above. Its line is interleaved with a `MEMORY_WATCHDOG` line.
+  - 16:20:09Z, `rc=75 reason=recycle`.
+  - 18:46:58Z, `rc=0 reason=exit` (uptime 8,803 s). That fits the board-child TERM in deploys.md `18:24:43Z`.
+- 1 Traceback in 16Z, not chased.
+- At 19:36Z the host had 2,730 MB available of 15,746 MB, with a load average of 13.4.
+- **Fixed in the evening reader:** `evening_window.py` now matches `] MEMORY_GUARD_ABORT` and
+  `[board_process] BOARD_PROCESS_EXITED`. On 02-06Z 11-29 and 12-19:30Z 11-29 its counts are identical to the old
+  version's (copy at `evening_window.before_1129.py`).
+- **Correction to section 31:** Saturday 11-28's row reads 25 builds; complete, it is 27. Section 31 was written while
+  05Z was partial.
