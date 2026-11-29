@@ -1360,6 +1360,20 @@ class _BoardExclusion:
     in_play_left_out: int = 0
 
 
+def _live_buyer_fields(row: Mapping[str, Any], board_date: str) -> dict[str, Any]:
+    """`pick_id` + `live_verdict` for one board row (`live_verdict.tag_for`). Empty on any failure: a headline is
+    never worth breaking over a display tag."""
+    try:
+        from syndicate.features.shared import live_verdict
+        from syndicate.features.shared.layer2_ledger import pick_id
+
+        pid = pick_id(row)
+        tag = live_verdict.tag_for(pid, live_verdict.read_live_verdict(board_date), suggested=row.get("suggested") is True)
+        return {"pick_id": pid, **({"live_verdict": tag} if tag is not None else {})}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def _board_top_opportunities(
     context: dict[str, Any],
     result: Any,
@@ -1411,8 +1425,9 @@ def _board_top_opportunities(
         str(_result_value(result, "selected_date", "") or "").strip()
         or str(context.get("selected_date") or "").strip()
     )
+    board_date = selected_date or central_today_iso()
     try:
-        payload = read_layer2_shortlist(selected_date or central_today_iso())
+        payload = read_layer2_shortlist(board_date)
     except Exception:
         # A headline is worth degrading, not worth 500ing an answer over.
         return None, _BoardExclusion()
@@ -1498,6 +1513,9 @@ def _board_top_opportunities(
                 # a reader can match the headline to the board line for line.
                 "suggested": True,
                 "board_rank": rank,
+                # #861 step 3b: the board's own pick id and the LIVE BUYER's verdict on it (bought / buying /
+                # passed and why), from the buyer's own build -- the same chip the board shows.
+                **_live_buyer_fields(row, board_date),
                 # Was hardcoded `None`, so every briefing row arrived with an
                 # empty prose slot and the panel rendered a bare name over a
                 # raw market key. Layer2 rows have no `detail` field for

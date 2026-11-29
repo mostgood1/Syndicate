@@ -246,6 +246,7 @@ def test_the_stage_a_plan_is_no_longer_fetched():
 def test_main_reads_an_unreadable_fleet_as_incomplete(monkeypatch):
     monkeypatch.setattr(scc, "fetch_all", lambda *a, **k: ({}, {}))
     monkeypatch.setattr(scc, "read_fleet_plans", lambda day: ({}, "reader rc 1"))
+    monkeypatch.setattr(scc, "read_fleet_verdict", lambda day: ({"doc": None}, None))
     import _base_url  # scripts/ is on sys.path once the module is loaded
 
     monkeypatch.setattr(_base_url, "admin_token", lambda *a, **k: "t")
@@ -275,3 +276,52 @@ def test_run_checks_on_an_empty_reading_is_all_ok_with_n_zero():
     # nothing to compare is not a disagreement; main() separately exits 2 on fetch errors
     checks = scc.run_checks({})
     assert checks and all(c["verdict"] == "OK" and c["n"] == 0 for c in checks)
+
+
+# --- live_tag_follows_verdict (#861 step 3b) -------------------------------------------------------------------------
+
+
+def _verdict(lines, generated_at="2026-11-28T23:40:00Z"):
+    from syndicate.features.shared import live_verdict
+
+    return {"doc": {"schema": live_verdict.SCHEMA, "generated_at": generated_at, "venue_order": ["kalshi"],
+                    "lines": lines}}
+
+
+_BOUGHT = {"state": "bought", "venues": {"kalshi": {"state": "bought"}}}
+
+
+def _served(label, state, generated_at="2026-11-28T23:40:00Z"):
+    return {"label": label, "state": state, "generated_at": generated_at}
+
+
+def test_live_tag_matches_and_differs_and_missing():
+    verdict = _verdict({"l2_a": _BOUGHT, "l2_b": _BOUGHT, "l2_c": _BOUGHT})
+    got = {
+        "ask_all": {"structured_response": {"top_opportunities": [
+            {"pick_id": "l2_a", "suggested": True, "live_verdict": _served("Live buyer: bought", "bought")},
+            {"pick_id": "l2_b", "suggested": True, "live_verdict": _served("Live buyer: passed", "not_bought")},
+            {"pick_id": "l2_c", "suggested": True},
+        ]}},
+    }
+    out = scc.check_live_tag_follows_verdict(verdict, got)
+    assert out["surfaces"]["ask_all"] == {"n": 3, "match": 1, "differs": 1, "missing": 1}
+    assert out["bad"] == 2
+
+
+def test_live_tag_from_an_older_document_is_reported_not_counted():
+    verdict = _verdict({"l2_a": _BOUGHT})
+    got = {"nhl_cards": {"games": [{"board_picks": [
+        {"pick_id": "l2_a", "suggested": True,
+         "live_verdict": _served("Live buyer: buying", "buying", generated_at="2026-11-28T23:20:00Z")}]}]}}
+    out = scc.check_live_tag_follows_verdict(verdict, got)
+    assert out["surfaces"]["nhl_cards"] == {"n": 1, "doc_rewritten": 1}
+    assert out["bad"] == 0
+
+
+def test_live_tag_non_picks_without_a_tag_are_not_counted_and_no_document_counts_nothing():
+    verdict = _verdict({})
+    got = {"ask_all": {"structured_response": {"top_opportunities": [{"pick_id": "l2_x", "suggested": False}]}}}
+    assert scc.check_live_tag_follows_verdict(verdict, got)["n"] == 0
+    none = scc.check_live_tag_follows_verdict({"doc": None}, got)
+    assert none["no_document"] is True and none["bad"] == 0

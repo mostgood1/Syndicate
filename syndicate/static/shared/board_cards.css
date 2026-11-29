@@ -590,6 +590,11 @@ body.syndicate-body .cards-shell {
 .board-badge--starting-soon { background: rgba(255, 149, 0, 0.16); color: #ffe0b3; border-color: rgba(255, 149, 0, 0.42); }
 .board-badge--tab { margin-left: 6px; padding: 1px 6px; vertical-align: middle; }
 .board-badge--confidence { background: rgba(46, 204, 113, 0.16); color: #d6ffe4; border-color: rgba(46, 204, 113, 0.38); }
+/* #861 step 3b: the live buyer's verdict (`live_verdict`). Bought/buying read as action; passed/pending stay quiet. */
+.board-badge--buyer { text-transform: none; letter-spacing: 0.02em; cursor: help; }
+.board-badge--buyer-bought, .board-badge--buyer-ordered { background: rgba(46, 204, 113, 0.22); color: #d6ffe4; border-color: rgba(46, 204, 113, 0.55); }
+.board-badge--buyer-buying { background: rgba(250, 204, 21, 0.16); color: #fff3c4; border-color: rgba(250, 204, 21, 0.45); }
+.board-badge--buyer-not_bought, .board-badge--buyer-pending { background: transparent; color: var(--cards-text-soft); border-style: dashed; }
 /* Layer 1 market-board additions: join_status badges (matched/no
    coverage/needs resim), distinct from the Layer 2 live/pregame/
    confidence badges above but sharing the same .board-badge base. */
@@ -2042,6 +2047,10 @@ table.board-blotter tbody tr:last-child td {
   font-variant-numeric: tabular-nums;
 }
 
+/* #861 step 3b: the live buyer's chip in Ask, beside the "model unvalidated" flag. */
+.ask-bar__answer-pick-buyer { text-transform: none; cursor: help; }
+.ask-bar__answer-pick-buyer--bought, .ask-bar__answer-pick-buyer--ordered { color: #d6ffe4; border-color: rgba(46, 204, 113, 0.55); }
+.ask-bar__answer-pick-buyer--buying { color: #fff3c4; border-color: rgba(250, 204, 21, 0.45); }
 .ask-bar__answer-pick-flag {
   align-self: flex-start;
   margin-top: 3px;

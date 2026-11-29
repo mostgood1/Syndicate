@@ -286,7 +286,18 @@ window.SyndicateAskBar = (function () {
         ${numbers ? `<span class="ask-bar__answer-pick-numbers">${escapeHtml(numbers)}</span>` : ""}
         ${why ? `<div class="ask-bar__answer-pick-detail">${escapeHtml(why)}</div>` : ""}
         ${unvalidated ? `<span class="ask-bar__answer-pick-flag">model unvalidated</span>` : ""}
+        ${buyerChip(row)}
       </div>`;
+  }
+
+  // #861 step 3b: the LIVE BUYER's verdict on this pick (bought / buying / passed), the same chip the board shows.
+  // The reason per venue is the title and the line under it.
+  function buyerChip(row) {
+    const tag = row && row.live_verdict;
+    if (!tag || !tag.label) return "";
+    const state = String(tag.state || "").replace(/[^a-z_]/g, "");
+    return `<span class="ask-bar__answer-pick-flag ask-bar__answer-pick-buyer ask-bar__answer-pick-buyer--${state}" title="${escapeHtml(tag.detail || "")}">${escapeHtml(tag.label)}</span>`
+      + (tag.detail ? `<div class="ask-bar__answer-pick-detail">${escapeHtml(tag.detail)}</div>` : "");
   }
 
   // Which evidence sections the reader opened or closed, by entry and section.

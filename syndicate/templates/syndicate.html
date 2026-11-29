@@ -546,6 +546,7 @@
                 <span class="chip">Model ${esc(toPercent(item.model_probability))}</span>
                 <span class="chip">Market ${esc(toPercent(item.market_probability))}</span>
                 <span class="chip">EV ${esc(safeText(item.EV))}</span>
+                ${item.live_verdict && item.live_verdict.label ? `<span class="chip" title="${esc(item.live_verdict.detail || "")}">${esc(item.live_verdict.label)}</span>` : ""}
               </div>
             </div>
           `).join("") : '<div class="empty-hint">No opportunities were returned.</div>'}

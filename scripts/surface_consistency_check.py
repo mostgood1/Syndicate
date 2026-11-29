@@ -441,6 +441,75 @@ def check_live_plan_follows_board(fleet: dict, live: dict, l2: dict) -> dict:
     }
 
 
+def _tagged_items(payload: Any, out: list | None = None) -> list[dict]:
+    """Every dict in a served payload that carries the board's `pick_id`: the surface's pick, with or without a tag."""
+    out = [] if out is None else out
+    if isinstance(payload, dict):
+        if payload.get("pick_id") and ("live_verdict" in payload or "suggested" in payload):
+            out.append(payload)
+        for value in payload.values():
+            if isinstance(value, (dict, list)):
+                _tagged_items(value, out)
+    elif isinstance(payload, list):
+        for value in payload:
+            if isinstance(value, (dict, list)):
+                _tagged_items(value, out)
+    return out
+
+
+LIVE_TAG_SURFACES = ("ask_all", "ask_nba", "nhl_cards") + tuple(f"cheat_{s}" for s in CHEAT_SPORTS)
+
+
+def check_live_tag_follows_verdict(verdict: dict, got: dict) -> dict:
+    """Every surface's live-buyer tag is the verdict document's, pick for pick (#861 step 3b).
+
+    The expected tag is `live_verdict.tag_for` on the document read fleet-side, with the surface item's own
+    `suggested`. Bad: a tag whose state or label differs, or a pick the document judges with no tag on the surface.
+    A tag from another document version (`generated_at` differs: the build rewrote it between the two reads, or
+    web's 60 s cache still held the old one) is `doc_rewritten`, reported and not counted. With no document the
+    check counts nothing: a surface then shows no tag, which is the designed degraded state.
+    """
+    from syndicate.features.shared import live_verdict
+
+    doc = (verdict or {}).get("doc")
+    result: dict[str, Any] = {"check": "live_tag_follows_verdict", "n": 0, "bad": 0, "limit": 0,
+                              "doc_generated_at": (doc or {}).get("generated_at"), "surfaces": {}, "examples": []}
+    if not isinstance(doc, dict):
+        result["no_document"] = True
+        return result
+    for surface in LIVE_TAG_SURFACES:
+        stats = Counter()
+        for item in _tagged_items(got.get(surface) or {}):
+            expected = live_verdict.tag_for(item.get("pick_id"), doc, suggested=item.get("suggested") is True)
+            served = item.get("live_verdict") if isinstance(item.get("live_verdict"), dict) else None
+            if expected is None and served is None:
+                continue
+            stats["n"] += 1
+            if served is not None and served.get("generated_at") != doc.get("generated_at"):
+                stats["doc_rewritten"] += 1
+                continue
+            if served is None:
+                stats["missing"] += 1
+                why = "missing"
+            elif expected is None:
+                stats["unexpected"] += 1
+                why = "unexpected"
+            elif (served.get("state"), served.get("label")) != (expected.get("state"), expected.get("label")):
+                stats["differs"] += 1
+                why = "differs"
+            else:
+                stats["match"] += 1
+                continue
+            if len(result["examples"]) < 5:
+                result["examples"].append({"surface": surface, "why": why, "pick_id": item.get("pick_id"),
+                                           "served": (served or {}).get("label"), "expected": (expected or {}).get("label")})
+        if stats:
+            result["surfaces"][surface] = dict(stats)
+            result["n"] += stats["n"]
+            result["bad"] += stats["missing"] + stats["unexpected"] + stats["differs"]
+    return result
+
+
 def check_venue_price_hidden(live: dict, l2: dict) -> dict:
     n = 0
     bad = []
@@ -549,6 +618,33 @@ def read_fleet_plans(day: str) -> tuple[dict[str, Any], str | None]:
         return fleet_alignment(Path(tmp).resolve(), day)
 
 
+def read_fleet_verdict(day: str) -> tuple[dict[str, Any], str | None]:
+    """The day's live verdict document, read fleet-side (`live_verdict_fleet_reader.py` under refresh-worker's
+    interpreter at nice 19, the portfolio monitor's own runner). Web serves it only as tags on each surface."""
+    import subprocess
+    import tempfile
+
+    from portfolio_monitor_probe import ALIGN_SH, to_wsl_path
+
+    reader = Path(__file__).resolve().parent / "live_verdict_fleet_reader.py"
+    with tempfile.TemporaryDirectory(prefix="scc_verdict_") as tmp:
+        sh = Path(tmp).resolve() / "verdict.sh"
+        sh.write_bytes(ALIGN_SH.encode())  # LF only: bash rejects CRLF
+        try:
+            r = subprocess.run(["wsl", "--", "bash", to_wsl_path(sh), to_wsl_path(reader), day],
+                               capture_output=True, timeout=180)
+        except Exception as exc:  # noqa: BLE001
+            return {}, f"{type(exc).__name__}: {exc}"
+    text = r.stdout.decode("utf-8", "replace").strip()
+    try:
+        doc = json.loads(text) if text else {}
+    except ValueError:
+        return {}, f"verdict reader output not JSON (rc {r.returncode}): {r.stderr.decode('utf-8', 'replace')[-200:]}"
+    if doc.get("error") or r.returncode:
+        return {}, str(doc.get("error") or f"verdict reader rc {r.returncode}")
+    return doc, None
+
+
 def run_checks(got: dict[str, Any]) -> list[dict]:
     l2 = layer2_records(got.get("l2") or {})
     cheat: dict[tuple, dict] = {}
@@ -562,6 +658,7 @@ def run_checks(got: dict[str, Any]) -> list[dict]:
         check_ask_headline(got.get("ask_nba") or {}, asked_sport="nba"),
         check_sim_attribution(got.get("ask_nba") or {}, l2),
         check_live_plan_follows_board(got.get("fleet") or {}, got.get("live") or {}, l2),
+        check_live_tag_follows_verdict(got.get("verdict") or {}, got),
         check_venue_price_hidden(got.get("live") or {}, l2),
         check_sport_card_bias(got.get("nhl_cards") or {}, got.get("l1_nhl") or {}),
     ]
@@ -597,6 +694,11 @@ def main(argv: list[str] | None = None) -> int:
         errors["fleet"] = fleet_err  # the live-plan check cannot be judged: the reading is incomplete, not a pass
     else:
         got["fleet"] = fleet
+    verdict, verdict_err = read_fleet_verdict(day)
+    if verdict_err:
+        errors["verdict"] = verdict_err  # the live-tag check cannot be judged: incomplete, not a pass
+    else:
+        got["verdict"] = verdict
     finished = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     checks = run_checks(got)
     reading = {"date": day, "base_url": args.base_url, "read_from": started, "read_to": finished, "fetch_errors": errors, "checks": checks}

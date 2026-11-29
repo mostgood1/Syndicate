@@ -1462,6 +1462,23 @@ def _regate_board_rows(payload: dict[str, object]) -> None:
         return
 
 
+def _stamp_live_buyer(response_payload: dict[str, object]) -> dict[str, object]:
+    """The live buyer's verdict on every pick card (`live_verdict.stamp_board_payload`, #861 step 3b).
+
+    One cached read per shortlist date the board covers (60 s per process); copy-on-write, so the cached board
+    response is never mutated. Display only: a failure serves the board without the tag.
+    """
+    try:
+        from syndicate.features.shared.timezone import central_today_iso
+        from syndicate.features.shared import live_verdict
+
+        dates = [str(d) for d in (response_payload.get("dates_covered") or []) if d] or [central_today_iso()]
+        return live_verdict.stamp_board_payload(response_payload, dates)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[live_verdict] BOARD_STAMP_FAILED error={type(exc).__name__}: {str(exc)[:160]}", flush=True)
+        return response_payload
+
+
 def _hydrate_board_response_payload(response_payload: dict[str, object] | None) -> dict[str, object]:
     current = dict(response_payload or {})
     nested = current.get("response") if isinstance(current.get("response"), dict) else {}
@@ -2931,6 +2948,9 @@ def intelligence_query_api():
             response_payload = None
         if isinstance(response_payload, dict):
             response_payload = _hydrate_board_response_payload(response_payload)
+            # #861 step 3b: the LIVE BUYER's verdict on each pick card (bought / buying / passed and why).
+            response_payload = _stamp_live_buyer(response_payload)
+            _stage("live_buyer")
             response_payload.setdefault("ok", True)
             # `#632`. THE MIRROR BELOW IS SERIALISED AND IT IS DEAD WEIGHT.
             # Measured on the live endpoint 2026-09-04: `response.response` was **36.42 MB of

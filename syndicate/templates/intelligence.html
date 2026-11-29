@@ -2302,6 +2302,16 @@
     return `<div class="board-card__freshness">${parts.join(" &middot; ")}</div>`;
   }
 
+  // #861 step 3b: THE LIVE BUYER'S VERDICT on this pick, from its own build (`live_verdict`): bought / buying at a venue
+  // price / passed and why. The board's "Suggested" is the board's judgement; this is what the money did. The detail is
+  // the title, so a hover reads the reason per venue.
+  function liveBuyerChip(item) {
+    const tag = item && item.live_verdict;
+    if (!tag || !tag.label) return "";
+    const state = String(tag.state || "").replace(/[^a-z_]/g, "");
+    return `<span class="board-badge board-badge--buyer board-badge--buyer-${state}" title="${escapeHtml(tag.detail || "")}">${escapeHtml(tag.label)}</span>`;
+  }
+
   function renderCard(item, index) {
     const edge = edgeValue(item);
     const tier = edgeTier(edge);
@@ -2318,6 +2328,7 @@
     if (itemState === "pregame") badges.push('<span class="board-badge board-badge--pregame">Pregame</span>');
     if (isSteamCandidate(item)) badges.push('<span class="board-badge board-badge--steam" title="Steam move: a sharp, fast line/price move detected by the odds tracker">⚡ Steam</span>');
     if (item.suggested === true) badges.push('<span class="board-badge board-badge--suggested" title="Suggested: market EV of +2% or more (net of venue fee) against a two-sided fair, on a fresh quote">✓ Suggested</span>');
+    if (liveBuyerChip(item)) badges.push(liveBuyerChip(item));
     if (confidence !== null && confidence >= 0.7) badges.push('<span class="board-badge board-badge--confidence">High confidence</span>');
     const sport = rowSportLabel(item);
     // THE ATTRIBUTE IS NOT THE LABEL, AND IT MUST NOT BECOME ONE.
@@ -5330,7 +5341,8 @@
               const rowAttrs = `data-pick-id="${escapeHtml(pickKey(item))}" data-syndicate-name="${escapeHtml(title)}" data-syndicate-sport="${escapeHtml(sport)}" data-syndicate-market="${escapeHtml(item.market || item.market_label || "")}" data-syndicate-selection="${escapeHtml(item.selection || item.pick || "")}" data-syndicate-prediction-id="${escapeHtml(item.prediction_id || "")}" data-syndicate-recommendation-id="${escapeHtml(item.recommendation_id || "")}" data-syndicate-odds="${escapeHtml(oddsText)}" data-syndicate-prop-line="${escapeHtml(propText)}" data-syndicate-event-id="${escapeHtml(String(item.event_id || item.game_id || ""))}" data-syndicate-game-date="${escapeHtml(item.context_label || "")}" data-syndicate-matchup="${escapeHtml(matchup || "")}" ${askIdentityAttrs(item)}`;
               const headshot = playerHeadshot(item);
               const steamBadge = (isSteamCandidate(item) ? '<span class="board-badge board-badge--steam" title="Steam move: a sharp, fast line/price move detected by the odds tracker">⚡ Steam</span>' : "")
-                + (item.suggested === true ? '<span class="board-badge board-badge--suggested" title="Suggested: market EV of +2% or more (net of venue fee) against a two-sided fair, on a fresh quote">✓ Suggested</span>' : "");
+                + (item.suggested === true ? '<span class="board-badge board-badge--suggested" title="Suggested: market EV of +2% or more (net of venue fee) against a two-sided fair, on a fresh quote">✓ Suggested</span>' : "")
+                + liveBuyerChip(item);
               // OUR OWN SIM RATES THIS ROW WORSE THAN ITS PRICE IMPLIES.
               //
               // 32 of 108 served rows carried a negative `model_edge_pct` on

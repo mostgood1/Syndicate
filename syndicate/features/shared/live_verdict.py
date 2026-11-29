@@ -458,6 +458,87 @@ def _central_clock(stamp: Any) -> str | None:
         return None
 
 
+_BOARD_LIST_KEYS = ("recommendations", "top_opportunities", "ranked_all")
+
+
+def stamp_board_payload(payload: dict[str, Any], dates: Sequence[str | None],
+                        reader: Callable[[Path], Any] | None = None) -> dict[str, Any]:
+    """The /intelligence board response with `live_verdict` on every pick card. Returns a NEW top-level dict.
+
+    COPY ON WRITE, because the board response is a cached object other requests serialise concurrently: adding a
+    key to a shared card while `json.dumps` walks it raises "dictionary changed size during iteration". So every
+    list and nested dict this touches is replaced by a shallow copy, and only the cards that get a tag are copied.
+    Cards without a tag (non-picks the buyer never saw) are passed through as the same objects.
+    """
+    docs = [d for d in (read_live_verdict(day, reader=reader) for day in dict.fromkeys(
+        str(x or "").strip()[:10] for x in dates if x)) if d is not None]
+    if not docs:
+        return payload
+    known: set[str] = set()
+    for doc in docs:
+        known.update((doc.get("lines") or {}).keys())
+    tags: dict[str, dict[str, Any] | None] = {}
+
+    def _tag(item: Mapping[str, Any]) -> dict[str, Any] | None:
+        pid = str(item.get("pick_id") or "")
+        if not pid or (pid not in known and item.get("suggested") is not True):
+            return None
+        key = f"{pid}|{item.get('suggested') is True}"
+        if key not in tags:
+            holder = next((d for d in docs if pid in (d.get("lines") or {})), docs[0])
+            tags[key] = tag_for(pid, holder, suggested=item.get("suggested") is True)
+        return tags[key]
+
+    def _stamp_list(items: Any) -> Any:
+        if not isinstance(items, list):
+            return items
+        out = []
+        for item in items:
+            tag = _tag(item) if isinstance(item, Mapping) else None
+            out.append({**item, "live_verdict": tag} if tag is not None else item)
+        return out
+
+    def _stamp_container(container: Any) -> Any:
+        if not isinstance(container, Mapping):
+            return container
+        copy = dict(container)
+        for key in _BOARD_LIST_KEYS:
+            if key in copy:
+                copy[key] = _stamp_list(copy[key])
+        contract = copy.get("board_contract")
+        if isinstance(contract, Mapping) and isinstance(contract.get("cards"), list):
+            copy["board_contract"] = {**contract, "cards": _stamp_list(contract["cards"])}
+        return copy
+
+    out = _stamp_container(payload)
+    for nested in ("response", "analysis"):
+        if isinstance(out.get(nested), Mapping):
+            out[nested] = _stamp_container(out[nested])
+    return out
+
+
+def tag_for_dates(pick_id: str | None, dates: Sequence[str | None], *, suggested: bool | None = None,
+                  reader: Callable[[Path], Any] | None = None) -> dict[str, Any] | None:
+    """`tag_for` over several shortlist dates (a surface that spans dates, or does not know which shortlist a pick
+    came from): the first date whose document holds the pick; else `pending` against the first readable document,
+    when the caller says the pick is Suggested."""
+    first: dict[str, Any] | None = None
+    seen: set[str] = set()
+    for day in dates:
+        key = str(day or "").strip()[:10]
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        doc = read_live_verdict(key, reader=reader)
+        if doc is None:
+            continue
+        if first is None:
+            first = doc
+        if str(pick_id or "") in (doc.get("lines") or {}):
+            return tag_for(pick_id, doc, suggested=suggested)
+    return tag_for(pick_id, first, suggested=suggested) if first is not None else None
+
+
 def tag_for(pick_id: str | None, doc: Mapping[str, Any] | None, *, suggested: bool | None = None) -> dict[str, Any] | None:
     """The chip a surface shows for one pick, or None (no document, or a non-pick the buyer never saw).
 
@@ -470,9 +551,9 @@ def tag_for(pick_id: str | None, doc: Mapping[str, Any] | None, *, suggested: bo
     entry = (doc.get("lines") or {}).get(str(pick_id))
     if not isinstance(entry, Mapping):
         if suggested:
-            return {"state": STATE_PENDING, "label": "Live: not judged yet",
+            return {"state": STATE_PENDING, "label": "Live buyer: not judged yet",
                     "detail": "Picked after the live buyer's last build" + (f" ({as_of})" if as_of else ""),
-                    "venues": {}, "as_of": as_of}
+                    "venues": {}, "as_of": as_of, "generated_at": doc.get("generated_at")}
         return None
     venues: dict[str, dict[str, str]] = {}
     parts: list[str] = []
@@ -498,7 +579,10 @@ def tag_for(pick_id: str | None, doc: Mapping[str, Any] | None, *, suggested: bo
         venues[venue] = {"state": state, "text": text}
         parts.append(text)
     state = str(entry.get("state") or STATE_NOT_BOUGHT)
-    label = {STATE_BOUGHT: "Live: bought", STATE_ORDERED: "Live: order resting",
-             STATE_BUYING: "Live: buying"}.get(state, "Live: not bought")
+    # "Live buyer", not "Live": the board's own "Live" badge means IN-PLAY.
+    label = {STATE_BOUGHT: "Live buyer: bought", STATE_ORDERED: "Live buyer: order resting",
+             STATE_BUYING: "Live buyer: buying"}.get(state, "Live buyer: passed")
     detail = "; ".join(parts) + (f" (as of {as_of})" if as_of else "")
-    return {"state": state, "label": label, "detail": detail, "venues": venues, "as_of": as_of}
+    # `generated_at`: which document this tag came from, so a check can tell a stale tag from a wrong one.
+    return {"state": state, "label": label, "detail": detail, "venues": venues, "as_of": as_of,
+            "generated_at": doc.get("generated_at")}

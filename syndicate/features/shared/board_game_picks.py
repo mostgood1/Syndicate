@@ -154,6 +154,10 @@ class BoardLine:
     score: float | None  # the board's own shortlist score (`score.score`), the number it ranks on
     model_prob: float | None  # the card's Win% (`layer2_row_context.board_model_probability`)
     books_quoting: int | None
+    # #861 step 3b: the board's own `layer2_ledger.pick_id` and the shortlist date it came from -- the join to the
+    # live buyer's verdict (`live_verdict`), which is keyed the same way and written per shortlist date.
+    pick_id: str = ""
+    board_date: str = ""
 
     @property
     def game_key(self) -> str:
@@ -255,6 +259,9 @@ class BoardLine:
             "model_prob": self.model_prob,
             "books_quoting": self.books_quoting,
             "verdict": verdict_text(self),
+            "pick_id": self.pick_id or None,
+            # The LIVE BUYER's verdict (#861 step 3b): bought / buying / passed and why, or None.
+            "live_verdict": live_tag(self),
         }
 
 
@@ -280,7 +287,7 @@ def _model_number(row: Mapping[str, Any]) -> float | None:
     return float(p) if isinstance(p, (int, float)) and not isinstance(p, bool) else None
 
 
-def compact_row(row: Mapping[str, Any], rank: int) -> BoardLine | None:
+def compact_row(row: Mapping[str, Any], rank: int, board_date: str = "") -> BoardLine | None:
     """A board row as a BoardLine; None for a row a page cannot place (no sport, teams or side)."""
     sport = str(row.get("sport") or "").strip().lower()
     away = str(row.get("away_team") or "").strip()
@@ -320,7 +327,31 @@ def compact_row(row: Mapping[str, Any], rank: int) -> BoardLine | None:
         score=_num(score.get("score")),
         model_prob=_model_number(row),
         books_quoting=int(books) if isinstance(books, int) and not isinstance(books, bool) else None,
+        pick_id=_row_pick_id(row),
+        board_date=str(board_date or ""),
     )
+
+
+def _row_pick_id(row: Mapping[str, Any]) -> str:
+    try:
+        from syndicate.features.shared.layer2_ledger import pick_id
+
+        return pick_id(row)
+    except Exception:  # noqa: BLE001 -- an unkeyable row simply carries no live tag
+        return ""
+
+
+def live_tag(line: "BoardLine | None") -> dict[str, Any] | None:
+    """The live buyer's chip for one board line (`live_verdict.tag_for`), or None. Never raises into a page."""
+    if line is None or not line.pick_id or not line.board_date:
+        return None
+    try:
+        from syndicate.features.shared import live_verdict
+
+        return live_verdict.tag_for(line.pick_id, live_verdict.read_live_verdict(line.board_date),
+                                    suggested=line.suggested)
+    except Exception:  # noqa: BLE001
+        return None
 
 
 @dataclass(frozen=True)
@@ -341,7 +372,7 @@ def _snapshot_from_payload(shortlist_date: str, payload: Mapping[str, Any] | Non
     for rank, row in enumerate(rows, start=1):
         if not isinstance(row, Mapping) or not _is_pregame(row):
             continue
-        line = compact_row(row, rank)
+        line = compact_row(row, rank, board_date=shortlist_date)
         if line is not None:
             lines.append(line)
     return _Snapshot(
@@ -617,7 +648,11 @@ def board_tile(view: SportBoardView, away: Any, home: Any) -> dict[str, str]:
     if picks:
         top = picks[0]
         more = f" | +{len(picks) - 1} more" if len(picks) > 1 else ""
-        return {"label": "Board pick", "title": top.side_label, "sub": f"{top.ev_label} at {top.price_text}{more}"}
+        # The live buyer's verdict on the top pick, on the tile every sport's card already renders (#861 step 3b).
+        tag = live_tag(top)
+        live = f" | {tag['label']}" if tag else ""
+        return {"label": "Board pick", "title": top.side_label,
+                "sub": f"{top.ev_label} at {top.price_text}{more}{live}"}
     if lines:
         return {"label": "Board pick", "title": "No board pick",
                 "sub": f"The board suggests no bet on this game ({len(lines)} pregame lines judged)"}
@@ -764,6 +799,9 @@ def board_pick_cards(board: SportBoardView, *, limit: int = 12) -> list[dict[str
     for pick in board.picks[: max(0, int(limit))]:
         meta = f"{pick.away} at {pick.home}"
         kick = kickoff_text(pick.commence_time) if many_days else ""
+        tag = live_tag(pick)
+        live_metric = [{"label": "Live buyer", "value": tag["label"].split(": ", 1)[-1].capitalize()}] if tag else []
+        live_items = [f"Live buyer: {tag['detail']}"] if tag else []
         cards.append(
             {
                 "title": pick.side_label,
@@ -776,10 +814,13 @@ def board_pick_cards(board: SportBoardView, *, limit: int = 12) -> list[dict[str
                     {"label": "Fair", "value": _pct_text(pick.fair)},
                     {"label": "Board win%", "value": _pct_text(pick.model_prob)},
                     {"label": "Books", "value": "-" if pick.books_quoting is None else str(pick.books_quoting)},
+                    *live_metric,
                 ],
                 "summary": f"The board suggests this bet: {pick.ev_label} at {pick.price_text}, against its fair price.",
+                "live_verdict": tag,
                 "list_items": [
                     verdict_text(pick),
+                    *live_items,
                     f"Market: {pick.market_label}",
                     "Source type: Layer 2 board" + (f" (built {built})" if built else ""),
                 ],

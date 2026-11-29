@@ -317,15 +317,15 @@ def test_tag_bought_buying_not_bought_pending_and_none():
                                                                "reason": "some_new_gate_name"}}},
     })
     bought = live_verdict.tag_for("b", doc)
-    assert bought["label"] == "Live: bought"
+    assert bought["label"] == "Live buyer: bought"
     assert bought["detail"].startswith("bought at Kalshi; Polymarket doesn't list it")
     assert bought["as_of"] == "6:40 PM CT"
     buying = live_verdict.tag_for("y", doc)
-    assert buying["label"] == "Live: buying"
+    assert buying["label"] == "Live buyer: buying"
     assert "buying at Kalshi +140, +3.1% net" in buying["detail"]
     assert "Polymarket: below the EV floor after its fee" in buying["detail"]
     nope = live_verdict.tag_for("n", doc)
-    assert nope["label"] == "Live: not bought"
+    assert nope["label"] == "Live buyer: passed"
     assert "Kalshi's own feed doesn't price it" in nope["detail"]
     # An unknown reason name falls back to its STAGE's words, never to nothing.
     assert "Polymarket: its live cell is paused" in nope["detail"]
@@ -353,3 +353,135 @@ def test_read_live_verdict_is_cached_and_checks_the_schema(tmp_path):
         raise OSError("store down")
 
     assert live_verdict.read_live_verdict(_DATE, reader=broken) is None
+
+
+# --------------------------------------------------------------------------------------------------------------
+# The surfaces: per-sport tiles and rank cards, the /intelligence board, Ask's headline
+# --------------------------------------------------------------------------------------------------------------
+
+_DAY = "2026-11-25"
+
+
+def _nhl_row(**kw):
+    base = {
+        "sport": "nhl", "kind": "game", "market": "totals", "side": "under", "line": 6.5, "segment": "full",
+        "away_team": "Winnipeg Jets", "home_team": "Boston Bruins", "commence_time": "2026-11-26T00:00:00Z",
+        "game_state": "pregame", "is_live": False, "ev_pct": 3.2,
+        "score_v2": {"ev_net_pct": 3.2, "fee_per_contract": 0.0}, "score": {"score": 1.0},
+        "suggested": True, "suggested_reasons": [],
+        "quote": {"bookmaker": "fanduel", "price": -105, "fair_probability": 0.53, "books_quoting": 9},
+    }
+    base.update(kw)
+    return base
+
+
+def _doc_for(rows_and_states, day=_DAY):
+    lines = {}
+    for row, state, venue_entry in rows_and_states:
+        lines[pick_id(row)] = {"state": state, "suggested": row.get("suggested") is True,
+                               "venues": {"kalshi": venue_entry}}
+    return {"schema": live_verdict.SCHEMA, "selected_date": day, "generated_at": "2026-11-25T23:40:00Z",
+            "venue_order": ["kalshi"], "lines": lines}
+
+
+@pytest.fixture
+def board_picks(monkeypatch):
+    from syndicate.features.shared import board_game_picks as bgp
+
+    bgp.clear_cache()
+    yield bgp
+    bgp.clear_cache()
+
+
+def test_tiles_and_rank_cards_carry_the_buyers_verdict(monkeypatch, board_picks):
+    bgp = board_picks
+    row = _nhl_row()
+    doc = _doc_for([(row, "not_bought", {"state": "not_bought", "stage": "scope", "reason": "venue_not_quoting"})])
+    seen = []
+    monkeypatch.setattr(live_verdict, "read_live_verdict", lambda day, reader=None: seen.append(day) or doc)
+    view = bgp.sport_view("nhl", _DAY, reader=lambda d: {"rows": [row], "written_at": "x"} if d == _DAY else None)
+    pick = view.picks[0]
+    assert pick.pick_id == pick_id(row) and pick.board_date == _DAY
+    payload = pick.as_dict()
+    assert payload["pick_id"] == pick_id(row)
+    assert payload["live_verdict"]["label"] == "Live buyer: passed"
+    tile = bgp.board_tile(view, "Winnipeg Jets", "Boston Bruins")
+    assert tile["sub"].endswith("| Live buyer: passed")
+    card = bgp.board_pick_cards(view)[0]
+    assert {"label": "Live buyer", "value": "Passed"} in card["metrics"]
+    assert "Live buyer: Kalshi doesn't list it" in " ".join(card["list_items"])
+    assert set(seen) == {_DAY}
+
+
+def test_tiles_without_a_verdict_document_are_unchanged(monkeypatch, board_picks):
+    bgp = board_picks
+    row = _nhl_row()
+    monkeypatch.setattr(live_verdict, "read_live_verdict", lambda day, reader=None: None)
+    view = bgp.sport_view("nhl", _DAY, reader=lambda d: {"rows": [row], "written_at": "x"} if d == _DAY else None)
+    assert view.picks[0].as_dict()["live_verdict"] is None
+    assert "Live buyer" not in bgp.board_tile(view, "Winnipeg Jets", "Boston Bruins")["sub"]
+    assert all(m["label"] != "Live buyer" for m in bgp.board_pick_cards(view)[0]["metrics"])
+
+
+def test_the_board_stamp_tags_pick_cards_and_never_mutates_the_cached_response():
+    pick = {**_nhl_row(), "pick_id": pick_id(_nhl_row())}
+    other = {**_nhl_row(side="over", suggested=False)}
+    other["pick_id"] = pick_id(other)
+    fresh = {**_nhl_row(market="spreads", line=1.5)}
+    fresh["pick_id"] = pick_id(fresh)
+    doc = _doc_for([(pick, "buying", {"state": "buying", "price": 120, "ev_net_pct": 2.5})])
+    cached = {"recommendations": [pick, other, fresh], "top_opportunities": [pick],
+              "board_contract": {"schema": "x", "cards": [pick, other]},
+              "response": {"ranked_all": [pick, other]}}
+    import copy as _copy
+
+    before = _copy.deepcopy(cached)
+    out = live_verdict.stamp_board_payload(cached, [_DAY], reader=lambda p: doc)
+    assert cached == before  # COPY ON WRITE: the cached response is untouched
+    recs = out["recommendations"]
+    assert recs[0]["live_verdict"]["label"] == "Live buyer: buying"
+    assert recs[1] is other and "live_verdict" not in recs[1]  # a non-pick the buyer never saw: same object, no tag
+    assert recs[2]["live_verdict"]["state"] == "pending"  # Suggested, picked after the buyer's build
+    assert out["top_opportunities"][0]["live_verdict"]["label"] == "Live buyer: buying"
+    assert out["board_contract"]["cards"][0]["live_verdict"]["state"] == "buying"
+    assert out["response"]["ranked_all"][0]["live_verdict"]["state"] == "buying"
+    # No document for the window: the payload is returned as it came.
+    live_verdict.clear_cache()
+    assert live_verdict.stamp_board_payload(cached, [_DAY], reader=lambda p: None) is cached
+
+
+def test_the_board_route_helper_degrades_to_the_untagged_board(monkeypatch):
+    from syndicate.blueprints import intelligence as bp
+
+    def boom(*a, **k):
+        raise RuntimeError("stamp broke")
+
+    monkeypatch.setattr(live_verdict, "stamp_board_payload", boom)
+    payload = {"recommendations": [], "dates_covered": [_DAY]}
+    assert bp._stamp_live_buyer(payload) is payload
+
+
+def test_ask_headline_rows_carry_pick_id_and_the_buyers_verdict(monkeypatch):
+    from syndicate.blueprints import ask_the_syndicate_adapter as adapter
+
+    row = _nhl_row()
+    doc = _doc_for([(row, "bought", {"state": "bought"})])
+    monkeypatch.setattr(live_verdict, "read_live_verdict", lambda day, reader=None: doc if day == _DAY else None)
+    fields = adapter._live_buyer_fields(row, _DAY)
+    assert fields["pick_id"] == pick_id(row)
+    assert fields["live_verdict"]["label"] == "Live buyer: bought"
+    monkeypatch.setattr(live_verdict, "read_live_verdict", lambda day, reader=None: None)
+    assert adapter._live_buyer_fields(row, _DAY) == {"pick_id": pick_id(row)}
+
+
+def test_every_renderer_draws_the_chip():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    board = (root / "syndicate/templates/intelligence.html").read_text(encoding="utf-8")
+    assert board.count("liveBuyerChip(item)") >= 3  # the helper's use in renderCard (2) + the row view (1)
+    assert "function liveBuyerChip(item)" in board
+    assert "buyerChip(row)" in (root / "syndicate/static/shared/ask_bar.js").read_text(encoding="utf-8")
+    assert "item.live_verdict.label" in (root / "syndicate/templates/syndicate.html").read_text(encoding="utf-8")
+    css = (root / "syndicate/static/shared/board_cards.css").read_text(encoding="utf-8")
+    assert ".board-badge--buyer-bought" in css and ".ask-bar__answer-pick-buyer--buying" in css
