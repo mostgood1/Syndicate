@@ -1606,3 +1606,33 @@ reads timestamped lines only. Output: `C:\tmp\w1208_headrule\parent_curves_1129.
 - So under `head_rule=any`, J's first fleet recycle is due at 09Z (3 AM CST), unless an ff moves the checkout before then.
 - A J recycle there gives Sunday's NFL evening a parent about 9-15 h old. That is the 11-22/11-23 shape above, with this
   code.
+
+## 32. J on the 11-29 morning: no recycle, because #857's drained down/up replaced the parent at 2:23 AM CST (read 2026-11-29 12:05Z = 6:05 AM CST, read-only, nice 19)
+
+**Readers.** All three are in `C:\tmp\w1208_headrule\`: `j_morning_1129.sh` (09:00-12:05Z), `boot_0823.sh` and
+`abort_0711.sh`. They read `refresh-worker.log.1` + `.log`, on timestamped lines that are not `ALL_PROCESS_MEMORY`.
+
+**What happened:**
+
+- **Section 31's prediction did not get its test.** It said J's first fleet recycle was due at 09Z. Instead, lane
+  `web-anon-limit-load-1129` (#857, deploys.md `2026-11-29 08:23:28Z`) ran a drained full `down`/`up` at 08:23:28Z.
+  - That run had no ff. The checkout stayed `ad43edc61`, and its kit left the refresh-worker env without the web key.
+  - Parent 2366959 had lived 7.2 h and read p50 1,698 MB in its last hour.
+  - The new parent is 2724497: `BOOTED` 08:23:48Z, and `PARENT_RECYCLE_ARMED ... boot_head=ad43edc61c04 head_rule=any`
+    08:23:50Z.
+- **J could not act in 09-12Z.** The new parent was 0.6-3.7 h old, under J's 21,600 s minimum, and under its 1,500 MB
+  threshold. 09-12Z logged 0 `PARENT_RECYCLE` lines.
+- **So J has still not recycled a parent on the fleet** since it loaded on 11-24.
+- **The 2:23 AM boot gives H2 its quiet-morning case on this code.** Parent 2724497 read hourly p50 795 / 825 / 817 / 888 MB
+  (08-11Z), with a max of 1,067. Section 13's quiet-morning band was 730-850 MB.
+- **The board, 07:00-12:05Z:**
+  - 0 `MEMORY_GUARD_ABORT`, 0 `heavy_build_refused` and 0 Tracebacks.
+  - One `BOARD_PROCESS_EXITED rc=75 reason=recycle` at 07:35:59Z.
+  - 27 builds from 09:00Z, of 167-193 s each.
+
+**What is next for this parent:**
+
+- **Sunday's NFL evening.** At 8 PM-midnight CST (02-06Z 11-30) it will be 17.6-21.6 h old, booted into a quiet morning.
+  That is the 11-22 / 11-23 morning-reset shape in section 31's table, on `ad43edc61`.
+- **J's next chance.** At 09Z 11-30 it is 24.6 h old, and probably over 1,500 MB after the evening. Under `head_rule=any`,
+  any ff during Sunday holds it.
