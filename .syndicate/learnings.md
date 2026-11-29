@@ -3829,3 +3829,14 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
 - **What was believed (briefed to this lane, and in todo #870's title):** the WNCAAB re-sim's `no_margin_anchor` refusals (12 of 16 live at 12:23 PM CST) were the size of the WNCAAB live pricing gap, which the in-play anchor (#870) would close.
 - **Measured (fleet, read-only):** at 12:55 PM CST, 10 WNCAAB games refused `no_margin_anchor`; none appeared in the WNCAAB `book_quotes` files for 11-28, 11-29 or 11-30 (alias-key join, then a raw-name grep: 0 lines each), and none had a rail row. No book offered a market, so there was nothing to price and nothing for an in-play anchor to anchor from. #870's own population (games WITH a market) is 20 of 105 over 11-21..11-27, about 3 a day.
 - **Rule:** before sizing a live gap from a producer's refusal count (re-sim ticks, `refusals_by_reason`), join the refused games to the quote files and the served rail rows. A refusal on a game no book prices is a coverage note, not a pricing gap. Report both numbers: games refused, and games refused WITH a market.
+
+## 2026-11-29 -- OVERTURNED: "#847 (b), then (c)/(d), still wait for the user's call" (one re-rank, twice) `[lane product-optimization-program, session 72de20c5]`
+- **What we believed:** the 11-26 re-rank (findings 12.5/12.6) listed #847 (b) and then (c)/(d) as "needs the user's yes". The 11-29 closing message still asked the user about (c)/(d).
+- **What was true:** the user had already answered both, in other sessions:
+  - (b): "load (b) in the next window", ~10:12 PM CST 11-26, minutes before the re-rank was written;
+  - (c)/(d): "Queue both", 11-27, as 12-08 batch items E/F.
+- **How we found out:** for (b), the #847 lane's message. For (c)/(d), the window-queue memory and `.syndicate/window_2026-12-08_batch.md`, read after the user said "yes they should go if you recoomend it".
+- **The rule going forward:**
+  - Before writing or saying "the user's call on X", read X's own todo item and lane, and the next window's batch file, on a freshly fetched origin/main. Look for a queue or load answer dated after the source you are reading.
+  - A long run must re-read a lane's state when it writes, not only when the run starts.
+- **Cost:** two correction commits (`9bfeb25f9`, `7bde7b477`) and one stale question to the user.
