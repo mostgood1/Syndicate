@@ -2647,6 +2647,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - ASK TASK after the P edit: SKILL.md sha256 `26e8c2c3bb59b831005f6e74d1ead40f3923f69002f25b69c082b84dd6f7b610` (body `C:\tmp\w1208_batch\prompt_ask1207.md`, sha256 `96fb930e8d90dae573097b59bd4742c47f9f23c05e3c7be091d5858d15345707`): P's question and brief, the recorder's new sha16, and M's 11-29 load. ASK TASK backup: SKILL.md sha256 `a63b95a54a20b7a625deb587568210a8e520d3fbb4d97331064fa3e2e81b5a12`; it checks the ask hash above. Both still enabled, Bypass mode, same fire times.
 - ASK RECORDER after the P edit: `C:\tmp\w1208_batch\ask1207_record.py` sha256 `09fc35972b12ead0f30659cd68779508339e9a8303d75801a642c7fb8e93c1c2`. The only change is that it accepts letters A-P (was A-O).
 - M (#857) LOADED 2026-11-29 08:23:28Z, outside this batch, by lane `web-anon-limit-load-1129` (deploys.md entry of that instant). Read ~4:35 PM CST 11-29: `kit_env_857.sh check` reads `lines_any_anonlimit_key=1`; the env file sha16 is `86f2e8bde789597d`. This supersedes the 11-28 correction line (in lanes_history.md); the batch's M check should drop M as already loaded.
+- ASK RECORDER dry run after the P edit, 11-29 ~4:55 PM CST, against the real `origin/main` (`0863e273c`): a P line went under `#### P` (+1, 0 deletions) and a letter Q was REFUSED (rc 2). Nothing was pushed.
 
 ### mls-ratings-season-rollover — OPEN — opened 2026-11-27 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - Area: soccer (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
