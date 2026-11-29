@@ -2660,6 +2660,14 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Blocked by: none
 - **STATUS 2026-11-29 12:43 PM CST: BUILT, ON MAIN DEFAULT OFF** (`acef50ed9`, todo #870). 24 new tests (off != on through `build_live_lens_snapshot`) + 279 existing pass. Parity replay of the built code on 11-21..11-27: 79 of 85 close games anchored, median abs error 0.81 (max 8.0), 11 of 20 no-close games anchored (`.syndicate/findings_2026-11-29_wncaab_inplay_anchor_build.md`). NOT loaded; the loan of `ncaab/live_resim.py` is returned. Open until the window load and its reading (the user's queue decision first). Betting change of the push: no.
 
+### layer2-live-rail — OPEN — opened 2026-11-29 — session f5ac7c0d-645f-40a8-9e7f-28ddab972c61
+- Goal: Own the LIVE half of the Layer 2 Games Rail on the fleet: for every sport with live games a coverage map (live games / games with a live lane / games with priced live rows / flags) with every dark or unpriced game's refusal reason measured read-only at nice 19; the gaps ranked by games or rows per day with denominators; each fix put to the user as its own decision and built only on their yes (betting changes default-off on main and loaded only in a betting-change window) (user 11-29 ~12:45 PM CST in the rail monitor's chat: 'we need a subsession that entirely owns the live portion of the rail which is looking for live opps and owns the optimization' + 'making sure all sporrs are covered' + 'looking for gaps')
+- Files: .syndicate/findings_2026-11-29_layer2_live_rail.md (NEW)
+- Hypothesis: 11-29 ~1:00 PM CST, before measuring: the largest live gap today is WNCAAB no_margin_anchor (12 of 16 live at 12:23 PM, per the rail monitor); the next is late games losing pricing at the 06:00Z roll in NCAAF + soccer + WNCAAB + NBA (only NCAAB is fixed, #869, default-off)
+- Falsification test: a measured coverage map in which another refusal reason dark-prices more live games per day than no_margin_anchor
+- Verification: the findings file carries per-sport counts with denominators from /api/board/live-rail + game-chips + the live-lens artifacts + the tick lines, read at named CST times
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
