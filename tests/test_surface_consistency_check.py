@@ -287,6 +287,19 @@ def test_sport_card_bias_skips_games_already_in_play():
         assert (out["n"], out["bad"], out["skipped_in_play"]) == (1, 1, 0)
 
 
+def test_history_line_and_rc():
+    checks = [{"check": "a", "n": 5, "bad": 0, "limit": 0, "verdict": "OK", "examples": [1, 2]},
+              {"check": "b", "n": 2, "bad": 1, "limit": 0, "verdict": "OVER"}]
+    assert scc.reading_rc(checks, {}) == 1
+    assert scc.reading_rc(checks[:1], {}) == 0
+    assert scc.reading_rc(checks[:1], {"l2": "HTTP 503"}) == 2  # incomplete outranks a pass
+    reading = {"date": "2026-11-29", "read_from": "t0", "read_to": "t1", "fetch_errors": {}, "checks": checks}
+    line = scc.history_line(reading, 1)
+    assert line == {"date": "2026-11-29", "read_from": "t0", "read_to": "t1", "rc": 1, "fetch_errors": {},
+                    "checks": {"a": {"n": 5, "bad": 0, "verdict": "OK"}, "b": {"n": 2, "bad": 1, "verdict": "OVER"}}}
+    scc.json.dumps(line)
+
+
 def test_run_checks_on_an_empty_reading_is_all_ok_with_n_zero():
     # nothing to compare is not a disagreement; main() separately exits 2 on fetch errors
     checks = scc.run_checks({})

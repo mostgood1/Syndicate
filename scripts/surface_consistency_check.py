@@ -729,6 +729,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--date", default=None, help="slate date (default: today, America/Chicago)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--write", default=None, help="write the full reading as JSON to this path")
+    ap.add_argument("--history", default=None,
+                    help="append one summary line (date, read window, rc, per-check n/bad/verdict) to this JSONL file")
     args = ap.parse_args(argv)
 
     if args.date:
@@ -767,9 +769,31 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {c['verdict']:4s} {c['check']:34s} bad {c['bad']:>4} of {c['n']:<5} {json.dumps(extra, default=str) if extra else ''}")
         if errors:
             print(f"  FETCH ERRORS (reading incomplete): {errors}")
+    rc = reading_rc(checks, errors)
+    if args.history:
+        with open(args.history, "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps(history_line(reading, rc), default=str) + "\n")
+    return rc
+
+
+def reading_rc(checks: list[dict], errors: dict) -> int:
+    """0 every check within its limit / 1 any OVER / 2 the reading is incomplete (a fetch failed)."""
     if errors:
         return 2
     return 1 if any(c["verdict"] == "OVER" for c in checks) else 0
+
+
+def history_line(reading: dict, rc: int) -> dict:
+    """The one-line summary `--history` appends: enough to see a check drift across days, none of the examples."""
+    return {
+        "date": reading.get("date"),
+        "read_from": reading.get("read_from"),
+        "read_to": reading.get("read_to"),
+        "rc": rc,
+        "fetch_errors": reading.get("fetch_errors") or {},
+        "checks": {c["check"]: {"n": c.get("n"), "bad": c.get("bad"), "verdict": c.get("verdict")}
+                   for c in reading.get("checks") or []},
+    }
 
 
 if __name__ == "__main__":
