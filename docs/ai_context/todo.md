@@ -74,6 +74,66 @@
 
 ---
 
+### `#876` — **OWED ITEMS FROM 11 STALE LANES CLOSED BY THE 2026-11-29 LANE TRIAGE** `[2026-11-29, user "proceed" on the triage proposal; lanes.md blocks now read CLOSED 2026-11-29]`
+
+Closing a lane released its file claims; it did not settle what the lane still owed. Each line below is the owed piece. A session that picks one up opens a NEW lane for it. The old CLOSED block in `lanes.md` (later `lanes_closed.md`) holds the history. Evidence for each call is in the triage doc: https://claude.ai/artifact/36bdjZkdQ6jUxTPkvV6KY8
+
+- **board-interval-charts** (BLOCKED since 10-22): segment game rows carry `team_recent` for their own interval. It waits on producers: NHL period lines, plus a served-card coverage count for NFL q/h.
+- **live-cell-scorecard** (NOT MET 10-31): the reproducible live+paper cell scorecard verdict, and the gate policy taken to the user.
+- **wnba-native-live-cutover** (NOT MET 10-16): P5 of `basketball_live_native_plan.md`. This is WNBA offseason work, so pick it up before the 2027 season.
+- **gate-smooth-family** (built `058931934`, opt-in, never run): the #784 family-wise SMOOTH-cell run. A fleet restart killed its waiter `/mnt/c/tmp/score_effect_load/run_3l_when_ready.sh` and nothing re-armed it. #766's follow-up (deleting `deploy_preflight._api_key` / `_get` once the test patches go) no longer waits on that lane.
+- **board-market-gone-snapshot-age** (the 11-15 Sunday tally FALSIFIED it): the NFL market-gone kept line on the board; the cause is still unexplained.
+- **engine-live-prior** (NOT MET 11-18, user decision owed): M1 slice 5 (Kalshi stored in-play mid as the live prior) failed one registered rule. Local commits `4cc351497` + `7e0c7459b` sat in worktree `loving-einstein-b3c45e`. The state-instant fix is on main `85af16b35` (shadow).
+- **inplay-recorder-weeknight-stalls** (the close-out probe was FALSIFIED on 11-18): host CPU starvation of the Idle-priority recorder is not confirmed. See section 7 of `findings_2026-11-18_inplay_recorder_weeknight_stalls.md`, plus the still-open loan of the recorder files.
+- **nfl-live-segment-every-run** (the TNF 11-19 reading was NOT MET): capture stopped before the 04:05Z final. A full-game reading on a later NFL night is owed.
+- **college-quote-capture-midnight** (NOT MET, no reading since 11-20): prior-date in-play pulls for a college game live past midnight CT. Overlaps `#874`, so read the two together.
+- **layer2-board-process-split** (NOT MET, quiet since 11-21): the evening board build at 5-11x its calm wall. Lane `layer2-board-slate-cost` (`#872`) now covers the build cost.
+- **nba-lineup-pools**: already carried by `#696`; nothing new here.
+
+Two lanes the triage proposed closing were left OPEN on purpose:
+- `book-quotes-splice-repair` stays open per the user's 2026-09-17 "leave book-quotes open".
+- `dh-state-aware-pairing` stays open because scheduled task `dh-verify-2027-opening-day` (2027-03-25) is built around that block.
+
+### `#875` — **A LIVE NHL GAME HAD A MODEL IN ONE BOARD BUILD AND NOT THE NEXT (rail monitor I-30) BECAUSE THE NHL LIVE RE-SIM REFUSES EVERY INTERMISSION AND RUNS OUT OF ITS 25 s TICK BUDGET -- NOT A SECOND WRITER. Live NHL game-minutes with a model, 11-13..11-28: 71.9% of 17,706 (11-18: 82.6% of 426; 11-19: 69.5% of 1,852); `in_intermission` 19.4%, `budget_exhausted` 8.3%. FIX ON MAIN, DEFAULT OFF: an intermission after P1/P2 resumes at the next period's 20:00, and the budget is an env value. A BETTING CHANGE, for a window** `[2026-11-29, lane nhl-live-lane-flicker, session db579b68; findings `.syndicate/findings_2026-11-29_nhl_live_lane_flicker.md`]`
+
+- **The cause (measured, read-only):** one writer. Only live-odds-worker runs the live-lens loop
+  (`SYNDICATE_ENABLE_LIVE_LENS_LOOP` is true there, false on refresh-worker), and `nhl/live_resim.build_live_lens_snapshot`
+  is the only code that writes `live/nhl_live_lens.json`. The join reads it at `board_enrichment.py:2986`. The
+  `pregame_only` lanes are the producer's own refusals:
+  - `in_intermission` (`live_resim.py:540-544`): every intermission, about 2 x 16.5 min a game. Games that start
+    together break together: on 11-19 at 6:55 PM CST six of seven were in their first intermission.
+  - `budget_exhausted` (`:1096-1100`): the 25 s per-tick budget. Sims took 3 s per game at p50 and up to 36 s under
+    contention in live-odds-worker.
+  - The per-game history comes from `live_evidence/nhl`; it reproduces the rail monitor's 3, 6, 4, 6, 4, 3 ... counts.
+- **The fix, `nhl/live_resim.py`** (absent = byte-identical: an A/B against origin/main on the real engine):
+  - `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME=on`: an intermission after P1/P2 re-sims from the next period's 20:00.
+    During an intermission the scoreboard shows the period just played (verified live, MIN @ CHI, 2026-11-29
+    19:50:27Z).
+    - P3 and OT still refuse.
+    - Games in play are simmed first.
+    - A frozen intermission state is simmed once (`_INTERMISSION_MEMO`; an exact reuse, because the seed is fixed
+      per game).
+  - `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS` (absent 25, capped 120). The estimate: 60 s recovers 73% of
+    budget-refused game-ticks.
+- **Tests:**
+  - `tests/test_nhl_live_intermission_resume.py` (38), including off != on through the snapshot builder and the on
+    number equal to a direct P2 20:00 re-sim;
+  - `tests/test_nhl_live_lane_coverage.py` (4);
+  - the existing NHL live suites, 129 passed.
+  - The read-back tool is `scripts/nhl_live_lane_coverage.py`.
+- **The load (the user's decision; not loaded):** `LIVE_ODDS_WORKER__SYNDICATE_NHL_LIVE_INTERMISSION_RESUME=on` +
+  `LIVE_ODDS_WORKER__SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS=60`, a fleet ff carrying the code, and a drained
+  down/up. It belongs in a betting-change window (next 2026-12-08 2-7 AM CST). Joining the 12-08 batch takes the
+  user's own add yes (lane `window-1208-batch`).
+- **Prediction, pre-registered** (findings section 5): on the first slate after the load with >= 7 NHL games:
+  - with a model >= 90%;
+  - `in_intermission` <= 1%;
+  - `intermission_resumed` >= 15%;
+  - `budget_exhausted` <= 5%;
+  - live-lens cycle p50 <= 125 s.
+
+  Falsified below 85% or above 2% `in_intermission`.
+
 ### `#874` — **A NCAAF OR WNCAAB GAME STILL LIVE AFTER MIDNIGHT CT LOSES THE RAIL'S LIVE LINES, AS NCAAB DID (#869): on the 11-28 night four NCAAF games still took in-play quotes 2-78 min past the 06:00Z roll (Baylor @ Houston +2, Oregon St @ Fresno St +27, Sacramento St @ Hawaii +78, Texas St @ Utah St +27, all filed in the 11-28 file) and nothing rebuilt the 11-28 live rail after 06:01-06:03Z. #869's switch already covers them: list `ncaaf` and `wncaab` beside `ncaab`. TESTED ON MAIN (no code change), DEFAULT OFF; a BETTING CHANGE, for a window** `[2026-11-29, lane layer2-live-rail, session f5ac7c0d; user "proceed with solving all the issues"; findings `.syndicate/findings_2026-11-29_layer2_live_rail.md` sections 2 and 6]`
 
 - **Why no code:** `run_refresh_worker._prior_date_live_pricing_sports` accepts any book-grid sport, and both writers already file a late game's quotes in its tip-day file: NCAAF's `fetch_ncaaf_oddsapi_game_lines.append_quotes` always files by `kickoff_shard_date`; WNCAAB shares `refresh_ncaab_odds_history._append_ncaab_book_quotes`, which files by tip day for any LISTED league (both write paths pass `league` through).
@@ -1993,6 +2053,17 @@ On top of the live candidate (#852 damping 1.0/17 + #855 college OT), with REAL 
       - Verified on the fleet ledger: <= 11-12 prints the shipped fit line for line (1.797). Through 11-21: engine 1.894, ac 1.872, recorded 1.800. 12 tests.
       - Not a betting change. Owed re-fits: NBA / NCAAB spreads, NBA / NCAAF totals.
   - **Lead:** the per-progress k (early 2.91 / mid 1.74 / late 1.46) dwarfs any change of the single k. Re-fit the raw k after the 12-08 engine loads.
+- **POST-CEILING GRADE AGAINST FINALS, 11-11 18:11:24Z..11-29 12:00Z: CLAIMED = REALISED ONLY IN NCAAF TOTALS; THE MODEL'S BRIER NOW TIES OR BEATS THE MARKET EXCEPT NBA TOTALS (ONE WEEK), NCAAB h2h AND WNCAAB SPREADS; NCAAF TOTALS' BEAT IS MOSTLY LINE CHOICE (A TIE AT THE CONSENSUS LINE)** `[2026-11-29 2:00 PM CST, lane live-gameline-post-ceiling-grade, session 7598163d; read-only, betting change no; .syndicate/findings_2026-11-29_live_gameline_post_ceiling_grade.md]`
+  - This is the ceiling's OWED grade above (rows after 18:11:24Z 11-11 only). The three scheduled looks `live-780-postload-grade-1117/-1122/-1129` (deploys.md 2026-11-17 14:52Z, 11-22 15:03Z, 11-29 15:05Z) graded the Brier on rows after each market's last load; on identical populations this run reproduces them (NCAAF totals / spreads / h2h -0.016 / -0.009 / +0.016 on 183 / 183 / 182 g in both).
+  - Instrument: `scripts/live_gameline_age_grade.py` `--priced-after/--priced-before` on `recorded_at` (`b39c84c76`; off = every row; 17 tests). `live_totals_grade.py` NOT edited (held by lane ncaab-live-edge20-prereg); its `one_bet` / `engine_read` are called unchanged. NCAAB totals from ledger date 11-13 are held out (PREREG_780), so NCAAB totals rest on 2 nights.
+  - Rests on: NCAAB spreads / h2h 18 nights (681 / 596 g), WNCAAB 11-18 nights (114-167 g), NBA 17 nights (118 g), NCAAF 11 nights (183 g; 157 on the Saturdays 11-14, 11-21, 11-28). Every priced row is under 120 s quote age.
+  - Claimed / realised (hit - fair) / Brier model - market, 95% game-clustered: NCAAF totals +0.103 / +0.101 +- 0.049 / -0.016 +- 0.011 (agree; beats); NCAAF spreads +0.118 / +0.066 +- 0.047 / -0.009 +- 0.011; NCAAF h2h +0.119 / +0.001 +- 0.059 / +0.016 +- 0.019; NCAAB spreads +0.114 / +0.047 +- 0.022 / +0.001 +- 0.005; NCAAB h2h +0.088 / +0.002 +- 0.029 / +0.010 +- 0.007; NBA totals +0.087 / -0.049 +- 0.070 / +0.016 +- 0.012; NBA spreads +0.109 / +0.015 +- 0.064 / +0.008 +- 0.015; NBA h2h +0.114 / +0.052 +- 0.073 / +0.002 +- 0.019; WNCAAB totals +0.128 / +0.055 +- 0.068 / +0.015 +- 0.022; WNCAAB spreads +0.140 / +0.007 +- 0.046 / +0.021 +- 0.016; WNCAAB h2h +0.094 / +0.034 +- 0.055 / +0.006 +- 0.015; NCAAB totals (2 nights, 57 g) +0.158 / +0.077 +- 0.082 / -0.007 +- 0.027.
+  - One bet per game (first state |edge| >= 10 pp) vs -110's 0.524: NCAAF totals 0.683 +- 0.067 (183 g; every Saturday 0.65-0.75, both sides), NCAAF spreads 0.623 +- 0.070, NCAAB spreads 0.575 +- 0.037 (668 g; away side 0.640, home 0.533), NBA totals 0.539 +- 0.091, NBA spreads 0.547 +- 0.090, WNCAAB spreads 0.524 +- 0.076, WNCAAB totals 0.530 +- 0.098, NCAAB totals 0.474 +- 0.130 (57 g). h2h against its fair: NCAAB 0.438 vs 0.414, NBA 0.456 vs 0.409, NCAAF 0.512 vs 0.515.
+  - **H-LINE** (hypothesis pushed `fd00f0c99` before the test): is the positive realised edge the model, or the line? Consensus line = the one most books quote at that state. NCAAF totals SUPPORTED: at the consensus line realised +0.078 +- 0.054 and Brier -0.008 +- 0.011 (a TIE; one bet 0.592 +- 0.138 on 49 g); on lines off consensus toward the model's side +0.146 +- 0.047 and -0.028 +- 0.011 (one bet 0.724 +- 0.078, 127 g; 101 of 183 one-bet lines quoted by ONE book, at kickoff), so most of its beat-the-market is line choice, not model skill. NCAAB spreads FALSIFIED: at the consensus line +0.061 +- 0.024, one bet 0.609 +- 0.056 (289 g), as high as off it. NCAAF spreads mixed (consensus realised +0.033 +- 0.053; one bet 0.623 +- 0.131, 53 g).
+  - Against the 11-10 baseline (under 120 s: realised ~0, model Brier worse in all six NCAAB / NBA / NCAAF totals and spreads cells): NCAAF totals worse -> beats (a tie at the consensus line), NCAAF / NCAAB / NBA spreads worse -> tie, NBA totals still worse. The quote-age gradient is gone (realised is flat across 0-120 s in every cell).
+  - **NBA totals' loss is one week:** ceiling -> 17:35Z 11-17 Brier -0.001 +- 0.017 (42 g, live mean 1-6 pts low); 17:35Z 11-17 (BC-028, #821 F1) -> 08:30Z 11-24 +0.026 +- 0.017 (50 g; live mean ~11 pts HIGH early, over side 83%); after the NBA live total anchor (BC-060) -0.003 +- 0.018 (26 g, ~3.5 pts high). Timing only: BC-052 and BC-042 also loaded in that week.
+  - Leads: (1) the PREREG_780 cell selects on #816's CALIBRATED probability since 11-17 (amendment 1 reads only `_unscaled`; #816 writes `_uncalibrated`): count-only, first qualifying games 11-16..11-28 served 110 vs engine 499; the weekly one-shot grade (Wed 12-02 9:15 AM CST) may fire on that sample -- the user's decision. (2) WNCAAB live totals priced almost nothing after 11-19 (4 and 7 states on 11-27 / 11-28). (3) h2h over-claims in every sport (-0.06 to -0.12), untempered.
+  - Proposals, none made: re-fit WNCAAB spreads / totals k on the post-ceiling ledgers with this item's walk-forward rule (k 1 today; spreads claim +0.140, realise +0.007); NBA totals no new change, re-grade at ~60 post-anchor games.
 - **Detail:** `.syndicate/findings_2026-11-10_live_totals_grade.md`. Re-run on the fleet host (nice 19): `scripts/live_totals_grade.py` (totals, engine read) and `scripts/live_gameline_age_grade.py` (every market, by quote age).
 
 ### `#778` — **CLOSED 2026-11-11 (GOAL MET) — NBA GAMES SIMMED AFTER THE DAY'S SIM INDEX WAS WRITTEN CARRY NO PREGAME PROJECTION: `cards_sim_detail_<D>.json` written on D-1 with a partial slate was never rebuilt. FIX `54c43581d` LOADED 00:30:09Z 11-11; ADDING BRANCH OBSERVED 11-11 06:03Z (5 -> 10 games); run-log line `63e56dbb4` not loaded** `[2026-11-10, lane nba-sim-index-missing-games, session 2ba5509d]`
