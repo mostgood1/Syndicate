@@ -3000,6 +3000,21 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Verification: Targeted pytest green on main. After the next live-odds-worker load (a fleet event on the user's yes; sequenced by owner portfolio-monitor): every new maker-pilot row has a quote with submitted_at - fetched_at under 3 s, taker rows unchanged (quote on all, lag under 3 s), in-play still 0 until area live-rail's own fix.
 - Blocked by: none
 
+### college-basketball-owner — OPEN — opened 2026-11-29 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: One owner for the college-basketball area (NCAAB + WNCAAB, the owners.md row 'college-basketball'): sequence the area's readings and fleet events, keep at most 4 open children, and bring each college-basketball window item and owed user decision to the user with its gates read first.
+- Files: none (ledger appends only)
+- Hypothesis: n/a
+- Falsification test: A college-basketball reading is voided or confounded by another college-basketball lane's fleet event with no SEQUENCE line here naming it first.
+- Verification: check_area_owners.py shows no college-basketball finding; every open college-basketball child has a CHILD line here; each window item has a line here with its gate result before the window.
+- Blocked by: none
+- OWNER STARTED 2026-11-29 ~5:00 PM CST by session 4015c490 (coordinator spawn on the user's approval of new owner sessions, replacing a lost session). The four children below were open before this block existed, so their pointer lines are written here by hand. At the cap (4): a new college-basketball lane waits until one closes.
+- CHILD 2026-11-29: lane ncaab-live-edge20-prereg (todo #780 NCAAB edge20 cell; weekly task ncaab-edge20-prereg-grade, Wed 9:15 AM CST). Count was 97 at 11-18 with the rate down to single digits a day. OWED: the 12-15 deadline rule (grade on >= 100) has no path in scripts/live_totals_grade.py, which refuses below 200, so that grade needs the user's decision before 12-16.
+- CHILD 2026-11-29: lane ncaab-total-overprojection (todo #816/#824/#844). OWED: the user's decision on the 11-24 7-day grade's verdict flip to SPREAD ONLY (T3 +0.00484; a code constant, no switch; a betting change, so the 12-08 window at the earliest; the 12-08 batch lists it under "Not in the batch"). #844 P1-P4 readings sit with the rail monitor's daily routine.
+- CHILD 2026-11-29: lane ncaab-prior-date-live-pricing (todo #869; 12-08 batch item O, env line only, 561f34aad already on the fleet's disk inert). OWED: the user's 12-07 LOAD yes for O, then the after-load late-night reading (LIVE_GAMELINE_BUILD sport=ncaab date=<prior> after 06:05Z with written > 0).
+- CHILD 2026-11-29: lane wncaab-inplay-anchor-build (todo #870; acef50ed9 on main default off; user "Queue the in-play anchor for 12-08"). OWED: it is NOT yet an item in .syndicate/window_2026-12-08_batch.md (kit C:\tmp\w1208_inplay_anchor\, routed as a lead to fleet-ops); then the load yes and the after-load reading (WNCAAB no_margin_anchor falls, inplay_first3 anchors appear).
+- SEQUENCE 2026-11-29 ~5:00 PM CST (read-only unless named; no college-basketball fleet event is scheduled before the window): (1) daily 6:54 AM CST, task college-792-midnight-reading. (2) Wed 12-02 9:19 AM CST, task ncaab-edge20-prereg-grade (count only). (3) WINDOW Tue 12-08 2-7 AM CST: item O (#869) and, if added, the #870 anchor, each on the user's yes; #816 spread-only only if the user decides it and it is built behind a switch first. (4) Tue 12-08 1 PM CST, task ncaab-segment-regrade-763 (after the window; its nights 11-13..12-06 predate any 12-08 load). (5) Wed 12-09 9:19 AM CST, edge20 count. (6) by 12-16, the edge20 deadline-rule decision.
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
