@@ -233,8 +233,30 @@ def rt(a, b):
         return None
 
 
+def manifest_dirs(root="/home/amyn/syndicate-prod/data/reports/migration_runs"):
+    """The odds-refresh run dirs that can hold a run started in [S, E): the date dirs from S's day - 1 to E's day + 1,
+    and in them only dirs whose UTC name stamp (`odds_refresh_YYYYMMDD_HHMMSS`, the run's start) is at most 2 h
+    before S. `startedAt` is still checked below.
+
+    WHY (11-29, the fleet-watcher's flag): this used to JSON-load EVERY manifest since 11-01 to keep ~10. On 11-29
+    that was 56,566 files / 3,537 MB (about +2,500 files a day), the cost that took this script past tick.py's 300 s
+    limit at 12:23, 1:23 and 1:43 PM CST."""
+    first = dt.date.fromisoformat(S[:10]) - dt.timedelta(days=1)
+    last_text = (E if E != "9999" else dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S"))[:10]
+    last = max(dt.date.fromisoformat(last_text), first) + dt.timedelta(days=1)
+    floor = (dt.datetime.fromisoformat(S[:19]) - dt.timedelta(hours=2)).strftime("%Y%m%d_%H%M%S")
+    day = first
+    while day <= last:
+        for d in glob.glob(f"{root}/{day.isoformat()}/odds_refresh_*"):
+            stamp = os.path.basename(d)[len("odds_refresh_"):]
+            if re.fullmatch(r"\d{8}_\d{6}", stamp) and stamp < floor:
+                continue
+            yield d
+        day += dt.timedelta(days=1)
+
+
 runs = []
-for d in glob.glob("/home/amyn/syndicate-prod/data/reports/migration_runs/2026-1[12]-*/odds_refresh_*"):
+for d in manifest_dirs():
     try:
         j = json.load(open(d + "/odds_refresh.json"))
     except Exception:
