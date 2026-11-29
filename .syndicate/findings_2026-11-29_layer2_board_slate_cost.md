@@ -1,0 +1,140 @@
+# Findings — why the Layer 2 board build doubles on a big slate (todo #872, lane `layer2-board-slate-cost`)
+
+Written 2026-11-29 ~2:25 PM CST (20:25Z). Session 90c0d2fb. Everything here is read-only: fleet
+`refresh-worker.log{,.1..5}` (11-23 12:03Z .. now) and offline replays on the fleet's data root at nice 19 /
+idle IO, from this lane's worktree code, with every writer refused at its source module and no store address
+(learnings 2026-11-28 FORBIDDEN). Nothing was loaded, no env changed, no role touched.
+
+Readers (all under `C:\tmp\l2cost\`, run as `cd /c && MSYS_NO_PATHCONV=1 wsl -- nice -n 19 ...`):
+`span_days.py` (span medians per day), `l2_phases.py` (shortlist phase split), `bp_timeline.py` (the whole
+`board_publication` window cut at child-only markers), `clv_days.py` + `clv_per_build.py` (every
+`[clv_join] CLV` call by phase), `prof/clv_count.py` (loop work counted, no profiler), `prof/clv_ab.py`
+(shipped `compute_clv_for_date` vs the same source with ONE loop indexed, full reports compared).
+
+## 0. The premise, re-derived (the 11-21 logs have rotated away)
+
+The brief's numbers were Thu 11-19 / Fri 11-20 / Sat 11-21. Those logs are gone (oldest line 11-23 12:03Z),
+so the same clock window, **12:30-6:00 PM CST (18:30-24:00Z)**, was re-read on six later days. Saturday 11-28
+is rivalry week (big NCAAF + NCAAB + soccer). Medians, n = full builds:
+
+| day | builds | build wall | build cpu | `board_publication` |
+|---|---|---|---|---|
+| Mon 11-23 | 63 | 181.3 | 151.0 | 183.2 |
+| Tue 11-24 | 65 | 184.2 | 154.6 | 185.0 |
+| Wed 11-25 | 58 | 217.9 | 185.3 | 220.8 |
+| Thu 11-26 | 61 | 220.3 | 196.6 | 222.5 |
+| Fri 11-27 | 35 | 286.7 | 254.1 | 290.4 |
+| **Sat 11-28** | **23** | **344.6** | **308.3** | **348.7** |
+
+Same shape as 11-21 (CPU-bound, ~1.9x Mon). **A host clock factor rides on everything:** the shortlist's own
+fixed-work counter (`BOOK_QUOTES_LATEST_STATS` miss CPU per raw quote row) is 5.8 us Mon -> 7.2 us Sat
+(**1.24x**), so ~24% of any stage's Saturday growth is the slower CPU-second (learnings 2026-11-18 L-d), not code.
+
+## 1. Where the 166 s went — the whole `board_publication` window, Mon 11-23 -> Sat 11-28 (medians, s)
+
+| segment (child-only markers) | Mon | Sat | delta | what it is |
+|---|---|---|---|---|
+| start -> overview span exit | 8.3 | 22.7 | +14.4 | `build_intelligence_overview` (NCAAF `sport_branch` 5.9 -> 9.7, n 19 / 9) |
+| `layer2_shortlist_build` | 78.3 | 132.1 | +53.8 | section 2 |
+| `kalshi_odds_refresh` | 41.3 | 46.6 | +5.3 | ~ the clock factor |
+| `kalshi_board_join` | 3.9 | 3.7 | 0 | |
+| **portfolio_commit start -> `PLAN_WRITTEN`** | **9.8** | **40.2** | **+30.4** | **CLV of today's orders (section 3)** |
+| PLAN_WRITTEN -> venue joins -> span exit | 8.6 | 10.9 | +2.3 | |
+| paper/live executions (5-7 venues) | 13.5 | 23.3 | +9.8 | `execute_portfolio.run_execution` x venues |
+| **SETTLEMENT_STRAGGLERS -> decision_record** | **10.4** | **41.2** | **+30.8** | **CLV of straggler dates (section 3)** |
+| decision_record -> end | 4.1 | 7.7 | +3.6 | |
+
+Read: the brief's `portfolio_commit` 20 -> 61 s is almost all ONE thing, and a second copy of the same thing
+sits in the UNSPANNED part of `board_publication` after it (settlement), which no stage line names.
+
+## 2. `layer2_shortlist_build` 78 -> 132 s: diffuse, O(rows) at a slower clock — no single lever
+
+Phase split (`l2_phases.py`; markers GAME_CHIPS_PUBLISHED, per-sport LIVE_GAMELINE_JOIN / POPULATION,
+VENUE_REPRICE, MARKET_GONE_*, STALE_ROW_CAUSE, SOCCER_CONTEXT_CACHE), medians Mon -> Sat, s:
+pre (correlation, row context, chips) 4.2 -> 7.9; per-sport grid read + enrichment: soccer 13.6 -> 25.0
+(grid rows 17,050 -> 28,139), NCAAF 2.8 -> 10.9 (1,260 -> 8,503), NCAAB 3.3 -> 5.6, NFL 3.3 -> 4.7;
+`build_layer2_rows` all sports ~9 -> ~12; venue fan-in 8.3 -> 11.6; select + market-gone 3.6 -> 5.8;
+cards (`layer2_rows_to_board_cards`, `pipeline/layer2_shortlist.py:2141`) 12.8 -> 13.7; writes 2.6 -> 3.8.
+Per row the enrichment costs about the same or less on Saturday once the 1.24x clock is taken out (NCAAF 2.2
+-> 1.3 ms/row; soccer 0.80 -> 0.89). **H1 (rows) holds here; H2 (quadratic) does not.** Not pursued further.
+
+## 3. THE QUADRATIC: `clv_join.compute_clv_for_date`, run per sport on every build, twice
+
+**Callers in the build** (board child, every full build):
+- `pipeline/portfolio_commit.py:2578` -> `order_clv.clv_for_orders(dated_orders, date=today)` ->
+  `compute_clv_for_date(today, sport)` for each sport the orders touch (`order_clv.py:400`). Output:
+  `plan["order_clv"]` aggregates ("stage C's gate input"), computed AFTER positions are chosen.
+- `paper_settlement.settle_orders` (`paper_settlement.py:1156`) -> the same, for TODAY, yesterday and every
+  SETTLEMENT_STRAGGLERS date (orders 1-5 days old still unsettled; 11-28 listed 11-23..11-26 with 1-10 orders
+  each). Each straggler date recomputes its WHOLE date-sport (5k-17k openings) to mark a handful of orders.
+
+**Per-build CLV seconds** (`clv_per_build.py`, sum of the gaps before each `[clv_join] CLV` line):
+
+| day | commit p50 / p90 | settlement p50 / p90 |
+|---|---|---|
+| Mon 11-23 | 5.9 / 8.3 | 3.9 / 18.2 |
+| Fri 11-27 | 10.9 / 15.0 | 17.0 / 67.4 |
+| **Sat 11-28** | **33.1 / 42.5** | **32.3 / 158.8** |
+| Sun 11-29 19-21Z (NFL + soccer) | 53.4 / 67.4 | 63.9 / 63.9 (n 3) |
+
+Saturday soccer alone: 19.2 s in the commit phase at 2,264 resolved openings, against 1.3 s at 751 on
+Monday (openings 6,869 vs 6,330: **14x the time per opening, H2 SUPPORTED**). One settlement pass today
+(20:11:02 -> 20:16:00Z) spent ~5 min on dates 11-24..11-29.
+
+**The code that scales (H2a, written into the lane before this test):**
+`syndicate/features/shared/clv_join.py:1423-1452`. For every opening whose game has started, whose own key
+has no close in the odds history, that is a game line and carries `book_prices`, the "prefer a genuine
+same-book pair" loop walks **every market key of the sport's odds history** (`for market_key, alternate in
+markets.items()`) and re-parses each key string, to find the few entries of the same (event, market,
+segment). An index of exactly that tuple is built 30 lines above (`by_event_market`) and not used here.
+Cost = (started, history-missed game-line openings) x (markets). Both factors grow with the slate and through
+the day, which is why it is invisible on a Monday and dominant on a Saturday evening.
+
+Counted on the fleet's files (`clv_count.py`, no profiler): 11-24 soccer (a straggler date, everything
+started): **3,780 openings enter the loop, 0 of them ever match, 4,993,380 key parses** (each walks all 1,321
+markets) ~ 23 s, against the fleet's own logged 22.0 s for that call on 11-28.
+
+**Two more costs in the same calls, both O(slate):**
+- `load_openings` parses the date's WHOLE opening ledger (all sports; 38-71 MB JSONL, 51k-68k records) on
+  each per-sport call: 0.3-1.9 CPU-s a call here, x 6-12 calls a build.
+- The quote fallback (`_quote_closes_for_openings`) for a straggler date reads every quote shard from the date
+  to TODAY (11-24 soccer: shards 11-24..11-29, 1.87 M rows): 20-37 CPU-s a call here, the fleet's
+  `CLV_QUOTES_FALLBACK seconds` 25-40 s on today's straggler soccer calls. This is most of settlement's cost.
+
+## 4. The exact fix measured: index the same-book alternate loop (A/B on fleet dates)
+
+`clv_ab.py` runs the shipped function and the same source with only that loop replaced by a per-call, lazily
+built `(event_id, market, segment) -> [(bookmaker, state)]` index in `markets` order (same candidates, same
+order, same first-match break). CPU-s at nice 19 on a host at load ~21 (12 vCPU), so absolute numbers run ~2x
+the board child's; the RATIO is the claim:
+
+| date / sport (now) | base cpu | indexed cpu | reports |
+|---|---|---|---|
+| 11-29 soccer (now, live) | 18.87 | **7.12** | rows identical (0 changed / missing / reordered); only openings appended to the live ledger between the two runs differ |
+| 11-29 ncaab (now) | 3.02 | **1.46** | identical |
+| 11-29 nfl (now) | 3.22 | 3.63 | identical (props: player rows skip the loop) |
+| 11-28 soccer @ 19:02Z | 9.09 | 7.34 | identical |
+| 11-28 ncaab @ 19:02Z | 4.97 | **2.61** | identical |
+| 11-28 ncaaf @ 19:02Z | 6.08 | 6.62 | identical |
+| 11-24 soccer (straggler) | 27.68 | 25.73 | rows identical; `rows_parsed` +335 = today's live shard grew between runs |
+| 11-24 ncaaf (straggler) | 14.32 | 12.61 | identical |
+
+So the index removes the quadratic exactly. On today's live soccer it is ~62% of the call; on straggler dates
+the quote fallback dominates and the index saves 2-15 CPU-s of 28-54.
+
+## 5. The bigger exact-candidate lever, not yet proven: scope CLV to the orders' keys
+
+Both build callers need CLV only for their ORDERS (~250 today; 1-10 per straggler date) but compute it for
+every opening of the date-sport (5k-17k) and read every quote shard those openings touch.
+`clv_for_orders` reads only `rows` / `unresolved_rows` by key (`order_clv.py:421-431`), so restricting
+`compute_clv_for_date` to the orders' opening keys should give the same answer per order. One known edge makes
+it not exact by construction: in `_quote_closes_for_openings` a quote row with no `commence_time` takes its
+GROUP's kickoff from the last opening inserted for that group (`groups_by_date`), and a subset can change which
+opening that is. It needs a fleet replay of `clv_for_orders` (scoped vs not) over real orders before it is
+proposed as identical.
+
+## 6. Ownership
+
+`clv_join.py`, `order_clv.py` and `paper_settlement.py` are held by OPEN lane `clv-fair-close` (session
+69d80317; code landed `ed8f85d50` and loaded 11-27; owes readings only). Any fix here is a LOAN of one region,
+which needs that owner's or the user's yes. Asked of the user 2026-11-29 ~2:30 PM CST.
