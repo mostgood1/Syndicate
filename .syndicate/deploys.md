@@ -64981,3 +64981,49 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - `taker_quote_lag_max_s` 1.4 -> <3 and `inplay_quote_rows` 0 -> 0: **OWED** (no new order since the boot).
 - verify: the first maker-pilot row submitted after 23:13:26Z carries `venue_quote_at_submit` with submitted_at - fetched_at < 3 s and price_used = its posted price, and every new taker row's lag stays < 3 s (`py -3 C:\tmp\pfmon\owner\low_base.py <copy> 2026-11-29T23:13:26`); reading owed in owner `portfolio-monitor`. A maker row over 3 s or without a quote reopens the lane.
 - **revert:** `git revert 6f7066bfc`, ff, claimed live-odds-worker TERM. Rows already written keep their quote.
+
+## 2026-11-29 23:31:39Z (5:31 PM CST) -- DEPLOY (claimed web, ff + reload-web, no env change): cheat-sheet section rules v7 (Consistency and Hot streaks stop counting as picks and stay on the page as trend displays), `ac0ef86ea` (lane `cheat-sheet-optimization` / `cheat-sheets`, todo #862) -- **MET**
+- betting change: **no**.
+  - v7 only changes what the sheet displays and what its record counts. Nothing that bets reads the sheet's sections (as v5 / BC-078 and v6, the 20:51:46Z load).
+- **User, verbatim:** "Yes, load v7". This answered "Load v7 on the fleet before the 8 PM CST build?".
+- **What it loads:**
+  - `07638b4b8` (v7, findings_2026-11-27 section 12, pre-registered `cca4f9ef4`). `cs.SECTION_RULES` goes 7.
+  - On a v7 sheet, the Consistency and Hot streaks rows move to `consistency_trend` / `hot_streaks_trend`, keys `cheat_sheet_record.FEATURED` does not hold. The record, scorecard, review and reconcile stop counting them.
+  - The page titles them "a trend, not a pick", with the reason and each one's own record.
+  - `RETIRED_SECTIONS` dates both `2026-11-30`. That holds because this load precedes 11-30's first game.
+- **Ride-alongs.**
+  - Web ran `fd18080c7` code (the 20:51:46Z reload). The fleet checkout was at `6f7066bfc` (lane kalshi-submit-quote-source's live-odds-worker load), so this reload loads `fd18080c7..ac0ef86ea`. That is 85 commits; its runtime files were listed in their own call before the merge.
+  - `6f7066bfc`: `execution_ledger.place_order` and `kalshi_maker_pilot.maker_price`. That is the order-placement path, which runs in live-odds-worker and is already live there. Web places no orders. Its commit says ledger-only, betting change no.
+  - `7f5ca1eef` (#816): `college_basketball/total_prob_calibration.py`, behind `SYNDICATE_COLLEGE_TOTAL_SPREAD_ONLY_LEAGUES`. Absent means none, which is today's `FIT_LEVEL` for every league. The key had 0 matches in `fleet_role_spec.json`, `fleet_env/{web,refresh-worker,live-odds-worker}.json` and `local_production.env`, and was in 0 of 6 running processes' environ. Read at 23:29:28Z, key name only.
+  - The rest are tools that load nothing:
+    - `live_totals_grade.py` (#780 amendment 3, a grading read; `live_gameline_join.py` names it in a comment only);
+    - `surface_consistency_check.py`;
+    - `surface_consistency_daily.ps1`.
+  - The fleet's 6 dirty data / report files are touched by none of the commits (checked after `git fetch github`).
+- **Locks:**
+  - Web claim acquired at 23:30:19Z (token `d0b68f62`).
+  - Preflight was run from a worktree at origin/main (`9226678bc`). It returned CLEAR at 23:30:53Z for `ac0ef86ea8a048a761a516525de7a3c534bcccd2`, with `--betting-change no`, 8 expectations, and a baseline read at 23:30:31Z.
+- **Event:**
+  - ff `6f7066bfc -> ac0ef86ea` at 23:31:37Z.
+  - `reload-web` at 23:31:39Z: master 2724428 HUP; workers 3366653 / 3367439 -> 3411161 / 3411162. It finished in 2.6 s, healthz 200 on both probes, 0 failures.
+  - No worker was restarted. The cheat-sheet builder reads the checkout at its next scheduled run.
+- **Measured, 23:31:47Z (`read_v7_page.sh`, `/cheatsheets?date=2026-11-29`), baseline -> after:**
+
+  | reading | before | after |
+  |---|---|---|
+  | fleet_commit | 6f7066bfc | ac0ef86ea |
+  | template_trend_titles | 0 | **2** |
+  | template_trend_v7 | 0 | **1** |
+  | template_v6_note | 1 | 1 |
+  | template_sim_projects_col | 1 | 1 |
+  | data_retired_on | 0 | **5** |
+  | data_section_rules_5 | 5 | 5 |
+  | healthz | 200 | 200 |
+
+  Web log: 0 Tracebacks in the last 300 lines. Every prediction **MET**.
+- **In the in-app browser,** `?sport=nba` at ~23:32Z, 0 console errors. 11-29 is a v5 day (its games started), so it keeps Sim vs the line, Hot streaks and Consistency as bet sections and shows no trend display. That is correct.
+- **OWED (verify):** the 8:00 PM CST Tomorrow build (~02:00Z 11-30) stamps the 11-30 sheets `section_rules` 7.
+  - `sections.sim_edge`, `consistency` and `hot_streaks` are empty on every sport, and the trend keys hold the form rows.
+  - The page for `?date=2026-11-30` prints the two trend displays and no form bet section.
+  - Watcher: `watch_v6_2000.sh`, which prints each sheet's rules and the sections that differ from v5.
+- Claim released after this entry lands.
