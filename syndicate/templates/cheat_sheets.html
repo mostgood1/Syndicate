@@ -841,7 +841,7 @@ function render() {
       + afterPost(after[key], later => `<div class="rowlist">${later.map(i => propRow(d.rows[i], i)).join("")}</div>`));
   }).join("");
   html += ladderBlock(d, game);
-  // Rules v5 (todo #862, 2026-11-27): a bet section never features a one-sided fair (findings_2026-11-27).
+  // Rules v5 (todo 862, 2026-11-27): a bet section never features a one-sided fair (findings_2026-11-27).
   const ONE_SIDED_V5 = rulesOf(d) >= 5 ? " One-sided markets are left out: their fair price assumes a hold, and they lost 26% and 33% in the two periods measured (Oct 15 - Nov 26). They stay on Every prop." : "";
   if ((secs.consistency || []).length) html += sectionShell("consistency", "Consistency: recent hit rates", "Every prop with a full 10-game sample that cleared its line 70% of the time or more, with the trend (last 5 against last 10). We tested consistency across NFL, NBA and MLB: the price already accounts for it, so read the EV column, not the streak." + ONE_SIDED_V5 + RECORD("consistency"), `${secs.consistency.length} props`, withAfter("consistency", ids => consistencyTable(d, ids)));
   const PVP_V2 = rulesOf(d) >= 2 ? " Featured only when the history points to this bet's side -- on probation since Nov 13, judged by its record." : "";
