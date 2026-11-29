@@ -3820,3 +3820,7 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
 - **How we found out:** h2h (one line per state) realised ~0 in the same sports, while totals / spreads did not. The hypothesis was pushed before the test (`fd00f0c99`); `C:\tmp\t780post\line_check.py` split every graded state by its line versus the state's consensus line.
 - **The rule going forward:** before calling a totals / spreads model edge (Brier or hit rate) skill, split it AT consensus / off consensus toward the model / off against it. Report the at-consensus number as the model's. The off-consensus part is a line-shopping question (is that book's line takeable, at what size), to be measured on real fills.
 - **Cost:** none built; the NCAAF totals proposal became 'no model change'.
+
+## 2026-11-29 — A field you probe for must exist on the object (lane live-player-exit-gate, session c918c27c)
+- **Overturned:** for 3 nights, "out player's cards had `live_player_out=None`" was read as "unmarked". The served `book_grid_inplay_*.json` cards have NO such field in any sport: the marker lives in the board row's `projection` (`live_projection_join.py:762-774`) and is not copied onto the card.
+- **Rule:** before reading a None as "not set", print the object's key list and confirm the field is in it. (Same class as feedback "instrument blindness".)
