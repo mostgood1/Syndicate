@@ -2677,6 +2677,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - TASK backup after the Q edit: SKILL.md sha256 `65a39e1db045f0aa7ecad9708a97a9b14f64d8e4782c8537fb2412fe5c019b88`. It checks the main hash above. Still enabled, Bypass mode, 09:45Z.
 - ASK TASK after the Q edit: SKILL.md sha256 `3249d80721dc7536909157141a05fea53a0b668733a274eb04ae8eca384c9b91` (body `C:\tmp\w1208_batch\prompt_ask1207.md`, sha256 `57596b87bd25dfc25082f712fe950860f401d870c1b4f9345cf1b5f834064118`): O's widened question and brief, Q's question and brief, and the recorder's new sha16. ASK TASK backup: SKILL.md sha256 `dcbd6bd37a0c8d08283148eac8e2799db3bbac240909cb538b54c529f14ca353`; it checks the ask hash above. Both still enabled, Bypass mode, same fire times.
 - ASK RECORDER after the Q edit: `C:\tmp\w1208_batch\ask1207_record.py` sha256 `5912e2b760db920806e2bc0990db7d07592fb2c54e50eed802166d544d9bc7e4`. The only change is that it accepts letters A-Q (was A-P).
+- ASK RECORDER dry run after the Q edit, 11-29 ~5:12 PM CST, against the real `origin/main` (`3383a227d`): a Q line went under `#### Q` (+1, 0 deletions) and a letter R was REFUSED (rc 2). Nothing was pushed.
 
 ### mls-ratings-season-rollover — OPEN — opened 2026-11-27 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - Area: soccer (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
