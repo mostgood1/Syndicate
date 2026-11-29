@@ -2902,7 +2902,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - Prediction pre-registered (findings section 5): with a model >= 90%, `in_intermission` <= 1% on the first slate with >= 7 games after the load.
   - A BETTING change when switched on: it loads only in a window (next 2026-12-08). The load is put to the user; joining the 12-08 batch needs their add yes (lane `window-1208-batch`).
 - ADD YES 2026-11-29, between 2:08 and 2:38 PM CST, this session (db579b68), to "Add the NHL fix (both switches, 60 s budget) to the 12-08 window batch?": "Yes, add it". It is an ADD yes for the 12-08 batch, NOT a load yes.
-  - NOT YET IN THE BATCH. Only lane `window-1208-batch` adds items (the window file, both batch prompts, the 12-07 ask prompts, and the ask recorder, which takes letters A-O). Its session f6c01c37 (app session local_91b0c989) was ARCHIVED. Lead filed to area fleet-ops (`.syndicate/leads.md`). On the user's "Yes, unarchive it" (~4:30 PM CST 11-29) it was unarchived and sent the item P brief (22:33Z; see the nhl-owner QUEUE (1)).
+  - IN THE 12-08 BATCH AS ITEM P from `0863e273c` (22:48Z 11-29); the 12-07 LOAD YES is still owed (see the nhl-owner QUEUE (1)). Before that: only lane `window-1208-batch` adds items (the window file, both batch prompts, the 12-07 ask prompts, and the ask recorder, which takes letters A-O). Its session f6c01c37 (app session local_91b0c989) was ARCHIVED. Lead filed to area fleet-ops (`.syndicate/leads.md`). On the user's "Yes, unarchive it" (~4:30 PM CST 11-29) it was unarchived and sent the item P brief (22:33Z; see the nhl-owner QUEUE (1)).
   - Kit READY for item P: `C:\tmp\w1208_nhl875\kit_env_nhl875.sh` (sha16 `0871a38c2dd7812b`). It appends two LIVE_ODDS_WORKER__ lines; it is idempotent; CONFLICT rc 5 if either key already exists in any form.
   - Self-test PASS 20:38:41Z (`selftest_kit.sh` sha16 `347384176cf0ccc1`, output `selftest_kit.out`): the restore was byte for byte, and the real env sha16 `86f2e8bde789597d` was untouched. Both keys are ABSENT on all three roles.
   - The prefix resolves on live-odds-worker only, checked with the loaded `LIVE_ODDS_WORKER__SYNDICATE_EXIT_HOLD_VALUE`.
@@ -2923,7 +2923,11 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
     - 2026-11-29 ~4:30 PM CST: the user answered "Yes, unarchive it" to "Unarchive the 12-08 batch's session so it can add the NHL fix as item P?". App session local_91b0c989 (lane `window-1208-batch`, CLI session f6c01c37) was unarchived.
     - 22:33Z: the item P brief was sent to it (message 6da8e048), with both user replies quoted verbatim, the kit, the load check, the prediction and the overlaps with N, F and L. Its turn started on it.
     - Read-only check at 22:33Z: fleet `~/Syndicate` HEAD `fd18080c7` already contains `502e10567`. P is env only.
-    - PENDING: the batch lane's reply with P's letter and the window-file commit. Until that lands on origin/main, P is NOT in the batch.
+    - IN THE BATCH as item P from `0863e273c` (first seen on origin/main 22:48:55Z 11-29).
+      - Lane `window-1208-batch` added the `### P` block, the P overlaps (N and the live-lens cycle; F and L; live-odds-worker memory) and an empty `#### P` under "## LOAD yes lines". It also edited both batch prompts and both 12-07 ask prompts, and the recorder now takes A-P.
+      - Its A..P dummy rehearsal passed (`C:\tmp\w1208_batch\rehearsal_a_to_p_1129.out`). `4c2b774e2` is its recorder dry run: P placed, Q refused.
+      - Its load check is `C:\tmp\w1208_batch\nhl875_lens_check.py` (sha16 `b959bd0bead49699`). It read `P_NOT_LOADED` at ~4:40 PM CST, the expected baseline.
+      - STILL OWED: the user's 12-07 LOAD YES under `#### P`. Without it the batch does not load P.
   - (2) After any #875 load: the first slate with >= 7 NHL games is read with `nice -n 19 python3 scripts/nhl_live_lane_coverage.py --date <slate>` against the pre-registered prediction (findings section 5).
 - CROSS-AREA HOLDERS of NHL files (lanes of other areas; each keeps its own claim):
   - `live-player-exit-gate`: `nhl/live_resim.py`, the player-exit section;
