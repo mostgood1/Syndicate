@@ -58,7 +58,11 @@ _HEADING_RE = re.compile(r"^## (\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)(?
 _DEPLOY_LIKE = re.compile(r"\bff\b|FLEET|DEPLOY|\bTERM\b|LOADED|\bLOAD\b|\benv\b|restart|recycle|down/up", re.IGNORECASE)
 _NO_DEPLOY = re.compile(r"no deploy|not a deploy", re.IGNORECASE)
 _LOAD_WORDS = re.compile(r"LOADED|recycle", re.IGNORECASE)
-_BODY_TAG = re.compile(r"betting change:\s*(yes|no)\b", re.IGNORECASE)
+# Markdown emphasis may sit between the colon and the word: deploys.md writes `betting change: **no**` and
+# `**betting change:** no` as well as the plain form (measured 11-29: 19 + 7 of 161 tags), and a pattern that
+# required the word right after the colon left 5 tagged-`no` loads reported as unclassified. Asterisks only:
+# `\b` fails before a trailing `_`, and the ledger has no underscore-emphasis tags.
+_BODY_TAG = re.compile(r"betting change:\s*\**\s*(yes|no)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)

@@ -158,6 +158,38 @@ def test_candidates_lists_only_unclassified_loads_since_coverage():
     # 01:00 carries `betting change: no` in its own body.
 
 
+_EMPHASIS_DEPLOYS = """# deploys
+
+## 2026-11-17 05:00:00Z -- FLEET ff z -> w: tagged no in bold
+- betting change: **no**. A ride-along only.
+
+## 2026-11-17 06:00:00Z -- FLEET ff w -> v: the label is bold, not the word
+- **betting change:** no
+
+## 2026-11-17 06:30:00Z -- FLEET ff v -> u: italic
+- betting change: *no*
+
+## 2026-11-17 07:00:00Z -- FLEET env: tagged yes in bold but not registered
+- betting change: **yes** (the gate restarts)
+
+## 2026-11-17 08:00:00Z -- FLEET ff u -> t: emphasis on something else
+- **betting change:** see the lane
+"""
+
+
+def test_candidates_reads_a_tag_through_markdown_emphasis():
+    # deploys.md writes `betting change: **no**` and `**betting change:** no` as well as the plain form
+    # (measured 11-29: 19 + 7 of 161 tags); 5 tagged-no loads were reported as unclassified.
+    changes, coverage = B.parse_register(REGISTER)
+    found = {row["deploy"]: row["why"] for row in B.candidates(changes, _EMPHASIS_DEPLOYS, coverage)}
+    assert found == {
+        # Emphasis must not hide a yes: it restarts the clock, so it still needs its register row.
+        "2026-11-17T07:00:00Z": "tagged yes in deploys.md but no register row (needs its load time)",
+        # A bold label with no yes/no after it classifies nothing.
+        "2026-11-17T08:00:00Z": "unclassified",
+    }
+
+
 # --- the CLI ------------------------------------------------------------------------
 
 
