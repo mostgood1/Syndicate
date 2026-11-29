@@ -23,8 +23,8 @@ def _row(player, side="over", line=20.5, *, projected=None, verdict="neutral", e
             "check": {"verdict": verdict, "ev_market": ev, "price": price, "form5": f5, "form10": f10}} | extra
 
 
-def test_the_current_version_is_5():
-    assert cs.SECTION_RULES == 5 and cs.RETIRED_IN_V5 == ("pvp_skaters", "pvp_receivers")
+def test_v5_retired_two_sections_and_later_versions_keep_them_retired():
+    assert cs.SECTION_RULES >= 5 and cs.RETIRED_IN_V5 == ("pvp_skaters", "pvp_receivers")
 
 
 def test_v5_never_features_a_one_sided_fair_and_v4_did():
@@ -126,8 +126,8 @@ def test_a_day_keeps_its_rules_once_a_game_on_it_has_started():
     begun = {"section_rules": 4, "rows": [{"commence_time": "2026-11-28T00:30:00Z"}],
              "games": [{"commence_time": "2026-11-27T20:00:00Z"}]}
     unreadable = {"section_rules": 4, "rows": [{"commence_time": "soon"}], "games": []}
-    assert m.build_rules(None, now=now) == m.build_rules({}, now=now) == 5
-    assert m.build_rules(later, now=now) == 5                       # nothing started: the day takes v5
+    assert m.build_rules(None, now=now) == m.build_rules({}, now=now) == cs.SECTION_RULES
+    assert m.build_rules(later, now=now) == cs.SECTION_RULES        # nothing started: the day takes the current rules
     assert m.build_rules(begun, now=now) == 4                       # a game started: the day keeps v4
     assert m.build_rules(unreadable, now=now) == 4                  # an unreadable start counts as started
 
@@ -138,7 +138,7 @@ def _unset_data_root_until_teardown(monkeypatch):
     monkeypatch.delenv("SYNDICATE_DATA_ROOT")
 
 
-@pytest.mark.parametrize("prior_start,want", [(None, 5), ("2026-11-27T20:00:00Z", 4)])
+@pytest.mark.parametrize("prior_start,want", [(None, cs.SECTION_RULES), ("2026-11-27T20:00:00Z", 4)])
 def test_the_build_stamps_v5_and_the_since_launch_record_unless_the_day_has_begun(monkeypatch, capsys, tmp_path,
                                                                                  prior_start, want):
     # Reachability (off != on through `main`): the stamp and the record are what every reader re-derives a day under.
@@ -179,9 +179,9 @@ def test_the_build_stamps_v5_and_the_since_launch_record_unless_the_day_has_begu
     out = capsys.readouterr().out
     sheet = json.loads(target.read_text(encoding="utf-8"))
     assert sheet["section_rules"] == want
-    if want == 5:
+    if want >= 5:
         assert sheet["sim_edge_record"]["n"] == 159 and sheet["sim_edge_record"]["roi_pct"] == -6.6
         assert "keeps section rules" not in out
     else:
         assert "sim_edge_record" not in sheet
-        assert "CHEAT_SHEET nfl date=2026-11-27 keeps section rules v4 (a game on it has started; current v5)" in out
+        assert ("CHEAT_SHEET nfl date=2026-11-27 keeps section rules v4 (a game on it has started; current v%d)" % cs.SECTION_RULES) in out

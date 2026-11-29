@@ -61,7 +61,7 @@ def _mixed_day(day="2026-11-20", sport="nfl", rules=None):
     return sheet, rec, posted
 
 
-@pytest.mark.parametrize("rules", [None, 3, 4, 5])
+@pytest.mark.parametrize("rules", [None, 3, 4, 5, 6])
 def test_day_bets_counts_exactly_what_the_season_record_counts(rules):
     m = _script()
     sheet, rec, posted = _mixed_day(rules=rules)

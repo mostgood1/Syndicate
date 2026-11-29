@@ -502,12 +502,22 @@ def featurable(row: Mapping[str, Any]) -> bool:
 #     and a pick's evidence still cites it (`pvp_point`).
 # A day's rules do not change once a game on it has started (`build_cheat_sheets.build_rules`), so v5 starts with the
 # first sheet whose games are all still ahead when it loads.
-SECTION_RULES = 5
+# Version 6 (todo #862, user 2026-11-29 "Yes, build v6"; findings_2026-11-27_cheat_sheet_optimization.md section 11, the
+# forward verdict pre-registered in lanes.md `98c8d946f`): "Sim vs the line" stops featuring. Since its 11-13 launch,
+# official 11-13..11-28, 1,101 bets: it did not beat its price (excess -2.07 pts [-5.57, +1.25]) or matched non-members
+# (lift +0.25 [-3.96, +4.16]), and NBA's +8.0% launch claim failed (-8.58% [-19.75, +1.98], 365 bets). The sim's edge
+# predicted outcomes beyond the price in 10-15..11-12 (slope +1.26 pts per 10% of edge) and not since (+0.20). Its
+# record stays, under its own name (RETIRED_SECTIONS); every prop still shows the sim's projection ("Every prop", the
+# page's "Sim projects" column). Value keeps "needs the sim" (v2): its forward reading was not separable either way.
+SECTION_RULES = 6
 SIM_EDGE_MIN = 0.05
 SIM_EDGE_PER_PLAYER = 2
-RETIRED_SECTIONS = {"hot_form": "2026-11-13", "pvp_skaters": "2026-11-28", "pvp_receivers": "2026-11-28"}
+RETIRED_SECTIONS = {"hot_form": "2026-11-13", "pvp_skaters": "2026-11-28", "pvp_receivers": "2026-11-28",
+                    "sim_edge": "2026-11-30"}
 # The sections rules v5 stops featuring. A v1-v4 sheet keeps them under its own stamp.
 RETIRED_IN_V5 = ("pvp_skaters", "pvp_receivers")
+# The section rules v6 stops featuring. A v2-v5 sheet keeps it under its own stamp.
+RETIRED_IN_V6 = ("sim_edge",)
 SIM_EDGE_LAUNCH = "2026-11-13"
 
 # The measured record behind "Sim vs the line" before it was published: the main line, the sim's side, edge >= 5%,
@@ -837,9 +847,11 @@ def sections(rows: Iterable[Mapping[str, Any]], *, top: int = 25, rules: int = S
         # Sim vs the line (rules v2): the main line, the side SmartSim projects at least SIM_EDGE_MIN beyond it, the
         # biggest edge first. Two-sided prices only: a one-sided "fair" was measured 3.9 pts overstated.
         # Rules v3: at most SIM_EDGE_PER_PLAYER per player per game (`_cap_per_player`), applied before the top cut.
-        "sim_edge": _cap_per_player(rows, sorted((i for i in pool if v2 and featurable(rows[i]) and verdict(i) != "one_sided_fair"
-                                                  and sim_backs(rows[i])), key=lambda i: -edge(i)),
-                                    SIM_EDGE_PER_PLAYER if rules >= 3 else None),
+        # Rules v6: RETIRED (RETIRED_IN_V6) -- a v2-v5 sheet keeps it under its own stamp.
+        "sim_edge": [] if rules >= 6 else _cap_per_player(
+            rows, sorted((i for i in pool if v2 and featurable(rows[i]) and verdict(i) != "one_sided_fair"
+                          and sim_backs(rows[i])), key=lambda i: -edge(i)),
+            SIM_EDGE_PER_PLAYER if rules >= 3 else None),
         "streaks_with_room": sorted((i for i in pool if verdict(i) == "streak_with_room"),
                                     key=lambda i: -ev(i, "ev_posterior")),
         "streaks_priced_in": sorted((i for i in pool if verdict(i) == "streak_priced_in"),

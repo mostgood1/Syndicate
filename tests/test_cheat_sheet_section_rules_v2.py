@@ -31,7 +31,7 @@ def test_sim_edge_is_the_projection_beyond_the_line_toward_the_side():
 def test_sheet_rules_reads_the_stamp_and_an_unstamped_sheet_is_v1():
     assert cs.sheet_rules({}) == 1 and cs.sheet_rules(None) == 1 and cs.sheet_rules({"section_rules": True}) == 1
     assert cs.sheet_rules({"section_rules": "2"}) == 1 and cs.sheet_rules({"section_rules": 2}) == 2
-    assert cs.SECTION_RULES == 5    # v5 (#862, 2026-11-27): no one-sided fair featured, two pvp sections retired
+    assert cs.SECTION_RULES == 6    # v6 (#862, 2026-11-29): Sim vs the line retired
 
 
 def test_v2_takes_the_sims_side_of_the_main_line_v1_the_better_ev_side():
@@ -74,8 +74,10 @@ def test_hot_form_is_retired_in_v2_and_its_record_keeps_its_name():
     assert cs.sections([hot], rules=1)["hot_form"] == [0] and cs.sections([hot], rules=2)["hot_form"] == []
     rec = csr.season_record([], generated_at="2026-11-13T12:00:00+00:00")
     label = {s["key"]: s["label"] for s in rec["sections"]}
-    assert label["hot_form"] == "Hot form, one-sided (retired 11/13)" and label["sim_edge"] == "Sim vs the line"
-    assert rec["applies"]["hot_form"] == [] and "nba" in rec["applies"]["sim_edge"]
+    assert label["hot_form"] == "Hot form, one-sided (retired 11/13)"
+    assert rec["applies"]["hot_form"] == []
+    # v2's own section, Sim vs the line, was retired in turn by v6 (2026-11-29): see test_cheat_sheet_section_rules_v6.
+    assert label["sim_edge"] == "Sim vs the line (retired 11/30)" and rec["applies"]["sim_edge"] == []
 
 
 def test_matchups_admit_on_the_same_line_record_in_v2_not_on_a_rank_alone():
