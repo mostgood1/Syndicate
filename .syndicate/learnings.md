@@ -3846,3 +3846,7 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
 - **How we found out:** reading the lane block on main during the hand-off. The pre-edit copies raise on main's lanes.md; the fixed ones insert after STATUS.
 - **The rule going forward:** a helper that edits a ledger block finds its anchor line by searching the block (header to the next `### `), never by a fixed offset from the header. Before a scheduled task fires, run its ledger helpers once against main as it is that day. Any other session's helper written before 11-29 with the same offset assumption breaks the same way.
 - **Cost:** none; caught 2 days before the task.
+
+## 2026-11-29 — Bracket every job in a blocked stretch before naming the one that grew the process (lane board-split-memory-guard, session 644b05ff)
+- **Overturned:** findings section 33 credited the refresh-worker parent's daily 7 AM CST step (+300-660 MB on a young parent) to the accuracy summary. It used the summary's `SPORT_SCORED` timestamps and the 13Z peak. Settlement ran inline 2.5 min earlier in the same stretch, which blocked the loop. Bracketed by each job's own lines, settlement leaves +197 to +559 MB (7 of 7 days), and the summary keeps at most +41 MB on 5 of 7 (section 34).
+- **Rule:** when a memory step lines up with a daily job, list EVERY job the loop ran in that window, each by its own start and end lines (`elapsed_s` gives a start). Then compare RSS between them before naming one. The sampler thins while the loop is blocked, so state the n behind each mid-point.

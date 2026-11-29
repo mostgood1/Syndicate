@@ -236,7 +236,9 @@ Product decisions, not engineering ones. Do not re-take them.
 **Memory on the one host**
 - **refresh-worker's board parent grows through the evening and costs the board child its room** (#850). Aborts
   track the parent: under ~1,850 MB 0-4 aborts a night, 1,930 MB+ 7-27. The parent self-recycle (J) has never fired
-  on the fleet. A and B in the 12-08 batch address it.
+  on the fleet. A and B in the 12-08 batch address it. The parent also steps up every day at 7 AM CST: settlement
+  and the accuracy summary run inline in it, and settlement leaves +197 to +559 MB (7 of 7 days; findings §34). The
+  lane closed 11-29; owner lane `board-memory-owner`.
 - **live-odds-worker ran over its 3,072 MB cap most of the 11-27 afternoon**, and its memory gate froze the soccer
   live lens for ~1 h 45 min (#865). The cap itself is not addressed by #865.
 - **Web's 1,500 MB recycle limit is loaded but unmeasured** (#857, loaded 11-29 08:23:28Z). The first evening's
