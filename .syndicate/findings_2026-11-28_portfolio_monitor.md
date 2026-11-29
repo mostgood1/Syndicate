@@ -341,3 +341,36 @@ the role logs (a job of its own, with dollars kept private).
   debited) and state the rebate as a bound: Polymarket net CLV since 11-21 is -0.68 recorded, or +0.60 if the rebate pays.
 
 Betting change: no. Nothing live changed.
+
+## Fleet-watcher flag 11-29 1:0x AM CST: "5 deploys.md loads unclassified" and five slow endpoints (read 1:06 AM CST)
+
+Relayed by the fleet-watcher (session `local_379fd729`), not by the user. Read-only.
+
+**The 5 unclassified loads are all classified `no` in their own entries; the checker cannot read the bold.** The
+five are 11-18 17:58:30Z, 11-19 04:46:22Z, 11-28 16:27:04Z, 11-29 00:36:00Z and 11-29 00:45:53Z. Each body carries
+`- betting change: **no**` (or `**no.**`). `scripts/betting_change.py`'s `_BODY_TAG`,
+`betting change:\s*(yes|no)\b`, does not allow the `**` between the colon and the word. A dry run with
+`betting change:\s*[*_]*\s*(yes|no)\b`, against the real register and deploys.md, gives **5 -> 0 unclassified**.
+Since coverage (11-16 18:15Z), 34 entries use a bold tag (25 no, 9 yes), and all 9 bold `yes` already have register
+rows, so the fix would hide no load time. **The gate's clock is right** (it starts 11-24 08:30:37Z at BC-071; only
+register `yes` rows move it). The digest's "the clock may be wrong" is a false alarm caused by the checker missing the
+bold. The fix is one regex plus a test, and it changes tooling only. It needs the user's yes, so it is put to the user.
+
+**The slow endpoints are web memory recycles, not the slate itself and not my ledger pulls.** Saturday had 7
+over-budget endpoint timings in 48 readings, against 0-2 a day 11-22..11-27. They fall in two readings:
+- **1:36 PM CST** (19:36:53Z): all four endpoints at once (live_today 10.75 s, live_all 7.52 s, plan 13.80 s,
+  limits 3.44 s). At 19:36:52.5Z the web log shows `WEB_WORKER_MEMORY_RECYCLE` (hard, anon 807 MB against the 650 MB
+  limit), then `WEB_WORKER_DRAINED` 6 s later with 3 requests in flight. The probe landed in the recycle.
+- **6:34 PM CST** (00:34:03Z): live_today 4.73 s, live_all 13.95 s. A new worker's warmer started at 00:34:38Z.
+- My two full-ledger GETs that day (the totals breakdown, done 19:35:07Z; the fee check, at about 00:34:38Z) do not
+  overlap the probe's requests. The first ended 1 min 46 s before the 1:36 PM probe and took 23.4 s itself, so it was
+  slowed too, not the cause.
+- **Recycle rate**: web logged 48-68 memory recycles an hour from 2 PM to 5 PM CST on 11-28 (20Z-22Z), and 57-80 an
+  hour from 7 PM to 11 PM (01Z-04Z 11-29). Anon peaked at 1.30 GB against the 650 MB limit; 2,137 recycles in the log
+  since 11-26, 5 of them emergency. Friday showed the same pattern (37-64 an hour, 16Z-18Z).
+- **Owner**: lane `web-recycle-anon-limit`. Its fix, #857 (`WEB__SYNDICATE_WEB_WORKER_ANON_LIMIT_MB=1500`), has its
+  load retry scheduled for 2:00 AM CST 11-29 (task `anon-limit-load-retry-1129`, lane `web-anon-limit-load-1129`).
+  Its prediction is 46-57 recycles an hour falling to 2 or fewer. These Saturday rates are its pre-load baseline.
+  Nothing here is mine to change.
+
+Betting change: no. Nothing live changed.
