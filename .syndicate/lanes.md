@@ -2908,7 +2908,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - Kit READY for item P: `C:\tmp\w1208_nhl875\kit_env_nhl875.sh` (sha16 `0871a38c2dd7812b`). It appends two LIVE_ODDS_WORKER__ lines; it is idempotent; CONFLICT rc 5 if either key already exists in any form.
   - Self-test PASS 20:38:41Z (`selftest_kit.sh` sha16 `347384176cf0ccc1`, output `selftest_kit.out`): the restore was byte for byte, and the real env sha16 `86f2e8bde789597d` was untouched. Both keys are ABSENT on all three roles.
   - The prefix resolves on live-odds-worker only, checked with the loaded `LIVE_ODDS_WORKER__SYNDICATE_EXIT_HOLD_VALUE`.
-  - REQUIRED SHA `502e10567`. The load check is the snapshot's `budgetSeconds` = 60.0 and `coverage.intermissionResume` present (`scripts/rail_monitor/nhl_lens_peek.py`).
+  - REQUIRED SHA `502e10567`. The load check is the snapshot's `budgetSeconds` = 60.0 and `coverage.intermissionResume` present. CORRECTED 11-29 by lane `window-1208-batch`: `scripts/rail_monitor/nhl_lens_peek.py` prints neither field (checked: no `budgetSeconds` or `intermissionResume` in it). The load check is `C:\tmp\w1208_batch\nhl875_lens_check.py <up UTC>` (sha16 `b959bd0bead49699`, one read-only redis GET). MET = `P_LOADED_MET`; read `P_NOT_LOADED` ~4:40 PM CST 11-29 (baseline).
   - The prediction is findings section 5.
 
 ### nhl-owner — OPEN — opened 2026-11-29 — session db579b68-ac5e-48f6-8fbd-f9c3e3f7b480
