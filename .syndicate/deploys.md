@@ -64622,3 +64622,14 @@ cal816\wncaab_fb_watch.py`, every 180 s). The first WNCAAB full-game totals row 
   - The fleet HEAD read `ad43edc61` at 07:15:02Z, equal to its boot head.
   - So the first fleet J recycle is due at the 09Z check (3 AM CST), unless an ff moves the checkout first.
   - Reader: `C:\tmp\w1208_headrule\j_morning_1129.sh`, at 12:05Z (6:05 AM CST).
+
+## 2026-11-29 07:26:32Z (1:26 AM CST 11-29) -- READING (no deploy): the 11-28 close reads the carried card's rows `8691fdc11` (lane `layer2-rail-monitor`; the verify of 2026-11-29 00:36:00Z) -- **the request half MET; the rows half has no population: nothing writes the 11-28 live rail after the 06:00Z roll**
+- betting change: no (a reading; nothing loaded)
+- **Request half: MET.** At 07:21Z the served `/intelligence` page (built-in browser) carried SS @ HAW, NCAAF, Q4 0:13, `carried_from_date` 2026-11-28. It requested `/api/board/live-rail` and `/api/board/live-rail?date=2026-11-28`. The card rendered live, with "no plays".
+- **Rows half: no population (not falsified).**
+  - `/api/board/live-rail?date=2026-11-28` at 07:19:11Z: 0 rows; every sport read `stale_` (ncaaf 4,649 s, soccer 4,542 s). Today's rail: 0 rows.
+  - Refresh-worker's last 11-28 `LIVE_GAMELINE_BUILD` ran at the roll: ncaaf at 06:01:41Z considered 216, wrote 0; soccer at 06:03:28Z wrote 0. None after.
+  - The 11-29 builds had no ncaaf, and soccer wrote 0 in all 53.
+  - The board's carryover kept building 11-28 (`LAYER2_CARRYOVER` 06:06-07:16Z, `chips_live_now` 5 to 2).
+- **So the carried card shows rows only once something builds the prior date's live lines after the roll.** #869 (12-08 item O, `SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS=ncaab`) does that for NCAAB only. Tonight's carried games were NCAAF (SS @ HAW) and MLS (DAL @ POR).
+- **verify (still owed):** the first night an NCAAB game is carried after item O loads. Readers: `C:\tmp\railmon\carry_1128.sh`, `carry_1128b.sh`.

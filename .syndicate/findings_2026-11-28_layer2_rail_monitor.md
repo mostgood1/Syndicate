@@ -155,3 +155,115 @@ Read-only (`C:\tmp\railmon\overlay_gaps_1128.sh`, output `overlay_gaps_1128.txt`
   changed here.
 
 **Correction, 7:14 PM CST 11-28 (lane `wncaab-pregame-anchor-capture`):** the WNCAAB answer above said 7 of 15 games had no pregame full-game spread in any file. Two of the seven, Wake Forest and South Carolina, got a live lane: their lines came seconds before the listed time and before the first play, which is the anchor's cutoff. For the whole day, 9 of 20 had no live lane, and all 9 were games no book in us/us2/eu/uk priced before tip. So this is not a capture cadence gap: see `.syndicate/findings_2026-11-28_wncaab_pregame_anchor.md`.
+
+## DAILY SUMMARY -- Sat 11-28 (day 14), closed 1:26 AM CST 11-29
+
+The Windows task took **45 readings**, every 20 min from 10:03 AM to 1:03 AM CST. **One tick failed**: at 10:24 AM the probe exited rc 1 after 68 s in `_read_status`, and the 10:43 AM tick read normally. The readings covered the last 90 min of the slate. POP_START is 16:00Z. Flags are graded on their first sighting against the finals by date (`C:\tmp\railmon\grade_2026-11-28_out.json`, re-graded at 07:25Z once SS @ HAW went final): 1,031 unique, 1,017 graded, 9 skipped (7 no probability, 2 team unmatched), plus the 5 EARLY flags. **The college Saturday:** up to 83 live games (R14, 2:43 PM) and 1,008 live rows (R28, 7:23 PM).
+
+### The grade
+
+| bucket | flags | games | W-L | hit | fair | hit - fair, 90% CI (game-clustered) |
+|---|---|---|---|---|---|---|
+| **ALL** | 1,017 | 155 | 519-495 | **0.512** | 0.494 | [-0.020, +0.057] |
+| P3 first reading: yes | 183 | 98 | 86-96 | 0.473 | 0.494 | [-0.091, +0.049] |
+| P4 fair < 0.40 | 74 | 47 | 19-55 | 0.257 | 0.249 | [-0.075, +0.097] |
+| P5 NCAAB full totals | 148 | 59 | 69-79 | 0.466 | 0.499 | [-0.124, +0.056] |
+| sport: NCAAF | 469 | 52 | 266-201 | **0.570** | 0.503 | **[+0.002, +0.131]** |
+| sport: NCAAB | 390 | 61 | 183-207 | 0.469 | 0.498 | [-0.080, +0.024] |
+| sport: WNCAAB | 19 | 7 | 11-8 | 0.579 | 0.502 | [-0.106, +0.222] |
+| sport: NBA | 87 | 5 | 30-56 | 0.349 | 0.412 | [-0.211, +0.083] |
+| sport: NHL | 14 | 9 | 12-2 | 0.857 | 0.532 | [+0.201, +0.460] |
+| sport: soccer | 38 | 21 | 17-21 | 0.447 | 0.516 | [-0.212, +0.067] |
+
+- **The flags beat their fair price on the point for the 11th day in a row (11-18 to 11-28); the CI does not clear 0** (1,017 flags in 155 games). The model's mean p was 0.598 against a 0.512 hit, ~9 pp over-confident on its own side (#847; 11-27 ~9 pp).
+- **NCAAF cleared 0 above** (469 flags, 52 games), most of it in its calibrated totals: 154-111 (0.581 vs 0.498, CI [+0.002, +0.161]). **Overs cleared 0 above across sports:** 159-108 (0.596 vs 0.490, CI [+0.035, +0.169]); unders 0.456 vs 0.496 (288). 11-27 was the reverse.
+- **NHL went 12-2** (0.857 vs 0.532); the CI clears 0 above, on 14 flags in 9 games.
+- **NBA was below fair on the point again:** 0.349 vs 0.412 (87 flags, 5 games). Over the 9 graded NBA days (11-19..11-28): about 1,141 flags, hit 0.392 vs fair 0.414, below fair on the point on 7 of 9 days. This is a weighted sum of the daily buckets, with no pooled CI. It is evidence for per-line calibration (#847), never a gate.
+- **Soccer calibrated totals cleared 0 below:** 9-15 (0.375 vs 0.523, 24 flags / 20 games, CI [-0.294, -0.006]). Soccer is paper-only.
+- By market:
+  - full-game totals 0.530 vs 0.490 (417);
+  - full-game spreads 0.507 vs 0.489 (297); NCAAB's alone 0.451 vs 0.502 (122; 11-27: 0.689);
+  - segment spreads 0.420 vs 0.481 (69);
+  - segment totals 0.504 vs 0.504 (139);
+  - moneyline 0.526 vs 0.523 (95).
+
+### Pre-registered verdicts (standing P1-P6, P8)
+
+| # | prediction | result | verdict |
+|---|---|---|---|
+| P1 | 0 rail-card contradictions | 0 at all 45 readings; 1 skew-consistent (R21, McNeese @ Louisiana u97.5); 0 `ours_resim_tick` | **MET** |
+| P2 | board publication gap median <= 600 s, none > 1,800 s, 5:30-10:30 PM | 26 publications, median **589 s**, max **2,746 s** (6:22-7:08 PM), 12 over 600 s, 1 over 1,800 s (`p2_boardpub.py`) | **NOT MET** on the max (the median is met) |
+| P3 | first-reading flags at or below fair | 0.473 vs 0.494, CI [-0.091, +0.049] | **MET** (within noise) |
+| P4 | long shots (fair < 0.40) at most fair + 2 pp | 0.257 vs 0.249, +0.8 pp, 74 flags / 47 games | **MET** |
+| P5 | report NCAAB calibrated live full totals | 148 / 59 games, 0.466 vs 0.499; under 112 (0.429) / over 36 (0.583); the flagged lines went over 85 of 148 | report |
+| P6 | 0 pregame NCAAB / WNCAAB totals flags | 0 at all 45 readings | **MET** |
+| P8 | score floor: 0 college calibrated full totals below the score | **11 of 3,025** rows, at R12 (7) and R13 (4) | **NOT MET on the count; timing, not the floor** |
+
+- **Why P2 missed: the refresh-worker parent's ratchet, which the 7:13 PM restart reset.**
+  - The 2,746 s gap (6:22-7:08 PM CST) ended five minutes before the refresh-worker TERM (user "Restart now", #850, lane `board-split-memory-guard`).
+  - After the restart, the largest gaps were 998 s (it spans the restart itself) and 994 s.
+  - The tick extras count 87 `MEMORY_GUARD_ABORT` 5 AM-9 PM CST, 3 of them after the restart.
+  - The lane's own 6-hour verify read MET at 07:14Z: 3 aborts (25 in the 6 h before), 1 `heavy_build_refused` (6 before), parent p50 1,805 MB (deploys.md 2026-11-29 07:14:03Z).
+- **P8's rows are the last seconds of regulation.** The probe sampled 6 of the 11 rows, all in 2 games:
+  - Wofford @ Purdue Fort Wayne at R12, H2 0:15: the chip's own re-sim final 170.4 < 173 scored;
+  - NC Central @ Gardner-Webb at R13, H2 0:00: 150.2 < 151 scored.
+  - Both re-sims predate the score: timing, as on 11-20 and 11-27.
+  - **0 live bets on either game** (`live_bets_for.py`; Fort Wayne's 2 matches are from 11-13).
+
+### Owned readings
+
+- **R-N, the soccer lane-age Saturday re-measure (#865): MET.**
+  - `soccer_lane_age_1128.sh` (the 11-27 script plus a Saturday split; output `C:\tmp\railmon\rn_soccer_lane_age_1128b.txt`).
+  - Over 16:00Z 11-28..08:00Z 11-29 there were 128 soccer join builds with a match in play. The 21 with no memory-gate skip since the last lens write peaked at **132 s** (p50 39 s), under the 450 s bar. So 600 s refuses only stalls.
+  - The other 107 builds came after a gate skip: p50 1,154 s, max 5,543 s. Had the ceiling been `on`, 600 s would have refused 1,673 of the day's 2,229 priceable soccer rows (75%).
+  - 12-08 loads it as `shadow` only (user "yes, add #865 to the batch as shadow"). Soccer is paper-only.
+- **The carried card's rows (`8691fdc11`): the request half MET; the rows half has no population.**
+  - At 07:21Z 11-29 the served page carried SS @ HAW (NCAAF, Q4 0:13, from 11-28) and requested `/api/board/live-rail?date=2026-11-28`. The card rendered live, with "no plays".
+  - The 11-28 live rail held **0 rows**: every sport read `stale_`, and NCAAF's last write was 06:01:42Z.
+  - Refresh-worker's last 11-28 `LIVE_GAMELINE_BUILD` ran at the roll: NCAAF at 06:01:41Z considered 216 and wrote 0; soccer at 06:03:28Z wrote 0. Nothing built 11-28 after that.
+  - The 11-29 builds had no NCAAF, and soccer wrote 0 in all 53.
+  - Not falsified: the falsifier needs rows on the 11-28 rail. But the card cannot show rows until something builds the prior date's live lines after the roll.
+  - #869 (item O, 12-08) does that for NCAAB only (`SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS=ncaab`); tonight's carried games were NCAAF and MLS. The board's own carryover kept building 11-28 (`LAYER2_CARRYOVER` 06:06-07:16Z, `chips_live_now` 5 to 2).
+- **R-F (#850):** not taken; its qualifier excludes a restart night.
+
+### What the day found
+
+- **Late NCAAF and soccer games lose live pricing at the roll, as NCAAB did on 11-26.** SS @ HAW had no live lines from 12:01 AM to its final (~1:24 AM), and DAL @ POR none from 12:03 AM. Recorded as a lead; #869's switch takes a sport list, but only NCAAB is built and tested.
+- **The soccer live lens was stale at 20 of 45 readings** (16-82 min old, 1-19 matches in it), on live-odds-worker's memory gate again. `snapshot_stale` was the no-live reason for 8 matches.
+- **Games with no live model, as unique games: 65** (11-27: 50), counted by the first reason seen:
+  - `key_player_out` 17;
+  - `resimmed_model_by_helper_read` 10;
+  - `snapshot_stale` 8;
+  - `not_in_resim` 7;
+  - `orientation_reversed` 5 (I-29);
+  - `no_margin_anchor` 5 (WNCAAB; see the in-play anchor test below);
+  - `resimmed_lane_joined_rows_withheld` 3;
+  - `resimmed_few_priced_rows` 3;
+  - `resimmed_no_row_model` 2;
+  - `budget_exhausted` 2;
+  - `overtime_not_modelled` 2;
+  - `no_plays` 1.
+- **Sweeps refused: 414 of 590 (70%)**, the week's highest share (11-27: 62%).
+- **Other readings:**
+  - Dark rows: at most 13 (R11, 1:45 PM).
+  - NHL odds child age: peaked at 764 s.
+  - Overlay gaps over 360 s: 8, at 4 readings (max 500 s, R26 6:43 PM).
+  - 0 false flags, 0 missed.
+  - Web stale merges: 622 of 833.
+- **The WNCAAB in-play anchor test** (lane `wncaab-inplay-anchor-test`, closed 11:46 PM CST): 79 games, a median 0.78 pts from the close against 2.46 for the raw sim. It would reach 11 of 20 unpriced games (`.syndicate/findings_2026-11-28_wncaab_inplay_anchor.md`).
+
+### Loads (11-28 slate; none a betting change)
+
+| time (CST) | load | how |
+|---|---|---|
+| 10:27 AM | the cheat-sheet form sections print their own record (#862) | ff `3f50a330d` + reload-web |
+| 6:36 PM | the carried card's rows (this lane) | ff `8691fdc11` + reload-web |
+| 6:45 PM | the cheat-sheet Value, Matchups and picks records (#862) | ff `ad43edc61` + reload-web |
+| 7:13 PM | a fresh board-split parent (#850, user "Restart now"); it loads `ad43edc61` on that role | refresh-worker TERM |
+
+At 1:54 PM, #857's web recycle limit was aborted before the down; nothing loaded.
+
+### Open user decisions
+
+- **Build the WNCAAB in-play anchor**, default-off, for a betting-change window (asked 11:46 PM CST 11-28).
+- **The 12-08 window:** the batch LOAD YES ask for items A-O comes 12-07 2:00 PM CST. #865 rides as `shadow` only; `on` is not approved. Item O is NCAAB only.
