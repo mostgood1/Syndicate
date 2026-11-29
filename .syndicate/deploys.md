@@ -64678,3 +64678,40 @@ cal816\wncaab_fb_watch.py`, every 180 s). The first WNCAAB full-game totals row 
   - Base rate 11-01..11-23: kills on 7 of 23 days.
   - Since the GC revert: 11-24 0, 11-25 0, 11-26 1 (before the exit fix loaded), 11-27 0, 11-28 0, 11-29 0 to 7:48 AM.
   - Verdict window 11-27..12-05: **day 2 of 9 kill-free** (two kill-free days by chance: p = 0.484). Next reading 7:45 AM CST 11-30; the earliest verdict is 7:45 AM CST 12-06.
+
+## 2026-11-29 15:04:38Z (9:04 AM CST) -- READING (no deploy): NFL request-path ESPN calls over CST day 2026-11-28 -- MET (lane `nfl-request-path-espn`, todo #864; owed item (2) of `2026-11-27 18:46:53Z`; scheduled task `nfl864-day-reading-1129`; read-only)
+- betting change: no (a reading; nothing loaded)
+- **MET:** request-path `nfl_espn_game_state_fetch` 0 and `nfl_espn_player_box_fetch` 0 over 1229 web NFL builds; past-date probes, finals with a score / finals: 11-27 5/5, 11-26 5/5, 11-23 13/13, 11-22 13/13, 11-08 15/15; week 12 archive not yet written.
+- The fix held for a full CST day: no NFL ESPN call inside a web request, and past-date finals kept their scores. The lane's last owed reading is week 12's archive (`NFL_GAME_STATE_ARCHIVED ... week=12`) after MNF 11-30.
+- Reader `C:\tmp\nfl864\read_day.py` (WSL python3, nice 19; it was dry-run on 11-26, before the fix, and returned NOT_MET with 45 + 11 request-path lines). Its output, whole:
+
+```
+NFL864 reading day=2026-11-28 CST window 2026-11-28T06:00:00Z..2026-11-29T06:00:00Z (00:00-24:00 CST); read at 2026-11-29T15:03:54Z = 2026-11-29 09:03 AM CST
+fleet HEAD=ad43edc61 carries a99dc4492: yes
+web processes=3 switch SYNDICATE_REQUEST_PATH_ESPN_FETCH: {'absent': 3}
+web.log files read: ['web.log'] earliest line 2026-11-26T01:09:37Z, last line in window 2026-11-29T05:52:38Z -> covered: yes
+REQUEST-PATH nfl_espn_game_state_fetch=0 nfl_espn_player_box_fetch=0 other_nfl_espn=0 (all request-path operations in the window: 0; top [])
+web NFL card builds ([nfl_cards] LIVE_STATE lines): 1229
+requests served FROM_ARCHIVE by (seasontype,week): {(2, 6): 4, (2, 7): 12, (2, 9): 8, (2, 10): 20, (2, 11): 14} total=58
+requests served FROM_WORKER record by (seasontype,week), age s: {(2, 12): 'n=36 min=2 p50=50 max=85'} total=36
+state UNKNOWN (REQUEST_NO_FETCH) by (seasontype,week): 0
+player box no-fetch lines=47 requested=493 archive=493 worker=0 absent=0
+web read/write failures: 0; traceback frames in nfl/live_game_state.py or live_player_box.py: 0
+grader hour 08:00-09:00 CST (2026-11-28T14:00:00Z..2026-11-28T15:00:00Z): archive=34 worker=6 unknown=0 nfl_espn=0
+worker logs scanned=33: NFL_GAME_STATE_ARCHIVED since 2026-11-28T06:00:00Z = 0; worker WRITE_FAILED = 0
+record game_state_s2026_t2_w12.json: games=16 finals=5 age_s=23
+record game_state_s2026_t2_w13.json: games=14 finals=0 age_s=227
+player box records=5; disk archives: game_state_final=15 (week 12 absent), player_box_final=217
+PROBE 2026-11-27: http=200 13.5s nfl_chips=16 final=5 final_with_score=5 nfl_espn_lines=0 served: archive=0 worker=2 unknown=0
+PROBE 2026-11-26: http=200 0.5s nfl_chips=16 final=5 final_with_score=5 nfl_espn_lines=0 served: archive=0 worker=2 unknown=0
+PROBE 2026-11-23: http=200 0.4s nfl_chips=13 final=13 final_with_score=13 nfl_espn_lines=0 served: archive=2 worker=0 unknown=0
+PROBE 2026-11-22: http=200 0.4s nfl_chips=13 final=13 final_with_score=13 nfl_espn_lines=0 served: archive=2 worker=0 unknown=0
+PROBE 2026-11-08: http=200 0.8s nfl_chips=15 final=15 final_with_score=15 nfl_espn_lines=0 served: archive=2 worker=0 unknown=0
+grader run of 2026-11-28 (play_cards.log): 142 lines; NFL dates graded:
+  RECORDS 28207 from 2026-10-18..2026-10-18 sports=['nfl'] source=recorder | REASONS {"graded": 27230, "extra_dnp_void": 755, "extra_non_player_prop_unsupported": 130, "push": 92}
+  RECORDS 6466 from 2026-11-05..2026-11-05 sports=['nfl'] source=recorder | REASONS {"graded": 5909, "extra_dnp_void": 467, "extra_non_player_prop_unsupported": 80, "push": 10}
+  RECORDS 145798 from 2026-11-27..2026-11-27 sports=['nba', 'ncaab', 'ncaaf', 'nfl', 'nhl',  | REASONS {"graded": 93854, "not_yet": 41296, "extra_dnp_void": 1941, "extra_player_not_in_box": 1024, "extra_cards_not_gradeable": 904, "push": 498, "no_chip_match": 491, "extra_player_absent_unverifiable": 307, "extra_no
+  PLAY_CARDS_GRADE cards=548 due=33 closed=513 graded=518
+NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
+```
+- verify: this entry's `NFL864_DAY_VERDICT` line.
