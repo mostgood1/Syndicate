@@ -156,7 +156,7 @@ def test_a_stale_live_chip_rebuilds_only_its_sport(client):
     assert calls["built_sports"] == [["nba"]], "one sport, not the whole date"
     assert [c["game_key"] for c in body["chips"]] == ["inline", "s1"], "the rebuilt sport keeps its place"
     assert body["past_date_artifact"]["rebuilt_sports"] == ["nba"]
-    assert body["past_date_artifact"]["resolved_live"] == 0
+    assert body["past_date_artifact"]["resolved"] == 0
 
 
 def test_a_stale_live_chip_takes_a_newer_artifacts_copy_without_building(client):
@@ -171,8 +171,61 @@ def test_a_stale_live_chip_takes_a_newer_artifacts_copy_without_building(client)
     body, calls = _get(client, day, store, sports="soccer")
     assert calls["built"] == 0
     assert body["chips"][0]["state"] == "final"
-    assert body["past_date_artifact"]["resolved_live"] == 1
+    assert body["past_date_artifact"]["resolved"] == 1
     assert body["past_date_artifact"]["rebuilt_sports"] == []
+
+
+def test_an_unclosed_pregame_chip_of_that_day_takes_todays_copy(client):
+    # 11-25's last write held GB @ LA (NFL week 12) undated and `pregame`; the inline build had it FINAL, and
+    # today's artifact (the same week's chips) lists it final.
+    day = _past(4)
+    today = central_today_iso()
+    frozen = {"sport": "nfl", "game_key": "2026_12_GB_LA", "state": "pregame", "start_time_utc": None}
+    store = {
+        day: _artifact([frozen]),
+        today: _artifact([_chip("nfl", "2026_12_GB_LA", day, state="final", status_token="FINAL")]),
+    }
+    body, calls = _get(client, day, store, sports="nfl")
+    assert calls["built"] == 0
+    assert body["chips"][0]["state"] == "final"
+    assert body["past_date_artifact"]["stale"] == 1
+    assert body["past_date_artifact"]["resolved"] == 1
+
+
+def test_a_later_dated_game_with_no_own_date_artifact_takes_todays_copy(client):
+    # 11-27's two postponed soccer games (dated 12-03) read `pregame` in the frozen copy; no 12-03 artifact
+    # exists, and today's lists them postponed.
+    day = _past(2)
+    today = central_today_iso()
+    future = (date.fromisoformat(today) + timedelta(days=4)).isoformat()
+    store = {
+        day: _artifact([_chip("soccer", "s-ppd", future, state="pregame")]),
+        today: _artifact([_chip("soccer", "s-ppd", future, state="postponed")]),
+    }
+    body, calls = _get(client, day, store, sports="soccer")
+    assert calls["built"] == 0
+    assert body["chips"][0]["state"] == "postponed"
+    assert body["past_date_artifact"]["spliced"] == 1
+
+
+def test_a_suspended_chip_of_that_day_is_refreshed(client):
+    day = _past()
+    body, calls = _get(client, day, {day: _artifact([_chip("nba", "g1", day, state="suspended")])})
+    assert calls["built_sports"] == [["nba"]], "suspended is not over: no newer copy, so its sport is rebuilt"
+
+
+def test_terminal_chips_of_that_day_are_never_refreshed(client):
+    day = _past()
+    today = central_today_iso()
+    store = {
+        day: _artifact([_chip("nba", "a", day), _chip("nba", "b", day, state="postponed"),
+                        _chip("nba", "c", day, state="cancelled")]),
+        today: _artifact([_chip("nba", "a", day, state="live")]),
+    }
+    body, calls = _get(client, day, store, sports="nba")
+    assert calls["built"] == 0
+    assert [c["state"] for c in body["chips"]] == ["final", "postponed", "cancelled"]
+    assert body["past_date_artifact"]["stale"] == 0
 
 
 def test_the_newest_artifact_wins(client):
