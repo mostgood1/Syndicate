@@ -617,7 +617,7 @@ Per sport, forward (readings; no sport exclusions):
 **Proposals (a person decides):**
 1. **v6 (the pre-registered decision rule): Sim vs the line stops featuring as a bet section, in every sport.** Each row
    keeps the sim's number and its "Our sim" line (label, never hide). The header keeps its record: pre-launch and since
-   launch. Display only, not a betting change. Built only on the user's yes.
+   launch. Display only, not a betting change. Built only on the user's yes. **BUILT 2026-11-29 (user "Yes, build v6"), NOT LOADED:** `SECTION_RULES` 6; the page prints the retirement note with the record, and Every prop gains a "Sim projects" column. Replay on the fleet's 11-29 NBA + NFL sheets: Sim vs the line 25 -> 0 each, every other section identical.
 2. **Value's "needs the sim" (v2) is NOT proposed for change.** H5 was pre-registered as a reading. Forward, the rows the
    requirement removes did about as well (excess +0.75 vs -1.21), within noise. Without the requirement, v1 Value trailed
    the price (-4.0 [-7.3, -0.7]).
