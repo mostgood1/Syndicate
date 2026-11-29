@@ -126,3 +126,28 @@ def test_absent_switch_is_on_and_only_explicit_off_values_turn_it_off():
     assert hold.stale_hold_enabled({hold.FLAG: "typo"}) is True
     for value in ("off", "0", "false", "no", "OFF"):
         assert hold.stale_hold_enabled({hold.FLAG: value}) is False
+
+
+# --- the rail's endpoint calls it (reachability through the real payload) -----------------------------------------
+
+def test_live_rail_payload_stamps_held_rows_and_off_leaves_them(monkeypatch):
+    from syndicate.features.shared import live_rail_rows
+
+    card = {"kind": "game", "market_state": "live", "sport": "nba", "away_team": "Boston Celtics",
+            "home_team": "San Antonio Spurs", "market": "spreads", "live_model_probability": 0.6}
+    monkeypatch.setattr(live_rail_rows, "board_cards_from_overlay",
+                        lambda date_str: ([dict(card)], {"sports": {"nba": 1}, "newest_written_at": None}))
+    stale = (datetime.now(timezone.utc) - timedelta(seconds=400)).isoformat()
+    snap = {"games": [{"away_name": "Boston Celtics", "home_name": "San Antonio Spurs", "gameLens": [
+        {"key": "live", "source": "live_resim", "liveStateAsOf": stale, "projection": {"period": 4, "clockSeconds": 60}}]}]}
+    monkeypatch.setattr(hold, "_read_snapshot", lambda name: snap if name == "nba_live_resim.json" else None)
+
+    monkeypatch.delenv(hold.FLAG, raising=False)
+    on = live_rail_rows.live_rail_payload("2026-11-29", env={})
+    assert on["stale_hold"] == {"nba:end_game_state_stale": 1}
+    assert on["rows"][0][hold.HOLD_KEY] == hold.REASON_END_GAME
+
+    monkeypatch.setenv(hold.FLAG, "off")
+    off = live_rail_rows.live_rail_payload("2026-11-29", env={})
+    assert off["stale_hold"] == {}
+    assert hold.HOLD_KEY not in off["rows"][0]

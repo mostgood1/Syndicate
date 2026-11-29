@@ -114,6 +114,12 @@ def live_rail_payload(date_str: str, *, env: Mapping[str, str] | None = None) ->
     try:
         cards, report = board_cards_from_overlay(date_str)
         body["rows"] = [trim_row(card) for card in cards if _is_live_game_row(card)]
+        # Lane live-state-freshness-guard (LOAN from ncaab-total-overprojection): stamp `live_stale_hold` on every row
+        # of a game whose re-sim state is stale against the line now (display only; `live_stale_hold.py`). The page
+        # draws no green box on a held row. Off: SYNDICATE_LIVE_RAIL_STALE_HOLD=off.
+        from syndicate.features.shared.live_stale_hold import apply_holds
+
+        body["stale_hold"] = apply_holds(body["rows"])
         body["newest_written_at"] = report.get("newest_written_at")
         body["sports"] = report.get("sports")
     except Exception as exc:  # noqa: BLE001 -- the rail keeps the board's rows
