@@ -137,4 +137,24 @@ proposed as identical.
 
 `clv_join.py`, `order_clv.py` and `paper_settlement.py` are held by OPEN lane `clv-fair-close` (session
 69d80317; code landed `ed8f85d50` and loaded 11-27; owes readings only). Any fix here is a LOAN of one region,
-which needs that owner's or the user's yes. Asked of the user 2026-11-29 ~2:30 PM CST.
+which needs that owner's or the user's yes. Asked of the user 2026-11-29 ~2:30 PM CST; the user answered "Loan: index loop only (Recommended)", recorded on main `d04f03da7` (this lane's `Files:` + a loan note in `clv-fair-close`).
+
+## 7. The fix, designed (NOT BUILT), and its PRE-REGISTERED prediction (written 2026-11-29 20:42Z = 2:42 PM CST, before any build or load)
+
+The session was handed off by the user's ownership change before the build. Design, for the next driver:
+
+- `clv_join.py`: `SAME_BOOK_INDEX_ENV = "SYNDICATE_CLV_SAME_BOOK_INDEX"`, `same_book_index_enabled()` (truthy 1/true/yes/on; absent = off).
+- `_same_book_alternate_index(markets)`: (event_id, market, segment) -> [(bookmaker, state)] over every Mapping state, keys parsed by the scan's OWN expressions (`dict(part.split("=", 1) ...)`, `.strip()`, `.lower()`, `_key_segment`), in `markets` order, NOT filtered on the `event_id=` prefix (the scan is not).
+- In `compute_clv_for_date`: `if same_book_index_enabled():` iterate the lazily built index's entry for `event_key` with the same body (`our_price` -> `resolve_close` -> stamp `same_book`, `matched_bookmaker`, `open_price_override` -> break); `else:` the shipped loop VERBATIM. The prototype that proved it is `C:\tmp\l2cost\prof\clv_ab.py` (source-transformed copy).
+- One new line in both modes, never a report key: `[clv_join] CLV_SAME_BOOK date= sport= mode=on|off entries=<openings that entered the loop> markets=<len(markets)> seconds=<time in the loop>`. Off it is the baseline (work ~ entries x markets); on it is the reachability marker.
+- Tests (new `tests/test_clv_same_book_index.py`): off != on (patch the scan to count iterations: > 0 off, 0 on); identical reports off vs on on fixtures with two books on one event, a second segment, a key not starting `event_id=`, a non-Mapping state, and two qualifying books (the first in `markets` order must win); existing `tests/test_clv_join*.py` pass in both modes.
+- Betting change: landing default-off = no (one log line). Switching it on = YES (it moves the board build's cadence, which times every live bet) -> a betting-change window, the user's yes.
+
+**PRE-REGISTERED PREDICTION for the first busy Saturday after it is switched on** (same clock window 12:30-6 PM CST; baseline Sat 11-28 above; readers `clv_days.py` + `clv_per_build.py` + `bp_timeline.py`; comparable only if >= 20 games are live and the `BOOK_QUOTES_LATEST_STATS` us/row clock factor is within 0.8-1.25 of 7.2 us -- otherwise CONFOUNDED):
+
+- P1 reachability: every `[clv_join] CLV_SAME_BOOK` line reads `mode=on`; no `ORDER_CLV_FAILED` or `SETTLEMENT_FAILED` line the off days did not have.
+- P2 commit-phase CLV per build p50 <= 25 s (baseline 33.1 s); soccer's commit-phase call p50 <= 12 s (baseline 19.2 s).
+- P3 settlement-phase CLV: its cost is mostly the quote fallback (section 3), so the registered expectation is only 2-15 s less per straggler soccer call and a per-build p50 lower by >= 5 s.
+- P4 `board_publication` p50 lower by >= 10 s against the comparable baseline, with the build count stated.
+- P5 identity: `ORDER_CLV` `resolved` / `same_book_n` / `same_book_avg_clv_pct` on the first build after the switch equal the last build before it within one cycle's drift (no step change).
+- FALSIFIED if P2 reads > 28 s with the clock factor in range, or if any P5 field steps at the switch.
