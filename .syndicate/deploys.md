@@ -64495,3 +64495,67 @@ cal816\wncaab_fb_watch.py`, every 180 s). The first WNCAAB full-game totals row 
 - **verify (owed):** the 8:00 PM CST `SyndicateCheatSheetsTomorrow` build (watcher `watch_2000.sh`) stamps the 11-29 sheets' `section_records` with `value`, `matchup_spots`, `picks` and `price_plays` where the record holds them. `/cheatsheets?date=2026-11-29` then prints "Its official record, ..." in the Value and Matchups headers and "Syndicate picks, official record, ..." / "Price plays, official record, ..." in the picks header, where a sheet has picks.
 - **Revert:** `git revert ad43edc61` on main, then ff + reload-web. A stamped sheet's extra keys are then ignored. Nothing to clean on disk.
 - Claim released after this entry.
+
+## 2026-11-29 01:13:05Z (7:13 PM CST 11-28) -- DEPLOY (claimed refresh-worker TERM, no env change; loads the fleet checkout's ad43edc61, 260 commits on e37a9697f): reset the board-split parent's memory (todo #850, lane board-split-memory-guard; user "Restart now")
+
+- betting change: no -- every runtime commit in e37a9697f..ad43edc61 was classified, and none of them changes which bets are placed, sized, held or exited (findings §30 for the first 223; the last 37 below)
+- **User:**
+  - "Yes, tonight", to "Restart the refresh-worker tonight once no game is live?".
+  - Then "Restart now" (~7:04 PM CST 11-28, session 644b05ff), to "Restart the refresh-worker now, mid-slate, instead of after the last game?".
+- **Why (findings §29):**
+  - Under today's head rule, J's self-recycle was held every morning, so parent 469 grew from 1,096 to 2,189-2,375 MB while the rest of the role tree did not grow.
+  - Against the declared 7,936 MB ceiling, the board child's guard (floor 1,900 MB) found 1,706-1,800 MB and refused builds:
+    - 11-28 had 17 `heavy_build_refused` recycles, against 0-3 a day on 11-22..11-27;
+    - the last 6 h before the restart had 25 `MEMORY_GUARD_ABORT`, 6 recycles and 22 builds, against 64-75 builds per 6 h on 11-26;
+    - no build finished from 00:22:38Z to 01:08:24Z (45.8 min) during the live slate.
+- **What refresh-worker loads.**
+  - It is the checkout's code into the parent only. The board child and the job subprocesses are fresh interpreters that already run the checkout.
+  - The first 223 commits (`e37a9697f..3f50a330d`, 36 runtime) are classified in findings §30: 10 tooling, 8 default-off with every key absent, 13 display or web-only, and 5 worker changes registered or measured no.
+  - The last 37 (`3f50a330d..ad43edc61`) have 4 runtime commits:
+    - `ad43edc61`: cheat-sheet headers, display only; its web load at 00:45:53Z was betting change no.
+    - `8691fdc11`: a rail template, display.
+    - `8d83b3157`: `surface_consistency_check.py`, monitoring.
+    - `561f34aad` (#869): `run_refresh_worker.py` and `refresh_ncaab_odds_history.py`, behind `SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS`. Absent = OFF in code. Its own message calls it a betting change for a window load; it is inert here.
+  - **The switch keys, by NAME only:** 0 matches in `local_production.env`, `fleet_env/refresh-worker.json`, the role spec, and both `/proc/469/environ` and `/proc/2366959/environ`. The keys:
+    - `SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS`, `_HOURS`;
+    - `SYNDICATE_CELL_CALIBRATION_RANK_STAKE`, `_LIVE_PROB`, `_DISPLAY`;
+    - `SYNDICATE_LIVE_GAMELINE_SOCCER_LANE_AGE`;
+    - `SYNDICATE_NBA_PREGAME_REUSE_MAX_AGE_SECONDS`, `_WINDOW_HOURS`;
+    - `SYNDICATE_BOARD_PROCESS_PARENT_RECYCLE_HEAD_RULE`;
+    - and, after the restart, `SYNDICATE_BOARD_PROCESS_HOST_OVERDRAFT_MB`.
+  - A TERM reuses the env built at `up`: 194 `SYNDICATE_` keys before and after (names only).
+- **Gates:**
+  - **Claim:** ACQUIRED 01:05:29Z, ttl 3600.
+  - **After-save point:** reader `C:\tmp\w1208_headrule\wait_rw_save.sh` read `SAVED_IDLE` at 01:12:23Z. The build started 00:56:52Z and saved (`STATE_PERSIST_BEGIN`) 01:08:49Z, then `LOOP_ITERATION` 01:10:06Z. No job of 469 but the board server.
+  - **Baseline** at 01:12:36Z.
+  - **Preflight:** `CLEAR: only infrastructure processes running` at 01:12:54Z. Target `ad43edc61`, `--betting-change no`, 3 pairs, from the worktree at `origin/main` `ba31b1894`.
+  - **Kit:** `C:\tmp\w1208_headrule\term_rw_ad43.sh`, which refuses unless the fleet HEAD is exactly `ad43edc61` and the pid is 469.
+    - Its first version was pinned to `3f50a330d` and refused with `HEAD_NOT_THE_CLASSIFIED_SHA`, because web's 00:45:53Z ff had moved the checkout. The 37 commits were classified, and the kit re-pinned.
+    - The dry run passed.
+- **TERM:** 01:13:05.629Z, pid 469, which had been up since 17:12Z 11-26 (201,659 s, 56.0 h).
+  - New pid 2366959 first seen 01:13:13.705Z; `[refresh_worker] BOOTED` 01:13:13.689Z.
+  - `role_restarts.jsonl`: `exit`, code 0, claimed, holder board-split-memory-guard.
+- **Load checks:** all MET.
+  - `BOARD_PROCESS_CEILING_CREDIT from_mb=7168 to_mb=7936`, `PARENT_TRIM_STARTED interval_s=300`.
+  - `CHILD_SWITCHES raw_lifeline=1 recycle_after_build=1 ceiling_credit=7168+768 jobs_margin_mb=400`.
+  - `PARENT_RECYCLE_ARMED threshold_mb=1500 window_utc=09-12 min_uptime_s=21600 boot_head=ad43edc61c04 head_rule=any`.
+  - healthz 200 at 01:13:39Z; 0 Traceback in all three role logs to 01:25Z.
+- **Expect vs measured:**
+  - `refresh_worker_pid` 469 -> new: 2366959, **MET**.
+  - `parent_rss_mb` 2,357 -> <1300: **1,424 MB at 01:25:37Z (+12.5 min), NOT MET**.
+    - Its 29 samples to 01:25:00Z: p50 1,199, max 1,520.
+    - 11-21's fresh parent read 1,113-1,174 MB at +8-12 min, so tonight's first build, during a live Saturday slate, lifts it higher.
+    - Still 933 MB below the baseline. The declared headroom low since the restart is **2,555 MB** (29 samples), against 58-1,800 MB on 11-28.
+  - `memory_guard_aborts_6h` 25 -> <=7: **owed at 07:13Z** (1:13 AM CST). 0 aborts and 0 refusals to 01:25:09Z.
+- **Cost:**
+  - First `BOARD_BUILD_TIMING` 01:25:02.757Z (wall 469.6 s, ok=True).
+  - The last build before it was 01:08:24Z, so **the board went 998 s (16.6 min) unbuilt**. That includes the cold first build; the gap before the restart was 45.8 min.
+  - The worker's live work paused about 8 s for the respawn.
+- **J tonight:** the new parent is already near J's 1,500 MB threshold, and its uptime passes 21,600 s at 07:13Z, inside the 09-12Z window.
+  - Under `head_rule=any`, J recycles it at 3-6 AM CST if it is over 1,500 MB and the checkout is still `ad43edc61`.
+  - Any ff before then holds it.
+- **Lead:** a `[python] <defunct>` child of the new parent at 01:25:37Z (etimes 164), not chased.
+- **Claim released** 01:26:39Z (status: free).
+- **verify (owed):**
+  - `memory_guard_aborts_6h` <= 7 at 07:13Z, with `heavy_build_refused` recycles and `BOARD_BUILD_TIMING` over the same 6 h. Reader: `C:\tmp\w1208_headrule\baseline_rw_ad43.sh`; its "last 6 h" line.
+  - The parent's 6-hour median against 11-26's 1,096 / 1,181 MB (`parent_trend.py`, after changing its hard-coded boot to 01:13Z 11-29).
