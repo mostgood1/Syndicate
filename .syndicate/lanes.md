@@ -2864,6 +2864,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - SEQUENCE (2026-11-29): (1) 11-29 23Z-05Z: #857 P1-P9 (P8 CONFOUNDED by #871's 3 reload-web 18:50-19:03Z) + #850 Sunday NFL evening, both read-only; no fleet events on web/refresh-worker in that window. (2) 11-30 09Z: J holds on head_rule=any (boot ad43edc61, disk e0fe19f7f) = EXPECTED, already pre-registered by #850 section 33. (3) After (1): if #857 P1 <= 4/h, close web-recycle-anon-limit; close board-read-cold-share with the shared copy kept on (#857 P6 as its last reading); mark 12-08 item M LOADED. (4) now..12-07: #872 profiles read-only, names regions (board_build_process.py via the borrower's loan; intelligence_state.py as a named region beside #853's and the skip-keys one), lands default-off. (5) Sat 12-05, read 12-06: web-silent-worker-kills 9-day verdict + #871 Saturday reading against the same day's recycles. (6) 12-08 window: #850 A + B as queued; #872 not in it. (7) #872: replay shows identical rows and plans -> not a betting change, loads outside a window after #850's 12-08 reading; else default-off until the scale-up gate reads (no betting changes 12-22 or later, user's 12-08 batch choice).
 
 ### nhl-live-lane-flicker — OPEN — opened 2026-11-29 — session db579b68-ac5e-48f6-8fbd-f9c3e3f7b480
+- Area: nhl
 - Area: nhl (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
 - Goal: Explain why live NHL games carry a live_resim lane in some board builds and not others (rail monitor I-30) with the share of live-NHL-game-minutes with a model on 11-18 and 11-19 as the denominator; a default-off fix (absent env = old behaviour) with off != on and reachability tests, on main; a pre-registered prediction for the first NHL evening after a load; the load put to the user (betting change: loads only in a betting-change window, next 2026-12-08)
 - Files: syndicate/features/nhl/live_resim.py (live_state_from_score_row's intermission branch + the game order and intermission memo and budget of build_live_lens_snapshot + NhlLiveGameState and build_game_lens's intermission field + their new switch helpers ONLY), tests/test_nhl_live_intermission_resume.py (NEW), scripts/nhl_live_lane_coverage.py (NEW), tests/test_nhl_live_lane_coverage.py (NEW), scripts/nhl_live_resim_input_checklist.py (the LIVE_STATE_INPUTS clock.inIntermission row ONLY), .syndicate/findings_2026-11-29_nhl_live_lane_flicker.md (NEW), docs/ai_context/todo.md (the new item section for this lane ONLY)
@@ -2877,6 +2878,30 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - Fix: `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME` (absent = refuse) and `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS` (absent = 25 s). 38 + 4 new tests; 129 existing NHL live tests pass; off byte-identical to origin/main (A/B, real engine).
   - Prediction pre-registered (findings section 5): with a model >= 90%, `in_intermission` <= 1% on the first slate with >= 7 games after the load.
   - A BETTING change when switched on: it loads only in a window (next 2026-12-08). The load is put to the user; joining the 12-08 batch needs their add yes (lane `window-1208-batch`).
+- ADD YES 2026-11-29, between 2:08 and 2:38 PM CST, this session (db579b68), to "Add the NHL fix (both switches, 60 s budget) to the 12-08 window batch?": "Yes, add it". It is an ADD yes for the 12-08 batch, NOT a load yes.
+  - NOT YET IN THE BATCH. Only lane `window-1208-batch` adds items (the window file, both batch prompts, the 12-07 ask prompts, and the ask recorder, which takes letters A-O). Its session f6c01c37 (app session local_91b0c989) is ARCHIVED. Lead filed to area fleet-ops (`.syndicate/leads.md`); the user has been told.
+  - Kit READY for item P: `C:\tmp\w1208_nhl875\kit_env_nhl875.sh` (sha16 `0871a38c2dd7812b`). It appends two LIVE_ODDS_WORKER__ lines; it is idempotent; CONFLICT rc 5 if either key already exists in any form.
+  - Self-test PASS 20:38:41Z (`selftest_kit.sh` sha16 `347384176cf0ccc1`, output `selftest_kit.out`): the restore was byte for byte, and the real env sha16 `86f2e8bde789597d` was untouched. Both keys are ABSENT on all three roles.
+  - The prefix resolves on live-odds-worker only, checked with the loaded `LIVE_ODDS_WORKER__SYNDICATE_EXIT_HOLD_VALUE`.
+  - REQUIRED SHA `502e10567`. The load check is the snapshot's `budgetSeconds` = 60.0 and `coverage.intermissionResume` present (`scripts/rail_monitor/nhl_lens_peek.py`).
+  - The prediction is findings section 5.
+
+### nhl-owner — OPEN — opened 2026-11-29 — session db579b68-ac5e-48f6-8fbd-f9c3e3f7b480
+- Area: nhl
+- Goal: Own the NHL area (.syndicate/owners.md; user 'Yes, as drawn' 2026-11-29; ownership change relayed to session db579b68 2026-11-29): one NHL queue of readings and fleet events in this block; at most 4 open NHL child lanes; every NHL child carries an Area: nhl line and a pointer line here. EDITS NO CODE: each child keeps its own files and readings
+- Files: none (ledger-only: this block and one Area or pointer line per NHL child lane)
+- Hypothesis: n/a (an owner lane, not diagnostic)
+- Falsification test: n/a
+- Verification: scripts/check_area_owners.py reports no NHL finding (no NO_OWNER for nhl and no TOO_MANY_KIDS for nhl); each NHL reading or fleet event has a dated line here naming its window
+- Blocked by: none
+- CHILD 2026-11-29: lane nhl-live-lane-flicker (todo #875) -- opened before areas existed; its Area: nhl line was added at this lane's open. Open NHL children: 1 of at most 4.
+- QUEUE 2026-11-29 (NHL readings and fleet events, in order):
+  - (1) #875 load: the user's ADD yes is recorded in the child. It is NOT in the 12-08 batch until a live session drives `window-1208-batch` / fleet-ops (f6c01c37 is archived). Its load still needs a 12-07 LOAD YES under that batch's own rules. Betting change: yes. Next window 2026-12-08 2-7 AM CST.
+  - (2) After any #875 load: the first slate with >= 7 NHL games is read with `nice -n 19 python3 scripts/nhl_live_lane_coverage.py --date <slate>` against the pre-registered prediction (findings section 5).
+- CROSS-AREA HOLDERS of NHL files (lanes of other areas; each keeps its own claim):
+  - `live-player-exit-gate`: `nhl/live_resim.py`, the player-exit section;
+  - `cheat-sheets`: `nhl/skater_vs_goalie.py`;
+  - `surface-consistency-oversight`: `blueprints/nhl.py`, `nhl/cards.py` and `nhl/picks.py`.
 
 ### soccer-owner — OPEN — opened 2026-11-29 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - Area: soccer

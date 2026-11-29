@@ -125,6 +125,12 @@ Two lanes the triage proposed closing were left OPEN on purpose:
   `LIVE_ODDS_WORKER__SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS=60`, a fleet ff carrying the code, and a drained
   down/up. It belongs in a betting-change window (next 2026-12-08 2-7 AM CST). Joining the 12-08 batch takes the
   user's own add yes (lane `window-1208-batch`).
+  - **ADD YES 2026-11-29**, between 2:08 and 2:38 PM CST, in session db579b68: "Yes, add it", to "Add the NHL fix
+    (both switches, 60 s budget) to the 12-08 window batch?". This is an add yes, not a load yes.
+  - **NOT YET IN THE BATCH.** Only lane `window-1208-batch` can add items: its prompts and its A-O recorder. That
+    lane's session, f6c01c37 (local_91b0c989), is archived.
+  - Kit ready and self-tested: `C:\tmp\w1208_nhl875\kit_env_nhl875.sh`. A lead to area fleet-ops is in `leads.md`.
+    Owner lane: `nhl-owner`.
 - **Prediction, pre-registered** (findings section 5): on the first slate after the load with >= 7 NHL games:
   - with a model >= 90%;
   - `in_intermission` <= 1%;
