@@ -64855,3 +64855,16 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - The board query is 58.2 MB, and **`by_sport` is 31.2 MB of it**. It is sent in full because its rows differ from `ranked_all`'s (`trace`, `score_breakdown`, `selection`, `quote`, `movement`), all 6,271 rows, with or without the tag. The page never reads `by_sport`: its only mention is the alias rebuild. Web's recycles are the board query (todo #867).
 - **verify:** `live_tag_follows_verdict` bad 0 on a reading while plans hold positions; first read with "buying" > 0 in `LIVE_VERDICT_WRITTEN`.
 - **Revert:** `git revert 7343648a5 acf61d888` on main, then ff + reload-web + a board-child TERM. With no document the surfaces show no tag.
+
+### 2026-11-29T19:43Z — READING (lane live-player-exit-gate, todo #814): NFL Tyler Shough (NO, CIN @ NO, event 401873087); FIRST measurement of a flagged-out player's own live props, and they are on the grid UNMARKED
+- betting change: no (read-only watch)
+- Producer (refresh-worker): `[nfl_live_resim] PLAYER_OUT event=401873087 team=NO player='Tyler Shough' reason=injured_in_play key=True source=pbp since=2026-11-29T19:38:20Z` was logged at 19:40:31.054Z (1:40 PM CST), 2 min 11 s after the play. The tick showed live_games=6, players_out=11 and key_players_out=1.
+- Hold: `ExitHold.check` = `fail key_player_out ['NO:Tyler Shough:injured_in_play']` (snapshot 13:40:29 CST).
+- Board: the `LIVE_GAMELINE_BUILD sport=nfl` builds went from full_games=5 at 19:38:14Z to full_games=4 at 19:41:35Z, 64 s after the flag. The game's 27 gameline cards before the flag were all `board_lane=opportunity` / `source=layer2_inplay_overlay` (consensus lane, not withdrawn by design, user 11-24).
+- **Out player's props**: the post-flag NFL grid (written_at 19:42:06Z, 1 min 35 s after the flag) carries 2 Tyler Shough cards:
+  - `Interceptions 1.5 +130`, ev_pct -2.46;
+  - `Passing TDs 0.5 -167`, ev_pct -7.77.
+
+  Both are `board_lane=opportunity`, `live_player_out=None`, `edge_unavailable_reason=None`. So the out flag does NOT reach the out player's own prop cards, and the books are still quoting him; NBA showed the opposite in 4 of 4. Both cards are negative EV, so nothing would be bought from them at these prices. The plan's `key_player_out` backstop is the only thing that would stop a positive-EV one.
+- Plan: generated_at 13:24:27 CST predates the flag (no `key_player_out` key; 0 Shough mentions). The post-flag plan is unread.
+- The grid recorder (grid_outlog.py) is NBA-only, so this was read by hand.
