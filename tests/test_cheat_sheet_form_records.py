@@ -108,7 +108,7 @@ def test_the_page_prints_the_records_only_when_the_build_stamped_them():
     # display only: the same members either way
     assert on["sections"] == off["sections"] and on["sections"]["consistency"] == [0] == on["sections"]["hot_streaks"]
     page = (REPO / "syndicate" / "templates" / "cheat_sheets.html").read_text(encoding="utf-8")
-    assert 'RECORD("consistency")' in page and "blurb += RECORD(key)" in page and 'RECORD("matchup_spots")' in page
+    assert 'RECORD("consistency")' in page and "blurb += RECORD(recordKey)" in page and 'RECORD("matchup_spots")' in page
     assert 'sectionRecord(d, "picks") + sectionRecord(d, "price_plays")' in page
     assert "d.section_records_text" in page
 

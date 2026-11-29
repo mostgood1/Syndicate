@@ -672,7 +672,7 @@ def test_mlb_rows_read_their_form_from_the_boards_own_provider(monkeypatch):
     sheet = m.build_sport("mlb", rows, selected_date="2026-10-14", cap=10, dvp={})
     check = sheet["rows"][0]["check"]
     assert check["form10"]["games"] == 10 and check["form10"]["hits"] == 8 and sheet["rows"][0]["form_labels"][0] == "2026-10-14"
-    assert sheet["sections"]["consistency"] == [0]                               # 8 of 10: it now has a section
+    assert sheet["sections"]["consistency_trend"] == [0]   # 8 of 10: it now has a section (a trend display, rules v7)
     monkeypatch.setattr(irm, "recent_values_for", lambda row: None)
     assert m.board_recent_form(dict(base), "2026-10-14") == {}                    # no provider games: a blank, not a guess
 
@@ -891,11 +891,11 @@ def test_the_line_and_side_the_days_first_build_showed_stay_put_when_prices_move
     evening = [row("under", 1.0, 0.7), row("over", 3.0, 0.3)]               # the prices flipped
     held = m.lock_primaries(evening, lock, selected=day, today=day, at="2026-10-17T01:27:00Z")
     assert held == lock and cs.primary_lines(evening) == {0}
-    assert cs.sections(evening)["consistency"] == [0]                         # still in the section, still the under
+    assert cs.sections(evening, rules=6)["consistency"] == [0]                         # still in the section, still the under
 
     # Reachability: without the lock the evening build shows the over, and the under leaves the section.
     unlocked = [row("under", 1.0, 0.7), row("over", 3.0, 0.3)]
-    assert cs.primary_lines(unlocked) == {1} and cs.sections(unlocked)["consistency"] == []
+    assert cs.primary_lines(unlocked) == {1} and cs.sections(unlocked, rules=6)["consistency"] == []
 
     # The books pulled the locked line: the usual rule picks again, and the lock waits in case it returns.
     pulled = [row("under", 1.0, 0.6, line=3.5), row("over", 3.0, 0.4, line=3.5)]
