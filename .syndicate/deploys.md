@@ -64575,3 +64575,12 @@ cal816\wncaab_fb_watch.py`, every 180 s). The first WNCAAB full-game totals row 
   - Matchups: "Its official record, Oct 15 - Nov 26: 228 bets (112-116), ROI -7.6% ... The last 14 days (Nov 13 - Nov 26): 69 bets (36-33), ROI -2.9%."
   - Consistency and Hot streaks print as before.
 - The numbers equal the pre-load dry run on the same `record.json`.
+
+### 2026-11-29T03:07Z — READING (lane live-player-exit-gate, todo #814): NBA Myles Turner (MIL @ OKC, event 401910049); the first exit read with the grid recorder running
+- betting change: no (read-only watch)
+- Producer: `PLAYER_OUT event=401910049 team=MIL player='Myles Turner' reason=off_floor key=True source=pbp since=2026-11-29T02:22:16Z`, first logged 03:04:04.983Z (9:04 PM CST). The tick showed live_games=3 and key_players_out=1.
+- Board: `LIVE_GAMELINE_BUILD sport=nba` at 03:06:08Z had full_games=2 with 3 live games (the 03:04:04 tick), so the MIL game was withdrawn from full-game model lines. The ledger has 0 rows for 401910049 on 11-28.
+- Grid recorder (the out player's own props): it logged the 03:04:18Z and 03:05:10Z grid writes with OUT=['Myles Turner'], and both had 0 Turner cards. The 03:05:10Z grid has 758 cards in all; the MIL game has 177 of them, including props for 10 other players, but "Turner" appears 0 times in the file.
+- Books: across the 5 OddsAPI registry files for 11-28, the latest Turner `last_seen_at` is 02:20:55Z. That is before he left the floor (02:22:16Z) and 43.2 min before our flag. Books stopped quoting before our flag in 4 of 4 timed cases (Walter, Gonzalez, Martin, Turner).
+- Plan: generated_at 20:50:11 CST (02:50Z) predates the flag; it holds `key_player_out {"ncaaf":1}`, which is not this game. 0 Turner mentions. The post-flag plan is unread.
+- Reading: the out-player-props layer has now been measured once, and it was empty both before our refusal and after it. Our flag was not what kept those cards out: the books had already stopped quoting him.
