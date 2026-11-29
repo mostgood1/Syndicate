@@ -475,6 +475,80 @@ mostly noise.
    1,419 matched; exploratory). `leads.md` 2026-11-28.
 4. **For `fair-price-v2`, with proposal 5 of section 4 and proposal 8 of the 11-13 findings:** where one book's price
    beats the consensus, outcomes side with that book even against the CLOSING consensus (Value fit -3.6 [-7.0, -0.2]).
-   The median consensus under-weights the off-consensus book.
+   The median consensus under-weights the off-consensus book. **WITHDRAWN 11-28 by section 10:** a book-weighted fair does not beat the median out of sample (dLL -0.00 [-0.01, +0.00], 752 holdout rows), and no book's outliers are stably informed. Not handed to `fair-price-v2`.
 
 Not proposed: any market, side, sport or price-band exclusion.
+
+## 10. The best-price-book study -- no book's outlier prices are stably informed or stale; a book-weighted fair does not predict better out of sample; ALL FOUR HYPOTHESES FAIL, and section 9's proposal 4 is withdrawn
+
+User 2026-11-28 "Yes, run it" to "Run the best-price-book study?". Hypotheses H1-H4 and the engine read were pushed
+(`ef3c11c85`) BEFORE the run. Read-only, nice 19, fleet checkout `ad43edc61`, 01:09-01:15Z 11-29 (7:09-7:15 PM CST;
+5 min 46 s, 67 MB). Kit, durable: `C:\SyndicateProd\research\cheat_sheet_best_book_2026-11-28\` (`best_book.py`, `run_best_book.sh`, `best_book_out.txt`,
+`best_book_rows.jsonl.gz`).
+
+**Why.**
+- Value's outcomes hit 3.6 pts below even the closing fair (section 9).
+- An outcome-blind count found 94% of rows with EV >= 2 at the best price have exactly ONE book beating the fair by 2%+.
+  In the NBA that book is Bovada on 56% of them.
+- The 11-13 assessment had found EV >= 2 rows whose best price is Bovada hitting -4.2 pts [-8.3, -0.5] (10-15..11-12).
+
+**Method.**
+- Population: two-sided primary rows with EV >= 2.0 at the best price, graded: 2,280 (fit 1,433, holdout 847).
+- LONE = exactly one book in `book_prices` at EV >= 2: 1,319 / 798 (92% / 94%). SHARED: 112 / 48.
+- The outlier is always the row's best-price book (1,319 of 1,319, 798 of 798).
+- At the cutoff min(final build, tip), from the quote logs with the grader's method:
+  - p_cons = the median of per-book Shin fairs.
+  - p_B = the outlier book's own two-sided fair. Available on 1,223 / 752 lone rows; BetRivers quotes both sides on
+    only 51%.
+  - w_B = sum(y - p_cons) / sum(p_B - p_cons): 0 means the consensus is right, 1 means the outlier book is right.
+- **Parity guard: PASS.** The close rebuilt this way equals the postmortem's on 1,114 of 1,114 featured Value bets.
+  The sheet's fair sits -0.05 / -0.04 pts from the rebuilt median at the cutoff.
+
+**Verdicts:**
+
+| | result (fit / holdout) | verdict |
+|---|---|---|
+| H1 Bovada replication | lone Bovada rows' excess -3.43 [-7.96, +1.44] (586) / **-1.84 [-8.14, +4.51]** (414); ROI -4.6% / -1.0% | **FAIL**: 11-13's -4.2 does not replicate beyond noise |
+| H2 books differ, stably | w_B: Bovada +0.72 [-0.32, +1.69] / +0.38 [-0.94, +1.61]; BetMGM +0.23 / -0.68; Pinnacle -0.63 / +0.49; BetRivers -0.87 / +0.85. Slope of holdout per-book excess on fit (4 books) **+0.09 [-1.65, +1.72]** | **FAIL**: no book beyond noise in both windows; a book's fit record does not predict its holdout |
+| H3 lone vs shared | lone - shared -1.21 [-10.19, +7.91] / +8.73 [-3.90, +21.60] | **FAIL** (48-112 shared rows) |
+| H4 book-weighted fair | fit weights Bovada 0.72, BetMGM 0.23, pooled 0.36; holdout dLL **-0.00 [-0.01, +0.00]** on 752 rows, Brier the same | **FAIL** |
+
+**What the numbers say.**
+- **The outlier gap is the selection itself.** Every book's own fair sits 4.1-5.0 pts below the consensus on its lone
+  rows (Bovada -4.78 / -4.81, BetMGM -4.89 / -4.82, Pinnacle -4.73 / -4.84). A lone price 2% beyond the fair implies
+  about that much, whichever book it is. So `p_B` adds almost nothing the EV threshold did not already say.
+- **Lone rows hit somewhat below the fair, within noise:** -2.67 [-5.54, +0.10] / -1.54 [-5.47, +2.48], ROI -2.8% /
+  -0.6%. That is a pooled weight of about 0.36 on the outlier in the fit window. It does not hold up as a better fair
+  on the holdout (H4), and it does not split by book (H2).
+- **Applying the fit weights would empty Value.** 735 of the 752 holdout lone rows drop below EV 2, and they returned
+  -0.9% (excess -1.63 [-6.04, +2.75]). The 17 that stay are noise.
+- **The record's own featured Value bets:**
+  - Fit: lone 784 bets, -5.6%; shared 87 bets, -1.6%.
+  - Holdout: lone 242 bets, +4.3%; shared 15 bets, -67.5%.
+  - By book, the holdout reverses the fit. Bovada went from -8.2% (293) to +16.0% (81); BetMGM from +1.6% to +7.2%.
+    Every per-book interval spans 0.
+
+**Engine read.**
+- The sim's side among lone rows:
+  - fit: agree +1.76 vs against -5.19 [-9.39, -0.67], difference +6.95 [-0.17, +13.83];
+  - holdout: agree -1.79 vs against -1.17, difference **-0.63 [-8.74, +7.73]**.
+- The fit-window separation did not persist. That matters for v2's "Value requires the sim to agree" (chosen on the
+  fit window, 11-13): it shows no lift on this holdout population, within noise either way.
+- The sim agrees with Bovada's outlier side least (41% / 41%) and with DraftKings / BetMGM / BetRivers most (51-64%).
+  Neither pattern carries an outcome difference beyond noise.
+- Consistent with todo #868: the sim's gap to the line is mostly noise.
+
+**Proposals (a person decides):**
+1. **No v6 rule and no per-book label.** A book's outlier record does not persist (H2 slope +0.09 [-1.65, +1.72]), so
+   a label would print noise as a book's reputation.
+2. **Section 9's proposal 4 is WITHDRAWN** as a hand-off to `fair-price-v2`. "The median consensus under-weights the
+   off-consensus book" was a point estimate. A book-weighted fair does not beat the median out of sample (H4), and the
+   lone rows' shortfall is within noise in both windows.
+3. **What is left for Value is the price, and its own record now says so** (the header record, `ad43edc61`, loaded
+   today). In the holdout, Value's lone rows return about the price (-0.6% on 798 population rows; featured +4.3% on
+   242). Nothing here can be fixed book by book.
+4. **For the engine owners (a reading, not a rule change):** v2's sim-agreement requirement for Value shows no
+   out-of-sample lift on this population (-0.63 [-8.74, +7.73]). Judge it by Value's record as it accumulates; nothing
+   is proposed now.
+
+Not proposed: any market, side, sport, price-band or book exclusion.
