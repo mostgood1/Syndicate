@@ -64715,3 +64715,46 @@ grader run of 2026-11-28 (play_cards.log): 142 lines; NFL dates graded:
 NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 ```
 - verify: this entry's `NFL864_DAY_VERDICT` line.
+
+## 2026-11-29 15:05Z (9:05 AM CST 11-29) -- READING, no deploy: todo #780's post-load grade against finals, THIRD LOOK (after Saturday 11-28) -- **NCAAF totals tempering now HELPS (-0.009 +- 0.009, 183 g; first time at this look, after two INCONCLUSIVE); NCAAF spreads, NBA totals, NBA spreads k 1.57 HELPS again; no cell HURTS; NBA totals board still WORSE THAN MARKET (+0.016 +- 0.013, 104 g); NCAAF totals board still BEATS MARKET; WNCAAB spreads board newly WORSE THAN MARKET; NCAAB not run: memory (3,446 MB available < 6,000)**
+- **Scheduled task:** `live-780-postload-grade-1129` (user, 2026-11-15: "Schedule the 11-28 re-run too"). Read-only; nothing changed, restarted or deployed.
+- **Earlier looks landed:** 11-17 14:52Z (8:52 AM CST) and 11-22 15:03Z (9:03 AM CST) READINGs above; outputs `C:\tmp\livegrade\grade780\grade_1117.out`, `grade_1122.out`.
+- **Loads still in the fleet checkout** (`~/Syndicate`, `git merge-base --is-ancestor`): YES `0f6e4a723`, YES `89e2d2a0c`, YES `273a4a599`.
+- **Grader is the one fixed 11-14 ~9:15 PM CST:** sha256 prefixes `post_load_grade.py` 04b84c2cf2f3db9a, `live_totals_grade.py` be754fe41ee8cca2 -- both match.
+- **Rule (fixed 11-14 ~9:15 PM CST, applied UNCHANGED):** population = ledger rows (segment full) recorded after the last load that changed their market, matched to ESPN finals, one row per (event_id, live_state_as_of, line). A = Brier(served) - Brier(unscaled) on k != 1 rows, game-clustered 95% CI: INSUFFICIENT < 30 games; HELPS if upper < 0; HURTS (= FALSIFIED) if lower > 0; else INCONCLUSIVE. B = priced served model - market Brier: BEATS MARKET if upper < 0; WORSE THAN MARKET if lower > 0; else NO DIFFERENCE; INSUFFICIENT < 30 games. **This is the THIRD look at a growing population; the 95% CI is not adjusted for three looks.**
+- **Commands:**
+  - a: `wsl -d Ubuntu-24.04 -- bash -c 'SPORTS=ncaaf,nba,wncaab nice -n 19 python3 /mnt/c/tmp/livegrade/grade780/post_load_grade.py </dev/null > /mnt/c/tmp/livegrade/grade780/grade_1129.out 2>&1'` -- rc 0, 9:01:10-9:01:45 AM CST (35 s), ledger dates <= 2026-11-28 (UNTIL default). Output `C:\tmp\livegrade\grade780\grade_1129.out` (read whole; ends in SUMMARY, no traceback).
+  - b (NCAAB): **not run: memory.** `wsl -d Ubuntu-24.04 -- free -m` right after a: total 15,746, used 12,299, free 748, buff/cache 2,978, **available 3,446 MB** (< the 6,000 floor); swap used 1,804 of 4,096. Not retried, per the task. No `grade_1129_ncaab.out`.
+- **Population** (row dates; states; games with a unique final / dropped):
+  - NCAAF totals: 11-13, 11-14, 11-15, 11-17, 11-18, 11-19, 11-20, 11-21, 11-24, 11-26, 11-27, 11-28; 38,356 states (46,042 rows); 190 / 8. spreads: same dates; 39,746 (47,521); 190 / 8. h2h: 11-11..11-15, 11-17..11-21, 11-24, 11-26..11-28; 10,250; 193 / 8.
+  - NBA totals: 11-13..11-25, 11-27, 11-28 (no 11-26 rows); 21,973; 104 / 8. spreads: same dates; 18,098; 104 / 8 (k 1.57 on 96 g, k 2.02 on 8 g -- unchanged since 11-17). h2h: 11-11..11-25, 11-27, 11-28; 4,054; 118 / 8.
+  - WNCAAB totals: 11-13..11-28; 16,630; 168 / 17. spreads: 11-13..11-28; 12,435; 157 / 17. h2h: 11-11..11-28; 2,136; 155 / 17.
+  - Drop share: NCAAF 8 of 198 = 4%, NBA 8 of 112 = 7%, WNCAAB 17 of 185 = 9%: no sport crosses the one-third instrument threshold.
+  - **Retention check:** earliest date is 11-13 for every totals/spreads cell and 11-11 for h2h, same as the 11-22 look. Nothing pruned; each cell still contains the earlier looks' games.
+  - **NCAAF rests on row dates 11-13, 11-14, 11-15, 11-17..11-21, 11-24, 11-26, 11-27, 11-28.** No 11-25 rows (the Tuesday MACtion slate sits under 11-24 or did not run live through the ledger). NCAAF drops rose 5 -> 8 (11-22 -> 11-29); the grader does not split drops by date, so the 3 new drops cannot be attributed to 11-28 versus 11-21.
+  - **Correction to the 11-22 look's caveat:** the ledger files are slate-dated in Central time, not UTC. Measured: `live_gameline_ledger_2026-11-28.jsonl`'s last row is `recorded_at` 2026-11-29T05:59:44Z (11:59 PM CST 11-28) with row date 11-28, there is no 11-29 or 11-22 NCAAF file, and the 11-21 file was last written 00:02 CST 11-22. So the 11-22 look DID hold 11-21's evening slate, and this look holds 11-28's evening slate up to midnight CST. Rows after midnight CST for late 11-28 games are not in the ledger (no 11-29 file); those games still have finals and are graded on their pre-midnight states.
+- **A (tempering), from SUMMARY -- this look | 11-22 | 11-17 | fit:**
+  - NCAAF totals k 2.48: -0.009 +- 0.009 / 183 g **HELPS** | 11-22 -0.011 +- 0.011 / 117 g INCONCLUSIVE | 11-17 -0.009 +- 0.017 / 54 g INCONCLUSIVE | fit -0.015 +- 0.006. **The looks disagree: this verdict appears only at this third look, after two looks that did not show it.** The upper end rounds to 0.000; the grader's unrounded check put it < 0 -- marginal, uncorrected for three looks.
+  - NCAAF spreads k 1.8: -0.008 +- 0.005 / 183 g **HELPS** | 11-22 -0.009 +- 0.006 / 117 g HELPS | 11-17 -0.004 +- 0.010 / 54 g INCONCLUSIVE | fit -0.006 +- 0.004. Agrees with 11-22.
+  - NBA totals k 2.16: -0.019 +- 0.008 / 104 g **HELPS** | 11-22 -0.029 +- 0.011 / 62 g HELPS | 11-17 -0.009 +- 0.011 / 29 g INSUFFICIENT | fit -0.006 +- 0.005. Agrees; still ~3x the fit (unscaled - market +0.028 +- 0.015).
+  - NBA spreads k 1.57: -0.007 +- 0.004 / 96 g **HELPS** | 11-22 -0.008 +- 0.006 / 54 g HELPS | 11-17 -0.006 +- 0.007 / 21 g INSUFFICIENT | fit -0.006 +- 0.007. Agrees.
+  - NBA spreads k 2.02: +0.008 +- 0.019 / 8 g INSUFFICIENT | identical at 11-22 and 11-17. Closed at 8 games.
+  - NCAAB spreads k 1.34: **not run: memory** | 11-22 -0.003 +- 0.001 / 349 g HELPS | 11-17 -0.002 +- 0.002 / 146 g HELPS | fit -0.003 +- 0.003.
+  - **No cell HURTS.**
+- **B (board, priced rows), from SUMMARY -- this look | 11-22 | 11-17:**
+  - NCAAF totals k 2.48: -0.016 +- 0.011 / 183 g **BEATS MARKET** | 11-22 -0.014 +- 0.014 / 117 g BEATS (marginal) | 11-17 -0.018 +- 0.021 / 54 g NO DIFFERENCE. Agrees with 11-22, now clear of zero.
+  - NCAAF spreads k 1.8: -0.009 +- 0.011 / 183 g NO DIFFERENCE | 11-22 -0.008 +- 0.014 / 117 g ND | 11-17 -0.016 +- 0.025 / 54 g ND.
+  - NCAAF h2h: +0.016 +- 0.019 / 182 g NO DIFFERENCE | 11-22 +0.016 +- 0.022 / 117 g ND | 11-17 -0.012 +- 0.031 / 54 g ND.
+  - NBA totals k 2.16: +0.016 +- 0.013 / 104 g **WORSE THAN MARKET** | 11-22 +0.028 +- 0.016 / 62 g WORSE | 11-17 +0.004 +- 0.019 / 29 g INSUFFICIENT. Agrees; realised edge -0.054 +- 0.072.
+  - NBA spreads k 1.57: +0.009 +- 0.015 / 96 g NO DIFFERENCE | 11-22 +0.011 +- 0.021 / 54 g ND | 11-17 INSUFFICIENT (21 g). k 2.02: INSUFFICIENT (8 g), unchanged.
+  - NBA h2h: +0.000 +- 0.022 / 117 g NO DIFFERENCE | 11-22 +0.005 +- 0.030 / 75 g ND | 11-17 -0.010 +- 0.034 / 43 g ND.
+  - WNCAAB totals: +0.018 +- 0.024 / 95 g NO DIFFERENCE | 11-22 +0.019 +- 0.024 / 86 g ND | 11-17 ND (43 g).
+  - WNCAAB spreads: +0.022 +- 0.016 / 150 g **WORSE THAN MARKET** | 11-22 +0.023 +- 0.024 / 87 g ND | 11-17 ND (34 g). **The looks disagree: WORSE appears only at this third look**; point estimate unchanged, CI narrowed. Untempered (k 1), so not a #780 tempering result.
+  - WNCAAB h2h: +0.006 +- 0.017 / 120 g NO DIFFERENCE | 11-22 +0.009 +- 0.023 / 77 g ND | 11-17 ND (41 g).
+  - NCAAB totals / spreads / h2h: **not run: memory** | 11-22 all NO DIFFERENCE (346 / 349 / 341 g).
+- **Still owed:**
+  - NCAAF totals A is HELPS for the first time, marginally, on 183 games (row dates 11-13..11-28); the remaining looks are already scheduled: 12-06 (after conference championship weekend, Saturday 12-05, a small slate), 1-03 (bowl season, NCAAF only) and 1-26 (CFP semifinals and title game, NCAAF only). Nothing scheduled here.
+  - NCAAB third look not taken (memory). Its last reading is 11-22 (HELPS, 349 g). The 12-06 look will find whether memory allows it.
+  - NBA totals: tempering HELPS but the served board is WORSE THAN MARKET at two looks running (62 g, 104 g) -- a board finding for whoever owns NBA live totals; not judged further here.
+  - WNCAAB spreads board WORSE THAN MARKET at this look only (150 g), untempered -- a lead, not a #780 result.
+- **betting change:** no (reading only). **Claims:** none.
