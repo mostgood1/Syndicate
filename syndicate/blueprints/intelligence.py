@@ -3665,11 +3665,9 @@ def _past_date_chip_artifact_decision(
     Served only when ALL of these hold (each refusal is named in the reason):
     - the switch is on, and the date is before Central today (`not_past`);
     - the artifact exists and holds a chip list (`no_artifact`);
-    - it was written after the date ended, at Central midnight (`undateable`, `written_before_day_end`);
-    - no chip dated on or before that day is `live` (`stale_live`). The last write can hold a game the feed
-      had not yet marked final: 11-25's held 5 NBA and 3 NCAAB games `live` at 5:32 AM CST. An undated chip
-      counts as that day's.
-    Otherwise the request builds inline, as before.
+    - it was written after the date ended, at Central midnight (`undateable`, `written_before_day_end`).
+    Otherwise the request builds inline, as before. A chip of that day still marked `live` is handled at the
+    serve (`_resolve_stale_live_chips`), not here: it costs one sport, not the whole date.
     """
     if not _past_date_chip_artifact_enabled():
         return False, "off"
@@ -3697,16 +3695,37 @@ def _past_date_chip_artifact_decision(
     day_end = datetime(next_day.year, next_day.month, next_day.day, tzinfo=CENTRAL_TIMEZONE)
     if written < day_end:
         return False, "written_before_day_end"
-    for chip in published["chips"]:
-        if not isinstance(chip, Mapping) or str(chip.get("state") or "").strip().lower() != "live":
-            continue
-        chip_day = _chip_central_date(chip) or selected
-        if chip_day <= selected:
-            return False, "stale_live"
     return True, "ok"
 
 
-def _splice_later_dated_chips(chips: list, selected_date: str) -> int:
+def _chip_identity(chip: Mapping[str, Any]) -> tuple[str, str]:
+    return str(chip.get("sport") or "").strip().lower(), str(chip.get("game_key") or "").strip()
+
+
+class _ChipArtifactIndex:
+    """The worker's chip artifact per date, read once per request and indexed by (sport, game_key)."""
+
+    def __init__(self) -> None:
+        self._by_date: dict[str, dict[tuple[str, str], Mapping[str, Any]]] = {}
+
+    def get(self, day: str) -> dict[tuple[str, str], Mapping[str, Any]]:
+        if day not in self._by_date:
+            from pipeline.intelligence_state import read_game_chips
+
+            index: dict[tuple[str, str], Mapping[str, Any]] = {}
+            try:
+                own = read_game_chips(day)
+            except Exception:  # noqa: BLE001 -- an unreadable date has no copies
+                own = None
+            if isinstance(own, Mapping) and isinstance(own.get("chips"), list):
+                for chip in own["chips"]:
+                    if isinstance(chip, Mapping) and _chip_identity(chip)[1]:
+                        index[_chip_identity(chip)] = chip
+            self._by_date[day] = index
+        return self._by_date[day]
+
+
+def _splice_later_dated_chips(chips: list, selected_date: str, artifacts: _ChipArtifactIndex | None = None) -> int:
     """Replace each chip dated AFTER `selected_date` with the same game's chip from its own date's artifact.
 
     A date's chip list also holds games after that date (soccer's matchday window, the NFL week), and the
@@ -3715,33 +3734,95 @@ def _splice_later_dated_chips(chips: list, selected_date: str) -> int:
     keyed (sport, game_key). A game with no artifact copy keeps the frozen one. Reads artifacts only. Returns
     how many were replaced.
     """
-    from pipeline.intelligence_state import read_game_chips
-
+    artifacts = artifacts or _ChipArtifactIndex()
     later = sorted(
         {d for d in (_chip_central_date(c) for c in chips if isinstance(c, Mapping)) if d and d > selected_date}
     )
     replaced = 0
     for later_date in later[:14]:
-        try:
-            own = read_game_chips(later_date)
-        except Exception:  # noqa: BLE001 -- keep the frozen copy
+        index = artifacts.get(later_date)
+        if not index:
             continue
-        if not isinstance(own, Mapping) or not isinstance(own.get("chips"), list):
-            continue
-        index = {
-            (str(c.get("sport") or "").strip().lower(), str(c.get("game_key") or "").strip()): c
-            for c in own["chips"]
-            if isinstance(c, Mapping) and str(c.get("game_key") or "").strip()
-        }
         for position, chip in enumerate(chips):
             if not isinstance(chip, Mapping) or _chip_central_date(chip) != later_date:
                 continue
-            key = (str(chip.get("sport") or "").strip().lower(), str(chip.get("game_key") or "").strip())
-            fresh = index.get(key)
+            fresh = index.get(_chip_identity(chip))
             if fresh is not None:
                 chips[position] = dict(fresh)
                 replaced += 1
     return replaced
+
+
+def _stale_live_positions(chips: list, selected_date: str) -> list[int]:
+    """Chips dated on or before `selected_date` (an undated chip counts as that day's) still marked `live`."""
+    out = []
+    for position, chip in enumerate(chips):
+        if not isinstance(chip, Mapping) or str(chip.get("state") or "").strip().lower() != "live":
+            continue
+        if (_chip_central_date(chip) or selected_date) <= selected_date:
+            out.append(position)
+    return out
+
+
+def _resolve_stale_live_chips(
+    chips: list, selected_date: str, *, today: str | None = None, artifacts: _ChipArtifactIndex | None = None
+) -> tuple[int, list[str]]:
+    """A past day's chip still marked `live` takes the same game's copy from a NEWER artifact, newest first.
+
+    The worker's last write can hold a game its feed had not yet closed: 11-25's held 5 NBA and 3 NCAAB games
+    `live` at 5:32 AM CST (the inline build had them final); 11-28's held DAL @ POR at `101'` (the inline build
+    did too). A newer date's artifact that lists the same game was built later from the same sources an inline
+    build reads now, so its copy is the current one (today's is rebuilt every ~2 min). Returns (how many were
+    resolved, the sports still holding a stale `live` chip). The caller rebuilds those sports inline.
+    """
+    artifacts = artifacts or _ChipArtifactIndex()
+    positions = _stale_live_positions(chips, selected_date)
+    if not positions:
+        return 0, []
+    try:
+        day = datetime.fromisoformat(selected_date).date()
+        last = datetime.fromisoformat(str(today or "").strip() or central_today_iso()).date()
+    except ValueError:
+        return 0, sorted({_chip_identity(chips[p])[0] for p in positions})
+    newer = [(last - timedelta(days=n)).isoformat() for n in range(0, max(0, (last - day).days))][:14]
+    resolved = 0
+    unresolved: set[str] = set()
+    for position in positions:
+        identity = _chip_identity(chips[position])
+        fresh = None
+        if identity[1]:
+            for newer_date in newer:
+                fresh = artifacts.get(newer_date).get(identity)
+                if fresh is not None:
+                    break
+        if fresh is not None:
+            chips[position] = dict(fresh)
+            resolved += 1
+        else:
+            unresolved.add(identity[0])
+    return resolved, sorted(unresolved)
+
+
+def _replace_sports(chips: list, rebuilt: list, sports: list[str]) -> list:
+    """`chips` with every chip of `sports` replaced by `rebuilt`'s, each sport where its first chip stood."""
+    wanted = set(sports)
+    groups: dict[str, list] = {}
+    for chip in rebuilt or []:
+        if isinstance(chip, Mapping) and _chip_identity(chip)[0] in wanted:
+            groups.setdefault(_chip_identity(chip)[0], []).append(chip)
+    out: list = []
+    placed: set[str] = set()
+    for chip in chips:
+        sport = _chip_identity(chip)[0] if isinstance(chip, Mapping) else ""
+        if sport in wanted:
+            if sport not in placed:
+                out.extend(groups.get(sport, []))
+                placed.add(sport)
+            continue
+        out.append(chip)
+    for sport in sorted(wanted - placed):
+        out.extend(groups.get(sport, []))
+    return out
 
 
 @intelligence_bp.get("/api/board/live-rail")
@@ -4007,13 +4088,29 @@ def board_game_chips_api():
         # Its own `source`: the page's staleness badge keys on `worker_artifact`, and a final past date is
         # not stale. Later-dated games take their own date's artifact; plays are re-read, because prop
         # results are graded after the worker's last write (the only field that differed, 11-21/26/27).
+        # The plays re-read covers rebuilt sports too: it recomputes from the record, so it is idempotent.
         serve_started = time.monotonic()
         source = "worker_artifact_past_date"
         chips = _from_artifact()
+        artifacts = _ChipArtifactIndex()
         try:
-            past_date_artifact["spliced"] = _splice_later_dated_chips(chips, selected_date)
+            past_date_artifact["spliced"] = _splice_later_dated_chips(chips, selected_date, artifacts)
         except Exception:  # noqa: BLE001 -- keep the frozen copies
             past_date_artifact["spliced"] = None
+        # A chip of that day still `live`: a newer artifact's copy, else that ONE sport rebuilt inline.
+        try:
+            resolved, rebuild_sports = _resolve_stale_live_chips(chips, selected_date, artifacts=artifacts)
+        except Exception:  # noqa: BLE001 -- unresolved: rebuild every sport that holds a live chip of that day
+            resolved = 0
+            rebuild_sports = sorted({_chip_identity(chips[p])[0] for p in _stale_live_positions(chips, selected_date)})
+        past_date_artifact["resolved_live"] = resolved
+        past_date_artifact["rebuilt_sports"] = rebuild_sports
+        if rebuild_sports:
+            try:
+                chips = _replace_sports(chips, build_game_chips(selected_date, rebuild_sports), rebuild_sports)
+            except Exception:  # noqa: BLE001 -- the artifact's copy beats no chip
+                _LOGGER.exception("BOARD_GAME_CHIPS_FAILURE")
+                past_date_artifact["rebuild_failed"] = True
         try:
             from syndicate.features.shared.game_chip_scoreboard import attach_served_linescores
 
@@ -4029,8 +4126,9 @@ def board_game_chips_api():
         print(
             f"GAME_CHIPS_PAST_DATE date={selected_date} used=True reason={past_date_artifact['reason']} "
             f"written_at={(published or {}).get('written_at')} chips={len(chips)} "
-            f"spliced={past_date_artifact.get('spliced')} serve_ms={round((time.monotonic() - serve_started) * 1000.0)} "
-            f"pid={os.getpid()}",
+            f"spliced={past_date_artifact.get('spliced')} resolved_live={resolved} "
+            f"rebuilt={','.join(rebuild_sports) or '-'} "
+            f"serve_ms={round((time.monotonic() - serve_started) * 1000.0)} pid={os.getpid()}",
             flush=True,
         )
     else:

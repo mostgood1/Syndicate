@@ -62,12 +62,15 @@ def client():
     return app.test_client()
 
 
-def _get(client, selected, artifacts, *, env=None, sports="nba,soccer"):
+def _get(client, selected, artifacts, *, env=None, sports="nba,soccer", build_raises=False):
     """GET the endpoint with `artifacts` as the worker's store ({date: payload}); returns (body, built, plays)."""
-    calls = {"built": 0, "plays": [], "linescores": 0}
+    calls = {"built": 0, "built_sports": [], "plays": [], "linescores": 0}
 
     def fake_build(selected_date, sports_list):
         calls["built"] += 1
+        calls["built_sports"].append(list(sports_list))
+        if build_raises:
+            raise RuntimeError("provider exploded")
         return [{"sport": "nba", "game_key": "inline", "state": "final"}]
 
     def fake_plays(chips, day, *, cards=None):
@@ -143,20 +146,60 @@ def test_an_artifact_written_before_the_day_ended_builds_inline(client):
     assert body["past_date_artifact"] == {"used": False, "reason": "written_before_day_end"}
 
 
-def test_a_live_chip_on_that_day_builds_inline(client):
+def test_a_stale_live_chip_rebuilds_only_its_sport(client):
     # 11-25's last write held 5 NBA and 3 NCAAB games `live` at 5:32 AM CST; the inline build had them final.
+    # No newer artifact lists an NBA game of a past day, so NBA alone is rebuilt; soccer stays the artifact's.
     day = _past()
-    body, calls = _get(client, day, {day: _artifact([_chip("nba", "g1", day, state="live")])})
-    assert calls["built"] == 1
-    assert body["past_date_artifact"] == {"used": False, "reason": "stale_live"}
+    store = {day: _artifact([_chip("nba", "g1", day, state="live"), _chip("soccer", "s1", day)])}
+    body, calls = _get(client, day, store)
+    assert body["source"] == "worker_artifact_past_date"
+    assert calls["built_sports"] == [["nba"]], "one sport, not the whole date"
+    assert [c["game_key"] for c in body["chips"]] == ["inline", "s1"], "the rebuilt sport keeps its place"
+    assert body["past_date_artifact"]["rebuilt_sports"] == ["nba"]
+    assert body["past_date_artifact"]["resolved_live"] == 0
+
+
+def test_a_stale_live_chip_takes_a_newer_artifacts_copy_without_building(client):
+    # 11-28's DAL @ POR sat at `101'` in its own date's last write; a newer artifact listing the same game was
+    # built later from the same sources an inline build reads.
+    day = _past(2)
+    newer = _past(1)
+    store = {
+        day: _artifact([_chip("soccer", "dal-por", day, state="live", status_token="101'")]),
+        newer: _artifact([_chip("soccer", "dal-por", day, state="final", status_token="FT")]),
+    }
+    body, calls = _get(client, day, store, sports="soccer")
+    assert calls["built"] == 0
+    assert body["chips"][0]["state"] == "final"
+    assert body["past_date_artifact"]["resolved_live"] == 1
+    assert body["past_date_artifact"]["rebuilt_sports"] == []
+
+
+def test_the_newest_artifact_wins(client):
+    day = _past(3)
+    store = {
+        day: _artifact([_chip("soccer", "g", day, state="live")]),
+        _past(2): _artifact([_chip("soccer", "g", day, state="live", status_token="older")]),
+        _past(0): _artifact([_chip("soccer", "g", day, state="final", status_token="newest")]),
+    }
+    body, _calls = _get(client, day, store, sports="soccer")
+    assert body["chips"][0]["status_token"] == "newest"
 
 
 def test_an_undated_live_chip_counts_as_that_days(client):
     day = _past()
     chip = {"sport": "nba", "game_key": "g1", "state": "live"}
     body, calls = _get(client, day, {day: _artifact([chip])})
-    assert calls["built"] == 1
-    assert body["past_date_artifact"]["reason"] == "stale_live"
+    assert calls["built_sports"] == [["nba"]]
+    assert body["past_date_artifact"]["rebuilt_sports"] == ["nba"]
+
+
+def test_a_failed_rebuild_keeps_the_artifacts_copy(client):
+    day = _past()
+    body, calls = _get(client, day, {day: _artifact([_chip("nba", "g1", day, state="live")])}, build_raises=True)
+    assert body["source"] == "worker_artifact_past_date"
+    assert [c["game_key"] for c in body["chips"]] == ["g1"]
+    assert body["past_date_artifact"]["rebuild_failed"] is True
 
 
 def test_a_missing_artifact_builds_inline_and_says_why(client):
