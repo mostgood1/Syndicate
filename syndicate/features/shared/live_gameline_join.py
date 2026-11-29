@@ -2715,6 +2715,16 @@ def attach_live_gamelines(
     coverage["endgame_would_refuse"] = {}
     coverage["endgame_would_refuse_priced"] = {}
     endgame_shadow: list[tuple[Mapping[str, Any], str]] = []
+    # College basketball's end-game freshness (lane college-basketball-owner, 2026-11-29, user "These are risks and need
+    # immediate solves vs waiting"): NCAAB / WNCAAB full-game h2h and spreads in the last 10% of regulation or overtime
+    # are not priced on a state older than 60 s, nor an overtime spread at all (`college_basketball/endgame_freshness`
+    # has the measurement). ABSENT = ON; `shadow` counts, `off` skips. Judged last, after #836.
+    from syndicate.features.college_basketball import endgame_freshness as college_endgame
+
+    college_endgame_mode = college_endgame.mode()
+    coverage["college_endgame_freshness"] = college_endgame_mode
+    coverage["college_endgame_judged"] = 0
+    coverage["college_endgame_would_refuse"] = {}
     if not isinstance(grid, (list, tuple)):
         return coverage
 
@@ -2945,11 +2955,23 @@ def attach_live_gamelines(
                 coverage["endgame_judged"] += 1
                 endgame_v = endgame.endgame_verdict(endgame_sport, hit.get("state_period"),
                                                     hit.get("state_clock_seconds"), hit.get("as_of"), build_now)
+        college_v = None
+        if college_endgame_mode != college_endgame.MODE_OFF and segment in _FULL_GAME_SEGMENTS:
+            college_sport = hit.get("sport") or sport
+            if college_endgame.phase(college_sport, hit.get("state_period"), hit.get("state_clock_seconds")):
+                coverage["college_endgame_judged"] += 1
+                college_v = college_endgame.verdict(college_sport, market_key, "full", hit.get("state_period"),
+                                                    hit.get("state_clock_seconds"), hit.get("as_of"), build_now)
         stale = (quote_age_verdict(row.get("age_seconds"), sport=hit.get("sport"))
                  or quote_behind_score_verdict(row.get("updated_at"), hit.get("as_of"), sport=hit.get("sport"),
                                                score_changed_at=hit.get("score_changed_at"))
                  or (lane_verdict if row_lane_gate == "on" else None)
-                 or (endgame_v if endgame_mode == endgame.MODE_ON else None))
+                 or (endgame_v if endgame_mode == endgame.MODE_ON else None)
+                 or (college_v if college_endgame_mode == college_endgame.MODE_ON else None))
+        if stale is None and college_v is not None:
+            college_would = coverage["college_endgame_would_refuse"]
+            college_reason = str(college_v.get("withheld_reason") or "unspecified")
+            college_would[college_reason] = int(college_would.get(college_reason, 0)) + 1
         if stale is None and lane_verdict is not None:
             # SHADOW: priced exactly as before; tallied after the loop, once the row's own verdict is known.
             lane_shadow.append((row, str(lane_verdict.get("withheld_reason") or "unspecified")))
@@ -3128,6 +3150,14 @@ def attach_live_gamelines(
         print(f"[live_gameline_join] LIVE_ENDGAME_FRESHNESS sport={str(sport or '').lower() or '-'} "
               f"mode={endgame_mode} judged={coverage['endgame_judged']} would_refuse={eg_would or {}} "
               f"would_refuse_priced={eg_priced or {}} refused={refused}", flush=True)
+    if coverage["college_endgame_judged"]:
+        by_reason = coverage.get("withheld_by_reason") or {}
+        college_reasons = (college_endgame.REASON_STALE, college_endgame.REASON_TIME_ABSENT,
+                           college_endgame.REASON_OT_SPREAD)
+        refused = {r: n for r, n in by_reason.items() if r in college_reasons}
+        print(f"[live_gameline_join] COLLEGE_ENDGAME_FRESHNESS sport={str(sport or '').lower() or '-'} "
+              f"mode={college_endgame_mode} judged={coverage['college_endgame_judged']} "
+              f"would_refuse={coverage['college_endgame_would_refuse'] or {}} refused={refused}", flush=True)
     return coverage
 
 
