@@ -374,3 +374,74 @@ over-budget endpoint timings in 48 readings, against 0-2 a day 11-22..11-27. The
   Nothing here is mine to change.
 
 Betting change: no. Nothing live changed.
+
+## DAILY SUMMARY — Sat 11-28 (Central), written Sun 11-29 2:05 AM CST by the daily learning review
+
+Sources: `daily_rollup.json` and `performance.json` built from the 1:34 AM CST 11-29 watch reading (ledger saved
+07:34:02Z), and the 48 watch readings dated 11-28 CST. Settlement: **1 started-and-unsettled bet, late** (NBA, Kalshi,
+8.4 h past start, selected 11-28); every other 11-28 bet is graded. Summarised anyway.
+
+**Performance.**
+- **11-28: 17 graded bets / 12 games, ROI +12.22% [-30.5, +55.0]**; won 64.7% against a 56.9% breakeven (excess wins
+  +1.3, z 0.65). Flat ROI +24.42%. Too few games to read.
+- **7 d: 181 bets / 97 games, -0.26% [-16.7, +16.2]**; won 56.9% vs 59.8% breakeven, excess wins -5.2 (z -0.80).
+  Flat (equal-stake) ROI -6.25%.
+- **30 d: 1,581 bets / 726 games, -7.76% [-13.5, -2.04]**, beyond noise; flat -6.57%; excess wins -39.4 (z -2.05).
+  r30 (as rebuilt today): 11-25 -7.49, 11-26 -8.08, 11-27 -9.43, **11-28 -7.76** (first improvement since 11-23).
+  All-time: 2,467 bets / 1,334 games, -10.05% [-16.8, -3.29].
+- **Fee-net CLV:** 30 d -0.60 pp (629 bets / 431 games; gross +1.14, beat close 61.2%, se 0.22; wins minus close
+  -3.44 pp, z -1.66); 7 d -1.42 pp (67 / 46; gross +0.20, beat close 56.7%, se 0.44); 11-28 alone +0.45 pp on 4.
+- **Fees: 2.84% of stake on 11-28, 2.93% over 7 d, 3.86% over 30 d** (30 d before fees -3.89%; fees are ~50% of the loss).
+- **Gate: 44 of 800 events** since BC-071 (11-24 2:30 AM CST = 08:30:37Z): 71 bets, ROI +14.82% (lower -8.24%),
+  excess wins +2.3. Conditions 1-3 fail; 4 passes (Q4 +19.9% vs flat +4.3%). **5 deploys.md loads unclassified** (2 on
+  22 readings, 3 on 17, 5 on 9): per this file's 1:06 AM CST section all 5 say betting change **no**, so the clock is right.
+
+**30-day slices beyond noise (95% range excludes 0):**
+- totals -14.57% [-27.0, -2.16] (341 bets / 269 games).
+- EV band 2-5 -11.45% [-19.3, -3.61] against a predicted +4.13% (1,048 / 564).
+- price 0.30-0.45 -14.28% [-27.3, -1.23] (181 / 126). Price 0.45-0.55 is back inside noise (-9.18% [-19.8, +1.43]).
+- path model_edge -10.15% [-17.3, -2.96] (1,257 / 640).
+- Kalshi -6.28% [-12.4, -0.17] (1,085 / 607); Polymarket -14.04% [-26.9, -1.21] (496 / 329).
+- NCAAF -14.06% [-27.6, -0.55] (234 / 138).
+- stake Q2 (10.1% of $) -9.87% [-18.9, -0.81] and Q4 (63.2% of $) -9.73% [-18.0, -1.45]; Q1 -7.82% and Q3 -0.31% include 0.
+
+**Operations (48 readings).**
+- Anomaly kinds, by readings flagged: GATE 48 (unclassified loads 2→3→5 over the day); ENDPOINT slow 8 flags on 4
+  readings (live_today 3, live_all 2, plan 1, limits 1, books 1).
+- Endpoint reads over 2 s: 12; over 3 s: 7, five of them on two readings (1:36 PM CST: plan 13.8 s, live_today 10.8 s,
+  live_all 7.5 s, limits 3.4 s; 6:34 PM CST: live_all 14.0 s, live_today 4.7 s) plus live_today 4.2 s at 3:34 AM CST.
+  These match the web memory recycles in this file's 1:06 AM CST section.
+- Plan cadence: 39 Kalshi and 39 Polymarket live-plan writes in the CST day; plan age > 20 min on 3 of 48 (max 36.5 min).
+- Orders 11-28: 21, of which 19 filled and 2 did not.
+
+**Studies and window reads (this run).**
+- **CHANGE N, Polymarket stale cancel SHADOW, 11-28 tally:** 0 would-cancel, 0 untouched >= 15 min of 16 orders,
+  `cancel_stale=0 cancel_sent=0`, covered. Line in its Log.
+- **CHANGE P, live EV floor OFF, 11-28:** `live_ev_floor_on_lines=0`. Ledger: pregame plan 11 (Kalshi 6, Polymarket 5),
+  maker-pilot 1 (Kalshi), in-play 9 (Kalshi). Below the 20-a-day mention bar. Line in its Log.
+- F27 +7 d is due after 12-01 5:00 AM CST; the CHANGE P 7-day summary after 12-01 12:00 PM CST; the PM-stale 12-08
+  summary after 12-07 5:00 AM CST. S5, S6 and S8 are finished.
+
+### What the data teaches (11-28)
+- **The 30 d improvement is the window, not new edge.** r30 rose -9.43 → -7.76% as 10-29 left the window (this file's
+  9:59 AM CST result: the days leaving carry the slide). 7 d is flat (-0.26% on 97 games) but equal-stake 7 d is
+  -6.25% and wins are 5.2 below breakeven, so the 7 d near-zero is still a few large winning stakes.
+- **7 d fee-net CLV is negative for the 6th straight reading** (-0.99, -1.18, -1.26, -2.17, -1.92, -1.42 pp; 46 games,
+  se 0.44). The close-side measure has not turned with the ROI.
+- **Persistent beyond noise, all 6 still hold:** totals (-14.6% on 269 games), price 0.30-0.45 (-14.3% on 126),
+  EV 2-5 (-11.5% realised vs +4.1% predicted on 564: ~16 pp overstatement, was ~18 pp on 11-27), Kalshi (-6.3% on 607),
+  Q4 stake (-9.7%, 63% of dollars), fees 3.86% of stake (~half the 30 d loss). Polymarket (-14.0% on 329) and NCAAF
+  (-14.1% on 138) held a second day; price 0.45-0.55 fell back into noise after one day.
+- **Stake quartiles are not monotone:** Q3 -0.3% sits between Q2 -9.9% and Q4 -9.7%, with Q4 holding 63% of dollars.
+  The 11-26 shrunk-EV study KILLED a uniform Kelly shrink (k = 1.00), so if sizing is the problem it is not uniform.
+- **Since BC-071 (44 games) the book is +14.8% [lower -8.2]**: inside noise, and 756 games short of the gate.
+
+**One optimization lead (pre-registrable, offline, changes nothing live).**
+- *Hypothesis:* the Q4 (largest-stake) loss is venue-specific: Polymarket Q4 bets lose beyond noise while Kalshi Q4
+  bets do not, i.e. the sizer over-trusts the Polymarket fair price at large stakes (Polymarket -14.0% vs Kalshi -6.3%
+  overall, and Polymarket's flat ROI -4.75% is far above its stake-weighted -14.0%).
+- *Data:* graded live bets selected 10-30..11-28 in the newest `live_all.json`; stake quartiles cut on the pooled
+  30 d stake distribution (same cut as performance.json); game-clustered ROI with 95% range per venue × quartile.
+- *Decision rule:* GO (name a per-venue stake-cap challenger at the pooled Q3/Q4 boundary for a later betting-change
+  window) iff Polymarket-Q4 upper 95% < 0 AND Kalshi-Q4's range includes 0 AND Polymarket-Q4 has >= 60 games.
+  Otherwise KILL. One run; quartile cut and window frozen as written.
