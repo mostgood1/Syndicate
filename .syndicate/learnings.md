@@ -3766,3 +3766,13 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
 - **How we found out:** a four-part bar was pushed in `985aee384` before the LAD fit. `scripts/fit_prop_line_anchor.py` grades it with the seam's own transform. The code was kept off main (`refs/keep/prop-line-anchor-868`). Findings: `.syndicate/findings_2026-11-28_sim_form_regression.md`, last section.
 - **The rule going forward:** a fix aimed at a line-ranked artefact is graded on two things. First, tables ranked by predictors that do NOT contain the line (the 2026-10-19 rule, applied to the FIX as well as to the diagnosis). Second, its median honesty against the line's own. Its passing the line-ranked table is not evidence.
 - **Cost:** one build (module, wrapper call, 15 tests, fitter; about 1.5 h) that did not land. Caught before main by the pre-registered bar.
+
+## 2026-11-28 -- OVERTURNED: "M (#857) loaded on 11-28". A reading of the env FILE while another lane's load is in flight is not a load `[lane window-1208-batch, session 91b0c989]`
+- **What we believed:** at 19:59:04Z `kit_env_857.sh check` read `lines_any_anonlimit_key=1` and `role_env[web]: SYNDICATE_WEB_WORKER_ANON_LIMIT_MB=1500`. So session 91b0c989 told the user M had loaded, and that the 12-08 batch would drop it.
+- **What was actually true:** lane `web-anon-limit-load-1128` was mid-attempt. It never read CLEAR, aborted before the down, and restored the file (deploys.md 2026-11-28 19:54:29Z). At ~6:40 PM CST the file read sha16 `290f86bd5493eb45`, as on 11-27, and the key was absent on all three roles.
+- **How we found out:** the A..O rehearsal prints the real env file's sha16. It matched 11-27's, not the `86f2e8bde789597d` a self-test read at 19:54:34Z.
+- **The rule going forward:**
+  - The kits' `role_env[...]` lines come from `local_production.py env --role`: the env an `up` WOULD build, read from the files. They are not the running process.
+  - Say "loaded" only on the running role's environ after an up (`kit_role_env.py` / `kit_web_env.py`), or on that lane's own LOADED or deploys.md outcome line.
+  - A reading taken while another lane holds a claim shows that lane's intermediate state.
+- **Cost:** one wrong status given to the user (M "already loaded"), corrected about 5 h later. Nothing was changed on its strength.
