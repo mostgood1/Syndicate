@@ -720,7 +720,7 @@ per 10 points of rate:
      a note giving its record before and since 11-13 (label, never hide).
    - This keeps the hit-rate trends the user asked for on 10-15 ("a consistency section for every sport to show the
      recent hit rate trends"). They stop counting as picks.
-   - Display only, not a betting change. Built only on the user's yes.
+   - Display only, not a betting change. Built only on the user's yes. **BUILT 2026-11-29 (user "Yes, build v7"), `07638b4b8`, NOT LOADED:** two trend displays (`consistency_trend`, `hot_streaks_trend`), keys the record does not hold. A replay on the fleet's 75 sheets 11-13..11-28 drops exactly the sections' own bets (868 and 735).
    - One design choice is the user's: trend displays (as proposed), or one merged "Form" display, since 503 of 868 rows
      sit in both sections.
 2. **For the engine and evaluation owners (a lead, not this lane):** both of the sheet's predictive signals, the sim's

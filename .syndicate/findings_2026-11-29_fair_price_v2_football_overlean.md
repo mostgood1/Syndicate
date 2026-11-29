@@ -98,3 +98,47 @@ NOT tested here.
   - This agrees with the 11-27 file's section 11, where the Sim vs the line forward verdict FAILED.
 - **Not checked:** whether any live or paper order prices NFL / NCAAF props off this fair. The cheat sheets are
   display-only. Nothing was loaded, switched or changed.
+
+## 5. Addendum 2026-11-29 5:35 PM CST: the orders that price football props off this fair (user "Yes, check it")
+
+- **The same fair.** The sheet's `check.p_market` is the Layer 2 board row's `quote.fair_probability`
+  (`cheat_sheets.py:264`). An order derives its fair from that row's `ev_pct`:
+  `fair = (ev_pct/100 + 1)/(profit + 1)`, in `portfolio_commit.py` (~line 765).
+- **Source.** The execution ledger, read-only:
+  - the disk archive shards `orders_2026-10.jsonl` and `orders_2026-11.jsonl`
+    (`~/syndicate-prod/data/reports/intelligence/execution_ledger_archive/`), streamed line by line;
+  - the keyvalue document, 3,000 rows dated 08-06..11-30, through the repo's own `read_json_file`.
+
+  The last copy per `_order_identity` is kept, and the document wins. The script is `C:\tmp\fpv2_overlean\orders_football_props.py`
+  (`679361a36b834347`), with output `orders_fp_out.txt` (`4f5183f1d2c86f9b`).
+- **How fair and excess are computed.** Each order's fair is `(1 + ev_pct/100)/decimal(requested_price)`, which
+  ignores fees, so it is approximate. Excess = the underlying outcome (won = 1, lost = 0) minus that fair. The 95%
+  intervals are a bootstrap over GAMES (`event_id`).
+
+| population | side | orders (settled) / games | excess, pts | money |
+|---|---|---|---|---|
+| **LIVE, Kalshi, NFL Receptions + Passing TDs, 10-20..11-29** | over | 66 (66) / 38 | **−13.4 [−25.8, −0.4]** | $93.94 staked, P&L −$35.80, fees $2.45 |
+| | under | 35 (31) / 24 | +1.1 [−14.5, +16.8] | $56.91 staked, P&L +$15.83, fees $1.45 |
+| PAPER, NFL props, 10-02..11-30 | over | 3,223 (3,036) / 125 | **−4.8 [−8.4, −1.1]** | paper P&L −$243.89 on $7,928 |
+| | under | 1,890 (1,779) / 122 | **+4.5 [+0.8, +8.3]** | paper P&L +$728.30 on $5,283 |
+| — paper Kalshi ladder only | over / under | 1,418 / 668 | −7.0 [−11.2, −2.8] / +4.8 [−0.8, +10.4] | |
+| — paper, by window | over | fit 1,721 / 99 g; holdout 1,315 / 37 g | −4.5 [−8.7, +0.0]; −5.3 [−11.1, +0.9] | |
+| PAPER, NCAAF props (no live) | over / under | 71 / 50 g; 106 / 69 g | +2.7 [−11.5, +16.5] / −12.6 [−24.4, +0.6] | |
+
+- **Live NFL props are real but tiny.** Since 10-20 there have been 101 live orders, all on Kalshi and all
+  `side_picked_by: price_shopping` (market-fair rows, no model), 66 of them overs. In total: $150.85 staked, settled
+  P&L −$19.97.
+- Some live rows that `lost` carry a positive P&L. Those positions were exited before settlement: the outcome is the
+  event's and the P&L is the trade's. The money is the trade P&L.
+- **There are no live NCAAF prop orders**, and the paper NCAAF props show no over-lean.
+- **In the executor's own NFL prop population, the fair leans over beyond noise.** Paper overs trail their fair by
+  4.8 pts and unders beat theirs by 4.5. Opposite signs are a DIRECTIONAL lean, not a winner's curse, which would make
+  both sides negative. The lean is about the same in both windows, and largest on Kalshi ladder overs.
+  - This matches the cheat sheets' selection-free NFL over-lean, −3.4 [−6.7, −0.1] (section 2). These are not
+    independent readings: they share the games and the fair.
+- **What it means for money.** The executor buys an NFL over when Kalshi's Yes price looks cheap against a fair that
+  over-states overs. The live overs lost 13.4 pts against that fair.
+  - The stakes are canary-sized, so this is a reading about the fair, not about money.
+  - Nothing was changed. Any fix (an over-side correction to the NFL prop fair, each line still its own decision) is
+    a betting change: it needs a pre-registered test and the user's yes, and it loads only in a window (next 12-22,
+    2-7 AM CST).

@@ -64940,3 +64940,90 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - **Wording note, owed:** on the cheat sheets, "not judged yet" says "Picked after the live buyer's last build". The sheet's `on_board` is as of the sheet's own refresh, which can be older than that build, so the detail can be untrue there. "Not in the live buyer's last build" is true everywhere. It is a lead for `live-rail`, which owns `live_verdict.py` since 11-29.
   - **Board, seen in passing (lead to `board`, not chased):** the board child started 18:47Z (lane surface-consistency-oversight's TERM) builds slowly again within 2 h. 811 s at 20:02-20:16Z; a build entered 20:34:44Z was still running at 20:56:52Z. That is the same climb as the old child's 1,240 s build at 4.2 GB.
   - Loan from `cheat-sheets` (sublet by `cheat-sheet-optimization`) RETURNED at this reading.
+
+## 2026-11-29 23:20Z (5:20 PM CST) -- PRE-REGISTRATION (no deploy): two NFL live readings on Sunday night LV @ CLE (kickoff 01:20Z), lane `football-owner`: todo `#823` (owed under `#876`'s `nfl-live-segment-every-run` line) and `#753`
+- betting change: no. Reads only; nothing loads.
+- **Written before kickoff.** User "Yes, take them" (5:0x PM CST 11-29), answering "Take the two NFL readings during tonight's Sunday night game?"
+- **Precheck 23:13:48Z: PASS** (`C:\tmp\snf1129\precheck.sh`, a copy of `C:\tmp\nflrail817\tnf_precheck.sh` that reports the env key as present/absent only). Fleet head `6f7066bfc` contains `c70674e3b`; `live_interval_seconds('nfl')` is 0; `SYNDICATE_NFL_SEGMENT_LIVE_INTERVAL_SECONDS` is absent on both workers (pids 3395939, 2724497).
+- **Watcher:** `C:\tmp\snf1129\watch.py`, Windows side, Idle priority, one poll every 60 s from 23:13Z. Each poll reads `/api/board/live-rail` and `/api/board/game-chips?sport=nfl` and writes one line to `C:\tmp\snf1129\poll.jsonl`. It stops after the LV @ CLE chip reads `final` on 10 polls (hard stop 06:30Z).
+- **#823 reading.** Window: kickoff 01:15Z to the ESPN final (the first poll where the LV @ CLE chip reads `final`) + 5 min. Shard `2026-11-29`. Script: a copy of `C:\tmp\nflrail817\nfl_seg_reading.py`, unchanged.
+  - MET-1: quarter/half capture gaps > 300 s are <= 10% of gaps (unchanged from 11-19).
+  - MET-2: overlay wall time without a fresh quarter/half row is <= 10%, measured to the final. On 11-19 it ran to a fixed 04:40Z end, and 32 min of post-game tail made up that reading's 17%.
+  - MET-3: rail polls serving 0 NFL game rows while the game is live are <= 2% of in-play polls. On 11-19 the bar was <= 1 of 30 polls over 10 min.
+  - NOT MET if any of:
+    - (a) wall time without >= 25%;
+    - (b) gap p50 > 300 s;
+    - (c) the last quarter/half instant is more than 10 min before the final;
+    - (d) zero-row polls >= 5%.
+  - Why (c) changed: on 11-19 it was a fixed 04:05Z. That game ended 7.5 min after its last instant and missed the fixed bar only by ending early. The 11-19 reading left (c) to the lane owner, and `football-owner` holds the item since the 11-29 lane triage.
+  - Verdict rule: all three MET and no NOT-MET = MET; any NOT-MET = NOT MET; otherwise PARTLY.
+- **#753 reading.** Every poll's live NFL chips, from 23:13Z (three late games) through the SNF final. Denominator: chip-polls with `state` live. A chip counts when its `situation` carries all three of:
+  - possession ("NE ball");
+  - down & distance ("3rd & 4");
+  - field position ("at NE 44", "at 50").
+  - MET: >= 90% of live chip-polls with a running clock (`status_token` "Q<n> m:ss") carry all three.
+  - NOT MET: < 75%. Otherwise PARTLY.
+  - Halftime, end-of-quarter and other tokens are reported separately.
+
+## 2026-11-29 23:12:35Z (5:12 PM CST) -- DEPLOY: FLEET ff `fd18080c7` -> `6f7066bfc` + claimed live-odds-worker TERM: a live order's submit quote comes only from its own build's read (lane `kalshi-submit-quote-source`, closed GOAL MET on main; owner `portfolio-monitor`; user "load it on the live-odds worker") -- **LOADED; MET at the load (new process on the new code, 0 tracebacks, first execution tick ok); the quote-lag readings are OWED until new orders exist**
+- betting change: no. Nothing reads `venue_quote_at_submit` to place, size, hold or exit (`grep` over syndicate/, pipeline/, scripts/: only `execution_ledger.py`, `execute_portfolio.py` and the tests).
+- **What it changes (`6f7066bfc`):** `place_order` drops any quote saved under the order's key just before the build, so the every-cycle dry run's read (`verify_order_paths` -> `_kalshi_price_for`) cannot attach to a row whose build saved none; `kalshi_maker_pilot.maker_price` saves its own read at the posted price. Tests: `tests/test_submit_quote_source.py` (2 of 4 fail on the old code) + 580 in the quote, maker-pilot and `place_order` files pass.
+- **What loads on live-odds-worker (its code `e0fe19f7f`, from its self-recycle at ~19:36:50Z, to `6f7066bfc`), code only:** mine (`execution_ledger.py`, `kalshi_maker_pilot.py`); `502e10567` todo #875 `nhl/live_resim.py` (switches `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME` / `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS`, read in code: absent = off and 25 s, the old order); `d4fc4b0ae` #873 `live_lens_loop.py` soccer host reserve (`SYNDICATE_SOCCER_LIVE_LENS_HOST_RESERVE_MB`, absent = 0 = the same snapshot) and `memory_observability.host_mem_available_bytes` (a reader); cheat-sheet display (`cheat_sheets.py`, template; already on web since 20:51Z); offline scripts no role runs. All three switch keys ABSENT on pid 3220255's environ and in `local_production.env` (key names only). No pending `yes` in `betting_change.py`. The fleet checkout's local modifications (engines/mlb statcast features, reports/) do not overlap the ff.
+- **gates:**
+  - claim live-odds-worker 23:08:14Z, holder `portfolio-monitor`, ACQUIRED rc 0 (all services free).
+  - Preflight `--service live-odds-worker --target-commit 6f7066bfc --betting-change no` from my worktree at origin/main, 5 expect/baseline pairs (baseline read 23:08:02Z, re-read by the wait loop): HOLD 23:08:37Z (6 odds jobs), 23:10:48Z (14), 23:11:14Z (5); **CLEAR 23:11:40Z** ("only infrastructure processes running").
+- **load** (`C:\tmp\pfmon\owner\low_load.sh`): HEAD checked `fd18080c7`, parent pid 3220255 checked, waited for 0 child jobs (the 2 permanent `live_resim_workers` servers excluded), `git merge --ff-only 6f7066bfc` at **23:12:34.998Z**, `kill -TERM 3220255` at **23:12:35.009Z**. The old process exited cleanly (supervisor: "exited code=0 after 12995s -- restarting in 5s"); NEW pid **3395939** started ~23:13:26Z. The role's `SYNDICATE_GIT_COMMIT` marker still names the `up`-time commit (env is built at `up`); the loaded code is `6f7066bfc`: the process started after the ff and HEAD reads `6f7066bfc`.
+- **expect / measured** (read 23:15:46Z, 2 min 20 s after the boot):
+  - `loaded_code` e0fe19f7f -> 6f7066bfc: **MET** (above).
+  - `tracebacks_60m` 0 -> 0: **MET so far**: 0 since the boot (process-list lines excluded); `SUBMIT_QUOTE_NOT_KEPT` 0.
+  - First execution tick on the new code 23:15:41Z: `EXECUTION status=ok mode=live venue=kalshi placed=0`, refused `game_started` 1, `outside_price_band` 1; 2 `ORDER_PATH` lines (the dry run still runs, now harmless).
+  - `maker_pilot_quote_lag_max_s` 13.6 -> <3: **OWED** (no maker post since the boot; the last was 22:55:24Z).
+  - `taker_quote_lag_max_s` 1.4 -> <3 and `inplay_quote_rows` 0 -> 0: **OWED** (no new order since the boot).
+- verify: the first maker-pilot row submitted after 23:13:26Z carries `venue_quote_at_submit` with submitted_at - fetched_at < 3 s and price_used = its posted price, and every new taker row's lag stays < 3 s (`py -3 C:\tmp\pfmon\owner\low_base.py <copy> 2026-11-29T23:13:26`); reading owed in owner `portfolio-monitor`. A maker row over 3 s or without a quote reopens the lane.
+- **revert:** `git revert 6f7066bfc`, ff, claimed live-odds-worker TERM. Rows already written keep their quote.
+
+## 2026-11-29 23:31:39Z (5:31 PM CST) -- DEPLOY (claimed web, ff + reload-web, no env change): cheat-sheet section rules v7 (Consistency and Hot streaks stop counting as picks and stay on the page as trend displays), `ac0ef86ea` (lane `cheat-sheet-optimization` / `cheat-sheets`, todo #862) -- **MET**
+- betting change: **no**.
+  - v7 only changes what the sheet displays and what its record counts. Nothing that bets reads the sheet's sections (as v5 / BC-078 and v6, the 20:51:46Z load).
+- **User, verbatim:** "Yes, load v7". This answered "Load v7 on the fleet before the 8 PM CST build?".
+- **What it loads:**
+  - `07638b4b8` (v7, findings_2026-11-27 section 12, pre-registered `cca4f9ef4`). `cs.SECTION_RULES` goes 7.
+  - On a v7 sheet, the Consistency and Hot streaks rows move to `consistency_trend` / `hot_streaks_trend`, keys `cheat_sheet_record.FEATURED` does not hold. The record, scorecard, review and reconcile stop counting them.
+  - The page titles them "a trend, not a pick", with the reason and each one's own record.
+  - `RETIRED_SECTIONS` dates both `2026-11-30`. That holds because this load precedes 11-30's first game.
+- **Ride-alongs.**
+  - Web ran `fd18080c7` code (the 20:51:46Z reload). The fleet checkout was at `6f7066bfc` (lane kalshi-submit-quote-source's live-odds-worker load), so this reload loads `fd18080c7..ac0ef86ea`. That is 85 commits; its runtime files were listed in their own call before the merge.
+  - `6f7066bfc`: `execution_ledger.place_order` and `kalshi_maker_pilot.maker_price`. That is the order-placement path, which runs in live-odds-worker and is already live there. Web places no orders. Its commit says ledger-only, betting change no.
+  - `7f5ca1eef` (#816): `college_basketball/total_prob_calibration.py`, behind `SYNDICATE_COLLEGE_TOTAL_SPREAD_ONLY_LEAGUES`. Absent means none, which is today's `FIT_LEVEL` for every league. The key had 0 matches in `fleet_role_spec.json`, `fleet_env/{web,refresh-worker,live-odds-worker}.json` and `local_production.env`, and was in 0 of 6 running processes' environ. Read at 23:29:28Z, key name only.
+  - The rest are tools that load nothing:
+    - `live_totals_grade.py` (#780 amendment 3, a grading read; `live_gameline_join.py` names it in a comment only);
+    - `surface_consistency_check.py`;
+    - `surface_consistency_daily.ps1`.
+  - The fleet's 6 dirty data / report files are touched by none of the commits (checked after `git fetch github`).
+- **Locks:**
+  - Web claim acquired at 23:30:19Z (token `d0b68f62`).
+  - Preflight was run from a worktree at origin/main (`9226678bc`). It returned CLEAR at 23:30:53Z for `ac0ef86ea8a048a761a516525de7a3c534bcccd2`, with `--betting-change no`, 8 expectations, and a baseline read at 23:30:31Z.
+- **Event:**
+  - ff `6f7066bfc -> ac0ef86ea` at 23:31:37Z.
+  - `reload-web` at 23:31:39Z: master 2724428 HUP; workers 3366653 / 3367439 -> 3411161 / 3411162. It finished in 2.6 s, healthz 200 on both probes, 0 failures.
+  - No worker was restarted. The cheat-sheet builder reads the checkout at its next scheduled run.
+- **Measured, 23:31:47Z (`read_v7_page.sh`, `/cheatsheets?date=2026-11-29`), baseline -> after:**
+
+  | reading | before | after |
+  |---|---|---|
+  | fleet_commit | 6f7066bfc | ac0ef86ea |
+  | template_trend_titles | 0 | **2** |
+  | template_trend_v7 | 0 | **1** |
+  | template_v6_note | 1 | 1 |
+  | template_sim_projects_col | 1 | 1 |
+  | data_retired_on | 0 | **5** |
+  | data_section_rules_5 | 5 | 5 |
+  | healthz | 200 | 200 |
+
+  Web log: 0 Tracebacks in the last 300 lines. Every prediction **MET**.
+- **In the in-app browser,** `?sport=nba` at ~23:32Z, 0 console errors. 11-29 is a v5 day (its games started), so it keeps Sim vs the line, Hot streaks and Consistency as bet sections and shows no trend display. That is correct.
+- **OWED (verify):** the 8:00 PM CST Tomorrow build (~02:00Z 11-30) stamps the 11-30 sheets `section_rules` 7.
+  - `sections.sim_edge`, `consistency` and `hot_streaks` are empty on every sport, and the trend keys hold the form rows.
+  - The page for `?date=2026-11-30` prints the two trend displays and no form bet section.
+  - Watcher: `watch_v6_2000.sh`, which prints each sheet's rules and the sections that differ from v5.
+- Claim released after this entry lands.
