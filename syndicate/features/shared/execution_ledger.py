@@ -2475,6 +2475,15 @@ def place_order(
     if venue_said_no is not None:
         return _unrecorded_refusal(request, "venue_rejected_unchanged", venue_said_no)
 
+    # ONLY A QUOTE THIS BUILD READ  [2026-11-29, lane kalshi-submit-quote-source]. A
+    # quote saved under this key BEFORE the build is dropped here, so the row can
+    # carry only one its own build read. The every-cycle dry run
+    # (`execute_portfolio.verify_order_paths`) reads each Kalshi position through
+    # `_kalshi_price_for`, which saves a quote; a taker build saves its own over it,
+    # but a build that saves none inherited the dry run's. Measured on the fleet's
+    # live Kalshi orders from 2026-11-24T13:00Z: maker-pilot rows' quote was read
+    # 8.9-13.6 s before submit, taker rows' 0.1-1.4 s.
+    _take_submit_quote(idempotency_key(request))
     send, refusal = _build_before_record(request, submit)
     if refusal is not None:
         _take_submit_quote(idempotency_key(request))
