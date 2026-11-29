@@ -1478,3 +1478,61 @@ there is no cgroup.
 - **Leads not chased:**
   - live-odds-worker pid 1997705 booted about 18:12:33Z (from ps elapsed time); I saw no deploys.md entry for it.
   - Which CI chunk reached 7.7 GB at about 09:13Z.
+
+## 30. What a refresh-worker restart would load: no betting change (classified 2026-11-28 ~2:10 PM CST = 20:10Z, read-only; user "Yes, classify them")
+
+**The range.** A restart of the refresh-worker would load the fleet checkout `3f50a330d` into parent 469, which booted
+on `e37a9697f`.
+
+- The range has 223 commits. 51 touch runtime paths (everything outside `.syndicate/`, `docs/` and `tests/`); 15 of
+  those touch only `scripts/rail_monitor/`, which leaves **36**.
+- The board child and the job subprocesses already run the checkout. The child is a fresh `python -m
+  pipeline.board_build_process --serve`, booted 19:05Z, after the 16:27Z ff to `3f50a330d`. So a restart changes only
+  the code inside the parent.
+- A role restart reuses the env built at `up`, so it changes no env.
+
+**Each of the 36, by the same tests as a deploys.md `betting change:` line.** Sources:
+
+- the commit message;
+- `.syndicate/betting_changes.md` for the commits that loaded on another role;
+- the batch file for the switched-off items;
+- the fleet env, checked by key NAME only.
+
+| class | commits | why it is not a betting change |
+|---|---|---|
+| tooling or data, no role runs it | `09ff0dd61` `90e7b6ff4` `1fb35fc7a` (`reports/live_gameline_accuracy/history.jsonl`), `21f4f25da` `343f8364f` (`.claude/skills`), `9bf09c85d` `af65dcac1` `df47956d6` `8a2e0f0c1` `13bc9bde7` (`scripts/` readers) | not role code |
+| default-off, key absent on the fleet | `8e2149f0f` `0cc34ecd0` (item A), `fabdd54f7` (#865), `f69f7b6c8` `cc516f4b0` (#863), `a15d94bbc` `86fd3e943` `d3ec5b72e` (#847 (c)/(d) fixes; their A/B: byte-identical to main with the (c) and (d) keys absent) | the keys are unset (see below) |
+| display or web-only | `3f50a330d` `5539173c6` `3231ee493` (BC-077) `9e6a68f43` (cheat sheets), `e250f9642` `d2ae632bf` `c641cc10d` `ad05b4ab0` (board pick first, display), `4bfaa108a` (NCAAF line index read streamed), `bcbb5465f` `fe46fb249` `8455f25c0` (templates and rail), `b709934b2` (gunicorn, BC-074) | display only, or web places no bets |
+| worker behaviour, not betting | `ed8f85d50` (fair CLV fields on closing marks; BC-078 ride-along, "loads on refresh-worker at its next restart"), `a99dc4492` (BC-076), `c2fb7f49b` (BC-075), `82bfc6bbd` (exit-watch prune: "No exit rule reads a watch row"; loaded on live-odds-worker 11-26 17:40Z), `5b8f81085` (MLS ratings: identical through 2026, differs only from 2027-01-01) | measured or registered `no` |
+
+10 + 8 + 13 + 5 = 36.
+
+**The switch keys, by NAME only.** I counted the lines that name each key in `local_production.env`,
+`fleet_env/refresh-worker.json`, the role spec and `/proc/469/environ`. That environ is readable: 194 `SYNDICATE_`
+keys. All four counts are 0 for each of these keys:
+
+- `SYNDICATE_CELL_CALIBRATION_RANK_STAKE`, `_LIVE_PROB`, `_DISPLAY`;
+- `SYNDICATE_LIVE_GAMELINE_SOCCER_LANE_AGE`;
+- `SYNDICATE_NBA_PREGAME_REUSE_MAX_AGE_SECONDS`, `_WINDOW_HOURS`;
+- `SYNDICATE_BOARD_PROCESS_PARENT_RECYCLE_HEAD_RULE`.
+
+**So a drained refresh-worker restart now is `betting change: no`, and it needs no window.**
+
+- Under the batch's mechanical STEP 3, the non-switched commits that touch `syndicate/features/` would be class (c).
+  STEP 3 gates an ff, though; it does not say whether a change is a betting change.
+- The classification rests on the commit messages and the register. Only the key absence was re-measured.
+
+**It is still a deploy, and it is the user's call:**
+
+- the restart rules apply: claim, idle after the save, preflight `CLEAR` with `--betting-change no`;
+- it kills any in-flight sim;
+- this refresh-worker runs live work: `NCAAF_LIVE_RESIM`, `execute_portfolio`, and the paper ladder. So pick an hour
+  with no live game.
+
+**Its benefit is temporary.**
+
+- The parent climbed from 1,096 to 2,166 MB in its first 30-36 hours (§29) and then went flat.
+- J holds it again on any morning the checkout has moved, which is nearly every day.
+- So one restart buys roughly 1.5 days at full build room.
+- The batch's drained `down`/`up` on 12-08 restarts the parent anyway, and item B is the switch aimed at the child's
+  build room.
