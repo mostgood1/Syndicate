@@ -39722,3 +39722,32 @@ Slugs: basketball-schedule-adapter-native, coverage-gate-inactive-sports, deploy
 - ASK TASK after the O edit: SKILL.md sha256 `6532d93b990e5dd2db4fc1f2f1815f11412bc7be04d72a790a9a9d1ab308af6f` (body `C:\tmp\w1208_batch\prompt_ask1207.md`, sha256 `38b0b604d313d2c37d3ef84a4e7da703971404f4527191154ca57e774bf6cd2a`). Changes: O's question and brief, the recorder's new sha16, and a note that M's 11-28 load attempt aborted. ASK TASK backup: SKILL.md sha256 `f2367cbad64d82c9d9ec6f99652a489c6b580c463dff36f261427cca8b8b4d1d`; it checks the ask hash above. Both still enabled, same fire times.
 - ASK RECORDER after the O edit: `C:\tmp\w1208_batch\ask1207_record.py` sha256 `3d4cd35e8f4d8b16309b1b2c6c042476a3d4e14094b83e6b430f8187ce2fefed`. The only change is that it accepts letters A-O (was A-N).
 - CORRECTION (M): #857 did NOT load on 11-28. Lane `web-anon-limit-load-1128` aborted before the down (deploys.md 2026-11-28 19:54:29Z) and restored the env file. Re-read 11-28 ~6:40 PM CST: the env file sha16 is `290f86bd5493eb45` (as on 11-27), `kit_env_857.sh check` reads `lines_any_anonlimit_key=0`, and the key is ABSENT on all three roles. M stays a standing item in this batch.
+
+## MOVED VERBATIM FROM lanes.md — 2026-11-29 22:55Z checkpoint (session db579b68)
+
+### nhl-live-lane-flicker — superseded status lines
+- **RESULT 2026-11-29 ~2:05 PM CST, cause MEASURED, fix ON MAIN DEFAULT OFF, NOT LOADED** (todo `#875`, findings `.syndicate/findings_2026-11-29_nhl_live_lane_flicker.md`).
+  - One writer, not two: the `pregame_only` lanes are the NHL re-sim's own refusals, `in_intermission` and `budget_exhausted`.
+  - Live NHL game-minutes with a model: 11-18 82.6% of 426.1; 11-19 69.5% of 1,851.5; 11-13..11-28 71.9% of 17,705.8 (`in_intermission` 19.4%, `budget_exhausted` 8.3%, `key_player_out` 0.4%).
+  - Fix: `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME` (absent = refuse) and `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS` (absent = 25 s). 38 + 4 new tests; 129 existing NHL live tests pass; off byte-identical to origin/main (A/B, real engine).
+  - Prediction pre-registered (findings section 5): with a model >= 90%, `in_intermission` <= 1% on the first slate with >= 7 games after the load.
+  - A BETTING change when switched on: it loads only in a window (next 2026-12-08). The load is put to the user; joining the 12-08 batch needs their add yes (lane `window-1208-batch`).
+- ADD YES 2026-11-29, between 2:08 and 2:38 PM CST, this session (db579b68), to "Add the NHL fix (both switches, 60 s budget) to the 12-08 window batch?": "Yes, add it". It is an ADD yes for the 12-08 batch, NOT a load yes.
+  - IN THE 12-08 BATCH AS ITEM P from `0863e273c` (22:48Z 11-29); the 12-07 LOAD YES is still owed (see the nhl-owner QUEUE (1)). Before that: only lane `window-1208-batch` adds items (the window file, both batch prompts, the 12-07 ask prompts, and the ask recorder, which takes letters A-O). Its session f6c01c37 (app session local_91b0c989) was ARCHIVED. Lead filed to area fleet-ops (`.syndicate/leads.md`). On the user's "Yes, unarchive it" (~4:30 PM CST 11-29) it was unarchived and sent the item P brief (22:33Z; see the nhl-owner QUEUE (1)).
+  - Kit READY for item P: `C:\tmp\w1208_nhl875\kit_env_nhl875.sh` (sha16 `0871a38c2dd7812b`). It appends two LIVE_ODDS_WORKER__ lines; it is idempotent; CONFLICT rc 5 if either key already exists in any form.
+  - Self-test PASS 20:38:41Z (`selftest_kit.sh` sha16 `347384176cf0ccc1`, output `selftest_kit.out`): the restore was byte for byte, and the real env sha16 `86f2e8bde789597d` was untouched. Both keys are ABSENT on all three roles.
+  - The prefix resolves on live-odds-worker only, checked with the loaded `LIVE_ODDS_WORKER__SYNDICATE_EXIT_HOLD_VALUE`.
+  - REQUIRED SHA `502e10567`. The load check is the snapshot's `budgetSeconds` = 60.0 and `coverage.intermissionResume` present. CORRECTED 11-29 by lane `window-1208-batch`: `scripts/rail_monitor/nhl_lens_peek.py` prints neither field (checked: no `budgetSeconds` or `intermissionResume` in it). The load check is `C:\tmp\w1208_batch\nhl875_lens_check.py <up UTC>` (sha16 `b959bd0bead49699`, one read-only redis GET). MET = `P_LOADED_MET`; read `P_NOT_LOADED` ~4:40 PM CST 11-29 (baseline).
+  - The prediction is findings section 5.
+
+### nhl-owner — superseded status lines
+  - (1) #875 load: the user's ADD yes is recorded in the child. Its load still needs a 12-07 LOAD YES under that batch's own rules. Betting change: yes. Next window 2026-12-08 2-7 AM CST.
+    - 2026-11-29 ~4:30 PM CST: the user answered "Yes, unarchive it" to "Unarchive the 12-08 batch's session so it can add the NHL fix as item P?". App session local_91b0c989 (lane `window-1208-batch`, CLI session f6c01c37) was unarchived.
+    - 22:33Z: the item P brief was sent to it (message 6da8e048), with both user replies quoted verbatim, the kit, the load check, the prediction and the overlaps with N, F and L. Its turn started on it.
+    - Read-only check at 22:33Z: fleet `~/Syndicate` HEAD `fd18080c7` already contains `502e10567`. P is env only.
+    - IN THE BATCH as item P from `0863e273c` (first seen on origin/main 22:48:55Z 11-29).
+      - Lane `window-1208-batch` added the `### P` block, the P overlaps (N and the live-lens cycle; F and L; live-odds-worker memory) and an empty `#### P` under "## LOAD yes lines". It also edited both batch prompts and both 12-07 ask prompts, and the recorder now takes A-P.
+      - Its A..P dummy rehearsal passed (`C:\tmp\w1208_batch\rehearsal_a_to_p_1129.out`). `4c2b774e2` is its recorder dry run: P placed, Q refused.
+      - Its load check is `C:\tmp\w1208_batch\nhl875_lens_check.py` (sha16 `b959bd0bead49699`). It read `P_NOT_LOADED` at ~4:40 PM CST, the expected baseline.
+      - STILL OWED: the user's 12-07 LOAD YES under `#### P`. Without it the batch does not load P.
+
