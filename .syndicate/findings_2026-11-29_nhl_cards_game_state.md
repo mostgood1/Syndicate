@@ -111,3 +111,29 @@ the page's client overlay still supplies the live clock. A FUT -> LIVE flip betw
   - The board (`/api/board/layer1`) game states are unchanged vs the same read before the load.
   - Falsified by any game where the API says Scheduled while the snapshot says `LIVE`/`OFF`, by a puck drop on the
     wrong day, or by a board state change.
+
+## 6. Follow-up checked 2026-11-29 ~5:52 PM CST: does the NHL live-lens page lose games on the row-counter `gamePk`?
+
+**Question.** The cards games carry a row-counter `gamePk` (1, 2), and `/nhl/live-lens` is built from them
+(`nhl/live_lens.py:506`, `build_live_lens_page_context`).
+
+**It does NOT drop games. Exonerated:**
+- The scoreboard join tries `("gamepk", "1")` first, then the team names, then the tri-codes (`_lookup_keys`,
+  `live_lens.py:51`). The names match.
+- `/nhl/api/live-lens?date=2026-11-29` at 23:51:46Z carried both games with their periods (3 and 2).
+
+**The game link is wrong. A DEFECT, display only:**
+- `_live_lens_card` takes `game_pk` from the cards game (`live_lens.py:427`). So the served `/nhl/live-lens` page
+  (23:52:34Z) links "Open game detail" to `/nhl/game/1` and `/nhl/game/2`.
+- That route redirects to `/nhl/cards?date=...&gamePk=1` (`blueprints/nhl.py:482`).
+- The cards page's cards carry the REAL ids: `data-game-pk` 2026020428 / 2026020429, read in the browser.
+- So `focusRequestedGameCard` (`cards_source.html:4254`) matches no card, and the link opens the slate at the top
+  with no game selected.
+- On a 15-game slate that is the wrong place.
+
+**Who reads it.** Only the two web routes (`blueprints/nhl.py:334` page, `:385` API). The cards page JS merges the
+live-lens games by `gamePk` first, then by team key, so its badges were unaffected. No worker and no board path calls
+the live-lens build. No lane claims `nhl/live_lens.py`.
+
+**Fix (NOT built; put to the user).** In `_live_lens_card`, prefer the matched scoreboard row's real `gamePk` over the
+cards game's row counter. It is display only and web only, so not a betting change.
