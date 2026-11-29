@@ -1536,3 +1536,73 @@ keys. All four counts are 0 for each of these keys:
 - So one restart buys roughly 1.5 days at full build room.
 - The batch's drained `down`/`up` on 12-08 restarts the parent anyway, and item B is the switch aimed at the child's
   build room.
+
+## 31. The restart against six evenings: a fresh parent is back at the slate level within an hour, and aborts track the parent (read 2026-11-29 ~05:45Z = 11:45 PM CST 11-28, read-only, nice 19)
+
+**Reader.** `C:\tmp\w1208_headrule\parent_curves.py`, over `refresh-worker.log.5` .. `.log` (11-22 12:31Z onward). It
+reads timestamped lines only. Output: `C:\tmp\w1208_headrule\parent_curves_1129.txt`. For each UTC hour it prints:
+- the refresh-worker parent's rss p50 (the process whose cmdline runs `scripts/run_refresh_worker.py`);
+- its board child's rss p50;
+- the declared headroom min;
+- that hour's `MEMORY_GUARD_ABORT`, `heavy_build_refused` and `BOARD_BUILD_TIMING` counts.
+
+**The same four hours each evening, 8 PM to midnight CST (02:00-05:59Z):**
+
+| evening (CST) | parent | started | age (h) | parent p50 (MB) | aborts | refused | builds |
+|---|---|---|---|---|---|---|---|
+| Sun 11-22 | 3094013 | morning reset 4:37 AM | 13.5-16.5 | 1,927-2,034 | 7 | 1 | 49 |
+| Mon 11-23 | 4109821 | morning reset 4:17 AM | 15.7-18.7 | 1,976-2,086 | 13 | 2 | 35 |
+| Tue 11-24 | 753771 | window down/up 2:30 AM | 17.5-20.5 | 1,716-1,849 | 4 | 0 | 46 |
+| Wed 11-25 | 753771 | same parent | 41.5-44.5 | 2,186-2,237 | 7 | 0 | 33 |
+| Thu 11-26 (Thanksgiving) | 469 | boot 11:12 AM | 8.8-11.8 | 1,190-1,309 | 0 | 0 | 44 |
+| Fri 11-27 | 469 | same parent | 32.8-35.8 | 2,190-2,441 | 27 | 4 | 19 |
+| **Sat 11-28** | **2366959** | **restart 7:13 PM** | **0.8-3.8** | **1,790-1,834** | **3** | **1** | **25** |
+
+**What it shows:**
+
+- **The restart worked for this window.** 3 aborts and 1 refusal recycle, against 27 and 4 the night before in the same hours.
+  - All 3 aborts came at 02:37-02:42Z (8:37-8:42 PM CST), 84 min after the restart, with declared headroom 1,690-1,865 MB
+    against the 1,900 floor. Then there were none to 05:38Z.
+  - Builds were 25, against 19 the night before. Build count also follows build cost, which a Saturday NCAAF slate raises
+    (section 16: 473-612 s per build), so builds are not a clean memory reading.
+- **H2 again (sections 13 and 16).** The new parent booted into Saturday's live slate and read 1,790 MB by its first full
+  hour (p50, 02Z). That is the third such case, after 152916 and 2397127.
+- **Aborts track the parent's size, across evenings.**
+  - Parent p50 under about 1,850 MB: 0-4 aborts in these 4 h (11-24, 11-26, tonight).
+  - Parent at 1,930 MB or more: 7-27 (11-22, 11-23, 11-25, 11-27).
+  - The board child varied too (p50 3,300-4,400 MB in these hours), so this is a tendency over 7 evenings, not a rule.
+- **A morning reset does not clear a busy evening.** 11-22 and 11-23 had a parent reset at about 4:30 AM CST. By 8 PM
+  each was at 1,930-2,090 MB, with 7 and 13 aborts. This is what a daily J recycle (item A's aim) looks like, and it
+  repeats section 16.
+
+**What it corrects:**
+
+- **Section 30's "one restart buys roughly 1.5 days at full build room" is wrong.** It extrapolated from 469's first 30 h,
+  which began on Thanksgiving, the lightest evening in the table.
+  - A restart into a slate is back at about 1,800 MB within an hour.
+  - What a restart removes is the ratchet above that level: here 2,370-2,440 MB fell to 1,790-1,834, about 550-650 MB.
+  - The parent keeps that gain until a heavier slate raises its high-water mark.
+- **Section 29's framing is too strong.** It named J's held recycle as the reason for 11-28's refusals.
+  - The ratchet made 11-27's evening the worst in the table.
+  - But parents that were reset every morning still hit 7-13 aborts in these hours.
+  - Section 16 already said J cannot cover a busy evening. Section 29 should have carried that forward.
+
+**What it means for the lane:**
+
+- **Item A (J's head rule)** keeps a parent off the ratchet. That is worth about 550-650 MB on day 2 onward, and on this
+  table it is the difference between 13-27 aborts and 0-7.
+- **Item B (host headroom)** is the switch aimed at the remaining refusals. The guard refuses against the declared
+  ceiling, not the host (section 16, with section 14's host reading).
+  - Tonight's 3 aborts read 1,690-1,865 MB, which is 35-210 MB short of the floor. Each shortfall is inside B's
+    1,024 MB overdraft.
+  - Whether B would have granted them depends on host MemAvailable at those instants, which this reader does not read.
+
+**J tonight.**
+
+- J has not recycled a parent since it loaded on 11-24. There is no boot in 09-12Z after 11-24 08:30Z, and both parents
+  since lived 56-58 h.
+- Parent 2366959 read 1,793 MB at 05Z, above J's 1,500 MB threshold. Its uptime passes 21,600 s at 07:13Z. The fleet
+  HEAD read `ad43edc61` at 05:38Z, which equals its boot head.
+- So under `head_rule=any`, J's first fleet recycle is due at 09Z (3 AM CST), unless an ff moves the checkout before then.
+- A J recycle there gives Sunday's NFL evening a parent about 9-15 h old. That is the 11-22/11-23 shape above, with this
+  code.
