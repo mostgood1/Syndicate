@@ -2916,6 +2916,21 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - CHILD 2026-11-29: lane soccer-live-lane-age-ceiling (opened 2026-11-27, session d58574cb; #865, 12-08 SHADOW) filed under this area by the owner assignment.
 - CHILD 2026-11-29: lane mls-ratings-season-rollover (opened 2026-11-27, session d58574cb; #866) filed under this area by the owner assignment.
 
+### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
+- Area: football
+- Goal: One owner for the football area (NFL + NCAAF, the owners.md row 'football'): sequence the area's readings and fleet events, keep at most 4 open children, and bring each football window item to the user with its gates read first.
+- Files: none (ledger appends only)
+- Hypothesis: n/a
+- Falsification test: A football reading is voided or confounded by another football lane's fleet event with no SEQUENCE line here naming it first.
+- Verification: check_area_owners.py shows no football finding; every open football child has a CHILD line here; each window item has a line here with its gate result before the window.
+- Blocked by: none
+- OWNER STARTED 2026-11-29 2:51 PM CST by session 617b553b (the user's ownership change 2026-11-29: '617b553b (football)'). The four children below were open before this block existed, so their pointer lines are written here by hand.
+- CHILD 2026-11-29: lane ncaaf-margin-aware-endgame (session 617b553b, this session; todo #859, and #835 merged in by the 11-29 triage). Owed: read the 11-28 slate checks on 11-30, then put the 12-08 NCAAF choice to the user. The anchored spreads k 2.37 (`d8d0af0b7`, branch ncaaf-anchored-spreads-k) stays HELD, unpushed.
+- CHILD 2026-11-29: lane ncaaf-second-half-timeouts (session 309b272a, finish-then-hand-off group; todo #859 item I). RESULT 11-28 1:37 PM CST: no design built, nothing pushed; on corrected per-half timeouts the end game AS BUILT FAILS C1 (+0.0122, se 0.0061) and C2 (+0.0286, se 0.0137). H2 (the 11-28 live reads) is owed; it hands to this lane.
+- CHILD 2026-11-29: lane nfl-request-path-espn (session 34a25e50, finish-then-hand-off group; #864). The 11-28 day reading was MET (0 request-path NFL ESPN calls over 1,229 web NFL builds); the week 12 archive reading is owed; it hands to this lane.
+- CHILD 2026-11-29: lane football-scenario-calibration (session 20aa7f5b, archive-now group; quiet since 11-21). Its session closes it or moves what is owed to todo.md.
+- SEQUENCE 2026-11-29 2:51 PM CST (read-only unless named; no football fleet event is scheduled before the window): (1) Mon 11-30 10:30 AM CST, task engine-ncaaf-checks-1130 (#835/#852 on the 11-28 slate); this session reads it at 11:47 AM and puts the 12-08 choice to the user. (2) Tuesdays 10:04 AM, nfl-weekly-prop-artifact. (3) Sun 12-06 9 AM, #780 fourth look; Mon 12-07 9 AM, #854 orientation re-check; 12-07 10 AM, #805 NCAAF segment re-grade; Tue 12-08 10 AM, #808 NFL segment re-grade. (4) WINDOW Tue 12-08 2-7 AM CST, NCAAF candidates, each the user's yes: the #835 + #852 pair only if the 11-28 checks agree (#835 is off if item 1 or 2 fails); the #859 end game only on top of the pair AND only with a timeouts fix (as built it fails C1/C2, row above); the market anchor (`cf12ae61f`) is NOT for 12-08 (its anchored spreads k needs a longer re-fit).
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
