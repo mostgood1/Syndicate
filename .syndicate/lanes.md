@@ -2687,6 +2687,14 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Verification: A findings file naming the cause with measurements (or each candidate ruled out with its number), the date coverage each number rests on stated, and any fix as a proposal; nothing loaded.
 - Blocked by: none
 
+### layer2-board-slate-cost — OPEN — opened 2026-11-29 — session 90c0d2fb-4c1f-4165-b9ff-4e3b1c6a3442
+- Goal: todo #872: why the Layer 2 board build roughly doubles on a big NCAAF Saturday (build wall p50 207 s Fri 11-20 -> 371 s Sat 11-21, 12:30-6 PM CST, CPU-bound; layer2_shortlist_build 96->153 s, portfolio_commit 20->61 s, NCAAF overview sport_branch 17->35 s): the code in each grown stage that scales with the slate named file:line with its per-stage cost from the fleet's own logs/artifacts (read-only, nice 19), and on main a DEFAULT-OFF fix with an off != on test plus a pre-registered prediction for its load -- or a clear 'no safe lever'. Nothing loads without the user's yes in a betting-change window.
+- Files: .syndicate/findings_2026-11-29_layer2_board_slate_cost.md (NEW), docs/ai_context/todo.md (the new #872 item section ONLY); code regions to be named once the profile names them (a loan asked per region if another lane holds the file)
+- Hypothesis: H1 ROWS: each grown stage costs O(rows) at a fixed per-row cost, and Saturday simply has ~2x the rows (NCAAF props/lines + NCAAB) -- per-row cost Fri ~= Sat. H2 QUADRATIC: at least one stage has a per-row cost that GROWS with the slate (a per-row scan over all rows/games/positions: O(rows x games) or O(rows^2)), so its per-row cost Sat >= 1.5x Fri. H3 NCAAF overview: the NCAAF sport_branch's cost doubles because the number of NCAAF games doubles and each game repeats a fixed-cost load (per-game file reads/recompute that could be done once per build). Not exclusive.
+- Falsification test: H1 FALSE if a grown stage's per-row (or per-candidate) cost Sat / Fri >= 1.5 (then H2). H2 FALSE if every grown stage's per-row cost Sat / Fri is within 0.8-1.25. H3 FALSE if the NCAAF branch's per-game cost Sat / Fri is >= 1.5 (per-game cost grows) or its game count did not grow. Each ratio printed with its denominator (rows / games / builds).
+- Verification: (1) findings file: per-stage cost Fri vs Sat with row/game denominators from fleet log lines, and an offline profile (cProfile, nice 19, writers stubbed at source, no store address) of the scaling stage on a fleet-copied Saturday-sized input naming file:line; (2) a default-off switch on main with an off != on test and a parity test (same output off vs on); (3) a pre-registered prediction for the first Saturday after a load; (4) the load put to the user for a betting-change window.
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
