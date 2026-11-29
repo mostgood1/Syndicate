@@ -2604,6 +2604,14 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Verification: Findings carry per-game evidence for 11-28 (tip, last sweep before tip, first capture, book_updated_at, shards holding pre-tip rows) and the 11-21..11-28 rate with its denominator; each H marked CONFIRMED / FALSIFIED / OPEN
 - Blocked by: none
 
+### wncaab-inplay-anchor-test — OPEN — opened 2026-11-28 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
+- Goal: Measure, on WNCAAB games that DID have a pregame close (tip days 11-21..11-27, the fleet's cached play-by-play), how far a pregame-equivalent margin backed out of the first in-play full-game spread lands from the real close, so the user can decide whether to build an in-play anchor for the ~25% of priced games no book prices before tip (user 11-28 ~7:20 PM CST: "Test the in-play anchor"). Read-only at nice 19; nothing built, no betting change.
+- Files: scripts/rail_monitor/wncaab_pregame/inplay_anchor_backtest.py + .syndicate/findings_2026-11-28_wncaab_inplay_anchor.md
+- Hypothesis: Estimator: per book, its first full-game home spread observed after the actual tip (the first cached ESPN play's wall clock); the home lead L and the share of regulation left f from the last cached play at or before that capture; backout = (-line - L) / f; the in-play anchor = the median over books (the close rule's per-book median). H1 agreement: on games whose first in-play quote has f >= 0.75, median |backout - close| <= 1.5 pts and no bias. H2 worth building: median |backout - close| <= half the median |raw pregame sim - close| (the error of option 3, price unanchored). H3 decay: |error| is larger for f < 0.90 than for f >= 0.95. H4 BetRivers alone: its median |error| is within 0.5 pt of the all-book median. Population check: report f at the first line on the UNANCHORED games, so the test is read at the f the rule would really use.
+- Falsification test: H1 falsified if median |error| > 1.5 pts, or the mean error's 95% CI excludes 0 with |mean| > 0.5. H2 falsified if median |error| > half the raw sim's. H3 falsified if the late bucket's median |error| is not larger. H4 falsified if BetRivers alone is worse by > 0.5 pt. Limit stated up front: the anchored games are the ones books priced pregame; a book's in-play line on a game nobody priced cannot be checked against a close, so a pass shows the method works, not that BetRivers is right on the unpriced games.
+- Verification: Per-game table and the four verdicts in the findings file, with the number of games each rests on; the user decides whether to build (a betting change, default-off on main, loads only in a window).
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
