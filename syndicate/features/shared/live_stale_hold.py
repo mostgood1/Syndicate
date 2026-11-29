@@ -20,8 +20,8 @@ WHAT WAS MEASURED BEFORE THIS WAS BUILT (fleet, 2026-11-29 23:19-23:29Z, read-on
 
 THE RULE, per live game in a listed sport, on the game's `live` lane:
   1. `end_game_state_stale`: the state says the game is in its end game (#836's window for NBA; the last 4 minutes
-     and OT for NCAAB / WNCAAB, the college owner's 11-29 reading) and the state is more than 30 s old now
-     (`live_endgame_freshness.rail_hold_reason`). An absent state time in the end game holds as well.
+     and OT for NCAAB / WNCAAB, the college owner's 11-29 reading) and the state is too old now: 60 s for college (the
+     owner's pricing gate's age), 30 s elsewhere (`live_endgame_freshness.rail_hold_reason`). An absent state time in the end game holds as well.
   2. `lane_older_than_ceiling`: the state is older now than the sport's pricing ceiling (the join's
      `_MAX_LANE_AGE_SECONDS_BY_SPORT`: basketball 600 s), so the rail never flags a number the join would no longer
      price.

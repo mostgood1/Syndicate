@@ -187,11 +187,17 @@ RAIL_HOLD_SPORTS: dict[str, tuple[int, int, float]] = {
     "wncaab": (4, 600, 0.90),
 }
 
+# The state age the hold allows, per sport. College is 60 s, the college basketball owner's own pricing gate's age
+# (`college_basketball/endgame_freshness.py`, relayed 2026-11-29 23:40Z; 11-21..11-28: the model beats the market with
+# the state <= 60 s old, ties at 60-120 s, loses past 120 s), so the rail and the join refuse the same college games.
+# Every other sport takes `max_state_age_seconds()` (#836's 30 s).
+RAIL_HOLD_MAX_STATE_AGE_SECONDS: dict[str, float] = {"ncaab": 60.0, "wncaab": 60.0}
+
 
 def rail_hold_reason(sport: Any, period: Any, clock_seconds: Any, as_of: Any, now: datetime, *,
                      env: Optional[Mapping[str, str]] = None) -> Optional[str]:
     """The reason the rail must not flag this game's live lines, or None. In the end game only (`RAIL_HOLD_SPORTS`),
-    a state older than `max_state_age_seconds()` holds; an absent or unparseable state time holds too (`unknown
+    a state older than the sport's `RAIL_HOLD_MAX_STATE_AGE_SECONDS` (else `max_state_age_seconds()`) holds; an absent or unparseable state time holds too (`unknown
     must not default permissive`). Outside the end game, or for an unlisted sport, None."""
     spec = RAIL_HOLD_SPORTS.get(str(sport or "").strip().lower())
     p, c = _f(period), _f(clock_seconds)
@@ -206,4 +212,5 @@ def rail_hold_reason(sport: Any, period: Any, clock_seconds: Any, as_of: Any, no
     age = state_age_seconds(as_of, now)
     if age is None:
         return REASON_TIME_ABSENT
-    return REASON_STALE if age > max_state_age_seconds(env) else None
+    limit = RAIL_HOLD_MAX_STATE_AGE_SECONDS.get(str(sport or "").strip().lower()) or max_state_age_seconds(env)
+    return REASON_STALE if age > limit else None

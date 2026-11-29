@@ -35,13 +35,16 @@ def test_rail_hold_sports_keep_the_pricing_table_unchanged():
 
 def test_ncaab_window_is_the_last_four_minutes_and_overtime():
     # H2 4:01 left: outside; H2 3:59 left: inside; OT: inside whatever the clock.
-    assert endgame.rail_hold_reason("ncaab", 2, 241, _iso(60), NOW) is None
-    assert endgame.rail_hold_reason("ncaab", 2, 239, _iso(60), NOW) == endgame.REASON_STALE
-    assert endgame.rail_hold_reason("ncaab", 3, 290, _iso(60), NOW) == endgame.REASON_STALE
+    assert endgame.rail_hold_reason("ncaab", 2, 241, _iso(90), NOW) is None
+    assert endgame.rail_hold_reason("ncaab", 2, 239, _iso(90), NOW) == endgame.REASON_STALE
+    assert endgame.rail_hold_reason("ncaab", 3, 290, _iso(90), NOW) == endgame.REASON_STALE
 
 
-def test_end_game_state_within_30s_is_not_held_and_absent_time_holds():
-    assert endgame.rail_hold_reason("ncaab", 2, 30, _iso(29), NOW) is None
+def test_end_game_state_age_limit_is_60s_college_30s_elsewhere_and_absent_time_holds():
+    assert endgame.rail_hold_reason("ncaab", 2, 30, _iso(59), NOW) is None
+    assert endgame.rail_hold_reason("ncaab", 2, 30, _iso(61), NOW) == endgame.REASON_STALE
+    assert endgame.rail_hold_reason("wncaab", 4, 30, _iso(61), NOW) == endgame.REASON_STALE
+    assert endgame.rail_hold_reason("nba", 4, 30, _iso(29), NOW) is None
     assert endgame.rail_hold_reason("ncaab", 2, 30, None, NOW) == endgame.REASON_TIME_ABSENT
     assert endgame.rail_hold_reason("nba", 4, 30, _iso(31), NOW) == endgame.REASON_STALE
     # NBA Q4 with 1:00 left of 12:00 is past 95%; 2:30 left is not.
