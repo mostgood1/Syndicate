@@ -64758,3 +64758,25 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - NBA totals: tempering HELPS but the served board is WORSE THAN MARKET at two looks running (62 g, 104 g) -- a board finding for whoever owns NBA live totals; not judged further here.
   - WNCAAB spreads board WORSE THAN MARKET at this look only (150 g), untempered -- a lead, not a #780 result.
 - **betting change:** no (reading only). **Claims:** none.
+
+## 2026-11-29 15:30:59Z (9:30 AM CST) -- READING (no deploy): game-chips request-path ESPN fetches over the full 11-28 CST day (live Saturday) and the 11-29 8:15 AM grader, the verify of `2026-11-27 16:42:19Z` (`c2fb7f49b`, lane `game-chips-request-path-espn`; read-only, nice 19) -- **MET: 0 NCAAF / 0 WNBA request-path fetches per CST day; every NCAAF final served; lane CLOSED**
+- betting change: no (reading only)
+- **Source:** scratchpad `gc_day_reading.sh` at 15:30:59Z, `gc_grader_cmp.sh` (the grader's 8 AM-hour run, same dates on 11-28 and 11-29), `gc_finals_check.sh 2026-11-21 2026-11-28` 15:31:06-15:31:09Z, then `gc_stale.sh` (the stale-record line, archive mtimes), `gc_ops.sh` (every `compute in request path` line by operation) and `gc_slow.sh` (log lines inside the slow requests). Fleet head `ad43edc61c04` (todo #857's 08:23:28Z up; `c2fb7f49b` is in it), healthz 200.
+- **Request-path fetch lines in web.log, per CST day:**
+
+  | CST day | `ncaaf_espn_game_state_fetch` | `wnba_has_games_for_date_espn_fetch` | `FROM_ARCHIVE` | `RECORD_STALE_SERVED` | `REQUEST_NO_FETCH` (NCAAF) | `WNBA_HAS_GAMES_REQUEST_NO_FETCH` | `ARCHIVE_READ_FAILED` |
+  |---|---|---|---|---|---|---|---|
+  | 11-27 after the load (13.3 h) | 0 | 0 | 5 | 0 | 0 | 2 | 0 |
+  | **11-28 (full day, live Saturday)** | **0** | **0** | 135 | 0 | 0 | 33 | 0 |
+  | 11-29 to 9:30 AM | 0 | 0 | 90 | 1 | 0 | 29 | 0 |
+
+  Every `compute in request path` line since 11-27 06Z, by operation: 11-27 ncaaf 72, nfl game state 43, nfl player box 35, wnba 34, all before the two loads (16:42:19Z NCAAF/WNBA, 18:55:05Z NFL). **11-28 and 11-29: 0 lines of any operation.** 0 `WORKER TIMEOUT` on all three days.
+- **During live games (11-28)** the NCAAF state came from the poller's fresh record (`NCAAF_LIVE_STATE_FROM_WORKER ... date=2026-11-28 keyed=53 age_seconds=68-123` inside the slow requests below). The stale-record path ran once: **07:17:36Z 11-29 (1:17 AM CST), `date=2026-11-28 keyed=53 age_seconds=898`**, for a curl past-date GET at 1:17 AM, two hours before the poller archived 11-28. It served the record it had, with no fetch, as designed.
+- **The archive:** 70 files. The poller wrote `live_state_final_2026-11-28.json` (53 games, all final) and rewrote 11-27's at 09:29:43Z 11-29 (3:29 AM CST); it rewrites every all-final date in its window each run. 0 read failures.
+- **The 11-29 grader** (`SyndicatePlayCards`, Python-urllib/3.12, 8:18-9:04 AM CST): 26 requests (sports unset), all 200, dates 10-16..11-28, 0 over 30 s, p99 14.7 s, slowest 17.4 s (10-16). On the 25 dates both runs asked for, 11 were faster and 14 slower than on 11-28 (total 67.4 s -> 81.6 s; the two big moves +10.4 s on 10-16 and +13.0 s on 10-25). Response sizes on 10-16..11-06 are byte-identical across the two days (10-16 differs by 3 B).
+- **Finals:** one `sports=ncaaf` GET per date beside its archive (`gc_finals_check.sh`, and `gc_finals_all.sh` 15:4xZ for the lane's 10-16..11-16 range):
+  - **Every archive date with games in 10-16..11-16, 23 dates: 297 of 297 games served as final chips with a score**, each date's chips equal to its archive's games, build `source=archive=6`, 0 new fetch lines, all 200 in 0.05-0.42 s.
+  - 11-21: 58 of 58 (worker record, inside its 10 days); 11-28: 53 of 53. Entry `2026-11-28 15:30:25Z` read 11-07, 11-14, 11-15, 11-21 and 11-27 the same way.
+- **Grader p99 against the lane's baseline:** 7.1 s (11-27) -> 8.2 s (11-28) -> 14.7 s (11-29). No latency gain, as entry `2026-11-28 15:30:25Z` found: the fix removes the network dependency (11-26's outage made the same requests 61-113 s), not the build cost.
+- **Not covered (outside this lane, recorded, not chased):** 3 browser GETs of the full board for a past date (2026-11-27, all nine sports) on 11-28 took **80.0 s (10:19 AM CST), 72.5 s (1:37 PM) and 68.7 s (6:44 PM, iPad)**, all 200. Inside each: 0 request-path compute lines, NCAAF state from the fresh worker record, time spread over the sports' inline builds, and each overlapped the other worker's memory recycle and drain or a 30.9 s `COMBINED_BOARD_OVERLAY_WARMED rebuilt=True`. On 11-27 no past-date browser GET took more than 14.9 s. That is build cost on a live Saturday, not an ESPN call.
+- **Verdict: GOAL MET** (the lane's rule: the full 11-28 day 0 / 0 and the 11-29 grader's finals complete). Lane `game-chips-request-path-espn` CLOSED.
