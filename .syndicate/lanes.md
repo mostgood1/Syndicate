@@ -239,6 +239,12 @@ death, never life — do not invert it.
 - Falsification test: FLIP CRITERION (pre-registered): v2 is adopted only if pooled log-loss improvement vs multiplicative has a game-clustered 95% CI excluding 0 AND v2 is not worse (point estimate) in any of the 4 sports with the most graded pregame lines; otherwise keep multiplicative and report. H3 false if dedup changes log loss by less than its CI.
 - Verification: evaluator report committed as findings; shadow fields present on served rows; after flip: EV-at-close of Suggested measured on 1 week
 - Blocked by: none
+- **ADOPTED `[2026-11-29 4:56 PM CST / 22:56Z]` by session e32fef1a (Owner: decision-engine, lane syndicate-decision-engine).** This lane's session 9e18a0e7 is gone. The cheat-sheets owner, session eda3ffd5, took over 9e18a0e7's cheat-sheets role only. Asked to close or hand over this lane (the user's "Yes, ask it"), it declined both and said to take it from the ledger (cross-session reply, 11-29 about 4:54 PM CST). The lane stays OPEN, a decision-engine child, 4 of 4.
+- **OWED `[2026-11-29]`, routed here by lane cheat-sheet-optimization, NOT YET RE-DERIVED here:** the NFL / NCAAF fair over-lean (`.syndicate/findings_2026-11-27_cheat_sheet_optimization.md`).
+  - Section 4, proposal 5: since 11-13 the NFL fair over-states the shown side (pool -11.8%), and NCAAF overs trail by 7.7 pts. Every NFL / NCAAF section inherits this.
+  - Section 8: NFL form-row overs -23.8% in the holdout.
+  - Section 12 (`ba20a5368`): NFL lost about -16% in both form sections, and its other rows at the same price lost as much.
+  - Nothing is owed from section 9's proposal 4 (book-weighted fair): section 10 withdrew it on 11-28.
 
 ### cheat-sheets — OPEN — opened 2026-10-14 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
 - Area: cheat-sheets (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
