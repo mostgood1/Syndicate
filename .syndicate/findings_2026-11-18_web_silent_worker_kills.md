@@ -691,3 +691,10 @@ Read-only at nice 19. Scratchpad: `wsk_gctune_overnight.sh`, `wsk_recycle_hourly
 - 25 of the 28 busy drains since the load finished inside the graceful wait. The branch is the tail, not the common case.
 - The kernel's one OOM kill since the 11-26 boot was a 7.8 GB python with `oom_score_adj` 1000: not a fleet role, not web.
 - Verdict window: day 1 of 9 kill-free. Details in the 2026-11-28 13:49:12Z entry in deploys.md.
+
+## 2026-11-29 13:48Z (7:48 AM CST) -- day 2 kill-free; the recycle limit changed under the window
+
+- 11-28 CST: 0 kills. 476 recycles, all fast exits, 0 stock exits. 9 busy drains, all finished inside the graceful wait; 0 abandoned. Longest loop stall 15.36 s.
+- todo #857's drained down/up at 2:23 AM CST 11-29 (lane `web-anon-limit-load-1129`) raised web's recycle limit from 650 to 1,500 MB under a new master. 0 recycles in the 5.4 h since; workers hold 1.2-1.3 GB.
+- Effect on this lane: the exit fix's branch now runs about 10x less often, and the kills left to catch are mostly the stall kind (11-17, 11-20) in long-lived, larger workers. The 9-day rule stands, but from 11-29 it measures the exit fix and the 1,500 MB limit together.
+- Verdict window: day 2 of 9 kill-free. Details in the 2026-11-29 13:47:59Z entry in deploys.md.
