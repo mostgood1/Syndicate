@@ -2638,6 +2638,14 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Verification: targeted pytest of tests/test_betting_change.py + tests/test_betting_change_windows.py green; python scripts/betting_change.py candidates on origin/main's ledger exits 0 with 0 listed
 - Blocked by: none
 
+### past-date-chips-latency — OPEN — opened 2026-11-29 — session f796f721-c6f4-4a54-86ef-16e9aba5cb31
+- Goal: Past-date full-board GET /api/board/game-chips (all 9 sports) stops taking 68-80 s on a busy day (3 browser GETs for 11-27 on Sat 11-28): name which sport/stage held each slow request from per-stage timing, then either load a fix behind the locks with past-date full-board p99 measured before/after on comparable days, or show the 11-29 1,500 MB recycle limit (todo #857) already removed it
+- Files: syndicate/features/shared/game_chip_scoreboard.py (_build_game_chips_uncached per-sport timing + a new timing line ONLY), tests/test_game_chip_build_timing.py (NEW), .syndicate/findings_2026-11-29_past_date_chips_latency.md (NEW), docs/ai_context/todo.md (a new item section ONLY)
+- Hypothesis: H1 contention not cost: the same 11-27 all-sport build took 2-10 s for the 8 AM grader (p99 9.5 s) and 72-80 s at 10:19 AM / 1:37 PM / 6:44 PM CST, so the build's wall is set by what ran beside it (a concurrent memory recycle leaving one web worker, GIL-sharing threads in the serving worker such as a 31 s COMBINED_BOARD_OVERLAY rebuild, host CPU on a college Saturday), not by one sport's intrinsic cost. H2 cold worker: the request landed on a worker recycled minutes earlier whose per-process caches were empty. H3 one sport (NCAAF week 13 / NFL Thanksgiving week / NCAAB feast week) is intrinsically slow for 11-27.
+- Falsification test: H1 falls if per-sport timing shows the same sport holding most of the wall with thread CPU ~= wall (intrinsic cost), or if a quiet-time GET for 2026-11-27 also takes >30 s. H2 falls if the slow requests ran on workers older than their last recycle by >10 min with warm caches. H3 falls if no sport's wall exceeds ~15 s at a quiet time.
+- Verification: Per-request, per-sport wall + thread-CPU timing with pid for every inline past-date build (fleet web.log); past-date full-board browser GET p99/max on the next busy Saturday (12-05) vs 11-28 (72-80 s), with recycles per day beside it
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
