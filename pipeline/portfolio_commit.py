@@ -311,6 +311,8 @@ def commit_live_venue_plan(
     settled_sample_size_by_sport: Mapping[str, int] | None = None,
     venue: str | None = None,
     bankroll_resolver: Any = None,
+    on_refuse_placeable: Any = None,
+    on_refuse_sizing: Any = None,
 ) -> dict[str, Any]:
     """paper2's scoped rows -> the plan live may place. Pure; writes nothing.
 
@@ -375,12 +377,20 @@ def commit_live_venue_plan(
             commit_settings = dataclasses.replace(settings, min_stake_units=0.0)
         except Exception:
             small_edge = None
+    # THE LIVE VERDICT'S OBSERVERS (`live_verdict.RefusalSink`, todo #861 step 3b): told which row each
+    # stage refused and why. They only record, so the plan below is the same with or without them.
+    if on_refuse_placeable is not None:
+        for reason, row in dropped:
+            on_refuse_placeable(row, reason)
+    # Passed only when attached, so with no observer the call is exactly the one it always was.
+    observer = {"on_refuse": on_refuse_sizing} if on_refuse_sizing is not None else {}
     plan = commit_portfolio(
         placeable,
         selected_date=selected_date,
         settings=commit_settings,
         settled_sample_size_by_sport=settled_sample_size_by_sport,
         prefer_placeable=True,
+        **observer,
     )
     if small_edge is not None:
         plan["small_edge"] = {"fraction": small_edge, "fixed_min_stake_skipped": True}
@@ -992,6 +1002,8 @@ def _write_live_venue_plan(
     paper2_plan: Mapping[str, Any],
     scope_refusals: Mapping[str, int],
     job_state: Mapping[str, Any] | None,
+    on_refuse_placeable: Any = None,
+    on_refuse_sizing: Any = None,
 ) -> dict[str, Any] | None:
     """Commit and persist the live plan, and print the line that verifies it."""
     path = live_portfolio_plan_path_for_venue(normalized, venue)
@@ -1002,6 +1014,8 @@ def _write_live_venue_plan(
             settings=settings,
             settled_sample_size_by_sport=settled_sample_size_by_sport,
             venue=venue,
+            on_refuse_placeable=on_refuse_placeable,
+            on_refuse_sizing=on_refuse_sizing,
         )
         live_plan["venue"] = venue
         live_plan["venue_scope_refusals"] = dict(scope_refusals or {})
@@ -1114,6 +1128,74 @@ def _write_live_venue_plan(
             flush=True,
         )
     return live_plan
+
+
+def _verdict_sink(stage: str) -> Any:
+    """An observer for the live verdict (`live_verdict.RefusalSink`), or None when its module cannot load.
+
+    None is a valid `on_refuse`: every stage then runs exactly as it did before the verdict existed. The
+    verdict is display only and must never cost a live plan.
+    """
+    try:
+        from syndicate.features.shared.live_verdict import RefusalSink
+
+        return RefusalSink(stage)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[live_verdict] SINK_UNAVAILABLE stage={stage} error={type(exc).__name__}: {exc}", flush=True)
+        return None
+
+
+def _merge_verdict_refusals(*sinks: Any) -> dict[str, Any]:
+    try:
+        from syndicate.features.shared.live_verdict import merge_refusals
+
+        return merge_refusals(*sinks)
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _observe_cell_gate(sink: Any, rows_in: list, rows_kept: list, *, venue: str, gate: Mapping[str, Any]) -> None:
+    """Tell the live verdict why the cell gate refused each row it dropped. Observer only; never raises."""
+    if sink is None:
+        return
+    try:
+        from syndicate.features.shared import live_cell_gate
+
+        kept = {id(row) for row in rows_kept}
+        for row in rows_in:
+            if id(row) not in kept:
+                _ok, reason = live_cell_gate.allows(live_cell_gate.cell_of_row(row, venue), gate)
+                sink(row, reason)
+    except Exception as exc:  # noqa: BLE001 -- the verdict must never cost the live plan
+        print(f"[live_verdict] CELL_GATE_OBSERVE_FAILED venue={venue} error={type(exc).__name__}: {exc}", flush=True)
+
+
+def _write_live_verdict(shortlist: Mapping[str, Any], normalized: str, runs: Mapping[str, Mapping[str, Any]]) -> None:
+    """The live buyer's verdict on every board pick (`live_verdict`, todo #861 step 3b).
+
+    AFTER both live plans, and in its own guard: it reads what the plans already decided plus the live
+    orders, writes one small display document, and can never change or cost a plan.
+    """
+    try:
+        from syndicate.features.shared import live_verdict
+
+        venues = live_verdict.execution_venues()
+        orders = live_verdict.read_live_orders(venues or ())
+        doc = live_verdict.build_live_verdict(
+            shortlist.get("rows") or [],
+            selected_date=normalized,
+            venues=venues,
+            runs=runs,
+            orders=orders,
+            board_meta=shortlist,
+        )
+        write_json_file(live_verdict.live_verdict_path(normalized), doc)
+        print(live_verdict.report_line(doc), flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print(
+            f"[live_verdict] LIVE_VERDICT_FAILED date={normalized} error={type(exc).__name__}: {exc}",
+            flush=True,
+        )
 
 
 # The venues `paper2` runs a book for. EXCHANGES AND PREDICTION MARKETS ONLY --
@@ -2591,6 +2673,8 @@ def run_portfolio_commit(
     # THE LIVE PLANS' ROWS: Suggested-only unless the 0% net floor is on (see
     # `live_ev_floor_rows`). paper2 below keeps the Suggested rows either way.
     live_floor_rows = _live_ev_floor_population(shortlist, normalized)
+    # WHAT THE LIVE BUYER SAW PER VENUE, for the live verdict written after the loop (todo #861 step 3b).
+    verdict_runs: dict[str, dict[str, Any]] = {}
     for venue in paper2_venues():
         # Each venue in its OWN try: one venue's failure must not cost the
         # others' measurements, and the whole point is comparing across them.
@@ -2608,11 +2692,15 @@ def run_portfolio_commit(
                 venue_price_resolver,
                 withheld_by=getattr(venue_resolvers, "withheld_by", None),
             )
+            # An observer only (`live_verdict.RefusalSink`): the live plan reuses these scoped rows when the
+            # EV floor is off, so this is where the live verdict learns each unscoped row's reason.
+            scope_sink = _verdict_sink("scope")
             scoped, scope_refusals = scope_rows_to_venue(
                 rows,
                 venue,
                 price_resolver=venue_price_resolver,
                 ticker_resolver=venue_ticker_resolver,
+                on_refuse=scope_sink,
             )
             print(
                 venue_scope_report_line(venue, len(rows), len(scoped), scope_refusals),
@@ -2684,13 +2772,17 @@ def run_portfolio_commit(
             # next venue's measurements.
             try:
                 live_scoped, live_scope_refusals = scoped, scope_refusals
+                live_scope_sink = scope_sink
                 if live_floor_rows is not None:
+                    live_scope_sink = _verdict_sink("scope")
                     live_scoped, live_scope_refusals = scope_rows_to_venue(
                         live_floor_rows,
                         venue,
                         price_resolver=venue_price_resolver,
                         ticker_resolver=venue_ticker_resolver,
+                        on_refuse=live_scope_sink,
                     )
+                gate_sink = _verdict_sink("cell_gate")
                 # THE PER-CELL LIVE GATE (`live_cell_gate`, off unless SYNDICATE_LIVE_CELL_GATE=on). A row
                 # whose venue x sport x family x phase cell is tripped -- or every row, when the gate
                 # cannot read (fail closed) -- is refused and counted with the scope refusals.
@@ -2698,14 +2790,18 @@ def run_portfolio_commit(
 
                 if live_cell_gate.enabled():
                     gate = live_cell_gate.refresh()
+                    gate_in = live_scoped
                     live_scoped, gate_refusals = live_cell_gate.filter_rows(live_scoped, venue=venue, gate=gate)
                     live_scope_refusals = {**(live_scope_refusals or {}), **gate_refusals}
+                    _observe_cell_gate(gate_sink, gate_in, live_scoped, venue=venue, gate=gate)
                     print(
                         f"[portfolio_commit] LIVE_CELL_GATE_APPLIED date={normalized} venue={venue} "
                         f"kept={len(live_scoped)} refused={gate_refusals} unknown={gate.get('unknown')}",
                         flush=True,
                     )
-                _write_live_venue_plan(
+                placeable_sink = _verdict_sink("placeable")
+                sizing_sink = _verdict_sink("sizing")
+                live_plan = _write_live_venue_plan(
                     live_scoped,
                     normalized=normalized,
                     venue=venue,
@@ -2714,8 +2810,16 @@ def run_portfolio_commit(
                     paper2_plan=venue_plan,
                     scope_refusals=live_scope_refusals,
                     job_state=plan.get("job_state"),
+                    on_refuse_placeable=placeable_sink,
+                    on_refuse_sizing=sizing_sink,
                 )
+                verdict_runs[venue] = {
+                    "plan": live_plan,
+                    "refusals": _merge_verdict_refusals(live_scope_sink, gate_sink, placeable_sink, sizing_sink),
+                    "error": None if live_plan is not None else "live_plan_failed",
+                }
             except Exception as exc:
+                verdict_runs[venue] = {"plan": None, "refusals": {}, "error": "live_plan_failed"}
                 print(
                     f"[portfolio_commit] LIVE_PLAN_FAILED date={normalized} venue={venue} "
                     f"error={type(exc).__name__}: {exc}",
@@ -2762,6 +2866,8 @@ def run_portfolio_commit(
                 f"[portfolio_commit] PAPER2_FAILED date={normalized} venue={venue} error={exc}",
                 flush=True,
             )
+
+    _write_live_verdict(shortlist, normalized, verdict_runs)
 
     return {
         "status": "ok",

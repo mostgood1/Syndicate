@@ -1,0 +1,355 @@
+"""todo #861 step 3b: the live buyer's verdict on every board pick, written by the buyer's own build.
+
+Pinned here:
+- the OBSERVERS change nothing: scoping, sizing and the live plan come out identical with them attached;
+- each refused row's reason is the buyer's own, named per row;
+- the build writes one verdict per Suggested pick per live venue, its `buying` set IS the live plan, and nothing
+  is `unaccounted`;
+- reachability (off != on): no `SYNDICATE_EXECUTION_VENUE`, no claims;
+- a verdict failure (or an unloadable module) never costs a live plan;
+- the web chip says bought / buying / not bought + why, and `pending` only for a Suggested pick it never saw.
+"""
+
+from __future__ import annotations
+
+import sys
+
+import pytest
+
+from syndicate.features.shared import live_verdict
+from syndicate.features.shared.layer2_ledger import pick_id
+from syndicate.features.shared.portfolio_settings import PortfolioSettings
+
+_DATE = "2026-08-22"
+_TICKER = "KXNCAAFSPREAD-26AUG22AWAYHOME-HOME4"
+
+
+@pytest.fixture(autouse=True)
+def _isolated(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_REPORTS_ROOT", str(tmp_path))
+    for key in (
+        "SYNDICATE_EXECUTION_ENABLED",
+        "SYNDICATE_EXECUTION_MODE",
+        "SYNDICATE_EXECUTION_LIVE_ARMED",
+        "SYNDICATE_EXECUTION_VENUE",
+        "SYNDICATE_PORTFOLIO_COMMIT_ENABLED",
+        "SYNDICATE_REFRESH_STATE_BACKEND",
+        "SYNDICATE_PAPER2_VENUES",
+        "SYNDICATE_PAPER2_VENUE",
+        "SYNDICATE_LIVE_EV_FLOOR",
+        "SYNDICATE_LIVE_CELL_GATE",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    # A FIXED historical slate, as in tests/test_kalshi_plan_placeable.py: hold the after-kickoff block off.
+    monkeypatch.setenv("SYNDICATE_EXECUTION_KALSHI_PREGAME_ONLY", "off")
+    live_verdict.clear_cache()
+    yield
+    live_verdict.clear_cache()
+
+
+def _settings(**overrides) -> PortfolioSettings:
+    values = dict(bankroll_units=1000.0, max_slate_exposure_fraction=1.0, min_ev_pct=-100.0,
+                  max_positions=50, min_stake_units=0.0)
+    values.update(overrides)
+    return PortfolioSettings(**values)
+
+
+def _scoped_row(event_id, *, price_source, venue_ticker=None, score=5.0):
+    """A venue-scoped row, shaped like `scope_rows_to_venue`'s output."""
+    return {
+        "sport": "ncaaf", "event_id": event_id, "kind": "game", "market": "h2h", "segment": "full_game",
+        "line": None, "player_name": None, "home_team": "Home", "away_team": "Away",
+        "commence_time": "2026-08-22T23:05:00Z", "side": "home",
+        "quote": {"price": -110, "bookmaker": "kalshi"}, "ev_pct": 4.5, "model_edge_pct": 3.2,
+        "score": {"score": score, "price_reliability": 0.82}, "venue": "kalshi",
+        "price_source": price_source, "venue_ticker": venue_ticker,
+    }
+
+
+def _mixed_scoped():
+    return [
+        _scoped_row("agg-1", price_source="aggregator", score=9.9),
+        _scoped_row("agg-2", price_source="aggregator", score=9.8),
+        _scoped_row("feed-no-ticker", price_source="venue_feed", venue_ticker=None, score=7.0),
+        _scoped_row("feed-1", price_source="venue_feed", venue_ticker=_TICKER, score=5.0),
+    ]
+
+
+def _board_row(event_id, score, *, suggested=True):
+    return {
+        "sport": "ncaaf", "event_id": event_id, "kind": "game", "market": "h2h", "segment": "full_game",
+        "line": None, "player_name": None, "home_team": f"Home {event_id}", "away_team": f"Away {event_id}",
+        "commence_time": "2026-08-22T23:05:00Z", "side": "home",
+        "quote": {"price": -110, "bookmaker": "draftkings", "book_prices": {"draftkings": -110, "kalshi": -102}},
+        "ev_pct": 0.75, "model_edge_pct": 4.0, "score": {"score": score, "price_reliability": 0.82},
+        "suggested": suggested,
+    }
+
+
+def _strip(plan):
+    return {k: v for k, v in plan.items() if k not in {"generated_at"}}
+
+
+# --------------------------------------------------------------------------------------------------------------
+# The observers decide nothing
+# --------------------------------------------------------------------------------------------------------------
+
+
+def test_the_observers_leave_the_live_plan_identical():
+    from pipeline.portfolio_commit import commit_live_venue_plan
+
+    plain = commit_live_venue_plan(_mixed_scoped(), selected_date=_DATE, settings=_settings(max_positions=1))
+    placeable = live_verdict.RefusalSink(live_verdict.STAGE_PLACEABLE)
+    sizing = live_verdict.RefusalSink(live_verdict.STAGE_SIZING)
+    observed = commit_live_venue_plan(_mixed_scoped(), selected_date=_DATE, settings=_settings(max_positions=1),
+                                      on_refuse_placeable=placeable, on_refuse_sizing=sizing)
+    assert _strip(observed) == _strip(plain)
+
+
+def test_the_scope_observer_leaves_scoping_identical_and_names_each_row():
+    from syndicate.features.shared.venue_scope import scope_rows_to_venue
+
+    rows = [_board_row("feed-1", 5.0), _board_row("nope", 4.0)]
+    rows[1]["quote"] = {"price": -110, "bookmaker": "draftkings", "book_prices": {"draftkings": -110}}
+    plain = scope_rows_to_venue(rows, "kalshi")
+    sink = live_verdict.RefusalSink(live_verdict.STAGE_SCOPE)
+    observed = scope_rows_to_venue(rows, "kalshi", on_refuse=sink)
+    assert observed == plain
+    assert sink.by_pick == {pick_id(rows[1]): ("scope", "venue_not_quoting")}
+
+
+def test_the_sizing_observer_leaves_commit_portfolio_identical():
+    from syndicate.features.shared.portfolio_commit import commit_portfolio
+
+    rows = [_scoped_row("feed-1", price_source="venue_feed", venue_ticker=_TICKER, score=5.0),
+            _scoped_row("feed-2", price_source="venue_feed", venue_ticker=_TICKER, score=4.0)]
+    plain = commit_portfolio(rows, selected_date=_DATE, settings=_settings(max_positions=1))
+    sink = live_verdict.RefusalSink(live_verdict.STAGE_SIZING)
+    observed = commit_portfolio(rows, selected_date=_DATE, settings=_settings(max_positions=1), on_refuse=sink)
+    assert _strip(observed) == _strip(plain)
+    assert list(sink.by_pick.values()) == [("sizing", "beyond_max_positions")]
+
+
+def test_the_placeable_observer_names_each_dropped_row():
+    from pipeline.portfolio_commit import commit_live_venue_plan
+
+    sink = live_verdict.RefusalSink(live_verdict.STAGE_PLACEABLE)
+    commit_live_venue_plan(_mixed_scoped(), selected_date=_DATE, settings=_settings(), on_refuse_placeable=sink)
+    by_event = {pid: reason for pid, (_stage, reason) in sink.by_pick.items()}
+    rows = {r["event_id"]: pick_id(r) for r in _mixed_scoped()}
+    assert by_event == {rows["agg-1"]: "aggregator_priced", rows["agg-2"]: "aggregator_priced",
+                        rows["feed-no-ticker"]: "no_venue_contract"}
+
+
+def test_a_sink_never_raises_into_its_stage():
+    sink = live_verdict.RefusalSink("scope")
+    sink(None, "x")
+    sink({"sport": object()}, "y")  # keyable or not, it must return
+    assert sink.unkeyed >= 1
+
+
+# --------------------------------------------------------------------------------------------------------------
+# The build writes the verdict
+# --------------------------------------------------------------------------------------------------------------
+
+
+def _run_commit(monkeypatch, *, venues="kalshi", execution_venue="kalshi", orders=(), board=None):
+    monkeypatch.setenv("SYNDICATE_PORTFOLIO_COMMIT_ENABLED", "1")
+    monkeypatch.setenv("SYNDICATE_PAPER2_VENUES", venues)
+    if execution_venue is not None:
+        monkeypatch.setenv("SYNDICATE_EXECUTION_VENUE", execution_venue)
+    board = board if board is not None else [
+        _board_row("agg-1", 9.9), _board_row("agg-2", 9.8), _board_row("feed-1", 5.0),
+        _board_row("not-a-pick", 1.0, suggested=False),
+    ]
+    monkeypatch.setattr("pipeline.intelligence_state.read_layer2_shortlist",
+                        lambda date: {"rows": [dict(r) for r in board], "written_at": "2026-08-22T18:00:00Z"})
+    from pipeline import portfolio_commit as mod
+
+    monkeypatch.setattr(mod, "resolve_settings", lambda: _settings())
+    monkeypatch.setattr("syndicate.features.shared.portfolio_commit.resolve_settings", lambda: _settings())
+
+    def price_resolver(row):
+        return -102 if row.get("event_id") == "feed-1" else None
+
+    def ticker_resolver(row):
+        return _TICKER if row.get("event_id") == "feed-1" else None
+
+    monkeypatch.setattr(mod, "_venue_price_resolver",
+                        lambda venue, date=None: (price_resolver, ticker_resolver) if venue == "kalshi" else (None, None))
+    monkeypatch.setattr("syndicate.features.shared.execution_ledger._load", lambda: {"orders": list(orders)})
+    result = mod.run_portfolio_commit(_DATE, settled_sample_size_by_sport={})
+    assert result["status"] == "ok", result
+    return mod, board
+
+
+def _read_doc(mod):
+    return mod.read_json_file(live_verdict.live_verdict_path(_DATE))
+
+
+def test_the_build_writes_one_verdict_per_suggested_pick_and_buying_is_the_live_plan(monkeypatch, capsys):
+    mod, board = _run_commit(monkeypatch)
+    out = capsys.readouterr().out
+    doc = _read_doc(mod)
+    live = mod.read_live_portfolio_plan_for_venue(_DATE, "kalshi")
+
+    ids = {r["event_id"]: pick_id(r) for r in board}
+    # Every Suggested pick, and only those (the non-pick holds no order or position).
+    assert set(doc["lines"]) == {ids["agg-1"], ids["agg-2"], ids["feed-1"]}
+    assert doc["unaccounted"] == 0
+    assert doc["venue_order"] == ["kalshi"]
+    # BUYING IS THE LIVE PLAN, exactly.
+    buying = {pid for pid, e in doc["lines"].items() if e["venues"]["kalshi"]["state"] == "buying"}
+    assert buying == {ids["feed-1"]}
+    assert len(live["positions"]) == 1
+    assert doc["venues"]["kalshi"]["plan_positions"] == 1
+    assert doc["venues"]["kalshi"]["plan_positions_off_board"] == 0
+    feed = doc["lines"][ids["feed-1"]]["venues"]["kalshi"]
+    assert feed["price"] == live["positions"][0]["price"]
+    # The buyer's own reasons, per row.
+    for event in ("agg-1", "agg-2"):
+        entry = doc["lines"][ids[event]]["venues"]["kalshi"]
+        assert (entry["state"], entry["stage"], entry["reason"]) == ("not_bought", "placeable", "aggregator_priced")
+    assert "[live_verdict] LIVE_VERDICT_WRITTEN" in out and "unaccounted=0" in out
+
+
+def test_orders_make_a_pick_bought_or_resting(monkeypatch):
+    board = [_board_row("agg-1", 9.9), _board_row("feed-1", 5.0), _board_row("old-pick", 1.0, suggested=False)]
+    key = lambda event: live_verdict.venue_position_key(next(r for r in board if r["event_id"] == event), "kalshi")  # noqa: E731
+    orders = [
+        {"mode": "live", "venue": "kalshi", "position_key": key("feed-1"), "status": "filled",
+         "submitted_at": "2026-08-22T18:01:00Z", "venue_filled_at": "2026-08-22T18:01:05Z"},
+        {"mode": "live", "venue": "kalshi", "position_key": key("agg-1"), "status": "submitted",
+         "submitted_at": "2026-08-22T18:02:00Z"},
+        # Bought while it was a pick; no longer Suggested. Still bought, so still shown.
+        {"mode": "live", "venue": "kalshi", "position_key": key("old-pick"), "status": "filled",
+         "submitted_at": "2026-08-22T17:00:00Z"},
+        # A PAPER order is never a live verdict.
+        {"mode": "paper", "venue": "kalshi", "position_key": key("agg-1"), "status": "filled"},
+    ]
+    mod, _ = _run_commit(monkeypatch, orders=orders, board=board)
+    doc = _read_doc(mod)
+    ids = {r["event_id"]: pick_id(r) for r in board}
+    assert doc["lines"][ids["feed-1"]]["state"] == "bought"
+    assert doc["lines"][ids["agg-1"]]["state"] == "ordered"
+    assert doc["lines"][ids["old-pick"]]["state"] == "bought"
+    assert doc["lines"][ids["old-pick"]]["suggested"] is False
+
+
+def test_reachability_no_execution_venue_means_no_claims(monkeypatch):
+    mod, _ = _run_commit(monkeypatch, execution_venue=None)
+    doc = _read_doc(mod)
+    assert doc["venues_source"] == "absent"
+    assert doc["lines"] == {}
+    assert live_verdict.tag_for(next(iter([pick_id(_board_row("feed-1", 5.0))])), doc, suggested=True) is None
+    # ...and on: the same run with the key set holds the picks.
+    mod, _ = _run_commit(monkeypatch, execution_venue="kalshi")
+    assert len(_read_doc(mod)["lines"]) == 3
+
+
+def test_an_execution_venue_without_a_plan_says_so(monkeypatch):
+    mod, board = _run_commit(monkeypatch, execution_venue="kalshi,polymarket")
+    doc = _read_doc(mod)
+    entry = doc["lines"][pick_id(board[2])]["venues"]["polymarket"]
+    assert (entry["state"], entry["stage"], entry["reason"]) == ("not_bought", "no_live_plan", "plan_not_built")
+
+
+def test_a_verdict_failure_never_costs_a_live_plan(monkeypatch, capsys):
+    def boom(*a, **k):
+        raise RuntimeError("verdict broke")
+
+    monkeypatch.setattr(live_verdict, "build_live_verdict", boom)
+    mod, _ = _run_commit(monkeypatch)
+    out = capsys.readouterr().out
+    assert "[live_verdict] LIVE_VERDICT_FAILED" in out
+    assert len(mod.read_live_portfolio_plan_for_venue(_DATE, "kalshi")["positions"]) == 1
+
+
+def test_an_unloadable_verdict_module_never_costs_a_live_plan(monkeypatch, capsys):
+    import syndicate.features.shared as shared_pkg
+
+    monkeypatch.setitem(sys.modules, "syndicate.features.shared.live_verdict", None)
+    monkeypatch.delattr(shared_pkg, "live_verdict")
+    mod, _ = _run_commit(monkeypatch)
+    out = capsys.readouterr().out
+    assert "SINK_UNAVAILABLE" in out and "LIVE_VERDICT_FAILED" in out
+    assert len(mod.read_live_portfolio_plan_for_venue(_DATE, "kalshi")["positions"]) == 1
+
+
+def test_the_build_plans_are_identical_with_and_without_the_verdict(monkeypatch):
+    """The whole build, observed vs not: the live and paper2 plans' positions and refusals match."""
+    mod, _ = _run_commit(monkeypatch)
+    observed_live = mod.read_live_portfolio_plan_for_venue(_DATE, "kalshi")
+    observed_paper2 = mod.read_portfolio_plan_for_venue(_DATE, "kalshi")
+    monkeypatch.setattr(mod, "_verdict_sink", lambda stage: None)
+    monkeypatch.setattr(mod, "_write_live_verdict", lambda *a, **k: None)
+    mod, _ = _run_commit(monkeypatch)
+    plain_live = mod.read_live_portfolio_plan_for_venue(_DATE, "kalshi")
+    plain_paper2 = mod.read_portfolio_plan_for_venue(_DATE, "kalshi")
+    for a, b in ((observed_live, plain_live), (observed_paper2, plain_paper2)):
+        assert [(p["position_key"], p["stake_dollars"]) for p in a["positions"]] == [
+            (p["position_key"], p["stake_dollars"]) for p in b["positions"]]
+        assert a["refusals"] == b["refusals"]
+        assert a.get("venue_scope_refusals") == b.get("venue_scope_refusals")
+
+
+# --------------------------------------------------------------------------------------------------------------
+# The web chip
+# --------------------------------------------------------------------------------------------------------------
+
+
+def _doc(lines, venues=("kalshi", "polymarket")):
+    return {"schema": live_verdict.SCHEMA, "generated_at": "2026-08-22T23:40:00Z", "venue_order": list(venues),
+            "lines": lines}
+
+
+def test_tag_bought_buying_not_bought_pending_and_none():
+    doc = _doc({
+        "b": {"state": "bought", "venues": {"kalshi": {"state": "bought"},
+                                            "polymarket": {"state": "not_bought", "stage": "scope",
+                                                           "reason": "venue_not_quoting"}}},
+        "y": {"state": "buying", "venues": {"kalshi": {"state": "buying", "price": 140, "ev_net_pct": 3.14},
+                                            "polymarket": {"state": "not_bought", "stage": "sizing",
+                                                           "reason": "below_min_ev_pct_net_of_fee"}}},
+        "n": {"state": "not_bought", "venues": {"kalshi": {"state": "not_bought", "stage": "placeable",
+                                                           "reason": "aggregator_priced"},
+                                                "polymarket": {"state": "not_bought", "stage": "cell_gate",
+                                                               "reason": "some_new_gate_name"}}},
+    })
+    bought = live_verdict.tag_for("b", doc)
+    assert bought["label"] == "Live: bought"
+    assert bought["detail"].startswith("bought at Kalshi; Polymarket doesn't list it")
+    assert bought["as_of"] == "6:40 PM CT"
+    buying = live_verdict.tag_for("y", doc)
+    assert buying["label"] == "Live: buying"
+    assert "buying at Kalshi +140, +3.1% net" in buying["detail"]
+    assert "Polymarket: below the EV floor after its fee" in buying["detail"]
+    nope = live_verdict.tag_for("n", doc)
+    assert nope["label"] == "Live: not bought"
+    assert "Kalshi's own feed doesn't price it" in nope["detail"]
+    # An unknown reason name falls back to its STAGE's words, never to nothing.
+    assert "Polymarket: its live cell is paused" in nope["detail"]
+    # A Suggested pick the buyer has not judged yet is pending, never "not bought".
+    assert live_verdict.tag_for("new", doc, suggested=True)["state"] == "pending"
+    assert live_verdict.tag_for("new", doc, suggested=False) is None
+    assert live_verdict.tag_for("b", None) is None
+
+
+def test_read_live_verdict_is_cached_and_checks_the_schema(tmp_path):
+    calls = []
+
+    def reader(path):
+        calls.append(path)
+        return _doc({})
+
+    assert live_verdict.read_live_verdict(_DATE, reader=reader)["schema"] == live_verdict.SCHEMA
+    live_verdict.read_live_verdict(_DATE, reader=reader)
+    assert len(calls) == 1
+    live_verdict.clear_cache()
+    assert live_verdict.read_live_verdict(_DATE, reader=lambda p: {"schema": "other"}) is None
+    live_verdict.clear_cache()
+
+    def broken(path):
+        raise OSError("store down")
+
+    assert live_verdict.read_live_verdict(_DATE, reader=broken) is None

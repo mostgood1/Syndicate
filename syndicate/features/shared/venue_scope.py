@@ -103,6 +103,7 @@ def scope_rows_to_venue(
     *,
     price_resolver: Any = None,
     ticker_resolver: Any = None,
+    on_refuse: Any = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Rewrite each row at `venue`'s price, or refuse it by name.
 
@@ -126,6 +127,11 @@ def scope_rows_to_venue(
 
     def _refuse(reason: str) -> None:
         refusals[reason] = refusals.get(reason, 0) + 1
+        # THE LIVE VERDICT'S OBSERVER (`live_verdict.RefusalSink`, todo #861 step 3b): told which row was
+        # refused and why. It only records -- nothing here reads it back -- so the scoped rows and the
+        # counts are the same with or without it. `row` is the loop's current row.
+        if on_refuse is not None and reason != REASON_SCOPED:
+            on_refuse(row, reason)
 
     for row in rows:
         if not isinstance(row, Mapping):

@@ -1098,6 +1098,7 @@ def commit_portfolio(
     settings: PortfolioSettings | None = None,
     settled_sample_size_by_sport: Mapping[str, int] | None = None,
     prefer_placeable: bool = False,
+    on_refuse: Any = None,
 ) -> dict[str, Any]:
     """Rank -> size -> budget -> cut. Returns the committed plan.
 
@@ -1139,6 +1140,10 @@ def commit_portfolio(
 
     def refuse(reason: str, row: Any = None) -> None:
         refusals[reason] = refusals.get(reason, 0) + 1
+        # THE LIVE VERDICT'S OBSERVER (`live_verdict.RefusalSink`, todo #861 step 3b): told which row was
+        # refused and why, and read back by nothing here, so the plan is the same with or without it.
+        if on_refuse is not None:
+            on_refuse(row, reason)
         market = ""
         sport = ""
         if isinstance(row, Mapping):
