@@ -422,3 +422,48 @@ with a true close.
     If 12-07 follows that pattern, the 12-05/06 results land Mon 12-07 about 10:30 AM CST, or about 5:55 PM CST for
     the files with Monday matches (la_liga and serie_a play 12-07). The kit prints each league's newest date, so a
     run made before both updates says which leagues it covers.
+
+### 11a. Addendum 2026-11-29 12:58 PM CST: the 12-05/06 re-read is scheduled (session e32fef1a)
+
+- The user answered "Yes, schedule it" to "Schedule the #845 SA re-read for Mon 12-07 morning, before the 2 PM ask?".
+- **Tasks:** `understat-845-reread-1207`, Mon 12-07 10:45 AM CST, and `understat-845-reread-1207-late`, 12:40 PM CST.
+  - The late task runs only if the first did not record a COMPLETE reading.
+  - Prompt sha256s: `e05dcb4769d40506` and `ebf540bf05c470d7`. The late task checks the first one's hash before it follows it.
+  - Each writes a `RE-READ 2026-12-07` line directly under todo `#845`'s header, which the 12-07 ask session reads at 2 PM.
+- **A new runner, `C:/tmp/u845_reread/run_reread_1207.sh`, replaces `reread.sh`.** `reread.sh` exported
+  `MSYS_NO_PATHCONV=1` and then handed Windows Python `/c/...` paths, which it cannot open, and it had never run end
+  to end. The new runner has the same steps and statistic. It runs the harness from a `git archive` export of
+  origin/main and prints every step's exit code. Coverage is a separate check, `coverage_1207.py`: per league, it
+  counts football-data matches against the fleet schedule's played matches.
+- **Validity rule, written before any 12-07 data:** VALID needs:
+  - every step at rc 0;
+  - all 69 of 11-01..11-08 reproduced exactly;
+  - every outage match scored.
+
+  COMPLETE also needs COVERAGE COMPLETE through 12-06. No prediction is registered for the reading itself.
+- **Test run, 2026-11-29**, tag `chk1129`, read-only and at Idle:
+```
+run_start=2026-11-29T18:27:30Z tag=chk1129
+origin_main=0e57524f1d6179724e3c47f4b209dc7615e19a3a harness_last_change=84a1fa85e (the 11-27 interim read ran harness 84a1fa85e)
+STEP export rc=0/0
+understat_state=down
+STEP copy_fleet rc=0
+STEP fetch_fd rc=0
+fd_2627 epl        matches 110 newest 2026-11-23 with_AvgCH 110
+fd_2627 la_liga    matches 129 newest 2026-11-23 with_AvgCH 129
+fd_2627 bundesliga matches 90 newest 2026-11-22 with_AvgCH 90
+fd_2627 serie_a    matches 120 newest 2026-11-23 with_AvgCH 120
+fd_2627 ligue_1    matches 99 newest 2026-11-22 with_AvgCH 99
+stageA_start=2026-11-29T18:29:03Z
+STEP merge rc=0
+stageA_done=2026-11-29T18:56:19Z
+now matches 117 scored 117 with close 117 dates 2026-11-01..2026-11-23
+SA-U0 1X2 refit, all             +0.0015 [-0.0068, +0.0101] n 117
+old 69 reproduced: 63 identical, 6 differ, max |dLL| 0.00e+00; new now rows 117
+STEP repro69 rc=0
+run_done=2026-11-29T18:56:23Z
+readout: byte-identical to C:/tmp/u845_reread/1127/sa_now_readout.txt (the 11-27 interim reading); all 13 STEP lines rc=0; 29 min at Idle
+```
+- **Timing:** football-data's 2627 files still carry Last-Modified Mon 11-23: 16:28Z for D1 and F1, and 23:53:15Z for
+  E0, SP1 and I1, all in the same second. If 12-07 follows that pattern, a run before the 2 PM ask covers the 12-05/06
+  weekend for Bundesliga and Ligue 1 only. A complete reading needs a run after about 5:55 PM CST, and no task holds one.

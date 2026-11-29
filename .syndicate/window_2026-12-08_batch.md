@@ -250,6 +250,7 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   result first: on 69 outage matches at one round the splice is WORSE than frozen, +0.0084 [+0.0015, +0.0185]; the
   1,818-match backtest favours it at 4+ rounds.
 - The SA-arm re-read through the 12-05/06 weekend is owed, and no task holds it.
+  - UPDATE 2026-11-29 12:58 PM CST: now held by tasks `understat-845-reread-1207` (Mon 12-07 10:45 AM CST) and `understat-845-reread-1207-late` (12:40 PM, only if the first is not COMPLETE), on the user's "Yes, schedule it" (session e32fef1a) to "Schedule the #845 SA re-read for Mon 12-07 morning, before the 2 PM ask?". Each records a `RE-READ 2026-12-07` line under todo `#845` before the 2 PM ask. Before 2 PM it may be PARTIAL: E0/SP1/I1 updated only at 5:53 PM CST on 11-23.
 - **Condition:** `bash /mnt/c/tmp/w1208_batch/understat_status.sh` reads `understat_state=down` when the batch runs.
   2026-11-27 21:07Z: `down` since 2026-11-18T19:22:04Z, `last_ok_at=None`.
 - Kit: `C:\tmp\w1208_batch\kit_env_845.sh`, built 11-27 by this lane; self-test 13/13 PASS.
