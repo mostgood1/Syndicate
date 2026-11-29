@@ -282,6 +282,9 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   and carried no key.
 - Kit: `C:\tmp\w857\kit_env_857.sh`. Load check: `kit_after_up_857.sh <up utc>`. P1-P9 are read the first evening,
   5-11 PM CST.
+- **LOADED 2026-11-29 08:23:28Z (2:23 AM CST), outside this batch**, by lane `web-anon-limit-load-1129` (a drained
+  full down/up; deploys.md entry of that instant). Read ~4:35 PM CST 11-29: `kit_env_857.sh check` reads
+  `lines_any_anonlimit_key=1`, and web's env carries 1500. So the batch should drop M as already loaded.
 
 ### N — #865 soccer live lane-age ceiling, SHADOW only (NOT a betting change)
 - **Added 2026-11-27 ~6:50 PM CST, after install.** The load order is now A..N. The task prompt was edited; its new
@@ -348,6 +351,42 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - Revert: remove the one line (absent = off), then a drained down/up.
 - Register: a betting change; `--loaded-at` is the later of the two workers' starts.
 
+### P — #875 NHL live intermission resume + 60 s re-sim budget (a BETTING change)
+- **Added 2026-11-29 ~4:50 PM CST, after install.** The load order is now A..P. Both batch prompts and both 12-07 ask
+  prompts were edited; their new hashes are in lane `window-1208-batch`.
+- Add yes: the user answered "Yes, add it" (2:36 PM CST 11-29, session db579b68, the NHL owner) to "Add the NHL fix
+  (both switches, 60 s budget) to the 12-08 window batch?". Then "Yes, unarchive it" (4:32 PM CST, same session) to
+  "Unarchive the 12-08 batch's session so it can add the NHL fix as item P?". Session 91b0c989 read both in that
+  session's transcript as the user's own messages. They add P; they are NOT a load yes.
+- LOAD yes OWED: a 12-07 LOAD YES under `#### P`, as for A-L. P has no gating record.
+- Lines, role live-odds-worker (the only role that runs the live-lens loop, the only caller of the NHL lens builder):
+  - `LIVE_ODDS_WORKER__SYNDICATE_NHL_LIVE_INTERMISSION_RESUME=on`: re-sim P1/P2 intermissions as the next period at
+    20:00, instead of refusing them;
+  - `LIVE_ODDS_WORKER__SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS=60`: the per-tick budget (absent 25 s; capped at 120 in
+    code).
+  - Code `502e10567` on main, already in the fleet checkout; absent = byte-identical to before.
+- Lane `nhl-live-lane-flicker` (owner lane `nhl-owner`); todo #875; findings
+  `.syndicate/findings_2026-11-29_nhl_live_lane_flicker.md`.
+- What it fixes, measured 11-13..11-28 (17,705.8 live NHL game-minutes): a model on 71.9%; refused in intermission
+  19.4%; out of budget 8.3%. NHL was 5 of 43 live bets since 11-24.
+- Kit: `C:\tmp\w1208_nhl875\kit_env_nhl875.sh` (sha16 `0871a38c2dd7812b`), built by the NHL owner.
+  - Self-test PASS 11-29 20:38:41Z: apply idempotent, restore byte for byte, CONFLICT (rc 5) writes nothing, the real
+    env untouched. Both keys read ABSENT on all three roles.
+  - The whole-batch rehearsal A..P PASSED 11-29 4:40 PM CST (`C:\tmp\w1208_batch\batch_dummy_rehearsal_a_to_p.sh`,
+    output `rehearsal_a_to_p_1129.out`): 16 applies on one dummy file, no key twice, P exactly its two
+    `LIVE_ODDS_WORKER__` lines, the earliest backup restored it byte for byte, and the real env stayed untouched
+    (sha16 `86f2e8bde789597d`).
+- Tests: `tests/test_nhl_live_intermission_resume.py` and `tests/test_nhl_live_lane_coverage.py`.
+- Load check, right after the up: `C:\tmp\w1208_batch\nhl875_lens_check.py <up UTC>` (sha16 `b959bd0bead49699`), one
+  read-only redis GET of the NHL lens snapshot. MET = `P_LOADED_MET` (`budgetSeconds` 60.0 and
+  `coverage.intermissionResume` present, written after the up). Read 11-29 ~4:40 PM CST: `P_NOT_LOADED` (25.0, no
+  tally), the expected baseline.
+- Owed (the NHL owner): the pre-registered prediction (findings s5) on the first slate with at least 7 NHL games:
+  `scripts/nhl_live_lane_coverage.py --date <slate>`. With a model >= 90%; falsified below 85% or above 2%
+  `in_intermission`; a live-lens cycle p50 above 125 s is a cost failure.
+- Revert: remove its two lines (absent = today), then a drained down/up.
+- Register: a betting change; `--loaded-at` is live-odds-worker's start.
+
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
 
 - **One count restart.** Every betting item restarts the scale-up gate's count once, together.
@@ -383,6 +422,13 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - **O vs A.** O's extra previous-date builds (4.5-11.5 s each on 11-28) run on refresh-worker 0-6 AM CST, and A's head
   rule acts 3-6 AM CST. Read A's P-HR mornings with that night's `prior_live` tick count beside them.
 - **O vs J/L.** If O adds NCAAB entries after midnight, J's P5 and L's P1/P5 are confounded the same way as by F or G.
+- **P vs every live lens lane (N included).** P's 60 s budget lengthens the NHL tick, and with it the shared live-lens
+  cycle on live-odds-worker (predicted p50 <= 125 s, from 88-107 s). Every sport's lens lanes there refresh a little
+  less often. Judge N's shadow lane ages, and any live-lens age reading, against the post-load cycle.
+- **P vs F/L.** F and L change live bets and exits across sports, so NHL bet-level outcomes after the window cannot
+  separate P from them. P's own reader counts lens lanes, not bets, so its prediction stays readable on its own.
+- **P vs live-odds-worker memory.** That role already runs at 100-131% of its memory budget daily (another lane's
+  reading). P adds CPU per tick and one small 30-minute memo of intermission lens results.
 
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
@@ -413,3 +459,4 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### M
 #### N
 #### O
+#### P
