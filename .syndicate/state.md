@@ -215,38 +215,67 @@ Product decisions, not engineering ones. Do not re-take them.
 
 **Nothing is currently owed by the user.**
 
-## [open-problems] OPEN PROBLEMS
+## [open-problems] OPEN PROBLEMS `[refreshed 2026-11-29 from the ledger, fleet era; the previous list is archived verbatim in state_archive_2026-11-29.md]`
 
-- **The refresh-worker anon floor is UNNAMED** (`#423`). Allocator, GC-tracked
-  objects, the board build and the MLB cards cache are all eliminated.
-- **The 20:03:11Z OOM is UNEXPLAINED**, and the 3000 MB floor in front of MLB
-  stays until it is.
-- **Why the soccer pregame odds step fails is UNKNOWN.** No error observed.
-- **Something allocates 493–878 MB in-process on refresh-worker and nothing knows
-  what** (`#327` residual). Released within ~72s, arriving 11–42 min apart.
-  `post_mlb_sim_tick` is a BYSTANDER. **Only counts have been measured, never
-  bytes.**
-- **`#312`'s `sync: false` protection is on `main` and live on NOTHING**, and the
-  `blueprint_sync` mechanism remains untested — the only deploy carrying it was
-  cancelled. That is the wrong experiment, not a null result.
-- **Chronic instance restarts across the fortnight**, instance count dropping to
-  0, pegged CPU. Cause unconfirmed.
-- **MLB sim model-side as-of-ness is UNKNOWN.** The backtest is PIT-safe by
-  replay, which says nothing about the model's own inputs.
-- **`Daily Update`'s artifact-backup steps (12-13) have not executed since
-  2026-07-15** `[verified 2026-08-19, #481]`. Three blockers stood in front of
-  them and all three are now cleared: `ADMIN_TOKEN` (absent 07-16, added the
-  same day), an account **billing lock** that killed every run 07-16..08-15
-  before any step (3-second jobs, empty `steps[]`, no retrievable log — which is
-  why the per-step API reported no failing step for that whole month), and the
-  test step `#480` fixed. The step itself was also rebuilt (`#481`) and hand-run
-  green against production. **Nothing has yet been proven END TO END by the
-  workflow. The next scheduled 06:00Z run is the first; do not record the backup
-  path as working until one shows both steps green.**
-- **NBA / NHL / NCAAB feature point-in-time status UNKNOWN** — no harness reaches
-  them.
-- **NHL and soccer market anchoring** make those engines' market-relative
-  evaluation partly circular. Quantify before believing any CLV number for them.
+**Money**
+- **The live book has no measured edge at the price paid** (#815). At the 11-16 adoption the scale-up gate failed all
+  four measurable conditions; same-book CLV was +1.32 pp gross but −0.30 pp net of fees. No stake, cap or bankroll
+  increase until conditions 1-4 pass on one window. The clock started 2026-11-24 08:30:37Z (BC-071); it restarts at the 12-08 batch, and betting changes are frozen from 12-22 until the gate reads.
+- **No live-money lever clears the bar** (#846). Fees are 78% of the live loss; the one lever that clears is
+  calibration (#847).
+- **The model's probability is over-confident wherever it is measured** (#847). The per-cell calibration is built;
+  its money uses (E, F) wait for the 12-08 window.
+- **Most featured cheat-sheet sections lose** (#862): 3,868-3,726, −196 u, −2.6%, 10-15..11-26. The one section that
+  beat the price (NBA Matchups) lost its evidence to the 11-13 name join, because NBA `cards_sim_detail` player rows
+  carry no team or opponent.
+
+**Consistency**
+- **Surfaces disagree about the same line** (#861). Each surface re-derives fair, price, EV and the pick; 8 of 8
+  cross-surface checks were over their limit on 11-23. One decision record per line is the fix in progress.
+
+**Memory on the one host**
+- **refresh-worker's board parent grows through the evening and costs the board child its room** (#850). Aborts
+  track the parent: under ~1,850 MB 0-4 aborts a night, 1,930 MB+ 7-27. The parent self-recycle (J) has never fired
+  on the fleet. A and B in the 12-08 batch address it.
+- **live-odds-worker ran over its 3,072 MB cap most of the 11-27 afternoon**, and its memory gate froze the soccer
+  live lens for ~1 h 45 min (#865). The cap itself is not addressed by #865.
+- **Web's 1,500 MB recycle limit is loaded but unmeasured** (#857, loaded 11-29 08:23:28Z). The first evening's
+  P1-P9 is owed.
+
+**Data inputs**
+- **Understat has been down since 2026-11-03** (#841). Big-5 soccer history is frozen at 10-31. The splice (#845)
+  waits for the 12-08 window, only if the site is still down then.
+- **NBA pregame quotes go all-stale 2 h after each scheduled pull** (#863), so the board picks no NBA bet in the hours
+  before tip. Fix G is queued for 12-08.
+
+**Live pricing gaps**
+- **A college basketball game still live after midnight CT loses its pricing** (#869). Fix O is queued for 12-08.
+- **A WNCAAB game no book priced before tip gets no live lane** (#870): 20 of 105 priced games 11-21..11-27. Built
+  default-off; no queue decision yet.
+- **NCAAF live totals are over-confident and margin-blind late** (#835, #852). SmartSim2's overtime is not college
+  overtime (#855). The fixes are default-off; H and I are queued with conditions.
+
+**Engines** (diagnosed, not loaded)
+- SmartSim2 puts too few points in Q2 and too many in Q3 (#808). Diagnosed; the fix belongs to lane
+  `football-scenario-calibration`.
+- MLB live MC puts a pulled starter back on the mound when his team bats (#819). Default-off fix; MLB is out of season.
+- The NBA/WNBA pregame `h2` histogram leaves out overtime (#820).
+
+**Carried from the August list, NOT re-checked in this refresh**
+- MLB sim model-side as-of-ness is unknown (the backtest is PIT-safe by replay only).
+- NBA / NHL / NCAAB feature point-in-time status is unknown; no harness reaches them.
+- NHL and soccer market anchoring make their market-relative evaluation partly circular.
+- `clv_pct` per recommendation is not built (`PredictionResult.clv_pct` is never populated).
+- The odds-history feed's `home_line`/`away_line` transposition (event `69928d29…`) was not fixed.
+- Why the soccer pregame odds step failed was unknown.
+
+**Removed from this section** (moved verbatim to `state_archive_2026-11-29.md`): the hosted-era memory entries
+(#423, #327 residual, the 20:03:11Z OOM, the instance restarts), #312, and the July `Daily Update` backup entry,
+which the fleet's own `data-backup` job and watchdog have replaced.
+
+## [shipped-verified] SHIPPED / VERIFIED — current status by item `[2026-08-18; replaces a dozen dated snapshot sections]`
+
+**Moved here from [open-problems] on 2026-11-29 (shipped facts, not open problems), verbatim:**
 
 - **NFL / WNBA / NCAAF CLV CLOSES EXIST AS OF 2026-09-21 (web `de6da1b7`)** -- from the per-book quote
   log (`book_quotes`), for any market odds history lacks: 09-20 nfl 3,056 / wnba 4,116 resolved,
@@ -289,10 +318,6 @@ Product decisions, not engineering ones. Do not re-take them.
      aggregate** (the two extremes are a mirror pair; spreads n=42 mean `+0.515`
      median `0.000`; h2h/totals n=128 have zero |clv|>10). Corrupts
      per-recommendation CLV, variance, CIs and any "worst bets" list.
-- **`clv_pct` per recommendation is NOT built** — the lane's original goal. The
-  ledger's `PredictionResult.clv_pct` field exists and is never populated, which
-  is why `/api/portfolio/summary` returns `avg_clv: null`.
-
 - **Lane markers are per-session as of 2026-08-15.** `lane-guard.py` reads
   `.syndicate/.current-lane.<session_id>` first and falls back to the shared
   `.syndicate/.current-lane`. Write your slug to YOUR file; the global one is
@@ -302,7 +327,6 @@ Product decisions, not engineering ones. Do not re-take them.
 - **Lane LOANS are honoured by all three lane hooks as of 2026-10-08** (`a99d1c1c`). `lane-guard`, `scope-guard` and `lane-postwrite-check` judge a `(LOAN from <lender>` on the borrower's `Files:` line against origin/main + local additions, and only when the lender truly holds the path (`lane_claims_source.honoured_loan`). Verified live in the primary tree: a borrower is allowed, a non-borrower is blocked; a self-granted loan still blocks/warns (tests).
 - **lane-guard and scope-guard apply in DESKTOP-APP WORKTREES as of 2026-11-14** (`25ea482e4`). Until then, `is_exempt` exempted any path with a `.claude` segment, which covered every file under `<repo>/.claude/worktrees/<name>/`. It now judges a path relative to its own tree (`lane_claims.tree_relative`). Verified live, primary hook, 20:53Z: a claimed worktree edit got rc 2, and the ledger and harness got rc 0. A desktop session's marker is read from the PRIMARY `.syndicate/.current-lane.<sid>` (`lane_open.py` writes it there). One marker means one lane, so a session holding several lanes is blocked on the others' files. A section claim must be ONE comma-free parenthetical ending in `only` (`lane_claims._SECTION_RE`, fragments split on commas); anything else is a WHOLE-FILE claim, and on a shared file like `todo.md` one such claim blocks every other lane's section edit. Verified 2026-11-14 22:47Z: `syndicate-decision-engine`'s `(#736 section, plus ...)` was the only unscoped one of 26 todo.md holders; repaired `cabd980f0`, after which a worktree section edit got rc 0 and a claimed file still rc 2.
 
-## [shipped-verified] SHIPPED / VERIFIED — current status by item `[2026-08-18; replaces a dozen dated snapshot sections]`
 
 One line per item. Where a thing is live, the SHA is the one that carries it, not
 `main` — the three services run separate lineages and `main` is on none of them.

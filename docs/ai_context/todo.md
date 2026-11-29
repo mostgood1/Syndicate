@@ -1,5 +1,79 @@
 # Syndicate TODO — canonical cross-session list
 
+## Do first `[refreshed 2026-11-29 from origin/main 026a16fe, ledger only; replaces the July block, now marked HISTORICAL below]`
+
+> **START HERE.** Production is the WSL fleet trading live money. Betting changes load only in a betting-change
+> window (next: **Tue 2026-12-08, 2:00-7:00 AM CST**). The scale-up gate's clock has run since BC-071,
+> 2026-11-24 08:30:37Z (`python scripts/betting_change.py clock`); every betting change loaded in a window restarts it.
+> After 12-08, betting changes are FROZEN until the gate reads (see 1). Re-read this block against `betting_change.py window` and the item's own STATUS line before acting on it.
+
+### 1. The 12-08 window batch (`.syndicate/window_2026-12-08_batch.md`, lane `window-1208-batch`)
+
+- The ask task `window-ask-1207` (Mon 12-07 2:00 PM CST, backup 6:00 PM) collects the user's `LOAD YES` lines.
+  The batch `window-batch-load-1208` fires 2:15 AM CST 12-08 (backup 3:45 AM). Only a `LOAD YES` dated 12-07 or
+  later counts; earlier "yes they should go" words do not.
+- Items and the gates still open before the ask:
+  - **A, B** (#850 head rule, host headroom), **C + D** (#861 one model number; D rides C), **E, F** (#847 rank/stake,
+    live probability; the ff must reach `d381a806a`), **G** (#863 NBA reuse age), **J** (Polymarket stale cancel
+    on), **N** (#865 soccer lane age, shadow), **O** (#869 NCAAB prior-date pricing).
+  - **H** (#835 + #852 NCAAF totals): needs `engine-ncaaf-checks-1130` (Mon 11-30 10:30 AM CST) recorded.
+  - **I** (#859, only on H): read the ESPN halftime-timeouts DEFECT note in its block before the yes.
+  - **K** (#845 Understat splice): loads only if `understat_status.sh` reads `down` at batch time; re-read
+    `understat-845-reread-1207`.
+  - **L** (#856 hold-value exits on): needs a SUPPORT verdict from `hold-value-shadow-grade-1207` (Mon 12-07 12:30 PM CST).
+  - **M** (#857) is DONE: loaded 2026-11-29 08:23:28Z by its own drained down/up. The batch drops it.
+- **Not in the batch, decision owed:** #870 WNCAAB in-play anchor (built default-off, no queue yes yet); #816
+  spread-only (verdict flipped 11-24, no switch: a code constant); #836 end-of-game freshness `on`; #859's margin
+  anchor `SYNDICATE_NCAAF_LIVE_MARGIN_ANCHOR`; the NCAAB Central-day quote shard (no lane).
+- **Decided 2026-11-29 ~1:40 PM CST (user, decision card: "Full batch, then freeze"; confirmed "yes" 1:44 PM CST in
+  this thread's session to landing this block): load the full 12-08 batch, each item still subject to its own gate and
+  its own 12-07 `LOAD YES`; then FREEZE betting changes in the 12-22 window and every later window until the scale-up
+  gate reads.** This decision is not a `LOAD YES` for any item. After 12-08, a new betting change is raised with the
+  user as a freeze exception, not queued as routine; rule-5 exceptions (revert, pure risk reduction, broken money path)
+  still apply. When the freeze lifts depends on volume: the windows file assumed ~24 graded games a day (~33 days, so
+  the 2027-01-19 window at the earliest); the decision card estimated ~10 graded events a day, about early March 2027.
+
+### 2. Readings owed this week (scheduled; take them, record them, close or carry the item)
+
+- **Tonight 11-29, 5-11 PM CST:** #857 P1-P9 (first evening on the 1,500 MB web limit).
+- **11-30 10:30 AM CST:** `engine-ncaaf-checks-1130` (gates H).
+- **12-01:** `lookahead-b-reading-1201` (#842 Pb3/Pb4); `nfl864-w12-archive-1201` (#864).
+- **12-06 (Sat):** `pdcl871-saturday-reading-1206` (#871 past-date board on a busy Saturday).
+- **12-07:** `hold-value-shadow-grade-1207` (#856), `nba-f1-outs-off-grade-1207` (#821),
+  `ncaaf-orientation-recheck-1207`, `understat-845-reread-1207`, then `window-ask-1207`.
+- **Still marked "owed" from the 11-24 batch** (check whether a later reading closed them before re-taking):
+  #844 P1-P4, #850 P1-P5, #851 P1-P5, #853 P1-P6, #854 P1-P4 (first reversed neutral-site NCAAB game).
+
+### 3. Decisions waiting on the user now (not window-bound)
+
+- **#862 cheat-sheet rules v6:** built, not loaded, display only. Load = fleet ff + reload-web; to be the first v6
+  day on 11-30 it must load before the 8:00 PM CST build.
+- **#861 step 3b** (cheat sheets show the live buyer's verdict) landed on main `026a16fe`, display only; it reaches web
+  with the next ff.
+
+### 4. Programs in flight (read the item before adding to them)
+
+- **#861 surface consistency** (lane `surface-consistency-oversight`): 8 of 8 cross-surface checks over their
+  limit on 11-23; steps 1a/1b loaded, C queued, 3b on main.
+- **#862 cheat-sheet optimization:** featured sections −196 u (−2.6%) 10-15..11-26; NBA Matchups lost its
+  evidence after the 11-13 name join (a defect, fix owed).
+- **#847 per-cell calibration:** (b) display, (c) rank/stake, (d) live probability are D/E/F in the batch.
+- **#846 product optimization:** no live-money lever clears the bar; fees are 78% of the live loss.
+
+### 5. Later forward reads (do nothing before the date)
+
+- #831 FanDuel-led stale-book bets: LOOK 1 on/after 2026-12-16 (`fanduel-forward-look1-1216`), LOOK 2 2027-01-13.
+- #825 WNBA quarter/half re-grade: 2027 season, first three weeks.
+- #830 live betting by game shape: forward test running (lane `live-bet-timing-forward`).
+
+### 6. Hygiene
+
+- 78 lanes read OPEN or BLOCKED in `lanes.md`; 26 were opened in September or October. A pass that closes or
+  re-states each stale one would make "what other sessions are holding" true again.
+- The old July "Do first" table (#15, #82-#86, #100-#127) is history; nothing in it is a current instruction.
+
+---
+
 ### `#874` — **A NCAAF OR WNCAAB GAME STILL LIVE AFTER MIDNIGHT CT LOSES THE RAIL'S LIVE LINES, AS NCAAB DID (#869): on the 11-28 night four NCAAF games still took in-play quotes 2-78 min past the 06:00Z roll (Baylor @ Houston +2, Oregon St @ Fresno St +27, Sacramento St @ Hawaii +78, Texas St @ Utah St +27, all filed in the 11-28 file) and nothing rebuilt the 11-28 live rail after 06:01-06:03Z. #869's switch already covers them: list `ncaaf` and `wncaab` beside `ncaab`. TESTED ON MAIN (no code change), DEFAULT OFF; a BETTING CHANGE, for a window** `[2026-11-29, lane layer2-live-rail, session f5ac7c0d; user "proceed with solving all the issues"; findings `.syndicate/findings_2026-11-29_layer2_live_rail.md` sections 2 and 6]`
 
 - **Why no code:** `run_refresh_worker._prior_date_live_pricing_sports` accepts any book-grid sport, and both writers already file a late game's quotes in its tip-day file: NCAAF's `fetch_ncaaf_oddsapi_game_lines.append_quotes` always files by `kickoff_shard_date`; WNCAAB shares `refresh_ncaab_odds_history._append_ncaab_book_quotes`, which files by tip day for any LISTED league (both write paths pass `league` through).
@@ -49403,7 +49477,9 @@ were resolved and nine already-closed rows removed from the open tables.
 
 ---
 
-## Do first
+## Do first — HISTORICAL (July-October 2026)
+
+> **HISTORICAL, superseded 2026-11-29 by "Do first" at the top of this file. Nothing in this block is a current instruction.**
 
 > **START HERE (fresh session): read the morning slate before writing any
 > code.** Everything shipped 2026-07-26/27 reports its own results now, and the
@@ -49479,7 +49555,9 @@ were resolved and nine already-closed rows removed from the open tables.
 | **121** | 🟢 **`test_intelligence.py` took ~3h (user-reported) instead of minutes, and had 22 real failures nobody could see — root-caused to a single import-freezing bug that had been silently defeating test mocks across the whole intelligence query path; SHIPPED and pushed 2026-07-28 (commits `3601d98c`, `e9548067`, `1f47b2d6`).** User asked to fix the failures AND the runtime; both turned out to share one root cause. `syndicate/blueprints/intelligence.py` did `from pipeline.intelligence_state import _INTELLIGENCE_STATE_SERVICE` at module-import time (line 25), binding that name once at blueprint-load — so every test's `patch("pipeline.intelligence_state._INTELLIGENCE_STATE_SERVICE", ...)` silently touched a *different* object than the one the route actually called, and every `force_refresh` query test ran **real, unmocked candidate-pool computation** against real repo artifacts instead of its fixture. That's both why the mocked assertions failed (wrong data came back) and why it was catastrophically slow (real `collect_candidates`/scoring/evaluation-bundle work per test, observed 4+ minutes for a single test that should take under a second). **Fix:** moved the import into `_compute_intelligence_response` as a lazy, per-call import (same pattern `ops.py`'s admin debug endpoint already used correctly) so it always resolves the current `pipeline.intelligence_state._INTELLIGENCE_STATE_SERVICE`, patched or not. **Result:** `test_intelligence.py` full run (173 tests) went from effectively unbounded/hours to **173 passed in 2:12**. Fixing the import surfaced four more real bugs the broken mocks had been masking, all fixed same session: (1) `recommendation_engine.filter_candidates` rewrote a candidate's display `"market"` with its own lowercased internal grouping key (`"HR"` → `"hr"`) on every candidate that passed through it — now preserves the original display value, only synthesizing the internal key when the candidate lacked one (a first attempt also added a `"market_key"` field this same way, which turned out to clobber a *different*, more specific key set upstream — reverted that part, kept only the `"market"` fix). (2) `UniversalCandidate.to_dict()` (`intelligence_contracts.py`) unconditionally overwrote the display odds text with its own normalized-for-math float (`"+124"` → `"124.0"`, losing the sign convention) on every candidate `collect_candidates` wraps — same "prefer the original, only synthesize when absent" fix. (3) `response_builder._frontend_recommendation`'s rationale fallback used a bare `reasoning_text or summary or writeup` instead of the richer `_candidate_rationale()` (advanced-driver text, candidate-level signal detail, raw Statcast context) whenever "rationale" reached it still empty. (4) `_compute_intelligence_response`'s `parsed_request` assembly (added by an earlier, since-superseded session's dead-code fix) replaced the whole UI-facing formatted summary (`timing`/`board_scope`/`chips`/`sports`) with the engine's raw preferences dict whenever present — now merges just the engine's more-authoritative `requested_subjects`/`requested_markets` on top of the formatted base instead of replacing it wholesale. All 10 originally-reported failures plus 2 more that only became visible once mocks started actually working are fixed; one stale test assertion (`queue_mock.assert_called_once()`, carried over from a since-restructured code path) corrected to `assert_not_called()` with the reasoning documented inline. **Separately found and fixed, same session: `test_intelligence_state.py` was hanging indefinitely** (confirmed: killed after 20+ minutes at 100% CPU, no bound) in `BoardWindowWatchFailureDoesNotKillTheLoopTests::test_background_loop_survives_board_window_watch_exception`. Root cause: that test calls `service._background_loop()` directly with `_interval_seconds=0` but never mocks `_mlb_sim_subprocess_running`/`_odds_refresh_in_flight` — on a box where a real sim/odds-refresh genuinely was in flight (this machine, under concurrent multi-session load), `_board_build_deferral_reason` deferred every iteration with zero wait, spinning forever without ever reaching the `write_latest_intelligence_state` call the test relies on to stop the loop. Compounded by the fixture's hardcoded `"date": "2026-07-27"` going stale the moment real wall-clock time crossed into `2026-07-28` — `_watched_payload_eviction_reason` then evicted the payload as stale on every single iteration, and `_sync_persisted_queue_locked` re-read the same never-updated persisted-state file and re-queued the identical "stale" entry every time, an unconditional evict/re-sync cycle that also never reached the loop-stopping call. Fixed by mocking both ambient-state checks to `False` and pinning `central_today_iso()` to the fixture's own date (the established pattern this file's *other* date-fixture tests already use, just missing here) — **20+ min hang → 2.22s**. Full file: **193/196 passed in 5:08** (was: never finished). 3 remaining failures (`test_query_endpoint_*`, unrelated — a different, real-disk-path test-isolation gap) confirmed via `git stash` to fail identically on unmodified code; genuinely pre-existing, not a regression, left open. **Full `tests/` suite not re-run end-to-end after these fixes** (a prior 105-minute baseline run predates this session's changes) — worth a fresh full run before trusting an aggregate pass count, but not done this session given time already spent chasing the two hangs above. |
 | **114** | 🟢 **A third, still-live instance of #111/#113's "two sources" shape — user said directly "we need ONE source" after seeing the stale chip again post-#113 — SHIPPED and deployed 2026-07-28.** #113 fixed the *stale browser-restored input* trigger; this is a completely different trigger for the identical downstream symptom (an explicit date silently bypassing `read_combined_intelligence_response`'s `not explicit_date` gate, falling back to the older single-date `snapshot_read` mechanism), reachable through **ordinary, correct use of the Today/Tomorrow day tabs** rather than any stale/leftover state. Root-caused by re-reading `renderFilterTabs`' own day-tab click handler in `intelligence.html`: clicking "Today" sets `state.date = TODAY_ISO` for **client-side filtering only** (per #93's own established design — the day tabs narrow one shared "All" fetch, they were never supposed to trigger a new server round trip) and correctly does NOT call `loadIntelligence()` itself. But the **next scheduled background poll** (`SyndicatePolling`, 60s interval) calls `intelligenceQueryPayload()`, which forwarded `state.date` to the server whenever it was truthy with no way to tell "day-tab client filter" apart from "deliberate explicit-date override" — so every background refresh after clicking Today/Tomorrow silently carried an explicit date from then on, permanently routing that tab's session away from the actively-maintained combined-board window onto the same slower-to-warm single-date snapshot mechanism #113 described. Confirmed **no exception path** was involved first (checked Render's log API for `COMBINED_BOARD_RESPONSE_FAILURE` over the full queryable week — zero hits — ruling out the "combined reader throws, falls through" branch as the cause) before tracing to this mechanism instead. **Fix:** added `state.explicitDateOverride`, a boolean tracked separately from `state.date` itself — `true` only when seeded from an explicit `?date=` URL param on load (an intentional deep link, matching #113's own reasoning) or set by the free-text `#board-date` input's toolbar-submit handler (an intentional user override); explicitly set `false` by the day-tab click handler. `intelligenceQueryPayload()` now gates on `state.date && state.explicitDateOverride` instead of `state.date` alone. Verified via `node --check` (syntax) and a live local-server browser check with a `window.fetch` interceptor: after clicking "Today" (date input populated to today's date, confirming the client-side filter still works), the next captured background-poll request body had `background:true` and **no `date` key at all**; a subsequent free-text-input + Refresh submit correctly still sent an explicit `date` with `force_refresh:true`. No automated test added, same reasoning as #113 (DOM/timer interaction, not meaningfully unit-testable without a real browser harness). **If this resurfaces a fourth time**: check `loadGameChips`/`loadSteam`'s own date handling next — they were deliberately left alone here (already real per-date server fetches by design, not client-filtered), but worth confirming they don't have an analogous "explicit vs. filter" ambiguity of their own. |
 
-## In progress
+## In progress — HISTORICAL (October 2026)
+
+> **HISTORICAL, superseded 2026-11-29 by "Do first" at the top of this file; read each item's own section for its status.**
 
 - **#703 — Kalshi EXIT path (sell before settlement): PAPER on the fleet since 2026-10-19 19:19Z; counterfactual reading + live blockers owed `[2026-10-19, lane kalshi-exit-path]`.**
 
