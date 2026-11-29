@@ -2796,6 +2796,10 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 
 ### sim-projection-info-loss — CLOSED 2026-11-29 (GOAL MET: no upstream change removed the sim's information; NBA lines converged on the season-to-date averages the projection is built from, NCAAF's fall is slate x side shocks; read-only, nothing loaded) — opened 2026-11-29 — session b7ea4e63-d86e-482c-8d65-12fce6aff63a
 - Area: evaluation (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
+- handed to product-optimization-program 2026-11-29T20:43:33Z (2:43 PM CST). The user's ownership change (2026-11-29) lists session b7ea4e63 under FINISH THEN HAND OFF. Nothing scheduled was outstanding.
+  - Nothing is owed by this lane: it is CLOSED with GOAL MET.
+  - Its two leads sit in `leads.md` 2026-11-29. The NBA sim's minutes are a basketball-engine matter, so `area:basketball`.
+  - The §11 H4 correction belongs to the cheat-sheets owner (`cheat-sheet-optimization`'s findings file).
 - **CLOSED 2026-11-29 ~2:05 PM CST on the user's word** ("Close the lane", answering "Close lane sim-projection-info-loss now?"). Verification ran (the RESULT below). No wrong belief or broken deploy came from this lane, so no postmortem is owed. The learnings entry it wrote overturns, in part, the parent lane's §11 H4 reading.
 - **RESULT 2026-11-29 ~1:55 PM CST. Goal (verbatim): "Name why the prop sim's `projected` on cheat-sheet rows predicted outcomes beyond the price through 11-12 and not from 11-13 (NBA, NCAAF), or rule candidates out with measurements; any fix is a PROPOSAL only (a bet-changing fix loads only in a betting-change window, on the user's yes). Read-only on the fleet, nice 19." GOAL: MET.** The verification ran: `findings_2026-11-29_sim_projection_info_loss.md` names the cause, and every candidate carries its number. Read-only; nothing loaded; betting change no.
   - Verdicts: H1 staleness FALSIFIED (sim file ~19 h before tip in every period). H3 join FALSIFIED (projected == file 100%). H6 population FALSIFIED. H2 engine NOT SUPPORTED (`c_rel` 0.28 / 0.47 / 0.29 / 0.49; calibration unchanged since 10-04; minutes no step).
