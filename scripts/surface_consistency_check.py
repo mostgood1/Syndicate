@@ -441,13 +441,23 @@ def check_live_plan_follows_board(fleet: dict, live: dict, l2: dict) -> dict:
     }
 
 
+# Subtrees a LIVE_TAG_SURFACES payload carries but no page renders. The Ask answer embeds the board's
+# `board_contract` (25 Suggested cards on 11-29), and neither the Ask page (`syndicate.html`) nor the Ask bar
+# (`ask_bar.js`) reads it: 0 references, checked 2026-11-29. Counting it read 25 of 35 Ask picks "missing" on the
+# first post-load reading. The /intelligence board does render its own `board_contract`, and is stamped there.
+UNRENDERED_KEYS = frozenset({"board_contract"})
+
+
 def _tagged_items(payload: Any, out: list | None = None) -> list[dict]:
-    """Every dict in a served payload that carries the board's `pick_id`: the surface's pick, with or without a tag."""
+    """Every dict in a served payload that carries the board's `pick_id`: the surface's pick, with or without a tag.
+    Subtrees under `UNRENDERED_KEYS` are skipped: they are data in the response, not a surface."""
     out = [] if out is None else out
     if isinstance(payload, dict):
         if payload.get("pick_id") and ("live_verdict" in payload or "suggested" in payload):
             out.append(payload)
-        for value in payload.values():
+        for key, value in payload.items():
+            if key in UNRENDERED_KEYS:
+                continue
             if isinstance(value, (dict, list)):
                 _tagged_items(value, out)
     elif isinstance(payload, list):

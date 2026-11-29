@@ -192,6 +192,10 @@
   - **STILL OPEN:** the price a pick is judged at. Suggested uses the best sportsbook; the purchaser re-prices at the venue, where 3 of 30 venue-listed picks cleared +2% gross at 20:15Z.
   - Re-run `scripts/surface_consistency_check.py` after the load. `plan_vs_orders` should drop, and the number of rows bought is the reading to watch.
   - **ANSWERED 2026-11-28 ~1:35 PM CST** (user "Sportsbook, live tag", after the step 2 replay: venue net at +2% left 0 pregame picks of 40). Picks stay judged at the best sportsbook; the live book keeps its intersection rule. Step 3: every pick surface shows the buyer's own verdict (bought / in the live plan at a venue price / not bought and why), read from the live plans. The venue-net switch was dropped unlanded. `plan_vs_orders` compared two key spaces that cannot meet; it is replaced (findings "Step 2 decision").
+  - **STEP 3b LOADED 2026-11-29 18:24-18:47Z (12:24-12:47 PM CST), MET**, betting change no.
+    - Web reload, plus a board-child TERM under a drain.
+    - Writer: 11-29's document has 135 Suggested picks and 0 unaccounted. The board shows 88 "Live buyer" chips, and `live_tag_follows_verdict` reads 0 of 25 bad.
+    - Owed: a "buying" reading (plans held 0 positions every time) and the cheat sheets (lane `cheat-sheet-optimization`).
   - **STEP 3b BUILT 2026-11-28 ~7:25 PM CST** (user "In the buyer's build"). Writer on main (`acf61d888`): refresh-worker writes `live_verdict_<date>` after the live plans. A fleet replay read 93 of 93 picks with a named reason and plans identical with the observers on. Surfaces: board, tiles and rank cards, Ask. Cheat sheets wait on lane `cheat-sheet-optimization`. New check `live_tag_follows_verdict`. Loads: refresh-worker restart (writer) + reload-web (chips), betting change no.
 - **Coordinate, do not cross:** `fair-price-v2` (`_resolve_fair`, `_consensus_fair`), `board-market-gone-snapshot-age` (`pipeline/layer2_shortlist.py`), `cheat-sheets` / `cheat-sheet-section-optimization`, `cell-calibration-847`, `syndicate-decision-engine` (check its `Files:` for `decision_record.py`), `paper-alongside-live`, `ask-engine-monitor`, `portfolio-monitor`.
 

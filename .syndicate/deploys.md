@@ -64795,3 +64795,63 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - **Parity (L3 served vs the inline build saved at 18:30Z, same-day chips, every field):** 11-27 268/268, 11-26 171/171, 11-25 233/233, 11-21 228/228 identical. Later-dated chips differ only by time moving forward (live -> final, pregame -> live). 0 tracebacks; `GAME_CHIPS_PAST_DATE` printed for every past-date GET.
 - **verify (owed):** Sat 12-05's past-date full-board browser GETs: p99 / max / n against 11-28's 68.7 / 72.5 / 80.0 s, with `GAME_CHIPS_PAST_DATE rebuilt=` counts and recycles that day.
 - Note for lanes `web-silent-worker-kills` / `web-recycle-anon-limit`: three reload-web HUPs at 18:50:41Z, 18:57:39Z and 19:03:54Z replaced both web workers each time. They are reloads, not kills or memory recycles.
+
+## 2026-11-29 18:24:43Z (12:24:43 PM CST) -- DEPLOY x2 (claimed web + refresh-worker, ff + reload-web, then a board-child TERM under a drain; no env change): the live buyer's verdict -- refresh-worker writes `live_verdict_<date>` and every pick surface shows "Live buyer: bought / buying / passed" `69b899bc4` (lane `surface-consistency-oversight`, todo #861 step 3b) -- **LOADED on web and the board child; MET**
+- betting change: no. The writer only observes: callbacks on the buyer's own stages record why a pick was refused, and nothing reads them back. A fleet replay found the plans identical with the observers on and off (findings "Reading 12"). The web side is display: one key per pick card.
+- **User:**
+  - "Load both now" (11-28 ~11:30 PM CST), to "Load it now (fleet ff, reload-web, refresh-worker restart)?".
+  - Then, to "When should I load it?", the user picked "After 6 AM CST (Recommended)". That option said: fast-forward, reload web and restart only the board child (not the parent).
+  - Why the timing: the ff would have blocked board-split-memory-guard's J recycle (head rule), and it would have added unclassified code to the unattended 2 AM #857 down/up. #857 LOADED 08:27:48Z (its kit's `DONE`), so every role was fresh on `ad43edc61`. The answer arrived ~12:18 PM CST, and the load ran then.
+- **Load: fleet `ad43edc61` -> `69b899bc4`** (16 commits, read before the merge).
+  - **Runtime, this lane:**
+    - `acf61d888`: the writer. `pipeline/portfolio_commit.py`; `syndicate/features/shared/{live_verdict,portfolio_commit,venue_scope}.py`.
+    - `7343648a5`: the surfaces. `syndicate/blueprints/{intelligence,ask_the_syndicate_adapter}.py`, `board_game_picks.py`, `intelligence.html`, `syndicate.html`, `ask_bar.js`, `board_cards.css`.
+  - **Ride-along:** `50726fd73` (`scripts/rail_monitor/wncaab_pregame/*`, research scripts no role imports), my two check scripts, and the ledger.
+  - The fleet checkout's 6 locally modified paths (statcast features, reports/) overlap nothing.
+- **Web:**
+  - Claim 18:23:45Z. Baseline 18:21:41Z (`C:\tmp\scc_oversight_d5aa\load_probe_861.py`, one GET each). Preflight `--target-commit 69b899bc4 --betting-change no`, 3 pairs: **CLEAR 18:24:01Z**.
+  - `git merge --ff-only 69b899bc4` **18:24:43.471Z**.
+  - `RELOAD_WEB {"elapsed_s": 10.5, "failures": 0, "max_latency_s": 2.34, "state": "done"}` 18:24:54Z; workers 3083041 / 3162833 -> 3163781 / 3163782.
+  - **expect / measured, 18:25:01Z:**
+    - `intelligence_html_live_buyer_chip` 0 -> 4: **MET**.
+    - `board_css_buyer_rule` 0 -> 6: **MET**.
+    - `ask_bar_buyer_chip` 0 -> 2: **MET**.
+  - Web claim released 18:48Z.
+- **refresh-worker: board child only.** The writer runs in the board loop, which is the child (`pipeline/board_build_process.py`: "kill -TERM <child> loads new board code without touching the parent's sims/odds jobs"). Parent 2724497 was not touched.
+  - Claim 18:23:45Z. Preflight HOLD from 18:25:23Z (build in flight). A 20 s poller (18:27-18:38Z) never read CLEAR. "Done" is the next LOOP_ITERATION, and the next build started 4-6 s after it (18:11:05 -> 18:12:20Z, 18:17:12 -> 18:17:18Z).
+  - **The build in flight on the old child ran 1,239.8 s** (cpu 1,095 s; BOARD_BUILD_TIMING 18:37:57Z) against 170-307 s for the builds before it. Its decision-record stage alone took ~8 min (18:29:53 -> 18:37:42Z) against ~4 s before. That child ran the pre-ff code (its modules were imported 2 h earlier). Lead below, not chased.
+  - **Drain** (`C:\tmp\t834\window1124\kit_drain.sh ... drain surface-consistency-oversight 1800`) requested ~18:40Z.
+    - `BOARD_PROCESS_POST_BUILD_CHECK held=drain_requested` 18:40:19Z (headroom 1,728.8 MB, floor 1,900): the child would have recycled itself after that build anyway.
+    - Saved 18:38:59Z; LOOP_ITERATION 18:40:38, 18:41:51, 18:42:59Z and no build.
+    - Preflight HOLD 18:44Z (3 parent odds jobs, a soccer refresh), then **CLEAR 18:46:50Z** (baseline 18:43:59Z, 2 pairs).
+  - **TERM** of child 3089438 (up 8,803 s, 4,225 MB) **18:46:56.980Z**, by `C:\tmp\scc_oversight_d5aa\term_child_861.sh` after LOOP_ITERATION 18:46:31Z. The script refuses unless the HEAD is `69b899bc4` and the pid is the parent's board child.
+    - `BOARD_PROCESS_EXITED pid=3089438 rc=0` 18:46:58Z.
+    - New child 3180847 STARTED 18:47:03Z, READY 18:47:07Z, the same switches (`raw_lifeline=1 recycle_after_build=1 ceiling_credit=7168+768 jobs_margin_mb=400`).
+    - Undrain ~18:47:30Z (`DRAIN_CLEARED`). The drain waiter was stopped; 0 of its processes are left.
+  - refresh-worker claim released 19:15:34Z.
+- **expect / measured, refresh-worker:**
+  - `board_child_pid` 3089438 -> 3180847: **MET**.
+  - `live_verdict_written_lines` 0 -> **3 by 19:14:18Z: MET**.
+    - 18:56:25.672Z `date=2026-11-30 picks=11 suggested=11 unaccounted=0`, Kalshi and Polymarket `not_bought` 11 each.
+    - **19:07:42.199Z `date=2026-11-29 picks=140 suggested=135 unaccounted=0`**: Kalshi bought 3, ordered 1, not bought 136; Polymarket bought 3, not bought 137. `off_board` 0.
+    - 19:14:18Z 11-29: picks 165, Suggested 160, unaccounted 0.
+  - The paper portfolio ran on: `PORTFOLIO_COMMIT date=2026-11-29 positions=13 staked=$70.86` at 19:07:42Z, against 12-14 positions on the old child.
+- **Board cost.** No completed build from 18:37:57Z (the old child's 20.7-min build) to 18:58:45Z (the new child's first, for 11-30, wall 365.3 s). Today's board was next written 19:05:53Z. That is 28 min since its last completion, against ~5 min normally; the 20.7-min build before it had already left it 26 min old.
+- **Checks** (`scripts/surface_consistency_check.py --date 2026-11-29`):
+  - **19:10:03Z: `live_tag_follows_verdict` 0 of 25 bad: MET.** Ask 10 of 10 match on both questions; NHL cards 5 of 5. All from the same document version (generated 13:07:42 CST).
+  - The first run, 19:08:02Z, read 55 of 75 bad. **Instrument error, not the surface:**
+    - 50 were the Ask answer's embedded `board_contract.cards`, which neither `syndicate.html` nor `ask_bar.js` reads. The check now skips that subtree (`UNRENDERED_KEYS`, a test pins it).
+    - 5 were NHL cards served 20 s after the 11-29 document was first written, while web's 60 s cache still held "no document". They matched at 19:10Z.
+  - `live_plan_follows_board`: **same_build true at both venues** (board 19:05:53Z, plans 19:07:35 / 19:07:41Z). **Still vacuous: 0 plan positions at both venues**, as on 11-28, so "buying" has not been shown live.
+  - `venue_price_hidden` 1 of 1: a Kalshi alt spread at -122 against the board's best (BetRivers -137). Known since the first readings (12 of 16, 5 of 9, 1 of 2), and the case the 11-28 "Sportsbook, live tag" decision covers. Not a regression.
+- **The board page** (built-in browser, `/intelligence`, ~19:14Z) shows **88 chips: 2 "Live buyer: bought", 59 "passed", 27 "not judged yet"**.
+  - Tre Tucker Under 2.5 receptions (LV @ CLE) reads "Live buyer: bought", hover "bought at Kalshi; Polymarket: not a Suggested pick (as of 1:14 PM CT)".
+  - A passed pick's hover: "Kalshi doesn't list it; Polymarket doesn't list it (as of 1:07 PM CT)".
+  - The served query carries the tag on 175 `ranked_all` rows. The `row_refs` lists the page rebuilds (`top_opportunities`, `board_contract.cards`) keep it: `live_verdict` is in their `order`, and 182 base rows are tagged.
+- **Logs 17:34-19:16Z:** 0 Traceback in all three roles, before and after; 0 `BOARD_STAMP_FAILED` / `LIVE_VERDICT_FAILED` / `SINK_UNAVAILABLE` / `READ_FAILED`.
+  - Instrument note: a plain `grep -c Traceback` read 54 (refresh-worker) and 245 (live-odds-worker) after the ff. Every one was an `ALL_PROCESS_MEMORY` line listing my own probes' command lines, which contain the word. Excluding the process-list lines, both read 0.
+- **Leads (not this lane's, not chased):**
+  - The old child's 1,240 s build at 4.2 GB RSS, cpu-bound in every stage (board-split-memory-guard).
+  - The board query is 58.2 MB, and **`by_sport` is 31.2 MB of it**. It is sent in full because its rows differ from `ranked_all`'s (`trace`, `score_breakdown`, `selection`, `quote`, `movement`), all 6,271 rows, with or without the tag. The page never reads `by_sport`: its only mention is the alias rebuild. Web's recycles are the board query (todo #867).
+- **verify:** `live_tag_follows_verdict` bad 0 on a reading while plans hold positions; first read with "buying" > 0 in `LIVE_VERDICT_WRITTEN`.
+- **Revert:** `git revert 7343648a5 acf61d888` on main, then ff + reload-web + a board-child TERM. With no document the surfaces show no tag.

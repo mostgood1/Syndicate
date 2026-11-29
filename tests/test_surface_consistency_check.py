@@ -319,6 +319,19 @@ def test_live_tag_from_an_older_document_is_reported_not_counted():
     assert out["bad"] == 0
 
 
+def test_live_tag_skips_the_ask_answers_unrendered_board_contract():
+    """The Ask answer embeds `board_contract.cards`; no Ask page reads it, so its untagged picks are not missing."""
+    verdict = _verdict({"l2_a": _BOUGHT, "l2_b": _BOUGHT})
+    got = {"ask_all": {
+        "structured_response": {"top_opportunities": [
+            {"pick_id": "l2_a", "suggested": True, "live_verdict": _served("Live buyer: bought", "bought")}]},
+        "board_contract": {"cards": [{"pick_id": "l2_b", "suggested": True}]},
+    }}
+    out = scc.check_live_tag_follows_verdict(verdict, got)
+    assert out["surfaces"]["ask_all"] == {"n": 1, "match": 1}
+    assert out["bad"] == 0
+
+
 def test_live_tag_non_picks_without_a_tag_are_not_counted_and_no_document_counts_nothing():
     verdict = _verdict({})
     got = {"ask_all": {"structured_response": {"top_opportunities": [{"pick_id": "l2_x", "suggested": False}]}}}
