@@ -126,8 +126,8 @@ import threading
 import time
 import zlib
 from collections import Counter
-from dataclasses import dataclass
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
@@ -175,6 +175,10 @@ class ResumeFacts:
     # The ESPN wall clock of the LAST play that changed the score in the state the re-sim used; "" when unknown
     # (published as `liveScoreChangedAt`, read by `live_gameline_join.quote_behind_score_verdict`, #762).
     score_changed_at: str = ""
+    # Every play with an ESPN wall clock and a score, in ESPN's order: (wall clock, period, clock left, home, away).
+    # Read only by the IN-PLAY margin anchor (`inplay_anchor_margin`), which needs the score and clock at each book
+    # quote's own time. Not published; kept out of repr and equality.
+    score_timeline: tuple[tuple[str, int, float, int, int], ...] = field(default=(), repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -609,8 +613,25 @@ def resume_from_summary(summary: Mapping[str, Any], *, date: str = "", as_of: st
         # Only when the plays ARE the official score: a header ahead of the play-by-play scored after the last play
         # we can time, so the real change time is unknown and the join must keep its stricter rule.
         score_changed_at=last_score_change_wallclock(rec.events) if score_source == "official" else "",
+        score_timeline=play_score_timeline(rec.events),
     )
     return state, gs, facts
+
+
+def play_score_timeline(events: Sequence[Any]) -> tuple[tuple[str, int, float, int, int], ...]:
+    """(wall clock, period, clock left, home score, away score) of every play that carries a wall clock and a score."""
+    out = []
+    for event in events:
+        wall = str(getattr(event, "wallclock", "") or "")
+        home, away = getattr(event, "home_score", None), getattr(event, "away_score", None)
+        if not wall or home is None or away is None:
+            continue
+        try:
+            out.append((wall, int(getattr(event, "period", 0) or 0), float(getattr(event, "clock_left", 0.0) or 0.0),
+                        int(home), int(away)))
+        except (TypeError, ValueError):
+            continue
+    return tuple(out)
 
 
 def _names(state: Any, side: str) -> list[str]:
@@ -762,14 +783,21 @@ class MarginAnchor:
     market_home_margin: float  # closing consensus, in the LIVE home orientation
     sim_home_margin: float     # the pregame sim's mean, same orientation
     books: int
+    # Where the market margin came from: the pre-tip close, or (no close) the in-play back-out `INPLAY_ANCHOR_SOURCE`.
+    source: str = "book_quotes_close"
+    # In-play only: the least share of regulation left at any of the quotes it was backed out of.
+    min_remaining_fraction: Optional[float] = None
 
     @property
     def offset(self) -> float:
         return self.market_home_margin - self.sim_home_margin
 
     def as_dict(self) -> dict[str, Any]:
-        return {"marketHomeMargin": round(self.market_home_margin, 2), "simHomeMargin": round(self.sim_home_margin, 2),
-                "offset": round(self.offset, 2), "books": self.books, "source": "book_quotes_close+pregame_sim"}
+        out = {"marketHomeMargin": round(self.market_home_margin, 2), "simHomeMargin": round(self.sim_home_margin, 2),
+               "offset": round(self.offset, 2), "books": self.books, "source": f"{self.source}+pregame_sim"}
+        if self.min_remaining_fraction is not None:
+            out["inplayMinRemainingFraction"] = round(float(self.min_remaining_fraction), 4)
+        return out
 
 
 def _join_key(league: str, name: Any) -> str:
@@ -844,6 +872,151 @@ def closing_home_margin(quotes: Sequence[SpreadQuote], *, tip: Optional[datetime
     return float(median(-line for _seen, line in latest.values())), len(latest)
 
 
+# ------------------------------------------------------------------------------------------- in-play anchor
+
+# A GAME NO BOOK PRICED BEFORE THE TIP (user 2026-11-28 "Test the in-play anchor", then "Build it" to "Build the
+# in-play anchor, off by default, for a betting-change window?"). The close above needs a pre-tip line. Many priced
+# women's games get their first line only after the tip, so they refuse `no_margin_anchor`: 20 of 105 over
+# 11-21..11-27, and 12 of 16 live WNCAAB games at 12:23 PM CST 11-29. Each in-play full-game home spread is backed out
+# to the pregame margin it implies, with the score and clock of the last play at or before the BOOK's update time:
+#
+#     pregame-equivalent home margin = (-line - home lead) / share of regulation left
+#
+# (live spreads settle on the full-game score). The anchor is the MEDIAN OF THE GAME'S FIRST THREE such quotes, any
+# book, in capture order. It is used only when all three came with at least INPLAY_ANCHOR_MIN_FRACTION of regulation
+# left; a game whose third quote came later keeps `no_margin_anchor`, as now.
+#
+# Tested on the 79 games that DID have a close (11-21..11-27, `.syndicate/findings_2026-11-28_wncaab_inplay_anchor.md`):
+# - median abs error against the close 0.81, mean +0.06 (95% CI -0.28..+0.40), 96% within 3 points, max 8.0;
+# - the raw pregame sim's median abs error was 2.46;
+# - one single quote was 32.7 points off (a BetRivers sign flip); the median of three absorbed it.
+# Limits: it agrees with the CLOSE, not with outcomes. And the share left divides every line or score error, which is
+# why late quotes do not vote (INPLAY_QUOTE_MIN_FRACTION) and the third must be early.
+#
+# A quote is timed against the summary's own plays (`ResumeFacts.score_timeline`). Until the play log reaches a
+# quote's time the game WAITS (still `no_margin_anchor`), so an anchor is never backed out of a stale score. A found
+# anchor is cached per game like the close (`_ANCHOR_CACHE`), so it never drifts.
+#
+# OFF unless the league is listed in SYNDICATE_COLLEGE_LIVE_INPLAY_ANCHOR_LEAGUES (comma or "+" separated; only
+# `wncaab` was tested). On, it anchors games that then price live board rows: a BETTING change, loaded only in a
+# betting-change window. Exchange strike ladders (Kalshi, Polymarket) are not a book's spread and never vote.
+INPLAY_ANCHOR_ENV = "SYNDICATE_COLLEGE_LIVE_INPLAY_ANCHOR_LEAGUES"
+INPLAY_ANCHOR_SOURCE = "inplay_first3"
+INPLAY_ANCHOR_QUOTES = 3
+INPLAY_ANCHOR_MIN_FRACTION = 0.75   # every one of the three: at least this share of regulation left
+INPLAY_QUOTE_MIN_FRACTION = 0.5     # a later quote never votes (the backtest's floor)
+INPLAY_NO_UPDATE_GRACE_S = 60.0     # a row with no book update time counts only from a minute after the tip
+INPLAY_EXCHANGE_BOOKS = frozenset({"kalshi", "polymarket"})
+
+# (captured at, book updated at or None, book, home spread line): one game's candidate in-play quote.
+InplayQuote = tuple[datetime, Optional[datetime], str, float]
+
+
+def inplay_anchor_enabled(league: str, env: Optional[Mapping[str, str]] = None) -> bool:
+    """True only when `league` is listed in the switch. Absent, empty or any other value is OFF."""
+    raw = str((env if env is not None else os.environ).get(INPLAY_ANCHOR_ENV, "") or "")
+    listed = {part.strip().lower() for part in raw.replace("+", ",").split(",") if part.strip()}
+    return str(league or "").strip().lower() in listed
+
+
+def inplay_home_spread_quotes(league: str, date_str: str, *,
+                              rows: Optional[Any] = None) -> dict[tuple[str, str], list[InplayQuote]]:
+    """(home_key, away_key) -> the date shard's full-game HOME spread quotes with their book update times, in capture
+    order (ties keep the log's order), exchanges excluded. Which are in play is decided per game against its tip."""
+    from collections import defaultdict
+
+    if rows is None:
+        from syndicate.features.shared.odds_book_quotes import iter_book_quotes
+
+        rows = iter_book_quotes(league, date_str)
+    out: dict[tuple[str, str], list[InplayQuote]] = defaultdict(list)
+    for row in rows:
+        if (not isinstance(row, Mapping) or row.get("market") != "spreads" or row.get("selection") != "home"
+                or str(row.get("segment") or "full") not in ("full", "full_game") or row.get("line") is None):
+            continue
+        book = str(row.get("bookmaker") or "")
+        if book.strip().lower() in INPLAY_EXCHANGE_BOOKS:
+            continue
+        captured = _utc(row.get("snapshot_ts") or row.get("captured_at"))
+        if captured is None:
+            continue
+        try:
+            line = float(row["line"])
+        except (TypeError, ValueError):
+            continue
+        key = (_join_key(league, row.get("home_team")), _join_key(league, row.get("away_team")))
+        out[key].append((captured, _utc(row.get("book_updated_at")), book, line))
+    for quotes in out.values():
+        quotes.sort(key=lambda q: q[0])  # stable: same-instant rows keep the log's order
+    return dict(out)
+
+
+def _regulation_left(period: int, clock_left: float, league: str) -> float:
+    """`remaining_regulation_fraction` for a play's own period and clock."""
+    from syndicate.features.college_basketball.league import league_for
+
+    spec = league_for(league)
+    if int(period) > spec.periods:
+        return 0.0
+    remaining = (spec.periods - int(period)) * spec.period_seconds + max(0.0, min(float(clock_left), spec.period_seconds))
+    return max(0.0, min(1.0, remaining / float(spec.periods * spec.period_seconds)))
+
+
+@dataclass(frozen=True)
+class InplayAnchorRead:
+    home_margin: float             # pregame-equivalent, LIVE home orientation
+    books: int                     # distinct books among the quotes used
+    min_remaining_fraction: float  # the least share of regulation left at any of them
+
+
+def inplay_anchor_margin(quotes: Sequence[InplayQuote], timeline: Sequence[tuple[str, int, float, int, int]], *,
+                         tip: Optional[datetime], flip: bool, league: str):
+    """The median back-out of a game's first INPLAY_ANCHOR_QUOTES in-play quotes as an `InplayAnchorRead`, or the
+    reason there is none (a string). `flip`: the quotes' home is the live AWAY side."""
+    from bisect import bisect_right
+    from statistics import median
+
+    if tip is None:
+        return "no tip time"
+    plays = []
+    for order, (wall, period, clock_left, home, away) in enumerate(timeline or ()):
+        at = _utc(wall)
+        if at is not None:
+            plays.append((at, order, int(period), float(clock_left), int(home), int(away)))
+    if not plays:
+        return "no timed plays"
+    plays.sort(key=lambda p: (p[0], p[1]))
+    times = [p[0] for p in plays]
+    grace = timedelta(seconds=INPLAY_NO_UPDATE_GRACE_S)
+    used: list[tuple[float, float, str]] = []
+    for captured, updated, book, line in quotes:
+        if updated is not None and updated < tip:
+            continue  # a pregame line captured after the tip: it would agree with the close trivially
+        if updated is None and captured < tip + grace:
+            continue
+        at = updated if updated is not None else captured
+        if at > times[-1]:
+            return f"waiting for plays: {len(used)} of {INPLAY_ANCHOR_QUOTES} in-play quotes timed"
+        i = bisect_right(times, at)
+        if i == 0:
+            continue
+        _at, _order, period, clock_left, home, away = plays[i - 1]
+        share = _regulation_left(period, clock_left, league)
+        if share < INPLAY_QUOTE_MIN_FRACTION:
+            continue
+        live_line = -line if flip else line
+        used.append(((-live_line - (home - away)) / share, share, book))
+        if len(used) == INPLAY_ANCHOR_QUOTES:
+            break
+    if len(used) < INPLAY_ANCHOR_QUOTES:
+        return f"{len(used)} of {INPLAY_ANCHOR_QUOTES} in-play quotes"
+    least = min(share for _m, share, _b in used)
+    if least < INPLAY_ANCHOR_MIN_FRACTION:
+        return f"an in-play quote at {least:.2f} of regulation left (needs {INPLAY_ANCHOR_MIN_FRACTION})"
+    return InplayAnchorRead(home_margin=float(median(m for m, _s, _b in used)),
+                            books=len({b for _m, _s, b in used}), min_remaining_fraction=least)
+
+
 def pregame_sim_margins(league: str, date_str: str) -> dict[str, tuple[float, str]]:
     """ESPN event id -> (pregame sim home margin, the sim's home ESPN id), from `pregame_sim_<date>.json`."""
     from syndicate.features.college_basketball.pregame_sim import read_pregame_sims
@@ -859,9 +1032,13 @@ def pregame_sim_margins(league: str, date_str: str) -> dict[str, tuple[float, st
 
 def margin_anchor_for(facts: ResumeFacts, names: Mapping[str, str], *, league: str,
                       market: Mapping[tuple[str, str], Sequence[SpreadQuote]],
-                      sims: Mapping[str, tuple[float, str]]):
+                      sims: Mapping[str, tuple[float, str]],
+                      inplay: Optional[Mapping[tuple[str, str], Sequence[InplayQuote]]] = None):
     """The game's anchor in the LIVE home orientation, or `no_margin_anchor`. A neutral-site game can be oriented
-    differently by the odds feed or the slate than by ESPN's summary; both are flipped onto the live home side."""
+    differently by the odds feed or the slate than by ESPN's summary; both are flipped onto the live home side.
+
+    `inplay` (None = the in-play anchor is off): with no close, the game's first in-play quotes backed out
+    (`inplay_anchor_margin`) stand in for it."""
     sim = sims.get(str(facts.event_id))
     if sim is None:
         return NcaabResimRefusal("no_margin_anchor", "no pregame sim margin for this game")
@@ -878,7 +1055,19 @@ def margin_anchor_for(facts: ResumeFacts, names: Mapping[str, str], *, league: s
             market_margin, books = close
             return MarginAnchor(market_home_margin=-market_margin if flip else market_margin,
                                 sim_home_margin=sim_margin, books=books)
-    return NcaabResimRefusal("no_margin_anchor", "no closing full-game spread in the quote log")
+    if inplay is None:
+        return NcaabResimRefusal("no_margin_anchor", "no closing full-game spread in the quote log")
+    why = "no in-play full-game spread"
+    for key, flip in (((home, away), False), ((away, home), True)):
+        quotes = inplay.get(key)
+        if not quotes:
+            continue
+        read = inplay_anchor_margin(quotes, facts.score_timeline, tip=tip, flip=flip, league=league)
+        if isinstance(read, InplayAnchorRead):
+            return MarginAnchor(market_home_margin=read.home_margin, sim_home_margin=sim_margin, books=read.books,
+                                source=INPLAY_ANCHOR_SOURCE, min_remaining_fraction=read.min_remaining_fraction)
+        why = read
+    return NcaabResimRefusal("no_margin_anchor", f"no closing full-game spread in the quote log; in-play: {why}")
 
 
 def remaining_regulation_fraction(facts: ResumeFacts, league: str = LEAGUE) -> float:
@@ -991,6 +1180,21 @@ def _anchor_sources(league: str, date_str: str, clock: Callable[[], float] = tim
     sims = pregame_sim_margins(league, str(date_str))
     _ANCHOR_SOURCES[key] = (clock(), market, sims)
     return market, sims
+
+
+_INPLAY_SOURCES: dict[tuple[str, str], tuple[float, Any]] = {}
+
+
+def _inplay_sources(league: str, date_str: str, clock: Callable[[], float] = time.monotonic):
+    """In-play spread quotes for a league-date, read at most every 10 minutes, and only while the in-play anchor is
+    on for the league (the women's shard was 10,189 rows / 4.8 MB on 11-28)."""
+    key = (league, str(date_str))
+    hit = _INPLAY_SOURCES.get(key)
+    if hit is not None and clock() - hit[0] < _ANCHOR_SOURCES_TTL_S:
+        return hit[1]
+    quotes = inplay_home_spread_quotes(league, str(date_str))
+    _INPLAY_SOURCES[key] = (clock(), quotes)
+    return quotes
 
 
 # ------------------------------------------------------------------------------------------- the lane
@@ -1330,6 +1534,7 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
     ids = [str(ev.get("event_id") or ev.get("id") or "") for ev in events]
     cursor_key = _cursor_key(str(date_str), league)
     anchor_on = margin_anchor_enabled()
+    inplay_on = anchor_on and inplay_anchor_enabled(league)
     if anchor_on:
         # Never carry forward a priced lane computed before the anchor existed: it would republish the raw margin.
         previous = {eid: g for eid, g in previous.items()
@@ -1479,7 +1684,9 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
             if anchor is None:
                 try:
                     market, sim_margins = _anchor_sources(league, str(date_str))
-                    anchor = margin_anchor_for(facts, names, league=league, market=market, sims=sim_margins)
+                    inplay = _inplay_sources(league, str(date_str)) if inplay_on else None
+                    anchor = margin_anchor_for(facts, names, league=league, market=market, sims=sim_margins,
+                                               inplay=inplay)
                 except Exception as exc:  # noqa: BLE001 -- unreadable sources are this game's named refusal
                     anchor = NcaabResimRefusal("no_margin_anchor", f"anchor sources unreadable: {type(exc).__name__}")
                 if isinstance(anchor, MarginAnchor):
@@ -1555,6 +1762,7 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
         "playerPriors": priors.source if isinstance(priors, PlayerPriors) else f"refused:{priors.reason}",
         "oddsNamesIndexed": len(odds_names),
         "marginAnchor": "on" if anchor_on else "off",
+        **({"inplayMarginAnchor": "on"} if inplay_on else {}),  # absent = off: the off snapshot is unchanged
         "counts": counts,
         "carryBound": {"mode": bound, "maxAgeSeconds": max_age,
                        "carriedAgeMaxSeconds": round(max(carried_ages), 1) if carried_ages else None},
