@@ -153,3 +153,5 @@ Read-only (`C:\tmp\railmon\overlay_gaps_1128.sh`, output `overlay_gaps_1128.txt`
   pricing ceiling, so it was withheld for those minutes rather than priced stale.
 - Whether the slow-sport schedule should run differently on a big live slate is the #790 owner's question. Not
   changed here.
+
+**Correction, 7:14 PM CST 11-28 (lane `wncaab-pregame-anchor-capture`):** the WNCAAB answer above said 7 of 15 games had no pregame full-game spread in any file. Two of the seven, Wake Forest and South Carolina, got a live lane: their lines came seconds before the listed time and before the first play, which is the anchor's cutoff. For the whole day, 9 of 20 had no live lane, and all 9 were games no book in us/us2/eu/uk priced before tip. So this is not a capture cadence gap: see `.syndicate/findings_2026-11-28_wncaab_pregame_anchor.md`.
