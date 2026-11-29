@@ -64584,3 +64584,9 @@ cal816\wncaab_fb_watch.py`, every 180 s). The first WNCAAB full-game totals row 
 - Books: across the 5 OddsAPI registry files for 11-28, the latest Turner `last_seen_at` is 02:20:55Z. That is before he left the floor (02:22:16Z) and 43.2 min before our flag. Books stopped quoting before our flag in 4 of 4 timed cases (Walter, Gonzalez, Martin, Turner).
 - Plan: generated_at 20:50:11 CST (02:50Z) predates the flag; it holds `key_player_out {"ncaaf":1}`, which is not this game. 0 Turner mentions. The post-flag plan is unread.
 - Reading: the out-player-props layer has now been measured once, and it was empty both before our refusal and after it. Our flag was not what kept those cards out: the books had already stopped quoting him.
+
+### 2026-11-29T07:00Z — READING (lane live-player-exit-gate, todo #814): 11-28 NBA watch closed
+- betting change: no (read-only watch)
+- Watcher (09:00 CST 11-28 → 01:00 CST 11-29): Myles Turner (7723fde12) was the only catch.
+- Grid recorder: logged 206 NBA grid writes on 11-29Z. 15 had OUT=['Myles Turner'], and all 15 had 0 Turner cards. The other 191 had OUT=[].
+- Standing reading across 11-26 → 11-28: books stopped quoting the out player before our flag in 4 of 4 timed NBA exits. The one measured grid had no props for him before or after the flag. The out-player props layer has never been the one doing the work.
