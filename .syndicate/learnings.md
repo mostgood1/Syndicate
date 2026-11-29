@@ -3813,3 +3813,10 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
   - run the same measure on the public baseline the model is built from. If the baseline lost its edge too, the market moved, and no engine change explains it.
   Bootstrap over DATES (or demean by slate x side) whenever a slate shares weather or news. A game bootstrap counts a Saturday's 40 games as 40 independent draws.
 - **Cost:** none built. It redirects the "owed upstream" engine diff (§11 proposal 3) away from a defect that does not exist.
+
+## 2026-11-29 -- RULE: a live model's win over the market on a multi-line market is not model skill until it holds at the CONSENSUS line `[lane live-gameline-post-ceiling-grade, session 7598163d]`
+- **What we read:** post-ceiling NCAAF live totals beat the market (Brier -0.016 +- 0.011, 183 g; the 11-29 scheduled look said BEATS MARKET) and one bet per game hit 0.683.
+- **What was true:** at each state's consensus line (the line most books quote) the model TIES the market (-0.008 +- 0.011). The win sits on lines one book has off consensus toward the model's side (-0.028 +- 0.011; 127 of 183 one-bets, 101 of 183 one-bet lines quoted by ONE book, at kickoff). There the model's side is nearly forced, and a book-vs-books comparison finds the same bet without a model. NCAAB spreads was the opposite: its edge held at the consensus line (+0.061 +- 0.024, 289 g).
+- **How we found out:** h2h (one line per state) realised ~0 in the same sports, while totals / spreads did not. The hypothesis was pushed before the test (`fd00f0c99`); `C:\tmp\t780post\line_check.py` split every graded state by its line versus the state's consensus line.
+- **The rule going forward:** before calling a totals / spreads model edge (Brier or hit rate) skill, split it AT consensus / off consensus toward the model / off against it. Report the at-consensus number as the model's. The off-consensus part is a line-shopping question (is that book's line takeable, at what size), to be measured on real fills.
+- **Cost:** none built; the NCAAF totals proposal became 'no model change'.
