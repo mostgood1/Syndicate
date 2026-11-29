@@ -1733,3 +1733,55 @@ timestamped lines that are not `ALL_PROCESS_MEMORY` lines.
   version's (copy at `evening_window.before_1129.py`).
 - **Correction to section 31:** Saturday 11-28's row reads 25 builds; complete, it is 27. Section 31 was written while
   05Z was partial.
+
+## 34. CORRECTION to section 33: settlement, not the accuracy summary, leaves most of the 7 AM CST step (read 2026-11-29 ~20:40Z = 2:40 PM CST, read-only, nice 19)
+
+**The parent runs two jobs inline at 7 AM CST, back to back.**
+- **Evaluation settlement** comes first: `_launch_autorun_evaluation_settlement`, `scripts/run_refresh_worker.py:3881`.
+  - On 11-29 its gate passed after the 13:00:16.831Z `RECONCILIATION_AUTORUN_GATED` line.
+  - It logged `SETTLE_PERSIST` for 11-27 at 13:00:58Z and for 11-28 at 13:01:35Z.
+  - The loop resumed at 13:02:11Z (`BOOK_GRID_TICK`).
+- **The accuracy summary** came next, from 13:02:44.8Z to 13:04:13Z (`AUTORUN_DONE`, `elapsed_s=88.872`).
+- Section 33 credited the whole step to the summary. That was wrong: the parent was already at 1,550-1,637 MB at
+  13:00-13:02Z, before the summary started.
+
+**Per day.** Reader: `C:\tmp\w1208_headrule\settle_vs_summary.py` (refresh-worker.log.5 .. .log). Settlement's span runs
+from its first to its last `[evaluation_settlement]` line. The summary's span is `AUTORUN_DONE` minus `elapsed_s`. All
+figures are the parent's RSS in MB:
+- pre: the median over the 10 min ending 60 s before settlement;
+- mid: the median between the two jobs;
+- peak: the maximum during the summary;
+- post: the median 20-30 min after the summary.
+
+| day | settlement | summary | pre (n) | mid (n) | peak | post (n) | settlement step | summary step |
+|---|---|---|---|---|---|---|---|---|
+| 11-23 | 13:00:37-13:01:07 | 13:01:59-13:03:11 | 679 (55) | 1,196 (2) | 2,367 | 1,528 (54) | +517 | +332 |
+| 11-24 | 13:00:43 | 13:01:35-13:02:45 | 688 (54) | 957 (1) | 2,386 | 986 (54) | +269 | +29 |
+| 11-25 | 13:00:51 | 13:01:48-13:03:01 | 1,605 (46) | 1,804 (3) | 2,927 | 1,845 (47) | +199 | +41 |
+| 11-26 | 13:01:30-13:01:45 | 13:06:35-13:07:42 | 1,951 (17) | 2,148 (5) | 2,408 | 2,059 (21) | +197 | -89 |
+| 11-27 | 13:00:50-13:01:06 | 13:02:35-13:04:01 | 1,316 (45) | 1,575 (3) | 2,963 | 1,713 (52) | +259 | +138 |
+| 11-28 | 13:01:07-13:01:40 | 13:03:01-13:04:43 | 2,109 (52) | 2,436 (3) | 3,397 | 2,404 (46) | +327 | -32 |
+| 11-29 | 13:00:58-13:01:35 | 13:02:44-13:04:13 | 1,004 (46) | 1,563 (3) | 2,726 | 1,587 (45) | +559 | +24 |
+
+- **Settlement leaves +197 to +559 MB** (7 of 7 days).
+- **The summary peaks at 2,367-3,397 MB, but keeps only -89 to +41 MB** on 5 of 7 days. On 11-23 it kept +332, and on
+  11-27 +138.
+- **Caveat:** `mid` rests on 1-5 samples a day, because the sampler thins while the loop is blocked. The two steps are
+  therefore uncertain separately, but their sum (pre to post) is not.
+
+**What still stands from section 33:**
+- the daily 13Z step;
+- its size by parent age;
+- that J's window (09-12Z) comes before it;
+- the summary's peak, which recycled the board child at 13:03:10Z on 11-29 (`post_build_headroom`, headroom 1,742.2 MB);
+- the J pre-registration for 11-30.
+
+**What changes:** "A third lever" now has two parts.
+- Running the summary in a child process that exits removes the 1.3-1.7 GB peak. Its own residue is at most +41 MB
+  on 5 of 7 days.
+- The residue itself is mostly settlement's, so settlement in its own process is the other part.
+- Both are betting changes by BC-053's rule, built default-off and loaded in a window.
+- The user answered "Yes, build it" (11-29 ~1:45 PM CST) to "Build the accuracy summary into its own short-lived process,
+  default off?". That was before this correction, so whether the scope should also cover settlement is owed to the user.
+- **Nothing was built.** The ownership change of 2026-11-29 (session 644b05ff: ARCHIVE NOW) stopped the work before any
+  edit. The owed item is in todo #850, area `board`, owner lane `board-memory-owner`.
