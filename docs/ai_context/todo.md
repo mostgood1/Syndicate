@@ -1,5 +1,23 @@
 # Syndicate TODO — canonical cross-session list
 
+### `#871` — **A PAST DATE'S FULL BOARD TOOK 68-97 s TO LOAD BECAUSE EVERY PAST-DATE `/api/board/game-chips` REQUEST REBUILT ALL NINE SPORTS INLINE (the worker's artifact is always > 120 s old for a past date), SHARING ITS WEB WORKER WITH THE PAGE'S BOARD QUERY, OVERLAY BUILD, EMBED BUILD AND GC PAUSES. FIX LOADED on web 11-29 19:03:54Z (`e0fe19f7f`; not a betting change): a past date whose artifact was written after its Central midnight is served from it; unclosed and later-dated chips take the newest artifact's copy; only a sport no artifact can close is rebuilt. MET at the load; the busy-Saturday reading is owed** `[2026-11-29, lane past-date-chips-latency, session f796f721, started by session 313ab61c (lane game-chips-request-path-espn); findings `.syndicate/findings_2026-11-29_past_date_chips_latency.md`; deploys.md `2026-11-29 18:50:41Z / 18:57:39Z / 19:03:54Z`; commit subjects say `todo 870` in error]`
+
+- **Measured 11-28:** three browser loads of 11-27's full board took 80.0 / 72.5 / 68.7 s (10:19 AM, 1:37 PM, 6:44 PM CST); the 8 AM grader built the same board in 2-10 s.
+  - Each request ran on a worker that was also serving the page's board query (36-50 s), an overlay build from an empty copy and gen-2 GC pauses (6-10 s). #2 also had a 35 s request-path home embed build.
+  - Each of those workers recycled for memory mid-request and exited as it answered.
+  - Stretched stages (log markers): #1 NFL 33 s + NCAAF 22 s; #2 NCAAF 41 s; #3 NFL 20 s + NBA/NCAAB 18 s.
+  - Measured with the new `GAME_CHIPS_INLINE_BUILD` line, a full build is ~8.6 s of CPU (soccer 4.1, NCAAF 3.4). On the user's 11-28 load at 18:51Z it waited 11.7 of 20.4 s.
+- **#857's 1,500 MB limit did not remove it:** 6 recycles in ~10.7 h after 08:23Z 11-29, yet 11-26's full board took 97.4 s at 12:31 PM CST with no recycle in its window.
+- **The fix** (`board_game_chips_api`; switch `SYNDICATE_GAME_CHIP_PAST_DATE_ARTIFACT`, absent = on, `off` = the old inline build): `source=worker_artifact_past_date`.
+  - Later-dated chips take today's / tomorrow's / own-date copy.
+  - A same-day chip not final / postponed / cancelled takes the freshest artifact copy listing it; if none lists it, that one sport is rebuilt.
+  - `plays` are re-read from the record.
+  - One `GAME_CHIPS_PAST_DATE` line per past-date request.
+- **At the load (same afternoon, curl):** 11-27 17.7 -> 0.53-1.68 s; 11-26 97.4 -> 0.37 s; 11-25 51.9 -> 3.67 s (NBA + NCAAB rebuilt, 0.96 s); 11-21 8.8 -> 0.53 s; 11-28 20.4 -> 1.80-4.40 s.
+  - Same-day chips identical to the inline build on every field: 11-27 268/268, 11-26 171/171, 11-25 233/233, 11-21 228/228.
+- **Owed:** Sat 12-05's past-date full-board browser GETs (p99 / max / n) against 11-28's 68.7-80.0 s, with `GAME_CHIPS_PAST_DATE rebuilt=` counts and the day's recycles.
+- **Not this item:** the same in-worker contention slows TODAY's requests (dated browser game-chips 11-28: p50 3.2 s, p99 11.7 s, max 23.9 s) and the board query itself. Lanes `board-read-cold-share` (#853) and `layer2-board-process-split` own those mechanisms.
+
 ### `#870` — **A WNCAAB GAME NO BOOK PRICED BEFORE THE TIP GETS NO LIVE LANE (`no_margin_anchor`: 20 of 105 priced games 11-21..11-27; 12 of 16 live at 12:23 PM CST 11-29). The in-play anchor stands in for the missing close: the median of the game's first three in-play full-game spreads, each backed out with the score and clock at the book's update time, used only when all three came with >= 75% of regulation left. ON MAIN `acef50ed9`, DEFAULT OFF; a BETTING CHANGE, for a window** `[2026-11-29, lane wncaab-inplay-anchor-build, session d58574cb (rail monitor); user "Build it" to "Build the in-play anchor, off by default, for a betting-change window?"; findings `.syndicate/findings_2026-11-29_wncaab_inplay_anchor_build.md`, test `.syndicate/findings_2026-11-28_wncaab_inplay_anchor.md`]`
 
 - **Switch:** `SYNDICATE_COLLEGE_LIVE_INPLAY_ANCHOR_LEAGUES` (comma or "+" list; absent = OFF; only `wncaab` tested). The WNCAAB re-sim runs on live-odds-worker, so the load is one line, `LIVE_ODDS_WORKER__SYNDICATE_COLLEGE_LIVE_INPLAY_ANCHOR_LEAGUES=wncaab`, on a drained full down/up.
