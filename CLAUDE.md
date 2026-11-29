@@ -41,6 +41,10 @@ Render-only scripts were deleted and every fallback was repointed at the fleet
 (`docs/ai_context/render_retirement.md`). Nothing in the repo reads Render any more
 (the last reader, `check_blueprint_drift.py`, was retired 2026-11-16, todo `#766`). The
 Render account and its suspended services are dormant: leave them alone.
+**Never ask the user anything about Render** `[2026-11-29, user: "we need to stop asking to
+reconnect render, that just needs to stop in general"]`: no reconnect, disconnect, revoke-key,
+GitHub-integration or account item in any question, open-items list, decision queue or recap.
+There is nothing owed on Render; drop any such item you are carrying.
 
 - **Pushing to `main` ships nothing until someone fast-forwards the fleet, and then
   it ships ALL of `main`.** The fleet checkout is `~/Syndicate`, and its GitHub
