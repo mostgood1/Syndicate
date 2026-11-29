@@ -66,9 +66,18 @@ def model_prob(r):
     ledger v7) whenever the join tempered it (`#780` totals prob scale): the registered cell was found on untempered
     probabilities, and a later scale must not change which games it selects (amendment 1, 2026-11-13, made before any
     game in the window existed). NCAAB's scale is 1 at registration, so this reads `model_home_win_prob` there today.
-    The default mode reads the SERVED (tempered) number."""
-    if PREREG_MODE and r.get("model_home_win_prob_unscaled") is not None:
-        return r.get("model_home_win_prob_unscaled")
+    The default mode reads the SERVED (tempered) number.
+
+    AMENDMENT 3 (2026-11-29, user "procceed with your recos", made before any outcome in the window was read; only
+    counts had been printed): amendment 1's intent covers every later transform, not only the k scale. The #816 college
+    totals calibration (loaded 11-17) moves the served P(over) after k and records the number before it as
+    `model_home_win_prob_uncalibrated`; read only `_unscaled`, the cell had selected on the CALIBRATED number since
+    11-17 (count 11-16..11-28: 110 served vs 499 engine). Order: `_unscaled` (before k and calibration), else
+    `_uncalibrated` (before calibration; k = 1 for NCAAB), else the served number."""
+    if PREREG_MODE:
+        for key in ("model_home_win_prob_unscaled", "model_home_win_prob_uncalibrated"):
+            if r.get(key) is not None:
+                return r.get(key)
     return r.get("model_home_win_prob")
 
 
