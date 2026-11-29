@@ -64940,3 +64940,27 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - **Wording note, owed:** on the cheat sheets, "not judged yet" says "Picked after the live buyer's last build". The sheet's `on_board` is as of the sheet's own refresh, which can be older than that build, so the detail can be untrue there. "Not in the live buyer's last build" is true everywhere. It is a lead for `live-rail`, which owns `live_verdict.py` since 11-29.
   - **Board, seen in passing (lead to `board`, not chased):** the board child started 18:47Z (lane surface-consistency-oversight's TERM) builds slowly again within 2 h. 811 s at 20:02-20:16Z; a build entered 20:34:44Z was still running at 20:56:52Z. That is the same climb as the old child's 1,240 s build at 4.2 GB.
   - Loan from `cheat-sheets` (sublet by `cheat-sheet-optimization`) RETURNED at this reading.
+
+## 2026-11-29 23:20Z (5:20 PM CST) -- PRE-REGISTRATION (no deploy): two NFL live readings on Sunday night LV @ CLE (kickoff 01:20Z), lane `football-owner`: todo `#823` (owed under `#876`'s `nfl-live-segment-every-run` line) and `#753`
+- betting change: no. Reads only; nothing loads.
+- **Written before kickoff.** User "Yes, take them" (5:0x PM CST 11-29), answering "Take the two NFL readings during tonight's Sunday night game?"
+- **Precheck 23:13:48Z: PASS** (`C:\tmp\snf1129\precheck.sh`, a copy of `C:\tmp\nflrail817\tnf_precheck.sh` that reports the env key as present/absent only). Fleet head `6f7066bfc` contains `c70674e3b`; `live_interval_seconds('nfl')` is 0; `SYNDICATE_NFL_SEGMENT_LIVE_INTERVAL_SECONDS` is absent on both workers (pids 3395939, 2724497).
+- **Watcher:** `C:\tmp\snf1129\watch.py`, Windows side, Idle priority, one poll every 60 s from 23:13Z. Each poll reads `/api/board/live-rail` and `/api/board/game-chips?sport=nfl` and writes one line to `C:\tmp\snf1129\poll.jsonl`. It stops after the LV @ CLE chip reads `final` on 10 polls (hard stop 06:30Z).
+- **#823 reading.** Window: kickoff 01:15Z to the ESPN final (the first poll where the LV @ CLE chip reads `final`) + 5 min. Shard `2026-11-29`. Script: a copy of `C:\tmp\nflrail817\nfl_seg_reading.py`, unchanged.
+  - MET-1: quarter/half capture gaps > 300 s are <= 10% of gaps (unchanged from 11-19).
+  - MET-2: overlay wall time without a fresh quarter/half row is <= 10%, measured to the final. On 11-19 it ran to a fixed 04:40Z end, and 32 min of post-game tail made up that reading's 17%.
+  - MET-3: rail polls serving 0 NFL game rows while the game is live are <= 2% of in-play polls. On 11-19 the bar was <= 1 of 30 polls over 10 min.
+  - NOT MET if any of:
+    - (a) wall time without >= 25%;
+    - (b) gap p50 > 300 s;
+    - (c) the last quarter/half instant is more than 10 min before the final;
+    - (d) zero-row polls >= 5%.
+  - Why (c) changed: on 11-19 it was a fixed 04:05Z. That game ended 7.5 min after its last instant and missed the fixed bar only by ending early. The 11-19 reading left (c) to the lane owner, and `football-owner` holds the item since the 11-29 lane triage.
+  - Verdict rule: all three MET and no NOT-MET = MET; any NOT-MET = NOT MET; otherwise PARTLY.
+- **#753 reading.** Every poll's live NFL chips, from 23:13Z (three late games) through the SNF final. Denominator: chip-polls with `state` live. A chip counts when its `situation` carries all three of:
+  - possession ("NE ball");
+  - down & distance ("3rd & 4");
+  - field position ("at NE 44", "at 50").
+  - MET: >= 90% of live chip-polls with a running clock (`status_token` "Q<n> m:ss") carry all three.
+  - NOT MET: < 75%. Otherwise PARTLY.
+  - Halftime, end-of-quarter and other tokens are reported separately.
