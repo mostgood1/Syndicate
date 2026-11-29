@@ -315,6 +315,37 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   the first match.
 - Revert: remove the one line (absent = off), then a drained down/up.
 
+### O — #869 NCAAB prior-date live pricing (a BETTING change)
+- **Added 2026-11-28 ~6:40 PM CST, after install.** The load order is now A..O. Both batch prompts and both 12-07 ask
+  prompts were edited; their new hashes are in lane `window-1208-batch`.
+- Add yes: the user answered "Yes, add it as O" (~6:33 PM CST 11-28, session 91b0c989) to "Add #869 (NCAAB prior-date
+  live pricing) to the 12-08 batch as item O?". The rail monitor (session d58574cb) asked for it. It adds O; it is NOT
+  a load yes.
+- LOAD yes OWED: a 12-07 LOAD YES under `#### O`, as for A-L. O has no gating record.
+- Line: GLOBAL `SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS=ncaab`. Code `561f34aad` on main; absent = off = today.
+  - One key drives two parts, which must load together, so the line is never role-scoped:
+    - refresh-worker's book-grid tick keeps pricing the previous date while its quote file takes fresh quotes, for up
+      to 6 h after midnight CT;
+    - NCAAB's quote writer files each quote under its Central tip day.
+  - Part 2 is the "NCAAB Central-day quote shard" candidate listed under "Not in the batch" below.
+- Lane `ncaab-prior-date-live-pricing` (rail monitor, session d58574cb); todo #869. The user chose "Both parts" (11-28
+  ~10:20 AM CST).
+- What it fixes, measured 11-28: after the 11-27 -> 11-28 roll, the 11-27 file took 403-430 quote rows per 10 min
+  from the in-play pull, and none were priced. Today's builds priced only the sweep copies: overlay 0-5 cards, against
+  17-31 before midnight.
+- Kit: `C:\tmp\w1208_prior_live\kit_env_prior_live.sh` (sha16 `d6cac41abe54d7f1`), built by the rail monitor.
+  - Self-test PASS 11-28 1:56 PM CST: apply idempotent, restore byte for byte, the real env untouched. The key reads
+    ABSENT on all three roles.
+  - The whole-batch rehearsal A..O PASSED 11-28 6:36 PM CST (`C:\tmp\w1208_batch\batch_dummy_rehearsal_a_to_o.sh`,
+    output `rehearsal_a_to_o_1128.out`): 15 applies on one dummy file, no key twice, O one GLOBAL `=ncaab` line, the
+    earliest backup restored it byte for byte, and the real env stayed untouched (sha16 `290f86bd5493eb45`).
+- Tests: `tests/test_prior_date_live_pricing.py`.
+- Load check: the env reading at the load, plus any `QUOTE_SHARD_TIP_DAY league=ncaab` line since the up. The full
+  reading is OWED on the first night with an NCAAB game still live after midnight CT: `kit_after_up_prior_live.sh <D>`
+  (sha16 `480e99aaab4b8f8f`).
+- Revert: remove the one line (absent = off), then a drained down/up.
+- Register: a betting change; `--loaded-at` is the later of the two workers' starts.
+
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
 
 - **One count restart.** Every betting item restarts the scale-up gate's count once, together.
@@ -344,6 +375,12 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - **K.** Soccer ratings only; no row collision found.
 - **N vs K.** Both are soccer. K changes the big-5 ratings. N in shadow prices nothing, and its counters (`lane_age_max`,
   `lane_age_would_refuse`) are their own fields on the soccer join line.
+- **O vs C/E/F.** O adds priced NCAAB rows for the previous date between midnight and 6 AM CT. C, E and F act on
+  those rows too, so an NCAAB after-midnight slice of their readings is confounded. O's rows are separable by date and
+  hour: a previous-date build after 06:00Z, flagged `prior_live` on `BOOK_GRID_TICK`.
+- **O vs A.** O's extra previous-date builds (4.5-11.5 s each on 11-28) run on refresh-worker 0-6 AM CST, and A's head
+  rule acts 3-6 AM CST. Read A's P-HR mornings with that night's `prior_live` tick count beside them.
+- **O vs J/L.** If O adds NCAAB entries after midnight, J's P5 and L's P1/P5 are confounded the same way as by F or G.
 
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
@@ -373,3 +410,4 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### L
 #### M
 #### N
+#### O
