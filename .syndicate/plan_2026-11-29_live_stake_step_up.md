@@ -5,6 +5,21 @@ coordinator recommended 2x now and further steps as the scale-up gate grades mor
 for the step up". **Nothing here is loaded or merged.** Step 1's code is on PR branch `claude/project-thread-tyafg0`,
 default OFF. Every number marked *(guess)* is a judgement, not a measurement.
 
+## USER DECISIONS `[2026-11-29 5:27 PM CST, thread "Plan the live bet size step-up"]`
+
+The user's words, to the three questions this plan put (gate override for step 1, count restart for sizing-only
+steps, the 20% / 30% drawdown step-backs): "move forward with your recomendations - if I need more capital on Kalshi
+for 2X let me know (or if the capital is the issue for bet sizing tell me and Ill add funds)". So:
+
+- **D1, gate override for step 1: YES.** Step 1 (2x) may load in the 12-08 window, overriding the 11-16 gate's
+  "no stake increase until 1-4 pass". It still needs its own 12-07 `LOAD YES` line under its batch letter.
+- **D2, sizing-only steps after the gate passes do NOT restart the 800-event count.** Each one opens a step
+  segment with the minimum in section 3, and steps back under gate condition 5. Step 1 rides the 12-08 batch's
+  one restart. Every other betting change still restarts the count as before.
+- **D3, the drawdown step-backs are adopted as drafted.** Kalshi capital 20% below its reading at a step's load:
+  back one step. 30% below step 1's load reading: back to 1x.
+- NOT decided by this answer: the merge of PR #129, and whether a deposit counts as a betting change.
+
 ## 0. The conflict to settle first
 
 The user adopted a scale-up gate on 2026-11-16 ("Adopt as drafted"; `state_portfolio.md`
@@ -143,3 +158,14 @@ reasonable follow-up. It would be its own risk-reduction change.
   change.
 - **Merge** of the PR, on the user's yes only.
 - **Batch item** in `window_2026-12-08_batch.md`, only if the user queues it, through lane `window-1208-batch`.
+
+## 6. Capital answer for step 1 `[read on the fleet 2026-11-29 ~23:10Z]`
+
+**Step 1 needs no deposit.** At 2x, the largest model-edge bet since 11-24 ($5.68) becomes $11.36, under the
+$17.91 order balance cap. A day's spend of about $66-74 *(guess)* fits under the $179 day balance cap. The live-odds-worker
+log since 22:01Z shows 0 `insufficient_*` refusals. Kalshi shard 2 holds $0.00, so a market routed there can
+never be funded. That is a funding split, not total capital.
+
+**Capital is the main lever on bet size.** Model-edge stakes are `stake_fraction` x capital, so a deposit raises them
+in proportion. A deposit also STACKS with the multiplier: doubling capital at 2x makes about 4x. Do not deposit before
+step 1 has a reading, or the 2x and the deposit cannot be told apart. Capital becomes binding at step 3 (~$1,000).
