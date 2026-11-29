@@ -2974,6 +2974,15 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Verification: local runs of each fixed test (Windows 3.12 and a pinned 3.11 venv), then the PR's own pytest-baseline CI run green
 - Blocked by: none
 
+### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
+- Area: ledger
+- Goal: Own the ledger and session-tooling area (.syndicate/owners.md; user 'Yes, as drawn' and 'yes proceed' 2026-11-29): the area registry, the lane/todo/state checkers and the session-start hooks stay coherent, and check_area_owners.py reports no NO_OWNER, TOO_MANY_KIDS or OWNER_QUIET before it starts enforcing on 2026-12-07. Driven from the claude.ai project 'Syndicate Oversight' (cloud thread 'Assign one owner per sport, endpoint and feature'); edits land as PRs to main.
+- Files: none (ledger-only: this block, plus one Area or pointer line per ledger child lane; registry rows change only on the user's yes)
+- Hypothesis: n/a (an owner lane, not diagnostic)
+- Falsification test: n/a
+- Verification: scripts/check_area_owners.py --digest prints nothing for area ledger; each registry change has a dated line here naming the user's yes
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
