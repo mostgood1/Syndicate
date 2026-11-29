@@ -914,6 +914,7 @@ death, never life — do not invert it.
 - CHILD 2026-11-29: lane live-player-exit-gate (opened 2026-11-15, session 86352bc9) filed under this area by the owner assignment.
 - CHILD 2026-11-29: lane cell-calibration-847d-fixes (opened 2026-11-27, session 77184c63) filed under this area by the owner assignment.
 - CHILD 2026-11-29: lane layer2-live-rail (opened 2026-11-29, session f5ac7c0d, started by this session for the live half of the rail) filed under this area; its session is on the FINISH THEN HAND OFF list, so its work comes back to this lane when it hands off.
+- CHILD 2026-11-29: lane live-state-freshness-guard opened in this area by session 9b13eac5-0109-468b-bde4-e00bd70a83fd (scripts/lane_open.py --area live-rail).
 
 ### engine-live-prior — CLOSED 2026-11-29 (GOAL NOT MET 2026-11-18, user decision owed; state-instant fix on main 85af16b35 (shadow); owed item moved to todo #876) — opened 2026-11-15 — session e32fef1a-01e8-4afe-a284-01acd3728545
 - **CLOSED 2026-11-29 by the lane triage 2026-11-29 (user "proceed", 2:21 PM CST, thread "Triage the 77 open lanes"; evidence in the triage doc https://claude.ai/artifact/36bdjZkdQ6jUxTPkvV6KY8):** GOAL NOT MET 2026-11-18, user decision owed; state-instant fix on main 85af16b35 (shadow); owed item moved to todo #876. Previous header status: `OPEN`.
@@ -3067,6 +3068,15 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - 12-07 2:00 PM CST ask, 12-08 2:15 AM CST batch: window-1208-batch (one claimed ff + one drained down/up).
   - READING `[2026-11-29 ~5:30 PM CST, read-only, user "proceed"]` -> todo #878. live-odds-worker's 60 s ALL_PROCESS_MEMORY samples 11-25..11-29 (role tree vs the declared 3,072 MB): tree p50 2,229-2,835 MB a day, p90 2,848-3,542, max 5,340; share of samples over 2,772 MB (the 300 MB lens floor) 13-18% on 11-25..11-27, 54% 11-28, 48% 11-29. Main process p50 ~1.65-1.75 GB in the 06-11Z quiet hours, ~2.3 GB on slate evenings, and it falls back each morning: a slate-driven daily cycle, not a leak. Low-headroom lens skips per day (soccer / MLB / WNBA): 49/32/48 on 11-25 rising to 581/528/570 on 11-28 and 446/403/437 on 11-29. MLB and WNBA are offseason, so their skips cost nothing today; the odds-refresh headroom gate printed 0 checks (it runs only beside an MLB sim). Money impact today: none (soccer is paper-only; #873 fixes its lens tonight). Recommendation: do NOT raise the declared cap now; before the 2027 MLB opener, move every live-odds-worker gate to #873's host-reserve basis.
   - OPEN QUESTION (fleet-ops): live-odds-worker's declared SYNDICATE_LOCAL_MEMORY_LIMIT_MB is the Render-era 3,072 MB and nothing enforces it; the tree runs over it most afternoons, and every live-lens memory gate (MLB, WNBA, soccer) skips ticks on it. Spot reading 2026-11-29 ~23:00Z: main process RSS 2,651 MB + odds/soccer children ~0.9 GB, host MemAvailable 3,490 MB of 15,746. #873 fixes soccer only. Next step: measure skip share by sport against host headroom, then propose a fleet-sized budget (env only; a betting change if it lets MLB/WNBA live ticks run).
+
+### live-state-freshness-guard — OPEN — opened 2026-11-29 — session 9b13eac5-0109-468b-bde4-e00bd70a83fd
+- Area: live-rail
+- Goal: User 11-29 5:24 PM CST: 'we have to find a way to solve the staleness issue across all areas - the NCAAB endgame problem, and the NBA problem. These are risks and need immediate solves vs waiting'. One cross-sport guard: the rail's green box (MODEL != LINE) and live number are held when the model state is stale against the line.
+- Files: syndicate/features/shared/live_endgame_freshness.py, syndicate/features/shared/live_gameline_join.py, syndicate/features/shared/live_rail_rows.py, syndicate/templates/intelligence.html, tests/test_live_state_freshness_guard.py
+- Hypothesis: Measured 23:27Z 11-29 before building: 4 of 6 green-eligible rail rows were rows the join had NOT priced (the flag reads live_model_probability, which the live_display block keeps on stale-refused rows); NBA lane states 382-572 s old (NBA_LIVE_RESIM_TICK elapsed 236-244 s with 7 games, live-odds-worker main at 100% CPU); #836 endgame gate in shadow. Guard: stamp a stale-state hold on every live row the join refuses for a staleness reason or that #836's rule (extended to ncaab/wncaab/nfl) would refuse; page drops the green box for that game and requires age-now <= 120 s.
+- Falsification test: If, on a replay of the fleet's current overlay, off and on produce the same flags, the guard is inert.
+- Verification: off byte-identical; on: no green box on a row carrying a hold; served page reading after load.
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
