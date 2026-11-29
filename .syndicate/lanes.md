@@ -2695,6 +2695,14 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Verification: (1) findings file: per-stage cost Fri vs Sat with row/game denominators from fleet log lines, and an offline profile (cProfile, nice 19, writers stubbed at source, no store address) of the scaling stage on a fleet-copied Saturday-sized input naming file:line; (2) a default-off switch on main with an off != on test and a parity test (same output off vs on); (3) a pre-registered prediction for the first Saturday after a load; (4) the load put to the user for a betting-change window.
 - Blocked by: none
 
+### live-gameline-post-ceiling-grade — OPEN — opened 2026-11-29 — session 7598163d-3c68-43bb-9f63-dbe8bf526d1d
+- Goal: Todo #780's owed post-ceiling grade: NCAAB, WNCAAB, NBA and NCAAF live full-game h2h/totals/spreads rows the fleet priced after 2026-11-11 18:11:24Z, graded against ESPN finals (claimed vs realised edge with game-clustered SEs, Brier model minus market, one bet per game at |edge| >= 10 pp vs 0.524), coverage printed first, written to a findings file with a #780 bullet; read-only, nothing loaded
+- Files: scripts/live_gameline_age_grade.py (the --priced-after filter, coverage print and one-bet line only), scripts/live_totals_grade.py (the --priced-after filter only; PREREG_780 paths untouched), tests/test_live_gameline_priced_after.py (NEW), .syndicate/findings_2026-11-29_live_gameline_post_ceiling_grade.md (NEW), docs/ai_context/todo.md (the post-ceiling Brier re-grade bullet appended to #780 only)
+- Hypothesis: With the 120 s ceiling (and the 11-13 totals/spreads k scales) in force, the priced rows' claimed edge still exceeds realised and the model's Brier still loses to the market's in NCAAB / NBA / NCAAF
+- Falsification test: On post-ceiling priced rows, realised edge's 95% interval covers the claimed edge and Brier model - market is <= 0 in a sport-market with >= 30 games
+- Verification: Both scripts run on the fleet at nice 19 with --priced-after 2026-11-11T18:11:24Z; per sport/market coverage (dates, games, priced rows) printed; tests show off == old behaviour and on drops earlier rows; findings + todo #780 bullet + deploys READING on main
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
