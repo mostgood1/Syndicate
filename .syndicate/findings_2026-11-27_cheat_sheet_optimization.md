@@ -552,3 +552,80 @@ User 2026-11-28 "Yes, run it" to "Run the best-price-book study?". Hypotheses H1
    is proposed now.
 
 Not proposed: any market, side, sport, price-band or book exclusion.
+
+## 11. The Sim vs the line forward verdict -- H1, H2 and H3 FAIL, so the decision rule proposes v6: Sim vs the line stops featuring as a bet section; the sim's number stopped carrying information around 11-13 (H4)
+
+User 2026-11-29 "Yes, run it" to "Run the Sim vs the line verdict?". Hypotheses H1-H5 and the decision rule were pushed
+(`98c8d946f`) BEFORE the run. Read-only, nice 19, fleet checkout `ad43edc61`, 18:23-18:25Z 11-29 (12:23-12:25 PM CST;
+1 min 27 s, 63 MB). Kit, durable: `C:\SyndicateProd\research\cheat_sheet_sim_edge_2026-11-29\` (`sim_edge_verdict.py`, `run_sim_edge.sh`, `sim_edge_out.txt`,
+`sim_edge_members.jsonl`).
+
+**Why.**
+- Since its 11-13 launch, Sim vs the line held 1,073 of the 2,635 featured bets (41%) and -58.6 of the -123.0 units
+  (scorecard 05:03Z 11-29).
+- Its launch case was NBA +8.0% on 1,251 bets, measured on the window that chose the rule (10-15..11-12).
+
+**Method.**
+- Members: the live featured `sim_edge` bets, official days 11-13..11-28, via `cheat_sheet_scorecard.day_bets` (each
+  sheet's own stamp, posted items pinned). Sheets: 55 under v3, 15 under v4, 5 under v5.
+- Population: every graded, two-sided, featurable primary row of the same sheets (4,692 forward; 8,655 in the fit window).
+- excess = y - the fair the sheet showed (pts). lift = a member's excess minus the mean excess of the non-members in its
+  stratum (sport, market, side, price band; 10+ controls; 860 of 1,101 members matched).
+- Intervals: bootstrap over games, 2,000 draws.
+- **Parity guard: PASS.** The members equal `record.json`'s since-launch tally in every sport (NBA 365 179-186 -31.30u,
+  NCAAF 233 120-113 -16.78u, NFL 182 91-91 -12.39u, NHL 321 192-129 +5.08u).
+- The launch measurement reproduces exactly in all six sports (NBA 1,251 +8.03% [+2.19, +14.13]).
+
+**Verdicts (forward 11-13..11-28):**
+
+| | result | verdict |
+|---|---|---|
+| H1 the launch claim | NBA ROI **-8.58% [-19.75, +1.98]** (365 bets); its upper bound is below +8.0% | **FAIL** |
+| H2 beats its price | pooled excess **-2.07 [-5.57, +1.25]** (1,101 bets); ROI -5.03% [-11.50, +1.07] | **FAIL** |
+| H3 adds over matched rows | pooled lift **+0.25 [-3.96, +4.16]** (860 matched); vs controls with a sim number +0.98 [-3.09, +5.30] | **FAIL** |
+| H4 engine read, dose-response | slope of excess on the sim's edge, per 10% of edge: fit **+1.26 [+0.71, +1.82]** (7,196 rows), forward **+0.20 [-0.51, +0.98]** (4,506 rows) | **FAIL forward** (it held in the fit window) |
+| H5 reading: Value's sim requirement | Value-verdict rows, backed minus short: fit +4.25 [-3.06, +11.22], forward **-1.96 [-10.44, +6.17]** | no forward support either way |
+
+Per sport, forward (readings; no sport exclusions):
+
+| sport | bets | ROI | excess | lift |
+|---|---|---|---|---|
+| NBA | 365 | -8.58% [-19.75, +1.98] | -4.80 [-10.67, +0.79] | -3.89 [-9.70, +2.27] |
+| NCAAF | 233 | -7.20% [-21.15, +7.87] | -1.46 [-8.82, +6.79] | +1.35 [-6.57, +10.03] |
+| NFL | 182 | -6.81% [-25.86, +8.85] | -2.08 [-11.72, +6.06] | +8.26 [-2.99, +19.31] |
+| NHL | 321 | +1.58% [-8.42, +12.02] | +0.58 [-5.18, +6.49] | -0.32 [-8.59, +7.86] |
+
+**What the numbers say.**
+- **In the fit window the sim carried real information,** and the section was not only in-sample luck. Over every row,
+  excess rose with the sim's edge (+1.26 per 10%, beyond noise; NBA +2.06, NCAAF +1.38). The rule-3 replay beat matched
+  rows by +4.16 [+1.53, +7.00].
+- **From 11-13 that information is gone, in every sport.** The forward slope is +0.20 [-0.51, +0.98] (NBA +0.21, NCAAF
+  -0.40, NFL +0.64, NHL +0.61). Members do no better than matched rows at the same price.
+- **POST-HOC (not pre-registered, added after H1-H5 were read):**
+  - The slope by period: 10-15..10-28 +1.26 [+0.50, +2.04], 10-29..11-12 +1.23 [+0.36, +2.05], then 11-13..11-20
+    -0.36 [-1.59, +0.79] and 11-21..11-28 +0.67 [-0.30, +1.77]. NBA: +1.85 and +2.22, then -0.20 and +0.66. It was steady
+    for four weeks and near zero for the next two. With bins one to two weeks wide, this cannot tell a step from a fade.
+  - It is NOT the NBA name join's new players. Players who already had a sim number in the fit window are 95% of the
+    forward NBA rows (2,213 of 2,338), and they lost the slope too (+0.30 [-1.21, +1.89]).
+  - The cheat sheet did not change how it reads the sim: rules v2 (`9cd7a15d2`, 11-13) only reads a row's `projected`.
+    Whatever changed is upstream: the sims, what fills `projected`, or the market pricing the same information.
+- **The retirement's effect is modest.** 420 of the 1,101 forward members sat in no other section; they went -5.68%
+  [-15.32, +4.45]. All featured picks, forward: -4.42% [-8.23, -0.57] on 2,747 bets (-121.5 u). Without the sim-only
+  bets: -4.20% [-8.36, -0.08] on 2,327 (-97.6 u). It removes about a fifth of the units lost. It does not make the sheet
+  win.
+
+**Proposals (a person decides):**
+1. **v6 (the pre-registered decision rule): Sim vs the line stops featuring as a bet section, in every sport.** Each row
+   keeps the sim's number and its "Our sim" line (label, never hide). The header keeps its record: pre-launch and since
+   launch. Display only, not a betting change. Built only on the user's yes.
+2. **Value's "needs the sim" (v2) is NOT proposed for change.** H5 was pre-registered as a reading. Forward, the rows the
+   requirement removes did about as well (excess +0.75 vs -1.21), within noise. Without the requirement, v1 Value trailed
+   the price (-4.0 [-7.3, -0.7]).
+3. **For the engine owners (a lead, not this lane):** the sim's number predicted props beyond the price through 11-12
+   (beyond noise pooled and in both halves of 10-15..11-12; NBA and NCAAF beyond noise on their own, NFL and NHL not),
+   and has not since 11-13, on the same players. Owed upstream:
+   diff what fills a row's `projected` (NBA, NCAAF) before and after 11-12, against the engine changes loaded then. This
+   sits beside todo #868 (closed GOAL NOT MET), whose "the sim's gap to the line is mostly noise" holds for the forward
+   window only.
+
+Not proposed: any market, side, sport, price-band or book exclusion.
