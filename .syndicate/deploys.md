@@ -64633,3 +64633,32 @@ cal816\wncaab_fb_watch.py`, every 180 s). The first WNCAAB full-game totals row 
   - The board's carryover kept building 11-28 (`LAYER2_CARRYOVER` 06:06-07:16Z, `chips_live_now` 5 to 2).
 - **So the carried card shows rows only once something builds the prior date's live lines after the roll.** #869 (12-08 item O, `SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS=ncaab`) does that for NCAAB only. Tonight's carried games were NCAAF (SS @ HAW) and MLS (DAL @ POR).
 - **verify (still owed):** the first night an NCAAB game is carried after item O loads. Readers: `C:\tmp\railmon\carry_1128.sh`, `carry_1128b.sh`.
+
+## 2026-11-29 08:23:28Z (2:23 AM CST) -- DEPLOY (drained full down/up, one web env key, no ff): todo #857's web recycle limit `WEB__SYNDICATE_WEB_WORKER_ANON_LIMIT_MB=1500` (lane `web-anon-limit-load-1129`) -- **LOADED; load check MET**
+- betting change: no (one web-scoped memory-recycle limit; no bet is placed, sized, held or exited differently)
+- **User decisions (verbatim):** "Load it now" (session 9ef6a9cf, ~1:35 PM CST 11-28; that attempt aborted, entry `2026-11-28 19:54:29Z`), then "Retry at 2 AM" (same session, 6:31 PM CST 11-28, 00:31:50Z 11-29), answering "Retry #857's load tonight around 2 AM CST, or leave it for 12-08?". Standing decision behind both: "Yes, after #853" (2026-11-20, session f182fa28) and "Next scheduled restart" (2026-11-25, session d58574cb). Run unattended by the one-time scheduled task `anon-limit-load-retry-1129` (session 6bdc841f).
+- commit: `ad43edc61` (no ff; ride-along verdict CHECK -> covered: the 3 CODE commits after `3f50a330d` -- `ad43edc61` cheat-sheet headers, `561f34aad` #869 default off, `8d83b3157` surface check -- are all classed betting change no in entries `2026-11-29 00:45:53Z` and `2026-11-29 01:13:05Z`; #869's `SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS` read absent (count 0) in local_production.env, every fleet_env file and the role spec). Every role had loaded `e37a9697f` at its last `up`; this `up` moves all three to `ad43edc61`.
+- **Gates:**
+  - Mutex `STARTED` 08:03:41Z. Kit sha16 all 16 matched. `kit_env_857.sh check` before: `lines_any_anonlimit_key=0`, ABSENT on all three roles. Claims all free at start.
+  - Quiet check (live-odds-worker preflight, read-only): HOLD 5-7 jobs in rounds 1-13 (08:07:27Z..08:19:59Z), CLEAR in rounds 14 and 15 -> **QUIET round 15 at 08:22:10Z** (2:22 AM CST), 15 min after the start.
+  - Ride-along re-read 08:22:21Z: HEAD unchanged. Claims on web / refresh-worker / live-odds-worker, holder `web-anon-limit-load-1129`, target `ad43edc61`: ACQUIRED, rc 0 each (~08:22:2xZ).
+  - Joint CLEAR poll (`--target fleet --reinject-env --betting-change no`; web expect `WEB_WORKER_ANON_LIMIT_MB` ABSENT -> 1500, refresh-worker `refresh_worker_pid` 2366959 -> new, live-odds-worker waived): round 1 08:22:49Z web 0 / rw 1 / low 1 (one job each); **JOINT_CLEAR round 2 at 08:23:14Z**.
+  - Receipts: `C:\tmp\ncc_9ef6\w857now\r1129\` (`quiet.log`, `q_low_r*.txt`, `joint_poll.log`, `pf_*_r*.txt`, `drain.out`).
+- **Timeline (UTC):**
+  - 08:22:29Z env apply (`kit_env_857.sh apply`): `appended`, `lines_anonlimit857_on=1`, `lines_any_anonlimit_key=1`, role_env web 1500, refresh-worker and live-odds-worker ABSENT. Backup `/home/amyn/syndicate-prod/local_production.env.bak-anonlimit857-20261129T082229.853364339Z-2723959`.
+  - 08:22:35Z snapshot `/home/amyn/syndicate-prod/run/env_before_857_1129.json` (hashes only; web pid 413, refresh-worker 2366959, live-odds-worker 2648363).
+  - ~08:22:40Z drain (`kit_drain.sh ... drain web-anon-limit-load-1129 1500`): refresh-worker acked, idle, CLEAR.
+  - **08:23:28Z down_at** (`kit_ff_down.sh`: `no_ff_needed`, `watchdog_no_autostart set`, `down_rc=0` at 08:23:35Z).
+  - 08:23:42Z `Start-ScheduledTask SyndicateLocalProduction` (rc 0).
+  - 08:23:47Z healthz 200; refresh-worker BOOTED 08:23:48Z; watchdog marker removed; undrain `DRAIN_CLEARED owner=web-anon-limit-load-1129` right after.
+  - 08:26:00Z board resumed: `LAYER2_TODAY_CADENCE today=2026-11-29 ran=yes elapsed_s=128.6`, held_since_from=0. Leftover drain-wait: 0.
+  - Claims released ~08:27Z, rc 0 each; all three read `free`.
+- verify (READINGS, `after_up_1129.sh` at ~08:24Z):
+  - status: web pid 2724428, refresh-worker 2724497, live-odds-worker 2724498, all up, restarts 0, code `ad43edc6`.
+  - **`ARMED_since_from=2`, anon_limit_mb 1483.3-1499.2, `ARMED_all_in_1425_1500_with_margins_150_600= True (2 of 2)`** -- MET.
+  - **gunicorn master pid 2724428 env `SYNDICATE_WEB_WORKER_ANON_LIMIT_MB=1500`** (workers 2724440 / 2724442 too); refresh-worker and live-odds-worker ABSENT -- MET.
+  - env compare `compare_rc=0`, `COMPARE: OK`: web added only `SYNDICATE_WEB_WORKER_ANON_LIMIT_MB`; all three changed only SYNDICATE_GIT_COMMIT / SYNDICATE_INSTANCE_ID / WSL_INTEROP; removed none.
+  - Tracebacks since the down: web 0, refresh-worker 0, live-odds-worker 0. memory_recycles 0, max_requests restarts 0, worker timeouts 0 (at ~08:24Z).
+  - money: `money: LIVE -- real orders can be placed` in the supervisor log after the down.
+- owed: P1-P9 on the first evening, 2026-11-29 5-11 PM CST (findings_2026-11-20_web_recycle_anon_limit.md; readers in C:\tmp\w857\README.md; run the extract by the morning of 11-30, because live-odds-worker.log rotates about daily); any OOM kill of a fleet process = roll back at the next drained down/up
+- Rollback: `kit_env_857.sh restore <backup above>`, then a drained full down/up (a role restart reuses the old env). 12-08 batch item M now reads `lines_any_anonlimit_key=1` at its baseline and drops.
