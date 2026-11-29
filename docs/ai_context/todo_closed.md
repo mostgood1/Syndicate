@@ -17,6 +17,32 @@ work takes the next free number (see the counter at the top of `todo.md`).
 ---
 
 
+### `#868` — **CLOSED 2026-11-28 (GOAL NOT MET): THE PROP PROJECTIONS DO NOT FOLLOW RECENT FORM TOO FAR. THEIR GAP TO THE LINE IS 50-90% NOISE. Section 8's L10-at-line slope (cheat-sheet findings 2026-11-27) is the line-ranked artefact: holding the projection and the line fixed, recent form predicts the actual POSITIVELY in NBA, NFL and NCAAF, and the actual lands 0.5-0.8 of the way back to the line. NO form-shrink built. The line anchor the user then asked for ("Build the anchor") was built and FAILED its pre-registered bar in all three sports: not on main, kept at `refs/keep/prop-line-anchor-868`** `[2026-11-28, lane sim-form-regression, session 9abb92a5, started by session local_fe0cefa8 (lane cheat-sheet-optimization, todo #862 proposal 1); findings `.syndicate/findings_2026-11-28_sim_form_regression.md`]`
+- **CLOSED 6:35 PM CST 11-28, GOAL NOT MET**, on the user's "Close the lane" (session 9abb92a5, answering "Close the sim-form-regression lane as is, or override the bar for NBA?"). Lane `sim-form-regression` CLOSED. Nothing landed on main and nothing loaded; no override of the bar. The code stays at `refs/keep/prop-line-anchor-868` (`a503d67d5`). The lesson is in `learnings.md` (2026-11-28, a line anchor flattens only line-ranked tables). The open leads went to `.syndicate/leads.md` (2026-11-28, sim-form-regression): the NFL pregame game-context multiplier may be inert; the inputs the line has that the engines lack; Sim vs the line compares a mean with a median-like line. #862 already carries the falsification of section 8's engine reading.
+- **Status 2026-11-28 2:00 PM CST: THE ANCHOR FAILED ITS BAR; nothing landed.** The user typed "Build the anchor" (session 9abb92a5, before 1:42 PM CST).
+  - Built: `prop_line_anchor.apply`, which pulls the pregame prop MEAN (`projection.projected`) toward the group's main line by a per-sport LAD g. It is called from `board_enrichment.attach_projections`, behind `SYNDICATE_PROP_LINE_ANCHOR` (absent = off). 15 tests pass, plus the fitter `scripts/fit_prop_line_anchor.py`. Kept at `refs/keep/prop-line-anchor-868` (`a503d67d5`); NOT on main.
+  - Fit g: NBA 0.49, NFL 0.90 (ceiling), NCAAF 0.51. Holdout against the bar pre-registered in `985aee384`:
+    - bar 1 holds: section 8's 0.7-1.0 bucket goes -20.8% -> -3.4% (by construction, a line-ranked table);
+    - bar 2 fails in NFL and NCAAF: 0.440 / 0.404 of actuals above, against the line's own 0.446 / 0.407;
+    - bar 3 fails: the x_f-ranked table worsens, pooled +19.9 pts [+6.1, +24.8] and NBA alone +3.5 [+0.6, +5.7];
+    - bar 4 fails in NFL: it keeps 16% of the sim-backed set.
+  - ROI is unchanged within noise (pooled -6.2% -> -5.8%).
+  - For lane cheat-sheet-optimization: the football Sim-vs-the-line holdout splits by side (NCAAF overs -25.2% on 232, unders +11.0% on 172). `sim_edge` compares a MEAN with a median-like line. The structural question is theirs. No side is proposed for exclusion.
+  - An override of the bar is the user's call (findings, last section).
+- **Status 2026-11-28 11:00 CST:** pre-registered H-A FALSIFIED in all three sports, both windows; H-B holds.
+  - The fleet cheat sheets 10-15..11-27: 13,010 rows. Fit 10-15..11-12, holdout 11-13..11-27.
+  - b_l = NBA 0.54 / 0.59, NFL 0.80 / 0.75, NCAAF 0.50 / 0.76, NHL 0.30 / 0.31 (fit / holdout).
+  - Per market, b_l ≈ 1 for NBA points, P+R and rebounds and for NFL receiving and rushing yards: no information beyond the line.
+- **Decision (ANSWERED 11-28, "Build the anchor"; built, FAILED, see the 2:00 PM status):** whether to build a per-sport trust weight toward the line, default-off and window-gated.
+  - Measured on the mean: it flattens section 8's holdout table (0.7-1.0 bucket -20.8% to -3.1%) and improves Brier beyond noise (NBA -0.0071, NFL -0.0259, NCAAF -0.0114).
+  - Against it: still worse than the market, no ROI gain on the sim-backed side, and the naive mean pull biases football's mean +9-10% low (lines sit near the median).
+  - So it would go on the probability or a median.
+- **Engine owners (the real lever is the inputs the line has):**
+  - NBA minutes and teammate availability (`basketball-scenario-calibration`, `nba-lineup-pools`).
+  - NFL: no target or snap-share step. The pregame game-context multiplier may be inert (an inference from code, unverified; a population check is owed).
+  - NCAAF: receptions stand in for targets.
+- **For lane cheat-sheet-optimization:** #862's status line and section 8's engine read ("follows recent form further than outcomes do") are overturned by this test. That lane owns that text.
+
 ### `#860` — **CLOSED 2026-11-28 (GOAL MET): EVERY ST. LOUIS BLUES GAME MISSES ITS NHL LIVE LANE: the lens names the club "St. Louis Blues", the odds rows say "St Louis Blues", and `live_gameline_join._norm_team` keeps the period, so a Blues game's moneyline and puck-line rows never carry a live model (fleet 11-21 6:43 PM CST: every other live NHL game all, New Jersey @ St. Louis 0 of 1; 11-22's Edmonton @ St. Louis the same). Fix ON MAIN `cb98b201a`, DEFAULT OFF: NHL opts into the existing team-alias fallback behind `SYNDICATE_LIVE_GAMELINE_NHL_TEAM_ALIASES` (absent = OFF); switching it on is a BETTING CHANGE, the user's call, queued for the 11-24 window** `[2026-11-22, lane nhl-live-join-stl-alias, session d58574cb (rail monitor); user "Yes, build it" 11-21 ~8 PM CST; findings `.syndicate/findings_2026-11-21_layer2_rail_monitor.md` flag 4]`
 - **LOADED 2026-11-24 08:30:37Z (2:30 AM CST) in the 11-24 window batch** (deploys.md 2026-11-24 08:30:10Z (the 11-24 window batch DEPLOY entry); register BC-069): SYNDICATE_LIVE_GAMELINE_NHL_TEAM_ALIASES=on in refresh-worker and web. The reading at the first live St. Louis Blues game is owed.
 - **IN THE 11-24 WINDOW BATCH (2026-11-23 8:10 AM CST)** as CHANGE M of task `nfl-level-refit-load-1120` (2:15 AM CST 11-24; droppable). User "yes, have the rail monitor add J to the batch" (to the fleet-watcher) and "Yes, add it" (session d58574cb), ~8:05-8:07 AM CST. The load is verified when the first live St. Louis game reads N of N modelled (`kit_after_up_stl.sh`, the rail monitor). Lane `nhl-live-join-stl-alias`.

@@ -17,6 +17,9 @@ decision (below).
 bar in all three sports, so nothing landed on main** (last section). The code is kept at
 `refs/keep/prop-line-anchor-868` (`a503d67d5`).
 
+**CLOSED 2026-11-28 6:35 PM CST: the user said "Close the lane"** (answering "Close the sim-form-regression lane as is, or override the bar for NBA?"). No override: lane `sim-form-regression` closed GOAL NOT MET, todo
+#868 archived, and its open leads are in `.syndicate/leads.md`.
+
 ## What the numbers rest on
 
 - **Substrate: fleet.** The official cheat sheets on the fleet data root:
@@ -336,7 +339,7 @@ On the holdout, Sim vs the line's football picks split by side:
 So by construction it leans to overs. The structural question for that section's owner: should it compare the sim's
 own median or its P(over) with the line, instead of its mean?
 
-### If the user overrides the bar
+### If the user overrides the bar (not taken: the lane closed 2026-11-28 6:35 PM CST without an override)
 
 That is the user's call: for example, NBA only, accepting bar 3. The steps would be:
 1. one reviewed commit that adds the sport to `WEIGHTS` on the kept branch;
