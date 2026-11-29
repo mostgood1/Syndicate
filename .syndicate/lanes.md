@@ -2616,6 +2616,15 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Verification: Per-game table and the four verdicts in the findings file, with the number of games each rests on; the user decides whether to build (a betting change, default-off on main, loads only in a window).
 - Blocked by: none
 
+### web-anon-limit-load-1129 — OPEN — opened 2026-11-29 — session 6bdc841f-a9b5-499a-958d-d04460d5065a
+- Goal: Load todo #857's web recycle limit WEB__SYNDICATE_WEB_WORKER_ANON_LIMIT_MB=1500 overnight (user 'Retry at 2 AM' 2026-11-28) with one drained full down/up once live-odds-worker is quiet: every WEB_MEMORY_GUARD_ARMED after the up reads 1425-1500 MB with margins 150/600, the gunicorn master carries the key, env compare shows only this key added on web, 0 Tracebacks, money LIVE; not a betting change
+- Files: docs/ai_context/todo.md (#857 one LOADED bullet only)
+- Also writes, as additions those files invite (no claim): one deploys.md entry, one STATUS line in lane web-recycle-anon-limit
+- Hypothesis: n/a (a load)
+- Falsification test: n/a; the load check fails if any ARMED line after the up reads outside 1425-1500 or the master lacks the key
+- Verification: kit_after_up_857.sh ARMED band + master env 1500; fleet_role_env_reading.py compare rc 0; healthz 200; 0 Tracebacks; deploys.md entry with the readings
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
