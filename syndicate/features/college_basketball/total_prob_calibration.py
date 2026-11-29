@@ -70,9 +70,25 @@ ENV_SWITCH = "SYNDICATE_COLLEGE_TOTAL_CALIBRATION"
 # and fits the spread `c` alone (False). A code default, not an env key: the fleet builds env once at `up`, and the
 # refit runs in the refresh-worker, so one claimed restart plus a rewritten fit file is what changes it.
 FIT_LEVEL = True
+# #816 SPREAD ONLY, BY LEAGUE (2026-11-29, user "procceed with your recos", after the 11-24 7-day grade's T3 recommended
+# the flip for NCAAB: served - spread only +0.00484, CI [+0.00230, +0.00737], 284 games). A comma list of leagues whose
+# daily refit fixes a = 0 and fits c alone. ABSENT = NONE = today's FIT_LEVEL for every league. Read by `refresh` at
+# fit time (the refresh-worker's daily refit), so a load is the env line, a drained down/up, and the next refit's file;
+# the file of the day before keeps serving until that refit writes. Loading it is a BETTING change (a window).
+SPREAD_ONLY_ENV = "SYNDICATE_COLLEGE_TOTAL_SPREAD_ONLY_LEAGUES"
 LEVEL_FITTED = "fitted"
 LEVEL_ZERO = "zero"
 _FILE_RE = re.compile(r"total_prob_calibration_(\d{4})_asof_(\d{8})\.json$")
+
+
+def spread_only_leagues(env: Optional[Mapping[str, str]] = None) -> frozenset[str]:
+    raw = str((env if env is not None else os.environ).get(SPREAD_ONLY_ENV) or "")
+    return frozenset(x.strip().lower() for x in raw.split(",") if x.strip().lower() in LEAGUES)
+
+
+def fit_level_for(league: str, env: Optional[Mapping[str, str]] = None) -> bool:
+    """Whether `league`'s refit fits the level: FIT_LEVEL unless the league is listed in SPREAD_ONLY_ENV."""
+    return False if str(league).lower() in spread_only_leagues(env) else FIT_LEVEL
 
 
 def enabled(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -341,12 +357,14 @@ def calibration_path(league: str, season: int, as_of: dt.date) -> Path:
 
 
 def refresh(league: str, *, today: dt.date, window_days: int = WINDOW_DAYS, floor: dt.date = FIT_FLOOR,
-            write: bool = True, level: Optional[bool] = None) -> dict[str, Any]:
+            write: bool = True, level: Optional[bool] = None,
+            env: Optional[Mapping[str, str]] = None) -> dict[str, Any]:
     """Fit both phases on this season's games dated max(floor, today - window_days) .. today - 1; write the file
-    every game dated after that reads. `level` None = FIT_LEVEL (the served default); False fits the spread alone."""
+    every game dated after that reads. `level` None = `fit_level_for(league)` (FIT_LEVEL unless the league is listed
+    in SPREAD_ONLY_ENV); False fits the spread alone."""
     from syndicate.features.ncaab import live_team_model as tm
 
-    level = FIT_LEVEL if level is None else bool(level)
+    level = fit_level_for(league, env) if level is None else bool(level)
     as_of = today - dt.timedelta(days=1)
     season = tm.espn_season_for(today)
     first = max(floor, as_of - dt.timedelta(days=window_days - 1))
