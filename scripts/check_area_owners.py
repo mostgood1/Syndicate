@@ -62,7 +62,8 @@ QUIET_DAYS = 7
 EM = chr(0x2014)
 HEADER_RE = re.compile(r"^###\s")
 LANE_HDR_RE = re.compile(r"^###\s+(\S+)\s+(?:" + EM + r"|-)\s*(.*)$")
-STATUS_OPEN_RE = re.compile(r"\b(OPEN|BLOCKED)\b")
+# The FIRST word of the status decides: "CLOSED 2026-11-29 (BLOCKED since ...)" is closed.
+STATUS_OPEN_RE = re.compile(r"^\s*\**(OPEN|BLOCKED)\b")
 SESSION_RE = re.compile(r"\bsession\s+(\S+)")
 AREA_RE = re.compile(r"^\s*-\s*\*{0,2}Area\*{0,2}\s*:\s*`?([a-z0-9][a-z0-9-]*)`?", re.I)
 CROSS_RE = re.compile(r"^\s*-\s*\*{0,2}Cross-area\*{0,2}\s*:\s*(.+)$", re.I)
@@ -136,7 +137,7 @@ def parse_lanes(text: str) -> dict[str, dict]:
                 continue
             slug, rest = m.group(1), m.group(2)
             status = rest.split(EM)[0] if EM in rest else rest
-            if not STATUS_OPEN_RE.search(status):
+            if not STATUS_OPEN_RE.match(status):
                 continue
             sm = SESSION_RE.search(rest)
             cur = lanes.setdefault(slug, {
@@ -153,7 +154,8 @@ def parse_lanes(text: str) -> dict[str, dict]:
         cm = CROSS_RE.match(line)
         if cm:
             cur["cross"].update(SLUG_RE.findall(cm.group(1).lower()))
-        cur["dates"] += DATE_RE.findall(line)
+        if not (am or cm):   # the Area/Cross-area lines' own dates are not activity
+            cur["dates"] += DATE_RE.findall(line)
     return lanes
 
 

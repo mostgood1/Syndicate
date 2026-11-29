@@ -69,6 +69,12 @@ def test_owner_missing_or_archived_is_no_owner():
     assert codes(OWNERS, text) == ["NO_OWNER"]
 
 
+def test_closed_header_mentioning_blocked_is_not_open():
+    text = lanes(lane("nhl-owner"), lane("soccer-owner"),
+                 lane("old", status="CLOSED 2026-11-29 (BLOCKED since 2026-10-22)"))
+    assert codes(OWNERS, text) == []
+
+
 def test_lane_without_area_and_with_unknown_area():
     text = lanes(lane("nhl-owner"), lane("soccer-owner"),
                  lane("orphan"), lane("typo", area="hockey"))
@@ -214,3 +220,9 @@ def test_lane_open_caretaker_area_names_the_caretaker(tmp_path):
     r = _lane_open(tmp_path, "--slug", "mlb-fix", "--area", "mlb", "--goal", "g",
                    "--files", "syndicate/features/mlb/x.py", "--date", "2026-11-30", "--dry-run")
     assert r.returncode == 0 and "caretaker area 'nhl'" in r.stdout
+
+
+def test_area_line_date_does_not_count_as_owner_activity():
+    old = lane("nhl-owner", date="2026-11-10").replace(
+        "- Goal:", "- Area: nhl (user decision 2026-11-29)\n- Cross-area: soccer (2026-11-29)\n- Goal:", 1)
+    assert codes(OWNERS, lanes(old, lane("soccer-owner"))) == ["OWNER_QUIET"]
