@@ -1,0 +1,50 @@
+# Syndicate — Area owners
+
+> **One area, one owner lane.** Every OPEN lane in `lanes.md` carries an
+> `- Area: <slug>` line naming one row below. Decided by the user 2026-11-29
+> ("Yes, as drawn" on the project thread "Assign one owner per sport, endpoint
+> and feature"); plan: https://claude.ai/artifact/7UvQc69ctVegHJfFjrHKYW
+>
+> - The owner is a **LANE**, not a session. A session drives it and can be
+>   archived; the lane stays OPEN and the next session adopts it with a dated
+>   `adopted by <session>` line. (Why: the coordinator role died on 2026-08-18
+>   because ownership sat on one session.)
+> - Every other OPEN lane is a **child** of one area: it keeps its own files,
+>   hypothesis and readings, and its area's owner block carries one pointer line
+>   to it (`scripts/lane_open.py --area` writes that line). At most 4 open
+>   children per area; one session drives at most 2 owner lanes.
+> - Work outside your area goes to its owner as a lead
+>   (`/lead area:<slug> ...`). A lane that edits another area's files carries
+>   `- Cross-area: <slug>` and a pointer line in that owner's block.
+> - The owner sequences its area's readings and fleet events in its own block.
+>   Deploy claims and preflight are unchanged; ownership adds no deploy path.
+> - A caretaker area has no owner lane yet (`-`): the caretaker area's owner
+>   answers for it until work arrives, then opens the owner lane.
+> - A new area, a scope change or a change of owner needs the user's yes,
+>   recorded on the row's `since` with the date.
+>
+> Checked by `scripts/check_area_owners.py` at session start (WARN-ONLY until
+> the date in its `ENFORCE_FROM`, then it flags the ledger INCOHERENT).
+> Columns are parsed: keep the table shape, separate globs/routes with `;`,
+> wrap each in backticks.
+
+## Areas
+
+| area | routes | paths | owner lane | caretaker | since |
+|---|---|---|---|---|---|
+| mlb | `/mlb`; `/api/mlb` | `syndicate/features/mlb/*`; `syndicate/blueprints/mlb.py`; `syndicate/features/shared/*mlb*` | - | evaluation | 2026-11-29 |
+| basketball | `/nba`; `/api/nba`; `/wnba`; `/api/wnba` | `syndicate/features/basketball_engine/*`; `syndicate/features/nba/*`; `syndicate/features/wnba/*`; `syndicate/blueprints/nba.py`; `syndicate/blueprints/wnba.py`; `syndicate/features/shared/nba_*`; `syndicate/features/shared/wnba_*` | basketball-owner | - | 2026-11-29 |
+| college-basketball | `/ncaab`; `/api/ncaab`; `/wncaab`; `/api/wncaab` | `syndicate/features/ncaab/*`; `syndicate/features/college_basketball/*`; `syndicate/blueprints/ncaab.py`; `syndicate/blueprints/wncaab.py`; `syndicate/features/shared/ncaab_*`; `syndicate/features/shared/wncaab_*` | college-basketball-owner | - | 2026-11-29 |
+| football | `/nfl`; `/api/nfl`; `/ncaaf`; `/api/ncaaf` | `syndicate/features/football/*`; `syndicate/features/nfl/*`; `syndicate/features/ncaaf/*`; `syndicate/blueprints/nfl.py`; `syndicate/blueprints/ncaaf.py`; `syndicate/features/shared/nfl_*`; `syndicate/features/shared/ncaaf_*`; `syndicate/features/shared/football_*` | football-owner | - | 2026-11-29 |
+| nhl | `/nhl`; `/api/nhl` | `syndicate/features/nhl/*`; `syndicate/blueprints/nhl.py`; `syndicate/local_nhl_odds.py`; `syndicate/features/shared/*_nhl.py` | nhl-owner | - | 2026-11-29 |
+| soccer | `/soccer`; `/api/soccer` | `syndicate/features/soccer/*`; `syndicate/blueprints/soccer.py`; `syndicate/features/shared/soccer_*` | soccer-owner | - | 2026-11-29 |
+| board | `/api/board` | `pipeline/board_build_process.py`; `pipeline/intelligence_state.py`; `pipeline/layer2_shortlist.py`; `syndicate/features/shared/layer2_*`; `syndicate/features/shared/game_chip_*`; `syndicate/features/shared/response_*`; `syndicate/features/shared/worker_recycle.py`; `syndicate/features/shared/memory_observability.py`; `syndicate/web_worker.py` | board-memory-owner | - | 2026-11-29 |
+| live-rail | `/rail-watch` | `syndicate/blueprints/rail_watch.py`; `syndicate/features/shared/live_*`; `syndicate/features/shared/cell_calibration.py`; `syndicate/features/shared/inplay_*` | layer2-rail-monitor | - | 2026-11-29 |
+| execution | `/portfolio`; `/api/portfolio` | `pipeline/execute_portfolio.py`; `pipeline/portfolio_commit.py`; `pipeline/kalshi_*`; `pipeline/polymarket_*`; `pipeline/novig_*`; `pipeline/venue_odds_loop.py`; `syndicate/blueprints/portfolio_books.py`; `syndicate/features/shared/execution_*`; `syndicate/features/shared/kalshi_*`; `syndicate/features/shared/polymarket_*`; `syndicate/features/shared/venue_*`; `syndicate/features/shared/portfolio_*`; `syndicate/features/shared/clv_*`; `syndicate/features/portfolio_summary.py`; `syndicate/features/bankroll_manager.py` | portfolio-monitor | - | 2026-11-29 |
+| decision-engine | - | `syndicate/features/simulation_engine.py`; `syndicate/features/shared/decision_*`; `syndicate/features/shared/engine_*`; `syndicate/features/shared/syndicate_fair*`; `syndicate/features/shared/staked_probability_profile.py`; `syndicate/features/shared/probability_*` | syndicate-decision-engine | - | 2026-11-29 |
+| intelligence | `/intelligence`; `/api/intelligence`; `/syndicate`; `/api/syndicate` | `syndicate/blueprints/intelligence.py`; `syndicate/blueprints/ask_the_syndicate*`; `syndicate/features/intelligence*`; `pipeline/intelligence_entrypoint.py`; `pipeline/intelligence_pipeline.py`; `pipeline/intelligence_models.py`; `pipeline/evidence_builder.py`; `pipeline/formatter.py` | - | decision-engine | 2026-11-29 |
+| cheat-sheets | `/cheatsheets`; `/api/cheatsheets` | `syndicate/blueprints/cheat_sheets.py`; `syndicate/features/shared/cheat_sheet*`; `syndicate/features/shared/play_card*` | cheat-sheets | - | 2026-11-29 |
+| evaluation | `/model-scorecard`; `/api/model-scorecard`; `/intelligence/opportunity-board` | `syndicate/blueprints/model_scorecard.py`; `syndicate/blueprints/opportunity_board.py`; `syndicate/features/shared/model_scorecard.py`; `syndicate/features/shared/daily_optimizer.py`; `syndicate/features/shared/intelligence_evaluation.py`; `pipeline/performance_aggregator.py` | product-optimization-program | - | 2026-11-29 |
+| surfaces | `/`; `/api/home`; `/market-board` | `syndicate/blueprints/home.py`; `syndicate/blueprints/layer1_page.py`; `syndicate/blueprints/sports.py`; `syndicate/templates/*`; `syndicate/static/*` | surface-consistency-oversight | - | 2026-11-29 |
+| fleet-ops | `/api/ops`; `/ops` | `syndicate/blueprints/ops.py`; `syndicate/blueprints/ops_*`; `scripts/local_production.py`; `scripts/fleet_*`; `scripts/deploy_*`; `scripts/betting_change.py`; `scripts/refresh_odds_sources.py`; `syndicate/app.py` | fleet-ops-owner | - | 2026-11-29 |
+| ledger | - | `.syndicate/owners.md`; `.claude/hooks/*`; `scripts/lane_*`; `scripts/check_lane_*`; `scripts/check_area_owners.py`; `scripts/state_key_check.py`; `scripts/session_*` | ledger-owner | - | 2026-11-29 |

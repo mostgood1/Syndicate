@@ -311,6 +311,14 @@ contradicts `state.md`, say so before proceeding.
 
 ## Before touching code
 
+- **Find your area's owner first** `[2026-11-29, user decision: "Yes, as drawn"]`.
+  `.syndicate/owners.md` splits the app into areas (each sport, board, live rail,
+  execution, decision engine, intelligence, cheat sheets, evaluation, surfaces,
+  fleet ops, ledger), each with exactly ONE owner LANE. The owner is a lane, not a
+  session, so it survives a session being archived. If you are not your task's
+  owner, send it a lead (`/lead area:<slug> ...`) or open a child lane with
+  `lane_open.py --area <slug>`. `scripts/check_area_owners.py` reports drift at
+  session start (warn-only until 2026-12-07).
 - Claim a lane: `/lane open <slug> "<goal>"`.
 - **Work in YOUR OWN worktree** `[2026-08-18, user decision]`:
 

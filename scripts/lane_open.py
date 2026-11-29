@@ -32,9 +32,16 @@ three owned by running sessions). This inserts at the END of the `## OPEN`
 section, never at EOF.
 
 Usage:
-    py -3 scripts/lane_open.py --slug <slug> --goal "<one testable outcome>" \
+    py -3 scripts/lane_open.py --slug <slug> --area <area> --goal "<one testable outcome>" \
         --files "<explicit paths>" [--hypothesis ...] [--falsification ...] \
         [--verification ...] [--blocked-by none] [--dry-run]
+
+AREA (user decision 2026-11-29, `.syndicate/owners.md`). Every lane is filed under
+ONE area. `--area` writes the `- Area:` line, refuses an area owners.md does not
+define, prints the area's owner, and appends ONE pointer line to the owner
+lane's block so a child lane never appears without its owner seeing it. Missing
+`--area` is a warning until `check_area_owners.ENFORCE_FROM`, then a refusal.
+With no owners.md beside lanes.md (the tests' fixtures) nothing changes.
 
 It does NOT do the collision check (`lane.md` step 3) or read `learnings.md`
 (step 4). Those are judgement, not formatting, and belong to the session.
@@ -85,10 +92,11 @@ def _write(path: pathlib.Path, text: str, had_bom: bool, newline: str) -> None:
 
 def build_block(slug: str, session: str, date: str, goal: str, files: str,
                 hypothesis: str, falsification: str, verification: str,
-                blocked_by: str) -> str:
+                blocked_by: str, area: str | None = None) -> str:
     header = f"### {slug} {EM} OPEN {EM} opened {date} {EM} session {session}"
     return "\n".join([
         header,
+        *([f"- Area: {area}"] if area else []),
         f"- Goal: {goal}",
         f"- Files: {files}",
         f"- Hypothesis: {hypothesis}",
@@ -154,10 +162,36 @@ def insert_into_open_section(text: str, block: str) -> str:
     return head + block + "\n" + tail
 
 
+def _area_tools():
+    """`check_area_owners` (parser + ENFORCE_FROM), or None if it cannot load."""
+    sys.path.insert(0, str(REPO / "scripts"))
+    try:
+        import check_area_owners  # type: ignore
+        return check_area_owners
+    except Exception:  # pragma: no cover - fail open like every other guard
+        return None
+
+
+def append_owner_pointer(text: str, owner: str, line: str) -> str:
+    """Append `line` as the last line of the OPEN owner block `owner`.
+
+    Additive only: no existing line of the owner block is changed (the same
+    rule board-memory-owner set for its pointer lines, 2026-11-29).
+    """
+    m = re.search(rf"^###\s+{re.escape(owner)}\s.*$", text, re.M)
+    if not m:
+        return text
+    nxt = re.search(r"^#{2,3}\s", text[m.end():], re.M)
+    end = m.end() + (nxt.start() if nxt else len(text) - m.end())
+    body = text[:end].rstrip("\n")
+    return body + "\n" + line + "\n\n" + text[end:].lstrip("\n")
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--slug", required=True)
+    p.add_argument("--area", default="", help="area slug from .syndicate/owners.md")
     p.add_argument("--goal", required=True, help="ONE testable outcome")
     p.add_argument("--files", required=True, help="explicit paths, comma separated")
     p.add_argument("--hypothesis", default="n/a")
@@ -188,9 +222,50 @@ def main() -> int:
         return _die(f"REFUSING: a block for {a.slug!r} already exists in "
                     f"{lanes_path}. Editing an existing lane is not this tool's job.")
 
+    owners_path = lanes_path.parent / "owners.md"
+    owner_note = ""
+    pointer_owner = None
+    if owners_path.is_file():
+        cao = _area_tools()
+        if cao is not None:
+            areas = cao.parse_owners(owners_path.read_text(encoding="utf-8"))
+            if not a.area:
+                if datetime.date.fromisoformat(a.date) >= cao.ENFORCE_FROM:
+                    return _die("REFUSING: no --area. Every lane is filed under one area "
+                                f"of {owners_path} (user decision 2026-11-29). Areas: "
+                                + ", ".join(areas))
+                sys.stderr.write(f"WARNING: no --area; it becomes required on "
+                                 f"{cao.ENFORCE_FROM}. Areas: {', '.join(areas)}\n")
+            elif a.area not in areas:
+                return _die(f"REFUSING: area {a.area!r} is not in {owners_path}. "
+                            f"Areas: {', '.join(areas)}. A new area needs the user's yes.")
+            else:
+                row = areas[a.area]
+                own = row["owner"]
+                lanes_open = cao.parse_lanes(flat)
+                if own == a.slug:
+                    owner_note = f"this lane is the OWNER of area {a.area!r}"
+                elif own and own in lanes_open:
+                    pointer_owner = own
+                    owner_note = f"area {a.area!r} is owned by lane {own!r}; pointer line added there"
+                elif own:
+                    owner_note = (f"area {a.area!r} names owner lane {own!r}, which is not OPEN: "
+                                  "tell the user the area has no live owner")
+                else:
+                    owner_note = (f"area {a.area!r} has no owner lane yet; caretaker area "
+                                  f"{row['caretaker']!r} answers for it")
+    elif a.area:
+        sys.stderr.write(f"note: no {owners_path}; --area {a.area!r} written unchecked\n")
+
     block = build_block(a.slug, a.session, a.date, a.goal, a.files,
-                        a.hypothesis, a.falsification, a.verification, a.blocked_by)
+                        a.hypothesis, a.falsification, a.verification, a.blocked_by,
+                        area=a.area or None)
     new = insert_into_open_section(flat, block)
+    if pointer_owner:
+        new = append_owner_pointer(
+            new, pointer_owner,
+            f"- CHILD {a.date}: lane {a.slug} opened in this area by session {a.session} "
+            f"(scripts/lane_open.py --area {a.area}).")
 
     # Prove what we are about to write actually parses, before writing it.
     ok, why = _verify(new, a.slug)
@@ -199,6 +274,8 @@ def main() -> int:
 
     if a.dry_run:
         sys.stdout.write(block)
+        if owner_note:
+            print(f"[dry-run] {owner_note}")
         print(f"[dry-run] would insert into the '## OPEN' section of {lanes_path}")
         return 0
 
@@ -208,6 +285,8 @@ def main() -> int:
     # the same reason `lane-guard.py:158-160` refuses to print a literal one.
     print(f"opened lane {a.slug!r} in {lanes_path} "
           "(inside '## OPEN', U+2014 separators)")
+    if owner_note:
+        print(owner_note)
 
     if not a.no_marker:
         # Per-session marker ONLY. The bare `.syndicate/.current-lane` is a single

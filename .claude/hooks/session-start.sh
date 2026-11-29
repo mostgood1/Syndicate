@@ -87,7 +87,8 @@ if command -v python >/dev/null 2>&1; then
     JOBS=("census|${LANE_CAP}|scripts/lane_census.py --digest" \
           "budget|0|scripts/lane_census.py --budget-digest" \
           "primary_ff|400|scripts/primary_tree_ff.py --digest" \
-          "betting|260|scripts/betting_change.py digest")
+          "betting|260|scripts/betting_change.py digest" \
+          "owners|400|scripts/check_area_owners.py --digest")
     for c in "${COHERENCE_CHECKS[@]}"; do
       JOBS+=("${c%%:*}|-1|scripts/${c%%:*}")
     done
@@ -246,6 +247,12 @@ if [ -f .syndicate/lanes.md ]; then
   add "${CENSUS:-(census unavailable)}"
   add "Full list: py -3 scripts/lane_census.py  —  a lead is NOT a lane: /lead \"<one line>\""
   [ "${UNPARSED:-0}" -gt 0 ] && add "(${UNPARSED} lane header(s) have no parseable status and are NOT guarded)"
+  # AREA OWNERS (user decision 2026-11-29, `.syndicate/owners.md`): one owner lane per area, every
+  # lane files under one area. Find your task's area BEFORE claiming; not its owner -> `/lead
+  # area:<slug>` or a child lane via `lane_open.py --area`. One line, only when something is off.
+  [ -f .syndicate/owners.md ] && add "AREAS: .syndicate/owners.md -- one owner lane per area; open lanes with scripts/lane_open.py --area <slug>"
+  OWNERS_LINE=${JOB_OUT[owners]-}
+  [ -n "$OWNERS_LINE" ] && add "$OWNERS_LINE"
   add ""
 fi
 
@@ -648,6 +655,13 @@ if [ "$RUNNER_STATE" != off ]; then
       *) INCOHERENT="${INCOHERENT}${label} (scripts/${script%% *}), " ;;
     esac
   done
+  # check_area_owners.py runs as the `owners` job (its digest line is printed above, so it is not
+  # in COHERENCE_CHECKS, which discards stdout). It exits non-zero only once ENFORCED.
+  case "${JOB_RC[owners]-}" in
+    0|''|missing) ;;
+    timeout|error) NOT_FINISHED="${NOT_FINISHED}scripts/check_area_owners.py (${JOB_RC[owners]}), " ;;
+    *) INCOHERENT="${INCOHERENT}owners.md: areas and owner lanes (scripts/check_area_owners.py), " ;;
+  esac
   [ -n "$NOT_FINISHED" ] && NOTES="${NOTES}[coherence checks NOT FINISHED, so not verdicts: ${NOT_FINISHED%, } -- run them by hand] "
 fi
 
