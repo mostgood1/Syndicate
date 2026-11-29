@@ -172,6 +172,87 @@ general.  Then I need you to proceed with solving all the issues".
 - D3 TESTED, todo `#874`: listing `ncaaf,wncaab` beside `ncaab` in #869's switch needs no code (8 new tests through
   the real tick and writers; 20 of 20 with #869's). Soccer and NBA are left out (section 4). A betting change: its
   "queue" yes is put to the user, for lane `window-1208-batch`.
-- D1 and D4: read-only studies running (pre-registration first); results get their own sections below.
+- D1 and D4: read-only studies, pre-registered first; results in sections 6 and 7. Both say NO CHANGE.
+- User answers to two load questions (AskUserQuestion, ~2:30 PM CST): to "#873 (...) When should it load?" the user
+  chose the option "Tonight ~3 AM CST (Recommended)"; to "#874 (...) Queue it into the 12-08 window by widening item
+  O's value?" the user chose "Queue it in item O (Recommended)". Neither was carried out here: the user's ownership
+  change (~2:40 PM CST, this session on the "finish then hand off" list, "Do not run any fleet event ... No betting
+  changes") hands both to the owners (section 8).
+
+## 6. D1: is a price old by the book's clock but re-seen by our pull a real edge? NO (verdict as pre-registered)
+
+Read-only. Pre-registered 2026-11-29 19:52:39Z (1:52 PM CST), one clock-only amendment 19:57:45Z, graded once
+20:08-20:10Z. Everything: `C:\tmp\livrail\d1\` (`prereg.md`, `result.md`, `clocks.py`, `build_pop.py`, `grade.py`,
+`grade_out.json`).
+- **The clocks** (file:line in `result.md` section 2): the 120 s gate reads the grid row's `age_seconds`
+  (`live_gameline_join.py:2948`): time since the current price first appeared in our change log, stamped with
+  `book_updated_at` (OddsAPI's refresh time). The seen clock is time since our last pull that contained the price.
+  The ledger stores only the book clock, and since 18:11Z 11-11 no refused row at all, so both clocks were rebuilt at
+  each ledger record's build time from the change log and the per-pull heartbeats. Checked on 1,070 live grid rows
+  copied 11-29 (NCAAB + WNCAAB): book clock exact on every row; seen bucket right on 89% of true-B and 96% of true-C.
+- **Population:** priced full-game rows from the 600 s-ceiling era (college + NBA to 11-11 18:11Z; NHL + NFL to
+  date). 87,724 graded states over 34 dates; per sport NCAAB 10 dates, WNCAAB 9, NBA 16, NCAAF 6, NHL 18, NFL 14.
+
+| bucket | states / games | claimed | realised (hit - fair) | realised - claimed | Brier model - market | one bet / game hit |
+|---|---|---|---|---|---|---|
+| A book <= 120 s | 31,981 / 778 | +0.164 | +0.020 +- 0.010 | -0.144 +- 0.011 | +0.024 +- 0.004 | 0.495 (750) |
+| B book > 120, seen <= 120 | 12,526 / 668 | +0.182 | +0.038 +- 0.012 | -0.144 +- 0.012 | +0.021 +- 0.005 | 0.500 (610) |
+| C both > 120 | 43,217 / 722 | +0.194 | +0.101 +- 0.009 | -0.093 +- 0.009 | -0.006 +- 0.004 | 0.549 (676) |
+
+- **Verdict:** B is NOT a real edge: its claimed edge overstates the realised one by 14 pp, exactly as A's does, the
+  model's Brier still loses to the market, and one bet per game hits 0.500 against -110's 0.524. By the
+  pre-registered stale-signature rule B reads "as fake as stale" (B - A +0.018 +- 0.008, 2.35 SE); by the numbers B
+  behaves like A, not C (the 19% seen-clock misclassification alone would produce B's lift). So **a seen-clock
+  ceiling would add volume, not edge: keep the 120 s book-clock ceiling.** This answers #786's open question.
+- Not pre-registered: NCAAB B is indistinguishable from A (+0.001 +- 0.011); NBA B shows a real stale signature
+  (+0.070 +- 0.016, mostly spreads). Three small cells pass (NHL h2h 81 B games, WNCAAB spreads 38, NCAAF h2h 56), all
+  under the 100-game bar.
+- A seen-clock ceiling would newly price ~10,000 row-evaluations a day (13-31% of today's age refusals are B).
+- Limits: B and C rows come from the older untempered model; rows over 600 s were never recorded; bettability at
+  the book is not visible; 13% of NCAAB / 9% of NBA states had no ESPN final.
+- **The larger fact the grade also shows:** even fresh (A) priced rows realised +0.020 against +0.164 claimed in the
+  600 s era. The post-ceiling re-grade of the priced rows is #780's owed item, running in session "Live game-line edge
+  grading post-fix" (local_d4c2d715).
+
+## 7. D4: does the NFL live moneyline beat the in-play market inside 0.35-0.65? NO; keep UNINFORMATIVE_BAND
+
+Read-only. Pre-registered 2026-11-29 19:44Z (1:44 PM CST). Everything: `C:\tmp\livrail\d4\` (`prereg.md`,
+`result.md`). dB = candidate Brier - market Brier, game-clustered SE; positive = worse than the market.
+
+| | in band | out of band |
+|---|---|---|
+| G0 raw, replay (75 states / 51 games / 18 dates) | Brier 0.2282 vs 0.1956, dB +0.0326 +- 0.0141 | +0.0084 +- 0.0061 |
+| G0 raw, production's own ticks (202 / 25 games / 10 dates) | 0.2331 vs 0.2061, dB +0.0271 +- 0.0128 | +0.0040 +- 0.0082 (571 / 31) |
+| G1 margin anchored to the close (NCAAF method), replay | 0.2156 vs 0.1956, dB +0.0200 +- 0.0069 | +0.0060 +- 0.0051 |
+
+- In band the engine's Brier (0.228-0.233) is barely better than a coin flip (0.250); the market scores 0.196-0.206
+  and sits outside 0.35-0.65 on 31-35% of those states. Given the market the engine adds nothing (weight -0.94 +-
+  1.02). The anchor halves the distance to the market but is still ~2.9 SE worse. **Both fail: the guard stays and
+  no code change follows.**
+- Method: in-band ticks are stored only as refusals with the probability, so production's own ticks graded G0 and G1
+  needed an offline replay of the shipped `resim_live_game` at the ends of Q1-Q3 of 104 completed games (weeks 5-12,
+  point-in-time ratings, nflverse play-by-play), 33 min wall at nice 19, writes stubbed to a decoy root that stayed empty.
+  The rebuilt in-play market matched production's ledger comparator on 543 ticks (median difference 0.008).
+- Two side findings, logged as leads to the football owner: the NFL live moneyline is Agresti-Coull smoothed TWICE
+  (the lane publishes `(k+2)/(n+4)` at `nfl/live_resim.py:607-623`, then `price_moneyline` smooths again at
+  `live_gameline_join.py:2086`; 680 of 680 matched ticks equal `(p*120+2)/124`; up to 0.016 toward 0.5); and
+  `state_football.md [nfl-live-gameline-join]` says NFL live h2h is "never priceable" while the ledger shows priceable
+  rows every slate (295 of 773 on 11-22, 74 of 231 on 11-29), with no edge (+0.0040 +- 0.0082).
+
+## 8. Hand-off (this session is on the user's 11-29 "finish then hand off" list)
+
+- Owner of this area: lane `layer2-rail-monitor` (owners.md row `live-rail`).
+- **#873 load, owed to the live-rail owner:** the user chose "Tonight ~3 AM CST (Recommended)" (section 5). Not
+  scheduled here. The load: a fleet ff to a SHA carrying `d4fc4b0ae`, `LIVE_ODDS_WORKER__SYNDICATE_SOCCER_LIVE_LENS_HOST_RESERVE_MB=2048`
+  in `~/syndicate-prod/local_production.env`, a drained full down/up behind the claims and preflight, a ride-along
+  check of everything else the ff carries; prediction in todo #873. Not a betting change by the evidence (soccer
+  paper-only); `memory_observability.py` is the board area's file (Cross-area: board).
+- **#874 queue, owed to fleet-ops (lane `window-1208-batch`):** the user chose "Queue it in item O (Recommended)":
+  widen item O's value `ncaab` -> `ncaab,ncaaf,wncaab`. A drop-in kit, self-tested on a dummy file 20:39Z (SELFTEST
+  PASS, the real env file untouched, the key ABSENT on all three roles): `C:\tmp\livrail\w1208_o874\kit_env_prior_live_874.sh`
+  + `kit_after_up_prior_live_874.sh` (after-load reading for all three sports) + `selftest_kit_874.sh/.out`. The batch
+  file and O's own kit are untouched.
+- D1 and D4 need nothing further. The soccer lens stall levers beyond #873 (PSS basis, overlapping soccer odds runs)
+  stay with the live-rail / soccer owners as context.
 - NHL's missing lanes: already owned by session "NHL live re-sim lane coverage cycling" (local_0b4e3713, I-30), so
   this lane does not duplicate it.
