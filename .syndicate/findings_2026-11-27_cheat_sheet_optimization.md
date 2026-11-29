@@ -732,3 +732,66 @@ per 10 points of rate:
    selects on the price at all, and section 10 found it returns about the price.
 
 Not proposed: any market, side, sport, price-band or book exclusion. NFL's losses are the NFL fair's, not the sections'.
+
+## 13. The side-rule forward test -- since 11-13 the sim's side LOST to the better-EV side on the same line, beyond noise (H1 FAILS), so the decision rule proposes v8: the main line's side is chosen by the EV rule again
+
+User 2026-11-29 "Yes, run it" to "Run a forward test on the sim-first side rule next?". It was prompted by the
+decision-engine owner's NFL decomposition (`findings_2026-11-29_fair_price_v2_football_overlean.md`, 85846ad6c): NFL's
+chosen side was -4.8 pts since 11-13, mostly a selection term. Hypotheses H1-H5 and the decision rule were written into
+the lane and pushed (`79e6ac347`, 5:53 PM CST) before the run. Read-only, nice 19, fleet checkout `ac0ef86ea`,
+23:53:36-23:53:51Z (15 s, 50 MB). Kit, durable: `C:\SyndicateProd\research\cheat_sheet_side_rule_2026-11-29\` (`side_rule.py`, `run_side_rule.sh`, `side_rule_out.txt`,
+`side_rule_pairs.jsonl`).
+
+**What was tested.**
+- Since rules v2, `cs.primary_lines` takes, on each player + stat's main line, the side SmartSim projects >= 5% beyond
+  the line first (`side_score`), and the better-EV side only when the sim backs neither. v6 and v7 keep it.
+- The two rules disagree only where the sim backs one side and the other side has the better EV. Each disagreement is one
+  PAIRED item on the same line: units of the sim's side minus units of the EV side, each at its own best price.
+- Rows' `primary_locked` was stripped, because a lock follows the rule in force at the day's first build.
+- Population: every official sheet, both sides two-sided and featurable, both graded (77 groups dropped as ungraded, a
+  push or without a fair).
+- Checks: each pair's fairs sum to 1.0000 and the two sides' excess cancels to 0.000, so the pairing is right.
+
+**H1 (decision), FORWARD 11-13..11-28: FAILS. The sim's side did worse than the EV side, beyond noise.**
+
+| window | pairs | sim side W-L | sim minus EV, u per pair | sim side ROI | EV side ROI | sim side excess, pts |
+|---|---|---|---|---|---|---|
+| forward | 504 | 242-262 | **-0.19 [-0.37, -0.02]** | -11.72% [-19.75, -3.74] | +7.61% [-1.71, +16.87] | -4.35 [-8.62, -0.12] |
+| fit (H2, in sample) | 1,182 | 670-512 | +0.18 [+0.06, +0.31] | +6.24% [+0.42, +12.19] | -12.25% [-18.53, -5.79] | +5.33 [+2.23, +8.42] |
+
+- The rule earned its adoption in the fit window: beyond noise, and in NBA, NHL and WNBA on their own. Since 11-13 it
+  has reversed. The sim's side now hits 4.35 points below its fair. The EV side also holds a price advantage of about
+  2.3 EV points, and that cost is paid on every disagreement.
+- **H3 (price):** the EV side's `ev_market` exceeds the sim side's by +2.28 on average. The sim side's own `ev_market`
+  averages -3.65: the sim-first rule takes the worse price on purpose.
+- **H4 (readings, forward):**
+  - NBA -0.36 [-0.70, -0.01] (beyond noise, 118 pairs).
+  - NCAAF -0.18 [-0.51, +0.19].
+  - NFL -0.24 [-0.55, +0.06] (182 pairs; this is the decision-engine owner's selection term).
+  - NHL +0.07 [-0.39, +0.46].
+  - Sim side over -0.24, under -0.15.
+  - The biggest sim edges did worst: 20%+ -0.34 [-0.60, -0.08], as in section 11.
+- **H5 (what a revert changes on the record).** Forward, 60 of the 689 featured bets in the sections that survive v7 sat
+  on a disagreement's sim side (Matchups 51, Value 8, QB vs this secondary 1). They went 28-32, -12.7 u, **-21.16%
+  [-42.68, -0.11]**. The other 629 went -1.32% [-9.93, +7.09].
+
+**The betting read.** This is the same collapse as sections 11 and 12, measured where it still costs money.
+- Before 11-13 the sim's number was worth taking a worse price for. Since 11-13 it is not: the sheet gives up about 2.3
+  EV points and gets less than nothing back.
+- Nothing upstream is indicated beyond the leads already filed (the market caught up: `sim-projection-info-loss`,
+  section 12's lead).
+
+**Proposals (a person decides):**
+1. **v8 (the pre-registered decision rule): `primary_lines` picks the main line's side by the EV rule again (the rules-1
+   side choice), in every sport.**
+   - Every row keeps the sim's number: the "Sim projects" column, and "Our sim" on the row (label, never hide).
+   - Value keeps "needs the sim" (v2; section 11 proposal 2). Where the sim backs only the other side, Value cannot
+     feature the line, and that is the point.
+   - A v2-v7 sheet keeps its own side choice under its stamp.
+   - Display only, not a betting change. Built only on the user's yes.
+   - The build replays v8 against v7 on the forward sheets (`cheat_sheet_scorecard.py --replay 8`) to say what it adds
+     as well as what it removes.
+2. **For the engine owners (no new lead):** the reversal adds a third measurement of the 11-13 collapse to the lead
+   already filed in section 12.
+
+Not proposed: any market, side, sport, price-band or book exclusion. NHL's +0.07 is a reading, not an exception.
