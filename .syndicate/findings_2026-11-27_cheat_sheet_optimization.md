@@ -788,7 +788,7 @@ the lane and pushed (`79e6ac347`, 5:53 PM CST) before the run. Read-only, nice 1
    - Value keeps "needs the sim" (v2; section 11 proposal 2). Where the sim backs only the other side, Value cannot
      feature the line, and that is the point.
    - A v2-v7 sheet keeps its own side choice under its stamp.
-   - Display only, not a betting change. Built only on the user's yes.
+   - Display only, not a betting change. Built only on the user's yes. **BUILT 2026-11-29 (user "Yes, build v8"), `f46de7e57`, NOT LOADED.** The day's lock now follows the day's rules. A replay with stored locks moves only 5 bets out and 4 in, because 479 side flips were held by locks set under v2-v7; a v8 day locks the EV side from its first build.
    - The build replays v8 against v7 on the forward sheets (`cheat_sheet_scorecard.py --replay 8`) to say what it adds
      as well as what it removes.
 2. **For the engine owners (no new lead):** the reversal adds a third measurement of the 11-13 collapse to the lead
