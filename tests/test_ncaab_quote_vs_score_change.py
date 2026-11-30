@@ -29,6 +29,9 @@ from tests.basketball_pbp_fixtures import Game
 def _isolate(monkeypatch):
     # The lane-age gate judges lanes against the wall clock; these carry fixed past times. Basis env starts absent.
     monkeypatch.setenv("SYNDICATE_LIVE_GAMELINE_LANE_AGE_GATE", "off")
+    # The college end-game freshness gate (`college_basketball/endgame_freshness`, ABSENT = on) judges the state's
+    # age against the wall clock too; these late-game lanes carry fixed past times, so it would refuse every one.
+    monkeypatch.setenv("SYNDICATE_COLLEGE_ENDGAME_FRESHNESS", "off")
     monkeypatch.delenv(QUOTE_ORDER_BASIS_ENV, raising=False)
 
 
