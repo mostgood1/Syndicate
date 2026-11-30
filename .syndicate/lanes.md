@@ -2201,6 +2201,7 @@ death, never life — do not invert it.
 - Blocked by: none
 
 ### web-recycle-anon-limit — OPEN — opened 2026-11-20 — session f182fa28-1b2d-421b-944d-aabe7c8f93fe
+- STATUS 2026-11-29 11:22 PM CST (relayed by lane web-anon-limit-evening-1129): first evening CONFOUNDED (3 HUPs + 00:54Z down/up) but read: recycles 0 memory / 0.17/h total, boot-cold 1.6%, P3 PREDICTED, P2 NEITHER (+207 MB, n 2), P4 FALSIFIED on max (12,909 MB), P5 OK, P7 FALSIFIED on the day (6 afternoon timeout kills); findings_2026-11-29_web_anon_limit_first_evening.md.
 - Area: board (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
 - STATUS 2026-11-29 2:28 AM CST (relayed by lane web-anon-limit-load-1129): #857 LOADED at 08:23:28Z (2:23 AM CST) by a drained full down/up, no ff (`ad43edc61`); load check MET (2 of 2 ARMED 1483.3-1499.2, margins 150/600; gunicorn master env 1500; env compare only this key on web; 0 Tracebacks; money LIVE); deploys.md 2026-11-29 08:23:28Z; P1-P9 owed 11-29 5-11 PM CST.
 - STATUS 2026-11-20 ~11:05 AM CST: Goal (verbatim): "A measured decision on the fleet web workers' anon recycle limit (today 650 MB, sized for Render's 2 GiB container): the per-worker anon growth curve past the first board build (plateau vs ratchet), predicted recycles/h and fleet memory cost at candidate limits with denominators, and, if a limit is justified, an env-only change WEB__SYNDICATE_WEB_WORKER_ANON_LIMIT_MB (absent = today) with a pre-registered first-evening prediction put to the user. READ-ONLY on the fleet; no load without the user's yes behind the claim + preflight locks." GOAL: NOT MET -- measured, pre-registered and DECIDED; the load and its first-evening reading are owed. USER DECISION ~11:00 AM CST in this session, to 'Load the 1,500 MB web recycle limit after #853's 11-24 evening reading?': "Yes, after #853". QUEUED: WEB__SYNDICATE_WEB_WORKER_ANON_LIMIT_MB=1500 rides the FIRST drained full down/up after 2026-11-25T05:00Z (at the latest the 12-08 window's), never with #853's CHANGE F; none is scheduled 11-25..12-08, so whoever runs the next one carries it. Kit /mnt/c/tmp/w857/ (kit_env_857.sh, kit_after_up_857.sh, self-test 17:00Z, live dry run 17:01Z: key ABSENT on all roles). Not a betting change. P7 restated and P9 added before any load (a696d06c6). Findings .syndicate/findings_2026-11-20_web_recycle_anon_limit.md (LOAD DECISION); todo #857.
@@ -3183,7 +3184,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
-### web-anon-limit-evening-1129 — OPEN — opened 2026-11-29 — session 271cf17b-6ec2-4ed5-987f-e0f9924a46b1
+### web-anon-limit-evening-1129 — CLOSED 2026-11-29 — opened 2026-11-29 — session 271cf17b-6ec2-4ed5-987f-e0f9924a46b1
 - Goal: Grade todo #857's first live evening (2026-11-29 5-11 PM CST) after the 1,500 MB web recycle limit loaded: P1-P9 of findings_2026-11-20_web_recycle_anon_limit.md against the 11-28 evening and the registered baseline, each PREDICTED / NEITHER / FALSIFIED / CONFOUNDED, read-only (user 'Yes, schedule it' 2026-11-29)
 - Files: .syndicate/findings_2026-11-29_web_anon_limit_first_evening.md (NEW)
 - Also writes, as additions those files invite (no claim): one deploys.md READING entry, one todo #857 bullet, one STATUS line in lane web-recycle-anon-limit
@@ -3191,6 +3192,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: the new findings file holds every P with its reading, denominator, window and verdict; deploys.md READING entry; todo #857 bullet
 - Blocked by: none
+- OUTCOME: GOAL MET (graded, read-only): #857 first evening: P1 PREDICTED (0.17/h), P2 NEITHER (+206.8 MB, n 2), P3 PREDICTED, P4 FALSIFIED on max (12,909 MB), P5 SAFETY OK, P6 PREDICTED (1.6% of 244), P7 PREDICTED in the evening / FALSIFIED on the day (3 afternoon kills of 49-63-min workers), P8 PREDICTED, P9 PREDICTED; CONFOUNDED: 3 reload-web HUPs (23:31, 00:22, 00:48Z) + a drained full down/up (00:54Z) inside the window. No rollback owed; clean re-read Mon 11-30 evening owed; findings_2026-11-29_web_anon_limit_first_evening.md.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 

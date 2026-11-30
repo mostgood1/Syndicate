@@ -65197,3 +65197,13 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
     - 16 have no possession (for example "1st & 10 at SEA 26");
     - 2 have no down & distance.
   - **Where the text is built:** `syndicate/features/shared/game_chip_linescore.py:460` (`football_situation`) and `game_chip_detail.py:481`. Both are in area `board` (owners.md: `syndicate/features/shared/game_chip_*`), so the fix is a lead to that owner, not football's.
+
+## 2026-11-30 05:22Z (11:22 PM CST 11-29) -- READING (no deploy): todo #857's first live evening after the 1,500 MB web recycle limit (lane `web-anon-limit-evening-1129`)
+- betting change: no (nothing loaded)
+- **User, verbatim:** "Yes, schedule it" (session 9ef6a9cf, ~12:15 PM CST 11-29) to "Schedule the P1-P9 readings for 11:15 PM CST tonight?". Run unattended by scheduled task `anon-limit-evening-read-1129`; read-only, nice 19, no claim.
+- **Verdict:** `#857 first evening: P1 PREDICTED (0.17/h), P2 NEITHER (+206.8 MB, n 2), P3 PREDICTED, P4 FALSIFIED on max (12,909 MB), P5 SAFETY OK, P6 PREDICTED (1.6% of 244), P7 PREDICTED in the evening / FALSIFIED on the day (3 afternoon kills of 49-63-min workers), P8 PREDICTED, P9 PREDICTED; CONFOUNDED: 3 reload-web HUPs (23:31, 00:22, 00:48Z) + a drained full down/up (00:54Z) inside the window`
+- Windows: 23:00Z 11-29..05:00Z 11-30 (5-11 PM CST) vs the same window 11-28 (pre-load, itself confounded by 2 HUPs + a refresh-worker TERM); plus the clean part 00:56Z..05:00Z (4.07 h): P1 0.25/h, P3 max 2,528 MB, P4 max 12,720 MB, P6 0.5% of 183, P9 0 pairs.
+- **Since the load (20.66 h): 6 `WORKER TIMEOUT` kills on 11-29 19:53-20:49Z (1:53-2:49 PM CST), 3 of workers 49.0-62.7 min old, and 3 loop-stall dumps (pre-load: 1 kill, 1 dump in 3 days).** Not in the ledger before this entry; handed to lane `web-silent-worker-kills` (named, not chased).
+- P5: `oom_kill` 1 -> 1 from 18:20Z (the 5 PM snapshot was missing, so noon is the start) to 05:16Z; dmesg (ring from [169957 s]) 0 OOM lines; 0 gunicorn SIGKILL in the window; `non_fleet_over_2GB=0` at noon and 11 PM. No rollback owed.
+- verify: the readings that answer the `2026-11-29 08:23:28Z` entry's owed line are `C:\tmp\ncc_9ef6\p857\reading_1129.json` and `reading_1129_clean.json` (`p857_evening.py` sha16 4a9fac2246d1b7a5 over extract `x_1129\`), `vm_noon1129.txt` / `vm_11pm1129.txt` and `oom_now.sh` at 05:16Z -- P1-P9 graded above. Owed: a clean re-read Mon 11-30 5-11 PM CST (FLEET HOLD `5f95caab2`); whether P4 max / P7-by-day count against keeping the limit is the user's call.
+- Findings: `.syndicate/findings_2026-11-29_web_anon_limit_first_evening.md`.
