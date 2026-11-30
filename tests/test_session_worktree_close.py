@@ -83,7 +83,12 @@ def _close(mod, repo, slug: str, force: bool = False) -> int:
 def repo(tmp_path, monkeypatch):
     base = tmp_path.resolve()                      # expand 8.3 names before git records a path
     # Hermetic: no hooks, signing or autocrlf from the developer's own git config.
-    (base / "gitconfig").write_text("")
+    # And no background maintenance: git 2.50+ has a `worktree-prune` maintenance task, and
+    # auto maintenance after `commit` / `push` runs it DETACHED. On the CI runner's git 2.56.1
+    # it deleted the gitdir-less husk below before close made a single git call (the first
+    # call it saw the husk missing after was close's own `rev-list`; 2026-11-29, lane
+    # `ci-full-suite-green`). git 2.43 and 2.50 here kept it.
+    (base / "gitconfig").write_text("[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(base / "gitconfig"))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     for key in ("GIT_AUTHOR", "GIT_COMMITTER"):
