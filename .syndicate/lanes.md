@@ -3221,6 +3221,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: the combined read re-decodes every window date's full state on every rebuild of every cache key, and the growth capture's mallinfo2 blocks on the malloc lock while a GIL holder waits; memoizing per file identity and skipping mallinfo2 removes both stall sources
 - Falsification test: with both switches on, loop stalls >=5 s and kills on a comparable NFL Sunday do not fall vs 11-29
 - Verification: COMBINED_READ_MEMO_MISS lines per worker-hour vs pre-load COMBINED_BOARD rebuild count; WEB_LOOP_STALL >=5 s and WORKER TIMEOUT per CST day
+- PREDICTION (registered 2026-11-30, before any load; PR https://github.com/mostgood1/Syndicate/pull/136 @ 84820f7ff): with both switches on, (a) per worker, COMBINED_READ_MEMO_MISS fires about once per state-file write per window date, and hits outnumber misses at least 10 to 1 within the first hour; (b) 0 stall dumps inside _decompress_oversized_values from the combined read or the warmer, and 0 inside glibc_mallinfo2; (c) on the next NFL Sunday, loop stalls >= 5 s below 11-29's 65 and kills at most 1 (11-29: 6). The L2-A shard decode is not covered, so a dump there does not falsify this. Load: drained full down/up, after the #857 call on 12-01, outside the 23Z 11-30..05Z 12-01 hold, on Amyn's yes; betting change no.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
