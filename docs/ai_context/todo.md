@@ -74,6 +74,10 @@
 
 ---
 
+### `#880` — **WEB WORKERS STILL DIE OF 60 s LOOP STALLS: 6 silent `WORKER TIMEOUT` kills on 11-29 CST (1:53 PM, 2:42-2:49 PM), the first since 11-26, after the 1,500 MB limit let workers live ~1 h at 1.4-1.5 GB on an NFL Sunday. The stall dumps name large `json.loads` decodes holding the GIL (combined-board read `_decompress_oversized_values` from requests and the overlay warmer; the L2-A fallback's `_hydrate_layer2_cards`) and `glibc_mallinfo2()` on the request path in the growth capture (its docstring says never). NO FIX BUILT** `[2026-11-30, lane web-silent-worker-kills (area board), session 313ab61c, HANDED to board-memory-owner by the user's 11-29 ownership change; deploys.md `2026-11-30 13:47:29Z`; findings `.syndicate/findings_2026-11-18_web_silent_worker_kills.md` section 2026-11-30 13:50Z]`
+- Owed: (1) pick and build the stall fix (the user's choice; not a betting change unless it changes what the board serves). Candidates: keep `glibc_mallinfo2` off the request path; bound or move the oversized-value decode and the L2-A shard hydration off the web worker; weigh the 1,500 MB limit's GC cost with `#857`. (2) A new kill-free window after the load. The daily reader is in the findings section.
+- Loaded and not enough: GC revert `76a006f45` (11-24), memory watch `e37a9697f` (11-25), running-request exit `b709934b2` (11-27). Kills per CST day: 11-24..11-28 0, 0, 1, 0, 0; 11-29 6.
+
 ### `#879` — **NFL LIVE RE-SIM IN CLOSE GAMES: BLIND PHASE B OF THE CLOSE-GAME STUDY. In development (weeks 5-12) the close anchor plus an in-game yards-per-play update (C5) reached the in-play market inside 0.35-0.65 (dB +0.0010 +- 0.0106, vs +0.0200 for D4's anchor); a de-noised anchor (C3) is a small strict gain everywhere. Neither is proven until weeks 13+ grade blind** `[2026-11-30, lane nfl-closegame-study, user asked for the study via the coordinator]`
 
 - **Findings:** `.syndicate/findings_2026-11-30_nfl_closegame_study.md`. Prereg + scripts: `C:\tmp\nfl_closegame\` (inputs and replay machinery: `C:\tmp\livrail\d4\`; do not clean either until this closes).

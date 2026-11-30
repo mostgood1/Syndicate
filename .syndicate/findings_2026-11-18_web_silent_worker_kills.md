@@ -698,3 +698,42 @@ Read-only at nice 19. Scratchpad: `wsk_gctune_overnight.sh`, `wsk_recycle_hourly
 - todo #857's drained down/up at 2:23 AM CST 11-29 (lane `web-anon-limit-load-1129`) raised web's recycle limit from 650 to 1,500 MB under a new master. 0 recycles in the 5.4 h since; workers hold 1.2-1.3 GB.
 - Effect on this lane: the exit fix's branch now runs about 10x less often, and the kills left to catch are mostly the stall kind (11-17, 11-20) in long-lived, larger workers. The 9-day rule stands, but from 11-29 it measures the exit fix and the 1,500 MB limit together.
 - Verdict window: day 2 of 9 kill-free. Details in the 2026-11-29 13:47:59Z entry in deploys.md.
+
+## 2026-11-30 13:50Z (7:50 AM CST) -- day 3 breaks the window: 6 kills on 11-29; the dumps name the code; handed to board-memory-owner
+
+- 11-29 CST: 6 `WORKER TIMEOUT` kills, at 1:53 PM and 2:42-2:49 PM CST, none after a memory recycle. Three were workers 49-63 min old and three were 1-minute-old replacements. There were 65 loop stalls of 5 s or more (11-28: 8), and gen-2 GC time was 4,463 s (11-28: 2,343). The 9-day rule fails on day 3: GOAL NOT MET.
+- The three stall dumps name two mechanisms:
+  - **Large JSON decodes holding the GIL.** `intelligence_state._decompress_oversized_values` `json.loads` on the combined-board read, from requests and from the overlay warmer. The L2-A fallback's `_hydrate_layer2_cards` shard decode, with gen-2 GC firing inside it. The 11-20 skip of `layer2_shortlist` still works; these are the other decodes.
+  - **`glibc_mallinfo2()` on the request path.** The growth capture in the request teardown calls it (`app.py:757` -> `_growth_capture`), although its docstring says it takes the malloc lock and must never run on the request path. Low-CPU stalls in that worker fit a lock wait.
+- Common factor: the 1,500 MB limit (#857) made workers live about an hour at 1.4-1.5 GB on an NFL Sunday afternoon. That is one day of correlation, not proof.
+- Owed (to `board-memory-owner`, todo `#880`):
+  - (1) A fix for the stall path, chosen by the user. Candidates: keep `glibc_mallinfo2` off the request path; bound or move the combined read's decode of oversized values and the L2-A shard hydration off the web worker; weigh the 1,500 MB limit's GC cost with #857.
+  - (2) A new kill-free window after that fix loads.
+- Details: deploys.md entry `2026-11-30 13:47:29Z`.
+
+### How to take the daily reading (for the owner lane)
+
+Self-contained, read-only, nice 19. Run it in the quiet morning: it reads web.log.1 + web.log (~250 MB). Save it as a `.sh` file and run it with `wsl -- bash <file> <CST day>`. Checked against the 11-28 reading: it gave the same counts (0 timeouts, 0 SIGKILLs, 0 dumps, 476 boots, 476 fast exits, 8 stalls, longest 15.36 s). A kill prints its `KILL?` lines; then read the `Timeout (0:00:40)!` dump just before it in web.log.
+
+```bash
+#!/bin/bash
+# READ-ONLY, nice 19. The kill lane's daily reading for ONE CST day (arg 1: YYYY-MM-DD), self-contained.
+# Reads web.log.1 then web.log (web.log rotates at 200 MB). A CST day is 06:00Z..06:00Z next day.
+renice -n 19 $$ >/dev/null 2>&1
+D=${1:?usage: $0 YYYY-MM-DD (CST day)}
+A=$(date -u -d "$D 06:00:00" +%FT%T); B=$(date -u -d "$D +1 day" +%F)T06:00:00
+L=~/syndicate-prod/logs
+echo "cst_day=$D window_utc=$A..$B read_at=$(date -u +%FT%TZ) fleet_head=$(git -C ~/Syndicate rev-parse --short=12 HEAD) healthz=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://127.0.0.1:10000/healthz)"
+cat $L/web.log.1 $L/web.log 2>/dev/null | awk -v a="$A" -v b="$B" '
+  /^20[0-9][0-9]-/ { t = substr($0,1,19); if (t < a || t >= b) next } !/^20[0-9][0-9]-/ { next }
+  /WORKER TIMEOUT/ { to++ ; print "  KILL? " substr($0,1,200) }
+  /was sent SIGKILL/ { sk++ ; print "  KILL? " substr($0,1,200) }
+  /WEB_LOOP_STALL_DUMP \{/ { dump++ ; print "  DUMP " substr($0,1,200) }
+  /WEB_LOOP_STALL \{/ { if (match($0, /"gap_s": [0-9.]+/)) { v = substr($0, RSTART+9, RLENGTH-9) + 0; n5++; if (v > mx) { mx = v; mxt = substr($0,1,19) } } }
+  /Booting worker/ { boot++ }
+  /WEB_WORKER_MEMORY_RECYCLE \{/ { rec++ }
+  /WEB_WORKER_FAST_EXIT / { fast++ } /abandoned_running/ { ab++ } /WEB_WORKER_STOCK_EXIT/ { stock++ }
+  /Handling signal: hup/ { hup++ }
+  END { printf "worker_timeout=%d sigkill=%d stall_dumps=%d | boots=%d memory_recycles=%d hup_reloads=%d | fast_exits=%d abandoned_running=%d stock_exits=%d | loop_stalls_ge5s=%d longest_stall_s=%s at %s\n", to, sk, dump, boot, rec, hup, fast, ab, stock, n5, (mx ? mx : 0), (mxt ? mxt : "-") }'
+echo "kernel_oom_kills_in_ring=$((dmesg 2>/dev/null || sudo -n dmesg 2>/dev/null) | grep -c 'Out of memory: Killed') uptime_s=$(cut -d' ' -f1 /proc/uptime)"
+```
