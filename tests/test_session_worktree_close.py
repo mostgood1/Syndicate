@@ -83,7 +83,12 @@ def _close(mod, repo, slug: str, force: bool = False) -> int:
 def repo(tmp_path, monkeypatch):
     base = tmp_path.resolve()                      # expand 8.3 names before git records a path
     # Hermetic: no hooks, signing or autocrlf from the developer's own git config.
-    (base / "gitconfig").write_text("")
+    # And no background maintenance: git 2.50+ has a `worktree-prune` maintenance task, and
+    # auto maintenance after `commit` / `push` runs it DETACHED. On the CI runner's git 2.56.1
+    # it deleted the gitdir-less husk below before close made a single git call (the first
+    # call it saw the husk missing after was close's own `rev-list`; 2026-11-29, lane
+    # `ci-full-suite-green`). git 2.43 and 2.50 here kept it.
+    (base / "gitconfig").write_text("[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(base / "gitconfig"))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     for key in ("GIT_AUTHOR", "GIT_COMMITTER"):
@@ -265,12 +270,25 @@ def test_close_leaves_other_worktrees_stale_records_alone(repo, monkeypatch, cap
     mod = _load("scoped")
     monkeypatch.setattr(mod, "REPO_ROOT", mine)
     calls = _record_git(mod, monkeypatch)
+    # Which call removed the husk, if one did: git 2.56 (the CI runner) lost it while
+    # git 2.43 / 2.50 keep it (2026-11-29, lane `ci-full-suite-green`), so the failure
+    # names the call instead of a bare `False`.
+    real_git, husk_gone_after = mod.git, []
+
+    def watched_git(*args, **kw):
+        out = real_git(*args, **kw)
+        if not husk_gone_after and not husk.exists():
+            husk_gone_after.append(args)
+        return out
+
+    monkeypatch.setattr(mod, "git", watched_git)
 
     assert _close(mod, repo, "mine") == 0
 
     assert not mine.exists() and not (admin_root / "mine").exists()
     assert not _branch_exists(repo, "session/mine")
-    assert (admin_root / "peer").exists() and husk.exists()
+    assert (admin_root / "peer").exists(), "peer record removed"
+    assert husk.exists(), f"husk removed after git {husk_gone_after}"
     assert _branch_exists(repo, "session/peer")
     assert _real_prunes(calls) == []
     assert "2 stale admin dir(s) left by other worktrees" in capsys.readouterr().out

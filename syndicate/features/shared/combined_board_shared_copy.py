@@ -50,6 +50,8 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from syndicate.features.shared.process_liveness import pid_is_alive
+
 ENV_SWITCH = "SYNDICATE_COMBINED_BOARD_SHARED_COPY"
 ENV_DIR = "SYNDICATE_COMBINED_BOARD_SHARED_DIR"
 LEASE_SECONDS = 90.0
@@ -227,20 +229,10 @@ def stale_copy(cache_key: Any, *, newer_than: float | None, max_age_s: float,
 
 
 def _pid_alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    if os.name != "posix":
-        # os.kill(pid, 0) TERMINATES the process on Windows. The lease age alone decides there.
-        return True
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
+    # The repo's one liveness probe (`process_liveness`, never a raw `os.kill(pid, 0)`, which
+    # TERMINATES the process on Windows). `unknown=False` keeps the POSIX answer this had: an
+    # inconclusive probe lets the lease be taken over, and the lease age bounds it anyway.
+    return pid_is_alive(pid, unknown=False)
 
 
 def _read_lease(path: str) -> dict | None:

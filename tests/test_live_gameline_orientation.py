@@ -21,6 +21,7 @@ These pin:
 from __future__ import annotations
 
 import copy
+import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -45,6 +46,17 @@ def _clean_env(monkeypatch):
                 lgj.COLLEGE_SEGMENT_PRICING_ENV, lgj.QUOTE_ORDER_BASIS_ENV, lgj.MODEL_BEHIND_SCORE_ENV,
                 "SYNDICATE_LIVE_ENDGAME_FRESHNESS", "SYNDICATE_CELL_CALIBRATION_LIVE_PROB"):
         monkeypatch.delenv(key, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_clock(monkeypatch):
+    """AS_OF / NOW as of THIS test, not of the import. They were stamped once at collection, so a test reached
+    more than the 600 s college lane-age ceiling later (CI's full suite runs ~20 min) saw every lane stale and joined
+    nothing -- the six failures of 2026-11-29, reproduced by ageing the two stamps 660 s (lane `ci-full-suite-green`)."""
+    now = datetime.now(timezone.utc)
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "AS_OF", (now - timedelta(seconds=40)).isoformat())
+    monkeypatch.setattr(module, "NOW", now.isoformat())
 
 
 # ----------------------------------------------------------------------------------------------------- the switch

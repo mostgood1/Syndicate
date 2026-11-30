@@ -144,6 +144,12 @@ class TestTheAllowlistFixWouldHaveBeenInert:
             # 2026-10-02 (lane `local-prod-gap-fixes`) after checking the sibling
             # invariant: `test_no_exclusion_marker_matches_the_tick_path` passes.
             "wnba_source/data/processed/boxscores_20",
+            # 2026-11-27 (lane `game-chips-request-path-espn`): NCAAF's all-final
+            # date archive is an artifact the 10-day keyvalue TTL dropped, so web
+            # fetched ESPN inside the request. Added here 2026-11-29 (lane
+            # `ci-full-suite-green`) after checking the sibling invariant:
+            # `test_no_exclusion_marker_matches_the_tick_path` passes.
+            "ncaaf_source/api/live_state_final/",
         }
 
     def test_stream_endpoint_still_refuses_the_tick_path(self, client):

@@ -173,7 +173,9 @@ def test_the_record_keeps_started_games_and_the_ledger_appends_each_parlay_once(
 
 def test_the_page_leads_with_worth_it_and_labels_the_book_price_an_estimate():
     page = (Path(__file__).resolve().parents[1] / "syndicate" / "templates" / "cheat_sheets.html").read_text(encoding="utf-8")
-    block = page[page.index("function sgpBlock"):page.index("const SECTIONS = [")]
+    # sgpBlock and its recap, up to the next definition: the section-rules blurbs that follow
+    # them (`VALUE_V4`, "the board's own suggested pick") are not the SGP section's copy.
+    block = page[page.index("function sgpBlock"):page.index("const rulesOf")]
     row = page[page.index("function sgpRow"):page.index("function sgpBlock")]
     assert "Worth it at" in row and "estimate" in row and row.index("Fair odds") < row.index("Est. book price")
     assert "not a quote" in block and "no edge is claimed" in block

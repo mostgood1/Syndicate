@@ -34,7 +34,8 @@ def test_normal_and_idle_reach_different_calls():
     normal, idle = FakeK32(), FakeK32()
     rec.set_priority("normal", k32=normal)
     rec.set_priority("idle", k32=idle)
-    assert normal.calls == [("class", 0x20), ("memory", 0, 5, 4)]
+    # ULONG is 4 bytes on Windows, where this runs; `c_ulong` is 8 on the Linux CI runner.
+    assert normal.calls == [("class", 0x20), ("memory", 0, 5, ctypes.sizeof(ctypes.c_ulong))]
     assert idle.calls == [("class", 0x40)]  # memory priority left as the task handed it down: the old behaviour
 
 

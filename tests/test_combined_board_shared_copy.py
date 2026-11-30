@@ -80,7 +80,9 @@ def board(tmp_path, monkeypatch):
 
     def foreign_lease(*, alive=True, age=0.0, pid=4242424):
         _, lease_path = board_path()
-        share_dir.mkdir(parents=True, exist_ok=True)
+        # 0o700: on POSIX `shared_dir()` refuses a directory other users can read
+        # (`_prepare_dir`), and a default-mode mkdir here switched sharing OFF on Linux.
+        share_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         with open(lease_path, "w", encoding="utf-8") as handle:
             json.dump({"pid": pid, "started_at": time.time() - age, "key": repr(KEY)}, handle)
         monkeypatch.setattr(shared, "_pid_alive", lambda p: alive if p == pid else True)

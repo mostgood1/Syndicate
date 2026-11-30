@@ -420,6 +420,18 @@ def _clear_nba_cards_caches() -> None:
 
 
 @pytest.fixture(autouse=True)
+def _clear_ncaaf_team_registry_caches() -> None:
+    # The NCAAF team map is cached on no argument but read from the data root a test may
+    # point at a scratch dir: the first resolve under an empty root left every later
+    # NCAAF join in that process unresolved (12 CI failures, 2026-11-29).
+    from tests._cache_isolation import clear_ncaaf_team_registry_caches
+
+    clear_ncaaf_team_registry_caches()
+    yield
+    clear_ncaaf_team_registry_caches()
+
+
+@pytest.fixture(autouse=True)
 def _clear_mlb_wall_clock_caches() -> None:
     # home._MLB_FEED_LIVE_STATE_CACHE is keyed on (selected_date, game_pks) plus
     # a 20s wall-clock TTL and no content fingerprint, so two tests sharing a
