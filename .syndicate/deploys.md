@@ -65339,3 +65339,12 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - **Verdict: MET.** Across the four sports, v8 and v7 disagree in 59 groups. All 59 are locked on v8's better-priced side and 0 on the sim's side. Every other locked group is on v8's side too (226 of 226).
 - v6, v7 and v8 now have every reading they owed on 11-30, the first day they could apply: stamping (02:03:48Z), the served page, and the locks. NCAAB was written empty; NCAAF had no props.
 - **Next (reading, not owed by this load):** the 11-30 record, once the reconcile grades it. It is the first day whose record counts v8's sides. Read it with the week (findings section 13 H5: the sim side's -21.2% forward on 60 bets).
+
+## 2026-11-30 18:18Z (12:18 PM CST) -- CLASSIFICATION (no deploy): `f57fcd828`, todo #881 (lane `nhl-web-api-offload`, owner lane `nhl-owner`, session db579b68)
+- betting change: no. Nothing loads now. Both switches are ABSENT on all three roles (kit `check` 18:15Z).
+- What it is: the NHL pages can read the scoreboard from disk instead of calling the NHL API inside the web request.
+  - live-odds-worker, `SYNDICATE_NHL_WEB_SCOREBOARD_WRITE`: the NHL live-lens tick writes the `/v1/score` rows it already fetched to `live/nhl_scoreboard.json`. No extra API call; never raises; the published NHL live-lens snapshot is unchanged (test `test_tick_snapshot_is_the_same_with_the_switch_on`).
+  - web, `SYNDICATE_NHL_WEB_DISK_ONLY`: `/nhl/api/scoreboard` and the live lens read that file (fresh, at most 300 s) or the sweep's CSV, and drop the boxscore call.
+- **For whoever next ffs the fleet past `f57fcd828` and restarts a role:** inert with the switches absent. The tick does one env read per NHL tick; web does one per NHL scoreboard or live-lens request.
+- Load (the user's decision; not yet asked): two lines at a drained full down/up, via kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh` (sha16 `1958460dbb2528ca`), then `after_up_881.py <date>` (sha16 `3de5b02f12586f9c`). Prediction: findings section 6.
+- Evidence: 25 new tests, 247 of 247 NHL live/cards tests. Read-only fleet replay 18:11:54Z: 6 of 6 names equal the CSV, join keys 18 = 18, 0 `NhlWebClient` constructions. Before reading 18:16:02Z: `/nhl/api/scoreboard` 488 ms with no clock on the live game; `/nhl/api/live-lens` 3,395 ms. Findings `.syndicate/findings_2026-11-30_nhl_web_api_offload.md`.

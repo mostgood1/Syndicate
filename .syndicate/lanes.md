@@ -3240,7 +3240,14 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: n/a (build). Measured 11-25..11-30 web.log: today-dated /nhl/api/live-lens mean 2.0 s on a 2-game slate vs 108 ms past-dated; /nhl/api/scoreboard p50 573 ms; the live lens's boxscore call uses the cards row counter (/gamecenter/1/boxscore), so it never returns data
 - Falsification test: A switch-on replay on the fleet that still constructs NhlWebClient on any NHL page route, or a worker file whose rows do not join the cards' games by name as the CSV does
 - Verification: Tests (off == today with the fetch, on == no fetch, reachability); a read-only fleet replay of the web readers on the 11-30 slate; after the load: the web log's today-dated /nhl/api/live-lens and /nhl/api/scoreboard latency at the past-date level and the worker file's generatedAt within 120 s during a live NHL evening
-- Blocked by: none
+- Blocked by: the user's load yes (two env lines at a drained down/up; not a betting change)
+- **STATUS 2026-11-30 ~12:20 PM CST: BUILT ON MAIN DEFAULT OFF (`f57fcd828`), REPLAY MET, NOT LOADED.** Findings `.syndicate/findings_2026-11-30_nhl_web_api_offload.md` (todo `#881`).
+  - Tests: 25 new (`tests/test_nhl_web_scoreboard.py`); 247 of 247 across `test_nhl_live*`, `test_nhl_cards*` and the new file; 47 of 47 live-lens loop.
+  - Fleet replay 18:11:54Z (read-only, temp data root, no store address): the tick's hook wrote 6 rows for 11-30 (OTT @ NSH live); names equal the CSV's 6 of 6; the live lens's join keys 18 = 18; `NhlWebClient` constructed 0 times.
+  - Same-instant A/B 18:12:12Z: the live game reads LIVE P1 0-0 on both feeds; `/v1/schedule` (today's fetch) has no clock, `/v1/score` (the tick) has `19:10`.
+  - Before reading 18:16:02Z (`after_up_881.py` dry run, ENV_NOT_LOADED, 1 live game): `/nhl/api/scoreboard` 488 ms with an empty clock; `/nhl/api/live-lens` 3,395 ms on the 6-game slate.
+  - Load: `LIVE_ODDS_WORKER__SYNDICATE_NHL_WEB_SCOREBOARD_WRITE=on` + `WEB__SYNDICATE_NHL_WEB_DISK_ONLY=on` at a drained full down/up on a checkout containing `f57fcd828`. Kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh` (sha16 `1958460dbb2528ca`; check/apply/restore; NO_CODE rc 7, CONFLICT rc 5; self-test PASS 18:15Z, `selftest_kit881.out`, real env file hash unchanged). After the up: `after_up_881.py <date>` (sha16 `3de5b02f12586f9c`). Prediction: findings section 6 (P1-P5).
+  - Not done here (findings section 7): the cards page still reads only the CSV; the live lens's per-player lens has never had data; `/nhl/api/cards` p90 12.9 s is a lead.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
