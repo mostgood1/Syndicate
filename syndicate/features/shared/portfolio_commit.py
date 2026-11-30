@@ -402,6 +402,101 @@ def _effective_ev_pct(row: Mapping[str, Any]) -> float | None:
     return None if ev_pct is None else ev_pct - _fair_noise_penalty_pct(row)
 
 
+# THE FAIR'S MEASURED SIDE LEAN `[2026-11-29, lane fair-price-v2, user "Yes, build it" and the
+# loan "Take the loan (Recommended)"]`. PRE-REGISTERED, NOT TUNED HERE:
+# `.syndicate/findings_2026-11-29_nfl_prop_fair_lean_preregistration.md`.
+#
+# The board's fair for NFL player props leans to the over. Every graded two-sided over row on
+# the cheat sheets, 10-15..11-27, trailed its fair by -3.4 [-6.7, -0.1] pts (89 games). The
+# executor's own paper NFL prop orders: overs -4.8 [-8.4, -1.1], unders +4.5 [+0.8, +8.3]
+# (125 games). The fair is two-sided, so the lean is the books' own, and a devig method
+# cannot remove it.
+#
+# A CALIBRATION OF EACH LINE'S FAIR, NEVER A MARKET SWITCH (prime directive, learnings
+# 2026-10-05). A row in a cell's scope is priced on
+#     f_cal = sigmoid(logit(f) + s * LAMBDA),  s = +1 over / -1 under,
+# with LAMBDA frozen at the pre-registration's maximum-likelihood fit. Every line is still
+# decided on its own corrected EV. The shift acts where the fair-noise penalty acts: admission
+# (its own refusal name, after the noise gate) and the market-only Kelly probability. Here it
+# can refuse or shrink an over and size up an under that already clears the cut. It cannot
+# admit an under whose raw EV did not; that needs the board's fair, which is not this seam.
+#
+# OFF UNLESS NAMED. `SYNDICATE_PORTFOLIO_FAIR_LEAN` absent, empty, or naming no cell below is
+# the old behaviour bit for bit (unknown must not default permissive). `nfl_props` turns the
+# one cell on. The number lives here, not in the env, so the frozen value cannot drift at load.
+# A betting change: it loads only in a betting-change window, on the user's LOAD YES.
+FAIR_LEAN_CELLS: dict[str, tuple[str, float]] = {
+    # cell name: (sport, LAMBDA). Fit 10-15..11-27, 89 games: -0.1411, 95% [-0.277, -0.009].
+    "nfl_props": ("nfl", -0.141),
+}
+_FAIR_LEAN_TWO_SIDED_METHODS = frozenset({"consensus", "sharp_anchor"})
+_FAIR_LEAN_PHASE = "regular"
+
+
+def _fair_lean_cells_enabled() -> frozenset[str]:
+    raw = str(os.environ.get("SYNDICATE_PORTFOLIO_FAIR_LEAN") or "").strip().lower()
+    if not raw:
+        return frozenset()
+    return frozenset(name for name in (part.strip() for part in raw.split(",")) if name in FAIR_LEAN_CELLS)
+
+
+def _fair_lean_shift(row: Mapping[str, Any]) -> float:
+    """The signed logit shift (s * LAMBDA) for a row an enabled cell covers; 0.0 for every other row.
+
+    In scope only when ALL hold: the cell's sport; a player prop with an over/under side; a
+    two-sided fair (`quote.fair_method`); a MARKET-ONLY row (no sizing model edge); and the
+    game's Central date in the sport's regular season. An unknown date or phase is out of scope.
+    """
+    enabled = _fair_lean_cells_enabled()
+    if not enabled or not isinstance(row, Mapping):
+        return 0.0
+    side = str(row.get("side") or "").strip().lower()
+    if side not in ("over", "under"):
+        return 0.0
+    if _market_fair_family(row) != "prop" or _sizing_model_edge(row) is not None:
+        return 0.0
+    quote = row.get("quote")
+    method = str(quote.get("fair_method") or "").strip().lower() if isinstance(quote, Mapping) else ""
+    if method not in _FAIR_LEAN_TWO_SIDED_METHODS:
+        return 0.0
+    sport = str(row.get("sport") or "").strip().lower()
+    for name in sorted(enabled):
+        cell_sport, lam = FAIR_LEAN_CELLS[name]
+        if sport != cell_sport:
+            continue
+        from syndicate.features.shared.season_phase import season_phase
+        from syndicate.features.shared.timezone import central_date_from_iso
+
+        day = central_date_from_iso(row.get("commence_time"))
+        if day is None or season_phase(sport, day.isoformat()) != _FAIR_LEAN_PHASE:
+            return 0.0
+        return lam if side == "over" else -lam
+    return 0.0
+
+
+def _fair_lean_probability_shift(row: Mapping[str, Any], fair: float) -> float:
+    """f_cal - f for `fair`, in probability units; 0.0 when no enabled cell covers the row."""
+    shift = _fair_lean_shift(row)
+    if not shift or not (0.0 < fair < 1.0):
+        return 0.0
+    logit = math.log(fair / (1.0 - fair)) + shift
+    return 1.0 / (1.0 + math.exp(-logit)) - fair
+
+
+def _fair_lean_ev_pct(row: Mapping[str, Any]) -> float:
+    """EV points the calibration adds (an under) or takes off (an over); 0.0 out of scope."""
+    if not _fair_lean_cells_enabled():
+        return 0.0
+    quote = row.get("quote")
+    price = _as_float(quote.get("price")) if isinstance(quote, Mapping) else None
+    ev_pct = _as_float(row.get("ev_pct"))
+    profit = _net_profit_per_unit(price) if price is not None else None
+    if ev_pct is None or profit is None:
+        return 0.0
+    fair = (ev_pct / 100.0 + 1.0) / (profit + 1.0)
+    return _fair_lean_probability_shift(row, fair) * (profit + 1.0) * 100.0
+
+
 def _sizing_model_edge(row: Mapping[str, Any]) -> float | None:
     """The model edge the STAKE uses: the row's edge scaled by its measured record.
 
@@ -801,6 +896,13 @@ def sizing_inputs_with_provenance(
         # fair_adj = ((ev - penalty)/100 + 1)/(profit + 1) = fair - (penalty/100)/(profit + 1),
         # so the edge in probability points is -penalty/(profit + 1).
         model_edge_pct = -penalty / (profit + 1.0)
+        # THE FAIR'S MEASURED SIDE LEAN (`FAIR_LEAN_CELLS`, default off): the calibrated fair's
+        # difference from `fair`, added in probability points. The key is written only when the
+        # shift applies, so a row out of scope keeps its provenance bit for bit.
+        lean = _fair_lean_probability_shift(row, fair)
+        if lean:
+            provenance["fair_lean_pct"] = round(lean * (profit + 1.0) * 100.0, 4)
+            model_edge_pct += lean * 100.0
 
     raw_model = fair + (model_edge_pct / 100.0)
     if not (0.0 < raw_model < 1.0):
@@ -1224,6 +1326,17 @@ def commit_portfolio(
             if min_ev_source == "tuned_cell":
                 tuned_min_ev_refusals["below_min_ev_pct_after_fair_noise"] = (
                     tuned_min_ev_refusals.get("below_min_ev_pct_after_fair_noise", 0) + 1
+                )
+            continue
+        # THE FAIR'S MEASURED SIDE LEAN (`FAIR_LEAN_CELLS`, default off), by its own name, so the
+        # counter says how many bets the calibration alone removed. An under's shift is positive
+        # and never refuses here.
+        fair_lean_ev = _fair_lean_ev_pct(row)
+        if fair_lean_ev and effective_ev + fair_lean_ev < min_ev_cut:
+            refuse("below_min_ev_pct_after_fair_lean", row)
+            if min_ev_source == "tuned_cell":
+                tuned_min_ev_refusals["below_min_ev_pct_after_fair_lean"] = (
+                    tuned_min_ev_refusals.get("below_min_ev_pct_after_fair_lean", 0) + 1
                 )
             continue
         # THE VENUE'S FEE COMES OFF BEFORE SUBMIT (user decision 2026-09-21: "we should

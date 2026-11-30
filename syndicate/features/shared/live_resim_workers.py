@@ -44,6 +44,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 # "module:function" pairs a child may run. Nothing else is importable through the pipe.
 ALLOWED_JOBS = frozenset({
     "syndicate.features.ncaab.live_resim:pool_resim_job",
+    # NBA (lane live-state-freshness-guard): run only with SYNDICATE_NBA_LIVE_RESIM_WORKERS set; absent = the thread.
+    "syndicate.features.nba.live_resim:pool_resim_job",
 })
 MAX_CONSECUTIVE_FAILURES = 3
 # The children yield to the board builds and odds jobs when the host is saturated (POSIX nice; ignored on Windows).

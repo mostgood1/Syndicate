@@ -65065,3 +65065,68 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - **Held games are the right ones** (snapshots 00:22:32Z): PHX @ UTA Q4 0:38 on a 212 s state; Lipscomb @ Ohio St H2 1:35 on a 79 s state. Unheld: four NBA games at Q2 0:00 (not end game), North Texas @ Drake H1.
 - **Served page 00:23Z** (built-in browser, `/intelligence`, after its own query): 158 rail cards, 5 MODEL != LINE (WNCAAB Q3, NBA HALF x2, NBA Q3, WNCAAB Q2 0:00), none on PHX @ UTA or Lipscomb @ Ohio St; 0 console errors.
 - verify: rail_held_rows > 0 on a live end-game state and 0 MODEL != LINE on those games, MET.
+
+## 2026-11-30 00:48:21Z (6:48 PM CST 11-29) -- DEPLOY (claimed web, ff + reload-web, no env change): cheat-sheet section rules v8 (the main line's side is chosen by the EV rule again), `62cc5ca89` (lane `cheat-sheet-optimization` / `cheat-sheets`, todo #862) -- **MET**
+- betting change: **no**.
+  - v8 only changes which side of a player's line the sheet displays and counts. Nothing that bets reads the sheet's sections (as v5-v7).
+- **User, verbatim:** "Yes, load v8", then "clear to load". The load waited on the live-rail area owner's hold (d58574cb: "(b) hold. Please don't ff past `aa2b23e76` yet"), and lane `live-state-freshness-guard` then loaded its own change (deploys.md 2026-11-30 00:22:15Z).
+- **Every code commit this ff landed** (`aa2b23e76 -> 62cc5ca89`, 3 commits, listed in their own call before the merge), for #873's 3:30 AM CST down/up ride-along check:
+  - `f46de7e57`: cheat-sheet section rules v8.
+    - `cs.SECTION_RULES` goes 8. `primary_lines`' `side_score` drops the sim term for rules >= 8.
+    - `build_cheat_sheets` reads the day's rules before locking, and `lock_primaries(rules=)` locks that version's side.
+    - The page prints the v8 note (`ev_side_from`).
+    - **betting change: no.**
+  - `97dbb98a5`: the #877 follow-ups (NHL cards + live lens, lane `nhl-cards-game-state`).
+    - It sits behind `SYNDICATE_NHL_CARDS_SCOREBOARD_STATE`, which is ABSENT in every layer and in every running process (read 00:16:43Z, key name only; `nhl_switch_on_web` 0 before and after).
+    - So it changes nothing on web until #873's down/up adds `WEB__SYNDICATE_NHL_CARDS_SCOREBOARD_STATE=on`. Classified in deploys.md 2026-11-30 00:20Z.
+    - **betting change: no.**
+  - `62cc5ca89`: ledger only.
+  - The four freshness commits (`06500b7c3`, `5c56878cf`, `beb56d243`, `aa2b23e76`) and `07f8e0eab` were already in HEAD `aa2b23e76`. They were landed by lane `live-state-freshness-guard`'s ff and recorded in its 00:22:15Z entry. This ff did not land them.
+  - The fleet's 6 dirty data / report files are touched by none of the commits.
+- **Locks:**
+  - Web claim acquired at 00:47:44Z (token `21e89830`).
+  - Preflight was run from a worktree at origin/main (`fbea06ff2`). It returned CLEAR at 00:48:01Z for `62cc5ca89b7d018335edde21dd763f65cb062758`, with `--betting-change no`, 7 expectations, and a baseline read at 00:47:44Z.
+- **Event:**
+  - ff `aa2b23e76 -> 62cc5ca89` at 00:48:18Z.
+  - `reload-web` at 00:48:21Z: the old worker 3451946 drained; new workers 3472601 / 3472602. It finished in 18.1 s, healthz 200 on all 10 probes (max 1.77 s), 0 failures.
+  - No worker was restarted. The cheat-sheet builder reads the checkout at its next scheduled run, the 8:00 PM CST Tomorrow build.
+- **Measured, 00:48:47Z (`read_v8_page.sh`, `/cheatsheets?date=2026-11-29`), baseline -> after:**
+
+  | reading | before | after |
+  |---|---|---|
+  | fleet_commit | aa2b23e76 | 62cc5ca89 |
+  | template_v8_note | 0 | **1** |
+  | data_ev_side_from | 0 | **5** |
+  | template_trend_titles | 2 | 2 |
+  | data_section_rules_5 | 5 | 5 |
+  | nhl_switch_on_web | 0 | 0 |
+  | healthz | 200 | 200 |
+
+  Web log: 0 Tracebacks in the last 300 lines. Every prediction **MET**.
+- **In the in-app browser,** `?sport=nfl` at ~00:49Z, 0 console errors. 11-29 is a v5 day, so it keeps its v5 sections and shows no v8 note and no trend display. That is correct.
+- **OWED (verify):** the 8:00 PM CST Tomorrow build (~02:00Z 11-30) stamps the 11-30 sheets `section_rules` 8. This supersedes the v7 reading owed by the 23:31:39Z entry: v8 keeps v6's and v7's changes.
+  - `sim_edge`, `consistency` and `hot_streaks` are empty, and the trend keys hold the form rows.
+  - The page for `?date=2026-11-30` prints the v8 note and both trend displays.
+  - 11-30's first own-day build (8:30 AM CST) locks the EV side.
+  - Watcher: `watch_v6_2000.sh`.
+- Claim released after this entry lands.
+
+## 2026-11-30 00:54:07Z (6:54 PM CST) -- DEPLOY (claimed ff 62cc5ca89..349675174 + drained full down/up, one env key): NBA live re-sim draws in 2 worker processes, `LIVE_ODDS_WORKER__SYNDICATE_NBA_LIVE_RESIM_WORKERS=2` (lane `live-state-freshness-guard`; area live-rail, NBA file on LOAN from live-player-exit-gate with the basketball owner's conditions) -- **MET at the load**
+- betting change: **yes** (BC-080, resolved loaded 00:54:24Z, OUTSIDE the window as risk reduction). Fresher NBA live states change which in-play NBA lines are priced; nothing bets in-play (the live buyer is pregame-only).
+- **User, verbatim:** "load now - risk reduction" (00:46:35Z), then "now anyway" (00:47:45Z) to "loading now would pause the board for up to about 50 minutes during tonight's games ... Reply after the games or now anyway". Worker count 2 is the recommendation in the message before it (each child ~108 MB measured; 3 would put live-odds-worker ~230 MB over the declared 3,072 MB); the basketball owner: "workers=2 is fine".
+- **Ride-alongs** (`62cc5ca89..349675174`, runtime files listed before the ff): `68037672f` (live stake multiplier, `SYNDICATE_LIVE_STAKE_MULTIPLIER`, absent = 1.0 = off; 0 env-file lines, ABSENT on all three built role envs 00:49Z) and `349675174` itself (absent = the thread). refresh-worker and live-odds-worker also loaded everything since their last boot (`ad43edc61` / `6f7066bfc`): classified in C:\tmp\w873_load\README.md (through `ac0ef86ea`), this file's 2026-11-30 00:22:15Z entry (`..aa2b23e76`), and the cheat-sheets v8 / #877-follow-up entries (`..62cc5ca89`); `SYNDICATE_NHL_CARDS_SCOREBOARD_STATE` ABSENT on all roles, so #877 stays off.
+- **Locks:** three claims 00:50Z. Env backup `local_production.env.bak-nbaworkers-20261130T005056.724759174Z-3474845`; role env snapshot `run/env_before_nbapool_1130.json`. Drain acked; joint poll from this worktree at origin/main: `JOINT_CLEAR round 6 at 00:53:57Z` (web / refresh-worker / live-odds-worker CLEAR, `--betting-change yes --outside-window "risk reduction: ..."`, no supervisor job running). Board builds held ~3 min (00:51-00:54Z).
+- **Event:** ff 00:54:07Z (dirty overlap 0); down 00:54:07-00:54:16Z, rc 0; Start-ScheduledTask 00:54:22Z; all three roles up 00:54:24Z on `34967517`, healthz 200 00:54:40Z; undrain DRAIN_CLEARED; money LIVE; 0 tracebacks on all three roles; env compare OK (only `SYNDICATE_NBA_LIVE_RESIM_WORKERS` added, live-odds-worker only). Claims released.
+- **Measured** (`C:\tmp\nbapool\first_ticks.sh`, `mem.sh`):
+
+  | reading | before (00:50Z) | after |
+  |---|---|---|
+  | live-odds-worker `SYNDICATE_NBA_LIVE_RESIM_WORKERS` | ABSENT | **2** |
+  | NBA worker processes | 0 | **2** (`NBA_LIVE_RESIM_WORKER_STARTED` 00:54:26Z, pids 3479599 / 3479614, 108 MB each) |
+  | NBA tick, 4 late games | 23.3 / 24.3 s | 22.2 s (cold child start), then **7.2 s** (00:56:55Z) |
+  | anchors on the tick line | anchored=4 total_anchored=4 | anchored=4 total_anchored=4 (#780 / #834 unchanged) |
+  | live-odds-worker tree RSS | 2,639 MB (8 procs) | 2,107 MB (9 procs, a fresh boot: NOT the comparison) |
+  | host MemAvailable | 3,963 MB | 7,212 MB (fresh boot) |
+
+- verify, OWED: the first busy NBA slate (11-30 evening CST): tick elapsed with 6+ games in their first halves (11-29: 236-244 s) and the live-odds-worker tree + MemAvailable at the peak; fleet-ops is told if MemAvailable drops under ~2,300 MB (#873's soccer reserve refuses there). Basketball owner reads the first fresh NBA ticks for #834 and #789.
+- revert: delete the one env line (absent = the thread), then a drained full down/up; the code stays.

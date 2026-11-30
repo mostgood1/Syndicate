@@ -1690,7 +1690,8 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
                              carry: Optional[bool] = None,
                              carry_max_age: Optional[float] = None,
                              now: Optional[datetime] = None,
-                             remember_lines: Optional[bool] = None) -> dict[str, Any]:
+                             remember_lines: Optional[bool] = None,
+                             workers: Optional[int] = None, executor: Optional[Any] = None) -> dict[str, Any]:
     """`previous` is the last snapshot this loop wrote. Without it the tick behaves as before: scoreboard order,
     nothing carried. With it, games run stalest-first and a budget refusal republishes the game's last lane
     within `carry_max_age` (see "budget fairness" above), and each game's remembered lines publish the ones the
@@ -1718,6 +1719,19 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
     from syndicate.features.shared import live_player_status as lps
 
     exit_tally = exit_tick.new_tally()
+    # WHERE THE DRAWS RUN ("worker processes" below). `executor` is a test seam (`.submit(job, **kwargs) -> Future`
+    # whose result is `(value, meta)`); with no pool every game runs here, as before.
+    from concurrent.futures import FIRST_COMPLETED as _FIRST_COMPLETED, wait as _fwait
+
+    pool = executor if executor is not None else _nba_pool(resim_workers() if workers is None else max(0, int(workers)))
+    slots = max(1, int(getattr(pool, "workers", 1) or 1))
+    inflight: dict[Any, tuple[int, dict[str, Any], Any, Any, int]] = {}
+    timing = {"workers": slots if pool is not None else 0, "resim_jobs": 0, "worker_errors": 0}
+
+    def _finish(ctx: Mapping[str, Any], result: Any) -> dict[str, Any]:
+        return _nba_finish_row(ctx, result, date_str=str(date_str), league=league, inputs_root=inputs_root,
+                               prior_lines=prior_lines, remember_lines=remember_lines,
+                               carry_or_refuse=_carry_or_refuse)
 
     def _carry_or_refuse(event_id: str, home: str, away: str, facts: Optional[ResumeFacts],
                          refusal: NbaResimRefusal, match: Optional[Mapping[str, Any]] = None) -> dict[str, Any]:
@@ -1770,43 +1784,45 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
         inputs = with_live_mechanisms(inputs, mechanisms)
         match = {**match, "mechanisms": sorted(mechanisms), "resumeEngine": resume_engine_label(league, league_params_overrides_of(inputs),
                                                                    getattr(inputs.get("cfg"), "config_sha", None))}
+        ctx = {"event_id": event_id, "home": home, "away": away, "facts": facts, "match": match, "summary": summary,
+               "players_out": players_out}
+        seed = stable_seed(facts.event_id, facts.last_seq)
+        if pool is not None:
+            # PREPARE FIRST, THEN WAIT FOR A SLOT (the NCAAB pattern): the next game's fetch and resume overlap the
+            # workers' draws. A slot is a future not yet done.
+            while sum(1 for f in inflight if not f.done()) >= slots and clock() < deadline:
+                _fwait([f for f in inflight if not f.done()], timeout=max(0.0, min(1.0, deadline - clock())),
+                       return_when=_FIRST_COMPLETED)
         if clock() >= deadline:
             games.append(_carry_or_refuse(event_id, home, away, facts, NbaResimRefusal("budget_exhausted", "before_start")))
             continue
-        result = resim_live_game(inputs, gs, sims=sims, base_seed=stable_seed(facts.event_id, facts.last_seq),
-                                 deadline=deadline, clock=clock, league=league)
-        if isinstance(result, NbaResimRefusal) and result.reason == "budget_exhausted":
-            games.append(_carry_or_refuse(event_id, home, away, facts, result, match))
+        if pool is not None:
+            fut = pool.submit(POOL_JOB, inputs=dict(inputs), game_state=gs, sims=int(sims), base_seed=seed,
+                              deadline_epoch=time.time() + max(0.0, deadline - clock()), league=league)
+            inflight[fut] = (len(games), ctx, inputs, gs, seed)
+            games.append(None)  # this game's slot; filled in order once its draws come back
             continue
-        if not isinstance(result, NbaResimRefusal):
-            # #780: NBA full-game margin anchored to the close (see "margin anchor"); props below read the raw remainders.
-            result = apply_margin_anchor(result, facts, date=str(date_str), home=home, away=away, league=league,
-                                         root=inputs_root)
-            # #834: the full-game total anchored to the close the same way (see "total anchor"); absent switch = raw.
-            result = apply_total_anchor(result, facts, date=str(date_str), home=home, away=away, league=league,
-                                        root=inputs_root)
-        row = _lane_row(event_id, home, away, facts, result, match, league=league)
-        if not isinstance(result, NbaResimRefusal):
-            lines = lines_from_props_csv(props_csv_path(str(date_str), root=inputs_root, league=league),
-                                         row["home_name"], row["away_name"])
-            current = with_neighbour_lines(lines)
-            remembered = _merge_posted_lines(prior_lines.get(event_id), lines) if remember_lines else {}
-            gone = pulled_lines(remembered, current) if remember_lines else {}
-            props, coverage = build_live_props(result, actuals_from_summary(summary), current, pulled=gone,
-                                               players_out={normalize_name(p["player"]) for p in players_out or ()
-                                                            if not p.get("modelled")})
-            row["liveProps"] = props
-            row["livePropsCoverage"] = {**coverage, "lines_available": len(lines),
-                                        "lines_posted": sum(len(v) for v in lines.values()),
-                                        "line_window": LIVE_LINE_WINDOW,
-                                        "lines_remembered": sum(len(v) for v in remembered.values()),
-                                        "keys_pulled": len(gone), "pulled_line_window": PULLED_LINE_WINDOW,
-                                        "remember_lines": bool(remember_lines)}
-            if remember_lines:
-                row["postedLines"] = _posted_lines_payload(remembered)
-        if players_out is not None:
-            row["playersOut"] = players_out
-        games.append(row)
+        result = resim_live_game(inputs, gs, sims=sims, base_seed=seed, deadline=deadline, clock=clock, league=league)
+        games.append(_finish(ctx, result))
+    if inflight:
+        _fwait(list(inflight), timeout=max(0.0, deadline - clock()) + WORKER_GRACE_SECONDS)
+        for fut, (idx, ctx, inputs, gs, seed) in inflight.items():
+            timing["resim_jobs"] += 1
+            result: Any = None
+            if fut.done() and not fut.cancelled() and fut.exception() is None:
+                result = fut.result()[0]
+            elif fut.done() and not fut.cancelled() and clock() < deadline:
+                # A worker failed (named on its future): the draws run here, as before this pool existed.
+                timing["worker_errors"] += 1
+                result = resim_live_game(inputs, gs, sims=sims, base_seed=seed, deadline=deadline, clock=clock,
+                                         league=league)
+            else:
+                if fut.done() and not fut.cancelled():
+                    timing["worker_errors"] += 1
+                fut.cancel()
+                result = NbaResimRefusal("budget_exhausted", "worker_past_deadline")
+            games[idx] = _finish(ctx, result)
+    games = [g for g in games if g is not None]
     if exit_tally["live_games"]:
         print(f"[{str(league).lower()}_live_resim] PLAYER_EXIT_TICK "
               + " ".join(f"{k}={v}" for k, v in exit_tally.items()), flush=True)
@@ -1829,7 +1845,111 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
         "refusalsByReason": _refusals_by_reason(games),
         "carriedForward": sum(1 for g in games for lane in g.get("gameLens") or [] if lane.get("carriedForward")),
         "playerExits": exit_tally,
+        # Absent with the pool off, so the off snapshot is byte-for-byte what it was.
+        **({"resimTiming": {**timing, "worker_pids": sorted(getattr(pool, "pids_started", []) or [])}}
+           if pool is not None else {}),
     }
+
+
+def _nba_finish_row(ctx: Mapping[str, Any], result: Any, *, date_str: str, league: str, inputs_root: Optional[Path],
+                    prior_lines: Mapping[str, Any], remember_lines: bool, carry_or_refuse: Callable[..., Any]
+                    ) -> dict[str, Any]:
+    """One game's published row from its re-sim result: the code that ran inline after `resim_live_game`, moved
+    unchanged so the serial and the pooled paths share it (lane live-state-freshness-guard)."""
+    event_id, home, away, facts = ctx["event_id"], ctx["home"], ctx["away"], ctx["facts"]
+    match, summary, players_out = ctx["match"], ctx["summary"], ctx["players_out"]
+    if isinstance(result, NbaResimRefusal) and result.reason == "budget_exhausted":
+        return carry_or_refuse(event_id, home, away, facts, result, match)
+    if not isinstance(result, NbaResimRefusal):
+        # #780: NBA full-game margin anchored to the close (see "margin anchor"); props below read the raw remainders.
+        result = apply_margin_anchor(result, facts, date=str(date_str), home=home, away=away, league=league,
+                                     root=inputs_root)
+        # #834: the full-game total anchored to the close the same way (see "total anchor"); absent switch = raw.
+        result = apply_total_anchor(result, facts, date=str(date_str), home=home, away=away, league=league,
+                                    root=inputs_root)
+    row = _lane_row(event_id, home, away, facts, result, match, league=league)
+    if not isinstance(result, NbaResimRefusal):
+        lines = lines_from_props_csv(props_csv_path(str(date_str), root=inputs_root, league=league),
+                                     row["home_name"], row["away_name"])
+        current = with_neighbour_lines(lines)
+        remembered = _merge_posted_lines(prior_lines.get(event_id), lines) if remember_lines else {}
+        gone = pulled_lines(remembered, current) if remember_lines else {}
+        props, coverage = build_live_props(result, actuals_from_summary(summary), current, pulled=gone,
+                                           players_out={normalize_name(p["player"]) for p in players_out or ()
+                                                        if not p.get("modelled")})
+        row["liveProps"] = props
+        row["livePropsCoverage"] = {**coverage, "lines_available": len(lines),
+                                    "lines_posted": sum(len(v) for v in lines.values()),
+                                    "line_window": LIVE_LINE_WINDOW,
+                                    "lines_remembered": sum(len(v) for v in remembered.values()),
+                                    "keys_pulled": len(gone), "pulled_line_window": PULLED_LINE_WINDOW,
+                                    "remember_lines": bool(remember_lines)}
+        if remember_lines:
+            row["postedLines"] = _posted_lines_payload(remembered)
+    if players_out is not None:
+        row["playersOut"] = players_out
+    return row
+
+
+# ------------------------------------------------------------------------------------------- worker processes
+# LANE live-state-freshness-guard (coordinator 2026-11-29, citing the user's "These are risks and need immediate
+# solves vs waiting"; the basketball owner's LEND with its conditions). MEASURED 2026-11-29 23:09-23:23Z on the
+# fleet: `NBA_LIVE_RESIM_TICK` took 236-244 s a tick with 4-7 games live (19-45 s for 4-5 mostly late games on
+# 11-28), the live-odds-worker main process sat at 100% of a core, and lane states reached 382-572 s. The loop is a
+# thread in that process, so every draw shares one interpreter lock with the odds, lens and venue threads: the
+# problem `shared/live_resim_workers.py` measured for NCAAB on 11-07 and solved with worker processes.
+#
+# SWITCH `SYNDICATE_NBA_LIVE_RESIM_WORKERS`: ABSENT = 0 = the thread, exactly as before (the basketball owner's
+# condition: default off). 1..MAX_WORKERS runs each game's draws in its own child process; the seeds are the same
+# (`stable_seed`), so a game's numbers are the same in either path when the hash seed matches, and the children are
+# given PYTHONHASHSEED (the parent's, else "0"). Only the draws move: anchors (#780, #834), props and every other
+# read stay in the parent, in `_nba_finish_row`, on the same files and switches.
+WORKERS_ENV = "SYNDICATE_NBA_LIVE_RESIM_WORKERS"
+DEFAULT_WORKERS = 0
+MAX_WORKERS = 6
+POOL_JOB = "syndicate.features.nba.live_resim:pool_resim_job"
+WORKER_GRACE_SECONDS = 5.0
+import threading as _pool_threading  # noqa: E402
+
+_POOL_LOCK = _pool_threading.Lock()
+_POOL: Optional[Any] = None
+
+
+def resim_workers(env: Optional[Mapping[str, str]] = None) -> int:
+    """0..MAX_WORKERS. Absent, unparseable or negative = DEFAULT_WORKERS (0, the thread)."""
+    raw = str((env if env is not None else os.environ).get(WORKERS_ENV) or "").strip()
+    try:
+        value = int(raw) if raw else DEFAULT_WORKERS
+    except ValueError:
+        return DEFAULT_WORKERS
+    return min(max(value, 0), MAX_WORKERS) if value >= 0 else DEFAULT_WORKERS
+
+
+def _nba_pool(workers: int):
+    """The process's ONE NBA re-sim pool, or None to run in the thread. A pool that disabled itself is kept, so later
+    ticks run in the thread instead of re-spawning children that fail the same way."""
+    global _POOL
+    if workers <= 0:
+        return None
+    with _POOL_LOCK:
+        if _POOL is not None and _POOL.workers != workers:
+            _POOL.close()
+            _POOL = None
+        if _POOL is None:
+            from syndicate.features.shared.live_resim_workers import ResimWorkerPool
+
+            env = dict(os.environ)
+            env["PYTHONHASHSEED"] = env.get("PYTHONHASHSEED") or "0"
+            _POOL = ResimWorkerPool(workers, name="nba-live-resim", env=env)
+        return None if _POOL.disabled else _POOL
+
+
+def pool_resim_job(*, inputs: Mapping[str, Any], game_state: Any, sims: int, base_seed: int, deadline_epoch: float,
+                   league: str = LEAGUE):
+    """The job a worker process runs: `resim_live_game` on the WALL clock (a monotonic deadline means nothing in
+    another process)."""
+    return resim_live_game(inputs, game_state, sims=sims, base_seed=base_seed, deadline=deadline_epoch,
+                           clock=time.time, league=league)
 
 
 # ------------------------------------------------------------------------------------- the midnight roll (#776)
