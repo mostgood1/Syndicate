@@ -137,3 +137,27 @@ the live-lens build. No lane claims `nhl/live_lens.py`.
 
 **Fix (NOT built; put to the user).** In `_live_lens_card`, prefer the matched scoreboard row's real `gamePk` over the
 cards game's row counter. It is display only and web only, so not a betting change.
+
+## 7. Known limitation of `07f8e0eab`: a past date's snapshot can freeze mid-game (measured 2026-11-29 23:59Z)
+
+Each date's `scoreboard.csv` is rewritten by the odds sweep until the CST day ends, then never again:
+
+| date | last write (Z) | rows | states |
+|---|---|---|---|
+| 11-24 | 11-25 05:41:37 | 1 | OFF 1 |
+| 11-25 | 11-26 05:39:57 | 14 | OFF 11, FINAL 3 |
+| 11-26 | 11-27 05:36:36 | 0 | (empty file) |
+| 11-27 | 11-28 05:54:02 | 15 | OFF 15 |
+| 11-28 | 11-29 05:42:17 | 13 | OFF 12, **CRIT 1** (last start 03:00Z) |
+| 11-29 | 11-29 23:56:11 (still written) | 2 | OFF 1, LIVE 1 |
+
+So a late game still in progress at the day's last write stays `CRIT`/`LIVE` in that date's snapshot for good.
+
+**What #877 does with it:**
+- With the switch on, `/nhl/api/cards` for 11-28 reads that game **Live**. With it off, it reads Scheduled; both are
+  wrong.
+- The page already shows the frozen state client-side: `/nhl/api/scoreboard` serves the snapshot for past dates.
+- The 11-30 04:00 AM load check reads 11-29, whose last game (22:00Z start) ends long before that day's last write.
+
+**Follow-up fix (not built):** treat `LIVE`/`CRIT` as Final once the scheduled start is more than 6 h old. That is
+the same idea as `_normalized_game_status`'s 3 h rule for a stale `FUT`. It changes only the switched-on path.
