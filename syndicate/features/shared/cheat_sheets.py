@@ -517,7 +517,14 @@ def featurable(row: Mapping[str, Any]) -> bool:
 # stay on the page as TREND displays (`TREND_SECTIONS`: "consistency_trend", "hot_streaks_trend"), keys the record
 # (`cheat_sheet_record.FEATURED`) does not hold, so no reader counts them as picks; the two record keys stay empty on a
 # v7 sheet and keep their past days under their own stamp (RETIRED_SECTIONS).
-SECTION_RULES = 7
+# Version 8 (todo 862, user 2026-11-29 "Yes, build v8"; findings section 13, the side-rule forward test pre-registered in
+# lanes.md `79e6ac347`): `primary_lines` picks the main line's side by the EV rule again (rules 1's side choice). Where
+# the sim backs one side and the other has the better EV, the sim's side beat the EV side 10-15..11-12 (+0.18 u per
+# pair [+0.06, +0.31], 1,182 pairs) and LOST to it since 11-13 (-0.19 [-0.37, -0.02], 504 pairs; sim side -11.7%, EV
+# side +7.6%). Every row keeps the sim's number ("Sim projects" in Every prop), and Value still needs the sim (v2).
+SECTION_RULES = 8
+# The first day v8 picks the EV side, for the page's note: a load before that day's first game (`build_rules`).
+EV_SIDE_FROM = "2026-11-30"
 SIM_EDGE_MIN = 0.05
 SIM_EDGE_PER_PLAYER = 2
 # The first day each retired section stopped being featured. v6 and v7 assume a load before that day's first game
@@ -807,7 +814,10 @@ def primary_lines(rows: Sequence[Mapping[str, Any]], *, rules: int = SECTION_RUL
 
     Rules v2 (2026-11-13): of the main line's two sides, the one SmartSim projects >= SIM_EDGE_MIN beyond the line
     wins first, so "Sim vs the line" and every other section show ONE side of a player's stat. Measured over the
-    official record: where the sim took the side the EV rule did not, NBA +14.1% (230 bets) against +6.7% (1,021)."""
+    official record: where the sim took the side the EV rule did not, NBA +14.1% (230 bets) against +6.7% (1,021).
+
+    Rules v8 (2026-11-29): the EV side again. Since 11-13 the sim's side lost to the EV side on the same line (-0.19 u
+    per pair [-0.37, -0.02] over 504 pairs, findings_2026-11-27 section 13); a v2-v7 sheet keeps the sim's side."""
     groups: dict[tuple[str, str], list[int]] = {}
     for i, r in enumerate(rows):
         if featurable(r):
@@ -830,7 +840,8 @@ def primary_lines(rows: Sequence[Mapping[str, Any]], *, rules: int = SECTION_RUL
         def side_score(i: int) -> tuple:
             c = rows[i].get("check") or {}
             ev = c.get("ev_market")
-            sim = rules >= 2 and sim_backs(rows[i])
+            # Rules v2-v7: the sim's side first. Rules v8: the EV side again (findings section 13).
+            sim = 2 <= rules < 8 and sim_backs(rows[i])
             return c.get("verdict") != "one_sided_fair", sim, float(ev) if isinstance(ev, (int, float)) else float("-inf")
 
         keep.add(max((i for i in ids if rows[i].get("line") == main), key=side_score))
@@ -2219,6 +2230,7 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
         doc["section_rules"] = rules
         # The day each retired section stopped featuring ("Nov 30"), for the page's notes (rules v7: the trend displays).
         doc["retired_on"] = {k: _month_day(v) for k, v in RETIRED_SECTIONS.items()}
+        doc["ev_side_from"] = _month_day(EV_SIDE_FROM)       # rules v8's note
         # Rules v5: the record since launch the build stamped (`sim_edge_record`) prints beside the pre-launch one.
         doc["sim_edge_measured"] = sim_edge_measured_text(sport, since=sheet.get("sim_edge_record") if rules >= 5 else None)
         # The sections' own record, as the build stamped it (`section_records`, 2026-11-28); a sheet without the stamp

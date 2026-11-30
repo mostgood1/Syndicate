@@ -444,6 +444,12 @@ def commit_live_venue_plan(
             by_market=by_market,
             by_sport=by_sport,
         )
+        # THE LIVE STAKE STEP-UP (lane `live-stake-step-up`, plan step 1). After
+        # compounding and the band, so it multiplies the stake that would be placed.
+        # Off unless `SYNDICATE_LIVE_STAKE_MULTIPLIER` is in (1, HARD_CEILING].
+        from syndicate.features.shared.live_stake_multiplier import apply_live_stake_multiplier
+
+        apply_live_stake_multiplier(plan, venue=venue)
 
     # TAG what the 0% floor admitted (user: "tagged live_ev_floor=0"), so a
     # settled order can be split from the Suggested ones by its position_key.

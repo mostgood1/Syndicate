@@ -138,6 +138,16 @@ the live-lens build. No lane claims `nhl/live_lens.py`.
 **Fix (NOT built; put to the user).** In `_live_lens_card`, prefer the matched scoreboard row's real `gamePk` over the
 cards game's row counter. It is display only and web only, so not a betting change.
 
+**BUILT 2026-11-30 ~00:10Z** (user "Yes, build both"). It is behind the same switch,
+`SYNDICATE_NHL_CARDS_SCOREBOARD_STATE`, and changes only `_live_lens_card`'s link id.
+
+**Deliberately NOT changed: `_live_game_payload`** (the API's live games, `live_lens.py:295`). It keeps the row counter.
+For today's date it fetches the official boxscore by id inside the web request (`_official_boxscore_payload`,
+`live_lens.py:216-222`, `NhlWebClient()._get("/gamecenter/<id>/boxscore")`). With id "1" that call fails. A real id
+would START one NHL API call per live game on every `/nhl/api/live-lens` poll (the cards page polls it), against the
+web-does-no-heavy-work rule. Giving the API games the real id needs that boxscore moved into a worker artifact first:
+a lead, not this lane.
+
 ## 7. Known limitation of `07f8e0eab`: a past date's snapshot can freeze mid-game (measured 2026-11-29 23:59Z)
 
 Each date's `scoreboard.csv` is rewritten by the odds sweep until the CST day ends, then never again:
@@ -161,3 +171,28 @@ So a late game still in progress at the day's last write stays `CRIT`/`LIVE` in 
 
 **Follow-up fix (not built):** treat `LIVE`/`CRIT` as Final once the scheduled start is more than 6 h old. That is
 the same idea as `_normalized_game_status`'s 3 h rule for a stale `FUT`. It changes only the switched-on path.
+
+**BUILT 2026-11-30 ~00:10Z** (user "Yes, build both"), at **8 h**, not 6, to clear a long multi-OT playoff game:
+- `_scoreboard_stale_live` / `_scoreboard_effective_state` in `cards.py` turn a `LIVE`/`CRIT` state whose scheduled
+  start is at least 8 h old into `OFF`.
+- That covers both the API cards and the page bundle.
+- The frozen mid-game score is dropped, not shown as final, and `live_state.stale_snapshot_state` names the frozen
+  state.
+
+## 8. The follow-ups: tests, replay, load
+
+- **Tests:** 3 new in `tests/test_nhl_cards_scoreboard_state.py` (25 there) and 4 in the new
+  `tests/test_nhl_live_lens_game_link.py`. The cards tests pin the clock to the fixture's own read time (23:10:53Z), so
+  the 22:00Z LIVE row stays live. With the existing NHL cards, live-lens and live-actuals tests, **105 of 105 pass**.
+- **Read-only fleet replay, 2026-11-28, 00:09:11-13Z** (fleet code `ac0ef86ea` vs the new code; fleet python, nice
+  19):
+  - **Off:** the cards context and the bundle are byte-identical. The live-lens context differs only in its
+    generated-at timestamp (3 fields, 1 s apart).
+  - **On:** all 13 games read Final, including EDM @ SEA, frozen `CRIT` (03:00Z start), Final with no score. The bundle
+    reads 13 `OFF`. All 13 live-lens links carry the real 10-digit id. The API's live-game ids are unchanged (the row
+    counter).
+- **Load:** the switch is the same one #877 loads tonight (web only), so the follow-ups need only their code on web: an
+  ff past the follow-up commit plus reload-web. Not a betting change.
+- **Check:** `C:\tmp\w877_nhl_cards\after_reload_877b.py <past date>` (sha16 `542980b8e7c5c4f3`): SWITCH_OFF /
+  NOT_LOADED / MET / DEFECT. The dry run at 00:09:56Z read SWITCH_OFF, 0 of 13 links with a real id, and EDM @ SEA
+  "Scheduled", so it sees the defect.

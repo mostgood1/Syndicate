@@ -65027,3 +65027,41 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - The page for `?date=2026-11-30` prints the two trend displays and no form bet section.
   - Watcher: `watch_v6_2000.sh`, which prints each sheet's rules and the sections that differ from v5.
 - Claim released after this entry lands.
+
+## 2026-11-30 00:20Z (6:20 PM CST 11-29) -- CLASSIFICATION (no deploy): `97dbb98a5`, the two #877 follow-ups (NHL cards + live lens), lane `nhl-cards-game-state` (owner lane `nhl-owner`, session db579b68)
+- betting change: no. Nothing loads now. Display only, web only.
+  - It sits behind `SYNDICATE_NHL_CARDS_SCOREBOARD_STATE`, which is ABSENT on all three roles.
+  - #873's 3:30 AM CST 11-30 down/up adds `WEB__SYNDICATE_NHL_CARDS_SCOREBOARD_STATE=on` (#877, user "Yes, add #877" in session d58574cb's chat).
+- **For whoever next ffs the fleet past `97dbb98a5` and then reloads web:** once the switch is on, this commit goes live on web in that reload.
+  - (1) The `/nhl/live-lens` "Open game detail" links use the real NHL id, not the cards' row counter.
+  - (2) In `/nhl/api/cards` and the cards bundle, a snapshot frozen at `LIVE`/`CRIT` 8 h or more past its start reads Final, with no frozen score.
+  - The board is unaffected: it builds on refresh-worker, where the key is absent.
+- **Check after that reload** (read-only): `cd ~/Syndicate && nice -n 19 python3 /mnt/c/tmp/w877_nhl_cards/after_reload_877b.py 2026-11-28`.
+  - MET is expected: 13 of 13 real-id links, and EDM @ SEA reads Final.
+  - Dry run 00:09:56Z: SWITCH_OFF.
+- **Evidence:**
+  - 105 of 105 tests pass.
+  - Read-only fleet replay of 11-28, 00:09Z: off is identical to the fleet's code apart from generated-at; on gives 13 Final and 13 of 13 real-id links.
+  - Findings `.syndicate/findings_2026-11-29_nhl_cards_game_state.md`, sections 6-8.
+- **Its own load** (user "Yes, after MET", ~6:15 PM CST 11-29): an exact ff plus reload-web in the just-after-09Z slot, only when `C:\tmp\w877_nhl_cards\range_877b.sh` (sha16 `3867607acecc2f85`) reads `CASE=ff_clean`.
+  - At 00:16:43Z it read `CASE=blocked`: cheat sheets v8 (`f46de7e57`) and the live-rail stale hold (`06500b7c3..aa2b23e76`) are in the range, both unloaded.
+
+## 2026-11-30 00:22:15Z (6:22 PM CST) -- DEPLOY (claimed web, ff + reload-web, no env change): the Games rail's stale-state hold, `aa2b23e76` (lane `live-state-freshness-guard`, area live-rail) -- **MET**
+- betting change: **no**. Display only: `/api/board/live-rail` stamps `live_stale_hold` on rows of a game whose re-sim state is stale now, and the page's MODEL != LINE box honours it and needs the quote's age now <= 180 s (was 300). Nothing that prices, sizes or orders reads either.
+- **User, verbatim:** "load it". This answered "Ready to load. Reply \"load it\" and I'll do it now." (project thread, 6:20 PM CST).
+- **What it loads:** `06500b7c3` + `5c56878cf` (`live_stale_hold.py`; `live_endgame_freshness.RAIL_HOLD_SPORTS` / `rail_hold_reason`, GATED_SPORTS unchanged; college 60 s, the college owner's pricing age), `beb56d243` (the `apply_holds` call, LOAN from ncaab-total-overprojection), `aa2b23e76` (intelligence.html `liveRowFreshEdge`, loans recorded). Switch `SYNDICATE_LIVE_RAIL_STALE_HOLD`, absent = on.
+- **Ride-alongs** (`ac0ef86ea..aa2b23e76`, runtime files listed before the merge): `syndicate/features/nhl/cards.py` (#877, `07f8e0eab`), DEFAULT OFF behind `SYNDICATE_NHL_CARDS_SCOREBOARD_STATE` (absent = today). Everything else is ledger / docs / tests. The fleet's dirty engines/ reports/ data/ files are touched by none of the commits.
+- **Locks:** web claim acquired 00:21:25Z (token `02ea4b77`). Preflight from a worktree at origin/main `06dfa9166`: CLEAR at 00:21:33Z for `aa2b23e76ab57b87c19bcb3071d092a924935127`, `--betting-change no`, 3 expectations, baseline read 00:20:54Z.
+- **Event:** ff `ac0ef86ea -> aa2b23e76` at 00:22:12Z; `reload-web` 00:22:15Z: master 2724428 HUP, workers 3411161 / 3411162 -> 3451945 / 3451946, 3.5 s, healthz 200, 0 failures. No worker restarted.
+- **Measured** (`C:\tmp\livrail\read_guard.sh`, before 00:20:54Z -> after 00:22:20Z):
+
+  | reading | before | after |
+  |---|---|---|
+  | fleet_commit | ac0ef86ea | **aa2b23e76** |
+  | rail_stale_hold_key | absent | **present** |
+  | rail_held_rows | 0 | **99** of 897 (`nba:end_game_state_stale` 85, `ncaab:end_game_state_stale` 14) |
+  | template_age_now_const (lines) | 0 | **2** (declaration + use; the prediction of 1 miscounted lines) |
+
+- **Held games are the right ones** (snapshots 00:22:32Z): PHX @ UTA Q4 0:38 on a 212 s state; Lipscomb @ Ohio St H2 1:35 on a 79 s state. Unheld: four NBA games at Q2 0:00 (not end game), North Texas @ Drake H1.
+- **Served page 00:23Z** (built-in browser, `/intelligence`, after its own query): 158 rail cards, 5 MODEL != LINE (WNCAAB Q3, NBA HALF x2, NBA Q3, WNCAAB Q2 0:00), none on PHX @ UTA or Lipscomb @ Ohio St; 0 console errors.
+- verify: rail_held_rows > 0 on a live end-game state and 0 MODEL != LINE on those games, MET.

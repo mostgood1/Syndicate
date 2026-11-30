@@ -38,8 +38,8 @@ def _slate():
             _row("Rival", vs_opponent=strong, market="player_threes", line=2.5, event_id="e2")]
 
 
-def test_the_current_version_is_7():
-    assert cs.SECTION_RULES == 7 and cs.RETIRED_IN_V7 == ("consistency", "hot_streaks")
+def test_v7_still_stands_in_the_current_version():
+    assert cs.SECTION_RULES >= 7 and cs.RETIRED_IN_V7 == ("consistency", "hot_streaks")
     assert cs.TREND_SECTIONS == {"consistency": "consistency_trend", "hot_streaks": "hot_streaks_trend"}
     assert cs.RETIRED_SECTIONS["consistency"] == cs.RETIRED_SECTIONS["hot_streaks"] == "2026-11-30"
     assert cs.RETIRED_IN_V6 == ("sim_edge",) and cs.RETIRED_IN_V5 == ("pvp_skaters", "pvp_receivers")   # they stand

@@ -164,3 +164,47 @@ than not. A FAIL then means "not shown", not "absent".
 - The value is a correct fair for the bets the system already places, and a tested, flag-gated seam for calibrating a
   market-only fair. The next season's NFL, and any other sport with a measured lean, can reuse it with their own
   registration.
+
+## 7. Addendum 2026-11-29 6:25 PM CST: built on a branch, NOT on main (user "Yes, build it"; loan "Take the loan (Recommended)")
+
+- **Code:** branch `fpv2-nfl-prop-fair-lean`, commit `26f905082`. It is NOT pushed: the push needs the user's yes.
+  - The change is +113 lines in `syndicate/features/shared/portfolio_commit.py`: `FAIR_LEAN_CELLS`,
+    `_fair_lean_cells_enabled`, `_fair_lean_shift`, `_fair_lean_probability_shift`, `_fair_lean_ev_pct`; one
+    `below_min_ev_pct_after_fair_lean` refusal after the fair-noise gate; and the market-only `model_edge_pct` line
+    plus its `fair_lean_pct` provenance key.
+  - The edit is a loan from `sim-stake-earned-profile` (ledger `cb6a15a27`).
+- **Tests:** `tests/test_portfolio_commit_fair_lean.py` has 24 tests, all passing. They cover section 3's list, plus a
+  big over edge still being admitted and the Central-date phase. The 299 existing portfolio-commit and sizing tests
+  pass, including `test_portfolio_commit_input_checklist_allowlist.py`.
+- **Correction 1, the fit set.** `fit_lambda.py`'s loader counted 133 "Anytime TD: yes" rows (39 games) as overs.
+  Section 1's scope excludes yes/no markets.
+  - An over-only re-fit on the same dates gives −0.1442 [−0.284, −0.012] (`fit_over_only.py` `eddb49e9eaddc691`,
+    output `8c1ec3efbe3e7188`). The yes rows alone give −0.043.
+  - **The frozen −0.141 stands:** it differs from the over-only fit by 0.08 pts at f = 0.50.
+  - The read's population (section 4) and the code are both over/under only, so they agree.
+- **Correction 2, the verify reading.** `fair_lean_pct` is written to the sizing provenance only. The commit does not
+  copy that dict to the plan's stake breadcrumb, and the loan covers only the provenance key. So section 5's
+  "receipts carry `fair_lean_pct`" is replaced by two readings:
+  - the plan's refusal counter `below_min_ev_pct_after_fair_lean` is > 0 on the first NFL slate with in-scope overs,
+    and absent on non-NFL slates;
+  - on the same slate, an admitted NFL prop under's stake fraction is above what the raw fair gives.
+- **The practical effect, said plainly.** In the read's dry run, taking 11-13..11-27 as the forward window, the
+  calibrated EV fell to 0 or below for most NFL prop overs placed in that window:
+  - 33 of 34 live overs;
+  - 1,271 of 1,276 paper overs.
+
+  Their raw EV was 3-5%, and at typical prices the shift takes about 6-7 EV points. So at today's prices, in-scope
+  overs would mostly stop unless their raw EV is above about 7-8%. Unders that already clear the cut are sized up.
+  Each line is still its own decision: a 14% over edge is admitted (test
+  `test_every_line_is_its_own_decision_a_big_over_edge_is_still_admitted`).
+- **The read kit:** `C:\tmp\fpv2_overlean\read_1221.py` (sha256 `d283e6d3e8f748b8...`) and `run_read.sh`
+  (`60a9cdd22f6997c5...`).
+  - Dry run (fit 10-15..11-12, "forward" 11-13..11-27; mechanics only, those dates are fit dates): PASS, G1 +5.07
+    ×10⁻³ [−5.23, +15.01] per row, G2 upper −0.20 (`read_dry_out.txt` `c17a43e0056559b3`).
+  - Run now: `NOT_READ games=0` (`read_now_out.txt` `169cc6ab70254ca8`).
+- **Task `nfl-prop-fair-lean-read-1221`** runs Mon 2026-12-21 at 10:00 AM CST. It is saved in Bypass mode (the app's
+  task registry shows `permissionMode=bypassPermissions`), SKILL sha256 `f8a6f603bfdd0407...`. It pins both kit
+  hashes, records the verdict here, and never loads anything.
+- **Not done:**
+  - the push to main, which needs the user's yes;
+  - the load. A default-off push is not a betting change, but a fleet ff ships ALL of main.

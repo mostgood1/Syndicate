@@ -586,7 +586,7 @@ def _prediction_bundle_rows(selected_date: str) -> tuple[list[dict[str, Any]], s
             if snapshot_start:
                 enriched["scheduled_start_utc"] = snapshot_start
                 enriched["start_time_utc"] = snapshot_start
-            snapshot_state = _scoreboard_game_state(schedule_row)
+            snapshot_state = _scoreboard_effective_state(schedule_row, selected_date)
             if snapshot_state:
                 enriched["game_state"] = snapshot_state
         out.append(enriched)
@@ -712,6 +712,29 @@ def _scoreboard_game_state(row: dict[str, Any]) -> str:
     return str(row.get("gameState") or row.get("game_state") or row.get("state") or "").strip().upper()
 
 
+# A FROZEN LIVE STATE IS A FINISHED GAME (#877 follow-up, findings section 7). Each date's snapshot is last written
+# at the end of its CST day (~05:36-05:54Z, 11-24..11-28) and never again, so a late game still in play at that
+# write keeps `CRIT`/`LIVE` for good. Measured: 11-28's file holds 12 OFF and 1 CRIT (a 03:00Z start). Past this many
+# hours after its scheduled start a game is over: 8 h, which clears a long multi-OT playoff game.
+_SCOREBOARD_STALE_LIVE_HOURS = 8.0
+
+
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _scoreboard_stale_live(row: dict[str, Any], selected_date: str) -> bool:
+    if _scoreboard_game_state(row) not in _SCOREBOARD_LIVE_STATES:
+        return False
+    start = _parse_utc_datetime(_scoreboard_start_utc(row, selected_date))
+    return start is not None and start <= _now_utc() - timedelta(hours=_SCOREBOARD_STALE_LIVE_HOURS)
+
+
+def _scoreboard_effective_state(row: dict[str, Any], selected_date: str) -> str:
+    """The snapshot's state, except that a live state frozen long past its start reads `OFF`."""
+    return "OFF" if _scoreboard_stale_live(row, selected_date) else _scoreboard_game_state(row)
+
+
 def _scoreboard_start_utc(row: dict[str, Any], selected_date: str) -> str | None:
     """The scheduled start, or None for a date-only value or the writer's placeholder.
 
@@ -755,10 +778,12 @@ def _apply_scoreboard_state(games: list[dict[str, Any]], selected_date: str) -> 
         if row is None:
             out.append(game)
             continue
-        state = _scoreboard_game_state(row)
+        stale = _scoreboard_stale_live(row, selected_date)
+        state = _scoreboard_effective_state(row, selected_date)
         start = _scoreboard_start_utc(row, selected_date)
-        away_goals = _safe_float(row.get("away_goals"))
-        home_goals = _safe_float(row.get("home_goals"))
+        # A frozen mid-game score is not the final score: carry none rather than a wrong one.
+        away_goals = None if stale else _safe_float(row.get("away_goals"))
+        home_goals = None if stale else _safe_float(row.get("home_goals"))
         normalized = _normalized_game_status(
             status_text=state,
             detail_text="",
@@ -792,6 +817,8 @@ def _apply_scoreboard_state(games: list[dict[str, Any]], selected_date: str) -> 
             "startTime": start,
             "source": "scoreboard_snapshot",
         }
+        if stale:
+            updated["live_state"]["stale_snapshot_state"] = _scoreboard_game_state(row)
         if normalized["in_progress"] or normalized["final"]:
             if away_goals is not None:
                 updated["away"] = dict(away, score=away_goals)
