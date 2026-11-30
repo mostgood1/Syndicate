@@ -65320,3 +65320,22 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - J: the refresh-worker restart re-arms the parent recycle with boot head `f72ad57a8`; FLEET HOLD 23Z 11-30..05Z 12-01 (board-memory-owner) untouched -- this event ended 16:34Z.
 - owed: #873's functional reading on the first soccer slate with live-odds-worker's tree over 2,772 MB (`kit_after_up_873.sh 2026-11-30T16:32:46Z`, rail monitor); #877's evening reading (lane nhl-owner); the NFL shadow `[nfl_live_resim] CLOSE_ANCHOR_TICK mode=shadow` at the next NFL live tick, MNF 11-30 (NFL close-game thread); the live rail's NFL display check on MNF (live rail thread); BC-081's first-night reading (college-basketball-owner).
 - revert: each env item alone by removing its one line (absent = off) at a drained full down/up; BC-081 by its own key `SYNDICATE_COLLEGE_ENDGAME_FRESHNESS=off` (absent = ON). The code stays.
+
+## 2026-11-30 17:37:42Z (11:37 AM CST) -- READING (no deploy): the 11:30 AM CST build locked the 11-30 NFL, NHL and soccer sheets under v8 -- **MET**; v8's own-day locks are verified on every 11-30 sheet (lane `cheat-sheet-optimization`, todo #862)
+- betting change: no (a reading).
+- **What it verifies:** the OWED line of the 2026-11-30 15:52:05Z reading. NFL, NHL and soccer lock at their first own-day build that reads a full board, and each locked group's side equals `cs.primary_lines(rows, rules=8)`'s.
+- **The build** (`cheat_sheets.log`) generated NFL at 17:30:31Z, NHL at 17:32:24Z and soccer at 17:33:02Z. It is the first build since the WSL DNS outage ended (about 15:48Z).
+  - Full board reads: NFL `groups=63/63`, NHL `30/440`, soccer `120/127`.
+  - The 7:40 AM build's reads were 1 / 0 / 0. Watcher `watch_locks_rest.sh`, read at 17:37:42Z after the builder had been idle 280 s.
+- **Each 11-30 sheet:**
+
+  | sport | rules | rows | groups | locked | locked on v8's side | v7 != v8 groups | of those, on v8 / on v7 (sim) | Sim vs the line / Consistency / Hot streaks | trend rows |
+  |---|---|---|---|---|---|---|---|---|---|
+  | NBA (7:46 AM build) | 8 | 252 | 130 | 130 | 130 | 41 | 41 / 0 | 0 / 0 / 0 | 22 / 13 |
+  | NFL | 8 | 165 | 49 | 49 | 49 | 12 | 12 / 0 | 0 / 0 / 0 | 15 / 7 |
+  | NHL | 8 | 51 | 27 | 27 | 27 | 6 | 6 / 0 | 0 / 0 / 0 | 6 / 3 |
+  | soccer | 8 | 152 | 20 | 20 | 20 | 0 | 0 / 0 | 0 / 0 / 0 | 0 / 0 |
+
+- **Verdict: MET.** Across the four sports, v8 and v7 disagree in 59 groups. All 59 are locked on v8's better-priced side and 0 on the sim's side. Every other locked group is on v8's side too (226 of 226).
+- v6, v7 and v8 now have every reading they owed on 11-30, the first day they could apply: stamping (02:03:48Z), the served page, and the locks. NCAAB was written empty; NCAAF had no props.
+- **Next (reading, not owed by this load):** the 11-30 record, once the reconcile grades it. It is the first day whose record counts v8's sides. Read it with the week (findings section 13 H5: the sim side's -21.2% forward on 60 bets).
