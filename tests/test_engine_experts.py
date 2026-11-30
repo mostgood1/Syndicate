@@ -1078,6 +1078,15 @@ def test_nothing_in_the_app_reads_the_experts_yet():
     for path in list((REPO / "pipeline").glob("*.py")) + list((REPO / "syndicate").rglob("*.py")):
         if path == MODULE:
             continue
-        if "engine_experts" in path.read_text(encoding="utf-8", errors="ignore"):
-            readers.append(str(path.relative_to(REPO)))
+        # An IMPORT is a reader; a mention in a comment or docstring is not (2026-11-29: `college_basketball/
+        # endgame_freshness.py` cites `engine_experts.SPORT_CLOCK` in a comment and turned main's full suite red).
+        source = path.read_text(encoding="utf-8", errors="ignore")
+        if "engine_experts" not in source:
+            continue
+        for node in ast.walk(ast.parse(source)):
+            names = ([node.module or ""] + [a.name for a in node.names] if isinstance(node, ast.ImportFrom)
+                     else [a.name for a in node.names] if isinstance(node, ast.Import) else [])
+            if any("engine_experts" in n for n in names):
+                readers.append(str(path.relative_to(REPO)))
+                break
     assert readers == []
