@@ -2971,6 +2971,11 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - (3) #877 load (lane nhl-cards-game-state): `WEB__SYNDICATE_NHL_CARDS_SCOREBOARD_STATE=on`. User "Yes, next down/up" (~5:40 PM CST 11-29). It rides the next drained full down/up whose checkout contains `07f8e0eab`. The kit applies only then. #873's 3:30 AM CST run DECLINED it (~5:45 PM CST; it would carry it on the user's word in its own chat). It waits for the next drained down/up with `07f8e0eab` (lead area:fleet-ops). Betting change: no; no window needed.
   - (4) After the #877 load: the first NHL evening is read against findings section 5 (`/nhl/api/cards` state vs the snapshot for every game, the page's puck drop vs `gameDate`, and Layer 1 states unchanged).
   - (5) 2026-11-29 ~5:52 PM CST, checked on the user's "Yes, check it": the NHL live-lens page does NOT drop games (it joins by team names). Its "Open game detail" links use the cards' row-counter `gamePk` (`/nhl/game/1`), which opens the cards page with no game selected. Display only, web only (#877 findings section 6). The fix is NOT built; it is put to the user.
+    - BUILT 2026-11-30 ~00:15Z with the frozen-live rule, on main `97dbb98a5`, same switch. Load: an ff past it plus reload-web; check `after_reload_877b.py`.
+  - (6) BACKLOG, found 2026-11-30, not started: the NHL web pages call the NHL API inside web requests, against the web-does-no-heavy-work rule.
+    - `nhl/live_lens.py`: `_load_scoreboard_index` (today's date) and `_official_boxscore_payload` (today's live games, now masked by the row-counter id).
+    - `blueprints/nhl.py`: `_load_scoreboard_rows` behind `/nhl/api/scoreboard`, which the cards page polls. That file is lane surface-consistency-oversight's section.
+    - Fix shape: a worker-written live scoreboard and boxscore artifact that web reads. It needs its own lane.
 - CROSS-AREA HOLDERS of NHL files (lanes of other areas; each keeps its own claim):
   - `live-player-exit-gate`: `nhl/live_resim.py`, the player-exit section;
   - `cheat-sheets`: `nhl/skater_vs_goalie.py`;
