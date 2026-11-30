@@ -3077,6 +3077,13 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
     - It writes one deploys.md entry, a #877 todo bullet, and a STATUS line here.
     - OWED (this lane): the 11-30 evening reading (findings section 5).
   - KNOWN LIMITATION, measured 23:59Z: each date's snapshot is last written ~05:36-05:54Z (end of the CST day). 11-28's last write left one game at `CRIT`. With #877 on, `/nhl/api/cards` for that past date reads it Live; today it reads Scheduled, and the page's client overlay already shows the frozen CRIT. Findings section 7. Not fixed in `07f8e0eab`.
+- **STATUS 2026-11-30 ~00:15Z: BOTH FOLLOW-UPS BUILT, ON MAIN (this commit), NOT LOADED** (user "Yes, build both"; findings sections 6-8).
+  - (1) Live-lens links use the real NHL id.
+  - (2) A frozen `LIVE`/`CRIT` state more than 8 h past its start reads Final with no score.
+  - Same switch; display only; web only.
+  - The API's live games keep the row counter: a real id would start a request-path boxscore fetch.
+  - Tests: 105 of 105 pass. Fleet replay of 11-28 (00:09Z): off identical apart from the generated-at timestamp; on: 13 Final and 13 of 13 real-id links.
+  - Load: an ff past this commit plus reload-web, after tonight's switch is on. Check: `after_reload_877b.py` (dry run SWITCH_OFF).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops

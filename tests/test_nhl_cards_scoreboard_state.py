@@ -12,6 +12,7 @@ reachability test is `off != on` on the same files.
 from __future__ import annotations
 
 import copy
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -37,6 +38,15 @@ _SNAP_ROWS = [  # the fleet's 2026-11-29 snapshot as written at 22:54:17Z
     "2026020429,2026-11-29T22:00:00Z,Boston Bruins,Vancouver Canucks,BOS,VAN,2.0,0.0,LIVE,1,,Boston Bruins,"
     "Vancouver Canucks,scoreboard,GAME,2.0,NHL:2026-11-29:VAN@BOS:scoreboard:game:2",
 ]
+
+
+MEASURED_AT = datetime(2026, 11, 29, 23, 10, 53, tzinfo=timezone.utc)   # when the fixture snapshot was read
+
+
+@pytest.fixture(autouse=True)
+def _pin_clock(monkeypatch):
+    """The stale-live rule reads the clock; pin it to the fixture's own read time so a LIVE row stays live."""
+    monkeypatch.setattr(cards, "_now_utc", lambda: MEASURED_AT)
 
 
 def _write(root: Path, *, snap_rows: list[str] | None = None, pred_rows=None) -> None:
@@ -206,7 +216,43 @@ def test_off_bundle_and_context_do_not_depend_on_the_join_helpers(tmp_path, monk
     _write(tmp_path)
     ctx_off = copy.deepcopy(_context(tmp_path, monkeypatch, None))
     rows_off = copy.deepcopy(_bundle(tmp_path, monkeypatch, None))
-    for name in ("_scoreboard_start_utc", "_scoreboard_game_state"):
+    for name in ("_scoreboard_start_utc", "_scoreboard_game_state", "_scoreboard_effective_state", "_scoreboard_stale_live"):
         monkeypatch.setattr(cards, name, lambda *_a, **_k: (_ for _ in ()).throw(AssertionError(name)))
     assert _context(tmp_path, monkeypatch, None) == ctx_off
     assert _bundle(tmp_path, monkeypatch, None) == rows_off
+
+
+# ---- follow-up (findings section 7): a past date's snapshot freezes at its last write ----------------------------
+
+def test_a_live_state_frozen_long_past_its_start_reads_final_with_no_score(tmp_path, monkeypatch):
+    """11-28's last write (05:42:17Z 11-29) left a 03:00Z game at CRIT. Read the next morning, it is over."""
+    _write(tmp_path)
+    monkeypatch.setattr(cards, "_now_utc", lambda: datetime(2026, 11, 30, 10, 0, tzinfo=timezone.utc))
+    game = _by_teams(_context(tmp_path, monkeypatch, "on")["games"])[("Vancouver Canucks", "Boston Bruins")]
+    assert game["status"] == "Final" and game["detail"] == "Final"
+    assert game["live_state"]["final"] is True and game["live_state"]["in_progress"] is False
+    assert game["live_state"]["stale_snapshot_state"] == "LIVE"
+    assert game["live_state"]["away_pts"] is None and "score" not in game["away"]   # a frozen 0-2 is not the final
+    assert game["shared_is_live"] is False and game["shared_game_state"]["final"] is True
+    rows = _by_teams(_bundle(tmp_path, monkeypatch, "on"))
+    assert rows[("Vancouver Canucks", "Boston Bruins")]["game_state"] == "OFF"
+
+
+def test_the_stale_rule_waits_eight_hours_and_never_touches_off_or_fut(tmp_path, monkeypatch):
+    _write(tmp_path)
+    start = datetime(2026, 11, 29, 22, 0, tzinfo=timezone.utc)
+    for hours, expected in ((7.9, "Live"), (8.0, "Final")):
+        monkeypatch.setattr(cards, "_now_utc", lambda h=hours: start + timedelta(hours=h))
+        game = _by_teams(_context(tmp_path, monkeypatch, "on")["games"])[("Vancouver Canucks", "Boston Bruins")]
+        assert game["status"] == expected, (hours, game["status"])
+    final = _by_teams(_context(tmp_path, monkeypatch, "on")["games"])[("Minnesota Wild", "Chicago Blackhawks")]
+    assert (final["away"]["score"], final["home"]["score"]) == (2.0, 3.0)      # a real OFF keeps its score
+    assert "stale_snapshot_state" not in final["live_state"]
+
+
+def test_the_stale_rule_is_off_with_the_switch(tmp_path, monkeypatch):
+    _write(tmp_path)
+    monkeypatch.setattr(cards, "_now_utc", lambda: datetime(2026, 12, 5, tzinfo=timezone.utc))
+    games = _by_teams(_context(tmp_path, monkeypatch, None)["games"])
+    assert games[("Vancouver Canucks", "Boston Bruins")]["status"] == "Scheduled"
+    assert "live_state" not in games[("Vancouver Canucks", "Boston Bruins")]

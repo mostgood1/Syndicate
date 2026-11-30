@@ -98,6 +98,13 @@
 - **OWED:**
   - the user's load decision: one `WEB__` line at a drained full down/up (not a betting change, so no window needed);
   - after the load, the findings section 5 prediction on the first NHL evening.
+- **2026-11-29 ~5:50 PM CST:** the load is in #873's 3:30 AM CST drained down/up (user "Yes, add #877" in session d58574cb's chat): an exact ff to `07f8e0eab` plus the `WEB__` line.
+- **FOLLOW-UPS BUILT 2026-11-30 ~00:10Z** (user "Yes, build both"; findings sections 6-8). Both are behind the same switch, display only and web only:
+  - (1) the live-lens "Open game detail" links use the real NHL id instead of the row counter (`/nhl/game/1` opened the cards page with no game selected);
+  - (2) a snapshot frozen at `LIVE`/`CRIT` past 8 h after the start reads Final with no frozen score (11-28: EDM @ SEA).
+  - The API's live games keep the row counter on purpose: a real id would start an NHL boxscore fetch inside each web request.
+  - Tests: 105 of 105 pass. Fleet replay of 11-28: off identical; on reads 13 Final and 13 of 13 real-id links.
+  - Load: an ff past the follow-up commit plus reload-web; check with `after_reload_877b.py`. Not in tonight's exact ff.
 
 ### `#876` — **OWED ITEMS FROM 11 STALE LANES CLOSED BY THE 2026-11-29 LANE TRIAGE** `[2026-11-29, user "proceed" on the triage proposal; lanes.md blocks now read CLOSED 2026-11-29]`
 

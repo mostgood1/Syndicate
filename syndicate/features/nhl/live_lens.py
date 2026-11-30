@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from syndicate.features.nhl.cards import build_cards_page_context
+from syndicate.features.nhl.cards import cards_scoreboard_state_enabled
 from syndicate.features.nhl.sources import build_module_links
 from syndicate.features.nhl.sources import format_num
 from syndicate.features.nhl.sources import format_pct
@@ -425,6 +426,16 @@ def _live_lens_card(game: dict[str, Any], selected_date: str, scoreboard_row: di
         if isinstance(panel, dict) and str(panel.get("title") or "").strip()
     ]
     game_pk = str(game.get("gamePk") or "").strip()
+    # THE REAL NHL GAME ID (#877 follow-up, findings section 6). The cards game's `gamePk` is a row counter (1, 2,
+    # ...), so "Open game detail" went to /nhl/game/1, which redirects to /nhl/cards?gamePk=1. The page's cards carry
+    # the real ids (2026020428, read in the browser 11-29), so it matched no card and opened unselected. The matched
+    # scoreboard row has the real id. Behind the same switch as the cards' snapshot join (absent = today).
+    if scoreboard_row and cards_scoreboard_state_enabled():
+        real_pk = str(scoreboard_row.get("gamePk") or "").strip()
+        if real_pk.endswith(".0"):
+            real_pk = real_pk[:-2]
+        if real_pk.isdigit():
+            game_pk = real_pk
     metrics = []
     if score_text:
         metrics.append({"label": "Score", "value": score_text})
