@@ -74,6 +74,13 @@
 
 ---
 
+### `#879` — **NFL LIVE RE-SIM IN CLOSE GAMES: BLIND PHASE B OF THE CLOSE-GAME STUDY. In development (weeks 5-12) the close anchor plus an in-game yards-per-play update (C5) reached the in-play market inside 0.35-0.65 (dB +0.0010 +- 0.0106, vs +0.0200 for D4's anchor); a de-noised anchor (C3) is a small strict gain everywhere. Neither is proven until weeks 13+ grade blind** `[2026-11-30, lane nfl-closegame-study, user asked for the study via the coordinator]`
+
+- **Findings:** `.syndicate/findings_2026-11-30_nfl_closegame_study.md`. Prereg + scripts: `C:\tmp\nfl_closegame\` (inputs and replay machinery: `C:\tmp\livrail\d4\`; do not clean either until this closes).
+- **Owed (read-only):** replay weeks 13+ completed REG games with D4's `build_states.py` / `replay_R.py` / `market.py` (weeks set widened, nothing else changed), then grade C5 (frozen k 1.25, w 6.0) and C3 against the market with D4's rule. First read when in-band reaches >= 20 games (about week 15, mid-December); final after week 18.
+- **Only a Phase B PASS** can lift `UNINFORMATIVE_BAND` (`nfl/live_resim.py`). Building C5 (parse ESPN `boxscore.teams[].statistics.yardsPerPlay` from the summary the tick already fetches, anchor + normal form) is a betting change: default off, loaded only in a betting-change window with the user's explicit yes. Football area; `nfl/live_resim.py` is claimed by `live-player-exit-gate` (live-rail owner).
+- **Closed by the study, no change:** the double Agresti-Coull smoothing (D4 lead) does not cost anything (single - double Brier +0.0007 +- 0.0016 on 571 out-of-band ticks).
+
 ### `#878` — **LIVE-ODDS-WORKER RUNS OVER ITS RENDER-ERA 3,072 MB DECLARED BUDGET ON EVERY SLATE EVENING, SO EVERY MEMORY GATE IN THAT ROLE REFUSES WORK THE HOST HAS ROOM FOR. Today that costs only soccer's lens (paper; #873 loads tonight). It will cost MLB and WNBA live ticks and the MLB-sim odds-refresh overlap from their 2027 openers. Nothing to load now** `[2026-11-29, lane fleet-ops-owner, session d72d6967; user "proceed" to the owner's first step]`
 
 - **The budget:** `SYNDICATE_LOCAL_MEMORY_LIMIT_MB=3072` for live-odds-worker (`memory_observability.py:85`), a number sized for Render's container. Nothing enforces it on the fleet; it only feeds `memory_headroom_snapshot`, which the gates read: the soccer, MLB and WNBA live-lens gates (`live_lens_loop.py:559/689/711`), the MLB-sim headroom checks and the odds-refresh overlap (`live_refresh_loop.py:1290`, `:4058`, `:6166`).

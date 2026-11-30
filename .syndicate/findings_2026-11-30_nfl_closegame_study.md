@@ -1,0 +1,82 @@
+# NFL live re-sim in close games: can it get to the in-play market? (study "nfl-closegame", lane `nfl-closegame-study`)
+
+Read-only. Nothing changed on the fleet (no writes to its data root, Redis, logs or env; no process signalled) and no
+code changed. Betting change: no. Pre-registered 2026-11-30 03:53Z (9:53 PM CST 11-29) before any new candidate's
+outcome was computed. Everything (prereg, scripts, outputs): `C:\tmp\nfl_closegame\`; inputs are D4's frozen files in
+`C:\tmp\livrail\d4\` (`findings_2026-11-29_layer2_live_rail.md` s7). Both folders are scratch: a `C:\tmp` cleanup
+would lose Phase B's replay machinery, so keep them until #879 closes.
+
+## Why
+
+D4 (11-29) found that when the NFL live re-sim's home win probability is 0.35-0.65 it loses to the in-play market
+(Brier 0.228 vs 0.196 on the weeks 5-12 quarter-break replay R; 0.233 vs 0.206 on production's own ticks), and that
+anchoring the margin to the closing spread (G1) only closes about 40% of the gap. The user asked for a study to improve
+the model in close games.
+
+## Design (two phases, because weeks 5-12's outcomes were already read by D4)
+
+- **Phase A, development, weeks 5-12** (R: 269 quarter-break states / 98 games / 23 dates; in band 75 / 51 / 18).
+  Six candidates, fitted parameters leave-one-week-out. Can only label a candidate PROMISING and freeze it.
+- **Phase B, blind confirmation, weeks 13+** (not in the fleet's pbp when this was written). Frozen candidates, no
+  refit, D4's exact replay. Read when in-band reaches >= 20 games, final after week 18. Only Phase B can PASS (D4's
+  rule: in-band dB + 2 SE < 0, out of band not worse than G0 by > 2 SE, slope + 2 SE >= 1). Todo `#879`.
+
+Candidates (none uses the live market): C0 = G0 as published; C1 = G1 (D4's anchor); C2 = Stern normal from the close
+only, sigma 13.86, no engine; C3 = C1 with the 120-sim histogram replaced by a normal of the same mean/sd; C4 = C3
+with the sd scaled by a fitted k; C5 = C4 plus an in-game efficiency update, M + w x (home - away yards per play so
+far) x (elapsed share).
+
+## Phase A results (dB = Brier(candidate) - Brier(market), game-clustered SE; positive = worse than the market)
+
+| candidate | in band (75 / 51) dB vs market | dB vs C1 | out of band (194 / 91) dB vs market | all (269 / 98) dB vs C1 |
+|---|---|---|---|---|
+| C0 engine as published | +0.0326 +- 0.0141 | +0.0126 +- 0.0114 | +0.0084 +- 0.0061 | +0.0053 +- 0.0048 |
+| C1 close anchor (D4 G1) | +0.0200 +- 0.0069 | 0 | +0.0060 +- 0.0051 | 0 |
+| C2 Stern, no engine | +0.0234 +- 0.0117 | +0.0034 +- 0.0114 | +0.0079 +- 0.0039 | +0.0023 +- 0.0044 |
+| C3 smoothed anchor | +0.0177 +- 0.0062 | -0.0023 +- 0.0030 | +0.0031 +- 0.0043 | **-0.0027 +- 0.0014** |
+| C4 dispersion-scaled (k LOWO 0.85-1.25) | +0.0210 +- 0.0063 | +0.0010 +- 0.0029 | +0.0086 +- 0.0051 | +0.0021 +- 0.0018 |
+| C5 + in-game yards/play (k 0.95-1.45, w 3.5-6.0) | **+0.0010 +- 0.0106** | **-0.0190 +- 0.0085** | +0.0108 +- 0.0062 | -0.0019 +- 0.0040 |
+
+- **C5 is the only candidate that reaches the market in band** (Brier 0.1966 vs 0.1956; log loss -0.0037 +- 0.0228),
+  2.2 SE better than C1, and the only one with a positive weight beside the market (+0.57 +- 0.81, not significant).
+  By break, in band: after Q1 +0.0023, halftime -0.0083, after Q3 +0.0137 (n 41 / 22 / 12). **Three cautions:** w sat
+  at the registered grid's 6.0 ceiling in 6 of 8 folds; out of band C5 is worse than C1 (+0.0048 +- 0.0035, inside
+  the rule); and over ALL states it barely beats C1 (-0.0019 +- 0.0040). An unregistered wider grid (w to 14,
+  exploratory only) gave the same in-band number (+0.0017) and a worse out-of-band one (+0.0141). So the signal helps
+  exactly where the engine and market disagree and adds noise elsewhere. Label: **PROMISING, frozen for Phase B at
+  k 1.25, w 6.0.**
+- **C3 is a small, strict improvement that is shippable now**: removing the 120-sim histogram's Monte Carlo noise
+  beats C1 by -0.0027 +- 0.0014 over all states (1.9 SE), in and out of band. It does not reach the market. Frozen.
+- Selection per the rule: C5 (lowest in-band dB, out of band within 2 SE of C1, below C1), plus C3 as the best
+  candidate needing no new input.
+
+## Engine reads (what this teaches the sim)
+
+- **Dispersion is right.** The engine's remaining-margin sd matches the realised one: after Q1 11.7 vs 11.2, halftime
+  9.4 vs 9.6, after Q3 6.8 vs 7.0. Fitted k is 1.05 on all weeks. Spread is not the problem.
+- **Strength is the problem.** Kickoff E0 - close M: mean -1.09, sd 3.22 points over 98 games (the engine's ratings
+  disagree with the market by a field goal a game). The anchor fixes the pregame part; what is left is in-game
+  information the market prices and the engine cannot see. In-game yards per play carries a real share of it.
+- **Home bias after anchoring:** final - anchored mean is -1.3 / -1.6 / -1.1 points after Q1 / Q2 / Q3 (98 / 96 / 75
+  states, sd ~7-11, so about 1.3 SE). Not acted on; worth watching in Phase B.
+- **The input C5 needs is already fetched.** The live tick pulls one ESPN summary per in-progress game (the
+  `livePlayerStats` / player-exit hook in `nfl/live_resim.py`); its `boxscore.teams[].statistics` carries
+  `yardsPerPlay` and `totalOffensivePlays` (verified on a live summary, 2026-11-30 ~03:55Z: LV 5.0, CLE 5.7). Nothing
+  parses it today. Per `model_engine_standard.md`, wiring it would need the input checklist and a reachability test.
+
+## Side question S1: the double Agresti-Coull smoothing (D4 lead)
+
+On production's 571 out-of-band published ticks (31 games), single-smoothed Brier 0.1537 vs the double-smoothed
+0.1530 that `price_moneyline` serves: single - double +0.0007 +- 0.0016. Removing the second smoothing would NOT help
+(the engine is overconfident out of band, slope 0.74, so the extra shrink toward 0.5 slightly helps). **No change
+proposed**; the double smoothing is a code smell, not a cost.
+
+## What is owed
+
+- `#879` Phase B: replay weeks 13+ with D4's machinery and grade C5 and C3 frozen. First read at >= 20 in-band games
+  (about week 15, mid-December), final after week 18 (early January).
+- Only a Phase B PASS can lift `UNINFORMATIVE_BAND`. Building C5 for production (an ESPN `yardsPerPlay` parser, the
+  anchor and the normal form in the NFL live lane) is a betting change: default off, loaded only in a betting-change
+  window, with the user's explicit yes.
+- Owners told: football (`football-owner`) and live-rail (`layer2-rail-monitor`, which now holds lane
+  `live-player-exit-gate`'s claim on `nfl/live_resim.py`). This study edited neither file.
