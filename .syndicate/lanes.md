@@ -3019,7 +3019,8 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - (5) 2026-11-29 ~5:52 PM CST, checked on the user's "Yes, check it": the NHL live-lens page does NOT drop games (it joins by team names). Its "Open game detail" links use the cards' row-counter `gamePk` (`/nhl/game/1`), which opens the cards page with no game selected. Display only, web only (#877 findings section 6). The fix is NOT built; it is put to the user.
     - BUILT 2026-11-30 ~00:15Z with the frozen-live rule, on main `97dbb98a5`, same switch. Load: an ff past it plus reload-web; check `after_reload_877b.py`.
     - User "Yes, after MET" (~6:15 PM CST 11-29). The load waits for MET tonight, a clean range (`range_877b.sh` `CASE=ff_clean`; it read `blocked` at 00:16Z) and the just-after-09Z slot (earliest 12-01 ~3:15 AM CST). Or it rides another lane's ff past `97dbb98a5`; deploys.md 00:20Z CLASSIFICATION covers that case.
-  - (6) BACKLOG, found 2026-11-30, not started: the NHL web pages call the NHL API inside web requests, against the web-does-no-heavy-work rule.
+      - LOADED EARLIER THAN THAT: 2026-11-30 16:32:46Z in lane `fleet-ops-owner`'s combined drained down/up (deploys.md 16:32:46Z; the user's "proceed" in the fleet-ops thread), so the 12-01 run does not carry #877. `after_up_877.py 2026-11-29` MET (fleet-ops, 16:34Z); `after_reload_877b.py 2026-11-28` MET 17:52:15Z (this lane: 13 of 13 real-id links, the frozen game reads Final). Still OWED: the first NHL evening reading, (4).
+  - (6) TAKEN 2026-11-30 ~11:55 AM CST on the user's "Yes, start it": lane `nhl-web-api-offload`, todo `#881`. Found 2026-11-30: the NHL web pages call the NHL API inside web requests, against the web-does-no-heavy-work rule.
     - `nhl/live_lens.py`: `_load_scoreboard_index` (today's date) and `_official_boxscore_payload` (today's live games, now masked by the row-counter id).
     - `blueprints/nhl.py`: `_load_scoreboard_rows` behind `/nhl/api/scoreboard`, which the cards page polls. That file is lane surface-consistency-oversight's section.
     - Fix shape: a worker-written live scoreboard and boxscore artifact that web reads. It needs its own lane.
@@ -3028,6 +3029,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - `cheat-sheets`: `nhl/skater_vs_goalie.py`;
   - `surface-consistency-oversight`: `blueprints/nhl.py`, `nhl/cards.py` and `nhl/picks.py`.
 - CHILD 2026-11-29: lane nhl-cards-game-state opened in this area by session db579b68-ac5e-48f6-8fbd-f9c3e3f7b480 (scripts/lane_open.py --area nhl).
+- CHILD 2026-11-30: lane nhl-web-api-offload opened in this area by session db579b68-ac5e-48f6-8fbd-f9c3e3f7b480 (scripts/lane_open.py --area nhl).
 
 ### soccer-owner — OPEN — opened 2026-11-29 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - Area: soccer
@@ -3117,7 +3119,8 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - Hypothesis: Stated 2026-11-29 ~5:20 PM CST before any fix is tested. Two defects with one cause each. (a) The cards page's FUT badge and its puck drop of 11/28 6:00 PM CST come from _prediction_bundle_rows (cards.py:574-577) reading schedule-row keys game_state and scheduled_start_utc, which the scoreboard snapshot does not have: local_nhl_odds.write_scoreboard_snapshot writes gameState and gameDate. The join matches (the real gamePk lands) but state and start never do, so the start stays the bare date. (b) /nhl/api/cards says Scheduled because _games_from_artifact (cards.py:473) builds each game from the predictions row alone and never joins the snapshot.
 - Falsification test: (a) is false if, in a read-only fleet replay of 2026-11-29 with the switch on, the bundle rows still carry game_state FUT or a date-only start. (b) is false if, in the same replay with the switch on, the /nhl/api/cards games still read Scheduled while the snapshot says LIVE or OFF.
 - Verification: Tests: off == today exactly for build_cards_page_context and the bundle rows; on: LIVE -> Live, OFF -> Final, FUT -> Scheduled, the real start time, the T00:00:00Z placeholder ignored, an unmatched game untouched, a missing snapshot a no-op; off != on. A read-only fleet replay of 2026-11-29 off vs on. After a web-only load: /nhl/api/cards status matches the snapshot's state for every game, and the page's puck drop matches the NHL schedule.
-- Blocked by: the code reaching the fleet checkout (07f8e0eab is not in HEAD 6f7066bfc); the user's load yes is given
+- Blocked by: none (loaded 2026-11-30 16:32:46Z)
+- **STATUS 2026-11-30 ~11:55 AM CST: LOADED AND MET AT THE LOAD; THE EVENING READING IS OWED.** #877 and both follow-ups went live on web at 16:32:46Z in lane `fleet-ops-owner`'s combined drained down/up (deploys.md 16:32:46Z; fleet HEAD `f72ad57a8`; web master `NHL_CARDS_SCOREBOARD_STATE=on`, both workers ABSENT). `after_up_877.py 2026-11-29` MET (fleet-ops, 16:34Z). `after_reload_877b.py 2026-11-28` MET 17:52:15Z (this lane; `web_key` true, 13 of 13 real-id links, 1 frozen-live game reads Final). OWED: the 11-30 evening reading against findings section 5.
 - **STATUS 2026-11-29 ~5:35 PM CST: CAUSE MEASURED, BOTH HYPOTHESES HELD; FIX ON MAIN DEFAULT OFF; NOT LOADED** (todo `#877`, findings `.syndicate/findings_2026-11-29_nhl_cards_game_state.md`).
   - Switch `SYNDICATE_NHL_CARDS_SCOREBOARD_STATE` (absent = today). Tests: 22 new; 40 of 40 NHL cards tests pass.
   - Fleet replay 23:20Z (read-only, nice 19): off is byte-identical to the fleet's current code (full context and bundle). On: MIN @ CHI Final, VAN @ BOS Live P2, with the real starts; the bundle reads OFF/LIVE.
@@ -3224,6 +3227,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: the new findings file holds every P with its reading, denominator, window and verdict; deploys.md READING entry; todo #857 bullet
 - Blocked by: none
 - OUTCOME: GOAL MET (graded, read-only): #857 first evening: P1 PREDICTED (0.17/h), P2 NEITHER (+206.8 MB, n 2), P3 PREDICTED, P4 FALSIFIED on max (12,909 MB), P5 SAFETY OK, P6 PREDICTED (1.6% of 244), P7 PREDICTED in the evening / FALSIFIED on the day (3 afternoon kills of 49-63-min workers), P8 PREDICTED, P9 PREDICTED; CONFOUNDED: 3 reload-web HUPs (23:31, 00:22, 00:48Z) + a drained full down/up (00:54Z) inside the window. No rollback owed; clean re-read Mon 11-30 evening owed; findings_2026-11-29_web_anon_limit_first_evening.md.
+
+### nhl-web-api-offload — OPEN — opened 2026-11-30 — session db579b68-ac5e-48f6-8fbd-f9c3e3f7b480
+- Area: nhl
+- Goal: With SYNDICATE_NHL_WEB_DISK_ONLY on (web), the NHL pages make no NHL API call inside a web request: /nhl/api/scoreboard and the live lens read the live-odds-worker's scoreboard file (written each 60 s NHL tick from the score rows it already fetches, behind SYNDICATE_NHL_WEB_SCOREBOARD_WRITE) or the sweep's scoreboard CSV, and the live lens drops the per-game boxscore fetch; both switches default-off (absent = today) with off != on and reachability tests, on main; the load put to the user (todo #881, not a betting change)
+- Files: syndicate/features/nhl/web_scoreboard.py (NEW), tests/test_nhl_web_scoreboard.py (NEW), syndicate/features/nhl/live_lens.py (_load_scoreboard_index + the official boxscore call in _live_game_payload only), syndicate/blueprints/nhl.py (_load_scoreboard_rows only), syndicate/features/nhl/live_resim.py (build_live_lens_snapshot's one guarded web-scoreboard write after the slate features load only), .syndicate/findings_2026-11-30_nhl_web_api_offload.md (NEW), docs/ai_context/todo.md (#881 section only)
+- Hypothesis: n/a (build). Measured 11-25..11-30 web.log: today-dated /nhl/api/live-lens mean 2.0 s on a 2-game slate vs 108 ms past-dated; /nhl/api/scoreboard p50 573 ms; the live lens's boxscore call uses the cards row counter (/gamecenter/1/boxscore), so it never returns data
+- Falsification test: A switch-on replay on the fleet that still constructs NhlWebClient on any NHL page route, or a worker file whose rows do not join the cards' games by name as the CSV does
+- Verification: Tests (off == today with the fetch, on == no fetch, reachability); a read-only fleet replay of the web readers on the 11-30 slate; after the load: the web log's today-dated /nhl/api/live-lens and /nhl/api/scoreboard latency at the past-date level and the worker file's generatedAt within 120 s during a live NHL evening
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
