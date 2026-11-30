@@ -447,6 +447,38 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - Revert: remove the one line (absent = off), then a drained down/up.
 - Register: a betting change; `--loaded-at` is live-odds-worker's start.
 
+### R — NBA exact-target calibration (a BETTING change; a data file, no env line)
+- **Added 2026-11-30 ~4:30 PM CST, after install.** The load order is now A..R (I dropped). Both batch prompts and both
+  12-07 ask prompts were edited by lane `basketball-owner` on the user's instruction; their new hashes are in lane
+  `window-1208-batch`.
+- Add yes: the user answered "Yes go ahead" (2026-11-30 2:38 PM CST, project chat, message
+  cmsg_01JycxHQqWUEqfm81EsgUmRTAs4MLEixHbB4vE6cL5GPUA) to "Should I add the NBA exact-target fix to the 12-08 window
+  batch?", then wrote "Add the NBA exact-target item from lanes.md window-1208-batch (main d224e7f75) to the batch list,
+  the 12-07 ask task and the load task, and give it a letter." (3:49 PM CST, thread of lane `basketball-owner`). It adds
+  R; it is NOT a load yes.
+- LOAD yes OWED: a 12-07 LOAD YES under `#### R`, as for A-L. R has no gating record, but it should load after the
+  12-07 grades (#821 11 AM, #818 1 PM CST), which any 12-08 run is.
+- Change: create `~/syndicate-prod/data/nba_source/data/processed/nba_engine_config.json` =
+  `{"enabled": true, "league_params": {"exact_target_calibration": true}}`. NO env line, no restart needed: the reader
+  `_nba_engine_config_local` (`basketball_props_smart_sim.py`, commit `9beb1677c`, on the fleet since 10-15) re-reads it
+  per game. Its `league_params` ride on the pregame cfg as `league_params_overrides`, so the NBA live re-sim resumes on
+  the same engine through the persisted engine inputs. Absent = today.
+- What it changes: the NBA pregame player sim lands on its own target total (replay of 81 games 11-17..11-28: OFF
+  +6.21 [5.79, 6.71] over target, ON -0.19 [-0.58, +0.26]); served player prop means move <= 0.001 MAE (H-OS2). The live
+  re-sim starts ~6 points lower. Lane `basketball-owner` (H-OS1 corrected, H-OS2), main `36b982bb1`, `d79579fee`.
+- Kit: `C:\tmp\w1208_nbaexact\kit_nba_exact.sh` (sha16 `ebbb0b6dc9e1a6e9`): `check`, `apply` (refuses if the file
+  exists in any form, rc 5), `restore` (deletes the file only if its bytes are exactly the kit's, else rc 6),
+  `after_load <UTC>`. It takes no env backup and prints no `backup=` line. Self-test PASS 2026-11-30 ~4:20 PM CST
+  (`kit_selftest_nba_exact.sh`, output `selftest_1130.out`): absent check, write, exact JSON, second apply refused,
+  restore removes, a foreign file refused and left in place, `after_load` NOT_REACHED on an empty dir; the real file
+  reads ABSENT.
+- Tests: `tests/test_nba_engine_config.py`.
+- Load check: `kit_nba_exact.sh after_load <write UTC + 10 min>`: `MET` (every NBA engine-inputs pickle written since
+  carries the override), `NOT_REACHED` (no NBA pregame sim since: OWED, read by lane `basketball-owner`), or `DEFECT`.
+  Owed to lane `basketball-owner`: the first slate's served `score.total_mean` minus target within +/-2 (baseline +6.6).
+- Revert: `kit_nba_exact.sh restore` (deletes the file; effective from the next game sim). No down/up needed.
+- Register: a betting change; `--loaded-at` is the file write instant (`written at=` in the apply output).
+
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
 
 - **One count restart.** Every betting item restarts the scale-up gate's count once, together.
@@ -531,3 +563,4 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### O
 #### P
 #### Q
+#### R
