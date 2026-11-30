@@ -159,6 +159,18 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   upper bound.
 
 ### H — NCAAF live totals pair, #835 + #852 (three lines, always together)
+- **CHANGED 2026-11-30 ~12:25 PM CST: H is #835 ALONE, two lines. The text below is the 11-27 pair, kept as history.**
+  The user clicked "Yes, #835 alone" (11:49 AM CST 11-30, session 617b553b, the football owner) to "Load #835 alone in
+  the 12-08 NCAAF window?". Session 91b0c989 read it in that session's transcript. It is NOT a load yes.
+  - Lines: GLOBAL `SYNDICATE_NCAAF_LIVE_TOTAL_CALIBRATION=on` and `SYNDICATE_LIVE_TOTALS_PROB_SCALE_NCAAF=1`. REQUIRED
+    `f29c53e91`, `56e132d40`. Todo #835; lanes `football-owner` and `ncaaf-margin-aware-endgame`.
+  - Kit `C:\tmp\w1208_ncaaf835\kit_env_ncaaf835.sh` (sha16 `8c7fb9a117e9f6c0`), exactly `apply 835`. It refuses if
+    any of the eight NCAAF live keys is present. The pair kit is no longer used.
+  - Gate: #835's items 1 and 2 PASS on 11-28 (met: items 1-4 PASS). #852 is out: its own mechanism failed on both
+    hold-out slates, and all three of its expectations on 11-28.
+  - A LOAD YES must answer the #835-alone question. The 12-07 ask now puts that question.
+  - Owed at Army-Navy 12-12 (lane `football-owner`): `total_calibration.anchored > 0`, and no
+    `NCAAF_LIVE_BLOWOUT_DAMPING on` line.
 - Lines, GLOBAL:
   - `SYNDICATE_NCAAF_LIVE_TOTAL_CALIBRATION=on` and `SYNDICATE_LIVE_TOTALS_PROB_SCALE_NCAAF=1` (#835, `f29c53e91`,
     `56e132d40`);
@@ -182,6 +194,9 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   `total_calibration.anchored > 0` are OWED at the next live NCAAF game.
 
 ### I — #859 margin-aware end game (only on top of H)
+- **DROPPED 2026-11-30 ~12:25 PM CST: I is never IN. The text below is kept as history.** It went with the user's
+  "Yes, #835 alone" (under H above): #859 rode only on the #835 + #852 pair, and its timeouts fix was never built. Todo
+  #859 records it dequeued (`4e4db5fb7`). The 12-07 ask does not put I, and nothing is recorded under `#### I`.
 - Lines, GLOBAL: `SYNDICATE_NCAAF_LIVE_BLOWOUT_DAMPING_THRESHOLD=21`, `SYNDICATE_NCAAF_LIVE_BLOWOUT_DAMPING_SPAN=7`,
   `SYNDICATE_NCAAF_LIVE_ENDGAME=on`.
   - Code is `b2ff241ae`. BETTING CHANGE.
