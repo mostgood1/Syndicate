@@ -3002,6 +3002,11 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
       - Read 15:49Z: the key is absent on all roles; the checkout contains `07f8e0eab` and `97dbb98a5`. Web already runs that code after the 00:22Z and 00:48Z reloads, with the switch off.
       - #877 still needs the `WEB__` line at a drained full down/up, the user's standing "Yes, next down/up". The next one can carry it once the college lane has loaded `75ff08ce2` (a claimed refresh-worker TERM before today's first NCAAB tip).
       - That down/up's timing is owed to the user by #873's owner lane `layer2-rail-monitor`. The kit is unchanged and safe to run in it.
+      - RE-ARMED 2026-11-30 (relayed by `layer2-rail-monitor`, its ledger `9e35aebc3`): #877 rides task `w873-soccer-reserve-load-1201`, 09:30Z 12-01 (3:30 AM CST; backup 10:15Z).
+        - The user told that lane "Carry it", so the re-run carries the college gate `75ff08ce2`.
+        - No ff: HEAD `75ff08ce2` contains both #877 commits (`target_877.sh` CASE=already_has_877).
+        - The kit's `apply` runs after the down (rc 7/5 = skip). `after_up_877.py` runs on the 11-30 slate.
+        - OWED (this lane) after the up: `after_reload_877b.py 2026-11-28`, then the first NHL evening reading.
   - (4) After the #877 load: the first NHL evening is read against findings section 5 (`/nhl/api/cards` state vs the snapshot for every game, the page's puck drop vs `gameDate`, and Layer 1 states unchanged).
   - (5) 2026-11-29 ~5:52 PM CST, checked on the user's "Yes, check it": the NHL live-lens page does NOT drop games (it joins by team names). Its "Open game detail" links use the cards' row-counter `gamePk` (`/nhl/game/1`), which opens the cards page with no game selected. Display only, web only (#877 findings section 6). The fix is NOT built; it is put to the user.
     - BUILT 2026-11-30 ~00:15Z with the frozen-live rule, on main `97dbb98a5`, same switch. Load: an ff past it plus reload-web; check `after_reload_877b.py`.
