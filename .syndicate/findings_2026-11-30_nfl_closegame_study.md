@@ -80,3 +80,25 @@ proposed**; the double smoothing is a code smell, not a cost.
   window, with the user's explicit yes.
 - Owners told: football (`football-owner`) and live-rail (`layer2-rail-monitor`, which now holds lane
   `live-player-exit-gate`'s claim on `nfl/live_resim.py`). This study edited neither file.
+
+## Phase A2: the full game (user 2026-11-30 "shouldnt we test the full game?")
+
+Pre-registered as amendment A2 at 15:56Z (9:56 AM CST) before any in-quarter state was built. Population F, weeks 5-12:
+the first scrimmage play at or under 10:00 and 5:00 left in every quarter, plus Q4 2:00 (936 states; 891 replayed, 45
+from the 5 games refused `degenerate_ratings`; 745 with an in-play market, Q4 2:00 only 46 of 104 because books pull).
+C5 FROZEN (k 1.25, w 6.0, no refit), so this tests it on states it was never fitted on (the games are the same weeks).
+
+| segment | in band n / games | C5 vs market | C5 vs today's engine | out of band: C5 vs market | C5 vs engine |
+|---|---|---|---|---|---|
+| Q1-Q3 in-quarter | 190 / 73 | +0.0097 +- 0.0090 | **-0.0285 +- 0.0107** | +0.0021 +- 0.0053 | -0.0061 +- 0.0045 |
+| Q4 (10:00 / 5:00 / 2:00) | 33 / 24 | +0.0035 +- 0.0160 | **-0.0277 +- 0.0132** | -0.0016 +- 0.0048 | **-0.0109 +- 0.0052** |
+| all | 223 / 76 | +0.0088 +- 0.0087 | **-0.0284 +- 0.0101** | +0.0011 +- 0.0045 | -0.0075 +- 0.0037 |
+
+- The gain over today's engine holds in every quarter and is about 2-3 SE. Against the in-play market, C5 is within
+  noise everywhere (in band +0.009 +- 0.009). Today's engine is +0.037 +- 0.011 worse than the market there.
+- Q4 is NOT worse; it is the segment where C5 is closest to the market. So the pre-registered "keep refusing Q4" rule
+  did not trigger. Q4 2:00 is thin: 7 in-band states, and C3 / C5 trail C0 there (+0.02, n.s.). Watch it in Phase B.
+- The build changed accordingly (PR #133, `bcb0a0866`): shadow computes every quarter, and `on` serves Q4 only with
+  `SYNDICATE_NFL_LIVE_CLOSE_ANCHOR_Q4=on`, because Phase B decides Q1-Q3 and Q4 as separate segments.
+- Phase B (blind, weeks 13+) now grades breaks plus in-quarter states, per segment. Scripts: `C:\tmp\nfl_closegame\`
+  `build_states_F.py`, `market_F.py`, `replay_F.py` (18 min at nice 19), `score_F.py`; output `score_F.out`.
