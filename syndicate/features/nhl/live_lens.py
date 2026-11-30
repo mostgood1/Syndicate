@@ -16,6 +16,8 @@ from syndicate.features.nhl.sources import scoreboard_snapshot_path
 from syndicate.features.nhl.sources import slate_summaries
 from syndicate.features.nhl.sources import team_abbreviation
 from syndicate.features.nhl.sources import team_odds_snapshot_path
+from syndicate.features.nhl.web_scoreboard import load_disk_scoreboard_rows
+from syndicate.features.nhl.web_scoreboard import web_disk_only_enabled
 from syndicate.features.shared.live_lens_contract import attach_live_lens_contract
 from syndicate.features.shared.rank_board import build_rank_api_payload
 from syndicate.features.shared.rank_board import build_rank_page_context
@@ -75,7 +77,10 @@ def _file_timestamp(path: Path) -> str | None:
 
 def _load_scoreboard_index(selected_date: str) -> dict[tuple[str, str], dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    if selected_date == central_today_iso():
+    if web_disk_only_enabled():
+        # todo #881: no NHL API call inside the request -- the worker's tick rows, else the sweep's CSV.
+        rows = load_disk_scoreboard_rows(selected_date)
+    elif selected_date == central_today_iso():
         try:
             from syndicate.local_nhl_odds import NhlWebClient
 
@@ -313,7 +318,9 @@ def _live_game_payload(game: dict[str, Any], scoreboard_row: dict[str, Any] | No
         "odds": _live_odds_payload(team_odds),
     }
 
-    if selected_date != central_today_iso() or not game_pk:
+    # todo #881: with the disk-only switch on, no boxscore fetch inside the request. `game_pk` here is the
+    # cards' row counter, so that fetch (`/gamecenter/1/boxscore`) never returned data anyway.
+    if selected_date != central_today_iso() or not game_pk or web_disk_only_enabled():
         return payload
 
     official_payload = _official_boxscore_payload(game_pk)

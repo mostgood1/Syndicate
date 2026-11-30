@@ -32,6 +32,8 @@ from syndicate.features.nhl.sources import default_date
 from syndicate.features.nhl.sources import parse_iso_date
 from syndicate.features.nhl.sources import scoreboard_snapshot_path
 from syndicate.features.nhl.sources import slate_summaries
+from syndicate.features.nhl.web_scoreboard import load_disk_scoreboard_rows
+from syndicate.features.nhl.web_scoreboard import web_disk_only_enabled
 from syndicate.features.shared.rank_board import build_rank_api_payload
 from syndicate.features.shared.timezone import central_today
 from syndicate.features.shared.timezone import central_today_iso
@@ -60,7 +62,10 @@ def _query_string() -> str:
 
 def _load_scoreboard_rows(selected_date: str) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
-    if selected_date == central_today_iso():
+    if web_disk_only_enabled():
+        # todo #881: no NHL API call inside the request -- the worker's tick rows, else the sweep's CSV.
+        rows = load_disk_scoreboard_rows(selected_date)
+    elif selected_date == central_today_iso():
         try:
             from syndicate.local_nhl_odds import NhlWebClient
 

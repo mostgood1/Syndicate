@@ -1106,6 +1106,33 @@ def fetch_score_rows(date_str: str, *, timeout_seconds: float = 10.0) -> list[di
     return [g for g in (games or []) if isinstance(g, Mapping)]
 
 
+_WEB_SCOREBOARD_LAST_SIG: list[Any] = [None]
+
+
+def _write_web_scoreboard(date_key: str, rows: Sequence[Mapping[str, Any]], by_pk: Mapping[str, Any]) -> None:
+    """Write this tick's `/v1/score` rows for web (`nhl/web_scoreboard.py`, todo #881). Absent switch = nothing.
+
+    NEVER RAISES: a failed write is one log line, and the tick goes on exactly as it would with the switch
+    off. Names are `_published_team_names`, the board's spelling. The success line prints only when the
+    date, row count or live-game count changes, so the log shows the evening's transitions, not every tick.
+    """
+    try:
+        from syndicate.features.nhl import web_scoreboard
+
+        if not web_scoreboard.web_scoreboard_write_enabled():
+            return
+        written = web_scoreboard.write_web_scoreboard(
+            date_key, rows, names_for=lambda row: _published_team_names(row, by_pk)
+        )
+        live = sum(1 for row in rows if str(row.get("gameState") or "").strip().upper() in {"LIVE", "CRIT"})
+        sig = (date_key, written, live)
+        if sig != _WEB_SCOREBOARD_LAST_SIG[0]:
+            _WEB_SCOREBOARD_LAST_SIG[0] = sig
+            print(f"[nhl_live_resim] WEB_SCOREBOARD_WRITTEN date={date_key} rows={written} live={live}", flush=True)
+    except Exception as exc:
+        print(f"[nhl_live_resim] WEB_SCOREBOARD_WRITE_FAILED date={date_key} {type(exc).__name__}: {exc}", flush=True)
+
+
 def build_live_lens_snapshot(
     date_str: str,
     *,
@@ -1167,6 +1194,12 @@ def build_live_lens_snapshot(
         except Exception:
             slate_features = []
     by_pk = {str(getattr(g, "game_pk", "")).strip(): g for g in (slate_features or [])}
+
+    # todo #881: hand web the score rows this tick already fetched, so the NHL pages never call the NHL
+    # API inside a request. Production path only (an injected `score_rows` is a test), never on a failed
+    # fetch (the last good file stays and ages out), and before any sim so a slow tick cannot delay it.
+    if score_rows is None and slate_error is None:
+        _write_web_scoreboard(date_key, rows, by_pk)
 
     budget = float(budget_seconds) if budget_seconds is not None else live_resim_budget_seconds()
     intermission_resume = live_intermission_resume_enabled()
