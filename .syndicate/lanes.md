@@ -3116,6 +3116,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
     - So tonight's run does no ff (its `target_877.sh` reads CASE=already_has_877). The one `WEB__` line turns on #877 AND both follow-ups together at the up, NOT "after MET" as the user's yes said. The user has been told.
     - OWED (this lane) after the up: `after_reload_877b.py 2026-11-28`. The run itself checks `after_up_877.py 2026-11-29`.
     - Revert of all three: remove the one line, then a drained down/up.
+    - USER 2026-11-29 ~7:00 PM CST, this session: "Yes, keep it" to "Keep tonight's switch-on with the follow-ups going live together?". So all three go on at tonight's up, which replaces the "after MET" order. No change to the run.
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
