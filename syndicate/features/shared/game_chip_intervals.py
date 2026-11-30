@@ -901,6 +901,33 @@ def _resim_lane(sport: str, game: Mapping[str, Any]) -> Mapping[str, Any] | None
     return None
 
 
+def _display_only_block(sport: str, game: Mapping[str, Any]) -> dict[str, Any] | None:
+    """NFL's live projected final when the producer withheld its PRICE (lane live-state-freshness-guard; user
+    2026-11-29 9:46 PM CST: "The rail isn't displaying the info and it should").
+
+    The NFL re-sim refuses a game whose win probability lands in 0.35-0.65 (`uninformative_probability`; re-graded
+    11-29: Brier 0.228 vs the market's 0.196 in that band), so its lane stays `pregame` and the board's join prices
+    nothing. The producer still attaches what it simulated as `displayProjection`. This shows that projected final on
+    the chip, the rail's OURS, marked `display_only`; the win probability stays withheld (LIVE_WIN_WITHHELD) and no
+    board row gains a live probability, so the rail's MODEL != LINE box cannot fire from it."""
+    if sport != "nfl":
+        return None
+    for lane in game.get("gameLens") or []:
+        display = lane.get("displayProjection") if isinstance(lane, Mapping) else None
+        if not isinstance(display, Mapping):
+            continue
+        total, margin = _f(display.get("total")), _f(display.get("homeMargin"))
+        if total is None or margin is None:
+            return None
+        block = build_block(sport, source=SOURCE_LIVE, segments={}, final_total=total, final_margin=margin,
+                            home_win_prob=None, as_of=display.get("liveStateAsOf") or lane.get("as_of"),
+                            sims=display.get("simsRun"), final_only_ok=True)
+        if block is not None:
+            block["display_only"] = str((lane.get("refusal") or {}).get("reason") or "withheld")
+        return block
+    return None
+
+
 def _final_only_live_block(sport: str, chip: Mapping[str, Any], snapshot: Mapping[str, Any] | None,
                            date_value: str) -> dict[str, Any] | None:
     """NHL / NCAAF / NFL live: the re-sim's projected final (no period output), matched by team pair."""
@@ -918,7 +945,7 @@ def _final_only_live_block(sport: str, chip: Mapping[str, Any], snapshot: Mappin
             continue
         lane = _resim_lane(sport, game)
         if lane is None:
-            return None
+            return _display_only_block(sport, game)
         projection = lane["projection"]
         total, margin = _f(projection.get("total")), _f(projection.get("homeMargin"))
         if total is None or margin is None:

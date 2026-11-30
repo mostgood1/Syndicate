@@ -151,3 +151,39 @@ def test_live_rail_payload_stamps_held_rows_and_off_leaves_them(monkeypatch):
     off = live_rail_rows.live_rail_payload("2026-11-29", env={})
     assert off["stale_hold"] == {}
     assert hold.HOLD_KEY not in off["rows"][0]
+
+
+# --- NFL display-only projected final on the chip (user 2026-11-29 9:46 PM CST) ----------------------------------
+
+def test_nfl_band_refusal_shows_its_projected_final_on_the_chip_display_only(monkeypatch):
+    from syndicate.features.shared import game_chip_intervals as gci
+    from tests.test_game_chip_intervals import _other_chip, _patch_sources
+
+    gci.clear_cache()
+    refused = {"source": "pregame", "ok": False, "as_of": "t",
+               "refusal": {"reason": "uninformative_probability", "detail": "p=0.5403"},
+               "displayProjection": {"total": 41.6, "homeMargin": 1.8, "simsRun": 300, "liveStateAsOf": "t2"}}
+    _patch_sources(monkeypatch, other_live={"nfl": {"games": [
+        {"away_name": "las vegas raiders", "home_name": "cleveland browns", "away_code": "LV", "home_code": "CLE",
+         "gameLens": [refused]}]}})
+    chip = _other_chip("nfl", state="live", key="2026_12_LV_CLE", away=("Las Vegas Raiders", "las vegas raiders", "LV"),
+                       home=("Cleveland Browns", "cleveland browns", "CLE"))
+    gci.attach_interval_projections([chip], "2026-11-29")
+    block = chip["intervals"]
+    assert block["source"] == "live_resim" and block["display_only"] == "uninformative_probability"
+    assert block["final"]["total"] == 41.6 and block["final"]["home_margin"] == 1.8
+    assert block["final"]["home_win_prob"] is None and block["as_of"] == "t2" and block["sims"] == 300
+
+
+def test_nfl_refusal_without_a_display_projection_still_gives_no_block(monkeypatch):
+    from syndicate.features.shared import game_chip_intervals as gci
+    from tests.test_game_chip_intervals import _other_chip, _patch_sources
+
+    gci.clear_cache()
+    refused = {"source": "pregame", "ok": False, "as_of": "t", "refusal": {"reason": "game_not_in_progress"}}
+    _patch_sources(monkeypatch, other_live={"nfl": {"games": [
+        {"away_name": "las vegas raiders", "home_name": "cleveland browns", "gameLens": [refused]}]}})
+    chip = _other_chip("nfl", state="live", away=("Las Vegas Raiders", "las vegas raiders", "LV"),
+                       home=("Cleveland Browns", "cleveland browns", "CLE"))
+    gci.attach_interval_projections([chip], "2026-11-29")
+    assert "intervals" not in chip
