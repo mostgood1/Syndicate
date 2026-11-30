@@ -31,7 +31,9 @@ anchor assumes, by as much as the game so far has shown. The normal replaces the
 --------------------------------------------------------------------------
 WHAT IT REFUSES (and then the lane is exactly today's, band guard included)
 --------------------------------------------------------------------------
-- `late_game_untested`: r < 0.25 (the fourth quarter). The study graded the breaks after Q1, Q2 and Q3 only.
+- `q4_switch_off` (mode `on` only): r < 0.25, the fourth quarter, unless `SYNDICATE_NFL_LIVE_CLOSE_ANCHOR_Q4=on`.
+  Shadow computes it everywhere. Phase A2 (in-quarter states, weeks 5-12, C5 frozen, no refit) found Q4 no worse:
+  in band +0.0035 (se 0.0160) vs the market and -0.0277 (se 0.0132) vs today's engine; Phase B decides Q4 on its own.
 - `no_closing_spread`, `no_yards_per_play`, `no_kickoff_margin`, `kickoff_margin_pending` (at most
   `MAX_KICKOFF_SIMS_PER_TICK` kickoff re-sims a tick, #241), `no_distribution`, `no_event_id`.
 
@@ -50,13 +52,14 @@ from datetime import date, timedelta
 from typing import Any, Callable, Iterable, Mapping, Optional
 
 SWITCH_ENV = "SYNDICATE_NFL_LIVE_CLOSE_ANCHOR"
+Q4_SWITCH_ENV = "SYNDICATE_NFL_LIVE_CLOSE_ANCHOR_Q4"
 _ON = frozenset({"1", "true", "on", "yes"})
 _SHADOW = frozenset({"shadow"})
 
 #: Frozen at the Phase A all-weeks fit (prereg `C:\\tmp\\nfl_closegame\\prereg.md`). Changing either needs a new grade.
 K_DISPERSION = 1.25
 W_YPP_POINTS = 6.0
-#: The study graded states at r = 0.75, 0.50 and 0.25 only. Nothing later is served.
+#: Below this share left (the fourth quarter) `on` serves only with the Q4 switch; see `q4_enabled`.
 MIN_REMAINING_SHARE = 0.25
 MAX_KICKOFF_SIMS_PER_TICK = 4
 _QUOTES_TTL_S = 600.0
@@ -66,6 +69,13 @@ SOURCE = "book_quotes_close+live_kickoff_resim+espn_yards_per_play"
 _QUOTE_SOURCES: dict[str, tuple[float, Any]] = {}
 _CLOSE_CACHE: dict[tuple, tuple[float, int]] = {}
 _E0_CACHE: dict[tuple, float] = {}
+
+
+def q4_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    """`SYNDICATE_NFL_LIVE_CLOSE_ANCHOR_Q4=on` lets `on` serve the fourth quarter too. Absent = refused: Phase B
+    decides Q1-Q3 and Q4 as separate segments (prereg amendment A2)."""
+    raw = str((env if env is not None else os.environ).get(Q4_SWITCH_ENV, "") or "").strip().lower()
+    return raw in _ON
 
 
 def mode(env: Optional[Mapping[str, str]] = None) -> str:
@@ -303,8 +313,7 @@ def resolve(result: Any, *, state: Any, home_name: str, away_name: str, ratings:
 
     r = remaining_share(getattr(state, "period", None), getattr(state, "clock_seconds", None))
     block["remainingShare"] = round(r, 4)
-    if r < MIN_REMAINING_SHARE:
-        return fallback(), _refuse(ctx, "late_game_untested", block)
+    late = r < MIN_REMAINING_SHARE
     moments = margin_moments(result.get("margin_dist") or {})
     if moments is None:
         return fallback(), _refuse(ctx, "no_distribution", block)
@@ -350,6 +359,9 @@ def resolve(result: Any, *, state: Any, home_name: str, away_name: str, ratings:
     ctx.count("anchored")
     if ctx.mode != "on":
         return fallback(), block
+    if late and not q4_enabled(env):
+        # Computed and recorded (shadow evidence), not served: the fourth quarter is its own Phase B segment.
+        return fallback(), _refuse(ctx, "q4_switch_off", block)
     published = dict(result)
     published["engine_model_home_win_prob"] = result.get("model_home_win_prob")
     published["model_home_win_prob"] = round(p, 6)

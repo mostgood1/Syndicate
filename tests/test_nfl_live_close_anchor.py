@@ -112,16 +112,24 @@ def test_on_but_refused_keeps_todays_band_refusal(monkeypatch):
     assert on["coverage"]["close_anchor"]["refused:no_closing_spread"] == 1
 
 
-def test_fourth_quarter_is_untested_and_refused(monkeypatch):
+def test_fourth_quarter_needs_its_own_switch_to_serve_and_shadow_still_records_it(monkeypatch):
     global LIVE_ROW
     saved = LIVE_ROW
     LIVE_ROW = {**saved, "period": 4, "clock_seconds": 600}
     try:
         on = _snap(mode="on", band=(0.0, 1.0), monkeypatch=monkeypatch)
+        shadow = _snap(mode="shadow", band=(0.0, 1.0), monkeypatch=monkeypatch)
+        BASE_ENV[A.Q4_SWITCH_ENV] = "on"
+        q4 = _snap(mode="on", band=(0.0, 1.0), monkeypatch=monkeypatch)
     finally:
         LIVE_ROW = saved
-    assert on["games"][0]["closeAnchor"]["refusal"] == "late_game_untested"
+        BASE_ENV.pop(A.Q4_SWITCH_ENV, None)
+    assert on["games"][0]["closeAnchor"]["refusal"] == "q4_switch_off"
+    assert "anchoredHomeWinProb" in on["games"][0]["closeAnchor"]
     assert on["games"][0]["gameLens"][0]["refusal"]["reason"] == "uninformative_probability"
+    assert "refusal" not in shadow["games"][0]["closeAnchor"]
+    assert "anchoredHomeWinProb" in shadow["games"][0]["closeAnchor"]
+    assert q4["games"][0]["gameLens"][0]["modelHomeWinProb"] == q4["games"][0]["closeAnchor"]["anchoredHomeWinProb"]
 
 
 def test_kickoff_sims_are_bounded_per_tick_and_cached(monkeypatch):
