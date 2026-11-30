@@ -65163,3 +65163,37 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - **Gates:** claims refresh-worker 03:24:12Z, web 03:25:5xZ. Preflight refresh-worker returned HOLD twice (a stale `portfolio_commit` build-in-flight read after BOARD_BUILD_TIMING 03:25:02Z); preflight **web CLEAR** (target 75ff08ce2, `--betting-change yes --outside-window` risk reduction), from the worktree at origin/main 75ff08ce2. An ff kills nothing.
 - **NOT LOADED:** the board child (pid 3479654, up 9,115 s at 03:26:23Z) and the refresh-worker parent (3479563, book-grid tick / rail overlay) keep the old code until they restart. No NCAAB or WNCAAB game was live (LIVE_GAMELINE_JOIN index=0 at 03:20Z), so nothing is exposed tonight. It loads at fleet ops' #873 drained down/up planned 09:30Z 11-30 (3:30 AM CST); fallback if that does not run: a claimed refresh-worker TERM at an after-save point before Monday's first NCAAB tip.
 - **verify (owed, after the load):** `[live_gameline_join] COLLEGE_ENDGAME_FRESHNESS sport=ncaab mode=on judged>0` lines on the 11-30 slate with `refused` > 0 in the last 4:00 / OT, and 0 priced NCAAB h2h/spreads ledger rows in the last 4:00 / OT with record age > 60 s.
+
+## 2026-11-30 04:34Z (10:34 PM CST 11-29) -- READING (no deploy): Sunday night LV @ CLE (16-13), todo `#823` and `#753`, lane `football-owner`, against the pre-registration `90d75bddb` (2026-11-29 23:20Z, before kickoff). **#823: NOT MET as pre-registered, on criterion (c) alone, by 48 s; every freshness test MET. #753: PARTLY (86.5%).**
+- betting change: no. Reads only; nothing loads.
+- **Watcher:** 319 polls, 23:13:21Z to 04:31:28Z, 0 failed. It stopped after 10 `final` polls. The LV @ CLE chip first read `live` at 01:25:28Z (Q1 15:00) and `final` at 04:22:28Z, which is the pre-registered final. Raw data: `C:\tmp\snf1129\poll.jsonl`.
+- **#823, freshness of NFL live quarter/half lines** (the reading owed under `#876`'s `nfl-live-segment-every-run` line).
+  - Script: `C:\tmp\snf1129\nfl_seg_reading.py`, byte-identical to `C:\tmp\nflrail817\nfl_seg_reading.py`. Run at nice 19 on shard `2026-11-29`, window 01:15..04:27Z (final + 5 min). Output: `C:\tmp\snf1129\snf1129_reading.txt`. 42,859 quote changes.
+  - **Capture gaps:** 145 quarter/half capture instants. Gap s: min 3 / p50 68 / p90 115 / max 178. **Gaps > 300 s: 0 of 144.** First instant 01:24:29Z, last 04:11:40Z.
+    - For comparison: 11-19 p50 117, 0 of 88; MNF 11-16 under the 600 s gate, 610-660 s.
+  - **Overlay builds without a fresh quarter/half row: 7 of 213. Wall time without: 9.6 of 182.3 min (5%).**
+    - For comparison: 11-19 17% to 04:40Z and 2% to its final; MNF 11-16 under the gate 52%.
+    - All 7 builds fall at 04:17:21Z or later: more than 300 s after the last instant, Q4 1:15 to the final.
+  - **Rail:** 177 polls while LV @ CLE was live (01:25:28-04:21:28Z). **0 polls had 0 NFL game rows; 0 had no quarter/half row.** The rail's last `q4` row was at the 04:18:28Z poll.
+  - **Criteria (90d75bddb):**
+    - MET-1 (gaps > 300 s <= 10%): 0%, YES.
+    - MET-2 (wall time without <= 10%): 5%, YES.
+    - MET-3 (zero-row polls <= 2%): 0 of 177, YES.
+    - NOT-MET-a (wall time without >= 25%): no.
+    - NOT-MET-b (gap p50 > 300 s): no (68 s).
+    - NOT-MET-d (zero-row polls >= 5%): no.
+    - **NOT-MET-c (last instant more than 10 min before the final): YES.** The last instant was 04:11:40Z and the final 04:22:28Z, a gap of 10 min 48 s. The polls are 60 s apart (the chip read Q4 1:06 at 04:21:28Z), so the true gap lies between 9 min 48 s and 10 min 48 s. The rule names the first final poll, so (c) fires.
+  - **Verdict: NOT MET as pre-registered, on criterion (c) alone.**
+  - **What (c) caught:** the last quarter/half quote came at the two-minute warning of a 3-point game. The 04:11:28Z poll read Q4 2:06 and the 04:12:28Z poll Q4 1:57. Full-game rows stayed fresh in every build to 04:22:04Z. Only the Q4 / 2H quotes stopped. This is the second reading in a row decided by (c) alone; on 11-19 the stop came with ~5 min left in a 23-point game.
+  - **Not proven here:** whether the books pulled the Q4 / 2H lines. An instant appears only when a quote changes, and `SEGMENT_PLAN` lines do not reach the worker logs (0 in `live-odds-worker.log`, `.log.1` and `refresh-worker.log`).
+  - **Owner's note, not part of the verdict.** In both readings (c) measured when books stop moving Q4 / 2H prices near the end of a game, not whether our capture runs. Whether to close the reading on MET-1..3 with (c) retired, or take a third reading with (c) replaced, is the user's call.
+- **#753, game situation on live NFL chips.**
+  - Base: 391 live chip-polls across 4 games (NE@LAC 60, WSH@ARI 69, SEA@SF 85, LV@CLE 177).
+  - **Running clock (`Q<n> m:ss`): 321 of 371 (86.5%) carry possession + down & distance + field position.**
+  - **Other tokens:** 4 of 20 carry all three. HALF: 0 of 14, which show a stale "1st & 11 · at 66". END Q1/Q3/Q4: 4 of 6.
+  - **Verdict: PARTLY**, by the pre-registered rule: MET >= 90%, NOT MET < 75%.
+  - **The 50 running-clock misses:**
+    - 32 show "<team> ball · red zone" with no down & distance or field position;
+    - 16 have no possession (for example "1st & 10 at SEA 26");
+    - 2 have no down & distance.
+  - **Where the text is built:** `syndicate/features/shared/game_chip_linescore.py:460` (`football_situation`) and `game_chip_detail.py:481`. Both are in area `board` (owners.md: `syndicate/features/shared/game_chip_*`), so the fix is a lead to that owner, not football's.
