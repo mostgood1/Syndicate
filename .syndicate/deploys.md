@@ -65281,3 +65281,21 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - A backup of the 15:48:10Z file remains at `/root/resolv.conf.bak.20261130`. Both fixes are temporary: WSL regenerates `/mnt/wsl/resolv.conf` at its next boot. Lead to area fleet-ops.
 - **Verdict: MET for NBA.** The day's locks follow v8's side on all 41 groups where v8 and v7 differ, with none on the sim's side. The other three sports have no locks to judge yet.
 - **OWED (reading):** NFL, NHL and soccer lock at their first own-day build that reads a full board. Each locked group's side should equal v8's on that build's rows. Watcher: `watch_locks_rest.sh`, read-only, 60 s polls for up to 5 h.
+
+## 2026-11-30 15:55Z (9:55 AM CST) -- READING (no deploy): todo `#823` criterion (c), SNF 11-29 LV @ CLE and TNF 11-19 IND @ HOU, lane `football-owner`. **The end-of-game stop of quarter/half quotes is the books', not our capture's.**
+- betting change: no. Reads only; nothing loads.
+- **Asked:** user "Yes, check it" (11-30 morning), answering the offer to check whether our capture kept requesting Q4 / 2H lines after the last quarter/half instant (04:11:40Z) of the 04:36Z reading.
+- **Our fetch kept running.** 50 odds_refresh runs from 03:30Z to 04:50Z carry an `nfl_oddsapi_refresh` step, read from each run's `odds_refresh.json` `stdout_markers` (`NFL_GAMELINE_QUOTE_SHARD`; the capped `odds_refresh.stderr.txt` holds only 14 of them).
+  - After 04:11:40Z, NFL lines runs went out at 04:14:14, 04:14:31, 04:15:45, 04:16:49, 04:17:01, 04:18:17, 04:19:55, 04:21:04, 04:21:55 and 04:27:01Z.
+  - Rows built for the 11-29 kickoff shard (LV @ CLE alone by then): 144 at 04:06:32Z, 120 at 04:11:40Z, 96 at 04:14:14Z, 80 at 04:19:55Z, none from 04:37:18Z.
+- **Nothing in the code stops the segment call before 04:53:42Z:** commence 01:23:42Z + the NFL live window of 210 min (`segment_odds_fetch.DEFAULT_LIVE_WINDOW_BY_SPORT`), and the NFL live interval is 0 (precheck 11-29). `SEGMENT_PLAN` / `SEGMENT_FETCH` are not allowlisted markers, so the per-event call itself is not readable. This is the code path plus what the shard shows.
+- **Per book (shard `2026-11-29.jsonl`, 03:40-04:40Z):** only three books carried Q4 / 2H lines in the fourth quarter, and they stopped one at a time:
+  - BetRivers: last Q4 / 2H change 03:58:33Z (chip Q4 6:42, 13-13);
+  - DraftKings: 04:03:59Z (Q4 6:28);
+  - FanDuel: 2H 04:09:08Z (Q4 3:55), Q4 04:11:40Z (Q4 2:06, the two-minute warning).
+  - The same three books' full-game prices kept changing afterwards: BetRivers to 04:19:22Z, DraftKings to 04:21:55Z, FanDuel to 04:15:45Z. 24 books carried full-game rows, the last at 04:21:55Z.
+  - A failed call would cut all three books at the same instant. A 13-minute stagger across books, while the same runs kept bringing fresh full-game prices, is the books withdrawing (or freezing) the markets.
+- **TNF 11-19 IND @ HOU (gzipped shard `2026-11-19.jsonl.gz`, 03:30-04:40Z), the same pattern:** last Q4 / 2H change BetRivers 03:50:18Z, FanDuel 03:57:42Z, DraftKings and Fanatics 04:00:14Z; full-game rows to 04:05:24Z.
+- **What it means for (c):** in both readings it measured when the books stop pricing Q4 / 2H near the end of a game, which our capture cannot change. MET-1..3 (our capture's cadence and the rail) were all MET on 11-29. Closing `#823` on them with (c) retired is still the user's call.
+- **Not proven:** a withdrawn market vs a listed price that stopped moving (the shard writes changes only, and the call's response is not kept). Either way the book was not moving that price.
+- Scripts (read-only, nice 19 on the fleet): `C:\tmp\snf1129\segcheck\manifest_markers.py`, `shard_split.py`, `shard_split_1119.py`, `clock_map.py`.
