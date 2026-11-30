@@ -3335,6 +3335,10 @@
   // A -110 / -110 market needs ~2.4 points over the no-vig fair just to break
   // even (52.4% vs 50%); a gap under 3 points is not an edge after the vig.
   const LIVE_EDGE_MIN_PP = 3;
+  // The flag's ceiling on the quote's age NOW (lane live-state-freshness-guard): 180 s, down from the 300 s colour
+  // threshold. #780 found the fake edge clearly from 180 s; with NBA live the in-play build slows to 3-7 min (11-29), so
+  // a box priced on a fresh quote could stay up on a price five minutes old.
+  const LIVE_EDGE_MAX_AGE_NOW_SECONDS = 180;
   const LIVE_RAIL_MARKETS = [
     { key: "spreads", label: "Spread", short: "Sprd" },
     { key: "totals", label: "Total", short: "Total" },
@@ -3469,12 +3473,17 @@
   // flagged, else null. See the block comment: a gap of LIVE_EDGE_MIN_PP or
   // more, a fresh quote at pricing, and a price not stale now.
   function liveRowFreshEdge(item, response, nowMs) {
+    // THE STALE-STATE HOLD (lane live-state-freshness-guard, user 2026-11-29 "solve the staleness issue across all
+    // areas"): `/api/board/live-rail` stamps `live_stale_hold` on every row of a game whose re-sim state is older than
+    // the line can support right now (end game: college > 60 s, others > 30 s; or past the join's lane ceiling).
+    // Such a row is never flagged.
+    if (item && item.live_stale_hold) return null;
     const found = liveRowGap(item);
     if (!found || found.gap < LIVE_EDGE_MIN_PP) return null;
     const priced = liveQuotePricingAgeSeconds(item);
     if (priced === null || priced > LIVE_EDGE_FRESH_QUOTE_SECONDS) return null;
     const ageNow = liveQuoteAgeNowSeconds(item, response, nowMs);
-    if (ageNow === null || ageNow > LIVE_PRICE_STALE_AFTER_SECONDS) return null;
+    if (ageNow === null || ageNow > LIVE_EDGE_MAX_AGE_NOW_SECONDS) return null;
     return { edge: found.gap, model: found.model, fair: found.fair, priced, ageNow };
   }
 
