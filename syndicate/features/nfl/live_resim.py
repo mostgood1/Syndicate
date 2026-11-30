@@ -476,6 +476,7 @@ def resim_live_game(
     profile: Any = NFL_CALIBRATION_PROFILE,
     env: Mapping[str, str] | None = None,
     rating_sd: float = 0.0,
+    band_guard: bool = True,
 ) -> dict[str, Any] | NflResimRefusal:
     """Rest-of-game Monte Carlo from `state`, or a refusal. Never raises.
 
@@ -615,8 +616,13 @@ def resim_live_game(
     # coin-flip game its lane, and that is the right trade while the engine has
     # no demonstrated skill: an edge on a true 0.5 is worth nothing either.
     lo, hi = UNINFORMATIVE_BAND
+    # `band_guard=False` (lane nfl-closegame-study, todo #879) is ONLY for the default-off close anchor
+    # (`nfl/live_close_anchor.py`): the refusal is still built, exactly as below, and rides out as
+    # `_band_refusal` so the anchor returns it unchanged unless it is switched `on` and applied. Default True:
+    # every other caller gets the refusal here, as before.
+    deferred_band_refusal: NflResimRefusal | None = None
     if lo <= smoothed <= hi:
-        return NflResimRefusal(
+        deferred_band_refusal = NflResimRefusal(
             "uninformative_probability",
             f"p={smoothed:.4f} is inside {lo}-{hi}, the band this engine has not "
             f"been shown to beat the close in (t=+3.34, no h2h skill gate). "
@@ -624,7 +630,9 @@ def resim_live_game(
             display={"total": round(sum(totals) / ran, 4), "homeMargin": round(sum(margins) / ran, 4),
                      "simsRun": ran},
         )
-    return {
+        if band_guard:
+            return deferred_band_refusal
+    out = {
         "model_home_win_prob": round(smoothed, 6),
         "model_home_win_prob_raw": round(raw, 6),
         "point_estimator": "agresti_coull",
@@ -661,6 +669,9 @@ def resim_live_game(
         "seed_basis": "event" if seed_base else "shared",
         "elapsed_seconds": round(time.time() - started, 3),
     }
+    if deferred_band_refusal is not None:
+        out["_band_refusal"] = deferred_band_refusal
+    return out
 
 
 def build_game_lens(
@@ -1113,6 +1124,7 @@ def _player_exit_statuses(
     env: Mapping[str, str] | None = None,
     budget_seconds: float = _PLAYER_EXIT_BUDGET_SECONDS,
     fetch: Any = None,
+    summaries_out: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Who has LEFT each in-progress game, from its ESPN summary. -> (by event_id, tally).
 
@@ -1161,6 +1173,9 @@ def _player_exit_statuses(
         if not isinstance(summary, Mapping):
             tally["unreadable"] += 1
             continue
+        if summaries_out is not None:
+            # The default-off close anchor reads yards per play off the SAME summary (#879); no second GET.
+            summaries_out[event_id] = summary
         status = lps.exits_from_espn_summary("nfl", summary, game_id=event_id)
         statuses[event_id] = status
         tally["read"] += 1
@@ -1261,13 +1276,22 @@ def build_live_lens_snapshot(
     # `game_final`, not `key_player_out`) and BEFORE the budget, so it costs no sim.
     from syndicate.features.shared.live_player_status import gameline_refusal
 
-    exit_statuses, exit_tally = _player_exit_statuses([item[3] for item in prepared], env=env)
+    # THE CLOSE ANCHOR (todo #879, lane nfl-closegame-study): ABSENT IS OFF, and off runs none of it.
+    from syndicate.features.nfl import live_close_anchor as _close_anchor
+
+    anchor_mode = _close_anchor.mode(env)
+    anchor_summaries: dict[str, Any] | None = {} if anchor_mode != "off" else None
+    exit_statuses, exit_tally = _player_exit_statuses(
+        [item[3] for item in prepared], env=env, summaries_out=anchor_summaries)
+    anchor_ctx = (_close_anchor.TickContext(mode_=anchor_mode, date_str=str(date_str), summaries=anchor_summaries)
+                  if anchor_mode != "off" else None)
 
     started = time.monotonic()
     out_games: list[dict[str, Any]] = []
     box_targets: list[tuple[dict[str, Any], Any]] = []
     for _remaining, names, resolved, live_row in prepared:
         state: Any = None
+        anchor_block: dict[str, Any] | None = None
         exit_status = exit_statuses.get(
             str((live_row or {}).get("event_id") or "").strip() if isinstance(live_row, Mapping) else ""
         )
@@ -1292,8 +1316,15 @@ def build_live_lens_snapshot(
                 state,
                 home_offense=float(home_off), home_defense=float(home_def),
                 away_offense=float(away_off), away_defense=float(away_def),
-                sims=n_sims, env=env,
+                sims=n_sims, env=env, band_guard=anchor_ctx is None,
             )
+            if anchor_ctx is not None:
+                result, anchor_block = _close_anchor.resolve(
+                    result, state=state,
+                    home_name=canonical_team("nfl", names["home_team"]) or names["home_team"],
+                    away_name=canonical_team("nfl", names["away_team"]) or names["away_team"],
+                    ratings=(float(home_off), float(home_def), float(away_off), float(away_def)),
+                    sims=n_sims, ctx=anchor_ctx, env=env)
         # FULL CLUB NAMES, because that is what the board's join keys on. The
         # games come from the smartsim2 projection CSV, which carries TRI-CODES
         # ("phi" / "chi"), while every grid row carries "Philadelphia Eagles" /
@@ -1312,6 +1343,8 @@ def build_live_lens_snapshot(
         })
         if exit_status is not None:
             out_games[-1]["playersOut"] = exit_status.to_dict()["players_out"]
+        if anchor_block is not None:
+            out_games[-1]["closeAnchor"] = anchor_block
         box_targets.append((out_games[-1], live_row))
 
     coverage = summarise(out_games)
@@ -1325,6 +1358,10 @@ def build_live_lens_snapshot(
     # has a box. One GET per in-progress game per tick, under its own wall clock. Never raises.
     coverage["live_player_stats"] = _attach_live_player_stats(box_targets)
     coverage["player_exits"] = exit_tally
+    if anchor_ctx is not None:
+        coverage["close_anchor"] = anchor_ctx.coverage()
+        print("[nfl_live_resim] CLOSE_ANCHOR_TICK "
+              + " ".join(f"{k}={v}" for k, v in coverage["close_anchor"].items()), flush=True)
     return {
         "sport": "nfl",
         "date": str(date_str or ""),
