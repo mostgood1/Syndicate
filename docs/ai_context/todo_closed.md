@@ -16,6 +16,901 @@ work takes the next free number (see the counter at the top of `todo.md`).
 
 ---
 
+### `#678` — **CLOSED 2026-11-29 (football-owner triage)** — **NCAAF pregame and live now price from different ratings: the live re-sim still uses SP+, the pregame generator the season-to-date blend** — FOUND 2026-09-18, lane `ncaaf-sim-inseason-ratings` — **CLOSED 2026-09-19 (lane `ncaaf-live-resim-blend`): refresh-worker `c03351aa`, first tick 00:57:50Z `sp_ratings_source inseason_blend_wk3`, 138 teams, `live_resimmed 2`**
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group A (the item's own text already records it closed or verified): its heading reads "CLOSED 2026-09-19".
+- `run_refresh_worker._run_ncaaf_live_resim_tick` loads SP+ via `load_sp_ratings` (plus the market-implied FCS rating); from week 3 the pregame CSV is priced on `inseason_blend_ppa`. A game's pregame and live numbers therefore rest on different team ratings. Wiring the live re-sim to `sp_ratings_inseason_blend_<S>.json` (already allowlisted and written by the generator) needs `scripts/run_refresh_worker.py` and a measurement per `model_engine_standard.md`.
+
+### `#676` — **CLOSED 2026-11-29 (football-owner triage)** — **NCAAF player prop projections: take the first production reading after the ~22:48Z daily player-stats run** — FOUND 2026-09-18, lane `ncaaf-player-data`, session 259d6003 — **CLOSED 2026-09-18: `[ncaaf_prop_projections] WRITTEN season=2026 week=3` 22:57:37Z; artifact on web; 197/209 (94%) NCAAF prop rows `projected` on the first board after it; Ask projection layer live (`deploys.md` 23:16:09Z)**
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group A (the item's own text already records it closed or verified): its heading reads "CLOSED 2026-09-18".
+- The projection build is chained onto the player-stats refresh, which launches daily at ~22:48Z (`NCAAF_PLAYER_STATS_LAUNCHING`; `NCAAF_PLAYER_STATS_ENABLE_REFRESH_WORKER_AUTORUN` is already `true`). Reading: refresh-worker logs `[ncaaf_prop_projections] WRITTEN season=2026 week=3`; web's `/api/ops/artifacts/export?pattern=ncaaf_source/data/ncaaf_prop_projections_*&names_only=1` count >= 1 (0 at 18:07:52Z); on the first board after it, >= 50% of NCAAF prop rows on `/api/intelligence/query` carry `projected` (0/460 at 18:07:52Z). Production's snapshot holds 2026 weeks 1-2 only (8,115 rows, no 2025), so every projection's last-season prior falls back to the role prior -- say so in the reading. Record in `deploys.md` against the 2026-09-18 18:09:25Z entry.
+
+### `#672` — **CLOSED 2026-11-29 (football-owner triage)** — **The NFL prop model artifact stops at week 1, and the board prices every later week from it** — FOUND 2026-09-17, lane `prop-evidence-parity`, NOT STARTED, no owner
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group B (overtaken by the season; fleet evidence read 2026-11-29): the board no longer prices later weeks from one week-1 file. The fleet disk holds per-week `nfl_prop_projections_2026_wk10/wk11/wk12.json`; wk12 carries `week` 12 and 732 `sim_rows`, and the service rewrites it through the slate (`generated_at` 2026-11-29T23:17:32Z; an earlier write 16:08 CST). Not shown from file times alone: that the week's FIRST build lands before its first kickoff.
+
+- **Measured 2026-09-17.** `ls nfl_source/nfl_prop_projections_*` → one file, `_2026_wk1.json` (476,295 B, 09-10 00:09). All 40 sampled week-2 board rows are priced from it; 26 of them under week 1's `game_id` (Gibbs receptions carries `New Orleans Saints|Detroit Lions`). All 1,140 rows are `rate_source=prior_season_fallback`, i.e. 2025 rates. `smartsim2_projections_2026_wk2.csv` is also stale (generated 2026-08-01, 47-50 days before kickoff) and `smartsim2_segment_distributions_*` exists for week 1 only.
+- **Ask now says so** (every NFL prop table carries a STALE WEEK row, and `nfl_prop_projections.py`'s week fallback is surfaced instead of living only in `index.resolution`), but the BOARD still prices and stakes off it silently.
+- **Done when** the week's own prop artifact is rebuilt on a service before that week's slate, or the board withholds a projection whose artifact week is not the game's week.
+
+### `#618` — **CLOSED 2026-11-29 (football-owner triage)** — **The NFL/NCAAF season projections publish into an allowlist pattern that never existed. Both generators have been no-ops for 13 days.** — lane `football-projection-publish-allowlist`, 2026-09-01 — **FIXED AND LANDED (`fcbbcc62`), NOT DEPLOYED — DELIBERATE RIDEALONG, NO DEDICATED DEPLOY**
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group B (overtaken by the season; fleet evidence read 2026-11-29): the fix `fcbbcc62` is an ancestor of the fleet head `6f7066bfc` (read 2026-11-29). Its one residual, `smartsim2_preseason_projections_*_wk*.csv` with no `publish_hot_artifact` call, is carried as a 2027-preseason line under todo.md's "Later forward reads". It is moot while the fleet's roles share one disk.
+
+Both `generate_smartsim2_ncaaf_projections.py` and its NFL sibling have called
+`publish_hot_artifact` on their output since 2026-08-19. Every call returned
+False, because neither output path was in `HOT_ARTIFACT_PATTERNS`. The NFL
+generator's own comment says *"Fixed in both generators together because the
+allowlist pattern covers both"* — **the pattern it names does not exist.** That
+sentence is why nobody looked: the publish side was written, reviewed and
+believed, and the half that PERMITS it was never written. `#208` in reverse —
+the usual failure is allowlisting something nothing publishes; this is
+publishing something nothing allowlists, and it is exactly as silent.
+
+Measured on refresh-worker 2026-09-01, while verifying the CFBD quota-latch roll:
+
+    2026-09-01T00:33:24Z  projections_written=51
+    2026-09-01T00:33:24Z  artifact_path=/opt/render/project/data/ncaaf_source/data/smartsim2_projections_2026_wk1.csv
+    2026-09-01T00:33:24Z  artifact_published=False
+
+No `artifact_publish_error`, so this was the clean "not allowlisted" return, not
+a network failure. Meanwhile `/ncaaf/api/cards` was serving values
+byte-identical to the CSV committed on 2026-08-19
+(`generated_at=2026-08-19T22:00:39Z`). **The board only ever moved when someone
+COMMITTED a regenerated CSV and rode a web deploy** — a deploy per model change,
+which is precisely what the worker autorun exists to avoid. NFL is the same
+(`2026-08-31T21:28:40Z artifact_published=False`).
+
+FIX (`fcbbcc62`): two entries, `ncaaf_source/data/smartsim2_projections_*_wk*.csv`
+and `nfl_source/smartsim2_projections_*_wk*.csv`. Depths differ because `#389`
+put NFL's output a level shallower; NOT collapsible into one `*_source/`
+wildcard. `tests/test_football_projection_publish_allowlist.py` derives the path
+from the WRITER functions, never a literal — a hardcoded relative path would
+keep passing after a writer moved, which is `#389` exactly. Verified `off != on`.
+
+**RIDEALONG, BY DECISION [2026-09-01, user]. Do not schedule a deploy for this.**
+It is two allowlist strings; it costs nothing to carry and does not justify
+restarting a worker running an MLB sim. `nfl-props-odds-allowlist` closed the
+identical situation the same way and its prediction held.
+
+**THE TRAP, AND IT IS THE WHOLE REASON THIS ITEM IS LONG: THIS NEEDS *BOTH*
+SERVICES, AND A PARTIAL RIDEALONG IS INDISTINGUISHABLE FROM THE UNFIXED BUG.**
+The SENDER (`artifact_publisher.publish_hot_artifact`) and the RECEIVER
+(`ops._write_published_artifact`) each call `is_hot_artifact_relative_path`.
+So:
+
+  - web alone at a SHA containing `fcbbcc62` -> worker still refuses locally,
+    logs `artifact_published=False`.
+  - refresh-worker alone -> web answers **403**, logs `artifact_published=False`.
+
+Both partial states produce the SAME log line as doing nothing at all. **Before
+concluding this failed, read the live SHA on BOTH services** — the natural
+reading of "still False" is "the fix does not work", and it will usually mean
+"only one side has it yet".
+
+AND EVEN WITH BOTH: nothing republishes retroactively. There is no blanket
+sweep on refresh-worker (`sweep_changed_hot_artifacts`'s only production caller
+is `live_lens_loop`), so the CSV already on disk is NOT picked up. It publishes
+when the GENERATOR next runs — ncaaf on the 86400s interval, nfl likewise.
+
+VERIFY (all three, in order — reusing `nfl-props-odds-allowlist`'s own recipe,
+which caught this class once already):
+  1. both services live on a SHA containing `fcbbcc62`;
+  2. `artifact_published=True` in the generator's log for that run;
+  3. `/api/ops/artifacts/export?path=ncaaf_source/data/smartsim2_projections_2026_wk1.csv`
+     returns `count=1` with a **FRACTIONAL** mtime — a whole-second mtime is a
+     boot copy, not a publish.
+A fresh mtime alone could be a rewrite of stale bytes, and the generator is
+DETERMINISTIC (`seeds_used=300`, stable `rating_source`), so identical served
+values would NOT disprove a successful publish. Do not grade this on the board
+values alone.
+
+NOT DONE, DELIBERATELY: `nfl_source/smartsim2_preseason_projections_*_wk*.csv`.
+That generator has no `publish_hot_artifact` call at all, so an entry would be
+the inert half of this same defect. Wire the publisher in the same change.
+
+### `#593` — **CLOSED 2026-11-29 (football-owner triage)** — **NCAAF bets could never be graded, and an NFL-shaped fix would have graded them against the WRONG GAME.** — lane `ncaaf-settlement-resolver`, 2026-08-28 — **SHIPPED (`234c9e81`); CLOSED 2026-09-01 AS UNVERIFIABLE, NOT AS DONE `[user decision]`**
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group A (the item's own text already records it closed or verified): its heading reads "CLOSED 2026-09-01 AS UNVERIFIABLE, NOT AS DONE [user decision]". Archived as the user closed it, not re-judged.
+
+`paper_settlement._default_resolver` had no `ncaaf` builder. Unlike `#592`, the
+counter never showed it: NCAAF orders have not reached the ledger, though NCAAF
+reaches the board today (2026-08-28T02:10Z `VENUE_REPRICE_KEYS`: kalshi offered
+**524 ncaaf quotes**, `wanted_overlap` 32, **52 selected**). So this is the
+first of the three fixed BEFORE the volume landed — and a zero counter today is
+**not evidence**.
+
+**WHY IT IS NOT A COPY OF `#592`.** `team_aliases._alias_map("ncaaf")` is `{}`,
+so `teams_match` falls through to heuristics ending in
+`len(token) >= 3 and any(word.startswith(token))`. Over ~130 FBS teams that
+matches **"Michigan" -> "Michigan State"**, "Ohio" -> "Ohio State", and each
+Miami to the other. On a settlement path that writes a confident won/lost
+verdict for the wrong fixture.
+
+**The registry existed; the index over it was not safe.**
+`ncaaf_team_registry.csv` carries 684 teams and is already allowlisted, but
+`ncaaf/cards.py::_team_registry_index` uses `setdefault`, so the first row wins
+every collision. Measured over that same key construction: **2,342 keys, 128
+owned by more than one `team_id`**, worst `tigers` -> **25 teams**;
+`_resolve_team("Wildcats")` returns Abilene Christian. New
+`shared/ncaaf_team_registry.py` drops ambiguous keys instead of picking a
+winner, and **that refusal was measured to be free before it was written**: on
+the live 2026-08-29 ESPN slate, **16/16 names resolve, 0 unresolved**; the index
+keeps 2,214 of 2,342 keys.
+
+**Reachability proven `off != on`:** with the one-line wiring removed, **2**
+tests fail — the dispatch test and `#592`'s traded-sports tripwire, correctly
+detecting `ncaaf` back in the missing set. Its first real catch.
+
+**OWED, and it is not a formality.** The JOIN is verified against real ESPN
+names; the GRADING is not — no NCAAF game had finished at build time (08-22/08-23
+return 0 games; 08-29 returns 8 with 0 finals), so grading is unit-tested on
+synthetic scores only. The reading needs a finished game AND a real NCAAF order.
+
+**RESOLVED 2026-09-01 — CLOSED AS UNVERIFIABLE, NOT AS DONE `[user decision]`.**
+That reading can never be taken, and the reason is not a defect. **NCAAF places
+ZERO orders** — `/api/portfolio/paper` `by_sport` over 2026-08-26..09-01 returns
+`ncaaf 0 settled / 0 orders` on all seven dates, and **0** ncaaf rows in
+`orphan_orders`, while NCAAF is simultaneously on the board at 373 rows.
+**TWO GATES HOLD, BOTH BY DESIGN:** `football/pick_gate.py` denies the NCAAF
+model claim on a **17-sigma out-of-sample loss**, and `portfolio_commit.py:267`
+refuses all **480 served rows** for `no_model_edge_pct` — 0 of 480 carry a model
+edge, every row is `market_fair` basis. NCAAF is **373 rows, 0 covered, 0.0%, in
+every market**.
+
+So the code SHIPPED and whether it WORKS has never been observed. **A zero
+counter here is still not evidence** — it now reads zero for a SECOND,
+independent reason (no input at all), which is exactly the ambiguity `#592`'s
+traded-sports tripwire exists to prevent. This is blocked on a **PRODUCT
+DECISION** — a model that beats the close, or an explicit choice to size on
+market basis — not on any lane's work. Re-entry is `#627`'s **LIFT_CONDITION**
+tripwire, which fires on that decision. The date-based scheduled task
+`verify-ncaaf-settlement-593` was **DISABLED 2026-09-02**: with both gates
+holding it was guaranteed to report PENDING forever, and a recurring PENDING
+report is not a verification.
+
+---
+
+### `#592` — **CLOSED 2026-11-29 (football-owner triage)** — **Every NFL bet was ungradeable, and writing only the resolver would have shipped a reader with no producer.** — lane `nfl-settlement-resolver`, 2026-08-28 — **FIXED AND VERIFIED IN PRODUCTION 2026-08-28T03:59:18Z** (refresh-worker `5a5efa8d`)
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group A (the item's own text already records it closed or verified): its heading reads "FIXED AND VERIFIED IN PRODUCTION 2026-08-28T03:59:18Z".
+
+`paper_settlement._default_resolver` had builders for `mlb`, `wnba` and
+`soccer` only. Measured before the fix, 2026-08-28T02:37–02:50Z:
+
+```
+SETTLED date=2026-08-28 orders=21  graded=0  no_resolver_for_nfl: 6   (29% of slate)
+SETTLED date=2026-08-27 orders=158 graded=2  no_resolver_for_nfl: 8
+BET_STATUS orders=158 resolved=98            no_resolver_for_nfl: 16
+```
+
+The `#547` shape one sport over — soccer sat on `no_resolver_for_soccer` with
+**0 settled all-time** while being ~97% of the board.
+
+**TWO STAGES, NOT ONE.** `poll_soccer_live_state.py` was the only live-state
+poller; `nfl/live_game_state.py` fetches ESPN at call time, is keyed by
+`(season, week, seasontype)` while a resolver takes a DATE, and its only callers
+are `preseason_cards.py` with `SEASONTYPE_PRESEASON` — the regular season was
+never wired. So `scripts/poll_nfl_live_state.py` is the missing producer, keyed
+by `?dates=` (which also means the date→week mapping is never asked for), and
+persisted through `refresh_state_store` because settlement runs on
+refresh-worker and Render cannot share a disk between services.
+
+**VERIFIED:** `no_resolver_for_nfl` 16 → **absent**; `BET_STATUS resolved`
+98 → **114**, i.e. **+16 against a counter that read 16**; `SETTLED 08-27
+graded` 2 → 9. The 9-0 was challenged before it was banked — against the real
+slate the resolver returns `-6.0` for the losing Raiders moneyline and `55.0`
+against `over 200.5`, both of which must grade as losses.
+
+**Also fixed, and larger than the headline:**
+`test_a_sport_with_no_resolver_is_named_not_silent` used NFL as its stand-in for
+"unwired", having used **soccer** until `#547`. Both times a REAL sport was the
+stand-in, and both times that is what let a live gap read as correctly-reported
+in a green suite. It now names a sport the platform does not trade, and a new
+test pins the traded sports lacking a resolver at **`{nba, nhl, ncaab}`** — so
+adding a sport to the board without a resolver FAILS instead of quietly
+demonstrating the bug.
+
+**RESIDUAL:** `SETTLED 08-26` now reports `game_not_in_nfl_live_state: 1` where
+it read `no_resolver_for_nfl: 1` — the resolver runs and fails at the JOIN,
+likely date-bucket skew (a 00:00Z kickoff belongs to the previous day locally).
+
+---
+
+### `#575` — **CLOSED 2026-11-29 (football-owner triage)** — **NFL had ZERO chips against 106 cards, and my own `#542` had doubled the soccer home rail. One root: `games()` served two callers needing different horizons.** — lane `layer2-sim-view-and-live-projection`, 2026-08-26 — **VERIFIED IN PRODUCTION 2026-08-26T19:15:44Z**
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group B (overtaken by the season; fleet evidence read 2026-11-29): `/api/board/game-chips` at 2026-11-29T23:11:58Z served 16 NFL chips (3 live, 11 final, 2 pregame); its own heading already records it verified in production 2026-08-26.
+
+**MEASURED, both services live:** `CHIP_JOIN_COVERAGE sport=nfl chips=16
+chip_dates=['2026-08-27','2026-08-28','2026-08-29'] cards=106 by_matchup=106
+no_chip_available=0` — **106 -> 0**, matching the local reading exactly.
+`GAME_CHIPS_PUBLISHED chips=246 sports=8` (up from 230). Soccer held at
+`no_chip_available=0`; mlb and wnba unchanged at 0.
+
+**The soccer home-rail regression this also repaired was MINE**, introduced by
+`#542` widening a method the home page shares and never checking the caller:
+98 -> 210 games with a count badge claiming 210 today. Found only when this
+task forced a proper read of the call graph.
+
+**I called this done while the sweep was still running**, and it then failed
+four tests I had caused — three in my own `#542` file, which asserted the
+unconditional behaviour `#575` deliberately made opt-in. Re-run clean at 1340
+passed. The measurements were real; the completion claim was premature. Same
+shape as the `|`-alternation log query the same day: acting on a result before
+confirming the method behind it.
+
+
+**THE NFL DEFECT, measured 2026-08-26T17:16:23Z by `#541`'s telemetry on its
+first real run:**
+
+```
+CHIP_JOIN_COVERAGE sport=nfl chips=0 chip_dates=None cards=106
+  no_chip_available=106
+```
+
+Every NFL compact card printed full club names. Traced, not guessed: on 08-26
+`preseason_week_for_date` is None (no preseason game that day) AND
+`regular_season_game_ids_for_date` is None (season not started), so
+`games()` falls to `preseason_target_week`=4 and then
+`_nfl_games_on_requested_date` narrows week 4 to games played ON 08-26 — of
+which there are none. **Correct for a rail meaning "today". Fatal for a strip
+serving a board whose cards run weeks ahead.**
+
+**AND I FOUND A REGRESSION OF MY OWN WHILE LOOKING.** `#542` widened soccer to
+two matchdays UNCONDITIONALLY. `games()` is shared with `_load_home_games`, and
+soccer falls through `_load_home_game_items` to
+`_compact_game_cards(home_games)` which renders every one — so the home rail
+went **98 -> 210 games**, with a count badge claiming 210 games today. Measured
+here before the fix. I shipped `#542` without checking its other caller.
+
+**THE FIX: the horizon is the CALLER's to ask for.** `games()` takes
+`include_upcoming: bool = False`. The rail keeps today; `build_game_chips`
+passes True.
+
+  * soccer: `week_offsets = (0, 1) if include_upcoming else (0,)`
+  * NFL: `include_upcoming` returns the resolved week UNFILTERED, skipping
+    `_nfl_games_on_requested_date` (kept, and pinned by test, for the rail)
+
+**PROBED, NOT ASSUMED.** `home.py` and `game_chip_scoreboard.py` are separate
+blobs and either can be a deploy behind — an unguarded kwarg would raise
+TypeError against an older provider and blank EVERY sport's strip, strictly
+worse than the narrow chips it replaces. `_games_accepts_include_upcoming`
+inspects the signature, cached per provider TYPE, and an unintrospectable
+provider assumes the OLD signature (False costs the horizon; True would raise).
+Same pattern as `layer2_board._blended_score_accepts`.
+
+**MEASURED AFTER, all three at once:**
+
+```
+NFL chips              0  -> 16
+soccer chips         210 -> 210   (coverage preserved)
+soccer HOME rail     210 ->  98   (regression repaired)
+NFL    HOME rail       0 ->   0   (unchanged; no NFL game on 08-26)
+```
+
+And on the REAL board fixtures from the production log
+(`Houston Texans @ Carolina Panthers`, `New York Giants @ New York Jets`,
+`Washington Commanders @ Baltimore Ravens`,
+`Cincinnati Bengals @ Philadelphia Eagles`, `Atlanta Falcons @ Miami Dolphins`),
+driven through the real `layer2_rows_to_board_cards` and `chip_join_coverage`:
+**`no_chip_available` 106 -> 0, `by_matchup=5`.**
+
+**A WRONG READING I CORRECTED MID-TASK, worth recording.** I first concluded the
+106 NFL board cards were REGULAR-SEASON week 1 and started building a
+preseason+regular union. Checked instead of assuming: all five sampled board
+fixtures are in **preseason week 4**, and none is in regular week 1. The union
+was unnecessary and would have added a second week of chips for no reason.
+
+**Tests:** `tests/test_chip_horizon_opt_in.py` (6) — rail vs strip for soccer,
+the signature default, the probe against an old/new/unintrospectable provider,
+and NFL's rail filter surviving while the strip is not narrowed.
+
+**Verify after deploy:** `CHIP_JOIN_COVERAGE sport=nfl` with `chips>0` and
+`no_chip_available=0`, while `sport=soccer` keeps `no_chip_available=0`.
+
+### `#558` — **CLOSED 2026-11-29 (football-owner triage)** — **PR #61 is deployed and captures nothing: NCAAF is excluded from the sweep by `SYNDICATE_ACTIVE_SPORTS`, an env var, not by the season calendar.** — lane `ncaaf-oddsapi-game-lines`, 2026-08-25, measured — **NEEDS A USER DECISION**
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group B (overtaken by the season; fleet evidence read 2026-11-29): NCAAF is in the sweep: the fleet holds NCAAF `book_quotes` shards for every week wk4..wk14 (2026-11-29), so the `SYNDICATE_ACTIVE_SPORTS` exclusion no longer applies.
+
+State: `state.md` `[ncaaf-sweep-env-gate]`. Deploy: `deploys.md` 2026-08-25T20:31Z.
+
+Measured in production `2026-08-25T20:36:57Z`, both workers, every cycle:
+
+```
+[live_refresh_loop] SWEEP_OWNERSHIP_EXCLUDED date=2026-08-25
+  kept=mlb,wnba,soccer
+  dropped=nfl:not_in_SYNDICATE_ACTIVE_SPORTS ncaaf:not_in_SYNDICATE_ACTIVE_SPORTS
+```
+
+`#557`'s blocker is fixed in code and the code is LIVE on all three services.
+`ncaaf_game_lines_oddsapi` will still never execute, because the sweep drops
+NCAAF before it builds any steps.
+
+**The trap, and I walked into it before the log corrected me.**
+`ops_refresh._active_sports_for_date` (`syndicate/features/shared/ops_refresh.py:1150`)
+is a CALENDAR window: `(month == 8 and day >= 15) or (9 <= month <= 12) or month == 1`.
+Read on its own it says NCAAF has been active for ten days. The env var is
+consulted first and overrides it. **A season window in code is not evidence a
+sport is being swept.** Same shape as `#547`: a value that is literally true
+about the code and false about production.
+
+**The change, if approved.** `SYNDICATE_ACTIVE_SPORTS` is NOT in `render.yaml`
+(grep returns nothing), so this is `update_environment_variables` per service,
+NOT a blueprint push — `#284`'s whole-env-block blast radius does not apply.
+
+    refresh-worker    srv-d91dpertqb8s73co8ls0
+    live-odds-worker  srv-d91dpertqb8s73co8lt0
+      SYNDICATE_ACTIVE_SPORTS: mlb,wnba,soccer -> mlb,wnba,soccer,ncaaf
+
+Note it restarts each service it is set on, which is a deploy-equivalent
+interruption — see `#324`, and see this same day's ledger for two MLB sims
+killed by exactly that.
+
+**Why it is not done here.** Turning it on starts spending OddsAPI credits on
+a sport that has never been fetched even once, and the first fetch is also the
+first live test of the team resolver — `UNRESOLVED_TEAMS` is the failure mode
+the design cannot distinguish from "no book quoted it". The right order is the
+`--report` run (one credit, no writes) BEFORE the env flip, not after.
+
+**NFL is dropped by the same gate**, four days from its own opener. Whoever
+decides NCAAF should decide NFL in the same breath.
+
+### `#557` — **CLOSED 2026-11-29 (football-owner triage)** — **NCAAF's board has a model on all 51 games and a price on none: `cfbd_lines_{season}_wk{week}.json` has NO PRODUCER on any service.** — lane `ncaaf-readiness-assessment`, 2026-08-25, measured
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group B (overtaken by the season; fleet evidence read 2026-11-29): the board's NCAAF prices no longer wait on `cfbd_lines`: the OddsAPI capture fills `ncaaf_source/tracking/book_quotes/` (weekly shards wk4..wk14 on the fleet, 2026-11-29).
+
+> **Renumbered from `#546` on 2026-08-25.** Two lanes took 546 the same day in
+> parallel branches; `kalshi-registry`'s reached `main` first and is cited from
+> `.syndicate/deploys.md` under `461ee74be`, so it kept the number. PR #61's body
+> and commit messages still say `#546`–`#554` for this block; read them as
+> `#557` + `#547`–`#554`.
+
+Full assessment: `docs/ai_context/ncaaf_readiness_assessment_2026_08_25.md`.
+State: `state.md` `[ncaaf-readiness-2026]`.
+
+`_smartsim2_standalone_market_lines` (cards.py:237) reads exactly one path,
+`data/ncaaf_source/data/cfbd_lines_{season}_wk{week}.json`. It is written only
+by `fetch_ncaaf_market_lines.py` / `fetch_cfbd_lines.py`, and **both have ZERO
+callers** — not `refresh_odds_sources.py`, not either worker, not any `.ps1`.
+**Zero `cfbd_lines_*.json` exist in git at any SHA.** Consequence, measured
+`[local]` and matched by production: **markets non-null 0 of 51 games**, and so
+`GAME_CANDIDATES_EXIT sport=ncaaf rows=0` / `candidate_generation generated=0`
+`[prod 2026-08-25T14:21:27Z]`.
+
+**Do NOT conflate this with the sweep exclusion.** That one is the gate working
+(see `#547`) and self-clears 08-28. This one does not.
+
+**PREDICTION to be READ, not believed, on 08-28/29:** the sweep arms,
+`book_quotes`/`book_grid` fill, Layer 1 may populate, and the cards' `markets`
+block STAYS NULL. Tokens: `markets.total.line` on `/ncaaf/api/cards?week=1`,
+and `GAME_CANDIDATES_EXIT sport=ncaaf rows=`.
+
+Not fixed here — this was an assessment, and picking a producer (fold
+`cfbd_lines` into the odds sweep vs. rebase the cards board onto the same
+OddsAPI `book_grid` Layer 1 uses) is a design call with a deploy attached.
+
+### `#552` — **CLOSED 2026-11-29 (football-owner triage)** — **NCAAF game lines: OddsAPI capture built and proven off-line; `markets` 0 -> 51, Layer 1 grid rows 0 -> 32. NOT WIRED INTO THE SWEEP (cross-lane).** — lane `ncaaf-oddsapi-game-lines`, 2026-08-25, user request ("oddsAPI is back online - use this to build the odds out")
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group B (overtaken by the season; fleet evidence read 2026-11-29): NCAAF game lines are captured and filed: the fleet's `ncaaf_source/tracking/book_quotes/` holds weekly shards wk4..wk14 and daily files 11-20..12-12, and NCAAF live pricing (`#835`, `#852`) runs on them.
+
+Closes the `#557` blocker in code. **Nothing is deployed and no live fetch has
+run** -- this session had no egress to `api.the-odds-api.com` (proxy 403) and no
+`ODDS_API_KEY`, so every number below is from a replayed fixture built on the
+REAL 8-game 08-29/08-30 slate, not from OddsAPI.
+
+**What was built**
+- `scripts/fetch_ncaaf_oddsapi_game_lines.py` -- h2h/spreads/totals for
+  `americanfootball_ncaaf`, every book kept, appended to the SHARED quote log.
+  `--report` prints team-name resolution without writing; `--events-json`
+  replays a captured response with no credits spent.
+- `syndicate/features/ncaaf/oddsapi_lines.py` -- team resolver + line index.
+- `syndicate/features/ncaaf/cards.py` -- reads the index (CFBD kept as a
+  per-game fallback), emits the `betting` block the shared publication adapter
+  actually reads, and leads the compact card with the market.
+
+**Why the quote log and not a new file.** `HOT_ARTIFACT_PATTERNS` is written in
+sport-agnostic globs and two ALREADY match NCAAF --
+`*_source/tracking/book_quotes/*.jsonl` and
+`*_source/data/book_grid/book_grid_*.json`. So the capture crosses
+worker->web with **no allowlist edit** (which also avoids the `artifact_publisher.py`
+collision with `basketball-live-momentum`), and `run_refresh_worker.py`'s
+book-grid pass already loops over `ncaaf`, so Layer 1's
+`no_precomputed_grid_artifact` should clear on its own. **This corrects `#547`:
+"0 NCAAF patterns of 155" was true and materially misleading.** What is genuinely
+unallowlisted is `cfbd_lines_*` and `smartsim2_projections_*`.
+
+**Measured on the fixture**
+    markets non-null          0 of 51  ->  51 of 51   (8 carrying a real book line)
+    Layer 1 market-board rows 0        ->  32         (ML/ML/spread/total x 8)
+    team-name join            94 of 94 on the real week-1 slate, both directions
+    tests                     354 ncaaf + 411 shared-contract, all green
+
+**TWO BUGS THE REACHABILITY TEST CAUGHT, both silent:**
+1. The quote log normalises `selection` to `home`/`away`; the first version
+   matched it against the TEAM NAME, so every spread and moneyline vanished
+   while totals (outcome name literally "Over") kept working. Reads as thin book
+   coverage, not a bug.
+2. Even with a correct index, `markets` stayed null on all 51 because the card
+   never emitted the `betting` block `publication_adapter._shared_markets` reads.
+   The line existed and the board could not see it.
+Also caught by reading output, not by a test: `p_home_cover` came out **0.97**
+for a game the model has the home side losing to the spread by 4.6 -- the cover
+line was passed negated. Now pinned by a test asserting direction, not value.
+
+**WIRED INTO THE SWEEP 2026-08-25**, on user instruction:
+`ncaaf_game_lines_oddsapi` is now the first of two steps in
+`_build_ncaaf_steps`, phases `(pregame, live)`. Cross-lane take of
+`scripts/refresh_odds_sources.py` (held by `layer2-sim-view-and-live-projection`),
+scoped to one appended `RefreshStep`, recorded in `lanes.md`; revert = delete
+that one block.
+
+Verified by RUNNING the sweep against a local fake OddsAPI, not by reading the
+builder: **192 quote rows** written across the two kickoff shards, board then
+`priced=8 of 51`, `layer1_rows=32`. `return_code=0` was not treated as the
+acceptance reading.
+
+**STILL OWED — a LIVE run, and it is the only thing left:**
+- Nothing in this item has touched real OddsAPI. Egress was 403'd and no
+  `ODDS_API_KEY` was present.
+- **Run `--report` first on the worker.** OddsAPI's exact NCAAF spellings are
+  unverifiable from here; `UNRESOLVED_TEAMS` names every school that will
+  silently show no line, and `_ODDSAPI_NAME_SUPPLEMENT` is where they go.
+- Nothing is deployed. `autoDeploy` is off, so this ships only when someone
+  deploys live-odds-worker.
+
+### `#547` — **CLOSED 2026-11-29 (football-owner triage)** — **NCAAF's 155-pattern artifact allowlist contains ZERO NCAAF patterns. Fourth failed handoff, now load-bearing.** — lane `ncaaf-readiness-assessment`, 2026-08-25, measured
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group B (overtaken by the season; fleet evidence read 2026-11-29): `HOT_ARTIFACT_PATTERNS` (`syndicate/features/shared/artifact_publisher.py:37`) now holds 8 string patterns naming `ncaaf`.
+
+`HOT_ARTIFACT_PATTERNS` holds **0 NCAAF patterns of 155**, checked with
+`fnmatch` in both directions. Unallowlisted: `smartsim2_projections_*.csv` AND
+`cfbd_lines_*.json`.
+
+Effect, measured: refresh-worker regenerates the projections daily
+(`SEASON_PROJECTION_LAUNCHING sport=ncaaf … age_seconds=86552`,
+`[prod 2026-08-24T20:43:54Z]`) **into a file web never reads.** Web's live SHA
+`0e0017d7` serves the git copy — `generated_at 2026-08-19T22:11:51Z`, committed
+`46ca8445` on 08-24. Since `32148cac` the bootstrap is SEED-ONLY, so a
+regenerated file for a week already on disk cannot overwrite; the allowlist is
+now the ONLY update path, which is why this stopped being tidy.
+
+**Only week 1 exists** anywhere in git or on disk. Week 2 requires a manual
+commit + web deploy.
+
+Silver lining, and worth not re-deriving: `age_seconds` sitting at one interval
+rather than growing unbounded is evidence the generator **succeeds** — so
+`CFBD_API_KEY` IS present on refresh-worker as a service env var (it is in no
+`render.yaml`), and `#458` looks resolved there.
+
+### `#458` — **CLOSED 2026-11-29 (football-owner triage)** — **NCAAF serves 16 games with a NULL model on every one; ONE absent env var is why. Opener 2026-08-29** — ROOT-CAUSED AND MEASURED 2026-08-18, lane `football-model-owner`, DEPLOY REQUEST FILED
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group B (overtaken by the season; fleet evidence read 2026-11-29): NCAAF has served a model all season: weekly SmartSim2 projections on the fleet through wk13 (2026-11-28 12:27 CST), `#801` CLOSED 11-14 GOAL MET on kickoff-time model coverage, and the `#835`/`#852`/`#859` live re-sim work is built on served NCAAF models.
+
+**CORRECTION — the first version of this item was WRONG.** It said "the NCAAF
+feature loader returns zero games". That is true of a **local checkout** and
+**false of production**, which serves **16** on `GET /ncaaf/api/cards?week=1`,
+all of them real games on the CFBD 2026 wk1 slate. The `data/**` lossy-mirror
+trap, hit exactly as CLAUDE.md describes. The checklist's level-2 failure message
+now names the trap so it cannot recur.
+
+**What is actually wrong:** all 16 served games carry an entirely null
+`predictions` block — `home_mean`, `away_mean`, `margin_mean`, `total_mean` and
+all six probabilities `null`, `smartsim_reasons` `[]`. **The NCAAF board renders
+and shows no model output at all.**
+
+**Cause: `CFBD_API_KEY` is ABSENT on all three Render services** (enumerated from
+live `/v1/services/<id>/env-vars`, not from `render.yaml`).
+`generate_smartsim2_ncaaf_projections.py:57` raises on it, the autorun dies before
+fetching a game, the projection artifact is never written.
+
+Production logs 06:00Z–15:34Z 08-18: **21 of 21 `SEASON_PROJECTION_ARTIFACT_MISSING`
+are `sport=ncaaf`, 0 `sport=nfl`** — positive control that the guard is not
+misfiring. `interval_seconds=86400`, so a **once-daily** failure, **not** a
+relaunch loop; it is not burning worker cycles.
+
+**Two-arm test against the real CFBD API:** without the key, immediate
+`RuntimeError`. With it — 99 CFBD games → **51 FBS-vs-FBS** rows via the `#445`
+fallback → **136** PPA teams (`cfbd_ppa_season_2025_fallback_for_2026`) → **50 of
+51** home teams resolve to a non-zero rating. **Everything downstream of the key
+already works**, including `#445`'s guard (confirmed by content in the deployed
+blob `00e9a49f`, not by ancestry).
+
+**Deploy request filed:** `.syndicate/deploy/requests/20260818T154432Z-football-model-owner.md`.
+Env-only, one key, one service. **Do not touch `render.yaml`** — `blueprint_sync`.
+**Verify on the served payload, not a log line:** `predictions.home_mean` non-null
+on `/ncaaf/api/cards?week=1`. Today that is `0 of 16`.
+
+**OPEN sub-question, do not wave through:** the board serves **16** while CFBD
+lists **51** FBS-vs-FBS for the same week. The cards context reads a saved
+recommendations summary (`ncaaf/cards.py:2196-2198`), not CFBD, so after the key
+lands the artifact should carry ~51 rows against a 16-game board. `16 of 16`
+populated is **not** proof the slate is covered.
+
+**Not a defect, recorded because it looks like one:** USC, San José State and
+Eastern Michigan each appear twice in the served week. Both of each pair are in
+CFBD's own week-1 response — upstream schedule data for an unfinalised 2026
+season.
+
+**Still unmeasured for NCAAF:** the three NCAAF-only blocks
+(`returning_production`, `coach_continuity`, `transfer_impact`) have builders
+whose output has never been shown to reach the engine — no NCAAF entrypoint
+passes a payload at all (`#457`).
+
+### `#445` — **CLOSED 2026-11-29 (football-owner triage)** — **NCAAF SmartSim2 projections crash on a MISSING, HARD-CODED 2025 INPUT — the `#441` shape, 13 days before the season opens** — FOUND 2026-08-16, NOT STARTED, no owner
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group B (overtaken by the season; fleet evidence read 2026-11-29): the close condition its own 08-16 UPDATE named is met: the season's NCAAF SmartSim2 projections exist on the fleet (`ncaaf_source/data/smartsim2_projections_2026_wk12.csv` 2026-11-22 01:12 CST, `_wk13.csv` 2026-11-28 12:27 CST), and the 11-28 NCAAF live re-sim rows that `engine-ncaaf-checks-1130` grades rest on them.
+
+Found while verifying `#441` on refresh-worker. Same family, different sport,
+and it is currently in a relaunch loop.
+
+**THE CRASH, from production 2026-08-16 18:33:00Z:**
+
+    [refresh_worker] SEASON_PROJECTION_LAUNCHING sport=ncaaf season=2026 week=1
+        reason=artifact_missing_no_prior_launch
+    Traceback (most recent call last):
+      File ".../scripts/generate_smartsim2_ncaaf_projections.py", line 225, in main
+        schedule_rows = load_engine_schedule(args.season, args.week)
+      File ".../scripts/generate_smartsim2_ncaaf_projections.py", line 76, in load_engine_schedule
+        with ENHANCED_CSV.open("r", encoding="utf-8-sig", newline="") as handle:
+    FileNotFoundError: [Errno 2] No such file or directory:
+      '/opt/render/project/data/ncaaf_source/data/college_football_schedule_2025_predicted_totals_enhanced.csv'
+
+**TWO DEFECTS, AND THE SECOND IS THE INTERESTING ONE:**
+
+1. The file is absent from the mounted disk — the `#441` shape.
+2. **`ENHANCED_CSV` IS HARD-CODED TO A 2025 FILENAME** and is season-blind:
+
+       scripts/generate_smartsim2_ncaaf_projections.py:44
+       ENHANCED_CSV = DATA_ROOT / "college_football_schedule_2025_predicted_totals_enhanced.csv"
+
+   It is being asked for `season=2026 week=1`. So even if someone drops the 2025
+   file onto the disk, the generator would rate the 2026 season from 2025
+   predicted totals and never notice. **Fixing only (1) produces a silently
+   wrong artifact rather than a crash**, which is worse — the crash is currently
+   the only thing making this visible.
+
+**Deadline:** NCAAF opens **2026-08-29**, 13 days out. Unlike `#441` there is no
+degenerate-run guard on this path that I have verified, so it is worth checking
+whether a missing/wrong input here would produce league-average projections
+silently the way NFL's did on 2026-08-13.
+
+**Do NOT copy the `#441` fix blindly.** NFL's answer was a fetcher, because
+nflverse publishes pbp per season. NCAAF's input is a *predicted-totals* CSV that
+looks like pipeline OUTPUT, not a public dataset — find out what produces it
+before assuming it can be fetched.
+
+**Next steps, reads before changes:**
+1. What writes `college_football_schedule_2025_predicted_totals_enhanced.csv`?
+   `git log` the path; grep for writers as `#441` did (ten readers, zero writers
+   was the finding there).
+2. Is the 2025 filename deliberate (a fixed historical baseline) or drift? The
+   NCAAF profile is `ncaaf_v2` and calibrated; the input naming may predate it.
+3. Only then decide fetch vs generate vs parameterise-by-season.
+
+#### `#445` UPDATE 2026-08-16 21:2xZ — SHIPPED, AND **NOT VERIFIABLE TODAY**. Do not close it.
+
+Live on refresh-worker (`c324447d` -> `a9e5d3d6`, marker `ENGINE_SCHEDULE_ABSENT`
+present on both, confirmed by content on the deployed SHA).
+
+**Why the fix cannot be proven today, structurally — this is not a defect:**
+
+- `/api/board/layer1?sport=ncaaf` returns `games=0` with
+  `empty_reason=no_precomputed_grid_artifact`, and `layer2-shortlist` reports
+  `ncaaf grid_rows=0` while mlb/nfl/soccer are in the thousands.
+- That is EXPECTED. This ticket was filed "13 days before the season opens" —
+  there is no NCAAF slate on 2026-08-16, so today's board cannot exercise the
+  path at all.
+- The proof would have to come from the projections JOB dispatching, but
+  `SEASON_PROJECTION_LAUNCHING sport=ncaaf` has not appeared in ~50 minutes of
+  watching. Before the fix it was launching EVERY tick in a relaunch loop.
+
+**The two candidate readings, still not separated:**
+1. The fix worked, the artifact was produced once, and the staleness gate now
+   correctly declines to relaunch. (Would be a full pass.)
+2. `season_projections` sits at position 7 of 8 in the autorun `elif` chain and
+   is simply STARVED — the `#341` mechanism this very ticket's sibling `#441`
+   was about. Then it is not launching for a reason unrelated to `#445`.
+
+**Why I could not settle it from here:** the artifact is written on
+refresh-worker's disk and the web service cannot read it (separate disks — the
+same constraint recorded for worker counters). `/api/ops/*` has no
+artifact-listing route. `scripts/render_logs.py` coverage is far too partial to
+argue from a null (a REQUESTED 3-min window returned 0.23s of logs).
+
+**HOW TO ACTUALLY CLOSE IT** — either:
+- catch one `SEASON_PROJECTION_LAUNCHING sport=ncaaf` followed by
+  `ENGINE_SCHEDULE_ABSENT` and NO `FileNotFoundError`, or
+- wait for the season (~2026-08-29) and confirm ncaaf `grid_rows > 0`.
+
+**DO NOT close this on the absence of the old crash line.** Absence here is
+consistent with "never ran", and the instrument that would show the crash drops
+most lines anyway.
+
+#### `#445` UPDATE 2 — 2026-08-16 22:0xZ — **WHY IT IS UNTESTED IS NOW KNOWN, AND SO IS WHEN IT WILL BE TESTED**
+
+Measured on refresh-worker `a9e5d3d6`, full untruncated log line:
+
+    22:02:49Z [refresh_worker] SEASON_PROJECTION_ARTIFACT_MISSING sport=ncaaf
+      artifact_missing_after_launch since_launch_seconds=12588 interval_seconds=86400
+      path=/opt/render/project/data/ncaaf_source/data/smartsim2_projections_2026_wk1.csv
+
+**Both earlier hypotheses are now settled, and BOTH were wrong:**
+- NOT `#341` starvation. `season_projections` reaches ncaaf on essentially every
+  tick — this line repeats every few minutes.
+- NOT "fixed, ran, and quietly satisfied". The artifact is still MISSING.
+
+**What is actually happening:** the last ncaaf launch was
+`22:02:49Z − 12588s ≈ 18:33Z`, which is the SAME timestamp as the pre-fix crash
+recorded in this ticket. The fix went live at 20:33:23Z — **two hours after that
+launch**. The relaunch gate is `interval_seconds=86400`, so the next launch, and
+the first one to run the fixed code, is due at **~2026-08-17 18:33Z**.
+
+Note this contradicts this ticket's original "relaunched it indefinitely": the
+gate is a 24h interval, not every-tick. The relaunch loop was a burst, not a
+permanent state.
+
+**SO: `#445` cannot be confirmed or refuted before ~18:33Z on 2026-08-17.** At
+that moment expect `SEASON_PROJECTION_LAUNCHING sport=ncaaf` followed by
+`ENGINE_SCHEDULE_ABSENT` and NO `FileNotFoundError`. If the artifact is still
+missing after that launch, the fix reached the CFBD fallback and the fallback
+returned nothing — a DIFFERENT defect from the one this ticket describes, and the
+one nobody has ever observed running.
+
+Instrument note for whoever checks: read these lines with
+`--width 200000`. I truncated one at 125 chars and read `interval_s=8640`
+instead of `86400` — a 10x error that would have predicted the relaunch 18 hours
+early.
+
+### `#424` — **CLOSED 2026-11-29 (football-owner triage)** — CLOSED-VERIFIED 2026-08-13. The NFL day-of-game engine: game state never left `pregame`, and the board served one projection for every game
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group A (the item's own text already records it closed or verified): its heading reads "CLOSED-VERIFIED 2026-08-13"; its "STILL OPEN" note names `#377`, a separate id.
+
+Filed at closure rather than at discovery, per `#71` — shipped work must reach
+this file. Four changes, three deploys, all measured in production against the
+live 6-game preseason slate.
+
+**THE TWO DEFECTS, both measured on the served payload:**
+
+    by_state          {pregame: 6, live: 0}   with 5 games genuinely in progress
+    projected_raw     ONE value (44.38) across 16 games and FOUR dates
+
+DET @ CIN was carrying **117 live in-game market rows at 1.3-minute freshness**
+while the board called it `pregame`. The board was taking live odds on a game
+it believed had not kicked off.
+
+**CAUSE 1 — one missing field, not five broken surfaces.**
+`_NFLDataProvider.games()` (`home.py:5704`) hands `build_game_chips` the
+week-scoped projection cards, and those carry no game state at all: `status` is
+a plain STRING, there is no `live_state`, no score, no clock, no kickoff time.
+So `game_chip_scoreboard._game_flags` returned `(False, False)` for every NFL
+game, forever, and every consumer inherited it — board `state`, `by_state`, the
+live lens, the cards' own `shared_is_live`. Fixed at the choke point both
+`publication_adapter._shared_game_state` and `_game_flags` already read
+(`live_state`), so zero call sites changed. `syndicate/features/nfl/live_game_state.py`.
+
+**CAUSE 2 — the constant was NEVER a model defect.** Running the real generator
+with empty `prior_season_plays` reproduces `margin 0.960 / total 44.380 /
+home_win 0.5267` EXACTLY, on all four preseason weeks and any matchup.
+Corroborating tell: the four weeks carry different shrinkage factors
+(0.92/0.80/0.55/0.92) and 0.0 shrunk by any of them is still 0.0, so a
+degenerate input silently makes the week-specific adjustment a no-op. Meanwhile
+the CARDS surface — reading a file of the SAME NAME — served 16 distinct totals
+with `prior_season_fallback` on nearly every club. Two copies existed;
+`load_nfl_game_projections` deduped candidates by **NAME across source roots**,
+so only the first root's copy was ever opened.
+
+**WHAT SHIPPED**
+
+| origin SHA | change | deployed |
+|---|---|---|
+| `e29b807f` | `live_state` stamped onto NFL cards from ESPN; preseason market board falls back to the live book grid; `_score_value(0)` no longer returns None (cross-sport — a real 0 score rendered blank) | web 18:54 |
+| `98950c6d` | dedupe on resolved PATH not filename; drop both-sides-`neutral_no_data` rows; newest `generated_at` wins | worker 19:10 |
+| `111a5000` | `team_rating` translates `LAR`/`WSH` into the pbp's `LA`/`WAS` | worker 19:13 |
+| `c7cff28c` | the WRITER refuses: no plays -> fail before the sim; all-degenerate -> write nothing, preserving the last good artifact | worker 20:29 |
+
+**VERIFIED IN PRODUCTION**, on an artifact `generated_at 00:36:18Z` — 23 minutes
+AFTER the deploy instant, which is what makes it a reading of the new code:
+
+    by_state        {pregame:6, live:0}  ->  {live:5, pregame:1, final:0}
+    projected_raw   1 distinct  ->  6 distinct, 44.38 gone
+    board vs cards  disagreed  ->  AGREE 6/6 to three decimals
+
+Real scores and clocks (`DET@CIN 3-10 Q2 0:07`). The two-sided control is the
+game that had NOT kicked off: still `pregame`, now with a real start time — a
+blanket relabel could not produce that.
+
+**STILL OPEN, and deliberately not closed here:**
+- `111a5000` and `c7cff28c` are both **inert until the next season-projection
+  autorun (~2026-08-14 16:00 CDT (21:00Z))**. Neither has been observed doing anything.
+  Expected then: `MIA@WSH` / `LAR@KC` `rating_source` flips off
+  `neutral_no_data`, and no `DegenerateProjectionRun` fires. **OWNER UNASSIGNED.**
+- `#377` can now be closed by someone who owns it: it sat OPEN and UNOWNED for
+  days as a product decision about what a betting board may assert, and it was
+  file selection the whole time.
+
+**TWO EXISTING TESTS HAD TO CHANGE, and that is the finding worth keeping.**
+`test_main_falls_back_when_no_pbp_exists_yet` and
+`test_main_writes_artifact_for_real_schedule_rows` both ran `main()` with no
+play-by-play at all and asserted only that an artifact existed and named the
+game — **so the degenerate-write behaviour was pinned by passing tests.** Their
+fixtures now supply synthetic prior-season plays with distinct per-club EPA,
+which is what their names always described. Still hermetic; no test touches the
+real `pbp_2025.csv`. No assertion was weakened.
+
+### `#389` — **CLOSED 2026-11-29 (football-owner triage)** — FIXED, DEPLOYED, AND CONFIRMED WORKING IN PRODUCTION. NFL SmartSim2 ran ~90×/day against a 24-hour TTL, because a missing artifact read as "not stale"
+- **CLOSED 2026-11-29 5:38 PM CST by the football-owner triage** (user "Yes, close them", answering "Close the 15 old football items in groups A and B?"; lane `football-owner`, session 617b553b). Group A (the item's own text already records it closed or verified): its heading reads "FIXED, DEPLOYED, AND CONFIRMED WORKING IN PRODUCTION".
+
+Full evidence: `docs/reports/sim_execution_observability_report.md` §4.
+
+**WHAT CHANGED** (`scripts/run_refresh_worker.py`, + `tests/test_season_projection_staleness.py`):
+
+`_season_projection_should_launch(sport, artifact_path, season=, week=)` is now
+the single staleness decision, used by **both** `_launch_autorun_season_projections`
+and `_launch_autorun_preseason_projections` — they had the identical defect, and
+fixing only the one you can see is how it survives.
+
+**The fix is NOT "fail closed" in the naive sense.** A first-ever run has no
+artifact either, so refusing on absence replaces a busy loop with a dead one.
+Instead, when the artifact cannot answer "how old is this", the guard asks a
+question that can be answered: **when did we last LAUNCH this target?**
+
+| artifact | last launch | decision |
+|---|---|---|
+| fresh | — | skip (`artifact_fresh`) |
+| stale | — | launch (`artifact_stale`) |
+| **missing** | none for this target | **launch** (`artifact_missing_no_prior_launch`) — cold start |
+| **missing** | < interval | **skip** (`artifact_missing_after_launch`) — THE BUG |
+| **missing** | ≥ interval | launch (`artifact_missing_retry`) — backoff, not abandonment |
+
+`SEASON_PROJECTION_ARTIFACT_MISSING` is logged on the third row, rate-limited to
+once per 600s per sport — the condition was silent for the whole life of the
+bug, but it is evaluated every ~30s tick and would otherwise be ~2,880
+lines/day. `artifact_fresh` is deliberately not logged; it is the healthy state
+and would drown the line that matters.
+
+**A REGRESSION THE FIX ITSELF INTRODUCED, and the reason the marker changed
+shape.** The launch marker is one file per sport, so a marker from week 1 would
+read as "already tried" for week 2 and suppress the new week's first run for a
+full 24h. `_record_season_projection_launch` now records `season`/`week`, and a
+marker for a different target — **or a pre-`#389` marker with no such fields** —
+returns `None`, i.e. "nothing tried yet". Mapping that unknown onto the
+suppressing branch would have been the same defect wearing the opposite sign.
+
+**VERIFICATION — and one honest caveat about it.** 12 tests. Ten drive
+`_season_projection_should_launch` directly and **all ten fail against `HEAD`
+merely because the function does not exist there** — that proves the helper is
+new, *not* that behaviour changed. The two that matter drive the **real**
+`_launch_autorun_season_projections` with `subprocess.Popen` patched:
+
+- `test_autorun_does_not_spawn_when_artifact_missing_after_recent_launch` fails
+  against `HEAD` with `Expected 'Popen' to not have been called. Called 1 times.`
+  — the measured bug reproduced at the call site.
+- `test_autorun_still_spawns_on_a_cold_start` passes against `HEAD` too, which is
+  correct: it is the guard against turning the busy loop into a dead one.
+
+Existing `test_run_refresh_worker_season_projections.py` + `test_nfl_preseason_calibration.py`:
+41 passed, no regressions.
+
+**STILL NOT ESTABLISHED: why the artifact is absent.** I did not read the worker
+disk. The 5-minute relaunch cadence proves only that the predicate never
+evaluated to "fresh". This fix stops the busy loop and **makes the condition
+visible** — after deploy, `SEASON_PROJECTION_ARTIFACT_MISSING` naming
+`data/nfl_source/smartsim2_projections_2026_wk1.csv` is the confirmation that
+the path is wrong or the script is not writing it. That is the follow-up, and it
+is now diagnosable instead of silent.
+
+Separately, still true: the season script is pinned to `--week 1` in mid-August.
+
+**DEPLOYED AND CONFIRMED WORKING IN PRODUCTION** — refresh-worker went live on
+`239b5eba` at 20:32:22Z. The mechanism is visible, not just the outcome:
+
+    20:57:17  SEASON_PROJECTION_LAUNCHING sport=nfl  reason=artifact_missing_no_prior_launch
+    20:59:10  SEASON_PROJECTION_LAUNCHING sport=nfl_preseason  reason=artifact_missing_no_prior_launch
+    21:01:21  SEASON_PROJECTION_ARTIFACT_MISSING sport=nfl  since_launch_seconds=244  interval=86400
+    21:03:38  SEASON_PROJECTION_ARTIFACT_MISSING sport=nfl_preseason  since_launch_seconds=268
+    21:13:44  SEASON_PROJECTION_ARTIFACT_MISSING sport=nfl  since_launch_seconds=987
+
+**2 launches in 62 minutes instead of ~12**, one cold start per sport then
+suppression by name. Zero `generate_smartsim2` processes across 100 process-table
+samples.
+
+**The `SEASON_PROJECTION_ARTIFACT_MISSING` line was checked deliberately, not
+the process count.** "0 launches" reads identically whether the guard suppressed
+them or NFL simply is not active — only the named reason discriminates.
+
+#### FOLLOW-UP to `#389` — **CLOSED 2026-08-13. CONFIRMED WORKING IN PRODUCTION on its first real run.** An unrelated file decided where NFL projections were written, so the guard never saw them
+
+**MEASURED, from the generator's own log line — not inferred:**
+
+    script writes:  /opt/render/project/src/data/nfl_source/smartsim2_projections_2026_wk1.csv
+    guard  reads :  /opt/render/project/data/nfl_source/smartsim2_projections_2026_wk1.csv
+
+`src/data` is the **repo checkout** — ephemeral, replaced on every deploy.
+`data` is the **mounted disk**. So the sim ran to completion ~90×/day, wrote a
+real artifact every time, and every one was invisible to the guard and
+discarded on the next deploy. `#389` stopped the busy loop; **this is why the
+loop existed.**
+
+**CAUSE.** `default_nfl_source_root()` returns the first candidate root
+containing `upcoming_recs_*.csv`. The repo mirror ships that file; the mounted
+disk does not. **An unrelated artifact's presence decided where projections
+were written.** The probe is correct for READS — find the root that actually
+holds your input — and wrong for WRITES, where the answer must be the
+configured root. `source_roots.preferred_artifact_roots` already says this
+about `#310`: *"does this directory contain anything" is not "does it contain
+the file you asked for"*. This is the write-side corollary of a lesson already
+written down and not applied.
+
+**FIX.** `nfl_artifact_output_root()` — env var, else the shared data root, **no
+filesystem probing**. Both generators and **both** guard paths call it, so
+writer and reader cannot diverge again; the divergence was the whole defect and
+either half alone was defensible. Resolved at call time, not import, so it
+follows the environment instead of freezing at module load.
+
+NCAAF deliberately left on its existing path — its generator has not been
+audited, and generalising one sport's bug to another sport's layout would be
+inventing a fact.
+
+**HOW IT WAS FOUND, worth more than the fix.** The generator prints
+`artifact_path=` and the autorun does not redirect its stdout, so the answer
+was in Render logs the whole time. I had assumed the worker disk was unreadable
+and that the destination would have to be inferred. **Reading the emitter beat
+reasoning about it** — the same shape as `#388`, where the wrapper's own
+START/END lines were being redirected into a file nobody read.
+
+**TWO EXISTING TESTS CHANGED, deliberately.**
+`test_main_writes_artifact_for_real_schedule_rows` and
+`test_main_falls_back_when_no_pbp_exists_yet` redirected the WRITE by patching
+`DATA_ROOT`, the READ root. **That conflation is the defect**, so they had to
+change; they still assert the artifact is written with correct content, only
+where they point it moved. No assertion was weakened to get green.
+
+`test_guard_and_writer_resolve_the_same_path` fails against the pre-fix guard
+with `C:/mnt/disk/nfl_source != C:/elsewhere/nfl_source`. 76 passed across the
+NFL projection, season-projection and staleness suites.
+
+**NOT YET CONFIRMED, and the three zeros do not count.** As of 23:40Z:
+
+    artifact_path=                      0 since deploy
+    SEASON_PROJECTION_LAUNCHING         0 since deploy
+    SEASON_PROJECTION_ARTIFACT_MISSING  0 since deploy
+
+No generator has run since the fix, because `#389`'s own backoff suppresses
+relaunches for 24h and the last runs were 20:59 / 21:01. **The confirming
+observation is a POSITIVE emission** — an `artifact_path=` line reading
+`/opt/render/project/data/...` with no `/src/` — due ~21:00 on 2026-08-13. The
+absence of `SEASON_PROJECTION_ARTIFACT_MISSING` is NOT confirmation: it is
+absent right now only because nothing ran.
+
+**CONFIRMED 2026-08-13 — the predicted emission arrived, on schedule and at the
+right root.** The block above is left standing because it named the one
+observation that would settle this, in advance, and it is worth seeing that the
+prediction was met on its own terms rather than reinterpreted after the fact:
+
+    2026-08-13T20:59:41Z  SEASON_PROJECTION_LAUNCHING sport=nfl season=2026 week=1
+                          reason=artifact_missing_retry since_launch_seconds=86543
+    2026-08-13T21:00:11Z  SEASON_PROJECTION_LAUNCHING sport=nfl_preseason season=2026 week=2
+                          reason=artifact_missing_retry since_launch_seconds=86461
+    2026-08-13T21:02:06Z  artifact_path=/opt/render/project/data/nfl_source/
+                          smartsim2_preseason_projections_2026_wk2.csv
+
+**`/opt/render/project/data/`, NOT `/opt/render/project/src/data/`.** Writer and
+guard resolve the same root, which was the entire defect.
+
+**Corroborating, and deliberately reported SECOND** — this ticket was right that
+an absence cannot confirm it, so the absence is not carrying the verdict:
+`SEASON_PROJECTION_ARTIFACT_MISSING` fired **30 times before** the 21:02:06Z
+write and **0 times after**. Queried as its own window
+(`2026-08-13T21:02:10Z -> 2026-08-14T01:07Z`) rather than inferred from result
+ordering — Render returns logs oldest-first regardless of `direction`, and an
+ordering-based read has produced wrong conclusions here before. A positive
+control in the same window returned 5 `[refresh_worker]` rows, so the zero is a
+quiet guard and not an empty window.
+
+**Third, independent signal — the artifact's CONTENT.** The file that run
+produced carries a real rating on **16 of 16** games (`rating_source` =
+`prior_season_fallback`, both-sides-neutral: 0). So the run did not merely write
+*somewhere*; it wrote a healthy artifact, which also proves the worker reads
+`pbp_2025.csv` from the root it resolved.
+
+**Two facts this closure establishes for whoever needs them later:**
+- The ~90 discarded sims/day are gone. The busy loop existed because the guard
+  could never see the output; it can now.
+- The mounted disk holds the nflverse pbp on the worker's resolved root.
+  Therefore a future "NFL projections are degenerate" report is **NOT** this
+  defect and should be traced to file SELECTION on the READ side. That is
+  exactly what happened on 2026-08-13: `load_nfl_game_projections` deduped
+  candidate files by NAME across source roots and preferred a same-named
+  degenerate copy, serving one constant to the board while the cards served 16
+  distinct values from the healthy copy. Fixed separately.
+
 
 ### `#868` — **CLOSED 2026-11-28 (GOAL NOT MET): THE PROP PROJECTIONS DO NOT FOLLOW RECENT FORM TOO FAR. THEIR GAP TO THE LINE IS 50-90% NOISE. Section 8's L10-at-line slope (cheat-sheet findings 2026-11-27) is the line-ranked artefact: holding the projection and the line fixed, recent form predicts the actual POSITIVELY in NBA, NFL and NCAAF, and the actual lands 0.5-0.8 of the way back to the line. NO form-shrink built. The line anchor the user then asked for ("Build the anchor") was built and FAILED its pre-registered bar in all three sports: not on main, kept at `refs/keep/prop-line-anchor-868`** `[2026-11-28, lane sim-form-regression, session 9abb92a5, started by session local_fe0cefa8 (lane cheat-sheet-optimization, todo #862 proposal 1); findings `.syndicate/findings_2026-11-28_sim_form_regression.md`]`
 - **CLOSED 6:35 PM CST 11-28, GOAL NOT MET**, on the user's "Close the lane" (session 9abb92a5, answering "Close the sim-form-regression lane as is, or override the bar for NBA?"). Lane `sim-form-regression` CLOSED. Nothing landed on main and nothing loaded; no override of the bar. The code stays at `refs/keep/prop-line-anchor-868` (`a503d67d5`). The lesson is in `learnings.md` (2026-11-28, a line anchor flattens only line-ranked tables). The open leads went to `.syndicate/leads.md` (2026-11-28, sim-form-regression): the NFL pregame game-context multiplier may be inert; the inputs the line has that the engines lack; Sim vs the line compares a mean with a median-like line. #862 already carries the falsification of section 8's engine reading.

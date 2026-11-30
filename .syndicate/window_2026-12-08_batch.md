@@ -282,6 +282,9 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   and carried no key.
 - Kit: `C:\tmp\w857\kit_env_857.sh`. Load check: `kit_after_up_857.sh <up utc>`. P1-P9 are read the first evening,
   5-11 PM CST.
+- **LOADED 2026-11-29 08:23:28Z (2:23 AM CST), outside this batch**, by lane `web-anon-limit-load-1129` (a drained
+  full down/up; deploys.md entry of that instant). Read ~4:35 PM CST 11-29: `kit_env_857.sh check` reads
+  `lines_any_anonlimit_key=1`, and web's env carries 1500. So the batch should drop M as already loaded.
 
 ### N — #865 soccer live lane-age ceiling, SHADOW only (NOT a betting change)
 - **Added 2026-11-27 ~6:50 PM CST, after install.** The load order is now A..N. The task prompt was edited; its new
@@ -347,6 +350,87 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   (sha16 `480e99aaab4b8f8f`).
 - Revert: remove the one line (absent = off), then a drained down/up.
 - Register: a betting change; `--loaded-at` is the later of the two workers' starts.
+- **WIDENED 2026-11-29 ~5:10 PM CST by #874** (lane `layer2-live-rail`, todo #874): the value is now
+  `ncaab,ncaaf,wncaab`. The user chose "Queue it in item O (Recommended)" (2:36 PM CST 11-29, an AskUserQuestion
+  answer in session f5ac7c0d) to "#874 extends #869's after-midnight live pricing from NCAAB to NCAAF and WNCAAB (a
+  value change: ncaab -> ncaab,ncaaf,wncaab; tested, no code). It is a betting change. Queue it into the 12-08 window
+  by widening item O's value?". Session 91b0c989 read it in that session's transcript. It is NOT a load yes.
+  - No new code: `561f34aad` already reads a comma list (the book-grid tick) and takes `--league wncaab` (the quote
+    writer). #874's tests are `tests/test_prior_date_live_pricing_sports.py` (`d4fc4b0ae`). NCAAF files by kickoff
+    day already, so it prints no `QUOTE_SHARD_TIP_DAY` line.
+  - Kit, replacing the one above: `C:\tmp\livrail\w1208_o874\kit_env_prior_live_874.sh` (sha16 `e7520ef9d5fdc4d8`),
+    self-test PASS 20:39Z 11-29. Reader: `kit_after_up_prior_live_874.sh <D>` (sha16 `382473388462001e`), per sport.
+  - The 12-07 question now names `=ncaab,ncaaf,wncaab`. A LOAD YES must answer that question.
+
+### P — #875 NHL live intermission resume + 60 s re-sim budget (a BETTING change)
+- **Added 2026-11-29 ~4:50 PM CST, after install.** The load order is now A..P. Both batch prompts and both 12-07 ask
+  prompts were edited; their new hashes are in lane `window-1208-batch`.
+- Add yes: the user answered "Yes, add it" (2:36 PM CST 11-29, session db579b68, the NHL owner) to "Add the NHL fix
+  (both switches, 60 s budget) to the 12-08 window batch?". Then "Yes, unarchive it" (4:32 PM CST, same session) to
+  "Unarchive the 12-08 batch's session so it can add the NHL fix as item P?". Session 91b0c989 read both in that
+  session's transcript as the user's own messages. They add P; they are NOT a load yes.
+- LOAD yes OWED: a 12-07 LOAD YES under `#### P`, as for A-L. P has no gating record.
+- Lines, role live-odds-worker (the only role that runs the live-lens loop, the only caller of the NHL lens builder):
+  - `LIVE_ODDS_WORKER__SYNDICATE_NHL_LIVE_INTERMISSION_RESUME=on`: re-sim P1/P2 intermissions as the next period at
+    20:00, instead of refusing them;
+  - `LIVE_ODDS_WORKER__SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS=60`: the per-tick budget (absent 25 s; capped at 120 in
+    code).
+  - Code `502e10567` on main, already in the fleet checkout; absent = byte-identical to before.
+- Lane `nhl-live-lane-flicker` (owner lane `nhl-owner`); todo #875; findings
+  `.syndicate/findings_2026-11-29_nhl_live_lane_flicker.md`.
+- What it fixes, measured 11-13..11-28 (17,705.8 live NHL game-minutes): a model on 71.9%; refused in intermission
+  19.4%; out of budget 8.3%. NHL was 5 of 43 live bets since 11-24.
+- Kit: `C:\tmp\w1208_nhl875\kit_env_nhl875.sh` (sha16 `0871a38c2dd7812b`), built by the NHL owner.
+  - Self-test PASS 11-29 20:38:41Z: apply idempotent, restore byte for byte, CONFLICT (rc 5) writes nothing, the real
+    env untouched. Both keys read ABSENT on all three roles.
+  - The whole-batch rehearsal A..P PASSED 11-29 4:40 PM CST (`C:\tmp\w1208_batch\batch_dummy_rehearsal_a_to_p.sh`,
+    output `rehearsal_a_to_p_1129.out`): 16 applies on one dummy file, no key twice, P exactly its two
+    `LIVE_ODDS_WORKER__` lines, the earliest backup restored it byte for byte, and the real env stayed untouched
+    (sha16 `86f2e8bde789597d`).
+- Tests: `tests/test_nhl_live_intermission_resume.py` and `tests/test_nhl_live_lane_coverage.py`.
+- Load check, right after the up: `C:\tmp\w1208_batch\nhl875_lens_check.py <up UTC>` (sha16 `b959bd0bead49699`), one
+  read-only redis GET of the NHL lens snapshot. MET = `P_LOADED_MET` (`budgetSeconds` 60.0 and
+  `coverage.intermissionResume` present, written after the up). Read 11-29 ~4:40 PM CST: `P_NOT_LOADED` (25.0, no
+  tally), the expected baseline.
+- Owed (the NHL owner): the pre-registered prediction (findings s5) on the first slate with at least 7 NHL games:
+  `scripts/nhl_live_lane_coverage.py --date <slate>`. With a model >= 90%; falsified below 85% or above 2%
+  `in_intermission`; a live-lens cycle p50 above 125 s is a cost failure.
+- Revert: remove its two lines (absent = today), then a drained down/up.
+- Register: a betting change; `--loaded-at` is live-odds-worker's start.
+
+### Q — #870 WNCAAB in-play margin anchor (a BETTING change)
+- **Added 2026-11-29 ~5:10 PM CST, after install.** The load order is now A..Q. Both batch prompts and both 12-07 ask
+  prompts were edited; their new hashes are in lane `window-1208-batch`.
+- Add yes: the user typed "Queue the in-play anchor for 12-08" (2:51 PM CST 11-29, session d58574cb, the rail monitor),
+  after that session asked "Queue the WNCAAB in-play anchor for the 12-08 window?" (12:45 PM CST). Session 91b0c989
+  read both in that session's transcript. It adds Q; it is NOT a load yes.
+- LOAD yes OWED: a 12-07 LOAD YES under `#### Q`, as for A-L. Q has no gating record.
+- Line: GLOBAL `SYNDICATE_COLLEGE_LIVE_INPLAY_ANCHOR_LEAGUES=wncaab`. Code `acef50ed9` on main, already on the fleet
+  checkout; absent = off = today.
+  - A WNCAAB game with no pregame close (`no_margin_anchor`) is anchored on the median of its first three in-play
+    full-game spreads, backed out with the score and clock at each quote, used only when all three came with at least
+    75% of regulation left. A close always wins.
+  - Its only reader is the college live re-sim (`ncaab/live_resim.py`), which runs on live-odds-worker. GLOBAL so the
+    switch follows that loop if it moves role.
+- Lane `wncaab-inplay-anchor-build` (owner lane `layer2-rail-monitor`); todo #870; findings
+  `.syndicate/findings_2026-11-29_wncaab_inplay_anchor_build.md`.
+- Measured there (the rail monitor's reading, not re-run here): on 11-21..11-27, 79 of 85 close games anchored at a
+  median 0.81 points from the close (raw sim 2.46), and 11 of 20 no-close games anchored. About 1.6 anchored games a
+  day.
+- Kit: `C:\tmp\w1208_inplay_anchor\kit_env_inplay_anchor.sh` (sha16 `498084f257303589`), built by the rail monitor.
+  Self-test PASS 2:54 PM CST 11-29: apply idempotent, restore byte for byte, the real env untouched. The key reads
+  ABSENT on all three roles.
+- The whole-batch rehearsal A..Q PASSED 11-29 5:01 PM CST (`C:\tmp\w1208_batch\batch_dummy_rehearsal_a_to_q.sh`,
+  output `rehearsal_a_to_q_1129.out`): 17 applies on one dummy file (O with #874's kit), no key twice, O one GLOBAL
+  `=ncaab,ncaaf,wncaab` line, Q one GLOBAL `=wncaab` line, the 11-30 #873 line untouched, the earliest backup restored
+  it byte for byte, and the real env stayed untouched (sha16 `86f2e8bde789597d`).
+- Tests: `tests/test_college_live_inplay_anchor.py`.
+- Load check: the env reading at the load, plus one `kit_after_up_inplay_anchor.sh <up UTC>` read (sha16
+  `188b719568af82c9`): `MET`, `NO_POPULATION` (owed again), or `NOT_REACHED` (owed if no WNCAAB tick ran since the up;
+  a DEFECT on a snapshot written after the up). Its dry run 2:56 PM CST 11-29 read `NOT_REACHED`, as it should before a
+  load.
+- Revert: remove the one line (absent = off), then a drained down/up.
+- Register: a betting change; `--loaded-at` is live-odds-worker's start.
 
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
 
@@ -383,6 +467,23 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - **O vs A.** O's extra previous-date builds (4.5-11.5 s each on 11-28) run on refresh-worker 0-6 AM CST, and A's head
   rule acts 3-6 AM CST. Read A's P-HR mornings with that night's `prior_live` tick count beside them.
 - **O vs J/L.** If O adds NCAAB entries after midnight, J's P5 and L's P1/P5 are confounded the same way as by F or G.
+- **P vs every live lens lane (N included).** P's 60 s budget lengthens the NHL tick, and with it the shared live-lens
+  cycle on live-odds-worker (predicted p50 <= 125 s, from 88-107 s). Every sport's lens lanes there refresh a little
+  less often. Judge N's shadow lane ages, and any live-lens age reading, against the post-load cycle.
+- **P vs F/L.** F and L change live bets and exits across sports, so NHL bet-level outcomes after the window cannot
+  separate P from them. P's own reader counts lens lanes, not bets, so its prediction stays readable on its own.
+- **P vs live-odds-worker memory.** That role already runs at 100-131% of its memory budget daily (another lane's
+  reading). P adds CPU per tick and one small 30-minute memo of intermission lens results.
+- **O widened vs H/I/F (NCAAF).** O now prices previous-date NCAAF rows after midnight too. H, I and F act on NCAAF live
+  rows, so an NCAAF after-midnight slice of their readings is confounded. O's rows are separable by date and hour
+  (`prior_live` on `BOOK_GRID_TICK`). No NCAAF game is scheduled before Army-Navy 12-12.
+- **Q vs C/E/F.** C, E and F act on WNCAAB rows too, so a WNCAAB slice of their readings is confounded. Q's lanes are
+  separable by `marginAnchor.source=inplay_first3+pregame_sim`.
+- **Q vs J/L.** New WNCAAB live entries confound J's P5 and L's P1/P5, as O does.
+- **Q vs O widened to `wncaab`.** Both add WNCAAB live rows. O's are previous-date builds after 06:00Z; Q's are lanes
+  with `marginAnchor.source=inplay_first3+pregame_sim`. Separable.
+- **Q vs live-odds-worker capacity.** Each newly anchored game is one more re-sim job a tick on its two college sim
+  workers (about 1-2 games a day; not measured). The same role carries P's longer NHL ticks.
 
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
@@ -413,3 +514,5 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### M
 #### N
 #### O
+#### P
+#### Q

@@ -563,8 +563,15 @@ def check_venue_price_hidden(live: dict, l2: dict) -> dict:
     return {"check": "venue_price_hidden", "n": n, "bad": len(bad), "limit": 0, "examples": bad[:5]}
 
 
+#: Layer 1 game states whose consensus is an in-play price. A pregame card's win probability is not comparable to
+#: it: on 2026-11-29 22:34Z both NHL games were in play (one final at +262/-348, one live at +769/-1403) and the
+#: check read +27.78 pp "away bias" off them. Absent / "unknown" is still compared, as before.
+IN_PLAY_STATES = frozenset({"live", "final"})
+
+
 def check_sport_card_bias(cards: dict, layer1: dict, *, limit_pp: float = 2.0) -> dict:
     diffs = []
+    skipped_in_play = 0
     for g in cards.get("games") or []:
         b = g.get("betting") or {}
         if b.get("p_away_win") is None:
@@ -573,6 +580,9 @@ def check_sport_card_bias(cards: dict, layer1: dict, *, limit_pp: float = 2.0) -
         for G in layer1.get("games") or []:
             if norm_team(G.get("away_team"))[:5] != norm_team(away)[:5] or norm_team(G.get("home_team"))[:5] != norm_team(home)[:5]:
                 continue
+            if str(G.get("state") or "").strip().lower() in IN_PLAY_STATES:
+                skipped_in_play += 1
+                break
             rows = [r for r in G.get("rows") or [] if r.get("market") == "h2h" and (r.get("segment") or "full") == "full"]
             if not rows:
                 continue
@@ -591,6 +601,7 @@ def check_sport_card_bias(cards: dict, layer1: dict, *, limit_pp: float = 2.0) -
         "limit": 0,
         "mean_signed_pp": round(mean, 2) if mean is not None else None,
         "same_sign_games": same_sign,
+        "skipped_in_play": skipped_in_play,
     }
 
 
@@ -718,6 +729,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--date", default=None, help="slate date (default: today, America/Chicago)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--write", default=None, help="write the full reading as JSON to this path")
+    ap.add_argument("--history", default=None,
+                    help="append one summary line (date, read window, rc, per-check n/bad/verdict) to this JSONL file")
     args = ap.parse_args(argv)
 
     if args.date:
@@ -756,9 +769,31 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {c['verdict']:4s} {c['check']:34s} bad {c['bad']:>4} of {c['n']:<5} {json.dumps(extra, default=str) if extra else ''}")
         if errors:
             print(f"  FETCH ERRORS (reading incomplete): {errors}")
+    rc = reading_rc(checks, errors)
+    if args.history:
+        with open(args.history, "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps(history_line(reading, rc), default=str) + "\n")
+    return rc
+
+
+def reading_rc(checks: list[dict], errors: dict) -> int:
+    """0 every check within its limit / 1 any OVER / 2 the reading is incomplete (a fetch failed)."""
     if errors:
         return 2
     return 1 if any(c["verdict"] == "OVER" for c in checks) else 0
+
+
+def history_line(reading: dict, rc: int) -> dict:
+    """The one-line summary `--history` appends: enough to see a check drift across days, none of the examples."""
+    return {
+        "date": reading.get("date"),
+        "read_from": reading.get("read_from"),
+        "read_to": reading.get("read_to"),
+        "rc": rc,
+        "fetch_errors": reading.get("fetch_errors") or {},
+        "checks": {c["check"]: {"n": c.get("n"), "bad": c.get("bad"), "verdict": c.get("verdict")}
+                   for c in reading.get("checks") or []},
+    }
 
 
 if __name__ == "__main__":

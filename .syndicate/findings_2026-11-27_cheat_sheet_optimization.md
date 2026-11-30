@@ -629,3 +629,169 @@ Per sport, forward (readings; no sport exclusions):
    window only.
 
 Not proposed: any market, side, sport, price-band or book exclusion.
+
+## 12. The form-section forward verdict (Consistency, Hot streaks) -- H1 and H2 FAIL for BOTH sections, so the decision rule proposes v7: both stop featuring as bet sections and stay on the page as trend displays; the form signal stopped carrying information on 11-13, the same date as the sim's (H3)
+
+User 2026-11-29 "Yes, run it" to "Run the forward verdict on Consistency and Hot streaks?". Hypotheses H1-H4 and the
+decision rule were written into the lane and pushed (`cca4f9ef4`, 4:46 PM CST) before the run. Read-only, nice 19, fleet
+checkout `fd18080c7`, 22:47:28-22:48:36Z (1 min 7 s, 66 MB). Kit, durable: `C:\SyndicateProd\research\cheat_sheet_form_verdict_2026-11-29\`
+(`form_verdict.py`, `run_form_verdict.sh`, `form_verdict_out.txt`, `form_verdict_members.jsonl`; the post-hoc read is
+`posthoc_fair_by_period.py` / `posthoc_out.txt`).
+
+**What it rests on.**
+- 214 official sheets. FIT is 10-15..11-12, 139 sheets, all stamped v1. FORWARD is 11-13..11-28: 55 v3, 15 v4 and 5 v5 sheets.
+- Members are each section's live featured bets under each sheet's own stamp, with posted items pinned:
+  - Consistency: 868 forward, 1,592 fit.
+  - Hot streaks: 735 forward, 1,346 fit.
+- Population: every graded, two-sided, featurable primary row, 4,692 forward and 8,655 fit.
+- **Parity guard PASS.** For every section and sport, fit plus forward equal `cs.section_since_launch(record.json)` in count,
+  W-L and units, within the record's rounding (14 of 14 cells).
+
+**The verdict, forward (11-13..11-28):**
+
+| section | bets | W-L | units | ROI [95%] | H1 excess, pts [95%] | H2 lift, pts [95%] |
+|---|---|---|---|---|---|---|
+| Consistency | 868 | 454-414 | -57.1 | -6.58% [-12.93, +0.07] | -2.62 [-6.25, +0.98] **FAIL** | -1.08 [-4.78, +2.72] **FAIL** |
+| Hot streaks | 735 | 390-345 | -34.0 | -4.63% [-11.25, +2.15] | -1.31 [-4.96, +2.35] **FAIL** | +0.19 [-3.93, +4.22] **FAIL** |
+
+- They do not beat their price, and they do no better than non-member rows at the same sport, market, side and price band.
+  The lift is 750 and 654 members against 10+ controls each.
+- **H4 (fit, a reading).** Before 11-13 neither beat its price beyond noise either:
+  - Consistency: +2.01% [-2.59, +6.41], excess +1.78 [-0.69, +4.20], lift +2.23 [-0.59, +4.79].
+  - Hot streaks: +2.83% [-2.17, +8.13], excess +2.41 [-0.25, +5.23], lift +2.80 [-0.21, +5.79].
+- **Since launch (10-15..11-28):** Consistency -25.0 u on 2,460 bets (-1.0%); Hot streaks +4.1 u on 2,081 (+0.2%).
+  About the price, before the forward slide.
+- **By rules stamp, forward:**
+  - v3 is within noise: -4.47% and -1.53%.
+  - v4 lost beyond noise in both: -15.96% and -16.68%, over 3 days.
+  - v5 is within noise: -3.93% and -6.73%.
+- **Readings, forward (no exclusion follows):**
+  - NFL lost beyond noise in both: Consistency -15.56% [-31.77, -1.35], Hot streaks -15.79% [-27.67, -4.05]. Its lift was
+    within noise (-3.39, -0.55), so NFL's rows did as badly as NFL's other rows at the same price: the NFL fair's
+    over-lean, `fair-price-v2`'s item (section 4, proposal 5).
+  - NCAAF was positive in both windows (forward +3.64% / +3.88%), within noise.
+  - Over and under were both within noise in both sections.
+  - The bet's own L10 rate (< 80%, 80-89%, 90%+) shows no pattern beyond noise.
+
+**H3 (a reading): the form signal over the whole population.** The slope of excess on the side's L10 hit rate (8+ games),
+per 10 points of rate:
+- **fit +1.32 [+0.65, +1.97] (beyond noise; NBA +1.22, NHL +1.51 beyond noise on their own).**
+- **forward -0.15 [-1.08, +0.84].** Flat in every sport.
+- From 11-13, a player's recent hit rate on the line says nothing beyond the price. Before, it did, weakly, and the
+  sections did not turn it into a winning record even then (H4).
+
+**POST-HOC (not pre-registered; written after H1-H4 were read).** The form signal and the sim's signal died on the same date:
+
+| period | rows | L10 slope / 10 pts | sim-edge slope / 10% | books quoting | fair_method |
+|---|---|---|---|---|---|
+| 10-15..10-28 | 4,235 | +1.11 [+0.22, +2.07] | +1.27 [+0.55, +2.05] | 5.83 | consensus 100% |
+| 10-29..11-12 | 4,420 | +1.54 [+0.66, +2.43] | +1.21 [+0.40, +2.05] | 6.20 | consensus 89%, sharp_anchor 468 |
+| 11-13..11-20 | 2,222 | -0.38 [-1.75, +1.09] | -0.36 [-1.58, +0.69] | 6.16 | consensus 97%, sharp_anchor 60 |
+| 11-21..11-28 | 2,470 | +0.08 [-1.19, +1.34] | +0.67 [-0.27, +1.73] | 6.25 | consensus 88%, sharp_anchor 294 |
+
+- Two independent signals were positive beyond noise in both fit periods and near zero in both forward periods.
+- **What this rules out as the cause:**
+  - The fair's inputs did not step at 11-13. The books behind it held at 6.16-6.25 against 6.20 before, and the method mix
+    moved both ways after 11-13.
+  - The sport mix did not change: NBA, NCAAF, NFL and NHL in both late periods. MLB and WNBA left after 10-28, and the
+    signal was still there in 10-29..11-12.
+  - The rules did not cause it: the same table with rules v5 primaries on every sheet is identical to the decimal in the
+    forward periods.
+- **What it does not rule out:**
+  - The market pricing what both signals carried (season phase). Lane `sim-projection-info-loss` read it this way for
+    the sim: the books' NBA lines caught up with the season averages the projection mirrors.
+  - A change in how the build fills `p_market` that leaves the book count and method alone.
+- With bins one to two weeks wide, this cannot tell a step from a fade.
+
+**The retirement's effect (forward).** Under v6, All featured picks without the bets only Sim vs the line featured: -97.6 u on
+2,327 bets (-4.20% [-8.36, -0.08]).
+- **Bets only the form sections featured** (no other live section): 853, -41.7 u, -4.89% [-11.48, +1.84].
+  - Only Consistency: 234 bets, -12.4 u (-5.31%).
+  - Only Hot streaks: 204 bets, +0.1 u (+0.03%).
+- **Without them: 1,474 bets, -56.0 u, -3.80% [-9.09, +1.26].**
+- It removes about 43% of the units lost since 11-13, and 37% of the bets. It does not make the sheet win.
+- The two sections overlap heavily. 503 of Consistency's 868 forward bets also sat in Hot streaks, and 440 in Sim vs the line.
+
+**Proposals (a person decides):**
+1. **v7 (the pre-registered decision rule): Consistency and Hot streaks stop featuring as bet sections, in every sport.**
+   - Their rows leave All featured picks and the season record from v7's first day. Past days keep theirs under their
+     own stamp, as v5 and v6 did.
+   - Each stays on the page as a trend display: the same rows, ordered by the record, with L5 / L10 and the price, under
+     a note giving its record before and since 11-13 (label, never hide).
+   - This keeps the hit-rate trends the user asked for on 10-15 ("a consistency section for every sport to show the
+     recent hit rate trends"). They stop counting as picks.
+   - Display only, not a betting change. Built only on the user's yes. **BUILT 2026-11-29 (user "Yes, build v7"), `07638b4b8`, NOT LOADED:** two trend displays (`consistency_trend`, `hot_streaks_trend`), keys the record does not hold. A replay on the fleet's 75 sheets 11-13..11-28 drops exactly the sections' own bets (868 and 735).
+   - One design choice is the user's: trend displays (as proposed), or one merged "Form" display, since 503 of 868 rows
+     sit in both sections.
+2. **For the engine and evaluation owners (a lead, not this lane):** both of the sheet's predictive signals, the sim's
+   edge and recent form, stopped predicting beyond the fair on 11-13 together, while the fair's book count and method
+   did not step. That points at the market, not at either signal's code, and it is consistent with
+   `sim-projection-info-loss`. A third signal there (for example Matchups' vs-opponent record) would test it.
+3. **What is left on the sheet after v7** is Value, Matchups, the picks block and the player-vs-player sections. Since
+   11-13 they went 1,474 bets at -3.80%. The next reading is which of those beat its price. Value is the only one that
+   selects on the price at all, and section 10 found it returns about the price.
+
+Not proposed: any market, side, sport, price-band or book exclusion. NFL's losses are the NFL fair's, not the sections'.
+
+## 13. The side-rule forward test -- since 11-13 the sim's side LOST to the better-EV side on the same line, beyond noise (H1 FAILS), so the decision rule proposes v8: the main line's side is chosen by the EV rule again
+
+User 2026-11-29 "Yes, run it" to "Run a forward test on the sim-first side rule next?". It was prompted by the
+decision-engine owner's NFL decomposition (`findings_2026-11-29_fair_price_v2_football_overlean.md`, 85846ad6c): NFL's
+chosen side was -4.8 pts since 11-13, mostly a selection term. Hypotheses H1-H5 and the decision rule were written into
+the lane and pushed (`79e6ac347`, 5:53 PM CST) before the run. Read-only, nice 19, fleet checkout `ac0ef86ea`,
+23:53:36-23:53:51Z (15 s, 50 MB). Kit, durable: `C:\SyndicateProd\research\cheat_sheet_side_rule_2026-11-29\` (`side_rule.py`, `run_side_rule.sh`, `side_rule_out.txt`,
+`side_rule_pairs.jsonl`).
+
+**What was tested.**
+- Since rules v2, `cs.primary_lines` takes, on each player + stat's main line, the side SmartSim projects >= 5% beyond
+  the line first (`side_score`), and the better-EV side only when the sim backs neither. v6 and v7 keep it.
+- The two rules disagree only where the sim backs one side and the other side has the better EV. Each disagreement is one
+  PAIRED item on the same line: units of the sim's side minus units of the EV side, each at its own best price.
+- Rows' `primary_locked` was stripped, because a lock follows the rule in force at the day's first build.
+- Population: every official sheet, both sides two-sided and featurable, both graded (77 groups dropped as ungraded, a
+  push or without a fair).
+- Checks: each pair's fairs sum to 1.0000 and the two sides' excess cancels to 0.000, so the pairing is right.
+
+**H1 (decision), FORWARD 11-13..11-28: FAILS. The sim's side did worse than the EV side, beyond noise.**
+
+| window | pairs | sim side W-L | sim minus EV, u per pair | sim side ROI | EV side ROI | sim side excess, pts |
+|---|---|---|---|---|---|---|
+| forward | 504 | 242-262 | **-0.19 [-0.37, -0.02]** | -11.72% [-19.75, -3.74] | +7.61% [-1.71, +16.87] | -4.35 [-8.62, -0.12] |
+| fit (H2, in sample) | 1,182 | 670-512 | +0.18 [+0.06, +0.31] | +6.24% [+0.42, +12.19] | -12.25% [-18.53, -5.79] | +5.33 [+2.23, +8.42] |
+
+- The rule earned its adoption in the fit window: beyond noise, and in NBA, NHL and WNBA on their own. Since 11-13 it
+  has reversed. The sim's side now hits 4.35 points below its fair. The EV side also holds a price advantage of about
+  2.3 EV points, and that cost is paid on every disagreement.
+- **H3 (price):** the EV side's `ev_market` exceeds the sim side's by +2.28 on average. The sim side's own `ev_market`
+  averages -3.65: the sim-first rule takes the worse price on purpose.
+- **H4 (readings, forward):**
+  - NBA -0.36 [-0.70, -0.01] (beyond noise, 118 pairs).
+  - NCAAF -0.18 [-0.51, +0.19].
+  - NFL -0.24 [-0.55, +0.06] (182 pairs; this is the decision-engine owner's selection term).
+  - NHL +0.07 [-0.39, +0.46].
+  - Sim side over -0.24, under -0.15.
+  - The biggest sim edges did worst: 20%+ -0.34 [-0.60, -0.08], as in section 11.
+- **H5 (what a revert changes on the record).** Forward, 60 of the 689 featured bets in the sections that survive v7 sat
+  on a disagreement's sim side (Matchups 51, Value 8, QB vs this secondary 1). They went 28-32, -12.7 u, **-21.16%
+  [-42.68, -0.11]**. The other 629 went -1.32% [-9.93, +7.09].
+
+**The betting read.** This is the same collapse as sections 11 and 12, measured where it still costs money.
+- Before 11-13 the sim's number was worth taking a worse price for. Since 11-13 it is not: the sheet gives up about 2.3
+  EV points and gets less than nothing back.
+- Nothing upstream is indicated beyond the leads already filed (the market caught up: `sim-projection-info-loss`,
+  section 12's lead).
+
+**Proposals (a person decides):**
+1. **v8 (the pre-registered decision rule): `primary_lines` picks the main line's side by the EV rule again (the rules-1
+   side choice), in every sport.**
+   - Every row keeps the sim's number: the "Sim projects" column, and "Our sim" on the row (label, never hide).
+   - Value keeps "needs the sim" (v2; section 11 proposal 2). Where the sim backs only the other side, Value cannot
+     feature the line, and that is the point.
+   - A v2-v7 sheet keeps its own side choice under its stamp.
+   - Display only, not a betting change. Built only on the user's yes.
+   - The build replays v8 against v7 on the forward sheets (`cheat_sheet_scorecard.py --replay 8`) to say what it adds
+     as well as what it removes.
+2. **For the engine owners (no new lead):** the reversal adds a third measurement of the 11-13 collapse to the lead
+   already filed in section 12.
+
+Not proposed: any market, side, sport, price-band or book exclusion. NHL's +0.07 is a reading, not an exception.

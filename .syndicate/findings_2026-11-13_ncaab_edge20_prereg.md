@@ -131,6 +131,19 @@ Both were made 2026-11-13, before any game in the window existed. `PREREG_780=co
      11-13.
    - Now a cached scoreboard is reused only once it was written after noon UTC on the following day
      (`final_cutoff`). This is a bug fix, not a rule change.
+3. **The registered grade reads the engine's number before the #816 calibration too** (2026-11-29, 5:10 PM CST,
+   session 4015c490 for lane `college-basketball-owner`, the user's "procceed with your recos").
+   - The #816 college totals calibration (todo `#816`, loaded from the 11-16/17 slates) moves the served P(over) after
+     the k scale and records the number before it as `model_home_win_prob_uncalibrated`. Amendment 1 read only
+     `_unscaled`, so the cell had selected on the CALIBRATED number since then: 110 games 11-16..11-28, against 499
+     on the engine's number (todo `#780` lead (1)).
+   - Now: `_unscaled`, else `_uncalibrated`, else `model_home_win_prob`. This is amendment 1's own stated intent ("a
+     later scale must not change which games it selects"), not a new rule. Test: `tests/test_prereg_780_engine_number.py`.
+   - Made before any outcome in the window was read; only counts had been printed. `PREREG_780=count` after it
+     (5:06 PM CST 11-29): 549 games; per date 11-13 37, 11-14 22, 11-15 28, 11-16 17, 11-17 35, 11-18 51, 11-19 22,
+     11-20 36, 11-21 38, 11-22 16, 11-23 22, 11-24 63, 11-25 37, 11-26 16, 11-27 39, 11-28 46, 11-29 24 (partial).
+   - Residual: the `priceable` gate judges the calibrated edge and error since the #816 load, so a few rows may sit on
+     the other side of it, the same residual amendment 1 named for k.
 
 ## Runs
 

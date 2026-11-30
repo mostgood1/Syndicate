@@ -509,15 +509,29 @@ def featurable(row: Mapping[str, Any]) -> bool:
 # predicted outcomes beyond the price in 10-15..11-12 (slope +1.26 pts per 10% of edge) and not since (+0.20). Its
 # record stays, under its own name (RETIRED_SECTIONS); every prop still shows the sim's projection ("Every prop", the
 # page's "Sim projects" column). Value keeps "needs the sim" (v2): its forward reading was not separable either way.
-SECTION_RULES = 6
+# Version 7 (todo 862, user 2026-11-29 "Yes, build v7"; findings section 12, the forward verdict pre-registered in
+# lanes.md `cca4f9ef4`): "Consistency" and "Hot streaks" stop featuring as BET sections. Official 11-13..11-28,
+# neither beat its price (excess -2.62 pts [-6.25, +0.98] over 868 bets; -1.31 [-4.96, +2.35] over 735) or matched
+# non-members (lift -1.08 [-4.78, +2.72]; +0.19 [-3.93, +4.22]), and the side's L10 hit rate stopped predicting
+# outcomes beyond the price (slope +1.32 per 10 pts in 10-15..11-12, -0.15 since). Label, never hide: the same rows
+# stay on the page as TREND displays (`TREND_SECTIONS`: "consistency_trend", "hot_streaks_trend"), keys the record
+# (`cheat_sheet_record.FEATURED`) does not hold, so no reader counts them as picks; the two record keys stay empty on a
+# v7 sheet and keep their past days under their own stamp (RETIRED_SECTIONS).
+SECTION_RULES = 7
 SIM_EDGE_MIN = 0.05
 SIM_EDGE_PER_PLAYER = 2
+# The first day each retired section stopped being featured. v6 and v7 assume a load before that day's first game
+# (`build_cheat_sheets.build_rules` keeps a started day's rules); a later load moves the date to the next day.
 RETIRED_SECTIONS = {"hot_form": "2026-11-13", "pvp_skaters": "2026-11-28", "pvp_receivers": "2026-11-28",
-                    "sim_edge": "2026-11-30"}
+                    "sim_edge": "2026-11-30", "consistency": "2026-11-30", "hot_streaks": "2026-11-30"}
 # The sections rules v5 stops featuring. A v1-v4 sheet keeps them under its own stamp.
 RETIRED_IN_V5 = ("pvp_skaters", "pvp_receivers")
 # The section rules v6 stops featuring. A v2-v5 sheet keeps it under its own stamp.
 RETIRED_IN_V6 = ("sim_edge",)
+# The sections rules v7 stops featuring as picks, and the display-only key each one's rows move to. A v1-v6 sheet keeps
+# them as bet sections under its own stamp.
+RETIRED_IN_V7 = ("consistency", "hot_streaks")
+TREND_SECTIONS = {"consistency": "consistency_trend", "hot_streaks": "hot_streaks_trend"}
 SIM_EDGE_LAUNCH = "2026-11-13"
 
 # The measured record behind "Sim vs the line" before it was published: the main line, the sim's side, edge >= 5%,
@@ -841,6 +855,19 @@ def sections(rows: Iterable[Mapping[str, Any]], *, top: int = 25, rules: int = S
     # whole for "Price shopping", a price comparison rather than a pick; "every prop" reads every row.
     v5 = rules >= 5
     pool = [i for i in idx if verdict(i) != "one_sided_fair"] if v5 else idx
+    v7 = rules >= 7
+    # Streaks are shown as what they measured to be: already in the price (consistency backtest 2026-10-14, NFL +
+    # NBA + MLB, 2,197 tout-style 5/5 rungs: hit 2.6 pts BELOW the Shin fair [-4.9, -0.3], ROI -8.5%; a shrunk
+    # streak estimate added nothing out of sample). One section, ordered by the record, EV = price vs fair.
+    hot_streaks = sorted((i for i in pool if verdict(i) in ("streak_with_room", "streak_priced_in")),
+                         key=lambda i: (-_form(rows[i], "form10").get("rate", 0), -_form(rows[i], "form5").get("hits", 0)))
+    # Consistency (user 2026-10-15: "a consistency section for every sport to show the recent hit rate trends"):
+    # every row with a full L10 sample and a 70%+ hit rate, best record first, whatever its price says -- the page
+    # shows the trend (L5 vs L10) and the price beside it, and says plainly that streaks measured as priced in.
+    consistency = sorted((i for i in pool if _form(rows[i], "form10").get("games", 0) >= 8
+                          and (_form(rows[i], "form10").get("rate") or 0) >= 0.7),
+                         key=lambda i: (-(_form(rows[i], "form10").get("rate") or 0),
+                                        -(_form(rows[i], "form5").get("rate") or 0)))
     out = {
         "value": sorted((i for i in pool if verdict(i) == "value" and (not v2 or sim_backs(rows[i]))),
                         key=lambda i: -ev(i, "ev_market")),
@@ -858,23 +885,17 @@ def sections(rows: Iterable[Mapping[str, Any]], *, top: int = 25, rules: int = S
                                     key=lambda i: ev(i, "ev_posterior")),
         "shop_gaps": sorted((i for i in idx if (rows[i].get("shop") or {}).get("gap_pp", 0) >= 2.0),
                             key=lambda i: -(rows[i].get("shop") or {}).get("gap_pp", 0)),
-        # Streaks are shown as what they measured to be: already in the price (consistency backtest 2026-10-14, NFL +
-        # NBA + MLB, 2,197 tout-style 5/5 rungs: hit 2.6 pts BELOW the Shin fair [-4.9, -0.3], ROI -8.5%; a shrunk
-        # streak estimate added nothing out of sample). One section, ordered by the record, EV = price vs fair.
-        "hot_streaks": sorted((i for i in pool if verdict(i) in ("streak_with_room", "streak_priced_in")),
-                              key=lambda i: (-_form(rows[i], "form10").get("rate", 0), -_form(rows[i], "form5").get("hits", 0))),
+        # Rules v7: Hot streaks and Consistency stop featuring as picks (RETIRED_IN_V7); their rows move to the
+        # display-only trend keys, which no record holds. A v1-v6 sheet keeps them as bet sections under its stamp.
+        "hot_streaks": [] if v7 else hot_streaks,
+        "hot_streaks_trend": hot_streaks if v7 else [],
         # Strong form where only one side is quoted (soccer shots / SOT / assists are almost all one book, over only):
         # no fair price exists to measure the streak against, so it is shown as form and model -- never as edge.
         # RETIRED in rules v2 (RETIRED_SECTIONS): its past days keep their record under rules 1.
         "hot_form": [] if v2 else sorted((i for i in pool if verdict(i) == "one_sided_fair" and _hot(rows[i])),
                                          key=lambda i: (-_form(rows[i], "form10").get("rate", 0), -_form(rows[i], "form5").get("hits", 0))),
-        # Consistency (user 2026-10-15: "a consistency section for every sport to show the recent hit rate trends"):
-        # every row with a full L10 sample and a 70%+ hit rate, best record first, whatever its price says -- the page
-        # shows the trend (L5 vs L10) and the price beside it, and says plainly that streaks measured as priced in.
-        "consistency": sorted((i for i in pool if _form(rows[i], "form10").get("games", 0) >= 8
-                               and (_form(rows[i], "form10").get("rate") or 0) >= 0.7),
-                              key=lambda i: (-(_form(rows[i], "form10").get("rate") or 0),
-                                             -(_form(rows[i], "form5").get("rate") or 0))),
+        "consistency": [] if v7 else consistency,
+        "consistency_trend": consistency if v7 else [],
         # Matchups (user 2026-10-15: "matchup based cheat sheets"): the opponent ranks in the softest fifth at allowing
         # this stat for an over (toughest fifth for an under), most extreme first.
         # Rules v2: the same-line record against this opponent admits; the defense's rank is shown, not used to pick.
@@ -921,7 +942,7 @@ def sections(rows: Iterable[Mapping[str, Any]], *, top: int = 25, rules: int = S
                                                    str(rows[i].get("side"))))[:EVERY_PROP_CAP],
     }
     for key in ("value", "sim_edge", "hot_streaks", "streaks_with_room", "streaks_priced_in", "hot_form", "consistency",
-                "matchup_spots", "shop_gaps"):
+                "matchup_spots", "shop_gaps", *TREND_SECTIONS.values()):
         out[key] = out[key][:top]
     return out
 
@@ -2196,6 +2217,8 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
             if later:
                 doc["game_sections_after_post"][str(event)] = later
         doc["section_rules"] = rules
+        # The day each retired section stopped featuring ("Nov 30"), for the page's notes (rules v7: the trend displays).
+        doc["retired_on"] = {k: _month_day(v) for k, v in RETIRED_SECTIONS.items()}
         # Rules v5: the record since launch the build stamped (`sim_edge_record`) prints beside the pre-launch one.
         doc["sim_edge_measured"] = sim_edge_measured_text(sport, since=sheet.get("sim_edge_record") if rules >= 5 else None)
         # The sections' own record, as the build stamped it (`section_records`, 2026-11-28); a sheet without the stamp

@@ -194,7 +194,24 @@ def maker_price(request: Any, *, fetch: Callable[[str], Mapping[str, Any]] | Non
         return None
     print(f"[kalshi_maker_pilot] MAKER_PILOT PRICE ticker={ticker} leg={leg} bid={bid} ask={ask} post={price}",
           flush=True)
+    _keep_submit_quote(request, market, price)
     return price
+
+
+def _keep_submit_quote(request: Any, market: Mapping[str, Any], price: float) -> None:
+    """Save THIS read as the row's `venue_quote_at_submit`, at the posted price  [2026-11-29, lane
+    kalshi-submit-quote-source].
+
+    The taker build saves its quote in `execute_portfolio._kalshi_price_for`; this resolver saved none, so a
+    pilot row carried the quote the every-cycle dry run had read ~10 s earlier, priced at the taker ask.
+    Same shape as the taker's (`_kalshi_submit_quote`). A logging aid: it must never stop an order.
+    """
+    try:
+        from pipeline.execute_portfolio import _note_kalshi_submit_quote
+
+        _note_kalshi_submit_quote(request, market, price)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[kalshi_maker_pilot] SUBMIT_QUOTE_NOT_KEPT {type(exc).__name__}: {exc}", flush=True)
 
 
 class _Maker:

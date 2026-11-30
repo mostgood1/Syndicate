@@ -1246,6 +1246,46 @@ was unchanged. The one effect: the in-game reader's staleness fail-closed would 
 worker stopped evaluating. The worker overwrites the state at its next evaluation. The replay now makes every store writer
 raise and reads the gate through `_read_only_gate()`. Rule: learnings 2026-11-28.
 
+## Reading 13 -- "buying" on the served board, and the check at 0 of 9 `[2026-11-29 22:34-22:40Z (4:34-4:40 PM CST), fleet, read-only]`
+
+**The live plans held positions for the first time in any reading.** At the 16:27 CST build (plans 22:27:27Z / 22:27:31Z)
+Kalshi and Polymarket each held 1 position, with 0 positions off the board. Counts: Kalshi bought 2, buying 1,
+not_bought 187; Polymarket bought 1, buying 1, not_bought 188. Reader: `C:\tmp\scc_oversight_d5aa\buying_reading_861.py`
+(the document via the check's fleet reader, then one fetch of each surface).
+
+| pick | state | expected label | where the board serves it |
+|---|---|---|---|
+| WNCAAB h2h home (Suggested) | buying | "Live buyer: buying" | `ranked_all`, `top_opportunities`, `board_contract.cards`: tagged |
+| NFL totals under 40.5 (no longer Suggested) | bought | "Live buyer: bought" | `ranked_all`, `board_contract.cards`: tagged |
+| two NFL receptions unders | bought | "Live buyer: bought" | on no surface now |
+
+- The buying pick's detail reads "buying at Kalshi -1011, +2.9% net; buying at Polymarket -1150, +1.9% net (as of
+  4:27 PM CT)". That is the plan's own price and net EV.
+- Untagged copies sit in `by_sport` (the 31 MB block, lead to `board`) and in `top_live_opportunities`.
+  `intelligence.html` only restores that list's aliases and renders neither (grep 22:38Z).
+- Ask and the cheat page did not carry these picks at this instant, so there was nothing to compare there.
+
+**Check fix.** `sport_card_bias:nhl_away_ml` read OVER, +27.78 pp on 2 games. Both games were already in play: Layer 1
+`final` at +262/-348 and `live` at +769/-1403, against the cards' pregame 0.589 and 0.338. A pregame probability does
+not compare with an in-play price. The check now skips Layer 1 `live` / `final` games and counts them in
+`skipped_in_play`. Absent and `unknown` states are still compared. Test
+`test_sport_card_bias_skips_games_already_in_play`; 30 pass.
+
+**After the fix, 22:39:56-22:40Z: 0 of 9 checks over, rc 0.** `same_price_ev` 0 of 83, `pick_flag` 0 of 2,369,
+`ask_headline` 0 of 5 twice, `sim_attribution` 0 of 7, `live_plan_follows_board` 0 of 2, `live_tag_follows_verdict`
+0 of 22, `venue_price_hidden` 0 of 0, `sport_card_bias` 0 of 0 (2 in play). On 11-23 the reading was 8 of 8 over.
+
+**Seen in passing (lead to `nhl`, not chased):** `/nhl/api/cards` still gave `status: "Scheduled"` for both games
+while Layer 1 had them `final` and `live`.
+
+## The daily reading `[scheduled 2026-11-29 ~4:55 PM CST; user "Yes, schedule it"]`
+
+Claude scheduled task `surface-consistency-daily` (user "Yes, schedule it", 2026-11-29 ~4:47 PM CST; saved in Bypass mode), daily 5:15 PM CT (the app shows 5:18 PM). It runs `C:\SyndicateProd\surface_consistency\checkout\scripts\surface_consistency_daily.ps1`: its own detached checkout at origin/main without data/, then the check at Idle priority with its real exit code. Output `C:\SyndicateProd\surface_consistency\latest.txt` / `latest.json`, one line per run in `history.jsonl`. The task only reports (OVER: the checks, examples, whether each was OK on the previous run). It edits nothing, commits nothing, runs no fleet event. Hand run 22:50Z (4:50 PM CST): RC=0, 0 of 9, checkout `f75e14c5e`.
+
+- Why its own checkout: the primary tree lacked that day's check fix (`21f263297`) at 22:45Z. A detached worktree has its own index and HEAD, so moving it touches no session.
+- `--history` (new, `f75e14c5e`) appends `{date, read_from, read_to, rc, fetch_errors, checks: {name: {n, bad, verdict}}}` and none of the examples.
+- The task runs only while the desktop app is open; a missed run starts at the next launch.
+
 ## Evidence on what earns ROI (from the ledger, not re-measured here)
 
 Nothing has cleared the bar yet:

@@ -3846,3 +3846,13 @@ same holds for any lock-holding wrapper around stdout. Test such an instrument w
 - **How we found out:** reading the lane block on main during the hand-off. The pre-edit copies raise on main's lanes.md; the fixed ones insert after STATUS.
 - **The rule going forward:** a helper that edits a ledger block finds its anchor line by searching the block (header to the next `### `), never by a fixed offset from the header. Before a scheduled task fires, run its ledger helpers once against main as it is that day. Any other session's helper written before 11-29 with the same offset assumption breaks the same way.
 - **Cost:** none; caught 2 days before the task.
+
+## 2026-11-29 — Bracket every job in a blocked stretch before naming the one that grew the process (lane board-split-memory-guard, session 644b05ff)
+- **Overturned:** findings section 33 credited the refresh-worker parent's daily 7 AM CST step (+300-660 MB on a young parent) to the accuracy summary. It used the summary's `SPORT_SCORED` timestamps and the 13Z peak. Settlement ran inline 2.5 min earlier in the same stretch, which blocked the loop. Bracketed by each job's own lines, settlement leaves +197 to +559 MB (7 of 7 days), and the summary keeps at most +41 MB on 5 of 7 (section 34).
+- **Rule:** when a memory step lines up with a daily job, list EVERY job the loop ran in that window, each by its own start and end lines (`elapsed_s` gives a start). Then compare RSS between them before naming one. The sampler thins while the loop is blocked, so state the n behind each mid-point.
+
+## 2026-11-29 -- OVERTURNED: "`nhl_lens_peek.py` is the #875 load check" -- a load check names a tool only after that tool has printed the field `[lane nhl-live-lane-flicker, session db579b68]`
+- **What was believed:** the #875 lane block and the item P brief named `scripts/rail_monitor/nhl_lens_peek.py` as the way to read `budgetSeconds` = 60.0 and `coverage.intermissionResume` after the 12-08 load.
+- **What was true:** that script contains neither field (grep, 11-29). The lane `window-1208-batch` caught it while writing item P and built `C:\tmp\w1208_batch\nhl875_lens_check.py`, which reads both from one redis GET.
+- **Rule:** before a load check goes into a lane, a window file or a brief, run it once against today's fleet and see the field it checks printed (here the baseline `P_NOT_LOADED`, 25.0). A check that never prints the field cannot tell a load from no load, and the window's operator finds that out mid-window. Same class as the 11-29 "a field you probe for must exist on the object".
+- **Cost:** none. It was caught 8 days before the window, by the receiving lane.
