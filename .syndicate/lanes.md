@@ -3110,6 +3110,11 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - At 00:16:43Z the range read `CASE=blocked`: cheat sheets v8 (`f46de7e57`) and the live-rail stale hold (`06500b7c3..aa2b23e76`, lane live-state-freshness-guard) are in it, both unloaded.
   - If those lanes ff past `97dbb98a5` and reload web first, the follow-ups go live in THEIR reload (`CASE=already_on_disk`); this lane then runs `after_reload_877b.py`.
   - deploys.md `2026-11-30 00:20Z` CLASSIFICATION (no deploy) tells that deployer.
+  - SUPERSEDED 00:52Z: other lanes' ffs (freshness 00:22Z, cheat-sheets v8 00:48Z) put the fleet at `62cc5ca89`, which contains `07f8e0eab` and `97dbb98a5`.
+    - Read 00:52:17Z: `range_877b.sh` CASE=already_on_disk; the switch ABSENT on all roles; `after_reload_877b.py 2026-11-28` SWITCH_OFF (0 of 13 real-id links), so off serves today's behaviour.
+    - So tonight's run does no ff (its `target_877.sh` reads CASE=already_has_877). The one `WEB__` line turns on #877 AND both follow-ups together at the up, NOT "after MET" as the user's yes said. The user has been told.
+    - OWED (this lane) after the up: `after_reload_877b.py 2026-11-28`. The run itself checks `after_up_877.py 2026-11-29`.
+    - Revert of all three: remove the one line, then a drained down/up.
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
