@@ -1016,11 +1016,14 @@ def pool_record(sheet: Mapping[str, Any], prior: Mapping[str, Any] | None, *, to
 
 
 def lock_primaries(rows: list[dict[str, Any]], prior_lock: Mapping[str, Any] | None, *, selected: str, today: str,
-                   at: str) -> dict[str, Any]:
+                   at: str, rules: int | None = None) -> dict[str, Any]:
     """The line and side each player + stat shows, fixed at the day's first build that featured it (Karlsson, NHL
     10-16: SOG u2.5 at 7/10 became the over at 3/10 when prices moved, and left the consistency section). Flags the
     matching row `primary_locked`, which `cs.primary_lines` honours while the row is still featurable; a locked line
-    the books pulled falls back to the usual rule and keeps its lock in case it returns. Returns the lock."""
+    the books pulled falls back to the usual rule and keeps its lock in case it returns. Returns the lock.
+
+    `rules`: the version the sheet is built under (`build_rules`; None = the current one). A new lock follows that
+    version's side rule, so a started day that keeps v7 never locks v8's side (rules v8, 2026-11-29)."""
     lock = {k: dict(v) for k, v in (prior_lock or {}).items() if v.get("built_on") == selected}
     stat = lambda r: _pool_key(cs._stat_key(r))
     for r in rows:
@@ -1029,7 +1032,7 @@ def lock_primaries(rows: list[dict[str, Any]], prior_lock: Mapping[str, Any] | N
         if held and r.get("line") == held.get("line") and r.get("side") == held.get("side"):
             r["primary_locked"] = True
     if today == selected:
-        for i in cs.primary_lines(rows):
+        for i in cs.primary_lines(rows, rules=cs.SECTION_RULES if rules is None else rules):
             r = rows[i]
             if stat(r) not in lock:
                 lock[stat(r)] = {"line": r.get("line"), "side": r.get("side"), "built_on": today, "at": at}
@@ -1512,13 +1515,14 @@ def main_build(args: Any, data_root: Path) -> int:
             if sheet.get("posted_kept"):
                 print(f"CHEAT_SHEET {sport} date={selected} posted rows kept {sheet['posted_kept']} (the board read no longer "
                       f"carries them)", flush=True)
+        # The rules version the sections are derived under: every reader re-derives this day under it (2026-11-13).
+        # A day keeps its rules once a game on it has started (`build_rules`, rules v5). Read first, so the lock
+        # follows the same version's side rule (rules v8).
+        rules = build_rules(prior, now=datetime.now(timezone.utc))
         # A stable day (2026-10-23): the line + side lock, then the pool record; sections last, so they honour both.
         sheet["primary_lock"] = lock_primaries(sheet["rows"], (prior or {}).get("primary_lock"), selected=selected,
-                                               today=today, at=sheet["generated_at"])
+                                               today=today, at=sheet["generated_at"], rules=rules)
         sheet["pool"] = pool_record(sheet, prior, today=today, at=sheet["generated_at"])
-        # The rules version the sections were derived under: every reader re-derives this day under it (2026-11-13).
-        # A day keeps its rules once a game on it has started (`build_rules`, rules v5).
-        rules = build_rules(prior, now=datetime.now(timezone.utc))
         sheet["sections"], sheet["section_rules"] = cs.sections(sheet["rows"], rules=rules), rules
         if rules >= 5:
             sheet["sim_edge_record"] = cs.sim_edge_since_launch(season_record, sport)
