@@ -59,7 +59,7 @@ import random
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Mapping
+from typing import Any, Mapping, Optional
 
 from syndicate.features.football.sim_engine.smartsim2.calibration_profile import (
     NFL_CALIBRATION_PROFILE,
@@ -193,6 +193,10 @@ class NflResimRefusal:
 
     reason: str
     detail: str = ""
+    # DISPLAY ONLY (lane live-state-freshness-guard; user 2026-11-29 "The rail isn't displaying the info and it
+    # should"): what the sim produced when the OUTPUT guard withheld its price, so the rail can show the projected
+    # final. Set only by the `uninformative_probability` branch; never read by the join (the lane stays `pregame`).
+    display: Optional[dict[str, Any]] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {"reason": self.reason, "detail": self.detail}
@@ -617,6 +621,8 @@ def resim_live_game(
             f"p={smoothed:.4f} is inside {lo}-{hi}, the band this engine has not "
             f"been shown to beat the close in (t=+3.34, no h2h skill gate). "
             f"Remove this guard when that gate exists.",
+            display={"total": round(sum(totals) / ran, 4), "homeMargin": round(sum(margins) / ran, 4),
+                     "simsRun": ran},
         )
     return {
         "model_home_win_prob": round(smoothed, 6),
@@ -684,12 +690,17 @@ def build_game_lens(
         # never touched". The stamp is the intended discriminator; this restores
         # it, so a refusal is rejected for WHAT IT IS rather than for what it
         # happens to lack.
-        return [{
+        lane = {
             "source": PREGAME_LENS_SOURCE,
             "ok": False,
             "as_of": as_of,
             "refusal": result.to_dict(),
-        }]
+        }
+        if result.display:
+            # Display only: `game_chip_intervals._display_only_block` shows it as the chip's projected final. The
+            # source stays `pregame`, so `live_gameline_join` indexes nothing from this lane and prices nothing.
+            lane["displayProjection"] = {**result.display, "liveStateAsOf": as_of}
+        return [lane]
     lane = {
         "source": LIVE_RESIM_LENS_SOURCE,
         "ok": True,

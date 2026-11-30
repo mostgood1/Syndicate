@@ -187,3 +187,39 @@ def test_nfl_refusal_without_a_display_projection_still_gives_no_block(monkeypat
                        home=("Cleveland Browns", "cleveland browns", "CLE"))
     gci.attach_interval_projections([chip], "2026-11-29")
     assert "intervals" not in chip
+
+
+def test_nfl_band_refusal_carries_its_projection_and_the_lane_stays_unpriceable():
+    from syndicate.features.nfl import live_resim as nfl
+    from syndicate.features.shared.live_gameline_join import live_gameline_from_lens
+
+    refusal = nfl.NflResimRefusal("uninformative_probability", "p=0.54",
+                                  display={"total": 41.6, "homeMargin": 1.8, "simsRun": 300})
+    lane = nfl.build_game_lens(None, refusal, live_state_as_of="2026-11-30T03:18:07Z")[0]
+    assert lane["source"] == nfl.PREGAME_LENS_SOURCE and lane["ok"] is False
+    assert lane["refusal"] == {"reason": "uninformative_probability", "detail": "p=0.54"}
+    assert lane["displayProjection"] == {"total": 41.6, "homeMargin": 1.8, "simsRun": 300,
+                                         "liveStateAsOf": "2026-11-30T03:18:07Z"}
+    # The join indexes nothing from it: no price, no live probability on any board row.
+    assert live_gameline_from_lens([lane]) is None
+    # A refusal with no display (every other reason) is byte-for-byte the old lane.
+    plain = nfl.build_game_lens(None, nfl.NflResimRefusal("game_final", "x"), live_state_as_of="t")[0]
+    assert plain == {"source": nfl.PREGAME_LENS_SOURCE, "ok": False, "as_of": "t",
+                     "refusal": {"reason": "game_final", "detail": "x"}}
+
+
+def test_the_real_band_refusal_sets_display_from_the_same_draws():
+    from syndicate.features.nfl import live_resim as nfl
+    from tests.test_nfl_live_resim import SEPARATED
+
+    for seed_period, clock in ((1, 900), (2, 450), (3, 600)):
+        out = nfl.resim_live_game(
+            nfl.NflLiveGameState(away_team="A", home_team="B", period=seed_period, clock_seconds=clock,
+                                 home_score=0, away_score=0),
+            **SEPARATED, sims=40, env={"SYNDICATE_NFL_LIVE_RESIM": "1"})
+        if isinstance(out, nfl.NflResimRefusal) and out.reason == "uninformative_probability":
+            assert set(out.display) == {"total", "homeMargin", "simsRun"} and out.display["simsRun"] == 40
+            return
+    import pytest
+
+    pytest.skip("no draw landed in the band for these states")
