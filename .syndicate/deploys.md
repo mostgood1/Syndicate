@@ -65348,3 +65348,44 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - **For whoever next ffs the fleet past `f57fcd828` and restarts a role:** inert with the switches absent. The tick does one env read per NHL tick; web does one per NHL scoreboard or live-lens request.
 - Load (the user's decision; not yet asked): two lines at a drained full down/up, via kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh` (sha16 `1958460dbb2528ca`), then `after_up_881.py <date>` (sha16 `3de5b02f12586f9c`). Prediction: findings section 6.
 - Evidence: 25 new tests, 247 of 247 NHL live/cards tests. Read-only fleet replay 18:11:54Z: 6 of 6 names equal the CSV, join keys 18 = 18, 0 `NhlWebClient` constructions. Before reading 18:16:02Z: `/nhl/api/scoreboard` 488 ms with no clock on the live game; `/nhl/api/live-lens` 3,395 ms. Findings `.syndicate/findings_2026-11-30_nhl_web_api_offload.md`.
+
+## 2026-11-30 20:48:24Z (2:48 PM CST) -- DEPLOY (claimed exact ff f72ad57a8..f57fcd828 + drained full down/up, two env keys): todo #881, the NHL pages read the scoreboard from a worker-written file instead of calling the NHL API inside the web request (lane `nhl-web-api-offload`, owner lane `nhl-owner`, session db579b68) -- **LOADED; P1 MET at the load; route times 488 -> 182-187 ms (scoreboard) and 3,395 -> 32-36 ms (live lens); the live-game reading (P2-P4) is OWED tonight**
+- betting change: no. Web is display-only. The tick publishes the same NHL live-lens snapshot with the write on (test `test_tick_snapshot_is_the_same_with_the_switch_on`). The runtime ride-along is `f57fcd828` alone. Every role ran `f72ad57a8` (`roles_code_check.py` NONE 20:40Z), and `f72ad57a8..f57fcd828` has 14 commits, 13 of them ledger only.
+- **User, verbatim:** "Do it now" (~2:39 PM CST, session db579b68), answering "Should #881's two env lines load at the next drained down/up, or not now?".
+- commit: `f57fcd828` (an exact ff at 20:48:24.694Z, dirty overlap 0). Lines appended by kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh apply` after the down, because the kit refuses NO_CODE until `f57fcd828` is in HEAD:
+  - `LIVE_ODDS_WORKER__SYNDICATE_NHL_WEB_SCOREBOARD_WRITE=on`
+  - `WEB__SYNDICATE_NHL_WEB_DISK_ONLY=on`
+  - backup `local_production.env.bak-nhl881-20261130T204902.286721920Z-45162`
+- **Gates (receipts in `C:\tmp\w885_nhl_webcalls\load\run\`):**
+  - three claims at ~20:42Z, holder `nhl-web-api-offload`;
+  - role env snapshot `run/env_before_nhl881_1130.json` at 20:43Z;
+  - drain requested at ~20:43:40Z;
+  - joint poll `joint_poll_881.sh`: JOINT_CLEAR in round 11 at 20:48:10Z. Rounds 1-10 HOLD on live-odds-worker odds jobs in flight and, in round 1, the refresh-worker board build. Preflights ran with `--target fleet --reinject-env --betting-change no`, with an expect and a baseline for each key, the refresh-worker pid and the fleet HEAD;
+  - jobs IDLE at 20:48:10Z (today's data-backup done 09:15-09:49Z).
+  - The down printed "psutil unavailable -- detached odds jobs NOT checked". An odds job started in the 14 s between CLEAR and the down would have been killed. Unchecked; such jobs rerun on their own cycle.
+- **Timeline:**
+  - ff + down 20:48:24Z; down rc 0 at 20:48:57Z;
+  - kit apply 20:49:02Z;
+  - Start-ScheduledTask 20:49:06Z;
+  - healthz 200 at 20:49:10Z; refresh-worker BOOTED 20:49:09.944Z;
+  - DRAIN_CLEARED; money LIVE.
+  - Board builds were held about 6 min by the drain (20:43-20:49Z).
+- **verify** (`after_up_881.sh`, 20:49-20:50Z):
+  - all three roles are up at `code=f57fcd82`, fleet HEAD `f57fcd8280cd`, 0 Traceback lines on every role since the down;
+  - `/proc` environ: live-odds-worker `NHL_WEB_SCOREBOARD_WRITE=on`; web master `NHL_WEB_DISK_ONLY=on`; each key ABSENT on the other two roles;
+  - `fleet_role_env_reading.py compare`: COMPARE OK, only the two expected keys added, each on its own role;
+  - jobs after the up: only kalshi-maker-shadow, started 20:49:27Z (after the up; nothing was running at the down).
+- **Measured (P1-P5 are in findings `.syndicate/findings_2026-11-30_nhl_web_api_offload.md` section 6):**
+  - P1 MET: `20:49:51.647Z [nhl_live_resim] WEB_SCOREBOARD_WRITTEN date=2026-11-30 rows=6 live=0`, 45 s after the start; 6 = the slate's 6 games; 0 WRITE_FAILED. The write goes to the keyvalue store on the fleet, so there is no `live/nhl_scoreboard.json` on disk, as expected.
+  - `after_up_881.py 2026-11-30` at 20:50:02Z and 20:50:06Z: NO_POPULATION (no live NHL game; first puck about 00:00Z).
+  - `/nhl/api/scoreboard`: 187 / 182 ms (before: 488 ms at 18:16Z).
+  - `/nhl/api/live-lens`: 36 / 32 ms (before: 3,395 ms at 18:16Z).
+  - The served rows carry the worker file's marks: the final (OTT @ NSH) has `clock` `00:00`, and the five FUT games have `period` None (today's `/v1/schedule` fetch gave FUT period 1).
+  - The served key set equals a past date's (CSV path) key set.
+- **owed:**
+  - `after_up_881.py 2026-11-30` during tonight's live NHL games (P3/P4: every LIVE game reads live with a clock, both routes <= 300 ms);
+  - P2: the worker file's generatedAt within 120 s through the evening;
+  - P5: the NHL tick's elapsed time and the snapshot.
+  - Read-only, so allowed inside board-memory-owner's FLEET HOLD (23Z-05Z). This event ended at 20:50Z, before the hold.
+  - Tonight's #857 re-read runs on roles booted 20:49Z at `f57fcd828`. The code delta vs `f72ad57a8` is #881 alone.
+- revert: `kit_env_nhl881.sh restore <the backup above>` (or remove the two lines; absent = off), then a drained full down/up. The code stays, inert with both keys absent. Allowed any time (not a betting change).
