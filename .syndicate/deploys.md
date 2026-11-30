@@ -65130,3 +65130,26 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 
 - verify, OWED: the first busy NBA slate (11-30 evening CST): tick elapsed with 6+ games in their first halves (11-29: 236-244 s) and the live-odds-worker tree + MemAvailable at the peak; fleet-ops is told if MemAvailable drops under ~2,300 MB (#873's soccer reserve refuses there). Basketball owner reads the first fresh NBA ticks for #834 and #789.
 - revert: delete the one env line (absent = the thread), then a drained full down/up; the code stays.
+
+## 2026-11-30 02:03:48Z (8:03 PM CST 11-29) -- READING (no deploy): the 8:00 PM CST Tomorrow build stamped the 11-30 sheets section rules 8 -- **MET** (lane `cheat-sheet-optimization`, todo #862)
+- betting change: no (a reading).
+- **What it verifies:** the OWED line of the v8 load (2026-11-30 00:48:21Z). That line superseded the v7 load's (2026-11-29 23:31:39Z), which superseded the v6 load's (20:51:46Z). Each version keeps the one before it.
+- **The build** (`cheat_sheets.log`, end marker at 02:03:26Z, watcher `watch_v6_2000.sh`):
+  - It wrote 3 sheets for 11-30: NFL (114 rows, generated 02:00:25Z), NHL (61 rows, 02:02:39Z) and soccer (166 rows, 02:03:19Z).
+  - NBA, NCAAF and NCAAB logged "no 2026-11-30 games with pregame props -- nothing written". Their sheets come from the 11-30 own-day builds, under v8.
+- **Each sheet, read 02:03:48Z:**
+
+  | sport | rules | groups | side flips vs v7 | sim_edge (v5 would) | consistency / hot_streaks | trend rows (consistency / hot streaks) | matchups |
+  |---|---|---|---|---|---|---|---|
+  | NFL | 8 | 46 | 9 | 0 (25) | 0 / 0 | 9 / 5 | 14 |
+  | NHL | 8 | 11 | 1 | 0 (7) | 0 / 0 | 4 / 3 | 0 |
+  | soccer | 8 | 24 | 0 | 0 (0) | 0 / 0 | 0 / 0 | 0 |
+
+  - No row is locked yet: the Tomorrow build never locks.
+  - The sections that differ from v5 are exactly the trend moves and those that follow the side flips. NFL: hot_streaks, consistency, their trend keys, matchup_spots, pvp_qbs, streaks_with_room and shop_gaps. NHL: streaks_priced_in, hot_streaks, consistency and their trend keys.
+- **Served:** `/cheatsheets?date=2026-11-30` carries `"section_rules": 8` 3 times, no other version, and `ev_side_from` 3 times.
+- **In the in-app browser,** `?date=2026-11-30&sport=nfl` at ~02:04Z, 0 console errors:
+  - Sections: picks, sgp, slate, value, `hot_streaks_trend` ("Hot streaks: a trend, not a pick"), ladder, `consistency_trend` ("Consistency: recent hit rates, a trend, not a pick"), matchups, pvp_qbs, the line sections and Every prop.
+  - Notes: Sim vs the line retired (from Nov 30), the v8 side note (from Nov 30), and Defenders on his targets retired (v5).
+- **Verdict: MET** for v6, v7 and v8 on the first day they could stamp. `RETIRED_SECTIONS` / `EV_SIDE_FROM` = 2026-11-30 hold.
+- **OWED (reading):** 11-30's first own-day build (8:30 AM CST) writes the NBA, NCAAF and NCAAB sheets under v8. It also sets the day's locks under v8 (`lock_primaries(rules=8)`): each locked group's side should equal `cs.primary_lines(rows, rules=8)`'s on that build's rows.
