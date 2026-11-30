@@ -2974,6 +2974,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - (4) After the #877 load: the first NHL evening is read against findings section 5 (`/nhl/api/cards` state vs the snapshot for every game, the page's puck drop vs `gameDate`, and Layer 1 states unchanged).
   - (5) 2026-11-29 ~5:52 PM CST, checked on the user's "Yes, check it": the NHL live-lens page does NOT drop games (it joins by team names). Its "Open game detail" links use the cards' row-counter `gamePk` (`/nhl/game/1`), which opens the cards page with no game selected. Display only, web only (#877 findings section 6). The fix is NOT built; it is put to the user.
     - BUILT 2026-11-30 ~00:15Z with the frozen-live rule, on main `97dbb98a5`, same switch. Load: an ff past it plus reload-web; check `after_reload_877b.py`.
+    - User "Yes, after MET" (~6:15 PM CST 11-29). The load waits for MET tonight, a clean range (`range_877b.sh` `CASE=ff_clean`; it read `blocked` at 00:16Z) and the just-after-09Z slot (earliest 12-01 ~3:15 AM CST). Or it rides another lane's ff past `97dbb98a5`; deploys.md 00:20Z CLASSIFICATION covers that case.
   - (6) BACKLOG, found 2026-11-30, not started: the NHL web pages call the NHL API inside web requests, against the web-does-no-heavy-work rule.
     - `nhl/live_lens.py`: `_load_scoreboard_index` (today's date) and `_official_boxscore_payload` (today's live games, now masked by the row-counter id).
     - `blueprints/nhl.py`: `_load_scoreboard_rows` behind `/nhl/api/scoreboard`, which the cards page polls. That file is lane surface-consistency-oversight's section.
@@ -3092,6 +3093,14 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - The API's live games keep the row counter: a real id would start a request-path boxscore fetch.
   - Tests: 105 of 105 pass. Fleet replay of 11-28 (00:09Z): off identical apart from the generated-at timestamp; on: 13 Final and 13 of 13 real-id links.
   - Load: an ff past this commit plus reload-web, after tonight's switch is on. Check: `after_reload_877b.py` (dry run SWITCH_OFF).
+- LOAD YES (follow-ups) 2026-11-29 ~6:15 PM CST, this session: "Yes, after MET" to "After tonight's cards fix reads MET, load the follow-ups with an ff and web reload?".
+  - Conditions:
+    - (a) #877 reads MET at tonight's up;
+    - (b) `C:\tmp\w877_nhl_cards\range_877b.sh` (sha16 `3867607acecc2f85`) reads `CASE=ff_clean`;
+    - (c) the just-after-09Z slot (STANDING RULE in board-memory-owner), because an ff on 11-30 after the 3:30 AM restart would hold J on 12-01. The earliest slot is 12-01 ~3:15 AM CST, under this lane's own claim and preflight on web.
+  - At 00:16:43Z the range read `CASE=blocked`: cheat sheets v8 (`f46de7e57`) and the live-rail stale hold (`06500b7c3..aa2b23e76`, lane live-state-freshness-guard) are in it, both unloaded.
+  - If those lanes ff past `97dbb98a5` and reload web first, the follow-ups go live in THEIR reload (`CASE=already_on_disk`); this lane then runs `after_reload_877b.py`.
+  - deploys.md `2026-11-30 00:20Z` CLASSIFICATION (no deploy) tells that deployer.
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops

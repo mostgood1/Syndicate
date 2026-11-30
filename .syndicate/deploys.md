@@ -65027,3 +65027,21 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - The page for `?date=2026-11-30` prints the two trend displays and no form bet section.
   - Watcher: `watch_v6_2000.sh`, which prints each sheet's rules and the sections that differ from v5.
 - Claim released after this entry lands.
+
+## 2026-11-30 00:20Z (6:20 PM CST 11-29) -- CLASSIFICATION (no deploy): `97dbb98a5`, the two #877 follow-ups (NHL cards + live lens), lane `nhl-cards-game-state` (owner lane `nhl-owner`, session db579b68)
+- betting change: no. Nothing loads now. Display only, web only.
+  - It sits behind `SYNDICATE_NHL_CARDS_SCOREBOARD_STATE`, which is ABSENT on all three roles.
+  - #873's 3:30 AM CST 11-30 down/up adds `WEB__SYNDICATE_NHL_CARDS_SCOREBOARD_STATE=on` (#877, user "Yes, add #877" in session d58574cb's chat).
+- **For whoever next ffs the fleet past `97dbb98a5` and then reloads web:** once the switch is on, this commit goes live on web in that reload.
+  - (1) The `/nhl/live-lens` "Open game detail" links use the real NHL id, not the cards' row counter.
+  - (2) In `/nhl/api/cards` and the cards bundle, a snapshot frozen at `LIVE`/`CRIT` 8 h or more past its start reads Final, with no frozen score.
+  - The board is unaffected: it builds on refresh-worker, where the key is absent.
+- **Check after that reload** (read-only): `cd ~/Syndicate && nice -n 19 python3 /mnt/c/tmp/w877_nhl_cards/after_reload_877b.py 2026-11-28`.
+  - MET is expected: 13 of 13 real-id links, and EDM @ SEA reads Final.
+  - Dry run 00:09:56Z: SWITCH_OFF.
+- **Evidence:**
+  - 105 of 105 tests pass.
+  - Read-only fleet replay of 11-28, 00:09Z: off is identical to the fleet's code apart from generated-at; on gives 13 Final and 13 of 13 real-id links.
+  - Findings `.syndicate/findings_2026-11-29_nhl_cards_game_state.md`, sections 6-8.
+- **Its own load** (user "Yes, after MET", ~6:15 PM CST 11-29): an exact ff plus reload-web in the just-after-09Z slot, only when `C:\tmp\w877_nhl_cards\range_877b.sh` (sha16 `3867607acecc2f85`) reads `CASE=ff_clean`.
+  - At 00:16:43Z it read `CASE=blocked`: cheat sheets v8 (`f46de7e57`) and the live-rail stale hold (`06500b7c3..aa2b23e76`) are in the range, both unloaded.
