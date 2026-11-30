@@ -65244,3 +65244,40 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - **Kills per CST day:** base rate 11-01..11-23, kills on 7 of 23 days. Since the GC revert: 11-24 0, 11-25 0, 11-26 1, 11-27 0, 11-28 0, **11-29 6**, 11-30 0 to 7:47 AM.
 - **Verdict:** the rule (GOAL MET on 9 kill-free CST days 11-27..12-05) **fails on day 3. GOAL NOT MET.** The fixes loaded so far (GC revert, memory watch, the running-request exit) did not stop stall kills once the 1,500 MB limit and NFL Sunday load arrived. A fix for the decode / malloc-lock stalls is not built.
 - **Hand-off:** under the user's 11-29 ownership change (this session: FINISH THEN HAND OFF), the lane goes to `board-memory-owner`, with the stall fix and a new window owed (lanes.md, todo `#880`).
+
+## 2026-11-30 15:52:05Z (9:52 AM CST) -- READING (no deploy): 11-30's first own-day build locked the NBA sheet's sides under v8 -- **MET**; NFL / NHL / soccer not locked yet (their board reads collapsed in the WSL DNS outage) (lane `cheat-sheet-optimization`, todo #862)
+- betting change: no (a reading).
+- **What it verifies:** the OWED line of the 2026-11-30 02:03:48Z reading: the first own-day build sets the day's locks under v8 (`lock_primaries(rules=8)`), so each locked group's side equals `cs.primary_lines(rows, rules=8)`'s.
+- **The build** ran at 7:40-7:47 AM CST (13:40-13:47Z), not 8:30 AM as the OWED line guessed. Source: `cheat_sheets.log`, mtime 13:47:11Z; watcher `watch_v8_0830.sh`.
+- **NBA, read 13:51Z and again 13:52Z:**
+  - Rules 8, generated 13:46:53Z, 252 rows, 130 groups, all 130 locked (`primary_lock` 130, stamped 13:46:53Z).
+  - Every one of the 130 locks is on v8's side.
+  - **The discriminating set:** v7 and v8 pick different sides in 41 of the 130 groups. All 41 are locked on v8's side; 0 are on v7's (sim) side.
+  - Sections: Sim vs the line 0, Consistency 0 and Hot streaks 0 as picks. Trend rows 22 / 13, matchups 14.
+- **NCAAB:** rules 8, written with 0 rows (`groups=0/0`).
+- **NCAAF:** "no 2026-11-30 games with pregame props -- nothing written".
+- **NFL, NHL and soccer were not rebuilt.** Each logged "board read still collapsed after re-reads": 1 group vs 52 on the prior sheet, 0 vs 30, and 0 vs 120.
+  - The guard kept the 8 PM v8 sheets (rules 8, unlocked), as it should (`collapsed_read`, 2026-11-13).
+  - Read straight from the board at 13:54Z, today's pregame prop groups were NFL 1, NHL 0, soccer 0 and NBA 130.
+- **Cause: the fleet could not resolve any host name from 05:58:40Z (11:58 PM CST 11-29) until about 15:48Z (9:48 AM CST).**
+  - WSL's DNS relay `10.255.255.254` stopped answering. A UDP query to it timed out, while 1.1.1.1 and 8.8.8.8 answered from WSL, raw IP to 1.1.1.1:443 connected, and Windows resolved normally.
+  - Name-resolution failures per hour, 06Z-15Z: live-odds-worker about 330, refresh-worker about 105. The first was `inplay_entries_paper` at 05:58:40Z.
+  - The board's shortlist shrank at 06:28-06:53Z:
+
+    | sport | 11-29, 6-9 AM CST | 11-30 from 06:53Z |
+    |---|---|---|
+    | NFL | about 1,670 rows | 30 |
+    | NHL | about 200 | 1-3 |
+    | soccer | about 1,680 | about 40 |
+
+  - Its candidates were still there: `PREGAME_PROJECTION_JOIN` at 13:28-13:33Z considered NFL 341, NHL 756 and soccer 9,039.
+  - Served quote age at 15:46Z: NBA up to 40,502 s.
+  - The live book: 0 fills on 11-30, and 1 live position the fast-exit pass could not quote (`unquoted`) from at least 12:27Z.
+  - No fleet instrument named DNS. The board simply shrank, and a guard kept the old sheets.
+- **Who fixed it:**
+  - At 15:48:10Z (9:48 AM CST), `/mnt/wsl/resolv.conf` was rewritten to `nameserver 172.21.192.1` / `nameserver 1.1.1.1` / `options timeout:2 attempts:2`. That was **not this session**, and the writer is not on main as of 15:52Z.
+  - Failures per minute (live-odds-worker): 17 at 15:45, 3 at 15:47, 1 at 15:48, none after. Lookups were OK at 15:49:51Z.
+  - This session (user: "Yes, fix DNS now") replaced `/etc/resolv.conf` at 15:49:28Z with 1.1.1.1 / 8.8.8.8 / 10.255.255.254. WSL re-creates the `/etc/resolv.conf -> /mnt/wsl/resolv.conf` symlink on every `wsl` call, so it was back by 15:49:37Z and **that edit had no lasting effect**.
+  - A backup of the 15:48:10Z file remains at `/root/resolv.conf.bak.20261130`. Both fixes are temporary: WSL regenerates `/mnt/wsl/resolv.conf` at its next boot. Lead to area fleet-ops.
+- **Verdict: MET for NBA.** The day's locks follow v8's side on all 41 groups where v8 and v7 differ, with none on the sim's side. The other three sports have no locks to judge yet.
+- **OWED (reading):** NFL, NHL and soccer lock at their first own-day build that reads a full board. Each locked group's side should equal v8's on that build's rows. Watcher: `watch_locks_rest.sh`, read-only, 60 s polls for up to 5 h.
