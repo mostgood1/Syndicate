@@ -244,3 +244,47 @@ paired: calibrated at join k 1 minus production as priced: -0.0265 (se 0.0154); 
 - **For 12-08:** items 1 and 2 both pass, so the pre-registration's no-go rule is not triggered on 11-21; the 11-28
   check still has to agree before #835 can go to the user for the window, and item 5's single-bucket miss is noise
   under the pre-registration's own rule until 11-28 says otherwise.
+
+## Hold-out check, 2026-11-28 slate (scheduled task engine-ncaaf-checks-1130, 10:55 AM CST)
+
+- Runner `C:\tmp\t835\check_slate.sh` sha256 prefix `a7ad67ceaa0aadeb` (as expected; same as the 11-21 section).
+  Interpreter: `PY_PYTHON3=3.11` (`py -3` -> 3.11.9, psutil + numpy import), the same as 11-21. ESPN polls
+  `C:\tmp\inplay_2026-11-28\espn.jsonl` present (21.3 MB). Run 10:32-10:44 AM CST 11-30, rc 0. Written by the scheduled
+  task; nothing on the fleet was loaded, switched or restarted.
+- The engine read's OUTCOME instrument was skipped: the learner re-run's opinions for 11-28
+  (`C:\tmp\elp\kprior\kbefore\opinions_2026-11-28.jsonl`) do not exist (`outcome rows 0`). Item 2 is judged on the
+  ledger's finals only.
+- Result lines, verbatim from `C:\tmp\t835\check_2026-11-28.txt` (the fix = `shipped_anchor_k1.2-1.6` on the ladder,
+  `calibrated, join k 1.0` on the finals; production = `k1.0_none` / `production raw P` / `production as priced`):
+
+```
+2026-11-28 evidence games 58 with a close 53 missing [('san jos state', 'north dakota state'), ('new mexico', 'air force'), ('wisconsin', 'minnesota'), ('texas a m', 'texas'), ('utah', 'west virginia')]
+2026-11-28 wk13 (blend wk13) games 53 close 53 e0 53 final 53
+2026-11-28: ladder rows 1599, outcome rows 0 (missing {'no_engine_read_inputs': "[Errno 2] No such file or directory: 'C:\\\\tmp\\\\elp\\\\kprior\\\\kbefore\\\\opinions_2026-11-28.jsonl'"}), closes 53, E0 58
+k1.0_none                    sd 0.87 0.85 0.87 0.73 | probit 0.88 0.86 0.90 0.81 | med|gap| 3.7 3.2 2.3 2.3 | mean gap -0.0 +0.8 +1.6 +2.5 | slow R +0.092 b -0.105 (Kalshi +0.021)
+shipped_anchor_k1.2-1.6      sd 1.04 1.01 1.09 0.97 | probit 1.05 1.04 1.14 1.16 | med|gap| 1.4 1.3 1.0 1.7 | mean gap -1.0 -0.4 +0.4 +2.1 | slow R +0.033 b -0.042 (Kalshi +0.021)
+production as priced: raw P tempered by k 2.48   log loss 0.6404 (se 0.0155)  slope 1.67  a +0.35
+production raw P (k 1)                           log loss 0.6433 (se 0.0380)  slope 0.64  a +0.35
+calibrated, join k 1.0                           log loss 0.6246 (se 0.0144)  slope 1.06  a +0.37
+paired: calibrated at join k 1 minus production as priced: -0.0158 (se 0.0113); best join k 0.9
+```
+
+- **Item 1 (fix sd ratio): PASS.** 1.04 / 1.01 / 1.09 / 0.97: 3 of 4 inside [0.95, 1.05] (the 50-75% bucket's 1.09 is
+  outside), all 4 inside [0.90, 1.10].
+- **Item 2 (slope >= 0.8 on the ledger's finals): PASS.** 1.06 at join k 1.0 (expected 0.85-1.05; 49 games, 1,515
+  lines). On the engine read's line-instants: NOT MEASURED (inputs absent).
+- **Item 3 (median |centre - Kalshi's| below production's in every bucket 0-95%): PASS.** 1.4 / 1.3 / 1.0 / 1.7 vs
+  production 3.7 / 3.2 / 2.3 / 2.3.
+- **Item 4 (priced log loss, fix at join k 1 minus production at k 2.48, <= 0): PASS.** -0.0158 (se 0.0113); expected
+  -0.02 +- 0.01.
+- **Item 5 (production reads as before: sd 0.75-0.90, slope 0.35-0.6): FAIL.** Production sd 0.87 / 0.85 / 0.87 /
+  **0.73** (the 75-95% bucket below 0.75 again: 0.70 on 11-21, 0.75 on 11-14), and the finals slope **0.64** is above
+  the 0.35-0.6 range (0.55 on 11-21). The engine read's slope NOT MEASURED.
+- **Agreement with 11-21:** items 1-4 pass on both slates. Item 5's 75-95% production sd miss now repeats on two
+  slates, so by the pre-registration's own rule it is no longer single-bucket noise: production's late spread reads
+  narrower than the 0.75-0.90 band predicted. It concerns production's baseline, not the fix, and is not a no-go item.
+- Coverage: 53 games with a close (5 evidence games lack one), E0 for all 53; the finals instrument rests on 49 games /
+  1,515 lines, one Saturday. Two slates together: about 98 graded games.
+- **For 12-08:** items 1 and 2 pass on both 11-21 and 11-28, so the no-go rule is not triggered; #835 may go to the
+  user for the 12-08 window (their own yes still required), with item 5's repeated late-bucket production miss reported
+  beside it.

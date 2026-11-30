@@ -448,3 +448,44 @@ CHECK VALID: E0 reproduces production's on every state
 - **For 12-08:** two of three expectations pass, but the 17+ gain that is the fix's mechanism did not show on 11-21
   (log loss -0.0036, se 0.0143, there); one Saturday of 20 blowout games is noise-sized, so 11-28 decides whether
   #852 goes to the user for the window alongside #835.
+
+## Hold-out check, 2026-11-28 slate (scheduled task engine-ncaaf-checks-1130, 10:55 AM CST)
+
+- Runner `C:\tmp\t852\check_slate_852.sh` sha256 prefix `997e220ff44eb273`. That differs from the task's 11-20
+  expectation `4d0e07ba90c0918d`, and it MATCHES this file's "NOTE 2026-11-20 12:50 PM CST" (full sha
+  `997e220f...8a5bdb`, pinned commit `44184da1e`; `code/COMMIT` reads `44184da1eb1b3597bd5c8649eaa50ee335d97f4f`). It
+  is the same runner the 11-21 section recorded: no change between the two slates. Interpreter: the runner pins
+  `py -3.11` (3.11.9); `PY_PYTHON3=3.11` was also set, as on 11-21. No third argument (every state). Run 10:45-10:53 AM
+  CST 11-30, rc 0. Nothing on the fleet was loaded, switched or restarted.
+- Result lines, verbatim from `C:\tmp\t852\check852_2026-11-28.txt`:
+
+```
+== 2026-11-28 (week 13, every 1) Mon Nov 30 10:45:18 CST 2026 code 44184da1eb1b3597bd5c8649eaa50ee335d97f4f python Python 3.11.9
+states 458 games 44; E0 reproduction vs t835 (to its 3-decimal rounding): 458 match, 0 differ
+arm            subset lines(g)    ll      d_ll vs books   d_ll vs prod+835 (se)   slope    pace c/actual   mean F-c (se)
+prod           all     573( 44)  0.6781  -0.0057 (0.0343)   +0.0424 (0.0201)        0.46    1.136/1.252    +1.04 (1.11)
+prod+835       all     573( 44)  0.6358  -0.0480 (0.0172)   +0.0000 (0.0000)        0.86    1.108/1.252    +1.29 (1.06)
+d1.0_t17+835   all     573( 44)  0.6419  -0.0419 (0.0169)   +0.0062 (0.0062)        0.82    1.075/1.252    +1.59 (1.06)
+prod           <=16    394( 32)  0.7244  +0.0378 (0.0428)   +0.0580 (0.0270)        0.34    1.124/1.330    +1.88 (1.56)
+prod+835       <=16    394( 32)  0.6664  -0.0202 (0.0191)   +0.0000 (0.0000)        0.64    1.104/1.330    +2.06 (1.51)
+d1.0_t17+835   <=16    394( 32)  0.6658  -0.0208 (0.0196)   -0.0006 (0.0016)        0.64    1.111/1.330    +1.99 (1.51)
+prod           17+     230( 24)  0.5948  -0.0840 (0.0507)   +0.0142 (0.0252)        0.76    1.158/1.104    -0.46 (1.07)
+prod+835       17+     230( 24)  0.5806  -0.0981 (0.0291)   +0.0000 (0.0000)        1.51    1.115/1.104    -0.09 (1.03)
+d1.0_t17+835   17+     230( 24)  0.5990  -0.0797 (0.0276)   +0.0184 (0.0172)        1.23    1.006/1.104    +0.86 (1.08)
+CHECK VALID: E0 reproduces production's on every state
+```
+
+- **CHECK VALID** (458 match, 0 differ), so the expectations are judged:
+- **Log loss of the pick + #835 below production + #835 (75-95%): FAIL.** +0.0062 (se 0.0062) over 44 games / 573
+  lines: worse, by 1 SE (11-21: -0.0014, se 0.0050; 11-14: -0.0176, se 0.0095).
+- **Slope at least production + #835's: FAIL.** 0.82 vs 0.86 (11-21: 0.81 vs 0.78, PASS).
+- **The 17+ bucket's mean F - c closer to 0: FAIL.** +0.86 (se 1.08) vs production + #835's -0.09 (se 1.03). As on
+  11-21, the 17+ games finished at a pace (1.104) the undamped centre (1.115) already matched, and the damping pulled
+  the centre down to 1.006, so F - c moved away from 0; the 17+ log loss is +0.0184 (se 0.0172) worse.
+- **#835's late k (1.6) on top of the damping: NOT MEASURED** (the output does not carry it).
+- **Agreement with 11-21:** the 17+ expectation, the fix's own mechanism, FAILS on both hold-out slates, the same way
+  (the damped centre undershoots blowouts that did not slow down). Log loss went from within-noise better to 1 SE worse,
+  and slope from pass to fail. Two slates, 44 + 43 games, 20 + 24 blowouts.
+- **For 12-08:** the hold-out does not support #852: its mechanism expectation failed on both slates and all three
+  failed on 11-28, so this check gives no basis to take #852 to the user for the 12-08 window; #835 can be weighed
+  without it.
