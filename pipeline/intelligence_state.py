@@ -4963,7 +4963,15 @@ def _timed_candidate_pool(build, *args) -> Any:
             pass
 
 
-def _read_state_payload(path: Path, *, skip_keys: tuple[str, ...] = ()) -> dict[str, Any] | None:
+_KEYVALUE_NOT_READ = object()
+
+
+def _read_state_payload(
+    path: Path,
+    *,
+    skip_keys: tuple[str, ...] = (),
+    keyvalue_payload: Any = _KEYVALUE_NOT_READ,
+) -> dict[str, Any] | None:
     """Read the board state from the keyvalue store or the published artifact.
 
     #43. The write side diverts oversized payloads to the artifact transport
@@ -4989,8 +4997,13 @@ def _read_state_payload(path: Path, *, skip_keys: tuple[str, ...] = ()) -> dict[
     that forgets impossible rather than caught. The timestamp comparison above
     reads top-level scalars, which neither compaction nor compression touches,
     so choosing before expanding is safe and expands only the winner.
+
+    `keyvalue_payload`: a caller that has ALREADY read the store copy passes it, so the
+    store is not read twice (todo `#880`, `_read_state_payload_for_combining`). Omitted,
+    this reads it as before.
     """
-    keyvalue_payload = read_json_file(path)
+    if keyvalue_payload is _KEYVALUE_NOT_READ:
+        keyvalue_payload = read_json_file(path)
     disk_payload: dict[str, Any] | None = None
     try:
         if path.is_file():
@@ -10468,6 +10481,117 @@ def _combined_read_skip_keys() -> tuple[str, ...]:
     return () if raw in {"0", "false", "no", "off"} else ("layer2_shortlist",)
 
 
+# THE COMBINED READ DECODES EACH DAY STATE ONCE PER FILE VERSION (todo `#880`, lane
+# `web-request-stall-fix`, child of `board-memory-owner`). Default OFF.
+#
+# MEASURED ON THE FLEET 2026-11-29 (deploys.md 2026-11-30 13:47:29Z): 6 web `WORKER TIMEOUT` kills,
+# 1:53-2:49 PM CST, stalls up to 60.67 s. Two stall dumps put a board request thread, and in one the
+# overlay warmer, inside `json.loads` in `_decompress_oversized_values`, reached from
+# `_read_single_date_response_for_combining` -> `_read_state_payload`. That read runs for EVERY window
+# date on EVERY combined rebuild: each cache key (dates, sport, limit) rebuilds on its own every
+# `SYNDICATE_INTELLIGENCE_COMBINED_BOARD_CACHE_SECONDS` (15 s), the warmer rebuilds on overlay moves,
+# and each gunicorn worker does all of it separately. The file changes only when refresh-worker
+# writes it, so the same bytes were decoded again and again, each decode allocating millions of
+# objects in a 1.4-1.5 GB heap and pulling full collections into the request.
+#
+# With the switch on, a worker decodes a date's state once per (file identity, store-copy stamp)
+# and keeps ONLY what the combined read uses: `by_sport` (capped at 60 rows a sport by the writer),
+# `candidate_count` and the three stamp keys, after the same candidate-count gate as before. The
+# rest of the payload (the recommendation copies, analysis, response) is dropped at once, so the
+# resident cost is the by_sport rows, which the combined cache already holds references into.
+# Each call gets fresh dict and list shells; the row dicts are shared, and the combine loop copies
+# every row (`dict(item)`) before it changes anything.
+#
+# Switch `SYNDICATE_COMBINED_READ_DECODE_MEMO`: 1 / true / yes / on = memo; absent or anything
+# else = decode on every read, as before. Proof line: `COMBINED_READ_MEMO_MISS` (one per decode,
+# with the hits served since the previous one).
+_COMBINED_READ_MEMO_ENV = "SYNDICATE_COMBINED_READ_DECODE_MEMO"
+_COMBINED_READ_MEMO_MAX_ENTRIES = 16
+_COMBINED_READ_MEMO_KEEP_KEYS = ("candidate_count", "state_last_updated", "last_updated", "snapshot_generated_at")
+_COMBINED_READ_MEMO: "OrderedDict[str, tuple[tuple[Any, ...], dict[str, Any] | None]]" = OrderedDict()
+_COMBINED_READ_MEMO_LOCK = threading.Lock()
+_COMBINED_READ_MEMO_STATS: dict[str, int] = {"hits": 0, "misses": 0, "hits_since_miss": 0}
+
+
+def _combined_read_memo_enabled() -> bool:
+    raw = str(os.environ.get(_COMBINED_READ_MEMO_ENV) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def _state_file_identity(path: Path) -> tuple[int, int, int] | None:
+    """(mtime_ns, size, inode) of the on-disk copy, or None when there is none. The writer
+    replaces the file, so a new version is a new identity."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return (int(st.st_mtime_ns), int(st.st_size), int(getattr(st, "st_ino", 0) or 0))
+
+
+def _slim_for_combining(payload: dict[str, Any]) -> dict[str, Any]:
+    """What `read_combined_intelligence_response` reads from a date's state, and nothing else."""
+    slim: dict[str, Any] = {key: payload[key] for key in _COMBINED_READ_MEMO_KEEP_KEYS if key in payload}
+    if "by_sport" in payload:
+        slim["by_sport"] = payload["by_sport"]
+    return slim
+
+
+def _fresh_shells(slim: dict[str, Any] | None) -> dict[str, Any] | None:
+    """New outer dict, new by_sport dict, new lists; the row dicts themselves are shared."""
+    if slim is None:
+        return None
+    out = dict(slim)
+    by_sport = slim.get("by_sport")
+    if isinstance(by_sport, Mapping):
+        out["by_sport"] = {k: (list(v) if isinstance(v, list) else v) for k, v in by_sport.items()}
+    return out
+
+
+def _read_state_payload_for_combining(path: Path, skip_keys: tuple[str, ...]) -> dict[str, Any] | None:
+    """The day state the combined read uses, gated on a positive candidate count. Switch off:
+    exactly the old read. Switch on: decoded once per (file identity, store stamp) per worker."""
+    if not _combined_read_memo_enabled():
+        on_disk = _read_state_payload(path, skip_keys=skip_keys)
+        return on_disk if isinstance(on_disk, dict) and _intelligence_state_candidate_count(on_disk) > 0 else None
+
+    file_identity = _state_file_identity(path)
+    keyvalue_payload = read_json_file(path)
+    keyvalue_stamp = _state_payload_timestamp(keyvalue_payload) if isinstance(keyvalue_payload, dict) else None
+    memo_key = (file_identity, keyvalue_payload is not None, keyvalue_stamp, tuple(skip_keys))
+    path_key = str(path)
+    with _COMBINED_READ_MEMO_LOCK:
+        entry = _COMBINED_READ_MEMO.get(path_key)
+        if entry is not None and entry[0] == memo_key:
+            _COMBINED_READ_MEMO.move_to_end(path_key)
+            _COMBINED_READ_MEMO_STATS["hits"] += 1
+            _COMBINED_READ_MEMO_STATS["hits_since_miss"] += 1
+            return _fresh_shells(entry[1])
+
+    started = time.monotonic()
+    on_disk = _read_state_payload(path, skip_keys=skip_keys, keyvalue_payload=keyvalue_payload)
+    gated = on_disk if isinstance(on_disk, dict) and _intelligence_state_candidate_count(on_disk) > 0 else None
+    slim = _slim_for_combining(gated) if gated is not None else None
+    del on_disk, gated
+    decode_s = time.monotonic() - started
+    with _COMBINED_READ_MEMO_LOCK:
+        _COMBINED_READ_MEMO[path_key] = (memo_key, slim)
+        _COMBINED_READ_MEMO.move_to_end(path_key)
+        while len(_COMBINED_READ_MEMO) > _COMBINED_READ_MEMO_MAX_ENTRIES:
+            _COMBINED_READ_MEMO.popitem(last=False)
+        _COMBINED_READ_MEMO_STATS["misses"] += 1
+        hits_since = _COMBINED_READ_MEMO_STATS["hits_since_miss"]
+        _COMBINED_READ_MEMO_STATS["hits_since_miss"] = 0
+        totals = (_COMBINED_READ_MEMO_STATS["hits"], _COMBINED_READ_MEMO_STATS["misses"])
+    print(
+        f"[intelligence_state] COMBINED_READ_MEMO_MISS path={path.name} pid={os.getpid()} "
+        f"decode_s={decode_s:.2f} file_bytes={file_identity[1] if file_identity else None} "
+        f"kept={'none' if slim is None else 'by_sport'} hits_since_last_miss={hits_since} "
+        f"hits_total={totals[0]} misses_total={totals[1]}",
+        flush=True,
+    )
+    return _fresh_shells(slim)
+
+
 def _read_single_date_response_for_combining(selected_date: str) -> dict[str, Any] | None:
     """One date's already-computed response, read-only. Consults both the
     in-memory snapshot the background loop already holds (cheapest -- exactly
@@ -10521,8 +10645,11 @@ def _read_single_date_response_for_combining(selected_date: str) -> dict[str, An
     # already expanded; this was the one reader of this file that did not.
     # The expansion now lives INSIDE `_read_state_payload` (lane
     # `state-read-expand-choke-point`), so no caller of it can forget again.
-    on_disk = _read_state_payload(_intelligence_state_daily_paths(selected_date)["state"], skip_keys=_combined_read_skip_keys())
-    on_disk = on_disk if isinstance(on_disk, dict) and _intelligence_state_candidate_count(on_disk) > 0 else None
+    # todo `#880`: the read and its gate go through one helper, which with
+    # `SYNDICATE_COMBINED_READ_DECODE_MEMO` on decodes once per file version.
+    on_disk = _read_state_payload_for_combining(
+        _intelligence_state_daily_paths(selected_date)["state"], _combined_read_skip_keys()
+    )
 
     if in_memory is None:
         return on_disk
