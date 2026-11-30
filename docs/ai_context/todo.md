@@ -954,7 +954,9 @@ On top of the live candidate (#852 damping 1.0/17 + #855 college OT), with REAL 
   - **P3 MET on every night that had the run.** The ~00:01 CST `nba,ncaab,wncaab` run on 6 nights 11-22..11-27: 847, 163, 19 + 61, 18 and 234 s (max 847 <= 1,100), with 0 NBA step timeouts. On 11-20, 11-21, 11-25, 11-28 and 11-29 no run with exactly those sports started 11:55 PM-12:25 AM CST, so those nights are unread, not met.
   - **P4 MET: 8 of 8 bounded fetches saved (100%, baseline 61%)** over 11-21..11-29 props logs. The history is 285 season rows / 285 ids, newest 2026-11-28: no duplication and caught up to the day before.
   - Every midnight run returns rc 1, and the failing step is always `wncaab_odds_snapshot` (the lead below; college-basketball area), never an NBA step.
-  - **Still owed:** P5 (Elo shift recompute) and P6 (0 added OddsAPI calls). Owner: lane `basketball-owner`.
+  - **P5 MET 2026-11-29 ~9:55 PM CST** (`C:	mpb843_p5.py`, fleet, read-only, nice 19, PYTHONHASHSEED=0): the fleet's raw history is 12,254 rows / 12,254 ids (0 duplicates), and the served `features.csv` (built 11-29 00:01 CST, through 11-28) has each of the 30 teams' latest pre-game Elo equal to a clean rebuild's (mean |Δ| 0.0, max 0.0). So the ~119-point correction measured 11-18 (dup minus clean, same `build_features`) is what production now serves. The 11-19 before/after cannot be read (that file was overwritten).
+  - **P6 MET by code read:** the `fetch` command in `source_cli/cli.py` and the bounded walk in `scrape_nba_api.py` make no OddsAPI call (stats.nba.com only). OddsAPI appears in that CLI only on the predict-date odds path, which the fix did not touch. Quota totals were not used: they mix every sport.
+  - **#843 is DONE** (P1-P6 MET). Close candidate; the `wncaab_odds_snapshot` rc-1 lead belongs to college-basketball.
 - **Leads:**
   - `wncaab_odds_snapshot` reports ok false on every run;
   - the WNBA twin's id handling is unchecked;
