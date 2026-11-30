@@ -3183,6 +3183,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
+### web-anon-limit-evening-1129 — OPEN — opened 2026-11-29 — session 271cf17b-6ec2-4ed5-987f-e0f9924a46b1
+- Goal: Grade todo #857's first live evening (2026-11-29 5-11 PM CST) after the 1,500 MB web recycle limit loaded: P1-P9 of findings_2026-11-20_web_recycle_anon_limit.md against the 11-28 evening and the registered baseline, each PREDICTED / NEITHER / FALSIFIED / CONFOUNDED, read-only (user 'Yes, schedule it' 2026-11-29)
+- Files: .syndicate/findings_2026-11-29_web_anon_limit_first_evening.md (NEW)
+- Also writes, as additions those files invite (no claim): one deploys.md READING entry, one todo #857 bullet, one STATUS line in lane web-recycle-anon-limit
+- Hypothesis: n/a (grades a pre-registered prediction)
+- Falsification test: n/a
+- Verification: the new findings file holds every P with its reading, denominator, window and verdict; deploys.md READING entry; todo #857 bullet
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
