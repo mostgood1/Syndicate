@@ -914,7 +914,7 @@ User 2026-11-30 "Yes do it" to "Should I run the Matchups forward test, yes or n
    - It stays on the page as a trend display: the same rows (a same-line record against today's opponent, 3+ meetings,
      2/3+) in the same order, with the meetings and the price. A note gives its record before and since 11-13 (label,
      never hide), as v7 did for the form sections.
-   - Display only, not a betting change. Built only on the user's yes.
+   - Display only, not a betting change. Built only on the user's yes. **BUILT 2026-11-30 (user "Proceed" to "Should I build v9 now, or wait for the NBA re-check around 12-04?"), `829731554`, NOT LOADED:** the rows move to `matchup_spots_trend`, a key the record does not hold. A replay on the fleet's 79 sheets 11-13..11-29 removes exactly Matchups' 405 bets (358 from All featured picks) and adds none; record check 79/79.
    - **The caveat is NBA.** It is the sport whose fit edge was largest (step +16.45 over 47 games), and it has only 23-26
      forward games, because its evidence was missing until 11-27. Its forward interval (+1.21 [-11.71, +13.26]) excludes
      neither zero nor its fit edge.
