@@ -65110,3 +65110,23 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - 11-30's first own-day build (8:30 AM CST) locks the EV side.
   - Watcher: `watch_v6_2000.sh`.
 - Claim released after this entry lands.
+
+## 2026-11-30 00:54:07Z (6:54 PM CST) -- DEPLOY (claimed ff 62cc5ca89..349675174 + drained full down/up, one env key): NBA live re-sim draws in 2 worker processes, `LIVE_ODDS_WORKER__SYNDICATE_NBA_LIVE_RESIM_WORKERS=2` (lane `live-state-freshness-guard`; area live-rail, NBA file on LOAN from live-player-exit-gate with the basketball owner's conditions) -- **MET at the load**
+- betting change: **yes** (BC-080, resolved loaded 00:54:24Z, OUTSIDE the window as risk reduction). Fresher NBA live states change which in-play NBA lines are priced; nothing bets in-play (the live buyer is pregame-only).
+- **User, verbatim:** "load now - risk reduction" (00:46:35Z), then "now anyway" (00:47:45Z) to "loading now would pause the board for up to about 50 minutes during tonight's games ... Reply after the games or now anyway". Worker count 2 is the recommendation in the message before it (each child ~108 MB measured; 3 would put live-odds-worker ~230 MB over the declared 3,072 MB); the basketball owner: "workers=2 is fine".
+- **Ride-alongs** (`62cc5ca89..349675174`, runtime files listed before the ff): `68037672f` (live stake multiplier, `SYNDICATE_LIVE_STAKE_MULTIPLIER`, absent = 1.0 = off; 0 env-file lines, ABSENT on all three built role envs 00:49Z) and `349675174` itself (absent = the thread). refresh-worker and live-odds-worker also loaded everything since their last boot (`ad43edc61` / `6f7066bfc`): classified in C:\tmp\w873_load\README.md (through `ac0ef86ea`), this file's 2026-11-30 00:22:15Z entry (`..aa2b23e76`), and the cheat-sheets v8 / #877-follow-up entries (`..62cc5ca89`); `SYNDICATE_NHL_CARDS_SCOREBOARD_STATE` ABSENT on all roles, so #877 stays off.
+- **Locks:** three claims 00:50Z. Env backup `local_production.env.bak-nbaworkers-20261130T005056.724759174Z-3474845`; role env snapshot `run/env_before_nbapool_1130.json`. Drain acked; joint poll from this worktree at origin/main: `JOINT_CLEAR round 6 at 00:53:57Z` (web / refresh-worker / live-odds-worker CLEAR, `--betting-change yes --outside-window "risk reduction: ..."`, no supervisor job running). Board builds held ~3 min (00:51-00:54Z).
+- **Event:** ff 00:54:07Z (dirty overlap 0); down 00:54:07-00:54:16Z, rc 0; Start-ScheduledTask 00:54:22Z; all three roles up 00:54:24Z on `34967517`, healthz 200 00:54:40Z; undrain DRAIN_CLEARED; money LIVE; 0 tracebacks on all three roles; env compare OK (only `SYNDICATE_NBA_LIVE_RESIM_WORKERS` added, live-odds-worker only). Claims released.
+- **Measured** (`C:\tmp\nbapool\first_ticks.sh`, `mem.sh`):
+
+  | reading | before (00:50Z) | after |
+  |---|---|---|
+  | live-odds-worker `SYNDICATE_NBA_LIVE_RESIM_WORKERS` | ABSENT | **2** |
+  | NBA worker processes | 0 | **2** (`NBA_LIVE_RESIM_WORKER_STARTED` 00:54:26Z, pids 3479599 / 3479614, 108 MB each) |
+  | NBA tick, 4 late games | 23.3 / 24.3 s | 22.2 s (cold child start), then **7.2 s** (00:56:55Z) |
+  | anchors on the tick line | anchored=4 total_anchored=4 | anchored=4 total_anchored=4 (#780 / #834 unchanged) |
+  | live-odds-worker tree RSS | 2,639 MB (8 procs) | 2,107 MB (9 procs, a fresh boot: NOT the comparison) |
+  | host MemAvailable | 3,963 MB | 7,212 MB (fresh boot) |
+
+- verify, OWED: the first busy NBA slate (11-30 evening CST): tick elapsed with 6+ games in their first halves (11-29: 236-244 s) and the live-odds-worker tree + MemAvailable at the peak; fleet-ops is told if MemAvailable drops under ~2,300 MB (#873's soccer reserve refuses there). Basketball owner reads the first fresh NBA ticks for #834 and #789.
+- revert: delete the one env line (absent = the thread), then a drained full down/up; the code stays.
