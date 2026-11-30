@@ -202,6 +202,10 @@ def _dead_pid():
 
 
 def test_down_with_a_dead_supervisor_returns_at_once_and_reaps_orphans(settings):
+    # psutil is a dev-only dependency (requirements-dev.txt says why it is kept off production's
+    # list), and CI's pytest-baseline job does not install it: without it this path measures nothing
+    # by design, so there is nothing to assert.
+    pytest.importorskip("psutil")
     # 2026-09-30: `down` waited its full 90 s timeout on a supervisor that was
     # already gone, because only a live supervisor ever reads the stop file.
     import subprocess

@@ -32,6 +32,10 @@ def test_unset_is_inert(monkeypatch):
 
 
 def test_no_cgroup_measures_the_process_tree_against_the_declared_ceiling(monkeypatch):
+    # psutil is a dev-only dependency (requirements-dev.txt says why it is kept off production's
+    # list), and CI's pytest-baseline job does not install it: without it this path measures nothing
+    # by design, so there is nothing to assert.
+    pytest.importorskip("psutil")
     monkeypatch.setattr(mo, "_read_cgroup_memory_max_bytes", lambda: None)
     monkeypatch.setenv(mo.LOCAL_MEMORY_LIMIT_ENV, "4096")
     assert mo._read_container_memory_max_bytes() == 4096 * MB
