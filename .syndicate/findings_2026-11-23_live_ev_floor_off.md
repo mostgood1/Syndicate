@@ -161,3 +161,18 @@ The user, 11-27, answering "Should I diagnose why pregame live orders run 6-19 a
 - 2026-11-28 (CST) daily line (daily review, 2:05 AM CST 11-29; window 06:00Z 11-28..06:00Z 11-29): live_ev_floor_on_lines=0. Pregame plan 11 (Kalshi 6, Polymarket 5), maker-pilot 1 (Kalshi 1+0), in-play 9 (Kalshi 9, Polymarket 0). Newest live-plan rows_in: Kalshi 15, Polymarket 8 (05:58Z 11-29).
 - 2026-11-29 (CST) daily line (daily review, 1:55 AM CST 11-30; window 06:00Z 11-29..06:00Z 11-30): live_ev_floor_on_lines=0. Pregame plan 4 (Kalshi 3, Polymarket 1), maker-pilot 3 (Kalshi 3+0), 1 other pregame (Polymarket, sizing_basis market_fair), in-play 11 (Kalshi 11, Polymarket 0). Newest live-plan rows_in: Kalshi 3, Polymarket 5 (05:58Z 11-30).
 - 2026-11-30 (CST) daily line (daily review, 2:05 AM CST 12-01; window 06:00Z 11-30..06:00Z 12-01): live_ev_floor_on_lines=0. Pregame plan 2 (Kalshi 0, Polymarket 2), maker-pilot 1 (Kalshi 1+0), in-play 8 (Kalshi 8, Polymarket 0). Newest live-plan rows_in: Kalshi 4, Polymarket 5 (05:59Z / 05:56Z 12-01). Low-volume day: the 11-30 overnight host DNS outage hours plus the 16:32Z drained down/up.
+- 2026-12-01 6:10 AM CST (12:10Z), **7-DAY SUMMARY** (owner `portfolio-monitor`, session 69d80317; the 11-27 RESULT's method). Source: `/api/portfolio/live` read 12:08:55Z, 2,782 orders, newest submit 04:36Z 12-01. Floor-admitted = venue + `position_key` in the floor log (3,998 entries, last 11-24 08:22:35Z). ROI = net P&L over filled stake on settled orders, with a 95% range from a 4,000-draw bootstrap clustered by game. Windows: the 7 d before the load (11-17 08:30:37Z..11-24 08:30:37Z) and the 7 d after it (..12-01 08:30:37Z).
+
+  | path | orders a day, before | after | settled ROI, before | after |
+  |---|---|---|---|---|
+  | pregame plan, floor-admitted | 46.9 | **0** | -13.3% [-23.7, -2.9] (327 orders / 191 games) | -- |
+  | pregame plan, Suggested | 4.9 | 9.0 | +1.0% [-22.9, +21.6] (33 / 29) | +2.8% [-19.7, +25.0] (62 / 37) |
+  | pregame maker pilot | 2.0 (1.9 floor) | 1.6 (0 floor) | +7.5% [-25.8, +28.1] (8 / 8, the floor ones) | +2.8% [-49.0, +50.6] (7 / 7) |
+  | in-play entries | 5.3 | 6.3 | +9.5% [-19.7, +34.5] (28 / 27) | +12.5% [-14.0, +37.8] (32 / 32) |
+  | **all live** | **59.0** | **16.9** | -4.0% [-14.1, +5.6] (397 / 222) | **+7.9% [-12.4, +26.9]** (101 / 66) |
+
+  - Live orders a day fell 71% (59.0 to 16.9). All of the fall is the floor path; the other paths rose from 12.1 to 16.9 a day.
+  - In the week before, the floor path was the only one whose range sat below 0. The remaining paths' book is +7.9% on 66 games after the load, a range that includes 0, so this is not an edge claim.
+  - The two weeks are different slates, so the before/after ROI is not a causal estimate of the floor's effect.
+  - Floor-on lines were 0 on every day's line above.
+  - Re-enabling the floor would be a betting change and needs the user's yes. Reader: `C:/tmp/pfmon/owner/evfloor_7d.py`.
