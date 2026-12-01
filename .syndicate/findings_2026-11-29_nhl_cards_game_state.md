@@ -196,3 +196,16 @@ the same idea as `_normalized_game_status`'s 3 h rule for a stale `FUT`. It chan
 - **Check:** `C:\tmp\w877_nhl_cards\after_reload_877b.py <past date>` (sha16 `542980b8e7c5c4f3`): SWITCH_OFF /
   NOT_LOADED / MET / DEFECT. The dry run at 00:09:56Z read SWITCH_OFF, 0 of 13 links with a real id, and EDM @ SEA
   "Scheduled", so it sees the defect.
+
+## 9. Result: the first NHL evening after the load (2026-11-30; read 00:24-00:27Z 12-01) -- MET
+
+Loaded 2026-11-30 16:32:46Z in lane `fleet-ops-owner`'s drained down/up. The reading is deploys.md "2026-12-01 00:25Z".
+
+- API state: `after_up_877.py 2026-11-30` MET at 00:24:49Z. 6 of 6 games carry the snapshot state; the 3
+  decided games (OTT @ NSH Final; CAR @ NYR and CBJ @ PIT Live) read as the snapshot says; every start equals
+  `gameDate` on `/nhl/api/cards` and on the bundle.
+- Page: `/nhl/cards?date=2026-11-30` after its JS shows 6 puck drops on 11/30, matching the snapshot starts. Its
+  one "FUT" badge is on MTL @ UTA, which is FUT.
+- Board: `/api/board/layer1?sport=nhl` reads final 1 / live 2 / pregame 3, the same as `/v1/score`. There is no
+  stored pre-load board read to diff; the switch is web only.
+- Not falsified on any of section 5's three conditions.

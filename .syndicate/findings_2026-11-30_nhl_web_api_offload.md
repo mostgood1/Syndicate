@@ -128,3 +128,23 @@ reverted at once (`restore` in the kit).
   the page from that would need that lane's section.
 - Lead, not this lane: `/nhl/api/cards` p50 1,592 ms, p90 12,923 ms, max 20,567 ms (n 27, same window). It makes
   no NHL API call, so the time is spent elsewhere.
+
+## 8. Result: the first NHL evening after the load (2026-11-30; read 00:07-00:22Z 12-01) -- MET
+
+Loaded 20:48:24Z (deploys.md "2026-11-30 20:48:24Z"); the reading is deploys.md "2026-12-01 00:25Z".
+
+| prediction | reading | verdict |
+|---|---|---|
+| P1 | `WEB_SCOREBOARD_WRITTEN date=2026-11-30 rows=6` 45 s after the up; 0 WRITE_FAILED all evening | MET |
+| P2 | 12 reads 20 s apart 00:18-00:22Z: `generatedAt` age max 87.4 s, 0 over 120 s; rewritten every 85-92 s | MET |
+| P3 | web.log after the up: scoreboard p50 42 ms (n 13), live lens p50 33 ms (n 7). Every request is a probe | MET (probe population only) |
+| P4 | `after_up_881.py` MET at 00:07Z (1 live) and 00:11Z (2 live); the clock moves between reads 75 s apart | MET |
+| P5 | tick spacing p50 93.2 s before the load (afternoon, 1 live game) vs 85.1 s after (2 live); 11-28/11-29 81.1/103.9 s | MET (spacing proxy) |
+
+- The P2 sampler needs the fleet venv (`~/.venvs/syndicate/bin/python`). Ubuntu's system `python3` has no
+  `redis`, and `read_json_file` returns None for a failed read as for an absent key. `read_json_file_result`'s
+  flag tells the two apart.
+- `WEB_SCOREBOARD_WRITTEN` prints only when the rows' signature changes (3 lines by 00:11Z), so a count of those
+  lines is not a write count. The payload's `generatedAt` is.
+- The worker's scoreboard payload carries the tick's start time; the live-lens snapshot with the same
+  `generatedAt` lands about `elapsedSeconds` later (seen at 00:19:19Z: scoreboard 18:19:12, lens still 18:17:47).

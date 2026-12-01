@@ -74,12 +74,6 @@
 
 ---
 
-### `#881` — **THE NHL PAGES CALL THE NHL API INSIDE WEB REQUESTS: `/nhl/api/scoreboard` (`blueprints/nhl.py _load_scoreboard_rows`) and the live lens (`nhl/live_lens.py _load_scoreboard_index`, plus one `/gamecenter/<id>/boxscore` per game in `_live_game_payload`) fetch `api-web.nhle.com` for today's date. Measured 11-25..11-30 web.log: today-dated `/nhl/api/live-lens` mean 2.0 s on a 2-game slate vs 108 ms past-dated; `/nhl/api/scoreboard` p50 573 ms. The boxscore call uses the cards' row counter (`/gamecenter/1/boxscore`), so it never returns data. Demand is small (85 such requests in 5 days, 80 of them one measurement session), so the cost is the rule (web does no fetching), not load** `[2026-11-30, lane nhl-web-api-offload (area nhl), session db579b68; user "Yes, start it"]`
-- **LOADED 2026-11-30 20:48:24Z** (user "Do it now"; exact ff `f72ad57a8..f57fcd828` + drained full down/up, deploys.md "2026-11-30 20:48:24Z"). P1 MET at the load (WRITTEN rows=6 at 20:49:51Z). Route times: scoreboard 488 -> 182-187 ms, live lens 3,395 -> 32-36 ms. `after_up_881.py` read NO_POPULATION (no live game). OWED: the live-game reading tonight (P2-P4, `after_up_881.py 2026-11-30` while NHL games are live), then close.
-- BUILT ON MAIN `f57fcd828` 2026-11-30 ~12:20 PM CST. Findings `.syndicate/findings_2026-11-30_nhl_web_api_offload.md`. Read-only fleet replay 18:11:54Z: 6 of 6 names equal the CSV, join keys 18 = 18, 0 `NhlWebClient`. Kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh` + `after_up_881.py` (lane STATUS).
-- The fix, both switches default off (absent = today), not a betting change: the live-odds-worker's 60 s NHL tick already fetches `/v1/score/<date>`; behind `SYNDICATE_NHL_WEB_SCOREBOARD_WRITE` it writes those rows to `live/nhl_scoreboard.json` (no extra API call). Behind `SYNDICATE_NHL_WEB_DISK_ONLY`, web reads that file when it is fresh, else the sweep's `scoreboard.csv`, and drops the boxscore call.
-- Owed: the first NHL evening against findings section 6 (P2-P4 live; P5 the tick's elapsed time). The load is done (see the LOADED line).
-
 ### `#880` — **WEB WORKERS STILL DIE OF 60 s LOOP STALLS: 6 silent `WORKER TIMEOUT` kills on 11-29 CST (1:53 PM, 2:42-2:49 PM), the first since 11-26, after the 1,500 MB limit let workers live ~1 h at 1.4-1.5 GB on an NFL Sunday. The stall dumps name large `json.loads` decodes holding the GIL (combined-board read `_decompress_oversized_values` from requests and the overlay warmer; the L2-A fallback's `_hydrate_layer2_cards`) and `glibc_mallinfo2()` on the request path in the growth capture (its docstring says never). NO FIX BUILT** `[2026-11-30, lane web-silent-worker-kills (area board), session 313ab61c, HANDED to board-memory-owner by the user's 11-29 ownership change; deploys.md `2026-11-30 13:47:29Z`; findings `.syndicate/findings_2026-11-18_web_silent_worker_kills.md` section 2026-11-30 13:50Z]`
 - Owed: (1) pick and build the stall fix (the user's choice; not a betting change unless it changes what the board serves). Candidates: keep `glibc_mallinfo2` off the request path; bound or move the oversized-value decode and the L2-A shard hydration off the web worker; weigh the 1,500 MB limit's GC cost with `#857`. (2) A new kill-free window after the load. The daily reader is in the findings section.
 - Loaded and not enough: GC revert `76a006f45` (11-24), memory watch `e37a9697f` (11-25), running-request exit `b709934b2` (11-27). Kills per CST day: 11-24..11-28 0, 0, 1, 0, 0; 11-29 6.
@@ -100,32 +94,6 @@
 - **Low-headroom lens skips per day (soccer / MLB / WNBA):** 11-25 49/32/48 (from 14:35Z), 11-26 91/61/91, 11-27 210/177/202, 11-28 581/528/570, 11-29 446/403/437 (to 23:06Z). MLB and WNBA have no games, so their skips change nothing today. The odds-refresh headroom check printed 0 times in that window (it runs only beside an MLB sim).
 - **Recommendation:** do not raise the budget now. A larger number also loosens the MLB-sim gates that exist to stop an OOM, and nothing gains from it before spring. Before the 2027 MLB opener, move each gate in this role to #873's host-reserve basis (judge by the host's MemAvailable plus a reserve, `memory_observability.host_mem_available_bytes`), each one default-off and tested off != on. Only then retire the 3,072 number. That covers MLB and WNBA live ticks, so it is a betting change and loads in a window.
 - **Owed:** after #873's load (11-30 3:30 AM CST), its `SOCCER_LENS_HOST_RESERVE granted=` lines give the first real host-headroom counts at refusal time. Read them on the next soccer slate, then size the reserve for the other gates from that reading, not from this one.
-### `#877` — **NHL CARDS SAID "SCHEDULED" FOR FINAL AND LIVE GAMES, AND THE PAGE'S PUCK DROP WAS A DAY EARLY: THE SCOREBOARD SNAPSHOT WRITES `gameState`/`gameDate`, THE PAGE'S BUNDLE JOIN READS `game_state`/`scheduled_start_utc`, AND `/nhl/api/cards` NEVER JOINS IT. FIX ON MAIN, DEFAULT OFF; LOAD IS WEB ONLY, NOT A BETTING CHANGE** `[2026-11-29, lane nhl-cards-game-state (area nhl), session db579b68; lead from surface-consistency-oversight; findings `.syndicate/findings_2026-11-29_nhl_cards_game_state.md`]`
-- **NOT LOADED in #873's 11-30 down/up** (deploys.md 2026-11-30 09:47:04Z): #873's run stopped at its ride-along check on `75ff08ce2` (a betting change, BC-081), so there was no down/up. `07f8e0eab` is already in the fleet checkout (no ff needed). Waits for the next drained down/up whose checkout contains 07f8e0eab.
-
-- **Measured, read-only, 11-29:**
-  - At 23:05:42Z, `/nhl/api/cards` said Scheduled for MIN @ CHI (final 3-2) and VAN @ BOS (live). Layer 1 had them final and live.
-  - The `/nhl/cards` page fixed the badges client-side but showed "PUCK DROP 11/28, 6:00 PM CST" for both (real starts 19:00Z and 22:00Z on 11-29) and a stale "FUT" badge.
-- **Cause:** one artifact, two readers, neither correct.
-  - (a) `_prediction_bundle_rows` matches the snapshot row (the real `gamePk` lands) but reads keys it never has, so the state stays FUT and the start stays the bare date.
-  - (b) `_games_from_artifact` builds the API cards from the predictions row alone.
-- **Fix:** `SYNDICATE_NHL_CARDS_SCOREBOARD_STATE` (absent = today).
-  - (a) reads the snapshot's own column names.
-  - (b) `_apply_scoreboard_state` copies state, scores and start time onto prediction-row games. It reads disk only and leaves `gamePk` alone.
-  - Tests: 22 new; 40 of 40 NHL cards tests pass.
-  - Fleet replay (23:20Z): off is byte-identical to the fleet's current code; on reads Final / Live P2 with the real starts.
-- **Why web only:** the BOARD is built from the same `build_cards_page_context` on refresh-worker, and its game state reads `shared_game_state.final`. `WEB__SYNDICATE_NHL_CARDS_SCOREBOARD_STATE=on` reaches web only: checked 11-29 against the loaded `WEB__` key, present on web and absent on both workers.
-- **OWED:**
-  - the user's load decision: one `WEB__` line at a drained full down/up (not a betting change, so no window needed);
-  - after the load, the findings section 5 prediction on the first NHL evening.
-- **2026-11-29 ~5:50 PM CST:** the load is in #873's 3:30 AM CST drained down/up (user "Yes, add #877" in session d58574cb's chat): an exact ff to `07f8e0eab` plus the `WEB__` line.
-- **FOLLOW-UPS BUILT 2026-11-30 ~00:10Z** (user "Yes, build both"; findings sections 6-8). Both are behind the same switch, display only and web only:
-  - (1) the live-lens "Open game detail" links use the real NHL id instead of the row counter (`/nhl/game/1` opened the cards page with no game selected);
-  - (2) a snapshot frozen at `LIVE`/`CRIT` past 8 h after the start reads Final with no frozen score (11-28: EDM @ SEA).
-  - The API's live games keep the row counter on purpose: a real id would start an NHL boxscore fetch inside each web request.
-  - Tests: 105 of 105 pass. Fleet replay of 11-28: off identical; on reads 13 Final and 13 of 13 real-id links.
-  - Load: an ff past the follow-up commit plus reload-web; check with `after_reload_877b.py`. Not in tonight's exact ff.
-
 ### `#876` — **OWED ITEMS FROM 11 STALE LANES CLOSED BY THE 2026-11-29 LANE TRIAGE** `[2026-11-29, user "proceed" on the triage proposal; lanes.md blocks now read CLOSED 2026-11-29]`
 
 Closing a lane released its file claims; it did not settle what the lane still owed. Each line below is the owed piece. A session that picks one up opens a NEW lane for it. The old CLOSED block in `lanes.md` (later `lanes_closed.md`) holds the history. Evidence for each call is in the triage doc: https://claude.ai/artifact/36bdjZkdQ6jUxTPkvV6KY8
