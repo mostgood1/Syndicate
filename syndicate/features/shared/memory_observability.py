@@ -3936,6 +3936,24 @@ def _growth_env_float(name: str, default: float) -> float:
         return default
 
 
+# todo `#880` (lane `web-request-stall-fix`). `_growth_capture` runs in the request teardown
+# (`syndicate/app.py` `_note_request_memory_end` -> `maybe_capture_growth_episode`), and its
+# `glibc_mallinfo2()` takes every arena's malloc lock while it walks the free lists, which its
+# own docstring says must never happen on the request path. MEASURED 2026-11-29: the 20:47Z stall
+# dump (the 2:47 PM CST kill) had the request thread inside exactly this call, with the stalls
+# before it at cpu/wall 0.07-0.30, a wait rather than work (deploys.md 2026-11-30 13:47:29Z).
+# Switch `SYNDICATE_GROWTH_EPISODE_SKIP_MALLINFO`: 1 / true / yes / on = do not call it here (the
+# episode's glibc term reads None and the episode `incomplete`); absent or anything else = call
+# it, as before. Every other caller of `glibc_mallinfo2` is unchanged.
+class _MallinfoSkipped(Exception):
+    """Raised inside `_growth_capture`'s own try so the skip takes the same path as a failure."""
+
+
+def growth_capture_skips_mallinfo() -> bool:
+    raw = str(os.environ.get("SYNDICATE_GROWTH_EPISODE_SKIP_MALLINFO", "") or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
 def _growth_capture() -> dict[str, Any] | None:
     """The cheap triple: anon, glibc, pymalloc. No `smaps`."""
     anon = _process_anon_mb()
@@ -3943,6 +3961,8 @@ def _growth_capture() -> dict[str, Any] | None:
         return None
     glibc_mb = None
     try:
+        if growth_capture_skips_mallinfo():
+            raise _MallinfoSkipped()
         mi = glibc_mallinfo2()
         if isinstance(mi, dict) and mi.get("available"):
             raw = mi.get("glibc_total_mb")
