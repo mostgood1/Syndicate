@@ -795,3 +795,138 @@ the lane and pushed (`79e6ac347`, 5:53 PM CST) before the run. Read-only, nice 1
    already filed in section 12.
 
 Not proposed: any market, side, sport, price-band or book exclusion. NHL's +0.07 is a reading, not an exception.
+
+## 14. The Matchups forward test -- H1, H2 and H3 FAIL, so the decision rule proposes v9: Matchups stops featuring as a bet section and stays on the page as a trend display; the vs-opponent record beat the price as a threshold before 11-13 and has not since (POST-HOC)
+
+User 2026-11-30 "Yes do it" to "Should I run the Matchups forward test, yes or not yet?".
+- Hypotheses H1-H7 and the decision rule were written into the lane and pushed before the run: `3c29fb225`, committed
+  2:42 PM CST. The line's own stamp says 2:45; the time was written ahead.
+- Read-only, nice 19, fleet checkout `f72ad57a8`, 20:44:31-20:44:51Z (20 s, 64 MB).
+- Kit, durable: `C:\SyndicateProd\research\cheat_sheet_matchups_2026-11-30\`:
+  - the study: `matchups_verdict.py`, `run_matchups_verdict.sh`, `matchups_verdict_out.txt`, `matchups_members.jsonl`,
+    `matchups_pop_vs.jsonl`;
+  - the post-hoc reads: `posthoc_fit_admission.py` / `posthoc_out.txt`, `posthoc_threshold_step.py` /
+    `posthoc_threshold_out.txt`.
+
+**What it rests on.**
+- 218 official sheets. FIT is 10-15..11-12: 139 sheets, all stamped v1. FORWARD is 11-13..11-29: 55 v3, 15 v4 and 9 v5
+  sheets.
+- Members are Matchups' (`matchup_spots`) live featured bets under each sheet's own stamp, with posted items pinned:
+  - 413 forward over 148 games;
+  - 1,031 fit.
+- Population: every graded, two-sided, featurable primary row, 5,126 forward and 8,655 fit.
+  - Rows with a vs-opponent rate (same line, 3+ meetings): 1,119 forward over 176 games, and 2,052 fit.
+- **Parity guard PASS.** For each of 6 sports, fit plus forward equal `cs.section_since_launch(record.json)` in count,
+  W-L and units, within the record's rounding.
+- NBA's forward rows sit almost all on 11-27..11-29, after the evidence fix (section 2): 80 members over 23 games.
+
+**The verdict, forward (11-13..11-29):**
+
+| | bets | W-L | units | ROI [95%] | H1 excess, pts | H2 lift, pts |
+|---|---|---|---|---|---|---|
+| Matchups | 413 | 225-188 | -13.7 | -3.33% [-13.25, +6.51] | -1.69 [-7.06, +3.78] **FAIL** | +1.91 [-3.65, +7.46] **FAIL** |
+
+- **H3, the signal:** the slope of excess on the vs-opponent rate, over 1,119 rows / 176 games, is +0.25 [-0.97, +1.49]
+  per 10 points. **FAIL.**
+- H2's lift rests on the 346 members with 10+ matched controls.
+- All three fail, so the decision rule proposes v9.
+
+**Readings (pre-registered, H4-H7):**
+- **H6 (fit).**
+  - The members: ROI +2.39% [-3.67, +8.31], excess +2.11 [-1.19, +5.25], and lift **+5.02 [+1.26, +8.35]**, beyond noise.
+    The lift was NBA +12.14 [+3.04, +20.52], WNBA +24.36 [+12.52, +32.98] (7 games) and NHL +5.54 [-0.02, +10.82].
+  - H3's slope in fit was flat too: +0.55 [-0.43, +1.55].
+- **H4 (apart from form?)** corr(vs rate, L10 rate) is 0.16 forward and 0.23 fit. The vs slope given L10:
+  - forward +0.23 [-0.95, +1.43];
+  - fit +0.34 [-0.71, +1.38].
+
+  So the vs rate carries nothing linear beyond form in either window. In fit, the L10 slope given vs was +1.19
+  [+0.03, +2.38]: section 12's form signal.
+- **H5 (the three signals by period, every population row):**
+
+  | period | vs rows | vs-rate slope / 10 pts | L10 slope / 10 pts | sim-edge slope / 10% |
+  |---|---|---|---|---|
+  | 10-15..10-28 | 975 | +0.34 [-1.20, +1.90] | +1.11 [+0.14, +2.07] | +1.27 [+0.53, +2.05] |
+  | 10-29..11-12 | 1,077 | +0.75 [-0.48, +2.00] | +1.54 [+0.63, +2.41] | +1.21 [+0.38, +2.05] |
+  | 11-13..11-20 | 400 | -0.38 [-2.69, +1.75] | -0.38 [-1.83, +1.06] | -0.36 [-1.55, +0.83] |
+  | 11-21..11-29 | 719 | +0.49 [-0.95, +1.86] | +0.36 [-0.86, +1.72] | +0.63 [-0.36, +1.64] |
+
+  - The L10 and sim-edge columns reproduce section 12's POST-HOC table to the decimal in the first three periods. The
+    fourth period adds 11-29.
+  - As pre-registered, the linear vs rate cannot test the market lead, because it was never alive.
+  - The members by period: lift +7.90 [+2.72, +13.02] in 10-15..10-28, then +2.48, -0.84 and +3.50, all within noise.
+- **H7 (forward):**
+  - By stamp: v3 -5.06%, v4 -12.62%, v5 +10.39%, all within noise.
+  - By side: over lift +0.39, under +2.87.
+  - By the member's own vs rate: 2/3-79% lift -2.04 (198), 80-99% **+13.83 [+5.01, +22.87]** (83), 100% -1.30 (65).
+    That is not monotone, and the population's same bins run the other way in fit (80-99% -1.60, 100% +8.35). One cell in
+    six, read as noise.
+  - In fit, the first bin also holds the rows rules 1 admitted on the defense's rank (rate below 2/3).
+- **Soccer (a reading):** 31 bets went 7-24 across both windows. Its excess was below its fair beyond noise in both:
+  forward -28.88 [-52.09, -6.08] on 13, fit -24.49 [-43.80, -0.61] on 18. Soccer is paper-only. No exclusion follows:
+  v9 moves soccer with every other sport.
+
+**POST-HOC (not pre-registered; written after H1-H7 were read).**
+1. **Where the season-wide lift came from.** This read is FIT only, so a later forward test of the defense rank stays
+   clean. Rules 1 admitted a row on the defense's rank OR the vs record; rules 2 (11-13) kept only the vs record.
+   - Members admitted on a strong vs record: 536 with controls, lift **+8.74 [+4.19, +13.04]**. NBA +12.14, WNBA +24.36
+     (7 games), NHL +5.54.
+   - Members admitted on the defense's rank only: 337, lift -0.90 [-6.86, +4.35] (NCAAF 213, NFL 124).
+   - The defense rank over the whole fit population: lift +1.73 [-3.74, +7.27].
+   - So rules 2 dropped the half that added nothing. Restoring the defense rank is not indicated.
+2. **The section's own threshold.** The step is the mean excess at or above 2/3 minus the mean below it, over rows with
+   3+ same-line meetings:
+
+   | window / period | step, pts [95%] | rows >= 2/3 | rows < 2/3 |
+   |---|---|---|---|
+   | FIT | **+5.62 [+1.24, +9.87]** | 719 (+3.41) | 1,333 (-2.21) |
+   | fit NBA / WNBA / NHL / NFL | **+16.45** / **+10.23** (7 games) / +3.58 / -7.13 | | |
+   | FORWARD | -1.34 [-7.90, +4.85] | 456 (-2.27) | 663 (-0.93) |
+   | forward NBA / NFL / NHL | +1.21 [-11.71, +13.26] (26 games) / +3.22 / -3.82 | | |
+   | 10-15..10-28 | +5.75 [-1.09, +12.40] | 324 | 651 |
+   | 10-29..11-12 | **+5.71 [+0.30, +11.30]** | 395 | 682 |
+   | 11-13..11-20 | -2.90 [-14.61, +8.04] | 171 | 229 |
+   | 11-21..11-29 | -0.48 [-7.99, +7.74] | 285 | 434 |
+
+   - The vs record mattered as a threshold, not as a slope. Before 11-13, rows at 2/3+ beat rows below by about 5.7
+     points in both fit periods. Since 11-13 they do not.
+   - That is the 11-13 pattern of the sim's edge, recent form and the side rule (sections 11-13): a fourth
+     measurement, consistent with the market-caught-up lead.
+   - It is post-hoc, and the threshold was read only after the linear slope came back flat. Weight it accordingly.
+
+**The betting read.**
+- Matchups was the sheet's last selection that beat the price season-wide, and that edge sits in the fit window: NBA
+  and WNBA rows with a strong same-line record against the opponent, before 11-13. WNBA's part ended with its season
+  (10-31).
+- Since 11-13 the members return about the price (-1.69 pts) and add nothing measurable over matched rows.
+
+**What v9 would remove (forward, sections as stamped).** v8's side change is not re-derived here.
+- Bets only Matchups featured among the sections still live under v8: 366, 199-167, -16.6 u, -4.53% [-14.97, +5.99].
+- The v8 base, 1,478 bets at -2.53%, would without them be 1,112 at -1.87% [-8.21, +4.31]. That does not make the sheet
+  win either.
+- 254 of the 413 forward bets also sat in another section, mostly ones already retired: Sim vs the line 161,
+  Consistency 129, Hot streaks 89.
+
+**Proposals (a person decides):**
+1. **v9 (the pre-registered decision rule): Matchups stops featuring as a bet section, in every sport.**
+   - Its rows leave All featured picks and the season record from v9's first day. Past days keep theirs under their own
+     stamp.
+   - It stays on the page as a trend display: the same rows (a same-line record against today's opponent, 3+ meetings,
+     2/3+) in the same order, with the meetings and the price. A note gives its record before and since 11-13 (label,
+     never hide), as v7 did for the form sections.
+   - Display only, not a betting change. Built only on the user's yes. **BUILT 2026-11-30 (user "Proceed" to "Should I build v9 now, or wait for the NBA re-check around 12-04?"), `829731554`, NOT LOADED:** the rows move to `matchup_spots_trend`, a key the record does not hold. A replay on the fleet's 79 sheets 11-13..11-29 removes exactly Matchups' 405 bets (358 from All featured picks) and adds none; record check 79/79.
+   - **The caveat is NBA.** It is the sport whose fit edge was largest (step +16.45 over 47 games), and it has only 23-26
+     forward games, because its evidence was missing until 11-27. Its forward interval (+1.21 [-11.71, +13.26]) excludes
+     neither zero nor its fit edge.
+   - The pooled rule does not wait for NBA, and the trend display keeps the rows on the page. This kit's population
+     read needs no section, so it can re-measure NBA's step at about 60 forward NBA games (about 12-04), as a reading.
+2. **After v9, the bet sections left** are Value, the board's picks (Syndicate picks, Price plays), Game lines: value and
+   the player-vs-player sections.
+   - None of them selects on a signal measured to beat the price since 11-13.
+   - The open question is what the sheet should feature at all. The next measurement that can answer it is closing-line
+     grading of every featured bet (the review skill's stated next step). It says whether a section beats the CLOSE
+     while results are still noise.
+3. **For the engine owners (no new lead):** a fourth measurement of the 11-13 collapse, post-hoc, added to section 12's
+   lead.
+
+Not proposed: any market, side, sport, price-band or book exclusion. Soccer's 7-24 is a reading.

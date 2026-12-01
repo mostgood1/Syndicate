@@ -48,8 +48,8 @@ def _slate():
     ]
 
 
-def test_the_current_version_is_8():
-    assert cs.SECTION_RULES == 8 and cs.EV_SIDE_FROM == "2026-11-30"
+def test_v8_still_stands_in_the_current_version():
+    assert cs.SECTION_RULES >= 8 and cs.EV_SIDE_FROM == "2026-11-30"   # v9 keeps v8's side rule
     assert cs.RETIRED_IN_V7 == ("consistency", "hot_streaks") and cs.RETIRED_IN_V6 == ("sim_edge",)   # they stand
 
 

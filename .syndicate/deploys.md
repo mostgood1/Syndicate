@@ -65299,3 +65299,107 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - **What it means for (c):** in both readings it measured when the books stop pricing Q4 / 2H near the end of a game, which our capture cannot change. MET-1..3 (our capture's cadence and the rail) were all MET on 11-29. Closing `#823` on them with (c) retired is still the user's call.
 - **Not proven:** a withdrawn market vs a listed price that stopped moving (the shard writes changes only, and the call's response is not kept). Either way the book was not moving that price.
 - Scripts (read-only, nice 19 on the fleet): `C:\tmp\snf1129\segcheck\manifest_markers.py`, `shard_split.py`, `shard_split_1119.py`, `clock_map.py`.
+
+## 2026-11-30 15:48:17Z (9:48 AM CST) -- HOST FIX (no deploy, no restart, no code, no env): WSL DNS restored by pointing the fleet at working resolvers; fleet-ops-owner
+
+- betting change: no. No code, env or role changed; it restores outbound name resolution only.
+- **Incident:** from 05:58:40Z every lookup inside WSL failed. `/etc/resolv.conf -> /mnt/wsl/resolv.conf` named only the WSL DNS tunnel `10.255.255.254`, which timed out. Windows resolved normally. Read-only test 07:08Z: a raw UDP query for github.com, api.the-odds-api.com, api.elections.kalshi.com, gateway.polymarket.us, statsapi.mlb.com and site.api.espn.com answered from `172.21.192.1` (Windows host / NAT gateway) and `1.1.1.1`; TCP egress OK. Lookup failures ~370/h on live-odds-worker and ~100/h on refresh-worker (12Z-15Z), e.g. `[inplay_entries_paper] PASS_FAILED ... Temporary failure in name resolution`, `[wnba_cards] SCOREBOARD_FETCH_FAILED`, `POLYMARKET_US_SLATE_WRITE status=error`.
+- **What did not hold:** replacing `/etc/resolv.conf` with a file (15:45Z) and adding `[network] generateResolvConf = false` to `/etc/wsl.conf` (15:47Z). Every new `wsl` launch re-creates the symlink at once (measured: mtime = the launch second, 15:46:11Z / 15:46:19Z / 15:47:38Z). The wsl.conf lines were REMOVED again (they apply only at a WSL restart, where they could leave no resolv.conf at all).
+- **Fix (run by the user in PowerShell as WSL root, on fleet-ops' request; auto mode refused the root write to Claude):** `/mnt/wsl/resolv.conf` backed up to `/root/resolv.conf.tunnel.bak`, then rewritten to `nameserver 172.21.192.1`, `nameserver 1.1.1.1`, `search tailf03b55.ts.net`, `options timeout:2 attempts:2`; the symlink re-pointed. `/etc/wsl.conf` back to `[boot] systemd=true` + `[user] default=amyn`.
+- **Measured:** two fresh `wsl` launches at 15:48:20Z / 15:48:21Z still read `nameserver 172.21.192.1` and resolved api.elections.kalshi.com. Lookup failures 15:48:20Z-15:51:09Z: live-odds-worker 1 in 399 lines (15:48:25Z, the tail of a sweep already in flight) vs 17 in the 3 min before; refresh-worker 0 in 878 vs 3. 15:51:09Z the file still reads 172.21.192.1.
+- **Lifetime:** a WSL restart or a host network change lets WSL regenerate `/mnt/wsl/resolv.conf` with the tunnel again. That is the intended revert IF the tunnel answers by then; if it does not, the outage returns: re-run the same write. Revert by hand: `cp /root/resolv.conf.tunnel.bak /mnt/wsl/resolv.conf`.
+- **Root cause of the tunnel failure: not established.** Windows DNS, Wi-Fi and Tailscale were up at 07:08Z.
+
+## 2026-11-30 16:32:46Z (10:32 AM CST) -- DEPLOY (claimed ff 75ff08ce2..f72ad57a8 + drained full down/up, three env keys): loads BC-081 (college end-game freshness gate `75ff08ce2`, risk reduction) + todo #873 soccer live lens host reserve `LIVE_ODDS_WORKER__SYNDICATE_SOCCER_LIVE_LENS_HOST_RESERVE_MB=2048` + todo #877 NHL cards game state `WEB__SYNDICATE_NHL_CARDS_SCOREBOARD_STATE=on` + PR #133 NFL live close anchor in shadow `REFRESH_WORKER__SYNDICATE_NFL_LIVE_CLOSE_ANCHOR=shadow` + the live rail NFL display commits -- **MET at the load** (lane `fleet-ops-owner`)
+- betting change: no NEW register row -- but THIS LOAD IS A BETTING CHANGE: it is BC-081's load (the row stays keyed to its 2026-11-30 03:26:07Z ff entry; `betting_change.py resolve BC-081 --loaded-at 2026-11-30T16:33:38Z`, refresh-worker BOOTED, OUTSIDE the window as risk reduction; the scale-up gate's clock restarts at 16:33:38Z). Every other item is NOT a betting change: #873 soccer is paper-only; #877 is a web-only display fix; NFL close anchor `shadow` prices nothing (lanes byte-identical, `_Q4` key ABSENT); `414e5f52e` / `3dcbe6e7a` are display-only; `d68e2e44a` `SYNDICATE_PORTFOLIO_FAIR_LEAN` ABSENT (0 env lines) = inert; `47d297791` test/infra fixes (requirements pins match the fleet's installed nba_api 1.11.4 / pyarrow 25.0.1); `scripts/probability_differential.py` tooling.
+- **User, verbatim:** "proceed" (16:23:13Z, fleet-ops thread) to "I recommend one drained restart today ... that loads all three ... Should I set that up?"; BC-081 "Fix it" (college basketball thread); #873 "Schedule 3:30 AM" / "Tonight ~3 AM CST (Recommended)"; #877 "Yes, next down/up"; PR #133 "merge it" (16:21:42Z) with shadow at an env change (NFL close-game thread); the live rail display ff "Lend" / "Proceed mow".
+- commit: `f72ad57a8` (ff `75ff08ce2..f72ad57a8` at 16:32:46.529Z, dirty overlap 0; runtime commits `414e5f52e`, `3dcbe6e7a`, `2db19d261`, no vendor/). Code loaded at the up on all three roles: `349675174..f72ad57a8` (adds `75ff08ce2`, `47d297791`, `d68e2e44a` beyond the ff).
+- **Gates:** jobs IDLE 16:25:39Z (data-backup 09:15-09:49Z rc=6, see the DNS entry); three claims 16:25Z; env applies 16:25:56-16:25:58Z (earliest backup `local_production.env.bak-soccerreserve873-20261130T162556.704200261Z-4107020`); role env snapshot `run/env_before_comb_1130.json`; drain CLEARED (refresh-worker acked, idle); joint poll `C:\tmp\fo_comb1130\joint_poll_c.sh` JOINT_CLEAR round 13 at 16:32:24Z (rounds 1-12 HOLD on live-odds-worker odds jobs in flight), preflights `--betting-change yes --outside-window "risk reduction: ..."`. Receipts in `C:\tmp\fo_comb1130\run\`.
+- **Timeline:** ff + down 16:32:46Z, down rc 0 at 16:33:21Z; Start-ScheduledTask 16:33:29Z; healthz 200 16:33:37Z; refresh-worker BOOTED 16:33:38.696Z; DRAIN_CLEARED; money LIVE. Board builds held ~6 min (16:26-16:32Z) by the drain.
+- verify (`C:\tmp\fo_comb1130\after_up_c.sh`, 16:34Z): all three roles up at `code=f72ad57a`, fleet HEAD `f72ad57a8f89`; live-odds-worker `SOCCER_LIVE_LENS_HOST_RESERVE_MB=2048` (others ABSENT); web master `NHL_CARDS_SCOREBOARD_STATE=on` (others ABSENT); refresh-worker `NFL_LIVE_CLOSE_ANCHOR=shadow` (others ABSENT), `NFL_LIVE_CLOSE_ANCHOR_Q4` ABSENT on all; `fleet_role_env_reading.py compare` COMPARE OK, only the three expected keys added, each on its own role; real Tracebacks since the down 0 on every role (the kit's 3 on live-odds-worker are the word inside ALL_PROCESS_MEMORY JSON lines, 0 `Traceback (most recent call last)`); jobs IDLE after the up; #877 `after_up_877.py 2026-11-29` MET (2 of 2 carried and decided); #873 `kit_after_up_873.sh` NO_POPULATION (fresh tree 389 MB, expected).
+- J: the refresh-worker restart re-arms the parent recycle with boot head `f72ad57a8`; FLEET HOLD 23Z 11-30..05Z 12-01 (board-memory-owner) untouched -- this event ended 16:34Z.
+- owed: #873's functional reading on the first soccer slate with live-odds-worker's tree over 2,772 MB (`kit_after_up_873.sh 2026-11-30T16:32:46Z`, rail monitor); #877's evening reading (lane nhl-owner); the NFL shadow `[nfl_live_resim] CLOSE_ANCHOR_TICK mode=shadow` at the next NFL live tick, MNF 11-30 (NFL close-game thread); the live rail's NFL display check on MNF (live rail thread); BC-081's first-night reading (college-basketball-owner).
+- revert: each env item alone by removing its one line (absent = off) at a drained full down/up; BC-081 by its own key `SYNDICATE_COLLEGE_ENDGAME_FRESHNESS=off` (absent = ON). The code stays.
+
+## 2026-11-30 17:37:42Z (11:37 AM CST) -- READING (no deploy): the 11:30 AM CST build locked the 11-30 NFL, NHL and soccer sheets under v8 -- **MET**; v8's own-day locks are verified on every 11-30 sheet (lane `cheat-sheet-optimization`, todo #862)
+- betting change: no (a reading).
+- **What it verifies:** the OWED line of the 2026-11-30 15:52:05Z reading. NFL, NHL and soccer lock at their first own-day build that reads a full board, and each locked group's side equals `cs.primary_lines(rows, rules=8)`'s.
+- **The build** (`cheat_sheets.log`) generated NFL at 17:30:31Z, NHL at 17:32:24Z and soccer at 17:33:02Z. It is the first build since the WSL DNS outage ended (about 15:48Z).
+  - Full board reads: NFL `groups=63/63`, NHL `30/440`, soccer `120/127`.
+  - The 7:40 AM build's reads were 1 / 0 / 0. Watcher `watch_locks_rest.sh`, read at 17:37:42Z after the builder had been idle 280 s.
+- **Each 11-30 sheet:**
+
+  | sport | rules | rows | groups | locked | locked on v8's side | v7 != v8 groups | of those, on v8 / on v7 (sim) | Sim vs the line / Consistency / Hot streaks | trend rows |
+  |---|---|---|---|---|---|---|---|---|---|
+  | NBA (7:46 AM build) | 8 | 252 | 130 | 130 | 130 | 41 | 41 / 0 | 0 / 0 / 0 | 22 / 13 |
+  | NFL | 8 | 165 | 49 | 49 | 49 | 12 | 12 / 0 | 0 / 0 / 0 | 15 / 7 |
+  | NHL | 8 | 51 | 27 | 27 | 27 | 6 | 6 / 0 | 0 / 0 / 0 | 6 / 3 |
+  | soccer | 8 | 152 | 20 | 20 | 20 | 0 | 0 / 0 | 0 / 0 / 0 | 0 / 0 |
+
+- **Verdict: MET.** Across the four sports, v8 and v7 disagree in 59 groups. All 59 are locked on v8's better-priced side and 0 on the sim's side. Every other locked group is on v8's side too (226 of 226).
+- v6, v7 and v8 now have every reading they owed on 11-30, the first day they could apply: stamping (02:03:48Z), the served page, and the locks. NCAAB was written empty; NCAAF had no props.
+- **Next (reading, not owed by this load):** the 11-30 record, once the reconcile grades it. It is the first day whose record counts v8's sides. Read it with the week (findings section 13 H5: the sim side's -21.2% forward on 60 bets).
+
+## 2026-11-30 18:18Z (12:18 PM CST) -- CLASSIFICATION (no deploy): `f57fcd828`, todo #881 (lane `nhl-web-api-offload`, owner lane `nhl-owner`, session db579b68)
+- betting change: no. Nothing loads now. Both switches are ABSENT on all three roles (kit `check` 18:15Z).
+- What it is: the NHL pages can read the scoreboard from disk instead of calling the NHL API inside the web request.
+  - live-odds-worker, `SYNDICATE_NHL_WEB_SCOREBOARD_WRITE`: the NHL live-lens tick writes the `/v1/score` rows it already fetched to `live/nhl_scoreboard.json`. No extra API call; never raises; the published NHL live-lens snapshot is unchanged (test `test_tick_snapshot_is_the_same_with_the_switch_on`).
+  - web, `SYNDICATE_NHL_WEB_DISK_ONLY`: `/nhl/api/scoreboard` and the live lens read that file (fresh, at most 300 s) or the sweep's CSV, and drop the boxscore call.
+- **For whoever next ffs the fleet past `f57fcd828` and restarts a role:** inert with the switches absent. The tick does one env read per NHL tick; web does one per NHL scoreboard or live-lens request.
+- Load (the user's decision; not yet asked): two lines at a drained full down/up, via kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh` (sha16 `1958460dbb2528ca`), then `after_up_881.py <date>` (sha16 `3de5b02f12586f9c`). Prediction: findings section 6.
+- Evidence: 25 new tests, 247 of 247 NHL live/cards tests. Read-only fleet replay 18:11:54Z: 6 of 6 names equal the CSV, join keys 18 = 18, 0 `NhlWebClient` constructions. Before reading 18:16:02Z: `/nhl/api/scoreboard` 488 ms with no clock on the live game; `/nhl/api/live-lens` 3,395 ms. Findings `.syndicate/findings_2026-11-30_nhl_web_api_offload.md`.
+
+## 2026-11-30 20:48:24Z (2:48 PM CST) -- DEPLOY (claimed exact ff f72ad57a8..f57fcd828 + drained full down/up, two env keys): todo #881, the NHL pages read the scoreboard from a worker-written file instead of calling the NHL API inside the web request (lane `nhl-web-api-offload`, owner lane `nhl-owner`, session db579b68) -- **LOADED; P1 MET at the load; route times 488 -> 182-187 ms (scoreboard) and 3,395 -> 32-36 ms (live lens); the live-game reading (P2-P4) is OWED tonight**
+- betting change: no. Web is display-only. The tick publishes the same NHL live-lens snapshot with the write on (test `test_tick_snapshot_is_the_same_with_the_switch_on`). The runtime ride-along is `f57fcd828` alone. Every role ran `f72ad57a8` (`roles_code_check.py` NONE 20:40Z), and `f72ad57a8..f57fcd828` has 14 commits, 13 of them ledger only.
+- **User, verbatim:** "Do it now" (~2:39 PM CST, session db579b68), answering "Should #881's two env lines load at the next drained down/up, or not now?".
+- commit: `f57fcd828` (an exact ff at 20:48:24.694Z, dirty overlap 0). Lines appended by kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh apply` after the down, because the kit refuses NO_CODE until `f57fcd828` is in HEAD:
+  - `LIVE_ODDS_WORKER__SYNDICATE_NHL_WEB_SCOREBOARD_WRITE=on`
+  - `WEB__SYNDICATE_NHL_WEB_DISK_ONLY=on`
+  - backup `local_production.env.bak-nhl881-20261130T204902.286721920Z-45162`
+- **Gates (receipts in `C:\tmp\w885_nhl_webcalls\load\run\`):**
+  - three claims at ~20:42Z, holder `nhl-web-api-offload`;
+  - role env snapshot `run/env_before_nhl881_1130.json` at 20:43Z;
+  - drain requested at ~20:43:40Z;
+  - joint poll `joint_poll_881.sh`: JOINT_CLEAR in round 11 at 20:48:10Z. Rounds 1-10 HOLD on live-odds-worker odds jobs in flight and, in round 1, the refresh-worker board build. Preflights ran with `--target fleet --reinject-env --betting-change no`, with an expect and a baseline for each key, the refresh-worker pid and the fleet HEAD;
+  - jobs IDLE at 20:48:10Z (today's data-backup done 09:15-09:49Z).
+  - The down printed "psutil unavailable -- detached odds jobs NOT checked". An odds job started in the 14 s between CLEAR and the down would have been killed. Unchecked; such jobs rerun on their own cycle.
+- **Timeline:**
+  - ff + down 20:48:24Z; down rc 0 at 20:48:57Z;
+  - kit apply 20:49:02Z;
+  - Start-ScheduledTask 20:49:06Z;
+  - healthz 200 at 20:49:10Z; refresh-worker BOOTED 20:49:09.944Z;
+  - DRAIN_CLEARED; money LIVE.
+  - Board builds were held about 6 min by the drain (20:43-20:49Z).
+- **verify** (`after_up_881.sh`, 20:49-20:50Z):
+  - all three roles are up at `code=f57fcd82`, fleet HEAD `f57fcd8280cd`, 0 Traceback lines on every role since the down;
+  - `/proc` environ: live-odds-worker `NHL_WEB_SCOREBOARD_WRITE=on`; web master `NHL_WEB_DISK_ONLY=on`; each key ABSENT on the other two roles;
+  - `fleet_role_env_reading.py compare`: COMPARE OK, only the two expected keys added, each on its own role;
+  - jobs after the up: only kalshi-maker-shadow, started 20:49:27Z (after the up; nothing was running at the down).
+- **Measured (P1-P5 are in findings `.syndicate/findings_2026-11-30_nhl_web_api_offload.md` section 6):**
+  - P1 MET: `20:49:51.647Z [nhl_live_resim] WEB_SCOREBOARD_WRITTEN date=2026-11-30 rows=6 live=0`, 45 s after the start; 6 = the slate's 6 games; 0 WRITE_FAILED. The write goes to the keyvalue store on the fleet, so there is no `live/nhl_scoreboard.json` on disk, as expected.
+  - `after_up_881.py 2026-11-30` at 20:50:02Z and 20:50:06Z: NO_POPULATION (no live NHL game; first puck about 00:00Z).
+  - `/nhl/api/scoreboard`: 187 / 182 ms (before: 488 ms at 18:16Z).
+  - `/nhl/api/live-lens`: 36 / 32 ms (before: 3,395 ms at 18:16Z).
+  - The served rows carry the worker file's marks: the final (OTT @ NSH) has `clock` `00:00`, and the five FUT games have `period` None (today's `/v1/schedule` fetch gave FUT period 1).
+  - The served key set equals a past date's (CSV path) key set.
+- **owed:**
+  - `after_up_881.py 2026-11-30` during tonight's live NHL games (P3/P4: every LIVE game reads live with a clock, both routes <= 300 ms);
+  - P2: the worker file's generatedAt within 120 s through the evening;
+  - P5: the NHL tick's elapsed time and the snapshot.
+  - Read-only, so allowed inside board-memory-owner's FLEET HOLD (23Z-05Z). This event ended at 20:50Z, before the hold.
+  - Tonight's #857 re-read runs on roles booted 20:49Z at `f57fcd828`. The code delta vs `f72ad57a8` is #881 alone.
+- revert: `kit_env_nhl881.sh restore <the backup above>` (or remove the two lines; absent = off), then a drained full down/up. The code stays, inert with both keys absent. Allowed any time (not a betting change).
+
+## 2026-12-01 00:25Z (6:25 PM CST 11-30) -- MEASUREMENT (read-only, nothing loaded): the first NHL evening after #881 (deploys.md "2026-11-30 20:48:24Z") and #877 (deploys.md "2026-11-30 16:32:46Z") -- **both MET**
+- betting change: no (a reading; nothing loaded). Read-only, nice 19, inside board-memory-owner's FLEET HOLD (reads are allowed there). Lanes `nhl-web-api-offload` and `nhl-cards-game-state` (owner `nhl-owner`, session db579b68).
+- **#881, findings `.syndicate/findings_2026-11-30_nhl_web_api_offload.md` section 6 (P1-P5), read 00:07-00:22Z:**
+  - P3/P4: `after_up_881.py 2026-11-30` MET at 00:07:05Z (1 live game on `/v1/score`) and 00:11:22Z (2 live games). Every live game reads live with a clock on `/nhl/api/scoreboard`; 0 problems; 0 `WEB_SCOREBOARD_WRITE_FAILED`. Watcher `C:\tmp\w885_nhl_webcalls\load\evening_881.sh`, log `run/evening_881.log`, `EVENING_VERDICT=MET`.
+  - Clock probe (two reads 75 s apart, `/nhl/api/scoreboard`): at 00:07Z CAR @ NYR 1/20:00 -> 1/20:00 (not yet dropped) and CBJ @ PIT None -> 1/20:00; at 00:11Z both moved (1/18:46 -> 1/18:02, 1/18:52 -> 1/18:13).
+  - Route times in web.log, today-dated, after the up (20:49:06Z): `/nhl/api/scoreboard` n 13, p50 42 ms, p90 180, max 184; `/nhl/api/live-lens` n 7, p50 33 ms, p90 65, max 76. Before the load: 483 ms and 3,392 ms (n 1 each, 18:16Z). **Every request in both windows is one of this lane's probes (curl / Python-urllib): no browser asked for a today-dated NHL route today.** The past-date level (live lens 108 ms) is met.
+  - P2: the worker's payload read the way web reads it (`read_json_file` under the web role's built env, the fleet venv), 12 reads 20 s apart 00:18:19-00:21:59Z: `generatedAt` age max 87.4 s, 0 over 120 s, 0 read failures; rewritten at 18:17:47, 18:19:12, 18:20:44 CST (85 s, 92 s). A first run under Ubuntu's system `python3` read None 12 of 12: that python has no `redis` module, and `read_json_file` folds a failed read into None. That run is no evidence (`p2p5_881.out` is the venv rerun).
+  - P5: the NHL tick's spacing (its `LIVE_PLAYER_STATS` lines) today before the load, 20:00-20:40Z with 1 live game: p50 93.2 s, max 117.3 (25 gaps). After, 00:06-00:22Z with 2 live games: p50 85.1 s, max 93.5 (11 gaps). 11-28 evening p50 81.1 s; 11-29 p50 103.9 s. The snapshot's own `elapsedSeconds` read 8.8 / 14.8 / 14.7 s of a 25 s budget. Nothing records the full tick time before the load, so P5 rests on the spacing.
+- **#877, findings `.syndicate/findings_2026-11-29_nhl_cards_game_state.md` section 5, read 00:24-00:27Z:**
+  - `after_up_877.py 2026-11-30` 00:24:49Z: MET. `web_key` true, 6 of 6 games carry the snapshot state, 3 decided (1 Final, 2 Live), 0 problems; every start equals `gameDate` on the API and the bundle.
+  - `/nhl/cards?date=2026-11-30` in the browser pane after its JS: 6 puck drops, all 11/30 (12:00 PM, 6:00 x2, 6:30 x2, 8:30 PM CST). One "FUT" badge, on MTL @ UTA, which `/v1/score` has FUT.
+  - `/api/board/layer1?sport=nhl&date=2026-11-30` (generated 00:24:45Z): final 1, live 2, pregame 3, the same as `/v1/score` (OFF 1, LIVE 2, PRE 2, FUT 1). There is no stored pre-load board read; the switch is web only, and the board is built on refresh-worker.
+- Closed: lanes `nhl-web-api-offload` and `nhl-cards-game-state` (GOAL MET); todo `#881` and `#877` moved to `todo_closed.md`. Follow-ups are queued in `nhl-owner` (7).

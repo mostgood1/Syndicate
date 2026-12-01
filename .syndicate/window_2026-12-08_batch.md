@@ -159,6 +159,18 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   upper bound.
 
 ### H — NCAAF live totals pair, #835 + #852 (three lines, always together)
+- **CHANGED 2026-11-30 ~12:25 PM CST: H is #835 ALONE, two lines. The text below is the 11-27 pair, kept as history.**
+  The user clicked "Yes, #835 alone" (11:49 AM CST 11-30, session 617b553b, the football owner) to "Load #835 alone in
+  the 12-08 NCAAF window?". Session 91b0c989 read it in that session's transcript. It is NOT a load yes.
+  - Lines: GLOBAL `SYNDICATE_NCAAF_LIVE_TOTAL_CALIBRATION=on` and `SYNDICATE_LIVE_TOTALS_PROB_SCALE_NCAAF=1`. REQUIRED
+    `f29c53e91`, `56e132d40`. Todo #835; lanes `football-owner` and `ncaaf-margin-aware-endgame`.
+  - Kit `C:\tmp\w1208_ncaaf835\kit_env_ncaaf835.sh` (sha16 `8c7fb9a117e9f6c0`), exactly `apply 835`. It refuses if
+    any of the eight NCAAF live keys is present. The pair kit is no longer used.
+  - Gate: #835's items 1 and 2 PASS on 11-28 (met: items 1-4 PASS). #852 is out: its own mechanism failed on both
+    hold-out slates, and all three of its expectations on 11-28.
+  - A LOAD YES must answer the #835-alone question. The 12-07 ask now puts that question.
+  - Owed at Army-Navy 12-12 (lane `football-owner`): `total_calibration.anchored > 0`, and no
+    `NCAAF_LIVE_BLOWOUT_DAMPING on` line.
 - Lines, GLOBAL:
   - `SYNDICATE_NCAAF_LIVE_TOTAL_CALIBRATION=on` and `SYNDICATE_LIVE_TOTALS_PROB_SCALE_NCAAF=1` (#835, `f29c53e91`,
     `56e132d40`);
@@ -182,6 +194,9 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   `total_calibration.anchored > 0` are OWED at the next live NCAAF game.
 
 ### I — #859 margin-aware end game (only on top of H)
+- **DROPPED 2026-11-30 ~12:25 PM CST: I is never IN. The text below is kept as history.** It went with the user's
+  "Yes, #835 alone" (under H above): #859 rode only on the #835 + #852 pair, and its timeouts fix was never built. Todo
+  #859 records it dequeued (`4e4db5fb7`). The 12-07 ask does not put I, and nothing is recorded under `#### I`.
 - Lines, GLOBAL: `SYNDICATE_NCAAF_LIVE_BLOWOUT_DAMPING_THRESHOLD=21`, `SYNDICATE_NCAAF_LIVE_BLOWOUT_DAMPING_SPAN=7`,
   `SYNDICATE_NCAAF_LIVE_ENDGAME=on`.
   - Code is `b2ff241ae`. BETTING CHANGE.
@@ -432,6 +447,38 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - Revert: remove the one line (absent = off), then a drained down/up.
 - Register: a betting change; `--loaded-at` is live-odds-worker's start.
 
+### R — NBA exact-target calibration (a BETTING change; a data file, no env line)
+- **Added 2026-11-30 ~4:30 PM CST, after install.** The load order is now A..R (I dropped). Both batch prompts and both
+  12-07 ask prompts were edited by lane `basketball-owner` on the user's instruction; their new hashes are in lane
+  `window-1208-batch`.
+- Add yes: the user answered "Yes go ahead" (2026-11-30 2:38 PM CST, project chat, message
+  cmsg_01JycxHQqWUEqfm81EsgUmRTAs4MLEixHbB4vE6cL5GPUA) to "Should I add the NBA exact-target fix to the 12-08 window
+  batch?", then wrote "Add the NBA exact-target item from lanes.md window-1208-batch (main d224e7f75) to the batch list,
+  the 12-07 ask task and the load task, and give it a letter." (3:49 PM CST, thread of lane `basketball-owner`). It adds
+  R; it is NOT a load yes.
+- LOAD yes OWED: a 12-07 LOAD YES under `#### R`, as for A-L. R has no gating record, but it should load after the
+  12-07 grades (#821 11 AM, #818 1 PM CST), which any 12-08 run is.
+- Change: create `~/syndicate-prod/data/nba_source/data/processed/nba_engine_config.json` =
+  `{"enabled": true, "league_params": {"exact_target_calibration": true}}`. NO env line, no restart needed: the reader
+  `_nba_engine_config_local` (`basketball_props_smart_sim.py`, commit `9beb1677c`, on the fleet since 10-15) re-reads it
+  per game. Its `league_params` ride on the pregame cfg as `league_params_overrides`, so the NBA live re-sim resumes on
+  the same engine through the persisted engine inputs. Absent = today.
+- What it changes: the NBA pregame player sim lands on its own target total (replay of 81 games 11-17..11-28: OFF
+  +6.21 [5.79, 6.71] over target, ON -0.19 [-0.58, +0.26]); served player prop means move <= 0.001 MAE (H-OS2). The live
+  re-sim starts ~6 points lower. Lane `basketball-owner` (H-OS1 corrected, H-OS2), main `36b982bb1`, `d79579fee`.
+- Kit: `C:\tmp\w1208_nbaexact\kit_nba_exact.sh` (sha16 `ebbb0b6dc9e1a6e9`): `check`, `apply` (refuses if the file
+  exists in any form, rc 5), `restore` (deletes the file only if its bytes are exactly the kit's, else rc 6),
+  `after_load <UTC>`. It takes no env backup and prints no `backup=` line. Self-test PASS 2026-11-30 ~4:20 PM CST
+  (`kit_selftest_nba_exact.sh`, output `selftest_1130.out`): absent check, write, exact JSON, second apply refused,
+  restore removes, a foreign file refused and left in place, `after_load` NOT_REACHED on an empty dir; the real file
+  reads ABSENT.
+- Tests: `tests/test_nba_engine_config.py`.
+- Load check: `kit_nba_exact.sh after_load <write UTC + 10 min>`: `MET` (every NBA engine-inputs pickle written since
+  carries the override), `NOT_REACHED` (no NBA pregame sim since: OWED, read by lane `basketball-owner`), or `DEFECT`.
+  Owed to lane `basketball-owner`: the first slate's served `score.total_mean` minus target within +/-2 (baseline +6.6).
+- Revert: `kit_nba_exact.sh restore` (deletes the file; effective from the next game sim). No down/up needed.
+- Register: a betting change; `--loaded-at` is the file write instant (`written at=` in the apply output).
+
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
 
 - **One count restart.** Every betting item restarts the scale-up gate's count once, together.
@@ -516,3 +563,4 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### O
 #### P
 #### Q
+#### R

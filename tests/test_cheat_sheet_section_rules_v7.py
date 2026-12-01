@@ -40,7 +40,8 @@ def _slate():
 
 def test_v7_still_stands_in_the_current_version():
     assert cs.SECTION_RULES >= 7 and cs.RETIRED_IN_V7 == ("consistency", "hot_streaks")
-    assert cs.TREND_SECTIONS == {"consistency": "consistency_trend", "hot_streaks": "hot_streaks_trend"}
+    assert {k: cs.TREND_SECTIONS[k] for k in cs.RETIRED_IN_V7} == {"consistency": "consistency_trend",
+                                                                  "hot_streaks": "hot_streaks_trend"}   # v9 adds Matchups
     assert cs.RETIRED_SECTIONS["consistency"] == cs.RETIRED_SECTIONS["hot_streaks"] == "2026-11-30"
     assert cs.RETIRED_IN_V6 == ("sim_edge",) and cs.RETIRED_IN_V5 == ("pvp_skaters", "pvp_receivers")   # they stand
     featured = {k for k, _label in csr.FEATURED}

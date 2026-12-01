@@ -522,7 +522,14 @@ def featurable(row: Mapping[str, Any]) -> bool:
 # the sim backs one side and the other has the better EV, the sim's side beat the EV side 10-15..11-12 (+0.18 u per
 # pair [+0.06, +0.31], 1,182 pairs) and LOST to it since 11-13 (-0.19 [-0.37, -0.02], 504 pairs; sim side -11.7%, EV
 # side +7.6%). Every row keeps the sim's number ("Sim projects" in Every prop), and Value still needs the sim (v2).
-SECTION_RULES = 8
+# Version 9 (todo 862, user 2026-11-30 "Proceed" to "Should I build v9 now, or wait for the NBA re-check around
+# 12-04?"; findings section 14, the Matchups forward test pre-registered in lanes.md `3c29fb225`): "Matchups" stops
+# featuring as a BET section. Official 11-13..11-29, 413 bets: it did not beat its price (excess -1.69 pts [-7.06,
+# +3.78]) or matched non-members (lift +1.91 [-3.65, +7.46]), and the same-line vs-opponent rate it selects on did not
+# predict outcomes beyond the price (slope +0.25 per 10 pts [-0.97, +1.49], 1,119 rows). Before 11-13 its rows beat
+# matched non-members (+5.02 [+1.26, +8.35], NBA and WNBA). Label, never hide: the same rows stay on the page as a TREND
+# display (`TREND_SECTIONS`: "matchup_spots_trend"), as v7 did for the form sections.
+SECTION_RULES = 9
 # The first day v8 picks the EV side, for the page's note: a load before that day's first game (`build_rules`).
 EV_SIDE_FROM = "2026-11-30"
 SIM_EDGE_MIN = 0.05
@@ -530,7 +537,8 @@ SIM_EDGE_PER_PLAYER = 2
 # The first day each retired section stopped being featured. v6 and v7 assume a load before that day's first game
 # (`build_cheat_sheets.build_rules` keeps a started day's rules); a later load moves the date to the next day.
 RETIRED_SECTIONS = {"hot_form": "2026-11-13", "pvp_skaters": "2026-11-28", "pvp_receivers": "2026-11-28",
-                    "sim_edge": "2026-11-30", "consistency": "2026-11-30", "hot_streaks": "2026-11-30"}
+                    "sim_edge": "2026-11-30", "consistency": "2026-11-30", "hot_streaks": "2026-11-30",
+                    "matchup_spots": "2026-12-01"}
 # The sections rules v5 stops featuring. A v1-v4 sheet keeps them under its own stamp.
 RETIRED_IN_V5 = ("pvp_skaters", "pvp_receivers")
 # The section rules v6 stops featuring. A v2-v5 sheet keeps it under its own stamp.
@@ -538,7 +546,11 @@ RETIRED_IN_V6 = ("sim_edge",)
 # The sections rules v7 stops featuring as picks, and the display-only key each one's rows move to. A v1-v6 sheet keeps
 # them as bet sections under its own stamp.
 RETIRED_IN_V7 = ("consistency", "hot_streaks")
-TREND_SECTIONS = {"consistency": "consistency_trend", "hot_streaks": "hot_streaks_trend"}
+# The section rules v9 stops featuring as a pick; its rows move to `TREND_SECTIONS["matchup_spots"]`. A v1-v8 sheet
+# keeps it as a bet section under its own stamp.
+RETIRED_IN_V9 = ("matchup_spots",)
+TREND_SECTIONS = {"consistency": "consistency_trend", "hot_streaks": "hot_streaks_trend",
+                  "matchup_spots": "matchup_spots_trend"}
 SIM_EDGE_LAUNCH = "2026-11-13"
 
 # The measured record behind "Sim vs the line" before it was published: the main line, the sim's side, edge >= 5%,
@@ -879,6 +891,13 @@ def sections(rows: Iterable[Mapping[str, Any]], *, top: int = 25, rules: int = S
                           and (_form(rows[i], "form10").get("rate") or 0) >= 0.7),
                          key=lambda i: (-(_form(rows[i], "form10").get("rate") or 0),
                                         -(_form(rows[i], "form5").get("rate") or 0)))
+    v9 = rules >= 9
+    # Matchups (user 2026-10-15: "matchup based cheat sheets"): the opponent ranks in the softest fifth at allowing
+    # this stat for an over (toughest fifth for an under), most extreme first.
+    # Rules v2: the same-line record against this opponent admits; the defense's rank is shown, not used to pick.
+    matchups = (sorted((i for i in pool if vs_opponent_strong(rows[i])), key=lambda i: _vs_opponent_order(rows[i]))
+                if v2 else sorted((i for i in pool if matchup_favors_side(rows[i]) or vs_opponent_strong(rows[i])),
+                                  key=lambda i: _matchup_extremity(rows[i])))
     out = {
         "value": sorted((i for i in pool if verdict(i) == "value" and (not v2 or sim_backs(rows[i]))),
                         key=lambda i: -ev(i, "ev_market")),
@@ -907,12 +926,10 @@ def sections(rows: Iterable[Mapping[str, Any]], *, top: int = 25, rules: int = S
                                          key=lambda i: (-_form(rows[i], "form10").get("rate", 0), -_form(rows[i], "form5").get("hits", 0))),
         "consistency": [] if v7 else consistency,
         "consistency_trend": consistency if v7 else [],
-        # Matchups (user 2026-10-15: "matchup based cheat sheets"): the opponent ranks in the softest fifth at allowing
-        # this stat for an over (toughest fifth for an under), most extreme first.
-        # Rules v2: the same-line record against this opponent admits; the defense's rank is shown, not used to pick.
-        "matchup_spots": sorted((i for i in pool if vs_opponent_strong(rows[i])), key=lambda i: _vs_opponent_order(rows[i]))
-        if v2 else sorted((i for i in pool if matchup_favors_side(rows[i]) or vs_opponent_strong(rows[i])),
-                          key=lambda i: _matchup_extremity(rows[i])),
+        # Rules v9: Matchups stops featuring as a pick (RETIRED_IN_V9); its rows move to the display-only trend key,
+        # which no record holds. A v1-v8 sheet keeps it as a bet section under its stamp.
+        "matchup_spots": [] if v9 else matchups,
+        "matchup_spots_trend": matchups if v9 else [],
         # Player vs player (MLB). Batters vs the probable starter: one row per hitter + stat (the better-EV side),
         # biggest sample first. Pitchers vs the opposing roster: ONE row per pitcher -- his strikeout line when he has
         # one -- because the lineup line is the same for every market he is priced in.
