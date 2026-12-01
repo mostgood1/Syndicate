@@ -65454,3 +65454,11 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - A soccer sheet with a game started before then stays v8. That is correct per sheet.
   - Then `matchup_spots` is empty and `matchup_spots_trend` holds the rows, and the page for `?date=2026-12-01` draws the trend display.
 - Claim released after this entry lands.
+
+## 2026-12-01 05:19Z (11:19 PM CST 11-30) -- READING (no deploy): todo #857 clean re-read of the 11-30 evening (lane board-memory-owner)
+- betting change: no
+- READ-ONLY on the fleet: nothing restarted, reloaded, ff'd or edited; no claim; every reader at nice 19, python3 -I. Window Mon 11-30 5-11 PM CST = 23:00Z 11-30 .. 05:00Z 12-01, under the user's FLEET HOLD. Baseline = the 11-29 reading's: the 11-28 pre-load evening, same reader (sha16 of all five scripts MATCHED).
+- Clean: 0 master lines in the window (last restart the 20:48:24Z down/up; the 05:03:13Z reload-web is after it), 66 board queries, largest non-fleet process 1,747 MB. Code is NOT the baseline's: `f57fcd828` with the #877/#881 web env, plus the 1,500 MB limit.
+- Readings (after vs 11-28 base): P1 **0.50/h** (3 memory + 0 max-requests; base 40.7/h) PREDICTED. P2 **+265.1 MB** (n 2; 0 hard) NEITHER. P3 web-workers p50 **2,666** MB, max 2,999 (base 834 / 2,126) NEITHER (p50 over the 2.0-2.5 GB band). P4 accounted p50 11,176, **max 13,100 MB** at 02:23:57Z (roles-only p50 10,340, max 11,638; base 10,037 / 12,585) FALSIFIED on max. P5 `oom_kill` 1 -> 2 (05:16Z 11-30 .. 05:11Z 12-01): the one kill was ~15:12Z 11-30 (9:12 AM CST), a co-tenant research script `pinnacle_edge_deciles.py quotes` at 8,242 MB, not a fleet process; 0 gunicorn SIGKILL; OK, no rollback owed. P6 boot-cold **1.5%** (1 of 66) PREDICTED. P7 0 kills, 0 dumps in the window and on the 11-30 CST day (to 05:03:15Z) PREDICTED. P8 game-chips p50 1,844 ms (0.71x, n 43) PREDICTED. P9 0 pairs PREDICTED.
+- verify: `C:\tmp\ncc_9ef6\p857\reading_1130.json` (rc 0), extract `x_1130\` taken 05:11Z before the log rotation, `vm_11pm1130.txt`; no 5 PM vm_snap on 11-30.
+- Full write-up: `.syndicate/findings_2026-11-29_web_anon_limit_first_evening.md`, section "Clean re-read 11-30 (FLEET HOLD)".

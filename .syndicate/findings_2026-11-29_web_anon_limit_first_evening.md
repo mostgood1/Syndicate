@@ -123,3 +123,80 @@ six is in the ledger yet.
 3. **The user decides** whether P4's max falsifier and P7's day falsifier count against keeping the limit. The table
    gives an automatic rule only for P2 (with P1 <= 4, keep) and for P5 (roll back), and neither fired. Nothing is
    rolled back and nothing is owed on Render.
+
+## Clean re-read 11-30 (FLEET HOLD)
+
+Lane `board-memory-owner` (coordinator session_016tfqQRh2zGHBzLobV7zMX5; read by a Remote Control session on the
+fleet host). READ-ONLY: nothing deployed, restarted, ff'd or edited on the fleet; no claim taken; every reader at
+`nice -n 19`, `python3 -I`. Window: **Mon 11-30 5-11 PM CST = 2026-11-30T23:00Z .. 2026-12-01T05:00Z**, under the
+user's FLEET HOLD. Baseline: the SAME as the 11-29 reading, the 11-28 pre-load evening (23:00Z 11-28 .. 05:00Z 11-29),
+same reader; the 11-29 clean part (01:14-05:00Z) is quoted where it differs.
+
+**Instrument.** Same five scripts, sha16 re-checked, all MATCHED the table above (`p857_evening.py` 4a9fac2246d1b7a5,
+`vm_snap.sh` 29b21835f87ca5da, `oom_now.sh` 2a7dd52db42b692e, `web_anon_curve.py` 57a0647f54754991,
+`coldread_attrib.py` f758c75dc4b0568c). Receipts in `C:\tmp\ncc_9ef6\p857\`:
+- extract FIRST, 05:11Z: `x_1130\` (87,507 web events, 31,205 memory snapshots, extract_rc 0, 15 s). live-odds-worker.log
+  then held 11-29T22:01Z onward (`.1`) and 12-01T01:33Z onward (current), so the whole window was in the extract;
+- `reading_1130.json` (rc 0; `--load-at 2026-11-30T06:00:00` so "since_load" = the 11-30 CST day),
+  `reading_1130_cleanbase.json` (rc 0, baseline = the 01:14-05:00Z clean part);
+- `vm_11pm1130.txt` (05:11:31Z), `oom_1130.sh` (dmesg -T), and the victim readers `oom_who*_1130.*`, `oom_pid*_1130.py`,
+  `cotenant_1130.py`.
+- **No 5 PM `vm_snap` was taken on 11-30.** The P5 start is the 11-29 11 PM snapshot (05:16:20Z 11-30), so the counter
+  window is 23.9 h; the one kill in it is dated and attributed below.
+
+**Code is NOT the baseline's.** The evening ran fleet code `f57fcd828` (loaded by the drained full down/up at 20:48:24Z,
+todo #881) with the #877/#881 web env (`WEB__SYNDICATE_NHL_WEB_DISK_ONLY=on`, plus the 16:32:46Z up's keys) and the
+1,500 MB limit; the 11-28 baseline is pre-load code and env. The evening was also quieter: 66 board queries against
+452.
+
+**Confounds: none.** No master line (`Handling signal`, `Starting gunicorn`) in the window. The last restart was the
+20:48:56Z TERM / 20:49:07Z start (the 20:48:24Z down/up); the next master line is the reload-web HUP at 05:03:13Z,
+after the window. 66 board queries (>= 30). Co-tenant: the largest single non-fleet process in any `ALL_PROCESS_MEMORY`
+sample of the window was 1,747 MB (`reconcile_cheat_sheets.py`, 04:59Z), and `non_fleet_over_2GB=0` at 11 PM.
+
+| # | 11-30 evening (clean, 6 h) | 11-28 baseline (11-29 clean part) | registered | verdict |
+|---|---|---|---|---|
+| P1 | 3 memory + 0 max-requests in 6 h = **0.50/h**; anon at recycle p10/p50/p90 1,455 / 1,485 / 1,521 MB, limit p50 1,446; 0 hard | 244 memory, 40.7/h, 199 hard (50.4/h) | <= 2/h; FALSIFIED > 4 | **PREDICTED** |
+| P2 | 2 workers held the full board >= 60 min; delta median **+265.1 MB** (n 2, max 265.1); 0 hard recycles | 0 held it | <= +150; FALSIFIED > +300 or a slow hard recycle | **NEITHER** (n 2; up from +206.8 on 11-29) |
+| P3 | web workers RSS sum p50 **2,666 MB**, p90 2,748, max **2,999** (1,945 snapshots) | p50 834, max 2,126 (1,019 / 2,126) | p50 2.0-2.5 GB, max <= 3.5; FALSIFIED max > 3.6 | **NEITHER** (p50 above the band; max inside) |
+| P4 | accounted p50 **11,176 MB**, p90 12,003, max **13,100** (02:23:57Z: web 2,615, board child 4,318, refresh 1,593, live-odds 2,482, redis 211, other 1,881); roles-only p50 10,340, max **11,638** | accounted p50 10,037, max 12,585; roles-only 8,840 / 11,385 | p50 <= base + 1.3 GB (11,337 on this reader); max <= 11.5; FALSIFIED > 12.5 | **FALSIFIED on accounted max** (13,100 > 12,500), as on 11-29; roles-only max 11,638 is over 11.5 and under 12.5; accounted p50 within base + 1.3, roles-only p50 over it (10,340 > 10,140) |
+| P5 SAFETY | `oom_kill` 1 -> 2 (05:16Z 11-30 .. 05:11Z 12-01). The one kill is **outside the evening**, at ~15:12Z 11-30 (9:12 AM CST), and its victim is a **co-tenant research script, not a fleet process** (below). 0 gunicorn SIGKILL in the window and on the day. pswpin +4,667,861 pages, pswpout +2,287,900 over the 23.9 h (no threshold) | 0 | 0; any fleet victim = ROLL BACK | **OK (no rollback owed)** |
+| P6 | boot-cold **1.5%** (1 of 66 queries) | 19.2% (87 of 452); 14.4% clean | <= 3%; FALSIFIED > 8% | **PREDICTED** (n small) |
+| P7 | 0 `WORKER TIMEOUT`, 0 stall dumps in the window; **CST day 11-30 (06:00Z .. last line 05:03:15Z): 0 kills, 0 dumps** | 0 / 0 | kills 0, dumps <= pre-load rate; FALSIFIED by a kill of a worker > 20 min old | **PREDICTED** (evening and day) |
+| P8 (secondary) | game-chips p50 **1,844 ms** (n 43), p90 6,382 | 2,581 ms (n 431) | <= 0.9x = 2,323 | **PREDICTED** (0.71x; n 43) |
+| P9 | 0 exit pairs < 30 s | 7 pairs, 3 non-reload | 0; FALSIFIED by any | **PREDICTED** |
+
+**The 11-30 OOM kill (P5).** dmesg holds one `Out of memory: Killed process 18618 (python)`, anon-rss 8,226,060 kB,
+memcg `/wsl-user/distro-951/non-systemd`, at [338475 s] after boot (dmesg -T: 9:19:28 AM CST). 18618 is a global pid, so
+it does not match the distro's pids. Matched by size and time instead: `ALL_PROCESS_MEMORY` shows
+`scripts/pinnacle_edge_deciles.py quotes --ledger /mnt/c/tmp/lcs/ledger_20261130.json` (distro pid 4091424) growing
+444 MB (15:07:30Z) -> 6,545 (15:10:27Z) -> **8,242 MB (15:11:30Z)** and gone by 15:12:30Z, when accounted RSS fell from
+14,122 to 5,753 MB. No fleet role restarted then: board child, refresh-worker, live-odds-worker and web are in every
+sample on both sides, and a fresh `pinnacle_edge_deciles.py` run (new pid) appears at 15:19:30Z. The ~7 min between
+the sample gap and dmesg's clock is the known WSL dmesg drift. So the victim is a co-tenant research job, the same
+class as the 11-20 pytest. It is not this change's failure, and it is the co-tenant-memory-cap lead in the 11-20 file
+again.
+
+**Day counts for 11-30 CST** (06:00Z 11-30 .. 05:03:15Z 12-01): 0 `WORKER TIMEOUT`, 0 loop-stall dumps, 0
+`was sent SIGKILL`. Master lines on the day: the 16:33:19Z TERM / 16:33:32Z start (fleet-ops' 16:32:46Z drained down/up),
+the 20:48:56Z TERM / 20:49:07Z start (#881's down/up), and the 05:03:13Z HUP (v9). For comparison, the 3 days
+11-27..11-30 06:00Z held 6 kills and 3 dumps, all on 11-29.
+
+### Verdict line
+
+`#857 clean re-read 11-30: P1 PREDICTED (0.50/h), P2 NEITHER (+265.1 MB, n 2), P3 NEITHER (p50 2,666 MB above the 2.0-2.5 band, max 2,999), P4 FALSIFIED on accounted max (13,100 MB; roles-only max 11,638), P5 SAFETY OK (1 OOM kill on the day, ~9:12 AM CST, a co-tenant research script, not fleet), P6 PREDICTED (1.5% of 66), P7 PREDICTED (0 kills / 0 dumps, window and day), P8 PREDICTED (0.71x, n 43), P9 PREDICTED; NOT confounded; code f57fcd828 + #877/#881 web env, not the baseline's`
+
+### What it means, plainly
+
+- **Recycles and cold reads held up on a clean evening.** Web workers recycled 3 times for memory in 6 hours, against
+  41 an hour before the limit. New-worker first reads stayed at 1.5% of board queries.
+- **No web kills on 11-30.** The 11-29 afternoon's six kills did not repeat, in the evening or across the CST day, so
+  P7's day falsifier from 11-29 has no second instance. Its cause is still lane `web-silent-worker-kills`' to name.
+- **Web memory is drifting up.** Workers that hold the board grew 265 MB over an hour (207 on 11-29), close to the 300
+  MB ratchet line, and the web-workers sum sat at 2.67 GB, above the predicted 2.0-2.5. Both rest on n = 2 workers and a
+  changed code base, so this is a watch item, not a verdict.
+- **The fleet peak is over 12.5 GB again (13.1 GB)**, with the board child at 4.3 GB and web at 2.6 GB at that moment.
+  The pre-load baseline already peaked at 12.6 GB on this reader. So P4's max falsifier is now two for two. Whether it
+  counts against keeping the limit is the user's call; the table's automatic rules (P2 with P1 <= 4: keep; P5: roll
+  back) did not fire.
+- **Safety:** the only OOM kill of the day was a research script, at 9:12 AM CST. No rollback is owed.
