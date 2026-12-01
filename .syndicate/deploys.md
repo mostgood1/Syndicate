@@ -65403,3 +65403,10 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
   - `/nhl/cards?date=2026-11-30` in the browser pane after its JS: 6 puck drops, all 11/30 (12:00 PM, 6:00 x2, 6:30 x2, 8:30 PM CST). One "FUT" badge, on MTL @ UTA, which `/v1/score` has FUT.
   - `/api/board/layer1?sport=nhl&date=2026-11-30` (generated 00:24:45Z): final 1, live 2, pregame 3, the same as `/v1/score` (OFF 1, LIVE 2, PRE 2, FUT 1). There is no stored pre-load board read; the switch is web only, and the board is built on refresh-worker.
 - Closed: lanes `nhl-web-api-offload` and `nhl-cards-game-state` (GOAL MET); todo `#881` and `#877` moved to `todo_closed.md`. Follow-ups are queued in `nhl-owner` (7).
+
+## 2026-12-01 01:46Z (7:46 PM CST 11-30) -- READING (no deploy): the owed busy-slate reading of NBA re-sim workers=2 (`2026-11-30 00:54:07Z`, BC-080) and the NFL display-only projection (loaded in `2026-11-30 16:32:46Z`), lane `live-state-freshness-guard` -- **MET**
+- betting change: no (read-only, inside the 5-11 PM CST fleet hold; nothing touched).
+- **NBA** (`C:	mp
+bapool\peak.sh`): 6 games live, 6 of 6 re-simmed every tick, 0 carried, 0 refusals; `NBA_LIVE_RESIM_TICK` elapsed 14.6-22.8 s over 01:34-01:45Z (11-29 with 7 live: 236-244 s). Lane states 44-52 s old (11-29: 382-572 s). `NBA_LIVE_RESIM_POOL_DISABLED` 0. Worker children 85-88 MB.
+- **Memory:** host MemAvailable 3,084 MB (fleet-ops threshold ~2,300 MB: OK); live-odds-worker tree 3,272 MB over 8 procs; soccer `low_headroom` skips since 22Z: 0 (#873 reserve loaded).
+- **NFL display** (MNF CAR @ TB, Q1 0:35): lane `pregame`, refusal `uninformative_probability`, `displayProjection` total 33.73 / homeMargin -3.32 / 120 sims; chip `intervals.display_only=uninformative_probability`, final CAR 18.5 TB 15.2, win prob null; `/api/board/live-rail` 32 NFL rows, 0 with a live probability, so no MODEL != LINE possible. Served page (built-in browser): "PROJ ... Proj final CAR -3.3 - O/U 33.7", rail Total OURS 33.7 vs BOOK 37.5. Spread OURS shows "-" (the rail's spread OURS needs a margin block the final-only display does not carry; display gap, follow-up).
