@@ -176,3 +176,4 @@ The user, 11-27, answering "Should I diagnose why pregame live orders run 6-19 a
   - The two weeks are different slates, so the before/after ROI is not a causal estimate of the floor's effect.
   - Floor-on lines were 0 on every day's line above.
   - Re-enabling the floor would be a betting change and needs the user's yes. Reader: `C:/tmp/pfmon/owner/evfloor_7d.py`.
+- **USER DECISION 2026-12-01 ~9:58 AM CST: KEEP THE FLOOR OFF.** In session 69d80317, the user first wrote "we should turn the floor on given the success". I answered that the success came with the floor OFF: its own orders returned -13.3% [-23.7, -2.9] in the week before the load, and the +7.9% since is without it. To "Keep the EV floor off, or queue turning it back on for 12-08?" the user answered "Keep it off". Nothing is queued, and no window carries a floor change. Re-enabling it stays a betting change for a later window, on a new yes.
