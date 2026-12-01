@@ -57,5 +57,23 @@ const held = api.liveRailSummary([row({ live_stale_hold: 'lane_older_than_ceilin
 check('the game card flags without a hold', unheld.hasFreshEdge, true);
 check('the game card does not flag with one', held.hasFreshEdge, false);
 
+// NFL display-only margin (user 2026-12-01 "do the follow up"): a chip block marked display_only fills the spread
+// OURS from its projected margin even though no row carries a live probability; it still never flags.
+const nflChip = { sport: 'nfl', state: 'live', away: { abbr: 'CAR', key: 'carolina panthers' },
+  home: { abbr: 'TB', key: 'tampa bay buccaneers' },
+  intervals: { source: 'live_resim', display_only: 'uninformative_probability', periods: [],
+    final: { away: 18.5, home: 15.2, total: 33.7, home_margin: -3.3, home_win_prob: null } } };
+const nflRow = (extra = {}) => ({ kind: 'game', market_state: 'live', is_live: true, segment: 'full', market: 'spreads',
+  side: 'home', team: 'Tampa Bay Buccaneers', home_key: 'tampa bay buccaneers', away_key: 'carolina panthers',
+  home_team: 'Tampa Bay Buccaneers', away_team: 'Carolina Panthers', line: -1.5, odds: -110, book_age_seconds: 40,
+  quote: { fair_probability: 0.5 }, price_grid_generated_at: at(20), ...extra });
+const nflSum = api.liveRailSummary([nflRow()], nflChip, response, NOW);
+const sprd = nflSum.markets.find((m) => m.key === 'spreads');
+check('display-only NFL spread OURS shows the projected margin (TB +3.3)', sprd ? String(sprd.ours) : null, 'TB +3.3');
+check('display-only NFL never flags', nflSum.hasFreshEdge, false);
+const plainChip = { ...nflChip, intervals: { ...nflChip.intervals, display_only: undefined } };
+const plainSprd = api.liveRailSummary([nflRow()], plainChip, response, NOW).markets.find((m) => m.key === 'spreads');
+check('without display_only and no live probability, spread OURS stays blank', plainSprd ? plainSprd.ours : null, null);
+
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);

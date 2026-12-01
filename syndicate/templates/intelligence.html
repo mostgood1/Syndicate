@@ -3646,11 +3646,17 @@
           // A spread row with no live number is blank BY DECISION upstream (NFL
           // spreads: lane margins graded FAIL; NHL puck lines: no margin
           // distribution), so the rail does not supply one from elsewhere.
+          // EXCEPT a display-only block (lane live-state-freshness-guard; user 2026-12-01 "do the follow up"): the
+          // producer withheld its price (NFL `uninformative_probability`) but published the projected final, which the
+          // card's PROJ box already shows; OURS shows the same margin, labelled display only. No row carries a live
+          // probability for it, so it can never flag.
           const shown = marketRows.some((row) => liveRailNum(row.live_model_probability) !== null);
+          const displayOnly = Boolean(iv && iv.display_only);
           const margin = liveRailNum(final.home_margin);
           const chipSide = liveRailChipSide(main, chip);
-          if (shown && margin !== null && chipSide) {
+          if ((shown || displayOnly) && margin !== null && chipSide) {
             ours = `${team} ${liveRailSigned(chipSide === "home" ? -margin : margin, 1)}`;
+            if (!shown) oursTip = "Display only: the live re-sim's projected margin. It is not priced (its win probability is in the band the model has not been shown to beat the market in).";
           } else if (liveRailNum(main.live_model_probability) !== null) {
             ours = `${Math.round(liveRailNum(main.live_model_probability) * 100)}% cover`;
           }
