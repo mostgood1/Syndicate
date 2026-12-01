@@ -457,7 +457,7 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   the 12-07 ask task and the load task, and give it a letter." (3:49 PM CST, thread of lane `basketball-owner`). It adds
   R; it is NOT a load yes.
 - LOAD yes OWED: a 12-07 LOAD YES under `#### R`, as for A-L. R has no gating record, but it should load after the
-  12-07 grades (#821 11 AM, #818 1 PM CST), which any 12-08 run is.
+  12-07 grades (#821 9 AM, #818 1 PM CST), which any 12-08 run is.
 - Change: create `~/syndicate-prod/data/nba_source/data/processed/nba_engine_config.json` =
   `{"enabled": true, "league_params": {"exact_target_calibration": true}}`. NO env line, no restart needed: the reader
   `_nba_engine_config_local` (`basketball_props_smart_sim.py`, commit `9beb1677c`, on the fleet since 10-15) re-reads it
