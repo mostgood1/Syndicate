@@ -65562,3 +65562,29 @@ grader run of 2026-11-30 (play_cards.log): 124 lines; NFL dates graded:
 NFL864_DAY_VERDICT day=2026-11-30 verdict=MET reasons=none
 ```
 - verify: this entry's `NFL864_DAY_VERDICT` line.
+
+## 2026-12-01 15:34:18Z (9:34 AM CST) -- READING (no deploy): NFL week 12 final archive after MNF 11-30 -- NOT_MET (lane `nfl-request-path-espn`, todo #864; owed item (3) of `2026-11-27 18:46:53Z`; scheduled task `nfl864-w12-archive-1201`; read-only)
+- betting change: no (a reading; nothing loaded)
+- **NOT_MET:** week 12 archive written 2026-12-01T04:16:57Z, games 16, final 16, scored 16; player boxes 16 of 16; week-12 game-chips, finals with a score / finals of chips: 11-26 6/6 of 16, 11-27 6/6 of 16, 11-29 16/16 of 16, 11-30 16/16 of 16; 12-01 grader hour: web lines=763 week 12 from archive=0 from record=0 unknown=0 player boxes absent=0 nfl_espn=0; day readings: 11-28 MET (0 + 0 lines), `249ea4236`; 11-29 MET (0 + 0 lines), `11277cd11`; 11-30 MET (0 + 0 lines), `0d4051d34`.
+- NOT MET (archived_line_absent,probe_2026-11-26,probe_2026-11-27). `archive_absent` means no worker fetch saw all of week 12 final, so the week's past dates are served from the worker record at whatever state it last had. Writing it is the user's call (`scripts/backfill_nfl_final_archives.py --season 2026 --seasontype 2 --weeks 12` on the fleet: a production data write, fetched outside any request). Nothing was changed. The lane stays OPEN: not every owed reading is MET.
+- Reader `C:\tmp\nfl864\check_w12.py` (WSL python3, nice 19). Its output, whole:
+
+```
+NFL864 week-12 archive check; read at 2026-12-01T15:32:11Z = 2026-12-01 09:32 AM CST
+fleet HEAD=a4df9f09e carries a99dc4492: yes
+worker logs scanned=44: 'NFL_GAME_STATE_ARCHIVED season=2026 seasontype=2 week=12' lines=0; worker WRITE_FAILED since the load=0
+worker record week 12: games=16 finals=16 age_s=12832
+disk archive game_state_s2026_t2_w12.json: PRESENT, written 2026-12-01T04:16:57Z (11-30 10:16 PM CST); games=16 final=16 scored=16
+player box archives for the week's finals: 16 of 16
+grader hour 12-01 8:00-9:00 AM CST (2026-12-01T14:00:00Z..2026-12-01T15:00:00Z): web lines=763 week 12 from archive=0 from record=0 unknown=0 player boxes absent=0 nfl_espn=0
+PROBE 2026-11-26: http=200 4.3s nfl_chips=16 final=6 final_with_score=6 nfl_espn_lines=0 served: archive=0 worker=0 unknown=0 player_boxes_absent=0
+PROBE 2026-11-27: http=200 0.2s nfl_chips=16 final=6 final_with_score=6 nfl_espn_lines=0 served: archive=0 worker=0 unknown=0 player_boxes_absent=0
+PROBE 2026-11-29: http=200 0.4s nfl_chips=16 final=16 final_with_score=16 nfl_espn_lines=0 served: archive=0 worker=0 unknown=0 player_boxes_absent=0
+PROBE 2026-11-30: http=200 0.6s nfl_chips=16 final=16 final_with_score=16 nfl_espn_lines=0 served: archive=0 worker=0 unknown=0 player_boxes_absent=0
+grader run of 2026-12-01 (play_cards.log): 135 lines; NFL dates graded:
+  RECORDS 28207 from 2026-10-18..2026-10-18 sports=['nfl'] source=recorder | REASONS {"graded": 27230, "extra_dnp_void": 755, "extra_non_player_prop_unsupported": 130, "push": 92}
+  RECORDS 6466 from 2026-11-05..2026-11-05 sports=['nfl'] source=recorder | REASONS {"graded": 5909, "extra_dnp_void": 467, "extra_non_player_prop_unsupported": 80, "push": 10}
+  RECORDS 27398 from 2026-11-30..2026-11-30 sports=['nfl', 'nhl', 'soccer'] source=recorder | REASONS {"not_yet": 18232, "graded": 7488, "extra_dnp_void": 599, "extra_cards_not_gradeable": 500, "extra_player_not_in_box": 237, "push": 30, "extra_non_player_prop_unsupported": 10, "extra_asian_quarter_line_split": 4
+NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26,probe_2026-11-27
+```
+- verify: this entry's `NFL864_W12_VERDICT` line.
