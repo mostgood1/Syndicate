@@ -479,6 +479,52 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - Revert: `kit_nba_exact.sh restore` (deletes the file; effective from the next game sim). No down/up needed.
 - Register: a betting change; `--loaded-at` is the file write instant (`written at=` in the apply output).
 
+### S — the live stake step-up, step 1: 2x (a BETTING change)
+- **Added 2026-11-30 ~6:50 PM CST, after install.** The load order is now A..S (I dropped). Both batch prompts and both
+  12-07 ask prompts were edited, and the recorder accepts S; their new hashes are in lane `window-1208-batch`.
+- Add yes: the user wrote "add 2x step up" (2026-11-30 6:34 PM CST, project thread, message
+  cmsg_01JycxHQqWUEqfm81EsgUmRT7zYjQXant1pAe8ATV9sgx5); session 58f466f9 made the edit. Before that, to the plan's three
+  questions, the user answered "move forward with your recomendations - if I need more capital on Kalshi for 2X let me
+  know (or if the capital is the issue for bet sizing tell me and Ill add funds)" (11-29 5:27 PM CST). That is the
+  plan's D1: step 1 may load in the 12-08 window, OVERRIDING the 11-16 scale-up gate ("no stake increase until 1-4
+  pass"; NOT MET 11-29, 50 of 800 events). It adds S; it is NOT a load yes.
+- LOAD yes OWED: a 12-07 LOAD YES under `#### S`, as for A-L. S has no gating record.
+- Lines (two; absent = 1x = today):
+  - APPEND `REFRESH_WORKER__SYNDICATE_LIVE_STAKE_MULTIPLIER=2`. `commit_live_venue_plan` (refresh-worker) multiplies
+    each live model-edge stake after compounding, one-contract floors included, never past the order's funding cash.
+    Code `68037672f` on main and in the fleet checkout; `HARD_CEILING = 2.0`, any other value is off and stamped
+    `invalid`. It changes no row's selection.
+  - PROMOTE `LIVE_ODDS_WORKER__SYNDICATE_INPLAY_ENTRY_ORDER_DOLLARS` 3 -> 5, in place (1.67x; $5 is the code ceiling
+    `ORDER_DOLLARS_CEILING` in `inplay_entries_live.py`).
+  - NOT the plan's third line (event cap $30): live-odds-worker already reads `SYNDICATE_LIVE_EVENT_MAX_DOLLARS=50`
+    (read 2026-11-30 ~6:40 PM CST), above a 2x game, so a $30 line would lower it.
+- Plan: `.syndicate/plan_2026-11-29_live_stake_step_up.md` (PR #129, merged); lane `live-stake-step-up` (area execution).
+- Kit: `C:\tmp\w1208_stakestep\kit_env_stakestep.sh` (sha16 `956b2e00504834e6`): `check`, `apply`, `restore <backup>`.
+  `apply` decides both lines first: `CONFLICT` (rc 5) writes nothing and takes no backup when a multiplier line already
+  exists in any form, or the in-play key is not exactly one `LIVE_ODDS_WORKER__...=3` line.
+  - Self-test PASS 2026-11-30 ~6:45 PM CST (`selftest_kit.sh`, output `selftest_1130.out`): promote + append, the
+    promoted line stays on its own line, event cap 50 and day dollars 100 untouched, mode 600 kept, second apply
+    idempotent, restore byte for byte, four CONFLICT cases (rc 5, nothing written, no backup), the real env untouched.
+  - `check` on the real file 6:45 PM CST: `lines_any_multiplier_key=0`, `lines_inplay_order_3=1`; roles:
+    live-odds-worker `SYNDICATE_INPLAY_ENTRY_ORDER_DOLLARS=3 SYNDICATE_LIVE_EVENT_MAX_DOLLARS=50`, the multiplier
+    ABSENT everywhere.
+  - The whole-batch rehearsal A..S PASSED 2026-11-30 ~6:48 PM CST (`C:\tmp\w1208_batch\batch_dummy_rehearsal_a_to_s.sh`
+    sha16 `0335d96ac0937775`, output `rehearsal_a_to_s_1130.out`): 17 applies (no I; R writes no env line) on one dummy
+    file that carries the real in-play and event-cap lines, no key twice, S exactly its two lines, the earliest backup
+    restored it byte for byte, and the real env stayed untouched (sha16 `4472a7b75ca26ca1`).
+- Tests: `tests/test_live_stake_multiplier.py`.
+- Load check: the env reading, then `/home/amyn/.venvs/syndicate/bin/python /mnt/c/tmp/w1208_stakestep/stakestep_after_up.py
+  <up UTC>` (sha16 `d25c868438755a76`; read-only): `S_LOADED_MET` (a Kalshi live plan written after the up carries
+  `stake_multiplier.on=true`, multiplier 2.0), `S_NOT_REACHED` (no Kalshi live plan with positions since the up: OWED),
+  `S_NOT_LOADED` or `S_DEFECT` (a DEFECT after a good apply). Its dry run 2026-11-30 ~6:40 PM CST read `S_NOT_LOADED`,
+  the expected baseline.
+- Owed (lane `live-stake-step-up`): `S_LOADED_MET` on the first live slate; the first live Kalshi order's stake about
+  twice its compounded figure; then the plan's section 4 step-back triggers (Kalshi capital 20% below its load reading:
+  back one step; 30%: back to 1x).
+- Revert (a risk reduction, allowed outside a window): remove the multiplier line and set the in-play line back to
+  `=3`, then a drained down/up.
+- Register: a betting change; `--loaded-at` is the later of the two workers' starts.
+
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
 
 - **One count restart.** Every betting item restarts the scale-up gate's count once, together.
@@ -529,6 +575,11 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - **Q vs J/L.** New WNCAAB live entries confound J's P5 and L's P1/P5, as O does.
 - **Q vs O widened to `wncaab`.** Both add WNCAAB live rows. O's are previous-date builds after 06:00Z; Q's are lanes
   with `marginAnchor.source=inplay_first3+pregame_sim`. Separable.
+- **S vs every live P&L reading.** S changes stake SIZE, not which rows bet. Readers that count rows, cancels, exits or
+  lanes (C, E, F, J P1-P4, L's `hold_value` rows, N, O, P, Q) stay separable. Any dollar P&L, ROI-in-dollars or drawdown
+  reading after the window is at the new size, so compare per-bet returns, not dollar totals, across the load. J's P5
+  and L's P1/P5 are dollar-weighted where they sum stakes.
+- **S vs the scale-up gate.** S rides the batch's one count restart (plan D2); it adds no restart of its own.
 - **Q vs live-odds-worker capacity.** Each newly anchored game is one more re-sim job a tick on its two college sim
   workers (about 1-2 games a day; not measured). The same role carries P's longer NHL ticks.
 
@@ -564,3 +615,4 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### P
 #### Q
 #### R
+#### S
