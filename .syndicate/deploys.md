@@ -65471,3 +65471,22 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - Limit: no judged tick before 01:34Z. Monday's European afternoon never pushed the tree over its budget, so the European-kickoff stacking behind 11-29's freeze has not yet run under the reserve.
 - verify: `C:\tmp\railmon\r873_1130.txt` (the kit's output), `C:\tmp\railmon\r873_dist.sh` (the distribution); `.syndicate/findings_2026-11-30_layer2_rail_monitor.md` DAILY SUMMARY.
 - Closed: todo #873 moved to `todo_closed.md` (GOAL MET). The 12-01 3:30 AM task `w873-soccer-reserve-load-1201` (and its 4:15 AM backup) stands down at its STEP 0, because the #873 env line is present: no claim, no env edit, no restart.
+
+## 2026-12-01 13:50:16Z (7:50 AM CST) -- VERIFY (no deploy): cheat-sheet section rules v9 re-stamped the 12-01 sheets (lane `cheat-sheet-optimization`, todo #862; the OWED line of the 2026-12-01 05:03:13Z entry) -- **MET**
+- betting change: **no** (a reading).
+- The 7:30 AM CST own-day build (13:32-13:37Z) stamped all four 12-01 sheets `section_rules` **9** (`watch_v9_0730.sh`, read 13:50:16Z; fleet `a4df9f09e`):
+
+  | sheet | rules | matchup_spots | matchup_spots_trend | first game |
+  |---|---|---|---|---|
+  | nba (first 12-01 sheet; none at 8 PM) | 9 | 0 | 25 | 00:10Z 12-02 |
+  | nhl (was 8) | 9 | 0 | 11 | 00:10Z 12-02 |
+  | soccer (was 8) | 9 | 0 | 0 | 20:00Z |
+  | ncaab (was 8; 0 rows) | 9 | 0 | 0 | 16:00Z |
+
+- **Page `?date=2026-12-01`:** `section_rules` 8 -> 0 sheets, 9 -> 4.
+  - healthz 200. 0 Tracebacks in the build log (last 400) and the web log (last 300).
+- **In the in-app browser (`&sport=nba`, ~13:52Z):**
+  - `sec-matchup_spots_trend` is titled "Matchups: his record against this opponent, a trend, not a pick". It has 25 rows, the v9 note ("from Dec 1 these rows no longer count in the record") and the section's record.
+  - There is no Matchups bet section. 0 console errors.
+- 12-01 is the first v9 day. The record counts no Matchups bet from it on.
+- Still owed: the NBA Matchups re-read at about 60 forward NBA games (~12-04), a reading only.
