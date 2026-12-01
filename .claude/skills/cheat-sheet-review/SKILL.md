@@ -16,7 +16,7 @@ skill run based on section trends".
 | ~8:05 AM | Claude scheduled task `cheat-sheet-review` | nothing: it READS the mirror (`latest.md`, and since 2026-11-28, user "Yes, add it", `scorecard.md`) with the Read tool and sends one notification, at most 5 lines: the review's health, sections and flags, then one scorecard line (record check, the current rules version's All featured picks, its cells beyond noise) |
 
 The task needs no shell command, so it never stops on a permission prompt. Log: `~/syndicate-prod/logs/cheat_sheets_reconcile.log`
-(each run starts with `RECONCILE_RUN start`; the review reads only the last run; the scorecard writes one line, `SCORECARD days=.. sheets=.. bets=.. record_check=<equal>/<checked>[ MISMATCH n]`).
+(each run starts with `RECONCILE_RUN start`; the review reads only the last run; the scorecard writes one line, `SCORECARD days=.. sheets=.. bets=.. record_check=<equal>/<checked>[ MISMATCH n] closes=<with a close>/<bets>`).
 
 Read it by hand:
 
@@ -29,6 +29,15 @@ The SCORECARD (`scripts/cheat_sheet_scorecard.py`) is the deeper read: every fea
 section-rules version, ROI and the excess over the shown fair with 95% intervals by GAME, and a verdict only when that
 interval excludes 0. It grades each rules change forward on the sheets the new rules built, and checks itself against
 `record.json` day by day (exit 3 on a difference). `--replay N` adds an in-sample replay of a rules version.
+
+**Against the close** (since 2026-12-01, user "Yes, build it"; pre-registered in lanes.md `6f0136979`): every bet is
+joined by card id to the close the reconcile measured for it (`<date>.postmortem.jsonl`), and each cell carries EV
+shown, the fair's move, **EV at the close** and hits vs the close, with 95% intervals by game. "Beats / trails the close"
+means the EV-at-close interval excludes 0. The pre-registered decision cells are each section pooled over all sports
+since 11-13: a section still featured that trails the close beyond noise is proposed for a trend display; one that
+beats it is kept and watched, never sized up. "Hits vs the close" is the instrument check: near 0 when the close is
+calibrated for a section's bets. Known gap: "Game lines: value" bets carry no close (the ledger never writes game-line
+records, because sheets store no `lines_value` section).
 
 ## What it checks
 

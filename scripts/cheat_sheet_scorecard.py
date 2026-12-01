@@ -21,6 +21,18 @@ sport-day whose tally differs from the record's is printed and the script exits 
                  change, and the page says so rather than leaving the row out.
     --replay N   the same comparison on every sheet in scope, rules N against the sheet's stamp: an IN-SAMPLE replay
                  for designing a rule, never evidence for one.
+    AGAINST THE CLOSE (user 2026-12-01 "Yes, build it" to "Build closing-line grading for every featured bet next?";
+                 pre-registered in lanes.md `6f0136979`). Results stay noise for weeks; the closing price says sooner
+                 whether a section picks prices the market moves toward. Each bet is joined by card id to the close the
+                 reconcile already measured for it (`<day>.postmortem.jsonl`, `grade_play_cards.closing_fair`: the median
+                 per-book no-vig fair from each book's last pre-kickoff quotes on every side of the exact line), and
+                 carries three numbers, each an average with a 95% interval over games:
+                   EV shown       100 x (the fair the sheet showed x decimal(the counted price) - 1)
+                   fair's move    100 x (the closing fair - the fair the sheet showed), in points
+                   EV at the close 100 x (the closing fair x decimal(the counted price) - 1) = EV shown + move x decimal
+                 A cell beats / trails the close when its EV-at-close interval excludes 0 (30+ bets with a close on 5+
+                 games); a cell whose bets carry a close under 80% of the time says so. The pre-registered decision cells
+                 are each section pooled over all sports since 2026-11-13 (rules v3 on).
 
 Why intervals by game: props of one game move together (a blowout sinks every over in it), so bets are not independent
 draws and a per-bet interval is too narrow (`review_cheat_sheets._boot_ci`, the same resampler). So the VERDICT comes
@@ -29,8 +41,8 @@ bets on 5+ games, and is beyond noise only when its ROI interval excludes 0. Mea
 per-bet z called NFL Sim vs the line v4 "losing beyond noise" on 45 bets from 4 games, and NFL Hot streaks v3 "within
 noise" while its game interval was [-32.0, -0.6].
 
-Read-only: it reads `<data root>/cheatsheets/<sport>/<day>.json|.reconciled.json|.posted.json` one day at a time and
-`record.json`; it writes only `--out` / `--json`. A person reads it and decides; nothing here changes a sheet.
+Read-only: it reads `<data root>/cheatsheets/<sport>/<day>.json|.reconciled.json|.posted.json|.postmortem.jsonl` one
+day at a time and `record.json`; it writes only `--out` / `--json`. A person reads it and decides; nothing here changes a sheet.
 
     python scripts/cheat_sheet_scorecard.py --data-root ~/syndicate-prod/data
     python scripts/cheat_sheet_scorecard.py --data-root ~/syndicate-prod/data --since 2026-11-13 --sport nba,nfl
@@ -63,18 +75,23 @@ LABELS = {**dict(csr.FEATURED), ALL: "All featured picks"}
 MIN_GAMES = 5            # fewer games than this and an interval over games means nothing
 MIN_SPORT_BETS = 15      # a sport x section x rules cell below this is left out of the sport table (it stays in --json)
 UNITS_TOLERANCE = 0.015  # the record rounds each day's units to cents before summing
+POSTMORTEM_SUFFIX = ".postmortem.jsonl"   # the reconcile's engine ledger: one record per graded featured bet, its close
+CLOSE_POOLED_FROM = "2026-11-13"          # the pre-registered decision cells: each section since rules v3, all sports
+MIN_CLOSE_COVERAGE = 80.0                 # % of a cell's bets carrying a close, below which the cell says so
 
 
 # ---------------------------------------------------------------------------------------------------------- the bets
 
 def _bet(section: str, key: str, sport: str, day: str, rules: int, item: Mapping[str, Any], price: Any,
-         result: Mapping[str, Any] | None, *, p_market: Any, ev: Any, one_sided: bool) -> dict[str, Any] | None:
-    """One graded bet, or None when the record would not count it (no result, a push, a void)."""
+         result: Mapping[str, Any] | None, *, p_market: Any, ev: Any, one_sided: bool, card: Any = None) -> dict[str, Any] | None:
+    """One graded bet, or None when the record would not count it (no result, a push, a void). `card` is the id the
+    reconcile's engine ledger keys the bet's close by (`play_card_results.sheet_postmortem`)."""
     if not result or result.get("y") not in (0, 1):
         return None
     won = result.get("y") == 1
     event = item.get("event_id")
     return {"section": section, "key": key, "sport": sport, "date": day, "rules": rules,
+            "card": None if card in (None, "") else str(card),
             "event_id": str(event) if event not in (None, "") else f"{sport}:{day}:{key}",
             "price": price, "p_market": p_market if isinstance(p_market, (int, float)) else None, "ev": ev,
             "one_sided": one_sided, "y": 1.0 if won else 0.0,
@@ -119,7 +136,7 @@ def day_bets(sheet: Mapping[str, Any], reconciled: Mapping[str, Any], posted: Ma
                 rk = cs.pick_result_key(pk)
                 b = _bet(key, rk, sport, day, use, pk, pk.get("price"),
                          cs.result_for(pk.get("price"), pick_results.get(rk)),
-                         p_market=pk.get("p_market"), ev=pk.get("ev_pct"), one_sided=False)
+                         p_market=pk.get("p_market"), ev=pk.get("ev_pct"), one_sided=False, card=pk.get("pick_id"))
                 featured[rk] = b
                 if b:
                     out.append(b)
@@ -130,7 +147,8 @@ def day_bets(sheet: Mapping[str, Any], reconciled: Mapping[str, Any], posted: Ma
                 p = price(g, first_line.get(line_ids[i]))
                 b = _bet(key, cs.pick_result_key(g), sport, day, use, g, p,
                          cs.result_for(p, line_results.get(cs.line_result_key(g))),
-                         p_market=check.get("p_market"), ev=check.get("ev_market"), one_sided=False)
+                         p_market=check.get("p_market"), ev=check.get("ev_market"), one_sided=False,
+                         card=f"line:{cs.line_result_key(g)}")
                 featured[cs.pick_result_key(g)] = b
                 if b:
                     out.append(b)
@@ -142,7 +160,7 @@ def day_bets(sheet: Mapping[str, Any], reconciled: Mapping[str, Any], posted: Ma
                 b = _bet(key, cs.pick_result_key(r), sport, day, use, r, p,
                          cs.result_for(p, props.get(cs.prop_result_key(r))),
                          p_market=check.get("p_market"), ev=check.get("ev_market"),
-                         one_sided=check.get("verdict") == "one_sided_fair")
+                         one_sided=check.get("verdict") == "one_sided_fair", card=row_ids[i])
                 featured[cs.pick_result_key(r)] = b
                 if b:
                     out.append(b)
@@ -166,6 +184,62 @@ def iter_days(sheets_dir: Path, *, since: str | None = None, until: str | None =
         except (OSError, ValueError):
             continue
         yield sheet, reconciled, cs.load_posted(sheets_dir, sport, day), rec_path
+
+
+# ------------------------------------------------------------------------------------------------------- the close
+
+def _decimal(american: Any) -> float | None:
+    """American odds -> decimal (`grade_play_cards.decimal`); None for anything that is not an American price."""
+    try:
+        a = float(american)
+    except (TypeError, ValueError):
+        return None
+    if a != a or abs(a) < 100:
+        return None
+    return 1 + (a / 100 if a > 0 else 100 / -a)
+
+
+def close_fair(record: Mapping[str, Any]) -> float | None:
+    """The closing no-vig fair of one ledger record's side. The ledger stores our EV at the close at the price it graded
+    (`ev_close_pct` = 100 x (p_close x decimal(price) - 1), 2 dp), so the fair comes back to within 0.0001."""
+    ev, d = record.get("ev_close_pct"), _decimal(record.get("price"))
+    if not isinstance(ev, (int, float)) or isinstance(ev, bool) or d is None:
+        return None
+    p = (1 + float(ev) / 100) / d
+    return p if 0 < p < 1 else None
+
+
+def load_closes(rec_path: Path) -> dict[str, float]:
+    """card id -> the closing fair of that bet's side, from the day's engine ledger beside its reconciled file (the
+    reconcile writes it each run: `reconcile_cheat_sheets.write_postmortem`). {} when there is none."""
+    day = rec_path.name[: -len(".reconciled.json")]
+    out: dict[str, float] = {}
+    try:
+        lines = rec_path.with_name(f"{day}{POSTMORTEM_SUFFIX}").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        p = close_fair(r) if isinstance(r, dict) else None
+        if p is not None and r.get("card_id") not in (None, ""):
+            out[str(r["card_id"])] = p
+    return out
+
+
+def with_close(bet: Mapping[str, Any], closes: Mapping[str, float]) -> dict[str, Any]:
+    """The bet with its close: the closing fair, the fair's move from the one shown (points), and our EV shown and at
+    the close at the price the record counts (%). All None without a close; the move and EV shown also without a shown
+    fair."""
+    p, d, shown = closes.get(bet.get("card") or ""), _decimal(bet.get("price")), bet.get("p_market")
+    if p is None or d is None:
+        return dict(bet, p_close=None, ev_close=None, move_pts=None, ev_shown=None)
+    has_shown = isinstance(shown, (int, float)) and not isinstance(shown, bool)
+    return dict(bet, p_close=p, ev_close=100 * (p * d - 1),
+                move_pts=100 * (p - float(shown)) if has_shown else None,
+                ev_shown=100 * (float(shown) * d - 1) if has_shown else None)
 
 
 def rule_diff(old: Iterable[Mapping[str, Any]], new: Iterable[Mapping[str, Any]]) -> dict[str, list[dict[str, Any]]]:
@@ -256,6 +330,51 @@ def verdict(c: Mapping[str, Any]) -> str:
     return "within noise"
 
 
+def close_cell(bets: list[Mapping[str, Any]], *, resamples: int = rcs.BOOT_RESAMPLES) -> dict[str, Any]:
+    """Against the close: how many of the cell's bets carry a close, their average EV shown, the fair's move and EV at
+    the close, the last two with a 95% interval over games once 30+ bets with a close sit on 5+ games."""
+    have = [b for b in bets if b.get("ev_close") is not None]
+    n, k = len(bets), len(have)
+    games = len({b["event_id"] for b in have})
+    out: dict[str, Any] = {"n": n, "with_close": k, "coverage_pct": round(100 * k / n, 1) if n else None,
+                           "games": games, "dates": [min(b["date"] for b in bets), max(b["date"] for b in bets)] if bets else None,
+                           "days": len({b["date"] for b in bets})}
+    # The instrument check (added after the pre-registration, a reading only): hits minus the closing fair. A close that
+    # is calibrated for these bets leaves it near 0 whatever the section selects on; a section that beats the close but
+    # hits below it says the close over-rates its sides, and its EV at the close over-states what it earns.
+    have = [dict(b, hit_vs_close=100 * (b["y"] - b["p_close"])) for b in have]
+    for key, field in (("ev_shown_pct", "ev_shown"), ("move_pts", "move_pts"), ("ev_close_pct", "ev_close"),
+                       ("hit_vs_close_pts", "hit_vs_close")):
+        vals = [b[field] for b in have if b.get(field) is not None]
+        if vals:
+            out[key] = round(sum(vals) / len(vals), 2)
+            if k >= rcs.MIN_BETS and games >= MIN_GAMES and key != "ev_shown_pct":
+                ci = rcs._boot_ci(rcs._by_game((b["event_id"], b[field]) for b in have if b.get(field) is not None),
+                                  resamples=resamples)
+                if ci:
+                    out[key.replace("_pct", "").replace("_pts", "") + "_ci"] = [round(ci[0], 2), round(ci[1], 2)]
+    out["verdict"] = close_verdict(out)
+    return out
+
+
+def close_verdict(c: Mapping[str, Any]) -> str:
+    """From the EV-at-close interval over games: a reading below 30 bets with a close on 5 games, else it beats or
+    trails the close only when the interval excludes 0. Coverage under `MIN_CLOSE_COVERAGE` is said, never hidden."""
+    ci = c.get("ev_close_ci")
+    if not ci:
+        v = f"reading ({c.get('with_close', 0)} bets with a close on {c.get('games', 0)} games)"
+    elif ci[0] > 0:
+        v = "beats the close"
+    elif ci[1] < 0:
+        v = "trails the close"
+    else:
+        v = "within noise"
+    cov = c.get("coverage_pct")
+    if cov is not None and cov < MIN_CLOSE_COVERAGE:
+        v += f"; close on {cov:.0f}% of its bets"
+    return v
+
+
 def _group(bets: Iterable[Mapping[str, Any]], *fields: str) -> dict[tuple, list[Mapping[str, Any]]]:
     out: dict[tuple, list[Mapping[str, Any]]] = defaultdict(list)
     for b in bets:
@@ -291,7 +410,8 @@ def build(sheets_dir: Path, *, since: str | None = None, until: str | None = Non
         prior = max(earlier) if earlier else stamp - 1
         seen[sport].add(stamp)
         own = day_bets(sheet, reconciled, posted)
-        bets += own
+        closes = load_closes(rec_path)
+        bets += [with_close(b, closes) for b in own]
         if check and record is not None:
             rd = record_days.get((sport, day))
             files = [rec_path, rec_path.with_name(f"{day}.json"), rec_path.with_name(f"{day}{cs.POSTED_SUFFIX}")]
@@ -316,12 +436,12 @@ def build(sheets_dir: Path, *, since: str | None = None, until: str | None = Non
             for side, items in d.items():
                 replays += [dict(b, change=f"v{stamp} -> v{replay} (replay)", side=side) for b in items]
 
-    def table(items: list[Mapping[str, Any]], fields: tuple[str, ...], min_n: int = 0) -> list[dict[str, Any]]:
+    def table(items: list[Mapping[str, Any]], fields: tuple[str, ...], min_n: int = 0, *, fn: Any = cell) -> list[dict[str, Any]]:
         rows = []
         for k, group in _group(items, *fields).items():
             if len(group) < min_n:
                 continue
-            rows.append({**dict(zip(fields, k)), **cell(list(group), resamples=resamples)})
+            rows.append({**dict(zip(fields, k)), **fn(list(group), resamples=resamples)})
         def order(r: Mapping[str, Any]) -> tuple:
             return tuple(_section_rank(r[f]) if f == "section" else (r[f] != "removed") if f == "side" else r[f]
                          for f in fields)
@@ -338,7 +458,8 @@ def build(sheets_dir: Path, *, since: str | None = None, until: str | None = Non
         "scope": {"since": since, "until": until, "sports": sorted(sports) if sports else "all",
                   "first": all_days[0] if all_days else None, "last": all_days[-1] if all_days else None,
                   "dates": len(all_days), "sheets": sum(len(d) for d in sheets.values()),
-                  "bets": sum(1 for b in bets if b["section"] == ALL)},
+                  "bets": sum(1 for b in bets if b["section"] == ALL),
+                  "bets_with_close": sum(1 for b in bets if b["section"] == ALL and b.get("ev_close") is not None)},
         "versions": {v: {"sheets": e["sheets"], "dates": len(e["dates"]), "first": min(e["dates"]), "last": max(e["dates"])}
                      for v, e in sorted(versions.items())},
         "record_check": None if not check or record is None else {
@@ -346,6 +467,10 @@ def build(sheets_dir: Path, *, since: str | None = None, until: str | None = Non
             "skipped_changed_since": skipped, "not_in_record": missing, "mismatches": mismatches},
         "by_rules": table([b for b in bets], ("section", "rules")),
         "by_sport": table(bets, ("section", "sport", "rules")),
+        "close_pooled": {"from": CLOSE_POOLED_FROM,
+                         "rows": table([b for b in bets if b["date"] >= CLOSE_POOLED_FROM], ("section",), fn=close_cell)},
+        "close_by_rules": table(bets, ("section", "rules"), fn=close_cell),
+        "close_by_sport": table(bets, ("section", "sport", "rules"), fn=close_cell),
         "rule_changes": table(changes, ("change", "section", "side")),
         "rule_change_sheets": dict(sorted(change_sheets.items())),
         "rule_changes_by_sport": table(changes, ("change", "section", "sport", "side")),
@@ -387,6 +512,54 @@ def _line(c: Mapping[str, Any], *lead: str) -> str:
 
 
 HEAD = "| dates (days) | W-L | units | ROI [95%] | vs fair, pts [95%] | games | verdict |"
+CLOSE_HEAD = ("| dates (days) | bets with a close | EV shown | fair's move, pts [95%] | EV at the close [95%] | "
+              "hits vs the close, pts [95%] | games | verdict |")
+
+
+def _num_ci(c: Mapping[str, Any], key: str, ci_key: str, unit: str = "") -> str:
+    v = c.get(key)
+    if v is None:
+        return "–"
+    ci = c.get(ci_key)
+    return f"{v:+.2f}{unit}" + (f" [{ci[0]:+.2f}, {ci[1]:+.2f}]" if ci else "")
+
+
+def _close_line(c: Mapping[str, Any], *lead: str) -> str:
+    dates = f"{_md(c['dates'][0])}..{_md(c['dates'][1])} ({c['days']})" if c.get("dates") else "–"
+    v = str(c.get("verdict") or "")
+    v = f"**{v}**" if v.startswith(("beats", "trails")) else v
+    return ("| " + " | ".join(lead) + f" | {dates} | {c['with_close']} of {c['n']} | {_num_ci(c, 'ev_shown_pct', '', '%')} | "
+            f"{_num_ci(c, 'move_pts', 'move_ci')} | {_num_ci(c, 'ev_close_pct', 'ev_close_ci', '%')} | "
+            f"{_num_ci(c, 'hit_vs_close_pts', 'hit_vs_close_ci')} | {c['games']} | {v} |")
+
+
+def _close_lines(sc: Mapping[str, Any], min_sport_bets: int) -> list[str]:
+    s = sc["scope"]
+    pooled = sc.get("close_pooled") or {}
+    out = ["", "## Against the close", "",
+           f"{s.get('bets_with_close', 0):,} of the {s['bets']:,} featured bets carry the close the reconcile measured "
+           "for them (`<day>.postmortem.jsonl`: the median per-book no-vig fair from each book's last pre-kickoff quotes "
+           "on every side of the exact line). Per bet: **EV shown** = the fair the sheet showed x the decimal price the "
+           "record counts, minus 1; **the fair's move** = the closing fair minus the one shown, in points; **EV at the "
+           "close** = the closing fair x that price, minus 1 = EV shown + move x decimal. A section that picks prices the "
+           "market moves toward shows a positive move and EV at the close; one that is late shows the reverse. The "
+           f"interval is over games once a cell has {rcs.MIN_BETS}+ bets with a close on {MIN_GAMES}+ games; **beats / "
+           "trails the close** means the EV-at-close interval excludes 0. Results stay noise for weeks; the close says "
+           "sooner whether a section's prices were good. **Hits vs the close** (hits minus the closing fair, in points) "
+           "checks the instrument: near 0 when the close is calibrated for a section's bets; below 0 means the close "
+           "over-rates its sides, so its EV at the close over-states what it earns. It is a reading, added after the "
+           "pre-registration, and the decision rule does not use it.", "",
+           f"### By section since {_md(pooled.get('from') or CLOSE_POOLED_FROM)}, all sports and rules (the "
+           "pre-registered decision cells)", "", "| section " + CLOSE_HEAD, "|---|---|---|---|---|---|---|---|---|"]
+    out += [_close_line(c, LABELS.get(c["section"], c["section"])) for c in pooled.get("rows") or []]
+    out += ["", "### By section and rules version", "", "| section | rules " + CLOSE_HEAD,
+            "|---|---|---|---|---|---|---|---|---|---|"]
+    out += [_close_line(c, LABELS.get(c["section"], c["section"]), f"v{c['rules']}") for c in sc.get("close_by_rules") or []]
+    out += ["", f"### By sport, section and rules version ({min_sport_bets}+ bets)", "",
+            "| section | sport | rules " + CLOSE_HEAD, "|---|---|---|---|---|---|---|---|---|---|---|"]
+    out += [_close_line(c, LABELS.get(c["section"], c["section"]), c["sport"], f"v{c['rules']}")
+            for c in sc.get("close_by_sport") or [] if c["n"] >= min_sport_bets]
+    return out
 
 
 def render(sc: Mapping[str, Any], *, min_sport_bets: int = MIN_SPORT_BETS) -> str:
@@ -420,6 +593,7 @@ def render(sc: Mapping[str, Any], *, min_sport_bets: int = MIN_SPORT_BETS) -> st
             "|---|---|---|---|---|---|---|---|---|---|"]
     out += [_line(c, LABELS.get(c["section"], c["section"]), c["sport"], f"v{c['rules']}")
             for c in sc["by_sport"] if c["n"] >= min_sport_bets]
+    out += _close_lines(sc, min_sport_bets)
     out += ["", "## Rule changes, graded forward", "",
             "On each sheet built under newer rules than its sport's earlier sheets: the bets the earlier rules would have "
             "featured there and the new ones did not (**removed**), and the reverse (**added**), re-derived from the same "
@@ -496,7 +670,8 @@ def main(argv: list[str] | None = None) -> int:
     check_text = "skipped" if rc is None else f"{rc['matched']}/{rc['checked']}" + (
         f" MISMATCH {len(rc['mismatches'])}" if rc["mismatches"] else "")
     print(f"SCORECARD days={sc['scope']['dates']} sheets={sc['scope']['sheets']} bets={sc['scope']['bets']} "
-          f"record_check={check_text}{' -> ' + args.out if args.out else ''}", file=sys.stderr, flush=True)
+          f"record_check={check_text} closes={sc['scope']['bets_with_close']}/{sc['scope']['bets']}"
+          f"{' -> ' + args.out if args.out else ''}", file=sys.stderr, flush=True)
     if record is None and not args.no_check:
         print("NOTE: no record.json under the data root, so nothing was checked against it", file=sys.stderr, flush=True)
     return 3 if rc and rc["mismatches"] else 0
