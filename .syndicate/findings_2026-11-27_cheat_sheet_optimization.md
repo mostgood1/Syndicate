@@ -930,3 +930,53 @@ User 2026-11-30 "Yes do it" to "Should I run the Matchups forward test, yes or n
    lead.
 
 Not proposed: any market, side, sport, price-band or book exclusion. Soccer's 7-24 is a reading.
+
+## 15. The first v8 day (11-30), graded -- a reading: All featured picks 41-52, -13.9 u (within noise); the loss sits in NBA Matchups and NBA Value; v8's side change is within noise both ways
+
+User 2026-12-01 "Yes, read it" to "Read Monday 11-30's graded record, the first v8 day, now?". Read-only, nice 19,
+fleet `a4df9f09e`, 15:53-15:54Z (under 1 s, 34 MB).
+- Graded by the 12-01 6:45 AM CST reconcile (06:56Z). Props graded: NBA 243/275, NFL 181/190, NHL 53/82, soccer 121/152;
+  record check 224/224.
+- Kit, durable: `C:\SyndicateProd\research\cheat_sheet_v8_day_2026-12-01\` (`v8_day_reading.py`, `v8_day_1130.txt`,
+  `probe_lock_sim.py`).
+- The record re-derived under v8 equals the record as shown, cell for cell.
+
+**The record (one day, 15 games; every number is a reading):**
+
+| section | W-L | units | ROI [95%, by game] | vs fair, pts |
+|---|---|---|---|---|
+| All featured picks | 41-52 | -13.9 | -14.9% [-37.8, +10.9] | -7.3 |
+| Matchups | 15-29 | -17.0 | -38.6% [-61.8, -16.6] | -18.0 [-30.8, -6.5] |
+| Value | 6-17 | -10.9 | -47.2% [-91.9, +17.1] | -23.9 |
+| Defender matchups | 6-9 | -3.1 | -20.8% | -9.9 |
+| Price plays | 13-9 | +3.5 | +16.1% | +7.2 |
+| Syndicate picks | 4-3 | +1.4 | +20.0% | +8.5 |
+
+- **By sport (All featured):** NBA 23-36, -14.7 u. NFL 9-9 (-0.6), NHL 8-6 (+1.5), NCAAB 1-0, soccer 0-1.
+- **NBA Matchups went 7-18, -11.8 u** (-47.1% [-70.6, -3.9], 7 games). It was the last day Matchups counted; v9 took it
+  off the record from 12-01. The same day under v9's rules is 27-34, -7.2 u (-11.7% [-43.3, +25.1]).
+- **All 23 of Value's bets were NBA** (6-17). One day; Value's season reading is unchanged (it trails its own fair by
+  -3.5 pts [-6.5, -0.4] over 1,177 bets, mostly v1).
+
+**v8's side change** (the only thing v8 changed against v7):
+- **Paired test.** The side the sheet showed (its locks) was paired against the side v7 would have shown. v7's side is
+  the opposite side wherever the final build's sim backs it and not the shown side.
+  - 25 graded pairs over 6 games: NBA 4, NFL 12, NHL 9.
+  - The EV side went 13-12. EV minus sim: **+0.13 u a pair [-0.23, +0.78]**.
+  - ROI: EV side +5.1%, sim side -7.6%. The fairs sum to 1.0000.
+  - Same direction as section 13's H1 (sim minus EV -0.19 over 504 pairs), but within noise.
+- **Featured bets it moved.** v7's counterfactual on the same day: All featured 41-48, -10.1 u.
+  - v8 removed 4 sim-side entries (2-2, -0.2 u) and added 8 EV-side entries (2-6, -4.0 u).
+  - Every moved entry was a Matchups bet, apart from one Defender matchups entry.
+  - So on day one the side change cost about 3.8 u, all inside the section v9 has since retired.
+  - Section 13's H5 had the forward sim-side bets at -21.2% over 60. Day one goes the other way, on 12 bets over 4 or
+    fewer games: noise.
+- **Where it still reaches.** With Matchups retired, the side rule now reaches featured bets mainly through the
+  player-vs-player sections. Value cannot feature a line whose sim backs the other side (v2's rule).
+
+**Instrument limit.** NBA's morning lock had 41 groups where v7 and v8 differ. The final sheet carries both sides for
+only 64 of its 125 locked groups (61 have no other side on it). So only 4 NBA pairs can be graded, and the pairing reads
+the final build's sim numbers, not the morning's.
+
+**Proposal: none.** One day decides nothing, and v8 stays. The side rule's next reading is section 13's pair test on v8
+days, once about two weeks have graded (about 12-14).
