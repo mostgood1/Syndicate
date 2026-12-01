@@ -37,7 +37,7 @@
 
 - **Tonight 11-29, 5-11 PM CST:** #857 P1-P9 (first evening on the 1,500 MB web limit).
 - **11-30 10:30 AM CST:** `engine-ncaaf-checks-1130` (gates H).
-- **12-01:** `lookahead-b-reading-1201` (#842 Pb3/Pb4); `nfl864-w12-archive-1201` (#864).
+- **12-01:** `lookahead-b-reading-1201` (#842: all HOLD, CLOSED and archived to `todo_closed.md`); `nfl864-w12-archive-1201` (#864).
 - **12-06 (Sat):** `pdcl871-saturday-reading-1206` (#871 past-date board on a busy Saturday).
 - **12-07:** `hold-value-shadow-grade-1207` (#856), `nba-f1-outs-off-grade-1207` (#821),
   `ncaaf-orientation-recheck-1207`, `understat-845-reread-1207`, then `window-ask-1207`.
@@ -953,29 +953,6 @@ On top of the live candidate (#852 damping 1.0/17 + #855 college OT), with REAL 
   - the WNBA twin's id handling is unchecked;
   - the live NBA bets that read `predictions_<D>.csv`: SIZED by session 9383ef18 in
     `.syndicate/findings_2026-11-18_nba_elo_money_impact.md` (main `20c9f9f45`).
-
-### `#842` — **REFRESH-WORKER'S DAY-2 LOOK-AHEAD IS PHASE-LOCKED OUT BY ITS OWN DAY-1 RUN: both look-ahead decisions stamp their marker BEFORE launching, so a `lane_busy` refusal waits a full 3,600 s and meets the next day-1 run again. Day 2 refused 115 of 127 attempts over 7.6 days, 114 of them held by the same hour's day-1 run. Fix on main behind `SYNDICATE_LOOK_AHEAD_LANE_WAIT` (absent = OFF). Switching it on is a betting change (window); restore day 2, fix day 1 only, or leave it -- the user's call** `[2026-11-18, lane lookahead-day2-phase-lock]`
-- **READING 11-25 10:05 AM CST (first day after the 11-24 load): C live, no prediction fails.** Pb0/Pb1/Pb2/Pb6/Pb7 HOLD, Pb3 holds so far (0 day-1 refusals, wait p90 98 s), Pb4 not yet (1.00 launches/idle hour so far, 23/23) over 31.5 h from L 2026-11-24 08:30:36Z; numbers in lanes.md and deploys.md 2026-11-25 16:04:54Z. Next: 12-01 reading (task lookahead-b-reading-1201) judges Pb3/Pb4.
-- **LOADED 2026-11-24 08:30:37Z (2:30 AM CST) in the 11-24 window batch** (deploys.md 2026-11-24 08:30:10Z (the 11-24 window batch DEPLOY entry); register BC-061): refresh-worker environ SYNDICATE_LOOK_AHEAD_LANE_WAIT=on, SYNDICATE_LOOK_AHEAD_48H_ENABLED=false. Option-(b) readings owed (task lookahead-b-reading-1125).
-- **USER DECISION 2026-11-18 3:08 PM CST: "Fix day 1, retire day 2"** (option (b)): `REFRESH_WORKER__SYNDICATE_LOOK_AHEAD_LANE_WAIT=on` + `REFRESH_WORKER__SYNDICATE_LOOK_AHEAD_48H_ENABLED=false`, betting change yes. **QUEUED** as droppable CHANGE C of the 11-24 window batch task `nfl-level-refit-load-1120` (Tue 11-24 2:15 AM CST, one ff + one drained down/up); otherwise the 12-08 window. Predictions Pb0-Pb7 in lane `lookahead-day2-phase-lock`; readings by tasks `lookahead-b-reading-1125` and `lookahead-b-reading-1201`. The code (`2aff90c36`, default off) is on the fleet checkout since the 3:02:52 PM CST ff; it is not yet in the running refresh-worker. **USER 2026-11-18 ~4:10 PM CST: "Keep it in the batch"** (typed in session f9057c3a, after being told the merge into the batch was my call): CHANGE C stays in `nfl-level-refit-load-1120`'s single down/up; the batch prompt now quotes it (read back identical 4:12 PM CST).
-- **Measured** (fleet refresh-worker logs 11-10 11:14 PM .. 11-18 12:55 PM CST; `.syndicate/findings_2026-11-18_lookahead_day2_phase_lock.md`):
-  - day 2: 12 launched, 115 refused; refusal p50 165 s after the day-1 launch; 108 of 114 next tried >= 3,600 s later;
-  - day 1: 121 launched, 6 refused (5 held by the weekly soccer autorun), each costing it an hour; one more live at 1:08:30 PM 11-18.
-- **The soccer date anchor (`640c6d4fd`) does not break the lock:** day-1 runs are back to ~386 s, but the offset is ~165-220 s (12:10:59 PM 11-18, refused).
-- **Value of day 2 is small:** its only-writer outputs at D-2 are earlier odds snapshots (NCAAB odds + book_quotes, opening/movement baselines, `odds_events` line-history points, soccer props markets) plus near-empty NBA/NHL files. The board seats D+2 only for soccer/NFL/NCAAF, which other producers feed. One past harm: `#721`'s D-2 NBA anchor (fixed).
-- **Fix (`SYNDICATE_LOOK_AHEAD_LANE_WAIT`, on main, default off):**
-  - ON: a due look-ahead whose lane is busy waits (no stamp, no fetch, no launch) and launches on the first free tick, at most once per interval;
-  - a racing `lane_busy` refusal re-arms in 300 s, and any other refusal keeps the full interval;
-  - day 1 is decided first and gets the same wait.
-  - Tests: `tests/test_lookahead_day2_phase_lock.py` (off reproduces the lock; on launches day 2 hourly; off != on).
-- **Load:**
-  - The code load is `betting change: no` and rides the next refresh-worker restart.
-  - Switching ON is `betting change: YES` (conservative), first window Tue 11-24 2-7 AM CST:
-    - set `REFRESH_WORKER__SYNDICATE_LOOK_AHEAD_LANE_WAIT=on` in `local_production.env`;
-    - then a drained full `down`/`up`.
-  - Option (b) also sets `REFRESH_WORKER__SYNDICATE_LOOK_AHEAD_48H_ENABLED=false`, which retires day 2 and keeps the day-1 fix.
-- **Cost of restoring day 2 (measured on the 1:11 PM 11-18 day-2 run, n = 1):** ≈ 950-1,070 OddsAPI credits per run, ~75% soccer, and 615 s of lane. At 10-18 idle-hour runs a day that is +0.3-0.57M credits per 30 days, taking the projection from 3.64M to ~4.0-4.2M of the 5M cap. Recommendation: (b).
-- **Owed:** the user's choice (a / b / c), then P0-P7 in the lane block after the load.
 
 ### `#841` — **UNDERSTAT IS DOWN SITE-WIDE ("We will come back soon", HTTP 200, since 2026-11-03 2:54 PM CST; DNS/connect failures from 11-01 6:34 PM CST), so every big-5 `soccer_<league>_history_current` / `_players` step fails (5,152 of 5,152 in 800 runs, 11-10..11-20 dirs) and the sim prices EPL/La Liga/Bundesliga/Serie A/Ligue 1 on history frozen at 10-31 (69 matches missing by 11-18). Outage guard ON MAIN in two halves: NAMING `SYNDICATE_UNDERSTAT_OUTAGE_GUARD` (absent = ON, betting change no, tested equal to OFF) and COOLDOWN `SYNDICATE_UNDERSTAT_OUTAGE_COOLDOWN` (absent = OFF, betting change yes). NAMING LOADED 2026-11-18 1:14 PM CST (ride-along of `db6a395ed`, BC-051), P1 52 of 52; the cooldown stays OFF by the user's decision; the alternative source was measured and the splice is queued for 12-08 (#845). Owed: the P4 recovery reading, when Understat serves JSON** `[2026-11-18, lane understat-fetch-failures; `.syndicate/findings_2026-11-18_understat_fetch_failures.md`; split from #840's lead]`
 - **Measured:**
