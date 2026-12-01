@@ -208,6 +208,7 @@ User, typed in this session, 11-23 about 8:00 AM CST: **"load the polymarket sta
 - 2026-11-27 (CST) daily tally (daily review, 2:10 AM CST 11-28; window 06:00Z 11-27..06:00Z 11-28, covered=yes): would_cancel 0 (0 distinct), S2 n/a (mismatch_refusals 0), S3 n/a, untouched_15m_orders 0 of 17 polymarket_orders_with_state_lines, cancel_stale 0, cancel_sent 0.
 - 2026-11-28 (CST) daily tally (daily review, 2:05 AM CST 11-29; window 06:00Z 11-28..06:00Z 11-29, covered=yes): would_cancel=0, distinct orders 0; S2 outcomes none, mismatch_refusals=0; S3 n/a; untouched_15m_orders=0 of 16 polymarket_orders_with_state_lines; cancel_stale=0, cancel_sent=0.
 - 2026-11-29 (CST) daily tally (daily review, 1:55 AM CST 11-30; window 06:00Z 11-29..06:00Z 11-30, covered=yes): would_cancel=0, distinct orders 0; S2 outcomes none, mismatch_refusals=0; S3 n/a; untouched_15m_orders=0 of 8 polymarket_orders_with_state_lines; cancel_stale=0, cancel_sent=0.
+- 2026-11-30 (CST) daily tally (daily review, 2:05 AM CST 12-01; window 06:00Z 11-30..06:00Z 12-01, covered=yes): would_cancel=0, distinct orders 0; S2 outcomes none, mismatch_refusals=0; S3 n/a; untouched_15m_orders=0 of 2 polymarket_orders_with_state_lines; cancel_stale=0, cancel_sent=0.
 
 ## Cancellation fee established; the tripwire is argued (2026-11-28 1:47 PM CST)
 
