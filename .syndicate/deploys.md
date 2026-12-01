@@ -65409,3 +65409,48 @@ NFL864_DAY_VERDICT day=2026-11-28 verdict=MET reasons=none
 - **NBA** (`C:\tmp\nbapool\peak.sh`): 6 games live, 6 of 6 re-simmed every tick, 0 carried, 0 refusals; `NBA_LIVE_RESIM_TICK` elapsed 14.6-22.8 s over 01:34-01:45Z (11-29 with 7 live: 236-244 s). Lane states 44-52 s old (11-29: 382-572 s). `NBA_LIVE_RESIM_POOL_DISABLED` 0. Worker children 85-88 MB.
 - **Memory:** host MemAvailable 3,084 MB (fleet-ops threshold ~2,300 MB: OK); live-odds-worker tree 3,272 MB over 8 procs; soccer `low_headroom` skips since 22Z: 0 (#873 reserve loaded).
 - **NFL display** (MNF CAR @ TB, Q1 0:35): lane `pregame`, refusal `uninformative_probability`, `displayProjection` total 33.73 / homeMargin -3.32 / 120 sims; chip `intervals.display_only=uninformative_probability`, final CAR 18.5 TB 15.2, win prob null; `/api/board/live-rail` 32 NFL rows, 0 with a live probability, so no MODEL != LINE possible. Served page (built-in browser): "PROJ ... Proj final CAR -3.3 - O/U 33.7", rail Total OURS 33.7 vs BOOK 37.5. Spread OURS shows "-" (the rail's spread OURS needs a margin block the final-only display does not carry; display gap, follow-up).
+
+## 2026-12-01 05:03:13Z (11:03 PM CST 11-30) -- DEPLOY (claimed web, ff + reload-web, no env change): cheat-sheet section rules v9 (Matchups stops counting as picks; its rows stay on the page as a trend display), `a4df9f09e` (lane `cheat-sheet-optimization` / `cheat-sheets`, todo #862) -- **MET**
+- betting change: **no**.
+  - v9 only changes which cheat-sheet rows the sheet's record counts and how the page labels them. Nothing that bets reads the sheet's sections (as v5-v8).
+- **User, verbatim:** "Yes load it" (~7:20 PM CST), then "Yes, load v9" (~9:09 PM CST).
+  - **Deferred past the FLEET HOLD** (user "Hold Monday 5-11 PM", 23Z-05Z; block board-memory-owner). A reload-web inside it confounds #857's P1-P9 reading, and v9 is none of the hold's exceptions. Recorded first in lanes.md (`41a8bcf85`).
+  - This load ran at 05:03:13Z, after the window closed.
+- **Every code commit this ff landed** (`f57fcd828 -> a4df9f09e`, 22 commits, read in their own call before the merge):
+  - `829731554`: cheat-sheet section rules v9.
+    - `cs.SECTION_RULES` goes 9. `RETIRED_SECTIONS["matchup_spots"] = "2026-12-01"`. `sections(rules>=9)` moves the Matchups rows to `matchup_spots_trend`, a key outside `cheat_sheet_record.FEATURED`.
+    - The page draws that key as "Matchups: his record against this opponent, a trend, not a pick".
+    - A v1-v8 sheet keeps the bet section.
+    - **betting change: no.**
+  - The other 21 commits are ledger and todo only (`.syndicate/`, `docs/ai_context/todo.md`). No vendor/ path.
+  - The fleet's 6 dirty data and report files are touched by none of the commits.
+- **Locks:**
+  - Web claim acquired at 05:02:39Z (token `fcfe937f`).
+  - Preflight was run from a worktree at origin/main (`8e377bcb9`). It returned CLEAR at 05:03:03Z for `a4df9f09e1dd00a5930d3138e4be297b0ce13421`, with `--betting-change no`, 11 expectations, and a baseline read at 05:02:55Z.
+- **Event:**
+  - ff `f57fcd828 -> a4df9f09e` at 05:03:12Z.
+  - `reload-web` at 05:03:13Z: old workers 191838 / 193725 drained; new workers 321645 / 321646. It finished in 4.0 s, healthz 200 on all 3 probes (max 0.11 s), 0 failures.
+  - No worker was restarted. The cheat-sheet builder (Windows tasks) reads the checkout at its next run.
+- **Measured, 05:03:23Z (`read_v9_page.sh`, `/cheatsheets?date=2026-12-01`), baseline -> after:**
+
+  | reading | before | after |
+  |---|---|---|
+  | fleet_commit | f57fcd828 | a4df9f09e |
+  | checkout_rules | 8 | **9** |
+  | template_trend_v9 | 0 | **1** |
+  | template_mu_trend_title | 0 | **1** |
+  | data_mu_trend_key_present | 0 | **1** |
+  | data_retired_mu_present | 0 | **1** |
+  | template_mu_bet_shell (v1-v8 days) | 1 | 1 |
+  | data_section_rules_8 / _9 | 3 / 0 | 3 / 0 |
+  | healthz | 200 | 200 |
+
+  Web log: 0 Tracebacks in the last 300 lines. Every prediction **MET**.
+- **In the in-app browser,** `?date=2026-12-01&sport=nhl` at ~05:04Z, 0 console errors.
+- The 3 12-01 sheets (NHL, NCAAB, soccer) are still stamped v8; that is correct. They were built before the load.
+  - The 8:00 PM CST Tomorrow build wrote no NBA 12-01 sheet: no pregame props yet.
+- **OWED (verify):** the 7:30 AM CST own-day build (13:30Z 12-01) stamps the 12-01 sheets `section_rules` 9.
+  - `build_rules` re-stamps a sheet with no started game; picks-only runs never re-stamp.
+  - A soccer sheet with a game started before then stays v8. That is correct per sheet.
+  - Then `matchup_spots` is empty and `matchup_spots_trend` holds the rows, and the page for `?date=2026-12-01` draws the trend display.
+- Claim released after this entry lands.
