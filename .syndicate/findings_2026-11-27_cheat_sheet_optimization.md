@@ -980,3 +980,84 @@ the final build's sim numbers, not the morning's.
 
 **Proposal: none.** One day decides nothing, and v8 stays. The side rule's next reading is section 13's pair test on v8
 days, once about two weeks have graded (about 12-14).
+
+## 16. Closing-line grading of every featured bet -- BUILT (`09eed5677`): since 11-13 Value, Price plays and Defender matchups beat the close, while Skater vs goalie and Defenders on his targets trail it, so the pre-registered rule proposes v10 for those two; Game lines: value cannot be judged (it has no close)
+
+User 2026-12-01 "Yes, build it" to "Build closing-line grading for every featured bet next?" (section 14, proposal 2).
+- The measure and the decision rule were pre-registered in lanes.md `6f0136979` (10:20 AM CST), before any section's
+  close was read.
+- Read-only fleet run of the worktree's scorecard at 16:12Z (34 s, 61 MB).
+- Record check 224/224. Closes on 7,726 of the 8,400 featured bets.
+- Output: the scorecard's new "Against the close" tables (`scorecard/latest.md` from the first reconcile after a fleet ff).
+
+**What it measures.** Each bet the record counts is joined by card id to the close the reconcile already measured for it
+(`<date>.postmortem.jsonl`, `grade_play_cards.closing_fair`): the median per-book no-vig (Shin) fair from each book's
+last pre-kickoff quotes on every side of the exact line.
+- EV shown: the shown fair x the decimal price the record counts, minus 1.
+- The fair's move: the closing fair minus the shown fair, in points.
+- **EV at the close:** the closing fair x that price, minus 1. It equals EV shown + move x decimal.
+- Intervals are bootstrapped over games. A cell beats or trails the close only when its EV-at-close interval excludes 0.
+
+**The pre-registered decision cells (each section since 11-13, all sports):**
+
+| section | bets with a close | EV shown | fair's move, pts [95%] | EV at the close [95%] | hits vs the close, pts [95%] | games | the rule says |
+|---|---|---|---|---|---|---|---|
+| Value | 306 of 306 | +3.16% | -0.39 [-0.63, -0.16] | **+2.48% [+2.00, +2.99]** | -1.46 [-8.08, +5.68] | 152 | keep and watch, never size up |
+| Price plays | 624 of 624 | +3.25% | -1.17 [-1.43, -0.93] | **+0.92% [+0.38, +1.45]** | -0.65 [-4.67, +3.00] | 385 | keep and watch |
+| Syndicate picks | 135 of 135 | +3.21% | -1.30 [-1.72, -0.92] | +0.57% [-0.23, +1.37] | -2.67 [-10.56, +5.03] | 98 | no proposal |
+| Defender matchups | 74 of 74 | +1.76% | -0.06 [-0.31, +0.17] | **+1.68% [+1.02, +2.34]** | -2.28 [-11.50, +8.19] | 31 | keep and watch |
+| Skater vs goalie | 78 of 78 | -0.86% | +0.07 [-0.26, +0.39] | **-0.82% [-1.61, -0.03]** | -4.65 [-15.11, +5.66] | 50 | propose a trend display |
+| Defenders on his targets | 88 of 88 | -1.44% | -0.22 [-0.49, +0.06] | **-1.84% [-2.41, -1.23]** | -7.41 [-15.31, +0.04] | 26 | propose a trend display |
+| QB vs this secondary | 11 of 11 | -3.11% | +0.15 | -2.83% | -9.26 | 8 | a reading |
+| Game lines: value | 0 of 61 | – | – | – | – | 0 | cannot judge: no close |
+
+**Readings (not decisions):**
+- **The retired sections trail the close since 11-13.**
+  - Sim vs the line -1.45% [-1.84, -1.03], Hot streaks -1.70% [-2.03, -1.34], Consistency -1.28% [-1.69, -0.87].
+    Matchups is within noise at -0.37% [-0.82, +0.05].
+  - Each was shown at about -1% EV, and the market did not move its way: it paid the vig without a price edge.
+  - A separate instrument agrees with sections 11, 12 and 14.
+- **Before 11-13 (v1), the form sections hit ABOVE their close.** Hot streaks +2.54 [-0.18, +5.29], Consistency +2.18
+  [-0.32, +4.79], Matchups +2.65 [-0.63, +5.72]: the fit-window edge the earlier sections found. Since 11-13 they sit at
+  -1.05, -1.79 and -2.73.
+- **The board's picks lose about 1.2 pts of fair before kickoff** (Syndicate picks -1.30, Price plays -1.17), so +3.2%
+  EV shown becomes +0.6 to +0.9% at the close. Rows move less (Value -0.39).
+  - Part of the picks' move may be fair method: their shown fair is the board's, while the close is the median per-book
+    Shin.
+  - So the move is a reading. EV at the close does not use the shown fair.
+
+**Instrument check (added after the pre-registration, a reading the rule does not use):** hits vs the close, the hit
+rate minus the closing fair.
+- **The close is calibrated overall:** -0.21 pts [-1.58, +1.07] over v1's 4,741 featured bets with a close.
+- **Value is the one to watch:** -3.28 [-6.54, +0.16] in v1, and -1.46 [-8.08, +5.68] since 11-13.
+  - v1 Value's ROI interval (-5.2% [-12.2, +1.9]) sits wholly below its EV-at-close interval (+2.83% [+2.59, +3.07]).
+  - So the close may over-rate the outlier best prices Value takes, and Value's "beats the close" may overstate what it
+    earns.
+
+**The gap: "Game lines: value" carries no close** (0 of 191 bets: 130 v1, 40 v3, 7 v4, 14 v5).
+- Cause: `play_card_results.sheet_postmortem` reads game-line bets from `sheet["sections"]["lines_value"]`, a key no
+  sheet stores. Checked on the 11-27/11-28 NFL, NHL, NCAAB, NBA and soccer sheets. So the ledger's game-line branch has
+  never written a record.
+- The record derives that section with `cs.game_line_sections(lines)["value"]`. The fix is to read it the same way.
+- The file is claimed by OPEN lane `result-cards` (session 9e18a0e7, gone; last entry 10-16), so it is not edited here.
+- Other thin coverage, all said on the page:
+  - Hot form, one-sided: 0 of 42 (a one-sided market has no two-sided close).
+  - MLB player-vs-player (v1): 56-64%.
+  - Defenders on his targets and QB vs this secondary (v1): 78-79%.
+
+**Proposals (a person decides):**
+1. **v10 (the pre-registered rule): Skater vs goalie and Defenders on his targets stop featuring** as bet sections and
+   stay on the page as trend displays.
+   - Both also lose in results: season -7.0% over 642 bets and -12.6% over 216.
+   - Both trail their own shown fair: -3.9 [-7.9, -0.0] and -6.0 [-12.1, -0.2].
+   - Skater vs goalie's interval only just excludes 0 (upper bound -0.03).
+   - Display only, not a betting change.
+2. **Fix the game-line close gap** in `play_card_results.sheet_postmortem`, on the user's word about lane
+   `result-cards`'s file. From the next reconcile, game-line bets carry a close; past days' ledgers stay without one
+   unless they are re-run.
+3. **Value, Price plays and Defender matchups:** keep and watch them. Never size up on the close.
+
+**Loading.** The nightly reconcile task runs the scorecard from `~/Syndicate`, so it takes effect at the next fleet ff
+(and an ff ships all of main). Measurement only; betting change no.
+
+Not proposed: any market, side, sport, price-band or book exclusion.
