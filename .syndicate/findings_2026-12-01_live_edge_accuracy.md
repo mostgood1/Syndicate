@@ -170,3 +170,31 @@ About 150 cells were read at once, so roughly 7 will clear 0 by chance. Below ar
 - **O4 confirmed as the top engine lead:** the college bonus mechanism. Bonus-state overs are the single biggest cell.
 - **O6 (momentum) gets a narrow form:** a 2-minute scoring run, on totals, in college. Test it in the engine only together with the bonus, because both are free-throw and possession effects.
 - **Foul trouble: not worth building now** (no signal).
+
+## PRE-REGISTERED 2026-12-02 ~9:35 AM CST, before any 12-02 game finished `[user 12-02 "proceed" to "Pre-register the bonus, 2-minute-run and ML-leader rules on 12-02 to 12-15 games before changing anything"]`
+
+The rules, population, thresholds and verdict logic are fixed in `scripts/live_edge_prereg_1202.py`, with tests in `tests/test_live_edge_prereg_1202.py`.
+- **Window:** Central slate dates 12-02..12-15.
+- **Grade:** graded ONCE on or after 12-16. The script refuses an earlier grade; `--count-only` prints no outcome.
+- **Verdict per rule:**
+  - THIN under the rule's minimum games.
+  - PASS if the 95% game-bootstrap lower bound is > 0 AND the point is >= +2.4 (the -110 break-even).
+  - FAIL if the upper bound is < +2.4.
+  - OPEN otherwise.
+
+| rule | population (full game, flags as the tracker defines them) | min games | training read 11-17..12-01 |
+|---|---|---|---|
+| R1 | NCAAB totals, OVER flags with >= 1 team in the bonus | 100 | +13.3 [+9.1, +17.4], 429 games |
+| R2 | WNCAAB totals, UNDER flags with >= 1 team in the bonus | 30 | +18.8 [+9.8, +27.6], 93 games |
+| R3 | NCAAB + WNCAAB totals, flags WITH the 2-min scoring run (run_2min >= 1.5) | 100 | +10.3 [+8.3, +12.4], 716 games |
+| R4 | NCAAB ML, flags on a team leading by 3+ | 100 | +3.9 [+0.3, +7.6], 367 games |
+| R5 | NBA spreads, flags on a team trailing or level (margin < 1) | 30 | +7.8 [+2.4, +12.8], 106 games |
+
+The training reads were selected from about 150 cells, so they are optimistic by construction. A PASS changes nothing by itself: using a rule on the rail or in staking is a separate change, the user's call, and it loads only in a betting-change window.
+
+**How to grade on 12-16:**
+1. Copy the fleet ledgers for 12-02..12-15 (`C:\tmp\live_edge_accuracy\pull.sh`, with dates widened).
+2. Run `live_edge_accuracy.py --start 2026-12-02 --end 2026-12-15 --rail-flags ... --flags-out F`.
+3. Run `live_edge_context.py --flags F --context-out C`.
+4. Run `live_edge_prereg_1202.py --context C --json-out ...`.
+5. Record the verdicts here and in todo #882.
