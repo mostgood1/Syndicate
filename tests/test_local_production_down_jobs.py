@@ -2,8 +2,8 @@
 
 The 11-29 08:23Z drained down/up killed that day's ci-suite mid-run, and `job_is_due` then skipped it for the rest of
 the UTC day (`last_run_date` is stamped at START). data-backup (09:15-~09:39Z) is exposed the same way. Two guards:
-`down` refuses while a job's pid is alive (override `--kill-jobs-ok`, systemd never refused), and a fresh supervisor
-reruns a daily job the previous one killed.
+`down` names and records the jobs it kills (it never refuses: the 12-08 window batch's down lands inside ci-suite by
+design), and a fresh supervisor reruns a daily job the previous one killed, KILLED_RERUN_DELAY_S after first seeing it.
 """
 from __future__ import annotations
 
@@ -78,30 +78,15 @@ def _events(settings) -> list[dict]:
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
 
 
-def test_down_is_refused_while_a_job_pid_is_alive(fleet, monkeypatch, capsys):
-    _jobs(fleet, {"data-backup": {"last_run_date": "2026-12-02", "started_at": "2026-12-02T09:15:00+00:00",
-                                  "pid": os.getpid()}})
-    rc, sent = _down(fleet, monkeypatch)
-    assert rc == 4 and not sent
-    out = capsys.readouterr().out
-    assert "REFUSED" in out and "data-backup" in out
-    assert _events(fleet)[-1]["event"] == "down_refused_jobs"
-
-
-def test_kill_jobs_ok_overrides_and_is_recorded(fleet, monkeypatch):
+def test_down_names_and_records_the_jobs_it_kills_and_still_stops(fleet, monkeypatch, capsys):
+    # Never refuses: the 12-08 window batch's down lands inside ci-suite (08:00-~09:12Z) by design.
     _jobs(fleet, {"ci-suite": {"last_run_date": "2026-12-02", "started_at": "2026-12-02T08:00:00+00:00",
                                "pid": os.getpid()}})
-    rc, sent = _down(fleet, monkeypatch, kill_jobs_ok="risk reduction")
-    assert rc == "stop-sent" and sent
-    ev = _events(fleet)[-1]
-    assert ev["event"] == "down" and ev["killed_jobs"] == ["ci-suite"] and ev["kill_jobs_reason"] == "risk reduction"
-
-
-def test_systemd_stop_is_never_refused(fleet, monkeypatch):
-    monkeypatch.setenv("INVOCATION_ID", "abc")
-    _jobs(fleet, {"ci-suite": {"started_at": "2026-12-02T08:00:00+00:00", "pid": os.getpid()}})
     rc, sent = _down(fleet, monkeypatch)
     assert rc == "stop-sent" and sent
+    assert "WARNING" in capsys.readouterr().out
+    ev = _events(fleet)[-1]
+    assert ev["event"] == "down" and ev["killed_jobs"] == ["ci-suite"]
 
 
 @pytest.mark.parametrize("row", [
@@ -109,27 +94,34 @@ def test_systemd_stop_is_never_refused(fleet, monkeypatch):
      "pid": "SELF", "last_rc": 0},                                    # finished
     {"last_run_date": "2026-12-02", "started_at": "2026-12-02T08:00:00+00:00", "pid": "DEAD"},  # killed earlier
 ])
-def test_down_proceeds_when_no_job_is_running(fleet, monkeypatch, row):
+def test_down_records_no_killed_job_when_none_runs(fleet, monkeypatch, row):
     row = dict(row, pid=os.getpid() if row["pid"] == "SELF" else _dead_pid())
     _jobs(fleet, {"ci-suite": row})
     rc, sent = _down(fleet, monkeypatch)
     assert rc == "stop-sent" and sent
+    assert _events(fleet)[-1].get("killed_jobs") is None
 
 
 def _now():
     return dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc)
 
 
-def test_fresh_supervisor_reruns_a_job_killed_mid_run(fleet):
+def test_fresh_supervisor_reruns_a_job_killed_mid_run_after_the_delay(fleet):
     job = lp.ScheduledJob("probe", 8, 0, ("-c", "pass"))
     _jobs(fleet, {"probe": {"last_run_date": "2026-12-02", "started_at": "2026-12-02T08:00:00+00:00",
                             "pid": _dead_pid()}})
     running: dict = {}
     lp.run_due_jobs(fleet, {}, running, now=_now(), jobs=(job,))
-    assert "probe" in running  # reaches the launch: killed rows are due again
+    assert running == {}  # seen as killed; held for the cold-start delay
+    state = json.loads((fleet.run_dir / "scheduled_jobs.json").read_text(encoding="utf-8"))
+    assert state["probe"]["last_run_date"] is None and state["probe"]["killed_at"]
+    lp.run_due_jobs(fleet, {}, running, now=_now() + dt.timedelta(seconds=lp.KILLED_RERUN_DELAY_S - 60), jobs=(job,))
+    assert running == {}
+    lp.run_due_jobs(fleet, {}, running, now=_now() + dt.timedelta(seconds=lp.KILLED_RERUN_DELAY_S), jobs=(job,))
+    assert "probe" in running  # reaches the launch
     running["probe"].wait(timeout=30)
     state = json.loads((fleet.run_dir / "scheduled_jobs.json").read_text(encoding="utf-8"))
-    assert state["probe"]["last_run_date"] == "2026-12-02" and "finished_at" not in state["probe"]
+    assert state["probe"]["last_run_date"] == "2026-12-02" and "killed_at" not in state["probe"]
 
 
 def test_finished_job_is_not_rerun_and_live_orphan_is_not_doubled(fleet):

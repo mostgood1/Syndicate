@@ -1104,6 +1104,9 @@ def job_is_due(
     return (now.hour, now.minute) >= (job.hour, job.minute)
 
 
+KILLED_RERUN_DELAY_S = 20 * 60
+
+
 def _job_pid_alive(pid: Any) -> bool:
     from syndicate.features.shared.process_liveness import pid_is_alive
 
@@ -1170,11 +1173,20 @@ def run_due_jobs(
             if _job_pid_alive(row.get("pid")):
                 continue
             # No recorded pid = cannot tell it was killed: keep the old skip.
-            if not job.every_minutes and row.get("last_run_date") and row.get("pid"):
+            if not job.every_minutes and row.get("pid") and not row.get("killed_at"):
+                # Rerun KILLED_RERUN_DELAY after this supervisor first sees it, not at
+                # once: a fresh `up` is mid cold board build, and ci-suite peaks ~3 GB.
+                rerun_after = now + dt.timedelta(seconds=KILLED_RERUN_DELAY_S)
                 print(f"  [job:{name}] was killed mid-run (started {row.get('started_at')}, "
-                      f"pid {row.get('pid')} gone) -- due again", flush=True)
-                row = dict(row, last_run_date=None, killed_at=now.isoformat())
+                      f"pid {row.get('pid')} gone) -- due again after {rerun_after.isoformat()}", flush=True)
+                row = dict(row, last_run_date=None, killed_at=now.isoformat(), rerun_after=rerun_after.isoformat())
                 state[name] = row
+            if row.get("rerun_after"):
+                try:
+                    if now < dt.datetime.fromisoformat(str(row["rerun_after"])):
+                        continue
+                except ValueError:
+                    pass
         if not job_is_due(job, now, row.get("last_run_date"), row.get("started_at")):
             continue
         argv = [part.replace("{home}", str(settings.home)) for part in job.argv]
@@ -1725,24 +1737,19 @@ def cmd_down(args: argparse.Namespace) -> int:
         )
         return 3
     # `down` kills the supervisor's running scheduled jobs too (lane
-    # `down-kills-supervisor-jobs`, 2026-12-02). Refuse while one runs; a host
-    # shutdown (systemd) is never refused. The next `up` reruns a killed job.
-    kill_jobs_ok = str(getattr(args, "kill_jobs_ok", "") or "").strip()
+    # `down-kills-supervisor-jobs`, 2026-12-02). It does NOT refuse: the 12-08
+    # window batch's down lands inside ci-suite (08:00-~09:12Z) by design, and a
+    # refusal there would strand a half-applied batch. It names and records them
+    # instead, and the next `up` reruns each killed daily job (run_due_jobs).
     jobs_running = running_supervisor_jobs(settings)
-    if jobs_running and not via_systemd and not kill_jobs_ok:
-        record_role_event(settings, local, "refresh-worker", "down_refused_jobs",
-                          jobs=[j["name"] for j in jobs_running])
-        listing = "\n".join(f"    {j['name']} pid={j['pid']} started {j['started_at']}" for j in jobs_running)
-        print(
-            "REFUSED: `down` would kill these running scheduled jobs:\n" + listing + "\n"
-            "  Wait for them (run/scheduled_jobs.json gets finished_at), then `down` again.\n"
-            "  Override: --kill-jobs-ok \"<reason>\" (recorded; the next `up` reruns a killed daily job)."
-        )
-        return 4
+    if jobs_running:
+        print("WARNING: `down` kills these running scheduled jobs; the next `up` reruns them "
+              f"{KILLED_RERUN_DELAY_S // 60} min after it starts:\n"
+              + "\n".join(f"    {j['name']} pid={j['pid']} started {j['started_at']}" for j in jobs_running), flush=True)
     record_role_event(
         settings, local, "refresh-worker", "down",
         via="systemd" if via_systemd else "cli", reason=unclaimed_ok or None,
-        killed_jobs=[j["name"] for j in jobs_running] or None, kill_jobs_reason=kill_jobs_ok or None,
+        killed_jobs=[j["name"] for j in jobs_running] or None,
     )
     stop_file.write_text("stop", encoding="utf-8")
     deadline = time.time() + float(args.timeout)
@@ -2767,7 +2774,6 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     p.add_argument("--timeout", type=float, default=90.0)
     p.add_argument("--unclaimed-ok", metavar="REASON", default="", help="stop without a refresh-worker deploy claim (recorded in logs/role_restarts.jsonl)")
     p.add_argument("--keep-odds-jobs", action="store_true", help="leave the roles' detached run_refresh_odds_job.py trees running (the pre-2026-10-08 behaviour)")
-    p.add_argument("--kill-jobs-ok", metavar="REASON", default="", help="stop even while a scheduled job runs (recorded in logs/role_restarts.jsonl; the next `up` reruns it)")
     p.set_defaults(func=cmd_down)
 
     p = sub.add_parser("backup", help="snapshot the data root + redis (hard-linked, keeps --keep), then the encrypted secrets backup; a scheduled job")
