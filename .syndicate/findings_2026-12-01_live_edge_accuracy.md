@@ -105,3 +105,68 @@ Order = expected value per unit of work, given the readings above.
 - Re-run weekly (the script is fast: ~2 min for 14 days); compare windows, never pool across a
   betting-change load (#821 F1 grade 12-06/07, the 12-08 window batch).
 - NCAAF finals join; NHL / soccer finals source; NFL phase.
+
+## 2026-12-02 update: rail-shown join and play-by-play context (O3 BUILT) `[user 12-02 "proceed with next steps"; "that should be feeding all your work"]`
+
+Window 11-17..12-01 (one more day). Inputs: the fleet ledgers, the Rail Watch shown flags
+(`C:\tmp\railmon\readings\flags.jsonl`), and the ESPN play-by-play for 909 basketball games (1 had no
+play-by-play). Outputs: `C:\tmp\live_edge_accuracy\out_1117_1201.{md,json}`,
+`ctx_1117_1201.{md,json}` and `ctx_flags_1117_1201.jsonl`. Copies for the owners dashboard:
+`C:\SyndicateProd\owner_watch\inputs\live_edge_{accuracy,context}_latest.*`. The source map for every
+lane is `.syndicate/dashboard_data_sources.md`.
+
+### Shown on the rail vs priced but never shown
+
+The join:
+- 7,533 unique shown flags; 5,814 keyed to a graded game, 3,848 matched to a ledger flag.
+- 1,581 sit on games the ledger did not grade: NCAAF / NHL / soccer.
+- 1,966 keyed flags have no ledger flag, because the rail's calibrated number crossed 3 pp where the ledger's did not, or the line differs.
+- "Not shown" is mostly "the ~20-min monitor never sampled it", not a rail refusal.
+
+| cell (full game) | shown: flags / games, hit - fair | not shown: hit - fair |
+|---|---|---|
+| NCAAB ML | 286 / 253, **+9.0 [+4.1, +13.6]** | -2.6 [-4.5, -0.8] |
+| NCAAB spread | 1,059 / 529, +3.5 [-0.0, +6.8] | +2.2 [+1.2, +3.1] |
+| NCAAB total | 1,447 / 592, +3.5 [+0.3, +6.8] | +3.8 [+2.0, +5.7] |
+| WNCAAB total | 217 / 103, +8.6 [+1.8, +15.9] | +7.0 [+3.7, +10.5] |
+| NBA spread / total | 176 / 78 and 295 / 101, both ~0 | ~0 |
+
+What this shows:
+- **The rail's extra filters matter for NCAAB moneyline:** the ML flags it showed beat the line, and the ones it didn't trailed it. The filters are the stale-state hold, the age-now ceiling and the per-cell calibration (#847).
+- Everywhere else, shown and not-shown read the same.
+
+### What in-game conditions move a flag's result (positive = the flag is WITH the condition)
+
+About 150 cells were read at once, so roughly 7 will clear 0 by chance. Below are the ones with tight intervals and a story the other cuts support. Each is a lead to pre-register, not a result.
+
+| condition | cell | flags / games | hit - fair pp [95% CI] | against it |
+|---|---|---|---|---|
+| **Teams in the bonus, over flagged** | NCAAB total, 2 teams in bonus | 733 / 303 | **+13.7 [+8.6, +18.5]** | overs with 0 in bonus +2.8 [-1.8, +7.9] |
+| same | NCAAB total, 1 team in bonus | 611 / 265 | +12.8 [+6.5, +19.2] | |
+| **Bonus, under flagged** | WNCAAB total, 1 team in bonus | 277 / 85 | +18.3 [+8.7, +28.2] | WNCAAB overs ~0 in every bonus state |
+| **Flag goes with the last 2 min's scoring burst** | NCAAB total, run_2min high | 4,685 / 592 | **+9.6 [+7.5, +11.7]** | low +1.2 [-2.0, +4.6] |
+| same | WNCAAB total, run_2min high | 838 / 126 | +12.8 [+7.6, +18.2] | |
+| **Flag goes with the scoring pace** | NCAAB total, possession pace high | 5,399 / 570 | +6.6 [+3.3, +10.3] | low +1.5 [-2.4, +5.2] |
+| same | WNCAAB total, scoring pace vs line high | 938 / 118 | +12.0 [+5.5, +18.7] | low +0.8 |
+| **ML: backing the leader / the better-shooting team** | NCAAB ML, flagged team leading 3+ | 400 / 367 | +3.9 [+0.5, +7.6] | trailing -5.1 [-9.5, -0.5] |
+| same | NCAAB ML, eFG diff high | 190 / 189 | +7.8 [+2.4, +13.0] | low -4.9 [-10.5, +0.7] |
+| **NBA spread: backing the trailing team** | margin for flag < 1 | 1,347 / 106 | +7.8 [+2.5, +13.1] | leading 9+: -5.1, over-confident -13.9 |
+| Free throws already going against the flagged team | NCAAB spread, FT-rate diff low | 5,262 / 603 | +5.3 [+2.1, +8.4] | high -0.5 [-3.7, +2.9] |
+
+**Not supported:**
+- **Foul trouble** moves nothing that clears noise in any sport.
+- **Lead changes** (back-and-forth games) move nothing either.
+- **Hot shooting on totals** (eFG vs league) moves NCAAB/NBA totals within noise. WNCAAB unders do best when shooting is COLD, +10.8 [+2.9, +19.4], which is pace/regression, not a shooting edge.
+
+**Reading.**
+- In college totals the model beats the line most when free throws are coming and when scoring has just accelerated. The market is slow to price bonus free throws and a fresh scoring burst; the engine's end-game fouling captures some of it.
+- So the edge is a **timing / state-freshness** edge as much as a model edge. That fits #780's caution, and the stale-state hold the rail already applies.
+- In college ML the model over-rates comebacks and cold-shooting teams (O1-type over-confidence, concentrated on trailing teams).
+- In the NBA, big-lead spread flags are where the over-confidence lives.
+
+### Next (each the user's call; none is a betting change until it touches a live flag or stake)
+
+- **O2 refined:** show or weight the rail's college totals flags by bonus state and recent run, and NCAAB ML flags only when the flagged team leads. Pre-register these on 12-02..12-15 games before any change.
+- **O4 confirmed as the top engine lead:** the college bonus mechanism. Bonus-state overs are the single biggest cell.
+- **O6 (momentum) gets a narrow form:** a 2-minute scoring run, on totals, in college. Test it in the engine only together with the bonus, because both are free-throw and possession effects.
+- **Foul trouble: not worth building now** (no signal).

@@ -72,7 +72,7 @@ def test_flag_features_are_oriented_to_the_flag():
     under = dict(over, side="under")
     o, u = ctx.flag_features(over, state, means), ctx.flag_features(under, state, means)
     assert o["scoring_pace_vs_line"] == pytest.approx(-u["scoring_pace_vs_line"])
-    assert o["in_bonus"] == 1 and u["in_bonus"] == -1
+    assert o["in_bonus"] == "over 1" and u["in_bonus"] == "under 1"
 
 
 def test_bucketise_small_integers_by_value_and_continuous_by_tertile():
@@ -81,3 +81,4 @@ def test_bucketise_small_integers_by_value_and_continuous_by_tertile():
     rows = [{"x": float(v)} for v in range(30)]
     groups = ctx.bucketise(rows, "x")
     assert len(groups) == 3 and sum(len(g) for g in groups.values()) == 30
+    assert set(ctx.bucketise([{"x": "over 0"}, {"x": "under 2"}], "x")) == {"over 0", "under 2"}

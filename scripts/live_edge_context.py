@@ -23,7 +23,7 @@ FEATURES (basketball: nba, wnba, ncaab, wncaab), all from plays strictly before 
   efg_dev                totals: both teams' eFG so far vs the league mean, signed (hot shooting)
   efg_diff               spreads/ML: flagged team eFG - opponent eFG so far (shooting luck)
   ft_rate_diff           spreads/ML: flagged team FTA/FGA - opponent's
-  in_bonus               totals: either team shooting bonus free throws now (count of teams), signed
+  in_bonus               totals: "<over|under> <teams in the bonus now, 0-2>" (categorical)
                          spreads/ML: flagged team in the bonus (1), opponent (-1), both / neither (0)
   foul_trouble_diff      spreads/ML: opponent's players in foul trouble - flagged team's
   run_2min               points in the last 120 s of game clock: totals both teams combined, signed
@@ -269,7 +269,9 @@ def flag_features(flag: Mapping[str, Any], f: Mapping[str, Any], means: Mapping[
         e = _efg(both)
         if e is not None and means:
             out["efg_dev"] = sign * (e - means["efg"])
-        out["in_bonus"] = sign * (int(f["home_in_bonus"]) + int(f["away_in_bonus"]))
+        # Categorical, not signed: a signed 0 split "-0" (unders) from "0" (overs) and hid the side.
+        out["in_bonus"] = f'{flag["side"]} {int(f["home_in_bonus"]) + int(f["away_in_bonus"])}'
+
         expected = total / elapsed * RUN_WINDOW_S if f["elapsed"] >= 300 else None
         if expected is not None:
             out["run_2min"] = sign * (f["run_home"] + f["run_away"] - expected)
@@ -288,9 +290,15 @@ def flag_features(flag: Mapping[str, Any], f: Mapping[str, Any], means: Mapping[
 
 
 def bucketise(rows: list[dict[str, Any]], feature: str) -> dict[str, list[dict[str, Any]]]:
-    vals = sorted(r[feature] for r in rows if r.get(feature) is not None)
-    if not vals:
+    present = [r for r in rows if r.get(feature) is not None]
+    if not present:
         return {}
+    if isinstance(present[0][feature], str):
+        by: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for r in present:
+            by[str(r[feature])].append(r)
+        return dict(by)
+    vals = sorted(r[feature] for r in present)
     distinct = sorted(set(vals))
     groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     if len(distinct) <= 5:
