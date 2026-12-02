@@ -121,6 +121,7 @@ PREREG_780_BLIND = {"sport": "ncaab", "market": "totals", "segment": "full", "mi
 R_PREREG_BLIND = "withheld_prereg_780_blind"
 
 R_NO_FINALS_SOURCE = "no_finals_source_for_sport"
+_DRAW_SPORTS = frozenset({"soccer", "nfl", "ncaaf"})  # = live_gameline_score.DRAW_IS_A_REAL_OUTCOME
 R_PUSH = "push"
 R_NO_EDGE = "no_edge_pp"
 R_OLD_QUOTE = "quote_older_than_max"
@@ -210,6 +211,7 @@ def flag_from_row(row: Mapping[str, Any], *, min_edge_pp: float, max_quote_age: 
         "sport": sport,
         "date": row.get("date"),
         "event_id": row.get("event_id"),
+        "game_pk": row.get("game_pk"),
         "home_team": row.get("home_team"),
         "away_team": row.get("away_team"),
         "market": market,
@@ -265,6 +267,10 @@ def outcome(flag: Mapping[str, Any], home: float, away: float) -> bool | None:
     family, side, line = _OUTCOME_FAMILY[flag["family"]], flag["side"], flag["line"]
     if family == "ml":
         if home == away:
+            # A level final in a sport that can draw is "home did not win" in the ledger's h2h frame
+            # (`live_gameline_score.DRAW_IS_A_REAL_OUTCOME`): the away/not-home side wins. Elsewhere a push.
+            if flag.get("sport") in _DRAW_SPORTS:
+                return side == "away"
             return None
         return (home > away) == (side == "home")
     if line is None:
@@ -283,7 +289,8 @@ def outcome(flag: Mapping[str, Any], home: float, away: float) -> bool | None:
 class EspnFinals:
     """(home, away) points for a flag's game and segment, from ESPN, or (None, reason)."""
 
-    def __init__(self, *, cache_dir: str | None = None, fetch_json: Callable[[str], Any] | None = None) -> None:
+    def __init__(self, *, cache_dir: str | None = None, fetch_json: Callable[[str], Any] | None = None,
+                 soccer_finals: Any = None) -> None:
         from syndicate.features.shared import population_outcomes_espn as poe
         from syndicate.features.shared.population_outcomes_espn import EspnPopulationSettler, HANDLED_SPORTS
 
@@ -297,9 +304,16 @@ class EspnFinals:
         # The ESPN event behind the last `score` call (None when it found none): its id and team
         # abbreviations are what the rail's own flags are keyed on (`--rail-flags`).
         self.last_event: dict[str, Any] | None = None
+        # SOCCER: the soccer owner's finals (`scripts/soccer_live_finals.py`, `SoccerFinals.score(flag)` ->
+        # ((home, away), None) | (None, reason), ledger-oriented; full = the 90-minute score; h1 / h2).
+        self.soccer = soccer_finals
 
     def score(self, flag: Mapping[str, Any]) -> tuple[tuple[float, float] | None, str | None]:
         sport = flag["sport"]
+        if sport == "soccer" and self.soccer is not None:
+            self.last_event = None
+            pair, why = self.soccer.score(flag)
+            return (None, why or "soccer_final_unavailable") if pair is None else ((float(pair[0]), float(pair[1])), None)
         if sport not in self.handled:
             return None, R_NO_FINALS_SOURCE
         # The ledger's `date` is the board's Central slate date; ESPN files a game under its
@@ -646,12 +660,19 @@ def main(argv: list[str] | None = None) -> int:
                     help="grade the blind #780 NCAAB totals cell too (only once that lane has graded it)")
     ap.add_argument("--rail-flags", default=None,
                     help="the rail monitor's shown flags (railmon readings/flags.jsonl): adds the shown / not-shown split")
+    ap.add_argument("--soccer-finals", default=None,
+                    help="soccer_live_finals.jsonl from scripts/soccer_live_finals.py (soccer owner)")
     ap.add_argument("--flags-out", default=None, help="every graded flag, one JSON per line (feature studies)")
     args = ap.parse_args(argv)
 
     root = Path(args.ledger_root)
     start, end = date.fromisoformat(args.start), date.fromisoformat(args.end)
-    finals = EspnFinals(cache_dir=args.cache_dir)
+    soccer = None
+    if args.soccer_finals and Path(args.soccer_finals).exists():
+        from scripts.soccer_live_finals import SoccerFinals
+
+        soccer = SoccerFinals.from_file(args.soccer_finals)
+    finals = EspnFinals(cache_dir=args.cache_dir, soccer_finals=soccer)
     graded_all: list[dict[str, Any]] = []
     refusals_by_sport: dict[str, dict[str, int]] = {}
     files_by_sport: dict[str, int] = {}

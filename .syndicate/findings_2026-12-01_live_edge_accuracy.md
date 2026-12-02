@@ -309,3 +309,19 @@ The strongest bucket is flags going with a hot scoring pace, +14.2 [+8.7, +19.3]
 - **Window:** slate dates from the #835 load through the last bowl. If #835 does not load, from 12-08.
 - **Verdict:** R1-R5's verdict logic, with a 30-game minimum.
 - **Grade:** once, after the last bowl, beside R6.
+
+## 2026-12-02: soccer graded (the soccer owner's finals, PR #145 `scripts/soccer_live_finals.py`)
+
+- **Coverage:** 3,851 of 4,213 soccer first-sighting flags graded, 11-17..12-01; 362 are pushes. A two-way h2h draw settles as "home did not win" (DRAW_IS_A_REAL_OUTCOME).
+- **Soccer is paper-only.**
+
+| cell | flags / games | hit - fair pp [95% CI] | hit - model pp |
+|---|---|---|---|
+| ML | 336 / 191 | -0.1 [-2.1, +1.9] | -9.3 |
+| spread | 1,874 / 191 | +4.3 [+1.9, +6.9] | -13.5 |
+| total | 1,641 / 195 | +4.6 [+1.7, +7.5] | -10.2 |
+
+- **The most over-confident sport:** at 12 pp+ the model overstates by 15-20 pp.
+- **Weaker on the freshest quotes** (<= 30 s): spread +4.2 [-0.3, +8.8], total +2.6 [-1.4, +6.8]. Part of the soccer edge is stale prices.
+- **Phase reads `unknown`:** soccer ledger rows carry no period / clock and no `progress_fraction`, which is an instrument gap.
+- **The daily task** now refreshes the soccer finals and grades soccer. It also writes the football context (`live_edge_context_football_latest.*`).

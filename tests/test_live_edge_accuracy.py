@@ -155,3 +155,21 @@ def test_espn_finals_reads_a_completed_scoreboard():
     assert finals.score(flag) == ((112.0, 108.0), None)
     h1 = finals.score(dict(flag, segment="h1"))
     assert h1 == ((58.0, 55.0), None)
+
+
+def test_level_final_in_a_draw_sport_is_not_a_home_win():
+    home = _flag(sport="soccer", market="h2h", line=None)
+    away = _flag(sport="soccer", market="h2h", line=None, edge_pp=-5.0, model_home_win_prob=0.45)
+    assert lea.outcome(home, 1, 1) is False and lea.outcome(away, 1, 1) is True
+    assert lea.outcome(_flag(market="h2h", line=None), 100, 100) is None  # nba: a push
+
+
+def test_soccer_routes_to_the_soccer_owners_finals():
+    class _Soccer:
+        def score(self, flag):
+            return ((2, 1), None) if flag["segment"] == "full" else (None, "no_h1")
+
+    finals = lea.EspnFinals(fetch_json=lambda url: None, soccer_finals=_Soccer())
+    assert finals.score(_flag(sport="soccer")) == ((2.0, 1.0), None)
+    assert finals.score(_flag(sport="soccer", segment="h1")) == (None, "no_h1")
+    assert lea.EspnFinals(fetch_json=lambda url: None).score(_flag(sport="soccer")) == (None, lea.R_NO_FINALS_SOURCE)
