@@ -288,6 +288,14 @@ def strip_tiles(day, rows, extra, results, is_today):
         ("College totals below the score", "–" if floor is None else str(floor), "" if floor is None else ("good" if floor == 0 else "bad")),
         ("Card contradictions", "–" if contra is None else str(contra), "" if contra is None else ("good" if contra == 0 else "bad")),
     ]
+    # Since 12-02 the probe counts a row the rail's stale-state hold suppresses as HELD, not missed (by design), and
+    # reports when its copy of the page's flag limits drifts from the served page's.
+    held = g(rows, "flags_held")
+    if held:
+        tiles.append(("Flags held (stale game state)", str(sum(int(x or 0) for x in held)), ""))
+    drift = sorted({f"{d[0]}: probe {d[1]}, page {d[2]}" for x in rows for d in (x.get("probe_constant_drift") or [])})
+    if drift:
+        tiles.append(("Probe flag limits differ from the page", esc("; ".join(drift)), "bad"))
     return '<div class="tiles">' + "".join(f'<div class="tile {c}"><div class="v">{v}</div><div class="k">{esc(k)}</div></div>' for k, v, c in tiles) + "</div>"
 
 
@@ -415,7 +423,8 @@ def readings_table(rows, limit=80):
     for r in reversed(rows[-limit:]):
         trs.append("<tr>" + "".join(f"<td>{c}</td>" for c in [
             esc(fmt_ct(r["at"])), num(r.get("live_games")), num(r.get("flags_shown")),
-            f"{num(r.get('flags_false'))} / {num(r.get('flags_missed'))}", num(r.get("dark_rows")), num(r.get("live_games_no_model")),
+            f"{num(r.get('flags_false'))} / {num(r.get('flags_missed'))}" + (f" ({num(r.get('flags_held'))} held)" if r.get("flags_held") else ""),
+            num(r.get("dark_rows")), num(r.get("live_games_no_model")),
             num(fresh_share(r), 0, "%"), num(r.get("floor_violations")), f"{num(r.get('board_pub_gap_median_s'))} / {num(r.get('board_pub_gap_max_s'))}",
             num(r.get("query_s"), 1), num(r.get("live_rows")), num(r.get("host_load"), 1)]) + "</tr>")
     return card("Readings", '<div class="tblwrap"><table><thead><tr><th>Time (CST)</th><th>Live</th><th>Flags</th><th>False / missed</th><th>Dark rows</th>'

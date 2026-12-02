@@ -262,6 +262,36 @@ def test_venue_price_hidden():
     assert scc.check_venue_price_hidden(worse, l2)["bad"] == 0
 
 
+def test_venue_price_hidden_counts_only_a_venue_the_board_does_not_show():
+    # 12-01: kalshi -285 against a board best of bovada -290. Since step 1e the card shows any Kalshi / Polymarket
+    # price the row's grid holds (`venue_prices`), so only a venue absent from the grid (and not the best book) is hidden.
+    base = {"event_id": "e1", "market": "spreads_alt", "player_name": None, "side": "home", "line": -1.5, "segment": "full"}
+    order = {"orders": [dict(base, book="kalshi", requested_price=-285, ev_pct=2.5)]}
+
+    def board(**quote):
+        q = {"fair_probability": 0.72, "bookmaker": "bovada", "price": -290, **quote}
+        return scc.layer2_records({"rows": [_l2_row(**{k: v for k, v in base.items()}, quote=q)]})
+
+    hidden = scc.check_venue_price_hidden(order, board(book_prices={"bovada": -290, "draftkings": -300}))
+    assert (hidden["n"], hidden["bad"], hidden["beat_best_but_shown"]) == (1, 1, 0)
+    assert hidden["examples"][0]["board_venues"] == []
+
+    same = scc.check_venue_price_hidden(order, board(book_prices={"bovada": -290, "kalshi": -285}))
+    assert (same["bad"], same["beat_best_but_shown"], same["shown_at_other_price"]) == (0, 1, 0)
+
+    other = scc.check_venue_price_hidden(order, board(book_prices={"bovada": -290, "kalshi": -310}))
+    assert (other["bad"], other["beat_best_but_shown"], other["shown_at_other_price"]) == (0, 1, 1)
+    assert other["shown_examples"][0]["board_shows"] == "kalshi -310"
+
+    # a Polymarket order matches the grid's `polymarket_us` key too
+    poly = {"orders": [dict(base, book="polymarket", requested_price=-285)]}
+    assert scc.check_venue_price_hidden(poly, board(book_prices={"bovada": -290, "polymarket_us": -280}))["bad"] == 0
+
+    # the venue IS the board's best book: it is the Best price itself
+    best = scc.check_venue_price_hidden(order, board(bookmaker="kalshi", price=-290, book_prices={"kalshi": -290}))
+    assert best["bad"] == 0 and best["beat_best_but_shown"] == 1
+
+
 def test_sport_card_bias():
     layer1 = {"games": [{"away_team": "Away Club", "home_team": "Home Club", "rows": [{"market": "h2h", "segment": "full", "consensus": {"away": 100, "home": -120}}]}]}
     fair_away = scc.american_to_prob(100) / (scc.american_to_prob(100) + scc.american_to_prob(-120))

@@ -349,3 +349,18 @@ ffba9bb4f424f556750f3558a2e9d28f4b45e4023c1bae1ba27810886e7ef325 */c/tmp/elp/m3_
   `6803721ec6fcf62b0eea1acf8955b1345887cbbccf3ca2768f0560d782b0ab1c`. All 17 pins in `pins.sha256` verify.
 - **Permission mode.** The task did not keep this session's permission mode (it was created in a turn not typed in the
   desktop app), so a run may pause for approvals. The user can set a mode by editing the task in the app.
+
+## POST-#834 RE-CHECK: NOT READ (recorded 2026-12-02 8:09 AM CST)
+
+- **The run did not finish.** Task `engine-learner-kalshi-recheck-1201` started Tue 12-01 10:00 AM CST (session
+  `local_3c3bc659`). After 5 turns, one of its Bash calls ended "interrupted by user for tool use", and the session
+  closed `error_during_execution`. No verdict, no `push_result.py` push, no Engine Watch update. The likely cause is
+  the one this file already names: the task was created in a turn not typed in the app, so it did not carry Bypass
+  mode, and a tool call stopped for an approval nobody gave. This is believed, not verified.
+- **A re-run over the registered span would be INVALID by V2.** The NBA pool load (deploys.md 2026-11-30 00:54:07Z,
+  6:54 PM CST 11-29) added `LIVE_ODDS_WORKER__SYNDICATE_NBA_LIVE_RESIM_WORKERS=2` to `local_production.env`. That is
+  inside 2026-11-24T08:31Z..2026-12-01T08:00Z, and V2 breaks on "any change ... in the NBA keys in
+  `local_production.env`". The draws were measured byte-identical at one seed, but V2 is mechanical and is not
+  re-argued here.
+- **Status:** NOT READ. M2b stays held, as it would on NOTHING or INVALID. A re-check on a clean span is a new
+  registration and the user's decision. Nothing ran, nothing loaded; betting change no.

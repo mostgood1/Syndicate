@@ -139,6 +139,26 @@ def norm_team(name: Any) -> str:
 # ---------------------------------------------------------------- extraction
 
 
+#: The venues the live book buys at, as prefixes of the quote grid's book keys ("polymarket" and "polymarket_us").
+LIVE_VENUE_PREFIXES = ("kalshi", "polymarket")
+
+
+def _venue_key(book: Any) -> str | None:
+    b = str(book or "").strip().lower()
+    return next((p for p in LIVE_VENUE_PREFIXES if b.startswith(p)), None)
+
+
+def _venue_grid(book_prices: Any) -> dict[str, Any]:
+    """{venue: price} for the live venues the row's quote grid prices (the first key per venue)."""
+    out: dict[str, Any] = {}
+    if isinstance(book_prices, dict):
+        for book, price in book_prices.items():
+            v = _venue_key(book)
+            if v and v not in out and price is not None:
+                out[v] = price
+    return out
+
+
 def layer2_records(payload: dict) -> dict[tuple, dict]:
     out: dict[tuple, dict] = {}
     for r in payload.get("rows") or []:
@@ -165,6 +185,8 @@ def layer2_records(payload: dict) -> dict[tuple, dict]:
                 "fee": fee if isinstance(fee, (int, float)) and not isinstance(fee, bool) and fee >= 0 else 0.0,
                 "book": q.get("bookmaker"),
                 "price": q.get("price"),
+                # step 1e: the card's `venue_prices` comes from this grid, so a venue priced here is SHOWN on the board
+                "venue_grid": _venue_grid(q.get("book_prices")),
                 "suggested": bool(r.get("suggested")),
                 "live": bool(r.get("is_live")),
                 "sport": r.get("sport"),
@@ -550,17 +572,40 @@ def check_live_tag_follows_verdict(verdict: dict, got: dict) -> dict:
 
 
 def check_venue_price_hidden(live: dict, l2: dict) -> dict:
+    """A live order bought at a better price than the board's best, at a venue the board does not show for that line.
+
+    Since step 1e (loaded 2026-11-27) the card shows Kalshi / Polymarket beside the best book wherever the row's quote
+    grid prices them (`venue_prices`), and a venue that IS the best book is the Best price itself. So the venue is
+    hidden only when it is neither. Before this, the check counted every order that beat the best book, shown or
+    not: 1 of 1 on 11-29 and 12-01. A shown venue price that differs from the order's (the board's aggregator grid
+    against the venue's own feed, read at another moment) is counted in `shown_at_other_price`, not judged.
+    """
     n = 0
     bad = []
+    shown_better = 0
+    shown_other = []
     for o in live.get("orders") or []:
         row = l2.get(line_key(o.get("event_id"), o.get("market"), o.get("player_name"), o.get("side"), o.get("line"), o.get("segment")))
         po, pb = american_to_prob(o.get("requested_price")), american_to_prob(row.get("price") if row else None)
         if not row or po is None or pb is None:
             continue
         n += 1
-        if po < pb - 1e-9:  # the order paid less implied probability = a better price than the board shows
-            bad.append({"market": o.get("market"), "order": f"{o.get('book')} {o.get('requested_price')}", "board_best": f"{row.get('book')} {row.get('price')}", "order_ev": o.get("ev_pct"), "board_ev": row.get("ev")})
-    return {"check": "venue_price_hidden", "n": n, "bad": len(bad), "limit": 0, "examples": bad[:5]}
+        if not po < pb - 1e-9:  # the order did not beat the board's best price: nothing better was hidden
+            continue
+        venue = _venue_key(o.get("book"))
+        grid = row.get("venue_grid") or {}
+        if venue and (venue == _venue_key(row.get("book")) or venue in grid):
+            shown_better += 1
+            if venue in grid and american_to_prob(grid[venue]) != po:
+                shown_other.append({"market": o.get("market"), "order": f"{o.get('book')} {o.get('requested_price')}",
+                                    "board_shows": f"{venue} {grid[venue]}", "board_best": f"{row.get('book')} {row.get('price')}"})
+            continue
+        bad.append({"market": o.get("market"), "order": f"{o.get('book')} {o.get('requested_price')}",
+                    "board_best": f"{row.get('book')} {row.get('price')}", "board_venues": sorted(grid),
+                    "order_ev": o.get("ev_pct"), "board_ev": row.get("ev")})
+    return {"check": "venue_price_hidden", "n": n, "bad": len(bad), "limit": 0, "examples": bad[:5],
+            "beat_best_but_shown": shown_better, "shown_at_other_price": len(shown_other),
+            "shown_examples": shown_other[:3]}
 
 
 #: Layer 1 game states whose consensus is an in-play price. A pregame card's win probability is not comparable to

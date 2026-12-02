@@ -109,7 +109,13 @@ for (const item of merged) {
   if (!liveRowsByGame.has(key)) liveRowsByGame.set(key, []);
   liveRowsByGame.get(key).push(item);
 }
-const out = { missing, railDate: state.date, items: items.length, dateFiltered: dateFiltered.length, merged: merged.length, cards: [], chips: chips.length };
+// The served page's own flag limits, so the probe can report when its independent copy drifts from them. On 11-30 the
+// page's max age now went 300 -> 180 s and the probe kept 300: 30 of 12-01's 77 "missed" flags were that drift.
+const pageConst = (name) => { const m = html.match(new RegExp(`const ${name} = ([0-9.]+);`)); return m ? Number(m[1]) : null; };
+const pageConstants = { LIVE_EDGE_MIN_PP: pageConst('LIVE_EDGE_MIN_PP'),
+  LIVE_EDGE_FRESH_QUOTE_SECONDS: pageConst('LIVE_EDGE_FRESH_QUOTE_SECONDS'),
+  LIVE_EDGE_MAX_AGE_NOW_SECONDS: pageConst('LIVE_EDGE_MAX_AGE_NOW_SECONDS') };
+const out = { missing, railDate: state.date, items: items.length, dateFiltered: dateFiltered.length, merged: merged.length, cards: [], chips: chips.length, pageConstants };
 for (const game of cards) {
   const chip = api.chipForGame(game);
   const live = chip ? chip.state === 'live' : Boolean(game.hasLive);
@@ -133,6 +139,9 @@ for (const game of cards) {
       book_age_seconds: r.book_age_seconds ?? (r.quote || {}).book_age_seconds ?? null,
       seen_age_seconds: (r.quote || {}).quote_seen_age_seconds ?? null, price_grid_generated_at: r.price_grid_generated_at || null,
       source: r.source || null, live_total: r.live_total ?? null,
+      // The rail's stale-state hold (lane live-state-freshness-guard, 11-30): the page never flags a held row, so the
+      // probe counts a held row that would otherwise flag as HELD, not missed.
+      live_stale_hold: r.live_stale_hold || null, live_state_age_s: r.live_state_age_s ?? null,
       fresh: api.liveRowFreshEdge(r, resp, nowMs), gap: api.liveRowGap(r),
       ageNow: api.liveQuoteAgeNowSeconds(r, resp, nowMs),
     }));

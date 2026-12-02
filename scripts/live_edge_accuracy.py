@@ -281,6 +281,9 @@ class EspnFinals:
 
         self.handled = HANDLED_SPORTS
         self._settler = EspnPopulationSettler(cache_dir=cache_dir, fetch_json=fetch_json)
+        # The ESPN event behind the last `score` call (None when it found none): its id and team
+        # abbreviations are what the rail's own flags are keyed on (`--rail-flags`).
+        self.last_event: dict[str, Any] | None = None
 
     def score(self, flag: Mapping[str, Any]) -> tuple[tuple[float, float] | None, str | None]:
         sport = flag["sport"]
@@ -290,6 +293,7 @@ class EspnFinals:
         # Eastern date, the same day for every evening tip this platform carries.
         shaped = {"home_team": flag["home_team"], "away_team": flag["away_team"], "commence_time": flag["date"]}
         event, why = self._settler._locate(sport, shaped)
+        self.last_event = event
         if event is None:
             return None, why or "game_not_found"
         if not event.get("completed"):
@@ -326,8 +330,133 @@ def grade_flags(flags: list[dict[str, Any]], finals: Any, refusals: dict[str, in
         if hit is None:
             refusals[f"ungraded:{R_PUSH}"] = refusals.get(f"ungraded:{R_PUSH}", 0) + 1
             continue
-        graded.append({**flag, "final_home": pair[0], "final_away": pair[1], "hit": hit})
+        event = getattr(finals, "last_event", None) or {}
+        graded.append({
+            **flag, "final_home": pair[0], "final_away": pair[1], "hit": hit,
+            "espn_event_id": str(event.get("event_id") or "") or None,
+            "espn_home_abbr": _abbr(event.get("home")),
+            "espn_away_abbr": _abbr(event.get("away")),
+        })
     return graded
+
+
+def _abbr(side: Any) -> str | None:
+    names = side.get("names") if isinstance(side, Mapping) else None
+    if isinstance(names, list) and len(names) >= 4 and names[3]:
+        return str(names[3]).strip().upper()
+    return None
+
+
+# ---------------------------------------------------------------------------------------------
+# WHAT THE RAIL ACTUALLY SHOWED (`--rail-flags`). The rail monitor (lane layer2-rail-monitor) reads
+# the live page every ~20 min and appends every flag it sees to `C:\tmp\railmon\readings\flags.jsonl`
+# -- the data behind the Rail Watch dashboard. A shown flag is keyed (chip = ESPN event id, market,
+# segment, side text such as "o137.5", "QUIN -5.5" or "MEM"). Joining it to the ledger's flags splits
+# every cell into SHOWN on the rail vs priced but NEVER SHOWN (the page's stale-state hold, its
+# age-now ceiling, and the monitor's ~20 min sampling all sit between the two).
+# ---------------------------------------------------------------------------------------------
+_RAIL_MARKET = {"totals": "totals", "totals_alt": "totals", "spreads": "spreads", "spreads_alt": "spreads", "h2h": "h2h"}
+_MINUS = "\u2212"
+
+
+def _num(text: Any) -> float | None:
+    if text is None:
+        return None
+    text = str(text).replace(_MINUS, "-").strip()
+    return 0.0 if text.upper() == "PK" else _f(text)
+
+
+def rail_flag_key(rail: Mapping[str, Any], home_abbr: str | None, away_abbr: str | None) -> tuple[Any, ...] | None:
+    """(espn event, market, segment, ledger-frame line, ledger side) for one shown flag, or None.
+
+    Spreads: the rail names a team and ITS handicap; the ledger's line is the home-cover threshold
+    on (home - away), so a home side at L is line -L and an away side at L is line +L.
+    """
+    market = _RAIL_MARKET.get(str(rail.get("market") or "").strip().lower())
+    if market is None:
+        return None
+    chip = str(rail.get("chip") or "").strip()
+    segment = str(rail.get("segment") or "full").strip().lower() or "full"
+    side = str(rail.get("side") or "").replace(_MINUS, "-").strip()
+    if not chip or not side:
+        return None
+    if market == "totals":
+        line = _num(side[1:])
+        if side[0] not in "ou" or line is None:
+            return None
+        return (chip, market, segment, line, "over" if side[0] == "o" else "under")
+    parts = side.split()
+    team = parts[0].upper()
+    if home_abbr and team == home_abbr:
+        which = "home"
+    elif away_abbr and team == away_abbr:
+        which = "away"
+    else:
+        return None
+    if market == "h2h":
+        return (chip, market, segment, None, which)
+    line = _num(parts[1]) if len(parts) > 1 else None
+    if line is None:
+        return None
+    return (chip, market, segment, -line if which == "home" else line, which)
+
+
+def ledger_rail_key(flag: Mapping[str, Any]) -> tuple[Any, ...] | None:
+    if not flag.get("espn_event_id"):
+        return None
+    market = _RAIL_MARKET.get(flag["market"])
+    line = None if market == "h2h" else flag["line"]
+    return (flag["espn_event_id"], market, flag["segment"], line, flag["side"])
+
+
+def mark_rail_shown(graded: list[dict[str, Any]], rail_rows: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    """Set `rail_shown` on every graded ledger flag the rail also flagged; return the join counts.
+
+    Only games the ledger graded are joinable (their ESPN abbreviations come from that grade), so a
+    shown flag on any other game is counted, never dropped silently.
+    """
+    abbrs: dict[str, tuple[str | None, str | None]] = {}
+    for f in graded:
+        if f.get("espn_event_id"):
+            abbrs[f["espn_event_id"]] = (f.get("espn_home_abbr"), f.get("espn_away_abbr"))
+    shown: set[tuple[Any, ...]] = set()
+    counts = {"rail_flags_read": 0, "rail_flags_unique": 0, "rail_game_not_in_ledger_grade": 0,
+              "rail_side_unparsed": 0, "rail_flags_keyed": 0}
+    seen_raw: set[tuple[Any, ...]] = set()
+    for rail in rail_rows:
+        counts["rail_flags_read"] += 1
+        raw = (rail.get("chip"), rail.get("market"), rail.get("segment"), rail.get("side"))
+        if raw in seen_raw:
+            continue
+        seen_raw.add(raw)
+        counts["rail_flags_unique"] += 1
+        chip = str(rail.get("chip") or "").strip()
+        if chip not in abbrs:
+            counts["rail_game_not_in_ledger_grade"] += 1
+            continue
+        key = rail_flag_key(rail, *abbrs[chip])
+        if key is None:
+            counts["rail_side_unparsed"] += 1
+            continue
+        counts["rail_flags_keyed"] += 1
+        shown.add(key)
+    matched: set[tuple[Any, ...]] = set()
+    for f in graded:
+        key = ledger_rail_key(f)
+        f["rail_shown"] = key in shown
+        if f["rail_shown"]:
+            matched.add(key)
+    counts["rail_keys_matched_to_ledger"] = len(matched)
+    counts["rail_keys_unmatched"] = len(shown - matched)
+    counts["ledger_flags_shown"] = sum(1 for f in graded if f["rail_shown"])
+    return counts
+
+
+def read_rail_flags(path: Path, start: date, end: date) -> list[dict[str, Any]]:
+    """Shown flags sighted on the Central slate dates start..end (06:00Z rollover)."""
+    lo = f"{start.isoformat()}T06:00"
+    hi = f"{(end + timedelta(days=1)).isoformat()}T06:00"
+    return [row for row in read_jsonl(path) if lo <= str(row.get("read_at") or "") < hi]
 
 
 def _game(flag: Mapping[str, Any]) -> Any:
@@ -404,6 +533,8 @@ def build_report(graded: list[dict[str, Any]], *, min_games: int, boot: int, see
         "sport_market_edge": lambda f: (f["sport"], f["family"], _scope(f), f["edge_bucket"]),
         "sport_market_phase": lambda f: (f["sport"], f["family"], _scope(f), f["phase"]),
         "sport_market_segment": lambda f: (f["sport"], f["family"], f["segment"]),
+        "rail_shown": lambda f: ((f["sport"], f["family"], _scope(f), "shown" if f["rail_shown"] else "not_shown")
+                                 if "rail_shown" in f else None),
         # #780 showed a stale quote makes the model look better; a cell that only beats the line on
         # older quotes is the market's lag, not the model's skill.
         "sport_market_phase_quote_age": lambda f: (f["sport"], f["family"], _scope(f), f["phase"], _age_bucket(f)),
@@ -412,7 +543,9 @@ def build_report(graded: list[dict[str, Any]], *, min_games: int, boot: int, see
     for name, keyfn in cuts.items():
         groups: dict[tuple[Any, ...], list[Mapping[str, Any]]] = defaultdict(list)
         for f in graded:
-            groups[keyfn(f)].append(f)
+            key = keyfn(f)
+            if key is not None:
+                groups[key].append(f)
         report[name] = {" | ".join(str(p) for p in key): summarise(rows, min_games=min_games, boot=boot, rng=rng)
                         for key, rows in sorted(groups.items(), key=lambda kv: tuple(str(x) for x in kv[0]))}
     return report
@@ -457,7 +590,7 @@ def render_markdown(meta: Mapping[str, Any], report: Mapping[str, Any]) -> str:
     header = ("| cell | flags | games | hit | fair | model | hit-fair pp [95% CI] | hit-model pp [95% CI] "
               "| Brier model-fair | verdict |")
     for cut in ("all", "sport", "sport_market", "sport_market_edge", "sport_market_phase", "sport_market_segment",
-                "sport_market_phase_quote_age"):
+                "rail_shown", "sport_market_phase_quote_age"):
         lines += [f"## {cut}", "", header, "|---|---|---|---|---|---|---|---|---|---|"]
         for cell, s in report.get(cut, {}).items():
             if s.get("status") == "EMPTY":
@@ -496,6 +629,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--md-out", default=None)
     ap.add_argument("--include-prereg-780", action="store_true",
                     help="grade the blind #780 NCAAB totals cell too (only once that lane has graded it)")
+    ap.add_argument("--rail-flags", default=None,
+                    help="the rail monitor's shown flags (railmon readings/flags.jsonl): adds the shown / not-shown split")
     ap.add_argument("--flags-out", default=None, help="every graded flag, one JSON per line (feature studies)")
     args = ap.parse_args(argv)
 
@@ -521,12 +656,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[live_edge_accuracy] {sport}: files={len(files)} flags={len(flags)} graded={len(graded)}",
               file=sys.stderr, flush=True)
 
+    rail_counts = None
+    if args.rail_flags:
+        rail_counts = mark_rail_shown(graded_all, read_rail_flags(Path(args.rail_flags), start, end))
+        print(f"[live_edge_accuracy] rail join: {rail_counts}", file=sys.stderr, flush=True)
     report = build_report(graded_all, min_games=args.min_games, boot=args.boot, seed=args.seed)
     meta = {
         "start": args.start, "end": args.end, "min_edge_pp": args.min_edge_pp,
         "max_quote_age": args.max_quote_age, "min_games": args.min_games, "boot": args.boot,
         "seed": args.seed, "ledger_files": files_by_sport, "refusals": refusals_by_sport,
         "espn_counters": dict(finals._settler.counters),
+        "rail_join": rail_counts,
     }
     md = render_markdown(meta, report)
     print(md)

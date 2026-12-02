@@ -65622,3 +65622,31 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
   - Every #864 reading is MET on its own criteria: three CST days with 0 + 0 request-path lines; the week-12 archive present, 16/16 final and scored; 16/16 player boxes.
   - No backfill is needed, because the archive exists. Closing #864 is the user's call.
 - Scripts (read-only): `C:\tmp\snf1129\arch864\find_archived.sh`, `ctx.sh`.
+
+## 2026-12-02 01:50Z (7:50 PM CST 12-01) -- READING (no deploy): BC-081 college end-game freshness gate, first nights after its 16:33:38Z 11-30 load (lane college-basketball-owner) -- **MET**
+
+- betting change: no (a reading)
+- **Loaded:** refresh-worker pid 4110879 on f72ad57a8 (contains 75ff08ce2), board child 4110982, both started after the 16:32:46Z combined restart (read 16:38:52Z 11-30). `SYNDICATE_COLLEGE_ENDGAME_FRESHNESS` absent in the process = ON.
+- **The gate acts:** refresh-worker.log since the load has 365 `COLLEGE_ENDGAME_FRESHNESS` lines, judged 9,871 rows in total, refused `college_endgame_state_stale` 860 and `college_overtime_spread_not_priced` 78.
+- **Nothing stale got through:** in the NCAAB/WNCAAB ledgers for 11-30 and 12-01 (rows recorded after 16:34Z 11-30), the priced full-game h2h/spreads rows in the last 4:00 or OT number 15/74 + 1/5 (11-30) and 8/31 + 3/1 (12-01). **0** have state age > 60 s at the build. One h2h row reads 60.0 s at RECORD time (The Citadel @ Charleston Southern, 01:39:31Z 12-02), which is <= 60 s at the build. Refused rows do not reach the ledger: they leave at the stale chain before a record.
+- Script: `C:\tmp\cbbowner_endgame_load\reading.py` (nice 19, read-only).
+- verify (still owed): the graded outcome of the late rows that stayed priced, against the 11-21..11-28 baseline (h2h Brier at <= 60 s beat the market), after ~7 nights.
+
+## 2026-12-02 14:09:20Z (8:09 AM CST) -- DEPLOY (claimed web, ff ONLY: no reload-web, no role restart, no env change): the engine ledger grades game-line value bets (`6d254d620`) and the scorecard's closing-line grading (`09eed5677`, `a8ea9a4f1`), fleet `7ca98e9e1` -> `5e865ad81` (lane `cheat-sheet-optimization`, todo #862) -- **MET**; then the 11-13..11-30 ledgers re-written, **MET**
+
+- betting change: no. Both runtime files are scripts only the scheduled cheat-sheet reconcile runs (`reconcile_cheat_sheets.py`, `grade_play_cards.py`, `cheat_sheet_scorecard.py` import them; no web or worker module does). They grade and report featured bets; nothing places, sizes, holds or exits a bet from them.
+- **User:** "Yes, re-run them", answering "Re-run the ledger for 11-13 to 11-30 once the fleet carries the fix?" (12-01). The fleet did not carry it (HEAD `7ca98e9e1`, 12-02 14:05Z), so this lane loaded it: every code change in `7ca98e9e1..5e865ad81` is this lane's.
+- **Ride-along, read before the merge** (`git diff --stat 7ca98e9e1 5e865ad81 -- syndicate pipeline scripts vendor wsgi.py app.py templates static requirements.txt`): `scripts/cheat_sheet_scorecard.py` and `syndicate/features/shared/play_card_results.py`, nothing else (code commits `09eed5677`, `a8ea9a4f1`, `6d254d620`). The other 20 of the 23 commits are ledger, tests and the cheat-sheet-review skill. The fleet checkout's 6 locally modified paths (statcast features, `reports/`) overlap nothing and are unchanged after the merge.
+- **Web:** claim 14:08:18Z (all fleet claims were free). Baseline 14:08:18Z (`ff_probe.sh`, greps of the fleet checkout). Preflight `--target-commit 5e865ad81 --betting-change no`, 2 pairs: **CLEAR 14:08:29Z**. `git fetch github main && git merge --ff-only 5e865ad81` at **14:09:20.858Z**.
+  - **expect / measured, 14:09:28Z:**
+    - `pcr_derives_lines_value` 0 -> 1: **MET**.
+    - `scorecard_close_section` 0 -> 2: **MET**.
+- **The re-write** (a data write, the user's "Yes, re-run them"): the reconcile's own `write_postmortem` (fleet code at `5e865ad81`) for every reconciled sheet 11-13..11-30, loaded as the reconcile loads it (`with_posted`, the stored `reconciled.json`). 14:19:18Z -> 14:24:32Z, nice 19.
+  - Backup first: 85 ledgers in `~/cheatsheet_ledger_backup_2026-12-02/<sport>/` (WSL home, outside the data root).
+  - A dry run before it (fleet code, writes nothing, usage left out) predicted exactly: +61 records, all game-line value, 61 with a close, 0 lost, 0 closes lost.
+  - **Measured against the backup:** 85 of 85 written, 0 failed. Records 3,071 -> 3,132: **+61 game-line value records, 61 with a close**, 0 lost, 0 closes lost, **0 fields changed on any other record** (usage included).
+- **Scorecard on the fleet code** (to a scratch file; the published `scorecard/latest.*` is untouched until tonight's run): `closes=7852/8467`. Game lines: value since 11-13: **61 of 63 bets with a close, EV at the close +3.41% [+2.88, +3.90], beats the close**.
+  - The 2 without a close are 12-01 NCAAB game lines. 12-01's ledger was written at 12:53Z by the pre-fix code; tonight's reconcile rewrites 12-01.
+- Web claim released 14:27:10Z.
+- **verify (owed): tonight's 10:50 PM CST reconcile.** It is the first scheduled run on `5e865ad81`. Its log should show `SCORECARD ... closes=` (absent before this load), and 12-01's NCAAB ledger should carry 2 game-line records, so the pooled Game lines: value cell reads 63 of 63.
+- Scripts: `C:\Users\TEMPAD~1\AppData\Local\Temp\claude\759cfbca308a6e00\eda3ffd5-0d27-44c4-9c85-2b653a3fccfe\scratchpad\` `ff_probe.sh`, `dry_ledger.py`, `rewrite_ledger.py`, `verify_ledger.py`, `check_1201.py`.

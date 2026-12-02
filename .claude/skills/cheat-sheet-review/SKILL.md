@@ -39,7 +39,9 @@ beats it is kept and watched, never sized up. "Hits vs the close" is the instrum
 calibrated for a section's bets. A section the rules in force no longer feature is marked "(retired MM-DD)" in the
 pooled table and listed after the decision cells: a reading, never a proposal. "Game lines: value" carries a close from
 the first reconcile on code with the 2026-12-01 ledger fix (stored sheets carry no `lines_value`; the ledger now derives
-it as the record does). A day reconciled before that has no game-line records unless it is re-run.
+it as the record does). That code reached the fleet on 2026-12-02 (`5e865ad81`), and the
+ledgers of 11-13..11-30 were re-written with it that morning (user "Yes, re-run them"); the nightly
+run writes every later day.
 
 ## What it checks
 
