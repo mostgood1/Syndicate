@@ -54,3 +54,40 @@ the offense keeps its normal possession count -- behind its own default-off fiel
 re-fit (FTA, PF and the +7.7 split together), then `solver_bonus_trip_share` re-measured so tip/half totals hold,
 then the pre-registered backtest. Mechanism vs estimator: the end-game fouling's `solver_endgame_pts_per_team` and
 HALF_SPLIT were absorbing part of this and are re-fit with it.
+
+## Step 2 -- additive trips, rate fit (2026-12-02 15:43-15:49Z, `--additive-clock-s 4`, same 40 games x 20 sims)
+
+| rate | H2 mult | H2 - H1 | FTA | PF | total - final |
+|---|---|---|---|---|---|
+| 0.06 | 1.0 / 1.3 / 1.6 | +0.01 / +0.27 / +1.20 | 34.8 / 35.4 / 36.8 | 30.0 / 31.0 / 32.5 | +1.45 / +1.71 / +2.64 |
+| 0.09 | 1.0 / 1.3 / 1.6 | -0.02 / **+1.65** / +2.72 | 37.5 / **39.8** / 42.1 | 33.8 / **35.9** / 37.8 | +3.61 / +5.29 / +6.35 |
+| 0.12 | 1.0 / 1.3 / 1.6 | -0.57 / +1.30 / +3.67 | 42.3 / 45.5 / 49.2 | 38.5 / 41.0 / 43.6 | +7.09 / +8.96 / +11.32 |
+
+Pick 0.09 x 1.3 (FTA 39.8 vs 39.9, PF 35.9 vs 34.2). Extra points vs no bonus (+1.95 at rate 0): +3.34 a game,
+1.67 a team, added to `solver_endgame_pts_per_team` (0.2 -> 1.87) so EXACT_TARGET subtracts them before solving.
+
+## Step 3 -- the pre-registered backtest (2026-12-02 15:50-17:59Z, `scripts/ncaab_live_resim_backtest.py`,
+--regular-sample 300 --sims 100 --half-split --exact-target; 618 games each, same seeds; reports
+`C:\tmp\cbbowner_bonus\bt_A.json` / `bt_B.json`; comparison `C:\tmp\cbbowner_bonus\compare.py`)
+
+A = the fleet's live config. B = A + bonus 0.09 x 1.3, additive 4 s, solver_endgame_pts_per_team 1.87.
+Paired B - A, 95% CI (negative = B better); bias = model total - final.
+
+| phase, checkpoint | n | abs total | abs margin | ML Brier | total bias A / B |
+|---|---|---|---|---|---|
+| regular tip | 214 | +0.51 +-0.45 | -0.05 +-0.30 | +0.0002 +-0.008 | +2.16 / +4.54 |
+| regular half | 214 | +0.31 +-0.34 | +0.04 +-0.22 | +0.0037 +-0.007 | +0.18 / +2.20 |
+| regular H2 10:00 | 214 | -0.09 +-0.42 | +0.13 +-0.21 | +0.0004 +-0.007 | -1.88 / +0.95 |
+| regular H2 5:00 | 214 | -0.09 +-0.28 | -0.01 +-0.13 | +0.0018 +-0.005 | -2.34 / -0.50 |
+| regular H2 2:00 | 214 | -0.05 +-0.16 | -0.02 +-0.08 | +0.0009 +-0.003 | -2.22 / -1.32 |
+| tourn tip | 404 | **+0.77 +-0.31** | -0.28 +-0.21 | -0.0032 +-0.006 | +5.01 / +7.36 |
+| tourn half | 404 | **+0.62 +-0.25** | -0.02 +-0.15 | -0.0018 +-0.005 | +1.83 / +3.86 |
+| tourn H2 10:00 | 404 | +0.16 +-0.26 | -0.00 +-0.14 | +0.0015 +-0.004 | -1.41 / +0.82 |
+| tourn H2 5:00 | 404 | -0.04 +-0.18 | -0.06 +-0.09 | -0.0027 +-0.004 | -2.10 / -0.46 |
+| tourn H2 2:00 | 404 | -0.04 +-0.10 | -0.03 +-0.05 | +0.0015 +-0.003 | -2.34 / -1.59 |
+
+**VERDICT (pre-registered rule): FAIL.** H2 5:00 / 2:00 abs total error is not CI-below 0 (regular -0.09 +-0.28,
+-0.05 +-0.16), and tournament tip / half are CI-above +0.10 (+0.77 +-0.31, +0.62 +-0.25). Margin and Brier: no
+checkpoint CI-worse. Reading: the bonus moves the late BIAS the right way (regular -2.3 -> -0.5 at 5:00) but not the
+late ERROR, and the solver term was too small (tip bias +2.4 higher: the extra points are ~2x the pregame-run estimate).
+Not loaded, not queued. The engine field stays on main default off (inert).
