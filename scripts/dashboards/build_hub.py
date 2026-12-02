@@ -6,17 +6,26 @@ each dashboard's own self-contained HTML into the hub via iframe `srcdoc`. No ne
 
 Run by the Windows task `SyndicateDashboardHub` every 5 minutes (pythonw, no window). Reads the three pages, writes
 the hub atomically. A missing page becomes a "not built yet" tab instead of failing the whole hub.
+
+Versioned in the repo as `scripts/dashboards/build_hub.py` from 2026-12-02 (thread "Tailor ops dashboards for each
+owner"); the task still runs the copy in C:\\SyndicateProd\\dashboards, so copy this file there to change the hub.
+That thread added the OWNERS tab: Owner Watch (`scripts/owner_watch/build_owner_watch.py`, installed at
+C:\\SyndicateProd\\owner_watch), one panel per owner area. The hub rebuilds it each cycle first, in a child process
+with a timeout, so a slow or failing owner build never stops the hub. Deep link to one area: `#owners/<area slug>`.
 """
 from __future__ import annotations
 
 import datetime as dt
 import html
 import os
+import subprocess
 import sys
 from pathlib import Path
 
 OUT = Path(r"C:\SyndicateProd\dashboards\index.html")
 LOG = Path(r"C:\SyndicateProd\dashboards\build_hub.log")
+OWNER_BUILDER = Path(r"C:\SyndicateProd\owner_watch\build_owner_watch.py")
+OWNER_BUILD_TIMEOUT_S = 180
 PAGES = [
     ("engine", "Engine Watch", Path(r"C:\tmp\elp\engine_watch\engine_watch.html"),
      "Decision engine. Rebuilt hourly at :15 (SyndicateEngineWatch)."),
@@ -24,6 +33,8 @@ PAGES = [
      "Live book. Rebuilt every 30 min (SyndicatePortfolioWatch)."),
     ("rail", "Rail Watch", Path(r"C:\tmp\railmon\railwatch\index.html"),
      "Layer 2 Games Rail. Rebuilt ~every 20 min, 10 AM-2 AM CT (SyndicateRailWatch)."),
+    ("owners", "Owners", Path(r"C:\SyndicateProd\owner_watch\index.html"),
+     "One panel per owner area (owners.md). Rebuilt with the hub every 5 min."),
 ]
 
 EXTERNAL_LINKS_JS = (
@@ -54,17 +65,24 @@ iframe.on { display:block; }
 
 SCRIPT = """
 const NOTES = %s;
-function show(k) {
+// `sub` deep-links inside a tab: #owners/basketball opens Owner Watch at its #area-basketball section.
+function show(k, sub) {
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.k === k));
   document.querySelectorAll("iframe").forEach(f => f.classList.toggle("on", f.dataset.k === k));
   document.getElementById("note").textContent = NOTES[k];
   try { localStorage.setItem("hubTab", k); } catch (e) {}
-  if (location.hash !== "#" + k) history.replaceState(null, "", "#" + k);
+  const want = "#" + k + (sub ? "/" + sub : "");
+  if (location.hash !== want) history.replaceState(null, "", want);
+  if (sub) {
+    const f = document.querySelector('iframe[data-k="' + k + '"]');
+    if (f && f.dataset.base) f.src = f.dataset.base + "#area-" + sub;
+  }
 }
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.k)));
-let start = location.hash.slice(1);
-if (!NOTES[start]) { try { start = localStorage.getItem("hubTab"); } catch (e) { start = null; } }
-show(NOTES[start] ? start : "engine");
+let [start, startSub] = location.hash.slice(1).split("/");
+if (!NOTES[start]) { startSub = null; try { start = localStorage.getItem("hubTab"); } catch (e) { start = null; } }
+show(NOTES[start] ? start : "engine", startSub);
+window.addEventListener("hashchange", () => { const [k, s] = location.hash.slice(1).split("/"); if (NOTES[k]) show(k, s); });
 """
 
 
@@ -117,21 +135,38 @@ def build() -> str:
             f"<div class=\"meta\"><span id=\"note\"></span> &middot; hub built {ct_now()}</div></header>"
             "<main>" + "".join(frames) + "</main>"
             "<script>const DOCS = " + json.dumps(docs).replace("</", "<\\/") + ";\n"
-            "document.querySelectorAll('iframe[data-k]').forEach(f => { f.src = URL.createObjectURL("
-            "new Blob([DOCS[f.dataset.k]], {type: 'text/html'})); });</script>"
+            "document.querySelectorAll('iframe[data-k]').forEach(f => { f.dataset.base = URL.createObjectURL("
+            "new Blob([DOCS[f.dataset.k]], {type: 'text/html'})); f.src = f.dataset.base; });</script>"
             f"<script>{SCRIPT % json.dumps(notes)}</script></body></html>\n")
 
 
+def build_owner_page() -> str:
+    """Rebuild Owner Watch in a child process. Its own build.log carries the detail; this returns one word."""
+    if not OWNER_BUILDER.exists():
+        return "owners: builder missing"
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        rc = subprocess.run([sys.executable, str(OWNER_BUILDER)], cwd=str(OWNER_BUILDER.parent),
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            timeout=OWNER_BUILD_TIMEOUT_S, creationflags=flags).returncode
+    except subprocess.TimeoutExpired:
+        return f"owners: TIMEOUT {OWNER_BUILD_TIMEOUT_S}s"
+    except OSError as exc:
+        return f"owners: {type(exc).__name__}"
+    return "owners: ok" if rc == 0 else f"owners: rc {rc}"
+
+
 def main() -> int:
+    owner_msg = build_owner_page()
     try:
         out = build()
         tmp = OUT.with_suffix(".html.tmp")
         tmp.write_text(out, encoding="utf-8")
         os.replace(tmp, OUT)
-        msg = f"ok {len(out)} bytes"
+        msg = f"ok {len(out)} bytes; {owner_msg}"
         rc = 0
     except Exception as exc:  # noqa: BLE001
-        msg, rc = f"FAILED {type(exc).__name__}: {exc}", 1
+        msg, rc = f"FAILED {type(exc).__name__}: {exc}; {owner_msg}", 1
     try:
         lines = LOG.read_text(encoding="utf-8").splitlines()[-299:] if LOG.exists() else []
         lines.append(f"{dt.datetime.now().isoformat(timespec='seconds')} {msg}")

@@ -3276,6 +3276,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
   - HOLD `[noted 2026-11-30 05:20Z]` user-approved fleet hold Mon 11-30 23Z -> 12-01 05Z (5-11 PM CST), recorded by board-memory-owner (main 5f95caab): no reload-web, no web/refresh-worker TERM, no down/up, no ff a role picks up; exceptions (revert, risk reduction, broken money path) logged first in board-memory-owner.
   - INCIDENT `[2026-11-30 05:58Z-15:48Z]` WSL DNS tunnel 10.255.255.254 dead; fleet lookups failing (~370/h live-odds-worker). Fixed 15:48:17Z with no restart: the user wrote 172.21.192.1 + 1.1.1.1 into /mnt/wsl/resolv.conf as root (deploys.md entry of that instant; failures 17 -> 1 and 3 -> 0 in matched 3-min windows). Owed: re-check after any WSL restart or host network change; root cause open.
   - OPEN QUESTION (fleet-ops): live-odds-worker's declared SYNDICATE_LOCAL_MEMORY_LIMIT_MB is the Render-era 3,072 MB and nothing enforces it; the tree runs over it most afternoons, and every live-lens memory gate (MLB, WNBA, soccer) skips ticks on it. Spot reading 2026-11-29 ~23:00Z: main process RSS 2,651 MB + odds/soccer children ~0.9 GB, host MemAvailable 3,490 MB of 15,746. #873 fixes soccer only. Next step: measure skip share by sport against host headroom, then propose a fleet-sized budget (env only; a betting change if it lets MLB/WNBA live ticks run).
+- CHILD 2026-12-02: lane owner-watch-dashboard opened in this area by session 02c4cd9f-2d8b-4711-88be-dbb73934d2b4 (scripts/lane_open.py --area fleet-ops).
 
 ### live-state-freshness-guard — OPEN — opened 2026-11-29 — session 9b13eac5-0109-468b-bde4-e00bd70a83fd
 - Area: live-rail
@@ -3352,6 +3353,17 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
   - Before reading 18:16:02Z (`after_up_881.py` dry run, ENV_NOT_LOADED, 1 live game): `/nhl/api/scoreboard` 488 ms with an empty clock; `/nhl/api/live-lens` 3,395 ms on the 6-game slate.
   - Load: `LIVE_ODDS_WORKER__SYNDICATE_NHL_WEB_SCOREBOARD_WRITE=on` + `WEB__SYNDICATE_NHL_WEB_DISK_ONLY=on` at a drained full down/up on a checkout containing `f57fcd828`. Kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh` (sha16 `1958460dbb2528ca`; check/apply/restore; NO_CODE rc 7, CONFLICT rc 5; self-test PASS 18:15Z, `selftest_kit881.out`, real env file hash unchanged). After the up: `after_up_881.py <date>` (sha16 `3de5b02f12586f9c`). Prediction: findings section 6 (P1-P5).
   - Not done here (findings section 7): the cards page still reads only the CSV; the live lens's per-player lens has never had data; `/nhl/api/cards` p90 12.9 s is a lead.
+
+### owner-watch-dashboard — OPEN — opened 2026-12-02 — session 02c4cd9f-2d8b-4711-88be-dbb73934d2b4
+- Area: fleet-ops
+- Goal: Owner Watch: a hub tab with one panel per owner area (owners.md) so each owner lane sees its feeds' freshness, live edge context per sport (state, shape, pace, model-vs-line gaps, flags, withheld reasons), nightly live accuracy and the edge-accuracy cells; version the hub builder in the repo. Read-only, local Windows hub only, nothing loads into the fleet; betting change no.
+- Files: scripts/owner_watch/*; scripts/dashboards/*; tests/test_owner_watch.py
+- Hypothesis: n/a (a dashboard, not diagnostic)
+- Falsification test: n/a
+- Verification: the hub's Owners tab renders all 16 areas from a live build; build.log shows incremental ledger reads after the first run
+- Blocked by: none
+- BUILT 2026-12-02: installed locally 8:21 AM CST (C:\SyndicateProd\owner_watch\build_owner_watch.py; hub builder replaced, old copy build_hub.py.bak-20261202). First hub cycle: `owners: ok`, owner page 115,937 bytes, 16 areas; ledger reads 10.1 s on a fresh cache, then ~4 s incremental. Previewed over http: `#owners/college-basketball` opens the tab at that area; Engine / Portfolio / Rail tabs unchanged. 8 tests pass (tests/test_owner_watch.py). Not a fleet deploy; betting change no.
+- OWED 2026-12-02 (todo.md is claimed by lane wncaab-inplay-anchor-build, so these live here until it is free; intended todo id #883): (a) wire FG% / fouls / bonus / foul-trouble columns to the edge-accuracy thread's play-by-play capture when it lands (`PBP_CONTEXT_GLOB`); (b) that thread to write its tracker output to C:\SyndicateProd\owner_watch\inputs\live_edge_accuracy_latest.json (asked via the coordinator 12-02); the page falls back to C:\tmp\live_edge_accuracy\out_*.json meanwhile.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
