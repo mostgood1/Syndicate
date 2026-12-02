@@ -345,7 +345,11 @@ def reconcile(sheet: dict[str, Any], props: dict[str, Any], lines: dict[str, Any
 # Delaware, whose box score carries every one of those players. So each still-open prop goes through
 # `population_outcomes.build_extra_settler` -- the composite every pull uses, under its own rules (team-pair game join,
 # finality, ABSENT IS NOT ZERO) -- reading ESPN's summary box. Its value is the `ValueTap` reading, like any graded row.
-BOX_SETTLED_SPORTS = frozenset({"nfl", "ncaaf", "wnba", "nba", "ncaab"})
+# `nhl` added 2026-12-02 (lane `cheat-sheets`): its settler (`population_outcomes_nhl`, the NHL API box, the code paper
+# settlement grades with) left NHL out only because the pass was written for ESPN's box. The recorder held 53 of 82
+# props on 11-30 (the WSL DNS outage, 05:58Z-15:48Z); read-only replay 11-25..12-01: the box grades every open NHL prop
+# (29 on 11-30), and it agrees with the recorder's grade on 431 of 431 props the recorder had graded.
+BOX_SETTLED_SPORTS = frozenset({"nfl", "ncaaf", "wnba", "nba", "ncaab", "nhl"})
 # Reasons that will not change on a later run: the prop is void, with that reason. Anything else (not final, a fetch
 # that failed, a game not found) leaves it open for the next run.
 _FINAL_REASONS = frozenset({"dnp_void", "player_absent_unverifiable", "player_ambiguous", "prop_market_unmapped",

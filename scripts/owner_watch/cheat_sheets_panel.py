@@ -245,14 +245,21 @@ def reconcile_table(root: str, now: dt.datetime) -> str:
             tip = (f"reconciled {at:%m-%d %H:%MZ}" if at else "reconciled") +                 (f"; {n_graded} of {n_props} props graded, {c.get('props_valued', '?')} with the actual stat, "
                  f"{len(rec.get('void') or {})} void; {len(rec.get('lines') or {})} game lines; "
                  f"{len(bets)} featured bets in the postmortem" if pm else "; NO postmortem")
-            cls = "bad" if not pm or (share is not None and share < 85) else ("good" if share is None or share >= 95 else "")
-            cells.append(f"<td class='{cls}' title='{E(tip)}'>"
-                         f"{('none' if pm else '!pm') if share is None else f'{share:.0f}%'}</td>")
+            # Red means work left undone: a prop neither graded nor void with a stated reason ("open"), or no
+            # postmortem. A void (did not play, not in the box score) is a book rule, not a reconcile gap: soccer
+            # graded 72-82% on 11-27..11-30 with 0 open, every other prop void with its reason.
+            n_void = len(rec.get("void") or {})
+            n_open = max(0, n_props - n_graded - n_void)
+            tip += f"; {n_open} open (no result, no reason)"
+            cls = "bad" if not pm or n_open else ("good" if share is None or share >= 95 else "")
+            text = ("none" if pm else "!pm") if share is None else f"{share:.0f}%"
+            cells.append(f"<td class='{cls}' title='{E(tip)}'>{text}{f' &middot; {n_open} open' if n_open else ''}</td>")
         rows.append(f"<tr><td>{E(LABEL.get(sp, sp))}</td>{''.join(cells)}</tr>")
     if not rows:
         return ""
-    return ("<h4>Reconcile, last 7 slates <span class='mute'>share of the sheet's props graded (the reconcile's own counts, as the daily review reads them) (hover for the "
-            "time and counts); 'none' = a game-lines-only sheet; '!pm' = no postmortem; 'due' = yesterday's, "
+    return ("<h4>Reconcile, last 7 slates <span class='mute'>share of the sheet's props graded (the reconcile's own counts, as the daily review reads them; hover for the "
+            "time, counts and void reasons). Red = props left OPEN (no result and no stated void reason) or no postmortem; "
+            "a void is a book rule, not a gap; 'none' = a game-lines-only sheet; '!pm' = no postmortem; 'due' = yesterday's, "
             f"which the morning reconcile writes (today {today[5:]})</span></h4><div class='scroll'><table><thead><tr>"
             "<th>sport</th>" + "".join(f"<th>{d[5:]}</th>" for d in days)
             + f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div>")

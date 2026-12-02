@@ -58,6 +58,7 @@ def test_panel_renders_and_flags(tmp_path: Path) -> None:
     assert "collapsed?" in html                                 # NBA 40 groups on 11 games vs 344 on 8
     assert html.count("collapsed?") == 1                        # NHL 198/3 = 66 a game vs 75: not a collapse
     assert "98%" in html                                        # 245 of 249, the reconcile's own counts
+    assert "3 open" in html                                     # 249 - 245 graded - 1 void with a reason
     assert "beats the close" in html and "Value at the best price" in html
     assert "(retired 12-01)" in html and "reading: within noise" in html
     assert (tmp_path / "out" / "cache" / "cheat_sheets_panel.json").exists()
