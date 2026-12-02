@@ -1,0 +1,271 @@
+"""Owner Watch: the football area's own panel (owner lane football-owner, 2026-12-02).
+
+Amyn, 12-02: "add/optimize these ops dashboards to provide necessary information to each owner". The generic
+panel shows three feeds and the live tables; what the football owner checks every day is the PREGAME pipeline for the
+current week (is this week's sim, prop sim and odds snapshot there, and fresh?), the engines' input checklist
+(`sim_input_report`, the model-engine standard), NCAAF's published model-skill verdict, and the dated readings and
+decisions the owner block owes. This module renders that block; `build_owner_watch.py` calls `render()` for the
+football area, the same way it calls `live_rail_panel.render()`.
+
+READ-ONLY. It reads small JSON files and file mtimes under the fleet data root, `leads.md` from the repo checkout and
+`football_watch.json` (the owner's dated list, kept beside this file and refreshed by the owner lane). Every read is
+guarded: a missing or malformed input renders as "missing", never as a made-up number. Betting change: no.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import glob
+import html
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any, Callable
+
+E = html.escape
+DEFAULT_REPO = r"C:\Users\tempadmin\Coding\Syndicate"
+
+# (label, path pattern under the data root, stale after N hours or None, weekly?) -- `{s}` = season, `{w}` = the
+# sport's current week. A weekly artifact is also checked for being THIS week's file, since a fresh file for an old
+# week is the failure the mtime alone hides.
+NFL_STAGES: list[tuple[str, str, float | None, bool]] = [
+    ("game sim (smartsim2 projections)", "nfl_source/smartsim2_projections_{s}_wk{w}.csv", 24 * 8, True),
+    ("team ratings", "nfl_source/smartsim2_ratings_{s}_wk{w}.json", 24 * 8, True),
+    ("segment distributions", "nfl_source/smartsim2_segment_distributions_{s}_wk{w}.json", 24 * 8, True),
+    ("prop sim", "nfl_source/nfl_prop_projections_{s}_wk{w}.json", 36, True),
+    ("prop odds snapshot", "nfl_source/oddsapi_player_props_{s}_wk{w}.csv", 6, True),
+    ("game lines (daily)", "nfl_source/real_betting_lines_*.json", 30, False),
+    ("book quotes heartbeat", "nfl_source/tracking/book_quotes_heartbeat/*.jsonl", 6, False),
+    ("injuries (nflverse)", "nfl_source/tracking/nflverse/injuries/injuries_{s}.csv", 30, False),
+    ("depth chart snapshot", "nfl_source/source_artifacts/data/processed/depth/depth_{s}_snapshot.csv", 30, False),
+    ("live prop capture", "nfl_source/live_prop_capture/*.jsonl", 24 * 8, False),
+    ("nightly live accuracy", "nfl_source/data/live_gameline_accuracy/*.jsonl", 24 * 8, False),
+]
+NCAAF_STAGES: list[tuple[str, str, float | None, bool]] = [
+    ("game sim (smartsim2 projections)", "ncaaf_source/data/smartsim2_projections_{s}_wk{w}.csv", 24 * 8, True),
+    ("segment distributions", "ncaaf_source/data/smartsim2_segment_distributions_{s}_wk{w}.json", 24 * 8, True),
+    ("in-season rating blend", "ncaaf_source/historical_truth/sp_ratings_inseason_blend_{s}.json", 24 * 8, False),
+    ("week state", "ncaaf_source/data/week_state/ncaaf_week_state_{s}.json", 24 * 8, False),
+    ("recommendation summary", "ncaaf_source/data/recommendations_summary/week_{w}.json", 30, True),
+    ("prop sim", "ncaaf_source/data/ncaaf_prop_projections_{s}_wk{w}.json", 36, True),
+    ("prop odds snapshot", "ncaaf_source/data/processed/oddsapi_player_props_{s}_wk{w}.csv", 6, True),
+    ("book quotes heartbeat", "ncaaf_source/tracking/book_quotes_heartbeat/*.jsonl", 6, False),
+    ("results (games cache)", "ncaaf_source/historical_truth/games_{s}.json.gz", 24 * 8, False),
+    ("nightly live accuracy", "ncaaf_source/data/live_gameline_accuracy/*.jsonl", 24 * 8, False),
+]
+SIM_INPUT_REPORT = "{sport}_source/source_artifacts/data/sim_input_report/sim_input_report_*.json"
+WATCH_FILE = "football_watch.json"
+# Model fields that only a live re-sim sets (the game's state at the resume point). A pregame entrypoint is expected
+# not to feed them, so they are listed but not counted as a gap.
+LIVE_STATE_PREFIX = "initial_"
+
+
+def _load_json(path: str) -> Any:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def _newest(root: str, pattern: str) -> tuple[str | None, float | None]:
+    best, best_m = None, None
+    for p in glob.glob(os.path.join(root, pattern)):
+        try:
+            m = os.stat(p).st_mtime
+        except OSError:
+            continue
+        if best_m is None or m > best_m:
+            best, best_m = p, m
+    return best, best_m
+
+
+def _age(h: float | None) -> str:
+    if h is None:
+        return "-"
+    if h < 1:
+        return f"{h * 60:.0f} min"
+    if h < 48:
+        return f"{h:.1f} h"
+    return f"{h / 24:.1f} d"
+
+
+def season_state(root: str, now: dt.datetime) -> dict[str, Any]:
+    """NFL week from current_week.json; NCAAF current week = the lowest week with an unplayed game."""
+    out: dict[str, Any] = {"season": now.year if now.month >= 3 else now.year - 1}
+    cw = _load_json(os.path.join(root, "nfl_source", "current_week.json")) or {}
+    out["nfl_week"] = cw.get("week")
+    out["season"] = cw.get("season") or out["season"]
+    ws = _load_json(os.path.join(root, "ncaaf_source", "data", "week_state",
+                                 f"ncaaf_week_state_{out['season']}.json")) or {}
+    weeks = ws.get("weeks") or {}
+    open_weeks = sorted(int(k) for k, v in weeks.items() if (v or {}).get("unplayed"))
+    out["ncaaf_week"] = open_weeks[0] if open_weeks else None
+    out["ncaaf_open"] = [(w, weeks[str(w)].get("unplayed"), (ws.get("unplayed_kickoffs") or {}).get(str(w), {}).get("last"))
+                         for w in open_weeks]
+    out["ncaaf_last_done"] = max((int(k) for k, v in weeks.items()
+                                  if (v or {}).get("games") and not (v or {}).get("unplayed")), default=None)
+    out["ncaaf_week_state_at"] = ws.get("generated_at")
+    return out
+
+
+def stage_rows(root: str, stages: list[tuple[str, str, float | None, bool]], season: Any, week: Any,
+               now_ts: float) -> list[dict[str, Any]]:
+    rows = []
+    for label, pat, stale_h, weekly in stages:
+        r: dict[str, Any] = {"label": label, "weekly": weekly}
+        if weekly and week is None:
+            r.update(state="missing", note="current week unknown")
+            rows.append(r)
+            continue
+        path, m = _newest(root, pat.format(s=season, w=week))
+        if path is None and weekly:
+            # This week's file is absent: say which week the newest one is for.
+            prev, pm = _newest(root, pat.format(s=season, w="*"))
+            wk = re.search(r"(?:wk|week_)(\d+)", os.path.basename(prev or ""))
+            r.update(state="missing", age_h=((now_ts - pm) / 3600) if pm else None,
+                     note=f"no wk{week} file; newest is wk{wk.group(1)}" if wk else f"no wk{week} file")
+        elif path is None:
+            r.update(state="missing", note="no file")
+        else:
+            age = (now_ts - m) / 3600
+            r.update(state="stale" if (stale_h is not None and age > stale_h) else "ok", age_h=age,
+                     note=os.path.basename(path) + (f" (stale after {_age(stale_h)})" if stale_h else ""))
+        rows.append(r)
+    return rows
+
+
+def sim_inputs(root: str) -> tuple[list[dict[str, Any]], str | None, str | None]:
+    """Production entrypoints from the newest sim_input_report (NFL and NCAAF share one report)."""
+    seen: dict[str, dict[str, Any]] = {}
+    newest_at, newest_file = None, None
+    for sport in ("nfl", "ncaaf"):
+        path, _ = _newest(root, SIM_INPUT_REPORT.format(sport=sport))
+        d = _load_json(path) if path else None
+        if not isinstance(d, dict):
+            continue
+        at = d.get("generated_at")
+        if at and (newest_at is None or at > newest_at):
+            newest_at, newest_file = at, os.path.basename(path)
+        for ep in d.get("entrypoints") or []:
+            if isinstance(ep, dict) and ep.get("kind") == "production" and ep.get("entrypoint"):
+                seen.setdefault(ep["entrypoint"], ep)
+    return list(seen.values()), newest_at, newest_file
+
+
+def watch_items(here: Path, out_dir: Path) -> tuple[list[dict[str, Any]], str | None]:
+    for p in (out_dir / "inputs" / WATCH_FILE, here / WATCH_FILE):
+        d = _load_json(str(p))
+        if isinstance(d, dict) and isinstance(d.get("items"), list):
+            return d["items"], d.get("updated")
+    return [], None
+
+
+def open_leads(repo: str) -> list[str]:
+    try:
+        text = (Path(repo) / ".syndicate" / "leads.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    return [ln for ln in text.splitlines() if ln.startswith("- [ ]") and "area:football" in ln]
+
+
+def _parse_due(s: Any) -> dt.datetime | None:
+    try:
+        d = dt.datetime.fromisoformat(str(s))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
+
+
+def render(ctx: dict[str, Any], out_dir: Path, ct_str: Callable[..., str]) -> str:
+    root, now = ctx["root"], ctx["now"]
+    now_ts = now.timestamp()
+    ss = season_state(root, now)
+    parts: list[str] = []
+
+    # --- season clock
+    ncaaf_bits = "; ".join(
+        f"wk{w}: {n} unplayed, last kickoff {E(ct_str(_parse_due(last)) if _parse_due(last) else '?')}"
+        for w, n, last in ss["ncaaf_open"]) or "no unplayed games (season over or week state missing)"
+    parts.append(
+        "<h4>Football owner checks <span class='mute'>from the fleet disk; owner lane football-owner</span></h4>"
+        f"<p class='small'><b>NFL</b> {E(str(ss['season']))} week {E(str(ss['nfl_week'] or '?'))} "
+        f"(current_week.json) &middot; <b>NCAAF</b> week {E(str(ss['ncaaf_week'] or '-'))} "
+        f"(last completed wk{E(str(ss['ncaaf_last_done'] or '?'))}): {ncaaf_bits}</p>")
+
+    # --- pregame pipeline for the current week
+    def table(sport: str, stages: list, week: Any) -> str:
+        rows = stage_rows(root, stages, ss["season"], week, now_ts)
+        bad = sum(1 for r in rows if r["state"] != "ok")
+        body = "".join(
+            f"<tr><td><span class='dot {r['state']}'></span>{E(r['label'])}</td><td>{_age(r.get('age_h'))}</td>"
+            f"<td class='mute'>{E(r.get('note', ''))}</td></tr>" for r in rows)
+        return (f"<h4>{sport} pregame pipeline, week {E(str(week or '?'))} <span class='mute'>{len(rows) - bad} of "
+                f"{len(rows)} fresh; a weekly file must be THIS week's</span></h4><table class='narrow'><thead><tr>"
+                f"<th>stage</th><th>age</th><th>file</th></tr></thead><tbody>{body}</tbody></table>")
+
+    parts.append(table("NFL", NFL_STAGES, ss["nfl_week"]))
+    parts.append(table("NCAAF", NCAAF_STAGES, ss["ncaaf_week"]))
+
+    # --- engine input checklist (model_engine_standard.md)
+    eps, at, fname = sim_inputs(root)
+    if eps:
+        def row(ep: dict[str, Any]) -> str:
+            miss = [str(f) for f in ep.get("missing_model_fields") or []]
+            gap = [f for f in miss if not f.startswith(LIVE_STATE_PREFIX)]
+            live = len(miss) - len(gap)
+            return (f"<tr><td>{E(os.path.basename(ep['entrypoint']))}</td><td>{E(str(ep.get('verdict', '')))}</td>"
+                    f"<td class='{'bad' if gap else 'good'}'>{len(gap)}</td><td class='small'>{E(', '.join(gap))}"
+                    f"</td><td class='mute'>{live}</td></tr>")
+
+        body = "".join(row(ep) for ep in sorted(eps, key=lambda e: e["entrypoint"]))
+        at_d = _parse_due(at)
+        parts.append(
+            "<h4>Engine input checklist <span class='mute'>production entrypoints in the worker's sim_input_report "
+            f"({E(fname or '')}, {E(ct_str(at_d) if at_d else '?')}); unfed = model fields the entrypoint never "
+            "feeds; live-state fields (initial_*) are set only by a live re-sim and counted apart</span></h4>"
+            "<table class='narrow'><thead><tr><th>entrypoint</th><th>verdict</th><th>unfed</th><th>fields</th>"
+            f"<th>live-state</th></tr></thead><tbody>{body}"
+            "</tbody></table>")
+    else:
+        parts.append("<p class='bad'>Engine input checklist: no sim_input_report found for NFL or NCAAF.</p>")
+
+    # --- NCAAF published model skill for the week
+    wk = ss["ncaaf_week"]
+    summ = _load_json(os.path.join(root, "ncaaf_source", "data", "recommendations_summary", f"week_{wk}.json")) \
+        if wk else None
+    if isinstance(summ, dict):
+        skill = "".join(f"<tr><td>{E(str(s.get('market', '')))}</td><td class='small'>{E(str(s.get('verdict', '')))}"
+                        "</td></tr>" for s in summ.get("model_skill") or [] if isinstance(s, dict))
+        parts.append(
+            f"<h4>NCAAF week {E(str(wk))} model skill as published <span class='mute'>recommendations_summary, "
+            f"{E(str(summ.get('generated_utc', '?')))}; {summ.get('games_with_prices', '?')} of "
+            f"{summ.get('games_in_week', '?')} games priced</span></h4><table class='narrow'><thead><tr><th>market"
+            f"</th><th>verdict</th></tr></thead><tbody>{skill}</tbody></table>")
+
+    # --- dated readings and decisions the owner block owes
+    items, updated = watch_items(Path(__file__).resolve().parent, out_dir)
+    if items:
+        rows = []
+        for it in sorted(items, key=lambda i: str(i.get("due") or "9999")):
+            due = _parse_due(it.get("due"))
+            done = str(it.get("status", "")).lower() in ("done", "closed")
+            late = bool(due and due < now and not done)
+            cls = "mute" if done else ("bad" if late else "")
+            rows.append(f"<tr class='{cls}'><td>{E(ct_str(due) if due else str(it.get('due') or 'open'))}</td>"
+                        f"<td>{E(str(it.get('kind', '')))}</td><td>{E(str(it.get('item', '')))}</td>"
+                        f"<td class='small'>{E(str(it.get('detail', '')))}</td>"
+                        f"<td>{'OVERDUE' if late else E(str(it.get('status', 'open')))}</td></tr>")
+        parts.append(
+            f"<h4>Owed readings and decisions <span class='mute'>{WATCH_FILE}, kept by the owner lane; updated "
+            f"{E(str(updated or '?'))}; red = past due and still open</span></h4><table class='narrow'><thead><tr>"
+            "<th>due (CT)</th><th>kind</th><th>item</th><th>what</th><th>status</th></tr></thead><tbody>"
+            f"{''.join(rows)}</tbody></table>")
+
+    # --- leads routed to the area
+    leads = open_leads(os.environ.get("OWNER_WATCH_REPO", DEFAULT_REPO))
+    if leads:
+        li = "".join(f"<li class='small'>{E(re.sub(r'[*`]', '', ln[6:])[:260])}&hellip;</li>" for ln in leads)
+        parts.append(f"<h4>Open leads routed to football <span class='mute'>{len(leads)} unchecked in leads.md"
+                     f"</span></h4><ul>{li}</ul>")
+    return "".join(parts)
