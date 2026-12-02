@@ -1286,6 +1286,19 @@ Claude scheduled task `surface-consistency-daily` (user "Yes, schedule it", 2026
 - `--history` (new, `f75e14c5e`) appends `{date, read_from, read_to, rc, fetch_errors, checks: {name: {n, bad, verdict}}}` and none of the examples.
 - The task runs only while the desktop app is open; a missed run starts at the next launch.
 
+## Reading 14 -- the first three daily runs, and `venue_price_hidden` brought up to step 1e `[2026-12-02 14:05-14:10Z, fleet, read-only]`
+
+The daily task ran 11-29, 11-30 and 12-01 (5:18 PM CT): rc 1, 0, 1. Both OVERs were `venue_price_hidden` 1 of 1. 12-01: a Kalshi order at -285 against a board best of Bovada -290. Since step 1e the card shows any Kalshi / Polymarket price the row's quote grid holds (`venue_prices`), but the check never read that grid; it counted every order that beat the best book. FIXED (2026-12-02 ~8:15 AM CST): an order counts as hidden only when its venue is neither the board's best book nor priced in the row's grid. A shown venue price that differs from the order is counted in `shown_at_other_price`, not judged. The 12-01 order cannot be replayed (the live book for 12-01 returns 0 orders at 14:05Z), so whether it was hidden is unknown; tonight's run judges the next orders. 32 tests pass; a live run at 14:09Z read 0 of 9.
+
+| run (CT) | rc | over |
+|---|---|---|
+| 11-29 5:19 PM | 1 | `venue_price_hidden` 1 of 1 |
+| 11-30 5:18 PM | 0 | - |
+| 12-01 5:18 PM | 1 | `venue_price_hidden` 1 of 1 (Kalshi -285 vs Bovada -290, `spreads_alt`) |
+
+- The quote grid (`quote.book_prices`, book -> American price) priced Kalshi on 271 and Polymarket on 157 (+8 `polymarket_us`) of 2,000 rows at the 14:00:46Z board.
+- Probes: `C:\tmp\scc_oversight_d5aa\venue_hidden_probe_861.py <date>`, `grid_shape_861.py <date>`.
+
 ## Evidence on what earns ROI (from the ledger, not re-measured here)
 
 Nothing has cleared the bar yet:
