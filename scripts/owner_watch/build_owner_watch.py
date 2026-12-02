@@ -70,8 +70,14 @@ AREA_SPORTS = {
 }
 # Areas whose live table carries the basketball context columns (FG%, fouls/bonus, foul trouble).
 BASKETBALL_CONTEXT = {"basketball", "college-basketball"}
-# Where a capture of live play-by-play context will land (the edge-accuracy thread's step 3). Optional.
-PBP_CONTEXT_GLOB = "live_context/{sport}/*.jsonl"
+# Play-by-play context at each graded MODEL != LINE flag (the edge-accuracy thread's `scripts/live_edge_context.py`,
+# landed 2026-12-02): per-flag rows (.jsonl) and feature x bucket cells (.json). Context fields are oriented to the
+# flag (positive = with the flag). Totals: efg_dev, poss_pace_dev, scoring_pace_vs_line, in_bonus ("over 2").
+# Spread / ML: efg_diff, ft_rate_diff, in_bonus (+1/-1/0), foul_trouble_diff, margin_for_flag. Both: run_2min,
+# lead_changes. A field is absent when it could not be computed. It is a BACKFILL graded against finals, so a game
+# shows context only once that run has covered its slate.
+EDGE_CONTEXT_ROWS = r"{out_dir}\inputs\live_edge_context_latest.jsonl"
+EDGE_CONTEXT_CELLS = r"{out_dir}\inputs\live_edge_context_latest.json"
 
 # Where the MODEL != LINE edge-accuracy tracker's newest output is looked for, first hit wins.
 EDGE_ACCURACY_INPUTS = [
@@ -417,6 +423,106 @@ def load_edge_accuracy(out_dir: Path) -> tuple[dict[str, Any] | None, str | None
     return None, None
 
 
+def load_edge_context(out_dir: Path, cache_dir: Path) -> tuple[dict[str, Any], dict[str, Any] | None, str | None]:
+    """(newest captured flag per event_id, the cells report, the rows' slate range). The 55 MB rows file is reduced
+    to one row per event and cached against its mtime, so it is parsed once per new capture."""
+    rows_p = Path(EDGE_CONTEXT_ROWS.format(out_dir=str(out_dir)))
+    cells_p = Path(EDGE_CONTEXT_CELLS.format(out_dir=str(out_dir)))
+    cells = None
+    try:
+        cells = json.loads(cells_p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    if not rows_p.exists():
+        return {}, cells, None
+    cache_p = cache_dir / "edge_context_by_event.json"
+    mtime = rows_p.stat().st_mtime
+    try:
+        c = json.loads(cache_p.read_text(encoding="utf-8"))
+        if c.get("mtime") == mtime:
+            return c["events"], cells, c.get("span")
+    except (OSError, ValueError, KeyError):
+        pass
+    events: dict[str, Any] = {}
+    lo = hi = None
+    with rows_p.open("rb") as fh:
+        for raw in fh:
+            try:
+                r = json.loads(raw)
+            except ValueError:
+                continue
+            d = r.get("date")
+            if d:
+                lo = d if lo is None or d < lo else lo
+                hi = d if hi is None or d > hi else hi
+            eid = r.get("event_id")
+            if not eid:
+                continue
+            cur = events.get(eid)
+            if cur is None or (r.get("recorded_at") or "") >= (cur.get("recorded_at") or ""):
+                events[eid] = {k: r.get(k) for k in ("recorded_at", "family", "side", "edge_pp", "phase", "efg_dev",
+                                                     "efg_diff", "in_bonus", "foul_trouble_diff", "ft_rate_diff",
+                                                     "run_2min", "hit") if r.get(k) is not None}
+    span = f"{lo} to {hi}" if lo else None
+    tmp = cache_p.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"mtime": mtime, "events": events, "span": span}), encoding="utf-8")
+    os.replace(tmp, cache_p)
+    return events, cells, span
+
+
+BONUS_INT = {1: "flag side", -1: "other side", 0: "neither"}
+
+
+def context_cells(cx: dict[str, Any] | None) -> str:
+    """FG% / bonus / foul trouble at the game's newest captured flag, oriented to that flag."""
+    if not cx:
+        return "<td class='mute' colspan='3'>no captured flag</td>"
+    fam, side = cx.get("family"), cx.get("side")
+    tip = (f"at the newest captured flag: {fam} {side} {fmt_num(cx.get('edge_pp'))} pp, {cx.get('phase')}, "
+           f"{ct_str(parse_iso(cx.get('recorded_at')), '%m-%d %I:%M %p')}; positive = with the flag"
+           + ("" if cx.get("hit") is None else f"; flag {'hit' if cx['hit'] else 'missed'}"))
+    if "efg_diff" in cx:
+        efg = f"{cx['efg_diff'] * 100:+.1f} eFG diff"
+    elif "efg_dev" in cx:
+        efg = f"{cx['efg_dev'] * 100:+.1f} eFG vs norm"
+    else:
+        efg = "-"
+    b = cx.get("in_bonus")
+    bonus = "-" if b is None else (b if isinstance(b, str) else BONUS_INT.get(b, str(b)))
+    ft = cx.get("foul_trouble_diff")
+    ft_txt = "-" if ft is None else f"{ft:+g}"
+    lab = f"<div class='mute small'>{E(str(fam))} {E(str(side))}</div>"
+    return (f"<td title='{E(tip)}'>{E(efg)}{lab}</td><td title='{E(tip)}'>{E(str(bonus))}</td>"
+            f"<td title='{E(tip)}'>{E(ft_txt)}</td>")
+
+
+def context_feature_table(sport: str, cells: dict[str, Any] | None) -> str:
+    rep_ = (cells or {}).get("report") or {}
+    shown, quiet = [], 0
+    for key, c in sorted(rep_.items()):
+        parts = key.split("|")
+        if len(parts) != 4 or parts[0] != sport or c.get("status") != "MEASURED":
+            continue
+        ci = c.get("hit_minus_fair_pp_ci") or [None, None]
+        lo, hi = ci[0], ci[1]
+        if not (isinstance(lo, (int, float)) and isinstance(hi, (int, float)) and (lo > 0 or hi < 0)):
+            quiet += 1
+            continue
+        cls = "good" if lo > 0 else "bad"
+        shown.append(f"<tr><td>{E(parts[1])}</td><td>{E(parts[2])}</td><td>{E(parts[3])}</td><td>{c.get('n')}</td>"
+                     f"<td>{c.get('games')}</td><td class='{cls}'>{fmt_num(c.get('hit_minus_fair_pp'))} "
+                     f"<span class='mute'>[{fmt_num(lo)}, {fmt_num(hi)}]</span></td></tr>")
+    if not shown and not quiet:
+        return ""
+    body = (f"<table class='narrow'><thead><tr><th>market</th><th>feature</th><th>bucket</th><th>flags</th>"
+            f"<th>games</th><th>hit minus fair, pp [95% CI]</th></tr></thead><tbody>{''.join(shown)}</tbody></table>"
+            if shown else "")
+    return (f"<h4>{E(SPORT_LABEL.get(sport, sport))} flags by game context <span class='mute'>cells whose interval "
+            f"excludes zero; {quiet} more measured cells show no difference</span></h4><div class='scroll'>{body}</div>"
+            "<p class='note'>From the play-by-play capture at each graded flag (features oriented to the flag). "
+            "Leads to test, not proven edges.</p>")
+
+
 def cheat_sheet_days(root: str, n: int = 7) -> list[dict[str, Any]]:
     out = []
     for p in sorted(glob.glob(f"{root}/cheatsheets_cross/*.graded.json"))[-n:][::-1]:
@@ -476,7 +582,8 @@ def short_reason(r: Any) -> str:
     return REASON_SHORT.get(str(r), str(r).replace("_", " ")[:18])
 
 
-def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp: bool) -> tuple[str, int, int]:
+def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp: bool,
+              context: dict[str, Any] | None = None) -> tuple[str, int, int]:
     games = []
     for eid, g in (scan.get("games") or {}).items():
         ls = parse_iso(g.get("live_state_as_of")) or parse_iso(g.get("last"))
@@ -524,7 +631,7 @@ def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp
             " | withheld: " + ", ".join(f"{short_reason(k)} {v}" for k, v in sorted(fw.items())) if fw else "")
         flag_txt = (f"<td title='{E(ftip)}'>{nf}<span class='mute'> ({g.get('flags_priceable', 0)} priceable)</span></td>"
                     if nf else "<td class='mute'>0</td>")
-        ctx = "<td class='mute' colspan='3'>not captured</td>" if pbp else ""
+        ctx = context_cells((context or {}).get(eid)) if pbp else ""
         badge = "<span class='live'>LIVE</span> " if live else ""
         out.append(
             f"<tr><td>{badge}{E(str(g.get('away') or '?'))} <span class='mute'>@</span> {E(str(g.get('home') or '?'))}"
@@ -535,7 +642,8 @@ def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp
     return "".join(out), n_live, n_flags
 
 
-def live_table(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, root: str) -> str:
+def live_table(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, root: str,
+               context: dict[str, Any] | None = None, span: str | None = None) -> str:
     lab = SPORT_LABEL.get(sport, sport)
     if not scan.get("file"):
         return f"<h4>{E(lab)} live edge context</h4><p class='mute'>No live ledger on the fleet.</p>"
@@ -545,15 +653,14 @@ def live_table(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, ro
         return (f"<h4>{E(lab)} live edge context</h4><p class='mute'>No live games since the {E(slate)} slate "
                 f"(ledger last written {age_text(age_h)} ago).</p>")
     pbp = area in BASKETBALL_CONTEXT
-    rows, n_live, n_flags = game_rows(area, sport, scan, now, pbp)
-    pbp_files = glob.glob(f"{root}/" + PBP_CONTEXT_GLOB.format(sport=sport)) if pbp else []
-    ctx_head = "<th>FG%</th><th>fouls / bonus</th><th>foul trouble</th>" if pbp else ""
+    rows, n_live, n_flags = game_rows(area, sport, scan, now, pbp, context)
+    ctx_head = "<th>FG% (eFG)</th><th>in bonus</th><th>foul trouble</th>" if pbp else ""
     pbp_note = ""
     if pbp:
-        pbp_note = ("<p class='note'>FG%, fouls / bonus and foul trouble: the live re-sim reads these from "
-                    "play-by-play but no fleet artifact records them yet. The edge-accuracy thread is building "
-                    "that capture; these columns fill in when it lands"
-                    + (f" (capture files seen: {len(pbp_files)}, wiring pending)" if pbp_files else "") + ".</p>")
+        pbp_note = ("<p class='note'>FG% / bonus / foul trouble come from the play-by-play capture at the game's "
+                    "newest graded flag, oriented to that flag (+ = in its favour; hover for the flag). The capture "
+                    "is a graded backfill" + (f" covering {E(span)}" if span else " (no capture file yet)")
+                    + ", so a game on a slate it has not reached says \"no captured flag\".</p>")
     return (f"<h4>{E(lab)} live edge context <span class='mute'>slate {E(slate)} &middot; "
             f"{len(scan.get('games') or {})} games, {n_live} live now, {n_flags} flags today &middot; "
             f"{scan.get('rows', 0):,} ledger rows read</span></h4>"
@@ -688,8 +795,10 @@ def render(ctx: dict[str, Any]) -> str:
         for sport in AREA_SPORTS.get(area, []):
             scan = ctx["scans"].get(sport)
             if scan is not None:
-                body.append(live_table(area, sport, scan, now, ctx["root"]))
+                body.append(live_table(area, sport, scan, now, ctx["root"], ctx["context"], ctx["context_span"]))
             body.append(edge_accuracy_table(sport, ctx["edge"], ctx["edge_src"]))
+            if area in BASKETBALL_CONTEXT:
+                body.append(context_feature_table(sport, ctx["context_cells"]))
             body.append(accuracy_table(sport, ctx["acc"].get(sport, [])))
         if area in ("evaluation",):
             for sport in ("nba", "ncaab", "wncaab", "nhl", "nfl", "soccer"):
@@ -744,9 +853,11 @@ def build(data_root: str, repo: Path, out_dir: Path) -> tuple[str, dict[str, Any
             acc[sp] = nightly_accuracy(data_root, sp)
             timings[sp] = round(time.time() - t, 2)
     edge, edge_src = load_edge_accuracy(out_dir)
+    context, context_cells_, context_span = load_edge_context(out_dir, cache_dir)
     ctx = {"now": now, "areas": areas, "feeds": feeds, "lanes": parse_lanes(lanes_md),
            "lanes_mtime": lanes_path.stat().st_mtime, "scans": scans, "acc": acc, "root": data_root,
-           "edge": edge, "edge_src": edge_src, "cheat": cheat_sheet_days(data_root)}
+           "edge": edge, "edge_src": edge_src, "cheat": cheat_sheet_days(data_root),
+           "context": context, "context_cells": context_cells_, "context_span": context_span}
     return render(ctx), {"timings": timings, "areas": len(areas), "edge_src": edge_src}
 
 

@@ -139,5 +139,14 @@ def test_build_renders_every_area_and_says_context_is_not_captured(tmp_path):
     assert info["areas"] == 2
     assert "id='area-mlb'" in page and "id='area-college-basketball'" in page
     assert "LIVE" in page and "Away St" in page
-    assert "not captured" in page  # FG% / fouls / foul trouble are never invented
+    assert "no captured flag" in page  # FG% / bonus / foul trouble are never invented
     assert "1 open child lane: ncaab-live-edge" in page
+
+
+def test_context_cells_orient_to_the_flag_and_never_invent():
+    assert "no captured flag" in ow.context_cells(None)
+    spread = ow.context_cells({"family": "spread", "side": "home", "efg_diff": 0.052, "in_bonus": -1,
+                               "foul_trouble_diff": 1})
+    assert "+5.2 eFG diff" in spread and "other side" in spread and "+1" in spread
+    total = ow.context_cells({"family": "total", "side": "over", "efg_dev": -0.044, "in_bonus": "over 1"})
+    assert "-4.4 eFG vs norm" in total and "over 1" in total and ">-</td>" in total  # no foul-trouble field
