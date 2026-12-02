@@ -23,6 +23,10 @@
 > - A new area, a scope change or a change of owner needs the user's yes,
 >   recorded on the row's `since` with the date.
 >
+> - **Your area's dashboard panel is a primary input** `[2026-12-02, user: "that should be
+>   feeding all your work not just the rail work"]`. Read it before you plan or close
+>   anything, and cite its reading in your lane (see `## Dashboards` below).
+>
 > Checked by `scripts/check_area_owners.py` at session start (WARN-ONLY until
 > the date in its `ENFORCE_FROM`, then it flags the ledger INCOHERENT).
 > Columns are parsed: keep the table shape, separate globs/routes with `;`,
@@ -48,3 +52,31 @@
 | surfaces | `/`; `/api/home`; `/market-board` | `syndicate/blueprints/home.py`; `syndicate/blueprints/layer1_page.py`; `syndicate/blueprints/sports.py`; `syndicate/templates/*`; `syndicate/static/*` | surface-consistency-oversight | - | 2026-11-29 |
 | fleet-ops | `/api/ops`; `/ops` | `syndicate/blueprints/ops.py`; `syndicate/blueprints/ops_*`; `scripts/local_production.py`; `scripts/fleet_*`; `scripts/deploy_*`; `scripts/betting_change.py`; `scripts/refresh_odds_sources.py`; `syndicate/app.py` | fleet-ops-owner | - | 2026-11-29 |
 | ledger | - | `.syndicate/owners.md`; `.claude/hooks/*`; `scripts/lane_*`; `scripts/check_lane_*`; `scripts/check_area_owners.py`; `scripts/state_key_check.py`; `scripts/session_*` | ledger-owner | - | 2026-11-29 |
+
+## Dashboards
+
+Each owner lane works from its area's panel in the local dashboard hub, the Owners tab
+(`scripts/owner_watch/`, rebuilt every 5 minutes by the `SyndicateDashboardHub` task). The panel
+shows the owner lane, open child lanes, each feed's age (amber = stale, red = missing) and the
+area's live readings. **Read it at the start of every owner turn and before any reading, close
+or lead, and quote the figure you used.** What each number is read from:
+`.syndicate/dashboard_data_sources.md`. This section is not parsed by `check_area_owners.py`.
+
+| area | panel |
+|---|---|
+| mlb | `C:\SyndicateProd\dashboards\index.html#owners/mlb` |
+| basketball | `C:\SyndicateProd\dashboards\index.html#owners/basketball` |
+| college-basketball | `C:\SyndicateProd\dashboards\index.html#owners/college-basketball` |
+| football | `C:\SyndicateProd\dashboards\index.html#owners/football` |
+| nhl | `C:\SyndicateProd\dashboards\index.html#owners/nhl` |
+| soccer | `C:\SyndicateProd\dashboards\index.html#owners/soccer` |
+| board | `C:\SyndicateProd\dashboards\index.html#owners/board` |
+| live-rail | `C:\SyndicateProd\dashboards\index.html#owners/live-rail` |
+| execution | `C:\SyndicateProd\dashboards\index.html#owners/execution` |
+| decision-engine | `C:\SyndicateProd\dashboards\index.html#owners/decision-engine` |
+| intelligence | `C:\SyndicateProd\dashboards\index.html#owners/intelligence` |
+| cheat-sheets | `C:\SyndicateProd\dashboards\index.html#owners/cheat-sheets` |
+| evaluation | `C:\SyndicateProd\dashboards\index.html#owners/evaluation` |
+| surfaces | `C:\SyndicateProd\dashboards\index.html#owners/surfaces` |
+| fleet-ops | `C:\SyndicateProd\dashboards\index.html#owners/fleet-ops` |
+| ledger | `C:\SyndicateProd\dashboards\index.html#owners/ledger` |
