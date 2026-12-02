@@ -151,3 +151,23 @@ Both were made 2026-11-13, before any game in the window existed. `PREREG_780=co
 wsl -d Ubuntu-24.04 -- env PREREG_780=count nice -n 19 python3 /mnt/c/<repo>/scripts/live_totals_grade.py /mnt/c/tmp/livegrade/espn </dev/null
 wsl -d Ubuntu-24.04 -- env PREREG_780=grade nice -n 19 python3 /mnt/c/<repo>/scripts/live_totals_grade.py /mnt/c/tmp/livegrade/espn </dev/null   # ONCE
 ```
+
+## The registered grade (2026-12-02)
+
+Run 2026-12-02 9:21 AM CST (15:21Z) by the weekly scheduled task `ncaab-edge20-prereg-grade`, ONCE, with `PREREG_780=grade`, from
+`scripts/live_totals_grade.py` as on origin/main (no window override). Printed lines, verbatim:
+
+```
+
+## ncaab: ledger dates 2026-11-13..2026-12-01 (19), priced states 48351, games 789; matched to an ESPN final 695, unmatched 94, score>final dropped 0; graded states 43374 / 695 games; direction check 41640/43365
+  PREREG_780 cell: 613 qualifying games on ledger dates 2026-11-13.. (registered sample: the first 200); per date {'2026-11-13': 37, '2026-11-14': 22, '2026-11-15': 28, '2026-11-16': 17, '2026-11-17': 35, '2026-11-18': 51, '2026-11-19': 22, '2026-11-20': 36, '2026-11-21': 38, '2026-11-22': 16, '2026-11-23': 22, '2026-11-24': 63, '2026-11-25': 37, '2026-11-26': 16, '2026-11-27': 39, '2026-11-28': 46, '2026-11-29': 32, '2026-11-30': 9, '2026-12-01': 47}
+  FIRST 200 GAMES (2026-11-13..2026-11-19): hit 0.640, one-sided 95% lower bound 0.584 vs break-even 0.524 -> PASS; market fair 0.522, model claimed 0.775, realised edge +0.118 +- 0.066, ROI at -110 +0.222; over 39 / under 161
+```
+
+- **N_DONE: 613** qualifying games on completed ledger dates 11-13..12-01 (today, 12-02, excluded). Per date: 11-13 37, 11-14 22, 11-15 28, 11-16 17, 11-17 35, 11-18 51, 11-19 22, 11-20 36, 11-21 38, 11-22 16, 11-23 22, 11-24 63, 11-25 37, 11-26 16, 11-27 39, 11-28 46, 11-29 32, 11-30 9, 12-01 47.
+- **Graded sample:** the first 200 games, ledger dates 11-13..11-19.
+- **Verdict: PASS.** hit 0.640, one-sided 95% lower bound 0.584 > 0.5238.
+- **Reported alongside, not deciding:** market fair 0.522, model claimed 0.775, realised edge vs market fair +0.118 +- 0.066, ROI at -110 +0.222, over 39 / under 161 (the side mix leans under, as the discovery sample did).
+- **What it licenses:** only the next step, a paper track of this rule at real taken prices. It does not license stakes.
+- **Loads recorded since registration** ("Changes since the discovery window" above): `89e2d2a0c` 17:55:57Z 11-13 (#780 fix 2 + #790), `754d5f3e4` 19:53:10Z 11-13 (#790 NBA), `273a4a599` 20:18:40Z 11-13 (#780 fix 2b, spreads only); and amendment 3's #816 college totals calibration (loaded from the 11-16/17 slates), which the grade reads around.
+- Lane `ncaab-live-edge20-prereg` CLOSED 2026-12-02 PASS (GOAL MET: the grade ran).
