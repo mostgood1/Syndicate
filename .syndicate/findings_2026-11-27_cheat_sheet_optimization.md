@@ -1061,3 +1061,33 @@ rate minus the closing fair.
 (and an ff ships all of main). Measurement only; betting change no.
 
 Not proposed: any market, side, sport, price-band or book exclusion.
+
+### 16a. CORRECTION (7:00 PM CST 2026-12-01): proposal 1 (v10) was wrong -- both sections already stopped featuring on 11-28 (rules v5); no v10 is built
+
+User "Yes, build v10" to "Build v10, moving those two losing sections to trend displays?". Reading the code before
+writing v10 showed the premise false:
+- `RETIRED_IN_V5 = ("pvp_skaters", "pvp_receivers")`, and `RETIRED_SECTIONS` dates both 2026-11-28 (user 2026-11-27
+  "Build proposals 1-3 as v5 rules").
+- Their close cells end on 11-27 (Skater vs goalie 11-13..11-27, Defenders on his targets 11-15..11-27). The bets are
+  from v3/v4 sheets, so the close reading CORROBORATES v5; it proposes nothing.
+- The pre-registration (`6f0136979`) applied the rule to "the player-vs-player sections" still featured under v9. Read
+  correctly, those are Batter / pitcher vs the lineup (MLB, no bets since 11-13), Goalie vs this team, Defender matchups
+  and QB vs this secondary.
+
+**The rule, applied as registered: no section the rules in force still feature trails the close beyond noise.**
+- Value, Price plays and Defender matchups beat it: keep and watch them.
+- Syndicate picks are within noise.
+- QB vs this secondary is a reading (11 bets).
+- Game lines: value has no close.
+- **No v10 proposal.**
+
+**Cause:** the pooled table printed retired sections beside featured ones with the same verdicts.
+- Fixed in `a8ea9a4f1`: the scorecard marks each retired section "(retired MM-DD)" and lists it after the decision cells.
+  Its verdict becomes "reading, retired: ...", never a proposal.
+- Test: `test_main_prints_against_the_close...` (off != on). Fleet run 00:58Z (read-only, 40 s): record check
+  224/224; the table shows the 6 retired sections after the 7 cells.
+- Still a reading: "All featured picks" since 11-13 trails the close (-0.54% [-0.80, -0.26]), but most of its
+  3,063 bets are in sections retired since.
+
+Section 16's other findings stand: the instrument check, Value's watch, the game-line close gap (proposal 2) and the
+readings.
