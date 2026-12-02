@@ -159,6 +159,11 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   upper bound.
 
 ### H — NCAAF live totals pair, #835 + #852 (three lines, always together)
+- **STANDING LOAD YES 2026-12-02 ~8:10 AM CST: H no longer needs a 12-07 LOAD YES line.** In session 91b0c989's chat,
+  after being told "H still needs your yes in the 12-07 ask session", the user typed "use H then archive this session".
+  H is now a standing item like D, M and N. It loads as #835 ALONE (the two lines below), and only if its gate and every
+  other condition in the batch still hold. A `- LOAD NO` or `- HOLD` line under `#### H` dated after 2026-12-02 8:10 AM
+  CST cancels it. The 12-07 ask no longer asks H; it briefs H and the user can hold it there.
 - **CHANGED 2026-11-30 ~12:25 PM CST: H is #835 ALONE, two lines. The text below is the 11-27 pair, kept as history.**
   The user clicked "Yes, #835 alone" (11:49 AM CST 11-30, session 617b553b, the football owner) to "Load #835 alone in
   the 12-08 NCAAF window?". Session 91b0c989 read it in that session's transcript. It is NOT a load yes.
