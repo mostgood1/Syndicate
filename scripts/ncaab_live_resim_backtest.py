@@ -142,6 +142,9 @@ def resume_state(record: Mapping[str, Any], cp: float, names: Mapping[str, str])
         away_player_fouls={names[k.split("|")[1]]: v for k, v in fouls_p.items() if k.startswith("a|") and k.split("|")[1] in names},
         home_team_fouls=team_fouls["h"], away_team_fouls=team_fouls["a"],
     )
+    # The half's team fouls at the checkpoint, on the result row, so a grade can condition on the bonus
+    # (lane ncaab-bonus-mechanism, 2026-12-02). Output only; nothing above reads them.
+    report["h_team_fouls"], report["a_team_fouls"] = team_fouls["h"], team_fouls["a"]
     return gs, report
 
 
