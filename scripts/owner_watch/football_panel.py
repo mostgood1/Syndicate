@@ -1,11 +1,12 @@
-"""Owner Watch: the football area's own panel (owner lane football-owner, 2026-12-02).
+r"""Owner Watch: the football area's own panel (owner lane football-owner, 2026-12-02).
 
 Amyn, 12-02: "add/optimize these ops dashboards to provide necessary information to each owner". The generic
 panel shows three feeds and the live tables; what the football owner checks every day is the PREGAME pipeline for the
 current week (is this week's sim, prop sim and odds snapshot there, and fresh?), the engines' input checklist
 (`sim_input_report`, the model-engine standard), NCAAF's published model-skill verdict, and the dated readings and
-decisions the owner block owes. This module renders that block; `build_owner_watch.py` calls `render()` for the
-football area, the same way it calls `live_rail_panel.render()`.
+decisions the owner block owes. This module renders that block in the football area's Owner Watch slot
+(`scripts/owner_watch/README.md`, "Owner panel slots"): install by copying it, with `football_watch.json`, into
+C:\SyndicateProd\owner_watch; no builder hook.
 
 READ-ONLY. It reads small JSON files and file mtimes under the fleet data root, `leads.md` from the repo checkout and
 `football_watch.json` (the owner's dated list, kept beside this file and refreshed by the owner lane). Every read is
@@ -19,6 +20,9 @@ import html
 import json
 import os
 import re
+import subprocess
+import sys
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -34,7 +38,7 @@ NFL_STAGES: list[tuple[str, str, float | None, bool]] = [
     ("segment distributions", "nfl_source/smartsim2_segment_distributions_{s}_wk{w}.json", 24 * 8, True),
     ("prop sim", "nfl_source/nfl_prop_projections_{s}_wk{w}.json", 36, True),
     ("prop odds snapshot", "nfl_source/oddsapi_player_props_{s}_wk{w}.csv", 6, True),
-    ("game lines (daily)", "nfl_source/real_betting_lines_*.json", 30, False),
+    ("game lines (daily)", "nfl_source/real_betting_lines_{d}.json", 30, False),
     ("book quotes heartbeat", "nfl_source/tracking/book_quotes_heartbeat/*.jsonl", 6, False),
     ("injuries (nflverse)", "nfl_source/tracking/nflverse/injuries/injuries_{s}.csv", 30, False),
     ("depth chart snapshot", "nfl_source/source_artifacts/data/processed/depth/depth_{s}_snapshot.csv", 30, False),
@@ -55,6 +59,19 @@ NCAAF_STAGES: list[tuple[str, str, float | None, bool]] = [
 ]
 SIM_INPUT_REPORT = "{sport}_source/source_artifacts/data/sim_input_report/sim_input_report_*.json"
 WATCH_FILE = "football_watch.json"
+
+# Owner Watch slot extras (README "Owner panel slots"): joined to the area's feed list and needs-attention summary.
+NEEDS = ("NFL/NCAAF: this week's pregame pipeline (sim, prop sim, odds) fresh and for the right week; the engines' "
+         "unfed inputs; NCAAF's published model skill; live state and model-vs-line flags; nightly accuracy; and the "
+         "dated readings and decisions the owner lane owes.")
+FEEDS: list[tuple[str, str, float | None]] = [
+    ("NFL game sim", "nfl_source/smartsim2_projections_*_wk*.csv", 24 * 8),
+    ("NFL prop sim", "nfl_source/nfl_prop_projections_*_wk*.json", 36),
+    ("NFL prop odds snapshot", "nfl_source/oddsapi_player_props_*_wk*.csv", 6),
+    ("NCAAF game sim", "ncaaf_source/data/smartsim2_projections_*_wk*.csv", 24 * 8),
+    ("NCAAF prop odds snapshot", "ncaaf_source/data/processed/oddsapi_player_props_*_wk*.csv", 6),
+    ("NCAAF nightly accuracy", "ncaaf_source/data/live_gameline_accuracy/*.jsonl", 24 * 8),
+]
 # Model fields that only a live re-sim sets (the game's state at the resume point). A pregame entrypoint is expected
 # not to feed them, so they are listed but not counted as a gap.
 LIVE_STATE_PREFIX = "initial_"
@@ -70,7 +87,15 @@ def _load_json(path: str) -> Any:
 
 def _newest(root: str, pattern: str) -> tuple[str | None, float | None]:
     best, best_m = None, None
-    for p in glob.glob(os.path.join(root, pattern)):
+    if "{d}" in pattern:
+        # A dated daily file in a big directory: stat today's and the two days before by name (a glob there lists
+        # the whole directory over the WSL share, ~6 s measured 12-02).
+        today = dt.datetime.now(dt.timezone.utc).date()
+        paths = [os.path.join(root, pattern.replace("{d}", (today - dt.timedelta(days=k)).strftime("%Y_%m_%d")))
+                 for k in range(3)]
+    else:
+        paths = glob.glob(os.path.join(root, pattern))
+    for p in paths:
         try:
             m = os.stat(p).st_mtime
         except OSError:
@@ -118,18 +143,19 @@ def stage_rows(root: str, stages: list[tuple[str, str, float | None, bool]], sea
             r.update(state="missing", note="current week unknown")
             rows.append(r)
             continue
-        path, m = _newest(root, pat.format(s=season, w=week))
+        path, m = _newest(root, pat.replace("{s}", str(season)).replace("{w}", str(week)))
         if path is None and weekly:
             # This week's file is absent: say which week the newest one is for.
-            prev, pm = _newest(root, pat.format(s=season, w="*"))
+            prev, pm = _newest(root, pat.replace("{s}", str(season)).replace("{w}", "*"))
             wk = re.search(r"(?:wk|week_)(\d+)", os.path.basename(prev or ""))
-            r.update(state="missing", age_h=((now_ts - pm) / 3600) if pm else None,
+            r.update(state="missing", mtime=pm, age_h=((now_ts - pm) / 3600) if pm else None,
                      note=f"no wk{week} file; newest is wk{wk.group(1)}" if wk else f"no wk{week} file")
         elif path is None:
             r.update(state="missing", note="no file")
         else:
             age = (now_ts - m) / 3600
-            r.update(state="stale" if (stale_h is not None and age > stale_h) else "ok", age_h=age,
+            r.update(state="stale" if (stale_h is not None and age > stale_h) else "ok", age_h=age, mtime=m,
+                     stale_h=stale_h,
                      note=os.path.basename(path) + (f" (stale after {_age(stale_h)})" if stale_h else ""))
         rows.append(r)
     return rows
@@ -177,10 +203,67 @@ def _parse_due(s: Any) -> dt.datetime | None:
     return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
 
 
+CACHE_NAME = "football_panel.json"
+CACHE_MAX_AGE_S = 600          # the detached refresh runs at most this often
+REFRESH_LOCK_MAX_AGE_S = 300   # a refresh lock older than this is a dead child's
+
+
+def collect(root: str) -> dict[str, Any]:
+    """Every fleet read the panel needs (~2-3 s over the WSL share). Runs in a detached child, never in the build."""
+    now = dt.datetime.now(dt.timezone.utc)
+    ss = season_state(root, now)
+    eps, at, fname = sim_inputs(root)
+    wk = ss["ncaaf_week"]
+    summ = _load_json(os.path.join(root, "ncaaf_source", "data", "recommendations_summary", f"week_{wk}.json"))         if wk else None
+    return {"collected_at": now.timestamp(), "season": ss,
+            "nfl_rows": stage_rows(root, NFL_STAGES, ss["season"], ss["nfl_week"], now.timestamp()),
+            "ncaaf_rows": stage_rows(root, NCAAF_STAGES, ss["season"], ss["ncaaf_week"], now.timestamp()),
+            "sim_inputs": [eps, at, fname], "ncaaf_summary": summ if isinstance(summ, dict) else None}
+
+
+def refresh_cache(root: str, out_dir: Path) -> None:
+    cache = out_dir / "cache" / CACHE_NAME
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    data = collect(root)
+    tmp = cache.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(tmp, cache)
+
+
+def _maybe_spawn_refresh(root: str, out_dir: Path, cache_mtime: float | None) -> None:
+    """Start one detached refresh when the cache is older than CACHE_MAX_AGE_S. The build never waits for it."""
+    if cache_mtime is not None and time.time() - cache_mtime < CACHE_MAX_AGE_S:
+        return
+    lock = out_dir / "cache" / (CACHE_NAME + ".lock")
+    try:
+        if lock.exists() and time.time() - lock.stat().st_mtime < REFRESH_LOCK_MAX_AGE_S:
+            return
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.write_text(str(os.getpid()), encoding="utf-8")
+        flags = 0
+        if os.name == "nt":
+            flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--refresh", "--root", root,
+                          "--out-dir", str(out_dir)], creationflags=flags, close_fds=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
+
+
 def render(ctx: dict[str, Any], out_dir: Path, ct_str: Callable[..., str]) -> str:
     root, now = ctx["root"], ctx["now"]
     now_ts = now.timestamp()
-    ss = season_state(root, now)
+    cache = out_dir / "cache" / CACHE_NAME
+    try:
+        cache_mtime: float | None = cache.stat().st_mtime
+        data = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cache_mtime, data = None, None
+    _maybe_spawn_refresh(root, out_dir, cache_mtime)
+    if not isinstance(data, dict):
+        return ("<h4>Football owner checks</h4><p class='mute'>Collecting the football pipeline in the background; it "
+                "shows at the next build.</p>")
+    ss = data["season"]
     parts: list[str] = []
 
     # --- season clock
@@ -194,8 +277,13 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str: Callable[..., str]) -> st
         f"(last completed wk{E(str(ss['ncaaf_last_done'] or '?'))}): {ncaaf_bits}</p>")
 
     # --- pregame pipeline for the current week
-    def table(sport: str, stages: list, week: Any) -> str:
-        rows = stage_rows(root, stages, ss["season"], week, now_ts)
+    def table(sport: str, stages: str, week: Any) -> str:
+        rows = data[stages]
+        for r in rows:  # ages are re-read against this build's clock, not the collection's
+            if r.get("mtime") is not None:
+                r["age_h"] = (now_ts - r["mtime"]) / 3600
+                if r["state"] in ("ok", "stale") and r.get("stale_h") is not None:
+                    r["state"] = "stale" if r["age_h"] > r["stale_h"] else "ok"
         bad = sum(1 for r in rows if r["state"] != "ok")
         body = "".join(
             f"<tr><td><span class='dot {r['state']}'></span>{E(r['label'])}</td><td>{_age(r.get('age_h'))}</td>"
@@ -204,11 +292,11 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str: Callable[..., str]) -> st
                 f"{len(rows)} fresh; a weekly file must be THIS week's</span></h4><table class='narrow'><thead><tr>"
                 f"<th>stage</th><th>age</th><th>file</th></tr></thead><tbody>{body}</tbody></table>")
 
-    parts.append(table("NFL", NFL_STAGES, ss["nfl_week"]))
-    parts.append(table("NCAAF", NCAAF_STAGES, ss["ncaaf_week"]))
+    parts.append(table("NFL", "nfl_rows", ss["nfl_week"]))
+    parts.append(table("NCAAF", "ncaaf_rows", ss["ncaaf_week"]))
 
     # --- engine input checklist (model_engine_standard.md)
-    eps, at, fname = sim_inputs(root)
+    eps, at, fname = data.get("sim_inputs") or [[], None, None]
     if eps:
         def row(ep: dict[str, Any]) -> str:
             miss = [str(f) for f in ep.get("missing_model_fields") or []]
@@ -263,9 +351,30 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str: Callable[..., str]) -> st
             f"{''.join(rows)}</tbody></table>")
 
     # --- leads routed to the area
-    leads = open_leads(os.environ.get("OWNER_WATCH_REPO", DEFAULT_REPO))
+    leads = open_leads(str(ctx.get("repo") or os.environ.get("OWNER_WATCH_REPO", DEFAULT_REPO)))
     if leads:
         li = "".join(f"<li class='small'>{E(re.sub(r'[*`]', '', ln[6:])[:260])}&hellip;</li>" for ln in leads)
         parts.append(f"<h4>Open leads routed to football <span class='mute'>{len(leads)} unchecked in leads.md"
                      f"</span></h4><ul>{li}</ul>")
+    got = ct_str(dt.datetime.fromtimestamp(data["collected_at"], dt.timezone.utc))
+    parts.append(f"<p class='mute small'>Pipeline data collected {E(got)} by a background refresh (at most every "
+                 f"{CACHE_MAX_AGE_S // 60} min); ages above are as of this build.</p>")
     return "".join(parts)
+
+
+if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Refresh the football panel's cache (run detached by render()).")
+    ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--root", required=True)
+    ap.add_argument("--out-dir", required=True)
+    a = ap.parse_args()
+    lock = Path(a.out_dir) / "cache" / (CACHE_NAME + ".lock")
+    try:
+        refresh_cache(a.root, Path(a.out_dir))
+    finally:
+        try:
+            lock.unlink()
+        except OSError:
+            pass
