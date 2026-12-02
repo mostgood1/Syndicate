@@ -3361,7 +3361,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
   - Load: `LIVE_ODDS_WORKER__SYNDICATE_NHL_WEB_SCOREBOARD_WRITE=on` + `WEB__SYNDICATE_NHL_WEB_DISK_ONLY=on` at a drained full down/up on a checkout containing `f57fcd828`. Kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh` (sha16 `1958460dbb2528ca`; check/apply/restore; NO_CODE rc 7, CONFLICT rc 5; self-test PASS 18:15Z, `selftest_kit881.out`, real env file hash unchanged). After the up: `after_up_881.py <date>` (sha16 `3de5b02f12586f9c`). Prediction: findings section 6 (P1-P5).
   - Not done here (findings section 7): the cards page still reads only the CSV; the live lens's per-player lens has never had data; `/nhl/api/cards` p90 12.9 s is a lead.
 
-<<<<<<< HEAD
+### ncaab-bonus-mechanism — OPEN — opened 2026-12-02 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: NCAAB's live re-sim plays the team-foul bonus (1-and-1 at 7, double bonus at 10 per half, OT continuing; WNCAAB per quarter) with its non-shooting bonus foul rate FITTED from the corpus and the solver's bonus trip share re-fitting the absorbed efficiency, so tip and half totals do not move; measured on the 2025-26 corpus (608 games, the 10-13 arms' seeds) against the live config, pre-registered below; on main behind SYNDICATE_NCAAB_LIVE_MECHANISMS (env only, default = today); the load is the user's LOAD YES in a betting-change window
+- Files: scripts/fit_ncaab_bonus_rates.py (NEW), .syndicate/findings_2026-12-02_ncaab_bonus_mechanism.md (NEW), tests/test_fit_ncaab_bonus_rates.py (NEW), docs/ai_context/ncaab_live_tier.md (the bonus / owed-item-4 sections ONLY)
+- Hypothesis: The live re-sim under-projects late totals in bonus states because it plays no bonus (second halves +8.0 over first halves in the corpus; live over flags with 1+ team in the bonus beat the line +13.3 pp over 429 games 11-17..12-01). Arm E3 = live config + bonus (fitted rate) + solver_bonus_trip_share (fitted) reduces late-game total error without moving early totals.
+- Falsification test: On the same 608 corpus games and seeds, E3 minus the live config, abs total error, 95% CI: FAILS if H2 5:00 or H2 2:00 is not CI-below 0 (regular season), OR tip or half is CI-above +0.10 in either phase, OR margin abs error / ML Brier is CI-worse at any checkpoint. The 12-02..12-15 R1/R2 population (scripts/live_edge_prereg_1202.py) is not read.
+- Verification: Fit script output (rate per possession by half and team-foul state, from corpus box PF and FT trips) written to the findings before any arm runs; backtest reports for the live-config arm and E3 from scripts/ncaab_live_resim_backtest.py; verdict per the falsification test; after a window load, live NCAAB over flags in bonus states vs the line re-read
+- Blocked by: none
+
 ### owner-watch-dashboard — OPEN — opened 2026-12-02 — session 02c4cd9f-2d8b-4711-88be-dbb73934d2b4
 - Area: fleet-ops
 - Goal: Owner Watch: a hub tab with one panel per owner area (owners.md) so each owner lane sees its feeds' freshness, live edge context per sport (state, shape, pace, model-vs-line gaps, flags, withheld reasons), nightly live accuracy and the edge-accuracy cells; version the hub builder in the repo. Read-only, local Windows hub only, nothing loads into the fleet; betting change no.
@@ -3372,16 +3380,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - BUILT 2026-12-02: installed locally 8:21 AM CST (C:\SyndicateProd\owner_watch\build_owner_watch.py; hub builder replaced, old copy build_hub.py.bak-20261202). First hub cycle: `owners: ok`, owner page 115,937 bytes, 16 areas; ledger reads 10.1 s on a fresh cache, then ~4 s incremental. Previewed over http: `#owners/college-basketball` opens the tab at that area; Engine / Portfolio / Rail tabs unchanged. 8 tests pass (tests/test_owner_watch.py). Not a fleet deploy; betting change no.
 - OWED 2026-12-02 (todo.md is claimed by lane wncaab-inplay-anchor-build, so these live here until it is free; intended todo id #883): (a) wire FG% / fouls / bonus / foul-trouble columns to the edge-accuracy thread's play-by-play capture when it lands (`PBP_CONTEXT_GLOB`); (b) that thread to write its tracker output to C:\SyndicateProd\owner_watch\inputs\live_edge_accuracy_latest.json (asked via the coordinator 12-02); the page falls back to C:\tmp\live_edge_accuracy\out_*.json meanwhile.
-=======
-### ncaab-bonus-mechanism — OPEN — opened 2026-12-02 — session 4015c490-46c1-4912-89bd-898660d19aa5
-- Area: college-basketball
-- Goal: NCAAB's live re-sim plays the team-foul bonus (1-and-1 at 7, double bonus at 10 per half, OT continuing; WNCAAB per quarter) with its non-shooting bonus foul rate FITTED from the corpus and the solver's bonus trip share re-fitting the absorbed efficiency, so tip and half totals do not move; measured on the 2025-26 corpus (608 games, the 10-13 arms' seeds) against the live config, pre-registered below; on main behind SYNDICATE_NCAAB_LIVE_MECHANISMS (env only, default = today); the load is the user's LOAD YES in a betting-change window
-- Files: scripts/fit_ncaab_bonus_rates.py (NEW), .syndicate/findings_2026-12-02_ncaab_bonus_mechanism.md (NEW), tests/test_fit_ncaab_bonus_rates.py (NEW), docs/ai_context/ncaab_live_tier.md (the bonus / owed-item-4 sections ONLY)
-- Hypothesis: The live re-sim under-projects late totals in bonus states because it plays no bonus (second halves +8.0 over first halves in the corpus; live over flags with 1+ team in the bonus beat the line +13.3 pp over 429 games 11-17..12-01). Arm E3 = live config + bonus (fitted rate) + solver_bonus_trip_share (fitted) reduces late-game total error without moving early totals.
-- Falsification test: On the same 608 corpus games and seeds, E3 minus the live config, abs total error, 95% CI: FAILS if H2 5:00 or H2 2:00 is not CI-below 0 (regular season), OR tip or half is CI-above +0.10 in either phase, OR margin abs error / ML Brier is CI-worse at any checkpoint. The 12-02..12-15 R1/R2 population (scripts/live_edge_prereg_1202.py) is not read.
-- Verification: Fit script output (rate per possession by half and team-foul state, from corpus box PF and FT trips) written to the findings before any arm runs; backtest reports for the live-config arm and E3 from scripts/ncaab_live_resim_backtest.py; verdict per the falsification test; after a window load, live NCAAB over flags in bonus states vs the line re-read
-- Blocked by: none
->>>>>>> origin/main
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
