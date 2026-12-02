@@ -14,7 +14,7 @@ What the live-rail owner needs, and where each piece comes from:
   4. SHOWN vs NOT SHOWN -- the same, split by whether the rail page actually showed the flag.
   5. PER-CELL k -- the fitted shrink per sport x market x gap, once inputs\\live_rail_cell_k_latest.json exists.
 
-Hooked from build_owner_watch.render(): `if area == "live-rail": body.append(live_rail_panel.render(...))`.
+Auto-imported by build_owner_watch under the README's panel-slot contract (render, FEEDS, NEEDS); never hook the builder.
 """
 from __future__ import annotations
 

@@ -164,6 +164,11 @@ class HockeyGamePrediction:
     anchor_state: Optional[str] = None  # anchored | no_market | disabled
     p_home_ml_raw: Optional[float] = None
     p_home_pl_minus_1_5_raw: Optional[float] = None
+    # Any-line pricing (todo #751): the SETTLED total-goals and home-margin distributions of the same
+    # (served, anchored) run as `p_over` / `p_home_pl_minus_1_5`, {goals: probability}. `None` on the
+    # legacy calibration and on artifacts written before 2026-12-02.
+    settled_total_pmf: Optional[Dict[int, float]] = None
+    settled_margin_pmf: Optional[Dict[int, float]] = None
 
 
 @dataclass(frozen=True)

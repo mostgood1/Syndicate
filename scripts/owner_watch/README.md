@@ -57,8 +57,8 @@ The owner edits only that file, so owners never clash with each other or with th
 - Install: copy your file into `C:\SyndicateProd\owner_watch\`; it shows at the next hub cycle (5 min). No hook in
   the builder is needed.
 
-Panels in place 12-02: live-rail, execution, surfaces, fleet-ops (this PR), evaluation and mlb (on main), football
-(its own PR).
+Panels 12-02: execution and surfaces (this PR); evaluation and mlb (on main); football #141, fleet-ops #142,
+decision-engine #143, live-rail #144, soccer #145, nhl #146, cheat-sheets #147 (each owner's own PR).
 
 ## Install / change
 

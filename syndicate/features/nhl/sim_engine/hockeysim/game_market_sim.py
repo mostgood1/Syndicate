@@ -46,6 +46,12 @@ class SimConfig:
     # 50/50 for the moneyline and totals priced on regulation goals.
     full_game_settlement: bool = False
     ot_home_win_prob: float = 0.5
+    # --- any-line pricing (todo #751, lane nhl-any-line-pricing, 2026-12-02). True adds the SETTLED
+    # total and margin distributions this run already drew (`settled_total_pmf`, `settled_margin_pmf`,
+    # {goals: weighted probability}) to the CALIBRATED path's output, so a total or puck line at ANY
+    # number can be priced from the same draws as the anchored one. Additive only: no other key and no
+    # RNG draw changes. Ignored on the legacy path, which has no settled-total semantics.
+    emit_pmfs: bool = False
 
 
 def _rng(seed: Optional[int]) -> np.random.Generator:
@@ -224,7 +230,24 @@ def simulate_from_period_lambdas(
     else:
         out["over"] = np.nan
         out["under"] = np.nan
+    if cfg.emit_pmfs:
+        # The settled margin: a regulation tie is decided by one goal in OT/SO, home w.p. q. So
+        # P(margin > L) at any half line equals what the puck line above computes from `diff`, and
+        # the moneyline equals P(margin > 0).
+        out["settled_total_pmf"] = _weighted_pmf(settled, w, W)
+        margin_pmf = _weighted_pmf(diff[~tie], w[~tie], W)
+        if p_tie > 0.0:
+            margin_pmf[1] = margin_pmf.get(1, 0.0) + q * p_tie
+            margin_pmf[-1] = margin_pmf.get(-1, 0.0) + (1.0 - q) * p_tie
+        out["settled_margin_pmf"] = dict(sorted(margin_pmf.items()))
     return out
+
+
+def _weighted_pmf(values, weights, total_weight: float) -> Dict[int, float]:
+    """{value: summed weight / total_weight} over integer outcomes."""
+    keys, inv = np.unique(np.asarray(values, dtype=np.int64), return_inverse=True)
+    sums = np.bincount(inv, weights=np.asarray(weights, dtype=np.float64), minlength=len(keys))
+    return {int(k): float(s / total_weight) for k, s in zip(keys, sums)}
 
 
 def simulate_from_totals_diff(
