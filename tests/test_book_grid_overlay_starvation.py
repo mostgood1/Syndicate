@@ -445,3 +445,35 @@ def test_a_slow_sport_never_takes_price_on_pull(tick, tmp_path):
         assert worker._book_grid_sports_with_new_live_quotes(TODAY, stamp + 30) == ["ncaab"]
         worker._BOOK_GRID_SPORT_STATE["nba"]["build_seconds"] = 20.0
         assert worker._book_grid_sports_with_new_live_quotes(TODAY, stamp + 30) == ["nba", "ncaab"]
+
+
+# --- todo #872 section 9: name the budget, and name a slow single call -----------------------------------------
+
+
+def test_the_spent_line_names_which_budget(counted_text, capsys):
+    context = {"selected_date": "2026-11-11", "recent_matchup": {"read_cache": {}, "spent": {"nba": 25.0}, "logged": set()},
+               "recent_matchup_budget_seconds": 20.0}
+    assert rc.row_recent_matchup_text(PROP, context) is None
+    assert "RECENT_MATCHUP_BUDGET_SPENT sport=nba seconds=25.0 budget=20 budget_source=caller" in capsys.readouterr().out
+    context = {"selected_date": "2026-11-11", "recent_matchup": {"read_cache": {}, "spent": {"nba": 61.0}, "logged": set()}}
+    assert rc.row_recent_matchup_text(PROP, context) is None
+    assert "budget=60 budget_source=table" in capsys.readouterr().out
+
+
+def test_a_slow_single_call_is_named_with_its_cpu(counted_text, monkeypatch, capsys):
+    import time as _time
+
+    context = {"selected_date": "2026-11-11", "recent_matchup": {"read_cache": {}, "spent": {}, "logged": set()}}
+    clock = iter([100.0, 107.5])
+    monkeypatch.setattr(_time, "perf_counter", lambda: next(clock))
+    assert rc.row_recent_matchup_text(PROP, context) == "Recent form: x"  # text unchanged
+    out = capsys.readouterr().out
+    assert "RECENT_MATCHUP_SLOW_CALL sport=nba budget_source=table player='Jalen Brunson' market=player_points wall_s=7.5" in out
+    assert "cpu_s=" in out and "spent=7.5" in out
+    assert context["recent_matchup"]["spent"]["nba"] == 7.5
+
+
+def test_a_fast_call_logs_nothing(counted_text, capsys):
+    context = {"selected_date": "2026-11-11", "recent_matchup": {"read_cache": {}, "spent": {}, "logged": set()}}
+    assert rc.row_recent_matchup_text(PROP, context) == "Recent form: x"
+    assert "RECENT_MATCHUP_SLOW_CALL" not in capsys.readouterr().out

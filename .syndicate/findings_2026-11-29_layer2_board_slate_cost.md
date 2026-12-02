@@ -212,7 +212,7 @@ its median 3,146 s (58%).
 2. **The other 6 are the shortlist on a ~2x slower host** (per-row clock 15-24 us vs 8.7 median; wall tracks the
    clock, Spearman +0.42..+0.88; the PARENT slowed in the same windows, MLB home context 529 s at 20:54Z).
    Host contention, not this child's code.
-3. **21:09Z (the lead's 20:34:44Z build still running): 2,097 s at a NORMAL clock**, 1,872 s in
+3. **[WITHDRAWN in section 10: a process-wide stall, not a recent-matchup overrun]** **21:09Z (the lead's 20:34:44Z build still running): 2,097 s at a NORMAL clock**, 1,872 s in
    `layer2_shortlist_build`, ~1,670 s between MARKET_GONE_REFERENCE and SOCCER_CONTEXT_CACHE; 1,693 CPU-s.
    Recent-matchup budgets (20 s) logged soccer 98.6, **nba 442.6**, soccer 132.4 s. The budget is checked only
    BETWEEN calls (`syndicate/features/shared/layer2_row_context.py` `spent >= budget` before
@@ -230,3 +230,38 @@ RSS 3.6-4.0 GB at start, wall vs RSS rho -0.22..-0.45. CAVEAT: lighter days, no 
 per-call outliers): one NBA overrun cost 442 s. Area board (layer2_row_context is shortlist code). (b) warm,
 persist or scope the settlement quote-fallback across a child respawn (~100-280 s once per respawn); that is
 `clv_join._quote_closes_for_openings` / `paper_settlement`, held by `clv-fair-close`, not lent.
+
+## 10. CORRECTION to section 9 point 3, and the recent-matchup replay — 2026-12-02
+
+**Section 9 point 3 is WITHDRAWN as stated.** Hypothesis H-MATCHUP (written before the test: one cold, slate-sized
+read inside `prop_recent_matchup_text` runs ~400 s) is **FALSIFIED** by a replay (fleet SHA 190ab973 via
+`git archive`, unchanged since 11-27; writes and sockets refused in-process; nice 19; readers under
+`C:\tmp\l2cost\matchup\`):
+
+- The board's own 11-29 prop rows (`decision_records/2026-11-29.pregame_lines.jsonl.gz`), one shared
+  `build_read_cache` as `layer2_row_context` does: NBA n 1,884, median 5.9 ms, p99 9.0 ms, max 2,304 ms (the
+  FIRST call: the cold `_box_index` over 168,484 box rows, `basketball.py:255`), slate 13.5 s. Soccer n 4,829,
+  median 13.6 ms, p99 28 ms, max 1,755 ms (each league's first row: `soccer.py:744 _match_log_index`), slate
+  62 s. 12-01 the same (not date-specific).
+- **The "nba 442.6 s" was a process-wide stall:** refresh-worker.log got NO line from any thread of either
+  process for 520.8 s (20:44:28 -> 20:53:09Z), including the parent's ~2 s MEMORY_WATCHDOG, while web logged
+  WORKER TIMEOUTs (20:47, 20:49) and a WEB_LOOP_STALL, and live-odds-worker logged low_headroom 580-1,220 MB
+  over its ceiling (20:40-20:57Z). The build's off-CPU time (2,092 wall - 1,693 cpu = 399 s) is about that
+  stall. The soccer 132.4 s line follows two refresh-worker-only gaps (103.6 s, 127.5 s, 20:57:47-21:01:41Z).
+  Cause NOT proven; VM memory pressure is the leading candidate (15.7 GB RAM, 4 GB swap, no PSI for 11-29).
+- **The BUDGET_SPENT line names no caller.** The in-play overlay calls the same function in the refresh-worker
+  PARENT's book-grid tick with a 20 s budget (`book_grid_artifact.py` `_INPLAY_EVIDENCE_SECONDS_DEFAULT = 20`)
+  and a fresh read cache every tick; NFL hits at exactly 20.0-20.1 s several a minute fit the overlay. So
+  "674 s of the 21:09 build was recent-matchup overruns" is unproven: those lines may be the parent's.
+- Unexplained by the replay: nhl 100.9 s at 19:42:33Z and soccer 98.6 s at 20:40:35Z (no log gap > 9.2 s before).
+
+**Built (log only, betting change no), on PR #152's branch:** `RECENT_MATCHUP_BUDGET_SPENT` now carries
+`budget=` and `budget_source=caller|table`, and one call >= 5 s prints `RECENT_MATCHUP_SLOW_CALL sport=
+budget_source= player= market= wall_s= cpu_s= spent=` (thread CPU: cpu << wall = a stall, cpu ~ wall =
+compute). Text and budget behaviour unchanged; tests in `tests/test_book_grid_overlay_starvation.py`.
+
+**No cap, index or cache key is warranted** (warm 6-14 ms; a per-call cap cannot preempt a frozen process).
+Leads: (c) the overlay rebuilds the cold NBA box index (~2.3 s) and soccer match-log indexes (~1-2 s) every
+tick because its read cache is new each tick (lane #790 / overlay owner); (d) a refresh-worker-wide freeze
+11-29 20:44:28-20:53:09Z: log `/proc/pressure/memory` in MEMORY_WATCHDOG so the next one can be attributed
+(fleet ops).

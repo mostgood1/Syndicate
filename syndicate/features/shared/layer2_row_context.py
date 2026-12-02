@@ -609,6 +609,9 @@ _RECENT_MATCHUP_TTL_SECONDS = 1800.0
 _RECENT_MATCHUP_TEXT: dict[tuple, tuple[float, str | None]] = {}
 _RECENT_MATCHUP_TEXT_MAX = 20000
 _RECENT_MATCHUP_MODULE: dict[int, dict] = {}
+# A single call past this many seconds is logged (`RECENT_MATCHUP_SLOW_CALL`). Warm calls are 6-14 ms and a
+# cold index build 1-2.3 s (fleet replay 2026-12-02, NBA / soccer 11-29 and 12-01), so 5 s is never routine.
+_RECENT_MATCHUP_SLOW_CALL_SECONDS = 5.0
 
 
 def row_recent_matchup_text(row: Mapping[str, Any], context: Mapping[str, Any] | None = None) -> str | None:
@@ -645,17 +648,39 @@ def row_recent_matchup_text(row: Mapping[str, Any], context: Mapping[str, Any] |
         # A caller's own per-build budget (the in-play overlay's, `book_grid_artifact`; lane
         # book-grid-overlay-starvation, todo #790). Absent or not a positive number: the table above.
         override = context.get("recent_matchup_budget_seconds") if isinstance(context, Mapping) else None
+        # WHICH budget, on every line below: a caller's own (the in-play overlay, 20 s, in the
+        # refresh-worker PARENT's book-grid tick) or the table's (the board child's shortlist). The
+        # line named neither, and an overlay hit was misread as the shortlist's on 11-29 (todo #872,
+        # findings section 9).
+        budget_source = "table"
         if isinstance(override, (int, float)) and not isinstance(override, bool) and override > 0:
             budget = float(override)
+            budget_source = "caller"
         if spent >= budget:
             if sport not in state["logged"]:
                 state["logged"].add(sport)
-                print(f"[layer2_row_context] RECENT_MATCHUP_BUDGET_SPENT sport={sport} seconds={spent:.1f}", flush=True)
+                print(
+                    f"[layer2_row_context] RECENT_MATCHUP_BUDGET_SPENT sport={sport} seconds={spent:.1f} "
+                    f"budget={budget:.0f} budget_source={budget_source}",
+                    flush=True,
+                )
             return None
         started = _time.perf_counter()
+        started_cpu = _time.thread_time()
         with build_read_cache(state["read_cache"]):
             text = prop_recent_matchup_text(row, selected_date=selected)
-        state["spent"][sport] = spent + (_time.perf_counter() - started)
+        call_wall = _time.perf_counter() - started
+        state["spent"][sport] = spent + call_wall
+        # ONE call is never bounded (the budget is checked before it), so a slow one is named. Its
+        # THREAD cpu beside its wall tells compute (cpu ~ wall) from a stall of the process (cpu << wall):
+        # 11-29's "nba 442.6 s" was a 520 s refresh-worker freeze landing inside one ~6 ms call.
+        if call_wall >= _RECENT_MATCHUP_SLOW_CALL_SECONDS:
+            print(
+                f"[layer2_row_context] RECENT_MATCHUP_SLOW_CALL sport={sport} budget_source={budget_source} "
+                f"player={row.get('player_name')!r} market={row.get('market')} "
+                f"wall_s={call_wall:.1f} cpu_s={_time.thread_time() - started_cpu:.1f} spent={spent + call_wall:.1f}",
+                flush=True,
+            )
         if len(_RECENT_MATCHUP_TEXT) >= _RECENT_MATCHUP_TEXT_MAX:
             _RECENT_MATCHUP_TEXT.clear()
         _RECENT_MATCHUP_TEXT[key] = (now, text)
