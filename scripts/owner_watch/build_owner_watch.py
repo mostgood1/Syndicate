@@ -108,18 +108,27 @@ AREA_NEEDS = {
     "ledger": "Open lanes per area and owner-block activity (from lanes.md).",
 }
 
+# The edge-accuracy thread's outputs, written to this page's own inputs\ folder (not the fleet). A pattern that
+# starts with `{out_dir}` is read there instead of under the data root. Stale after 2 days: graded against finals,
+# so a healthy run covers up to yesterday.
+LOCAL_EDGE_FEEDS: list[tuple[str, str, float | None]] = [
+    ("edge accuracy (graded flags)", "{out_dir}/inputs/live_edge_accuracy_latest.json", 48),
+    ("play-by-play flag context", "{out_dir}/inputs/live_edge_context_latest.jsonl", 48),
+]
+
 # Fleet artifacts per area: (label, glob under the data root, stale after N hours or None = no clock).
 AREA_FEEDS: dict[str, list[tuple[str, str, float | None]]] = {
     "mlb": [("live ledger", "mlb_source/data/live_gameline_ledger/*.jsonl", None)],
     "basketball": [("NBA live ledger", "nba_source/data/live_gameline_ledger/*.jsonl", 30),
                    ("NBA live evidence", "live_evidence/nba/*", 30),
                    ("NBA nightly accuracy", "nba_source/data/live_gameline_accuracy/*.jsonl", 30),
-                   ("WNBA live ledger", "wnba_source/data/live_gameline_ledger/*.jsonl", None)],
+                   ("WNBA live ledger", "wnba_source/data/live_gameline_ledger/*.jsonl", None)] + LOCAL_EDGE_FEEDS,
     "college-basketball": [("NCAAB live ledger", "ncaab_source/data/live_gameline_ledger/*.jsonl", 30),
                            ("NCAAB live evidence", "live_evidence/ncaab/*", 30),
                            ("NCAAB nightly accuracy", "ncaab_source/data/live_gameline_accuracy/*.jsonl", 30),
                            ("NCAAB scoreboard", "ncaab_source/data/scoreboard/*", 6),
-                           ("WNCAAB live ledger", "wncaab_source/data/live_gameline_ledger/*.jsonl", 30)],
+                           ("WNCAAB live ledger", "wncaab_source/data/live_gameline_ledger/*.jsonl", 30)]
+                          + LOCAL_EDGE_FEEDS,
     "football": [("NFL live ledger", "nfl_source/data/live_gameline_ledger/*.jsonl", 24 * 8),
                  ("NFL nightly accuracy", "nfl_source/data/live_gameline_accuracy/*.jsonl", 24 * 8),
                  ("NCAAF live ledger", "ncaaf_source/data/live_gameline_ledger/*.jsonl", 24 * 8)],
@@ -246,8 +255,8 @@ def parse_lanes(text: str) -> dict[str, Any]:
 
 
 # ----------------------------------------------------------------------------------------------------- feeds
-def feed_status(root: str, pattern: str, stale_h: float | None, now: float) -> dict[str, Any]:
-    files = glob.glob(f"{root}/{pattern}")
+def feed_status(root: str, pattern: str, stale_h: float | None, now: float, out_dir: str = "") -> dict[str, Any]:
+    files = glob.glob(pattern.format(out_dir=out_dir) if pattern.startswith("{out_dir}") else f"{root}/{pattern}")
     newest = None
     for f in files:
         try:
@@ -840,7 +849,7 @@ def build(data_root: str, repo: Path, out_dir: Path) -> tuple[str, dict[str, Any
     areas = parse_owners(owners_md)
     feeds = {}
     for a in areas:
-        feeds[a["area"]] = [dict(label=label, **feed_status(data_root, pat, st, now.timestamp()))
+        feeds[a["area"]] = [dict(label=label, **feed_status(data_root, pat, st, now.timestamp(), str(out_dir)))
                             for label, pat, st in AREA_FEEDS.get(a["area"], [])]
     scans, acc, timings = {}, {}, {}
     for sports in AREA_SPORTS.values():

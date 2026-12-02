@@ -150,3 +150,12 @@ def test_context_cells_orient_to_the_flag_and_never_invent():
     assert "+5.2 eFG diff" in spread and "other side" in spread and "+1" in spread
     total = ow.context_cells({"family": "total", "side": "over", "efg_dev": -0.044, "in_bonus": "over 1"})
     assert "-4.4 eFG vs norm" in total and "over 1" in total and ">-</td>" in total  # no foul-trouble field
+
+
+def test_local_feed_reads_the_out_dir_not_the_data_root(tmp_path):
+    (tmp_path / "inputs").mkdir()
+    (tmp_path / "inputs/live_edge_accuracy_latest.json").write_text("{}")
+    st = ow.feed_status("//nowhere", "{out_dir}/inputs/live_edge_accuracy_latest.json", 48, __import__("time").time(),
+                        str(tmp_path))
+    assert st["state"] == "ok"
+    assert ow.feed_status("//nowhere", "{out_dir}/inputs/missing.json", 48, 0, str(tmp_path))["state"] == "missing"
