@@ -3419,8 +3419,12 @@ def _fast_exit_background_loop() -> None:
     # it ONLY with SYNDICATE_INPLAY_ENTRIES=on AND the executor live + armed
     # (user decision 2026-10-23: 1 contract, IOC, $50/day). Off by default.
     # All sports (user 2026-10-23, "turn it on for all sports"): NHL, NBA, NFL, NCAAF, MLB; spreads, totals, h2h.
+    # College C3 / C4r (todo #830) ride along but are skipped every pass unless SYNDICATE_INPLAY_COLLEGE_RULES
+    # is paper or live (absent = off: no ESPN, OddsAPI or Kalshi calls for them).
+    from syndicate.features.shared.execution_college_live_rules import COLLEGE_ENTRY_SPORTS
+
     entries = PaperEntryLoop(today_fn=central_today_iso, on_book=LiveEntryPlacer(today_fn=central_today_iso),
-                             sports=ENTRY_SPORTS)
+                             sports=ENTRY_SPORTS + COLLEGE_ENTRY_SPORTS)
     print(f"[execution_exits_fast] STARTED mode={fast_loop_mode()} interval_s={fast_loop_seconds():.0f}", flush=True)
     while not _FAST_EXIT_STOP.is_set() and not _LIVE_REFRESH_LOOP_STOP.is_set():
         try:
