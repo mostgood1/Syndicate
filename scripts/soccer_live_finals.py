@@ -24,6 +24,8 @@ USE
   from soccer_live_finals import SoccerFinals
   finals = SoccerFinals.from_file(path)
   finals.score(flag) -> ((home_goals, away_goals), None) or (None, reason)
+  finals.progress(flag) -> (progress_fraction, period, minute) at flag["recorded_at"], from ESPN's kickoff /
+  half-time / second-half wall clocks (the soccer ledger records no period or clock).
   `flag` needs `segment` and either `game_pk` (preferred) or (`date`, `home_team`, `away_team`).
 """
 from __future__ import annotations
@@ -172,7 +174,9 @@ def fetch_summary(event_id: str, cache_dir: Path, fetch: Callable[[str], Any] = 
     cpath = cache_dir / f"{event_id}.json"
     if cpath.exists():
         try:
-            return json.loads(cpath.read_text(encoding="utf-8")), None
+            cached = json.loads(cpath.read_text(encoding="utf-8"))
+            if isinstance(cached, dict) and "_key_times" in cached:  # older cache entries lack the key times
+                return cached, None
         except ValueError:
             pass
     try:
@@ -182,6 +186,7 @@ def fetch_summary(event_id: str, cache_dir: Path, fetch: Callable[[str], Any] = 
     header = (summary or {}).get("header") if isinstance(summary, dict) else None
     if not isinstance(header, dict):
         return None, "no header in summary"
+    header = {**header, "_key_times": key_times(summary.get("keyEvents") or [])}
     status = _status(header)
     if status in FINAL_STATUSES or status in VOID_STATUSES:
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -189,6 +194,80 @@ def fetch_summary(event_id: str, cache_dir: Path, fetch: Callable[[str], Any] = 
         tmp.write_text(json.dumps(header), encoding="utf-8")
         os.replace(tmp, cpath)
     return header, None
+
+
+# ESPN keyEvents types whose `wallclock` marks the match clock: the first of each is kept.
+_KEY_TIME_TYPES = {"kickoff": "kickoff", "halftime": "halftime", "start-2nd-half": "second_half",
+                   "end-regular-time": "end_regulation"}
+
+
+def key_times(events: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """{kickoff, halftime, second_half, end_regulation} -> ISO wall time, from the summary's keyEvents."""
+    out: dict[str, str] = {}
+    for e in events:
+        name = _KEY_TIME_TYPES.get(str(((e or {}).get("type") or {}).get("type") or ""))
+        wall = (e or {}).get("wallclock")
+        if name and wall and name not in out:
+            out[name] = str(wall)
+    return out
+
+
+def _wall(s: Any) -> dt.datetime | None:
+    try:
+        d = dt.datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
+
+
+# Used only where ESPN gives a match no key events (all 18 Belgian Pro League matches 11-17..12-01): a 45-minute
+# half plus ~2 minutes of stoppage, a 15-minute break, then the second half.
+_EST_HALFTIME_MIN = 47.0
+_EST_SECOND_HALF_MIN = 62.0
+_EST_END_MIN = 111.0
+
+
+def fill_key_times(times: Mapping[str, str], scheduled_kickoff: Any) -> tuple[dict[str, str], str]:
+    """ESPN's key-event clocks where it has them, else an estimate from the scheduled kickoff, and which it is:
+    `espn_key_events`, `partly_estimated` or `scheduled_kickoff_estimate` (or `none` with no kickoff at all)."""
+    out = dict(times)
+    ko = _wall(out.get("kickoff"))
+    if ko is None:
+        ko = _wall(scheduled_kickoff)
+        if ko is None:
+            return out, "none"
+        out["kickoff"] = ko.isoformat()
+    filled = 0
+    for name, mins in (("halftime", _EST_HALFTIME_MIN), ("second_half", _EST_SECOND_HALF_MIN),
+                       ("end_regulation", _EST_END_MIN)):
+        if not out.get(name):
+            out[name] = (ko + dt.timedelta(minutes=mins)).isoformat()
+            filled += 1
+    if not times:
+        return out, "scheduled_kickoff_estimate"
+    return out, "espn_key_events" if not filled and "kickoff" in times else "partly_estimated"
+
+
+def match_progress(times: Mapping[str, Any], at: Any) -> tuple[float | None, int | None, float | None]:
+    """(fraction of the 90 minutes played, period 1/2, match minute) at wall time `at`, from ESPN's own kickoff,
+    half-time, second-half and end-of-regulation wall clocks. Stoppage time holds the fraction at 0.5 / 1.0, and
+    the half-time break reads 0.5. (None, None, None) when a needed key time is missing or `at` is before kickoff."""
+    t = _wall(at)
+    ko, ht, s2 = (_wall(times.get(k)) for k in ("kickoff", "halftime", "second_half"))
+    end = _wall(times.get("end_regulation"))
+    if t is None or ko is None or t < ko:
+        return None, None, None
+    if ht is None or t < ht:
+        minute = (t - ko).total_seconds() / 60.0
+        if ht is None and minute > 45:
+            return None, None, None  # first half with no half-time mark: cannot place it
+        return min(minute, 45.0) / 90.0, 1, minute
+    if s2 is None or t < s2:
+        return 0.5, 1, 45.0
+    if end is not None and t >= end:
+        return 1.0, 2, 90.0
+    minute = 45.0 + (t - s2).total_seconds() / 60.0
+    return min(minute, 90.0) / 90.0, 2, minute
 
 
 def _status(header: Mapping[str, Any]) -> str:
@@ -223,7 +302,9 @@ def settle_match(match: Mapping[str, Any], header: Mapping[str, Any] | None, fet
         "espn_away": (a.get("team") or {}).get("displayName"),
         "espn_score_home": _int(h.get("score")),
         "espn_score_away": _int(a.get("score")),
+        "key_times": header.get("_key_times") or {},
     })
+    row["key_times"], row["key_times_source"] = fill_key_times(row["key_times"], row.get("kickoff"))
     if status in VOID_STATUSES:
         return {**row, "refused": R_VOID}
     if status not in FINAL_STATUSES:
@@ -294,6 +375,15 @@ class SoccerFinals:
             return (float(r["h2_home"]), float(r["h2_away"])), None
         return None, R_SEGMENT
 
+    def progress(self, flag: Mapping[str, Any]) -> tuple[float | None, int | None, float | None]:
+        """(progress_fraction, period, match minute) at the flag's `recorded_at`, from ESPN's key-event wall clocks.
+        The soccer ledger records neither period nor clock, so this is the grader's phase for soccer flags. A match
+        refused for its score still has a clock, so this does not check `refused`."""
+        r = self.row_for(flag)
+        if r is None:
+            return None, None, None
+        return match_progress(r.get("key_times") or {}, flag.get("recorded_at"))
+
 
 # -- CLI -------------------------------------------------------------------------------------------------------------
 
@@ -304,7 +394,8 @@ def build(data_root: str, start: str, end: str, out_dir: Path, fetch: Callable[[
     rows = []
     fetched = 0
     for m in matches:
-        cached = (cache_dir / f"{m['game_pk']}.json").exists()
+        cpath = cache_dir / f"{m['game_pk']}.json"
+        cached = cpath.exists() and '"_key_times"' in cpath.read_text(encoding="utf-8")
         header, err = fetch_summary(m["game_pk"], cache_dir, fetch)
         if not cached:
             fetched += 1
@@ -316,6 +407,8 @@ def build(data_root: str, start: str, end: str, out_dir: Path, fetch: Callable[[
         counts[k] = counts.get(k, 0) + 1
     summary = {"start": start, "end": end, "matches": len(rows), "fetched": fetched, "by_result": counts,
                "extra_time_graded_on_90": sum(1 for r in rows if not r["refused"] and r.get("extra_time")),
+               "clock_source": {src: sum(1 for r in rows if r.get("key_times_source") == src)
+                                for src in sorted({str(r.get("key_times_source")) for r in rows})},
                "name_problems": [{k: r.get(k) for k in ("date", "game_pk", "home_team", "away_team", "espn_home",
                                                          "espn_away", "refused")}
                                  for r in rows if r["refused"] in (R_NAMES, R_SWAPPED)]}

@@ -87,3 +87,37 @@ def test_unknown_match_and_segment_are_named():
     h = _header("STATUS_FULL_TIME", "Portland Timbers", "FC Dallas", 1, 0, [1, 0], [0, 0])
     finals = slf.SoccerFinals([slf.settle_match(MATCH, h)])
     assert finals.score({"game_pk": "401933721", "segment": "q1"}) == (None, slf.R_SEGMENT)
+
+
+KEY = {"kickoff": "2026-11-28T15:00:23Z", "halftime": "2026-11-28T15:46:49Z",
+       "second_half": "2026-11-28T16:02:37Z", "end_regulation": "2026-11-28T16:50:49Z"}
+
+
+def test_progress_follows_espn_wall_clocks():
+    # Leeds v Coventry 11-28, ESPN keyEvents wall clocks.
+    assert slf.match_progress(KEY, "2026-11-28T14:59:00Z") == (None, None, None)
+    pf, per, minute = slf.match_progress(KEY, "2026-11-28T15:30:23Z")
+    assert per == 1 and round(minute) == 30 and round(pf, 3) == round(30 / 90, 3)
+    assert slf.match_progress(KEY, "2026-11-28T15:55:00Z") == (0.5, 1, 45.0)   # the break
+    pf, per, minute = slf.match_progress(KEY, "2026-11-28T16:32:37Z")
+    assert per == 2 and round(minute) == 75 and round(pf, 3) == round(75 / 90, 3)
+    assert slf.match_progress(KEY, "2026-11-28T16:49:00Z")[0] == 1.0          # second-half stoppage
+    assert slf.match_progress(KEY, "2026-11-28T17:10:00Z") == (1.0, 2, 90.0)  # after regulation
+
+
+def test_key_times_fall_back_to_the_scheduled_kickoff_and_say_so():
+    times, src = slf.fill_key_times({}, "2026-11-28T19:45Z")
+    assert src == "scheduled_kickoff_estimate"
+    assert slf.match_progress(times, "2026-11-28T20:15:00Z")[1] == 1
+    assert slf.match_progress(times, "2026-11-28T21:17:00Z")[1] == 2
+    assert slf.fill_key_times(KEY, None) == (KEY, "espn_key_events")
+    assert slf.fill_key_times({"kickoff": KEY["kickoff"]}, None)[1] == "partly_estimated"
+
+
+def test_progress_through_the_grader_interface():
+    h = _header("STATUS_FULL_TIME", "Portland Timbers", "FC Dallas", 1, 0, [1, 0], [0, 0])
+    h["_key_times"] = KEY
+    finals = slf.SoccerFinals([slf.settle_match(MATCH, h)])
+    pf, per, _m = finals.progress({"game_pk": "401933721", "recorded_at": "2026-11-28T16:32:37.5+00:00"})
+    assert per == 2 and 0.83 < pf < 0.84
+    assert finals.progress({"game_pk": "nope", "recorded_at": "2026-11-28T16:32:37Z"}) == (None, None, None)
