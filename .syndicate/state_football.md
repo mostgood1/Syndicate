@@ -3042,7 +3042,7 @@ user-reported card, rendering. `deploys.md 5703578e` (web) / `a6740a82` (live-od
 
 - Through 2026-09-27 the NFL re-sim priced games (1-4 per tick) but the join indexed none: snake-case lane fields (`model_home_win_prob`/`sims_run` vs the join's `modelHomeWinProb`/`simsRun`) and tri-code game names vs full-name grid rows (0/16 pairs). No NFL full-game live row ever reached the live-gameline ledger.
 - Now: lanes carry camelCase fields + `projection {total, homeMargin}`; NO `marginDist`/`totalRunsDist` (spreads/totals withheld by name, scored on means); names canonical full, codes kept.
-- `SYNDICATE_LIVE_GAMELINE_PUBLISH_DISABLED_SPORTS=nfl` on refresh-worker (set 2026-09-28 17:08Z, user decision): NFL live h2h is recorded and scored, never priceable. Remove only on a graded h2h skill result.
+- SUPERSEDED 2026-12-02 (football-owner, lead from layer2-live-rail): NFL live h2h IS priceable line by line. `SYNDICATE_LIVE_GAMELINE_PUBLISH_DISABLED_SPORTS` (set to `nfl` on refresh-worker 2026-09-28 17:08Z, user decision) was deleted from the code on 2026-10-05 by the user's "stop withholding markets" directive (lane stop-market-withholding), so the `nfl` value still carried by the running refresh-worker is inert. Each NFL live h2h line is refused only by its own precision bar; the ledger showed 295 of 773 priceable on 11-22 and 74 of 231 on 11-29, with no measured edge (Brier vs market +0.0040 +- 0.0082).
 - NOT YET MEASURED LIVE: first reading is MNF 2026-09-28; receipt + verify criteria in `deploys.md` 12:32 PM CT.
 
 ## [nfl-game-day-injuries] NFL GAME-DAY INJURY CAPTURE IS ENABLED ON REFRESH-WORKER; ITS STATUSES FILE NOW CROSSES TO LIVE-ODDS-WORKER — CAPTURE READING OWED `[2026-09-28, lane nfl-game-day-injuries]`

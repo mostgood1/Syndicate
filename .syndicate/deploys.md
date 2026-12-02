@@ -65658,3 +65658,13 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - Loads in the window split per the pre-registration: the 11-24 08:30Z batch (BC-059..071; every sport), BC-080 11-30 00:54Z (NBA), BC-081 11-30 16:32:46Z (NCAAB/WNCAAB). No side with >= 30 games reversed a sign. The C6 split rule presumes a sign and is not defined for a no-edge claim; recorded literally, with the pre-anchor NBA totals side (-11.0, 45 g) failing its cell.
 - Nothing loaded, restarted or changed. betting change: no.
 - verify: the scorer print `C:\tmp\livetiming_fwd\score.txt` and `split*/score.txt`; findings_2026-11-17_live_bet_timing.md "Forward test RESULTS".
+
+## 2026-12-02 17:41:36Z (11:41 AM CST) -- DEPLOY (web: exact fleet ff 5e865ad81..190ab973f + reload-web): past-date game chips, later-dated games no longer frozen pregame (PR #140, lane `past-date-chips-later-dated`, lead 42b3ed963, user "merge it" 11:32 AM CST)
+- betting change: no (display only: `/api/board/game-chips` past-date splice reads newer artifacts; no row, price or stake changes)
+- Claim: web, holder `past-date-chips-later-dated`, token 0fc61427e1754e87. Preflight CLEAR 17:37:55Z for 190ab973f, `--betting-change no`.
+- Baseline 17:37:29Z: 11-26 NFL chips 16, final 6; 11-27 16, final 6 (10 week-12 Sunday/Monday games `pregame`).
+- Expect -> measured: `fleet_checkout_head` 5e865ad81 -> 190ab973f: MET (`HEAD=190ab973f...` after the ff). `nfl_final_2026_11_26` 6 -> 16: MET (17:42:40Z: 11-26 16 of 16 final, 11-27 16 of 16 final, past-date artifact still served, 0 rebuilt sports).
+- reload-web: 47.8 s, 24 probes, 0 failures, max healthz 3.54 s; new workers 1889843, 1889846. 0 Traceback lines in web.log since 17:41:36Z.
+- Ride-alongs in the ff (runtime files): `scripts/owner_watch/*`, `scripts/layer2_rail_monitor_*`, `scripts/rail_monitor/*`, `scripts/surface_consistency_check.py`, `scripts/fit_ncaab_bonus_rate.py` (scripts no role runs); `syndicate/features/basketball_engine/engine.py` 450211847 (default off, byte-identical at 0.0, "betting change no"; workers not restarted, so not loaded by them); `reports/live_gameline_accuracy/history.jsonl` (nightly append). Web's SYNDICATE_GIT_COMMIT still reads f57fcd82 (a reload keeps the up-time value).
+- Revert: `git merge --ff-only` is not reversible by ff; revert commit 17a635adb on main, ff, reload-web.
+- verify: the 17:42:40Z reading above (11-26 and 11-27 NFL 16 of 16 final).

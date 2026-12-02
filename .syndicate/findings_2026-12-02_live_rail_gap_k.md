@@ -25,3 +25,64 @@ Owed before any load:
 1. Pre-register the cell set and held-out test on a later window (12-02..12-08).
 2. Grade it.
 3. Decide the gap key with the area owners: basketball-owner, college-basketball, and football for NCAAF's "do not shrink".
+
+
+## 2. PRE-REGISTRATION: re-test on unseen dates (written 2026-12-02 11:37 AM CST (17:37Z), user "proceed")
+
+This was written before any game dated 12-02 was graded. Nothing below has been fitted on the test dates.
+
+**Frozen table** (`C:/tmp/railown_k/frozen_gap_k_1202.json`, sha256 81bddeef...):
+- Cells where k's 95% CI upper bound is below 1, with at least 50 games, a gap of 3 pp or more, and NBA main totals excluded (unstable held-out, section 1).
+- Served k = clip(CI upper, 0.10, 1.0). This is #847's served-k rule: the smallest shrink the evidence supports, with K_FLOOR at 0.10.
+- 25 cells:
+
+| sport\|market\|gap | served k |
+|---|---|
+| nba|spread|5-8pp | 0.933 |
+| nba|spread|8-12pp | 0.47 |
+| nba|spread|12pp+ | 0.903 |
+| nba|spread_alt|5-8pp | 0.526 |
+| nba|spread_alt|8-12pp | 0.1 |
+| nba|spread_alt|12pp+ | 0.1 |
+| nba|total_alt|3-5pp | 0.374 |
+| nba|total_alt|5-8pp | 0.405 |
+| nba|total_alt|8-12pp | 0.233 |
+| nba|total_alt|12pp+ | 0.221 |
+| ncaab|ml|8-12pp | 0.992 |
+| ncaab|spread|3-5pp | 0.662 |
+| ncaab|spread|5-8pp | 0.383 |
+| ncaab|spread|8-12pp | 0.432 |
+| ncaab|spread|12pp+ | 0.425 |
+| ncaab|total|5-8pp | 0.871 |
+| ncaab|total|8-12pp | 0.846 |
+| ncaab|total|12pp+ | 0.992 |
+| ncaaf|spread|3-5pp | 0.831 |
+| ncaaf|spread|5-8pp | 0.524 |
+| ncaaf|spread|8-12pp | 0.76 |
+| wncaab|spread|5-8pp | 0.681 |
+| wncaab|spread|8-12pp | 0.439 |
+| wncaab|spread|12pp+ | 0.534 |
+| wncaab|total|12pp+ | 0.929 |
+
+**Test window:** game dates 2026-12-02..2026-12-07.
+- Data is PR #137's `live_edge_accuracy.py` at `--min-edge-pp 0 --flags-out`: first sighting per line, full game, graded against ESPN finals.
+- Ledgers are copied fresh from the fleet after the 12-07 slate.
+- Grader: `C:/tmp/railown_k/grade_gap_k.py` (sha256 a43fd5e0...). No refit.
+
+**Primary (gates any load):** pooled over the frozen cells, gain = Brier(raw model) - Brier(served k), with a 95% game-cluster bootstrap CI (2000 resamples, seed 20261202).
+- **PASS iff the lower bound is above 0.**
+- FAIL means no load, and the table is re-fit on the longer window before any new claim.
+
+**Per sport:** the same gain is computed for each sport. A sport whose whole CI is below 0 is DROPPED from the table, even on an overall PASS.
+
+**Controls (reported, never gating):**
+- (a) NCAAF spread/total 12 pp+, Brier(raw) - Brier(fair): predicted below 0 (the model beats the line at big NCAAF gaps).
+- (b) NBA main totals 3 pp+, Brier(raw) - Brier(fair): no prediction.
+
+**Grade time:** after the 12-07 slate is final, about 1 AM CST 12-08.
+
+**Load path:**
+- If the grade PASSES and the code is on main default-off before 08:00Z 12-08, the change is offered for the 12-08 window. Otherwise it goes to the 12-22 window.
+- Either way it needs the user's LOAD YES.
+
+**The code it needs:** a gap dimension on #847's cell key (`cell_calibration`), behind its own switch. Absent = today's behaviour, with an off != on test. It is a betting change only when switched on.
