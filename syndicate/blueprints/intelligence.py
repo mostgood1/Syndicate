@@ -2675,15 +2675,24 @@ def _home_embed_lock(key: str) -> "threading.Lock":
 def _home_embed_max_stale_seconds() -> int:
     """How old a copy may be and still be served while a refresh runs behind it.
 
-    Default 10 min. Past this the caller waits for a real build: the point of
-    serving stale is to keep a request slot free, not to show a board from an
-    hour ago after a quiet period.
+    Default 60 min (was 10; lane surface-consistency-oversight, 2026-12-02).
+    Past this the caller waits for a real build.
+
+    Why 60: the page renders the embed and IMMEDIATELY fetches the current board
+    (`loadIntelligence({})` right after the first `renderIntelligence`, under a
+    "Loading board..." status), so a stale embed is on screen only until that
+    fetch lands. At 10 min the board page was a request-path build for most
+    visits: the fleet's web.log 11-26 01:09Z .. 12-02 21:55Z holds 132
+    `default:` builds with `source=request` (p50 8.5 s, p90 22.2 s, max 117 s)
+    against 38 `STALE_SERVED`, and real browser loads of `/` took 6.6-31 s while
+    one served under the cap took 1.2 s. A copy older than 60 min is still not
+    shown: that caller waits.
     """
     raw = str(os.environ.get("SYNDICATE_HOME_EMBED_MAX_STALE_SECONDS") or "").strip()
     try:
-        return max(0, int(float(raw))) if raw else 600
+        return max(0, int(float(raw))) if raw else 3600
     except ValueError:
-        return 600
+        return 3600
 
 
 def _build_and_store_home_embed(key: str, build: "Callable[[], Any]", ttl: int, *, source: str) -> str:

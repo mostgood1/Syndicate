@@ -126,3 +126,36 @@ def test_a_maker_price_that_refuses_keeps_no_quote():
     assert mp.maker_price(request, fetch=_market(yes_bid_dollars=None, yes_ask_dollars="0.4700")) is None
     assert mp.maker_price(request, fetch=lambda t: {"status": "error", "reason": "x"}) is None
     assert idempotency_key(request) not in ledger._SUBMIT_QUOTES
+
+
+def test_an_inplay_build_keeps_its_own_read(monkeypatch):
+    # 2026-12-02: `LivePrice` saved no quote, so 0 of 18 in-game Kalshi orders from 2026-11-24T13:00Z had one.
+    from syndicate.features.shared import inplay_entries_live as live
+    from syndicate.features.shared import kalshi_client
+    from syndicate.features.shared import kalshi_orders as ko
+
+    _armed(monkeypatch)
+    monkeypatch.setattr(kalshi_client, "fetch_market", _market(**BOOK))
+    monkeypatch.setattr(ko, "build_order_body", lambda request, price_dollars: {"price": price_dollars})
+    monkeypatch.setattr(ko, "submit_order", lambda request, price_dollars: {
+        "status": "submitted", "venue_order_id": "v-2", "venue_status": "executed"})
+    request = _request(position_key="ingame:qs-2")
+    ledger.note_submit_quote(request, DRY_RUN_QUOTE)
+    submit = live.ioc_submitter(ko.kalshi_submitter(live.LivePrice(0.47, "yes")))
+    record = place_order(request, submit=submit, mode=LIVE)
+    quote = ledger.find_order(record["idempotency_key"])["venue_quote_at_submit"]
+    assert quote["source"] == "kalshi_live_market"
+    assert quote["price_used"] == 0.47 and quote["contract_side"] == "yes"
+    assert (quote["yes_bid"], quote["yes_ask"]) == (0.44, 0.47)
+    assert quote["fetched_at"] != DRY_RUN_QUOTE["fetched_at"]
+    assert ledger._SUBMIT_QUOTES == {}
+
+
+def test_an_inplay_quote_failure_never_stops_the_price(monkeypatch):
+    from syndicate.features.shared import inplay_entries_live as live
+    from syndicate.features.shared import kalshi_client
+    import pipeline.execute_portfolio as ep
+
+    monkeypatch.setattr(kalshi_client, "fetch_market", _market(**BOOK))
+    monkeypatch.setattr(ep, "_kalshi_submit_quote", lambda *a, **k: 1 / 0)
+    assert live.LivePrice(0.47, "yes")(_request()) == 0.47

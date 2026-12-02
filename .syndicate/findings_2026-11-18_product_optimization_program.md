@@ -806,3 +806,26 @@ of this paragraph said "the user's OK" was owed and "H-F graded exactly the prob
   - **Cost.** Both are betting changes. They load in the same drained down/up as the batch's other betting items, so
     the gate's 800-event count restarts once either way.
 - Nothing loaded, and no task or batch line was edited.
+
+## 13. PRE-REGISTRATION: live EV 2-5 over-statement, forward read (2026-12-02 ~4:15 PM CST, session a9fdc75f, evaluation owner)
+
+Written before any bet in the read window exists. Read-only; no betting change. Trigger: Portfolio Watch P027 (30 d to 12-02):
+EV 2-5 band 1,006 bets / 530 events, ROI -6.90% [-13.54, -0.27] vs +4.12% predicted; 7 d net CLV -1.33 pp +- 0.98. The 11-26
+STEP 2b read of the same slice (section 12) called it NOISE (like-for-like -7.54 [-15.24, +0.15], failed BH, m 18).
+
+- **Population.** Live positions as `scripts/live_book_edge_readout.bets_from_orders` defines them (decided, stake > 0, fill
+  price in (0,1), fees incl. the exit fee), `submitted_at` >= 2026-12-03T06:00:00Z (00:00 CST 12-03). Band by the order's
+  admitted `ev_pct`: <0, 0-2, 2-5, 5-10, 10-20, >=20 (6 bands).
+- **Metric (like-for-like).** Per bet: g = pnl/stake - (ev_pct/100 - fees/stake). Realised NET return minus the admitted EV
+  net of that bet's own fees. Primary: the stake-weighted mean of g in band 2-5, 95% CI by event-clustered bootstrap (2,000
+  resamples, events = `event`).
+- **Gates.** Look 1 when band 2-5 has n >= 400 bets (expected ~12-15 at ~33/day); look 2 at n >= 800 (expected ~12-27).
+  No look before its gate.
+- **Verdicts.** OVERSTATED: the CI upper bound < 0 at a look AND band 2-5 passes BH at q 0.10 across the 6 bands (each band's
+  test is the same CI-derived p). HELD: the CI contains 0 at look 2. Otherwise: UNDECIDED, carried.
+- **Confound rule.** If a betting change that alters admission EV or ranking loads inside the window (e.g. #847 (c)/(d) on
+  12-08), the read is reported in two segments split at that load's `loaded_at` (`betting_changes.md`). The primary is the
+  segment after the last such load if it reaches the gate, else the read says "confounded" and nothing is concluded.
+- **Also reported, not tested.** The same metric by venue (kalshi / polymarket) and the 7 d net CLV per band.
+- **Owner.** Lane product-optimization-program (evaluation). A verdict OVERSTATED is evidence for the decision engine's P1
+  `ev_lb` lever. It is not itself a change.

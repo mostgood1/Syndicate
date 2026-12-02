@@ -200,7 +200,7 @@ def test_a_stale_file_is_not_served(monkeypatch):
     build = _counting_build()
     intel.cached_home_embed_json("default", build)
     path = intel._home_embed_cache_path("default")
-    old = time.time() - 3600
+    old = time.time() - 2 * 3600   # past the 60-min default cap
     os.utime(path, (old, old))
 
     _as_a_cold_worker(monkeypatch)
@@ -247,7 +247,7 @@ def test_a_failed_write_neither_raises_nor_corrupts_the_previous_copy(monkeypatc
     monkeypatch.setattr(intel.os, "replace", _boom)
     _as_a_cold_worker(monkeypatch)
     path = intel._home_embed_cache_path("default")
-    os.utime(path, (time.time() - 3600, time.time() - 3600))   # force a rebuild
+    os.utime(path, (time.time() - 7200, time.time() - 7200))   # force a rebuild (past the 60-min cap)
     text = intel.cached_home_embed_json("default", _counting_build(_payload(tag="second")))
 
     assert json.loads(text)["ranked_all"][0]["tag"] == "second"   # served anyway
@@ -363,3 +363,64 @@ def test_a_failing_background_refresh_leaves_the_served_copy_usable(capsys):
     # The previous copy is still there to serve, and the next request is not stuck.
     _expire()
     assert intel.cached_home_embed_json("default", build) == first
+
+
+# --------------------------------------------------------------------------
+# THE CAP'S DEFAULT IS 60 MIN (2026-12-02, lane surface-consistency-oversight).
+# The page fetches the current board right after rendering the embed, so a stale
+# embed is on screen only until that fetch lands. At 10 min, 132 of the 170
+# `default:` serves on the fleet (11-26..12-02) were request-path builds,
+# p50 8.5 s, max 117 s.
+# --------------------------------------------------------------------------
+
+
+def test_the_cap_defaults_to_an_hour(monkeypatch):
+    monkeypatch.delenv("SYNDICATE_HOME_EMBED_MAX_STALE_SECONDS", raising=False)
+    assert intel._home_embed_max_stale_seconds() == 3600
+    monkeypatch.setenv("SYNDICATE_HOME_EMBED_MAX_STALE_SECONDS", "not-a-number")
+    assert intel._home_embed_max_stale_seconds() == 3600
+    monkeypatch.setenv("SYNDICATE_HOME_EMBED_MAX_STALE_SECONDS", "600")
+    assert intel._home_embed_max_stale_seconds() == 600
+
+
+def _a_30_min_old_copy_on_a_cold_worker(monkeypatch):
+    """The quiet-period visit: the only copy is the shared file, 30 min old."""
+    intel.cached_home_embed_json("default", _counting_build(_payload(tag="old")))
+    path = intel._home_embed_cache_path("default")
+    old = time.time() - 30 * 60
+    os.utime(path, (old, old))
+    _as_a_cold_worker(monkeypatch)
+
+
+def test_a_30_min_old_copy_is_served_at_once_under_the_default(monkeypatch):
+    """on: the visitor gets the old copy without waiting, and it is rebuilt behind them."""
+    monkeypatch.delenv("SYNDICATE_HOME_EMBED_MAX_STALE_SECONDS", raising=False)
+    _a_30_min_old_copy_on_a_cold_worker(monkeypatch)
+    release = threading.Event()
+    calls = []
+
+    def slow_build():
+        calls.append(1)
+        release.wait(3)
+        return _payload(tag="new")
+
+    began = time.time()
+    served = intel.cached_home_embed_json("default", slow_build)
+    waited = time.time() - began
+    release.set()
+
+    assert json.loads(served)["ranked_all"][0]["tag"] == "old"
+    assert waited < 1.0, f"the visitor waited {waited:.1f}s"
+    assert _wait_for(lambda: len(calls) == 1), "no background refresh ran"
+
+
+def test_the_same_copy_makes_the_visitor_wait_under_the_old_cap(monkeypatch):
+    """off != on: with the previous 10-min cap the same visit is a request-path build."""
+    monkeypatch.setenv("SYNDICATE_HOME_EMBED_MAX_STALE_SECONDS", "600")
+    _a_30_min_old_copy_on_a_cold_worker(monkeypatch)
+    build = _counting_build(_payload(tag="new"))
+
+    served = intel.cached_home_embed_json("default", build)
+
+    assert json.loads(served)["ranked_all"][0]["tag"] == "new"
+    assert len(build.calls) == 1
