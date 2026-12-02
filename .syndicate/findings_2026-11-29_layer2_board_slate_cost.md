@@ -158,3 +158,24 @@ The session was handed off by the user's ownership change before the build. Desi
 - P4 `board_publication` p50 lower by >= 10 s against the comparable baseline, with the build count stated.
 - P5 identity: `ORDER_CLV` `resolved` / `same_book_n` / `same_book_avg_clv_pct` on the first build after the switch equal the last build before it within one cycle's drift (no step change).
 - FALSIFIED if P2 reads > 28 s with the clock factor in range, or if any P5 field steps at the switch.
+
+## 8. BUILT 2026-12-02 (default off, not loaded) — the section 7 design, as code
+
+Driver: project thread "Cut Saturday board slate build cost" (cloud session, coordinator's spawn 2026-12-02
+21:57Z under board-memory-owner's 12-02 sweep). Branch `claude/project-thread-gyxnuh`, draft PR.
+
+- `clv_join.py`: `SAME_BOOK_INDEX_ENV = "SYNDICATE_CLV_SAME_BOOK_INDEX"`, `same_book_index_enabled()` (absent =
+  off), `_same_book_alternate_index(markets)` parsed by the scan's own expressions over Mapping states only, NOT
+  filtered on an `event_id=` prefix, in `markets` order. In `compute_clv_for_date` the `on` branch iterates the
+  lazily built index entry for `event_key` with the scan's body; the `off` branch is the shipped loop with its
+  body unchanged (only an entry counter and a perf_counter around it). One new line per call, both modes:
+  `[clv_join] CLV_SAME_BOOK date= sport= mode=on|off entries= markets= seconds=`.
+- Tests: `tests/test_clv_same_book_index.py` (13). Reachability: off walks `markets.items()` 1 + entries times,
+  on 1 + 1 with the index built once (and never when no opening enters). Parity: whole report equal off vs on
+  on a fixture with a non-Mapping state, a post-kickoff (no-close) qualifying book ahead of the winner, a key not
+  starting `event_id=` (it wins), an h1 segment key (only the h1 opening takes it), two qualifying books (first
+  in order wins). Five same-book tests of `test_clv_join.py` re-run in both modes. 325 CLV tests pass with the
+  switch absent and with it `1`; 1,185 tests that import clv_join / order_clv / paper_settlement pass (off).
+- Classification: landing = `betting change: no`. Switching ON = YES (board cadence), section 7's prediction
+  stands unchanged as the load's pre-registration. The off-mode `CLV_SAME_BOOK` line also gives the baseline
+  (entries x markets, seconds) from the first ff that carries the code, before any switch.
