@@ -1314,8 +1314,14 @@ def build(data_root: str, repo: Path, out_dir: Path) -> tuple[str, dict[str, Any
     lanes_md = git_show(repo, ".syndicate/lanes.md")
     lanes_src = "origin/main"
     if owners_md is None or lanes_md is None:
-        owners_md = (repo / ".syndicate" / "owners.md").read_text(encoding="utf-8", errors="replace")
-        lanes_md = lanes_path.read_text(encoding="utf-8", errors="replace")
+        # newline="" + CRLF->LF, as scripts/ledger_io.read_ledger does: a bare CR in a ledger line is not a
+        # line break (tests/test_ledger_writers_byte_safe.py). This file is installed standalone, so no import.
+        def _read_md(path: Path) -> str:
+            with open(path, encoding="utf-8", errors="replace", newline="") as fh:
+                return fh.read().replace("\r\n", "\n")
+
+        owners_md = _read_md(repo / ".syndicate" / "owners.md")
+        lanes_md = _read_md(lanes_path)
         lanes_src = "checkout"
     areas = parse_owners(owners_md)
     panels = load_panels(Path(__file__).resolve().parent, [a["area"] for a in areas])
