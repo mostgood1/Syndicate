@@ -65622,3 +65622,12 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
   - Every #864 reading is MET on its own criteria: three CST days with 0 + 0 request-path lines; the week-12 archive present, 16/16 final and scored; 16/16 player boxes.
   - No backfill is needed, because the archive exists. Closing #864 is the user's call.
 - Scripts (read-only): `C:\tmp\snf1129\arch864\find_archived.sh`, `ctx.sh`.
+
+## 2026-12-02 01:50Z (7:50 PM CST 12-01) -- READING (no deploy): BC-081 college end-game freshness gate, first nights after its 16:33:38Z 11-30 load (lane college-basketball-owner) -- **MET**
+
+- betting change: no (a reading)
+- **Loaded:** refresh-worker pid 4110879 on f72ad57a8 (contains 75ff08ce2), board child 4110982, both started after the 16:32:46Z combined restart (read 16:38:52Z 11-30). `SYNDICATE_COLLEGE_ENDGAME_FRESHNESS` absent in the process = ON.
+- **The gate acts:** refresh-worker.log since the load has 365 `COLLEGE_ENDGAME_FRESHNESS` lines, judged 9,871 rows in total, refused `college_endgame_state_stale` 860 and `college_overtime_spread_not_priced` 78.
+- **Nothing stale got through:** in the NCAAB/WNCAAB ledgers for 11-30 and 12-01 (rows recorded after 16:34Z 11-30), the priced full-game h2h/spreads rows in the last 4:00 or OT number 15/74 + 1/5 (11-30) and 8/31 + 3/1 (12-01). **0** have state age > 60 s at the build. One h2h row reads 60.0 s at RECORD time (The Citadel @ Charleston Southern, 01:39:31Z 12-02), which is <= 60 s at the build. Refused rows do not reach the ledger: they leave at the stale chain before a record.
+- Script: `C:\tmp\cbbowner_endgame_load\reading.py` (nice 19, read-only).
+- verify (still owed): the graded outcome of the late rows that stayed priced, against the 11-21..11-28 baseline (h2h Brier at <= 60 s beat the market), after ~7 nights.
