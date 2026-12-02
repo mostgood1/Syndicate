@@ -65604,3 +65604,21 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - **Event:** ff 00:50:17Z; reload-web 00:50:19Z, workers 733024 / 886984 -> 889094 / 889095, 2.0 s, healthz 200, 0 failures. Claim released.
 - **Measured** (read_web.sh): fleet_commit a4df9f09e -> **7ca98e9e1**; served `/intelligence` lines with the display-only spread tip 0 -> **1**.
 - verify, OWED: on the next NFL game held as `uninformative_probability`, the rail's spread OURS shows the chip's margin (e.g. "TB +3.3") with no MODEL != LINE.
+
+## 2026-12-02 01:10Z (7:10 PM CST) -- READING (no deploy): todo `#864` week 12 archive NOT_MET, re-read, lane `nfl-request-path-espn` (football-owner). **`archived_line_absent` is the checker's miss: the line is in web.log. The archive is MET; the two probe failures are a board bug.**
+- betting change: no. Reads only, at nice 19; nothing loads.
+- **Asked:** user "Yes, look into it", answering "Look into why the #864 week-12 archive check came back NOT_MET?" (12-01).
+- **The archive line** is `web.log:327916`: `2026-12-01T04:16:57.637Z NFL_GAME_STATE_ARCHIVED season=2026 seasontype=2 week=12 games=16`. That is the same millisecond as the file's mtime (`game_state_s2026_t2_w12.json`, 10:16:57.637 PM CST 11-30).
+  - `C:\tmp\nfl864\check_w12.py` greps only `refresh-worker.log*`, `live-odds-worker.log*` and `job-*.log`, so it counted 0.
+  - A grep of every file under `~/syndicate-prod/logs` finds no other ARCHIVED line for any week. Its other hits are `ALL_PROCESS_MEMORY` lines that list command lines.
+- **Web wrote it, outside a request.** The line comes 0.7 s after `COMBINED_BOARD_SHARED_BUILD pid=193725 own=expired`, and that build's `[nfl_cards] LIVE_STATE ... 'final': 16` follows it. Most likely, then, it came from web's combined-board overlay warmer thread.
+  - `nfl_game_state_index` fetches ESPN whenever there is no Flask request context (`_in_web_request()`, `live_game_state.py:318`). It then persists the week (`:513`).
+  - The code comment calls that caller "the workers", but a web background thread qualifies too.
+  - #864's goal still holds: no NFL ESPN call inside a web request. Web's own thread does fetch ESPN, though, with a cache TTL of 20 s.
+- **The probes (11-26 and 11-27: 16 NFL chips, 6 final)** were diagnosed by another session at 6:58 PM CST and filed for lane `past-date-chips-latency` (lead `42b3ed963`).
+  - A later-dated chip on a past date is spliced only from today's or tomorrow's artifact, or its own day's. So 10 Sunday/Monday games stay `pregame`.
+  - Those probes logged 0 game-state reads (archive 0, worker 0, unknown 0).
+- **What it means:** none of the three reasons is a #864 defect. `archived_line_absent` is the checker's scope, and the probes are a board bug outside #864's goal.
+  - Every #864 reading is MET on its own criteria: three CST days with 0 + 0 request-path lines; the week-12 archive present, 16/16 final and scored; 16/16 player boxes.
+  - No backfill is needed, because the archive exists. Closing #864 is the user's call.
+- Scripts (read-only): `C:\tmp\snf1129\arch864\find_archived.sh`, `ctx.sh`.
