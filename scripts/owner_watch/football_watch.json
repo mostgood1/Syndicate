@@ -1,14 +1,68 @@
 {
-  "updated": "2026-12-02 by football-owner (from the lane block's SEQUENCE and owed lines)",
+  "updated": "2026-12-02 11:50 AM CST by football-owner",
   "items": [
-    {"due": "2026-12-06T09:00:00-06:00", "kind": "reading", "item": "#780 fourth look", "detail": "scheduled task; read its result the same morning", "status": "open"},
-    {"due": "2026-12-07T09:00:00-06:00", "kind": "reading", "item": "#854 orientation re-check", "detail": "scheduled task", "status": "open"},
-    {"due": "2026-12-07T10:00:00-06:00", "kind": "reading", "item": "#805 NCAAF segment re-grade", "detail": "scheduled task", "status": "open"},
-    {"due": "2026-12-07T20:00:00-06:00", "kind": "user decision", "item": "#835 LOAD YES (12-08 item H)", "detail": "NCAAF live total dispersion, alone; kit w1208_ncaaf835 (apply 835); passed hold-out on 11-21 and 11-28", "status": "open"},
-    {"due": "2026-12-08T02:00:00-06:00", "kind": "window", "item": "12-08 betting-change window", "detail": "#835 loads only on the user's LOAD YES; #852, #859 and the market anchor are not in it", "status": "open"},
-    {"due": "2026-12-08T10:00:00-06:00", "kind": "reading", "item": "#808 NFL segment re-grade", "detail": "scheduled task", "status": "open"},
-    {"due": "2026-12-12T23:00:00-06:00", "kind": "reading", "item": "Army-Navy #835 after-load check", "detail": "total_calibration.anchored > 0 and no NCAAF_LIVE_BLOWOUT_DAMPING on line", "status": "open"},
-    {"due": "", "kind": "user decision", "item": "#823 close with criterion (c) retired?", "detail": "(c) failed because books stop quoting Q4/2H, not our capture (11-30 check)", "status": "open"},
-    {"due": "", "kind": "reading", "item": "#879 NFL close-game Phase B", "detail": "blind weeks 13+; lane nfl-closegame-study", "status": "open"}
+    {
+      "due": "2026-12-06T09:00:00-06:00",
+      "kind": "reading",
+      "item": "#780 fourth look",
+      "detail": "scheduled task; read its result the same morning",
+      "status": "open"
+    },
+    {
+      "due": "2026-12-07T09:00:00-06:00",
+      "kind": "reading",
+      "item": "#854 orientation re-check",
+      "detail": "scheduled task",
+      "status": "open"
+    },
+    {
+      "due": "2026-12-07T10:00:00-06:00",
+      "kind": "reading",
+      "item": "#805 NCAAF segment re-grade",
+      "detail": "scheduled task",
+      "status": "open"
+    },
+    {
+      "due": "2026-12-07T20:00:00-06:00",
+      "kind": "user decision",
+      "item": "#835 LOAD YES (12-08 item H)",
+      "detail": "NCAAF live total anchor + widen, alone; kit w1208_ncaaf835 (apply 835). Hold-outs passed 11-21 and 11-28. Edge replay 12-02 KEEPS the totals edge: +11.0 [+7.4, +14.6] on 3,543 flags vs production +10.9 on 2,955 (107 games). Recommend KEEP. No gap-k re-fit needed (rail owner 12-02: its k table has no NCAAF totals cell; #835 touches only NCAAF full-game live totals)",
+      "status": "open"
+    },
+    {
+      "due": "2026-12-08T02:00:00-06:00",
+      "kind": "window",
+      "item": "12-08 betting-change window",
+      "detail": "#835 loads only on the user's LOAD YES; #852, #859 and the market anchor are not in it",
+      "status": "open"
+    },
+    {
+      "due": "2026-12-08T10:00:00-06:00",
+      "kind": "reading",
+      "item": "#808 NFL segment re-grade",
+      "detail": "scheduled task",
+      "status": "open"
+    },
+    {
+      "due": "2026-12-12T23:00:00-06:00",
+      "kind": "reading",
+      "item": "Army-Navy #835 after-load check",
+      "detail": "total_calibration.anchored > 0 and no NCAAF_LIVE_BLOWOUT_DAMPING on line",
+      "status": "open"
+    },
+    {
+      "due": "",
+      "kind": "user decision",
+      "item": "#823 close with criterion (c) retired?",
+      "detail": "(c) failed because books stop quoting Q4/2H, not our capture (11-30 check)",
+      "status": "open"
+    },
+    {
+      "due": "",
+      "kind": "reading",
+      "item": "#879 NFL close-game Phase B",
+      "detail": "blind weeks 13+; lane nfl-closegame-study",
+      "status": "open"
+    }
   ]
 }

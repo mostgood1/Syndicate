@@ -59,6 +59,10 @@ NCAAF_STAGES: list[tuple[str, str, float | None, bool]] = [
 ]
 SIM_INPUT_REPORT = "{sport}_source/source_artifacts/data/sim_input_report/sim_input_report_*.json"
 WATCH_FILE = "football_watch.json"
+# The edge-accuracy thread's football play-by-play context (`scripts/live_edge_context_football.py`, PR #137): graded
+# MODEL != LINE flags by game situation at the flag, as `report["<sport>|<family>|<feature>|<bucket>"]` cells. It is a
+# backfill graded against finals, so it covers finished slates only; games live now are not in it.
+FOOTBALL_CONTEXT = "inputs/live_edge_context_football_latest.json"
 
 # Owner Watch slot extras (README "Owner panel slots"): joined to the area's feed list and needs-attention summary.
 NEEDS = ("NFL/NCAAF: this week's pregame pipeline (sim, prop sim, odds) fresh and for the right week; the engines' "
@@ -255,6 +259,37 @@ def _maybe_spawn_refresh(root: str, out_dir: Path, cache_mtime: float | None) ->
         pass
 
 
+def context_table(out_dir: Path, now_ts: float) -> str:
+    path = out_dir / FOOTBALL_CONTEXT
+    try:
+        age_h = (now_ts - path.stat().st_mtime) / 3600
+        rep = (json.loads(path.read_text(encoding="utf-8")) or {}).get("report") or {}
+    except (OSError, ValueError, AttributeError):
+        return ("<h4>Football flags by game situation</h4><p class='mute'>Not published yet "
+                f"({E(FOOTBALL_CONTEXT)}, from the edge-accuracy thread).</p>")
+    rows, quiet = [], 0
+    for key, s in sorted(rep.items()):
+        if not isinstance(s, dict):
+            continue
+        ci = s.get("hit_minus_fair_pp_ci")
+        if not (isinstance(ci, (list, tuple)) and len(ci) == 2) or ci[0] <= 0 <= ci[1]:
+            quiet += 1
+            continue
+        sport, fam, feat, bucket = (key.split("|") + ["", "", "", ""])[:4]
+        v = s.get("hit_minus_fair_pp")
+        rows.append(f"<tr><td>{E(sport.upper())}</td><td>{E(fam)}</td><td>{E(feat)}</td><td>{E(bucket)}</td>"
+                    f"<td>{s.get('n', '')}</td><td>{s.get('games', '')}</td>"
+                    f"<td class='{'good' if (v or 0) > 0 else 'bad'}'>{v:+.1f} [{ci[0]:+.1f}, {ci[1]:+.1f}]</td>"
+                    f"<td class='mute'>{(s.get('hit_minus_model_pp') or 0):+.1f}</td></tr>")
+    body = "".join(rows) or "<tr><td colspan='8' class='mute'>no cell's interval excludes zero</td></tr>"
+    return ("<h4>Football flags by game situation <span class='mute'>graded MODEL &ne; LINE flags, finished slates "
+            f"only; cells whose 95% interval excludes zero ({quiet} more cells show no difference); positive = the "
+            f"flag is WITH the condition; file {_age(age_h)} old. Pre-registered for bowls: NCAAF spreads backing the "
+            "trailing / out-gained team (+13.6 [+7.0, +20.4] on 11-18..12-01)</span></h4><div class='scroll'>"
+            "<table class='narrow'><thead><tr><th>sport</th><th>market</th><th>feature</th><th>bucket</th><th>flags</th>"
+            "<th>games</th><th>hit - fair pp</th><th>hit - model</th></tr></thead><tbody>" + body + "</tbody></table></div>")
+
+
 def render(ctx: dict[str, Any], out_dir: Path, ct_str: Callable[..., str]) -> str:
     root, now = ctx["root"], ctx["now"]
     now_ts = now.timestamp()
@@ -338,6 +373,9 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str: Callable[..., str]) -> st
             f"{E(str(summ.get('generated_utc', '?')))}; {summ.get('games_with_prices', '?')} of "
             f"{summ.get('games_in_week', '?')} games priced</span></h4><table class='narrow'><thead><tr><th>market"
             f"</th><th>verdict</th></tr></thead><tbody>{skill}</tbody></table>")
+
+    # --- graded flags by game situation (edge-accuracy thread)
+    parts.append(context_table(out_dir, now_ts))
 
     # --- dated readings and decisions the owner block owes
     items, updated = watch_items(Path(__file__).resolve().parent, out_dir)
