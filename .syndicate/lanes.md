@@ -3148,6 +3148,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - ADOPTED 2026-12-02 ~10:10 AM CST by session d2b08425-3c41-4693-8d5f-dbb3cea40925 (the Syndicate Oversight project's "Owner: NHL" thread; the coordinator brought every owner into the project, per Amyn). The lane, queue and children are unchanged. Status posted to the user: (1) #875 waits on the 12-07 LOAD YES; (8) #751 is still the user's call; (7)(a)/(c) are parked.
   - 2026-12-02 ~10:15 AM CST: the NHL owner panel (`#owners/nhl`, owner_watch build 09:58 CST) was read. NHL live edge grading reads 185 flags, all `ungraded:no_finals_source_for_sport`; the finals source is in PR #137 (thread "Track live model-vs-line edge accuracy"). Panel asks were sent to the dashboards thread via the coordinator: graded NHL ML with a CI; live-lane coverage share (#875's metric); a pregame unpriced-line count (#751); an owed strip. The "no dist" total gap on every live NHL row is BY DESIGN: `nhl/live_resim.py:61-80`, no NHL live totals or puck-line estimator has been graded, so neither is published for pricing.
   - 2026-12-02 ~10:40 AM CST: built `scripts/owner_watch/nhl_panel.py` (the coordinator relayed PR #138's panel slot) and installed it in C:\SyndicateProd\owner_watch. It shows live model coverage per slate, which is #875's metric. Read: 11-25..12-01 with a model 69.9-92.3% of live game-minutes; in_intermission ~20% and budget_exhausted 8-10% on the big slates (11-25/27/28), the minutes #875 targets. It also shows pregame line pricing: today 3 of 12 NHL game lines are unpriced (#751: 1 away -1.5 puck line, 2 off-anchor totals), and all 12 rows carry model_skill 'unmeasured'. Betting change no.
+- CHILD 2026-12-02: lane nhl-any-line-pricing opened in this area by session d2b08425-3c41-4693-8d5f-dbb3cea40925 (scripts/lane_open.py --area nhl).
 
 ### soccer-owner — OPEN — opened 2026-11-29 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - Area: soccer
@@ -3407,6 +3408,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: later-dated splice searches only today/tomorrow/own day
 - Falsification test: 11-26 NFL chips still pregame after the fix with the 11-30 artifact holding them final
 - Verification: GET /api/board/game-chips?date=2026-11-26&sports=nfl reads 16 of 16 final after reload-web
+- Blocked by: none
+
+### nhl-any-line-pricing — OPEN — opened 2026-12-02 — session d2b08425-3c41-4693-8d5f-dbb3cea40925
+- Area: nhl
+- Goal: Todo #751 (user 'proceed' 12-02 on the NHL owner thread): every quoted NHL full-game total and puck line on the pregame board carries a model probability from hockeysim's own settled goal-total and margin distributions, behind SYNDICATE_NHL_ANY_LINE_PRICING (default off, a betting change that loads only in a window with the user's LOAD YES)
+- Files: syndicate/features/nhl/sim_engine/hockeysim/game_market_sim.py, syndicate/features/nhl/sim_engine/hockeysim/adapters.py, syndicate/features/nhl/sim_engine/hockeysim/contracts.py, syndicate/features/nhl/sim_engine/hockeysim/artifacts.py, syndicate/features/nhl/game_projections.py, tests/test_nhl_any_line_pricing.py (NEW)
+- Hypothesis: The calibrated game-market sim already draws every settled total and regulation margin; publishing their weighted pmfs and pricing a row's line from them gives (a) exactly the published p_over / p_home_pl_-1.5 at the anchored line, (b) a probability for every other line, legs summing to 1
+- Falsification test: FAILS if, on the fleet's real predictions for 12-01 and 12-02, any pmf-derived P at the anchored total or home -1.5 differs from the published p_over / p_home_pl_-1.5 by more than 1e-9, or if switch off != byte-identical board projections vs main, or if switch on leaves any full-game NHL total/spread row with a line unpriced
+- Verification: tests (off == main byte-identical, on prices every line, anchored-line equality, flipped orientation); a read-only fleet replay of 12-01/12-02 predictions with the switch on vs off; the load is a betting-change window item
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
