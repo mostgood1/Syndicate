@@ -1,0 +1,157 @@
+"""scripts/live_edge_accuracy.py: flag rule, side orientation, dedup, settlement, prereg blindness, CIs."""
+from __future__ import annotations
+
+import random
+
+import pytest
+
+from scripts import live_edge_accuracy as lea
+
+
+def _row(**kw):
+    base = {
+        "v": 7, "sport": "nba", "date": "2026-11-30", "event_id": "e1", "home_team": "Home", "away_team": "Away",
+        "market": "totals", "segment": "full", "line": 220.5, "model_home_win_prob": 0.60, "market_fair_prob": 0.50,
+        "edge_pp": 10.0, "quote_age_seconds": 30.0, "recorded_at": "2026-12-01T01:00:00+00:00",
+        "state_period": 3, "state_clock_seconds": 360.0, "state_home_score": 80, "state_away_score": 75,
+    }
+    base.update(kw)
+    return base
+
+
+def _flag(**kw):
+    flag, why = lea.flag_from_row(_row(**kw), min_edge_pp=3.0, max_quote_age=120.0)
+    assert why is None, why
+    return flag
+
+
+def test_flag_rule_matches_the_rail():
+    rule = dict(min_edge_pp=3.0, max_quote_age=120.0)
+    assert lea.flag_from_row(_row(edge_pp=2.9), **rule) == (None, lea.R_UNDER_MIN)
+    assert lea.flag_from_row(_row(quote_age_seconds=121.0), **rule) == (None, lea.R_OLD_QUOTE)
+    assert lea.flag_from_row(_row(quote_age_seconds=None), **rule) == (None, lea.R_NO_QUOTE_AGE)
+    assert lea.flag_from_row(_row(v=6), **rule) == (None, lea.R_OLD_VERSION)
+    assert lea.flag_from_row(_row(market="player_points"), **rule) == (None, lea.R_MARKET)
+    assert lea.flag_from_row(_row(edge_pp=3.0), **rule)[0] is not None
+
+
+def test_negative_edge_flags_the_other_side_with_complemented_probs():
+    f = _flag(model_home_win_prob=0.38, market_fair_prob=0.444, edge_pp=-6.4)
+    assert f["side"] == "under"
+    assert f["p_model_side"] == pytest.approx(0.62)
+    assert f["p_fair_side"] == pytest.approx(0.556)
+    assert f["edge_pp"] == pytest.approx(6.4)
+    g = _flag(market="spreads", line=-4.5, edge_pp=-5.0, model_home_win_prob=0.45, market_fair_prob=0.50)
+    assert g["side"] == "away" and g["family"] == "spread"
+    assert _flag(market="totals_alt")["family"] == "total_alt"
+
+
+def test_outcome_uses_the_ledger_frames():
+    over = _flag()  # over 220.5
+    assert lea.outcome(over, 111, 110) is True
+    assert lea.outcome(over, 110, 110) is False
+    under = _flag(edge_pp=-5.0, model_home_win_prob=0.45)
+    assert lea.outcome(under, 100, 100) is True
+    assert lea.outcome(_flag(line=200.0), 100, 100) is None  # push
+    # spreads: home covers when home - away > line
+    home_cov = _flag(market="spreads", line=-4.5)
+    assert lea.outcome(home_cov, 100, 96) is True   # margin 4 > -4.5
+    assert lea.outcome(home_cov, 90, 96) is False   # margin -6 < -4.5
+    away = _flag(market="spreads", line=-4.5, edge_pp=-5.0, model_home_win_prob=0.45)
+    assert lea.outcome(away, 90, 96) is True
+    ml_home = _flag(market="h2h", line=None)
+    assert lea.outcome(ml_home, 100, 99) is True and lea.outcome(ml_home, 99, 100) is False
+    assert lea.outcome(ml_home, 100, 100) is None
+
+
+def test_phase_from_period_and_clock():
+    assert lea.progress_and_phase("nba", {"state_period": 1, "state_clock_seconds": 720})[1] == "early"
+    assert lea.progress_and_phase("nba", {"state_period": 3, "state_clock_seconds": 360})[1] == "mid"
+    p, ph = lea.progress_and_phase("nba", {"state_period": 4, "state_clock_seconds": 60})
+    assert ph == "closing" and p == pytest.approx(1 - 60 / 2880)
+    assert lea.progress_and_phase("nba", {"state_period": 5, "state_clock_seconds": 100})[1] == "ot"
+    # NCAAB plays halves: period 2 with 10:00 left is 75% elapsed
+    assert lea.progress_and_phase("ncaab", {"state_period": 2, "state_clock_seconds": 600})[0] == pytest.approx(0.75)
+    assert lea.progress_and_phase("soccer", {})[1] == "unknown"
+    assert lea.progress_and_phase("soccer", {"progress_fraction": 0.5})[1] == "mid"
+
+
+def test_first_sighting_dedup_keeps_the_earliest():
+    rows = [
+        _row(recorded_at="2026-12-01T01:05:00+00:00", edge_pp=12.0),
+        _row(recorded_at="2026-12-01T01:00:00+00:00", edge_pp=4.0),
+        _row(recorded_at="2026-12-01T01:02:00+00:00", line=221.5),
+        _row(recorded_at="2026-12-01T01:03:00+00:00", edge_pp=1.0),
+    ]
+    refusals: dict[str, int] = {}
+    flags = lea.first_sightings(rows, min_edge_pp=3.0, max_quote_age=120.0, refusals=refusals)
+    assert len(flags) == 2
+    by_line = {f["line"]: f for f in flags}
+    assert by_line[220.5]["edge_pp"] == 4.0
+    assert refusals == {lea.R_UNDER_MIN: 1}
+
+
+class _Finals:
+    def __init__(self, pair):
+        self.pair = pair
+        self.asked = []
+
+    def score(self, flag):
+        self.asked.append(flag)
+        return self.pair, None if self.pair else "game_not_final"
+
+
+def test_prereg_780_cell_is_never_graded():
+    blind = _flag(sport="ncaab", edge_pp=20.0, model_home_win_prob=0.70)
+    open_ = _flag(sport="ncaab", edge_pp=19.9, model_home_win_prob=0.70)
+    other = _flag(sport="ncaab", market="spreads", edge_pp=25.0, model_home_win_prob=0.75)
+    finals = _Finals((80.0, 70.0))
+    refusals: dict[str, int] = {}
+    graded = lea.grade_flags([blind, open_, other], finals, refusals)
+    assert len(graded) == 2
+    assert blind not in finals.asked
+    assert refusals[lea.R_PREREG_BLIND] == 1
+    assert len(lea.grade_flags([blind], _Finals((80.0, 70.0)), {}, respect_prereg=False)) == 1
+
+
+def test_ungraded_reasons_are_counted():
+    refusals: dict[str, int] = {}
+    assert lea.grade_flags([_flag()], _Finals(None), refusals) == []
+    assert refusals == {"ungraded:game_not_final": 1}
+
+
+def test_summarise_thin_cell_is_unmeasured_and_ci_brackets_point():
+    rng = random.Random(1)
+    flags = [dict(_flag(event_id=f"g{i % 5}"), hit=bool(i % 2)) for i in range(10)]
+    thin = lea.summarise(flags, min_games=20, boot=200, rng=rng)
+    assert thin["status"] == "UNMEASURED" and "hit_minus_fair_pp_ci" not in thin
+    flags = [dict(_flag(event_id=f"g{i}"), hit=(i % 4 != 0)) for i in range(60)]
+    s = lea.summarise(flags, min_games=20, boot=500, rng=random.Random(2))
+    assert s["games"] == 60 and s["status"] == "MEASURED"
+    lo, hi = s["hit_minus_fair_pp_ci"]
+    assert lo <= s["hit_minus_fair_pp"] <= hi
+    # hit 0.75 vs fair 0.50 over 60 games: clearly beats the line
+    assert s["verdict"] == "MODEL BEATS LINE"
+
+
+def test_espn_finals_refuses_uncovered_sport():
+    finals = lea.EspnFinals(fetch_json=lambda url: None)
+    assert finals.score(_flag(sport="soccer")) == (None, lea.R_NO_FINALS_SOURCE)
+
+
+def test_espn_finals_reads_a_completed_scoreboard():
+    payload = {"events": [{
+        "id": "401", "date": "2026-12-01T01:00Z",
+        "status": {"period": 4, "type": {"state": "post", "completed": True, "name": "STATUS_FINAL"}},
+        "competitions": [{"neutralSite": False, "competitors": [
+            {"homeAway": "home", "score": "112", "team": {"displayName": "Sacramento Kings", "abbreviation": "SAC"},
+             "linescores": [{"value": 30}, {"value": 28}, {"value": 27}, {"value": 27}]},
+            {"homeAway": "away", "score": "108", "team": {"displayName": "New Orleans Pelicans", "abbreviation": "NO"},
+             "linescores": [{"value": 25}, {"value": 30}, {"value": 26}, {"value": 27}]},
+        ]}],
+    }]}
+    finals = lea.EspnFinals(fetch_json=lambda url: payload if "scoreboard" in url else None)
+    flag = _flag(home_team="Sacramento Kings", away_team="New Orleans Pelicans")
+    assert finals.score(flag) == ((112.0, 108.0), None)
+    h1 = finals.score(dict(flag, segment="h1"))
+    assert h1 == ((58.0, 55.0), None)

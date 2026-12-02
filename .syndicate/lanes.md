@@ -951,6 +951,7 @@ death, never life — do not invert it.
 - CHILD CLOSED 6:55 PM CST 12-01: lane `layer2-live-rail` CLOSED (GOAL MET; D2/#873 done, D3/#874 with lane window-1208-batch). Area live-rail now has 4 open children: live-market-fair-cells, live-player-exit-gate, cell-calibration-847d-fixes, live-state-freshness-guard.
 - CROSS-AREA 6:57 PM CST 12-01: child lane `live-state-freshness-guard` claims one board path (`syndicate/features/shared/game_chip_intervals.py`, `414e5f52e`); it now carries `- Cross-area: board`, and board-memory-owner's block has the matching pointer.
 - CROSS-AREA 2026-12-01: lane `live-stake-step-up` (area execution, session bacfd697) claims `syndicate/features/shared/live_stake_multiplier.py`, in this area's `syndicate/features/shared/live_*` scope: the default-off live stake multiplier, queued for the 12-08 window as batch item S (loads only on the user's 12-07 LOAD YES). Recorded by the execution owner (`portfolio-monitor`) from check_area_owners.py.
+- CHILD 2026-12-01: lane live-edge-accuracy opened in this area by session e7596cd4-bd83-4695-9a0e-3cecb833d4bf (scripts/lane_open.py --area live-rail).
 
 ### engine-live-prior — CLOSED 2026-11-29 (GOAL NOT MET 2026-11-18, user decision owed; state-instant fix on main 85af16b35 (shadow); owed item moved to todo #876) — opened 2026-11-15 — session e32fef1a-01e8-4afe-a284-01acd3728545
 - **CLOSED 2026-11-29 by the lane triage 2026-11-29 (user "proceed", 2:21 PM CST, thread "Triage the 77 open lanes"; evidence in the triage doc https://claude.ai/artifact/36bdjZkdQ6jUxTPkvV6KY8):** GOAL NOT MET 2026-11-18, user decision owed; state-instant fix on main 85af16b35 (shadow); owed item moved to todo #876. Previous header status: `OPEN`.
@@ -3342,6 +3343,16 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
   - Before reading 18:16:02Z (`after_up_881.py` dry run, ENV_NOT_LOADED, 1 live game): `/nhl/api/scoreboard` 488 ms with an empty clock; `/nhl/api/live-lens` 3,395 ms on the 6-game slate.
   - Load: `LIVE_ODDS_WORKER__SYNDICATE_NHL_WEB_SCOREBOARD_WRITE=on` + `WEB__SYNDICATE_NHL_WEB_DISK_ONLY=on` at a drained full down/up on a checkout containing `f57fcd828`. Kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh` (sha16 `1958460dbb2528ca`; check/apply/restore; NO_CODE rc 7, CONFLICT rc 5; self-test PASS 18:15Z, `selftest_kit881.out`, real env file hash unchanged). After the up: `after_up_881.py <date>` (sha16 `3de5b02f12586f9c`). Prediction: findings section 6 (P1-P5).
   - Not done here (findings section 7): the cards page still reads only the CSV; the live lens's per-player lens has never had data; `/nhl/api/cards` p90 12.9 s is a lead.
+
+### live-edge-accuracy — OPEN — opened 2026-12-01 — session e7596cd4-bd83-4695-9a0e-3cecb833d4bf
+- Area: live-rail
+- Goal: Read-only tracker of live MODEL != LINE edge accuracy, every sport with ESPN finals (basketball first), totals/spreads/ML, by edge size and game phase, game-clustered CIs; plus a proposal of optimization features. Betting change: no.
+- Files: scripts/live_edge_accuracy.py; tests/test_live_edge_accuracy.py; .syndicate/findings_2026-12-01_live_edge_accuracy.md; docs/ai_context/todo.md (#882 section only)
+- STATUS 2026-12-01 ~8 PM CST: BUILT + FIRST READING (11-17..11-30, 70,776 flags / 873 games): hypothesis FALSIFIED for college (NCAAB spread +2.2 [+1.2, +3.2], total < 20 pp +3.6 [+1.6, +5.6], WNCAAB total +7.1 [+3.5, +11.0] pp over fair) and HOLDS for NBA (no main-market cell clears 0; closing-phase spreads the exception); over-confident everywhere. #780 cell kept blind. Findings `.syndicate/findings_2026-12-01_live_edge_accuracy.md`, todo #882. On branch claude/project-thread-hj3o18 (PR), not on main.
+- Hypothesis: Flagged live edges (|model - fair| >= 3 pp on a <=120 s quote, the rail's own rule) win at about the book's fair, not the model's probability, in every sport x market cell (the rail monitor's 11-30 ALL read hit 0.440 vs fair 0.418 vs model 0.530).
+- Falsification test: A cell with >= 20 games whose hit-minus-fair 95% game-bootstrap CI lies entirely above 0 is a real edge; one entirely below is a losing cell.
+- Verification: Run over the fleet ledgers 11-17..11-30 for nba/ncaab/wncaab and report n flags, games and CIs per cell; reproduce the rail grader's ALL bucket direction on 11-30.
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 

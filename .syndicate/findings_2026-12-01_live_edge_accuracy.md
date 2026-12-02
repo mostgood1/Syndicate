@@ -1,0 +1,107 @@
+# Live MODEL != LINE edge accuracy, 2026-11-17..11-30 (lane `live-edge-accuracy`, todo `#882`)
+
+Read-only. Betting change: **no**. Written 2026-12-01 ~8 PM CST.
+
+## What was built
+
+`scripts/live_edge_accuracy.py` (+ `tests/test_live_edge_accuracy.py`, 10 tests). It reads the fleet's
+live game-line ledgers (`<sport>_source/data/live_gameline_ledger/*.jsonl`, v >= 7) and rebuilds the
+rail's own flag: |model - no-vig fair| >= 3 pp on a quote <= 120 s (`intelligence.html`
+`liveRowFreshEdge`). Each flag is graded once, at first sighting per (game, segment, market, line,
+side), against ESPN finals through `population_outcomes_espn.EspnPopulationSettler`'s team join.
+Cells: sport x market (ML / spread / total, alternates apart) x edge size x game phase x quote age.
+95% CIs are bootstrapped over GAMES; under 20 games a cell is UNMEASURED.
+
+It differs from `layer2_rail_flag_grade.py` (layer2-rail-monitor): that grades what the page SHOWED
+on one day; this grades every line the model priced, over any window. The page's stale-state hold
+and age-now check are not visible in the ledger, so this population is a superset of the rail's.
+
+**The #780 pre-registered cell stays blind**: NCAAB full-game totals at >= 20 pp are never
+outcome-read here (112 first sightings withheld; `--include-prereg-780` only after that lane grades).
+
+Inputs: fleet ledgers copied 2026-12-01 ~7 PM CST to `C:\tmp\live_edge_accuracy\ledgers` (11-17..11-30;
+NBA 13 files, NCAAB 14, WNCAAB 14, NFL 8, NCAAF 9, NHL 12, soccer 11). Outputs:
+`C:\tmp\live_edge_accuracy\out_1117_1130.{md,json}`, graded flags `flags_1117_1130.jsonl` (70,776).
+
+## Coverage (what rests on what)
+
+| sport | first-sighting flags | graded | games | not graded |
+|---|---|---|---|---|
+| NBA | 30,527 | 30,247 | 98 | 280 pushes |
+| NCAAB | 34,453 | 34,062 | 600 | 182 game_not_found, 112 prereg-blind, 97 pushes |
+| WNCAAB | 6,423 | 6,422 | 148 | 1 |
+| NFL | 45 | 45 | 27 | ML only; ledger carries no clock (phase unknown) |
+| NCAAF | 11,097 | **0** | - | all `team_unresolved` (ESPN registry join fails on ledger names) |
+| NHL | 186 | **0** | - | no finals source in the settler |
+| soccer | 4,193 | **0** | - | no finals source in the settler |
+
+## Results (hit - fair = did the flagged side beat the book's no-vig price; hit - model = calibration)
+
+A -110 bet needs about +2.4 pp over the no-vig fair to break even. These are 2 weeks and ~25 cells
+read at once: treat every positive cell as a hypothesis to pre-register, not a proven edge.
+
+| cell (full game) | flags | games | hit - fair pp [95% CI] | hit - model pp [95% CI] |
+|---|---|---|---|---|
+| NBA ML | 193 | 98 | +0.7 [-0.7, +2.2] | -5.8 [-7.3, -4.3] |
+| NBA spread | 4,086 | 98 | +0.5 [-2.5, +3.4] | -7.0 [-9.8, -4.2] |
+| NBA total | 4,554 | 98 | -0.5 [-4.1, +3.4] | -7.5 [-11.3, -3.5] |
+| NBA alt total | 11,685 | 98 | -2.2 [-3.7, -0.9] | -13.9 [-15.4, -12.5] |
+| NCAAB ML | 967 | 543 | +0.5 [-0.5, +1.4] | -5.8 [-6.7, -4.8] |
+| NCAAB spread | 17,088 | 600 | +2.2 [+1.2, +3.2] | -5.8 [-6.9, -4.8] |
+| NCAAB total (< 20 pp) | 16,007 | 597 | +3.6 [+1.6, +5.6] | -2.4 [-4.4, -0.3] |
+| WNCAAB spread | 3,281 | 144 | +2.5 [+0.6, +4.3] | -7.6 [-9.6, -5.6] |
+| WNCAAB total | 2,998 | 129 | +7.1 [+3.5, +11.0] | -1.5 [-5.5, +2.6] |
+
+1. **The model is over-confident in every sport and market** (its side probability exceeds the hit
+   rate by 2-14 pp), worst on NBA alternates and on the biggest gaps (12 pp+: -11 to -20 pp). The
+   direction is often right; the size is overstated. That is a stake-sizing and calibration problem
+   before it is a feature problem.
+2. **NBA has no edge in any main market** over two weeks; the line beats the model on NBA alt totals.
+   The one NBA exception is the closing phase (last 10% of regulation): spreads +12.4 [+6.4, +18.6],
+   70 games, and it holds on quotes <= 30 s (+13.5 [+4.8, +22.5], 50 games).
+3. **College is where the edge lives, and it grows late in the game.** NCAAB totals closing phase
+   +10.8 [+7.3, +14.5] (398 games), and on quotes <= 30 s +14.5 [+9.9, +19.7] (244 games), so it is not
+   the stale-quote artefact #780 found. It is mostly OVERS: NCAAB late overs +14.4 [+10.1, +19.2]
+   (354 games), late unders +4.8 [+0.7, +8.8]. That points at end-game free-throw scoring the market
+   under-prices and the engine's end-game fouling captures.
+4. **Game shape matters.** NCAAB totals late with a 13+ point margin +11.6 [+7.7, +15.5] (249 games);
+   WNCAAB totals early/mid with a 13+ margin +11.9 [+5.1, +18.7] (91 games), driven by UNDERS
+   (WNCAAB unders late +16.7 [+7.5, +26.2], 93 games; overs ~0). Blowout scoring is where model and
+   market part, in opposite directions by league.
+5. **ML is flat everywhere** (no sport's ML cell clears 0), and NCAAB ML mid-game the line beats the
+   model (-7.6 [-14.2, -1.1], 129 games).
+
+## Optimization features: proposed (none built, none loaded; each is the user's call)
+
+Order = expected value per unit of work, given the readings above.
+
+- **O1. Per-cell confidence shrink (calibration, no new data).** Every cell reads over-confident;
+  #847's per-cell calibration (`cell_calibration.py`, `SYNDICATE_CELL_CALIBRATION_RAIL`) is the
+  mechanism. Feed it sport x market x phase x edge-size cells and re-check that this tracker's
+  hit - model CI covers 0 afterwards. Owner: layer2-rail-monitor / product-optimization-program.
+  A betting change if it touches staking; display-only if it only changes the rail's flag.
+- **O2. Phase gating of the flag.** Early-game flags carry no edge anywhere; late/closing college
+  flags do. Weighting or showing flags by phase is a rail change (display) before it is a staking one.
+- **O3. Flag context capture (read-only, the prerequisite for every data feature).** Join each graded
+  flag, at its `recorded_at`, to ESPN play-by-play for: live pace (possessions vs the pregame
+  expectation), team FG% / 3P% vs season (shooting luck), team fouls and bonus status, players in
+  foul trouble (PF >= 2 in H1 / 4+ late), current scoring run, and lead changes. Then measure which
+  of these explain the flag's hit - fair residual. Nothing in the ledger carries them today. This is
+  the step that turns "game shape, trends, momentum, pace, FG%, bonus, foul trouble" into numbers.
+- **O4. College bonus mechanism.** `docs/ai_context/ncaab_live_tier.md` says the college engine has no
+  team-foul bonus while second halves score +8.0 more than first; finding 3 (late overs) is the market
+  side of the same effect. Add the 1-and-1 / double bonus (LeagueRules already has the thresholds),
+  then RE-FIT the rates that were absorbing it (model engine standard: mechanism vs estimator).
+- **O5. Blowout / garbage-time shape** (finding 4): bench-minutes and pace change at large margins,
+  per league; measure with O3 first.
+- **O6. Momentum: test, don't assume.** NBA's own finding (`findings_2026-10-09_nba_live_situation_targets.md`)
+  measured no total pace persistence beyond the pregame total. O3 tests runs against the residual
+  before any mechanism is added.
+- **Other sports:** NCAAF needs the ESPN team join fixed for ledger names (11,097 flags ungradable);
+  NHL and soccer need a finals source; NFL rows carry no clock. Fix the instrument before reading them.
+
+## Owed
+
+- Re-run weekly (the script is fast: ~2 min for 14 days); compare windows, never pool across a
+  betting-change load (#821 F1 grade 12-06/07, the 12-08 window batch).
+- NCAAF finals join; NHL / soccer finals source; NFL phase.
