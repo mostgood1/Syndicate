@@ -2818,7 +2818,7 @@ On top of the live candidate (#852 damping 1.0/17 + #855 college OT), with REAL 
 - **Goal (from the lane):** a segment model or a calibrated split of the full-game sim prices NFL segment rows (0/14 had a sim view on 10-08), plus a full-game cover probability.
 - **Verification:** served board segment rows with a sim view (before 0/14); a held-out calibration check before anything ranks on it. Follow `docs/ai_context/model_engine_standard.md`.
 
-### `#751` — **NHL GAME LINES AT ANY LINE: totals and puck lines are priced only at hockeysim's anchored total and the home -1.5; every other quoted line reads 'sim, average only'. NOT STARTED** — 2026-10-30, handed off from closed lane `nhl-game-any-line-pricing` (pickup item, never owned) by lane `stale-lane-triage`
+### `#751` — **NHL GAME LINES AT ANY LINE: totals and puck lines are priced only at hockeysim's anchored total and the home -1.5; every other quoted line reads 'sim, average only'. BUILT DEFAULT-OFF 2026-12-02 on PR #146 (lane `nhl-any-line-pricing`); the load is a betting change, the user's call** — 2026-10-30, handed off from closed lane `nhl-game-any-line-pricing` (pickup item, never owned) by lane `stale-lane-triage`
 - **Goal:** hockeysim publishes a goals distribution, so every quoted NHL total/puck line carries a probability (0/19 on 10-08).
 - **Verification:** served board NHL totals/spreads with `model_prob_over` at non-anchored lines; home + away legs of each line sum to 1. Model-engine standard applies (checklist + reachability).
 
