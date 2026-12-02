@@ -3152,6 +3152,7 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - CHILD 2026-11-29: lane soccer-live-lane-age-ceiling (opened 2026-11-27, session d58574cb; #865, 12-08 SHADOW) filed under this area by the owner assignment.
 - CHILD 2026-11-29: lane mls-ratings-season-rollover (opened 2026-11-27, session d58574cb; #866) filed under this area by the owner assignment.
 - ADOPTED 2026-12-02 10:05 AM CST by the soccer-owner thread of the claude.ai project "Syndicate Oversight" (started by its coordinator, session_016tfqQRjCiRtsBVJHSzzydw; the user brought every area owner into that project so each one is reachable). Previously driven by session d58574cb. Same lane, same children (soccer-live-lane-age-ceiling #865, mls-ratings-season-rollover #866) and owed items; ledger only; betting change no.
+- PANEL 2026-12-02 10:25 AM CST (user "also add/optimize these ops dashboards to provide necessary infmation to each owner"): this owner's Owner Watch module `scripts/owner_watch/soccer_panel.py`, installed at `C:/SyndicateProd/owner_watch/`: the Understat gate (#845), the pooled live accuracy over the last 7 slates, day-roll losses (finds DAL @ POR 11-28, the 11-29 lead) and props freshness per league. Read-only and local; nothing on the fleet changes; betting change no.
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
