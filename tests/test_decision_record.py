@@ -327,6 +327,23 @@ def test_board_disagreement_names_sim_opposes_and_venue_negative():
     assert result["forks"]["F1_suggested_negative_at_venue_price"]["kalshi"]["count"] == 1
 
 
+def test_a_model_anchored_on_the_market_is_a_tie_not_opposition():
+    # 2026-12-02: 71 of 117 suggested rows carried p_model == p_market (NBA/NCAAB margin distributions anchored on
+    # the market spread). A strict `<` split them by float noise; they must count as anchored, never as F3.
+    below = _row(model_probability_cal=0.5 - 2e-6, projection={"model_prob_over": 0.5 - 2e-6, "source": "sim"})
+    above = _row(model_probability_cal=0.5 + 2e-6, projection={"model_prob_over": 0.5 + 2e-6, "source": "sim"},
+                 event_id="ev2")
+    recs = dr.build_records([below, above], _ctx())
+    assert [r.market.p_market for r in recs] == [0.5, 0.5]
+    f3 = da.build_agreement(recs, [below, above], {}, [])["forks"]["F3_suggested_sim_opposes"]
+    assert f3 == {"count": 0, "of_suggested_with_model": 2, "anchored_to_market": 2}
+    # The opposing case still counts (off != on for the tolerance).
+    opp = _sim_opposes_row()
+    recs = dr.build_records([opp], _ctx())
+    f3 = da.build_agreement(recs, [opp], {}, [])["forks"]["F3_suggested_sim_opposes"]
+    assert f3["count"] == 1 and f3["anchored_to_market"] == 0
+
+
 def test_unearned_sim_no_longer_overrules_the_board_but_the_fork_is_still_counted():
     # D3: with no earned weight the record follows the market and agrees with the board's
     # Suggested; the F3 fork (a Suggested side the sim opposes) is still counted as information.

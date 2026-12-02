@@ -38,6 +38,10 @@ from syndicate.features.shared.decision_record import (
 
 SAMPLES_PER_DESTINATION = 12
 SIZE_TOLERANCE = 0.10  # stakes within 10% agree
+# A model probability this close to the market fair is the market restated, not an opinion. Same value as
+# `engine_experts.ANCHOR_TOL` (kept local: nothing in the app may import the experts module,
+# `tests/test_engine_experts.py::test_nothing_in_the_app_reads_the_experts_yet`).
+ANCHOR_TOL = 1e-5
 
 
 def _verdict(rec: DecisionRecord, dest: str):
@@ -52,9 +56,20 @@ def _price(rec: DecisionRecord, book: str):
     return next((p for p in rec.prices if p.role == "venue" and p.book == book), None)
 
 
+def _sim_anchored(rec: DecisionRecord) -> bool:
+    """The model probability IS the market's (within the learner's ANCHOR_TOL): no opinion, so neither side.
+
+    Measured 2026-12-02: 71 of 117 suggested rows with a model view were ties, mostly NBA/NCAAB lines whose pregame
+    margin distribution is anchored on the market spread (`engine_experts.py`). A strict `<` split them by float
+    noise, so F3 read 5/9 where real opposition was 28 of 117 (`findings_2026-12-02_suggested_set_forks.md`)."""
+    p_model, p_market = rec.model.p_model, rec.market.p_market
+    return p_model is not None and p_market is not None and abs(p_model - p_market) < ANCHOR_TOL
+
+
 def _sim_opposes(rec: DecisionRecord) -> bool:
     p_model, p_market = rec.model.p_model, rec.market.p_market
-    return p_model is not None and p_market is not None and p_model < p_market
+    return (p_model is not None and p_market is not None and p_model < p_market
+            and not _sim_anchored(rec))
 
 
 def _label(rec: DecisionRecord) -> str:
@@ -111,6 +126,7 @@ def compare_board(records: Sequence[DecisionRecord], rows_by_key: Mapping[str, M
     quoted_at = Counter()
     sim_opposed_suggested = 0
     with_model_suggested = 0
+    sim_anchored_suggested = 0
     for rec in records:
         if rec.board_suggested is None:
             continue
@@ -121,6 +137,7 @@ def compare_board(records: Sequence[DecisionRecord], rows_by_key: Mapping[str, M
             if rec.model.p_model is not None:
                 with_model_suggested += 1
                 sim_opposed_suggested += int(_sim_opposes(rec))
+                sim_anchored_suggested += int(_sim_anchored(rec))
             for venue in LIVE_VENUES:
                 price = _price(rec, venue)
                 if price is not None and price.ev_net_pct_at_market is not None:
@@ -141,7 +158,8 @@ def compare_board(records: Sequence[DecisionRecord], rows_by_key: Mapping[str, M
             tally.disagree(rec, rec.key, "record_bets_board_no", causes or ["board_other"])
     forks = {
         "suggested_rows": suggested,
-        "F3_suggested_sim_opposes": {"count": sim_opposed_suggested, "of_suggested_with_model": with_model_suggested},
+        "F3_suggested_sim_opposes": {"count": sim_opposed_suggested, "of_suggested_with_model": with_model_suggested,
+                                     "anchored_to_market": sim_anchored_suggested},
         "F1_suggested_negative_at_venue_price": {
             v: {"count": negative_at[v], "of_suggested_quoted": quoted_at[v]} for v in LIVE_VENUES},
     }
@@ -387,7 +405,9 @@ def render_markdown(selected_date: str, summary: Mapping[str, Any]) -> str:
     forks = latest.get("forks") or {}
     f3 = forks.get("F3_suggested_sim_opposes") or {}
     lines.append(f"- records {latest.get('records')}, suggested rows {forks.get('suggested_rows')}")
-    lines.append(f"- F3 board suggests a side its sim opposes: {_pct(int(f3.get('count') or 0), int(f3.get('of_suggested_with_model') or 0))} of suggested rows with a model view")
+    lines.append(f"- F3 board suggests a side its sim opposes: {_pct(int(f3.get('count') or 0), int(f3.get('of_suggested_with_model') or 0))} of suggested rows with a model view"
+                 + (f"; {int(f3['anchored_to_market'])} more have a model probability equal to the market's (anchored, no opinion)"
+                    if f3.get("anchored_to_market") is not None else ""))
     for venue, f1 in (forks.get("F1_suggested_negative_at_venue_price") or {}).items():
         lines.append(f"- F1 suggested but negative net at {venue}'s own price: {_pct(int(f1.get('count') or 0), int(f1.get('of_suggested_quoted') or 0))} of suggested rows {venue} quotes")
     lines += ["", "| destination | agree | size agree | top causes (membership) | top size causes |", "|---|---|---|---|---|"]

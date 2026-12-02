@@ -67,11 +67,21 @@ def test_a_final_reason_voids_and_a_transient_one_leaves_the_prop_open():
     assert cs.prop_result_key(rows[1]) not in rec["void"]                                      # next run retries it
 
 
-def test_only_espn_settled_sports_take_the_box_pass():
+def test_only_box_settled_sports_take_the_box_pass():
+    rows = [_row("Some Player", "player_shots", "over", 0.5)]
+    rec = {"props": {}, "void": {}, "counts": {}}
+    settler = FakeSettler({"Some Player": ("win", None)})
+    assert rec_mod.settle_open_props(_sheet(rows, sport="soccer"), rec, settler, {}) == 0 and settler.seen == []
+
+
+def test_nhl_takes_the_box_pass():
+    """NHL joined 2026-12-02: the recorder held 53 of 82 NHL props on 11-30; the NHL settler grades the rest."""
+    assert "nhl" in rec_mod.BOX_SETTLED_SPORTS
     rows = [_row("Some Skater", "player_points", "over", 0.5)]
     rec = {"props": {}, "void": {}, "counts": {}}
     settler = FakeSettler({"Some Skater": ("win", None)})
-    assert rec_mod.settle_open_props(_sheet(rows, sport="nhl"), rec, settler, {}) == 0 and settler.seen == []
+    assert rec_mod.settle_open_props(_sheet(rows, sport="nhl"), rec, settler, {}) == 1
+    assert rec["props"][cs.prop_result_key(rows[0])]["by"] == "box" and rec["counts"]["props_from_box"] == 1
 
 
 def test_main_runs_the_box_pass_with_the_production_settler_under_the_value_tap():

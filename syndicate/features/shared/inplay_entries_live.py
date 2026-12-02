@@ -268,6 +268,12 @@ class LiveEntryPlacer:
     def __call__(self, entry: Mapping[str, Any]) -> dict[str, Any]:
         if not self.enabled_fn():
             return {"placed": False, "reason": "live_entries_off"}
+        # College rules C3 / C4r (todo #830): paper unless SYNDICATE_INPLAY_COLLEGE_RULES is exactly live/on, so
+        # turning the in-game entries on can never put college money down by itself. Re-read on every entry.
+        from syndicate.features.shared import execution_college_live_rules as college
+
+        if college.is_college(entry.get("sport")) and college.college_mode() != "live":
+            return {"placed": False, "reason": "college_rules_not_live", "mode": college.college_mode()}
         day = self.today_fn()
         ticker, leg, ask = str(entry["ticker"]), str(entry["leg"]), float(entry["ask"])
         pk = f"{POSITION_PREFIX}{ticker}:{leg}"
