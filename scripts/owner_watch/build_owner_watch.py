@@ -596,7 +596,9 @@ def edge_accuracy_table(sport: str, data: dict[str, Any] | None, src: str | None
     rep = data.get("report") or {}
     meta = data.get("meta") or {}
     rows = []
-    for group in ("sport_market", "sport_market_phase"):
+    # rail_shown (added 12-02 by the tracker): "<sport> | market | segment | shown|not_shown" -- flags the rail
+    # page actually showed vs priced but not shown.
+    for group in ("sport_market", "rail_shown", "sport_market_phase"):
         for key, c in sorted((rep.get(group) or {}).items()):
             if not key.startswith(sport + " |"):
                 continue
@@ -615,7 +617,7 @@ def edge_accuracy_table(sport: str, data: dict[str, Any] | None, src: str | None
     return (f"<h4>{E(SPORT_LABEL.get(sport, sport))} MODEL &ne; LINE edge accuracy <span class='mute'>"
             f"{E(str(meta.get('start')))} to {E(str(meta.get('end')))}, flags graded against finals "
             f"&middot; {E(os.path.basename(src or ''))}</span></h4><div class='scroll'><table class='narrow'><thead><tr>"
-            "<th>market | segment [| phase]</th><th>flags</th><th>games</th><th>hit minus fair, pp [95% CI]</th>"
+            "<th>market | segment [| shown on rail or phase]</th><th>flags</th><th>games</th><th>hit minus fair, pp [95% CI]</th>"
             f"<th>hit minus model, pp</th><th>verdict</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
             "<p class='note'>A cell is a lead, not a proven edge: many cells are read at once. Green means the "
             "whole interval is above the fair price.</p>")
