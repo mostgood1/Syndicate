@@ -65595,3 +65595,12 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - Verdict: Pb0-Pb4, Pb6 and Pb7 all HOLD; nothing is falsified. Lane CLOSED on this reading, todo #842 archived. No revert owed.
 - Scripts: `C:\tmp\la2_f905\r1201_reading.sh` (env + reader + Pb7), `r1201_tb2.sh` (tracebacks), `quota_projection.py`.
 - verify: the reader's `full` and `week_1125_1130` lines (day2 `reasons` only disabled/day1_launched_this_tick, `refresh_launch_refused_lines` {}, day1 `refused` 0, `launches_per_idle_hour` 1.077), kit_role_env.py on refresh-worker pid 45288, `projected_30d_credits` 4,878,214, and the empty 12-03 NCAAB book_quotes find.
+
+## 2026-12-02 00:50:19Z (6:50 PM CST 12-01) -- DEPLOY (claimed web, ff + reload-web, no env change): the rail's spread OURS for an NFL display-only chip block, `7ca98e9e1` (lane `live-state-freshness-guard`) -- **MET (load); functional reading owed at the next NFL band game**
+- betting change: **no**. Page only: `liveRailSummary` fills the spread OURS from a `display_only` block's projected margin; no row gains a live probability, so no MODEL != LINE.
+- **User, verbatim:** "load it" (00:48:32Z), to "Done and tested. Reply load it for a web reload to put it live."; the fix itself: "do the follow up" (12-01 15:47Z).
+- **Ride-alongs** (`a4df9f09e..7ca98e9e1`): `e4d7a78d0` (#880, `SYNDICATE_COMBINED_READ_DECODE_MEMO` / `SYNDICATE_GROWTH_EPISODE_SKIP_MALLINFO`, absent = off; 0 env-file lines, 0 in web's built env, read 00:49Z) and `738f54e15` (a reports jsonl). No fleet hold tonight (the 11-30 hold ended 12-01 05Z).
+- **Locks:** web claim 00:49Z; preflight CLEAR (origin/main worktree, `--betting-change no`, 2 expectations, baseline 00:49:39Z).
+- **Event:** ff 00:50:17Z; reload-web 00:50:19Z, workers 733024 / 886984 -> 889094 / 889095, 2.0 s, healthz 200, 0 failures. Claim released.
+- **Measured** (read_web.sh): fleet_commit a4df9f09e -> **7ca98e9e1**; served `/intelligence` lines with the display-only spread tip 0 -> **1**.
+- verify, OWED: on the next NFL game held as `uninformative_probability`, the rail's spread OURS shows the chip's margin (e.g. "TB +3.3") with no MODEL != LINE.
