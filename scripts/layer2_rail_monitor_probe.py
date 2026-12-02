@@ -55,7 +55,42 @@ QUERY_BODY = {"question": "top edges today", "mode": "recommendation", "timing":
               # `ranked_all`, which the runner's `rehydrateAliases` (the page's own function) rebuilds. Without it the
               # probe measured a response no page asks for (61.9 MB vs 24.3 MB). `--no-row-refs` reads the old path.
               "row_refs": True}
-MIN_PP, FRESH_S, STALE_S = 3.0, 120.0, 300.0
+MIN_PP, FRESH_S = 3.0, 120.0
+# The page's LIVE_EDGE_MAX_AGE_NOW_SECONDS: 300 until 11-30, 180 since (lane live-state-freshness-guard, aa2b23e76).
+# The probe kept 300, so 30 of 12-01's 77 "missed" flags were rows aged 180-300 s that the page rightly did not flag.
+MAX_AGE_NOW_S = 180.0
+STALE_S = 300.0  # only the `age_now_gt_300` distribution count, kept so its day-to-day series stays comparable
+# The probe's own copy of the page's limits, compared each reading with the served page's (the runner reads them).
+PROBE_CONSTANTS = {"LIVE_EDGE_MIN_PP": MIN_PP, "LIVE_EDGE_FRESH_QUOTE_SECONDS": FRESH_S,
+                   "LIVE_EDGE_MAX_AGE_NOW_SECONDS": MAX_AGE_NOW_S}
+
+
+def row_verdict(gap, priced, age_now, held, shown):
+    """The probe's independent verdict on one live row against the page's: a set drawn from
+    "false" (shown, should not be), "missed" (should be shown, is not), "held" (would flag, but the rail's stale-state
+    hold suppresses it: by design, not missed) and "dark" (would flag, but its price is too old now).
+    A held row the page SHOWS is a false flag: the page must never flag one (intelligence.html liveRowFreshEdge)."""
+    out = set()
+    base = gap is not None and gap >= MIN_PP and priced is not None and float(priced) <= FRESH_S
+    fresh_now = age_now is not None and age_now <= MAX_AGE_NOW_S
+    qualifies = base and fresh_now and not held
+    if shown and not qualifies:
+        out.add("false")
+    if qualifies and not shown:
+        out.add("missed")
+    if base and fresh_now and held and not shown:
+        out.add("held")
+    if base and age_now is not None and age_now > MAX_AGE_NOW_S:
+        out.add("dark")
+    return out
+
+
+def constant_drift(page_constants):
+    """[(name, probe value, page value)] wherever the served page's flag limit differs from the probe's copy.
+    A limit the runner could not read is reported too (page value None): an unread limit is not a matching one."""
+    page_constants = page_constants or {}
+    return [(k, v, page_constants.get(k)) for k, v in PROBE_CONSTANTS.items()
+            if page_constants.get(k) is None or float(page_constants[k]) != float(v)]
 
 
 def utcnow() -> dt.datetime:
@@ -365,7 +400,7 @@ def main() -> int:
     board_built = board_built or parse_ts(q.get("state_last_updated"))
     reading["query"]["board_built_at"] = iso(board_built) if board_built else None
     reading["query"]["board_built_age_s"] = round((now - board_built).total_seconds(), 1) if board_built else None
-    flags, false_flags, missed, dark_rows, dark_markets = [], [], [], [], set()
+    flags, false_flags, missed, held_flags, dark_rows, dark_markets = [], [], [], [], [], set()
     priced_ages, ages_now, seen_ages, no_fair, markets_total, markets_no_ours = [], [], [], [], 0, 0
     per_sport = {}  # sport -> priced / seen / age-now lists + flag counts (college vs NFL/NBA controls, todo #810)
     # Game phase per chip, so a pre/post comparison can match phase (a break freezes the books' full-game prices).
@@ -395,7 +430,8 @@ def main() -> int:
             priced_ages.append(priced)
             seen_ages.append(r.get("seen_age_seconds"))
             ages_now.append(age_now)
-            ps = per_sport.setdefault(c["sport"], {"priced": [], "seen": [], "now": [], "flags": 0, "false": 0, "missed": 0})
+            ps = per_sport.setdefault(c["sport"], {"priced": [], "seen": [], "now": [], "flags": 0, "false": 0, "missed": 0,
+                                                   "held": 0})
             fam = "alt" if str(r.get("market") or "").endswith("_alt") else "main"
             pf = per_family.setdefault(f'{c["sport"]}:{fam}', {"rows": 0, "le120": 0, "flags": 0, "seen": []})
             pf["rows"] += 1
@@ -409,28 +445,36 @@ def main() -> int:
             ps["priced"].append(priced); ps["seen"].append(r.get("seen_age_seconds")); ps["now"].append(age_now)
             if r.get("fair") is None:
                 no_fair.append({"matchup": c["matchup"], "market": r["market"], "segment": r["segment"], "line": r["line"]})
-            qualifies = (gap is not None and gap >= MIN_PP and priced is not None and float(priced) <= FRESH_S
-                         and age_now is not None and age_now <= STALE_S)
             shown = r.get("fresh") is not None
+            held = r.get("live_stale_hold") or None
+            verdict = row_verdict(gap, priced, age_now, bool(held), shown)
             tag = {"matchup": c["matchup"], "market": r["market"], "segment": r["segment"], "side": r["side"],
                    "line": r["line"], "gap": None if gap is None else round(gap, 2), "priced": priced,
                    "age_now": None if age_now is None else round(age_now, 1)}
+            if held:
+                tag["hold"] = held
+                tag["state_age_s"] = r.get("live_state_age_s")
             if shown:
                 ps["flags"] += 1
-            if shown and not qualifies:
+            if "false" in verdict:
                 false_flags.append(tag)
                 ps["false"] += 1
-            if qualifies and not shown:
+            if "missed" in verdict:
                 missed.append(tag)
                 ps["missed"] += 1
-            if (gap is not None and gap >= MIN_PP and priced is not None and float(priced) <= FRESH_S
-                    and age_now is not None and age_now > STALE_S):
+            if "held" in verdict:
+                held_flags.append(tag)
+                ps["held"] += 1
+            if "dark" in verdict:
                 dark_rows.append(tag)
                 dark_markets.add((c["matchup"], r["market"], r["segment"]))
     reading["live"] = {
         "cards_on_rail": len(cards), "live_cards": len(live), "by_sport": by_sport,
         "live_cards_with_flag": sum(1 for c in live if c.get("hasFreshEdge")),
         "flags": len(flags), "false_flags": false_flags, "missed_flags": missed,
+        # Would flag but for the rail's stale-state hold (by design; counted apart from missed since 12-02).
+        "held_flags": held_flags,
+        "page_constants": rail.get("pageConstants"), "constant_drift": constant_drift(rail.get("pageConstants")),
         "dark_rows": len(dark_rows), "dark_markets": len(dark_markets), "dark_sample": dark_rows[:6],
         "live_markets": markets_total, "live_markets_no_ours": markets_no_ours,
         "live_rows": sum(len(c.get("rows") or []) for c in live), "live_rows_no_fair": len(no_fair),
@@ -445,7 +489,8 @@ def main() -> int:
         "by_sport": {sp: {"rows": len(v["priced"]),
                           "priced_le_120": sum(1 for a in v["priced"] if a is not None and float(a) <= FRESH_S),
                           "priced_age": dist(v["priced"]), "seen_age_at_pricing": dist(v["seen"]), "age_now": dist(v["now"]),
-                          "flagged_rows": v["flags"], "false_rows": v["false"], "missed_rows": v["missed"]}
+                          "flagged_rows": v["flags"], "false_rows": v["false"], "missed_rows": v["missed"],
+                          "held_rows": v["held"]}
                      for sp, v in sorted(per_sport.items())},
         "by_sport_phase": dict(sorted(per_phase.items())),
         "by_sport_family": {k: {"rows": v["rows"], "le120": v["le120"], "flags": v["flags"], "seen_age_at_pricing": dist(v["seen"])}
@@ -497,7 +542,9 @@ def summary(r):
                   "rows_live_state_stale": r["shortlist"]["rows_live_state_stale"], "query_snapshot_age_s": r["query"]["snapshot_age_s"], "query_today_age_s": r["query"].get("today_written_age_s"),"board_built_age_s": r["query"].get("board_built_age_s")},
         "rail": {"cards": lv["cards_on_rail"], "live_cards": lv["live_cards"], "by_sport": lv["by_sport"]},
         "flags": {"shown": lv["flags"], "cards_flagged": lv["live_cards_with_flag"], "false": len(lv["false_flags"]),
-                  "missed": len(lv["missed_flags"]), "dark_rows": lv["dark_rows"], "dark_markets": lv["dark_markets"]},
+                  "missed": len(lv["missed_flags"]), "held": len(lv.get("held_flags") or []),
+                  "constant_drift": lv.get("constant_drift") or [],
+                  "dark_rows": lv["dark_rows"], "dark_markets": lv["dark_markets"]},
         "live_rows": {"n": lv["live_rows"], "no_fair": lv["live_rows_no_fair"], "priced_age": lv["priced_age"],
                       "age_now": lv["age_now"], "seen_age_at_pricing": lv.get("seen_age_at_pricing"), "priced_le_120": lv["priced_le_120"], "age_now_gt_300": lv["age_now_gt_300"],
                       "markets": lv["live_markets"], "markets_no_ours": lv["live_markets_no_ours"]},
