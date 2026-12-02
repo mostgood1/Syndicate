@@ -3408,7 +3408,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - LOAN IN 2026-12-02 ~10:30 AM CST: engine.py bonus sections from basketball-owner (session 1965090f, "LEND ... engine.py bonus mechanism only"), conditions: default off and byte-identical for NBA/WNBA (bonus, NBA port and the parity suites green: 75 passed), the EXACT solver unchanged when the field is off, NCAAB/WNCAAB only through SYNDICATE_NCAAB_LIVE_MECHANISMS, off != on test, return line with the SHA on landing.
 
-### past-date-chips-later-dated — OPEN — opened 2026-12-02 — session 58f466f9-5a69-4f67-93ec-832dff3e5f85
+### past-date-chips-later-dated — CLOSED — opened 2026-12-02 — session 58f466f9-5a69-4f67-93ec-832dff3e5f85
 - Area: board
 - Goal: Past-date game-chips stop serving later-dated chips frozen in a non-terminal state (11-26/27 NFL: 10 of 16 week-12 games pregame though final): a later-dated chip whose own day is past keeps looking through newer artifacts until a terminal copy. Display only, not a betting change. User 'do it' 2026-12-02 9:39 AM CST (project thread), lead 42b3ed963; works inside past-date-chips-latency's claim on intelligence.py on the user's word.
 - Files: syndicate/blueprints/intelligence.py (LOAN from surface-consistency-oversight, _refresh_from_newer_artifacts ONLY, user "do it" 2026-12-02 9:39 AM CST), tests/test_game_chips_past_date_artifact.py (LOAN from past-date-chips-latency, two new tests ONLY, same user words)
@@ -3416,6 +3416,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: 11-26 NFL chips still pregame after the fix with the 11-30 artifact holding them final
 - Verification: GET /api/board/game-chips?date=2026-11-26&sports=nfl reads 16 of 16 final after reload-web
 - Blocked by: none
+- LOADED + MET 2026-12-02 17:41:36Z (11:41 AM CST): PR #140 merged 190ab973f (user "merge it"), exact fleet ff 5e865ad81..190ab973f + reload-web; 11-26 and 11-27 NFL chips read 16 of 16 final at 17:42:40Z (baseline 6 of 16). deploys.md 2026-12-02 17:41:36Z. Loans of intelligence.py and the test file returned. CLOSED. betting change no.
 
 ### nhl-any-line-pricing — OPEN — opened 2026-12-02 — session d2b08425-3c41-4693-8d5f-dbb3cea40925
 - Area: nhl
