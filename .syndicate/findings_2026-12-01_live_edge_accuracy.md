@@ -198,3 +198,39 @@ The training reads were selected from about 150 cells, so they are optimistic by
 3. Run `live_edge_context.py --flags F --context-out C`.
 4. Run `live_edge_prereg_1202.py --context C --json-out ...`.
 5. Record the verdicts here and in todo #882.
+
+## 2026-12-02: SELECTION, NOT CALIBRATION -- every priced row graded at the same state `[basketball-owner's caveat, 12-02: "grading only flagged rows mixes selection (winner's curse) with calibration"]`
+
+**Method.** Same window (11-17..12-01) and same first-sighting rule, but `--min-edge-pp 0`: every priced line is graded on the side the model leaned. That is 92,338 graded first sightings. Output: `C:\tmp\live_edge_accuracy\all_rows_1117_1201.{md,json}`.
+
+The table gives hit - model in pp, full game, by the size of the model's gap to the fair:
+
+| cell | 0-1 pp | 1-3 pp | 3-5 pp | 5-8 pp | 8-12 pp | 12 pp+ |
+|---|---|---|---|---|---|---|
+| NBA spread | -2.1 | -2.9 | -3.9 | -4.1 | -12.1 | -9.1 |
+| NBA total | -1.9 | -0.8 | -2.9 | -10.9 | -11.6 | -14.7 |
+| NCAAB spread | -0.2 | -0.4 | -2.9 | -5.9 | -7.7 | -12.2 |
+| NCAAB total | +1.2 | -0.4 | -1.6 | -4.3 | -5.8 | -7.5 |
+| WNCAAB spread | -4.8 | -1.0 | -3.3 | -5.4 | -8.9 | -11.3 |
+| WNCAAB total | +0.8 | +1.3 | +1.2 | -0.4 | -6.1 | -12.0 |
+
+**Reading.**
+- Where the model nearly agrees with the line, it is CALIBRATED: hit - model is within noise of 0 in every 0-3 pp cell except NBA spread 1-3 at -2.9 [-5.8, +0.0].
+- The shortfall grows steadily with the gap. So the over-confidence is SELECTION: the model's biggest disagreements are disproportionately its own errors.
+- It is not a uniform calibration offset. A flat shrink of every probability would be the wrong fix.
+- The fix is a shrink of the GAP toward the fair, growing with its size. That is #847's per-cell k (O1), and it agrees with basketball-owner's 12-02 reading: the live width is about right, and the over-confidence sits in the mean's distance from the line.
+
+**Hit - fair stays positive at large gaps in college,** so the direction is right and the size is overstated:
+- NCAAB spread 12 pp+: +4.4 [+1.7, +7.1]
+- NCAAB total 12 pp+: +7.1 [+0.4, +14.2]
+- WNCAAB spread 12 pp+: +7.0 [+1.5, +12.3]
+
+The implied gap multiplier k = (hit - fair) / (model - fair):
+- NCAAB spread 12 pp+: about 0.27
+- NCAAB total 12 pp+: about 0.5
+- NCAAB total 3-5 pp: about 0.6
+- NBA: about 0 in every cell, which means no measured edge.
+
+These are rough, so FIT them with #847's fitter rather than read them off.
+
+**NBA:** there is no edge at any gap size over 106 games, and the shortfall grows with the gap. The NBA live re-sim's disagreements with the line should be shrunk almost entirely to the market until something changes.

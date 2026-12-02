@@ -74,7 +74,13 @@ DEFAULT_MAX_QUOTE_AGE = 120.0
 MIN_LEDGER_VERSION = 7
 
 # Edge-size buckets, in points of probability over the fair.
+# The two buckets under 3 pp exist for the ALL-PRICED-ROWS read (`--min-edge-pp 0`): grading only flagged rows
+# mixes selection (the winner's curse of picking the biggest gaps) with calibration; the same grade over
+# every priced row separates them -- hit - model flat across buckets is calibration, falling with the
+# gap is selection (basketball-owner, 12-02).
 EDGE_BUCKETS: tuple[tuple[str, float, float], ...] = (
+    ("0-1pp", 0.0, 1.0),
+    ("1-3pp", 1.0, 3.0),
     ("3-5pp", 3.0, 5.0),
     ("5-8pp", 5.0, 8.0),
     ("8-12pp", 8.0, 12.0),
@@ -180,7 +186,7 @@ def flag_from_row(row: Mapping[str, Any], *, min_edge_pp: float, max_quote_age: 
     edge = _f(row.get("edge_pp"))
     if edge is None:
         return None, R_NO_EDGE
-    if abs(edge) < min_edge_pp:
+    if abs(edge) < min_edge_pp or edge == 0:  # a zero gap has no side
         return None, R_UNDER_MIN
     age = _f(row.get("quote_age_seconds"))
     if age is None:
