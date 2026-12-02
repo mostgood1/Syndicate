@@ -230,3 +230,5 @@ lane edited none of them. The item is `#743`.
   Later rebuilds are not scored.
 - **Freeze:** dates <= 10-26 and the 13:09Z graded file. 141 NHL / 17 NFL / 2 NBA tickets were still pending, mostly
   for good (see Mechanism).
+
+- **FORWARD READ (prereg section 8) `[read 2026-12-02 1:16 PM CST]`:** NOT SHOWN in every gated cell, `gap_is_real` FALSE (FREEZE 11-15; pooled +1.4 [-1.3, +4.1] on 3,014 / 284). NBA +7.5 and NFL +6.2 lean over without passing Holm. `.syndicate/findings_2026-11-24_sgp_pjoint_forward_read.md`.
