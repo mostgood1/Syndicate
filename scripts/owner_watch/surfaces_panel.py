@@ -3,7 +3,8 @@
 READ-ONLY. Loaded by build_owner_watch.py's per-area block (`render(ctx, out_dir, ct_str) -> str`, the convention of the
 other *_panel.py files beside it); it returns an HTML fragment that is
 placed inside the area's section. It must never raise into the builder (the hook catches it too) and must stay fast:
-two local HTTP GETs at 15 s each at most, plus small local JSON reads. Betting change: no.
+small local JSON reads only; the page probes run in a detached child every 10 min and the build reads
+their cache (it took ~9 s of an ~11 s owner build when it probed inline). Betting change: no.
 
 What the surfaces owner needs on one screen:
   1. Do the surfaces agree? The daily cross-surface consistency check (scheduled task `surface-consistency-daily`,
@@ -104,23 +105,80 @@ def _consistency(now: dt.datetime) -> str:
             f"</tr></thead><tbody>{''.join(rows)}</tbody></table>")
 
 
-def _probe() -> str:
-    cells = []
+PROBE_CACHE = Path(__file__).resolve().parent / "cache" / "surfaces_probe.json"
+PROBE_EVERY_S = 10 * 60        # re-probe at most this often; the build never waits on a probe
+
+
+def _probe_pages() -> list[dict[str, Any]]:
+    out = []
     for path in PAGES:
         t = time.time()
+        row: dict[str, Any] = {"path": path}
         try:
             req = urllib.request.Request(APP + path, headers={"Accept-Encoding": "gzip"})  # what a browser fetches
             with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT_S) as r:
-                code = r.status
-                size = len(r.read())
-            el = time.time() - t
-            big = size > PAGE_BIG_BYTES
-            cls = "good" if code == 200 and el < SLOW_PAGE_S and not big else "warn"
-            txt = f"{code} in {el:.1f}s, {size / 1e6:.1f} MB on the wire{' (heavy)' if big else ''}"
+                row["code"] = r.status
+                row["bytes"] = len(r.read())
         except Exception as exc:  # noqa: BLE001 - a probe failure is the reading
-            cls, txt = "bad", f"{type(exc).__name__} after {time.time() - t:.1f}s"
+            row["error"] = type(exc).__name__
+        row["seconds"] = round(time.time() - t, 2)
+        out.append(row)
+    return out
+
+
+def _write_probe_cache() -> None:
+    PROBE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    doc = {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "pages": _probe_pages()}
+    tmp = PROBE_CACHE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc), encoding="utf-8")
+    os.replace(tmp, PROBE_CACHE)
+
+
+def _spawn_probe_if_due() -> None:
+    """Start a detached child that refreshes the cache; the build returns at once (cost ~0 s)."""
+    lock = PROBE_CACHE.with_suffix(".lock")
+    try:
+        age = time.time() - PROBE_CACHE.stat().st_mtime
+    except OSError:
+        age = None
+    if age is not None and age < PROBE_EVERY_S:
+        return
+    try:
+        if time.time() - lock.stat().st_mtime < 2 * PROBE_TIMEOUT_S * len(PAGES):
+            return                                   # a probe child is already running
+    except OSError:
+        pass
+    import subprocess  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+    PROBE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text(str(os.getpid()), encoding="utf-8")
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)         | getattr(subprocess, "IDLE_PRIORITY_CLASS", 0)
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--probe"], creationflags=flags,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+
+
+def _probe() -> str:
+    try:
+        _spawn_probe_if_due()
+    except Exception:  # noqa: BLE001 - a failed spawn only leaves the cache older
+        pass
+    try:
+        doc = json.loads(PROBE_CACHE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ("<h4>Pages people open</h4><p class='mute small'>first probe running; it shows at the next build</p>")
+    cells = []
+    for row in doc.get("pages") or []:
+        path, el = row.get("path", "?"), float(row.get("seconds") or 0)
+        if "error" in row:
+            cls, txt = "bad", f"{row['error']} after {el:.1f}s"
+        else:
+            size = int(row.get("bytes") or 0)
+            big = size > PAGE_BIG_BYTES
+            cls = "good" if row.get("code") == 200 and el < SLOW_PAGE_S and not big else "warn"
+            txt = f"{row.get('code')} in {el:.1f}s, {size / 1e6:.1f} MB on the wire{' (heavy)' if big else ''}"
         cells.append(f"<li><a href='{APP}{E(path)}'>{E(path)}</a> <span class='{cls}'>{E(txt)}</span></li>")
-    return ("<h4>Pages people open <span class='mute'>fleet web, probed at each build; slow &gt; "
+    return ("<h4>Pages people open <span class='mute'>fleet web, gzip, probed "
+            f"{E(_ct(_iso(doc.get('at'))))} (every {PROBE_EVERY_S // 60} min, off the build); slow &gt; "
             f"{SLOW_PAGE_S:.0f}s</span></h4><ul class='feeds'>{''.join(cells)}</ul>")
 
 
@@ -158,4 +216,14 @@ def render(ctx: dict[str, Any], out_dir: Any = None, ct_str: Any = None) -> str:
 
 
 if __name__ == "__main__":
-    print(panel({}))
+    import sys as _sys
+    if "--probe" in _sys.argv:
+        try:
+            _write_probe_cache()
+        finally:
+            try:
+                PROBE_CACHE.with_suffix(".lock").unlink()
+            except OSError:
+                pass
+    else:
+        print(panel({}))

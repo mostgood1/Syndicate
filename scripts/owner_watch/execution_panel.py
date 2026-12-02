@@ -15,7 +15,7 @@ Portfolio Watch (hub tab #portfolio) is the full page. This panel is the owner's
      queued for the next betting-change window, each marked DONE once its line is on the lane (lanes.md).
 Plus a 24 h strip: readings taken, readings with an anomaly, and the worst value of each money-path count.
 
-Hooked from build_owner_watch.render(): `if area == "execution": body.append(execution_panel.render(...))`.
+Auto-imported by build_owner_watch.py (the panel-module contract, scripts/owner_watch/README.md); no builder hook.
 """
 from __future__ import annotations
 
@@ -27,6 +27,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+NEEDS = ("Money path now (armed, kill switch, unknown submits, unreconciled, rejects, late settlements), today's "
+         "funnel and venues, ROI / CLV / the scale-up gate, and what the owner owes by date. Full page: Portfolio Watch.")
 READINGS = r"C:\SyndicateProd\portfolio_watch\readings\readings.jsonl"
 READING_STALE_MIN = 75          # the probe runs at :04 and :34; two missed runs is an alarm
 TAIL_BYTES = 3_000_000          # ~48+ readings; each record is ~30-60 KB

@@ -228,6 +228,17 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str: Any) -> str:
         st = "ok" if lag is not None and lag <= stale else "stale"
         hb.append(f"<tr><td>{_dot(st)}{E(label)}</td><td class='mute'>{E(role)}</td><td>{_age_min(last, now)}</td>"
                   f"<td class='mute'>{stale} min</td></tr>")
+    # the dashboard hub's own rebuild (a Windows task; it stalled 12-02 9:58 AM on a 2-minute task limit)
+    try:
+        last_line = _tail(r"C:\SyndicateProd\dashboards\build_hub.log", 4000)[-1]
+        hub_ts = dt.datetime.fromisoformat(last_line.split()[0]).timestamp()  # naive local time, as the log writes it
+        hub_ok = " ok " in f" {last_line} "
+    except (IndexError, ValueError):
+        hub_ts, hub_ok = None, False
+    hub_lag = None if hub_ts is None else (now - hub_ts) / 60
+    hub_state = "ok" if hub_ok and hub_lag is not None and hub_lag <= 12 else "stale"
+    hb.append(f"<tr><td>{_dot(hub_state)}dashboard hub rebuild{'' if hub_ok else ' (last run not ok)'}</td>"
+              f"<td class='mute'>Windows task</td><td>{_age_min(hub_ts, now)}</td><td class='mute'>12 min</td></tr>")
     parts.append("<h4>Loop heartbeats <span class='mute'>newest marker line in the log tail (~30-60 min); "
                  "game-driven loops go quiet with no games on</span></h4><table class='narrow'><thead><tr><th>loop</th>"
                  "<th>role</th><th>last</th><th>stale after</th></tr></thead><tbody>" + "".join(hb) + "</tbody></table>")
