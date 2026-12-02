@@ -20,10 +20,24 @@ P_CLOSE = 0.55   # every bet's closing fair in the fixture ledger
 
 
 def _stored_sections(sheet):
-    """What the builder stores on a sheet: its row sections under its rules, and the game-line value section."""
-    secs = cs.sections(sheet["rows"], rules=cs.sheet_rules(sheet))
-    secs["lines_value"] = cs.game_line_sections(sheet.get("game_lines") or [])["value"]
-    return dict(sheet, sections=secs)
+    """What the builder stores on a sheet: its row sections under its rules -- and NO `lines_value`, which no stored
+    sheet carries (fleet 11-13..11-30). This helper used to add it, and so hid that the ledger never graded a game line."""
+    return dict(sheet, sections=cs.sections(sheet["rows"], rules=cs.sheet_rules(sheet)))
+
+
+def test_the_ledger_grades_game_line_value_on_a_sheet_that_stores_no_lines_value():
+    sheet, rec, _posted = _mixed_day(rules=5)
+    sheet = _stored_sections(sheet)
+    assert "lines_value" not in sheet["sections"]
+    value = cs.game_line_sections(sheet["game_lines"])["value"]
+    want = {f"line:{cs.line_result_key(sheet['game_lines'][i])}" for i in value
+            if (rec.get("lines") or {}).get(cs.line_result_key(sheet["game_lines"][i]), {}).get("y") is not None}
+    assert want                                                         # the fixture features a graded game line
+    got = {r["card_id"] for r in pcr.sheet_postmortem(sheet, rec) if r["sections"] == ["lines_value"]}
+    assert got == want
+    # a sheet that does store the section is read as stored (off != on: an empty stored section writes no line)
+    stored_empty = dict(sheet, sections=dict(sheet["sections"], lines_value=[]))
+    assert not [r for r in pcr.sheet_postmortem(stored_empty, rec) if r["sections"] == ["lines_value"]]
 
 
 def _ledger(sheet, rec):

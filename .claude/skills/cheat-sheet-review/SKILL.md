@@ -36,8 +36,10 @@ shown, the fair's move, **EV at the close** and hits vs the close, with 95% inte
 means the EV-at-close interval excludes 0. The pre-registered decision cells are each section pooled over all sports
 since 11-13: a section still featured that trails the close beyond noise is proposed for a trend display; one that
 beats it is kept and watched, never sized up. "Hits vs the close" is the instrument check: near 0 when the close is
-calibrated for a section's bets. Known gap: "Game lines: value" bets carry no close (the ledger never writes game-line
-records, because sheets store no `lines_value` section).
+calibrated for a section's bets. A section the rules in force no longer feature is marked "(retired MM-DD)" in the
+pooled table and listed after the decision cells: a reading, never a proposal. "Game lines: value" carries a close from
+the first reconcile on code with the 2026-12-01 ledger fix (stored sheets carry no `lines_value`; the ledger now derives
+it as the record does). A day reconciled before that has no game-line records unless it is re-run.
 
 ## What it checks
 

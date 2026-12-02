@@ -394,7 +394,13 @@ def sheet_postmortem(sheet: Mapping[str, Any], reconciled: Mapping[str, Any] | N
                 "close": (closes or {}).get(str(pick.get("pick_id"))) or {}}
         add(pick, card, label=pick.get("label") or cs.pick_label(pick), entry=entry, sections=["picks"])
     lines = sheet.get("game_lines") or []
-    for i in (sheet.get("sections") or {}).get("lines_value") or []:
+    # A stored sheet carries its row sections but never `lines_value` (measured on the fleet, 11-13..11-30: 61 graded
+    # game-line value bets, 0 ledger records), so derive the section the way the record does (`cheat_sheet_record`:
+    # `game_line_sections(lines)["value"]`) when the sheet does not carry it (todo 862, user 2026-12-01 "Yes, take it").
+    line_value = (sheet.get("sections") or {}).get("lines_value")
+    if line_value is None:
+        line_value = cs.game_line_sections(lines)["value"] if lines else []
+    for i in line_value:
         if int(i) >= len(lines):
             continue
         line = dict(lines[int(i)], kind="game")
