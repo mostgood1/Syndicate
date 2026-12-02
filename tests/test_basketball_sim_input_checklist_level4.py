@@ -31,16 +31,15 @@ def test_quarter_model_reads_off_rating_and_the_builder_passes_it():
     assert consumed["off_rating"] == ["_simulate_quarters_local"]
 
 
-def test_form_terms_are_consumed_and_never_passed_today():
-    """Pinned on purpose (a lead from todo #821): form_7/form_30 move the quarter means (_adjustments_local) and the
-    quarter sigma (the stress term in _simulate_quarters_local), and the pregame builder passes neither, so both are
-    always None. Wiring them is a behaviour change: update this pin when that is decided."""
+def test_no_team_context_field_is_consumed_and_never_passed():
+    """form_7/form_30 were read by the quarter means and the quarter sigma and passed by no builder (always None, so
+    every term was 0). Removed 2026-12-02 (lane basketball-owner; the 11-28 sim-form-regression lane falsified the
+    form premise, so feeding them was not wanted). This pins that no consumed TeamContextLocal field is unfed."""
     data, alarms = chk.team_context_structural_alarms(BRIDGE_SOURCE)
-    assert data["consumed_not_populated"] == ["form_30", "form_7"]
+    assert data["consumed_not_populated"] == []
     assert data["populated_not_consumed"] == ["rest_days"]
-    assert sorted(data["consumed"]["form_7"]) == ["_adjustments_local", "_simulate_quarters_local"]
-    assert [a.split(" is read")[0] for a in alarms] == [
-        "STRUCTURALLY UNFED: TeamContextLocal.form_30", "STRUCTURALLY UNFED: TeamContextLocal.form_7"]
+    assert "form_7" not in data["consumed"] and "form_30" not in data["consumed"]
+    assert alarms == []
 
 
 def test_positive_control_a_builder_that_drops_off_rating_alarms():
