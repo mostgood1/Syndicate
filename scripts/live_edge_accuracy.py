@@ -308,6 +308,22 @@ class EspnFinals:
         # ((home, away), None) | (None, reason), ledger-oriented; full = the 90-minute score; h1 / h2).
         self.soccer = soccer_finals
 
+    def phase_for(self, flag: Mapping[str, Any]) -> dict[str, Any]:
+        """Soccer only: the ledger carries no clock, so the soccer owner's finals supply one
+        (`SoccerFinals.progress(flag)` -> (progress_fraction, period, minute) at `recorded_at`, from ESPN key-event
+        wall clocks). Returns the fields to overwrite on the graded flag, or {} (phase stays as the ledger had it)."""
+        if flag.get("sport") != "soccer" or flag.get("progress") is not None or self.soccer is None \
+                or not hasattr(self.soccer, "progress"):
+            return {}
+        try:
+            progress, period, minute = self.soccer.progress(flag)
+        except Exception:
+            return {}
+        if progress is None:
+            return {}
+        return {"progress": round(float(progress), 4), "phase": _phase_of(float(progress)),
+                "state_period": period, "match_minute": minute, "progress_source": "soccer_finals_key_events"}
+
     def score(self, flag: Mapping[str, Any]) -> tuple[tuple[float, float] | None, str | None]:
         sport = flag["sport"]
         if sport == "soccer" and self.soccer is not None:
@@ -338,6 +354,10 @@ class EspnFinals:
         return (float(pair[0]), float(pair[1])), None
 
 
+def _phase_of(progress: float) -> str:
+    return "early" if progress < 0.35 else "mid" if progress < 0.70 else "late" if progress < 0.90 else "closing"
+
+
 def prereg_blind(flag: Mapping[str, Any]) -> bool:
     cell = PREREG_780_BLIND
     return (flag["sport"] == cell["sport"] and flag["market"] == cell["market"]
@@ -360,8 +380,9 @@ def grade_flags(flags: list[dict[str, Any]], finals: Any, refusals: dict[str, in
             refusals[f"ungraded:{R_PUSH}"] = refusals.get(f"ungraded:{R_PUSH}", 0) + 1
             continue
         event = getattr(finals, "last_event", None) or {}
+        extra = finals.phase_for(flag) if hasattr(finals, "phase_for") else {}
         graded.append({
-            **flag, "final_home": pair[0], "final_away": pair[1], "hit": hit,
+            **flag, **extra, "final_home": pair[0], "final_away": pair[1], "hit": hit,
             "espn_event_id": str(event.get("event_id") or "") or None,
             "espn_home_abbr": _abbr(event.get("home")),
             "espn_away_abbr": _abbr(event.get("away")),

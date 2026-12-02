@@ -173,3 +173,21 @@ def test_soccer_routes_to_the_soccer_owners_finals():
     assert finals.score(_flag(sport="soccer")) == ((2.0, 1.0), None)
     assert finals.score(_flag(sport="soccer", segment="h1")) == (None, "no_h1")
     assert lea.EspnFinals(fetch_json=lambda url: None).score(_flag(sport="soccer")) == (None, lea.R_NO_FINALS_SOURCE)
+
+
+def test_soccer_phase_comes_from_the_soccer_finals_clock():
+    class _Soccer:
+        def score(self, flag):
+            return (2, 1), None
+
+        def progress(self, flag):
+            return 0.92, 2, 83.0
+
+    finals = lea.EspnFinals(fetch_json=lambda url: None, soccer_finals=_Soccer())
+    flag = _flag(sport="soccer", state_period=None, state_clock_seconds=None)
+    assert flag["phase"] == "unknown"
+    graded = lea.grade_flags([flag], finals, {})
+    assert graded[0]["phase"] == "closing" and graded[0]["progress"] == 0.92
+    assert graded[0]["progress_source"] == "soccer_finals_key_events"
+    nba = lea.grade_flags([_flag()], finals, {})  # nba: untouched (its finals path is ESPN; stubbed out here)
+    assert nba == [] or nba[0]["phase"] == "mid"

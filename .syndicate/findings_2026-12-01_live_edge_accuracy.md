@@ -325,3 +325,11 @@ The strongest bucket is flags going with a hot scoring pace, +14.2 [+8.7, +19.3]
 - **Weaker on the freshest quotes** (<= 30 s): spread +4.2 [-0.3, +8.8], total +2.6 [-1.4, +6.8]. Part of the soccer edge is stale prices.
 - **Phase reads `unknown`:** soccer ledger rows carry no period / clock and no `progress_fraction`, which is an instrument gap.
 - **The daily task** now refreshes the soccer finals and grades soccer. It also writes the football context (`live_edge_context_football_latest.*`).
+- **Soccer phase, 2026-12-02 (from the soccer owner's key-event clock, `SoccerFinals.progress`, PR #145 389dd3f74):** 3,847 of 3,851 graded flags now carry a phase. The soccer edge is a LATE-match edge:
+
+| market | late (70-90% played) | early | mid |
+|---|---|---|---|
+| spread | **+11.4 [+5.3, +17.4]**, 128 games | +3.3 [-0.8, +7.3] | +2.4 [-1.7, +6.4] |
+| total | +7.4 [+0.1, +14.3], 111 games | +4.3 [-0.2, +8.7] | +4.0 [-0.6, +8.7] |
+
+  Closing (the last 10%) is thin. ML has no edge in any phase.
