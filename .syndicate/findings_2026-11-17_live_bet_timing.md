@@ -495,3 +495,106 @@ Every cell, hit - fair or y - p in pp on FRESH quotes, 90% game-clustered CI. Di
 | 15:56:43Z | 9:56 AM | the pregame NHL generation split (`cdab875d5`, #838) | BC-049 | pregame NHL |
 
 Later loads on the 11-18 slate, at 04:46Z and 04:58Z on 11-19, came near or after the last games. They are not listed; the 12-02 run's load list will cover them.
+
+## Forward test RESULTS (the registered verdict; slates 2026-11-18..2026-12-01)
+
+Run 2026-12-02 10:06-10:20 AM CST by scheduled task `live-bet-timing-forward-830` (lane `live-bet-timing-forward`). READ-ONLY:
+nothing was loaded, restarted or changed on the fleet. No cell, rule, date or the 30-game minimum was changed after any
+outcome was read.
+
+- **Run:** the registered blobs, `live_bet_timing_study.py` `25543aebf51e` and `score_live_bet_timing_forward.py` `d58692e395c2`
+  (checked with `git ls-tree` on the worktree at `697f70e90`, identical on origin/main). Fleet python3, nice 19, the six
+  sports in parallel, `--from 2026-11-18 --to 2026-12-01`, reading `~/syndicate-prod/data/<sport>_source/data/live_gameline_ledger/`.
+  Every run rc 0. Outputs, logs and scorer prints: `C:\tmp\livetiming_fwd\` (`score.txt`; the splits in `split*/score.txt`; not in git).
+- **Ledger slates present in the window** (named, never back-filled; most gaps look like no-game nights, which was not checked):
+  - NCAAB, WNCAAB: all 14.
+  - NBA: 13; missing 11-26.
+  - NHL: 12; missing 11-20, 11-26.
+  - NCAAF: 8 (11-18..11-21, 11-24, 11-26..11-28); missing 11-22, 11-23, 11-25, 11-29, 11-30, 12-01.
+  - NFL: 8 (11-19, 11-22, 11-23, 11-25, 11-26, 11-27, 11-29, 11-30); missing 11-18, 11-20, 11-21, 11-24, 11-28, 12-01.
+- **Games graded (pooled):** NCAAB 500, NCAAF 126, WNCAAB 115, NBA 94, NHL 91, NFL 27.
+  - Fresh (<= 60 s) records: NCAAB 68,526; NBA 125,674; NCAAF 31,298; WNCAAB 5,933; NHL 1,402; NFL 677.
+  - Unmatched to ESPN: NCAAB 20,813 of 133,955 records; NBA 20,349 of 296,977; WNCAAB 1,609 of 10,469; NCAAF 1,621 of 47,003; NHL 311 of 2,645; NFL 0 of 799.
+
+### Every cell, pooled (hit - fair or y - p, pp, FRESH quotes, 90% game-clustered CI)
+
+| cand | cell | forward mean [90% CI] | games | cell status | discovery (fresh) |
+|---|---|---|---|---|---|
+| C1 | NCAAB totals flags, 90-100% | +16.7 [+13.8, +19.5] | 425 | MEETS (0-25% +8.0) | +13.8 +- 3.7 (251 g) |
+| C1 | NCAAB spreads flags, 75-90% | +2.7 [+0.1, +5.3] | 444 | MEETS (0-25% +2.0) | +4.5 |
+| C1 | NCAAF spreads flags, 75-90% | +10.1 [+5.9, +14.3] | 109 | MEETS (0-25% -0.6) | +7.0 |
+| C1 | NCAAF spreads flags, 90-100% | +9.2 [+5.2, +13.1] | 100 | MEETS (0-25% -0.6) | +8.1 |
+| C1 | NCAAF totals flags, 75-90% | +5.2 [+0.3, +10.2] | 109 | OPEN (CI > 0, not above its 0-25% cell) | +6.1 to +6.4 (75-100) |
+| C2 | NCAAB under flags | +11.6 [+8.9, +14.2] | 476 | MEETS | +8.3 (429 g) |
+| C2 | NCAAF under flags | +12.7 [+7.3, +18.1] | 123 | MEETS | +10.7 (255 g) |
+| C2 | WNCAAB under flags | +19.8 [+9.8, +29.8] | 38 | MEETS | +7.3 (104 g) |
+| C2 | NCAAB over flags (no edge) | **+24.5 [+20.2, +28.7]** | 139 | **FAILS** | +0.9 |
+| C2 | NCAAF over flags (no edge) | **+15.2 [+10.0, +20.4]** | 125 | **FAILS** | +3.0 |
+| C2x | NCAAB totals ahead of pace, market y - p | +4.5 [-2.3, +11.3] | 106 | OPEN | +5.2 (93 g, CI incl. 0) |
+| C3 | NCAAB totals flags WITH the heat | +17.8 [+14.6, +20.9] | 354 | MEETS (against +10.6) | +11.3 (289 g) vs -0.5 |
+| C3 | NCAAB spreads flags WITH the run | +6.2 [+2.9, +9.5] | 394 | MEETS (against +2.5) | +7.2 (172 g) vs -4.3 |
+| C4 | NHL live ML, home y - p | -4.7 [-11.5, +2.0] | 91 | OPEN | -11.2 (42 g) |
+| C4 | NFL live ML, home y - p | +4.4 [-7.7, +16.4] | 27 | INSUFFICIENT | -8.7 (57 g) |
+| C4r | WNCAAB live ML, home y - p | +11.4 [+6.4, +16.4] | 71 | MEETS | +10.3 (56 g) |
+| C5 | NCAAB model ML flags, 0-25% | +2.2 [-1.3, +5.7] | 353 | OPEN | -11.3 (102 g) |
+| C6 | NBA totals flags (no edge) | -2.5 [-7.8, +2.9] | 94 | MEETS | CI contains 0 |
+| C6 | NBA spreads flags (no edge) | -0.5 [-5.3, +4.3] | 94 | MEETS | CI contains 0 |
+
+### Verdicts (pooled scorer, then the split rule)
+
+| cand | verdict | key number | discovery |
+|---|---|---|---|
+| C1 college flags earn late | **NOT CONFIRMED** | 4 of 5 cells MEET (NCAAB late totals +16.7, 425 g); NCAAF totals 75-90% +5.2 is not above its own 0-25% cell | +13.8 (251 g) |
+| C2 unders yes, overs no | **FAILS** | unders all MEET (+11.6 / +12.7 / +19.8), but over flags BEAT their price too: NCAAB +24.5 (139 g), NCAAF +15.2 (125 g) | overs +0.9 / +3.0 |
+| C2x NCAAB ahead of pace, over under-priced | **NOT CONFIRMED** | +4.5 [-2.3, +11.3], 106 g | +5.2 (CI incl. 0) |
+| C3 ride the run (NCAAB) | **HOLDS** | totals with the heat +17.8 (354 g) vs against +10.6; spreads with the run +6.2 (394 g) vs against +2.5 | +11.3 vs -0.5; +7.2 vs -4.3 |
+| C4 pro live ML over-prices home | **INSUFFICIENT** | NFL 27 g; NHL -4.7 [-11.5, +2.0] OPEN (91 g) | NHL -11.2, NFL -8.7 |
+| C4r WNCAAB live ML under-prices home | **HOLDS** | +11.4 [+6.4, +16.4], 71 g | +10.3 (56 g) |
+| C5 NCAAB early model ML flags lose | **NOT CONFIRMED** | +2.2 [-1.3, +5.7], 353 g: the discovery sign did not repeat (interim 11-18 was +8.6) | -11.3 (102 g) |
+| C6 NBA has no fresh-quote edge | **HOLDS (pooled, literal split rule); the pre-11-24 totals side FAILS its cell** | totals -2.5, spreads -0.5 (94 g), both CIs hold 0 | CI contains 0 |
+
+- **C4 NFL:** per the pre-registration, an INSUFFICIENT NFL is re-run on a longer window under the same rules. That run is
+  NOT done here (outside this task's window); it is owed.
+
+### Loads inside the window that change live pricing or flags for a registered sport x market (deploys.md, betting_changes.md)
+
+| load (UTC / CST) | what | sports x markets touched | split? |
+|---|---|---|---|
+| 11-18 morning loads: BC-041/045 08:03Z, BC-042 08:31Z, BC-046 13:47Z, BC-047 14:05Z, BC-048 14:42Z, BC-049 15:56Z, BC-052 21:02Z (3:02 PM CST) | NFL re-sim seeds; board split; odds-lane deadline (quote freshness); NHL props; #816 pregame fallback; NHL pregame split; NBA history | all, via the FRESH population | **no**: every one precedes the first game of the 11-18 slate |
+| 11-19 17:00Z / 11:00 AM (BC-053) | board child memory: the plan's cadence | bets, not prices or flags | no |
+| **11-24 08:30Z / 2:30 AM (BC-059..BC-071 batch)** | NFL touchdown multiplier (live re-sim); NBA live total anchor (#834); book-grid newest stamp by time (college quote freshness, #844); college orientation join (#854); off-floor exit (#814); NHL goalie-change refusal and STL alias join (#860); live EV floor off | NFL all; NBA totals; NCAAB / WNCAAB / NCAAF flags and freshness; NHL h2h rows | **yes, every sport**: 11-18..11-23 vs 11-24..12-01 (the load fell between the 11-23 and 11-24 slates) |
+| **11-30 00:54Z / 6:54 PM 11-29 (BC-080)** | NBA live re-sim in 2 worker processes: fresher NBA states | NBA all | **yes**: 11-24..11-29 vs 11-30..12-01. It loaded DURING the 11-29 slate; 11-29 stays on the earlier side (no within-night split) |
+| **11-30 16:32:46Z / 10:32 AM (BC-081)** | college end-game freshness gate (NCAAB/WNCAAB late h2h + spreads not priced on a state > 60 s old) | NCAAB / WNCAAB late spreads and h2h | **yes**: 11-24..11-29 vs 11-30..12-01 |
+| #816 `FIT_LEVEL` flip | owed a user decision at the 11-24 grade (deploys.md 2026-11-24 16:05Z); `SYNDICATE_COLLEGE_TOTAL_SPREAD_ONLY_LEAGUES` was absent in every env layer and process at 11-29 23:29Z | NCAAB totals | **no**: not loaded in the window |
+
+**Split sides (only a side with >= 30 games is judged for a reversal):**
+
+| cand | cell | 11-18..11-23 | 11-24..12-01 | 11-24..11-29 | 11-30..12-01 |
+|---|---|---|---|---|---|
+| C3 | NCAAB totals with the heat | +18.5 (120 g) MEETS | +17.4 (234 g) MEETS | +17.1 (185 g) MEETS | +18.4 (49 g) MEETS |
+| C3 | NCAAB spreads with the run | +7.4 (160 g) MEETS | +5.3 (234 g) MEETS | +6.0 (193 g) MEETS | +2.4 (41 g) OPEN, same sign |
+| C4r | WNCAAB home ML y - p | +12.5 (33 g) MEETS | +10.5 (38 g) MEETS | +7.4 (34 g) OPEN, same sign | +36.1 (4 g) INSUFF. |
+| C6 | NBA totals flags | **-11.0 [-18.8, -3.2] (45 g) FAILS** | +5.3 [-1.5, +12.2] (49 g) MEETS | +4.2 (35 g) MEETS | +8.2 (14 g) INSUFF. |
+| C6 | NBA spreads flags | +0.8 (45 g) MEETS | -1.6 (49 g) MEETS | +0.0 (35 g) MEETS | -5.8 (14 g) INSUFF. |
+| C1 | NCAAB late totals | +17.5 (178 g) | +16.1 (247 g) | +16.4 (193 g) | +14.9 (54 g) |
+| C2 | NCAAB over flags | +29.5 (28 g) | +23.2 (111 g) FAILS | +24.7 (78 g) FAILS | +19.8 (33 g) FAILS |
+| C5 | NCAAB early ML flags | +5.5 (104 g) | +0.8 (249 g) | -0.5 (206 g) | +7.1 (43 g) |
+
+- **C3 HOLDS after the split:** no side with >= 30 games reverses its sign. The 11-30..12-01 spreads cell is OPEN (41 g), which is not a reversal.
+- **C4r HOLDS after the split:** every side with >= 30 games is positive. The 11-24..11-29 side is OPEN at 34 g.
+- **C6: the split rule cannot be applied as written.** "No side reverses its sign" presumes a sign, and C6's claim is "CI contains 0".
+  - Read literally, no side reverses, so C6 HOLDS.
+  - But on 11-18..11-23 (45 g, before the NBA live total anchor BC-060) NBA totals flags LOST, -11.0 with the CI below 0. That cell fails its own rule on that side. After the anchor the totals cell reads +5.3 and +4.2, with CIs holding 0.
+  - No substitute rule is improvised: C6 is recorded as HOLDS (pooled, literal split rule), with the pre-anchor totals side failing its cell.
+  - C6 says only "no edge" and licenses no action. Its registered follow-up stays "re-read after a month of #811's 60 s pull".
+- No other verdict changes at any split. C2 FAILS on every side with >= 30 games.
+- `split_times.txt` mislabels each line's directory (a shell `shift` bug in the wrapper). Every run and score is rc 0, and each `split*/` directory holds its own `score.txt`.
+
+### What this says (descriptive; nothing changed)
+
+- **College live totals flags beat their price on fresh quotes in BOTH directions** (unders +11.6 / +12.7, overs +24.5 / +15.2). C2's "overs do not" is falsified. The edge is not a side lean.
+- **Late college flags earn** (NCAAB late totals +16.7 on 425 g; NCAAF late spreads +9 to +10). But NCAAB early totals also earn (+8.0), so "late" is a gradient, not a switch. C1 misses on one NCAAF cell.
+- **Riding the run beats fading it** (C3), although in this window the fade cells were positive too (totals against +10.6, spreads against +2.5). A refusal of fade-side flags would refuse rows that beat their price; a cue fits the reading, a refusal does not.
+- **NCAAB early model ML flags did not lose** (C5 +2.2, CI holds 0). The discovery's -11.3 did not repeat.
+- **WNCAAB home live ML is under-priced** (C4r +11.4, 71 g). That is a MARKET property, not a claim about our flags.
+- **NHL / NFL home over-pricing** (C4) did not clear: NHL -4.7 with the CI holding 0; NFL 27 games.
