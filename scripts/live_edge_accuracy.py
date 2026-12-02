@@ -277,9 +277,15 @@ class EspnFinals:
     """(home, away) points for a flag's game and segment, from ESPN, or (None, reason)."""
 
     def __init__(self, *, cache_dir: str | None = None, fetch_json: Callable[[str], Any] | None = None) -> None:
+        from syndicate.features.shared import population_outcomes_espn as poe
         from syndicate.features.shared.population_outcomes_espn import EspnPopulationSettler, HANDLED_SPORTS
 
-        self.handled = HANDLED_SPORTS
+        # NHL: the settler has no hockey path, so it is added HERE, for this process only (a standalone
+        # read-only script). `grade_population` never imports this module, so its NHL behaviour is
+        # unchanged. Full-game finals only: ESPN's final carries overtime and the shootout's extra goal,
+        # which is how books settle NHL moneylines and totals. NHL segments (periods) stay unmeasured.
+        poe._SPORT_PATHS.setdefault("nhl", "hockey/nhl")
+        self.handled = frozenset(HANDLED_SPORTS | {"nhl"})
         self._settler = EspnPopulationSettler(cache_dir=cache_dir, fetch_json=fetch_json)
         # The ESPN event behind the last `score` call (None when it found none): its id and team
         # abbreviations are what the rail's own flags are keyed on (`--rail-flags`).
@@ -303,6 +309,8 @@ class EspnFinals:
             if home is None or away is None:
                 return None, "final_score_missing"
             return (float(home), float(away)), None
+        if sport == "nhl":
+            return None, "segment_actual_unavailable"
         pair = self._settler._segment_pair(sport, flag["segment"], event)
         if pair is None:
             return None, "segment_actual_unavailable"
