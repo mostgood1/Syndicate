@@ -467,8 +467,12 @@ def build(sheets_dir: Path, *, since: str | None = None, until: str | None = Non
             "skipped_changed_since": skipped, "not_in_record": missing, "mismatches": mismatches},
         "by_rules": table([b for b in bets], ("section", "rules")),
         "by_sport": table(bets, ("section", "sport", "rules")),
+        # The decision rule applies only to sections the rules in force still feature; a retired section's row is a
+        # reading, marked with the first day it stopped featuring, and listed after the decision cells.
         "close_pooled": {"from": CLOSE_POOLED_FROM,
-                         "rows": table([b for b in bets if b["date"] >= CLOSE_POOLED_FROM], ("section",), fn=close_cell)},
+                         "rows": sorted((dict(c, retired=cs.RETIRED_SECTIONS.get(c["section"])) for c in table(
+                             [b for b in bets if b["date"] >= CLOSE_POOLED_FROM], ("section",), fn=close_cell)),
+                             key=lambda c: c["retired"] is not None)},
         "close_by_rules": table(bets, ("section", "rules"), fn=close_cell),
         "close_by_sport": table(bets, ("section", "sport", "rules"), fn=close_cell),
         "rule_changes": table(changes, ("change", "section", "side")),
@@ -550,8 +554,16 @@ def _close_lines(sc: Mapping[str, Any], min_sport_bets: int) -> list[str]:
            "over-rates its sides, so its EV at the close over-states what it earns. It is a reading, added after the "
            "pre-registration, and the decision rule does not use it.", "",
            f"### By section since {_md(pooled.get('from') or CLOSE_POOLED_FROM)}, all sports and rules (the "
-           "pre-registered decision cells)", "", "| section " + CLOSE_HEAD, "|---|---|---|---|---|---|---|---|---|"]
-    out += [_close_line(c, LABELS.get(c["section"], c["section"])) for c in pooled.get("rows") or []]
+           "pre-registered decision cells)", "",
+           "The rule applies only to the sections the rules in force still feature. A section already retired is listed "
+           "after them with the first day it stopped featuring: a reading, never a proposal.", "",
+           "| section " + CLOSE_HEAD, "|---|---|---|---|---|---|---|---|---|"]
+    for c in pooled.get("rows") or []:
+        label = LABELS.get(c["section"], c["section"])
+        if c.get("retired"):
+            label += f" (retired {_md(c['retired'])})"
+            c = dict(c, verdict=f"reading, retired: {c.get('verdict')}")
+        out.append(_close_line(c, label))
     out += ["", "### By section and rules version", "", "| section | rules " + CLOSE_HEAD,
             "|---|---|---|---|---|---|---|---|---|---|"]
     out += [_close_line(c, LABELS.get(c["section"], c["section"]), f"v{c['rules']}") for c in sc.get("close_by_rules") or []]

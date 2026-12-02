@@ -145,6 +145,16 @@ def test_main_prints_against_the_close_and_the_close_never_changes_the_record_ch
     share = 100 * cons[5] / (cons[3] + cons[5])
     assert pooled["consistency"]["coverage_pct"] == pytest.approx(share, abs=0.05)
     assert f"close on {share:.0f}% of its bets" in pooled["consistency"]["verdict"]      # thin coverage is said
+    # a section the rules in force no longer feature is a reading, never a decision cell: marked, and listed last
+    rows = sc["close_pooled"]["rows"]
+    assert pooled["consistency"]["retired"] == cs.RETIRED_SECTIONS["consistency"]
+    assert all(c["retired"] is None for c in rows if c["section"] not in cs.RETIRED_SECTIONS)
+    assert any(c["retired"] is None for c in rows)
+    order = [c["retired"] is not None for c in rows]
+    assert order == sorted(order)
+    line = next(ln for ln in captured.out.splitlines()
+                if ln.startswith(f"| Consistency (retired {cs.RETIRED_SECTIONS['consistency'][5:]}) |"))
+    assert "| reading, retired: " in line and "**" not in line
     nhl_cons = next(c for c in sc["close_by_sport"] if c["sport"] == "nhl" and c["section"] == "consistency")
     assert nhl_cons["coverage_pct"] == 100.0 and nhl_cons["move_pts"] is not None
     assert pc.card_id("nhl", "2026-11-20", days[1][0]["rows"][0]) in {b for b in m.load_closes(
