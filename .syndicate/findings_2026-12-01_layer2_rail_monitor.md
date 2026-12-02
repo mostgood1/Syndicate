@@ -70,10 +70,14 @@ projection older than the score:
 
 ### What the day found
 
-- **Missed flags: 77** (11-30: 38). 47 are the rail's stale-state hold doing its job in end games (`live_stale_hold =
-  end_game_state_stale`), 26 are older rows the rail had not shown yet, and 4 are NBA rows the page did not flag, read
-  3-5 minutes after pricing (7:03 and 7:23 PM; not yet explained). The probe still counts held rows as missed; the fix (count
-  them apart) is this lane's, still owed.
+- **Missed flags: 77** (11-30: 38), **0 real** (CORRECTED 8:15 AM CST 12-02; the first version of this line was wrong):
+  - 47 are the rail's stale-state hold doing its job in end games (`live_stale_hold = end_game_state_stale`).
+  - The other 30 were rows whose quote was 180-300 s old at the reading. They were not "older rows not yet shown" (26) or
+    "4 NBA rows unexplained", as first written. Since 11-30 the page flags a row only up to 180 s (was 300;
+    `LIVE_EDGE_MAX_AGE_NOW_SECONDS`, lane live-state-freshness-guard), and the probe still used 300.
+  - The probe is fixed on main (2ebd50f09): held rows count as `held`, the age limit is the page's
+    180 s, and each reading compares the probe's limits with the served page's. Replayed over the day's 48 readings it
+    gives missed 0, held 47, dark 35 (was 5), false 0.
 - **Games with no live model: 27** (11-30: 22). 15 of them were `not_in_resim` for one reading each, at tip-off, before
   the first re-sim (17 of 532 live game-readings). 6 were `key_player_out` and 3 NHL intermissions, both by design. The
   rest were one game each: FSU @ Tennessee `pbp_score_mismatch`, Omaha @ Nebraska (WNCAAB)

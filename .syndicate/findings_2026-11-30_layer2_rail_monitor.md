@@ -77,6 +77,9 @@ on 11.
   - The other 18 were rows absent from the served rail when read, 190-254 s old (soccer in the afternoon, one NHL
     moneyline, one NBA Q4 spread).
   - The probe's `missed` count predates the hold; it should count held rows apart (this lane's probe, follow-up).
+  - CORRECTED 8:15 AM CST 12-02: the 18 were not absent rows. At 190-254 s old they were over the page's 180 s limit (since 11-30,
+    was 300), which the probe had not picked up. Replayed with the fixed probe (2ebd50f09): missed 0, held 20,
+    dark 20 (was 6), false 0.
 - **Games with no live model, as unique games: 22** (11-29: 37), by the first reason seen: `no_margin_anchor` 11 (WNCAAB;
   #870 is 12-08 item Q); `resimmed_no_row_model` 3; `in_intermission` 3; `no_plays` 1; `uninformative_probability` 1;
   `pbp_score_mismatch` 1; `on_floor_incomplete` 1; `key_player_out` 1. I-29 reversed: 0.
