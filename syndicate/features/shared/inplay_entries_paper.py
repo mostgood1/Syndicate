@@ -42,6 +42,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Sequence
 
+from syndicate.features.shared import execution_college_live_rules as college
+
 # THE FAIR'S VERSION, stamped on every booked entry and carried into the live decision record
 # (`inplay_entries_live.build_decision_record`) and onto the ledger row as `staked_probability_version`.
 # Bump it whenever `book_fair` or the rule constants below change what probability an entry is priced at.
@@ -94,12 +96,20 @@ ENTRY_SPORTS = tuple(SPORTS)
 KINDS = ("spreads", "totals", "h2h")
 
 
+def _sport_cfg(sport: str) -> Mapping[str, Any]:
+    # College basketball (C3 / C4r, todo #830) lives in its own table so ENTRY_SPORTS -- and the generic rule --
+    # never reach it; it runs only when SYNDICATE_INPLAY_COLLEGE_RULES is paper or live.
+    return SPORTS.get(sport) or college.COLLEGE_SPORTS[sport]
+
+
 def oddsapi_url(sport: str) -> str:
-    return f"https://api.the-odds-api.com/v4/sports/{SPORTS[sport]['odds']}/odds"
+    return f"https://api.the-odds-api.com/v4/sports/{_sport_cfg(sport)['odds']}/odds"
 
 
 def espn_url(sport: str) -> str:
-    return f"https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]['espn']}/scoreboard"
+    cfg = _sport_cfg(sport)
+    q = f"?groups={cfg['groups']}&limit=400" if cfg.get("groups") else ""
+    return f"https://site.api.espn.com/apis/site/v2/sports/{cfg['espn']}/scoreboard{q}"
 
 
 ODDSAPI = oddsapi_url("nhl")
@@ -270,6 +280,74 @@ def decide(
     return best
 
 
+COLLEGE_ENTRY_FIELDS = ("rule", "cell", "shift", "rules_version", "flag_edge_pp", "flag_recorded_at", "run", "heat",
+                        "net", "win_pts")
+
+
+def _ledger_days(day: str) -> tuple[str, ...]:
+    """The slate day and the one before (a late game is still on yesterday's ledger after midnight)."""
+    from datetime import date, timedelta
+
+    try:
+        d = date.fromisoformat(day)
+    except ValueError:
+        return (day,)
+    return ((d - timedelta(days=1)).isoformat(), day)
+
+
+def decide_college(
+    *,
+    sport: str,
+    market: Mapping[str, Any],
+    event: Mapping[str, Any] | None,
+    poll_t: float | None,
+    now_t: float,
+    hist: Sequence[tuple[float, int, int]],
+    flags: Any,
+    last_score_change_t: float | None,
+) -> dict[str, Any] | None:
+    """C3 (NCAAB) / C4r (WNCAAB) for ONE Kalshi full-game market: the best qualifying leg, or None. The rules
+    themselves are `execution_college_live_rules`; this only prices each leg at the books' fair (`book_fair`)."""
+    cfg = college.COLLEGE_SPORTS.get(sport)
+    if cfg is None or event is None or poll_t is None or now_t - poll_t > MAX_BOOK_POLL_AGE_S:
+        return None
+    if str(market.get("status") or "") != "active":
+        return None
+    cls = classify(market)
+    if cls is None:
+        return None
+    kind, team, line = cls
+    fair, n = book_fair(event, team, line, poll_t, kind=kind)
+    if fair is None:
+        return None
+    team_is_home = None
+    if kind in ("h2h", "spreads"):
+        home, away = team_match(team, event.get("home_team")), team_match(team, event.get("away_team"))
+        team_is_home = True if (home and not away) else False if (away and not home) else None
+    flag = refusal = None
+    state: Mapping[str, Any] = {}
+    if cfg["rule"] == "c3" and kind in ("totals", "spreads"):
+        flag = (flags.get(event.get("id"), kind, event.get("home_team"), event.get("away_team"))
+                if flags is not None else None)
+        refusal = college.flag_is_fresh(flag, now_t, last_score_change_t) if flag is not None else "no_flag"
+        state = college.window_state(sport, list(hist), _float((flag or {}).get("line")) if kind == "totals" else None)
+    best = None
+    for leg, ask, p in (("yes", _float(market.get("yes_ask_dollars")), fair),
+                        ("no", _float(market.get("no_ask_dollars")), 1 - fair)):
+        if ask is None or not (0.05 <= ask <= 0.95):
+            continue
+        fee = taker_fee_one(ask)
+        if cfg["rule"] == "c4r":
+            r = college.decide_c4r(kind=kind, team_is_home=team_is_home, leg=leg, ask=ask, fair_leg=p, fee=fee)
+        else:
+            r = college.decide_c3(kind=kind, team_is_home=team_is_home, kalshi_line=line, leg=leg, ask=ask,
+                                  fair_leg=p, fee=fee, flag=flag, flag_refusal=refusal, state=state)
+        if r is not None and (best is None or r["edge"] > best["edge"]):
+            best = {**r, "leg": leg, "ask": ask, "fair": round(p, 4), "n_books": n, "team": team, "line": line,
+                    "kind": kind}
+    return best
+
+
 def rule_params(sport: str) -> dict[str, Any]:
     """The rule constants an entry for `sport` was decided under (`decide` with no overrides). PURE."""
     return {"min_edge": MIN_EDGE, "min_books": MIN_BOOKS, "max_book_quote_age_s": MAX_BOOK_QUOTE_AGE_S,
@@ -341,7 +419,7 @@ class PaperEntryLoop:
         self.exit_hold = exit_hold
         # OddsAPI calls are METERED by default. An injected `get` (tests) keeps its own odds path unmetered.
         self.get_odds = get_odds or (_get_odds if get is _get else (lambda url, sport: get(url)))
-        self.sports = tuple(s for s in sports if s in SPORTS)
+        self.sports = tuple(s for s in sports if s in SPORTS or college.is_college(s))
         self.tickers_fn = tickers_fn or _sport_tickers
         self.load = load or _load_doc
         self.persist = persist or _persist_doc
@@ -357,6 +435,10 @@ class PaperEntryLoop:
         self.last_score: dict[str, tuple] = {}
         self.score_change_t: dict[str, float] = {}
         self.mids: dict[str, list[tuple[float, float]]] = defaultdict(list)
+        # College rules only: per game, (game-clock seconds played, home, away) from each ESPN poll, for the run /
+        # heat window; and the NCAAB live ledger's newest model flag per (event, market) for C3.
+        self.hist: dict[str, list[tuple[float, int, int]]] = defaultdict(list)
+        self.flags = college.LedgerFlags("ncaab")
         self.summary_t: float | None = None
         self.last_pass_t: float | None = None
         self.cooldown_until: float = 0.0
@@ -375,6 +457,8 @@ class PaperEntryLoop:
             st = ((comp.get("status") or ev.get("status") or {}).get("type") or {}).get("state")
             teams = {(x.get("team") or {}).get("abbreviation"): x.get("score") for x in comp.get("competitors") or []}
             key = sport + ":" + "|".join(sorted(k or "" for k in teams))
+            if college.is_college(sport) and st == "in":
+                self._record_college_score(sport, key, comp)
             score = tuple(sorted((k or "", v) for k, v in teams.items()))
             if key in self.last_score and self.last_score[key] != score:
                 self.score_change_t[key] = t
@@ -385,6 +469,21 @@ class PaperEntryLoop:
             self.last_score[key] = score
             games[key] = {"state": st, "abbrs": [k for k in teams if k]}
         self.espn[sport] = games
+
+    def _record_college_score(self, sport: str, key: str, comp: Mapping[str, Any]) -> None:
+        status = comp.get("status") or {}
+        e = college.elapsed_s(sport, status.get("period"), status.get("clock"))
+        sides = {x.get("homeAway"): x.get("score") for x in comp.get("competitors") or []}
+        try:
+            h, a = int(sides.get("home")), int(sides.get("away"))
+        except (TypeError, ValueError):
+            return
+        if e is None:
+            return
+        xs = self.hist[key]
+        if not xs or xs[-1] != (e, h, a):
+            xs.append((e, h, a))
+            del xs[:-80]
 
     def _refresh_books(self, sport: str, t: float) -> None:
         if sport in self.books_t and t - self.books_t[sport] < BOOKS_EVERY_S:
@@ -473,7 +572,10 @@ class PaperEntryLoop:
         open_tickers = sorted({e["ticker"] for e in entries.values() if e.get("settled") is None})
         live_games: set[str] = set()
         tickers: list[tuple[str, str]] = []  # (sport, ticker)
+        cmode = college.college_mode()
         for sport in self.sports:
+            if college.is_college(sport) and cmode == "off":
+                continue  # off = not looked at: no ESPN, no OddsAPI credits, no Kalshi quotes
             self._refresh_espn(sport, t)
             live = {k for k, g in (self.espn.get(sport) or {}).items() if g["state"] == "in"}
             if not live:
@@ -483,6 +585,11 @@ class PaperEntryLoop:
             self._refresh_books(sport, t)
         if not tickers and not open_tickers:
             return {"status": "idle", "reason": "no_live_game"}
+        if any(s == "ncaab" for s, _ in tickers):
+            try:
+                self.flags.refresh(_ledger_days(day))
+            except Exception as exc:  # noqa: BLE001 -- an unreadable ledger leaves C3 with no flags, never a crash
+                print(f"[inplay_entries_paper] COLLEGE_FLAGS_READ_FAILED {type(exc).__name__}: {exc}"[:300], flush=True)
         markets = self._quotes(sorted({tk for _, tk in tickers} | set(open_tickers)))
         self._grade(entries, markets, t)
         # Team names per GAME (ticker game code), from moneyline and spread subtitles: a total's subtitle
@@ -514,9 +621,14 @@ class PaperEntryLoop:
             self.window["considered"] += 1
             game_code = tk.split("-")[1] if "-" in tk else ""
             ev = self._event_for(sport, subs_by_game.get(game_code, set()))
-            d = decide(market=m, event=ev,
-                       poll_t=self.books_t.get(sport) if self.books.get(sport) else None, since_score_s=since,
-                       mid_move_60s=move, now_t=t, params={"score_quiet_s": SPORTS[sport]["score_quiet_s"]})
+            poll_t = self.books_t.get(sport) if self.books.get(sport) else None
+            if college.is_college(sport):
+                d = decide_college(sport=sport, market=m, event=ev, poll_t=poll_t, now_t=t,
+                                   hist=self.hist.get(gk or "", []), flags=self.flags,
+                                   last_score_change_t=self.score_change_t.get(gk or ""))
+            else:
+                d = decide(market=m, event=ev, poll_t=poll_t, since_score_s=since,
+                           mid_move_60s=move, now_t=t, params={"score_quiet_s": SPORTS[sport]["score_quiet_s"]})
             if d is None:
                 continue
             out["signals"] += 1
@@ -547,6 +659,7 @@ class PaperEntryLoop:
                     "since_score_s": None if since is None else round(min(since, 1e9)),
                     "mid_move_60s": None if move is None else round(move, 4),
                     "markout_60": None, "markout_300": None, "settled": None, "pnl_1c": None,
+                    **{k: d[k] for k in COLLEGE_ENTRY_FIELDS if k in d},
                 }
                 spent += d["ask"]
                 booked_today += 1
