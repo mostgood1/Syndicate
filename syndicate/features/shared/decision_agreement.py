@@ -26,7 +26,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
-from syndicate.features.shared.engine_experts import ANCHOR_TOL
 from syndicate.features.shared.decision_record import (
     DESTINATION_BOARD,
     DESTINATION_PAPER,
@@ -39,6 +38,10 @@ from syndicate.features.shared.decision_record import (
 
 SAMPLES_PER_DESTINATION = 12
 SIZE_TOLERANCE = 0.10  # stakes within 10% agree
+# A model probability this close to the market fair is the market restated, not an opinion. Same value as
+# `engine_experts.ANCHOR_TOL` (kept local: nothing in the app may import the experts module,
+# `tests/test_engine_experts.py::test_nothing_in_the_app_reads_the_experts_yet`).
+ANCHOR_TOL = 1e-5
 
 
 def _verdict(rec: DecisionRecord, dest: str):
