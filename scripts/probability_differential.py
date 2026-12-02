@@ -505,6 +505,8 @@ NOT_REACHABLE: list[tuple[str, str]] = []
 NOT_A_SCALAR_CONVERTER: dict[str, str] = {
     # ADDED 2026-11-29 (lane `ci-full-suite-green`): five the tripwire caught on main.
     "scripts/grade_suggested_set.py:_decimal": "one-line alias; delegates to daily_optimizer._decimal_odds, which IS registered",
+    # ADDED 2026-12-02 (lane `cheat-sheets`): the close-grading helper from 09eed5677 (12-01).
+    "scripts/cheat_sheet_scorecard.py:_decimal": "input guard (text / NaN / |price| < 100 -> None); delegates to cheat_sheets.decimal_odds, which IS registered",
     "scripts/s6_adverse_selection.py:_implied": "wraps pinnacle_edge_deciles.implied (registered) and maps TypeError/ValueError to None",
     "scripts/soccer_season_audit/understat_staleness_backtest.py:_devig": "a list of decimal prices in, proportionally de-vigged probabilities out; not scalar",
     "syndicate/features/shared/board_game_picks.py:american_text": "display formatting ('+150'; '-' for no price)",
