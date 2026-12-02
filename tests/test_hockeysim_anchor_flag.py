@@ -41,7 +41,9 @@ from syndicate.features.nhl.sim_engine.hockeysim.market_anchoring import (
 _REPO = Path(__file__).resolve().parents[1]
 _DATE = "2026-01-15"
 _LEGACY_COLUMNS = [c for c in PREDICTIONS_COLUMNS
-                   if c not in ("anchor_weight", "anchor_state", "p_home_ml_raw", "p_home_pl_-1.5_raw")]
+                   if c not in ("anchor_weight", "anchor_state", "p_home_ml_raw", "p_home_pl_-1.5_raw",
+                                # todo #751 (2026-12-02): appended after the P4 columns
+                                "settled_total_pmf", "settled_margin_pmf")]
 
 
 def _game(pk: str, home: str, away: str, home_periods=(1.05, 1.1, 1.15), away_periods=(0.9, 0.95, 1.0)):
