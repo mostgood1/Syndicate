@@ -106,3 +106,85 @@ def apply_wnba_recorded_finals(games: list[dict[str, Any]], date_value: str) -> 
         game["status"] = status
         game["live_state"] = live_state
     return out
+
+
+# ------------------------------------------------------------------------- NBA
+#
+# Reported 2026-12-02 (lane past-date-chips-latency, todo #871): a past date's NBA
+# chips rebuilt inline read FINAL with NO SCORE (11-25 9 of 9, 11-05, and the late
+# games after the 06:00Z roll). Cause, reproduced in tests/test_nba_chip_recorded_finals.py:
+# for a past date `_NBADataProvider.games` (blueprints/home.py) merges live scores
+# only when the date is today, so each game is the game-cards row as
+# `nba/cards.py _game_from_row` builds it. `_normalized_game_status` (nba/cards.py)
+# then calls it final because its tip is over 3 h ago, and no field carries a
+# score. The past-date serve (#871) rebuilds a sport WHOLE when any one of its
+# chips is left unclosed, so one game live at the roll cost every NBA chip its
+# score. Same fix as WNBA's: the settlement's own score rows, disk only.
+
+NBA_RECORDED_FINALS_ENV = "SYNDICATE_NBA_CHIP_RECORDED_FINALS"
+
+
+def nba_recorded_finals_enabled() -> bool:
+    """Absent = on. `off` restores the old build (final by the clock, no score)."""
+    import os
+
+    return str(os.environ.get(NBA_RECORDED_FINALS_ENV) or "").strip().lower() not in {"off", "0", "false", "no"}
+
+
+def _nba_final_rows(date_value: str) -> list[dict[str, Any]]:
+    from syndicate.features.shared.settlement_sport_rows import SCORE_ROW_MARKET, nba_rows_for_date
+
+    return [
+        row
+        for row in nba_rows_for_date(date_value)
+        if row.get("market") == SCORE_ROW_MARKET and row.get("segment") in (None, "", "full")
+        and row.get("home_score") is not None and row.get("away_score") is not None
+    ]
+
+
+def apply_nba_recorded_finals(games: list[dict[str, Any]], date_value: str) -> list[dict[str, Any]]:
+    """`games` with each recorded final's score applied (and the game marked final); unchanged for today, a
+    future date, a game no score row matches, or with the switch off. Never adds a game. Never raises."""
+    if not nba_recorded_finals_enabled() or not date_value or str(date_value) >= central_today_iso():
+        return games
+    try:
+        rows = _nba_final_rows(str(date_value))
+        if not rows:
+            return games
+        from syndicate.features.nba.cards import _canonical_nba_tri
+    except Exception:  # noqa: BLE001 -- a results line must never cost the scoreboard
+        return games
+
+    def key(away: Any, home: Any) -> tuple[str, str]:
+        return _canonical_nba_tri(str(away or "")), _canonical_nba_tri(str(home or ""))
+
+    by_matchup = {key(row.get("away"), row.get("home")): row for row in rows}
+    out: list[dict[str, Any]] = []
+    for game in games:
+        if not isinstance(game, dict):
+            out.append(game)
+            continue
+        away_side = game.get("away") if isinstance(game.get("away"), dict) else {}
+        home_side = game.get("home") if isinstance(game.get("home"), dict) else {}
+        row = by_matchup.get(key(game.get("away_tri") or away_side.get("abbr"), game.get("home_tri") or home_side.get("abbr")))
+        if row is None:
+            out.append(game)
+            continue
+        away_pts, home_pts = float(row["away_score"]), float(row["home_score"])
+        updated = dict(game)
+        updated["away"] = {**away_side, "score": away_pts}
+        updated["home"] = {**home_side, "score": home_pts}
+        if isinstance(game.get("status"), dict):
+            status = dict(game["status"])
+            status.update({"status": "Final", "detail": "Final", "final": True, "is_final": True,
+                           "in_progress": False, "is_live": False, "abstract": "Final",
+                           "away_score": away_pts, "home_score": home_pts})
+            updated["status"] = status
+        else:
+            updated["status"] = "Final"
+            updated["detail"] = "Final"
+        live_state = dict(game.get("live_state")) if isinstance(game.get("live_state"), dict) else {}
+        live_state.update({"final": True, "in_progress": False, "status": "Final", "away_pts": away_pts, "home_pts": home_pts})
+        updated["live_state"] = live_state
+        out.append(updated)
+    return out

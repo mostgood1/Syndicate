@@ -840,8 +840,9 @@ def _attach_linescore(sport: str, game: dict[str, Any], chip: dict[str, Any], da
             from syndicate.features.shared.game_chip_linescore import football_situation
 
             fresh = football_situation(sport, game, day, away_abbr=away_abbr, home_abbr=home_abbr)
-            if fresh:
-                chip["situation"] = fresh
+            if fresh is not None:
+                # "" = ESPN has the game but nothing to say (halftime): the older copy is cleared, not kept.
+                chip["situation"] = fresh or None
         # Basketball bonus on the live line, after the run (user 2026-10-14).
         # Rebuilt each pass: the serve-time re-read must replace, not stack.
         if sport in ("nba", "wnba") and chip.get("state") == "live" and not lean:
@@ -1290,6 +1291,11 @@ def _build_game_chips_uncached(date_value, normalized_sports, cache_key, now, *,
             from syndicate.features.shared.game_chip_finals import apply_wnba_recorded_finals
 
             games = apply_wnba_recorded_finals(list(games or []), date_value)
+        elif slug == "nba":
+            # A past date's NBA game is final by the clock with no score (`game_chip_finals` NBA section, 12-02).
+            from syndicate.features.shared.game_chip_finals import apply_nba_recorded_finals
+
+            games = apply_nba_recorded_finals(list(games or []), date_value)
         for game in games or []:
             if isinstance(game, dict):
                 chip = build_game_chip(slug, game)
