@@ -75,6 +75,11 @@ FEEDS: list[tuple[str, str, float | None]] = [
 # Model fields that only a live re-sim sets (the game's state at the resume point). A pregame entrypoint is expected
 # not to feed them, so they are listed but not counted as a gap.
 LIVE_STATE_PREFIX = "initial_"
+# Unfed fields that are KNOWN and deliberate, with where the reason is written down. Listed apart, not counted red.
+KNOWN_UNFED = {
+    "pace_seconds_per_play": "#457: engine default 24.0; feeding real pace moved NCAAF totals further from truth "
+                             "(scripts/calibrate_ncaaf_drive_structure.py), the calibrated profile absorbs it",
+}
 
 
 def _load_json(path: str) -> Any:
@@ -300,20 +305,23 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str: Callable[..., str]) -> st
     if eps:
         def row(ep: dict[str, Any]) -> str:
             miss = [str(f) for f in ep.get("missing_model_fields") or []]
-            gap = [f for f in miss if not f.startswith(LIVE_STATE_PREFIX)]
-            live = len(miss) - len(gap)
+            gap = [f for f in miss if not f.startswith(LIVE_STATE_PREFIX) and f not in KNOWN_UNFED]
+            known = [f for f in miss if f in KNOWN_UNFED]
+            live = len(miss) - len(gap) - len(known)
+            known_txt = "; ".join(f"{f} ({KNOWN_UNFED[f]})" for f in known)
             return (f"<tr><td>{E(os.path.basename(ep['entrypoint']))}</td><td>{E(str(ep.get('verdict', '')))}</td>"
                     f"<td class='{'bad' if gap else 'good'}'>{len(gap)}</td><td class='small'>{E(', '.join(gap))}"
-                    f"</td><td class='mute'>{live}</td></tr>")
+                    f"</td><td class='mute small'>{E(known_txt) or '-'}</td><td class='mute'>{live}</td></tr>")
 
         body = "".join(row(ep) for ep in sorted(eps, key=lambda e: e["entrypoint"]))
         at_d = _parse_due(at)
         parts.append(
             "<h4>Engine input checklist <span class='mute'>production entrypoints in the worker's sim_input_report "
             f"({E(fname or '')}, {E(ct_str(at_d) if at_d else '?')}); unfed = model fields the entrypoint never "
-            "feeds; live-state fields (initial_*) are set only by a live re-sim and counted apart</span></h4>"
+            "feeds; known = unfed on purpose, with the reason; live-state fields (initial_*) are set only by a live "
+            "re-sim and counted apart</span></h4>"
             "<table class='narrow'><thead><tr><th>entrypoint</th><th>verdict</th><th>unfed</th><th>fields</th>"
-            f"<th>live-state</th></tr></thead><tbody>{body}"
+            f"<th>known</th><th>live-state</th></tr></thead><tbody>{body}"
             "</tbody></table>")
     else:
         parts.append("<p class='bad'>Engine input checklist: no sim_input_report found for NFL or NCAAF.</p>")
