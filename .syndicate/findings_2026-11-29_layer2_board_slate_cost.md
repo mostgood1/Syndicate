@@ -179,3 +179,54 @@ Driver: project thread "Cut Saturday board slate build cost" (cloud session, coo
 - Classification: landing = `betting change: no`. Switching ON = YES (board cadence), section 7's prediction
   stands unchanged as the load's pre-registration. The off-mode `CLV_SAME_BOOK` line also gives the baseline
   (entries x markets, seconds) from the first ff that carries the code, before any switch.
+
+## 9. The adopted child-slowdown lead (11-29, "a respawned board child slows to 811 s within 2 h") — READ 2026-12-02
+
+Read-only reading on the fleet (Remote Control session on ClarkAndAddison, nice 19, scratch under
+`C:\tmp\l2cost\child\`: `child_builds.py` -> builds.json, `verdict.py`, `trend.py`, `gaps.py`, `l2lines.py`).
+Logs `refresh-worker.log{,.1..5}` reach back to 11-25 15:44Z (~1.5 days a file), so 11-29 is whole.
+
+**Hypothesis H-CHILD (written into the lane before the test):** the slow builds are settlement straggler CLV +
+commit CLV, not a heap climb. **FALSIFIED** on its own first criterion: in the 9 builds >= 500 s on 11-29
+18-24Z, CLV is **34%** of the excess over that evening's 354 s median (26% counting only CLV above its own
+median); the bar was 50%. **The memory-climb alternative is not supported either.**
+
+| end Z | uptime min | wall s | excess | commit / settlement CLV (quote fb) | CLV share | shortlist s (med 154) | us/row (med 8.7) | RSS start/peak GB |
+|---|---|---|---|---|---|---|---|---|
+| 18:38 | 117 | 1248 | 894 | 71 / 473 (310) | 61% | 354 | 16.7 | 4.2/4.6 |
+| 19:30 | 30 | 760 | 406 | 68 / 0 | 17% | 317 | 23.9 | 3.4/4.4 |
+| 19:54 | 57 | 662 | 308 | 67 / 64 (19) | 43% | 241 | 15.5 | 3.9/4.0 |
+| 20:16 | 76 | 818 | 463 | 53 / 308 (171) | 78% | 239 | 17.0 | 4.0/4.1 |
+| 21:09 | 108 | 2097 | 1743 | 39 / 25 (10) | 4% | 1875 | 9.8 | 4.2/4.5 |
+| 21:29 | 3 | 660 | 306 | 53 / 284 (167) | 110% | 124 | 9.2 | 2.2/3.5 |
+| 22:57 | 26 | 740 | 385 | 69 / 16 | 22% | 402 | 17.0 | 3.1/3.6 |
+| 23:24 | 50 | 892 | 538 | 44 / 19 | 12% | 586 | 17.1 | 3.5/3.9 |
+| 23:46 | 75 | 734 | 380 | 42 / 125 (66) | 44% | 392 | 18.2 | 3.9/4.3 |
+
+Totals: excess 5,423 s; CLV 1,821 s (commit 506, settlement 1,315, of which quote fallback 756); shortlist above
+its median 3,146 s (58%).
+
+1. **Settlement straggler CLV** explains 3 of 9 (18:38, 20:16, 21:29); the quote fallback is ~55-65% of it, and
+   it is dear on a FRESH child's first build (106 s at 6 min uptime, 284 s at 3 min, 108 s at 3 min): a
+   per-process cache that starts cold on every respawn. The section 8 index does not touch this.
+2. **The other 6 are the shortlist on a ~2x slower host** (per-row clock 15-24 us vs 8.7 median; wall tracks the
+   clock, Spearman +0.42..+0.88; the PARENT slowed in the same windows, MLB home context 529 s at 20:54Z).
+   Host contention, not this child's code.
+3. **21:09Z (the lead's 20:34:44Z build still running): 2,097 s at a NORMAL clock**, 1,872 s in
+   `layer2_shortlist_build`, ~1,670 s between MARKET_GONE_REFERENCE and SOCCER_CONTEXT_CACHE; 1,693 CPU-s.
+   Recent-matchup budgets (20 s) logged soccer 98.6, **nba 442.6**, soccer 132.4 s. The budget is checked only
+   BETWEEN calls (`syndicate/features/shared/layer2_row_context.py` `spent >= budget` before
+   `prop_recent_matchup_text`), so ONE slow call overruns it without limit. New lead, not CLV, not memory.
+
+**RSS:** each child climbs ~2.2 GB at boot to 3.5-4.5 GB within ~30 min, then levels, whatever the wall does
+(rho wall vs RSS at start -0.04; vs uptime +0.01). The 18:47Z respawn was a drain exit (rc 0).
+
+**Does it repeat? No.** 11-30 18-24Z 63 builds p50/max 229/416 s; 12-01 18-24Z 95 builds 131/209 s; 12-02
+00-06Z 60 builds 195/333 s; 12-02 12-23Z 110 builds 166/510 s (the one > 500 s is a fresh child's first build).
+RSS 3.6-4.0 GB at start, wall vs RSS rho -0.22..-0.45. CAVEAT: lighter days, no stragglers after 11-29 but one
+11-30 date on 12-01, so they rule out a memory ratchet and do NOT re-test the CLV load.
+
+**Leads (not built; outside this lane's loan):** (a) make the recent-matchup budget bound a single call (or log
+per-call outliers): one NBA overrun cost 442 s. Area board (layer2_row_context is shortlist code). (b) warm,
+persist or scope the settlement quote-fallback across a child respawn (~100-280 s once per respawn); that is
+`clv_join._quote_closes_for_openings` / `paper_settlement`, held by `clv-fair-close`, not lent.
