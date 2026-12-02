@@ -223,6 +223,7 @@ def flag_from_row(row: Mapping[str, Any], *, min_edge_pp: float, max_quote_age: 
         "p_fair_side": p_fair if positive else 1.0 - p_fair,
         "quote_age_seconds": age,
         "recorded_at": row.get("recorded_at"),
+        "live_state_as_of": row.get("live_state_as_of"),
         "progress": None if progress is None else round(progress, 4),
         "phase": phase,
         "state_period": _f(row.get("state_period")),

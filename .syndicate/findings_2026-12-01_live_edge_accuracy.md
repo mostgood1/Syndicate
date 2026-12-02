@@ -234,3 +234,40 @@ The implied gap multiplier k = (hit - fair) / (model - fair):
 These are rough, so FIT them with #847's fitter rather than read them off.
 
 **NBA:** there is no edge at any gap size over 106 games, and the shortfall grows with the gap. The NBA live re-sim's disagreements with the line should be shrunk almost entirely to the market until something changes.
+
+## 2026-12-02: does #835 (12-08 item H) keep the NCAAF totals edge? YES, on the 107 games it can be tested on `[football owner's ask via the coordinator]`
+
+**Method.** I re-scored every priced NCAAF full-game totals line, first sighting per (game, line, side), from the tracker's `--min-edge-pp 0` run over 11-17..12-01. The script is `C:\tmp\live_edge_accuracy\rescore_835.py`, with a copy in the #835 kit as `C:\tmp\t835\rescore_835_live_edge.py`.
+- **#835's inputs** per game come from that lane's own kit: C (the close) and E0 (the kickoff re-sim) in `ledger_inputs_2026-11-21.json` / `_11-28.json`.
+- **Pricing** is the kit's normal twin, `ledger_eval.py`: c = m + (C - E0)(1 - e), k ramps 1.2 -> 1.6 over 50-95%, sd = 0.61 + 12.82 sqrt(1 - e), join k = 1. States at e >= 0.95 are dropped, as the kit does.
+- **Production** is the served P (the #780 k).
+- **Population and scope:** a flag is the rail's rule (>= 3 pp, quote <= 120 s), on the same states and the same ESPN finals for both arms. The 107 games are the two Saturdays the kit covers. 1,336 line-states on other days have no C / E0 and are not scored.
+
+| arm | flags | games | hit - fair pp [95% CI] | hit - model pp [95% CI] | mean gap |
+|---|---|---|---|---|---|
+| production today | 2,955 | 107 | +10.9 [+6.3, +15.3] | +0.2 [-4.5, +4.7] | 10.6 |
+| **#835 anchor + widen, join k 1** | **3,543** | **107** | **+11.0 [+7.4, +14.6]** | -3.3 [-6.9, +0.3] | 14.3 |
+
+**By gap, #835:**
+- 3-5 pp: +2.7
+- 5-8 pp: +3.5
+- 8-12 pp: +11.3 [+5.7, +16.9]
+- 12 pp+: +18.0 [+13.2, +22.5], over-confident -6.3
+
+**By phase, #835:**
+- early +9.1
+- mid +13.8
+- late +9.5, against production's +4.4
+- closing +25.6
+
+**Reading:**
+- #835 keeps the edge: same size, a slightly tighter interval, 20% more flags, and a better late game.
+- It reads a little over-confident at 12 pp+, which the rail owner's gap k would handle. Note that the gap k was fitted on production's numbers, so it must be re-fitted on #835's numbers before both load.
+- Not tested: weekday games, and anything after 11-28.
+
+## REGISTERED 2026-12-02, for the football owner's ask (1)
+
+- Every NCAAF grade from this tracker is split at the #835 load (the 12-08 window, 2-7 AM CST): pre-load and post-load populations are never pooled.
+- **Bowls are pre-registered as post-#835** (if it loads; if not, as production).
+- **R6:** NCAAF full-game totals flags, by the tracker's default rule, on slate dates from the load through the last bowl.
+- **Verdict:** R1-R5's logic in `scripts/live_edge_prereg_1202.py` (PASS: 95% game CI > 0 and point >= +2.4; FAIL: upper < +2.4), with a 30-game minimum. Graded once, after the last bowl.
