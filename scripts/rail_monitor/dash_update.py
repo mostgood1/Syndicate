@@ -331,6 +331,10 @@ def row(args):
         "flags_shown": flags.get("shown"),
         "flags_false": flags.get("false"),
         "flags_missed": flags.get("missed"),
+        # Since 12-02: would flag but for the rail's stale-state hold (by design, not missed), and any drift between the
+        # probe's copy of the page's flag limits and the served page's (30 of 12-01's 77 "missed" were a 300 vs 180 s drift).
+        "flags_held": flags.get("held"),
+        "probe_constant_drift": flags.get("constant_drift") or [],
         "dark_rows": flags.get("dark_rows"),
         "dark_rows_detail": dark_detail,
         "college_total_flags": college_flags,
