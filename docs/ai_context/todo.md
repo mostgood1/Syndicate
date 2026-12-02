@@ -4192,13 +4192,6 @@ Recompute with `_centred_per_game` and check the reconstruction reproduces
 - **Two smaller findings in the same read.** (a) 4 of 12 sampled fixtures never join the sim by name — "Inter Milan"/"Internazionale", "FC Zwolle"/"PEC Zwolle", "SC Telstar"/"Telstar", "FC Twente Enschede"/"FC Twente" — so neither the board nor Ask has a projection for them. (b) `SoccerProjectionIndex.generated_at_by_league` is keyed by league only, so in a multi-date slate window the last date loaded overwrites the others' as-of, and the board's freshness stamp inherits it (`soccer_projections.py:1290`).
 - **Done when** each soccer prop family states which probability it prices and the two are not mixed; the four name joins land; the as-of is per match.
 
-### `#674` — **NHL `raw/player_game_stats.csv` has no scheduled producer, and the season starts 2026-09-19** — FOUND 2026-09-17, lane `prop-evidence-parity`, NOT STARTED, no owner
-
-- **Measured.** The file is on web (202,067 B, modified 2026-06-19) and covers 2026-05-01..06-15 — playoffs only. Its only writer is the vendor CLI `collect_player_game_stats` (`vendor/nhl_betting_repo/nhl_betting/data/collect.py:165`), and no caller exists in `scripts/`, `.github/` or `render.yaml`.
-- **Consequence.** NHL prop evidence fills recent form from last season today; once games start it is stale-by-design, and the staleness row will say so on every answer.
-- **Also.** A blank `shots` cell means zero (the vendor parser's `or` chain, `collect.py:114`): 411 of 1,476 skater rows are blank and no row holds `0.0`.
-- **Done when** a scheduled job refreshes that file for the 2026-27 season and the NHL recent-form table's newest game is within days of the slate.
-
 ### `#675` — **WNBA `boxscores_history.csv` is frozen at 2026-06-30 while the dated per-day files reach 2026-08-25** — FOUND 2026-09-17, lane `prop-evidence-parity`, NOT STARTED, no owner
 
 - **Measured on web 2026-09-17:** `wnba_source/data/processed/boxscores_history.csv` newest game 2026-06-30; `boxscores_2026-08-25.csv` and its siblings exist and are current to 08-25; no September file of either kind, during the playoffs.
