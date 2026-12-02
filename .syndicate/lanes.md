@@ -3135,6 +3135,8 @@ FIT FIX ON MAIN d3ec5b72ed4fb6bbe5c17983fce2a7f06685d2c1 -- dated 2026-11-27 4:4
 - CHILD 2026-11-29: lane nhl-cards-game-state opened in this area by session db579b68-ac5e-48f6-8fbd-f9c3e3f7b480 (scripts/lane_open.py --area nhl).
 - CHILD 2026-11-30: lane nhl-web-api-offload opened in this area by session db579b68-ac5e-48f6-8fbd-f9c3e3f7b480 (scripts/lane_open.py --area nhl).
 - CHILD 2026-11-30 ~6:35 PM CST: lanes nhl-web-api-offload and nhl-cards-game-state CLOSED (GOAL MET). Open NHL children: 1 of at most 4 (nhl-live-lane-flicker, #875, 12-08).
+- ADOPTED 2026-12-02 ~10:10 AM CST by session d2b08425-3c41-4693-8d5f-dbb3cea40925 (the Syndicate Oversight project's "Owner: NHL" thread; the coordinator brought every owner into the project, per Amyn). The lane, queue and children are unchanged. Status posted to the user: (1) #875 waits on the 12-07 LOAD YES; (8) #751 is still the user's call; (7)(a)/(c) are parked.
+  - 2026-12-02 ~10:15 AM CST: the NHL owner panel (`#owners/nhl`, owner_watch build 09:58 CST) was read. NHL live edge grading reads 185 flags, all `ungraded:no_finals_source_for_sport`; the finals source is in PR #137 (thread "Track live model-vs-line edge accuracy"). Panel asks were sent to the dashboards thread via the coordinator: graded NHL ML with a CI; live-lane coverage share (#875's metric); a pregame unpriced-line count (#751); an owed strip. The "no dist" total gap on every live NHL row is BY DESIGN: `nhl/live_resim.py:61-80`, no NHL live totals or puck-line estimator has been graded, so neither is published for pricing.
 
 ### soccer-owner — OPEN — opened 2026-11-29 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - Area: soccer
