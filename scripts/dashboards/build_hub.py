@@ -11,7 +11,8 @@ Versioned in the repo as `scripts/dashboards/build_hub.py` from 2026-12-02 (thre
 owner"); the task still runs the copy in C:\\SyndicateProd\\dashboards, so copy this file there to change the hub.
 That thread added the OWNERS tab: Owner Watch (`scripts/owner_watch/build_owner_watch.py`, installed at
 C:\\SyndicateProd\\owner_watch), one panel per owner area. The hub rebuilds it each cycle first, in a child process
-with a timeout, so a slow or failing owner build never stops the hub. Deep link to one area: `#owners/<area slug>`.
+that is started and not waited on (the task is killed at 2 minutes), so the tab shows the newest finished
+build, at most one cycle old. Deep link to one area: `#owners/<area slug>`.
 """
 from __future__ import annotations
 
@@ -20,12 +21,13 @@ import html
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 OUT = Path(r"C:\SyndicateProd\dashboards\index.html")
 LOG = Path(r"C:\SyndicateProd\dashboards\build_hub.log")
 OWNER_BUILDER = Path(r"C:\SyndicateProd\owner_watch\build_owner_watch.py")
-OWNER_BUILD_TIMEOUT_S = 180
+OWNER_LOCK_STALE_S = 10 * 60  # an owner build older than this is presumed dead
 PAGES = [
     ("engine", "Engine Watch", Path(r"C:\tmp\elp\engine_watch\engine_watch.html"),
      "Decision engine. Rebuilt hourly at :15 (SyndicateEngineWatch)."),
@@ -141,19 +143,31 @@ def build() -> str:
 
 
 def build_owner_page() -> str:
-    """Rebuild Owner Watch in a child process. Its own build.log carries the detail; this returns one word."""
+    """START an Owner Watch rebuild and return at once; the hub embeds the newest finished page.
+
+    Not waited on (changed 12-02): the task `SyndicateDashboardHub` has a 2-minute execution limit, and while the
+    WSL share was slow an owner build took 58 s to 171 s, so the task was killed mid-run (LastTaskResult 267014) and
+    the hub stopped refreshing from 9:58 AM CST. The owner builder guards itself with build.lock, so a slow build is
+    never started twice. The child breaks away from the task's job so the task's end does not kill it.
+    """
     if not OWNER_BUILDER.exists():
         return "owners: builder missing"
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    lock = OWNER_BUILDER.parent / "build.lock"
     try:
-        rc = subprocess.run([sys.executable, str(OWNER_BUILDER)], cwd=str(OWNER_BUILDER.parent),
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            timeout=OWNER_BUILD_TIMEOUT_S, creationflags=flags).returncode
-    except subprocess.TimeoutExpired:
-        return f"owners: TIMEOUT {OWNER_BUILD_TIMEOUT_S}s"
-    except OSError as exc:
-        return f"owners: {type(exc).__name__}"
-    return "owners: ok" if rc == 0 else f"owners: rc {rc}"
+        if lock.exists() and time.time() - lock.stat().st_mtime < OWNER_LOCK_STALE_S:
+            return "owners: build already running"
+    except OSError:
+        pass
+    base = (getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+    for flags in (base | getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0), base):
+        try:
+            subprocess.Popen([sys.executable, str(OWNER_BUILDER)], cwd=str(OWNER_BUILDER.parent),
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             creationflags=flags, close_fds=True)
+            return "owners: build started"
+        except OSError as exc:
+            err = exc
+    return f"owners: {type(err).__name__}"
 
 
 def main() -> int:

@@ -24,6 +24,22 @@ WHAT EACH AREA GETS
     present (`EDGE_ACCURACY_INPUTS`).
   * Cheat sheets: the cross-sport tickets' last 7 graded days (units, W-L).
 
+OWNER PANEL SLOTS (12-02, after four owners wrote panels into the running copy at once). Each owner area may
+have ONE module of its own, `panels/<area>.py` beside this file (hyphens become underscores: `panels/live_rail.py`).
+The builder imports it and appends its HTML to the area's section. The owner edits only that file, so owners never
+clash with each other or with this builder. The contract:
+  * `render(ctx, out_dir, ct_str) -> str` (an HTML fragment). `ctx` carries `root` (fleet data root), `now`,
+    `out_dir`, `repo`, `lanes_md`, `scans`, `acc`, `edge`, `context`, `review` and the rest of `build()`'s dict.
+    A module that takes `(data_root, now_utc)` instead is also accepted.
+  * optional `FEEDS = [(label, glob, stale_hours_or_None), ...]`: added to the area's feed list (and so to the
+    "needs attention" summary). A glob that starts with `{out_dir}` is read there, else under the data root.
+  * optional `NEEDS = "..."`: replaces the area's one-line description.
+  * A module that raises shows one red line in its section; the rest of the page still builds. Its time is logged.
+  The older layout `<area>_panel.py` beside this file is still read when `panels/<area>.py` is absent.
+
+LANES AND OWNERS are read from `origin/main` (git show, no fetch: other sessions fetch constantly) and fall back to
+the checkout's files. The primary checkout ran 8+ commits behind on 12-02, which showed owners stale lines.
+
 COST. The ledgers run to ~60 MB a day. They are read INCREMENTALLY: a per-sport cache in the output folder keeps the
 byte offset and the per-game aggregates, so each run parses only the rows written since the last one. The first run
 of a slate parses that day's file once (~30 s for all sports, measured 2026-12-02).
@@ -35,11 +51,15 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import functools
 import glob
 import html
+import importlib.util
+import inspect
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -54,6 +74,8 @@ APP = "http://127.0.0.1:10000"
 FLAG_MIN_EDGE_PP = 3.0
 FLAG_MAX_QUOTE_AGE_S = 120.0
 LIVE_STATE_FRESH_S = 15 * 60          # a game whose live state is newer than this is shown as LIVE
+LIVE_ROW_STALE_S = 5 * 60             # a LIVE game whose newest ledger row is older than this is flagged STALE
+GAMES_SHOWN = 10                      # rows beyond this (all not live) fold behind "show all"
 SLATE_SHOWN_FOR_H = 36                # a ledger older than this is "no recent games", not a table
 MAIN_MARKETS = ("h2h", "spreads", "totals")
 
@@ -97,11 +119,15 @@ AREA_NEEDS = {
     "nhl": "NHL live model-vs-line on ML (spreads are display only), withheld reasons, nightly accuracy.",
     "soccer": "Soccer live lines (paper only), model-vs-line flags, nightly accuracy.",
     "board": "Board builder heartbeat, the suggested set and the intelligence state history.",
-    "live-rail": "Rail Watch (what the rail showed and how its flags graded) and the live feeds behind it.",
-    "execution": "Portfolio Watch: the live book, P&L and the daily rollup.",
-    "decision-engine": "Engine Watch: gates, reads and the fix queue; the staked-probability fits.",
+    "live-rail": "Is the rail right now (false / missed / held flags, quote age, board wall, drift), how the last "
+                 "week ran, and which gap sizes the model can be trusted at per sport and market (the per-cell k).",
+    "execution": "Money path now (armed, kill switch, unknown submits, unreconciled, rejects, late settlements), today's "
+                 "funnel and venues, ROI / CLV / the scale-up gate, and what the owner owes by date. Full page: Portfolio Watch.",
+    "decision-engine": "Engine Watch owner view: distance to the paper looks, engine feed ages, DecisionRecord agreement "
+                       "and F1/F3 forks; gates and the fix queue.",
     "intelligence": "Intelligence state history freshness (the Ask/briefing snapshot path reads it).",
-    "cheat-sheets": "Cross-sport tickets: the last graded days' units and record, and the build freshness.",
+    "cheat-sheets": "Today's sheets built and locked on rules v9 per sport, last night's reconcile and graded share, each "
+                    "featured section's season/7-day record and close verdict, beyond-noise flags; cross-sport tickets.",
     "evaluation": "Model scorecard, weekly backtests and every sport's nightly live accuracy.",
     "surfaces": "The pages people open: the board and home inputs must be fresh.",
     "fleet-ops": "Refresh status per day and the loops' heartbeats.",
@@ -136,20 +162,41 @@ AREA_FEEDS: dict[str, list[tuple[str, str, float | None]]] = {
             ("NHL live evidence", "live_evidence/nhl/*", 30),
             ("NHL nightly accuracy", "nhl_source/data/live_gameline_accuracy/*.jsonl", 30)],
     "soccer": [("live ledger", "soccer_source/data/live_gameline_ledger/*.jsonl", 30),
-               ("nightly accuracy", "soccer_source/data/live_gameline_accuracy/*.jsonl", 30)],
+               ("nightly accuracy", "soccer_source/data/live_gameline_accuracy/*.jsonl", 30),
+               ("book quotes", "soccer_source/book_quotes/*.jsonl", 2),
+               ("odds history", "soccer_source/odds_history/*", 6)],
     "board": [("board builder lock", "reports/board_process/board_builder.lock", 1),
               ("suggested set", "reports/suggested_set/suggested_set_latest.json", 3),
               ("intelligence state history", "reports/intelligence/intelligence_state_history_*.jsonl", 1)],
+    # live-rail (owner layer2-rail-monitor, 12-02): the rail serves every in-season sport, so every live ledger.
     "live-rail": [("Rail Watch page", "reports/rail_watch/index.html", 24),
                   ("NBA live ledger", "nba_source/data/live_gameline_ledger/*.jsonl", 30),
-                  ("NCAAB live ledger", "ncaab_source/data/live_gameline_ledger/*.jsonl", 30)],
+                  ("NCAAB live ledger", "ncaab_source/data/live_gameline_ledger/*.jsonl", 30),
+                  ("WNCAAB live ledger", "wncaab_source/data/live_gameline_ledger/*.jsonl", 30),
+                  ("NHL live ledger", "nhl_source/data/live_gameline_ledger/*.jsonl", 30),
+                  ("NFL live ledger", "nfl_source/data/live_gameline_ledger/*.jsonl", 24 * 8),
+                  ("NCAAF live ledger", "ncaaf_source/data/live_gameline_ledger/*.jsonl", 24 * 8),
+                  ("Soccer live ledger (paper)", "soccer_source/data/live_gameline_ledger/*.jsonl", 30)]
+                 + LOCAL_EDGE_FEEDS[:1],
     "execution": [("Portfolio Watch page", "reports/portfolio_watch/index.html", 1),
                   ("settlement inputs", "settlement_inputs/*", 24)],
     "decision-engine": [("Engine Watch page", "reports/engine_watch/index.html", 2),
-                        ("staked-probability fits", "reports/staked_probability/*", None)],
-    "intelligence": [("intelligence state history", "reports/intelligence/intelligence_state_history_*.jsonl", 1)],
+                        ("staked-probability fits", "reports/staked_probability/*", None),
+                        ("decision-policy paper bets", "reports/intelligence/decision_policy_paper/bets.jsonl", 6),
+                        ("decision-policy paper grades", "reports/intelligence/decision_policy_paper/grades.json", 30),
+                        ("decision-policy paper looks", "reports/intelligence/decision_policy_paper/looks.json", 30),
+                        ("DecisionRecord agreement report",
+                         "reports/intelligence/decision_records/*.agreement_report.json", 6),
+                        ("Kalshi maker shadow runs", "reports/intelligence/kalshi_maker_shadow/runs.jsonl", 6)],
+    "intelligence": [("intelligence state history", "reports/intelligence/intelligence_state_history_*.jsonl", 1),
+                     ("DecisionRecord agreement", "reports/intelligence/decision_records/*.agreement.jsonl", 6),
+                     ("Layer 2 ledger picks", "reports/intelligence/layer2_ledger_picks/*", 6),
+                     ("venue odds", "reports/intelligence/venue_odds/*", 2)],
     "cheat-sheets": [("cross-sport sheet", "cheatsheets_cross/*.json", 24),
-                     ("graded days", "cheatsheets_cross/*.graded.json", 30)],
+                     ("graded days", "cheatsheets_cross/*.graded.json", 30),
+                     ("daily review", "cheatsheets/reviews/latest.json", 30),
+                     ("season scorecard", "cheatsheets/scorecard/latest.json", 30),
+                     ("season record", "cheatsheets/record.json", 30)],
     "evaluation": [("model scorecard", "reports/model_scorecard/model_scorecard_simgap.json", 30),
                    ("weekly backtests", "reports/model_scorecard/weekly/*.json", 24 * 8)],
     "surfaces": [("suggested set", "reports/suggested_set/suggested_set_latest.json", 3),
@@ -224,7 +271,16 @@ def parse_owners(text: str) -> list[dict[str, str]]:
 
 
 LANE_HEAD = re.compile(r"^### (\S+) \u2014 (OPEN|CLOSED)\b")
-DATED_LINE = re.compile(r"^- ([A-Z][A-Z /-]+?) (\d{4}-\d{2}-\d{2})\b(.*)$")
+# A dated bullet, top-level or nested, bold or not: `- STATUS 2026-10-21 ...`, `- **LOAN NOTE 2026-11-29 ...**`,
+# `  - **RETURNED 2026-11-29 ...`, `- QUEUE 2026-11-29 (owed): ...`. The date must sit in the first 120 characters
+# (a date deep in a sentence is a reference, not the line's own date). Fixed 12-02 after the cheat-sheets owner saw
+# a 10-21 STATUS shown as newest: the old pattern matched only unbolded `- WORD yyyy-mm-dd` lines.
+DATED_LINE = re.compile(r"^\s*- (.{0,110}?)\b(\d{4}-\d{2}-\d{2})\b(.*)$")
+OWED_WORDS = re.compile(r"\b(OWED|QUEUE|DUE|NEXT|BLOCKED|LOAD YES|WAITING)\b", re.I)
+
+
+def _clean(t: str) -> str:
+    return re.sub(r"[*`]+", "", t).strip(" :-([")
 
 
 def parse_lanes(text: str) -> dict[str, Any]:
@@ -241,7 +297,7 @@ def parse_lanes(text: str) -> dict[str, Any]:
             continue
         m = LANE_HEAD.match(line)
         if m:
-            cur = lanes.setdefault(m.group(1), {"status": m.group(2), "area": None, "last": None}) \
+            cur = lanes.setdefault(m.group(1), {"status": m.group(2), "area": None, "last": None, "owed": []}) \
                 if m.group(2) == "OPEN" else None
             continue
         if cur is None:
@@ -249,20 +305,53 @@ def parse_lanes(text: str) -> dict[str, Any]:
         if line.startswith("- Area:"):
             cur["area"] = line.split(":", 1)[1].strip().split()[0] if line.split(":", 1)[1].strip() else None
         dm = DATED_LINE.match(line)
-        if dm and (cur["last"] is None or dm.group(2) >= cur["last"][1]):
-            cur["last"] = (dm.group(1).strip(), dm.group(2), dm.group(3).strip(" :-"))
+        if dm:
+            entry = (_clean(dm.group(1)) or "entry", dm.group(2), _clean(dm.group(3)))
+            if cur["last"] is None or dm.group(2) >= cur["last"][1]:
+                cur["last"] = entry
+            if OWED_WORDS.search(dm.group(1) + " " + dm.group(3)[:200]):
+                cur["owed"].append(entry)
     return lanes
 
 
 # ----------------------------------------------------------------------------------------------------- feeds
-def feed_status(root: str, pattern: str, stale_h: float | None, now: float, out_dir: str = "") -> dict[str, Any]:
-    files = glob.glob(pattern.format(out_dir=out_dir) if pattern.startswith("{out_dir}") else f"{root}/{pattern}")
-    newest = None
-    for f in files:
+_DIR_CACHE: dict[str, list[tuple[str, float]]] = {}
+
+
+def _listing(d: str) -> list[tuple[str, float]]:
+    """(name, mtime) of a directory, ONE scandir per directory per build. On Windows a DirEntry carries its mtime,
+    so this costs one round trip over the WSL share instead of one per file (measured 12-02: per-file stats made
+    the feed pass 15 s while the share was busy)."""
+    if d not in _DIR_CACHE:
+        out = []
         try:
-            m = os.path.getmtime(f)
+            with os.scandir(d) as it:
+                for de in it:
+                    try:
+                        out.append((de.name, de.stat().st_mtime))
+                    except OSError:
+                        pass
         except OSError:
-            continue
+            pass
+        _DIR_CACHE[d] = out
+    return _DIR_CACHE[d]
+
+
+def feed_status(root: str, pattern: str, stale_h: float | None, now: float, out_dir: str = "") -> dict[str, Any]:
+    full = pattern.format(out_dir=out_dir) if pattern.startswith("{out_dir}") else f"{root}/{pattern}"
+    d, base = os.path.split(full.replace("\\", "/"))
+    newest = None
+    if glob.has_magic(d):
+        cands = []
+        for f in glob.glob(full):
+            try:
+                cands.append((f, os.path.getmtime(f)))
+            except OSError:
+                pass
+    else:
+        import fnmatch  # noqa: PLC0415
+        cands = [(f"{d}/{n}", m) for n, m in _listing(d) if fnmatch.fnmatch(n, base)]
+    for f, m in cands:
         if newest is None or m > newest[0]:
             newest = (m, f)
     if newest is None:
@@ -290,6 +379,22 @@ def elapsed_fraction(sport: str, period: Any, clock_left: Any) -> float | None:
     if p > n:
         return 1.0
     return max(0.0, min(1.0, ((p - 1) * secs + (secs - c)) / (n * secs)))
+
+
+def period_label(sport: str, period: Any, clock_left: Any) -> str:
+    """P2 7:41; past regulation OT (OT2 ...); an NHL regular-season period 5 is the shootout (no clock)."""
+    try:
+        p = int(period)
+    except (TypeError, ValueError):
+        return ""
+    n = REGULATION.get(sport, (99, 0))[0]
+    clk = f" {int(clock_left) // 60}:{int(clock_left) % 60:02d}" if isinstance(clock_left, (int, float)) else ""
+    if p <= n:
+        return f"P{p}{clk}"
+    if sport == "nhl" and p == n + 2:
+        return "SO"
+    k = p - n
+    return ("OT" if k == 1 else f"OT{k}") + clk
 
 
 def flag_side(row: dict[str, Any]) -> str | None:
@@ -351,6 +456,11 @@ def scan_sport(root: str, sport: str, cache_dir: Path) -> dict[str, Any]:
         cache = {}
     if not path:
         return {"sport": sport, "file": None, "games": {}}
+    mtime = os.path.getmtime(path)
+    if (time.time() - mtime) / 3600 > SLATE_SHOWN_FOR_H and cache.get("file") != os.path.basename(path):
+        # An old slate is shown as one line ("no live games since"), so its file is never parsed. Measured
+        # 2026-12-02: a cold parse of the idle NCAAF ledger cost 49 s over a busy WSL share.
+        return {"sport": sport, "file": os.path.basename(path), "games": {}, "mtime": mtime, "rows": 0}
     if cache.get("file") != os.path.basename(path):
         cache = {"file": os.path.basename(path), "offset": 0, "games": {}, "rows": 0, "bad": 0}
     size = os.path.getsize(path)
@@ -532,6 +642,295 @@ def context_feature_table(sport: str, cells: dict[str, Any] | None) -> str:
             "Leads to test, not proven edges.</p>")
 
 
+def intelligence_history(root: str, n_files: int = 2) -> list[dict[str, Any]]:
+    """Every intelligence-state snapshot in the newest `n_files` daily history files (small: ~18 KB a day)."""
+    out = []
+    for p in sorted(glob.glob(f"{root}/reports/intelligence/intelligence_state_history_*.jsonl"))[-n_files:]:
+        try:
+            with open(p, "rb") as fh:
+                for raw in fh:
+                    try:
+                        out.append(json.loads(raw))
+                    except ValueError:
+                        pass
+        except OSError:
+            pass
+    out.sort(key=lambda r: r.get("updated_at") or r.get("last_updated") or "")
+    return out
+
+
+def intelligence_panel(hist: list[dict[str, Any]], now: dt.datetime) -> str:
+    if not hist:
+        return "<p class='mute'>No intelligence state history on the fleet.</p>"
+    last = hist[-1]
+    upd = parse_iso(last.get("updated_at") or last.get("last_updated"))
+    age_min = (now - upd).total_seconds() / 60 if upd else None
+    gaps = []
+    for a, b in zip(hist, hist[1:]):
+        ta, tb = parse_iso(a.get("updated_at")), parse_iso(b.get("updated_at"))
+        if ta and tb:
+            gaps.append((tb - ta).total_seconds() / 60)
+    recent = [g for g in gaps[-24:]]
+    gap_txt = (f"median {sorted(recent)[len(recent) // 2]:.0f} min, longest {max(recent):.0f} min over the last "
+               f"{len(recent)} refreshes") if recent else "one snapshot only"
+    counts = [r.get("candidate_count") for r in hist[-24:] if isinstance(r.get("candidate_count"), int)]
+    names: dict[str, int] = {}
+    for nme in last.get("top_opportunity_names") or []:
+        if nme in ("Over", "Under"):
+            continue
+        names[nme] = names.get(nme, 0) + 1
+    top = sorted(names.items(), key=lambda x: -x[1])[:12]
+    by_day: dict[str, list[int]] = {}
+    for r in hist:
+        if isinstance(r.get("candidate_count"), int):
+            by_day.setdefault(str(r.get("selected_date")), []).append(r["candidate_count"])
+    day_rows = "".join(f"<tr><td>{E(d)}</td><td>{len(v)}</td><td>{min(v)}</td><td>{max(v)}</td><td>{v[-1]}</td></tr>"
+                       for d, v in sorted(by_day.items())[-4:])
+    cls = "bad" if age_min is None or age_min > 30 else ""
+    return (f"<h4>Intelligence state <span class='mute'>the snapshot the board and Ask read</span></h4>"
+            f"<p>Last refresh <b class='{cls}'>{E(ct_str(upd))}</b> ({age_text(age_min / 60) if age_min is not None else '-'} "
+            f"ago) for slate {E(str(last.get('selected_date')))}, {last.get('candidate_count')} candidates "
+            f"(last 24 refreshes: {min(counts) if counts else '-'} to {max(counts) if counts else '-'}). "
+            f"Refresh cadence: {gap_txt}.</p>"
+            "<table class='narrow'><thead><tr><th>slate</th><th>snapshots</th><th>min candidates</th>"
+            f"<th>max</th><th>latest</th></tr></thead><tbody>{day_rows}</tbody></table>"
+            "<h4>Most-repeated names in the top opportunities <span class='mute'>latest snapshot, sides "
+            "(Over / Under) left out</span></h4><p>" + ", ".join(f"{E(k)} &times;{v}" for k, v in top) + "</p>")
+
+
+def load_review(root: str) -> dict[str, Any] | None:
+    try:
+        return json.loads(Path(f"{root}/cheatsheets/reviews/latest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _rec(x: dict[str, Any] | None) -> str:
+    if not x:
+        return "<td class='mute'>-</td>"
+    u = x.get("units") or 0
+    v = str(x.get("verdict") or "")
+    cls = "bad" if "losing beyond" in v else ("good" if "winning beyond" in v else "")
+    return (f"<td class='{cls}' title='{E(v)}'>{x.get('w')}-{x.get('l')} <b>{u:+.1f}u</b> "
+            f"<span class='mute'>{fmt_num(x.get('roi_pct'))}%</span></td>")
+
+
+def cheat_review_panel(review: dict[str, Any] | None) -> str:
+    if not review:
+        return "<p class='mute'>No cheat-sheet daily review on the fleet.</p>"
+    health = "".join(f"<li><span class='dot {'ok' if h.get('level') == 'ok' else 'stale'}'></span>"
+                     f"{E(str(h.get('check')))} <span class='mute'>{E(str(h.get('detail')))}</span></li>"
+                     for h in review.get("health") or [])
+    trends = review.get("trends") or {}
+    sports = sorted({sp for t in trends.values() for sp in ((t.get("slices") or {}).get("sport") or {})})
+    rows = []
+    for key, t in trends.items():
+        sl = (t.get("slices") or {}).get("sport") or {}
+        rows.append(f"<tr><td>{E(str(t.get('label') or key))}</td>{_rec(t.get('season'))}{_rec(t.get('last_7_days'))}"
+                    + "".join(_rec(sl.get(sp)) for sp in sports) + "</tr>")
+    flags = "".join(f"<li>{E(f)}</li>" for f in (review.get("flags") or []) + (review.get("price_flags") or []))
+    return (f"<h4>Daily review <span class='mute'>{E(str(review.get('generated_ct') or review.get('date')))}"
+            "</span></h4>"
+            f"<ul class='feeds'>{health}</ul>"
+            "<h4>Sections: season, last 7 days, and season by sport <span class='mute'>W-L, units at 1u, ROI; red / "
+            "green = beyond noise (hover for the verdict)</span></h4><div class='scroll'><table><thead><tr>"
+            "<th>section</th><th>season</th><th>last 7 days</th>"
+            + "".join(f"<th>{E(SPORT_LABEL.get(sp, sp))}</th>" for sp in sports)
+            + f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
+            + (f"<h4>Flags</h4><ul class='flags'>{flags}</ul>" if flags else ""))
+
+
+def cheat_sport_line(sport: str, review: dict[str, Any] | None) -> str:
+    """For a sport owner: every cheat-sheet section's season record in this sport, on one line."""
+    if not review:
+        return ""
+    bits = []
+    for key, t in (review.get("trends") or {}).items():
+        x = ((t.get("slices") or {}).get("sport") or {}).get(sport)
+        if not x:
+            continue
+        v = str(x.get("verdict") or "")
+        cls = "bad" if "losing beyond" in v else ("good" if "winning beyond" in v else "")
+        bits.append(f"<span class='{cls}' title='{E(v)}'>{E(str(t.get('label') or key))} {x.get('w')}-{x.get('l')} "
+                    f"{(x.get('units') or 0):+.1f}u</span>")
+    if not bits:
+        return ""
+    return (f"<p class='small'><b>{E(SPORT_LABEL.get(sport, sport))} cheat sheets, season:</b> "
+            + " &middot; ".join(bits) + "</p>")
+
+
+@functools.lru_cache(maxsize=4)
+def suggested_set_panel(root: str) -> str:
+    try:
+        d = json.loads(Path(f"{root}/reports/suggested_set/suggested_set_latest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "<p class='mute'>No suggested-set file.</p>"
+    rows = d.get("rows") or []
+    g = (d.get("grading") or {}).get("counts") or {}
+    reasons = (d.get("grading") or {}).get("ungraded_reasons") or {}
+    latest = max((r.get("day") or "" for r in rows), default="")
+    wanted = [r for r in rows if r.get("day") == latest and r.get("scope") in ("all", "sport") and r.get("window") == "28d"]
+    wanted.sort(key=lambda r: (r.get("scope") != "all", -(r.get("bets") or 0)))
+    body = "".join(
+        f"<tr><td>{E(str(r.get('sport')))}</td><td>{r.get('bets'):,}</td><td>{r.get('games')}</td>"
+        f"<td class='{'good' if (r.get('roi_ci95_lo_pct') or 0) > 0 else 'bad' if (r.get('roi_ci95_hi_pct') or 0) < 0 else ''}'>"
+        f"{fmt_num(r.get('roi_pct'))}% <span class='mute'>[{fmt_num(r.get('roi_ci95_lo_pct'))}, "
+        f"{fmt_num(r.get('roi_ci95_hi_pct'))}]</span></td><td>{fmt_num(r.get('market_ev_pct'))}%</td></tr>"
+        for r in wanted[:12])
+    top_reasons = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in sorted(reasons.items(), key=lambda x: -x[1])[:5])
+    return (f"<h4>Suggested by the board, last 28 days to {E(latest)} <span class='mute'>graded "
+            f"{g.get('graded_total', 0):,}, pending {g.get('pending', 0):,}; top ungraded reasons: {E(top_reasons)}"
+            "</span></h4><table class='narrow'><thead><tr><th>sport</th><th>bets</th><th>games</th>"
+            f"<th>ROI [95% CI over games]</th><th>market EV</th></tr></thead><tbody>{body}</tbody></table>")
+
+
+@functools.lru_cache(maxsize=4)
+def scorecard_panel(root: str) -> str:
+    p = f"{root}/reports/model_scorecard/model_scorecard_simgap.json"
+    try:
+        d = json.loads(Path(p).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "<p class='mute'>No model scorecard.</p>"
+    w = d.get("window") or {}
+    cov = d.get("coverage") or {}
+    cells = (d.get("betting") or {}).get("cell") or []
+    sig = [c for c in cells if c.get("signal")]
+    rows = "".join(f"<tr><td>{E(SPORT_LABEL.get(sp, sp))}</td><td>{c.get('games')}</td><td>{c.get('dates')}</td>"
+                   f"<td>{(c.get('bets') or 0):,}</td><td>{(c.get('sim_rows') or 0):,}</td>"
+                   f"<td>{sum(1 for x in sig if x.get('sport') == sp)}</td></tr>" for sp, c in sorted(cov.items()))
+    sig_rows = "".join(
+        f"<tr><td>{E(str(c.get('key')))}</td><td>{c.get('bets')}</td><td>{c.get('games')}</td>"
+        f"<td>{fmt_num((c.get('roi') or 0) * 100)}%</td><td>{fmt_num((c.get('roi_minus_ev') or 0) * 100)}</td></tr>"
+        for c in sorted(sig, key=lambda c: -(c.get("bets") or 0))[:15])
+    return (f"<h4>Model scorecard coverage <span class='mute'>{E(str(w.get('from')))} to {E(str(w.get('to')))}, "
+            f"{w.get('games')} games; {len(sig)} of {len(cells)} betting cells carry a signal</span></h4>"
+            "<table class='narrow'><thead><tr><th>sport</th><th>games</th><th>dates</th><th>graded bets</th>"
+            f"<th>sim rows</th><th>signal cells</th></tr></thead><tbody>{rows}</tbody></table>"
+            + (f"<h4>Signal cells <span class='mute'>largest first</span></h4><div class='scroll'><table class='narrow'>"
+               "<thead><tr><th>cell</th><th>bets</th><th>games</th><th>ROI</th><th>ROI minus EV, pp</th></tr></thead>"
+               f"<tbody>{sig_rows}</tbody></table></div>" if sig_rows else ""))
+
+
+def edge_size_table(sport: str, data: dict[str, Any] | None) -> str:
+    """Calibration by gap size: hit minus model per market x edge bucket (negative = over-confident). The live-rail
+    finding of 12-02: calibrated at 3-5 pp, the shortfall grows with the gap (selection), so per-cell k is the fix."""
+    rep_ = ((data or {}).get("report") or {}).get("sport_market_edge") or {}
+    grid: dict[str, dict[str, Any]] = {}
+    buckets: list[str] = []
+    for key, c in rep_.items():
+        parts = [x.strip() for x in key.split("|")]
+        if len(parts) != 4 or parts[0] != sport or parts[2] != "full":
+            continue
+        grid.setdefault(parts[1], {})[parts[3]] = c
+        if parts[3] not in buckets:
+            buckets.append(parts[3])
+    if not grid:
+        return ""
+    order = [b for b in ("3-5pp", "5-8pp", "8-12pp", "12pp+") if b in buckets] + [b for b in buckets if b not in
+                                                                               ("3-5pp", "5-8pp", "8-12pp", "12pp+")]
+    rows = []
+    for mkt in sorted(grid):
+        tds = []
+        for b in order:
+            c = grid[mkt].get(b)
+            if not c or c.get("status") != "MEASURED":
+                tds.append("<td class='mute'>-</td>")
+                continue
+            v = c.get("hit_minus_model_pp")
+            ci = c.get("hit_minus_model_pp_ci") or [None, None]
+            cls = "bad" if isinstance(ci[1], (int, float)) and ci[1] < 0 else ""
+            tds.append(f"<td class='{cls}' title='{c.get('n')} flags, {c.get('games')} games; CI [{fmt_num(ci[0])}, "
+                       f"{fmt_num(ci[1])}]'>{fmt_num(v)}</td>")
+        rows.append(f"<tr><td>{E(mkt)}</td>{''.join(tds)}</tr>")
+    return (f"<h4>{E(SPORT_LABEL.get(sport, sport))} calibration by gap size <span class='mute'>hit rate minus the "
+            "model's probability, pp; red = over-confident beyond noise</span></h4><table class='narrow'><thead><tr>"
+            "<th>market</th>" + "".join(f"<th>{E(b)}</th>" for b in order) + f"</tr></thead><tbody>{''.join(rows)}"
+            "</tbody></table>")
+
+
+def attention_items(ctx: dict[str, Any]) -> list[tuple[str, str, str]]:
+    """(level, area, text), worst first: live staleness, then missing / stale feeds, then review warnings."""
+    items: list[tuple[str, str, str]] = []
+    for area, sports in AREA_SPORTS.items():
+        for sp in sports:
+            st = (ctx["scans"].get(sp) or {}).get("_stale_games") or []
+            if st:
+                items.append(("bad", area, f"{SPORT_LABEL.get(sp, sp)}: {len(st)} live game(s) with no ledger row "
+                                             f"for over {LIVE_ROW_STALE_S // 60} min: " + "; ".join(st[:4])))
+    for area, feeds in ctx["feeds"].items():
+        for f in feeds:
+            if f["state"] == "missing":
+                items.append(("bad", area, f"{f['label']}: missing"))
+            elif f["state"] == "stale":
+                items.append(("warn", area, f"{f['label']}: {age_text(f['age_h'])} old (clock {age_text(f['clock'])})"))
+    for h in (ctx.get("review") or {}).get("health") or []:
+        if h.get("level") != "ok":
+            items.append(("warn", "cheat-sheets", f"{h.get('check')}: {h.get('detail')}"))
+    items.sort(key=lambda x: x[0] != "bad")
+    return items
+
+
+def _panel_path(here: Path, area: str) -> Path | None:
+    slug = area.replace("-", "_")
+    for cand in (here / "panels" / f"{slug}.py", here / f"{slug}_panel.py"):
+        if cand.exists():
+            return cand
+    return None
+
+
+def load_panels(here: Path, areas: Iterable[str]) -> dict[str, Any]:
+    """{area: module} for every owner panel module found; a module that fails to import maps to the exception."""
+    mods: dict[str, Any] = {}
+    if str(here) not in sys.path:  # owner modules import their own siblings (e.g. mlb_panel -> mlb_panel_impl)
+        sys.path.insert(0, str(here))
+    for area in areas:
+        path = _panel_path(here, area)
+        if path is None:
+            continue
+        try:
+            spec = importlib.util.spec_from_file_location(f"owner_panel_{area.replace('-', '_')}", path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            mod.__owner_watch_path__ = str(path)
+            mods[area] = mod
+        except Exception as exc:  # noqa: BLE001 - one owner's broken file must not break the page
+            mods[area] = exc
+    return mods
+
+
+def render_panel(area: str, mod: Any, ctx: dict[str, Any]) -> str:
+    memo = ctx.setdefault("panel_html", {})  # render() runs twice per build (see build()); panels run once
+    if area not in memo:
+        memo[area] = _render_panel(area, mod, ctx)
+    return memo[area]
+
+
+def _render_panel(area: str, mod: Any, ctx: dict[str, Any]) -> str:
+    if isinstance(mod, Exception):
+        return f"<p class='bad'>{E(area)} panel did not load: {E(type(mod).__name__)}: {E(str(mod)[:200])}</p>"
+    t = time.time()
+    try:
+        params = list(inspect.signature(mod.render).parameters)
+        if params[:2] == ["data_root", "now_utc"] or (params and params[0] == "data_root"):
+            out = mod.render(ctx["root"], ctx["now"])
+        else:
+            out = mod.render(ctx, Path(ctx["out_dir"]), ct_str)
+    except Exception as exc:  # noqa: BLE001
+        out = f"<p class='bad'>{E(area)} panel failed: {E(type(exc).__name__)}: {E(str(exc)[:200])}</p>"
+    ctx.setdefault("panel_seconds", {})[area] = round(time.time() - t, 2)
+    return f"<div class='ownerpanel' data-file='{E(os.path.basename(getattr(mod, '__owner_watch_path__', '')))}'>{out}</div>"
+
+
+def git_show(repo: Path, rel: str) -> str | None:
+    """`origin/main:<rel>` without fetching (other sessions fetch constantly); None when git or the ref fails."""
+    try:
+        r = subprocess.run(["git", "-C", str(repo), "show", f"origin/main:{rel}"], capture_output=True, timeout=30,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.decode("utf-8", "replace") if r.returncode == 0 and r.stdout else None
+
+
 def cheat_sheet_days(root: str, n: int = 7) -> list[dict[str, Any]]:
     out = []
     for p in sorted(glob.glob(f"{root}/cheatsheets_cross/*.graded.json"))[-n:][::-1]:
@@ -600,8 +999,14 @@ def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp
         games.append((not live, -(ls.timestamp() if ls else 0), eid, g, live, ls))
     games.sort()
     out, n_live, n_flags = [], 0, 0
-    for _, _, eid, g, live, ls in games:
+    stale_games = []
+    for i, (_, _, eid, g, live, ls) in enumerate(games):
         n_live += live
+        last_row = parse_iso(g.get("last"))
+        row_age = (now - last_row).total_seconds() if last_row else None
+        stale = bool(live and row_age is not None and row_age > LIVE_ROW_STALE_S)
+        if stale:
+            stale_games.append(f"{g.get('away')} @ {g.get('home')} ({int(row_age // 60)} min)")
         hs = g.get("state_home_score", g.get("home_score"))
         aw = g.get("state_away_score", g.get("away_score"))
         try:
@@ -611,8 +1016,7 @@ def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp
         frac = elapsed_fraction(sport, g.get("state_period"), g.get("state_clock_seconds"))
         per = g.get("state_period")
         clk = g.get("state_clock_seconds")
-        clock = (f"P{per} {int(clk) // 60}:{int(clk) % 60:02d}" if per is not None and isinstance(clk, (int, float))
-                 else (f"P{per}" if per is not None else ""))
+        clock = period_label(sport, per, clk)
         state = (f"{E(str(aw))}-{E(str(hs))} <span class='mute'>{E(clock)}"
                  f"{' &middot; ' + format(frac * 100, '.0f') + '%' if frac is not None else ''}</span>")
         if hs_i is not None:
@@ -641,13 +1045,16 @@ def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp
         flag_txt = (f"<td title='{E(ftip)}'>{nf}<span class='mute'> ({g.get('flags_priceable', 0)} priceable)</span></td>"
                     if nf else "<td class='mute'>0</td>")
         ctx = context_cells((context or {}).get(eid)) if pbp else ""
-        badge = "<span class='live'>LIVE</span> " if live else ""
+        badge = ("<span class='live'>LIVE</span> " if live else "") + (
+            f"<span class='stale' title='newest ledger row {int(row_age // 60)} min old'>STALE</span> " if stale else "")
+        more = "" if live or i < GAMES_SHOWN else " class='more'"
         out.append(
-            f"<tr><td>{badge}{E(str(g.get('away') or '?'))} <span class='mute'>@</span> {E(str(g.get('home') or '?'))}"
+            f"<tr{more}><td>{badge}{E(str(g.get('away') or '?'))} <span class='mute'>@</span> {E(str(g.get('home') or '?'))}"
             f"<div class='mute small'>state {E(ct_str(ls, '%I:%M %p')) if ls else '-'}</div></td>"
             f"<td>{state}</td><td>{E(shape_txt)}</td><td>{pace}</td>"
             f"{edge_cell(lat.get('h2h'), 'h2h')}{edge_cell(lat.get('spreads'), 'spreads')}"
             f"{edge_cell(lat.get('totals'), 'totals')}{flag_txt}{ctx}</tr>")
+    scan["_stale_games"] = stale_games
     return "".join(out), n_live, n_flags
 
 
@@ -676,6 +1083,10 @@ def live_table(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, ro
             "<div class='scroll'><table><thead><tr><th>game</th><th>last state seen (away-home, clock, % played)</th><th>shape</th>"
             "<th>pace (proj. total)</th><th>ML gap</th><th>spread gap</th><th>total gap</th><th>flags today</th>"
             f"{ctx_head}</tr></thead><tbody>{rows}</tbody></table></div>"
+            + (f"<button class='toggle' onclick=\"this.parentNode.classList.toggle('showall');"
+               f"this.textContent=this.parentNode.classList.contains('showall')?'show fewer':'show all "
+               f"{len(scan.get('games') or {})} games'\">show all {len(scan.get('games') or {})} games</button>"
+               if len(scan.get("games") or {}) > GAMES_SHOWN else "") +
             "<p class='note'>Gap = model minus the book's no-vig fair, in points, on the current main line "
             "(home side for ML and spread, over for totals; the label names the side it favours). "
             "<span class='flag'>Green</span> is a flag the rail would show (&ge; 3 pp, quote &le; 120 s) that is "
@@ -728,9 +1139,19 @@ def edge_accuracy_table(sport: str, data: dict[str, Any] | None, src: str | None
                         f"<td class='{cls}'>{fmt_num(hm)} <span class='mute'>[{fmt_num(ci[0])}, {fmt_num(ci[1])}]"
                         f"</span></td><td>{fmt_num(c.get('hit_minus_model_pp'))}</td><td>{E(str(c.get('verdict', '')))}"
                         "</td></tr>")
+    ref = ((meta.get("refusals") or {}).get(sport) or {})
+    ref_txt = ""
+    if ref:
+        tot = sum(v for v in ref.values() if isinstance(v, (int, float)))
+        ref_txt = ("<p class='note'>Rows by outcome: " + ", ".join(
+            f"{E(k.replace('_', ' '))} {v:,} ({v / tot * 100:.0f}%)" for k, v in sorted(ref.items(), key=lambda x: -x[1])
+            if isinstance(v, (int, float))) + "</p>") if tot else ""
     if not rows:
-        return ""
-    return (f"<h4>{E(SPORT_LABEL.get(sport, sport))} MODEL &ne; LINE edge accuracy <span class='mute'>"
+        why = ("no soccer final-score source yet" if sport == "soccer" else
+               "no graded cells for this sport in the tracker's newest run")
+        return (f"<h4>{E(SPORT_LABEL.get(sport, sport))} MODEL &ne; LINE edge accuracy</h4>"
+                f"<p class='mute'>Not graded: {E(why)}.</p>" + ref_txt)
+    return ref_txt + (f"<h4>{E(SPORT_LABEL.get(sport, sport))} MODEL &ne; LINE edge accuracy <span class='mute'>"
             f"{E(str(meta.get('start')))} to {E(str(meta.get('end')))}, flags graded against finals "
             f"&middot; {E(os.path.basename(src or ''))}</span></h4><div class='scroll'><table class='narrow'><thead><tr>"
             "<th>market | segment [| shown on rail or phase]</th><th>flags</th><th>games</th><th>hit minus fair, pp [95% CI]</th>"
@@ -767,12 +1188,22 @@ td.flag,span.flag{background:var(--flagbg);color:var(--good)}td.flagw,span.flagw
 .live{font-size:11px;font-weight:600;color:#fff;background:var(--bad);border-radius:4px;padding:0 4px}
 ul.feeds{list-style:none;padding:0;margin:4px 0;columns:2 340px}ul.feeds li{break-inside:avoid;padding:1px 0}
 a{color:var(--accent)}
+.stale{font-size:11px;font-weight:600;color:#fff;background:var(--warn);border-radius:4px;padding:0 4px}
+tr.more{display:none}.showall tr.more{display:table-row}
+button.toggle{font:inherit;font-size:12px;margin-top:6px;padding:3px 10px;border:1px solid var(--line);border-radius:6px;
+background:transparent;color:var(--accent);cursor:pointer}
+.attn{margin-top:10px;padding:8px 12px;border:1px solid var(--warn);border-radius:8px;background:var(--warnbg)}
+.attn ul{margin:4px 0 0;padding-left:18px}
+.owed{margin:6px 0;padding:6px 10px;border-left:3px solid var(--accent);background:var(--bg);font-size:13px}
+.owed ul{margin:2px 0 0;padding-left:18px}.attn li.bad{color:var(--bad)}.allok{margin:10px 0 0;color:var(--good)}
+ul.flags{margin:4px 0;padding-left:18px;font-size:13px}
 """
 
 
 def render(ctx: dict[str, Any]) -> str:
     now = ctx["now"]
     secs, chips = [], []
+    att = ctx.get("attention") or []
     for a in ctx["areas"]:
         area = a["area"]
         feeds = ctx["feeds"].get(area, [])
@@ -795,24 +1226,40 @@ def render(ctx: dict[str, Any]) -> str:
             f"<li><span class='dot {f['state']}'></span>{E(f['label'])} <span class='mute'>{age_text(f['age_h'])}"
             f"{' (stale: clock ' + age_text(f['clock']) + ')' if f['state'] == 'stale' else ''}</span></li>"
             for f in feeds)
+        owed = sorted((lane or {}).get("owed") or [], key=lambda x: x[1], reverse=True)[:3]
+        owed_txt = ("<div class='owed'><b>Owed / queued</b> <span class='mute'>(owner-block lines naming OWED, QUEUE, "
+                    "DUE, NEXT, BLOCKED, WAITING or LOAD YES, newest first)</span><ul>"
+                    + "".join(f"<li>{E(o[1])} <b>{E(o[0][:40])}</b> {E(o[2][:220])}{'&hellip;' if len(o[2]) > 220 else ''}"
+                              "</li>" for o in owed) + "</ul></div>") if owed else ""
         body = [f"<div class='head'><h2>{E(area)}</h2><span class='mute'>{owner_txt} &middot; "
                 f"{len(kids)} open child lane{'s' if len(kids) != 1 else ''}"
-                f"{': ' + E(', '.join(kids)) if kids else ''}</span><span>{links}</span></div>", last_txt,
-                f"<p class='need'>{E(AREA_NEEDS.get(area, ''))}</p>"]
+                f"{': ' + E(', '.join(kids)) if kids else ''}</span><span>{links}</span></div>", last_txt, owed_txt,
+                f"<p class='need'>{E(getattr(ctx['panels'].get(area), 'NEEDS', None) or AREA_NEEDS.get(area, ''))}</p>"]
         if feed_li:
             body.append(f"<ul class='feeds'>{feed_li}</ul>")
         for sport in AREA_SPORTS.get(area, []):
             scan = ctx["scans"].get(sport)
             if scan is not None:
                 body.append(live_table(area, sport, scan, now, ctx["root"], ctx["context"], ctx["context_span"]))
+            body.append(cheat_sport_line(sport, ctx.get("review")))
+            body.append(edge_size_table(sport, ctx["edge"]))
             body.append(edge_accuracy_table(sport, ctx["edge"], ctx["edge_src"]))
             if area in BASKETBALL_CONTEXT:
                 body.append(context_feature_table(sport, ctx["context_cells"]))
             body.append(accuracy_table(sport, ctx["acc"].get(sport, [])))
+        if area in ("intelligence", "surfaces", "board"):
+            body.append(intelligence_panel(ctx.get("intel") or [], now))
+        if area in ("board", "surfaces", "evaluation"):
+            body.append(suggested_set_panel(ctx["root"]))
+        if area == "live-rail":
+            for sport in ("nba", "ncaab", "wncaab", "nfl", "nhl"):
+                body.append(edge_size_table(sport, ctx["edge"]))
         if area in ("evaluation",):
+            body.append(scorecard_panel(ctx["root"]))
             for sport in ("nba", "ncaab", "wncaab", "nhl", "nfl", "soccer"):
                 body.append(accuracy_table(sport, ctx["acc"].get(sport, [])[:3]))
         if area == "cheat-sheets":
+            body.append(cheat_review_panel(ctx.get("review")))
             rows = "".join(f"<tr><td>{E(str(d['date']))}</td><td>{d['won']}-{d['lost']}"
                            f"{'-' + str(d['other']) if d['other'] else ''}</td>"
                            f"<td class='{'good' if d['units'] > 0 else 'bad'}'>{d['units']:+.2f}</td></tr>"
@@ -827,30 +1274,59 @@ def render(ctx: dict[str, Any]) -> str:
                 per[l.get("area") or "(no area)"] = per.get(l.get("area") or "(no area)", 0) + 1
             rows = "".join(f"<tr><td>{E(k)}</td><td>{v}</td></tr>" for k, v in sorted(per.items(), key=lambda x: -x[1]))
             body.append(f"<h4>Open lanes per area <span class='mute'>{len(ctx['lanes'])} open, from lanes.md "
-                        f"written {E(ct_str(ctx['lanes_mtime']))}</span></h4><table class='narrow'><thead><tr>"
+                        f"read from {E(ctx.get('lanes_src', 'checkout'))}</span></h4><table class='narrow'><thead><tr>"
                         f"<th>area</th><th>open lanes</th></tr></thead><tbody>{rows}</tbody></table>")
+        if area in ctx["panels"]:
+            body.append(render_panel(area, ctx["panels"][area], ctx))
+        n_att = sum(1 for it in att if it[1] == area)
+        if n_att:
+            chips[-1] = chips[-1].replace(f"#area-{E(area)}\" class=\"\"", f"#area-{E(area)}\" class=\"warn\"")
         secs.append(f"<section id='area-{E(area)}'>{''.join(body)}</section>")
     return ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width, initial-scale=1'><meta http-equiv='refresh' content='300'>"
             f"<title>Owner Watch</title><style>{STYLE}</style></head><body><header><h1>Owner Watch</h1>"
             f"<div class='mute'>One panel per owner area (.syndicate/owners.md). Built {E(ct_str(now))} from the "
             f"fleet data root, read-only. Chips with a count have stale or missing feeds.</div>"
-            f"<nav class='chips'>{''.join(chips)}</nav></header><main>{''.join(secs)}</main></body></html>\n")
+            f"<nav class='chips'>{''.join(chips)}</nav>{attention_html(att)}</header><main>{''.join(secs)}</main>"
+            "</body></html>\n")
+
+
+def attention_html(att: list[tuple[str, str, str]]) -> str:
+    if not att:
+        return "<p class='allok'>Nothing needs attention: every feed is inside its clock and no live game is stale.</p>"
+    li = "".join(f"<li class='{lv}'><a href='#area-{E(a)}'>{E(a)}</a> {E(t)}</li>" for lv, a, t in att[:14])
+    more = f"<li class='mute'>and {len(att) - 14} more</li>" if len(att) > 14 else ""
+    return f"<div class='attn'><b>Needs attention ({len(att)})</b><ul>{li}{more}</ul></div>"
 
 
 # ------------------------------------------------------------------------------------------------------- main
 def build(data_root: str, repo: Path, out_dir: Path) -> tuple[str, dict[str, Any]]:
     now = dt.datetime.now(dt.timezone.utc)
+    _DIR_CACHE.clear()
+    suggested_set_panel.cache_clear()
+    scorecard_panel.cache_clear()
     cache_dir = out_dir / "cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
-    owners_md = (repo / ".syndicate" / "owners.md").read_text(encoding="utf-8", errors="replace")
+    stage: dict[str, float] = {}
+    t0 = time.time()
     lanes_path = repo / ".syndicate" / "lanes.md"
-    lanes_md = lanes_path.read_text(encoding="utf-8", errors="replace")
+    owners_md = git_show(repo, ".syndicate/owners.md")
+    lanes_md = git_show(repo, ".syndicate/lanes.md")
+    lanes_src = "origin/main"
+    if owners_md is None or lanes_md is None:
+        owners_md = (repo / ".syndicate" / "owners.md").read_text(encoding="utf-8", errors="replace")
+        lanes_md = lanes_path.read_text(encoding="utf-8", errors="replace")
+        lanes_src = "checkout"
     areas = parse_owners(owners_md)
+    panels = load_panels(Path(__file__).resolve().parent, [a["area"] for a in areas])
+    stage["ledger_md"] = round(time.time() - t0, 2)
+    t0 = time.time()
     feeds = {}
     for a in areas:
+        extra = getattr(panels.get(a["area"]), "FEEDS", None) or []
         feeds[a["area"]] = [dict(label=label, **feed_status(data_root, pat, st, now.timestamp(), str(out_dir)))
-                            for label, pat, st in AREA_FEEDS.get(a["area"], [])]
+                            for label, pat, st in list(AREA_FEEDS.get(a["area"], [])) + list(extra)]
+    stage["feeds"] = round(time.time() - t0, 2)
     scans, acc, timings = {}, {}, {}
     for sports in AREA_SPORTS.values():
         for sp in sports:
@@ -861,13 +1337,25 @@ def build(data_root: str, repo: Path, out_dir: Path) -> tuple[str, dict[str, Any
                 scans[sp] = {"sport": sp, "file": None, "games": {}, "error": str(exc)}
             acc[sp] = nightly_accuracy(data_root, sp)
             timings[sp] = round(time.time() - t, 2)
+    t0 = time.time()
     edge, edge_src = load_edge_accuracy(out_dir)
     context, context_cells_, context_span = load_edge_context(out_dir, cache_dir)
     ctx = {"now": now, "areas": areas, "feeds": feeds, "lanes": parse_lanes(lanes_md),
            "lanes_mtime": lanes_path.stat().st_mtime, "scans": scans, "acc": acc, "root": data_root,
            "edge": edge, "edge_src": edge_src, "cheat": cheat_sheet_days(data_root),
-           "context": context, "context_cells": context_cells_, "context_span": context_span}
-    return render(ctx), {"timings": timings, "areas": len(areas), "edge_src": edge_src}
+           "context": context, "context_cells": context_cells_, "context_span": context_span,
+           "review": load_review(data_root), "intel": intelligence_history(data_root),
+           "out_dir": str(out_dir), "repo": str(repo), "lanes_md": lanes_md, "lanes_src": lanes_src, "panels": panels}
+    stage["inputs"] = round(time.time() - t0, 2)
+    t0 = time.time()
+    # Render the sport tables once first: game_rows records each sport's stale live games, which the attention
+    # summary at the top reads. The second render carries the summary.
+    render(ctx)
+    ctx["attention"] = attention_items(ctx)
+    page = render(ctx)
+    stage["render"] = round(time.time() - t0, 2)
+    return page, {"timings": timings, "stages": stage, "panels": ctx.get("panel_seconds", {}), "areas": len(areas),
+                  "lanes": lanes_src, "edge_src": edge_src}
 
 
 def main(argv: Iterable[str] | None = None) -> int:
@@ -879,6 +1367,14 @@ def main(argv: Iterable[str] | None = None) -> int:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     log = out_dir / "build.log"
+    lock = out_dir / "build.lock"
+    try:  # one build at a time; a lock older than 10 min is a dead build's and is taken over
+        if lock.exists() and time.time() - lock.stat().st_mtime < 600:
+            print("skip: another build holds build.lock", flush=True)
+            return 0
+        lock.write_text(str(os.getpid()), encoding="utf-8")
+    except OSError:
+        pass
     t = time.time()
     try:
         page, info = build(args.data_root, Path(args.repo), out_dir)
@@ -892,6 +1388,10 @@ def main(argv: Iterable[str] | None = None) -> int:
         lines = log.read_text(encoding="utf-8").splitlines()[-299:] if log.exists() else []
         lines.append(f"{dt.datetime.now().isoformat(timespec='seconds')} {msg}")
         log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+    try:
+        lock.unlink()
     except OSError:
         pass
     print(msg, flush=True)

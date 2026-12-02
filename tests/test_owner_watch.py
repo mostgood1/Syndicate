@@ -159,3 +159,44 @@ def test_local_feed_reads_the_out_dir_not_the_data_root(tmp_path):
                         str(tmp_path))
     assert st["state"] == "ok"
     assert ow.feed_status("//nowhere", "{out_dir}/inputs/missing.json", 48, 0, str(tmp_path))["state"] == "missing"
+
+
+def test_owner_panel_slots_both_signatures_and_failures_stay_local(tmp_path):
+    (tmp_path / "panels").mkdir()
+    (tmp_path / "panels/college_basketball.py").write_text(
+        "NEEDS = 'custom need'\nFEEDS = [('x', 'a/*', 1)]\n"
+        "def render(ctx, out_dir, ct_str):\n    return '<p>cbb ' + ctx['root'] + '</p>'\n")
+    (tmp_path / "mlb_panel.py").write_text("def render(data_root, now_utc):\n    return '<p>mlb ok</p>'\n")
+    (tmp_path / "nhl_panel.py").write_text("def render(ctx, out_dir, ct_str):\n    raise ValueError('boom')\n")
+    mods = ow.load_panels(tmp_path, ["college-basketball", "mlb", "nhl", "soccer"])
+    assert set(mods) == {"college-basketball", "mlb", "nhl"}
+    assert mods["college-basketball"].NEEDS == "custom need"
+    ctx = {"root": "R", "now": None, "out_dir": str(tmp_path)}
+    assert "cbb R" in ow.render_panel("college-basketball", mods["college-basketball"], ctx)
+    assert "mlb ok" in ow.render_panel("mlb", mods["mlb"], ctx)
+    assert "nhl panel failed: ValueError" in ow.render_panel("nhl", mods["nhl"], ctx)
+
+
+def test_feed_status_lists_a_directory_once(tmp_path):
+    (tmp_path / "d").mkdir()
+    for n in ("a_1.json", "a_2.json", "b.txt"):
+        (tmp_path / "d" / n).write_text("x")
+    ow._DIR_CACHE.clear()
+    st = ow.feed_status(str(tmp_path), "d/a_*.json", 1, __import__("time").time())
+    assert st["state"] == "ok" and st["file"].startswith("a_")
+    assert ow.feed_status(str(tmp_path), "d/zz*", 1, 0)["state"] == "missing"
+
+
+def test_period_labels():
+    assert ow.period_label("nhl", 5, 300) == "SO"
+    assert ow.period_label("nhl", 4, 120) == "OT 2:00"
+    assert ow.period_label("ncaab", 2, 61) == "P2 1:01"
+
+
+def test_owner_block_newest_line_reads_bold_and_nested_bullets():
+    text = ("## OPEN\n\n### cheat-sheets — OPEN — opened 2026-10-14 — session s\n- Area: cheat-sheets\n"
+            "- **LOAN NOTE 2026-11-29 ~1:35 PM CST:** lent\n  - **RETURNED 2026-11-30 ~3 PM:** back\n"
+            "- READING 2026-10-21 11:50 PM CT reconcile\n- QUEUE 2026-11-28 (owed): #1 then #2\n")
+    lane = ow.parse_lanes(text)["cheat-sheets"]
+    assert lane["last"][:2] == ("RETURNED", "2026-11-30")
+    assert [o[1] for o in lane["owed"]] == ["2026-11-28"]
