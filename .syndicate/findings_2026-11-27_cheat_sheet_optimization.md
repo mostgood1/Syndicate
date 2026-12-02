@@ -1141,3 +1141,19 @@ betting change no.
 - Until then, the scorecard's pooled Game lines: value cell reads "close on X% of its bets".
 - Re-running `write_postmortem` for past days is a fleet write: the user's call.
 - The loan returns to `result-cards` once a fleet reconcile has written game-line records.
+
+### 17a. LOADED and re-run (2026-12-02): every game-line value bet since 11-13 carries its close
+
+User 2026-12-02 "Yes, re-run them" to "Re-run the ledger for 11-13 to 11-30 once the fleet carries the fix?".
+- The fleet did not carry it, so this lane loaded it: fleet ff `7ca98e9e1` -> `5e865ad81` at 14:09:20Z (8:09 AM CST), ff
+  only. The range's only code is this lane's two files (deploys.md 2026-12-02 14:09:20Z).
+- The reconcile's own `write_postmortem` then re-wrote the ledger of every reconciled sheet 11-13..11-30 (85 sport-days,
+  backed up first in `~/cheatsheet_ledger_backup_2026-12-02/`).
+- **Measured against the backup:** +61 game-line value records, 61 with a close, 0 lost, 0 closes lost, 0 fields changed
+  on any other record. The dry run had predicted exactly that.
+- **The pooled cell now, on the fleet's own ledgers:** Game lines: value 61 of 63 bets with a close, EV at the close
+  +3.41% [+2.88, +3.90], hits vs the close -6.23 [-18.24, +6.47]. It beats the close: keep and watch, never size up.
+  Section 17's caveat stands.
+- The 2 bets left are 12-01 NCAAB game lines: 12-01's ledger was written at 6:53 AM CST by the pre-fix code, and tonight's
+  10:50 PM run (the first scheduled run on the fix) rewrites it. Owed: that run's `SCORECARD ... closes=` line and 63 of 63.
+- The loan is returned to `result-cards`.
