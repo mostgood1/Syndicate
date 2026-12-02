@@ -26,7 +26,9 @@ from typing import Any, Mapping
 
 VERSION = "live_gap_k/2026-12-02"
 SWITCH = "SYNDICATE_LIVE_GAP_CALIBRATION"
-MARKER = "live_gap_calibration"
+#: The join stamps this module's result under #847's own marker (`cell_calibration.LIVE_PROB_MARKER`), so the
+#: optimizer overlay's edge_shrink skip and the rail's (a) treat the line as already calibrated (no double shrink).
+MARKER = "live_cell_calibration"
 _ON_VALUES = frozenset({"on", "1", "true", "yes"})
 _EPS = 1e-6
 

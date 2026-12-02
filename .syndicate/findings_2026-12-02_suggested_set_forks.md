@@ -33,12 +33,22 @@ Lane `syndicate-decision-engine` (owner), session 3ad51ed8, project thread "Synd
    the venue is >= 0 on 0 of 49 venue quotes on 12-01/12-02 (3 of 21 on 11-27). The suggested set cannot be
    traded at +EV on our venues; live venue orders do not come from it (`plan_requires_suggested` on every venue
    destination).
-4. **New today, unexplained: NBA model probability collapsed onto the market.** Rows whose `p_model` equals `p_market`
-   to within 0.1 pp: `nba game nba_smart_sim_draws` 9 of 132 (12-01 build) -> **834 of 1,124** (12-02 17:36Z);
-   `nba prop nba_smart_sim_ladder` 207 of 320 today. `ncaab game college_pregame_sim` is 429 of 429 / 103 of 109 on both
-   days (looks structural). No NBA game cell for full-game pregame is in `model_cell_calibration.json`, so the display
-   calibration does not explain it. No code under `syndicate/` or `pipeline/` loaded between the two builds (the 14:09Z
-   ff was ff-only: no role restart, so the refresh-worker that builds the records runs the same code). NOT root-caused. Next: read `model_probability_raw` / `calibration_method` /
-   `projection.model_probability` on the NBA board rows for 12-02 vs 12-01, starting at
-   `layer2_board.py:2840` (`p_raw = explicit if explicit is not None else fair + edge`). A row with no explicit
-   probability and a 0 edge reads as model == fair.
+4. **RETRACTED `[12:05 PM CST]`: "NBA model probability collapsed onto the market today".** The 9 of 132 baseline was
+   the 12-01 slate's FINAL build (05:58Z 12-02), which runs after the games and holds few pregame NBA rows, so it was
+   compared with a midday pregame build. The like-for-like reading is the last pregame record per line
+   (`<date>.pregame_lines.jsonl.gz`, `last`). On it, `nba game nba_smart_sim_draws` has model == market within 0.1 pp on
+   1,745 of 2,179 (11-24), 1,703 of 2,169 (11-28), 2,793 of 3,539 (11-30), 3,111 of 4,052 (12-01) and 1,795 of 2,851
+   (12-02 so far). `nba prop nba_smart_sim_ladder` is about 65% every slate (671 of 955 ... 610 of 922). The pattern is
+   **structural since at least 11-24**, so the 11:41 AM CST web reload (#140) and the default-off basketball engine
+   change are exonerated. `ncaab game college_pregame_sim` is at or near 100% on every slate read.
+   **ALREADY KNOWN, by design `[12:15 PM CST]`.** `engine_experts.py:139-146` (measured 2026-11-10): "the pregame margin
+   distribution is anchored on the market's spread, so P(cover) at the market's line IS the market". The engine learner
+   already refuses such rows as `model_anchored_to_prior` (`ANCHOR_TOL` 1e-5, line 378). The basketball owner read the
+   producers on 12-02 (0 of 11 raw totals on the market, the same back to 11-28), which fits: the sim's own centre is
+   off-market, and the per-line probability is re-centred on the market line downstream. Nothing new happened.
+   **Sized on it?** Not through the DecisionRecord: `model_shift_pp` is 0 on every anchored row (w_model 0 by
+   `DEFAULT_MODEL_WEIGHT = 0.0` or an unearned w*), so `p_decision` = the market. Staking derives
+   `model_probability = fair + model_edge_pct/100` (`staked_probability_profile.py:17`), and an anchored row's model edge
+   is about 0, so it carries no model stake. The suggested set's EV on these rows is the sportsbook price against the
+   fair (item 2). Not separately measured on settled orders in this read.
+   The real gap is in the agreement report: F3 counts these anchored ties as "sim opposes" (item 1).

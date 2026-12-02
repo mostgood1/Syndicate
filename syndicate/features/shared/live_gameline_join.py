@@ -1943,6 +1943,14 @@ def _cell_calibrate(out: dict[str, Any], live_cell: Any, model_prob: float, mark
 
         found = _cc.live_probability(*live_cell, model_prob, market_prob)
         if found is None:
+            # Lane layer2-rail-monitor 2026-12-02 (loan of this step): the gap-size shrink, only where (d) did not
+            # act, behind its own switch (SYNDICATE_LIVE_GAP_CALIBRATION; absent = off = returns as before). Its stamp
+            # goes under (d)'s marker on purpose, so optimizer_overlay skips edge_shrink and the rail does not
+            # calibrate the line again: one shrink per line, never two. The stamp's "version" names which one acted.
+            from syndicate.features.shared import live_gap_calibration as _gap
+
+            found = _gap.live_probability(*live_cell, model_prob, market_prob)
+        if found is None:
             return std_err, model_prob
         p_new, stamp = found
         new_err = _cc.live_std_err(model_prob, market_prob, p_new, std_err, stamp)
