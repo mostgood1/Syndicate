@@ -3358,15 +3358,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
   - Load: `LIVE_ODDS_WORKER__SYNDICATE_NHL_WEB_SCOREBOARD_WRITE=on` + `WEB__SYNDICATE_NHL_WEB_DISK_ONLY=on` at a drained full down/up on a checkout containing `f57fcd828`. Kit `C:\tmp\w885_nhl_webcalls\kit_env_nhl881.sh` (sha16 `1958460dbb2528ca`; check/apply/restore; NO_CODE rc 7, CONFLICT rc 5; self-test PASS 18:15Z, `selftest_kit881.out`, real env file hash unchanged). After the up: `after_up_881.py <date>` (sha16 `3de5b02f12586f9c`). Prediction: findings section 6 (P1-P5).
   - Not done here (findings section 7): the cards page still reads only the CSV; the live lens's per-player lens has never had data; `/nhl/api/cards` p90 12.9 s is a lead.
 
-### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
-- Area: ledger
-- Goal: Own the ledger and session-tooling area (.syndicate/owners.md; user 'Yes, as drawn' and 'yes proceed' 2026-11-29): the area registry, the lane/todo/state checkers and the session-start hooks stay coherent, and check_area_owners.py reports no NO_OWNER, TOO_MANY_KIDS or OWNER_QUIET before it starts enforcing on 2026-12-07. Driven from the claude.ai project 'Syndicate Oversight' (cloud thread 'Assign one owner per sport, endpoint and feature'); edits land as PRs to main.
-- Files: none (ledger-only: this block, plus one Area or pointer line per ledger child lane; registry rows change only on the user's yes)
-- Hypothesis: n/a (an owner lane, not diagnostic)
-- Falsification test: n/a
-- Verification: scripts/check_area_owners.py --digest prints nothing for area ledger; each registry change has a dated line here naming the user's yes
-- Blocked by: none
-
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
