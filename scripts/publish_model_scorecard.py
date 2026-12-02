@@ -220,6 +220,74 @@ def fetch_chips_with_retry(bs: Any, day: str, *, attempts: int = 4) -> list[Any]
     raise last if last is not None else RuntimeError("unreachable")
 
 
+def repair_chip_scores(chips: list[Any], day: str, espn: Any) -> tuple[list[Any], dict[str, int]]:
+    """Fill a FINAL chip's missing scores from ESPN's scoreboard before grading (evaluation owner, 2026-12-02).
+
+    `/api/board/game-chips` served every NBA chip of 2026-11-25 (and 2026-11-05) as `final` with null scores, so
+    `grade_population` counted each game line `final_score_unparseable` -- 1,618 rows on 11-25, 332 on 11-05 -- and,
+    that not being a not-final reason, committed the games with those rows lost. This runs OUTSIDE the hashed grader
+    core (`grader_signature`), so it resets no history: the grade is the same `settle_from_score` on the same final,
+    read from ESPN's completed event instead of a chip that dropped it. Only a chip that is final, lacks a score, and
+    matches exactly one COMPLETED ESPN event in its own home/away orientation is filled; anything else is left as is.
+    `espn` is a `population_outcomes_espn.EspnPopulationSettler` (its scoreboard read is cached and immutable once
+    every event is complete). Read-only; prices, stakes and places nothing.
+    """
+    from syndicate.features.shared.population_outcomes_espn import HANDLED_SPORTS
+
+    counts = {"repaired": 0, "unmatched": 0, "not_completed": 0}
+    boards: dict[str, Any] = {}
+    out: list[Any] = []
+    for chip in chips:
+        if not isinstance(chip, dict):
+            out.append(chip)
+            continue
+        sport = str(chip.get("sport") or "").strip().lower()
+        away, home = chip.get("away"), chip.get("home")
+        if (sport not in HANDLED_SPORTS or str(chip.get("state") or "").strip().lower() != "final"
+                or not isinstance(away, dict) or not isinstance(home, dict)):
+            out.append(chip)
+            continue
+        try:
+            int(away.get("score")), int(home.get("score"))
+            out.append(chip)
+            continue
+        except (TypeError, ValueError):
+            pass
+        if sport not in boards:
+            try:
+                boards[sport] = espn._scoreboard(sport, day) or []
+            except Exception as exc:  # noqa: BLE001 - an unreadable board leaves the chip as served
+                log(f"CHIP_SCORE_REPAIR_BOARD_FAILED {sport} {day} {type(exc).__name__}: {exc}")
+                boards[sport] = []
+
+        def key(side: dict[str, Any]) -> Any:
+            return espn._team_key(sport, [side.get(f) for f in ("name", "key", "abbreviation", "abbr") if side.get(f)])
+
+        home_key, away_key = key(home), key(away)
+        hits = [e for e in boards[sport] if home_key and away_key
+                and espn._team_key(sport, e["home"]["names"]) == home_key
+                and espn._team_key(sport, e["away"]["names"]) == away_key]
+        if len(hits) != 1:
+            counts["unmatched"] += 1
+            out.append(chip)
+            continue
+        event = hits[0]
+        if not event.get("completed") or event["home"].get("score") is None or event["away"].get("score") is None:
+            counts["not_completed"] += 1
+            out.append(chip)
+            continue
+        out.append({**chip, "away": {**away, "score": int(round(event["away"]["score"]))},
+                    "home": {**home, "score": int(round(event["home"]["score"]))}, "score_source": "espn_scoreboard"})
+        counts["repaired"] += 1
+    if any(counts.values()):
+        log(f"CHIP_SCORE_REPAIR {day} {json.dumps(counts, sort_keys=True)}")
+    return out, counts
+
+
+def fetch_chips_repaired(bs: Any, espn: Any, day: str) -> list[Any]:
+    return repair_chip_scores(fetch_chips_with_retry(bs, day), day, espn)[0]
+
+
 def grader_signature(bs: Any, settler: Any) -> tuple[str, dict[str, str], dict[str, Any]]:
     """(core signature, per-sport versions, report block).
 
@@ -343,6 +411,8 @@ def main(argv: list[str] | None = None) -> int:
 
     mlb = MlbPropGrader(cache_dir=cache / "statsapi")
     settler = build_extra_settler(cache_dir=cache / "settlers", fetch_export=reader.text)
+    from syndicate.features.shared.population_outcomes_espn import EspnPopulationSettler
+    espn_scores = EspnPopulationSettler(cache_dir=cache / "chip_score_repair")
     signature, sport_versions, grader = grader_signature(bs, settler)
     log(f"GRADER {json.dumps(grader, sort_keys=True)}")
 
@@ -444,7 +514,7 @@ def main(argv: list[str] | None = None) -> int:
         grade = sge.wrap_grade(grade, sg_state, game_key=msc.game_key, base=base_grade,
                                quiet=lambda: sge.keep_counters(settler, "handled", "errors"))
     grading = msc.grade_pending(state, today=today, grade=grade,
-                                chips_for=functools.partial(fetch_chips_with_retry, bs),
+                                chips_for=functools.partial(fetch_chips_repaired, bs, espn_scores),
                                 central_date=bs.SCORECARD.central_date)
     msc.prune(state, today)
     log(f"GRADED {grading} settlers={settler.report()}")
