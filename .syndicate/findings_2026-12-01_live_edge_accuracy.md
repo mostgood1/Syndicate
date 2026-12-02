@@ -171,7 +171,7 @@ About 150 cells were read at once, so roughly 7 will clear 0 by chance. Below ar
 - **O6 (momentum) gets a narrow form:** a 2-minute scoring run, on totals, in college. Test it in the engine only together with the bonus, because both are free-throw and possession effects.
 - **Foul trouble: not worth building now** (no signal).
 
-## PRE-REGISTERED 2026-12-02 ~9:35 AM CST, before any 12-02 game finished `[user 12-02 "proceed" to "Pre-register the bonus, 2-minute-run and ML-leader rules on 12-02 to 12-15 games before changing anything"]`
+## PRE-REGISTERED 2026-12-02 9:25 AM CST (pushed 15:25:19Z, `3e31abb39`), before any 12-02 game finished `[user 12-02 "proceed" to "Pre-register the bonus, 2-minute-run and ML-leader rules on 12-02 to 12-15 games before changing anything"]`
 
 The rules, population, thresholds and verdict logic are fixed in `scripts/live_edge_prereg_1202.py`, with tests in `tests/test_live_edge_prereg_1202.py`.
 - **Window:** Central slate dates 12-02..12-15.
