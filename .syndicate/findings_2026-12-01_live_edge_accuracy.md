@@ -271,3 +271,41 @@ These are rough, so FIT them with #847's fitter rather than read them off.
 - **Bowls are pre-registered as post-#835** (if it loads; if not, as production).
 - **R6:** NCAAF full-game totals flags, by the tracker's default rule, on slate dates from the load through the last bowl.
 - **Verdict:** R1-R5's logic in `scripts/live_edge_prereg_1202.py` (PASS: 95% game CI > 0 and point >= +2.4; FAIL: upper < +2.4), with a 30-game minimum. Graded once, after the last bowl.
+
+## 2026-12-02: football play-by-play context (`scripts/live_edge_context_football.py`)
+
+**Coverage.** 11,065 graded NCAAF and NFL flags, 11-17..12-01, from 162 games. 0 games lacked play-by-play.
+- NCAAF flags are placed at the ledger's game clock.
+- NFL flags are placed by wallclock (45 flags): NFL ledger rows carry no game state, and they are ML only.
+- Output: `C:\tmp\live_edge_accuracy\ctx_fb.{md,json,jsonl}`.
+
+**NCAAF totals (+9.7 [+6.6, +12.7], 135 games): the edge does not depend on the game situation.** It is positive in every bucket of:
+- scoring pace
+- play pace
+- yards per play
+- field position
+- down
+
+The strongest bucket is flags going with a hot scoring pace, +14.2 [+8.7, +19.3]. Taken with the #835 re-score, this is a CENTRE edge: the engine's level against the market's. It is not a situational one, so no football feature is proposed for totals.
+
+**NCAAF spreads (+5.2 [+2.6, +7.8]): backing the team that is behind, or that has played worse, beats the line.**
+
+| bucket | hit - fair pp [95% CI] | games |
+|---|---|---|
+| flagged team trailing | **+13.6 [+7.0, +20.4]** | 134 |
+| flagged team leading by 6+ | +0.2 [-6.7, +7.1], over-confident -9.6 | 133 |
+| flagged team out-gained (yards per play diff low) | +11.5 [+2.6, +19.2] | 127 |
+| flagged team out-gaining (high) | -0.1 [-7.5, +7.5] | 128 |
+| opponent in the red zone right now | +13.3 [+5.8, +20.8] | 107 |
+
+**The same shape as NBA spreads.** There, backing a team trailing or level reads +7.8 [+2.5, +13.1] (R5). The market over-reacts to the scoreboard and the box score; the model's regression toward the pregame strengths is right.
+
+**NCAAB moneyline is the exception:** there the model over-rates comebacks (R4).
+
+**Moneyline is flat in both football sports.** NFL is too thin to read (45 flags).
+
+**R7, registered 2026-12-02 (before any bowl):**
+- **Population:** NCAAF full-game spreads flags on a team trailing (margin_for_flag < 0), by the tracker's default rule.
+- **Window:** slate dates from the #835 load through the last bowl. If #835 does not load, from 12-08.
+- **Verdict:** R1-R5's verdict logic, with a 30-game minimum.
+- **Grade:** once, after the last bowl, beside R6.
