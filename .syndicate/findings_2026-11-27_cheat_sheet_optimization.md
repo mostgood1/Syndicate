@@ -1091,3 +1091,53 @@ writing v10 showed the premise false:
 
 Section 16's other findings stand: the instrument check, Value's watch, the game-line close gap (proposal 2) and the
 readings.
+
+## 17. The game-line close gap -- FIXED (`6d254d620`, not loaded): Game lines: value beats the close since 11-13 (+3.41% [+2.87, +3.91], 61 bets); the rule says keep and watch
+
+User 2026-12-01 "Yes, take it" to "May I take play_card_results.py from the result-cards lane to fix the game-line close
+gap?". The loan (`sheet_postmortem`'s game-line branch ONLY) is recorded in both lane blocks (`15ca5beca`).
+
+**Measured first** (fleet, read-only, sheets 11-13..11-30):
+- Stored sheets carry `sections` (85 of 85) but never `sections.lines_value`.
+- The record derives 73 game-line value bets, 61 of them graded.
+- 0 posted line entries, so the record's posted pins change nothing here.
+- 0 game-line records in any ledger.
+
+**The fix:** when a sheet does not carry `lines_value`, `sheet_postmortem` derives it as the record does
+(`game_line_sections(lines)["value"]`). A sheet that stores the section is read as stored.
+- The test helper that built "stored" sheets used to add `lines_value`, which no real sheet has. It hid the bug; it no
+  longer adds it.
+- New test: off != on (2 tests fail on the old code, pass on the new). 319 pass across 31 cheat-sheet, play-card and
+  reconcile test files.
+
+**Read-only replay of the fixed ledger** on those sheets: 61 game-line records, **61 with a close**
+(`grade_play_cards.closing_fairs`, the reconcile's own call; spreads, totals and moneylines all close).
+
+**The pre-registered cell, Game lines: value since 11-13** (scorecard math, intervals over games):
+
+| bets with a close | games | EV shown | fair's move, pts [95%] | EV at the close [95%] | hits vs the close, pts [95%] | W-L, units |
+|---|---|---|---|---|---|---|
+| 61 of 61 | 60 | +3.56% | -0.08 [-0.36, +0.13] | **+3.41% [+2.87, +3.91]** | -6.23 [-18.84, +6.71] | 27-34, -5.12 u |
+
+- **The rule says: beats the close, so keep and watch it, never size up on it.**
+- By sport: NCAAF +4.11% [+3.79, +4.44] over 31 (beats). NCAAB +2.69% over 23, soccer 4, NBA 2 and NHL 1 are readings.
+- **Same caveat as Value (section 16).**
+  - The fair barely moves (-0.08). So "beats the close" here says the best price taken sat about 3.5% above the
+    market's median fair, both when shown and at the close.
+  - Hits run 6.2 points under the close, which is within noise but on the same side as Value's. If that persists, the
+    close over-rates these outlier prices.
+
+**With section 16a, the rule's full answer since 11-13:**
+- Value, Price plays, Defender matchups and Game lines: value beat the close: keep and watch.
+- Syndicate picks are within noise.
+- QB vs this secondary is a reading.
+- No proposal.
+
+**Loading.** The reconcile runs from `~/Syndicate`, so the fix takes effect at the next fleet ff. Measurement only;
+betting change no.
+- Each nightly run rewrites the ledgers of the days it reconciles: today, the 2 days before, and catch-up days with an
+  open featured bet.
+- So 11-13..11-28 keep no game-line records unless they are re-run.
+- Until then, the scorecard's pooled Game lines: value cell reads "close on X% of its bets".
+- Re-running `write_postmortem` for past days is a fleet write: the user's call.
+- The loan returns to `result-cards` once a fleet reconcile has written game-line records.
