@@ -38,9 +38,12 @@ E = html.escape
 # once it matches (anchored at a line start, so prose that merely MENTIONS the marker does not count), or the lane
 # is CLOSED, the row shows DONE. Keep in step with the lanes' own blocks; the owner edits this list.
 OWED: list[dict[str, str]] = [
-    {"when": "2026-12-02 10:00", "lane": "live-bet-timing-forward",
-     "what": "#830 forward test of C1-C6 scored (task live-bet-timing-forward-830); then the lane closes",
-     "done": r"(?!)"},  # done only when the lane is CLOSED
+    {"when": "2026-12-07 14:00", "lane": "portfolio-monitor",
+     "what": "#830 C3 (NCAAB ride the run) and C4r (WNCAAB home live ML) HOLD: the user's decision (from closed lane live-bet-timing-forward)",
+     "done": r"(?m)^\s*-\s*\**(?:DECIDED|DECISION)[^\n]*(?:C3|C4r)"},
+    {"when": "2027-01-13", "lane": "portfolio-monitor",
+     "what": "#830 C4 NFL longer-window re-run (INSUFFICIENT at 27 games)",
+     "done": r"(?m)^\s*-\s*\**[^\n]*C4 NFL[^\n]*(?:HOLDS|FAILS|NOT CONFIRMED)"},
     {"when": "2026-12-06", "lane": "clv-fair-close",
      "what": "fair-close coverage share by venue (Polymarket same-book n >= 10, bar 60%)",
      "done": r"(?m)^\s*-\s*\**(?:STATUS [^:]*: )?GOAL(?: VERDICT[^:]*)?:?\**:? \**MET"},
