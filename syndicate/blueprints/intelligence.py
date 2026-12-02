@@ -694,6 +694,34 @@ def _serialize_once_enabled() -> bool:
     return raw not in {"0", "false", "no", "off"}
 
 
+def _client_already_holds(payload_hash: str, envelope_fields: Mapping[str, object]) -> bool:
+    """True when the caller says it already holds exactly this board (lane
+    surface-consistency-oversight, 2026-12-02): its `known_response_hash` equals the
+    hash of the bytes we would send, AND its `known_state_last_updated` equals this
+    response's `state_last_updated`. Those are the two things the page compares
+    before it re-renders (`loadIntelligence`: `hasFreshPayload` / `workerStateChanged`),
+    so a stub can only replace a response the page would have dropped unrendered.
+
+    OPT-IN by the caller: a request without `known_response_hash` gets the full
+    response, byte for byte as before. The board page polls every 60 s and each
+    tick re-downloaded the whole board (~4-5 MB gzip) to find it unchanged.
+    Never raises: any doubt sends the full response.
+    """
+    try:
+        body = request.get_json(silent=True) if request else None
+    except Exception:
+        return False
+    if not isinstance(body, dict) or not payload_hash:
+        return False
+    known_hash = str(body.get("known_response_hash") or "").strip()
+    if not known_hash or known_hash != payload_hash:
+        return False
+    if "known_state_last_updated" not in body:
+        return False
+    known_state = str(body.get("known_state_last_updated") or "").strip()
+    return known_state == str(envelope_fields.get("state_last_updated") or "").strip()
+
+
 def _versioned_query_json_response(
     response_payload: dict[str, object],
     envelope_fields: Mapping[str, object],
@@ -734,6 +762,9 @@ def _versioned_query_json_response(
     if not single_pass:
         versioned = _versioned_query_response(response_payload)
         versioned.update(envelope_fields)
+        if _client_already_holds(str(versioned.get("response_hash") or ""), envelope_fields):
+            versioned.pop("response", None)
+            versioned["unchanged"] = True
         return jsonify(versioned)
     separators = (",", ":")
     safe_payload = _json_safe_value(dict(response_payload))
@@ -746,6 +777,20 @@ def _versioned_query_json_response(
     ).encode("utf-8")
     del safe_payload
     payload_hash = hashlib.sha256(body).hexdigest()
+    if _client_already_holds(payload_hash, envelope_fields):
+        del body
+        stub: dict[str, object] = {
+            "version": payload_hash,
+            "timestamp": _server_timestamp(),
+            "response_hash": payload_hash,
+            "unchanged": True,
+        }
+        stub.update({k: v for k, v in envelope_fields.items() if k != "response"})
+        stub_response = current_app.response_class(
+            provider.dumps(stub, separators=separators).encode("utf-8") + b"\n", mimetype=provider.mimetype
+        )
+        setattr(stub_response, _SERIALIZE_ONCE_MARK, True)
+        return stub_response
     # A placeholder string stands in for the payload while the small envelope goes
     # through the provider (NaN guard, key order and all). It is then replaced by the
     # bytes above. A uuid cannot occur in the envelope by accident, and the count
@@ -2543,7 +2588,73 @@ def _slim_embedded_board_payload(response: Any) -> Any:
     # `_dropped_row_aliases` (`:725-750`) whichever producer sent them. The embed never
     # applied it: measured 2026-09-22, `trace` 0.69 MB + `score_breakdown` 0.98 MB per row
     # list. Applied here, on the template's copy only, never on the API's.
-    return _drop_unconsumed_row_diagnostics(slim)
+    return _drop_embed_unread_row_fields(_drop_unconsumed_row_diagnostics(slim))
+
+
+#: Row fields that NO page reads, dropped from the HTML EMBED only (lane
+#: surface-consistency-oversight, 2026-12-02). Measured on the fleet's served
+#: `/intelligence` 22:1xZ: 26.3 MB raw / 3.51 MB gzip -> 23.3 MB / 3.19 MB.
+#:
+#: EMBED ONLY, never the API: the query response has consumers outside the page
+#: (`scripts/surface_consistency_check.py` reads `suggested_reasons`, among
+#: others), and the page re-fetches the full query right after rendering the
+#: embed anyway. The only consumer of the embed is `intelligence.html`, and
+#: `tests/test_embed_unread_row_fields.py` re-proves on every run that no
+#: template and no `syndicate/static` script names any of these, in any form,
+#: so the next field the page starts reading fails a test instead of a card.
+_EMBED_UNREAD_ROW_FIELDS = (
+    "inplay_overlay",
+    "market_posted",
+    "movement_age_seconds",
+    "movement_basis",
+    "movement_book",
+    "movement_line_delta",
+    "movement_line_gate_waived",
+    "movement_line_prob_delta_pp",
+    "movement_open_bookmaker",
+    "movement_open_line",
+    "movement_open_price",
+    "movement_opening_match",
+    "movement_price_not_comparable",
+    "movement_price_to",
+    "movement_prob_delta_pp",
+    "movement_series_basis",
+    "movement_since",
+    "movement_summary",
+    "sim_view_basis",
+    "simulated_edge",
+    "steam_basis",
+    "steam_reason",
+    "subject_key",
+    "suggested_reasons",
+    "surface_key",
+)
+_EMBED_UNREAD_ROW_LISTS = ("ranked_all", "top_live_opportunities")
+
+
+def _drop_embed_unread_row_fields(response: Any) -> Any:
+    """Strip `_EMBED_UNREAD_ROW_FIELDS` from the embed's row lists, and SAY SO
+    (`_embed_dropped_row_fields`). Rows are copied, never mutated: the hydrated
+    lists can share row objects with cached state."""
+    if not isinstance(response, dict):
+        return response
+    drop = frozenset(_EMBED_UNREAD_ROW_FIELDS)
+    slim = dict(response)
+    dropped = False
+    for key in _EMBED_UNREAD_ROW_LISTS:
+        rows = slim.get(key)
+        if not isinstance(rows, list):
+            continue
+        out = []
+        for row in rows:
+            if isinstance(row, dict) and not drop.isdisjoint(row):
+                row = {k: v for k, v in row.items() if k not in drop}
+                dropped = True
+            out.append(row)
+        slim[key] = out
+    if dropped:
+        slim["_embed_dropped_row_fields"] = list(_EMBED_UNREAD_ROW_FIELDS)
+    return slim
 
 
 # THE EMBED IS BUILT ONCE PER WINDOW, NOT ONCE PER REQUEST.
@@ -2675,15 +2786,24 @@ def _home_embed_lock(key: str) -> "threading.Lock":
 def _home_embed_max_stale_seconds() -> int:
     """How old a copy may be and still be served while a refresh runs behind it.
 
-    Default 10 min. Past this the caller waits for a real build: the point of
-    serving stale is to keep a request slot free, not to show a board from an
-    hour ago after a quiet period.
+    Default 60 min (was 10; lane surface-consistency-oversight, 2026-12-02).
+    Past this the caller waits for a real build.
+
+    Why 60: the page renders the embed and IMMEDIATELY fetches the current board
+    (`loadIntelligence({})` right after the first `renderIntelligence`, under a
+    "Loading board..." status), so a stale embed is on screen only until that
+    fetch lands. At 10 min the board page was a request-path build for most
+    visits: the fleet's web.log 11-26 01:09Z .. 12-02 21:55Z holds 132
+    `default:` builds with `source=request` (p50 8.5 s, p90 22.2 s, max 117 s)
+    against 38 `STALE_SERVED`, and real browser loads of `/` took 6.6-31 s while
+    one served under the cap took 1.2 s. A copy older than 60 min is still not
+    shown: that caller waits.
     """
     raw = str(os.environ.get("SYNDICATE_HOME_EMBED_MAX_STALE_SECONDS") or "").strip()
     try:
-        return max(0, int(float(raw))) if raw else 600
+        return max(0, int(float(raw))) if raw else 3600
     except ValueError:
-        return 600
+        return 3600
 
 
 def _build_and_store_home_embed(key: str, build: "Callable[[], Any]", ttl: int, *, source: str) -> str:

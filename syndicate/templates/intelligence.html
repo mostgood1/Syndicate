@@ -563,6 +563,9 @@
   let lastResponseTimestamp = null;
   let lastResponseHash = null;
   let lastWorkerStateUpdated = null;
+  // The response_hash of the last board RENDERED FROM /api/intelligence/query (never the embed's,
+  // whose bytes differ), so `known_response_hash` only ever names a board the server can match.
+  let lastApiResponseHash = null;
   let hasRenderedIntelligence = false;
   let currentIntelligenceRequest = null;
   let lastRenderItems = [];
@@ -6376,6 +6379,15 @@
     // Today/Tomorrow permanently bypasses the combined-board default. See
     // state.explicitDateOverride's own comment above.
     if (state.date && state.explicitDateOverride) payload.date = state.date;
+    // Lane surface-consistency-oversight (2026-12-02): say which board we already hold. When
+    // the server's board hashes to the same bytes AND its state stamp is ours, it answers with a
+    // small `unchanged` stub instead of the whole board (~4-5 MB gzip every 60 s poll tick),
+    // which is exactly the response this page would have dropped unrendered below. A Refresh
+    // (forceRefresh) never sends it, and a server without the feature ignores both fields.
+    if (!opts.forceRefresh && lastResponseHash && lastApiResponseHash === lastResponseHash) {
+      payload.known_response_hash = lastResponseHash;
+      payload.known_state_last_updated = lastWorkerStateUpdated || "";
+    }
     return payload;
   }
 
@@ -6401,6 +6413,11 @@
           return;
         }
         const json = await res.json();
+        // The server's "you already hold this board" stub (see intelligenceQueryPayload): nothing to render.
+        if (json && json.unchanged === true && !(json.response && typeof json.response === "object")) {
+          if (background) setRefreshStatus(lastResponseTimestamp ? `Updated ${formatTimestamp(lastResponseTimestamp)}` : "Up to date", "idle");
+          return;
+        }
         // `#632`: rebuild the dropped aliases IMMEDIATELY after the parse, before
         // any consumer reads the payload -- the same placement rule the embed
         // path follows, and for the same reason.
@@ -6416,6 +6433,7 @@
         }
         lastVersion = version;
         lastResponseHash = responseHash ?? lastResponseHash;
+        lastApiResponseHash = responseHash;
         lastResponseTimestamp = json.timestamp ?? lastResponseTimestamp;
         if (workerStateUpdated) lastWorkerStateUpdated = workerStateUpdated;
         renderIntelligence(mergeVersionedIntelligenceResponse(json));

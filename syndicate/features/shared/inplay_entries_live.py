@@ -170,6 +170,22 @@ def in_game_spend(orders: Sequence[Mapping[str, Any]], day: str) -> dict[str, An
     return {"dollars": round(dollars, 4), "orders": count, "position_keys": keys, "held_axes": axes}
 
 
+def _keep_submit_quote(request: Any, market: Mapping[str, Any], price: float | None) -> None:
+    """Save THIS read as the row's `venue_quote_at_submit`  [2026-12-02, owner lane portfolio-monitor].
+
+    The taker build saves its quote in `execute_portfolio._kalshi_price_for` and the maker pilot in
+    `kalshi_maker_pilot._keep_submit_quote`; this resolver saved none, so 0 of 18 in-game Kalshi orders from
+    2026-11-24T13:00Z carried a quote (against 32 of 32 taker orders). Same shape as the taker's, saved before
+    the price-move check exactly as the taker does. A logging aid: it must never stop an order.
+    """
+    try:
+        from pipeline.execute_portfolio import _note_kalshi_submit_quote
+
+        _note_kalshi_submit_quote(request, market, price)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[inplay_entries_live] SUBMIT_QUOTE_NOT_KEPT {type(exc).__name__}: {exc}", flush=True)
+
+
 class LivePrice:
     """`price_for(request)`: the LIVE ask of our leg, or None (refuse). No artifact fallback.
 
@@ -188,8 +204,10 @@ class LivePrice:
         result = fetch_market(str(getattr(request, "venue_ticker", "") or ""))
         if result.get("status") != "ok":
             return None
+        market = result.get("market") or {}
         key = f"{self.leg}_ask_dollars"
-        live = dollars_to_probability((result.get("market") or {}).get(key))
+        live = dollars_to_probability(market.get(key))
+        _keep_submit_quote(request, market, live)
         if live is None or abs(live - self.decision_ask) > MAX_PRICE_MOVE + 1e-9:
             print(f"[inplay_entries_live] PRICE_MOVED ticker={getattr(request, 'venue_ticker', None)}"
                   f" leg={self.leg} decision={self.decision_ask} live={live}", flush=True)
