@@ -10,6 +10,7 @@ Mirrors soccer/football ``artifacts.py``: pure row-shaping + CSV writing, no sim
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
@@ -32,7 +33,19 @@ PREDICTIONS_COLUMNS: List[str] = [
     # `p_home_ml` / `p_home_pl_-1.5` are the SERVED (anchored, when `anchor_state == "anchored"`)
     # numbers; the `_raw` twins are the pure model. The market backtest scores `_raw` as the model.
     "anchor_weight", "anchor_state", "p_home_ml_raw", "p_home_pl_-1.5_raw",
+    # Appended 2026-12-02 (todo #751, lane nhl-any-line-pricing): the served run's SETTLED total-goals
+    # and home-margin distributions as compact JSON {goals: probability}, so `game_projections` can
+    # price a total or puck line at any number. Empty on the legacy calibration.
+    "settled_total_pmf", "settled_margin_pmf",
 ]
+
+
+def _pmf_json(pmf: Optional[Dict[int, float]]) -> str:
+    """Compact, key-sorted JSON of a pmf; '' when absent. 9 dp keeps a tail sum within 1e-8."""
+    if not pmf:
+        return ""
+    return json.dumps({str(int(k)): round(float(v), 9) for k, v in sorted(pmf.items())},
+                      separators=(",", ":"))
 
 
 def _fmt(value: object) -> object:
@@ -86,6 +99,8 @@ def prediction_to_row(pred: HockeyGamePrediction, market: Optional[HockeyMarketL
         "anchor_state": pred.anchor_state,
         "p_home_ml_raw": _fmt(pred.p_home_ml_raw),
         "p_home_pl_-1.5_raw": _fmt(pred.p_home_pl_minus_1_5_raw),
+        "settled_total_pmf": _pmf_json(pred.settled_total_pmf),
+        "settled_margin_pmf": _pmf_json(pred.settled_margin_pmf),
     }
     return row
 
