@@ -286,6 +286,39 @@ def test_later_dated_games_take_their_own_dates_artifact(client):
     assert body["past_date_artifact"]["spliced"] == 1
 
 
+def test_a_later_dated_game_frozen_in_its_own_dates_artifact_takes_a_newer_final_copy(client):
+    # The fleet, read 2026-12-02: 11-26's NFL chips held 10 week-12 games dated 11-29 `pregame`. 11-29's last write
+    # predated their end, today's lists week 13 only, and 11-30's artifact holds them final.
+    day = _past(6)
+    sunday = _past(3)
+    monday = _past(2)
+    today = central_today_iso()
+    store = {
+        day: _artifact([_chip("nfl", "w12-thu", day), _chip("nfl", "w12-sun", sunday, state="pregame")]),
+        sunday: _artifact([_chip("nfl", "w12-sun", sunday, state="pregame")]),
+        monday: _artifact([_chip("nfl", "w12-sun", sunday, state="final", away={"score": "24"})]),
+        today: _artifact([_chip("nfl", "w13-sun", today, state="pregame")]),
+    }
+    body, calls = _get(client, day, store, sports="nfl")
+    assert calls["built"] == 0
+    by_key = {c["game_key"]: c for c in body["chips"]}
+    assert by_key["w12-sun"]["state"] == "final"
+    assert by_key["w12-sun"]["away"] == {"score": "24"}
+    assert body["past_date_artifact"]["spliced"] == 1
+
+
+def test_a_later_dated_game_whose_day_has_not_ended_keeps_todays_copy(client):
+    # A later game dated TODAY has no newer day to look in: today's copy stands, terminal or not.
+    day = _past(2)
+    today = central_today_iso()
+    store = {
+        day: _artifact([_chip("nfl", "g-today", today, state="pregame")]),
+        today: _artifact([_chip("nfl", "g-today", today, state="live")]),
+    }
+    body, calls = _get(client, day, store, sports="nfl")
+    assert body["chips"][0]["state"] == "live"
+
+
 def test_a_live_later_dated_game_does_not_block_the_past_date():
     day = _past(3)
     later = _past(0)
