@@ -189,14 +189,15 @@ def iter_days(sheets_dir: Path, *, since: str | None = None, until: str | None =
 # ------------------------------------------------------------------------------------------------------- the close
 
 def _decimal(american: Any) -> float | None:
-    """American odds -> decimal (`grade_play_cards.decimal`); None for anything that is not an American price."""
+    """American odds -> decimal through `cheat_sheets.decimal_odds` (the registered converter, same formula as
+    `grade_play_cards.decimal`); None for anything that is not an American price (text, NaN, |price| < 100)."""
     try:
         a = float(american)
     except (TypeError, ValueError):
         return None
     if a != a or abs(a) < 100:
         return None
-    return 1 + (a / 100 if a > 0 else 100 / -a)
+    return cs.decimal_odds(a)
 
 
 def close_fair(record: Mapping[str, Any]) -> float | None:

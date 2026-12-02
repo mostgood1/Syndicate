@@ -101,6 +101,13 @@ class EventSimConfig:
     # per 4 minutes 2.0-3.2 in NCAAB first halves vs 3.4-4.8 in second halves, and a constant rate leaves the half
     # split at ~0 whatever its level (fit 2026-10-12). 1.0 = off.
     bonus_second_half_mult: float = 1.0
+    # ADDITIVE BONUS TRIPS (lane ncaab-bonus-mechanism, 2026-12-02; loan from basketball-owner). 0.0 = OFF = the legacy
+    # trip above, byte-identical: the trip ENDS the possession at an average possession's clock, so it REPLACES the
+    # possession's shots. > 0 = the trip charges only this many seconds and the possession then plays on as usual,
+    # so the free throws come ON TOP of the shot volume. Measured (2025-26 NCAAB regular season, 3,000 games): second
+    # halves have ~8.2 more FTA but only ~1.1 fewer FGA and ~0.9 fewer turnovers than first halves, possessions +1.2;
+    # with the legacy trip no fitted rate produced the +7.7 half split (findings_2026-12-02_ncaab_bonus_mechanism.md).
+    bonus_trip_additive_clock_s: float = 0.0
     # In-sim FOUL-OUT disqualification (P3, the first half of foul trouble). Without it a player reaching the league
     # foul limit inside a draw keeps playing and fouling: full-FIT sim foul-outs 0.473/game vs real 0.193
     # (basketball-scenario-calibration, 2026-10-12). On: at each possession start, a player whose fouls (carried from
@@ -1311,6 +1318,7 @@ def simulate_pbp_game_boxscore(
     bonus_on = bool(getattr(cfg, "bonus_free_throws", False))
     bonus_rate = float(getattr(cfg, "bonus_nonshoot_foul_per_poss", 0.0) or 0.0)
     bonus_h2_mult = float(getattr(cfg, "bonus_second_half_mult", 1.0) or 1.0)
+    bonus_additive_s = float(getattr(cfg, "bonus_trip_additive_clock_s", 0.0) or 0.0)
     bonus_rules = None
     if bonus_on:
         from syndicate.features.shared.basketball_league_rules import rules_for as _bonus_rules_for
@@ -1600,7 +1608,8 @@ def simulate_pbp_game_boxscore(
             if didx_ is not None:
                 def_box["pf"][int(didx_)] += 1
 
-        def _bonus_trip(off_home: bool, award: str, h_line_: List[int], a_line_: List[int]) -> None:
+        def _bonus_trip(off_home: bool, award: str, h_line_: List[int], a_line_: List[int],
+                        clock_s: Optional[float] = None) -> None:
             """A non-shooting foul in the bonus: free throws (1-and-1 or two), the fouler's PF, a possession's clock."""
             nonlocal home_score, away_score, q_remaining
             off_players = home_players if off_home else away_players
@@ -1612,7 +1621,8 @@ def simulate_pbp_game_boxscore(
             fta_w = _usage_w(off_players, "_prior_fta_pm", off_line)
             sh_ = int(_pick_weighted(rng, list(range(len(off_players))), fta_w) or 0)
             avg_ = float(period_left) / float(max(1, q_poss))
-            dur_ = int(np.clip(rng.normal(avg_, 4.0), 4.0, 28.0))
+            dur_ = (int(np.clip(rng.normal(avg_, 4.0), 4.0, 28.0)) if clock_s is None
+                    else int(max(0.0, min(float(clock_s), float(q_remaining)))))
             q_remaining = max(0, int(q_remaining) - dur_)
             q_elapsed_ = int(period_seconds - q_remaining)
             seg_ = int(np.clip(q_elapsed_ // segment_seconds, 0, n_segments - 1))
@@ -1777,10 +1787,16 @@ def simulate_pbp_game_boxscore(
                     _bonus_team_fouls(def_side_) + 1, period=int(q), remaining_in_period=float(q_remaining),
                     fouls_in_late_window=_bonus_late_fouls(def_side_) + 1,
                 )
-                if award_ != "none":
+                if award_ != "none" and bonus_additive_s > 0.0:
+                    # ADDITIVE: the free throws, a short clock charge, then the possession plays on.
+                    _bonus_trip(bool(offense_home), award_, h_line, a_line, clock_s=bonus_additive_s)
+                    if int(q_remaining) <= 0:
+                        continue
+                elif award_ != "none":
                     _bonus_trip(bool(offense_home), award_, h_line, a_line)
                     continue
-                _bonus_pf(def_side_, h_line, a_line)
+                else:
+                    _bonus_pf(def_side_, h_line, a_line)
 
             # Possession may include multiple shot attempts on offensive rebounds.
             max_shots_this_poss = 5
