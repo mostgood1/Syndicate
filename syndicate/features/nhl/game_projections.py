@@ -90,7 +90,9 @@ the state join, not this file.
 from __future__ import annotations
 
 import csv
+import json
 import logging
+import os
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
@@ -102,6 +104,39 @@ _LOGGER = logging.getLogger(__name__)
 SOURCE = "nhl_hockeysim"
 
 PUCKLINE = 1.5
+
+# ANY-LINE PRICING `[2026-12-02, todo #751, lane nhl-any-line-pricing]`. hockeysim's predictions now
+# carry the served run's SETTLED total-goals and home-margin distributions (`settled_total_pmf`,
+# `settled_margin_pmf`). With this switch on, a totals or spreads row at a number the model did not
+# price directly is priced from them: P(total > L) and P(home margin > L), the same draws and the same
+# strict-inequality convention as the published `p_over` / `p_home_pl_-1.5` (which stay the number
+# served at their own line). ABSENT = OFF: pricing more lines changes which NHL lines the model can bet,
+# so it is a betting change and loads only in a window. Off is byte-identical to the pre-switch join.
+ENV_ANY_LINE = "SYNDICATE_NHL_ANY_LINE_PRICING"
+
+
+def any_line_pricing_enabled() -> bool:
+    return str(os.environ.get(ENV_ANY_LINE) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def _parse_pmf(value: Any) -> dict[int, float] | None:
+    """`{"5": 0.12, ...}` -> {5: 0.12}; None for a missing, malformed or non-normalised column."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        raw = json.loads(text)
+        pmf = {int(k): float(v) for k, v in dict(raw).items()}
+    except (TypeError, ValueError):
+        return None
+    if not pmf or any(v < 0.0 or v != v for v in pmf.values()) or abs(sum(pmf.values()) - 1.0) > 1e-6:
+        return None
+    return pmf
+
+
+def _tail_above(pmf: dict[int, float], line: float) -> float:
+    """P(X > line), strict -- an integer line's push mass is on neither side, as for `p_over`."""
+    return float(sum(p for k, p in pmf.items() if k > line))
 
 
 def _as_float(value: Any) -> float | None:
@@ -148,6 +183,9 @@ class NhlGameProjectionEntry:
     totals_line_used: float | None
     anchor_state: str
     orientation_flipped: bool = False
+    # In hockeysim's frame as read; `oriented` restates the margin in the board's frame.
+    total_pmf: dict[int, float] | None = None
+    margin_pmf: dict[int, float] | None = None
 
     def oriented(self, *, flipped: bool) -> "NhlGameProjectionEntry":
         """Restate every number in the BOARD's home/away frame.
@@ -173,6 +211,10 @@ class NhlGameProjectionEntry:
             totals_line_used=self.totals_line_used,
             anchor_state=self.anchor_state,
             orientation_flipped=True,
+            total_pmf=self.total_pmf,
+            # The board's home margin is minus hockeysim's: unlike the single published puckline
+            # number, a whole distribution CAN be restated in the other frame.
+            margin_pmf=None if self.margin_pmf is None else {-k: p for k, p in self.margin_pmf.items()},
         )
 
 
@@ -241,12 +283,14 @@ def load_nhl_game_projections(selected_date: str) -> NhlGameProjectionIndex:
             p_over=p_over,
             totals_line_used=totals_line,
             anchor_state=anchor_state,
+            total_pmf=_parse_pmf(raw.get("settled_total_pmf")),
+            margin_pmf=_parse_pmf(raw.get("settled_margin_pmf")),
         )
     return index
 
 
 def _game_projection(
-    row: Mapping[str, Any], market: str, entry: NhlGameProjectionEntry
+    row: Mapping[str, Any], market: str, entry: NhlGameProjectionEntry, *, any_line: bool = False
 ) -> dict[str, Any] | None:
     """The model's view of one full-game row, already in the row's frame.
 
@@ -284,8 +328,14 @@ def _game_projection(
         }
         if line is not None:
             projection["edge_vs_line"] = round(entry.model_total - line, 3)
-        # A probability ONLY at the number the model actually priced.
-        if entry.p_over is None:
+        # A probability ONLY at the number the model actually priced -- or, with any-line pricing on,
+        # from the settled total distribution of that same run.
+        at_anchor = (entry.p_over is not None and line is not None and entry.totals_line_used is not None
+                     and abs(line - entry.totals_line_used) <= 1e-9)
+        if any_line and not at_anchor and line is not None and entry.total_pmf is not None:
+            projection["model_prob_over"] = round(_tail_above(entry.total_pmf, line), 4)
+            projection["basis"] = "hockeysim_total_distribution"
+        elif entry.p_over is None:
             projection["probability_unavailable_reason"] = (
                 "no over probability: hockeysim ran with no market for this game "
                 "(anchor_state=" + (entry.anchor_state or "unknown") + "), so its p_over is an unset 0.0"
@@ -315,7 +365,13 @@ def _game_projection(
             # `line` is the AWAY point, so home covers when margin > line and
             # this is the home side's projected cover margin.
             projection["edge_vs_line"] = round(entry.model_spread - line, 3)
-        if line is not None and abs(line - PUCKLINE) <= 1e-9:
+        at_published = (line is not None and abs(line - PUCKLINE) <= 1e-9
+                        and entry.p_home_pl_minus_1_5 is not None)
+        if any_line and not at_published and line is not None and entry.margin_pmf is not None:
+            # Home covers when its margin exceeds the row's (away-point) line, in the board's frame.
+            projection["model_prob_over"] = round(_tail_above(entry.margin_pmf, line), 4)
+            projection["basis"] = "hockeysim_margin_distribution"
+        elif line is not None and abs(line - PUCKLINE) <= 1e-9:
             # Away +1.5 is home -1.5: the one puckline this artifact prices. The
             # board serves the away leg 1 - p, which IS `p_away_pl_+1.5`.
             if entry.p_home_pl_minus_1_5 is not None:
@@ -405,6 +461,8 @@ def attach_nhl_game_projections(
     # segment or an exotic) are different gaps with different owners.
     prop_rows = 0
     other_market_rows = 0
+    any_line = any_line_pricing_enabled()
+    priced_from_distribution = 0
 
     for row in grid:
         # DATE SCOPING MOVED AHEAD OF THE MARKET CHECKS so the prop denominator
@@ -440,7 +498,7 @@ def attach_nhl_game_projections(
         if entry is None:
             unmatched += 1
             continue
-        projection = _game_projection(row, market, entry)
+        projection = _game_projection(row, market, entry, any_line=any_line)
         if projection is None:
             unmatched += 1
             continue
@@ -449,6 +507,8 @@ def attach_nhl_game_projections(
         attached += 1
         if projection.get("model_prob_over") is not None:
             priced += 1
+            if str(projection.get("basis") or "").endswith("_distribution"):
+                priced_from_distribution += 1
         else:
             reason = str(projection.get("probability_unavailable_reason") or "unknown").split(":")[0]
             refusals[reason] = refusals.get(reason, 0) + 1
@@ -490,6 +550,10 @@ def attach_nhl_game_projections(
         "rows_unmatched": unmatched,
         "rows_non_full_segment": non_full_segment,
         "probability_refusals": refusals,
+        # Todo #751: the switch as this build read it, and the rows it priced. Absent from the
+        # payload when off, so an off build is byte-identical to the pre-switch join.
+        **({"any_line_pricing": {"enabled": True, "rows_priced_from_distribution": priced_from_distribution}}
+           if any_line else {}),
         "games_in_artifact": index.games,
         "artifact_date": index.date,
     }

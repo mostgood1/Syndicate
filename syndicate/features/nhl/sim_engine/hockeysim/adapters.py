@@ -153,6 +153,8 @@ def build_game_prediction(
         tie_weight=float(cal.get("tie_weight") or 0.0),
         full_game_settlement=settle,
         ot_home_win_prob=float(cal.get("ot_home_win_prob") or 0.5),
+        # Todo #751: also return the settled total / margin distributions (additive, same draws).
+        emit_pmfs=True,
     )
     probs = simulate_from_period_lambdas(
         home_periods=hp, away_periods=ap, total_line=total_line, puck_line=puck_line, cfg=cfg
@@ -224,4 +226,6 @@ def build_game_prediction(
         p_f10_no=1.0 - p_f10_yes,
         totals_line_used=total_line,
         ev=ev,
+        settled_total_pmf=probs.get("settled_total_pmf"),
+        settled_margin_pmf=probs.get("settled_margin_pmf"),
     )

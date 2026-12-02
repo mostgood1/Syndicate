@@ -3783,6 +3783,23 @@ def _refresh_from_newer_artifacts(
                 fresh = artifacts.get(day).get(identity)
                 if fresh is not None:
                     break
+            # A LATER-DATED chip whose own day has also ended: its own date's artifact can predate the game's end
+            # (11-26/27's NFL week 12: 11-29's last write held 10 Sunday games `pregame`, and today's and
+            # tomorrow's list week 13 only), so a non-terminal copy keeps looking, freshest first, for a terminal
+            # one. None found: the first copy stands, as before.
+            if (
+                chip_day > selected_date
+                and order
+                and chip_day < order[0]
+                and (fresh is None or str(fresh.get("state") or "").strip().lower() not in _PAST_DAY_TERMINAL_CHIP_STATES)
+            ):
+                for day in order:
+                    if day in where:
+                        continue
+                    candidate = artifacts.get(day).get(identity)
+                    if candidate is not None and str(candidate.get("state") or "").strip().lower() in _PAST_DAY_TERMINAL_CHIP_STATES:
+                        fresh = candidate
+                        break
         if fresh is not None:
             chips[position] = dict(fresh)
             if chip_day > selected_date:
