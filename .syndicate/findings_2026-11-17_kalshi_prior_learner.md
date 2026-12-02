@@ -364,3 +364,106 @@ ffba9bb4f424f556750f3558a2e9d28f4b45e4023c1bae1ba27810886e7ef325 */c/tmp/elp/m3_
   re-argued here.
 - **Status:** NOT READ. M2b stays held, as it would on NOTHING or INVALID. A re-check on a clean span is a new
   registration and the user's decision. Nothing ran, nothing loaded; betting change no.
+
+## POST-#834 RE-CHECK 2: registered 2026-12-02 2:42 PM CST, before its data
+
+**User:** "Yes, re-register it", answering "Re-register the Kalshi re-check on the clean 12-09..12-20 span, read
+12-21?". Lane `engine-learner`, todo `#736`. Read-only on the fleet. It gates nothing by itself.
+
+**Why.** The first re-check (registered 2026-11-25, above) was NOT READ.
+- **The cause is now verified.** The app's task registry (`scheduled-tasks.json`) holds no `permissionMode` for
+  `engine-learner-kalshi-recheck-1201`. The 11-30 and 12-01 tasks that did run (`engine-ncaaf-checks-1130`,
+  `lookahead-b-reading-1201`) hold `bypassPermissions`. So the 12-01 run stopped at a tool approval nobody gave. Its run
+  folder `C:\tmp\elp\kprior3\run` was never created, so no slate was read.
+- **Its span was broken anyway.** V2 failed on the NBA pool env key (2026-11-30 00:54:07Z).
+
+This asks the same question, by the same rule and the same pinned kit, on a span with no betting window in it. The
+span starts after the 12-08 window batch, which may change NBA: item R (the NBA exact-target config), and whatever
+the 12-07 `#821` keep/revert grade leads to.
+
+### What differs from the 11-25 registration
+
+- **Data:** Central slates 2026-12-09..2026-12-20, NBA only, for the same memory reason.
+  - Train 12-09..12-15 (7 slates); test 12-16..12-20 (5 slates), `--test-from 2026-12-16`.
+  - Each game is held out whole.
+- **V2 span:** 2026-12-09T08:00:00Z..2026-12-21T08:00:00Z.
+- **Base snapshot,** taken after the 12-08 window and before the span:
+  - One-time task `engine-learner-kalshi-recheck2-snap-1208` (Tue 12-08 4:00 PM CST), with backup
+    `engine-learner-kalshi-recheck2-snap-1208-backup` (8:00 PM CST).
+  - It runs the pinned `kprior3\vsnap.py` into `C:\tmp\elp\kprior4\vsnap_base.json` and pushes the file's sha256 here.
+    The line carries the marker `KCHECK2_BASE_SHA256`, through `kprior4\push_snapshot.py`.
+  - `push_snapshot.py` refuses a snapshot taken outside 2026-12-08T18:00Z..2026-12-09T08:00Z, or one missing a role.
+  - **No late base:** if no base is recorded before the span starts, re-check 2 is NOT READ. A late base would hide
+    any change between the span's start and the snapshot.
+- **Run folder:** `C:\tmp\elp\kprior4\run`.
+  - The result is pushed by `kprior4\push_result.py`. That is the 11-25 push script with only its markers, task name,
+    registration date and run-dir example changed.
+  - Its section will be `### POST-#834 RE-CHECK 2 RESULT`.
+- **Read:**
+  - One-time task `engine-learner-kalshi-recheck2-1221`, Mon 2026-12-21 11:30 AM CST.
+  - It refuses to run if the base line is missing on main or the base file's sha256 differs from it.
+  - Backup `engine-learner-kalshi-recheck2-1221-backup` at 3:30 PM CST. It stands down if the run folder exists or the
+    result is on main.
+  - All four tasks are created in a typed turn, and their Bypass mode is read back from the registry.
+
+### Unchanged
+
+- **THE RULE, V1, V2, V4, the descriptive lines and the meaning of each result:** as the 11-25 registration above,
+  computed by the same pinned `kprior3\verdict.py`. The over-lean comparison is again the 11-24 re-run's 11-18..11-22.
+- **The kit:**
+  - `kprior3\run.sh`, `run_fg.sh`, `vsnap.py`, `make_opinions.py` and `verdict.py`, unchanged;
+  - the M2/M3 kit code.
+  - All 21 pins below verified OK at 2026-12-02 2:41 PM CST, just before this push. 14 are 11-25 pins, at the same
+    hashes; 7 are the new `kprior4` files.
+  - The four tasks' stored prompts equal the four pinned prompt files, and the app's registry shows
+    `bypassPermissions` for each, read back at 2:40 PM CST.
+
+### Expected size, stated before the data
+
+- The 11-24 re-run's rate was 38 NBA test games over 5 nights. At that rate, the 5 test nights give about 30-40 NBA
+  games, above the 15-game floor.
+- Train is 7 slates against the re-run's 9, so somewhat fewer cells can pass the applied test.
+- If M2b is ever resumed, 11-24..12-01 cannot be treated as unseen: the smoke below read 11-30 and 12-01.
+
+### Smoke (11-30 and 12-01: outside the span; plumbing only, not a result)
+
+- Ran 2026-12-02 2:32 PM-2:41 PM CST on the fleet at nice 19, attached, under the memory guard: `run_fg.sh <smoke> 2026-11-30,2026-12-01 2026-12-01` with the pinned kit, unchanged.
+- Steps: 7 with rc, 0 not 0; `KPRIOR3_ALL_DONE` written. This job's peak memory 1102 MB; host MemAvailable low 3233 MB.
+- `verdict.py` ran end to end on it (one train night, so its numbers mean nothing). Its lines:
+
+```
+V1 MET
+V4 NBA line-instants not final 0/33976 = 0.00% MET
+DATES 2026-11-30 .. 2026-12-01 test_from 2026-12-01 learner engine_learner/1 tau 0.5
+RULE nba|h2h|live vs kentry: cells applied 0; held-out ON games 8 d_ll +0.00000 ci95 [0.0, 0.0] -> UNDERPOWERED
+RULE nba|spreads|live vs kentry: cells applied 0; held-out ON games 8 d_ll +0.00000 ci95 [0.0, 0.0] -> UNDERPOWERED
+RULE nba|totals|live vs kentry: cells applied 7; held-out ON games 8 d_ll +0.00897 ci95 [-0.021406, 0.036722] -> UNDERPOWERED
+KCHECK_VERDICT UNDERPOWERED h2h=UNDERPOWERED spreads=UNDERPOWERED totals=UNDERPOWERED
+```
+- What it shows: the pinned experts, re-pricing and learner still read the fleet's December files. It is not a result.
+
+### Pins (sha256)
+
+```
+d81a58ab2f57d4ef7e9fb2ea19d911ac657607bea8f1f2d72f85480901d7e3ba */c/tmp/elp/kprior3/run.sh
+3c16c694e5cc974de126fcbd905d2960cddc6f9d84783c2c2eadbcde96a4c4bf */c/tmp/elp/kprior3/run_fg.sh
+20823e15a0e382044dfbacb9d51ed17e684b7a0a3a7bdc93ad11e82ef72a87bd */c/tmp/elp/kprior3/vsnap.py
+406488593d4e9ae713aa8cb978a5b7a8e64b55026bf712c0aa0f0651f82b2061 */c/tmp/elp/kprior3/make_opinions.py
+0e52e318358a832611745836d4ae8eed31e7fc56e0bdf98cd4b8cb35adf095d9 */c/tmp/elp/kprior3/verdict.py
+3a1a38c208192eaa147e23be07b2e43bd638ad74640411f764f14a7c24105116 */c/tmp/elp/m2gate_kit/launch.py
+8170a5112905ec406d4060f6232a7df867181d0a2a9425b610a20597542f4058 */c/tmp/elp/m2gate_kit/code/PINNED_SHA
+e59d7d6f94c537ed1e0b8c79b6d129649f835ca6bdcb11f5a82f626e280bf9b7 */c/tmp/elp/m2gate_kit/code/scripts/engine_learner.py
+b9d5db099b9131df95544ddf78e7082b9bdfb9497cba443c2cc3806eea088fd9 */c/tmp/elp/m2gate_kit/code/syndicate/features/shared/engine_learner.py
+ede517b2bf0059b5c020a38d882cc577ee1502adb8430a6f35b23ded6d1e274b */c/tmp/elp/m2gate_kit/code/scripts/engine_experts.py
+812e4e8a8c504efbb7c73296491d16f9e6cbce5c8b52ef25744a2fabce08e461 */c/tmp/elp/m2gate_kit/code/syndicate/features/shared/engine_experts.py
+d445c67b2fde08663fb322365edf68205c7cf33cdb16e22fc34fc45469063d70 */c/tmp/elp/m3_kit/code/scripts/engine_paper_m3.py
+ffba9bb4f424f556750f3558a2e9d28f4b45e4023c1bae1ba27810886e7ef325 */c/tmp/elp/m3_kit/code/syndicate/features/shared/engine_paper_m3.py
+50d42599553b16c6377601b6d42ea21af7881fb342bcfa76ab4c4ed7d3b1dbf3 */c/tmp/elp/m3_kit/epochs/m3_epochs.py
+bfaa49ab8a9f280802b770d648faacdcdefff7ecff829409d4b5721fb3eb365f */c/tmp/elp/kprior4/push_result.py
+f007a2e00735609c739e508721c26fe880d27815537c2b7ed63ec5b640bfc65d */c/tmp/elp/kprior4/push_snapshot.py
+cab906bfb21eec07e10e59b7da445bbe18d18fb5e545b171b104e5103f5efb79 */c/tmp/elp/kprior4/push_registration.py
+eabfb722e68f5068a538a3abb8824368f9d9b7cce55d8a3b5235d125f2f8b241 */c/tmp/elp/kprior4/snap_task_prompt.md
+765a06cb0aa48a3131626c7f4c755354f9ea0ca374166e2867d3fd546ca2b776 */c/tmp/elp/kprior4/snap_backup_prompt.md
+02e4a0e4eb4c12badd517c31137ddaf01f23daa5eb99c5a934ff84077d625ecd */c/tmp/elp/kprior4/task_prompt.md
+bd2459238c7f4e53f74f4c942f34ecf3016b0137974ac348160e3efc07a1744e */c/tmp/elp/kprior4/read_backup_prompt.md
+```
