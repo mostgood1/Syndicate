@@ -1104,6 +1104,39 @@ def job_is_due(
     return (now.hour, now.minute) >= (job.hour, job.minute)
 
 
+KILLED_RERUN_DELAY_S = 20 * 60
+
+
+def _job_pid_alive(pid: Any) -> bool:
+    from syndicate.features.shared.process_liveness import pid_is_alive
+
+    try:
+        return bool(pid) and pid_is_alive(int(pid), zombie_is_dead=True)
+    except (TypeError, ValueError):
+        return False
+
+
+def running_supervisor_jobs(settings: "Settings") -> list[dict[str, Any]]:
+    """Scheduled jobs whose recorded pid is still alive (started, not finished).
+
+    Lane `down-kills-supervisor-jobs` (2026-12-02): `down` takes the supervisor's
+    jobs with it, and before this nothing looked. The 11-29 08:23Z down/up killed
+    that day's ci-suite (`finished_at` None), and data-backup (09:15-~09:39Z daily,
+    the data root's only copy) is exposed the same way. A zombie counts as finished.
+    """
+    try:
+        state = json.loads((settings.run_dir / "scheduled_jobs.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out = []
+    for name, row in sorted((state or {}).items()):
+        if not isinstance(row, dict) or not row.get("started_at") or row.get("finished_at"):
+            continue
+        if _job_pid_alive(row.get("pid")):
+            out.append({"name": name, "pid": row.get("pid"), "started_at": row.get("started_at")})
+    return out
+
+
 def run_due_jobs(
     settings: "Settings",
     env: dict[str, str],
@@ -1130,6 +1163,30 @@ def run_due_jobs(
             state[name]["finished_at"] = now.isoformat()
             running.pop(name, None)
         row = state.get(name, {})
+        # KILLED MID-RUN by an earlier supervisor (`down`, a crash): started, never
+        # finished, and its pid is gone. Before 2026-12-02 its `last_run_date` kept
+        # it from running again that UTC day (the 11-29 ci-suite). Clear the date so
+        # a daily or weekly job is due again; an interval job already reruns on its
+        # `started_at`. An orphan still running it is left alone (no second copy).
+        # Lane `down-kills-supervisor-jobs`.
+        if name not in running and row.get("started_at") and not row.get("finished_at"):
+            if _job_pid_alive(row.get("pid")):
+                continue
+            # No recorded pid = cannot tell it was killed: keep the old skip.
+            if not job.every_minutes and row.get("pid") and not row.get("killed_at"):
+                # Rerun KILLED_RERUN_DELAY after this supervisor first sees it, not at
+                # once: a fresh `up` is mid cold board build, and ci-suite peaks ~3 GB.
+                rerun_after = now + dt.timedelta(seconds=KILLED_RERUN_DELAY_S)
+                print(f"  [job:{name}] was killed mid-run (started {row.get('started_at')}, "
+                      f"pid {row.get('pid')} gone) -- due again after {rerun_after.isoformat()}", flush=True)
+                row = dict(row, last_run_date=None, killed_at=now.isoformat(), rerun_after=rerun_after.isoformat())
+                state[name] = row
+            if row.get("rerun_after"):
+                try:
+                    if now < dt.datetime.fromisoformat(str(row["rerun_after"])):
+                        continue
+                except ValueError:
+                    pass
         if not job_is_due(job, now, row.get("last_run_date"), row.get("started_at")):
             continue
         argv = [part.replace("{home}", str(settings.home)) for part in job.argv]
@@ -1679,9 +1736,20 @@ def cmd_down(args: argparse.Namespace) -> int:
             "  Override: --unclaimed-ok \"<reason>\" (recorded)."
         )
         return 3
+    # `down` kills the supervisor's running scheduled jobs too (lane
+    # `down-kills-supervisor-jobs`, 2026-12-02). It does NOT refuse: the 12-08
+    # window batch's down lands inside ci-suite (08:00-~09:12Z) by design, and a
+    # refusal there would strand a half-applied batch. It names and records them
+    # instead, and the next `up` reruns each killed daily job (run_due_jobs).
+    jobs_running = running_supervisor_jobs(settings)
+    if jobs_running:
+        print("WARNING: `down` kills these running scheduled jobs; the next `up` reruns them "
+              f"{KILLED_RERUN_DELAY_S // 60} min after it starts:\n"
+              + "\n".join(f"    {j['name']} pid={j['pid']} started {j['started_at']}" for j in jobs_running), flush=True)
     record_role_event(
         settings, local, "refresh-worker", "down",
         via="systemd" if via_systemd else "cli", reason=unclaimed_ok or None,
+        killed_jobs=[j["name"] for j in jobs_running] or None,
     )
     stop_file.write_text("stop", encoding="utf-8")
     deadline = time.time() + float(args.timeout)
