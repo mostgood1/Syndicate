@@ -40,6 +40,26 @@ at its first sighting, the same rule as `scripts/live_edge_accuracy.py`.
 - The edge-accuracy tracker's newest output: `inputs/live_edge_accuracy_latest.json` here, else
   `C:\tmp\live_edge_accuracy\out_*.json`.
 
+## Owner panel slots
+
+Each owner area can have **one module of its own**, which the builder imports and appends to that area's section.
+The owner edits only that file, so owners never clash with each other or with the builder.
+
+- File: `scripts/owner_watch/<area>_panel.py` (hyphens become underscores, e.g. `live_rail_panel.py`), or
+  `panels/<area>.py`. Helper modules beside it (e.g. `mlb_panel_impl.py`) are importable.
+- `render(ctx, out_dir, ct_str) -> str` returns an HTML fragment. `ctx` carries `root` (fleet data root), `now`,
+  `out_dir`, `repo`, `lanes_md` (origin/main), `scans` (per-sport live ledger aggregates), `acc`, `edge`, `context`,
+  `review` and the rest. `render(data_root, now_utc)` is accepted too.
+- Optional `FEEDS = [(label, glob, stale_hours_or_None)]` joins the area's feed list and the needs-attention summary;
+  optional `NEEDS = "..."` replaces the area's one-line description.
+- A module that raises shows one red line in its own section; the page still builds. Each panel's seconds are in
+  `build.log` (`"panels": {...}`).
+- Install: copy your file into `C:\SyndicateProd\owner_watch\`; it shows at the next hub cycle (5 min). No hook in
+  the builder is needed.
+
+Panels in place 12-02: live-rail, execution, surfaces, fleet-ops (this PR), evaluation and mlb (on main), football
+(its own PR).
+
 ## Install / change
 
 ```powershell
@@ -47,6 +67,8 @@ Copy-Item scripts\owner_watch\build_owner_watch.py C:\SyndicateProd\owner_watch\
 Copy-Item scripts\dashboards\build_hub.py C:\SyndicateProd\dashboards\
 ```
 
-The Windows task `SyndicateDashboardHub` (every 5 min) runs `build_hub.py`, which runs this builder first in a child
-process with a 180 s timeout. Health: `C:\SyndicateProd\owner_watch\build.log` and the `owners:` word on each line of
+The Windows task `SyndicateDashboardHub` (every 5 min, killed at 2 min) runs `build_hub.py`, which STARTS this
+builder detached and embeds the newest finished page, so the tab is at most one cycle old. `build.lock` keeps one
+build at a time. Copy only `build_owner_watch.py` when updating the builder: the owners' panel files in that folder are
+theirs. Health: `C:\SyndicateProd\owner_watch\build.log` and the `owners:` word on each line of
 `C:\SyndicateProd\dashboards\build_hub.log`. Undo: restore `build_hub.py.bak-20261202` in the dashboards folder.
