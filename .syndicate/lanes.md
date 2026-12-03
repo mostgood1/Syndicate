@@ -1263,6 +1263,7 @@ death, never life — do not invert it.
 - IDEA 2026-12-03: check_area_owners.py could warn STALE_CHILD (child lane, no dated entry 7+ days) and LEAD_UNCONFIRMED (an `area:` lead still marked 'ledger guess ... owner confirm' after 7 days), so owners see both at session start; warn-only, ledger code only, betting change no.
 - IDLE WORK 2026-12-03 ~11:15 AM CST (user in the project thread: "when idle, pick the next optimization or useful new item and start on it"): ran scripts/archive_released_lanes.py --apply on origin/main 1be77aa94. 27 fully CLOSED lanes (1 block each) moved to lanes_history.md with a pointer each; lanes.md 1,014,929 -> 836,491 B (-178 KB, 17%), still 1.52x the 550,000 B cap. Claims 398 -> 398; check_lane_invariants.py output identical before and after apart from the heading count (its 3 contested-file VIOLATIONS are pre-existing); 347 distinct lines left lanes.md, 0 missing from lanes_history.md. Not done: the 40 OPEN lanes' superseded STATUS blocks are the bulk of what is left; they are their owners' to trim (trim_lane_blocks.py). Betting change no.
 - CHECK 2026-12-03 ~11:25 AM CST (coordinator): the two 12-03 archive moves (aeada17f 136 -> lanes_closed.md, 789cb5c7 27 -> lanes_history.md; 24df1672 lost the race and only added its line) did NOT collide: block slugs across lanes.md + lanes_closed.md + lanes_history.md, before aeada17f vs after, 0 lost and 0 newly duplicated (lanes.md 208 -> 45 = 163 moved). Rule added to owners.md: shared-ledger hygiene is this lane's alone.
+- CHILD 2026-12-03: lane dashboard-audit opened in this area by session project-thread-0744g2 (scripts/lane_open.py --area ledger).
 
 ### college-basketball-owner — OPEN — opened 2026-11-29 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
@@ -1510,6 +1511,16 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: No grind arm brings Q4 inside [13.43, 14.24] with G1-G5 passing, or the leader 8:00-2:01 cells stay > 2x the league's (H-RATE, #859's rival: it is the per-play rate, not the mode)
 - Verification: pre-registration on main before any v2 run; tests: off byte-identical digest, off != on; FIT section in the findings
 - Blocked by: none
+
+### dashboard-audit — OPEN — opened 2026-12-03 — session project-thread-0744g2
+- Area: ledger
+- Goal: Be the coordinator's eyes on the dashboards (C:\SyndicateProd\dashboards hub: Owners, Engine Watch, Portfolio Watch, Rail Watch; and the in-app /ops/dashboards and /rail-watch on the fleet web): every ~3 h while Amyn is awake and once after the 9:30 AM CT grading run, triage each red, stale, stalled or contradictory tile as real vs display bug, find its owner lane, and report only real unowned/unacted items and misleading display bugs to the coordinator. Strictly read-only: no fleet changes, no edits to other lanes' blocks.
+- Files: none (read-only audit; scratch in the session scratchpad)
+- Hypothesis: n/a
+- Falsification test: n/a
+- Verification: each pass's report lands with the coordinator; this block carries one dated PASS line per pass
+- Blocked by: none
+- PASS 1 2026-12-03 ~4:45 PM CST (read-only; hub built 4:18-4:23 PM, in-app copies byte-identical and fresh): REAL+UNOWNED: watchdog exec:balance_low:polymarket since 11-30 9:51 AM ($8.10 spendable < $25; nothing in lanes.md), area execution. DISPLAY: Owners "suggested set 9.1 h (clock 3 h)" + "builder lock" = known false alarms, PR #163 OPEN and the installed C:\SyndicateProd\owner_watch builder still has 1 h / 3 h; in-app /ops/dashboards has no Owners tab (3 tabs only). KNOWN/OWNED: #850 guard 38 aborts vs <= 3 predicted, longest build gap 2,608 s = host paging (board-memory-owner, lanes 18:35Z); ci-suite 12-03 rc 1 = 2 NEW failures on tree 190ab973f, both PASS on today's main locally (fleet-ops; alert clears at the next run if clean); mlb-season-artifacts alert stale after the 12-02 manual rc 0 (fleet-ops).
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
