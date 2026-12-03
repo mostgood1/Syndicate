@@ -220,6 +220,10 @@ def maybe_publish_game_chips(
             f"interval_s={interval}",
             flush=True,
         )
+        try:
+            maybe_close_prior_date(selected_date, build=build, write=write, now=moment)
+        except Exception:  # noqa: BLE001 -- closing yesterday must never cost today's publish
+            pass
         return {"date": selected_date, "chips": len(chips), "gap_seconds": gap}
     except Exception as exc:  # pragma: no cover - never costs the worker loop
         _note_skip(type(exc).__name__)
@@ -228,6 +232,91 @@ def maybe_publish_game_chips(
             flush=True,
         )
         return None
+
+
+
+# CLOSE YESTERDAY (lane past-date-chips-latency, todo #871, 2026-12-03). This publisher writes TODAY only, so a game
+# still live at the 06:00Z Central roll stays `live` in yesterday's artifact forever. The past-date serve then finds
+# no newer artifact listing it and REBUILDS THAT WHOLE SPORT INLINE on every request for that date: 11-25 (5 NBA + 2
+# NCAAB live at the last write) cost 4.6-6.4 s CPU plus an ESPN call per GET, and 11-29's NBA roll did the same.
+# Here the worker, after its own publish, rebuilds only yesterday's still-open SPORTS and rewrites yesterday's
+# artifact once each such game reads terminal. Default ON since 12-03 (was off): yesterday's live chips also feed the rail's prior-date
+# live carry (`intelligence._prior_date_live_chips`, lane layer2-rail-monitor), which stops carrying a game once
+# its artifact copy is final; the live-rail owner found nothing depends on it (12-03).
+PRIOR_DATE_CLOSE_ENV = "SYNDICATE_GAME_CHIP_CLOSE_PRIOR_DATE"
+_PRIOR_DATE_CLOSE_INTERVAL_S = 600.0
+_TERMINAL = frozenset({"final", "postponed", "cancelled", "canceled"})
+
+
+def prior_date_close_enabled() -> bool:
+    """Absent = ON (user "Yes, turn it on" 2026-12-03 22:36Z, after the live-rail owner found the carry adds a
+    scoreboard chip only: no board rows, no money path). `off` restores the old publisher."""
+    return str(os.environ.get(PRIOR_DATE_CLOSE_ENV) or "").strip().lower() not in {"off", "0", "false", "no"}
+
+
+def maybe_close_prior_date(
+    today_value: str,
+    *,
+    build: Callable[[str, list[str]], list],
+    write: Callable[[str, list], Any],
+    read: Callable[[str], Any] | None = None,
+    now: float | None = None,
+) -> dict[str, Any] | None:
+    """Rewrite yesterday's chip artifact with each still-open same-day chip replaced by a TERMINAL rebuild.
+
+    None when off, throttled (10 min), nothing open, or nothing closed yet. Rebuilds only the open sports; a chip
+    the rebuild does not show terminal stays as it was (no live->live churn, no new chips)."""
+    if not prior_date_close_enabled():
+        return None
+    moment = float(now if now is not None else time.time())
+    if moment - float(_state.get("last_prior_close_at") or 0.0) < _PRIOR_DATE_CLOSE_INTERVAL_S:
+        return None
+    from datetime import date as _date, timedelta
+
+    from syndicate.features.shared.game_chip_scoreboard import _chip_day
+
+    try:
+        prior = (_date.fromisoformat(str(today_value)) - timedelta(days=1)).isoformat()
+    except ValueError:
+        return None
+    if read is None:
+        from pipeline.intelligence_state import read_game_chips
+
+        read = read_game_chips
+    payload = read(prior)
+    chips = payload.get("chips") if isinstance(payload, dict) else None
+    if not isinstance(chips, list) or not chips:
+        return None
+
+    def ident(chip: dict) -> tuple[str, str]:
+        return str(chip.get("sport") or "").strip().lower(), str(chip.get("game_key") or "").strip()
+
+    open_positions = [
+        i for i, chip in enumerate(chips)
+        if isinstance(chip, dict) and ident(chip)[1] and _chip_day(chip, prior) == prior
+        and str(chip.get("state") or "").strip().lower() not in _TERMINAL
+    ]
+    if not open_positions:
+        return None
+    _state["last_prior_close_at"] = moment
+    sports = sorted({ident(chips[i])[0] for i in open_positions})
+    rebuilt = {ident(c): c for c in (build(prior, sports) or []) if isinstance(c, dict) and ident(c)[1]}
+    out = list(chips)
+    closed = 0
+    for i in open_positions:
+        fresh = rebuilt.get(ident(chips[i]))
+        if fresh is not None and str(fresh.get("state") or "").strip().lower() in _TERMINAL:
+            out[i] = dict(fresh)
+            closed += 1
+    print(
+        f"[game_chip_publisher] CHIP_PRIOR_DATE_CLOSE date={prior} open={len(open_positions)} closed={closed} "
+        f"sports={','.join(sports)}",
+        flush=True,
+    )
+    if not closed:
+        return None
+    write(prior, out)
+    return {"date": prior, "open": len(open_positions), "closed": closed}
 
 
 _thread_lock = threading.Lock()
