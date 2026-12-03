@@ -1451,6 +1451,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: simulate_match(...).to_dict() differs between off and on for any seed tried, or per-match time on falls by less than 25%.
 - Verification: Tests: to_dict identical off vs on across seeds and a resumed live state; nested-shape cases identical; reachability (on calls _serialize_fast). Local timing off vs on on 40 matches.
 - Blocked by: none
+- STATUS 2026-12-03 ~1:20 PM CST: BUILT, ON MAIN `aeb77fc05`, default-off, NOT LOADED. HYPOTHESIS HELD: profiled _serialize 17.1 s -> 4.4 s (40 matches); output identical in every test (4 seeds, nested shapes, str Enum, dict subclass, int keys). FALSIFICATION NOT TRIGGERED on CPU time: 174.5 -> 116.9 ms per match median (-33%), 8 of 8 interleaved pairs lower (15-42%), local at low priority. Wall-clock reads were too noisy on the shared host to use (one run +7%, pairs -23..+44%). LOAD (user yes owed): `SYNDICATE_SOCCERSIM_FAST_SERIALIZE=on` for live-odds-worker (the live poller's sims) and refresh-worker (pregame builds) at a drained down/up; not a betting change (identical numbers). After-load reading: soccer lens tick durations and the role's CPU on a soccer slate, before vs after.
 
 ### intelligence-owner — OPEN — opened 2026-12-03 — session 08a63e35-288b-45aa-ac31-ed0d337ab55f
 - Area: intelligence
