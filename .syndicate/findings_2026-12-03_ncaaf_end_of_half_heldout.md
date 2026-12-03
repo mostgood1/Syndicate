@@ -145,3 +145,38 @@ Harness `C:\tmp\ncaaf_eoh_heldout\` (`fit_ncaaf.py`, `eoh.py`, `analyze.py`, per
 - College clock rules differ from the NFL table (no two-minute warning; clock stops after first downs only in the
   last two minutes of each half since 2023). Check `end_of_half_clock`'s NCAAF table against CFBD's Q4 snap pace.
 - The held-out (NCAAF 2026 weeks 9-14) remains clean for whatever v2 is built.
+
+## Q4 DIAGNOSTIC — 2026-12-03 ~2:45 PM CST (read-only, after the FIT FAIL, not pre-registered)
+
+`C:\tmp\ncaaf_eoh_heldout\diag_q4.py`: points on drives that END in Q4, by the offense's score diff at drive start
+and the drive's start clock (a drive starting in Q3 counts as 15:00). League: CFBD drives 2023-25 FBS-vs-FBS, 2,629
+games. Sim: the 164 FIT games x 50 seeds, `off` and the FIT candidate (`c3h0.03_t0.46`). Points a game, league /
+off / candidate:
+
+| offense diff | 15:00-8:01 | 8:00-2:01 | last 2:00 | drives |
+|---|---|---|---|---|
+| trailing 15+ | 1.73 / 1.32 / 1.40 | 0.90 / 1.11 / 1.06 | 0.10 / 0.23 / 0.37 | 1.51 / 1.48 / 1.64 |
+| trailing 9-14 | 0.97 / 0.88 / 0.91 | 0.49 / 0.54 / 0.54 | 0.05 / 0.08 / 0.17 | 0.64 / 0.68 / 0.74 |
+| trailing 1-8 | 1.30 / 1.28 / 1.19 | 0.82 / 0.71 / 0.76 | 0.28 / 0.14 / 0.19 | 1.00 / 0.95 / 0.98 |
+| tied | 0.43 / 0.48 / 0.42 | 0.18 / 0.22 / 0.25 | 0.11 / 0.07 / 0.08 | 0.29 / 0.36 / 0.33 |
+| leading 1-8 | 1.45 / 1.39 / 1.32 | **0.40 / 0.67 / 0.80** | 0.09 / 0.04 / 0.06 | 0.99 / 1.00 / 1.02 |
+| leading 9-14 | 0.98 / 1.06 / 1.06 | **0.40 / 0.53 / 0.61** | 0.02 / 0.03 / 0.04 | 0.63 / 0.68 / 0.73 |
+| leading 15+ | 2.39 / 2.06 / 2.18 | **0.71 / 1.44 / 1.62** | 0.04 / 0.07 / 0.18 | 1.38 / 1.37 / 1.49 |
+| **Q4 total** | 9.24 / 8.47 / 8.49 | 3.90 / 5.21 / 5.64 | 0.68 / 0.66 / 1.08 | 6.45 / 6.52 / 6.93 |
+
+**Reading.**
+- **NCAAF's Q4 excess is LEADERS scoring from 8:00 to 2:00**, as NFL's was in the last 2:00: leaders 1.51 points a
+  game in the league, 2.64 in production, 3.03 at the candidate. Leaders up 15+ alone score 0.71 in the league and
+  1.44 / 1.62 in the sim. Real leaders burn the clock (and play backups) from mid-Q4; the sim's leaders keep scoring.
+- Early Q4 (15:00-8:01) is the other way: the sim scores 8.47 / 8.49 against 9.24. Production's Q4 total being
+  close (14.34 vs 13.82) partly comes from these two errors cancelling.
+- The switches add +0.4 in the last 2:00 (0.66 -> 1.08 vs 0.68), almost all from TRAILING teams' end-game
+  scoring (trailing 15+ 0.37 vs 0.10). The NFL kneel/clock-by-need logic lets trailers in hopeless college games
+  keep driving.
+- Caveat: #852 (11-28 slate, live) found real NCAAF blowouts that did NOT slow down, so a v2 leader mechanism must be
+  fitted on this table (pregame, 2023-25) and checked against #852's live evidence, not assumed.
+
+**What a v2 would be (the user's call):** a college Q4 leader clock-burn from 8:00 (run-heavy play mix and no
+hurry for a team up 9+), plus a hopeless-deficit cut on the end-game drill for teams trailing 15+, re-fitted to the
+cells above, then the same FIT gates and the still-unread 2026 wk9-14 held-out. A ship would be for 2027 or a
+freeze exception.
