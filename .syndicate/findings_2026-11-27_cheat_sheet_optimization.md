@@ -1157,3 +1157,52 @@ User 2026-12-02 "Yes, re-run them" to "Re-run the ledger for 11-13 to 11-30 once
 - The 2 bets left are 12-01 NCAAB game lines: 12-01's ledger was written at 6:53 AM CST by the pre-fix code, and tonight's
   10:50 PM run (the first scheduled run on the fix) rewrites it. Owed: that run's `SCORECARD ... closes=` line and 63 of 63.
 - The loan is returned to `result-cards`.
+
+## 18. 2026-12-03: the owed reading MET; v9's first two days beat the close; the daily review's flags now judge the rules in force (`3dde73a12`)
+
+User 2026-12-03 "proceed".
+
+**Owed from 17a, MET.** The 10:50 PM CST 12-02 reconcile was the first scheduled run on the fix.
+- 12-01's NCAAB ledger now carries its 2 game-line value records, both with a close, and 12-02 added 2 more (NCAAB 1,
+  soccer 1).
+- The log's scorecard line carries `closes=` (6:45 AM 12-03 run: `closes=7926/8539`).
+- Game lines: value since 11-13: 65 of 65 bets with a close, EV at the close +3.22% [+2.63, +3.77], **beats the close**
+  (hits vs the close -7.19 [-18.91, +5.24], the same caveat as section 17).
+
+**v9's first two days (12-01..12-02), a reading.** All featured picks 76-63, +17.1 u, +12.3% [-3.7, +28.6] (within
+noise, 59 games). Against the close: +2.01% [+1.32, +2.71], **beats the close**. That is the first rules version whose
+whole sheet beats the close, but on 2 days. The pooled decision cells since 11-13 still propose nothing: Price plays
++1.00%, Value +2.58%, Defender matchups +1.85% and Game lines: value +3.22% beat the close; Syndicate picks are within
+noise; QB vs this secondary is a reading (11 bets).
+
+**The daily review's flags were stale.** Its 12-03 run listed 9 flags:
+- 8 on sections the rules in force no longer feature (Sim vs the line x3, Hot form x3, Matchups x2, one of them
+  winning).
+- 1 on Price plays at +200 or longer: 36-154 for the season. That is the pre-cap era: before 11-13, 23-121, -45.5 u,
+  prices up to +9,000. Since 11-13 (the +250 cap) it is 13-33 over 46 bets, -6.0% [-50.6, +43.2], vs fair -0.8, EV at
+  the close +1.89% [-0.6, +4.7]: within noise.
+- Every featured pick priced above +250 since 11-13 is from 11-13 itself (9 bets, built before the cap loaded); none
+  since 11-14.
+- Its "Against the price" list was season-long too: 4 of its 5 entries were retired sections, and the 5th (Value trails
+  its own fair, -3.1) mixed in the pre-11-13 Value rule; since 11-13 Value reads -0.5 [-7.0, +6.0].
+- **Correction:** `3dde73a12`'s commit message, code comment and skill text said "7 of 9" flags sat on retired sections.
+  The count is 8 of 9 (Sim vs the line 3, Hot form 3, Matchups 2). The comment and the skill are corrected in `e08895c22`;
+  the commit message stays as pushed.
+
+**The change (`3dde73a12`, reporting only; betting change no).** `scripts/review_cheat_sheets.py`:
+- Flags, and "Against the price", judge bets since `FLAG_FROM` = 11-13, the same era as the scorecard's pre-registered
+  decision cells (a test pins `FLAG_FROM == CLOSE_POOLED_FROM`).
+- Only sections the rules in force still feature can flag. A retired section is listed last, "(retired MM-DD)", as a
+  reading.
+- The season line stays, as a reading without "FLAG".
+- Tests: 3 new, which fail on the old code; 48 pass across the review, scorecard, v7, v9 and reconcile tests.
+- Dry run of the new code on the fleet's data (written to the scratchpad only): **0 flags, 0 price flags** (was 9 and
+  5). Featured sections since 11-13: Syndicate picks -2.3%, Price plays -0.7%, Value +1.6%, Defender matchups +3.1%, all
+  within noise; QB vs this secondary 11 bets, a reading.
+
+**A reading, not a proposal (post-hoc, so it would need pre-registering first):** since 11-13, Price plays' close edge
+sits in dogs (+101..+199): +1.84% [+1.2, +2.5] over 391 bets. Near even reads -0.51% [-1.5, +0.4] over 154, and
+favourites -0.05% over 87. Syndicate picks show the same shape (dogs +1.03% [+0.0, +2.0] over 76). Neither band trails
+the close beyond noise, so the rule proposes nothing.
+
+**Loading.** Loaded on the fleet by an ff-only deploy to `e08895c22` at 16:18:22Z (10:18 AM CST; claimed web, CLEAR, `review_flag_from` 0 -> 1 MET; deploys.md 2026-12-03 16:18:22Z). The first scheduled review on it is tonight's 10:50 PM CST run.
