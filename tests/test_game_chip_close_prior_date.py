@@ -54,11 +54,12 @@ def test_closed_dates_and_later_dated_chips_cost_nothing():
     assert out is None and calls["built"] == []
 
 
-def test_off_by_default_and_throttled(monkeypatch):
+def test_on_by_default_off_restores_and_throttled(monkeypatch):
     artifact = [_chip("nba", "g1", "live")]
-    monkeypatch.delenv(pub.PRIOR_DATE_CLOSE_ENV)
+    monkeypatch.setenv(pub.PRIOR_DATE_CLOSE_ENV, "off")
     assert _run(artifact, [_chip("nba", "g1", "final")])[1]["built"] == []
-    monkeypatch.setenv(pub.PRIOR_DATE_CLOSE_ENV, "1")
+    monkeypatch.delenv(pub.PRIOR_DATE_CLOSE_ENV)
+    assert pub.prior_date_close_enabled()
     _run(artifact, [_chip("nba", "g1", "live")], now=1000.0)
     assert _run(artifact, [_chip("nba", "g1", "final")], now=1300.0)[1]["built"] == []  # within 10 min
     assert _run(artifact, [_chip("nba", "g1", "final")], now=1700.0)[0]["closed"] == 1

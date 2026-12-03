@@ -240,16 +240,18 @@ def maybe_publish_game_chips(
 # no newer artifact listing it and REBUILDS THAT WHOLE SPORT INLINE on every request for that date: 11-25 (5 NBA + 2
 # NCAAB live at the last write) cost 4.6-6.4 s CPU plus an ESPN call per GET, and 11-29's NBA roll did the same.
 # Here the worker, after its own publish, rebuilds only yesterday's still-open SPORTS and rewrites yesterday's
-# artifact once each such game reads terminal. Default OFF: yesterday's live chips also feed the rail's prior-date
+# artifact once each such game reads terminal. Default ON since 12-03 (was off): yesterday's live chips also feed the rail's prior-date
 # live carry (`intelligence._prior_date_live_chips`, lane layer2-rail-monitor), which stops carrying a game once
-# its artifact copy is final -- the owner's call.
+# its artifact copy is final; the live-rail owner found nothing depends on it (12-03).
 PRIOR_DATE_CLOSE_ENV = "SYNDICATE_GAME_CHIP_CLOSE_PRIOR_DATE"
 _PRIOR_DATE_CLOSE_INTERVAL_S = 600.0
 _TERMINAL = frozenset({"final", "postponed", "cancelled", "canceled"})
 
 
 def prior_date_close_enabled() -> bool:
-    return str(os.environ.get(PRIOR_DATE_CLOSE_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+    """Absent = ON (user "Yes, turn it on" 2026-12-03 22:36Z, after the live-rail owner found the carry adds a
+    scoreboard chip only: no board rows, no money path). `off` restores the old publisher."""
+    return str(os.environ.get(PRIOR_DATE_CLOSE_ENV) or "").strip().lower() not in {"off", "0", "false", "no"}
 
 
 def maybe_close_prior_date(
