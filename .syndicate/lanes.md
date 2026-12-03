@@ -1199,6 +1199,7 @@ death, never life — do not invert it.
 - FINALS + PHASE 2026-12-02 11:57 AM CST (user "proceed"): soccer live flags are graded. Source `scripts/soccer_live_finals.py` (PR #145; file C:/SyndicateProd/soccer_finals/soccer_live_finals.jsonl), ESPN summary joined on the ledger game_pk = ESPN event id. Full = H1+H2 (90 minutes; shoot-outs settle on 90). Phase comes from ESPN key-event wall clocks (Belgian league: an estimate from scheduled kickoff). 196/196 matches 11-17..12-01. Edge accuracy thread result (its PR #137): 3,851 of 4,213 flags graded; spread over fair +4.3 [+1.9, +6.9], total +4.6 [+1.7, +7.5], ML flat; the edge is LATE (spread 70-90% +11.4 [+5.3, +17.4], 128 games; total late +7.4 [+0.1, +14.3]); early/mid do not clear 0; over-confident 15-20 pp at 12+ pp gaps. Owed: write period/minute into the soccer ledger itself (a live-odds-worker change; needs a fleet load). Paper only; betting change no.
 - SHRINK FIT 2026-12-03 ~11:45 AM CST (idle work; user "when idle, pick the next optimization or useful new item"): read-only fit of how far to shrink the soccer live probability toward the no-vig fair, 20,458 live rows / 195 matches 11-17..12-01 (quote <= 120 s, thinned per 5 min), walk-forward by date. k* (cell_calibration logit form) h2h 0.02, spreads 0.18, totals 0.22; the model is worse than the market in every cell and phase, and shrunk it is not distinguishable from the market. The fleet's #847 table serves soccer live k 0.32 / 0.59 / 0.63 (its upper CI bound), which stays worse than the market in all 12 cells; post_mean matches the market. Lead sent to area evaluation. Re-run owed on 12-02..12-14 after 12-15. Findings `.syndicate/findings_2026-12-03_soccer_live_shrink.md`; scripts C:\tmp\soccer_shrink\. Paper only; betting change no.
 - CHILD 2026-12-03: lane soccer-ledger-match-state opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
+- CHILD 2026-12-03: lane soccersim-fast-serialize opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
@@ -1438,6 +1439,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: pytest tests/test_nhl_puckline_shadow_grade.py passes; a run on the fleet ledgers 11-17..12-02 prints would-be bets with a game-bootstrap CI, recorded in the findings file.
 - Blocked by: none
 - STATUS 2026-12-03 ~12:00 PM CST: BUILT and RUN, read-only. 11-17..12-02 (development): first bet per line +6.6 pp [+2.1, +11.3], 321 lines / 110 games; per game +4.1 [-4.4, +12.6]; over-confident (model 0.704 vs hit 0.623). Hypothesis held per game, falsified per line. PRE-REGISTERED forward grade: slates 12-03..12-16, graded on/after 12-17, unit first_bet_per_line, PASS = CI lower bound > 0 on >= 40 games (findings_2026-12-03_nhl_live_edge_first_grade.md Part 4). Stays OPEN for that grade. Betting change no.
+
+### soccersim-fast-serialize — OPEN — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- Area: soccer
+- Goal: Cut the soccer sim's serialization cost (re-measured 2026-12-03: contracts._serialize is 17.1 s of 27.0 s profiled over 40 matches, 166 ms/match) with byte-identical output, behind SYNDICATE_SOCCERSIM_FAST_SERIALIZE (absent = off = today's code path); on main default-off; the load is a separate user yes; betting change no (identical numbers)
+- Files: syndicate/features/soccer/sim_engine/soccersim/contracts.py (the _serialize dispatcher + a new _serialize_fast + its switch only), tests/test_soccersim_fast_serialize.py (NEW)
+- Hypothesis: Most of _serialize's cost is isinstance(value, Mapping) going through typing/abc __instancecheck__ and is_dataclass on every primitive leaf; an exact-type dispatch (primitives, dict, list, tuple, cached dataclass types first, original logic as fallback) returns identical output at well under half the cost.
+- Falsification test: simulate_match(...).to_dict() differs between off and on for any seed tried, or per-match time on falls by less than 25%.
+- Verification: Tests: to_dict identical off vs on across seeds and a resumed live state; nested-shape cases identical; reachability (on calls _serialize_fast). Local timing off vs on on 40 matches.
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
