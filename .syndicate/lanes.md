@@ -1206,6 +1206,7 @@ death, never life — do not invert it.
 - SHRINK FIT 2026-12-03 ~11:45 AM CST (idle work; user "when idle, pick the next optimization or useful new item"): read-only fit of how far to shrink the soccer live probability toward the no-vig fair, 20,458 live rows / 195 matches 11-17..12-01 (quote <= 120 s, thinned per 5 min), walk-forward by date. k* (cell_calibration logit form) h2h 0.02, spreads 0.18, totals 0.22; the model is worse than the market in every cell and phase, and shrunk it is not distinguishable from the market. The fleet's #847 table serves soccer live k 0.32 / 0.59 / 0.63 (its upper CI bound), which stays worse than the market in all 12 cells; post_mean matches the market. Lead sent to area evaluation. Re-run owed on 12-02..12-14 after 12-15. Findings `.syndicate/findings_2026-12-03_soccer_live_shrink.md`; scripts C:\tmp\soccer_shrink\. Paper only; betting change no.
 - CHILD 2026-12-03: lane soccer-ledger-match-state opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-03: lane soccersim-fast-serialize opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
+- CHILD 2026-12-03: lane soccer-live-final-pass opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
@@ -1469,6 +1470,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: n/a (an owner lane, not diagnostic)
 - Falsification test: n/a
 - Verification: scripts/check_area_owners.py reports no intelligence finding; PR #156 status switch: absent body == off body (test); after a web load with the key on, one off-peak bounded read shows the body at or under about half of 201,652,054 B
+- Blocked by: none
+
+### soccer-live-final-pass — OPEN — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- Area: soccer
+- Goal: Finish a soccer match still in play at the midnight-Central roll: the live tick polls only today's date, so a box left 'in' (measured: MLS Portland v FC Dallas 401933721, 11-28, stuck at Penalties 101', file last written 05:59:39Z 11-29) never goes final and its props void as match_not_final (10 of 1,260 cheat-sheet voids 10-14..12-02). Behind SYNDICATE_SOCCER_LIVE_FINAL_PASS (absent = off); on main default-off; load is a separate user yes; betting change no (soccer is paper-only, record files only)
+- Files: scripts/poll_soccer_live_state.py (a previous-date final pass inside poll_active_leagues_for_tick + its switch only), tests/test_soccer_live_final_pass.py (NEW)
+- Hypothesis: re-polling only leagues whose previous-date file holds a non-final 'in' box finalises it within one tick after ESPN posts it, at zero cost on a day with nothing stuck
+- Falsification test: n/a
+- Verification: 
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
