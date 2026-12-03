@@ -348,6 +348,9 @@ def _espn_board(sport: str, date: str) -> dict[str, dict]:
             "away_team_id": str((away.get("team") or {}).get("id") or ""),
             "home_team_id": str((home.get("team") or {}).get("id") or ""),
             "down_distance": str(situation.get("downDistanceText") or "").strip(),
+            # The rest of the block, for `game_chip_detail.football_situation_text` (12-02).
+            "situation": {k: situation.get(k) for k in ("down", "distance", "possessionText", "downDistanceText",
+                                                         "shortDownDistanceText", "isRedZone") if k in situation},
             "possession": str(situation.get("possession") or ""),
             "red_zone": bool(situation.get("isRedZone")),
             "away": (away.get("team") or {}).get("abbreviation"),
@@ -458,22 +461,31 @@ def live_bonus_text(sport: str, game: Mapping[str, Any], date: str, *, away_abbr
 
 
 def football_situation(sport: str, game: Mapping[str, Any], date: str, *, away_abbr: str = "", home_abbr: str = "") -> str | None:
-    """"KC ball · 3rd & 4 at BUF 32 · red zone" for a live NFL / NCAAF game."""
+    """"KC ball · 3rd & 4 at BUF 32 · red zone" for a live NFL / NCAAF game.
+
+    None: ESPN unreachable or the game not found, so the chip keeps what it has. "" (falsy, not None): ESPN lists
+    the game with nothing to say (halftime, a period break), so the caller CLEARS the chip's older copy. Before
+    12-02 both were None and the worker's copy stood: on SNF 11-29 HALF read a stale "1st & 11 · at 66"."""
     try:
         hit = _espn_game(sport, game, date, away_abbr, home_abbr) if sport in ("nfl", "ncaaf") else None
     except Exception:  # noqa: BLE001
         return None
-    if not hit or not hit.get("down_distance"):
+    if not hit:
         return None
+    from syndicate.features.shared.game_chip_detail import _football_break, football_situation_text
+
+    if _football_break(hit.get("status_name")):
+        return ""
+
     side = "away" if hit.get("possession") and hit["possession"] == hit.get("away_team_id") else (
         "home" if hit.get("possession") and hit["possession"] == hit.get("home_team_id") else None)
-    parts = []
-    if side:
-        parts.append(f"{away_abbr if side == 'away' else home_abbr} ball")
-    parts.append(hit["down_distance"])
-    if hit.get("red_zone"):
-        parts.append("red zone")
-    return " · ".join(parts)
+    team = (away_abbr if side == "away" else home_abbr) if side else None
+    situation = dict(hit.get("situation") or {})
+    situation.setdefault("downDistanceText", hit.get("down_distance"))
+    if "isRedZone" not in situation and hit.get("down_distance"):
+        situation["isRedZone"] = bool(hit.get("red_zone"))
+        situation.setdefault("down", 1)  # a down & distance text means a real down
+    return football_situation_text(situation, team or None) or ""
 
 
 def espn_event_id(sport: str, game: Mapping[str, Any], date: str, *, away_abbr: str = "", home_abbr: str = "") -> str | None:

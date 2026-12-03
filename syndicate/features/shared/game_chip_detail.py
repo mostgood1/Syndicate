@@ -444,6 +444,46 @@ def _college_scores(game: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+
+def _football_break(status: Any) -> bool:
+    """ESPN's shortDetail ("Halftime", "End of 1st") or status name (STATUS_HALFTIME, STATUS_END_PERIOD)
+    says no play is live, so a down & distance would be the last snap's."""
+    text = str(status or "").strip().lower()
+    return text.startswith(("halftime", "end of", "status_halftime", "status_end_period"))
+
+
+_DOWN_ORDINALS = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}
+
+
+def football_situation_text(situation: Mapping[str, Any] | None, team: str | None = None) -> str | None:
+    """"KC ball · 3rd & 4 at BUF 32 · red zone" from ESPN's `situation` block, or None.
+
+    One writer for the build (`live_detail`) and the serve-time re-read (`game_chip_linescore.football_situation`),
+    so the two cannot disagree (lane past-date-chips-latency, 2026-12-02; lead 2026-11-29 from football-owner:
+    on SNF 11-29, 32 of 371 live chip polls read "<team> ball · red zone" with no down or field position).
+    - ESPN's `downDistanceText` when it has one; else composed from `down` / `distance` / `possessionText`
+      ("2nd & 7 at KC 41"), only with a real down (1-4): the text can be empty while the fields are not.
+    - Between plays (kickoff, PAT: ESPN sends down -1) there is no down, so only who has it is said. ESPN's
+      `isRedZone` is not printed then either: it reads True on a kickoff from the 35 (yardLine 65).
+    """
+    if not isinstance(situation, Mapping):
+        return None
+    down = _num(situation.get("down"))
+    has_down = down is not None and 1 <= int(down) <= 4
+    text = str(situation.get("downDistanceText") or "").strip()
+    if not text and has_down:
+        dist = _num(situation.get("distance"))
+        where = str(situation.get("possessionText") or "").strip()
+        short = str(situation.get("shortDownDistanceText") or "").strip()
+        if not short and dist is not None:
+            short = f"{_DOWN_ORDINALS[int(down)]} & {int(dist) if dist else 'Goal'}"
+        text = " at ".join(p for p in (short, where) if p)
+    parts = [f"{team} ball" if team else None, text or None]
+    if has_down and situation.get("isRedZone") is True:
+        parts.append("red zone")
+    return " · ".join(p for p in parts if p) or None
+
+
 def live_detail(sport: str, game: Mapping[str, Any], start_utc: datetime | None = None, labels: Mapping[str, str] | None = None) -> str | None:
     """The sport-specific live line from fields the game already carries, or None."""
     try:
@@ -472,27 +512,27 @@ def live_detail(sport: str, game: Mapping[str, Any], start_utc: datetime | None 
         if sport in {"nfl", "ncaaf"}:
             espn = live.get("espn_situation") if isinstance(live.get("espn_situation"), Mapping) else None
             if espn:
-                # ESPN's own phrasing ("3rd & 4 at TB 38"), plus who has it.
+                # ESPN's own phrasing ("3rd & 4 at TB 38"), plus who has it. When ESPN sent a situation it is
+                # the whole answer: the shape below is built from the same block, so falling through to it
+                # only re-printed it without the team and with the home-frame yard number (HALF on SNF 11-29:
+                # "1st & 11 · at 66"; lane past-date-chips-latency, 2026-12-02).
+                if _football_break(live.get("status")):
+                    return None  # ESPN keeps the last snap's block through halftime / a period break
                 side = live.get("possession_side")
-                team = (labels or {}).get(side) if side else None
-                text = str(espn.get("downDistanceText") or espn.get("shortDownDistanceText") or "").strip()
-                parts = [f"{team} ball" if team else None, text or None]
-                if espn.get("isRedZone"):
-                    parts.append("red zone")
-                joined = " · ".join(p for p in parts if p)
-                if joined:
-                    return joined
+                return football_situation_text(espn, (labels or {}).get(side) if side else None)
             down = _num(shape.get("down") or live.get("down"))
             dist = _num(shape.get("distance") or live.get("distance"))
             team = shape.get("possession_team") or live.get("possession_team") or live.get("possession")
             yard = shape.get("yard_line") or live.get("yard_line") or live.get("possession_text")
             parts = []
-            if team:
+            # ESPN names the team by ID ("33") and measures `yardLine` from the HOME goal line ("at 98" for the
+            # away team's 2): a bare number is neither a team nor a field position, so it is not printed.
+            if team and not str(team).strip().isdigit():
                 parts.append(f"{team} ball")
             if down and dist is not None:
                 ordinal = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}.get(int(down), f"{int(down)}th")
                 parts.append(f"{ordinal} & {int(dist) if dist else 'goal'}")
-            if yard:
+            if yard and not str(yard).strip().isdigit():
                 parts.append(f"at {yard}")
             text = " · ".join(parts)
             return text or None
