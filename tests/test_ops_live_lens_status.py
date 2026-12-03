@@ -150,6 +150,10 @@ class TestTheAllowlistFixWouldHaveBeenInert:
             # `ci-full-suite-green`) after checking the sibling invariant:
             # `test_no_exclusion_marker_matches_the_tick_path` passes.
             "ncaaf_source/api/live_state_final/",
+            # 2026-12-03 (lane `past-date-chips-latency`, todo #871): the game-chips disk archive, read only when
+            # the keyvalue copy's 10-day TTL has dropped it. Sibling invariant checked:
+            # `test_no_exclusion_marker_matches_the_tick_path` passes.
+            "/intelligence/game_chips_archive/",
         }
 
     def test_stream_endpoint_still_refuses_the_tick_path(self, client):
