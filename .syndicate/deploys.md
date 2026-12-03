@@ -65730,3 +65730,18 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - verify: the 12-04 11:30Z model-scorecard run logs `CHIP_SCORE_REPAIR mode=shadow` (or no line on a day with no null-score finals), and its grades and sample counts match a run without the fill (repaired never applied: no chip in its input carries `score_source: espn_scoreboard`).
 - stays clear of #880's reading window (23Z 12-04 to 05Z 12-05).
 - betting change: no
+
+## 2026-12-03 17:45Z (11:45 AM CST) -- RIDE-ALONG NOTE (no deploy): PR #150 merged to main, `780686b86` (lane `basketball-owner`)
+- betting change: no
+- What: merge of PR #150, commits `78205098b` (rebased form of 8030df45f) and `004302618`: removes the never-populated
+  `form_7`/`form_30` TeamContext inputs (basketball_props_smart_sim.py, orchestrator/quarters.py) and the never-set
+  `bonus_trip_additive_clock_s` (basketball_engine/engine.py, scripts/fit_ncaab_bonus_rate.py, one test file deleted).
+- Why it changes nothing a role does: every removed input defaulted to None / 0.0 and no caller ever set it, so each term it fed was 0.
+  Measured: the quarter model on the branch reproduced production's served `model_total_raw` and `anchored_total` to 1e-9 on
+  106 of 106 NBA games 11-17..12-01; tests: 72 (quarter model / checklists / game-model feed) + 41 (bonus / engine port /
+  live mechanisms) passed; CI `test` and `pytest-baseline` passed (run 47144251418, after one flaky re-run of 2 unrelated
+  venue fan-in tests that pass locally 7/7).
+- For a later ff or the 12-08 batch's ride-along check: this commit is NOT a betting change and needs no load; it is recorded
+  here so step 3 (b) finds it by sha.
+- verify: none owed (no runtime change).
+
