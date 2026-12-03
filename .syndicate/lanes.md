@@ -1478,8 +1478,9 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: scripts/poll_soccer_live_state.py (a previous-date final pass inside poll_active_leagues_for_tick + its switch only), tests/test_soccer_live_final_pass.py (NEW)
 - Hypothesis: re-polling only leagues whose previous-date file holds a non-final 'in' box finalises it within one tick after ESPN posts it, at zero cost on a day with nothing stuck
 - Falsification test: n/a
-- Verification: 
+- Verification: after a load, the next match in play at midnight Central reads final in its date's live_state file within one tick of ESPN posting it, and `FINAL_PASS league=` lines appear in the live-odds-worker log only on such days
 - Blocked by: none
+- STATUS 2026-12-03: built `0a39f0991` default-off (19 tests incl. the real poll_league with ESPN stubbed). Oct 1..Dec 3 on the fleet: exactly ONE box stuck in play (mls 11-28, 401933721), so the cost is one scoreboard read per tick on such a day and file reads otherwise. Load = `SYNDICATE_SOCCER_LIVE_FINAL_PASS=on` on live-odds-worker (owner of the live lens loop), drained down/up; betting change no. Not covered: the keyvalue `finals` list stays today-only, so a paper soccer order on such a match still waits for settlement by another path.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
