@@ -324,3 +324,25 @@ every parsed box CSV row in the read cache (**345 MB**) plus the 103 MB index; t
 Building the index while streaming, or not retaining parsed rows that only the index reads, would cut that peak
 at no CPU cost IF no other reader in the same build re-reads those rows (`basketball.py` has four
 `C.iter_csv` call sites; unverified). Replay-measured only; a lead, not a finding.
+
+## 13. `SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM` measured — H-STREAM CONFIRMED (2026-12-03 17:29Z)
+
+Hypothesis (written before the test): with the switch on, one NBA overlay-sized evidence pass peaks >= 250 MB lower,
+index unchanged, text identical; falsified if < 150 MB or any text differs. Read-only replay of `75e22a370` (git
+archive, fleet data root, nice 19, 52 CPU-s), two fresh processes, the same 40 NBA prop rows from the 12-02 grid,
+one shared read cache:
+
+| | off | on |
+|---|---|---|
+| peak RSS above baseline | 449 MB | **135 MB (-314 MB)** |
+| parsed CSV rows held in the cache | 168,743 (5 files) | 30 (1 small file) |
+| box index | 103.0 MB, 168,712 rows / 1,228 keys / 6,773 games | identical |
+| texts | 40 non-empty | **0 differ** |
+| CPU | 21.9 s | 8.9 s (cold-process; per-build saving on the fleet smaller, not measured) |
+
+Off-arm cache clear + `malloc_trim` returned only 176 MB, so on the fleet part of each build's off-arm peak likely
+stays in the parent's RSS. Not a betting change (identical text). Load = `REFRESH_WORKER__SYNDICATE_PROP_EVIDENCE_
+BOX_INDEX_STREAM=1` (+ web if its Ask / overlay builds evidence) on a drained down/up at a quiet slot under
+board-memory-owner's calendar (a refresh-worker restart kills an in-flight MLB sim); Amyn's yes first.
+Prediction for that load: refresh-worker parent RSS p50 over live NBA evenings lower by >= 150 MB against the
+week before, same `[book_grid] INPLAY_OVERLAY` evidence counts.
