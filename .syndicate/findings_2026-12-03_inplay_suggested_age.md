@@ -86,3 +86,31 @@ entries). Several slices were read, so treat each single cell as a lead, not a r
 
 **Next (owed, read-only first):** record each consensus book's own age beside the priced book's on the
 recorder, so the lag can be measured directly instead of inferred.
+
+## Hypothesis 2: the consensus lag, rebuilt from the quote change log (NBA)
+
+`scripts/inplay_consensus_lag_grade.py`, run on the fleet host under nice 19, finished ~12:20 PM CST.
+43,654 graded NBA in-play Suggested rows; 37,055 joined to a consensus clock (4,534 no change-log key,
+2,065 no other book with a clock <= 900 s). **Rebuild check passed:** change-log age of the priced book vs
+the recorded `ba`, |diff| p50 10 s, p90 67 s (n 39,114; registered bar p50 <= 30 s).
+`gap` = consensus median age - priced book age (> 60 s: the priced book moved after the others).
+
+| NBA in-play Suggested | bets | games | ROI % | ROI 95% CI |
+|---|---:|---:|---:|---|
+| fresh, priced book moved after consensus (gap > 60) | 13,666 | 311 | **-4.41** | [-7.03, -2.17] |
+| fresh, together (abs gap <= 60) | 13,842 | 308 | -2.12 | [-4.40, -0.15] |
+| fresh, consensus moved after priced book (gap < -60) | 2,301 | 255 | -0.93 | [-5.94, +3.77] |
+| fresh, consensus quiet > 300 s | 9,657 | 310 | **-6.40** | [-9.32, -3.51] |
+| old, consensus moved after priced book (gap < -60) | 4,810 | 279 | **+6.00** | [+2.14, +9.70] |
+| old, priced book moved after consensus (gap > 60) | 1,315 | 224 | -5.11 | [-11.09, +0.94] |
+
+**Verdict: SUPPORTED, directionally.** The registered cells order as predicted (B-leads -4.41 below together
+-2.12, both >= 100 games), though their CIs overlap. The whole table is one pattern: betting the book that
+moved AHEAD of a still consensus loses (-4.4 to -6.4%); betting the book that has NOT followed a consensus
+move wins (+6.0%), whatever the age band. The fair is the consensus; when the consensus lags, the "+EV" of
+the book that moved first is the lag, not an edge.
+
+**Per-line signal (not built):** an in-play row whose priced book moved more than 60 s after the other
+books' median clock is not Suggested (or is shown with that reason). A Suggested change is a betting
+change, frozen after 12-08: the user's call as a freeze exception. No money today (no in-play plan entries).
+Not tested: other sports (NBA only here; NCAAB is the next largest).
