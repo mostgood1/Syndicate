@@ -3804,15 +3804,44 @@ def write_game_chips(selected_date: str, chips: list[dict[str, Any]]) -> dict[st
         "chip_count": len(chips or []),
     }
     write_json_file(_game_chips_path(normalized_date), payload)
+    if game_chips_disk_archive_enabled():
+        try:
+            write_json_file(_game_chips_archive_path(normalized_date), payload)
+        except Exception as exc:  # noqa: BLE001 -- the archive must never cost the live publish
+            print(f"GAME_CHIPS_ARCHIVE_WRITE_FAILED date={normalized_date} error={exc!r}", flush=True)
     return payload
 
 
+GAME_CHIPS_DISK_ARCHIVE_ENV = "SYNDICATE_GAME_CHIPS_DISK_ARCHIVE"
+
+
+def game_chips_disk_archive_enabled() -> bool:
+    """Absent = on. `off`: no archive write and no archive read (the old behaviour exactly)."""
+    return str(os.environ.get(GAME_CHIPS_DISK_ARCHIVE_ENV) or "").strip().lower() not in {"off", "0", "false", "no"}
+
+
+def _game_chips_archive_path(selected_date: str) -> Path:
+    """Disk copy of `_game_chips_path` (`refresh_state_store._KEYVALUE_EXCLUDED_PATH_MARKERS`): no 10-day TTL."""
+    suffix = str(selected_date or "").strip().replace("-", "_")
+    return reports_root() / "intelligence" / "game_chips_archive" / f"game_chips_{suffix}.json"
+
+
 def read_game_chips(selected_date: str | None) -> dict[str, Any] | None:
+    """The published chips for a date: the keyvalue copy, else (once its 10-day TTL has dropped it) the disk
+    archive. The keyvalue copy always wins while it exists, so a recent date reads exactly what it did before."""
     normalized_date = str(selected_date or "").strip()
     if not normalized_date:
         return None
     payload = read_json_file(_game_chips_path(normalized_date))
-    return payload if isinstance(payload, dict) else None
+    if isinstance(payload, dict):
+        return payload
+    if not game_chips_disk_archive_enabled():
+        return None
+    try:
+        archived = read_json_file(_game_chips_archive_path(normalized_date))
+    except Exception:  # noqa: BLE001
+        return None
+    return archived if isinstance(archived, dict) else None
 
 
 def write_intelligence_board_state(state: dict[str, Any]) -> dict[str, Any] | None:
