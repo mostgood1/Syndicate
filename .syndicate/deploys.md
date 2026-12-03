@@ -65745,3 +65745,12 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
   here so step 3 (b) finds it by sha.
 - verify: none owed (no runtime change).
 
+
+## 2026-12-03 17:29:31Z (11:29 AM CST) -- live-verdict-price-paid -- DEPLOY (claimed web, ff + reload-web): fleet ~/Syndicate e84cdc32a -> 27f5dead9
+- claim: web, holder `live-verdict-price-paid` (area live-rail), acquired 17:28:50Z; preflight CLEAR 17:29:08Z for 27f5dead9 from a worktree at origin/main 27f5dead9, `--betting-change no`, expect `fleet_live_verdict_new_wording_count` 0 -> 1 (baseline 17:28:50Z).
+- what: `git merge --ff-only 27f5dead9` (exact SHA; no fleet-local file overlapped the incoming set), then `~/.venvs/syndicate/bin/python scripts/local_production.py reload-web` (the plain python3 call first printed "nothing sent", per the known trap): `RELOAD_WEB state done, failures 4 (healthz timeouts during the roll), healthz_ok_last true, 31.3 s`, workers -> 3439059/3439060.
+- why: user "proceed" (project thread) to load 8869f8bad (live verdict tag names the price paid on bought / resting; "not judged yet" reads "Not in the live buyer's last build"). My duplicate PR #157 was closed for it.
+- ride-alongs on web past 209827712 / e84cdc32a: 072382e05 (board poll drop_by_sport, opt-in, display only; its lane said "rides the next fleet ff", outside the 23Z 12-04..05Z 12-05 hold), 8ecc5407e (SYNDICATE_CLV_QUOTE_CLOSE_INDEX default off; key absent in local_production.env and fleet_env/web.json), 780686b86 / 004302618 / 78205098b (basketball never-set input removals, byte-identical, see the 17:45Z ride-along note), the rest ledger/docs/scripts not scheduled.
+- measured: fleet HEAD 27f5dead9; the new wording grep = 1 (predicted 1). A 17:3xZ POST /api/intelligence/query with drop_by_sport returned 200, `_dropped_lists: ["by_sport"]` (072382e05 served). Chips still read "bought at Kalshi" (12) / "bought at Polymarket" (3) WITHOUT a price: the price lives in the verdict DOCUMENT, which refresh-worker writes (`LIVE_VERDICT_WRITTEN`, refresh-worker.log), and refresh-worker still runs f57fcd82. NOT restarted here: its ride-along is 244 commits incl. execution changes (d7d622774, 2cd6cf659 default off), out of proportion for a display chip.
+- verify (owed): after refresh-worker's next load (at the latest the 12-08 window's drained down/up), the bought chips read "bought at Kalshi -1xx" and the surface-consistency daily run's `venue_price_hidden` counts them priced.
+- betting change: no
