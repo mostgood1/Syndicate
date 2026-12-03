@@ -1,40 +1,19 @@
-# `scripts/lane_archive_tools/` — a byte-exact mirror, not the live copy
+# `scripts/lane_archive_tools/` — the LIVE copy (since 2026-12-03)
 
-These three files are **copies**. The scheduled task `archive-closed-lanes-0917` runs the
-originals from `C:\tmp\lane-archive-tools\`, which is **outside git**, shared between sessions,
-and freely rewritten — two of the three were rewritten by another session on 2026-09-23 at
-16:29 and 16:35 CDT, mid-run. Nothing version-controlled them, so a rewrite that dropped a fix
-would have been silent and unrecoverable. This directory is the recovery copy.
+The scheduled task `archive-closed-lanes-0917` runs these three files from this directory, in a
+worktree synced to `origin/main` (repointed 2026-12-03 by `basketball-owner`, `fa0149823`; first
+runs 18:26Z and 20:38Z succeeded). **`C:\tmp\lane-archive-tools\` is no longer read by anything**:
+`C:\tmp` was wiped on 2026-11-17 and is not a place for durable files. Change these tools here, by
+commit, like any other script; there is no second copy to keep in step.
 
-## Why this exists
-
-A fix landed in `C:\tmp` only is reverted by the next rewrite, with no diff, no history and
-nobody notified. Mirrored here, a revert becomes a `git diff` away from visible.
-
-## Verifying the live copies have not been reverted
-
-    py -3 scripts/lane_archive_tools/verify_mirror.py
-
-or by hand — the hashes below are of the bytes as committed:
-
-| file | sha256 | eol |
-|---|---|---|
-| `owner_liveness.py` | `dcb5f31e6120ed4f216414b20d329b5c1bdb48b828616d8ab77b1e94c26a7d18` | CRLF |
-| `wait_owner_idle.py` | `1e23f5f14f7dccfe81b21bd0e5606c570fe70e8bfb42fcd35f36e87b5efcf0d0` | CRLF |
-| `archive_closed_lanes_before.py` | `97097937f301e7e012ac9a8a8886112ada7facd435920ccddb39db93511b1734` | LF |
+Until 2026-12-03 this directory was a byte-exact recovery MIRROR of the `C:\tmp` originals, which
+were rewritten mid-run by other sessions with no history (2026-09-23). `verify_mirror.py`, which
+compared the two, was retired with the mirror role (lane `ledger-owner`, 2026-12-03).
 
 **The three do not agree on line endings, and `core.autocrlf` is `true` on the dev machine.**
 `.gitattributes` therefore carries `scripts/lane_archive_tools/*.py -text`, which disables all
 eol conversion. Without it these files check out rewritten and every hash comparison reports a
 phantom revert. If you add a file here, add it to that rule's glob or the same trap returns.
-
-## Restoring
-
-    cp scripts/lane_archive_tools/<file> C:\tmp\lane-archive-tools\<file>
-
-Check first that the live copy is not simply *newer* — a rewrite is not automatically a revert,
-and another session may have improved it. Diff before you copy, and if the live copy is ahead,
-mirror it back into git here instead.
 
 ## What is in them, as of 2026-09-23
 
@@ -43,8 +22,7 @@ mirror it back into git here instead.
   `--diff-stale-min` (default 4320 = 3 days).
 - **`wait_owner_idle.py`** — a polling watcher around the same rules. **Its `SLUGS` list and its
   `IDLE_MIN, POLL_SEC, MAX_WAIT_MIN` are hardcoded to an old run.** Do not run it as-is: the task
-  writes a private copy with substitutions. It is mirrored here as-is so the mirror stays a
-  faithful backup rather than a fork.
+  writes a private copy with substitutions. It is kept as-is; the task does not run this file directly.
 - **`archive_closed_lanes_before.py`** — the only one that WRITES. Dry run unless `--apply`.
 
 Three fixes are already in these copies and need no repeat: the 2026-09-23 `--diff-stale-min`
@@ -114,16 +92,4 @@ a clean 0. Unit tests: `tests/test_lane_archive_tools.py` — 7 more, carrying b
 synced tree and an AHEAD tree must NOT refuse) and a mutation check that the script ACTS on the
 function rather than merely computing it.
 
-**`verify_mirror.py` now sits in BOTH directories (2026-09-24), and the plain copy needed a guard.**
-It treats its OWN directory as the mirror and defaults `--live` to the out-of-git tools directory,
-so copied there and run with defaults it compared that directory WITH ITSELF and printed
-`3 mirrored file(s), 0 discrepancy(ies)`, exit 0 — byte-identical to a genuine pass and
-impossible to fail. Measured before the guard, not reasoned about. That invocation now exits **2**.
-From the live directory run it as `--live <repo>\scripts\lane_archive_tools`: the comparison is
-symmetric, so MATCH/DIFFERS are correct and only the MISSING-LIVE / MISSING-MIRROR labels read
-from the other side.
-
-It is excluded from its own comparison (`p.name != Path(__file__).name`) at both ends, so its
-presence in the live directory raises no MISSING-MIRROR and the three-file check is unchanged.
-Confirmed it can still FAIL: against a temp copy with one file altered it reports DIFFERS,
-1 discrepancy, exit 1 — the live files were not touched to establish that.
+**`verify_mirror.py` (2026-09-24 to 2026-12-03)** compared this directory with `C:\tmp\lane-archive-tools`. It was retired on 2026-12-03 when this directory became the live copy; see git history for its self-comparison guard.

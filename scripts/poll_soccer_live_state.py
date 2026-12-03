@@ -668,7 +668,12 @@ def poll_active_leagues_for_tick(
             for event_id, game in league_games.items():
                 if isinstance(game, dict):
                     games.append({"league": league, "event_id": event_id, **game})
+    # Off (absent): no key and no work, the return below is unchanged.
+    final_pass = {"finalPass": _previous_date_final_pass(
+        iso_date, source_root=source_root, out_root=out_root, simulations=simulations,
+    )} if final_pass_enabled() else {}
     return {
+        **final_pass,
         "date": iso_date,
         "generated_at": pd.Timestamp.now("UTC").isoformat(),
         "leagues_checked": leagues_checked,
@@ -700,6 +705,75 @@ def poll_active_leagues_for_tick(
         "errors": errors,
         "playerExits": _logged_exit_tally(exit_tally),
     }
+
+
+#: The previous-date final pass (lane soccer-live-final-pass, 2026-12-03). ABSENT = OFF = this tick polls today's
+#: Central date only, exactly as before.
+#:
+#: Why: `live_lens_loop` ticks `central_today_iso()`, so a match still in play at the midnight-Central roll is
+#: never polled again and its box keeps `status_state: in` for good. Measured: MLS Portland v FC Dallas
+#: (`401933721`, 11-28) sat at "Penalties 101'" 2-2, `live_state_2026-11-28.json` last written 05:59:39Z 11-29,
+#: and its 10 cheat-sheet props voided as `match_not_final` (10-14..12-02). MLB has had the same repair since
+#: 2026-09-10 (`live_lens_final_pass`); soccer had none. Late MLS slots, extra time and shoot-outs are the cases.
+FINAL_PASS_SWITCH = "SYNDICATE_SOCCER_LIVE_FINAL_PASS"
+
+
+def final_pass_enabled(env: Any = None) -> bool:
+    import os
+
+    raw = str((os.environ if env is None else env).get(FINAL_PASS_SWITCH) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def _stuck_leagues(iso_date: str, *, out_root: Path) -> list[str]:
+    """Leagues whose `live_state_<iso_date>.json` holds a match still in play (`in`, not final, not unplayed).
+
+    A file read per league per tick and nothing else: on a day with nothing stuck this pass fetches nothing."""
+    stuck: list[str] = []
+    for path in sorted(Path(out_root).glob(f"*/api/live_state/live_state_{iso_date}.json")):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001 -- a repair pass must never fail the live tick
+            continue
+        boxes = payload.get("match_box") if isinstance(payload, dict) else None
+        if not isinstance(boxes, dict):
+            continue
+        for record in boxes.values():
+            if (isinstance(record, dict) and str(record.get("status_state") or "").strip().lower() == "in"
+                    and not record.get("final") and not record_is_unplayed(record)):
+                stuck.append(path.parents[2].name)
+                break
+    return stuck
+
+
+def _previous_date_final_pass(iso_date: str, *, source_root: Path, out_root: Path, simulations: int) -> dict[str, Any]:
+    """Re-poll YESTERDAY (Central) for each league with a match still in play there, until ESPN posts it final.
+
+    `poll_league` on that date rebuilds every non-final box (a final one is carried forward untouched), keeps the
+    projection history, and runs the live lens only while the match really is still in play. Bounded to one date
+    back: the next roll ends it even for a match ESPN never closes. Never raises."""
+    previous = (date_cls.fromisoformat(iso_date) - pd.Timedelta(days=1)).isoformat()
+    out: dict[str, Any] = {"date": previous, "leagues": [], "errors": {}}
+    try:
+        leagues = _stuck_leagues(previous, out_root=out_root)
+    except Exception as error:  # noqa: BLE001
+        out["errors"]["*"] = f"{type(error).__name__}: {error}"
+        return out
+    for league in leagues:
+        try:
+            payload = poll_league(league, previous, source_root=source_root, out_root=out_root,
+                                  simulations=simulations)
+            boxes = payload.get("match_box") if isinstance(payload, dict) else {}
+            still = sum(1 for r in (boxes or {}).values()
+                        if isinstance(r, dict) and str(r.get("status_state") or "").lower() == "in")
+            out["leagues"].append({"league": league, "still_in_play": still})
+            print(f"[soccer_live_state] FINAL_PASS league={league} date={previous} still_in_play={still}",
+                  flush=True)
+        except Exception as error:  # noqa: BLE001
+            out["errors"][league] = f"{type(error).__name__}: {error}"
+            print(f"[soccer_live_state] FINAL_PASS_FAILED league={league} date={previous} "
+                  f"error={type(error).__name__}: {error}", flush=True)
+    return out
 
 
 def _logged_exit_tally(tally: dict[str, Any]) -> dict[str, Any]:

@@ -431,6 +431,14 @@ class CalibrationProfile:
     # in regulation Q4 a trailer down that many points or more plays `neutral_offense`. Default OFF, byte-identical.
     trailing_concede_deficit: int | None = None
 
+    # THE LEADER GRINDS. todo #808 v2 (lane `ncaaf-q4-leader-grind`, findings_2026-12-03_ncaaf_end_of_half_heldout.md,
+    # Q4 DIAGNOSTIC): NCAAF leaders score 2.6-3.0 points a game from Q4 8:00 to 2:00 in the sim against the league's
+    # 1.51 (CFBD 2023-25), because four-minute offense starts only at 4:00. None = OFF, byte-identical. ON: in
+    # regulation Q4, a leader up `q4_leader_grind_min_lead`+ with `q4_leader_grind_seconds` or less left plays
+    # four-minute offense where it would otherwise play neutral. The min lead is read only when seconds is set.
+    q4_leader_grind_seconds: int | None = None
+    q4_leader_grind_min_lead: int = 9
+
     def to_dict(self) -> dict[str, float | str]:
         return {
             "name": self.name,
@@ -475,6 +483,8 @@ class CalibrationProfile:
             "kneel_out_q4_only": self.kneel_out_q4_only,
             "college_overtime": self.college_overtime,
             "trailing_concede_deficit": self.trailing_concede_deficit,
+            "q4_leader_grind_seconds": self.q4_leader_grind_seconds,
+            "q4_leader_grind_min_lead": self.q4_leader_grind_min_lead,
         }
 
 

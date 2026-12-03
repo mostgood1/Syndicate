@@ -180,3 +180,45 @@ def test_unknown_field_raises_as_before(monkeypatch, flag):
     monkeypatch.setattr(contracts, "_FAST_SERIALIZE", flag)
     with pytest.raises(TypeError):
         contracts.replace(Leaf("x", 1.0), nope=1)
+
+
+# ------------------------------------------------------------------------------------------------ priors cache
+
+def test_cached_priors_equal_a_fresh_build_for_every_state():
+    from syndicate.features.soccer.sim_engine.soccersim import possession_priors as pp
+    from syndicate.features.soccer.sim_engine.soccersim.contracts import PossessionState
+
+    inp = SoccerSimSimulationInput(home_team="ARS", away_team="LIV", seed=3)
+    states = [PossessionState(possession_owner=o, pitch_position=pos, phase="build_up", half=h, clock_remaining=c)
+              for o in ("home", "away") for pos in (20, 55) for h in (1, 2) for c in (2700, 300)]
+    fresh = [pp.build_possession_priors(inp, possession_state=s) for s in states]
+    token = pp.MATCH_PRIORS_CACHE.set({})
+    try:
+        cached = [pp.build_possession_priors(inp, possession_state=s) for s in states]
+        assert len(pp.MATCH_PRIORS_CACHE.get()) == 2          # one per owner
+    finally:
+        pp.MATCH_PRIORS_CACHE.reset(token)
+    assert [c.to_dict() for c in cached] == [f.to_dict() for f in fresh]
+
+
+def test_the_cache_is_open_only_inside_a_fast_match(monkeypatch):
+    from syndicate.features.soccer.sim_engine.soccersim import possession_priors as pp
+
+    seen = []
+    real = pp._build_possession_priors
+
+    def spy(*a, **k):
+        seen.append(pp.MATCH_PRIORS_CACHE.get() is not None)
+        return real(*a, **k)
+
+    monkeypatch.setattr(pp, "_build_possession_priors", spy)
+    inp = SoccerSimSimulationInput(home_team="ARS", away_team="LIV", seed=2)
+    monkeypatch.setattr(contracts, "_FAST_SERIALIZE", False)
+    simulate_match(inp, rng=Random(2))
+    off_calls = len(seen)
+    assert off_calls > 10 and not any(seen)
+    seen.clear()
+    monkeypatch.setattr(contracts, "_FAST_SERIALIZE", True)
+    simulate_match(inp, rng=Random(2))
+    assert 1 <= len(seen) <= 2 and all(seen)                  # built once per owner
+    assert pp.MATCH_PRIORS_CACHE.get() is None                # closed after the match

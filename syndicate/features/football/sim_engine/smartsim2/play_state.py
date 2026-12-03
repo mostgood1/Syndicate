@@ -47,6 +47,9 @@ class PlayState:
     # todo #859: `CalibrationProfile.trailing_concede_deficit`, carried here for `classify_situation` the same way.
     # Not in `to_dict()`: a rule switch, not game state.
     trailing_concede_deficit: int | None = None
+    # todo #808 v2 (lane ncaaf-q4-leader-grind): `CalibrationProfile.q4_leader_grind_*` as (seconds, min_lead), carried
+    # for `classify_situation` the same way. None = off. Not in `to_dict()`: a rule switch, not game state.
+    q4_leader_grind: tuple[int, int] | None = None
 
     def to_dict(self) -> dict[str, int | str]:
         return {
@@ -81,6 +84,7 @@ def build_play_state_from_possession_state(
     *,
     q2_urgency_ignores_score: bool = False,
     trailing_concede_deficit: int | None = None,
+    q4_leader_grind: tuple[int, int] | None = None,
 ) -> PlayState:
     possession_team = state.home_team if state.possession_owner == "home" else state.away_team
     distance = max(1, int(state.distance))
@@ -98,6 +102,7 @@ def build_play_state_from_possession_state(
         possession_index=max(0, int(state.possession_index)),
         q2_urgency_ignores_score=bool(q2_urgency_ignores_score),
         trailing_concede_deficit=trailing_concede_deficit,
+        q4_leader_grind=q4_leader_grind,
     )
     return apply_situation_context(play_state, classify_situation(play_state))
 
