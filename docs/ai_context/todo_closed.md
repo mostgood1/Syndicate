@@ -16,6 +16,150 @@ work takes the next free number (see the counter at the top of `todo.md`).
 
 ---
 
+### `#633` — **CLOSED 2026-12-03 (GOAL MET):** **NCAAF SEASON PROJECTIONS CANNOT REFRESH: the CFBD monthly quota is exhausted and the artifact is 5+ days stale** — lane `game-market-entry-roi-curve` (the owed reading from `ncaaf-no-orders`, taken rather than filed), 2026-09-01 — **OPEN**
+- **CLOSED 2026-12-03 12:2x PM CST (GOAL MET / overtaken by the season) by owner lane `football-owner` (session 537a24f9; owner triage group C, one check: PREGAME_PROJECTION_JOIN with projected > 0 on a Saturday).** Fleet role log: `2026-11-28T05:36:42Z [layer2_shortlist] PREGAME_PROJECTION_JOIN sport=ncaaf considered=4493 projected=2210` (and 2,204 at 05:39Z, 1,452 at 05:46Z). Served `/ncaaf/api/cards` 2026-12-03 ~18:2xZ: week 14 (championship week), 9 of 9 cards `ncaaf_main` with a projection `total_mean`. The prescribed counting fix (`selected_date` scoping the counters) is on main in `attach_ncaaf_game_projections` (`ncaaf/game_projections.py:729-790`), called with `selected_date` from `board_enrichment.py:2058`. Read-only; betting change no.
+
+
+> **BOTH HALVES OF THIS HEADLINE ARE FALSE AS OF 2026-09-03, and the item is
+> kept with the correction beside it rather than deleted.**
+> `[systems-engineer subagent, read-only; parent session 3492626c]`
+>
+> **THE QUOTA IS NOT EXHAUSTED.** `cfbd_quota_latch` expires at the MONTH ROLL
+> (00:00 UTC on the 1st), so it cleared 2026-09-01. Production, independently
+> corroborated: `[ppa] season=2025 source=api` on 09-01, 09-02 and 09-03, and
+> **zero `cfbd_quota` log lines since the roll**.
+>
+> **THE PROJECTIONS ARE NOT STALE.** The generator ran three times since 09-02
+> (`projections_written=51`, `=16`, `=51`), each with `artifact_published=True`,
+> and `ncaaf_source/data/smartsim2_projections_2026_wk1.csv` carries
+> `generated_at` timestamps from hours before kickoff.
+>
+> **WHAT THE 9.3% ACTUALLY WAS: A COUNTING BUG, NOT A PRODUCER FAILURE.**
+> `_attach_projections_over_window` calls
+> `attach_projections(grid, sport="ncaaf", selected_date=date_key)` on the SAME
+> unfiltered shared grid once per date in a 7-day window, and
+> `attach_ncaaf_game_projections` resets `considered = 0` and counts EVERY
+> qualifying row in the whole grid rather than only rows whose own kickoff date
+> matches that call. Summed across the 5 non-empty dates that inflates the
+> denominator ~5x: **3,625 / 5 = 725, exactly the shared grid's size.**
+> `rows_with_projection` is NOT similarly inflated -- a row can only match the
+> one date equal to its own kickoff -- so the ratio collapses.
+>
+> Re-derived from a per-date-scoped source (`/api/board/book-grid`):
+> **327 of 692 rows (~47%) carry a projection**, matching the model's own
+> documented FBS-vs-FBS boundary (51/99 = 51.5%) almost exactly.
+>
+> **SECOND BUG, same function:** the merged `reason` is set from the first
+> non-falsy value in date order and never overwritten unless the WHOLE window
+> sums to zero. A trailing empty week-2 date (no CSV yet -- legitimate) leaves
+> *"no NCAAF SmartSim2 projections for this date"* stamped on a window that
+> mostly succeeded. That string is what made this item read as a producer gap.
+>
+> **Row-level attachment was never affected.** Verified on the served board for
+> 2026-09-03: Rutgers/UMass, Wake Forest/Akron, Georgia Tech/Colorado and
+> Illinois/UAB each carry a full SmartSim2 projection; the seven FBS-vs-FCS
+> money games correctly carry none, with a stated reason. `model_edge_pct` stays
+> `None` regardless, by separate already-shipped policy -- not this item.
+>
+> **PRESCRIBED FIX, NOT IMPLEMENTED:** thread `selected_date` into
+> `attach_ncaaf_game_projections` and `continue` BEFORE any counter increment
+> for rows whose own `commence_time` date != that call's date. Scope it to
+> `syndicate/features/ncaaf/game_projections.py` and the `ncaaf` branch of
+> `board_enrichment.py`, NOT the shared window wrapper, so NFL and soccer are
+> untouched. Same class as `#513`. Land it as a ridealong on a routine deploy;
+> nothing about tonight requires it.
+>
+> **THE SAME BUG INFLATES SOCCER**, whose window is 7 dates: `considered`
+> 140,924 / 7 = 20,132 exactly, the merged `rows_by_league` sum. Ratios survive,
+> absolute counts do not. See `log/2026-09-03.md`.
+
+
+**THE READING `ncaaf-no-orders` WAS WAITING ON IS TAKEN, and it passes the lane's
+test while revealing a different and larger problem.** Render logs API,
+`srv-d91dpertqb8s73co8ls0` (refresh-worker), window 2026-08-30T20:20Z..09-01T00:21Z.
+
+**First: the two mechanisms that lane shipped DO work.** Its pass condition was
+*"a `[cfbd_backoff] ... status=429 ... sleeping=` line followed by a run that
+COMPLETES, or `SEASON_PROJECTION_RELAUNCH_HELD` with `SEASON_PROJECTION_LAUNCHING`
+falling to ~1/hour"*, and *"a quiet log is not a pass"*. The log is not quiet:
+
+    [cfbd_backoff] GET /ppa/teams status=429 attempt=1/5 sleeping=0.4s slept_total=0.0s
+    [cfbd_backoff] GET /ppa/teams status=429 attempt=2/5 sleeping=1.8s slept_total=0.4s
+    [cfbd_backoff] GET /ppa/teams status=429 attempt=3/5 sleeping=1.5s slept_total=2.2s
+    [cfbd_backoff] GET /ppa/teams status=429 attempt=4/5 sleeping=0.6s slept_total=3.7s
+
+    SEASON_PROJECTION_LAUNCHING sport=ncaaf  07:33 08:33 09:33 10:50 11:51 12:52
+      -> ~1 per hour, which is the second branch MET
+    SEASON_PROJECTION_RELAUNCH_HELD sport=ncaaf artifact_stale_relaunched_recently
+      -> firing continuously; 100 lines across the window
+
+**Second, and this is the finding: the blocker is not the 429 rate limit, it is
+the MONTHLY QUOTA.**
+
+    syndicate.features.ncaaf.cfbd_quota_latch.QuotaExhausted:
+      CFBD monthly quota exhausted; not issuing GET /ppa/teams
+    [cfbd_quota] LATCHED_SKIP GET /ppa/teams clears_in_hours=1.7
+
+The latch that `ncaaf-cfbd-quota-latch` (CLOSED) shipped is working exactly as
+designed — it is refusing to spend a quota that is already gone. **The
+consequence is that the NCAAF projection artifact cannot be rebuilt**, and its
+age climbs monotonically across the window:
+
+    age_seconds 428,209 (4.96 d) at 08-31T20:18Z   ->   443,140 (5.13 d) at 09-01T00:21Z
+
+**WHAT IS NOT ESTABLISHED, and do not skip these.** Whether the quota is
+exhausted by legitimate demand or by a retry storm predating the latch; what the
+monthly allowance is and when it resets (`clears_in_hours=1.7` reads like a
+rolling window, not a calendar month, and the two should not be conflated); and
+whether `SEASON_PROJECTION_COMPLETE` is even the completion marker's name — it
+returns **0 lines**, which is absence of that STRING and not evidence the run
+never completes. The artifact age is the outcome measure; use it, not the marker.
+
+**WHY IT IS NOT URGENT, stated so nobody sizes it wrong.** NCAAF serves **zero
+orders** and will keep doing so regardless: `football/pick_gate.py` denies the
+model claim on a measured 17-sigma out-of-sample loss, and
+`portfolio_commit.py:267` refuses all 480 served rows for `no_model_edge_pct`
+(0 of 480 carry one). **Stale projections are therefore costing DISPLAY accuracy
+on the board, not money.** That is the reason to fix it calmly and the reason
+not to spend CFBD quota fixing it in a hurry.
+
+
+> **THE LAST LIVE HALF IS FIXED AND LANDED `353650c7` — DEPLOY PENDING (user: "deploy it with the next one"), 2026-09-09.**
+> `[lane ncaaf-window-reason, session 2edf8b82]`
+>
+> **CFBD IS STILL NOT EXHAUSTED — re-checked before touching this, because it is
+> the item's premise.** Zero `cfbd_quota` lines on refresh-worker since the 09-01
+> month roll, and `[ppa] season=2025 source=api` succeeded 2026-09-10T02:26:09Z.
+>
+> **Bug 1 (`considered` counting every grid row on all seven passes) was verified
+> ALREADY FIXED on main**, not assumed: `ncaaf/game_projections.py` filters on
+> `commence_time` before `considered += 1`.
+>
+> **Bug 2 was only HALF fixed, and the live half was the common one.** The
+> existing code replaced the merged `reason` only when the window produced
+> NOTHING. The case this item actually describes is a window that MOSTLY
+> SUCCEEDED with one trailing date that legitimately has no CSV yet; that date's
+> reason is admitted by "first non-falsy wins" and nothing overwrote it.
+>
+> **Measured live 2026-09-10 02:41 CT, six days after the first half was recorded
+> as fixed:**
+>
+>     PREGAME_PROJECTION_JOIN sport=ncaaf considered=590 projected=329
+>       reason=no NCAAF SmartSim2 projections for this date
+>
+> **329 of 590 rows (55.8%) had a projection and the same line said there were
+> none.** That contradiction is what made this item read as a producer outage and
+> get filed under a headline both halves of which were later refuted.
+>
+> A reason is for a failure, so a window that produced rows now DROPS the field
+> rather than rewording it — any string there reads as "this join did not work".
+> The empty dates are named in `empty_window_dates` instead. 3 tests,
+> mutation-checked; the zero-rows branch and the single-date case are both pinned.
+>
+> **REMAINING ON THIS ITEM: the deploy, then one reading** — `PREGAME_PROJECTION_JOIN
+> sport=ncaaf` on a window with `projected > 0` must carry NO `reason`.
+
+
 ### `#671` — **CLOSED 2026-12-03 (GOAL MET):** **NFL per-game player stats never reach web, so every NFL prop answer has an empty recent-form layer** — FOUND 2026-09-17, lane `prop-evidence-parity`, NOT STARTED, no owner
 - **CLOSED 2026-12-03 12:0x PM CST (GOAL MET) by owner lane `football-owner` (session 537a24f9; owner triage group C, one check).** Done-when reading: `scripts/prop_evidence_checklist.py --base-url http://127.0.0.1:10000 --sports nfl` -> `[production] nfl: PASS pregame_props=1233 answered=8/8 ... recent_form=100%`. The checker's overall FAIL was its own title map (two Ask table titles with no layer), not NFL data; the offline `recent_form=artifact_missing` is the local checkout. Read-only; betting change no.
 
