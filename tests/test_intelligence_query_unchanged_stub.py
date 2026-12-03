@@ -98,6 +98,36 @@ def test_drop_by_sport_is_opt_in_and_declared(app, monkeypatch):  # noqa: F811
     assert again == raw
 
 
+def test_drop_by_sport_happens_before_hydrate(app, monkeypatch):  # noqa: F811
+    """The page's request must not pay for regating and stamping the rows it drops."""
+    import syndicate.blueprints.intelligence as intel
+
+    seen = []
+    real = intel._hydrate_board_response_payload
+
+    def spy(payload):
+        seen.append("by_sport" in (payload or {}))
+        return real(payload)
+
+    monkeypatch.setattr(intel, "_hydrate_board_response_payload", spy)
+    import tests.test_intelligence_query_serialize_once as so
+
+    recorded = so._recorded_board
+
+    def with_by_sport():
+        board = recorded()
+        groups = {}
+        for row in board.get("ranked_all") or []:
+            groups.setdefault(str(row.get("sport") or "?"), []).append(dict(row))
+        board["by_sport"] = groups
+        return board
+
+    monkeypatch.setattr(so, "_recorded_board", with_by_sport)
+    _post(app, dict(PAGE_BODY, drop_by_sport=True))
+    _post(app, PAGE_BODY)
+    assert seen == [False, True]  # off != on: without the flag hydrate still sees by_sport
+
+
 def test_drop_by_sport_unit():
     from flask import Flask
     tiny = Flask("t")

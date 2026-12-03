@@ -38,7 +38,7 @@ from syndicate.features.intelligence import _parlay_request_summary
 from syndicate.features.intelligence import _query_preferences
 from syndicate.features.intelligence import _attach_intelligence_response_aliases
 from syndicate.features.intelligence_board import build_intelligence_board_contract
-from syndicate.features.shared.json_safety import json_safe_value
+from syndicate.features.shared.json_safety import dumps_json_safe, json_safe_value
 from syndicate.features.intelligence_board import _recommendation_lane
 from syndicate.features.shared.artifact_manifests import load_artifact_manifests
 from syndicate.features.shared.game_chip_scoreboard import (
@@ -507,20 +507,29 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
         nonlocal dropped, aliased
         if not isinstance(row, dict):
             return row
+        # The row is copied at most ONCE (2026-12-03; it used to be copied once per kind of
+        # strip, up to four times a row on a ~6,200-row board). Same output: each step reads
+        # the row as the previous steps left it.
+        source = row
         if any(k in row for k in _UNCONSUMED_ROW_DIAGNOSTICS):
             row = {k: v for k, v in row.items() if k not in _UNCONSUMED_ROW_DIAGNOSTICS}
             dropped = True
+
+        def _own() -> dict:
+            nonlocal row
+            if row is source:
+                row = dict(row)
+            return row
+
         quote = row.get("quote")
         if isinstance(quote, dict) and any(k in quote for k in _UNCONSUMED_QUOTE_FIELDS):
-            row = dict(row)
-            row["quote"] = {k: v for k, v in quote.items() if k not in _UNCONSUMED_QUOTE_FIELDS}
+            _own()["quote"] = {k: v for k, v in quote.items() if k not in _UNCONSUMED_QUOTE_FIELDS}
             dropped = True
         movement = row.get("movement")
         if isinstance(movement, dict) and any(
             movement.get(k) is None for k in _ALL_NULL_MOVEMENT_FIELDS if k in movement
         ):
-            row = dict(row)
-            row["movement"] = {
+            _own()["movement"] = {
                 k: v
                 for k, v in movement.items()
                 if not (k in _ALL_NULL_MOVEMENT_FIELDS and v is None)
@@ -528,8 +537,7 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
             dropped = True
         for alias, canonical in _REBUILDABLE_ROW_ALIASES:
             if alias in row and canonical in row and row[alias] == row[canonical]:
-                row = dict(row)
-                row.pop(alias, None)
+                _own().pop(alias, None)
                 aliased = True
         return row
 
@@ -797,15 +805,17 @@ def _versioned_query_json_response(
             versioned["unchanged"] = True
         return jsonify(versioned)
     separators = (",", ":")
-    safe_payload = _json_safe_value(dict(response_payload))
-    body = json.dumps(
-        safe_payload,
+    # The NaN walk runs only when the tree holds a non-finite float (`dumps_json_safe`): the same
+    # bytes, without copying ~60 MB of dicts on every poll for nothing.
+    body_text, _walked = dumps_json_safe(
+        response_payload,
         default=provider.default,
         ensure_ascii=provider.ensure_ascii,
         sort_keys=provider.sort_keys,
         separators=separators,
-    ).encode("utf-8")
-    del safe_payload
+    )
+    body = body_text.encode("utf-8")
+    del body_text
     payload_hash = hashlib.sha256(body).hexdigest()
     if _client_already_holds(payload_hash, envelope_fields):
         del body
@@ -846,6 +856,8 @@ def _versioned_query_json_response(
     http_response = current_app.response_class(data, mimetype=provider.mimetype)
     # Read by QUERY_STAGE_MS, so a log line says which exit ran (off != on).
     setattr(http_response, _SERIALIZE_ONCE_MARK, True)
+    # Read by QUERY_STAGE_MS: whether this board held a non-finite float, so the walk ran.
+    setattr(http_response, "_syndicate_nan_walked", bool(_walked))
     return http_response
 
 
@@ -2740,7 +2752,8 @@ def _embed_json_text(payload: Any) -> str:
     # "Loading board…" until /api/intelligence/query landed (rows at 12.9 s).
     # Python's own json.loads accepts NaN, which is why every server-side check
     # passed. Lane layer2-board-ui-redesign.
-    return str(htmlsafe_json_dumps(_json_safe_value(payload), dumps=lambda obj, **kw: json.dumps(obj, default=str, **kw)))
+    # `dumps_json_safe` (2026-12-03): the same text, walking for NaN only when the tree holds one.
+    return str(htmlsafe_json_dumps(payload, dumps=lambda obj, **kw: dumps_json_safe(obj, default=str, **kw)[0]))
 
 
 def _embed_is_cacheable(payload: Any) -> bool:
@@ -3097,6 +3110,11 @@ def intelligence_query_api():
             _LOGGER.exception("COMBINED_BOARD_RESPONSE_FAILURE")
             response_payload = None
         if isinstance(response_payload, dict):
+            # Before hydrate, not only at the exit: a caller that asked for no `by_sport`
+            # (the board page) should not pay for regating, logo-stamping and the alias proof
+            # of ~6,200 rows it is about to drop. Shallow copy, so the cached board is intact;
+            # the exit's call is then a no-op.
+            response_payload = _drop_by_sport_if_requested(response_payload)
             response_payload = _hydrate_board_response_payload(response_payload)
             # #861 step 3b: the LIVE BUYER's verdict on each pick card (bought / buying / passed and why).
             response_payload = _stamp_live_buyer(response_payload)
@@ -3184,6 +3202,7 @@ def intelligence_query_api():
                      "drop": bool(_row_diagnostics_drop_requested(payload)),
                      "refs": _wire_payload is not response_payload,
                      "serialize_once": bool(getattr(_http_response, _SERIALIZE_ONCE_MARK, False)),
+                     "nan_walk": getattr(_http_response, "_syndicate_nan_walked", None),
                      "limit": payload.get("limit"), "stages": _stage_ms,
                      "total_ms": round(sum(_stage_ms.values()), 1)},
                     sort_keys=True),

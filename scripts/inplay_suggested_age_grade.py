@@ -42,13 +42,6 @@ def band_of(ba):
     return ">900s"
 
 
-def decimal_from_american(px):
-    if px is None:
-        return None
-    px = float(px)
-    return 1 + (px / 100.0 if px > 0 else 100.0 / -px)
-
-
 def load_graded(root, date_from, date_to):
     path = os.path.join(root, "reports", "suggested_set", "suggested_set_state.json")
     with open(path) as fh:
@@ -101,8 +94,9 @@ def summarise(rows, resamples, seed=7):
     for r in rows:
         games[r["game"]].append(r)
     roi = sum(r["pnl"] for r in rows) / bets
-    mev = [r["p_market"] * decimal_from_american(r["px"]) - 1 for r in rows
-           if r.get("p_market") is not None and r.get("px") is not None]
+    # Market EV as the recorder stamped it (`ev`, % vs the de-vigged fair): no odds conversion here,
+    # so this script adds no converter to `probability_differential`'s registry.
+    mev = [r["ev"] / 100.0 for r in rows if r.get("ev") is not None]
     rng = random.Random(seed)
     glist = list(games.values())
     samples = []

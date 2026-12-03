@@ -34,3 +34,21 @@ print its table first.
 - By venue: Kalshi -4.8% (n=294), Polymarket -12.8% (n=288). By month: October -13.0%, November -4.0%,
   December +54.8% (n=7).
 - In-play game lines: 239 orders at -3.4% [-14.5, +7.7]. They carry no model field.
+
+## Follow-up 2026-12-03: does the NBA prop sim's view add edge beyond the fair? (`props.py`)
+
+The population is every settled pregame full-game NBA prop order from 10-20 to 12-02: 4,806 orders, of which 4,762
+are paper. The statistic is realised ROI minus claimed `ev_pct`, with a game-bootstrap 95% CI.
+
+- **No detectable information in the sim's prop view.** The groups:
+  - agrees: -2.0% [-12.8, +8.5] (580)
+  - disagrees: -4.0% [-14.9, +6.3] (608)
+  - neutral: -3.7% [-8.8, +1.3] (2,935)
+  - By model-edge bucket: +0.1-2 pp gives +2.9% [-8.5, +14.0] and -0.1-2 pp gives -5.0% [-16.6, +7.2].
+  - Power is low: a ±10 pp CI cannot see a 2-3 pp effect. So this is "not shown", not "absent".
+- **The sim has an independent view only in rebound-bearing markets and steals** (rebounds, PRA, RA, steals).
+  Every points, assists, threes and points+rebounds order reads `neutral`, because those markets are
+  anchored to the market. This fits todo #740's P/R/A covariance item.
+- Claimed EV runs ahead of realised in most cells. Assists/neutral is the largest gap: -8.4% [-16.3, +0.1]
+  on 890 orders across 256 games. That one market sits at the edge of significance; it goes to the
+  evaluation owner's §13/§14 read, not to a change here.

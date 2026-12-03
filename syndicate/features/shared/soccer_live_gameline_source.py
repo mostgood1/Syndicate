@@ -353,6 +353,18 @@ def soccer_live_gameline_index(
     A match dropped here used to vanish: when every match in play was dropped,
     the empty index read downstream as "no soccer match in play".
     """
+    from pathlib import Path
+
+    from syndicate.features.soccer.ledger_match_state import index_fields as ledger_match_state_fields
+
+    _pregame_cache: dict = {}
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root as _default_root
+
+        _match_state_root = Path(data_root or _default_root()) / "soccer_source"
+    except Exception:  # noqa: BLE001 -- record only; a missing root leaves the pregame number None
+        _match_state_root = None
+
     diag = diagnostics if isinstance(diagnostics, dict) else {}
     games = soccer_live_games(selected_date, data_root=data_root, diagnostics=diag,
                               stamp_snapshot_time=_soccer_lane_time_wanted())
@@ -434,6 +446,10 @@ def soccer_live_gameline_index(
             "league": game.get("league"),
             "live_score": {"home": game.get("score_home"), "away": game.get("score_away")},
             "clock": game.get("status_display_clock"),
+            # The match state the re-sim started from, for the ledger (#824's fields; lane soccer-ledger-match-state).
+            # Record only; see `soccer/ledger_match_state.py` for why nothing on the soccer path reads it.
+            **ledger_match_state_fields(game, source_root=_match_state_root, iso_date=selected_date,
+                                        cache=_pregame_cache),  # {} unless SYNDICATE_SOCCER_LEDGER_MATCH_STATE is on
             "red_cards_applied": {
                 "home": bool(projection.get("home_red_card_applied")),
                 "away": bool(projection.get("away_red_card_applied")),
