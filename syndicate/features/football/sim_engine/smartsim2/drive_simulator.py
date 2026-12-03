@@ -35,6 +35,14 @@ from syndicate.features.football.sim_engine.smartsim2.situation_model import fou
 from syndicate.features.football.sim_engine.smartsim2.situation_model import non_offensive_rates
 
 
+def _leader_grind(profile: CalibrationProfile) -> tuple[int, int] | None:
+    """todo #808 v2: (seconds, min_lead) when `q4_leader_grind_seconds` is set, else None (off)."""
+    seconds = getattr(profile, "q4_leader_grind_seconds", None)
+    if seconds is None:
+        return None
+    return int(seconds), int(getattr(profile, "q4_leader_grind_min_lead", 9))
+
+
 def _clamp(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
 
@@ -150,6 +158,7 @@ def _end_of_half_clock(
                 quarter=quarter, seconds_remaining=clock, score_differential=diff,
                 yardline=start.field_position, q2_ignores_score=profile.q2_urgency_ignores_score,
                 concede_deficit=profile.trailing_concede_deficit,
+                leader_grind=_leader_grind(profile),
             ))
             qm = f"{q_key}_{mode}"
             by_need = profile.end_of_half_clock_by_need and mode == "hurry"
@@ -462,7 +471,8 @@ def simulate_drive(
     priors = build_drive_priors(simulation_input, possession_state=state, profile=profile)
     q2_blind = bool(profile.q2_urgency_ignores_score)
     concede = profile.trailing_concede_deficit  # todo #859; None = off
-    play_state = build_play_state_from_possession_state(state, q2_urgency_ignores_score=q2_blind, trailing_concede_deficit=concede)
+    grind = _leader_grind(profile)  # todo #808 v2; None = off
+    play_state = build_play_state_from_possession_state(state, q2_urgency_ignores_score=q2_blind, trailing_concede_deficit=concede, q4_leader_grind=grind)
     steps: list[PossessionStepResult] = []
     total_yards = 0
     total_clock = 0
@@ -485,6 +495,7 @@ def simulate_drive(
             yardline=state.field_position,
             q2_ignores_score=q2_blind,
             concede_deficit=concede,
+            leader_grind=grind,
         )
 
         # v2 KNEEL-OUT (todo #808, `end_of_half_kneel_out`): a preservation offense that can
@@ -514,7 +525,7 @@ def simulate_drive(
             state = kneel_end
             if terminal_outcome is not None:
                 break
-            play_state = build_play_state_from_possession_state(state, q2_urgency_ignores_score=q2_blind, trailing_concede_deficit=concede)
+            play_state = build_play_state_from_possession_state(state, q2_urgency_ignores_score=q2_blind, trailing_concede_deficit=concede, q4_leader_grind=grind)
             continue
 
         # Urgency field goal: take the points before the half or game expires.
@@ -574,7 +585,7 @@ def simulate_drive(
                     total_yards += gained
                     total_clock += play_step.clock_consumed
                     state = end_state
-                    play_state = build_play_state_from_possession_state(state, q2_urgency_ignores_score=q2_blind, trailing_concede_deficit=concede)
+                    play_state = build_play_state_from_possession_state(state, q2_urgency_ignores_score=q2_blind, trailing_concede_deficit=concede, q4_leader_grind=grind)
                     continue
                 next_spot = _change_of_possession_spot(end_state, 100 - end_state.field_position)
                 end_state = replace(
@@ -683,7 +694,7 @@ def simulate_drive(
                 total_yards += gained
                 total_clock += play_step.clock_consumed
                 state = end_state
-                play_state = build_play_state_from_possession_state(state, q2_urgency_ignores_score=q2_blind, trailing_concede_deficit=concede)
+                play_state = build_play_state_from_possession_state(state, q2_urgency_ignores_score=q2_blind, trailing_concede_deficit=concede, q4_leader_grind=grind)
                 continue
             next_spot = _change_of_possession_spot(end_state, 100 - end_state.field_position)
             end_state = replace(
@@ -801,7 +812,7 @@ def simulate_drive(
             ))
             total_clock += spike_clock
             state = spike_end
-            play_state = build_play_state_from_possession_state(state, q2_urgency_ignores_score=q2_blind, trailing_concede_deficit=concede)
+            play_state = build_play_state_from_possession_state(state, q2_urgency_ignores_score=q2_blind, trailing_concede_deficit=concede, q4_leader_grind=grind)
 
         if terminal_outcome is not None:
             possession_change = terminal_outcome in {

@@ -37,6 +37,7 @@ def classify_urgency(
     yardline: int,
     q2_ignores_score: bool = False,
     concede_deficit: int | None = None,
+    leader_grind: tuple[int, int] | None = None,
 ) -> str:
     """Classify the offense's urgency state from game context.
 
@@ -64,6 +65,10 @@ def classify_urgency(
     if quarter >= 4 and seconds_remaining <= 360 and score_differential < 0:
         return URGENCY_TRAILING
     if quarter >= 4 and 120 < seconds_remaining <= 240 and score_differential > 0:
+        return URGENCY_FOUR_MINUTE
+    # todo #808 v2 (`CalibrationProfile.q4_leader_grind_*`): a regulation-Q4 leader up `min_lead`+ with `seconds` or
+    # less left grinds (four-minute offense) where it would otherwise play neutral. None (the default) = off.
+    if leader_grind is not None and quarter == 4 and seconds_remaining <= int(leader_grind[0])             and score_differential >= int(leader_grind[1]):
         return URGENCY_FOUR_MINUTE
     return URGENCY_NEUTRAL
 
@@ -106,6 +111,7 @@ def classify_situation(play_state: PlayState) -> SituationContext:
         yardline=play_state.yardline,
         q2_ignores_score=bool(getattr(play_state, "q2_urgency_ignores_score", False)),
         concede_deficit=getattr(play_state, "trailing_concede_deficit", None),
+        leader_grind=getattr(play_state, "q4_leader_grind", None),
     )
     four_minute_offense = urgency_state == URGENCY_FOUR_MINUTE
     two_minute_drill = urgency_state == URGENCY_TWO_MINUTE
