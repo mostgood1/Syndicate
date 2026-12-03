@@ -137,3 +137,63 @@ RAW's and A's, |bias| <= 0.3, and it reads 0 for a team with timeouts in <= 1% o
 design input is BL (it needs per-game state kept across ticks). If no candidate is fit, a sound input needs ESPN's live
 play-by-play, which is not tested here. Either way, the end game itself must then be re-scored on that input (H1's
 C1-C3) before any load is asked.
+
+## H2 results (2026-12-03 10:12 AM CST): RAW confirmed wrong; B1's arithmetic and BL both pass the rule, but the truth is weaker than assumed
+
+Pre-registered at `578c7d4a7` (10:06 AM CST 12-03), before the 11-28 play-by-play was fetched. Kit `C:/tmp/t859h2`:
+`cand_eval_h2.py` (a copy of `cand_eval.py` with BxR, BL and the P5 tally added), `pbp_1128/` (47 summaries, all
+final), `h2_1128.out` / `.json`, `p0_1127.out`. Idle priority; read-only toward the fleet.
+
+**Coverage.** 47 games read. 20 are left out by the registered rule (the play-by-play shows more than 3 timeouts in a
+half). 27 are graded, 23 of them with Q3-Q4 reads before the 7:04 PM cut. B1 = Bx = BxR on 11-28: every graded game
+had a first-half read.
+
+**As registered.**
+- **P0 PASS.** On the 11-27 input (`all_reads_tmp.jsonl`, the original run's), the kit reproduces all 37 lines of
+  `cand_1127.out` byte for byte.
+- **P1 HOLDS.** RAW's Q4 bias is -1.46. In 1,387 of 3,757 Q4 team-reads it says 0 for a team that has timeouts.
+- **P2 HOLDS.** Q4 mean absolute error: Bx 0.17, A 0.43, RAW 1.46.
+- **P3 FAILS.** At Q4 <= 2:00, Bx's MAE is 0.30, not above 0.8. The floor cost far less here than on 11-27's six games
+  (1.22).
+- **P4 FAILS on its margin.** At Q4 <= 2:00, BL's MAE is 0.07 and its bias -0.07, but it beats Bx by 0.23, not by
+  0.3 or more.
+- **P5 HOLDS.** 52 of 54 second-half charged timeouts in the captured window show up as a `lastPlay` in some 30-s read.
+  In every 4th read (about the fleet's 120 s), only 13 of 54 do.
+- **Rule.** Both B1's arithmetic (Bx/BxR: 0.17 / 0.30, bias +0.16 / +0.27, 0 zero-reads) and BL (0.02 / 0.07, bias
+  -0.02 / -0.07, 0 zero-reads) are FIT. So, as written, the design input is BL.
+
+| cand | Q4 n | Q4 MAE | Q4 bias | Q4<=2:00 n | MAE | bias | reads 0 with timeouts left (Q4) |
+|---|---|---|---|---|---|---|---|
+| RAW | 3,757 | 1.46 | -1.46 | 856 | 1.46 | -1.46 | 1,387 |
+| A | 3,757 | 0.43 | +0.43 | 856 | 0.74 | +0.74 | 0 |
+| Bx = BxR | 3,757 | 0.17 | +0.16 | 856 | 0.30 | +0.27 | 0 |
+| BL | 3,757 | 0.02 | -0.02 | 856 | 0.07 | -0.07 | 0 |
+
+**Post hoc. Not registered, and it limits what the verdict can carry.**
+
+- **The truth over-counts.** ESPN's counter is self-consistent: 57 of 59 Q3-Q4 drops come with a same-team "Timeout"
+  `lastPlay` in that read or the two before. The texts are not.
+  - Of 103 distinct second-half "Timeout <team>" texts seen while that team's counter was above 0, 46 never moved it
+    within 90 s, and 32 never moved it within 20 minutes (`diag_lag.out`).
+  - Those uncharged texts are why 20 of 47 games read more than 3 in a half.
+  - The rule does not remove all of them: in graded games, 13 of the 44 texts that could be checked were uncharged (`diag_uncharged.out`).
+- **BL reads the same texts the truth is built from.** So where the truth over-counts, BL agrees with it by
+  construction, and BL's lead is partly the instrument.
+  - Re-graded on the 24 games with no uncharged text (17 graded; `h2_1128_cleantext.out`), BL still leads at
+    Q4 <= 2:00: 0.13 vs Bx 0.47 (Bx bias +0.41, the floor's upper bound reading high).
+- **All of BL's low reads come from two games** (64 at Q4 <= 2:00, 68 in Q4).
+  - **KENN @ WKU (49):** ESPN re-timed one Kennesaw State timeout text from 2:05 to 2:07, and BL counted both.
+  - **MICH @ OSU (19):** Ohio State's charged Q4 timeout reads "clock 02:00" in a read at 6:40. The grader skipped it
+    as the official two-minute timeout, so the TRUTH is wrong there. Bx's 19 Q4 low reads are the same ones.
+
+**What it means for a later #859 design** (#859 is out of 12-08; the user's call):
+- **Replace RAW.** B1's arithmetic is exact while ESPN's counter is above 0 (t = v + 3 - h) and needs only the
+  halftime value. RAW reads 1.46 timeouts low on average in Q4.
+- **After the floor, BL is promising but not ready.** It needs:
+  - a clock-tolerant dedupe (same team, texts within about 15 s are one timeout);
+  - a guard against uncharged texts (about a third to nearly half of them never move the counter);
+  - a capture at 30 s or from the summary play-by-play. At the fleet's ~120 s cadence the lastPlay stream sees about
+    a quarter of the timeouts.
+- **A clean ground truth is still owed** to grade any after-floor input. The play-by-play cannot be it.
+- **Either input must re-score the end game on H1's C1-C3 before any load is asked.** H1 on the 11-21 hold-out had B1
+  failing C3 (+0.0181, se 0.0077 vs FIX).
