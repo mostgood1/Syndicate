@@ -1476,7 +1476,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### intelligence-owner — OPEN — opened 2026-12-03 — session 08a63e35-288b-45aa-ac31-ed0d337ab55f
 - Area: intelligence
 - Goal: Own the intelligence area (.syndicate/owners.md; user Amyn 'yes own it' 2026-12-03 18:19Z on the oversight project thread): one intelligence queue of readings and fleet events in this block; at most 4 open intelligence child lanes; open leads tagged area:intelligence are worked from here
-- Files: syndicate/blueprints/intelligence.py; scripts/verify_recent_shipped_work.py; tests/test_intelligence_state.py (intelligence.py is shared with lanes layer2-rail-monitor, past-date-chips-latency, surface-consistency-oversight: this lane edits only intelligence_status_api and _status_single_copy_enabled)
+- Files: syndicate/blueprints/intelligence.py (intelligence_status_api + the new _status_single_copy_enabled helper above it ONLY), scripts/verify_recent_shipped_work.py (_candidates ONLY), tests/test_intelligence_state.py (test_status_endpoint_single_copy_switch ONLY)
 - Hypothesis: n/a (an owner lane, not diagnostic)
 - Falsification test: n/a
 - Verification: scripts/check_area_owners.py reports no intelligence finding; PR #156 status switch: absent body == off body (test); after a web load with the key on, one off-peak bounded read shows the body at or under about half of 201,652,054 B
