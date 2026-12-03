@@ -118,3 +118,42 @@ def test_switch_off_leaves_the_index_and_ledger_as_before(tmp_path, monkeypatch,
     attach_live_gamelines([row], index, sport="soccer", now=AT + timedelta(seconds=10))
     rec = next(r for r in build_records([row], sport="soccer", date_str=DATE) if r.get("market") == "h2h")
     assert rec["state_period"] is None and rec["progress_fraction"] is None
+
+
+# ------------------------------------------------------------------------------------------------ the pregame number
+
+def _freeze(root, home_p=0.55, frozen=True):
+    d = root / "soccer_source" / "epl" / "api" / "recommendations"
+    d.mkdir(parents=True, exist_ok=True)
+    entry = {"kickoff": "2026-11-29T15:00:00Z",
+             "match": {"event_id": "401999001", "win_probability": {"home": home_p, "draw": 0.25, "away": 0.2}}}
+    if frozen:
+        entry["frozen_at"] = "2026-11-29T14:40:00+00:00"
+    (d / f"recommendations_prekickoff_{DATE}.local-refresh-worker.json").write_text(json.dumps({
+        "league": "epl", "date": DATE, "matches": {"401999001": entry}}), encoding="utf-8")
+
+
+def test_the_ledger_records_the_pregame_number_from_the_freeze(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_SOCCER_LEDGER_MATCH_STATE", "on")
+    _write(tmp_path, [_game()])
+    _freeze(tmp_path)
+    index = src.soccer_live_gameline_index(DATE, data_root=tmp_path)
+    assert index.get((AWAY, HOME))["pregame_home_win_prob"] == pytest.approx(0.55)
+    row = {"kind": "game", "market": "h2h", "segment": "full", "line": None, "sides": ["home", "away"],
+           "away_team": AWAY, "home_team": HOME, "age_seconds": 20.0,
+           "updated_at": (AT + timedelta(seconds=5)).isoformat(),
+           "game": {"state": "live", "home_score": 1, "away_score": 0},
+           "projection": {"market_fair_prob_home": 0.66}}
+    attach_live_gamelines([row], index, sport="soccer", now=AT + timedelta(seconds=10))
+    rec = next(r for r in build_records([row], sport="soccer", date_str=DATE) if r.get("market") == "h2h")
+    assert rec["pregame_home_win_prob"] == pytest.approx(0.55)
+
+
+@pytest.mark.parametrize("case", ["no_freeze", "not_frozen", "off"])
+def test_no_pregame_number_without_a_frozen_entry_or_with_the_switch_off(tmp_path, monkeypatch, case):
+    monkeypatch.setenv("SYNDICATE_SOCCER_LEDGER_MATCH_STATE", "off" if case == "off" else "on")
+    _write(tmp_path, [_game()])
+    if case != "no_freeze":
+        _freeze(tmp_path, frozen=(case != "not_frozen"))
+    hit = src.soccer_live_gameline_index(DATE, data_root=tmp_path).get((AWAY, HOME))
+    assert hit.get("pregame_home_win_prob") is None

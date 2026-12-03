@@ -25,6 +25,14 @@ Findings (each one line):
   TOO_MANY_KIDS   an area has more than MAX_CHILDREN open child lanes
   OWNER_QUIET     an owner lane's newest dated entry is older than QUIET_DAYS
 
+Advisories (full report and --json only; never counted, never enforced, never in --digest):
+
+  STALE_CHILD      a child lane's newest dated entry is older than STALE_CHILD_DAYS:
+                   its owner reads it, closes it, or folds it into the owner block
+  LEAD_UNCONFIRMED an open `area:` lead in leads.md still carries the ledger's
+                   "ledger guess <date> ... owner confirm" tag after LEAD_CONFIRM_DAYS
+                   (tags added 2026-12-03, PR #154); counted per area
+
 Claims are read with lane-guard's OWN parser (`lane_claims._claims`), never a
 copy: on 2026-08-18 a simplified copy saw 70 claims where the guard saw 102.
 
@@ -57,6 +65,10 @@ ENFORCE_FROM = dt.date(2026, 12, 7)   # warn-only for the first week (plan, 2026
 MAX_OWNER_LANES = 2
 MAX_CHILDREN = 4
 QUIET_DAYS = 7
+STALE_CHILD_DAYS = 7
+LEAD_CONFIRM_DAYS = 7
+LEADS = REPO / ".syndicate" / "leads.md"
+GUESS_RE = re.compile(r"area:([a-z0-9][a-z0-9-]*) \(ledger guess (20\d\d-\d\d-\d\d)")
 
 # Built from a codepoint so this source stays ASCII (same reason as lane_open.py).
 EM = chr(0x2014)
@@ -249,6 +261,38 @@ def check(owners_text: str, lanes_text: str, today: dt.date) -> list[tuple[str, 
     return out
 
 
+def advisories(owners_text: str, lanes_text: str, leads_text: str,
+               today: dt.date) -> list[tuple[str, str]]:
+    """Owner to-dos that are not ledger faults: stale children and unconfirmed lead areas."""
+    areas = parse_owners(owners_text)
+    owners = {r["owner"] for r in areas.values() if r["owner"]}
+    out: list[tuple[str, str]] = []
+    for slug, ln in parse_lanes(lanes_text).items():
+        if slug in owners or not ln["dates"]:
+            continue
+        try:
+            newest = dt.date.fromisoformat(max(d for d in ln["dates"] if d <= today.isoformat()))
+        except ValueError:
+            continue
+        age = (today - newest).days
+        if age > STALE_CHILD_DAYS:
+            out.append(("STALE_CHILD", f"{slug} ({ln['area'] or '?'}): newest entry {newest}, {age} days ago"))
+    per_area: dict[str, int] = {}
+    in_open = False
+    for line in leads_text.splitlines():
+        if line.startswith("## "):
+            in_open = line.strip() == "## Open"
+            continue
+        if not in_open or not line.startswith("- [ ]"):
+            continue
+        m = GUESS_RE.search(line)
+        if m and (today - dt.date.fromisoformat(m.group(2))).days > LEAD_CONFIRM_DAYS:
+            per_area[m.group(1)] = per_area.get(m.group(1), 0) + 1
+    for area, n in sorted(per_area.items()):
+        out.append(("LEAD_UNCONFIRMED", f"{area}: {n} open lead(s) still tagged 'ledger guess ... owner confirm'"))
+    return out
+
+
 def enforcing(today: dt.date) -> bool:
     env = os.environ.get("SYNDICATE_AREA_OWNERS_ENFORCE", "").strip().lower()
     if env in ("off", "0", "false", "no"):
@@ -263,6 +307,7 @@ def main(argv: list[str] | None = None) -> int:
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--owners", default=str(OWNERS))
     p.add_argument("--lanes", default=str(LANES))
+    p.add_argument("--leads", default=str(LEADS))
     p.add_argument("--today", default=None, help="YYYY-MM-DD, for tests")
     g = p.add_mutually_exclusive_group()
     g.add_argument("--digest", action="store_true")
@@ -278,11 +323,18 @@ def main(argv: list[str] | None = None) -> int:
     findings = check(owners_path.read_text(encoding="utf-8"),
                      lanes_path.read_text(encoding="utf-8") if lanes_path.is_file() else "",
                      today)
+    leads_path = pathlib.Path(a.leads)
+    advice = [] if a.digest else advisories(
+        owners_path.read_text(encoding="utf-8"),
+        lanes_path.read_text(encoding="utf-8") if lanes_path.is_file() else "",
+        leads_path.read_text(encoding="utf-8") if leads_path.is_file() else "",
+        today)
     enforce = enforcing(today)
     mode = "ENFORCED" if enforce else f"warn-only until {ENFORCE_FROM}"
 
     if a.json:
-        print(json.dumps({"mode": mode, "findings": [{"code": c, "detail": d} for c, d in findings]}, indent=2))
+        print(json.dumps({"mode": mode, "findings": [{"code": c, "detail": d} for c, d in findings],
+                          "advisories": [{"code": c, "detail": d} for c, d in advice]}, indent=2))
     elif a.digest:
         if findings:
             counts: dict[str, int] = {}
@@ -295,6 +347,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(areas)} areas in {owners_path.name}; {len(findings)} finding(s); {mode}")
         for c, d in findings:
             print(f"  {c:<15} {d}")
+        if advice:
+            print(f"{len(advice)} advisory note(s), never enforced:")
+            for c, d in advice:
+                print(f"  {c:<16} {d}")
     return 1 if (findings and enforce) else 0
 
 
