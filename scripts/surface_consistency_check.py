@@ -571,21 +571,51 @@ def check_live_tag_follows_verdict(verdict: dict, got: dict) -> dict:
     return result
 
 
-def check_venue_price_hidden(live: dict, l2: dict) -> dict:
-    """A live order bought at a better price than the board's best, at a venue the board does not show for that line.
+def _tag_prices(verdict: dict | None) -> dict[tuple, dict[str, Any]]:
+    """{line_key: {venue: price}} for the live buyer's bought / resting entries that name a price.
 
-    Since step 1e (loaded 2026-11-27) the card shows Kalshi / Polymarket beside the best book wherever the row's quote
-    grid prices them (`venue_prices`), and a venue that IS the best book is the Best price itself. So the venue is
-    hidden only when it is neither. Before this, the check counted every order that beat the best book, shown or
-    not: 1 of 1 on 11-29 and 12-01. A shown venue price that differs from the order's (the board's aggregator grid
-    against the venue's own feed, read at another moment) is counted in `shown_at_other_price`, not judged.
+    Since `8869f8bad` (lane layer2-rail-monitor, 12-03) the live-buyer tag reads "bought at Kalshi -113" /
+    "order resting at Kalshi -113" from the entry's `price`; before it the entry had none, and an older document
+    still has none. The document keys lines by pick, so the line is re-keyed here the way the board's rows are.
+    """
+    doc = (verdict or {}).get("doc")
+    out: dict[tuple, dict[str, Any]] = {}
+    if not isinstance(doc, dict):
+        return out
+    for e in (doc.get("lines") or {}).values():
+        if not isinstance(e, dict):
+            continue
+        k = line_key(e.get("event_id"), e.get("market"), e.get("player_name"), e.get("side"), e.get("line"), e.get("segment"))
+        for v, ve in (e.get("venues") or {}).items():
+            vk = _venue_key(v)
+            if vk and isinstance(ve, dict) and ve.get("state") in ("bought", "ordered") and ve.get("price") is not None:
+                out.setdefault(k, {})[vk] = ve["price"]
+    return out
+
+
+def check_venue_price_hidden(live: dict, l2: dict, verdict: dict | None = None) -> dict:
+    """A live order bought at a better price than the board's best, at a venue no surface shows a price for.
+
+    Shown, in order:
+    - on the board card: since step 1e (loaded 2026-11-27) the card shows Kalshi / Polymarket beside the best book
+      wherever the row's quote grid prices them (`venue_prices`), and a venue that IS the best book is the Best price
+      itself (`beat_best_but_shown`);
+    - in the live-buyer tag, which every pick surface renders: "bought at Kalshi -113" names the price paid once
+      `8869f8bad` is loaded (`shown_in_tag`). The 12-02 run found the gap this closes: Kalshi and Polymarket -113 on
+      an alt spread whose row held no venue price, while the tag said only "order resting at Kalshi".
+    Before step 1e was counted, the check flagged every order that beat the best book: 1 of 1 on 11-29 and 12-01.
+    A shown price that differs from the order's (the board's aggregator grid, or a later fill, against the price the
+    order asked) is counted in `shown_at_other_price`, not judged.
     """
     n = 0
     bad = []
     shown_better = 0
+    shown_in_tag = 0
     shown_other = []
+    tag_prices = _tag_prices(verdict)
     for o in live.get("orders") or []:
-        row = l2.get(line_key(o.get("event_id"), o.get("market"), o.get("player_name"), o.get("side"), o.get("line"), o.get("segment")))
+        key = line_key(o.get("event_id"), o.get("market"), o.get("player_name"), o.get("side"), o.get("line"), o.get("segment"))
+        row = l2.get(key)
         po, pb = american_to_prob(o.get("requested_price")), american_to_prob(row.get("price") if row else None)
         if not row or po is None or pb is None:
             continue
@@ -594,18 +624,26 @@ def check_venue_price_hidden(live: dict, l2: dict) -> dict:
             continue
         venue = _venue_key(o.get("book"))
         grid = row.get("venue_grid") or {}
+        order_txt = f"{o.get('book')} {o.get('requested_price')}"
         if venue and (venue == _venue_key(row.get("book")) or venue in grid):
             shown_better += 1
             if venue in grid and american_to_prob(grid[venue]) != po:
-                shown_other.append({"market": o.get("market"), "order": f"{o.get('book')} {o.get('requested_price')}",
+                shown_other.append({"market": o.get("market"), "order": order_txt,
                                     "board_shows": f"{venue} {grid[venue]}", "board_best": f"{row.get('book')} {row.get('price')}"})
             continue
-        bad.append({"market": o.get("market"), "order": f"{o.get('book')} {o.get('requested_price')}",
+        tagged = (tag_prices.get(key) or {}).get(venue) if venue else None
+        if tagged is not None:
+            shown_in_tag += 1
+            if american_to_prob(tagged) != po:
+                shown_other.append({"market": o.get("market"), "order": order_txt, "tag_shows": f"{venue} {tagged}",
+                                    "board_best": f"{row.get('book')} {row.get('price')}"})
+            continue
+        bad.append({"market": o.get("market"), "order": order_txt,
                     "board_best": f"{row.get('book')} {row.get('price')}", "board_venues": sorted(grid),
                     "order_ev": o.get("ev_pct"), "board_ev": row.get("ev")})
     return {"check": "venue_price_hidden", "n": n, "bad": len(bad), "limit": 0, "examples": bad[:5],
-            "beat_best_but_shown": shown_better, "shown_at_other_price": len(shown_other),
-            "shown_examples": shown_other[:3]}
+            "beat_best_but_shown": shown_better, "shown_in_tag": shown_in_tag,
+            "shown_at_other_price": len(shown_other), "shown_examples": shown_other[:3]}
 
 
 #: Layer 1 game states whose consensus is an in-play price. A pregame card's win probability is not comparable to
@@ -758,7 +796,7 @@ def run_checks(got: dict[str, Any]) -> list[dict]:
         check_sim_attribution(got.get("ask_nba") or {}, l2),
         check_live_plan_follows_board(got.get("fleet") or {}, got.get("live") or {}, l2),
         check_live_tag_follows_verdict(got.get("verdict") or {}, got),
-        check_venue_price_hidden(got.get("live") or {}, l2),
+        check_venue_price_hidden(got.get("live") or {}, l2, got.get("verdict")),
         check_sport_card_bias(got.get("nhl_cards") or {}, got.get("l1_nhl") or {}),
     ]
     for c in checks:
