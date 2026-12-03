@@ -299,3 +299,28 @@ load still needs Amyn's own 12-07 `LOAD YES` line under this item's letter in `.
   switch reaches no row selection or stake (it changes only the time taken to produce the same `order_clv`).
 - FALSIFIED if P2 reads > 28 s with the clock factor in range, if any P5 field steps, or if P6 finds a differing
   report row.
+
+## 12. Lead (c), the in-play overlay's per-build cold index — MEASURED 2026-12-03 ~17:15Z, NO CACHE
+
+Read-only (Remote Control on ClarkAndAddison, nice 19; scratch `C:\tmp\l2cost\overlay\`; logs 11-27 01:07Z ..
+12-03 17:15Z). Hypothesis H-OVL (written before the test): the cold rebuild of the NBA `_box_index` and soccer
+`_match_log_index` in every overlay build (fresh read cache per build, `inplay_overlay_row_context`) is material.
+Falsified if < 5% of the book-grid tick's work or < 60 CPU-s per live hour. **FALSIFIED.**
+
+- `[book_grid] INPLAY_OVERLAY`: NBA 2,260 builds over 40 live hours (50-67/h), `evidence_s` median 1.4-1.9 s
+  (p90 2.5-5.0), 15 at the 20 s budget; soccer 2,881 builds / 59 h, `evidence_s` 0.0-0.4 s; NHL, NCAAB, WNCAAB,
+  NCAAF ~0. Evidence is ~47-49% of NBA and soccer overlay time. `BOOK_GRID_TICK` work per tick: daily median
+  2.3-10.2 s, p90 11.5-32.4 s; ticks 17-24 s apart; 2,049 s of tick work per NBA live hour.
+- Cold cost bound: NBA builds with evidence, `evidence_s` p10 1.3 s, so the cold rebuild is <= ~1.3 s a build
+  (the box-index walk alone on parsed CSVs: 1.20 s in a replay). Soccer <= ~0.3 s.
+- Saving: NBA <= ~55-58 CPU-s per live hour (~2.8% of tick work); soccer <= ~6 CPU-s/h.
+- Cost of a cross-build cache: the NBA box index is **103 MB** resident in the refresh-worker parent (2.24 GB now),
+  the process that froze on 11-29. Not worth ~1.5% of one core. Also, `boxscores_history.csv` is rewritten
+  intraday, which invalidates the signature.
+- Replay overran its 30 CPU-s cap (42 CPU-s, nice 19, 17:15Z, outside the #880 window); soccer replay skipped.
+
+**New lead (memory, area board):** each NBA overlay build peaks at ~450 MB in the parent: `common.iter_csv` keeps
+every parsed box CSV row in the read cache (**345 MB**) plus the 103 MB index; the replay's RSS rose 481 MB.
+Building the index while streaming, or not retaining parsed rows that only the index reads, would cut that peak
+at no CPU cost IF no other reader in the same build re-reads those rows (`basketball.py` has four
+`C.iter_csv` call sites; unverified). Replay-measured only; a lead, not a finding.
