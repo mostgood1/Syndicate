@@ -165,8 +165,13 @@ AREA_FEEDS: dict[str, list[tuple[str, str, float | None]]] = {
                ("nightly accuracy", "soccer_source/data/live_gameline_accuracy/*.jsonl", 30),
                ("book quotes", "soccer_source/tracking/book_quotes/*.jsonl", 2),
                ("odds history", "soccer_source/tracking/odds_history/*", 6)],
-    "board": [("board builder lock", "reports/board_process/board_builder.lock", 1),
-              ("suggested set", "reports/suggested_set/suggested_set_latest.json", 3),
+    # board (owner board-memory-owner, 12-03): the builder lock is a LEASE each board child takes once at
+    # start and holds for its life (pipeline/board_build_process.py ~1093), and children recycle after up to
+    # ~90 min, so its age is the child's age: 1 h alarmed on a healthy child. 2 h = recycle + one slow build.
+    # The suggested set is written once a day (07:15 CST, scripts/run_suggested_set_daily.sh): 26 h, not 3.
+    # Build freshness itself is the intelligence state history line (1 h).
+    "board": [("board builder lock", "reports/board_process/board_builder.lock", 2),
+              ("suggested set", "reports/suggested_set/suggested_set_latest.json", 26),
               ("intelligence state history", "reports/intelligence/intelligence_state_history_*.jsonl", 1)],
     # live-rail (owner layer2-rail-monitor, 12-02): the rail serves every in-season sport, so every live ledger.
     "live-rail": [("Rail Watch page", "reports/rail_watch/index.html", 24),
@@ -199,7 +204,7 @@ AREA_FEEDS: dict[str, list[tuple[str, str, float | None]]] = {
                      ("season record", "cheatsheets/record.json", 30)],
     "evaluation": [("model scorecard", "reports/model_scorecard/model_scorecard_simgap.json", 30),
                    ("weekly backtests", "reports/model_scorecard/weekly/*.json", 24 * 8)],
-    "surfaces": [("suggested set", "reports/suggested_set/suggested_set_latest.json", 3),
+    "surfaces": [("suggested set", "reports/suggested_set/suggested_set_latest.json", 26),  # daily, 07:15 CST
                  ("intelligence state history", "reports/intelligence/intelligence_state_history_*.jsonl", 1)],
     "fleet-ops": [("refresh status (per day)", "reports/refresh_status/*", 1),
                   ("odds events", "odds_events/*", 1)],
