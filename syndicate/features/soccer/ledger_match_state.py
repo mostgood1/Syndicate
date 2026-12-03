@@ -15,6 +15,7 @@ through stoppage.
 from __future__ import annotations
 
 import math
+import os
 from typing import Any, Mapping
 
 HALF_SECONDS = 2700.0  # = espn_live_state._HALF_SECONDS
@@ -50,3 +51,18 @@ def ledger_match_state(game: Mapping[str, Any]) -> dict[str, Any]:
         "state_clock_seconds": remaining,
         "progress": progress,
     }
+
+
+#: Absent = off = the index carries none of these keys, byte-identical to before this lane. Default-off so the 12-08
+#: window's ff target need not stop short of it (coordinator / fleet-ops 2026-12-03): record only, but runtime code.
+SWITCH = "SYNDICATE_SOCCER_LEDGER_MATCH_STATE"
+
+
+def enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((os.environ if env is None else env).get(SWITCH) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def index_fields(game: Mapping[str, Any], env: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """`ledger_match_state(game)` while the switch is on, else `{}` (the index entry unchanged)."""
+    return ledger_match_state(game) if enabled(env) else {}

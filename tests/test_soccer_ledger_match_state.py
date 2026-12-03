@@ -69,7 +69,8 @@ def test_missing_clock_gives_no_progress_and_none_state():
 
 # ------------------------------------------------------------------------------------------------ reachability
 
-def test_the_index_carries_the_state(tmp_path):
+def test_the_index_carries_the_state(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_SOCCER_LEDGER_MATCH_STATE", "on")
     _write(tmp_path, [_game()])
     hit = src.soccer_live_gameline_index(DATE, data_root=tmp_path).get((AWAY, HOME))
     assert hit is not None
@@ -78,7 +79,8 @@ def test_the_index_carries_the_state(tmp_path):
     assert hit["progress"]["fraction"] == pytest.approx(0.7778, abs=1e-4)
 
 
-def test_the_ledger_records_the_state_through_the_join(tmp_path):
+def test_the_ledger_records_the_state_through_the_join(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_SOCCER_LEDGER_MATCH_STATE", "on")
     _write(tmp_path, [_game()])
     index = src.soccer_live_gameline_index(DATE, data_root=tmp_path)
     row = {"kind": "game", "market": "h2h", "segment": "full", "line": None, "sides": ["home", "away"],
@@ -96,13 +98,18 @@ def test_the_ledger_records_the_state_through_the_join(tmp_path):
     assert rec["progress_fraction"] == pytest.approx(0.7778, abs=1e-4)
 
 
-def test_before_this_lane_the_ledger_read_none(tmp_path, monkeypatch):
-    """off != on: with the state stripped (the old index), the same row records None."""
-    monkeypatch.setattr(src, "ledger_match_state", lambda game: {}, raising=False)
-    import syndicate.features.soccer.ledger_match_state as lms
-    monkeypatch.setattr(lms, "ledger_match_state", lambda game: {})
+@pytest.mark.parametrize("raw", [None, "", "off", "0", "shadow"])
+def test_switch_off_leaves_the_index_and_ledger_as_before(tmp_path, monkeypatch, raw):
+    """off != on: absent (or anything but on) adds no key, so the same row records None as before this lane."""
+    if raw is None:
+        monkeypatch.delenv("SYNDICATE_SOCCER_LEDGER_MATCH_STATE", raising=False)
+    else:
+        monkeypatch.setenv("SYNDICATE_SOCCER_LEDGER_MATCH_STATE", raw)
     _write(tmp_path, [_game()])
     index = src.soccer_live_gameline_index(DATE, data_root=tmp_path)
+    hit = index.get((AWAY, HOME))
+    assert not any(k in hit for k in ("state_home_score", "state_away_score", "state_period",
+                                      "state_clock_seconds", "progress"))
     row = {"kind": "game", "market": "h2h", "segment": "full", "line": None, "sides": ["home", "away"],
            "away_team": AWAY, "home_team": HOME, "age_seconds": 20.0,
            "updated_at": (AT + timedelta(seconds=5)).isoformat(),

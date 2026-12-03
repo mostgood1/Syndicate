@@ -353,7 +353,7 @@ def soccer_live_gameline_index(
     A match dropped here used to vanish: when every match in play was dropped,
     the empty index read downstream as "no soccer match in play".
     """
-    from syndicate.features.soccer.ledger_match_state import ledger_match_state
+    from syndicate.features.soccer.ledger_match_state import index_fields as ledger_match_state_fields
 
     diag = diagnostics if isinstance(diagnostics, dict) else {}
     games = soccer_live_games(selected_date, data_root=data_root, diagnostics=diag,
@@ -438,7 +438,7 @@ def soccer_live_gameline_index(
             "clock": game.get("status_display_clock"),
             # The match state the re-sim started from, for the ledger (#824's fields; lane soccer-ledger-match-state).
             # Record only; see `soccer/ledger_match_state.py` for why nothing on the soccer path reads it.
-            **ledger_match_state(game),
+            **ledger_match_state_fields(game),  # {} unless SYNDICATE_SOCCER_LEDGER_MATCH_STATE is on
             "red_cards_applied": {
                 "home": bool(projection.get("home_red_card_applied")),
                 "away": bool(projection.get("away_red_card_applied")),
