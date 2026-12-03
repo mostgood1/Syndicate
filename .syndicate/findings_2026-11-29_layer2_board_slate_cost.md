@@ -266,7 +266,7 @@ tick because its read cache is new each tick (lane #790 / overlay owner); (d) a 
 11-29 20:44:28-20:53:09Z: log `/proc/pressure/memory` in MEMORY_WATCHDOG so the next one can be attributed
 (fleet ops).
 
-## 11. Queued for the 12-08 window — the load's pre-registration (written 2026-12-03 ~10 PM CST 12-02 / 04Z 12-03, BEFORE any load)
+## 11. Queued for the 12-08 window — the load's pre-registration (written 2026-12-03 ~03:50Z = 9:50 PM CST 12-02, BEFORE any load)
 
 Amyn pressed "Add it to 12-08" (project chat card, relayed 2026-12-03 03:44Z). That is an ADD, not a LOAD YES: the
 load still needs Amyn's own 12-07 `LOAD YES` line under this item's letter in `.syndicate/window_2026-12-08_batch.md`.
