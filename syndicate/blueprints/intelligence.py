@@ -507,20 +507,29 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
         nonlocal dropped, aliased
         if not isinstance(row, dict):
             return row
+        # The row is copied at most ONCE (2026-12-03; it used to be copied once per kind of
+        # strip, up to four times a row on a ~6,200-row board). Same output: each step reads
+        # the row as the previous steps left it.
+        source = row
         if any(k in row for k in _UNCONSUMED_ROW_DIAGNOSTICS):
             row = {k: v for k, v in row.items() if k not in _UNCONSUMED_ROW_DIAGNOSTICS}
             dropped = True
+
+        def _own() -> dict:
+            nonlocal row
+            if row is source:
+                row = dict(row)
+            return row
+
         quote = row.get("quote")
         if isinstance(quote, dict) and any(k in quote for k in _UNCONSUMED_QUOTE_FIELDS):
-            row = dict(row)
-            row["quote"] = {k: v for k, v in quote.items() if k not in _UNCONSUMED_QUOTE_FIELDS}
+            _own()["quote"] = {k: v for k, v in quote.items() if k not in _UNCONSUMED_QUOTE_FIELDS}
             dropped = True
         movement = row.get("movement")
         if isinstance(movement, dict) and any(
             movement.get(k) is None for k in _ALL_NULL_MOVEMENT_FIELDS if k in movement
         ):
-            row = dict(row)
-            row["movement"] = {
+            _own()["movement"] = {
                 k: v
                 for k, v in movement.items()
                 if not (k in _ALL_NULL_MOVEMENT_FIELDS and v is None)
@@ -528,8 +537,7 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
             dropped = True
         for alias, canonical in _REBUILDABLE_ROW_ALIASES:
             if alias in row and canonical in row and row[alias] == row[canonical]:
-                row = dict(row)
-                row.pop(alias, None)
+                _own().pop(alias, None)
                 aliased = True
         return row
 
