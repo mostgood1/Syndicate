@@ -18320,3 +18320,1660 @@ Slugs: book-grid-own-capture-staleness, closed-lane-archive-20261019-1006, ev-ov
 - Verification: GET /api/board/game-chips?date=2026-11-26&sports=nfl reads 16 of 16 final after reload-web
 - Blocked by: none
 - LOADED + MET 2026-12-02 17:41:36Z (11:41 AM CST): PR #140 merged 190ab973f (user "merge it"), exact fleet ff 5e865ad81..190ab973f + reload-web; 11-26 and 11-27 NFL chips read 16 of 16 final at 17:42:40Z (baseline 6 of 16). deploys.md 2026-12-02 17:41:36Z. Loans of intelligence.py and the test file returned. CLOSED. betting change no.
+
+## Archived lanes index (moved from lanes.md 2026-12-03)
+
+
+> Moved 2026-09-08: ownership sweep + `trim_lane_blocks.py`. Nothing was deleted —
+> full bodies are in `lanes_history.md`, INCLUDING each ORPHANED lane's `Files:`
+> map and its 'to resume' note. ORPHANED means ABANDONED, NOT DONE: none of the
+> swept lanes had a Verification result, which is why they were not CLOSED.
+
+- `accuracy-ledger-budget-raise` — CLOSED-ABANDONED 2026-10-30 (stale-lane-triage, user-approved) — **EXERCISED 2026-09-11 (autorun 12:48-12:52Z on refresh-worker `1e1285a4`, both changes content-verified): COVERAGE HALF MET (one `LEDGER_CHUNKS_ACCEPTED count=39 dates=39 skipped_budget=0 truncated=0`), MEMORY HALF NOT MET AS WRITTEN (in-run peak anon 3,179.0 MiB; the peak sample is `board_contract_end` and the pre-run ambient was higher, 3,540.0) -- revert line crossed, NOT recommended on this evidence, user decides; needs an attributable memory reading or a restated criterion** — opened 2026-09-04 — session 82fe0160-00b0-4b4b-bd63-2ff14849f885 (adopted 2026-09-10 by session 218b778c-1a91-4ff0-b90d-55d1133b09eb)
+- `all-sport-interval-projections` — CLOSED 2026-11-08 (GOAL PARTLY MET: nfl + nhl + soccer verified on the fleet's served chips and page; ncaaf served reading owed on its next slate; mlb at the 2027 opener; todo #767) — opened 2026-11-07 — session c5cc97a7-c15d-4482-a455-7482f69262af
+- `alt-ladder-consistency` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-16 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `alt-ladders` — CLOSED 2026-10-21 (GOAL: DRIFTED, then MET as restated) — opened 2026-10-16 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `archive-diff-baseline-echo` — CLOSED 2026-09-24 (GOAL MET) — opened 2026-09-24 — session ac238d51-545f-473c-b430-430fcd0feca6
+- `archive-test-reports-redirect` — CLOSED 2026-09-16 — opened 2026-09-16 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8 — **GOAL: MET**
+- `archive-writer-stale-worktree-guard` — CLOSED — opened 2026-09-24 — closed 2026-09-24 — session 25e0f859-2737-46ab-ad06-86879c7fd5f8
+- `ask-answer-substance` — ask-answer-substance — **CLOSED-VERIFIED 2026-08-16 — 8 deploys, all measured, live web `9f617f34`. The inline quick ask names a bet a human can place → `lanes_closed.md`.
+- `ask-rail-evidence` — CLOSED 2026-09-11 — opened 2026-09-11 — session 7d69025a-1bfa-4440-9eae-04c5299fe99f — **GOAL MET: the Ask rail renders every evidence table and chart, and "Konnor Griffin" no longer returns AJ Griffin (2 -> 0 on production)**
+- `ask-sport-parity` — CLOSED 2026-09-11 — opened 2026-09-11 — session 7d69025a-1bfa-4440-9eae-04c5299fe99f — **GOAL MET for every sport with rows on the board; web `1421ee3c` live 22:32:51Z**
+- `backup-offdisk-enomem` — CLOSED — opened 2026-11-16 — session 86352bc9-921d-487c-bd24-c943dc6b8b98
+- `bad-claim-prose-fix` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `base-url-last-two` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `base-url-orphaned-conversions` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `base-url-pending-conversions` — CLOSED — opened 2026-10-01 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `basketball-checklist-level0` — CLOSED 2026-10-20 — opened 2026-10-19 — session 4e40a1b5-73b6-4e27-8a04-13c2863aaa99
+- `basketball-cli-data-root` — CLOSED — opened 2026-10-21 — session 2d413211
+- `basketball-engine-gate-recorded-reference` — CLOSED 2026-10-19 (GOAL MET) — opened 2026-10-19 — session 2d413211
+- `basketball-game-cards-real-game-id` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `basketball-interval-backtest` — CLOSED 2026-11-07 (GOAL MET: harness on main 4264deceb..c7ba7a01c, run on the fleet for NCAAB + NBA + WNBA; findings + todo #765) — opened 2026-11-07 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `basketball-interval-projections` — CLOSED (GOAL MET) — opened 2026-11-07 — session 547fe65e-71ca-4e19-9589-237553cb4eab
+- `basketball-player-distribution` — CLOSED 2026-11-29 (MERGED into lane `basketball-scenario-calibration`; its file claims are carried there verbatim) — opened 2026-10-26 — session e0a3e383-4fa1-4669-8740-c9a46b681c7a
+- `basketball-player-logs-shot-columns` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `basketball-prop-model-pwin` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `basketball-recon-dnp-exclusion` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `basketball-scenario-calibration` — CLOSED 2026-12-02 (GOAL NOT MET; closed by owner lane basketball-owner: no run since 11-07, its open items carried by the owner: P4 overshoot -> 12-08 batch item R, P11 overtime -> #789 / H-OT1, P12 form -> PR #150) — opened 2026-10-06 — session e0a3e383-4fa1-4669-8740-c9a46b681c7a
+- `basketball-sgp-builder` — CLOSED — opened 2026-10-17 — closed 2026-10-25 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `betting-change-bold-tag` — CLOSED 2026-11-29 12:26 PM CST (fix on main 8725b3170; candidates on main's ledger 5 -> 0) — opened 2026-11-29 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `betting-change-register` — CLOSED 2026-11-17 (GOAL MET: register + CLI + readout clock on main 1021f67c2; fleet clock 0 of 800 = hand count) — opened 2026-11-16 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `betting-change-session-check` — CLOSED 2026-11-17 (GOAL MET: digest line on main c5cf64efc; hook verified intact / row removed / script missing) — opened 2026-11-16 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `betting-change-windows` — CLOSED 2026-11-18 12:35 PM CST (rule on main 002a7e720: windows every second Tuesday 08:00-13:00Z from 11-24, effective 2026-11-18T18:00Z; preflight OUTSIDE_WINDOW exit 8; register refuses out-of-window yes without an exception; CLAUDE.md paragraph; 10 sessions notified) — opened 2026-11-18 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `board-attach-projections-enumeration` — CLOSED — opened 2026-10-20 — closed 2026-10-20 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `board-build-priority` — CLOSED 2026-11-18 (GOAL MET: measured, NOT built by verdict; nothing loaded) — opened 2026-11-18 — session b2be7822-1ad4-44cb-816b-d5dc47b76a96
+- `board-build-stage-slowdown` — CLOSED, PARKED (GOAL: NOT MET), parked 2026-09-21 by user decision — opened 2026-09-18 — session a1e40980-cceb-493f-adf9-5a5ca879acf6
+- `board-category-gates` — CLOSED 2026-09-16 — opened 2026-09-16 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (2026-09-16 ~14:20 CT). Readings (`deploys.md` 18:45:03Z): (a) first shortlist build after `b59887db` went live (18:50:42Z) logged `excluded_market=0` and the served shortlist reports `excluded_markets []`, `rows_excluded_market 0` (was 3,489-3,6 ... Body in `lanes_history.md`.**
+- `board-eval-reader-chunk-ceiling` — CLOSED 2026-09-17 — opened 2026-09-16 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8
+- `board-implausible-book-upper-bound` — CLOSED — opened 2026-10-19 — closed 2026-10-20 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `board-interval-charts` — CLOSED 2026-11-29 (BLOCKED since 2026-10-22 on producers/schedule; owed item moved to todo #876) — opened 2026-10-15 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `board-market-gone-snapshot-age` — CLOSED 2026-11-29 (Sunday tally 2026-11-15 FALSIFIED, nothing since; owed item moved to todo #876) — opened 2026-11-14 — session 35bdf3a7-5afc-483e-98bb-d0d7f4d2ecc3
+- `board-midnight-date-skew` — CLOSED 2026-11-01 (EXONERATED: no clock skew; the freeze was an hourly-sample artifact) — opened 2026-10-31 — session c634d0c4-c4c3-499e-8f70-9fe8c873047d
+- `board-query-diag-strip` — CLOSED 2026-11-17 (GOAL MET: on main `25fc2e4f0`, NOT loaded; row_refs wire 33,144,917 -> 25,559,058 B raw, 5,689,938 -> 4,575,384 B gzip-1 on the recorded fleet response; only declared drops differ) — opened 2026-11-17 — session 7389580d-6ff0-4b6b-a07c-58db00a92407
+- `board-query-diag-strip-load` — CLOSED 2026-11-17 (GOAL MET: loaded 21:56:24Z, page query 4,429,180 -> 3,962,869 B gzipped, rationale 0 of 4,500 rows, top_live diagnostics 0 of 7, 0 page errors) — opened 2026-11-17 — session e569a6cd-3808-4d13-81bd-53671669f80d
+- `board-query-row-refs` — CLOSED 2026-11-17 (GOAL MET: on main `5db26434e`, NOT loaded; 80.3 -> 33.1 MB raw, 14.4 -> 5.7 MB gzipped on the recorded fleet response, rendered board identical) — opened 2026-11-17 — session e569a6cd-3808-4d13-81bd-53671669f80d
+- `board-query-row-refs-load` — CLOSED 2026-11-17 1:08 PM CST (GOAL MET except the paper 200, now moot: loaded 18:58:45Z, page query 11,214,708 -> 4,320,530 B gzipped, refs true, fleet board renders with 0 page errors) — opened 2026-11-17 — session e569a6cd-3808-4d13-81bd-53671669f80d
+- `board-query-serialize-once` — CLOSED 2026-11-17 (GOAL MET: on main `64daca46f`, NOT loaded; on a fleet page response bytes identical + version unchanged, median 2,259 -> 950 ms, tracemalloc peak 109.9 -> 79.4 MB) — opened 2026-11-17 — session 040e8c3d-1561-4a9c-b821-873fd0ac1343
+- `board-query-serialize-once-load` — CLOSED 2026-11-17 5:35 PM CST (GOAL MET on the second series: loaded 23:15:44Z, serialize_once 29/29, version = hash of sent bytes 14/14, page query median 6.4 -> 4.9 s, /intelligence 0 page errors) — opened 2026-11-17 — session 040e8c3d-1561-4a9c-b821-873fd0ac1343
+- `board-split-memory-guard` — CLOSED 2026-11-29 (GOAL NOT MET: the rc 75 exit, the guard's split accounting and J are loaded, the evening refusals are not gone; closed at the 2026-11-29 ownership change, owed items moved to todo #850 under area board, owner lane board-memory-owner) — opened 2026-11-18 — session 1f9c9a40-6a4c-44f1-a4eb-00293b25eb88
+- `board-today-freshness` — CLOSED 2026-09-17 — opened 2026-09-17 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — body in `lanes_history.md`.
+- `book-grid-gameline-ledger-log` — CLOSED 2026-09-14 — opened 2026-09-14 — session 8518e917-502e-4212-b876-11d6eb76ab71
+- `book-grid-live-first` — CLOSED 2026-11-14 (GOAL MET: loaded 21:06Z; warm reading 22:05Z max gap between live repricing rounds 155 s vs 221-329 s, overlay tails cut, background drained, 0 errors; NCAAF median and the pull / page-poll delay left on todo #803) — opened 2026-11-14 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `book-grid-overlay-starvation` — CLOSED 2026-11-13 (GOAL MET with NBA live: NCAAB overlay gap median 92-98 s, NBA overlay 12-27 s, 0 college overlays stale; residual on todo #790: NBA's own overlay stale once at peak) — opened 2026-11-13 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `book-grid-pull-react` — CLOSED 2026-11-15 (GOAL MET: price-on-pull + the round's fresh-skip live; Sunday reading MET 3 of 3) — opened 2026-11-14 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `book-quotes-splice-repair` — CLOSED 2026-11-29 (GOAL MET: 0 of 1,941,671 lines fail json.loads in the fleet's 2026-11-28 book_quotes shards; read by the execution owner) — opened 2026-09-15 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8 — **P5 LIVE and READ on all three services; glued rows salvaged; refusals silent ~5 h over 335 merges; GOAL NOT MET: only the full capture day is left**
+- `book-quotes-state-reset` — CLOSED 2026-11-09 — opened 2026-11-04 — session 8000dc38-298a-4e02-806b-15931006aff3 — **GOAL MET: #759 verified on both weekend soccer shards (state keys == shard keys, 0 repeats, 0 UNREADABLE)**
+- `bookquotes-lane-block-trim` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `branch-overlap-baseline-instrumentation` — branch-overlap-baseline-instrumentation — CLOSED 2026-08-16 — the baseline was sampling hours where the failure does not happen — session: `branch-ove → `lanes_closed.md`.
+- `branch-overlap-manual-run-marker` — branch-overlap-manual-run-marker — CLOSED — opened 2026-08-16 — session: `branch-overlap-baseline-watch` — verified in production 2026-08-16T19:52:23+ → `lanes_closed.md`.
+- `brand-logo-v3` — CLOSED — opened 2026-09-14, closed 2026-09-14 — session 08fb3eec-6daf-4680-a64d-bd7f914ad2e7
+- `bw-lane-block-trim` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `c-drive-cleanup-record` — CLOSED 2026-11-17 (GOAL MET: on main 93bcce6ce -- 8 dated notes in todo.md #766/#743/#700/#699/#677/#387, every deleted-path citation covered; 1 runbook bullet on the online-only archives) — opened 2026-11-17 — session a0a717de-0296-4da1-97cd-7a4636ad499d
+- `candidate-trace-no-empty-sport` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `candidate-trace-scoped-bound` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `candidate-trace-unscoped-refusal` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `caps-revamp` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-19 — session 332cb014-904e-4069-b418-9283732e1e99
+- `card-status-dict-label` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `cell-calibration-847` — CLOSED 2026-11-26 (GOAL MET: H-F PASS -0.0068/row) — opened 2026-11-18 — session c124edc4-0ce2-48c1-94a9-aac3493400a7 (card local_7746cb20)
+- `cell-calibration-847-b-load` — CLOSED 2026-11-29 (MERGED into lane `cell-calibration-847d-fixes`; its file claims are carried there verbatim) — opened 2026-11-26 — session 77184c63-3fcd-478d-bb0c-d949d38eb183
+- `census-rescue-0910` — CLOSED 2026-09-10 — opened 2026-09-10 — session 78cad512 — **GOAL: MET: census rescue landed (`ab43454d`), three shipped lanes closed, unmeasured-deploy count 3 -> 1**
+- `cheat-sheet-picks-row-refs` — CLOSED 2026-11-17 (GOAL MET: on main `aaff7fb04` + `598981f93`; 12.8 -> 4.5 MB per board pull on the wire, cards identical; loads at the next fleet ff) — opened 2026-11-17 — session 2d6612ed-d266-4f8a-af52-0e449f234b9f
+- `cheat-sheet-section-growth` — CLOSED — opened 2026-10-23 — closed 2026-10-23 — session 474f66e0-85e0-4990-b17d-ec569ed5176e
+- `chip-key-test-no-data-blind` — CLOSED 2026-09-16 — opened 2026-09-16 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (`f9040bb3`). Data-less worktree: 4 passed, 2 SKIPPED with the stated reason; with the primary tree's `data/`: 6 passed; mutation (map present, `canonical_team` -> None): both data tests FAIL. Body in `lanes_history.md`.**
+- `chip-situation-cut` — CLOSED 2026-11-18 GOAL MET — opened 2026-11-18 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `chunk-assignment-stable` — CLOSED-REVERTED 2026-09-09 — opened 2026-09-08 — session e371dfde — **the fix worked and was unaffordable: it OOM'd the suite twice and is reverted**
+- `ci-full-suite-green` — CLOSED 2026-11-29 8:00 PM CST (GOAL MET: PR #126 squash-merged as 47d297791; its own pytest-baseline run 46333530304 failing=0, 31696 passed in 24:29) — opened 2026-11-29 — session be655cd6-ecbf-4bef-abcc-050003dc7d12
+- `ci-suite-four-stale-1021` — CLOSED 2026-10-21 — opened 2026-10-21 — closed 2026-10-21 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `ci-suite-red-1015` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-10-15 — session b9bb5f37-63b9-43e2-b07d-5ca0255fa39f
+- `ci-suite-red-1116` — CLOSED — opened 2026-11-17 — session 86352bc9-921d-487c-bd24-c943dc6b8b98
+- `ci-suite-red-697` — CLOSED 2026-11-09 (fleet ci-suite 0 NEW on 7d48129c57) — opened 2026-10-31 — session e76cc646-3e74-4beb-91ed-dcd684ebc00d
+- `close-p6-owner-lanes` — CLOSED 2026-10-31 (GOAL: MET) — opened 2026-10-31 — session eb9e3103-f175-4511-be0b-c4b7605e406f
+- `closed-lane-archive-0917` — CLOSED 2026-09-16 — opened 2026-09-16 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8 — **GOAL: NOT MET (deferred, nothing eligible)**
+- `closed-lane-archive-0917b` — CLOSED 2026-09-17 — opened 2026-09-17 — session 5d8da952-8b7e-4069-aa67-ef92b64684d3 (scheduled task archive-closed-lanes-0917) — **GOAL: NOT MET (deferred, nothing eligible)**
+- `closed-lane-archive-20260917-1442` — CLOSED 2026-09-17 — opened 2026-09-17 — session 15b0e4b6-80f1-4491-acfb-c4895a53452b (scheduled task archive-closed-lanes-0917)
+- `closed-lane-archive-20260917-1708` — CLOSED 2026-09-17 — opened 2026-09-17 — session 6627d075-cad9-42fd-9339-040aaba5ce76 (scheduled task archive-closed-lanes-0917) — **GOAL: MET (4 blocks archived; 3 NEVER-listed held back)**
+- `closed-lane-archive-20260917-1733` — CLOSED 2026-09-17 — opened 2026-09-17 — session 6627d075-cad9-42fd-9339-040aaba5ce76 (scheduled task archive-closed-lanes-0917) — **GOAL: MET (3 NEVER-listed blocks archived on explicit user override)**
+- `closed-lane-archive-20260918-0837` — CLOSED 2026-09-18 — opened 2026-09-18 — session b0d770fe-e2f6-4691-83ce-2186e7baecb5 (scheduled task archive-closed-lanes-0917) — **GOAL: MET (2 of 16 archived; 14 deferred, owners active)**
+- `closed-lane-archive-20260918-1306` — CLOSED 2026-09-18 — opened 2026-09-18 — session 4991d2ec-b2c2-4040-9042-d98867b768ab — **GOAL MET: 1 of 21 CLOSED blocks moved (`closed-lane-archive-20260918-0837`); 20 wait on live owners**
+- `closed-lane-archive-20260919-1100` — CLOSED 2026-09-19 — opened 2026-09-19 — session d8048c76-5a5e-49b2-a876-c74841de9549
+- `closed-lane-archive-20260919-1358` — CLOSED 2026-09-19 — opened 2026-09-19 — session b684e529-77b7-4134-8c62-0ff571532dfa
+- `closed-lane-archive-20260919-2116` — CLOSED 2026-09-19 (GOAL MET: 3 of 4 SAFE slugs archived; the 4th deferred, reason recorded) — opened 2026-09-19 — session cb099c12-6971-4e93-b77d-0b7de41cffa3 — body in `lanes_history.md`.
+- `closed-lane-archive-20260919-2216` — CLOSED 2026-09-19 (GOAL NOT MET: 1 SAFE slug, 0 archivable — the shared tool rejects it) — opened 2026-09-19 — session 8eb963f9-1145-462a-ae71-d373a184d6ad — body in `lanes_history.md`.
+- `closed-lane-archive-20260920-1630` — CLOSED 2026-09-20 (GOAL MET: 1 block archived) — opened 2026-09-20 — session b36808cc-d879-4ab5-b4bb-85b135106db4
+- `closed-lane-archive-20260920-2125` — CLOSED 2026-09-20 (GOAL MET: 1 block archived) — opened 2026-09-20 — session 77fa95fb-3e05-45ab-b361-8c74c77354a6
+- `closed-lane-archive-20260921-0851` — CLOSED 2026-09-21 (GOAL MET: 1 block archived) — opened 2026-09-21 — session 1276501b-d2fa-40fb-96c1-4c2eb6c16082
+- `closed-lane-archive-20260923-1829` — CLOSED 2026-09-23 (GOAL MET: 1 block archived) — opened 2026-09-23 — session d2d19592-9f3e-4dd8-bc71-c21387b5852c
+- `closed-lane-archive-20260923-2044` — CLOSED 2026-09-23 (GOAL MET: 4 blocks archived) — opened 2026-09-23 — session d2d19592-9f3e-4dd8-bc71-c21387b5852c
+- `closed-lane-archive-20260924-1219` — CLOSED 2026-09-24 (GOAL MET: 3 blocks archived) — opened 2026-09-24 — session ac238d51-545f-473c-b430-430fcd0feca6
+- `closed-lane-archive-20260924-1413` — CLOSED 2026-09-24 (GOAL MET: 2 blocks archived) — opened 2026-09-24 — session f2b3050b-6b30-4e4a-9c45-4fc05f7f81cc
+- `closed-lane-archive-20260924-1831` — CLOSED 2026-09-24 (GOAL MET: 2 blocks archived) — opened 2026-09-24 — session e9c5ca1c-1117-4fdd-8a4d-23199830aa4f
+- `closed-lane-archive-20260924-1843` — CLOSED 2026-09-24 (GOAL MET: 1 block archived) — opened 2026-09-24 — session 2c2dcade-9da6-49af-88cf-40c3391341db
+- `closed-lane-archive-20260925-0903` — CLOSED 2026-09-25 (GOAL MET: 8 blocks archived) — opened 2026-09-25 — session ca9b282a-e7fa-46d4-9351-fe3e8e32cee1
+- `closed-lane-archive-20260925-1328` — CLOSED 2026-09-25 (GOAL MET: 2 blocks archived) — opened 2026-09-25 — session 20602d39-14ea-4d04-99fa-87fef04acad5
+- `closed-lane-archive-20260925-1811` — CLOSED 2026-09-25 (GOAL MET: 1 block archived) — opened 2026-09-25 — session 97d5cc75-9c62-45c2-84b6-454a203760bc
+- `closed-lane-archive-20260926-0934` — CLOSED 2026-09-26 (GOAL MET: 1 block archived) — opened 2026-09-26 — session fb059fb4-bd9f-477f-9afe-c71398cdd5a1
+- `closed-lane-archive-20260926-1750` — CLOSED 2026-09-26 (GOAL MET: 15 blocks archived) — opened 2026-09-26 — session 25882a2a-fcb0-444d-a75b-c0f0a2899d3e
+- `closed-lane-archive-20260926-2234` — CLOSED 2026-09-26 (GOAL MET: 1 block archived) — opened 2026-09-26 — session 74f24894-f1fd-4067-870d-756a809e19ce
+- `closed-lane-archive-20260927-0955` — CLOSED 2026-09-27 (GOAL MET: 1 block archived) — opened 2026-09-27 — session f3c70fb1-645e-44a4-877b-5084400b6f5e
+- `closed-lane-archive-20260927-1045` — CLOSED 2026-09-27 (GOAL MET: 1 blocks archived) — opened 2026-09-27 — session 80147c5f-c74c-4efd-9b6a-7d05b4e52af7
+- `closed-lane-archive-20261006-0823` — CLOSED 2026-10-06 (GOAL MET: 32 blocks archived) — opened 2026-10-06 — session d6c259c7-956f-4709-be0a-eb26e9cf3cb0
+- `closed-lane-archive-20261006-1235` — CLOSED 2026-10-06 (GOAL MET: 1 block archived) — opened 2026-10-06 — session 1584787c-47cd-46ee-a8cb-d972264218f5
+- `closed-lane-archive-20261006-1550` — CLOSED 2026-10-06 (GOAL MET: 1 blocks archived) — opened 2026-10-06 — session cad2e2a3-1131-47d8-9c97-ea6c7b88817e
+- `closed-lane-archive-20261006-1700` — CLOSED 2026-10-06 (GOAL MET: 1 block archived) — opened 2026-10-06 — session 5da10f7c-2faf-4ee1-9c98-33ffbab3771b
+- `closed-lane-archive-20261013-0822` — CLOSED 2026-10-13 (GOAL MET: 1 block archived) — opened 2026-10-13 — session d450cdbc-04d9-4747-8967-78879c107712
+- `closed-lane-archive-20261024-1641` — CLOSED 2026-10-24 (GOAL MET: 65 blocks archived) — opened 2026-10-24 — session c6b7ed6a-2288-40d8-85da-dcb5c2af5daf
+- `closed-lane-archive-20261026-0812` — CLOSED 2026-10-26 (GOAL MET: 10 blocks archived) — opened 2026-10-26 — session 15b943db-0c0d-4db8-a52c-1b882dd8f079
+- `closed-lane-archive-20261026-1153` — CLOSED 2026-10-26 (GOAL MET: 1 blocks archived) — opened 2026-10-26 — session cb7f41b9-82ec-4d29-aba8-379d9807746b
+- `closed-lane-archive-20261027-0755` — CLOSED 2026-10-27 (GOAL MET: 6 blocks archived) — opened 2026-10-27 — session 2d142fa3-064a-4b28-ae29-71b5da605a50
+- `closed-lane-archive-20261027-1209` — CLOSED 2026-10-27 (GOAL MET: 1 block archived) — opened 2026-10-27 — session 96c5c1ee-dc48-4da9-950c-86fb91926cf6
+- `closed-lane-archive-20261027-1331` — CLOSED 2026-10-27 (GOAL MET: 26 blocks archived) — opened 2026-10-27 — session f46dd5db-583d-477e-9fda-d858ff926bd2
+- `closed-lane-archive-20261027-1456` — CLOSED 2026-10-27 (GOAL MET: 1 block archived) — opened 2026-10-27 — session 8c9220b9-af5d-42ab-b91c-dd549e672791
+- `closed-lane-archive-20261027-1640` — CLOSED 2026-10-27 (GOAL MET: 4 blocks archived) — opened 2026-10-27 — session 0c3f7e57-ab40-4e18-aaec-1979f260089d
+- `closed-lane-archive-20261027-1841` — CLOSED 2026-10-27 (GOAL MET: 1 block archived) — opened 2026-10-27 — session 9281bbf2-25d0-4318-a6fa-e48979e594b3
+- `closed-lane-archive-20261027-2046` — CLOSED 2026-10-27 (GOAL MET: 1 block archived) — opened 2026-10-27 — session 77c27c5c-ab6e-4679-8370-bd8e164ff28c
+- `closed-lane-archive-20261027-2240` — CLOSED 2026-10-27 (GOAL MET: 2 blocks archived) — opened 2026-10-27 — session d4ef7aae-2abd-48dc-baaf-bd231e874d31
+- `closed-lane-archive-20261028-0040` — CLOSED 2026-10-28 (GOAL MET: 1 block archived) — opened 2026-10-28 — session 91200a57-f194-475e-9d7c-4b8815303421
+- `closed-lane-archive-20261028-0841` — CLOSED 2026-10-28 (GOAL MET: 3 blocks archived) — opened 2026-10-28 — session 37db6440-d5da-42b4-b83c-53a1454c0e76
+- `closed-lane-archive-20261028-1139` — CLOSED 2026-10-28 (GOAL MET: 2 blocks archived) — opened 2026-10-28 — session 04aaaddc-ce12-46fd-bc7e-87ab04385a8c
+- `closed-lane-archive-20261028-1231` — CLOSED 2026-10-28 (GOAL MET: 1 blocks archived) — opened 2026-10-28 — session 8e5725f4-0dbe-484f-a679-386a1e901777
+- `closed-lane-archive-20261028-1442` — CLOSED 2026-10-28 (GOAL MET: 5 blocks archived) — opened 2026-10-28 — session dfe10840-6a18-4e37-9f37-54f8dbb0a597
+- `closed-lane-archive-20261028-1641` — CLOSED 2026-10-28 (GOAL MET: 2 blocks archived) — opened 2026-10-28 — session 98129b83-c33c-49d4-8e37-a8012d4617af
+- `closed-lane-archive-20261028-1930` — CLOSED 2026-10-28 (GOAL MET: 1 block archived) — opened 2026-10-28 — session 253454c5-0e7e-43fa-bb89-1b41ca2060dc
+- `closed-lane-archive-20261028-2052` — CLOSED 2026-10-28 (GOAL MET: 1 block archived) — opened 2026-10-28 — session b2127c97-6667-44d9-ae55-625e349e834c
+- `closed-lane-archive-20261029-0101` — CLOSED 2026-10-29 (GOAL MET: 2 blocks archived) — opened 2026-10-29 — session 48fbb01e-b621-467d-93c0-70d80396ae76
+- `closed-lane-archive-20261029-0841` — CLOSED 2026-10-29 (GOAL MET: 1 block archived) — opened 2026-10-29 — session 1a16603e-0d0a-4089-aa27-8994fbb73752
+- `closed-lane-archive-20261029-1240` — CLOSED 2026-10-29 (GOAL MET: 1 block archived) — opened 2026-10-29 — session fa717701-d8bd-426a-aca5-9ae5e32d51cc
+- `closed-lane-archive-20261029-1439` — CLOSED 2026-10-29 (GOAL MET: 3 blocks archived) — opened 2026-10-29 — session c92a1593-ee73-4f48-bc45-b7e8fb834a87
+- `closed-lane-archive-20261029-1650` — CLOSED 2026-10-29 (GOAL MET: 1 block archived) — opened 2026-10-29 — session 4bbe339d-1cf6-477c-9465-0039e9dfbd51
+- `closed-lane-archive-20261029-1850` — CLOSED 2026-10-29 (GOAL MET: 1 block archived) — opened 2026-10-29 — session b78dab7e-a25e-4a92-a258-7ff450abc6f8
+- `closed-lane-archive-20261029-2039` — CLOSED 2026-10-29 (GOAL MET: 1 block archived) — opened 2026-10-29 — session dbfa957e-4655-4581-ae04-b247240da689
+- `closed-lane-archive-20261029-2240` — CLOSED 2026-10-29 (GOAL MET: 1 block archived) — opened 2026-10-29 — session 927e2ecb-a75e-41f2-9c81-b46d5eba511f
+- `closed-lane-archive-20261030-0040` — CLOSED 2026-10-30 (GOAL MET: 1 block archived) — opened 2026-10-30 — session dd431f2a-ed1e-4974-a20e-d98609c03c2f
+- `closed-lane-archive-20261030-0440` — CLOSED 2026-10-30 (GOAL MET: 1 block archived) — opened 2026-10-30 — session 22e6fd9e-fa5d-4d52-9b0a-2085ced93b87
+- `closed-lane-archive-20261030-0639` — CLOSED 2026-10-30 (GOAL MET: 1 block archived) — opened 2026-10-30 — session 7809edab-22c3-4771-b0f7-f3d437485913
+- `closed-lane-archive-20261030-0849` — CLOSED 2026-10-30 (GOAL MET: 1 block archived) — opened 2026-10-30 — session 28ca790a-f93d-4c24-9b3e-fc91ded234e9
+- `closed-lane-archive-20261030-1045` — CLOSED 2026-10-30 (GOAL MET: 1 block archived) — opened 2026-10-30 — session 5d79ee1d-9207-4220-8f3c-74a872c47b9d
+- `closed-lane-archive-20261030-1256` — CLOSED 2026-10-30 (GOAL MET: 1 block archived) — opened 2026-10-30 — session b0e08c10-066e-43aa-80d7-a5bf71af8f58
+- `closed-lane-archive-20261030-1439` — CLOSED 2026-10-30 (GOAL MET: 1 blocks archived) — opened 2026-10-30 — session 7f87246c-628e-4ddf-86cd-90c9eb3006a0
+- `closed-lane-archive-20261030-1640` — CLOSED 2026-10-30 (GOAL MET: 1 block archived) — opened 2026-10-30 — session bbb21e78-2913-482a-95bf-adfbf5e7053b
+- `closed-lane-archive-20261030-1840` — CLOSED 2026-10-30 (GOAL MET: 3 blocks archived) — opened 2026-10-30 — session e86b3ac8-fb2d-46f2-a3e2-36330c906b70
+- `closed-lane-archive-20261030-2040` — CLOSED 2026-10-30 (GOAL MET: 1 blocks archived) — opened 2026-10-30 — session 6d899af9-504e-48b3-a0d2-4a4f122737fb
+- `closed-lane-archive-20261030-2240` — CLOSED 2026-10-30 (GOAL MET: 2 blocks archived) — opened 2026-10-30 — session 4eb730d5-72e7-4def-8963-9163c9a52618
+- `closed-lane-archive-20261031-0040` — CLOSED 2026-10-31 (GOAL MET: 1 block archived) — opened 2026-10-31 — session 7996dec0-ddc1-4d8a-b503-95dd243e7fc1
+- `closed-lane-archive-20261031-0240` — CLOSED 2026-10-31 (GOAL MET: 1 block archived) — opened 2026-10-31 — session 3bf47af2-419c-4649-b2b4-3ac129b80d99
+- `closed-lane-archive-20261031-0440` — CLOSED 2026-10-31 (GOAL MET: 2 blocks archived) — opened 2026-10-31 — session e4c3fac4-325a-4a46-90f1-6697455e68c3
+- `closed-lane-archive-20261031-0640` — CLOSED 2026-10-31 (GOAL MET: 1 block archived) — opened 2026-10-31 — session 265b36c8-8a4c-4658-a9dd-1c6705801778
+- `closed-lane-archive-20261031-0840` — CLOSED 2026-10-31 (GOAL MET: 2 blocks archived) — opened 2026-10-31 — session 45521c6b-5676-40ae-a669-5c907e0bb827
+- `closed-lane-archive-20261031-1241` — CLOSED 2026-10-31 (GOAL MET: 1 block archived) — opened 2026-10-31 — session c3f2f55d-aaa0-42f4-9ee7-54dd984e35d6
+- `closed-lane-archive-20261031-1439` — CLOSED 2026-10-31 (GOAL MET: 1 blocks archived) — opened 2026-10-31 — session 05a30e8c-4bc9-4e0a-baec-a2d8c0b48bbe
+- `closed-lane-archive-20261031-1646` — CLOSED 2026-10-31 (GOAL MET: 1 block archived) — opened 2026-10-31 — session 5376f7b2-7854-4d74-92d0-6706064acfbb
+- `closed-lane-archive-20261031-1849` — CLOSED 2026-10-31 (GOAL MET: 1 blocks archived) — opened 2026-10-31 — session a9ec2bfa-b913-49e1-b196-311263f0d0c6
+- `closed-lane-archive-20261031-2056` — CLOSED 2026-10-31 (GOAL MET: 1 block archived) — opened 2026-10-31 — session dac1518f-3aec-4484-8c73-061d1d8b3320
+- `closed-lane-archive-20261031-2240` — CLOSED 2026-10-31 (GOAL MET: 3 blocks archived) — opened 2026-10-31 — session 7a13f23d-d675-42a5-86bf-7d92c52c45bb
+- `closed-lane-archive-20261101-0040` — CLOSED 2026-11-01 (GOAL MET: 1 blocks archived) — opened 2026-11-01 — session 28ad1d77-15fe-48f5-ac25-825ac243d696
+- `closed-lane-archive-20261101-0240` — CLOSED 2026-11-01 (GOAL MET: 2 blocks archived) — opened 2026-11-01 — session cdb66c22-02a4-41ba-86c8-fa1aeaefd108
+- `closed-lane-archive-20261101-0646` — CLOSED 2026-11-01 (GOAL MET: 2 blocks archived) — opened 2026-11-01 — session 65baa30d-91b7-4a61-915a-c9f3684faf34
+- `closed-lane-archive-20261101-1056` — CLOSED 2026-11-01 (GOAL MET: 1 block archived) — opened 2026-11-01 — session 4e393e15-b69d-4e81-a519-8d7936a48ff2
+- `closed-lane-archive-20261101-1350` — CLOSED 2026-11-01 (GOAL MET: 1 block archived) — opened 2026-11-01 — session a2d4f225-e35b-437a-ad26-023cea114ea1
+- `closed-lane-archive-20261101-1534` — CLOSED 2026-11-01 (GOAL MET: 1 block archived) — opened 2026-11-01 — session 275c48de-850e-492a-b22b-7d0e56752ec2
+- `closed-lane-archive-20261101-1640` — CLOSED 2026-11-01 (GOAL MET: 2 blocks archived) — opened 2026-11-01 — session 710d1f48-6522-4461-900a-966a708498f1
+- `closed-lane-archive-20261101-1843` — CLOSED 2026-11-01 (GOAL MET: 2 blocks archived) — opened 2026-11-01 — session 00ca0937-3ffe-4f43-9c20-eee7fe135164
+- `closed-lane-archive-20261101-2051` — CLOSED 2026-11-01 (GOAL MET: 1 block archived) — opened 2026-11-01 — session 8ae0b214-a353-4c6a-abe1-24574194f3d9
+- `closed-lane-archive-20261101-2250` — CLOSED 2026-11-01 (GOAL MET: 1 block archived) — opened 2026-11-01 — session 94c34a30-adcf-48ce-a2b1-205ef6d2c818
+- `closed-lane-archive-20261102-0257` — CLOSED 2026-11-02 (GOAL MET: 2 blocks archived) — opened 2026-11-02 — session c37cf0d5-6e79-4eb0-8983-1959063559a6
+- `closed-lane-archive-20261102-0701` — CLOSED 2026-11-02 (GOAL MET: 1 block archived) — opened 2026-11-02 — session 7e1d55bb-530a-4b56-8046-50509b276bf7
+- `closed-lane-archive-20261102-1037` — CLOSED 2026-11-02 (GOAL MET: 1 blocks archived) — opened 2026-11-02 — session 485527ef-79e4-4b5c-be1b-0efccbebbd58
+- `closed-lane-archive-20261102-1245` — CLOSED 2026-11-02 (GOAL MET: 1 block archived) — opened 2026-11-02 — session d46449c9-dfb8-4a15-8be6-4656e4108198
+- `closed-lane-archive-20261102-1447` — CLOSED 2026-11-02 (GOAL MET: 1 blocks archived) — opened 2026-11-02 — session a8469e42-3af0-4268-8510-ecf519a9f0c5
+- `closed-lane-archive-20261102-1640` — CLOSED 2026-11-02 (GOAL MET: 1 block archived) — opened 2026-11-02 — session fd5e3ad8-a68b-4e37-ad07-a5143353d308
+- `closed-lane-archive-20261102-1841` — CLOSED 2026-11-02 (GOAL MET: 1 block archived) — opened 2026-11-02 — session d3a2ac69-36cf-4ee6-a9a0-5cd6c936f538
+- `closed-lane-archive-20261102-2041` — CLOSED 2026-11-02 (GOAL MET: 1 blocks archived) — opened 2026-11-02 — session ec0d661e-c956-4615-8714-dcb6dd31bb13
+- `closed-lane-archive-20261103-0040` — CLOSED 2026-11-03 (GOAL MET: 2 blocks archived) — opened 2026-11-03 — session 6fba21a0-a415-46e6-b1d9-9806725ec6d4
+- `closed-lane-archive-20261103-0241` — CLOSED 2026-11-03 (GOAL MET: 2 blocks archived) — opened 2026-11-03 — session a216af1b-9288-4616-9eea-9f0a511588d5
+- `closed-lane-archive-20261103-0445` — CLOSED 2026-11-03 (GOAL MET: 2 blocks archived) — opened 2026-11-03 — session 1ee1e710-c584-4872-92d5-0d36fd262ddf
+- `closed-lane-archive-20261103-0851` — CLOSED 2026-11-03 (GOAL MET: 2 blocks archived) — opened 2026-11-03 — session 914c633d-6762-4a5d-86ab-b86de9c7afc4
+- `closed-lane-archive-20261103-1150` — CLOSED 2026-11-03 (GOAL MET: 1 block archived) — opened 2026-11-03 — session 223c5374-1929-4e07-8b95-2fedd6836e2f
+- `closed-lane-archive-20261103-1302` — CLOSED 2026-11-03 (GOAL MET: 1 block archived) — opened 2026-11-03 — session af622b20-78d3-4c4c-868e-3e5bd1b754e1
+- `closed-lane-archive-20261103-1706` — CLOSED 2026-11-03 (GOAL MET: 2 blocks archived) — opened 2026-11-03 — session 6dc2fbc3-1988-466a-9dc9-00370e852775
+- `closed-lane-archive-20261103-2115` — CLOSED 2026-11-03 (GOAL MET: 1 block archived) — opened 2026-11-03 — session f5444ea1-9fd1-4849-a787-370e12ddb49a
+- `closed-lane-archive-20261104-0221` — CLOSED 2026-11-04 (GOAL MET: 1 block archived) — opened 2026-11-04 — session fbda37da-0ede-4603-819a-08508fc767f0
+- `closed-lane-archive-20261104-0530` — CLOSED 2026-11-04 (GOAL MET: 1 block archived) — opened 2026-11-04 — session 7146e063-8b93-4000-b518-333dd6e21a55
+- `closed-lane-archive-20261104-0936` — CLOSED 2026-11-04 (GOAL MET: 1 block archived) — opened 2026-11-04 — session 58b50504-07d9-4335-9985-dcde45a48cc9
+- `closed-lane-archive-20261104-1346` — CLOSED 2026-11-04 (GOAL MET: 1 block archived) — opened 2026-11-04 — session 7fa59aa3-fe89-483e-ac9a-473d31f05c16
+- `closed-lane-archive-20261104-1519` — CLOSED 2026-11-04 (GOAL MET: 1 block archived) — opened 2026-11-04 — session f354500b-b7a2-4acb-ab91-3fc6d182b28f
+- `closed-lane-archive-20261104-1752` — CLOSED 2026-11-04 (GOAL MET: 1 block archived) — opened 2026-11-04 — session 77a1e255-ea42-4a66-b091-d51f5ef3abd9
+- `closed-lane-archive-20261104-1931` — CLOSED 2026-11-04 (GOAL MET: 1 block archived) — opened 2026-11-04 — session 9b6a3cab-885a-4c48-8ca5-9b9d679997fb
+- `closed-lane-archive-20261104-2100` — CLOSED 2026-11-04 (GOAL MET: 1 blocks archived) — opened 2026-11-04 — session 49ed0ef3-b921-4349-8aec-6ebc78385dd5
+- `closed-lane-archive-20261104-2240` — CLOSED 2026-11-04 (GOAL MET: 2 blocks archived) — opened 2026-11-04 — session f27d1701-2c80-4729-9ec8-05999ab37fc1
+- `closed-lane-archive-20261105-0045` — CLOSED 2026-11-05 (GOAL MET: 4 blocks archived) — opened 2026-11-05 — session aae0fc92-0076-49bd-b575-ba3ebaf5a93d
+- `closed-lane-archive-20261105-0240` — CLOSED 2026-11-05 (GOAL MET: 1 blocks archived) — opened 2026-11-05 — session 9032b398-2445-4caf-8df1-1ec7a05d6f0d
+- `closed-lane-archive-20261105-0428` — CLOSED 2026-11-05 (GOAL MET: 2 blocks archived) — opened 2026-11-05 — session e4c0f2b0-6445-44d1-85c3-cce65ab22750
+- `closed-lane-archive-20261105-0915` — CLOSED 2026-11-05 (GOAL MET: 2 blocks archived) — opened 2026-11-05 — session e02506b7-f54b-461b-ac76-d5c7b70758d1
+- `closed-lane-archive-20261105-1320` — CLOSED 2026-11-05 (GOAL MET: 1 block archived) — opened 2026-11-05 — session e7e95e9a-ec3d-45fe-86ef-2478544fa98d
+- `closed-lane-archive-20261105-1725` — CLOSED 2026-11-05 (GOAL MET: 1 block archived) — opened 2026-11-05 — session 0205937c-3727-40bc-b340-e97495e89eaf
+- `closed-lane-archive-20261105-2141` — CLOSED 2026-11-05 (GOAL MET: 1 block archived) — opened 2026-11-05 — session 10dadf79-53b0-4adb-ad30-03f3a07d8ad0
+- `closed-lane-archive-20261106-0147` — CLOSED 2026-11-06 (GOAL MET: 1 block archived) — opened 2026-11-06 — session 46f870eb-96a5-4df8-8312-bde2d0763263
+- `closed-lane-archive-20261106-1040` — CLOSED 2026-11-06 (GOAL MET: 1 block archived) — opened 2026-11-06 — session 5f92da50-c5b5-4bc3-a8f6-20197eb8d085
+- `closed-lane-archive-20261106-1840` — CLOSED 2026-11-06 (GOAL MET: 1 block archived) — opened 2026-11-06 — session 9aa4f12c-8cf6-4463-8aa8-09e62b5a4c27
+- `closed-lane-archive-20261106-2245` — CLOSED 2026-11-06 (GOAL MET: 1 block archived) — opened 2026-11-06 — session 3f031ca8-2dfc-401b-8563-f09846a3e74b
+- `closed-lane-archive-20261107-0250` — CLOSED 2026-11-07 (GOAL MET: 1 block archived) — opened 2026-11-07 — session 2dc4077e-c096-4d42-ad11-49c63e5980af
+- `closed-lane-archive-20261107-0700` — CLOSED 2026-11-07 (GOAL MET: 1 block archived) — opened 2026-11-07 — session acc7ac9c-5f0f-432c-89dc-61ad15e92a7c
+- `closed-lane-archive-20261107-1112` — CLOSED 2026-11-07 (GOAL MET: 1 block archived) — opened 2026-11-07 — session 8578f21b-7320-4325-bba6-9bc031984887
+- `closed-lane-archive-20261107-1406` — CLOSED 2026-11-07 (GOAL MET: 1 blocks archived) — opened 2026-11-07 — session 5271e327-8caa-46c6-919f-36784b66f165
+- `closed-lane-archive-20261107-1522` — CLOSED 2026-11-07 (GOAL MET: 1 block archived) — opened 2026-11-07 — session b48a94c8-8f26-41cc-91c1-832e5008a705
+- `closed-lane-archive-20261107-1818` — CLOSED 2026-11-07 (GOAL MET: 1 blocks archived) — opened 2026-11-07 — session 8e33ad2d-f216-48f4-95a0-fcaf8a10b203
+- `closed-lane-archive-20261107-1932` — CLOSED 2026-11-07 (GOAL MET: 1 block archived) — opened 2026-11-07 — session 8bbf546a-4f76-485c-8347-ea838666cd44
+- `closed-lane-archive-20261107-2241` — CLOSED 2026-11-07 (GOAL MET: 1 blocks archived) — opened 2026-11-07 — session 21885fca-02fd-4271-85e1-37c50bd24059
+- `closed-lane-archive-20261108-0040` — CLOSED 2026-11-08 (GOAL MET: 5 blocks archived) — opened 2026-11-08 — session a737c5e6-9439-434a-98a2-a6763b5e7357
+- `closed-lane-archive-20261108-0445` — CLOSED 2026-11-08 (GOAL MET: 2 blocks archived) — opened 2026-11-08 — session ddab5a53-4bc0-4f4b-94b6-88aaf35a8127
+- `closed-lane-archive-20261108-0855` — CLOSED 2026-11-08 (GOAL MET: 1 block archived) — opened 2026-11-08 — session 0be02206-1b92-41af-bb1e-62a677d1a857
+- `closed-lane-archive-20261108-1311` — CLOSED 2026-11-08 (GOAL MET: 1 block archived) — opened 2026-11-08 — session c7bfc622-f09d-4be5-af1b-5d3f79c510eb
+- `closed-lane-archive-20261108-1531` — CLOSED 2026-11-08 (GOAL MET: 2 blocks archived) — opened 2026-11-08 — session 65136ce9-82e6-4feb-a6fe-12051415d973
+- `closed-lane-archive-20261108-1640` — CLOSED 2026-11-08 (GOAL MET: 3 blocks archived) — opened 2026-11-08 — session 439d45fa-c87e-47fd-b05d-640af3819698
+- `closed-lane-archive-20261108-1840` — CLOSED 2026-11-08 (GOAL MET: 1 block archived) — opened 2026-11-08 — session a6a71879-48d8-49eb-a154-1b092f18a282
+- `closed-lane-archive-20261108-2040` — CLOSED 2026-11-08 (GOAL MET: 1 block archived) — opened 2026-11-08 — session 7f416731-a9ac-4983-bb8f-437c50b13de0
+- `closed-lane-archive-20261109-0758` — CLOSED 2026-11-09 (GOAL MET: 13 blocks archived) — opened 2026-11-09 — session 69ca0430-f422-40ad-8c8d-6cc58b509d6f
+- `closed-lane-archive-20261109-1218` — CLOSED 2026-11-09 (GOAL MET: 1 blocks archived) — opened 2026-11-09 — session 87365a6a-6674-4092-8c62-aa741d4c00b9
+- `closed-lane-archive-20261109-1350` — CLOSED 2026-11-09 (GOAL MET: 1 blocks archived) — opened 2026-11-09 — session e6b38892-f13e-48eb-b2a5-cae03c9d2880
+- `closed-lane-archive-20261109-1500` — CLOSED 2026-11-09 (GOAL MET: 3 blocks archived) — opened 2026-11-09 — session ea4bd446-eb91-4542-8f72-ce9c72813ed4
+- `closed-lane-archive-20261109-1640` — CLOSED 2026-11-09 (GOAL MET: 6 blocks archived) — opened 2026-11-09 — session 58599d10-e9ac-497b-a14f-8dc9b4bd6bb1
+- `closed-lane-archive-20261109-1840` — CLOSED 2026-11-09 (GOAL MET: 3 blocks archived) — opened 2026-11-09 — session ad7b1b3b-adea-4648-975a-efa6ffa82ce6
+- `closed-lane-archive-20261109-2040` — CLOSED 2026-11-09 (GOAL MET: 8 blocks archived) — opened 2026-11-09 — session 18d69976-44ee-429e-82c2-9c0b912735ad
+- `closed-lane-archive-20261109-2240` — CLOSED 2026-11-09 (GOAL MET: 2 blocks archived) — opened 2026-11-09 — session c7c938f5-937b-4890-9717-7937d0920936
+- `closed-lane-archive-20261110-0040` — CLOSED 2026-11-10 (GOAL MET: 1 block archived) — opened 2026-11-10 — session 8d38da00-f2b3-4fb3-8fea-2767f3803a81
+- `closed-lane-archive-20261110-0240` — CLOSED 2026-11-10 (GOAL MET: 4 blocks archived) — opened 2026-11-10 — session 6ec8b1b3-e9af-4c9f-85b6-793bf9ea76c2
+- `closed-lane-archive-20261110-0439` — CLOSED 2026-11-10 (GOAL MET: 1 block archived) — opened 2026-11-10 — session 72b05050-a861-4e8d-84a2-22fc8f7efbf1
+- `closed-lane-archive-20261110-0639` — CLOSED 2026-11-10 (GOAL MET: 2 blocks archived) — opened 2026-11-10 — session 9af80f4f-4d14-4fb4-a4c5-2777fb426680
+- `closed-lane-archive-20261110-0839` — CLOSED 2026-11-10 (GOAL MET: 1 block archived) — opened 2026-11-10 — session fbc4247e-70cc-47b1-964a-a7ed0651eb84
+- `closed-lane-archive-20261110-1039` — CLOSED 2026-11-10 (GOAL MET: 1 block archived) — opened 2026-11-10 — session d0b0831a-d9ca-456c-bf6c-a4f259ffc0ba
+- `closed-lane-archive-20261110-1239` — CLOSED 2026-11-10 (GOAL MET: 1 block archived) — opened 2026-11-10 — session 6808b166-1396-4baf-a4b6-f28b9e5d9474
+- `closed-lane-archive-20261110-1439` — CLOSED 2026-11-10 (GOAL MET: 1 block archived) — opened 2026-11-10 — session ef299df7-5a8b-4901-b3fa-c13f5efe9514
+- `closed-lane-archive-20261110-1638` — CLOSED 2026-11-10 (GOAL MET: 1 block archived) — opened 2026-11-10 — session a53692c1-521c-4616-bb89-c92e9d844fa0
+- `closed-lane-archive-20261110-1840` — CLOSED 2026-11-10 (GOAL MET: 3 blocks archived) — opened 2026-11-10 — session 89fb7a7c-1a2c-42ed-a45e-ffa803a1a8c8
+- `closed-lane-archive-20261110-2040` — CLOSED 2026-11-10 (GOAL MET: 1 block archived) — opened 2026-11-10 — session f493b037-3c6b-4736-abcf-c5fad772fc38
+- `closed-lane-archive-20261110-2240` — CLOSED 2026-11-10 (GOAL MET: 3 blocks archived) — opened 2026-11-10 — session 228e6697-a03e-4b30-a245-26613f897824
+- `closed-lane-archive-20261111-0039` — CLOSED 2026-11-11 (GOAL MET: 2 blocks archived) — opened 2026-11-11 — session 5d3833c0-a7f0-4732-87dd-e6050cfe8ef3
+- `closed-lane-archive-20261111-0920` — CLOSED 2026-11-11 (GOAL MET: 8 blocks archived) — opened 2026-11-11 — session e1590a02-8fc4-477a-bb69-9a075e55d321
+- `closed-lane-archive-20261111-1332` — CLOSED 2026-11-11 (GOAL MET: 1 block archived) — opened 2026-11-11 — session 8377f65c-ace3-4d3e-8282-54cf154aee70
+- `closed-lane-archive-20261111-1557` — CLOSED 2026-11-11 (GOAL MET: 1 block archived) — opened 2026-11-11 — session 74ba138f-8e0c-4ba4-b351-edd9799ccec1
+- `closed-lane-archive-20261111-1639` — CLOSED 2026-11-11 (GOAL MET: 2 blocks archived) — opened 2026-11-11 — session 78bd124e-27ae-4ff8-81c6-d225d6cd69f1
+- `closed-lane-archive-20261111-1840` — CLOSED 2026-11-11 (GOAL MET: 3 blocks archived) — opened 2026-11-11 — session 7e5bed26-0f4a-4a50-a34b-294ef794e5be
+- `closed-lane-archive-20261111-2040` — CLOSED 2026-11-11 (GOAL MET: 1 block archived) — opened 2026-11-11 — session 1fa345f1-31d9-4cfd-b411-2d631e69b46f
+- `closed-lane-archive-20261111-2240` — CLOSED 2026-11-11 (GOAL MET: 5 blocks archived) — opened 2026-11-11 — session 411f2d1b-9065-4d3c-a24c-7a12da6979c8
+- `closed-lane-archive-20261112-0040` — CLOSED 2026-11-12 (GOAL MET: 2 blocks archived) — opened 2026-11-12 — session 2d6174f2-41f6-4934-aec9-922b92fc9818
+- `closed-lane-archive-20261112-0850` — CLOSED 2026-11-12 (GOAL MET: 3 blocks archived) — opened 2026-11-12 — session 0450cd8e-9c6f-4f41-8b7a-aefe4e677886
+- `closed-lane-archive-20261112-1255` — CLOSED 2026-11-12 (GOAL MET: 5 blocks archived) — opened 2026-11-12 — session c90f40ab-ce3b-4239-9a96-b33a3962fa3d
+- `closed-lane-archive-20261112-1439` — CLOSED 2026-11-12 (GOAL MET: 4 blocks archived) — opened 2026-11-12 — session 462be4be-21d9-46dc-82e5-292010cff546
+- `closed-lane-archive-20261112-1715` — CLOSED 2026-11-12 (GOAL MET: 1 block archived) — opened 2026-11-12 — session 138f0a96-2f9d-40bb-84cd-e8487ec470bb
+- `closed-lane-archive-20261112-1859` — CLOSED 2026-11-12 (GOAL MET: 1 block archived) — opened 2026-11-12 — session 839ddac0-7b41-4691-843a-09a83a6fb75b
+- `closed-lane-archive-20261112-2039` — CLOSED 2026-11-12 (GOAL MET: 1 block archived) — opened 2026-11-12 — session 0234760b-308f-4a39-9834-b53c83c2afe9
+- `closed-lane-archive-20261112-2240` — CLOSED 2026-11-12 (GOAL MET: 1 block archived) — opened 2026-11-12 — session 2a493cc1-7eb8-41bb-97dc-4a09dc9f7662
+- `closed-lane-archive-20261113-0040` — CLOSED 2026-11-13 (GOAL MET: 1 block archived) — opened 2026-11-13 — session 202219a7-b735-4566-85f5-54b440276263
+- `closed-lane-archive-20261113-0240` — CLOSED 2026-11-13 (GOAL MET: 2 blocks archived) — opened 2026-11-13 — session 3614e560-22cb-4c27-8284-d1b36a481e8b
+- `closed-lane-archive-20261113-0440` — CLOSED 2026-11-13 (GOAL MET: 2 blocks archived) — opened 2026-11-13 — session 7892d138-f9c4-46ae-88f1-f80e105ede73
+- `closed-lane-archive-20261113-0640` — CLOSED 2026-11-13 (GOAL MET: 1 block archived) — opened 2026-11-13 — session 38196abb-579a-4240-ab44-f099e35ef716
+- `closed-lane-archive-20261113-0840` — CLOSED 2026-11-13 (GOAL MET: 1 block archived) — opened 2026-11-13 — session 754c7c5a-fa6d-41cc-8c2e-c9ea87309053
+- `closed-lane-archive-20261113-1040` — CLOSED 2026-11-13 (GOAL MET: 1 block archived) — opened 2026-11-13 — session bffcc5ab-631c-4977-b8b5-829506b085ad
+- `closed-lane-archive-20261113-1239` — CLOSED 2026-11-13 (GOAL MET: 1 block archived) — opened 2026-11-13 — session 55ea853b-e2bc-4587-909b-39828f95ffb8
+- `closed-lane-archive-20261113-1440` — CLOSED 2026-11-13 (GOAL MET: 2 blocks archived) — opened 2026-11-13 — session 411547c9-ea26-4f27-b313-2b2d937164ef
+- `closed-lane-archive-20261113-1640` — CLOSED 2026-11-13 (GOAL MET: 1 block archived) — opened 2026-11-13 — session a65fa8b2-2351-4268-9726-baaa238a4cdb
+- `closed-lane-archive-20261113-1839` — CLOSED 2026-11-13 (GOAL MET: 3 blocks archived) — opened 2026-11-13 — session 1cfde700-3832-493e-bfa1-5b37d4ad535a
+- `closed-lane-archive-20261113-2040` — CLOSED 2026-11-13 (GOAL MET: 6 blocks archived) — opened 2026-11-13 — session ae8d3d6e-ff96-46ee-b21e-1d066bea31ee
+- `closed-lane-archive-20261113-2240` — CLOSED 2026-11-13 (GOAL MET: 4 blocks archived) — opened 2026-11-13 — session c9871c88-821b-4ba3-94b6-5561af3f6f82
+- `closed-lane-archive-20261114-0040` — CLOSED 2026-11-14 (GOAL MET: 1 block archived) — opened 2026-11-14 — session fa01b905-1782-4229-b72a-fe60bdede361
+- `closed-lane-archive-20261114-0240` — CLOSED 2026-11-14 (GOAL MET: 4 blocks archived) — opened 2026-11-14 — session 3c0e43a3-a382-48ae-a8ba-58552183ee1b
+- `closed-lane-archive-20261114-0439` — CLOSED 2026-11-14 (GOAL MET: 3 blocks archived) — opened 2026-11-14 — session 4ffb158e-04c1-4d17-9daa-ade8af6977e3
+- `closed-lane-archive-20261114-0640` — CLOSED 2026-11-14 (GOAL MET: 1 block archived) — opened 2026-11-14 — session 03ed32dc-f326-48c3-89f0-0410a900ae8d
+- `closed-lane-archive-20261114-0839` — CLOSED 2026-11-14 (GOAL MET: 1 block archived) — opened 2026-11-14 — session de7cb1a8-de9b-4f4e-a72b-c0cec3bb8bf5
+- `closed-lane-archive-20261114-1040` — CLOSED 2026-11-14 (GOAL MET: 1 block archived) — opened 2026-11-14 — session c4ad7e58-af48-4ca2-85c8-8dd4f366584b
+- `closed-lane-archive-20261114-1240` — CLOSED 2026-11-14 (GOAL MET: 1 block archived) — opened 2026-11-14 — session 09301eaf-bdbf-411d-92f9-9d231866be42
+- `closed-lane-archive-20261114-1440` — CLOSED 2026-11-14 (GOAL MET: 2 blocks archived) — opened 2026-11-14 — session d31f2d0f-00c0-4266-b44a-180f8f52f31b
+- `closed-lane-archive-20261114-1640` — CLOSED 2026-11-14 (GOAL MET: 1 block archived) — opened 2026-11-14 — session b2d15f2c-a56d-4dd7-b491-4a77257d233d
+- `closed-lane-archive-20261114-1839` — CLOSED 2026-11-14 (GOAL MET: 1 block archived) — opened 2026-11-14 — session b6a54040-aca4-4791-b10a-d3ba2054ac29
+- `closed-lane-archive-20261114-2040` — CLOSED 2026-11-14 (GOAL MET: 2 blocks archived) — opened 2026-11-14 — session 11b3af8d-3f96-440a-a1e7-4c7e4299bfe2
+- `closed-lane-archive-20261114-2240` — CLOSED 2026-11-14 (GOAL MET: 1 block archived) — opened 2026-11-14 — session bae0317c-6f5d-45f1-b4b8-92c406fd6e8b
+- `closed-lane-archive-20261115-0039` — CLOSED 2026-11-15 (GOAL MET: 3 blocks archived) — opened 2026-11-15 — session b12a6db7-fa70-4e8e-bdf7-57571820b2e1
+- `closed-lane-archive-20261115-0239` — CLOSED 2026-11-15 (GOAL MET: 10 blocks archived) — opened 2026-11-15 — session cf77f272-3956-4bae-bf6f-2c8906a1c52e
+- `closed-lane-archive-20261115-0440` — CLOSED 2026-11-15 (GOAL MET: 4 blocks archived) — opened 2026-11-15 — session 073487bf-510f-40bf-a7cc-07b7039a61ea
+- `closed-lane-archive-20261115-0639` — CLOSED 2026-11-15 (GOAL MET: 1 block archived) — opened 2026-11-15 — session 3db11340-9b28-41cb-a6ce-99f366b44ecc
+- `closed-lane-archive-20261115-0840` — CLOSED 2026-11-15 (GOAL MET: 1 block archived) — opened 2026-11-15 — session c340d9e9-7fab-4dda-b749-629ce7a17822
+- `closed-lane-archive-20261115-1041` — CLOSED 2026-11-15 (GOAL MET: 1 block archived) — opened 2026-11-15 — session e01d3a71-d04f-44a1-9853-345b01791bb2
+- `closed-lane-archive-20261115-1439` — CLOSED 2026-11-15 (GOAL MET: 3 blocks archived) — opened 2026-11-15 — session c05705db-575c-4b19-a84b-b6a3438be66c
+- `closed-lane-archive-20261115-1640` — CLOSED 2026-11-15 (GOAL MET: 1 block archived) — opened 2026-11-15 — session 31781218-8e4c-417a-bd3a-2bb5e3383950
+- `closed-lane-archive-20261115-1850` — CLOSED 2026-11-15 (GOAL MET: 1 block archived) — opened 2026-11-15 — session 79585ed0-a8f1-403a-9ffe-6314d741c996
+- `closed-lane-archive-20261115-2045` — CLOSED 2026-11-15 (GOAL MET: 1 block archived) — opened 2026-11-15 — session d7be6a3b-e462-437f-8870-796f285cc9b3
+- `closed-lane-archive-20261115-2300` — CLOSED 2026-11-15 (GOAL MET: 1 block archived) — opened 2026-11-15 — session 7f79320f-36a1-43e4-bbe5-1f5ab96a089b
+- `closed-lane-archive-20261116-0040` — CLOSED 2026-11-16 (GOAL MET: 1 block archived) — opened 2026-11-16 — session 5e2408ef-0ee8-42b2-9f3f-728391707307
+- `closed-lane-archive-20261116-0240` — CLOSED 2026-11-16 (GOAL MET: 1 block archived) — opened 2026-11-16 — session 177cb42a-78ee-459c-a94a-5e9e7bd063da
+- `closed-lane-archive-20261116-0440` — CLOSED 2026-11-16 (GOAL MET: 18 blocks archived) — opened 2026-11-16 — session d8b75461-af46-460a-bbc9-5602287431fa
+- `closed-lane-archive-20261116-0639` — CLOSED 2026-11-16 (GOAL MET: 1 block archived) — opened 2026-11-16 — session 1c8edcd7-a178-4213-a57f-23a606923abe
+- `closed-lane-archive-20261116-0840` — CLOSED 2026-11-16 (GOAL MET: 1 block archived) — opened 2026-11-16 — session a60661ae-5c55-42b6-b94a-9aebec374382
+- `closed-lane-archive-20261116-1040` — CLOSED 2026-11-16 (GOAL MET: 1 block archived) — opened 2026-11-16 — session d9334b85-877c-40a4-b4d8-3a4ab232c91f
+- `closed-lane-archive-20261116-1240` — CLOSED 2026-11-16 (GOAL MET: 1 block archived) — opened 2026-11-16 — session cd1c7de1-cee6-4e0f-9b75-5b47a6e95740
+- `closed-lane-archive-20261116-1440` — CLOSED 2026-11-16 (GOAL MET: 2 blocks archived) — opened 2026-11-16 — session bbf28575-4057-44ea-bf39-e76eb68ef14c
+- `closed-lane-archive-20261116-1640` — CLOSED 2026-11-16 (GOAL MET: 1 block archived) — opened 2026-11-16 — session b5197378-9e7e-48f3-a5cc-d4fa03048d24
+- `closed-lane-archive-20261116-1840` — CLOSED 2026-11-16 (GOAL MET: 2 blocks archived) — opened 2026-11-16 — session 26b8d60d-e7f3-43e2-b291-2a1d14a9a8f5
+- `closed-lane-archive-20261116-2040` — CLOSED 2026-11-16 (GOAL MET: 1 block archived) — opened 2026-11-16 — session 45d8ff17-6e51-467f-8f9e-188751b071a5
+- `closed-lane-archive-20261116-2239` — CLOSED 2026-11-16 (GOAL MET: 1 block archived) — opened 2026-11-16 — session 0ab8ef5c-3950-4dae-80cd-1532b1cf1e06
+- `closed-lane-archive-20261117-0040` — CLOSED 2026-11-17 (GOAL MET: 9 blocks archived) — opened 2026-11-17 — session d8a2992b-e749-4f11-b4c1-9edf0c731884
+- `closed-lane-archive-20261117-0240` — CLOSED 2026-11-17 (GOAL MET: 1 block archived) — opened 2026-11-17 — session 78e0d55f-1b71-42e7-a0d1-807141bc07b7
+- `closed-lane-archive-20261117-0440` — CLOSED 2026-11-17 (GOAL MET: 3 blocks archived) — opened 2026-11-17 — session a6523373-609d-458f-bb6a-8868c5dcab46
+- `closed-lane-archive-20261117-0640` — CLOSED 2026-11-17 (GOAL MET: 1 block archived) — opened 2026-11-17 — session d4f23bff-8c38-4fc5-a588-a5b542ef4709
+- `closed-lane-archive-20261117-0840` — CLOSED 2026-11-17 (GOAL MET: 1 block archived) — opened 2026-11-17 — session 1e39c89a-c222-4c30-991b-3faecf127925
+- `closing-stamp-is-detection-time` — closing-stamp-is-detection-time — CLOSED-VERIFIED — **OUTPUT MEASURED 2026-08-15 22:06 CDT / 2026-08-16 03:06Z. 21/21 new-code stamps precede first pi → `lanes_closed.md`.
+- `club-maps-fleet-rollout` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `clv-departures-ceiling` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session d0d9f2f7-836b-4304-afcd-0f858eeff69b
+- `clv-openings-ceiling` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session 366eb355-d5e9-442a-8b77-e5d6b325dc5c
+- `college-basketball-settlement` — CLOSED 2026-11-03 (GOAL MET: 6 of 6 11-02 NCAAB paper bets graded = ESPN finals; scorecard grades ncaab 28,687 rows incl. halves + wncaab 1,668; first WNCAAB paper settlement owed under todo #755 (a)) — opened 2026-11-02 — session 911dbcee-3893-4ca0-993f-3d78598b80f0
+- `college-live-pull-60s` — CLOSED 2026-11-16 (GOAL NOT MET as written: our-look age NCAAB 97 -> 39 s and WNCAAB 60 -> 28 s but the in-play share priced <= 120 s did not rise phase-matched; KEPT LOADED, user "Keep both loaded"; todo #810) — opened 2026-11-15 — session b1d2088f-b4a3-474a-99c8-8fd14e19d2c2
+- `college-live-resim-midnight` — CLOSED 2026-11-12 12:20 AM CST (GOAL MET: USC @ CAL re-simmed past the roll, 7 ticks prior_resimmed=1, join games_in_snapshot=1; its lines priced 0, because the in-play odds lane stops at the roll, todo #792; deploys.md 2026-11-12 06:16Z) — opened 2026-11-10 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `college-neutral-site-live-join` — CLOSED 2026-11-27 9:36 AM CST (GOAL MET: P1-P4 MET on 11-24..11-26, 32 of 35 reversed games modelled, the 3 others lane-side; side mapping 652/652) — opened 2026-11-19 — session 86eb6e0f-55ca-4ba0-9d8b-e4ffe69ead77
+- `college-odds-feed-team-names` — CLOSED 2026-11-12 (GOAL MET: audit 3 names / 5 events -> 0 unresolved; CSUB rows 0 of 5 -> 3 of 3 keyed; both live re-sims anchored at tip; audit automatic in the watchdog) — opened 2026-11-12 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `college-pbp-blowout-bench` — CLOSED 2026-11-13 (GOAL MET: WNCAAB play-by-play archived nightly + season backfilled; college blowout-bench answer in the findings file; the WNCAAB re-read stays owed in todo #787) — opened 2026-11-11 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `college-quote-capture-midnight` — CLOSED 2026-11-29 (GOAL NOT MET, no reading since 2026-11-20; overlaps todo #874; owed item moved to todo #876) — opened 2026-11-12 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `college-segment-grade` — CLOSED 2026-11-14 (GOAL MET: registered `50d20adcd` before any outcome, graded once, all eight primary tests no_edge, #763 stays off; grader + EvidenceIndex fix on main `9ec4c43b9` / `faa292b81` / `40b580a92`) — opened 2026-11-13 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `combined-board-rows-unreadable-tripwire` — CLOSED 2026-09-15 — opened 2026-09-15 — session 3a65723e-e0d5-42da-bea1-0c61b0c94add — **GOAL MET: live on web `da268e07` (15:36:46Z); the field is served on every date, 0 `ROWS_UNREADABLE` lines; stored 113 vs rows 111 is the per-sport `by_sport` cap, not a defect.**
+- `combined-board-state-rows-lost` — CLOSED 2026-09-15 — opened 2026-09-14 — session 3a65723e-e0d5-42da-bea1-0c61b0c94add — **GOAL MET: Q1-Q3 answered with production readings. The reader fix is live on web `b6a0e346` (14:10:07Z): `by_date` 09-15 106 (was 0), 0 `VINTAGE_IGNORED`. One prediction was WRONG (`computed_at` moved to the refused heavy build's state stamp). User decision 2026-09-15: keep the `stale` label, it is true. Postmortem in `learnings.md`.**
+- `commit-guard-reads-wrong-index` — commit-guard-reads-wrong-index — CLOSED 2026-08-16 — the guard read the MAIN worktree's index while the commit used another one — session: `live-gamel → `lanes_closed.md`.
+- `compounding-bankroll` — CLOSED 2026-10-21 — opened 2026-10-19 — session 3927eb2e-ef81-481e-971f-452a0768e042
+- `convergence-phase7-crps` — ORPHANED, **UNOWNED** `[session abf487e4 ARCHIVED 2026-08-20T21:1xZ]` — — **FIVE FINDINGS: FOUR DEFECTS FIXED AND MEASURED, ONE NOT A DEFECT.** Ladder
+- `cron-deploy-locks` — CLOSED-VERIFIED 2026-09-08 — opened 2026-09-08 — session e371dfde — **the three cron services cannot be claimed, and the guard's refusal to say so rea
+- `daily-accuracy-suite` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #746) — opened 2026-09-20 — session 9b88f9a2-13b6-41e2-be4a-5018ffc5700b (ARCHIVED 2026-09-20 by user decision; lane released deliberately, not abandoned)
+- `daily-optimizer` — CLOSED — closed 2026-10-06 — opened 2026-10-05 — session 5942cf5f-48c9-485b-99a8-e6e04c75bd83
+- `decision-record-shadow` — CLOSED 2026-10-27 (GOAL MET) — opened 2026-10-23 — session e54f22d3-da88-48d6-ba18-66ba77e0f761
+- `deploy-guard-file-scripts` — CLOSED 2026-09-15 — opened 2026-09-15 — session 3a65723e-e0d5-42da-bea1-0c61b0c94add — **GOAL MET: `af7c895c` classifies a deploy made by a script FILE; in the PRIMARY tree a `py -3 <file>` deploy returns exit 2, while the graft builder's dry-run and a GET + `data =` assignment return exit 0.**
+- `deploy-guard-fleet` — CLOSED 2026-10-25 (GOAL MET: fleet ff / reload-web / role TERM / down need claim + CLEAR preflight; 016eef3d installed in the PRIMARY tree hooks-only (backups C:/tmp/primary-tree-backup-2026-10-25-deploy-guard{,-2}); live proof 6/6 on the primary hook; 104 tests; sweep 35/36,628 commands, all real deploys) — opened 2026-10-25 — session 4b29d941-3df8-4b0d-b2d0-f5ec0f49d3a3
+- `deploy-guard-fleet-gaps` — CLOSED 2026-10-25 (GOAL MET: f0cd7365 installed in the primary tree; live proof 11/11; sweep 291 real fleet deploys in 36,778 commands, 254 SHA-bound; 114 tests) — opened 2026-10-25 — session 4b29d941-3df8-4b0d-b2d0-f5ec0f49d3a3
+- `deploy-guard-python-post` — CLOSED 2026-09-15 — opened 2026-09-15 — session 3a65723e-e0d5-42da-bea1-0c61b0c94add — **GOAL MET: the guard blocks a Python/JS POST to the deploys endpoint, in the worktree (133 passed; unwired check fails exactly the 4 Python block tests) and in the PRIMARY tree, where the urllib shape that passed with exit 0 this morning now returns exit 2.**
+- `deploy-safety-drain-fleet-ttl` — CLOSED — opened 2026-10-01 — closed 2026-10-01 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `deploy-safety-fleet-logs` — CLOSED — opened 2026-10-01 — closed 2026-10-01 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `deploy-safety-live-note-d1-label` — CLOSED 2026-11-09 (GOAL MET: 145523971 on main; 151 tests pass; fleet run 17:17:39Z shows the label live) — opened 2026-11-09 — session 8e61bcf3-f1f0-484f-9d78-eea1e8eb0e27
+- `deploy-safety-live-note-sports` — CLOSED 2026-11-09 (GOAL MET: code on main 6817e2180, unit + fleet wiring verified, live-slate reading MET 17:05:01Z, todo #770 closed) — opened 2026-11-09 — session 8e61bcf3-f1f0-484f-9d78-eea1e8eb0e27
+- `deploy-safety-odds-worker-children` — CLOSED — opened 2026-10-01 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `deploy-safety-stale-odds-pointer` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `deploy-safety-worker-children` — CLOSED — opened 2026-10-01 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `dh-fix-web-deploy` — CLOSED — opened 2026-09-25, closed 2026-09-25 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `dh-ordinal-pairing` — CLOSED — opened 2026-09-25, closed 2026-09-25, closed 2026-09-25 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `e3-derived-surface` — CLOSED — opened 2026-10-26 — closed 2026-10-27 — session d266ae46-93f0-45d3-9528-b0f6b150c5a6
+- `e4-combo-correlation` — CLOSED — opened 2026-10-26 — closed 2026-10-26 — session b566f51c-27f6-456c-b2ac-99f33cb133d4
+- `e4-pregame-prints` — CLOSED 2026-11-24 (GOAL MET; the A5 read ran: NO_EDGE_SHOWN at the last pregame print, YES NO EDGE in soccer GL and NBA SP-nested, NO INSUFFICIENT, no extension owed) — opened 2026-10-30 — session 8e021fe8-8974-476f-a16c-bf20939134d8
+- `e4-stage2-combo-prices` — CLOSED 2026-10-30 (GOAL MET: registered reading NO_EDGE_SHOWN; not a kill, the print is in-play) — opened 2026-10-28 — session b566f51c-27f6-456c-b2ac-99f33cb133d4
+- `e5-venue-news-lag` — CLOSED — opened 2026-10-26 — closed 2026-10-26 — session ce4dfadf-df79-4dbe-8940-70f92ba3ffc1
+- `engine-experts` — CLOSED 2026-11-10 10:18 AM CT (GOAL MET: expert contract + sim / under_tilt / live_resim experts on main `adddd1f18`, user "Yes, push them"; fleet 11-09/11-10 exit 0, live join reproduced on 37,999 half-point lines, 0 mismatched) — opened 2026-11-10 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `evaluation-ledger-projected-mirror` — CLOSED 2026-09-10 — opened 2026-09-04 — session 5959f891 — **GOAL: MET: projected ledger produced on the worker (`over_ceiling=0`) and served by web (HTTP 200, 09-04..09-09); closed by `census-rescue-0910` on user decision**
+- `evening-utc-date-split` — CLOSED 2026-11-25 (GOAL MET; HOU @ SJ got its live model on its Central date, P-E2 partial) — opened 2026-11-23 — session 20548d56-8b05-4d8b-9a01-fcf1072e0ba6
+- `exchange-execution-unblock` — CLOSED 2026-09-10 — opened 2026-09-10 — session 7a239b89-c8fd-49b7-ba5a-e41bb9d4d9bc — **GOAL MET: live placement unfrozen; unbuildable positions refused before any write (`332e596d`); Kalshi NCAAF/NFL forward-date matching live on both workers, with the first NCAAF Kalshi orders placed and filled at 20:27:54Z.**
+- `execution-alerts` — CLOSED — opened 2026-10-19 — closed 2026-10-20 — session c1dad17d-0709-4479-8b90-e366e360fab2
+- `execution-ledger-cas` — CLOSED-STALE 2026-09-23 — opened 2026-09-10 — session 58b96f04-c47e-4c85-802c-0e2b850241d0 (archived 2026-09-11) — **GOAL: NOT MET. The second close window ran 2026-09-12T16:37Z and did NOT close the lane: the PAPER clause is MET a second time (+340 paper orders over 09-11/09-12/09-13, 0 new stuck paper rows, 31 collisions CAUGHT, 0 CAS failures), and the LIVE clause FAILED -- 4 live rows now sit at `submitted` (09-11 polymarket 1 of 4, 09-12 polymarket 3 of 8) where the first window read 0. No line blames the CAS; live-odds-worker was oomKilled 47 times in the window, which is this lane's own named upper bound.**
+- `execution-ledger-live-trim` — CLOSED 2026-09-17 — opened 2026-09-15 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8 — **DEPLOYED TO BOTH WORKERS AND CONFIRMED ON PRODUCTION (21 trims, 21 paper, 0 live dropped); GOAL NOT MET — the goal asks for a FULL DAY**
+- `exit-state-size` — CLOSED 2026-11-08 — opened 2026-11-06 — session 332cb014
+- `exit-watch-unseen-prune` — CLOSED 2026-11-27 12:25 AM CST (GOAL MET: on main 82bfc6bbd, loaded on live-odds-worker 17:40:07Z 11-26; first save 2,547,921 B; 0 refused saves through the 11-26 evening slate, largest 31.5% of the cap; loan returned to kalshi-exit-path) — opened 2026-11-26 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `fast-exit-state-size` — CLOSED 2026-11-14 (GOAL MET: the fast document pruned to the slow file's retention, 8,388,431 -> 1,269,195 B, 0 fast-key rejects over 30 min, a live sale placed; on main and the fleet `e0e6c667a`) — opened 2026-11-14 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `fill-quote-logging` — CLOSED 2026-11-29 (GOAL NOT MET: Kalshi submit quote on 39 of 57 live orders; the miss diagnosis moved to owner portfolio-monitor) — opened 2026-11-19 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `fitter-contract-price-units` — CLOSED — opened 2026-10-22 — session 2f9bdfe9 — **GOAL MET 2026-10-22**
+- `fleet-drain-e2e` — CLOSED — opened 2026-10-01 — closed 2026-10-01 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `fleet-drain-rerun` — CLOSED — opened 2026-10-01 — closed 2026-10-01 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `fleet-ff-odds-children` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `fleet-ff-safety-children` — CLOSED — opened 2026-10-01 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `fleet-local-env-source` — CLOSED 2026-11-17 7:40 PM CST (GOAL MET: on main 3b6f41c1f; doctor READY on Windows + WSL, up --bounded ok=True, 118 tests passed; NO DEPLOY) — opened 2026-11-17 — session 4d8c567e-1459-438d-84cd-1fcf9003822f
+- `fleet-redis-test-pollution` — CLOSED 2026-10-23 (GOAL MET) — opened 2026-10-22 — session ddc8dc5a-c813-49cd-91f3-7ea9ad901377
+- `fleet-refresh-worker-early-recycle` — CLOSED 2026-10-28 — opened 2026-10-24 — session 20868885-0b2e-4194-896d-46988a0df4eb
+- `fleet-restart-onto-main` — CLOSED — opened 2026-10-01 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `fleet-restart-onto-main-2` — CLOSED — opened 2026-10-01 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `fleet-restart-onto-main-3` — CLOSED — opened 2026-10-01 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `fleet-restart-onto-main-4` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `fleet-restart-onto-main-5` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `fleet-status-start-drift` — CLOSED 2026-11-12 — opened 2026-11-11 — session 87074b1f-3325-4c92-871d-b22851478134 — **GOAL MET: status reads a role's start from the supervisor's spawn stamp (workers) / gunicorn boot line (web); fleet read-only run names refresh-worker 1225c3418 where the deployed code says a4127d11 STALE; on main 373a2d911, todo #794 (closed)**
+- `fleet-token-read-guard` — CLOSED 2026-11-23 7:10 PM CST (GOAL MET: 1eaa09bac + 46e0deed8 on main and in the primary tree; the 7:04 PM reading on the new code read rc 0, 8 of 8) — opened 2026-11-23 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `fleet-watchdog-auto-recovery` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #748) — opened 2026-10-04 — session 43e4d5fe-e05e-41bc-aae6-6d6986460b22
+- `football-end-of-half-fix` — CLOSED 2026-11-16 (GOAL MET at the user-override candidate; code landed `5ddfdd86e`, all switches OFF, nothing loaded) — opened 2026-11-15 — session 69e3a2e5-cd12-4466-8b53-61cefde5fd8b
+- `football-end-of-half-scoring` — CLOSED 2026-11-15 (GOAL MET: Q3 surplus = the halftime carry-over; Q2 deficit = mostly the end-of-half clock (7.28 vs 10.63 snaps), a little the score gates (+0.22); findings + todo #808 handed to football-scenario-calibration) — opened 2026-11-15 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `football-layer2-live-parity` — ORPHANED 2026-09-17 — opened 2026-09-10 — session 2edf8b82-9f8a-4d32-bf26-ca43ecd1ea5a (archived 2026-09-11, so UNOWNED) — **ORPHANED, UNOWNED [ownership sweep 2026-09-17 ~17:10Z, session a1e40980, user decision: owning session 2edf8b82 archived 2026-09-11, transcript idle 143.0 h; no uncommitted ...** — body in `lanes_history.md`.
+- `forward-input-preservation` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-14 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `fotmob-season-scoped-league-ids` — CLOSED 2026-09-15 — opened 2026-09-15 — session da346015-cd58-450a-a9e0-bba6bdb00403 — **GOAL: MET: FotMob league matching is season-proof (primaryId + country), deployed to live-odds-worker `c725cc29`, verified on a LIVE Eredivisie match 18:18:47Z**
+- `fotmob-team-name-aliases` — CLOSED 2026-09-18 — opened 2026-09-15 — session da346015-cd58-450a-a9e0-bba6bdb00403 (ARCHIVED 2026-09-15, so UNOWNED)
+- `freeze-nba-pregame-sims` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-21 — session d07b749c-5be2-42dc-9c0f-970539fed236
+- `future-dated-live-orders-scope` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-20 — session 0ffeb586-0b80-4156-9b2b-edbed12088cc
+- `game-chips-request-path-espn` — CLOSED 2026-11-29 (GOAL MET: 0 request-path NCAAF / WNBA ESPN fetches per CST day; every NCAAF final served) — opened 2026-11-27 — session 313ab61c-88f9-4865-a552-d1fa053bf3cb
+- `game-shape-capture` — game-shape-capture — UPDATE 2026-08-16 ~23:0xZ (checkpoint) — **PRIMITIVE COMMITTED `af3017e6`; EMIT STILL BLOCKED; HANDOFF SENT** → `lanes_closed.md`.
+- `gameday-pull-role-env` — CLOSED — opened 2026-10-21 — session 2d413211
+- `gameline-observer-retains-point-forecast` — CLOSED — opened 2026-09-24 — session 25e0f859-2737-46ab-ad06-86879c7fd5f8
+- `gameline-spread-total-scoring` — CLOSED 2026-09-29 (GOAL MET) — opened 2026-09-28 — session 3b474634-19d1-487d-bc28-3b3cc0bd2b1d
+- `gameline-trend-paired-pool` — CLOSED 2026-09-12 — session 50d991d1
+- `games-rail-full-detail` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #753) — opened 2026-10-09 — session d4409ac4-6318-47ee-87d5-fa88304fd907
+- `gate-smooth-family` — CLOSED 2026-11-29 (built 058931934 (opt-in); the run never happened (its waiter was killed by a restart and not re-armed); owed item moved to todo #876; tod...) — opened 2026-11-14 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `harvest-export-latency` — CLOSED 2026-10-06 (GOAL MET: exports queue behind cold game-chips builds holding all 8 web slots; owned by web-restart-healthz) — opened 2026-10-06 — session 5da10f7c-2faf-4ee1-9c98-33ffbab3771b
+- `heavy-build-child-process` — CLOSED 2026-09-17 — opened 2026-09-14 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8
+- `heavy-build-memory-refusal` — CLOSED 2026-09-17 — opened 2026-09-13 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8
+- `hygiene-guards-1020` — CLOSED 2026-10-21 — opened 2026-10-20 — closed 2026-10-21 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `in-game-trading` — CLOSED 2026-11-29 (GOAL MET: findings + staged plan; each stage is a user decision, not open lane work) — opened 2026-10-20 — session 15ceeb14-5d5b-47c4-9b84-e483511d5716
+- `inplay-cadence-block-trim` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `inplay-decision-record-deploy` — CLOSED 2026-11-01 (first in-play record joins its ledger row by key; 0 write failures) — opened 2026-11-01 — session 332cb014
+- `inplay-min-ask` — CLOSED 2026-11-10 — opened 2026-11-09 — session 332cb014-904e-4069-b418-9283732e1e99
+- `inplay-recorder-discovery` — CLOSED 2026-11-18 7:46 AM CST (GOAL MET: on main `e9eb52568` + `8a5459b57` + `a2af81258` with the user's yes; dry A/B on 4,663 markets: 0 gaps > 120 s vs 40-42% of markets never quoted; loan returned; the live 11-21 Saturday reading is owed) — opened 2026-11-17 — session e6287e48-2784-4660-9dab-277e0ad478cd
+- `inplay-recorder-weeknight-stalls` — CLOSED 2026-11-29 (the 2026-11-18 close-out probe was FALSIFIED and the owner was archived; owed item moved to todo #876) — opened 2026-11-18 — session 7d49bbd3-03d7-4cb4-828c-52f841ff3b41
+- `intelligence-idle-poll` — CLOSED 2026-09-18 (GOAL MET: an untouched post-deploy /intelligence tab stopped POSTing at minute 14; resume unit-tested only) — opened 2026-09-18 — session f26bba3b-72ee-4f8c-9721-3f8c7e4678f1
+- `kalshi-aged-out-grade` — CLOSED 2026-11-11 (GOAL MET: 970ec063 graded WON +$0.5528, 0 single-read failures after the load, aged out once; deploys.md 2026-11-11 20:25:12Z) — opened 2026-11-11 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `kalshi-both-leg-grading` — CLOSED 2026-10-27 — opened 2026-10-27 — session a7978a13-a882-425f-bedf-41b4299704ff
+- `kalshi-combo-capture` — CLOSED 2026-10-30 (GOAL MET: capture live on the fleet; first full forward day 10-29 read MET) — opened 2026-10-27 — session a48b0f49-3a6b-4105-b194-5804a934487c (picked up 2026-10-27 as a side session of local_668211d5; opened by e32fef1a for pickup)
+- `kalshi-exit-path` — CLOSED 2026-11-29 (GOAL MET; the L1 follow-on is lane hold-value-exits) — opened 2026-10-19 — session b4e23404-e8a9-47ef-a692-2e33892ec354
+- `kalshi-fanin-college-naming` — CLOSED (GOAL MET) — opened 2026-11-07 — closed 2026-11-07 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `kalshi-fanin-reversed-orientation` — CLOSED 2026-11-07 (GOAL MET: 79c8aac12 loaded on the fleet refresh-worker 23:41:12Z; the worker's first ncaab build logs the new code's counts) — opened 2026-11-07 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `kalshi-five-char-codes` — CLOSED 2026-11-10 (GOAL MET: Texas St @ UTRGV named live by fan-in and board join; pre-fix no_match) — opened 2026-11-09 — session 750e160f-f027-491e-9dc9-57257d2c6bec (handed off 2026-11-09 from e32fef1a)
+- `kalshi-grader-market-exits` — CLOSED 2026-11-13 (GOAL MET: a both-sides row our own exits explain grades; loaded since the 11-12 up, 0 refusals since, alarm 0) — opened 2026-11-11 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `kalshi-join-sport-scope` — CLOSED 2026-11-29 (GOAL MET at +24 h: 0 of 12,320 Kalshi rows on another sport; +7 d reading moved to owner portfolio-monitor) — opened 2026-11-21 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `kalshi-line-aware-rungs` — ORPHANED, **UNOWNED** [ownership sweep 2026-08-31: owning session gone, no live session on this machine] — — **CLAIMS RELEASED 2026-08-26 03:3xZ, sess
+- `kalshi-maker-entry-paper` — CLOSED — opened 2026-10-19 — closed 2026-10-19 — session 2636b326-71e6-4908-8692-de0d92b6f94d
+- `kalshi-maker-pilot` — CLOSED (GOAL MET) — opened 2026-10-24 — closed 2026-10-26 — session 78880f41-ba0e-410c-aaac-d6cbeb02b884
+- `kalshi-maker-shadow-paper` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-10-20 — session f3969374-6b8f-4e01-8665-f18c43b26bee
+- `kalshi-nfl-quote-gap` — CLOSED 2026-09-14 — opened 2026-09-13 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8
+- `kalshi-no-grade-check` — CLOSED 2026-11-23 (GOAL MET: Kalshi in-game NO moneylines graded, 5 of 5 post-load agree, NOP@OKC acknowledged; rework 732902ebb rides the next fleet ff) — opened 2026-11-21 — session 72459f24-3a5c-4b88-901e-1d9960ef091f (handed over 2026-11-21 from 86352bc9-921d-487c-bd24-c943dc6b8b98 on the user's 'hand the lane to a separate session')
+- `kalshi-plan-placeable` — CLOSED 2026-09-11 — opened 2026-09-11 — session 82c5bc07-6f67-47d7-9564-3a14f9d916ad — **GOAL: MET. Live places a contracted-only plan: `LIVE_PLAN_WRITTEN venue=kalshi placeable_committed=5/5 paper2_placeable_missing=0` (15:35:54Z) and 15:50:40Z `EXECUTED venue=kalshi plan_source=live positions=5 placed=3 filled=0 failed=1 duplicates=0 skipped=1 refused={'insufficient_venue_balance': 1}`.**
+- `kalshi-precap-board-lines` — CLOSED 2026-09-11 — opened 2026-09-11 — session 49bfef11-a4a3-4fe4-8df4-76ec94e45893 — **GOAL: MET. NCAAF 09-12 Kalshi rows 1/13 -> 20/20 contracted; live placed 6 NCAAF Saturday orders**
+- `kalshi-series-competition-identity` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-20 — session cb7650d2-2f6f-4012-a842-f55a6ed7bb2b
+- `kalshi-spread-join-sign` — **ORPHANED (reopened 2026-08-26)** — — session syndicate-43 (ENDED) — UNOWNED — six things verified; WNBA settlement is BUILT, LANDED and NOT DEPLOYED
+- `kalshi-state-cap` — CLOSED (GOAL MET) — opened 2026-11-04 — closed 2026-11-04 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `kalshi-submit-quote-source` — CLOSED 2026-11-29 (GOAL MET: fix on main 6f7066bfc, tests green; after-load reading moved to owner portfolio-monitor) — opened 2026-11-29 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `kalshi-unnamed-role-key` — CLOSED (GOAL MET) — opened 2026-11-06 — closed 2026-11-07 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `ladder-refusal-control-arm` — CLOSED 2026-11-29 (GOAL MET 2026-10-29 (deploys.md 2026-10-29 18:04Z)) — opened 2026-10-22 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `land-any-lane-in-worktree` — CLOSED 2026-09-28 — opened 2026-09-28 — session acb76ba7-70eb-4b26-b7b8-3cb425e6a6a0
+- `lane-archive-debt` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `lane-archive-tool-checks` — CLOSED 2026-09-18 — opened 2026-09-18 — session 4991d2ec-b2c2-4040-9042-d98867b768ab — **GOAL MET: both tools WAIT `fotmob-team-name-aliases` (last modified by a non-header session)**
+- `lane-archive-tools-mirror` — CLOSED 2026-09-23 (GOAL MET) — opened 2026-09-23 — session 17fb7689
+- `lane-claim-truncation-visible` — CLOSED — opened 2026-09-24, closed 2026-09-28 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `lane-claims-checker-speed` — CLOSED 2026-11-17 10:35 AM CST (GOAL MET: 2.2x serial, 2.0x alongside the other session-start checks, stdout + rc byte-identical; on main `3eacafa2a`) — opened 2026-11-17 — session f60eabcb
+- `lane-claims-parse-memo` — CLOSED 2026-11-17 10:00 AM CST (GOAL MET: 3.0-4.3x serial, 2.45x alongside the other session-start checks, all three tools byte-identical; on main `39d144d7c`) — opened 2026-11-17 — session f60eabcb
+- `lane-guard-desktop-worktree-exempt` — CLOSED 2026-11-14 2:53 PM CST (GOAL MET: fix `25ea482e4` on main and live in the primary tree; the primary's lane-guard BLOCKS a claimed desktop-worktree edit, rc 2, and still exempts the ledger and harness, rc 0) — opened 2026-11-14 — session c0ae6a5e-677b-4143-ae71-d33224a1a831
+- `lane-guard-main-claims` — CLOSED 2026-09-17 — opened 2026-09-17 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — **GOAL: MET**
+- `lane-invariants-speed-2` — CLOSED 2026-11-17 11:20 AM CST (GOAL MET: 1.8x serial, 1.5x alongside the other session-start checks, stdout + rc byte-identical; on main `c90cf454e`) — opened 2026-11-17 — session f60eabcb
+- `lane-narrative-trimmer` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `lane-open-marker-primary-tree` — CLOSED 2026-09-28 — opened 2026-09-28 — session acb76ba7-70eb-4b26-b7b8-3cb425e6a6a0
+- `lane-orphan-sweep-1009` — CLOSED 2026-10-09 — opened 2026-10-09 — session d51fbb0e-8d50-4170-b49d-f017185ea838
+- `lanes-budget-attribution` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `lanes-md-archive-sweep-1004` — CLOSED — closed 2026-10-04 — opened 2026-10-04 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `lanes-md-cap-raise` — CLOSED — closed 2026-10-05 — opened 2026-10-05 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `layer1-board-coverage` — layer1-board-coverage — UPDATE 2026-08-16 17:5xZ — **DEPLOYED AND FALSIFICATION TEST PASSED. Supersedes this lane's "UNDEPLOYED" line above.** → `lanes_closed.md`.
+- `layer1-board-coverage` — layer1-board-coverage — **CLOSE REFUSED 2026-08-16 18:0xZ.** Verification is not met, and a NEW production defect was found in this lane's own scope w → `lanes_closed.md`.
+- `layer1-board-coverage` — layer1-board-coverage — SCOPE ADDED 2026-08-16 20:0xZ — the HR threshold ladder → `lanes_closed.md`.
+- `layer1-model-edge-join` — ORPHANED — — opened 2026-08-30 — session 1c88bcca-be25-4164-a288-3a27d7e9dd57 — **UNOWNED, session 1c88bcca archived 2026-08-31.** Scorer released to
+- `layer2-accuracy-audit` — ORPHANED, UNOWNED, SESSION ARCHIVED 2026-08-31 ~23:5xZ — — **CLAIMS: NONE HELD, all four services free.** Handoff armed: scheduled task `check-mlb-pre
+- `layer2-adverse-movement-sanity` — CLOSED-ABANDONED 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-21 — session 9e340058-bff6-4723-bb50-46c4aa37b9de
+- `layer2-cap-raise` — ORPHANED, **UNOWNED** `[session 5611932c ARCHIVED 2026-09-01 ~01:4xZ]` — — opened 2026-08-31 — **GOAL MET; ALL THREE INCIDENT DEFECTS CLOSED + VERIFIE
+- `layer2-chip-join-test-data` — CLOSED 2026-09-14 — opened 2026-09-14 — session b6833544-6399-4d9c-88b9-7f6a36beb2a3
+- `layer2-hidden-row-split` — CLOSED 2026-10-04 — opened 2026-10-04 — session b9bb5f37-63b9-43e2-b07d-5ca0255fa39f
+- `layer2-interval-selector` — CLOSED 2026-10-25 (GOAL MET: per-interval Period tabs live on the fleet web b2cdb6ed, served counts sum to Game intervals) — opened 2026-10-24 — session 4b29d941-3df8-4b0d-b2d0-f5ec0f49d3a3
+- `layer2-line-movement-scoring` — CLOSED 2026-09-20 — opened 2026-09-20 — session 105fd5dd-14d4-4ec6-904e-057f574d8ad8
+- `layer2-live-rail` — CLOSED 2026-12-01 (GOAL MET: live coverage map and ranked gaps on main `c13afe87c`; D1 and D4 graded NO CHANGE; D2 = #873 loaded 16:32:46Z 11-30 and its functional reading MET, todo closed; D3 = #874 carried by lane window-1208-batch as item O; nothing owed here; betting change no) — opened 2026-11-29 — session f5ac7c0d-645f-40a8-9e7f-28ddab972c61
+- `layer2-live-rail-edges` — CLOSED 2026-11-11 6:58 PM CST (GOAL MET: live rail lines for full game + intervals loaded on web; evening flag reading 14 of 14 flags valid, 0 false) — opened 2026-11-10 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `layer2-live-scorecard-gate` — CLOSED 2026-09-13 — opened 2026-09-12 — session dafdacab-025f-41bf-9381-dfa4860e54a4 — **GOAL MET: the scorecard grades Layer 2 openings on settled results AND on whether the price was still on the board 10 min later, both from worker-recorded data (the departure log agreed with a same-slate NFL capture on 209 of 209 sightings, 57 live, 2026-09-13 21:45Z). The in-play observation gate (served live rows observed over 400s: 1,637 of 3,716 -> 0 of 14,103) and the `in_play_market_fair` refusal (41) are live.**
+- `layer2-live-segment-actuals` — CLOSED 2026-10-26 (GOAL MET) — opened 2026-10-13 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `layer2-lookahead-live-dedupe` — CLOSED 2026-11-11 (GOAL MET: both goals MET and held across the midnight roll) — opened 2026-11-10 — session 345d60ab-9db5-4a93-9d01-d57374578f65
+- `layer2-next-day-horizon` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-19 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `layer2-out-gate-reach` — CLOSED 2026-10-07 — opened 2026-10-07 — session 936c0a27-a98a-411b-8397-f769b7f2baf7
+- `layer2-prior-date-live-carryover` — CLOSED 2026-09-20 — GOAL MET: on the night of 2026-09-19, 8 games were live across the 05:00Z roll (MLB MIN@LAA last play 05:15:24Z; NCAAF UAB@UL 06:42:43Z, the last of 7); the carryover made 12 builds 05:05:31–06:46:32Z and stopped on `reason=nothing_live_at_last_build` at 06:52:51Z, 10.1 min after that final play and 4.1 h before the 6 h cap; the served 09-19 shortlist reads `written_at` 09:04:12Z with 0 `game_state=live` and 0 `rows_live_state_stale` — opened 2026-09-13 — session 887508de-2233-46fd-ae82-2ad385de111c (ARCHIVED 2026-09-13 at the user's request; the readings belonged to scheduled tasks `layer2-carryover-roll-reading-0914`, `layer2-carryover-crossing-reading-0915`, `-0919` and `-0920`, and `-0920` recorded R3).
+- `layer2-sim-disagrees` — **CLOSED-VERIFIED 2026-09-08** — opened 2026-09-03 — session 3492626c-1ec4-4366-9dbe-f194ae319c84 — **ANSWERED, FIXED, LANDED, AND SHIPPED: the fix is
+- `layer2-stale-quote-sample` — CLOSED 2026-10-05 — opened 2026-10-04 — session b9bb5f37-63b9-43e2-b07d-5ca0255fa39f
+- `layer2-suggested-grade-1102` — CLOSED 2026-11-02 (GOAL MET) — opened 2026-11-02 — session 2486a60b-8b57-4282-a59f-c39e719113d2
+- `layer2-suggested-grader` — CLOSED 2026-11-18 (GOAL: MET; recorder #sg live 04:46:47Z 11-19, daily task SyndicateSuggestedSet registered) — opened 2026-11-18 — session ab77b427-6b1c-4647-b576-7308915d860f
+- `layer2-suggested-opps` — CLOSED 2026-10-26 (GOAL MET) — opened 2026-10-13 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `layer2-today-next-day-starvation` — CLOSED-ABANDONED 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-17 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8
+- `layer2-unmeasured-per-line` — CLOSED 2026-10-05 — opened 2026-10-05 — session f028352c-8cd6-4236-9dae-f51b4216c08c
+- `lead-deferral-and-lane-census` — **CLOSED 2026-09-08 — falsification test RAN: rate passes (0.50 firings/session, 73% silent), precision does NOT (6 of 11 firings were in-goal). Kept,
+- `learnings-instrument-family-consolidation` — **CLOSED 2026-09-08 — THE FOLD WAS REJECTED ON THE EVIDENCE; A MAP SHIPPED INSTEAD** — opened 2026-09-08 — session e51345f0-a9cd-4de1-939e-deaa6ea9918
+- `ledger-mangled-path-guard` — CLOSED 2026-11-13 (GOAL MET: guard on main `f636b7128` and loaded in the primary checkout 12:08:59 PM CST; a damaged commit refused live) — opened 2026-11-13 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `ledger-repair-invariants` — **ORPHANED 2026-09-08** — opened 2026-09-05 — session 3492626c-1ec4-4366-9dbe-f194ae319c84 To resume: **NO FILES CLAIMED** (`.syndicate/` and `.claude
+- `ledger-tab-escape-fix` — CLOSED 2026-09-18 — opened 2026-09-18 — session 4991d2ec-b2c2-4040-9042-d98867b768ab — **GOAL MET: 3 lines repaired, 0 tab or BEL bytes left in lanes.md / lanes_closed.md**
+- `ledger-trim-1004` — CLOSED — closed 2026-10-04 — opened 2026-10-04 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `live-bet-timing-by-game-shape` — CLOSED 2026-11-17 (GOAL MET: findings_2026-11-17_live_bet_timing.md; candidates C1-C6, nothing changed) — opened 2026-11-17 — session b1d2088f-b4a3-474a-99c8-8fd14e19d2c2
+- `live-bet-timing-forward` — CLOSED 2026-12-02 (GOAL MET: #830 forward verdict registered 16:25Z, C3 and C4r HOLD, C2 FAILS; owed items moved to owner portfolio-monitor) — opened 2026-11-17 — session b1d2088f-b4a3-474a-99c8-8fd14e19d2c2
+- `live-cell-scorecard` — CLOSED 2026-11-29 (GOAL NOT MET verdict 2026-10-31; owed item moved to todo #876) — opened 2026-10-24 — session d57baa09-9d62-4c73-8217-209222a4ed62
+- `live-clv-contract-units` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-21 — session 3bd0b2d4
+- `live-display-other-sports` — CLOSED 2026-11-11 (GOAL MET: display-only Live proj. verified live in all five sports -- NCAAF 43 -> 44 of 81, NCAAB 50 -> 244 of 260, WNCAAB 6 -> 19 of 22, NFL +1, NHL +1; 0 display rows priced) — opened 2026-11-09 — session cb29eaf2-7ec1-471b-ab8f-7215a7cb51f5
+- `live-edge-basis` — live-edge-basis — CLOSED-VERIFIED 2026-08-17 — **SHIPPED AND MEASURED. `edge_basis` observed on served rows (refresh-worker `b20072cd`, build 17:44:30 → `lanes_closed.md`.
+- `live-ev-floor-off` — CLOSED 2026-11-27 10:30 AM CST (GOAL MET: floor OFF from the 11-24 08:30:37Z load; 0 floor lines, env ABSENT, 0 of 44 post-load live orders in the floor log; P-F3's 0-2 a day was a wrong prediction, the Suggested path places ~9 a day) — opened 2026-11-23 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `live-event-concentration` — CLOSED 2026-10-29 — opened 2026-10-20 — session 8ac736cb-2ce0-4e2f-a6c6-66efbd351c25
+- `live-evidence-log` — CLOSED 2026-11-11 (GOAL MET: NCAAF in-game probe 2/2 matched, 0 mismatched / 0 unread; deploys.md 2026-11-11 00:16Z) — opened 2026-11-09 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `live-gameline-accuracy-cut-repoint` — CLOSED 2026-09-12 — session 50d991d1
+- `live-gameline-game-identity` — CLOSED-ABANDONED 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-22 — session 3692ff18-8c0a-4e3c-9144-62db455acf14
+- `live-gameline-lane-age-gate` — CLOSED (GOAL MET) — opened 2026-11-07 — closed 2026-11-08 — session d6f97e17-e7b4-43a8-9ac8-e2460c2f2cce
+- `live-gameline-ledger-0820-shrink` — CLOSED — opened 2026-09-24 — closed 2026-09-24 — session 25e0f859-2737-46ab-ad06-86879c7fd5f8
+- `live-gameline-post-ceiling-grade` — CLOSED 2026-11-29 (GOAL MET: post-ceiling grade on main -- claimed = realised only in NCAAF totals, whose beat is a tie at the consensus line; Brier ties or beats the market except NBA totals' 11-17..11-24 week, NCAAB h2h and WNCAAB spreads; read-only, nothing loaded, betting change no) — opened 2026-11-29 — session 7598163d-3c68-43bb-9f63-dbe8bf526d1d
+- `live-gameline-quote-ceiling-120` — CLOSED 2026-11-11 9:35 PM CST (GOAL MET: loaded 18:11:24Z; NBA 2,689 priced rows, NCAAB 2,016, WNCAAB 82, 0 over 120 s; deploys.md 2026-11-12 03:30Z) — opened 2026-11-11 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `live-gameline-rescore-0830-0831` — CLOSED — opened 2026-09-24 — closed 2026-09-24 — session 25e0f859-2737-46ab-ad06-86879c7fd5f8
+- `live-gameline-rescore-prefix-window` — CLOSED — opened 2026-09-24 — closed 2026-09-24 — session 25e0f859-2737-46ab-ad06-86879c7fd5f8
+- `live-margin-prob-scale` — CLOSED 2026-11-14 (GOAL MET: loaded 20:18:40Z 11-13; NBA / NCAAB read 11-13 night, NCAAF read 11-14 day games, all v7 at their k, priced share +0.6% / -0.8% / -2.7%, h2h untouched) — opened 2026-11-13 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `live-market-fair-cells` — CLOSED 2026-12-02 (FOLDED into owner lane layer2-rail-monitor, area cap 4; the cells stay live on paper and the PROMOTE read moves with it) — opened 2026-10-14 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `live-mech-outcome-gate` — CLOSED 2026-11-11 (GOAL MET: on main `89e8dcee5`, verified by tests, a real run and a read-only fleet read) — opened 2026-11-11 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `live-min-stake-five` — CLOSED 2026-10-29 — opened 2026-10-21 — session 332cb014 (live-trading coordinator, handover from 34fdabd0)
+- `live-moneyline-gap-diagnosis` — CLOSED 2026-11-13 (GOAL MET: NBA's gap is uninformative disagreement early in games; findings committed) — opened 2026-11-13 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `live-odds-latest-tick-stale` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `live-odds-loop-attempt-spacing` — CLOSED 2026-11-19 (GOAL MET: the Polymarket US slate sweep run on the main loop is 25.9% of live loop time and the larger part of 117 of 125 long iterations; read-only, nothing built) — opened 2026-11-19 — session bb342d07-377f-4970-b4d6-da56ed921547
+- `live-odds-memory-spikes` — CLOSED 2026-10-31 (fleet reading verified: soccer run peak 1,710 -> 896 MB) — opened 2026-10-31 — session 28697bd7-c2b8-416a-b80c-66f00938c780
+- `live-odds-worker-nfl-week-alignment` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `live-odds-worker-oom` — CLOSED 2026-09-15 — opened 2026-09-12 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8 — **GOAL: MET**
+- `live-odds-worker-oom-loop` — CLOSED-ABANDONED 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-12 — session 791399da-baf0-48a5-a708-e99f4ae7fd00 — **DEPLOYED `e332b531` (live 2026-09-13T00:14:31Z). GOAL: NOT MET — live-slate census 23:23Z ENDED BY DEPLOY: 0 failures 00:14:31Z-22:31:19Z (designed recycles only), but `637278e3` cut the 09-13 slate at 5 h 31 m of live play; the >= 6 h reading is re-owed on `54f3d662`**
+- `live-order-ev-pct-gap` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session c75c910c-314d-46df-a05d-54ebf00d1e00
+- `live-price-on-pull` — CLOSED 2026-11-13 (mechanism MET: overlay seen age at pricing 136 -> 78 s, NCAAB overlay gap 148 -> 84 s, college only; the refusal-share prediction FALSIFIED 60% -> 58%; #790 moved to lane book-grid-overlay-starvation) — opened 2026-11-11 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `live-props-evidence` — CLOSED 2026-11-12 (GOAL MET: NBA liveProps kept losslessly per game per changed tick; probe 0 mismatches over 274 strict pairs; 25.8 MB a 10-game night) — opened 2026-11-10 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `live-rail-fast-poll` — CLOSED 2026-11-14 (GOAL MET: loaded 23:12Z; the page polls /api/board/live-rail every ~15 s at ~20 KB and the rail shows the newest grid build within ~15 s; 0 console errors) — opened 2026-11-14 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `live-resim-endgame-staleness` — CLOSED 2026-11-18 1:02 PM CST GOAL MET (#836 traced and re-measured; the end-game refusal is on main in shadow: 3a04f43b0 / 18d036bef / 52e68382a; nothing loaded; follow-ups on todo #836) — opened 2026-11-18 — session e2f5878d-b673-4035-81c4-f227cff8263b
+- `live-resim-join-unscaled` — CLOSED 2026-11-13 (GOAL MET: on main `2f4dea263`; fleet replay re-tempered at k 2.16 0 mismatched vs 5,506 / 4,779 on the old reading; untouched 0, checklist ok) — opened 2026-11-13 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `live-segment-expert` — CLOSED 2026-11-13 (GOAL MET: on main `0f14bdcc1` + `20ee29925`; fleet NCAAB 11-11 / 11-12 41,762 / 21,902 opined, SEG_JOIN 0 / 0, SEG_PRIOR 0, frame 0.24 / 0.21 pp vs flipped 4.9 / 4.2 pp, checklist ok) — opened 2026-11-13 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `live-stake-band` — CLOSED 2026-10-20 — opened 2026-10-20 — session 6200a74b-6bc7-4ffe-9115-f725eedff2a5 — **GOAL VERDICT 2026-10-20 15:03Z:** "Live Kalshi/Polymarket bets that pass every existing gate are sized $5-$10 instead of under $1: stake = min($10, $5 + $5 x full_kelly / 0.05) (user 2026-10-20: "Bets should be $5-$10 not under $1"; rule chosen "Scale by edge"), bounded by the funding cash (Kalshi shard / venue capital) with a named refusal when that cash cannot cover the $5 floor; paper books unchanged; behind SYNDICATE_LIVE_STAKE_BAND (absent = off = today's behaviour), reachability-tested (off != on), paper-measured over the fleet's live plans, merged to origin/main; live enablement only on the user's explicit yes" -- **GOAL: MET.** Built and landed `db339f24` (22 tests, off != on). Enabled by full down/up 14:36:39Z (env only, user "Enable it"). First build 14:58:31Z `STAKE_BAND venue=kalshi positions=1/1 staked_before=$0.54 staked_after=$5.46`; first order `LIVE_ORDER status=submitted ... stake=5.46` 15:01:47Z, filled 11 contracts. deploys.md 14:36:39Z. Loan of pipeline/portfolio_commit.py RETURNED to compounding-bankroll. Claims: none held.
+- `live-stake-minimum` — CLOSED 2026-11-18 (dropped by the user) — opened 2026-11-18 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `live-stat-progress-expert` — CLOSED 2026-11-13 (GOAL MET: the stat_progress live expert on main `00d55f97a`, verified on the fleet's 11-11 / 11-12 NBA nights, 0 prior / p mismatches, 0 checklist alarms; shadow only) — opened 2026-11-13 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `live-tier-coverage-check` — CLOSED — opened 2026-09-24, closed 2026-09-28 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `live-totals-prob-scale` — CLOSED 2026-11-14 (GOAL MET: loaded 17:55:57Z 11-13; NBA read 11-13 night, NCAAF read 11-14 day games, both v7 at their k, priced share -2.3% / -1.2%, median |edge| x0.48 / x0.42) — opened 2026-11-13 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `live-winpct-blank` — CLOSED 2026-10-26 (GOAL MET) — opened 2026-10-15 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `load-782-nba-quote-capture` — CLOSED 2026-11-11 (GOAL MET: #782 loaded on live-odds-worker, no harm) — opened 2026-11-11 — session 345d60ab-9db5-4a93-9d01-d57374578f65
+- `local-audit-routes-generator` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `local-audit-sweep-in-repo` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `local-env-role-scoped-pin` — CLOSED — opened 2026-10-05, closed 2026-10-05 — session ed75e56a-d3c4-4a0a-9fed-9550778f9ecc
+- `local-production-audit-fixes` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `local-production-boot-task` — CLOSED — opened 2026-09-30, closed 2026-09-30 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `local-production-first-run` — CLOSED — opened 2026-09-30, closed 2026-09-30 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `local-production-wsl` — CLOSED — opened 2026-09-30, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `lookahead-day2-phase-lock` — CLOSED 2026-12-01 (option (b) held for a week: Pb0-Pb4, Pb6, Pb7 HOLD; todo #842 archived) — opened 2026-11-18 — session f9057c3a-93cc-464c-af55-ae0d12d1dc0c
+- `maker-pilot-fair-cancel` — CLOSED 2026-11-04 (GOAL MET as amended: edge-floor-only cancel live, FAIR_PASS read back on sighted rows, 0 plan_dropped since 17:12:05Z 11-03) — opened 2026-10-31 — session 9683e8c4-02ff-45b7-8c47-ae932f103e33
+- `maker-pilot-rejudge` — CLOSED — opened 2026-11-14 — closed 2026-11-14 — session ddc49458-e4ae-4ed8-8860-ca3ab0259614
+- `maker-pilot-review` — CLOSED (GOAL MET) — opened 2026-10-31 — closed 2026-10-31 — session 9683e8c4-02ff-45b7-8c47-ae932f103e33
+- `maker-vs-taker-shadow` — CLOSED (GOAL MET) — opened 2026-10-24 — closed 2026-10-26 — session 78880f41-ba0e-410c-aaac-d6cbeb02b884
+- `market-history-index-memo` — CLOSED 2026-09-18 (GOAL: MET) — opened 2026-09-18 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — body in `lanes_history.md`.
+- `min-ev-paper-twin-dedup` — CLOSED 2026-10-20 — opened 2026-10-20 — session 5a76143c-2ec5-4c1e-96b3-cafbafb68664
+- `min-ev-tuner-readout-fleet` — CLOSED 2026-10-22 — opened 2026-10-22 — session 8469dba9-64c3-4580-a633-8feac3b593af
+- `min-ev-tuner-shadow` — CLOSED 2026-10-27 — opened 2026-10-19 — session b98807bc-5652-4301-be8c-d5f7bf07b55f
+- `mlb-feed-live-terminal-refresh` — CLOSED 2026-09-10 — opened 2026-09-04 — session b9013cf2 — **refresh + post-roll reachability verified in production; served-outcome residual transferred to OPEN `mlb-final-state-mapping`; closed by `census-rescue-0910` on user decision**
+- `mlb-final-state-mapping` — CLOSED 2026-09-10 — opened 2026-09-04 — session 218b778c (adopted) — **GOAL: MET for refresh-worker's board build (a frozen live-lens row overwrote the feed's Final in `_merge_live_lens_row_into_game`, `mlb/cards.py:3026`); CORRECTED 20:07Z: on WEB there is no feed Final at all, the lens row is the only status source; recurs nightly (9 games / 7 of 9 dates); follow-up is lane `mlb-lens-final-status`**
+- `mlb-final-zero-placeholder` — ORPHANED, **UNOWNED** [ownership sweep 2026-08-31: owning session gone, no live session on this machine] — — opened 2026-08-28 — session 28195565
+- `mlb-hr-rate` — CLOSED — closed 2026-10-06 — opened 2026-10-05 — session b98d59a1-6033-4eb7-b3b3-2b5c91a1c490
+- `mlb-ledger-segment-visibility` — **CLOSED-VERIFIED 2026-09-08** — opened 2026-09-07 — session 3492626c — **LANDED `16b7ad1f`, VERIFIED LOCALLY, PRODUCTION READING PENDING A DEPLOY.**
+- `mlb-lens-final-pass-scores` — CLOSED 2026-09-18 — opened 2026-09-18 — session 860a40b7-573a-4471-9f94-8b978dd9cfe0 — **GOAL MET: web's served 09-15 and 09-16 MLB live-lens reports 0 -> 15 scored rows each; web's MLB chips for both dates 15/15 scored, after live-odds-worker `3cc53826` (live 16:33:04Z)**
+- `mlb-lens-final-status` — CLOSED 2026-09-10 — opened 2026-09-10 — session 218b778c — **GOAL: MET: live-odds-worker's final pass patches web's own served copy of past live-lens reports; web serves Final (live `4c373107`)**
+- `mlb-live-lens-payload-dup` — CLOSED 2026-09-15 — opened 2026-09-13 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8 — **GOAL: MET**
+- `mlb-live-mc-batting-pitcher` — CLOSED 2026-11-17 (GOAL MET: defect confirmed + sized; fix on main DEFAULT OFF ef6008c42, not deployed) — opened 2026-11-16 — session 5c8bf119-27bb-4953-ac80-96c4516a1e27
+- `mlb-live-prop-prob-merge` — ORPHANED — — opened 2026-08-31 — session 1c88bcca-be25-4164-a288-3a27d7e9dd57 — **UNOWNED, session 1c88bcca archived 2026-08-31.** Fix deployed, unver
+- `mlb-live-segment-pricing` — **CLOSED-MEASURED 2026-09-08** — opened 2026-09-07 — session 3492626c — **MEASURED: first5 DISCRIMINATES at 3.82 sigma out of sample (top tercile 67.4
+- `mlb-mobile-live-residual` — mlb-mobile-live-residual — CLOSED 2026-08-16 — HYPOTHESIS FALSIFIED; it is a false alarm, the Live fit is convex and `fitRatio` cannot see curvature — → `lanes_closed.md`.
+- `mlb-native-fleet-names` — CLOSED 2026-11-17 (GOAL MET: on main 7f43e5777, NOT loaded; every old flag an alias, both old script paths shims, live_lens/render_sync kept; 52 targeted tests passed; findings_2026-11-17_mlb_native_fleet_names.md) — opened 2026-11-17 — session fea5cdfa-d195-479f-b8fc-204c595aecb5
+- `mlb-nearmiss-forward` — CLOSED — opened 2026-10-14 — closed 2026-10-23 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `mlb-non-pa-outs` — CLOSED — closed 2026-10-06 — opened 2026-10-05 — session b98d59a1-6033-4eb7-b3b3-2b5c91a1c490
+- `mlb-oddsapi-tool-strings` — CLOSED — opened 2026-10-22 — session 2d413211
+- `mlb-pa-length` — CLOSED — closed 2026-10-06 — opened 2026-10-05 — session b98d59a1-6033-4eb7-b3b3-2b5c91a1c490
+- `mlb-past-date-chip-score` — CLOSED 2026-09-18 — opened 2026-09-18 — session 860a40b7-573a-4471-9f94-8b978dd9cfe0 — **GOAL MET: served 09-15 MLB book-grid `games_with_outcome` 0 -> 15 (skipped-no-score 15 -> 0) after refresh-worker `84700b9b` (live 15:18:03Z) + one-shot rebuild; env key deleted after**
+- `mlb-pregame-sim-freeze` — CLOSED — closed 2026-10-05 — opened 2026-10-02 — session b98d59a1-6033-4eb7-b3b3-2b5c91a1c490
+- `mlb-prop-grading-player-match` — CLOSED 2026-09-28 (GOAL MET) — opened 2026-09-28 — session 3b474634-19d1-487d-bc28-3b3cc0bd2b1d — ADOPTED 2026-09-28 by session 249f998b-2f5c-4238-97a7-339aab480bef — cron `model-scorecard` `5a3c6af2` live 17:07:22Z
+- `mlb-prop-phase1` — **CLOSED-VERIFIED 2026-09-08** — opened 2026-09-03 — session 3492626c-1ec4-4366-9dbe-f194ae319c84 — **`#624` STEP 1 COMPLETE AND VERIFIED ON EVERY SPO
+- `mlb-resolver-write-side-effect` — ORPHANED, **NARROWED — — NOT A LIVE INCIDENT** — opened 2026-08-29 — session 6475567d-f806-45a7-880c-f633718f2411 — **UNOWNED, handed off**
+- `mlb-roster-substrate-probe` — CLOSED-STALE 2026-09-23 — opened 2026-09-10 — session 2edf8b82-9f8a-4d32-bf26-ca43ecd1ea5a
+- `mlb-settlement-props-join` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-18 — session e4dd530f-f246-48be-b819-e80c04ca3614
+- `mlb-sim-retrigger-churn` — CLOSED, PARKED (GOAL: NOT MET), parked 2026-09-21 by user decision — opened 2026-09-17 — session a1e40980-cceb-493f-adf9-5a5ca879acf6
+- `mlb-starter-length` — CLOSED — closed 2026-10-06 — opened 2026-10-03 — session b98d59a1-6033-4eb7-b3b3-2b5c91a1c490
+- `mlb-stop-publishing-edges` — CLOSED 2026-09-18 (SUPERSEDED, user decision) — opened 2026-09-08 — session d76b711b (adopted 2026-09-10 by df26ac0c; that session archived 2026-09-11, so UNOWNED) — **PRODUCT DECISION, USER-MADE, ON MEASURED EVIDENCE: stop publishing MLB live model-vs-market edges.** The model loses to the ... — body in `lanes_history.md`.
+- `mlb-strikeout-bias` — CLOSED — closed 2026-10-06 — opened 2026-10-05 — session b98d59a1-6033-4eb7-b3b3-2b5c91a1c490
+- `mlb-strikeouts-scale-check` — CLOSED — opened 2026-10-19 — closed 2026-10-19 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `mlb-traditional-dh-join` — CLOSED — opened 2026-09-25, closed 2026-09-25 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `mlb-vendor-delete` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-19 — session 2d413211
+- `mls-board-evening-gaps` — CLOSED 2026-09-19 — opened 2026-09-19 — session 4a583d41-5e1a-477f-82f6-04aaabbf368c — **GOAL MET: the grid's soccer projection read takes the day before its UTC anchor, so MLS fixtures kicking off after 00:00Z are projected (9 of 9, from 0-1). Body in `lanes_history.md`.**
+- `momentum-lag-study` — CLOSED 2026-11-17 8:05 PM CST (VERDICT KILL as registered: sportsbook left on the pre-move price -2.60% vs close [-2.71, -2.47], 31,345 bets / 1,051 events; lead: FanDuel-led +0.85% [+0.38, +1.32], exploratory; findings_2026-11-17_momentum_lag_study.md; READ-ONLY, NO DEPLOY) — opened 2026-11-17 — session c5ab914e-f248-426b-88e3-57112faeabe0
+- `nba-1005-calibrated-resim` — CLOSED — opened 2026-10-04, closed 2026-10-05 — session ed75e56a-d3c4-4a0a-9fed-9550778f9ecc
+- `nba-day-of-sweep-ownership` — CLOSED — opened 2026-10-04, closed 2026-10-04 — session ed75e56a-d3c4-4a0a-9fed-9550778f9ecc
+- `nba-f1-grade-schedule` — CLOSED 2026-11-17 (GOAL MET: todo #821 names the scheduled grade task nba-f1-outs-off-grade-1207 and its by-hand fallback) — opened 2026-11-17 — session b44f64ce-a648-4698-9792-51714c8aaecc
+- `nba-f1-props-read` — CLOSED 2026-11-17 (GOAL MET: pregame served NBA props/game lines barely move under F1 + outs-off -- pts/ast/threes/P+A/P+R 0, reb 0.06 pp mean, full-game total ~0.5 pp; the live re-sim is the material, ungraded pathway; findings props-read section) — opened 2026-11-17 — session b44f64ce-a648-4698-9792-51714c8aaecc
+- `nba-f1-switch-on` — CLOSED 2026-11-17 (GOAL MET: F1 on + NBA outs penalties off since 17:35:08Z; the first 2 post-flip NBA sims read game_model_fed true + skip_outs_penalties true; keep/revert grade due ~12-06, todo #821) — opened 2026-11-17 — session b44f64ce-a648-4698-9792-51714c8aaecc
+- `nba-game-model-fed-audit` — CLOSED 2026-11-17 (GOAL MET: F0 loaded 16:26:58Z and verified on the first 2 post-load NBA sims; F1 built default off on main 92ae7490a, not loaded, not switched on -- the user's call, todo #821) — opened 2026-11-17 — session b44f64ce-a648-4698-9792-51714c8aaecc
+- `nba-grid-check-after-build` — CLOSED 2026-11-18 1:20 AM CST (GOAL MET: 15/15 NBA checks after the build, all match, 0 inside; one build kept under 45 s) — opened 2026-11-17 — session f48ddc8c-a5b1-4f45-8c93-2f027730c0eb
+- `nba-grid-lean-chips` — CLOSED 2026-11-19 12:38 AM CST (GOAL MET: 0 of 6,000 grid game blocks differ; lean chip build 1.7-1.8 s faster with 7-9 live; in-play pivot->flag -0.76 s at >= 2 live) — opened 2026-11-18 — session f48ddc8c-a5b1-4f45-8c93-2f027730c0eb
+- `nba-grid-outside-overlay` — CLOSED 2026-11-17 9:36 AM CST (GOAL MET: the ~31 s split into six stages at about half a core; two removable, the self-check and the grid's chip build; levers the user's call) — opened 2026-11-17 — session f48ddc8c-a5b1-4f45-8c93-2f027730c0eb
+- `nba-grid-per-build-lookups` — CLOSED 2026-11-15 (GOAL MET: per-build lookups `5ed692ea5` and the incremental quote read `8deae4ee9` loaded; 88 of 88 self-checks match; NBA 0 of 349 merges stale with a game live; tonight's NBA peak unread, left in todo #790) — opened 2026-11-14 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `nba-injury-parser-fleet-ff` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session ffb7ab00-4a20-4c1b-8afe-0175450f1082
+- `nba-injury-pdf-parser` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session ef55f9f7-de50-48f1-af2f-3eb9e55eba86
+- `nba-injury-snapshot-fleet-ff` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session 6c89053f-c302-4096-8d34-a44d734b96f0
+- `nba-injury-snapshot-overwrite` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session 6c89053f-c302-4096-8d34-a44d734b96f0
+- `nba-inplay-only-pulls` — CLOSED — opened 2026-10-21 — closed 2026-10-25 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `nba-june-finals-boxscore-backfill` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `nba-layer2-projections` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #747) — opened 2026-10-03 — session ed75e56a-d3c4-4a0a-9fed-9550778f9ecc (session ARCHIVED 2026-10-05 by user decision after checkpoint 3a0aff80; lane is free to adopt -- the remaining reading is opening night ~10-20: NBA prop quotes in nba book_quotes, served prop_rows_with_projection > 0, edge_sign_by_side read)
+- `nba-lens-live-state` — CLOSED (GOAL MET) — opened 2026-11-07 — closed 2026-11-08 — session 41b9ecce-0019-4143-ab62-f74bc2f862c8
+- `nba-lines-props-backtest` — CLOSED-DRIFTED 2026-10-30 (owner e0a3e383, on stale-lane-triage's ask: nothing owed to the goal; measurement half MET, gate list withdrawn by user, fixes shipped by nba-prop-calibration, vs-book measured 10-05) — opened 2026-10-02 — session e0a3e383-4fa1-4669-8740-c9a46b681c7a — **GOAL: DRIFTED by user decision (gate list withdrawn -> diagnosis + ranked fixes, delivered 2026-10-03; the fixes were built and put in production by lane nba-prop-calibration); vs-book MEASURED 2026-10-05 (no information beyond the book)**
+- `nba-lineup-pools` — CLOSED 2026-11-29 (GOAL NOT MET (gate not reached, no defect, 2026-10-26); the owed re-read is todo #696) — opened 2026-10-12 — session eb2ba139-c94d-466d-baaa-85e88b26b06b
+- `nba-live-anchor-trace` — CLOSED 2026-11-13 (GOAL MET: the anchor reaches the live resume; the engine loses it, as noise) — opened 2026-11-13 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `nba-live-board` — CLOSED 2026-10-21 00:02Z (display MET; Kalshi/Polymarket clause superseded by a newer user decision) — opened 2026-10-20 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `nba-live-margin-anchor` — CLOSED 2026-11-14 (GOAL MET: loaded 15:38Z 11-14; whole 11-14 slate 5 of 5 games anchored on 232 of 232 re-simmed ticks, every gated spreads row at the anchored k 1.57) — opened 2026-11-13 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `nba-live-proj-actuals` — CLOSED 2026-11-10 (GOAL MET: every live NBA game served Live proj./actual; 11-09 slate 95.3-100% of live prop rows per poll, misses = not-yet-entered players; (7) name splits verified, 203/204 alias row-polls) — opened 2026-11-04 — session c3e396a7-b445-45b4-9dfd-3713ff67d5a9
+- `nba-live-prop-audit-default-window` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `nba-live-prop-coverage` — CLOSED 2026-10-21 01:20Z (GOAL MET) — opened 2026-10-20 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `nba-live-props-midnight` — CLOSED 2026-11-18 (GOAL MET: on the 11-18 roll the served 11-17 board kept 79 of 79 live NBA prop rows with their live projection, built 06:06:50Z) — opened 2026-11-10 — session cca33a3a-b09d-4b06-9e0f-59b0deb9dd6c
+- `nba-live-pull-60s` — CLOSED 2026-11-16 (GOAL NOT MET as written: lane at 60 s with 18 lines-only / 7 full passes, 0 errors, no cost rise, but NBA main lines priced <= 120 s 46% -> 39% because 60-105 s NBA builds keep it re-priced every other round; KEPT LOADED, user "Keep both loaded"; todo #811) — opened 2026-11-15 — session b1d2088f-b4a3-474a-99c8-8fd14e19d2c2
+- `nba-live-resim-midnight` — CLOSED 2026-11-11 12:18 PM CT (GOAL MET: the NBA re-sim kept OKC @ POR live across the 11-11 roll, prior_resimmed=1 on 15 of 15 post-roll ticks, 0 PRIOR_ERROR; fix eeb2461c7, todo #776 archived) — opened 2026-11-10 — session 63276f7e-66a4-4ad9-a667-cfd46d19b0a9
+- `nba-live-resim-total-anchor` — CLOSED 2026-11-24 — opened 2026-11-18 — session 7a9aef07-117a-4dfa-96b8-b401885c91ed
+- `nba-live-state-overdue` — CLOSED 2026-10-26 (GOAL MET) — opened 2026-10-23 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `nba-live-tick-native` — CLOSED-MET 2026-10-31 (close-p6-owner-lanes, user-approved) — opened 2026-10-12 — session 2d413211
+- `nba-margin-raw-zero` — CLOSED 2026-11-16 (GOAL MET: cause named -- NBA job build reads WNBA column names, game model never fed; F0/F1 is the user's call, todo #821) — opened 2026-11-16 — session b44f64ce-a648-4698-9792-51714c8aaecc
+- `nba-midnight-bootstrap-hold` — CLOSED 2026-11-19 12:58 AM CST (GOAL MET: the first night on the fix, the 00:01 CST run took 760 s vs 1,765-1,801 s, and the history is 221/221; nights 2-7 owed in todo #843) — opened 2026-11-18 — session 11c3b7a0-f76e-4289-b46e-6120e246e907
+- `nba-minutes-priced-first-shadow` — CLOSED 2026-10-23 (GOAL MET) — opened 2026-10-22 — session ffb7ab00-4a20-4c1b-8afe-0175450f1082
+- `nba-no-history-admit` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-20 — session 15f24a49-f7db-4e95-9863-43d1149e4d8f
+- `nba-ot-789-check1` — CLOSED 2026-11-18 (GOAL MET: hypothesis CONFIRMED -- first-tick mean p_ot 2.14% [1.72, 2.56] on 50 games vs real 4.54% [3.54, 5.80]; routed to basketball-scenario-calibration via leads.md; read-only, nothing on the fleet changed) — opened 2026-11-18 — session 5b9aa6b3-783e-4f57-8cff-e2fa0f49acf3
+- `nba-overlay-card-cost` — CLOSED 2026-11-16 11:08 PM CST (GOAL MET: cause named, the interpreter-lock convoy; its lever, check once per build, `a39058946` loaded and read on the 11-16 slate, NBA card cost about 10x lower) — opened 2026-11-16 — session f48ddc8c-a5b1-4f45-8c93-2f027730c0eb
+- `nba-pbp-blowout-bench` — CLOSED 2026-11-11 3:25 PM CST (GOAL MET: NBA pbp already archived, 160 of 160; bench slows scoring; live re-sim late-blowout error ~0 under the engine flag, 25+ bench -1.7 +- 1.4 routed to basketball-scenario-calibration; the late close-game miss is overtime; todo #788) — opened 2026-11-11 — session 63276f7e-66a4-4ad9-a667-cfd46d19b0a9
+- `nba-period-paper-grading` — CLOSED 2026-10-29 — opened 2026-10-29 — session 35e11968-5658-4c2d-9138-647f0c2d7814
+- `nba-portfolio-live-prop-status` — CLOSED 2026-10-24 (GOAL MET) — opened 2026-10-23 — session 4aafc5d6-ccb2-4931-99cf-b906a41d252c
+- `nba-pregame-h2-ot` — CLOSED 2026-11-16 (GOAL MET: h2 + every OT draw behind a default-OFF per-league switch, off != on through the worker call, on main 123c0aee2, not loaded) — opened 2026-11-16 — session e8ebbfe5-93ff-4a11-8e8b-3cf27e80e511
+- `nba-preseason-oddsapi` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `nba-prop-calibration` — CLOSED-MET 2026-10-30 (owner e0a3e383, on stale-lane-triage's ask: goal MET 10-04; the unowned served Layer-2 / book-blend reading -> leads.md 2026-10-30) — opened 2026-10-03 — session e0a3e383-4fa1-4669-8740-c9a46b681c7a — **GOAL: MET 2026-10-04; BOOK-BLEND SERVING ON 2026-10-05 20:03:24Z (user placed nba_prop_book_blend.json; fleet probe applied; served reading OWED at the first NBA prop rows); GAME-LINE BLEND + PHASE KEYING SERVING since 2026-10-05 23:46:45Z (9d60ef66, f16991cb; reading MET for the priced rows, deploys.md); ENABLED IN PRODUCTION 2026-10-04 16:40Z/17:40Z by FILE SWITCH (user: 'enable before the first prop day'), with the prior-season fallback; READING 2 MET 2026-10-05 01:35Z; LADDER DEFECT FIXED + ON THE FLEET 2026-10-05 14:23Z (3493715f; readings 1 and 2 MET, 0/1,477 ladder rows off); served reading owed when books post NBA props**
+- `nba-prop-engine-name-join` — CLOSED 2026-11-14 (GOAL MET: Portis's served rows carry his face, engine name, side and sim on 20 reads; Derrick Jones's sim fields 11-10) — opened 2026-11-10 — session 2ba5509d-5605-427a-b4bd-acd7926e2bea
+- `nba-prop-side-face-current-roster` — CLOSED 2026-11-12 (GOAL MET: served NBA prop rows with no side 111 -> 0, no face 26 -> 0) — opened 2026-11-12 — session 2ba5509d-5605-427a-b4bd-acd7926e2bea
+- `nba-prop-wrong-game` — CLOSED 2026-10-28 (HYPOTHESIS FALSIFIED: no wrong game; the rows are DNPs on the player's own team) — opened 2026-10-28 — session c59f19b5-f9a2-4c74-bd42-86d0adb1b22b
+- `nba-props-oom` — CLOSED 2026-11-04 (GOAL MET: props peak 6,470-7,665 MB -> 523 MB on the fleet, merged rows 5.1M -> 29,246; 4 GB per-child RSS cap live, 0 trips; deploys.md 22:37:46Z) — opened 2026-11-04 — session 726b74ba-085a-4d00-bbeb-4b443c9bcf43
+- `nba-quote-capture-midnight` — CLOSED 2026-11-18 (GOAL MET: after the 11-18 roll the in-play pulls followed the 11-17 game, 37 prior-date launches, and the served board kept 258 live rows, built 06:06:50Z) — opened 2026-11-11 — session cca33a3a-b09d-4b06-9e0f-59b0deb9dd6c
+- `nba-recon-props-no-header-only` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `nba-resim-overtime-prob` — CLOSED 2026-11-11 6:13 PM CST (GOAL MET: p_ot on the fleet's live_resim_history from 00:11:31Z 11-12, 0 tracebacks; 837320ab5 loaded on live-odds-worker 23:39:26Z; #788's overtime miss was the pre-#763 projection; todo #789 stays open for the P(OT) reading) — opened 2026-11-11 — session 63276f7e-66a4-4ad9-a667-cfd46d19b0a9
+- `nba-roster-filter-name-key` — CLOSED 2026-11-10 1:52 PM CT (GOAL MET: Bobby Portis in the fleet's NBA engine frames, 11-10 UTA_MIA built 19:01Z on 8fc72076d; served live reading armed as scheduled tasks, todo #772) — opened 2026-11-09 — session c7e5cb4c-7fce-4f43-8d7a-29867b074087
+- `nba-season-phase` — CLOSED-HANDOFF 2026-10-30 (owner e0a3e383, on stale-lane-triage's ask: built + dry-run MET; the post-10-20 production check (0 preseason games in any regular-season window) and recon bias pairs were never recorded -> leads.md 2026-10-30) — opened 2026-10-05 — session e0a3e383-4fa1-4669-8740-c9a46b681c7a — **GOAL: NOT MET (built + dry-run MET on main faa5f804/46daccca; verification is after the 2026-10-20 opener)**
+- `nba-segment-grade` — CLOSED 2026-11-16 (GOAL MET: graded as registered; no family earns a period weight, w = 0 stands; Dec 7 re-grade scheduled) — opened 2026-11-16 — session 24d2e336-9705-44d9-8d8a-f728270f237f
+- `nba-segment-regrade-split` — CLOSED 2026-11-17 — opened 2026-11-17 — session 24d2e336-9705-44d9-8d8a-f728270f237f
+- `nba-sim-anchor-staleness` — CLOSED 2026-10-21 4:40 PM CT (GOAL MET) — opened 2026-10-21 — session fe168a0f-ecef-45f2-b09f-4c69d00f4de6
+- `nba-sim-index-missing-games` — CLOSED 2026-11-11 (GOAL MET) — opened 2026-11-10 — session 2ba5509d-5605-427a-b4bd-acd7926e2bea
+- `nba-sim-minutes-allocation` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session ffb7ab00-4a20-4c1b-8afe-0175450f1082
+- `nba-sim-minutes-history-path` — CLOSED 2026-10-28 (GOAL MET: #723 confirmatory PASS -0.936 [-1.315, -0.567] n=153; V-S loses head-to-head; history gate NO-GO) — opened 2026-10-22 — session 1215cb2f-3463-4a3d-be74-ae6d7d8ea090
+- `nba-standins-shadow` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session 15f24a49-f7db-4e95-9863-43d1149e4d8f
+- `nba-vendor-delete` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-20 — session 2d413211
+- `nba-vendor-deletion-prep` — CLOSED 2026-10-19 (GOAL MET) — opened 2026-10-19 — session 2d413211
+- `ncaab-blowout-off-live-read` — CLOSED 2026-11-10 (GOAL MET: reading recorded; verdict PARTLY, not falsified) — opened 2026-11-09 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-blowout-off-load` — CLOSED 2026-11-09 (GOAL MET: preflight fix on main f52c6afa9; the pair loaded 05:13:12Z by a drained down/up, new live-odds-worker environ 7 keys; live reading owed, todo #768) — opened 2026-11-08 — session 6df1b15d-5ff8-4256-aba9-3a91f7304efc
+- `ncaab-blowout-tip-recentre` — CLOSED 2026-11-08 (GOAL MET: rule off + solver_endgame_pts_per_team 0.2 passes the paired gate vs production, tip +0.04 +- 0.10; 0.6 not recommended; nothing loaded, user's yes owed, todo #768) — opened 2026-11-08 — session 6df1b15d-5ff8-4256-aba9-3a91f7304efc
+- `ncaab-board-slate` — CLOSED (GOAL MET) — opened 2026-11-02 — closed 2026-11-08 — session 547fe65e-71ca-4e19-9589-237553cb4eab
+- `ncaab-gate-noise-and-se2` — CLOSED 2026-11-13 (GOAL MET: the gate's null runs flag WORSE cells; SE2 passes; nothing loaded) — opened 2026-11-13 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-interval-resim-prod-switches` — CLOSED 2026-11-07 (GOAL MET: 8c1378e9a + run ncaab2026_resim_prod; findings college section + todo #765 corrected) — opened 2026-11-07 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-kalshi-pairing` — CLOSED 2026-11-04 (GOAL MET: 68baa1f3a live on the fleet; Kalshi selected for 59 NCAAB shortlist keys, unmatched 821 -> 189) — opened 2026-11-03 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `ncaab-late-gap-decomposition` — CLOSED 2026-11-08 (GOAL MET: late gap decomposed; refit B NOT ADOPTED, fails out of sample; findings PHASE 2 STEP 3 + todo #765) — opened 2026-11-08 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-late-spread-source` — CLOSED 2026-11-08 (GOAL MET: source found -- late scoring variance misplaced, team-specific +33-36%, shared ~2% vs 22-32% real via the possession count; PER-POSSESSION hypothesis falsified as framed; findings PHASE 2 STEP 3c + todo #765) — opened 2026-11-08 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-live-edge20-prereg` — CLOSED 2026-12-02 PASS — opened 2026-11-13 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `ncaab-live-resim-capacity` — CLOSED 2026-11-10 9:17 AM CT (GOAL MET: busy-slate reading MET 11-09, 46 of 46 ticks at 15-26 live re-simmed every game, 0 carried, slowest 72.9 s vs 240 s; deploys.md 2026-11-10 05:49:42Z; user "Yes, close it"; carry bound stays shadow, `on` not approved) — opened 2026-11-07 — session c3107f70-7ace-46b7-b16c-b31fd0c9d3f0
+- `ncaab-live-totals-bias` — CLOSED 2026-11-08 (GOAL: MET; harness gate PASSED, fix NOT loaded, the user decides) — opened 2026-11-08 — session 6df1b15d-5ff8-4256-aba9-3a91f7304efc
+- `ncaab-margin-width-candidates` — CLOSED 2026-11-13 (GOAL MET: none of the two candidates passes the #784 gate; nothing loaded) — opened 2026-11-13 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-native-live-tier` — CLOSED 2026-11-02 (opening-night reading MET; stale-state follow-up open) — opened 2026-10-09 — session e48a0f9b-f667-43d8-8c65-7d743b31624c
+- `ncaab-odds-key-fallback` — CLOSED 2026-11-02 (GOAL MET: 11-02 grid 138 rows, 0 of 25 post-fix runs with the key error -- deploys.md 2026-11-02 08:01Z; follow-on work in lane ncaab-board-slate) — opened 2026-11-01 — session 547fe65e-71ca-4e19-9589-237553cb4eab
+- `ncaab-real-possession-outcomes` — CLOSED 2026-11-09 (GOAL MET: real per-possession variance 1.308 from 30m vs sims 1.459 -- 11.5% too dispersed, not 35%; real late outcomes vary less than independent possessions (inferred pull-back); PER-POSS-VAR not supported, falsification line not crossed; findings PHASE 2 STEP 3e + todo #765) — opened 2026-11-09 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-real-pullback` — CLOSED 2026-11-09 (GOAL MET: within-game pull-back measured on real margins alone -- lower bound 2.51 ± 0.92 from 30m (30% of the sims' excess) and 0.59 ± 0.42 from 36m (18%); run give-back about 0.10 per point; PULL-BACK holds; findings PHASE 2 STEP 3f + todo #765) — opened 2026-11-09 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-regulation-tie-shape` — CLOSED 2026-11-08 (GOAL MET: tie deficit is BOTH spread and shape; SHAPE-only hypothesis falsified; score_effect_k 0.002 not the spread fix; findings PHASE 2 STEP 3b + todo #765) — opened 2026-11-08 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-score-effect-load` — CLOSED 2026-11-11 (GOAL MET then REVERTED: RC46 loaded 07:49:46Z 11-10 with 9 keys verified, reverted 22:56:28Z 11-10 on outcome scoring before any live game; registered effect reading NOT FALSIFIED, 30 m 0.943 / 36 m 0.942) — opened 2026-11-09 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-score-effect-scan` — CLOSED 2026-11-09 (GOAL MET: k 0.005 + alternation 1.0 halves the late margin-spread gap (SD ratio 1.172 -> 1.090 from 30m) and passes the #765 harness gate; k 0.01 adds nothing and costs win probability; SCORE-EFFECT holds; findings PHASE 2 STEP 3g + todo #765) — opened 2026-11-09 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaab-spread-existing-levers` — CLOSED 2026-11-09 (GOAL MET: no existing setting fixes the misplaced late variance -- all three together close 30% / 44% of the team-specific excess; jitter supplies the shared part from 30m only; EXISTING-FIELDS clause (c) falsified; findings PHASE 2 STEP 3d + todo #765) — opened 2026-11-08 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `ncaaf-801-live-reading` — CLOSED 2026-11-14 7:00 PM CST (GOAL MET: #801 live gate MET 00:15Z 11-15, 4 of 4 evening games priced, 56/106 full-game rows, 0 no_two_sided_market_price, deploys.md 00:15:06Z `ffde0b38a`; #780 evening tempering MET 00:55Z, totals x0.44 / spreads x0.58 edge, priced -1.7% / -2.6%, h2h untouched, deploys.md 00:55:02Z `3c7a3b351`; todo #801 CLOSED in place) — opened 2026-11-14 — session 354d95e7-309f-4ab6-889f-6fb70e623b79
+- `ncaaf-blend-forward-grade` — CLOSED 2026-09-28 — opened 2026-09-28 — session e4b479b7-5ebf-465c-8d6c-269e4f9b2d80 — graded n=113: margin B-S +0.63 [-0.85, +2.07] (unresolved), total B-S -1.24 [-2.44, -0.04]; harm trigger not met
+- `ncaaf-board-sim-coverage` — CLOSED 2026-09-18 (GOAL: MET; per-row edge clause 196/444, bounded by the 15-point cap the user kept) — opened 2026-09-18 — session 259d6003-bff3-416d-835f-12f4f7f584d8
+- `ncaaf-cards-build-cost` — CLOSED — opened 2026-11-27 — session 9ef6a9cf-ad23-41e7-9802-e8acc9debce7
+- `ncaaf-chip-compact` — **CLOSED-VERIFIED 2026-09-08** — opened 2026-09-03 — session 3492626c-1ec4-4366-9dbe-f194ae319c84 — **DIAGNOSED, FIXED, LANDED, AND SHIPPED: the fix i
+- `ncaaf-commence-time-wrong` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-20 — session 07f26684-c3bf-4a3b-80dd-4707a6ff257b
+- `ncaaf-engine-level-seeds` — CLOSED 2026-11-18 GOAL MET — opened 2026-11-18 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `ncaaf-evening-kickoff-projection` — CLOSED 2026-11-14 (GOAL MET: loaded 19:29Z; served 11-14 grid projects 18 of 18 evening games) — opened 2026-11-14 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `ncaaf-fcs-market-implied-rating` — ORPHANED 2026-09-17 — opened 2026-09-10 — session df26ac0c-950a-407c-aab0-98585727b0d9 (archived 2026-09-11, so UNOWNED) — **ORPHANED, UNOWNED [ownership sweep 2026-09-17 ~17:10Z, session a1e40980, user decision: owning session df26ac0c archived 2026-09-11, transcript idle 147.0 h; no uncommitted ...** — body in `lanes_history.md`.
+- `ncaaf-games-cache-refresh` — CLOSED 2026-09-14 — opened 2026-09-01 — session a8d753fe — **GOAL: MET: week 3 served on both services ~15:59Z 2026-09-13 through the read-time grace `ab787363` (worker target flipped 2.3 s before the rebuild); week 2 advance read 2026-09-10**
+- `ncaaf-grid-build-speed` — CLOSED 2026-11-21 (GOAL MET: Saturday NCAAF median build 28.5 -> 12.5 s at a like shard, byte-identical grid, pivot CPU 2.5x; live share confounded by the board split) — opened 2026-11-15 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `ncaaf-kickoff-cache-staleness` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-22 — session 3692ff18-8c0a-4e3c-9144-62db455acf14
+- `ncaaf-live-cadence` — **CLOSED-VERIFIED 2026-09-08** — opened 2026-09-03 — session 3492626c-1ec4-4366-9dbe-f194ae319c84 — **DIAGNOSED, BUILT, LANDED ON `origin/main` AS `a9
+- `ncaaf-live-gameline-build-cap` — CLOSED — opened 2026-09-26, closed 2026-09-26 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `ncaaf-live-h2h-top-scores` — CLOSED, GOAL MET (2026-09-21 ~20:3xZ: explained; the named fix is NO CHANGE on current evidence) — opened 2026-09-21 — session a1e40980-cceb-493f-adf9-5a5ca879acf6
+- `ncaaf-live-join-team-alias` — CLOSED 2026-11-12 (GOAL MET: alias-only Louisiana Ragin' Cajuns @ UL Monroe rows with a Live proj. 10 of 10 / 13 of 13 / 19 of 19; 55-65 rows a read joined through the alias; exact-match control unchanged) — opened 2026-11-12 — session d979fc08-9bbf-4e8b-af2d-8f0673e7e877
+- `ncaaf-live-resim` — **ORPHANED 2026-09-08** — opened 2026-09-05 — session 3492626c — NCAAF has a full live slate and produces NO live-aware model edge To resume: **NO DEP
+- `ncaaf-live-resim-blend` — CLOSED 2026-09-19 (GOAL: MET; live re-sim on inseason_blend_wk3, 138 teams, refresh-worker `c03351aa`) — opened 2026-09-18 — session 259d6003-bff3-416d-835f-12f4f7f584d8
+- `ncaaf-live-resim-wire` — CLOSED 2026-09-10 — opened 2026-09-05 — session 520cd594 — **GOAL: MET on its one testable outcome (`sources_seen {live_resim: 9}` = `live_resimmed 9`; 74-83 rows `live_aware`); edge clause withheld by design; residuals moved to `leads.md`**
+- `ncaaf-live-segment-display` — CLOSED 2026-11-11 8:55 PM CST (GOAL MET: live NCAAF segment rows show a display-only Live proj., 28 of 28 rows the grade allows on matched games, 0 of 48 with an edge; UMass name miss -> todo #791) — opened 2026-11-11 — session d979fc08-9bbf-4e8b-af2d-8f0673e7e877
+- `ncaaf-live-total-dispersion` — CLOSED 2026-11-29 (MERGED into lane `ncaaf-margin-aware-endgame`; its file claims are carried there verbatim) — opened 2026-11-19 — session 89312a71-92f2-4fbc-811d-d4a78ad7f594
+- `ncaaf-live-totals-distribution` — CLOSED — opened 2026-09-25, closed 2026-09-28 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `ncaaf-pace-block` — ORPHANED, **UNOWNED** [ownership sweep 2026-08-31: owning session gone, no live session on this machine] — — NCAAF calibration re-fitted and PROMOTED
+- `ncaaf-player-data` — CLOSED 2026-09-18 (GOAL: MET; artifact on web, 197/209 prop rows projected on the first board after it, Ask last-N + season-to-date + projections live) — opened 2026-09-18 — session 259d6003-bff3-416d-835f-12f4f7f584d8
+- `ncaaf-raw-spreads-k-refit` — CLOSED 2026-11-24 (GOAL MET: verdict KEEP-1.80 -- #780's rule passes at k 1.87 on 116,788 states / 449 games, but the walk-forward re-fit minus the served 1.80 on 11-14..11-21 is +0.00000; no code change, no betting change) — opened 2026-11-24 — session 6bcf0cef-56b5-4859-9cd4-14c4f0896a9c
+- `ncaaf-schedule-fallback` — ncaaf-schedule-fallback — **CLOSED-VERIFIED 2026-08-16 — `#445` fixed in `483bb9dd`, on `origin/main`. NOT DEPLOYED (NCAAF opens 08-29)** — opened 202 → `lanes_closed.md`.
+- `ncaaf-segment-capture` — **ORPHANED 2026-09-08** — opened 2026-09-05 — session 3492626c-1ec4-4366-9dbe-f194ae319c84 To resume: **NO FILES CLAIMED** (deliberate -- claiming the
+- `ncaaf-segment-markets` — **CLOSED-VERIFIED 2026-09-08** — opened 2026-09-05 — session 3492626c-1ec4-4366-9dbe-f194ae319c84 — **SETTLEMENT HAZARD CONFIRMED, FIXED AND LANDED (`
+- `ncaaf-segment-projections` — CLOSED — opened 2026-09-26, closed 2026-09-26 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `ncaaf-segment-refusal-cost` — CLOSED 2026-11-29 (GOAL MET 2026-10-31; the block itself said CLOSE-READY) — opened 2026-10-15 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `ncaaf-segment-skill` — CLOSED 2026-11-14 (GOAL MET: pre-registered `eda9dbd3a`, graded once, totals and spreads LOSE / h2h parity over 161 games; on main `f73b8a84a`, loaded 23:32Z; first served grid 1,641 of 1,641 segment rows from `measured_market_skill`) — opened 2026-11-14 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `ncaaf-sim-history-order-dedupe` — CLOSED 2026-11-18 12:50 AM CST (GOAL MET: on main `0a60d9e0a`, loaded 17:01:55Z 11-17; the 06:37:28Z 11-18 run logged `sim_history_kept=unchanged` with 37 of 66 rows reordered, files stay 6) — opened 2026-11-17 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `ncaaf-sim-inseason-ratings` — CLOSED 2026-09-18 (GOAL: MET; blend applied 23:16:15Z, served 57/57 before Saturday kickoffs; totals effect unmeasured -> todo #677) — opened 2026-09-18 — session 259d6003-bff3-416d-835f-12f4f7f584d8
+- `ncaaf-sim-write-history` — CLOSED 2026-11-15 (GOAL MET: on main `281c809a6`, loaded 01:44:01Z, first kept pair 16:46:12Z byte-identical to the live write) — opened 2026-11-14 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `ncaaf-skipped-no-fair` — CLOSED — opened 2026-10-19 — closed 2026-10-19 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `ncaaf-tbd-kickoff-date` — CLOSED 2026-09-11 — opened 2026-09-11 — session 53eaee9c-46e9-4c34-8075-d63d7f63c933 — **GOAL MET: the TBD Saturday games left Friday's strip and read "Sat Sep 12 · TBD" on Saturday, on refresh-worker `889d4e12` and web `0022ecb1`.**
+- `ncaaf-total-level-shrink` — CLOSED — opened 2026-10-03 — closed 2026-10-05 — session 7e94d2ff-ea54-4a59-9c79-2ddb1bea2bad (closed by session 64f14d78-ac15-4773-a94d-8f1f398abafd)
+- `ncaaf-window-reason` — CLOSED 2026-09-11 — opened 2026-09-09 — session 2edf8b82-9f8a-4d32-bf26-ca43ecd1ea5a
+- `news-availability-gate` — CLOSED 2026-10-26 (GOAL MET) — opened 2026-10-14 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `news-price-follow` — CLOSED — opened 2026-10-14 — closed 2026-10-23 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `nfl-backfill-autorun-gate` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session d6560bc6-3305-4921-8030-c94ae21898bc
+- `nfl-chip-week-resolution` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `nfl-engine-level-2026` — CLOSED 2026-11-17 GOAL MET — opened 2026-11-17 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `nfl-engine-level-refit` — CLOSED 2026-11-18 GOAL MET — opened 2026-11-18 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `nfl-fantasy-projections` — CLOSED-VERIFIED 2026-08-21 — `/nfl/fantasy` live: ESPN-scoring 2026 season+weekly projections, VOR board, and a news layer that captures, accumulates and renders (web `003a5866`)  → `lanes_closed.md`.
+- `nfl-game-day-injuries` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #690) — opened 2026-09-27 — session 2aff0397-c3cb-5c6f-8719-4d90ab9ce110
+- `nfl-gameline-kickoff-shard` — CLOSED 2026-11-16 (GOAL MET: MNF in-play game lines filed to 11-16, overlay 11-16 built, Games Rail served them 11 of 12 polls; filing line readable) — opened 2026-11-16 — session a64727a8-3eef-46d7-829e-0844ab4012ff
+- `nfl-kalshi-clv-pooled` — CLOSED (GOAL MET) — opened 2026-10-09 — closed 2026-10-26 — session f628c245-6aae-4710-a0e7-829c2a108ddb
+- `nfl-kalshi-forward-clv` — CLOSED — opened 2026-10-03 — closed 2026-10-06 — session 05b01a84-7abe-45fd-a8e9-c50ee819da1e
+- `nfl-layer2-kalshi-identity` — CLOSED 2026-09-13 — opened 2026-09-10 — session 53eaee9c-46e9-4c34-8075-d63d7f63c933 — **GOAL MET: Kalshi NFL prop quotes carry display labels and game identity (1,299 of 1,299 in web's 09-13 shard), and with games live 0 served NFL rows lack identity; the prop-artifact half was met 2026-09-10.**
+- `nfl-level-refit-load` — CLOSED 2026-11-24 GOAL MET — opened 2026-11-24 — session 0cf600c8-378a-4942-aaba-a7e90777f5ac
+- `nfl-live-card-situation` — CLOSED 2026-11-24 (GOAL MET: Sun 11-22 probe, 560 live chip reads, 0 numeric team ids or bare yard numbers) — opened 2026-11-17 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `nfl-live-distribution-grade` — CLOSED — opened 2026-09-27, closed 2026-09-28 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `nfl-live-gameline-full-rows` — CLOSED — opened 2026-09-28 — closed 2026-10-13 — session 3b474634-19d1-487d-bc28-3b3cc0bd2b1d — ADOPTED 2026-09-28 by session 273dc243-a1ed-4fce-94ad-59d4224b7f9e
+- `nfl-live-possession-map` — CLOSED 2026-11-20 GOAL MET (TNF 11-19: 23 of 32 live ticks carried ESPN's real drive, 48 of 66 ok lens reads unmarginalised, 0 tracebacks) — opened 2026-11-16 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `nfl-live-props-board-lane` — CLOSED 2026-09-15 — opened 2026-09-15 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8
+- `nfl-live-props-missing` — CLOSED 2026-09-13 — opened 2026-09-13 — session ed8bb082-2b7f-4de3-8f8c-f33071f42ce0 — **GOAL MET: first zero stage was `events_in_scope` dropping started events (0 of 1,998 props seen after kickoff); fix `637278e3` live on live-odds-worker, and Layer 2 served 278 live NFL props at 22:44:36Z (0 before).**
+- `nfl-live-resim-activation` — CLOSED — opened 2026-09-24, closed 2026-09-29 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31 — **GOAL: MET** (verification ran; see the goal-verdict bullet below). Closed to release `syndicate/features/shared/board_enrichment.py` and `syndicate/features/shared/live_gameline_join.py` to lane `live-gameline-zero-attribution`; a GOAL-MET lane left OPEN is the drift the protocol warns about, and its claim was blocking work on a different function.
+- `nfl-live-resim-event-seeds` — CLOSED 2026-11-24 (GOAL MET: Sun 11-22 probe, 116 of 116 ok live-resim lanes seed_basis=event) — opened 2026-11-17 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `nfl-live-resim-flagged` — **ORPHANED 2026-09-08** — opened 2026-09-07 — session 3492626c — **BUILT, DEFAULT OFF, and NOT WIRED. The producer exists and nothing calls it. `SYNDI
+- `nfl-live-segment-every-run` — CLOSED 2026-11-29 (TNF reading 2026-11-19 NOT MET, nothing since; owed item moved to todo #876) — opened 2026-11-17 — session a64727a8-3eef-46d7-829e-0844ab4012ff
+- `nfl-live-segment-interval` — CLOSED 2026-10-05 — opened 2026-10-03 — session b9bb5f37-63b9-43e2-b07d-5ca0255fa39f
+- `nfl-live-timeouts` — CLOSED 2026-11-17 GOAL MET — opened 2026-11-16 — session 69e3a2e5-cd12-4466-8b53-61cefde5fd8b
+- `nfl-live-total-underprojection` — CLOSED 2026-11-16 (GOAL MET: possession never passed, -1.47 of Q4 per resume; engine ~2 low on 2026 ratings; todo #813) — opened 2026-11-16 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `nfl-live-width-fit` — CLOSED 2026-11-15 (GOAL MET: k measured; it sits at the fit's bound and no k beats the market) — opened 2026-11-15 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `nfl-mnf-settlement-lag` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-13 — session d4409ac4-6318-47ee-87d5-fa88304fd907
+- `nfl-ncaaf-ui-parity` — **CLOSED-VERIFIED 2026-09-08, REOPENED AND RE-CLOSED THE SAME DAY** — opened 2026-09-07 — session 5f605b51-5a4b-4bac-a629-10d7ed796928 — **GOAL (verba
+- `nfl-pbp-fetcher` — nfl-pbp-fetcher — **CLOSED-VERIFIED 2026-08-16 18:31:15Z — pbp_2025.csv written on the mounted disk (97,951,481 bytes, 46,452 REG plays) and the guard → `lanes_closed.md`.
+- `nfl-pbp-root-resolution` — nfl-pbp-root-resolution — **CLOSED 2026-08-16 — resolution mechanism PROVEN CORRECT and the hypothesis FALSIFIED in the same reading. `#441` root caus → `lanes_closed.md`.
+- `nfl-profile-load` — CLOSED 2026-11-17 GOAL MET — opened 2026-11-16 — session 69e3a2e5-cd12-4466-8b53-61cefde5fd8b
+- `nfl-projection-et-datekey` — **CLOSED-VERIFIED 2026-09-08** — opened 2026-09-04 — session 3492626c-1ec4-4366-9dbe-f194ae319c84 — **DEFECT CONFIRMED ON `origin/main`, FIXED, MUTATI
+- `nfl-prop-certainty-refusal` — CLOSED 2026-09-12 — opened 2026-09-12 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8
+- `nfl-prop-grading` — ORPHANED 2026-09-17 — opened 2026-09-10 — session 2edf8b82-9f8a-4d32-bf26-ca43ecd1ea5a (archived 2026-09-11, so UNOWNED) — **ORPHANED, UNOWNED [ownership sweep 2026-09-17 ~17:10Z, session a1e40980, user decision: owning session 2edf8b82 archived 2026-09-11, transcript idle 143.0 h; no uncommitted ...** — body in `lanes_history.md`.
+- `nfl-prop-missing-odds-relaunch` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #749) — opened 2026-10-06 — session d81bf86d-f97e-489e-aaa4-3c97318e959e
+- `nfl-prop-name-roster-first` — CLOSED 2026-11-14 (GOAL PARTLY MET) — opened 2026-11-14 — session 35bdf3a7-5afc-483e-98bb-d0d7f4d2ecc3
+- `nfl-prop-projection-atomic-write` — CLOSED 2026-11-16 (GOAL MET: loaded 02:00:09Z; the 02:50:22Z rewrite installed a new inode, 0 JSONDecodeError, 0 `.tmp` left) — opened 2026-11-15 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `nfl-prop-projection-input-refresh` — CLOSED 2026-10-05 (GOAL MET) — opened 2026-10-05 — session b9bb5f37-63b9-43e2-b07d-5ca0255fa39f
+- `nfl-prop-week-substrate` — CLOSED 2026-09-19 — opened 2026-09-17 — session 4a583d41-5e1a-477f-82f6-04aaabbf368c — **GOAL: MET.** `NFL_PROP_PROJECTION_LAUNCHING season=2026 week=2` 01:24:46Z; `nfl_prop_projections_2026_wk2.json` on web with row_count 1,614. Reading: `deploys.md` 2026-09-19 01:25:24Z entry. — body in `lanes_history.md`.
+- `nfl-props-autorun-e2e` — **CLOSED-VERIFIED 2026-09-08** — opened 2026-09-08 — session 5f605b51-5a4b-4bac-a629-10d7ed796928
+- `nfl-props-backtest-seam` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `nfl-props-precompute` — **CLOSED-VERIFIED 2026-09-08** — opened 2026-09-08 — session 5f605b51-5a4b-4bac-a629-10d7ed796928 — **GOAL (verbatim): "`/nfl/props` serves real prop
+- `nfl-props-stub-premise` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `nfl-rail-segment-cadence` — CLOSED 2026-11-17 (GOAL MET: the 600 s NFL quarter/half fetch vs the 300 s overlay limit; 52% of MNF minutes without fresh quarter/half rows; fix is the user's decision, todo #823) — opened 2026-11-17 — session a64727a8-3eef-46d7-829e-0844ab4012ff
+- `nfl-rating-units` — CLOSED 2026-09-10 — opened 2026-09-06 — session 520cd594 — **GOAL: MET: units hypothesis FALSIFIED (r 0.9967), the scale constant was the defect; prod wk1 `margin_mean` sd 0.980 -> 4.379 as predicted; does NOT license pricing**
+- `nfl-seam-audit-residual` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `nfl-segment-capture-e` — CLOSED — opened 2026-10-22 — closed 2026-10-23 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `nfl-segment-model` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #752) — opened 2026-10-08 — session unowned (opened at user request 2026-10-08 by session d4409ac4 for pickup; not worked there)
+- `nfl-segment-skill` — CLOSED 2026-11-15 (GOAL MET: 18 measured entries on main `fee389971`, loaded 11-14 15:38Z; 31 of 31 served Sunday segment rows carry `measured_market_skill` with the entry's own established loss) — opened 2026-11-13 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `nfl-sgp-builder` — CLOSED — opened 2026-10-16 — closed 2026-10-25 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `nfl-source-root-seam-audit` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `nfl-total-residual-dispersion` — CLOSED 2026-09-23 — opened 2026-09-23 — session dae18452
+- `nfl-usage-publish` — CLOSED 2026-09-18 — opened 2026-09-17 — session 4a583d41-5e1a-477f-82f6-04aaabbf368c — **GOAL: MET.** `nfl_fantasy_usage_2025/2026.json` published to web 22:30:21Z; production checklist NFL `recent_form` 8/8 (was 0/5). Reading: `deploys.md` 2026-09-18 22:30:21Z entry. — body in `lanes_history.md`.
+- `nhl-cards-headshot-latest` — CLOSED 2026-10-08 (GOAL MET: served NHL props headshots /latest/, 15/15 HTTP 200, deploys.md 18:52Z) — opened 2026-10-08 — session 3c03f29e-cbc0-43c8-a365-9b598352db50
+- `nhl-compact-card-start-time` — CLOSED — opened 2026-09-22 — closed 2026-10-05 — session 3692ff18-8c0a-4e3c-9144-62db455acf14
+- `nhl-confirmed-goalies` — CLOSED — opened 2026-10-05 — closed 2026-10-05 — session 9ed26377-0ef3-4416-bc7b-54428f87ce5c
+- `nhl-drop-started-game-belt` — CLOSED — opened 2026-09-26, closed 2026-09-26 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `nhl-early-season-shot-volume` — CLOSED — opened 2026-10-06 — closed 2026-10-06 — session 5704bbd4-3c4f-4d88-9549-fa59e24ab70a
+- `nhl-elite-assists` — CLOSED — opened 2026-10-05 — closed 2026-10-05 — session 5704bbd4-3c4f-4d88-9549-fa59e24ab70a
+- `nhl-elite-pp-onice` — CLOSED — opened 2026-10-05 — closed 2026-10-06 — session 5704bbd4-3c4f-4d88-9549-fa59e24ab70a
+- `nhl-ev-rotation` — CLOSED — opened 2026-10-05 — closed 2026-10-05 — session 5704bbd4-3c4f-4d88-9549-fa59e24ab70a
+- `nhl-ev-rotation-fullseason` — CLOSED — opened 2026-10-05 — closed 2026-10-05 — session 5704bbd4-3c4f-4d88-9549-fa59e24ab70a
+- `nhl-game-any-line-pricing` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #751) — opened 2026-10-08 — session unowned (opened at user request 2026-10-08 by session d4409ac4 for pickup; not worked there)
+- `nhl-game-projections` — CLOSED — opened 2026-09-26, closed 2026-09-26 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `nhl-game-state-past-dates` — CLOSED — opened 2026-09-26, closed 2026-09-26 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `nhl-headshot-docstring` — CLOSED 2026-10-08 (GOAL MET: docstring-only, 35/35 layer2 tests; loan returned) — opened 2026-10-08 — session 3c03f29e-cbc0-43c8-a365-9b598352db50
+- `nhl-hitrate-pool-team-match` — CLOSED 2026-10-28 (GOAL MET with A1: on main c1a2fb4a, measured; first build FALSIFIED as registered) — opened 2026-10-28 — session a6134f5b-5e22-4d44-a4a2-4f2c1ba43772
+- `nhl-inplay-props-drop` — CLOSED 2026-11-19 7:45 AM CST (GOAL MET: the first NHL night with the pull ON met all 5 registered metrics, 2 of 315 builds empty vs 33 of 76, 0% of in-play time without fresh props; reading `a24c7c7b2`; user "Close and archive") — opened 2026-11-17 — session 8edcf8eb-b191-4bb6-bd5c-1d7ac675f5c4
+- `nhl-lines-backtest` — CLOSED — opened 2026-10-02 — closed 2026-10-05 — session 9ed26377-0ef3-4416-bc7b-54428f87ce5c
+- `nhl-lineup-status` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-16 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `nhl-live-endgame-calibration` — CLOSED 2026-11-12 — opened 2026-11-11 — session 87074b1f-3325-4c92-871d-b22851478134 — **GOAL MET: end-game fitted (p 0.38, ramp 90 s, margin only), loaded on live-odds-worker 22:34:21Z, served readings MET 11-12 (liveEndgame on every re-simmed lane; P3 one-goal leader P(by 2+) 0.475 / 0.42 vs fit 0.425); ledger v6 NHL reading MET**
+- `nhl-live-overtime` — CLOSED 2026-11-14 (GOAL MET: OT is sudden death on the shown clock; loaded 21:28Z, served lanes carry liveOvertime from 02:11Z; an OT-state served read is armed, not owed) — opened 2026-11-13 — session 87074b1f-3325-4c92-871d-b22851478134
+- `nhl-live-period-remainder` — CLOSED 2026-11-14 (GOAL MET: the rest of the current period is played as regulation; loaded on live-odds-worker 19:42:50Z, served lanes carry livePeriodRemainder play regulation from the first read) — opened 2026-11-13 — session 87074b1f-3325-4c92-871d-b22851478134
+- `nhl-live-puckline-display` — CLOSED 2026-11-11 (GOAL MET) — opened 2026-11-10 — session 87074b1f-3325-4c92-871d-b22851478134
+- `nhl-live-puckline-grade` — CLOSED 2026-11-11 — opened 2026-11-11 — session 87074b1f-3325-4c92-871d-b22851478134 — **GOAL MET: graded DO NOT PRICE (findings_2026-11-11_nhl_live_puckline_grade.md); the ledger v6 recorder LOADED 19:44:53Z (reachability MET on NCAAB). The owed NHL recorder reading and the engine fix moved to lane nhl-live-endgame-calibration**
+- `nhl-live-puckline-regrade` — CLOSED 2026-11-14 (GOAL MET: PASS on all four pre-registered criteria as an upper bound; the 11-11 engine on the same inputs FAILS (2) and (4); licenses the recorder's market grade, NOT pricing) — opened 2026-11-14 — session 87074b1f-3325-4c92-871d-b22851478134
+- `nhl-live-resim-slate-root` — CLOSED 2026-11-10 (GOAL MET: NYR@EDM re-simmed live 11-09 7:05 PM CST, NHL join index=1, served moneyline 1 of 1 and totals 2 of 2 live NHL rows with a live number; puck line blank by design) — opened 2026-11-08 — session e1aa93b0-e5f4-4422-a186-b82171244058
+- `nhl-live-score-effects` — CLOSED 2026-11-14 (GOAL NOT MET: FAIL on pre-registered (3) (4) (5); scale 0 closes the mid-game centre but the priced moneyline gains nothing out of sample and the early margin widens; nothing ships) — opened 2026-11-14 — session 87074b1f-3325-4c92-871d-b22851478134
+- `nhl-live-total-calibration` — CLOSED 2026-11-14 (GOAL MET in substance: the early total bias is fixed by total-only thinning, keep 0.85 / 240 s with the end-game counted, not by a goals_per_60 scale, which stays 1.0; loaded 17:57Z, served reading MET 02:22Z) — opened 2026-11-13 — session 87074b1f-3325-4c92-871d-b22851478134
+- `nhl-ncaab-club-maps` — CLOSED — opened 2026-09-23, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `nhl-nfl-actual-read-time` — CLOSED 2026-11-15 (GOAL MET for the read-time Actual on both sports: NFL Sunday 5 polls, 0 split groups, 2,206 of 2,206 equal to the published block, 0 Live proj. / model edge; NHL 11-11 the same, except its pregame-edge rows, a separate lead) — opened 2026-11-10 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `nhl-nfl-live-prop-actuals` — CLOSED 2026-11-10 (GOAL MET: served 11-10 02:52Z NHL 37/38 and NFL 123/125 live props carry an Actual, 0 priced; NHL Live proj. withheld by measurement; read-time freshness owed as todo #769 (c)) — opened 2026-11-08 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `nhl-player-game-log` — CLOSED, GOAL MET — opened 2026-09-18, closed 2026-09-20 15:4xZ — session 4a583d41-5e1a-477f-82f6-04aaabbf368c — **`#674`: the 2026-27 preseason games reached web's NHL player log on schedule** — body in `lanes_history.md`.
+- `nhl-pp-units-real-toi` — CLOSED — opened 2026-10-04 — closed 2026-10-05 — session 5704bbd4-3c4f-4d88-9549-fa59e24ab70a
+- `nhl-puckdrop-odds-freshness` — CLOSED 2026-11-19 (GOAL MET: drop -> first in-game NHL odds median 194 s over 43 games, 0 over 900 s; dominant part the live loop's launch-attempt cadence; read-only, nothing built) — opened 2026-11-19 — session bb342d07-377f-4970-b4d6-da56ed921547
+- `nhl-saves-overdispersion` — CLOSED — opened 2026-10-05 — closed 2026-10-06 — session 9ed26377-0ef3-4416-bc7b-54428f87ce5c
+- `nhl-saves-skill-registry` — CLOSED — opened 2026-10-05 — closed 2026-10-05 — session 9ed26377-0ef3-4416-bc7b-54428f87ce5c
+- `nhl-scratch-dilution` — CLOSED — opened 2026-10-05 — closed 2026-10-05 — session 5704bbd4-3c4f-4d88-9549-fa59e24ab70a
+- `nhl-season-inputs-in-season` — CLOSED 2026-11-29 (GOAL MET 2026-10-05; the Nov 1 switch-on reading MET 2026-11-01) — opened 2026-10-03 — session 9ed26377-0ef3-4416-bc7b-54428f87ce5c
+- `nhl-season-readiness` — CLOSED 2026-09-19 — opened 2026-09-16 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8 — body in `lanes_history.md`.
+- `nhl-sgp-builder` — CLOSED — opened 2026-10-16 — closed 2026-10-25 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `nhl-stats-rest-cache` — CLOSED 2026-11-18 (LOADED 16:45:40Z via fleet ff 59fbefc71; pregame NHL generation 293 -> 85 s, warm stats calls 14 of 180 (uncached teams only), uncached rebuild byte-identical) — opened 2026-11-18 — session c90efb72-3676-4e6f-bf0c-f7f9478d86e6
+- `nhl-v-initial-name-key` — CLOSED 2026-10-28 (GOAL MET: (d) on main f2062fb3, measured; (c) scheduled sgp-pjoint-forward-read-1124) — opened 2026-10-28 — session a6134f5b-5e22-4d44-a4a2-4f2c1ba43772
+- `nhl-vendor-delete` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-20 — session 2d413211
+- `nhl-vendor-deletion-scope` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-20 — session 2d413211
+- `nhl-venue-price-gap` — CLOSED 2026-11-01 (GOAL MET: fix 4520b47ae live on the fleet; NHL DecisionRecords with a venue price 0/608 -> 329/486) — opened 2026-10-31 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `no-market-price-test-fallout` — CLOSED — opened 2026-10-20 — closed 2026-10-20 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `novig-artifact-oversize` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `odds-history-match-precompute` — CLOSED 2026-09-18 (GOAL: MET) — opened 2026-09-18 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — body in `lanes_history.md`.
+- `odds-lane-sport-deadline` — CLOSED 2026-11-20 (GOAL NOT MET: the deadline and both NHL splits are LOADED and held on the healthy path; the slow-NHL-API case they exist for was never seen in production) — opened 2026-11-17 — session bb342d07-377f-4970-b4d6-da56ed921547
+- `odds-run-135535-failure` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `one-engine-alignment-audit` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-10-20 — session e13a70a0 (side session of 332cb014's group)
+- `one-read-746-747-749` — CLOSED 2026-11-11 (GOAL MET: #749 / #747 / #746 read and recorded, deploys.md 2026-11-12 00:28Z; all three archived to todo_closed.md) — opened 2026-11-11 — session 345d60ab-9db5-4a93-9d01-d57374578f65
+- `onedrive-path-refs` — CLOSED 2026-11-13 (goal MET: ad83437e3 + 25ed212a4; scripts/ grep leaves only the helper docstring, in-play two-path fallbacks, move_git_store history; 9+18 tests pass; loan returned) — opened 2026-11-13 — session eeaddaa6-9251-44ab-b4c4-546b2d84cd8e
+- `open-bet-live-status` — ORPHANED, **UNOWNED** [ownership sweep 2026-08-31: owning session gone, no live session on this machine] — — opened 2026-08-26 — session syndicate-27
+- `open-block-bloat-batch` — CLOSED — opened 2026-09-25, closed 2026-09-25 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `ops-dashboards-hub` — CLOSED 2026-11-25 (GOAL MET: /ops/dashboards live on the fleet since the 13:54:07Z 11-25 web reload, signed-out 302 to the portfolio login, 3 tabs 200 from data/reports) — opened 2026-11-20 — session 86352bc9-921d-487c-bd24-c943dc6b8b98
+- `ops-export-schedules` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-20 — session 2d413211
+- `ops-snapshot-index-join-path` — CLOSED 2026-09-28 — opened 2026-09-28 — session acb76ba7-70eb-4b26-b7b8-3cb425e6a6a0
+- `optimizer-model-ev-basis` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-10-19 — session e2cb7507-97e9-429c-8ff9-64bb8ee4aa1e
+- `optimizer-props-tier` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-10-14 — session 57bbae67-d845-4808-86a8-9753482aba57
+- `order-model-view` — **ORPHANED 2026-09-08 -- VERIFY OWED** — opened 2026-09-03 — session 3492626c — **LIVE ON BOTH ORDER SERVICES (`04187cdf`); VERIFY STILL OWED after 10
+- `order-sizing-provenance` — CLOSED 2026-10-22 — opened 2026-10-21 — closed 2026-10-22 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `orphan-worktree-salvage` — CLOSED 2026-11-01 (all 3 ALREADY-ON-MAIN; removed, branches deleted) — opened 2026-11-01 — session 6b4b1af9-1d77-48e7-a805-c3788e04c4f8
+- `outcome-gate-null-baseline` — CLOSED 2026-11-13 (GOAL NOT MET: FALSIFIED, RC46 not refused; default restored; nothing loaded) — opened 2026-11-13 — session c2fd17f8-7d77-4eed-b025-0830211e05b3
+- `paper-alongside-live` — CLOSED 2026-11-29 (owner quiet since ~10-24 and the paper page retired 2026-11-17; its execution_ledger.py / execute_portfolio.py claims are released) — opened 2026-10-20 — session f8387262-598d-4012-b3ad-d1442d471263
+- `paper-bet-optimization` — CLOSED 2026-11-29 (GOAL NOT MET, abandoned: first pass NO-GO 2026-10-22; the paper page was retired 2026-11-17) — opened 2026-10-20 — session 6200a74b-6bc7-4ffe-9115-f725eedff2a5 — **GOAL: NOT MET — first pass NO-GO on selection (venue paper −12.0% ± 5.1, 807); FORWARD TEST pre-registered from 2026-10-20T16:18:24Z (paper recording resumed via 1006cb75): H3 band decision at >= 300 venue+live bets, H1 in-play vs pregame, H2 dog vs fav; weekly reading Mondays 9:00 AM CT (task paper-bet-optimization-forward)**
+- `paper-endpoint-request-path` — CLOSED 2026-11-17 (GOAL DRIFTED: fix on main 2148f99cb, A/B identical; the user then retired the page, lane paper-page-retirement) — opened 2026-11-17 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `paper-evicted-grading` — CLOSED 2026-10-29 — opened 2026-10-27 — session 7833a791-56c8-4845-99a7-d81bad2b6608 (adopted 2026-10-27 16:2xZ; opened by session e32fef1a for pickup; Phase 0 item 4 of #736)
+- `paper-execution-ledger-batch` — CLOSED 2026-09-18 (GOAL: MET) — opened 2026-09-18 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — body in `lanes_history.md`.
+- `paper-page-retirement` — CLOSED 2026-11-17 (GOAL MET: retired on the fleet 21:53Z; 302 / 410 / no Paper link; widened record line live 22:19Z) — opened 2026-11-17 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `past-date-chips-later-dated` — CLOSED — opened 2026-12-02 — session 58f466f9-5a69-4f67-93ec-832dff3e5f85
+- `phase3-staked-probability` — **ORPHANED 2026-09-08 -- STEP 1 OF 6 DONE** — opened 2026-09-04 — session 3492626c-1ec4-4366-9dbe-f194ae319c84 To resume: `staked_probability` shipped
+- `pinnacle-coverage-d5` — CLOSED (GOAL MET) — opened 2026-10-31 — closed 2026-10-31 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `pinnacle-prop-swap` — CLOSED (GOAL MET) — opened 2026-10-31 — closed 2026-10-31 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `pm-trader-strategies` — CLOSED — opened 2026-10-24 — closed 2026-10-25 — session dbda2142-f3b3-4a69-af99-bbe43fa9a406
+- `polling-idle-pause-all` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-18 — session f26bba3b-72ee-4f8c-9721-3f8c7e4678f1 (session ARCHIVED at checkpoint 2026-09-19 ~16:05Z; lane is free to adopt)
+- `polymarket-ask-pricing` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-11 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8 (ADOPTED 2026-09-15 ~10:55 CDT from archived 7a239b89 on user instruction "adopt polymarket-ask-pricing"; `session_worktree.py adopt`: nothing of this lane's in the primary tree) — **STEP 1 VERIFIED; STEP 2's FLAG IS LIVE on live-odds-worker (`cc141267`, 23:27:50Z) and its reading is UNMEASURED, not failed** -- 0 `POLYMARKET_PRICED_AT_ASK` decisions in the first 45 min
+- `polymarket-balance-detail` — CLOSED 2026-09-23, GOAL MET — opened 2026-09-23 — session 236bd219-f6ce-4a72-b4fe-c01486105d6d — **Outcome: the balance stamp records the encumbrance and the venue's own fields (`6255f91b`, live-odds-worker `49b8881b` 17:05:18Z). First post-deploy stamp: `marginRequirement` **6.12** against a 6.12 gap -- ANSWERED, and `pendingWithdrawals` (the leading candidate) REFUTED at 0. 8 tests; 90 across the balance suites. The kalshi shard logic in that file was not touched and its claim note stands.**
+- `polymarket-blocks-trim` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `polymarket-cbb-pairing` — CLOSED (GOAL MET) — opened 2026-11-04 — closed 2026-11-04 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `polymarket-corners-btts-order-branch` — CLOSED 2026-09-24, GOAL MET on the measured clause — opened 2026-09-23 — session a3eac387-559b-455c-bc5e-195c2a678c28
+- `polymarket-e2e-review` — CLOSED 2026-09-11 — opened 2026-09-11 — session 7a239b89-c8fd-49b7-ba5a-e41bb9d4d9bc — **GOAL MET: the review went to the user, who decided. The decision was executed in `f8b67afa` and verified at 15:51:04Z (`refused={'market_paused': 3}`, near-even pregame h2h placed, no hold key)**
+- `polymarket-fee-quadratic` — CLOSED 2026-10-23 (GOAL MET) — opened 2026-10-23 — session 9333b297-2d6c-4fdc-8f27-9dc7d7ebe699
+- `polymarket-h2h-nickname-sides` — CLOSED — opened 2026-09-23 — closed 2026-10-07 — session 236bd219-f6ce-4a72-b4fe-c01486105d6d
+- `polymarket-nba-alt-lines` — CLOSED 2026-11-29 (built (tests/test_polymarket_nba_alt_lines.py on main), never verified; no status since 2026-10-24) — opened 2026-10-24 — session 6be345a0-e307-4384-84b8-2c5c5cdfc626
+- `polymarket-nba-join` — CLOSED — opened 2026-10-23 — closed 2026-10-24 — session 85cc08af-c9c8-4880-b140-f07e6c824a2a
+- `polymarket-no-price-convention` — CLOSED 2026-09-15 — opened 2026-09-15 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8 — **GOAL: MET (n=1)**
+- `polymarket-pregame-price-gate` — ORPHANED, **UNOWNED** [ownership sweep 2026-08-31: owning session gone, no live session on this machine] — — opened 2026-08-31 — session 6475567d-f806
+- `polymarket-rejected-resubmit-loop` — CLOSED-ABANDONED 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-15 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8
+- `polymarket-side-price-mirroring` — CLOSED — opened 2026-10-19 — closed 2026-10-19 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `polymarket-slate-budget` — CLOSED 2026-09-11 — opened 2026-09-11 — session 7a239b89-c8fd-49b7-ba5a-e41bb9d4d9bc — **GOAL MET: the slate keeps what the join can price (`3bafdd2b`: 13,540 game lines kept, 0 dropped), and NCAAF/NFL reach their weekend markets (`1e1285a4`: `QUOTE_CAPTURE sports=['ncaaf','nfl','soccer']`, join 3.18 s).**
+- `polymarket-slate-off-odds-loop` — CLOSED 2026-11-24 (GOAL MET: P1-P6 all PREDICTED on the first live window 00-05Z 11-25; iteration p90 123 s, 0 of 203 over 180 s, attempt gap p90 134 s, 0 slow slate iterations, credits an hour -22% vs 11-20; read by lane layer2-rail-monitor) — opened 2026-11-19 — session bb342d07-377f-4970-b4d6-da56ed921547
+- `polymarket-yes-leg-binding` — ORPHANED, **UNOWNED** `[session 5611932c ARCHIVED 2026-09-01 ~01:4xZ]` — — opened 2026-08-30 — **SHIPPED + DEPLOYED; THE LEG CHOICE IS STILL UNVALIDAT
+- `polymarket-zip-site-enumeration` — CLOSED — opened 2026-10-20 — closed 2026-10-20 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `portfolio-decision-and-execution` — ORPHANED, **UNOWNED** [ownership sweep 2026-08-31: owning session gone, no live session on this machine] — — opened 2026-08-22 — session 9324a3e5-364e
+- `portfolio-edge-measurement` — CLOSED 2026-11-16 (GOAL MET: readout reproduces 11-16; gate adopted, clock = any betting change) — opened 2026-11-16 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `portfolio-ledger-service-split` — ORPHANED, **UNOWNED** [ownership sweep 2026-08-31: owning session gone, no live session on this machine] — — opened 2026-08-22 — session 74a0966a-a9fe
+- `portfolio-no-family-exclusion` — CLOSED 2026-09-16 — opened 2026-09-16 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (2026-09-16 ~16:25 CT). D1 (`4484cae1`, family exclusion removed): first plan after go-live had no `market_family_excluded` (`deploys.md` 16:22:45Z). Body in `lanes_history.md`.**
+- `postwrite-reads-primary-marker` — CLOSED 2026-09-28 — opened 2026-09-28 — session acb76ba7-70eb-4b26-b7b8-3cb425e6a6a0
+- `preflight-board-build-hold` — CLOSED, GOAL MET (re-verified 2026-09-21 ~15:2xZ from a session worktree, after a same-day reopen) — opened 2026-09-19, closed 2026-09-20 16:26Z — session a1e40980-cceb-493f-adf9-5a5ca879acf6
+- `preflight-expectation-baseline` — CLOSED 2026-09-15 — opened 2026-09-15 — session 3a65723e-e0d5-42da-bea1-0c61b0c94add — **GOAL MET: preflight returns `NO_EXPECTATION` (exit 6) without a fresh, complete expectation; reachable (6 refusal tests FAIL with the branch disabled) and green with it (124 passed across preflight/guard/cron/worktree lock tests). No deploy: a local script.**
+- `preflight-fleet-path` — CLOSED 2026-10-25 (GOAL MET: preflight reads the fleet by default -- live 15:27Z web/refresh-worker/live-odds-worker returned verdicts with fleet HEAD 6753375b, per-role loaded commits, worker spacing and the fleet board build, 0 Render calls; 74 tests) — opened 2026-10-25 — session 4b29d941-3df8-4b0d-b2d0-f5ec0f49d3a3
+- `pregame-record-keep` — CLOSED 2026-11-11 (GOAL MET: 11-10's NBA lines kept past tip-off, experts read source=kept_lines, 0.54 s CPU per merge, ~2.7 MB/day, 0 failures; deploys.md 2026-11-11 03:06Z) — opened 2026-11-10 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `pricing-plane-v1` — CLOSED-MEASURED 2026-09-12 — opened 2026-09-08 — session 2edf8b82-9f8a-4d32-bf26-ca43ecd1ea5a (archived 2026-09-11, so UNOWNED)
+- `primary-tree-auto-ff` — CLOSED 2026-11-13 (GOAL MET: on main `d692f4e6a` + session-start trigger `2c773a9cb`; installed; a real session start fast-forwarded the primary checkout 2c773a9cb -> 10a2155b3 at 20:13:51Z) — opened 2026-11-13 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `primary-tree-fastforward` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `primary-tree-ff` — CLOSED 2026-11-08 (GOAL MET: primary tree f5427e385 -> 711e299d6 -> 517d47dbc = origin/main at 17:51Z, nothing lost, preflight there has target_is_fleet) — opened 2026-11-08 — session 8a93d939-bc0c-4fd2-aa61-bcd76b63680d
+- `primary-tree-ff-1113` — CLOSED 2026-11-13 (GOAL MET: primary tree `9936ef1fb` -> `5ede12329` at 17:53Z, 425 commits, nothing lost) — opened 2026-11-13 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb
+- `primary-tree-hook-sync` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `profitable-buckets` — **ORPHANED 2026-09-15 — RE-RUN DONE (74 games), NO BUCKET SURVIVES IN ANY MARKET; harness now scores point forecasts vs non-constant nulls** — opened 2026-09-08 — session 3492626c — **NO DEMONSTRATED LIVE-GAMELINE EDGE ON MLB. totals = always-over, spreads q4_late = scoreboard-follower; `findings_2026-09-15_bucket_rerun.md`**
+- `prop-evidence-parity` — CLOSED 2026-09-17 — opened 2026-09-17 — session 4a583d41-5e1a-477f-82f6-04aaabbf368c — **GOAL: MET.** Seven-layer prop evidence live for MLB/WNBA/NBA/NHL/NFL/NCAAF/soccer; production checklist PASS on all four sports with slates; MLB 8 tables -> 10 with its reference answer intact; the BvP ... — body in `lanes_history.md`.
+- `prop-expert-name-key` — CLOSED 2026-11-14 (GOAL MET: NBA quote-index players keyed by the engine's normalize_name; fleet 11-11..11-13 skips 19,907 -> 0, 0 reproduction mismatches; on main `b986a98c9`) — opened 2026-11-14 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `prop-fair-side-lean` — CLOSED 2026-11-29 (verdict delivered: forward read 2026-11-27 MISSED, the lean did not persist) — opened 2026-11-13 — session 35bdf3a7-5afc-483e-98bb-d0d7f4d2ecc3
+- `props-book-coverage` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-16 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `prune-checkout-guard` — CLOSED 2026-09-10 — opened 2026-09-10 — session 4d4e0959-c99d-4777-bebb-37851c341e75 — **GOAL MET: `prune` holds any stale admin dir with a same-named checkout folder in the session root, the directory above it, or beside the main tree, and names the folder. 7/7 tests; main's current version fails the new one. Tooling only, no deploy.**
+- `publish-503-rate-baseline` — CLOSED 2026-09-10 — opened 2026-09-08 — session 435e6279 — **GOAL: MET: publish 503 rate is steady state (34.2% over 24 h; ordinary hours 32.0% > the 23% spike hour); hypothesis falsified**
+- `published-negative-ev` — CLOSED 2026-10-29 (GOAL MET) — opened 2026-10-06 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `pull-window-dated-scope` — CLOSED, PARKED (GOAL: NOT MET), parked 2026-09-21 by user decision — opened 2026-09-17 — session a1e40980-cceb-493f-adf9-5a5ca879acf6
+- `quarantine-mia-tor-rows` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `query-state-cache-oversize` — CLOSED 2026-10-12 (GOAL MET: 0 KEYVALUE_WRITE_REJECTED/TRIMMED over 78 h incl. 3 rollovers, 2-5 snapshots, max 884,658 B) — opened 2026-10-09 — session f2414f71-151a-4a52-bc4e-113e9e478340
+- `quote-state-publish-retry` — CLOSED-ABANDONED 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-13 — session ed8bb082-2b7f-4de3-8f8c-f33071f42ce0
+- `rail-callouts-sim-vs-book` — CLOSED 2026-11-14 (GOAL MET: loaded 20:09Z; on the live page every callout names its table row's line, interval callouts show, ages tick; pipeline options and the spread frame left on todo #803) — opened 2026-11-14 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `rail-interval-frame-fixes` — CLOSED 2026-11-09 (GOAL PARTLY MET: on main + web e75315e62; live college win% withheld VERIFIED 3 -> 0; frame fix replay 3 of 269 changed = the 3 reversed games; served (e)/(g) readings owed, todo #767) — opened 2026-11-09 — session c5cc97a7-c15d-4482-a455-7482f69262af
+- `rail-sport-and-filter-fold` — CLOSED 2026-11-14 (GOAL MET: loaded 00:17Z 11-15; on the fleet page the fold lifts the rail 532 px and the rail's sport chips narrow the rail only) — opened 2026-11-14 — session 0f519972-4890-45d3-8b52-767c7e0a0389
+- `ranking-records-build-cost` — CLOSED — opened 2026-09-17 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8 — body in `lanes_history.md`.
+- `refresh-contention-cost` — CLOSED — opened 2026-09-25, closed 2026-09-25 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `refresh-mutex-visibility` — CLOSED — opened 2026-09-25, closed 2026-09-25 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `refresh-worker-catchup` — CLOSED — opened 2026-09-25, closed 2026-09-26 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `refresh-worker-disk-inventory` — CLOSED 2026-09-13 — opened 2026-09-13 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8
+- `register-implied-from-price` — CLOSED 2026-10-22 — opened 2026-10-22 — closed 2026-10-22 — session 36a5a820-aaa2-4a15-868e-bd8b90d5d331
+- `render-config-retirement` — CLOSED 2026-11-17 4:29 PM CST (GOAL MET: steps 1-3b done; every role carries only the neutral SYNDICATE_* markers since the 21:53Z drained up at 91d865fd5, and no code reads a RENDER* marker since 3b f1a278ed8) — opened 2026-11-17 — session 267d8859-58cc-4764-bc65-c73958ea3adc
+- `render-cron-failures` — CLOSED 2026-09-08, **GOAL: MET 2026-09-09** — opened 2026-09-08 — session e371dfde — **all three defects fixed, deployed and MEASURED, and the SCHEDULED runs the goal asked for are now READ**: `sim-input-reports` `crn-dafj4ie7bikc738q9ol0-29815620` 07:00:35Z→ 07:02:26Z `successful` with `nhl_source ... alarms=21`; `ci-suite` `crn-dafg4h0u01pc73aavs6g-29815680` 08:00:37Z→ 08:44:58Z `nonZeroExit: 1` with **no `oomKilled`**, `collected=16668`, 9/10 steps rc=0, 15 NEW of which 14 are the 3000 MB floor on a 2048 MB runner. Shape change: the layout-independent stable core is **14, not 15**. Block updated in place in `lanes_history.md`; readings in `deploys.md` 2026-09-09 08:44:58Z.
+- `render-events-reader` — render-events-reader — CLOSED-VERIFIED 2026-08-16 — **`scripts/render_events.py` + `tests/test_render_events.py` SHIPPED TO THE TREE (no deploy — this → `lanes_closed.md`.
+- `render-name-cleanup` — CLOSED 2026-11-17 (GOAL MET: parts 1-3 on main, targeted tests green; part 4 OWED on the user's GitHub-App confirmation) — opened 2026-11-17 — session ac50ee6a-e048-4e32-8cd8-1139bc4126c0
+- `render-retirement` — CLOSED 2026-11-16 (GOAL MET: nothing in the repo reads Render; Render-only tools deleted, every fallback on the fleet, deploy tools fleet-only, render.yaml pushes refused by the guard, secrets backed up encrypted without Render; #766 records D5 E1 / D2' keep / D3' retire) — opened 2026-11-15 — session 6786c5e2-e5a9-42bb-bd2a-37b0aa02558f
+- `render-retirement-inventory` — CLOSED — opened 2026-11-07, closed 2026-11-08 — session 36cc0a0e-47c9-4ad6-83aa-c4f05c75d91b — **GOAL MET**
+- `render-web-request-path` — **ORPHANED, UNOWNED, CLAIMS RELEASED** `[session 726ef4ff checkpointed and archived 2026-08-22 ~19:4xZ]` — — **SHIPPED AND MEASURED; ONE ITEM OWED**
+- `render-yaml-env-drift` — CLOSED-STALE 2026-09-23 — opened 2026-09-09 — session b56b699e-f30e-4b57-ace1-c3023a513e5f
+- `repo-move-script-fixes` — CLOSED 2026-11-09 (goal MET; repo moved to C:/Users/tempadmin/Coding/Syndicate 11-09 10:32 CST, V1-V8 read, OneDrive 96,210 files) — opened 2026-11-04 — session eeaddaa6-9251-44ab-b4c4-546b2d84cd8e
+- `repo-out-of-onedrive-plan` — CLOSED 2026-11-07 (goal MET 2026-11-04: plan on main, presented; the move itself is tracked by repo-move-script-fixes) — opened 2026-11-04 — session eeaddaa6-9251-44ab-b4c4-546b2d84cd8e
+- `restate-live-edge-withhold` — CLOSED 2026-11-11 — opened 2026-11-11 — session 386d4115-6e7b-47e3-9ff7-be3914d851cb — **GOAL MET: `5c8eec41a` loaded on web 18:11:22Z; restated-live pregame-priced cards with a model edge 20 -> 0 and college pregame Win% 20 -> 0 on one build snapshot (deploys.md 2026-11-11 18:11:22Z)**
+- `s1-freshness-study` — CLOSED 2026-11-18 1:22 PM CST (GOAL MET: registered test ran; H-fresh FALSIFIED, TEST fresh-only minus all +0.21 pp [-2.82, +3.24] at N = 10 min; no challenger rule; prereg `5ee9e18c1`, result `5affebf41`) — opened 2026-11-18 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `s6-adverse-selection` — CLOSED 2026-11-29 (verdict delivered: registered forward read NO-GO 2026-11-23 (findings_2026-11-19_s6_adverse_selection.md)) — opened 2026-11-19 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `s7-combos-props` — CLOSED 2026-11-19 (GOAL MET: arm A funnel-only + projection, the A5 read stays with its 11-24 task; arm B NO CHALLENGER, FIT stop) — opened 2026-11-19 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `s8-lip-shadow` — CLOSED 2026-11-26 10:15 PM CST (GOAL MET: PASS at both pre-registered looks; final net $161.8/day [$46.0, $317.3] over 5.15 days / 89 events; collector disabled; a pilot is the user's decision) — opened 2026-11-20 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `scheduled-task-registry-alert` — CLOSED 2026-10-28 (GOAL MET: out-of-app registry alert on main, job created on the user's yes, first scheduled run OK) — opened 2026-10-28 — session 9af4433f-62e0-4e4f-a082-92522092d7f8
+- `scorecard-grading-defects` — CLOSED 2026-11-18 (GOAL MET: soccer bulk exonerated and a no-side fix; NHL live rows priced on a quote their book never returned voided; both on main default-off; read-only re-run NHL goals live ev10+ 723 bets -> 1; load is a betting change owed to the user in todo #848) — opened 2026-11-18 — session 3095af15
+- `scripts-base-url-resolver` — CLOSED — opened 2026-10-01 — closed 2026-10-01 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `scripts-fleet-default` — CLOSED 2026-10-06 (GOAL MET: unflagged scripts reach the fleet with its own token, landed 393bbf29; publish_model_scorecard handed to daily-optimizer) — opened 2026-10-06 — session 5da10f7c-2faf-4ee1-9c98-33ffbab3771b
+- `segments-joint-v1` — CLOSED-STALE 2026-09-23 — opened 2026-09-09 — session 2edf8b82-9f8a-4d32-bf26-ca43ecd1ea5a (archived 2026-09-11, so UNOWNED)
+- `sept-spike-captures` — CLOSED 2026-09-11 — opened 2026-09-11 — session 92a71e78-b21c-4366-a900-f7a3f6fc434d — **ALL NINE CAPTURED CLEAN, AND EVERY ONE METERED BELOW ITS SERVED TRAFFIC (m/app 0.17-0.66). The pre-registered test resolved to its second branch: the 09-08 run stands alone.**
+- `session-scope-drift-guard` — **CLOSED 2026-09-08 — falsification test RAN: rate passes (0.50 firings/session, 73% silent), precision does NOT (6 of 11 firings were in-goal). Kept,
+- `session-start-hook-runtime` — CLOSED 2026-11-16 (GOAL MET: on main 73398cdf4 and on the primary tree; primary 2.5-2.9 s untraced and same-instant A/B old 10.9-12.3 s vs new 2.7-5.4 s, stdout byte-identical) — opened 2026-11-16 — session 2f342db9-e588-4aa5-8aa1-11115dcb276c
+- `settled-sample-nfl-reconcile` — CLOSED 2026-09-10 — opened 2026-09-04 — session none recorded — **GOAL: MET: the consumer counted order rows, not decisions (`53d8f9c9`); prod `nfl: 12` / credibility 0.25 on 09-04 and 09-10**
+- `settlement-final-score-grader` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-17 — session 1628e558-f026-43de-abaf-a58d7094d24b
+- `sgp-leg-grading` — CLOSED 2026-10-28 (GOAL MET: nightly SGP_PAPER NHL 22.5% vs 22.0% on 853 resolved, was 19.4% vs 22.1%) — opened 2026-10-27 — session 138eb1d7-e336-42da-986e-fafe0233f896
+- `sgp-pjoint-calibration` — CLOSED — opened 2026-10-27 — closed 2026-10-27 — session 138eb1d7-e336-42da-986e-fafe0233f896
+- `signal-engine-football` — CLOSED — opened 2026-10-13 — closed 2026-10-23 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `signal-engine-nba` — CLOSED — opened 2026-10-13 — closed 2026-10-23 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `signal-engine-nhl` — CLOSED — opened 2026-10-13 — closed 2026-10-23 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `sim-form-regression` — CLOSED 2026-11-28 (GOAL NOT MET; the form premise was falsified, and the line anchor the user then asked for failed its pre-registered bar in NBA, NFL and NCAAF; nothing landed) — opened 2026-11-28 — session 9abb92a5-6dda-4345-9ffa-f83c20aee7e6
+- `sim-gap-ev-study` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-15 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `sim-projection-info-loss` — CLOSED 2026-11-29 (GOAL MET: no upstream change removed the sim's information; NBA lines converged on the season-to-date averages the projection is built from, NCAAF's fall is slate x side shocks; read-only, nothing loaded) — opened 2026-11-29 — session b7ea4e63-d86e-482c-8d65-12fce6aff63a
+- `sim-scheduling` — sim-scheduling — **DEPLOYED AND MEASURED 2026-08-16 21:2xZ.** `#441` verified live; `#445` shipped but unverifiable today; layer2 (both halves) shippe → `lanes_closed.md`.
+- `sim-sizing-skill-gate` — CLOSED, GOAL MET — opened 2026-09-19, closed 2026-09-20 04:12Z — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — body in `lanes_history.md`.
+- `sim-stake-unfitted-market-only` — CLOSED 2026-11-29 (GOAL MET 2026-11-02; forward read CONFIRMED, keep `market`) — opened 2026-10-19 — session 24ac7737-24a5-43ea-a362-4f52295dba38
+- `sim-view-reachability-caveat` — CLOSED 2026-09-16 — opened 2026-09-16 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (2026-09-16 ~17:55 CT). Web `c49ecd3d` has been live since 22:45:21Z; the read at 22:46:11Z has no `unreachable` key, `market_fair_only` equal to the four, and the flag on 20 of 20 cross buckets with 0 disagreeing with their verdict (`deploys.md` ... Body in `lanes_history.md`.**
+- `sim-view-roi-decision-count` — CLOSED 2026-09-17 — opened 2026-09-16 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (2026-09-17 01:15Z). Web `6b26e0c1` has been live since 01:10:24Z. The read at 01:11:16Z has `decisions` and `settled_decisions` on 20/20 cross and 5/5 pooled buckets and 0 bucket violations; `sample` shows 373 decisions, 2 in more than one verdi ... Body in `lanes_history.md`.**
+- `smart-sim-reuse-stale-exclusions` — CLOSED — opened 2026-10-06 — closed 2026-10-07 — session 4d5b3bd3-f83c-45b6-b8c2-0c4eb3be33d5
+- `smartsim2-total-nonlinearity` — CLOSED 2026-09-23 — opened 2026-09-23 — session dae18452
+- `soccer-1x2-ratings-xg-source` — CLOSED 2026-10-04 — opened 2026-10-02 — session 43e4d5fe-e05e-41bc-aae6-6d6986460b22
+- `soccer-board-mlb-parity` — ORPHANED, UNOWNED (session `f98be73b` checkpointed 2026-08-22 23:2xZ) — — **TWO THINGS DEPLOYED TONIGHT. (1) `#518` FOTMOB MOMENTUM — live-odds-worker
+- `soccer-capture-staleness` — CLOSED 2026-09-17 — opened 2026-09-17 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (2026-09-17 ~07:45 CT): the reading is established, and no capture change is licensed. **H28 FALSIFIED.** (a) price-only BTTS/corners positions DO reach the paper plan: 2 BTTS on 09-16; 1 corners + 1 BTTS on 09-17, of about 65 positions. Body in `lanes_history.md`.**
+- `soccer-corners-distribution` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #750) — opened 2026-10-08 — session unowned (opened at user request 2026-10-08 by session d4409ac4 for pickup; not worked there)
+- `soccer-corners-fair-inflation` — CLOSED 2026-11-04 (GOAL MET: the evaluator, not the board; evaluator fixed and re-graded) — opened 2026-11-04 — session 8000dc38-298a-4e02-806b-15931006aff3
+- `soccer-espn-player-leagues` — **ORPHANED 2026-09-08** — opened 2026-09-04 — session 3492626c-1ec4-4366-9dbe-f194ae319c84 — **THE FETCH WORKS AND WAS RUN FOR ALL FOUR LEAGUES; THE H
+- `soccer-forward-grade-pull-paging` — CLOSED 2026-11-04 (GOAL MET) — opened 2026-11-04 — session 8000dc38-298a-4e02-806b-15931006aff3
+- `soccer-forward-graders` — CLOSED 2026-09-17 — opened 2026-09-17 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (2026-09-17 19:05Z / 14:05 CT, first run after the 17:00Z La Liga match): every cell joins end to end on production data. Body in `lanes_history.md`.**
+- `soccer-h24-grader` — CLOSED 2026-09-17 — opened 2026-09-17 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET 2026-09-17 ~20:40 CT** (`log/2026-09-17.md`): the first production grade joined 2 finished frozen La Liga matches through outcome, FotMob factor (full window), both arms and the football-data close. Body in `lanes_history.md`.**
+- `soccer-lines-props-backtest` — CLOSED 2026-10-05 — opened 2026-10-02 — session 43e4d5fe-e05e-41bc-aae6-6d6986460b22
+- `soccer-live-corners-book-test` — CLOSED — opened 2026-09-18 — closed 2026-11-15 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77
+- `soccer-live-corners-box-fallback` — CLOSED 2026-09-18 — opened 2026-09-18 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (`deploys.md` READING 19:26Z): the served Belgian game Gent v Standard Liege read `corners_source=box_fallback` 2-0 at 17' and 2-4 at 25', equal to ESPN's own box, with `commentary_empty` 0-0 before any corner; the published total includes the co ... Body in `lanes_history.md`.**
+- `soccer-live-corners-dispersion` — CLOSED 2026-09-18 — opened 2026-09-18 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET 2026-09-18 ~10:13 CT (15:13Z)** (`log/2026-09-18.md`): the TEST run happened on the registered rules, and its numbers and verdict are in the log. Body in `lanes_history.md`.**
+- `soccer-live-corners-stage2` — CLOSED — opened 2026-09-17, closed 2026-09-28 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77
+- `soccer-live-fotmob-fixture-cache` — CLOSED-ABANDONED 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-20 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77
+- `soccer-live-game-state` — soccer-live-game-state — CLOSED-VERIFIED 2026-08-16 18:56Z — a kicked-off match is no longer `pregame`, and no finished match carries an edge → `lanes_closed.md`.
+- `soccer-live-gameline-index-diag` — CLOSED — opened 2026-09-30, closed 2026-10-01 — session a83ad238-a05c-4205-bf35-b67b9ed693c5
+- `soccer-live-gameline-name-join` — CLOSED 2026-09-19 — opened 2026-09-18 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET.** refresh-worker `ef5ab75b` (live 15:08:29Z) contains `a67eb26c`, `a2b1b466` and `f80120f3`. Served soccer book grid 15:27:39Z: 17 in-play matches, 16 JOINED + 1 STALE (Strasbourg @ Paris FC, keys equal, quotes past the ceiling), 0 DEFECT, 0 RESID ... Body in `lanes_history.md`.**
+- `soccer-live-goal-window-from-paths` — CLOSED 2026-09-27 — opened 2026-09-21 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77
+- `soccer-live-loop-cost` — CLOSED 2026-09-19 — opened 2026-09-19 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (~10:49 CT (15:49Z)): a steady production tick on today's live slate (15 matches in play, 80 sims) timed at 73.2 s locally, Monte Carlo 73% (projection 25.7%, player props 25.2%, goal windows 22.1%), FotMob momentum 15.1%, ESPN 5.0%, disk 6.0%; t ... Body in `lanes_history.md`.**
+- `soccer-live-model-study` — CLOSED 2026-09-17 — opened 2026-09-17 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (2026-09-17 ~16:05 CT): all three live-model claims from `#664` item 7 now have a pre-registered held-out verdict and none licensed an engine change from this lane. Body in `lanes_history.md`.**
+- `soccer-live-scoreboard-range-stale` — CLOSED 2026-09-17 — opened 2026-09-15 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — **GOAL: MET**
+- `soccer-live-shared-paths` — CLOSED 2026-09-20 — opened 2026-09-19 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET** (~23:25 CT (04:25Z)). Offline: the projection and the props are field-for-field identical to origin/main's own pre-change module on two fixtures, the call site simulates 3n instead of 4n per match, a goal window simulates its own length (2nd-half ... Body in `lanes_history.md`.**
+- `soccer-live-shared-seeds` — CLOSED 2026-11-18 GOAL MET — opened 2026-11-18 — session 8062940b-57fd-454a-8de5-25fdd4804d85
+- `soccer-mls-corner-history-backfill` — CLOSED 2026-10-07 — opened 2026-10-07 — session a14e9b8c-dd51-40ff-b992-8cd338bb2c87
+- `soccer-model-dispersion` — ORPHANED, UNOWNED (session `soccer-sport-owner` checkpointed and released 2026-08-20 ~13:3xZ) — — TESTABLE OUTCOME NOT MET; DISPERSION FALSIFIED; DISC
+- `soccer-model-edge-scale` — CLOSED — closed 2026-10-07 — opened 2026-10-06 — session 5942cf5f-48c9-485b-99a8-e6e04c75bd83
+- `soccer-ou-loss-source` — CLOSED 2026-10-05 — opened 2026-10-05 — session 43e4d5fe-e05e-41bc-aae6-6d6986460b22
+- `soccer-prekickoff-freeze` — CLOSED 2026-09-17 — opened 2026-09-16 — session abacd435-07ac-476c-b6e8-faa7bd1c9a77 — **GOAL: MET 2026-09-17 22:2xZ.** Leg 1 (frozen before kickoff, published, with props) read ~02:55Z; leg 2 (untouched by a post-kickoff rebuild) read on BOTH services: 3 qualifying entries, 3 ok, **0 bad** — live-odds-worker Malaga v Villarreal frozen 19:27:04. ... Body in `lanes_history.md`.**
+- `soccer-prop-conditioning` — CLOSED 2026-09-18 — opened 2026-09-18 — session 4a583d41-5e1a-477f-82f6-04aaabbf368c — **GOAL: MET.** Assists priced conditional on appearing (H33); every soccer player-prop projection on the served board states its question (2120/2120); 0 assists rows priced off the unconditional ladder (was ... — body in `lanes_history.md`.
+- `soccer-prop-name-join` — CLOSED 2026-10-06 (GOAL MET) — opened 2026-10-05 — session b9bb5f37-63b9-43e2-b07d-5ca0255fa39f
+- `soccer-scorer-race-grade` — CLOSED 2026-10-05 (GOAL MET) — opened 2026-10-05 — session b9bb5f37-63b9-43e2-b07d-5ca0255fa39f
+- `soccer-shot-on-target-definition` — CLOSED 2026-09-17 — opened 2026-09-17 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — body in `lanes_history.md`.
+- `soccer-shot-woodwork-undercount` — CLOSED 2026-09-17 — opened 2026-09-17 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — body in `lanes_history.md`.
+- `soccer-team-strength` — CLOSED 2026-10-21 (GOAL NOT MET) — opened 2026-10-03 — session e44b3e73 (adopted 2026-10-19; prior owners 2eff0a12, 8b75e513 archived)
+- `soccer-uefa-competitions` — CLOSED 2026-10-21 (GOAL MET: Stage 0 served and read on the fleet; UEFA projections stay off by the NO-GO gate) — opened 2026-10-15 — session 15fef1c0-6ebb-48a5-9316-c7361d76f407
+- `soccer-uefa-followups` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-10-21 — session 15fef1c0-6ebb-48a5-9316-c7361d76f407
+- `soccer-unfed-inputs` — CLOSED 2026-09-10 — opened 2026-09-07 — session 520cd594 — **GOAL: MET: soccer gate runs in production (alarms 6 -> 2, both unsourced) and the market prior's A/B moved; prior stays OFF on a null backtest; closed by `census-rescue-0910` on user decision**
+- `soccer-xg-totals-bias` — CLOSED 2026-10-05 — opened 2026-10-05 — session 43e4d5fe-e05e-41bc-aae6-6d6986460b22
+- `spread-line-sign-convention` — spread-line-sign-convention — CLOSED-VERIFIED 2026-08-16 — **ARTIFACT OUTPUT NOW MEASURED: 12 of 12 MLB spreads rows correct on the served shortlist ( → `lanes_closed.md`.
+- `stake-band-off` — CLOSED 2026-11-02 (GOAL MET: band OFF 18:23Z, new refresh-worker environ band_on=0; deploys fa0abcfde) — opened 2026-11-02 — session 86352bc9-921d-487c-bd24-c943dc6b8b98
+- `stale-lane-triage` — CLOSED 2026-10-30 (GOAL: MET) — opened 2026-10-30 — session eb9e3103
+- `stale-todo-headlines` — CLOSED 2026-10-30 (GOAL: MET) — opened 2026-10-30 — session eb9e3103-f175-4511-be0b-c4b7605e406f
+- `state-md-oom-subject-unindexed` — CLOSED — closed 2026-10-04 — opened 2026-10-04 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `state-read-expand-choke-point` — CLOSED 2026-09-15 — opened 2026-09-15 — session 3a65723e-e0d5-42da-bea1-0c61b0c94add — **GOAL MET: `_read_state_payload` expands; the round-trip test FAILS with the expansion removed (5 failed) and passes with it; no production behaviour change, not deployed.**
+- `state-subject-archive-sweep` — CLOSED — closed 2026-10-05 — opened 2026-10-05 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `state-total-budget-raise` — CLOSED — closed 2026-10-05 — opened 2026-10-05 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `status-clock-skew` — CLOSED 2026-10-27 (GOAL MET: fleet status names the ff's commit, fix 187afc4b live) — opened 2026-10-27 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
+- `stop-market-withholding` — CLOSED 2026-10-06 (GOAL MET) — opened 2026-10-05 — session b9bb5f37-63b9-43e2-b07d-5ca0255fa39f
+- `stuck-kalshi-fill-repair` — CLOSED 2026-11-17 (GOAL MET: fill recorded 21:45:02Z; unreconciled 1 -> 0; 0 UNRECONCILABLE lines over 10 passes) — opened 2026-11-17 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `syndicate-fair-v1` — CLOSED 2026-11-24 (stage-2 registered read done: arm A 8 of 13 PASS, mostly mechanical; p_fair_v1 stays out of EV) — opened 2026-10-26 — session 7c8317e7-d9b9-4861-b461-7da2f9f796bf
+- `team-logo-canonical-names` — CLOSED 2026-11-13 (GOAL MET: served NBA rows with no crest 145 -> 0, NBA props with no side 19 -> 0 of 354) — opened 2026-11-13 — session 2ba5509d-5605-427a-b4bd-acd7926e2bea
+- `todo-id-alloc-worktrees` — CLOSED 2026-09-10 — opened 2026-09-10 — session 4d4e0959-c99d-4777-bebb-37851c341e75 — **GOAL MET: one id lock per machine (the git common dir) and a mark that includes `origin/main`. The unfixed script handed 101 to two real worktrees; the fix gives 108/109. 15/15 tests. `--show` equals the independent mark (652), and this lane's own `#653` came from the fixed tool. Tooling only, no deploy.**
+- `todo-id-push-reserve` — CLOSED 2026-09-10 — opened 2026-09-10 — session 4d4e0959-c99d-4777-bebb-37851c341e75 — **GOAL MET: ids are reserved on the remote. Two separate clones got 101/102 through a real bare remote (the previous version gave 101/101); that remote REJECTED a stale-base reservation; the real reservation `f08c0125` (`#654`) touched one file and started no CI run. Tooling only, no deploy.**
+- `trader-following-pregame-study` — CLOSED 2026-11-18 8:30 AM CST (registered verdict NO-GO: 0 of 859 wallets selected; baseline copy at 60 s -0.24%, lower 95% -4.24%, 2,944 bets / 1,110 events; findings_2026-11-18_trader_following_pregame.md; READ-ONLY, NO DEPLOY) — opened 2026-11-18 — session e9b4d640-7bf1-4f95-a490-8c426665baaf
+- `trader-following-study` — CLOSED 2026-11-17 9:20 PM CST (registered test NOT falsified: selected 60 s ROI +2.52%, lower 95% +0.62%, 69 bets / 62 events, above baseline +0.18%; RECOMMENDATION NO-GO: the 3 selected wallets are late-game certainty buyers, entry p50 0.999, 282 of 289 after kickoff; findings_2026-11-18_trader_following_study.md; READ-ONLY, NO DEPLOY) — opened 2026-11-17 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- `tripwire-applog-page-cap` — CLOSED 2026-09-24 — opened 2026-09-23 — session 8ce91d9d-ac1c-498f-90d3-89a2bc5fd620
+- `tripwire-bucket-window` — CLOSED 2026-09-10 — opened 2026-09-10 — session 92a71e78-b21c-4366-a900-f7a3f6fc434d — **FIXED AND VERIFIED: the tripwire, the arm 2 gate and the reader all pair a bandwidth bucket with its own hour; all 23 captures re-derived and both falsification tests passed.**
+- `uefa-corners-window` — CLOSED 2026-11-04 (GOAL MET) — opened 2026-11-04 — session 8000dc38-298a-4e02-806b-15931006aff3
+- `uefa-favourite-temper` — CLOSED 2026-10-19 (GOAL MET) — opened 2026-10-19 — session ca3c8313-c460-4732-b844-c922698ed19d
+- `ui-probe-baseline-nfl-ncaaf` — ui-probe-baseline-nfl-ncaaf — CLOSED 2026-08-16 — armed for nfl/ncaaf only; mlb stays watch-only — opened 2026-08-16 — session: ui-probe-rerun-compare → `lanes_closed.md`.
+- `ui-probe-curvature-detection` — ui-probe-curvature-detection — CLOSED 2026-08-16 — `curved` forces `reliable:false`; Preview (the falsification case) is not flagged — opened 2026-08- → `lanes_closed.md`.
+- `ui-probe-desktop-height-model` — ui-probe-desktop-height-model — CLOSED 2026-08-16 — desktop is UNFITTABLE, not mis-tuned; measured the floor instead of tuning the threshold — opened  → `lanes_closed.md`.
+- `ui-probe-peer-deviation-gate` — ui-probe-peer-deviation-gate — CLOSED 2026-08-16 — one model-free height rule; production green, coverage gap printed — opened 2026-08-16 — session: u → `lanes_closed.md`.
+- `ui-probe-peer-min-group` — ui-probe-peer-min-group — CLOSED 2026-08-16 — verdicts need n>=3; thin groups reported, never dropped — opened 2026-08-16 — session: ui-probe-rerun-co → `lanes_closed.md`.
+- `ui-probe-proportional-budget` — ui-probe-proportional-budget — CLOSED 2026-08-16 — shipped; falsification test FIRED (proportional does not tighten the spread) but it fixes the width → `lanes_closed.md`.
+- `ui-probe-settle-plateau` — ui-probe-settle-plateau — CLOSED 2026-08-16 — the settle now needs 2400ms of stillness, and a verdict resting on absence says so — opened 2026-08-16 — → `lanes_closed.md`.
+- `ui-probe-tab-click-race` — ui-probe-tab-click-race — CLOSED 2026-08-16 — cause UNPROVEN and not reproduced; the blindness that made it undiagnosable is fixed — opened 2026-08-16 → `lanes_closed.md`.
+- `ui-probe-tie-floor-tracking` — ui-probe-tie-floor-tracking — CLOSED 2026-08-16 — floor collected on every row; 5 of 6 stable, mlb mobile fires the rule at 2.06x — opened 2026-08-16  → `lanes_closed.md`.
+- `ui-probe-tie-statistic` — ui-probe-tie-statistic — CLOSED 2026-08-16 — implemented as decided; the statistic did NOT help and the instability is the SLATE — opened 2026-08-16 — → `lanes_closed.md`.
+- `ui-probe-tracked-statistic-revert` — ui-probe-tracked-statistic-revert — CLOSED 2026-08-16 — reverted to worstGroupPx; exposed and fixed two false alarms that were failing a healthy board → `lanes_closed.md`.
+- `understat-fallback-backtest` — CLOSED — opened 2026-11-18 — session a0334d60-58ee-4769-8d02-63d38d0bb78a
+- `understat-fetch-failures` — CLOSED — opened 2026-11-18 — session 3fc36a05-b3f9-426f-afc6-db3d4278822d
+- `vendor-dead-paths-cleanup` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-20 — session 2d413211
+- `vendor-final-leftovers` — CLOSED — opened 2026-10-22 — session 2d413211
+- `vendor-leftovers-fleet-cleanup` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-21 — session 2d413211
+- `vendor-stale-comments` — CLOSED 2026-10-21 (GOAL MET) — opened 2026-10-21 — session 2d413211
+- `venue-candidate-key-token-guard` — ORPHANED, **UNOWNED** [ownership sweep 2026-08-31: owning session gone, no live session on this machine] — — opened 2026-08-27 — session 764eca35-178c
+- `venue-fanin-game-identity` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-20 — session e13a70a0
+- `venue-native-selection` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-10-21 — session 86c84cf4-0615-418e-aa88-bddb1871568d
+- `venue-order-opening-gap` — CLOSED 2026-10-24 (GOAL MET) — opened 2026-10-22 — session 70a0dbdf-e516-45e7-ae50-934c8e893bcf
+- `venue-prop-close-coverage` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #729) — opened 2026-10-22 — session aba784f3-f76a-4a4a-bede-45c50dfa2d70
+- `venue-quote-line-join` — ORPHANED, **UNOWNED** (session 3515d143 archived 2026-08-27 ~21:45Z; ALL CLAIMS RELEASED, worktree clean, nothing uncommitted) — — **SIX DEFECTS FIXED
+- `verify-mirror-live-copy` — CLOSED — opened 2026-09-24 — closed 2026-09-24 — session 25e0f859-2737-46ab-ad06-86879c7fd5f8
+- `vhdx-reclaim` — CLOSED 2026-11-18 (GOAL MET: vhdx 355.28 -> 295.45 GB, C: free +59.7 GB; fleet back LIVE at 09eddabf2 in ~7 min; deploys.md 2026-11-18 12:37:52Z, BC-043 no) — opened 2026-11-17 — session e642c483-46e7-412a-bbc7-74a480327c97
+- `watchdog-stale-writer` — CLOSED — opened 2026-10-20 — closed 2026-10-20 — session f490ebbb-9b7b-426a-8e00-6de44f249ca8
+- `watchdog-unreachable-email` — CLOSED — opened 2026-10-20 — closed 2026-10-20 — session 4146db7b-bb2d-493e-b25f-95af2a2da3cd
+- `watchdog-wsl-restart-recovery` — CLOSED (GOAL MET: first-check recovery after a WSL VM restart, on the fleet via ff 0290d505a; deploys.md 2026-11-10 23:24Z) — opened 2026-11-10 — session 86352bc9-921d-487c-bd24-c943dc6b8b98
+- `watcher-admin-token` — CLOSED 2026-09-10 — opened 2026-09-10 — session 78cad512 — **GOAL: MET: the unknown-submit watcher authenticates (X-Admin-Token via a temp header file) and its scheduled run reads http=200**
+- `web-anon-limit-evening-1129` — CLOSED 2026-11-29 — opened 2026-11-29 — session 271cf17b-6ec2-4ed5-987f-e0f9924a46b1
+- `web-anon-limit-load-1128` — CLOSED 2026-11-28 (GOAL NOT MET on 11-28: no joint CLEAR during the college slate; the retry is handed to the one-time task `anon-limit-load-retry-1129`, which opens its own lane `web-anon-limit-load-1129`) — opened 2026-11-28 — session 9ef6a9cf-ad23-41e7-9802-e8acc9debce7
+- `web-anon-limit-load-1129` — CLOSED 2026-11-29 — opened 2026-11-29 — session 6bdc841f-a9b5-499a-958d-d04460d5065a
+- `web-catchup` — CLOSED — opened 2026-09-25, closed 2026-09-26 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `web-export-timeout` — CLOSED 2026-09-16 — opened 2026-09-16 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — **GOAL: MET**
+- `web-export-walk-prefilter` — CLOSED 2026-09-17 — opened 2026-09-17 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — **GOAL: MET**
+- `web-memory-guard` — CLOSED-ABANDONED 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-09-17 — session 1628e558-f026-43de-abaf-a58d7094d24b
+- `web-nfl-week-alignment` — CLOSED — opened 2026-09-24, closed 2026-09-24 — session 16da93b3-0e56-4617-857a-6705b02ff912
+- `web-oom-chain-archive` — CLOSED — closed 2026-10-04 — opened 2026-10-04 — session 4ab694ed-003e-4dbe-8966-f39ec57c0b31
+- `web-oom-profiler-steady` — CLOSED 2026-09-08 — opened 2026-09-03, reopened 2026-09-07 — session b2b5b45b-e938-4cb5-81c2-c211ecc7c703 — **`#632` ANSWERED AND SHIPPED ON ALL FOUR
+- `web-recycle-anon-limit` — CLOSED 2026-12-01 (#857 KEPT at 1,500 MB, user "Keep it, load #880 at 3 AM") — opened 2026-11-20 — session f182fa28-1b2d-421b-944d-aabe7c8f93fe
+- `web-recycle-routes` — CLOSED — opened 2026-11-28 — session 9ef6a9cf-ad23-41e7-9802-e8acc9debce7
+- `web-silent-worker-kills` — CLOSED 2026-12-02 (GOAL NOT MET; continued as web-request-stall-fix, todo #880) — opened 2026-11-17 — session 313ab61c-88f9-4865-a552-d1fa053bf3cb
+- `web-worker-drain-on-recycle` — CLOSED 2026-10-01 — opened 2026-10-01 — session 0bafeeeb-4766-4142-9294-a51e7591d647
+- `width-fit-engine-prob` — CLOSED 2026-11-24 (GOAL MET: on main 6656aca80; fleet ledger <= 11-12 reproduces the shipped 1.797 line for line, through 11-21 engine 1.894 / ac 1.872 / recorded 1.800 = the kit's reads; 12 tests, 3 mutations caught) — opened 2026-11-24 — session 6bcf0cef-56b5-4859-9cd4-14c4f0896a9c
+- `windows-process-liveness` — CLOSED 2026-09-30 — helper at all 6 liveness sites + both locks, on main e305af6c — session a340182e-e5b0-4eb1-93e7-7943a9d905e7
+- `wnba-accuracy-assessment` — CLOSED 2026-09-10 — opened 2026-08-31 — session e542848e, adopted 2026-09-10 by 8c631ba2 — **GOAL: MET: assessment delivered and its Verification re-run; the 09-17 sprint `#623` gets its own lane (`wnba-sprint-0917`), pre-registered in `todo.md #623`**
+- `wnba-availability-recency-tune` — CLOSED — closed 2026-10-16 — opened 2026-10-14 — session 99686b8c-f37e-47fa-90ed-c129c73e7dd7
+- `wnba-bovada-league` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `wnba-boxscore-polling-per-date` — CLOSED 2026-11-18 (GOAL MET: both halves loaded, settlement skips seen, suite-window fixture leaks 0, recycle change not attributable) — opened 2026-11-17 — session efcb7ede-4926-4f3b-9dbd-56c561bae534
+- `wnba-cards-nba-game` — CLOSED — opened 2026-10-02 — closed 2026-10-02 — session f6c21ef3-cd93-4b23-beb2-5375129fd7e3
+- `wnba-chip-frozen-trace` — CLOSED 2026-09-10 — opened 2026-09-10 — session 8c631ba2 — **GOAL: MET: the WNBA schedule guard is blind on Render (`has_games_for_date` returns None on a refused ESPN host), so a worker persists the substituted 08-30 slate under today's `live_state` key and the chips read it as today; NOT fixed, three fixes named**
+- `wnba-chip-live-token` — ORPHANED, **UNOWNED** (session 3dcd0fb2-a129-4c6a-95f2-29b11ea0d272 checkpointed and ARCHIVED 2026-08-27) — — opened 2026-08-27 — **CLOCK FIXED AND VE
+- `wnba-fetch-rosters-season` — CLOSED — opened 2026-10-07 — closed 2026-10-07 — session 4d5b3bd3-f83c-45b6-b8c2-0c4eb3be33d5
+- `wnba-fixture-identity-native` — CLOSED-MET 2026-10-31 (close-p6-owner-lanes, user-approved) — opened 2026-10-14 — session 2d413211
+- `wnba-future-date-cache-carry` — CLOSED 2026-09-25 — opened 2026-09-15 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8; worked 2026-09-16 by session 30234b9d-2330-4145-bbb1-f5127c8b639e; closed by scheduled-task session 7bdff02f-35e7-4b32-999e-1bb948b6b2e5 — **GOAL: MET. Outcome: the 09-25 no-game-eve reading passed. 16 future-date builds of 09-25 ran on refresh-worker on the 09-24 eve and all 16 had `game_count=0`. `live_state` for 09-25 and 09-26 holds 0 games, and there are 0 WNBA chips. The seed-(3) fix `02684624` is live by content in `d5449df7`. 09-17 real-slate reading PASSED earlier.**
+- `wnba-game-total-level` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `wnba-halftime-elapsed` — **ORPHANED, UNOWNED** `[session 1f76348c ARCHIVED 2026-08-21 ~16:1xZ]` — — **ONE READING OWED** — fix is LIVE on web (`2b9040df`, content-verified) an
+- `wnba-injury-fleet-ff` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session f4ebcf5f-001f-4807-9f8b-72a0ab2ef9df
+- `wnba-injury-nba-report` — CLOSED 2026-10-22 (GOAL MET on main 066c2158; fleet ff OWED, the user's yes, todo #731) — opened 2026-10-22 — session 898e35dc-a0f2-480c-af48-51c7cc5731fe
+- `wnba-injury-snapshot-overwrite` — CLOSED 2026-10-22 (GOAL MET) — opened 2026-10-22 — session f4ebcf5f-001f-4807-9f8b-72a0ab2ef9df
+- `wnba-league-status-roster` — CLOSED — opened 2026-10-06 — closed 2026-10-07 — session 4d5b3bd3-f83c-45b6-b8c2-0c4eb3be33d5
+- `wnba-lines-props-backtest` — CLOSED-MET 2026-10-30 (stale-lane-triage, user-approved) — opened 2026-10-02 — session 39b666bb-e708-4edf-bfe5-3dda419e3589
+- `wnba-live-odds-capture-gap` — ORPHANED, NARROWED, **UNOWNED** [ownership sweep 2026-08-31: owning session gone, no live session on this machine] — — **THE AUTORUN FIRED FOR REAL `[
+- `wnba-live-period-lines-native` — CLOSED-HANDOFF 2026-10-31 (close-p6-owner-lanes, user-approved -> todo #754) — opened 2026-10-12 — session 2d413211-0162-420b-9603-72b7ea9f9867 — **SHIPPED 2026-10-12 17:42:14Z (fleet e256bf42, no restart); live in-progress reading owed**
+- `wnba-live-props-data` — **ORPHANED, UNOWNED** `[session 1f76348c 2026-08-21T17:4xZ]` — — **PROPS CHAIN BUILT+DEPLOYED (UNPROVEN); `#499` TOTALS PRICING DEPLOYED (UNPROVEN).**
+- `wnba-minutes-redistribution` — CLOSED — closed 2026-10-04 — opened 2026-10-04 — session 39b666bb-e708-4edf-bfe5-3dda419e3589
+- `wnba-native-live-cutover` — CLOSED 2026-11-29 (GOAL NOT MET verdict 2026-10-16, WNBA offseason; owed item moved to todo #876) — opened 2026-10-09 — session 99686b8c-f37e-47fa-90ed-c129c73e7dd7
+- `wnba-postgame-to-disk` — CLOSED 2026-09-20 — opened 2026-09-19 — session 4a583d41-5e1a-477f-82f6-04aaabbf368c — **GOAL MET (`#675`): WNBA dated box scores and the three recon files reach web, the dates missing since 08-25 are backfilled, and a board-prop Ask's recent form prints no STALE row. Body in `lanes_history.md`.**
+- `wnba-props-out-player-leak` — CLOSED — opened 2026-10-06 — closed 2026-10-06 — session 4d5b3bd3-f83c-45b6-b8c2-0c4eb3be33d5
+- `wnba-public-scoreboard-host` — CLOSED 2026-09-10 — opened 2026-09-10 — session 8c631ba2 — **FALSIFIED BEFORE SHIPPING: the live WNBA scoreboard fetch already reaches ESPN from Render (5/5 on web, 0 failures anywhere); nothing changed, nothing deployed; the ESPN refusal is header-dependent, not the host**
+- `wnba-record-src-line` — CLOSED — opened 2026-10-22 — session 2d413211
+- `wnba-scoreboard-league-id` — CLOSED — opened 2026-10-07 — closed 2026-10-07 — session 4d5b3bd3-f83c-45b6-b8c2-0c4eb3be33d5
+- `wnba-sim-blocks` — CLOSED — opened 2026-10-01, closed 2026-10-02 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `wnba-sim-distributions` — CLOSED, GOAL MET — opened 2026-09-18, closed 2026-09-20 16:42Z — session a1e40980-cceb-493f-adf9-5a5ca879acf6
+- `wnba-sim-ft-trips` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `wnba-sim-ft-trips-2` — CLOSED — opened 2026-10-02, closed 2026-10-02 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `wnba-sim-minutes-model` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `wnba-sim-rebound-credit` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `wnba-sim-star-shortfall` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `wnba-sim-team-calibration` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `wnba-sim-tov-priors` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `wnba-sim-usage-flattening` — CLOSED — opened 2026-10-01, closed 2026-10-01 — session caab6ba2-bf2b-4a1a-8483-cb427005cbba
+- `wnba-slate-and-out-props` — CLOSED 2026-10-07 — opened 2026-10-06 — session 936c0a27-a98a-411b-8397-f769b7f2baf7
+- `wnba-slate-prop-ev-refusal` — CLOSED 2026-09-17 — opened 2026-09-10 — session 8c631ba2-16bd-41a6-a384-d655570b10ba — **GOAL: MET: `prop_ev_over_100 = 0` on the 09-17 slate (20 picks / 5 games); `5bb0158a` live on live-odds-worker since 2026-09-10 19:47:07Z**
+- `wnba-sprint-0917` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #623) — opened 2026-09-17 — session 565ee1fa-6fc2-41cb-8931-5e448aff111c
+- `wnba-vendor-delete` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-20 — session 2d413211
+- `wnba-vendor-deletion-prep` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-20 — session 2d413211
+- `wnba-vendor-deletion-scope` — CLOSED 2026-10-20 (GOAL MET) — opened 2026-10-20 — session 2d413211
+- `wncaab-kalshi-pairing` — CLOSED (GOAL MET) — opened 2026-11-04 — closed 2026-11-04 — session e32fef1a-01e8-4afe-a284-01acd3728545
+- `wncaab-module` — CLOSED (GOAL MET) — opened 2026-11-02 — closed 2026-11-08 — session 547fe65e-71ca-4e19-9589-237553cb4eab
+- `wncaab-team-crests` — CLOSED 2026-11-13 (GOAL MET: served WNCAAB rows with no crest 6 -> 0 of 6, NCAAB 3 -> 0) — opened 2026-11-13 — session 2ba5509d-5605-427a-b4bd-acd7926e2bea
+- `worker-disk-auto-retention` — CLOSED-HANDOFF 2026-10-30 (stale-lane-triage, user-approved -> todo #668) — opened 2026-09-16 — session 0f5b256e-5e9a-4a7d-99be-c421cd010fa8
+- `worktree-close-scoped-prune` — CLOSED 2026-11-18 (a2f21fd9e: close deletes only its own record, counts the rest with --dry-run) — opened 2026-11-18 — session e9b4d640-7bf1-4f95-a490-8c426665baaf
+- `write-ahead-build-refusal` — CLOSED 2026-09-10 — opened 2026-09-10 — session 192abc41-d901-4b94-93d7-43922ae75c81 — **GOAL: MET. A LIVE order refused at build writes no row, measured on production 2026-09-11T04:10:57Z.**
+
+
+> Moved 2026-08-15 to bring this file back under the digest budget.
+> Nothing was deleted. Each line points at a full body — including the
+> file/line maps and the ORPHANED lanes' resume notes.
+
+- `mlb-prop-oos-calibration` — mlb-prop-oos-calibration — CLOSED-VERIFIED 2026-08-15 — D4 CLOSED: the split ran on production, `batter_hits` is the one verdict that did NOT survive  → `lanes_closed.md`.
+- `probability-clamp-removal` — probability-clamp-removal — CLOSED-VERIFIED 2026-08-15 — WNBA site fixed, scored 5/5, shipped as `de0c367f`; the other TWO sites are held by other OPE → `lanes_closed.md`.
+- `probability-differential-test` — probability-differential-test — CLOSED-VERIFIED 2026-08-15 — harness + table + owners shipped as `d448a100`; ONE live misprice CONFIRMED in production → `lanes_closed.md`.
+- `soccer-backtest-leakage` — soccer-backtest-leakage — CLOSED-VERIFIED 2026-08-14 — **ARCHIVED to `lanes_closed.md`**. Audit §7 #6. HEAD `2dcca4fe`; `50fd7fe2` ALONE IS UNSAFE TO  → `lanes_closed.md`.
+- `ask-headline-from-board` — ask-headline-from-board — CLOSED-VERIFIED 2026-08-15 — web `c774fe1a` live 03:29:56Z; B01 delta 0.000 and refusal 4/8 matching its control, both measu → `lanes_closed.md`.
+- `recommendation-lane-correctness` — recommendation-lane-correctness — CLOSED-VERIFIED 2026-08-14 — 4 shipped+measured; A3a (`28291eb6`) HELD BACK BY CHOICE, not by doubt — opened 2026-08 → `lanes_closed.md`.
+- `soccer-odds-coverage` — soccer-odds-coverage — ORPHANED-CLAIMS-RELEASED 2026-08-15 — claims on `refresh_odds_sources.py` released; the per-league cadence is NOT fixed — opene → `lanes_closed.md`.  **ORPHANED — resume notes + file claims in the archive.**
+- `soccer-projection-gap` — soccer-projection-gap — ORPHANED-CLAIMS-RELEASED 2026-08-15 — it claimed NO files; the 30% projection coverage is unchanged — opened 2026-08-14 — sess → `lanes_closed.md`.  **ORPHANED — resume notes + file claims in the archive.**
+- `wnba-skill-backtest` — wnba-skill-backtest — CLOSED-VERIFIED 2026-08-14 — opened 2026-08-14 — session: nfl-day-of-game → `lanes_closed.md`.
+- `wnba-skill-backtest` — wnba-skill-backtest — CLOSED-VERIFIED — superseded header, kept for the file/line map → `lanes_closed.md`.
+- `odds-capture-stall` — odds-capture-stall — CLOSED 2026-08-14 — NOT A DEFECT: the 2h gap IS the configured pregame cadence → `lanes_closed.md`.
+- `board-ui-freshness-slip-books` — board-ui-freshness-slip-books — CLOSED 2026-08-14 — all three shipped and verified → `lanes_closed.md`.
+- `build-time-estimate` — build-time-estimate — CLOSED 2026-08-14 — board build timed at ~2-4 min on current code; estimator can no longer collapse to ~0 — opened 2026-08-14 —  → `lanes_closed.md`.
+- `layer2-board-freshness` — layer2-board-freshness — CLOSED-VERIFIED 2026-08-14 (memory follow-on lives on branch `memory/overview-sum-to-max`, undeployed) — 3h clean window, all → `lanes_closed.md`.
+- `projection-skill-declaration` — projection-skill-declaration — CLOSED-VERIFIED 2026-08-14 — opened 2026-08-14 — session: nfl-day-of-game → `lanes_closed.md`.
+- `projection-skill-declaration` — projection-skill-declaration — CLOSED-VERIFIED — superseded header, kept for the file/line map → `lanes_closed.md`.
+- `projection-degeneracy-detector` — projection-degeneracy-detector — CLOSED-VERIFIED 2026-08-14 — opened 2026-08-14 — session: nfl-day-of-game → `lanes_closed.md`.
+- `projection-degeneracy-detector` — projection-degeneracy-detector — CLOSED-VERIFIED — superseded header, kept for the file/line map → `lanes_closed.md`.
+- `anon-allocation-site` — anon-allocation-site — ORPHANED-REASSIGNED 2026-08-15 — file claims released to `memory-watchdog-435`; the lane's OWN FINDINGS ARE NOT CLOSED — opened → `lanes_closed.md`.  **ORPHANED — resume notes + file claims in the archive.**
+- `nfl-degenerate-writer` — nfl-degenerate-writer — CLOSED-VERIFIED 2026-08-13 — opened 2026-08-13 — session: nfl-day-of-game → `lanes_closed.md`.
+- `nfl-degenerate-writer` — nfl-degenerate-writer — CLOSED-VERIFIED — superseded header, kept for the file/line map → `lanes_closed.md`.
+- `refresh-worker-anon-leak` — refresh-worker-anon-leak — ORPHANED-REASSIGNED 2026-08-15 — file claims released to `memory-watchdog-435`; the leak itself IS STILL UNEXPLAINED — open → `lanes_closed.md`.  **ORPHANED — resume notes + file claims in the archive.**
+- `refresh-worker-anon-ratchet` — CLOSED 2026-09-11 — opened 2026-09-09 — session 4ffadc9e — **RATCHET CONFIRMED AGAIN on the new code: anon MAX 3,020.0 MB (> 2,500; 118.7 below 3,138.7 on a lighter load), floor +558 MB in ~5 h, min inactive_file 19.4 MB with 0 kills; real headroom ~1.0 GB, not ~2.26 GB**
+- `nfl-day-of-game` — nfl-day-of-game — CLOSED-VERIFIED 2026-08-13 — opened 2026-08-13 — session: nfl-day-of-game → `lanes_closed.md`.
+- `nfl-day-of-game` — nfl-day-of-game — CLOSED-VERIFIED — superseded header, kept for the file/line map → `lanes_closed.md`.
+- `quote-join-enrich-cost` — quote-join-enrich-cost — CLOSED 2026-08-14 — all three verification criteria MET → `lanes_closed.md`.
+- `checkpoint-witness` — checkpoint-witness — CLOSED 2026-08-13 — opened 2026-08-13 — session: hooks-test → `lanes_closed.md`.
+- `checkpoint-guard-scope` — checkpoint-guard-scope — CLOSED-VOID 2026-08-13 — opened 2026-08-13 — session: hooks-test → `lanes_closed.md`.
+- `memory-guard-reclaimable` — memory-guard-reclaimable — CLOSED 2026-08-13 — fix VERIFIED, and it uncovered a leak → `lanes_closed.md`.
+- `mlb-props-regen` — mlb-props-regen — ORPHANED-CLAIMS-RELEASED 2026-08-15 — `live_refresh_loop.py` released; the props-regen fixes are NOT confirmed shipped — opened 2026 → `lanes_closed.md`.  **ORPHANED — resume notes + file claims in the archive.**
+- `hooks-enforcement-test` — hooks-enforcement-test — CLOSED 2026-08-13 — opened 2026-08-13 — session: hooks-test → `lanes_closed.md`.
+- `intelligence-state-red-baseline` — intelligence-state-red-baseline — CLOSED 2026-08-13 — opened 2026-08-13 — session: intel-state-baseline → `lanes_closed.md`.
+- `board-transport` — board-transport — CLOSED 2026-08-13 (work measured 08-10/11) → `lanes_closed.md`.
+- `sim-execution-observability` — sim-execution-observability — CLOSED-PENDING-MEASUREMENT 2026-08-13 → `lanes_closed.md`.
+- `soccer-sim-grouping` — soccer-sim-grouping — CLOSED 2026-08-10 — shipped and verified, one thread handed on → `lanes_closed.md`.
+- `layer1-live-tier` — layer1-live-tier — CLOSED-PENDING-MEASUREMENT 2026-08-13 → `lanes_closed.md`.
+- `internal-hostname-cutover` — internal-hostname-cutover — CLOSED 2026-08-13 — verified in production → `lanes_closed.md`.
+- `internal-hostname-cutover` — internal-hostname-cutover — CLOSED — opened 2026-08-13 — session: <name> → `lanes_closed.md`.
+- `ask-refusal-gate` — ask-refusal-gate — CLOSED-VERIFIED 2026-08-14 — refusal 3/8 -> 6/8 in production, zero regressions — opened 2026-08-14 — session: ask-audit → `lanes_closed.md`.
+- `ask-board-candidates` — ask-board-candidates — ORPHANED-CLAIMS-RELEASED 2026-08-15 — `ask_the_syndicate_data.py` released; M1 SHIPPED but a REVERT OF IT IS STAGED IN GIT — op → `lanes_closed.md`.  **ORPHANED — resume notes + file claims in the archive.**
+- `board-ui-visible-defects` — board-ui-visible-defects — CLOSED-VERIFIED 2026-08-14 — deployed as web `aadcde77`, every criterion measured in production — opened 2026-08-14 — sessi → `lanes_closed.md`.
+- `memory-cutover-ship` — memory-cutover-ship — CLOSED-VERIFIED 2026-08-15 — `#387` shipped in TWO halves (`cfee9c6e` + `705eeefc`), sports=8 restored, peak 34.3% of ceiling —  → `lanes_closed.md`.
+- `board-contract-absent-not-neutral` — board-contract-absent-not-neutral — ORPHANED-CLAIMS-RELEASED 2026-08-15 — 6 claims released incl. `game_board_contract.py`; partial work IS committed  → `lanes_closed.md`.  **ORPHANED — resume notes + file claims in the archive.**
+- `mlb-oom-outlier-2003z` — mlb-oom-outlier-2003z — CLOSED 2026-08-15 — QUESTION WAS MALFORMED: no outlier, 16 kills that day; H1 falsified — opened 2026-08-15 — session: memory- → `lanes_closed.md`.
+- `mlb-hydration-oom-435` — mlb-hydration-oom-435 — CLOSED 2026-08-15 — `build_cards_page_context` is 2 of 6 kills, NOT the common factor — opened 2026-08-15 — session: memory-cu → `lanes_closed.md`.
+- `memory-watchdog-435` — memory-watchdog-435 — CLOSED-VERIFIED 2026-08-15 — watchdog + 3 censuses live; ROOT CAUSE FOUND: append-only quote shard, 92.4% superseded, 6.3x read  → `lanes_closed.md`.
+- `odds-props-fabricated-probability` — odds-props-fabricated-probability — ORPHANED-CLAIMS-RELEASED 2026-08-15 — the two prop-refresh scripts released; work committed, artifact effect UNMEA → `lanes_closed.md`.  **ORPHANED — resume notes + file claims in the archive.**
+- `soccer-card-end-to-end` — soccer-card-end-to-end — CLOSED-VERIFIED 2026-08-15 — deployed as web `7e334509`, every criterion measured in production — opened 2026-08-15 — session → `lanes_closed.md`.
+- `model-audit-devig-and-hygiene` — model-audit-devig-and-hygiene — CLOSED-VERIFIED 2026-08-15 — #5 falsified then collapsed for real + D5 done (`2ac3c6bc`, committed, NOT deployed, cons → `lanes_closed.md`.
+
+> Added 2026-09-22 (session dc70079c): the 21 pointers below were archived by
+> `scripts/archive_released_lanes.py --apply` (`0a1ee9ac`). Their full bodies are in
+> **`lanes_history.md`**, not `lanes_closed.md` — that is where the tool writes, and it
+> moved them verbatim. Every one held ZERO file claims at move time.
+
+- `bootstrap-lock-pid-reuse` — CLOSED 2026-09-22 — opened 2026-09-22 — session dae18452-227b-42cc-a4f4-a4a4ee4cec3e — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `closed-lane-archive-20260921-1511` — CLOSED 2026-09-21 (GOAL MET: 2 blocks archived) — opened 2026-09-21 — session 37a8d177-e8dd-481b-ae9d-8c1dac0b7efc — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `clv-close-from-book-quotes` — CLOSED 2026-09-21 — opened 2026-09-21 — session 9e340058-bff6-4723-bb50-46c4aa37b9de — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `home-page-embed-size` — CLOSED 2026-09-22 — opened 2026-09-22 — session dae18452-227b-42cc-a4f4-a4a4ee4cec3e — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `inplay-skill-scoreboard` — CLOSED 2026-09-22 (GOAL MET on the user's acceptance of the soccer pockets) — opened 2026-09-20 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `kalshi-spread-line-missing` — CLOSED 2026-09-22, GOAL MET (diagnosis only, no code change) — opened 2026-09-22 — session 236bd219-f6ce-4a72-b4fe-c01486105d6d — **THE DATA WAS NEVER THE PROBLEM: the VERIFIER drops the line. `verify_order_paths` builds with the DEAD v1 `order_body`, which calls `_side_to_kalshi(side, market)` with NO line (`kalshi_orders.py:239`), so every spread reports `spread_line_missing: None` no matter what the row carries. The LIVE submitter builds through `build_order_body` -> v2 (`kalshi_orders.py:527`), which passes `request.line` (`:471`) and BUILDS the same spread. All four hypotheses FALSIFIED; the plan rows carry proper signed lines. Live half UNOBSERVABLE today for an unrelated reason: kalshi cash is $0.22 and every position is refused `insufficient_venue_balance` (11/11, 13/13). Fix proposed, not applied: todo `#683`.** — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `kalshi-verifier-builder-parity` — CLOSED 2026-09-22, GOAL MET — opened 2026-09-22 — session 236bd219-f6ce-4a72-b4fe-c01486105d6d — **Outcome: `verify_order_paths` builds Kalshi through `build_order_body`, the live submitter's own entry point, and v1 `order_body` passes the spread line (`ace8fce6`, live-odds-worker live 19:45:21Z). VERIFIED on the first kalshi pass after (19:49:46Z): `ORDER_PATH ... 'spreads': {'would_build': 2}`, was `{'spread_line_missing': 2}`; all 9 positions in that pass build, zero refusals. 19 tests (3 fail on the old code) incl. an AST guard against the divergence returning. **NOT proven and not claimed: an actual kalshi spread ORDER -- kalshi cash is $0.22 and every position is refused `insufficient_venue_balance`; separate lead.** todo `#683` closed. Deploy reading: `deploys.md` 19:42:03Z.** — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `layer2-blend-admission-test-anchor` — CLOSED, GOAL MET 2026-09-21 — opened 2026-09-21 — session 35e1fa38-e1dd-4a78-aa90-1a214af3d151 — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `layer2-line-move-magnitude` — CLOSED 2026-09-21 — opened 2026-09-20 — sessions 105fd5dd-14d4-4ec6-904e-057f574d8ad8, 9e340058-bff6-4723-bb50-46c4aa37b9de — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `layer2-score-outcome-calibration` — CLOSED 2026-09-22, GOAL MET — opened 2026-09-21 — session 236bd219-f6ce-4a72-b4fe-c01486105d6d — **Outcome: the board's score was graded on outcomes for the first time (`findings_2026-09-21_layer2_score_outcomes.md`); fee-net EV, the `score_v2` shadow, the recorder's `s2/n2/fb/bk`, the venue 5.26% ceiling and pre-submit fee, the removal of the Polymarket submit fee and of the market-wide pause, the MLB prop `commence_time` fix (`#681`) and Polymarket player-prop order resolution (`#682`) are ALL LIVE AND VERIFIED, each with its `deploys.md` reading. File claims RELEASED. `venue-fee-ceiling-live-orders-reading-0922` RAN 09-22 18:23:54Z (13:23 CDT) and both pre-registered predictions HELD on n=8 — no post-deploy live exchange order with `ev_pct` > 5.263 (max 4.921) and every one after-fee EV > 0 (min +0.683); plan-side gates firing on a non-null population (`venue_ev_implausible` 18 kalshi / 6 polymarket, `below_min_ev_pct_net_of_fee` 55 / 44). **All 8 are Polymarket, so the KALSHI live-order half — the venue the pre-deploy violations were on — is STILL OWED: zero Kalshi live orders since the deploy (last 09-21 05:07:01Z, 19h05m before it); re-read after the next one.** `deploys.md` 2026-09-22 18:23:54Z. One reading remains, owned by a scheduled task, not by this lane: `soroka-prop-settlement-reading-0923` (08:00 CT 09-23, closes `#682` on its pre-registered condition); the Kelly re-rank promotion is `#679` step 5 (~10-06). The worktree `C:\tmp\syndicate-sessions\layer2-score-outcome-calibration` is KEPT: both scheduled tasks land their ledger commits from it. Narrative: `log/2026-09-22.md`. Postmortems: `learnings.md` 2026-09-21 (inert fix) and 2026-09-22 (catch-all refusal token).** — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `nfl-board-stale-projection-fallback` — CLOSED 2026-09-22 — opened 2026-09-22 — session dae18452-227b-42cc-a4f4-a4a4ee4cec3e — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `nfl-early-season-rating-shrinkage` — CLOSED 2026-09-22 — opened 2026-09-21 — session dae18452-227b-42cc-a4f4-a4a4ee4cec3e — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `nfl-hide-backfill-weeks` — CLOSED 2026-09-22 — opened 2026-09-22 — session dae18452-227b-42cc-a4f4-a4a4ee4cec3e — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `nfl-live-lens-stale-projections` — CLOSED 2026-09-22 — opened 2026-09-22 — session dae18452-227b-42cc-a4f4-a4a4ee4cec3e — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `nfl-market-board-default-week` — CLOSED 2026-09-22 — opened 2026-09-22 — session dae18452-227b-42cc-a4f4-a4a4ee4cec3e — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `nfl-projection-partial-week` — CLOSED 2026-09-21 — opened 2026-09-21 — session dae18452-227b-42cc-a4f4-a4a4ee4cec3e — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `reconciliation-disk-walks` — CLOSED 2026-09-21 (GOAL MET on the time clause; closed by the user) — opened 2026-09-19 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `soccer-postponed-served-final` — CLOSED, PARKED (GOAL: NOT MET), parked 2026-09-21 by user decision — opened 2026-09-16 — session a1e40980-cceb-493f-adf9-5a5ca879acf6 (TAKEN OVER 2026-09-17 ~01:15Z from 452af042) — **GOAL: NOT MET 2026-09-17 ~04:45Z: traced (refresh-worker's old-code schedule artifact + `schedule_payload` lru_cache); fix `bea2a355` live on all three since 05:47Z via other lanes' deploys; verify owed on the next unplayed fixture** — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `venue-order-family-census` — CLOSED 2026-09-22, GOAL MET — opened 2026-09-22 — session 236bd219-f6ce-4a72-b4fe-c01486105d6d — **Outcome: `scripts/venue_order_family_census.py` (`7b36e599`) names any (venue, market family) with positions and ZERO builds over a window, from the `ORDER_PATH` counts that were already being printed. Verification RAN: 13 tests green against verbatim production lines; the pre-registered windows gave ALERT exit 1 for 2026-09-22 00:00Z..16:30:04Z (8 families, incl. every `#682` Polymarket prop family, named without being told) and every Polymarket prop family building after 16:30:04Z. Runs daily 09:00 CT as scheduled task `venue-order-family-census-daily`; exit 2 INCONCLUSIVE is not a pass. **It found a SECOND silent zero on its first real run: kalshi `spreads`, 117 position-passes / 0 built, `spread_line_missing` -- filed as todo `#683` + a lead, NOT diagnosed here.** No deploy: the script is offline tooling, nothing in production changed.** — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `web-access-log-durations` — CLOSED 2026-09-22 — opened 2026-09-22 — session dae18452-227b-42cc-a4f4-a4a4ee4cec3e — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+- `web-flap-0922` — CLOSED 2026-09-22 — opened 2026-09-22 — session dae18452-227b-42cc-a4f4-a4a4ee4cec3e — body in `lanes_history.md` (2026-09-22 pass, `0a1ee9ac`).
+
+## MERGED FROM origin/main - coordinator merge cycle
+
+## MERGED FROM origin/main - coordinator merge cycle
+
+## MERGED FROM origin/main - coordinator merge cycle
+
+## MERGED FROM origin/main - coordinator merge cycle
+
+## MERGED FROM origin/main — 2026-08-17, by the coordinator
+
+Block-level union. These blocks existed on `origin/main` and nowhere
+on the swept side. Appended verbatim, nothing edited, nothing reordered.
+
+## MERGED FROM origin/main — 2026-08-17, by the coordinator
+
+Block-level union. These blocks existed on `origin/main` and nowhere
+on the swept side. Appended verbatim, nothing edited, nothing reordered.
+
+## 2026-08-17 - THE LEDGER IS A RECORD, NOT EVIDENCE (the inverse of the same day's other lesson)
+
+I relayed *"two uncommitted soccer fixes at risk of being lost"* to the
+coordinator as an action item. **It came from a lane entry, not from a
+measurement.** `git status` was empty and fix #1 was already on main.
+
+**This is the exact inverse of the three errors recorded above it today.** There
+I called healthy things BROKEN from a null lookup. Here I called a committed
+thing AT RISK from a written claim I never checked. **Same root cause: treating
+a statement as a reading.**
+
+`.syndicate/**` records what was true WHEN WRITTEN. This lane was last touched
+two days before I quoted it. **Before acting on or forwarding a ledger claim
+about the state of the working tree - uncommitted work, missing files, a broken
+service - re-measure it.** The cost here was small (a wrong action item, since
+retracted). The cost of the reverse - deleting or "rescuing" files on a stale
+claim - would not have been.
+
+## MERGED FROM origin/main - reconciliation pass
+
+Blocks whose content was absent from the merged result. Appended verbatim, nothing edited.
+
+## MERGED FROM origin/main - reconciliation pass
+
+Blocks whose content was absent from the merged result. Appended verbatim, nothing edited.
+
+
+
+## MERGED FROM origin/main - reconciliation pass
+
+Blocks whose content was absent from the merged result. Appended verbatim, nothing edited.
+
+#### LANE RELEASE — session `bd97b64e` / `7c041356`, 2026-08-18 ~01:4xZ. **ALL HOLDS RELEASED. No file in this repo is claimed by this session any more.**
+
+Released, with status:
+- **`wnba-fixture-identity` — CLOSED.** Identity module + 40 tests shipped and on
+  `main`. `game_cards` coverage fix proven on the real artifact (1 row → 3).
+- **`wnba-phase2-migration` — CLOSED, code shipped, NOT ENABLED.** Autorun
+  (`e65a5531`) + tests (`c7494c6c`). Its env keys are live on live-odds-worker
+  and **inert until the code deploys**; it then goes hot on the FIRST tick,
+  because the flag is already on and `last_epoch=0`.
+- **`modelled-fair-edge` — CLOSED.** `edge_vs_modelled_fair_pct` shipped; 228 of
+  258 both-terms MLB rows priced on the real payload. **NOT deployed.**
+- **`soccer-projection-collapse` — CLOSED, root cause fixed, NOT deployed.**
+  `#379`'s widening was inert; its only caller never passed `window_dates`.
+- **`wnba-live-tier` — HOLD RELEASED.** I edited exactly ONE file under it,
+  `board_enrichment.py`, one call site, on explicit user instruction ("no one has
+  it"). **Everything else in that lane is untouched and its other claims stand.**
+- **`export-force-refresh-escape` — CLOSED EARLIER BY OVERRIDE** (unattended
+  holder, user-authorized). **Its effect measurement is still OWED and was NOT
+  discharged by that close.**
+
+**Session markers `.current-lane.7c041356-…` and `.current-lane.bd97b64e-…`
+DELETED.** The other markers in that directory belong to other sessions —
+including the coordinator's `9ed7fd89` — and were **not touched**.
+
+**WHAT THE NEXT SESSION SHOULD NOT REDO:** everything above is on `main` with
+tests. The remaining work is DEPLOY-GATED, not code-gated. Two requests sit with
+the coordinator: **Phase 2 WNBA** and the **soccer projection window** (largest
+measured effect, and it unblocks ~1,131 of the 1,416 rows the `book_margin_model`
+decision was about).
+
+
+
+## MERGED FROM origin/main - reconciliation pass
+
+Blocks whose content was absent from the merged result. Appended verbatim, nothing edited.
+
+## Archive pointers — 2026-10-04
+
+Blocks moved verbatim to `lanes_closed.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `accuracy-assessment-0914` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `bandwidth-controlled-transfer` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `ci-red-on-main` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `consensus-movement-implied-guard` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `dh-grading-ledger-joins` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `e2e-coverage-contract` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `fleet-checkout-upstream` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `fleet-paper-execution` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `fleet-publish-not-needed` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `fleet-soccer-recs-gap` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `layer2-freshness-1h` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `live-ledger-venue-rebuild` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `live-odds-stop-prompt` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `live-props-model-probability` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `local-logs-backend` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `local-prod-gap-fixes` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `local-prod-stale-flag` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `local-prod-stale-flag-supervisor` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `local-prod-stale-label` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `local-prod-watchdog` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `local-production-down-import` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `local-production-down-liveness` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `local-production-host` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `logstamp-skip-pipes` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `mlb-board-mean-only` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nba-hourly-odds-failures` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `ncaaf-games-cache-data-root` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `ncaaf-lines-props-backtest` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `ncaaf-player-stats-season-backfill` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `ncaaf-player-stats-wk12-restore` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `ncaaf-props-credit-cut` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nfl-lines-props-backtest` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nfl-off-market-edge` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nfl-prop-mean-inputs` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nfl-prop-predictive-spread` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nfl-prop-skill-key-reachability` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nfl-prop-skill-refresh` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nfl-prop-skill-widened-corpus` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nfl-qb-prop-skill-measurement` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nfl-resim-hashseed` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nhl-live-sweep-fast` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nhl-player-props-projection` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `nhl-props-converter-guard` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `odds-run-result-parse-logstamp` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `oddsapi-quota-offfleet-clobber` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `probability-differential-backtest-converters` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `pytest-baseline-dirfd` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `refresh-worker-soccer-loop-silent` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `restore-measurement` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `settlement-unjoinable-split` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `slate-starting-soon-phase` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `soccer-espn-range-5xx` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `soccer-projections-gap` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `soccer-recs-empty-overwrite` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `status-loaded-commit` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `wnba-live-fast-exit` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `wnba-no-player-props` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `wnba-odds-run-failures` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+- `worker-memory-heartbeat` — archived 2026-10-04 to `lanes_closed.md` (1 block(s))
+
+## Archive pointers — 2026-10-09
+
+Blocks moved verbatim to `lanes_history.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `basketball-injury-exclusion-reinclusion` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `basketball-live-native-plan` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `checker-section-scoped-contest` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `closed-lane-archive-20261009-1421` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `down-reaps-odds-jobs` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `execution-ledger-keyvalue-growth` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `football-sim-player-attribution` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `gameline-history-backfill-0930-1004` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `intelligence-evidence-coverage` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `lane-guard-loan-main-text` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `lane-loans-are-enforceable` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `lane-open-test-encoding` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `lane-section-scoped-claims` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `layer2-board-ui-redesign` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `layer2-coverage-games-in-sum` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `layer2-coverage-identity-merge` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `layer2-out-gate-named` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `layer2-shard-generations` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `layer2-shard-window-flags` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `layer2-stale-book-pick` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `layer2-withdrawn-lines` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `live-odds-memory-cap` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `live-odds-worker-rss-drift` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `loan-aware-warn-hooks` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `mlb-asof-roster-rebuild` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `mlb-combined-calibration` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `mlb-hr-prop-calibration` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `mlb-lines-props-backtest` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `mlb-segment-cold-refresh` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `nba-live-lens-oversize-write` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `ncaaf-1003-external-finals` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `ncaaf-1003-rescore-confirm` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `nfl-name-test-hermetic` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `nfl-passing-yards-prop-coin` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `nfl-prop-line-reprice` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `nfl-prop-name-resolution` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `nfl-qb-prop-info-beyond-line` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `nfl-qb-prop-unpriced-inputs` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `nhl-pk-units` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `nhl-pp-time` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `odds-step-stdout-markers` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `prop-recency-budget` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `refresh-job-parse-linear` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `rescore-confirm-recovered-dates` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `rescore-ncaaf-exclusion-flags` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `rescore-ncaaf-finals-adapter` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `rescore-soccer-finals-adapter` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `rotation-history-league-code` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `sched-task-approval-prereq` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `soccer-last-scorer-lineup` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `soccer-last-scorer-pricing` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `soccer-roster-only-players` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `soccer-roster-refresh` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `soccer-squad-name-fold` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `soccer-team-history-current-season` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `status-effective-memory-cap` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `suite-baseline-flakiness` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `wnba-book-information` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `wnba-boot-vendor-root` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `wnba-prop-dispersion` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `wnba-prop-shape` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `wnba-sim-availability` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- `wnba-sim-rate-shrink` — archived 2026-10-09 to `lanes_history.md` (1 block(s))
+- RESULTS 2026-10-12 (scratch only; nothing changed in production):
+  - H1 MET (hop per side, production-written sims, prod data root, 12 games 10-09..10-12 / 24 sides): every pregame side takes the history path (fallback_reason=missing_game_id: gid="" when pregame_safe, orchestrator/smart_sim.py:1436) -> bpss:_rotation_sim_minutes_for_team_local:2534 -> _rotation_sim_minutes_from_history_local:2262. The pool dies BEFORE any name map: 10-09/10-10 (written 10-09 00:35Z-12:36Z, before P2's native history backfill) team_not_in_history 5/8 + no_recent_history (preseason guard :2326-2344) 3/8; 10-11/10-12 no_recent_history 16/16. #473's `no_espn_id_map`/`no_team_rows` (1d5a521f) are the TEAMMATE-EFFECTS diag (`lineup_effects`, orchestrator/connected_game.py:234/:279), not the pool. Agrees with nba-lineup-pools FINDINGS (5) (this lane = app session ee14e4ec = CLI uuid 7693274b; both ids are the same session).
+  - SECOND, REAL GAP (not this goal -- a mechanism, so a lead, not a fix): teammate effects get NO name map pregame on 24/24 sides incl. after 45e03ae2, because connected_game.py:54 is its own port of the map ending `out or _from_pbp_history()` (no native fallback; and NBA's pbp_espn_history exists only as .parquet, which it never reads). Switching it on is a mechanism added to a calibrated engine (standard: re-fit what absorbed it); DAL_HOU's `no_team_rows` also says the lineup_* tables lack teams. Needs its own lane + user decision.
+  - H2 MET (REGULAR SEASON WORKS NOW): scripts/replay_nba_pregame_lineup_pools.py = production export_props_predictions_local, roster_mode pregame (production's own: smart_sim context roster_mode=pregame, asof_date=D-1, verified on 10-11 sims), ESPN boxscore STRIPPED at both summary readers, rotation_stints_history truncated < D from the live copy (P3's prepare_scratch deletes it: REMOVE_ALWAYS). 2025-26 regular, 9 dates / 84 games / 168 sides (10-22,10-23,10-24,11-12,12-05,01-14,02-11,03-11,04-08): 119/168 sides APPLIED, 119/119 reached the engine (home/away_lineups non-empty), 68/84 games with a pool. From the 3rd regular slate: 118/140 sides, 67/70 games. Name map 34-43 keys from native player_checks alone (box empty, no pbp_espn_history.csv). Every refusal is a named designed guard: no_recent_history 26 (10-22 0/24, 10-23 2/4 -- season start), rotation_mapping_too_sparse 14 (pool <5 / mapped minutes <0.5), rotation_minutes_conflict_with_current_signals 9. So the preseason-empty state is BY DESIGN and resolves itself: pools ramp in from the 3rd regular slate (10-24 15/24).
+  - D-1 WINDOW (for nba-lineup-pools' function, sent to that session): pregame passes asof D-1 (smart_sim.py:1207-1213, :1507) and the window keeps date < cutoff (bpss:2321), so D-1's games are never in a pregame pool. Counterfactual with the slate date: applied flips on 1/168 sides (PHX 04-08), pool content on 48. Small.
+  - LATENT CRASH FOUND: bpss:2608 (bad_rotation_total_minutes branch of the per-game-stints path) calls `rotation_sim_minutes_from_history(` -- undefined; NameError reproduced by tests/test_nba_pregame_lineup_pools.py. Non-pregame only. Fix needs a loan (file claimed by nba-lineup-pools; requested 2026-10-12).
+
+## Archive pointers — 2026-10-12
+
+Blocks moved verbatim to `lanes_history.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `basketball-native-engine` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `basketball-native-live-state` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `basketball-native-orchestrator` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `basketball-props-models-native` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `board-history-charts` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `closed-lane-archive-20261010-0959` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `deploy-claim-dir-parity` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `fleet-ff-exact-commit-rule` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `home-embed-by-sport-dedupe` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `kalshi-shard-balance-gate` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `lanes-archive-over-budget` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `layer2-out-gate-fixture-game-field` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `learnings-compact-over-budget` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `ledger-tools-byte-safe-io` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `ledger-writer-byte-safety-guard` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `mlb-alt-market-calibration` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `mlb-doubleheader-e2e` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `mlb-game-profile-pitch-config` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `mlb-oos-market-backtest` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `mlb-probability-calibration` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `mlb-statsapi-asof-rebuild` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `nba-sim-team-adj-473` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `nfl-passing-attempts-k-stale-test` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `soccer-goal-allocation` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `soccer-live-lane-priority` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+
+## Archive pointers — 2026-10-12
+
+Blocks moved verbatim to `lanes_history.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `ci-suite-red-1012` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `lane-claims-new-marker` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `lanes-archive-20261012` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `mlb-pitcher-outs-k-dist` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `mlb-starter-workload-signal` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `ncaaf-resim-test-saturation` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `wnba-bootstrap-src-off-vendor` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+- `wnba-playoff-transition-off-vendor` — archived 2026-10-12 to `lanes_history.md` (1 block(s))
+
+## Archive pointers — 2026-10-14
+
+Blocks moved verbatim to `lanes_history.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `basketball-games-history-freshness` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `basketball-pregame-teammate-effects` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `closed-lane-archive-20261014-0755` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `lan-forward-guard` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `layer2-edge-deep-dive` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `layer2-restate-series-date` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `layer2-score-study-suggested` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `live-inplay-board-cadence` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nba-source-cli-native` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nhl-game-lines-model` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `precommit-python-probe` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `refresh-worker-oom-0922` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `settlement-graders-all-sports` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `signal-engine-wnba` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `soccer-lineup-reach` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `soccer-live-serialize-fields-race` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `soccer-shots-allocation-blend` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `web-restart-healthz` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+
+## Archive pointers — 2026-10-14
+
+Blocks moved verbatim to `lanes_closed.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `news-collectors-backfill` — archived 2026-10-14 to `lanes_closed.md` (1 block(s))
+- `signal-engine-mlb` — archived 2026-10-14 to `lanes_closed.md` (1 block(s))
+- `soccer-segment-projection-guard` — archived 2026-10-14 to `lanes_closed.md` (1 block(s))
+
+## Archive pointers — 2026-10-14
+
+Blocks moved verbatim to `lanes_history.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `basketball-schedule-adapter-native` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `coverage-gate-inactive-sports` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `deploy-claim-test-sandbox` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `layer2-triad-alignment` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `layer2-window-merge-counters` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `ledger-io-block-bounds` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `live-gameline-zero-attribution` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `live-prop-grader-cross-sport` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `mlb-live-gameline-venue-freshness` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `mlb-live-prop-grader` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nba-pregame-lineup-pools` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nba-schedule-current-season` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `near-miss-open-false-positive` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nfl-ncaaf-live-props` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nfl-score-clock-model` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nhl-board-row-date-mismatch` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nhl-board-rows-missing` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nhl-live-resim` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nhl-prop-counter-honesty` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `nhl-sim-artifact-backfill-fabricates` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `watchdog-ntfy-alerts` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+- `wnba-live-commence-times-native` — archived 2026-10-14 to `lanes_history.md` (1 block(s))
+
+## Archive pointers — 2026-10-14
+
+Blocks moved verbatim to `lanes_closed.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `basketball-lineup-injuries-native` — archived 2026-10-14 to `lanes_closed.md` (1 block(s))
+- `layer2-triad-recount` — archived 2026-10-14 to `lanes_closed.md` (1 block(s))
+- `ledger-block-bounds-fenced` — archived 2026-10-14 to `lanes_closed.md` (1 block(s))
+- `soccer-skill-registry-line-weighting` — archived 2026-10-14 to `lanes_closed.md` (1 block(s))
+- `wnba-recon-boxscores-import-native` — archived 2026-10-14 to `lanes_closed.md` (1 block(s))
+
+## Archive pointers — 2026-10-15
+
+Blocks moved verbatim to `lanes_closed.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `mlb-pitcher-recent-form` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `model-edge-gap-attribution` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `nba-recon-boxscores-import-native` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `ncaaf-live-segment-history` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `nhl-refresh-dead-vendored-cli` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `past-line-overlays` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `probability-differential-sweep-1015` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `refresh-worker-odds-job-slot` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `segment-series-vocabulary` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `soccer-live-anytime-scorer` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `soccer-starter-name-match` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `source-cli-implied-prob-zero-guard` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `venue-no-quote-attribution` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `venue-prop-series-request-side` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `venue-segment-addressable` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+
+## Archive pointers — 2026-10-15
+
+Blocks moved verbatim to `lanes_closed.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `claim-checker-test-prefix-near-miss` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `mlb-injuries-fetch-native` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `mlb-live-game-pks-native` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `mlb-live-lens-port-scope` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `mlb-schedule-fetch-native` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `skill-pocket-reward-reachability` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `soccer-prop-skill-registry-gap` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `soccer-shots-reprice-restart` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `soccer-single-name-starters` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `soccer-starter-club-move` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+- `unmeasured-edge-risk-cost` — archived 2026-10-15 to `lanes_closed.md` (1 block(s))
+
+## Archive pointers — 2026-10-16
+
+Blocks moved verbatim to `lanes_closed.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `ci-env-home-sandbox` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `kalshi-moneyline-board-join` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `kalshi-ncaaf-series` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `mlb-live-lens-native-p1` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `model-edge-ceiling-implied-probability` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `model-edge-refusal-reason` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `nba-native-live-resim` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `nba-t-window-provider` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `nfl-prop-support-fields` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `nhl-puckline-orientation` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `play-cards` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `soccer-roster-refresh-accuracy` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `uefa-league-offsets` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+- `uefa-offsets-recency-prod` — archived 2026-10-16 to `lanes_closed.md` (1 block(s))
+
+## Archive pointers — 2026-10-19
+
+Blocks moved verbatim to `lanes_closed.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `book-grid-own-capture-staleness` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `closed-lane-archive-20261019-1006` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `ev-overstatement-decomp` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `kalshi-event-scoped-codes` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `kalshi-exit-settlement` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `kalshi-join-all-game-lines` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-betting-card-assets-native` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-daily-sim-native-p3` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-engine-data-native-p4` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-postponed-grading` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-prop-support-fields` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-research-scripts-native` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-sim-engine-native-p2` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-tests-native-engine` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-unified-update-native` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-vendor-deletion-prep` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-vendor-deletion-scope` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `mlb-web-tests-native` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `model-edge-plausibility-bound` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `nba-vendor-deletion-scope` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `nfl-prop-opportunity-volume` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `nhl-prop-support-fields` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `oddsapi-quota-fake-baseline-impact` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `soccer-corners-model-rebuild` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `uefa-close-backtest` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `uefa-kalshi-elim-aliases` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `uefa-market-anchored-ratings` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `uefa-oddsapi-club-aliases` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- `uefa-outscope-ratings` — archived 2026-10-19 to `lanes_closed.md` (1 block(s))
+- RESULT 2026-12-02 ~12:20 PM CST: BUILT on branch `claude/project-thread-tlhl8k` (`852a23b15`, PR #146), default OFF, not on main, not loaded.
+  - The calibrated `simulate_from_period_lambdas` returns `settled_total_pmf` / `settled_margin_pmf` when `emit_pmfs` is set (adapter sets it). Additive: every other key equal with the same seed (test). predictions CSV appends both as JSON columns.
+  - `game_projections`: with `SYNDICATE_NHL_ANY_LINE_PRICING=on`, a totals/spreads row at any other line gets P(X > L) (strict, same push convention as `p_over`); the published p_over / p_home_pl_-1.5 stay at their own line; a flipped orientation negates the margin pmf (it used to drop the puckline). Summary gains `any_line_pricing` only when on.
+  - FALSIFICATION as registered: (a) in-memory sim, pmf tail at the anchored total and at home -1.5 equals over / home_puckline_-1.5 within 1e-12, P(margin > 0) = home_ml: PASS (test). The fleet's 12-01/12-02 files predate the columns, so the 1e-9 file check is NOT takeable until the producer runs this code; a re-run from each row's published period lambdas (other seed) agrees within MC noise, max |diff| 0.0080 over (n 12) and 0.0044 home -1.5 (n 12). (b) off byte-identical: PASS (test, incl. an entry with the pmfs stripped). (c) on prices every NHL full-game total/spread row: PASS (test; shadow on the 12-02 board prices all 10 non-ML rows).
+  - Tests: 7 new pass; NHL/hockeysim suites 637 + anchor_flag 10 pass. `tests/test_hockeysim_pp_time.py::EVScaleTest::test_ev_shot_scale_moves_only_ev_shots` fails (1.19 vs 1.0 +- 0.15); it exercises the event engine `engine.py`, which this change does not touch.
+  - SHADOW READ (12-02 board 17:41Z, model minus no-vig fair, pts): newly priced TBL@MTL over 5.5 +1.88, over 6.5 -2.23, home +1.5 (line -1.5) -2.62; WPG@UTA over 6.5 -0.45. The model sits UNDER the fair on 7 of 8 totals rows and under on 2 of 3 home -1.5 rows, the same direction as leads.md 2026-10-15 (home -1.5 below fair, a possibly too-narrow margin). Skill stays `unmeasured`.
+  - OWED (user): whether #751 joins a betting-change window. It changes which NHL lines the model can bet. Load = merge + fleet ff + a drained up with `SYNDICATE_NHL_ANY_LINE_PRICING=on`; the producer must also re-run so the predictions carry the columns. Betting change: no for this build.
+- PRE-REGISTRATION 2026-12-02 ~12:45 PM CST, before any number is computed (coordinator: "hold #751 off, and run the grade ... before Amyn's 12-07 ask"). THE CLOSE GRADE.
+  - Population: regular-season NHL games 10-07..12-01 with a settled final in the fleet's boxscore cache (`nhl_source/data/ingestion_cache`, game ids 02xxxxx). Close = per (book, market, line, side) the last quote captured at or before `commence_time` in `nhl_source/tracking/book_quotes/<date>.jsonl[.gz]`; consensus no-vig = mean over books quoting BOTH sides; a (market, line) needs >= 3 such books.
+  - Model = the probability #751 would SERVE: the settled pmf of a re-run of the calibrated sim from each row's published (served) period lambdas (20k sims, seed crc32(date:home:away)). Rows whose file moneyline is > 5 pts of no-vig away from the close moneyline are EXCLUDED and counted (the file is rewritten ~11 PM CST, so its anchor odds may be in-play).
+  - Groups: T0 totals at the model's anchored line; T1 totals at any other line; P0 home -1.5 (line +1.5); P1 away -1.5 (line -1.5); P2 any other spread line.
+  - Metrics per group: Brier(model) - Brier(close), with a game-clustered bootstrap 95% CI (2,000 resamples); and the LEAN test: rows where |model - close fair| >= 3 pts, outcome on the model's side, (hit rate - mean close-implied) with a game-clustered 95% CI. Pushes excluded.
+  - DECISION RULE: recommend LOAD only if, pooled over T1+P1+P2 (what #751 newly prices), the lean test's 95% CI lower bound is > 0. Otherwise HOLD. A Brier CI entirely above 0 on any newly priced group is a HOLD by itself.
+  - Known weakness, stated now: raw team features in the 11 PM file may include that night's stats (no freeze in the producer). Check: copy the 12-03 predictions file before its first puck drop and compare its period lambdas with the end-of-day file 12-04. Lambda drift > 2% on any game makes the historical grade suspect, and the result says so.
+- CLOSE GRADE RESULT 2026-12-02 ~1:30 PM CST (script + rows: C:\tmp\nhl751\grade_close.py, grade2.json, grade2_rows.json; read-only): **HOLD by the pre-registered rule.**
+  - Coverage: 392 regular-season games 10-07..12-01 with a final and a close; 242 of them (62%) carry file moneyline odds more than 5 pts off the close, because the producer rewrites `predictions_<date>.csv` until ~11 PM CST with IN-PLAY odds, so their served (anchored) margin is unusable. Spreads use the 150 clean games; totals use all 382 (the anchor preserves the total; groups `T0all`/`T1all`).
+  - NEW (T1+P1+P2, the pre-registered pool): n 193 rows / 127 games; Brier model - close +0.0021 [-0.0071, +0.0123]; lean (|model - close| >= 3 pts) n 118, hit - implied +0.071 [-0.019, +0.160]. Lower bound < 0: HOLD.
+  - Totals, all games: T0all (anchored line) n 382, Brier diff +0.0019 [-0.0042, +0.0081], lean +0.008 [-0.053, +0.069]; T1all (other lines) n 313 / 235 games, Brier -0.0002 [-0.0080, +0.0071], lean +0.043 [-0.031, +0.117]. The model sits ~4 pts UNDER the close on average and does not beat it.
+  - Puck lines (clean 150 games only; selection risk, the filter depends on in-play moves): P0 home -1.5 (already priced today) n 111, Brier -0.0049 [-0.0130, +0.0038], lean +0.106 [+0.007, +0.200]; P1 away -1.5 n 68, Brier +0.0008 [-0.0070, +0.0097], lean +0.121 [-0.025, +0.253]; P2 other lines n 8, too few.
+  - OWED: the leakage check (12-03 file copied pregame at 11:59 AM CST to C:\tmp\nhl751; compare with the end-of-day file on 12-04). A puck-line re-grade free of the in-play filter needs a pregame-frozen predictions copy; lead filed to make the producer keep one.
+  - Recommendation to the user: keep #751 OFF for 12-08. Re-grade after ~4 weeks of frozen pregame files, or sooner if the puck-line lean holds on clean data.
+
+## Archive pointers — 2026-12-03
+
+Blocks moved verbatim to `lanes_history.md` by `scripts/archive_released_lanes.py`;
+each held ZERO file claims at move time. Search that file for the slug to read
+the full block, including any ORPHANED 'to resume' note.
+
+- `ask-engine-monitor` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `board-read-cold-share` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `cell-calibration-847d-fit-fix` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `cheat-sheet-section-optimization` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `engine-experts-live-refusals` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `engine-live-prior` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `engine-paper-m3` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `football-scenario-calibration` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `kalshi-cancel-alert` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `kalshi-fractional-fills` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `layer2-board-process-split` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `nba-current-rosters` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `nba-live-prop-grade` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `ncaab-bonus-mechanism` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `ncaaf-college-overtime` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `ncaaf-endgame-clock` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `ncaaf-live-endgame-surplus` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `ncaaf-second-half-timeouts` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `nfl-request-path-espn` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `nhl-cards-game-state` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `nhl-live-join-stl-alias` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `nhl-web-api-offload` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `rail-watch-fleet-page` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `soccer-pregame-odds-lane` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `wncaab-inplay-anchor-test` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `wncaab-overlay-zero-cards` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+- `wncaab-pregame-anchor-capture` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
