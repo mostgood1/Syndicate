@@ -40,6 +40,13 @@
 >   only by lane `ledger-owner`. Any other owner who sees ledger hygiene owed sends it a lead
 >   (`area:ledger`). Each owner still writes its OWN block, its own children's lines and its
 >   own area's leads and todo items.
+> - **Idle work lands default-off, or with a claimed ff and a deploys entry**
+>   `[2026-12-03, fleet-ops via coordinator]`. A default-ON runtime commit on main with no
+>   `deploys.md` entry saying `- betting change: no` makes the 12-08 batch cut its TARGET at that
+>   commit's parent, which holds back everything landed after it. So code from idle ideation goes
+>   behind a switch whose ABSENT value is off (check the code's default: absent is not always
+>   off), or ships with its own claimed ff and a `deploys.md` entry. Ledger, docs, tests and
+>   local-only tools are not runtime and need neither.
 >
 > Checked by `scripts/check_area_owners.py` at session start (WARN-ONLY until
 > the date in its `ENFORCE_FROM`, then it flags the ledger INCOHERENT).
