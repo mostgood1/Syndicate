@@ -1186,6 +1186,7 @@ death, never life — do not invert it.
 - PANEL 2026-12-02 10:25 AM CST (user "also add/optimize these ops dashboards to provide necessary infmation to each owner"): this owner's Owner Watch module `scripts/owner_watch/soccer_panel.py`, installed at `C:/SyndicateProd/owner_watch/`: the Understat gate (#845), the pooled live accuracy over the last 7 slates, day-roll losses (finds DAL @ POR 11-28, the 11-29 lead) and props freshness per league. Read-only and local; nothing on the fleet changes; betting change no.
 - FINALS + PHASE 2026-12-02 11:57 AM CST (user "proceed"): soccer live flags are graded. Source `scripts/soccer_live_finals.py` (PR #145; file C:/SyndicateProd/soccer_finals/soccer_live_finals.jsonl), ESPN summary joined on the ledger game_pk = ESPN event id. Full = H1+H2 (90 minutes; shoot-outs settle on 90). Phase comes from ESPN key-event wall clocks (Belgian league: an estimate from scheduled kickoff). 196/196 matches 11-17..12-01. Edge accuracy thread result (its PR #137): 3,851 of 4,213 flags graded; spread over fair +4.3 [+1.9, +6.9], total +4.6 [+1.7, +7.5], ML flat; the edge is LATE (spread 70-90% +11.4 [+5.3, +17.4], 128 games; total late +7.4 [+0.1, +14.3]); early/mid do not clear 0; over-confident 15-20 pp at 12+ pp gaps. Owed: write period/minute into the soccer ledger itself (a live-odds-worker change; needs a fleet load). Paper only; betting change no.
 - SHRINK FIT 2026-12-03 ~11:45 AM CST (idle work; user "when idle, pick the next optimization or useful new item"): read-only fit of how far to shrink the soccer live probability toward the no-vig fair, 20,458 live rows / 195 matches 11-17..12-01 (quote <= 120 s, thinned per 5 min), walk-forward by date. k* (cell_calibration logit form) h2h 0.02, spreads 0.18, totals 0.22; the model is worse than the market in every cell and phase, and shrunk it is not distinguishable from the market. The fleet's #847 table serves soccer live k 0.32 / 0.59 / 0.63 (its upper CI bound), which stays worse than the market in all 12 cells; post_mean matches the market. Lead sent to area evaluation. Re-run owed on 12-02..12-14 after 12-15. Findings `.syndicate/findings_2026-12-03_soccer_live_shrink.md`; scripts C:\tmp\soccer_shrink\. Paper only; betting change no.
+- CHILD 2026-12-03: lane soccer-ledger-match-state opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
@@ -1401,6 +1402,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: Same graded set and join as inplay_suggested_age_grade.py; slice fresh vs old by EV tercile, by priced book, and by books quoting; game-bootstrap CIs.
 - Blocked by: none
 - 2026-12-03 ~11:40 AM CST: PR #142 MERGED (a475c6761, 12-02 19:53Z); its fleet reading is the 12-08 window stop/start. SCOPE WIDENED (same file, same owner): lead (d) host-pressure half -- the supervisor prints `[host] HOST_PRESSURE` when host memory full-stall >= 1 s per minute (draft PR #159, f92bbd315; tests 5/5; loads at a full up). The in-process MEMORY_WATCHDOG half is memory_observability.py (area board) and is handed to board-memory-owner as a lead. Read 12-03 ~17:20Z: host PSI memory full avg10 13.3%. Betting change no.
+
+### soccer-ledger-match-state — OPEN — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- Area: soccer
+- Goal: Soccer live ledger rows carry the match state the re-sim started from (score, half, clock remaining, progress fraction / minute) instead of None, so soccer is gradable by phase from its own ledger (owed in soccer-owner FINALS + PHASE 2026-12-02); record only, nothing reads it on the soccer path; tests off-path reachability on values; land on main, rides the next live-odds-worker / refresh-worker load; betting change no (paper sport, record only)
+- Files: syndicate/features/soccer/ledger_match_state.py (NEW), tests/test_soccer_ledger_match_state.py (NEW), syndicate/features/shared/soccer_live_gameline_source.py (the index builder's match-state keys in soccer_live_gameline_index only)
+- Hypothesis: n/a (build)
+- Falsification test: After the load, a soccer ledger row for an in-play match still has state_period None or progress_fraction None.
+- Verification: Tests on values through soccer_live_gameline_index into live_gameline_ledger.build_records; after the load, the soccer ledger's in-play rows read non-null state_period and progress_fraction, and progress_fraction agrees with SoccerFinals.progress within a few minutes.
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
