@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import replace
+from .contracts import replace  # dataclasses.replace unless SYNDICATE_SOCCERSIM_FAST is on
 
 from syndicate.features.soccer.sim_engine.soccersim.contracts import PossessionState
 
