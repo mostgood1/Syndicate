@@ -370,6 +370,7 @@ death, never life — do not invert it.
     - NFL prop fair-calibration read, 12-21 10:00 AM.
   - Nothing changed on the fleet; betting change no.
 - CHILD 2026-12-03: lane inplay-suggested-age opened in this area by session d7019546-1d44-4b8c-8d8d-9d0f738c0691 (scripts/lane_open.py --area decision-engine).
+- CHILD 2026-12-03: lane inplay-fresh-price-loss opened in this area by session d7019546-1d44-4b8c-8d8d-9d0f738c0691 (scripts/lane_open.py --area decision-engine).
 
 ### decision-policy-paper — OPEN — opened 2026-10-26 — session dfa0a827-9dd5-4fe4-9369-4d02bbfb4f7a
 - Area: decision-engine (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
@@ -1375,6 +1376,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: NCAAF shares NFL's end-of-half defects (2024: q2 13.78 vs league 16.23, Q4 14.36 vs 13.83); full3 fixes Q2 (16.23) but leaves Q4 high (15.49) until a level re-fit; with the re-fit the held-out is no worse than production on ML/total/spread
 - Falsification test: FIT: no grid point passes the NCAAF G1-G5 gates on 2024; HOLD-OUT: any HB gate shows the candidate worse (CI lower bound > 0 or point > +0.003)
 - Verification: pre-registration commit on main dated before the held-out pull; FIT and HOLD-OUT result sections in .syndicate/findings_2026-12-03_ncaaf_end_of_half_heldout.md; a todo #808 line
+- Blocked by: none
+
+### inplay-fresh-price-loss — OPEN — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
+- Area: decision-engine
+- Goal: Find why in-play Suggested rows on freshly moved prices lose (31-300 s book age: -4.13% / -2.20% vs +3.47% promised, 10-15..12-02) and name the per-line signal that separates them; read-only
+- Files: scripts/inplay_suggested_age_grade.py (this lane's slices), .syndicate/findings_2026-12-03_inplay_suggested_age.md (append)
+- Hypothesis: LAGGING CONSENSUS: a book that just moved is moving toward the new price, and the median-of-books fair has not caught up, so its +EV is an artifact. Predictions on the fresh band (ba<=300): ROI does NOT rise with recorded EV (top EV tercile ROI <= bottom tercile), while on the old band (ba>300) it does; and the fresh-band loss concentrates in a few priced books (bk) rather than spreading evenly.
+- Falsification test: Fresh-band ROI rises with EV tercile as much as the old band's does (top minus bottom tercile within 2 pp of the old band's), or the fresh-band loss is spread across books with no book's CI below 0 while others sit above.
+- Verification: Same graded set and join as inplay_suggested_age_grade.py; slice fresh vs old by EV tercile, by priced book, and by books quoting; game-bootstrap CIs.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
