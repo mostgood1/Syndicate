@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import replace as _dataclass_replace
 from enum import Enum
 from typing import Any
 from typing import Mapping
@@ -39,7 +40,7 @@ def _field_names(cls: type) -> tuple[str, ...]:
 #: matches: `_serialize` was 17.1 s of 27.0 s profiled (166 ms a match), mostly `isinstance(value, Mapping)` going
 #: through typing / abc `__instancecheck__` and `is_dataclass` on every primitive leaf. ABSENT = OFF = the original
 #: path below, unchanged. Read once at import, like the profile constants: a role restart picks a change up.
-FAST_SERIALIZE_SWITCH = "SYNDICATE_SOCCERSIM_FAST_SERIALIZE"
+FAST_SERIALIZE_SWITCH = "SYNDICATE_SOCCERSIM_FAST"  # also gates `replace` below
 _FAST_SERIALIZE = str(os.environ.get(FAST_SERIALIZE_SWITCH) or "").strip().lower() in {"1", "on", "true", "yes"}
 _LEAF_TYPES = frozenset({str, int, float, bool, type(None)})
 
@@ -81,6 +82,48 @@ def _serialize_slow(value: Any, recurse: Any) -> Any:
     if isinstance(value, list):
         return [recurse(item) for item in value]
     return value
+
+
+def replace(obj: Any, /, **changes: Any) -> Any:
+    """`dataclasses.replace` for the sim's frozen state classes; while `SYNDICATE_SOCCERSIM_FAST` is on, a copy of the
+    instance's `__dict__` with `changes` applied instead of a full `__init__` (re-measured 2026-12-03: 133,577
+    `replace` calls, 6.4 s of 20.0 s profiled over 40 matches). The result is equal field for field: no class in
+    `soccersim` defines `__post_init__`, an `init=False` field, `__slots__` or its own `__init__`, which are the only
+    ways `replace`'s `__init__` call could differ from the copy (`tests/test_soccersim_fast_serialize.py` pins that).
+    An unknown field name or any class outside that shape goes to `dataclasses.replace`, so it raises as before."""
+    if _FAST_SERIALIZE:
+        cls = type(obj)
+        names = _FIELD_NAMES.get(cls)
+        if names is None and is_dataclass(obj) and not isinstance(obj, type):
+            names = _field_names(cls)
+        if names is not None and _replace_safe(cls) and all(key in names for key in changes):
+            new = object.__new__(cls)
+            state = new.__dict__
+            state.update(obj.__dict__)
+            state.update(changes)
+            return new
+    return _dataclass_replace(obj, **changes)
+
+
+_REPLACE_SAFE: dict[type, bool] = {}
+
+
+def _replace_safe(cls: type) -> bool:
+    """Is copying `__dict__` the same as `dataclasses.replace` for `cls`? Decided once per type."""
+    safe = _REPLACE_SAFE.get(cls)
+    if safe is None:
+        init = getattr(cls, "__init__", None)
+        code = getattr(init, "__code__", None)
+        safe = (
+            not hasattr(cls, "__post_init__")
+            and "__slots__" not in cls.__dict__
+            and all(item.init for item in fields(cls))
+            and getattr(getattr(cls, "__dataclass_params__", None), "init", False)
+            # a dataclass-generated __init__ is compiled from a string; a hand-written one has a real file
+            and code is not None and code.co_filename == "<string>"
+        )
+        _REPLACE_SAFE[cls] = safe
+    return safe
 
 
 class PossessionOutcome(str, Enum):

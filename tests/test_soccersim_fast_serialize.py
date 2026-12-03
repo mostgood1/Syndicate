@@ -106,3 +106,77 @@ def test_on_reaches_the_fast_path(monkeypatch):
     monkeypatch.setattr(contracts, "_FAST_SERIALIZE", True)
     simulate_match(SoccerSimSimulationInput(home_team="ARS", away_team="LIV", seed=1), rng=Random(1))
     assert calls
+
+
+# ------------------------------------------------------------------------------------------------ replace
+
+@dataclass(frozen=True)
+class WithPost:
+    a: int
+    b: int = 0
+
+    def __post_init__(self):
+        object.__setattr__(self, "b", self.a * 2)
+
+
+@dataclass(frozen=True)
+class WithNoInit:
+    a: int
+    b: int = field(init=False, default=5)
+
+
+@dataclass(frozen=True)
+class OwnInit:
+    a: int
+
+    def __init__(self, a):
+        object.__setattr__(self, "a", a + 100)
+
+
+@pytest.mark.parametrize("cls,kwargs,change", [
+    (WithPost, {"a": 1}, {"a": 3}),
+    (WithNoInit, {"a": 1}, {"a": 2}),
+    (OwnInit, {"a": 1}, {"a": 2}),
+    (Leaf, {"name": "x", "score": 1.0}, {"score": 2.5}),
+])
+def test_replace_equals_dataclasses_replace_off_and_on(monkeypatch, cls, kwargs, change):
+    import dataclasses
+
+    obj = cls(**kwargs)
+    expected = dataclasses.replace(obj, **change)
+    for flag in (False, True):
+        monkeypatch.setattr(contracts, "_FAST_SERIALIZE", flag)
+        got = contracts.replace(obj, **change)
+        assert type(got) is cls and got == expected and got.__dict__ == expected.__dict__
+
+
+def test_only_plain_frozen_classes_take_the_copy():
+    assert contracts._replace_safe(Leaf) is True
+    assert contracts._replace_safe(WithPost) is False
+    assert contracts._replace_safe(WithNoInit) is False
+    assert contracts._replace_safe(OwnInit) is False
+
+
+def test_every_sim_state_class_is_copy_safe():
+    from syndicate.features.soccer.sim_engine.soccersim import event_simulator, event_state, possession_state
+
+    classes = {contracts.PossessionState}
+    for module in (event_state, event_simulator, possession_state, contracts):
+        for value in vars(module).values():
+            if isinstance(value, type) and dataclasses_is(value):
+                classes.add(value)
+    assert classes and all(contracts._replace_safe(c) for c in classes), \
+        [c.__name__ for c in classes if not contracts._replace_safe(c)]
+
+
+def dataclasses_is(value):
+    import dataclasses
+
+    return dataclasses.is_dataclass(value)
+
+
+@pytest.mark.parametrize("flag", [False, True])
+def test_unknown_field_raises_as_before(monkeypatch, flag):
+    monkeypatch.setattr(contracts, "_FAST_SERIALIZE", flag)
+    with pytest.raises(TypeError):
+        contracts.replace(Leaf("x", 1.0), nope=1)
