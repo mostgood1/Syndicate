@@ -91,3 +91,21 @@ Paired B - A, 95% CI (negative = B better); bias = model total - final.
 checkpoint CI-worse. Reading: the bonus moves the late BIAS the right way (regular -2.3 -> -0.5 at 5:00) but not the
 late ERROR, and the solver term was too small (tip bias +2.4 higher: the extra points are ~2x the pregame-run estimate).
 Not loaded, not queued. The engine field stays on main default off (inert).
+
+## Step 4 -- round 2, pre-registered in the lane block before it ran (2026-12-02 21:56-23:30Z; A2 = live config,
+B2 = B with solver_endgame_pts_per_team 3.05; 618 games, same seeds; team fouls now on each checkpoint;
+`C:\tmp\cbbowner_bonus\bt_A2.json(l)` / `bt_B2.json(l)`, `compare2.py`)
+
+All checkpoints, B2 - A2, 95% CI: regular tip +0.05 +-0.35, half +0.08 +-0.26, H2 10:00 -0.11 +-0.34, 5:00 -0.10
++-0.23, 2:00 -0.12 +-0.13; tournaments tip -0.04 +-0.22, half +0.21 +-0.18, 10:00 +0.16 +-0.21, 5:00 -0.09 +-0.16,
+2:00 +0.01 +-0.10. Margin and Brier: no checkpoint CI-worse.
+
+BONUS SUBSET (either team >= 7 team fouls in the half), abs total B2 - A2: regular 10:00 -0.36 +-0.74 (n 70),
+5:00 -0.15 +-0.27 (173), 2:00 -0.12 +-0.14 (205); tournaments 10:00 +0.20 +-0.60 (98), 5:00 -0.11 +-0.19 (297),
+2:00 -0.00 +-0.10 (363). Margin / Brier: none CI-worse.
+
+**VERDICT (round-2 rule): FAIL** on criterion (1): neither regular-season bonus-subset late checkpoint is CI-below 0
+(2:00 upper bound +0.02). Criteria (2)-(4) hold: the solver fix removed round 1's tip/half damage (tournament half
++0.21, lower bound +0.03, not above +0.10). The effect is the right sign and small (~0.1 point of total error)
+against noise of the same size on this corpus. Two pre-registered rounds failed; the track stops. The engine field
+`bonus_trip_additive_clock_s` stays on main default off (inert). Nothing loaded or queued.
