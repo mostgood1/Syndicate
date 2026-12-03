@@ -829,3 +829,43 @@ STEP 2b read of the same slice (section 12) called it NOISE (like-for-like -7.54
 - **Also reported, not tested.** The same metric by venue (kalshi / polymarket) and the 7 d net CLV per band.
 - **Owner.** Lane product-optimization-program (evaluation). A verdict OVERSTATED is evidence for the decision engine's P1
   `ev_lb` lever. It is not itself a change.
+
+## 14. NBA price-shopping fair: what it is benchmarked against, and where the -7.5% sits (2026-12-03 ~11:50 AM CST, session a9fdc75f, evaluation owner)
+
+On the basketball owner's lead (582 settled live NBA pregame game-line orders 10-20..12-02, stake-weighted claimed
+ev_pct +3.86% gross, realised -7.5% [-17.1, +1.4], every one `side_picked_by=price_shopping`). Read-only; scripts
+versioned in `scripts/nba_price_shop_audit/` (the basketball owner's census/split/pooled/keys, plus `fair_tier.py`,
+`period.py`); run on the fleet with `bash scripts/nba_price_shop_audit/run.sh <script>`.
+
+**The benchmark.** `ev_pct` is the venue price against `layer2_board._resolve_fair`. The live roles run
+`SYNDICATE_FAIR_ANCHOR=sharp_only` (5 processes) and `SYNDICATE_FAIR_DEVIG_METHOD=shin` (19 processes), read from
+`/proc/<pid>/environ` 12-03. So the fair is Pinnacle's own two sides, power de-vig, when Pinnacle quotes both fresh
+(pair within 600 s) at hold <= 5% (in play also >= 2 books); otherwise the MEDIAN over books of each book's own shin
+de-vig; then the same-book pair; then the book margin model. It is a SPORTSBOOK no-vig line. No exchange price is in
+it under `sharp_only`. Orders do not store `fair_method`. The board's decision record does, and since 11-10 the
+pregame records are kept per `line_key` (`<date>.pregame_lines.jsonl.gz`), so the join covers 334 of 582 orders. The
+other 248 predate the keep.
+
+**Joined 11-10..12-02 (334 orders, 98 games, last pregame build):**
+| fair tier | n | stake | ROI [95% game boot] | claimed ev | mean fair | win |
+|---|---|---|---|---|---|---|
+| consensus (median, shin) | 198 | $155.51 | +2.6% [-13.3, +16.5] | +3.86% | 0.679 | 0.672 |
+| sharp_anchor (Pinnacle, power) | 136 | $102.45 | -4.3% [-28.5, +17.1] | +4.43% | 0.595 | 0.603 |
+Books behind the fair: 287 of 334 at 7+ books. Win rate tracks the fair on both tiers (0.645 fair vs 0.648 won
+pooled), so in this window the benchmark itself is calibrated. **204 of 334 orders (61%) claimed a fair more than 1 pp
+ABOVE the same line's last pregame board fair**: the fair moved against the bet between submit and the start. ROI on
+those -2.1% vs +1.3% on the rest, inside noise.
+
+**Where the -7.5% sits (by period):**
+| period | n | stake | ROI | claimed ev | fees/stake |
+|---|---|---|---|---|---|
+| 10-20..11-09 | 248 | $632.58 (71% of stake) | -10.4% [-22.1, +0.9] | +3.76% | 2.4% |
+| 11-10..12-02 | 334 | $257.96 | -0.1% [-14.2, +13.3] | +4.09% | 2.4% |
+The pooled number is mostly the early, larger stakes; the week of 10-30 alone is -38.6% [-70.4, -7.8] on $82.96.
+Since 11-10 the realised ROI is ~0 against a fee-net claim of ~+1.7%, which the interval cannot separate.
+
+**Reading.** The fair is a reasonable sportsbook benchmark and is calibrated where it can be checked. The over-statement is
+the known one (§3.1 L2, §13): a best-price-vs-fair EV taken at submit is not kept to the start (61% drifted against).
+Fees take 2.4 of the 3.9-4.1 pp claimed. Next: the §13 forward read already covers this population (NBA is in it from
+12-03); add the per-order `fair_method` join from `fair_tier.py` to that read so tiers are split forward. Gates nothing.
+Betting change: no.
