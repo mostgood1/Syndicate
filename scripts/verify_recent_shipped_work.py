@@ -59,7 +59,9 @@ def _numeric(value: Any) -> float | None:
 
 
 def _candidates(status: Any) -> list[dict[str, Any]]:
-    rows = status.get("top_opportunities") if isinstance(status, dict) else None
+    # With SYNDICATE_INTELLIGENCE_STATUS_SINGLE_COPY on, row lists live only under `status`.
+    nested = status.get("status") if isinstance(status, dict) and isinstance(status.get("status"), dict) else {}
+    rows = (status.get("top_opportunities") if isinstance(status, dict) else None) or nested.get("top_opportunities")
     return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
 
 

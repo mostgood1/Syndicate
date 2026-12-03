@@ -3723,6 +3723,23 @@ def intelligence_slate_phases_api():
 _STATUS_PICK_LIMIT = 150
 
 
+def _status_single_copy_enabled() -> bool:
+    """Serve the board ONCE, under `status`, instead of also echoing it at top level.
+
+    Why: the handler spread every state key at top level AND nested the same
+    state under `status`, so the body carried the board twice -- 201,652,054 B
+    in 195,711 ms on the fleet 2026-12-03 (105.6 MB on 11-09). A 60 s
+    diagnostic read (`scripts/diagnose_betting_pipeline.py`) can never finish,
+    and one call holds a web worker for minutes.
+    On: top level keeps only scalars (candidate_count, snapshot_generated_at,
+    debug fields...); every dict/list is read from `status`. ABSENT = OFF, and
+    off is byte-identical to before. `SYNDICATE_INTELLIGENCE_STATUS_SINGLE_COPY`.
+    Not a betting change: no worker reads this response.
+    """
+    raw = str(os.environ.get("SYNDICATE_INTELLIGENCE_STATUS_SINGLE_COPY") or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
 @intelligence_bp.get("/api/intelligence/status")
 def intelligence_status_api():
     selected_date = str(request.args.get("date") or "").strip() or central_today_iso()
@@ -3770,10 +3787,15 @@ def intelligence_status_api():
     state_snapshot = dict(status)
     response_payload = {"ok": True, "status": state_snapshot}
     if isinstance(status, dict) and _response_has_board_content(status):
+        single_copy = _status_single_copy_enabled()
         for key, value in status.items():
             if key == "ok":
                 continue
+            if single_copy and isinstance(value, (dict, list)):
+                continue
             response_payload[key] = normalize_timestamped_payload(value)
+        if single_copy:
+            response_payload["status_single_copy"] = True
     response_payload.update(_debug_state_fields(state_snapshot, source="snapshot_read"))
     response_payload["selected_date"] = selected_date
     _LOGGER.info("BETTING_BOARD_REFRESH_DATE", extra={"selected_date": selected_date, "candidate_count": _response_candidate_count(state_snapshot), "source": "status_api"})

@@ -2809,6 +2809,47 @@ class IntelligenceStateTests(unittest.TestCase):
         self.assertEqual((payload.get("status") or {}).get("top_opportunities", [])[0]["name"], "Play 1")
         mocked_snapshot.assert_called_once()
 
+    def test_status_endpoint_single_copy_switch(self) -> None:
+        """SYNDICATE_INTELLIGENCE_STATUS_SINGLE_COPY: board served once under `status`; absent = off = old shape."""
+        app = Flask(__name__)
+        app.register_blueprint(intelligence_bp)
+        snapshot = {
+            "ok": True,
+            "candidate_count": 1,
+            "top_opportunities": [{"name": "Play 1"}],
+            "by_sport": {"mlb": [{"name": "Play 1"}]},
+            "analysis": {"recommendations": [{"name": "Play 1"}], "top_live_opportunities": [], "portfolio": {}, "parlays": []},
+            "board_contract": {"schema": "intelligence_board_v1", "top_overall": [], "by_sport": {}, "live": [], "pregame": [], "portfolio": {}, "parlays": []},
+        }
+
+        def serve(env_value):
+            env = {k: v for k, v in os.environ.items() if k != "SYNDICATE_INTELLIGENCE_STATUS_SINGLE_COPY"}
+            if env_value is not None:
+                env["SYNDICATE_INTELLIGENCE_STATUS_SINGLE_COPY"] = env_value
+            with patch.dict(os.environ, env, clear=True):
+                with app.test_request_context("/api/intelligence/status?date=2026-06-10", method="GET"):
+                    with patch("syndicate.blueprints.intelligence.read_latest_intelligence_state", return_value={}):
+                        with patch("syndicate.blueprints.intelligence.read_latest_intelligence_board_snapshot_response", return_value=dict(snapshot)):
+                            response = intelligence_status_api()
+            return response.get_data(), response.get_json()
+
+        absent_body, absent = serve(None)
+        off_body, _ = serve("0")
+        on_body, on = serve("1")
+        # Reachability: the switch changes the output, and off is the absent shape byte for byte.
+        self.assertEqual(absent_body, off_body)
+        self.assertNotEqual(absent_body, on_body)
+        self.assertIn("top_opportunities", absent)
+        self.assertNotIn("status_single_copy", absent)
+        # On: every dict/list leaves the top level, scalars stay, the nested copy is whole.
+        self.assertTrue(on["status_single_copy"])
+        for key in ("top_opportunities", "by_sport", "analysis", "board_contract"):
+            self.assertNotIn(key, on)
+            self.assertIn(key, on["status"])
+        self.assertEqual(on["status"]["top_opportunities"][0]["name"], "Play 1")
+        self.assertEqual(on["debug_source"], "snapshot_read")
+        self.assertLess(len(on_body), len(absent_body))
+
     def test_status_endpoint_prefers_board_snapshot_when_state_is_empty(self) -> None:
         app = Flask(__name__)
         app.register_blueprint(intelligence_bp)
