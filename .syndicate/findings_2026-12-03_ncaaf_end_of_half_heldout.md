@@ -180,3 +180,32 @@ off / candidate:
 hurry for a team up 9+), plus a hopeless-deficit cut on the end-game drill for teams trailing 15+, re-fitted to the
 cells above, then the same FIT gates and the still-unread 2026 wk9-14 held-out. A ship would be for 2027 or a
 freeze exception.
+
+## V2 PRE-REGISTRATION (lane `ncaaf-q4-leader-grind`) — written 2026-12-03 ~3:05 PM CST, BEFORE any v2 code or v2 run
+
+User's standing instruction 2026-12-03 ("pick the next optimization ... and start on it"); the held-out read still
+needs the user's own yes. Built default OFF; a ship is a betting change for a window (2027 or a freeze exception).
+
+**The change (one mechanism, plus an existing switch).**
+- NEW `CalibrationProfile.q4_leader_grind_seconds: int | None = None` and `q4_leader_grind_min_lead: int = 9`.
+  None = OFF, byte-identical. ON: in regulation Q4, with `seconds_remaining <= S` and offense lead `>= L`, a state
+  `classify_urgency` would otherwise call `neutral_offense` becomes `four_minute_offense` (its existing play mix and
+  clock: `clock_base` 0.26, gain +0.08). Preservation, two-minute and trailing states keep precedence; the existing
+  four-minute rule (120 < s <= 240, lead > 0) is unchanged.
+- EXISTING `trailing_concede_deficit` (#859): a Q4 trailer down C+ plays neutral (no hurry). It targets the last-2:00
+  trailer cells (trailing 15+ 0.37 vs the league's 0.10).
+
+**Base:** the FIT candidate `c3h0.03_t0.46` (full3 + hfb 0.03 + TD mult 0.46). Same 164 games x 100 seeds, same seeds.
+
+**Arms M (8):** S in {360, 480} x L in {9, 15} x C in {None, 25}.
+- **Pick:** the arm minimising Q (q1..q4, as R2). Ties within 0.25 of Q: the smaller change (S 360 before 480, L 15
+  before 9, C None before 25).
+- **R2':** `touchdown_weight_multiplier` {0.46, 0.50, 0.55} at the pick, minimise Q, ties to 0.46.
+- **R1':** if the pick's margin is > 0.15 from `off`'s +1.698, one pass of hfb {0.0, 0.03, 0.06}, closest margin.
+- **Gates:** G1-G5 exactly as v1 of this file. Reported: the Q4 cell table (DIAGNOSTIC layout) at the pick.
+- **Held-out:** NCAAF 2026 wk9-14 as registered above, read ONCE only if G1-G5 pass AND the user says yes.
+- **Prediction:** leaders' 8:00-2:01 points fall from 3.03 toward ~2.0 (not to 1.51); Q4 ~14.6; P(all gates) ~0.3.
+  If the leader cells stay > 2x the league's at every arm, the rival H-RATE (#859: the per-play rate, backups) is
+  favoured and the mode is not the lever.
+- **Tests before any FIT read:** OFF byte-identical (sha256 of `to_dict()` seeds 1..20, NCAAF pregame default profile,
+  digest taken before the edit); ON != OFF on the same seeds; `classify_urgency` unit cases.

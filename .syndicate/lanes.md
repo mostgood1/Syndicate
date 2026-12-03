@@ -1244,6 +1244,8 @@ death, never life — do not invert it.
 
 - IDLE WORK 2026-12-03 12:0x PM CST (user "when idle, pick the next optimization or useful new item and start on it", and the coordinator's relay of "shouldnt they be attacking additional optimizations and new features?"): (1) CHILD lane ncaaf-end-of-half-heldout opened, #808's NCAAF arm pre-registered on main `9587282a7` (held-out NCAAF 2026 wk9-14, read only on a FIT pass and the user's yes), FIT R1 running in C:\tmp\ncaaf_eoh_heldout. (2) Triage group C one-checks: #646 and #671 CLOSED GOAL MET to todo_closed.md (fleet readings in each); #633 partly read (PREGAME_PROJECTION_JOIN sport=ncaaf projected 2,210 of 4,493 at 2026-11-28 05:36Z; its counting-bug fix is still unbuilt), the WSL hop then timed out twice, so the Saturday-afternoon count is owed. Read-only; betting change no.
 - CHILD CLOSED 2026-12-03 2:15 PM CST: ncaaf-end-of-half-heldout, FIT FAIL (Q4 and Q3 outside the league CIs; the level lever cannot reach Q4), no ship, held-out unread. Open football children: ncaaf-margin-aware-endgame, nfl-closegame-study.
+- CHILD 2026-12-03: lane ncaaf-q4-leader-grind opened in this area by session 537a24f9-dca4-434d-bcbc-1491a1427243 (scripts/lane_open.py --area football).
+
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
 - Goal: Own the ledger and session-tooling area (.syndicate/owners.md; user 'Yes, as drawn' and 'yes proceed' 2026-11-29): the area registry, the lane/todo/state checkers and the session-start hooks stay coherent, and check_area_owners.py reports no NO_OWNER, TOO_MANY_KIDS or OWNER_QUIET before it starts enforcing on 2026-12-07. Driven from the claude.ai project 'Syndicate Oversight' (cloud thread 'Assign one owner per sport, endpoint and feature'); edits land as PRs to main.
@@ -1494,6 +1496,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 - STATUS 2026-12-03: H-PACE FALSIFIED. Held out on 2025 (n 2,783), goals baseline + tempo minus baseline is +0.00006 [-0.00105, +0.00117] log loss; with shots in the baseline it is -0.00001 [-0.00006, +0.00004]; tempo has 0 weight beside the market. The pace input stays unfed, and the gate alarm stays. Findings `.syndicate/findings_2026-12-03_soccer_pace_screen.md`. GOAL: MET (screen answered)
+
+### ncaaf-q4-leader-grind — OPEN — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
+- Area: football
+- Goal: v2 of #808's NCAAF arm: a default-off college Q4 leader clock-burn (four-minute mode for a leader up >= L from S seconds) plus the existing #859 trailer concede, pre-registered, built with off byte-identity and off != on tests, FIT on 2024 against the Q4 cell table (findings_2026-12-03 Q4 DIAGNOSTIC) and gates G1-G5; the 2026 wk9-14 held-out read only on a FIT pass and the user's yes (todo #808)
+- Files: syndicate/features/football/sim_engine/smartsim2/situation_model.py (classify_urgency's leader-grind argument only), syndicate/features/football/sim_engine/smartsim2/drive_simulator.py (passing the leader-grind setting only), syndicate/features/football/sim_engine/smartsim2/calibration_profile.py (the q4_leader_grind_* fields only), syndicate/features/football/sim_engine/smartsim2/play_state.py (the q4_leader_grind PlayState field and builder argument only; the concede field stays ncaaf-margin-aware-endgame's), tests/test_smartsim2_q4_leader_grind.py (NEW), .syndicate/findings_2026-12-03_ncaaf_end_of_half_heldout.md
+- Hypothesis: NCAAF's Q4 excess is leaders scoring 8:00-2:00 (sim 2.6-3.0 vs real 1.5 a game) because four-minute mode starts only at 4:00; starting it at 6-8 minutes for a leader up 9+ moves leader points toward the league without hurting Q1-Q3
+- Falsification test: No grind arm brings Q4 inside [13.43, 14.24] with G1-G5 passing, or the leader 8:00-2:01 cells stay > 2x the league's (H-RATE, #859's rival: it is the per-play rate, not the mode)
+- Verification: pre-registration on main before any v2 run; tests: off byte-identical digest, off != on; FIT section in the findings
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
