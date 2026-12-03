@@ -530,6 +530,33 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   `=3`, then a drained down/up.
 - Register: a betting change; `--loaded-at` is the later of the two workers' starts.
 
+### U — static WSL DNS across the batch's down (a HOST step, NOT a betting change; added 2026-12-03 by lane fleet-ops-owner)
+
+- What: `/etc/resolv.conf` becomes a static file (1.1.1.1, 8.8.8.8) and `/etc/wsl.conf` gains `[network]
+  generateResolvConf = false`, with a `wsl --shutdown` between the batch's down and its up (WSL reads that line only at
+  boot). Why: on 11-30 the WSL DNS relay died for ~10 h and the fleet resolved nothing; a 12-02 apply without the
+  restart was undone by WSL within minutes (deploys.md 2026-12-02 20:28:51Z).
+- User: "add DNS to the 12-08 batch" (2026-12-02 3:51 PM CST, project thread), after "yes to all" (1:13 PM CST) to
+  "DNS fix permanent during the 12-08 restart?". STANDING: no LOAD YES line; rides only on a betting item's down; a
+  `- HOLD` or `- LOAD NO` under `#### U` dated after 2026-12-02 3:51 PM CST cancels it.
+- Kit `C:\tmp\w1208_dns\kit_dns_static.sh` (sha16 `dce6deed93969070`; self-test 11 of 11 PASS 12-02), revert check
+  `probe_hosts.sh` (`c1fc7b2ead1a9c42`). Never registered with `betting_change.py`. U never stops the batch.
+- Revert: `restore <backup>` inside a fleet stop, `wsl --shutdown`, then the up.
+
+### V — #872 CLV same-book alternate index (a BETTING change; added 2026-12-03)
+
+- Line: APPEND `REFRESH_WORKER__SYNDICATE_CLV_SAME_BOOK_INDEX=1`. Field `clv_same_book_index_in_environ`, baseline
+  ABSENT. Absent = off = the shipped O(openings x markets) scan.
+- REQUIRED `75ee3f6a8` (PR #152, merged 2026-12-03). Lane `layer2-board-slate-cost`, todo `#872`. Prediction:
+  `findings_2026-11-29_layer2_board_slate_cost.md` section 11 (P1-P6, read Sat 12-12 against Sat 11-28).
+- Added on the user's "Add it to 12-08" (project chat card, relayed 2026-12-03 03:44Z). That is an ADD, NOT a load
+  yes: V needs its own valid LOAD YES line, asked in the 12-07 ask.
+- Kit `C:\tmp\w1208_clvindex\kit_env_clvindex.sh apply` (sha16 `5f86a0b0369f0671`, self-test 18/18). Whole-batch
+  rehearsal with V (`rehearsal_a_to_t.sh`, sha16 `508dddae7347ae38`) PASS 2026-12-03 ~16:10Z. Reader
+  `clvindex_after_up.py <up UTC>` (sha16 `88359493dae65a4d`, verdicts V_LOADED_MET / V_NOT_REACHED / V_NOT_LOADED /
+  V_DEFECT; self-test PASS).
+- Register `--loaded-at` = refresh-worker's start. Revert: remove the line, then a drained down/up.
+
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
 
 - **One count restart.** Every betting item restarts the scale-up gate's count once, together.
@@ -621,3 +648,6 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### Q
 #### R
 #### S
+#### T
+#### U
+#### V

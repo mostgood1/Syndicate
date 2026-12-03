@@ -220,7 +220,20 @@ def fetch_chips_with_retry(bs: Any, day: str, *, attempts: int = 4) -> list[Any]
     raise last if last is not None else RuntimeError("unreachable")
 
 
-def repair_chip_scores(chips: list[Any], day: str, espn: Any) -> tuple[list[Any], dict[str, int]]:
+CHIP_SCORE_REPAIR_SWITCH = "SYNDICATE_SCORECARD_CHIP_SCORE_REPAIR"
+
+
+def chip_score_repair_mode() -> str:
+    """`on` fills; anything else -- ABSENT included -- is `shadow`: counted and logged, chips returned unchanged.
+
+    Why shadow by default (2026-12-03, evaluation owner): the extra grades move the daily optimizer's fits, and its
+    overlay (`optimizer_overlay`, on by default) multiplies into Layer 2's rank and stake. That makes the fill a
+    BETTING change in mechanism, so it loads only in a betting-change window with Amyn's LOAD YES.
+    """
+    return "on" if str(os.environ.get(CHIP_SCORE_REPAIR_SWITCH) or "").strip().lower() == "on" else "shadow"
+
+
+def repair_chip_scores(chips: list[Any], day: str, espn: Any, *, mode: str | None = None) -> tuple[list[Any], dict[str, int]]:
     """Fill a FINAL chip's missing scores from ESPN's scoreboard before grading (evaluation owner, 2026-12-02).
 
     `/api/board/game-chips` served every NBA chip of 2026-11-25 (and 2026-11-05) as `final` with null scores, so
@@ -234,6 +247,7 @@ def repair_chip_scores(chips: list[Any], day: str, espn: Any) -> tuple[list[Any]
     """
     from syndicate.features.shared.population_outcomes_espn import HANDLED_SPORTS
 
+    mode = mode or chip_score_repair_mode()
     counts = {"repaired": 0, "unmatched": 0, "not_completed": 0}
     boards: dict[str, Any] = {}
     out: list[Any] = []
@@ -276,11 +290,14 @@ def repair_chip_scores(chips: list[Any], day: str, espn: Any) -> tuple[list[Any]
             counts["not_completed"] += 1
             out.append(chip)
             continue
+        counts["repaired"] += 1
+        if mode != "on":
+            out.append(chip)  # SHADOW: what the fill WOULD have done is counted; the grader sees the chip as served
+            continue
         out.append({**chip, "away": {**away, "score": int(round(event["away"]["score"]))},
                     "home": {**home, "score": int(round(event["home"]["score"]))}, "score_source": "espn_scoreboard"})
-        counts["repaired"] += 1
     if any(counts.values()):
-        log(f"CHIP_SCORE_REPAIR {day} {json.dumps(counts, sort_keys=True)}")
+        log(f"CHIP_SCORE_REPAIR mode={mode} {day} {json.dumps(counts, sort_keys=True)}")
     return out, counts
 
 

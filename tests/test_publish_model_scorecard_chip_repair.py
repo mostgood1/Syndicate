@@ -50,7 +50,7 @@ def _event(completed=True, away=113.0, home=106.0, swap=False):
 
 def test_final_chip_without_scores_is_filled_from_espn():
     mod = _load()
-    out, counts = mod.repair_chip_scores([_chip()], "2026-11-25", FakeEspn([_event()]))
+    out, counts = mod.repair_chip_scores([_chip()], "2026-11-25", FakeEspn([_event()]), mode="on")
     assert counts["repaired"] == 1
     assert (out[0]["away"]["score"], out[0]["home"]["score"]) == (113, 106)
     assert out[0]["score_source"] == "espn_scoreboard"
@@ -65,7 +65,7 @@ def test_off_vs_on_reaches_the_grader_input():
     l2s = importlib.util.module_from_spec(sc_spec)
     sc_spec.loader.exec_module(l2s)
     off = l2s.index_chips([chip])["nba"][0]["scores"]
-    on = l2s.index_chips(mod.repair_chip_scores([chip], "d", FakeEspn([_event()]))[0])["nba"][0]["scores"]
+    on = l2s.index_chips(mod.repair_chip_scores([chip], "d", FakeEspn([_event()]), mode="on")[0])["nba"][0]["scores"]
     assert off is None and on == (113, 106)
     del bs
 
@@ -84,7 +84,7 @@ def test_not_completed_swapped_or_ambiguous_events_do_not_fill():
     mod = _load()
     for events, reason in (([_event(completed=False)], "not_completed"), ([_event(swap=True)], "unmatched"),
                            ([_event(), _event()], "unmatched"), ([], "unmatched")):
-        out, counts = mod.repair_chip_scores([_chip()], "d", FakeEspn(events))
+        out, counts = mod.repair_chip_scores([_chip()], "d", FakeEspn(events), mode="on")
         assert counts[reason] == 1 and out[0]["away"]["score"] is None, reason
 
 
@@ -95,7 +95,7 @@ def test_board_read_failure_leaves_chips_as_served():
         def _scoreboard(self, sport, day):
             raise OSError("down")
 
-    out, counts = mod.repair_chip_scores([_chip()], "d", Broken([]))
+    out, counts = mod.repair_chip_scores([_chip()], "d", Broken([]), mode="on")
     assert out[0]["away"]["score"] is None and counts["unmatched"] == 1
 
 
@@ -104,3 +104,19 @@ def test_repair_is_outside_the_hashed_grader_core():
     import inspect
     src = inspect.getsource(_load().grader_signature)
     assert "repair_chip_scores" not in src and "fetch_chips" not in src
+
+
+def test_absent_switch_is_shadow_counts_but_leaves_chips(monkeypatch):
+    mod = _load()
+    monkeypatch.delenv(mod.CHIP_SCORE_REPAIR_SWITCH, raising=False)
+    assert mod.chip_score_repair_mode() == "shadow"
+    chip = _chip()
+    out, counts = mod.repair_chip_scores([chip], "d", FakeEspn([_event()]))
+    assert counts["repaired"] == 1 and out == [chip] and out[0]["away"]["score"] is None
+
+
+def test_switch_on_fills(monkeypatch):
+    mod = _load()
+    monkeypatch.setenv(mod.CHIP_SCORE_REPAIR_SWITCH, "on")
+    out, _ = mod.repair_chip_scores([_chip()], "d", FakeEspn([_event()]))
+    assert out[0]["away"]["score"] == 113

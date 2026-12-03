@@ -1299,6 +1299,13 @@ The daily task ran 11-29, 11-30 and 12-01 (5:18 PM CT): rc 1, 0, 1. Both OVERs w
 - The quote grid (`quote.book_prices`, book -> American price) priced Kalshi on 271 and Polymarket on 157 (+8 `polymarket_us`) of 2,000 rows at the 14:00:46Z board.
 - Probes: `C:\tmp\scc_oversight_d5aa\venue_hidden_probe_861.py <date>`, `grid_shape_861.py <date>`.
 
+## Reading 15 -- the price the buyer paid is on no surface `[2026-12-02 23:18Z daily run; read 2026-12-03 16:01Z]`
+
+The 12-02 5:18 PM CT run, the first with the fixed check, reads `venue_price_hidden` 2 of 3, and this time it is real. Both are on one `spreads_alt` line: the buyer ordered at Polymarket -113 and Kalshi -113 (order EV +3.98%), while the board showed BetMGM -115 (EV +1.65%), and the row's quote grid held no Kalshi or Polymarket price (`board_venues: []`), so the card had no venue line. The live-buyer tag cannot fill the gap: "bought at Kalshi" and "order resting at Kalshi" carry no price (`live_verdict._order_entry` keeps none); only "buying" does. So no surface shows the price the buyer paid. The fix is in `live_verdict.py` (area live-rail since 11-29): lead sent, bundled with the 11-29 "not judged yet" wording lead (both unacted; the file is unchanged since 11-29).
+
+- `live_verdict.tag_for`: bought -> "bought at {v}", ordered -> "order resting at {v}", buying -> "buying at {v} {price}, {net}% net". The entry `_order_entry` builds holds state, time and order count only.
+- Step 1e's `venue_prices` is priced from the row's own quote grid. The buyer prices each venue from that venue's own feed, so on lines the aggregator does not carry at the venue (alt spreads here) the board has no venue line to show.
+
 ## Evidence on what earns ROI (from the ledger, not re-measured here)
 
 Nothing has cleared the bar yet:

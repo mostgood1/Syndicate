@@ -38,8 +38,6 @@ class TeamContext:
     # Additional schedule density signal (pregame-known): number of games played in
     # the last 3 days (excluding today). Range typically 0..3.
     games_last_3d: Optional[int] = None
-    form_7: Optional[float] = None  # recent offense performance delta
-    form_30: Optional[float] = None
 
 
 @dataclass

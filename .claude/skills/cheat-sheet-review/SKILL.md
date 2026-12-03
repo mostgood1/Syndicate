@@ -60,6 +60,14 @@ A record is FLAGGED only with **30+ bets AND |z| >= 2** on ROI (z = ROI / its st
 the average payout). Below that it is printed as a reading. One day, or one week, of results is mostly noise: the
 beta day's 20-5 consistency and 3-11 skater-vs-goalie are readings, not findings.
 
+**Flags judge the rules in force** (since 2026-12-03, todo #862). A flag, and an "Against the price" call, is computed
+on bets since **11-13** (section rules v2 and the picks' +250 cap; the same era as the scorecard's decision cells,
+`FLAG_FROM` = `CLOSE_POOLED_FROM`, pinned by a test), and only for sections the rules in force still feature. A retired
+section is listed last, "(retired MM-DD)", as a reading. The season line stays, as a reading, with no "FLAG". Why: on
+12-03, 8 of 9 flags sat on retired sections, and the 9th (Price plays at +200 or longer, 36-154 for the season) on
+prices the cap has excluded since 11-13 (13-33 over 46 since, within noise; every bet above +250 since then is from
+11-13, built before the cap loaded).
+
 A flag is a **proposal for a person**, never an automatic change:
 - tighten that section's own entry rule (e.g. the value threshold, the consistency rate, a pvp minimum sample, the
   featured price band) where a SLICE shows the losses concentrate;
@@ -77,6 +85,7 @@ band and fair method), each with a 95% interval from a bootstrap over GAMES. "##
 of 30+ bets whose interval excludes 0. That is the stronger reading: it asks whether the section's SELECTION beats the
 price, which W-L cannot. First replay (official 10-15..11-12): Hot streaks +3.0 [+0.3, +5.8], Consistency +2.4
 [+0.1, +4.8] and Matchups +3.9 [+0.6, +6.9] beat matched non-members; Value trails its own fair -4.0 [-7.3, -0.7].
+Since 2026-12-03 both readings use the bets since 11-13 and the pool those sheets chose from (see the flag rule).
 
 ## Section rules are versioned
 

@@ -140,7 +140,9 @@ def test_the_card_never_shows_the_team_id_or_the_home_frame_number():
 
 
 def test_between_plays_still_says_who_has_it():
-    assert live_detail("nfl", _attached(AWAY_BETWEEN_PLAYS), None, LABELS) == "LAC ball · red zone"
+    # No down (-1): ESPN's isRedZone reads True on this kickoff from the 35 (yardLine 65), so it is not
+    # printed (lane past-date-chips-latency, 2026-12-02; it was "LAC ball · red zone").
+    assert live_detail("nfl", _attached(AWAY_BETWEEN_PLAYS), None, LABELS) == "LAC ball"
 
 
 def test_off_is_not_on_without_the_keys_the_card_fell_back_to_the_id():
@@ -149,7 +151,9 @@ def test_off_is_not_on_without_the_keys_the_card_fell_back_to_the_id():
     before = copy.deepcopy(card)
     before["live_state"].pop("espn_situation")
     before["live_state"].pop("possession_side")
-    assert _chip_live_detail("nfl", before) == "33 ball · 1st & 2 · at 98"
+    # Without ESPN's block the shape fallback no longer prints the team ID or the home-frame number either
+    # (2026-12-02; it read "33 ball · 1st & 2 · at 98").
+    assert _chip_live_detail("nfl", before) == "1st & 2"
     assert _chip_live_detail("nfl", card).startswith("BAL ball · 1st & Goal at LAC 2")
 
 
@@ -179,3 +183,46 @@ def test_the_attached_shape_agrees_with_espn_on_all_six_reads():
                       NO_POSSESSION):
         shape = _attached(situation)["live_state"]["game_shape"]
         assert shape["red_zone"] is situation["isRedZone"], situation
+
+
+# ---- lane past-date-chips-latency, 2026-12-02: the SNF 11-29 polls -------------------------------------
+
+def test_empty_text_with_a_real_down_is_composed_from_the_fields():
+    no_text = dict(AWAY_RED_ZONE, downDistanceText=None)
+    assert live_detail("nfl", _attached(no_text), None, LABELS) == "LAC ball · 4th & 4 at BAL 20 · red zone"
+    bare = dict(AWAY_MIDFIELD, downDistanceText=None, shortDownDistanceText=None)
+    assert live_detail("nfl", _attached(bare), None, LABELS) == "LAC ball · 1st & 10 at LAC 48"
+
+
+def test_espn_block_with_nothing_to_say_never_falls_back_to_the_shape():
+    # HALF on SNF 11-29 read "1st & 11 · at 66": no text, no possession, the shape's home-frame yard line.
+    half = {"possession": None, "down": 1, "distance": 11, "yardLine": 66, "possessionText": None,
+            "downDistanceText": None, "shortDownDistanceText": None, "isRedZone": False}
+    card = _attached(half)
+    card["live_state"]["status"] = "Halftime"  # ESPN's shortDetail at the break
+    assert live_detail("nfl", card, None, LABELS) is None
+    card["live_state"]["status"] = "13:21 - 2nd"
+    assert live_detail("nfl", card, None, LABELS) == "1st & 11"  # never "at 66"
+
+
+def _hit(situation, possession="24"):
+    return {"id": EVENT_ID, "away_team_id": "24", "home_team_id": "33", "possession": possession,
+            "down_distance": str((situation or {}).get("downDistanceText") or ""),
+            "red_zone": bool((situation or {}).get("isRedZone")), "situation": dict(situation or {})}
+
+
+def test_serve_time_reread_matches_the_build_and_clears_at_half(monkeypatch):
+    from syndicate.features.shared import game_chip_linescore as ls
+
+    def read(situation, possession="24"):
+        monkeypatch.setattr(ls, "_espn_game", lambda *a, **k: _hit(situation, possession))
+        return ls.football_situation("nfl", {}, "2026-11-16", away_abbr="LAC", home_abbr="BAL")
+
+    assert read(AWAY_RED_ZONE) == "LAC ball · 4th & 4 at BAL 20 · red zone"
+    assert read(dict(AWAY_RED_ZONE, downDistanceText=None)) == "LAC ball · 4th & 4 at BAL 20 · red zone"
+    assert read(AWAY_BETWEEN_PLAYS) == "LAC ball"
+    assert read({}, possession="") == ""  # ESPN has the game, nothing to say: clear the older copy
+    monkeypatch.setattr(ls, "_espn_game", lambda *a, **k: dict(_hit(AWAY_RED_ZONE), status_name="STATUS_HALFTIME"))
+    assert ls.football_situation("nfl", {}, "2026-11-16", away_abbr="LAC", home_abbr="BAL") == ""
+    monkeypatch.setattr(ls, "_espn_game", lambda *a, **k: None)
+    assert ls.football_situation("nfl", {}, "2026-11-16", away_abbr="LAC", home_abbr="BAL") is None

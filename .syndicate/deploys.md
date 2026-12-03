@@ -65687,3 +65687,61 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - **Restored, 08:38:23Z:** drain cleared (`DRAIN_CLEARED owner=board-memory-owner`); env file restored from the backup (sha16 live = backup = 4472a7b75ca26ca1, 0 lines for either key; built env ABSENT on all three roles); claims released 08:38:32Z. No role restarted, no ff. Cost: refresh-worker board builds held by the drain ~08:14-08:38Z (~24 min).
 - **For the re-run:** 08:15Z is the wrong slot: ci-suite owns 08:00Z to ~08:40-09:06Z, data-backup 09:15-~09:45Z, fleet-ops keeps 08:45-10:00Z clear. A slot that misses both: ~07:05Z (1:05 AM CST; after sim-input-reports 07:00Z, ~2 min, and kalshi-combo-capture ~07:17-07:23Z is the only other job before 08:00Z), or after 10:00Z. Kit: `C:\tmp\w880_1203\` (pre.sh, env_edit.sh, joint.sh, after.sh, abort.sh).
 - verify: none owed (nothing loaded). The 12-03 5-11 PM CST #880 reading has nothing to read; #880 is still inert.
+
+## 2026-12-03 16:12:36Z (10:12 AM CST) -- DEPLOY (web: exact fleet ff 190ab973f..209827712 + reload-web): PR #151 past-date NBA finals get their score; NFL live down & distance (lane `past-date-chips-latency`)
+- betting change: no. Web is display-only; no worker TERM, no down/up, no env change.
+- **User decision:** Amyn "proceed" 15:59Z 12-03 (relayed by the coordinator session's brief) to load now instead of the slotted Fri 12-04 10:15Z (STANDING RULE 12-02 9:44 PM CST in lane board-memory-owner). Clear of #880's 07:05Z 12-04 down/up and its 23Z 12-04..05Z 12-05 reading.
+- Claim: web, holder `past-date-chips-latency`, token 6875b2723bb41d9e, 16:11:05Z. Preflight (origin/main worktree) CLEAR 16:11:23Z for 209827712, `--betting-change no`, baseline 16:11:14Z. `betting_change.py window`: outside (next 12-08 08:00Z); `candidates`: 0 unclassified.
+- Steps: `git merge --ff-only 209827712637c41f030739af453385bbfab913d8` 16:12:36Z (dirty overlap with the range 0); first `reload-web` with Ubuntu python3 said "nothing sent" (known trap), re-run with `~/.venvs/syndicate/bin/python` 16:12:58Z: HUP master 45220, workers 3119757/3394713 -> 3401912/3401913, `RELOAD_WEB state=done failures=0` 16:13:05Z.
+- Expect -> measured (scratchpad chips.py, same GET before/after):
+  - `nba_final_null_2026_11_25` 9 -> 0: MET (16:13:24Z: 9 of 9 NBA finals scored; repeated 16:13:55Z, 16:14:36Z, 16:14:38Z).
+  - `nba_final_null_2026_11_29` 0 -> 0: MET (10 of 10 scored).
+  - web.log: `GAME_CHIPS_PAST_DATE date=2026-11-25 ... rebuilt=nba,ncaab serve_ms=8706` (first, cold), then 4611; `date=2026-11-29 ... rebuilt=nba serve_ms=11933` cold, then 2540. Client serve warm 0.73 s / 0.35 s vs baseline 1.92 s / 0.86 s.
+  - Health: every GET 200, `/healthz` 200 through the reload, 0 Traceback in web.log since the HUP (46 lines read).
+- **Every code commit the ff put on disk** (86 commits; diffed excluding .syndicate/docs/data), classified from the code:
+  - WEB, loaded now: #151 game_chip_finals/detail/linescore/scoreboard (display; `SYNDICATE_NBA_CHIP_RECORDED_FINALS` absent = on); **`1195c1585` board page serves the saved embed up to 60 min old** and **`51b7871ec` embed drops 25 unread row fields** (surfaces owner, display) -- BOTH NOW LIVE, do not load again; intelligence.html.
+  - Default-off, inert with the switch absent (checked each switch reader): `execution_college_live_rules` C3/C4r #148 (`SYNDICATE_INPLAY_COLLEGE_RULES` absent = off: the loop skips college sports, and LiveEntryPlacer refuses college unless `live`); `live_gap_calibration` via `live_gameline_join._cell_calibrate` (`SYNDICATE_LIVE_GAP_CALIBRATION` absent = off, returns None); `clv_join` `SYNDICATE_CLV_SAME_BOOK_INDEX` absent = off; NHL any-line pricing #751 `SYNDICATE_NHL_ANY_LINE_PRICING` absent = off (hockeysim now always emits settled pmfs: additive columns, no RNG draw).
+  - Logging / record only: `inplay_entries_live` saves the venue quote at submit (try/except, never stops an order); `layer2_row_context` budget_source + RECENT_MATCHUP_SLOW_CALL lines; `decision_agreement` F3 anchored-tie fix (report).
+  - Grading / reports / tooling (supervisor jobs or offline; workers are NOT restarted by this deploy): `publish_model_scorecard` chip-score repair (`3fd8a2a03`, model-scorecard job 11:30Z: restores graded rows a null-score chip dropped; the optimizer overlay reads that grade, so its next table may move -- data, not a rule change; classified no by its author, and #151's chips remove most of the need); `reconcile_cheat_sheets` NHL box settle; `local_production.py` killed-job rerun (loads at the next `up`); `run_live_odds_refresh_worker.py` college sports added to the loop (loads at the next live-odds-worker restart, inert while off); soccer_live_finals, owner_watch panels, dashboards hub, live_edge_* trackers, probability_differential, ncaab backtest, cheat_sheet_scorecard.
+  - Workers keep their running code (refresh-worker booted `f57fcd828`, live-odds-worker `190ab973f`); #880's 07:05Z 12-04 down/up will load the rest.
+- verify: `/api/board/game-chips?date=2026-11-25` NBA finals with a null score = 0 (MET 16:13:24Z). Owed: the live-NFL down & distance poll at the next live NFL game.
+
+## 2026-12-03 16:18:22Z (10:18 AM CST) -- DEPLOY (claimed web, ff ONLY: no reload-web, no role restart, no env change): the daily cheat-sheet review's flags judge the rules in force, fleet `209827712` -> `e08895c22` (lane `cheat-sheet-optimization`, todo #862) -- **MET**
+
+- betting change: no. `scripts/review_cheat_sheets.py` only writes the daily review (`cheatsheets/reviews/*`); no web or worker module imports it, and nothing reads it to place, size, hold or exit a bet.
+- **User:** "proceed" (12-03), after the 12-02 re-run. Findings 18.
+- **Ride-along, read before the merge** (`git diff --stat 209827712 e08895c22 -- syndicate pipeline scripts vendor wsgi.py app.py templates static requirements.txt`): `scripts/review_cheat_sheets.py` (`3dde73a12`, `e08895c22`) and `scripts/prereg_780_paper_track.py` (`c81735fa7`, lane #780: a NEW, read-only, manual script; nothing imports, schedules or runs it -- `git grep` finds only its own usage lines and its test; no Windows or Claude scheduled task names it). The other 7 of the 10 commits are ledger and tests. The fleet checkout's 6 locally modified paths overlap nothing and are unchanged.
+- **Web:** first attempt 16:14Z refused (web held by `past-date-chips-latency`; no preflight run on their claim). Waited for the release (16:17:51Z; the fleet stayed on `209827712`). Claim 16:18:05Z. Baseline 16:18:04Z (`ff_probe2.sh`). Preflight `--target-commit e08895c22 --betting-change no`, 1 pair: **CLEAR 16:18:13Z**. `git fetch github main && git merge --ff-only e08895c22` at **16:18:22.520Z**.
+  - **expect / measured, 16:18:30Z:** `review_flag_from` 0 -> 1: **MET**. The fleet's `review_cheat_sheets.py` is byte-identical to the file dry-run on the fleet's data before the merge (0 flags, 0 price flags; the 12-03 review had 9 and 5).
+- Web claim released 16:19:29Z.
+- **verify (owed): the 10:50 PM CST 12-03 reconcile** is the first scheduled review on this code. Its log line should read `REVIEW ... flags=0` (or name only a section still featured, judged since 11-13), and `reviews/latest.md` should list the retired sections last under "Retired sections".
+- Scripts: `C:\Users\TEMPAD~1\AppData\Local\Temp\claude\s\079827219155\scratchpad\` `ff_probe2.sh`, `dry_review.py`, `wait_web.sh`.
+
+## 2026-12-03 16:23:55Z -- product-optimization-program -- DEPLOY (claimed web, ff ONLY, no reload): fleet ~/Syndicate e08895c22 -> e84cdc32a (scorecard chip-score fill held to SHADOW)
+- claim: web, token 3f4bf2b9..., acquired 16:21:51Z; preflight CLEAR 16:22:53Z for e84cdc32 (--betting-change no), run from a worktree at origin/main e84cdc32a.
+- what: `git merge --ff-only e84cdc32a` (exact SHA). No reload-web, no role TERM: the only code change is `scripts/publish_model_scorecard.py`, which the model-scorecard supervisor job runs as a fresh process at 11:30Z, so the ff alone loads it at the next run.
+- ride-alongs past 209827712 (the last classified web load), all classified before the ff:
+  - ledger/docs only: 8216fbb5b, 0184650b4, c6f297a83, 578c7d4a7, fb84964e7, 1206190c1, 20a41844a, 191ad3811, 3c00a1c37, 73fc29d2b.
+  - c81735fa7 `scripts/prereg_780_paper_track.py`: manual read-only tool, not in local_production.py or fleet_role_spec.json, scheduled by nothing.
+  - 3dde73a12, e08895c22 `scripts/review_cheat_sheets.py`: review report only, places/sizes nothing.
+  - e84cdc32a: `SYNDICATE_SCORECARD_CHIP_SCORE_REPAIR` (absent = shadow) gates the ESPN fill of null-score final chips; shadow counts and leaves chips as served. Applying the fill (switch on) would add grades into the optimizer overlay, a betting change; shadow applies nothing.
+- baseline (16:21:51Z): fleet HEAD e08895c22, `grep -c CHIP_SCORE_REPAIR_SWITCH scripts/publish_model_scorecard.py` = 0.
+- measured (16:23:55Z): fleet HEAD e84cdc32a; the same grep = 2 (predicted 1; the name occurs twice, definition and read; the prediction miscounted occurrences, the gate is present). Web still runs 209827712 (no reload, nothing web-served changed).
+- verify: the 12-04 11:30Z model-scorecard run logs `CHIP_SCORE_REPAIR mode=shadow` (or no line on a day with no null-score finals), and its grades and sample counts match a run without the fill (repaired never applied: no chip in its input carries `score_source: espn_scoreboard`).
+- stays clear of #880's reading window (23Z 12-04 to 05Z 12-05).
+- betting change: no
+
+## 2026-12-03 17:45Z (11:45 AM CST) -- RIDE-ALONG NOTE (no deploy): PR #150 merged to main, `780686b86` (lane `basketball-owner`)
+- betting change: no
+- What: merge of PR #150, commits `78205098b` (rebased form of 8030df45f) and `004302618`: removes the never-populated
+  `form_7`/`form_30` TeamContext inputs (basketball_props_smart_sim.py, orchestrator/quarters.py) and the never-set
+  `bonus_trip_additive_clock_s` (basketball_engine/engine.py, scripts/fit_ncaab_bonus_rate.py, one test file deleted).
+- Why it changes nothing a role does: every removed input defaulted to None / 0.0 and no caller ever set it, so each term it fed was 0.
+  Measured: the quarter model on the branch reproduced production's served `model_total_raw` and `anchored_total` to 1e-9 on
+  106 of 106 NBA games 11-17..12-01; tests: 72 (quarter model / checklists / game-model feed) + 41 (bonus / engine port /
+  live mechanisms) passed; CI `test` and `pytest-baseline` passed (run 47144251418, after one flaky re-run of 2 unrelated
+  venue fan-in tests that pass locally 7/7).
+- For a later ff or the 12-08 batch's ride-along check: this commit is NOT a betting change and needs no load; it is recorded
+  here so step 3 (b) finds it by sha.
+- verify: none owed (no runtime change).
+
