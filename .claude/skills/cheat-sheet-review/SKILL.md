@@ -64,7 +64,7 @@ beta day's 20-5 consistency and 3-11 skater-vs-goalie are readings, not findings
 on bets since **11-13** (section rules v2 and the picks' +250 cap; the same era as the scorecard's decision cells,
 `FLAG_FROM` = `CLOSE_POOLED_FROM`, pinned by a test), and only for sections the rules in force still feature. A retired
 section is listed last, "(retired MM-DD)", as a reading. The season line stays, as a reading, with no "FLAG". Why: on
-12-03, 7 of 9 flags sat on retired sections, and the 9th (Price plays at +200 or longer, 36-154 for the season) on
+12-03, 8 of 9 flags sat on retired sections, and the 9th (Price plays at +200 or longer, 36-154 for the season) on
 prices the cap has excluded since 11-13 (13-33 over 46 since, within noise; every bet above +250 since then is from
 11-13, built before the cap loaded).
 

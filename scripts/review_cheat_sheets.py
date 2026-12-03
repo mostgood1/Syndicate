@@ -17,7 +17,7 @@ average payout). Below that it is printed as a reading, never a flag: a day or a
 FLAGS JUDGE THE RULES IN FORCE (2026-12-03, todo #862): a flag is computed on bets since `FLAG_FROM` (11-13: section
 rules v2 and the picks' +250 cap, the same era as the scorecard's pre-registered decision cells), and never on a
 section the rules in force no longer feature (`cs.RETIRED_SECTIONS`: marked "(retired MM-DD)", listed last, a reading).
-The season line stays, as a reading. Measured 2026-12-03: 7 of 9 flags sat on retired sections, and the 9th (Price
+The season line stays, as a reading. Measured 2026-12-03: 8 of 9 flags sat on retired sections, and the 9th (Price
 plays at +200 or longer, 36-154) on prices the cap has excluded since 11-13 (since then 13-33 over 46, within noise).
 
   AGAINST THE PRICE (2026-11-13, lane cheat-sheet-section-optimization): W-L alone cannot say whether a section's
