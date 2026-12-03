@@ -160,3 +160,77 @@ def test_mlb_past_season_never_refetches_a_player_with_no_games(tmp_path, monkey
     assert not any("people/1/" in c or "people/2/" in c for c in hitting)  # fetched once, never again
     assert any("people/3/" in c for c in hitting)                           # the failure is retried
     assert summary["hitting_rows"] == 1
+
+
+def _season_fetch(calls):
+    dates = {"regularSeasonStartDate": "2026-03-25", "postSeasonEndDate": "2026-10-28", "seasonEndDate": "2026-10-28"}
+
+    def fetch(url):
+        calls.append(url)
+        if "/seasons/" in url:
+            return {"seasons": [dict(dates, seasonId=url.split("/seasons/")[1][:4])]}
+        pid = url.split("/people/")[1].split("/")[0]
+        if "gameLog" in url:
+            return {"stats": [{"splits": [{"date": "2026-06-01", "gameType": "R", "game": {"gamePk": 1}, "player": {"id": int(pid)},
+                                           "stat": {"plateAppearances": 4, "hits": 1}}]}]}
+        return {"stats": [{"splits": [{"split": {"code": "vr"}, "stat": {"plateAppearances": 4}}]}]}
+    return fetch
+
+
+def test_mlb_season_phase_from_statsapi_dates():
+    import datetime as dt
+
+    fetch = _season_fetch([])
+    assert mlb.season_phase(2026, dt.date(2026, 3, 1), fetch) == "not_started"
+    assert mlb.season_phase(2026, dt.date(2026, 7, 1), fetch) == "live"
+    assert mlb.season_phase(2026, dt.date(2026, 11, 4), fetch) == "live"  # inside the 7-day grace
+    assert mlb.season_phase(2026, dt.date(2026, 11, 5), fetch) == "complete"
+
+    def broken(url):
+        raise OSError("dns")
+    assert mlb.season_phase(2026, dt.date(2026, 12, 3), broken) == "live"  # unknown never freezes
+
+
+def _gamelog_root(tmp_path, monkeypatch):
+    root = tmp_path / "data"
+    monkeypatch.setenv("SYNDICATE_MLB_DATA_ROOT", str(root))
+    (root / "derived").mkdir(parents=True)
+    (root / "derived" / "mlb_matchup_splits_2026_asof_20261001.json").write_text(
+        json.dumps({"batters": {"1": {}, "2": {}}, "pitchers": {}}), encoding="utf-8")
+    return root
+
+
+def test_mlb_complete_season_is_fetched_once_then_frozen(tmp_path, monkeypatch):
+    import datetime as dt
+
+    _gamelog_root(tmp_path, monkeypatch)
+    monkeypatch.setattr(mlb.time, "sleep", lambda s: None)
+    calls = []
+    mlb.main(["--seasons", "2026"], today=dt.date(2026, 12, 3), fetch=_season_fetch(calls))
+    first = [c for c in calls if "/people/" in c]
+    assert first  # nothing recorded yet, so the first frozen run fills the record
+    calls.clear()
+    mlb.main(["--seasons", "2026"], today=dt.date(2026, 12, 4), fetch=_season_fetch(calls))
+    assert [c for c in calls if "/people/" in c] == []  # frozen: no player is re-fetched
+    rows = (tmp_path / "data" / "derived" / "mlb_player_game_log_2026_hitting.csv").read_text(encoding="utf-8")
+    assert rows.count("2026-06-01") == 2  # the logs are kept, not dropped
+
+
+def test_mlb_live_season_refetches_every_run(tmp_path, monkeypatch):
+    import datetime as dt
+
+    _gamelog_root(tmp_path, monkeypatch)
+    monkeypatch.setattr(mlb.time, "sleep", lambda s: None)
+    for day in (1, 2):
+        calls = []
+        mlb.main(["--seasons", "2026"], today=dt.date(2026, 7, day), fetch=_season_fetch(calls))
+        assert len([c for c in calls if "gameLog" in c]) == 2
+
+
+def test_mlb_not_started_season_is_skipped(tmp_path, monkeypatch):
+    import datetime as dt
+
+    _gamelog_root(tmp_path, monkeypatch)
+    calls = []
+    mlb.main(["--seasons", "2026"], today=dt.date(2026, 2, 1), fetch=_season_fetch(calls))
+    assert [c for c in calls if "/people/" in c] == []
