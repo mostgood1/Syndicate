@@ -1207,6 +1207,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-03: lane soccer-ledger-match-state opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-03: lane soccersim-fast-serialize opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-03: lane soccer-live-final-pass opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
+- CHILD 2026-12-03: lane soccer-pace-input-screen opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
@@ -1481,6 +1482,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: after a load, the next match in play at midnight Central reads final in its date's live_state file within one tick of ESPN posting it, and `FINAL_PASS league=` lines appear in the live-odds-worker log only on such days
 - Blocked by: none
 - STATUS 2026-12-03: built `0a39f0991` default-off (19 tests incl. the real poll_league with ESPN stubbed). Oct 1..Dec 3 on the fleet: exactly ONE box stuck in play (mls 11-28, 401933721), so the cost is one scoreboard read per tick on such a day and file reads otherwise. Load = `SYNDICATE_SOCCER_LIVE_FINAL_PASS=on` on live-odds-worker (owner of the live lens loop), drained down/up; betting change no. Not covered: the keyvalue `finals` list stays today-only, so a paper soccer order on such a match still waits for settlement by another path.
+
+### soccer-pace-input-screen — OPEN — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- Area: soccer
+- Goal: Screen whether a per-team tempo input (the sim's unfed pace_seconds_per_event, constant 12.0 today) carries over-2.5 information the model's goal ratings lack, before any engine change. Offline, football-data history on the fleet; no runtime code; betting change no
+- Files: .syndicate/findings_2026-12-03_soccer_pace_screen.md (NEW)
+- Hypothesis: H-PACE: a team tempo proxy (rolling prior-match mean of shots+corners+fouls, for and against, same season, min 5 prior) adds over-2.5 log-loss skill beyond a goals-only rolling baseline, held out on season 2025 after fitting on 2023+2024
+- Falsification test: FALSIFIED if the held-out log-loss gain of baseline+tempo over baseline has a 95% match-bootstrap CI that includes 0 or favours the baseline; reported alongside the same test against the market's over-2.5 price (does the market already price it)
+- Verification: 
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
