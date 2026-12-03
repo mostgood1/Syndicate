@@ -14,6 +14,12 @@ Runs right after the reconcile (Windows task `SyndicateCheatSheetsReconcile`, 7:
 A trend is FLAGGED only with 30+ bets AND a z of 2+ on ROI (z = ROI / its standard error, from the win rate and the
 average payout). Below that it is printed as a reading, never a flag: a day or a week of results is mostly noise.
 
+FLAGS JUDGE THE RULES IN FORCE (2026-12-03, todo #862): a flag is computed on bets since `FLAG_FROM` (11-13: section
+rules v2 and the picks' +250 cap, the same era as the scorecard's pre-registered decision cells), and never on a
+section the rules in force no longer feature (`cs.RETIRED_SECTIONS`: marked "(retired MM-DD)", listed last, a reading).
+The season line stays, as a reading. Measured 2026-12-03: 7 of 9 flags sat on retired sections, and the 9th (Price
+plays at +200 or longer, 36-154) on prices the cap has excluded since 11-13 (since then 13-33 over 46, within noise).
+
   AGAINST THE PRICE (2026-11-13, lane cheat-sheet-section-optimization): W-L alone cannot say whether a section's
            SELECTION beats the price, and its close is no help when the close is the same consensus fair the section
            was selected on (Value read +2.8% at the close while its bets hit 4 pts BELOW that fair). So each section
@@ -55,6 +61,7 @@ LABELS = dict(csr.FEATURED)
 BOOT_RESAMPLES = 1000
 BOOT_SEED = 20261113
 MIN_CONTROLS = 10      # a member needs this many matched non-members in its stratum to count toward the lift
+FLAG_FROM = "2026-11-13"   # flags judge bets from here on (= `cheat_sheet_scorecard.CLOSE_POOLED_FROM`, pinned by a test)
 
 
 def central_today() -> str:
@@ -86,6 +93,15 @@ def verdict(t: Mapping[str, Any]) -> str:
     if z >= FLAG_Z:
         return f"FLAG: winning beyond noise (z {z}) -- keep, do not size up on results alone"
     return f"within noise (z {z})"
+
+
+def reading(t: Mapping[str, Any]) -> str:
+    """The same call as `verdict`, never a flag: for a record outside what the flags judge."""
+    return verdict(t).removeprefix("FLAG: ")
+
+
+def _md(day: str) -> str:
+    return day[5:]
 
 
 def _band(value: float | None, edges: Iterable[tuple[float, str]], default: str) -> str:
@@ -318,39 +334,50 @@ def health(sheets_dir: Path, days: list[tuple[dict, dict]], record: Mapping[str,
     return checks
 
 
-def trends(bets: list[dict[str, Any]], *, today: str) -> dict[str, Any]:
+def trends(bets: list[dict[str, Any]], *, today: str, flag_from: str = FLAG_FROM) -> dict[str, Any]:
+    """Per section: the season (a reading), the record since `flag_from` and its slices (what the flags judge), the
+    last 7 days and the record by rules version. A retired section's every call is a reading, and it is listed last."""
     recent_from = (datetime.fromisoformat(today) - timedelta(days=RECENT_DAYS)).date().isoformat()
     by_section: dict[str, list[dict]] = defaultdict(list)
     for b in bets:
         by_section[b["section"]].append(b)
     out = {}
     for key, rows in by_section.items():
+        retired = cs.RETIRED_SECTIONS.get(key)
+        judge = reading if retired else verdict
+        judged = [b for b in rows if b["date"] >= flag_from]
         season = _tally(rows)
+        since = _tally(judged)
         recent = _tally([b for b in rows if b["date"] >= recent_from])
         slices = {}
         for name, fn in (("price", lambda b: price_band(b["price"])), ("ev", lambda b: ev_band(b["ev"])),
                          ("sport", lambda b: b["sport"])):
             groups: dict[str, list[dict]] = defaultdict(list)
-            for b in rows:
+            for b in judged:
                 groups[fn(b)].append(b)
-            slices[name] = {g: dict(_tally(v), verdict=verdict(_tally(v))) for g, v in sorted(groups.items())}
+            slices[name] = {g: dict(_tally(v), verdict=judge(_tally(v))) for g, v in sorted(groups.items())}
         # The record under each section-rules version the bets' sheets were built with (todo #862). The season line
         # mixes days built under retired rules, so it cannot say whether the rules in force now are working: measured
         # 2026-11-27, Consistency read season -0.5% while its v3 days were -4.5% and its v4 days -19.9%.
         by_rules: dict[int, list[dict]] = defaultdict(list)
         for b in rows:
             by_rules[int(b.get("rules") or 1)].append(b)
-        out[key] = {"label": LABELS.get(key, key), "season": dict(season, verdict=verdict(season)),
-                    "last_7_days": dict(recent, verdict=verdict(recent)), "slices": slices,
-                    "by_rules": {f"v{v}": dict(_tally(b), verdict=verdict(_tally(b)), first=min(x["date"] for x in b))
+        out[key] = {"label": LABELS.get(key, key), "retired": retired,
+                    "season": dict(season, verdict=reading(season)),
+                    "since": dict(since, verdict=judge(since), first=flag_from),
+                    "last_7_days": dict(recent, verdict=reading(recent)), "slices": slices,
+                    "by_rules": {f"v{v}": dict(_tally(b), verdict=reading(_tally(b)), first=min(x["date"] for x in b))
                                  for v, b in sorted(by_rules.items())}}
-    return out
+    return dict(sorted(out.items(), key=lambda kv: kv[1]["retired"] is not None))   # stable: featured first
 
 
 def price_flags(review: Mapping[str, Any]) -> list[str]:
-    """A section whose excess over its fair, or lift over matched non-members, has a 95% interval that excludes 0."""
+    """A section still featured whose excess over its fair, or lift over matched non-members, has a 95% interval that
+    excludes 0. A retired section's interval is a reading (it is printed under its trend), never a flag."""
     out = []
     for key, p in (review.get("against_price") or {}).items():
+        if key in cs.RETIRED_SECTIONS:
+            continue
         label = LABELS.get(key, key)
         for name, what in (("excess", "its own fair"), ("lift", "matched non-members")):
             r = p.get(name) or {}
@@ -378,26 +405,39 @@ def render(review: Mapping[str, Any]) -> str:
         ci = f" [{r['ci'][0]:+.1f}, {r['ci'][1]:+.1f}]" if r.get("ci") else ""
         return f"{r['pts']:+.1f} pts{ci} ({r['n']} bets, {r['games']} games)"
 
+    since = _md(review.get("flag_from") or FLAG_FROM)
+    if review["trends"]:
+        lines.append(f"Flags judge each section the rules in force still feature, on its bets since {since}; the season "
+                     f"line is a reading.")
+        lines.append("")
+    shown_retired = False
     for key, t in review["trends"].items():
-        lines.append(f"- **{t['label']}** season {rec(t['season'])} -- {t['season']['verdict']}; "
-                     f"last {RECENT_DAYS} days {rec(t['last_7_days'])}")
+        if t.get("retired") and not shown_retired:
+            lines += ["", "Retired sections (the rules in force no longer feature them: a reading, never a flag):", ""]
+            shown_retired = True
+        tag = f" (retired {_md(t['retired'])})" if t.get("retired") else ""
+        s = t.get("since") or {}
+        lines.append(f"- **{t['label']}**{tag} since {since} {rec(s)} -- {s.get('verdict')}; season {rec(t['season'])} "
+                     f"-- {t['season']['verdict']}; last {RECENT_DAYS} days {rec(t['last_7_days'])}")
         if len(t.get("by_rules") or {}) > 1:
             lines.append("  - by section rules: " + "; ".join(f"{v} (from {r['first']}) {rec(r)}"
                                                               for v, r in t["by_rules"].items()))
         p = (review.get("against_price") or {}).get(key)
         if p:
-            lines.append(f"  - against the price: vs its fair {price_text(p.get('excess'))}; "
+            lines.append(f"  - against the price since {since}: vs its fair {price_text(p.get('excess'))}; "
                          f"vs matched non-members {price_text(p.get('lift'))}")
         for name, groups in t["slices"].items():
             flagged = [f"{g}: {rec(v)} -- {v['verdict']}" for g, v in groups.items() if v["verdict"].startswith("FLAG")]
             for f in flagged:
-                lines.append(f"  - {name} slice {f}")
+                lines.append(f"  - {name} slice since {since} {f}")
     lines += ["", "## Flags", ""]
     flags = review["flags"]
-    lines += [f"- {f}" for f in flags] if flags else ["- none: nothing is beyond noise (30+ bets and |z| >= 2 needed)"]
+    lines += [f"- {f}" for f in flags] if flags else [f"- none: nothing featured is beyond noise since {since} (30+ bets "
+                                                      f"and |z| >= 2 needed)"]
     against = review.get("price_flags") or []
     lines += ["", "## Against the price (95% intervals by game)", ""]
-    lines += [f"- {f}" for f in against] if against else ["- no section's interval excludes 0: none is shown to beat or trail the price"]
+    lines += [f"- {f}" for f in against] if against else [f"- no featured section's interval excludes 0 since {since}: none "
+                                                          f"is shown to beat or trail the price"]
     lines += ["", "A flag is a proposal for a person: tighten that section's own entry rule, re-order, or re-label. "
               "Never remove a sport, a market or a market family."]
     return "\n".join(lines) + "\n"
@@ -431,13 +471,15 @@ def main(argv: list[str] | None = None) -> int:
     official = [(s, r) for s, r in days if str(s.get("date")) >= pc.OFFICIAL_START]
     scope = "official" if official else "beta"
     bets = [b for s, r in (official or days) for b in featured_bets(s, r)]
-    population = [p for s, r in (official or days) for p in sheet_population(s, r)]
+    # Against the price judges the same era as the flags: the bets, and the pool they were chosen from, since FLAG_FROM.
+    population = [p for s, r in (official or days) if str(s.get("date")) >= FLAG_FROM for p in sheet_population(s, r)]
     review = {"date": today, "scope": scope, "generated_at": now.isoformat(timespec="seconds"),
-              "generated_ct": pc.central(now).strftime("%b %d %I:%M %p CT"),
+              "generated_ct": pc.central(now).strftime("%b %d %I:%M %p CT"), "flag_from": FLAG_FROM,
               "health": health(sheets_dir, days, record, today=today, now=now, log_tail=log_tail),
               "trends": trends(bets, today=today),
-              "against_price": against_the_price(bets, population)}
-    flags = [f"{t['label']}: season {t['season']['verdict']}" for t in review["trends"].values() if t["season"]["verdict"].startswith("FLAG")]
+              "against_price": against_the_price([b for b in bets if b["date"] >= FLAG_FROM], population)}
+    flags = [f"{t['label']}: since {_md(FLAG_FROM)} {t['since']['verdict']}" for t in review["trends"].values()
+             if t["since"]["verdict"].startswith("FLAG")]
     flags += [f"{t['label']} / {name} {g}: {v['verdict']}" for t in review["trends"].values()
               for name, groups in t["slices"].items() for g, v in groups.items() if v["verdict"].startswith("FLAG")]
     review["flags"] = flags

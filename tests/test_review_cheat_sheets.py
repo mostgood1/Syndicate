@@ -71,18 +71,65 @@ def test_the_review_reports_health_and_trends_and_writes_its_mirror(tmp_path, mo
     assert (mirror / "latest.md").read_text(encoding="utf-8") == (tmp_path / "cheatsheets" / "reviews" / "latest.md").read_text(encoding="utf-8")
 
 
-def test_a_large_losing_slice_is_flagged_as_a_proposal(tmp_path, monkeypatch):
+def test_a_large_losing_section_is_flagged_as_a_proposal_only_under_the_rules_in_force(tmp_path, monkeypatch):
+    # 2026-12-03 (todo #862): flags judge bets since FLAG_FROM (11-13); before it, the same losses are a season reading.
     m = _script()
-    monkeypatch.setattr(m, "central_today", lambda: DAY)
+    monkeypatch.setattr(m, "central_today", lambda: "2026-11-21")
     rows = [_value_row(f"P{i}", price=-110) for i in range(20)]           # a section shows 25 a sheet: two days of 20
-    _write(tmp_path, "nfl", DAY, rows, [1.0] * 4 + [0.0] * 16)
-    _write(tmp_path, "nfl", "2026-10-16", rows, [1.0] * 4 + [0.0] * 16)
+    results = [1.0] * 4 + [0.0] * 16
+    (tmp_path / "cheatsheets").mkdir()
     (tmp_path / "cheatsheets" / "record.json").write_text(json.dumps({"generated_at": datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
-    m.main(["--data-root", str(tmp_path), "--log", str(tmp_path / "none.log")])
-    review = json.loads((tmp_path / "cheatsheets" / "reviews" / "latest.json").read_text(encoding="utf-8"))
-    assert review["scope"] == "official" and review["trends"]["value"]["season"]["verdict"].startswith("FLAG: losing")
-    assert any(f.startswith("Value at the best price: season FLAG") for f in review["flags"])
-    assert "Never remove a sport, a market or a market family" in (tmp_path / "cheatsheets" / "reviews" / "latest.md").read_text(encoding="utf-8")
+
+    def run():
+        m.main(["--data-root", str(tmp_path), "--log", str(tmp_path / "none.log")])
+        return json.loads((tmp_path / "cheatsheets" / "reviews" / "latest.json").read_text(encoding="utf-8"))
+
+    for day in (DAY, "2026-10-16"):
+        _write(tmp_path, "nfl", day, rows, results)
+    review = run()
+    value = review["trends"]["value"]
+    assert review["scope"] == "official" and value["season"]["n"] == 40
+    assert value["season"]["verdict"].startswith("losing beyond noise")              # a reading: no "FLAG"
+    assert value["since"]["n"] == 0 and review["flags"] == []                        # off: nothing in the era
+    for day in ("2026-11-20", "2026-11-21"):
+        _write(tmp_path, "nfl", day, rows, results)
+    review = run()
+    assert review["trends"]["value"]["since"]["n"] == 40 and review["trends"]["value"]["season"]["n"] == 80
+    assert review["trends"]["value"]["since"]["verdict"].startswith("FLAG: losing")   # on: the same losses, in the era
+    assert any(f.startswith("Value at the best price: since 11-13 FLAG") for f in review["flags"])
+    text = (tmp_path / "cheatsheets" / "reviews" / "latest.md").read_text(encoding="utf-8")
+    assert "Never remove a sport, a market or a market family" in text
+    assert "- **Value at the best price** since 11-13 8-32 (40 bets)" in text
+
+
+def _bets(section, n, won, day="2026-11-20"):
+    return [{"section": section, "sport": "nba", "date": day, "price": -110, "ev": 3.0, "y": 1.0 if i < won else 0.0,
+             "units": 0.909 if i < won else 0.0, "p_market": 0.52, "event_id": f"{section}-{i % 10}", "rules": 9}
+            for i in range(n)]
+
+
+def test_a_retired_section_is_a_reading_listed_last_and_never_a_flag():
+    m = _script()
+    trend = m.trends(_bets("consistency", 40, 8) + _bets("value", 40, 8), today="2026-11-21")
+    assert list(trend) == ["value", "consistency"]                                  # featured first, retired last
+    assert trend["consistency"]["retired"] == cs.RETIRED_SECTIONS["consistency"] and trend["value"]["retired"] is None
+    assert trend["value"]["since"]["verdict"].startswith("FLAG: losing")
+    assert trend["consistency"]["since"]["verdict"].startswith("losing beyond noise")   # the same record: a reading
+    flagged = lambda t: [v for g in t["slices"].values() for v in g.values() if v["verdict"].startswith("FLAG")]
+    assert flagged(trend["value"]) and not flagged(trend["consistency"])
+    text = m.render({"date": "2026-11-21", "scope": "official", "generated_ct": "x", "health": [], "trends": trend,
+                     "against_price": {}, "flags": [], "price_flags": []})
+    assert (text.index("- **Value at the best price** since 11-13") < text.index("Retired sections")
+            < text.index(f"- **Consistency** (retired {cs.RETIRED_SECTIONS['consistency'][5:]}) since 11-13"))
+    excess = {"call": "trails", "n": 40, "pts": -5.0, "ci": [-9.0, -1.0], "games": 10}
+    got = m.price_flags({"against_price": {"consistency": {"excess": excess}, "value": {"excess": excess}}})
+    assert len(got) == 1 and got[0].startswith("Value at the best price trails its own fair")
+
+
+def test_the_flags_judge_the_same_era_as_the_scorecards_decision_cells():
+    from tests.test_cheat_sheet_scorecard import _script as scorecard
+
+    assert _script().FLAG_FROM == scorecard().CLOSE_POOLED_FROM
 
 
 def test_against_the_price_reads_excess_and_lift_by_game_and_calls_only_beyond_noise():
