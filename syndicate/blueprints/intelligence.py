@@ -3097,6 +3097,11 @@ def intelligence_query_api():
             _LOGGER.exception("COMBINED_BOARD_RESPONSE_FAILURE")
             response_payload = None
         if isinstance(response_payload, dict):
+            # Before hydrate, not only at the exit: a caller that asked for no `by_sport`
+            # (the board page) should not pay for regating, logo-stamping and the alias proof
+            # of ~6,200 rows it is about to drop. Shallow copy, so the cached board is intact;
+            # the exit's call is then a no-op.
+            response_payload = _drop_by_sport_if_requested(response_payload)
             response_payload = _hydrate_board_response_payload(response_payload)
             # #861 step 3b: the LIVE BUYER's verdict on each pick card (bought / buying / passed and why).
             response_payload = _stamp_live_buyer(response_payload)
