@@ -158,3 +158,144 @@ The session was handed off by the user's ownership change before the build. Desi
 - P4 `board_publication` p50 lower by >= 10 s against the comparable baseline, with the build count stated.
 - P5 identity: `ORDER_CLV` `resolved` / `same_book_n` / `same_book_avg_clv_pct` on the first build after the switch equal the last build before it within one cycle's drift (no step change).
 - FALSIFIED if P2 reads > 28 s with the clock factor in range, or if any P5 field steps at the switch.
+
+## 8. BUILT 2026-12-02 (default off, not loaded) — the section 7 design, as code
+
+Driver: project thread "Cut Saturday board slate build cost" (cloud session, coordinator's spawn 2026-12-02
+21:57Z under board-memory-owner's 12-02 sweep). Branch `claude/project-thread-gyxnuh`, draft PR.
+
+- `clv_join.py`: `SAME_BOOK_INDEX_ENV = "SYNDICATE_CLV_SAME_BOOK_INDEX"`, `same_book_index_enabled()` (absent =
+  off), `_same_book_alternate_index(markets)` parsed by the scan's own expressions over Mapping states only, NOT
+  filtered on an `event_id=` prefix, in `markets` order. In `compute_clv_for_date` the `on` branch iterates the
+  lazily built index entry for `event_key` with the scan's body; the `off` branch is the shipped loop with its
+  body unchanged (only an entry counter and a perf_counter around it). One new line per call, both modes:
+  `[clv_join] CLV_SAME_BOOK date= sport= mode=on|off entries= markets= seconds=`.
+- Tests: `tests/test_clv_same_book_index.py` (13). Reachability: off walks `markets.items()` 1 + entries times,
+  on 1 + 1 with the index built once (and never when no opening enters). Parity: whole report equal off vs on
+  on a fixture with a non-Mapping state, a post-kickoff (no-close) qualifying book ahead of the winner, a key not
+  starting `event_id=` (it wins), an h1 segment key (only the h1 opening takes it), two qualifying books (first
+  in order wins). Five same-book tests of `test_clv_join.py` re-run in both modes. 325 CLV tests pass with the
+  switch absent and with it `1`; 1,185 tests that import clv_join / order_clv / paper_settlement pass (off).
+- Classification: landing = `betting change: no`. Switching ON = YES (board cadence), section 7's prediction
+  stands unchanged as the load's pre-registration. The off-mode `CLV_SAME_BOOK` line also gives the baseline
+  (entries x markets, seconds) from the first ff that carries the code, before any switch.
+
+## 9. The adopted child-slowdown lead (11-29, "a respawned board child slows to 811 s within 2 h") — READ 2026-12-02
+
+Read-only reading on the fleet (Remote Control session on ClarkAndAddison, nice 19, scratch under
+`C:\tmp\l2cost\child\`: `child_builds.py` -> builds.json, `verdict.py`, `trend.py`, `gaps.py`, `l2lines.py`).
+Logs `refresh-worker.log{,.1..5}` reach back to 11-25 15:44Z (~1.5 days a file), so 11-29 is whole.
+
+**Hypothesis H-CHILD (written into the lane before the test):** the slow builds are settlement straggler CLV +
+commit CLV, not a heap climb. **FALSIFIED** on its own first criterion: in the 9 builds >= 500 s on 11-29
+18-24Z, CLV is **34%** of the excess over that evening's 354 s median (26% counting only CLV above its own
+median); the bar was 50%. **The memory-climb alternative is not supported either.**
+
+| end Z | uptime min | wall s | excess | commit / settlement CLV (quote fb) | CLV share | shortlist s (med 154) | us/row (med 8.7) | RSS start/peak GB |
+|---|---|---|---|---|---|---|---|---|
+| 18:38 | 117 | 1248 | 894 | 71 / 473 (310) | 61% | 354 | 16.7 | 4.2/4.6 |
+| 19:30 | 30 | 760 | 406 | 68 / 0 | 17% | 317 | 23.9 | 3.4/4.4 |
+| 19:54 | 57 | 662 | 308 | 67 / 64 (19) | 43% | 241 | 15.5 | 3.9/4.0 |
+| 20:16 | 76 | 818 | 463 | 53 / 308 (171) | 78% | 239 | 17.0 | 4.0/4.1 |
+| 21:09 | 108 | 2097 | 1743 | 39 / 25 (10) | 4% | 1875 | 9.8 | 4.2/4.5 |
+| 21:29 | 3 | 660 | 306 | 53 / 284 (167) | 110% | 124 | 9.2 | 2.2/3.5 |
+| 22:57 | 26 | 740 | 385 | 69 / 16 | 22% | 402 | 17.0 | 3.1/3.6 |
+| 23:24 | 50 | 892 | 538 | 44 / 19 | 12% | 586 | 17.1 | 3.5/3.9 |
+| 23:46 | 75 | 734 | 380 | 42 / 125 (66) | 44% | 392 | 18.2 | 3.9/4.3 |
+
+Totals: excess 5,423 s; CLV 1,821 s (commit 506, settlement 1,315, of which quote fallback 756); shortlist above
+its median 3,146 s (58%).
+
+1. **Settlement straggler CLV** explains 3 of 9 (18:38, 20:16, 21:29); the quote fallback is ~55-65% of it, and
+   it is dear on a FRESH child's first build (106 s at 6 min uptime, 284 s at 3 min, 108 s at 3 min): a
+   per-process cache that starts cold on every respawn. The section 8 index does not touch this.
+2. **The other 6 are the shortlist on a ~2x slower host** (per-row clock 15-24 us vs 8.7 median; wall tracks the
+   clock, Spearman +0.42..+0.88; the PARENT slowed in the same windows, MLB home context 529 s at 20:54Z).
+   Host contention, not this child's code.
+3. **[WITHDRAWN in section 10: a process-wide stall, not a recent-matchup overrun]** **21:09Z (the lead's 20:34:44Z build still running): 2,097 s at a NORMAL clock**, 1,872 s in
+   `layer2_shortlist_build`, ~1,670 s between MARKET_GONE_REFERENCE and SOCCER_CONTEXT_CACHE; 1,693 CPU-s.
+   Recent-matchup budgets (20 s) logged soccer 98.6, **nba 442.6**, soccer 132.4 s. The budget is checked only
+   BETWEEN calls (`syndicate/features/shared/layer2_row_context.py` `spent >= budget` before
+   `prop_recent_matchup_text`), so ONE slow call overruns it without limit. New lead, not CLV, not memory.
+
+**RSS:** each child climbs ~2.2 GB at boot to 3.5-4.5 GB within ~30 min, then levels, whatever the wall does
+(rho wall vs RSS at start -0.04; vs uptime +0.01). The 18:47Z respawn was a drain exit (rc 0).
+
+**Does it repeat? No.** 11-30 18-24Z 63 builds p50/max 229/416 s; 12-01 18-24Z 95 builds 131/209 s; 12-02
+00-06Z 60 builds 195/333 s; 12-02 12-23Z 110 builds 166/510 s (the one > 500 s is a fresh child's first build).
+RSS 3.6-4.0 GB at start, wall vs RSS rho -0.22..-0.45. CAVEAT: lighter days, no stragglers after 11-29 but one
+11-30 date on 12-01, so they rule out a memory ratchet and do NOT re-test the CLV load.
+
+**Leads (not built; outside this lane's loan):** (a) make the recent-matchup budget bound a single call (or log
+per-call outliers): one NBA overrun cost 442 s. Area board (layer2_row_context is shortlist code). (b) warm,
+persist or scope the settlement quote-fallback across a child respawn (~100-280 s once per respawn); that is
+`clv_join._quote_closes_for_openings` / `paper_settlement`, held by `clv-fair-close`, not lent.
+
+## 10. CORRECTION to section 9 point 3, and the recent-matchup replay — 2026-12-02
+
+**Section 9 point 3 is WITHDRAWN as stated.** Hypothesis H-MATCHUP (written before the test: one cold, slate-sized
+read inside `prop_recent_matchup_text` runs ~400 s) is **FALSIFIED** by a replay (fleet SHA 190ab973 via
+`git archive`, unchanged since 11-27; writes and sockets refused in-process; nice 19; readers under
+`C:\tmp\l2cost\matchup\`):
+
+- The board's own 11-29 prop rows (`decision_records/2026-11-29.pregame_lines.jsonl.gz`), one shared
+  `build_read_cache` as `layer2_row_context` does: NBA n 1,884, median 5.9 ms, p99 9.0 ms, max 2,304 ms (the
+  FIRST call: the cold `_box_index` over 168,484 box rows, `basketball.py:255`), slate 13.5 s. Soccer n 4,829,
+  median 13.6 ms, p99 28 ms, max 1,755 ms (each league's first row: `soccer.py:744 _match_log_index`), slate
+  62 s. 12-01 the same (not date-specific).
+- **The "nba 442.6 s" was a process-wide stall:** refresh-worker.log got NO line from any thread of either
+  process for 520.8 s (20:44:28 -> 20:53:09Z), including the parent's ~2 s MEMORY_WATCHDOG, while web logged
+  WORKER TIMEOUTs (20:47, 20:49) and a WEB_LOOP_STALL, and live-odds-worker logged low_headroom 580-1,220 MB
+  over its ceiling (20:40-20:57Z). The build's off-CPU time (2,092 wall - 1,693 cpu = 399 s) is about that
+  stall. The soccer 132.4 s line follows two refresh-worker-only gaps (103.6 s, 127.5 s, 20:57:47-21:01:41Z).
+  Cause NOT proven; VM memory pressure is the leading candidate (15.7 GB RAM, 4 GB swap, no PSI for 11-29).
+- **The BUDGET_SPENT line names no caller.** The in-play overlay calls the same function in the refresh-worker
+  PARENT's book-grid tick with a 20 s budget (`book_grid_artifact.py` `_INPLAY_EVIDENCE_SECONDS_DEFAULT = 20`)
+  and a fresh read cache every tick; NFL hits at exactly 20.0-20.1 s several a minute fit the overlay. So
+  "674 s of the 21:09 build was recent-matchup overruns" is unproven: those lines may be the parent's.
+- Unexplained by the replay: nhl 100.9 s at 19:42:33Z and soccer 98.6 s at 20:40:35Z (no log gap > 9.2 s before).
+
+**Built (log only, betting change no), on PR #152's branch:** `RECENT_MATCHUP_BUDGET_SPENT` now carries
+`budget=` and `budget_source=caller|table`, and one call >= 5 s prints `RECENT_MATCHUP_SLOW_CALL sport=
+budget_source= player= market= wall_s= cpu_s= spent=` (thread CPU: cpu << wall = a stall, cpu ~ wall =
+compute). Text and budget behaviour unchanged; tests in `tests/test_book_grid_overlay_starvation.py`.
+
+**No cap, index or cache key is warranted** (warm 6-14 ms; a per-call cap cannot preempt a frozen process).
+Leads: (c) the overlay rebuilds the cold NBA box index (~2.3 s) and soccer match-log indexes (~1-2 s) every
+tick because its read cache is new each tick (lane #790 / overlay owner); (d) a refresh-worker-wide freeze
+11-29 20:44:28-20:53:09Z: log `/proc/pressure/memory` in MEMORY_WATCHDOG so the next one can be attributed
+(fleet ops).
+
+## 11. Queued for the 12-08 window — the load's pre-registration (written 2026-12-03 ~03:50Z = 9:50 PM CST 12-02, BEFORE any load)
+
+Amyn pressed "Add it to 12-08" (project chat card, relayed 2026-12-03 03:44Z). That is an ADD, not a LOAD YES: the
+load still needs Amyn's own 12-07 `LOAD YES` line under this item's letter in `.syndicate/window_2026-12-08_batch.md`.
+
+- **Line:** APPEND `REFRESH_WORKER__SYNDICATE_CLV_SAME_BOOK_INDEX=1` (the board child is refresh-worker's; web and
+  live-odds-worker stay absent = off, and their CLV reports are identical either way). REQUIRED: PR #152's code on
+  `origin/main` (merge no earlier than 05Z 12-04). Kit + after-up reader: `C:\tmp\w1208_clvindex\` (sha16s recorded in
+  lane `layer2-board-slate-cost` when built; handed to lane `window-1208-batch` for its letter and rehearsal).
+- **Betting change: yes** (board cadence). It rides the batch's one count restart.
+- **Revert:** remove the line, then a drained down/up (absent = off = the shipped scan).
+
+**Prediction (section 7's P1-P5 stand as registered; these make them concrete for the first Saturday after the load,
+12-12, 12:30-6 PM CST, against Sat 11-28; same readers; CONFOUNDED unless >= 20 games live and the
+`BOOK_QUOTES_LATEST_STATS` us/row clock factor is within 0.8-1.25 of 7.2 us; with the 11-29 host-stall finding
+(section 10), builds that overlap a refresh-worker log gap > 60 s are excluded and counted):**
+
+- P1 reachability: after-up reader `T_LOADED_MET` (every `CLV_SAME_BOOK` line `mode=on`), no new
+  `ORDER_CLV_FAILED` / `SETTLEMENT_FAILED`.
+- P2 commit-phase CLV per build p50 <= 25 s (11-28: 33.1 s); soccer commit-phase call p50 <= 12 s (19.2 s). The ON
+  line's `seconds` per call should read under 10% of the same sport's pre-load OFF `seconds` at a comparable
+  `entries x markets`.
+- P3 settlement-phase CLV per build p50 lower by >= 5 s (the quote fallback dominates and is untouched here; lane
+  clv-fair-close may change it, which would CONFOUND P3: stated, not guessed).
+- P4 `board_publication` p50 lower by >= 10 s against the comparable baseline, build count stated.
+- P5 identity at the switch: `ORDER_CLV` `resolved` / `same_book_n` / `same_book_avg_clv_pct` on the first build
+  after the up equal the last build before within one cycle's drift.
+- **P6 identity by replay (new):** on a fleet date-sport from the week after the load, `compute_clv_for_date` run
+  OFF and ON from the loaded code (offline, nice 19, writers refused) gives identical reports except rows appended to
+  live files between runs, as in section 4's 8 cases; and the board's plans are unchanged in content: the
+  switch reaches no row selection or stake (it changes only the time taken to produce the same `order_clv`).
+- FALSIFIED if P2 reads > 28 s with the clock factor in range, if any P5 field steps, or if P6 finds a differing
+  report row.

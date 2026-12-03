@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import re
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -1264,6 +1265,45 @@ def _confirm_unchanged_closes(
             stats["confirmed_by_last_seen"] += 1
 
 
+# THE SAME-BOOK ALTERNATE INDEX (todo #872, lane layer2-board-slate-cost). The
+# "prefer a genuine same-book pair" scan in `compute_clv_for_date` walks EVERY
+# odds-history market key, re-parsing each, for every started game-line opening
+# whose own key found no close: O(openings x markets). Measured 2026-11-28 on the
+# fleet: ~65 s of a Saturday board build's p50 (Mon ~10 s), 4,993,380 key parses
+# for one straggler soccer date in which 0 openings ever matched. The index below
+# yields the SAME candidates in the SAME order (markets order, first match wins),
+# parsed by the scan's own expressions and NOT filtered on an `event_id=` prefix
+# (the scan is not). Absent = off = the shipped scan, verbatim. Switching it on
+# moves the board build's cadence, so it is a betting change (a window).
+SAME_BOOK_INDEX_ENV = "SYNDICATE_CLV_SAME_BOOK_INDEX"
+_TRUTHY = frozenset({"1", "true", "yes", "on"})
+
+
+def same_book_index_enabled() -> bool:
+    return str(os.environ.get(SAME_BOOK_INDEX_ENV) or "").strip().lower() in _TRUTHY
+
+
+def _same_book_alternate_index(
+    markets: Mapping[str, Any],
+) -> dict[tuple[str, str, str], list[tuple[str, Mapping[str, Any]]]]:
+    """(event_id, market, segment) -> [(bookmaker, state)], in `markets` order."""
+    index: dict[tuple[str, str, str], list[tuple[str, Mapping[str, Any]]]] = {}
+    for market_key, alternate in markets.items():
+        if not isinstance(alternate, Mapping):
+            continue
+        parts = dict(
+            part.split("=", 1) for part in str(market_key).split("|") if "=" in part
+        )
+        entry_key = (
+            str(parts.get("event_id") or "").strip(),
+            str(parts.get("market") or "").strip().lower(),
+            _key_segment(parts.get("segment")),
+        )
+        book = str(parts.get("bookmaker") or "").strip().lower()
+        index.setdefault(entry_key, []).append((book, alternate))
+    return index
+
+
 def compute_clv_for_date(
     date: str,
     sport: str,
@@ -1373,6 +1413,10 @@ def compute_clv_for_date(
     # 186 MB, so it is streamed once for all of them, never once per opening.
     resolutions: list[tuple[Mapping[str, Any], str | None, dict[str, Any]]] = []
     cutoff = now or datetime.now(timezone.utc)
+    same_book_on = same_book_index_enabled()
+    same_book_index: dict[tuple[str, str, str], list[tuple[str, Mapping[str, Any]]]] | None = None
+    same_book_entries = 0
+    same_book_seconds = 0.0
     for opening in openings:
         key = _history_key(opening)
         # BEFORE ANY SOURCE IS ASKED. A bet the live board recorded after kickoff
@@ -1421,7 +1465,27 @@ def compute_clv_for_date(
             # back first would produce a number, and a biased number that looks
             # fine is worse than an honest gap.
             book_prices = opening.get("book_prices")
-            if isinstance(book_prices, Mapping) and book_prices:
+            if isinstance(book_prices, Mapping) and book_prices and same_book_on:
+                same_book_entries += 1
+                loop_started = time.perf_counter()
+                if same_book_index is None:
+                    same_book_index = _same_book_alternate_index(markets)
+                for book, alternate in same_book_index.get(event_key, ()):
+                    our_price = book_prices.get(book)
+                    if our_price is None:
+                        continue
+                    candidate = resolve_close(opening, alternate)
+                    if candidate.get("close_price") is None:
+                        continue
+                    candidate["close_book_scope"] = "same_book"
+                    candidate["matched_bookmaker"] = book
+                    candidate["open_price_override"] = our_price
+                    resolved = candidate
+                    break
+                same_book_seconds += time.perf_counter() - loop_started
+            elif isinstance(book_prices, Mapping) and book_prices:
+                same_book_entries += 1
+                loop_started = time.perf_counter()
                 for market_key, alternate in markets.items():
                     if not isinstance(alternate, Mapping):
                         continue
@@ -1450,6 +1514,7 @@ def compute_clv_for_date(
                     candidate["open_price_override"] = our_price
                     resolved = candidate
                     break
+                same_book_seconds += time.perf_counter() - loop_started
 
         if (
             resolved.get("close_price") is None
@@ -1783,6 +1848,14 @@ def compute_clv_for_date(
            headline["avg_clv_pct"], headline["beat_close_count"], headline["n"],
            len(biased), report["in_play_excluded_n"],
            report["unknown_timing_excluded_n"], by_scope, by_timing, unresolved),
+        flush=True,
+    )
+    # The scan's cost, in both modes, never a report key: off it is the baseline
+    # (work ~ entries x markets); on it is the reachability marker.
+    print(
+        "[clv_join] CLV_SAME_BOOK date=%s sport=%s mode=%s entries=%d markets=%d seconds=%.3f"
+        % (date, sport, "on" if same_book_on else "off", same_book_entries,
+           len(markets), same_book_seconds),
         flush=True,
     )
     print(
