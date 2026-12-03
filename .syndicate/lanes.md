@@ -1201,6 +1201,8 @@ death, never life — do not invert it.
 - #835 EDGE REPLAY 2026-12-02 11:50 AM CST (asked by this lane, run by the edge-accuracy thread; `.syndicate/findings_2026-12-01_live_edge_accuracy.md` section '2026-12-02: does #835 ... keep the NCAAF totals edge?', PR #137): #835 KEEPS the NCAAF live totals edge on the 107 games with C/E0 (11-21, 11-28): +11.0 [+7.4, +14.6] on 3,543 flags vs production +10.9 [+6.3, +15.3] on 2,955; late game +9.5 vs +4.4; 12 pp+ +18.0, slightly over-confident. 1,336 line-states on other days unscored. NCAAF grades are split at the load; bowls pre-registered post-#835 (R6). RECOMMENDATION for the 12-07 ask: KEEP #835 in 12-08 item H. If the rail's gap-k also loads, re-fit it on #835's numbers first. Read-only; betting change no.
 - CORRECTION 2026-12-02 11:55 AM CST to the #835 EDGE REPLAY line: no gap-k re-fit is needed for a 12-08 #835 load. The rail owner's frozen k table has three NCAAF spread cells and no NCAAF totals cell, and #835 changes only NCAAF full-game live totals (relayed by the coordinator). It returns only if #835 later extends to spreads. Recommendation unchanged: KEEP #835 in item H. Ledger only; betting change no.
 - #823 CLOSED 2026-12-02 1:15 PM CST (user "yes to all" 1:13 PM CST, answering the coordinator's item 3 "Close football #823 with its quarter-quote check retired?"): moved to todo_closed.md with criterion (c) retired; option A stays loaded. Owed to the user now: only the 12-07 LOAD YES for #835 (recommendation KEEP). Ledger only; betting change no.
+- CHILD 2026-12-03: lane ncaaf-end-of-half-heldout opened in this area by session 537a24f9-dca4-434d-bcbc-1491a1427243 (scripts/lane_open.py --area football).
+
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
 - Goal: Own the ledger and session-tooling area (.syndicate/owners.md; user 'Yes, as drawn' and 'yes proceed' 2026-11-29): the area registry, the lane/todo/state checkers and the session-start hooks stay coherent, and check_area_owners.py reports no NO_OWNER, TOO_MANY_KIDS or OWNER_QUIET before it starts enforcing on 2026-12-07. Driven from the claude.ai project 'Syndicate Oversight' (cloud thread 'Assign one owner per sport, endpoint and feature'); edits land as PRs to main.
@@ -1358,6 +1360,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: In-play Suggested rows (sg=true, live phase) whose priced book's number had not moved for over 300 s (ba>300) realise worse flat ROI than in-play Suggested rows at ba<=120 s, and worse than their own market EV; the age bands 121-300 and 301-900 sit between. Background: these rows pass every current gate (live lane ba<=900, seen-age<=300, grid stale = seen-lag only), so book-clock age is the one freshness clock nothing on the Suggested path reads.
 - Falsification test: ROI at ba>300 is not below ROI at ba<=120 (point estimate), or the game-bootstrap CIs of the two overlap by more than half, on at least 150 graded games per band; or fewer than 150 graded games exist at ba>300 (then INSUFFICIENT, no build).
 - Verification: Grade sg=true live-phase records 2026-10-15..2026-12-02 from the fleet's opportunity_population recorder with grade_suggested_set's own grader, sliced by ba band and sport; report bets, games, ROI, market EV, CI per band.
+- Blocked by: none
+
+### ncaaf-end-of-half-heldout — OPEN — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
+- Area: football
+- Goal: Decide whether NCAAF gets #808's end-of-half switches: fit full3 plus an NCAAF level re-fit on 2024 (FIT), pre-registered BEFORE any 2026 week 9+ game is read, then read once on the unspent NCAAF 2026 FBS-vs-FBS weeks 9-14 held-out (HB-ML/TOT/SPR vs the CFBD close, as NFL's V3), and hand the user a ship / no-ship with the numbers (todo #808)
+- Files: none (research harness C:\tmp\ncaaf_eoh_heldout; ledger appends only; data/calibration/ncaaf_profile.json is claimed only at a ship)
+- Hypothesis: NCAAF shares NFL's end-of-half defects (2024: q2 13.78 vs league 16.23, Q4 14.36 vs 13.83); full3 fixes Q2 (16.23) but leaves Q4 high (15.49) until a level re-fit; with the re-fit the held-out is no worse than production on ML/total/spread
+- Falsification test: FIT: no grid point passes the NCAAF G1-G5 gates on 2024; HOLD-OUT: any HB gate shows the candidate worse (CI lower bound > 0 or point > +0.003)
+- Verification: pre-registration commit on main dated before the held-out pull; FIT and HOLD-OUT result sections in .syndicate/findings_2026-12-03_ncaaf_end_of_half_heldout.md; a todo #808 line
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
