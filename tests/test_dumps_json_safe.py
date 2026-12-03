@@ -1,0 +1,67 @@
+"""`dumps_json_safe` gives the same text as walk-then-dump, and walks only when it must."""
+from __future__ import annotations
+
+import json
+import math
+
+import pytest
+
+from syndicate.features.shared.json_safety import dumps_json_safe, json_safe_value
+
+KW = dict(sort_keys=True, separators=(",", ":"), ensure_ascii=True, default=str)
+
+
+def _old(value):
+    return json.dumps(json_safe_value(value), **KW)
+
+
+@pytest.mark.parametrize("value", [
+    {"a": [1, 2.5, {"b": None, "c": (1, 2)}], "z": "é", "n": 1e308},
+    {"rows": [{"x": float("nan")}, {"y": float("inf")}, {"z": -math.inf}]},
+    {"o": {1.5: "float key"}, "p": {float("nan"): 1}, "k": [float("nan")]},
+    [{"d": __import__("datetime").date(2026, 12, 3)}],
+])
+def test_same_text_as_walk_then_dump(value):
+    text, _ = dumps_json_safe(value, **KW)
+    assert text == _old(value)
+
+
+def test_walks_only_with_a_non_finite_float():
+    assert dumps_json_safe({"a": [1.0, 2]}, **KW)[1] is False
+    assert dumps_json_safe({"a": [1.0, float("nan")]}, **KW)[1] is True
+    assert dumps_json_safe({"a": float("inf")}, **KW) == ('{"a":null}', True)
+
+
+def test_an_explicit_allow_nan_keeps_the_old_path():
+    text, walked = dumps_json_safe({"a": float("nan")}, allow_nan=True, **KW)
+    assert (text, walked) == ('{"a":null}', True)
+
+
+def test_numpy_style_float_subclass():
+    class F(float):
+        pass
+    value = {"a": F(1.25), "b": F("nan")}
+    assert dumps_json_safe(value, **KW)[0] == _old(value)
+
+
+def test_the_query_route_reports_which_path_ran(monkeypatch):
+    """off != on on the real exit: the stage line says whether the NaN walk ran, and a NaN still
+    reaches the client as null."""
+    from syndicate.app import create_app
+    import tests.test_intelligence_query_serialize_once as so
+
+    app = create_app()
+    app.testing = True
+    _, stages = so._post(app, so.PAGE_BODY)
+    assert stages and stages[-1]["nan_walk"] is False
+    recorded = so._recorded_board
+
+    def with_nan():
+        board = recorded()
+        board["ranked_all"][0]["nan_probe"] = float("nan")
+        return board
+
+    monkeypatch.setattr(so, "_recorded_board", with_nan)
+    body, stages = so._post(app, so.PAGE_BODY)
+    assert stages[-1]["nan_walk"] is True
+    assert b"NaN" not in body and b'"nan_probe":null' in body

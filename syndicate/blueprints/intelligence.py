@@ -38,7 +38,7 @@ from syndicate.features.intelligence import _parlay_request_summary
 from syndicate.features.intelligence import _query_preferences
 from syndicate.features.intelligence import _attach_intelligence_response_aliases
 from syndicate.features.intelligence_board import build_intelligence_board_contract
-from syndicate.features.shared.json_safety import json_safe_value
+from syndicate.features.shared.json_safety import dumps_json_safe, json_safe_value
 from syndicate.features.intelligence_board import _recommendation_lane
 from syndicate.features.shared.artifact_manifests import load_artifact_manifests
 from syndicate.features.shared.game_chip_scoreboard import (
@@ -797,15 +797,17 @@ def _versioned_query_json_response(
             versioned["unchanged"] = True
         return jsonify(versioned)
     separators = (",", ":")
-    safe_payload = _json_safe_value(dict(response_payload))
-    body = json.dumps(
-        safe_payload,
+    # The NaN walk runs only when the tree holds a non-finite float (`dumps_json_safe`): the same
+    # bytes, without copying ~60 MB of dicts on every poll for nothing.
+    body_text, _walked = dumps_json_safe(
+        response_payload,
         default=provider.default,
         ensure_ascii=provider.ensure_ascii,
         sort_keys=provider.sort_keys,
         separators=separators,
-    ).encode("utf-8")
-    del safe_payload
+    )
+    body = body_text.encode("utf-8")
+    del body_text
     payload_hash = hashlib.sha256(body).hexdigest()
     if _client_already_holds(payload_hash, envelope_fields):
         del body
@@ -846,6 +848,8 @@ def _versioned_query_json_response(
     http_response = current_app.response_class(data, mimetype=provider.mimetype)
     # Read by QUERY_STAGE_MS, so a log line says which exit ran (off != on).
     setattr(http_response, _SERIALIZE_ONCE_MARK, True)
+    # Read by QUERY_STAGE_MS: whether this board held a non-finite float, so the walk ran.
+    setattr(http_response, "_syndicate_nan_walked", bool(_walked))
     return http_response
 
 
@@ -3189,6 +3193,7 @@ def intelligence_query_api():
                      "drop": bool(_row_diagnostics_drop_requested(payload)),
                      "refs": _wire_payload is not response_payload,
                      "serialize_once": bool(getattr(_http_response, _SERIALIZE_ONCE_MARK, False)),
+                     "nan_walk": getattr(_http_response, "_syndicate_nan_walked", None),
                      "limit": payload.get("limit"), "stages": _stage_ms,
                      "total_ms": round(sum(_stage_ms.values()), 1)},
                     sort_keys=True),
