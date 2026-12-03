@@ -1358,7 +1358,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: unit tests: stop refused with a live job pid, allowed with --kill-jobs-ok, allowed when no job runs; run_due_jobs reruns a killed row the same day and does not rerun a finished one. Fleet: loads at the next ff (the stop command reads the checkout); first real reading is the 12-08 window stop/start's job state.
 - Blocked by: none
 
-### inplay-suggested-age — OPEN — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
+### inplay-suggested-age — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - Area: decision-engine
 - Goal: Decide, from graded outcomes, whether an in-play Suggested row priced on a book number that has not moved for minutes is a real bet; if not, build a per-line rule default-off (the #861 lead routed to decision-engine 12-02)
 - Files: scripts/inplay_suggested_age_grade.py (NEW, read-only), .syndicate/findings_2026-12-03_inplay_suggested_age.md (NEW)
@@ -1367,6 +1367,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: Grade sg=true live-phase records 2026-10-15..2026-12-02 from the fleet's opportunity_population recorder with grade_suggested_set's own grader, sliced by ba band and sport; report bets, games, ROI, market EV, CI per band.
 - Blocked by: none
 
+- **RESULT 2026-12-03 ~11:35 AM CST: HYPOTHESIS FALSIFIED, sign reversed; CLOSED, no build.** 58,415 graded in-play Suggested rows (10-15..12-02, fleet, `scripts/inplay_suggested_age_grade.py`): ROI by book age 0-30 s -2.48 [-8.88, +4.32], 31-120 s -4.13 [-6.53, -1.91], 121-300 s -2.20 [-3.88, -0.53], 301-600 s +3.65 [+1.01, +6.39], 601-900 s +7.16 [+2.04, +12.46]; all -1.44 [-2.56, -0.34] vs market EV +3.47. NBA carries it (330 games). The old-price rows are the winners, so no age rule. Findings `.syndicate/findings_2026-12-03_inplay_suggested_age.md`. Betting change no.
 ### ncaaf-end-of-half-heldout — OPEN — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
 - Area: football
 - Goal: Decide whether NCAAF gets #808's end-of-half switches: fit full3 plus an NCAAF level re-fit on 2024 (FIT), pre-registered BEFORE any 2026 week 9+ game is read, then read once on the unspent NCAAF 2026 FBS-vs-FBS weeks 9-14 held-out (HB-ML/TOT/SPR vs the CFBD close, as NFL's V3), and hand the user a ship / no-ship with the numbers (todo #808)
