@@ -1,4 +1,4 @@
-"""Ops dashboards hub: the three Claude-free dashboards in one page, behind the portfolio sign-in.
+"""Ops dashboards hub: the Claude-free dashboards in one page, behind the portfolio sign-in.
 
 User 2026-11-20: "I want all 3 of these available in one central dashboard hub" and dashboards that "dont use
 claude credits", then "yes, open the lane and send the asks" (lane ops-dashboards-hub).
@@ -9,6 +9,8 @@ onto the data root:
     reports/engine_watch/index.html     task SyndicateEngineWatch   (hourly, :15)
     reports/portfolio_watch/index.html  task SyndicatePortfolioWatch (:04 and :34)
     reports/rail_watch/index.html       task SyndicateRailWatch     (every 20 min, 10 AM to 2 AM CST)
+    reports/owner_watch/index.html      task SyndicateDashboardHub (every 5 min; tab added 2026-12-03 so the
+                                        app is the one place to look)
 
 Web only reads those files: no computation, no fleet calls, and no fallback build when one is missing. A missing
 file shows that tab's "not built yet" panel; the other tabs still work.
@@ -38,6 +40,7 @@ DASHBOARDS: dict[str, tuple[str, str, str]] = {
     "engine": ("Engine Watch", "engine_watch", "every hour at :15 by the SyndicateEngineWatch task"),
     "portfolio": ("Portfolio Watch", "portfolio_watch", "at :04 and :34 by the SyndicatePortfolioWatch task"),
     "rail": ("Rail Watch", "rail_watch", "every 20 minutes, 10 AM to 2 AM CST, by the SyndicateRailWatch task"),
+    "owners": ("Owner Watch", "owner_watch", "every 5 minutes by the SyndicateDashboardHub task"),
 }
 
 

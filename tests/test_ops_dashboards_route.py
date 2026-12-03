@@ -51,12 +51,12 @@ def test_hub_has_one_tab_and_one_frame_per_dashboard(open_http):
     for key, (label, _folder, _cadence) in route.DASHBOARDS.items():
         assert f'id="tab-{key}" href="#{key}">{label}</a>' in body
         assert f'data-src="/ops/dashboards/{key}"' in body
-    assert set(route.DASHBOARDS) == {"engine", "portfolio", "rail"}
+    assert set(route.DASHBOARDS) == {"engine", "portfolio", "rail", "owners"}
     assert "private, no-store" in resp.headers.get("Cache-Control", "")
 
 
 @pytest.mark.parametrize("key,folder", [("engine", "engine_watch"), ("portfolio", "portfolio_watch"),
-                                        ("rail", "rail_watch")])
+                                        ("rail", "rail_watch"), ("owners", "owner_watch")])
 def test_each_frame_serves_its_builder_file_byte_for_byte(open_http, key, folder):
     client, root = open_http
     body = f"<!doctype html><title>{folder}</title><p>built 10:15 AM · é</p>"
