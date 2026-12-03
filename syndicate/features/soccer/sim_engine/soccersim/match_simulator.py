@@ -103,6 +103,25 @@ def simulate_match(
     the resumed one are still simulated fresh, including their own sampled
     stoppage time.
     """
+    from syndicate.features.soccer.sim_engine.soccersim import contracts as _contracts
+    from syndicate.features.soccer.sim_engine.soccersim.possession_priors import MATCH_PRIORS_CACHE
+
+    # SYNDICATE_SOCCERSIM_FAST (absent = off): one priors cache for this match (`possession_priors`).
+    token = MATCH_PRIORS_CACHE.set({}) if _contracts._FAST_SERIALIZE else None
+    try:
+        return _simulate_match(simulation_input, rng=rng, profile=profile, initial_state=initial_state)
+    finally:
+        if token is not None:
+            MATCH_PRIORS_CACHE.reset(token)
+
+
+def _simulate_match(
+    simulation_input: SoccerSimSimulationInput,
+    *,
+    rng: Random | None = None,
+    profile: CalibrationProfile = SOCCER_CALIBRATION_PROFILE,
+    initial_state: PossessionState | None = None,
+) -> SoccerSimSimulationOutput:
     rng = rng or Random(simulation_input.seed)
     if initial_state is not None:
         state = initial_state

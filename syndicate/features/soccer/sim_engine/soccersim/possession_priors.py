@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextvars import ContextVar
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
@@ -280,7 +281,39 @@ def _market_prior_index(market_features: Mapping[str, Any]) -> float:
     return _clamp(score, 0.0, 1.0)
 
 
+#: One match's priors, per (owner, profile), while `match_simulator.simulate_match` holds it open (only with
+#: `SYNDICATE_SOCCERSIM_FAST` on; lane soccersim-fast-serialize). Every numeric prior depends only on the match's
+#: input, the owner and the profile, all fixed for one match; only `feature_summary["possession_state"]` follows the
+#: state, so a hit is the first result with that one entry restated. Measured 2026-12-03: 5,499 builds, 6.2 s of
+#: 20.0 s profiled over 40 matches, two distinct answers per match. None = no cache = the original path.
+MATCH_PRIORS_CACHE: ContextVar[dict | None] = ContextVar("soccersim_match_priors_cache", default=None)
+
+
 def build_possession_priors(
+    source: SoccerSimSimulationInput | Mapping[str, Any],
+    *,
+    possession_state: PossessionState | None = None,
+    profile: CalibrationProfile = SOCCER_CALIBRATION_PROFILE,
+) -> PossessionPriorProfile:
+    cache = MATCH_PRIORS_CACHE.get()
+    if cache is None or not isinstance(source, SoccerSimSimulationInput):
+        return _build_possession_priors(source, possession_state=possession_state, profile=profile)
+    owner = possession_state.possession_owner if possession_state is not None else "home"
+    key = (owner, id(profile), id(source))
+    hit = cache.get(key)
+    if hit is None or hit[0] is not profile or hit[1] is not source:
+        result = _build_possession_priors(source, possession_state=possession_state, profile=profile)
+        cache[key] = (profile, source, result)
+        return result
+    from syndicate.features.soccer.sim_engine.soccersim.contracts import replace
+
+    base = hit[2]
+    summary = dict(base.feature_summary)
+    summary["possession_state"] = possession_state.to_dict() if possession_state is not None else None
+    return replace(base, feature_summary=summary)
+
+
+def _build_possession_priors(
     source: SoccerSimSimulationInput | Mapping[str, Any],
     *,
     possession_state: PossessionState | None = None,
