@@ -806,6 +806,7 @@ death, never life — do not invert it.
 - Falsification test: A same-book, same-price pair that differs only by age, on every surface pair (it already fails: 5 same-price pairs differ between Layer 2 and the cheat sheet)
 - Verification: surface_consistency_check.py against the fleet: fair/EV disagreement 0 on same-price pairs, one pick set across board/Ask/cheat/sport pages, every 'our sim' sentence quotes the sim; findings file records each reading
 - Blocked by: none
+- NOTE 2026-12-03 from intelligence-owner: declared two sections of ask_the_syndicate.py / ask_the_syndicate_data.py (wncaab routing switch; typed-question recent-form switch), both default-off on PR 156; nothing else in either file touched.
 - 2010b06ca (#861 step 1b) LOADED 2026-11-24 08:30:37Z (2:30 AM CST) as a named display-only ride-along of the 11-24 window batch (deploys.md 2026-11-24 08:30:10Z); refresh-worker's board build now writes the new explainer text; this lane checks the served explainer after the load.
 
 ### cheat-sheet-optimization — OPEN — opened 2026-11-27 — session eda3ffd5-0d27-44c4-9c85-2b653a3fccfe
@@ -1478,11 +1479,12 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### intelligence-owner — OPEN — opened 2026-12-03 — session 08a63e35-288b-45aa-ac31-ed0d337ab55f
 - Area: intelligence
 - Goal: Own the intelligence area (.syndicate/owners.md; user Amyn 'yes own it' 2026-12-03 18:19Z on the oversight project thread): one intelligence queue of readings and fleet events in this block; at most 4 open intelligence child lanes; open leads tagged area:intelligence are worked from here
-- Files: syndicate/blueprints/intelligence.py (intelligence_status_api + the new _status_single_copy_enabled helper above it ONLY), scripts/verify_recent_shipped_work.py (_candidates ONLY), tests/test_intelligence_state.py (test_status_endpoint_single_copy_switch ONLY)
+- Files: syndicate/blueprints/intelligence.py (intelligence_status_api + the new _status_single_copy_enabled helper above it ONLY), scripts/verify_recent_shipped_work.py (_candidates ONLY), tests/test_intelligence_state.py (test_status_endpoint_single_copy_switch ONLY), syndicate/blueprints/ask_the_syndicate.py (the _SPORT_HINTS wncaab routing switch and _sport_hints helper ONLY), syndicate/blueprints/ask_the_syndicate_data.py (the typed-question recent-form switch: _boxscore_last_n paths argument, _basketball_last10_evidence, _nhl_last10_evidence and the three new helpers above them ONLY), tests/test_ask_the_syndicate.py (test_wncaab_routing_switch and test_typed_form_all_sources_switch ONLY)
 - Hypothesis: n/a (an owner lane, not diagnostic)
 - Falsification test: n/a
 - Verification: scripts/check_area_owners.py reports no intelligence finding; PR #156 status switch: absent body == off body (test); after a web load with the key on, one off-peak bounded read shows the body at or under about half of 201,652,054 B
 - Blocked by: none
+- STATUS 2026-12-03 (Ask audit, user 'understand if Ask is fully functional for all sports'): typed best-bets asks answer in NBA/NHL/NFL/NCAAF/soccer, correct empty boards in MLB/WNBA, NCAAB says why; card asks give 8 evidence layers. Two defects, both built default-off on PR 156: SYNDICATE_ASK_WNCAAB_ROUTING (women's college basketball named in a question routed to ncaab or to no sport) and SYNDICATE_ASK_TYPED_FORM_ALL_SOURCES (a typed player question read last season: NBA/WNBA boxscores_history.csv alone, frozen 09-30; NHL via web env NHL_DATA_DIR=./data/... = the checkout mirror ending 06-15). Load both on web (drained down/up), betting change no. Not fixed: ask_bar.js ROUTABLE_SPORTS lacks wncaab (surfaces).
 
 ### soccer-live-final-pass — OPEN — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
 - Area: soccer
