@@ -81,3 +81,43 @@ puck line needs this histogram GRADED first. This is that grade. Read-only, bett
   safe to compare against the market but not yet an edge. Pricing puck lines would also meet the 2-sigma bar at
   200 sims (~7 pp at p 0.5). Turning it on is a betting change (default off, window, LOAD YES); the reading
   supports a SHADOW (log the would-be edges) before any `on`. Re-grade on last-per-state as more games land.
+
+## Part 3: live NHL totals (2026-12-03 ~1:00 PM CST)
+
+The live total is shown as a mean only (`nhl/live_resim.py`: no total histogram is published). Graded as a side
+pick (model mean vs the row's line; hit vs the market's de-vigged price for that side), live rows, quote <= 120 s,
+fleet ledgers 11-17..12-02, 111 games. **No edge shown:** one row per game (first) -3.5 pp [-12.6, +6.3]; first
+sighting of each state +3.0 [-0.9, +7.0]; quote <= 30 s +2.6 [-1.4, +7.0]. Only the last sighting of each state
+reads +4.9 [+1.1, +8.8], which the other units do not back. Model mean - final total: -0.11 goals. Nothing to build.
+
+## Part 4: the puck-line SHADOW (lane `nhl-puckline-shadow-grade`, 2026-12-03 ~1:00 PM CST)
+
+`scripts/nhl_puckline_shadow_grade.py` (tests `tests/test_nhl_puckline_shadow_grade.py`, 7 pass). Read-only:
+it rebuilds, from what the ledger already stores, every puck-line bet the pricer WOULD have released if the
+display number were priced: the pricer's own bar (`PRICEABLE_SIGMA` x `prob_std_err` x 100, `min_edge_pp`
+floor, imported), quote <= 120 s, and the quote updated no earlier than the ledger's first sighting of the current
+score (a quote older than the goal is the market's lag; 512 such rows refused). Places nothing; no fleet change;
+betting change no.
+
+Run 11-17..12-02 (development data; the unit below was chosen AFTER looking, so this is not a test):
+
+| unit | bets | games | hit | fair | model | hit - fair pp [95% CI] | hit - model pp |
+|---|---|---|---|---|---|---|---|
+| first bet per line | 321 | 110 | 0.623 | 0.557 | 0.704 | +6.6 [+2.1, +11.3] | -8.1 [-12.6, -3.5] |
+| first bet per game | 110 | 110 | 0.564 | 0.522 | 0.624 | +4.1 [-4.4, +12.6] | -6.0 [-14.5, +2.2] |
+| all bets (do not read) | 416 | 110 | 0.639 | 0.547 | 0.696 | +9.2 [+6.2, +12.3] | -5.7 |
+
+- 95 of 321 lines were bet on BOTH sides. Pooling them makes the all-bets CI too narrow; a split by "flipped or
+  not" (one-sided +17.9, two-sided -1.1) is hindsight. The tool now reports first-bet-per-line first and says so.
+- The lane's stated hypothesis (no edge at the bar) HELD per game and was FALSIFIED per line. Read: suggestive,
+  not proven. The model is strongly over-confident (0.704 vs 0.623): any `on` would need a shrink toward the
+  market, and the ROI at the FAIR price (+13.2%) is not an ROI at a book's price.
+
+### PRE-REGISTERED 2026-12-03 ~1:00 PM CST, before any of these games is played
+
+- Window: NHL slates 2026-12-03 .. 2026-12-16 (Central dates), graded on or after 2026-12-17 with the script above
+  exactly as on main at this commit: `--start 2026-12-03 --end 2026-12-16`, default flags.
+- Unit: `first_bet_per_line`. PASS if its hit - fair 95% CI lower bound > 0 on >= 40 games; FAIL if the upper bound
+  < 0; else HOLD. Also report hit - model (calibration) beside it.
+- Only a PASS takes a puck-line `shadow` -> `on` proposal (with a shrink re-fit on 11-17..12-16) to the user, and
+  that is a betting change: default off, a betting-change window, the user's LOAD YES.
