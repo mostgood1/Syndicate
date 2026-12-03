@@ -869,3 +869,8 @@ the known one (§3.1 L2, §13): a best-price-vs-fair EV taken at submit is not k
 Fees take 2.4 of the 3.9-4.1 pp claimed. Next: the §13 forward read already covers this population (NBA is in it from
 12-03); add the per-order `fair_method` join from `fair_tier.py` to that read so tiers are split forward. Gates nothing.
 Betting change: no.
+
+§14 addendum (12:55 PM CST 12-03): basketball's prop read (f98ef32cc, `.syndicate/research/2026-12-03_nba_price_shopping_ev/props.py`):
+4,806 settled NBA prop orders show no sim edge beyond the fair. The sim has its own view only on rebounds and steals; the rest
+is market-anchored. Assists/neutral is ROI minus claim -8.4% [-16.3, +0.1] (890 orders). For the §13 looks, split NBA
+props by stat as well as by EV band, so assists is read on its own.
