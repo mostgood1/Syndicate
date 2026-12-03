@@ -184,8 +184,10 @@ def _price_american(value: Any) -> int | None:
     if value != value:  # NaN
         return None
     if 0.0 < value < 1.0:
-        odds = -100.0 * value / (1.0 - value) if value >= 0.5 else 100.0 * (1.0 - value) / value
-        return int(round(odds))
+        # The one registered conversion (scripts/probability_differential.py), so this cannot drift from it.
+        from syndicate.features.shared.venue_quote_adapters import probability_to_american
+
+        return probability_to_american(value)
     if abs(value) >= 100.0:
         return int(round(value))
     return None
