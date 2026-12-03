@@ -36,6 +36,7 @@ from __future__ import annotations
 import ast
 import logging
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -296,6 +297,7 @@ def _box_index(sport: str, sources: list[Path]) -> tuple[list[tuple], dict[str, 
     by_key: dict[str, list[int]] = {}
     by_game_teams: dict[str, set[str]] = {}
     stream = _box_index_stream_enabled()
+    built_started = time.perf_counter()
     for path in sources:
         try:
             for row in _iter_box_rows(path, stream):
@@ -314,6 +316,15 @@ def _box_index(sport: str, sources: list[Path]) -> tuple[list[tuple], dict[str, 
             logger.exception("prop_evidence basketball: unreadable %s", path)
     index = (rows, by_key, by_game_teams)
     cache[key] = index
+    # Once per index build (a cold read cache), both modes: the switch's reachability marker, and how many
+    # parsed source rows the read cache now holds (0 for these sources when streaming).
+    held = sum(len(value) for cache_key, value in cache.items()
+               if isinstance(cache_key, tuple) and cache_key and cache_key[0] == "csv" and isinstance(value, list))
+    print(
+        f"[prop_evidence] BOX_INDEX_BUILT sport={sport} stream={'on' if stream else 'off'} sources={len(sources)} "
+        f"rows={len(rows)} cache_csv_rows={held} seconds={time.perf_counter() - built_started:.2f}",
+        flush=True,
+    )
     return index
 
 

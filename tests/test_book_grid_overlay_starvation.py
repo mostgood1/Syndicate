@@ -483,7 +483,7 @@ def test_a_fast_call_logs_nothing(counted_text, capsys):
 
 
 @pytest.mark.parametrize("name", ["Jalen Brunson", "Jalen Brunson Jr.", "DJ Carton", "Stephen Curry", "Nobody Here"])
-def test_streaming_keeps_no_parsed_rows_and_the_index_is_identical(nba_root, monkeypatch, name):
+def test_streaming_keeps_no_parsed_rows_and_the_index_is_identical(nba_root, monkeypatch, capsys, name):
     with C.build_read_cache({}) as off_cache:
         sources = bb._box_sources("nba", "2026-11-12")
         off_index = bb._box_index("nba", sources)
@@ -498,6 +498,9 @@ def test_streaming_keeps_no_parsed_rows_and_the_index_is_identical(nba_root, mon
     assert any(key[0] == "box_index" for key in on_cache)
     assert on_index == off_index
     assert on_games == off_games == _walk("nba", name, "2026-11-12", monkeypatch)
+    out = capsys.readouterr().out
+    assert "BOX_INDEX_BUILT sport=nba stream=off sources=" in out
+    assert "BOX_INDEX_BUILT sport=nba stream=on sources=" in out and "cache_csv_rows=0 " in out
 
 
 @pytest.mark.parametrize("raw,expected", [(None, False), ("off", False), ("1", True), ("ON", True)])
