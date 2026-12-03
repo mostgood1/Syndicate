@@ -66,8 +66,7 @@ def run_one(job: dict[str, Any]) -> dict[str, Any]:
         return {"rate": rate, "refused": inputs.reason}
     cfg = inputs["cfg"]
     if rate > 0:
-        cfg = replace(cfg, bonus_free_throws=True, bonus_nonshoot_foul_per_poss=rate, bonus_second_half_mult=h2m,
-                      bonus_trip_additive_clock_s=float(job.get("additive_clock_s", 0.0)))
+        cfg = replace(cfg, bonus_free_throws=True, bonus_nonshoot_foul_per_poss=rate, bonus_second_half_mult=h2m)
     if endgame:
         cfg = replace(cfg, **ENDGAME)
     kw = {k: inputs[k] for k in ("home_players", "away_players", "target_home_points", "target_away_points")}
@@ -93,8 +92,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sims", type=int, default=20)
     ap.add_argument("--rates", default="0,0.04,0.08,0.12,0.16")
     ap.add_argument("--h2-mults", default="1.0")
-    ap.add_argument("--additive-clock-s", type=float, default=0.0,
-                    help="EventSimConfig.bonus_trip_additive_clock_s (0 = the legacy trip; lane ncaab-bonus-mechanism)")
     ap.add_argument("--endgame", default="0", help="comma list of 0/1: run each combination without/with ENDGAME")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=20261012)
@@ -109,8 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     mults = [float(x) for x in args.h2_mults.split(",")]
     endgames = [x.strip() == "1" for x in args.endgame.split(",")]
     combos = [(r, m, e) for r in rates for m in mults for e in endgames]
-    jobs = [{"task": t, "rate": r, "h2_mult": m, "endgame": e, "sims": args.sims, "additive_clock_s": args.additive_clock_s}
-            for r, m, e in combos for t in regular]
+    jobs = [{"task": t, "rate": r, "h2_mult": m, "endgame": e, "sims": args.sims} for r, m, e in combos for t in regular]
     from multiprocessing import Pool
 
     with Pool(processes=max(1, args.workers)) as pool:

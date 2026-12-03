@@ -590,8 +590,6 @@ class TeamContextLocal:
     back_to_back: bool = False
     rest_days: int | None = None
     games_last_3d: int | None = None
-    form_7: float | None = None
-    form_30: float | None = None
     # True when off_rating is DERIVED from the game model's predicted points
     # (`_rating_from_mu` in the job builder), which already price the opponent.
     off_rating_from_points: bool = False
@@ -896,10 +894,6 @@ def _adjustments_local(ctx: TeamContextLocal) -> float:
         adj -= 0.5 * max(0, int(ctx.injuries_out or 0))
         if ctx.back_to_back:
             adj -= 0.8
-        if ctx.form_7 is not None:
-            adj += 0.5 * (_safe_float_local(ctx.form_7, 0.0) or 0.0)
-        if ctx.form_30 is not None:
-            adj += 0.25 * (_safe_float_local(ctx.form_30, 0.0) or 0.0)
     except Exception:
         pass
     return adj
@@ -1276,12 +1270,6 @@ def _simulate_quarters_local(*, processed_root: Path, inp: GameInputsLocal, leag
             stress = 0.0
             stress += (0.1 if bool(home.back_to_back) else 0.0) + (0.1 * max(0, int(home.injuries_out or 0)))
             stress += (0.1 if bool(away.back_to_back) else 0.0) + (0.1 * max(0, int(away.injuries_out or 0)))
-            for form_value in [home.form_7, home.form_30, away.form_7, away.form_30]:
-                try:
-                    fv = abs(_safe_float_local(form_value, 0.0) or 0.0)
-                    stress += 0.05 * min(3.0, fv)
-                except Exception:
-                    pass
             scale = 1.0 + min(0.35, stress)
             h_sig_q = float(h_sig_q) * scale
             a_sig_q = float(a_sig_q) * scale
@@ -1444,8 +1432,6 @@ def _simulate_quarters_from_vendor_inputs_local(*, processed_root: Path, league_
             back_to_back=bool(getattr(src, "back_to_back", False) or False),
             rest_days=getattr(src, "rest_days", None),
             games_last_3d=getattr(src, "games_last_3d", None),
-            form_7=getattr(src, "form_7", None),
-            form_30=getattr(src, "form_30", None),
         )
 
     local_inp = GameInputsLocal(
