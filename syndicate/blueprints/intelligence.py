@@ -722,6 +722,35 @@ def _client_already_holds(payload_hash: str, envelope_fields: Mapping[str, objec
     return known_state == str(envelope_fields.get("state_last_updated") or "").strip()
 
 
+def _drop_by_sport_if_requested(response_payload: Any) -> Any:
+    """Drop the top-level `by_sport` when the caller opts in with `drop_by_sport: true` (lane
+    surface-consistency-oversight, 2026-12-03), and SAY SO (`_dropped_lists`).
+
+    The board page never reads `by_sport`: its only mention is the alias rebuild in
+    `rehydrateAliases`, which regroups `ranked_all` when the server aliased it. In the query it
+    is usually NOT aliased: `drop_row_diagnostics` strips `trace` / `score_breakdown` from the
+    row lists but not from `by_sport`, so the exact-partition proof fails and the whole map is
+    sent. Measured on the fleet 2026-12-03 ~17:10Z: `by_sport` 31.9 MB raw / 3.19 MB gzip of a
+    9.99 MB gzip response, re-sent on every 60 s poll. Opt-in, so every other sender
+    (`build_cheat_sheets.py`, the rail probe, the parity verifier) is unchanged.
+    """
+    if not isinstance(response_payload, dict) or "by_sport" not in response_payload:
+        return response_payload
+    try:
+        body = request.get_json(silent=True) if request else None
+    except Exception:
+        return response_payload
+    if not isinstance(body, dict) or not _query_bool(body.get("drop_by_sport")):
+        return response_payload
+    slim = dict(response_payload)
+    slim.pop("by_sport", None)
+    aliases = slim.get("_response_aliases")
+    if isinstance(aliases, dict) and "by_sport" in aliases:
+        slim["_response_aliases"] = {k: v for k, v in aliases.items() if k != "by_sport"}
+    slim["_dropped_lists"] = sorted(set(list(slim.get("_dropped_lists") or []) + ["by_sport"]))
+    return slim
+
+
 def _versioned_query_json_response(
     response_payload: dict[str, object],
     envelope_fields: Mapping[str, object],
@@ -753,6 +782,7 @@ def _versioned_query_json_response(
     output), or when the switch is off.
     """
     provider = current_app.json
+    response_payload = _drop_by_sport_if_requested(response_payload)
     single_pass = (
         _serialize_once_enabled()
         and isinstance(provider, DefaultJSONProvider)

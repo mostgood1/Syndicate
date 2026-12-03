@@ -6371,6 +6371,11 @@
       // anything reads them. Measured on the fleet's 11-16 response: 80.3 -> 33.1 MB
       // raw, 14.4 -> 5.7 MB gzipped. A server without the flag ignores it.
       row_refs: true,
+      // Lane surface-consistency-oversight (2026-12-03): this page never reads `by_sport` (its
+      // only mention is the alias rebuild in rehydrateAliases), and in this response it is
+      // usually sent whole -- 3.19 MB gzip of a 9.99 MB poll on the fleet, 12-03. The server
+      // drops it on request and lists it in `_dropped_lists`.
+      drop_by_sport: true,
     };
     // Only forward state.date to the server when it's a deliberate override
     // (URL deep link or the free-text date input) -- day-tab clicks set

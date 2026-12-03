@@ -76,3 +76,45 @@ def test_the_page_sends_the_fields_only_for_a_board_it_got_from_the_api():
     assert load.index("json.unchanged === true") < load.index("rehydrateAliases(json.response)")
     assert "lastApiResponseHash = responseHash;" in load
     assert intel._client_already_holds("", {}) is False  # outside a request: never a stub
+
+
+# --------------------------------------------------------------------------
+# `drop_by_sport` (2026-12-03): the page never reads `by_sport`, and the query sends it whole.
+# --------------------------------------------------------------------------
+
+
+def test_drop_by_sport_is_opt_in_and_declared(app, monkeypatch):  # noqa: F811
+    raw, full = _full(app, monkeypatch)
+    has = "by_sport" in full["response"] or "by_sport" in (full["response"].get("_response_aliases") or {})
+    out, _ = _post(app, dict(PAGE_BODY, drop_by_sport=True))
+    slim = json.loads(out)["response"]
+    assert "by_sport" not in slim
+    assert "by_sport" not in (slim.get("_response_aliases") or {})
+    if has:
+        assert slim["_dropped_lists"] == ["by_sport"]
+    assert slim["ranked_all"] == full["response"]["ranked_all"]
+    # off: a request without the flag is the full response, byte for byte.
+    again, _ = _post(app, PAGE_BODY)
+    assert again == raw
+
+
+def test_drop_by_sport_unit():
+    from flask import Flask
+    tiny = Flask("t")
+    payload = {"ranked_all": [1], "by_sport": {"nba": [1]}, "_response_aliases": {"by_sport": "x", "a": "b"}}
+    with tiny.test_request_context(json={"drop_by_sport": True}):
+        out = intel._drop_by_sport_if_requested(payload)
+    assert "by_sport" not in out and out["_response_aliases"] == {"a": "b"} and out["_dropped_lists"] == ["by_sport"]
+    assert "by_sport" in payload, "the caller's dict is not mutated"
+    with tiny.test_request_context(json={}):
+        assert intel._drop_by_sport_if_requested(payload) is payload
+    assert intel._drop_by_sport_if_requested(payload) is payload  # outside a request
+
+
+def test_the_page_asks_for_it_and_reads_by_sport_nowhere_else():
+    html = (ROOT / "syndicate" / "templates" / "intelligence.html").read_text(encoding="utf-8")
+    fn = html[html.index("function intelligenceQueryPayload"):html.index("async function loadIntelligence")]
+    assert "drop_by_sport: true" in fn
+    code = [ln for ln in html.splitlines() if "by_sport" in ln and not ln.strip().startswith("//")]
+    assert code == [ln for ln in code if "__group_ranked_all_by_sport__" in ln or "drop_by_sport: true" in ln]
+    assert any("__group_ranked_all_by_sport__" in ln for ln in code)
