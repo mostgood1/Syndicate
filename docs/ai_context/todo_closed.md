@@ -16,6 +16,76 @@ work takes the next free number (see the counter at the top of `todo.md`).
 
 ---
 
+### `#671` — **CLOSED 2026-12-03 (GOAL MET):** **NFL per-game player stats never reach web, so every NFL prop answer has an empty recent-form layer** — FOUND 2026-09-17, lane `prop-evidence-parity`, NOT STARTED, no owner
+- **CLOSED 2026-12-03 12:0x PM CST (GOAL MET) by owner lane `football-owner` (session 537a24f9; owner triage group C, one check).** Done-when reading: `scripts/prop_evidence_checklist.py --base-url http://127.0.0.1:10000 --sports nfl` -> `[production] nfl: PASS pregame_props=1233 answered=8/8 ... recent_form=100%`. The checker's overall FAIL was its own title map (two Ask table titles with no layer), not NFL data; the offline `recent_form=artifact_missing` is the local checkout. Read-only; betting change no.
+
+- **Measured.** `nfl_source/fantasy/nfl_fantasy_usage_*.json` IS allowlisted in `HOT_ARTIFACT_PATTERNS`, and the production export listing returns **0 files**; `nfl_source/tracking/nflverse/` on web holds only `injuries_2026.csv`, `roster_2026.csv`, `schedules_games.csv` — no pbp, no player_stats. So over the 40 real NFL board prop rows sampled 2026-09-17, `recent_form` is `artifact_missing` on 40/40, while the other six layers fill.
+- **Why it matters.** Recent form plus the hit rate against the row's own line is the layer a human checks first. NFL is the only sport with a live slate that cannot show it.
+- **The fix is one worker run, not new code.** `scripts/build_nfl_fantasy_usage.py --seasons 2025,2026` produces the file (`fantasy_usage.py:680-706` writes per-game targets, receptions, rec/air yards, carries, rush/pass yards, red-zone and goal-line use). Verified locally: with that file readable, NFL `recent_form` goes 40/40 filled. It needs play-by-play on the worker's disk and it has no publish call today — both are the work.
+- **Done when** a production NFL prop Ask shows a last-N table with a hit rate, and `scripts/prop_evidence_checklist.py --base-url ... --sports nfl` reports `recent_form` filled > 0.
+
+- **ROOT CAUSE, found in the code 2026-09-17 ~22:0xZ (lane `nfl-usage-publish`), and it is NOT what this item assumed.** I filed this as "nothing publishes it". `usage_artifact_path()` called `default_nfl_source_root()`, a READ selector that picks a root by probing for `upcoming_recs_*.csv` — a file the repo mirror ships and the mounted disk does not. On refresh-worker it therefore resolved to `/opt/render/project/src/data/nfl_source`, the EPHEMERAL CHECKOUT. So the artifact was erased by every deploy, rebuilt on every run (the "only when absent" check read the same doomed path), and **could never be published at all**, because `publish_hot_artifact` addresses files relative to `SYNDICATE_DATA_ROOT`. `#389` fixed this for the SmartSim2 writers and `#441` for the pbp READ path; this family was left behind.
+- **FIX LANDED `e2104fcd`, NOT YET RUN IN PRODUCTION.** Write path moved to `nfl_artifact_output_root()`; `existing_usage_artifact_path()` resolves reads per file across the real candidate roots; the builder publishes what it BUILDS and what it KEEPS (the steady state is "already built", so a build-only publisher would have changed nothing); `_prepare_inputs` now builds the CURRENT season too, rebuilding when the pbp file is newer than the artifact. 8 tests, including the `#389` trap reproduced.
+- **Owed reading:** the fantasy autorun is DAILY and last ran 2026-09-17T21:31:49Z, so the first run carrying this fix is ~21:30Z on 09-18. Then: `nfl_fantasy_usage_2026.json` present in the export listing, and `scripts/prop_evidence_checklist.py --base-url <web> --sports nfl` showing `recent_form` filled > 0 (it is 0 of 5 today).
+
+
+### `#646` — **CLOSED 2026-12-03 (GOAL MET):** **NFL SERVED THE GENERIC BOARD PARTIALS WHILE NCAAF SERVED THE FOOTBALL ONES — one string, three surfaces** — lane `nfl-ncaaf-ui-parity`, 2026-09-07 — **FIXED AND LANDED; DEPLOY + SERVED-PAYLOAD READING OWED**
+- **CLOSED 2026-12-03 12:0x PM CST (GOAL MET) by owner lane `football-owner` (session 537a24f9; the owner's 11-29 triage group C, user "Yes, close them" for A/B with C owed one check each; user 12-03 "when idle, pick the next optimization or useful new item and start on it").** Served-payload reading on the fleet (`http://127.0.0.1:10000`, 2026-12-03 ~17:55Z): `/nfl/api/cards` week 13 card_variant `nfl_main` 14/14 with `shared_predictions.probabilities.home_cover`/`total_over` on 14/14; week 12 `nfl_main` 16/16 with status `Final` 15 + `Final/OT` 1 (the ESPN status stamp, not "Week N"); `/nfl/cards` page carries 58 `<img>` tags. Read-only; betting change no.
+
+`shared/_game_card.html` and `shared/_scoreboard_strip.html` branch on
+`card_variant` and NOTHING else. NFL emitted `shared_default` from all three of
+its card builders, so both dispatchers fell through to their GENERIC branch —
+on a payload that already carried crests, a real book spread (`-3.5`), a real
+total (`44.5`) and a full projection.
+
+Measured on production (web `81213a32`) 2026-09-07, the two served pages side
+by side in a browser:
+
+    surface                        NCAAF                    NFL
+    card_variant                   ncaaf_main x51           shared_default x16
+    compact card height            181px, UNIFORM x51       643-1085px, SIXTEEN
+                                                            distinct heights on
+                                                            16 cards
+    crest <img> in the strip       102                      0
+    shared_predictions home_cover  51/51                    0/16
+    shared_predictions total_over  51/51                    0/16
+    kickoff / venue on the card    51/51                    no such key
+    ESPN status when started       "Final" / "14:40 - 3rd"  never written
+    live-lens row eyebrow          "Q2 · 7:31" / "Final"    "Week 1" x16
+
+A uniform height is direct evidence nothing wraps; sixteen distinct heights on
+sixteen cards is direct evidence each card was sized by a different-length
+paragraph of prose.
+
+**NFL's live/final read 0 because 2026 week 1 had not kicked off**, so the
+missing ESPN-status stamp was LATENT rather than visible — a live NFL card
+would have rendered its eyebrow as "Week 1" while the clock ran.
+
+**Why every test stayed green:** no test asked which PARTIAL a variant reaches.
+`card_variant` is a plain string and the branch that reads it lives in a
+template. `tests/test_nfl_ncaaf_ui_parity.py` now pins the whole CHAIN —
+producer emits the variant → dispatcher routes it → partial reads the key the
+producer sets — because a test on any ONE of those three passes while the chain
+is broken.
+
+Landed: `shared/football_cards.py` (NCAAF **delegates** to it, so two sports
+cannot become two copies); `nfl_main` from all three builders; both dispatchers
+routing the two football variants to one branch; sport-generic partials; an
+`nfl_card` block with kickoff+venue from `schedule_2026.csv`, cover/over
+probabilities and model-against-market tiles; a Team Context panel from
+`nfl/game_context.py` (real, production-available, never read by a board
+before); `status` stamped on started games; live-lens phase counts; and
+`show_matchup_context` on `/nfl/game/<id>`, without which that panel was
+shipped to the browser and unreachable.
+
+**OWED, and it needs a deploy of web + refresh-worker** (no `render.yaml`, so
+no `blueprint_sync`): on the served `/nfl/api/cards`, `card_variant ==
+"nfl_main"` on every game and `shared_predictions.probabilities.home_cover`
+non-null **as n/N, never as a boolean**. The after-numbers recorded in
+`state_football.md [nfl-ncaaf-ui-parity]` are substrate `checkout` — evidence
+about the CODE, and they say nothing about what production serves.
+
+
 ### `#743` — **CLOSED 2026-12-03 (GOAL MET): SGP `p_joint` CALIBRATION (from E4 `#740` c-ledger): NOT SHOWN miscalibrated — pooled +1.7 pts [-3.1, +6.4] on 971 clean tickets / 139 games. The lead's 3-6 pt over-prediction was mostly the GRADER: a ticket with an unresolved leg can be LOST but never WON (+2.4 pts [+1.3, +3.5] pooled, +4.3 [+2.6, +6.3] NHL), and 34% of NHL sheet-row SGP legs never grade (no `player_id`). Fix the calibration read + leg grading; keep `p_joint` as built** — 2026-10-27, lane `sgp-pjoint-calibration`, session 138eb1d7 (side session of local_668211d5); `.syndicate/findings_2026-10-27_sgp_pjoint_calibration.md`
 - **CLOSED 2026-12-03 10:05 AM CST (GOAL MET) by owner lane `syndicate-decision-engine` (session e32fef1a).** Every part is shipped or read:
   - (a) calibrate on fully resolved tickets, and (b) id-less correlation legs graded by name and own team (`84967f75`): on the fleet since 2026-10-27 16:16:15Z, measured on the 10-28 nightly line;

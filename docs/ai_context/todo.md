@@ -4102,17 +4102,6 @@ Recompute with `_centred_per_game` and check the reconstruction reproduces
 - **Owed, in order:** (1) `SYNDICATE_SCORE_FEE_NET=1` on refresh-worker + deploy (and on the in-play overlay's service); (2) the shadow on the served board, read on production; (3) `opportunity_population_ledger.py` (held by OPEN lane `model-scorecard-cron`) records `score_v2` + bookmaker so the nightly scorecard grades both; (4) `portfolio_commit`: the 5.26 ceiling + fee on VENUE-repriced EV; (5) promote the Kelly rank per sport only where 14+ days hold it.
 - **Done when** the fee-net score is live and verified on a served row, and `score_v2` is graded nightly beside `score` with a written promotion rule.
 
-### `#671` — **NFL per-game player stats never reach web, so every NFL prop answer has an empty recent-form layer** — FOUND 2026-09-17, lane `prop-evidence-parity`, NOT STARTED, no owner
-
-- **Measured.** `nfl_source/fantasy/nfl_fantasy_usage_*.json` IS allowlisted in `HOT_ARTIFACT_PATTERNS`, and the production export listing returns **0 files**; `nfl_source/tracking/nflverse/` on web holds only `injuries_2026.csv`, `roster_2026.csv`, `schedules_games.csv` — no pbp, no player_stats. So over the 40 real NFL board prop rows sampled 2026-09-17, `recent_form` is `artifact_missing` on 40/40, while the other six layers fill.
-- **Why it matters.** Recent form plus the hit rate against the row's own line is the layer a human checks first. NFL is the only sport with a live slate that cannot show it.
-- **The fix is one worker run, not new code.** `scripts/build_nfl_fantasy_usage.py --seasons 2025,2026` produces the file (`fantasy_usage.py:680-706` writes per-game targets, receptions, rec/air yards, carries, rush/pass yards, red-zone and goal-line use). Verified locally: with that file readable, NFL `recent_form` goes 40/40 filled. It needs play-by-play on the worker's disk and it has no publish call today — both are the work.
-- **Done when** a production NFL prop Ask shows a last-N table with a hit rate, and `scripts/prop_evidence_checklist.py --base-url ... --sports nfl` reports `recent_form` filled > 0.
-
-- **ROOT CAUSE, found in the code 2026-09-17 ~22:0xZ (lane `nfl-usage-publish`), and it is NOT what this item assumed.** I filed this as "nothing publishes it". `usage_artifact_path()` called `default_nfl_source_root()`, a READ selector that picks a root by probing for `upcoming_recs_*.csv` — a file the repo mirror ships and the mounted disk does not. On refresh-worker it therefore resolved to `/opt/render/project/src/data/nfl_source`, the EPHEMERAL CHECKOUT. So the artifact was erased by every deploy, rebuilt on every run (the "only when absent" check read the same doomed path), and **could never be published at all**, because `publish_hot_artifact` addresses files relative to `SYNDICATE_DATA_ROOT`. `#389` fixed this for the SmartSim2 writers and `#441` for the pbp READ path; this family was left behind.
-- **FIX LANDED `e2104fcd`, NOT YET RUN IN PRODUCTION.** Write path moved to `nfl_artifact_output_root()`; `existing_usage_artifact_path()` resolves reads per file across the real candidate roots; the builder publishes what it BUILDS and what it KEEPS (the steady state is "already built", so a build-only publisher would have changed nothing); `_prepare_inputs` now builds the CURRENT season too, rebuilding when the pbp file is newer than the artifact. 8 tests, including the `#389` trap reproduced.
-- **Owed reading:** the fantasy autorun is DAILY and last ran 2026-09-17T21:31:49Z, so the first run carrying this fix is ~21:30Z on 09-18. Then: `nfl_fantasy_usage_2026.json` present in the export listing, and `scripts/prop_evidence_checklist.py --base-url <web> --sports nfl` showing `recent_form` filled > 0 (it is 0 of 5 today).
-
 ### `#673` — **Soccer: the board prices `player_assists` off an UNCONDITIONAL ladder while shots/SOT ladders are conditional on playing** — FOUND 2026-09-17, lane `prop-evidence-parity`, NOT STARTED, no owner
 
 - **Measured over 212 ladder-bearing rows** (Serie A 2026-09-19 production file, plus 43 Eredivisie rows as a check): shots ladders match `1 − e^(−expected_shots_if_playing)` on 207/212 and SOT on 210/212, while assists match the UNCONDITIONAL mean on 212/212 (0 conditional) and `anytime_scorer_probability` equals `1 − e^(−expected_goals)` on 230/230.
@@ -4829,61 +4818,6 @@ the only record of a run. And the basketball/football checklists publish ONE
 report body to both roots with only a `published_for_*` marker differing, so
 `nba_source`'s alarm text reads `wnba … 15 teams` and `ncaaf_source`'s reads
 `nfl … 16 games` — confusing when read per-sport, though the counts are real.
-
-### `#646` — **NFL SERVED THE GENERIC BOARD PARTIALS WHILE NCAAF SERVED THE FOOTBALL ONES — one string, three surfaces** — lane `nfl-ncaaf-ui-parity`, 2026-09-07 — **FIXED AND LANDED; DEPLOY + SERVED-PAYLOAD READING OWED**
-
-`shared/_game_card.html` and `shared/_scoreboard_strip.html` branch on
-`card_variant` and NOTHING else. NFL emitted `shared_default` from all three of
-its card builders, so both dispatchers fell through to their GENERIC branch —
-on a payload that already carried crests, a real book spread (`-3.5`), a real
-total (`44.5`) and a full projection.
-
-Measured on production (web `81213a32`) 2026-09-07, the two served pages side
-by side in a browser:
-
-    surface                        NCAAF                    NFL
-    card_variant                   ncaaf_main x51           shared_default x16
-    compact card height            181px, UNIFORM x51       643-1085px, SIXTEEN
-                                                            distinct heights on
-                                                            16 cards
-    crest <img> in the strip       102                      0
-    shared_predictions home_cover  51/51                    0/16
-    shared_predictions total_over  51/51                    0/16
-    kickoff / venue on the card    51/51                    no such key
-    ESPN status when started       "Final" / "14:40 - 3rd"  never written
-    live-lens row eyebrow          "Q2 · 7:31" / "Final"    "Week 1" x16
-
-A uniform height is direct evidence nothing wraps; sixteen distinct heights on
-sixteen cards is direct evidence each card was sized by a different-length
-paragraph of prose.
-
-**NFL's live/final read 0 because 2026 week 1 had not kicked off**, so the
-missing ESPN-status stamp was LATENT rather than visible — a live NFL card
-would have rendered its eyebrow as "Week 1" while the clock ran.
-
-**Why every test stayed green:** no test asked which PARTIAL a variant reaches.
-`card_variant` is a plain string and the branch that reads it lives in a
-template. `tests/test_nfl_ncaaf_ui_parity.py` now pins the whole CHAIN —
-producer emits the variant → dispatcher routes it → partial reads the key the
-producer sets — because a test on any ONE of those three passes while the chain
-is broken.
-
-Landed: `shared/football_cards.py` (NCAAF **delegates** to it, so two sports
-cannot become two copies); `nfl_main` from all three builders; both dispatchers
-routing the two football variants to one branch; sport-generic partials; an
-`nfl_card` block with kickoff+venue from `schedule_2026.csv`, cover/over
-probabilities and model-against-market tiles; a Team Context panel from
-`nfl/game_context.py` (real, production-available, never read by a board
-before); `status` stamped on started games; live-lens phase counts; and
-`show_matchup_context` on `/nfl/game/<id>`, without which that panel was
-shipped to the browser and unreachable.
-
-**OWED, and it needs a deploy of web + refresh-worker** (no `render.yaml`, so
-no `blueprint_sync`): on the served `/nfl/api/cards`, `card_variant ==
-"nfl_main"` on every game and `shared_predictions.probabilities.home_cover`
-non-null **as n/N, never as a boolean**. The after-numbers recorded in
-`state_football.md [nfl-ncaaf-ui-parity]` are substrate `checkout` — evidence
-about the CODE, and they say nothing about what production serves.
 
 ### `#645` — **FOUR MEASUREMENTS OWED ON WORK THAT ALREADY SHIPPED. Each one is a number nobody can currently obtain, not a feature** — lane `prop-join-yield`, 2026-09-03 — **CODE LANDED AND LIVE; READINGS OUTSTANDING**
 
