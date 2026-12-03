@@ -100,3 +100,40 @@ B1 or A it passes all three gates, which is post hoc against the rule above. Tha
 - H2, the live 11-28 reads graded against tonight's play-by-play. It is owed after the finals.
 - An "anything better in the feed" candidate: B1, plus ESPN's play-by-play count once the counter floors. It is
   not built or tested.
+
+## H2 pre-registration (2026-12-03 10:05 AM CST, session 617b553b, lane `ncaaf-margin-aware-endgame`; user "proceed")
+
+Written before any 11-28 play-by-play was fetched and before any 11-28 read was graded. It gates nothing on the fleet:
+#859 is out of 12-08, and a later design is the user's call. Kit `C:/tmp/t859h2` (copies; `C:/tmp/ncaaf859to` and
+`C:/tmp/t859sh` are not edited). Read-only toward the fleet; ESPN's public summary endpoint only; Idle priority.
+
+**Data.** `C:/tmp/ncaaf859to/sb3_reads_1128.jsonl`: ESPN's college scoreboard every 30 s, 11-28 11:03 AM to 7:04 PM
+CST, 47 games, 16,163 reads (6,708 in Q3-Q4). Truth: each game's ESPN play-by-play (`summary?event=<id>`), fetched
+now, with the 11-27 grader's corrections (the first Q2/Q4 timeout play at 1:45-2:00 is the official two-minute
+timeout and is skipped; duplicate plays dropped; a game with more than 3 in a half is unusable and left out). Truth
+for a Q3-Q4 read = 3 minus that team's second-half timeouts up to the read. Reads within 180 s of that team's timeout
+play are `boundary` and not graded. Games still live at the 7:04 PM cut are graded on the reads taken.
+
+**Candidates** (v = ESPN's value now; h = its value at the end of the first half):
+- RAW `v` (fed today); A `None`, so the engine's 3; B1 and Bx exactly as `C:/tmp/ncaaf859to/cand_eval.py` (h from the
+  last first-half read, voided when the play-by-play shows a later first-half timeout; Bx falls back to A).
+- **BxR** (realistic: no play-by-play at all): h = the last read in Q1-Q2, else the first Q3 read; then B1's rule.
+- **BL** (new): BxR while v > 0. Once v = 0, count the team's distinct second-half `lastPlay` texts "Timeout <team>,
+  clock M:SS" seen in the reads so far (same two-minute skip in Q4), and read 3 - max(h, that count), floored at 0.
+
+**Instrument.** P0: the kit's copy, with the new candidates added, reproduces `C:/tmp/ncaaf859to/cand_1127.out`'s
+RAW / A / B0 / B1 / B0o / B1o / Bx rows exactly on the 11-27 reads. If not, nothing below is read.
+
+**Predictions** (11-28, non-boundary graded team-reads):
+- P1 the defect repeats: RAW's Q4 bias <= -0.8, and RAW reads 0 for a team with timeouts at least once.
+- P2 Bx beats RAW and A on Q4 mean absolute error.
+- P3 the floor still costs Bx late: Bx's Q4 <= 2:00 MAE > 0.8 (11-27: 1.22, RAW 1.00).
+- P4 BL fixes the floor: at Q4 <= 2:00, BL's MAE <= 0.5, |bias| <= 0.3, and BL beats Bx there by >= 0.3.
+- P5 the lastPlay stream sees the timeouts: >= 90% of second-half charged timeouts in the play-by-play show as a
+  `lastPlay` in some 30-s read (also reported for every 4th read, about the fleet's 120 s, as a reading only).
+
+**Rule.** A candidate is fit to feed a later #859 design if, on 11-28, at Q4 and at Q4 <= 2:00 its MAE is below
+RAW's and A's, |bias| <= 0.3, and it reads 0 for a team with timeouts in <= 1% of its graded reads. If BL is fit, the
+design input is BL (it needs per-game state kept across ticks). If no candidate is fit, a sound input needs ESPN's live
+play-by-play, which is not tested here. Either way, the end game itself must then be re-scored on that input (H1's
+C1-C3) before any load is asked.
