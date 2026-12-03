@@ -1483,7 +1483,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - STATUS 2026-12-03: built `0a39f0991` default-off (19 tests incl. the real poll_league with ESPN stubbed). Oct 1..Dec 3 on the fleet: exactly ONE box stuck in play (mls 11-28, 401933721), so the cost is one scoreboard read per tick on such a day and file reads otherwise. Load = `SYNDICATE_SOCCER_LIVE_FINAL_PASS=on` on live-odds-worker (owner of the live lens loop), drained down/up; betting change no. Not covered: the keyvalue `finals` list stays today-only, so a paper soccer order on such a match still waits for settlement by another path.
 
-### soccer-pace-input-screen — OPEN — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+### soccer-pace-input-screen — CLOSED — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
 - Area: soccer
 - Goal: Screen whether a per-team tempo input (the sim's unfed pace_seconds_per_event, constant 12.0 today) carries over-2.5 information the model's goal ratings lack, before any engine change. Offline, football-data history on the fleet; no runtime code; betting change no
 - Files: .syndicate/findings_2026-12-03_soccer_pace_screen.md (NEW)
@@ -1491,6 +1491,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: FALSIFIED if the held-out log-loss gain of baseline+tempo over baseline has a 95% match-bootstrap CI that includes 0 or favours the baseline; reported alongside the same test against the market's over-2.5 price (does the market already price it)
 - Verification: 
 - Blocked by: none
+- STATUS 2026-12-03: H-PACE FALSIFIED. Held out on 2025 (n 2,783), goals baseline + tempo minus baseline is +0.00006 [-0.00105, +0.00117] log loss; with shots in the baseline it is -0.00001 [-0.00006, +0.00004]; tempo has 0 weight beside the market. The pace input stays unfed, and the gate alarm stays. Findings `.syndicate/findings_2026-12-03_soccer_pace_screen.md`. GOAL: MET (screen answered)
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
