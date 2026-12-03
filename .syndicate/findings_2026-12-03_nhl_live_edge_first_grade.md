@@ -47,8 +47,13 @@ opposite flags was 26 min (p10 3.6 min), and 16 pairs had the same score and per
    early 48%, NBA spreads early 24%, NCAAB spreads early 33%. The NCAAB totals closing headline (+10.8 pp) is NOT
    affected: 4% of its lines are two-sided. Suggested fix: report a first-flag-per-line view (or bootstrap per
    line with the pair's net), and print the two-sided share per cell.
-2. **For NHL (nhl-owner):** an NHL flag threshold below ~2 x the sim SE (7 pp at 200 sims) grades noise. Two
-   options: raise the NHL live tick's sim count, or have the rail rule require |edge| > k x SE for the sims run.
-   Either changes what the NHL rail flags; if NHL live bets follow the rail, it is a betting change (default off,
-   window, LOAD YES).
+2. **For NHL (nhl-owner):** an NHL flag threshold below ~2 x the sim SE (7 pp at 200 sims) grades noise.
+   **CORRECTION 2026-12-03 ~12:05 PM CST:** the money path already refuses those. `live_gameline_join` releases
+   an edge only at `|edge| >= PRICEABLE_SIGMA (2.0) x sqrt(p(1-p)/simsRun)` (`live_gameline_join.py:81`, `:1748`),
+   so no 3-pp NHL edge is bet off a 200-sim number; the 3 pp cut is the grading tool's (and the rail display's).
+   Graded at the money bar, first flag per game: **72 games, hit - fair +5.8 pp [-4.5, +15.7], model 0.602 vs
+   hit 0.556**: still no edge shown and still over-confident. Below the bar: 87 games, +4.0 [-6.7, +13.9].
+   So the useful next step is more NHL games at the 2-sigma bar, not a new threshold. More sims would let more
+   edges clear the bar (a betting change: default off, window, LOAD YES), which is only worth it if the bar's
+   cell shows skill first.
 3. Re-grade weekly per `#882`, first-flag-per-game, and pre-register the away / underdog lean before reading it again.
