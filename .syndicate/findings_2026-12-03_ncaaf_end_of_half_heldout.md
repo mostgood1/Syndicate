@@ -97,3 +97,51 @@ game bootstrap 2000 reps, seed 3. Mean [95% CI]:
 - Held-out read, all three pass: the candidate's values go to the user as a betting change for a window; the
   freeze after 12-08 makes it a freeze exception or a 2027 load, the user's call.
 - Any HB gate fails: nothing ships; no other candidate is read on this set.
+
+## FIT RESULTS — arms run 2026-12-03 11:30 AM - 2:09 PM CST (file mtimes; paused ~12:30-1:20 PM CST for the host memory squeeze at 4 workers, resumed at 2), written 2:15 PM CST
+
+### Verdict: FAIL on FIT (G1-q3, G1-q4, G5). Nothing ships. The NCAAF 2026 weeks 9-14 held-out stays UNREAD.
+
+Harness `C:\tmp\ncaaf_eoh_heldout\` (`fit_ncaaf.py`, `eoh.py`, `analyze.py`, per-arm `ncaaf_<arm>.jsonl`), code at
+`9587282a7`, 164 games x 100 seeds, same seeds every arm. The 2024 PPA cache was rebuilt from CFBD (14 calls; the
+11-15 cache went with `C:\tmp\football_scenarios`).
+
+| arm | q1 | q2 | q3 | q4 | H1 / H2 | total | margin | Q2w pts / snaps | Q4w pts | Q |
+|---|---|---|---|---|---|---|---|---|---|---|
+| league (CI) | 11.37 [11.08, 11.67] | 16.23 [15.86, 16.58] | 11.65 [11.34, 11.96] | 13.83 [13.43, 14.24] | 27.60 / 25.48 | | | 5.27 / 10.59 | 3.07 [2.85, 3.30] | |
+| `off` | 11.36 | 13.71 | 11.67 | 14.39 | 25.08 / 26.06 | 51.25 | +1.698 | 2.80 / 6.33 | 2.45 | 194.9 |
+| `full3` (h0, t.55) | 11.36 | 16.21 | 11.36 | 15.48 | 27.58 / 26.84 | 54.53 | +0.859 | 5.30 / 10.44 | 3.46 | 66.9 |
+| R1 h0.03 t.55 | 11.51 | 16.37 | 11.39 | 15.58 | 27.87 / 26.97 | 54.96 | +1.523 | 5.34 / 10.44 | 3.48 | 76.2 |
+| R1 h0.06 t.55 | 11.67 | 16.50 | 11.51 | 15.80 | 28.17 / 27.31 | 55.60 | +2.237 | 5.34 / 10.45 | 3.50 | 98.2 |
+| R1 h0.09 t.55 | 11.81 | 16.69 | 11.71 | 15.96 | 28.50 / 27.67 | 56.29 | +2.970 | 5.38 / 10.51 | 3.55 | 120.9 |
+| R2 h0.03 t.53 / .51 / .49 / .47 / .45 / .43 / .41 | 11.47-11.14 | 16.35-16.01 | 11.36-11.13 | 15.54-15.28 | | 54.83-53.67 | +1.53..+1.66 | 5.28-5.35 / 10.43-10.46 | 3.41-3.47 | 72.8, 67.3, 63.6, 63.6, 62.6, 65.8, 63.6 |
+| R2b h0.03 t.44 | 11.21 | 16.13 | 11.17 | 15.31 | 27.34 / 26.48 | 53.94 | +1.624 | 5.34 / 10.45 | 3.43 | 61.9 |
+| **candidate h0.03 t.46** | 11.27 | 16.22 | **11.20** | **15.34** | 27.49 / 26.54 | 54.14 | +1.590 | 5.35 / 10.45 | **3.41** | 61.8 |
+
+- **R1:** 0.03 (margin +1.523, 0.175 from `off`'s +1.698; 0.06 is 0.54 away). **R2a:** 0.45 minimised Q at the grid
+  edge, so the registered extension ran (0.43 65.8, 0.41 63.6); the minimum stayed 0.45. **R2b:** 0.44 61.9, 0.46
+  61.8; within 0.25 of each other, so the tie rule takes 0.46 (closer to 0.55). **R3:** not triggered (margin moved
+  0.11 < 0.15).
+- **Gates at the candidate:** G1 q1 PASS, q2 PASS, **q3 FAIL (11.20 < 11.34)**, **q4 FAIL (15.34 > 14.24)**; G2 PASS
+  (5.35); G3 PASS (10.45); G4 PASS (27.49 > 26.54); **G5 FAIL (3.41 > 3.30)**.
+- **The prediction** (G3 and G5 at risk, P(all) ~0.45): G5 failed as predicted, G3 passed, and G1-q4 / q3 also
+  failed, which was not predicted.
+
+### What it shows
+
+- The Q2 half of #808 works for NCAAF exactly as for NFL: Q2 16.22 (league 16.23), its last 120 s 5.35 points and
+  10.45 snaps, H1 > H2 (production has H2 > H1).
+- **The level lever has almost no reach on Q4.** `touchdown_weight_multiplier` 0.55 -> 0.41 moves the total only
+  54.96 -> 53.67 and Q4 15.58 -> 15.28. Q4 sits 1.1-1.5 points above the league's upper bound at every grid point,
+  and Q3 falls out of its CI before Q4 gets anywhere near.
+- Production's Q4 is already high (14.39 vs [13.43, 14.24]); the switches add about +1.0 more (Q4 window +1.0
+  points, snaps 4.53 -> 7.47 vs the league's 7.25). So NCAAF has a Q4 excess of its own, which a
+  scoring-level lever cannot fix. A shape mechanism is needed (NFL's v2/v3 hit the same wall: leaders scoring in Q4).
+
+### Not done, and what a v2 would need (the user's call; nothing here is pre-registered)
+
+- Record the leader / trailer split for NCAAF's Q4 window (the NCAAF task output lacks the `late4_lead/trail`
+  fields `Acc` already keeps) and compare with CFBD, to see whether NCAAF's Q4 excess is leaders scoring, as NFL's was.
+- College clock rules differ from the NFL table (no two-minute warning; clock stops after first downs only in the
+  last two minutes of each half since 2023). Check `end_of_half_clock`'s NCAAF table against CFBD's Q4 snap pace.
+- The held-out (NCAAF 2026 weeks 9-14) remains clean for whatever v2 is built.

@@ -1243,6 +1243,7 @@ death, never life — do not invert it.
 - #835 POST-LOAD CHECK SCHEDULED 2026-12-03 11:20 AM CST (from ncaaf-margin-aware-endgame, session 617b553b; user "Yes, schedule it", answering "Schedule the #835 post-load check for Army-Navy on 12-12?"): the Army-Navy reading the 12-08 batch file's H section names is now task `ncaaf835-postload-armynavy-1212` (12-12 7 PM CST, backup 12-13 10 AM). It writes a line here. Note: H already holds a STANDING LOAD YES (user 2026-12-02 ~8:10 AM CST in session 91b0c989, "use H then archive this session"; batch file H section), so the 12-07 ask only briefs H; nothing is owed to the user for it unless they want a HOLD. Ledger only; betting change no.
 
 - IDLE WORK 2026-12-03 12:0x PM CST (user "when idle, pick the next optimization or useful new item and start on it", and the coordinator's relay of "shouldnt they be attacking additional optimizations and new features?"): (1) CHILD lane ncaaf-end-of-half-heldout opened, #808's NCAAF arm pre-registered on main `9587282a7` (held-out NCAAF 2026 wk9-14, read only on a FIT pass and the user's yes), FIT R1 running in C:\tmp\ncaaf_eoh_heldout. (2) Triage group C one-checks: #646 and #671 CLOSED GOAL MET to todo_closed.md (fleet readings in each); #633 partly read (PREGAME_PROJECTION_JOIN sport=ncaaf projected 2,210 of 4,493 at 2026-11-28 05:36Z; its counting-bug fix is still unbuilt), the WSL hop then timed out twice, so the Saturday-afternoon count is owed. Read-only; betting change no.
+- CHILD CLOSED 2026-12-03 2:15 PM CST: ncaaf-end-of-half-heldout, FIT FAIL (Q4 and Q3 outside the league CIs; the level lever cannot reach Q4), no ship, held-out unread. Open football children: ncaaf-margin-aware-endgame, nfl-closegame-study.
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
 - Goal: Own the ledger and session-tooling area (.syndicate/owners.md; user 'Yes, as drawn' and 'yes proceed' 2026-11-29): the area registry, the lane/todo/state checkers and the session-start hooks stay coherent, and check_area_owners.py reports no NO_OWNER, TOO_MANY_KIDS or OWNER_QUIET before it starts enforcing on 2026-12-07. Driven from the claude.ai project 'Syndicate Oversight' (cloud thread 'Assign one owner per sport, endpoint and feature'); edits land as PRs to main.
@@ -1406,7 +1407,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 
 - **RESULT 2026-12-03 ~11:35 AM CST: HYPOTHESIS FALSIFIED, sign reversed; CLOSED, no build.** 58,415 graded in-play Suggested rows (10-15..12-02, fleet, `scripts/inplay_suggested_age_grade.py`): ROI by book age 0-30 s -2.48 [-8.88, +4.32], 31-120 s -4.13 [-6.53, -1.91], 121-300 s -2.20 [-3.88, -0.53], 301-600 s +3.65 [+1.01, +6.39], 601-900 s +7.16 [+2.04, +12.46]; all -1.44 [-2.56, -0.34] vs market EV +3.47. NBA carries it (330 games). The old-price rows are the winners, so no age rule. Findings `.syndicate/findings_2026-12-03_inplay_suggested_age.md`. Betting change no.
-### ncaaf-end-of-half-heldout — OPEN — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
+### ncaaf-end-of-half-heldout — CLOSED 2026-12-03 (FIT FAIL: no ship; the NCAAF 2026 wk9-14 held-out stays UNREAD) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
 - Area: football
 - Goal: Decide whether NCAAF gets #808's end-of-half switches: fit full3 plus an NCAAF level re-fit on 2024 (FIT), pre-registered BEFORE any 2026 week 9+ game is read, then read once on the unspent NCAAF 2026 FBS-vs-FBS weeks 9-14 held-out (HB-ML/TOT/SPR vs the CFBD close, as NFL's V3), and hand the user a ship / no-ship with the numbers (todo #808)
 - Files: none (research harness C:\tmp\ncaaf_eoh_heldout; ledger appends only; data/calibration/ncaaf_profile.json is claimed only at a ship)
@@ -1415,6 +1416,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: pre-registration commit on main dated before the held-out pull; FIT and HOLD-OUT result sections in .syndicate/findings_2026-12-03_ncaaf_end_of_half_heldout.md; a todo #808 line
 - Blocked by: none
 
+- CLOSED 2026-12-03 2:15 PM CST by football-owner (session 537a24f9): the verdict the goal asked for is delivered, NO SHIP. FIT FAIL at the pre-registered candidate (full3 + hfb 0.03 + TD mult 0.46): G1-q3 11.20 < 11.34, G1-q4 15.34 > 14.24, G5 3.41 > 3.30; Q2, its window and H1 > H2 pass. The held-out was not read, so it stays clean for a v2 (a Q4 shape mechanism, the user's call). Findings section FIT RESULTS; todo #808 line. Nothing loaded; betting change no.
 ### inplay-fresh-price-loss — OPEN — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - Area: decision-engine
 - Goal: Find why in-play Suggested rows on freshly moved prices lose (31-300 s book age: -4.13% / -2.20% vs +3.47% promised, 10-15..12-02) and name the per-line signal that separates them; read-only
