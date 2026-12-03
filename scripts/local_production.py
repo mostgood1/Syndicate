@@ -961,8 +961,11 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # with a scrubbed env (`ci-run`) -- never against the fleet's Redis or data.
     ScheduledJob("ci-suite", 8, 0, ("scripts/local_production.py", "--home", "{home}", "ci-run")),
     # `data-backup`: local-only. Render kept the three disks; here the data root
-    # is the ONLY copy of everything written since 2026-09-30.
-    ScheduledJob("data-backup", 9, 15, ("scripts/local_production.py", "--home", "{home}", "backup")),
+    # is the ONLY copy of everything written since 2026-09-30. `--keep 2`
+    # [2026-12-03, user]: 7 hard-linked local snapshots grew the WSL disk until this PC
+    # ran out of space (compacted 12-03); the off-disk archive already keeps 2 nights
+    # (`--offdisk-keep 2`). The argparse default (7) is unchanged for manual runs.
+    ScheduledJob("data-backup", 9, 15, ("scripts/local_production.py", "--home", "{home}", "backup", "--keep", "2")),
     # `mlb-season-artifacts` crn-dafffnn40ujc73b349pg, `0 9 * * 1`. Without
     # `--publish` it builds straight into the data root, which is the disk
     # refresh-worker's `pull_season_artifacts` would have copied them to.

@@ -340,6 +340,18 @@ def test_every_render_cron_is_a_scheduled_job_and_none_publishes():
         assert "--publish" not in job.argv, job.name
 
 
+def test_data_backup_job_keeps_two_local_snapshots_and_parses():
+    # [2026-12-03, user] 7 hard-linked local snapshots grew the WSL disk until the PC ran
+    # out of space; the off-disk archive keeps 2 nights. Only the job passes --keep 2: the
+    # argparse default (7) for a manual `backup` is unchanged, and so is --offdisk-keep.
+    job = {j.name: j for j in lp.SCHEDULED_JOBS}["data-backup"]
+    assert job.argv[-3:] == ("backup", "--keep", "2")
+    args = lp.parse_args([a.replace("{home}", "/tmp/h") for a in job.argv[1:]])
+    assert args.keep == 2 and args.offdisk_keep == 2
+    manual = lp.parse_args(["--home", "/tmp/h", "backup"])
+    assert manual.keep == 7 and manual.offdisk_keep == 2
+
+
 def test_job_is_due_daily_weekly_and_once_per_day():
     daily = lp.ScheduledJob("d", 7, 0, ("x",))
     weekly = lp.ScheduledJob("w", 9, 0, ("x",), weekday=0)
