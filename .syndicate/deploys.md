@@ -65716,3 +65716,17 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - Web claim released 16:19:29Z.
 - **verify (owed): the 10:50 PM CST 12-03 reconcile** is the first scheduled review on this code. Its log line should read `REVIEW ... flags=0` (or name only a section still featured, judged since 11-13), and `reviews/latest.md` should list the retired sections last under "Retired sections".
 - Scripts: `C:\Users\TEMPAD~1\AppData\Local\Temp\claude\s\079827219155\scratchpad\` `ff_probe2.sh`, `dry_review.py`, `wait_web.sh`.
+
+## 2026-12-03 16:23:55Z -- product-optimization-program -- DEPLOY (claimed web, ff ONLY, no reload): fleet ~/Syndicate e08895c22 -> e84cdc32a (scorecard chip-score fill held to SHADOW)
+- claim: web, token 3f4bf2b9..., acquired 16:21:51Z; preflight CLEAR 16:22:53Z for e84cdc32 (--betting-change no), run from a worktree at origin/main e84cdc32a.
+- what: `git merge --ff-only e84cdc32a` (exact SHA). No reload-web, no role TERM: the only code change is `scripts/publish_model_scorecard.py`, which the model-scorecard supervisor job runs as a fresh process at 11:30Z, so the ff alone loads it at the next run.
+- ride-alongs past 209827712 (the last classified web load), all classified before the ff:
+  - ledger/docs only: 8216fbb5b, 0184650b4, c6f297a83, 578c7d4a7, fb84964e7, 1206190c1, 20a41844a, 191ad3811, 3c00a1c37, 73fc29d2b.
+  - c81735fa7 `scripts/prereg_780_paper_track.py`: manual read-only tool, not in local_production.py or fleet_role_spec.json, scheduled by nothing.
+  - 3dde73a12, e08895c22 `scripts/review_cheat_sheets.py`: review report only, places/sizes nothing.
+  - e84cdc32a: `SYNDICATE_SCORECARD_CHIP_SCORE_REPAIR` (absent = shadow) gates the ESPN fill of null-score final chips; shadow counts and leaves chips as served. Applying the fill (switch on) would add grades into the optimizer overlay, a betting change; shadow applies nothing.
+- baseline (16:21:51Z): fleet HEAD e08895c22, `grep -c CHIP_SCORE_REPAIR_SWITCH scripts/publish_model_scorecard.py` = 0.
+- measured (16:23:55Z): fleet HEAD e84cdc32a; the same grep = 2 (predicted 1; the name occurs twice, definition and read; the prediction miscounted occurrences, the gate is present). Web still runs 209827712 (no reload, nothing web-served changed).
+- verify: the 12-04 11:30Z model-scorecard run logs `CHIP_SCORE_REPAIR mode=shadow` (or no line on a day with no null-score finals), and its grades and sample counts match a run without the fill (repaired never applied: no chip in its input carries `score_source: espn_scoreboard`).
+- stays clear of #880's reading window (23Z 12-04 to 05Z 12-05).
+- betting change: no
