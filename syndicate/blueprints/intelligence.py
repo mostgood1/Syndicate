@@ -2744,7 +2744,8 @@ def _embed_json_text(payload: Any) -> str:
     # "Loading board…" until /api/intelligence/query landed (rows at 12.9 s).
     # Python's own json.loads accepts NaN, which is why every server-side check
     # passed. Lane layer2-board-ui-redesign.
-    return str(htmlsafe_json_dumps(_json_safe_value(payload), dumps=lambda obj, **kw: json.dumps(obj, default=str, **kw)))
+    # `dumps_json_safe` (2026-12-03): the same text, walking for NaN only when the tree holds one.
+    return str(htmlsafe_json_dumps(payload, dumps=lambda obj, **kw: dumps_json_safe(obj, default=str, **kw)[0]))
 
 
 def _embed_is_cacheable(payload: Any) -> bool:
