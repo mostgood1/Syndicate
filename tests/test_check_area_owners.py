@@ -226,3 +226,39 @@ def test_area_line_date_does_not_count_as_owner_activity():
     old = lane("nhl-owner", date="2026-11-10").replace(
         "- Goal:", "- Area: nhl (user decision 2026-11-29)\n- Cross-area: soccer (2026-11-29)\n- Goal:", 1)
     assert codes(OWNERS, lanes(old, lane("soccer-owner"))) == ["OWNER_QUIET"]
+
+
+# ------------------------------------------------------------ advisories (12-03)
+
+LEADS = """# Leads
+
+## Open
+
+- [ ] 2026-11-20 — from `x` — area:nhl (ledger guess 2026-11-20, owner confirm) — old guess
+- [ ] 2026-12-02 — from `x` — area:nhl (ledger guess 2026-12-02, owner confirm) — fresh guess
+- [x] 2026-11-20 — from `x` — area:soccer (ledger guess 2026-11-20, owner confirm) — done
+- [ ] 2026-11-20 — from `x` — area:soccer — confirmed, no guess tag
+
+## Promoted
+
+- [ ] 2026-11-01 — area:soccer (ledger guess 2026-11-01, owner confirm) — not under Open
+"""
+
+
+def test_advisories_stale_child_and_unconfirmed_leads():
+    text = lanes(lane("nhl-owner", date="2026-11-01"), lane("soccer-owner"),
+                 lane("old-kid", area="nhl", date="2026-11-20"),
+                 lane("new-kid", area="nhl", date="2026-11-28"))
+    got = cao.advisories(OWNERS, text, LEADS, TODAY)
+    assert [c for c, _ in got] == ["STALE_CHILD", "LEAD_UNCONFIRMED"]
+    assert got[0][1].startswith("old-kid (nhl)")
+    assert got[1][1] == "nhl: 1 open lead(s) still tagged 'ledger guess ... owner confirm'"
+    # advisories never become findings, so they never flip the exit code
+    assert "STALE_CHILD" not in codes(OWNERS, text)
+
+
+def test_digest_never_prints_advisories(tmp_path):
+    (tmp_path / "leads.md").write_text(LEADS, encoding="utf-8")
+    r = _run(tmp_path, lanes(lane("nhl-owner"), lane("soccer-owner"),
+                             lane("old-kid", area="nhl", date="2026-11-01")), "2026-12-01")
+    assert r.returncode == 0 and r.stdout == "", r.stdout

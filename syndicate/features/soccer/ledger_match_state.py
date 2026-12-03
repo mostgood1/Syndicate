@@ -53,6 +53,7 @@ def ledger_match_state(game: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+#: Covers the match state AND the pre-kickoff probability (`index_fields`).
 #: Absent = off = the index carries none of these keys, byte-identical to before this lane. Default-off so the 12-08
 #: window's ff target need not stop short of it (coordinator / fleet-ops 2026-12-03): record only, but runtime code.
 SWITCH = "SYNDICATE_SOCCER_LEDGER_MATCH_STATE"
@@ -63,6 +64,44 @@ def enabled(env: Mapping[str, str] | None = None) -> bool:
     return raw in {"1", "on", "true", "yes"}
 
 
-def index_fields(game: Mapping[str, Any], env: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """`ledger_match_state(game)` while the switch is on, else `{}` (the index entry unchanged)."""
-    return ledger_match_state(game) if enabled(env) else {}
+def pregame_home_win_prob(source_root: Any, league: Any, iso_date: Any, event_id: Any,
+                          cache: dict[tuple[str, str], Any] | None = None) -> float | None:
+    """The PRE-KICKOFF home win probability for this match, from the freeze the live poller already reads
+    (`live_corners.load_pregame_payload`: `recommendations_prekickoff_<date>.*.json`, keyed by the ESPN event id the
+    live match carries). None when the freeze, the match or the number is missing. `recommendations_<date>.json` is
+    the last candidate there and is rewritten after kickoff, so only a match the freeze holds gets a number here
+    (`frozen_at` before kickoff is the freeze's own rule). One read per (league, date) per call through `cache`."""
+    if source_root is None or not league or not iso_date or not event_id:
+        return None
+    key = (str(league), str(iso_date))
+    if cache is not None and key in cache:
+        payload = cache[key]
+    else:
+        try:
+            from syndicate.features.soccer.features.live_corners import load_pregame_payload
+
+            payload = load_pregame_payload(source_root, str(league), str(iso_date))
+        except Exception:  # noqa: BLE001 -- a record-only field must never fail an index build
+            payload = {}
+        if cache is not None:
+            cache[key] = payload
+    matches = payload.get("matches") if isinstance(payload, Mapping) else None
+    entry = matches.get(str(event_id)) if isinstance(matches, Mapping) else None
+    if not isinstance(entry, Mapping) or not entry.get("frozen_at"):
+        return None
+    match = entry.get("match") if isinstance(entry.get("match"), Mapping) else {}
+    wp = match.get("win_probability") if isinstance(match.get("win_probability"), Mapping) else {}
+    p = _f(wp.get("home"))
+    return p if p is not None and 0.0 <= p <= 1.0 else None
+
+
+def index_fields(game: Mapping[str, Any], env: Mapping[str, str] | None = None, *, source_root: Any = None,
+                 iso_date: Any = None, cache: dict[tuple[str, str], Any] | None = None) -> dict[str, Any]:
+    """While the switch is on: `ledger_match_state(game)` plus `pregame_home_win_prob` (the pre-kickoff number the
+    live one replaced; None on every soccer ledger row before this). Else `{}` (the index entry unchanged)."""
+    if not enabled(env):
+        return {}
+    out = ledger_match_state(game)
+    out["pregame_home_win_prob"] = pregame_home_win_prob(
+        source_root, game.get("league"), game.get("date") or iso_date, game.get("event_id"), cache)
+    return out

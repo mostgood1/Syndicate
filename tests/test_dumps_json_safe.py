@@ -65,3 +65,13 @@ def test_the_query_route_reports_which_path_ran(monkeypatch):
     body, stages = so._post(app, so.PAGE_BODY)
     assert stages[-1]["nan_walk"] is True
     assert b"NaN" not in body and b'"nan_probe":null' in body
+
+
+def test_the_embed_text_is_unchanged():
+    from jinja2.utils import htmlsafe_json_dumps
+
+    from syndicate.blueprints.intelligence import _embed_json_text
+
+    for payload in ({"a": "</script>&'", "b": [1.5, None]}, {"r": [{"line": float("nan")}], "d": __import__("datetime").date(2026, 12, 3)}):
+        old = str(htmlsafe_json_dumps(json_safe_value(payload), dumps=lambda obj, **kw: json.dumps(obj, default=str, **kw)))
+        assert _embed_json_text(payload) == old
