@@ -369,6 +369,8 @@ death, never life — do not invert it.
     - Kalshi re-check 2, 12-21 11:30 AM;
     - NFL prop fair-calibration read, 12-21 10:00 AM.
   - Nothing changed on the fleet; betting change no.
+- CHILD 2026-12-03: lane inplay-suggested-age opened in this area by session d7019546-1d44-4b8c-8d8d-9d0f738c0691 (scripts/lane_open.py --area decision-engine).
+
 ### decision-policy-paper — OPEN — opened 2026-10-26 — session dfa0a827-9dd5-4fe4-9369-4d02bbfb4f7a
 - Area: decision-engine (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
 - Cross-area: fleet-ops (claims paths in those areas' scope; recorded 2026-11-29 from check_area_owners.py)
@@ -1345,6 +1347,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: n/a (a guard, not diagnostic)
 - Falsification test: n/a
 - Verification: unit tests: stop refused with a live job pid, allowed with --kill-jobs-ok, allowed when no job runs; run_due_jobs reruns a killed row the same day and does not rerun a finished one. Fleet: loads at the next ff (the stop command reads the checkout); first real reading is the 12-08 window stop/start's job state.
+- Blocked by: none
+
+### inplay-suggested-age — OPEN — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
+- Area: decision-engine
+- Goal: Decide, from graded outcomes, whether an in-play Suggested row priced on a book number that has not moved for minutes is a real bet; if not, build a per-line rule default-off (the #861 lead routed to decision-engine 12-02)
+- Files: scripts/inplay_suggested_age_grade.py (NEW, read-only), .syndicate/findings_2026-12-03_inplay_suggested_age.md (NEW)
+- Hypothesis: In-play Suggested rows (sg=true, live phase) whose priced book's number had not moved for over 300 s (ba>300) realise worse flat ROI than in-play Suggested rows at ba<=120 s, and worse than their own market EV; the age bands 121-300 and 301-900 sit between. Background: these rows pass every current gate (live lane ba<=900, seen-age<=300, grid stale = seen-lag only), so book-clock age is the one freshness clock nothing on the Suggested path reads.
+- Falsification test: ROI at ba>300 is not below ROI at ba<=120 (point estimate), or the game-bootstrap CIs of the two overlap by more than half, on at least 150 graded games per band; or fewer than 150 graded games exist at ba>300 (then INSUFFICIENT, no build).
+- Verification: Grade sg=true live-phase records 2026-10-15..2026-12-02 from the fleet's opportunity_population recorder with grade_suggested_set's own grader, sliced by ba band and sport; report bets, games, ROI, market EV, CI per band.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
