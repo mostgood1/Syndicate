@@ -57,3 +57,27 @@ opposite flags was 26 min (p10 3.6 min), and 16 pairs had the same score and per
    edges clear the bar (a betting change: default off, window, LOAD YES), which is only worth it if the bar's
    cell shows skill first.
 3. Re-grade weekly per `#882`, first-flag-per-game, and pre-register the away / underdog lean before reading it again.
+
+## Part 2: the live puck-line number, graded for the first time (2026-12-03 ~12:30 PM CST)
+
+The NHL live re-sim's margin histogram rides as a DISPLAY-ONLY P(home covers) on every puck-line row
+(`#773`, `nhl/live_resim.py` "THE MARGIN HISTOGRAM RIDES AS displayMarginDist"). Its docstring says pricing a
+puck line needs this histogram GRADED first. This is that grade. Read-only, betting change no.
+
+- Script: `C:/tmp/nhl_edge_1203/grade_puckline.py` (fleet ledgers 11-17..12-02, `display_prob` vs the row's
+  `market_fair_prob_over`, both P(home - away > line): the ledger line is the home-cover threshold, as
+  `scripts/live_edge_accuracy.py:22` says). Live rows, quote age <= 120 s, one row per (game, line, period,
+  score). Finals: ESPN, from Part 1's flags (111 of 111 games found). Game bootstrap, 2000 draws.
+- **First sighting of each state: Brier model 0.2000 vs market 0.2149, diff -0.0149 [-0.0252, -0.0039], 1,400
+  rows / 111 games.** That reading is inflated by the market's lag after a goal:
+  - **last sighting of each state (the market has caught up): -0.0064 [-0.0179, +0.0057];**
+  - **first sighting with the quote <= 30 s old: -0.0063 [-0.0181, +0.0060].**
+  So: the live puck-line number is NO WORSE than the market (point estimate better, CI spans 0). No edge is proven.
+- The +-1.5 lines alone (major books in the key): -0.0146 [-0.0234, -0.0062] at first sighting.
+- Calibration: over-confident in the tails. Model 0.9-1.0 bin: model 0.949, cover 0.873 (n 71); 0.0-0.1: model
+  0.056, cover 0.086 (n 93); 0.4-0.5: model 0.444, cover 0.326 (n 181). The market's fair is compressed toward
+  0.5 in the tails (0.29 / 0.70 in those bins), which is where most of the model's Brier advantage comes from.
+- What it means for `#773` / `#751`: the "grade it first" gate now has a reading, and it says the histogram is
+  safe to compare against the market but not yet an edge. Pricing puck lines would also meet the 2-sigma bar at
+  200 sims (~7 pp at p 0.5). Turning it on is a betting change (default off, window, LOAD YES); the reading
+  supports a SHADOW (log the would-be edges) before any `on`. Re-grade on last-per-state as more games land.
