@@ -26,6 +26,20 @@
 > - **Your area's dashboard panel is a primary input** `[2026-12-02, user: "that should be
 >   feeding all your work not just the rail work"]`. Read it before you plan or close
 >   anything, and cite its reading in your lane (see `## Dashboards` below).
+> - **Owner lanes never close, and an idle owner ideates** `[2026-12-03, user: "we need lanes
+>   to all remain open - if idle they should ideate on optimization or new helpful items"]`.
+>   When nothing is owed (no red on the panel, no due reading, no lead to act on), the owner
+>   proposes optimizations or new helpful items for its area: write each as a dated
+>   `IDEA <date>:` line in the owner block, or as an `area:<slug>` lead. A change that needs
+>   a yes, a load or a betting window still waits for it; an idea is not a deploy. The dated
+>   line is also the activity that keeps the lane off `OWNER_QUIET`.
+> - **Idle work stays inside your own area. Shared-ledger hygiene is the `ledger` owner's alone**
+>   `[2026-12-03, coordinator after two owners archived lanes.md within a minute of each other]`.
+>   Archiving or trimming lanes (`archive_released_lanes.py`, moves to `lanes_closed.md` /
+>   `lanes_history.md`), restructuring `leads.md` / `todo.md`, and editing this file are done
+>   only by lane `ledger-owner`. Any other owner who sees ledger hygiene owed sends it a lead
+>   (`area:ledger`). Each owner still writes its OWN block, its own children's lines and its
+>   own area's leads and todo items.
 >
 > Checked by `scripts/check_area_owners.py` at session start (WARN-ONLY until
 > the date in its `ENFORCE_FROM`, then it flags the ledger INCOHERENT).

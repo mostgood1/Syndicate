@@ -12,8 +12,8 @@ by refresh-worker's portfolio build right after both live plans (`pipeline/portf
 pick (keyed by the board's own `layer2_ledger.pick_id`, which every board card and cheat-sheet pick already
 carries) and per live venue, it records one of:
 
-- `bought` -- a FILLED live order on that position;
-- `ordered` -- a live order sent and not filled (resting);
+- `bought` -- a FILLED live order on that position, with its fill price (since 12-03);
+- `ordered` -- a live order sent and not filled (resting), with the price it asked (since 12-03);
 - `buying` -- a position in that venue's live plan, with the plan's own price and net EV;
 - `not_bought` -- with the STAGE and REASON the buyer's own code refused it for.
 
@@ -169,19 +169,57 @@ def _num(value: Any, nd: int = 2) -> float | None:
         return None
 
 
+def _price_american(value: Any) -> int | None:
+    """An order's price as whole American odds, from either American odds or a probability.
+
+    Both forms occur on a live order (`execution_ledger._price_as_probability`): `requested_price` is usually
+    American (the plan's price), and a fill read back from a venue is in probability dollars. Magnitude decides: a
+    probability is strictly inside (0, 1), and American odds are at least 100 from zero. Anything between is
+    ambiguous and returns None, so the tag shows no price rather than a guessed one.
+    """
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    if value != value:  # NaN
+        return None
+    if 0.0 < value < 1.0:
+        odds = -100.0 * value / (1.0 - value) if value >= 0.5 else 100.0 * (1.0 - value) / value
+        return int(round(odds))
+    if abs(value) >= 100.0:
+        return int(round(value))
+    return None
+
+
 def _order_entry(orders: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
-    """The best order on one position at one venue: filled, then resting, then rejected/failed."""
+    """The best order on one position at one venue: filled, then resting, then rejected/failed.
+
+    THE ORDER'S PRICE IS CARRIED (lead from lane surface-consistency-oversight, 12-03; user "Yes, build them"): a
+    bought entry carries the latest fill's price (else the price it asked), and a resting entry carries the price it
+    asked. On an alt line the board's quote grid can lack the venue, so this is the only place the price the buyer
+    paid shows. American odds, `price` (the key a `buying` entry already uses); absent when unknown.
+    """
     if not orders:
         return None
     filled = [o for o in orders if o.get("status") == _FILLED]
     if filled:
         last = max(filled, key=lambda o: str(o.get("submitted_at") or ""))
-        return {"state": STATE_BOUGHT, "at": last.get("venue_filled_at") or last.get("submitted_at"),
-                "orders": len(filled)}
+        entry = {"state": STATE_BOUGHT, "at": last.get("venue_filled_at") or last.get("submitted_at"),
+                 "orders": len(filled)}
+        price = _price_american(last.get("fill_price"))
+        if price is None:
+            price = _price_american(last.get("requested_price"))
+        if price is not None:
+            entry["price"] = price
+        return entry
     resting = [o for o in orders if o.get("status") == _SUBMITTED]
     if resting:
         last = max(resting, key=lambda o: str(o.get("submitted_at") or ""))
-        return {"state": STATE_ORDERED, "at": last.get("submitted_at"), "orders": len(resting)}
+        entry = {"state": STATE_ORDERED, "at": last.get("submitted_at"), "orders": len(resting)}
+        price = _price_american(last.get("requested_price"))
+        if price is not None:
+            entry["price"] = price
+        return entry
     return {"state": "rejected", "at": max(str(o.get("submitted_at") or "") for o in orders) or None,
             "orders": len(orders)}
 
@@ -551,8 +589,11 @@ def tag_for(pick_id: str | None, doc: Mapping[str, Any] | None, *, suggested: bo
     entry = (doc.get("lines") or {}).get(str(pick_id))
     if not isinstance(entry, Mapping):
         if suggested:
+            # "Not in", never "Picked after": on the cheat sheets a pick's `on_board` dates from the sheet's own
+            # refresh, which can be OLDER than the buyer's build, so "picked after" can be untrue there. This is
+            # true on every surface (lead from lane surface-consistency-oversight, 11-29; user "Yes, build them").
             return {"state": STATE_PENDING, "label": "Live buyer: not judged yet",
-                    "detail": "Picked after the live buyer's last build" + (f" ({as_of})" if as_of else ""),
+                    "detail": "Not in the live buyer's last build" + (f" ({as_of})" if as_of else ""),
                     "venues": {}, "as_of": as_of, "generated_at": doc.get("generated_at")}
         return None
     venues: dict[str, dict[str, str]] = {}
@@ -564,9 +605,11 @@ def tag_for(pick_id: str | None, doc: Mapping[str, Any] | None, *, suggested: bo
         name = venue_name(venue)
         state = str(v_entry.get("state") or STATE_NOT_BOUGHT)
         if state == STATE_BOUGHT:
-            text = f"bought at {name}"
+            price = _american(v_entry.get("price"))
+            text = f"bought at {name}" + (f" {price}" if price else "")
         elif state == STATE_ORDERED:
-            text = f"order resting at {name}"
+            price = _american(v_entry.get("price"))
+            text = f"order resting at {name}" + (f" {price}" if price else "")
         elif state == STATE_BUYING:
             bits = [b for b in (_american(v_entry.get("price")),
                                 (f"{v_entry['ev_net_pct']:+.1f}% net" if v_entry.get("ev_net_pct") is not None else None)) if b]

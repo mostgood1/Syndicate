@@ -335,6 +335,71 @@ def test_tag_bought_buying_not_bought_pending_and_none():
     assert live_verdict.tag_for("b", None) is None
 
 
+def test_the_pending_detail_says_not_in_the_build_never_picked_after():
+    # On the cheat sheets a pick's `on_board` dates from the sheet's own refresh, which can be OLDER than the buyer's
+    # build, so "Picked after the live buyer's last build" could be untrue there (lead from lane
+    # surface-consistency-oversight, 11-29; user "Yes, build them" 12-03). "Not in" is true on every surface.
+    doc = _doc({"b": {"state": "bought", "venues": {"kalshi": {"state": "bought"}}}}, venues=("kalshi",))
+    pending = live_verdict.tag_for("new", doc, suggested=True)
+    assert pending["label"] == "Live buyer: not judged yet"
+    assert pending["detail"] == "Not in the live buyer's last build (6:40 PM CT)"
+    assert "Picked after" not in pending["detail"]
+
+
+def test_bought_and_resting_tags_name_the_orders_price():
+    # Lead from lane surface-consistency-oversight (12-03; user "Yes, build them"): on 12-02 the buyer ordered an alt
+    # spread at Polymarket and Kalshi -113 while the board showed only BetMGM -115, and the tag said just "bought at".
+    doc = _doc({"b": {"state": "bought", "venues": {"kalshi": {"state": "bought", "price": -113},
+                                                    "polymarket": {"state": "ordered", "price": 105}}}})
+    tag = live_verdict.tag_for("b", doc)
+    assert tag["label"] == "Live buyer: bought"
+    assert tag["detail"].startswith("bought at Kalshi -113; order resting at Polymarket +105")
+    assert tag["venues"]["kalshi"]["text"] == "bought at Kalshi -113"
+    assert tag["venues"]["polymarket"]["text"] == "order resting at Polymarket +105"
+    # A document written before the price was carried still reads exactly as it did.
+    old = _doc({"b": {"state": "bought", "venues": {"kalshi": {"state": "bought"},
+                                                    "polymarket": {"state": "ordered"}}}})
+    assert live_verdict.tag_for("b", old)["detail"].startswith("bought at Kalshi; order resting at Polymarket (as of")
+
+
+def test_the_order_entry_carries_the_fill_or_asked_price_in_american_odds():
+    entry = live_verdict._order_entry
+    # A fill read back from the venue is in probability dollars: 0.53 is -113. It wins over the price asked.
+    assert entry([{"status": "filled", "submitted_at": "t1", "fill_price": 0.53, "requested_price": -110.0}])["price"] == -113
+    # No fill price recorded: the price it asked.
+    assert entry([{"status": "filled", "submitted_at": "t1", "fill_price": None, "requested_price": -113.0}])["price"] == -113
+    # Several fills: the latest one's.
+    assert entry([{"status": "filled", "submitted_at": "t1", "fill_price": -120.0},
+                  {"status": "filled", "submitted_at": "t2", "fill_price": 105.0}])["price"] == 105
+    # Resting: the price it asked (a probability 0.40 is +150).
+    assert entry([{"status": "submitted", "submitted_at": "t1", "requested_price": 0.40}])["price"] == 150
+    # An ambiguous magnitude, neither a probability nor American odds, shows no price rather than a guessed one.
+    assert "price" not in entry([{"status": "filled", "submitted_at": "t1", "fill_price": 50.0}])
+    # A rejected order carries none.
+    assert "price" not in entry([{"status": "rejected", "submitted_at": "t1", "requested_price": -110.0}])
+
+
+def test_the_build_carries_each_orders_price_into_the_document(monkeypatch):
+    # Reachability, writer to text: the orders' prices reach the document the buyer's build writes, and the tag web
+    # forms from that document names them.
+    board = [_board_row("agg-1", 9.9), _board_row("feed-1", 5.0)]
+    key = lambda event: live_verdict.venue_position_key(next(r for r in board if r["event_id"] == event), "kalshi")  # noqa: E731
+    orders = [
+        {"mode": "live", "venue": "kalshi", "position_key": key("feed-1"), "status": "filled",
+         "submitted_at": "2026-08-22T18:01:00Z", "venue_filled_at": "2026-08-22T18:01:05Z",
+         "requested_price": -110.0, "fill_price": 0.53},
+        {"mode": "live", "venue": "kalshi", "position_key": key("agg-1"), "status": "submitted",
+         "submitted_at": "2026-08-22T18:02:00Z", "requested_price": -108.0},
+    ]
+    mod, _ = _run_commit(monkeypatch, orders=orders, board=board)
+    doc = _read_doc(mod)
+    ids = {r["event_id"]: pick_id(r) for r in board}
+    assert doc["lines"][ids["feed-1"]]["venues"]["kalshi"]["price"] == -113
+    assert doc["lines"][ids["agg-1"]]["venues"]["kalshi"]["price"] == -108
+    assert live_verdict.tag_for(ids["feed-1"], doc)["venues"]["kalshi"]["text"] == "bought at Kalshi -113"
+    assert live_verdict.tag_for(ids["agg-1"], doc)["venues"]["kalshi"]["text"] == "order resting at Kalshi -108"
+
+
 def test_read_live_verdict_is_cached_and_checks_the_schema(tmp_path):
     calls = []
 

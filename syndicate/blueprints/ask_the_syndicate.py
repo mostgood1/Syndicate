@@ -608,6 +608,33 @@ def _out_of_scope_response(question: str, decision: RouteDecision) -> dict[str, 
     }
 
 
+class _AskStages:
+    """Per-stage wall time of one Ask, printed as one `[ask] ASK_STAGE_MS` line.
+
+    Why: on the fleet (2026-12-03) an Ask took 14-52 s (web access log, 4 POSTs),
+    and nothing said which stage. `print(flush=True)`, not `logger.info`, so the
+    line reaches the role log (CLAUDE.md). Never raises: timing must not be able
+    to break an answer.
+    """
+
+    def __init__(self) -> None:
+        self._last = self._start = time.perf_counter()
+        self.ms: dict[str, float] = {}
+
+    def mark(self, name: str) -> None:
+        now = time.perf_counter()
+        self.ms[name] = round((now - self._last) * 1000.0, 1)
+        self._last = now
+
+    def emit(self, decision: Any, **extra: Any) -> None:
+        try:
+            line = {"intent": getattr(decision, "intent", None), **extra,
+                    "total": round((time.perf_counter() - self._start) * 1000.0, 1), "stages": self.ms}
+            print("[ask] ASK_STAGE_MS " + json.dumps(line, sort_keys=True, default=str), flush=True)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 @ask_the_syndicate_bp.route("/api/syndicate/query", methods=["POST", "OPTIONS"])
 def ask_the_syndicate_query_api():
     if request.method == "OPTIONS":
@@ -621,6 +648,7 @@ def ask_the_syndicate_query_api():
     if not question:
         return _with_cors_headers(jsonify({"ok": False, "error": "question is required."})), 400
 
+    stages = _AskStages()
     shaped_payload = _smart_route_payload(payload)
     # shaped_payload already has the request's context (selection/
     # candidate_id/market/etc.) flattened into it by _smart_route_payload,
@@ -628,6 +656,7 @@ def ask_the_syndicate_query_api():
     # in SyndicateQueryRouter.route -- see that function's own comment.
     decision = _QUERY_ROUTER.route(str(shaped_payload.get("question") or question), context=shaped_payload)
 
+    stages.mark("route")
     if decision.intent == "out_of_scope":
         return _with_cors_headers(jsonify(_out_of_scope_response(question, decision)))
 
@@ -637,10 +666,13 @@ def ask_the_syndicate_query_api():
         return _with_cors_headers(jsonify(cached_response))
 
     artifact_response = _build_artifact_response(shaped_payload, decision)
+    stages.mark("artifact_response")
     if isinstance(artifact_response, dict):
+        stages.emit(decision, answer_source="artifact")
         return _with_cors_headers(jsonify(artifact_response))
 
     snapshot = read_latest_intelligence_state(shaped_payload)
+    stages.mark("snapshot_read")
     has_snapshot = isinstance(snapshot, dict) and bool(snapshot)
     result = snapshot if has_snapshot else _empty_ask_result(shaped_payload, decision, reason="snapshot_missing")
     # The exact Layer 2 row an Ask button was pressed on, resolved ONCE and
@@ -650,6 +682,7 @@ def ask_the_syndicate_query_api():
     from syndicate.blueprints.ask_the_syndicate_data import resolve_board_row
 
     board_row, board_as_of = resolve_board_row({**shaped_payload, **_coerce_context(shaped_payload)})
+    stages.mark("resolve_board_row")
     response = build_syndicate_query_response(
         question=str(shaped_payload.get("original_question") or shaped_payload.get("question") or "").strip(),
         context=_coerce_context(shaped_payload),
@@ -664,6 +697,7 @@ def ask_the_syndicate_query_api():
     )
 
     response["answer_source"] = "snapshot"
+    stages.mark("build_response")
 
     # `K5`. What the router ASSUMED, surfaced. This was `None` on 52 of 52
     # regression questions, so neither a user nor the regression harness could
@@ -695,6 +729,7 @@ def ask_the_syndicate_query_api():
     request_context = dict(shaped_payload)
     request_context.update(_coerce_context(shaped_payload))
     focused_evidence = collect_focused_evidence(question, request_context, board_row=board_row)
+    stages.mark("focused_evidence")
 
     # `K6`. AN AS-OF ON EVERY ANSWER, not only the ones a sport branch matched.
     #
@@ -772,4 +807,7 @@ def ask_the_syndicate_query_api():
     # caching it would serve stale boards for no cost savings.
     if response.get("answer_source") == "llm":
         _store_cached_response(cache_key, response)
+    stages.mark("briefing")
+    stages.emit(decision, answer_source=response.get("answer_source"), has_snapshot=has_snapshot,
+                board_row=board_row is not None)
     return _with_cors_headers(jsonify(response))

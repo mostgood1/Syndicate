@@ -1306,6 +1306,12 @@ The 12-02 5:18 PM CT run, the first with the fixed check, reads `venue_price_hid
 - `live_verdict.tag_for`: bought -> "bought at {v}", ordered -> "order resting at {v}", buying -> "buying at {v} {price}, {net}% net". The entry `_order_entry` builds holds state, time and order count only.
 - Step 1e's `venue_prices` is priced from the row's own quote grid. The buyer prices each venue from that venue's own feed, so on lines the aggregator does not carry at the venue (alt spreads here) the board has no venue line to show.
 
+## Reading 16 -- the tag will name the price paid; the check reads it `[2026-12-03 17:28-17:32Z, fleet, read-only]`
+
+Live-rail built both tag fixes on main `8869f8bad` (user "Yes, build them" in its session; NOT LOADED, the load is the user's call there): bought / resting entries carry `price`, the tag reads "bought at Kalshi -113", and pending reads "Not in the live buyer's last build". The check now counts a price the tag names as shown (`shown_in_tag`): it re-keys the buyer's document lines the way board rows are keyed. On real data (the 11:01 AM CST 12-03 document against the 11:00 AM board) 106 of 111 document lines and 2 of 2 bought/resting lines match board rows, which the orders already match into. Before the load the entries carry no price, so the check reads as before. 33 tests pass.
+
+- Probes: `C:\tmp\scc_oversight_d5aa\tag_join_l2_probe_861.py <date>`, `tag_join_probe_861.py <date>` (the 12-02 document did not read: the WSL hop returned rc -1; the live book listed 0 orders for 12-02 and 12-03).
+
 ## Evidence on what earns ROI (from the ledger, not re-measured here)
 
 Nothing has cleared the bar yet:
