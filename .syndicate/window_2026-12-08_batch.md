@@ -557,9 +557,42 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   V_DEFECT; self-test PASS).
 - Register `--loaded-at` = refresh-worker's start. Revert: remove the line, then a drained down/up.
 
+### W — #816 NCAAB totals spread-only refit (a BETTING change; added 2026-12-03)
+
+- Line: APPEND GLOBAL `SYNDICATE_COLLEGE_TOTAL_SPREAD_ONLY_LEAGUES=ncaab`. Field `college_total_spread_only_leagues_in_environ`,
+  baseline ABSENT. Absent = none = today's level fit for every league.
+- REQUIRED `7f5ca1eef`. Lane `ncaab-total-overprojection` (owner lane `college-basketball-owner`), todo `#816`. Reader:
+  `total_prob_calibration.refresh`, the refresh-worker's daily NCAAB totals refit after 11:00Z. If the up ends after
+  11:00Z 12-08 (the day's file already written), W takes effect at the 12-09 refit: stated, not a defect.
+- Evidence: the pre-registered 11-24 7-day grade's T3 recommended the flip (served minus spread-only Brier +0.00484
+  [+0.00230, +0.00737], 284 games; `findings_2026-11-16_ncaab_total_overprojection.md`).
+- Added by lane `college-basketball-owner` (session 4015c490) on the user's "procceed with your recos" (5:03 PM CST
+  11-29) to building it behind an off switch for 12-08; fleet ops handed it the batch files ("You do it", 12-03). That
+  is an ADD, NOT a load yes: W needs its own valid LOAD YES line, asked in the 12-07 ask.
+- Kit `C:\tmp\w1208_spread_only\kit_env_spread_only.sh apply` (sha16 `6ecd7f176d7358d3`; self-test PASS 23:12Z 11-29).
+  Tests `tests/test_college_total_calibration.py`. Register `--loaded-at` = refresh-worker's start. Owed: the refit line
+  `FIT league=ncaab ... level=zero`. Revert: remove the line, then a drained down/up.
+
+### X — WNCAAB live full-game spreads width scale (a BETTING change; added 2026-12-03)
+
+- Line: APPEND GLOBAL `SYNDICATE_LIVE_SPREADS_PROB_SCALE_WNCAAB=2.81`. Field `live_spreads_prob_scale_wncaab_in_environ`,
+  baseline ABSENT. Absent = WNCAAB k 1.0 = today. No code beyond the fleet's HEAD (`spreads_prob_scale` per-sport keys).
+- Fit: `scripts/live_totals_width_fit.py` SPORTS=wncaab MARKET=spreads UNTIL=2026-12-01 P_SOURCE=engine, 256 games:
+  walk-forward Brier, one k minus k=1, -0.005 +- 0.003; model minus market +0.005 -> +0.000. Lane
+  `college-basketball-owner` (leads.md d4c6bb24 (b)).
+- Added by lane `college-basketball-owner` on the user's "proceed" (16:03Z 12-03) to the WNCAAB spreads refit. That is
+  an ADD, NOT a load yes: X needs its own valid LOAD YES line, asked in the 12-07 ask.
+- Kit `C:\tmp\w1208_wncaab_k\kit_env_wncaab_k.sh apply` (sha16 `859cb7bc8999cefd`; self-test PASS 12-03). Tests
+  `tests/test_live_margin_prob_scale.py`. Register `--loaded-at` = refresh-worker's start. Owed: WNCAAB full-game spreads
+  ledger rows with `prob_scale` 2.81 on the first WNCAAB slate. Revert: remove the line, then a drained down/up.
+- Whole-batch rehearsal A..V then W, X on a dummy env (`C:\tmp\w1208_college\rehearsal_a_to_x.sh`, sha16
+  `6681fb25aa627a7a`): PASS 2026-12-03 ~17:2xZ (append-only, re-apply writes nothing, earliest restore byte-identical,
+  real env untouched).
+
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
 
 - **One count restart.** Every betting item restarts the scale-up gate's count once, together.
+- **Q vs X (WNCAAB live spreads).** Q changes which games get a margin anchor; X tempers the spread probability. Q's reader counts anchors (`inplay_first3`), X's reads `prob_scale` on the ledger rows, so each stays readable.
 - **(d) and the NCAAF pair (F vs H/I).** They touch the same NCAAF live rows.
   - TOTALS: with #835 on, (c) and (d) skip `ncaaf|totals*|full|live` in code. That needs the key GLOBAL.
   - SPREADS: not skipped. (d) moves them on top of #852/#859.
@@ -619,7 +652,7 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 
 - `SYNDICATE_NCAAF_LIVE_MARGIN_ANCHOR` (#859 anchor, `cf12ae61f`): no load decision. The anchored spreads k
   `d8d0af0b7` is HELD by the user ("Yes, hold it").
-- #816 spread-only: verdict flip T3 11-24, "NOT loaded, user decision owed". It has no switch (a code constant).
+- #816 spread-only: now item W (added 2026-12-03; switch `SYNDICATE_COLLEGE_TOTAL_SPREAD_ONLY_LEAGUES`, `7f5ca1eef`).
 - #836 end-of-game freshness `on`: no queue yes, and no outcome grade.
 - The staked-probability guard `..._STAKED_PROBABILITY_UNFITTED=market`: no queue yes.
 - #842, #844, #834, the Central soccer shard, #861 step 1c: already loaded (11-24 / 11-25).
@@ -651,3 +684,5 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### T
 #### U
 #### V
+#### W
+#### X

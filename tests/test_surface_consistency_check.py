@@ -292,6 +292,31 @@ def test_venue_price_hidden_counts_only_a_venue_the_board_does_not_show():
     assert best["bad"] == 0 and best["beat_best_but_shown"] == 1
 
 
+def test_venue_price_hidden_counts_a_price_the_live_tag_names_as_shown():
+    # 12-02: Kalshi -113 on an alt spread, the row held no venue price, the tag said only "order resting at Kalshi".
+    # Since 8869f8bad the buyer's entry carries `price` and the tag reads "order resting at Kalshi -113".
+    base = {"event_id": "e1", "market": "spreads_alt", "player_name": None, "side": "home", "line": -1.5, "segment": "full"}
+    order = {"orders": [dict(base, book="kalshi", requested_price=-113)]}
+    l2 = scc.layer2_records({"rows": [_l2_row(**base, quote={"fair_probability": 0.5, "bookmaker": "betmgm",
+                                                              "price": -115, "book_prices": {"betmgm": -115}})]})
+
+    def verdict(entry):
+        line = {k: base[k] for k in ("event_id", "market", "player_name", "side", "line")}
+        return {"doc": {"lines": {"l2_x": {**line, "state": entry["state"], "venues": {"kalshi": entry}}}}}
+
+    before = scc.check_venue_price_hidden(order, l2, verdict({"state": "ordered"}))  # a pre-8869f8bad document
+    assert (before["bad"], before["shown_in_tag"]) == (1, 0)
+    assert (scc.check_venue_price_hidden(order, l2, None)["bad"]) == 1  # no document at all
+    after = scc.check_venue_price_hidden(order, l2, verdict({"state": "ordered", "price": -113}))
+    assert (after["bad"], after["shown_in_tag"], after["shown_at_other_price"]) == (0, 1, 0)
+    filled = scc.check_venue_price_hidden(order, l2, verdict({"state": "bought", "price": -110}))
+    assert (filled["bad"], filled["shown_in_tag"], filled["shown_at_other_price"]) == (0, 1, 1)
+    assert filled["shown_examples"][0]["tag_shows"] == "kalshi -110"
+    # a rejected order's entry names no price the buyer paid: still hidden
+    rejected = scc.check_venue_price_hidden(order, l2, verdict({"state": "rejected", "price": -113}))
+    assert rejected["bad"] == 1
+
+
 def test_sport_card_bias():
     layer1 = {"games": [{"away_team": "Away Club", "home_team": "Home Club", "rows": [{"market": "h2h", "segment": "full", "consensus": {"away": 100, "home": -120}}]}]}
     fair_away = scc.american_to_prob(100) / (scc.american_to_prob(100) + scc.american_to_prob(-120))

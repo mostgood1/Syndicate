@@ -1004,6 +1004,237 @@ def _resolve_from_quotes(
     return out
 
 
+# ---------------------------------------------------------------------------
+# A PERSISTED CLOSE INDEX FOR PAST QUOTE SHARDS  [2026-12-03, lane clv-fair-close, default OFF]
+# ---------------------------------------------------------------------------
+#
+# The settlement straggler sweep re-streams every past date's quote shard on EVERY
+# board build, and nothing here is cached. MEASURED on refresh-worker 11-27..12-03:
+# 205-683 `CLV_QUOTES_FALLBACK` calls a day costing 547-3,200 s a day, the slow ones
+# soccer stragglers parsing 1-2 M rows for 20-119 s each (11-29 18:33Z: 2026-11-28
+# soccer 119.5 s, 1,085,561 rows). Lane layer2-board-slate-cost put ~100-280 s of
+# that on a fresh board child's first build after each respawn.
+#
+# A past shard is (nearly) immutable, so its answer to "the latest pregame quote of
+# key K at book B" does not depend on WHICH openings ask. This index reads the shard
+# once per version (path, size, mtime_ns), keeps that answer for every key, and is
+# persisted under the reports root so a respawned child starts warm. It is built to
+# give the SAME `shard_best` / `shard_siblings` / `shard_seen` as the streaming loop
+# for any (needed, groups): entries keep their row ordinal so ties resolve exactly as
+# the stream does (first row at the latest stamp wins), entries are bucketed by the
+# event id the stream's raw-line filter matched, and rows with no `commence_time` of
+# their own -- whose kickoff the stream takes from the OPENING -- are kept raw and
+# replayed against the caller's needed/groups.
+#
+# Absent = off = today. Only shards at least `_CLOSE_INDEX_MIN_AGE_DAYS` old are
+# indexed: today's shards still grow, and a full unfiltered parse of a growing shard
+# on every build would cost more than the filtered stream it replaces.
+
+CLOSE_INDEX_ENV = "SYNDICATE_CLV_QUOTE_CLOSE_INDEX"
+_CLOSE_INDEX_MIN_AGE_DAYS = 2
+_CLOSE_INDEX_VERSION = 1
+_CLOSE_INDEX_MEMO: dict[tuple[str, str], tuple[tuple, dict[str, Any]]] = {}
+_CLOSE_INDEX_MEMO_MAX = 64
+
+
+def close_index_enabled() -> bool:
+    return str(os.environ.get(CLOSE_INDEX_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _close_index_eligible(shard: str, cutoff: datetime) -> bool:
+    try:
+        shard_day = datetime.strptime(shard, "%Y-%m-%d").date()
+    except ValueError:
+        return False
+    return (cutoff.date() - shard_day).days >= _CLOSE_INDEX_MIN_AGE_DAYS
+
+
+def _close_index_dir() -> Path:
+    from syndicate.features.shared.refresh_state_store import reports_root
+
+    return reports_root() / "clv_quote_close_index"
+
+
+def _ts_out(value: datetime) -> str:
+    return value.isoformat()
+
+
+def _build_close_index(path: Path) -> dict[str, Any]:
+    """One full pass over a shard. Mirrors `_iter_quote_rows` and the streaming loop row for row."""
+    best: dict[str, dict[str, list]] = {}  # "ev\x1fkeyjson" -> book -> [stamp, price, commence, qkey, ord]
+    sib: dict[str, dict[str, dict[str, list]]] = {}  # "ev\x1fgroupjson" -> book -> selection -> [stamp, price, ord]
+    seen: dict[str, int] = {}  # "ev\x1fkeyjson" -> 1 (a row of this key reached the seen test)
+    raw: list[list] = []  # [ev, key, book, price, stamp, qkey, ord] for rows without their own commence
+    from syndicate.features.shared.odds_book_quotes import quote_key
+
+    ordinal = 0
+    handle = gzip.open(path, "rt", encoding="utf-8") if path.suffix == ".gz" else path.open("r", encoding="utf-8")
+    with handle:
+        for line in handle:
+            match = _QUOTE_EVENT_ID_RE.search(line)
+            if match is None:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(row, dict):
+                continue
+            ordinal += 1
+            event = match.group(1)
+            key = _row_quote_key(row)
+            book = str(row.get("bookmaker") or "").strip().lower()
+            price = _as_float(row.get("price"))
+            if not book or price is None:
+                continue
+            stamp = _parse_ts(row.get("captured_at")) or _parse_ts(row.get("snapshot_ts"))
+            if stamp is None:
+                continue
+            commence = _parse_ts(row.get("commence_time"))
+            if commence is None:
+                raw.append([event, list(key), book, price, _ts_out(stamp), quote_key(row), ordinal])
+                continue
+            kid = event + "\x1f" + json.dumps(list(key))
+            group = _quote_market_group(key)
+            if group is not None and stamp < commence:
+                gid = event + "\x1f" + json.dumps(list(group))
+                by_selection = sib.setdefault(gid, {}).setdefault(book, {})
+                held = by_selection.get(key[3])
+                if held is None or stamp > _parse_ts(held[0]):
+                    by_selection[key[3]] = [_ts_out(stamp), price, ordinal]
+            seen[kid] = 1
+            if stamp >= commence:
+                continue
+            slot = best.setdefault(kid, {})
+            previous = slot.get(book)
+            if previous is None or stamp > _parse_ts(previous[0]):
+                slot[book] = [_ts_out(stamp), price, _ts_out(commence), quote_key(row), ordinal]
+    return {"version": _CLOSE_INDEX_VERSION, "best": best, "sib": sib, "seen": seen, "raw": raw, "rows": ordinal}
+
+
+def _close_index_for(sport: str, shard: str) -> dict[str, Any] | None:
+    """The shard's index, from memory, disk, or one build; None when the shard is absent."""
+    from syndicate.features.shared.odds_book_quotes import resolve_book_quotes_path
+
+    path = resolve_book_quotes_path(sport, shard)
+    if not path.is_file():
+        return None
+    stat = path.stat()
+    version = (str(path), int(stat.st_size), int(stat.st_mtime_ns), _CLOSE_INDEX_VERSION)
+    memo = _CLOSE_INDEX_MEMO.get((sport, shard))
+    if memo is not None and memo[0] == version:
+        return memo[1]
+    target = _close_index_dir() / sport / f"{shard}.json.gz"
+    index: dict[str, Any] | None = None
+    try:
+        with gzip.open(target, "rt", encoding="utf-8") as handle:
+            stored = json.load(handle)
+        if tuple(stored.get("source") or ()) == version:
+            index = stored
+    except (OSError, ValueError, EOFError):
+        index = None
+    if index is None:
+        index = _build_close_index(path)
+        index["source"] = list(version)
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temp = target.with_name(target.name + f".tmp{os.getpid()}")
+            with gzip.open(temp, "wt", encoding="utf-8") as handle:
+                json.dump(index, handle, separators=(",", ":"))
+            os.replace(temp, target)
+        except OSError as exc:
+            print(f"[clv_join] CLV_CLOSE_INDEX_NOT_SAVED sport={sport} shard={shard} {type(exc).__name__}: {exc}",
+                  flush=True)
+    while len(_CLOSE_INDEX_MEMO) >= _CLOSE_INDEX_MEMO_MAX:
+        _CLOSE_INDEX_MEMO.pop(next(iter(_CLOSE_INDEX_MEMO)))
+    _CLOSE_INDEX_MEMO[(sport, shard)] = (version, index)
+    return index
+
+
+def _key_from_json(text: str) -> tuple:
+    return tuple(json.loads(text))
+
+
+def _apply_close_index(
+    index: Mapping[str, Any],
+    shard: str,
+    needed: Mapping[tuple, datetime | None],
+    groups: Mapping[tuple, datetime | None],
+    events: frozenset,
+) -> tuple[dict, dict, set]:
+    """`shard_best`, `shard_siblings`, `shard_seen` exactly as the streaming loop builds them."""
+    # Candidates carry their ordinal: the stream keeps the FIRST row at the latest stamp.
+    best_c: dict[tuple, dict[str, tuple]] = {}
+    sib_c: dict[tuple, dict[str, dict[str, tuple]]] = {}
+    shard_seen: set[tuple] = set()
+
+    def offer_best(key, book, stamp, price, commence, qkey, ordinal):
+        slot = best_c.setdefault(key, {})
+        held = slot.get(book)
+        if held is None or stamp > held[0] or (stamp == held[0] and ordinal < held[5]):
+            slot[book] = (stamp, price, commence, qkey, shard, ordinal)
+
+    def offer_sib(group, book, selection, stamp, price, ordinal):
+        slot = sib_c.setdefault(group, {}).setdefault(book, {})
+        held = slot.get(selection)
+        if held is None or stamp > held[0] or (stamp == held[0] and ordinal < held[2]):
+            slot[selection] = (stamp, price, ordinal)
+
+    for kid, books in (index.get("best") or {}).items():
+        event, _, ktext = kid.partition("\x1f")
+        if event not in events:
+            continue
+        key = _key_from_json(ktext)
+        if key not in needed:
+            continue
+        for book, (stamp, price, commence, qkey, ordinal) in books.items():
+            offer_best(key, book, _parse_ts(stamp), price, _parse_ts(commence), qkey, ordinal)
+    for kid in index.get("seen") or {}:
+        event, _, ktext = kid.partition("\x1f")
+        if event in events:
+            key = _key_from_json(ktext)
+            if key in needed:
+                shard_seen.add(key)
+    if groups:
+        for gid, books in (index.get("sib") or {}).items():
+            event, _, gtext = gid.partition("\x1f")
+            if event not in events:
+                continue
+            group = _key_from_json(gtext)
+            if group not in groups:
+                continue
+            for book, by_selection in books.items():
+                for selection, (stamp, price, ordinal) in by_selection.items():
+                    offer_sib(group, book, selection, _parse_ts(stamp), price, ordinal)
+    for event, key_list, book, price, stamp_text, qkey, ordinal in index.get("raw") or ():
+        if event not in events:
+            continue
+        key = tuple(key_list)
+        wanted = key in needed
+        group = _quote_market_group(key) if groups else None
+        in_group = group is not None and group in groups
+        if not wanted and not in_group:
+            continue
+        commence = needed[key] if wanted else groups[group]
+        stamp = _parse_ts(stamp_text)
+        if commence is None:
+            continue
+        if in_group and stamp < commence:
+            offer_sib(group, book, key[3], stamp, price, ordinal)
+        if not wanted:
+            continue
+        shard_seen.add(key)
+        if stamp >= commence:
+            continue
+        offer_best(key, book, stamp, price, commence, qkey, ordinal)
+    shard_best = {key: {book: entry[:5] for book, entry in books.items()} for key, books in best_c.items()}
+    shard_siblings = {
+        group: {book: {sel: entry[:2] for sel, entry in by_sel.items()} for book, by_sel in books.items()}
+        for group, books in sib_c.items()
+    }
+    return shard_best, shard_siblings, shard_seen
+
+
 def _quote_closes_for_openings(
     pending: list[Mapping[str, Any]],
     sport: str,
@@ -1039,6 +1270,10 @@ def _quote_closes_for_openings(
         "shards_failed": {},
         "rows_parsed": 0,
     }
+    # Only the production loader has a shard on disk to index; an injected loader is read as given.
+    use_index = close_index_enabled() and loader is read_quote_rows_for_events
+    if use_index:
+        stats["shards_indexed"] = []
     shard_of: list[tuple[str, ...]] = []
     not_started: set[int] = set()
     in_play: set[int] = set()
@@ -1091,10 +1326,19 @@ def _quote_closes_for_openings(
         shard_seen: set[tuple] = set()
         parsed = 0
         try:
-            rows = loader(sport, shard, events)
-            if rows is None:
-                stats["shards_absent"].append(shard)
-                continue
+            if use_index and _close_index_eligible(shard, cutoff):
+                index = _close_index_for(sport, shard)
+                if index is None:
+                    stats["shards_absent"].append(shard)
+                    continue
+                shard_best, shard_siblings, shard_seen = _apply_close_index(index, shard, needed, groups, events)
+                stats["shards_indexed"].append(shard)
+                rows = ()
+            else:
+                rows = loader(sport, shard, events)
+                if rows is None:
+                    stats["shards_absent"].append(shard)
+                    continue
             for row in rows:
                 parsed += 1
                 if not isinstance(row, Mapping):
