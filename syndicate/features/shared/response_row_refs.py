@@ -56,7 +56,7 @@ rows disagree on order is sent in full.
 
 THE FAILURE MODE IS "NO SAVING", NEVER "WRONG DATA". A value is omitted from a
 patch only when `_same_on_wire` proves it serialises identically to the base
-row's (type-strict, key order included, NaN and -0.0 always patched). A list
+row's (type-strict, key order included, -0.0 always patched). A list
 that cannot be encoded is left exactly as it was. A row with no unique
 `pick_id` in `ranked_all` travels whole inside its patch.
 
@@ -109,9 +109,14 @@ def _same_on_wire(left: Any, right: Any, depth: int = 0) -> bool:
     Stricter than `blueprints/intelligence.py::_provably_same` in two places,
     because a value omitted here is rebuilt from the OTHER object: dict key ORDER
     must match (a provider that does not sort keys sends it), and a float must
-    match in sign as well (`-0.0 == 0.0`, but they serialise differently). NaN is
-    never equal to itself, so it is always patched; `json_safe_value` then turns
-    both copies into the same `null`.
+    match in sign as well (`-0.0 == 0.0`, but they serialise differently). NaN
+    counts as equal to NaN: every NaN serialises the same way on every path
+    (`json_safe_value` makes it `null`, bare `json.dumps` writes `NaN`,
+    `allow_nan=False` raises either way). Patching it instead made the response
+    depend on object identity: the shared board copy is a pickle, which gives each
+    NaN its own object, so the worker that adopted the copy sent `"line": null`
+    patches the building worker did not, and the page's response_hash churned on
+    an unchanged board (measured on the fleet 2026-12-03, lane board-memory-owner).
     """
     if left is right:
         return True
@@ -142,7 +147,7 @@ def _same_on_wire(left: Any, right: Any, depth: int = 0) -> bool:
                 if lv != rv:
                     return False
             elif t is float:
-                if lv != rv or (lv == 0.0 and math.copysign(1.0, lv) != math.copysign(1.0, rv)):
+                if not _same_float(lv, rv):
                     return False
             elif not _same_on_wire(lv, rv, depth + 1):
                 return False
@@ -160,7 +165,7 @@ def _same_on_wire(left: Any, right: Any, depth: int = 0) -> bool:
                 if lv != rv:
                     return False
             elif t is float:
-                if lv != rv or (lv == 0.0 and math.copysign(1.0, lv) != math.copysign(1.0, rv)):
+                if not _same_float(lv, rv):
                     return False
             elif not _same_on_wire(lv, rv, depth + 1):
                 return False
@@ -169,8 +174,11 @@ def _same_on_wire(left: Any, right: Any, depth: int = 0) -> bool:
 
 
 def _same_float(left: float, right: float) -> bool:
+    # NaN equals NaN here: both go on the wire as the same value, and a
+    # pickle round trip (the shared board copy) gives each NaN its own
+    # object, so the `is` shortcut no longer catches them.
     if left != right:
-        return False
+        return left != left and right != right
     return left != 0.0 or math.copysign(1.0, left) == math.copysign(1.0, right)
 
 

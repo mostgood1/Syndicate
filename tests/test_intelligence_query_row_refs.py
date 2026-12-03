@@ -297,7 +297,6 @@ def test_a_duplicated_pick_id_references_nothing():
     (1, 1.0),            # int vs float: == but serialise differently
     (1, True),           # int vs bool
     (0.0, -0.0),         # == but "-0.0"
-    (float("nan"), float("nan")),
     ({"a": 1, "b": 2}, {"b": 2, "a": 1}),   # same items, other order
     ([1, 2], (1, 2)),
 ])
@@ -354,3 +353,23 @@ def test_the_input_is_not_mutated():
     before = _in_order(doc)
     rr.encode_row_refs(doc, sort_keys=True)
     assert _in_order(doc) == before
+
+
+def test_nan_is_not_patched_so_the_shared_copy_encodes_like_the_built_board():
+    """A pickled board (the shared copy another web worker adopts) gives each NaN its
+    own object. The encoding must not depend on that, or the response hash differs
+    by worker on an unchanged board (fleet, 2026-12-03)."""
+    import pickle
+
+    nan = float("nan")
+    ranked = [{"pick_id": "a", "line": nan, "p": 0.5}]
+    built = {"ranked_all": ranked, "top_opportunities": [ranked[0]], "board_contract": {"cards": [dict(ranked[0])]}}
+    adopted = pickle.loads(pickle.dumps(built))
+    assert adopted["ranked_all"][0]["line"] is not adopted["board_contract"]["cards"][0]["line"]
+    assert rr._same_on_wire(float("nan"), float("nan")) is True
+    enc_built = rr.encode_row_refs(built)
+    enc_adopted = rr.encode_row_refs(adopted)
+    for path in ("top_opportunities", "board_contract.cards"):
+        assert enc_adopted[rr.RESPONSE_KEY][path]["patch"] == [None]
+    assert _wire(enc_built) == _wire(enc_adopted)
+    assert _wire(rr.decode_row_refs(copy.deepcopy(enc_adopted))) == _wire(adopted)
