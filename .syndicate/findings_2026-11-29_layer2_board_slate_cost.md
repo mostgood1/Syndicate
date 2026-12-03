@@ -265,3 +265,37 @@ Leads: (c) the overlay rebuilds the cold NBA box index (~2.3 s) and soccer match
 tick because its read cache is new each tick (lane #790 / overlay owner); (d) a refresh-worker-wide freeze
 11-29 20:44:28-20:53:09Z: log `/proc/pressure/memory` in MEMORY_WATCHDOG so the next one can be attributed
 (fleet ops).
+
+## 11. Queued for the 12-08 window — the load's pre-registration (written 2026-12-03 ~10 PM CST 12-02 / 04Z 12-03, BEFORE any load)
+
+Amyn pressed "Add it to 12-08" (project chat card, relayed 2026-12-03 03:44Z). That is an ADD, not a LOAD YES: the
+load still needs Amyn's own 12-07 `LOAD YES` line under this item's letter in `.syndicate/window_2026-12-08_batch.md`.
+
+- **Line:** APPEND `REFRESH_WORKER__SYNDICATE_CLV_SAME_BOOK_INDEX=1` (the board child is refresh-worker's; web and
+  live-odds-worker stay absent = off, and their CLV reports are identical either way). REQUIRED: PR #152's code on
+  `origin/main` (merge no earlier than 05Z 12-04). Kit + after-up reader: `C:\tmp\w1208_clvindex\` (sha16s recorded in
+  lane `layer2-board-slate-cost` when built; handed to lane `window-1208-batch` for its letter and rehearsal).
+- **Betting change: yes** (board cadence). It rides the batch's one count restart.
+- **Revert:** remove the line, then a drained down/up (absent = off = the shipped scan).
+
+**Prediction (section 7's P1-P5 stand as registered; these make them concrete for the first Saturday after the load,
+12-12, 12:30-6 PM CST, against Sat 11-28; same readers; CONFOUNDED unless >= 20 games live and the
+`BOOK_QUOTES_LATEST_STATS` us/row clock factor is within 0.8-1.25 of 7.2 us; with the 11-29 host-stall finding
+(section 10), builds that overlap a refresh-worker log gap > 60 s are excluded and counted):**
+
+- P1 reachability: after-up reader `T_LOADED_MET` (every `CLV_SAME_BOOK` line `mode=on`), no new
+  `ORDER_CLV_FAILED` / `SETTLEMENT_FAILED`.
+- P2 commit-phase CLV per build p50 <= 25 s (11-28: 33.1 s); soccer commit-phase call p50 <= 12 s (19.2 s). The ON
+  line's `seconds` per call should read under 10% of the same sport's pre-load OFF `seconds` at a comparable
+  `entries x markets`.
+- P3 settlement-phase CLV per build p50 lower by >= 5 s (the quote fallback dominates and is untouched here; lane
+  clv-fair-close may change it, which would CONFOUND P3: stated, not guessed).
+- P4 `board_publication` p50 lower by >= 10 s against the comparable baseline, build count stated.
+- P5 identity at the switch: `ORDER_CLV` `resolved` / `same_book_n` / `same_book_avg_clv_pct` on the first build
+  after the up equal the last build before within one cycle's drift.
+- **P6 identity by replay (new):** on a fleet date-sport from the week after the load, `compute_clv_for_date` run
+  OFF and ON from the loaded code (offline, nice 19, writers refused) gives identical reports except rows appended to
+  live files between runs, as in section 4's 8 cases; and the board's plans are unchanged in content: the
+  switch reaches no row selection or stake (it changes only the time taken to produce the same `order_clv`).
+- FALSIFIED if P2 reads > 28 s with the clock factor in range, if any P5 field steps, or if P6 finds a differing
+  report row.
