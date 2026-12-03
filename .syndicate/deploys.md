@@ -65761,3 +65761,15 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - Env: unchanged. local_production.env sha16 4472a7b75ca26ca1 (mtime = the 11-30 20:48Z up); `fleet_role_env_reading.py compare --before run/env_before_880_1203.json` -> "COMPARE: OK -- only expected changes" (GIT_COMMIT, INSTANCE_ID, WSL_INTEROP).
 - Side effect: the 17:29:31Z entry's owed verify (bought chips priced once refresh-worker loads 8869f8bad) is now readable; refresh-worker runs 27f5dead9.
 - betting change: no (no switch-on, no env change; every runtime commit in range is default-off, logging, display or byte-identical).
+
+## 2026-12-03 22:25Z (4:25 PM CST) -- RIDE-ALONG NOTE (no deploy): PR #162 merged to main, `00a316d00` (owner lane `syndicate-decision-engine`, folded child `inplay-fresh-price-loss`)
+- betting change: no
+- What: in-play consensus-lead Suggested guard, DEFAULT OFF (`SYNDICATE_SUGGESTED_CONSENSUS_LEAD_GUARD`, absent = off); new quote key
+  `consensus_age_seconds` on in-play rows only (dropped from the page payload via `_UNCONSUMED_QUOTE_FIELDS`); recorder field `ca`.
+  Merged on Amyn's "proceed" (2026-12-03 22:21Z) to "Can I merge PR #162?".
+- Why it changes no bet: with the switch absent `_suggested_reasons` adds nothing (tests off != on in
+  `tests/test_suggested_consensus_lead_guard.py`); live plans refuse entries after commence anyway. CI `test` + `pytest-baseline` passed
+  (run 47180635631, after one re-run of an unrelated thread-timing test).
+- Loads on the next fleet ff (board build on refresh-worker / web). verify: the first fleet build after it carries `ca` (non-null on
+  in-play rows) in `reports/intelligence/opportunity_population/<date>__nba__part*.jsonl`; that board date starts the pre-registered
+  14-day forward test (`.syndicate/findings_2026-12-03_inplay_suggested_age.md`).
