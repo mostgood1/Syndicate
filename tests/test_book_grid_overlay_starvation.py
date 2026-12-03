@@ -28,7 +28,7 @@ BOX_FIELDS = ["date", "game_id", "TEAM_ABBREVIATION", "PLAYER_NAME", "MIN", "PTS
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
-    for name in ("SYNDICATE_PROP_EVIDENCE_BOX_INDEX", "SYNDICATE_INPLAY_OVERLAY_BUILD_CONTEXT",
+    for name in ("SYNDICATE_PROP_EVIDENCE_BOX_INDEX", "SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM", "SYNDICATE_INPLAY_OVERLAY_BUILD_CONTEXT",
                  "SYNDICATE_INPLAY_OVERLAY_EVIDENCE_SECONDS", "SYNDICATE_INPLAY_OVERLAY"):
         monkeypatch.delenv(name, raising=False)
 
@@ -477,3 +477,36 @@ def test_a_fast_call_logs_nothing(counted_text, capsys):
     context = {"selected_date": "2026-11-11", "recent_matchup": {"read_cache": {}, "spent": {}, "logged": set()}}
     assert rc.row_recent_matchup_text(PROP, context) == "Recent form: x"
     assert "RECENT_MATCHUP_SLOW_CALL" not in capsys.readouterr().out
+
+
+# --- todo #872 section 12: stream the box sources into the index, keep no parsed rows ---------------------------
+
+
+@pytest.mark.parametrize("name", ["Jalen Brunson", "Jalen Brunson Jr.", "DJ Carton", "Stephen Curry", "Nobody Here"])
+def test_streaming_keeps_no_parsed_rows_and_the_index_is_identical(nba_root, monkeypatch, capsys, name):
+    with C.build_read_cache({}) as off_cache:
+        sources = bb._box_sources("nba", "2026-11-12")
+        off_index = bb._box_index("nba", sources)
+        off_games = bb._box_games("nba", name, "2026-11-12")
+    monkeypatch.setenv("SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM", "1")
+    with C.build_read_cache({}) as on_cache:
+        on_index = bb._box_index("nba", sources)
+        on_games = bb._box_games("nba", name, "2026-11-12")
+    # off != on: off keeps every source's parsed rows in the cache, on keeps none of them.
+    assert sum(1 for key in off_cache if key[0] == "csv") == len(sources)
+    assert not any(key[0] == "csv" for key in on_cache)
+    assert any(key[0] == "box_index" for key in on_cache)
+    assert on_index == off_index
+    assert on_games == off_games == _walk("nba", name, "2026-11-12", monkeypatch)
+    out = capsys.readouterr().out
+    assert "BOX_INDEX_BUILT sport=nba stream=off sources=" in out
+    assert "BOX_INDEX_BUILT sport=nba stream=on sources=" in out and "cache_csv_rows=0 " in out
+
+
+@pytest.mark.parametrize("raw,expected", [(None, False), ("off", False), ("1", True), ("ON", True)])
+def test_stream_absent_is_off(monkeypatch, raw, expected):
+    if raw is None:
+        monkeypatch.delenv("SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM", raising=False)
+    else:
+        monkeypatch.setenv("SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM", raw)
+    assert bb._box_index_stream_enabled() is expected

@@ -36,6 +36,7 @@ from __future__ import annotations
 import ast
 import logging
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -243,6 +244,31 @@ def _box_index_enabled() -> bool:
     return str(os.environ.get("SYNDICATE_PROP_EVIDENCE_BOX_INDEX") or "").strip().lower() not in _BOX_INDEX_OFF
 
 
+# STREAM THE SOURCES INTO THE INDEX (todo #872 findings section 12, lane layer2-board-slate-cost). With the
+# index on, `_box_index` is the ONLY reader of these CSVs inside a read cache, yet `common.iter_csv` keeps every
+# parsed row in that cache for the whole build: measured 2026-12-03 on an NBA replay, 345 MB of parsed rows
+# beside the 103 MB index (RSS +481 MB), held in the refresh-worker PARENT by each in-play overlay build. On,
+# the index reads each source straight from disk and the read cache keeps only the index. Same rows, same
+# order (csv.DictReader over the same file), so the index is identical. The walk (index off, or a source that
+# cannot be stat'ed) still reads through the cache, as before.
+# Switch: SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM (1/true/yes/on; absent = off = rows kept in the cache).
+_BOX_INDEX_STREAM_ON = frozenset({"1", "true", "yes", "on"})
+
+
+def _box_index_stream_enabled() -> bool:
+    return str(os.environ.get("SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM") or "").strip().lower() in _BOX_INDEX_STREAM_ON
+
+
+def _iter_box_rows(path: Path, stream: bool):
+    if not stream:
+        yield from C.iter_csv(path)
+        return
+    import csv as _csv
+
+    with open(path, encoding="utf-8", newline="") as handle:
+        yield from _csv.DictReader(handle)
+
+
 def _box_row_identity(sport: str, row: dict[str, Any]) -> tuple[str, str, str]:
     """(game_id, team, player name) of one box row, the same way for the walk and the index."""
     game_id = str(row.get("game_id") or row.get("gameId") or "").strip()
@@ -270,9 +296,11 @@ def _box_index(sport: str, sources: list[Path]) -> tuple[list[tuple], dict[str, 
     rows: list[tuple] = []
     by_key: dict[str, list[int]] = {}
     by_game_teams: dict[str, set[str]] = {}
+    stream = _box_index_stream_enabled()
+    built_started = time.perf_counter()
     for path in sources:
         try:
-            for row in C.iter_csv(path):
+            for row in _iter_box_rows(path, stream):
                 game_id, team, name = _box_row_identity(sport, row)
                 if game_id and team:
                     by_game_teams.setdefault(game_id, set()).add(team)
@@ -288,6 +316,15 @@ def _box_index(sport: str, sources: list[Path]) -> tuple[list[tuple], dict[str, 
             logger.exception("prop_evidence basketball: unreadable %s", path)
     index = (rows, by_key, by_game_teams)
     cache[key] = index
+    # Once per index build (a cold read cache), both modes: the switch's reachability marker, and how many
+    # parsed source rows the read cache now holds (0 for these sources when streaming).
+    held = sum(len(value) for cache_key, value in cache.items()
+               if isinstance(cache_key, tuple) and cache_key and cache_key[0] == "csv" and isinstance(value, list))
+    print(
+        f"[prop_evidence] BOX_INDEX_BUILT sport={sport} stream={'on' if stream else 'off'} sources={len(sources)} "
+        f"rows={len(rows)} cache_csv_rows={held} seconds={time.perf_counter() - built_started:.2f}",
+        flush=True,
+    )
     return index
 
 

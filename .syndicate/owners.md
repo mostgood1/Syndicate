@@ -40,6 +40,13 @@
 >   only by lane `ledger-owner`. Any other owner who sees ledger hygiene owed sends it a lead
 >   (`area:ledger`). Each owner still writes its OWN block, its own children's lines and its
 >   own area's leads and todo items.
+> - **Idle work lands default-off, or with a claimed ff and a deploys entry**
+>   `[2026-12-03, fleet-ops via coordinator]`. A default-ON runtime commit on main with no
+>   `deploys.md` entry saying `- betting change: no` makes the 12-08 batch cut its TARGET at that
+>   commit's parent, which holds back everything landed after it. So code from idle ideation goes
+>   behind a switch whose ABSENT value is off (check the code's default: absent is not always
+>   off), or ships with its own claimed ff and a `deploys.md` entry. Ledger, docs, tests and
+>   local-only tools are not runtime and need neither.
 >
 > Checked by `scripts/check_area_owners.py` at session start (WARN-ONLY until
 > the date in its `ENFORCE_FROM`, then it flags the ledger INCOHERENT).
@@ -60,7 +67,7 @@
 | live-rail | `/rail-watch` | `syndicate/blueprints/rail_watch.py`; `syndicate/features/shared/live_*`; `syndicate/features/shared/cell_calibration.py`; `syndicate/features/shared/inplay_*` | layer2-rail-monitor | - | 2026-11-29 |
 | execution | `/portfolio`; `/api/portfolio` | `pipeline/execute_portfolio.py`; `pipeline/portfolio_commit.py`; `pipeline/kalshi_*`; `pipeline/polymarket_*`; `pipeline/novig_*`; `pipeline/venue_odds_loop.py`; `syndicate/blueprints/portfolio_books.py`; `syndicate/features/shared/execution_*`; `syndicate/features/shared/kalshi_*`; `syndicate/features/shared/polymarket_*`; `syndicate/features/shared/venue_*`; `syndicate/features/shared/portfolio_*`; `syndicate/features/shared/clv_*`; `syndicate/features/portfolio_summary.py`; `syndicate/features/bankroll_manager.py` | portfolio-monitor | - | 2026-11-29 |
 | decision-engine | - | `syndicate/features/simulation_engine.py`; `syndicate/features/shared/decision_*`; `syndicate/features/shared/engine_*`; `syndicate/features/shared/syndicate_fair*`; `syndicate/features/shared/staked_probability_profile.py`; `syndicate/features/shared/probability_*` | syndicate-decision-engine | - | 2026-11-29 |
-| intelligence | `/intelligence`; `/api/intelligence`; `/syndicate`; `/api/syndicate` | `syndicate/blueprints/intelligence.py`; `syndicate/blueprints/ask_the_syndicate*`; `syndicate/features/intelligence*`; `pipeline/intelligence_entrypoint.py`; `pipeline/intelligence_pipeline.py`; `pipeline/intelligence_models.py`; `pipeline/evidence_builder.py`; `pipeline/formatter.py` | - | decision-engine | 2026-11-29 |
+| intelligence | `/intelligence`; `/api/intelligence`; `/syndicate`; `/api/syndicate` | `syndicate/blueprints/intelligence.py`; `syndicate/blueprints/ask_the_syndicate*`; `syndicate/features/intelligence*`; `pipeline/intelligence_entrypoint.py`; `pipeline/intelligence_pipeline.py`; `pipeline/intelligence_models.py`; `pipeline/evidence_builder.py`; `pipeline/formatter.py` | intelligence-owner | - | 2026-12-03 |
 | cheat-sheets | `/cheatsheets`; `/api/cheatsheets` | `syndicate/blueprints/cheat_sheets.py`; `syndicate/features/shared/cheat_sheet*`; `syndicate/features/shared/play_card*` | cheat-sheets | - | 2026-11-29 |
 | evaluation | `/model-scorecard`; `/api/model-scorecard`; `/intelligence/opportunity-board` | `syndicate/blueprints/model_scorecard.py`; `syndicate/blueprints/opportunity_board.py`; `syndicate/features/shared/model_scorecard.py`; `syndicate/features/shared/daily_optimizer.py`; `syndicate/features/shared/intelligence_evaluation.py`; `pipeline/performance_aggregator.py` | product-optimization-program | - | 2026-11-29 |
 | surfaces | `/`; `/api/home`; `/market-board` | `syndicate/blueprints/home.py`; `syndicate/blueprints/layer1_page.py`; `syndicate/blueprints/sports.py`; `syndicate/templates/*`; `syndicate/static/*` | surface-consistency-oversight | - | 2026-11-29 |

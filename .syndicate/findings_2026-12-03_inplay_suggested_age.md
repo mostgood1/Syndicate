@@ -114,3 +114,29 @@ the book that moved first is the lag, not an edge.
 books' median clock is not Suggested (or is shown with that reason). A Suggested change is a betting
 change, frozen after 12-08: the user's call as a freeze exception. No money today (no in-play plan entries).
 Not tested: other sports (NBA only here; NCAAB is the next largest).
+
+## NCAAB replication (same script, `--sport ncaab`, ~12:45 PM CST)
+
+6,692 rows, 5,875 joined; rebuild check |diff| p50 6 s, p90 12 s. Fresh: priced book ahead of consensus
+(gap > 60 s) **-6.62% [-11.16, -2.31], 764 games**; together -2.01% [-6.26, +2.37]; consensus quiet > 300 s
+-6.02% [-11.02, -0.83]; consensus moved after the priced book +5.97% [-3.21, +14.80]. Old prices: consensus
+moved after the priced book **+11.14% [+3.31, +20.90]**; priced book ahead -15.98% [-30.10, -1.96]. Same
+pattern as NBA, independently.
+
+## Built default-off: draft PR https://github.com/mostgood1/Syndicate/pull/162
+
+`SYNDICATE_SUGGESTED_CONSENSUS_LEAD_GUARD` (absent = off). Reason `priced_book_ahead_of_consensus` when
+`consensus_age_seconds - book_age_seconds > 60`. Merge = betting change no; switch on = betting change yes.
+
+## PRE-REGISTERED FORWARD TEST (written 2026-12-03 ~12:55 PM CST, before any forward data)
+
+- **Population:** in-play Suggested rows (recorder `sg` true, phase live, NBA + NCAAB) from the first board
+  date after `ca` is recorded on the fleet (the PR's merge reaching the roles) for 14 days, or to the first
+  date with >= 200 graded games in each cell if later. Graded by `grade_suggested_set`'s grader.
+- **Cells:** A = `ca - ba > 60` (the guard would refuse), B = `abs(ca - ba) <= 60`.
+- **PASS:** A's ROI below B's, and A's ROI 95% game-bootstrap CI upper bound < 0, pooled NBA + NCAAB.
+- **FAIL:** A's ROI >= B's, or A's CI includes 0 with A's point >= -1%. Anything between: HOLD, extend 14 days.
+- With the switch ON, `sg` is false on A rows, so the forward cells are read from the recorder's unsuggested
+  in-play records carrying reason `priced_book_ahead_of_consensus` (the reason is recorded in the board, not
+  the recorder; read via the decision records) -- simpler: grade with the switch OFF, so A rows stay `sg` true.
+  **Therefore the forward test runs with the switch OFF**, and the switch is a load decision AFTER it reads.
