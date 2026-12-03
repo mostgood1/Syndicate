@@ -200,3 +200,21 @@ def test_owner_block_newest_line_reads_bold_and_nested_bullets():
     lane = ow.parse_lanes(text)["cheat-sheets"]
     assert lane["last"][:2] == ("RETURNED", "2026-11-30")
     assert [o[1] for o in lane["owed"]] == ["2026-11-28"]
+
+
+def test_fleet_copy_is_written_atomically_and_never_raises(tmp_path):
+    # 2026-12-03: the app's /ops/dashboards Owners tab serves <data_root>/reports/owner_watch/index.html.
+    import importlib.util, sys
+    from pathlib import Path as _P
+    spec = importlib.util.spec_from_file_location(
+        "_ow_fleet_copy", _P(__file__).resolve().parents[1] / "scripts" / "owner_watch" / "build_owner_watch.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    assert mod.write_fleet_copy("<html>x</html>", str(tmp_path)) == "ok"
+    out = tmp_path / "reports" / "owner_watch" / "index.html"
+    assert out.read_text(encoding="utf-8") == "<html>x</html>"
+    assert not (out.parent / "index.html.tmp").exists()
+    blocker = tmp_path / "file_not_dir"
+    blocker.write_text("x", encoding="utf-8")
+    assert mod.write_fleet_copy("<html>y</html>", str(blocker)).startswith("FAILED(")

@@ -1379,13 +1379,14 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### owner-watch-dashboard — OPEN — opened 2026-12-02 — session 02c4cd9f-2d8b-4711-88be-dbb73934d2b4
 - Area: fleet-ops
 - Goal: Owner Watch: a hub tab with one panel per owner area (owners.md) so each owner lane sees its feeds' freshness, live edge context per sport (state, shape, pace, model-vs-line gaps, flags, withheld reasons), nightly live accuracy and the edge-accuracy cells; version the hub builder in the repo. Read-only, local Windows hub only, nothing loads into the fleet; betting change no.
-- Files: scripts/owner_watch/*; scripts/dashboards/*; tests/test_owner_watch.py
+- Files: scripts/owner_watch/*; scripts/dashboards/*; tests/test_owner_watch.py, syndicate/blueprints/ops_dashboards.py, tests/test_ops_dashboards_route.py
 - Hypothesis: n/a (a dashboard, not diagnostic)
 - Falsification test: n/a
 - Verification: the hub's Owners tab renders all 16 areas from a live build; build.log shows incremental ledger reads after the first run
 - Blocked by: none
 - BUILT 2026-12-02: installed locally 8:21 AM CST (C:\SyndicateProd\owner_watch\build_owner_watch.py; hub builder replaced, old copy build_hub.py.bak-20261202). First hub cycle: `owners: ok`, owner page 115,937 bytes, 16 areas; ledger reads 10.1 s on a fresh cache, then ~4 s incremental. Previewed over http: `#owners/college-basketball` opens the tab at that area; Engine / Portfolio / Rail tabs unchanged. 8 tests pass (tests/test_owner_watch.py). Not a fleet deploy; betting change no.
 - OWED 2026-12-02 (todo.md is claimed by lane wncaab-inplay-anchor-build, so these live here until it is free; intended todo id #883): (a) wire FG% / fouls / bonus / foul-trouble columns to the edge-accuracy thread's play-by-play capture when it lands (`PBP_CONTEXT_GLOB`); (b) that thread to write its tracker output to C:\SyndicateProd\owner_watch\inputs\live_edge_accuracy_latest.json (asked via the coordinator 12-02); the page falls back to C:\tmp\live_edge_accuracy\out_*.json meanwhile.
+- 2026-12-03 (fleet-ops-owner, owner of area fleet-ops, for the dashboard auditor via the coordinator): the in-app hub /ops/dashboards gets an Owners tab (`owners` -> reports/owner_watch/index.html), and the builder writes that fleet copy each build (`write_fleet_copy`, best effort, `fleet_copy=` on each build.log line). Files widened to syndicate/blueprints/ops_dashboards.py, tests/test_ops_dashboards_route.py. Install after PR #163 merges: copy build_owner_watch.py to C:\SyndicateProd\owner_watch. Web display only; betting change no.
 ### nhl-any-line-pricing — OPEN — opened 2026-12-02 — session d2b08425-3c41-4693-8d5f-dbb3cea40925
 - Area: nhl
 - Goal: Todo #751 (user 'proceed' 12-02 on the NHL owner thread): every quoted NHL full-game total and puck line on the pregame board carries a model probability from hockeysim's own settled goal-total and margin distributions, behind SYNDICATE_NHL_ANY_LINE_PRICING (default off, a betting change that loads only in a window with the user's LOAD YES)

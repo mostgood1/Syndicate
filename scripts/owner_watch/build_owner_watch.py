@@ -1364,6 +1364,22 @@ def build(data_root: str, repo: Path, out_dir: Path) -> tuple[str, dict[str, Any
                   "lanes": lanes_src, "edge_src": edge_src}
 
 
+def write_fleet_copy(page: str, data_root: str) -> str:
+    """Atomic copy onto the fleet data root, `reports/owner_watch/index.html`: the web app's `/ops/dashboards`
+    Owners tab serves that file (2026-12-03, the app is the one place to look; same pattern as engine_watch).
+    Best effort: a failed copy is logged and never fails the local build. Returns "ok" or the error."""
+    try:
+        target = Path(data_root) / "reports" / "owner_watch" / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name("index.html.tmp")
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(page)
+        os.replace(tmp, target)
+        return "ok"
+    except OSError as exc:
+        return f"FAILED({type(exc).__name__})"
+
+
 def main(argv: Iterable[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data-root", default=os.environ.get("OWNER_WATCH_DATA_ROOT", DEFAULT_DATA_ROOT))
@@ -1387,7 +1403,8 @@ def main(argv: Iterable[str] | None = None) -> int:
         tmp = out_dir / "index.html.tmp"
         tmp.write_text(page, encoding="utf-8")
         os.replace(tmp, out_dir / "index.html")
-        msg, rc = f"ok {len(page)} bytes in {time.time() - t:.1f}s {json.dumps(info)}", 0
+        fleet = write_fleet_copy(page, args.data_root)
+        msg, rc = f"ok {len(page)} bytes in {time.time() - t:.1f}s fleet_copy={fleet} {json.dumps(info)}", 0
     except Exception as exc:  # noqa: BLE001 - a failed build must log, not kill the hub task
         msg, rc = f"FAILED {type(exc).__name__}: {exc}", 1
     try:
