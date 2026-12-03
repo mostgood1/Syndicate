@@ -476,6 +476,7 @@ death, never life — do not invert it.
 - STATUS 12:05 PM CST 12-02: gap-k re-test PRE-REGISTERED (2391c0f37, findings_2026-12-02_live_rail_gap_k.md s2; grade ~1 AM CST 12-08). Module live_gap_calibration.py + 21 tests landed default-off (switch SYNDICATE_LIVE_GAP_CALIBRATION, absent = off) and NOT IMPORTED by anything: the one hook line belongs in live_gameline_join._cell_calibrate, a region claimed by lanes soccer-live-lane-age-ceiling and cell-calibration-847d-fixes, so it waits on a loan (patch C:/tmp/railown_k/hook_cell_calibrate.patch). Betting change no until switched on in a window.
 - STATUS 12:25 PM CST 12-02: the gap-k hook is ON MAIN default-off (7d4010769, loan per user "proceed" 12:09 PM CST): live_gameline_join._cell_calibrate tries live_gap_calibration only where #847 (d) did not act, stamped under (d)'s LIVE_PROB_MARKER so optimizer_overlay skips edge_shrink (evaluation's condition); switch absent = byte-identical (tested), off != on through the real join and the stake factor; 81 + 94 tests pass. A fleet ff carries it inert. Next: grade the pre-registered re-test at the 1:20 AM CST 12-08 wake; PASS makes it eligible for the 12-08 window (or 12-22) with the user's LOAD YES. NCAAF cells are spreads only, so #835 (totals) does not touch them.
 - STATUS 10:12 AM CST 12-03: the 12-02 close is written (`.syndicate/findings_2026-12-02_layer2_rail_monitor.md`). It ran late, at the user's "proceed": cron b0d262f9 did not fire at 1:17 AM 12-03 and is listed for 1:17 AM 12-04. 626 flags / 98 games, 0.486 vs fair 0.471 (CI [-0.021, +0.054]); P1-P4, P6 and P8 MET (P2 median 434 s, max 1,548 s). The probe fix's first live day is MET: missed 0, held 61 (25 games, all end_game_state_stale), false 0, 0 drift. #873's kickoff stack is mostly filled: the reserve was granted twice at 8-9 live soccer games. A European afternoon stack is still untested.
+- CHILD 2026-12-03: lane live-verdict-price-paid opened in this area by session 2b066509-490b-403c-9210-c6f0755ba644 (scripts/lane_open.py --area live-rail).
 
 ### engine-learner — OPEN — opened 2026-11-16 — session e32fef1a-01e8-4afe-a284-01acd3728545
 - Area: decision-engine (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
@@ -1358,6 +1359,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: In-play Suggested rows (sg=true, live phase) whose priced book's number had not moved for over 300 s (ba>300) realise worse flat ROI than in-play Suggested rows at ba<=120 s, and worse than their own market EV; the age bands 121-300 and 301-900 sit between. Background: these rows pass every current gate (live lane ba<=900, seen-age<=300, grid stale = seen-lag only), so book-clock age is the one freshness clock nothing on the Suggested path reads.
 - Falsification test: ROI at ba>300 is not below ROI at ba<=120 (point estimate), or the game-bootstrap CIs of the two overlap by more than half, on at least 150 graded games per band; or fewer than 150 graded games exist at ba>300 (then INSUFFICIENT, no build).
 - Verification: Grade sg=true live-phase records 2026-10-15..2026-12-02 from the fleet's opportunity_population recorder with grade_suggested_set's own grader, sliced by ba band and sport; report bets, games, ROI, market EV, CI per band.
+- Blocked by: none
+
+### live-verdict-price-paid — OPEN — opened 2026-12-03 — session 2b066509-490b-403c-9210-c6f0755ba644
+- Area: live-rail
+- Goal: Show the price we paid on Kalshi/Polymarket live buys: carry the order's fill/requested price into live_verdict's bought/ordered entries and chip text; plus the 11-29 'not judged yet' wording lead. Display only, betting change no.
+- Files: syndicate/features/shared/live_verdict.py (_order_american, _order_entry, tag_for text ONLY), tests/test_live_verdict.py
+- Hypothesis: n/a
+- Falsification test: n/a
+- Verification: tests/test_live_verdict.py: a filled Kalshi order at fill_price 0.53 reads 'bought at Kalshi -113'; a resting order shows its requested price; an old doc with no price still reads 'bought at Kalshi'. After load, the surface_consistency daily run counts the bought chip as priced (venue_price_hidden falls).
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)

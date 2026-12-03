@@ -236,6 +236,30 @@ def test_orders_make_a_pick_bought_or_resting(monkeypatch):
     assert doc["lines"][ids["old-pick"]]["suggested"] is False
 
 
+def test_bought_and_resting_entries_carry_the_price_paid():
+    # The 12-02 `venue_price_hidden` case: Kalshi filled at 0.53 (a probability, the venue's unit) on a line
+    # the board showed only at BetMGM -115. The price paid must reach the entry in American odds.
+    filled = live_verdict._order_entry([
+        {"status": "filled", "submitted_at": "2026-12-02T23:00:00Z", "fill_price": 0.53, "requested_price": -115},
+    ])
+    assert (filled["state"], filled["price"]) == ("bought", -113)
+    # No fill price reported: the price the order asked for.
+    asked = live_verdict._order_entry([{"status": "filled", "submitted_at": "x", "requested_price": -113}])
+    assert asked["price"] == -113
+    resting = live_verdict._order_entry([{"status": "submitted", "submitted_at": "x", "requested_price": 120}])
+    assert (resting["state"], resting["price"]) == ("ordered", 120)
+    # An ambiguous unit (between 1 and 100 from zero) is never guessed: no price, not a wrong one.
+    unknown = live_verdict._order_entry([{"status": "filled", "submitted_at": "x", "fill_price": 5}])
+    assert "price" not in unknown
+    # The chip names it; an older document without a price still reads as before.
+    doc = _doc({"p": {"state": "bought", "venues": {"kalshi": {"state": "bought", "price": -113},
+                                                    "polymarket": {"state": "ordered", "price": -113}}},
+                "o": {"state": "bought", "venues": {"kalshi": {"state": "bought"}}}})
+    assert live_verdict.tag_for("p", doc)["detail"].startswith(
+        "bought at Kalshi -113; order resting at Polymarket -113")
+    assert live_verdict.tag_for("o", doc)["detail"].startswith("bought at Kalshi (as of")
+
+
 def test_reachability_no_execution_venue_means_no_claims(monkeypatch):
     mod, _ = _run_commit(monkeypatch, execution_venue=None)
     doc = _read_doc(mod)

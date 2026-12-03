@@ -169,19 +169,57 @@ def _num(value: Any, nd: int = 2) -> float | None:
         return None
 
 
+def _order_american(order: Mapping[str, Any], *fields: str) -> int | None:
+    """The first of `fields` on an order as American odds, or None.
+
+    Both units occur on a ledger order: the board's `requested_price` is American odds, a venue's
+    `fill_price` is a probability in (0, 1). Magnitude decides, as `execution_ledger._price_as_probability`
+    does: anything between 1 and 100 from zero is ambiguous and is skipped rather than guessed.
+    """
+    from syndicate.features.shared.venue_quote_adapters import probability_to_american
+
+    for field in fields:
+        try:
+            value = float(order.get(field))
+        except (TypeError, ValueError):
+            continue
+        if value != value:
+            continue
+        if 0.0 < value < 1.0:
+            american = probability_to_american(value)
+            if american is not None:
+                return american
+        elif abs(value) >= 100.0:
+            return int(round(value))
+    return None
+
+
 def _order_entry(orders: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
-    """The best order on one position at one venue: filled, then resting, then rejected/failed."""
+    """The best order on one position at one venue: filled, then resting, then rejected/failed.
+
+    A bought or resting entry carries the PRICE PAID (American odds): the fill price when the venue reported
+    one, else the price the order asked for. Without it, a venue fill better than the board's best price was
+    on no surface (12-02 `venue_price_hidden`: Kalshi/Polymarket -113 on an alt spread shown as BetMGM -115).
+    """
     if not orders:
         return None
     filled = [o for o in orders if o.get("status") == _FILLED]
     if filled:
         last = max(filled, key=lambda o: str(o.get("submitted_at") or ""))
-        return {"state": STATE_BOUGHT, "at": last.get("venue_filled_at") or last.get("submitted_at"),
-                "orders": len(filled)}
+        entry = {"state": STATE_BOUGHT, "at": last.get("venue_filled_at") or last.get("submitted_at"),
+                 "orders": len(filled)}
+        price = _order_american(last, "fill_price", "requested_price")
+        if price is not None:
+            entry["price"] = price
+        return entry
     resting = [o for o in orders if o.get("status") == _SUBMITTED]
     if resting:
         last = max(resting, key=lambda o: str(o.get("submitted_at") or ""))
-        return {"state": STATE_ORDERED, "at": last.get("submitted_at"), "orders": len(resting)}
+        entry = {"state": STATE_ORDERED, "at": last.get("submitted_at"), "orders": len(resting)}
+        price = _order_american(last, "requested_price")
+        if price is not None:
+            entry["price"] = price
+        return entry
     return {"state": "rejected", "at": max(str(o.get("submitted_at") or "") for o in orders) or None,
             "orders": len(orders)}
 
@@ -552,7 +590,7 @@ def tag_for(pick_id: str | None, doc: Mapping[str, Any] | None, *, suggested: bo
     if not isinstance(entry, Mapping):
         if suggested:
             return {"state": STATE_PENDING, "label": "Live buyer: not judged yet",
-                    "detail": "Picked after the live buyer's last build" + (f" ({as_of})" if as_of else ""),
+                    "detail": "Not in the live buyer's last build" + (f" ({as_of})" if as_of else ""),
                     "venues": {}, "as_of": as_of, "generated_at": doc.get("generated_at")}
         return None
     venues: dict[str, dict[str, str]] = {}
@@ -564,9 +602,11 @@ def tag_for(pick_id: str | None, doc: Mapping[str, Any] | None, *, suggested: bo
         name = venue_name(venue)
         state = str(v_entry.get("state") or STATE_NOT_BOUGHT)
         if state == STATE_BOUGHT:
-            text = f"bought at {name}"
+            paid = _american(v_entry.get("price"))
+            text = f"bought at {name}" + (f" {paid}" if paid else "")
         elif state == STATE_ORDERED:
-            text = f"order resting at {name}"
+            asked = _american(v_entry.get("price"))
+            text = f"order resting at {name}" + (f" {asked}" if asked else "")
         elif state == STATE_BUYING:
             bits = [b for b in (_american(v_entry.get("price")),
                                 (f"{v_entry['ev_net_pct']:+.1f}% net" if v_entry.get("ev_net_pct") is not None else None)) if b]
