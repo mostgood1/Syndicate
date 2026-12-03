@@ -26,6 +26,13 @@
 > - **Your area's dashboard panel is a primary input** `[2026-12-02, user: "that should be
 >   feeding all your work not just the rail work"]`. Read it before you plan or close
 >   anything, and cite its reading in your lane (see `## Dashboards` below).
+> - **Owner lanes never close, and an idle owner ideates** `[2026-12-03, user: "we need lanes
+>   to all remain open - if idle they should ideate on optimization or new helpful items"]`.
+>   When nothing is owed (no red on the panel, no due reading, no lead to act on), the owner
+>   proposes optimizations or new helpful items for its area: write each as a dated
+>   `IDEA <date>:` line in the owner block, or as an `area:<slug>` lead. A change that needs
+>   a yes, a load or a betting window still waits for it; an idea is not a deploy. The dated
+>   line is also the activity that keeps the lane off `OWNER_QUIET`.
 >
 > Checked by `scripts/check_area_owners.py` at session start (WARN-ONLY until
 > the date in its `ENFORCE_FROM`, then it flags the ledger INCOHERENT).
