@@ -426,6 +426,9 @@ _UNCONSUMED_QUOTE_FIELDS = (
     "venue_basis",
     "best_any_book",
     "fair_method",
+    # In-play consensus clock (lane `inplay-fresh-price-loss`, 2026-12-03): read by the
+    # Suggested guard and the recorder at build time, never by the page.
+    "consensus_age_seconds",
 )
 
 #: `movement` sub-keys that are `null` on EVERY row -- 1,497 of 1,497, measured

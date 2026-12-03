@@ -1446,6 +1446,62 @@ class _AnchorAttempt:
 _NO_ANCHOR = _AnchorAttempt(None, None, None, None)
 
 
+def _consensus_book_age(row: Mapping[str, Any], side: Any, priced_book: Any) -> float | None:
+    """Median book clock (`age_seconds`) of the OTHER non-stale books quoting this side, in play only.
+
+    None pregame, when no other book carries a clock within the live lane's book-clock ceiling,
+    or on any malformed cell: unknown, never zero. Lane `inplay-fresh-price-loss` (2026-12-03).
+    """
+    game = row.get("game") if isinstance(row.get("game"), Mapping) else {}
+    if str(game.get("state") or "").strip().lower() != "live":
+        return None
+    cells = row.get("cells")
+    if not isinstance(cells, Mapping):
+        return None
+    priced = str(priced_book or "")
+    ages: list[float] = []
+    for book, cell in cells.items():
+        if str(book) == priced or not isinstance(cell, Mapping):
+            continue
+        side_cell = cell.get(side)
+        if not isinstance(side_cell, Mapping) or side_cell.get("stale"):
+            continue
+        age = _as_float(side_cell.get("age_seconds"))
+        if age is not None and 0.0 <= age <= opportunity_gate.LIVE_MARKET_MAX_AGE_SECONDS:
+            ages.append(age)
+    if not ages:
+        return None
+    ages.sort()
+    mid = len(ages) // 2
+    return round(ages[mid] if len(ages) % 2 else (ages[mid - 1] + ages[mid]) / 2.0, 1)
+
+
+# THE CONSENSUS-LEAD GUARD `[2026-12-03, lane inplay-fresh-price-loss]`. An in-play row is not
+# Suggested when its priced book moved more than this many seconds AFTER the other books'
+# median clock: the book has moved ahead of a consensus that has not caught up, and the
+# de-vigged fair is that consensus. Measured on the fleet, NBA in-play Suggested 10-15..12-02
+# (rebuilt from the quote change log): gap > 60 s -4.41% [-7.03, -2.17] on 311 games, books
+# together -2.12%, consensus quiet > 300 s -6.40%. A row with either clock unknown is NOT
+# refused (no evidence of a lead). Default OFF: changing which rows are Suggested is a betting
+# change, loaded only in a betting-change window.
+SUGGESTED_CONSENSUS_LEAD_SECONDS = 60.0
+_CONSENSUS_LEAD_GUARD_ENV = "SYNDICATE_SUGGESTED_CONSENSUS_LEAD_GUARD"
+
+
+def _consensus_lead_guard_enabled() -> bool:
+    import os
+
+    return str(os.environ.get(_CONSENSUS_LEAD_GUARD_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}
+
+
+def _priced_book_ahead_of_consensus(quote: Mapping[str, Any]) -> bool:
+    consensus = _as_float(quote.get("consensus_age_seconds"))
+    own = _as_float(quote.get("book_age_seconds"))
+    if consensus is None or own is None:
+        return False
+    return consensus - own > SUGGESTED_CONSENSUS_LEAD_SECONDS
+
+
 def _two_sided_prices_by_book(cells: Any, sides: list[str]) -> dict[str, dict[str, Any]]:
     """The books in `cells` quoting EVERY side, as {book: {side: price}}.
 
@@ -3174,6 +3230,11 @@ def build_layer2_rows(
                 # state predates last-seen tracking -- unknown, and scoring must
                 # not read that as either fresh or stale.
                 "quote_seen_age_seconds": quote_age_cell.get("seen_age_seconds"),
+                # IN PLAY ONLY: the OTHER books' median book clock, beside this book's own. Lane
+                # `inplay-fresh-price-loss` 2026-12-03: a book that moved ahead of a still consensus
+                # reads +EV against a fair that has not caught up (NBA in play -4.41% / -6.40%).
+                # Read by `_suggested_reasons` (behind its switch) and the recorder (`ca`).
+                "consensus_age_seconds": _consensus_book_age(row, side, bettable_book),
                 "books_quoting": side_best.get("books_quoting"),
                 "fair_probability": fair,
                 "fair_method": fair_method if fair is not None else None,
@@ -3759,6 +3820,8 @@ def _suggested_reasons(row: Mapping[str, Any], min_ev: float) -> list[str]:
         reasons.append("one_sided_fair")
     if quote.get("suspect_stale"):
         reasons.append("suspect_stale_quote")
+    if _consensus_lead_guard_enabled() and _priced_book_ahead_of_consensus(quote):
+        reasons.append("priced_book_ahead_of_consensus")
     # ONE VENUE'S OWN FAIR `[2026-10-16, user "Block them (Recommended)"]`: a line whose fair is that same
     # venue's two sides de-vigged is pricing the venue's hold asymmetry, not the market -- the book grid itself
     # refuses that consensus ("1 book quoting: a consensus needs at least 2"). Measured 10-16 4:25 PM CT: 23 of
