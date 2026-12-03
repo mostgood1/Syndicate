@@ -1357,7 +1357,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### down-kills-supervisor-jobs — OPEN — opened 2026-12-02 — session da114c7f-1879-47f1-ac5e-8127f8f66f61
 - Area: fleet-ops
 - Goal: A drained fleet stop/start no longer silently loses a scheduled supervisor job: (A) the launcher's stop command (cmd_down) REFUSES while a supervisor job's pid is alive, override --kill-jobs-ok REASON (a systemd host stop is never refused); (B) a fresh supervisor reruns a job the previous one was killed mid-run (started, no finished_at, pid dead) instead of skipping it for the UTC day. Lead 2026-11-29 (layer2-rail-monitor): the 11-29 08:23Z stop/start killed that day's ci-suite; data-backup 09:15-09:39Z is exposed the same way. Amyn 'proceed' / 'whats next' 12-02. Betting change: no.
-- Files: scripts/local_production.py (cmd_down + run_due_jobs only), tests/test_local_production_down_jobs.py
+- Files: scripts/local_production.py (cmd_down + run_due_jobs + the supervisor loop's HOST_PRESSURE line), tests/test_local_production_down_jobs.py, tests/test_local_production_host_pressure.py
 - Hypothesis: n/a (a guard, not diagnostic)
 - Falsification test: n/a
 - Verification: unit tests: stop refused with a live job pid, allowed with --kill-jobs-ok, allowed when no job runs; run_due_jobs reruns a killed row the same day and does not rerun a finished one. Fleet: loads at the next ff (the stop command reads the checkout); first real reading is the 12-08 window stop/start's job state.
@@ -1390,6 +1390,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: Fresh-band ROI rises with EV tercile as much as the old band's does (top minus bottom tercile within 2 pp of the old band's), or the fresh-band loss is spread across books with no book's CI below 0 while others sit above.
 - Verification: Same graded set and join as inplay_suggested_age_grade.py; slice fresh vs old by EV tercile, by priced book, and by books quoting; game-bootstrap CIs.
 - Blocked by: none
+- 2026-12-03 ~11:40 AM CST: PR #142 MERGED (a475c6761, 12-02 19:53Z); its fleet reading is the 12-08 window stop/start. SCOPE WIDENED (same file, same owner): lead (d) host-pressure half -- the supervisor prints `[host] HOST_PRESSURE` when host memory full-stall >= 1 s per minute (draft PR #159, f92bbd315; tests 5/5; loads at a full up). The in-process MEMORY_WATCHDOG half is memory_observability.py (area board) and is handed to board-memory-owner as a lead. Read 12-03 ~17:20Z: host PSI memory full avg10 13.3%. Betting change no.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
