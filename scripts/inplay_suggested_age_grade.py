@@ -118,6 +118,48 @@ def summarise(rows, resamples, seed=7):
             "ci95": [round(100 * lo, 2), round(100 * hi, 2)]}
 
 
+def slice_report(rows, found, how, resamples):
+    joined = []
+    for r in rows:
+        rec = found.get((r["date"], r["sport"], r["k"], r["t"]))
+        if rec is None or rec.get("ba") is None:
+            continue
+        joined.append(dict(r, ba=rec["ba"], bq=rec.get("bq"), bk=rec.get("bk") or r.get("bk"),
+                           ev=rec.get("ev") if rec.get("ev") is not None else r.get("ev")))
+    evs = sorted(x["ev"] for x in joined if x.get("ev") is not None)
+    cuts = (evs[len(evs) // 3], evs[2 * len(evs) // 3]) if evs else (0, 0)
+
+    def label(x):
+        if how == "ev":
+            ev = x.get("ev")
+            if ev is None:
+                return "ev?"
+            return "ev_low" if ev < cuts[0] else ("ev_mid" if ev < cuts[1] else "ev_high")
+        if how == "book":
+            return str(x.get("bk") or "?")
+        bq = x.get("bq")
+        if bq is None:
+            return "bq?"
+        return "bq2-3" if bq <= 3 else ("bq4-6" if bq <= 6 else "bq7+")
+
+    cells = defaultdict(list)
+    for x in joined:
+        age = "fresh<=300" if x["ba"] <= 300 else "old>300"
+        cells[(age, label(x))].append(x)
+        if x["sport"] == "nba":
+            cells[("nba " + age, label(x))].append(x)
+    if how == "ev":
+        print(f"EV tercile cuts (ev_pct): {cuts[0]:.2f} / {cuts[1]:.2f}")
+    print(f"{'age|' + how:<34}{'bets':>7}{'games':>7}{'roi%':>8}{'mktEV%':>8}  ci95")
+    for key in sorted(cells):
+        s = summarise(cells[key], resamples)
+        if s["games"] < 30:
+            continue
+        print(f"{key[0] + '|' + key[1]:<34}{s['bets']:>7}{s['games']:>7}{s['roi_pct']:>8}"
+              f"{str(s['market_ev_pct']):>8}  {s['ci95']}")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--data-root", default=os.environ.get("SYNDICATE_DATA_ROOT"))
@@ -125,11 +167,16 @@ def main(argv=None):
     ap.add_argument("--to", dest="date_to", default="2026-12-02")
     ap.add_argument("--resamples", type=int, default=1000)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--slice", choices=("ev", "book", "bq"),
+                    help="lane inplay-fresh-price-loss: split fresh (ba<=300) vs old (ba>300) by EV tercile, "
+                         "priced book, or books quoting")
     args = ap.parse_args(argv)
     if not args.data_root:
         sys.exit("--data-root or SYNDICATE_DATA_ROOT is required (the fleet data root)")
     rows = load_graded(args.data_root, args.date_from, args.date_to)
     found = join_ba(args.data_root, rows)
+    if args.slice:
+        return slice_report(rows, found, args.slice, args.resamples)
     by = defaultdict(list)
     unjoined = 0
     for r in rows:

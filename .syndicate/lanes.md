@@ -3048,3 +3048,5 @@ the full block, including any ORPHANED 'to resume' note.
 - `wncaab-inplay-anchor-test` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
 - `wncaab-overlay-zero-cards` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
 - `wncaab-pregame-anchor-capture` — archived 2026-12-03 to `lanes_history.md` (1 block(s))
+
+- **RESULT 2026-12-03 ~12:10 PM CST: PARTLY SUPPORTED, nothing built.** Fresh (ba<=300) EV tercile slope +2.05 pp vs old +7.29 pp; fresh loss sits in betrivers -6.11, fanatics -5.49, fanduel -3.52, draftkings -2.30 (CIs below 0), none above 0; worst at 2-3 books quoting (-3.65). Mechanism (consensus lag) unmeasured: the recorder has no consensus-book ages. Any Suggested rule is a betting change, frozen after 12-08: the user's call. OWED: record consensus books' ages on the recorder (read-only), then re-test. Findings appended to `.syndicate/findings_2026-12-03_inplay_suggested_age.md`. Betting change no.
