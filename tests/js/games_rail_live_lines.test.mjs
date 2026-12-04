@@ -41,7 +41,7 @@ const api = new Function('escapeHtml', 'trimClubAffixes', `
   ${buildSrc[0]}
   ${block[0]}
   return { liveRailMarketKey, liveRailSegmentKey, liveQuotePricingAgeSeconds, liveQuoteAgeNowSeconds, liveRowFreshEdge, liveRailMainRow,
-           liveRailSummary, liveEdgeFilterMatches, renderLiveRailLines, tickLiveRailAges, LIVE_RAIL_AGE_TICK_MS,
+           liveRailSummary, liveEdgeFilterMatches, liveRailEdgeTier, liveRailCardTierClass, liveRailEdgeBadge, setLiveRailCells, liveRailCellGrade, liveRailCellReason, renderLiveRailLines, tickLiveRailAges, LIVE_RAIL_AGE_TICK_MS,
            mergeLiveRailFresh, liveRailIdentity, LIVE_RAIL_FAST_POLL_MS,
            LIVE_EDGE_FRESH_QUOTE_SECONDS, LIVE_EDGE_MIN_PP, LIVE_PRICE_STALE_AFTER_SECONDS };
 `)(escapeHtml, trimClubAffixes);
@@ -324,14 +324,14 @@ check('a flagged 1H total keeps the box\'s 1H (62.4), not its own 60.1', `${Bool
 // ---------------------------------------------------------------- todo #803: the age NOW, counting between refreshes
 const liveHtml = api.renderLiveRailLines(live);
 check('the callout says how old its quote is now', /≠ Total u149: ours 145\.9 · sim 66% vs book 56% · 32s old/.test(text(liveHtml)), true);
-check('a callout on a quote still inside 120 s is not faded', /class="game-mini-card__live-edge" data-rail-age-priced="12"[^>]* title=/.test(liveHtml), true);
+check('a callout on a quote still inside 120 s is not faded', /class="game-mini-card__live-edge(?: game-mini-card__live-edge--\w+)?" data-rail-age-priced="12"[^>]* title=/.test(liveHtml), true);
 // Priced on a 100 s quote, served 40 s later: 140 s old now. Still called out (the rule tests the age at pricing
 // and the 300 s stale line), but faded.
 const agedRows = fresh().map((row) => (row.line === 149.0 && row.side === 'under'
   ? { ...row, book_age_seconds: 100, quote: { ...row.quote, book_age_seconds: 100 }, price_grid_generated_at: '2026-11-10T23:44:20Z' } : row));
 const agedHtml = api.renderLiveRailLines(api.liveRailSummary(agedRows, chip, response, NOW));
 check('aged callout: still shown', /≠ Total u149/.test(text(agedHtml)), true);
-check('aged callout: faded, with its age now', /class="game-mini-card__live-edge"[^>]*style="opacity:0\.55"[^>]*>≠ Total u149[^<]*<span class="game-mini-card__live-edge-age">2m old<\/span>/.test(agedHtml), true);
+check('aged callout: faded, with its age now', /class="game-mini-card__live-edge(?: game-mini-card__live-edge--\w+)?"[^>]*style="opacity:0\.55"[^>]*>≠ Total u149[^<]*<span class="game-mini-card__live-edge-age">2m old<\/span>/.test(agedHtml), true);
 
 // The ticker: a fake DOM of one age cell and one callout, rendered at NOW, ticked 60 s later.
 function fakeEl(cls, attrs, text0, child) {
@@ -405,7 +405,7 @@ check('it polls only while the rail shows a live game', /if \(!liveRailHasLive\)
 check('it reads the light endpoint, uncached', /fetch\("\/api\/board\/live-rail", \{ cache: "no-store" \}\)/.test(ld), true);
 check('the server\'s off switch stops it for good', /body\.enabled === false[\s\S]*liveRailPoller\.stop\(\)/.test(ld), true);
 // From 2026-11-28 the carried game's own read must be unchanged too (`carriedSame`).
-check('nothing new (same newest overlay): no re-render', /previous\.newest === liveRailFresh\.newest(?: && carriedSame)?\) return;/.test(ld), true);
+check('nothing new (same newest overlay): no re-render', /previous\.newest === liveRailFresh\.newest(?: && carriedSame)?(?: && !cellsArrived)?\) return;/.test(ld), true);
 check('the re-render keeps the strip\'s horizontal scroll', /scrollLeft = strip \? strip\.scrollLeft : 0[\s\S]*after\.scrollLeft = scrollLeft/.test(ld), true);
 check('the poller is the shared one, paused when hidden and idle, its own interval',
   /SyndicatePolling\.start\(\{\s*intervalMs: LIVE_RAIL_FAST_POLL_MS,\s*onTick: loadLiveRail,\s*skipWhenHidden: true,[\s\S]*idleTimeoutMs: 15 \* 60 \* 1000,/.test(html), true);
@@ -418,15 +418,112 @@ check('it builds one summary per live game', /liveRailSummary\(liveRowsByGame\.g
 check('rows are keyed through the #165 merge map', /gameKeyMergeMap\.get\(raw\) \|\| raw/.test(r), true);
 check('a live chip card renders the live lines', /\$\{isLive \? renderLiveRailLines\(liveSummary\) : ""\}/.test(r), true);
 check('a chip-less live card renders them too', /\$\{game\.hasLive \? renderLiveRailLines\(liveSummary\) : ""\}/.test(r), true);
-check('the card highlight is the fresh-edge flag', /liveEdge \? " game-mini-card--live-edge" : ""/.test(r), true);
+check('the card highlight is the fresh-edge flag, coloured by its tier', /const liveEdgeClass = liveRailCardTierClass\(liveSummary\);/.test(r)
+  && (r.match(/\$\{liveEdgeClass\}/g) || []).length === 2, true);
 check('the rail is filtered by the live-edge filter (and the rail sport, #806)', /const edgeMatch = \(game\) => liveEdgeFilterMatches\(liveSummaries\.get\(game\.key\), liveFilter\);/.test(r)
   && /games\.filter\(\(game\) => game\.key === state\.game \|\| \(railSportMatches\(game, railSport\) && edgeMatch\(game\)\)\)/.test(r), true);
 check('the filter tabs are rendered', /data-live-edge-filter=/.test(r), true);
 check('the empty note speaks of a fresh line, not an edge', r.includes('No live game has our model off a fresh ${liveFilter === "any" ? "" :'), true);
-check('the card badge reads MODEL ≠ LINE, never EDGE', /MODEL ≠ LINE<\/span>/.test(r) && !/>▲ EDGE</.test(r), true);
+check('the card badge comes from the tier helper, never EDGE', /const edgeBadge = liveRailEdgeBadge\(liveSummary\);/.test(r) && !/>▲ EDGE</.test(r), true);
+check('the legacy badge still reads MODEL ≠ LINE', /MODEL ≠ LINE<\/span>/.test(api.liveRailEdgeBadge({ hasFreshEdge: true, tier: 'legacy' })), true);
+
+// ---------------------------------------------------------------- RAIL TIERS (user Amyn 2026-12-04: red no bet, yellow borderline, green bet; no colour on NBA)
+const T = api.liveRailEdgeTier;
+check('tier: every NBA line has no colour', [T('nba', 'totals', 'full', { market: 'totals' }, 20), T('nba', 'spreads', 'full', { market: 'spreads' }, 15), T('nba', 'h2h', 'q1', { market: 'h2h' }, 5)].every((t) => t === 'none'), true);
+check('tier: an alt line is red', T('ncaab', 'totals', 'full', { market: 'totals_alt' }, 20), 'red');
+check('tier: an interval is red', T('ncaab', 'totals', 'h1', { market: 'totals' }, 20), 'red');
+check('tier: no line is green until a cell passes a forward grade', ['ncaab', 'ncaaf', 'nhl', 'wncaab'].some((sp) => T(sp, 'totals', 'full', { market: 'totals' }, 30) === 'green'), false);
+check('tier: NCAAB full total at 8+ is yellow', [T('ncaab', 'totals', 'full', { market: 'totals' }, 10.3), T('ncaab', 'totals', 'full', { market: 'totals' }, 25)].join('|'), 'yellow|yellow');
+check('tier: NCAAB full total under 8 is red', T('ncaab', 'totals', 'full', { market: 'totals' }, 5), 'red');
+check('tier: NCAAF full total at 12+ is yellow', T('ncaaf', 'totals', 'full', { market: 'totals' }, 14), 'yellow');
+check('tier: NHL full total is yellow', T('nhl', 'totals', 'full', { market: 'totals' }, 4), 'yellow');
+check('tier: WNCAAB full total is yellow', T('wncaab', 'totals', 'full', { market: 'totals' }, 4), 'yellow');
+check('tier: college full spread at 12+ is yellow', ['ncaab', 'wncaab', 'ncaaf'].every((s) => T(s, 'spreads', 'full', { market: 'spreads' }, 13) === 'yellow'), true);
+check('tier: college full spread under 12 is red', T('ncaab', 'spreads', 'full', { market: 'spreads' }, 11.9), 'red');
+check('tier: a moneyline is red', T('ncaab', 'h2h', 'full', { market: 'h2h' }, 15), 'red');
+check('card class: green keeps the green outline', api.liveRailCardTierClass({ hasFreshEdge: true, tier: 'green' }), ' game-mini-card--live-edge');
+check('card class: yellow / red get their own outline', [api.liveRailCardTierClass({ hasFreshEdge: true, tier: 'yellow' }), api.liveRailCardTierClass({ hasFreshEdge: true, tier: 'red' })].join('|'), ' game-mini-card--tier-yellow| game-mini-card--tier-red');
+check('card class: NBA (none) has no outline', api.liveRailCardTierClass({ hasFreshEdge: true, tier: 'none' }), '');
+check('badge text by tier', ['green', 'yellow', 'red'].map((t) => text(api.liveRailEdgeBadge({ hasFreshEdge: true, tier: t }))).join('|'), 'SIM EDGE|BORDERLINE|NO BET');
+check('a price-edge green says PRICE EDGE, in its own colour', text(api.liveRailEdgeBadge({ hasFreshEdge: true, tier: 'green', basis: 'price' })) === 'PRICE EDGE'
+  && api.liveRailCardTierClass({ hasFreshEdge: true, tier: 'green', basis: 'price' }) === ' game-mini-card--tier-green-price', true);
+
+// ---------------------------------------------------------------- GREEN BY GRADED GROUP (switch off in this harness: RAIL_EDGE_REASONS_ON undefined)
+const G = api.liveRailCellGrade;
+check('grade: sim beats the market -> green (sim)', JSON.stringify(G({ sim: { verdict: 'beats_market' } })), '{"tier":"green","basis":"sim"}');
+check('grade: price edge holds with its range above 0 -> green (price)', JSON.stringify(G({ sim: { verdict: 'parity' }, price: { verdict: 'edge_holds', realised_roi: 0.115, roi_ci95: [0.032, 0.186] } })), '{"tier":"green","basis":"price"}');
+check('grade: sim parity -> yellow', G({ sim: { verdict: 'parity' } }).tier, 'yellow');
+check('grade: positive but unproven price -> yellow (price)', JSON.stringify(G({ sim: { verdict: 'loses_to_market' }, price: { verdict: 'unproven', realised_roi: 0.05, roi_ci95: [-0.02, 0.1] } })), '{"tier":"yellow","basis":"price"}');
+check('grade: sim worse and price negative -> red', G({ sim: { verdict: 'loses_to_market' }, price: { verdict: 'unproven', realised_roi: -0.01 } }).tier, 'red');
+check('grade: no grade at all -> red', G(null).tier, 'red');
+api.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: { from: '2026-11-05', to: '2026-12-02' }, cells: {} });
+const why = api.liveRailCellReason({ price: { verdict: 'edge_holds', realised_roi: 0.11517, roi_ci95: [0.03178, 0.18613], games: 313 } }, { tier: 'green', basis: 'price' }, 'WNCAAB live full-game total');
+check('the price reason gives the record, games, dates, when graded, and says it is a price edge',
+  why, 'WNCAAB live full-game total: +11.5% at the shown price [+3%, +19%], 313 games, 11-05..12-02, graded 12-03 11:30Z -- a price edge (best book vs fair), not the sim\'s lean');
+check('the sim reason gives the Brier against the market', /sim beats the market \(Brier −0\.004\), 120 games, 11-05\.\.12-02/.test(api.liveRailCellReason({ sim: { verdict: 'beats_market', brier_diff: -0.0041, games: 120 } }, { tier: 'green', basis: 'sim' }, 'X')), true);
+api.setLiveRailCells(null);
+const nbaChip = { ...chip, sport: 'nba' };
+const nbaSummary = api.liveRailSummary(fresh(), nbaChip, response, NOW);
+check('an NBA card still lists its flagged line, uncoloured', nbaSummary.hasFreshEdge && nbaSummary.tier === 'none' && /game-mini-card__live-edge--none/.test(api.renderLiveRailLines(nbaSummary)), true);
+const ncaabSummary = api.liveRailSummary(fresh(), chip, response, NOW);
+check('the card takes its best line tier (NCAAB u149 at a 10-point gap: yellow)', ncaabSummary.tier, 'yellow');
 check('the first filter tab is "Model ≠ line"', /\{ value: "any", label: "Model ≠ line" \}/.test(block[0]), true);
 check('the filter is in the URL', /url\.searchParams\.set\("live_edge", state\.liveEdge\)/.test(html), true);
 check('the filter is NOT a board-row default (rail-only view)', /FILTER_DEFAULTS = \{[^}]*liveEdge/.test(html), false);
+
+// ---------------------------------------------------------------- CERTIFIED SIM-EDGE RULE (accuracy thread 2026-12-04): NCAAB live full totals
+const on = new Function('escapeHtml', 'trimClubAffixes', `
+  const RAIL_EDGE_REASONS_ON = true;
+  const LIVE_PRICE_STALE_AFTER_SECONDS = ${Number(staleSrc[1])};
+  ${formatAgeSrc[0]}
+  ${buildSrc[0]}
+  ${block[0]}
+  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge };
+`)(escapeHtml, trimClubAffixes);
+on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: { 'ncaab|totals|full': { sim: { verdict: 'parity', brier_diff: 0.006, games: 876 } } } });
+const simRow = (build, model, extra = {}) => ({ ...base, event_id: 'e1', market: 'totals', line: 149.0, side: 'under', odds: -110, live_model_probability: model,
+  book_age_seconds: 12, price_grid_generated_at: build, quote: { fair_probability: 0.5, books_quoting: 6, book_age_seconds: 12 }, ...extra });
+const h1 = { ...chip, linescore: { away: [30], home: [28] } };
+const h2 = { ...chip, linescore: { away: [30, 10], home: [28, 12] } };
+const s1 = on.liveRailSummary([simRow(BUILT, 0.62)], h1, response, NOW);
+check('sim rule: first sighting of a 12-point NCAAB full-total gap is SIM EDGE green', `${s1.tier}|${s1.basis}`, 'green|sim');
+check('sim rule: the card carries the certified record', /SIM EDGE: Act now: the book catches up within about 2 minutes\. sim 12 points off a 12s quote\. NCAAB live totals, 10\+ points, quote 30 s or less, first sighting: sim beats market since 11-19 on 281 games/.test(text(on.renderLiveRailLines(s1))), true);
+const later = '2026-11-10T23:44:50Z';
+const LATER_NOW = Date.parse('2026-11-10T23:45:10Z');
+const s2 = on.liveRailSummary([simRow(later, 0.62)], h1, response, LATER_NOW);
+check('sim rule: a later sighting in the first half falls back to the group grade (yellow)', s2.tier, 'yellow');
+const s3 = on.liveRailSummary([simRow(later, 0.62)], h2, response, LATER_NOW);
+check('sim rule: a later sighting in the second half is green', `${s3.tier}|${s3.basis}`, 'green|sim');
+const s4 = on.liveRailSummary([simRow(BUILT, 0.58, { event_id: 'e2' })], h1, response, NOW);
+check('sim rule: under 10 points it does not fire', s4.tier, 'yellow');
+const s5 = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'e3', market: 'totals_alt' })], h1, response, NOW);
+check('sim rule: an alt line does not fire', s5.tier === 'green', false);
+on.setLiveRailCells({ ok: true, revoked_rules: ['G1_ncaab_totals_repeat'], cells: {} });
+const s6 = on.liveRailSummary([simRow(later, 0.62)], h2, response, LATER_NOW);
+check('sim rule: a revoked rule never fires', s6.tier === 'green', false);
+const s7 = on.liveRailSummary([simRow(later, 0.62, { sport: 'nba' })], { ...h2, sport: 'nba' }, response, LATER_NOW);
+check('sim rule: never on NBA', s7.tier, 'none');
+on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: {} });
+const spreadRow = (build, extra = {}) => simRow(build, 0.65, { event_id: 'sp1', market: 'spreads', line: -4.5, side: 'home', ...extra });
+const g2first = on.liveRailSummary([spreadRow(BUILT)], h2, response, NOW);
+check('G2: an NCAAB spread on its FIRST sighting is not green (first sightings lose)', g2first.tier === 'green', false);
+const g2later = on.liveRailSummary([spreadRow(later)], h2, response, LATER_NOW);
+check('G2: a later NCAAB spread sighting in the second half is green', `${g2later.tier}|${g2later.basis}`, 'green|sim');
+const g2h1 = on.liveRailSummary([spreadRow(later, { event_id: 'sp2' }), ], h1, response, LATER_NOW);
+check('G2: never in the first half', g2h1.tier === 'green', false);
+on.liveRailSummary([spreadRow(BUILT, { event_id: 'sp3' })], h2, response, NOW); // first sighting
+const g2ext = on.liveRailSummary([spreadRow(later, { event_id: 'sp3', live_model_probability: 0.95, quote: { fair_probability: 0.80, books_quoting: 6, book_age_seconds: 12 } })], h2, response, LATER_NOW);
+check('G2: a spread whose sim P is past 0.90 is never green (the extremes lose)', g2ext.tier === 'green', false);
+on.liveRailSummary([spreadRow(BUILT, { event_id: 'sp4' })], h2, response, NOW); // first sighting
+const g2edge = on.liveRailSummary([spreadRow(later, { event_id: 'sp4', live_model_probability: 0.88, quote: { fair_probability: 0.74, books_quoting: 6, book_age_seconds: 12 } })], h2, response, LATER_NOW);
+check('G2: a spread at sim P 0.88 is still green', `${g2edge.tier}|${g2edge.basis}`, 'green|sim');
+check('G2: a spread card does not say act now (spreads hold)', /Act now/.test(text(on.renderLiveRailLines(g2later))), false);
+const q60 = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'q60', book_age_seconds: 60, quote: { fair_probability: 0.5, books_quoting: 6, book_age_seconds: 60 } })], h1, response, NOW);
+check('G1: a 31-120 s quote is yellow (probation), not green', `${q60.tier}|${q60.basis}`, 'yellow|sim');
+const fb = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'f1' })], { ...h1, sport: 'ncaaf' }, response, NOW);
+check('G5: an NCAAF total at 10+ points on a fresh quote is green on any sighting', `${fb.tier}|${fb.basis}`, 'green|sim');
+const ncaafSpread = on.liveRailSummary([spreadRow(later, { event_id: 'f2' })], { ...h2, sport: 'ncaaf' }, response, LATER_NOW);
+check('NCAAF spreads are never sim-green', ncaafSpread.tier === 'green' && ncaafSpread.basis === 'sim', false);
 
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);

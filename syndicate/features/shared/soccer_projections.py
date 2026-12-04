@@ -1254,6 +1254,11 @@ def attach_soccer_projections(
     # non-full rows the same way; price halves again only once the match sim
     # publishes per-half scorelines.
     non_full_segment = 0
+    # Lane soccer-half-pricing: absent = off = the refusal above, unchanged.
+    halves_on = _half_pricing_on()
+    half_rows_considered = 0
+    half_rows_projected = 0
+    half_no_scorelines = 0
     # ATTRIBUTION FOR `unmatched_match_rows`, which until now was a bare total.
     #
     # It has read ~99.6% of the grid for days (`state.md`: 1,138 of 1,142) and
@@ -1413,10 +1418,19 @@ def attach_soccer_projections(
         considered += 1
         row_league = str(row.get("league") or "").strip() or "?"
         rows_by_league[row_league] = rows_by_league.get(row_league, 0) + 1
-        if normalize_segment(row.get("segment")) != "full":
+        segment = normalize_segment(row.get("segment"))
+        if segment != "full" and not (halves_on and segment in _HALF_SEGMENTS and market in _HALF_MARKETS):
             non_full_segment += 1
             continue
         match = index.match_for(row)
+        if match is not None and segment != "full":
+            # Lane soccer-half-pricing: the same branches below, on the half's own scorelines.
+            match = _half_view(match, segment)
+            if match is None:
+                half_no_scorelines += 1
+                non_full_segment += 1
+                continue
+            half_rows_considered += 1
         if match is None:
             unmatched_match += 1
             unmatched_by_league[row_league] = unmatched_by_league.get(row_league, 0) + 1
@@ -1718,6 +1732,8 @@ def attach_soccer_projections(
             if age is not None:
                 projection["age_hours"] = age
         projected += 1
+        if segment != "full":
+            half_rows_projected += 1
         if projection.get("model_prob_over") is not None:
             with_probability += 1
         if projection.get("conditioning"):
@@ -1810,6 +1826,8 @@ def attach_soccer_projections(
         # Reported even at zero, so "no half rows today" and "the guard never ran"
         # cannot share a reading.
         "non_full_segment_rows": non_full_segment,
+        **({"half_pricing": {"rows_considered": half_rows_considered, "rows_projected": half_rows_projected,
+                             "no_half_scorelines": half_no_scorelines}} if halves_on else {}),
         "pct_projected": round(100.0 * projected / considered, 1) if considered else 0.0,
         "note": "probability only where the source has one; totals price any line from the scoreline distribution (2.5 still from the published summary)",
         "source_artifacts": index.source_paths,
@@ -1821,6 +1839,75 @@ def attach_soccer_projections(
             default=None,
         ),
     }
+
+
+#: Lane soccer-half-pricing (2026-12-04, Amyn's interval-bets approval). The sim's per-half scorelines are published
+#: only while `SYNDICATE_SOCCER_HALF_PRICING` is on (`soccersim/distribution.py`); the board prices h1/h2 rows from
+#: them only while the same switch is on here. Corners, cards and player markets have no per-half model and stay
+#: refused as before.
+_HALF_SEGMENTS = frozenset({"h1", "h2"})
+_HALF_MARKETS = frozenset({"h2h", "h2h_3_way", "totals", "totals_alt", "spreads", "spreads_alt"}) | frozenset(_BTTS_MARKETS)
+
+
+def _half_pricing_on() -> bool:
+    from syndicate.features.soccer.sim_engine.soccersim.distribution import half_pricing_enabled
+
+    return half_pricing_enabled()
+
+
+def _half_view(match: Mapping[str, Any], segment: str) -> dict[str, Any] | None:
+    """The match as the half `segment` alone: every game-line field rebuilt from that half's scorelines.
+
+    None when the producer published no scorelines for that half (switch off when it ran, or an older file), so
+    the row stays refused rather than priced off the full match (the 2026-10-13 defect this lane must not undo).
+    """
+    periods = match.get("periods") if isinstance(match.get("periods"), Mapping) else {}
+    half = periods.get(segment) if isinstance(periods.get(segment), Mapping) else {}
+    scorelines = half.get("scoreline_probabilities")
+    if not isinstance(scorelines, Mapping) or not scorelines:
+        return None
+    home_p = draw_p = away_p = home_mean = away_mean = btts = 0.0
+    mass = 0.0
+    for key, raw in scorelines.items():
+        prob = _as_float(raw)
+        parts = str(key).replace(":", "-").split("-")
+        if prob is None or len(parts) != 2:
+            continue
+        try:
+            home, away = int(parts[0]), int(parts[1])
+        except ValueError:
+            continue
+        mass += prob
+        home_mean += prob * home
+        away_mean += prob * away
+        if home > away:
+            home_p += prob
+        elif away > home:
+            away_p += prob
+        else:
+            draw_p += prob
+        if home > 0 and away > 0:
+            btts += prob
+    if mass <= 0:
+        return None
+    home_mean, away_mean = home_mean / mass, away_mean / mass
+    view = {k: v for k, v in match.items() if k not in {
+        "win_probability", "team_projection", "spread_distribution", "total_distribution", "scoreline_probabilities",
+        "volume_projection", "periods", "players", "player_projections"}}
+    view.update({
+        "win_probability": {"home": round(home_p / mass, 4), "draw": round(draw_p / mass, 4),
+                            "away": round(away_p / mass, 4)},
+        "team_projection": {"home_mean": round(home_mean, 4), "away_mean": round(away_mean, 4),
+                            "total_mean": round(home_mean + away_mean, 4),
+                            "margin_mean": round(home_mean - away_mean, 4)},
+        "spread_distribution": {"home": round(home_mean - away_mean, 4), "away": round(away_mean - home_mean, 4)},
+        # No `over_2_5_probability`: every total line is derived from the half's scorelines.
+        "total_distribution": {"mean": round(home_mean + away_mean, 4),
+                               "both_teams_scored_probability": round(btts / mass, 4)},
+        "scoreline_probabilities": dict(scorelines),
+        "segment": segment,
+    })
+    return view
 
 
 def _canonical_side_view(row: Mapping[str, Any]) -> Mapping[str, Any]:

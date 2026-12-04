@@ -112,8 +112,14 @@ class SoccerSimulationAdapter:
                 "away_corners": distribution.mean_away_corners,
             },
             "periods": {
-                "h1": {"home_mean": distribution.mean_h1_home_goals, "away_mean": distribution.mean_h1_away_goals},
-                "h2": {"home_mean": distribution.mean_h2_home_goals, "away_mean": distribution.mean_h2_away_goals},
+                "h1": {"home_mean": distribution.mean_h1_home_goals, "away_mean": distribution.mean_h1_away_goals,
+                       # Per-half scorelines only while SYNDICATE_SOCCER_HALF_PRICING is on (lane
+                       # soccer-half-pricing); off, the key is absent and the block is unchanged.
+                       **({"scoreline_probabilities": dict(distribution.h1_scoreline_probabilities)}
+                          if getattr(distribution, "h1_scoreline_probabilities", None) else {})},
+                "h2": {"home_mean": distribution.mean_h2_home_goals, "away_mean": distribution.mean_h2_away_goals,
+                       **({"scoreline_probabilities": dict(distribution.h2_scoreline_probabilities)}
+                          if getattr(distribution, "h2_scoreline_probabilities", None) else {})},
             },
             "scoreline_probabilities": dict(distribution.scoreline_probabilities),
             "simulations": distribution.simulations,

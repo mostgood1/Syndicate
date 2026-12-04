@@ -2996,6 +2996,8 @@ def intelligence_home():
             "intelligence.html",
             initial_intelligence_response_json=cached_home_embed_json(cache_key, _build_embed_payload),
             initial_intelligence_selected_date=selected_date if explicit_date else None,
+            rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
+            rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
             initial_intelligence_today_iso=central_today_iso(),
         )
     payload = _intelligence_page_payload(selected_date, force_refresh=True)
@@ -3040,6 +3042,8 @@ def intelligence_home():
         "intelligence.html",
         initial_intelligence_response=_slim_embedded_board_payload(initial_response),
         initial_intelligence_selected_date=selected_date,
+        rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
+        rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
         initial_intelligence_today_iso=selected_date,
     )
 
@@ -3723,6 +3727,52 @@ def intelligence_slate_phases_api():
     return jsonify(read_published_phases(read=read_json_file))
 
 
+_PROP_PRICE_EDGE_GAME_MARKETS = frozenset({"totals", "totals_alt", "spreads", "spreads_alt", "h2h", "h2h_3_way"})
+
+
+def prop_price_edges(payload: Any, window: str = "28d") -> dict[str, Any]:
+    """The scorecard's LIVE PROP groups whose return at the shown price holds (`edge_holds`, 95% CI above 0).
+
+    User 2026-12-04 ("If nothing is green our app is a failure ... get me some quick wins"): the board's PRICE EDGE
+    badge, the same grade that turns a Games-rail card green on price (`/api/model-scorecard/rail-cells`, which keeps
+    only game lines). The scorecard's own grade, nothing recomputed. Keyed `sport|market (lower case)|segment`.
+    """
+    if not isinstance(payload, dict):
+        return {"ok": False, "error": "no_scorecard"}
+    win = ((payload.get("windows") or {}).get(window)) or {}
+    cells: dict[str, dict[str, Any]] = {}
+    for row in win.get("price_cells") or []:
+        if not isinstance(row, dict) or row.get("phase") != "live" or row.get("verdict") != "edge_holds":
+            continue
+        market = str(row.get("market") or "").strip().lower()
+        ci = row.get("roi_ci95")
+        if not market or market in _PROP_PRICE_EDGE_GAME_MARKETS or not isinstance(ci, list) or len(ci) != 2:
+            continue
+        try:
+            if float(ci[0]) <= 0:
+                continue
+        except (TypeError, ValueError):
+            continue
+        key = f"{str(row.get('sport') or '').strip().lower()}|{market}|{row.get('segment') or 'full'}"
+        cells[key] = {f: row.get(f) for f in ("realised_roi", "roi_ci95", "games", "dates", "predicted_ev")}
+    meta = payload.get("sim_gap_ev") or {}
+    return {"ok": True, "generated_at": payload.get("generated_at"), "window": window,
+            "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {}, "cells": cells}
+
+
+@intelligence_bp.get("/api/intelligence/prop-price-edges")
+def intelligence_prop_price_edges_api():
+    """READ-ONLY, a few hundred bytes: which live prop groups carry the board's PRICE EDGE badge."""
+    from syndicate.blueprints.model_scorecard import LATEST, _read_json
+
+    payload, status = _read_json(LATEST)
+    if status != 200:
+        return jsonify(payload), status
+    response = jsonify(prop_price_edges(payload))
+    response.headers["Cache-Control"] = "max-age=300"
+    return response
+
+
 _STATUS_PICK_LIMIT = 150
 
 
@@ -4017,6 +4067,21 @@ def board_live_rail_api():
     response = jsonify(live_rail_payload(selected_date))
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def _rail_edge_tiers_enabled() -> bool:
+    """RAIL TIERS on the Games rail (intelligence.html `liveRailEdgeTier`; user 2026-12-04). ABSENT IS ON (display
+    only); SYNDICATE_RAIL_EDGE_TIERS=0/false/no/off restores the single green model-vs-line outline."""
+    raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_TIERS") or "").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
+
+
+def _rail_edge_reasons_enabled() -> bool:
+    """Green by graded group + a reason line on each coloured rail card (intelligence.html `liveRailCellGrade`; user
+    2026-12-04 "Do both labelled", which was the yes it was built default-off for). ABSENT IS ON, like the tier switch,
+    so loading it needs no fleet env restart; SYNDICATE_RAIL_EDGE_REASONS=0/false/no/off turns it off. Display only."""
+    raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_REASONS") or "").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
 
 
 def _rail_prior_date_live_chips_enabled() -> bool:

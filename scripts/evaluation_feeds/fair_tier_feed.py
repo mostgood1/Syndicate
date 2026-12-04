@@ -8,7 +8,7 @@ two for every sport and writes one small JSON the panel reads:
 
 Read-only on everything else. Runs on the fleet (needs the keyvalue ledger), at nice 19:
     bash scripts/evaluation_feeds/run.sh fair_tier_feed.py [--days 30]
-The evaluation panel starts it at most once a day. Betting change: no.
+Scheduled daily by the supervisor (`local_production.SCHEDULED_JOBS` evaluation-fair-tier, 13:50Z). Betting change: no.
 """
 from __future__ import annotations
 
@@ -78,6 +78,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=30)
     a = ap.parse_args(argv)
+    try:
+        os.nice(19)  # the supervisor job runs at the fleet's priority; this is reporting
+    except (AttributeError, OSError):
+        pass
     from syndicate.features.shared import decision_record as dr
     from syndicate.features.shared import execution_ledger as el
 

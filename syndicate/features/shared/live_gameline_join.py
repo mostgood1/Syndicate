@@ -2735,6 +2735,16 @@ def attach_live_gamelines(
     coverage["college_endgame_would_refuse"] = {}
     if not isinstance(grid, (list, tuple)):
         return coverage
+    # NBA LIVE PROJECTION (lane nba-live-projection, 2026-12-04; `nba/live_projection.py`). Switch absent = off: nothing
+    # below runs and the join is byte-identical to before. On: every NBA full-game spreads/totals row, main and alt, is
+    # priced from one projected margin/total per game, built from the grid's own main line and fair.
+    from syndicate.features.nba import live_projection as nba_projection
+
+    nba_projection_on = str(sport or "").strip().lower() == "nba" and nba_projection.enabled()
+    nba_mains = (nba_projection.main_lines_from_grid(
+        grid, lambda r: (_norm_team(r.get("away_team")), _norm_team(r.get("home_team")))) if nba_projection_on else {})
+    if nba_projection_on:
+        coverage["nba_projection"] = {"main_lines": len(nba_mains), "applied": 0, "not_applied": {}}
 
     for row in grid:
         if not isinstance(row, Mapping):
@@ -3068,6 +3078,17 @@ def attach_live_gamelines(
                     # todo #847 (d): the per-cell calibration's cell; it acts only with its switch on.
                     live_cell=(sport, market_key, segment),
                 )
+                if nba_projection_on and segment in _FULL_GAME_SEGMENTS:
+                    family = nba_projection.family_of(market_key)
+                    main = nba_mains.get(((_norm_team(row.get("away_team")), _norm_team(row.get("home_team"))), family))
+                    verdict = nba_projection.apply(verdict, market=market_key, line=row.get("line"), hit=hit,
+                                                   main=main, sigma=PRICEABLE_SIGMA)
+                    stamp = verdict.get("nba_projection") or {}
+                    if stamp.get("applied"):
+                        coverage["nba_projection"]["applied"] += 1
+                    elif stamp:
+                        nba_why = coverage["nba_projection"]["not_applied"]
+                        nba_why[stamp.get("why")] = int(nba_why.get(stamp.get("why"), 0)) + 1
             # A DISPLAY-ONLY HISTOGRAM IS NOT A PRICE (`#773`, NHL puck line). The row keeps the pricer's own
             # no-distribution refusal -- no model probability, so `_apply_verdict` publishes no
             # `live_model_prob_over` (the plausibility gate's input) and no edge -- under its own NAME, and the
