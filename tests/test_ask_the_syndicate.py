@@ -2821,3 +2821,67 @@ class AskTheSyndicateNflEvidenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+def test_wncaab_routing_switch(monkeypatch):
+    """Women's college basketball is nameable in an Ask only with SYNDICATE_ASK_WNCAAB_ROUTING on; absent = as before."""
+    from syndicate.blueprints import ask_the_syndicate as A
+
+    questions = {
+        "What are the best women's college basketball bets today?": ("ncaab", "wncaab"),
+        "Best WNCAAB bets tonight?": (None, "wncaab"),
+        "What are the best college basketball bets today?": ("ncaab", "ncaab"),
+        "Best NBA bets tonight?": ("nba", "nba"),
+        "Any WNBA props?": ("wnba", "wnba"),
+    }
+    monkeypatch.delenv("SYNDICATE_ASK_WNCAAB_ROUTING", raising=False)
+    off = {q: A._infer_sport(q, {}) for q in questions}
+    monkeypatch.setenv("SYNDICATE_ASK_WNCAAB_ROUTING", "on")
+    on = {q: A._infer_sport(q, {}) for q in questions}
+    assert off != on  # reachable
+    for q, (want_off, want_on) in questions.items():
+        assert off[q] == want_off, q
+        assert on[q] == want_on, q
+
+
+def test_typed_form_all_sources_switch(monkeypatch, tmp_path):
+    """A typed player question reads the card path's current sources only with
+    SYNDICATE_ASK_TYPED_FORM_ALL_SOURCES on; absent = the stale single file, as before."""
+    from syndicate.blueprints import ask_the_syndicate_data as D
+
+    root = tmp_path / "data"
+    nba = root / "nba_source" / "data" / "processed"
+    nba.mkdir(parents=True)
+    header = "game_id,date,TEAM_ABBREVIATION,PLAYER_NAME,MIN,PTS,REB,AST,FG3M\n"
+    (nba / "boxscores_history.csv").write_text(
+        header + "1,2026-04-10,POR,Scoot Henderson,30,12,3,5,1\n", encoding="utf-8")
+    (nba / "player_game_log_2026.csv").write_text(
+        header + "2,2026-12-01,POR,Scoot Henderson,31,20,4,7,3\n"
+        "1,2026-04-10,POR,Scoot Henderson,30,99,9,9,9\n", encoding="utf-8")
+    nhl_root = root / "nhl_source" / "source_artifacts" / "data" / "raw"
+    nhl_root.mkdir(parents=True)
+    nhl_header = "gamePk,date,team,player_id,player,primary_position,role,shots,goals,assists,blocked,timeOnIce,saves,shotsAgainst,decision\n"
+    (nhl_root / "player_game_stats.csv").write_text(
+        nhl_header + "9,2026-12-02T01:00:00Z,Buffalo Sabres,1,{'default': 'O. Power'},D,skater,3,0,1,1,24:28,,,\n",
+        encoding="utf-8")
+    stale_nhl = tmp_path / "checkout_mirror"
+    (stale_nhl / "raw").mkdir(parents=True)
+    (stale_nhl / "raw" / "player_game_stats.csv").write_text(
+        nhl_header + "8,2026-05-18T23:00:00Z,Buffalo Sabres,1,{'default': 'O. Power'},D,skater,1,0,0,2,20:00,,,\n",
+        encoding="utf-8")
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(root))
+    monkeypatch.setenv("NHL_DATA_DIR", str(stale_nhl))
+    monkeypatch.delenv("NBA_BETTING_DATA_ROOT", raising=False)
+
+    def read():
+        nba_ev = D._basketball_last10_evidence("How many points will Scoot Henderson score?", {}, "nba")
+        nhl_ev = D._nhl_last10_evidence("How many shots will Owen Power have tonight?", {})
+        return ([r[0] for r in nba_ev["tables"][0]["rows"][:-1]], nba_ev["as_of"], nhl_ev["as_of"])
+
+    monkeypatch.delenv("SYNDICATE_ASK_TYPED_FORM_ALL_SOURCES", raising=False)
+    off = read()
+    monkeypatch.setenv("SYNDICATE_ASK_TYPED_FORM_ALL_SOURCES", "1")
+    on = read()
+    assert off != on  # reachable
+    assert off == (["2026-04-10"], "2026-04-10", "2026-05-18")
+    # newest game from the season log; the history file's line wins its own date (one line per date)
+    assert on == (["2026-12-01", "2026-04-10"], "2026-12-01", "2026-12-02")

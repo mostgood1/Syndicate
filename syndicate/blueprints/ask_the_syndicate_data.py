@@ -1043,30 +1043,52 @@ def _boxscore_row_stats(row: dict[str, str]) -> dict[str, Any] | None:
     }
 
 
-def _boxscore_last_n(directories: list[str], words: set[str], n: int, question: str = "") -> list[dict[str, Any]]:
-    """Stream boxscore history and return the matched player's last n games."""
-    path = next(
-        (os.path.join(d, "boxscores_history.csv") for d in directories
-         if os.path.exists(os.path.join(d, "boxscores_history.csv"))),
-        None,
-    )
-    if not path:
-        return []
+def _boxscore_last_n(directories: list[str], words: set[str], n: int, question: str = "",
+                     paths: list[str] | None = None) -> list[dict[str, Any]]:
+    """Stream boxscore history and return the matched player's last n games.
+
+    `paths` (the typed-form switch below) reads several sources in order instead of
+    `boxscores_history.csv` alone, keeping one line per player per DATE (first source wins).
+    """
+    if paths is None:
+        path = next(
+            (os.path.join(d, "boxscores_history.csv") for d in directories
+             if os.path.exists(os.path.join(d, "boxscores_history.csv"))),
+            None,
+        )
+        if not path:
+            return []
+        paths = [path]
+        dedupe = False
+    else:
+        dedupe = True
     by_player: dict[str, list[dict[str, Any]]] = {}
     scores: dict[str, int] = {}
-    with open(path, encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            name = str(row.get("PLAYER_NAME") or "").strip() or " ".join(
-                part for part in (str(row.get("firstName") or "").strip(), str(row.get("familyName") or "").strip()) if part
-            )
-            if not name:
-                continue
-            if name not in scores:
-                scores[name] = _person_matches(name, words, question)
-            if scores[name] <= 0:
-                continue
-            stats = _boxscore_row_stats(row)
-            if stats:
+    seen: set[tuple[str, str]] = set()
+    for path in paths:
+        try:
+            handle = open(path, encoding="utf-8", newline="")
+        except OSError:
+            continue
+        with handle:
+            for row in csv.DictReader(handle):
+                name = str(row.get("PLAYER_NAME") or "").strip() or " ".join(
+                    part for part in (str(row.get("firstName") or "").strip(), str(row.get("familyName") or "").strip()) if part
+                )
+                if not name:
+                    continue
+                if name not in scores:
+                    scores[name] = _person_matches(name, words, question)
+                if scores[name] <= 0:
+                    continue
+                stats = _boxscore_row_stats(row)
+                if not stats:
+                    continue
+                if dedupe:
+                    key = (name, str(stats.get("date") or "")[:10])
+                    if key in seen:
+                        continue
+                    seen.add(key)
                 by_player.setdefault(name, []).append(stats)
     if not by_player:
         return []
@@ -1090,10 +1112,51 @@ def _last10_hit_rates(games: list[dict[str, Any]], lines: list[float]) -> list[d
     return rates
 
 
+# TYPED-QUESTION RECENT FORM (lane intelligence-owner, 2026-12-03). A typed player question with no card
+# ("how many shots will Owen Power have tonight?") built its last-10 table from one stale file per sport:
+#   - NBA/WNBA read `boxscores_history.csv` alone, frozen at the 2026-09-30 fleet copy (NBA ends April), while
+#     the card path (`prop_evidence/basketball._box_sources`) also reads the dated box files and
+#     `player_game_log_<season>.csv`, which is current;
+#   - NHL read `NHL_DATA_DIR`, which the fleet's web env sets to `./data/nhl_source/...`: the CHECKOUT's
+#     lossy mirror, ending 2026-06-15, not the data root's file (current to the last slate).
+# Measured on the fleet 12-03: Owen Power's typed table ran to 2026-05-18, the card table to 2026-12-01.
+# Switch on, the typed path reads the same sources as the card path. Absent = off = today's tables.
+_ASK_TYPED_FORM_ALL_SOURCES_ENV = "SYNDICATE_ASK_TYPED_FORM_ALL_SOURCES"
+
+
+def _ask_typed_form_all_sources_enabled() -> bool:
+    return str(os.environ.get(_ASK_TYPED_FORM_ALL_SOURCES_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _typed_form_box_paths(sport: str) -> list[str]:
+    from syndicate.features.shared.prop_evidence import basketball as _pe_basketball
+
+    from syndicate.features.shared.timezone import central_today_iso
+
+    today = central_today_iso()
+    paths = [str(p) for p in _pe_basketball._box_sources(sport, today)]
+    # an `*_BETTING_DATA_ROOT` history outside the data root stays a last resort, as before
+    for directory in (_wnba_processed_dirs() if sport == "wnba" else _nba_processed_dirs()):
+        candidate = os.path.join(directory, "boxscores_history.csv")
+        if os.path.exists(candidate) and candidate not in paths:
+            paths.append(candidate)
+    return paths
+
+
+def _nhl_game_stats_path() -> str:
+    relative = os.path.join("raw", "player_game_stats.csv")
+    if _ask_typed_form_all_sources_enabled():
+        data_root_path = os.path.join(_syndicate_data_root(), "nhl_source", "source_artifacts", "data", relative)
+        if os.path.exists(data_root_path):
+            return data_root_path
+    return os.path.join(_nhl_data_dir(), relative)
+
+
 def _basketball_last10_evidence(question: str, context: dict[str, Any], sport: str) -> dict[str, Any] | None:
     words = _question_words(question)
     directories = _wnba_processed_dirs() if sport == "wnba" else _nba_processed_dirs()
-    games = _boxscore_last_n(directories, words, LAST_N_GAMES, question)
+    paths = _typed_form_box_paths(sport) if _ask_typed_form_all_sources_enabled() else None
+    games = _boxscore_last_n(directories, words, LAST_N_GAMES, question, paths=paths)
     if not games:
         return None
     name = games[0]["name"]
@@ -1157,7 +1220,7 @@ def _nhl_player_name(raw: str) -> str:
 
 
 def _nhl_last10_evidence(question: str, context: dict[str, Any]) -> dict[str, Any] | None:
-    path = os.path.join(_nhl_data_dir(), "raw", "player_game_stats.csv")
+    path = _nhl_game_stats_path()
     if not os.path.exists(path):
         return None
     words = _question_words(question)
