@@ -423,7 +423,45 @@ def _flatten_team_odds(event: dict, bookmaker: dict, market: dict) -> List[dict]
     return rows
 
 
-def collect_oddsapi_team_odds(date: str, *, markets: Optional[Iterable[str]] = None) -> pd.DataFrame:
+def collect_nhl_segment_rows(events: Iterable[Dict], *, api_key: str, session=None, now: datetime | None = None,
+                             env=None) -> Tuple[List[dict], dict]:
+    """NHL P1-P3 lines from the shared per-event segment fetcher (lane `nhl-period-lines`).
+
+    OFF unless `SYNDICATE_NHL_SEGMENT_MARKETS` is set (absent = no call, no credit;
+    `segment_odds_fetch.configured_segments`). Regular-season events only: the
+    preseason sport key rejects segment markets (`tests/test_nhl_preseason_odds_keys.py`).
+    Rows come back in `_flatten_team_odds`' shape, so `_append_nhl_book_quotes` tags
+    each with its period through `_nhl_segment_of`. Never raises.
+    """
+    from syndicate.features.shared.segment_odds_fetch import fetch_event_segments
+
+    regular = [event for event in (events or []) if _event_sport_key(event) == NHL_REGULAR_SPORT_KEY]
+    try:
+        payloads, stats = fetch_event_segments(
+            api_key=api_key,
+            sport="nhl",
+            sport_key=NHL_REGULAR_SPORT_KEY,
+            base_url=ODDS_API_BASE,
+            events=regular,
+            session=session,
+            now=now,
+            env=env,
+            log_prefix="[local_nhl_odds]",
+        )
+    except Exception as exc:  # noqa: BLE001 -- a segment failure must not cost the full-game lines
+        print(f"[local_nhl_odds] NHL_SEGMENT_FETCH_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return [], {"enabled": None, "error": f"{type(exc).__name__}: {exc}"}
+    rows: List[dict] = []
+    for payload in payloads:
+        for bookmaker in payload.get("bookmakers", []) or []:
+            for market in bookmaker.get("markets", []) or []:
+                rows.extend(_flatten_team_odds(payload, bookmaker, market))
+    stats["rows"] = len(rows)
+    return rows, stats
+
+
+def collect_oddsapi_team_odds(date: str, *, markets: Optional[Iterable[str]] = None,
+                              segment_rows_out: Optional[List[dict]] = None) -> pd.DataFrame:
     client = OddsApiClient()
     day = datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
     start_utc, end_utc = _date_range_utc(day)
@@ -457,6 +495,12 @@ def collect_oddsapi_team_odds(date: str, *, markets: Optional[Iterable[str]] = N
         for bookmaker in odds.get("bookmakers", []) or []:
             for market in bookmaker.get("markets", []) or []:
                 rows.extend(_flatten_team_odds(event, bookmaker, market))
+    # P1-P3 lines go to the caller's list, NOT into this frame: the frame is written to the team-odds
+    # CSV, whose readers key on full-game market names. The quote log carries `segment`.
+    if segment_rows_out is not None and markets is not None:
+        segment_rows, segment_stats = collect_nhl_segment_rows(events or [], api_key=client.api_key)
+        segment_rows_out.extend(segment_rows)
+        print(f"[local_nhl_odds] NHL_SEGMENT_ROWS rows={len(segment_rows)} enabled={segment_stats.get('enabled')}", flush=True)
     frame = pd.DataFrame(rows)
     if not frame.empty:
         frame["date"] = date
@@ -1130,10 +1174,17 @@ def _write_quote_shard_report(*, artifact_root: Path, date: str, distribution: d
 
 def collect_and_write_team_odds(*, artifact_root: Path, date: str, markets: str = "h2h,spreads,totals") -> Dict:
     market_list = [market.strip() for market in str(markets or "h2h,spreads,totals").split(",") if market.strip()]
-    frame = collect_oddsapi_team_odds(date, markets=market_list if market_list else None)
-    shards = _append_nhl_book_quotes(frame, date=date, kind="game")
+    segment_rows: List[dict] = []
+    frame = collect_oddsapi_team_odds(date, markets=market_list if market_list else None, segment_rows_out=segment_rows)
+    quote_frame = frame
+    if segment_rows:
+        segment_frame = pd.DataFrame(segment_rows)
+        segment_frame["date"] = date
+        quote_frame = segment_frame if frame is None or frame.empty else pd.concat([frame, segment_frame], ignore_index=True)
+    shards = _append_nhl_book_quotes(quote_frame, date=date, kind="game")
     _write_quote_shard_report(artifact_root=artifact_root, date=date, distribution=shards)
     result = write_team_odds(frame, artifact_root=artifact_root, date=date, source="oddsapi")
     if isinstance(result, dict):
         result["quote_shards"] = shards
+        result["segment_rows"] = len(segment_rows)
     return result

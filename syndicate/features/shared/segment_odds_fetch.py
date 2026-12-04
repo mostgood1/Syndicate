@@ -105,6 +105,10 @@ from syndicate.features.shared.market_segments import segment_market_keys
 #: The bases requested per segment. NOT `alternate_*` -- see the module
 #: docstring for the measurement that settles it.
 DEFAULT_BASES: tuple[str, ...] = ("h2h", "spreads", "totals")
+#: Per-sport bases, used only when `SYNDICATE_<SPORT>_SEGMENT_BASES` is unset. NHL adds the 3-way period
+#: moneyline: a period ends level far more often than a game does, so a period's 2-way h2h prices a different
+#: bet (push / tie rules) than the 3-way one (lane `nhl-period-lines`, user "Approved on all" 2026-12-04).
+DEFAULT_BASES_BY_SPORT: dict[str, tuple[str, ...]] = {"nhl": ("h2h", "h2h_3_way", "spreads", "totals")}
 
 #: `kickoff - now <= this` puts an event in the pregame tier. 6h.
 DEFAULT_PREGAME_WINDOW_SECONDS = 6 * 3600
@@ -122,9 +126,13 @@ DEFAULT_LIVE_WINDOW_SECONDS = 105 * 60
 #: Every other sport keeps "absent means OFF".
 DEFAULT_SEGMENT_MARKETS: dict[str, str] = {"nfl": "all"}
 #: 3h30: a quarter / second-half market lives the whole game, not the first half's 1h45.
-DEFAULT_LIVE_WINDOW_BY_SPORT: dict[str, int] = {"nfl": 210 * 60}
+#: NHL 2h45: three periods plus two intermissions, so a P3 line lives to the horn.
+DEFAULT_LIVE_WINDOW_BY_SPORT: dict[str, int] = {"nfl": 210 * 60, "nhl": 165 * 60}
 #: Pregame quarter / half lines move slowly; the bulk of the bill was re-buying them every 2-3 minutes for 6 hours.
-DEFAULT_PREGAME_INTERVAL_BY_SPORT: dict[str, int] = {"nfl": 1800}
+#: NHL the same (lane `nhl-period-lines`): 12 period markets x ~12 games x one pull per 30 min over the 6 h
+#: pregame window is ~1,700 credits a night, inside the 1,500-3,000 the user approved for capture. NHL is still
+#: OFF until `SYNDICATE_NHL_SEGMENT_MARKETS` is set: it is not in `DEFAULT_SEGMENT_MARKETS`.
+DEFAULT_PREGAME_INTERVAL_BY_SPORT: dict[str, int] = {"nfl": 1800, "nhl": 1800}
 _OFF_VALUES = frozenset({"off", "none", "0", "false", "no"})
 
 #: A circuit breaker, not a tuning knob. The cost of this tier is linear in
@@ -193,7 +201,8 @@ def segment_markets_for(sport: str, *, env: Mapping[str, str] | None = None) -> 
     if not segments:
         return {}
     bases = _env_get(f"{env_prefix(sport)}_BASES", env)
-    base_tuple = tuple(b.strip() for b in bases.split(",") if b.strip()) if bases else DEFAULT_BASES
+    default_bases = DEFAULT_BASES_BY_SPORT.get(str(sport or "").strip().lower(), DEFAULT_BASES)
+    base_tuple = tuple(b.strip() for b in bases.split(",") if b.strip()) if bases else default_bases
     return segment_market_keys(sport, segments=segments, bases=base_tuple)
 
 
@@ -335,7 +344,10 @@ def pregame_interval_seconds(sport: str, *, env: Mapping[str, str] | None = None
 #: NFL lines runs an hour in play -> ~+430 credits per live game-hour over the gate
 #: (upper bound: every requested market billed). `..._LIVE_INTERVAL_SECONDS=600`
 #: restores the gate. NCAAF keeps 600 s: not measured there yet.
-DEFAULT_LIVE_INTERVAL_SECONDS: dict[str, int] = {"ncaaf": 600}
+#: NHL 600 s (lane `nhl-period-lines`): the approved budget covered the pregame tier; a 10-minute live tier
+#: is ~16 pulls x 12 markets per live game (~190 credits a game, estimate, every market billed). Set
+#: `SYNDICATE_NHL_SEGMENT_LIVE_WINDOW_SECONDS=0` for pregame-only capture.
+DEFAULT_LIVE_INTERVAL_SECONDS: dict[str, int] = {"ncaaf": 600, "nhl": 600}
 
 
 def live_interval_seconds(sport: str, *, env: Mapping[str, str] | None = None) -> int:

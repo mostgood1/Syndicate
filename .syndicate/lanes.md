@@ -1203,6 +1203,7 @@ death, never life — do not invert it.
   - 2026-12-02 ~10:40 AM CST: built `scripts/owner_watch/nhl_panel.py` (the coordinator relayed PR #138's panel slot) and installed it in C:\SyndicateProd\owner_watch. It shows live model coverage per slate, which is #875's metric. Read: 11-25..12-01 with a model 69.9-92.3% of live game-minutes; in_intermission ~20% and budget_exhausted 8-10% on the big slates (11-25/27/28), the minutes #875 targets. It also shows pregame line pricing: today 3 of 12 NHL game lines are unpriced (#751: 1 away -1.5 puck line, 2 off-anchor totals), and all 12 rows carry model_skill 'unmeasured'. Betting change no.
 - CHILD 2026-12-02: lane nhl-any-line-pricing opened in this area by session d2b08425-3c41-4693-8d5f-dbb3cea40925 (scripts/lane_open.py --area nhl).
 - CHILD 2026-12-03: lane nhl-puckline-shadow-grade opened in this area by session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b (scripts/lane_open.py --area nhl).
+- CHILD 2026-12-03: lane nhl-period-lines opened in this area by session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b (scripts/lane_open.py --area nhl).
 
 ### soccer-owner — OPEN — opened 2026-11-29 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - Area: soccer
@@ -1558,6 +1559,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: Served NBA live probabilities lose to the fair because (1) the #780 k tempers alt lines toward 50%, (2) totals over-project remaining points 4-7%, (3) the sim mean carries ~no information before Q4. Pricing every line from market mean + small sim weight beats served on every cell and is at or better than the fair.
 - Falsification test: Forward grade 12-04..: projection LL minus fair LL >= 0 with CI above 0 on main spreads or main totals in any phase, or projection worse than served anywhere.
 - Verification: C:/tmp/oversight_nba_live/bt.py re-run on forward dates; off!=on test; default-off byte-identity test.
+- Blocked by: none
+
+### nhl-period-lines — OPEN — opened 2026-12-03 — session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b
+- Area: nhl
+- Goal: NHL period lines, steps 1-3 of the interval plan (user 'Approved on all' 2026-12-04, relayed by the coordinator): (a) capture P1-P3 h2h / h2h_3_way / spreads / totals on the per-event endpoint behind SYNDICATE_NHL_SEGMENT_MARKETS (absent = off), routed to the book-quote log only; (b) per-period goal distributions from hockeysim beside the full game, with off != on reachability and the sim input checklist; (c) price P1-P3 board rows in nhl/game_projections.py, display only, skill unmeasured; (d) a pre-registered ~2-week forward grade vs the de-vigged book. None is a betting change; betting stays default-off and needs a window + LOAD YES.
+- Files: syndicate/features/shared/segment_odds_fetch.py (the per-sport NHL defaults ONLY); syndicate/local_nhl_odds.py (collect_and_write_team_odds + a new NHL segment helper ONLY); tests/test_nhl_segment_capture.py (NEW)
+- Hypothesis: n/a (a build)
+- Falsification test: n/a
+- Verification: tests pass with the switch absent (no call, no credit) and set (12 keys, per-event route, rows tagged p1-p3 in the quote log); after a load, the NHL quote shard carries p1-p3 rows and SEGMENT_PLAN est_credits stays inside the approved 1,500-3,000 a night
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
