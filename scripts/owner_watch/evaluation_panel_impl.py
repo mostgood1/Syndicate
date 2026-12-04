@@ -22,6 +22,36 @@ from typing import Any
 E = html.escape
 SC = "reports/model_scorecard/"
 PERF = r"C:\SyndicateProd\portfolio_watch\page\performance.json"
+FAIR_TIER = "reports/evaluation/fair_tier_live.json"
+FAIR_TIER_RUN = "/mnt/c/Users/tempadmin/Coding/Syndicate/scripts/evaluation_feeds/fair_tier_feed.py"
+FAIR_TIER_STAMP = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".fair_tier_started")
+
+
+def _maybe_refresh_fair_tier(built_mtime: float | None) -> None:
+    """Start the fleet feed at most once a day, detached, at nice 19. Never waits on it."""
+    import subprocess
+    import time
+    now = time.time()
+    if built_mtime and now - built_mtime < 20 * 3600:
+        return
+    try:
+        if now - os.path.getmtime(FAIR_TIER_STAMP) < 6 * 3600:
+            return
+    except OSError:
+        pass
+    try:
+        open(FAIR_TIER_STAMP, "w").close()
+        # Python directly, not run.sh: the primary tree checks .sh out with CRLF, which bash rejects.
+        subprocess.Popen(["wsl", "-d", "Ubuntu-24.04", "--", "setsid", "nice", "-n", "19", "env",
+                          "PYTHONPATH=/home/amyn/Syndicate", "SYNDICATE_REFRESH_STATE_BACKEND=keyvalue",
+                          "SYNDICATE_REFRESH_STATE_URL=redis://127.0.0.1:6379/0",
+                          "SYNDICATE_REPORTS_ROOT=/home/amyn/syndicate-prod/data/reports",
+                          "SYNDICATE_DATA_ROOT=/home/amyn/syndicate-prod/data",
+                          "/home/amyn/.venvs/syndicate/bin/python", FAIR_TIER_RUN],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError:
+        pass
 
 
 def _load(path: str) -> tuple[Any, float | None]:
@@ -54,6 +84,10 @@ def _iso(s: Any) -> dt.datetime | None:
 
 def _pct(x: Any, nd: int = 1) -> str:
     return "-" if x is None else f"{x * 100:+.{nd}f}%"
+
+
+def _ci(lo: Any, hi: Any) -> str:
+    return "" if lo is None or hi is None else f"[{lo * 100:+.1f}, {hi * 100:+.1f}]"
 
 
 def _cls(x: Any) -> str:
@@ -193,6 +227,28 @@ def render(data_root: str, now: dt.datetime) -> str:
                    "every program lever is graded against</span></h4><div class='scroll'><table class='narrow'><thead>"
                    "<tr><th>group</th><th>slice</th><th>bets</th><th>events</th><th>ROI</th><th>95% CI</th>"
                    f"<th>win vs break-even</th></tr></thead><tbody>{rows}</tbody></table></div>")
+    # 7. live ROI by fair tier (findings §14) -------------------------------------------------------------------------
+    ft, ft_m = _load(root + FAIR_TIER)
+    _maybe_refresh_fair_tier(ft_m)
+    if ft:
+        sel = sorted(ft.get("rows") or [], key=lambda r: (r["sport"] != "all", r["sport"], r["tier"]))
+        rows = "".join(
+            f"<tr><td>{E(r['sport'])}</td><td>{E(r['tier'])}</td><td>{r.get('bets')}</td><td>{r.get('events')}</td>"
+            f"<td>${r.get('stake', 0):.0f}</td><td class='{_cls(r.get('roi'))}'>{_pct(r.get('roi'))}</td>"
+            f"<td class='mute'>{_ci(r.get('lo'), r.get('hi'))}</td>"
+            f"<td>{'-' if r.get('claimed_ev_pct') is None else format(r['claimed_ev_pct'], '+.2f') + '%'}</td>"
+            f"<td>{_pct(r.get('fees_share'))}</td></tr>"
+            for r in sel if r.get("bets", 0) >= 10)
+        out.append(f"<h4>Live pregame game lines by fair tier <span class='mute'>{ft.get('orders')} orders since "
+                   f"{E(str(ft.get('window_start')))}, {ft.get('unjoined')} not joined; built "
+                   f"{E(_ct(_iso(ft.get('generated_at'))))}. The fair every EV is measured against: sharp_anchor = "
+                   "Pinnacle's own pair, consensus = median of books. ROI below claimed EV less fees is the "
+                   "over-statement (§13/§14). Slices under 10 bets hidden.</span></h4><div class='scroll'><table "
+                   "class='narrow'><thead><tr><th>sport</th><th>fair tier</th><th>bets</th><th>events</th><th>stake</th>"
+                   "<th>ROI</th><th>95% CI</th><th>claimed EV</th><th>fees</th></tr></thead>"
+                   f"<tbody>{rows}</tbody></table></div>")
+    else:
+        out.append("<p class='mute'>Fair-tier feed not built yet (reports/evaluation/fair_tier_live.json).</p>")
     out.append("<p class='mute small'>Sources: data/reports/model_scorecard/{model_scorecard_latest, "
                "model_scorecard_optimizer, model_scorecard_optimizer_overlay, model_cell_calibration, "
                "measured_bucket_skill_overlay}.json; Portfolio Watch page/performance.json. Panel: "
