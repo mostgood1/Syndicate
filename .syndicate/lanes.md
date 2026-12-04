@@ -1565,6 +1565,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 
 ### nba-live-projection — OPEN — opened 2026-12-03 — session a4021ea6-c75c-4ef3-9d31-89a2303f11d4
 - Area: basketball
+- Cross-area: live-rail (syndicate/features/shared/live_gameline_join.py: the default-off NBA projection hook only, one grid pre-pass + one call in the _DIST_MARKETS branch; landed cf2b51e8e 12-04, live-rail owner told via the coordinator 12-04)
 - Goal: Make NBA live spreads/totals (main + alt) price from one projected margin/total: market mean + w(phase) x (sim mean - market mean), Normal width by time left (fitted 11-17..11-26, tested 11-27..12-02). Default OFF behind SYNDICATE_NBA_LIVE_PROJECTION; loads only on Amyn's LOAD YES in a betting-change window. User 12-04: 'Accurate projections that create the lean to a side or over/under.'
 - Files: syndicate/features/nba/live_projection.py (NEW), tests/test_nba_live_projection.py (NEW), syndicate/features/shared/live_gameline_join.py (the NBA projection hook only: one grid pre-pass for main lines and one call after price_distribution_market in the _DIST_MARKETS branch), .syndicate/findings_2026-12-04_nba_live_projection.md (NEW)
 - Hypothesis: Served NBA live probabilities lose to the fair because (1) the #780 k tempers alt lines toward 50%, (2) totals over-project remaining points 4-7%, (3) the sim mean carries ~no information before Q4. Pricing every line from market mean + small sim weight beats served on every cell and is at or better than the fair.
