@@ -65782,3 +65782,12 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - measured 05:53:10Z: served /intelligence carries `const RAIL_EDGE_TIERS_ON = true;` (1, predicted 1) and `function liveRailEdgeTier`; served board_cards.css has the tier-yellow rule. /api/board/live-rail held 0 rows at 05:53Z (slate over), so no tier was seen on a real card.
 - verify (OWED, next live slate 12-04): a live NBA card shows its MODEL ≠ LINE callout with no outline; a college flagged card shows a yellow or red outline and badge; no green outline anywhere.
 - betting change: no
+
+## 2026-12-04 06:03:1xZ (12:03 AM CST) -- layer2-rail-monitor -- DEPLOY (claimed web, ff + reload-web): fleet ~/Syndicate ca060eed5 -> 72a96bdb2
+- why: user Amyn 12-04 "Do both labelled": rail green by graded group with a reason line, SIM EDGE (scorecard cells beats_market) vs PRICE EDGE (price_cells edge_holds, CI > 0; teal dashed), yellow = sim parity / positive unproven price, red otherwise, NBA no colour. New read-only /api/model-scorecard/rail-cells. Switch SYNDICATE_RAIL_EDGE_REASONS absent = on (display only).
+- claim: web, holder `layer2-rail-monitor`; preflight CLEAR for 72a96bdb2 from a worktree at origin/main 72a96bdb2, `--betting-change no`, expect `rail_cells_http` 400 -> 200 (baseline 06:02:35Z).
+- ride-along ca060eed5..72a96bdb2: no other runtime commit (git log -- syndicate pipeline scripts/local_production.py app.py lists only 72a96bdb2).
+- what: `git merge --ff-only 72a96bdb2` + venv `local_production.py reload-web`: done, failures 0, 8.0 s.
+- measured 06:03:34Z: /api/model-scorecard/rail-cells 200 (predicted 200), ok, 97 live groups, scorecard generated 2026-12-03T11:30:01Z, window 11-05..12-02. Served page: RAIL_EDGE_TIERS_ON true, RAIL_EDGE_REASONS_ON true. The served page's own rail code run on the served cells (C:\SyndicateProd\rail_tiers_1204\e2e.mjs): WNCAAB live full total -> PRICE EDGE green with "+11.5% at the shown price [+3%, +19%], 313 games, 11-05..12-02"; NCAAB total -> yellow (sim parity, Brier +0.006, 876 games); NCAAB spread / NCAAF total -> red; NBA -> no colour. Green groups today: wncaab|totals|full (price), nfl|spreads|q3 (price, 26 games). No live game at the load, so no real card seen.
+- verify (OWED, 12-04 slate): a live WNCAAB card with a flagged total shows the teal PRICE EDGE outline + reason; NBA uncoloured.
+- betting change: no
