@@ -52,3 +52,21 @@ same rows (partly in-sample, the table read 11-05..12-02): live full +0.0370 -> 
   margin). Expected: totals at parity by construction, and the props and segment lines that are drawn from the same game
   inherit a market-consistent scoring environment (NCAAF rushing yards props are w -0.02, the other prop cells over-confident).
 - The #808 end-of-half clock work (Q2 short, Q4 long) is what the segment lean shows; v2 FIT is on hold for the host.
+
+## Weather signal check (coordinator data-gap hand-off, 12-04 06:35Z)
+Question: does kickoff weather explain what the market misses on NCAAF totals? If not, a weather input cannot make the
+sim beat the close on totals, and the build is not worth its cost.
+- Weather: Open-Meteo hourly (`api.open-meteo.com/v1/forecast`, past dates), kickoff hour through +3.5 h, at the ESPN venue
+  city geocoded by Open-Meteo (138 venues, 0 missing), 558 completed games. Close: latest pregame full-game over row,
+  most balanced line. 515 games with both; 496 outdoor.
+- Final minus close: mean +1.18, SD 15.87. By wind: 0-5 mph +0.81, 5-10 +1.19, 10-15 +2.29 (56 g), 15-20 +5.5 (5 g).
+  By temperature, 32-45 F -1.85 (48 g), others +1.1 to +2.1. Precipitation is too thin to read (24 + 12 games).
+- OLS on outdoor games, (final - close) ~ wind + temp + precip: wind +0.12 ± 0.23 (t +0.54, the wrong sign for "wind
+  lowers scoring"), temp +0.02 ± 0.06, precip -0.34 ± 0.38. NOTHING.
+- Verdict: the market already prices weather. A weather input could only move the sim toward what the close already
+  says, and anchoring to the close does that exactly. NOT BUILT. Scripts `C:\tmp\ncaaf_totals\weather.py`, `wxsig.py`;
+  per-game table `C:\tmp\ncaaf_totals\wx\game_weather.json`. Re-test if a sharp weather-move signal (forecast change after
+  the open) is ever wanted; that is a line-movement question, not a sim input.
+- CFBD efficiency: the NCAAF sim's ratings ARE SP+ (CFBD) with a PPA fallback (`generate_smartsim2_ncaaf_projections.
+  build_projection`), so "add opponent-adjusted efficiency" is already the input. The defect is how the level is applied
+  (total compression above), not a missing feed.
