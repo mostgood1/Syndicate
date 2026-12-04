@@ -65829,3 +65829,9 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - `run/scheduled_jobs.json` data-backup: last_run_date 2026-12-04, started 09:15:00Z, finished 09:45:38Z, rc 0.
 - `~/syndicate-prod-backup` now holds 2 snapshots, 20261203T091500Z and 20261204T091500Z (20261202T091500Z removed), plus the unrelated 10-02 ledger json. Predicted 2, read 2.
 - betting change: no
+
+## 2026-12-04 13:06Z — web — 44a05e8ff (rail G3 NBA spreads green + 10-point epsilon) — lane layer2-rail-monitor
+- what: fleet `git merge --ff-only 44a05e8ff` (from 22e1231e6; ride-alongs a313c506a epsilon, 8c785ced1 NHL prop blend default-off, worker-only) + `reload-web` (2.0 s, 0 failures).
+- betting change: no (display only: rail card colour; user 12-04 "Yes" to NBA spreads green)
+- preflight: CLEAR 13:06Z, expect served_g3_rule_marker 0 -> 1, baseline read 13:06:25Z.
+- verify: served /intelligence at 13:06:45Z carries `G3_nba_spreads_repeat` x1 (was 0) and `10 - 1e-6` x1. Served rail code on served rail-cells, NBA spread 15 points off a 5 s quote, second sighting: Q3 6:10 = SIM EDGE with the NBA record; Q4 3:10 = no colour; Q1 8:00 = no colour.
