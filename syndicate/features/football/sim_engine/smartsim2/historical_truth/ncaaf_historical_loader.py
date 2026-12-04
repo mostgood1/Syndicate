@@ -300,6 +300,39 @@ def _games_refresh_marker_path(season: int, cache_dir: Path) -> Path:
     return cache_dir / f"games_{season}.refresh_attempt"
 
 
+def _games_refreshed_at_path(season: int, cache_dir: Path) -> Path:
+    """When the last SUCCESSFUL fetch was written (an epoch). Written only by `refresh_games_cache`."""
+    return cache_dir / f"games_{season}.refreshed_at"
+
+
+#: DEFAULT OFF (absent = off; on / 1 / true / yes enables). The content rules in `games_payload_is_stale` cannot see a
+#: game the snapshot never had: measured 2026-12-04, the fleet's `games_2026.json.gz` was last fetched 11-29 16:00Z, so
+#: the conference championship games scheduled after that (Mountain West: North Dakota State @ New Mexico, 12-04 8 PM CT)
+#: were absent and their board card showed no time, score, line or sim. Every game in the file was either completed or
+#: in the future, so no rule fired. With this on, a cache whose last successful fetch is older than
+#: `_GAMES_MAX_AGE_SECONDS` (or that has no success stamp) also counts as stale. One CFBD call a day at most; the retry
+#: throttle and the quota latch still apply.
+GAMES_AGE_REFRESH_ENV = "SYNDICATE_NCAAF_GAMES_CACHE_AGE_REFRESH"
+_GAMES_MAX_AGE_SECONDS = 24 * 3600
+
+
+def games_age_refresh_enabled() -> bool:
+    return str(os.environ.get(GAMES_AGE_REFRESH_ENV) or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
+def games_cache_is_old(season: int, *, cache_dir: Path, now: float) -> bool:
+    """True when no successful fetch is recorded, or the last one is older than `_GAMES_MAX_AGE_SECONDS`.
+
+    The stamp, not the file's mtime: `bootstrap_data_root` copies the git-tracked seed onto the data root, so the mtime
+    is the bootstrap time (see `games_payload_is_stale`).
+    """
+    try:
+        stamped = float(_games_refreshed_at_path(season, cache_dir).read_text(encoding="utf-8").strip())
+    except Exception:  # noqa: BLE001 - absent or unparseable: never fetched by this code
+        return True
+    return (now - stamped) > _GAMES_MAX_AGE_SECONDS
+
+
 def _kickoff_epoch(game: Any) -> float | None:
     """Kickoff as a UTC epoch, or None when the row carries no usable date."""
     if not isinstance(game, dict):
@@ -430,7 +463,8 @@ def refresh_games_cache(
 
     existing_rows = len(existing) if isinstance(existing, list) else 0
 
-    if not force and not games_payload_is_stale(existing, now=now):
+    age_stale = games_age_refresh_enabled() and games_cache_is_old(season, cache_dir=cache_dir, now=now)
+    if not force and not age_stale and not games_payload_is_stale(existing, now=now):
         return {"status": "fresh", "refreshed": False, "rows": existing_rows}
 
     if not force:
@@ -484,6 +518,12 @@ def refresh_games_cache(
         }
 
     _write_json_gz(payload, path)
+    if games_age_refresh_enabled():
+        # Only with the switch on, so an off build writes exactly the files it wrote before.
+        try:
+            _games_refreshed_at_path(season, cache_dir).write_text(str(now), encoding="utf-8")
+        except Exception:  # noqa: BLE001 - a lost stamp costs one extra fetch the next day
+            pass
     completed_before = sum(1 for g in existing if isinstance(g, dict) and g.get("completed")) if isinstance(existing, list) else 0
     completed_after = sum(1 for g in payload if isinstance(g, dict) and g.get("completed"))
     return {

@@ -1283,6 +1283,7 @@ death, never life — do not invert it.
 - IDLE WORK 2026-12-03 12:0x PM CST (user "when idle, pick the next optimization or useful new item and start on it", and the coordinator's relay of "shouldnt they be attacking additional optimizations and new features?"): (1) CHILD lane ncaaf-end-of-half-heldout opened, #808's NCAAF arm pre-registered on main `9587282a7` (held-out NCAAF 2026 wk9-14, read only on a FIT pass and the user's yes), FIT R1 running in C:\tmp\ncaaf_eoh_heldout. (2) Triage group C one-checks: #646 and #671 CLOSED GOAL MET to todo_closed.md (fleet readings in each); #633 partly read (PREGAME_PROJECTION_JOIN sport=ncaaf projected 2,210 of 4,493 at 2026-11-28 05:36Z; its counting-bug fix is still unbuilt), the WSL hop then timed out twice, so the Saturday-afternoon count is owed. Read-only; betting change no.
 - CHILD CLOSED 2026-12-03 2:15 PM CST: ncaaf-end-of-half-heldout, FIT FAIL (Q4 and Q3 outside the league CIs; the level lever cannot reach Q4), no ship, held-out unread. Open football children: ncaaf-margin-aware-endgame, nfl-closegame-study.
 - CHILD 2026-12-03: lane ncaaf-q4-leader-grind opened in this area by session 537a24f9-dca4-434d-bcbc-1491a1427243 (scripts/lane_open.py --area football).
+- CHILD 2026-12-04: lane ncaaf-schedule-refresh opened in this area by session 3f2eb516-a358-450d-82ce-752a798b5b31 (scripts/lane_open.py --area football).
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -1619,6 +1620,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: replay graded live h2h/spreads/totals 11-05..12-03 off vs on (prereg in the findings): the h2h Brier gap does not move toward 0 -> the loss is in-game information, next lever an in-game xG feed
 - Verification: tests/test_soccer_live_side_anchor.py 15 pass. Through the real poll_league: off publishes no key; a zero shift reproduces the off projection; shift 0.25 raises the home win probability and leaves goal windows unchanged. The solved shift points toward the market side. 127 soccer live/anchor tests pass with it. Production readings owed after a load: the build payload `live_side_anchor.anchored` > 0 on a slate with priced matches, and live_state games carrying a non-null `side_anchor_shift`.
 - STATUS 2026-12-04: built, 2916063ce (pre-rebase), default-off. Next: the pre-registered off/on replay, once the host is cleared for sims. Load = `SYNDICATE_SOCCER_LIVE_SIDE_ANCHOR=on` globally (the producer solves it, the live-odds-worker poller reads it) + a drained down/up. Paper-only, betting change no; load waits on a yes AND on the replay passing.
+- Blocked by: none
+
+### ncaaf-schedule-refresh — OPEN — opened 2026-12-04 — session 3f2eb516-a358-450d-82ce-752a798b5b31
+- Area: football
+- Goal: NCAAF schedule cache misses games scheduled after its last fetch (12-04 Mountain West title game absent: card had no time/score/line/sim). Default-off age rule: refresh when the last successful CFBD fetch is >24h old; one-off forced refresh for tonight needs the fleet's CFBD key (user's call)
+- Files: syndicate/features/football/sim_engine/smartsim2/historical_truth/ncaaf_historical_loader.py, tests/test_ncaaf_games_cache_age_refresh.py
+- Hypothesis: n/a
+- Falsification test: n/a
+- Verification: 
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
