@@ -598,7 +598,7 @@ def attach_nhl_game_projections(
                     shown["market_fair_prob_over"] = round(float(fair), 4) if fair is not None else None
                     shown["edge_vs_market_pct"] = None
                     shown["edge_unavailable_reason"] = shown["probability_unavailable_reason"]
-                    row["projection"] = shown  # type: ignore[index]
+                    row["projection"] = refuse_published_certainty(shown)  # type: ignore[index]
                     period_shown += 1
             continue
         entry = index.lookup(row.get("home_team"), row.get("away_team"))
