@@ -49,6 +49,9 @@ from syndicate.features.soccer.features.live_projection_history import history_f
 from syndicate.features.soccer.features.live_projection_history import merge_history
 from syndicate.features.soccer.features.live_corners import load_pregame_payload
 from syndicate.features.soccer.features.live_corners import pregame_corners_from_payload
+from syndicate.features.soccer.features.live_side_anchor import apply_side_shift
+from syndicate.features.soccer.features.live_side_anchor import enabled as side_anchor_enabled
+from syndicate.features.soccer.features.live_side_anchor import frozen_side_shift
 from syndicate.features.soccer.features.team_names import match_team_name
 from syndicate.features.soccer.ingestion.espn_lineups import LEAGUE_ESPN_SLUGS
 from syndicate.features.soccer.ingestion.espn_lineups import fetch_events
@@ -433,8 +436,17 @@ def poll_league(league: str, iso_date: str, *, source_root: Path, out_root: Path
             profile = get_league_profile(league)
             paths = simulate_live_paths(live_state, home_rating=home_rating, away_rating=away_rating,
                                         simulations=simulations, profile=profile)
-            projection = project_live_match(live_state, home_rating=home_rating, away_rating=away_rating,
-                                            simulations=simulations, profile=profile, paths=paths)
+            # Lane soccer-live-side-anchor (absent switch = this block is the unshifted call, unchanged). On, the
+            # GAME-LINE projection runs from ratings shifted to the pregame market's side, using the frozen shift.
+            # Props and goal windows keep the unshifted `paths`: they are the cells that beat the market.
+            side_shift = frozen_side_shift(pregame_payload, event_id) if side_anchor_enabled() else None
+            if side_shift is None:
+                projection = project_live_match(live_state, home_rating=home_rating, away_rating=away_rating,
+                                                simulations=simulations, profile=profile, paths=paths)
+            else:
+                line_home, line_away = apply_side_shift(home_rating, away_rating, side_shift)
+                projection = project_live_match(live_state, home_rating=line_home, away_rating=line_away,
+                                                simulations=simulations, profile=profile)
             # H29 (log/2026-09-17.md ~13:55 CT): the sim's remaining corners carry MAE 1.951 and a +0.46
             # bias on 320 held-out matches against 1.876 and +0.07 for the pregame estimate over the clock.
             # The sim's own values are kept on the returned projection as `sim_*`, and H32 grades the pair.
@@ -460,6 +472,9 @@ def poll_league(league: str, iso_date: str, *, source_root: Path, out_root: Path
             games[event_id] = {
                 "event_id": event_id,
                 "live_corners": corners_audit,
+                # Only while the side-anchor switch is on: which shift the game lines ran from (None = no frozen
+                # shift for this match, so the lines are the unshifted ones). Off, the key is absent.
+                **({"side_anchor_shift": side_shift} if side_anchor_enabled() else {}),
                 "home_team": live_state["home_team"],
                 "away_team": live_state["away_team"],
                 "half": live_state["half"],
