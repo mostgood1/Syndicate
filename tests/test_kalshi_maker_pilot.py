@@ -18,7 +18,7 @@ TICKER = "KXNBATOTAL-26OCT24AAABBB-216"
 def _isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNDICATE_REPORTS_ROOT", str(tmp_path))
     for key in ("SYNDICATE_KALSHI_MAKER_PILOT", "SYNDICATE_KALSHI_MAKER_PILOT_DAY_DOLLARS",
-                "SYNDICATE_KALSHI_MAKER_PILOT_ORDER_DOLLARS", "SYNDICATE_EXECUTION_ENABLED",
+                "SYNDICATE_KALSHI_MAKER_PILOT_ORDER_DOLLARS", "SYNDICATE_KALSHI_MAKER_PILOT_SCALE", "SYNDICATE_EXECUTION_ENABLED",
                 "SYNDICATE_EXECUTION_MODE", "SYNDICATE_EXECUTION_LIVE_ARMED", "SYNDICATE_EXECUTION_VENUE",
                 "SYNDICATE_PORTFOLIO_COMMIT_ENABLED", "SYNDICATE_REFRESH_STATE_BACKEND"):
         monkeypatch.delenv(key, raising=False)
@@ -113,6 +113,39 @@ def test_day_cap_counts_resting_and_filled_today_only():
     taker = [{**_pilot_row(a), "execution_style": None}, {**_pilot_row(b), "execution_style": None}]
     assert mp.refusal(_req(), now=NOW, orders=taker, enabled_fn=_on) is None
 
+
+def test_scale_absent_is_todays_ten_dollar_ceiling(monkeypatch):
+    for raw in (None, "", "off", "0", "maybe"):
+        if raw is None:
+            monkeypatch.delenv(mp.SCALE_ENV, raising=False)
+        else:
+            monkeypatch.setenv(mp.SCALE_ENV, raw)
+        monkeypatch.setenv("SYNDICATE_KALSHI_MAKER_PILOT_DAY_DOLLARS", "1000")
+        assert mp.day_budget_dollars() == 10.0
+        monkeypatch.delenv("SYNDICATE_KALSHI_MAKER_PILOT_DAY_DOLLARS")
+        assert mp.day_budget_dollars() == 10.0
+
+
+def test_scale_on_raises_only_the_day_ceiling(monkeypatch):
+    monkeypatch.setenv(mp.SCALE_ENV, "on")
+    assert mp.day_budget_dollars() == 10.0  # the day AMOUNT still defaults to 10: scale lifts the ceiling only
+    monkeypatch.setenv("SYNDICATE_KALSHI_MAKER_PILOT_DAY_DOLLARS", "30")
+    assert mp.day_budget_dollars() == 30.0
+    monkeypatch.setenv("SYNDICATE_KALSHI_MAKER_PILOT_DAY_DOLLARS", "1000")
+    assert mp.day_budget_dollars() == mp.SCALED_DAY_DOLLARS_CEILING == 50.0
+    monkeypatch.setenv("SYNDICATE_KALSHI_MAKER_PILOT_ORDER_DOLLARS", "50")
+    assert mp.order_dollars() == 5.0  # the per-order $5 is untouched
+
+
+def test_scale_reaches_the_refusal(monkeypatch):
+    """off != on at the gate that decides routing, not just at the helper."""
+    a, b = _req(position_key="a"), _req(position_key="b")
+    today = [_pilot_row(a, "submitted"), _pilot_row(b, "filled")]
+    monkeypatch.setenv("SYNDICATE_KALSHI_MAKER_PILOT_DAY_DOLLARS", "30")
+    off = mp.refusal(_req(), now=NOW, orders=today, enabled_fn=_on)
+    monkeypatch.setenv(mp.SCALE_ENV, "on")
+    on = mp.refusal(_req(), now=NOW, orders=today, enabled_fn=_on)
+    assert off.startswith("pilot_day_cap:10.00") and on is None
 
 def test_one_post_per_position_no_repost_no_taker_fallback():
     req = _req()
