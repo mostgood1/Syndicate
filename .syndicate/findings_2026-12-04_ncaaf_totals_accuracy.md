@@ -70,3 +70,24 @@ sim beat the close on totals, and the build is not worth its cost.
 - CFBD efficiency: the NCAAF sim's ratings ARE SP+ (CFBD) with a PPA fallback (`generate_smartsim2_ncaaf_projections.
   build_projection`), so "add opponent-adjusted efficiency" is already the input. The defect is how the level is applied
   (total compression above), not a missing feed.
+
+## Totals anchor to the market, tested offline; next football cell (2026-12-04 ~12:30 PM CST, coordinator standing task)
+ANCHOR. A pricing-level anchor (every NCAAF pregame totals line priced as Normal(close x league segment share, sd), shares
+fitted on finals before 11-16: q1 .209 q2 .304 q3 .214 q4 .264, sd fitted per segment on train) graded held-out on
+>= 11-16 (127 games): full +0.0054 [-0.0055, +0.0166], h1 +0.0081, q1 +0.0049, q2 +0.0004, q3 -0.0027, q4 -0.0026,
+h2 -0.0023. The fitted sds run to 28-40 points (a coin flip off the main line), so the anchor is the market again, and
+it is no better than #847's shrink on the same rows (full +0.0007). NOT BUILT: it would duplicate #847 (queued 12-08).
+An ENGINE-level anchor (solve the rating level so the sim's mean total is the close) can only show its value in the
+props and segment shape drawn from the same game; that test needs sims and waits for the host.
+
+NEXT FOOTBALL CELL CLOSEST TO BEATING THE MARKET: NFL pregame Q3 sides. Scorecard state (12-04 05:38 CST, game
+bootstrap): nfl|h2h|q3|pregame gap -0.0199 [-0.0366, -0.0026], w* 2.36 (57 g); nfl|spreads|q3 -0.0088 (72 g);
+nfl|totals|q2 -0.0145 (72 g). Re-derived on the FULL recorder population (latest pregame sighting per line, ESPN Q3
+scores): h2h 91 games Brier model 0.2275 vs market 0.2334 (w* 1.16); spreads 115 games 0.2411 vs 0.2495 (w* 1.56).
+By period: Oct +0.017 / +0.009 (losing), 11-01..15 -0.010 / -0.014, 11-16+ -0.037 / -0.027. The turn lines up with the
+NFL #808 profile work; the 12-08 #752 NFL segment re-grade is the registered test, so nothing loads before it.
+
+A GRADING-COVERAGE FLAG (for the evaluation owner): ncaaf|h2h|full|pregame reads as BEATING the market in the scorecard
+(-0.0205 [-0.0394, -0.0006], 51 games on 4 dates), but over the full recorder population (448 games with a model edge,
+10-03..11-29) it LOSES: Brier model 0.2008 vs market 0.1939, w* 0.15. The scorecard grades ~1 in 9 of those games
+(10, 9, 11, 21 games on 10-31, 11-07, 11-14, 11-28; none on 11-21). Do not act on that cell until the gap is explained.
