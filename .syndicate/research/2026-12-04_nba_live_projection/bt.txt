@@ -1,0 +1,21 @@
+fitted w (model weight on the mean) on train 11-17..11-26: {('spreads', 'early'): 0.05, ('spreads', 'mid'): 0.25, ('spreads', 'late'): 0.2, ('spreads', 'close'): 0.3, ('totals', 'early'): 0.0, ('totals', 'mid'): 0.0, ('totals', 'late'): 0.0, ('totals', 'close'): 0.2}
+sd by bin: {('spreads', 0): 11.8, ('spreads', 1): 11.9, ('spreads', 2): 11.4, ('spreads', 3): 11.4, ('spreads', 4): 10.3, ('spreads', 5): 10.6, ('spreads', 6): 9.5, ('spreads', 7): 8.8, ('spreads', 8): 9.0, ('spreads', 9): 7.4, ('spreads', 10): 5.2, ('spreads', 11): 3.2, ('totals', 0): 18.3, ('totals', 1): 17.1, ('totals', 2): 16.5, ('totals', 3): 16.3, ('totals', 4): 14.7, ('totals', 5): 12.9, ('totals', 6): 12.3, ('totals', 7): 11.2, ('totals', 8): 9.8, ('totals', 9): 9.3, ('totals', 10): 8.8, ('totals', 11): 5.9}
+
+TEST 11-27..12-02: mean LL difference vs FAIR (negative = beats the market), game bootstrap
+spreads      early  n=  1046 served=+0.0236 new(w=0.05)=-0.0018 [-0.0166,+0.0115] market-mean-only(w=0)=-0.0025
+spreads      mid    n=  1621 served=+0.0638 new(w=0.25)=+0.0126 [-0.0172,+0.0392] market-mean-only(w=0)=-0.0154
+spreads      late   n=   903 served=+0.0209 new(w=0.20)=-0.0195 [-0.0417,+0.0030] market-mean-only(w=0)=-0.0230
+spreads      close  n=   452 served=-0.0082 new(w=0.30)=-0.0838 [-0.1341,-0.0430] market-mean-only(w=0)=-0.1013
+spreads_alt  early  n= 11426 served=+0.1111 new(w=0.05)=-0.0096 [-0.0216,+0.0064] market-mean-only(w=0)=-0.0103
+spreads_alt  mid    n= 12856 served=+0.1046 new(w=0.25)=-0.0116 [-0.0225,-0.0005] market-mean-only(w=0)=-0.0192
+spreads_alt  late   n=  4994 served=+0.0634 new(w=0.20)=-0.0205 [-0.0376,+0.0003] market-mean-only(w=0)=-0.0172
+spreads_alt  close  n=  1206 served=+0.0531 new(w=0.30)=-0.0823 [-0.1157,-0.0477] market-mean-only(w=0)=-0.0906
+totals       early  n=  1044 served=-0.0136 new(w=0.00)=+0.0040 [-0.0082,+0.0164] market-mean-only(w=0)=+0.0040
+totals       mid    n=  1904 served=-0.0319 new(w=0.00)=-0.0002 [-0.0111,+0.0122] market-mean-only(w=0)=-0.0002
+totals       late   n=   965 served=-0.0226 new(w=0.00)=-0.0191 [-0.0397,-0.0027] market-mean-only(w=0)=-0.0191
+totals       close  n=   544 served=-0.0258 new(w=0.20)=-0.0699 [-0.1000,-0.0404] market-mean-only(w=0)=-0.0684
+totals_alt   early  n= 16358 served=+0.1087 new(w=0.00)=-0.0055 [-0.0169,+0.0062] market-mean-only(w=0)=-0.0055
+totals_alt   mid    n= 19200 served=+0.1045 new(w=0.00)=-0.0142 [-0.0260,-0.0001] market-mean-only(w=0)=-0.0142
+totals_alt   late   n=  8342 served=+0.0989 new(w=0.00)=-0.0255 [-0.0347,-0.0156] market-mean-only(w=0)=-0.0255
+totals_alt   close  n=  2174 served=+0.0725 new(w=0.20)=-0.0799 [-0.1092,-0.0501] market-mean-only(w=0)=-0.0811
+rc=0

@@ -119,6 +119,8 @@ death, never life — do not invert it.
 - LOAN OUT 2026-12-02 ~10:30 AM CST: syndicate/features/basketball_engine/engine.py bonus sections (`_bonus_trip`, the possession-start bonus draw, new field `bonus_trip_additive_clock_s`, default 0.0 = off) to lane ncaab-bonus-mechanism (college-basketball-owner, session 4015c490); conditions as lent; return line owed with the SHA.
 - LOAN RETURNED 2026-12-03: engine.py bonus sections from lane ncaab-bonus-mechanism (CLOSED, FAIL); last change 450211847, field default 0.0, nothing proposes a non-zero value.
 - READING 2026-12-03 ~12:40 PM CST (#740 / forward read 3020b556 + 218c26dd prerequisites, dry run, read-only, nothing scored): the 2026-27 NBA injury feed builds and PASSES its gates through 12-02 -- 234 games, B1 0 without a report, B2 452/468 team-games (96.6%), B3 27/1,978 rows off-roster, the frozen B2' verifier (sha 07dd34db) amended PASS. The registered `build_inj2627.sh` would NOT have run on the read date (its worktree nba-lines-props-backtest is gone, and b2_verify.py's hardcoded sys.path then fails on import); use `C:/tmp/bball_sc/r2s/build_inj2627_w.sh` (differs only in W and PYTHONPATH). All seven pinned files still match their hashes. The read's C:/tmp inputs (r2s, calfiles_sw_all, switch_sw, qcal_real, realx, inj2627, fit_inj; 2,689 files) are backed up to WSL ~/bball_sc/backup_ctmp_bball_sc_20261203.tgz (sha256 f8d701bceaf8f11a) because C:/tmp was wiped on 11-17. Reminder task nba-forward-read-reminder-1214 now names the _w script and the backup. 12-02's 234 games < the read's 250-with-period-lines trigger, so the read stays ~mid-December. #789 OT tie rule stays NOT built (12-03 10:20 decision; coordinator asked, declined on the record). Betting change no.
+- CHILD 2026-12-03: lane nba-live-projection opened in this area by session a4021ea6-c75c-4ef3-9d31-89a2303f11d4 (scripts/lane_open.py --area basketball).
+
 ### dh-state-aware-pairing — OPEN — opened 2026-09-25 — session 16da93b3-0e56-4617-857a-6705b02ff912
 - **PARKED `[2026-12-02 3:58 PM CST, mlb caretaker = evaluation owner, session a9fdc75f, sweep]`:** the verification needs a LIVE MLB doubleheader with one half In Progress; the season ended 10-31, so it cannot be met or falsified until spring 2027. Owner session 16da93b3 is gone. Next step: first doubleheader of the 2027 regular season (~April), re-read the served board per this lane's Verification; the September DH leads in leads.md (lines from `dh-rail-recheck-0925`, `dh-state-aware-pairing`) go with it. Its intelligence.html claim was released 10-02 and stays released. Keep OPEN (closing would drop a real, unverified rail defect).
 - Area: mlb (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
@@ -1543,6 +1545,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: capture is not the binding constraint: the 12-03 tape holds h1 3-way/totals/handicap and h2 3-way from 7 US books for the one in-window match; pricing is (0 of them priced, by design since 10-13)
 - Falsification test: n/a
 - Verification: 
+- Blocked by: none
+
+### nba-live-projection — OPEN — opened 2026-12-03 — session a4021ea6-c75c-4ef3-9d31-89a2303f11d4
+- Area: basketball
+- Goal: Make NBA live spreads/totals (main + alt) price from one projected margin/total: market mean + w(phase) x (sim mean - market mean), Normal width by time left (fitted 11-17..11-26, tested 11-27..12-02). Default OFF behind SYNDICATE_NBA_LIVE_PROJECTION; loads only on Amyn's LOAD YES in a betting-change window. User 12-04: 'Accurate projections that create the lean to a side or over/under.'
+- Files: syndicate/features/nba/live_projection.py (NEW), tests/test_nba_live_projection.py (NEW), syndicate/features/shared/live_gameline_join.py (the NBA projection hook only: one grid pre-pass for main lines and one call after price_distribution_market in the _DIST_MARKETS branch), .syndicate/findings_2026-12-04_nba_live_projection.md (NEW)
+- Hypothesis: Served NBA live probabilities lose to the fair because (1) the #780 k tempers alt lines toward 50%, (2) totals over-project remaining points 4-7%, (3) the sim mean carries ~no information before Q4. Pricing every line from market mean + small sim weight beats served on every cell and is at or better than the fair.
+- Falsification test: Forward grade 12-04..: projection LL minus fair LL >= 0 with CI above 0 on main spreads or main totals in any phase, or projection worse than served anywhere.
+- Verification: C:/tmp/oversight_nba_live/bt.py re-run on forward dates; off!=on test; default-off byte-identity test.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
