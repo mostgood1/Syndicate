@@ -65842,3 +65842,10 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - `CHIP_SCORE_REPAIR` printed no line: the function logs only when a count is non-zero, so no final chip lacked a score on the dates graded. As predicted ("or none"). Nothing was filled; grades rest on the chips as served.
 - scorecard: 3,414 games graded all-time, 60 newly final, 238 pending, settler errors none; the three overlays rebuilt 05:30 AM CST, expire 12-07 05:30 AM CST.
 - MET. betting change: no
+
+## 2026-12-04 18:12Z — web — 53a45b322 (PULL rail spread sim-greens G2/G3/G4) — lane layer2-rail-monitor
+- what: fleet `git merge --ff-only 53a45b322` (from 44a05e8ff; ride-alongs f045a8b7b board NaN logging only, 1d32c9de3 CI/NHL period grade) + `reload-web` (4.0 s, 0 failures).
+- why: the college basketball owner found the spread greens were graded with the outcome flipped (scripts/sim_accuracy/live_served_grade.py `H - A + L > 0` on an away-frame line); regraded, NCAAB H2 repeats are at parity. Risk reduction before tonight's games; Amyn bets these by hand.
+- betting change: no (display only)
+- preflight: CLEAR 18:12Z, expect served_g3_rule_marker 1 -> 0, baseline read 18:12:31Z.
+- verify: served /intelligence at 18:12:56Z: G1 x1, G5 x1, G2/G3/G4 x0. Served rail code on served rail-cells: NBA spread Q3/Q4/Q1 = no colour; NCAAB spread = NO BET; NCAAB total first sighting and NCAAF total = SIM EDGE (unchanged).
