@@ -104,3 +104,36 @@ prices: a betting change** (window + LOAD YES). Backtest scripts: `C:\tmp\nhl_pr
 
 Not built: player xG (needs a shot-location model from play-by-play; goals is already at market parity, so the
 upside is the goals market only), TOI trend (measured worse), published line combos (no free source checked).
+
+## NHL edge hunt (2026-12-04 ~12:30 PM CST, standing task from the coordinator: "hunt for the next sim edge in NHL")
+
+### Live moneyline: the certification read
+`scripts/sim_accuracy/live_served_grade.py nhl` (served `model_home_win_prob`, live full-game h2h, quote <= 120 s),
+re-run with END 12-03 (copy at `C:\tmp\nhl_props_acc\lsg_1203.py`):
+
+| cell | window | games | Brier model - market [95% CI] | LODO | verdict |
+|---|---|---|---|---|---|
+| h2h >=10pp | 11-05..12-03 | 102 | -0.0274 [-0.0512, -0.0037] | -0.0216 | PASS |
+| h2h >=10pp first, q<=120 | 11-05..12-03 | 87 | -0.0291 [-0.0538, -0.0066] | -0.0221 | PASS |
+| h2h >=10pp | 11-19..12-03 | 67 | -0.0221 [-0.0500, +0.0076] | -0.0172 | not yet |
+| h2h all gaps | 11-05..12-03 | 163 | -0.0063 [-0.0134, +0.0005] | -0.0054 | not yet |
+
+The effect is stable across both windows (-0.027 vs -0.022). The recent window lacks games, not signal: at that effect
+size the CI clears zero at roughly 115 games since 11-19, about 10 more slates. Re-read on/after **2026-12-14**
+with END = the day before; certification = PASS in both windows (the green list's own rule). Nothing to build.
+
+### Next-closest cell: pregame game lines (anchor weight)
+The daily optimizer (fleet, 12-04 11:30Z) has every NHL pregame game-line cell ahead of the market but unproven and
+UNDER-confident: h2h -0.0037 (198 g, w 2.20), spreads -0.0060 (147 g, w 1.51), totals -0.0057 (173 g, w 1.38).
+w > 1 on an anchored number points at `SYNDICATE_NHL_MARKET_ANCHOR_WEIGHT` (0.35) pulling the sim too far to the market.
+
+**It cannot be tested on existing files.** `predictions_<date>.csv` is rewritten after the games and its stored odds
+see the result: on 208 games 11-04..12-03 those odds score Brier 0.166 (no pregame NHL moneyline does; ~0.24 is
+normal), so any anchor sweep on them is void (run and discarded: `C:\tmp\nhl_props_acc\anchor_w.py`).
+
+Built instead (read-only, no runtime change): `scripts/nhl_anchor_weight_grade.py` on the period-line FREEZE, which
+keeps each game's first write of the day with `p_home_ml`, `p_home_ml_raw`, `anchor_weight` and the odds the anchor
+used. p(a) is exact at a = 0 and a = 0.35, linear in between (labelled approximate). The freeze starts with item Y's
+load (12-08). PRE-REGISTERED: run `--start 2026-12-09 --end 2026-12-22 --fit-end 2026-12-15` on/after 12-23; if the
+chosen a beats the served 0.35 held out with the CI of (chosen - market) below the served one's point, propose an
+anchor-weight change as a betting change for the next window (12-22 is too early: the earliest is the window after).
