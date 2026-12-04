@@ -65773,3 +65773,12 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - Loads on the next fleet ff (board build on refresh-worker / web). verify: the first fleet build after it carries `ca` (non-null on
   in-play rows) in `reports/intelligence/opportunity_population/<date>__nba__part*.jsonl`; that board date starts the pre-registered
   14-day forward test (`.syndicate/findings_2026-12-03_inplay_suggested_age.md`).
+
+## 2026-12-04 05:52:41Z (11:52 PM CST 12-03) -- layer2-rail-monitor -- DEPLOY (claimed web, ff + reload-web): fleet ~/Syndicate 27f5dead9 -> ca060eed5
+- why: user Amyn 12-04 05:42Z after following green rail boxes lost most NBA/NCAAB/WNCAAB spreads and totals: "don't show green until we fix it ... if all NBA is broken then stop colors for now". Rail tiers (3a2a786c5 + ca060eed5): flagged lines coloured yellow (borderline) / red (no bet) by sport x market x gap; NBA lines no colour; NO line green until a cell passes a forward grade. Switch SYNDICATE_RAIL_EDGE_TIERS (absent = on, display only). Loan ff7075e3b (surface-consistency-oversight). Backtest C:\SyndicateProd\rail_tiers_1204.
+- claim: web, holder `layer2-rail-monitor`, acquired 05:52:05Z; preflight CLEAR 05:52:10Z for ca060eed5 from a worktree at origin/main ca060eed5, `--betting-change no`, expect `served_rail_edge_tiers_const` 0 -> 1 (baseline 05:52:02Z).
+- ride-along 27f5dead9..ca060eed5 (126 commits; runtime: default-off SYNDICATE_SUGGESTED_CONSENSUS_LEAD_GUARD, SYNDICATE_SOCCERSIM_FAST, SYNDICATE_SOCCER_LEDGER_MATCH_STATE, SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM, smartsim2 q4_leader_grind; same-bytes board query/embed changes 1ef2452b7 c4ccfea1c 1031ce034 6dc598b9a; drop_by_sport 17c694c8f; live_verdict fb46386d5; all stated betting change no). Web only reloaded; workers keep 27f5dead9 until their next restart.
+- what: `git merge --ff-only ca060eed5` then venv `local_production.py reload-web`: RELOAD_WEB done, failures 0, 3.6 s, workers -> 375660/375661.
+- measured 05:53:10Z: served /intelligence carries `const RAIL_EDGE_TIERS_ON = true;` (1, predicted 1) and `function liveRailEdgeTier`; served board_cards.css has the tier-yellow rule. /api/board/live-rail held 0 rows at 05:53Z (slate over), so no tier was seen on a real card.
+- verify (OWED, next live slate 12-04): a live NBA card shows its MODEL ≠ LINE callout with no outline; a college flagged card shows a yellow or red outline and badge; no green outline anywhere.
+- betting change: no
