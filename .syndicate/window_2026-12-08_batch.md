@@ -589,7 +589,50 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   `6681fb25aa627a7a`): PASS 2026-12-03 ~17:2xZ (append-only, re-apply writes nothing, earliest restore byte-identical,
   real env untouched).
 
+### Y — NHL period lines: P1-P3 capture + period distributions, display only (a BETTING change; added 2026-12-04)
+
+- Lines: APPEND GLOBAL `SYNDICATE_NHL_SEGMENT_MARKETS=all` and GLOBAL `SYNDICATE_NHL_PERIOD_PMFS=1` (always together).
+  Baseline ABSENT on all three roles (kit check 2026-12-04 13:05Z). Absent = off = no segment pull, no period column.
+- REQUIRED `ae3683fe7`. Lane `nhl-period-lines` (area nhl, the NHL owner thread). Why a betting change although nothing
+  is priced: capture puts NHL P1-P3 rows on the board and Suggested admits rows on market EV alone. Cost: ~1,700
+  OddsAPI credits a night pregame + ~190 per live game (user "Approved on all" 12-04 covered the credits).
+- Added on the user's "Yes to both" (2026-12-04 7:03 AM CST, project chat, relayed by the coordinator) to "Can NHL
+  period lines load in the 12-08 window?". Dated before 12-07, so it is a QUEUE yes under this file's rule: Y needs its
+  own valid LOAD YES line, asked in the 12-07 ask.
+- Kit `C:\tmp\w1208_nhl\kit_env_nhl.sh apply y` (sha16 `b968f633b4541450`; dummy self-test PASS 2026-12-04 13:05Z,
+  `selftest_kit.out`). Tests `tests/test_nhl_segment_capture.py`, `test_nhl_period_pmfs.py`, `test_nhl_period_projections.py`.
+- Verify after up: refresh log `[local_nhl_odds] SEGMENT_PLAN ... est_credits=` and `NHL_SEGMENT_ROWS rows>0`; the NHL
+  quote shard carries p1-p3 rows; the next `predictions_<date>.csv` has a non-empty `period_pmfs` and
+  `predictions_<date>.period_freeze.csv` exists; NHL board payload `period_display.rows_shown > 0`.
+- Grade PRE-REGISTERED 2026-12-04 (`findings_2026-12-04_nhl_period_lines.md`): `scripts/nhl_period_grade.py`, the 14
+  Central slates after the load, read on L+15 (12-23 for a 12-08 load), >= 80 games. Only NOT_LOSING takes a
+  period-line betting proposal to the user. Register `--loaded-at` = refresh-worker's start.
+  Revert: remove both lines, then a drained down/up.
+
+### Z — NHL props season-average blend (a BETTING change; added 2026-12-04)
+
+- Line: APPEND GLOBAL `SYNDICATE_NHL_PROP_SEASON_BLEND=1`. Baseline ABSENT on all three roles (13:05Z 12-04). Absent =
+  off = byte-identical props artifacts. Read by `scripts/build_nhl_artifacts.build_props_for_date` (refresh-worker).
+- REQUIRED `8c785ced1`. Lane `nhl-period-lines`. Evidence (`findings_2026-12-04_nhl_props_accuracy.md`): held out
+  11-21..12-03, 101 games, Brier blend minus served: SOG -0.0049 [-0.0072, -0.0026], assists -0.0027, points -0.0026
+  (paired CIs exclude 0); goals and saves unchanged. Still not better than the market.
+- Added on the user's "Yes load that too" (2026-12-04 7:04 AM CST, project chat, relayed by the coordinator) to "the
+  NHL props fix ... Want it loaded too?". A QUEUE yes under this file's rule: Z needs its own valid LOAD YES line,
+  asked in the 12-07 ask. Independent of Y: either loads alone.
+- Kit `C:\tmp\w1208_nhl\kit_env_nhl.sh apply z` (same kit; self-test PASS). Tests `tests/test_nhl_prop_season_blend.py`.
+- Verify after up: the first props build logs `[hockeysim] NHL_PROP_SEASON_BLEND ... blended=N` with N > 0.
+- Forward grade PRE-REGISTERED here, 2026-12-04: the 14 Central slates after the load, served SOG / assists / points
+  first pregame sightings in the opportunity-population recorder, graded by `NhlPopulationSettler`; Brier served minus
+  de-vigged market with a 2000-draw game bootstrap. PASS if each market's point is below its 11-21..12-03 served value
+  (SOG +0.0087, assists +0.0057, points +0.0038); FAIL (revert in the next window) if any market's CI lower bound
+  is above its pre-load value. Register `--loaded-at` = refresh-worker's start. Revert: remove the line, then a
+  drained down/up.
+
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
+
+- **Y vs Z.** Different NHL markets (period game lines vs player props); Y's grader reads period lines only, Z's reads
+  props only. **Y/Z vs P (#875 NHL live).** P acts on live full-game re-sims; Y's grade is pregame period lines, Z's is
+  pregame props. NHL bet-level P&L after the window cannot separate them.
 
 - **One count restart.** Every betting item restarts the scale-up gate's count once, together.
 - **Q vs X (WNCAAB live spreads).** Q changes which games get a margin anchor; X tempers the spread probability. Q's reader counts anchors (`inplay_first3`), X's reads `prob_scale` on the ledger rows, so each stays readable.
@@ -686,3 +729,5 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### V
 #### W
 #### X
+#### Y
+#### Z
