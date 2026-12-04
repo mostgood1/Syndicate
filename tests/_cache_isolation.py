@@ -133,3 +133,18 @@ def clear_ncaaf_team_registry_caches() -> None:
 
     for cache_owner in (oddsapi_lines._alias_map, oddsapi_lines._mascot_tails, oddsapi_lines.fbs_canonical_names):
         cache_owner.cache_clear()
+
+    # `team_aliases` caches its OWN maps built from the ones above, so clearing only
+    # `oddsapi_lines` left an empty `_ncaaf_alias_to_name` (warmed under a scratch root)
+    # beside a fresh, non-empty `fbs_canonical_names`. Measured 2026-12-04 (fleet
+    # ci-suite, 12-03 and 12-04): `test_ncaaf_offers_the_CLUB_but_never_the_word_its_sport_shares`
+    # failed in chunk 1 and passed alone on the same SHA; reproduced by one scratch-root
+    # resolve before it. The two sport-keyed caches are cleared whole (test-only cost).
+    from syndicate.features.shared import team_aliases
+
+    for cache_owner in (
+        team_aliases._ncaaf_alias_to_name,
+        team_aliases._nickname_alias_map,
+        team_aliases.unambiguous_club_tokens,
+    ):
+        cache_owner.cache_clear()
