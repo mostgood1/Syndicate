@@ -628,6 +628,34 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   is above its pre-load value. Register `--loaded-at` = refresh-worker's start. Revert: remove the line, then a
   drained down/up.
 
+### AA — NBA live projection: one projected margin/total for every NBA live line (a BETTING change; added 2026-12-04)
+
+- Lines: APPEND `WEB__SYNDICATE_NBA_LIVE_PROJECTION=on` and `LIVE_ODDS_WORKER__SYNDICATE_NBA_LIVE_PROJECTION=on`
+  (always together). Baseline ABSENT on all three roles (kit check 2026-12-04 ~14:4xZ). Absent / anything but `on` =
+  off = the live gameline join byte-identical to before.
+- REQUIRED `cf2b51e8e` (on main). Lane `nba-live-projection` (area basketball). Prices NBA live spreads / totals and
+  their alts from Normal(market mean + w(phase) x (sim mean - market mean), sd(t)); cells with w = 0 are withheld as
+  `nba_projection_market_only` (`findings_2026-12-04_nba_live_projection.md`).
+- Added to the batch 2026-12-04 at the coordinator's request (lane fleet-ops-owner). It needs BOTH, on `origin/main`:
+  (1) a dated PASS line from the basketball owner on the forward grade 12-04..12-07 (frozen tables, `bt.py` scorer on
+  new dates, no refit; the lane's falsification test), written in lane `nba-live-projection` after the 12-07 grade; and
+  (2) its own valid LOAD YES line under `#### AA`, asked in the 12-07 ask. Without either, AA is OUT. A FAIL or no
+  grade line by the batch's STEP 1: AA is OUT and the batch goes on without it.
+- Kit `C:\tmp\w1208_nbaproj\kit_env_nbaproj.sh apply` (sha16 `4e2177829ee81507`; dummy self-test PASS 2026-12-04,
+  `selftest_kit.out`: both lines, append-only, re-apply writes nothing, restore byte-identical, a foreign line of the
+  key refuses with rc 5). Success: `appended WEB__...`, `appended LIVE_ODDS_WORKER__...`, `lines_nbaproj_web_on=1`,
+  `lines_nbaproj_low_on=1`, `lines_any_nbaproj_key=2`. Tests `tests/test_nba_live_projection.py`.
+- Verify after up: `kit_web_env.py SYNDICATE_NBA_LIVE_PROJECTION` reads `on` on web master and workers, and
+  `kit_role_env.py` reads `on` on live-odds-worker; on the first NBA live slate the live gameline ledger carries
+  projection-priced NBA rows (and `nba_projection_market_only` withholds where w = 0).
+- Register `--loaded-at` = live-odds-worker's start. Revert: remove both lines, then a drained down/up.
+- Whole-batch rehearsal A..X then Y, Z, AA on a dummy env (`C:\tmp\w1208_nbaproj\rehearsal_a_to_aa.sh`, sha16
+  `3b738743e9ad244c`): PASS 2026-12-04 (append-only, re-apply writes nothing, earliest restore byte-identical, real
+  env untouched).
+- Kits are durable from 2026-12-04: every 12-08 kit is copied to `C:\SyndicateProd\w1208_kits\tmp\` (301 files,
+  `MANIFEST.sha256`); `bash /c/SyndicateProd/w1208_kits/restore_kits.sh` puts back only files missing from C:\tmp.
+  Nine shared/B/J kits had already been wiped from C:\tmp and were rebuilt byte-exact (their pinned sha16s match).
+
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
 
 - **Y vs Z.** Different NHL markets (period game lines vs player props); Y's grader reads period lines only, Z's reads
@@ -731,3 +759,4 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### X
 #### Y
 #### Z
+#### AA
