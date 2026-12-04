@@ -4265,10 +4265,18 @@
   }
   // COLOUR KEY (user 2026-12-04 "mock up the colors so Im aware - might need a color key on the page as well").
   // A one-line legend under the rail filters; the swatches use the same classes as the cards and badges.
+  // The rail re-renders on every poll, so the open state is kept here (a re-render would otherwise close it).
+  let railColorKeyOpen = false;
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("toggle", (event) => {
+      const el = event.target;
+      if (el && el.classList && el.classList.contains("game-rail-key")) railColorKeyOpen = el.open;
+    }, true);
+  }
   function railColorKey() {
     if (!liveRailTiersOn()) return "";
     const item = (cls, label, text) => `<span class="game-rail-key__item" title="${escapeHtml(text)}"><span class="game-rail-key__swatch ${cls}"></span><b>${escapeHtml(label)}</b> ${escapeHtml(text)}</span>`;
-    return `<details class="game-rail-key"><summary>Colour key</summary><div class="game-rail-key__items">`
+    return `<details class="game-rail-key"${railColorKeyOpen ? " open" : ""}><summary>Colour key</summary><div class="game-rail-key__items">`
       + item("game-rail-key__swatch--sim", "SIM EDGE", "solid green: on graded past games our sim beat the books in this exact spot. Bet it; the card shows the record.")
       + item("game-rail-key__swatch--price", "PRICE EDGE", "teal dashed: this market has paid at the price shown (best book). Shop the price; it is not the sim's lean. Board prop badges use the same teal.")
       + item("game-rail-key__swatch--yellow", "BORDERLINE", "yellow: the sim is about even with the market here. Small or skip.")
