@@ -762,6 +762,26 @@ def _drop_by_sport_if_requested(response_payload: Any) -> Any:
     return slim
 
 
+_NONFINITE_LOG_EVERY_SECONDS = 600.0
+_nonfinite_logged_at = 0.0
+
+
+def _log_nonfinite_paths(payload: Any) -> None:
+    """At most once per 10 min per process: one `[intelligence] BOARD_NONFINITE_PATHS` line naming the fields that
+    hold NaN / Infinity on the served board, so the NaN walk can be removed at its writer. Never raises."""
+    global _nonfinite_logged_at
+    now = time.monotonic()
+    if now - _nonfinite_logged_at < _NONFINITE_LOG_EVERY_SECONDS:
+        return
+    _nonfinite_logged_at = now
+    try:
+        from syndicate.features.shared.json_safety import nonfinite_paths
+
+        print("[intelligence] BOARD_NONFINITE_PATHS " + json.dumps(nonfinite_paths(payload), sort_keys=True), flush=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _versioned_query_json_response(
     response_payload: dict[str, object],
     envelope_fields: Mapping[str, object],
@@ -819,6 +839,8 @@ def _versioned_query_json_response(
     )
     body = body_text.encode("utf-8")
     del body_text
+    if _walked:
+        _log_nonfinite_paths(response_payload)
     payload_hash = hashlib.sha256(body).hexdigest()
     if _client_already_holds(payload_hash, envelope_fields):
         del body

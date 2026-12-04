@@ -65,3 +65,28 @@ def dumps_json_safe(value: object, **kwargs: object) -> tuple[str, bool]:
         return json.dumps(value, allow_nan=False, **kwargs), False  # type: ignore[arg-type]
     except ValueError:
         return json.dumps(json_safe_value(value), **kwargs), True  # type: ignore[arg-type]
+
+
+def nonfinite_paths(value: object, limit: int = 8) -> dict[str, int]:
+    """Where the non-finite floats in a tree sit, as generalised paths (list indices folded to `[]`) with counts.
+
+    Diagnostic only (2026-12-04): after `dumps_json_safe` loaded, all 12 board polls read still had to walk, so
+    something on the board carries a NaN / Infinity. This names the field so it can be fixed at its writer. The
+    `limit` most common paths are returned.
+    """
+    counts: dict[str, int] = {}
+    stack: list[tuple[object, str]] = [(value, "")]
+    while stack:
+        node, path = stack.pop()
+        if isinstance(node, float):
+            if not math.isfinite(node):
+                counts[path or "$"] = counts.get(path or "$", 0) + 1
+        elif isinstance(node, dict):
+            for key, item in node.items():
+                if isinstance(item, (dict, list, tuple, float)):
+                    stack.append((item, f"{path}.{key}" if path else str(key)))
+        elif isinstance(node, (list, tuple)):
+            for item in node:
+                if isinstance(item, (dict, list, tuple, float)):
+                    stack.append((item, f"{path}[]"))
+    return dict(sorted(counts.items(), key=lambda kv: -kv[1])[:limit])
