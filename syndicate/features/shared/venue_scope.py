@@ -52,6 +52,10 @@ __all__ = ["scope_rows_to_venue", "venue_scope_report_line"]
 REASON_SCOPED = "scoped"
 REASON_NO_BOOK_PRICES = "no_book_prices"
 REASON_VENUE_NOT_QUOTING = "venue_not_quoting"
+#: The venue LISTS the row (its own feed matched it) but its prop orders are switched off
+#: (`SYNDICATE_POLYMARKET_PROP_RESOLVERS`). Named apart from `venue_not_quoting` so the page never says
+#: "doesn't list it" about a market the venue lists  [2026-12-04, lane portfolio-monitor].
+REASON_VENUE_LISTS_PROP_ORDERS_OFF = "venue_lists_prop_orders_off"
 REASON_UNUSABLE_VENUE_PRICE = "unusable_venue_price"
 REASON_NO_BEST_PRICE = "no_best_price"
 REASON_NO_EV_PCT = "no_ev_pct"
@@ -104,6 +108,7 @@ def scope_rows_to_venue(
     price_resolver: Any = None,
     ticker_resolver: Any = None,
     on_refuse: Any = None,
+    listed_resolver: Any = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Rewrite each row at `venue`'s price, or refuse it by name.
 
@@ -157,7 +162,17 @@ def scope_rows_to_venue(
             # THE HEADLINE NUMBER OF THIS WHOLE EXERCISE. How much of the board
             # the venue simply does not offer is the answer to "is Stage D worth
             # building", so it is a counted refusal and never a silent skip.
-            _refuse(REASON_VENUE_NOT_QUOTING)
+            #
+            # UNLESS THE VENUE LISTS IT: `listed_resolver` prices the venue's withheld prop matches, and a
+            # price there means the venue quotes this row and only our prop switch keeps it out. It names
+            # the refusal and nothing else -- the row is refused either way.
+            listed_price = None
+            if listed_resolver is not None:
+                try:
+                    listed_price = _as_float(listed_resolver(row))
+                except Exception:  # noqa: BLE001 -- a naming aid must never cost the scope
+                    listed_price = None
+            _refuse(REASON_VENUE_LISTS_PROP_ORDERS_OFF if listed_price is not None else REASON_VENUE_NOT_QUOTING)
             continue
         venue_profit = _net_profit_per_unit(venue_price)
         if venue_profit is None:

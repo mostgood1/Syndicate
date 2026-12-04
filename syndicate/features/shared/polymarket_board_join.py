@@ -188,6 +188,56 @@ _PROP_FAMILY_TO_BOARD: dict[str, str] = {
 # admit it (see the board loop).
 _JOINABLE_PROP_BOARD_MARKETS: frozenset[str] = frozenset(_PROP_FAMILY_TO_BOARD.values())
 
+# NBA AND NHL PLAYER PROPS  [2026-12-04, lane portfolio-monitor; user report "all props saying polymarket
+# doesnt have them BUT they do"]. Measured on the fleet's persisted slate 2026-12-04 ~1:45 PM CST (21,906
+# markets): the venue lists both leagues' player props in the SAME grammar as MLB,
+# `astatc-<lg>-<away>-<home>-<date>-<family>-<playertoken>-gte<N>` with Yes/No outcomes --
+#     nba: reb 158, pts 148, 3pm 125, pra 123, ast 96, stl 46, blk 18
+#          e.g. astatc-nba-sa-dal-2026-12-04-pts-devvas-gte10 (Devin Vassell, 10+ points)
+#     nhl: goals 263, pts 170, ast 128
+#          e.g. astatc-nhl-sj-nyi-2026-12-04-goals-maccel-gte1
+# -- and the join refused every one (`board_market_not_a_game_line` 3,274 board rows per build), because
+# admission was MLB-only. NOT admitted: nhl `saves-<team>` (a team token, not a player), nba `dd`/`td`
+# (no threshold), and every segment / race / margin family.
+#
+# ADMITTED PER LEAGUE BY `SYNDICATE_POLYMARKET_PROP_LEAGUES` (comma list), DEFAULT EMPTY: absent = MLB only,
+# byte for byte today's join. The prop money path stays gated separately
+# (`SYNDICATE_POLYMARKET_PROP_RESOLVERS`, off), so a league admitted here feeds the quote capture and the
+# board's Polymarket price, never an order by itself.
+_PROP_FAMILIES_BY_LEAGUE: dict[str, dict[str, str]] = {
+    "mlb": _PROP_FAMILY_TO_BOARD,
+    "nba": {
+        "pts": "player_points",
+        "reb": "player_rebounds",
+        "ast": "player_assists",
+        "3pm": "player_threes",
+        "pra": "player_points_rebounds_assists",
+        "stl": "player_steals",
+        "blk": "player_blocks",
+    },
+    "nhl": {
+        "goals": "player_goals",
+        "pts": "player_points",
+        "ast": "player_assists",
+    },
+}
+PROP_LEAGUES_ENV = "SYNDICATE_POLYMARKET_PROP_LEAGUES"
+
+
+def admitted_prop_leagues() -> frozenset[str]:
+    """MLB always (today's admission); NBA / NHL only when named in `SYNDICATE_POLYMARKET_PROP_LEAGUES`."""
+    import os as _os
+
+    raw = str(_os.environ.get(PROP_LEAGUES_ENV) or "")
+    extra = {t.strip().lower() for t in raw.split(",") if t.strip()}
+    return frozenset({"mlb"} | (extra & set(_PROP_FAMILIES_BY_LEAGUE)))
+
+
+def _prop_board_markets(league: str, leagues: frozenset[str]) -> frozenset[str]:
+    if league not in leagues:
+        return frozenset()
+    return frozenset((_PROP_FAMILIES_BY_LEAGUE.get(league) or {}).values())
+
 # `gte2` -> 2.0. At-least-N. Distinct from `_GT_TOKEN` (`gt10pt5`, strictly
 # more than): both appear in venue slugs and they differ by half a rung.
 _GTE_TOKEN = re.compile(r"^gte(?P<num>\d+)$")
@@ -1219,7 +1269,7 @@ def _polymarket_token_alt43(player_name: Any) -> str | None:
     return words[0][:4] + words[-1][:3]
 
 
-def _parse_player_prop(parsed: Mapping[str, Any]) -> dict[str, Any] | None:
+def _parse_player_prop(parsed: Mapping[str, Any], leagues: frozenset[str] | None = None) -> dict[str, Any] | None:
     """`{market, token, line}` for an admitted player-prop slug, or None.
 
     The shape is exactly `<family>-<playertoken>-gte<N>` -- three modifiers,
@@ -1237,13 +1287,15 @@ def _parse_player_prop(parsed: Mapping[str, Any]) -> dict[str, Any] | None:
     thresholds only -- a fractional `gte` has never been observed, and a shape
     we have not seen refuses rather than rounding.
     """
-    if str(parsed.get("league") or "") != "mlb":
+    league = str(parsed.get("league") or "")
+    if league not in (admitted_prop_leagues() if leagues is None else leagues):
         return None
+    families = _PROP_FAMILIES_BY_LEAGUE.get(league) or {}
     modifiers = [str(m).strip().lower() for m in (parsed.get("modifiers") or [])]
     if len(modifiers) != 3:
         return None
     family, token, threshold = modifiers
-    board_market = _PROP_FAMILY_TO_BOARD.get(family)
+    board_market = families.get(family)
     if board_market is None:
         return None
     if not _PROP_PLAYER_TOKEN.match(token) or _GTE_TOKEN.match(token):
@@ -1762,6 +1814,9 @@ def _join_polymarket_to_board_impl(
     prop_join_enabled = str(
         _os.environ.get("SYNDICATE_POLYMARKET_PROP_JOIN") or ""
     ).strip().lower() not in {"0", "off", "false", "no"}
+    # Which leagues' player props are admitted (MLB always; NBA / NHL by env, default off). Read ONCE per
+    # join so the venue side and the board side below can never disagree within one build.
+    prop_leagues = admitted_prop_leagues()
 
     for row in markets:
         parsed = parse_slug(row.get("slug"))
@@ -1906,7 +1961,7 @@ def _join_polymarket_to_board_impl(
             # does not fit the measured three-modifier `gte` shape falls
             # through to the out-of-scope census below, where an unadmitted
             # family stays countable.
-            prop_info = _parse_player_prop(parsed)
+            prop_info = _parse_player_prop(parsed, prop_leagues)
             if prop_info is not None:
                 board_market = prop_info["market"]
         if board_market is None:
@@ -2068,7 +2123,7 @@ def _join_polymarket_to_board_impl(
     for board_row in board_rows:
         _raw_mk = str(board_row.get("market") or "").strip().lower()
         _canon_mk = _canon_market(board_row.get("sport"), _raw_mk) or _raw_mk
-        if _canon_mk not in _JOINABLE_PROP_BOARD_MARKETS:
+        if _canon_mk not in _prop_board_markets(_norm(board_row.get("sport") or sport), prop_leagues):
             continue
         _tok = _polymarket_player_token(board_row.get("player_name"))
         if not _tok:
@@ -2101,8 +2156,7 @@ def _join_polymarket_to_board_impl(
             _canon_mk = _canon_market(board_row.get("sport"), board_market) or board_market
             if (
                 prop_join_enabled
-                and _canon_mk in _JOINABLE_PROP_BOARD_MARKETS
-                and _norm(board_row.get("sport") or sport) == "mlb"
+                and _canon_mk in _prop_board_markets(_norm(board_row.get("sport") or sport), prop_leagues)
             ):
                 if not str(board_row.get("player_name") or "").strip():
                     refuse("prop_row_missing_player")

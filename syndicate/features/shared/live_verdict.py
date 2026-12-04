@@ -431,6 +431,7 @@ _VENUE_NAMES = {"kalshi": "Kalshi", "polymarket": "Polymarket", "novig": "Novig"
 # The buyer's own refusal names, in words. A name not listed falls back to its stage's words.
 _REASON_TEXT = {
     "venue_not_quoting": "{v} doesn't list it",
+    "venue_lists_prop_orders_off": "{v} lists it, but our {v} prop orders are off",
     "no_book_prices": "no price to scope",
     "unusable_venue_price": "{v}'s price is unusable",
     "no_best_price": "no sportsbook price to compare",

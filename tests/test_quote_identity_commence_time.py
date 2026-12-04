@@ -179,3 +179,27 @@ def test_a_match_with_no_known_event_identity_is_written_unchanged(tmp_path, mon
     written = _run_capture(tmp_path, monkeypatch, board_rows, [_polymarket_match()])
     assert written[0]["commence_time"] is None
     assert "identity_stamped=0" in capsys.readouterr().out
+
+
+def test_nba_prop_quotes_are_held_from_the_log_until_their_capture_league_is_named(tmp_path, monkeypatch, capsys):
+    """[2026-12-04] Admitting NBA/NHL props into the JOIN (for the verdict's wording) must not by itself put
+    their prices in the quote log: a venue-direct quote enters the grid's de-vig, which is a betting change.
+    off != on, read back from DISK."""
+    from pipeline import portfolio_commit
+    from syndicate.features.shared import artifact_publisher
+
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.setattr(artifact_publisher, "publish_hot_artifact", lambda path: None)
+    monkeypatch.delenv("SYNDICATE_POLYMARKET_PROP_CAPTURE_LEAGUES", raising=False)
+    board_rows = [{"event_id": "evt-sa-dal", "sport": "nba", "commence_time": KICKOFF,
+                   "home_team": "Dallas Mavericks", "away_team": "San Antonio Spurs"}]
+    match = _polymarket_match(event_id="evt-sa-dal", market="player_points", player_name="Devin Vassell",
+                              line=9.5, polymarket_slug="astatc-nba-sa-dal-2026-12-04-pts-devvas-gte10")
+    shard = tmp_path / "nba_source" / "tracking" / "book_quotes" / "2026-09-22.jsonl"
+    portfolio_commit._capture_polymarket_quotes({"matches": [match]}, board_rows, "2026-09-22")
+    assert not shard.is_file()
+    assert "POLYMARKET_PROP_CAPTURE_HELD props=1" in capsys.readouterr().out
+    monkeypatch.setenv("SYNDICATE_POLYMARKET_PROP_CAPTURE_LEAGUES", "nba")
+    portfolio_commit._capture_polymarket_quotes({"matches": [match]}, board_rows, "2026-09-22")
+    rows = [json.loads(x) for x in shard.read_text(encoding="utf-8").splitlines() if x.strip()]
+    assert len(rows) == 1 and rows[0]["bookmaker"] == "polymarket" and rows[0]["player_name"] == "Devin Vassell"
