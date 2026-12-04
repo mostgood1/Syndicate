@@ -3524,7 +3524,8 @@
       const p = Number(found.model);
       if (!Number.isFinite(p) || p < rule.pBand[0] || p > rule.pBand[1]) return false;
     }
-    return rule.sport === s && rule.market === market && found.edge >= rule.minGap
+    // 1e-6: (0.60 - 0.50) * 100 is 9.999999999999998 in floats, and a gap shown as "10 points" must meet a 10 point rule.
+    return rule.sport === s && rule.market === market && found.edge >= rule.minGap - 1e-6
       && found.priced !== null && found.priced !== undefined && found.priced <= rule.maxQuoteAge;
   }
   // {rule, tier} this flagged FULL-GAME line meets (green rules first, then probation), or null.
@@ -3532,7 +3533,7 @@
     if (!liveRailReasonsOn() || !found || !row || segment !== "full") return null;
     const s = String(sport || "").trim().toLowerCase();
     const market = String(row.market || row.market_type || "").trim().toLowerCase();
-    if (s === "nba" || !(found.edge >= 10)) return null;
+    if (s === "nba" || !(found.edge >= 10 - 1e-6)) return null;
     const revoked = liveRailCells && Array.isArray(liveRailCells.revoked_rules) ? liveRailCells.revoked_rules : [];
     const build = String(row.price_grid_generated_at || "");
     const key = `syndicate:rail-sim-first:${build.slice(0, 10)}:${s}:${market}:${row.event_id || row.game_id || row.matchup || ""}:${String(row.side || "").toLowerCase()}`;
