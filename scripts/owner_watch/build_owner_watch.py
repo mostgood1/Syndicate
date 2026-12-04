@@ -165,12 +165,12 @@ AREA_FEEDS: dict[str, list[tuple[str, str, float | None]]] = {
                ("nightly accuracy", "soccer_source/data/live_gameline_accuracy/*.jsonl", 30),
                ("book quotes", "soccer_source/tracking/book_quotes/*.jsonl", 2),
                ("odds history", "soccer_source/tracking/odds_history/*", 6)],
-    # board (owner board-memory-owner, 12-03): the builder lock is a LEASE each board child takes once at
-    # start and holds for its life (pipeline/board_build_process.py ~1093), and children recycle after up to
-    # ~90 min, so its age is the child's age: 1 h alarmed on a healthy child. 2 h = recycle + one slow build.
-    # The suggested set is written once a day (07:15 CST, scripts/run_suggested_set_daily.sh): 26 h, not 3.
-    # Build freshness itself is the intelligence state history line (1 h).
-    "board": [("board builder lock", "reports/board_process/board_builder.lock", 2),
+    # board (owner board-memory-owner): the builder lock is a LEASE the board child takes once at start and
+    # holds for its whole life (pipeline/board_build_process.py ~1093). Its age is the child's age, not a build's:
+    # a healthy child held it 8.5 h on 12-04 (since 07:05Z) while builds landed every ~3.5 min, so no age clock
+    # fits (1 h on 12-03, 2 h on 12-04 both alarmed). No clock: red only when the lock is missing. Build freshness
+    # is the intelligence state history line (1 h). The suggested set is written once a day (07:15 CST): 26 h.
+    "board": [("board builder lock", "reports/board_process/board_builder.lock", None),
               ("suggested set", "reports/suggested_set/suggested_set_latest.json", 26),
               ("intelligence state history", "reports/intelligence/intelligence_state_history_*.jsonl", 1)],
     # live-rail (owner layer2-rail-monitor, 12-02): the rail serves every in-season sport, so every live ledger.
@@ -1369,20 +1369,38 @@ def build(data_root: str, repo: Path, out_dir: Path) -> tuple[str, dict[str, Any
                   "lanes": lanes_src, "edge_src": edge_src}
 
 
-def write_fleet_copy(page: str, data_root: str) -> str:
+def write_fleet_copy(page: str, data_root: str, *, retry_wait_s: float = 2.0) -> str:
     """Atomic copy onto the fleet data root, `reports/owner_watch/index.html`: the web app's `/ops/dashboards`
     Owners tab serves that file (2026-12-03, the app is the one place to look; same pattern as engine_watch).
-    Best effort: a failed copy is logged and never fails the local build. Returns "ok" or the error."""
-    try:
-        target = Path(data_root) / "reports" / "owner_watch" / "index.html"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_name("index.html.tmp")
-        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(page)
-        os.replace(tmp, target)
-        return "ok"
-    except OSError as exc:
-        return f"FAILED({type(exc).__name__})"
+    Best effort: a failed copy is logged and never fails the local build. Returns "ok", "ok(retry)" or the error.
+
+    One retry (12-04): at 10:13 CST the copy over \\wsl.localhost failed with a bare `FAILED(PermissionError)`
+    under host paging, and the next run copied fine. The error now names the step and the message, and the tmp
+    file is removed on failure."""
+    target = Path(data_root) / "reports" / "owner_watch" / "index.html"
+    tmp = target.with_name("index.html.tmp")
+    first = ""
+    for attempt in (1, 2):
+        step = "mkdir"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            step = "write_tmp"
+            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(page)
+            step = "replace"
+            os.replace(tmp, target)
+            return "ok" if attempt == 1 else f"ok(retry after {first})"
+        except OSError as exc:
+            err = f"{type(exc).__name__}@{step}: {str(exc)[:200]}"
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            if attempt == 2:
+                return f"FAILED({err}; first: {first})" if first and first != err else f"FAILED({err})"
+            first = err
+            time.sleep(retry_wait_s)
+    return "FAILED(unreachable)"
 
 
 def main(argv: Iterable[str] | None = None) -> int:
