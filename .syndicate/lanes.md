@@ -617,6 +617,7 @@ death, never life — do not invert it.
 - Falsification test: The long-shot tail gap (0.154 hit vs 0.253 fair) loses significance under a game-clustered CI across the graded rail days, OR more than half of the candidate levers clear FDR + LODO
 - Verification: Findings file with the ranked lever table on main; each lever handed to its owner lane (message or ledger note) or laned; 11-24 window package put to the user; rail monitor told
 - Blocked by: none
+- CHILD 2026-12-04: lane sim-accuracy-scorecard opened in this area by session 32499280-cdeb-4c52-88f0-4a4e0dbf8163 (scripts/lane_open.py --area evaluation).
 
 ### hold-value-exits — OPEN — opened 2026-11-20 — session ffd41dea-65f9-43ad-9d61-7ced6de4f8ce
 - Area: execution (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
@@ -1569,6 +1570,16 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: n/a (a build)
 - Falsification test: n/a
 - Verification: tests pass with the switch absent (no call, no credit) and set (12 keys, per-event route, rows tagged p1-p3 in the quote log); after a load, the NHL quote shard carries p1-p3 rows and SEGMENT_PLAN est_credits stays inside the approved 1,500-3,000 a night
+- Blocked by: none
+
+### sim-accuracy-scorecard — OPEN — opened 2026-12-04 — session 32499280-cdeb-4c52-88f0-4a4e0dbf8163
+- Area: evaluation
+- Goal: Cross-sport sim accuracy program (Amyn 12-03: 'The point of our app is to actually create an edge via an accurate sim engine'; 'If nothing is green our app is a failure'): per-cell nightly pass/fail on the SERVED model probability vs the market (Brier gap, game-clustered CI, LODO), with |served - fair| pp bands and a first-sighting cut, published for the rail's green tiers; ranked gaps handed to sport owners. Plan doc https://claude.ai/artifact/2WMDiphezDwrsPGMJDQjhV. Betting change: no (publish-only; never feeds the optimizer overlay).
+- Files: .syndicate/findings_2026-12-03_sim_accuracy_program.md, scripts/sim_accuracy/ (NEW)
+- GREEN LIST v1 `[2026-12-04 00:45 CST]`: hypothesis HOLDS. 5 live cells pass on the SERVED probability (NCAAB totals; NCAAB/NBA/WNCAAB spreads period>=2 repeats; NCAAF totals), 2 on probation; spreads hold vs the market 45-180 s later, NCAAB totals is a speed edge. Specs sent to the live rail owner via the coordinator. Findings file. Betting change: no.
+- Hypothesis: On the SERVED probability (live gameline ledger), some live cells beat the market per gap band even though the model scorecard (earliest sighting, fp+me) says the whole cell loses.
+- Falsification test: No live cell passes (CI upper < 0, LODO < 0, >=60 g, >=5 dates) in both 11-05..12-02 and 11-19..12-02 on the served number.
+- Verification: Green list with records in the findings file; executability check; nightly pass/fail feed the rail reads.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
