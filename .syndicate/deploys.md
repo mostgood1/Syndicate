@@ -65807,3 +65807,10 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - measured 06:42:10Z: `/api/intelligence/prop-price-edges` 200 (predicted 200), cells nhl|goals|full (+58.6%, 176 g) and nfl|rushing yards|full (+12.5%, 58 g), scorecard 2026-12-03T11:30:01Z; served /intelligence carries `function propPriceEdgeBadge` (1); served board_cards.css carries `.board-badge--price-edge` (1). No live game at the load, so no badge seen on a real card.
 - verify (OWED, 12-04 NHL slate): a LIVE NHL GOALS prop row on /intelligence shows `PRICE EDGE +59% · 176 g` with the price-edge title; pregame rows and other stats show none.
 - betting change: no
+
+## 2026-12-04 06:43Z — web — 22e1231e6 (rail GREEN LIST v1.1) — lane layer2-rail-monitor
+- what: fleet `git merge --ff-only 22e1231e6` (from 834e8d7b9; ride-alongs nhl-period-lines a-d, all absent=off, workers not restarted) + `reload-web` (2.1 s, 0 failures, healthz 200).
+- betting change: no (display only: rail card colours and reasons; Amyn bets by hand from them, no auto-placer path reads them)
+- preflight: CLEAR 06:42:40Z, expect served_g1_rule_marker 0 -> 1, baseline read 06:42:30Z.
+- verify: served /intelligence at 06:43:07Z carries `G1_ncaab_totals_first` x1 (was 0) and `pBand: [0.10, 0.90]` x2. The served rail code run on the served /api/model-scorecard/rail-cells (C:\SyndicateProd\rail_tiers_1204\e2e.mjs, fresh 5 s quote, 12-point gap): NCAAB total first sighting = SIM EDGE with "Act now" line; NCAAF total = SIM EDGE with short-record note; WNCAAB total = PRICE EDGE; NCAAB spread first sighting = NO BET (repeat-only rule); NBA = no colour; NCAAB alt = NO BET.
+- note: a gap of exactly 0.60-0.50 computes as 9.999... points and misses the >= 10 rules (float); follow-up epsilon owed.
