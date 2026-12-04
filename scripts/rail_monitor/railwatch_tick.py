@@ -493,6 +493,11 @@ def publish(day):
         refresh_product(dt.datetime.now(CT))
     except Exception:
         log("product refresh ERROR " + traceback.format_exc().replace("\n", " | ")[-300:])
+    try:  # 12-04: fleet loads straight from the fleet reflog, so a daytime load shows without waiting for the close
+        rc, out, err, _ = run([PY, r"C:\SyndicateProd\railwatch\loads_auto.py"], 90, cwd=r"C:\SyndicateProd\railwatch")
+        log(f"loads_auto rc={rc} {(out or '').strip()[-160:]}")
+    except Exception:
+        log("loads_auto ERROR " + traceback.format_exc().replace("\n", " | ")[-300:])
     page = page_mod.render_all(day)
     path = os.path.join(OUT, "index.html")
     with open(path + ".tmp", "w", encoding="utf-8") as f:
