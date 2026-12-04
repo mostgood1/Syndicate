@@ -3353,11 +3353,14 @@
   // 11-17..12-01 at their first sighting, plus the Suggested set at its recorded price):
   //   - every NBA line: no colour at all. Alt spreads -32%, alt totals -24%, main totals -7%; NBA live is broken.
   //   - alt lines and intervals in any sport: red (NCAAB interval totals -7% on Suggested).
-  //   - NCAAB / NCAAF full totals: green at a 12+ point gap (+9% / +36%; Suggested +5% / +11%), yellow at 8-12.
-  //   - NHL full totals: green (Suggested +14%, 212 bets). WNCAAB full totals: yellow (+7%, not clear of zero).
+  //   - NCAAB / NCAAF full totals: yellow at an 8+ point gap. NCAAB at 12+ returned +9% with an interval that
+  //     includes zero; NCAAF at 12+ returned +36%, too good to trust before its prices are shown to have been
+  //     takeable. NHL / WNCAAB full totals: yellow. The Suggested set's +5% (NCAAB) / +14% (NHL) is price-shopping
+  //     value (best book vs consensus), not the model's lean (college basketball owner, 12-04), so it earns no green.
+  //   - NO LINE IS GREEN YET: green is earned by a cell passing a forward grade against finals, not by a backtest
+  //     picked from ~100 slices with a 5-day holdout.
   //   - NCAAB / WNCAAB / NCAAF full spreads: yellow at 12+ points; red below (-1% to -9% at 3-12 points).
   //   - moneylines and everything else: red, no graded edge.
-  // Selected from ~100 slices with a 5-day holdout: green is graded forward nightly before it means "must bet".
   // SYNDICATE_RAIL_EDGE_TIERS=0 restores the single green outline (`RAIL_EDGE_TIERS_ON`, set by the page).
   const LIVE_RAIL_TIER_RANK = { none: 0, red: 1, yellow: 2, green: 3, legacy: 4 };
   function liveRailTiersOn() {
@@ -3371,9 +3374,8 @@
     if (raw.endsWith("_alt") || segment !== "full") return "red";
     const g = Number(gap);
     if (marketKey === "totals") {
-      if (s === "nhl") return "green";
-      if (s === "ncaab" || s === "ncaaf") return g >= 12 ? "green" : g >= 8 ? "yellow" : "red";
-      if (s === "wncaab") return "yellow";
+      if (s === "nhl" || s === "wncaab") return "yellow";
+      if (s === "ncaab" || s === "ncaaf") return g >= 8 ? "yellow" : "red";
       return "red";
     }
     if (marketKey === "spreads") {
