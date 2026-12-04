@@ -91,3 +91,13 @@ A GRADING-COVERAGE FLAG (for the evaluation owner): ncaaf|h2h|full|pregame reads
 (-0.0205 [-0.0394, -0.0006], 51 games on 4 dates), but over the full recorder population (448 games with a model edge,
 10-03..11-29) it LOSES: Brier model 0.2008 vs market 0.1939, w* 0.15. The scorecard grades ~1 in 9 of those games
 (10, 9, 11, 21 games on 10-31, 11-07, 11-14, 11-28; none on 11-21). Do not act on that cell until the gap is explained.
+
+## NCAAF live spreads green decision: YELLOW (2026-12-04 ~12:35 PM CST)
+Independent re-grade of the accuracy thread's corrected rule (main d80261474 says first sighting q<=120 -0.040
+[-0.055, -0.025], 114 g). Recorder rows `|spreads||full|` gs=live with a model edge (9,623 rows), home side only, first
+sighting per (game, line) with |me| >= 10 pp, p = fp + me/100 (the scorecard's p_model), ESPN finals, home covers when
+H - A + home_line > 0 (spot check: Fresno State +20.5, 10-38 -> no cover). All lines incl. alts, no quote-age filter.
+- all dates: 437 games / 2,863 lines, Brier gap +0.0201 [+0.0048, +0.0355]; model side hit 0.527 vs fair 0.499
+- since 11-19: 92 games / 356 lines, +0.0218 [-0.0093, +0.0527]; hit 0.483 vs fair 0.482
+Decision: yellow until the accuracy thread reconciles its served-probability grade against these rows line by line.
+Scripts in `C:\tmp\ncaaf_totals\` (spr_live_rows.jsonl + the inline grader in this session).
