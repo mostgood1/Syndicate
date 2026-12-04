@@ -874,3 +874,13 @@ Betting change: no.
 4,806 settled NBA prop orders show no sim edge beyond the fair. The sim has its own view only on rebounds and steals; the rest
 is market-anchored. Assists/neutral is ROI minus claim -8.4% [-16.3, +0.1] (890 orders). For the §13 looks, split NBA
 props by stat as well as by EV band, so assists is read on its own.
+
+§13 runner + timing (2026-12-03 ~9:00 PM CST, session a9fdc75f): `scripts/ev25_forward_read.py` implements §13 as
+registered (bands, g, event-clustered bootstrap seed 20261203, BH q 0.10, `--split-at` for the confound rule). Below the gate it
+prints COUNTS ONLY and never computes the metric, so the look cannot be peeked. tests/test_ev25_forward_read.py (5) pass.
+First run 12-03 ~8:55 PM CST: 0 decided bets in the window. **The expected look dates were wrong.** §13 assumed ~33 band-2-5
+bets/day (the 30 d volume, which includes the 0% live floor era before 11-24). In the 7 days before the window, band 2-5
+accrued 39 bets (52 live bets in all), about 5.6 a day. At that rate look 1 (n 400) falls around mid-February and look 2
+(n 800) around April. The gates are NOT changed: at n 200 the CI half-width would be ~15 pp, which cannot tell -7 from 0.
+If the 12-08 window raises live volume (stake step-up S does not add bets; #847 (c)/(d) may), the dates move and the
+confound rule splits the read at that load. Betting change: no.
