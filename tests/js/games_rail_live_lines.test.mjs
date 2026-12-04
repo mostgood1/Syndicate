@@ -487,7 +487,7 @@ const h1 = { ...chip, linescore: { away: [30], home: [28] } };
 const h2 = { ...chip, linescore: { away: [30, 10], home: [28, 12] } };
 const s1 = on.liveRailSummary([simRow(BUILT, 0.62)], h1, response, NOW);
 check('sim rule: first sighting of a 12-point NCAAB full-total gap is SIM EDGE green', `${s1.tier}|${s1.basis}`, 'green|sim');
-check('sim rule: the card carries the certified record', /SIM EDGE: sim 12 points off a 12s quote\. NCAAB live totals, 10\+ points, quote 30 s or less, first sighting: sim beats market since 11-19 on 281 games/.test(text(on.renderLiveRailLines(s1))), true);
+check('sim rule: the card carries the certified record', /SIM EDGE: Act now: the book catches up within about 2 minutes\. sim 12 points off a 12s quote\. NCAAB live totals, 10\+ points, quote 30 s or less, first sighting: sim beats market since 11-19 on 281 games/.test(text(on.renderLiveRailLines(s1))), true);
 const later = '2026-11-10T23:44:50Z';
 const LATER_NOW = Date.parse('2026-11-10T23:45:10Z');
 const s2 = on.liveRailSummary([simRow(later, 0.62)], h1, response, LATER_NOW);
@@ -511,6 +511,13 @@ const g2later = on.liveRailSummary([spreadRow(later)], h2, response, LATER_NOW);
 check('G2: a later NCAAB spread sighting in the second half is green', `${g2later.tier}|${g2later.basis}`, 'green|sim');
 const g2h1 = on.liveRailSummary([spreadRow(later, { event_id: 'sp2' }), ], h1, response, LATER_NOW);
 check('G2: never in the first half', g2h1.tier === 'green', false);
+on.liveRailSummary([spreadRow(BUILT, { event_id: 'sp3' })], h2, response, NOW); // first sighting
+const g2ext = on.liveRailSummary([spreadRow(later, { event_id: 'sp3', live_model_probability: 0.95, quote: { fair_probability: 0.80, books_quoting: 6, book_age_seconds: 12 } })], h2, response, LATER_NOW);
+check('G2: a spread whose sim P is past 0.90 is never green (the extremes lose)', g2ext.tier === 'green', false);
+on.liveRailSummary([spreadRow(BUILT, { event_id: 'sp4' })], h2, response, NOW); // first sighting
+const g2edge = on.liveRailSummary([spreadRow(later, { event_id: 'sp4', live_model_probability: 0.88, quote: { fair_probability: 0.74, books_quoting: 6, book_age_seconds: 12 } })], h2, response, LATER_NOW);
+check('G2: a spread at sim P 0.88 is still green', `${g2edge.tier}|${g2edge.basis}`, 'green|sim');
+check('G2: a spread card does not say act now (spreads hold)', /Act now/.test(text(on.renderLiveRailLines(g2later))), false);
 const q60 = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'q60', book_age_seconds: 60, quote: { fair_probability: 0.5, books_quoting: 6, book_age_seconds: 60 } })], h1, response, NOW);
 check('G1: a 31-120 s quote is yellow (probation), not green', `${q60.tier}|${q60.basis}`, 'yellow|sim');
 const fb = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'f1' })], { ...h1, sport: 'ncaaf' }, response, NOW);

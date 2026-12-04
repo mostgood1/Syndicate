@@ -3475,19 +3475,24 @@
   //                       localStorage, so a reload keeps it), and only if THAT sighting's quote was fresh enough;
   //   sighting "repeat" = any later sighting, only from period `fromPeriod` on (2 = the second half / period);
   //   sighting "any"    = every sighting.
+  // pBand (spreads): the served P must sit in [0.10, 0.90]; the extremes lose to the market (NCAAB +0.074).
+  // act: G1 totals are a SPEED edge (the book moves 2-3 points toward the sim within ~2 min), so the card says act now.
+  // Spreads HOLD 45-180 s later with no drift toward the sim: a game-reading edge, not quote lag (accuracy thread 12-04).
   // NBA stays uncoloured until its live fix passes (G3 NBA spreads passes; held for the user). Revoked by the nightly
   // grade when the rolling 14-day CI upper bound reaches 0: the feed's `revoked_rules` lists the id.
   const LIVE_RAIL_SIM_RULES = [
     { id: "G1_ncaab_totals_first", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "first",
+      act: "Act now: the book catches up within about 2 minutes.",
       record: "NCAAB live totals, 10+ points, quote 30 s or less, first sighting: sim beats market since 11-19 on 281 games, Brier −0.041; 11-05..12-02 −0.033 [−0.042, −0.024], 406 games" },
     { id: "G1_ncaab_totals_repeat", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
+      act: "Act now: the book catches up within about 2 minutes.",
       record: "NCAAB live totals, 10+ points, quote 30 s or less, second half: sim beats market since 11-19 on 404 games, Brier −0.030; 11-05..12-02 −0.029, 487 games" },
-    { id: "G2_ncaab_spreads_repeat", sport: "ncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
+    { id: "G2_ncaab_spreads_repeat", pBand: [0.10, 0.90], sport: "ncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
       record: "NCAAB live spreads, 10+ points, quote 30 s or less, second half: sim beats market since 11-19 on 503 games, Brier −0.059; 11-05..12-02 −0.058 [−0.065, −0.051], 603 games" },
-    { id: "G4_wncaab_spreads_repeat", sport: "wncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
+    { id: "G4_wncaab_spreads_repeat", pBand: [0.10, 0.90], sport: "wncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
       record: "WNCAAB live spreads, 10+ points, quote 30 s or less, from the second period: sim beats market since 11-19 on 114 games, Brier −0.049; 11-05..12-02 −0.053 [−0.069, −0.035], 139 games" },
     { id: "G5_ncaaf_totals_any", sport: "ncaaf", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "any",
-      record: "NCAAF live totals, 10+ points, quote 30 s or less: sim beats market since 11-19 on 69 games, Brier −0.059; 11-05..12-02 −0.040 [−0.065, −0.014], 112 games" },
+      record: "NCAAF live totals, 10+ points, quote 30 s or less: sim beats market since 11-19 on 69 games, Brier −0.059; 11-05..12-02 −0.040 [−0.065, −0.014], 112 games (short record: only 50 games matched later in the game)" },
   ];
   // Yellow on probation (GREEN LIST v1): close to passing, not yet green.
   const LIVE_RAIL_PROBATION_RULES = [
@@ -3515,6 +3520,10 @@
     return value;
   }
   function liveRailRuleMatches(rule, s, market, found) {
+    if (rule.pBand) {
+      const p = Number(found.model);
+      if (!Number.isFinite(p) || p < rule.pBand[0] || p > rule.pBand[1]) return false;
+    }
     return rule.sport === s && rule.market === market && found.edge >= rule.minGap
       && found.priced !== null && found.priced !== undefined && found.priced <= rule.maxQuoteAge;
   }
@@ -3933,7 +3942,7 @@
             // A certified sim rule outranks the group grade; a probation (yellow) rule only replaces a red.
             tier = simRule.tier === "green" ? "green" : (tier === "red" ? "yellow" : tier);
             basis = "sim";
-            reason = `sim ${best.edge.toFixed(0)} points off a ${Math.round(best.priced)}s quote. ${simRule.rule.record}`;
+            reason = `${simRule.tier === "green" && simRule.rule.act ? `${simRule.rule.act} ` : ""}sim ${best.edge.toFixed(0)} points off a ${Math.round(best.priced)}s quote. ${simRule.rule.record}`;
           } else if (liveRailReasonsOn() && liveRailCells && (tier === "green" || tier === "yellow" || tier === "red")) {
             const cell = liveRailCellFor(String(sport || "").toLowerCase(), r, segment);
             const grade = liveRailCellGrade(cell);
