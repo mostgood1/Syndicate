@@ -28,14 +28,15 @@ FAIR_TIER_STAMP = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".fai
 
 
 def _maybe_refresh_fair_tier(built_mtime: float | None) -> None:
-    """Start the fleet feed at most once a day, detached, at nice 19. Never waits on it."""
+    """FALLBACK ONLY: the supervisor job `evaluation-fair-tier` (13:50Z) owns this feed. If the file is over 30 h old
+    (job not loaded yet, or it failed), start the feed once, detached at nice 19, at most once per 24 h. Never waits."""
     import subprocess
     import time
     now = time.time()
-    if built_mtime and now - built_mtime < 20 * 3600:
+    if built_mtime and now - built_mtime < 30 * 3600:
         return
     try:
-        if now - os.path.getmtime(FAIR_TIER_STAMP) < 6 * 3600:
+        if now - os.path.getmtime(FAIR_TIER_STAMP) < 24 * 3600:
             return
     except OSError:
         pass
