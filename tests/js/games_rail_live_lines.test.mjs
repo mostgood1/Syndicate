@@ -41,7 +41,7 @@ const api = new Function('escapeHtml', 'trimClubAffixes', `
   ${buildSrc[0]}
   ${block[0]}
   return { liveRailMarketKey, liveRailSegmentKey, liveQuotePricingAgeSeconds, liveQuoteAgeNowSeconds, liveRowFreshEdge, liveRailMainRow,
-           liveRailSummary, liveEdgeFilterMatches, renderLiveRailLines, tickLiveRailAges, LIVE_RAIL_AGE_TICK_MS,
+           liveRailSummary, liveEdgeFilterMatches, liveRailEdgeTier, liveRailCardTierClass, liveRailEdgeBadge, renderLiveRailLines, tickLiveRailAges, LIVE_RAIL_AGE_TICK_MS,
            mergeLiveRailFresh, liveRailIdentity, LIVE_RAIL_FAST_POLL_MS,
            LIVE_EDGE_FRESH_QUOTE_SECONDS, LIVE_EDGE_MIN_PP, LIVE_PRICE_STALE_AFTER_SECONDS };
 `)(escapeHtml, trimClubAffixes);
@@ -324,14 +324,14 @@ check('a flagged 1H total keeps the box\'s 1H (62.4), not its own 60.1', `${Bool
 // ---------------------------------------------------------------- todo #803: the age NOW, counting between refreshes
 const liveHtml = api.renderLiveRailLines(live);
 check('the callout says how old its quote is now', /≠ Total u149: ours 145\.9 · sim 66% vs book 56% · 32s old/.test(text(liveHtml)), true);
-check('a callout on a quote still inside 120 s is not faded', /class="game-mini-card__live-edge" data-rail-age-priced="12"[^>]* title=/.test(liveHtml), true);
+check('a callout on a quote still inside 120 s is not faded', /class="game-mini-card__live-edge(?: game-mini-card__live-edge--\w+)?" data-rail-age-priced="12"[^>]* title=/.test(liveHtml), true);
 // Priced on a 100 s quote, served 40 s later: 140 s old now. Still called out (the rule tests the age at pricing
 // and the 300 s stale line), but faded.
 const agedRows = fresh().map((row) => (row.line === 149.0 && row.side === 'under'
   ? { ...row, book_age_seconds: 100, quote: { ...row.quote, book_age_seconds: 100 }, price_grid_generated_at: '2026-11-10T23:44:20Z' } : row));
 const agedHtml = api.renderLiveRailLines(api.liveRailSummary(agedRows, chip, response, NOW));
 check('aged callout: still shown', /≠ Total u149/.test(text(agedHtml)), true);
-check('aged callout: faded, with its age now', /class="game-mini-card__live-edge"[^>]*style="opacity:0\.55"[^>]*>≠ Total u149[^<]*<span class="game-mini-card__live-edge-age">2m old<\/span>/.test(agedHtml), true);
+check('aged callout: faded, with its age now', /class="game-mini-card__live-edge(?: game-mini-card__live-edge--\w+)?"[^>]*style="opacity:0\.55"[^>]*>≠ Total u149[^<]*<span class="game-mini-card__live-edge-age">2m old<\/span>/.test(agedHtml), true);
 
 // The ticker: a fake DOM of one age cell and one callout, rendered at NOW, ticked 60 s later.
 function fakeEl(cls, attrs, text0, child) {
@@ -418,12 +418,38 @@ check('it builds one summary per live game', /liveRailSummary\(liveRowsByGame\.g
 check('rows are keyed through the #165 merge map', /gameKeyMergeMap\.get\(raw\) \|\| raw/.test(r), true);
 check('a live chip card renders the live lines', /\$\{isLive \? renderLiveRailLines\(liveSummary\) : ""\}/.test(r), true);
 check('a chip-less live card renders them too', /\$\{game\.hasLive \? renderLiveRailLines\(liveSummary\) : ""\}/.test(r), true);
-check('the card highlight is the fresh-edge flag', /liveEdge \? " game-mini-card--live-edge" : ""/.test(r), true);
+check('the card highlight is the fresh-edge flag, coloured by its tier', /const liveEdgeClass = liveRailCardTierClass\(liveSummary\);/.test(r)
+  && (r.match(/\$\{liveEdgeClass\}/g) || []).length === 2, true);
 check('the rail is filtered by the live-edge filter (and the rail sport, #806)', /const edgeMatch = \(game\) => liveEdgeFilterMatches\(liveSummaries\.get\(game\.key\), liveFilter\);/.test(r)
   && /games\.filter\(\(game\) => game\.key === state\.game \|\| \(railSportMatches\(game, railSport\) && edgeMatch\(game\)\)\)/.test(r), true);
 check('the filter tabs are rendered', /data-live-edge-filter=/.test(r), true);
 check('the empty note speaks of a fresh line, not an edge', r.includes('No live game has our model off a fresh ${liveFilter === "any" ? "" :'), true);
-check('the card badge reads MODEL ≠ LINE, never EDGE', /MODEL ≠ LINE<\/span>/.test(r) && !/>▲ EDGE</.test(r), true);
+check('the card badge comes from the tier helper, never EDGE', /const edgeBadge = liveRailEdgeBadge\(liveSummary\);/.test(r) && !/>▲ EDGE</.test(r), true);
+check('the legacy badge still reads MODEL ≠ LINE', /MODEL ≠ LINE<\/span>/.test(api.liveRailEdgeBadge({ hasFreshEdge: true, tier: 'legacy' })), true);
+
+// ---------------------------------------------------------------- RAIL TIERS (user Amyn 2026-12-04: red no bet, yellow borderline, green bet; no colour on NBA)
+const T = api.liveRailEdgeTier;
+check('tier: every NBA line has no colour', [T('nba', 'totals', 'full', { market: 'totals' }, 20), T('nba', 'spreads', 'full', { market: 'spreads' }, 15), T('nba', 'h2h', 'q1', { market: 'h2h' }, 5)].every((t) => t === 'none'), true);
+check('tier: an alt line is red', T('ncaab', 'totals', 'full', { market: 'totals_alt' }, 20), 'red');
+check('tier: an interval is red', T('ncaab', 'totals', 'h1', { market: 'totals' }, 20), 'red');
+check('tier: NCAAB full total at 12+ is green', T('ncaab', 'totals', 'full', { market: 'totals' }, 12), 'green');
+check('tier: NCAAB full total at 8-12 is yellow', T('ncaab', 'totals', 'full', { market: 'totals' }, 10.3), 'yellow');
+check('tier: NCAAB full total under 8 is red', T('ncaab', 'totals', 'full', { market: 'totals' }, 5), 'red');
+check('tier: NCAAF full total at 12+ is green', T('ncaaf', 'totals', 'full', { market: 'totals' }, 14), 'green');
+check('tier: NHL full total is green', T('nhl', 'totals', 'full', { market: 'totals' }, 4), 'green');
+check('tier: WNCAAB full total is yellow', T('wncaab', 'totals', 'full', { market: 'totals' }, 4), 'yellow');
+check('tier: college full spread at 12+ is yellow', ['ncaab', 'wncaab', 'ncaaf'].every((s) => T(s, 'spreads', 'full', { market: 'spreads' }, 13) === 'yellow'), true);
+check('tier: college full spread under 12 is red', T('ncaab', 'spreads', 'full', { market: 'spreads' }, 11.9), 'red');
+check('tier: a moneyline is red', T('ncaab', 'h2h', 'full', { market: 'h2h' }, 15), 'red');
+check('card class: green keeps the green outline', api.liveRailCardTierClass({ hasFreshEdge: true, tier: 'green' }), ' game-mini-card--live-edge');
+check('card class: yellow / red get their own outline', [api.liveRailCardTierClass({ hasFreshEdge: true, tier: 'yellow' }), api.liveRailCardTierClass({ hasFreshEdge: true, tier: 'red' })].join('|'), ' game-mini-card--tier-yellow| game-mini-card--tier-red');
+check('card class: NBA (none) has no outline', api.liveRailCardTierClass({ hasFreshEdge: true, tier: 'none' }), '');
+check('badge text by tier', ['green', 'yellow', 'red'].map((t) => text(api.liveRailEdgeBadge({ hasFreshEdge: true, tier: t }))).join('|'), 'BET|BORDERLINE|NO BET');
+const nbaChip = { ...chip, sport: 'nba' };
+const nbaSummary = api.liveRailSummary(fresh(), nbaChip, response, NOW);
+check('an NBA card still lists its flagged line, uncoloured', nbaSummary.hasFreshEdge && nbaSummary.tier === 'none' && /game-mini-card__live-edge--none/.test(api.renderLiveRailLines(nbaSummary)), true);
+const ncaabSummary = api.liveRailSummary(fresh(), chip, response, NOW);
+check('the card takes its best line tier (NCAAB u149 at a 10-point gap: yellow)', ncaabSummary.tier, 'yellow');
 check('the first filter tab is "Model ≠ line"', /\{ value: "any", label: "Model ≠ line" \}/.test(block[0]), true);
 check('the filter is in the URL', /url\.searchParams\.set\("live_edge", state\.liveEdge\)/.test(html), true);
 check('the filter is NOT a board-row default (rail-only view)', /FILTER_DEFAULTS = \{[^}]*liveEdge/.test(html), false);

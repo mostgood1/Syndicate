@@ -2595,6 +2595,16 @@ table.board-blotter tbody tr:last-child td {
 .game-mini-card__live-age.is-stale { color: #f3a76b; }
 .game-mini-card__live-edge { margin-top: 2px; font-size: 11px; font-weight: 600; color: #6bd88f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .game-mini-card--live-edge { border-color: #6bd88f; box-shadow: 0 0 0 1px rgba(107, 216, 143, 0.45), 0 0 12px rgba(107, 216, 143, 0.18); }
+/* Rail tiers (user 2026-12-04): yellow = borderline, red = no bet; NBA lines carry no colour (no class). */
+.game-mini-card--tier-yellow { border-color: #f5c84c; box-shadow: 0 0 0 1px rgba(245, 200, 76, 0.45); }
+.game-mini-card--tier-red { border-color: #e5484d; box-shadow: 0 0 0 1px rgba(229, 72, 77, 0.40); }
+.game-mini-card__live-edge--yellow { color: #f5c84c; }
+.game-mini-card__live-edge--red { color: #e5484d; }
+.game-mini-card__live-edge--none { color: var(--cards-text-dim); font-weight: 500; }
+.game-mini-card__edge-badge.game-mini-card__edge-badge--green { color: #6bd88f; background: rgba(107, 216, 143, 0.18); }
+.game-mini-card__edge-badge.game-mini-card__edge-badge--yellow { color: #f5c84c; background: rgba(245, 200, 76, 0.18); }
+.game-mini-card__edge-badge.game-mini-card__edge-badge--red { color: #e5484d; background: rgba(229, 72, 77, 0.18); }
+.game-mini-card__edge-badge.game-mini-card__edge-badge--none { color: var(--cards-text-dim); background: transparent; }
 .game-mini-card__edge-badge { display: inline-block; padding: 0 5px; border-radius: 999px; background: rgba(107, 216, 143, 0.18); color: #6bd88f; font-weight: 700; letter-spacing: 0.04em; }
 
 /* The rail's live-edge filter: a view over the rail, not a board filter. */

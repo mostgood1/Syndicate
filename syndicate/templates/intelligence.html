@@ -503,6 +503,8 @@
   // #board-date input's own default value should stay empty so state.date
   // initializes to "All", not implicitly "today".
   const TODAY_ISO = "{{ initial_intelligence_today_iso | default('', true) }}";
+  // RAIL TIERS switch (SYNDICATE_RAIL_EDGE_TIERS; absent = on): see liveRailEdgeTier in the LIVE RAIL LINES block.
+  const RAIL_EDGE_TIERS_ON = {{ 'false' if rail_edge_tiers_enabled is defined and not rail_edge_tiers_enabled else 'true' }};
   function isoDatePlusDays(isoDate, days) {
     if (!isoDate) return "";
     const parts = isoDate.split("-").map(Number);
@@ -3342,6 +3344,62 @@
   // threshold. #780 found the fake edge clearly from 180 s; with NBA live the in-play build slows to 3-7 min (11-29), so
   // a box priced on a fresh quote could stay up on a price five minutes old.
   const LIVE_EDGE_MAX_AGE_NOW_SECONDS = 180;
+
+  // RAIL TIERS: GREEN = BET, YELLOW = BORDERLINE, RED = NO BET (user Amyn 2026-12-04 ~11:40 PM CST 12-03, after
+  // following green boxes lost most NBA / NCAAB / WNCAAB spreads and totals: "red for no bet, yellow for borderline,
+  // green for must bet"; "don't show green until we fix it ... if all NBA is broken then stop colors for now").
+  // The flag rule above is unchanged: it decides WHETHER a line is called out. The tier decides only its COLOUR, by
+  // what that sport x market x gap has actually returned. Backtest (C:\SyndicateProd\rail_tiers_1204, rail lines
+  // 11-17..12-01 at their first sighting, plus the Suggested set at its recorded price):
+  //   - every NBA line: no colour at all. Alt spreads -32%, alt totals -24%, main totals -7%; NBA live is broken.
+  //   - alt lines and intervals in any sport: red (NCAAB interval totals -7% on Suggested).
+  //   - NCAAB / NCAAF full totals: green at a 12+ point gap (+9% / +36%; Suggested +5% / +11%), yellow at 8-12.
+  //   - NHL full totals: green (Suggested +14%, 212 bets). WNCAAB full totals: yellow (+7%, not clear of zero).
+  //   - NCAAB / WNCAAB / NCAAF full spreads: yellow at 12+ points; red below (-1% to -9% at 3-12 points).
+  //   - moneylines and everything else: red, no graded edge.
+  // Selected from ~100 slices with a 5-day holdout: green is graded forward nightly before it means "must bet".
+  // SYNDICATE_RAIL_EDGE_TIERS=0 restores the single green outline (`RAIL_EDGE_TIERS_ON`, set by the page).
+  const LIVE_RAIL_TIER_RANK = { none: 0, red: 1, yellow: 2, green: 3, legacy: 4 };
+  function liveRailTiersOn() {
+    return typeof RAIL_EDGE_TIERS_ON === "undefined" ? true : Boolean(RAIL_EDGE_TIERS_ON);
+  }
+  function liveRailEdgeTier(sport, marketKey, segment, row, gap) {
+    if (!liveRailTiersOn()) return "legacy";
+    const s = String(sport || "").trim().toLowerCase();
+    if (s === "nba") return "none";
+    const raw = String((row && (row.market || row.market_type)) || "").trim().toLowerCase();
+    if (raw.endsWith("_alt") || segment !== "full") return "red";
+    const g = Number(gap);
+    if (marketKey === "totals") {
+      if (s === "nhl") return "green";
+      if (s === "ncaab" || s === "ncaaf") return g >= 12 ? "green" : g >= 8 ? "yellow" : "red";
+      if (s === "wncaab") return "yellow";
+      return "red";
+    }
+    if (marketKey === "spreads") {
+      return (s === "ncaab" || s === "wncaab" || s === "ncaaf") && g >= 12 ? "yellow" : "red";
+    }
+    return "red";
+  }
+  const LIVE_RAIL_TIER_BADGE = {
+    legacy: ["", "MODEL ≠ LINE", "Our live re-sim disagrees with a fresh line (see the lines below). Graded against finals, such gaps have realised ~0 so far (#780): a disagreement, not a proven edge."],
+    green: [" game-mini-card__edge-badge--green", "BET", "Green: this sport, market and gap has returned a profit graded against finals (backtest 11-17..12-01). Still being graded forward each night."],
+    yellow: [" game-mini-card__edge-badge--yellow", "BORDERLINE", "Yellow: borderline. This sport, market and gap has been near break-even graded against finals: a small stake or a pass."],
+    red: [" game-mini-card__edge-badge--red", "NO BET", "Red: no bet. Our sim disagrees with the line, but this sport, market and gap has lost money graded against finals."],
+    none: [" game-mini-card__edge-badge--none", "MODEL ≠ LINE", "No colour: NBA live projections are being fixed, so NBA lines carry no bet colour. Information only."],
+  };
+  // The card's class and badge for its BEST flagged line (green over yellow over red over none).
+  function liveRailCardTierClass(summary) {
+    if (!summary || !summary.hasFreshEdge) return "";
+    const tier = summary.tier || "legacy";
+    if (tier === "legacy" || tier === "green") return " game-mini-card--live-edge";
+    return tier === "none" ? "" : ` game-mini-card--tier-${tier}`;
+  }
+  function liveRailEdgeBadge(summary) {
+    if (!summary || !summary.hasFreshEdge) return "";
+    const [cls, text, tip] = LIVE_RAIL_TIER_BADGE[summary.tier || "legacy"] || LIVE_RAIL_TIER_BADGE.legacy;
+    return `<span class="game-mini-card__edge-badge${cls}" title="${escapeHtml(tip)}">${escapeHtml(text)}</span> `;
+  }
   const LIVE_RAIL_MARKETS = [
     { key: "spreads", label: "Spread", short: "Sprd" },
     { key: "totals", label: "Total", short: "Total" },
@@ -3686,9 +3744,11 @@
           // OURS in the callout only where it is a score (a total, a margin):
           // a moneyline's OURS is the same probability the callout already says.
           const oursScore = spec.key === "h2h" || ours === null || /%/.test(ours) ? null : ours;
-          edge = { side, edge: best.edge, model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow };
+          const tier = liveRailEdgeTier((chip && chip.sport) || r.sport, spec.key, segment, r, best.edge);
+          edge = { side, edge: best.edge, model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow, tier };
           out.freshEdges[spec.key] = true;
           out.hasFreshEdge = true;
+          if (!out.tier || LIVE_RAIL_TIER_RANK[tier] > LIVE_RAIL_TIER_RANK[out.tier]) out.tier = tier;
         }
         out.markets.push({
           key: spec.key, segment,
@@ -3930,7 +3990,8 @@
       const ageNow = m.ageNow !== null ? m.ageNow : m.edge.ageNow;
       const aged = ageNow !== null && ageNow !== undefined && ageNow > LIVE_EDGE_FRESH_QUOTE_SECONDS;
       const tip = `Our live sim gives ${m.edge.side} ${model === null ? "?" : pct(model)}; the book's no-vig price says ${fair === null || fair === undefined ? "?" : pct(fair)}. The book's quote was ${formatAge(m.edge.priced) || "?"} old when the board priced it.${m.edge.oursTip ? ` ${m.edge.oursTip}.` : ""} Information -- the sim against the book -- not a graded bet signal.`;
-      return `<div class="game-mini-card__live-edge"${liveRailAgeAttrs(m)}${aged ? ` style="opacity:${LIVE_RAIL_AGED_OPACITY}"` : ""} title="${escapeHtml(tip)}">≠ ${escapeHtml(m.label)} ${escapeHtml(m.edge.side)}: ${escapeHtml(ours)}${escapeHtml(probs)} · <span class="game-mini-card__live-edge-age">${escapeHtml(formatAge(ageNow) || "?")} old</span></div>`;
+      const tierCls = m.edge.tier && m.edge.tier !== "legacy" && m.edge.tier !== "green" ? ` game-mini-card__live-edge--${m.edge.tier}` : "";
+      return `<div class="game-mini-card__live-edge${tierCls}"${liveRailAgeAttrs(m)}${aged ? ` style="opacity:${LIVE_RAIL_AGED_OPACITY}"` : ""} title="${escapeHtml(tip)}">≠ ${escapeHtml(m.label)} ${escapeHtml(m.edge.side)}: ${escapeHtml(ours)}${escapeHtml(probs)} · <span class="game-mini-card__live-edge-age">${escapeHtml(formatAge(ageNow) || "?")} old</span></div>`;
     }).join("");
     return `<div class="game-mini-card__live" title="${escapeHtml(title)}">${head}${body}</div>${edges}`;
   }
@@ -4734,7 +4795,9 @@
           const chip = chipForGame(game);
           const liveSummary = liveSummaries.get(game.key) || null;
           const liveEdge = Boolean(liveSummary && liveSummary.hasFreshEdge);
-          const edgeBadge = liveEdge ? '<span class="game-mini-card__edge-badge" title="Our live re-sim disagrees with a fresh line (see the lines below). Graded against finals, such gaps have realised ~0 so far (#780): a disagreement, not a proven edge.">MODEL ≠ LINE</span> ' : "";
+          // The card's colour is its best flagged line's TIER (RAIL TIERS, in the LIVE RAIL LINES block).
+          const liveEdgeClass = liveRailCardTierClass(liveSummary);
+          const edgeBadge = liveRailEdgeBadge(liveSummary);
           if (chip) {
             const isLive = chip.state === "live";
             // A game that will not be played is its own state (`postponed` /
@@ -4757,7 +4820,7 @@
             // than an impossible one. Without it a count-0 card is
             // indistinguishable from one whose opportunities failed to load.
             return `
-              <button type="button" class="game-mini-card${game.count ? "" : " game-mini-card--empty"}${liveEdge ? " game-mini-card--live-edge" : ""}" data-game-key="${escapeHtml(game.key)}" aria-pressed="${isSelected}" title="${game.count} opportunit${game.count === 1 ? "y" : "ies"}">
+              <button type="button" class="game-mini-card${game.count ? "" : " game-mini-card--empty"}${liveEdgeClass}" data-game-key="${escapeHtml(game.key)}" aria-pressed="${isSelected}" title="${game.count} opportunit${game.count === 1 ? "y" : "ies"}">
                 <div class="game-mini-card__head"><span>${headLeft}</span><span>${edgeBadge}${stateLabel}</span></div>
                 ${(isLive || chip.state === "final") && chipLineScore(chip) ? chipLineScore(chip) : `${chipTeamRow("away", chip)}${chipTeamRow("home", chip)}`}
                 ${isLive && chip.situation ? `<div class="game-mini-card__situation">${escapeHtml(chip.situation)}</div>` : ""}
@@ -4776,7 +4839,7 @@
           const chiplessSportLabel = cardSportLabel(game, null);
           const headLeft = fallbackDateLabel ? `${escapeHtml(chiplessSportLabel)} · ${escapeHtml(fallbackDateLabel)}` : escapeHtml(chiplessSportLabel);
           return `
-            <button type="button" class="game-mini-card${liveEdge ? " game-mini-card--live-edge" : ""}" data-game-key="${escapeHtml(game.key)}" aria-pressed="${isSelected}">
+            <button type="button" class="game-mini-card${liveEdgeClass}" data-game-key="${escapeHtml(game.key)}" aria-pressed="${isSelected}">
               <div class="game-mini-card__head"><span>${headLeft}</span><span>${edgeBadge}${stateLabel}</span></div>
               <div class="game-mini-card__matchup">${escapeHtml(compactMatchup(game.matchup))}</div>
               ${game.hasLive ? renderLiveRailLines(liveSummary) : ""}

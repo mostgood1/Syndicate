@@ -2996,6 +2996,7 @@ def intelligence_home():
             "intelligence.html",
             initial_intelligence_response_json=cached_home_embed_json(cache_key, _build_embed_payload),
             initial_intelligence_selected_date=selected_date if explicit_date else None,
+            rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
             initial_intelligence_today_iso=central_today_iso(),
         )
     payload = _intelligence_page_payload(selected_date, force_refresh=True)
@@ -3040,6 +3041,7 @@ def intelligence_home():
         "intelligence.html",
         initial_intelligence_response=_slim_embedded_board_payload(initial_response),
         initial_intelligence_selected_date=selected_date,
+        rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
         initial_intelligence_today_iso=selected_date,
     )
 
@@ -4017,6 +4019,13 @@ def board_live_rail_api():
     response = jsonify(live_rail_payload(selected_date))
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def _rail_edge_tiers_enabled() -> bool:
+    """RAIL TIERS on the Games rail (intelligence.html `liveRailEdgeTier`; user 2026-12-04). ABSENT IS ON (display
+    only); SYNDICATE_RAIL_EDGE_TIERS=0/false/no/off restores the single green model-vs-line outline."""
+    raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_TIERS") or "").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
 
 
 def _rail_prior_date_live_chips_enabled() -> bool:
