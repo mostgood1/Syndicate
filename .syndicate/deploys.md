@@ -65865,3 +65865,10 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - Target slot: Thursdays 3:45 AM CST (09:45Z), after ci-suite (08:00Z) and data-backup (09:15-~09:39Z), before SyndicateDevBackup 4:00 CST (unaffected) and the 10:30Z job block; not a window Tuesday or its readings. `Set-ScheduledTask` was Access denied (task runs Highest): the trigger is STILL Tuesday 8:31 AM CST until the user runs the elevated command. Until then that run is harmless: 14:31Z is past the 10:10Z deadline, so `pre` exits 20 and nothing stops.
 - verify: the first Thursday run's compact_log.txt shows `[fleet_drain] CLEAR`, `down_rc=0`, `Compaction succeeded: True`, `[fleet_drain] UP` with post rc 0, and no `drain` left set (check_deploy_safety reads CLEAR, not DRAINED, afterwards).
 - betting change: no
+
+## 2026-12-04 20:22Z + 20:24Z — web — 8933d80a6 then f21816c75 (rail colour key) — lane layer2-rail-monitor
+- what: fleet `git merge --ff-only 8933d80a6` + `reload-web` (20:22:49Z, 2.0 s, 0 failures), then `--ff-only f21816c75` + `reload-web` (20:24:51Z, 2.0 s, 0 failures; the key stays open across the rail's re-renders). Ride-alongs from 53a45b322: 91bf630cf / 4b422510e / 8eba113ba (default-off), 0495664dc (ask bar sport routing, display), a5dfbb20d (scorecard job, not web).
+- why: user 12-04 "mock up the colors so Im aware - might need a color key on the page as well".
+- betting change: no (display only)
+- preflight: CLEAR 20:22Z (expect served_color_key_marker 0 -> 1) and CLEAR 20:24Z (served_key_open_marker 0 -> 1).
+- verify: served /intelligence carries `function railColorKey` x1 and `railColorKeyOpen` x3; served board_cards.css carries `game-rail-key__swatch--price` x1. In the browser at 20:26Z the key renders 5 entries under the rail filters and stayed open across rail re-renders for ~2 min (screenshot C:\SyndicateProd\rail_tiers_1204\rail_colour_key_mockup.jpg, mock cards injected client-side for the picture only).
