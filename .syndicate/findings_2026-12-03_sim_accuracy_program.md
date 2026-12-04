@@ -11,6 +11,7 @@
 >   but small and not at q<=30 (-0.0075 [-0.016, +0.001]). Probation at most.
 > - NCAAF spreads (previously "LOSE"): first >=10 pp q<=120 -0.040 [-0.055, -0.025] 114 g / 10 d, since 11-19 -0.034 [-0.051, -0.016]
 >   71 g / 5 d; repeat period>=2 -0.036 [-0.055, -0.016] 71 g / 7 d. Passes the bar; q<=30 too few games (34). Season ending.
+> - NCAAF spreads WITHDRAWN 12-04 ~12:25 PM CST: only the first-sighting cut passes (10 dates); all >=10 pp rows -0.017 [-0.038, +0.003], 5-10 pp +0.002, q<=30 first -0.026 [-0.063, +0.017] 34 g; the football owner's broader grade (437 g, scorecard prob, alt lines) is +0.020 [+0.005, +0.036]. Not green or yellow; hold for a forward grade.
 > - The spreads executability lines below are void. Totals and h2h used `H + A > L` / `H > A` and are unaffected
 >   (G1 NCAAB totals, G5 NCAAF totals, WNCAAB totals probation stand).
 
