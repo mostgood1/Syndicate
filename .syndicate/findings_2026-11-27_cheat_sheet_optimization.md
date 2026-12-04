@@ -1206,3 +1206,57 @@ favourites -0.05% over 87. Syndicate picks show the same shape (dogs +1.03% [+0.
 the close beyond noise, so the rule proposes nothing.
 
 **Loading.** Loaded on the fleet by an ff-only deploy to `e08895c22` at 16:18:22Z (10:18 AM CST; claimed web, CLEAR, `review_flag_from` 0 -> 1 MET; deploys.md 2026-12-03 16:18:22Z). The first scheduled review on it is tonight's 10:50 PM CST run.
+
+## 19. 2026-12-04: the NBA Matchups re-read -- a reading: NBA's forward step is -0.47 [-9.39, +8.66] over 51 games; the forward interval no longer reaches NBA's fit edge (+16.45), so section 14's caveat resolves for v9; nothing proposed
+
+User 2026-12-03 "Yes, tomorrow" (to "Should I run the NBA Matchups re-read tomorrow, once tonight's games are graded?").
+Run 2026-12-04 at 8:20 AM CST, read-only, nice 19, fleet checkout `44a05e8ff`, 14:18:51-14:19:11Z (20 s, 64 MB).
+- **What it is.** Section 14's caveat: NBA had the largest fit edge (step +16.45 over 47 games) and only 26 forward
+  games, because its evidence was missing until 11-27. It said this kit could re-measure NBA's step at about 60
+  forward NBA games, as a reading. One look, planned for 12-04; no decision rule is attached to it, and v9 (Matchups
+  as a trend display, loaded from 12-01) stands either way.
+- **What it rests on.** 55 graded NBA games since 11-27 (`reconciled.json` scores: 11-27 11, 11-28 5, 11-29 10,
+  11-30 7, 12-01 8, 12-02 11, 12-03 3). 47 of them carry a row with a same-line vs-opponent record (3+ meetings), plus
+  4 earlier forward games, so 51 forward NBA games and 591 rows. That is short of the ~60 aimed for: 12-03's slate
+  had 3 games. The interval scales about as 1/sqrt(games), so 51 vs 60 widens it about 8%; I took the planned look
+  on 12-04 rather than a second one later.
+- The study is the 11-30 kit, unchanged (`matchups_verdict.py` a byte copy), with FORWARD extended to 11-13..12-03
+  (`MV_FWD_TO=2026-12-03`). **Parity guard PASS**: Matchups' members for each of 6 sports equal `record.json` since
+  launch (through 11-30, the last day it counted).
+- Kit, durable: `C:\SyndicateProd\research\cheat_sheet_matchups_nba_reread_2026-12-04\` (`run_reread.sh`, `matchups_verdict.py`, `verdict_out.txt`, `threshold_step_reread.py`,
+  `threshold_out.txt`, the two jsonl files).
+
+**NBA's threshold step** (rows at or above 2/3 minus rows below, excess over the shown fair; bootstrap over games):
+
+| window | step, pts [95%] | rows >= 2/3 / < 2/3 | games |
+|---|---|---|---|
+| fit 10-15..11-12 | **+16.45 [+4.69, +27.39]** | 142 / 194 | 47 |
+| forward to 11-29 (the 11-30 read) | +1.21 [-11.71, +13.26] | 110 / 146 | 26 |
+| forward 11-13..12-03 | **-0.47 [-9.39, +8.66]** | 244 / 347 | 51 |
+| new days only, 11-30..12-03 | -1.63 [-14.31, +11.61] | 134 / 201 | 25 |
+
+- The forward interval's top, +8.66, is now below NBA's fit point, +16.45. The forward data no longer fit NBA keeping
+  its fit-size edge; a smaller one (up to about +8.7) is not excluded, and neither is 0. Section 14's caveat was that
+  the forward interval excluded neither. It now excludes the fit edge, so the caveat resolves on v9's side.
+- The step is near 0 because both sides sit about 4 points under their shown fair since 11-13 (rows at 2/3+ -4.44,
+  below -3.97).
+- NBA's linear slope (H3) forward -0.12 [-1.76, +1.48] over 51 games; fit +2.38 [-0.08, +4.70].
+- Matchups' own NBA featured bets, forward (11-13..11-30, through v8): 105 bets, 47-58, -12.1 u, excess -6.54
+  [-16.66, +4.59], lift -4.45 [-14.76, +7.48], 30 games: within noise, below 0.
+
+**Pooled, every sport (a reading):** forward step -0.65 [-5.53, +4.54] over 235 games (11-30: -1.34 [-7.90, +4.85] over
+176). The new days alone -0.68 [-9.41, +8.85] over 57 games. H3's forward slope -0.16 [-1.12, +0.78]. The members'
+forward H1 excess -3.25 [-8.33, +1.78] and H2 lift -0.86 [-5.87, +4.46] (471 bets, 161 games). v8's one Matchups day
+(11-30) reads 17-30, excess -16.75 [-30.13, -5.76] over 11 games: one day, section 15's NBA loss.
+
+**Readings that do not move anything:**
+- H7's member band with vs rate 80-99% reads lift +12.06 [+4.07, +19.94] (102 bets; 11-30: +13.83 over 83). It is the
+  same cell section 14 read as noise: 1 of 6, not monotone (2/3-79% -4.81, 100% -5.21), the members' fit band reads
+  +3.84, and the population's forward 80-99% bin is +6.53 [-1.60, +14.25] (135 rows), within noise. A band chosen after
+  seeing it twice; testing it would need pre-registering it forward on the trend display's rows first. Not proposed.
+- The kit's "What a v9 would remove" block now prints 0 bets: the fleet's `cs.RETIRED_SECTIONS` includes Matchups since
+  v9, so the block is empty by construction. Section 14's numbers stand.
+
+**The betting read.** Nothing proposed. v9 stays as loaded; the trend display keeps NBA's rows on the page, labelled.
+NBA's fit-window threshold edge is not visible since 11-13: section 14's fourth measurement of the 11-13 pattern now
+holds for NBA too.
