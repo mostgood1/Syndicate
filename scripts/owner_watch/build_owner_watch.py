@@ -165,12 +165,12 @@ AREA_FEEDS: dict[str, list[tuple[str, str, float | None]]] = {
                ("nightly accuracy", "soccer_source/data/live_gameline_accuracy/*.jsonl", 30),
                ("book quotes", "soccer_source/tracking/book_quotes/*.jsonl", 2),
                ("odds history", "soccer_source/tracking/odds_history/*", 6)],
-    # board (owner board-memory-owner, 12-03): the builder lock is a LEASE each board child takes once at
-    # start and holds for its life (pipeline/board_build_process.py ~1093), and children recycle after up to
-    # ~90 min, so its age is the child's age: 1 h alarmed on a healthy child. 2 h = recycle + one slow build.
-    # The suggested set is written once a day (07:15 CST, scripts/run_suggested_set_daily.sh): 26 h, not 3.
-    # Build freshness itself is the intelligence state history line (1 h).
-    "board": [("board builder lock", "reports/board_process/board_builder.lock", 2),
+    # board (owner board-memory-owner): the builder lock is a LEASE the board child takes once at start and
+    # holds for its whole life (pipeline/board_build_process.py ~1093). Its age is the child's age, not a build's:
+    # a healthy child held it 8.5 h on 12-04 (since 07:05Z) while builds landed every ~3.5 min, so no age clock
+    # fits (1 h on 12-03, 2 h on 12-04 both alarmed). No clock: red only when the lock is missing. Build freshness
+    # is the intelligence state history line (1 h). The suggested set is written once a day (07:15 CST): 26 h.
+    "board": [("board builder lock", "reports/board_process/board_builder.lock", None),
               ("suggested set", "reports/suggested_set/suggested_set_latest.json", 26),
               ("intelligence state history", "reports/intelligence/intelligence_state_history_*.jsonl", 1)],
     # live-rail (owner layer2-rail-monitor, 12-02): the rail serves every in-season sport, so every live ledger.
