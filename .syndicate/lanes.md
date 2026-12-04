@@ -1544,7 +1544,8 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: syndicate/features/soccer/sim_engine/soccersim/distribution.py (per-half scoreline counts behind the switch only), syndicate/features/soccer/adapters.py (passing the per-half scorelines into periods only), syndicate/features/shared/soccer_projections.py (the non-full segment branch of attach_soccer_projections + a half view helper only), tests/test_soccer_half_pricing.py (NEW)
 - Hypothesis: capture is not the binding constraint: the 12-03 tape holds h1 3-way/totals/handicap and h2 3-way from 7 US books for the one in-window match; pricing is (0 of them priced, by design since 10-13)
 - Falsification test: n/a
-- Verification: 
+- Verification: tests/test_soccer_half_pricing.py 11 pass (off publishes nothing and refuses all 6 half rows; on leaves every existing distribution field identical; half_log goals are per half (h1+h2 = final, 6 seeds); h1 3-way/totals 0.5+1.5/AH (away frame) priced from the half's scorelines; props and an unpublished half stay refused); 115 soccer tests pass with it. Production reading owed after a load: the board report's `half_pricing.rows_projected` > 0 on a day with h1 quotes in window.
+- STATUS 2026-12-04: built, f3c71cfbd, default-off. Load = `SYNDICATE_SOCCER_HALF_PRICING=on` in local_production.env (global, so the producer and the board builder both see it) + a drained down/up. Paper-only, betting change no; waits on Amyn's yes to load.
 - Blocked by: none
 
 ### nba-live-projection — OPEN — opened 2026-12-03 — session a4021ea6-c75c-4ef3-9d31-89a2303f11d4
