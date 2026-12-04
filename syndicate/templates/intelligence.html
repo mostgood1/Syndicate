@@ -3482,6 +3482,10 @@
   // never in the last 5 minutes (period >= 4 with clock <= 300 s; the last 5 minutes grade at parity). Overtime is
   // all last-5-minutes, and an unreadable clock in period >= 4 is treated as late (unknown is not permissive). Revoked by the nightly
   // grade when the rolling 14-day CI upper bound reaches 0: the feed's `revoked_rules` lists the id.
+  // PULLED 2026-12-04 18:1xZ: G2 NCAAB / G3 NBA / G4 WNCAAB live SPREADS greens were graded with the spread outcome
+  // flipped (scripts/sim_accuracy/live_served_grade.py used H - A + L > 0 on an away-frame line; correct is H - A > L).
+  // Regraded, NCAAB second-half repeats are at parity. Spreads fall back to the group grade (NBA: no colour) until
+  // a corrected grade passes. G1 / G5 are totals and unaffected.
   const LIVE_RAIL_SIM_RULES = [
     { id: "G1_ncaab_totals_first", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "first",
       act: "Act now: the book catches up within about 2 minutes.",
@@ -3489,13 +3493,6 @@
     { id: "G1_ncaab_totals_repeat", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
       act: "Act now: the book catches up within about 2 minutes.",
       record: "NCAAB live totals, 10+ points, quote 30 s or less, second half: sim beats market since 11-19 on 404 games, Brier −0.030; 11-05..12-02 −0.029, 487 games" },
-    { id: "G2_ncaab_spreads_repeat", pBand: [0.10, 0.90], sport: "ncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
-      record: "NCAAB live spreads, 10+ points, quote 30 s or less, second half: sim beats market since 11-19 on 503 games, Brier −0.059; 11-05..12-02 −0.058 [−0.065, −0.051], 603 games" },
-    { id: "G4_wncaab_spreads_repeat", pBand: [0.10, 0.90], sport: "wncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
-      record: "WNCAAB live spreads, 10+ points, quote 30 s or less, from the second period: sim beats market since 11-19 on 114 games, Brier −0.049; 11-05..12-02 −0.053 [−0.069, −0.035], 139 games" },
-    { id: "G3_nba_spreads_repeat", sport: "nba", market: "spreads", pBand: [0.10, 0.90], minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
-      lateCutoff: { period: 4, seconds: 300 },
-      record: "NBA live spreads, 10+ points, quote 30 s or less, from the second quarter, not the last 5 minutes: sim beats market over 28 days on 112 games, Brier −0.046 [−0.063, −0.025]; −0.042 on 95 games since 11-19; holds against the later market (−0.043)" },
     { id: "G5_ncaaf_totals_any", sport: "ncaaf", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "any",
       record: "NCAAF live totals, 10+ points, quote 30 s or less: sim beats market since 11-19 on 69 games, Brier −0.059; 11-05..12-02 −0.040 [−0.065, −0.014], 112 games (short record: only 50 games matched later in the game)" },
   ];

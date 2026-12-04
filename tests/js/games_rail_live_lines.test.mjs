@@ -508,9 +508,9 @@ const g3Chip = (token, quarters) => ({ ...chip, sport: 'nba', status_token: toke
 const g3Spread = (build, ev, extra = {}) => simRow(build, 0.65, { event_id: ev, sport: 'nba', market: 'spreads', line: -4.5, side: 'home', ...extra });
 const nbaG3 = (ev, token, quarters) => { on.liveRailSummary([g3Spread(BUILT, ev)], g3Chip(token, quarters), response, NOW); return on.liveRailSummary([g3Spread(later, ev)], g3Chip(token, quarters), response, LATER_NOW); };
 const g3ok = nbaG3('n1', 'Q3 6:10', 3);
-check('G3: a later NBA spread sighting in Q3 is SIM EDGE green', `${g3ok.tier}|${g3ok.basis}`, 'green|sim');
-check('G3: the card carries the NBA record', /NBA live spreads, 10\+ points.*Brier −0\.046/.test(text(on.renderLiveRailLines(g3ok))), true);
-check('G3: Q4 with more than 5 minutes left is green', nbaG3('n2', 'Q4 7:45', 4).tier, 'green');
+check('PULLED 12-04 (flipped spread grade): a later NBA spread sighting in Q3 is NOT coloured', g3ok.tier, 'none');
+check('PULLED: no NBA spread record on the card', /NBA live spreads, 10\+ points/.test(text(on.renderLiveRailLines(g3ok))), false);
+check('PULLED: Q4 NBA spread is not coloured', nbaG3('n2', 'Q4 7:45', 4).tier, 'none');
 check('G3: never in the last 5 minutes of Q4', nbaG3('n3', 'Q4 4:59', 4).tier, 'none');
 check('G3: never in the last 5 minutes (sub-minute clock)', nbaG3('n4', 'Q4 45.3', 4).tier, 'none');
 check('G3: never in overtime', nbaG3('n5', 'Q5 3:00', 5).tier, 'none');
@@ -527,7 +527,7 @@ const spreadRow = (build, extra = {}) => simRow(build, 0.65, { event_id: 'sp1', 
 const g2first = on.liveRailSummary([spreadRow(BUILT)], h2, response, NOW);
 check('G2: an NCAAB spread on its FIRST sighting is not green (first sightings lose)', g2first.tier === 'green', false);
 const g2later = on.liveRailSummary([spreadRow(later)], h2, response, LATER_NOW);
-check('G2: a later NCAAB spread sighting in the second half is green', `${g2later.tier}|${g2later.basis}`, 'green|sim');
+check('PULLED 12-04: a later NCAAB spread sighting in the second half is not sim-green', g2later.tier === 'green' && g2later.basis === 'sim', false);
 const g2h1 = on.liveRailSummary([spreadRow(later, { event_id: 'sp2' }), ], h1, response, LATER_NOW);
 check('G2: never in the first half', g2h1.tier === 'green', false);
 on.liveRailSummary([spreadRow(BUILT, { event_id: 'sp3' })], h2, response, NOW); // first sighting
@@ -535,7 +535,7 @@ const g2ext = on.liveRailSummary([spreadRow(later, { event_id: 'sp3', live_model
 check('G2: a spread whose sim P is past 0.90 is never green (the extremes lose)', g2ext.tier === 'green', false);
 on.liveRailSummary([spreadRow(BUILT, { event_id: 'sp4' })], h2, response, NOW); // first sighting
 const g2edge = on.liveRailSummary([spreadRow(later, { event_id: 'sp4', live_model_probability: 0.88, quote: { fair_probability: 0.74, books_quoting: 6, book_age_seconds: 12 } })], h2, response, LATER_NOW);
-check('G2: a spread at sim P 0.88 is still green', `${g2edge.tier}|${g2edge.basis}`, 'green|sim');
+check('PULLED: a spread at sim P 0.88 is not sim-green', g2edge.tier === 'green' && g2edge.basis === 'sim', false);
 check('G2: a spread card does not say act now (spreads hold)', /Act now/.test(text(on.renderLiveRailLines(g2later))), false);
 const ten = on.liveRailSummary([simRow(BUILT, 0.6, { event_id: 'ten' })], h1, response, NOW);
 check('G1: a gap of exactly 10 points (0.60 vs 0.50, a float 9.999...) is green', `${ten.tier}|${ten.basis}`, 'green|sim');
