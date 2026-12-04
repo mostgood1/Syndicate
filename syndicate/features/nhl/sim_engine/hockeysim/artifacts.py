@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
@@ -135,7 +136,52 @@ def write_predictions_csv(
         writer.writeheader()
         for row in rows:
             writer.writerow(row)
+    freeze_period_predictions(path, rows)
     return len(rows)
+
+
+def period_freeze_path(path: Path) -> Path:
+    """`predictions_<date>.csv` -> `predictions_<date>.period_freeze.csv` (same directory)."""
+    return path.with_name(path.stem + ".period_freeze.csv")
+
+
+def freeze_period_predictions(path: Path, rows: List[Dict[str, object]], *, now: Optional[str] = None) -> int:
+    """Keep the FIRST row written each day for each game, with `frozen_at` (lane `nhl-period-lines`).
+
+    WHY. `predictions_<date>.csv` is rewritten all day, re-anchored to the moving market, and its last write
+    lands after the games (measured 2026-12-04: 12-02's end-of-day file moved MTL's p_home_ml 0.490 -> 0.416
+    and its total line 6.0 -> 5.5 against the 12:03 PM copy). A forward grade read off that file grades
+    information the market had only after puck drop. The first write of a game is the honest pregame number;
+    the grade still checks `frozen_at` against each game's commence time.
+
+    Only rows carrying `period_pmfs` are frozen, so with SYNDICATE_NHL_PERIOD_PMFS off nothing is written.
+    Never raises: a grading record must not fail the predictions write. Returns the rows appended.
+    """
+    try:
+        fresh = [row for row in rows if str(row.get("period_pmfs") or "").strip()]
+        if not fresh:
+            return 0
+        freeze = period_freeze_path(path)
+        seen = set()
+        if freeze.exists():
+            with freeze.open("r", encoding="utf-8", newline="") as fh:
+                seen = {(r.get("home"), r.get("away")) for r in csv.DictReader(fh)}
+        new = [row for row in fresh if (row.get("home"), row.get("away")) not in seen]
+        if not new:
+            return 0
+        stamp = now or datetime.now(timezone.utc).isoformat(timespec="seconds")
+        columns = PREDICTIONS_COLUMNS + ["frozen_at"]
+        write_header = not freeze.exists()
+        with freeze.open("a", encoding="utf-8", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=columns, extrasaction="ignore")
+            if write_header:
+                writer.writeheader()
+            for row in new:
+                writer.writerow({**row, "frozen_at": stamp})
+        return len(new)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[hockeysim] NHL_PERIOD_FREEZE_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return 0
 
 
 # ---------------------------------------------------------------------------
