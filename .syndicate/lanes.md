@@ -1411,6 +1411,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: FAILS if, on the fleet's real predictions for 12-01 and 12-02, any pmf-derived P at the anchored total or home -1.5 differs from the published p_over / p_home_pl_-1.5 by more than 1e-9, or if switch off != byte-identical board projections vs main, or if switch on leaves any full-game NHL total/spread row with a line unpriced
 - Verification: tests (off == main byte-identical, on prices every line, anchored-line equality, flipped orientation); a read-only fleet replay of 12-01/12-02 predictions with the switch on vs off; the load is a betting-change window item
 - Blocked by: none
+- LOAN 2026-12-04 ~12:15 AM CST to lane `nhl-period-lines` (session 3521d192, the NHL owner thread, user "Approved on all"): ADDITIVE edits only in game_market_sim.py / adapters.py / contracts.py / artifacts.py (a new `emit_period_pmfs` switch, a `period_pmfs` field and one appended CSV column, behind SYNDICATE_NHL_PERIOD_PMFS, absent = off) and, for step (c), game_projections.py (P1-P3 rows only). #751's code merged in PR #146; nothing of #751's changes. The loan ends when nhl-period-lines lands.
 
 ### down-kills-supervisor-jobs — OPEN — opened 2026-12-02 — session da114c7f-1879-47f1-ac5e-8127f8f66f61
 - Area: fleet-ops
@@ -1564,7 +1565,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### nhl-period-lines — OPEN — opened 2026-12-03 — session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b
 - Area: nhl
 - Goal: NHL period lines, steps 1-3 of the interval plan (user 'Approved on all' 2026-12-04, relayed by the coordinator): (a) capture P1-P3 h2h / h2h_3_way / spreads / totals on the per-event endpoint behind SYNDICATE_NHL_SEGMENT_MARKETS (absent = off), routed to the book-quote log only; (b) per-period goal distributions from hockeysim beside the full game, with off != on reachability and the sim input checklist; (c) price P1-P3 board rows in nhl/game_projections.py, display only, skill unmeasured; (d) a pre-registered ~2-week forward grade vs the de-vigged book. None is a betting change; betting stays default-off and needs a window + LOAD YES.
-- Files: syndicate/features/shared/segment_odds_fetch.py (the per-sport NHL defaults ONLY); syndicate/local_nhl_odds.py (collect_and_write_team_odds + a new NHL segment helper ONLY); tests/test_nhl_segment_capture.py (NEW)
+- Files: syndicate/features/shared/segment_odds_fetch.py (the per-sport NHL defaults ONLY); syndicate/local_nhl_odds.py (collect_and_write_team_odds + a new NHL segment helper ONLY); tests/test_nhl_segment_capture.py (NEW); tests/test_nhl_period_pmfs.py (NEW); tests/test_nhl_period_projections.py (NEW); LOAN from nhl-any-line-pricing (see its block): syndicate/features/nhl/sim_engine/hockeysim/game_market_sim.py, adapters.py, contracts.py, artifacts.py (period_pmfs ONLY), tests/test_hockeysim_anchor_flag.py (its legacy-column list gains period_pmfs), syndicate/features/nhl/game_projections.py (P1-P3 rows ONLY)
 - Hypothesis: n/a (a build)
 - Falsification test: n/a
 - Verification: tests pass with the switch absent (no call, no credit) and set (12 keys, per-event route, rows tagged p1-p3 in the quote log); after a load, the NHL quote shard carries p1-p3 rows and SEGMENT_PLAN est_credits stays inside the approved 1,500-3,000 a night

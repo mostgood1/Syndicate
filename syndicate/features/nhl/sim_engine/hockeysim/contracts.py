@@ -169,6 +169,10 @@ class HockeyGamePrediction:
     # legacy calibration and on artifacts written before 2026-12-02.
     settled_total_pmf: Optional[Dict[int, float]] = None
     settled_margin_pmf: Optional[Dict[int, float]] = None
+    # Period lines (lane `nhl-period-lines`): {"p1": {"total": pmf, "margin": pmf}, "p2": ..., "p3": ...}
+    # from the same served run; margin is home - away within the period. `None` unless
+    # `SYNDICATE_NHL_PERIOD_PMFS` is on (absent = off), and on the legacy calibration.
+    period_pmfs: Optional[Dict[str, Dict[str, Dict[int, float]]]] = None
 
 
 @dataclass(frozen=True)

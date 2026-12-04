@@ -37,7 +37,22 @@ PREDICTIONS_COLUMNS: List[str] = [
     # and home-margin distributions as compact JSON {goals: probability}, so `game_projections` can
     # price a total or puck line at any number. Empty on the legacy calibration.
     "settled_total_pmf", "settled_margin_pmf",
+    # Appended 2026-12-04 (lane nhl-period-lines): {"p1": {"total": pmf, "margin": pmf}, ...} as compact
+    # JSON. Empty unless SYNDICATE_NHL_PERIOD_PMFS is on.
+    "period_pmfs",
 ]
+
+
+def _period_pmfs_json(period_pmfs) -> str:
+    """Compact JSON of {"p1": {"total": pmf, "margin": pmf}, ...}; '' when absent."""
+    if not period_pmfs:
+        return ""
+    return json.dumps(
+        {seg: {kind: {str(int(k)): round(float(v), 9) for k, v in sorted(pmf.items())}
+               for kind, pmf in sorted(parts.items())}
+         for seg, parts in sorted(period_pmfs.items())},
+        separators=(",", ":"),
+    )
 
 
 def _pmf_json(pmf: Optional[Dict[int, float]]) -> str:
@@ -101,6 +116,7 @@ def prediction_to_row(pred: HockeyGamePrediction, market: Optional[HockeyMarketL
         "p_home_pl_-1.5_raw": _fmt(pred.p_home_pl_minus_1_5_raw),
         "settled_total_pmf": _pmf_json(pred.settled_total_pmf),
         "settled_margin_pmf": _pmf_json(pred.settled_margin_pmf),
+        "period_pmfs": _period_pmfs_json(pred.period_pmfs),
     }
     return row
 
