@@ -1369,20 +1369,38 @@ def build(data_root: str, repo: Path, out_dir: Path) -> tuple[str, dict[str, Any
                   "lanes": lanes_src, "edge_src": edge_src}
 
 
-def write_fleet_copy(page: str, data_root: str) -> str:
+def write_fleet_copy(page: str, data_root: str, *, retry_wait_s: float = 2.0) -> str:
     """Atomic copy onto the fleet data root, `reports/owner_watch/index.html`: the web app's `/ops/dashboards`
     Owners tab serves that file (2026-12-03, the app is the one place to look; same pattern as engine_watch).
-    Best effort: a failed copy is logged and never fails the local build. Returns "ok" or the error."""
-    try:
-        target = Path(data_root) / "reports" / "owner_watch" / "index.html"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_name("index.html.tmp")
-        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(page)
-        os.replace(tmp, target)
-        return "ok"
-    except OSError as exc:
-        return f"FAILED({type(exc).__name__})"
+    Best effort: a failed copy is logged and never fails the local build. Returns "ok", "ok(retry)" or the error.
+
+    One retry (12-04): at 10:13 CST the copy over \\wsl.localhost failed with a bare `FAILED(PermissionError)`
+    under host paging, and the next run copied fine. The error now names the step and the message, and the tmp
+    file is removed on failure."""
+    target = Path(data_root) / "reports" / "owner_watch" / "index.html"
+    tmp = target.with_name("index.html.tmp")
+    first = ""
+    for attempt in (1, 2):
+        step = "mkdir"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            step = "write_tmp"
+            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(page)
+            step = "replace"
+            os.replace(tmp, target)
+            return "ok" if attempt == 1 else f"ok(retry after {first})"
+        except OSError as exc:
+            err = f"{type(exc).__name__}@{step}: {str(exc)[:200]}"
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            if attempt == 2:
+                return f"FAILED({err}; first: {first})" if first and first != err else f"FAILED({err})"
+            first = err
+            time.sleep(retry_wait_s)
+    return "FAILED(unreachable)"
 
 
 def main(argv: Iterable[str] | None = None) -> int:
