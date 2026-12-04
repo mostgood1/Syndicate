@@ -1,5 +1,19 @@
 # Sim accuracy program: green list v1 (lane sim-accuracy-scorecard)
 
+> **RETRACTION 2026-12-04 ~12:20 PM CST: every SPREADS result below was graded in the wrong frame.**
+> `live_served_grade.py` / `live_lag_check.py` scored spreads as `H - A + L > 0`; the ledger's `L` is the
+> away-frame line, so home covers when `H - A > L` (`live_gameline_join.py` ~1610; caught by the college
+> basketball owner: market Brier 0.229 right vs 0.261 wrong). Fixed in both scripts. Regraded (28d / since 11-19):
+> - G2 NCAAB spreads repeat period>=2: +0.0024 [-0.006, +0.011] / -0.0005 -- PARITY, NOT GREEN.
+> - G3 NBA spreads repeat period>=2: +0.016 [-0.007, +0.038] / +0.017 -- NOT GREEN; NBA spreads ALL LOSE +0.006 [+0.000, +0.011].
+> - G4 WNCAAB spreads repeat period>=2: +0.018 [-0.003, +0.038] / +0.014 -- NOT GREEN; ALL LOSE +0.009.
+> - NCAAB spreads first sighting >=10 pp q<=120: -0.0088 [-0.0136, -0.0043] 999 g / -0.0064 [-0.0120, -0.0007] 518 g -- passes,
+>   but small and not at q<=30 (-0.0075 [-0.016, +0.001]). Probation at most.
+> - NCAAF spreads (previously "LOSE"): first >=10 pp q<=120 -0.040 [-0.055, -0.025] 114 g / 10 d, since 11-19 -0.034 [-0.051, -0.016]
+>   71 g / 5 d; repeat period>=2 -0.036 [-0.055, -0.016] 71 g / 7 d. Passes the bar; q<=30 too few games (34). Season ending.
+> - The spreads executability lines below are void. Totals and h2h used `H + A > L` / `H > A` and are unaffected
+>   (G1 NCAAB totals, G5 NCAAF totals, WNCAAB totals probation stand).
+
 Written 2026-12-04 ~00:45 CST. Betting change: no (a measurement; the rail owner decides any display rule).
 
 ## Success metric (Amyn, 2026-12-03)
