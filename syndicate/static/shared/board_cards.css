@@ -595,6 +595,8 @@ body.syndicate-body .cards-shell {
 .board-badge--buyer-bought, .board-badge--buyer-ordered { background: rgba(46, 204, 113, 0.22); color: #d6ffe4; border-color: rgba(46, 204, 113, 0.55); }
 .board-badge--buyer-buying { background: rgba(250, 204, 21, 0.16); color: #fff3c4; border-color: rgba(250, 204, 21, 0.45); }
 .board-badge--buyer-not_bought, .board-badge--buyer-pending { background: transparent; color: var(--cards-text-soft); border-style: dashed; }
+/* PRICE EDGE on a live prop (2026-12-04): the Games rail's teal dashed price-edge look. */
+.board-badge--price-edge { color: #2dd4bf; background: rgba(45, 212, 191, 0.18); border-color: #2dd4bf; border-style: dashed; text-transform: none; cursor: help; }
 /* Layer 1 market-board additions: join_status badges (matched/no
    coverage/needs resim), distinct from the Layer 2 live/pregame/
    confidence badges above but sharing the same .board-badge base. */

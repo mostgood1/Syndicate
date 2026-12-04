@@ -3727,6 +3727,52 @@ def intelligence_slate_phases_api():
     return jsonify(read_published_phases(read=read_json_file))
 
 
+_PROP_PRICE_EDGE_GAME_MARKETS = frozenset({"totals", "totals_alt", "spreads", "spreads_alt", "h2h", "h2h_3_way"})
+
+
+def prop_price_edges(payload: Any, window: str = "28d") -> dict[str, Any]:
+    """The scorecard's LIVE PROP groups whose return at the shown price holds (`edge_holds`, 95% CI above 0).
+
+    User 2026-12-04 ("If nothing is green our app is a failure ... get me some quick wins"): the board's PRICE EDGE
+    badge, the same grade that turns a Games-rail card green on price (`/api/model-scorecard/rail-cells`, which keeps
+    only game lines). The scorecard's own grade, nothing recomputed. Keyed `sport|market (lower case)|segment`.
+    """
+    if not isinstance(payload, dict):
+        return {"ok": False, "error": "no_scorecard"}
+    win = ((payload.get("windows") or {}).get(window)) or {}
+    cells: dict[str, dict[str, Any]] = {}
+    for row in win.get("price_cells") or []:
+        if not isinstance(row, dict) or row.get("phase") != "live" or row.get("verdict") != "edge_holds":
+            continue
+        market = str(row.get("market") or "").strip().lower()
+        ci = row.get("roi_ci95")
+        if not market or market in _PROP_PRICE_EDGE_GAME_MARKETS or not isinstance(ci, list) or len(ci) != 2:
+            continue
+        try:
+            if float(ci[0]) <= 0:
+                continue
+        except (TypeError, ValueError):
+            continue
+        key = f"{str(row.get('sport') or '').strip().lower()}|{market}|{row.get('segment') or 'full'}"
+        cells[key] = {f: row.get(f) for f in ("realised_roi", "roi_ci95", "games", "dates", "predicted_ev")}
+    meta = payload.get("sim_gap_ev") or {}
+    return {"ok": True, "generated_at": payload.get("generated_at"), "window": window,
+            "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {}, "cells": cells}
+
+
+@intelligence_bp.get("/api/intelligence/prop-price-edges")
+def intelligence_prop_price_edges_api():
+    """READ-ONLY, a few hundred bytes: which live prop groups carry the board's PRICE EDGE badge."""
+    from syndicate.blueprints.model_scorecard import LATEST, _read_json
+
+    payload, status = _read_json(LATEST)
+    if status != 200:
+        return jsonify(payload), status
+    response = jsonify(prop_price_edges(payload))
+    response.headers["Cache-Control"] = "max-age=300"
+    return response
+
+
 _STATUS_PICK_LIMIT = 150
 
 

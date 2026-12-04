@@ -2319,6 +2319,52 @@
     return `<span class="board-badge board-badge--buyer board-badge--buyer-${state}" title="${escapeHtml(tag.detail || "")}">${escapeHtml(tag.label)}</span>`;
   }
 
+  // PRICE EDGE ON A LIVE PROP (user 2026-12-04: "If nothing is green our app is a failure ... quick wins"). The same
+  // grade that turns a Games-rail card green on price: the nightly scorecard's live prop group (sport | stat) whose
+  // return at the shown price holds with its 95% CI above 0 (`/api/intelligence/prop-price-edges`, read from the
+  // scorecard, nothing recomputed). Only on a LIVE row, because only live groups are graded. It says it is a price
+  // edge (best book vs fair), not the sim's lean, with its record and grade date.
+  let propPriceEdges = null;
+  let propPriceEdgesFetchedAt = 0;
+  async function loadPropPriceEdges() {
+    if (Date.now() - propPriceEdgesFetchedAt < 600000) return;
+    propPriceEdgesFetchedAt = Date.now();
+    const had = Boolean(propPriceEdges);
+    try {
+      const res = await fetch("/api/intelligence/prop-price-edges");
+      if (!res.ok) return;
+      const body = await res.json();
+      propPriceEdges = body && body.ok && body.cells && typeof body.cells === "object" ? body : null;
+    } catch (error) {
+      return;
+    }
+    if (!had && propPriceEdges && Object.keys(propPriceEdges.cells).length) renderBoardBody();
+  }
+  function propPriceEdgeCell(item) {
+    if (!propPriceEdges || !item) return null;
+    const sport = String(item.sport_slug || item.sport || "").trim().toLowerCase();
+    const market = String(item.market || item.market_type || "").trim().toLowerCase();
+    return propPriceEdges.cells[`${sport}|${market}|full`] || null;
+  }
+  function propPriceEdgeBadge(item, itemState) {
+    if (itemState !== "live") return "";
+    const cell = propPriceEdgeCell(item);
+    if (!cell) return "";
+    const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
+    const pct = (v, d = 1) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(d)}%`;
+    const roi = num(cell.realised_roi);
+    const ci = Array.isArray(cell.roi_ci95) ? cell.roi_ci95.map(num) : [];
+    const games = num(cell.games);
+    const dates = propPriceEdges.window_dates || {};
+    const span = dates.from && dates.to ? `${String(dates.from).slice(5)}..${String(dates.to).slice(5)}` : "the last 28 days";
+    const graded = propPriceEdges.generated_at ? String(propPriceEdges.generated_at).slice(5, 16).replace("T", " ") + "Z" : "";
+    const label = `PRICE EDGE${roi === null ? "" : ` ${pct(roi, 0)}`}${games === null ? "" : ` · ${games} g`}`;
+    const title = `Price edge: live ${String(item.sport || "").toUpperCase()} ${String(item.market || "").toLowerCase()} props have returned ${roi === null ? "?" : pct(roi)} at the shown price`
+      + `${ci.length === 2 && ci[0] !== null && ci[1] !== null ? ` (95% range ${pct(ci[0], 0)} to ${pct(ci[1], 0)})` : ""}${games === null ? "" : ` over ${games} games`}, ${span}`
+      + `${graded ? `, graded ${graded}` : ""}. The edge is the best book's price against the fair line, not our sim's lean.`;
+    return `<span class="board-badge board-badge--price-edge" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
+  }
+
   function renderCard(item, index) {
     const edge = edgeValue(item);
     const tier = edgeTier(edge);
@@ -2336,6 +2382,7 @@
     if (isSteamCandidate(item)) badges.push('<span class="board-badge board-badge--steam" title="Steam move: a sharp, fast line/price move detected by the odds tracker">⚡ Steam</span>');
     if (item.suggested === true) badges.push('<span class="board-badge board-badge--suggested" title="Suggested: market EV of +2% or more (net of venue fee) against a two-sided fair, on a fresh quote">✓ Suggested</span>');
     if (liveBuyerChip(item)) badges.push(liveBuyerChip(item));
+    if (propPriceEdgeBadge(item, itemState)) badges.push(propPriceEdgeBadge(item, itemState));
     if (confidence !== null && confidence >= 0.7) badges.push('<span class="board-badge board-badge--confidence">High confidence</span>');
     const sport = rowSportLabel(item);
     // THE ATTRIBUTE IS NOT THE LABEL, AND IT MUST NOT BECOME ONE.
@@ -5498,7 +5545,8 @@
               const headshot = playerHeadshot(item);
               const steamBadge = (isSteamCandidate(item) ? '<span class="board-badge board-badge--steam" title="Steam move: a sharp, fast line/price move detected by the odds tracker">⚡ Steam</span>' : "")
                 + (item.suggested === true ? '<span class="board-badge board-badge--suggested" title="Suggested: market EV of +2% or more (net of venue fee) against a two-sided fair, on a fresh quote">✓ Suggested</span>' : "")
-                + liveBuyerChip(item);
+                + liveBuyerChip(item)
+                + propPriceEdgeBadge(item, itemState);
               // OUR OWN SIM RATES THIS ROW WORSE THAN ITS PRICE IMPLIES.
               //
               // 32 of 108 served rows carried a negative `model_edge_pct` on
@@ -6635,6 +6683,7 @@
   setRefreshStatus("Loading board…", "loading");
 
   void loadSlatePhases();
+  void loadPropPriceEdges();
   if (initialIntelligenceResponse && Object.keys(initialIntelligenceResponse).length > 0) {
     const merged = mergeVersionedIntelligenceResponse(initialIntelligenceResponse);
     lastVersion = initialIntelligenceResponse.version ?? lastVersion;
@@ -6654,7 +6703,7 @@
   window.SyndicatePolling.startFromPolicy(
     {},
     {
-      onTick: () => { void loadGameChips(); void loadSlatePhases(); return loadIntelligence({ background: true }); },
+      onTick: () => { void loadGameChips(); void loadSlatePhases(); void loadPropPriceEdges(); return loadIntelligence({ background: true }); },
       onIdle: () => setRefreshStatus("Auto-refresh paused while idle. Move the mouse or press a key to resume.", "idle"),
     },
     { enabled: true, intervalMs: 60000, refreshOnVisible: true, refreshOnFocus: true, skipWhenHidden: true, preventOverlap: true, idleTimeoutMs: 15 * 60 * 1000 }
