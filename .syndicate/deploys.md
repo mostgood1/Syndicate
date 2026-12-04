@@ -65872,3 +65872,7 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - betting change: no (display only)
 - preflight: CLEAR 20:22Z (expect served_color_key_marker 0 -> 1) and CLEAR 20:24Z (served_key_open_marker 0 -> 1).
 - verify: served /intelligence carries `function railColorKey` x1 and `railColorKeyOpen` x3; served board_cards.css carries `game-rail-key__swatch--price` x1. In the browser at 20:26Z the key renders 5 entries under the rail filters and stayed open across rail re-renders for ~2 min (screenshot C:\SyndicateProd\rail_tiers_1204\rail_colour_key_mockup.jpg, mock cards injected client-side for the picture only).
+
+## 2026-12-04 23:36Z (5:36 PM CST) -- HOST CONFIG VERIFY (no deploy): `WSL Compact - Weekly` rescheduled by the user (elevated command) -- MET
+- Trigger read back: weekly, DaysOfWeek=16 (Thursday), 03:45 local, enabled; State Ready; NextRunTime 2026-12-10 03:45 CST (09:45Z). Action unchanged (compact_wsl.ps1, sha16 3999ae70251e4f54, calls fleet_drain.sh pre/down/post, deadline 10:10Z).
+- betting change: no
