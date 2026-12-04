@@ -65836,3 +65836,9 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - betting change: no (display only: rail card colour; user 12-04 "Yes" to NBA spreads green)
 - preflight: CLEAR 13:06Z, expect served_g3_rule_marker 0 -> 1, baseline read 13:06:25Z.
 - verify: served /intelligence at 13:06:45Z carries `G3_nba_spreads_repeat` x1 (was 0) and `10 - 1e-6` x1. Served rail code on served rail-cells, NBA spread 15 points off a 5 s quote, second sighting: Q3 6:10 = SIM EDGE with the NBA record; Q4 3:10 = no colour; Q1 8:00 = no colour.
+
+## 2026-12-04 ~10:25 AM CST -- product-optimization-program -- VERIFY of 2026-12-03 16:23:55Z (fleet ff to e84cdc32a, scorecard chip fill in shadow)
+- read: the 11:30Z model-scorecard job ran on fleet HEAD 44a05e8ff (carries the gate: `grep -c CHIP_SCORE_REPAIR_SWITCH` = 2), `SPORTS_IN_SEASON` nba..wncaab, finished 11:38Z, no Traceback.
+- `CHIP_SCORE_REPAIR` printed no line: the function logs only when a count is non-zero, so no final chip lacked a score on the dates graded. As predicted ("or none"). Nothing was filled; grades rest on the chips as served.
+- scorecard: 3,414 games graded all-time, 60 newly final, 238 pending, settler errors none; the three overlays rebuilt 05:30 AM CST, expire 12-07 05:30 AM CST.
+- MET. betting change: no
