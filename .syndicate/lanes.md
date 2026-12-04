@@ -1217,6 +1217,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-03: lane soccersim-fast-serialize opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-03: lane soccer-live-final-pass opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-03: lane soccer-pace-input-screen opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
+- CHILD 2026-12-03: lane soccer-half-pricing opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
@@ -1532,6 +1533,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - PASS 1 2026-12-03 ~4:45 PM CST (read-only; hub built 4:18-4:23 PM, in-app copies byte-identical and fresh): REAL+UNOWNED: watchdog exec:balance_low:polymarket since 11-30 9:51 AM ($8.10 spendable < $25; nothing in lanes.md), area execution. DISPLAY: Owners "suggested set 9.1 h (clock 3 h)" + "builder lock" = known false alarms, PR #163 OPEN and the installed C:\SyndicateProd\owner_watch builder still has 1 h / 3 h; in-app /ops/dashboards has no Owners tab (3 tabs only). KNOWN/OWNED: #850 guard 38 aborts vs <= 3 predicted, longest build gap 2,608 s = host paging (board-memory-owner, lanes 18:35Z); ci-suite 12-03 rc 1 = 2 NEW failures on tree 190ab973f, both PASS on today's main locally (fleet-ops; alert clears at the next run if clean); mlb-season-artifacts alert stale after the 12-02 manual rc 0 (fleet-ops).
 - PASS 2 2026-12-03 ~7:40 PM CST (light, no browser; hub 7:28 PM, Owners 7:28, Engine 7:15, Portfolio 7:04, Rail 7:23): NOTHING REAL AND UNOWNED. Pass-1 display bugs fixed on main: #163 (2 h / 26 h) is installed (Owners "Needs attention" 4 -> 2, board/surfaces chips clear); #166 adds the in-app Owners tab, live on web only after a fleet ff (fleet at 27f5dead9). Polymarket balance_low no longer among the watchdog's 3 active alerts (cause not in the ledger). Money path clean at 7:04 PM (8/8 endpoints, 0 anomalies, 5 orders, 0 failed, gate 22). Evening rail normal (56 live, 39 flags, 0 false/missed, 10 dark rows in the 7:23 reading only); #850 guard 2 aborts since 00Z, no gap > 900 s since 17:45Z. Still showing, owned: ci-suite / mlb-season-artifacts alerts (fleet-ops), NHL 12-04 cheat sheet "collapsed?" (0 prop groups on a 4-game slate the evening before; heuristic, cheat-sheets).
 - PASS 3 2026-12-03 ~10:40 PM CST (light; Owners 10:33, Engine 10:15, Portfolio 10:04, Rail 10:23): NOTHING REAL AND UNOWNED, nothing new. Money path clean at 10:04 PM (8/8, 0 anomalies, 9 orders, 0 failed, gate 27). Rail 0 false/missed all evening; fresh-quote share 15-54% (p50 age 251 s at 10:23) matches 12-01/12-02 evenings, chronic not new (live-rail). #850 guard: no aborts since 00Z's 2. live-odds-worker restart 1 = its ~6 h self-restart; web role tree 2,672 MB (3 proc), 0 worker kills. Same 3 owned watchdog alerts.
+
+### soccer-half-pricing — OPEN — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- Area: soccer
+- Goal: Price soccer h1/h2 game lines (3-way, totals, handicap, BTTS) from the sim's own per-half scorelines, per Amyn's interval-bets approval (2026-12-04 'Approved on all'). Board rows with segment h1/h2 have been refused since 2026-10-13 because the sim published only half goal MEANS. Behind SYNDICATE_SOCCER_HALF_PRICING (absent = off = byte-identical producer output and board). Soccer is paper-only; betting change no (paper), load is a separate yes
+- Files: syndicate/features/soccer/sim_engine/soccersim/distribution.py (per-half scoreline counts behind the switch only), syndicate/features/soccer/adapters.py (passing the per-half scorelines into periods only), syndicate/features/shared/soccer_projections.py (the non-full segment branch of attach_soccer_projections + a half view helper only), tests/test_soccer_half_pricing.py (NEW)
+- Hypothesis: capture is not the binding constraint: the 12-03 tape holds h1 3-way/totals/handicap and h2 3-way from 7 US books for the one in-window match; pricing is (0 of them priced, by design since 10-13)
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
