@@ -1608,7 +1608,8 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: syndicate/features/soccer/features/live_side_anchor.py (NEW), scripts/build_soccer_artifacts.py (the live side anchor attach after the match list only), scripts/poll_soccer_live_state.py (the game-line projection call only), tests/test_soccer_live_side_anchor.py (NEW)
 - Hypothesis: H-SIDE (findings_2026-12-04_soccer_props_vs_live_lines.md): the live lens inherits a side prior with no information beyond the market (pregame h2h w* 0.06, spreads -0.13), and that is why live h2h loses most (w* -0.24)
 - Falsification test: replay graded live h2h/spreads/totals 11-05..12-03 off vs on (prereg in the findings): the h2h Brier gap does not move toward 0 -> the loss is in-game information, next lever an in-game xG feed
-- Verification: 
+- Verification: tests/test_soccer_live_side_anchor.py 15 pass. Through the real poll_league: off publishes no key; a zero shift reproduces the off projection; shift 0.25 raises the home win probability and leaves goal windows unchanged. The solved shift points toward the market side. 127 soccer live/anchor tests pass with it. Production readings owed after a load: the build payload `live_side_anchor.anchored` > 0 on a slate with priced matches, and live_state games carrying a non-null `side_anchor_shift`.
+- STATUS 2026-12-04: built, 2916063ce (pre-rebase), default-off. Next: the pre-registered off/on replay, once the host is cleared for sims. Load = `SYNDICATE_SOCCER_LIVE_SIDE_ANCHOR=on` globally (the producer solves it, the live-odds-worker poller reads it) + a drained down/up. Paper-only, betting change no; load waits on a yes AND on the replay passing.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
