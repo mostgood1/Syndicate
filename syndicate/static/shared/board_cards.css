@@ -2617,6 +2617,18 @@ table.board-blotter tbody tr:last-child td {
 .game-mini-card__edge-badge.game-mini-card__edge-badge--none { color: var(--cards-text-dim); background: transparent; }
 .game-mini-card__edge-badge { display: inline-block; padding: 0 5px; border-radius: 999px; background: rgba(107, 216, 143, 0.18); color: #6bd88f; font-weight: 700; letter-spacing: 0.04em; }
 
+/* Rail colour key (user 2026-12-04): swatches match the card outlines above. */
+.game-rail-key { margin: 0 0 8px; font-size: 11px; color: var(--cards-text-dim); }
+.game-rail-key > summary { cursor: pointer; width: max-content; }
+.game-rail-key__items { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.game-rail-key__item { display: flex; align-items: baseline; gap: 6px; line-height: 1.35; }
+.game-rail-key__item b { color: var(--cards-text); white-space: nowrap; }
+.game-rail-key__swatch { flex: 0 0 auto; width: 14px; height: 10px; border-radius: 3px; border: 2px solid var(--cards-line); transform: translateY(1px); }
+.game-rail-key__swatch--sim { border-color: #6bd88f; box-shadow: 0 0 6px rgba(107, 216, 143, 0.45); }
+.game-rail-key__swatch--price { border-color: #2dd4bf; border-style: dashed; }
+.game-rail-key__swatch--yellow { border-color: #f5c84c; }
+.game-rail-key__swatch--red { border-color: #e5484d; }
+.game-rail-key__swatch--none { border-color: var(--cards-line); }
 /* The rail's live-edge filter: a view over the rail, not a board filter. */
 .game-rail-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .game-rail-filter__tab { appearance: none; font: inherit; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--cards-line); background: transparent; color: var(--cards-text-soft, #9fb0c4); cursor: pointer; }

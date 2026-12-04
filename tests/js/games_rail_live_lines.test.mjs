@@ -478,7 +478,7 @@ const on = new Function('escapeHtml', 'trimClubAffixes', `
   ${formatAgeSrc[0]}
   ${buildSrc[0]}
   ${block[0]}
-  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge };
+  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey };
 `)(escapeHtml, trimClubAffixes);
 on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: { 'ncaab|totals|full': { sim: { verdict: 'parity', brier_diff: 0.006, games: 876 } } } });
 const simRow = (build, model, extra = {}) => ({ ...base, event_id: 'e1', market: 'totals', line: 149.0, side: 'under', odds: -110, live_model_probability: model,
@@ -545,6 +545,10 @@ const fb = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'f1' })], { ...h1
 check('G5: an NCAAF total at 10+ points on a fresh quote is green on any sighting', `${fb.tier}|${fb.basis}`, 'green|sim');
 const ncaafSpread = on.liveRailSummary([spreadRow(later, { event_id: 'f2' })], { ...h2, sport: 'ncaaf' }, response, LATER_NOW);
 check('NCAAF spreads are never sim-green', ncaafSpread.tier === 'green' && ncaafSpread.basis === 'sim', false);
+
+const key = on.railColorKey();
+check('colour key: five entries, in tier order', (key.match(/class="game-rail-key__item"/g) || []).length, 5);
+check('colour key: names SIM EDGE, PRICE EDGE, BORDERLINE, NO BET, MODEL ≠ LINE', /SIM EDGE[\s\S]*PRICE EDGE[\s\S]*BORDERLINE[\s\S]*NO BET[\s\S]*MODEL ≠ LINE/.test(key), true);
 
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);
