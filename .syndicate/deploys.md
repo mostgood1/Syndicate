@@ -65824,3 +65824,8 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - measured: healthz 200 07:10Z; refresh-worker drain deferrals 07:09:02Z/07:10:04Z, then LAYER2_TODAY_CADENCE ran=yes 07:11:55Z (board builds resumed). Fleet roles untouched: web 2149958, refresh-worker 2150003, live-odds-worker 2150004; money LIVE as at the 06:40Z up.
 - owed: #880 needs a session that can bind to lane board-memory-owner (lane_open/marker) before its `down`; next slot clear of ci-suite (08:00Z) and data-backup (09:15Z): after 10:00Z or 07:05Z 12-05. Kit C:/tmp/w880_1203/ (env_edit1204.sh, abort1204.sh, drain_wsl.sh, down1204.sh, verify1204.sh).
 - verify: none owed (no change loaded).
+
+## 2026-12-04 13:08Z (7:08 AM CST) -- VERIFY (no deploy): data-backup `--keep 2` trimmed the local snapshots (the owed line of `2026-12-04 06:40:24Z`, lane down-kills-supervisor-jobs) -- **MET**
+- `run/scheduled_jobs.json` data-backup: last_run_date 2026-12-04, started 09:15:00Z, finished 09:45:38Z, rc 0.
+- `~/syndicate-prod-backup` now holds 2 snapshots, 20261203T091500Z and 20261204T091500Z (20261202T091500Z removed), plus the unrelated 10-02 ledger json. Predicted 2, read 2.
+- betting change: no
