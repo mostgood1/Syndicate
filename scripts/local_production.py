@@ -1086,6 +1086,12 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # approved enabling it (2026-10-27); a checkout older than 6872eb2c must never run with the key set.
     ScheduledJob("kalshi-combo-capture", 0, 0, ("scripts/kalshi_combo_capture.py", "run", "--invoker", "supervisor"),
                  every_minutes=60),
+    # `evaluation-fair-tier` (lane `product-optimization-program`, evaluation owner, 2026-12-04, findings §14; fleet
+    # ops asked for a job instead of the Owner Watch panel launching it): live pregame game-line ROI split by the
+    # fair tier the board used (Pinnacle anchor vs median consensus), every sport, joined from the decision records.
+    # READ-ONLY on the ledger; writes only reports/evaluation/fair_tier_live.json. Renices itself to 19. rc 4 = the
+    # live ledger document did not read, nothing written. 13:50Z: after the night's settlement.
+    ScheduledJob("evaluation-fair-tier", 13, 50, ("scripts/evaluation_feeds/fair_tier_feed.py",)),
 )
 
 
