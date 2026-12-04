@@ -76,6 +76,13 @@ FORCE_COMMIT_AFTER_DAYS = 3
 BOARD_DATE_COMPLETE_AFTER_DAYS = 2
 REPORT_MIN_GAMES = 15
 REPORT_MIN_DATES = 3
+# A report cell's skill verdict needs its model-graded games to be at least this share of the cell's graded games.
+# `bucket_search.grade_population` grades the EARLIEST sighting per (key, phase), and p_model needs `me` on that
+# record, so a cell whose earliest sightings mostly predate the sim grades a SELECTED subset. Measured 2026-12-04
+# (evaluation owner, football owner's flag at 466295d36): ncaaf|h2h|full|pregame kickoffs 11-06..12-04, 275 games,
+# the earliest sighting carried `me` on 40 (the cell's 40), a later sighting on 239. Report cells only: the overlay
+# buckets keep their path (moving them would change Layer 2 scores, a betting change).
+REPORT_MIN_MODEL_COVERAGE = 0.5
 MAX_OVERLAY_BUCKETS = 100
 OVERLAY_TTL_HOURS = 72
 KEEP_FIELDS = ("k", "t", "sport", "ct", "ht", "at", "px", "fp", "fm", "bq", "ba", "me", "gs",
@@ -426,6 +433,7 @@ def evaluate_ids(
     resamples: int,
     seed: int,
     q: float,
+    min_model_coverage: float | None = None,
 ) -> list[dict[str, Any]]:
     per_id: dict[str, list[tuple[str, list[float]]]] = collections.defaultdict(list)
     for game in games:
@@ -451,6 +459,9 @@ def evaluate_ids(
             "model_brier": (sum(model_means) / len(model_means)) if model_means else None,
             "roi_games": len(roi_pairs),
             "roi_dates": len({day for day, _ in roi_pairs}),
+            # Every graded game the id appears in, model-graded or not, and the model-graded share of them.
+            "graded_games": len(entries),
+            "model_coverage": (len(skill_pairs) / len(entries)) if entries else None,
         }
         skill = bs.bootstrap_mean([v for _, v in skill_pairs], resamples=resamples,
                                   seed=bs._bucket_seed(seed, bucket_id, "skill")) if skill_pairs else None
@@ -492,6 +503,16 @@ def evaluate_ids(
         if (result.get("roi_fdr_pass") and result["roi_lodo_stable"] and result["roi_ci95"]
                 and result["roi_ci95"][0] > 0):
             result["profit_verdict"] = mbs.VERDICT_PROFIT_POCKET
+        # A verdict on a selected subset is not a verdict on the cell: hold it at parity and say why.
+        result["coverage_limited"] = bool(
+            min_model_coverage is not None and result["model_coverage"] is not None
+            and result["model_coverage"] < min_model_coverage)
+        if result["coverage_limited"] and (verdict in (mbs.VERDICT_SKILL_POCKET, mbs.VERDICT_SKILL_LOSS)
+                                           or result["profit_verdict"]):
+            result["verdict_uncapped"] = verdict
+            result["verdict"] = mbs.VERDICT_PARITY
+            result["established_loss_rel"] = None
+            result["profit_verdict"] = None
 
     rank = {mbs.VERDICT_SKILL_POCKET: 0, mbs.VERDICT_SKILL_LOSS: 1, mbs.VERDICT_PARITY: 2, mbs.VERDICT_INSUFFICIENT: 3}
     results.sort(key=lambda r: (rank[r["verdict"]], r["p"] if r["p"] is not None else 2.0, r["bucket_id"]))
@@ -524,6 +545,10 @@ def cell_row(result: Mapping[str, Any]) -> dict[str, Any]:
         "roi_model_side": _round(result["roi_model_side"], 5),
         "roi_ci95": [_round(v, 5) for v in result["roi_ci95"]] if result["roi_ci95"] else None,
         "roi_games": result["roi_games"],
+        "graded_games": result.get("graded_games"),
+        "model_coverage": _round(result.get("model_coverage"), 4),
+        "coverage_limited": bool(result.get("coverage_limited")),
+        "verdict_uncapped": VERDICT_NAMES[result["verdict_uncapped"]] if result.get("verdict_uncapped") else None,
     }
 
 
@@ -759,7 +784,8 @@ def build_scorecard(
     for days in WINDOWS:
         games = window_games(state, today, days)
         cells = evaluate_ids(games, bs=bs, select=is_cell, min_games=REPORT_MIN_GAMES, min_dates=REPORT_MIN_DATES,
-                             resamples=resamples, seed=bs.SEED, q=bs.FDR_Q)
+                             resamples=resamples, seed=bs.SEED, q=bs.FDR_Q,
+                             min_model_coverage=REPORT_MIN_MODEL_COVERAGE)
         rows = [cell_row(r) for r in cells]
         label = f"{days}d"
         price = evaluate_price(games, bs=bs, select=is_cell, min_games=REPORT_MIN_GAMES, min_dates=REPORT_MIN_DATES,

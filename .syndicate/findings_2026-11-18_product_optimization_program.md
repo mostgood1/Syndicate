@@ -884,3 +884,31 @@ accrued 39 bets (52 live bets in all), about 5.6 a day. At that rate look 1 (n 4
 (n 800) around April. The gates are NOT changed: at n 200 the CI half-width would be ~15 pp, which cannot tell -7 from 0.
 If the 12-08 window raises live volume (stake step-up S does not add bets; #847 (c)/(d) may), the dates move and the
 confound rule splits the read at that load. Betting change: no.
+
+## 15. NCAAF pregame moneyline "beats the market" on 1 game in 9: a selection artifact (2026-12-04, session a9fdc75f, evaluation owner)
+
+Flag (football owner, main 466295d36): the scorecard's ncaaf|h2h|full|pregame cell read beats-market-ish on ~51 games
+while all 448 recorded games with a model number lose (Brier 0.201 vs 0.194).
+
+Mechanism. `bucket_search.grade_population` keeps the EARLIEST sighting per (sport, key, phase), and the scorecard's
+p_model is `fair + me/100` on that record. NCAAF moneylines are first sighted about a week out, before the sim has a
+number, so most games are graded market-only.
+
+Measured on the fleet's population ledger (`scripts/evaluation_feeds/ncaaf_h2h_first_sighting.py`, read-only, nice 19),
+kickoffs 2026-11-06..12-04: 275 games; the earliest pregame sighting carried `me` on **40** (exactly the 28d cell's 40
+games on 3 dates); some later pregame sighting carried it on **239**. Median lead: earliest sighting 153 h before
+kickoff, first `me`-carrying sighting 131 h. The 12-04 scorecard graded 263 NCAAF games in 28d, so the cell's model
+coverage is about 40/263 = 15%. The 40 are the games whose first listing came after the sim (late-listed games), not a
+random draw. Per-date counts: `ncaaf_h2h_coverage.py`.
+
+Verdict today: parity (28d, brier_diff -0.0204, CI [-0.0405, +0.0009]); nothing reads beats_market, so nothing was green.
+
+Fix (main, betting change no): report cells only. `evaluate_ids(min_model_coverage=REPORT_MIN_MODEL_COVERAGE=0.5)` holds a
+beats/loses or profit verdict at parity when model-graded games are under half the cell's graded games, and publishes
+`graded_games`, `model_coverage`, `coverage_limited` and `verdict_uncapped`. The reading (brier_diff, CI) is unchanged.
+Overlay buckets are NOT guarded: they move Layer 2 scores, so doing that is a betting change for a window.
+
+Not done (would reset all scorecard history through the grader signature): grade the earliest sighting that CARRIES
+`me` instead of the earliest sighting. That is the real repair, and the football owner's 448-game number is the
+nearer truth for "does the NCAAF moneyline model beat the close-ish market": it does not.
+
