@@ -52,6 +52,46 @@ def model_scorecard_latest():
     return jsonify(payload), status
 
 
+RAIL_CELL_MARKETS = frozenset({"totals", "totals_alt", "spreads", "spreads_alt", "h2h"})
+_RAIL_SIM_FIELDS = ("verdict", "brier_diff", "ci95", "model_brier", "market_brier", "games", "dates")
+_RAIL_PRICE_FIELDS = ("verdict", "realised_roi", "roi_ci95", "predicted_ev", "games", "dates")
+
+
+def rail_cells(payload: Any, window: str = "28d") -> dict[str, Any]:
+    """The scorecard's LIVE game-line groups, small enough for the Games rail to read every few minutes.
+
+    User 2026-12-04 ("How are you calling out the edges ... as the reason a rail card is green"; green only when
+    earned). Two grades per group, both the scorecard's own, nothing recomputed here: `sim` is the sim's probability
+    against the market's (Brier; `beats_market` / `parity` / `loses_to_market` / `insufficient`), `price` is the return
+    at the price shown (`edge_holds` / `unproven` / ...). Keyed `sport|market|segment`.
+    """
+    if not isinstance(payload, dict):
+        return {"ok": False, "error": "no_scorecard"}
+    win = ((payload.get("windows") or {}).get(window)) or {}
+    out: dict[str, dict[str, Any]] = {}
+    for source, rows, fields in (("sim", win.get("cells"), _RAIL_SIM_FIELDS),
+                                 ("price", win.get("price_cells"), _RAIL_PRICE_FIELDS)):
+        for row in rows or []:
+            if not isinstance(row, dict) or row.get("phase") != "live" or row.get("market") not in RAIL_CELL_MARKETS:
+                continue
+            key = f"{row.get('sport')}|{row.get('market')}|{row.get('segment') or 'full'}"
+            out.setdefault(key, {})[source] = {f: row.get(f) for f in fields}
+    meta = payload.get("sim_gap_ev") or {}
+    return {"ok": True, "generated_at": payload.get("generated_at"), "today_central": payload.get("today_central"),
+            "window": window, "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {},
+            "cells": out}
+
+
+@model_scorecard_bp.get("/api/model-scorecard/rail-cells")
+def model_scorecard_rail_cells():
+    payload, status = _read_json(LATEST)
+    if status != 200:
+        return jsonify(payload), status
+    response = jsonify(rail_cells(payload))
+    response.headers["Cache-Control"] = "max-age=300"
+    return response
+
+
 @model_scorecard_bp.get("/api/model-scorecard/<day>")
 def model_scorecard_day(day: str):
     if not _DAY.match(day):

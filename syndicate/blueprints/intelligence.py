@@ -2997,6 +2997,7 @@ def intelligence_home():
             initial_intelligence_response_json=cached_home_embed_json(cache_key, _build_embed_payload),
             initial_intelligence_selected_date=selected_date if explicit_date else None,
             rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
+            rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
             initial_intelligence_today_iso=central_today_iso(),
         )
     payload = _intelligence_page_payload(selected_date, force_refresh=True)
@@ -3042,6 +3043,7 @@ def intelligence_home():
         initial_intelligence_response=_slim_embedded_board_payload(initial_response),
         initial_intelligence_selected_date=selected_date,
         rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
+        rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
         initial_intelligence_today_iso=selected_date,
     )
 
@@ -4025,6 +4027,14 @@ def _rail_edge_tiers_enabled() -> bool:
     """RAIL TIERS on the Games rail (intelligence.html `liveRailEdgeTier`; user 2026-12-04). ABSENT IS ON (display
     only); SYNDICATE_RAIL_EDGE_TIERS=0/false/no/off restores the single green model-vs-line outline."""
     raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_TIERS") or "").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
+
+
+def _rail_edge_reasons_enabled() -> bool:
+    """Green by graded group + a reason line on each coloured rail card (intelligence.html `liveRailCellGrade`; user
+    2026-12-04 "Do both labelled", which was the yes it was built default-off for). ABSENT IS ON, like the tier switch,
+    so loading it needs no fleet env restart; SYNDICATE_RAIL_EDGE_REASONS=0/false/no/off turns it off. Display only."""
+    raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_REASONS") or "").strip().lower()
     return raw not in {"0", "false", "no", "off"}
 
 

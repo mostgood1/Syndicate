@@ -2601,6 +2601,14 @@ table.board-blotter tbody tr:last-child td {
 .game-mini-card__live-edge--yellow { color: #f5c84c; }
 .game-mini-card__live-edge--red { color: #e5484d; }
 .game-mini-card__live-edge--none { color: var(--cards-text-dim); font-weight: 500; }
+.game-mini-card__live-reason { font-size: 10px; line-height: 1.3; color: var(--cards-text-dim); white-space: normal; max-width: 100%; }
+.game-mini-card__live-reason--green { color: #6bd88f; }
+.game-mini-card__live-reason--yellow { color: #f5c84c; }
+/* Price-edge green (money at the shown price, not the sim) is TEAL and dashed, so it never reads as the sim green. */
+.game-mini-card--tier-green-price { border-color: #2dd4bf; border-style: dashed; box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.45); }
+.game-mini-card__live-edge--green-price { color: #2dd4bf; }
+.game-mini-card__live-reason--green-price, .game-mini-card__live-reason--yellow-price { color: #2dd4bf; }
+.game-mini-card__edge-badge.game-mini-card__edge-badge--green-price { color: #2dd4bf; background: rgba(45, 212, 191, 0.18); }
 .game-mini-card__edge-badge.game-mini-card__edge-badge--green { color: #6bd88f; background: rgba(107, 216, 143, 0.18); }
 .game-mini-card__edge-badge.game-mini-card__edge-badge--yellow { color: #f5c84c; background: rgba(245, 200, 76, 0.18); }
 .game-mini-card__edge-badge.game-mini-card__edge-badge--red { color: #e5484d; background: rgba(229, 72, 77, 0.18); }
