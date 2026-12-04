@@ -1235,6 +1235,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-03: lane soccer-live-final-pass opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-03: lane soccer-pace-input-screen opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-03: lane soccer-half-pricing opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
+- CHILD 2026-12-04: lane soccer-live-side-anchor opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
@@ -1595,6 +1596,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: On the SERVED probability (live gameline ledger), some live cells beat the market per gap band even though the model scorecard (earliest sighting, fp+me) says the whole cell loses.
 - Falsification test: No live cell passes (CI upper < 0, LODO < 0, >=60 g, >=5 dates) in both 11-05..12-02 and 11-19..12-02 on the served number.
 - Verification: Green list with records in the findings file; executability check; nightly pass/fail feed the rail reads.
+- Blocked by: none
+
+### soccer-live-side-anchor — OPEN — opened 2026-12-04 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- Area: soccer
+- Goal: Anchor the soccer live lens's SIDE strength to the pregame market: the pregame build solves one symmetric attack shift per priced match (its kickoff-state home win = the de-vigged pregame h2h), the freeze carries it, and the live poller simulates the game-line projection from shifted ratings. Props and goal windows keep the unshifted paths. Behind SYNDICATE_SOCCER_LIVE_SIDE_ANCHOR (absent = off = byte-identical). Soccer is paper-only; betting change no
+- Files: syndicate/features/soccer/features/live_side_anchor.py (NEW), scripts/build_soccer_artifacts.py (the live side anchor attach after the match list only), scripts/poll_soccer_live_state.py (the game-line projection call only), tests/test_soccer_live_side_anchor.py (NEW)
+- Hypothesis: H-SIDE (findings_2026-12-04_soccer_props_vs_live_lines.md): the live lens inherits a side prior with no information beyond the market (pregame h2h w* 0.06, spreads -0.13), and that is why live h2h loses most (w* -0.24)
+- Falsification test: replay graded live h2h/spreads/totals 11-05..12-03 off vs on (prereg in the findings): the h2h Brier gap does not move toward 0 -> the loss is in-game information, next lever an in-game xG feed
+- Verification: 
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
