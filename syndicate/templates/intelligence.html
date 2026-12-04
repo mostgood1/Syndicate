@@ -3466,24 +3466,45 @@
     const range = ci.length === 2 && ci[0] !== null && ci[1] !== null ? ` [${liveRailPct(ci[0], 0)}, ${liveRailPct(ci[1], 0)}]` : "";
     return `${label}: ${roi === null ? "?" : liveRailPct(roi)} at the shown price${range}${games === null ? "" : `, ${games} games`}, ${span}${graded ? `, ${graded}` : ""} -- a price edge (best book vs fair), not the sim's lean`;
   }
-  // CERTIFIED SIM-EDGE RULES: a sub-group the scorecard's per-group verdict cannot see, certified by the accuracy
-  // thread (lane sim-accuracy-scorecard) on the served probability against the market's, 2026-12-04 00:08 CST.
-  // NCAAB live full-game totals (main line): |served P - fair| >= 10 points on a quote <= 120 s old, green on the
-  // game-and-side's FIRST sighting, and on later sightings only from the second half on. First sighting is the first
-  // board build this browser saw the line qualify (kept per day in localStorage), so a reload keeps it.
-  // Revoked by the nightly grade when the rolling 14-day interval's upper bound reaches 0: the scorecard feed may
-  // list a rule id in `revoked_rules`, and a revoked rule never fires.
-  const LIVE_RAIL_SIM_RULES = [{
-    id: "ncaab_live_full_totals_gap10",
-    sport: "ncaab", market: "totals", segment: "full", minGap: 10, maxQuoteAge: 120, laterFromPeriod: 2,
-    record: "Since 11-19: 487 games, Brier beats market by 0.029 [0.022, 0.036]; 28 days: 965 games, 0.016 [0.010, 0.021]. Fresher quotes are stronger (30 s or less on first sighting: -0.041; 30-120 s: -0.017)",
-  }];
+  // CERTIFIED SIM-EDGE RULES (GREEN LIST v1, accuracy thread lane sim-accuracy-scorecard, 2026-12-04 00:23 CST):
+  // sub-groups the scorecard's per-group verdict cannot see (it grades only the earliest sighting). Graded on the
+  // SERVED live probability against the market's no-vig fair (Brier), full game, game bootstrap + leave-one-date-out;
+  // PASS = CI upper < 0, every LODO < 0, >= 60 games and >= 5 dates in BOTH 11-05..12-02 and since 11-19.
+  // Every rule: main line only (no _alt), |served P - fair| >= 10 points, the quote's age at pricing <= maxQuoteAge.
+  //   sighting "first"  = the first board build this browser saw the game-and-side at >= 10 points (kept per day in
+  //                       localStorage, so a reload keeps it), and only if THAT sighting's quote was fresh enough;
+  //   sighting "repeat" = any later sighting, only from period `fromPeriod` on (2 = the second half / period);
+  //   sighting "any"    = every sighting.
+  // NBA stays uncoloured until its live fix passes (G3 NBA spreads passes; held for the user). Revoked by the nightly
+  // grade when the rolling 14-day CI upper bound reaches 0: the feed's `revoked_rules` lists the id.
+  const LIVE_RAIL_SIM_RULES = [
+    { id: "G1_ncaab_totals_first", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "first",
+      record: "NCAAB live totals, 10+ points, quote 30 s or less, first sighting: sim beats market since 11-19 on 281 games, Brier −0.041; 11-05..12-02 −0.033 [−0.042, −0.024], 406 games" },
+    { id: "G1_ncaab_totals_repeat", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
+      record: "NCAAB live totals, 10+ points, quote 30 s or less, second half: sim beats market since 11-19 on 404 games, Brier −0.030; 11-05..12-02 −0.029, 487 games" },
+    { id: "G2_ncaab_spreads_repeat", sport: "ncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
+      record: "NCAAB live spreads, 10+ points, quote 30 s or less, second half: sim beats market since 11-19 on 503 games, Brier −0.059; 11-05..12-02 −0.058 [−0.065, −0.051], 603 games" },
+    { id: "G4_wncaab_spreads_repeat", sport: "wncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
+      record: "WNCAAB live spreads, 10+ points, quote 30 s or less, from the second period: sim beats market since 11-19 on 114 games, Brier −0.049; 11-05..12-02 −0.053 [−0.069, −0.035], 139 games" },
+    { id: "G5_ncaaf_totals_any", sport: "ncaaf", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "any",
+      record: "NCAAF live totals, 10+ points, quote 30 s or less: sim beats market since 11-19 on 69 games, Brier −0.059; 11-05..12-02 −0.040 [−0.065, −0.014], 112 games" },
+  ];
+  // Yellow on probation (GREEN LIST v1): close to passing, not yet green.
+  const LIVE_RAIL_PROBATION_RULES = [
+    { id: "Y_ncaab_totals_q120", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 120,
+      record: "NCAAB live totals, 10+ points on a 31-120 s quote: weaker than the 30 s cell (first sighting −0.017 vs −0.041), not certified" },
+    { id: "Y_wncaab_totals", sport: "wncaab", market: "totals", minGap: 10, maxQuoteAge: 30,
+      record: "WNCAAB live totals, 10+ points, quote 30 s or less: beats the market since 11-19, even with it over 11-05..12-02 (probation)" },
+    { id: "Y_nhl_h2h", sport: "nhl", market: "h2h", minGap: 10, maxQuoteAge: 120,
+      record: "NHL live moneyline, 10+ points, quote 120 s or less: on probation, not certified" },
+  ];
   function liveRailChipPeriod(chip) {
     const ls = chip && chip.linescore && typeof chip.linescore === "object" ? chip.linescore : null;
     const n = Math.max(Array.isArray(ls && ls.away) ? ls.away.length : 0, Array.isArray(ls && ls.home) ? ls.home.length : 0);
     return n > 0 ? n : null;
   }
   const liveRailFirstSightings = new Map();
+  // The board build at which this browser FIRST saw the key (recorded now if never seen).
   function liveRailFirstSighting(key, build) {
     if (liveRailFirstSightings.has(key)) return liveRailFirstSightings.get(key);
     let stored = null;
@@ -3493,21 +3514,29 @@
     if (!stored) { try { if (typeof localStorage !== "undefined") localStorage.setItem(key, value); } catch (error) { /* private mode */ } }
     return value;
   }
-  // The rule this flagged line meets, or null.
+  function liveRailRuleMatches(rule, s, market, found) {
+    return rule.sport === s && rule.market === market && found.edge >= rule.minGap
+      && found.priced !== null && found.priced !== undefined && found.priced <= rule.maxQuoteAge;
+  }
+  // {rule, tier} this flagged FULL-GAME line meets (green rules first, then probation), or null.
   function liveRailSimRule(sport, row, segment, found, chip) {
-    if (!liveRailReasonsOn() || !found || !row) return null;
+    if (!liveRailReasonsOn() || !found || !row || segment !== "full") return null;
     const s = String(sport || "").trim().toLowerCase();
     const market = String(row.market || row.market_type || "").trim().toLowerCase();
+    if (s === "nba" || !(found.edge >= 10)) return null;
     const revoked = liveRailCells && Array.isArray(liveRailCells.revoked_rules) ? liveRailCells.revoked_rules : [];
+    const build = String(row.price_grid_generated_at || "");
+    const key = `syndicate:rail-sim-first:${build.slice(0, 10)}:${s}:${market}:${row.event_id || row.game_id || row.matchup || ""}:${String(row.side || "").toLowerCase()}`;
+    const first = build ? liveRailFirstSighting(key, build) === build : false;
+    const period = liveRailChipPeriod(chip);
     for (const rule of LIVE_RAIL_SIM_RULES) {
-      if (revoked.includes(rule.id) || rule.sport !== s || rule.market !== market || rule.segment !== segment) continue;
-      if (!(found.edge >= rule.minGap) || found.priced === null || found.priced > rule.maxQuoteAge) continue;
-      const period = liveRailChipPeriod(chip);
-      if (period !== null && period >= rule.laterFromPeriod) return rule;
-      const build = row.price_grid_generated_at || "";
-      const day = String(row.price_grid_generated_at || "").slice(0, 10);
-      const key = `syndicate:rail-sim-first:${rule.id}:${day}:${row.event_id || row.game_id || row.matchup || ""}:${String(row.side || "").toLowerCase()}`;
-      if (build && liveRailFirstSighting(key, build) === String(build)) return rule;
+      if (revoked.includes(rule.id) || !liveRailRuleMatches(rule, s, market, found)) continue;
+      if (rule.sighting === "any") return { rule, tier: "green" };
+      if (rule.sighting === "first" && first) return { rule, tier: "green" };
+      if (rule.sighting === "repeat" && !first && period !== null && period >= rule.fromPeriod) return { rule, tier: "green" };
+    }
+    for (const rule of LIVE_RAIL_PROBATION_RULES) {
+      if (!revoked.includes(rule.id) && liveRailRuleMatches(rule, s, market, found)) return { rule, tier: "yellow" };
     }
     return null;
   }
@@ -3900,10 +3929,11 @@
           let reason = null;
           let basis = null;
           const simRule = tier !== "none" && tier !== "legacy" ? liveRailSimRule(sport, r, segment, best, chip) : null;
-          if (simRule) {
-            tier = "green";
+          if (simRule && (simRule.tier === "green" || LIVE_RAIL_TIER_RANK[tier] < LIVE_RAIL_TIER_RANK.green)) {
+            // A certified sim rule outranks the group grade; a probation (yellow) rule only replaces a red.
+            tier = simRule.tier === "green" ? "green" : (tier === "red" ? "yellow" : tier);
             basis = "sim";
-            reason = `${String(sport || "").toUpperCase()} live full-game total, sim ${best.edge.toFixed(0)} points off a ${Math.round(best.priced)}s quote: ${simRule.record}`;
+            reason = `sim ${best.edge.toFixed(0)} points off a ${Math.round(best.priced)}s quote. ${simRule.rule.record}`;
           } else if (liveRailReasonsOn() && liveRailCells && (tier === "green" || tier === "yellow" || tier === "red")) {
             const cell = liveRailCellFor(String(sport || "").toLowerCase(), r, segment);
             const grade = liveRailCellGrade(cell);
