@@ -471,5 +471,38 @@ check('the first filter tab is "Model ≠ line"', /\{ value: "any", label: "Mode
 check('the filter is in the URL', /url\.searchParams\.set\("live_edge", state\.liveEdge\)/.test(html), true);
 check('the filter is NOT a board-row default (rail-only view)', /FILTER_DEFAULTS = \{[^}]*liveEdge/.test(html), false);
 
+// ---------------------------------------------------------------- CERTIFIED SIM-EDGE RULE (accuracy thread 2026-12-04): NCAAB live full totals
+const on = new Function('escapeHtml', 'trimClubAffixes', `
+  const RAIL_EDGE_REASONS_ON = true;
+  const LIVE_PRICE_STALE_AFTER_SECONDS = ${Number(staleSrc[1])};
+  ${formatAgeSrc[0]}
+  ${buildSrc[0]}
+  ${block[0]}
+  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge };
+`)(escapeHtml, trimClubAffixes);
+on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: { 'ncaab|totals|full': { sim: { verdict: 'parity', brier_diff: 0.006, games: 876 } } } });
+const simRow = (build, model, extra = {}) => ({ ...base, event_id: 'e1', market: 'totals', line: 149.0, side: 'under', odds: -110, live_model_probability: model,
+  book_age_seconds: 12, price_grid_generated_at: build, quote: { fair_probability: 0.5, books_quoting: 6, book_age_seconds: 12 }, ...extra });
+const h1 = { ...chip, linescore: { away: [30], home: [28] } };
+const h2 = { ...chip, linescore: { away: [30, 10], home: [28, 12] } };
+const s1 = on.liveRailSummary([simRow(BUILT, 0.62)], h1, response, NOW);
+check('sim rule: first sighting of a 12-point NCAAB full-total gap is SIM EDGE green', `${s1.tier}|${s1.basis}`, 'green|sim');
+check('sim rule: the card carries the certified record', /SIM EDGE: NCAAB live full-game total, sim 12 points off a 12s quote: Since 11-19: 487 games/.test(text(on.renderLiveRailLines(s1))), true);
+const later = '2026-11-10T23:44:50Z';
+const LATER_NOW = Date.parse('2026-11-10T23:45:10Z');
+const s2 = on.liveRailSummary([simRow(later, 0.62)], h1, response, LATER_NOW);
+check('sim rule: a later sighting in the first half falls back to the group grade (yellow)', s2.tier, 'yellow');
+const s3 = on.liveRailSummary([simRow(later, 0.62)], h2, response, LATER_NOW);
+check('sim rule: a later sighting in the second half is green', `${s3.tier}|${s3.basis}`, 'green|sim');
+const s4 = on.liveRailSummary([simRow(BUILT, 0.58, { event_id: 'e2' })], h1, response, NOW);
+check('sim rule: under 10 points it does not fire', s4.tier, 'yellow');
+const s5 = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'e3', market: 'totals_alt' })], h1, response, NOW);
+check('sim rule: an alt line does not fire', s5.tier === 'green', false);
+on.setLiveRailCells({ ok: true, revoked_rules: ['ncaab_live_full_totals_gap10'], cells: {} });
+const s6 = on.liveRailSummary([simRow(later, 0.62)], h2, response, LATER_NOW);
+check('sim rule: a revoked rule never fires', s6.tier === 'green', false);
+const s7 = on.liveRailSummary([simRow(later, 0.62, { sport: 'nba' })], { ...h2, sport: 'nba' }, response, LATER_NOW);
+check('sim rule: never on NBA', s7.tier, 'none');
+
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);
