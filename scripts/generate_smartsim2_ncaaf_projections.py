@@ -1392,6 +1392,40 @@ def _ncaaf_build_feature_payload(*, home_team: str, away_team: str, season: int)
         return {}
 
 
+NEUTRAL_SITE_SYMMETRIC_ENV = "SYNDICATE_NCAAF_NEUTRAL_SITE_SYMMETRIC"
+
+
+def neutral_site_symmetric_enabled() -> bool:
+    """OFF by default. `SYNDICATE_NCAAF_NEUTRAL_SITE_SYMMETRIC=on` turns it on (lane ncaaf-neutral-site-symmetric).
+
+    WHY. The engine is not symmetric in the home/away SLOT: with `possession_aware_priors` off (the shipped
+    NCAAF profile; turning it on owes the scenario re-fit) every drive's priors read the HOME team's offense
+    and the HOME team's own defense (`drive_priors.build_drive_priors`, the H4 defect). So the label decides
+    the game. Measured 2026-12-05 on the fleet, same ratings and profile, labels swapped: Indiana-UCLA total
+    53.2 vs 38.9, Georgia-Texas 56.0 vs 46.0. CFBD's home label at a NEUTRAL site is arbitrary (it flipped
+    for Indiana-UCLA between two fetches), so the projection for a title game or bowl was a coin toss.
+
+    WHAT. For `neutralSite` games only, every second seed runs with the labels swapped and its scores mapped
+    back, so the projection is the average of the two orientations and no longer depends on the label.
+    Campus games are untouched (their home slot is real; H4's bias there waits for the re-fit).
+    """
+    return str(os.environ.get(NEUTRAL_SITE_SYMMETRIC_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+class _SwappedOutput:
+    """A sim output with home and away exchanged, for the segment accumulator (which reads
+    `quarter_log`, `final_score`, `input_state` and `seed`)."""
+
+    def __init__(self, output: Any) -> None:
+        self.seed = getattr(output, "seed", None)
+        self.input_state = getattr(output, "input_state", None)
+        self.final_score = {"home": output.final_score["away"], "away": output.final_score["home"]}
+        self.quarter_log = tuple(
+            {**entry, "home_points": entry.get("away_points"), "away_points": entry.get("home_points")}
+            for entry in (getattr(output, "quarter_log", None) or ())
+        )
+
+
 def build_projection(
     *,
     season: int,
@@ -1405,6 +1439,7 @@ def build_projection(
     sp_index: dict[str, tuple[float, float]] | None = None,
     sp_means: tuple[float, float] = (0.0, 0.0),
     segment_accumulator: FootballSegmentAccumulator | None = None,
+    neutral_site: bool = False,
 ) -> SmartSimNcaafProjection:
     # SP+ FIRST, PPA AS FALLBACK. SP+ is points-per-game and backtests better on
     # margin (r 0.506 vs 0.372, residual SD 17.63 vs 18.97 over 740 games); PPA
@@ -1454,18 +1489,39 @@ def build_projection(
         else {}
     )
 
+    symmetric = bool(neutral_site) and neutral_site_symmetric_enabled()
+    _swapped_payload = (
+        _ncaaf_build_feature_payload(home_team=away_team, away_team=home_team, season=season)
+        if symmetric and _ncaaf_drive_priors_enabled()
+        else {}
+    )
     for seed in range(1, seeds + 1):
-        sim_input = SmartSim2SimulationInput(
-            feature_generation_payload=_ncaaf_feature_payload,
-            home_team=home_team,
-            away_team=away_team,
-            seed=seed,
-            home_offense_rating=home_off,
-            home_defense_rating=home_def,
-            away_offense_rating=away_off,
-            away_defense_rating=away_def,
-        )
+        swap = symmetric and seed % 2 == 0
+        if swap:
+            sim_input = SmartSim2SimulationInput(
+                feature_generation_payload=_swapped_payload,
+                home_team=away_team,
+                away_team=home_team,
+                seed=seed,
+                home_offense_rating=away_off,
+                home_defense_rating=away_def,
+                away_offense_rating=home_off,
+                away_defense_rating=home_def,
+            )
+        else:
+            sim_input = SmartSim2SimulationInput(
+                feature_generation_payload=_ncaaf_feature_payload,
+                home_team=home_team,
+                away_team=away_team,
+                seed=seed,
+                home_offense_rating=home_off,
+                home_defense_rating=home_def,
+                away_offense_rating=away_off,
+                away_defense_rating=away_def,
+            )
         output = simulate_game(sim_input, profile=NCAAF_CALIBRATION_PROFILE)
+        if swap:
+            output = _SwappedOutput(output)
         home_scores.append(output.final_score["home"])
         away_scores.append(output.final_score["away"])
         # STOP DISCARDING `quarter_log`. `#S1`. Identical seam to the NFL
@@ -1475,6 +1531,8 @@ def build_projection(
         if segment_accumulator is not None:
             segment_accumulator.add(output)
 
+    if symmetric:
+        rating_source += "+neutral_site_symmetric"
     margins = [h - a for h, a in zip(home_scores, away_scores)]
     totals = [h + a for h, a in zip(home_scores, away_scores)]
     home_win_rate = sum(1 for m in margins if m > 0) / seeds
@@ -1729,6 +1787,7 @@ def main() -> None:
             rating_source=rating_source,
             seeds=args.seeds,
             segment_accumulator=segment_accumulator,
+            neutral_site=bool(cfbd_game.get("neutralSite")),
         )
         projections.append(projection)
         if segment_accumulator is not None:
