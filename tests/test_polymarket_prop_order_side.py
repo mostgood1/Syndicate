@@ -158,3 +158,64 @@ def test_game_line_markets_never_take_the_prop_branch():
     assert runner._polymarket_gte_prop(SLUG, "strikeouts") == {
         "market": "strikeouts", "token": "micsor", "line": 4.5,
     }
+
+
+# ------------------------------------------------- NBA / NHL props on the order path  [2026-12-05]
+NBA_SLUG = "astatc-nba-sa-dal-2026-12-04-3pm-julcha-gte2"
+
+
+class _NbaReq(_PropReq):
+    """Tonight's refused position, verbatim from live-odds-worker 12-05 00:21:50Z."""
+    venue_ticker = NBA_SLUG
+    sport = "nba"
+    market = "player_threes"
+    player_name = "Julian Champagnie"
+    line = 1.5
+    home_team = "Dallas Mavericks"
+    away_team = "San Antonio Spurs"
+    position_key = "pk-champagnie-3pm"
+    selected_date = "2026-12-04"
+    commence_time = "2026-12-05T01:30:00Z"
+
+
+def test_an_nba_prop_resolves_on_a_role_without_the_join_env(monkeypatch, capsys):
+    """live-odds-worker carries no SYNDICATE_POLYMARKET_PROP_LEAGUES; the executor must still read the slug."""
+    monkeypatch.delenv("SYNDICATE_POLYMARKET_PROP_LEAGUES", raising=False)
+    resolved = _resolve(monkeypatch, request=_NbaReq(), slug=NBA_SLUG)
+    out = capsys.readouterr().out
+    assert "yes_no_total_states_no_direction" not in out, out
+    assert resolved is not None, out
+    assert resolved[0] == NBA_SLUG and resolved[4] == 0 and resolved[5] == (0, "gte_prop_yes_by_name")
+    assert _body_for(_NbaReq(), resolved)["outcomeSide"] == "OUTCOME_SIDE_YES"
+
+
+def test_an_nba_under_buys_no(monkeypatch):
+    class _Under(_NbaReq):
+        side = "under"
+    monkeypatch.delenv("SYNDICATE_POLYMARKET_PROP_LEAGUES", raising=False)
+    resolved = _resolve(monkeypatch, request=_Under(), slug=NBA_SLUG)
+    assert resolved is not None and resolved[4] == 1
+    assert _body_for(_Under(), resolved)["outcomeSide"] == "OUTCOME_SIDE_NO"
+
+
+def test_an_nhl_goals_prop_resolves(monkeypatch):
+    class _Nhl(_NbaReq):
+        venue_ticker = "astatc-nhl-sj-nyi-2026-12-04-goals-maccel-gte1"
+        sport = "nhl"
+        market = "player_goals"
+        player_name = "Macklin Celebrini"
+        line = 0.5
+    resolved = _resolve(monkeypatch, request=_Nhl(), slug=_Nhl.venue_ticker)
+    assert resolved is not None and resolved[4] == 0
+
+
+def test_an_nba_slug_for_another_rung_or_player_still_refuses(monkeypatch, capsys):
+    class _Rung(_NbaReq):
+        line = 2.5
+    assert _resolve(monkeypatch, request=_Rung(), slug=NBA_SLUG) is None
+    assert "prop_slug_line_disagrees" in capsys.readouterr().out
+
+    class _Other(_NbaReq):
+        player_name = "Devin Vassell"
+    assert _resolve(monkeypatch, request=_Other(), slug=NBA_SLUG) is None
+    assert "prop_slug_player_disagrees" in capsys.readouterr().out
