@@ -137,3 +137,18 @@ used. p(a) is exact at a = 0 and a = 0.35, linear in between (labelled approxima
 load (12-08). PRE-REGISTERED: run `--start 2026-12-09 --end 2026-12-22 --fit-end 2026-12-15` on/after 12-23; if the
 chosen a beats the served 0.35 held out with the CI of (chosen - market) below the served one's point, propose an
 anchor-weight change as a betting change for the next window (12-22 is too early: the earliest is the window after).
+
+## Saves props: a shots-against x save% baseline (2026-12-05, read-only; existing files only)
+
+Baseline lam = opponent's current-season shots-for per game (box scores, games before the slate, >= 5) x league save%
+(or the goalie's, shrunk to league with ~500 shots). Goalie = the one with 30+ minutes that night. 558 graded saves
+rows, 188 games (`saves_base.py` in the scratch folder named above). Brier model - market:
+
+| window | served sim | baseline (league sv%) | baseline (goalie sv%) | baseline - served, paired |
+|---|---|---|---|---|
+| all 11-05..12-03 | +0.0171 [+0.0046, +0.0294] | +0.0111 [+0.0019, +0.0209] | +0.0108 [+0.0012, +0.0208] | -0.0063 [-0.0141, +0.0018] |
+| held out 11-21.. (91 g) | +0.0101 | +0.0033 | +0.0031 | blend (w fit = 1.0) -0.0071 [-0.0184, +0.0054] |
+
+The baseline is better on the point estimate but the paired CIs include zero, and it still loses to the market.
+**Not built.** Re-test with more games (the saves sample grows ~6 games a slate); a saves fix needs a paired CI
+below zero first. Sim and baseline means correlate 0.84, so the sim is not broken, just noisier.
