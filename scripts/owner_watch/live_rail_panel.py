@@ -1,6 +1,6 @@
 """Live-rail owner's panel for Owner Watch (lane layer2-rail-monitor, area live-rail; Amyn 12-02 "add/optimize these
 ops dashboards to provide necessary information to each owner"). READ-ONLY: it reads the rail monitor's reading rows
-(C:\\tmp\\railmon\\dash\\rows_<D>.jsonl) and the edge-accuracy tracker's output already in this page's inputs\\.
+(C:\\SyndicateProd\\railmon\\dash\\rows_<D>.jsonl) and the edge-accuracy tracker's output already in this page's inputs\\.
 It prices, stakes and places nothing. Betting change: no.
 
 What the live-rail owner needs, and where each piece comes from:
@@ -37,7 +37,7 @@ FEEDS = [("WNCAAB live ledger", "wncaab_source/data/live_gameline_ledger/*.jsonl
          ("edge accuracy (graded flags)", "{out_dir}/inputs/live_edge_accuracy_latest.json", 48),
          ("per-cell gap k (research)", "{out_dir}/inputs/live_rail_cell_k_latest.json", None)]
 
-RAILMON_ROWS = r"C:\tmp\railmon\dash\rows_*.jsonl"
+RAILMON_ROWS = r"C:\SyndicateProd\railmon\dash\rows_*.jsonl"
 CELL_K_INPUT = r"{out_dir}\inputs\live_rail_cell_k_latest.json"
 GAP_BUCKETS = ("3-5pp", "5-8pp", "8-12pp", "12pp+")
 SPORT_LABEL = {"nba": "NBA", "wnba": "WNBA", "ncaab": "NCAAB", "wncaab": "WNCAAB", "nfl": "NFL", "ncaaf": "NCAAF",
@@ -88,7 +88,7 @@ def _tile(label: str, value: Any, cls: str = "", tip: str = "") -> str:
 def rail_now(ct_str) -> str:
     files = sorted(glob.glob(RAILMON_ROWS))
     if not files:
-        return "<h4>Rail now</h4><p class='mute'>No rail-monitor readings found (C:\\tmp\\railmon\\dash).</p>"
+        return "<h4>Rail now</h4><p class='mute'>No rail-monitor readings found (C:\\SyndicateProd\\railmon\\dash).</p>"
     rows = _read_rows(files[-1])
     if not rows:
         return "<h4>Rail now</h4><p class='mute'>Newest readings file is empty.</p>"

@@ -99,7 +99,7 @@ def tick(day, now_utc):
         log("no repo with the probe; skipped")
         return
     before = set(glob.glob(os.path.join(READINGS, "20*")))
-    rc, _, err, secs = run([PY, "scripts/layer2_rail_monitor_probe.py", "--no-page", "--log-minutes", "25"], 300,
+    rc, _, err, secs = run([PY, "scripts/layer2_rail_monitor_probe.py", "--no-page", "--log-minutes", "25", "--out-dir", READINGS], 300,
                            cwd=repo, stdout_path=probe_out)
     if rc != 0:
         log(f"probe rc={rc} {secs:.0f}s {err.strip()[:200]}")

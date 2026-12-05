@@ -33,7 +33,7 @@ PAGES = [
      "Decision engine. Rebuilt hourly at :15 (SyndicateEngineWatch)."),
     ("portfolio", "Portfolio Watch", Path(r"C:\tmp\pfmon\page\dashboard.html"),
      "Live book. Rebuilt every 30 min (SyndicatePortfolioWatch)."),
-    ("rail", "Rail Watch", Path(r"C:\tmp\railmon\railwatch\index.html"),
+    ("rail", "Rail Watch", Path(r"C:\SyndicateProd\railmon\railwatch\index.html"),
      "Layer 2 Games Rail. Rebuilt ~every 20 min, 10 AM-2 AM CT (SyndicateRailWatch)."),
     ("owners", "Owners", Path(r"C:\SyndicateProd\owner_watch\index.html"),
      "One panel per owner area (owners.md). Rebuilt with the hub every 5 min."),
