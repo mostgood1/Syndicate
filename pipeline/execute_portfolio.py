@@ -1840,6 +1840,7 @@ def _polymarket_gte_prop(slug: str, market: str) -> dict[str, Any] | None:
         return None
     try:
         from syndicate.features.shared.polymarket_board_join import (
+            _PROP_FAMILIES_BY_LEAGUE,
             _parse_player_prop,
             parse_slug,
         )
@@ -1850,7 +1851,14 @@ def _polymarket_gte_prop(slug: str, market: str) -> dict[str, Any] | None:
             flush=True,
         )
         return None
-    return _parse_player_prop(parse_slug(slug) or {})
+    # EVERY MEASURED LEAGUE, NOT THIS ROLE'S ENV  [2026-12-05, lane portfolio-monitor]. Which leagues' props
+    # are admitted is decided by the JOIN, on refresh-worker (`SYNDICATE_POLYMARKET_PROP_LEAGUES`); this
+    # decoder only reads what a slug the join already chose says. It used to read the env too, and the env
+    # lived on refresh-worker alone, so on live-odds-worker every NBA prop decoded to None, fell to the Yes/No
+    # total branch and refused `yes_no_total_states_no_direction` -- measured 12-05 00:04-00:21Z, 8 of 8
+    # passes, `astatc-nba-sa-dal-2026-12-04-3pm-julcha-gte2` (Julian Champagnie threes over 1.5). Absent the
+    # join's admission no NBA/NHL slug reaches here, so the gate is unchanged.
+    return _parse_player_prop(parse_slug(slug) or {}, frozenset(_PROP_FAMILIES_BY_LEAGUE))
 
 
 def _polymarket_gt_total(slug: str) -> float | None:
