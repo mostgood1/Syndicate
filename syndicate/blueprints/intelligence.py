@@ -1729,6 +1729,12 @@ def _null_nonfinite_row_lines(payload: dict[str, object]) -> None:
         by_sport = payload.get("by_sport")
         if isinstance(by_sport, dict):
             lists.extend(by_sport.values())
+        # 2026-12-05 16:2xZ, after the rows were nulled: the walk still ran, on
+        # `_response_row_refs.board_contract.cards.patch[].line` (22). The contract's cards are separate copies, so
+        # the NaN survived there and, NaN != NaN, surfaced as a patch against each nulled row.
+        contract = payload.get("board_contract")
+        if isinstance(contract, dict):
+            lists.append(contract.get("cards"))
         for rows in lists:
             if not isinstance(rows, list):
                 continue

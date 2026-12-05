@@ -123,6 +123,9 @@ def test_a_nan_line_no_longer_forces_the_walk(monkeypatch):
     def with_nan_line():
         board = recorded()
         board["ranked_all"][0]["line"] = float("nan")
+        cards = (board.get("board_contract") or {}).get("cards") or []
+        assert cards, "the fixture must carry board_contract cards for this test to mean anything"
+        cards[0]["line"] = float("nan")
         return board
 
     monkeypatch.setattr(so, "_recorded_board", with_nan_line)
@@ -130,6 +133,8 @@ def test_a_nan_line_no_longer_forces_the_walk(monkeypatch):
     assert stages[-1]["nan_walk"] is False
     assert b"NaN" not in body
 
-    payload = {"ranked_all": [{"line": float("inf")}, {"line": 1.5}], "by_sport": {"nba": [{"line": float("nan")}]}}
+    payload = {"ranked_all": [{"line": float("inf")}, {"line": 1.5}], "by_sport": {"nba": [{"line": float("nan")}]},
+               "board_contract": {"cards": [{"line": float("nan")}]}}
     intel._null_nonfinite_row_lines(payload)
-    assert payload == {"ranked_all": [{"line": None}, {"line": 1.5}], "by_sport": {"nba": [{"line": None}]}}
+    assert payload == {"ranked_all": [{"line": None}, {"line": 1.5}], "by_sport": {"nba": [{"line": None}]},
+                       "board_contract": {"cards": [{"line": None}]}}
