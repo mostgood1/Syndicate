@@ -65913,3 +65913,11 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - loaded by: the fleet ff to d61b48a84 (another lane's deploy; a5dfbb20d is its ancestor). No deploy by this lane.
 - betting change: no (report cells feed the rail colour and the prop track-record text; overlay buckets untouched)
 - verify: MET. model_scorecard_latest.json 2026-12-05T11:30:01Z: 294 of 294 28d cells carry model_coverage; ncaaf|h2h|full|pregame games 40 of graded_games 261, model_coverage 0.1533, coverage_limited true, verdict parity (CI [-0.0405, +0.0009]). 143 of 294 cells are coverage_limited (model-graded < 50% of graded games); 0 held from a skill or profit verdict today.
+
+## 2026-12-05 16:15Z + 16:20Z — web: board poll skips the NaN walk (25b3b77e9, then 97b35f309) — lane surface-consistency-oversight
+- loaded: ff d61b48a84 -> 25b3b77e9 + reload-web 16:15:19Z; ff -> 97b35f309 + reload-web 16:20:25Z (rc done, failures 0). Ride-along: 023386bc9 (lanes ledger only).
+- betting change: no (served bytes unchanged: a non-finite row/card `line` was already written as null by the walk; now nulled at hydrate)
+- why: `BOARD_NONFINITE_PATHS` named the only non-finite floats on the board: `ranked_all[].line` (22 rows, 18 NBA + 4 NHL). After 25b3b77e9 the walk still ran on `_response_row_refs.board_contract.cards.patch[].line` (22): the contract cards are separate copies and NaN != NaN made a patch per row. 97b35f309 nulls the card line too.
+- expect/baseline: query_nan_walk true -> false (preflight CLEAR 16:20Z).
+- verify: MET. QUERY_STAGE_MS 16:20:36Z, 16:20:43Z, 16:20:48Z: nan_walk false on 3 of 3 (was true on 12 of 12, and 1 of 1 after 25b3b77e9); no new BOARD_NONFINITE_PATHS line. version_and_debug 944 / 769 / 796 ms (was p50 1,005 ms on 12). Cold workers; the >=50-request p50 read is owed.
+- off switch: revert 97b35f309 and 25b3b77e9 + ff + reload-web.
