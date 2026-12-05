@@ -222,14 +222,16 @@ _PROP_FAMILIES_BY_LEAGUE: dict[str, dict[str, str]] = {
     },
 }
 PROP_LEAGUES_ENV = "SYNDICATE_POLYMARKET_PROP_LEAGUES"
-# Resolver lookups key a player prop by its CANONICAL market (`_resolver_key`). Default off; a betting change.
+# Resolver lookups key a player prop by its CANONICAL market (`_resolver_key`). DEFAULT ON since the user's
+# 2026-12-05 20:25:08Z "Load NHL poly tonight" (loaded by worker restarts, no env change, to spare a full
+# down/up on a host under memory pressure). `0`/`off`/`false`/`no` restores the raw-market key.
 CANONICAL_PROP_KEY_ENV = "SYNDICATE_POLYMARKET_CANONICAL_PROP_KEY"
 
 
 def _canonical_prop_key_on() -> bool:
     import os as _os
 
-    return str(_os.environ.get(CANONICAL_PROP_KEY_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+    return str(_os.environ.get(CANONICAL_PROP_KEY_ENV) or "").strip().lower() not in {"0", "false", "no", "off"}
 
 
 def admitted_prop_leagues() -> frozenset[str]:

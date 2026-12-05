@@ -22,11 +22,16 @@ ROW = {"event_id": "ev-was-cgy", "market": "ASSISTS", "sport": "nhl", "player_na
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
-    monkeypatch.delenv(j.CANONICAL_PROP_KEY_ENV, raising=False)
+    monkeypatch.setenv(j.CANONICAL_PROP_KEY_ENV, "0")
 
 
 def test_off_label_row_misses_today():
     assert j.polymarket_price_resolver([MATCH])(ROW) is None
+
+
+def test_absent_is_on(monkeypatch):
+    monkeypatch.delenv(j.CANONICAL_PROP_KEY_ENV, raising=False)
+    assert j.polymarket_price_resolver([MATCH])(ROW) == 125.0
 
 
 def test_on_label_row_finds_canonical_match(monkeypatch):
@@ -59,6 +64,7 @@ def test_on_never_crosses_games_lines_or_markets(monkeypatch):
 
 def test_on_game_line_key_unchanged(monkeypatch):
     line = {"event_id": "ev", "market": "h2h", "sport": "nhl", "side": "home"}
+    monkeypatch.setenv(j.CANONICAL_PROP_KEY_ENV, "0")
     before = j._resolver_key(line)
     monkeypatch.setenv(j.CANONICAL_PROP_KEY_ENV, "1")
     assert j._resolver_key(line) == before
