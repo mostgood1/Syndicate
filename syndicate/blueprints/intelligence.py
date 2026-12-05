@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import hashlib
+import math
 import json
 import os
 import threading
@@ -1710,7 +1711,34 @@ def _hydrate_board_response_payload(response_payload: dict[str, object] | None) 
                 stamp_row_logos(rows)
     except Exception as exc:  # noqa: BLE001 -- a logo must never break the board
         print(f"[team_logos] STAMP_FAILED {type(exc).__name__}: {exc}", flush=True)
+    _null_nonfinite_row_lines(current)
     return current
+
+
+def _null_nonfinite_row_lines(payload: dict[str, object]) -> None:
+    """A row's `line` that is NaN / Infinity becomes None, in place, before the response is dumped.
+
+    Measured 2026-12-05 (`BOARD_NONFINITE_PATHS`, fleet web.log 16:03Z and 16:07Z): the ONLY non-finite floats on the
+    served board were `line` on 22 `ranked_all` rows (18 NBA, 4 NHL), and their copies in `by_sport`. Each one made
+    `dumps_json_safe` fall back to walking and copying the whole ~30-60 MB tree on every poll (`nan_walk` true on 12
+    of 12). The walk wrote `null` for them anyway, so the served bytes are the same; only the walk goes. Idempotent
+    on a cached row, like the logo stamp above. Never raises. The writer of the NaN is the board build's (lead).
+    """
+    try:
+        lists = [payload.get(key) for key in ("ranked_all", "top_opportunities", "recommendations")]
+        by_sport = payload.get("by_sport")
+        if isinstance(by_sport, dict):
+            lists.extend(by_sport.values())
+        for rows in lists:
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if isinstance(row, dict):
+                    line = row.get("line")
+                    if isinstance(line, float) and not math.isfinite(line):
+                        row["line"] = None
+    except Exception:  # noqa: BLE001
+        return
 
 
 # Only the two columns that go stale by the minute. Everything else on a

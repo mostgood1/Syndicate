@@ -107,3 +107,29 @@ def test_the_route_logs_the_paths_once(monkeypatch):
     so._post(app, so.PAGE_BODY)
     assert lines == [1]
     assert intel._nonfinite_logged_at > 0
+
+
+def test_a_nan_line_no_longer_forces_the_walk(monkeypatch):
+    """2026-12-05: the only non-finite floats on the served board were row `line`s. Nulled at hydrate, the
+    poll takes the fast path, and the bytes are what the walk produced."""
+    import syndicate.blueprints.intelligence as intel
+    from syndicate.app import create_app
+    import tests.test_intelligence_query_serialize_once as so
+
+    app = create_app()
+    app.testing = True
+    recorded = so._recorded_board
+
+    def with_nan_line():
+        board = recorded()
+        board["ranked_all"][0]["line"] = float("nan")
+        return board
+
+    monkeypatch.setattr(so, "_recorded_board", with_nan_line)
+    body, stages = so._post(app, so.PAGE_BODY)
+    assert stages[-1]["nan_walk"] is False
+    assert b"NaN" not in body
+
+    payload = {"ranked_all": [{"line": float("inf")}, {"line": 1.5}], "by_sport": {"nba": [{"line": float("nan")}]}}
+    intel._null_nonfinite_row_lines(payload)
+    assert payload == {"ranked_all": [{"line": None}, {"line": 1.5}], "by_sport": {"nba": [{"line": None}]}}
