@@ -1247,6 +1247,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-03: lane soccer-pace-input-screen opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-03: lane soccer-half-pricing opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-04: lane soccer-live-side-anchor opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
+- CHILD 2026-12-05: lane soccer-live-scorer-race opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
@@ -1635,6 +1636,16 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: 
 - Blocked by: none
+
+### soccer-live-scorer-race — OPEN — opened 2026-12-05 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- Area: soccer
+- Goal: Price LIVE first and last goal scorer from the live lens (Poisson race on each player's remaining goals), default-off behind SYNDICATE_SOCCER_LIVE_SCORER_RACE. The optimizer has 6,118 live first-scorer and 5,727 live last-scorer priced bets (242/215 games) with no model view, while the pregame race beats the market (w* 0.75/0.73).
+- Files: syndicate/features/soccer/features/live_scorer_race.py (NEW), tests/test_soccer_live_scorer_race.py (NEW), scripts/poll_soccer_live_state.py (the _attach_live_scorer_race helper + its one switch-gated call after the game dict in poll_league only), syndicate/features/shared/soccer_live_gameline_source.py (SOCCER_LIVE_SCORER_RACE_MARKETS + the scorer block in soccer_live_prop_index only), syndicate/features/shared/live_projection_join.py (_SCORER_RACE_LINE_KEYS + _scorer_race_on + the gated fallback in _lookup_key_parts only); disjoint from live-player-exit-gate's exit call / notPricedReason skips
+- Hypothesis: H-RACE: the sim's player SHARE edge (pregame first/last w* 0.75/0.73, live anytime positive) carries into live first/last scorer when the race runs on the live remainder: first only at 0-0, last = race + banked term for the last qualifying scorer.
+- Falsification test: After load, the forward live first/last scorer cells read w* CI including 0 or a positive Brier gap over >=60 games.
+- Verification: Off: no new key on any prop or game, index and join unchanged (tests). On: fields present, index rows under player_first_goal_scorer/player_last_goal_scorer at 0.5, join hits them. After load: population rows for live first/last scorer carry mp.
+- Blocked by: none
+- STATUS 2026-12-05: built default-off. Producer adds first_scorer_probability / last_scorer_probability on each published live prop row plus a game `scorer_race` audit; the index keys them under player_first_goal_scorer / player_last_goal_scorer at 0.5; the join reads those keys only with the switch on (off, the rows stay miss_no_line). FIRST only before any qualifying goal; LAST banks exp(-Lambda) on the last qualifying scorer, refused (None) when commentary goal shots do not match the key-event goals. Lambda = remaining goal mean of the props' own paths. Paper-only (soccer), betting change no. Load needs `SYNDICATE_SOCCER_LIVE_SCORER_RACE=on` (GLOBAL, all roles: the producer and the join run in different roles) at a drained restart, with Amyn's OK.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 

@@ -52,6 +52,7 @@ from syndicate.features.soccer.features.live_corners import pregame_corners_from
 from syndicate.features.soccer.features.live_side_anchor import apply_side_shift
 from syndicate.features.soccer.features.live_side_anchor import enabled as side_anchor_enabled
 from syndicate.features.soccer.features.live_side_anchor import frozen_side_shift
+from syndicate.features.soccer.features import live_scorer_race
 from syndicate.features.soccer.features.team_names import match_team_name
 from syndicate.features.soccer.ingestion.espn_lineups import LEAGUE_ESPN_SLUGS
 from syndicate.features.soccer.ingestion.espn_lineups import fetch_events
@@ -100,6 +101,29 @@ def _published_live_props(live_props) -> list[dict[str, Any]]:
     squad = [r for r in ordered if getattr(r, "lineup_basis", "squad") != "on_pitch"]
     keep = {id(r) for r in lineup + squad[:_SQUAD_FALLBACK_PROP_ROWS]}
     return [row.to_dict() for row in ordered if id(row) in keep]
+
+
+def _attach_live_scorer_race(game: dict[str, Any], summary: Any, event_id: str, live_state: dict[str, Any],
+                             paths: Any, projection: Any) -> None:
+    """First/last scorer on the published prop rows (`live_scorer_race`). Never fatal to the tick: a failure
+    publishes no scorer prices and says why on the game."""
+    from syndicate.features.soccer.features.lineups import _norm_player_name
+    from syndicate.features.soccer.ingestion.espn_match_events import counts_toward_score
+    from syndicate.features.soccer.ingestion.espn_match_events import extract_key_events
+    from syndicate.features.soccer.ingestion.espn_shot_events import extract_shot_events
+
+    try:
+        summary = summary if isinstance(summary, dict) else {}
+        goals = live_scorer_race.goal_state(extract_key_events(summary),
+                                            extract_shot_events(summary, event_id=str(event_id)),
+                                            counts_toward_score=counts_toward_score)
+        game[live_scorer_race.GAME_FIELD] = live_scorer_race.attach_scorer_race(
+            game["live_player_props"], live_state=live_state,
+            lambda_remaining=live_scorer_race.remaining_goal_mean(paths, live_state, projection),
+            goals=goals, norm_name=_norm_player_name)
+    except Exception as exc:  # pricing a side market must never cost the match's live lens
+        print(f"[poll_soccer_live_state] SCORER_RACE_FAILED event_id={event_id} {type(exc).__name__}: {exc}", flush=True)
+        game[live_scorer_race.GAME_FIELD] = {"method": live_scorer_race.METHOD, "error": type(exc).__name__}
 
 
 def _rating_for(ratings: dict[str, dict[str, float]], team_name: str) -> dict[str, float]:
@@ -529,6 +553,10 @@ def poll_league(league: str, iso_date: str, *, source_root: Path, out_root: Path
                 ),
                 "live_player_props": _published_live_props(live_props),
             }
+            # Lane soccer-live-scorer-race (absent switch = nothing here runs and no key is added). On, every
+            # published prop row gains first/last scorer from the race on its remaining goals, and the game an audit.
+            if live_scorer_race.enabled():
+                _attach_live_scorer_race(games[event_id], summary, event_id, live_state, paths, projection)
 
     # A KEY PLAYER GONE (lane live-player-exit-gate): `playersOut` on each in-play match, read off the
     # summary already fetched above; a keeper change refuses the match, a modelled red card does not.
