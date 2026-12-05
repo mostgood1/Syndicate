@@ -1460,19 +1460,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: unit tests: stop refused with a live job pid, allowed with --kill-jobs-ok, allowed when no job runs; run_due_jobs reruns a killed row the same day and does not rerun a finished one. Fleet: loads at the next ff (the stop command reads the checkout); first real reading is the 12-08 window stop/start's job state.
 - Blocked by: none
 
-### soccer-ledger-match-state — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
-- CLOSED 2026-12-05 (soccer owner): MERGED into `soccer-12-06-loads`, which carries these Files claims and this lane's owed after-load verification unchanged. Built and on main; not verified in production yet.
-- Area: soccer
-- Goal: Soccer live ledger rows carry the match state the re-sim started from (score, half, clock remaining, progress fraction / minute) instead of None, so soccer is gradable by phase from its own ledger (owed in soccer-owner FINALS + PHASE 2026-12-02); record only, nothing reads it on the soccer path; tests off-path reachability on values; land on main, rides the next live-odds-worker / refresh-worker load; betting change no (paper sport, record only)
-- Files: syndicate/features/soccer/ledger_match_state.py (NEW), tests/test_soccer_ledger_match_state.py (NEW), syndicate/features/shared/soccer_live_gameline_source.py (the index builder's match-state keys in soccer_live_gameline_index only)
-- Hypothesis: n/a (build)
-- Falsification test: After the load, a soccer ledger row for an in-play match still has state_period None or progress_fraction None.
-- Verification: Tests on values through soccer_live_gameline_index into live_gameline_ledger.build_records; after the load, the soccer ledger's in-play rows read non-null state_period and progress_fraction, and progress_fraction agrees with SoccerFinals.progress within a few minutes.
-- Blocked by: none
-- STATUS 2026-12-03 ~12:30 PM CST: BUILT, ON MAIN `5acfa32d3`, NOT LOADED. `soccer_live_gameline_index` now carries state_home_score / state_away_score / state_period / state_clock_seconds (remaining in the half) and progress {fraction of 90 min, half, minute} from the poller's match dict (`syndicate/features/soccer/ledger_match_state.py`). No switch: record only, no soccer-path reader (endgame gates NBA/NCAAF/NHL/college; orientation college only); `live_edge_accuracy.progress_and_phase` will read the ledger's progress_fraction for soccer ahead of the finals' key-event clock (same 90-minute definition). Tests: 10 new (values at the ledger through index + join, before-case None) and 103 neighbouring soccer / live-edge tests pass. LOAD: the ledger is written by the book-grid tick (`book_grid_artifact.record_live_gamelines`, refresh-worker), so it loads at refresh-worker's next restart after an ff past `5acfa32d3`; a ride-along, asked of fleet-ops via the coordinator. Verification owed after the load: in-play soccer ledger rows read non-null state_period and progress_fraction. Betting change no.
-- STATUS 2026-12-03 ~12:05 PM CST: NOW DEFAULT-OFF, `cd2d86690` (fleet-ops via the coordinator: default-on runtime code would make the 12-08 batch cut its ff target to 5acfa32d3's parent). Switch `SYNDICATE_SOCCER_LEDGER_MATCH_STATE` (absent = off = the soccer index carries none of the new keys, byte-identical to before 5acfa32d3; `on` records them). Any ff past `cd2d86690` carries 5acfa32d3 inert. LOAD (separate, later): `REFRESH_WORKER__SYNDICATE_SOCCER_LEDGER_MATCH_STATE=on` at a drained down/up, not a betting change; to be asked of the user with its own yes. The STATUS line above ("rides refresh-worker's next restart") is superseded.
-- STATUS 2026-12-03 ~12:35 PM CST: `a7cc8e577` adds `pregame_home_win_prob` (from the pre-kickoff freeze, ESPN event id, frozen entries only) under the SAME switch; still default-off, no env loaded. One env key turns on all of it: `REFRESH_WORKER__SYNDICATE_SOCCER_LEDGER_MATCH_STATE=on` at a drained down/up, not a betting change; user yes owed. Tests 17 in the file, 111 with neighbours.
-
 ### nhl-puckline-shadow-grade — OPEN — opened 2026-12-03 — session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b
 - Area: nhl
 - Goal: Shadow-grade the NHL live puck-line number (display-only today, #773): a read-only script that applies the pricer's own 2-sigma bar to every live puck-line row in the fleet ledger, lists the would-be bets, and grades them against ESPN finals and the market. Logs only, places nothing, no fleet change. Coordinator relay 2026-12-03 ('build the default-off puck-line shadow logger yourself (logs only, no bets)').
@@ -1482,19 +1469,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: pytest tests/test_nhl_puckline_shadow_grade.py passes; a run on the fleet ledgers 11-17..12-02 prints would-be bets with a game-bootstrap CI, recorded in the findings file.
 - Blocked by: none
 - STATUS 2026-12-03 ~12:00 PM CST: BUILT and RUN, read-only. 11-17..12-02 (development): first bet per line +6.6 pp [+2.1, +11.3], 321 lines / 110 games; per game +4.1 [-4.4, +12.6]; over-confident (model 0.704 vs hit 0.623). Hypothesis held per game, falsified per line. PRE-REGISTERED forward grade: slates 12-03..12-16, graded on/after 12-17, unit first_bet_per_line, PASS = CI lower bound > 0 on >= 40 games (findings_2026-12-03_nhl_live_edge_first_grade.md Part 4). Stays OPEN for that grade. Betting change no.
-
-### soccersim-fast-serialize — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
-- CLOSED 2026-12-05 (soccer owner): MERGED into `soccer-12-06-loads`, which carries these Files claims and this lane's owed after-load verification unchanged. Built and on main; not verified in production yet.
-- Area: soccer
-- Goal: Cut the soccer sim's serialization cost (re-measured 2026-12-03: contracts._serialize is 17.1 s of 27.0 s profiled over 40 matches, 166 ms/match) with byte-identical output, behind SYNDICATE_SOCCERSIM_FAST_SERIALIZE (absent = off = today's code path); on main default-off; the load is a separate user yes; betting change no (identical numbers)
-- Files: syndicate/features/soccer/sim_engine/soccersim/contracts.py (the _serialize dispatcher + a new _serialize_fast + a new replace dispatcher + their switch only), syndicate/features/soccer/sim_engine/soccersim/event_state.py (its replace import only), syndicate/features/soccer/sim_engine/soccersim/possession_state.py (its replace import only), syndicate/features/soccer/sim_engine/soccersim/event_simulator.py (its replace import only), syndicate/features/soccer/sim_engine/soccersim/possession_simulator.py (its replace import only), syndicate/features/soccer/sim_engine/soccersim/possession_priors.py (a per-match priors cache in build_possession_priors only), syndicate/features/soccer/sim_engine/soccersim/match_simulator.py (opening/closing that cache in simulate_match only), tests/test_soccersim_fast_serialize.py (NEW)
-- Hypothesis: Most of _serialize's cost is isinstance(value, Mapping) going through typing/abc __instancecheck__ and is_dataclass on every primitive leaf; an exact-type dispatch (primitives, dict, list, tuple, cached dataclass types first, original logic as fallback) returns identical output at well under half the cost.
-- Falsification test: simulate_match(...).to_dict() differs between off and on for any seed tried, or per-match time on falls by less than 25%.
-- Verification: Tests: to_dict identical off vs on across seeds and a resumed live state; nested-shape cases identical; reachability (on calls _serialize_fast). Local timing off vs on on 40 matches.
-- Blocked by: none
-- STATUS 2026-12-03 ~1:20 PM CST: BUILT, ON MAIN `aeb77fc05`, default-off, NOT LOADED. HYPOTHESIS HELD: profiled _serialize 17.1 s -> 4.4 s (40 matches); output identical in every test (4 seeds, nested shapes, str Enum, dict subclass, int keys). FALSIFICATION NOT TRIGGERED on CPU time: 174.5 -> 116.9 ms per match median (-33%), 8 of 8 interleaved pairs lower (15-42%), local at low priority. Wall-clock reads were too noisy on the shared host to use (one run +7%, pairs -23..+44%). LOAD (user yes owed): `SYNDICATE_SOCCERSIM_FAST_SERIALIZE=on` for live-odds-worker (the live poller's sims) and refresh-worker (pregame builds) at a drained down/up; not a betting change (identical numbers). After-load reading: soccer lens tick durations and the role's CPU on a soccer slate, before vs after.
-- STATUS 2026-12-03 ~1:45 PM CST: `d3ee9ada1` adds a fast dataclass `replace` (copy __dict__, plain frozen classes only, decided per type) and RENAMES the switch to `SYNDICATE_SOCCERSIM_FAST` (covers both; nothing was loaded under the old name, so the STATUS line above should read the new name). Both on: 161.5 -> 89.8 ms CPU per simulated match median (-44%), 8 of 8 interleaved pairs 39-51% lower; output identical in every test. LOAD (user yes owed): `SYNDICATE_SOCCERSIM_FAST=on` for live-odds-worker and refresh-worker at a drained down/up; not a betting change.
-- STATUS 2026-12-03 ~1:25 PM CST: `025c0b71b` adds a per-match possession-priors cache (same switch `SYNDICATE_SOCCERSIM_FAST`; output identical in every test). All three cuts on: -63% CPU per simulated match median, 8 of 8 interleaved pairs 55-66% lower (tests and timing at low priority after the coordinator's host-memory all-clear, 19:16Z). The off baseline itself read 87 ms this run vs 161-175 ms earlier on the same code path (host contention), so only the paired ratio is evidence. LOAD unchanged: `SYNDICATE_SOCCERSIM_FAST=on` for live-odds-worker and refresh-worker at a drained down/up, user yes owed; not a betting change.
 
 ### intelligence-owner — OPEN — opened 2026-12-03 — session 08a63e35-288b-45aa-ac31-ed0d337ab55f
 - Area: intelligence
@@ -1517,16 +1491,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: after a load, the next match in play at midnight Central reads final in its date's live_state file within one tick of ESPN posting it, and `FINAL_PASS league=` lines appear in the live-odds-worker log only on such days
 - Blocked by: none
 - STATUS 2026-12-03: built `0a39f0991` default-off (19 tests incl. the real poll_league with ESPN stubbed). Oct 1..Dec 3 on the fleet: exactly ONE box stuck in play (mls 11-28, 401933721), so the cost is one scoreboard read per tick on such a day and file reads otherwise. Load = `SYNDICATE_SOCCER_LIVE_FINAL_PASS=on` on live-odds-worker (owner of the live lens loop), drained down/up; betting change no. Not covered: the keyvalue `finals` list stays today-only, so a paper soccer order on such a match still waits for settlement by another path.
-
-### soccer-pace-input-screen — CLOSED — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
-- Area: soccer
-- Goal: Screen whether a per-team tempo input (the sim's unfed pace_seconds_per_event, constant 12.0 today) carries over-2.5 information the model's goal ratings lack, before any engine change. Offline, football-data history on the fleet; no runtime code; betting change no
-- Files: .syndicate/findings_2026-12-03_soccer_pace_screen.md (NEW)
-- Hypothesis: H-PACE: a team tempo proxy (rolling prior-match mean of shots+corners+fouls, for and against, same season, min 5 prior) adds over-2.5 log-loss skill beyond a goals-only rolling baseline, held out on season 2025 after fitting on 2023+2024
-- Falsification test: FALSIFIED if the held-out log-loss gain of baseline+tempo over baseline has a 95% match-bootstrap CI that includes 0 or favours the baseline; reported alongside the same test against the market's over-2.5 price (does the market already price it)
-- Verification: 
-- Blocked by: none
-- STATUS 2026-12-03: H-PACE FALSIFIED. Held out on 2025 (n 2,783), goals baseline + tempo minus baseline is +0.00006 [-0.00105, +0.00117] log loss; with shots in the baseline it is -0.00001 [-0.00006, +0.00004]; tempo has 0 weight beside the market. The pace input stays unfed, and the gate alarm stays. Findings `.syndicate/findings_2026-12-03_soccer_pace_screen.md`. GOAL: MET (screen answered)
 
 ### ncaaf-q4-leader-grind — OPEN — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
 - Area: football
@@ -1556,17 +1520,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - PASS 9 2026-12-04 ~9:40 PM CST (light, host ~0.7 GB free; Owners 9:38, Portfolio 9:34, Rail 9:23): NOTHING REAL AND UNOWNED. Matchup check on the live rail (/api/board/live-rail, 336 rows, 7 games): 7 of 7 match ESPN with the right home and away; NDSU @ New Mexico still on the rail. The full board check (pass 8, through 12-08) was skipped to spare memory. Money path 8/8, 0 anomalies, live 1.83 s (0.22 s at 6:34 PM), orders today 4. NHL panel display: 'Pregame NHL line pricing 20 of 28 no model' counts live and final games' alt lines (BUF @ VAN, CHI @ STL), not a pregame gap. #850: 6 aborts, no crash. Same 3 owned watchdog alerts.
 - PASS 10 2026-12-05 ~9:40 AM CST, post-grading (Owners 9:33, Engine 9:15, Portfolio 9:34; Rail last written 1:43 AM, its daytime cadence). Matchup check, board games dated 12-05..12-09: 251 checked against ESPN, 0 with no schedule match (13 matcher-spelling misses, each confirmed by hand). Villanova @ Saint Joseph's home/away swap (pass 8) STILL UNOWNED: 10 rows, ESPN has Villanova home, tip-off 00:30Z 12-06; re-reported to the coordinator. ci-suite cleared, 2 watchdog alerts left (both owned). Money path 8/8, 0 anomalies. Reconcile 12-04 has no open props.
 - PASS 11 2026-12-05 ~12:40 PM CST (light, host 1.1 GB free; Owners 12:33, Portfolio 12:34, Rail 12:23). The Rail Watch source moved to C:\SyndicateProd\railmon\railwatch, which is the hub's path, so it was NOT stale; my pass 10 'stale' note read the old C:\tmp copy. Matchup check on the live rail: 30 of 30 games match ESPN, 0 flips. The Villanova swap is the odds-feed label only, the sim is oriented right, and a CBB default-off fix is queued for 12-22 (per coordinator), so it is not re-flagged. #850 guard: 33 MEMORY_GUARD_ABORT since 11Z (13Z 10, 14Z 9) vs 6 on 12-04; 5+ heavy_build_refused recycles; board gap 797 s. Reported to the coordinator for board-memory-owner, with no 12-05 line in its block yet. Money path 8/8, 0 anomalies. 2 owned watchdog alerts.
-
-### soccer-half-pricing — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
-- CLOSED 2026-12-05 (soccer owner): MERGED into `soccer-12-06-loads`, which carries these Files claims and this lane's owed after-load verification unchanged. Built and on main; not verified in production yet.
-- Area: soccer
-- Goal: Price soccer h1/h2 game lines (3-way, totals, handicap, BTTS) from the sim's own per-half scorelines, per Amyn's interval-bets approval (2026-12-04 'Approved on all'). Board rows with segment h1/h2 have been refused since 2026-10-13 because the sim published only half goal MEANS. Behind SYNDICATE_SOCCER_HALF_PRICING (absent = off = byte-identical producer output and board). Soccer is paper-only; betting change no (paper), load is a separate yes
-- Files: syndicate/features/soccer/sim_engine/soccersim/distribution.py (per-half scoreline counts behind the switch only), syndicate/features/soccer/adapters.py (passing the per-half scorelines into periods only), syndicate/features/shared/soccer_projections.py (the non-full segment branch of attach_soccer_projections + a half view helper only), tests/test_soccer_half_pricing.py (NEW)
-- Hypothesis: capture is not the binding constraint: the 12-03 tape holds h1 3-way/totals/handicap and h2 3-way from 7 US books for the one in-window match; pricing is (0 of them priced, by design since 10-13)
-- Falsification test: n/a
-- Verification: tests/test_soccer_half_pricing.py 11 pass (off publishes nothing and refuses all 6 half rows; on leaves every existing distribution field identical; half_log goals are per half (h1+h2 = final, 6 seeds); h1 3-way/totals 0.5+1.5/AH (away frame) priced from the half's scorelines; props and an unpublished half stay refused); 115 soccer tests pass with it. Production reading owed after a load: the board report's `half_pricing.rows_projected` > 0 on a day with h1 quotes in window.
-- STATUS 2026-12-04: built, df754e534 on main (pre-rebase f3c71cfbd), default-off. Load = `SYNDICATE_SOCCER_HALF_PRICING=on` in local_production.env (global, so the producer and the board builder both see it) + a drained down/up. Paper-only, betting change no; waits on Amyn's yes to load.
-- Blocked by: none
 
 ### nba-live-projection — OPEN — opened 2026-12-03 — session a4021ea6-c75c-4ef3-9d31-89a2303f11d4
 - Area: basketball
@@ -1599,18 +1552,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: Green list with records in the findings file; executability check; nightly pass/fail feed the rail reads.
 - Blocked by: none
 
-### soccer-live-side-anchor — CLOSED 2026-12-05 — opened 2026-12-04 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
-- CLOSED 2026-12-05 (soccer owner): MERGED into `soccer-12-06-loads`, which carries these Files claims and this lane's owed after-load verification unchanged. Built and on main; not verified in production yet.
-- Area: soccer
-- Goal: Anchor the soccer live lens's SIDE strength to the pregame market: the pregame build solves one symmetric attack shift per priced match (its kickoff-state home win = the de-vigged pregame h2h), the freeze carries it, and the live poller simulates the game-line projection from shifted ratings. Props and goal windows keep the unshifted paths. Behind SYNDICATE_SOCCER_LIVE_SIDE_ANCHOR (absent = off = byte-identical). Soccer is paper-only; betting change no
-- Files: syndicate/features/soccer/features/live_side_anchor.py (NEW), scripts/build_soccer_artifacts.py (the live side anchor attach after the match list only), scripts/poll_soccer_live_state.py (the game-line projection call only), tests/test_soccer_live_side_anchor.py (NEW)
-- Hypothesis: H-SIDE (findings_2026-12-04_soccer_props_vs_live_lines.md): the live lens inherits a side prior with no information beyond the market (pregame h2h w* 0.06, spreads -0.13), and that is why live h2h loses most (w* -0.24)
-- Falsification test: replay graded live h2h/spreads/totals 11-05..12-03 off vs on (prereg in the findings): the h2h Brier gap does not move toward 0 -> the loss is in-game information, next lever an in-game xG feed
-- Verification: tests/test_soccer_live_side_anchor.py 15 pass. Through the real poll_league: off publishes no key; a zero shift reproduces the off projection; shift 0.25 raises the home win probability and leaves goal windows unchanged. The solved shift points toward the market side. 127 soccer live/anchor tests pass with it. Production readings owed after a load: the build payload `live_side_anchor.anchored` > 0 on a slate with priced matches, and live_state games carrying a non-null `side_anchor_shift`.
-- STATUS 2026-12-04: built, 2916063ce (pre-rebase), default-off. Next: the pre-registered off/on replay, once the host is cleared for sims. Load = `SYNDICATE_SOCCER_LIVE_SIDE_ANCHOR=on` globally (the producer solves it, the live-odds-worker poller reads it) + a drained down/up. Paper-only, betting change no; load waits on a yes AND on the replay passing.
-- RESULT 2026-12-04 (Amyn 'proceed' 19:27Z): pre-registered replay PASSES. 217 games / 2,666 rows 11-05..12-03: h2h Brier gap vs market +0.0122 -> +0.0026 (ON-OFF -0.0096 [-0.0178, -0.0013]), spreads +0.0057 -> -0.0035, totals unchanged. Findings file has the table and caveats (pregame proxy = first in-play h2h fair at 0-0 <= 10'). Ready to load on Amyn's yes: SYNDICATE_SOCCER_LIVE_SIDE_ANCHOR=on, global, drained down/up; paper-only, betting change no.
-- Blocked by: none
-
 ### ncaaf-schedule-refresh — OPEN — opened 2026-12-04 — session 3f2eb516-a358-450d-82ce-752a798b5b31
 - Area: football
 - Goal: NCAAF schedule cache misses games scheduled after its last fetch (12-04 Mountain West title game absent: card had no time/score/line/sim). Default-off age rule: refresh when the last successful CFBD fetch is >24h old; one-off forced refresh for tonight needs the fleet's CFBD key (user's call)
@@ -1619,18 +1560,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: 
 - Blocked by: none
-
-### soccer-live-scorer-race — CLOSED 2026-12-05 — opened 2026-12-05 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
-- CLOSED 2026-12-05 (soccer owner): MERGED into `soccer-12-06-loads`, which carries these Files claims and this lane's owed after-load verification unchanged. Built and on main; not verified in production yet.
-- Area: soccer
-- Goal: Price LIVE first and last goal scorer from the live lens (Poisson race on each player's remaining goals), default-off behind SYNDICATE_SOCCER_LIVE_SCORER_RACE. The optimizer has 6,118 live first-scorer and 5,727 live last-scorer priced bets (242/215 games) with no model view, while the pregame race beats the market (w* 0.75/0.73).
-- Files: syndicate/features/soccer/features/live_scorer_race.py (NEW), tests/test_soccer_live_scorer_race.py (NEW), scripts/poll_soccer_live_state.py (the _attach_live_scorer_race helper + its one switch-gated call after the game dict in poll_league only), syndicate/features/shared/soccer_live_gameline_source.py (SOCCER_LIVE_SCORER_RACE_MARKETS + the scorer block in soccer_live_prop_index only), syndicate/features/shared/live_projection_join.py (_SCORER_RACE_LINE_KEYS + _scorer_race_on + the gated fallback in _lookup_key_parts only); disjoint from live-player-exit-gate's exit call / notPricedReason skips
-- Hypothesis: H-RACE: the sim's player SHARE edge (pregame first/last w* 0.75/0.73, live anytime positive) carries into live first/last scorer when the race runs on the live remainder: first only at 0-0, last = race + banked term for the last qualifying scorer.
-- Falsification test: After load, the forward live first/last scorer cells read w* CI including 0 or a positive Brier gap over >=60 games.
-- Verification: Off: no new key on any prop or game, index and join unchanged (tests). On: fields present, index rows under player_first_goal_scorer/player_last_goal_scorer at 0.5, join hits them. After load: population rows for live first/last scorer carry mp.
-- Blocked by: none
-- STATUS 2026-12-05: built default-off. Producer adds first_scorer_probability / last_scorer_probability on each published live prop row plus a game `scorer_race` audit; the index keys them under player_first_goal_scorer / player_last_goal_scorer at 0.5; the join reads those keys only with the switch on (off, the rows stay miss_no_line). FIRST only before any qualifying goal; LAST banks exp(-Lambda) on the last qualifying scorer, refused (None) when commentary goal shots do not match the key-event goals. Lambda = remaining goal mean of the props' own paths. Paper-only (soccer), betting change no. Load needs `SYNDICATE_SOCCER_LIVE_SCORER_RACE=on` (GLOBAL, all roles: the producer and the join run in different roles) at a drained restart, with Amyn's OK.
-- OWED 2026-12-06 after the 07:05Z drained up (user "proceed" 15:16:07Z 12-05, relayed; switch in the restart kit, lanes d142a24f3 '12-06 ENV ASK 2'): run `wsl -d Ubuntu-24.04 -- nice -n 19 python3 /mnt/c/SyndicateProd/soccer_owner/after_up_1206.py 2026-12-06 (moved out of C:/tmp 12-05; side-anchor replay kept there too as side_anchor_replay.py)` once live soccer is on. Expect: live scorer race games > 0, first_field/last_field > 0, population live first/last scorer rows with `me` > 0. Baseline 12-05 (off): 643 live prop rows, 0 with either field; population live first 589 / last 565 rows, 0 with a model. THE CHECK IS `me`, NOT `mp`: `mp` is None on every soccer scorer population row, pregame included (12-04/05: 0 of ~4,700 pregame), while `me` is what the scorecard grades (p_model = fair + me/100) and live anytime already carries it (311 of 833, 12-03..05). Same script reads the side anchor (build live_side_anchor.anchored, live side_anchor_shift non-null).
 
 ### college-pregame-orientation — OPEN — opened 2026-12-05 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
@@ -1656,6 +1585,12 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: none (ledger-only)
 - Verdict: GOAL MET. 3 CLOSED blocks moved to lanes_closed.md after owner_liveness SAFE at 240m and a clean dry run; first archive since the #171 pointer-index fix. Moved: inplay-suggested-age, ncaaf-end-of-half-heldout, inplay-fresh-price-loss. Six soccer CLOSED blocks waited (owner 965e2b26 idle ~2 h). Table: `.syndicate/log/2026-12-05.md`.
 
+### closed-lane-archive-20261205-1446 — CLOSED 2026-12-05 (GOAL MET: 6 blocks archived) — opened 2026-12-05 — session 3d1d2ae6-85d9-40a9-a94c-8c12517ba8b5
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. 6 CLOSED blocks moved to lanes_closed.md, owner 965e2b26 idle 244m and blocks 245m+ old at the gate.
+- Moved: soccer-ledger-match-state, soccersim-fast-serialize, soccer-pace-input-screen, soccer-half-pricing, soccer-live-side-anchor, soccer-live-scorer-race. Reading and Part B: `.syndicate/log/2026-12-05.md` 20:48Z.
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
@@ -1666,3 +1601,9 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `ncaaf-end-of-half-heldout` — CLOSED 2026-12-03 (FIT FAIL: no ship; the NCAAF 2026 wk9-14 held-out stays UNREAD) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
+- `soccer-half-pricing` — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- `soccer-ledger-match-state` — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- `soccer-live-scorer-race` — CLOSED 2026-12-05 — opened 2026-12-05 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- `soccer-live-side-anchor` — CLOSED 2026-12-05 — opened 2026-12-04 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- `soccer-pace-input-screen` — CLOSED — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
+- `soccersim-fast-serialize` — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
