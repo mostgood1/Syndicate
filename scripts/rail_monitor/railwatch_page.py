@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 CT = ZoneInfo("America/Chicago")
 UTC = dt.timezone.utc
-R = r"C:\tmp\railmon"
+R = r"C:\SyndicateProd\railmon"
 DASH = os.path.join(R, "dash")
 OUT = os.path.join(R, "railwatch")
 DAY_PAGES = {
