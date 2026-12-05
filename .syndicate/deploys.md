@@ -65921,3 +65921,10 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - expect/baseline: query_nan_walk true -> false (preflight CLEAR 16:20Z).
 - verify: MET. QUERY_STAGE_MS 16:20:36Z, 16:20:43Z, 16:20:48Z: nan_walk false on 3 of 3 (was true on 12 of 12, and 1 of 1 after 25b3b77e9); no new BOARD_NONFINITE_PATHS line. version_and_debug 944 / 769 / 796 ms (was p50 1,005 ms on 12). Cold workers; the >=50-request p50 read is owed.
 - off switch: revert 97b35f309 and 25b3b77e9 + ff + reload-web.
+
+## 2026-12-05 16:45Z (10:45 AM CST) -- HOST DISPLAY INSTALL (no deploy): Owner Watch local copy synced to main (lane fleet-ops-owner; ledger owner's ask via the coordinator)
+- `C:\SyndicateProd\owner_watch\build_owner_watch.py` = main `9bd2b7743` (PR #168, board-lock false alarm + fleet-copy retry), installed 2026-12-04 ~17:25Z (old copy `.bak_pre_9bd2b77`); re-checked byte-equal to origin/main today.
+- `live_rail_panel.py` -> main `f8ff8ce25` (railmon default paths; the installed copy was main's previous version 6d14672bd, no local edits lost; old copy `.bak-20261205`).
+- Not overwritten: `evaluation_panel_impl.py`, `execution_panel.py`, `football_watch.json` hold owner edits NEWER than main (no main version matches); `intelligence_panel.py` is installed-only. Those go the other way (mirror into git; leads.md 2026-12-03 intelligence + evaluation asks), not this sync.
+- verify: build.log 10:48:38 CST `ok ... fleet_copy=ok`, live-rail panel timing 0.94 s, 0 panel errors in index.html.
+- betting change: no
