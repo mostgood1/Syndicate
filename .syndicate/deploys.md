@@ -65886,3 +65886,10 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - verify (MET 23:47-23:53Z): healthz 200; fleet_role_env_reading compare OK -- refresh-worker added exactly the 2 keys, web/live-odds-worker none; Tracebacks since up 0/0/0 (web/rw/lo); supervisor "money: LIVE"; refresh-worker BOOTED 23:47:07.9Z; first board build BOARD_BUILD_TIMING 23:52:39Z wall_s=176.1 ok=True; `[portfolio_commit] POLYMARKET_PROP_RESOLVERS armed=True prop_matches=238 withheld=0` 23:52:17Z (was 0 matches); Polymarket EXECUTION 23:47:56Z + 23:53:34Z placed=0, spend unchanged $0.61/1 order.
 - host: before 23:40:52Z free 0.54 GB, Available 509 MB, pages/s 19.6k/9.7k/2.9k (21:05Z: 1.28 GB free, pages/s 232/37/30); after 23:58:27Z free 3.50 GB, Available 3,573 MB, pages/s 66/6,521/124.
 - verify (OWED ~03:00Z): NBA/NHL Polymarket prop order count, spend, refusals/errors, per-order size vs caps (max_order_dollars 5.35, max_day_dollars 53.48).
+
+## 2026-12-05 01:38Z — web — 3e206211f (rail colour filter, multiselect) — lane layer2-rail-monitor
+- what: fleet `git merge --ff-only 3e206211f` (from 403dff554, which portfolio-monitor had already ff'd for PR #170; my range adds only 3e206211f) + `reload-web` (8.0 s, 0 failures). live-odds-worker claim held by portfolio-monitor throughout; no worker touched.
+- why: user 12-04 "add a filter to the rail by color to isolate green and/or yellow games (should be a multiselect)" + "all the colors should be an option".
+- betting change: no (display only)
+- preflight: CLEAR 01:38Z, expect served_color_filter_marker 0 -> 1, baseline read 01:38:04Z.
+- verify: served /intelligence carries `RAIL_COLOR_OPTIONS` x4 (was 0). In the browser at ~01:41Z the colour row read Any 49 / Sim edge 0 / Price edge 0 / Borderline 7 / No bet 1 / No colour 41; picking Borderline showed exactly the 7 yellow cards, and the pick persisted in localStorage `syndicate:rail-colors` (screenshot C:\SyndicateProd\rail_tiers_1204\rail_colour_filter_live.jpg).
