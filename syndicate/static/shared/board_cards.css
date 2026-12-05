@@ -2629,6 +2629,14 @@ table.board-blotter tbody tr:last-child td {
 .game-rail-key__swatch--yellow { border-color: #f5c84c; }
 .game-rail-key__swatch--red { border-color: #e5484d; }
 .game-rail-key__swatch--none { border-color: var(--cards-line); }
+/* Rail colour filter (multiselect): each tab carries its swatch; a picked tab takes its own colour. */
+.game-rail-color { display: inline-flex; align-items: center; gap: 5px; }
+.game-rail-color .game-rail-key__swatch { width: 11px; height: 8px; transform: none; }
+.game-rail-color--green.is-active { border-color: #6bd88f; color: #6bd88f; background: rgba(107, 216, 143, 0.12); }
+.game-rail-color--price.is-active { border-color: #2dd4bf; border-style: dashed; color: #2dd4bf; background: rgba(45, 212, 191, 0.12); }
+.game-rail-color--yellow.is-active { border-color: #f5c84c; color: #f5c84c; background: rgba(245, 200, 76, 0.12); }
+.game-rail-color--red.is-active { border-color: #e5484d; color: #e5484d; background: rgba(229, 72, 77, 0.12); }
+.game-rail-color--none.is-active { border-color: var(--cards-text-dim); color: var(--cards-text); }
 /* The rail's live-edge filter: a view over the rail, not a board filter. */
 .game-rail-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .game-rail-filter__tab { appearance: none; font: inherit; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--cards-line); background: transparent; color: var(--cards-text-soft, #9fb0c4); cursor: pointer; }

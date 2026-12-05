@@ -4263,6 +4263,52 @@
   if (typeof window !== "undefined" && typeof document !== "undefined" && typeof window.setInterval === "function") {
     window.setInterval(() => { tickLiveRailAges(document, Date.now()); }, LIVE_RAIL_AGE_TICK_MS);
   }
+  // COLOUR FILTER (user 2026-12-04 "add a filter to the rail by color to isolate green and/or yellow games (should be a
+  // multiselect)"). A rail-only view: nothing selected = every card; otherwise a card shows when its colour is one of
+  // the picked ones. The pick is kept per browser (localStorage), so it survives the rail's refreshes and a reload.
+  const RAIL_COLOR_OPTIONS = [
+    { value: "green", label: "Sim edge" },
+    { value: "price", label: "Price edge" },
+    { value: "yellow", label: "Borderline" },
+    { value: "red", label: "No bet" },
+    { value: "none", label: "No colour" },
+  ];
+  const RAIL_COLOR_STORE = "syndicate:rail-colors";
+  const railColorSelection = new Set();
+  try {
+    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(RAIL_COLOR_STORE) || "[]") : [];
+    for (const v of Array.isArray(saved) ? saved : []) if (RAIL_COLOR_OPTIONS.some((o) => o.value === v)) railColorSelection.add(v);
+  } catch (error) { /* private mode or bad JSON: start empty */ }
+  function saveRailColorSelection() {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(RAIL_COLOR_STORE, JSON.stringify([...railColorSelection])); } catch (error) { /* ignore */ }
+  }
+  // The card's colour, exactly as liveRailCardTierClass draws it.
+  function railColorOf(summary) {
+    const cls = liveRailCardTierClass(summary);
+    if (cls.includes("tier-green-price")) return "price";
+    if (cls.includes("--live-edge")) return "green";
+    if (cls.includes("tier-yellow")) return "yellow";
+    if (cls.includes("tier-red")) return "red";
+    return "none";
+  }
+  function railColorMatches(summary) {
+    return railColorSelection.size === 0 || railColorSelection.has(railColorOf(summary));
+  }
+  function toggleRailColor(value) {
+    if (value === "all") railColorSelection.clear();
+    else if (railColorSelection.has(value)) railColorSelection.delete(value);
+    else if (RAIL_COLOR_OPTIONS.some((o) => o.value === value)) railColorSelection.add(value);
+    saveRailColorSelection();
+  }
+  function railColorFilter(counts) {
+    if (!liveRailTiersOn()) return "";
+    const all = railColorSelection.size === 0;
+    const btn = (value, label, active, n) => `<button type="button" class="game-rail-filter__tab game-rail-color game-rail-color--${value}${active ? " is-active" : ""}${n === 0 && !active ? " is-empty" : ""}" aria-pressed="${active}" data-rail-color="${value}">${value === "all" ? "" : `<span class="game-rail-key__swatch game-rail-key__swatch--${value === "green" ? "sim" : value}"></span>`}${escapeHtml(label)}<span class="board-tab-count">${n}</span></button>`;
+    return `<div class="game-rail-filter game-rail-filter--color" role="group" aria-label="Rail colour filter (pick one or more)">`
+      + btn("all", "Any colour", all, counts.all)
+      + RAIL_COLOR_OPTIONS.map((o) => btn(o.value, o.label, railColorSelection.has(o.value), counts[o.value] || 0)).join("")
+      + `</div>`;
+  }
   // COLOUR KEY (user 2026-12-04 "mock up the colors so Im aware - might need a color key on the page as well").
   // A one-line legend under the rail filters; the swatches use the same classes as the cards and badges.
   // The rail re-renders on every poll, so the open state is kept here (a re-render would otherwise close it).
@@ -5012,7 +5058,17 @@
     const edgeMatch = (game) => liveEdgeFilterMatches(liveSummaries.get(game.key), liveFilter);
     // The selected game always stays on the rail: hiding the card a reader just
     // picked would strand the board's one-game filter with nothing to un-click.
-    const shownGames = games.filter((game) => game.key === state.game || (railSportMatches(game, railSport) && edgeMatch(game)));
+    const colorMatch = (game) => railColorMatches(liveSummaries.get(game.key));
+    const shownGames = games.filter((game) => game.key === state.game || (railSportMatches(game, railSport) && edgeMatch(game) && colorMatch(game)));
+    // The colour counts are taken under the sport and live-edge filters.
+    const colorCounts = { all: 0 };
+    for (const game of games) {
+      if (!railSportMatches(game, railSport) || !edgeMatch(game)) continue;
+      const c = railColorOf(liveSummaries.get(game.key));
+      colorCounts.all += 1;
+      colorCounts[c] = (colorCounts[c] || 0) + 1;
+    }
+    const colorFilter = liveSummaries.size || railColorSelection.size ? railColorFilter(colorCounts) : "";
     // Each rail filter's counts are taken under the OTHER one (todo #806).
     const sportGames = games.filter((game) => railSportMatches(game, railSport));
     const edgeCounts = {};
@@ -5044,7 +5100,7 @@
       : "";
     container.innerHTML = `
       <h2 class="board-section-title">Games${renderChipFreshness()}</h2>
-      ${sportFilter}${edgeFilter}${railColorKey()}${emptyNote}
+      ${sportFilter}${edgeFilter}${colorFilter}${railColorKey()}${emptyNote}
       <div class="game-card-strip">
         ${shownGames.map((game) => {
           const isSelected = state.game === game.key;
@@ -5118,6 +5174,12 @@
       button.addEventListener("click", () => {
         state.railSport = String(button.getAttribute("data-rail-sport") || "all").trim().toLowerCase() || "all";
         syncUrlState();
+        renderGameCards(items);
+      });
+    });
+    container.querySelectorAll("[data-rail-color]").forEach((button) => {
+      button.addEventListener("click", () => {
+        toggleRailColor(String(button.getAttribute("data-rail-color") || "all"));
         renderGameCards(items);
       });
     });

@@ -421,7 +421,7 @@ check('a chip-less live card renders them too', /\$\{game\.hasLive \? renderLive
 check('the card highlight is the fresh-edge flag, coloured by its tier', /const liveEdgeClass = liveRailCardTierClass\(liveSummary\);/.test(r)
   && (r.match(/\$\{liveEdgeClass\}/g) || []).length === 2, true);
 check('the rail is filtered by the live-edge filter (and the rail sport, #806)', /const edgeMatch = \(game\) => liveEdgeFilterMatches\(liveSummaries\.get\(game\.key\), liveFilter\);/.test(r)
-  && /games\.filter\(\(game\) => game\.key === state\.game \|\| \(railSportMatches\(game, railSport\) && edgeMatch\(game\)\)\)/.test(r), true);
+  && /games\.filter\(\(game\) => game\.key === state\.game \|\| \(railSportMatches\(game, railSport\) && edgeMatch\(game\)( && colorMatch\(game\))?\)\)/.test(r), true);
 check('the filter tabs are rendered', /data-live-edge-filter=/.test(r), true);
 check('the empty note speaks of a fresh line, not an edge', r.includes('No live game has our model off a fresh ${liveFilter === "any" ? "" :'), true);
 check('the card badge comes from the tier helper, never EDGE', /const edgeBadge = liveRailEdgeBadge\(liveSummary\);/.test(r) && !/>▲ EDGE</.test(r), true);
@@ -478,7 +478,7 @@ const on = new Function('escapeHtml', 'trimClubAffixes', `
   ${formatAgeSrc[0]}
   ${buildSrc[0]}
   ${block[0]}
-  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey };
+  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter };
 `)(escapeHtml, trimClubAffixes);
 on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: { 'ncaab|totals|full': { sim: { verdict: 'parity', brier_diff: 0.006, games: 876 } } } });
 const simRow = (build, model, extra = {}) => ({ ...base, event_id: 'e1', market: 'totals', line: 149.0, side: 'under', odds: -110, live_model_probability: model,
@@ -549,6 +549,20 @@ check('NCAAF spreads are never sim-green', ncaafSpread.tier === 'green' && ncaaf
 const key = on.railColorKey();
 check('colour key: five entries, in tier order', (key.match(/class="game-rail-key__item"/g) || []).length, 5);
 check('colour key: names SIM EDGE, PRICE EDGE, BORDERLINE, NO BET, MODEL ≠ LINE', /SIM EDGE[\s\S]*PRICE EDGE[\s\S]*BORDERLINE[\s\S]*NO BET[\s\S]*MODEL ≠ LINE/.test(key), true);
+
+// ---- colour filter (multiselect)
+const g1card = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'cf1' })], h1, response, NOW);
+check('colour filter: a SIM EDGE card is "green"', on.railColorOf(g1card), 'green');
+check('colour filter: a pregame card (no summary) is "none"', on.railColorOf(undefined), 'none');
+check('colour filter: nothing picked shows every card', on.railColorMatches(undefined), true);
+on.toggleRailColor('green'); on.toggleRailColor('yellow');
+check('colour filter: green + yellow picked shows the green card', on.railColorMatches(g1card), true);
+check('colour filter: green + yellow picked hides an uncoloured card', on.railColorMatches(undefined), false);
+check('colour filter: tabs mark both picks active', (on.railColorFilter({ all: 3, green: 1, yellow: 1, none: 1 }).match(/is-active/g) || []).length, 2);
+on.toggleRailColor('green');
+check('colour filter: un-picking green leaves yellow only', on.railColorMatches(g1card), false);
+on.toggleRailColor('all');
+check('colour filter: "Any colour" clears the picks', on.railColorMatches(undefined), true);
 
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);
