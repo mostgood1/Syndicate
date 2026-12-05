@@ -41,3 +41,23 @@ early-late — the projection withholds there instead of claiming a lean; (d) 6 
 Forward grade 12-04 onward with the frozen tables (`bt.py`'s scorer on new dates, no refit), per the rail owner's pass
 test (served beats market per gap band) before NBA gets rail colour back. Load only in a betting-change window on
 Amyn's LOAD YES.
+
+## READING 2026-12-05 ~9:30 AM CST — the last 10% of regulation against EXECUTABLE prices (read-only, edge hunt)
+Population: priced states at >= 90% of regulation, 11-17..12-02. Bet the projection's side where |projection - fair| >= 3 pp,
+1 unit flat, at the best price across books from the fleet's own `nba_source/tracking/book_quotes/<date>.jsonl.gz`.
+CIs are a game bootstrap (`close_px*.py`).
+- **Loose rule** (each book's latest quote within 90 s before the state): ROI +25% [+18, +34], 7,018 bets, 101 games. This
+  is NOT credible: it picks stale books after a score.
+- **Strict rule** (quote <= 30 s old AND updated after the sim's state time): ROI +14.1% [+3.1, +28.1], 1,435 bets,
+  95 games.
+  - Test 11-27..12-02: +9.8% [+0.7, +21.7], 36 games. Train: +17.1% [-0.3, +38.0].
+  - Main spreads: test +15.7% [-0.4, +30.9], train +18.3%.
+  - Alt spreads: test +21.1% [+7.9, +36.3].
+  - Totals: test +2.7%, CI spans 0.
+  - Fair EV of the same bets is -6.6%: the market fair says they lose, but they won.
+- **Not proven:**
+  1. Whether a book accepts a bet at a logged late-game price; suspensions are invisible in the log.
+  2. Bets per game are many and correlated (~15 per game).
+  3. 36 test games.
+- **Status:** a candidate, not an edge. Owed: a pre-registered forward grade on 12-04+ games using the same strict rule,
+  after the Dec 7 AA grade. Nothing is coloured or loaded on this reading.
