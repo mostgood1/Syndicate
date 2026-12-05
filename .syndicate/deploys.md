@@ -65908,3 +65908,8 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - gates: claim refresh-worker 01:53:14Z; preflight CLEAR 01:54:06Z (`--expect wk14_neutral_symmetric_rows=5 --expect indiana_ucla_total=45`, baseline 0 / 53.163 read 01:53:24Z; `--allow-mid-build` because an ff restarts nothing and the build imports no changed file; first tries HOLD on 2 odds jobs).
 - verify (MET 01:55:46Z): wk14 CSV rows tagged `+neutral_site_symmetric` 0 -> 5 (Utah-TT, Miami-Wake, Buffalo-Toledo, Georgia-Texas, Indiana-UCLA); Indiana-UCLA total 53.163 -> 45.063 (margin 18.0 -> 15.5); Georgia-Texas 55.97 -> 51.14; Miami-Wake margin +2.95 -> -0.55; Buffalo-Toledo 40.84 -> 42.71; the 5 campus games byte-identical. Served `/ncaaf/api/cards` 01:56:01Z: "Indiana 30.3 - 14.8 UCLA ... total of 45.1", Georgia 51.1, Miami 33.2-33.8, Buffalo 13.6-29.1.
 - off switch: `REFRESH_WORKER__SYNDICATE_NCAAF_NEUTRAL_SITE_SYMMETRIC=off` (+ drained down/up), or revert `d61b48a84` + ff (no restart) + rerun the week job.
+
+## 2026-12-05 16:20Z — VERIFY: scorecard report-cell coverage guard (a5dfbb20d) live in the 11:30Z run — lane product-optimization-program
+- loaded by: the fleet ff to d61b48a84 (another lane's deploy; a5dfbb20d is its ancestor). No deploy by this lane.
+- betting change: no (report cells feed the rail colour and the prop track-record text; overlay buckets untouched)
+- verify: MET. model_scorecard_latest.json 2026-12-05T11:30:01Z: 294 of 294 28d cells carry model_coverage; ncaaf|h2h|full|pregame games 40 of graded_games 261, model_coverage 0.1533, coverage_limited true, verdict parity (CI [-0.0405, +0.0009]). 143 of 294 cells are coverage_limited (model-graded < 50% of graded games); 0 held from a skill or profit verdict today.
