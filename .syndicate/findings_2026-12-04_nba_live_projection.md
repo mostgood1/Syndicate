@@ -61,3 +61,13 @@ CIs are a game bootstrap (`close_px*.py`).
   3. 36 test games.
 - **Status:** a candidate, not an edge. Owed: a pre-registered forward grade on 12-04+ games using the same strict rule,
   after the Dec 7 AA grade. Nothing is coloured or loaded on this reading.
+
+## PRE-REGISTRATION 2026-12-05 ~9:50 AM CST — forward grade of the last-10% NBA candidate (written before any 12-04+ game is read)
+- **Grader:** `research/2026-12-04_nba_live_projection/close_px2.py` (git blob 6c132d0ad080), unchanged. Run it on states
+  sampled by `states.py` for games 2026-12-04..2026-12-13 only; the train/test split is ignored.
+- **Rule** (unchanged): frozen live_projection tables; prog >= 0.90; |projection - fair| >= 3 pp; best book price whose
+  quote is <= 30 s old and updated after the sim's state time; 1 unit flat; game bootstrap of 1,000.
+- **Read:** on or after 12-14. If fewer than 40 graded games, extend by whole days until there are 40.
+- **PASS:** ALL-market ROI 95% CI lower bound > 0 AND point ROI > +3%. Spreads (main + alt pooled) are reported, not gated.
+- **FAIL:** CI lower bound <= 0. Then the cell is dropped from rail-colour candidacy, with no re-slicing.
+- **Betting change:** no (read-only). Any rail colour that follows is the live-rail owner's call, plus Amyn's yes.
