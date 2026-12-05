@@ -54,6 +54,7 @@ def _project(home, away, *, neutral, seeds=40, accumulator=None):
 
 
 def test_REACHABILITY_off_the_label_still_decides(monkeypatch):
+    monkeypatch.setenv(G.NEUTRAL_SITE_SYMMETRIC_ENV, "off")
     a = _project("Strong", "Weak", neutral=True)
     b = _project("Weak", "Strong", neutral=True)
     assert abs(a.total_mean - b.total_mean) > 10
@@ -71,6 +72,7 @@ def test_REACHABILITY_on_at_a_neutral_site_the_label_does_not_matter(monkeypatch
 
 
 def test_on_at_a_campus_site_is_unchanged(monkeypatch):
+    monkeypatch.setenv(G.NEUTRAL_SITE_SYMMETRIC_ENV, "off")
     off = _project("Strong", "Weak", neutral=False)
     monkeypatch.setenv(G.NEUTRAL_SITE_SYMMETRIC_ENV, "on")
     on = _project("Strong", "Weak", neutral=False)
@@ -89,7 +91,12 @@ def test_on_the_segment_accumulator_sees_swapped_seeds_in_the_listed_orientation
     assert full.away_points_sum / 10 == pytest.approx(projection.away_score_mean)
 
 
-@pytest.mark.parametrize("value", ["", "off", "0", "false"])
+def test_absent_is_on(monkeypatch):
+    monkeypatch.delenv(G.NEUTRAL_SITE_SYMMETRIC_ENV, raising=False)
+    assert G.neutral_site_symmetric_enabled() is True
+
+
+@pytest.mark.parametrize("value", ["off", "0", "false", "no"])
 def test_switch_values_that_are_off(monkeypatch, value):
     monkeypatch.setenv(G.NEUTRAL_SITE_SYMMETRIC_ENV, value)
     assert G.neutral_site_symmetric_enabled() is False

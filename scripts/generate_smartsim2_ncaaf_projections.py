@@ -1396,7 +1396,7 @@ NEUTRAL_SITE_SYMMETRIC_ENV = "SYNDICATE_NCAAF_NEUTRAL_SITE_SYMMETRIC"
 
 
 def neutral_site_symmetric_enabled() -> bool:
-    """OFF by default. `SYNDICATE_NCAAF_NEUTRAL_SITE_SYMMETRIC=on` turns it on (lane ncaaf-neutral-site-symmetric).
+    """ON by default (Amyn 12-05). `SYNDICATE_NCAAF_NEUTRAL_SITE_SYMMETRIC=off` turns it off.
 
     WHY. The engine is not symmetric in the home/away SLOT: with `possession_aware_priors` off (the shipped
     NCAAF profile; turning it on owes the scenario re-fit) every drive's priors read the HOME team's offense
@@ -1409,7 +1409,8 @@ def neutral_site_symmetric_enabled() -> bool:
     back, so the projection is the average of the two orientations and no longer depends on the label.
     Campus games are untouched (their home slot is real; H4's bias there waits for the re-fit).
     """
-    return str(os.environ.get(NEUTRAL_SITE_SYMMETRIC_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+    # ON BY DEFAULT since Amyn's yes (12-05, outside window: risk reduction). `=off` restores the label-driven run.
+    return str(os.environ.get(NEUTRAL_SITE_SYMMETRIC_ENV) or "on").strip().lower() not in {"0", "false", "no", "off"}
 
 
 class _SwappedOutput:
