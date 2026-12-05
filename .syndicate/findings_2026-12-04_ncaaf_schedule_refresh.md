@@ -33,3 +33,17 @@ the projection moved from UCLA 12.0 - Indiana 26.9 (total 38.9, margin 14.9) to 
 margin 18.0). A neutral-site game must be invariant to which team is labelled home; a 14-point total swing says some
 input is keyed on the home/away SLOT rather than the team (the home_flag at generator:1143 honours neutralSite, so it
 is elsewhere). Texas @ Georgia (also neutral) was unchanged because its labels did not flip. Kickoff 12-06 01:00Z.
+
+ROOT CAUSE + FIX (12-05 ~02:10Z). Labels-swapped probe on the fleet (production ratings/profile, writes nothing):
+Indiana-UCLA total 53.2 vs 38.9, Georgia-Texas 56.0 vs 46.0, New Mexico-NDSU 40.1 vs 36.8. Cause: H4 -- with
+`possession_aware_priors` off (shipped NCAAF profile; on owes the scenario re-fit) `drive_priors.build_drive_priors`
+reads the HOME team's offense AND defense for every drive, and the generator never passes `neutralSite` to the sim.
+Neutral games on/after 12-04: Utah-TT, Miami-Wake, Buffalo-Toledo, Georgia-Texas, Indiana-UCLA, Navy-Army; every bowl.
+FIX 92d333d24 (default OFF, `SYNDICATE_NCAAF_NEUTRAL_SITE_SYMMETRIC=on`): neutralSite games alternate orientation per
+seed, scores mapped back (segment accumulator too); campus games unchanged. 8 tests; the 20 failures in the NCAAF
+projection test files are identical on origin/main without the change. Fleet dry run, switch on, fleet profile
+(SYNDICATE_CALIBRATION_PROFILE_DIR -- a worktree run without it silently loads the DEFAULT profile): both labellings
+agree within seed noise; listed orientation vs the served CSV: Indiana-UCLA total 53.2 -> 45.1 (margin 18.0 -> 15.5),
+Georgia-Texas 56.0 -> 51.1, Miami-Wake margin +2.9 -> -0.6 (side flips), Buffalo-Toledo 40.8 -> 42.7.
+LOAD = betting change. Asked Amyn 12-05 ~02:15Z: yes = flip default on, ff fleet (3 behind, ledger only), rerun wk14
+before the 17:00Z kickoffs (the worker's own run is ~16:44Z). No = 12-08 window.
