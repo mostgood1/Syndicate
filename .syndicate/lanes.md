@@ -1249,6 +1249,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-03: lane soccer-half-pricing opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-04: lane soccer-live-side-anchor opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-05: lane soccer-live-scorer-race opened in this area by session 965e2b26-0b81-44a2-b75f-ecff00e82b37 (scripts/lane_open.py --area soccer).
+- 2026-12-05 10:15 AM CST OWNER ROUND (session 965e2b26): Owner Watch red 'Soccer: 2 live game(s) with no ledger row' was two FALSE alarms. (1) Coventry @ Manchester United (401879210): kickoff delayed; ESPN 16:35Z 'pre' at 16:13Z, odds commence 15:00Z then 15:30Z, so the live ledger wrote 63 rows game_state=live 0-0 from 15:13Z before kickoff. These pre-kickoff rows look live to every grader; soccer-ledger-match-state (rides 12-06) adds the ESPN state that separates them. (2) Como @ Monza (401874975): FT; the builder counts a game live from its last row's age for LIVE_STATE_FRESH_S. Also: soccer live_state_as_of is None on every soccer live ledger row (12-04 3,813, 12-05 8,527), so the builder's freshness always falls back to the last row. Understat gate (#845) re-read 16:14Z: still DOWN (down_since 11-18, 'We will come back soon'), so the 12-08 splice condition holds. Nothing for Amyn.
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
