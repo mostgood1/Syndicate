@@ -83,3 +83,41 @@ generated 2026-12-04 11:30Z. Every priced line is graded, not only published one
     (shots, xG), not the prior, and the next lever is an in-game xG feed instead.
 - **Scope:** paper-only (soccer), so not a betting change.
 - **Cost:** heavy enough (a sim replay) that it waits for the host to be cleared for sims.
+
+## Result of the pre-registered replay (2026-12-04, PASS)
+
+Script `C:/tmp/soccer_side_anchor/replay.py` (fleet venv in WSL, nice 19, the worktree code at 8eba113ba, fleet
+data read-only). Output is in `C:/tmp/soccer_side_anchor/` (`rows.jsonl`, `score.txt`, `audit.json`, `run.log`).
+
+**Population.** 226 final matches (status FT), 11-05..12-03.
+- States: 5 ticks per match from the live-state history.
+- Market: the ledger row recorded within 90 s after each tick, at the same score.
+- Lines: full-match h2h, plus half-line totals and spreads (no pushes).
+- Arms: OFF and ON are fresh re-simulations, 80 runs each, same seeds, league profile.
+- Excluded: 81 matches with no pregame proxy and 400 states with no market row.
+- 217 matches and 2,666 rows were graded.
+
+Brier gap is the model minus the market; negative means the model is better. The CI is a 2,000-rep
+game-clustered bootstrap.
+
+| market | rows | games | gap OFF | gap ON | ON - OFF [95% CI] | w* OFF -> ON |
+|---|---|---|---|---|---|---|
+| **h2h** | 703 | 217 | +0.01218 | +0.00257 | **-0.00961 [-0.01782, -0.00126]** | 0.08 -> 0.35 |
+| spreads | 855 | 209 | +0.00574 | **-0.00350** | -0.00924 [-0.01896, +0.00080] | 0.42 -> 0.56 |
+| totals | 1,108 | 215 | +0.00429 | +0.00338 | -0.00091 [-0.00466, +0.00265] | 0.40 -> 0.41 |
+| all | 2,666 | 217 | +0.00684 | +0.00096 | -0.00587 [-0.01092, -0.00045] | 0.36 -> 0.48 |
+
+**Verdict against the registration: PASS.**
+- The h2h gap moves most of the way to 0, and the interval excludes the OFF value.
+- Spreads improve, to below the market on the point estimate, though that difference's interval touches 0.
+- Totals do not get worse. That is as intended: the anchor leaves the sim's own total alone.
+- H-SIDE holds: the live h2h loss was the inherited side prior, not missing in-game information.
+
+**Caveats, stated rather than hidden:**
+1. There is no pregame quote history before 12-03, so the pregame market is a proxy: the first in-play h2h
+   fair at 0-0 inside the first 10 minutes. Production uses the last pre-kickoff consensus.
+2. The live-state history carries no red cards, so both arms ignore them alike.
+3. The OFF arm is a re-simulation at 80 runs, not the served number. Its h2h gap (+0.012) matches the
+   optimizer's served +0.0126 closely.
+4. h2h is still slightly worse than the market, ON +0.0026. The anchor removes the drag; it does not make
+   edge by itself. Spreads are the cell to watch after load.
