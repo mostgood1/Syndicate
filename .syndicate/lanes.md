@@ -1581,16 +1581,17 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: [soccer-ledger-match-state] Tests on values through soccer_live_gameline_index into live_gameline_ledger.build_records; after the load, the soccer ledger's in-play rows read non-null state_period and progress_fraction, and progress_fraction agrees with SoccerFinals.progress within a few minutes. [soccersim-fast-serialize] Tests: to_dict identical off vs on across seeds and a resumed live state; nested-shape cases identical; reachability (on calls _serialize_fast). Local timing off vs on on 40 matches. [soccer-half-pricing] tests/test_soccer_half_pricing.py 11 pass (off publishes nothing and refuses all 6 half rows; on leaves every existing distribution field identical; half_log goals are per half (h1+h2 = final, 6 seeds); h1 3-way/totals 0.5+1.5/AH (away frame) priced from the half's scorelines; props and an unpublished half stay refused); 115 soccer tests pass with it. Production reading owed after a load: the board report's `half_pricing.rows_projected` > 0 on a day with h1 quotes in window. [soccer-live-side-anchor] tests/test_soccer_live_side_anchor.py 15 pass. Through the real poll_league: off publishes no key; a zero shift reproduces the off projection; shift 0.25 raises the home win probability and leaves goal windows unchanged. The solved shift points toward the market side. 127 soccer live/anchor tests pass with it. Production readings owed after a load: the build payload `live_side_anchor.anchored` > 0 on a slate with priced matches, and live_state games carrying a non-null `side_anchor_shift`. [soccer-live-scorer-race] Off: no new key on any prop or game, index and join unchanged (tests). On: fields present, index rows under player_first_goal_scorer/player_last_goal_scorer at 0.5, join hits them. After load: population rows for live first/last scorer carry mp. READING SCRIPT for all five: wsl -d Ubuntu-24.04 -- nice -n 19 python3 /mnt/c/SyndicateProd/soccer_owner/after_up_1206.py <date> (scorer race: check population `me`, not `mp`). Plus board half_pricing.rows_projected > 0, soccer sim CPU per match, ledger state_period/progress_fraction non-null.
 - Blocked by: none
 
-### closed-lane-archive-20261205-1250 — CLOSED 2026-12-05 (GOAL MET: 3 blocks archived) — opened 2026-12-05 — session f66a30a8-72a7-411a-931a-97a31c9152fc
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. 3 CLOSED blocks moved to lanes_closed.md after owner_liveness SAFE at 240m and a clean dry run; first archive since the #171 pointer-index fix. Moved: inplay-suggested-age, ncaaf-end-of-half-heldout, inplay-fresh-price-loss. Six soccer CLOSED blocks waited (owner 965e2b26 idle ~2 h). Table: `.syndicate/log/2026-12-05.md`.
-
 ### closed-lane-archive-20261205-1446 — CLOSED 2026-12-05 (GOAL MET: 6 blocks archived) — opened 2026-12-05 — session 3d1d2ae6-85d9-40a9-a94c-8c12517ba8b5
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. 6 CLOSED blocks moved to lanes_closed.md, owner 965e2b26 idle 244m and blocks 245m+ old at the gate.
 - Moved: soccer-ledger-match-state, soccersim-fast-serialize, soccer-pace-input-screen, soccer-half-pricing, soccer-live-side-anchor, soccer-live-scorer-race. Reading and Part B: `.syndicate/log/2026-12-05.md` 20:48Z.
+
+### closed-lane-archive-20261205-1652 — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session c60f3511-6860-48ca-8fe2-52f85ad0624e
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. 1 CLOSED block moved to lanes_closed.md (owner f66a30a8 idle 241m, block 243m old at the gate); closed-lane-archive-20261205-1446 waits (116m).
+- Moved: closed-lane-archive-20261205-1250. Reading: `.syndicate/log/2026-12-05.md` 22:55Z.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1599,6 +1600,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 > under `## Archived lanes index (moved from lanes.md 2026-12-03)`. Keep this heading: archive and
 > invariant tools anchor on it.
 
+- `closed-lane-archive-20261205-1250` — CLOSED 2026-12-05 (GOAL MET: 3 blocks archived) — opened 2026-12-05 — session f66a30a8-72a7-411a-931a-97a31c9152fc
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `ncaaf-end-of-half-heldout` — CLOSED 2026-12-03 (FIT FAIL: no ship; the NCAAF 2026 wk9-14 held-out stays UNREAD) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
