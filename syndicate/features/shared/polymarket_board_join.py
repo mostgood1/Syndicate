@@ -222,6 +222,14 @@ _PROP_FAMILIES_BY_LEAGUE: dict[str, dict[str, str]] = {
     },
 }
 PROP_LEAGUES_ENV = "SYNDICATE_POLYMARKET_PROP_LEAGUES"
+# Resolver lookups key a player prop by its CANONICAL market (`_resolver_key`). Default off; a betting change.
+CANONICAL_PROP_KEY_ENV = "SYNDICATE_POLYMARKET_CANONICAL_PROP_KEY"
+
+
+def _canonical_prop_key_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(CANONICAL_PROP_KEY_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def admitted_prop_leagues() -> frozenset[str]:
@@ -3790,6 +3798,18 @@ def _resolver_key(record: Mapping[str, Any]) -> tuple[str, str, str, float | Non
     # own name and cannot find a main-line match that merely shares the rung.
     market = str(record.get("market") or "").strip().lower()
     market = _alt_game_line_base(market, record.get("sport")) or market
+    # A PLAYER PROP KEYS AS ITS CANONICAL MARKET, behind `CANONICAL_PROP_KEY_ENV` (default off). The join
+    # records a prop match under the canonical name (`board_market = _canon_mk` in the prop gate), but a
+    # board row is looked up by its RAW market. MEASURED 2026-12-05 16:24Z: NHL props reach the board as
+    # both `player_assists` and the label `ASSISTS` (1,040 NHL prop rows: GOALS 479, ASSISTS 171, SOG 162,
+    # POINTS 108, player_goals 82, player_assists 23), and all 13 NHL props in Suggested were labels. The
+    # join matched e.g. Matt Coronato assists over 0.5, but the Suggested row asked for `assists`, missed,
+    # and refused `venue_not_quoting` ("Polymarket doesn't list it"). Canonicalising both sides is
+    # symmetric: a match's market is already canonical, so only the row's spelling moves.
+    if _canonical_prop_key_on() and str(record.get("player_name") or "").strip():
+        from syndicate.features.shared.market_keys import canonical_market_key
+
+        market = canonical_market_key(record.get("sport"), market) or market
     return (
         event_id,
         market,
