@@ -226,3 +226,48 @@ def test_the_guard_is_wired_into_the_script_and_refuses(archiver):
     # and it must run before anything is written
     assert src.index("sys.exit(3)") < src.index("--apply writes" ) + len(src)
     assert src.index("REFUSING") < src.index("def plan") if "def plan" in src else True
+
+
+# --- pointer merge with no existing pointer list (2026-12-05) ----------------
+#
+# PR #164 (12-03) moved the pointer index out of lanes.md, leaving the
+# `## Archived lanes` heading with prose and no `- `slug`` lines. The inline
+# `next()` then raised StopIteration and five scheduled runs moved 0 blocks.
+
+
+@pytest.fixture
+def merger():
+    import re as _re
+    ns = _load_named("archive_closed_lanes_before.py", ("merge_pointers",))
+    ns["POINTER_HEAD"] = "## Archived lanes (full bodies in `lanes_closed.md`)"
+    ns["BOUNDARY"] = _re.compile(r"^#{2,3}\s")
+    return ns["merge_pointers"]
+
+
+HEAD = "## Archived lanes (full bodies in `lanes_closed.md`)"
+
+
+def test_no_pointer_list_starts_one_after_the_heading_prose(merger):
+    kept = ["### a — OPEN", "", HEAD, "", "> moved note", ""]
+    out = merger(kept, ["- `zeta` — CLOSED", "- `alpha` — CLOSED"])
+    assert out == ["### a — OPEN", "", HEAD, "", "> moved note", "", "- `alpha` — CLOSED", "- `zeta` — CLOSED", ""]
+    # A second run finds and extends that list instead of starting another.
+    again = merger(out, ["- `mid` — CLOSED"])
+    assert [l for l in again if l.startswith("- `")] == ["- `alpha` — CLOSED", "- `mid` — CLOSED", "- `zeta` — CLOSED"]
+
+
+def test_a_pointer_list_in_a_later_section_is_not_taken(merger):
+    kept = [HEAD, "", "> note", "", "## Archive pointers — 2026-12-05", "", "- `old` — archived"]
+    out = merger(kept, ["- `new` — CLOSED"])
+    assert out.index("- `new` — CLOSED") < out.index("## Archive pointers — 2026-12-05")
+    assert out[-1] == "- `old` — archived"
+
+
+def test_existing_list_still_merges_alphabetically(merger):
+    kept = [HEAD, "", "- `b` — x", "- `d` — x", "", "tail"]
+    assert merger(kept, ["- `c` — y"]) == [HEAD, "", "- `b` — x", "- `c` — y", "- `d` — x", "", "tail"]
+
+
+def test_nothing_new_and_no_list_changes_nothing(merger):
+    kept = [HEAD, "", "> note"]
+    assert merger(kept, []) == kept

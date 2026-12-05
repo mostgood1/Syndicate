@@ -189,6 +189,33 @@ for slug, spans in by_slug.items():
 if ONLY:
     assert set(eligible) == ONLY, ("--only slug not eligible", sorted(ONLY - set(eligible)))
 
+def merge_pointers(kept, new_pointers):
+    """Merge pointer lines into the first contiguous `- `slug`` list under POINTER_HEAD.
+
+    The search stops at the next heading (BOUNDARY), so a pointer list in a LATER section
+    is never taken for this one. With no list under the heading -- the state since
+    2026-12-03, when the index moved to lanes_closed.md (PR #164) -- a new list starts
+    right after the heading's own paragraph(s). Before this, `next()` raised StopIteration
+    and every scheduled run moved 0 blocks (12-04/12-05, 5 runs).
+    """
+    h = next(i for i, l in enumerate(kept) if l.startswith(POINTER_HEAD))
+    end = next((j for j in range(h + 1, len(kept)) if BOUNDARY.match(kept[j])), len(kept))
+    first = next((i for i in range(h + 1, end) if kept[i].startswith("- `")), None)
+    if first is None:
+        if not new_pointers:
+            return kept
+        at = end
+        while at > h + 1 and kept[at - 1] == "":
+            at -= 1
+        merged = sorted(new_pointers, key=lambda p: p.split("`")[1])
+        return kept[:at] + [""] + merged + kept[at:]
+    last = first
+    while last < end and kept[last].startswith("- `"):
+        last += 1
+    merged = sorted(kept[first:last] + list(new_pointers), key=lambda p: p.split("`")[1])
+    return kept[:first] + merged + kept[last:]
+
+
 # Existing pointers under the archived heading (a slug may already have one).
 head_idx = next(i for i, l in enumerate(lines) if l.startswith(POINTER_HEAD))
 existing_ptr_slugs = set()
@@ -219,13 +246,7 @@ for slug, header in pointer_src.items():
     if slug in existing_ptr_slugs:
         continue
     new_pointers[slug] = f"- `{slug}` — " + header[len(f"### {slug} — "):]
-h = next(i for i, l in enumerate(kept) if l.startswith(POINTER_HEAD))
-first = next(i for i in range(h + 1, len(kept)) if kept[i].startswith("- `"))
-last = first
-while last < len(kept) and kept[last].startswith("- `"):
-    last += 1
-merged = sorted(kept[first:last] + list(new_pointers.values()), key=lambda p: p.split("`")[1])
-kept = kept[:first] + merged + kept[last:]
+kept = merge_pointers(kept, list(new_pointers.values()))
 new_lanes = nl.join(kept)
 
 # Append moved blocks (in file order) to lanes_closed.md.
