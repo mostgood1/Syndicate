@@ -1942,18 +1942,30 @@ def _gte_prop_disagreement(prop: Mapping[str, Any], request: Any, market: str) -
     the board join's own name encoders (3+3, and the 4+3 collision form), so a
     slug the join matched passes and a different player's never does.
     """
-    if prop.get("market") != market:
-        return "prop_slug_market_disagrees"
-    try:
-        line = float(getattr(request, "line", None))
-    except (TypeError, ValueError):
-        return "prop_line_unreadable"
-    if abs(line - float(prop.get("line"))) > 1e-9:
-        return "prop_slug_line_disagrees"
+    from syndicate.features.shared.market_keys import canonical_market_key
     from syndicate.features.shared.polymarket_board_join import (
         _polymarket_player_token,
         _polymarket_token_alt43,
+        prop_row_line,
     )
+
+    # CANONICAL, like the join: the slug decodes to `player_assists` while a board LABEL row asks for
+    # `assists` (NHL) or `receiving yards` (NFL). The join already matched them as one market. Behind
+    # `SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET` on THIS role (live-odds-worker), default OFF: absent,
+    # a label row refuses `prop_slug_market_disagrees` exactly as before.
+    if str(os.environ.get("SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET") or "").strip().lower() in {
+        "1", "on", "true", "yes"
+    }:
+        market = canonical_market_key(getattr(request, "sport", None), market) or market
+    if prop.get("market") != market:
+        return "prop_slug_market_disagrees"
+
+    # A line-less YES/NO prop row (NFL anytime TD) reads as over 0.5 -- the join's own rule.
+    line = prop_row_line(market, getattr(request, "line", None))
+    if line is None:
+        return "prop_line_unreadable"
+    if abs(line - float(prop.get("line"))) > 1e-9:
+        return "prop_slug_line_disagrees"
 
     player = getattr(request, "player_name", None)
     tokens = {_polymarket_player_token(player), _polymarket_token_alt43(player)} - {None}
@@ -1998,6 +2010,7 @@ def _polymarket_signed_spread_index(request, slug: str, outcomes: list) -> tuple
     The venue's `yesLegIndex` is checked by the caller as a separate witness.
     """
     from syndicate.features.shared.polymarket_board_join import (
+        ALL_MEASURED_SIGNED_SPREAD_LEAGUES,
         _has_segment,
         _line_from_modifiers,
         _signed_spread_applies,
@@ -2012,9 +2025,14 @@ def _polymarket_signed_spread_index(request, slug: str, outcomes: list) -> tuple
         return None, "spread_slug_unparseable"
     if _has_segment(parsed.get("modifiers") or []):
         return None, "spread_slug_is_a_segment"
-    league = {"cfb": "ncaaf"}.get(str(parsed.get("league") or ""), parsed.get("league"))
+    league = {"cfb": "ncaaf", "cbb": "ncaab", "wcbb": "wncaab"}.get(
+        str(parsed.get("league") or ""), parsed.get("league"))
     sport = getattr(request, "sport", None) or league
-    if not _signed_spread_applies(league, [(name, None) for name in outcomes]):
+    # Every MEASURED league, not this role's env: the join (refresh-worker) decides admission
+    # (`SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES`); absent it no college slug reaches here.
+    if not _signed_spread_applies(
+        league, [(name, None) for name in outcomes], ALL_MEASURED_SIGNED_SPREAD_LEAGUES
+    ):
         return None, "spread_side_needs_verified_team_mapping"
     away = getattr(request, "away_team", None)
     home = getattr(request, "home_team", None)
@@ -2355,7 +2373,10 @@ def _polymarket_resolve_market(request) -> tuple | None:
         # row, so a disagreement is a join defect, and it refuses by name.
         refusal = _gte_prop_disagreement(prop, request, market)
         if refusal is None:
-            wanted = {"over": "yes", "under": "no"}.get(our_side)
+            from syndicate.features.shared.polymarket_board_join import prop_side_outcome
+
+            # over/under, or yes/no on a YES/NO prop row (NFL anytime TD).
+            wanted = prop_side_outcome(our_side)
             names = [str(name or "").strip().lower() for name in outcomes]
             if wanted is None:
                 refusal = "prop_side_not_over_under"

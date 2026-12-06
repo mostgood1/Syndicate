@@ -220,8 +220,47 @@ _PROP_FAMILIES_BY_LEAGUE: dict[str, dict[str, str]] = {
         "pts": "player_points",
         "ast": "player_assists",
     },
+    # NFL  [2026-12-06, lane portfolio-monitor]. MEASURED 2026-12-06 ~17:40Z, Sunday slate: ~3,400 NFL
+    # `astatc-nfl-*` player props listed, 0 matched, because the league had no family map. Listed then:
+    # recyd 530, td 456, rec 359, ryd 234, pyd 195, fpts 99, ptd 88, ratt/patt/pcmp 66 each, scrim 45,
+    # int 44, lrec 38 (e.g. `astatc-nfl-jax-chi-2026-12-06-recyd-dswi-gte10`). Every family here is a
+    # `gte<N>` count the board prices as over/under N-0.5, keyed to the board's own football vocabulary
+    # (`market_keys._FOOTBALL`). NOT admitted: `td` (the board's anytime-TD row is yes/no with no line,
+    # so it needs its own side/line rule in the join AND the executor), `int` (no canonical board key
+    # yet), `fpts`/`scrim`/`lrec` (no board market). Reaches nothing until `nfl` is named in
+    # `SYNDICATE_POLYMARKET_PROP_LEAGUES`.
+    # `td` (anytime TD, 456 listed 12-06) is admitted too, as a YES/NO prop: see `YES_NO_PROP_MARKETS`.
+    "nfl": {
+        "td": "player_anytime_td",
+        "recyd": "player_reception_yds",
+        "rec": "player_receptions",
+        "ryd": "player_rush_yds",
+        "pyd": "player_pass_yds",
+        "ptd": "player_pass_tds",
+        "patt": "player_pass_attempts",
+        "ratt": "player_rush_attempts",
+        "pcmp": "player_pass_completions",
+    },
 }
 PROP_LEAGUES_ENV = "SYNDICATE_POLYMARKET_PROP_LEAGUES"
+# YES/NO PROPS: the board row states no line and a `yes`/`no` side ("Anytime TD", line None, side yes).
+# The venue's `td-<player>-gte1` IS that contract: "at least 1" = over 0.5, Yes = yes. Only `gte1` can
+# match (a line-less row means exactly one TD); `gte2` (2+ TDs) never does. Read by the join and by
+# `execute_portfolio._gte_prop_disagreement` through `prop_row_line` / `prop_side_outcome`.
+YES_NO_PROP_MARKETS = frozenset({"player_anytime_td"})
+
+
+def prop_row_line(market: Any, line: Any) -> float | None:
+    """The row's prop line, or 0.5 for a line-less YES/NO prop row; None when unreadable."""
+    value = _as_float(line)
+    if value is None and str(market or "").strip().lower() in YES_NO_PROP_MARKETS:
+        return 0.5
+    return value
+
+
+def prop_side_outcome(side: Any) -> str | None:
+    """The `gte` contract's outcome a board side buys: over/yes -> `yes`, under/no -> `no`."""
+    return {"over": "yes", "under": "no", "yes": "yes", "no": "no"}.get(str(side or "").strip().lower())
 # Resolver lookups key a player prop by its CANONICAL market (`_resolver_key`). DEFAULT ON since the user's
 # 2026-12-05 20:25:08Z "Load NHL poly tonight" (loaded by worker restarts, no env change, to spare a full
 # down/up on a host under memory pressure). `0`/`off`/`false`/`no` restores the raw-market key.
@@ -1123,12 +1162,36 @@ _ROLE_SIDES = frozenset({"home", "away", "draw"})
 # refusing until read.
 _SIGNED_SPREAD_LEAGUES = frozenset({"mlb", "nba", "nhl", "nfl", "ncaaf"})
 
+# COLLEGE BASKETBALL  [2026-12-06, lane portfolio-monitor]. Not in the 10-24 catalogue sample, so it
+# refused. MEASURED 2026-12-06 ~18:20Z on the stored slate, anchored on each game's MONEYLINE (whose
+# outcomes name the clubs): reading every `asc-` rung as "outcomes[0] = slug-first club at the slug's
+# signed line", the first club's moneyline sat between its best minus rung and its best plus rung
+# for exactly the outcome-0 reading in 27 of 27 cbb games and 29 of 29 wcbb games that bracketed one
+# reading (control: nba 7 of 7); no game bracketed only the other reading. Every rung's outcomes[0]
+# carried the slug's own signed line. ADMITTED ONLY BY NAME in `SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES`
+# (comma list of `ncaab`, `wncaab`), default empty: absent = today's refusal, byte for byte.
+SIGNED_SPREAD_LEAGUES_ENV = "SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES"
+_SIGNED_SPREAD_OPT_IN_LEAGUES = frozenset({"ncaab", "wncaab"})
+ALL_MEASURED_SIGNED_SPREAD_LEAGUES = _SIGNED_SPREAD_LEAGUES | _SIGNED_SPREAD_OPT_IN_LEAGUES
+
+
+def _signed_spread_leagues() -> frozenset[str]:
+    import os as _os
+
+    raw = str(_os.environ.get(SIGNED_SPREAD_LEAGUES_ENV) or "")
+    extra = {t.strip().lower() for t in raw.split(",") if t.strip()}
+    return _SIGNED_SPREAD_LEAGUES | (extra & _SIGNED_SPREAD_OPT_IN_LEAGUES)
+
 _SIGNED_HANDICAP = re.compile(r"^[+-]\d+(?:\.\d+)?$")
 
 
-def _signed_spread_applies(league: Any, outcomes: Any) -> bool:
-    """A measured league's spread whose two outcomes are signed handicaps."""
-    if _norm(league) not in _SIGNED_SPREAD_LEAGUES:
+def _signed_spread_applies(league: Any, outcomes: Any, leagues: Collection[str] | None = None) -> bool:
+    """A measured league's spread whose two outcomes are signed handicaps.
+
+    `leagues` defaults to this role's admission (`_signed_spread_leagues`). The EXECUTOR passes every
+    measured league instead: it only reads a slug the join already chose, and on live-odds-worker the
+    env is not set (the same split that made NBA props refuse there, 12-05)."""
+    if _norm(league) not in (_signed_spread_leagues() if leagues is None else leagues):
         return False
     names = [str(name).strip() for name, _ in (outcomes or ())]
     return len(names) == 2 and all(_SIGNED_HANDICAP.match(n) for n in names)
@@ -1332,7 +1395,7 @@ def _prop_probability_for_side(side: Any, candidate: Mapping[str, Any]) -> float
     positional pick, and never `1 - p` on a one-sided quote (the venue quotes
     one-sided for real: a missing No is a missing price, not 1 - Yes).
     """
-    wanted = {"over": "yes", "under": "no"}.get(_norm(side))
+    wanted = prop_side_outcome(_norm(side))
     if wanted is None:
         return None
     for name, probability in candidate.get("outcomes") or ():
@@ -2372,9 +2435,10 @@ def _join_polymarket_to_board_impl(
                     continue
                 if str(cand_prop.get("token") or "") != prop_token:
                     continue
-                if board_line is None or candidate["line"] is None:
+                _prop_line = prop_row_line(board_market, board_line)
+                if _prop_line is None or candidate["line"] is None:
                     continue
-                if abs(float(candidate["line"]) - float(board_line)) > 1e-9:
+                if abs(float(candidate["line"]) - _prop_line) > 1e-9:
                     continue
             elif board_market in _LINE_BEARING_BOARD_MARKETS:
                 if board_line is None or candidate["line"] is None:

@@ -233,3 +233,37 @@ def test_two_word_nicknames_resolve(sport, nickname, club):
     from syndicate.features.shared.team_aliases import canonical_team
 
     assert canonical_team(sport, nickname) == club
+
+
+# --------------------------------------------------------------------------
+# College basketball signed spreads -- admitted only by SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES
+# [2026-12-06, lane portfolio-monitor]; measured against each game's moneyline (27/27 cbb, 29/29 wcbb).
+# --------------------------------------------------------------------------
+
+_CBB = [_m("asc-cbb-duke-unc-2026-12-06-pos-7pt5", "SPREAD", ("+7.50", "-7.50"), ("0.4400", "0.57"))]
+
+
+def _cbb_row(side, line):
+    return _row("ncaab", "spreads", side, line, "North Carolina Tar Heels", "Duke Blue Devils", "e-cbb",
+                date="2026-12-06")
+
+
+def test_cbb_signed_spread_refuses_by_default(monkeypatch):
+    monkeypatch.delenv(mod.SIGNED_SPREAD_LEAGUES_ENV, raising=False)
+    assert mod.join_polymarket_to_board(_CBB, [_cbb_row("away", 7.5)])["matched"] == 0
+
+
+@pytest.mark.parametrize("side, line, price", [("away", 7.5, 0.44), ("home", -7.5, 0.57)])
+def test_cbb_signed_spread_prices_each_club_when_admitted(monkeypatch, side, line, price):
+    monkeypatch.setenv(mod.SIGNED_SPREAD_LEAGUES_ENV, "ncaab,wncaab")
+    body = mod.join_polymarket_to_board(_CBB, [_cbb_row(side, line)])
+    assert body["matched"] == 1, body["refusals"]
+    assert body["matches"][0]["polymarket_probability"] == pytest.approx(price)
+    # The wrong club's handicap never matches.
+    assert mod.join_polymarket_to_board(_CBB, [_cbb_row(side, -line)])["matched"] == 0
+
+
+def test_signed_spread_env_admits_only_measured_college_leagues(monkeypatch):
+    monkeypatch.setenv(mod.SIGNED_SPREAD_LEAGUES_ENV, "ncaab, soccer, wnba")
+    assert "ncaab" in mod._signed_spread_leagues()
+    assert not {"soccer", "wnba", "wncaab"} & mod._signed_spread_leagues()
