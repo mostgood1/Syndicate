@@ -1725,7 +1725,7 @@ def _null_nonfinite_row_lines(payload: dict[str, object]) -> None:
     on a cached row, like the logo stamp above. Never raises. The writer of the NaN is the board build's (lead).
     """
     try:
-        lists = [payload.get(key) for key in ("ranked_all", "top_opportunities", "recommendations")]
+        lists = [payload.get(key) for key in ("ranked_all", "top_opportunities", "recommendations", "top_live_opportunities")]
         by_sport = payload.get("by_sport")
         if isinstance(by_sport, dict):
             lists.extend(by_sport.values())

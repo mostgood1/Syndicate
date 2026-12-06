@@ -134,7 +134,7 @@ def test_a_nan_line_no_longer_forces_the_walk(monkeypatch):
     assert b"NaN" not in body
 
     payload = {"ranked_all": [{"line": float("inf")}, {"line": 1.5}], "by_sport": {"nba": [{"line": float("nan")}]},
-               "board_contract": {"cards": [{"line": float("nan")}]}}
+               "board_contract": {"cards": [{"line": float("nan")}]}, "top_live_opportunities": [{"line": float("inf")}]}
     intel._null_nonfinite_row_lines(payload)
     assert payload == {"ranked_all": [{"line": None}, {"line": 1.5}], "by_sport": {"nba": [{"line": None}]},
-                       "board_contract": {"cards": [{"line": None}]}}
+                       "board_contract": {"cards": [{"line": None}]}, "top_live_opportunities": [{"line": None}]}
