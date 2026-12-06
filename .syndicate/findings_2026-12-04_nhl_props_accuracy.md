@@ -152,3 +152,31 @@ rows, 188 games (`saves_base.py` in the scratch folder named above). Brier model
 The baseline is better on the point estimate but the paired CIs include zero, and it still loses to the market.
 **Not built.** Re-test with more games (the saves sample grows ~6 games a slate); a saves fix needs a paired CI
 below zero first. Sim and baseline means correlate 0.84, so the sim is not broken, just noisier.
+
+## 2026-12-06: live certification re-checked against stale quotes; live totals priced from the ledger mean
+
+**Stale-quote check.** The green-list grader admits a row whose game state is newer than its quote
+(`live_state_as_of` > `quote_updated_at`), i.e. the model has seen a goal the quote has not. Dropping those rows
+(`lsg_strict.py` in the scratch folder named above), NHL live h2h, 11-05..12-03 unless noted:
+
+| cell | as graded | state not newer than quote |
+|---|---|---|
+| >=10pp, 28 d | -0.0274 [-0.0512, -0.0037] PASS (102 g) | -0.0210 [-0.0408, +0.0010] (109 g) |
+| >=10pp first sighting q<=120, 28 d | -0.0291 [-0.0538, -0.0066] PASS | -0.0102 [-0.0302, +0.0075] |
+| >=10pp since 11-19 | -0.0221 [-0.0500, +0.0076] | -0.0262 [-0.0474, -0.0025] PASS (77 g) |
+
+Part of the measured edge (most of the first-sighting cell) is quote staleness, which a bettor cannot take if the book
+has moved. The 12-14 re-read uses BOTH filters; certification needs the strict one to pass. Lead filed (area:evaluation)
+to re-check every green-list cell the same way.
+
+**Live totals (display only today: `live_resim_published_no_distribution_for_this_market`).** The ledger already
+carries `model_total_mean` on every live NHL totals row. Pricing P(over) as score so far + Poisson(mean - score)
+(`live_totals.py`), quote <= 120 s, one row per (game, line, score), 161 games:
+
+| filter | all rows | gap >= 10 pp |
+|---|---|---|
+| as recorded | -0.0070 [-0.0160, +0.0023] | -0.0239 [-0.0480, -0.0032] (152 g) |
+| state not newer than quote | -0.0052 [-0.0155, +0.0053] | -0.0168 [-0.0419, +0.0075] (144 g), LODO -0.0108 |
+
+Negative-binomial remaining goals (k 20 / 8) changes nothing. Not proven once staleness is removed, so nothing is
+built: it can be re-graded from the ledger at any time with no code. Re-read with the live ML on 12-14.
