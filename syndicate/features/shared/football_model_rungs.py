@@ -583,3 +583,93 @@ def add_nfl_multi_td_rung_rows(grid: list[Any], *, now: Any = None, band: tuple[
             added += 1
     grid.extend(new_rows)
     return {"rows_added": {"multi_td": added}, "refused": refused}
+
+
+# PASS-COMPLETION RUNGS (lane football-model-rungs, coordinator relay 2026-12-06 "build the NFL pass-completions prop
+# model ... default-off, with anchored rungs like the others"). No feed book quotes completions, so there is no main row:
+# each QB's Passing Attempts main row anchors the VOLUME (its fair carried into the attempts model, exactly as the
+# attempts ladder does), and his regressed completion rate (`nfl.pass_completions`) turns attempts into completions.
+# Rows are "Passing Completions" at half-point lines, edge withheld. Needs `SYNDICATE_FOOTBALL_RUNG_ROWS` AND this switch.
+PASS_COMPLETION_ENV = "SYNDICATE_NFL_PASS_COMPLETION_RUNGS"
+PASS_COMPLETION_MARKET = "Passing Completions"
+
+
+def pass_completion_rungs_enabled(env: Mapping[str, str] | None = None) -> bool:
+    import os
+
+    raw = str((env if env is not None else os.environ).get(PASS_COMPLETION_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
+
+
+def add_nfl_pass_completion_rung_rows(grid: list[Any], inputs_for, table: Mapping[str, Any] | None, *, now: Any = None,
+                                      band: tuple[float, float] = P_BAND) -> dict[str, Any]:
+    """"Passing Completions" rows for every pregame QB with a Passing Attempts main row and a completion rate.
+    `inputs_for(stat, player_key)` is `NflPropProjectionIndex.inputs_for`; `table` is `pass_completions.load_table()`."""
+    from datetime import datetime, timezone
+    from syndicate.features.nfl import pass_completions as PC
+    from syndicate.features.nfl.props import _nfl_prop_join_market_key, _nfl_prop_model_probability
+    from syndicate.features.shared.prop_projections import _no_vig_over_probability
+
+    now = now or datetime.now(timezone.utc)
+    added = 0
+    refused: dict[str, int] = {}
+
+    def refuse(reason: str) -> None:
+        refused[reason] = refused.get(reason, 0) + 1
+
+    if not table or not isinstance(table.get("players"), Mapping):
+        return {"rows_added": {"passing_completions": 0}, "refused": {"no_completion_table": 1}}
+    players = table["players"]
+    taken = {(r.get("event_id"), str(r.get("player_name") or "")) for r in grid if isinstance(r, Mapping)
+             and str(r.get("market") or "").strip().casefold() == PASS_COMPLETION_MARKET.casefold()}
+    new_rows: list[dict[str, Any]] = []
+    for (event_id, _label, segment, player), slot in _main_rows(grid, kind="prop", markets=["Passing Attempts"]).items():
+        main = slot["main"]
+        if segment != "full" or (event_id, player) in taken:
+            continue
+        if _started(main, now):
+            refuse("started")
+            continue
+        entry = players.get(PC.name_key(player))
+        if not entry or entry.get("cp") is None:
+            refuse("no_completion_rate")
+            continue
+        parts = _nfl_prop_join_market_key("passing_attempts", player, None).split("::")
+        base = inputs_for(parts[0], parts[1]) if len(parts) >= 2 else None
+        try:
+            sd = float(base["projected_sd"]) if base and base.get("projected_sd") is not None else None
+            n = int(base.get("sample_games") or 0) if base else 0
+        except (TypeError, ValueError):
+            sd, n = None, 0
+        if base is None or n < 2 or not sd:
+            refuse("no_model_inputs")
+            continue
+        center = float(main["line"])
+        fair = _no_vig_over_probability(main)
+        target = 0.5 if fair is None else min(0.99, max(0.01, float(fair)))
+
+        def p_att(mean: float, line: float) -> float:
+            v = _nfl_prop_model_probability(stat="passing_attempts", mean=mean, stdev=sd, n=n, line=line)
+            return 0.0 if v is None else float(v)
+
+        att_mean = _bisect(lambda m: p_att(m, center), target, 0.01, max(10.0, center * 4.0 + 20.0))
+        if att_mean is None:
+            refuse("anchor_unsolvable")
+            continue
+        cp = float(entry["cp"])
+        mean, csd = PC.completion_distribution(att_mean, sd, cp)
+        anchor = {"center": center, "main_line": center, "market": "Passing Attempts", "segment": "full",
+                  "main_fair": None if fair is None else round(float(fair), 4), "anchored_mean": round(mean, 3),
+                  "anchored_attempts": round(att_mean, 3), "completion_rate": cp, "completions_sd": round(csd, 3),
+                  "model_mean": None,
+                  "basis": "nfl_completions_from_anchored_attempts" if fair is not None
+                  else "nfl_completions_from_attempts_no_fair_centred"}
+        x = 0.5
+        while x <= mean + 4.0 * csd:
+            p = PC.p_over(mean, csd, x)
+            if band[0] <= p <= band[1]:
+                new_rows.append(_rung_row(main, PASS_COMPLETION_MARKET, round(x, 1), p, anchor, "over"))
+                added += 1
+            x += 1.0
+    grid.extend(new_rows)
+    return {"rows_added": {"passing_completions": added}, "refused": refused}
