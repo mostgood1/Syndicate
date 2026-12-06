@@ -2034,6 +2034,11 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
                         rung_cov["props"] = _rungs.add_nfl_prop_rung_rows(grid, _prop_index.inputs_for)
                 except Exception:
                     _LOGGER.exception("BOOK_GRID_PROP_RUNG_FAILURE sport=nfl date=%s", selected_date)
+                if _rungs.multi_td_rungs_enabled():
+                    try:
+                        rung_cov["multi_td"] = _rungs.add_nfl_multi_td_rung_rows(grid)
+                    except Exception:
+                        _LOGGER.exception("BOOK_GRID_MULTI_TD_RUNG_FAILURE sport=nfl date=%s", selected_date)
                 game_coverage = {**game_coverage, "football_rungs": rung_cov}
                 print(f"[board_enrichment] FOOTBALL_RUNGS sport=nfl date={selected_date} {rung_cov}", flush=True)
         except Exception:
