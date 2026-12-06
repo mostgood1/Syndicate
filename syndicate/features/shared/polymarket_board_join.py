@@ -138,7 +138,9 @@ _ALT_GAME_LINE_LEAGUES: frozenset[str] = frozenset({"nba"})
 # replayed against that league's rungs; absent = NBA only, byte for byte. A spread rung still pairs only
 # through the signed-spread rule, so ncaab/wncaab also need `SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES`.
 ALT_LINE_LEAGUES_ENV = "SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES"
-_ALT_GAME_LINE_OPT_IN_LEAGUES: frozenset[str] = frozenset({"ncaab", "wncaab", "nfl", "ncaaf"})
+# `nhl` [2026-12-06, lane nhl-period-lines]: `nhl/model_rungs.py` rows replayed against the 12-06 slate, 4 pregame
+# games: off 0 -> 106 matched (66 totals, 40 puck lines), |row - venue| median 0.02-0.03, p90 0.06, 0 over 15 pp.
+_ALT_GAME_LINE_OPT_IN_LEAGUES: frozenset[str] = frozenset({"ncaab", "wncaab", "nfl", "ncaaf", "nhl"})
 
 
 def _alt_game_line_leagues() -> frozenset[str]:

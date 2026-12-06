@@ -2206,6 +2206,19 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
         except Exception:
             _LOGGER.exception("BOOK_GRID_PROP_PROJECTION_FAILURE sport=nhl date=%s", selected_date)
             prop_coverage = {"supported": True, "error": "prop projection join failed", "rows_with_projection": 0}
+        # MODEL-ONLY VENUE RUNGS (lane nhl-period-lines, 2026-12-06). ABSENT = OFF. Appended AFTER both joins
+        # above, so neither sees a rung row; edge withheld on every one (`nhl/model_rungs.py`).
+        try:
+            from syndicate.features.nhl import model_rungs as _nhl_rungs
+
+            if _nhl_rungs.enabled() and isinstance(grid, list):
+                from syndicate.features.nhl.game_projections import load_nhl_game_projections as _load_nhl
+
+                rung_cov = _nhl_rungs.add_nhl_rung_rows(grid, _load_nhl(selected_date))
+                game_coverage = {**game_coverage, "nhl_rungs": rung_cov}
+                print(f"[board_enrichment] NHL_RUNGS date={selected_date} {rung_cov}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_RUNG_FAILURE sport=nhl date=%s", selected_date)
         return _merge_nfl_coverage(game_coverage, prop_coverage)
 
     if sport in ("ncaab", "wncaab"):
