@@ -20104,3 +20104,9 @@ the full block, including any ORPHANED 'to resume' note.
 - Files: none (ledger-only)
 - Verdict: GOAL MET. 1 CLOSED block moved to lanes_closed.md (owner f66a30a8 idle 241m, block 243m old at the gate); closed-lane-archive-20261205-1446 waits (116m).
 - Moved: closed-lane-archive-20261205-1250. Reading: `.syndicate/log/2026-12-05.md` 22:55Z.
+
+### closed-lane-archive-20261205-1855 — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session 954b0b94-869b-47b1-8f98-0b16e8038573
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET — owner_liveness SAFE (owner 241m idle, block 247m old), dry run + apply verified, no new invariant FAIL.
+- Moved: closed-lane-archive-20261205-1446. Waited: closed-lane-archive-20261205-1652 (owner 121m < 240m). Detail: log/2026-12-06.md.
