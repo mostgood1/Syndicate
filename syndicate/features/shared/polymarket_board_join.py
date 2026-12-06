@@ -407,14 +407,41 @@ def admitted_prop_leagues() -> frozenset[str]:
     return frozenset({"mlb"} | (extra & set(_PROP_FAMILIES_BY_LEAGUE)))
 
 
+# NHL CLUB SAVES, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-06; NHL owner's lead). ABSENT = OFF.
+#
+# The venue lists `astatc-nhl-<away>-<home>-<date>-saves-<club>-gte<N>` (55 on 12-06), settled on the CLUB's saves
+# -- every goalie it dresses. The board priced one goalie (`SAVES`), so these never joined. The NHL owner's
+# `team_total_saves` rows (`syndicate/features/nhl/prop_rungs.py`, `team` = the club's full name) are the same bet.
+# The club token must be one of the slug's own two club tokens, and the board row's `team` must be its own
+# `home_team` or `away_team`: both sides resolve to `club:home` / `club:away`, so no name matching is guessed.
+NHL_CLUB_SAVES_ENV = "SYNDICATE_POLYMARKET_NHL_CLUB_SAVES"
+NHL_CLUB_SAVES_MARKET = "team_total_saves"
+
+
+def _nhl_club_saves_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(NHL_CLUB_SAVES_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _board_club_token(row: Mapping[str, Any]) -> str | None:
+    """`club:home` / `club:away` for a club-saves board row, or None when its `team` is neither club."""
+    team = _norm(row.get("team"))
+    if not team:
+        return None
+    sides = [side for side in ("home", "away") if _norm(row.get(f"{side}_team")) == team]
+    return f"club:{sides[0]}" if len(sides) == 1 else None
+
+
 def _prop_board_markets(league: str, leagues: frozenset[str]) -> frozenset[str]:
     if league == "soccer" and _soccer_props_on():
         return frozenset(_SOCCER_PROP_FAMILIES.values()) | frozenset(_SOCCER_YES_NO_FAMILIES.values())
     if league not in leagues:
         return frozenset()
+    club = frozenset({NHL_CLUB_SAVES_MARKET}) if league == "nhl" and _nhl_club_saves_on() else frozenset()
     return frozenset((_PROP_FAMILIES_BY_LEAGUE.get(league) or {}).values()) | frozenset(
         _yes_no_prop_families(league).values()
-    )
+    ) | club
 
 # `gte2` -> 2.0. At-least-N. Distinct from `_GT_TOKEN` (`gt10pt5`, strictly
 # more than): both appear in venue slugs and they differ by half a rung.
@@ -1511,6 +1538,13 @@ def _parse_player_prop(parsed: Mapping[str, Any], leagues: frozenset[str] | None
     family, token, threshold = modifiers
     if soccer:
         token = _strip_soccer_token_prefix(token)
+    if league == "nhl" and family == "saves" and _nhl_club_saves_on():
+        # `saves-<club>`: the club must be one of the slug's own two clubs (see NHL_CLUB_SAVES_ENV).
+        gte = _GTE_TOKEN.match(threshold)
+        side = [s for s in ("home", "away") if str(parsed.get(s) or "").strip().lower() == token]
+        if not gte or len(side) != 1 or int(gte.group("num")) < 1:
+            return None
+        return {"market": NHL_CLUB_SAVES_MARKET, "token": f"club:{side[0]}", "line": int(gte.group("num")) - 0.5}
     board_market = families.get(family)
     if board_market is None:
         return None
@@ -2354,6 +2388,8 @@ def _join_polymarket_to_board_impl(
         _canon_mk = _canon_market(board_row.get("sport"), _raw_mk) or _raw_mk
         if _canon_mk not in _prop_board_markets(_norm(board_row.get("sport") or sport), prop_leagues):
             continue
+        if _canon_mk == NHL_CLUB_SAVES_MARKET:
+            continue  # a club, not a person: no token-collision bookkeeping
         _tok = _polymarket_player_token(board_row.get("player_name"))
         if not _tok:
             continue
@@ -2384,6 +2420,18 @@ def _join_polymarket_to_board_impl(
             # stopped quoting.
             _canon_mk = _canon_market(board_row.get("sport"), board_market) or board_market
             if (
+                prop_join_enabled
+                and _canon_mk == NHL_CLUB_SAVES_MARKET
+                and _canon_mk in _prop_board_markets(_norm(board_row.get("sport") or sport), prop_leagues)
+            ):
+                # A CLUB prop (NHL_CLUB_SAVES_ENV): the token is the row's own side of the fixture.
+                prop_token = _board_club_token(board_row)
+                if not prop_token:
+                    refuse("club_saves_team_not_in_fixture")
+                    continue
+                board_market = _canon_mk
+                is_prop = True
+            elif (
                 prop_join_enabled
                 and _canon_mk in _prop_board_markets(_norm(board_row.get("sport") or sport), prop_leagues)
             ):

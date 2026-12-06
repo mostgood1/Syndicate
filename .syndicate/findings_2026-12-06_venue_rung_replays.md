@@ -191,3 +191,24 @@ c0654e410 (hook). Inputs: the 12-06 NBA book grid artifact (6,000 of 6,018 rows)
 - **Over/under flips** (model and venue on opposite sides of 0.5, gap > 5 pp): **0**.
 - **2026-12-06 NBA PROP RUNG REPLAY PASS** (matching and display). **AK REPLAY PASS** (window item AK, SYNDICATE_NBA_PROP_RUNG_ROWS). The edge stays withheld and the rows stay refused for
   betting, per the module's contract. Blocks should be watched, or left out, if anything ever prices off these rows.
+
+## 2026-12-06 23:08Z: NHL club saves, Polymarket `saves-<club>` vs `team_total_saves` (NHL owner's lead; lane portfolio-monitor)
+
+Switch `SYNDICATE_POLYMARKET_NHL_CLUB_SAVES` (absent = off). The venue's club token must be one of the slug's own two
+clubs, and the board row's `team` must be its own home or away club. Both sides resolve to `club:home` / `club:away`, so
+no name matching is guessed.
+
+Replay: `C:\tmp\pm_deposit\savesreplay.py`. It uses the 12-06 NHL grid plus `add_nhl_prop_rung_rows`, giving 247 club
+saves rows for 8 clubs (110 rows refused as started). The venue lists 55 saves markets.
+
+- **Off:** 0 matched.
+- **On:** 62 sides on 33 of the 55 contracts. The rest: 20 are quoted one-sided (`outcomes_count_mismatch`) and 4 were
+  refused `ladder_not_monotonic`.
+- **Each club pairs only with its own contract,** tested both ways.
+- **Gap |model P(over) - venue no-vig mid|,** all pregame: n 33, median 0.015, p90 0.137, 3% over 15 pp. The signed
+  median is -0.005.
+- **Flips:** 2, both with the model under the venue: BUF 22+ 0.49 vs 0.60, and CHI 23+ 0.45 vs 0.60. That is the side
+  the module names (a pulled starter's relief saves are not in the mean).
+- **Verdict.** 2026-12-06 NHL CLUB SAVES JOIN PASS for matching and display. The tail is wider than the other prop
+  families (p90 0.137 vs about 0.07). The edge stays withheld, and these rows stay refused for betting until the
+  relief-goalie term is priced.

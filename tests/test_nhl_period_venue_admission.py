@@ -322,3 +322,52 @@ def test_soccer_prefix_strip_keeps_a_short_plain_token():
     assert pm._strip_soccer_token_prefix("lg1amigou") == "amigou"
     assert pm._strip_soccer_token_prefix("joaval") == "joaval"
     assert pm._strip_soccer_token_prefix("lalxyz") == "lalxyz"
+
+
+# --- Polymarket NHL club saves (`saves-<club>` vs the NHL owner's `team_total_saves` rows) ------------------------
+
+_SAVES_MARKETS = [
+    _m("astatc-nhl-sj-pit-2026-12-06-saves-pit-gte25", "PROP", ("Yes", "No"), ("0.5500", "0.47")),
+    _m("astatc-nhl-sj-pit-2026-12-06-saves-sj-gte28", "PROP", ("Yes", "No"), ("0.4000", "0.61")),
+]
+
+
+def _saves_row(team, side, line):
+    return {"event_id": "g1", "sport": "nhl", "kind": "prop", "market": "team_total_saves", "team": team,
+            "player_name": None, "side": side, "line": line, "segment": "full",
+            "home_team": "Pittsburgh Penguins", "away_team": "San Jose Sharks", "selected_date": None,
+            "commence_time": "2026-12-07T00:00:00Z"}
+
+
+def _saves_join(rows, monkeypatch):
+    monkeypatch.setenv(pm.PROP_LEAGUES_ENV, "nhl")
+    return pm.join_polymarket_to_board(_SAVES_MARKETS, rows, selected_date=DATE)
+
+
+def test_club_saves_off_never_matches(monkeypatch):
+    monkeypatch.delenv(pm.NHL_CLUB_SAVES_ENV, raising=False)
+    rep = _saves_join([_saves_row("Pittsburgh Penguins", "over", 24.5)], monkeypatch)
+    assert rep["matched"] == 0
+
+
+def test_club_saves_on_pairs_each_club_with_its_own_contract(monkeypatch):
+    monkeypatch.setenv(pm.NHL_CLUB_SAVES_ENV, "on")
+    rows = [_saves_row("Pittsburgh Penguins", "over", 24.5), _saves_row("Pittsburgh Penguins", "under", 24.5),
+            _saves_row("San Jose Sharks", "over", 27.5), _saves_row("San Jose Sharks", "over", 24.5)]
+    rep = _saves_join(rows, monkeypatch)
+    by = {(m["side"], m["line"], m["polymarket_slug"]) for m in rep["matches"]}
+    assert ("over", 24.5, "astatc-nhl-sj-pit-2026-12-06-saves-pit-gte25") in by
+    assert ("under", 24.5, "astatc-nhl-sj-pit-2026-12-06-saves-pit-gte25") in by
+    assert ("over", 27.5, "astatc-nhl-sj-pit-2026-12-06-saves-sj-gte28") in by
+    # San Jose at 24.5 must not take Pittsburgh's 25+ contract.
+    assert rep["matched"] == 3
+    prob = {(m["side"], m["line"]): m["polymarket_probability"] for m in rep["matches"]}
+    assert prob[("over", 24.5)] == pytest.approx(0.55) and prob[("under", 24.5)] == pytest.approx(0.47)
+
+
+def test_club_saves_a_team_outside_the_fixture_or_a_foreign_club_token_refuses(monkeypatch):
+    monkeypatch.setenv(pm.NHL_CLUB_SAVES_ENV, "on")
+    rep = _saves_join([_saves_row("Boston Bruins", "over", 24.5)], monkeypatch)
+    assert rep["matched"] == 0 and rep["refusals"].get("club_saves_team_not_in_fixture") == 1
+    assert pm._parse_player_prop(pm.parse_slug("astatc-nhl-sj-pit-2026-12-06-saves-bos-gte25"),
+                                 frozenset({"nhl"})) is None
