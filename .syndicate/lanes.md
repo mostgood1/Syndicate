@@ -1611,12 +1611,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - CORRECTION 2026-12-06 ~1:40 AM CST (soccer owner, session 965e2b26; after the board-memory owner dropped both soccer loads from the 12-06 1:05 AM restart): SOCCER IS NOT PAPER-ONLY. /api/portfolio/live periods.by_sport, all dates: 141 soccer live-money orders, $343.04 staked (Kalshi 54, Polymarket 87). Per-day walk 11-20..12-05: 34 live soccer orders (11-20 9, 11-21 11, 11-22 9, 11-23 1, 11-29 2, 12-04 2): full-game totals 17, btts 8, h2h 8, alternate_totals_corners 1. No code gate keeps soccer paper (SYNDICATE_KALSHI_SOCCER_RESOLVERS=1 armed on refresh-worker; no soccer exclusion in the live executor). Every 'paper-only, betting change no' in this lane and its five merged lanes is WITHDRAWN. Reclassified: LIVE_SIDE_ANCHOR = betting change YES (moves the live h2h/spreads model probability on markets placed live). HALF_PRICING = YES (prices h1/h2 rows the board could not before). LIVE_SCORER_RACE = YES by default (no live first/last scorer order seen, but nothing excludes one). SOCCERSIM_FAST = NO (numbers identical in every test). LEDGER_MATCH_STATE = record-only fields on the live ledger; NO unless the board-memory owner finds an executor reader. The YES items need a betting-change window and Amyn's LOAD YES, re-asked with the live exposure stated; the 12-04/12-05 approvals were given on a wrong premise. Scripts: C:/SyndicateProd/soccer_owner/live_by_sport.py, live_soccer_by_month.py.
 
-### closed-lane-archive-20261206-0911 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 8b7cca4e-4c1f-45ea-946b-c613649aad38
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. owner_liveness.py --idle-min 240 read the one CLOSED block SAFE (owner 05bcf585 241m, block 245m); moved, invariants unchanged. Reading in .syndicate/log/2026-12-06.md.
-- Moved: closed-lane-archive-20261206-0504
-
 ### nfl-live-cells — OPEN — opened 2026-12-06 — session 3f2eb516-a358-450d-82ce-752a798b5b31
 - Area: football
 - Goal: Replace the global NFL live spread/total distribution gate with a per-cell one (user 12-06: every game, every line its own entity): default-off SYNDICATE_NFL_LIVE_DISTRIBUTIONS off|record|cells; record keeps every tick's margin/total histograms + state in the live evidence log (in-band ticks too) for per-cell grading; cells publishes marginDist/totalRunsDist only for allowlisted (market, quarter, score-gap) cells, list starts empty
@@ -1664,6 +1658,12 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
+### closed-lane-archive-20261206-1322 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session abfeabc9-848b-4c99-bc2e-4a4869e63bd0
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 read SAFE for the one CLOSED block; dry run, apply and invariant check clean (no new FAIL).
+- Moved: closed-lane-archive-20261206-0911. Table and narrative: log/2026-12-06.md 19:25Z.
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
@@ -1679,6 +1679,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261205-2305` — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session 66f1ce3b-4b4c-45e8-919f-57d8162a1603
 - `closed-lane-archive-20261206-0100` — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session f7fce4e1-e091-44b9-b15e-841318cedc65
 - `closed-lane-archive-20261206-0504` — CLOSED 2026-12-06 (GOAL MET: 2 blocks archived) — opened 2026-12-06 — session 05bcf585-9e3a-47b0-8e56-0700aee5fab9
+- `closed-lane-archive-20261206-0911` — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 8b7cca4e-4c1f-45ea-946b-c613649aad38
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `ncaaf-end-of-half-heldout` — CLOSED 2026-12-03 (FIT FAIL: no ship; the NCAAF 2026 wk9-14 held-out stays UNREAD) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243

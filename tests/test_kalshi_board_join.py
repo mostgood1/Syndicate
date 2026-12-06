@@ -1105,6 +1105,23 @@ def _ml_rows(sport, away, home, event_id="evt-ml", sides=("away", "home"), line=
     ]
 
 
+def _soccer_club_names_present() -> bool:
+    from syndicate.features.shared.team_aliases import _soccer_alias_to_name
+
+    return bool(_soccer_alias_to_name())
+
+
+# THE SOCCER CLUB MAP IS BUILT FROM GIT-TRACKED DATA (`data/soccer_source/<league>/.../team_branding/*.csv`,
+# `team_aliases._soccer_alias_to_name`). A session worktree opened without `--with-data` has none, every soccer club
+# resolves to None and these tests read "event_not_on_our_board" -- an environment, not a matcher, failure (measured
+# 2026-12-06: 5 fail in such a worktree, 58 of 58 pass with SYNDICATE_DATA_ROOT pointing at a tree that has data/).
+# The fleet has the files. Skipped, with the reason, rather than failing for a checkout that cannot see the input.
+_needs_soccer_club_names = pytest.mark.skipif(
+    not _soccer_club_names_present(),
+    reason="no soccer team_branding data in this checkout (a worktree without --with-data); set SYNDICATE_DATA_ROOT",
+)
+
+
 def _ml_join(markets, rows, monkeypatch, date):
     monkeypatch.setenv("SYNDICATE_KALSHI_GAME_LINES", "1")
     return join_kalshi_to_board(markets, rows, selected_date=date)
@@ -1168,6 +1185,7 @@ def test_moneyline_row_with_a_nan_line_still_matches(monkeypatch):
     assert _resolved(report, rows[1]) == (110, "KXMLBGAME-26AUG242140MINATH-ATH")
 
 
+@_needs_soccer_club_names
 def test_every_moneyline_match_is_the_leg_the_order_builder_buys(monkeypatch):
     """THE COUPLING TEST for moneylines, twin of `test_kalshi_orders`'s spread
     one. `_side_to_kalshi` derives the leg from the row's side alone (h2h
@@ -1205,6 +1223,7 @@ def _laliga_rows():
     return _ml_rows("soccer", "Espanyol", "Villarreal", sides=("home", "away", "draw"))
 
 
+@_needs_soccer_club_names
 def test_soccer_team_win_prices_only_the_named_club_never_the_no_leg(monkeypatch):
     """THREE-WAY. NO on "Villarreal wins" pays on a draw too, so it is NOT the
     Espanyol row's bet. Pricing the other club's row with the NO quote would be
@@ -1219,6 +1238,7 @@ def test_soccer_team_win_prices_only_the_named_club_never_the_no_leg(monkeypatch
     assert _resolved(report, draw) == (None, None)
 
 
+@_needs_soccer_club_names
 def test_soccer_draw_leg_prices_the_draw_row_yes(monkeypatch):
     """`Tie is the result` -> subject "draw". `_side_for_team` cannot place a
     draw, so it refused `team_side_unresolved`. The draw row takes YES; NO on a
@@ -1236,6 +1256,7 @@ def test_soccer_draw_leg_prices_the_draw_row_yes(monkeypatch):
     assert _resolved(report, away) == (300, "KXLALIGAGAME-26OCT30VILESP-ESP")
 
 
+@_needs_soccer_club_names
 def test_a_club_code_that_collides_in_its_series_family_refuses(monkeypatch):
     """KXUEL lists `CEL` for Celtic AND Celje, so `build_club_code_names` drops
     it -- and the matcher then fell back to the GLOBAL soccer map, where `CEL`
@@ -1266,6 +1287,7 @@ def test_a_collided_code_is_reported_by_family():
     assert build_club_code_collisions(markets) == {"KXUEL": {"CEL"}}
 
 
+@_needs_soccer_club_names
 def test_soccer_btts_yes_and_no_rows_take_their_own_legs(monkeypatch):
     """"Will both teams score?" names no club (subject "btts"), so the team
     branch refused it; and its line is None, so the index missed it first. YES
