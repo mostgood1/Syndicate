@@ -66036,3 +66036,8 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - why: an NFL game whose re-sim is refused (key_player_out: WSH @ TEN after Jayden Daniels went out; DET @ ATL; or uninformative_probability) keeps writing live rows with no live_state_as_of (WSH @ TEN: last live_state_as_of 18:11Z, rows through 18:39Z), so it dropped out of the live count (coordinator relay).
 - verify: build 12:48:38 PM CST `ok ... fleet_copy=ok`; WSH @ TEN, DET @ ATL and JAX @ CHI all read LIVE; Needs attention 3 (unchanged, cheat-sheets items). tests/test_owner_watch.py 18 passed.
 - betting change: no
+
+## 2026-12-06 23:10Z — VERIFY: web 75dee4a0f (live opportunity lines nulled) — lane surface-consistency-oversight
+- loaded: 2026-12-06 13:06:11Z (entry above); fleet now at 4618a3718 (another lane's ff, carries it).
+- betting change: no
+- verify: MET. QUERY_STAGE_MS 13:07Z..23:03Z 12-06: nan_walk true 0 of 136 (was 51 of 134 in the prior window); 0 BOARD_NONFINITE_PATHS lines (was 40). The window includes the Sunday NFL slate live (18Z..23Z), the population the walks came from.
