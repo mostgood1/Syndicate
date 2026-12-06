@@ -1741,7 +1741,116 @@ def _board_rows_for_join(selected_date: str | None) -> list[dict]:
 
     shortlist = read_layer2_shortlist(str(selected_date or ""))
     rows = (shortlist or {}).get("rows") if isinstance(shortlist, dict) else None
-    return [r for r in (rows or []) if isinstance(r, dict)]
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    # The joins must see the same rows the commit prices, so the order
+    # candidates are merged here too (absent flag = the shortlist unchanged).
+    rows, _report = merge_order_candidates(rows, str(selected_date or ""))
+    return rows
+
+
+# ORDER CANDIDATES READER (lane portfolio-monitor, 2026-12-06; board writer in
+# `layer2_order_candidates`, PR #183). The props census measured the order path
+# reaching ~15% of prop rows (NBA 384 of 2,420; NHL Kalshi props 237 of 753
+# against the shortlist vs 524 against the grid) because it read the DISPLAY
+# shortlist, whose per-sport / total / per-game caps bound what a person reads.
+# The board now writes every value-floor PROP row, taken before those caps, to
+# `<data_root>/layer2/order_candidates/order_candidates_<date>.json`. Under this
+# flag the commit (and its venue joins) read those rows beside the shortlist.
+# Candidates carry the board's own `suggested` stamp (`_stamp_suggested` runs on
+# every candidate before `select_shortlist`), so `suggested_rows` still gates
+# them exactly like shortlist rows. ABSENT = OFF; ON is a betting change.
+ORDER_CANDIDATES_READER_ENV = "SYNDICATE_PORTFOLIO_ORDER_CANDIDATES"
+ORDER_CANDIDATES_MAX_AGE_S = 2 * 3600.0
+
+
+def order_candidates_reader_enabled() -> bool:
+    raw = str(os.environ.get(ORDER_CANDIDATES_READER_ENV) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def _candidate_identity(row: Mapping[str, Any]) -> tuple:
+    line = row.get("line")
+    try:
+        line = round(float(line), 2)
+    except (TypeError, ValueError):
+        line = None
+    return (
+        str(row.get("sport") or "").strip().lower(),
+        str(row.get("event_id") or ""),
+        str(row.get("market") or "").strip().lower(),
+        str(row.get("segment") or "full").strip().lower() or "full",
+        str(row.get("player_name") or "").strip().lower(),
+        line,
+        str(row.get("side") or row.get("selection") or "").strip().lower(),
+    )
+
+
+def merge_order_candidates(
+    rows: list,
+    selected_date: str,
+    *,
+    read: Any = None,
+    enabled: bool | None = None,
+    now: float | None = None,
+) -> tuple[list, dict[str, Any]]:
+    """`(rows + candidate prop rows not already present, report)`.
+
+    Every refusal is NAMED in the report and leaves `rows` unchanged:
+    `module_absent` (the writer has not landed), `artifact_absent`,
+    `date_mismatch`, `stale` (older than ORDER_CANDIDATES_MAX_AGE_S: a writer
+    switched off mid-day must not leave a frozen list in the order path).
+    """
+    if not (order_candidates_reader_enabled() if enabled is None else enabled):
+        return rows, {"enabled": False}
+    report: dict[str, Any] = {"enabled": True, "shortlist_rows": len(rows)}
+    if read is None:
+        try:
+            from syndicate.features.shared.layer2_order_candidates import read_order_candidates as read
+        except ImportError:
+            report["status"] = "module_absent"
+            return rows, report
+    payload = read(selected_date)
+    if not isinstance(payload, Mapping):
+        report["status"] = "artifact_absent"
+        return rows, report
+    if str(payload.get("date") or "") != str(selected_date):
+        report["status"] = "date_mismatch"
+        return rows, report
+    stamp = str(payload.get("generated_at") or "")
+    try:
+        from datetime import datetime as _dt
+
+        age = (time.time() if now is None else now) - _dt.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        age = None
+    report["age_s"] = None if age is None else round(age)
+    if age is None or age > ORDER_CANDIDATES_MAX_AGE_S:
+        report["status"] = "stale"
+        return rows, report
+    seen = {_candidate_identity(r) for r in rows if isinstance(r, Mapping)}
+    added: dict[str, int] = {}
+    duplicates = 0
+    merged = list(rows)
+    for row in payload.get("rows") or []:
+        if not isinstance(row, Mapping) or str(row.get("kind") or "") != "prop":
+            continue
+        key = _candidate_identity(row)
+        if key in seen:
+            duplicates += 1
+            continue
+        seen.add(key)
+        extra = dict(row)
+        extra["order_candidate"] = True
+        merged.append(extra)
+        added[key[0]] = added.get(key[0], 0) + 1
+    report.update(status="merged", added=sum(added.values()), added_by_sport=dict(sorted(added.items())),
+                  already_on_shortlist=duplicates)
+    print(
+        f"[portfolio_commit] ORDER_CANDIDATES date={selected_date} added={report['added']} "
+        f"by_sport={report['added_by_sport']} duplicates={duplicates} age_s={report['age_s']}",
+        flush=True,
+    )
+    return merged, report
 
 
 
@@ -2410,6 +2519,9 @@ def run_portfolio_commit(
     rows = shortlist.get("rows")
     if not isinstance(rows, list):
         return {"status": "skipped", "reason": "shortlist_has_no_rows_key", "date": normalized}
+    # ORDER CANDIDATES (SYNDICATE_PORTFOLIO_ORDER_CANDIDATES, absent = off): every
+    # value-floor prop row beside the display shortlist, gated by `suggested` below.
+    rows, order_candidates_report = merge_order_candidates(rows, normalized)
 
     # SUGGESTED ONLY -- see `suggested_rows`. A shortlist built entirely before the
     # flag existed leaves the previous plan standing instead of writing an empty one.
@@ -2535,6 +2647,7 @@ def run_portfolio_commit(
     # exactly backwards as a status line. The flags are worker-side facts, so
     # the worker records them.
     plan["suggested_gate"] = suggested_gate
+    plan["order_candidates"] = order_candidates_report
     plan["job_state"] = {
         "commit_enabled": True,
         "execution_enabled": _execution_enabled(),

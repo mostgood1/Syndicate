@@ -113,3 +113,154 @@ main lines) and `nba_team_total_rows.add_team_total_rows` with `SYNDICATE_NBA_TE
     0 mismatches.
   - Kalshi ask minus model: median +1.4 pp, p10 -0.4, p90 +3.0. That is the spread plus the fee, not an edge.
   - Venue-quote suites: 98 passed, and the same 3 NCAAF registry-data failures appear on clean main.
+
+## 2026-12-06 22:40Z: NHL period lines, the Kalshi period guard, NCAAF rungs, prop census (lane portfolio-monitor)
+
+Read-only replays on the fleet at nice 19, code = origin/main + this branch. Scripts in `C:\tmp\pm_deposit\`
+(nhlperreplay.py, guardlive.py, fbanch.py, propcensus.py, runcensus*.sh, socmatch.py).
+
+### NHL period lines (switches `SYNDICATE_KALSHI_NHL_PERIOD_LINES`, `SYNDICATE_POLYMARKET_NHL_PERIOD_LINES`; absent = off)
+- Board period rows arrive with batch item Y, so the replay uses synthetic p1-p3 rows for tonight's 6 games: totals at
+  0.5-4.5 and both orientations of spreads at 1.5/2.5. It also includes full-game totals at 2.5-4.5.
+- Off: Kalshi 0 period matches; Polymarket 34 (all full-game totals, unchanged).
+- On: Kalshi 177 (109 totals, 68 spreads across KXNHL1P/2P/3P TOTAL and SPREAD); Polymarket +192 period matches
+  (p1 60, p2 60, p3 72).
+- Cross-venue agreement on the 162 rows both venues price: median |Kalshi - Polymarket| 0.02, p90 0.04, 0 over 15 pp.
+- Period winners (KXNHL1P, Polymarket `atc-...-p1-<club>`) stay refused. Both venues make a tied period lose for each
+  club, while the board's period h2h refunds the tie, so they are different bets.
+- **2026-12-06 NHL PERIOD REPLAY PASS (orientation + cross-venue agreement; synthetic rows, item Y not loaded).**
+
+### Kalshi NHL period guard (unconditional)
+- KXNHL1P/2P/3PTOTAL were classified as FULL game: `_SEGMENT_MARKER_RE` had no hockey-period marker.
+- With the old regex, 42 period-total contracts paired with full-game totals rows at 2.5-4.5. Those lines are what
+  item AH's NHL alt rung rows add. With `(?<=NHL)[1-3]P` the count is 0.
+- Today's real NHL join input (566 rows, shortlist + grid game lines) is unaffected: 282 matches before and after,
+  0 differences. AH must not load without this commit on main.
+
+### NCAAF rungs vs Polymarket (football's 2026-12-12 anchored file, Army-Navy, 33 rows)
+- Alt-line leagues absent: 0 matches. With `ncaaf`: 36 (22 spreads_alt, 14 totals_alt). This reproduces football's
+  count.
+- Raw gap: spreads median 0.069, p90 0.102, 1 row over 15 pp; totals median 0.078, p90 0.102, 0 over 15 pp.
+- Polymarket's paired sides sum to a median of 1.14. After removing that overround: spreads median 0.038,
+  p90 0.079; totals median 0.050, p90 0.076; 0% over 15 pp.
+- **2026-12-06 AE NCAAF REPLAY PASS (ncaaf may join AE's alt-line leagues; one game, effective from 12-12).**
+
+### Prop census, 12-06, venue listed vs matched (today's markets; vs full book grid / vs layer-2 shortlist)
+
+| sport | Kalshi listed | matched grid / shortlist | Polymarket listed | matched grid / shortlist | main reason |
+|---|---|---|---|---|---|
+| NBA | 1,580 | 523 / 80 | 2,636 | 553 / 88 | rung_miss: the board has one book line per player, the venues list ladders |
+| NHL | 862 | 597 / 311 | 731 | 353 / 234 | player_not_listed (211 goals); saves are per club, not per goalie |
+| NFL | 358 | 90 / 56 | 1,875 | 277 / 103 | rung_miss + fixture_miss (football owner's rungs) |
+| Soccer | 0 | n/a | 519 | 0 / 0 | no soccer prop family mapped (fixed below, default-off) |
+| NCAAB | 0 | n/a | 84 | 0 | only race-to-N team contracts; no board props |
+| NCAAF, WNBA | 0 | n/a | 0 | n/a | none listed today |
+
+- The shortlist (the order path) carries far fewer players than the grid. On NBA it is 384 prop rows of 2,420, so
+  orders reach ~15% of what the rail can show.
+- The book grid is TRUNCATED at 6,000 rows: soccer drops 3,506 of 9,506 rows (37%) and NBA drops 399 of 6,399.
+  Props are cut first, so the rail hides them. This is a board-owner item.
+- Join-side fixes, default-off:
+  - `SYNDICATE_POLYMARKET_NBA_DD_TD`: double-double / triple-double (`dd-<player>`, no `gte`). NBA Polymarket matches
+    553 -> 628 (+59 dd).
+  - `SYNDICATE_POLYMARKET_SOCCER_PROPS`: `g-<p>-gte1` = anytime goalscorer, `a-<p>-gte<N>` = assists, `fgs-<p>` = first
+    goalscorer. The venue's competition-code token prefix (`seaakoada`, `lg1amigou`) is stripped.
+  - Soccer replay: 0 -> 8 on 12-06 (late, most markets settled) and 0 -> 5 on 12-07 (only 15 listed so far).
+    The players are right, and prices agree with the book, e.g. Akor Adams 0.36 vs +180 and Lauriente 0.25 vs +300.
+  - Both switches are read on refresh-worker (the join) AND live-odds-worker (the order decoder).
+  - Both are betting changes when on (new prop orders), so they wait for a window and LOAD YES.
+
+## 2026-12-06 23:00Z: NBA prop ladder rung rows vs Kalshi and Polymarket (basketball's ask; lane portfolio-monitor)
+
+Script: `C:\tmp\pm_deposit\nbarung.py`, read-only, nice 19. Code: origin/main with ef84d1985 (`nba_prop_rung_rows`) and
+c0654e410 (hook). Inputs: the 12-06 NBA book grid artifact (6,000 of 6,018 rows), plus rungs added in-process with
+`add_nba_prop_rung_rows`.
+
+- **Rungs added:** 1,418 (pts 276, PRA 371, reb 256, threes 221, ast 153, stl 99, blk 42). 153 were refused as started.
+  This is below basketball's ~3,800 because the run came at 22:59Z, after the early tip-offs.
+- **Kalshi** (1,500 NBA prop markets): 444 -> 1,134 matched.
+  - Per stat: threes 86 -> 269, reb 104 -> 269, pts 107 -> 251, ast 73 -> 195, stl 53 -> 107, blk 21 -> 43.
+  - `no_matching_board_row` 1,056 -> 366.
+- **Polymarket** (2,313): 456 -> 1,553 matched.
+  - Per stat: pts 103 -> 328, reb 99 -> 325, PRA 60 -> 288, threes 80 -> 284, ast 69 -> 210, stl 32 -> 84, blk 13 -> 34.
+- **Gap from the anchored P(over) to the venue mid, NEW rung matches only, all pregame:**
+  - Kalshi mid = (yes ask + 1 - no ask) / 2: n 649, median 0.027, p90 0.072, 0.5% over 15 pp.
+  - Polymarket no-vig mid: n 1,097, median 0.026, p90 0.070, 0.5% over 15 pp.
+  - By stat, both venues: median 0.016-0.042 and p90 0.045-0.086 for threes, ast, stl, pts, reb and PRA.
+  - **Blocks are the weak stat:** median 0.066 / 0.077 and p90 0.124 / 0.126 on 21 rows each.
+- **Over/under flips** (model and venue on opposite sides of 0.5, gap > 5 pp): **0**.
+- **2026-12-06 NBA PROP RUNG REPLAY PASS** (matching and display). **AK REPLAY PASS** (window item AK, SYNDICATE_NBA_PROP_RUNG_ROWS). The edge stays withheld and the rows stay refused for
+  betting, per the module's contract. Blocks should be watched, or left out, if anything ever prices off these rows.
+
+## 2026-12-06 23:08Z: NHL club saves, Polymarket `saves-<club>` vs `team_total_saves` (NHL owner's lead; lane portfolio-monitor)
+
+Switch `SYNDICATE_POLYMARKET_NHL_CLUB_SAVES` (absent = off). The venue's club token must be one of the slug's own two
+clubs, and the board row's `team` must be its own home or away club. Both sides resolve to `club:home` / `club:away`, so
+no name matching is guessed.
+
+Replay: `C:\tmp\pm_deposit\savesreplay.py`. It uses the 12-06 NHL grid plus `add_nhl_prop_rung_rows`, giving 247 club
+saves rows for 8 clubs (110 rows refused as started). The venue lists 55 saves markets.
+
+- **Off:** 0 matched.
+- **On:** 62 sides on 33 of the 55 contracts. The rest: 20 are quoted one-sided (`outcomes_count_mismatch`) and 4 were
+  refused `ladder_not_monotonic`.
+- **Each club pairs only with its own contract,** tested both ways.
+- **Gap |model P(over) - venue no-vig mid|,** all pregame: n 33, median 0.015, p90 0.137, 3% over 15 pp. The signed
+  median is -0.005.
+- **Flips:** 2, both with the model under the venue: BUF 22+ 0.49 vs 0.60, and CHI 23+ 0.45 vs 0.60. That is the side
+  the module names (a pulled starter's relief saves are not in the mean).
+- **Verdict.** 2026-12-06 NHL CLUB SAVES JOIN PASS for matching and display. The tail is wider than the other prop
+  families (p90 0.137 vs about 0.07). The edge stays withheld, and these rows stay refused for betting until the
+  relief-goalie term is priced.
+
+## 2026-12-06 23:20Z: Polymarket player-token variants (football PR 184 lead; lane portfolio-monitor)
+
+Switch `SYNDICATE_POLYMARKET_PROP_TOKEN_VARIANTS` (absent = off). The venue uses two token forms we did not derive:
+dotted initials take the text before the first dot (`C.J. Stroud` = `cstr`), and some names take a 4+3 form
+(`Luke Schoonmaker` = `lukesch`).
+
+A prop row that found no plain-token contract may take a variant's contract, but only when all three hold: the plain
+token is absent from the fixture's contracts for that family; no other board player in the game derives the variant;
+and exactly one contract carries it at the row's line. Rows that match today are unchanged.
+
+Replay (`C:\tmp\pm_deposit\nfltok.py`, NFL book grid prop rows vs the slate):
+- 12-06: 366 -> 389 sides (221 -> 234 contracts), 23 via a variant. All five sampled identities are correct:
+  C.J. Stroud `cstr`, T.J. Hockenson `thoc`, Darren Waller `darrwal`, Chris Bell `chribel`, Jonathon Brooks `jonabro`.
+- 12-07: 80 -> 81 sides (Luke Schoonmaker `lukesch`).
+
+The large NFL misses are elsewhere: `fixture_miss` (12-06: 360 / 292 / 292 / 214 by family) and `rung_miss`. Football
+owns both.
+
+### 2026-12-06 23:19Z: club saves re-run with the relief-goalie term (`SYNDICATE_NHL_CLUB_SAVES_RELIEF`, main d5a8c78aa): the replay of record
+
+Same slate snapshot (fetched 23:17:32Z), same join (`SYNDICATE_POLYMARKET_NHL_CLUB_SAVES` on), relief off vs on.
+
+| relief | rows | contracts matched | median gap | p90 | >15 pp | signed median (model - venue) | flips |
+|---|---|---|---|---|---|---|---|
+| off | 247 | 33 of 55 | 0.016 | 0.137 | 3% | -0.007 | BUF 22+ (0.49 vs 0.58), CHI 23+ (0.45 vs 0.60) |
+| on | 227 | 33 of 55 | 0.043 | 0.110 | 3% | +0.035 | CHI 23+ (0.49 vs 0.60), EDM 21+ (0.54 vs 0.48) |
+
+- **Flips:** BUF 22+ closes. CHI 23+ narrows from 0.45 to 0.49 but still flips. A new flip opens on the other side, EDM 21+.
+- **Tail:** p90 improves from 0.137 to 0.110.
+- **Center:** the median gap more than doubles (0.016 to 0.043), and the bias goes from -0.007 to +0.035. On this slate
+  the term overcorrects.
+- **Verdict:** NHL CLUB SAVES JOIN PASS for matching and display, with relief on or off. Pricing with relief on is
+  **NOT a pass**. The term moves the center past the venue on 33 contracts from one slate (8 clubs). The rows stay
+  refused for betting, and the term needs a smaller weight or graded club-saves outcomes before it is used.
+
+## 2026-12-06 23:30Z: drop one out-of-order prop rung, not the ladder (football MNF lead; lane portfolio-monitor)
+
+Switch: `SYNDICATE_POLYMARKET_PROP_RUNG_DROP` (absent = off). It applies to player-prop ladders only, keyed by
+player token and family. Game-line ladders still condemn the whole ladder, per the 2026-08-29 soccer rule.
+
+What it keeps: the largest subset of rungs that is monotonic within the same 0.02 tolerance. When that would drop
+more than a third of a ladder, or leave fewer than two rungs, the whole ladder is still condemned.
+
+Replay script: `C:\tmp\pm_deposit\rungdrop.py`.
+- **12-07 NFL** (MNF grid plus football's anchored `model_rungs/2026-12-07.anchored.json` props):
+  - `ladder_not_monotonic` falls from 66 to 12, the 12 dropped rungs.
+  - Matched sides rise from 306 to 360.
+  - Restored: E. Wilson rush 14, Charbonnet rush 8 / attempts 2, and Kupp, Flournoy, J. Williams, Shaheed and Pickens
+    at 6 each.
+- **12-07 NFL** (book grid only): 80 = 80. **12-06 NBA**: 850 = 850. **12-06 NHL**: 807 = 807. No ladder on those
+  inputs was out of order, so the switch changes nothing there.
