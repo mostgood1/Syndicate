@@ -1357,6 +1357,7 @@ death, never life — do not invert it.
 - 2026-12-04 ~12:30 PM CST (standing task "hunt the next sim edge"): (1) NCAAB live h2h: logit shrink toward the market fitted walk-forward (11-17..12-01, 385 g) reaches PARITY only (+0.0009 [-0.0012, +0.0031]; c falls to 0.05); served h2h +0.0084 [+0.0012, +0.0165]. No edge to rescue (C:/tmp/cbbowner_bonus/h2h_fit.py). (2) DEFECT FOUND in scripts/sim_accuracy/live_served_grade.py:56-58: spreads graded y = H - A + L > 0, but the join prices L in the AWAY frame (home covers when margin > L; live_gameline_join.py ~1610, prop_projections._dist_prob_over). Market Brier, NCAAB spreads, last minute of H2: 0.2286 with margin > L vs 0.2605 flipped. Correct regrade (C:/tmp/cbbowner_bonus/spreads_first.py, 11-17..12-01, 0.10<=p<=0.90): NCAAB spreads H2/OT repeats +0.0008 [-0.0051, +0.0072] (519 g) = parity; with the flip I reproduce the green (-0.049). Totals and h2h are unaffected. Flagged URGENT to the coordinator (pull the NCAAB/WNCAAB/NBA spread greens until regraded) and to the user.
 - CHILD 2026-12-05: lane college-pregame-orientation opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-06: lane college-pregame-margin-width opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+- CHILD 2026-12-06: lane college-rung-rows opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
@@ -1636,6 +1637,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: n/a (coverage build; the replay by execution is the measurement)
 - Falsification test: n/a
 - Verification: artifact rows for today's NFL slate: every game matched to an odds event_id, per-segment row counts, P(home)+P(away)=1
+- Blocked by: none
+
+### college-rung-rows — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Model-only alt rung rows (spreads_alt / totals_alt, full game) for every NCAAB and WNCAAB game so Polymarket and Kalshi rungs can match (user 12-06 'yes grab everything'); priced by the market-anchored sim ladder, edge withheld; SYNDICATE_COLLEGE_RUNG_ROWS absent = off
+- Files: syndicate/features/shared/college_game_projections.py (a rung-row builder + its call at the top of attach_college_game_projections + the anchored branch in _project_row ONLY), tests/test_college_rung_rows.py (NEW)
+- Hypothesis: Every venue rung lies within +-16 points of the board's main line, so a half-point ladder there gives the join a row at each rung.
+- Falsification test: Execution's replay finds venue rungs outside the ladder, or rows the downstream refuses for having no book quote.
+- Verification: 
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)

@@ -123,6 +123,142 @@ def _scaled_margin(dist: Mapping[str, Any], scale: float) -> dict[str, Any] | No
     return out
 
 
+RUNG_ROWS_ENV = "SYNDICATE_COLLEGE_RUNG_ROWS"
+RUNG_SPAN_ENV = "SYNDICATE_COLLEGE_RUNG_SPAN"
+RUNG_SOURCE = "college_rung_ladder"
+RUNG_EDGE_REASON = (
+    "rung priced by the market-anchored sim ladder: graded at parity with Kalshi's mid (7,662 NCAAB rungs, 2026-12-06), "
+    "so no edge is published"
+)
+_RUNG_MARKETS = {"spreads": "spreads_alt", "totals": "totals_alt"}
+_ROW_IDENTITY = ("kind", "sport", "league", "event_id", "game", "home_team", "away_team", "commence_time")
+
+
+def rung_rows_enabled() -> bool:
+    """ABSENT = OFF (lane college-rung-rows, user 2026-12-06 "yes grab everything")."""
+    import os
+
+    return str(os.environ.get(RUNG_ROWS_ENV) or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
+def rung_span() -> float:
+    """Points either side of the main line the ladder covers. Polymarket lists up to 33 spread rungs a game (+-16)."""
+    import os
+
+    raw = str(os.environ.get(RUNG_SPAN_ENV) or "").strip()
+    try:
+        value = float(raw) if raw else 16.0
+    except ValueError:
+        return 16.0
+    return value if 1.0 <= value <= 40.0 else 16.0
+
+
+def _books_quoting(row: Mapping[str, Any]) -> int:
+    try:
+        return int(row.get("books_quoting") or len(row.get("books") or ()))
+    except (TypeError, ValueError):
+        return 0
+
+
+def add_college_rung_rows(grid: list[Any], now: Any = None) -> dict[str, Any]:
+    """MODEL-ONLY ALTERNATE RUNGS (lane college-rung-rows, 2026-12-06).
+
+    Polymarket and Kalshi list a ladder of single-line spread and total markets for every college game -- on 12-06,
+    936 + 471 NCAAB and 1,208 + 781 WNCAAB spread rungs -- and the execution join keys a venue rung on
+    (event_id, market, line, side, segment), so a rung with no board row at its exact line never matches. The
+    sportsbooks quote 2-3 lines a game, so almost none matched. With SYNDICATE_COLLEGE_RUNG_ROWS=on this adds a
+    `spreads_alt` / `totals_alt` full-game row at every half-point line within `rung_span()` of the game's MAIN line
+    (the full-game row the most books quote) that the board does not already carry.
+
+    NO BOOK QUOTE, NO EDGE. The rows carry no consensus. They are priced by the sim ANCHORED to the main line
+    (`rung_anchor`, read by `_project_row`): the margin histogram is centred on the main line and compressed by
+    `pregame_margin_scale()`; the total histogram is centred on the main total. Graded against 7,662 Kalshi NCAAB
+    rungs (11-03..12-05) that anchored ladder reaches parity with the venue's mid at best, so every rung row's edge is
+    WITHHELD by name (`RUNG_EDGE_REASON`): the rows are for matching, display and price shopping, never a sim edge.
+    """
+    if not rung_rows_enabled():
+        return {"rung_rows": "off"}
+    from datetime import datetime, timezone
+
+    now = now or datetime.now(timezone.utc)
+    span = rung_span()
+    games: dict[tuple[Any, Any, Any], dict[str, Any]] = {}
+    for row in grid:
+        if not isinstance(row, Mapping) or str(row.get("kind") or "") == "prop":
+            continue
+        market = str(row.get("market") or "").strip().lower()
+        if market not in _RUNG_MARKETS or _segment(row.get("segment")) != "full":
+            continue
+        line = _as_float(row.get("line"))
+        if line is None:
+            continue
+        key = (row.get("event_id"), row.get("home_team"), row.get("away_team"))
+        game = games.setdefault(key, {})
+        slot = game.setdefault(market, {"lines": set(), "main": None})
+        slot["lines"].add(round(line, 1))
+        if slot["main"] is None or _books_quoting(row) > _books_quoting(slot["main"]):
+            slot["main"] = row
+    added: Counter[str] = Counter()
+    skipped = 0
+    new_rows: list[dict[str, Any]] = []
+    for game in games.values():
+        for market, slot in game.items():
+            main = slot["main"]
+            center = _as_float(main.get("line"))
+            if center is None:
+                continue
+            try:
+                started = datetime.fromisoformat(str(main.get("commence_time")).replace(" ", "T").replace("Z", "+00:00")) <= now
+            except (TypeError, ValueError):
+                started = True  # unknown start: no pregame ladder rather than one that may be live
+            if started:
+                skipped += 1
+                continue
+            low = int((center - span) // 1)
+            for whole in range(low, int(center + span) + 2):
+                rung = whole + 0.5
+                if abs(rung - center) > span or round(rung, 1) in slot["lines"]:
+                    continue
+                row = {k: main.get(k) for k in _ROW_IDENTITY if k in main}
+                row.update(
+                    market=_RUNG_MARKETS[market], segment=main.get("segment") or "full", line=rung,
+                    sides=["home", "away"] if market == "spreads" else ["over", "under"],
+                    consensus={}, books=[], books_quoting=0, synthetic=RUNG_SOURCE,
+                    rung_anchor={"center": center, "main_line": center, "market": market},
+                )
+                new_rows.append(row)
+                added[_RUNG_MARKETS[market]] += 1
+    grid.extend(new_rows)
+    return {"rung_rows": "on", "rung_span": span, "rung_rows_added": dict(added), "rung_games": len(games),
+            "rung_markets_skipped_started": skipped}
+
+
+def _anchored_block(block: Mapping[str, Any], market: str, center: float) -> Mapping[str, Any] | None:
+    """The segment's histogram centred on the main line: margin also compressed by `pregame_margin_scale()`."""
+    key = "margin" if market == "spreads" else "total"
+    dist = block.get(key)
+    if not isinstance(dist, Mapping):
+        return None
+    scale = pregame_margin_scale() if key == "margin" else 1.0
+    items: list[tuple[float, float]] = []
+    for raw_value, raw_count in dist.items():
+        try:
+            value, count = float(raw_value), float(raw_count)
+        except (TypeError, ValueError):
+            return None
+        if count > 0:
+            items.append((value, count))
+    total = sum(c for _, c in items)
+    if total <= 0:
+        return None
+    mean = sum(v * c for v, c in items) / total
+    out: dict[str, float] = {}
+    for value, count in items:
+        k = f"{center + scale * (value - mean):.4f}"
+        out[k] = out.get(k, 0.0) + count
+    return {**block, key: out}
+
+
 def margin_model_weight() -> float:
     import os
 
@@ -320,6 +456,20 @@ def _project_row(row: Mapping[str, Any], market: str, segment: str, entry: Colle
     block = _dist_segment({"dist": entry.dist}, segment)
     if block is None:
         return None, f"no sim histogram for segment {segment}"
+    anchor = row.get("rung_anchor") if isinstance(row.get("rung_anchor"), Mapping) else None
+    if anchor is not None:
+        center = _as_float(anchor.get("center"))
+        anchored = _anchored_block(block, market, center) if center is not None and market in {"spreads", "totals"} else None
+        if anchored is None:
+            return None, "rung row: no anchored histogram"
+        projection = _projection_from_dist(row, market, anchored, segment=segment, sims=entry.sims)
+        if projection is None:
+            return None, f"rung row: sim histogram has no {market} distribution"
+        projection.update(source=SOURCE, basis=f"{projection.get('basis')}/anchored_to_main_line",
+                          rung_anchor=dict(anchor), margin_scale=pregame_margin_scale() if market == "spreads" else None)
+        projection["edge_vs_market_pct"] = None
+        projection["edge_unavailable_reason"] = RUNG_EDGE_REASON
+        return projection, None
     scale, scaled_applied = pregame_margin_scale(), False
     if scale != 1.0 and segment == "full" and market in {"spreads", "h2h"} and isinstance(block.get("margin"), Mapping):
         scaled = _scaled_margin(block["margin"], scale)
@@ -354,8 +504,10 @@ def _fill_edge_reason(projection: dict[str, Any]) -> None:
         )
 
 
-def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: CollegeGameProjectionIndex) -> dict[str, Any]:
+def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: CollegeGameProjectionIndex,
+                                    now: Any = None) -> dict[str, Any]:
     """Stamp `projection` onto college game rows. Returns the coverage payload board enrichment reports."""
+    rung_coverage = add_college_rung_rows(grid, now) if isinstance(grid, list) else {"rung_rows": "grid_not_a_list"}
     considered = attached = with_probability = with_edge = unmatched = period_rows = unsupported = 0
     reversed_joined = reversed_would_join = 0
     refused: Counter[str] = Counter()
@@ -403,6 +555,7 @@ def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: Co
         "unsupported_market_rows": unsupported,
         "unprojected_by_reason": dict(sorted(refused.items())),
         "period_rows_priced": period_rows,
+        **rung_coverage,
         "pregame_join_orientation": "on" if pregame_orientation_enabled() else "off",
         "rows_orientation_reversed_joined": reversed_joined,
         "rows_orientation_reversed_would_join": reversed_would_join,
