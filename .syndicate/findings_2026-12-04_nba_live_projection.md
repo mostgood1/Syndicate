@@ -71,3 +71,16 @@ CIs are a game bootstrap (`close_px*.py`).
 - **PASS:** ALL-market ROI 95% CI lower bound > 0 AND point ROI > +3%. Spreads (main + alt pooled) are reported, not gated.
 - **FAIL:** CI lower bound <= 0. Then the cell is dropped from rail-colour candidacy, with no re-slicing.
 - **Betting change:** no (read-only). Any rail colour that follows is the live-rail owner's call, plus Amyn's yes.
+
+## LEAD 2026-12-05 ~7:20 PM CST — NBA totals: does a pace fix give the sim a weight? (read-only, `tot_debias.py`)
+Scaling the sim's REMAINING points by r, then refitting w per phase. Fit 11-17..11-26, test 11-27..12-02, main + alt totals.
+- Best train fit: r 0.75-0.85 with w 0.1-0.2 in every phase. Test LL minus fair improves over the frozen table (r = 1):
+  - early: -0.0133 vs -0.0049
+  - mid: -0.0211 vs -0.0129
+  - late: -0.0325 vs -0.0248
+  - close: -0.0826 vs -0.0781
+- r ran down to the grid edge, and r trades off against w. That pattern is consistent with the league-wide UNDER lean in
+  this window (final minus line -1.3..-2.6 on main totals), not with the sim knowing something.
+- **NOT built:** the gain is about 0.005-0.008 LL per row, and the confound would teach the projection a month's under
+  lean. Revisit once December games give a second window. If r stays below 0.9 when the line's own bias is near 0, build
+  it as a default-off r in `live_projection` (betting change).
