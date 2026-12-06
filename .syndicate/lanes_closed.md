@@ -20092,3 +20092,9 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. 3 CLOSED blocks moved to lanes_closed.md after owner_liveness SAFE at 240m and a clean dry run; first archive since the #171 pointer-index fix. Moved: inplay-suggested-age, ncaaf-end-of-half-heldout, inplay-fresh-price-loss. Six soccer CLOSED blocks waited (owner 965e2b26 idle ~2 h). Table: `.syndicate/log/2026-12-05.md`.
+
+### closed-lane-archive-20261205-1446 — CLOSED 2026-12-05 (GOAL MET: 6 blocks archived) — opened 2026-12-05 — session 3d1d2ae6-85d9-40a9-a94c-8c12517ba8b5
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. 6 CLOSED blocks moved to lanes_closed.md, owner 965e2b26 idle 244m and blocks 245m+ old at the gate.
+- Moved: soccer-ledger-match-state, soccersim-fast-serialize, soccer-pace-input-screen, soccer-half-pricing, soccer-live-side-anchor, soccer-live-scorer-race. Reading and Part B: `.syndicate/log/2026-12-05.md` 20:48Z.
