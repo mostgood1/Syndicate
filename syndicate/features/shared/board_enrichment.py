@@ -2008,6 +2008,37 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
                 "rows_with_projection": 0,
             }
 
+        # MODEL-ONLY VENUE RUNGS (lane football-model-rungs, user 2026-12-06 "yes grab everything"). ABSENT = OFF.
+        # Appended AFTER every join above, so none of them sees a rung row; edge withheld on every one.
+        try:
+            from syndicate.features.shared import football_model_rungs as _rungs
+
+            if _rungs.board_rungs_enabled() and isinstance(grid, list):
+                from syndicate.features.shared.nfl_segment_projections import (
+                    _season_for, _team_key, load_nfl_segment_blocks,
+                )
+
+                _blocks = load_nfl_segment_blocks()
+
+                def _nfl_block(row):
+                    season = _season_for(row.get("commence_time"))
+                    home, away = _team_key(row.get("home_team")), _team_key(row.get("away_team"))
+                    return _blocks.get((season, home, away)) if season and home and away else None
+
+                rung_cov = {"game": _rungs.add_game_rung_rows(grid, _nfl_block)}
+                try:
+                    from syndicate.features.shared.nfl_prop_projections import load_nfl_prop_projections
+
+                    _prop_index = load_nfl_prop_projections(selected_date)
+                    if _prop_index.entries:
+                        rung_cov["props"] = _rungs.add_nfl_prop_rung_rows(grid, _prop_index.inputs_for)
+                except Exception:
+                    _LOGGER.exception("BOOK_GRID_PROP_RUNG_FAILURE sport=nfl date=%s", selected_date)
+                game_coverage = {**game_coverage, "football_rungs": rung_cov}
+                print(f"[board_enrichment] FOOTBALL_RUNGS sport=nfl date={selected_date} {rung_cov}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_RUNG_FAILURE sport=nfl date=%s", selected_date)
+
         return _merge_nfl_coverage(game_coverage, prop_coverage)
 
     if sport == "ncaaf":
@@ -2104,6 +2135,28 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
         except Exception:
             # Independent of the two joins above and never able to break them.
             _LOGGER.exception("BOOK_GRID_SEGMENT_PROJECTION_FAILURE sport=ncaaf date=%s", selected_date)
+
+        # MODEL-ONLY VENUE RUNGS (lane football-model-rungs). ABSENT = OFF; see the NFL branch above.
+        try:
+            from syndicate.features.shared import football_model_rungs as _rungs
+
+            if _rungs.board_rungs_enabled() and isinstance(grid, list):
+                from syndicate.features.ncaaf.game_projections import _norm
+                from syndicate.features.ncaaf.oddsapi_lines import resolve_team
+                from syndicate.features.ncaaf.segment_projections import load_ncaaf_segment_inputs
+
+                _blocks, _game_ids = load_ncaaf_segment_inputs(selected_date)
+
+                def _ncaaf_block(row):
+                    key = (_norm(resolve_team(row.get("home_team"))), _norm(resolve_team(row.get("away_team"))))
+                    game_id = _game_ids.get(key)
+                    return _blocks.get(game_id) if game_id is not None else None
+
+                rung_cov = {"game": _rungs.add_game_rung_rows(grid, _ncaaf_block)}
+                game_coverage = {**game_coverage, "football_rungs": rung_cov}
+                print(f"[board_enrichment] FOOTBALL_RUNGS sport=ncaaf date={selected_date} {rung_cov}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_RUNG_FAILURE sport=ncaaf date=%s", selected_date)
 
         return _merge_nfl_coverage(game_coverage, prop_coverage)
 

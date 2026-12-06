@@ -92,3 +92,119 @@ def test_prop_unknown_game_is_counted_not_guessed():
             "projected_sd": 2.0, "sample_games": 10}]
     rows, tally = M.prop_rung_rows(art, _prop_events())
     assert rows == [] and tally["no_odds_event"] == 1
+
+
+# ---------------------------------------------------------------- anchored board rungs
+
+from datetime import datetime, timezone  # noqa: E402
+
+NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+WIDE = {"sims": 1000, "segments": {"full": {
+    "margin_dist": {str(m): 10 for m in range(-20, 31)},       # sim thinks home by ~5
+    "total_points_dist": {str(t): 10 for t in range(50, 81)},   # sim total ~65, far above market
+}}}
+
+
+def _game_row(market, line, *, books=5, sides=None, consensus=None):
+    sides = sides or (["home", "away"] if market == "spreads" else ["over", "under"])
+    return {"sport": "nfl", "kind": "game", "event_id": "e1", "segment": "full", "market": market, "line": line,
+            "home_team": "Detroit Lions", "away_team": "New England Patriots", "commence_time": "2026-12-06T18:00:00Z",
+            "sides": sides, "books_quoting": books,
+            "consensus": consensus or {sides[0]: -110, sides[1]: -110}}
+
+
+def test_off_by_default_and_on_values():
+    assert M.board_rungs_enabled({}) is False
+    assert M.board_rungs_enabled({M.RUNG_ROWS_ENV: "garbage"}) is False
+    assert M.board_rungs_enabled({M.RUNG_ROWS_ENV: "on"}) is True
+
+
+def test_game_rungs_are_anchored_to_the_main_line_fair_not_the_raw_sim():
+    grid = [_game_row("totals", 44.5), _game_row("totals", 45.5, books=2)]
+    cov = M.add_game_rung_rows(grid, lambda row: WIDE, now=NOW)
+    rungs = {r["line"]: r for r in grid if r.get("synthetic") == M.BOARD_SOURCE}
+    assert 44.5 not in rungs and 45.5 not in rungs  # lines the books quote stay theirs
+    # Raw sim: P(over 44.5) ~ 1.0. Anchored: the main line's fair (0.5) is reproduced at 44.5, so neighbours sit near it.
+    assert 0.40 < rungs[43.5]["projection"]["model_prob_over"] < 0.6
+    assert rungs[43.5]["projection"]["model_prob_over"] > rungs[46.5]["projection"]["model_prob_over"]
+    r = rungs[40.5]
+    assert r["market"] == "totals_alt" and r["books_quoting"] == 0 and r["consensus"] == {} and r["best"] == {}
+    assert r["projection"]["edge_vs_market_pct"] is None
+    assert r["projection"]["edge_unavailable_reason"] == M.RUNG_EDGE_REASON
+    assert r["rung_anchor"]["main_line"] == 44.5 and r["rung_anchor"]["main_fair"] == pytest.approx(0.5)
+    assert cov["rows_added"]["totals_alt:full"] == len(rungs)
+
+
+def test_spread_rungs_use_the_away_line_convention_and_follow_a_favourite_fair():
+    # Main row: line 3.5 (home covers when margin > 3.5) priced home -200 / away +170 -> fair home ~0.65.
+    grid = [_game_row("spreads", 3.5, consensus={"home": -200, "away": 170})]
+    M.add_game_rung_rows(grid, lambda row: WIDE, now=NOW)
+    rungs = {r["line"]: r["projection"]["model_prob_over"] for r in grid if r.get("synthetic")}
+    assert rungs[2.5] > rungs[4.5]            # easier for home to clear a smaller margin
+    assert 0.6 < rungs[2.5] < 0.75 and 0.55 < rungs[4.5] < 0.66
+
+
+def test_started_games_and_missing_histograms_add_nothing():
+    grid = [_game_row("totals", 44.5)]
+    late = datetime(2026, 12, 6, 19, 0, tzinfo=timezone.utc)
+    assert M.add_game_rung_rows(grid, lambda row: WIDE, now=late)["refused"] == {"started": 1}
+    assert M.add_game_rung_rows(grid, lambda row: None, now=NOW)["refused"] == {"no_sim_histogram": 1}
+    assert len(grid) == 1
+
+
+def test_prop_rungs_anchor_the_mean_to_the_main_line_fair():
+    from syndicate.features.nfl.props import _nfl_prop_model_probability as f
+    main = {"sport": "nfl", "kind": "prop", "event_id": "e1", "segment": "full", "market": "Receiving Yards",
+            "player_name": "Amon-Ra St. Brown", "line": 74.5, "home_team": "Detroit Lions",
+            "away_team": "New England Patriots", "commence_time": "2026-12-06T18:00:00Z", "sides": ["over", "under"],
+            "books_quoting": 6, "consensus": {"over": -110, "under": -110}}
+    base = {"projected_value": 40.0, "projected_sd": 25.0, "sample_games": 12}   # raw model far below the market
+    grid = [main]
+    cov = M.add_nfl_prop_rung_rows(grid, lambda stat, player: base if stat == "receiving_yards" else None, now=NOW)
+    rungs = {r["line"]: r for r in grid if r.get("synthetic")}
+    mean = rungs[69.5]["rung_anchor"]["anchored_mean"]
+    assert f(stat="receiving_yards", mean=mean, stdev=25.0, n=12, line=74.5) == pytest.approx(0.5, abs=1e-3)
+    assert 0.5 < rungs[69.5]["projection"]["model_prob_over"] < 0.65   # raw model would say ~0.1
+    assert all(round((x + 0.5) % 5, 6) == 0 for x in rungs) and 74.5 not in rungs
+    assert rungs[69.5]["market"] == "Receiving Yards" and rungs[69.5]["player_name"] == "Amon-Ra St. Brown"
+    assert rungs[69.5]["projection"]["edge_vs_market_pct"] is None
+    assert cov["rows_added"]["receiving_yards"] == len(rungs)
+
+
+# ---------------------------------------------------------------- reachability through the board path
+
+@pytest.mark.parametrize("sport", ["nfl", "ncaaf"])
+def test_REACHABILITY_board_enrichment_adds_rungs_only_when_on(sport, monkeypatch):
+    from syndicate.features.shared import board_enrichment as BE
+    from syndicate.features.shared import nfl_segment_projections as NSP
+    from syndicate.features.ncaaf import segment_projections as NCSP
+
+    monkeypatch.setattr(NSP, "load_nfl_segment_blocks", lambda *a, **k: {"any": WIDE})
+    monkeypatch.setattr(NSP, "_season_for", lambda ct: 2026)
+    monkeypatch.setattr(NCSP, "load_ncaaf_segment_inputs", lambda d: ({"g": WIDE}, {}))
+    monkeypatch.setattr(M, "_started", lambda row, now: False)
+
+    def grid():
+        row = _game_row("totals", 44.5)
+        row["sport"] = sport
+        return [row]
+
+    monkeypatch.delenv(M.RUNG_ROWS_ENV, raising=False)
+    off = grid()
+    BE._attach_projections_by_sport(off, sport=sport, selected_date="2026-12-06")
+    assert not any(r.get("synthetic") == M.BOARD_SOURCE for r in off)
+
+    monkeypatch.setenv(M.RUNG_ROWS_ENV, "on")
+    monkeypatch.setattr(NSP, "_team_key", lambda v: "any")
+    monkeypatch.setattr(NSP, "load_nfl_segment_blocks", lambda *a, **k: {(2026, "any", "any"): WIDE})
+    if sport == "ncaaf":
+        from syndicate.features.ncaaf import game_projections as NGP
+        monkeypatch.setattr(NCSP, "load_ncaaf_segment_inputs", lambda d: ({"g": WIDE}, {("h", "a"): "g"}))
+        from syndicate.features.ncaaf import oddsapi_lines as NOL
+        monkeypatch.setattr(NOL, "resolve_team", lambda v: v)
+        monkeypatch.setattr(NGP, "_norm", lambda v: "h" if "Lions" in str(v) else "a")
+    on = grid()
+    cov = BE._attach_projections_by_sport(on, sport=sport, selected_date="2026-12-06")
+    rungs = [r for r in on if r.get("synthetic") == M.BOARD_SOURCE]
+    assert rungs, cov
+    assert all(r["projection"]["edge_vs_market_pct"] is None for r in rungs)

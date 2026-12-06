@@ -223,3 +223,255 @@ def prop_rung_rows(
             rows.append({**base, "side": "under", "selection": "Under", "line": line, "model_prob": round(1 - p, 6)})
             bump(f"rows:{stat}", 2)
     return rows, tally
+
+
+# ================================================================ BOARD RUNGS, ANCHORED (default off)
+#
+# Execution's replay of the raw rows above (12-06): the join orientation passed (game rungs 0 -> 1,446, props 2,772),
+# but the RAW sim is not market-anchored -- 22-30% of matched NFL rungs sat more than 15 pp from the venue (median gap
+# 0.07-0.08, p90 0.21-0.25) and Army-Navy totals ran ~25 points high (P(under 38.5) 0.02 vs the venue's 0.56). So the
+# rows the BOARD carries are anchored, the college way (`college_game_projections.add_college_rung_rows`):
+#
+# - THE MARKET SETS THE LEVEL, THE SIM SETS THE SHAPE. For each (event, market, segment) the main line is the row the
+#   most books quote. The sim's histogram is SHIFTED until its probability at the main line equals the market's no-vig
+#   fair there (or 0.5 when the main row is one-sided), then every other rung is read off the shifted histogram. Props:
+#   the player's mean is solved the same way against the main prop line, keeping the model's spread and sample size.
+# - NO EDGE. A rung's probability is the market's own main-line view carried along the sim's shape, so the edge is
+#   WITHHELD by name (`RUNG_EDGE_REASON`): the rows are for matching, display and price shopping. Execution's join
+#   keeps NFL/NCAAF alt rows refused until its replay PASSes; this switch only puts the rows on the board.
+#
+# `SYNDICATE_FOOTBALL_RUNG_ROWS` (ABSENT = OFF). Appended AFTER every other football join, so no other join ever sees a
+# rung row. Rows are never added for a game that has started.
+
+RUNG_ROWS_ENV = "SYNDICATE_FOOTBALL_RUNG_ROWS"
+BOARD_SOURCE = "football_rung_ladder"
+RUNG_EDGE_REASON = (
+    "rung priced by the main-line-anchored sim ladder (the market's main-line fair carried along the sim's shape): "
+    "no independent model view, so no edge is published"
+)
+_GAME_RUNG_MARKETS = {"spreads": "spreads_alt", "totals": "totals_alt"}
+# Points either side of the main line the ladder covers, by segment.
+_SPAN = {"full": 16.0, "h1": 10.0, "h2": 10.0, "q1": 7.0, "q2": 7.0, "q3": 7.0, "q4": 7.0}
+_IDENTITY = ("sport", "kind", "event_id", "segment", "player_name", "home_team", "away_team", "commence_time", "league")
+
+
+def board_rungs_enabled(env: Mapping[str, str] | None = None) -> bool:
+    import os
+
+    raw = str((env if env is not None else os.environ).get(RUNG_ROWS_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
+
+
+def _smoothed_p_above(items: list[tuple[float, float]], total: float, threshold: float, shift: float) -> float:
+    """P(X + shift > threshold) with each integer outcome spread uniformly over [v - 0.5, v + 0.5]: continuous and
+    monotone in `shift`, so the anchor solve is a clean bisection and a half-point rung never sits on a tie."""
+    acc = 0.0
+    for value, count in items:
+        lo = value + shift - 0.5
+        frac = min(1.0, max(0.0, (lo + 1.0) - threshold))
+        acc += count * frac
+    return acc / total
+
+
+def _bisect(fn, target: float, lo: float, hi: float, increasing: bool = True, iters: int = 60) -> float | None:
+    f_lo, f_hi = fn(lo), fn(hi)
+    if increasing and not (f_lo <= target <= f_hi):
+        return None
+    for _ in range(iters):
+        mid = (lo + hi) / 2.0
+        if (fn(mid) < target) == increasing:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2.0
+
+
+def anchored_game_ladder(hist: Mapping[int, int], main_line: float, fair: float | None) -> tuple[float, Any] | None:
+    """(shift, p_above(line)) for a game histogram anchored at `main_line`. `fair` = market P(X > main_line); None
+    means one-sided, and the ladder is centred so P = 0.5 there."""
+    items = [(float(v), float(c)) for v, c in hist.items() if c > 0]
+    total = sum(c for _, c in items)
+    if total <= 0:
+        return None
+    target = 0.5 if fair is None else min(0.99, max(0.01, float(fair)))
+    shift = _bisect(lambda s: _smoothed_p_above(items, total, main_line, s), target, -80.0, 80.0)
+    if shift is None:
+        return None
+    return shift, (lambda line: _smoothed_p_above(items, total, line, shift))
+
+
+def _segment_hist(block: Mapping[str, Any], segment: str, market: str) -> dict[int, int]:
+    segs = block.get("segments") if isinstance(block, Mapping) else None
+    seg = segs.get(segment) if isinstance(segs, Mapping) else None
+    if not isinstance(seg, Mapping):
+        return {}
+    return _hist(seg.get("margin_dist" if market == "spreads" else "total_points_dist"))
+
+
+def _started(row: Mapping[str, Any], now: Any) -> bool:
+    from datetime import datetime
+
+    try:
+        start = datetime.fromisoformat(str(row.get("commence_time")).replace(" ", "T").replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return True  # unknown start: no pregame ladder rather than one that may be live
+    return start <= now
+
+
+def _rung_row(main: Mapping[str, Any], market: str, line: float, prob: float, anchor: Mapping[str, Any],
+              side_label: str) -> dict[str, Any]:
+    row = {k: main.get(k) for k in _IDENTITY if k in main}
+    row.update(
+        market=market, line=line, sides=list(main.get("sides") or []), consensus={}, books=[], books_quoting=0,
+        cells={}, best={}, synthetic=BOARD_SOURCE, rung_anchor=dict(anchor),
+        projection={
+            "source": BOARD_SOURCE, "basis": f"{anchor.get('basis')}/anchored_to_main_line", "side": side_label,
+            "model_prob_over": round(prob, 4), "market_fair_prob_over": None, "edge_vs_market_pct": None,
+            "edge_unavailable_reason": RUNG_EDGE_REASON, "rung_anchor": dict(anchor),
+        },
+    )
+    return row
+
+
+def _main_rows(grid: list[Any], *, kind: str, markets: Iterable[str]) -> dict[tuple, dict[str, Any]]:
+    wanted = set(markets)
+    slots: dict[tuple, dict[str, Any]] = {}
+    for row in grid:
+        if not isinstance(row, Mapping) or str(row.get("kind") or "") != kind or row.get("synthetic"):
+            continue
+        market = str(row.get("market") or "").strip()
+        if market.lower() not in wanted and market not in wanted:
+            continue
+        try:
+            line = float(row.get("line"))
+        except (TypeError, ValueError):
+            continue
+        segment = str(row.get("segment") or "full").strip().lower() or "full"
+        key = (row.get("event_id"), market, segment, str(row.get("player_name") or ""))
+        slot = slots.setdefault(key, {"lines": set(), "main": None})
+        slot["lines"].add(round(line, 1))
+        books = int(row.get("books_quoting") or 0)
+        if slot["main"] is None or books > int(slot["main"].get("books_quoting") or 0):
+            slot["main"] = row
+    return slots
+
+
+def add_game_rung_rows(grid: list[Any], block_for, *, now: Any = None,
+                       band: tuple[float, float] = P_BAND) -> dict[str, Any]:
+    """Anchored spreads_alt / totals_alt rows for every football game segment with a main line. `block_for(row)` is
+    the sport's own segment-block lookup (the same one its segment join uses)."""
+    from datetime import datetime, timezone
+    from syndicate.features.shared.prop_projections import _no_vig_over_probability
+
+    now = now or datetime.now(timezone.utc)
+    added: dict[str, int] = {}
+    refused: dict[str, int] = {}
+    new_rows: list[dict[str, Any]] = []
+    for (event_id, market, segment, _p), slot in _main_rows(grid, kind="game", markets=_GAME_RUNG_MARKETS).items():
+        main = slot["main"]
+        market = market.lower()
+        if segment not in _SPAN:
+            continue
+        if _started(main, now):
+            refused["started"] = refused.get("started", 0) + 1
+            continue
+        block = block_for(main)
+        hist = _segment_hist(block, segment, market) if block else {}
+        if not hist:
+            refused["no_sim_histogram"] = refused.get("no_sim_histogram", 0) + 1
+            continue
+        center = float(main["line"])
+        fair = _no_vig_over_probability(main)
+        ladder = anchored_game_ladder(hist, center, fair)
+        if ladder is None:
+            refused["anchor_unsolvable"] = refused.get("anchor_unsolvable", 0) + 1
+            continue
+        shift, p_above = ladder
+        anchor = {"center": center, "main_line": center, "market": market, "segment": segment,
+                  "main_fair": None if fair is None else round(float(fair), 4), "shift": round(shift, 3),
+                  "basis": "smartsim2_segment" if fair is not None else "smartsim2_segment_no_fair_centred"}
+        span = _SPAN[segment]
+        home = str(main.get("home_team") or "")
+        for whole in range(int((center - span) // 1), int(center + span) + 2):
+            rung = whole + 0.5
+            if abs(rung - center) > span or round(rung, 1) in slot["lines"]:
+                continue
+            p = p_above(rung)
+            if not (band[0] <= p <= band[1]):
+                continue
+            new_rows.append(_rung_row(main, _GAME_RUNG_MARKETS[market], rung, p, anchor,
+                                      home if market == "spreads" else "over"))
+            name = f"{_GAME_RUNG_MARKETS[market]}:{segment}"
+            added[name] = added.get(name, 0) + 1
+    grid.extend(new_rows)
+    return {"rows_added": added, "refused": refused}
+
+
+_PROP_STEP_BY_LABEL = {"passing yards": 5.0, "rushing yards": 5.0, "receiving yards": 5.0}
+
+
+def add_nfl_prop_rung_rows(grid: list[Any], inputs_for, *, now: Any = None,
+                           band: tuple[float, float] = P_BAND) -> dict[str, Any]:
+    """Anchored over/under prop rows at every ladder rung around each NFL player's main prop line.
+    `inputs_for(stat, player_key)` is `NflPropProjectionIndex.inputs_for`."""
+    from datetime import datetime, timezone
+    from syndicate.features.nfl.props import (
+        _NFL_PROP_MARKET_TO_STAT, _nfl_prop_join_market_key, _nfl_prop_model_probability,
+    )
+    from syndicate.features.shared.prop_projections import _no_vig_over_probability
+
+    now = now or datetime.now(timezone.utc)
+    by_label = {str(k).strip().casefold(): v for k, v in _NFL_PROP_MARKET_TO_STAT.items()}
+    added: dict[str, int] = {}
+    refused: dict[str, int] = {}
+    new_rows: list[dict[str, Any]] = []
+    labels = [k for k, v in _NFL_PROP_MARKET_TO_STAT.items() if v != "anytime_td"]
+    for (_e, label, segment, player), slot in _main_rows(grid, kind="prop", markets=labels).items():
+        main = slot["main"]
+        stat = _NFL_PROP_MARKET_TO_STAT.get(label) or by_label.get(label.casefold())
+        if stat is None or stat == "anytime_td" or segment != "full":
+            continue
+        if _started(main, now):
+            refused["started"] = refused.get("started", 0) + 1
+            continue
+        parts = _nfl_prop_join_market_key(stat, player, None).split("::")
+        base = inputs_for(parts[0], parts[1]) if len(parts) >= 2 else None
+        try:
+            sd = float(base["projected_sd"]) if base and base.get("projected_sd") is not None else None
+            n = int(base.get("sample_games") or 0) if base else 0
+        except (TypeError, ValueError):
+            sd, n = None, 0
+        if base is None or n < 2:
+            refused["no_model_inputs"] = refused.get("no_model_inputs", 0) + 1
+            continue
+        center = float(main["line"])
+        fair = _no_vig_over_probability(main)
+        target = 0.5 if fair is None else min(0.99, max(0.01, float(fair)))
+
+        def p_at(mean: float, line: float) -> float:
+            v = _nfl_prop_model_probability(stat=stat, mean=mean, stdev=sd, n=n, line=line)
+            return 0.0 if v is None else float(v)
+
+        mean = _bisect(lambda m: p_at(m, center), target, 0.01, max(10.0, center * 4.0 + 20.0))
+        if mean is None:
+            refused["anchor_unsolvable"] = refused.get("anchor_unsolvable", 0) + 1
+            continue
+        anchor = {"center": center, "main_line": center, "market": label, "segment": "full",
+                  "main_fair": None if fair is None else round(float(fair), 4), "anchored_mean": round(mean, 3),
+                  "model_mean": base.get("projected_value"),
+                  "basis": "nfl_prop_rate" if fair is not None else "nfl_prop_rate_no_fair_centred"}
+        step = _PROP_STEP_BY_LABEL.get(label.casefold(), 1.0)
+        width = 4.0 * (sd if sd and sd > 0 else max(1.0, mean ** 0.5))
+        x = step - 0.5
+        while x <= mean + width:
+            rung = round(x, 1)
+            x += step
+            if rung in slot["lines"]:
+                continue
+            p = p_at(mean, rung)
+            if not (band[0] <= p <= band[1]):
+                continue
+            new_rows.append(_rung_row(main, label, rung, p, anchor, "over"))
+            added[stat] = added.get(stat, 0) + 1
+    grid.extend(new_rows)
+    return {"rows_added": added, "refused": refused}
