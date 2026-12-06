@@ -711,6 +711,12 @@ def build_game_lens(
             # Display only: `game_chip_intervals._display_only_block` shows it as the chip's projected final. The
             # source stays `pregame`, so `live_gameline_join` indexes nothing from this lane and prices nothing.
             lane["displayProjection"] = {**result.display, "liveStateAsOf": as_of}
+        if isinstance(state, NflLiveGameState):
+            # DISPLAY ONLY (lane nfl-live-cells, coordinator 12-06): a refused game still has a score. Without it a
+            # band-refused game read "None-None" on the 12-06 late window (BUF @ NE, CAR @ MIN). Same keys as an
+            # accepted lane; the lane stays `pregame`, so nothing prices from it.
+            lane["live_state"] = {"period": state.period, "clock_seconds": state.clock_seconds,
+                                  "home_score": state.home_score, "away_score": state.away_score}
         return [lane]
     lane = {
         "source": LIVE_RESIM_LENS_SOURCE,
@@ -1348,7 +1354,7 @@ def build_live_lens_snapshot(
             if cells_on:
                 # Keep the histograms of an in-band tick, then restore the band refusal exactly as before.
                 cells_block = _cells.record_block(result, state)
-                result = _cells.guarded(result, anchor_active=anchor_ctx is not None)
+                result = _cells.guarded(result, anchor_active=anchor_ctx is not None, state=state, env=env)
             if anchor_ctx is not None:
                 result, anchor_block = _close_anchor.resolve(
                     result, state=state,
