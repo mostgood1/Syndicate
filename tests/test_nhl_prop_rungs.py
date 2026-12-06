@@ -88,3 +88,21 @@ def test_started_game_gets_no_rows():
 def test_solvers_invert_the_pricers():
     assert poisson_p_over(1.5, P.solve_poisson_mean(1.5, 0.3)) == pytest.approx(0.3, abs=1e-6)
     assert nb_p_over(24.5, P.solve_nb_mean(24.5, 0.55, SAVES_NB_K), SAVES_NB_K) == pytest.approx(0.55, abs=1e-6)
+
+
+def test_relief_term_is_off_by_default_and_raises_club_saves_when_on(monkeypatch):
+    monkeypatch.delenv(P.RELIEF_ENV, raising=False)
+    off = [_game()]
+    P.add_nhl_prop_rung_rows(off, _index(), now=NOW)
+    p_off = next(r for r in off if r.get("market") == P.CLUB_SAVES_MARKET and r["line"] == 23.5)["projection"]
+    assert p_off["relief_saves_mean"] is None and p_off["nb_k"] == SAVES_NB_K
+    monkeypatch.setenv(P.RELIEF_ENV, "on")
+    on = [_game()]
+    P.add_nhl_prop_rung_rows(on, _index(), now=NOW)
+    p_on = next(r for r in on if r.get("market") == P.CLUB_SAVES_MARKET and r["line"] == 23.5)["projection"]
+    assert p_on["model_prob_over"] == pytest.approx(nb_p_over(23.5, 24.0 + P.RELIEF_SAVES_MEAN, P.CLUB_SAVES_NB_K),
+                                                    abs=1e-4)
+    assert p_on["model_prob_over"] > p_off["model_prob_over"]
+    # Skater rows do not move.
+    sk = lambda g: sorted((r["line"], r["projection"]["model_prob_over"]) for r in g if r.get("market") == "POINTS")
+    assert sk(on) == sk(off)

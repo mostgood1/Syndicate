@@ -87,3 +87,15 @@ book line anchors it, with mean signed -0.104. Two reasons are known. The venue 
 look thin: some markets carry one price (`["0.9900"]`) or a pair that is not a yes/no pair. The rows are display and
 match only. Execution should pair and replay them with real quotes before any order (lead filed). One club (Chicago,
 Commesso) had no book saves line, so its rows stay on the raw sim mean, and it is the worst pairing.
+
+## 2026-12-06 ~23:20Z: relief-goalie term for club saves (execution PR 182 asked for it; default off)
+
+`SYNDICATE_NHL_CLUB_SAVES_RELIEF` (absent = off) in `nhl/prop_rungs.py`. Club saves = the starter's anchored mean + 0.57,
+priced NB with k 23.6 instead of 16.367. Measured on 532 regular-season club-games, 2026-09-29..12-03 (fleet box
+scores): a relief goalie appeared in 31 (5.8%) and saved 9.77 on average when he did. Relief also NARROWS the spread
+(unconditional variance: starter 45.8, club 37.2), because a pulled starter's low count gets topped up. k is DERIVED
+by carrying that variance drop into the sim-mean frame; it is not fitted on graded club saves, of which there are none yet.
+
+Hand pairing against Polymarket, 4 games not started, 35 rungs: off median |gap| 0.098, mean signed -0.102. On:
+**0.051, mean signed -0.065**, p90 0.160 (vs 0.173). It moves the right way, but the model still sits below the venue. Execution's own
+join (PR 182) is the replay of record. Re-run it with the switch on.
