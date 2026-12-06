@@ -2340,15 +2340,22 @@
     }
     if (!had && propPriceEdges && Object.keys(propPriceEdges.cells).length) renderBoardBody();
   }
-  function propPriceEdgeCell(item) {
+  function propPriceEdgeCell(item, phase = "live") {
     if (!propPriceEdges || !item) return null;
     const sport = String(item.sport_slug || item.sport || "").trim().toLowerCase();
     const market = String(item.market || item.market_type || "").trim().toLowerCase();
-    return propPriceEdges.cells[`${sport}|${market}|full`] || null;
+    const cells = phase === "pregame" ? propPriceEdges.pregame_cells : propPriceEdges.cells;
+    return (cells && cells[`${sport}|${market}|full`]) || null;
+  }
+  // Pregame prop grades are OPT-IN per browser, on the same switch as the rail's PREGAME GRADES box
+  // ("syndicate:rail-pregame-grades"), read straight from storage so the board needs no rail state. Default off.
+  function propPregameGradesOn() {
+    try { return typeof localStorage !== "undefined" && localStorage.getItem("syndicate:rail-pregame-grades") === "1"; } catch (error) { return false; }
   }
   function propPriceEdgeBadge(item, itemState) {
-    if (itemState !== "live") return "";
-    const cell = propPriceEdgeCell(item);
+    const pregame = itemState === "pregame";
+    if (itemState !== "live" && !(pregame && propPregameGradesOn())) return "";
+    const cell = propPriceEdgeCell(item, pregame ? "pregame" : "live");
     if (!cell) return "";
     const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
     const pct = (v, d = 1) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(d)}%`;
@@ -2358,8 +2365,8 @@
     const dates = propPriceEdges.window_dates || {};
     const span = dates.from && dates.to ? `${String(dates.from).slice(5)}..${String(dates.to).slice(5)}` : "the last 28 days";
     const graded = propPriceEdges.generated_at ? String(propPriceEdges.generated_at).slice(5, 16).replace("T", " ") + "Z" : "";
-    const label = `PRICE EDGE${roi === null ? "" : ` ${pct(roi, 0)}`}${games === null ? "" : ` · ${games} g`}`;
-    const title = `Price edge: live ${String(item.sport || "").toUpperCase()} ${String(item.market || "").toLowerCase()} props have returned ${roi === null ? "?" : pct(roi)} at the shown price`
+    const label = `${pregame ? "PREGAME EDGE" : "PRICE EDGE"}${roi === null ? "" : ` ${pct(roi, 0)}`}${games === null ? "" : ` · ${games} g`}`;
+    const title = `Price edge: ${pregame ? "pregame" : "live"} ${String(item.sport || "").toUpperCase()} ${String(item.market || "").toLowerCase()} props have returned ${roi === null ? "?" : pct(roi)} at the shown price`
       + `${ci.length === 2 && ci[0] !== null && ci[1] !== null ? ` (95% range ${pct(ci[0], 0)} to ${pct(ci[1], 0)})` : ""}${games === null ? "" : ` over ${games} games`}, ${span}`
       + `${graded ? `, graded ${graded}` : ""}. The edge is the best book's price against the fair line, not our sim's lean.`;
     return `<span class="board-badge board-badge--price-edge" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
@@ -4328,7 +4335,7 @@
       + item("game-rail-key__swatch--yellow", "BORDERLINE", "yellow: the sim is about even with the market here. Small or skip.")
       + item("game-rail-key__swatch--red", "NO BET", "red: the sim does worse than the market in this spot.")
       + item("game-rail-key__swatch--none", "MODEL ≠ LINE", "no colour: not graded yet, or on hold (NBA, and every live spread since 12-04). Information only, not a bet signal.")
-      + `<label class="game-rail-key__item game-rail-key__toggle"><input type="checkbox" data-rail-pregame${railPregameOn ? " checked" : ""}> <b>PREGAME GRADES</b> show each market's pregame record on pregame cards (sim vs market, last 28 days)</label>`
+      + `<label class="game-rail-key__item game-rail-key__toggle"><input type="checkbox" data-rail-pregame${railPregameOn ? " checked" : ""}> <b>PREGAME GRADES</b> show each market's pregame record on pregame cards (sim vs market, last 28 days), and PREGAME EDGE on pregame prop rows whose group has returned above zero at the shown price</label>`
       + `</div></details>`;
   }
   // PREGAME GRADES (Amyn 2026-12-06: the rail informs manual buying "potentially with pregame info as well as the live
@@ -5240,6 +5247,7 @@
         railPregameCellsFetchedAt = 0;
         loadRailPregameCells(() => renderGameCards(items));
         renderGameCards(items);
+        if (typeof renderBoardBody === "function") renderBoardBody();  // the board's PREGAME EDGE badges follow the box
       });
     });
     if (railPregameOn && !railPregameCells) loadRailPregameCells(() => renderGameCards(items));

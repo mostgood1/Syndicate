@@ -2278,17 +2278,18 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
         except Exception:
             _LOGGER.exception("BOOK_GRID_PROJECTION_FAILURE sport=nba date=%s", selected_date)
             game_coverage = {"supported": True, "error": "projection join failed", "rows_with_projection": 0}
+        _nba_prop_index = None
         try:
             from syndicate.features.shared.nba_projections import (
                 attach_nba_prop_projections,
                 load_nba_prop_projections,
             )
 
-            prop_coverage = attach_nba_prop_projections(
-                grid, load_nba_prop_projections(selected_date, game_index)
-            )
+            _nba_prop_index = load_nba_prop_projections(selected_date, game_index)
+            prop_coverage = attach_nba_prop_projections(grid, _nba_prop_index)
         except Exception:
             _LOGGER.exception("BOOK_GRID_PROP_PROJECTION_FAILURE sport=nba date=%s", selected_date)
+            _nba_prop_index = None
             prop_coverage = {"supported": True, "error": "prop projection join failed", "rows_with_projection": 0}
         merged = _merge_nfl_coverage(game_coverage, prop_coverage)
         # Summed across both halves, like the projection counts, so the top
@@ -2307,6 +2308,16 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
                       flush=True)
         except Exception:
             _LOGGER.exception("BOOK_GRID_TEAM_TOTAL_ROWS_FAILURE sport=nba date=%s", selected_date)
+        # NBA PROP LADDER ROWS (lane basketball-owner, 2026-12-06; hook added by nhl-period-lines on request). ABSENT = OFF.
+        try:
+            from syndicate.features.shared import nba_prop_rung_rows
+
+            if nba_prop_rung_rows.enabled() and isinstance(grid, list) and _nba_prop_index is not None:
+                merged["prop_rung_rows"] = nba_prop_rung_rows.add_nba_prop_rung_rows(grid, _nba_prop_index)
+                print(f"[board_enrichment] NBA_PROP_RUNG_ROWS date={selected_date} {merged['prop_rung_rows']}",
+                      flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_PROP_RUNG_ROWS_FAILURE sport=nba date=%s", selected_date)
         return merged
 
     if sport != "mlb":
