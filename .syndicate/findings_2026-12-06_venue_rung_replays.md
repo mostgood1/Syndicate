@@ -189,5 +189,5 @@ c0654e410 (hook). Inputs: the 12-06 NBA book grid artifact (6,000 of 6,018 rows)
   - By stat, both venues: median 0.016-0.042 and p90 0.045-0.086 for threes, ast, stl, pts, reb and PRA.
   - **Blocks are the weak stat:** median 0.066 / 0.077 and p90 0.124 / 0.126 on 21 rows each.
 - **Over/under flips** (model and venue on opposite sides of 0.5, gap > 5 pp): **0**.
-- **2026-12-06 NBA PROP RUNG REPLAY PASS** (matching and display). The edge stays withheld and the rows stay refused for
+- **2026-12-06 NBA PROP RUNG REPLAY PASS** (matching and display). **AK REPLAY PASS** (window item AK, SYNDICATE_NBA_PROP_RUNG_ROWS). The edge stays withheld and the rows stay refused for
   betting, per the module's contract. Blocks should be watched, or left out, if anything ever prices off these rows.
