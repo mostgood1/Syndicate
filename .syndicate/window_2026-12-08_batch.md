@@ -775,6 +775,37 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   item still needs its own LOAD YES under its `####` heading, asked in the 12-07 ask. Rehearsal A..AH
   (`w1208_pmcov/rehearsal_a_to_ah.sh`, sha16 `7c5e16da3076753b`) PASS; real env untouched.
 
+### AI — in-play NBA prop pull spacing 180 s (treated as a BETTING change; added 2026-12-06)
+
+- Line: APPEND `LIVE_ODDS_WORKER__SYNDICATE_NBA_IN_PLAY_PROPS_INTERVAL_SECONDS=180` (absent = 240). Fresher in-play prop
+  quotes can change which live prop bets pass freshness gates. Kit `w1208_nbaival/kit_env_nbaival.sh apply` (sha16
+  `b34cdb57137a2200`). Owed: OddsAPI credits per hour after the load. Revert: remove the line.
+
+### AJ — per-sport book grid row caps (treated as a BETTING change; added 2026-12-06)
+
+- Lines: APPEND `REFRESH_WORKER__SYNDICATE_BOOK_GRID_MAX_ROWS_SOCCER=10000` and `..._NBA=7000` (absent = 6000). PR #183,
+  merged as `8cfffd0bc`; precondition: that merge is in TARGET. Kit `w1208_gridcap/kit_env_gridcap.sh apply`. Shares the
+  memory gate with AC and AK; on a violation revert AJ, then AK, then AC. Revert: remove both lines.
+
+### AK — NBA prop ladder rung rows (a BETTING change; added 2026-12-06)
+
+- Line: APPEND `REFRESH_WORKER__SYNDICATE_NBA_PROP_RUNG_ROWS=on`. Preconditions: execution's `NBA PROP RUNG REPLAY PASS`
+  line on `origin/main` (findings `43755fa82`, on PR #182: Kalshi 444 -> 1,134, Polymarket 456 -> 1,553, median gap
+  0.027, 0 flips), and `1f7d32949` (blocks dropped) an ancestor of TARGET. Kit
+  `w1208_nbaproprung/kit_env_nbaproprung.sh apply` (sha16 `24d147fab885888d`). Revert: remove the line.
+
+### AL — in-play Kalshi / Polymarket US quote streams, publish only (NOT a betting change; added 2026-12-06)
+
+- Line: APPEND `LIVE_ODDS_WORKER__SYNDICATE_VENUE_WS_QUOTES=on` (PR #182). Never registered in `betting_change.py`.
+  `SYNDICATE_VENUE_WS_OVERLAY` (a betting change) stays absent on every role. Precondition: PR #182 merged and in TARGET.
+  Kit `w1208_wsquotes/kit_env_wsquotes.sh apply` (sha16 `172f95a9424edf59`). Load check: `[live_odds_worker]
+  VENUE_WS_QUOTES` boot line and live-odds-worker peak RSS (near its 3,072 MB cap). Revert: remove the line.
+- AI..AL, plus the AE ncaaf option and the AH v2 kit (`939a6534fb471dcd`) and its period-series guard precondition,
+  added 2026-12-06 by lane `fleet-ops-owner` at the coordinator's requests; the INSTALL of the re-pinned prompts was
+  approved by the user's own "yes install it" (23:42Z 12-06). Not a load yes: each item still needs its own LOAD YES,
+  asked in the 12-07 ask. Rehearsals A..AL (`w1208_pmcov/rehearsal_a_to_al.sh` sha16 `5ce433d7436215e8`, `_ncaaf`
+  `dfa15a6717ac243f`) PASS; real env untouched.
+
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
 - The `SYNDICATE_COLLEGE_POLYMARKET_TOKENS` and `SYNDICATE_COLLEGE_RUNG_ROWS` entries below are now items AD and AC (2026-12-06).
@@ -832,3 +863,7 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### AF
 #### AG
 #### AH
+#### AI
+#### AJ
+#### AK
+#### AL
