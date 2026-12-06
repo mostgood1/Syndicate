@@ -1307,6 +1307,7 @@ death, never life — do not invert it.
 - CHILD CLOSED 2026-12-03 2:15 PM CST: ncaaf-end-of-half-heldout, FIT FAIL (Q4 and Q3 outside the league CIs; the level lever cannot reach Q4), no ship, held-out unread. Open football children: ncaaf-margin-aware-endgame, nfl-closegame-study.
 - CHILD 2026-12-03: lane ncaaf-q4-leader-grind opened in this area by session 537a24f9-dca4-434d-bcbc-1491a1427243 (scripts/lane_open.py --area football).
 - CHILD 2026-12-04: lane ncaaf-schedule-refresh opened in this area by session 3f2eb516-a358-450d-82ce-752a798b5b31 (scripts/lane_open.py --area football).
+- CHILD 2026-12-06: lane nfl-live-cells opened in this area by session 3f2eb516-a358-450d-82ce-752a798b5b31 (scripts/lane_open.py --area football).
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -1603,6 +1604,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness.py --idle-min 240 read the one CLOSED block SAFE (owner 05bcf585 241m, block 245m); moved, invariants unchanged. Reading in .syndicate/log/2026-12-06.md.
 - Moved: closed-lane-archive-20261206-0504
+
+### nfl-live-cells — OPEN — opened 2026-12-06 — session 3f2eb516-a358-450d-82ce-752a798b5b31
+- Area: football
+- Goal: Replace the global NFL live spread/total distribution gate with a per-cell one (user 12-06: every game, every line its own entity): default-off SYNDICATE_NFL_LIVE_DISTRIBUTIONS off|record|cells; record keeps every tick's margin/total histograms + state in the live evidence log (in-band ticks too) for per-cell grading; cells publishes marginDist/totalRunsDist only for allowlisted (market, quarter, score-gap) cells, list starts empty
+- Files: syndicate/features/nfl/live_distributions.py (NEW), tests/test_nfl_live_distributions.py (NEW), syndicate/features/nfl/live_resim.py (build_live_lens_snapshot: band_guard expression + one attach call after build_game_lens; LOAN asked of live-player-exit-gate / nfl-closegame-study, nothing else in the file), .syndicate/findings_2026-12-06_nfl_live_cells.md (NEW)
+- Hypothesis: Offline per-cell grade 11-09..11-28 (31 games, published out-of-band ticks only): no cell beats the in-play market; spreads Q4 with model-market gap 15pp+ LOSES, totals with gap 5pp+ LOSES; spreads Q1-Q3 no signal. Forward per-cell grade decides which cells price.
+- Falsification test: A cell joins the allowlist only if its forward game-clustered Brier gap CI is wholly below 0
+- Verification: record mode: live_evidence/nfl rows carry extra.recordDistributions on in-band refusal ticks; off: snapshot byte-identical to today
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
