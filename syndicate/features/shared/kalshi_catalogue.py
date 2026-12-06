@@ -518,6 +518,18 @@ _SEGMENT_SPREAD_PARSE = re.compile(
     r"(?P<direction>over|more\s+than)\s+(?P<line>\d+(?:\.\d+)?)\s+points?\s*\??\s*$",
     re.IGNORECASE,
 )
+# 'Washington wins 1st Period by over 1.5 goals' (no "the"; KXNHL1PSPREAD..3P) and '2nd Period: Over 1.5 goals
+# scored' (KXNHL2PTOTAL). Read only while `NHL_PERIOD_LINES_ENV` is on.
+_NHL_PERIOD_SPREAD = re.compile(
+    r"^\s*(?P<team>[^:?]+?)\s+wins?\s+(?:the\s+)?(?P<ord>1st|2nd|3rd)\s+period\s+by\s+"
+    r"(?P<direction>over|more\s+than)\s+(?P<line>\d+(?:\.\d+)?)\s+goals?\s*\??\s*$",
+    re.IGNORECASE,
+)
+_NHL_PERIOD_TOTAL = re.compile(
+    r"^\s*(?P<ord>1st|2nd|3rd)\s+period\s*:\s*(?P<direction>over|under)\s+(?P<line>\d+(?:\.\d+)?)\s+"
+    r"goals?(?:\s+scored)?\s*\??\s*$",
+    re.IGNORECASE,
+)
 _TEAM_POINTS_SCORED = re.compile(
     # NO COLON IN THE CLUB: '1st Half: Over 115.5 points scored' and 'Full Game: Over 230.5 points scored' are GAME
     # totals, and a `.+?` club would read their period label as a team (caught by the 12-06 replay: 617 refusals).
@@ -1835,6 +1847,21 @@ TEAM_TOTALS_ENV = "SYNDICATE_KALSHI_TEAM_TOTALS"
 CITY_INITIAL_NAMES_ENV = "SYNDICATE_KALSHI_CITY_INITIAL_NAMES"
 _TEAM_TOTAL_SERIES: dict[str, str] = {"KXNBATEAMTOTAL": "full", "KXNBA1HTEAMTOTAL": "h1"}
 
+# NHL PERIOD TOTALS AND SPREADS, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-06). ABSENT = OFF.
+#
+# Kalshi lists '1st Period: Over 2.5 goals scored' (KXNHL1PTOTAL) and 'Washington wins 1st Period by over 1.5
+# goals' (KXNHL1PSPREAD) for P1-P3; 12-06 fleet catalogue: 91 totals and 58 spreads. The board's P1-P3 rows (lane
+# nhl-period-lines, batch item Y) carry `segment` p1-p3. Goals are whole, every line is a half point, so "wins by
+# over 1.5" is the -1.5 handicap exactly.
+#
+# NOT the period winners (KXNHL1P 'Washington wins the 1st period'): a tied period is NO for both clubs, while the
+# board's period h2h is 2-way with the tie refunded. Different bets; they stay refused.
+NHL_PERIOD_LINES_ENV = "SYNDICATE_KALSHI_NHL_PERIOD_LINES"
+_NHL_PERIOD_SERIES: dict[str, str] = {
+    f"KXNHL{n}P{kind}": f"p{n}" for n in (1, 2, 3) for kind in ("TOTAL", "SPREAD")
+}
+_NHL_PERIOD_ORDINAL = {"1st": "p1", "2nd": "p2", "3rd": "p3"}
+
 
 def _env_on(name: str) -> bool:
     import os as _os
@@ -1854,7 +1881,13 @@ def city_initial_names_on() -> bool:
     return _env_on(CITY_INITIAL_NAMES_ENV)
 
 
+def nhl_period_lines_on() -> bool:
+    return _env_on(NHL_PERIOD_LINES_ENV)
+
+
 def _env_series_segment(key: str) -> str | None:
+    if nhl_period_lines_on() and key in _NHL_PERIOD_SERIES:
+        return _NHL_PERIOD_SERIES[key]
     if nba_segment_lines_on() and key in _NBA_SEGMENT_SERIES:
         return _NBA_SEGMENT_SERIES[key]
     if team_totals_on() and key in _TEAM_TOTAL_SERIES:
@@ -1901,7 +1934,13 @@ def _env_series_segment(key: str) -> str | None:
 #: positive here REFUSES a whole-game series -- taking the Kalshi order path
 #: to zero, which is the failure the original comment warns about at length.
 #: The lookarounds require the half marker not to be flanked by another H.
-_SEGMENT_MARKER_RE = re.compile(r"(?:F\d|\dQ|Q\d|(?<!H)\dH(?!H)|H\d(?!H)|INNING)")
+#:
+#: `NHL<n>P` IS A HOCKEY PERIOD, and it read `full` too (12-06, lane portfolio-monitor). KXNHL1PTOTAL is listed
+#: and discovered, its "1st Period: Over 2.5 goals scored" classifies `totals_p1`, the join strips that to
+#: `totals`, and the series said `full` -- so a full-game `totals` row at 2.5, 3.5 or 4.5 (the NHL alt rung rows,
+#: batch item AH) would have paired with a PERIOD contract. Kept to `NHL` + 1-3 so `KXNHLPTS` and every other
+#: whole-game series stay `full`; the admitted periods are named in `_NHL_PERIOD_SERIES`.
+_SEGMENT_MARKER_RE = re.compile(r"(?:F\d|\dQ|Q\d|(?<!H)\dH(?!H)|H\d(?!H)|INNING|(?<=NHL)[1-3]P)")
 
 #: Kept as the explicit list the tests and readers name, derived from nothing --
 #: the RE above is the authority. Retained because it is referenced by name in
@@ -2217,6 +2256,29 @@ def _parse_title(title: str) -> dict[str, Any] | None:
                 "stat_text": f"spreads_{period}",
                 "line": float(match.group("line")),
                 "side": "over",
+                "title_segment": period,
+            }
+    if nhl_period_lines_on():
+        match = _NHL_PERIOD_SPREAD.match(title)
+        if match:
+            period = _NHL_PERIOD_ORDINAL[match.group("ord").lower()]
+            return {
+                "grammar": GRAMMAR_TEAM_SPREAD,
+                "subject": match.group("team").strip(),
+                "stat_text": f"spreads_{period}",
+                "line": float(match.group("line")),
+                "side": "over",
+                "title_segment": period,
+            }
+        match = _NHL_PERIOD_TOTAL.match(title)
+        if match:
+            period = _NHL_PERIOD_ORDINAL[match.group("ord").lower()]
+            return {
+                "grammar": GRAMMAR_TEAM_TOTAL,
+                "subject": None,
+                "stat_text": f"totals_{period}",
+                "line": float(match.group("line")),
+                "side": match.group("direction").strip().lower(),
                 "title_segment": period,
             }
     if team_totals_on():
