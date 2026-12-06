@@ -20098,3 +20098,9 @@ the full block, including any ORPHANED 'to resume' note.
 - Files: none (ledger-only)
 - Verdict: GOAL MET. 6 CLOSED blocks moved to lanes_closed.md, owner 965e2b26 idle 244m and blocks 245m+ old at the gate.
 - Moved: soccer-ledger-match-state, soccersim-fast-serialize, soccer-pace-input-screen, soccer-half-pricing, soccer-live-side-anchor, soccer-live-scorer-race. Reading and Part B: `.syndicate/log/2026-12-05.md` 20:48Z.
+
+### closed-lane-archive-20261205-1652 — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session c60f3511-6860-48ca-8fe2-52f85ad0624e
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. 1 CLOSED block moved to lanes_closed.md (owner f66a30a8 idle 241m, block 243m old at the gate); closed-lane-archive-20261205-1446 waits (116m).
+- Moved: closed-lane-archive-20261205-1250. Reading: `.syndicate/log/2026-12-05.md` 22:55Z.
