@@ -99,3 +99,11 @@ by carrying that variance drop into the sim-mean frame; it is not fitted on grad
 Hand pairing against Polymarket, 4 games not started, 35 rungs: off median |gap| 0.098, mean signed -0.102. On:
 **0.051, mean signed -0.065**, p90 0.160 (vs 0.173). It moves the right way, but the model still sits below the venue. Execution's own
 join (PR 182) is the replay of record. Re-run it with the switch on.
+
+**23:20Z, execution's replay with relief ON (PR 182, the replay of record):** 33 of 55 matched (unchanged), p90 0.137 -> 0.110,
+median 0.016 -> 0.043, signed bias +0.035; BUF 22+ closes, CHI 23+ still flips, EDM 21+ flips the other way. NOT a pass.
+Decision (NHL owner): do NOT tune the relief weight to tonight's 33 Polymarket quotes -- that fits the term to the venue
+it is supposed to be judged against, on one night of thin books. The term is judged on OUTCOMES: club saves settle from
+the box scores the fleet already caches, so grade off vs on (starter-only NB 16.367 vs +0.57 / k 23.6) on log loss over
+the club-games from 2026-12-07 on, using each night's pregame anchored starter mean, read once there are >= 150 club-games
+(~2 weeks). The rows stay display-only and refused for betting until then; the switch stays off.
