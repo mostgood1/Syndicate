@@ -1537,6 +1537,39 @@ def soccer_league_from_title(title: Any) -> str | None:
     return None
 
 
+# PER-GAME PLAYER SERIES WHOSE TITLE OMITS "PLAYER"  [2026-12-06, lane portfolio-monitor].
+# `_PLAYER_PROP_TITLE` needs the word "Player", and Kalshi titles these "Pro Football Receiving Yards" /
+# "Pro Football Rushing Yards", so none ever registered: never fetched, never joined, invisible to every counter.
+# MEASURED 2026-12-06 ~18:10Z (public market listing): each lists OPEN markets for that day's games, titled
+# exactly like the registered KXNFLREC ("David Njoku: 60+ receiving yards", ticker
+# `KXNFLRECYDS-26DEC06LACTB-LACDNJOKU83-60`), and each stat resolves in `market_keys` for its sport:
+#   KXNFLRECYDS 200+ open, KXNFLRSHYDS 200+, KXNFLPASSYDS 200+, KXNFLRSHATT 141, KXNFLPASSATT 78,
+#   KXNFLPASSCOMP 78, KXNFLPASSINT 78. (KXNHLAST/PTS/GOAL share the title shape but are already in
+#   `SERIES_SPORT` by hand and joined 824 NHL prop rows that day.) Fleet replay 12-06, NFL board rows,
+#   off -> on: +101 matches (rush att 44, rush yds 26, rec yds 17, pass att 10, pass yds 4).
+# NOT listed: KXNFLANYTD and KXNHLSAVES (0 open markets, title shape unseen), KXNBAPRA ("combined points,
+# rebounds, and assists" does not resolve yet), and every "Touchdowns"/"Field Goals" series, which are
+# team or game counts that a player vocabulary would mis-read. An EXPLICIT list, not a looser title rule,
+# for that reason. Registered only when `SYNDICATE_KALSHI_EXTRA_PROP_SERIES` is on (default OFF): absent,
+# discovery is byte-identical.
+EXTRA_PROP_SERIES_ENV = "SYNDICATE_KALSHI_EXTRA_PROP_SERIES"
+EXTRA_PROP_SERIES: dict[str, str] = {
+    "KXNFLRECYDS": "nfl",
+    "KXNFLRSHYDS": "nfl",
+    "KXNFLPASSYDS": "nfl",
+    "KXNFLRSHATT": "nfl",
+    "KXNFLPASSATT": "nfl",
+    "KXNFLPASSCOMP": "nfl",
+    "KXNFLPASSINT": "nfl",
+}
+
+
+def _extra_prop_series_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(EXTRA_PROP_SERIES_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
 def auto_series_from_catalogue(titles: Mapping[str, Any]) -> dict[str, str]:
     """Series Kalshi lists that are PLAYER PROPS we can already price.
 
@@ -1576,6 +1609,12 @@ def auto_series_from_catalogue(titles: Mapping[str, Any]) -> dict[str, str]:
         if canonical_market_key(sport, match.group("stat").strip()) is None:
             continue
         found[str(ticker).strip().upper()] = sport
+    if _extra_prop_series_on():
+        # Only series the catalogue actually lists today, with the sport the ticker itself names.
+        listed = {str(t).strip().upper() for t in (titles or {})}
+        for ticker, sport in EXTRA_PROP_SERIES.items():
+            if ticker in listed and sport_for_ticker(ticker) == sport:
+                found.setdefault(ticker, sport)
     return found
 
 
