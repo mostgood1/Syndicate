@@ -65958,3 +65958,11 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - host: Windows before 06:57:45Z free 0.53 GB, pages/s 222/5/977; after 07:12:26Z free 3.80 GB, pages/s 340/75/9.
 - expect (owed, other owners): #158 board-chips owner -- GET /api/board/game-chips?date=2026-11-24 served from the disk archive (no inline rebuild) and reports/intelligence/game_chips_archive/game_chips_2026_12_06.json after the first publish; #153 after-up 12-07 ~02:10Z, reading 12-08 05:20Z; #880 reading 12-06 23Z-12-07 05Z; #156 intelligence-owner Ask checks.
 - 00:42Z load follow-up (the owed ~02:30Z read, taken 06:58:49Z): since the 00:42:38Z up, MEMORY_GUARD_ABORT 1 (03Z), 0 heavy_build_refused recycles, builds/h 10/7/7/5/8/6 (01-06Z), 0 not-ok, max gap 1,132 s (03:57-04:16Z).
+
+## 2026-12-06 13:06Z — web: board poll skips the NaN walk for live opportunities too (75dee4a0f) — lane surface-consistency-oversight
+- loaded: ff c1a911b9a -> 75dee4a0f + reload-web 13:06:11Z (done, failures 0). Ride-along: ledger/log commits only (code diff = this commit's 2 files).
+- betting change: no (served bytes unchanged; a non-finite `line` was already written as null by the walk)
+- why: owed reading of 97b35f309 (deploys 2026-12-05 16:20Z): 51 of 134 polls 16:21Z 12-05..13:05Z 12-06 still walked; all 40 BOARD_NONFINITE_PATHS lines name `_response_row_refs.top_live_opportunities.patch[].line` (5-6 rows), i.e. only while games are live. 75dee4a0f nulls `top_live_opportunities[].line` at hydrate too.
+- expect/baseline: walks during live games 51 of 134 -> 0 (preflight CLEAR 13:05Z).
+- verify: PARTIAL. Post-load poll 13:06:22Z nan_walk false, 0 new tracebacks; but no live games at load, so the predicate is untested until tonight's slate. OWED: QUERY_STAGE_MS nan_walk true count and BOARD_NONFINITE_PATHS lines after 00Z 12-07.
+- off switch: revert 75dee4a0f + ff + reload-web.
