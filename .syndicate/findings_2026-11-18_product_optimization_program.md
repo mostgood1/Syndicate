@@ -949,3 +949,25 @@ every live game-line cell split by the `quote_age` bucket of its graded (EARLIES
   each rule with quote age < 120 s at the sighting as a condition (CBB did; NHL found the stale share). Caveat: the
   scorecard's `ba` is the age at the earliest sighting, not at the bet.
 
+## 18. NFL live: no join gap; NFL live totals "unproven" is a BH near-miss, and a cell can lose without the ROI test saying so (2026-12-06 ~11:30 AM CST, session a9fdc75f, evaluation owner)
+
+Live rail owner's two questions (via the coordinator; NFL is Amyn's priority today).
+
+1. "NFL live spread/total cells show sim dates=0": NOT a scorecard join bug. The 12-06 scorecard state has all 58 NFL games
+graded in every live spread/total cell (graded_game 58) with ZERO model rows; the population carries `me` on 0 of 3,247
+live spread rows and 0 of 3,561 live total rows (11-23..11-30; h2h 7 of 317). The live ledger (11-30) withholds every full-game
+spread and total as `live_resim_published_no_distribution_for_this_market`: `nfl/live_resim.build_game_lens` deliberately
+publishes no `marginDist`/`totalRunsDist` after `nfl-live-distribution-grade` graded NFL live margins a FAIL. The means are
+scored in the nightly live accuracy instead. The football owner confirmed the same.
+
+2. NFL live full totals price cell, 28d to 12-05: 58 games, 741 +EV rows, predicted EV +13.8%, realised -10.7%, ROI per
+game CI [-19.5%, -2.8%], p 0.009, lodo stable, verdict `unproven`. The verdict is correct as designed: the ROI test is
+BH-corrected over 155 eligible price cells, and at its rank (11) it needed p <= 0.0071. The 95% CI is the unadjusted one.
+But the question the board cares about is whether the EV it admitted on is real, and ROI vs 0 is the wrong test for that:
+this cell realised ~24 pp UNDER its claimed EV.
+
+Fix (main, report-only, betting change no): price cells add a per-game realised-minus-predicted gap with its own bootstrap
+and BH over the same family (`ev_gap_per_game`, `ev_gap_ci95`, `ev_gap_p`, `ev_overstated`). `verdict` is unchanged, so the
+rail and every reader read exactly what they did. `ev_overstated` is the red the live rail can show next to the price grade.
+It reaches the fleet at the next ff; first reading is the 05:30 AM CST run after that.
+

@@ -584,6 +584,12 @@ def evaluate_price(
         rows = sum(acc[0] for _day, acc in entries)
         boot = bs.bootstrap_mean([v for _, v in pairs], resamples=resamples,
                                  seed=bs._bucket_seed(seed, price_id, "price_roi")) if pairs else None
+        # Realised minus PREDICTED, per game: is the EV the board admitted these rows on over-stated? A cell can lose
+        # money without the ROI test clearing BH (nfl totals live 12-05: ROI -10.7% [-19.5, -2.8], p 0.009, needed
+        # 0.0071 at its rank of 155) while realising 24 pp under what it claimed. Additive: `verdict` is unchanged.
+        gap_pairs = sorted((day, (acc[1] - acc[2]) / acc[0]) for day, acc in entries if acc[0])
+        gap = bs.bootstrap_mean([v for _, v in gap_pairs], resamples=resamples,
+                                seed=bs._bucket_seed(seed, price_id, "price_ev_gap")) if gap_pairs else None
         results.append({
             "id": price_id,
             "games": len(pairs),
@@ -596,12 +602,21 @@ def evaluate_price(
             "ci95": [boot["ci_lower"], boot["ci_upper"]] if boot else None,
             "p": boot["p"] if boot else None,
             "lodo_stable": bs.leave_one_date_out_stable(pairs) if pairs else False,
+            "ev_gap": gap["mean"] if gap else None,
+            "ev_gap_ci95": [gap["ci_lower"], gap["ci_upper"]] if gap else None,
+            "ev_gap_p": gap["p"] if gap else None,
+            "ev_gap_lodo_stable": bs.leave_one_date_out_stable(gap_pairs) if gap_pairs else False,
         })
 
     eligible = [r for r in results if r["games"] >= min_games and r["dates"] >= min_dates and r["p"] is not None]
     passing = bs.benjamini_hochberg([r["p"] for r in eligible], q)
     for index, result in enumerate(eligible):
         result["fdr_pass"] = index in passing
+    gap_eligible = [r for r in eligible if r["ev_gap_p"] is not None]
+    gap_passing = bs.benjamini_hochberg([r["ev_gap_p"] for r in gap_eligible], q)
+    for index, result in enumerate(gap_eligible):
+        result["ev_overstated"] = bool(index in gap_passing and result["ev_gap_lodo_stable"]
+                                       and result["ev_gap_ci95"][1] < 0)
     for result in results:
         verdict = PRICE_INSUFFICIENT
         if result.get("fdr_pass") is not None:
@@ -628,6 +643,10 @@ def price_row(result: Mapping[str, Any]) -> dict[str, Any]:
         "roi_ci95": [_round(v, 5) for v in result["ci95"]] if result["ci95"] else None,
         "p": _round(result["p"], 5), "lodo_stable": result["lodo_stable"], "verdict": result["verdict"],
         "games_short": result["games_short"], "dates_short": result["dates_short"],
+        "ev_gap_per_game": _round(result.get("ev_gap"), 5),
+        "ev_gap_ci95": [_round(v, 5) for v in result["ev_gap_ci95"]] if result.get("ev_gap_ci95") else None,
+        "ev_gap_p": _round(result.get("ev_gap_p"), 5),
+        "ev_overstated": bool(result.get("ev_overstated")),
     })
     return row
 
