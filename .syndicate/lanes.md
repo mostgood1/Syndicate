@@ -1370,6 +1370,7 @@ fl_watch.py to 12:30 AM CST. Next: late-game 'book off' display (default-off). b
 - CHILD 2026-12-06: lane college-pregame-margin-width opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-06: lane college-rung-rows opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-06: lane college-polymarket-tokens opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+- CHILD 2026-12-06: lane ncaab-resim-official-fallback opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
@@ -1674,6 +1675,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness.py --idle-min 240 read SAFE for the one CLOSED block; dry run, apply and invariant check clean (no new FAIL).
 - Moved: closed-lane-archive-20261206-0911. Table and narrative: log/2026-12-06.md 19:25Z.
+
+### ncaab-resim-official-fallback — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: NCAAB/WNCAAB live re-sim refuses pbp_score_mismatch when the play-by-play disagrees with the official score beyond a lagging header (APB @ Texas A&M 12-06: pbp 64-25 vs official 61-25, no live model); with SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK=on re-sim from the official score (current period's points absorb the difference), score_source=official_fallback; absent = off; a betting change for a window (rail owner's spec 12-06)
+- Files: syndicate/features/ncaab/live_resim.py (the pbp_score_mismatch branch of resume_from_summary + a switch helper ONLY), tests/test_ncaab_resim_official_fallback.py (NEW)
+- Hypothesis: The refused games are play-by-play corrections ESPN applied to the header first; the official score is the truth the market prices.
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 

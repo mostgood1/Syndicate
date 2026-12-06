@@ -538,6 +538,40 @@ def _period_points(events: Sequence[Any], period: int) -> tuple[tuple[int, ...],
     return period_points(events, period)
 
 
+# Lane ncaab-resim-official-fallback (2026-12-06): a play-by-play log that disagrees with ESPN's official score by more
+# than a lagging header (e.g. Arkansas-Pine Bluff @ Texas A&M, pbp 64-25 vs official 61-25) refused the whole game. With
+# this switch ON the re-sim starts from the OFFICIAL score instead, the difference booked to the current period, and the
+# lane says so (score_source="official_fallback"; no score-change time, so the quote-order join keeps its stricter rule).
+# ABSENT = OFF: only an explicit on/1/true/yes changes anything. A betting change (it adds live models), so it loads in
+# a betting-change window only. WNCAAB shares this resume, so the one switch covers both leagues.
+OFFICIAL_SCORE_FALLBACK_ENV = "SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK"
+OFFICIAL_FALLBACK_SOURCE = "official_fallback"
+
+
+def official_score_fallback_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    raw = (os.environ if env is None else env).get(OFFICIAL_SCORE_FALLBACK_ENV, "")
+    return str(raw or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
+def _official_score_periods(hp: tuple[int, ...], ap: tuple[int, ...], home_official: Any, away_official: Any,
+                            env: Optional[Mapping[str, str]] = None):
+    """The per-period points restated so they sum to the official score, or None (switch off, no usable official
+    score, or a correction that would leave the current period negative). Earlier periods are kept as logged."""
+    if not official_score_fallback_enabled(env) or not hp or not ap:
+        return None
+    try:
+        home_off, away_off = int(home_official), int(away_official)
+    except (TypeError, ValueError):
+        return None
+    if home_off < 0 or away_off < 0:
+        return None
+    cur_h = hp[-1] + home_off - sum(hp)
+    cur_a = ap[-1] + away_off - sum(ap)
+    if cur_h < 0 or cur_a < 0:
+        return None
+    return hp[:-1] + (cur_h,), ap[:-1] + (cur_a,)
+
+
 def resume_from_summary(summary: Mapping[str, Any], *, date: str = "", as_of: str = "", league: str = LEAGUE):
     """ESPN summary -> (LiveGameState, GameState, ResumeFacts), or a named refusal. NBA's resume, the league's
     clock: two halves (NCAAB) or four quarters (WNCAAB)."""
@@ -576,8 +610,12 @@ def resume_from_summary(summary: Mapping[str, Any], *, date: str = "", as_of: st
         if 0 <= lead_h <= MAX_HEADER_LEAD and 0 <= lead_a <= MAX_HEADER_LEAD:
             score_source = "pbp_lagging_header"
         else:
-            return NcaabResimRefusal("pbp_score_mismatch",
-                                     f"pbp {sum(hp)}-{sum(ap)} official {state.home.score}-{state.away.score}")
+            restated = _official_score_periods(hp, ap, state.home.score, state.away.score)
+            if restated is None:
+                return NcaabResimRefusal("pbp_score_mismatch",
+                                         f"pbp {sum(hp)}-{sum(ap)} official {state.home.score}-{state.away.score}")
+            hp, ap = restated
+            score_source = OFFICIAL_FALLBACK_SOURCE
     if clock <= 0:
         if period >= _regulation_periods(league) and sum(hp) != sum(ap):
             return NcaabResimRefusal("regulation_over")
