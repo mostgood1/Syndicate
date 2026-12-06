@@ -1162,12 +1162,36 @@ _ROLE_SIDES = frozenset({"home", "away", "draw"})
 # refusing until read.
 _SIGNED_SPREAD_LEAGUES = frozenset({"mlb", "nba", "nhl", "nfl", "ncaaf"})
 
+# COLLEGE BASKETBALL  [2026-12-06, lane portfolio-monitor]. Not in the 10-24 catalogue sample, so it
+# refused. MEASURED 2026-12-06 ~18:20Z on the stored slate, anchored on each game's MONEYLINE (whose
+# outcomes name the clubs): reading every `asc-` rung as "outcomes[0] = slug-first club at the slug's
+# signed line", the first club's moneyline sat between its best minus rung and its best plus rung
+# for exactly the outcome-0 reading in 27 of 27 cbb games and 29 of 29 wcbb games that bracketed one
+# reading (control: nba 7 of 7); no game bracketed only the other reading. Every rung's outcomes[0]
+# carried the slug's own signed line. ADMITTED ONLY BY NAME in `SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES`
+# (comma list of `ncaab`, `wncaab`), default empty: absent = today's refusal, byte for byte.
+SIGNED_SPREAD_LEAGUES_ENV = "SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES"
+_SIGNED_SPREAD_OPT_IN_LEAGUES = frozenset({"ncaab", "wncaab"})
+ALL_MEASURED_SIGNED_SPREAD_LEAGUES = _SIGNED_SPREAD_LEAGUES | _SIGNED_SPREAD_OPT_IN_LEAGUES
+
+
+def _signed_spread_leagues() -> frozenset[str]:
+    import os as _os
+
+    raw = str(_os.environ.get(SIGNED_SPREAD_LEAGUES_ENV) or "")
+    extra = {t.strip().lower() for t in raw.split(",") if t.strip()}
+    return _SIGNED_SPREAD_LEAGUES | (extra & _SIGNED_SPREAD_OPT_IN_LEAGUES)
+
 _SIGNED_HANDICAP = re.compile(r"^[+-]\d+(?:\.\d+)?$")
 
 
-def _signed_spread_applies(league: Any, outcomes: Any) -> bool:
-    """A measured league's spread whose two outcomes are signed handicaps."""
-    if _norm(league) not in _SIGNED_SPREAD_LEAGUES:
+def _signed_spread_applies(league: Any, outcomes: Any, leagues: Collection[str] | None = None) -> bool:
+    """A measured league's spread whose two outcomes are signed handicaps.
+
+    `leagues` defaults to this role's admission (`_signed_spread_leagues`). The EXECUTOR passes every
+    measured league instead: it only reads a slug the join already chose, and on live-odds-worker the
+    env is not set (the same split that made NBA props refuse there, 12-05)."""
+    if _norm(league) not in (_signed_spread_leagues() if leagues is None else leagues):
         return False
     names = [str(name).strip() for name, _ in (outcomes or ())]
     return len(names) == 2 and all(_SIGNED_HANDICAP.match(n) for n in names)

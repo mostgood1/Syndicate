@@ -2005,6 +2005,7 @@ def _polymarket_signed_spread_index(request, slug: str, outcomes: list) -> tuple
     The venue's `yesLegIndex` is checked by the caller as a separate witness.
     """
     from syndicate.features.shared.polymarket_board_join import (
+        ALL_MEASURED_SIGNED_SPREAD_LEAGUES,
         _has_segment,
         _line_from_modifiers,
         _signed_spread_applies,
@@ -2019,9 +2020,14 @@ def _polymarket_signed_spread_index(request, slug: str, outcomes: list) -> tuple
         return None, "spread_slug_unparseable"
     if _has_segment(parsed.get("modifiers") or []):
         return None, "spread_slug_is_a_segment"
-    league = {"cfb": "ncaaf"}.get(str(parsed.get("league") or ""), parsed.get("league"))
+    league = {"cfb": "ncaaf", "cbb": "ncaab", "wcbb": "wncaab"}.get(
+        str(parsed.get("league") or ""), parsed.get("league"))
     sport = getattr(request, "sport", None) or league
-    if not _signed_spread_applies(league, [(name, None) for name in outcomes]):
+    # Every MEASURED league, not this role's env: the join (refresh-worker) decides admission
+    # (`SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES`); absent it no college slug reaches here.
+    if not _signed_spread_applies(
+        league, [(name, None) for name in outcomes], ALL_MEASURED_SIGNED_SPREAD_LEAGUES
+    ):
         return None, "spread_side_needs_verified_team_mapping"
     away = getattr(request, "away_team", None)
     home = getattr(request, "home_team", None)
