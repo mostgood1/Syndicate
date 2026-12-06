@@ -20,6 +20,8 @@ import os
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
+from syndicate.features.shared.probability_refusal import refuse_published_certainty
+
 ROWS_ENV = "SYNDICATE_NBA_TEAM_TOTAL_ROWS"
 SOURCE = "nba_team_total_rows"
 SPAN_SD = 2.5
@@ -97,12 +99,12 @@ def add_team_total_rows(grid: list[Any], *, now: datetime | None = None,
                     continue
                 if priced is None and abs(line - mean) > 2.0 * sd:
                     continue  # unpriced: keep the ladder to the venues' usual range
-                row["projection"] = {
+                row["projection"] = refuse_published_certainty({
                     "source": SOURCE, "basis": (priced or {}).get("basis", "unpriced"), "side": "over",
                     "model_prob_over": None if priced is None else round(priced["model_prob_over"], 4),
                     "team_mean": round(mean, 2), "team_sd": round(sd, 2), "market_fair_prob_over": None,
                     "edge_vs_market_pct": None, "edge_unavailable_reason": EDGE_REASON,
-                }
+                })
                 new_rows.append(row)
                 bump("rows_priced" if priced is not None else "rows_unpriced")
     grid.extend(new_rows)
