@@ -1482,6 +1482,42 @@ def _polymarket_player_token(player_name: Any) -> str | None:
     return words[0][:3] + words[-1][:3]
 
 
+# THE VENUE'S OTHER TOKEN FORMS, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-06; football PR 184). ABSENT = OFF.
+#
+# Measured on NFL slugs: `C.J. Stroud` is `cstr` (the text before the first dot, not `cj`), and `Luke Schoonmaker` is
+# `lukesch` (4+3). We derive only the plain 3+3 form, so both rows fall to `player_not_listed`. Under this switch a
+# prop row that found NO plain-token contract may take a VARIANT token's contract, and only when all of these hold:
+#   - the plain token is absent from the fixture's own contracts for that family (else the plain one is ours, or the
+#     pair is a same-name collision the guard below must see);
+#   - no OTHER board player in the same game derives that variant (plain or variant), so it names exactly one of ours;
+#   - exactly one contract carries it at the row's line.
+# A variant is never used when the plain token is listed, so every match that exists today is unchanged.
+PROP_TOKEN_VARIANTS_ENV = "SYNDICATE_POLYMARKET_PROP_TOKEN_VARIANTS"
+
+
+def _prop_token_variants_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(PROP_TOKEN_VARIANTS_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _polymarket_token_variants(player_name: Any) -> list[str]:
+    """The venue's non-plain token forms for OUR name: dotted-initials (`cstr`) and 4+3 (`lukesch`)."""
+    words = _player_name_words(player_name)
+    if len(words) < 2:
+        return []
+    plain = words[0][:3] + words[-1][:3]
+    out: list[str] = []
+    raw_first = str(player_name or "").strip().lower().split()[0] if str(player_name or "").strip() else ""
+    if "." in raw_first:
+        initial = re.sub(r"[^a-z]", "", raw_first.split(".")[0])
+        if initial:
+            out.append(initial + words[-1][:3])
+    if len(words[0]) > 3:
+        out.append(words[0][:4] + words[-1][:3])
+    return [t for t in dict.fromkeys(out) if t != plain]
+
+
 def _polymarket_token_alt43(player_name: Any) -> str | None:
     """The 4+3 encoding of OUR OWN name, or None when it adds nothing.
 
@@ -2383,6 +2419,8 @@ def _join_polymarket_to_board_impl(
     from syndicate.features.shared.market_keys import canonical_market_key as _canon_market
 
     prop_token_owners: dict[tuple[str, str], set[str]] = {}
+    variant_owner_tokens: dict[str, dict[str, set[str]]] = {}
+    prop_variant_matches = [0]
     for board_row in board_rows:
         _raw_mk = str(board_row.get("market") or "").strip().lower()
         _canon_mk = _canon_market(board_row.get("sport"), _raw_mk) or _raw_mk
@@ -2711,6 +2749,48 @@ def _join_polymarket_to_board_impl(
                 refuse("ambiguous_polymarket_match")
                 break
             picked = candidate
+        if (
+            picked is None
+            and is_prop
+            and board_market != NHL_CLUB_SAVES_MARKET
+            and _prop_token_variants_on()
+            and refusals.get("ambiguous_polymarket_match", 0) == _ambiguous_before
+        ):
+            # THE VARIANT RETRY (PROP_TOKEN_VARIANTS_ENV): plain token absent from the fixture, variant unique to us.
+            _profile = _prop_fixture_profile(board_row, board_market, league, date, candidates)
+            if prop_token not in _profile:
+                _event = str(board_row.get("event_id") or "")
+                _me = _norm_person(board_row.get("player_name"))
+                _others = variant_owner_tokens.get(_event)
+                if _others is None:
+                    _others = {}
+                    for _r in board_rows:
+                        if str(_r.get("event_id") or "") != _event or not _r.get("player_name"):
+                            continue
+                        _who = _norm_person(_r.get("player_name"))
+                        for _t in [_polymarket_player_token(_r.get("player_name"))] + _polymarket_token_variants(
+                            _r.get("player_name")
+                        ):
+                            if _t:
+                                _others.setdefault(_t, set()).add(_who)
+                    variant_owner_tokens[_event] = _others
+                _prop_line = prop_row_line(board_market, board_line)
+                for _variant in _polymarket_token_variants(board_row.get("player_name")):
+                    if _variant not in _profile or (_others.get(_variant, set()) - {_me}):
+                        continue
+                    _hits = [
+                        c for c in candidates
+                        if isinstance(c.get("prop"), Mapping)
+                        and str(c["prop"].get("token") or "") == _variant
+                        and c.get("line") is not None and _prop_line is not None
+                        and abs(float(c["line"]) - _prop_line) <= 1e-9
+                        and _teams_match(board_row, c["parsed"], board_row.get("sport") or sport,
+                                         board_fixtures.get((league, date)))
+                    ]
+                    if len(_hits) == 1:
+                        picked, prop_token = _hits[0], _variant
+                        prop_variant_matches[0] += 1
+                        break
         if picked is None and is_prop:
             # NO ORIENTATION FORENSICS FOR PROPS. The flip counters below are
             # a calibrated instrument for a soccer GAME-LINE question, read
@@ -3213,6 +3293,8 @@ def _join_polymarket_to_board_impl(
         "prop_unmatched_classes": dict(
             sorted(prop_unmatched_classes.items(), key=lambda kv: -kv[1])
         ),
+        # Rows matched through a venue token variant (PROP_TOKEN_VARIANTS_ENV); 0 while it is off.
+        "prop_variant_token_matches": prop_variant_matches[0],
         # One per board market that found an empty bucket, with the
         # neighbouring index keys that say WHICH component disagreed.
         "key_miss_samples": key_miss_samples,

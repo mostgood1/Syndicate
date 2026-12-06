@@ -371,3 +371,54 @@ def test_club_saves_a_team_outside_the_fixture_or_a_foreign_club_token_refuses(m
     assert rep["matched"] == 0 and rep["refusals"].get("club_saves_team_not_in_fixture") == 1
     assert pm._parse_player_prop(pm.parse_slug("astatc-nhl-sj-pit-2026-12-06-saves-bos-gte25"),
                                  frozenset({"nhl"})) is None
+
+
+# --- Polymarket player token variants (football PR 184: `cstr` for C.J. Stroud, `lukesch` for Luke Schoonmaker) --
+
+_NFL_MARKETS = [
+    _m("astatc-nfl-hou-ten-2026-12-06-pyd-cstr-gte250", "PROP", ("Yes", "No"), ("0.5200", "0.49")),
+    _m("astatc-nfl-hou-ten-2026-12-06-recyd-lukesch-gte25", "PROP", ("Yes", "No"), ("0.4000", "0.61")),
+]
+
+
+def _nfl_row(player, market, line, side="over"):
+    return {"event_id": "f1", "sport": "nfl", "kind": "prop", "market": market, "player_name": player, "line": line,
+            "side": side, "segment": "full", "home_team": "Tennessee Titans", "away_team": "Houston Texans",
+            "selected_date": None, "commence_time": "2026-12-07T18:00:00Z"}
+
+
+def test_token_variants_follow_the_venue_forms():
+    assert pm._polymarket_token_variants("C.J. Stroud") == ["cstr"]
+    assert "lukesch" in pm._polymarket_token_variants("Luke Schoonmaker")
+    assert pm._polymarket_token_variants("Ty France") == []
+
+
+def test_variants_off_match_nothing_and_on_match_unique_rows(monkeypatch):
+    monkeypatch.setenv(pm.PROP_LEAGUES_ENV, "nfl")
+    rows = [_nfl_row("C.J. Stroud", "player_pass_yds", 249.5), _nfl_row("Luke Schoonmaker", "player_reception_yds", 24.5)]
+    monkeypatch.delenv(pm.PROP_TOKEN_VARIANTS_ENV, raising=False)
+    off = pm.join_polymarket_to_board(_NFL_MARKETS, rows, selected_date=DATE)
+    monkeypatch.setenv(pm.PROP_TOKEN_VARIANTS_ENV, "on")
+    on = pm.join_polymarket_to_board(_NFL_MARKETS, rows, selected_date=DATE)
+    assert off["matched"] == 0 and off["prop_variant_token_matches"] == 0
+    assert {m["polymarket_slug"] for m in on["matches"]} == {m["slug"] for m in _NFL_MARKETS}
+    assert on["prop_variant_token_matches"] == 2
+
+
+def test_a_variant_another_board_player_derives_refuses(monkeypatch):
+    monkeypatch.setenv(pm.PROP_LEAGUES_ENV, "nfl")
+    monkeypatch.setenv(pm.PROP_TOKEN_VARIANTS_ENV, "on")
+    # `C. Strand` derives plain `cstr`, the variant C.J. Stroud would take, so it is not unique to him.
+    rows = [_nfl_row("C.J. Stroud", "player_pass_yds", 249.5), _nfl_row("C. Strand", "player_pass_yds", 249.5)]
+    rep = pm.join_polymarket_to_board(_NFL_MARKETS, rows, selected_date=DATE)
+    assert rep["prop_variant_token_matches"] == 0
+
+
+def test_the_plain_token_listed_means_no_variant_is_tried(monkeypatch):
+    monkeypatch.setenv(pm.PROP_LEAGUES_ENV, "nfl")
+    monkeypatch.setenv(pm.PROP_TOKEN_VARIANTS_ENV, "on")
+    markets = _NFL_MARKETS + [_m("astatc-nfl-hou-ten-2026-12-06-recyd-luksch-gte40", "PROP", ("Yes", "No"),
+                                 ("0.3000", "0.71"))]
+    rep = pm.join_polymarket_to_board(markets, [_nfl_row("Luke Schoonmaker", "player_reception_yds", 24.5)],
+                                      selected_date=DATE)
+    assert rep["matched"] == 0 and rep["prop_variant_token_matches"] == 0

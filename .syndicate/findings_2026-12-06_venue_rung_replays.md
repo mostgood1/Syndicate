@@ -212,3 +212,21 @@ saves rows for 8 clubs (110 rows refused as started). The venue lists 55 saves m
 - **Verdict.** 2026-12-06 NHL CLUB SAVES JOIN PASS for matching and display. The tail is wider than the other prop
   families (p90 0.137 vs about 0.07). The edge stays withheld, and these rows stay refused for betting until the
   relief-goalie term is priced.
+
+## 2026-12-06 23:20Z: Polymarket player-token variants (football PR 184 lead; lane portfolio-monitor)
+
+Switch `SYNDICATE_POLYMARKET_PROP_TOKEN_VARIANTS` (absent = off). The venue uses two token forms we did not derive:
+dotted initials take the text before the first dot (`C.J. Stroud` = `cstr`), and some names take a 4+3 form
+(`Luke Schoonmaker` = `lukesch`).
+
+A prop row that found no plain-token contract may take a variant's contract, but only when all three hold: the plain
+token is absent from the fixture's contracts for that family; no other board player in the game derives the variant;
+and exactly one contract carries it at the row's line. Rows that match today are unchanged.
+
+Replay (`C:\tmp\pm_deposit\nfltok.py`, NFL book grid prop rows vs the slate):
+- 12-06: 366 -> 389 sides (221 -> 234 contracts), 23 via a variant. All five sampled identities are correct:
+  C.J. Stroud `cstr`, T.J. Hockenson `thoc`, Darren Waller `darrwal`, Chris Bell `chribel`, Jonathon Brooks `jonabro`.
+- 12-07: 80 -> 81 sides (Luke Schoonmaker `lukesch`).
+
+The large NFL misses are elsewhere: `fixture_miss` (12-06: 360 / 292 / 292 / 214 by family) and `rung_miss`. Football
+owns both.
