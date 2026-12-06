@@ -154,6 +154,8 @@ AMERICAN_TO_PROBABILITY: list[Impl] = [
     Impl("american_to_probability", "scripts.backtest_soccer_anchor_vs_outcomes", "american_to_prob"),
     Impl("american_to_probability", "scripts.measure_exchange_prop_option_value", "implied"),
     Impl("american_to_probability", "scripts.nfl_segment_skill", "american_to_prob"),
+    # ADDED 2026-12-04 (lane `nhl-period-lines`): the period-line grader from ae3683fe7.
+    Impl("american_to_probability", "scripts.nhl_period_grade", "_implied"),
     Impl("american_to_probability", "scripts.prereg_wnba_favourite_lean", "american_to_probability"),
     Impl("american_to_probability", "scripts.refresh_nba_oddsapi_props", "_american_to_probability"),
     Impl("american_to_probability", "scripts.refresh_wnba_oddsapi_props", "_american_to_probability"),

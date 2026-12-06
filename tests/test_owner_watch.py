@@ -200,3 +200,54 @@ def test_owner_block_newest_line_reads_bold_and_nested_bullets():
     lane = ow.parse_lanes(text)["cheat-sheets"]
     assert lane["last"][:2] == ("RETURNED", "2026-11-30")
     assert [o[1] for o in lane["owed"]] == ["2026-11-28"]
+
+
+def test_fleet_copy_is_written_atomically_and_never_raises(tmp_path):
+    # 2026-12-03: the app's /ops/dashboards Owners tab serves <data_root>/reports/owner_watch/index.html.
+    import importlib.util, sys
+    from pathlib import Path as _P
+    spec = importlib.util.spec_from_file_location(
+        "_ow_fleet_copy", _P(__file__).resolve().parents[1] / "scripts" / "owner_watch" / "build_owner_watch.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    assert mod.write_fleet_copy("<html>x</html>", str(tmp_path)) == "ok"
+    out = tmp_path / "reports" / "owner_watch" / "index.html"
+    assert out.read_text(encoding="utf-8") == "<html>x</html>"
+    assert not (out.parent / "index.html.tmp").exists()
+    blocker = tmp_path / "file_not_dir"
+    blocker.write_text("x", encoding="utf-8")
+    failed = mod.write_fleet_copy("<html>y</html>", str(blocker), retry_wait_s=0)
+    assert failed.startswith("FAILED(") and "@mkdir" in failed  # names the step, not just the class
+
+
+def test_fleet_copy_retries_a_refused_replace_once(tmp_path, monkeypatch):
+    # 2026-12-04 10:13 CST: os.replace over \\wsl.localhost refused once under host paging; the next run copied.
+    import importlib.util, sys
+    from pathlib import Path as _P
+    spec = importlib.util.spec_from_file_location(
+        "_ow_fleet_retry", _P(__file__).resolve().parents[1] / "scripts" / "owner_watch" / "build_owner_watch.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    real = mod.os.replace
+    calls = []
+
+    def flaky(a, b):
+        calls.append(1)
+        if len(calls) == 1:
+            raise PermissionError(13, "Permission denied", str(b))
+        return real(a, b)
+
+    monkeypatch.setattr(mod.os, "replace", flaky)
+    got = mod.write_fleet_copy("<html>z</html>", str(tmp_path), retry_wait_s=0)
+    assert got.startswith("ok(retry after PermissionError@replace: ") and len(calls) == 2
+    out = tmp_path / "reports" / "owner_watch" / "index.html"
+    assert out.read_text(encoding="utf-8") == "<html>z</html>"
+    assert not (out.parent / "index.html.tmp").exists()
+
+    calls.clear()
+    monkeypatch.setattr(mod.os, "replace", lambda a, b: (_ for _ in ()).throw(PermissionError(13, "Permission denied")))
+    got = mod.write_fleet_copy("<html>w</html>", str(tmp_path), retry_wait_s=0)
+    assert got.startswith("FAILED(PermissionError@replace: ") and out.read_text(encoding="utf-8") == "<html>z</html>"
+    assert not (out.parent / "index.html.tmp").exists()

@@ -1331,6 +1331,18 @@ def _capture_polymarket_quotes(
         by_sport: dict[str, list[dict[str, Any]]] = {}
         no_sport = 0
         identity_stamped = 0
+        # WHICH LEAGUES' PROP QUOTES REACH THE QUOTE LOG  [2026-12-04, lane portfolio-monitor]. The join may
+        # admit NBA/NHL props (`SYNDICATE_POLYMARKET_PROP_LEAGUES`) so the live verdict can say the venue
+        # LISTS them; recording their prices is a separate, later step, because a venue-direct quote enters
+        # the book grid's de-vig and best price -- and so the fair and EV every venue's bets are sized on.
+        # That is a betting change. `SYNDICATE_POLYMARKET_PROP_CAPTURE_LEAGUES` (comma list) names them;
+        # absent = MLB only, today's capture.
+        _capture_leagues = {"mlb"} | {
+            t.strip().lower()
+            for t in str(os.environ.get("SYNDICATE_POLYMARKET_PROP_CAPTURE_LEAGUES") or "").split(",")
+            if t.strip()
+        }
+        prop_capture_held = 0
         for match in matches:
             if not isinstance(match, Mapping):
                 continue
@@ -1338,7 +1350,13 @@ def _capture_polymarket_quotes(
             if not sport:
                 no_sport += 1
                 continue
+            if str(match.get("player_name") or "").strip() and sport not in _capture_leagues:
+                prop_capture_held += 1
+                continue
             by_sport.setdefault(sport, []).append(dict(match))
+        if prop_capture_held:
+            print(f"[portfolio_commit] POLYMARKET_PROP_CAPTURE_HELD props={prop_capture_held} "
+                  f"leagues={sorted(_capture_leagues)}", flush=True)
 
         captured = 0
         appended_by_sport: dict[str, int] = {}
@@ -1433,9 +1451,13 @@ class _VenueResolvers(tuple):
     # non-empty one -- `TypeError: nonempty __slots__ not supported for subtype
     # of 'tuple'` -- and the attribute is the whole point of the class.
 
-    def __new__(cls, price, ticker, withheld_by: str | None = None):
+    def __new__(cls, price, ticker, withheld_by: str | None = None, listed=None):
         self = super().__new__(cls, (price, ticker))
         self.withheld_by = str(withheld_by).strip() if withheld_by else None
+        # `listed`: a price resolver over the venue's WITHHELD prop matches, or None. Read by the venue
+        # scope ONLY to name a refusal truthfully ("lists it, prop orders off" rather than "doesn't list
+        # it"); it never prices a row. See `_polymarket_price_resolver`.
+        self.listed = listed
         return self
 
 
@@ -1665,7 +1687,19 @@ def _polymarket_price_resolver(selected_date: str | None):
     props_armed = str(
         os.environ.get("SYNDICATE_POLYMARKET_PROP_RESOLVERS") or ""
     ).strip().lower() in {"1", "on", "true", "yes"}
+    # THE WITHHELD PROPS, KEPT FOR ONE PURPOSE: naming the refusal. Without this the live verdict told the
+    # user "Polymarket doesn't list it" for props the venue DOES list (user 2026-12-04: "all props saying
+    # polymarket doesnt have them BUT they do"). Built only when the NBA/NHL prop admission is on
+    # (`SYNDICATE_POLYMARKET_PROP_LEAGUES` non-empty), so absent = today, byte for byte.
+    listed = None
     if prop_matches and not props_armed:
+        try:
+            from syndicate.features.shared.polymarket_board_join import admitted_prop_leagues
+
+            if admitted_prop_leagues() - {"mlb"}:
+                listed = polymarket_price_resolver(prop_matches)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[portfolio_commit] POLYMARKET_PROP_LISTED_FAILED {type(exc).__name__}: {exc}", flush=True)
         matches = [m for m in matches if not str(m.get("player_name") or "").strip()]
     print(
         "[portfolio_commit] POLYMARKET_PROP_RESOLVERS"
@@ -1687,7 +1721,11 @@ def _polymarket_price_resolver(selected_date: str | None):
                 if (prop_matches and not props_armed)
                 else None
             ),
+            listed=listed,
         )
+    if listed is not None:
+        return _VenueResolvers(polymarket_price_resolver(matches), polymarket_ticker_resolver(matches),
+                               listed=listed)
     return polymarket_price_resolver(matches), polymarket_ticker_resolver(matches)
 
 
@@ -2706,6 +2744,7 @@ def run_portfolio_commit(
                 venue,
                 price_resolver=venue_price_resolver,
                 ticker_resolver=venue_ticker_resolver,
+                listed_resolver=getattr(venue_resolvers, "listed", None),
                 on_refuse=scope_sink,
             )
             print(
@@ -2786,6 +2825,7 @@ def run_portfolio_commit(
                         venue,
                         price_resolver=venue_price_resolver,
                         ticker_resolver=venue_ticker_resolver,
+                        listed_resolver=getattr(venue_resolvers, "listed", None),
                         on_refuse=live_scope_sink,
                     )
                 gate_sink = _verdict_sink("cell_gate")

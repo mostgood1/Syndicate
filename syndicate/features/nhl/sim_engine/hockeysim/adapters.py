@@ -17,6 +17,8 @@ guaranteed byte-match.
 """
 from __future__ import annotations
 
+import os
+
 import math
 import zlib
 from typing import Dict, Optional
@@ -117,6 +119,14 @@ def _finite(value: object, default: float = 0.0) -> float:
     return f if math.isfinite(f) else default
 
 
+ENV_PERIOD_PMFS = "SYNDICATE_NHL_PERIOD_PMFS"
+
+
+def period_pmfs_enabled() -> bool:
+    """`SYNDICATE_NHL_PERIOD_PMFS` truthy -> publish P1-P3 distributions. Absent = OFF (lane `nhl-period-lines`)."""
+    return str(os.environ.get(ENV_PERIOD_PMFS) or "").strip().lower() in {"1", "true", "on", "yes"}
+
+
 def build_game_prediction(
     game: HockeyGameFeatures,
     *,
@@ -155,6 +165,8 @@ def build_game_prediction(
         ot_home_win_prob=float(cal.get("ot_home_win_prob") or 0.5),
         # Todo #751: also return the settled total / margin distributions (additive, same draws).
         emit_pmfs=True,
+        # Lane `nhl-period-lines`: per-period total / margin distributions, OFF unless the env key is set.
+        emit_period_pmfs=period_pmfs_enabled(),
     )
     probs = simulate_from_period_lambdas(
         home_periods=hp, away_periods=ap, total_line=total_line, puck_line=puck_line, cfg=cfg
@@ -228,4 +240,5 @@ def build_game_prediction(
         ev=ev,
         settled_total_pmf=probs.get("settled_total_pmf"),
         settled_margin_pmf=probs.get("settled_margin_pmf"),
+        period_pmfs=probs.get("period_pmfs"),
     )

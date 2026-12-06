@@ -72,8 +72,10 @@ window.SyndicateAskBar = (function () {
     }
   }
 
-  // The sports with a branch in the server's `_entity_fetchers_for_sport`.
-  const ROUTABLE_SPORTS = new Set(["mlb", "nba", "wnba", "nhl", "nfl", "ncaaf", "ncaab", "soccer"]);
+  // The sports the server answers from a board row: every one with a branch in `_entity_fetchers_for_sport`, plus
+  // wncaab (2026-12-04), which has no entity fetcher but gets the board and team-trend fetchers every sport gets
+  // (`_fetchers_for_sport`), the same as ncaab. Without it a WNCAAB card's Ask went out with no sport at all.
+  const ROUTABLE_SPORTS = new Set(["mlb", "nba", "wnba", "nhl", "nfl", "ncaaf", "ncaab", "wncaab", "soccer"]);
 
   // Same data-syndicate-* attributes bet_slip.js/watchlist.js already read
   // off a rendered card -- the exact context keys getPageContext() on the

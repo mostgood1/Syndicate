@@ -1,0 +1,25 @@
+spreads      age <=120  test  n=   293 games= 42 LLproj-LLfair=-0.1023 share|gap|>=3pp=0.89
+spreads      age <=120  train n=   434 games= 60 LLproj-LLfair=-0.0789 share|gap|>=3pp=0.91
+spreads      age <=30   test  n=   159 games= 39 LLproj-LLfair=-0.0496 share|gap|>=3pp=0.87
+spreads      age <=30   train n=   235 games= 55 LLproj-LLfair=-0.0566 share|gap|>=3pp=0.88
+spreads      age all    test  n=   452 games= 42 LLproj-LLfair=-0.0838 share|gap|>=3pp=0.88
+spreads      age all    train n=   669 games= 60 LLproj-LLfair=-0.0711 share|gap|>=3pp=0.90
+spreads_alt  age <=120  test  n=   901 games= 40 LLproj-LLfair=-0.0878 share|gap|>=3pp=0.88
+spreads_alt  age <=120  train n=  1343 games= 59 LLproj-LLfair=-0.0721 share|gap|>=3pp=0.89
+spreads_alt  age <=30   test  n=   305 games= 27 LLproj-LLfair=-0.0663 share|gap|>=3pp=0.85
+spreads_alt  age <=30   train n=   460 games= 42 LLproj-LLfair=-0.0895 share|gap|>=3pp=0.87
+spreads_alt  age all    test  n=  1206 games= 41 LLproj-LLfair=-0.0823 share|gap|>=3pp=0.88
+spreads_alt  age all    train n=  1803 games= 59 LLproj-LLfair=-0.0765 share|gap|>=3pp=0.88
+totals       age <=120  test  n=   380 games= 41 LLproj-LLfair=-0.0802 share|gap|>=3pp=0.76
+totals       age <=120  train n=   522 games= 60 LLproj-LLfair=-0.0548 share|gap|>=3pp=0.75
+totals       age <=30   test  n=   164 games= 36 LLproj-LLfair=-0.0465 share|gap|>=3pp=0.73
+totals       age <=30   train n=   274 games= 55 LLproj-LLfair=-0.0694 share|gap|>=3pp=0.78
+totals       age all    test  n=   544 games= 41 LLproj-LLfair=-0.0700 share|gap|>=3pp=0.75
+totals       age all    train n=   796 games= 60 LLproj-LLfair=-0.0598 share|gap|>=3pp=0.76
+totals_alt   age <=120  test  n=  1654 games= 39 LLproj-LLfair=-0.0949 share|gap|>=3pp=0.82
+totals_alt   age <=120  train n=  2330 games= 60 LLproj-LLfair=-0.0471 share|gap|>=3pp=0.85
+totals_alt   age <=30   test  n=   520 games= 26 LLproj-LLfair=-0.0331 share|gap|>=3pp=0.73
+totals_alt   age <=30   train n=   788 games= 41 LLproj-LLfair=-0.0046 share|gap|>=3pp=0.83
+totals_alt   age all    test  n=  2174 games= 40 LLproj-LLfair=-0.0801 share|gap|>=3pp=0.80
+totals_alt   age all    train n=  3118 games= 60 LLproj-LLfair=-0.0364 share|gap|>=3pp=0.84
+rc=0

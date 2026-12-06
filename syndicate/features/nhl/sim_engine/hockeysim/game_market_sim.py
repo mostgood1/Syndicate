@@ -52,6 +52,12 @@ class SimConfig:
     # number can be priced from the same draws as the anchored one. Additive only: no other key and no
     # RNG draw changes. Ignored on the legacy path, which has no settled-total semantics.
     emit_pmfs: bool = False
+    # --- period lines (lane `nhl-period-lines`, 2026-12-04). True adds `period_pmfs`: for each of P1-P3,
+    # that period's total-goals and home-margin distributions, {goals: weighted probability}, read off the
+    # SAME draws (no RNG draw added, no other key changes). A period settles on its own goals, so there is
+    # no OT step; a late empty-net goal is a P3 goal. Weights are the run's tie weights, so each period is a
+    # marginal of the same served joint draw. Ignored on the legacy path, like `emit_pmfs`.
+    emit_period_pmfs: bool = False
 
 
 def _rng(seed: Optional[int]) -> np.random.Generator:
@@ -240,6 +246,26 @@ def simulate_from_period_lambdas(
             margin_pmf[1] = margin_pmf.get(1, 0.0) + q * p_tie
             margin_pmf[-1] = margin_pmf.get(-1, 0.0) + (1.0 - q) * p_tie
         out["settled_margin_pmf"] = dict(sorted(margin_pmf.items()))
+    if cfg.emit_period_pmfs:
+        out["period_pmfs"] = _period_pmfs(h_samples, a_samples, home_goals, away_goals, w, W)
+    return out
+
+
+def _period_pmfs(h_samples, a_samples, home_goals, away_goals, w, W: float) -> Dict[str, Dict[str, Dict[int, float]]]:
+    """{"p1": {"total": pmf, "margin": pmf}, ...} from the per-period draws.
+
+    The empty-net goals the full game added after the draw (`home_goals - row sum`) belong to P3.
+    """
+    h = np.array(h_samples, dtype=np.int64, copy=True)
+    a = np.array(a_samples, dtype=np.int64, copy=True)
+    h[:, 2] += np.asarray(home_goals, dtype=np.int64) - h.sum(axis=1)
+    a[:, 2] += np.asarray(away_goals, dtype=np.int64) - a.sum(axis=1)
+    out: Dict[str, Dict[str, Dict[int, float]]] = {}
+    for i in range(3):
+        out[f"p{i + 1}"] = {
+            "total": dict(sorted(_weighted_pmf(h[:, i] + a[:, i], w, W).items())),
+            "margin": dict(sorted(_weighted_pmf(h[:, i] - a[:, i], w, W).items())),
+        }
     return out
 
 

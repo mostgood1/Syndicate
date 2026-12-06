@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import hashlib
+import math
 import json
 import os
 import threading
@@ -426,6 +427,9 @@ _UNCONSUMED_QUOTE_FIELDS = (
     "venue_basis",
     "best_any_book",
     "fair_method",
+    # In-play consensus clock (lane `inplay-fresh-price-loss`, 2026-12-03): read by the
+    # Suggested guard and the recorder at build time, never by the page.
+    "consensus_age_seconds",
 )
 
 #: `movement` sub-keys that are `null` on EVERY row -- 1,497 of 1,497, measured
@@ -759,6 +763,26 @@ def _drop_by_sport_if_requested(response_payload: Any) -> Any:
     return slim
 
 
+_NONFINITE_LOG_EVERY_SECONDS = 600.0
+_nonfinite_logged_at = 0.0
+
+
+def _log_nonfinite_paths(payload: Any) -> None:
+    """At most once per 10 min per process: one `[intelligence] BOARD_NONFINITE_PATHS` line naming the fields that
+    hold NaN / Infinity on the served board, so the NaN walk can be removed at its writer. Never raises."""
+    global _nonfinite_logged_at
+    now = time.monotonic()
+    if now - _nonfinite_logged_at < _NONFINITE_LOG_EVERY_SECONDS:
+        return
+    _nonfinite_logged_at = now
+    try:
+        from syndicate.features.shared.json_safety import nonfinite_paths
+
+        print("[intelligence] BOARD_NONFINITE_PATHS " + json.dumps(nonfinite_paths(payload), sort_keys=True), flush=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _versioned_query_json_response(
     response_payload: dict[str, object],
     envelope_fields: Mapping[str, object],
@@ -816,6 +840,8 @@ def _versioned_query_json_response(
     )
     body = body_text.encode("utf-8")
     del body_text
+    if _walked:
+        _log_nonfinite_paths(response_payload)
     payload_hash = hashlib.sha256(body).hexdigest()
     if _client_already_holds(payload_hash, envelope_fields):
         del body
@@ -1685,7 +1711,40 @@ def _hydrate_board_response_payload(response_payload: dict[str, object] | None) 
                 stamp_row_logos(rows)
     except Exception as exc:  # noqa: BLE001 -- a logo must never break the board
         print(f"[team_logos] STAMP_FAILED {type(exc).__name__}: {exc}", flush=True)
+    _null_nonfinite_row_lines(current)
     return current
+
+
+def _null_nonfinite_row_lines(payload: dict[str, object]) -> None:
+    """A row's `line` that is NaN / Infinity becomes None, in place, before the response is dumped.
+
+    Measured 2026-12-05 (`BOARD_NONFINITE_PATHS`, fleet web.log 16:03Z and 16:07Z): the ONLY non-finite floats on the
+    served board were `line` on 22 `ranked_all` rows (18 NBA, 4 NHL), and their copies in `by_sport`. Each one made
+    `dumps_json_safe` fall back to walking and copying the whole ~30-60 MB tree on every poll (`nan_walk` true on 12
+    of 12). The walk wrote `null` for them anyway, so the served bytes are the same; only the walk goes. Idempotent
+    on a cached row, like the logo stamp above. Never raises. The writer of the NaN is the board build's (lead).
+    """
+    try:
+        lists = [payload.get(key) for key in ("ranked_all", "top_opportunities", "recommendations")]
+        by_sport = payload.get("by_sport")
+        if isinstance(by_sport, dict):
+            lists.extend(by_sport.values())
+        # 2026-12-05 16:2xZ, after the rows were nulled: the walk still ran, on
+        # `_response_row_refs.board_contract.cards.patch[].line` (22). The contract's cards are separate copies, so
+        # the NaN survived there and, NaN != NaN, surfaced as a patch against each nulled row.
+        contract = payload.get("board_contract")
+        if isinstance(contract, dict):
+            lists.append(contract.get("cards"))
+        for rows in lists:
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if isinstance(row, dict):
+                    line = row.get("line")
+                    if isinstance(line, float) and not math.isfinite(line):
+                        row["line"] = None
+    except Exception:  # noqa: BLE001
+        return
 
 
 # Only the two columns that go stale by the minute. Everything else on a
@@ -2993,6 +3052,8 @@ def intelligence_home():
             "intelligence.html",
             initial_intelligence_response_json=cached_home_embed_json(cache_key, _build_embed_payload),
             initial_intelligence_selected_date=selected_date if explicit_date else None,
+            rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
+            rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
             initial_intelligence_today_iso=central_today_iso(),
         )
     payload = _intelligence_page_payload(selected_date, force_refresh=True)
@@ -3037,6 +3098,8 @@ def intelligence_home():
         "intelligence.html",
         initial_intelligence_response=_slim_embedded_board_payload(initial_response),
         initial_intelligence_selected_date=selected_date,
+        rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
+        rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
         initial_intelligence_today_iso=selected_date,
     )
 
@@ -3720,7 +3783,70 @@ def intelligence_slate_phases_api():
     return jsonify(read_published_phases(read=read_json_file))
 
 
+_PROP_PRICE_EDGE_GAME_MARKETS = frozenset({"totals", "totals_alt", "spreads", "spreads_alt", "h2h", "h2h_3_way"})
+
+
+def prop_price_edges(payload: Any, window: str = "28d") -> dict[str, Any]:
+    """The scorecard's LIVE PROP groups whose return at the shown price holds (`edge_holds`, 95% CI above 0).
+
+    User 2026-12-04 ("If nothing is green our app is a failure ... get me some quick wins"): the board's PRICE EDGE
+    badge, the same grade that turns a Games-rail card green on price (`/api/model-scorecard/rail-cells`, which keeps
+    only game lines). The scorecard's own grade, nothing recomputed. Keyed `sport|market (lower case)|segment`.
+    """
+    if not isinstance(payload, dict):
+        return {"ok": False, "error": "no_scorecard"}
+    win = ((payload.get("windows") or {}).get(window)) or {}
+    cells: dict[str, dict[str, Any]] = {}
+    for row in win.get("price_cells") or []:
+        if not isinstance(row, dict) or row.get("phase") != "live" or row.get("verdict") != "edge_holds":
+            continue
+        market = str(row.get("market") or "").strip().lower()
+        ci = row.get("roi_ci95")
+        if not market or market in _PROP_PRICE_EDGE_GAME_MARKETS or not isinstance(ci, list) or len(ci) != 2:
+            continue
+        try:
+            if float(ci[0]) <= 0:
+                continue
+        except (TypeError, ValueError):
+            continue
+        key = f"{str(row.get('sport') or '').strip().lower()}|{market}|{row.get('segment') or 'full'}"
+        cells[key] = {f: row.get(f) for f in ("realised_roi", "roi_ci95", "games", "dates", "predicted_ev")}
+    meta = payload.get("sim_gap_ev") or {}
+    return {"ok": True, "generated_at": payload.get("generated_at"), "window": window,
+            "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {}, "cells": cells}
+
+
+@intelligence_bp.get("/api/intelligence/prop-price-edges")
+def intelligence_prop_price_edges_api():
+    """READ-ONLY, a few hundred bytes: which live prop groups carry the board's PRICE EDGE badge."""
+    from syndicate.blueprints.model_scorecard import LATEST, _read_json
+
+    payload, status = _read_json(LATEST)
+    if status != 200:
+        return jsonify(payload), status
+    response = jsonify(prop_price_edges(payload))
+    response.headers["Cache-Control"] = "max-age=300"
+    return response
+
+
 _STATUS_PICK_LIMIT = 150
+
+
+def _status_single_copy_enabled() -> bool:
+    """Serve the board ONCE, under `status`, instead of also echoing it at top level.
+
+    Why: the handler spread every state key at top level AND nested the same
+    state under `status`, so the body carried the board twice -- 201,652,054 B
+    in 195,711 ms on the fleet 2026-12-03 (105.6 MB on 11-09). A 60 s
+    diagnostic read (`scripts/diagnose_betting_pipeline.py`) can never finish,
+    and one call holds a web worker for minutes.
+    On: top level keeps only scalars (candidate_count, snapshot_generated_at,
+    debug fields...); every dict/list is read from `status`. ABSENT = OFF, and
+    off is byte-identical to before. `SYNDICATE_INTELLIGENCE_STATUS_SINGLE_COPY`.
+    Not a betting change: no worker reads this response.
+    """
+    raw = str(os.environ.get("SYNDICATE_INTELLIGENCE_STATUS_SINGLE_COPY") or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
 
 
 @intelligence_bp.get("/api/intelligence/status")
@@ -3770,10 +3896,15 @@ def intelligence_status_api():
     state_snapshot = dict(status)
     response_payload = {"ok": True, "status": state_snapshot}
     if isinstance(status, dict) and _response_has_board_content(status):
+        single_copy = _status_single_copy_enabled()
         for key, value in status.items():
             if key == "ok":
                 continue
+            if single_copy and isinstance(value, (dict, list)):
+                continue
             response_payload[key] = normalize_timestamped_payload(value)
+        if single_copy:
+            response_payload["status_single_copy"] = True
     response_payload.update(_debug_state_fields(state_snapshot, source="snapshot_read"))
     response_payload["selected_date"] = selected_date
     _LOGGER.info("BETTING_BOARD_REFRESH_DATE", extra={"selected_date": selected_date, "candidate_count": _response_candidate_count(state_snapshot), "source": "status_api"})
@@ -4051,6 +4182,21 @@ def board_live_rail_api():
     response = jsonify(live_rail_payload(selected_date))
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def _rail_edge_tiers_enabled() -> bool:
+    """RAIL TIERS on the Games rail (intelligence.html `liveRailEdgeTier`; user 2026-12-04). ABSENT IS ON (display
+    only); SYNDICATE_RAIL_EDGE_TIERS=0/false/no/off restores the single green model-vs-line outline."""
+    raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_TIERS") or "").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
+
+
+def _rail_edge_reasons_enabled() -> bool:
+    """Green by graded group + a reason line on each coloured rail card (intelligence.html `liveRailCellGrade`; user
+    2026-12-04 "Do both labelled", which was the yes it was built default-off for). ABSENT IS ON, like the tier switch,
+    so loading it needs no fleet env restart; SYNDICATE_RAIL_EDGE_REASONS=0/false/no/off turns it off. Display only."""
+    raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_REASONS") or "").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
 
 
 def _rail_prior_date_live_chips_enabled() -> bool:

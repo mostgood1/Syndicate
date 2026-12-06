@@ -134,6 +134,42 @@ def _parse_pmf(value: Any) -> dict[int, float] | None:
     return pmf
 
 
+# PERIOD LINES, DISPLAY ONLY `[2026-12-04, lane nhl-period-lines, user "Approved on all"]`. When the
+# predictions file carries `period_pmfs` (hockeysim, behind SYNDICATE_NHL_PERIOD_PMFS), a P1-P3 h2h /
+# spreads / totals row gets the model's number for THAT period, read off the period's own total and
+# home-margin distributions. It is published as `display_prob_over`, NOT `model_prob_over`, with the edge
+# refused by name: period skill is unmeasured, every downstream ranker and the money path read
+# `model_prob_over`, and turning a period price into a bet is a betting change (a graded forward window
+# first, then a window and the user's LOAD YES). Without the column nothing changes: the row is skipped and
+# counted in `rows_non_full_segment` exactly as before, and the payload carries no new key.
+PERIOD_SEGMENTS = ("p1", "p2", "p3")
+REASON_PERIOD_DISPLAY_ONLY = "nhl_period_display_only"
+
+
+def _parse_period_pmfs(value: Any) -> dict[str, dict[str, dict[int, float]]] | None:
+    """`{"p1": {"total": {...}, "margin": {...}}, ...}` -> parsed pmfs; None if any part is malformed."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        raw = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    out: dict[str, dict[str, dict[int, float]]] = {}
+    for seg in PERIOD_SEGMENTS:
+        parts = raw.get(seg)
+        if not isinstance(parts, dict):
+            return None
+        total = _parse_pmf(json.dumps(parts.get("total") or {}))
+        margin = _parse_pmf(json.dumps(parts.get("margin") or {}))
+        if total is None or margin is None:
+            return None
+        out[seg] = {"total": total, "margin": margin}
+    return out
+
+
 def _tail_above(pmf: dict[int, float], line: float) -> float:
     """P(X > line), strict -- an integer line's push mass is on neither side, as for `p_over`."""
     return float(sum(p for k, p in pmf.items() if k > line))
@@ -186,6 +222,8 @@ class NhlGameProjectionEntry:
     # In hockeysim's frame as read; `oriented` restates the margin in the board's frame.
     total_pmf: dict[int, float] | None = None
     margin_pmf: dict[int, float] | None = None
+    # Lane nhl-period-lines: {"p1": {"total": pmf, "margin": pmf}, ...}; margin is home - away in the period.
+    period_pmfs: dict[str, dict[str, dict[int, float]]] | None = None
 
     def oriented(self, *, flipped: bool) -> "NhlGameProjectionEntry":
         """Restate every number in the BOARD's home/away frame.
@@ -215,6 +253,10 @@ class NhlGameProjectionEntry:
             # The board's home margin is minus hockeysim's: unlike the single published puckline
             # number, a whole distribution CAN be restated in the other frame.
             margin_pmf=None if self.margin_pmf is None else {-k: p for k, p in self.margin_pmf.items()},
+            period_pmfs=None if self.period_pmfs is None else {
+                seg: {"total": parts["total"], "margin": {-k: p for k, p in parts["margin"].items()}}
+                for seg, parts in self.period_pmfs.items()
+            },
         )
 
 
@@ -285,6 +327,7 @@ def load_nhl_game_projections(selected_date: str) -> NhlGameProjectionIndex:
             anchor_state=anchor_state,
             total_pmf=_parse_pmf(raw.get("settled_total_pmf")),
             margin_pmf=_parse_pmf(raw.get("settled_margin_pmf")),
+            period_pmfs=_parse_period_pmfs(raw.get("period_pmfs")),
         )
     return index
 
@@ -402,6 +445,54 @@ def _game_projection(
     return None
 
 
+def _period_projection(row: Mapping[str, Any], market: str, segment: str, entry: NhlGameProjectionEntry) -> dict[str, Any] | None:
+    """The model's number for one P1-P3 row, in the row's frame (home for h2h / spreads, over for totals).
+
+    DISPLAY ONLY: the number rides as `display_prob_over`; `model_prob_over` stays None so nothing ranks or
+    bets it. A period moneyline settles on that period's goals with a tie refunded on a 2-way price, so the
+    2-way number is P(home wins the period | not tied).
+    """
+    parts = (entry.period_pmfs or {}).get(segment)
+    if not parts:
+        return None
+    line = _as_float(row.get("line"))
+    margin, total = parts["margin"], parts["total"]
+    common: dict[str, Any] = {
+        "source": SOURCE,
+        "model_skill": {
+            "state": "unmeasured",
+            "note": "hockeysim period lines are ungraded; shown for display beside the book until a forward grade",
+        },
+        "segment": segment,
+        "model_prob_over": None,
+        "display_only": True,
+        "probability_unavailable_reason": REASON_PERIOD_DISPLAY_ONLY + ": period skill unmeasured, shown, not priced",
+    }
+    if entry.orientation_flipped:
+        common["orientation_flipped"] = True
+    mean_margin = sum(k * p for k, p in margin.items())
+    mean_total = sum(k * p for k, p in total.items())
+    if market == "h2h":
+        win = sum(p for k, p in margin.items() if k > 0)
+        lose = sum(p for k, p in margin.items() if k < 0)
+        if win + lose <= 0.0:
+            return None
+        return {**common, "side": str(row.get("home_team") or "").strip(), "projected": None,
+                "display_prob_over": round(win / (win + lose), 4), "period_tie_prob": round(1.0 - win - lose, 4),
+                "basis": "hockeysim_period_margin_tie_refunded"}
+    if line is None:
+        return None
+    if market == "totals":
+        return {**common, "side": "over", "projected": round(mean_total, 3),
+                "edge_vs_line": round(mean_total - line, 3),
+                "display_prob_over": round(_tail_above(total, line), 4), "basis": "hockeysim_period_total_distribution"}
+    if market == "spreads":
+        return {**common, "side": str(row.get("home_team") or "").strip(), "projected": round(mean_margin, 3),
+                "edge_vs_line": round(mean_margin - line, 3),
+                "display_prob_over": round(_tail_above(margin, line), 4), "basis": "hockeysim_period_margin_distribution"}
+    return None
+
+
 def _price_against_market(row: Mapping[str, Any], projection: dict[str, Any], no_vig_over) -> None:
     """Stamp the market fair and the edge -- or the NAMED reason there is none.
 
@@ -463,6 +554,9 @@ def attach_nhl_game_projections(
     other_market_rows = 0
     any_line = any_line_pricing_enabled()
     priced_from_distribution = 0
+    period_shown = 0
+    period_rows_seen = 0
+    period_source = any(entry.period_pmfs for entry in index.by_pair.values())
 
     for row in grid:
         # DATE SCOPING MOVED AHEAD OF THE MARKET CHECKS so the prop denominator
@@ -490,9 +584,22 @@ def attach_nhl_game_projections(
             other_market_rows += 1
             continue
         considered += 1
-        if str(row.get("segment") or "full").strip().lower() not in {"", "full"}:
-            # Every number here is full-game; a period market is a different bet.
+        segment = str(row.get("segment") or "full").strip().lower()
+        if segment not in {"", "full"}:
+            # A period market is a different bet: priced from the period's own distribution when the artifact
+            # carries one (display only), otherwise skipped and counted as before.
             non_full_segment += 1
+            if period_source and segment in PERIOD_SEGMENTS:
+                period_rows_seen += 1
+                entry = index.lookup(row.get("home_team"), row.get("away_team"))
+                shown = _period_projection(row, market, segment, entry) if entry is not None else None
+                if shown is not None:
+                    fair = _no_vig_over_probability(row)
+                    shown["market_fair_prob_over"] = round(float(fair), 4) if fair is not None else None
+                    shown["edge_vs_market_pct"] = None
+                    shown["edge_unavailable_reason"] = shown["probability_unavailable_reason"]
+                    row["projection"] = refuse_published_certainty(shown)  # type: ignore[index]
+                    period_shown += 1
             continue
         entry = index.lookup(row.get("home_team"), row.get("away_team"))
         if entry is None:
@@ -554,6 +661,9 @@ def attach_nhl_game_projections(
         # payload when off, so an off build is byte-identical to the pre-switch join.
         **({"any_line_pricing": {"enabled": True, "rows_priced_from_distribution": priced_from_distribution}}
            if any_line else {}),
+        # Lane nhl-period-lines: present only when the artifact carries period distributions.
+        **({"period_display": {"rows_considered": period_rows_seen, "rows_shown": period_shown, "priced": 0}}
+           if period_source else {}),
         "games_in_artifact": index.games,
         "artifact_date": index.date,
     }

@@ -874,3 +874,61 @@ Betting change: no.
 4,806 settled NBA prop orders show no sim edge beyond the fair. The sim has its own view only on rebounds and steals; the rest
 is market-anchored. Assists/neutral is ROI minus claim -8.4% [-16.3, +0.1] (890 orders). For the §13 looks, split NBA
 props by stat as well as by EV band, so assists is read on its own.
+
+§13 runner + timing (2026-12-03 ~9:00 PM CST, session a9fdc75f): `scripts/ev25_forward_read.py` implements §13 as
+registered (bands, g, event-clustered bootstrap seed 20261203, BH q 0.10, `--split-at` for the confound rule). Below the gate it
+prints COUNTS ONLY and never computes the metric, so the look cannot be peeked. tests/test_ev25_forward_read.py (5) pass.
+First run 12-03 ~8:55 PM CST: 0 decided bets in the window. **The expected look dates were wrong.** §13 assumed ~33 band-2-5
+bets/day (the 30 d volume, which includes the 0% live floor era before 11-24). In the 7 days before the window, band 2-5
+accrued 39 bets (52 live bets in all), about 5.6 a day. At that rate look 1 (n 400) falls around mid-February and look 2
+(n 800) around April. The gates are NOT changed: at n 200 the CI half-width would be ~15 pp, which cannot tell -7 from 0.
+If the 12-08 window raises live volume (stake step-up S does not add bets; #847 (c)/(d) may), the dates move and the
+confound rule splits the read at that load. Betting change: no.
+
+## 15. NCAAF pregame moneyline "beats the market" on 1 game in 9: a selection artifact (2026-12-04, session a9fdc75f, evaluation owner)
+
+Flag (football owner, main 466295d36): the scorecard's ncaaf|h2h|full|pregame cell read beats-market-ish on ~51 games
+while all 448 recorded games with a model number lose (Brier 0.201 vs 0.194).
+
+Mechanism. `bucket_search.grade_population` keeps the EARLIEST sighting per (sport, key, phase), and the scorecard's
+p_model is `fair + me/100` on that record. NCAAF moneylines are first sighted about a week out, before the sim has a
+number, so most games are graded market-only.
+
+Measured on the fleet's population ledger (`scripts/evaluation_feeds/ncaaf_h2h_first_sighting.py`, read-only, nice 19),
+kickoffs 2026-11-06..12-04: 275 games; the earliest pregame sighting carried `me` on **40** (exactly the 28d cell's 40
+games on 3 dates); some later pregame sighting carried it on **239**. Median lead: earliest sighting 153 h before
+kickoff, first `me`-carrying sighting 131 h. The 12-04 scorecard graded 263 NCAAF games in 28d, so the cell's model
+coverage is about 40/263 = 15%. The 40 are the games whose first listing came after the sim (late-listed games), not a
+random draw. Per-date counts: `ncaaf_h2h_coverage.py`.
+
+Verdict today: parity (28d, brier_diff -0.0204, CI [-0.0405, +0.0009]); nothing reads beats_market, so nothing was green.
+
+Fix (main, betting change no): report cells only. `evaluate_ids(min_model_coverage=REPORT_MIN_MODEL_COVERAGE=0.5)` holds a
+beats/loses or profit verdict at parity when model-graded games are under half the cell's graded games, and publishes
+`graded_games`, `model_coverage`, `coverage_limited` and `verdict_uncapped`. The reading (brier_diff, CI) is unchanged.
+Overlay buckets are NOT guarded: they move Layer 2 scores, so doing that is a betting change for a window.
+
+Not done (would reset all scorecard history through the grader signature): grade the earliest sighting that CARRIES
+`me` instead of the earliest sighting. That is the real repair, and the football owner's 448-game number is the
+nearer truth for "does the NCAAF moneyline model beat the close-ish market": it does not.
+
+
+## 16. Soccer pregame player props "beat the market": a one-sided fair artifact, not a bettable sim edge (2026-12-06 ~9:30 PM CST, session a9fdc75f, evaluation owner)
+
+Hunt for the next sim-beats-market cell (coordinator idle nudge; light reads only). 12-05 11:30Z scorecard, 28d: the
+only `beats_market` cells with model coverage >= 0.5 are soccer pregame player props (assists -0.0076 [-0.0089,
+-0.0061], shots on target -0.0056, shots -0.0052, anytime scorer -0.0051, first/last scorer). Yet their model-side
+ROI is -80% / -27% / -18% / +5%, and the pregame price cells carry no +EV game at all.
+
+Mechanism, measured on the fleet population (soccer, recorder dates 11-20..11-29, 46 files, pregame records with `me`):
+every row is ONE-SIDED (side over / yes only: 6,686 / 19,907 / 14,287 / 19,853 rows), and the sim sits BELOW the fair
+on 95-98% of them (me<0: assists 6,554 of 6,686; SOT 18,797 of 19,907; shots 13,413 of 14,287; anytime 18,876 of
+19,853). The fair there is `book_margin_model` (live price cells name it). So the Brier win is the sim pricing the yes
+side under a fair that still carries margin: it says "the book's yes is too dear", which no book lets us bet (no under
+/ no side is quoted). The few me>0 rows are the losing model-side bets.
+
+Read: nothing to build on the sim side. The actionable part is the FAIR: book_margin_model looks to under-remove margin
+on one-sided soccer props, which would overstate admission EV for any yes bet (live price cells: predicted EV +24% to
++42%, realised -50% to +12%). Soccer is paper-only, so no money risk. Lead to the soccer owner.
+Also checked and left: nfl|h2h|q3|pregame (-0.0243 [-0.0470, -0.0024], fails FDR) is the football owner's queued cell,
+registered for the 12-08 #752 re-grade.

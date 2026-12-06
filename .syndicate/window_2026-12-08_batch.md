@@ -589,7 +589,78 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   `6681fb25aa627a7a`): PASS 2026-12-03 ~17:2xZ (append-only, re-apply writes nothing, earliest restore byte-identical,
   real env untouched).
 
+### Y — NHL period lines: P1-P3 capture + period distributions, display only (a BETTING change; added 2026-12-04)
+
+- Lines: APPEND GLOBAL `SYNDICATE_NHL_SEGMENT_MARKETS=all` and GLOBAL `SYNDICATE_NHL_PERIOD_PMFS=1` (always together).
+  Baseline ABSENT on all three roles (kit check 2026-12-04 13:05Z). Absent = off = no segment pull, no period column.
+- REQUIRED `ae3683fe7`. Lane `nhl-period-lines` (area nhl, the NHL owner thread). Why a betting change although nothing
+  is priced: capture puts NHL P1-P3 rows on the board and Suggested admits rows on market EV alone. Cost: ~1,700
+  OddsAPI credits a night pregame + ~190 per live game (user "Approved on all" 12-04 covered the credits).
+- Added on the user's "Yes to both" (2026-12-04 7:03 AM CST, project chat, relayed by the coordinator) to "Can NHL
+  period lines load in the 12-08 window?". Dated before 12-07, so it is a QUEUE yes under this file's rule: Y needs its
+  own valid LOAD YES line, asked in the 12-07 ask.
+- Kit `C:\tmp\w1208_nhl\kit_env_nhl.sh apply y` (sha16 `b968f633b4541450`; dummy self-test PASS 2026-12-04 13:05Z,
+  `selftest_kit.out`). Tests `tests/test_nhl_segment_capture.py`, `test_nhl_period_pmfs.py`, `test_nhl_period_projections.py`.
+- Verify after up: refresh log `[local_nhl_odds] SEGMENT_PLAN ... est_credits=` and `NHL_SEGMENT_ROWS rows>0`; the NHL
+  quote shard carries p1-p3 rows; the next `predictions_<date>.csv` has a non-empty `period_pmfs` and
+  `predictions_<date>.period_freeze.csv` exists; NHL board payload `period_display.rows_shown > 0`.
+- Grade PRE-REGISTERED 2026-12-04 (`findings_2026-12-04_nhl_period_lines.md`): `scripts/nhl_period_grade.py`, the 14
+  Central slates after the load, read on L+15 (12-23 for a 12-08 load), >= 80 games. Only NOT_LOSING takes a
+  period-line betting proposal to the user. Register `--loaded-at` = refresh-worker's start.
+  Revert: remove both lines, then a drained down/up.
+
+### Z — NHL props season-average blend (a BETTING change; added 2026-12-04)
+
+- Line: APPEND GLOBAL `SYNDICATE_NHL_PROP_SEASON_BLEND=1`. Baseline ABSENT on all three roles (13:05Z 12-04). Absent =
+  off = byte-identical props artifacts. Read by `scripts/build_nhl_artifacts.build_props_for_date` (refresh-worker).
+- REQUIRED `8c785ced1`. Lane `nhl-period-lines`. Evidence (`findings_2026-12-04_nhl_props_accuracy.md`): held out
+  11-21..12-03, 101 games, Brier blend minus served: SOG -0.0049 [-0.0072, -0.0026], assists -0.0027, points -0.0026
+  (paired CIs exclude 0); goals and saves unchanged. Still not better than the market.
+- Added on the user's "Yes load that too" (2026-12-04 7:04 AM CST, project chat, relayed by the coordinator) to "the
+  NHL props fix ... Want it loaded too?". A QUEUE yes under this file's rule: Z needs its own valid LOAD YES line,
+  asked in the 12-07 ask. Independent of Y: either loads alone.
+- Kit `C:\tmp\w1208_nhl\kit_env_nhl.sh apply z` (same kit; self-test PASS). Tests `tests/test_nhl_prop_season_blend.py`.
+- Verify after up: the first props build logs `[hockeysim] NHL_PROP_SEASON_BLEND ... blended=N` with N > 0.
+- Forward grade PRE-REGISTERED here, 2026-12-04: the 14 Central slates after the load, served SOG / assists / points
+  first pregame sightings in the opportunity-population recorder, graded by `NhlPopulationSettler`; Brier served minus
+  de-vigged market with a 2000-draw game bootstrap. PASS if each market's point is below its 11-21..12-03 served value
+  (SOG +0.0087, assists +0.0057, points +0.0038); FAIL (revert in the next window) if any market's CI lower bound
+  is above its pre-load value. Register `--loaded-at` = refresh-worker's start. Revert: remove the line, then a
+  drained down/up.
+
+### AA — NBA live projection: one projected margin/total for every NBA live line (a BETTING change; added 2026-12-04)
+
+- Lines: APPEND `WEB__SYNDICATE_NBA_LIVE_PROJECTION=on` and `LIVE_ODDS_WORKER__SYNDICATE_NBA_LIVE_PROJECTION=on`
+  (always together). Baseline ABSENT on all three roles (kit check 2026-12-04 ~14:4xZ). Absent / anything but `on` =
+  off = the live gameline join byte-identical to before.
+- REQUIRED `cf2b51e8e` (on main). Lane `nba-live-projection` (area basketball). Prices NBA live spreads / totals and
+  their alts from Normal(market mean + w(phase) x (sim mean - market mean), sd(t)); cells with w = 0 are withheld as
+  `nba_projection_market_only` (`findings_2026-12-04_nba_live_projection.md`).
+- Added to the batch 2026-12-04 at the coordinator's request (lane fleet-ops-owner). It needs BOTH, on `origin/main`:
+  (1) a dated PASS line from the basketball owner on the forward grade 12-04..12-07 (frozen tables, `bt.py` scorer on
+  new dates, no refit; the lane's falsification test), written in lane `nba-live-projection` after the 12-07 grade; and
+  (2) its own valid LOAD YES line under `#### AA`, asked in the 12-07 ask. Without either, AA is OUT. A FAIL or no
+  grade line by the batch's STEP 1: AA is OUT and the batch goes on without it.
+- Kit `C:\tmp\w1208_nbaproj\kit_env_nbaproj.sh apply` (sha16 `4e2177829ee81507`; dummy self-test PASS 2026-12-04,
+  `selftest_kit.out`: both lines, append-only, re-apply writes nothing, restore byte-identical, a foreign line of the
+  key refuses with rc 5). Success: `appended WEB__...`, `appended LIVE_ODDS_WORKER__...`, `lines_nbaproj_web_on=1`,
+  `lines_nbaproj_low_on=1`, `lines_any_nbaproj_key=2`. Tests `tests/test_nba_live_projection.py`.
+- Verify after up: `kit_web_env.py SYNDICATE_NBA_LIVE_PROJECTION` reads `on` on web master and workers, and
+  `kit_role_env.py` reads `on` on live-odds-worker; on the first NBA live slate the live gameline ledger carries
+  projection-priced NBA rows (and `nba_projection_market_only` withholds where w = 0).
+- Register `--loaded-at` = live-odds-worker's start. Revert: remove both lines, then a drained down/up.
+- Whole-batch rehearsal A..X then Y, Z, AA on a dummy env (`C:\tmp\w1208_nbaproj\rehearsal_a_to_aa.sh`, sha16
+  `3b738743e9ad244c`): PASS 2026-12-04 (append-only, re-apply writes nothing, earliest restore byte-identical, real
+  env untouched).
+- Kits are durable from 2026-12-04: every 12-08 kit is copied to `C:\SyndicateProd\w1208_kits\tmp\` (301 files,
+  `MANIFEST.sha256`); `bash /c/SyndicateProd/w1208_kits/restore_kits.sh` puts back only files missing from C:\tmp.
+  Nine shared/B/J kits had already been wiped from C:\tmp and were rebuilt byte-exact (their pinned sha16s match).
+
 ## Overlaps: what loading together confounds, and which readers still tell the changes apart
+
+- **Y vs Z.** Different NHL markets (period game lines vs player props); Y's grader reads period lines only, Z's reads
+  props only. **Y/Z vs P (#875 NHL live).** P acts on live full-game re-sims; Y's grade is pregame period lines, Z's is
+  pregame props. NHL bet-level P&L after the window cannot separate them.
 
 - **One count restart.** Every betting item restarts the scale-up gate's count once, together.
 - **Q vs X (WNCAAB live spreads).** Q changes which games get a margin anchor; X tempers the spread probability. Q's reader counts anchors (`inplay_first3`), X's reads `prob_scale` on the ledger rows, so each stays readable.
@@ -657,6 +728,7 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - The staked-probability guard `..._STAKED_PROBABILITY_UNFITTED=market`: no queue yes.
 - #842, #844, #834, the Central soccer shard, #861 step 1c: already loaded (11-24 / 11-25).
 - The NCAAB Central-day quote shard (rail monitor 11-26): a candidate, with no lane and no decision.
+- `SYNDICATE_COLLEGE_PREGAME_JOIN_ORIENTATION=on` (lane `college-pregame-orientation`, added 2026-12-05): the pregame college model attaches to a NON-neutral game the odds feed and ESPN orient differently (Villanova / Saint Joseph's, 1 of 51 games on 12-05). Built default-off; QUEUED FOR THE 12-22 WINDOW, not this batch (the batch's prompts and recorder are pinned at A..AA). Replay on the fleet's 12-05 rows: off 0/9 rows projected, on 9/9, every served number equal to the market (margin weight 0, #816 totals calibration), so its edge effect today is nil. Needs its own LOAD YES.
 
 ## LOAD yes lines
 
@@ -686,3 +758,6 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### V
 #### W
 #### X
+#### Y
+#### Z
+#### AA

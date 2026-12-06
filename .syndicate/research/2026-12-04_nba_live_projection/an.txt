@@ -1,0 +1,47 @@
+states 263375 games 117 dates 15
+
+== Brier/logloss: model (served) vs fair, and model edge sign hit, by market x phase ==
+h2h          close     n=   157 g= 70 LLmodel-LLfair=-0.0125 [-0.0582,+0.0445] best probit blend a(model)=0.25 b(fair)=1.50
+h2h          early<.35 n=   452 g=111 LLmodel-LLfair=+0.0305 [-0.0363,+0.0885] best probit blend a(model)=0.00 b(fair)=0.75
+h2h          late<.90  n=   333 g= 97 LLmodel-LLfair=-0.0085 [-0.0475,+0.0336] best probit blend a(model)=0.55 b(fair)=0.85
+h2h          mid<.70   n=   580 g=111 LLmodel-LLfair=+0.0455 [-0.0147,+0.1062] best probit blend a(model)=0.00 b(fair)=0.95
+spreads      close     n=  1121 g=102 LLmodel-LLfair=-0.0097 [-0.0387,+0.0195] best probit blend a(model)=0.40 b(fair)=1.40
+spreads      early<.35 n=  2200 g=116 LLmodel-LLfair=+0.0243 [-0.0082,+0.0620] best probit blend a(model)=0.00 b(fair)=1.50
+spreads      late<.90  n=  2036 g=110 LLmodel-LLfair=+0.0057 [-0.0262,+0.0394] best probit blend a(model)=0.25 b(fair)=0.75
+spreads      mid<.70   n=  3414 g=117 LLmodel-LLfair=+0.0380 [+0.0030,+0.0721] best probit blend a(model)=0.00 b(fair)=1.50
+spreads_alt  close     n=  3151 g=101 LLmodel-LLfair=+0.0392 [+0.0167,+0.0642] best probit blend a(model)=0.65 b(fair)=0.85
+spreads_alt  early<.35 n= 44430 g=117 LLmodel-LLfair=+0.0997 [+0.0778,+0.1230] best probit blend a(model)=0.00 b(fair)=1.25
+spreads_alt  late<.90  n= 14350 g=111 LLmodel-LLfair=+0.0583 [+0.0309,+0.0851] best probit blend a(model)=0.55 b(fair)=0.75
+spreads_alt  mid<.70   n= 40138 g=117 LLmodel-LLfair=+0.0880 [+0.0670,+0.1091] best probit blend a(model)=0.05 b(fair)=1.20
+totals       close     n=  1340 g=101 LLmodel-LLfair=-0.0057 [-0.0395,+0.0295] best probit blend a(model)=0.25 b(fair)=0.55
+totals       early<.35 n=  3394 g=117 LLmodel-LLfair=+0.0231 [-0.0067,+0.0537] best probit blend a(model)=0.00 b(fair)=1.05
+totals       late<.90  n=  2473 g=111 LLmodel-LLfair=+0.0126 [-0.0096,+0.0330] best probit blend a(model)=0.05 b(fair)=1.50
+totals       mid<.70   n=  4666 g=117 LLmodel-LLfair=+0.0198 [-0.0077,+0.0469] best probit blend a(model)=0.00 b(fair)=1.50
+totals_alt   close     n=  5537 g=100 LLmodel-LLfair=+0.0670 [+0.0397,+0.0958] best probit blend a(model)=0.75 b(fair)=0.50
+totals_alt   early<.35 n= 57295 g=117 LLmodel-LLfair=+0.0989 [+0.0735,+0.1229] best probit blend a(model)=0.00 b(fair)=1.10
+totals_alt   late<.90  n= 22362 g=111 LLmodel-LLfair=+0.1075 [+0.0865,+0.1249] best probit blend a(model)=0.00 b(fair)=1.35
+totals_alt   mid<.70   n= 53946 g=117 LLmodel-LLfair=+0.1114 [+0.0904,+0.1284] best probit blend a(model)=0.00 b(fair)=1.25
+
+== projected NUMBERS: (final - line) on (model mean - line), main lines; RMSE model vs line ==
+spreads  early<.35 n= 2200 mean(model-line)=+0.29 mean(final-line)=-0.50 slope=-0.02 [-0.33,0.30] sd(model-line)=6.31 RMSE model=12.85 line=11.11
+spreads  mid<.70   n= 3414 mean(model-line)=-0.65 mean(final-line)=-0.36 slope=-0.03 [-0.33,0.34] sd(model-line)=5.44 RMSE model=11.36 line=9.90
+spreads  late<.90  n= 2036 mean(model-line)=-0.40 mean(final-line)=-0.40 slope=0.29 [-0.01,0.58] sd(model-line)=3.85 RMSE model=7.60 line=7.18
+spreads  close     n= 1121 mean(model-line)=-0.03 mean(final-line)=-0.29 slope=0.37 [0.19,0.54] sd(model-line)=2.68 RMSE model=4.09 line=3.85
+totals   early<.35 n= 3394 mean(model-line)=+4.96 mean(final-line)=-2.63 slope=0.02 [-0.34,0.38] sd(model-line)=6.05 RMSE model=18.57 line=16.10
+totals   mid<.70   n= 4666 mean(model-line)=+3.02 mean(final-line)=-1.89 slope=0.09 [-0.25,0.36] sd(model-line)=6.11 RMSE model=13.88 line=11.90
+totals   late<.90  n= 2473 mean(model-line)=+2.05 mean(final-line)=-1.25 slope=0.26 [-0.04,0.53] sd(model-line)=4.00 RMSE model=9.88 line=8.98
+totals   close     n= 1340 mean(model-line)=-0.62 mean(final-line)=-0.36 slope=0.15 [-0.11,0.48] sd(model-line)=3.09 RMSE model=6.86 line=6.36
+
+== stale state: scoreboard points not yet in the sim state (sb - state), and its effect ==
+spreads rows 8771 points behind: {'4+': 3690, '0': 2341, '1-3': 2740}
+   lag 0    n= 2341 LLmodel-LLfair=+0.0066
+   lag 1-3  n= 2740 LLmodel-LLfair=+0.0307
+   lag 4+   n= 3690 LLmodel-LLfair=+0.0228
+totals rows 11873 points behind: {'0': 3477, '4+': 4787, '1-3': 3609}
+   lag 0    n= 3477 LLmodel-LLfair=+0.0150
+   lag 1-3  n= 3609 LLmodel-LLfair=+0.0151
+   lag 4+   n= 4787 LLmodel-LLfair=+0.0182
+
+== sims_run distribution == [(100.0, 263375)]
+== prob_scale == [(('totals_alt', 2.16), 139140), (('spreads_alt', 1.57), 102069), (('totals', 2.16), 11873), (('spreads', 1.57), 8771), (('h2h', None), 1522)]
+rc=0

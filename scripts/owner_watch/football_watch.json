@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-02 11:50 AM CST by football-owner",
+  "updated": "2026-12-02 1:15 PM CST by football-owner",
   "items": [
     {
       "due": "2026-12-06T09:00:00-06:00",
@@ -54,8 +54,8 @@
       "due": "",
       "kind": "user decision",
       "item": "#823 close with criterion (c) retired?",
-      "detail": "(c) failed because books stop quoting Q4/2H, not our capture (11-30 check)",
-      "status": "open"
+      "detail": "closed 12-02 on the user's yes; criterion (c) retired",
+      "status": "done"
     },
     {
       "due": "",

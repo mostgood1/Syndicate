@@ -3207,3 +3207,62 @@ def test_a_variant_in_a_DIFFERENT_fixture_does_not_refuse():
     out = mod.join_polymarket_to_board(markets, [_prop_board(player="Willson Contreras", line=1.5)])
     assert out["matched"] == 1, out["refusals"]
     assert "prop_same_name_collision_at_venue" not in out["refusals"]
+
+
+# ==========================================================================
+# NBA / NHL PLAYER PROPS -- admitted per league by SYNDICATE_POLYMARKET_PROP_LEAGUES, default off
+# [2026-12-04, lane portfolio-monitor]. Same slug grammar as MLB, measured on the fleet's slate.
+# ==========================================================================
+
+_NBA_SLUG = "astatc-nba-sa-dal-2026-12-04-pts-devvas-gte10"
+
+
+def _nba_prop_board(**kw):
+    base = dict(market="player_points", player="Devin Vassell", side="over", line=9.5,
+                home="Dallas Mavericks", away="San Antonio Spurs", date="2026-12-04", sport="nba",
+                event_id="evt-sa-dal")
+    base.update(kw)
+    return _prop_board(**base)
+
+
+def test_nba_nhl_props_absent_env_is_mlb_only(monkeypatch):
+    monkeypatch.delenv(mod.PROP_LEAGUES_ENV, raising=False)
+    assert mod.admitted_prop_leagues() == frozenset({"mlb"})
+    assert mod._parse_player_prop(mod.parse_slug(_NBA_SLUG)) is None
+    out = mod.join_polymarket_to_board([_prop_market(slug=_NBA_SLUG)], [_nba_prop_board()])
+    assert out["matched"] == 0
+    assert out["refusals"].get("board_market_not_a_game_line") == 1
+
+
+def test_nba_props_match_when_admitted(monkeypatch):
+    """off != on at the join itself: the same slate and board row, 0 matches off, 1 on."""
+    monkeypatch.setenv(mod.PROP_LEAGUES_ENV, "nba")
+    assert mod._parse_player_prop(mod.parse_slug(_NBA_SLUG)) == {
+        "market": "player_points", "token": "devvas", "line": 9.5}
+    out = mod.join_polymarket_to_board([_prop_market(slug=_NBA_SLUG)], [_nba_prop_board()])
+    assert out["matched"] == 1, out["refusals"]
+    match = out["matches"][0]
+    assert match["polymarket_slug"] == _NBA_SLUG and match["polymarket_probability"] == pytest.approx(0.62)
+    under = mod.join_polymarket_to_board([_prop_market(slug=_NBA_SLUG)], [_nba_prop_board(side="under")])
+    assert under["matches"][0]["polymarket_probability"] == pytest.approx(0.40)
+
+
+def test_nhl_props_admit_player_families_only(monkeypatch):
+    monkeypatch.setenv(mod.PROP_LEAGUES_ENV, " NHL , nba,unknown ")
+    assert mod.admitted_prop_leagues() == frozenset({"mlb", "nba", "nhl"})
+    parse = lambda s: mod._parse_player_prop(mod.parse_slug(s))  # noqa: E731
+    assert parse("astatc-nhl-sj-nyi-2026-12-04-goals-maccel-gte1") == {
+        "market": "player_goals", "token": "maccel", "line": 0.5}
+    assert parse("astatc-nhl-sj-nyi-2026-12-04-pts-bohor-gte2")["market"] == "player_points"
+    # A team token and threshold-less families stay out.
+    assert parse("astatc-nhl-sj-nyi-2026-12-04-saves-nyi-gte20") is None
+    assert parse("astatc-nba-sa-dal-2026-12-04-dd-defox") is None
+    # A family is per league: MLB's `hits` is not an NBA family, NBA's `reb` is not an NHL one.
+    assert parse("astatc-nba-sa-dal-2026-12-04-hits-devvas-gte2") is None
+    assert parse("astatc-nhl-sj-nyi-2026-12-04-reb-maccel-gte2") is None
+
+
+def test_an_nba_board_row_never_matches_an_mlb_family(monkeypatch):
+    monkeypatch.setenv(mod.PROP_LEAGUES_ENV, "nba")
+    out = mod.join_polymarket_to_board([_prop_market()], [_nba_prop_board(market="batter_hits", line=1.5)])
+    assert out["matched"] == 0

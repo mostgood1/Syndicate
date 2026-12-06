@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
+from dataclasses import field
 from dataclasses import replace
 from statistics import mean
 from typing import Any
@@ -40,9 +42,21 @@ class MatchDistributionSummary:
     mean_h1_away_goals: float = 0.0
     mean_h2_home_goals: float = 0.0
     mean_h2_away_goals: float = 0.0
+    # Per-half scoreline distributions ("home-away" goals scored IN that half), only while
+    # `SYNDICATE_SOCCER_HALF_PRICING` is on (lane soccer-half-pricing). Empty = off, and `to_dict` then
+    # carries neither key, so the off output is byte-identical to before.
+    h1_scoreline_probabilities: dict[str, float] = field(default_factory=dict)
+    h2_scoreline_probabilities: dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        halves = {
+            key: dict(value)
+            for key, value in (("h1_scoreline_probabilities", self.h1_scoreline_probabilities),
+                               ("h2_scoreline_probabilities", self.h2_scoreline_probabilities))
+            if value
+        }
         return {
+            **halves,
             "simulations": self.simulations,
             "home_win_probability": self.home_win_probability,
             "draw_probability": self.draw_probability,
@@ -99,6 +113,8 @@ def simulate_match_distribution(
     h1_away_goals = 0
     h2_home_goals = 0
     h2_away_goals = 0
+    halves_on = half_pricing_enabled()
+    half_counts: dict[int, dict[str, int]] = {1: {}, 2: {}}
 
     for offset in range(simulations):
         seeded_input = replace(simulation_input, seed=base_seed + offset)
@@ -118,6 +134,9 @@ def simulate_match_distribution(
             # Extra-time halves (half >= 3, knockout draws only) are dropped
             # here: this engine is used for league matches, and a 1H/2H
             # market has no natural slot for extra time.
+            if halves_on and half_num in half_counts:
+                key = f"{int(half_entry.get('home_goals') or 0)}-{int(half_entry.get('away_goals') or 0)}"
+                half_counts[half_num][key] = half_counts[half_num].get(key, 0) + 1
         for possession in output.possession_log:
             start_state = possession.get("start_state") or {}
             owner = str(start_state.get("possession_owner") or "")
@@ -170,7 +189,26 @@ def simulate_match_distribution(
         mean_h1_away_goals=round(h1_away_goals / simulations, 4),
         mean_h2_home_goals=round(h2_home_goals / simulations, 4),
         mean_h2_away_goals=round(h2_away_goals / simulations, 4),
+        h1_scoreline_probabilities=_probabilities(half_counts[1], simulations),
+        h2_scoreline_probabilities=_probabilities(half_counts[2], simulations),
     )
+
+
+#: Lane soccer-half-pricing (2026-12-04). ABSENT = OFF: no per-half scorelines are counted or published, and the
+#: board keeps refusing h1/h2 rows (`soccer_projections`). Read per call, so a test or a role env decides it.
+HALF_PRICING_SWITCH = "SYNDICATE_SOCCER_HALF_PRICING"
+
+
+def half_pricing_enabled(env: Any = None) -> bool:
+    raw = str((os.environ if env is None else env).get(HALF_PRICING_SWITCH) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def _probabilities(counts: dict[str, int], simulations: int) -> dict[str, float]:
+    return {
+        scoreline: round(count / simulations, 4)
+        for scoreline, count in sorted(counts.items(), key=lambda item: item[1], reverse=True)
+    }
 
 
 __all__ = ["MatchDistributionSummary", "simulate_match_distribution"]

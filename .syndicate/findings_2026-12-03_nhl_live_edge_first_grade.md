@@ -121,3 +121,24 @@ Run 11-17..12-02 (development data; the unit below was chosen AFTER looking, so 
   < 0; else HOLD. Also report hit - model (calibration) beside it.
 - Only a PASS takes a puck-line `shadow` -> `on` proposal (with a shrink re-fit on 11-17..12-16) to the user, and
   that is a betting change: default off, a betting-change window, the user's LOAD YES.
+
+## Part 5: what the daily optimizer already says about NHL game lines (2026-12-03 ~6:50 PM CST, read-only)
+
+Fleet `reports/model_scorecard/model_scorecard_optimizer.json` (window 11-05..12-02, 28 dates), the NHL game-line
+calibration cells (w* = 1 is the model as served; w* > 1 means the model is UNDER-confident vs the market):
+
+| cell | games | w* [95% CI] | Brier model - market | verdict |
+|---|---|---|---|---|
+| nhl h2h pregame | 197 | 2.19 [0.12, 4.18] | -0.0038 | not_proven |
+| nhl spreads pregame | 147 | 1.79 [0.47, 3.03] | -0.0078 | not_proven |
+| nhl totals pregame | 166 | 0.94 [-0.44, 2.28] | -0.0030 | not_proven |
+| nhl h2h live | 31 | 0.58 [-1.11, 2.14] | -0.0017 | insufficient |
+
+- Pregame, the NHL model's game lines score BETTER than the market at sighting on all three markets, and on h2h and
+  spreads it leans UNDER-confident (FDR not passed, so not proven). That is relevant to `#751`: it was held for
+  "skill unmeasured"; the optimizer has measured it vs the market at sighting (not vs the close).
+- No NHL live spreads or totals cell exists: the live model prices neither (display only). The live h2h cell holds
+  31 games in 28 days, while the live ledger held 111 games in 16 days: the scorecard population carries far fewer
+  NHL live h2h rows than the ledger. Not chased here.
+- No NHL game-line cell has a served k in `model_cell_calibration.json` (only over-confident cells get one), so the
+  live ML over-confidence of Part 1 (model 0.55-0.60 vs hit 0.52-0.56) is not being shrunk by `#847` (d).

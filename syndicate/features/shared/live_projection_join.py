@@ -50,6 +50,7 @@ looking like "the sim had no opinion".
 
 from __future__ import annotations
 
+import os
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
@@ -126,6 +127,21 @@ _YES_NO_LINE_KEYS: dict[str, tuple[str, float]] = {
     "player_double_double": ("player_double_double", 1.5),
     "player_triple_double": ("player_triple_double", 2.5),
 }
+
+# FIRST / LAST GOAL SCORER, LIVE (lane `soccer-live-scorer-race`, 2026-12-05). Races, keyed under their OWN
+# families at 0.5 (the soccer live index writes them there from `live_scorer_race`), never under `player_goals`.
+# Joined only while the producer's switch `SYNDICATE_SOCCER_LIVE_SCORER_RACE` is on: off, these rows stay
+# `miss_no_line` exactly as before, so the join's coverage payload is unchanged.
+_SCORER_RACE_SWITCH = "SYNDICATE_SOCCER_LIVE_SCORER_RACE"
+_SCORER_RACE_LINE_KEYS: dict[str, tuple[str, float]] = {
+    "player_first_goal_scorer": ("player_first_goal_scorer", 0.5),
+    "player_last_goal_scorer": ("player_last_goal_scorer", 0.5),
+}
+
+
+def _scorer_race_on() -> bool:
+    return str(os.environ.get(_SCORER_RACE_SWITCH) or "").strip().lower() in {"1", "on", "true", "yes"}
+
 
 # LIVE NUMBERS SHOWN, NEVER PRICED (`#762` (c), 2026-11-06). These rows get the re-sim's live count and actual and a
 # display-only probability, and NOTHING the edge or the ranking reads: no `model_prob_over`, no `live_aware`, no
@@ -586,6 +602,8 @@ def _lookup_key_parts(market: Any, line: Any) -> tuple[tuple[str, ...], float] |
     if line_value is not None:
         return _market_candidates(market), line_value
     yes_no = _YES_NO_LINE_KEYS.get(_norm_market(market))
+    if yes_no is None and _scorer_race_on():
+        yes_no = _SCORER_RACE_LINE_KEYS.get(_norm_market(market))
     if yes_no is None:
         return None
     return (yes_no[0],), yes_no[1]

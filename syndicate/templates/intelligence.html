@@ -503,6 +503,10 @@
   // #board-date input's own default value should stay empty so state.date
   // initializes to "All", not implicitly "today".
   const TODAY_ISO = "{{ initial_intelligence_today_iso | default('', true) }}";
+  // RAIL TIERS switch (SYNDICATE_RAIL_EDGE_TIERS; absent = on): see liveRailEdgeTier in the LIVE RAIL LINES block.
+  const RAIL_EDGE_TIERS_ON = {{ 'false' if rail_edge_tiers_enabled is defined and not rail_edge_tiers_enabled else 'true' }};
+  // Green by graded group + its reason (SYNDICATE_RAIL_EDGE_REASONS; absent = on): liveRailCellGrade in that block.
+  const RAIL_EDGE_REASONS_ON = {{ 'false' if rail_edge_reasons_enabled is defined and not rail_edge_reasons_enabled else 'true' }};
   function isoDatePlusDays(isoDate, days) {
     if (!isoDate) return "";
     const parts = isoDate.split("-").map(Number);
@@ -2315,6 +2319,52 @@
     return `<span class="board-badge board-badge--buyer board-badge--buyer-${state}" title="${escapeHtml(tag.detail || "")}">${escapeHtml(tag.label)}</span>`;
   }
 
+  // PRICE EDGE ON A LIVE PROP (user 2026-12-04: "If nothing is green our app is a failure ... quick wins"). The same
+  // grade that turns a Games-rail card green on price: the nightly scorecard's live prop group (sport | stat) whose
+  // return at the shown price holds with its 95% CI above 0 (`/api/intelligence/prop-price-edges`, read from the
+  // scorecard, nothing recomputed). Only on a LIVE row, because only live groups are graded. It says it is a price
+  // edge (best book vs fair), not the sim's lean, with its record and grade date.
+  let propPriceEdges = null;
+  let propPriceEdgesFetchedAt = 0;
+  async function loadPropPriceEdges() {
+    if (Date.now() - propPriceEdgesFetchedAt < 600000) return;
+    propPriceEdgesFetchedAt = Date.now();
+    const had = Boolean(propPriceEdges);
+    try {
+      const res = await fetch("/api/intelligence/prop-price-edges");
+      if (!res.ok) return;
+      const body = await res.json();
+      propPriceEdges = body && body.ok && body.cells && typeof body.cells === "object" ? body : null;
+    } catch (error) {
+      return;
+    }
+    if (!had && propPriceEdges && Object.keys(propPriceEdges.cells).length) renderBoardBody();
+  }
+  function propPriceEdgeCell(item) {
+    if (!propPriceEdges || !item) return null;
+    const sport = String(item.sport_slug || item.sport || "").trim().toLowerCase();
+    const market = String(item.market || item.market_type || "").trim().toLowerCase();
+    return propPriceEdges.cells[`${sport}|${market}|full`] || null;
+  }
+  function propPriceEdgeBadge(item, itemState) {
+    if (itemState !== "live") return "";
+    const cell = propPriceEdgeCell(item);
+    if (!cell) return "";
+    const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
+    const pct = (v, d = 1) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(d)}%`;
+    const roi = num(cell.realised_roi);
+    const ci = Array.isArray(cell.roi_ci95) ? cell.roi_ci95.map(num) : [];
+    const games = num(cell.games);
+    const dates = propPriceEdges.window_dates || {};
+    const span = dates.from && dates.to ? `${String(dates.from).slice(5)}..${String(dates.to).slice(5)}` : "the last 28 days";
+    const graded = propPriceEdges.generated_at ? String(propPriceEdges.generated_at).slice(5, 16).replace("T", " ") + "Z" : "";
+    const label = `PRICE EDGE${roi === null ? "" : ` ${pct(roi, 0)}`}${games === null ? "" : ` · ${games} g`}`;
+    const title = `Price edge: live ${String(item.sport || "").toUpperCase()} ${String(item.market || "").toLowerCase()} props have returned ${roi === null ? "?" : pct(roi)} at the shown price`
+      + `${ci.length === 2 && ci[0] !== null && ci[1] !== null ? ` (95% range ${pct(ci[0], 0)} to ${pct(ci[1], 0)})` : ""}${games === null ? "" : ` over ${games} games`}, ${span}`
+      + `${graded ? `, graded ${graded}` : ""}. The edge is the best book's price against the fair line, not our sim's lean.`;
+    return `<span class="board-badge board-badge--price-edge" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
+  }
+
   function renderCard(item, index) {
     const edge = edgeValue(item);
     const tier = edgeTier(edge);
@@ -2332,6 +2382,7 @@
     if (isSteamCandidate(item)) badges.push('<span class="board-badge board-badge--steam" title="Steam move: a sharp, fast line/price move detected by the odds tracker">⚡ Steam</span>');
     if (item.suggested === true) badges.push('<span class="board-badge board-badge--suggested" title="Suggested: market EV of +2% or more (net of venue fee) against a two-sided fair, on a fresh quote">✓ Suggested</span>');
     if (liveBuyerChip(item)) badges.push(liveBuyerChip(item));
+    if (propPriceEdgeBadge(item, itemState)) badges.push(propPriceEdgeBadge(item, itemState));
     if (confidence !== null && confidence >= 0.7) badges.push('<span class="board-badge board-badge--confidence">High confidence</span>');
     const sport = rowSportLabel(item);
     // THE ATTRIBUTE IS NOT THE LABEL, AND IT MUST NOT BECOME ONE.
@@ -3342,6 +3393,226 @@
   // threshold. #780 found the fake edge clearly from 180 s; with NBA live the in-play build slows to 3-7 min (11-29), so
   // a box priced on a fresh quote could stay up on a price five minutes old.
   const LIVE_EDGE_MAX_AGE_NOW_SECONDS = 180;
+
+  // RAIL TIERS: GREEN = BET, YELLOW = BORDERLINE, RED = NO BET (user Amyn 2026-12-04 ~11:40 PM CST 12-03, after
+  // following green boxes lost most NBA / NCAAB / WNCAAB spreads and totals: "red for no bet, yellow for borderline,
+  // green for must bet"; "don't show green until we fix it ... if all NBA is broken then stop colors for now").
+  // The flag rule above is unchanged: it decides WHETHER a line is called out. The tier decides only its COLOUR, by
+  // what that sport x market x gap has actually returned. Backtest (C:\SyndicateProd\rail_tiers_1204, rail lines
+  // 11-17..12-01 at their first sighting, plus the Suggested set at its recorded price):
+  //   - every NBA line: no colour at all. Alt spreads -32%, alt totals -24%, main totals -7%; NBA live is broken.
+  //   - alt lines and intervals in any sport: red (NCAAB interval totals -7% on Suggested).
+  //   - NCAAB / NCAAF full totals: yellow at an 8+ point gap. NCAAB at 12+ returned +9% with an interval that
+  //     includes zero; NCAAF at 12+ returned +36%, too good to trust before its prices are shown to have been
+  //     takeable. NHL / WNCAAB full totals: yellow. The Suggested set's +5% (NCAAB) / +14% (NHL) is price-shopping
+  //     value (best book vs consensus), not the model's lean (college basketball owner, 12-04), so it earns no green.
+  //   - NO LINE IS GREEN YET: green is earned by a cell passing a forward grade against finals, not by a backtest
+  //     picked from ~100 slices with a 5-day holdout.
+  //   - NCAAB / WNCAAB / NCAAF full spreads: yellow at 12+ points; red below (-1% to -9% at 3-12 points).
+  //   - moneylines and everything else: red, no graded edge.
+  // SYNDICATE_RAIL_EDGE_TIERS=0 restores the single green outline (`RAIL_EDGE_TIERS_ON`, set by the page).
+  const LIVE_RAIL_TIER_RANK = { none: 0, red: 1, yellow: 2, green: 3, legacy: 4 };
+  function liveRailTiersOn() {
+    return typeof RAIL_EDGE_TIERS_ON === "undefined" ? true : Boolean(RAIL_EDGE_TIERS_ON);
+  }
+  // GREEN BY GRADED GROUP, WITH ITS REASON (user 2026-12-04: "How are you calling out the edges ... as the reason
+  // a rail card is green"; "If nothing is green our app is a failure"). With RAIL_EDGE_REASONS_ON and the scorecard's
+  // live groups loaded (`/api/model-scorecard/rail-cells`, the canonical scorecard, nothing recomputed), a line's tier
+  // comes from ITS group (sport | market incl. _alt | period), never from a hand-set threshold:
+  //   green  = the sim beats the market (Brier, `beats_market`) OR the return at the shown price holds (`edge_holds`);
+  //   yellow = the sim is even with the market (`parity`), or the price return is positive but not yet proven;
+  //   red    = anything else, including a group with no grade. NBA keeps no colour until its live sim is fixed.
+  // The card says which grade set the colour, so a price-shopping win never reads as the sim's lean.
+  let liveRailCells = null;
+  function liveRailReasonsOn() {
+    return typeof RAIL_EDGE_REASONS_ON !== "undefined" && Boolean(RAIL_EDGE_REASONS_ON);
+  }
+  function setLiveRailCells(payload) {
+    liveRailCells = payload && payload.ok && payload.cells && typeof payload.cells === "object" ? payload : null;
+    return liveRailCells;
+  }
+  function liveRailCellFor(sport, row, segment) {
+    if (!liveRailCells) return null;
+    const raw = String((row && (row.market || row.market_type)) || "").trim().toLowerCase();
+    const market = raw === "total" ? "totals" : raw === "spread" ? "spreads" : (raw === "moneyline" || raw === "ml") ? "h2h" : raw;
+    return liveRailCells.cells[`${String(sport || "").trim().toLowerCase()}|${market}|${segment}`] || null;
+  }
+  const liveRailPct = (v, digits = 1) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(digits)}%`;
+  function liveRailCellGrade(cell) {
+    const sim = cell && cell.sim;
+    const price = cell && cell.price;
+    const roi = price ? liveRailNum(price.realised_roi) : null;
+    const roiLo = price && Array.isArray(price.roi_ci95) ? liveRailNum(price.roi_ci95[0]) : null;
+    if (sim && sim.verdict === "beats_market") return { tier: "green", basis: "sim" };
+    if (price && price.verdict === "edge_holds" && roiLo !== null && roiLo > 0) return { tier: "green", basis: "price" };
+    if (sim && sim.verdict === "parity") return { tier: "yellow", basis: "sim" };
+    if (roi !== null && roi > 0 && price && price.verdict !== "insufficient") return { tier: "yellow", basis: "price" };
+    return { tier: "red", basis: sim ? "sim" : price ? "price" : null };
+  }
+  function liveRailCellReason(cell, grade, label) {
+    const dates = liveRailCells && liveRailCells.window_dates ? liveRailCells.window_dates : {};
+    const span = dates.from && dates.to ? `${String(dates.from).slice(5)}..${String(dates.to).slice(5)}` : "28 days";
+    const graded = liveRailCells && liveRailCells.generated_at ? `graded ${String(liveRailCells.generated_at).slice(5, 16).replace("T", " ")}Z` : "";
+    if (!cell || !grade || !grade.basis) return `${label}: no graded record yet${graded ? ` (${graded})` : ""}`;
+    const g = grade.basis === "sim" ? cell.sim : cell.price;
+    const games = liveRailNum(g.games);
+    if (grade.basis === "sim") {
+      const d = liveRailNum(g.brier_diff);
+      const verdict = { beats_market: "sim beats the market", parity: "sim even with the market", loses_to_market: "sim worse than the market" }[g.verdict] || "sim not graded enough";
+      return `${label}: ${verdict}${d === null ? "" : ` (Brier ${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(3)})`}${games === null ? "" : `, ${games} games`}, ${span}${graded ? `, ${graded}` : ""}`;
+    }
+    const roi = liveRailNum(g.realised_roi);
+    const ci = Array.isArray(g.roi_ci95) ? g.roi_ci95.map(liveRailNum) : [];
+    const range = ci.length === 2 && ci[0] !== null && ci[1] !== null ? ` [${liveRailPct(ci[0], 0)}, ${liveRailPct(ci[1], 0)}]` : "";
+    return `${label}: ${roi === null ? "?" : liveRailPct(roi)} at the shown price${range}${games === null ? "" : `, ${games} games`}, ${span}${graded ? `, ${graded}` : ""} -- a price edge (best book vs fair), not the sim's lean`;
+  }
+  // CERTIFIED SIM-EDGE RULES (GREEN LIST v1, accuracy thread lane sim-accuracy-scorecard, 2026-12-04 00:23 CST):
+  // sub-groups the scorecard's per-group verdict cannot see (it grades only the earliest sighting). Graded on the
+  // SERVED live probability against the market's no-vig fair (Brier), full game, game bootstrap + leave-one-date-out;
+  // PASS = CI upper < 0, every LODO < 0, >= 60 games and >= 5 dates in BOTH 11-05..12-02 and since 11-19.
+  // Every rule: main line only (no _alt), |served P - fair| >= 10 points, the quote's age at pricing <= maxQuoteAge.
+  //   sighting "first"  = the first board build this browser saw the game-and-side at >= 10 points (kept per day in
+  //                       localStorage, so a reload keeps it), and only if THAT sighting's quote was fresh enough;
+  //   sighting "repeat" = any later sighting, only from period `fromPeriod` on (2 = the second half / period);
+  //   sighting "any"    = every sighting.
+  // pBand (spreads): the served P must sit in [0.10, 0.90]; the extremes lose to the market (NCAAB +0.074).
+  // act: G1 totals are a SPEED edge (the book moves 2-3 points toward the sim within ~2 min), so the card says act now.
+  // Spreads HOLD 45-180 s later with no drift toward the sim: a game-reading edge, not quote lag (accuracy thread 12-04).
+  // NBA is uncoloured EXCEPT G3 (user 2026-12-04 "Yes"): spreads from Q2, later sightings, P in [0.10, 0.90], and
+  // never in the last 5 minutes (period >= 4 with clock <= 300 s; the last 5 minutes grade at parity). Overtime is
+  // all last-5-minutes, and an unreadable clock in period >= 4 is treated as late (unknown is not permissive). Revoked by the nightly
+  // grade when the rolling 14-day CI upper bound reaches 0: the feed's `revoked_rules` lists the id.
+  // PULLED 2026-12-04 18:1xZ: G2 NCAAB / G3 NBA / G4 WNCAAB live SPREADS greens were graded with the spread outcome
+  // flipped (scripts/sim_accuracy/live_served_grade.py used H - A + L > 0 on an away-frame line; correct is H - A > L).
+  // Regraded, NCAAB second-half repeats are at parity. Spreads fall back to the group grade (NBA: no colour) until
+  // a corrected grade passes. G1 / G5 are totals and unaffected.
+  const LIVE_RAIL_SIM_RULES = [
+    { id: "G1_ncaab_totals_first", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "first",
+      act: "Act now: the book catches up within about 2 minutes.",
+      record: "NCAAB live totals, 10+ points, quote 30 s or less, first sighting: sim beats market since 11-19 on 281 games, Brier −0.041; 11-05..12-02 −0.033 [−0.042, −0.024], 406 games" },
+    { id: "G1_ncaab_totals_repeat", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
+      act: "Act now: the book catches up within about 2 minutes.",
+      record: "NCAAB live totals, 10+ points, quote 30 s or less, second half: sim beats market since 11-19 on 404 games, Brier −0.030; 11-05..12-02 −0.029, 487 games" },
+    { id: "G5_ncaaf_totals_any", sport: "ncaaf", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "any",
+      record: "NCAAF live totals, 10+ points, quote 30 s or less: sim beats market since 11-19 on 69 games, Brier −0.059; 11-05..12-02 −0.040 [−0.065, −0.014], 112 games (short record: only 50 games matched later in the game)" },
+  ];
+  // Yellow on probation (GREEN LIST v1): close to passing, not yet green.
+  const LIVE_RAIL_PROBATION_RULES = [
+    { id: "Y_ncaab_totals_q120", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 120,
+      record: "NCAAB live totals, 10+ points on a 31-120 s quote: weaker than the 30 s cell (first sighting −0.017 vs −0.041), not certified" },
+    { id: "Y_wncaab_totals", sport: "wncaab", market: "totals", minGap: 10, maxQuoteAge: 30,
+      record: "WNCAAB live totals, 10+ points, quote 30 s or less: beats the market since 11-19, even with it over 11-05..12-02 (probation)" },
+    { id: "Y_nhl_h2h", sport: "nhl", market: "h2h", minGap: 10, maxQuoteAge: 120,
+      record: "NHL live moneyline, 10+ points, quote 120 s or less: on probation, not certified" },
+  ];
+  // {period, seconds} from the chip's live token ("Q4 4:32", "Q4 45.3", "2nd 11:20"), or null.
+  function liveRailChipClock(chip) {
+    const token = String((chip && chip.status_token) || "").trim();
+    let m = token.match(/(\d+)\D*?\s+(\d{1,2}):(\d{2})(?:\.\d+)?\s*$/);
+    if (m) return { period: Number(m[1]), seconds: Number(m[2]) * 60 + Number(m[3]) };
+    m = token.match(/(\d+)\D*?\s+(\d{1,2}(?:\.\d+)?)\s*$/);
+    if (m) return { period: Number(m[1]), seconds: Number(m[2]) };
+    m = token.match(/^[A-Za-z]*(\d+)/);
+    return m ? { period: Number(m[1]), seconds: null } : null;
+  }
+  function liveRailInLateCutoff(rule, chip, period) {
+    if (!rule.lateCutoff) return false;
+    const clock = liveRailChipClock(chip);
+    const p = clock && clock.period ? clock.period : period;
+    if (p === null || p === undefined) return true;
+    if (p < rule.lateCutoff.period) return false;
+    if (p > rule.lateCutoff.period) return true;
+    return !clock || clock.seconds === null || !(clock.seconds > rule.lateCutoff.seconds);
+  }
+  function liveRailChipPeriod(chip) {
+    const ls = chip && chip.linescore && typeof chip.linescore === "object" ? chip.linescore : null;
+    const n = Math.max(Array.isArray(ls && ls.away) ? ls.away.length : 0, Array.isArray(ls && ls.home) ? ls.home.length : 0);
+    return n > 0 ? n : null;
+  }
+  const liveRailFirstSightings = new Map();
+  // The board build at which this browser FIRST saw the key (recorded now if never seen).
+  function liveRailFirstSighting(key, build) {
+    if (liveRailFirstSightings.has(key)) return liveRailFirstSightings.get(key);
+    let stored = null;
+    try { stored = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null; } catch (error) { stored = null; }
+    const value = stored || String(build);
+    liveRailFirstSightings.set(key, value);
+    if (!stored) { try { if (typeof localStorage !== "undefined") localStorage.setItem(key, value); } catch (error) { /* private mode */ } }
+    return value;
+  }
+  function liveRailRuleMatches(rule, s, market, found) {
+    if (rule.pBand) {
+      const p = Number(found.model);
+      if (!Number.isFinite(p) || p < rule.pBand[0] || p > rule.pBand[1]) return false;
+    }
+    // 1e-6: (0.60 - 0.50) * 100 is 9.999999999999998 in floats, and a gap shown as "10 points" must meet a 10 point rule.
+    return rule.sport === s && rule.market === market && found.edge >= rule.minGap - 1e-6
+      && found.priced !== null && found.priced !== undefined && found.priced <= rule.maxQuoteAge;
+  }
+  // {rule, tier} this flagged FULL-GAME line meets (green rules first, then probation), or null.
+  function liveRailSimRule(sport, row, segment, found, chip) {
+    if (!liveRailReasonsOn() || !found || !row || segment !== "full") return null;
+    const s = String(sport || "").trim().toLowerCase();
+    const market = String(row.market || row.market_type || "").trim().toLowerCase();
+    if (!(found.edge >= 10 - 1e-6)) return null;
+    const revoked = liveRailCells && Array.isArray(liveRailCells.revoked_rules) ? liveRailCells.revoked_rules : [];
+    const build = String(row.price_grid_generated_at || "");
+    const key = `syndicate:rail-sim-first:${build.slice(0, 10)}:${s}:${market}:${row.event_id || row.game_id || row.matchup || ""}:${String(row.side || "").toLowerCase()}`;
+    const first = build ? liveRailFirstSighting(key, build) === build : false;
+    const period = liveRailChipPeriod(chip);
+    for (const rule of LIVE_RAIL_SIM_RULES) {
+      if (revoked.includes(rule.id) || !liveRailRuleMatches(rule, s, market, found)) continue;
+      if (liveRailInLateCutoff(rule, chip, period)) continue;
+      if (rule.sighting === "any") return { rule, tier: "green" };
+      if (rule.sighting === "first" && first) return { rule, tier: "green" };
+      if (rule.sighting === "repeat" && !first && period !== null && period >= rule.fromPeriod) return { rule, tier: "green" };
+    }
+    if (s === "nba") return null;
+    for (const rule of LIVE_RAIL_PROBATION_RULES) {
+      if (!revoked.includes(rule.id) && liveRailRuleMatches(rule, s, market, found)) return { rule, tier: "yellow" };
+    }
+    return null;
+  }
+  function liveRailEdgeTier(sport, marketKey, segment, row, gap) {
+    if (!liveRailTiersOn()) return "legacy";
+    const s = String(sport || "").trim().toLowerCase();
+    if (s === "nba") return "none";
+    if (liveRailReasonsOn() && liveRailCells) return liveRailCellGrade(liveRailCellFor(s, row, segment)).tier;
+    const raw = String((row && (row.market || row.market_type)) || "").trim().toLowerCase();
+    if (raw.endsWith("_alt") || segment !== "full") return "red";
+    const g = Number(gap);
+    if (marketKey === "totals") {
+      if (s === "nhl" || s === "wncaab") return "yellow";
+      if (s === "ncaab" || s === "ncaaf") return g >= 8 ? "yellow" : "red";
+      return "red";
+    }
+    if (marketKey === "spreads") {
+      return (s === "ncaab" || s === "wncaab" || s === "ncaaf") && g >= 12 ? "yellow" : "red";
+    }
+    return "red";
+  }
+  const LIVE_RAIL_TIER_BADGE = {
+    legacy: ["", "MODEL ≠ LINE", "Our live re-sim disagrees with a fresh line (see the lines below). Graded against finals, such gaps have realised ~0 so far (#780): a disagreement, not a proven edge."],
+    green: [" game-mini-card__edge-badge--green", "SIM EDGE", "Green, sim edge: in the nightly scorecard our sim's probabilities beat the market's for this group (see the line's reason)."],
+    green_price: [" game-mini-card__edge-badge--green-price", "PRICE EDGE", "Green, price edge: this group has made money at the price shown, graded nightly against finals. The edge comes from the best book's price against the fair line, not from our sim's lean (see the line's reason)."],
+    yellow: [" game-mini-card__edge-badge--yellow", "BORDERLINE", "Yellow: borderline. This sport, market and gap has been near break-even graded against finals: a small stake or a pass."],
+    red: [" game-mini-card__edge-badge--red", "NO BET", "Red: no bet. Our sim disagrees with the line, but this sport, market and gap has lost money graded against finals."],
+    none: [" game-mini-card__edge-badge--none", "MODEL ≠ LINE", "No colour: NBA live projections are being fixed, so NBA lines carry no bet colour. Information only."],
+  };
+  // The card's class and badge for its BEST flagged line (green over yellow over red over none).
+  function liveRailCardTierClass(summary) {
+    if (!summary || !summary.hasFreshEdge) return "";
+    const tier = summary.tier || "legacy";
+    if (tier === "green" && summary.basis === "price") return " game-mini-card--tier-green-price";
+    if (tier === "legacy" || tier === "green") return " game-mini-card--live-edge";
+    return tier === "none" ? "" : ` game-mini-card--tier-${tier}`;
+  }
+  function liveRailEdgeBadge(summary) {
+    if (!summary || !summary.hasFreshEdge) return "";
+    const key = summary.tier === "green" && summary.basis === "price" ? "green_price" : (summary.tier || "legacy");
+    const [cls, text, tip] = LIVE_RAIL_TIER_BADGE[key] || LIVE_RAIL_TIER_BADGE.legacy;
+    return `<span class="game-mini-card__edge-badge${cls}" title="${escapeHtml(tip)}">${escapeHtml(text)}</span> `;
+  }
   const LIVE_RAIL_MARKETS = [
     { key: "spreads", label: "Spread", short: "Sprd" },
     { key: "totals", label: "Total", short: "Total" },
@@ -3686,9 +3957,29 @@
           // OURS in the callout only where it is a score (a total, a margin):
           // a moneyline's OURS is the same probability the callout already says.
           const oursScore = spec.key === "h2h" || ours === null || /%/.test(ours) ? null : ours;
-          edge = { side, edge: best.edge, model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow };
+          const sport = (chip && chip.sport) || r.sport;
+          let tier = liveRailEdgeTier(sport, spec.key, segment, r, best.edge);
+          let reason = null;
+          let basis = null;
+          const simRule = tier !== "legacy" ? liveRailSimRule(sport, r, segment, best, chip) : null;
+          if (simRule && (simRule.tier === "green" || LIVE_RAIL_TIER_RANK[tier] < LIVE_RAIL_TIER_RANK.green)) {
+            // A certified sim rule outranks the group grade; a probation (yellow) rule only replaces a red.
+            tier = simRule.tier === "green" ? "green" : (tier === "red" ? "yellow" : tier);
+            basis = "sim";
+            reason = `${simRule.tier === "green" && simRule.rule.act ? `${simRule.rule.act} ` : ""}sim ${best.edge.toFixed(0)} points off a ${Math.round(best.priced)}s quote. ${simRule.rule.record}`;
+          } else if (liveRailReasonsOn() && liveRailCells && (tier === "green" || tier === "yellow" || tier === "red")) {
+            const cell = liveRailCellFor(String(sport || "").toLowerCase(), r, segment);
+            const grade = liveRailCellGrade(cell);
+            const groupLabel = `${String(sport || "").toUpperCase()} live ${prefix ? `${prefix} ` : "full-game "}${spec.label.toLowerCase()}${/_alt$/.test(String(r.market || "")) ? " (alt lines)" : ""}`;
+            reason = liveRailCellReason(cell, grade, groupLabel);
+            basis = grade.basis;
+          }
+          edge = { side, edge: best.edge, model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow, tier, reason, basis };
           out.freshEdges[spec.key] = true;
           out.hasFreshEdge = true;
+          // Best tier wins; between two greens a SIM edge outranks a PRICE edge.
+          if (!out.tier || LIVE_RAIL_TIER_RANK[tier] > LIVE_RAIL_TIER_RANK[out.tier]
+              || (tier === out.tier && basis === "sim" && out.basis !== "sim")) { out.tier = tier; out.basis = basis; }
         }
         out.markets.push({
           key: spec.key, segment,
@@ -3930,7 +4221,12 @@
       const ageNow = m.ageNow !== null ? m.ageNow : m.edge.ageNow;
       const aged = ageNow !== null && ageNow !== undefined && ageNow > LIVE_EDGE_FRESH_QUOTE_SECONDS;
       const tip = `Our live sim gives ${m.edge.side} ${model === null ? "?" : pct(model)}; the book's no-vig price says ${fair === null || fair === undefined ? "?" : pct(fair)}. The book's quote was ${formatAge(m.edge.priced) || "?"} old when the board priced it.${m.edge.oursTip ? ` ${m.edge.oursTip}.` : ""} Information -- the sim against the book -- not a graded bet signal.`;
-      return `<div class="game-mini-card__live-edge"${liveRailAgeAttrs(m)}${aged ? ` style="opacity:${LIVE_RAIL_AGED_OPACITY}"` : ""} title="${escapeHtml(tip)}">≠ ${escapeHtml(m.label)} ${escapeHtml(m.edge.side)}: ${escapeHtml(ours)}${escapeHtml(probs)} · <span class="game-mini-card__live-edge-age">${escapeHtml(formatAge(ageNow) || "?")} old</span></div>`;
+      const tierCls = m.edge.tier === "green" && m.edge.basis === "price" ? " game-mini-card__live-edge--green-price"
+        : m.edge.tier && m.edge.tier !== "legacy" && m.edge.tier !== "green" ? ` game-mini-card__live-edge--${m.edge.tier}` : "";
+      const why = m.edge.reason && (m.edge.tier === "green" || m.edge.tier === "yellow")
+        ? `<div class="game-mini-card__live-reason game-mini-card__live-reason--${m.edge.tier}${m.edge.basis === "price" ? "-price" : ""}">${m.edge.tier === "green" ? (m.edge.basis === "price" ? "PRICE EDGE" : "SIM EDGE") : "Why yellow"}: ${escapeHtml(m.edge.reason)}</div>` : "";
+      const tipWhy = m.edge.reason ? ` ${m.edge.tier === "red" ? "Why red" : `Why ${m.edge.tier}`}: ${m.edge.reason}.` : "";
+      return `<div class="game-mini-card__live-edge${tierCls}"${liveRailAgeAttrs(m)}${aged ? ` style="opacity:${LIVE_RAIL_AGED_OPACITY}"` : ""} title="${escapeHtml(tip + tipWhy)}">≠ ${escapeHtml(m.label)} ${escapeHtml(m.edge.side)}: ${escapeHtml(ours)}${escapeHtml(probs)} · <span class="game-mini-card__live-edge-age">${escapeHtml(formatAge(ageNow) || "?")} old</span></div>${why}`;
     }).join("");
     return `<div class="game-mini-card__live" title="${escapeHtml(title)}">${head}${body}</div>${edges}`;
   }
@@ -3966,6 +4262,73 @@
   }
   if (typeof window !== "undefined" && typeof document !== "undefined" && typeof window.setInterval === "function") {
     window.setInterval(() => { tickLiveRailAges(document, Date.now()); }, LIVE_RAIL_AGE_TICK_MS);
+  }
+  // COLOUR FILTER (user 2026-12-04 "add a filter to the rail by color to isolate green and/or yellow games (should be a
+  // multiselect)"). A rail-only view: nothing selected = every card; otherwise a card shows when its colour is one of
+  // the picked ones. The pick is kept per browser (localStorage), so it survives the rail's refreshes and a reload.
+  const RAIL_COLOR_OPTIONS = [
+    { value: "green", label: "Sim edge" },
+    { value: "price", label: "Price edge" },
+    { value: "yellow", label: "Borderline" },
+    { value: "red", label: "No bet" },
+    { value: "none", label: "No colour" },
+  ];
+  const RAIL_COLOR_STORE = "syndicate:rail-colors";
+  const railColorSelection = new Set();
+  try {
+    const saved = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(RAIL_COLOR_STORE) || "[]") : [];
+    for (const v of Array.isArray(saved) ? saved : []) if (RAIL_COLOR_OPTIONS.some((o) => o.value === v)) railColorSelection.add(v);
+  } catch (error) { /* private mode or bad JSON: start empty */ }
+  function saveRailColorSelection() {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(RAIL_COLOR_STORE, JSON.stringify([...railColorSelection])); } catch (error) { /* ignore */ }
+  }
+  // The card's colour, exactly as liveRailCardTierClass draws it.
+  function railColorOf(summary) {
+    const cls = liveRailCardTierClass(summary);
+    if (cls.includes("tier-green-price")) return "price";
+    if (cls.includes("--live-edge")) return "green";
+    if (cls.includes("tier-yellow")) return "yellow";
+    if (cls.includes("tier-red")) return "red";
+    return "none";
+  }
+  function railColorMatches(summary) {
+    return railColorSelection.size === 0 || railColorSelection.has(railColorOf(summary));
+  }
+  function toggleRailColor(value) {
+    if (value === "all") railColorSelection.clear();
+    else if (railColorSelection.has(value)) railColorSelection.delete(value);
+    else if (RAIL_COLOR_OPTIONS.some((o) => o.value === value)) railColorSelection.add(value);
+    saveRailColorSelection();
+  }
+  function railColorFilter(counts) {
+    if (!liveRailTiersOn()) return "";
+    const all = railColorSelection.size === 0;
+    const btn = (value, label, active, n) => `<button type="button" class="game-rail-filter__tab game-rail-color game-rail-color--${value}${active ? " is-active" : ""}${n === 0 && !active ? " is-empty" : ""}" aria-pressed="${active}" data-rail-color="${value}">${value === "all" ? "" : `<span class="game-rail-key__swatch game-rail-key__swatch--${value === "green" ? "sim" : value}"></span>`}${escapeHtml(label)}<span class="board-tab-count">${n}</span></button>`;
+    return `<div class="game-rail-filter game-rail-filter--color" role="group" aria-label="Rail colour filter (pick one or more)">`
+      + btn("all", "Any colour", all, counts.all)
+      + RAIL_COLOR_OPTIONS.map((o) => btn(o.value, o.label, railColorSelection.has(o.value), counts[o.value] || 0)).join("")
+      + `</div>`;
+  }
+  // COLOUR KEY (user 2026-12-04 "mock up the colors so Im aware - might need a color key on the page as well").
+  // A one-line legend under the rail filters; the swatches use the same classes as the cards and badges.
+  // The rail re-renders on every poll, so the open state is kept here (a re-render would otherwise close it).
+  let railColorKeyOpen = false;
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("toggle", (event) => {
+      const el = event.target;
+      if (el && el.classList && el.classList.contains("game-rail-key")) railColorKeyOpen = el.open;
+    }, true);
+  }
+  function railColorKey() {
+    if (!liveRailTiersOn()) return "";
+    const item = (cls, label, text) => `<span class="game-rail-key__item" title="${escapeHtml(text)}"><span class="game-rail-key__swatch ${cls}"></span><b>${escapeHtml(label)}</b> ${escapeHtml(text)}</span>`;
+    return `<details class="game-rail-key"${railColorKeyOpen ? " open" : ""}><summary>Colour key</summary><div class="game-rail-key__items">`
+      + item("game-rail-key__swatch--sim", "SIM EDGE", "solid green: on graded past games our sim beat the books in this exact spot. Bet it; the card shows the record.")
+      + item("game-rail-key__swatch--price", "PRICE EDGE", "teal dashed: this market has paid at the price shown (best book). Shop the price; it is not the sim's lean. Board prop badges use the same teal.")
+      + item("game-rail-key__swatch--yellow", "BORDERLINE", "yellow: the sim is about even with the market here. Small or skip.")
+      + item("game-rail-key__swatch--red", "NO BET", "red: the sim does worse than the market in this spot.")
+      + item("game-rail-key__swatch--none", "MODEL ≠ LINE", "no colour: not graded yet, or on hold (NBA, and every live spread since 12-04). Information only, not a bet signal.")
+      + `</div></details>`;
   }
   // ===== LIVE RAIL LINES -- END =====
 
@@ -4695,7 +5058,17 @@
     const edgeMatch = (game) => liveEdgeFilterMatches(liveSummaries.get(game.key), liveFilter);
     // The selected game always stays on the rail: hiding the card a reader just
     // picked would strand the board's one-game filter with nothing to un-click.
-    const shownGames = games.filter((game) => game.key === state.game || (railSportMatches(game, railSport) && edgeMatch(game)));
+    const colorMatch = (game) => railColorMatches(liveSummaries.get(game.key));
+    const shownGames = games.filter((game) => game.key === state.game || (railSportMatches(game, railSport) && edgeMatch(game) && colorMatch(game)));
+    // The colour counts are taken under the sport and live-edge filters.
+    const colorCounts = { all: 0 };
+    for (const game of games) {
+      if (!railSportMatches(game, railSport) || !edgeMatch(game)) continue;
+      const c = railColorOf(liveSummaries.get(game.key));
+      colorCounts.all += 1;
+      colorCounts[c] = (colorCounts[c] || 0) + 1;
+    }
+    const colorFilter = liveSummaries.size || railColorSelection.size ? railColorFilter(colorCounts) : "";
     // Each rail filter's counts are taken under the OTHER one (todo #806).
     const sportGames = games.filter((game) => railSportMatches(game, railSport));
     const edgeCounts = {};
@@ -4727,14 +5100,16 @@
       : "";
     container.innerHTML = `
       <h2 class="board-section-title">Games${renderChipFreshness()}</h2>
-      ${sportFilter}${edgeFilter}${emptyNote}
+      ${sportFilter}${edgeFilter}${colorFilter}${railColorKey()}${emptyNote}
       <div class="game-card-strip">
         ${shownGames.map((game) => {
           const isSelected = state.game === game.key;
           const chip = chipForGame(game);
           const liveSummary = liveSummaries.get(game.key) || null;
           const liveEdge = Boolean(liveSummary && liveSummary.hasFreshEdge);
-          const edgeBadge = liveEdge ? '<span class="game-mini-card__edge-badge" title="Our live re-sim disagrees with a fresh line (see the lines below). Graded against finals, such gaps have realised ~0 so far (#780): a disagreement, not a proven edge.">MODEL ≠ LINE</span> ' : "";
+          // The card's colour is its best flagged line's TIER (RAIL TIERS, in the LIVE RAIL LINES block).
+          const liveEdgeClass = liveRailCardTierClass(liveSummary);
+          const edgeBadge = liveRailEdgeBadge(liveSummary);
           if (chip) {
             const isLive = chip.state === "live";
             // A game that will not be played is its own state (`postponed` /
@@ -4757,7 +5132,7 @@
             // than an impossible one. Without it a count-0 card is
             // indistinguishable from one whose opportunities failed to load.
             return `
-              <button type="button" class="game-mini-card${game.count ? "" : " game-mini-card--empty"}${liveEdge ? " game-mini-card--live-edge" : ""}" data-game-key="${escapeHtml(game.key)}" aria-pressed="${isSelected}" title="${game.count} opportunit${game.count === 1 ? "y" : "ies"}">
+              <button type="button" class="game-mini-card${game.count ? "" : " game-mini-card--empty"}${liveEdgeClass}" data-game-key="${escapeHtml(game.key)}" aria-pressed="${isSelected}" title="${game.count} opportunit${game.count === 1 ? "y" : "ies"}">
                 <div class="game-mini-card__head"><span>${headLeft}</span><span>${edgeBadge}${stateLabel}</span></div>
                 ${(isLive || chip.state === "final") && chipLineScore(chip) ? chipLineScore(chip) : `${chipTeamRow("away", chip)}${chipTeamRow("home", chip)}`}
                 ${isLive && chip.situation ? `<div class="game-mini-card__situation">${escapeHtml(chip.situation)}</div>` : ""}
@@ -4776,7 +5151,7 @@
           const chiplessSportLabel = cardSportLabel(game, null);
           const headLeft = fallbackDateLabel ? `${escapeHtml(chiplessSportLabel)} · ${escapeHtml(fallbackDateLabel)}` : escapeHtml(chiplessSportLabel);
           return `
-            <button type="button" class="game-mini-card${liveEdge ? " game-mini-card--live-edge" : ""}" data-game-key="${escapeHtml(game.key)}" aria-pressed="${isSelected}">
+            <button type="button" class="game-mini-card${liveEdgeClass}" data-game-key="${escapeHtml(game.key)}" aria-pressed="${isSelected}">
               <div class="game-mini-card__head"><span>${headLeft}</span><span>${edgeBadge}${stateLabel}</span></div>
               <div class="game-mini-card__matchup">${escapeHtml(compactMatchup(game.matchup))}</div>
               ${game.hasLive ? renderLiveRailLines(liveSummary) : ""}
@@ -4799,6 +5174,12 @@
       button.addEventListener("click", () => {
         state.railSport = String(button.getAttribute("data-rail-sport") || "all").trim().toLowerCase() || "all";
         syncUrlState();
+        renderGameCards(items);
+      });
+    });
+    container.querySelectorAll("[data-rail-color]").forEach((button) => {
+      button.addEventListener("click", () => {
+        toggleRailColor(String(button.getAttribute("data-rail-color") || "all"));
         renderGameCards(items);
       });
     });
@@ -5360,7 +5741,8 @@
               const headshot = playerHeadshot(item);
               const steamBadge = (isSteamCandidate(item) ? '<span class="board-badge board-badge--steam" title="Steam move: a sharp, fast line/price move detected by the odds tracker">⚡ Steam</span>' : "")
                 + (item.suggested === true ? '<span class="board-badge board-badge--suggested" title="Suggested: market EV of +2% or more (net of venue fee) against a two-sided fair, on a fresh quote">✓ Suggested</span>' : "")
-                + liveBuyerChip(item);
+                + liveBuyerChip(item)
+                + propPriceEdgeBadge(item, itemState);
               // OUR OWN SIM RATES THIS ROW WORSE THAN ITS PRICE IMPLIES.
               //
               // 32 of 108 served rows carried a negative `model_edge_pct` on
@@ -6497,6 +6879,7 @@
   setRefreshStatus("Loading board…", "loading");
 
   void loadSlatePhases();
+  void loadPropPriceEdges();
   if (initialIntelligenceResponse && Object.keys(initialIntelligenceResponse).length > 0) {
     const merged = mergeVersionedIntelligenceResponse(initialIntelligenceResponse);
     lastVersion = initialIntelligenceResponse.version ?? lastVersion;
@@ -6516,7 +6899,7 @@
   window.SyndicatePolling.startFromPolicy(
     {},
     {
-      onTick: () => { void loadGameChips(); void loadSlatePhases(); return loadIntelligence({ background: true }); },
+      onTick: () => { void loadGameChips(); void loadSlatePhases(); void loadPropPriceEdges(); return loadIntelligence({ background: true }); },
       onIdle: () => setRefreshStatus("Auto-refresh paused while idle. Move the mouse or press a key to resume.", "idle"),
     },
     { enabled: true, intervalMs: 60000, refreshOnVisible: true, refreshOnFocus: true, skipWhenHidden: true, preventOverlap: true, idleTimeoutMs: 15 * 60 * 1000 }
@@ -6548,8 +6931,23 @@
     }
     return { rows, newest: stamps.join("|"), fetchedAt: Date.now() };
   }
+  let liveRailCellsFetchedAt = 0;
+  async function loadLiveRailCells() {
+    // The scorecard is graded once a day; re-read it at most every 10 minutes.
+    if (!RAIL_EDGE_REASONS_ON || Date.now() - liveRailCellsFetchedAt < 600000) return;
+    liveRailCellsFetchedAt = Date.now();
+    try {
+      const res = await fetch("/api/model-scorecard/rail-cells");
+      if (res.ok) setLiveRailCells(await res.json());
+    } catch (error) {
+      /* no grades: the rail falls back to the fixed tier rule */
+    }
+  }
   async function loadLiveRail() {
     if (!liveRailHasLive) return;
+    const hadCells = Boolean(liveRailCells);
+    await loadLiveRailCells();
+    const cellsArrived = !hadCells && Boolean(liveRailCells);
     let body = null;
     try {
       const res = await fetch("/api/board/live-rail", { cache: "no-store" });
@@ -6570,7 +6968,7 @@
     const previousCarried = liveRailCarried;
     liveRailCarried = await loadCarriedLiveRail();
     const carriedSame = (previousCarried ? previousCarried.newest : null) === (liveRailCarried ? liveRailCarried.newest : null);
-    if (previous && previous.newest === liveRailFresh.newest && carriedSame) return;
+    if (previous && previous.newest === liveRailFresh.newest && carriedSame && !cellsArrived) return;
     const strip = document.querySelector("#board-game-cards .game-card-strip");
     const scrollLeft = strip ? strip.scrollLeft : 0;
     renderGameCards(lastRenderItems.filter(matchesDateFilter));

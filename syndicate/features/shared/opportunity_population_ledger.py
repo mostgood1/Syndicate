@@ -201,6 +201,9 @@ def population_record(row: Mapping[str, Any], key: str, captured_at: str, *, spo
         "fm": quote.get("fair_method"),
         "bq": quote.get("books_quoting"),
         "ba": _as_float(quote.get("book_age_seconds")),
+        # In play only: the other books' median book clock (lane `inplay-fresh-price-loss`,
+        # 2026-12-03), so `ca - ba` grades the consensus-lead guard forward. None pregame.
+        "ca": _as_float(quote.get("consensus_age_seconds")),
         "ev": _as_float(row.get("ev_pct")),
         "me": _as_float(row.get("model_edge_pct")),
         "eb": row.get("ev_basis"),

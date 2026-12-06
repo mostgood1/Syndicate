@@ -43,6 +43,8 @@ from syndicate.features.soccer.features.loaders import build_soccer_simulation_i
 from syndicate.features.soccer.features.loaders import RatingV2
 from syndicate.features.soccer.features.loaders import compute_team_ratings
 from syndicate.features.soccer.features.loaders import rating_from_raw
+from syndicate.features.soccer.features import live_side_anchor
+from syndicate.features.soccer.sim_engine.soccersim.league_profiles import get_league_profile
 from syndicate.features.soccer.features.market_anchoring import anchor_ratings_to_market
 from syndicate.features.soccer.features.market_odds import attach_market_features
 from syndicate.features.soccer.features.market_odds import attach_market_odds
@@ -1398,6 +1400,9 @@ def build_artifacts(league: str, iso_date: str, *, source_root: Path, out_root: 
         for fixture in fixtures_raw
     ]
     fixtures = _attach_confirmed_starters(league, iso_date, fixtures, player_rows)
+    # The ratings the LIVE poller simulates from (it never applies the pregame anchor), kept for the live
+    # side anchor below; `_apply_market_anchor` returns a new dict, so this one is not mutated by it.
+    history_ratings = ratings
     ratings, anchor_audit = _apply_market_anchor(league, source_root, fixtures, ratings)
     simulation_input = build_soccer_simulation_input(
         league=league,
@@ -1437,6 +1442,11 @@ def build_artifacts(league: str, iso_date: str, *, source_root: Path, out_root: 
     # (lane `soccer-corners-model-rebuild`, H27). The sim's own values stay beside
     # them on each match; see `features/corners_estimator.py` for why and how.
     corners_audit = _apply_corners_estimator(league, source_root, iso_date, matches)
+    # Lane soccer-live-side-anchor: absent switch = nothing solved, no key published.
+    side_anchor_audit = (
+        live_side_anchor.attach_side_anchors(matches, fixtures, history_ratings, profile=get_league_profile(league))
+        if live_side_anchor.enabled() else None
+    )
 
     payload = {
         "league": league,
@@ -1450,6 +1460,7 @@ def build_artifacts(league: str, iso_date: str, *, source_root: Path, out_root: 
         **({"few_match_prior_teams": few_match_gated} if few_match_gated else {}),
         # PUBLISHED BECAUSE THE LOGS CANNOT BE READ. See `_apply_market_anchor`.
         "anchor": anchor_audit,
+        **({"live_side_anchor": side_anchor_audit} if side_anchor_audit is not None else {}),
         # Same reason: which player files were read, whether the departed filter
         # ran, and how many clubs' current-season rows were ready.
         "player_substrate": dict(_PLAYER_LOAD_AUDIT),

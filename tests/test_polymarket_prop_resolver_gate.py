@@ -132,3 +132,41 @@ def test_an_all_prop_slate_returns_no_resolvers_rather_than_empty_ones(monkeypat
 
     assert pc._polymarket_price_resolver("2026-08-24") == (None, None)
     assert captured and captured[0]["matched"] == 1
+
+
+# --------------------------------------------------------------------------
+# "LISTS IT, PROP ORDERS OFF" -- the refusal's NAME for a withheld prop the venue quotes
+# [2026-12-04, lane portfolio-monitor; user: "all props saying polymarket doesnt have them BUT they do"].
+# --------------------------------------------------------------------------
+
+
+def test_withheld_props_name_their_refusal_only_when_the_admission_is_on(monkeypatch):
+    from syndicate.features.shared.venue_scope import scope_rows_to_venue
+
+    monkeypatch.delenv("SYNDICATE_POLYMARKET_PROP_RESOLVERS", raising=False)
+    monkeypatch.delenv("SYNDICATE_POLYMARKET_PROP_LEAGUES", raising=False)
+    captured: list = []
+    _wire(monkeypatch, captured)
+
+    def scope(resolvers):
+        price, ticker = resolvers
+        row = {**_prop_row(), "quote": {"book_prices": {"fanduel": -110}}}
+        return scope_rows_to_venue([row], "polymarket", price_resolver=price, ticker_resolver=ticker,
+                                   listed_resolver=getattr(resolvers, "listed", None))[1]
+
+    off = pc._polymarket_price_resolver("2026-08-24")
+    assert getattr(off, "listed", None) is None  # absent = today
+    assert scope(off) == {"venue_not_quoting": 1}
+
+    monkeypatch.setenv("SYNDICATE_POLYMARKET_PROP_LEAGUES", "nba,nhl")
+    on = pc._polymarket_price_resolver("2026-08-24")
+    assert on.listed is not None and on[0](_prop_row()) is None  # still never PRICED: the money gate holds
+    assert on[0](_game_row()) == -122
+    assert scope(on) == {"venue_lists_prop_orders_off": 1}
+
+
+def test_the_listed_reason_reads_as_listed():
+    from syndicate.features.shared.live_verdict import reason_text
+
+    text = reason_text({"reason": "venue_lists_prop_orders_off", "stage": "scope"}, "polymarket")
+    assert "lists it" in text and "doesn't list" not in text

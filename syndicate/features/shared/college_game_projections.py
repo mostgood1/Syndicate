@@ -31,6 +31,20 @@ THE JOIN. Grid rows carry the odds feed's team names; sim entries carry ESPN's. 
 `team_aliases.chip_join_key(league, ...)`, the registry the slate's own odds join uses. Orientation: the
 slate orients a neutral-site game to the odds feed, so a row's home is the sim's home; a row whose teams
 match REVERSED is refused (counted), never silently flipped.
+
+A NON-NEUTRAL GAME THE TWO VENDORS ORIENT DIFFERENTLY (lane college-pregame-orientation, 2026-12-05). The slate
+reorients only neutral-site games, and rightly: at a true home game ESPN's home is the team the sim gives home court
+to. But the odds feed can still list the other order -- Saint Joseph's @ Villanova at Xfinity Mobile Arena (ESPN
+401929280, neutralSite false) was "Villanova @ Saint Joseph's" in the feed, the one flipped game of 51 on the 12-05
+slate -- and the ordered lookup above then refuses every row, so the board shows the market price and no model.
+With SYNDICATE_COLLEGE_PREGAME_JOIN_ORIENTATION=on, a row that matches ONLY reversed gets a REVERSED VIEW of the sim
+entry (`reversed_entry`): every segment's margin histogram negated (home minus away in the row's frame), totals
+unchanged, names swapped. The sim's own numbers -- including which team had home court -- are not touched; only the
+frame they are reported in. EXACT FIRST: a pair with a direct match never takes a view. UNKNOWN MUST NOT DEFAULT
+PERMISSIVE: a dist carrying any key outside `segments` / `margin` / `total`, or a margin key that is not an integer,
+gets no view (refused by name) rather than a copy that might still be in the sim's frame. ABSENT = OFF: the row is
+refused exactly as before, and the coverage payload counts it (`rows_orientation_reversed_would_join`). Turning it
+on adds model numbers to rows that had none, so it is a BETTING change and loads only in a betting-change window.
 """
 from __future__ import annotations
 
@@ -53,6 +67,18 @@ from syndicate.features.shared.wnba_game_projections import (
 SOURCE = "college_pregame_sim"
 # Grid rows name the whole game `full_game` (NCAAB, 2026-11-02) or `full` (WNCAAB); the sim names it `full`.
 _SEGMENT_ALIASES = {"": "full", "full_game": "full", "game": "full", "fg": "full"}
+
+
+PREGAME_ORIENTATION_ENV = "SYNDICATE_COLLEGE_PREGAME_JOIN_ORIENTATION"
+REVERSED_REASON = "teams match the sim reversed: orientation differs from the slate"
+_SEGMENT_KEYS = frozenset({"margin", "total"})
+
+
+def pregame_orientation_enabled() -> bool:
+    """ABSENT = OFF. Only an explicit on value files reversed views."""
+    import os
+
+    return str(os.environ.get(PREGAME_ORIENTATION_ENV) or "").strip().lower() in {"on", "1", "true", "yes"}
 
 
 def margin_model_weight() -> float:
@@ -133,6 +159,58 @@ class CollegeGameEntry:
     dist: Mapping[str, Any] | None = None
     sims: Any = None
     refused: str | None = None
+    orientation_reversed: bool = False
+
+
+def _reversed_dist(dist: Mapping[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+    """The sim's histograms in the other frame: margin keys negated, totals unchanged. (None, reason) on any key
+    this function cannot restate exactly."""
+    extra = sorted(str(k) for k in dist if k != "segments")
+    if extra:
+        return None, f"dist key not restatable: {extra[0]}"
+    segments = dist.get("segments")
+    if not isinstance(segments, Mapping):
+        return None, "dist has no segments"
+    out: dict[str, Any] = {}
+    for name, block in segments.items():
+        if not isinstance(block, Mapping):
+            return None, f"segment {name} is not a histogram block"
+        unknown = sorted(str(k) for k in block if k not in _SEGMENT_KEYS)
+        if unknown:
+            return None, f"segment {name} key not restatable: {unknown[0]}"
+        new_block: dict[str, Any] = {}
+        if "total" in block:
+            new_block["total"] = block["total"]
+        if "margin" in block:
+            margin = block["margin"]
+            if not isinstance(margin, Mapping):
+                return None, f"segment {name} margin is not a histogram"
+            flipped: dict[str, Any] = {}
+            for key, count in margin.items():
+                try:
+                    value = int(str(key))
+                except ValueError:
+                    return None, f"segment {name} margin key not an integer: {key}"
+                if str(value) != str(key).strip().lstrip("+"):
+                    return None, f"segment {name} margin key not an integer: {key}"
+                flipped[str(-value)] = count
+            new_block["margin"] = flipped
+        out[str(name)] = new_block
+    return {"segments": out}, None
+
+
+def reversed_entry(entry: CollegeGameEntry) -> tuple[CollegeGameEntry | None, str | None]:
+    """The entry restated with home and away exchanged. A refused sim (no dist) stays refused, in either frame."""
+    dist = None
+    if entry.dist is not None:
+        dist, reason = _reversed_dist(entry.dist)
+        if dist is None:
+            return None, f"reversed view refused: {reason}"
+    return CollegeGameEntry(
+        league=entry.league, slate_date=entry.slate_date, event_id=entry.event_id,
+        home_key=entry.away_key, away_key=entry.home_key, home_name=entry.away_name, away_name=entry.home_name,
+        dist=dist, sims=entry.sims, refused=entry.refused, orientation_reversed=True,
+    ), None
 
 
 @dataclass
@@ -160,8 +238,11 @@ class CollegeGameProjectionIndex:
         same = [e for e in self.entries if (e.home_key, e.away_key) == (h, a) and (day is None or e.slate_date == day)]
         if same:
             return same[-1], None
-        if any((e.home_key, e.away_key) == (a, h) and (day is None or e.slate_date == day) for e in self.entries):
-            return None, "teams match the sim reversed: orientation differs from the slate"
+        flipped = [e for e in self.entries if (e.home_key, e.away_key) == (a, h) and (day is None or e.slate_date == day)]
+        if flipped:
+            if not pregame_orientation_enabled():
+                return None, REVERSED_REASON
+            return reversed_entry(flipped[-1])
         return None, f"no {self.league} pregame sim for this game"
 
 
@@ -227,6 +308,7 @@ def _fill_edge_reason(projection: dict[str, Any]) -> None:
 def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: CollegeGameProjectionIndex) -> dict[str, Any]:
     """Stamp `projection` onto college game rows. Returns the coverage payload board enrichment reports."""
     considered = attached = with_probability = with_edge = unmatched = period_rows = unsupported = 0
+    reversed_joined = reversed_would_join = 0
     refused: Counter[str] = Counter()
     for row in grid:
         if str(row.get("kind") or "") == "prop":
@@ -242,6 +324,7 @@ def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: Co
         if entry is None:
             unmatched += 1
             refused[reason or "no match"] += 1
+            reversed_would_join += reason == REVERSED_REASON
             continue
         segment = _segment(row.get("segment"))
         projection, reason = _project_row(row, market, segment, entry)
@@ -252,6 +335,9 @@ def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: Co
         if line is not None and projected is not None and market != "h2h":
             projection["edge_vs_line"] = round(projected - line, 3)
         _fill_edge_reason(projection)
+        if entry.orientation_reversed:
+            projection["orientation_reversed"] = True
+            reversed_joined += 1
         row["projection"] = refuse_published_certainty(projection)  # type: ignore[index]
         attached += 1
         period_rows += segment != "full"
@@ -268,6 +354,9 @@ def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: Co
         "unsupported_market_rows": unsupported,
         "unprojected_by_reason": dict(sorted(refused.items())),
         "period_rows_priced": period_rows,
+        "pregame_join_orientation": "on" if pregame_orientation_enabled() else "off",
+        "rows_orientation_reversed_joined": reversed_joined,
+        "rows_orientation_reversed_would_join": reversed_would_join,
         "games_in_index": index.games,
         "games_with_sim_distribution": index.games_with_dist,
         "source_artifacts": index.source_files,
