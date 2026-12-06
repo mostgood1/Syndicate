@@ -66024,3 +66024,9 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - why: soccer rows carry no live_state_as_of, so a finished match read LIVE STALE until its last row aged out (3 false alarms 12-05/06: Utrecht @ Ajax, Twente @ Go Ahead Eagles; lead from soccer-owner via the coordinator).
 - verify: build 09:53:38 CST (15:53:38Z) `ok ... fleet_copy=ok`; index.html 'LIVE STALE' count 1 -> 0 and the 'Soccer: 1 live game(s) with no ledger row' attention item (Twente @ Go Ahead Eagles, 11 min) gone; Needs attention 4 -> 3 (the rest are cheat-sheets items). tests/test_owner_watch.py 17 passed.
 - betting change: no
+
+## 2026-12-06 17:31Z web 4618a3718 rail pregame grades, opt-in (layer2-rail-monitor)
+- what: fleet ff 75dee4a0f..4618a3718 + reload-web (venv python; RELOAD_WEB state done, failures 0, 5.0 s). Ride-along for web/workers: 58239a307 (scorecard price-cell ev_overstated test, verdict unchanged, its own message says betting change no).
+- why: Amyn 12-06 "Syndicate is informing ME making manual buying decisions ... potentially with pregame info". Opt-in box in the rail colour key adds one line per market (spread/total/ML) to pregame cards from the scorecard's PREGAME groups (`/api/model-scorecard/rail-cells?phase=pregame`). Default off per browser; card colour unchanged.
+- verify (reading 17:31:33Z): `rail-cells?phase=pregame` -> phase=pregame, 97 cells, nfl|h2h|full sim=loses_to_market (baseline 17:30:48Z: phase absent); plain `rail-cells` -> phase=live. Browser pane: box off = 0 strips; ticked = 137 of 137 pregame cards carry the strip; NFL cards read "Spread sim about even / Total sim about even / ML sim worse than market: don't follow it" (screenshot C:\SyndicateProd\rail_tiers_1204\rail_pregame_grades_nfl.jpg). Pane box reset to off.
+- betting change: no
