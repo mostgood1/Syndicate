@@ -56,3 +56,34 @@ Turning either switch on is a betting change (new rows can be priced and ordered
 2. Team totals (172 markets) and regulation 3-way (18): hockeysim must write a per-club goals PMF and a regulation
    result split first; then rows like NBA's `team_totals` shape.
 3. Props: rung rows (2+ goals, 3+ points) and players the shortlist drops.
+
+## 2026-12-06 ~23:10Z: props the venues list and we don't (execution's census follow-up)
+
+Scripts `gridjoin.py`, `goalcov.py` and `proprungs.py` in the scratch folder named above. Kalshi KXNHLGOAL/PTS/AST for 12-06 games: 753 markets.
+
+**Most "players not on the board" ARE on the board. The SHORTLIST drops them.** Kalshi goals 12-06: of 307 markets,
+232 have the player on the shortlist at that rung, 60 have him on the book grid but not the shortlist, 13 have him
+on the grid at another rung, and 2 have him nowhere (Freddy Gaudreau, no sim row). Joining every market against the
+full grid instead of the shortlist: Kalshi 237 -> 524 matched; Polymarket goals 149 -> 273, points 63 -> 273,
+assists 100 -> 261 matched sides. So the join universe (the layer-2 shortlist read by `_board_rows_for_join`) is
+the larger gap, and it belongs to execution / layer 2, not to NHL rows. Lead filed.
+
+**Built, default off: `nhl/prop_rungs.py`, `SYNDICATE_NHL_PROP_RUNG_ROWS`.** Skater rungs for GOALS/POINTS/ASSISTS at every
+half point no book quotes, for players hockeysim projects with a line slot. Poisson mean re-solved to the book's main
+line where one exists, else the sim mean. Club saves rows `team_total_saves` (club = `team`) from the sim starter's
+NB saves, anchored the same way to the starter's book saves line. Edge withheld on all of them.
+
+Replay, 12-06 grid with games treated as pregame:
+- Rows: POINTS 351, ASSISTS 268, GOALS 13, club saves 354/386 (12 clubs).
+- Kalshi: grid 524 -> grid+rungs **724 of 753** matched. 29 left `no_matching_board_row`, and 39 have `no_kalshi_price`.
+- Agreement with Kalshi's side price, on the 4 games not yet started at the read (n 298): median 0.018, p90 0.095,
+  3% over 15 pp, mean signed -0.008.
+- Polymarket: points 273 -> 477, assists 261 -> 400 matched sides (goals unchanged at 273).
+- **2026-12-06 PASS (NHL skater prop rungs: join + agreement on Kalshi; join on Polymarket).**
+
+**Club saves: NOT a pass.** The Polymarket join does not read `saves-<club>` yet. A hand pairing on 4 unstarted games
+(35 rungs, venue 3-97%) put the rows BELOW Polymarket: median |gap| 0.186 with the sim mean, and 0.098 once the starter's
+book line anchors it, with mean signed -0.104. Two reasons are known. The venue counts relief saves. Its saves books
+look thin: some markets carry one price (`["0.9900"]`) or a pair that is not a yes/no pair. The rows are display and
+match only. Execution should pair and replay them with real quotes before any order (lead filed). One club (Chicago,
+Commesso) had no book saves line, so its rows stay on the raw sim mean, and it is the worst pairing.
