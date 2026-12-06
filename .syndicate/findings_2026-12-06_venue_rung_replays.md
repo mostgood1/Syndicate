@@ -169,3 +169,25 @@ Read-only replays on the fleet at nice 19, code = origin/main + this branch. Scr
     The players are right, and prices agree with the book, e.g. Akor Adams 0.36 vs +180 and Lauriente 0.25 vs +300.
   - Both switches are read on refresh-worker (the join) AND live-odds-worker (the order decoder).
   - Both are betting changes when on (new prop orders), so they wait for a window and LOAD YES.
+
+## 2026-12-06 23:00Z: NBA prop ladder rung rows vs Kalshi and Polymarket (basketball's ask; lane portfolio-monitor)
+
+Script: `C:\tmp\pm_deposit\nbarung.py`, read-only, nice 19. Code: origin/main with ef84d1985 (`nba_prop_rung_rows`) and
+c0654e410 (hook). Inputs: the 12-06 NBA book grid artifact (6,000 of 6,018 rows), plus rungs added in-process with
+`add_nba_prop_rung_rows`.
+
+- **Rungs added:** 1,418 (pts 276, PRA 371, reb 256, threes 221, ast 153, stl 99, blk 42). 153 were refused as started.
+  This is below basketball's ~3,800 because the run came at 22:59Z, after the early tip-offs.
+- **Kalshi** (1,500 NBA prop markets): 444 -> 1,134 matched.
+  - Per stat: threes 86 -> 269, reb 104 -> 269, pts 107 -> 251, ast 73 -> 195, stl 53 -> 107, blk 21 -> 43.
+  - `no_matching_board_row` 1,056 -> 366.
+- **Polymarket** (2,313): 456 -> 1,553 matched.
+  - Per stat: pts 103 -> 328, reb 99 -> 325, PRA 60 -> 288, threes 80 -> 284, ast 69 -> 210, stl 32 -> 84, blk 13 -> 34.
+- **Gap from the anchored P(over) to the venue mid, NEW rung matches only, all pregame:**
+  - Kalshi mid = (yes ask + 1 - no ask) / 2: n 649, median 0.027, p90 0.072, 0.5% over 15 pp.
+  - Polymarket no-vig mid: n 1,097, median 0.026, p90 0.070, 0.5% over 15 pp.
+  - By stat, both venues: median 0.016-0.042 and p90 0.045-0.086 for threes, ast, stl, pts, reb and PRA.
+  - **Blocks are the weak stat:** median 0.066 / 0.077 and p90 0.124 / 0.126 on 21 rows each.
+- **Over/under flips** (model and venue on opposite sides of 0.5, gap > 5 pp): **0**.
+- **2026-12-06 NBA PROP RUNG REPLAY PASS** (matching and display). The edge stays withheld and the rows stay refused for
+  betting, per the module's contract. Blocks should be watched, or left out, if anything ever prices off these rows.
