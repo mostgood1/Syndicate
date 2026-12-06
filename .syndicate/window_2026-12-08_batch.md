@@ -719,7 +719,66 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - **Q vs live-odds-worker capacity.** Each newly anchored game is one more re-sim job a tick on its two college sim
   workers (about 1-2 games a day; not measured). The same role carries P's longer NHL ticks.
 
+### AB — PR #175 venue coverage: Polymarket NFL props / college spreads, Kalshi NFL extra series (a BETTING change; added 2026-12-06)
+
+- Lines (always together): refresh-worker `SYNDICATE_POLYMARKET_PROP_LEAGUES` promoted in place `nba,nhl` -> `nba,nhl,nfl`;
+  APPEND `REFRESH_WORKER__SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES=ncaab,wncaab`,
+  `REFRESH_WORKER__SYNDICATE_KALSHI_EXTRA_PROP_SERIES=on` and `LIVE_ODDS_WORKER__SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET=on`.
+- REQUIRED `d58a63139`. Lane `portfolio-monitor`. Replay 12-06: NFL props 0 -> 307 matches (91 anytime TD), college
+  spreads 0 -> 19 of 24 board rows, +101 Kalshi NFL matches. Kit `w1208_pmcov/kit_env_pmcov.sh apply` (sha16
+  `c76e172f065b66c1`). Register `--loaded-at` = the later worker start. Revert: prop line back to `nba,nhl`, the three
+  appended lines removed, then a drained down/up.
+
+### AC — College rung rows + PR #177 college alt admission (a BETTING change; added 2026-12-06)
+
+- Lines: APPEND GLOBAL `SYNDICATE_COLLEGE_RUNG_ROWS=on` (`08340a082`, lane `college-rung-rows`) and
+  `REFRESH_WORKER__SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES=ncaab,wncaab` (PR #177, `e71d3e86d`). Replay 0 -> 1,106
+  Polymarket college matches. Kit `w1208_rungs/kit_env_rungs.sh apply` (sha16 `eaa9c285d3b3ad47`). Memory gate on the
+  first full NCAAB build: `w1208_rungs/mem_check.sh <up UTC>` (sha16 `d85d12a70ccb8c25`), `AC_MEM_VIOLATED` = revert.
+  Owed (fleet-ops-owner): college rung rows' count in the layer2 shortlist. Revert: remove both lines (AE/AH present:
+  take only ncaab,wncaab out of the alt line).
+
+### AD — College Polymarket slug tokens (a BETTING change; added 2026-12-06)
+
+- Line: APPEND GLOBAL `SYNDICATE_COLLEGE_POLYMARKET_TOKENS=on` (`e8a56dd16`, lane `college-polymarket-tokens`). Kit
+  `w1208_cbbtok/kit_env_cbbtok.sh apply` (sha16 `ca87ab1b58e64202`). Revert: remove the line.
+
+### AE — NFL rung rows + Polymarket NFL alt admission (a BETTING change; added 2026-12-06)
+
+- Lines: APPEND `REFRESH_WORKER__SYNDICATE_FOOTBALL_RUNG_ROWS=on` (PR #176, `d3f6eacb5`, lane `football-model-rungs`);
+  `nfl` added to the refresh-worker alt-line leagues (AC's line -> `ncaab,wncaab,nfl`, or `=nfl`). Gate: execution's
+  `AE REPLAY PASS` line (`df5274863`; matches 1,874 -> 2,714). Kit `w1208_fbrungs/kit_env_fbrungs.sh apply` (sha16
+  `74c0e980ee782ddb`). Owed (fleet-ops-owner): NFL rung rows in the layer2 shortlist.
+
+### AF — Kalshi NBA half/quarter lines + LA city initials (a BETTING change; added 2026-12-06)
+
+- Lines: APPEND GLOBAL `SYNDICATE_KALSHI_NBA_SEGMENT_LINES=on` and `SYNDICATE_KALSHI_CITY_INITIAL_NAMES=on` (PR #178,
+  `707ef1213`, lane `portfolio-monitor`). Replay: Kalshi NBA matches 246 -> 389; `team_side_unresolved` 137 -> 0. Kit
+  `w1208_kalshinba/kit_env_kalshinba.sh apply af` (sha16 `1c156a1f2831abe3`). Revert: remove both lines.
+
+### AG — NBA team-total rows priced and joined to Kalshi team totals (a BETTING change; added 2026-12-06)
+
+- Lines: APPEND GLOBAL `SYNDICATE_KALSHI_TEAM_TOTALS=on`, `SYNDICATE_NBA_TEAM_TOTAL_ROWS=on` and
+  `SYNDICATE_NBA_TEAM_TOTAL_PRICE=on` (PR #178). Replay: 658 rows all priced, 532 Kalshi sides matched, median gap
+  0.009. Kit `w1208_kalshinba/kit_env_kalshinba.sh apply ag`. Load check: `[board_enrichment] NBA_TEAM_TOTAL_ROWS`
+  after the first NBA build (owed fleet-ops-owner). Revert: remove the three lines.
+
+### AH — NHL alt puck lines and alt totals + Polymarket NHL alt admission (a BETTING change; added 2026-12-06)
+
+- Lines: APPEND `REFRESH_WORKER__SYNDICATE_NHL_RUNG_ROWS=on` (`729e3b009`, lane `nhl-period-lines`); `nhl` appended in
+  place to the refresh-worker alt-line leagues (`ncaab,wncaab,nfl,nhl` with AC and AE), or `=nhl`. APPLIED LAST.
+  Replay (findings `4e2cea5ea`): Polymarket NHL alt matches 0 -> 106, median gap 0.02-0.03. Kit
+  `w1208_nhlrungs/kit_env_nhlrungs.sh apply` (sha16 `58de7cc5367c240c`). Owed (fleet-ops-owner): NHL rung rows in the
+  layer2 shortlist. Revert: remove the rung line, take only `nhl` out of the alt line.
+- AB..AH added to the batch 2026-12-06 by lane `fleet-ops-owner` at the coordinator's requests; the INSTALL of the
+  re-pinned prompts was approved by the user's own "yes install it" (21:17Z 12-06). That is not a load yes: each
+  item still needs its own LOAD YES under its `####` heading, asked in the 12-07 ask. Rehearsal A..AH
+  (`w1208_pmcov/rehearsal_a_to_ah.sh`, sha16 `7c5e16da3076753b`) PASS; real env untouched.
+
 ## Not in the batch (no load yes, no kit line, or already loaded)
+
+- The `SYNDICATE_COLLEGE_POLYMARKET_TOKENS` and `SYNDICATE_COLLEGE_RUNG_ROWS` entries below are now items AD and AC (2026-12-06).
+
 
 - `SYNDICATE_NCAAF_LIVE_MARGIN_ANCHOR` (#859 anchor, `cf12ae61f`): no load decision. The anchored spreads k
   `d8d0af0b7` is HELD by the user ("Yes, hold it").
@@ -764,3 +823,10 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### Y
 #### Z
 #### AA
+#### AB
+#### AC
+#### AD
+#### AE
+#### AF
+#### AG
+#### AH
