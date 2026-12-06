@@ -39,7 +39,9 @@ ENV = "SYNDICATE_NBA_PROP_RUNG_ROWS"
 BASIS = "nba_sim_player_ladder"
 
 # market label -> (sim stat key, step, first rung). The venue grids, measured on the 12-06 Kalshi and Polymarket files.
-# PR / PA / RA are left out: neither venue lists them, and on the 12-06 slate they were ~2,400 of 6,272 dry-run rows.
+# BLOCKS are left out: execution's replay 12-06 (Kalshi 444 -> 1,134 matches, Polymarket 456 -> 1,553, median gap 0.027,
+# p90 0.07, 0 flips) found blocks the one miss (median 0.07, p90 0.12, 21 rows): a 0/1/2 histogram shifted to one main
+# line is too coarse. PR / PA / RA are left out: neither venue lists them, and on the 12-06 slate they were ~2,400 of 6,272 dry-run rows.
 RUNG_GRID: dict[str, tuple[str, float, float]] = {
     "player_points": ("pts", 5.0, 4.5),
     "player_points_rebounds_assists": ("pra", 5.0, 4.5),
@@ -47,7 +49,6 @@ RUNG_GRID: dict[str, tuple[str, float, float]] = {
     "player_assists": ("ast", 2.0, 1.5),
     "player_threes": ("threes", 1.0, 0.5),
     "player_steals": ("stl", 1.0, 0.5),
-    "player_blocks": ("blk", 1.0, 0.5),
 }
 
 
