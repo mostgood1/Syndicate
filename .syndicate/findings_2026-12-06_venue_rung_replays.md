@@ -46,3 +46,23 @@ NCAAF 12-12, 1,022 rows, with `ncaaf` admitted: 98 matched.
 - **NOT a pass for using model_prob as an edge.** 22-30% of matched NFL rungs disagree with the venue by more
   than 15 pp. NCAAF totals are off by about 25 points on Army-Navy. These rows are for matching and display
   until football anchors them to the main line, as CBB does, and withholds the edge.
+
+## 2026-12-06 18:25Z: anchored football rows (PR 176, d3f6eacb5) against Polymarket
+
+File: `~/syndicate-prod/data/nfl_source/model_rungs/2026-12-06.anchored.json`, 9,997 rows (19,994 side rows).
+Spread rows read as home at -line with `model_prob_over`, away at +line with 1 - p. Slate fetched 18:25:04Z.
+Script: `C:\tmp\pm_deposit\fbanch.py <date> <sport>` (fleet venv, nice 19).
+
+- Matches, `SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES` off -> `nfl`: 1,874 -> 2,714. That is 470 spreads_alt and
+  370 totals_alt (full game), and 1,874 props in both arms. Segment rungs refuse (`board_row_is_a_segment_bet`, 3,686).
+  The venue ladder guard refused 47 (`ladder_not_monotonic`).
+- Agreement |anchored p - venue p| on the 5 of 12 games NOT YET STARTED at the slate read:
+  - spreads n 216: median 0.034, p90 0.079, 0% over 15 pp.
+  - totals n 190: median 0.018, p90 0.046, 0% over 15 pp.
+  - props n 745: median 0.027, p90 0.083, 1.9% over 15 pp.
+- The 7 games already started (1 PM ET kickoffs) compare a pregame ladder against in-play venue prices: medians
+  0.065-0.081. That is not a model defect. The board adds no rungs for a started game (`_started`).
+- Versus the raw rows (22-30% over 15 pp), anchoring removed the disagreement. The edge stays withheld by design.
+- **2026-12-06 18:25Z AE REPLAY PASS (anchored football rungs, nfl: SYNDICATE_FOOTBALL_RUNG_ROWS=on plus
+  SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES adding nfl).** Football's relay called this item AD. NCAAF was not replayed:
+  there is no anchored NCAAF file for today. Add ncaaf only after its own replay.
