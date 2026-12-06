@@ -1682,7 +1682,8 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: syndicate/features/ncaab/live_resim.py (the pbp_score_mismatch branch of resume_from_summary + a switch helper ONLY), tests/test_ncaab_resim_official_fallback.py (NEW)
 - Hypothesis: The refused games are play-by-play corrections ESPN applied to the header first; the official score is the truth the market prices.
 - Falsification test: n/a
-- Verification: 
+- Verification: BUILT cf8235769 (default-off, tests 72 pass incl. 7 new; queued 12-22, needs LOAD YES). SIZE, fleet live_evidence last 20 days: pbp_score_mismatch refused NCAAB 188 of 40,379 lane ticks (0.47%, 165 games, nearly all ONE tick), WNCAAB 238 of 12,792 (1.9%, 202 games). The Texas A&M case itself refused one tick (22:22:30Z) and recovered. Small value per game; mostly WNCAAB.
+- Side finding 2026-12-06 (Miss Valley St @ North Texas, 0 of 13 rows): NOT a join or mismatch bug. Lane priced every tick 21:06-22:30Z (rail readings 21:23-22:23Z: 25/25, 16/16, 11/11, 10/10 rows modelled). At 22:32:37Z it refused key_player_out (UNT:Reece Robinson:off_floor): the starter subbed out at H1 15:14 after 5 min and never returned, and the off_floor gate fires 8 min into H2 by design. Gate cost 12-05: 27 of ~4,054 NCAAB lane ticks, 18 games. Candidate (not built): model the exit by pinning the player at the foul limit, as foul-outs are.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
