@@ -1588,16 +1588,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: [soccer-ledger-match-state] Tests on values through soccer_live_gameline_index into live_gameline_ledger.build_records; after the load, the soccer ledger's in-play rows read non-null state_period and progress_fraction, and progress_fraction agrees with SoccerFinals.progress within a few minutes. [soccersim-fast-serialize] Tests: to_dict identical off vs on across seeds and a resumed live state; nested-shape cases identical; reachability (on calls _serialize_fast). Local timing off vs on on 40 matches. [soccer-half-pricing] tests/test_soccer_half_pricing.py 11 pass (off publishes nothing and refuses all 6 half rows; on leaves every existing distribution field identical; half_log goals are per half (h1+h2 = final, 6 seeds); h1 3-way/totals 0.5+1.5/AH (away frame) priced from the half's scorelines; props and an unpublished half stay refused); 115 soccer tests pass with it. Production reading owed after a load: the board report's `half_pricing.rows_projected` > 0 on a day with h1 quotes in window. [soccer-live-side-anchor] tests/test_soccer_live_side_anchor.py 15 pass. Through the real poll_league: off publishes no key; a zero shift reproduces the off projection; shift 0.25 raises the home win probability and leaves goal windows unchanged. The solved shift points toward the market side. 127 soccer live/anchor tests pass with it. Production readings owed after a load: the build payload `live_side_anchor.anchored` > 0 on a slate with priced matches, and live_state games carrying a non-null `side_anchor_shift`. [soccer-live-scorer-race] Off: no new key on any prop or game, index and join unchanged (tests). On: fields present, index rows under player_first_goal_scorer/player_last_goal_scorer at 0.5, join hits them. After load: population rows for live first/last scorer carry mp. READING SCRIPT for all five: wsl -d Ubuntu-24.04 -- nice -n 19 python3 /mnt/c/SyndicateProd/soccer_owner/after_up_1206.py <date> (scorer race: check population `me`, not `mp`). Plus board half_pricing.rows_projected > 0, soccer sim CPU per match, ledger state_period/progress_fraction non-null.
 - Blocked by: none
 
-### closed-lane-archive-20261205-2054 — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session 9aac622e-70d3-4159-a12b-21c1351b13b8
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET — owner_liveness SAFE (owner 241m idle, block 243m old), dry run + apply verified, no new invariant FAIL.
-- Moved: closed-lane-archive-20261205-1652. Waited: closed-lane-archive-20261205-1855 (owner 114m < 240m). Detail: log/2026-12-06.md.
-
 ### closed-lane-archive-20261205-2305 — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session 66f1ce3b-4b4c-45e8-919f-57d8162a1603
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE for 1 of 2 CLOSED; moved `closed-lane-archive-20261205-1855`; `closed-lane-archive-20261205-2054` WAIT (owner 128m). Table in `.syndicate/log/2026-12-06.md`. Betting change no.
+
+### closed-lane-archive-20261206-0100 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session f7fce4e1-e091-44b9-b15e-841318cedc65
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE for 1 of 2 CLOSED; moved `closed-lane-archive-20261205-2054`; `closed-lane-archive-20261205-2305` WAIT (owner 111m). Table in `.syndicate/log/2026-12-06.md`. Betting change no.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1610,6 +1609,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261205-1446` — CLOSED 2026-12-05 (GOAL MET: 6 blocks archived) — opened 2026-12-05 — session 3d1d2ae6-85d9-40a9-a94c-8c12517ba8b5
 - `closed-lane-archive-20261205-1652` — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session c60f3511-6860-48ca-8fe2-52f85ad0624e
 - `closed-lane-archive-20261205-1855` — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session 954b0b94-869b-47b1-8f98-0b16e8038573
+- `closed-lane-archive-20261205-2054` — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session 9aac622e-70d3-4159-a12b-21c1351b13b8
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `ncaaf-end-of-half-heldout` — CLOSED 2026-12-03 (FIT FAIL: no ship; the NCAAF 2026 wk9-14 held-out stays UNREAD) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243

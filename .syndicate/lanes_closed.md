@@ -20110,3 +20110,9 @@ the full block, including any ORPHANED 'to resume' note.
 - Files: none (ledger-only)
 - Verdict: GOAL MET — owner_liveness SAFE (owner 241m idle, block 247m old), dry run + apply verified, no new invariant FAIL.
 - Moved: closed-lane-archive-20261205-1446. Waited: closed-lane-archive-20261205-1652 (owner 121m < 240m). Detail: log/2026-12-06.md.
+
+### closed-lane-archive-20261205-2054 — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session 9aac622e-70d3-4159-a12b-21c1351b13b8
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET — owner_liveness SAFE (owner 241m idle, block 243m old), dry run + apply verified, no new invariant FAIL.
+- Moved: closed-lane-archive-20261205-1652. Waited: closed-lane-archive-20261205-1855 (owner 114m < 240m). Detail: log/2026-12-06.md.
