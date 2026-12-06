@@ -265,7 +265,73 @@ PROP_LEAGUES_ENV = "SYNDICATE_POLYMARKET_PROP_LEAGUES"
 # The venue's `td-<player>-gte1` IS that contract: "at least 1" = over 0.5, Yes = yes. Only `gte1` can
 # match (a line-less row means exactly one TD); `gte2` (2+ TDs) never does. Read by the join and by
 # `execute_portfolio._gte_prop_disagreement` through `prop_row_line` / `prop_side_outcome`.
-YES_NO_PROP_MARKETS = frozenset({"player_anytime_td"})
+YES_NO_PROP_MARKETS = frozenset({
+    "player_anytime_td", "player_double_double", "player_triple_double",
+    "player_goal_scorer_anytime", "player_first_goal_scorer",
+})
+
+# NBA DOUBLE-DOUBLE / TRIPLE-DOUBLE, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-06). ABSENT = OFF.
+#
+# The venue lists them as `<family>-<player>` with NO `gte` token (`astatc-nba-pho-hou-2026-12-06-dd-milbri`,
+# Yes/No): 65 dd on the 12-06 slate, plus td. The board carries `player_double_double` /
+# `player_triple_double` rows with no line and sides Yes/No (82 + 23 that day), the same contract. The 3-modifier
+# `gte` shape cannot read them, so they sat in the out-of-scope census. Read on BOTH roles that decode slugs: the
+# join (refresh-worker) and `execute_portfolio._polymarket_gte_prop` (live-odds-worker).
+YES_NO_PROP_FAMILIES_ENV = "SYNDICATE_POLYMARKET_NBA_DD_TD"
+_YES_NO_PROP_FAMILIES_BY_LEAGUE: dict[str, dict[str, str]] = {
+    "nba": {"dd": "player_double_double", "td": "player_triple_double"},
+}
+
+
+# SOCCER PLAYER PROPS, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-06). ABSENT = OFF.
+#
+# Measured 12-06: Polymarket listed 519 soccer prop markets (mls, sea, lal, lg1, lmx), the board carried 5,306 soccer
+# player rows (930 anytime goalscorer, 918 first goalscorer, 530 assists), and 0 matched because no soccer family was
+# mapped. The families: `g-<player>-gte1` IS "anytime goalscorer" (Yes = yes; `gte2` has no board row),
+# `a-<player>-gte<N>` is assists over N-0.5, `fgs-<player>` (no `gte`) is first goalscorer. Not admitted: `ga`
+# (goal or assist), `es` (exact score), `ftts` (first team to score) and `cor` (corners, joined elsewhere).
+#
+# THE VENUE PREFIXES MOST SOCCER PLAYER TOKENS WITH A COMPETITION CODE: `lalalebae`, `seagonram`, `lg1amigou`, and
+# not always its own (`lg1diemor` sits in a `sea` slug), while MLS/Liga MX tokens are plain (`joaval`). The prefix is
+# stripped only when what is left is still a full token, so the board's own 3+3 / 4+3 name encoders decide the player.
+SOCCER_PROPS_ENV = "SYNDICATE_POLYMARKET_SOCCER_PROPS"
+_SOCCER_PROP_FAMILIES: dict[str, str] = {"g": "player_goal_scorer_anytime", "a": "player_assists"}
+_SOCCER_YES_NO_FAMILIES: dict[str, str] = {"fgs": "player_first_goal_scorer"}
+_SOCCER_TOKEN_PREFIXES = ("lal", "lg1", "sea", "epl", "bun", "ere", "por", "efl", "mls", "lmx", "ucl", "uel")
+_NOT_SOCCER_PROP_LEAGUES = frozenset({"cfb", "cbb", "lol", "cs2", "valorant", "dota2", "mlb", "nba", "nfl", "nhl"})
+
+
+def _soccer_props_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(SOCCER_PROPS_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def _soccer_prop_league(league: Any) -> bool:
+    """A slug league token that may carry soccer player props, while the env admits them."""
+    token = str(league or "").strip().lower()
+    return (
+        _soccer_props_on()
+        and bool(token)
+        and token not in _NON_SOCCER_LEAGUE_TOKENS
+        and token not in _NOT_SOCCER_PROP_LEAGUES
+        and token not in _PROP_FAMILIES_BY_LEAGUE
+    )
+
+
+def _strip_soccer_token_prefix(token: str) -> str:
+    for prefix in _SOCCER_TOKEN_PREFIXES:
+        if token.startswith(prefix) and len(token) - len(prefix) >= 5:
+            return token[len(prefix):]
+    return token
+
+
+def _yes_no_prop_families(league: Any) -> dict[str, str]:
+    import os as _os
+
+    if str(_os.environ.get(YES_NO_PROP_FAMILIES_ENV) or "").strip().lower() not in {"1", "on", "true", "yes"}:
+        return {}
+    return _YES_NO_PROP_FAMILIES_BY_LEAGUE.get(str(league or "").strip().lower()) or {}
 
 
 def prop_row_line(market: Any, line: Any) -> float | None:
@@ -291,6 +357,47 @@ def _canonical_prop_key_on() -> bool:
     return str(_os.environ.get(CANONICAL_PROP_KEY_ENV) or "").strip().lower() not in {"0", "false", "no", "off"}
 
 
+# NHL PERIOD LINES, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-06). ABSENT = OFF.
+#
+# Measured 12-06 on the fleet slate: Polymarket lists NHL period spreads (`asc-nhl-...-p1-neg-1pt5`, 40) and
+# period totals (`tsc-nhl-...-p2-1pt5`, 84) for every game, and all of them refuse `segment_market_not_full_game`.
+# The board's P1-P3 rows (lane nhl-period-lines, batch item Y) are `market` spreads/totals with `segment` p1-p3,
+# the same wager on both sides. With this on, a p1-p3 spread or total is indexed under its OWN segment and pairs
+# only with a board row carrying that segment, so a full-game row can never see a period contract or the reverse.
+#
+# NOT the period results (`atc-...-p1-<club>` / `-p1-draw`): that is a 3-way where a tied period loses both club
+# legs, and the board's period h2h is a 2-way with the tie refunded. Different bets, so they stay refused.
+NHL_PERIOD_LINES_ENV = "SYNDICATE_POLYMARKET_NHL_PERIOD_LINES"
+_NHL_PERIOD_TOKENS = frozenset({"p1", "p2", "p3"})
+_NHL_PERIOD_MARKETS = frozenset({"spreads", "totals"})
+
+
+def _nhl_period_lines_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(NHL_PERIOD_LINES_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def _admitted_period(league: Any, market: Any, modifiers: Sequence[str]) -> str | None:
+    """The NHL period (`p1`..`p3`) a venue market settles on, when that period is admitted. Else None.
+
+    Exactly ONE segment token, and it must be a period: `p1` beside a team-total `tt` token, or any second
+    segment marker, is not the plain period line the board carries.
+    """
+    if not _nhl_period_lines_on() or _norm(league) != "nhl" or str(market or "") not in _NHL_PERIOD_MARKETS:
+        return None
+    tokens = [str(m).strip().lower() for m in modifiers or []]
+    segments = [t for t in tokens if _SEGMENT_TOKEN.fullmatch(t)]
+    if len(segments) != 1 or segments[0] not in _NHL_PERIOD_TOKENS:
+        return None
+    return segments[0]
+
+
+def _index_market(market: str, segment: str | None) -> str:
+    """The index bucket: the market alone for the full game, `market@segment` for an admitted period."""
+    return market if not segment else f"{market}@{segment}"
+
+
 def admitted_prop_leagues() -> frozenset[str]:
     """MLB always (today's admission); NBA / NHL only when named in `SYNDICATE_POLYMARKET_PROP_LEAGUES`."""
     import os as _os
@@ -301,9 +408,13 @@ def admitted_prop_leagues() -> frozenset[str]:
 
 
 def _prop_board_markets(league: str, leagues: frozenset[str]) -> frozenset[str]:
+    if league == "soccer" and _soccer_props_on():
+        return frozenset(_SOCCER_PROP_FAMILIES.values()) | frozenset(_SOCCER_YES_NO_FAMILIES.values())
     if league not in leagues:
         return frozenset()
-    return frozenset((_PROP_FAMILIES_BY_LEAGUE.get(league) or {}).values())
+    return frozenset((_PROP_FAMILIES_BY_LEAGUE.get(league) or {}).values()) | frozenset(
+        _yes_no_prop_families(league).values()
+    )
 
 # `gte2` -> 2.0. At-least-N. Distinct from `_GT_TOKEN` (`gt10pt5`, strictly
 # more than): both appear in venue slugs and they differ by half a rung.
@@ -1379,13 +1490,27 @@ def _parse_player_prop(parsed: Mapping[str, Any], leagues: frozenset[str] | None
     we have not seen refuses rather than rounding.
     """
     league = str(parsed.get("league") or "")
-    if league not in (admitted_prop_leagues() if leagues is None else leagues):
+    soccer = _soccer_prop_league(league)
+    if not soccer and league not in (admitted_prop_leagues() if leagues is None else leagues):
         return None
-    families = _PROP_FAMILIES_BY_LEAGUE.get(league) or {}
+    families = _SOCCER_PROP_FAMILIES if soccer else (_PROP_FAMILIES_BY_LEAGUE.get(league) or {})
     modifiers = [str(m).strip().lower() for m in (parsed.get("modifiers") or [])]
+    if len(modifiers) == 2:
+        # `<family>-<player>`: a line-less YES/NO prop (`dd`, `td`, soccer `fgs`), only while its env admits it.
+        # Yes = the board's `yes`, at the join's line-less rule of 0.5 (`prop_row_line`).
+        family, token = modifiers
+        if soccer:
+            token = _strip_soccer_token_prefix(token)
+        yes_no = _SOCCER_YES_NO_FAMILIES if soccer else _yes_no_prop_families(league)
+        board_market = yes_no.get(family)
+        if board_market is None or not _PROP_PLAYER_TOKEN.match(token) or _GTE_TOKEN.match(token):
+            return None
+        return {"market": board_market, "token": token, "line": 0.5}
     if len(modifiers) != 3:
         return None
     family, token, threshold = modifiers
+    if soccer:
+        token = _strip_soccer_token_prefix(token)
     board_market = families.get(family)
     if board_market is None:
         return None
@@ -2080,7 +2205,8 @@ def _join_polymarket_to_board_impl(
             _note_out_of_scope(venue_type, parsed, row)
             refuse("market_type_not_a_game_line")
             continue
-        if _has_segment(parsed["modifiers"]):
+        _venue_period = _admitted_period(parsed.get("league"), board_market, parsed["modifiers"])
+        if _venue_period is None and _has_segment(parsed["modifiers"]):
             _note_out_of_scope(f"{venue_type}|SEGMENT", parsed, row)
             refuse("segment_market_not_full_game")
             continue
@@ -2129,7 +2255,7 @@ def _join_polymarket_to_board_impl(
                 seen.update(
                     str(code) for code in (parsed.get("home"), parsed.get("away")) if code
                 )
-        key = (row_league, parsed["date"], board_market)
+        key = (row_league, parsed["date"], _index_market(board_market, _venue_period))
         index.setdefault(key, []).append(
             {"parsed": parsed, "row": row, "outcomes": outcomes,
              # A prop's line comes from its `gte` token and NOWHERE else --
@@ -2277,9 +2403,16 @@ def _join_polymarket_to_board_impl(
         # is indistinguishable from a venue that stopped quoting.
         from syndicate.features.shared.kalshi_catalogue import FULL_GAME_SEGMENT
 
-        if str(board_row.get("segment") or FULL_GAME_SEGMENT).strip().lower() != FULL_GAME_SEGMENT:
-            refuse("board_row_is_a_segment_bet")
-            continue
+        _row_segment = str(board_row.get("segment") or FULL_GAME_SEGMENT).strip().lower()
+        _row_period: str | None = None
+        if _row_segment != FULL_GAME_SEGMENT:
+            # An admitted NHL period row looks up its OWN segment's bucket (`_admitted_period`); every other
+            # segment row refuses exactly as before.
+            _row_period = _admitted_period(board_row.get("sport") or sport, board_market, [_row_segment])
+            if _row_period is None:
+                refuse("board_row_is_a_segment_bet")
+                continue
+        index_market = _index_market(board_market, _row_period)
         league = _norm(board_row.get("sport") or sport)
         # THE CALLER'S DATE IS THE FALLBACK, and in practice it is the value
         # that does the work. MEASURED 2026-08-25T01:23:04Z, the first build
@@ -2305,7 +2438,7 @@ def _join_polymarket_to_board_impl(
             or selected_date
             or ""
         ).strip()
-        wanted_key = (league, date, board_market)
+        wanted_key = (league, date, index_market)
         candidates = index.get(wanted_key) or []
         # ------------------------------------------------------------------
         # THE BOARD DATES BY SLATE; THE VENUE DATES BY FIXTURE.
@@ -2384,7 +2517,7 @@ def _join_polymarket_to_board_impl(
                 _horizon = ""
             if _horizon:
                 widened: list[dict[str, Any]] = []
-                for _cand_date, _entries in by_league_market.get((league, board_market)) or ():
+                for _cand_date, _entries in by_league_market.get((league, index_market)) or ():
                     if date <= _cand_date <= _horizon and (
                         not (_fixture_absent and _game_dates) or _cand_date in _game_dates
                     ):
@@ -2882,7 +3015,7 @@ def _join_polymarket_to_board_impl(
             # condemning ladders that are individually clean. The standing
             # rule (learnings 2026-08-27): a join key for a player prop that
             # omits the player is a defect that looks like a working join.
-            f"{board_market}|{prop_token}" if is_prop else board_market,
+            f"{board_market}|{prop_token}" if is_prop else index_market,
             str(side or "").strip().lower(),
         )
         if _lkey[0] and board_line is not None and _lkey[2] in {"over", "under"}:
@@ -2907,6 +3040,9 @@ def _join_polymarket_to_board_impl(
             # and `_resolver_key` canonicalises the board row the same way.
             "market": board_market,
             "board_market": str(board_row.get("market") or "").strip().lower(),
+            # The period an admitted NHL period match settles on; `_resolver_key` reads it, so the row's own
+            # `segment` finds this contract and a full-game row never does. Absent for every full-game match.
+            **({"segment": _row_period} if _row_period else {}),
             "sport": board_row.get("sport") or sport,
             "side": side,
             "line": board_line,
