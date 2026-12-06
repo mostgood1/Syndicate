@@ -131,6 +131,22 @@ _ALT_GAME_LINE_TO_BASE: dict[str, str] = {
     "totals_alt": "totals",
 }
 _ALT_GAME_LINE_LEAGUES: frozenset[str] = frozenset({"nba"})
+# MORE LEAGUES BY NAME, default none  [2026-12-06, lane portfolio-monitor]. The college and football owners
+# now emit MODEL-ONLY rung rows (`synthetic=college_rung_ladder`, football `source=model_rung`) at every half
+# point, so a venue rung finally has a board row at its exact line. `SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES`
+# (comma list from `_ALT_GAME_LINE_OPT_IN_LEAGUES`) admits a league's alt rows only after its rows were
+# replayed against that league's rungs; absent = NBA only, byte for byte. A spread rung still pairs only
+# through the signed-spread rule, so ncaab/wncaab also need `SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES`.
+ALT_LINE_LEAGUES_ENV = "SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES"
+_ALT_GAME_LINE_OPT_IN_LEAGUES: frozenset[str] = frozenset({"ncaab", "wncaab", "nfl", "ncaaf"})
+
+
+def _alt_game_line_leagues() -> frozenset[str]:
+    import os as _os
+
+    raw = str(_os.environ.get(ALT_LINE_LEAGUES_ENV) or "")
+    extra = {t.strip().lower() for t in raw.split(",") if t.strip()}
+    return _ALT_GAME_LINE_LEAGUES | (extra & _ALT_GAME_LINE_OPT_IN_LEAGUES)
 
 
 def _alt_game_line_base(market: Any, league: Any) -> str | None:
@@ -141,7 +157,7 @@ def _alt_game_line_base(market: Any, league: Any) -> str | None:
     an unadmitted league can never resolve to a main-line match at the same rung.
     """
     base = _ALT_GAME_LINE_TO_BASE.get(str(market or "").strip().lower())
-    if base is None or _norm(league) not in _ALT_GAME_LINE_LEAGUES:
+    if base is None or _norm(league) not in _alt_game_line_leagues():
         return None
     return base
 
