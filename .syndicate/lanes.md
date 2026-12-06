@@ -1352,6 +1352,7 @@ death, never life — do not invert it.
 - 2026-12-04 ~12:10 AM CST: NCAAB LIVE TOTALS GREEN CELL CERTIFIED (accuracy thread, on the SERVED number): rule = priced row (quote <= 120 s), |served model - fair| >= 10 pp, AND (first sighting of game x side OR period >= 2). 28 d Brier model-market -0.0156 [-0.0209, -0.0096], 965 g, leave-one-day-out max -0.0145, overs and unders both pass; since 11-19 -0.029 [-0.036, -0.022], 487 g; pre-#816 parity. My read (C:/tmp/cbbowner_bonus/persist_brier.py, 11-05..12-02): 10+ first sighting -0.035 [-0.044,-0.025] (qa<=30, 268 g), -0.025 (qa>30, 380 g); H2/OT repeats -0.028 [-0.037,-0.018] (546 g); H1 repeats +0.023 (excluded). Why the scorecard first read the opposite: it grades fp + me/100 on the earliest sighting only (bucket_search.py:564-566), and `mp` is null on 100% of live NCAAB totals rows in opportunity_population (me == served gap, median diff 0.00 over 1,235 rows). Rail owner ships it as SIM EDGE green tonight (display only; auto portfolio untouched). The period >= 2 clause is inside the passing union but not separately certified by them (my H2 repeats read above is the separate evidence).
 - 2026-12-04 ~12:30 PM CST (standing task "hunt the next sim edge"): (1) NCAAB live h2h: logit shrink toward the market fitted walk-forward (11-17..12-01, 385 g) reaches PARITY only (+0.0009 [-0.0012, +0.0031]; c falls to 0.05); served h2h +0.0084 [+0.0012, +0.0165]. No edge to rescue (C:/tmp/cbbowner_bonus/h2h_fit.py). (2) DEFECT FOUND in scripts/sim_accuracy/live_served_grade.py:56-58: spreads graded y = H - A + L > 0, but the join prices L in the AWAY frame (home covers when margin > L; live_gameline_join.py ~1610, prop_projections._dist_prob_over). Market Brier, NCAAB spreads, last minute of H2: 0.2286 with margin > L vs 0.2605 flipped. Correct regrade (C:/tmp/cbbowner_bonus/spreads_first.py, 11-17..12-01, 0.10<=p<=0.90): NCAAB spreads H2/OT repeats +0.0008 [-0.0051, +0.0072] (519 g) = parity; with the flip I reproduce the green (-0.049). Totals and h2h are unaffected. Flagged URGENT to the coordinator (pull the NCAAB/WNCAAB/NBA spread greens until regraded) and to the user.
 - CHILD 2026-12-05: lane college-pregame-orientation opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+- CHILD 2026-12-06: lane college-pregame-margin-width opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
@@ -1613,6 +1614,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: Offline per-cell grade 11-09..11-28 (31 games, published out-of-band ticks only): no cell beats the in-play market; spreads Q4 with model-market gap 15pp+ LOSES, totals with gap 5pp+ LOSES; spreads Q1-Q3 no signal. Forward per-cell grade decides which cells price.
 - Falsification test: A cell joins the allowlist only if its forward game-clustered Brier gap CI is wholly below 0
 - Verification: record mode: live_evidence/nfl rows carry extra.recordDistributions on in-band refusal ticks; off: snapshot byte-identical to today
+- Blocked by: none
+
+### college-pregame-margin-width — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Pregame college margin histogram is ~25-35% too wide (sim sd 14.9 vs real 12.0 around the market): compress full-game margin about the sim mean by SYNDICATE_COLLEGE_PREGAME_MARGIN_SCALE (absent = 1.0); a betting change, default-off, for a window
+- Files: syndicate/features/shared/college_game_projections.py (a margin-scale helper + its call in _project_row ONLY), tests/test_college_pregame_margin_scale.py (NEW)
+- Hypothesis: Compressing the full-game margin histogram about its mean by s~0.675 lowers Brier on Kalshi NCAAB spread rungs out of sample (fit before 11-20, test after).
+- Falsification test: Test-period Brier of s_fit minus s=1 with a 95% range that includes 0.
+- Verification: Grade C:/tmp/cbbowner_bonus/kr_grade.py ncaab 12-06: unanchored s=0.675 minus s=1 -0.0081 [-0.0096, -0.0066], 740 test games; still +0.0038 behind Kalshi mid.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)

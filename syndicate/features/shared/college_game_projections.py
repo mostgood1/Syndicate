@@ -81,6 +81,48 @@ def pregame_orientation_enabled() -> bool:
     return str(os.environ.get(PREGAME_ORIENTATION_ENV) or "").strip().lower() in {"on", "1", "true", "yes"}
 
 
+MARGIN_SCALE_ENV = "SYNDICATE_COLLEGE_PREGAME_MARGIN_SCALE"
+
+
+def pregame_margin_scale() -> float:
+    """THE PREGAME MARGIN IS TOO WIDE (lane college-pregame-margin-width, 2026-12-06). On 1,284 NCAAB games with Kalshi
+    spread rungs (11-03..12-05) the sim's full-game margin had a mean standard deviation of 14.9 points while real margins
+    scattered 12.0 around the market line, so every long-shot rung was overpriced. Compressing the histogram about its
+    own mean by s, fitted on games before 11-20 (s = 0.675), lowered Brier on the 740 later games by -0.0081 [-0.0096,
+    -0.0066] against s = 1 (`C:/tmp/cbbowner_bonus/kr_grade.py`); it still trails the Kalshi mid by +0.0038, so this is
+    honesty in the sim's own number, not an edge. ABSENT = 1.0 = today; a value outside (0.3, 1.5] or unreadable is 1.0.
+    Full-game spreads and moneylines only (the fit's population); halves and totals are untouched."""
+    import os
+
+    raw = str(os.environ.get(MARGIN_SCALE_ENV) or "").strip()
+    try:
+        value = float(raw) if raw else 1.0
+    except ValueError:
+        return 1.0
+    return value if 0.3 < value <= 1.5 else 1.0
+
+
+def _scaled_margin(dist: Mapping[str, Any], scale: float) -> dict[str, Any] | None:
+    """The margin histogram compressed about its mean: each value v -> mean + scale * (v - mean). None if unreadable."""
+    items: list[tuple[float, float]] = []
+    for raw_value, raw_count in dist.items():
+        try:
+            value, count = float(raw_value), float(raw_count)
+        except (TypeError, ValueError):
+            return None
+        if count > 0:
+            items.append((value, count))
+    total = sum(c for _, c in items)
+    if total <= 0:
+        return None
+    mean = sum(v * c for v, c in items) / total
+    out: dict[str, float] = {}
+    for value, count in items:
+        key = f"{mean + scale * (value - mean):.4f}"
+        out[key] = out.get(key, 0.0) + count
+    return out
+
+
 def margin_model_weight() -> float:
     import os
 
@@ -278,12 +320,19 @@ def _project_row(row: Mapping[str, Any], market: str, segment: str, entry: Colle
     block = _dist_segment({"dist": entry.dist}, segment)
     if block is None:
         return None, f"no sim histogram for segment {segment}"
+    scale, scaled_applied = pregame_margin_scale(), False
+    if scale != 1.0 and segment == "full" and market in {"spreads", "h2h"} and isinstance(block.get("margin"), Mapping):
+        scaled = _scaled_margin(block["margin"], scale)
+        if scaled is not None:
+            block, scaled_applied = {**block, "margin": scaled}, True
     if market in {"spreads", "totals"} and _as_float(row.get("line")) is None:
         return None, "row has no line to price"
     projection = _projection_from_dist(row, market, block, segment=segment, sims=entry.sims)
     if projection is None:
         return None, f"sim histogram for segment {segment} has no {market} distribution"
     projection["source"] = SOURCE
+    if scaled_applied:
+        projection["margin_scale"] = scale
     prob = projection.get("model_prob_over")
     if market == "h2h":
         # PRICED, like NBA's moneyline (every line is its own decision).

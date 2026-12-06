@@ -729,6 +729,7 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - #842, #844, #834, the Central soccer shard, #861 step 1c: already loaded (11-24 / 11-25).
 - The NCAAB Central-day quote shard (rail monitor 11-26): a candidate, with no lane and no decision.
 - `SYNDICATE_COLLEGE_PREGAME_JOIN_ORIENTATION=on` (lane `college-pregame-orientation`, added 2026-12-05): the pregame college model attaches to a NON-neutral game the odds feed and ESPN orient differently (Villanova / Saint Joseph's, 1 of 51 games on 12-05). Built default-off; QUEUED FOR THE 12-22 WINDOW, not this batch (the batch's prompts and recorder are pinned at A..AA). Replay on the fleet's 12-05 rows: off 0/9 rows projected, on 9/9, every served number equal to the market (margin weight 0, #816 totals calibration), so its edge effect today is nil. Needs its own LOAD YES.
+- `SYNDICATE_COLLEGE_PREGAME_MARGIN_SCALE=0.675` (lane `college-pregame-margin-width`, added 2026-12-06): compresses the pregame NCAAB full-game margin histogram (sim sd 14.9 vs real 12.0). Out of sample on Kalshi rungs: -0.0081 [-0.0096, -0.0066] Brier vs today, 740 games; still +0.0038 behind the Kalshi mid, and served spreads/moneylines are the market fair at margin weight 0, so no edge today. QUEUED FOR THE 12-22 WINDOW; needs its own LOAD YES.
 
 ## LOAD yes lines
 
