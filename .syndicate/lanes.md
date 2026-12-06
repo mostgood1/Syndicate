@@ -1,7 +1,7 @@
 # Syndicate — Work Lanes
 
 > Lanes are exclusive by file path. Two lanes may not claim the same file.
-> One OWNER lane per area of `owners.md`, at most 4 open child lanes per area
+> One OWNER lane per area of `owners.md`, at most 4 open child lanes per area, syndicate/features/nfl/live_key_exit.py (NEW), scripts/build_nfl_key_exit_table.py (NEW), tests/test_nfl_live_key_exit.py (NEW), syndicate/features/shared/live_player_exit_hold.py (the gamelineModelled skip in check only) [LOAN noted in live-player-exit-gate]
 > (user decision 2026-11-29; `scripts/check_area_owners.py`). Every OPEN lane carries `- Area:`.
 > Managed by `/lane`. Do not hand-edit while a session is running.
 
@@ -215,6 +215,8 @@ death, never life — do not invert it.
 - Blocked by: none
 
 ### live-player-exit-gate — OPEN — opened 2026-11-15 — session 86352bc9-921d-487c-bd24-c943dc6b8b98
+- **LOAN NOTE 2026-12-06 4:10 PM CST -- LOAN OUT to lane `nfl-live-cells` (session 3f2eb516; coordinator 21:43Z relaying the user's per-line rule, "do the display fix ... coordinate with live-player-exit-gate and nfl-closegame-study"; written here by the borrower): `syndicate/features/nfl/live_resim.py` -- `build_game_lens`' refusal branch gains `live_state` (period, clock, score; display only, the lane stays `pregame`), and the `_cells.guarded` call passes state/env so an allowlisted `h2h:<quarter>:<gap>` cell admits its in-band tick (SYNDICATE_NFL_LIVE_DISTRIBUTIONS=cells + SYNDICATE_NFL_LIVE_PRICED_CELLS; empty list = today's band). Nothing of the exit refusal, the band guard itself or the close anchor is touched. Returned when nfl-live-cells lands the branch.
+- **LOAN NOTE 2026-12-06 3:40 PM CST -- LOAN OUT to lane `nfl-live-cells` (key-exit re-sim, folded in from the never-landed lane block nfl-key-exit-resim at its 12-08 landing) (session 3f2eb516; Amyn "go" in the football thread 21:16Z, answering the coordinator's relay of the user's per-line rule "replace the global refusal with an injury-adjusted re-sim, default-off"; written here by the borrower): `syndicate/features/nfl/live_resim.py` -- in `build_live_lens_snapshot` only: the key-exit switch read, an `adjust` call before the exit_refusal branch, the adjusted ratings in the re-sim branch, a `gamelineModelled` flag on the adjusted starter's playersOut entry, `keyExitResim` and `coverage.key_exit_resim`; `syndicate/features/shared/live_player_exit_hold.py` -- `check` skips a key exit carrying `gamelineModelled` (only ever set while SYNDICATE_NFL_KEY_EXIT_RESIM is on). Off is today's refusal byte for byte. The detector, the refusal and the props refusal are untouched; `modelled` stays False, so the starter's own props stay refused. Returned when that lane closes or lands.
 - Area: live-rail (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
 - Cross-area: basketball college-basketball execution football nhl soccer (claims paths in those areas' scope; recorded 2026-11-29 from check_area_owners.py)
 - **LOAN 2026-12-07 ~10:30 PM CST to `nba-live-projection`:** `syndicate/features/nba/live_resim.py`, the key-exit gate in build_live_lens_snapshot + the MODEL_KEY_EXITS switch ONLY (NBA port of ncaab-model-key-exits, default-off SYNDICATE_NBA_LIVE_MODEL_KEY_EXITS). Returned when that lane closes.
@@ -897,6 +899,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); S (2x: multiplier 2 on refresh-worker, in-play $3 -> $5): S_LOADED_MET (Kalshi live plan 08:55:15Z multiplier 2.0, $0.80 -> $1.60). owed: the first live Kalshi order stake about twice its compounded figure; betting change: see the entry
 
 ### nfl-closegame-study — OPEN — opened 2026-11-29 — session 3ab42fd6-9c8f-47e3-9fe0-17a3552358b5
+- **LOAN NOTE 2026-12-06 4:10 PM CST -- LOAN OUT to lane `nfl-live-cells` (session 3f2eb516; coordinator 21:43Z relaying the user's per-line rule, "do the display fix ... coordinate with live-player-exit-gate and nfl-closegame-study"; written here by the borrower): `syndicate/features/nfl/live_resim.py` -- `build_game_lens`' refusal branch gains `live_state` (period, clock, score; display only, the lane stays `pregame`), and the `_cells.guarded` call passes state/env so an allowlisted `h2h:<quarter>:<gap>` cell admits its in-band tick (SYNDICATE_NFL_LIVE_DISTRIBUTIONS=cells + SYNDICATE_NFL_LIVE_PRICED_CELLS; empty list = today's band). Nothing of the exit refusal, the band guard itself or the close anchor is touched. Returned when nfl-live-cells lands the branch.
 - Area: football
 - Goal: A pre-registered, read-only study of the NFL live re-sim inside 0.35-0.65: develop candidates on weeks 5-12, freeze one, and grade it blind on weeks 13+ against the in-play market (todo #879); no code or fleet change without the user's LOAD YES in a betting-change window
 - Files: .syndicate/findings_2026-11-30_nfl_closegame_study.md (NEW), docs/ai_context/todo.md (#879 entry only), syndicate/features/nfl/live_close_anchor.py (NEW), tests/test_nfl_live_close_anchor.py (NEW), syndicate/features/nfl/live_resim.py (LOAN from live-player-exit-gate, user "Proceed with the option" 11-30 04:49Z: resim_live_game band guard + build_live_lens_snapshot post-pass + _player_exit_statuses summaries_out ONLY)
@@ -1101,6 +1104,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: record mode: live_evidence/nfl rows carry extra.recordDistributions on in-band refusal ticks; off: snapshot byte-identical to today
 - Blocked by: none
 - STATUS 2026-12-06 12:20 PM CST: per-cell grade done (findings_2026-12-06_nfl_live_cells.md, no cell beats; Q4 15pp+ spreads and 5pp+ totals LOSE); switch built default-off on PR #176 (3c2c868a1), 30 new tests + 270 NFL live tests pass. Load plan: record mode after MNF (betting change no, refresh-worker restart + env key, claims + preflight); any priced cell waits for a window + LOAD YES. Nothing loaded.
+- STATUS 2026-12-08 ~7:45 AM CST: LANDED on main default-off (PRs 179 key-exit re-sim SYNDICATE_NFL_KEY_EXIT_RESIM, 180 refused-lane live_state + h2h cells). The key-exit work's own lane block (nfl-key-exit-resim) never reached main; its files and loan are folded into this lane. Next: load SYNDICATE_NFL_LIVE_DISTRIBUTIONS=record (betting change no) behind claims + preflight.
 
 ### college-pregame-margin-width — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
