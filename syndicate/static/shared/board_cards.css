@@ -2637,6 +2637,15 @@ table.board-blotter tbody tr:last-child td {
 .game-rail-color--yellow.is-active { border-color: #f5c84c; color: #f5c84c; background: rgba(245, 200, 76, 0.12); }
 .game-rail-color--red.is-active { border-color: #e5484d; color: #e5484d; background: rgba(229, 72, 77, 0.12); }
 .game-rail-color--none.is-active { border-color: var(--cards-text-dim); color: var(--cards-text); }
+/* Pregame grades (opt-in in the colour key): one line per market on a pregame card, coloured by the market's grade. */
+.game-rail-key__toggle { cursor: pointer; }
+.game-rail-key__toggle input { margin: 0; transform: translateY(1px); }
+.game-rail-pregame { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: 10.5px; color: var(--cards-text-dim); }
+.game-rail-pregame__cell { padding-left: 6px; border-left: 3px solid var(--cards-line); line-height: 1.3; }
+.game-rail-pregame__cell b { color: var(--cards-text); margin-right: 3px; }
+.game-rail-pregame__cell--green { border-left-color: #6bd88f; }
+.game-rail-pregame__cell--yellow { border-left-color: #f5c84c; }
+.game-rail-pregame__cell--red { border-left-color: #e5484d; color: #e5484d; }
 /* The rail's live-edge filter: a view over the rail, not a board filter. */
 .game-rail-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .game-rail-filter__tab { appearance: none; font: inherit; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--cards-line); background: transparent; color: var(--cards-text-soft, #9fb0c4); cursor: pointer; }
