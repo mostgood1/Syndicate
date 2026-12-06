@@ -1,0 +1,58 @@
+# NHL venue coverage: Polymarket and Kalshi NHL lines vs what the board matches (2026-12-06)
+
+Lane `nhl-period-lines` (NHL owner). Coordinator relay 12-06 21:04Z: "Amyn wants every Polymarket and Kalshi NHL
+line covered (game, period and props)". Read-only replays on the fleet at nice 19, code at origin/main plus this
+branch. Scripts: `C:\tmp\nhl_venue\cov.py <date>` (listed vs matched, both venues, against the layer-2 shortlist the
+commit prices) and `C:\tmp\nhl_venue\rungs.py <date>` (the new rung rows against both venues).
+
+## What the venues list vs what we match, 12-06 (6 NHL games tonight)
+
+Board side: the shortlist held 505 NHL rows (488 props, 5 totals, 5 spreads, 2 h2h); the full book grid held 6 games
+with 12 spreads, 12 totals and 6 h2h rows, main lines only.
+
+| venue | family | listed | matched | why not |
+|---|---|---|---|---|
+| Polymarket | full-game puck lines `asc-...-pos/neg-Npt5` | 36 | 5 | board has only +/-1.5 |
+| Polymarket | full-game totals `tsc-...-Npt5` | 48 | 3 | board has only the main total |
+| Polymarket | team totals `tsc-...-tt-<club>-Npt5` | 72 | 0 | no team-total rows (hockeysim writes no per-club PMF) |
+| Polymarket | regulation 3-way `atc-...-reg-*` | 18 | 0 | no regulation-result row |
+| Polymarket | period result / spread / total `atc/asc/tsc-...-p1..p3` | 51 + 36 + 72 | 0 | no period rows (batch item Y), and the join refuses `segment_market_not_full_game` |
+| Polymarket | props: goals / points / assists | 80 / 83 / 62 | 28 / 14 / 24 | shortlist carries few players; `fixture_miss` 270 |
+| Polymarket | saves | 15 | 0 | no saves row on the shortlist |
+| Kalshi | KXNHLSPREAD | 82 (all dates) | 5 | board has only +/-1.5 |
+| Kalshi | KXNHLTEAMTOTAL | 100 | 0 | `recognised_but_no_board_market` |
+| Kalshi | KXNHL1P/2P/3P, ..TOTAL, ..SPREAD | 236 | 0 | no period rows; series not in the join's segment table |
+| Kalshi | KXNHLGOAL / PTS / AST | 368 / 285 / 209 | 113 / 77 / 70 | rungs (2+, 3+) and players off the shortlist |
+| Kalshi | KXNHLGAME | 104 (all dates) | 2 | shortlist carries 2 h2h rows; the grid has all 6 |
+
+## Built (default off): full-game alt puck lines and alt totals
+
+`syndicate/features/nhl/model_rungs.py`, switch `SYNDICATE_NHL_RUNG_ROWS` (absent = off), hooked after both NHL joins in
+`board_enrichment`. For each pregame game with a main line it adds `spreads_alt` / `totals_alt` rows at every
+half point within 6 goals, inside a 2-98% band, priced from hockeysim's settled margin / total PMF ANCHORED to the main
+line (football's `anchored_game_ladder` solve: the market's no-vig fair at the main line sets the level, the sim the
+shape). Edge withheld by name: these rows are for matching, display and price shopping. Polymarket admits `nhl` alt rows
+only when `SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES` names it (added to the opt-in set; absent = NBA only, as before).
+
+Replay on the 12-06 fleet grid (built 21:09Z; 4 games pregame, 2 started and refused):
+- Rows: 40 spreads_alt, 44 totals_alt (168 side rows).
+- Polymarket, `SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES` absent: 0 matched (168 `alt_line_league_not_measured`).
+  With `nhl`: **106 matched** (66 totals, 40 puck lines). Signed-spread env changes nothing (106 both ways).
+- Agreement |row - Polymarket prob|: spreads n 40 median 0.027, p90 0.059; totals n 66 median 0.020, p90 0.056;
+  0% over 15 pp; mean signed -0.005. Worst 0.095 (one game's 5.5/7.5 totals).
+- Kalshi, no change to its join: 20 matches (every 2.5 rung of the 4 pregame games, both sides), |row - Kalshi side
+  prob| median 0.050, p90 0.064, the row below Kalshi's ask-side price each time (that is spread plus fee). The 1.5
+  rungs pair with the book's main rows, which already exist.
+- **2026-12-06 PASS (NHL alt rung rows: join orientation and agreement, Polymarket and Kalshi).**
+
+Turning either switch on is a betting change (new rows can be priced and ordered), so it waits for a window and LOAD YES.
+
+## Not built yet, in order
+
+1. Period lines: rows arrive with batch item Y (12-08). The joins then need NHL period admission: Kalshi
+   KXNHL1P/2P/3P (+TOTAL, +SPREAD) in a segment table under an env, and Polymarket p1..p3 segment slugs. That is
+   execution's code (lead filed). Note Kalshi's "wins the 1st period" is a two-way contract where a tied period is NO
+   for both clubs, not a three-way.
+2. Team totals (172 markets) and regulation 3-way (18): hockeysim must write a per-club goals PMF and a regulation
+   result split first; then rows like NBA's `team_totals` shape.
+3. Props: rung rows (2+ goals, 3+ points) and players the shortlist drops.
