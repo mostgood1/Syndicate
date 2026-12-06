@@ -1562,6 +1562,12 @@ def _h2h_alias_keys_shaped(
     return out
 
 
+def _team_totals_keyed() -> bool:
+    from syndicate.features.shared.venue_quote_adapters import _kalshi_team_totals_on
+
+    return _kalshi_team_totals_on()
+
+
 def _candidate_keys(row: Mapping[str, Any], sport: str) -> list[str]:
     """Every key shape this row could legitimately be quoted under, in order.
 
@@ -1609,6 +1615,17 @@ def _candidate_keys(row: Mapping[str, Any], sport: str) -> list[str]:
     # RETURNED ALONE, with no player-blind fallback. Falling back would keep
     # exactly the wrong match this exists to remove -- the blind key would still
     # be tried and would still hit someone else's quote.
+    if market == "team_totals":
+        # ONE CLUB'S POINTS: keyed on game + club role, never a role-blind key (lane portfolio-monitor 2026-12-06).
+        from syndicate.features.shared.venue_quote_adapters import _kalshi_team_totals_on, team_total_quote_key
+
+        if _kalshi_team_totals_on():
+            team = str(row.get("team") or "").strip().lower()
+            role = ("home" if team and team == str(row.get("home_team") or "").strip().lower()
+                    else "away" if team and team == str(row.get("away_team") or "").strip().lower() else None)
+            game = game_token(sport, row.get("home_team"), row.get("away_team"))
+            keyed = team_total_quote_key(sport, side, role, line, game)
+            return [keyed] if keyed else []
     entity = row.get("entity") or row.get("player") or row.get("player_name")
     if entity:
         keyed = prop_quote_key(sport, market, entity, side, line)
@@ -2012,6 +2029,10 @@ def apply_venue_quotes_to_grid(
                     row, sport_slug, market, side_key, [k for _s, k in shaped]
                 )
             )
+            if str(market or "").strip().lower() == "team_totals":
+                # ONLY the game + club-role key (see `_candidate_keys`): the role key above names no club.
+                _tt_keys = _candidate_keys({**row, "side": side_key}, sport_slug)
+                shaped = [(SHAPE_ROLE_GAME, k) for k in _tt_keys] if _team_totals_keyed() else []
             candidates, _dh_outcome = _keys_for_half(
                 [k for _s, k in shaped], row, grid_dh_ranks, grid_dh_unrankable
             )

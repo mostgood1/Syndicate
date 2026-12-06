@@ -1060,6 +1060,19 @@ def _side_for_team(
         for side, full in (("away", away), ("home", home))
         if wanted and wanted.issubset(set(str(full).split()))
     ]
+    if not hits:
+        from syndicate.features.shared.kalshi_catalogue import city_initial_names_on
+
+        words = str(team or "").strip().lower().split()
+        if city_initial_names_on() and len(words) >= 2 and len(words[-1]) == 1:
+            # 'Los Angeles L': the city as a token subset, plus one more name token starting with the initial.
+            city, initial = set(words[:-1]), words[-1]
+            hits = [
+                side
+                for side, full in (("away", away), ("home", home))
+                if city.issubset(set(str(full).split()))
+                and any(tok.startswith(initial) for tok in set(str(full).split()) - city)
+            ]
     return hits[0] if len(hits) == 1 else None
 
 
@@ -1150,6 +1163,24 @@ def _key_line(value: Any) -> tuple[bool, float | None]:
     return (True, None) if parsed != parsed else (True, parsed)
 
 
+def _team_totals_on() -> bool:
+    from syndicate.features.shared.kalshi_catalogue import team_totals_on
+
+    return team_totals_on()
+
+
+def _subject_slot(market: Any, player_name: Any, team: Any) -> str:
+    """The key's subject: the player, or -- for a TEAM TOTAL while `SYNDICATE_KALSHI_TEAM_TOTALS` is on -- the club.
+
+    Without the club, both clubs' team totals at one line share a key and the resolver keeps whichever was written
+    last: a Phoenix row priced with Houston's contract. Off, the slot is exactly what it always was.
+    """
+    if (not str(player_name or "").strip() and str(market or "").strip().lower() in _LADDER_AMBIGUOUS_MARKETS
+            and _team_totals_on()):
+        return normalize_person(team)
+    return normalize_person(player_name)
+
+
 def _match_key(match: Mapping[str, Any]) -> tuple[str, str, str, float, str, str] | None:
     """The identity the join matched on. Shared by both resolvers ON PURPOSE.
 
@@ -1210,7 +1241,7 @@ def _match_key(match: Mapping[str, Any]) -> tuple[str, str, str, float, str, str
     return (
         event_id,
         str(match.get("market") or "").strip().lower(),
-        normalize_person(match.get("player_name")),
+        _subject_slot(match.get("market"), match.get("player_name"), match.get("board_team")),
         line,
         str(match.get("board_side") or "").strip().lower(),
         segment,
@@ -1238,7 +1269,7 @@ def _row_key(row: Mapping[str, Any]) -> tuple[str, str, str, float, str, str] | 
     return (
         event_id,
         _row_market(row),
-        normalize_person(row.get("player_name")),
+        _subject_slot(_row_market(row), row.get("player_name"), row.get("team")),
         line,
         str(row.get("side") or "").strip().lower(),
         segment,
@@ -2054,6 +2085,8 @@ def join_kalshi_to_board(
             is_team_spread = (
                 verdict.get("grammar") == GRAMMAR_TEAM_SPREAD
                 and verdict.get("line") is not None
+                # A team TOTAL is club-named too, but its line is points, not a margin: no sign flip.
+                and not (market_key in _LADDER_AMBIGUOUS_MARKETS and _team_totals_on())
             )
             if is_team_spread:
                 strike = float(verdict["line"])
@@ -2108,6 +2141,25 @@ def join_kalshi_to_board(
                     # "<Club> wins" never prices the draw row, YES or NO.
                     _refuse(REASON_THREE_WAY_NO_LEG)
                     continue
+                elif subject and market_key in _LADDER_AMBIGUOUS_MARKETS and _team_totals_on():
+                    # ONE CLUB'S POINTS (`SYNDICATE_KALSHI_TEAM_TOTALS`, absent = off). Both clubs' rows share
+                    # (event, team_totals, line), so the row's own `team` must name the SAME club as the title,
+                    # resolved against this game's two clubs; the other club's row is skipped, never priced.
+                    _tt_sport = verdict.get("sport") or resolution.get("sport")
+                    named = _side_for_team(subject, resolution, sport=_tt_sport)
+                    row_club = _side_for_team(row.get("team"), resolution, sport=_tt_sport)
+                    if named is None or row_club is None:
+                        _refuse(REASON_TEAM_SIDE_UNRESOLVED)
+                        continue
+                    if row_club != named:
+                        continue
+                    if board_side in {"over", "o"}:
+                        kalshi_side = "yes" if verdict.get("side") == "over" else "no"
+                    elif board_side in {"under", "u"}:
+                        kalshi_side = "no" if verdict.get("side") == "over" else "yes"
+                    else:
+                        _refuse("unmapped_board_side")
+                        continue
                 elif subject:
                     # A TEAM-NAMED market: "Texas wins by over 3.5 runs" is YES
                     # on Texas. The board row's side is `away`/`home`, so the
@@ -2197,6 +2249,7 @@ def join_kalshi_to_board(
                         "market": verdict["market"],
                         "player_name": None,
                         "team": subject,
+                        "board_team": row.get("team"),
                         # THE BOARD'S SIGNED LINE, not Kalshi's magnitude.
                         # `_match_key` and `_row_key` must name the same bet;
                         # storing the strike here would rebuild the +X/-X

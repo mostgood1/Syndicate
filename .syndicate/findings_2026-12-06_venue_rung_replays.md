@@ -66,3 +66,50 @@ Script: `C:\tmp\pm_deposit\fbanch.py <date> <sport>` (fleet venv, nice 19).
 - **2026-12-06 18:25Z AE REPLAY PASS (anchored football rungs, nfl: SYNDICATE_FOOTBALL_RUNG_ROWS=on plus
   SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES adding nfl).** Football's relay called this item AD. NCAAF was not replayed:
   there is no anchored NCAAF file for today. Add ncaaf only after its own replay.
+
+## 2026-12-06 ~19:45Z: Kalshi NBA half/quarter lines, team totals, LA city initials (branch portfolio-monitor/kalshi-nba-segments)
+
+Fleet Kalshi state at the replay: 4,124 NBA markets. Board: the 12-06 layer2 shortlist, 1,186 NBA rows. Script:
+`C:\tmp\pm_deposit\knba2.py <date>`. The Polymarket join was not touched.
+
+- **OFF** (all three envs absent): 246 matches, all full-game. 1,148 half and quarter totals and spreads refused
+  `segment_has_no_matching_series`, because those series were never listed in `_SERIES_SEGMENT`. 137 refused
+  `team_side_unresolved` ("Los Angeles L/C"). 420 team totals refused `recognised_but_no_board_market`.
+  With the synthetic team rows added and the envs off, the result is identical (246), so off changes nothing.
+- `SYNDICATE_KALSHI_NBA_SEGMENT_LINES=on`: 246 -> 389. These are 1H, 2H and quarter totals and spreads paired with
+  the board's h1/h2/q* rows. The rest refuse `no_matching_board_row`: the board carries few segment lines.
+  Ladders checked: 65, violating 0.
+- `SYNDICATE_KALSHI_CITY_INITIAL_NAMES=on`: `team_side_unresolved` 137 -> 0 and KXNBASPREAD 83 -> 93.
+- `SYNDICATE_KALSHI_TEAM_TOTALS=on`: matched against synthetic `team_totals` rows in basketball's shape, both
+  clubs at every half point. That gave 838 matches (KXNBATEAMTOTAL 530, KXNBA1HTEAMTOTAL 308) and 0 matches
+  priced on the other club's row. The first run read "1st Half: Over ..." as a team, which caused 617 refusals;
+  that is fixed and pinned by a test. Real matches need basketball's board rows, so re-replay once they exist.
+- Every one of these is a betting change (new Kalshi rows can be priced and ordered), so they need a window and
+  LOAD YES. They are refresh-worker env only.
+
+## 2026-12-06 ~20:15Z: NBA team-total rows priced by basketball's f639a2a84, against Kalshi
+
+Script: `C:\tmp\pm_deposit\ttreplay.py <date>`. Inputs: the fleet NBA book grid (6,000 rows, 7 pregame games with
+main lines) and `nba_team_total_rows.add_team_total_rows` with `SYNDICATE_NBA_TEAM_TOTAL_PRICE=on`.
+
+- 658 rows were added, all priced, 0 unpriced. That is both clubs, every half point within ±2.5 sd, inside a 2-98%
+  band.
+- With `SYNDICATE_KALSHI_TEAM_TOTALS=on`, 420 Kalshi team-total markets gave 532 matches. That is all 266
+  full-game markets, both sides. The 154 refusals are all KXNBA1HTEAMTOTAL: no h1 rows are built.
+- Model against Kalshi's no-vig mid, over legs, n 266: median |gap| 0.009, p90 0.023, 0% over 15 pp. Inside the
+  venue's 20-80% band (n 140): median 0.009, mean signed +0.002, and the worst club averages +0.022 (OKC).
+  Kalshi's median overround is 0.02.
+- So Kalshi prices team totals the way the books' total and spread imply. This is an agreement result, not an
+  edge, and the rows publish no edge.
+- **Not yet wired:** the display fan-in (`venue_quote_adapters` / `venue_quote_fanin`). That path keys Kalshi
+  team totals as a player-shaped key on the city ("phoenix"), which no board row offers, so no Kalshi price is
+  painted on these rows yet. It fails safe: no row gets the wrong club's price. That is the next step.
+- **~20:40Z: display fan-in wired** (`venue_quote_adapters` + `venue_quote_fanin`, under `SYNDICATE_KALSHI_TEAM_TOTALS`).
+  A Kalshi team total is keyed `team_totals|<over|under>@<home|away>|<line>|<game>`, with the club placed against
+  the ticker's game. There is no club-blind key on either half.
+  Fleet replay (`C:\tmp\pm_deposit\ttdisplay.py`):
+  - Off: 0 quotes, 0 painted.
+  - On: 840 quotes, 532 of 1,316 row sides painted with Kalshi's price. Painted contract's club vs row's club:
+    0 mismatches.
+  - Kalshi ask minus model: median +1.4 pp, p10 -0.4, p90 +3.0. That is the spread plus the fee, not an edge.
+  - Venue-quote suites: 98 passed, and the same 3 NCAAF registry-data failures appear on clean main.

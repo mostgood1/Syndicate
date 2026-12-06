@@ -120,6 +120,41 @@ def event_game_token(event_id: Any) -> str | None:
     return f"evt:{text}" if text else None
 
 
+def _kalshi_team_totals_on() -> bool:
+    try:
+        from syndicate.features.shared.kalshi_catalogue import team_totals_on
+    except Exception:  # noqa: BLE001
+        return False
+    return team_totals_on()
+
+
+def team_total_quote_key(sport: Any, side: Any, role: Any, line: Any, game: Any) -> str | None:
+    """`<sport>|team_totals|<over|under>@<home|away>|<line>|<game>`, or None without a game or role.
+
+    Shared by the Kalshi adapter and `venue_quote_fanin._candidate_keys`, so both halves build one string."""
+    side_s, role_s = str(side or "").strip().lower(), str(role or "").strip().lower()
+    if not game or role_s not in {"home", "away"} or side_s not in {"over", "under"} or line is None:
+        return None
+    return quote_key(sport, "team_totals", f"{side_s}@{role_s}", float(line), str(game))
+
+
+def _team_total_role(sport: Any, subject: Any, game: Any, games: Any) -> str | None:
+    """Is a Kalshi team total's city the home or the away club of the game its ticker resolved to? None if unsure."""
+    if not game or not subject:
+        return None
+    try:
+        from syndicate.features.shared.kalshi_board_join import _side_for_team
+    except Exception:  # noqa: BLE001
+        return None
+    for g in games or ():
+        if not isinstance(g, Mapping):
+            continue
+        if game_token(sport, g.get("home_team"), g.get("away_team")) == game:
+            return _side_for_team(subject, {"home_team": g.get("home_team"), "away_team": g.get("away_team")},
+                                  sport=sport)
+    return None
+
+
 def game_token(sport: Any, home: Any, away: Any) -> str | None:
     """A game's identity as BOTH clubs, order-independent, or None.
 
@@ -818,6 +853,8 @@ def kalshi_outcome(
     # Game-line quotes (h2h / totals) whose ticker named no game we hold: the
     # number `#764` turns into refusals on a totals key. Reported in `reason`.
     game_unnamed = 0
+    team_total_keyed = 0
+    team_total_unplaced = 0
     for row in rows:
         if not isinstance(row, Mapping):
             continue
@@ -889,6 +926,45 @@ def kalshi_outcome(
             # non-match into a counted one, which is the difference between
             # "Kalshi lists no spreads" and "we cannot key them yet".
             spread_rows += 1
+            continue
+
+        # A TEAM TOTAL KEYS ON ITS GAME AND ITS CLUB'S ROLE (`SYNDICATE_KALSHI_TEAM_TOTALS`, lane portfolio-monitor
+        # 2026-12-06). Its `subject` is a CITY ("Phoenix", "Los Angeles L"), so the prop path below would key it
+        # `team_totals|phoenix`, which no board row offers. Here the city is placed against THIS game's two clubs
+        # (`kalshi_board_join._side_for_team`, the order path's resolver) and the quote is keyed
+        # `team_totals|<over|under>@<home|away>|<line>|<game>` -- the same key `_candidate_keys` builds from a board
+        # row's own `team`. No bare key: a club-blind fallback would paint one club's price on the other's row.
+        if market == "team_totals" and _kalshi_team_totals_on():
+            tt_game = _kalshi_game_token(
+                row.get("ticker"), sport, games, memo=game_token_memo, market=row, naming=naming
+            )
+            tt_role = _team_total_role(sport, classified.get("subject"), tt_game, games)
+            tt_line = _as_float(classified.get("line"))
+            if not tt_game or not tt_role or tt_line is None:
+                team_total_unplaced += 1
+                continue
+            for leg, tt_side in (("yes", side), ("no", _MIRROR_SIDE.get(side))):
+                tt_probability = _kalshi_leg_probability(row, leg)
+                if not tt_side or tt_probability is None:
+                    no_price += 1
+                    continue
+                quotes.append(
+                    Quote(
+                        key=team_total_quote_key(sport, tt_side, tt_role, tt_line, tt_game),
+                        source="kalshi",
+                        game=tt_game,
+                        sport=str(sport or ""),
+                        market=market,
+                        side=tt_side,
+                        probability=tt_probability,
+                        american=probability_to_american(tt_probability),
+                        line=tt_line,
+                        fetched_at=fetched_at,
+                        venue_ref=str(row.get("ticker") or "") or None,
+                        venue_close_time=str(row.get("close_time") or "") or None,
+                    )
+                )
+            team_total_keyed += 1
             continue
 
         # A PLAYER MARKET KEYS ON ITS PLAYER, the same shape the board now
