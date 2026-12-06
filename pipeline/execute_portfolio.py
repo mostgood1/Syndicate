@@ -1942,18 +1942,25 @@ def _gte_prop_disagreement(prop: Mapping[str, Any], request: Any, market: str) -
     the board join's own name encoders (3+3, and the 4+3 collision form), so a
     slug the join matched passes and a different player's never does.
     """
-    if prop.get("market") != market:
-        return "prop_slug_market_disagrees"
-    try:
-        line = float(getattr(request, "line", None))
-    except (TypeError, ValueError):
-        return "prop_line_unreadable"
-    if abs(line - float(prop.get("line"))) > 1e-9:
-        return "prop_slug_line_disagrees"
+    from syndicate.features.shared.market_keys import canonical_market_key
     from syndicate.features.shared.polymarket_board_join import (
         _polymarket_player_token,
         _polymarket_token_alt43,
+        prop_row_line,
     )
+
+    # CANONICAL, like the join: the slug decodes to `player_assists` while a board LABEL row asks for
+    # `assists` (NHL) or `receiving yards` (NFL). The join already matched them as one market.
+    market = canonical_market_key(getattr(request, "sport", None), market) or market
+    if prop.get("market") != market:
+        return "prop_slug_market_disagrees"
+
+    # A line-less YES/NO prop row (NFL anytime TD) reads as over 0.5 -- the join's own rule.
+    line = prop_row_line(market, getattr(request, "line", None))
+    if line is None:
+        return "prop_line_unreadable"
+    if abs(line - float(prop.get("line"))) > 1e-9:
+        return "prop_slug_line_disagrees"
 
     player = getattr(request, "player_name", None)
     tokens = {_polymarket_player_token(player), _polymarket_token_alt43(player)} - {None}
@@ -2355,7 +2362,10 @@ def _polymarket_resolve_market(request) -> tuple | None:
         # row, so a disagreement is a join defect, and it refuses by name.
         refusal = _gte_prop_disagreement(prop, request, market)
         if refusal is None:
-            wanted = {"over": "yes", "under": "no"}.get(our_side)
+            from syndicate.features.shared.polymarket_board_join import prop_side_outcome
+
+            # over/under, or yes/no on a YES/NO prop row (NFL anytime TD).
+            wanted = prop_side_outcome(our_side)
             names = [str(name or "").strip().lower() for name in outcomes]
             if wanted is None:
                 refusal = "prop_side_not_over_under"

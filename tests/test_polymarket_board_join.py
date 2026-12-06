@@ -3320,6 +3320,25 @@ def test_nfl_families_admitted_and_held_out(monkeypatch):
     assert parse(base + "ratt-tonpol-gte8")["market"] == "player_rush_attempts"
     # Held out by name: anytime TD (yes/no board row, no line), interceptions, fantasy/scrimmage/longest,
     # team-token and segment families.
-    for held in ("td-jacomer-gte1", "int-jaydan-gte1", "fpts-jacomer-gte11", "scrim-tonpol-gte80",
+    assert parse(base + "td-jacomer-gte1")["market"] == "player_anytime_td"
+    for held in ("int-jaydan-gte1", "fpts-jacomer-gte11", "scrim-tonpol-gte80",
                  "lrec-stedig-gte20", "toyd-was-250pt5", "htft-away-home"):
         assert parse(base + held) is None, held
+
+
+def test_nfl_anytime_td_yes_no_row_matches_gte1_only(monkeypatch):
+    monkeypatch.setenv(mod.PROP_LEAGUES_ENV, "nfl")
+    slug = "astatc-nfl-jax-chi-2026-12-06-td-traeti-gte1"
+    row = _nfl_prop_board(market="Anytime TD", line=None, side="yes")
+    out = mod.join_polymarket_to_board([_prop_market(slug=slug)], [row])
+    assert out["matched"] == 1, out["refusals"]
+    assert out["matches"][0]["polymarket_probability"] == pytest.approx(0.62)
+    assert mod.polymarket_price_resolver(out["matches"])(row) is not None
+    no = mod.join_polymarket_to_board([_prop_market(slug=slug)], [dict(row, side="no")])
+    assert no["matches"][0]["polymarket_probability"] == pytest.approx(0.40)
+    two = mod.join_polymarket_to_board(
+        [_prop_market(slug=slug.replace("gte1", "gte2"))], [row])
+    assert two["matched"] == 0
+    # Off: NFL not admitted, nothing matches.
+    monkeypatch.setenv(mod.PROP_LEAGUES_ENV, "nba")
+    assert mod.join_polymarket_to_board([_prop_market(slug=slug)], [row])["matched"] == 0

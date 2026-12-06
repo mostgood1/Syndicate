@@ -229,7 +229,9 @@ _PROP_FAMILIES_BY_LEAGUE: dict[str, dict[str, str]] = {
     # so it needs its own side/line rule in the join AND the executor), `int` (no canonical board key
     # yet), `fpts`/`scrim`/`lrec` (no board market). Reaches nothing until `nfl` is named in
     # `SYNDICATE_POLYMARKET_PROP_LEAGUES`.
+    # `td` (anytime TD, 456 listed 12-06) is admitted too, as a YES/NO prop: see `YES_NO_PROP_MARKETS`.
     "nfl": {
+        "td": "player_anytime_td",
         "recyd": "player_reception_yds",
         "rec": "player_receptions",
         "ryd": "player_rush_yds",
@@ -241,6 +243,24 @@ _PROP_FAMILIES_BY_LEAGUE: dict[str, dict[str, str]] = {
     },
 }
 PROP_LEAGUES_ENV = "SYNDICATE_POLYMARKET_PROP_LEAGUES"
+# YES/NO PROPS: the board row states no line and a `yes`/`no` side ("Anytime TD", line None, side yes).
+# The venue's `td-<player>-gte1` IS that contract: "at least 1" = over 0.5, Yes = yes. Only `gte1` can
+# match (a line-less row means exactly one TD); `gte2` (2+ TDs) never does. Read by the join and by
+# `execute_portfolio._gte_prop_disagreement` through `prop_row_line` / `prop_side_outcome`.
+YES_NO_PROP_MARKETS = frozenset({"player_anytime_td"})
+
+
+def prop_row_line(market: Any, line: Any) -> float | None:
+    """The row's prop line, or 0.5 for a line-less YES/NO prop row; None when unreadable."""
+    value = _as_float(line)
+    if value is None and str(market or "").strip().lower() in YES_NO_PROP_MARKETS:
+        return 0.5
+    return value
+
+
+def prop_side_outcome(side: Any) -> str | None:
+    """The `gte` contract's outcome a board side buys: over/yes -> `yes`, under/no -> `no`."""
+    return {"over": "yes", "under": "no", "yes": "yes", "no": "no"}.get(str(side or "").strip().lower())
 # Resolver lookups key a player prop by its CANONICAL market (`_resolver_key`). DEFAULT ON since the user's
 # 2026-12-05 20:25:08Z "Load NHL poly tonight" (loaded by worker restarts, no env change, to spare a full
 # down/up on a host under memory pressure). `0`/`off`/`false`/`no` restores the raw-market key.
@@ -1351,7 +1371,7 @@ def _prop_probability_for_side(side: Any, candidate: Mapping[str, Any]) -> float
     positional pick, and never `1 - p` on a one-sided quote (the venue quotes
     one-sided for real: a missing No is a missing price, not 1 - Yes).
     """
-    wanted = {"over": "yes", "under": "no"}.get(_norm(side))
+    wanted = prop_side_outcome(_norm(side))
     if wanted is None:
         return None
     for name, probability in candidate.get("outcomes") or ():
@@ -2391,9 +2411,10 @@ def _join_polymarket_to_board_impl(
                     continue
                 if str(cand_prop.get("token") or "") != prop_token:
                     continue
-                if board_line is None or candidate["line"] is None:
+                _prop_line = prop_row_line(board_market, board_line)
+                if _prop_line is None or candidate["line"] is None:
                     continue
-                if abs(float(candidate["line"]) - float(board_line)) > 1e-9:
+                if abs(float(candidate["line"]) - _prop_line) > 1e-9:
                     continue
             elif board_market in _LINE_BEARING_BOARD_MARKETS:
                 if board_line is None or candidate["line"] is None:

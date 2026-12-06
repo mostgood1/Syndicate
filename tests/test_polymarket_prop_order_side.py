@@ -219,3 +219,60 @@ def test_an_nba_slug_for_another_rung_or_player_still_refuses(monkeypatch, capsy
         player_name = "Devin Vassell"
     assert _resolve(monkeypatch, request=_Other(), slug=NBA_SLUG) is None
     assert "prop_slug_player_disagrees" in capsys.readouterr().out
+
+
+# ------------------------------------------------- NFL anytime TD: a line-less YES/NO prop row
+TD_SLUG = "astatc-nfl-was-ten-2026-12-06-td-tonpol-gte1"
+
+
+class _TdReq(_PropReq):
+    venue_ticker = TD_SLUG
+    sport = "nfl"
+    market = "player_anytime_td"
+    player_name = "Tony Pollard"
+    line = None
+    side = "yes"
+    home_team = "Tennessee Titans"
+    away_team = "Washington Commanders"
+    selected_date = "2026-12-06"
+
+
+def test_anytime_td_yes_buys_yes_and_no_buys_no(monkeypatch):
+    resolved = _resolve(monkeypatch, request=_TdReq(), slug=TD_SLUG)
+    assert resolved is not None and resolved[4] == 0 and abs(resolved[1] - 0.52) < 1e-9
+
+    class _No(_TdReq):
+        side = "no"
+
+    resolved = _resolve(monkeypatch, request=_No(), slug=TD_SLUG)
+    assert resolved is not None and resolved[4] == 1 and abs(resolved[1] - 0.48) < 1e-9
+
+
+def test_anytime_td_never_buys_a_two_plus_td_contract(monkeypatch):
+    slug = "astatc-nfl-was-ten-2026-12-06-td-tonpol-gte2"
+
+    class _Two(_TdReq):
+        venue_ticker = slug
+
+    assert _resolve(monkeypatch, request=_Two(), slug=slug) is None
+
+
+def test_label_market_rows_agree_with_the_canonical_slug(monkeypatch):
+    """`Anytime TD` (NFL) and `ASSISTS` (NHL) are board LABELS; the slug decodes canonical."""
+    class _Label(_TdReq):
+        market = "Anytime TD"
+
+    assert _resolve(monkeypatch, request=_Label(), slug=TD_SLUG) is not None
+    nhl = "astatc-nhl-was-cgy-2026-12-05-ast-matcor-gte1"
+
+    class _Nhl(_PropReq):
+        venue_ticker = nhl
+        sport = "nhl"
+        market = "ASSISTS"
+        player_name = "Matt Coronato"
+        line = 0.5
+        home_team = "Calgary Flames"
+        away_team = "Washington Capitals"
+        selected_date = "2026-12-05"
+
+    assert _resolve(monkeypatch, request=_Nhl(), slug=nhl) is not None
