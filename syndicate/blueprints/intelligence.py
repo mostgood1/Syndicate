@@ -4111,6 +4111,43 @@ def _refresh_from_newer_artifacts(
     return {"spliced": spliced, "stale": stale, "resolved": resolved, "rebuilt_sports": sorted(unresolved)}
 
 
+def _past_date_chips_needing_plays(chips: list) -> list:
+    """The past-date chips whose `plays` line can still change, so only they are re-read from the record.
+
+    Measured 12-03 (lane past-date-chips-latency, read-only, fresh process per date): `attach_plays` was the cold
+    cost of an artifact-backed past-date GET -- 2.1 s CPU for 11-23, 4.0 s for 11-24, 5.5 s for 11-25 -- because
+    a date's chips span 17-22 game days (the soccer window, the NFL week, spliced later-dated chips) and each day's
+    whole `layer2_game_plays` file (1-2.3 MB) plus two `layer2_pick_results` files were parsed and every play
+    graded: 22.3 MB of JSON for 11-23. Grows with the date's age.
+    A chip whose stamp is settled -- it has a `plays` stamp, no prop `pending`, and (final) its `line_results` --
+    already reads what a re-read would: lines are graded from the chip's own final score, props from results that
+    are written once. Only a chip with no stamp, a pending prop, or a final without line results is re-read.
+    `SYNDICATE_GAME_CHIP_PAST_DATE_PLAYS_ALL=1` re-reads every chip (the old serve)."""
+    if str(os.environ.get("SYNDICATE_GAME_CHIP_PAST_DATE_PLAYS_ALL") or "").strip().lower() in {"1", "true", "on", "yes"}:
+        return list(chips)
+    out = []
+    for chip in chips or []:
+        if not isinstance(chip, dict):
+            continue
+        plays = chip.get("plays")
+        if not isinstance(plays, Mapping):
+            out.append(chip)
+            continue
+        state = str(chip.get("state") or "").strip().lower()
+        if state in ("postponed", "cancelled", "canceled") and plays.get("void"):
+            continue
+        props = plays.get("prop_results") if isinstance(plays.get("prop_results"), Mapping) else None
+        if (props is not None and (props.get("pending") or 0) > 0) or ((plays.get("props") or 0) and props is None):
+            out.append(chip)
+            continue
+        if state == "final" and (plays.get("lines") or 0) and not isinstance(plays.get("line_results"), Mapping):
+            out.append(chip)
+            continue
+        if state != "final" and state not in ("postponed", "cancelled", "canceled"):
+            out.append(chip)
+    return out
+
+
 def _replace_sports(chips: list, rebuilt: list, sports: list[str]) -> list:
     """`chips` with every chip of `sports` replaced by `rebuilt`'s, each sport where its first chip stood."""
     wanted = set(sports)
@@ -4447,7 +4484,9 @@ def board_game_chips_api():
         try:
             from syndicate.features.shared.game_chip_plays import attach_plays
 
-            attach_plays(chips, selected_date)
+            plays_chips = _past_date_chips_needing_plays(chips)
+            attach_plays(plays_chips, selected_date)
+            past_date_artifact["plays_reread"] = len(plays_chips)
         except Exception:  # noqa: BLE001 -- the plays line must never cost the scoreboard
             pass
         print(
@@ -4455,7 +4494,7 @@ def board_game_chips_api():
             f"written_at={(published or {}).get('written_at')} chips={len(chips)} "
             f"spliced={past_date_artifact.get('spliced')} stale={past_date_artifact.get('stale')} "
             f"resolved={past_date_artifact.get('resolved')} "
-            f"rebuilt={','.join(rebuild_sports) or '-'} "
+            f"rebuilt={','.join(rebuild_sports) or '-'} plays_reread={past_date_artifact.get('plays_reread')} "
             f"serve_ms={round((time.monotonic() - serve_started) * 1000.0)} pid={os.getpid()}",
             flush=True,
         )
