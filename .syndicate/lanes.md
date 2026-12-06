@@ -401,6 +401,7 @@ death, never life — do not invert it.
 - Blocked by: none
 
 ### live-player-exit-gate — OPEN — opened 2026-11-15 — session 86352bc9-921d-487c-bd24-c943dc6b8b98
+- **LOAN NOTE 2026-12-06 3:40 PM CST -- LOAN OUT to lane `nfl-key-exit-resim` (session 3f2eb516; Amyn "go" in the football thread 21:16Z, answering the coordinator's relay of the user's per-line rule "replace the global refusal with an injury-adjusted re-sim, default-off"; written here by the borrower): `syndicate/features/nfl/live_resim.py` -- in `build_live_lens_snapshot` only: the key-exit switch read, an `adjust` call before the exit_refusal branch, the adjusted ratings in the re-sim branch, a `gamelineModelled` flag on the adjusted starter's playersOut entry, `keyExitResim` and `coverage.key_exit_resim`; `syndicate/features/shared/live_player_exit_hold.py` -- `check` skips a key exit carrying `gamelineModelled` (only ever set while SYNDICATE_NFL_KEY_EXIT_RESIM is on). Off is today's refusal byte for byte. The detector, the refusal and the props refusal are untouched; `modelled` stays False, so the starter's own props stay refused. Returned when that lane closes or lands.
 - **GOAL VERDICT `[2026-11-29 2:45 PM CST, checkpoint by 86352bc9 at hand-off]`:** Goal (verbatim): "In EVERY sport with a live re-sim or live prop projection (NFL, NCAAF, NBA, WNBA, NCAAB, WNCAAB, NHL, MLB, soccer), a key player leaving a live game mid-game (injury, ejection, foul-out) is detected from the live game feed within one live tick, and while that player is out the fleet REFUSES (never prices) that game's live gamelines AND that player's live props, and holds paper/live entries on them, with a logged reason (e.g. key_player_out) -- measured on the fleet on a real mid-game exit per sport. Modelling the replacement player is out of scope (a later lane)." -- GOAL: NOT MET. Real mid-game exits are measured on the fleet for NBA (Turner 11-28), NCAAB (off_floor, Saint Peter's lift 11-25; Cincinnati 11-26), WNCAAB (UTM 11-24), NHL (goalie change VGK @ EDM 11-25) and NFL (Shough 11-29, out-player props 2 cards, board withdrew in 64 s), per this lane's deploys entries. Still owed: MLB (no season until spring), soccer (a red card read with 0 live props), WNBA (offseason), NCAAF out-player props, and proof that a refused player's live PROPS are never priced (the 11-28 Turner and 11-29 Shough reads say props stayed unpriced or carried live_player_out=None). Owner from 2026-11-29: layer2-rail-monitor (Area live-rail).
 - handed to layer2-rail-monitor 2026-11-29T20:42Z -- by the fleet-watcher session 86352bc9 (this lane's opener), on the user's 11-29 ownership change (86352bc9 is FINISH THEN HAND OFF; this lane's Area is live-rail, owner lane layer2-rail-monitor). No reading or window item of this lane is scheduled by 86352bc9; its live readings were run by session e1dc6719 (#814 verify). The lane stays OPEN for the owner to adopt or close. Nothing loaded, no fleet event, no betting change.
 - **WATCH SESSION c918c27c STOPPED 2026-11-29 ~2:40 PM CST** (ownership change: that id was in the ARCHIVE NOW group; this lane stays with its holder 86352bc9, who is in the FINISH THEN HAND OFF group). The 11-26..29 exit/lift watch readings are landed in deploys.md (last 0d6052cff). Owed, NOT built: the in-game out flag never reaches an out player's prop cards, and Layer 2 seats them (findings_2026-11-29_out_player_props_trace.md, 8a6323c5f). The fix is a betting change: default off, loaded in a window. The user has not answered the build question. Next owner: the live-rail owner lane (layer2-rail-monitor).
@@ -1318,6 +1319,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-04: lane ncaaf-schedule-refresh opened in this area by session 3f2eb516-a358-450d-82ce-752a798b5b31 (scripts/lane_open.py --area football).
 - CHILD 2026-12-06: lane nfl-live-cells opened in this area by session 3f2eb516-a358-450d-82ce-752a798b5b31 (scripts/lane_open.py --area football).
 - CHILD 2026-12-06: lane football-model-rungs opened in this area by session 3f2eb516-a358-450d-82ce-752a798b5b31 (scripts/lane_open.py --area football).
+- CHILD 2026-12-06: lane nfl-key-exit-resim opened in this area by session 3f2eb516-a358-450d-82ce-752a798b5b31 (scripts/lane_open.py --area football).
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -1665,6 +1667,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness.py --idle-min 240 read SAFE for the one CLOSED block; dry run, apply and invariant check clean (no new FAIL).
 - Moved: closed-lane-archive-20261206-0911. Table and narrative: log/2026-12-06.md 19:25Z.
+
+### nfl-key-exit-resim — OPEN — opened 2026-12-06 — session 3f2eb516-a358-450d-82ce-752a798b5b31
+- Area: football
+- Goal: NFL live re-sim prices a game whose starting QB has left (user 12-06 per-line rule, via coordinator): the exiting team's offense moves by a starter-to-backup EPA delta from an offline table (nfl_source/live_key_exit_qb.json); SYNDICATE_NFL_KEY_EXIT_RESIM absent = off = today's key_player_out refusal; a betting change when on
+- Files: syndicate/features/nfl/live_key_exit.py (NEW), scripts/build_nfl_key_exit_table.py (NEW), tests/test_nfl_live_key_exit.py (NEW), syndicate/features/nfl/live_resim.py (LOAN asked of live-player-exit-gate: the exit_refusal branch in build_live_lens_snapshot + one playersOut flag ONLY), syndicate/features/shared/live_player_exit_hold.py (LOAN asked of live-player-exit-gate: the gamelineModelled skip in check ONLY)
+- Hypothesis: A starter-to-backup offense delta lets the re-sim price QB-out games no worse than the in-play market's Brier on the remaining lines
+- Falsification test: Forward grade of key-exit games (on, record) shows adjusted-sim Brier worse than the venue mid with a CI wholly above 0
+- Verification: off: snapshot unchanged (refusal key_player_out); on: a QB-out game carries keyExitResim.applied and a gameLens price
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
