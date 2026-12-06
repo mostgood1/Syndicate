@@ -267,3 +267,42 @@ def test_signed_spread_env_admits_only_measured_college_leagues(monkeypatch):
     monkeypatch.setenv(mod.SIGNED_SPREAD_LEAGUES_ENV, "ncaab, soccer, wnba")
     assert "ncaab" in mod._signed_spread_leagues()
     assert not {"soccer", "wnba", "wncaab"} & mod._signed_spread_leagues()
+
+
+# --------------------------------------------------------------------------
+# Alt rows (model-only rungs) per league by SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES, default NBA only
+# [2026-12-06, lane portfolio-monitor].
+# --------------------------------------------------------------------------
+
+_CBB_TOTAL = [_m("tsc-cbb-duke-unc-2026-12-06-150pt5", "TOTAL", ("Over", "Under"), ("0.4500", "0.56"))]
+
+
+def _cbb_alt(market, side, line):
+    row = _cbb_row(side, line)
+    row.update(market=market, quote={}, synthetic="college_rung_ladder")
+    return row
+
+
+def test_college_alt_rows_refuse_by_name_by_default(monkeypatch):
+    monkeypatch.delenv(mod.ALT_LINE_LEAGUES_ENV, raising=False)
+    body = mod.join_polymarket_to_board(_CBB_TOTAL, [_cbb_alt("totals_alt", "over", 150.5)])
+    assert body["matched"] == 0 and body["refusals"]["alt_line_league_not_measured"] == 1
+
+
+def test_college_alt_rows_match_when_admitted(monkeypatch):
+    monkeypatch.setenv(mod.ALT_LINE_LEAGUES_ENV, "ncaab")
+    monkeypatch.setenv(mod.SIGNED_SPREAD_LEAGUES_ENV, "ncaab")
+    total = mod.join_polymarket_to_board(_CBB_TOTAL, [_cbb_alt("totals_alt", "over", 150.5)])
+    assert total["matched"] == 1, total["refusals"]
+    assert total["matches"][0]["polymarket_probability"] == pytest.approx(0.45)
+    row = _cbb_alt("spreads_alt", "away", 7.5)
+    spread = mod.join_polymarket_to_board(_CBB, [row])
+    assert spread["matched"] == 1, spread["refusals"]
+    assert mod.polymarket_price_resolver(spread["matches"])(row) is not None
+    # A rung never takes a nearby line.
+    assert mod.join_polymarket_to_board(_CBB_TOTAL, [_cbb_alt("totals_alt", "over", 151.5)])["matched"] == 0
+
+
+def test_alt_env_admits_only_opt_in_leagues(monkeypatch):
+    monkeypatch.setenv(mod.ALT_LINE_LEAGUES_ENV, "ncaab, mlb, soccer, nfl")
+    assert mod._alt_game_line_leagues() == frozenset({"nba", "ncaab", "nfl"})
