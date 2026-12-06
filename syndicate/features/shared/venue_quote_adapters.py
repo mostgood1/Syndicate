@@ -1380,6 +1380,13 @@ def polymarket_us_outcome(sport: str, selected_date: str, *, games: Any = None) 
     fetched_at = _fetched_at(payload, mtime)
     if fetched_at is None:
         return SourceOutcome(source="polymarket_us", status="error", reason="no_fetched_at_or_mtime")
+    try:  # in-play streamed prices (SYNDICATE_VENUE_WS_OVERLAY, absent = off)
+        from syndicate.features.shared import venue_ws_quotes
+
+        if venue_ws_quotes.venue_ws_overlay_enabled():
+            rows = venue_ws_quotes.overlay_polymarket_rows([r for r in rows if isinstance(r, Mapping)])
+    except Exception as exc:  # never lose the slate to the overlay
+        print(f"[venue_quote_adapters] WS_OVERLAY_FAILED {type(exc).__name__}", flush=True)
 
     # FILTER BY SPORT FIRST. Measured 2026-08-24 23:45Z, the first live run:
     #

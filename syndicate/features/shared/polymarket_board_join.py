@@ -1670,8 +1670,12 @@ def _norm(value: Any) -> str:
     return "".join(ch for ch in str(value or "").lower() if ch.isalnum())
 
 
-def load_polymarket_markets() -> tuple[list[Mapping[str, Any]], float | None]:
+def load_polymarket_markets(*, overlay: bool | None = None) -> tuple[list[Mapping[str, Any]], float | None]:
     """The persisted slate, or `([], None)`.
+
+    `overlay` (default: `SYNDICATE_VENUE_WS_OVERLAY`, absent = off) replaces the
+    prices of in-play markets with a streamed quote fresher than 20 s
+    (`venue_ws_quotes.overlay_polymarket_rows`).
 
     Reads the ARTIFACT rather than the venue, like every other consumer in this
     layer: a second independent caller per venue is a documented incident class
@@ -1690,7 +1694,15 @@ def load_polymarket_markets() -> tuple[list[Mapping[str, Any]], float | None]:
     if not isinstance(rows, list):
         return [], None
     fetched_at = payload.get("fetched_at")
-    return [r for r in rows if isinstance(r, Mapping)], (
+    kept = [r for r in rows if isinstance(r, Mapping)]
+    try:
+        from syndicate.features.shared import venue_ws_quotes
+
+        if venue_ws_quotes.venue_ws_overlay_enabled() if overlay is None else overlay:
+            kept = venue_ws_quotes.overlay_polymarket_rows(kept)
+    except Exception as exc:  # a broken overlay must never empty the slate
+        print(f"[polymarket_board_join] WS_OVERLAY_FAILED {type(exc).__name__}", flush=True)
+    return kept, (
         float(fetched_at) if isinstance(fetched_at, (int, float)) else None
     )
 

@@ -119,8 +119,15 @@ def refresh_interval_seconds() -> int:
     return parsed if parsed >= 0 else DEFAULT_REFRESH_INTERVAL_SECONDS
 
 
-def markets_from_state(payload: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+def markets_from_state(
+    payload: Mapping[str, Any] | None, *, overlay: bool | None = None
+) -> list[dict[str, Any]]:
     """Every stored market, merged from the per-series entries.
+
+    `overlay` (default: `SYNDICATE_VENUE_WS_OVERLAY`, absent = off) patches the
+    asks of in-play markets with a streamed quote fresher than 20 s
+    (`venue_ws_quotes.overlay_kalshi_markets`). The REST tick never reads this
+    function, so a streamed price is never written back into the state.
 
     The artifact stores markets ONCE, under `series[<ticker>]["markets"]`.
     It used to also store the concatenation under `markets`, which doubled a
@@ -140,9 +147,24 @@ def markets_from_state(payload: Mapping[str, Any] | None) -> list[dict[str, Any]
                 # Stored rows omit derivable fields (`_compact_market`).
                 out.extend(_expand_market(m) for m in entry.get("markets") or [])
         if out:
-            return out
+            return _ws_overlay(out, overlay)
     legacy = payload.get("markets")
     return list(legacy) if isinstance(legacy, list) else []
+
+
+def _ws_overlay(markets: list[dict[str, Any]], overlay: bool | None) -> list[dict[str, Any]]:
+    from syndicate.features.shared import venue_ws_quotes
+
+    if overlay is None:
+        overlay = venue_ws_quotes.venue_ws_overlay_enabled()
+    if not overlay:
+        return markets
+    try:
+        # `_expand_market` may hand back the stored mapping; copy before patching.
+        return venue_ws_quotes.overlay_kalshi_markets([dict(m) for m in markets])
+    except Exception as exc:  # a broken overlay must never empty the board
+        print(f"[kalshi_odds_refresh] WS_OVERLAY_FAILED {type(exc).__name__}", flush=True)
+        return markets
 
 
 def markets_artifact_path():
