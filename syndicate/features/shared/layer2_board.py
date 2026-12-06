@@ -6080,8 +6080,20 @@ def select_shortlist(
     stale_kickoff_seconds: float | None = None,
     hold_multiple_override: float | None = None,
     horizon_anchor: datetime | None = None,
+    collect_order_candidates: bool = False,
 ) -> dict[str, Any]:
     """The rows that get PERSISTED. Everything else lives in the ledger.
+
+    `collect_order_candidates` (props census 2026-12-06, default False): when
+    True the result also carries `order_candidates` -- every PROP row that
+    passed every pre-bucket rule and its sport's value floor, BEFORE the
+    per-game cap, the kind split and the `per_sport`/`rows_total` budget. Those
+    three bound what a PERSON reads (and one 8 MB keyvalue write); they were
+    never meant to bound what the order path may consider, and measured that
+    day they let only 384 of 2,420 NBA prop rows through. The caller must pop
+    the key before persisting: it is written to disk on its own
+    (`layer2_order_candidates`), never into the keyvalue board. Off, the result
+    is byte-identical to before.
 
     `horizon_anchor` (lane `layer2-next-day-horizon`): the start of the board's OWN date. The horizon counts days from
     the LATER of it and the wall clock, so a board built for tomorrow keeps tomorrow's whole Central day. Measured
@@ -6397,6 +6409,7 @@ def select_shortlist(
     selected: list[dict[str, Any]] = []
     per_sport_report: dict[str, dict[str, Any]] = {}
     floor_report: dict[str, dict[str, Any]] = {}
+    order_candidates: list[Mapping[str, Any]] = []
 
     # `#525`. THE BUDGET IS THE WHOLE BOARD'S, NOT EACH SPORT'S.
     #
@@ -6455,6 +6468,8 @@ def select_shortlist(
                 admitted_by_movement += 1
             kept.append(row)
         rows = kept
+        if collect_order_candidates:
+            order_candidates.extend(row for row in rows if str(row.get("kind") or "") == "prop")
 
         ranked = sorted(rows, key=_score_of, reverse=True)
 
@@ -6582,7 +6597,7 @@ def select_shortlist(
     # The two numbers below are kept because they are honest as long as they are
     # named for what they measure: `persisted_bytes` is the ROWS' contribution,
     # not the artifact's size, and the pct is derived from it.
-    return {
+    result = {
         "rows": selected,
         "per_sport": per_sport_report,
         # Only sports with a slate consume budget; the rest contribute nothing.
@@ -6698,3 +6713,6 @@ def select_shortlist(
         if _keyvalue_ceiling
         else None,
     }
+    if collect_order_candidates:
+        result["order_candidates"] = order_candidates
+    return result

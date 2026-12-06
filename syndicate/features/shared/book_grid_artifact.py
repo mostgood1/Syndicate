@@ -99,6 +99,89 @@ from syndicate.features.shared.refresh_state_store import data_root
 #     envelope
 BOOK_GRID_ARTIFACT_MAX_ROWS = 6000
 
+# PER-SPORT OVERRIDE AND A PER-KIND RESERVE, BOTH DEFAULT-OFF (props census,
+# 2026-12-06). Measured that day by execution's census: soccer's grid held
+# 9,506 rows, so the 6,000 cap cut 3,506 (37%), and NBA lost 399. Because the
+# grid is sorted by `-books_quoting` before the slice, PROPS ARE CUT FIRST:
+# they are quoted by fewer books than game lines.
+#
+# This bound is a FILE-SIZE bound (~2.6 KB/row, see above), not a board-memory
+# bound: the pivot and the enrichment above already run on the FULL grid. So
+# raising it per sport costs the JSON write and web's read of the file, which
+# is what the load must measure (artifact bytes, web RSS, `rows_truncated`).
+#
+#   SYNDICATE_BOOK_GRID_MAX_ROWS_<SPORT>   e.g. ..._SOCCER=10000
+#   SYNDICATE_BOOK_GRID_MAX_ROWS           every sport without its own key
+#   SYNDICATE_BOOK_GRID_KIND_RESERVE       rows per `kind` kept ahead of the
+#                                          books_quoting fill when truncating
+#
+# ABSENT == TODAY, BYTE-IDENTICAL: no key means 6000 and no reserve, so the
+# slice is exactly `grid[:6000]`. A malformed or non-positive value falls back
+# to the default instead of emptying or uncapping the board, and a value above
+# BOOK_GRID_ARTIFACT_MAX_ROWS_CEILING is clamped there: an uncapped soccer grid
+# is ~20,000 rows (~52 MB), which the streamed publish path was never sized for.
+BOOK_GRID_ARTIFACT_MAX_ROWS_CEILING = 15000
+
+
+def _positive_int_env(name: str) -> int | None:
+    raw = str(os.environ.get(name) or "").strip()
+    if not raw:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+def book_grid_max_rows(sport: str) -> int:
+    """The row cap for one sport's artifact. Absent env -> 6000."""
+    slug = str(sport or "").strip().upper()
+    value = (_positive_int_env(f"SYNDICATE_BOOK_GRID_MAX_ROWS_{slug}") if slug else None)
+    if value is None:
+        value = _positive_int_env("SYNDICATE_BOOK_GRID_MAX_ROWS")
+    if value is None:
+        return BOOK_GRID_ARTIFACT_MAX_ROWS
+    return min(value, BOOK_GRID_ARTIFACT_MAX_ROWS_CEILING)
+
+
+def book_grid_kind_reserve() -> int:
+    """Rows per `kind` held ahead of the fill when truncating. Absent -> 0 (off)."""
+    return _positive_int_env("SYNDICATE_BOOK_GRID_KIND_RESERVE") or 0
+
+
+def bound_grid_rows(grid: list[dict[str, Any]], max_rows: int, *, kind_reserve: int = 0) -> list[dict[str, Any]]:
+    """Slice the sorted grid to `max_rows`. Pure, so it is testable.
+
+    With `kind_reserve == 0` this is exactly `grid[:max_rows]`, which is what
+    keeps the default byte-identical.
+
+    With a reserve, each `kind` first keeps its own top `kind_reserve` rows
+    (in grid order, i.e. its most-quoted rows), then the remaining slots fill
+    in grid order as before. The output keeps GRID ORDER: readers anchor on
+    row order (see the `#331` note in `_build_book_grid_artifact`), so the
+    selection changes which rows survive but never how they are ordered.
+    If the reserves alone exceed `max_rows`, the cap still wins: reserves are
+    taken round-robin-free in grid order until the cap is reached.
+    """
+    cap = max(1, int(max_rows))
+    if len(grid) <= cap or kind_reserve <= 0:
+        return grid[:cap]
+    keep: set[int] = set()
+    per_kind: dict[str, int] = {}
+    for index, row in enumerate(grid):
+        if len(keep) >= cap:
+            break
+        kind = str((row or {}).get("kind") or "")
+        if per_kind.get(kind, 0) < kind_reserve:
+            per_kind[kind] = per_kind.get(kind, 0) + 1
+            keep.add(index)
+    for index in range(len(grid)):
+        if len(keep) >= cap:
+            break
+        keep.add(index)
+    return [grid[index] for index in sorted(keep)]
+
 # 1 -> 2 (#328): rows now carry `game`/`projection`/`modelled_fair`, and the
 # payload carries the three coverage dicts plus `market_kinds`.
 #
@@ -540,7 +623,7 @@ def moved_kickoff_line(sport: str, date_str: str, counters: Mapping[str, Any]) -
 
 
 def build_book_grid_artifact(
-    sport: str, date_str: str, *, max_rows: int = BOOK_GRID_ARTIFACT_MAX_ROWS
+    sport: str, date_str: str, *, max_rows: int | None = None
 ) -> dict[str, Any] | None:
     """Pivot the shard and return the artifact payload. WORKER-SIDE ONLY.
 
@@ -556,6 +639,8 @@ def build_book_grid_artifact(
     """
     from syndicate.features.shared.build_lookup_scope import lookup_scope
 
+    if max_rows is None:
+        max_rows = book_grid_max_rows(sport)
     with lookup_scope():
         return _build_book_grid_artifact(sport, date_str, max_rows=max_rows)
 
@@ -786,7 +871,8 @@ def _build_book_grid_artifact(sport: str, date_str: str, *, max_rows: int) -> di
     # live bettor needed. Held aside for `write_book_grid_artifact`, never
     # added to the payload, so the grid file itself is unchanged.
     _remember_inplay_rows(sport, date_str, generated_at, grid)
-    bounded = grid[: max(1, int(max_rows))]
+    kind_reserve = book_grid_kind_reserve()
+    bounded = bound_grid_rows(grid, max_rows, kind_reserve=kind_reserve)
 
     return {
         "version": BOOK_GRID_ARTIFACT_VERSION,
@@ -802,6 +888,11 @@ def _build_book_grid_artifact(sport: str, date_str: str, *, max_rows: int) -> di
         "source_rows_kept": len(rows),
         "rows_total": total,
         "rows_truncated": max(0, total - len(bounded)),
+        # Present ONLY when an override is active, so the default payload stays
+        # byte-identical; with one active, the bound that produced
+        # `rows_truncated` is readable off the served artifact.
+        **({"row_cap": {"max_rows": int(max_rows), "kind_reserve": int(kind_reserve)}}
+           if (int(max_rows) != BOOK_GRID_ARTIFACT_MAX_ROWS or kind_reserve) else {}),
         "summary": summary,
         # The three coverage payloads, persisted rather than recomputed. Each one
         # is how a blank column becomes attributable -- `no_chips_for_date` and
