@@ -1518,6 +1518,51 @@ def _polymarket_token_variants(player_name: Any) -> list[str]:
     return [t for t in dict.fromkeys(out) if t != plain]
 
 
+# ONE BAD RUNG, NOT THE WHOLE LADDER, FOR PROPS (lane portfolio-monitor, 2026-12-06; football's MNF lead: Kupp,
+# Shaheed and Flowers receiving yards, 29 rows refused by one out-of-order rung each). ABSENT = OFF.
+#
+# The whole-ladder rule stands for GAME lines: there, two contradicting rungs mean the fixture pairing itself is
+# suspect (the 2026-08-29 soccer totals side error). A PROP ladder is keyed by its player token and family, so its
+# pairing is exact; an out-of-order rung there is one stale or thin quote. Under this switch the join keeps the
+# LARGEST set of rungs that is monotonic within the same 0.02 tolerance and drops the rest, but only when that drops
+# at most a third of the ladder (and at least two rungs stay). Anything worse still condemns the whole ladder.
+PROP_RUNG_DROP_ENV = "SYNDICATE_POLYMARKET_PROP_RUNG_DROP"
+_RUNG_TOLERANCE = 0.02
+
+
+def _prop_rung_drop_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(PROP_RUNG_DROP_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _monotonic_rung_keep(ordered: Sequence[tuple[float, float, int]], side: str) -> set[int] | None:
+    """Indices of the largest monotonic subset of a line-sorted ladder, or None when too much would go.
+
+    `over` must not rise with the line and `under` must not fall, each step within `_RUNG_TOLERANCE`. Ties in size
+    keep the subset found first (lowest lines), which is deterministic.
+    """
+    n = len(ordered)
+    if n < 2:
+        return None
+    best = [1] * n
+    prev = [-1] * n
+    for b in range(n):
+        for a in range(b):
+            rise = (ordered[b][1] - ordered[a][1]) if side == "over" else (ordered[a][1] - ordered[b][1])
+            if ordered[b][0] > ordered[a][0] and rise <= _RUNG_TOLERANCE and best[a] + 1 > best[b]:
+                best[b], prev[b] = best[a] + 1, a
+    end = max(range(n), key=lambda k: (best[k], -k))
+    keep: set[int] = set()
+    while end != -1:
+        keep.add(ordered[end][2])
+        end = prev[end]
+    dropped = n - len(keep)
+    if len(keep) < 2 or dropped * 3 > n:
+        return None
+    return keep
+
+
 def _polymarket_token_alt43(player_name: Any) -> str | None:
     """The 4+3 encoding of OUR OWN name, or None when it adds nothing.
 
@@ -3224,6 +3269,7 @@ def _join_polymarket_to_board_impl(
     ladder_counts: dict[str, int] = {}
     ladder_samples: list[dict[str, Any]] = []
     drop_indices: set[int] = set()
+    rung_drops = [0]
     for (event_id, market_name, side_name), points in ladder_points.items():
         if len({round(line, 6) for line, _p, _i in points}) < 2:
             continue
@@ -3245,7 +3291,16 @@ def _join_polymarket_to_board_impl(
             ladder_counts[f"{league_key}|non_monotonic"] = (
                 ladder_counts.get(f"{league_key}|non_monotonic", 0) + 1
             )
-            drop_indices.update(i for _l, _p, i in points)
+            # PROP LADDERS ONLY, behind PROP_RUNG_DROP_ENV: drop just the rungs out of order, when that is few.
+            _keep = _monotonic_rung_keep(ordered, side_name) if (
+                "|" in market_name and _prop_rung_drop_on()
+            ) else None
+            if _keep is not None:
+                _bad = [i for _l, _p, i in ordered if i not in _keep]
+                drop_indices.update(_bad)
+                rung_drops[0] += len(_bad)
+            else:
+                drop_indices.update(i for _l, _p, i in points)
             if len(ladder_samples) < 6:
                 ladder_samples.append({
                     "event_id": event_id[:12],
@@ -3270,6 +3325,8 @@ def _join_polymarket_to_board_impl(
         "polymarket_markets": len(markets),
         "indexed": sum(len(v) for v in index.values()),
         "refusals": refusals,
+        # Prop rungs dropped one by one instead of their whole ladder (PROP_RUNG_DROP_ENV); 0 while it is off.
+        "ladder_rungs_dropped": rung_drops[0],
         # Zero on a day with no doubleheader; absence of the FIELD means the
         # code is not deployed.
         "doubleheader_candidates_kept": doubleheader_matched[0],

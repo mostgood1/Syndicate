@@ -247,3 +247,20 @@ Same slate snapshot (fetched 23:17:32Z), same join (`SYNDICATE_POLYMARKET_NHL_CL
 - **Verdict:** NHL CLUB SAVES JOIN PASS for matching and display, with relief on or off. Pricing with relief on is
   **NOT a pass**. The term moves the center past the venue on 33 contracts from one slate (8 clubs). The rows stay
   refused for betting, and the term needs a smaller weight or graded club-saves outcomes before it is used.
+
+## 2026-12-06 23:30Z: drop one out-of-order prop rung, not the ladder (football MNF lead; lane portfolio-monitor)
+
+Switch: `SYNDICATE_POLYMARKET_PROP_RUNG_DROP` (absent = off). It applies to player-prop ladders only, keyed by
+player token and family. Game-line ladders still condemn the whole ladder, per the 2026-08-29 soccer rule.
+
+What it keeps: the largest subset of rungs that is monotonic within the same 0.02 tolerance. When that would drop
+more than a third of a ladder, or leave fewer than two rungs, the whole ladder is still condemned.
+
+Replay script: `C:\tmp\pm_deposit\rungdrop.py`.
+- **12-07 NFL** (MNF grid plus football's anchored `model_rungs/2026-12-07.anchored.json` props):
+  - `ladder_not_monotonic` falls from 66 to 12, the 12 dropped rungs.
+  - Matched sides rise from 306 to 360.
+  - Restored: E. Wilson rush 14, Charbonnet rush 8 / attempts 2, and Kupp, Flournoy, J. Williams, Shaheed and Pickens
+    at 6 each.
+- **12-07 NFL** (book grid only): 80 = 80. **12-06 NBA**: 850 = 850. **12-06 NHL**: 807 = 807. No ladder on those
+  inputs was out of order, so the switch changes nothing there.

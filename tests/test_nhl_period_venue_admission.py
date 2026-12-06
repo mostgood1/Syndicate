@@ -422,3 +422,41 @@ def test_the_plain_token_listed_means_no_variant_is_tried(monkeypatch):
     rep = pm.join_polymarket_to_board(markets, [_nfl_row("Luke Schoonmaker", "player_reception_yds", 24.5)],
                                       selected_date=DATE)
     assert rep["matched"] == 0 and rep["prop_variant_token_matches"] == 0
+
+
+# --- one bad prop rung, not the whole ladder (football MNF lead) ----------------------------------------------------
+
+def _ladder_markets(prices):
+    return [_m(f"astatc-nfl-hou-ten-2026-12-06-recyd-cookup-gte{n}", "PROP", ("Yes", "No"),
+               (f"{p:.4f}", f"{1 - p + 0.02:.4f}")) for n, p in prices]
+
+
+def _ladder_rows(lines):
+    return [_nfl_row("Cooper Kupp", "player_reception_yds", line) for line in lines]
+
+
+def test_rung_drop_off_condemns_the_ladder_and_on_drops_only_the_bad_rung(monkeypatch):
+    monkeypatch.setenv(pm.PROP_LEAGUES_ENV, "nfl")
+    markets = _ladder_markets([(40, 0.70), (50, 0.55), (60, 0.62), (70, 0.30), (80, 0.18)])  # 60+ is out of order
+    rows = _ladder_rows([39.5, 49.5, 59.5, 69.5, 79.5])
+    monkeypatch.delenv(pm.PROP_RUNG_DROP_ENV, raising=False)
+    off = pm.join_polymarket_to_board(markets, rows, selected_date=DATE)
+    monkeypatch.setenv(pm.PROP_RUNG_DROP_ENV, "on")
+    on = pm.join_polymarket_to_board(markets, rows, selected_date=DATE)
+    assert off["matched"] == 0 and off["refusals"]["ladder_not_monotonic"] == 5
+    assert sorted(m["line"] for m in on["matches"]) == [39.5, 49.5, 69.5, 79.5]
+    assert on["ladder_rungs_dropped"] == 1
+
+
+def test_rung_drop_still_condemns_a_ladder_that_would_lose_more_than_a_third(monkeypatch):
+    monkeypatch.setenv(pm.PROP_LEAGUES_ENV, "nfl")
+    monkeypatch.setenv(pm.PROP_RUNG_DROP_ENV, "on")
+    markets = _ladder_markets([(40, 0.30), (50, 0.55), (60, 0.70)])  # rising everywhere: no small fix
+    rep = pm.join_polymarket_to_board(markets, _ladder_rows([39.5, 49.5, 59.5]), selected_date=DATE)
+    assert rep["matched"] == 0 and rep["ladder_rungs_dropped"] == 0
+
+
+def test_monotonic_keep_is_the_largest_ordered_subset():
+    ordered = [(1.5, 0.8, 0), (2.5, 0.6, 1), (3.5, 0.65, 2), (4.5, 0.4, 3)]
+    assert pm._monotonic_rung_keep(ordered, "over") == {0, 1, 3}
+    assert pm._monotonic_rung_keep([(1.5, 0.4, 0), (2.5, 0.6, 1)], "over") is None
