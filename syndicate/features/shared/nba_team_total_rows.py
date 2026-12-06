@@ -79,7 +79,7 @@ def add_team_total_rows(grid: list[Any], *, now: datetime | None = None,
             continue
         base = {k: game.get(k) for k in _IDENTITY if k in game}
         base.update(kind="game", market="team_totals", segment="full", sides=["over", "under"], consensus={},
-                    books=[], books_quoting=0, cells={}, best={}, synthetic=SOURCE)
+                    books=[], books_quoting=0, cells={}, synthetic=SOURCE)
         for side in ("home", "away"):
             team = game.get(f"{side}_team")
             mean, sd = means[side], means["sd"]
@@ -88,7 +88,9 @@ def add_team_total_rows(grid: list[Any], *, now: datetime | None = None,
                 line = whole + 0.5
                 if (event_id, str(team or "").lower(), line) in existing:
                     continue
-                row = {**base, "team": team, "line": line}
+                # One EMPTY slot per side: the venue fan-in writes Kalshi's price only into a side that exists, and a
+                # slot with no age always loses to a venue quote.
+                row = {**base, "team": team, "line": line, "best": {"over": {}, "under": {}}}
                 priced = ttp.price_row(row, total_line=total[0], total_fair=total[1], spread_line=spread[0],
                                        spread_fair=spread[1], prog=0.0, env=env)
                 if priced is not None and not (P_BAND[0] <= priced["model_prob_over"] <= P_BAND[1]):

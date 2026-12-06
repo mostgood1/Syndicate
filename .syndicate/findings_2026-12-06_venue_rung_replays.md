@@ -104,3 +104,12 @@ main lines) and `nba_team_total_rows.add_team_total_rows` with `SYNDICATE_NBA_TE
 - **Not yet wired:** the display fan-in (`venue_quote_adapters` / `venue_quote_fanin`). That path keys Kalshi
   team totals as a player-shaped key on the city ("phoenix"), which no board row offers, so no Kalshi price is
   painted on these rows yet. It fails safe: no row gets the wrong club's price. That is the next step.
+- **~20:40Z: display fan-in wired** (`venue_quote_adapters` + `venue_quote_fanin`, under `SYNDICATE_KALSHI_TEAM_TOTALS`).
+  A Kalshi team total is keyed `team_totals|<over|under>@<home|away>|<line>|<game>`, with the club placed against
+  the ticker's game. There is no club-blind key on either half.
+  Fleet replay (`C:\tmp\pm_deposit\ttdisplay.py`):
+  - Off: 0 quotes, 0 painted.
+  - On: 840 quotes, 532 of 1,316 row sides painted with Kalshi's price. Painted contract's club vs row's club:
+    0 mismatches.
+  - Kalshi ask minus model: median +1.4 pp, p10 -0.4, p90 +3.0. That is the spread plus the fee, not an edge.
+  - Venue-quote suites: 98 passed, and the same 3 NCAAF registry-data failures appear on clean main.

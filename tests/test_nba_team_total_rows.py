@@ -69,3 +69,60 @@ def test_coverage_join_rows_carry_the_club_only_when_on(monkeypatch):
     on = [r for r in vol.all_game_line_rows("2026-12-06") if r["market"] == "team_totals"]
     n_rows = sum(1 for r in grid if r.get("market") == "team_totals")
     assert len(on) == 2 * n_rows and {r["team"] for r in on} == {"Houston Rockets", "Phoenix Suns"}
+
+
+# --- display fan-in: Kalshi's team-total price lands on ITS club's row only --------------------------------------
+
+def _kalshi_tt_payload():
+    def m(suffix, title, yes, no):
+        return {"ticker": f"KXNBATEAMTOTAL-26DEC06PHXHOU-{suffix}", "series": "KXNBATEAMTOTAL",
+                "event_ticker": "KXNBATEAMTOTAL-26DEC06PHXHOU", "title": title,
+                "yes_ask_dollars": yes, "no_ask_dollars": no}
+    return {"fetched_at": "2026-12-06T19:00:00Z", "series": {"KXNBATEAMTOTAL": {"markets": [
+        m("PHX111", "Phoenix over 110.5 points scored", 0.40, 0.62),
+        m("HOU111", "Houston over 110.5 points scored", 0.66, 0.36),
+    ]}}}
+
+
+def _tt_grid():
+    base = {"sport": "nba", "kind": "game", "event_id": "e1", "market": "team_totals", "segment": "full",
+            "line": 110.5, "sides": ["over", "under"], "home_team": "Houston Rockets", "away_team": "Phoenix Suns",
+            "commence_time": "2026-12-07T00:10:00Z", "best": {}}
+    return [{**base, "team": "Phoenix Suns", "best": {"over": {}, "under": {}}},
+            {**base, "team": "Houston Rockets", "best": {"over": {}, "under": {}}}]
+
+
+def _fanin(monkeypatch):
+    import time
+
+    from syndicate.features.shared import kalshi_catalogue as cat
+    from syndicate.features.shared import venue_quote_adapters as adapters
+    from syndicate.features.shared.venue_quote_fanin import apply_venue_quotes_to_grid
+
+    monkeypatch.setitem(cat.SERIES_SPORT, "KXNBATEAMTOTAL", "nba")
+    monkeypatch.setattr(adapters, "_artifact", lambda parts: (_kalshi_tt_payload(), time.time()))
+    grid = _tt_grid()
+    games = [{"event_id": "e1", "home_team": "Houston Rockets", "away_team": "Phoenix Suns"}]
+    quotes = adapters.kalshi_outcome("nba", "2026-12-06", games=games).quotes
+    result = apply_venue_quotes_to_grid(grid, "nba", "2026-12-06",
+                                        collected={"quotes": {q.key: q for q in quotes}, "by_source": {}})
+    return grid, quotes, result
+
+
+def test_fanin_off_publishes_and_paints_nothing(monkeypatch):
+    monkeypatch.delenv("SYNDICATE_KALSHI_TEAM_TOTALS", raising=False)
+    grid, quotes, _ = _fanin(monkeypatch)
+    assert not [q for q in quotes if q.market == "team_totals"]
+    assert all(not any(r["best"].values()) for r in grid)
+
+
+def test_fanin_on_paints_each_clubs_own_price(monkeypatch):
+    monkeypatch.setenv("SYNDICATE_KALSHI_TEAM_TOTALS", "on")
+    grid, quotes, _ = _fanin(monkeypatch)
+    tt = [q for q in quotes if q.market == "team_totals"]
+    assert len(tt) == 4 and all("@" in q.key and q.game for q in tt)
+    phx, hou = grid
+    probs = {(r["team"], s): r["best"].get(s, {}).get("price_source") for r in grid for s in ("over", "under")}
+    assert set(probs.values()) == {"kalshi"}, probs
+    # Phoenix's over takes the PHX contract's YES (0.40 -> plus money); Houston's the HOU YES (0.66 -> minus money).
+    assert phx["best"]["over"]["price"] > 0 > hou["best"]["over"]["price"]
