@@ -1372,6 +1372,7 @@ fl_watch.py to 12:30 AM CST. Next: late-game 'book off' display (default-off). b
 - CHILD 2026-12-06: lane college-rung-rows opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-06: lane college-polymarket-tokens opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-06: lane ncaab-resim-official-fallback opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+- CHILD 2026-12-06: lane ncaab-model-key-exits opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
@@ -1685,6 +1686,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: BUILT cf8235769 (default-off, tests 72 pass incl. 7 new; queued 12-22, needs LOAD YES). SIZE, fleet live_evidence last 20 days: pbp_score_mismatch refused NCAAB 188 of 40,379 lane ticks (0.47%, 165 games, nearly all ONE tick), WNCAAB 238 of 12,792 (1.9%, 202 games). The Texas A&M case itself refused one tick (22:22:30Z) and recovered. Small value per game; mostly WNCAAB.
 - Side finding 2026-12-06 (Miss Valley St @ North Texas, 0 of 13 rows): NOT a join or mismatch bug. Lane priced every tick 21:06-22:30Z (rail readings 21:23-22:23Z: 25/25, 16/16, 11/11, 10/10 rows modelled). At 22:32:37Z it refused key_player_out (UNT:Reece Robinson:off_floor): the starter subbed out at H1 15:14 after 5 min and never returned, and the off_floor gate fires 8 min into H2 by design. Gate cost 12-05: 27 of ~4,054 NCAAB lane ticks, 18 games. Candidate (not built): model the exit by pinning the player at the foul limit, as foul-outs are.
+- Blocked by: none
+
+### ncaab-model-key-exits — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Model a key player exit (off_floor, injury, ejection) in the NCAAB/WNCAAB live re-sim by pinning the player at the foul limit, instead of refusing the game key_player_out; default-off SYNDICATE_COLLEGE_LIVE_MODEL_KEY_EXITS (coordinator 12-06 on the user's never-throw-out-a-game rule)
+- Files: syndicate/features/ncaab/live_resim.py (the key-exit gate in build_live_lens_snapshot, _gate_published_rows, and a pin helper ONLY), tests/test_ncaab_live_model_key_exits.py (NEW)
+- Hypothesis: Pricing without the exited player beats no price: the engine already drops lineups holding a player at the foul limit, so a pinned exit is modelled the way a foul-out is.
+- Falsification test: n/a
+- Verification: 
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
