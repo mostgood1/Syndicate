@@ -278,3 +278,25 @@ def test_soccer_game_final_in_match_box_is_neither_live_nor_stale(tmp_path):
     _, n_live, _ = ow.game_rows("soccer", "soccer", scan, now, False)
     assert n_live == 1
     assert len(scan["_stale_games"]) == 1 and "Genoa" in scan["_stale_games"][0]
+
+
+def test_game_with_refused_resim_stays_live_by_its_newest_row(tmp_path):
+    """12-06: WSH @ TEN kept writing game_state=live rows without live_state_as_of after its re-sim was refused
+    (key_player_out); the frozen live_state_as_of dropped it from the live count."""
+    import datetime as dt
+    root, cache = tmp_path / "data", tmp_path / "cache"
+    cache.mkdir()
+    rows = [_row("2026-12-06T18:11:00+00:00", eid="g1")]
+    later = _row("2026-12-06T18:39:00+00:00", eid="g1")
+    later.update(live_state_as_of=None, state_home_score=None, state_away_score=None)
+    rows.append(later)
+    _ledger(root, rows)
+    scan = ow.scan_sport(str(root), "ncaab", cache)
+    assert scan["games"]["g1"]["last_row_game_state"] == "live"
+    now = dt.datetime(2026, 12, 6, 18, 40, tzinfo=dt.timezone.utc)
+    _, n_live, _ = ow.game_rows("ncaab", "ncaab", scan, now, False)
+    assert n_live == 1 and scan["_stale_games"] == []
+    # a game whose newest row is not live stays out once its state is old
+    s2 = dict(scan, games={"g1": dict(scan["games"]["g1"], last_row_game_state="final")})
+    _, n_live2, _ = ow.game_rows("ncaab", "ncaab", s2, now, False)
+    assert n_live2 == 0

@@ -420,6 +420,9 @@ def update_game(g: dict[str, Any], r: dict[str, Any]) -> None:
     g["first"] = min(g.get("first") or rec, rec) if rec else g.get("first")
     if rec >= (g.get("last") or ""):
         g["last"] = rec
+        # The NEWEST row's own game_state (None included): a game whose re-sim is refused (key_player_out,
+        # uninformative_probability) keeps writing `game_state=live` rows with no live_state_as_of.
+        g["last_row_game_state"] = r.get("game_state")
         for k in ("state_home_score", "state_away_score", "state_period", "state_clock_seconds", "game_state",
                   "live_state_as_of", "home_score", "away_score"):
             if r.get(k) is not None:
@@ -453,7 +456,7 @@ def update_game(g: dict[str, Any], r: dict[str, Any]) -> None:
                 w[wr] = w.get(wr, 0) + 1
 
 
-LEDGER_CACHE_VERSION = 2
+LEDGER_CACHE_VERSION = 3  # v3 (2026-12-06): last_row_game_state
 SOCCER_FINALS_LOOKBACK_H = 36
 
 
@@ -1029,6 +1032,11 @@ def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp
     for eid, g in (scan.get("games") or {}).items():
         ls = parse_iso(g.get("live_state_as_of")) or parse_iso(g.get("last"))
         live = ls is not None and (now - ls).total_seconds() <= LIVE_STATE_FRESH_S
+        if not live and g.get("last_row_game_state") == "live":
+            # Re-sim refused (12-06: WSH @ TEN after a key player went out): the model state froze, but the game is
+            # still being written as live. Live by its newest row; the state time shown stays the frozen one.
+            last_row = parse_iso(g.get("last"))
+            live = last_row is not None and (now - last_row).total_seconds() <= LIVE_STATE_FRESH_S
         if live and sport == "soccer" and g.get("game_pk") in (scan.get("_finals") or ()):
             live = False  # final per the live_state match_box: not live, so never STALE
         games.append((not live, -(ls.timestamp() if ls else 0), eid, g, live, ls))
