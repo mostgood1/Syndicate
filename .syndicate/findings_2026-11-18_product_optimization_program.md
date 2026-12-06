@@ -929,6 +929,23 @@ side under a fair that still carries margin: it says "the book's yes is too dear
 
 Read: nothing to build on the sim side. The actionable part is the FAIR: book_margin_model looks to under-remove margin
 on one-sided soccer props, which would overstate admission EV for any yes bet (live price cells: predicted EV +24% to
-+42%, realised -50% to +12%). Soccer is paper-only, so no money risk. Lead to the soccer owner.
++42%, realised -50% to +12%). CORRECTION 2026-12-06: soccer is NOT paper-only (141 live-money soccer orders), so an overstated yes-side fair is a money path; the lead stands with that priority. Lead to the soccer owner.
 Also checked and left: nfl|h2h|q3|pregame (-0.0243 [-0.0470, -0.0024], fails FDR) is the football owner's queued cell,
 registered for the 12-08 #752 re-grade.
+
+## 17. Stale quotes and the live game-line cells: no cell-level edge rides on stale quotes (2026-12-06 ~10:45 AM CST, session a9fdc75f, evaluation owner)
+
+Coordinator ask: NHL found some live green edge came from stale book quotes; consider a stale-quote filter for every
+green cell. Read-only, one load of the fleet scorecard state (`/c/tmp/optprog_quote_age.py`, nice 19): 28d to 12-06,
+every live game-line cell split by the `quote_age` bucket of its graded (EARLIEST) sighting, fresh < 120 s, aging
+120-600 s, stale >= 600 s; game-level Brier gap model - market, 1,000-draw bootstrap.
+
+- Stale is a small share: e.g. ncaab spreads 65 of 10,825 rows, ncaab totals 29 of 9,344, nba totals 29 of 4,106.
+- No cell beats the market in ANY band at the cell level; no stale band reads significantly better than its fresh
+  band (nba totals_alt stale +0.0440 is WORSE; ncaab spreads stale -0.0157 [-0.0413, +0.0104] on 48 games is the only
+  negative stale read and it is not significant).
+- So the stale-quote risk lives inside the owners' NARROWER green rules (gap bands, first sighting, half), not in the
+  cells. A filter at the scorecard cell level would change nothing. The check that matters is per green rule: re-grade
+  each rule with quote age < 120 s at the sighting as a condition (CBB did; NHL found the stale share). Caveat: the
+  scorecard's `ba` is the age at the earliest sighting, not at the bet.
+
