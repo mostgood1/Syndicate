@@ -997,7 +997,9 @@ def run_nightly(
     the same in shadow and apply; only `effective_min_ev_pct` reads the mode.
     """
     mode = tuner_mode()
-    if mode == MODE_OFF:
+    # The whole-cell CLV rule needs tonight's verdicts even when the band tuner is off
+    # (its own switch; otherwise `apply` would read stale or missing verdicts).
+    if mode == MODE_OFF and cell_clv_mode() == MODE_OFF:
         return {"ran": False, "reason": "off"}
     current = now or _utc_now()
     today = current.strftime("%Y-%m-%d")
@@ -1113,7 +1115,7 @@ def maybe_run_nightly(*, now: datetime | None = None) -> dict[str, Any]:
     The in-process memo keeps the per-cycle cost at a clock read; the
     persisted `last_run_date` keeps a restart from running twice in a day.
     """
-    if tuner_mode() == MODE_OFF:
+    if tuner_mode() == MODE_OFF and cell_clv_mode() == MODE_OFF:
         return {"ran": False, "reason": "off"}
     current = now or _utc_now()
     today = current.strftime("%Y-%m-%d")

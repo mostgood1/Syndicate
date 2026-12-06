@@ -138,3 +138,15 @@ def test_commit_reads_state_for_cell_clv_apply_and_refuses_the_row(env, monkeypa
     assert off["min_ev_cut_sources"] == {"base": 1}
     assert on["min_ev_cut_sources"] == {"cell_clv": 1}
     assert on["refusals"].get("below_min_ev_pct") == 1 and not on["positions"]
+
+
+def test_nightly_runs_for_cell_clv_when_the_band_tuner_is_off(env, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_MIN_EV_TUNER", "off")
+    assert _run(_cell(60, -2.0)) == {"ran": False, "reason": "off"}
+    monkeypatch.setenv("SYNDICATE_MIN_EV_TUNER_CELL_CLV", "apply")
+    out = _run(_cell(60, -2.0))
+    assert out["ran"] and out["state"]["cells"][CELL]["cell_clv"]["verdict"] == T.CELL_CLV_LOSES
+    # The band tuner's own cut still never applies while its mode is off.
+    row = {"venue": "kalshi", "sport": "ncaaf", "market": "totals"}
+    assert T.effective_min_ev_pct(row, base_min_ev_pct=0.0, selected_date="2026-10-10",
+                                  state=out["state"]) == (6.0, "cell_clv")
