@@ -456,6 +456,7 @@ REASON_UNREADABLE_TITLE = "unreadable_title"
 # reached a counter. `unreadable_title: 1,362` therefore mixed grammars-to-write
 # with shapes-we-understand-and-decline, and no reader could tell which.
 REASON_RECOGNISED_UNPRICEABLE = "recognised_but_no_board_market"
+REASON_TITLE_SERIES_SEGMENT = "title_segment_disagrees_with_series"
 
 
 # SEGMENT WINNER, in the five wordings production actually sends. Sampled
@@ -506,6 +507,22 @@ _SEGMENT_SPREAD_WORDS = re.compile(
     r"^\s*(?P<team>.+?)\s+wins?\s+the\s+"
     r"(?P<ord>1st|2nd|3rd|4th)\s+(?:half|quarter)\s+by\s+"
     r"(?:over|under|more\s+than|less\s+than)\s+\d+(?:\.\d+)?\s+.+?\s*\??\s*$",
+    re.IGNORECASE,
+)
+
+
+# The two shapes above, READ rather than declined, and only while their env is on (see `NBA_SEGMENT_LINES_ENV`).
+_SEGMENT_SPREAD_PARSE = re.compile(
+    r"^\s*(?P<team>.+?)\s+wins?\s+the\s+"
+    r"(?P<ord>1st|2nd)\s+half\s+by\s+"
+    r"(?P<direction>over|more\s+than)\s+(?P<line>\d+(?:\.\d+)?)\s+points?\s*\??\s*$",
+    re.IGNORECASE,
+)
+_TEAM_POINTS_SCORED = re.compile(
+    # NO COLON IN THE CLUB: '1st Half: Over 115.5 points scored' and 'Full Game: Over 230.5 points scored' are GAME
+    # totals, and a `.+?` club would read their period label as a team (caught by the 12-06 replay: 617 refusals).
+    r"^\s*(?P<team>[^:?]+?)\s+(?P<direction>over|under)\s+(?P<line>\d+(?:\.\d+)?)\s+"
+    r"(?:(?P<ord>1st|2nd)\s+half\s+)?points\s+scored\s*\??\s*$",
     re.IGNORECASE,
 )
 
@@ -1787,6 +1804,63 @@ _SERIES_SEGMENT: dict[str, str] = {
 # means full -- the same default `_game_line_from_final_box` uses.
 FULL_GAME_SEGMENT = "full"
 
+# NBA SEGMENT LINES AND TEAM TOTALS, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-06). ABSENT = OFF.
+#
+# Measured 12-06 19:07Z on the fleet: Kalshi lists 4,124 NBA markets, and the join matched 255 -- every one
+# full-game. All 1H/2H and quarter totals and spreads (1,148 markets) refused `segment_has_no_matching_series`
+# against board rows at the SAME segment (`q1->KXNBA1QTOTAL` 27, `h1->KXNBA1HTOTAL` 24, ...), because these
+# series were never listed above and listing a series is the affirmative "we trade it" statement. The board
+# carries NBA h1/h2/q1-q4 totals and spreads, so the pairing is the same wager on both sides.
+#
+# Basketball "wins the 1st half by over 8.5 points" is the -8.5 handicap exactly (half-point line, no push),
+# so the margin-vs-handicap caveat on `KXMLBF5SPREAD` does not apply.
+NBA_SEGMENT_LINES_ENV = "SYNDICATE_KALSHI_NBA_SEGMENT_LINES"
+_NBA_SEGMENT_SERIES: dict[str, str] = {
+    "KXNBA1HTOTAL": "h1", "KXNBA2HTOTAL": "h2",
+    "KXNBA1QTOTAL": "q1", "KXNBA2QTOTAL": "q2", "KXNBA3QTOTAL": "q3", "KXNBA4QTOTAL": "q4",
+    "KXNBA1HSPREAD": "h1", "KXNBA2HSPREAD": "h2",
+    "KXNBA1QSPREAD": "q1", "KXNBA2QSPREAD": "q2", "KXNBA3QSPREAD": "q3", "KXNBA4QSPREAD": "q4",
+}
+
+# 'Phoenix over 98.5 points scored' (KXNBATEAMTOTAL, 266 on 12-06) and 'Oklahoma City over 67.5 1st half points
+# scored' (KXNBA1HTEAMTOTAL, 154). One club's points: the board row is `market="team_totals"` with `team` = the
+# club's full name (row shape agreed with lane basketball-owner 12-06). Off, these keep refusing
+# `recognised_but_no_board_market` exactly as before.
+TEAM_TOTALS_ENV = "SYNDICATE_KALSHI_TEAM_TOTALS"
+
+# 'Los Angeles L over 112.5 points scored', 'Los Angeles C wins by over 4.5 points': Kalshi tells the two LA clubs apart
+# by an INITIAL. `kalshi_board_join._side_for_team` matched name tokens as a subset, so the 'l' token named neither
+# club and every LA market refused `team_side_unresolved` (part of the 137 on 12-06). On, a trailing one-letter token
+# matches the first letter of a name token, still only against this game's two clubs, and ambiguity still refuses.
+CITY_INITIAL_NAMES_ENV = "SYNDICATE_KALSHI_CITY_INITIAL_NAMES"
+_TEAM_TOTAL_SERIES: dict[str, str] = {"KXNBATEAMTOTAL": "full", "KXNBA1HTEAMTOTAL": "h1"}
+
+
+def _env_on(name: str) -> bool:
+    import os as _os
+
+    return str(_os.environ.get(name) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def nba_segment_lines_on() -> bool:
+    return _env_on(NBA_SEGMENT_LINES_ENV)
+
+
+def team_totals_on() -> bool:
+    return _env_on(TEAM_TOTALS_ENV)
+
+
+def city_initial_names_on() -> bool:
+    return _env_on(CITY_INITIAL_NAMES_ENV)
+
+
+def _env_series_segment(key: str) -> str | None:
+    if nba_segment_lines_on() and key in _NBA_SEGMENT_SERIES:
+        return _NBA_SEGMENT_SERIES[key]
+    if team_totals_on() and key in _TEAM_TOTAL_SERIES:
+        return _TEAM_TOTAL_SERIES[key]
+    return None
+
 
 # Tokens that mean "this series settles on PART of a game". A series carrying
 # one of these that is NOT in the table above is a segment market we have never
@@ -1903,6 +1977,9 @@ def segment_for_series(series: Any) -> str | None:
     """
     key = str(series or "").strip().upper()
     known = _SERIES_SEGMENT.get(key)
+    if known is not None:
+        return known
+    known = _env_series_segment(key)
     if known is not None:
         return known
     if _looks_like_a_segment(key):
@@ -2130,6 +2207,31 @@ def _parse_title(title: str) -> dict[str, Any] | None:
             "side": "over",
         }
 
+    if nba_segment_lines_on():
+        match = _SEGMENT_SPREAD_PARSE.match(title)
+        if match:
+            period = "h1" if match.group("ord").lower() == "1st" else "h2"
+            return {
+                "grammar": GRAMMAR_TEAM_SPREAD,
+                "subject": match.group("team").strip(),
+                "stat_text": f"spreads_{period}",
+                "line": float(match.group("line")),
+                "side": "over",
+                "title_segment": period,
+            }
+    if team_totals_on():
+        match = _TEAM_POINTS_SCORED.match(title)
+        if match:
+            ordinal = (match.group("ord") or "").lower()
+            return {
+                "grammar": GRAMMAR_TEAM_SPREAD,
+                "subject": match.group("team").strip(),
+                "stat_text": "team_totals",
+                "line": float(match.group("line")),
+                "side": match.group("direction").strip().lower(),
+                "title_segment": {"1st": "h1", "2nd": "h2"}.get(ordinal, "full"),
+            }
+
     # BEFORE `_TEAM_SPREAD` and `_MONEYLINE`. "Texas wins first 5 innings by
     # over 2.5 runs?" contains "wins", and a looser pattern reading it as a
     # moneyline would price the game winner as though it were a run line.
@@ -2316,6 +2418,11 @@ def classify_market(market: Mapping[str, Any]) -> dict[str, Any]:
             # UNDERSTOOD, DECLINED, AND SAID SO. Not a grammar to write.
             return {"status": "refused", "reason": known, "series": series}
         return {"status": "refused", "reason": REASON_UNREADABLE_TITLE, "series": series}
+
+    title_segment = parsed.get("title_segment")
+    if title_segment is not None and segment_for_series(series) != title_segment:
+        # The title says one period and the series settles on another: not one bet. Refused by name.
+        return {"status": "refused", "reason": REASON_TITLE_SERIES_SEGMENT, "series": series}
 
     # A GAME TOTAL IS RESOLVED BY ITS UNIT, not by the general vocabulary. The
     # `_TEAM_TOTAL` grammar matches `Over <line> <anything>?`, so its tail has

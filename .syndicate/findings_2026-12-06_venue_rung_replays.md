@@ -66,3 +66,23 @@ Script: `C:\tmp\pm_deposit\fbanch.py <date> <sport>` (fleet venv, nice 19).
 - **2026-12-06 18:25Z AE REPLAY PASS (anchored football rungs, nfl: SYNDICATE_FOOTBALL_RUNG_ROWS=on plus
   SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES adding nfl).** Football's relay called this item AD. NCAAF was not replayed:
   there is no anchored NCAAF file for today. Add ncaaf only after its own replay.
+
+## 2026-12-06 ~19:45Z: Kalshi NBA half/quarter lines, team totals, LA city initials (branch portfolio-monitor/kalshi-nba-segments)
+
+Fleet Kalshi state at the replay: 4,124 NBA markets. Board: the 12-06 layer2 shortlist, 1,186 NBA rows. Script:
+`C:\tmp\pm_deposit\knba2.py <date>`. The Polymarket join was not touched.
+
+- **OFF** (all three envs absent): 246 matches, all full-game. 1,148 half and quarter totals and spreads refused
+  `segment_has_no_matching_series`, because those series were never listed in `_SERIES_SEGMENT`. 137 refused
+  `team_side_unresolved` ("Los Angeles L/C"). 420 team totals refused `recognised_but_no_board_market`.
+  With the synthetic team rows added and the envs off, the result is identical (246), so off changes nothing.
+- `SYNDICATE_KALSHI_NBA_SEGMENT_LINES=on`: 246 -> 389. These are 1H, 2H and quarter totals and spreads paired with
+  the board's h1/h2/q* rows. The rest refuse `no_matching_board_row`: the board carries few segment lines.
+  Ladders checked: 65, violating 0.
+- `SYNDICATE_KALSHI_CITY_INITIAL_NAMES=on`: `team_side_unresolved` 137 -> 0 and KXNBASPREAD 83 -> 93.
+- `SYNDICATE_KALSHI_TEAM_TOTALS=on`: matched against synthetic `team_totals` rows in basketball's shape, both
+  clubs at every half point. That gave 838 matches (KXNBATEAMTOTAL 530, KXNBA1HTEAMTOTAL 308) and 0 matches
+  priced on the other club's row. The first run read "1st Half: Over ..." as a team, which caused 617 refusals;
+  that is fixed and pinned by a test. Real matches need basketball's board rows, so re-replay once they exist.
+- Every one of these is a betting change (new Kalshi rows can be priced and ordered), so they need a window and
+  LOAD YES. They are refresh-worker env only.
