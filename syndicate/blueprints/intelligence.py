@@ -3797,8 +3797,12 @@ def prop_price_edges(payload: Any, window: str = "28d") -> dict[str, Any]:
         return {"ok": False, "error": "no_scorecard"}
     win = ((payload.get("windows") or {}).get(window)) or {}
     cells: dict[str, dict[str, Any]] = {}
+    # 2026-12-06 (coordinator: make the pregame grades easy to act on, display-only, default-off): PREGAME prop groups
+    # that hold go to their own map, so a live row never borrows a pregame grade. The page shows them only when the
+    # browser has opted in to pregame grades (the rail's PREGAME GRADES box).
+    pregame_cells: dict[str, dict[str, Any]] = {}
     for row in win.get("price_cells") or []:
-        if not isinstance(row, dict) or row.get("phase") != "live" or row.get("verdict") != "edge_holds":
+        if not isinstance(row, dict) or row.get("phase") not in ("live", "pregame") or row.get("verdict") != "edge_holds":
             continue
         market = str(row.get("market") or "").strip().lower()
         ci = row.get("roi_ci95")
@@ -3810,10 +3814,12 @@ def prop_price_edges(payload: Any, window: str = "28d") -> dict[str, Any]:
         except (TypeError, ValueError):
             continue
         key = f"{str(row.get('sport') or '').strip().lower()}|{market}|{row.get('segment') or 'full'}"
-        cells[key] = {f: row.get(f) for f in ("realised_roi", "roi_ci95", "games", "dates", "predicted_ev")}
+        target = cells if row.get("phase") == "live" else pregame_cells
+        target[key] = {f: row.get(f) for f in ("realised_roi", "roi_ci95", "games", "dates", "predicted_ev")}
     meta = payload.get("sim_gap_ev") or {}
     return {"ok": True, "generated_at": payload.get("generated_at"), "window": window,
-            "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {}, "cells": cells}
+            "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {}, "cells": cells,
+            "pregame_cells": pregame_cells}
 
 
 @intelligence_bp.get("/api/intelligence/prop-price-edges")
