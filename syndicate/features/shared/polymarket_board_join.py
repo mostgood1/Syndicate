@@ -220,6 +220,25 @@ _PROP_FAMILIES_BY_LEAGUE: dict[str, dict[str, str]] = {
         "pts": "player_points",
         "ast": "player_assists",
     },
+    # NFL  [2026-12-06, lane portfolio-monitor]. MEASURED 2026-12-06 ~17:40Z, Sunday slate: ~3,400 NFL
+    # `astatc-nfl-*` player props listed, 0 matched, because the league had no family map. Listed then:
+    # recyd 530, td 456, rec 359, ryd 234, pyd 195, fpts 99, ptd 88, ratt/patt/pcmp 66 each, scrim 45,
+    # int 44, lrec 38 (e.g. `astatc-nfl-jax-chi-2026-12-06-recyd-dswi-gte10`). Every family here is a
+    # `gte<N>` count the board prices as over/under N-0.5, keyed to the board's own football vocabulary
+    # (`market_keys._FOOTBALL`). NOT admitted: `td` (the board's anytime-TD row is yes/no with no line,
+    # so it needs its own side/line rule in the join AND the executor), `int` (no canonical board key
+    # yet), `fpts`/`scrim`/`lrec` (no board market). Reaches nothing until `nfl` is named in
+    # `SYNDICATE_POLYMARKET_PROP_LEAGUES`.
+    "nfl": {
+        "recyd": "player_reception_yds",
+        "rec": "player_receptions",
+        "ryd": "player_rush_yds",
+        "pyd": "player_pass_yds",
+        "ptd": "player_pass_tds",
+        "patt": "player_pass_attempts",
+        "ratt": "player_rush_attempts",
+        "pcmp": "player_pass_completions",
+    },
 }
 PROP_LEAGUES_ENV = "SYNDICATE_POLYMARKET_PROP_LEAGUES"
 # Resolver lookups key a player prop by its CANONICAL market (`_resolver_key`). DEFAULT ON since the user's
