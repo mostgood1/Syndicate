@@ -1620,6 +1620,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: A cell joins the allowlist only if its forward game-clustered Brier gap CI is wholly below 0
 - Verification: record mode: live_evidence/nfl rows carry extra.recordDistributions on in-band refusal ticks; off: snapshot byte-identical to today
 - Blocked by: none
+- STATUS 2026-12-06 12:20 PM CST: per-cell grade done (findings_2026-12-06_nfl_live_cells.md, no cell beats; Q4 15pp+ spreads and 5pp+ totals LOSE); switch built default-off on PR #176 (3c2c868a1), 30 new tests + 270 NFL live tests pass. Load plan: record mode after MNF (betting change no, refresh-worker restart + env key, claims + preflight); any priced cell waits for a window + LOAD YES. Nothing loaded.
 
 ### college-pregame-margin-width — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
@@ -1638,6 +1639,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: artifact rows for today's NFL slate: every game matched to an odds event_id, per-segment row counts, P(home)+P(away)=1
 - Blocked by: none
+- STATUS 2026-12-06 12:20 PM CST (Amyn 'yes grab everything'): built on PR #176 (402f7b476); written once by hand to nfl_source/model_rungs/2026-12-06.json (28,428 rows: 11,446 game-line segment rungs + 16,982 prop rungs, prop self-check 1,659/1,659 within 1e-4), 2026-12-07.json (2,439), ncaaf_source/model_rungs/2026-12-12.json (1,022). Nothing reads them; execution replays before un-refusing NFL/NCAAF alt rows. Owed: daily schedule after the replay accepts the shape; per-series no_matching_board_row counts asked of execution. Betting change no.
 
 ### college-rung-rows — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
