@@ -1285,6 +1285,11 @@ def build_live_lens_snapshot(
         [item[3] for item in prepared], env=env, summaries_out=anchor_summaries)
     anchor_ctx = (_close_anchor.TickContext(mode_=anchor_mode, date_str=str(date_str), summaries=anchor_summaries)
                   if anchor_mode != "off" else None)
+    # PER-CELL DISTRIBUTIONS (lane `nfl-live-cells`, 2026-12-06): ABSENT IS OFF, and off runs none of it.
+    from syndicate.features.nfl import live_distributions as _cells
+
+    cells_on = _cells.wants_unguarded_result(env)
+    cells_tally = {"recorded": 0, "priced_spreads": 0, "priced_totals": 0}
 
     started = time.monotonic()
     out_games: list[dict[str, Any]] = []
@@ -1292,6 +1297,7 @@ def build_live_lens_snapshot(
     for _remaining, names, resolved, live_row in prepared:
         state: Any = None
         anchor_block: dict[str, Any] | None = None
+        cells_block: dict[str, Any] | None = None
         exit_status = exit_statuses.get(
             str((live_row or {}).get("event_id") or "").strip() if isinstance(live_row, Mapping) else ""
         )
@@ -1316,8 +1322,12 @@ def build_live_lens_snapshot(
                 state,
                 home_offense=float(home_off), home_defense=float(home_def),
                 away_offense=float(away_off), away_defense=float(away_def),
-                sims=n_sims, env=env, band_guard=anchor_ctx is None,
+                sims=n_sims, env=env, band_guard=anchor_ctx is None and not cells_on,
             )
+            if cells_on:
+                # Keep the histograms of an in-band tick, then restore the band refusal exactly as before.
+                cells_block = _cells.record_block(result, state)
+                result = _cells.guarded(result, anchor_active=anchor_ctx is not None)
             if anchor_ctx is not None:
                 result, anchor_block = _close_anchor.resolve(
                     result, state=state,
@@ -1341,6 +1351,9 @@ def build_live_lens_snapshot(
             "home_code": names["home_team"],
             "gameLens": build_game_lens(state, result, live_state_as_of=generated_at),
         })
+        if cells_on:
+            for key, value in _cells.attach(out_games[-1]["gameLens"], cells_block, state, env).items():
+                cells_tally[key] += value
         if exit_status is not None:
             out_games[-1]["playersOut"] = exit_status.to_dict()["players_out"]
         if anchor_block is not None:
@@ -1358,6 +1371,10 @@ def build_live_lens_snapshot(
     # has a box. One GET per in-progress game per tick, under its own wall clock. Never raises.
     coverage["live_player_stats"] = _attach_live_player_stats(box_targets)
     coverage["player_exits"] = exit_tally
+    if cells_on:
+        coverage["live_distributions"] = {"mode": _cells.mode(env), **cells_tally}
+        print("[nfl_live_resim] LIVE_DISTRIBUTIONS_TICK "
+              + " ".join(f"{k}={v}" for k, v in coverage["live_distributions"].items()), flush=True)
     if anchor_ctx is not None:
         coverage["close_anchor"] = anchor_ctx.coverage()
         print("[nfl_live_resim] CLOSE_ANCHOR_TICK "
