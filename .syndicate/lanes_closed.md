@@ -20116,3 +20116,13 @@ the full block, including any ORPHANED 'to resume' note.
 - Files: none (ledger-only)
 - Verdict: GOAL MET — owner_liveness SAFE (owner 241m idle, block 243m old), dry run + apply verified, no new invariant FAIL.
 - Moved: closed-lane-archive-20261205-1652. Waited: closed-lane-archive-20261205-1855 (owner 114m < 240m). Detail: log/2026-12-06.md.
+
+### closed-lane-archive-20261205-2305 — CLOSED 2026-12-05 (GOAL MET: 1 block archived) — opened 2026-12-05 — session 66f1ce3b-4b4c-45e8-919f-57d8162a1603
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE for 1 of 2 CLOSED; moved `closed-lane-archive-20261205-1855`; `closed-lane-archive-20261205-2054` WAIT (owner 128m). Table in `.syndicate/log/2026-12-06.md`. Betting change no.
+
+### closed-lane-archive-20261206-0100 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session f7fce4e1-e091-44b9-b15e-841318cedc65
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE for 1 of 2 CLOSED; moved `closed-lane-archive-20261205-2054`; `closed-lane-archive-20261205-2305` WAIT (owner 111m). Table in `.syndicate/log/2026-12-06.md`. Betting change no.
