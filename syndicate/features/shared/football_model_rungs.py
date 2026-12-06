@@ -120,3 +120,106 @@ def rung_rows(
             rows.append({**base, "market": "totals_alt", "segment": segment, "side": side,
                          "selection": side.capitalize(), "line": line, "model_prob": round(p, 6)})
     return rows
+
+
+# ---------------------------------------------------------------- NFL player props
+#
+# The prop model is PARAMETRIC (`nfl/props._nfl_prop_model_probability`: season-rate mean + spread, Normal/log-normal
+# blend for yardage, Poisson for counts), so it prices any line. The week's projection artifact
+# (`nfl_prop_projections_<season>_wk<week>.json`) carries one row per quoted (player, stat, line) with the mean, sd and
+# sample size it used; every row of one (player, stat) shares them, so one row is enough to price the whole ladder.
+# Every emitted rung is checked against the artifact's own probability at the artifact's own line (`check`), so a mean
+# that was adjusted somewhere this module cannot see shows up as a mismatch instead of a silently different price.
+
+# Projection stat -> the odds feed's market key (the board's prop rows and `fetch_alt_ladders` use these).
+PROP_MARKET_KEYS = {
+    "passing_yards": "player_pass_yds", "passing_tds": "player_pass_tds", "passing_attempts": "player_pass_attempts",
+    "interceptions": "player_pass_interceptions", "rushing_yards": "player_rush_yds",
+    "rushing_attempts": "player_rush_attempts", "receiving_yards": "player_reception_yds",
+    "receptions": "player_receptions", "anytime_td": "player_anytime_td",
+}
+# Yardage ladders step by 5 (x4.5 / x9.5: every 10-yard venue rung and the books' 5-yard alts); counts by 1.
+_PROP_STEP = {"passing_yards": 5.0, "rushing_yards": 5.0, "receiving_yards": 5.0}
+
+
+def _prop_lines(stat: str, mean: float, sd: float | None) -> list[float]:
+    step = _PROP_STEP.get(stat, 1.0)
+    width = 4.0 * (sd if sd and sd > 0 else max(1.0, mean ** 0.5))
+    top = mean + width
+    out, x = [], step - 0.5
+    while x <= top:
+        out.append(round(x, 1))
+        x += step
+    return out
+
+
+def prop_rung_rows(
+    projection_rows: Iterable[Mapping[str, Any]],
+    events: Mapping[frozenset, Mapping[str, Any]],
+    *,
+    band: tuple[float, float] = P_BAND,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Over/under rows at every ladder rung for each (game, player, stat) in the projection artifact.
+
+    `events` maps frozenset({home, away}) (canonical lower-case names) to the odds event. Returns (rows, tally); the
+    tally's `check_mismatch` counts artifact rows whose own probability this pricer does not reproduce."""
+    from syndicate.features.nfl.props import _nfl_prop_model_probability
+
+    tally: dict[str, int] = {}
+
+    def bump(key: str, n: int = 1) -> None:
+        tally[key] = tally.get(key, 0) + n
+
+    seen: dict[tuple[str, str, str], Mapping[str, Any]] = {}
+    for r in projection_rows:
+        parts = str(r.get("market") or "").split("::")
+        stat = parts[0]
+        if stat not in PROP_MARKET_KEYS or len(parts) < 2:
+            bump("unknown_stat")
+            continue
+        try:
+            mean = float(r.get("projected_value"))
+            n = int(r.get("sample_games") or 0)
+        except (TypeError, ValueError):
+            bump("no_mean")
+            continue
+        sd = r.get("projected_sd")
+        sd = float(sd) if sd is not None else None
+        if len(parts) == 3:
+            try:
+                artifact_line = float(parts[2])
+            except ValueError:
+                artifact_line = None
+            if artifact_line is not None and r.get("sim_projection") is not None:
+                mine = _nfl_prop_model_probability(stat=stat, mean=mean, stdev=sd, n=n, line=artifact_line)
+                bump("checked")
+                if mine is None or abs(mine - float(r["sim_projection"])) > 1e-4:
+                    bump("check_mismatch")
+        seen.setdefault((str(r.get("game_id") or ""), parts[1], stat), {**r, "_mean": mean, "_sd": sd, "_n": n})
+
+    rows: list[dict[str, Any]] = []
+    for (game, player, stat), r in seen.items():
+        teams = frozenset(t.strip().lower() for t in game.split("|"))
+        event = events.get(teams)
+        if event is None:
+            bump("no_odds_event")
+            continue
+        base = {"sport": "nfl", "event_id": event.get("event_id"), "kind": "prop", "segment": "full",
+                "home_team": event.get("home_team"), "away_team": event.get("away_team"),
+                "commence_time": event.get("commence_time"), "player_name": r.get("entity"),
+                "player_team": r.get("player_team"), "market": PROP_MARKET_KEYS[stat], "stat": stat,
+                "price": None, "market_fair_prob": None, "source": SOURCE, "sample_games": r["_n"]}
+        if stat == "anytime_td":
+            p = _nfl_prop_model_probability(stat=stat, mean=r["_mean"], stdev=None, n=r["_n"], line=None)
+            if p is not None and band[0] <= p <= band[1]:
+                rows.append({**base, "side": "yes", "selection": "Yes", "line": None, "model_prob": round(p, 6)})
+                bump("rows:anytime_td")
+            continue
+        for line in _prop_lines(stat, r["_mean"], r["_sd"]):
+            p = _nfl_prop_model_probability(stat=stat, mean=r["_mean"], stdev=r["_sd"], n=r["_n"], line=line)
+            if p is None or not (band[0] <= p <= band[1]):
+                continue
+            rows.append({**base, "side": "over", "selection": "Over", "line": line, "model_prob": round(p, 6)})
+            rows.append({**base, "side": "under", "selection": "Under", "line": line, "model_prob": round(1 - p, 6)})
+            bump(f"rows:{stat}", 2)
+    return rows, tally

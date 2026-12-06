@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from syndicate.features.shared.football_model_rungs import rung_rows  # noqa: E402
+from syndicate.features.shared.football_model_rungs import prop_rung_rows, rung_rows  # noqa: E402
 from syndicate.features.shared.team_aliases import canonical_team  # noqa: E402
 
 SPORT_DIRS = {"nfl": ("nfl_source", "nfl_source"), "ncaaf": ("ncaaf_source/data", "ncaaf_source")}
@@ -88,6 +88,17 @@ def main(argv: list[str] | None = None) -> int:
         for r in got:
             tally[f"{r['market']}:{r['segment']}"] += 1
         rows.extend(got)
+    if args.sport == "nfl":
+        prop_path = root / sim_dir / f"nfl_prop_projections_{args.season}_wk{args.week}.json"
+        if prop_path.exists():
+            by_pair = {frozenset({str(e["home_team"]).strip().lower(), str(e["away_team"]).strip().lower()}): e
+                       for e in ({k: v for k, v in ev.items() if not k.startswith("_")} for ev in events.values())}
+            prop_rows, prop_tally = prop_rung_rows(
+                json.loads(prop_path.read_text(encoding="utf-8")).get("sim_rows") or [], by_pair)
+            rows.extend(prop_rows)
+            tally.update({f"props:{k}": v for k, v in prop_tally.items()})
+        else:
+            tally["props:no_artifact"] += 1
     print("MODEL_RUNGS", args.sport, args.date, "rows", len(rows), dict(sorted(tally.items())), flush=True)
     if args.write:
         out = root / src / "model_rungs" / f"{args.date}.json"

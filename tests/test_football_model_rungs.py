@@ -57,3 +57,38 @@ def test_band_drops_certain_lines_and_segments_are_kept():
 
 def test_no_segments_no_rows():
     assert M.rung_rows("nfl", {}, EVENT) == []
+
+
+def _prop_events():
+    return {frozenset({"detroit lions", "new england patriots"}): EVENT}
+
+
+def test_prop_ladder_reproduces_the_artifact_and_prices_every_rung():
+    from syndicate.features.nfl.props import _nfl_prop_model_probability as f
+    p = f(stat="receiving_yards", mean=60.0, stdev=25.0, n=10, line=54.5)
+    art = [{"game_id": "New England Patriots|Detroit Lions", "market": "receiving_yards::amon-ra st. brown::54.5",
+            "entity": "Amon-Ra St. Brown", "projected_value": 60.0, "projected_sd": 25.0, "sample_games": 10,
+            "sim_projection": p, "player_team": "DET"}]
+    rows, tally = M.prop_rung_rows(art, _prop_events())
+    assert tally["checked"] == 1 and "check_mismatch" not in tally
+    lines = sorted({r["line"] for r in rows})
+    assert 54.5 in lines and all(round((x + 0.5) % 5, 6) == 0 for x in lines)
+    over = {r["line"]: r["model_prob"] for r in rows if r["side"] == "over"}
+    assert over[54.5] == pytest.approx(p, abs=1e-6)
+    assert all(a >= b for a, b in zip([over[x] for x in lines], [over[x] for x in lines][1:]))  # monotone ladder
+    r = rows[0]
+    assert r["market"] == "player_reception_yds" and r["event_id"] == "e1" and r["kind"] == "prop"
+
+
+def test_prop_check_catches_a_mean_this_pricer_cannot_see():
+    art = [{"game_id": "New England Patriots|Detroit Lions", "market": "receptions::x::4.5", "entity": "X",
+            "projected_value": 5.0, "projected_sd": 2.0, "sample_games": 10, "sim_projection": 0.99}]
+    _rows, tally = M.prop_rung_rows(art, _prop_events())
+    assert tally["check_mismatch"] == 1
+
+
+def test_prop_unknown_game_is_counted_not_guessed():
+    art = [{"game_id": "A|B", "market": "receptions::x::4.5", "entity": "X", "projected_value": 5.0,
+            "projected_sd": 2.0, "sample_games": 10}]
+    rows, tally = M.prop_rung_rows(art, _prop_events())
+    assert rows == [] and tally["no_odds_event"] == 1
