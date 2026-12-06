@@ -66030,3 +66030,9 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - why: Amyn 12-06 "Syndicate is informing ME making manual buying decisions ... potentially with pregame info". Opt-in box in the rail colour key adds one line per market (spread/total/ML) to pregame cards from the scorecard's PREGAME groups (`/api/model-scorecard/rail-cells?phase=pregame`). Default off per browser; card colour unchanged.
 - verify (reading 17:31:33Z): `rail-cells?phase=pregame` -> phase=pregame, 97 cells, nfl|h2h|full sim=loses_to_market (baseline 17:30:48Z: phase absent); plain `rail-cells` -> phase=live. Browser pane: box off = 0 strips; ticked = 137 of 137 pregame cards carry the strip; NFL cards read "Spread sim about even / Total sim about even / ML sim worse than market: don't follow it" (screenshot C:\SyndicateProd\rail_tiers_1204\rail_pregame_grades_nfl.jpg). Pane box reset to off.
 - betting change: no
+
+## 2026-12-06 18:48Z owner-watch: refused-re-sim games stay live (fleet-ops-owner, lane owner-watch-dashboard)
+- what: installed scripts/owner_watch/build_owner_watch.py from b0f06d304 into C:\SyndicateProd\owner_watch (backup build_owner_watch.py.bak-20261206b; live copy matched b0f06d304~1). A game whose NEWEST ledger row is game_state=live stays LIVE by that row when its live_state_as_of froze; ledger cache v3 re-reads once. Display only, no fleet role touched.
+- why: an NFL game whose re-sim is refused (key_player_out: WSH @ TEN after Jayden Daniels went out; DET @ ATL; or uninformative_probability) keeps writing live rows with no live_state_as_of (WSH @ TEN: last live_state_as_of 18:11Z, rows through 18:39Z), so it dropped out of the live count (coordinator relay).
+- verify: build 12:48:38 PM CST `ok ... fleet_copy=ok`; WSH @ TEN, DET @ ATL and JAX @ CHI all read LIVE; Needs attention 3 (unchanged, cheat-sheets items). tests/test_owner_watch.py 18 passed.
+- betting change: no
