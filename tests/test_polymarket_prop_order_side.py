@@ -257,8 +257,19 @@ def test_anytime_td_never_buys_a_two_plus_td_contract(monkeypatch):
     assert _resolve(monkeypatch, request=_Two(), slug=slug) is None
 
 
+def test_label_market_rows_refuse_when_canonical_switch_absent(monkeypatch):
+    monkeypatch.delenv("SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET", raising=False)
+
+    class _Label(_TdReq):
+        market = "Anytime TD"
+
+    assert _resolve(monkeypatch, request=_Label(), slug=TD_SLUG) is None
+
+
 def test_label_market_rows_agree_with_the_canonical_slug(monkeypatch):
     """`Anytime TD` (NFL) and `ASSISTS` (NHL) are board LABELS; the slug decodes canonical."""
+    monkeypatch.setenv("SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET", "on")
+
     class _Label(_TdReq):
         market = "Anytime TD"
 

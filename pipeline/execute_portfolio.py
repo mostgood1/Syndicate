@@ -1950,8 +1950,13 @@ def _gte_prop_disagreement(prop: Mapping[str, Any], request: Any, market: str) -
     )
 
     # CANONICAL, like the join: the slug decodes to `player_assists` while a board LABEL row asks for
-    # `assists` (NHL) or `receiving yards` (NFL). The join already matched them as one market.
-    market = canonical_market_key(getattr(request, "sport", None), market) or market
+    # `assists` (NHL) or `receiving yards` (NFL). The join already matched them as one market. Behind
+    # `SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET` on THIS role (live-odds-worker), default OFF: absent,
+    # a label row refuses `prop_slug_market_disagrees` exactly as before.
+    if str(os.environ.get("SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET") or "").strip().lower() in {
+        "1", "on", "true", "yes"
+    }:
+        market = canonical_market_key(getattr(request, "sport", None), market) or market
     if prop.get("market") != market:
         return "prop_slug_market_disagrees"
 
