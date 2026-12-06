@@ -230,3 +230,20 @@ Replay (`C:\tmp\pm_deposit\nfltok.py`, NFL book grid prop rows vs the slate):
 
 The large NFL misses are elsewhere: `fixture_miss` (12-06: 360 / 292 / 292 / 214 by family) and `rung_miss`. Football
 owns both.
+
+### 2026-12-06 23:19Z: club saves re-run with the relief-goalie term (`SYNDICATE_NHL_CLUB_SAVES_RELIEF`, main d5a8c78aa): the replay of record
+
+Same slate snapshot (fetched 23:17:32Z), same join (`SYNDICATE_POLYMARKET_NHL_CLUB_SAVES` on), relief off vs on.
+
+| relief | rows | contracts matched | median gap | p90 | >15 pp | signed median (model - venue) | flips |
+|---|---|---|---|---|---|---|---|
+| off | 247 | 33 of 55 | 0.016 | 0.137 | 3% | -0.007 | BUF 22+ (0.49 vs 0.58), CHI 23+ (0.45 vs 0.60) |
+| on | 227 | 33 of 55 | 0.043 | 0.110 | 3% | +0.035 | CHI 23+ (0.49 vs 0.60), EDM 21+ (0.54 vs 0.48) |
+
+- **Flips:** BUF 22+ closes. CHI 23+ narrows from 0.45 to 0.49 but still flips. A new flip opens on the other side, EDM 21+.
+- **Tail:** p90 improves from 0.137 to 0.110.
+- **Center:** the median gap more than doubles (0.016 to 0.043), and the bias goes from -0.007 to +0.035. On this slate
+  the term overcorrects.
+- **Verdict:** NHL CLUB SAVES JOIN PASS for matching and display, with relief on or off. Pricing with relief on is
+  **NOT a pass**. The term moves the center past the venue on 33 contracts from one slate (8 clubs). The rows stay
+  refused for betting, and the term needs a smaller weight or graded club-saves outcomes before it is used.
