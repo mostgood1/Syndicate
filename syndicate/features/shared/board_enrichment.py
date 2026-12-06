@@ -2271,6 +2271,17 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
         for key in ("rows_with_probability", "rows_with_edge"):
             merged[key] = int(game_coverage.get(key) or 0) + int(prop_coverage.get(key) or 0)
         merged.pop("unprojected_by_reason", None)
+        # NBA TEAM-TOTAL ROWS for the Kalshi team-total join (lane portfolio-monitor 2026-12-06). ABSENT = OFF.
+        # Appended AFTER both joins above, so neither sees them; no edge on any of them.
+        try:
+            from syndicate.features.shared import nba_team_total_rows as _tt_rows
+
+            if _tt_rows.rows_enabled() and isinstance(grid, list):
+                merged["team_total_rows"] = _tt_rows.add_team_total_rows(grid)
+                print(f"[board_enrichment] NBA_TEAM_TOTAL_ROWS date={selected_date} {merged['team_total_rows']}",
+                      flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_TEAM_TOTAL_ROWS_FAILURE sport=nba date=%s", selected_date)
         return merged
 
     if sport != "mlb":

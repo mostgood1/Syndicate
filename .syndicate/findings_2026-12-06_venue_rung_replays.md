@@ -86,3 +86,21 @@ Fleet Kalshi state at the replay: 4,124 NBA markets. Board: the 12-06 layer2 sho
   that is fixed and pinned by a test. Real matches need basketball's board rows, so re-replay once they exist.
 - Every one of these is a betting change (new Kalshi rows can be priced and ordered), so they need a window and
   LOAD YES. They are refresh-worker env only.
+
+## 2026-12-06 ~20:15Z: NBA team-total rows priced by basketball's f639a2a84, against Kalshi
+
+Script: `C:\tmp\pm_deposit\ttreplay.py <date>`. Inputs: the fleet NBA book grid (6,000 rows, 7 pregame games with
+main lines) and `nba_team_total_rows.add_team_total_rows` with `SYNDICATE_NBA_TEAM_TOTAL_PRICE=on`.
+
+- 658 rows were added, all priced, 0 unpriced. That is both clubs, every half point within ±2.5 sd, inside a 2-98%
+  band.
+- With `SYNDICATE_KALSHI_TEAM_TOTALS=on`, 420 Kalshi team-total markets gave 532 matches. That is all 266
+  full-game markets, both sides. The 154 refusals are all KXNBA1HTEAMTOTAL: no h1 rows are built.
+- Model against Kalshi's no-vig mid, over legs, n 266: median |gap| 0.009, p90 0.023, 0% over 15 pp. Inside the
+  venue's 20-80% band (n 140): median 0.009, mean signed +0.002, and the worst club averages +0.022 (OKC).
+  Kalshi's median overround is 0.02.
+- So Kalshi prices team totals the way the books' total and spread imply. This is an agreement result, not an
+  edge, and the rows publish no edge.
+- **Not yet wired:** the display fan-in (`venue_quote_adapters` / `venue_quote_fanin`). That path keys Kalshi
+  team totals as a player-shaped key on the city ("phoenix"), which no board row offers, so no Kalshi price is
+  painted on these rows yet. It fails safe: no row gets the wrong club's price. That is the next step.
