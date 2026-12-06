@@ -912,3 +912,23 @@ Not done (would reset all scorecard history through the grader signature): grade
 `me` instead of the earliest sighting. That is the real repair, and the football owner's 448-game number is the
 nearer truth for "does the NCAAF moneyline model beat the close-ish market": it does not.
 
+
+## 16. Soccer pregame player props "beat the market": a one-sided fair artifact, not a bettable sim edge (2026-12-06 ~9:30 PM CST, session a9fdc75f, evaluation owner)
+
+Hunt for the next sim-beats-market cell (coordinator idle nudge; light reads only). 12-05 11:30Z scorecard, 28d: the
+only `beats_market` cells with model coverage >= 0.5 are soccer pregame player props (assists -0.0076 [-0.0089,
+-0.0061], shots on target -0.0056, shots -0.0052, anytime scorer -0.0051, first/last scorer). Yet their model-side
+ROI is -80% / -27% / -18% / +5%, and the pregame price cells carry no +EV game at all.
+
+Mechanism, measured on the fleet population (soccer, recorder dates 11-20..11-29, 46 files, pregame records with `me`):
+every row is ONE-SIDED (side over / yes only: 6,686 / 19,907 / 14,287 / 19,853 rows), and the sim sits BELOW the fair
+on 95-98% of them (me<0: assists 6,554 of 6,686; SOT 18,797 of 19,907; shots 13,413 of 14,287; anytime 18,876 of
+19,853). The fair there is `book_margin_model` (live price cells name it). So the Brier win is the sim pricing the yes
+side under a fair that still carries margin: it says "the book's yes is too dear", which no book lets us bet (no under
+/ no side is quoted). The few me>0 rows are the losing model-side bets.
+
+Read: nothing to build on the sim side. The actionable part is the FAIR: book_margin_model looks to under-remove margin
+on one-sided soccer props, which would overstate admission EV for any yes bet (live price cells: predicted EV +24% to
++42%, realised -50% to +12%). Soccer is paper-only, so no money risk. Lead to the soccer owner.
+Also checked and left: nfl|h2h|q3|pregame (-0.0243 [-0.0470, -0.0024], fails FDR) is the football owner's queued cell,
+registered for the 12-08 #752 re-grade.
