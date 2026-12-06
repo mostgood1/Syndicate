@@ -251,3 +251,30 @@ def test_fleet_copy_retries_a_refused_replace_once(tmp_path, monkeypatch):
     got = mod.write_fleet_copy("<html>w</html>", str(tmp_path), retry_wait_s=0)
     assert got.startswith("FAILED(PermissionError@replace: ") and out.read_text(encoding="utf-8") == "<html>z</html>"
     assert not (out.parent / "index.html.tmp").exists()
+
+
+def test_soccer_game_final_in_match_box_is_neither_live_nor_stale(tmp_path):
+    """12-05/06: soccer rows carry no live_state_as_of, so a finished match read as LIVE STALE until it aged out."""
+    import datetime as dt
+    root, cache = tmp_path / "data", tmp_path / "cache"
+    cache.mkdir()
+    d = root / "soccer_source/data/live_gameline_ledger"
+    d.mkdir(parents=True)
+    rows = []
+    for eid, pk, home, away in (("h1", 701, "Ajax", "Utrecht"), ("h2", 702, "Genoa", "Lecce")):
+        r = _row("2026-12-06T15:00:00+00:00", eid=eid)
+        r.update(sport="soccer", home_team=home, away_team=away, game_pk=pk, live_state_as_of=None)
+        rows.append(r)
+    (d / "live_gameline_ledger_2026-12-06.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    ls = root / "soccer_source/ned.1/api/live_state"
+    ls.mkdir(parents=True)
+    (ls / "live_state_2026-12-06.json").write_text(json.dumps(
+        {"match_box": {"701": {"final": True, "status_state": "post"}, "702": {"final": False, "status_state": "in"}}}))
+    scan = ow.scan_sport(str(root), "soccer", cache)
+    assert scan["games"]["h1"]["game_pk"] == "701"
+    assert ow.soccer_final_ids(str(root)) == {"701"}
+    scan["_finals"] = ow.soccer_final_ids(str(root))
+    now = dt.datetime(2026, 12, 6, 15, 10, tzinfo=dt.timezone.utc)
+    _, n_live, _ = ow.game_rows("soccer", "soccer", scan, now, False)
+    assert n_live == 1
+    assert len(scan["_stale_games"]) == 1 and "Genoa" in scan["_stale_games"][0]

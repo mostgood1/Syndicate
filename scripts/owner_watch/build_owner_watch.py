@@ -415,6 +415,8 @@ def flag_side(row: dict[str, Any]) -> str | None:
 def update_game(g: dict[str, Any], r: dict[str, Any]) -> None:
     rec = r.get("recorded_at") or ""
     g["home"], g["away"] = r.get("home_team") or g.get("home"), r.get("away_team") or g.get("away")
+    if r.get("game_pk") is not None:
+        g["game_pk"] = str(r.get("game_pk"))
     g["first"] = min(g.get("first") or rec, rec) if rec else g.get("first")
     if rec >= (g.get("last") or ""):
         g["last"] = rec
@@ -451,6 +453,30 @@ def update_game(g: dict[str, Any], r: dict[str, Any]) -> None:
                 w[wr] = w.get(wr, 0) + 1
 
 
+LEDGER_CACHE_VERSION = 2
+SOCCER_FINALS_LOOKBACK_H = 36
+
+
+def soccer_final_ids(root: str) -> set[str]:
+    """ESPN event ids (the ledger's `game_pk`) whose live_state `match_box` record says final.
+
+    Soccer ledger rows never carry `live_state_as_of`, so a finished match counted as LIVE (and then STALE) until
+    its last row aged out: 3 false alarms in 2 days (12-05/06: Utrecht @ Ajax, Twente @ Go Ahead Eagles). Only
+    live_state files written in the last 36 h are read (one small JSON per league). Never raises."""
+    out: set[str] = set()
+    cutoff = time.time() - SOCCER_FINALS_LOOKBACK_H * 3600
+    for path in glob.glob(f"{root}/soccer_source/*/api/live_state/live_state_*.json"):
+        try:
+            if os.path.getmtime(path) < cutoff:
+                continue
+            boxes = json.loads(Path(path).read_text(encoding="utf-8")).get("match_box")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(boxes, dict):
+            out |= {str(k) for k, v in boxes.items() if isinstance(v, dict) and v.get("final")}
+    return out
+
+
 def scan_sport(root: str, sport: str, cache_dir: Path) -> dict[str, Any]:
     """Incremental read of the newest ledger file. The cache keeps (file, offset, games)."""
     path = newest_ledger(root, sport)
@@ -466,8 +492,10 @@ def scan_sport(root: str, sport: str, cache_dir: Path) -> dict[str, Any]:
         # An old slate is shown as one line ("no live games since"), so its file is never parsed. Measured
         # 2026-12-02: a cold parse of the idle NCAAF ledger cost 49 s over a busy WSL share.
         return {"sport": sport, "file": os.path.basename(path), "games": {}, "mtime": mtime, "rows": 0}
-    if cache.get("file") != os.path.basename(path):
-        cache = {"file": os.path.basename(path), "offset": 0, "games": {}, "rows": 0, "bad": 0}
+    if cache.get("file") != os.path.basename(path) or cache.get("v") != LEDGER_CACHE_VERSION:
+        # v2 (2026-12-06) keeps `game_pk`, which the soccer final check needs; an older cache is re-read once.
+        cache = {"file": os.path.basename(path), "offset": 0, "games": {}, "rows": 0, "bad": 0,
+                 "v": LEDGER_CACHE_VERSION}
     size = os.path.getsize(path)
     if size < cache.get("offset", 0):  # rewritten: start over
         cache.update(offset=0, games={}, rows=0, bad=0)
@@ -1001,6 +1029,8 @@ def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp
     for eid, g in (scan.get("games") or {}).items():
         ls = parse_iso(g.get("live_state_as_of")) or parse_iso(g.get("last"))
         live = ls is not None and (now - ls).total_seconds() <= LIVE_STATE_FRESH_S
+        if live and sport == "soccer" and g.get("game_pk") in (scan.get("_finals") or ()):
+            live = False  # final per the live_state match_box: not live, so never STALE
         games.append((not live, -(ls.timestamp() if ls else 0), eid, g, live, ls))
     games.sort()
     out, n_live, n_flags = [], 0, 0
@@ -1074,6 +1104,8 @@ def live_table(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, ro
         return (f"<h4>{E(lab)} live edge context</h4><p class='mute'>No live games since the {E(slate)} slate "
                 f"(ledger last written {age_text(age_h)} ago).</p>")
     pbp = area in BASKETBALL_CONTEXT
+    if sport == "soccer":
+        scan["_finals"] = soccer_final_ids(root)
     rows, n_live, n_flags = game_rows(area, sport, scan, now, pbp, context)
     ctx_head = "<th>FG% (eFG)</th><th>in bonus</th><th>foul trouble</th>" if pbp else ""
     pbp_note = ""
