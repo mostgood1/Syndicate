@@ -41,6 +41,24 @@ P_BAND = (0.02, 0.98)
 _MAX_LINE = 6.5
 
 
+# RELIEF-GOALIE TERM (2026-12-06, execution's PR 182 replay: club saves rows read BELOW Polymarket, 2 flips both low).
+# The venue settles on the CLUB's saves, the board's anchor is the STARTER's. Measured on 532 regular-season club-games
+# 2026-09-29..12-03 (fleet box scores, scratch `nhl_props_acc/gamelog.json`): a relief goalie appeared in 31 (5.8%),
+# saving 9.77 on average then, so +0.57 saves per club-game. Relief also LOWERS the spread, because a pulled starter's
+# low count is topped up: unconditional variance starter 45.8 vs club 37.2. Carried to the sim-mean frame, the
+# starter's NB(k=16.367) variance 57.6 at mean 23.6 drops by the same 8.6 to ~49 for the club, i.e. k ~= 23.6 at mean
+# 24.2. DERIVED, not fitted on graded club saves (no club-saves history yet). SWITCH `SYNDICATE_NHL_CLUB_SAVES_RELIEF`
+# (ABSENT = OFF: club rows keep the starter-only price).
+RELIEF_ENV = "SYNDICATE_NHL_CLUB_SAVES_RELIEF"
+RELIEF_SAVES_MEAN = 0.57
+CLUB_SAVES_NB_K = 23.6
+
+
+def relief_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(RELIEF_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
+
+
 def enabled(env: Mapping[str, str] | None = None) -> bool:
     raw = str((env if env is not None else os.environ).get(PROP_RUNG_ROWS_ENV) or "").strip().lower()
     return raw in {"on", "1", "true", "yes"}
@@ -199,11 +217,15 @@ def add_nhl_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
         solved = solve_nb_mean(float(main["line"]), fair, SAVES_NB_K) if fair is not None else None
         if solved is not None:
             lam, basis = solved, "starter_saves_negbin_anchored_to_book_line"
+        k_club, relief = SAVES_NB_K, None
+        if relief_enabled():
+            relief = RELIEF_SAVES_MEAN
+            lam, k_club, basis = lam + relief, CLUB_SAVES_NB_K, basis + "+relief_term"
         club = next((c for c in (event.get("home_team"), event.get("away_team")) if _norm(c) == team), team)
-        for whole in range(max(0, int(lam - 4 * math.sqrt(lam + lam * lam / SAVES_NB_K))),
-                           int(lam + 4 * math.sqrt(lam + lam * lam / SAVES_NB_K)) + 1):
+        for whole in range(max(0, int(lam - 4 * math.sqrt(lam + lam * lam / k_club))),
+                           int(lam + 4 * math.sqrt(lam + lam * lam / k_club)) + 1):
             line = whole + 0.5
-            p = nb_p_over(line, lam, SAVES_NB_K)
+            p = nb_p_over(line, lam, k_club)
             if not (band[0] <= p <= band[1]):
                 continue
             new_rows.append({
@@ -211,7 +233,8 @@ def add_nhl_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
                 "sides": ["over", "under"], "consensus": {}, "books": [], "books_quoting": 0, "cells": {}, "best": {},
                 "synthetic": BOARD_SOURCE,
                 "projection": {"source": BOARD_SOURCE, "basis": basis, "projected": round(lam, 3),
-                               "sim_mean": round(sim_lam, 3), "starter": goalie, "side": "over", "model_prob_over": round(p, 4),
+                               "sim_mean": round(sim_lam, 3), "starter": goalie, "relief_saves_mean": relief,
+                               "nb_k": k_club, "side": "over", "model_prob_over": round(p, 4),
                                "market_fair_prob_over": None, "edge_vs_market_pct": None,
                                "edge_unavailable_reason": CLUB_SAVES_EDGE_REASON},
             })
