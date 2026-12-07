@@ -569,7 +569,9 @@ const oldTotal = (extra = {}) => totals(147.5, 'over', 0.5, { book_age_seconds: 
 const nflQ4 = { ...chip, sport: 'nfl', status_token: 'Q4 3:12' };
 const nflQ2 = { ...chip, sport: 'nfl', status_token: 'Q2 3:12' };
 const offCell = (s) => /game-mini-card__live-book--off/.test(on.renderLiveRailLines(s));
-check('book off: OFF by default, a 10-min-old Q4 line still shows', offCell(on.liveRailSummary([oldTotal()], nflQ4, response, NOW)), false);
+check('book off: switched ON in the shipped page', /let LIVE_RAIL_BOOK_OFF_ON = true;/.test(html), true);
+on.setLiveRailBookOff(false);
+check('book off: switched off, a 10-min-old Q4 line still shows', offCell(on.liveRailSummary([oldTotal()], nflQ4, response, NOW)), false);
 on.setLiveRailBookOff(true);
 check('book off: on, a 10-min-old line in Q4 reads "off"', offCell(on.liveRailSummary([oldTotal()], nflQ4, response, NOW)), true);
 check('book off: the old line stays in the tooltip', /Book off: its last line here \([^)]*147\.5[^)]*\) is/.test(on.renderLiveRailLines(on.liveRailSummary([oldTotal()], nflQ4, response, NOW))), true);

@@ -3516,7 +3516,7 @@
   // rail kept showing the old number). Display only, OFF until LIVE_RAIL_BOOK_OFF_ON is true. In a game's last
   // regulation period or overtime, a market whose main line is older than LIVE_PRICE_STALE_AFTER_SECONDS shows
   // "off" in BOOK, with the old line in the tooltip, so a stale number never reads as a price you can get.
-  let LIVE_RAIL_BOOK_OFF_ON = false;
+  let LIVE_RAIL_BOOK_OFF_ON = true; // switched on 2026-12-07 (coordinator: "switch it on before tonight's slate")
   function setLiveRailBookOff(on) { LIVE_RAIL_BOOK_OFF_ON = Boolean(on); return LIVE_RAIL_BOOK_OFF_ON; }
   const LIVE_RAIL_LAST_PERIOD = { nba: 4, wnba: 4, nfl: 4, ncaaf: 4, wncaab: 4, ncaab: 2, nhl: 3 };
   function liveRailBookOff(sport, chip, ageNow) {
