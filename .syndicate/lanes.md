@@ -527,6 +527,7 @@ death, never life — do not invert it.
 - INSTALLED 2026-12-07 ~11:50 AM CST (fleet-ops-owner, on the user's own "yes install it" 17:41Z): the A..AR prompts. Main `3d145b5295a03d62`, main backup `c4a331baad92e2f4`, ask `ea09bafca9a29615`, ask backup `369c3417451b3b16`, recorder `0cc3aafe26ba389e` (old copies `.bak-20261207-pre-ar`, recorder `.bak-d92455a2`). Window file AO..AR blocks + headings `282825131`. Recorder dry run with AO..AR lines OK, nothing pushed. STAGED, not installed: an AP reach revision (`edit_ap186.py`; main `14f058d6200539ed`, ask `7920a5e3559a1d43`). PR #186 (`088c4c2cc`) lets the cheat-sheet reconcile take the surname key, so the proof becomes its `RECONCILE fleet_env_switches taken=` line. It needs its own install yes. Betting change: no.
 - 12-07 ASK STARTED 2026-12-07T20:00:39Z (2026-12-07 2:00 PM CST) by session 91d5c572, task window-ask-1207
 - INSTALLED 2026-12-07 ~2:20 PM CST (fleet-ops-owner, on the user's own "yes install it" 20:16Z): the AP reach revision (PR #186). Main `14f058d6200539ed`, main backup `b53f925990874539`, ask `7920a5e3559a1d43`, ask backup `f8edf3d82f356114`; recorder unchanged `0cc3aafe26ba389e` (old copies `.bak-20261207-pre-ap186`). The 12-07 ask session had already started (f1fd59e16) on the earlier text, so its AP line may still say the reconcile will not see it; the batch uses the new text. Betting change: no.
+- QUEUED 2026-12-07 ~3:25 PM CST (fleet-ops-owner, execution via the coordinator 21:20Z): PR #188 (OPEN DRAFT, head `00a5dfe6d`), three betting-change keys on refresh-worker AND live-odds-worker: `SYNDICATE_POLYMARKET_NBA_SEGMENT_LINES=on`, `SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS=on`, `SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS=on` (the last needs AG's keys, plus AQ for first halves). NOT in the 12-08 batch: the 12-07 ask ran before it arrived and PR #188 is unmerged. Default: the 12-22 window, after the merge and the user's LOAD YES. Verify: `scripts/venue_gap_census.py nba <date>`, Polymarket NBA unmatched near 530 (from ~1,370). Betting change: no (ledger only).
 
 ### mls-ratings-season-rollover — OPEN — opened 2026-11-27 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - Area: soccer (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
@@ -749,6 +750,8 @@ death, never life — do not invert it.
 - 2026-11-29 ~5:10 PM CST (user "yes proceed"): (a) #870 sent to the batch session local_91b0c989 (lane window-1208-batch claims the batch file) as a request to add it as its own item from C:\tmp\w1208_inplay_anchor\batch_item_draft.md; not confirmed read yet. (b) DECISION OWED BEFORE Wed 12-02 9:19 AM CST (task ncaab-edge20-prereg-grade): PREREG_780 model_prob() falls back from model_home_win_prob_unscaled only, so since #816 (11-17) it selects on the CALIBRATED probability, against amendment 1's stated intent (the engine's own number); todo #780 lead (1): count 11-16..11-28 served 110 vs engine 499. Recommended: amendment 2 (also read the #816 _uncalibrated field), pushed before any outcome is read, so the Wed task grades the first 200 engine-selected games. Put to the user. (c) #816 spread-only put to the user with the recommendation: build FIT_LEVEL behind a switch, default off, on main, offered for the 12-08 window.
 - 2026-12-03 ~11 AM CST (user "proceed"): #780 PAPER TRACK BUILT, read-only, no stakes: scripts/prereg_780_paper_track.py (NEW) + tests/test_prereg_780_paper_track.py (NEW, 4 pass), owned by this owner lane. Rule = PREREG_780 unchanged, ledger dates >= 12-02. Taken price, fixed before any outcome: per book the newest quote CAPTURED <= 120 s before the state at the same event/side/line, best price reported (book_updated_at matching priced 34 of 60; captured_at 56 of 60). Record 12-03 ~16:5xZ (no outcomes): 60 picks on 12-02, 56 priced, over 6 / under 54, best taken price median -120. GRADE REFUSES before 2026-12-16 (the R1/R2 12-02..12-15 population stays unread). First grade owed 12-16.
 - 2026-12-07 CHILDREN 10 -> 3 (owners.md max 4, now enforced): CLOSED as GOAL MET seven built-and-landed default-off children; each is queued in the window file's 'Not in the batch' for 12-22 and needs its own LOAD YES. OWED HERE for each: the LOAD YES ask before its window, then the after-load reading.
+- CHILD 2026-12-07: lane college-rung-ladder-width opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
 - Goal: Own the fleet-ops area (.syndicate/owners.md; user 'Yes, as drawn' 2026-11-29; owner session started on the user's approval of new owner sessions, relayed by the project coordinator 2026-11-29): one fleet-ops queue of readings and fleet events in this block; at most 4 open fleet-ops child lanes, each with an Area: fleet-ops line and a pointer line here; no fleet event (ff, reload-web, role TERM, down/up) and no betting change without the user's own yes. EDITS NO CODE: each child keeps its own files and readings
@@ -1079,15 +1082,24 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - Verdict 2026-12-07 10:15 AM CST: Goal "Run the pre-registered NCAAF segment re-grade (#805/#807, findings_2026-11-16_ncaaf_segment_regrade.md) exactly as registered and write RESULTS scoring P1-P6" -- GOAL: MET. Ran as registered (blobs 97b450918eee / 020cb082b5a9, seed 804, G2 seed 807), read-only. 145 games / 2,477 lines. G1 totals LOSES +0.0165 [+0.0062, +0.0280]; spreads PARITY +0.0067 [-0.0008, +0.0140]; h2h LOSES +0.0098 [+0.0025, +0.0169]. P1 P2 P4 P5 P6 held, P3 failed; spreads and h2h falsify #805's registry verdicts. Not done as written: the weeks 5-14 pool (#805's obs file is gone). Caveats: role logs cover 11-30 23:58Z on only; `d61b48a84` neutral-site engine change in window (ex-6-games sensitivity, same verdicts). Owed: the user's decision on the 18 registry entries. Lane can close.
 
-### closed-lane-archive-20261207-1055 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 01dc1d81-306b-422b-8054-7bc6be824ffc
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 16:55Z (10:55 AM CST) read 1 SAFE of 9 CLOSED; moved `closed-lane-archive-20261207-0650` (1 block, 5 lines) to lanes_closed.md. Table and WAIT reasons in log/2026-12-07.md. Betting change no.
-
 ### closed-lane-archive-20261207-1331 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session e9485beb-f7b3-4cb6-95c9-b394a57ecacc
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 at ~19:33Z (1:33 PM CST) SAFE for 1 of 9 CLOSED; moved `nba-f1-grade-1207`. 7 college blocks (owner 4015c490 221m) and closed-lane-archive-20261207-1055 (138m) WAIT. Table in .syndicate/log/2026-12-07.md. Betting change no.
+
+### closed-lane-archive-20261207-1515 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 6e242e20-dedd-43bb-be7a-e4c1166fcd2f
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261207-1055` (owner 01dc1d81 idle 242m, block 258m, SAFE at 240m). Table and narrative: `.syndicate/log/2026-12-07.md`.
+
+### college-rung-ladder-width — OPEN — opened 2026-12-07 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Widen the default-off college rung ladder to the venues' ladders: execution's 12-07 replay left 98 Kalshi NCAAB spread rungs refused spread_line_orientation_mismatch (underdog 'wins by' rungs below the ladder) and 123 Polymarket spread + 57 Kalshi total rungs unmatched (tails past +-16). Kalshi 12-08 ladders: spreads 22-52 pts wide, totals 42-62.
+- Files: syndicate/features/shared/college_game_projections.py (rung_span + add_college_rung_rows ladder bounds ONLY), tests/test_college_rung_rows.py
+- Hypothesis: Kalshi lists both clubs' 'wins by over N' ladders (the underdog's from 1.5) and favourite/total tails out to ~25 past the main line; a ladder covering [min(c-S,-D), max(c+S,D)] with S=26, D=12 matches them.
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1110,6 +1122,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261206-2211` — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 688dd174-5eaa-4927-8a02-978456e04472
 - `closed-lane-archive-20261207-0245` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session c05f00b1-dc0a-42a5-8845-cbd5cab142bd
 - `closed-lane-archive-20261207-0650` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 79e51e4d-fd48-41b5-ad59-ed940733a699
+- `closed-lane-archive-20261207-1055` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 01dc1d81-306b-422b-8054-7bc6be824ffc
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `nba-f1-grade-1207` — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f

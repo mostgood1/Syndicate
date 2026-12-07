@@ -37,7 +37,7 @@ def _grid():
 @pytest.fixture(autouse=True)
 def _env(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
-    for key in (cgp.RUNG_ROWS_ENV, cgp.RUNG_SPAN_ENV, cgp.MARGIN_SCALE_ENV):
+    for key in (cgp.RUNG_ROWS_ENV, cgp.RUNG_SPAN_ENV, cgp.RUNG_DOG_SPAN_ENV, cgp.MARGIN_SCALE_ENV):
         monkeypatch.delenv(key, raising=False)
 
 
@@ -50,6 +50,7 @@ def test_absent_adds_nothing():
 def test_on_adds_a_half_point_ladder_around_the_main_line(monkeypatch):
     monkeypatch.setenv(cgp.RUNG_ROWS_ENV, "on")
     monkeypatch.setenv(cgp.RUNG_SPAN_ENV, "3")
+    monkeypatch.setenv(cgp.RUNG_DOG_SPAN_ENV, "0")
     grid = _grid()
     coverage = cgp.attach_college_game_projections(grid, _index(), now=NOW)
     rungs = [r for r in grid if r.get("synthetic") == cgp.RUNG_SOURCE]
@@ -93,3 +94,27 @@ def test_started_games_get_no_ladder(monkeypatch):
     after = datetime(2026, 11, 4, 1, 0, tzinfo=timezone.utc)
     coverage = cgp.attach_college_game_projections(grid, _index(), now=after)
     assert len(grid) == 4 and coverage["rung_markets_skipped_started"] == 2
+
+
+def test_spread_ladder_reaches_the_underdogs_rungs_and_the_tails(monkeypatch):
+    # Lane college-rung-ladder-width: Kalshi lists both clubs' "wins by over N" and tails ~25 past the main line.
+    monkeypatch.setenv(cgp.RUNG_ROWS_ENV, "on")
+    grid = _grid()
+    cgp.attach_college_game_projections(grid, _index(), now=NOW)
+    spreads = sorted(r["line"] for r in grid if r.get("synthetic") and r["market"] == "spreads_alt")
+    totals = sorted(r["line"] for r in grid if r.get("synthetic") and r["market"] == "totals_alt")
+    assert spreads[0] == -21.5 and spreads[-1] == 30.5      # main 4.5: 4.5 - 26 and 4.5 + 26 (default span 26)
+    assert totals[0] == 119.5 and totals[-1] == 171.5       # main 145.5 +- 26
+    monkeypatch.setenv(cgp.RUNG_SPAN_ENV, "3")
+    grid = _grid()
+    cgp.attach_college_game_projections(grid, _index(), now=NOW)
+    spreads = sorted(r["line"] for r in grid if r.get("synthetic") and r["market"] == "spreads_alt")
+    assert spreads[0] == -11.5 and spreads[-1] == 11.5      # the dog span (12) reaches past a narrow ladder both ways
+    assert 5.5 not in spreads                               # a line the board already carries is never duplicated
+
+
+@pytest.mark.parametrize("raw, want", [(None, 12.0), ("", 12.0), ("0", 0.0), ("30", 30.0), ("31", 12.0), ("x", 12.0)])
+def test_dog_span_reads_only_a_sane_value(monkeypatch, raw, want):
+    if raw is not None:
+        monkeypatch.setenv(cgp.RUNG_DOG_SPAN_ENV, raw)
+    assert cgp.rung_dog_span() == want
