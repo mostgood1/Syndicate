@@ -319,3 +319,68 @@ row whose `as_of` = the row's `live_state_as_of`):
 **Verdicts:** P1 **MET** (4,233 `mode=on` lines; every reversed game whose lane was priced joined; 0 errors, 0
 refusals). P2 **MET** (652 / 652). P3 **MET** (26 reversed NCAAB in 3 evenings, every evening). P4 **MET** (1 / 131
 direct dark, below the 2.9% baseline). Source: scratchpad of scheduled task `college-orientation-join-reading-1127` (raw: `coj.txt`, `hist_{ncaab,wncaab}.{txt,json}`, `p2.py`).
+
+## 9. NCAAF re-check after championship weekend (11-20..12-06; read 2026-12-07 ~9:10 AM CST)
+
+Read-only, scheduled task `ncaaf-orientation-recheck-1207`. `scripts/ncaaf_live_orientation_check.py` was taken from
+origin/main `1152af232` and run on the fleet (checkout `ca54610be`) at nice 19 with
+`--start 2026-11-20 --end 2026-12-06`. Raw json and helper scripts: `C:\tmp\cnsl\recheck_1207\` (`ncaaf_1120_1206.json`;
+`champ.py`, `c2.py` and `c3.py` give each championship game's orientation, modelled share and lanes).
+
+**Totals as printed:** 8 ledger dates (no NCAAF ledger on 12-06). `live_games` 139, `direct` 136, `reversed` **3**,
+`dark_while_reversed` 0, `direct_dark` 0, `direct_dark_no_live_state` 0, `live_games_not_in_artifact` 4.
+- The 4 not in the artifact are FCS opponents of SEC teams (Alabama / Chattanooga, Auburn / Samford, Mississippi St /
+  Tennessee Tech, Ole Miss / Wofford). None is a championship game.
+
+**The 3 REVERSED lines are false: script defect, not production.** `_artifact_pairs` keys every artifact week by the
+UNORDERED pair, so a rematch keeps whichever file is read last. The glob is read in lexical order, so `wk9` and `wk8`
+sort after `wk14`. In each of the 3 games the rows match the orientation of the game's own week, and were modelled:
+
+| date | rows (= its own week's lens) | the earlier week the script used | full-game rows modelled |
+|---|---|---|---|
+| 11-28 | San Diego St @ Washington St (wk13) | wk9, the reverse | 90 / 90 |
+| 11-28 | Texas St @ Utah St (wk13) | wk8, the reverse | 992 / 999 |
+| 12-05 | Toledo @ Buffalo (wk14, MAC championship) | wk6, the reverse | 700 / 703 |
+
+The artifacts hold 9 rematch pairs. Three of them are reversed across weeks, and those are the 3 lines.
+
+**Corrected: 0 of 143 live NCAAF games reversed, 0 dark.** 139 were in an artifact and 4 FCS games were in none.
+
+**Championship weekend, every game:** all rows were in the direct order, none reversed, and every live re-sim lane
+was priced with no refusal.
+
+| date | game (rows = lens) | full-game rows modelled | live_resim lane rows |
+|---|---|---|---|
+| 12-04 | Jacksonville St @ Liberty | 986 / 990 | 82 + 32 |
+| 12-04 | Louisiana Tech @ Georgia Southern | 1,025 / 1,032 | 127 |
+| 12-04 | San Diego St @ Boise St | 963 / 971 | 116 |
+| 12-04 | Texas Tech @ Utah | 1,289 / 1,303 | 136 |
+| 12-04 | North Dakota St @ New Mexico (not a conference championship) | 1,224 / 1,232 | 144 |
+| 12-05 | Wake Forest @ Miami | 599 / 601 | 104 |
+| 12-05 | Toledo @ Buffalo | 700 / 703 | 116 |
+| 12-05 | Texas @ Georgia | 912 / 931 | 95 + 27 |
+| 12-05 | UCLA @ Indiana | 798 / 804 | 113 |
+| 12-05 | North Texas @ UTSA | 895 / 906 | 125 |
+
+Two notes on the table:
+- The lane counts are summed across the UTC-dated evidence files. Evening games' lanes sit in the next day's file.
+- The "UCLA @ Indiana" row needed checking. The artifact's wk14 row, the ledger rows and the 113 live lanes all read
+  UCLA @ Indiana.
+
+**`no_live_state`: 0 on any live lane.** Every `no_live_state` in the evidence log is `source: pregame`, at an `as_of`
+before kickoff or after the final. Some examples:
+- the 12-04 00:01Z, 06:36Z and 17:13Z rows for the 12-05 games;
+- the 12-05 12:00Z and 20:50Z rows for the 12-04 games;
+- Navy @ Army (12-12) in the 12-06 file.
+
+That is the pregame evaluator meeting a game that is not live, not the second orientation failure. One pregame entry
+names "Indiana @ UCLA", the reverse, on 12-04/12-05. It came at a pre-game time and refused nothing live, so it was not
+chased.
+
+**Verdict (A):** for championship weekend, NCAAF needs no change. CFBD, the odds feed and ESPN agreed on all 10
+championship-weekend games, and over 11-20..12-06 they agreed on 143 of 143 live games. Bowls (from ~12-19) and
+Army-Navy (12-12) are unmeasured. "Home" there is assigned per game, as it was in the NCAAB neutral-site defect.
+
+**Two script defects to fix before a bowl re-check** (lead; nothing built):
+1. Rematch collapse: key by (pair, week), or pick the artifact week by the ledger date.
+2. Evidence-log date skew: the ledger is local-dated, `live_evidence` is UTC-dated. Read date and date+1.
