@@ -1713,12 +1713,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
-### closed-lane-archive-20261206-1752 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 121138e0-9d06-4ecb-8c70-83f930f26b4d
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. Scheduled task archive-closed-lanes-0917; owner_liveness --idle-min 240 SAFE, dry run then apply, invariants unchanged. Details in .syndicate/log/2026-12-06.md.
-- Moved: closed-lane-archive-20261206-1322
-
 ### college-live-totals-without-anchor — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: A live college game with no margin anchor (no closing spread) is refused whole (no_margin_anchor: WNCAAB 497 games in 14 days, 84 of them with tradeable totals/moneylines). Default-off SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR: sim it anyway, publish totals, withhold every margin market (h2h, spreads) by name (coordinator 12-07 on the user's never-throw-out-a-game rule)
@@ -1727,6 +1721,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: 
 - Blocked by: none
+
+### closed-lane-archive-20261206-2211 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 688dd174-5eaa-4927-8a02-978456e04472
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: goal met; owner_liveness SAFE at 240m, moved `closed-lane-archive-20261206-1752`. Detail in log/2026-12-07.md.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1745,6 +1744,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261206-0504` — CLOSED 2026-12-06 (GOAL MET: 2 blocks archived) — opened 2026-12-06 — session 05bcf585-9e3a-47b0-8e56-0700aee5fab9
 - `closed-lane-archive-20261206-0911` — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 8b7cca4e-4c1f-45ea-946b-c613649aad38
 - `closed-lane-archive-20261206-1322` — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session abfeabc9-848b-4c99-bc2e-4a4869e63bd0
+- `closed-lane-archive-20261206-1752` — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 121138e0-9d06-4ecb-8c70-83f930f26b4d
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `ncaaf-end-of-half-heldout` — CLOSED 2026-12-03 (FIT FAIL: no ship; the NCAAF 2026 wk9-14 held-out stays UNREAD) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
