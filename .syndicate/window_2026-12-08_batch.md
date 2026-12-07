@@ -953,6 +953,10 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### AQ
 #### AR
 #### AS
+- LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AS (Polymarket NBA halves and quarters, SYNDICATE_POLYMARKET_NBA_SEGMENT_LINES) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
 #### AT
+- LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AT (Polymarket half, quarter and NHL period spread orders, SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
 #### AU
+- LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AU (Polymarket NBA team totals, SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS; only if AG loads) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
 #### AV
+- LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AV (Kalshi college games listed home team first, SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
