@@ -81,3 +81,41 @@ def test_adapter_and_artifact_follow_the_env_switch(monkeypatch):
     # every other published number is unchanged by the switch
     row_off, row_on = prediction_to_row(off), prediction_to_row(on)
     assert {k: v for k, v in row_on.items() if k != "period_pmfs"} == {k: v for k, v in row_off.items() if k != "period_pmfs"}
+
+
+# ---- team goal pmfs (lane nhl-period-lines, 2026-12-06): each club's settled goals + regulation three-way
+
+
+def test_team_goal_pmfs_off_is_absent_and_on_changes_no_other_key():
+    off = _run()
+    on = _run(emit_team_pmfs=True)
+    assert "team_goal_pmfs" not in off and "team_goal_pmfs" in on
+    assert {k: v for k, v in on.items() if k != "team_goal_pmfs"} == off
+
+
+def test_team_goal_pmfs_are_coherent_with_the_served_run():
+    out = _run(emit_team_pmfs=True)
+    t = out["team_goal_pmfs"]
+    for side in ("home", "away"):
+        assert sum(t[side].values()) == pytest.approx(1.0, abs=1e-9)
+    mean_h = sum(k * v for k, v in t["home"].items())
+    mean_a = sum(k * v for k, v in t["away"].items())
+    assert mean_h == pytest.approx(out["expected_home_goals"], abs=1e-9)
+    assert mean_a == pytest.approx(out["expected_away_goals"], abs=1e-9)
+    settled_mean = sum(k * v for k, v in out["settled_total_pmf"].items())
+    assert mean_h + mean_a == pytest.approx(settled_mean, abs=1e-9)
+    assert t["reg"] == {"home": out["p_reg_home"], "tie": out["p_reg_tie"], "away": out["p_reg_away"]}
+    assert sum(t["reg"].values()) == pytest.approx(1.0, abs=1e-9)
+
+
+def test_team_goal_pmfs_follow_the_env_switch_into_the_artifact(monkeypatch):
+    from syndicate.features.nhl.sim_engine.hockeysim import adapters, artifacts
+
+    monkeypatch.delenv(adapters.ENV_TEAM_GOAL_PMFS, raising=False)
+    assert adapters.team_goal_pmfs_enabled() is False
+    monkeypatch.setenv(adapters.ENV_TEAM_GOAL_PMFS, "on")
+    assert adapters.team_goal_pmfs_enabled() is True
+    assert artifacts.PREDICTIONS_COLUMNS[-1] == "team_goal_pmfs"
+    js = artifacts._team_goal_pmfs_json({"home": {2: 0.6, 3: 0.4}, "away": {1: 1.0}, "reg": {"home": 0.5, "tie": 0.2, "away": 0.3}})
+    assert json.loads(js) == {"home": {"2": 0.6, "3": 0.4}, "away": {"1": 1.0}, "reg": {"away": 0.3, "home": 0.5, "tie": 0.2}}
+    assert artifacts._team_goal_pmfs_json(None) == ""

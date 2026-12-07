@@ -41,6 +41,9 @@ PREDICTIONS_COLUMNS: List[str] = [
     # Appended 2026-12-04 (lane nhl-period-lines): {"p1": {"total": pmf, "margin": pmf}, ...} as compact
     # JSON. Empty unless SYNDICATE_NHL_PERIOD_PMFS is on.
     "period_pmfs",
+    # Appended 2026-12-06 (lane nhl-period-lines): {"home": pmf, "away": pmf, "reg": {...}} as compact JSON.
+    # Empty unless SYNDICATE_NHL_TEAM_GOAL_PMFS is on.
+    "team_goal_pmfs",
 ]
 
 
@@ -54,6 +57,17 @@ def _period_pmfs_json(period_pmfs) -> str:
          for seg, parts in sorted(period_pmfs.items())},
         separators=(",", ":"),
     )
+
+
+def _team_goal_pmfs_json(team_goal_pmfs) -> str:
+    """Compact JSON of {"home": pmf, "away": pmf, "reg": {...}}; '' when absent."""
+    if not team_goal_pmfs:
+        return ""
+    out = {}
+    for key in ("home", "away"):
+        out[key] = {str(int(k)): round(float(v), 9) for k, v in sorted((team_goal_pmfs.get(key) or {}).items())}
+    out["reg"] = {k: round(float(v), 9) for k, v in sorted((team_goal_pmfs.get("reg") or {}).items())}
+    return json.dumps(out, separators=(",", ":"))
 
 
 def _pmf_json(pmf: Optional[Dict[int, float]]) -> str:
@@ -118,6 +132,7 @@ def prediction_to_row(pred: HockeyGamePrediction, market: Optional[HockeyMarketL
         "settled_total_pmf": _pmf_json(pred.settled_total_pmf),
         "settled_margin_pmf": _pmf_json(pred.settled_margin_pmf),
         "period_pmfs": _period_pmfs_json(pred.period_pmfs),
+        "team_goal_pmfs": _team_goal_pmfs_json(getattr(pred, "team_goal_pmfs", None)),
     }
     return row
 

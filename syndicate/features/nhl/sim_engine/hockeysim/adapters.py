@@ -127,6 +127,15 @@ def period_pmfs_enabled() -> bool:
     return str(os.environ.get(ENV_PERIOD_PMFS) or "").strip().lower() in {"1", "true", "on", "yes"}
 
 
+ENV_TEAM_GOAL_PMFS = "SYNDICATE_NHL_TEAM_GOAL_PMFS"
+
+
+def team_goal_pmfs_enabled() -> bool:
+    """`SYNDICATE_NHL_TEAM_GOAL_PMFS` truthy -> publish each club's settled-goals pmf and the regulation three-way.
+    Absent = OFF (lane `nhl-period-lines`, 2026-12-06: the input for team-total and regulation venue rows)."""
+    return str(os.environ.get(ENV_TEAM_GOAL_PMFS) or "").strip().lower() in {"1", "true", "on", "yes"}
+
+
 def build_game_prediction(
     game: HockeyGameFeatures,
     *,
@@ -167,6 +176,8 @@ def build_game_prediction(
         emit_pmfs=True,
         # Lane `nhl-period-lines`: per-period total / margin distributions, OFF unless the env key is set.
         emit_period_pmfs=period_pmfs_enabled(),
+        # Lane `nhl-period-lines`: each club's settled goals + regulation three-way, OFF unless the env key is set.
+        emit_team_pmfs=team_goal_pmfs_enabled(),
     )
     probs = simulate_from_period_lambdas(
         home_periods=hp, away_periods=ap, total_line=total_line, puck_line=puck_line, cfg=cfg
@@ -241,4 +252,5 @@ def build_game_prediction(
         settled_total_pmf=probs.get("settled_total_pmf"),
         settled_margin_pmf=probs.get("settled_margin_pmf"),
         period_pmfs=probs.get("period_pmfs"),
+        team_goal_pmfs=probs.get("team_goal_pmfs"),
     )
