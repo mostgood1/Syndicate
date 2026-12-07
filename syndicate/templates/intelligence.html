@@ -3518,6 +3518,36 @@
   // "off" in BOOK, with the old line in the tooltip, so a stale number never reads as a price you can get.
   let LIVE_RAIL_BOOK_OFF_ON = true; // switched on 2026-12-07 (coordinator: "switch it on before tonight's slate")
   function setLiveRailBookOff(on) { LIVE_RAIL_BOOK_OFF_ON = Boolean(on); return LIVE_RAIL_BOOK_OFF_ON; }
+  // SHOWN EDGE (12-07, coordinator: build the "20pp+" cap default-off). The rail's sim-vs-book gap overstates
+  // what it returns: NCAAB live totals first sightings graded on finals 11-19..12-06 hit 59.0% on a claimed 66.0%
+  // at a 10+ point gap, and 54.0% on a claimed 76.7% at 20+ (scripts/rail_monitor/green_cell_ev_check.py; the
+  // findings file .syndicate/findings_2026-12-04_06_layer2_rail_monitor_close.md). Display only: the tiers and
+  // green rules still read the raw gap. With LIVE_RAIL_EDGE_CAP_ON, a gap is shown cut by its cell's haircut
+  // (LIVE_RAIL_EDGE_HAIRCUT, "sport|market|segment" -> share kept, 0..1; evaluation's per-cell live haircut lands
+  // here) and capped at LIVE_RAIL_EDGE_CAP_PP, which then reads "20+".
+  let LIVE_RAIL_EDGE_CAP_ON = false;
+  const LIVE_RAIL_EDGE_CAP_PP = 20;
+  let LIVE_RAIL_EDGE_HAIRCUT = {};
+  function setLiveRailEdgeCap(on, haircut) {
+    LIVE_RAIL_EDGE_CAP_ON = Boolean(on);
+    if (haircut && typeof haircut === "object") LIVE_RAIL_EDGE_HAIRCUT = haircut;
+    return LIVE_RAIL_EDGE_CAP_ON;
+  }
+  // {gap, capped, kept} in points for display, or null when the cap is off or the gap is not a number.
+  function liveRailShownEdge(sport, market, segment, gap) {
+    const g = Number(gap);
+    if (!LIVE_RAIL_EDGE_CAP_ON || !Number.isFinite(g)) return null;
+    const key = `${String(sport || "").toLowerCase()}|${String(market || "").toLowerCase()}|${segment ? String(segment).toLowerCase() : "full"}`;
+    const k = Number(LIVE_RAIL_EDGE_HAIRCUT[key]);
+    const kept = Number.isFinite(k) && k >= 0 && k <= 1 ? k : 1;
+    const cut = g * kept;
+    return cut >= LIVE_RAIL_EDGE_CAP_PP ? { gap: LIVE_RAIL_EDGE_CAP_PP, capped: true, kept } : { gap: cut, capped: false, kept };
+  }
+  function liveRailEdgeWords(edge, digits) {
+    const shown = edge && edge.shown;
+    if (!shown) return `${Number(edge.edge).toFixed(digits)}`;
+    return shown.capped ? `${LIVE_RAIL_EDGE_CAP_PP}+` : shown.gap.toFixed(digits);
+  }
   const LIVE_RAIL_LAST_PERIOD = { nba: 4, wnba: 4, nfl: 4, ncaaf: 4, wncaab: 4, ncaab: 2, nhl: 3 };
   function liveRailBookOff(sport, chip, ageNow) {
     if (!LIVE_RAIL_BOOK_OFF_ON || ageNow === null || ageNow === undefined || !(ageNow > LIVE_PRICE_STALE_AFTER_SECONDS)) return false;
@@ -3988,7 +4018,8 @@
             // A certified sim rule outranks the group grade; a probation (yellow) rule only replaces a red.
             tier = simRule.tier === "green" ? "green" : (tier === "red" ? "yellow" : tier);
             basis = "sim";
-            reason = `${simRule.tier === "green" && simRule.rule.act ? `${simRule.rule.act} ` : ""}sim ${best.edge.toFixed(0)} points off a ${Math.round(best.priced)}s quote. ${simRule.rule.record}`;
+            const shownSim = liveRailShownEdge(sport, spec.key, segment, best.edge);
+            reason = `${simRule.tier === "green" && simRule.rule.act ? `${simRule.rule.act} ` : ""}sim ${liveRailEdgeWords({ edge: best.edge, shown: shownSim }, 0)} points off a ${Math.round(best.priced)}s quote. ${simRule.rule.record}`;
           } else if (liveRailReasonsOn() && liveRailCells && (tier === "green" || tier === "yellow" || tier === "red")) {
             const cell = liveRailCellFor(String(sport || "").toLowerCase(), r, segment);
             const grade = liveRailCellGrade(cell);
@@ -3996,7 +4027,7 @@
             reason = liveRailCellReason(cell, grade, groupLabel);
             basis = grade.basis;
           }
-          edge = { side, edge: best.edge, model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow, tier, reason, basis };
+          edge = { side, edge: best.edge, shown: liveRailShownEdge(sport, spec.key, segment, best.edge), model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow, tier, reason, basis };
           out.freshEdges[spec.key] = true;
           out.hasFreshEdge = true;
           // Best tier wins; between two greens a SIM edge outranks a PRICE edge.
@@ -4240,13 +4271,17 @@
       // probabilities as percentages, and the quote's age now.
       const fair = m.edge.fair;
       const model = m.edge.model ?? (fair !== null && fair !== undefined ? fair + m.edge.edge / 100 : null);
-      const probs = model !== null && fair !== null && fair !== undefined
+      const shown = m.edge.shown;
+      const probs = shown && fair !== null && fair !== undefined
+        ? `sim ${pct(Math.min(1, fair + shown.gap / 100))}${shown.capped ? "+" : ""} vs book ${pct(fair)}`
+        : model !== null && fair !== null && fair !== undefined
         ? `sim ${pct(model)} vs book ${pct(fair)}`
-        : `sim ${m.edge.edge.toFixed(1)} points above the book's no-vig price`;
+        : `sim ${liveRailEdgeWords(m.edge, 1)} points above the book's no-vig price`;
+      const shownTip = shown ? ` Shown ${shown.capped ? `capped at ${LIVE_RAIL_EDGE_CAP_PP}+ points` : `as ${shown.gap.toFixed(1)} points`}${shown.kept < 1 ? ` after a ${Math.round((1 - shown.kept) * 100)}% haircut` : ""} (raw sim ${model === null ? "?" : pct(model)}): graded on finals, gaps this size have returned well under what they claim.` : "";
       const ours = m.edge.ours ? `ours ${m.edge.ours} · ` : "";
       const ageNow = m.ageNow !== null ? m.ageNow : m.edge.ageNow;
       const aged = ageNow !== null && ageNow !== undefined && ageNow > LIVE_EDGE_FRESH_QUOTE_SECONDS;
-      const tip = `Our live sim gives ${m.edge.side} ${model === null ? "?" : pct(model)}; the book's no-vig price says ${fair === null || fair === undefined ? "?" : pct(fair)}. The book's quote was ${formatAge(m.edge.priced) || "?"} old when the board priced it.${m.edge.oursTip ? ` ${m.edge.oursTip}.` : ""} Information -- the sim against the book -- not a graded bet signal.`;
+      const tip = `Our live sim gives ${m.edge.side} ${model === null ? "?" : pct(model)}; the book's no-vig price says ${fair === null || fair === undefined ? "?" : pct(fair)}. The book's quote was ${formatAge(m.edge.priced) || "?"} old when the board priced it.${m.edge.oursTip ? ` ${m.edge.oursTip}.` : ""} Information -- the sim against the book -- not a graded bet signal.${shownTip}`;
       const tierCls = m.edge.tier === "green" && m.edge.basis === "price" ? " game-mini-card__live-edge--green-price"
         : m.edge.tier && m.edge.tier !== "legacy" && m.edge.tier !== "green" ? ` game-mini-card__live-edge--${m.edge.tier}` : "";
       const why = m.edge.reason && (m.edge.tier === "green" || m.edge.tier === "yellow")

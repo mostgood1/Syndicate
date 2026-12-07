@@ -478,7 +478,7 @@ const on = new Function('escapeHtml', 'trimClubAffixes', `
   ${formatAgeSrc[0]}
   ${buildSrc[0]}
   ${block[0]}
-  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter, setRailPregameOn, setRailPregameCells, railPregameGrade, renderPregameGrades, setLiveRailBookOff };
+  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter, setRailPregameOn, setRailPregameCells, railPregameGrade, renderPregameGrades, setLiveRailBookOff, setLiveRailEdgeCap };
 `)(escapeHtml, trimClubAffixes);
 on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: { 'ncaab|totals|full': { sim: { verdict: 'parity', brier_diff: 0.006, games: 876 } } } });
 const simRow = (build, model, extra = {}) => ({ ...base, event_id: 'e1', market: 'totals', line: 149.0, side: 'under', odds: -110, live_model_probability: model,
@@ -581,6 +581,25 @@ check('book off: overtime counts as late', offCell(on.liveRailSummary([oldTotal(
 check('book off: NCAAB 2nd half is the last period', offCell(on.liveRailSummary([oldTotal()], { ...chip, sport: 'ncaab', status_token: '2nd 4:10' }, response, NOW)), true);
 check('book off: a sport with no period rule (soccer) never reads off', offCell(on.liveRailSummary([oldTotal()], { ...chip, sport: 'soccer', status_token: "88'" }, response, NOW)), false);
 on.setLiveRailBookOff(false);
+
+// ---------------------------------------------------------------- SHOWN-EDGE CAP + HAIRCUT (default off, 2026-12-07)
+check('edge cap: OFF in the shipped page', /let LIVE_RAIL_EDGE_CAP_ON = false;/.test(html), true);
+const capOff = text(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW)));
+check('edge cap: off, the callout is unchanged', /≠ Total u149: ours 145\.9 · sim 66% vs book 56%/.test(capOff), true);
+on.setLiveRailEdgeCap(true, {});
+const capOn = on.liveRailSummary(fresh(), chip, response, NOW);
+check('edge cap: on, a 10-point gap under the cap reads the same', /sim 66% vs book 56%/.test(text(on.renderLiveRailLines(capOn))), true);
+check('edge cap: the tiers still read the raw gap', (on.setLiveRailEdgeCap(false), on.liveRailSummary(fresh(), chip, response, NOW).tier) === capOn.tier, true);
+on.setLiveRailEdgeCap(true, {});
+const bigGap = { ...capOn, markets: capOn.markets.map((m) => (m.edge ? { ...m, edge: { ...m.edge, edge: 31, model: 0.87, shown: { gap: 20, capped: true, kept: 1 } } } : m)) };
+const bigOut = on.renderLiveRailLines(bigGap);
+check('edge cap: a gap over 20 points reads "20+" above the book', /sim 76%\+ vs book 56%/.test(text(bigOut)), true);
+check('edge cap: the tooltip keeps the raw sim and says why', /capped at 20\+ points \(raw sim 87%\)/.test(bigOut), true);
+on.setLiveRailEdgeCap(true, { 'ncaab|totals|full': 0.5 });
+const cut = on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW));
+check('edge cap: a per-cell haircut cuts the shown gap (10 -> 5 points)', /sim 61% vs book 56%/.test(text(cut)) && /after a 50% haircut/.test(cut), true);
+check('edge cap: a haircut keyed to another cell does nothing here', (on.setLiveRailEdgeCap(true, { 'nba|totals|full': 0.5 }), /sim 66% vs book 56%/.test(text(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW))))), true);
+on.setLiveRailEdgeCap(false, {});
 
 // ---------------------------------------------------------------- PREGAME GRADES (opt-in, 2026-12-06)
 check('pregame grades: off by default, nothing rendered', on.renderPregameGrades('nfl'), '');
