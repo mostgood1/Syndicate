@@ -76,3 +76,26 @@ def test_unknown_team_or_market_is_not_priced():
     bad = dict(_row(HOME, 118.0), market="totals")
     assert ttp.price_row(bad, env=ON, **_kw()) is None
     assert ttp.price_row(_row(HOME, 118.0), env=ON, **_kw(total_fair=None)) is None
+
+
+def test_h1_prices_from_h1_lines():
+    row = _row(HOME, 59.0)
+    out = ttp.price_h1_row(row, env=ON, h1_total_line=114.0, h1_total_fair=0.5, h1_spread_line=4.0, h1_spread_fair=0.5)
+    assert out["model_prob_over"] == pytest.approx(0.5)
+    assert out["team_sd"] == ttp.H1_TEAM_SD and out["lines_source"] == "h1_lines" and out["segment"] == "h1"
+    away = ttp.price_h1_row(_row(AWAY, 52.0), env=ON, h1_total_line=114.0, h1_total_fair=0.5, h1_spread_line=4.0)
+    assert away["model_prob_over"] > 0.5  # away mean 55 > 52
+
+
+def test_h1_falls_back_to_full_game_share():
+    m = ttp.h1_team_means(total_line=230.0, total_fair=0.5, spread_line=6.0, spread_fair=0.5)
+    assert m["source"] == "full_game_share"
+    assert m["total"] == pytest.approx(ttp.H1_TOTAL_SHARE * 230.0)
+    assert m["margin"] == pytest.approx(ttp.H1_MARGIN_SHARE * 6.0)
+    assert ttp.h1_team_means(h1_total_line=114.0) is None  # no h1 spread and no full-game lines
+
+
+def test_h1_off_and_unknown_team():
+    kw = {"h1_total_line": 114.0, "h1_spread_line": 4.0}
+    assert ttp.price_h1_row(_row(HOME, 59.0), env={}, **kw) is None
+    assert ttp.price_h1_row(_row("Boston Celtics", 59.0), env=ON, **kw) is None

@@ -97,3 +97,73 @@ def price_row(row: Mapping[str, Any], *, total_line: Any, total_fair: Any, sprea
         return None
     return {"model_prob_over": p, "team_mean": round(means[side], 2), "team_sd": round(means["sd"], 2),
             "team_side": side, "basis": BASIS, "fit": FIT_STAMP}
+
+
+# ------------------------------------------------------------------ FIRST HALF (Kalshi KXNBA1HTEAMTOTAL), pregame only
+#
+# MEASURED (read-only, `h1_fit.py`, 333 NBA games 10-21..12-06, closing h1 and full-game lines from the book-quote log,
+# ESPN first-half scores). First-half team points minus the implied h1 team total (h1 total +- h1 margin, / 2):
+#   train (before 11-20, 223 games): bias -0.40, sd 8.09, corr(home, away) 0.00
+#   test  (11-20 on, 110 games):     bias -1.36, sd 8.10, corr +0.09   (the late-November under run, as in the full game)
+# The h1 width is stable across the split, so H1_TEAM_SD is 8.1 and there is no bias term. With corr ~0, the h1 total
+# and h1 margin each have sd ~ 8.1 x sqrt(2) ~ 11.5, which turns an h1 main line's fair into its market mean.
+# A game with no h1 lines falls back to the full game's lines: the books' h1 total is 0.503 of the full total and the
+# h1 margin 0.556 of the full margin (medians over the same games). Live first-half pricing is NOT fitted: pregame only.
+# Calibration, real over rate / model, at the implied mean +-0.5, 3.5, 7.5: train 446 team-halves within 2.5 pp at every
+# rung, from h1 lines and from the full-game fallback alike; test 220 runs 1-10 pp UNDER (the same league-wide run).
+# Market-consistent, not a sim edge: no green before a graded replay.
+H1_TEAM_SD = 8.1
+H1_LINE_SD = 11.5
+H1_TOTAL_SHARE = 0.503
+H1_MARGIN_SHARE = 0.556
+H1_FIT_STAMP = "nba-h1-team-total fit 2026-10-21..11-19 (223 games), test 11-20..12-06 (110)"
+
+
+def _market_mean(line: Any, fair: Any, sd: float) -> Optional[float]:
+    value, p = lp._num(line), lp._num(fair)
+    if value is None:
+        return None
+    p = 0.5 if p is None else p
+    if not (0.0 < p < 1.0):
+        return None
+    return value + sd * _N.inv_cdf(p)
+
+
+def h1_team_means(*, h1_total_line: Any = None, h1_total_fair: Any = None, h1_spread_line: Any = None,
+                  h1_spread_fair: Any = None, total_line: Any = None, total_fair: Any = None,
+                  spread_line: Any = None, spread_fair: Any = None) -> Optional[dict[str, Any]]:
+    """Projected first-half home and away points, from the h1 lines when both exist, else from the full game's.
+    Spread lines are in the ledger frame (home covers when home - away > line). A missing fair counts as 0.5."""
+    T1 = _market_mean(h1_total_line, h1_total_fair, H1_LINE_SD)
+    M1 = _market_mean(h1_spread_line, h1_spread_fair, H1_LINE_SD)
+    source = "h1_lines"
+    if T1 is None or M1 is None:
+        T = _market_mean(total_line, total_fair, lp.sd_for("total", 0.0))
+        M = _market_mean(spread_line, spread_fair, lp.sd_for("margin", 0.0))
+        if T is None or M is None:
+            return None
+        T1, M1, source = H1_TOTAL_SHARE * T, H1_MARGIN_SHARE * M, "full_game_share"
+    return {"home": (T1 + M1) / 2.0, "away": (T1 - M1) / 2.0, "total": T1, "margin": M1, "sd": H1_TEAM_SD,
+            "source": source}
+
+
+def price_h1_row(row: Mapping[str, Any], *, env: Optional[Mapping[str, str]] = None, **lines: Any) -> Optional[dict[str, Any]]:
+    """The model block for one FIRST-HALF `team_totals` row, pregame. `lines` are `h1_team_means`' keywords. None when off,
+    when the team is neither side, or when no lines price it. Same switch as the full game."""
+    if not enabled(env) or str(row.get("market") or "").strip().lower() not in {"team_totals", "team_total"}:
+        return None
+    team = str(row.get("team") or "").strip().lower()
+    if team and team == str(row.get("home_team") or "").strip().lower():
+        side = "home"
+    elif team and team == str(row.get("away_team") or "").strip().lower():
+        side = "away"
+    else:
+        return None
+    means = h1_team_means(**lines)
+    if means is None:
+        return None
+    p = prob_over(row.get("line"), means[side], means["sd"])
+    if p is None:
+        return None
+    return {"model_prob_over": p, "team_mean": round(means[side], 2), "team_sd": means["sd"], "team_side": side,
+            "segment": "h1", "lines_source": means["source"], "basis": BASIS, "fit": H1_FIT_STAMP}
