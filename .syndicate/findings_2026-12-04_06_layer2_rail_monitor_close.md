@@ -52,3 +52,21 @@ By cell (decided flags; small n, one day each):
 
 After the backfill the page's "Graded on finals" tiles show 12-04 (112-95), 12-05 (408-352) and 12-06 (201-167), and
 the all-days tile runs 2026-11-15 to 2026-12-07.
+
+## NCAAB live totals green cell vs evaluation's EV-overstatement finding (12-07 ~1:15 PM CST)
+
+Evaluation (findings s20, main 5b49c457f) finds NCAAB live totals claim +19% EV against -2% realised over 9,002
+rows. The rail's flags are a different population: FIRST SIGHTING per line only, graded on finals 11-19..12-06
+(`scripts/rail_monitor/green_cell_ev_check.py`; full-game only, the segment rows came back empty in this join).
+
+| NCAAB live totals, full | n | games | hit | model p | fair | hit - fair CI90 | claimed EV @fair | realised @fair |
+|---|---|---|---|---|---|---|---|---|
+| all flags | 1,837 | 754 | 55.3% | 57.7% | 50.2% | [+0.027, +0.075] | +15.1% | +10.2% |
+| gap >= 10pp (green gate) | 346 | 242 | 59.0% | 66.0% | 50.2% | [+0.040, +0.136] | +31.4% | +17.4% |
+| gap >= 20pp | 63 | 46 | 54.0% | 76.7% | 50.1% | [-0.085, +0.171] | +53.2% | +7.9% |
+| gap >= 10pp, 12-01..12-06 | 70 | 58 | 52.9% | 63.4% | 50.4% | [-0.076, +0.129] | +25.6% | +4.8% |
+
+Reading: both are true. First sightings beat the de-vigged price (the green gate holds over 18 days), but the
+claimed edge is about twice the realised one at >=10pp and about seven times at >=20pp; the gap stops buying hit
+rate past ~20pp. Evaluation's every-row population is dominated by repeat rows later in the game, where a lagging
+fair inflates the gap. Since 12-01 the cell is not significant on its own (n 70). "Realised @fair" is before vig.
