@@ -1990,6 +1990,15 @@ def _polymarket_spread_orders_enabled() -> bool:
     return raw in {"1", "on", "true", "yes"}
 
 
+def _polymarket_segment_spread_orders_enabled() -> bool:
+    """Place a Polymarket HALF / QUARTER / PERIOD spread (NBA h1/h2/q1-q4, NHL p1-p3)? OFF unless
+    `SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS` is on -- absent keeps `spread_slug_is_a_segment`, today's refusal.
+    Built 2026-12-07 (lane portfolio-monitor) for the join's NBA segment and NHL period admissions, which otherwise
+    price segment spreads the executor can never place. A betting change when on."""
+    raw = (os.environ.get("SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS") or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
 def _polymarket_signed_spread_index(request, slug: str, outcomes: list) -> tuple[int | None, str | None]:
     """`(outcome_index, None)` for our club's handicap on a signed spread, or
     `(None, refusal)`.
@@ -2024,7 +2033,17 @@ def _polymarket_signed_spread_index(request, slug: str, outcomes: list) -> tuple
     if parsed is None:
         return None, "spread_slug_unparseable"
     if _has_segment(parsed.get("modifiers") or []):
-        return None, "spread_slug_is_a_segment"
+        if not _polymarket_segment_spread_orders_enabled():
+            return None, "spread_slug_is_a_segment"
+        # ON: the slug's ONE segment must be a measured league's half/quarter/period AND exactly this order's own
+        # segment. A full-game order can never take a segment slug, nor a first-half order a quarter's.
+        from syndicate.features.shared.polymarket_board_join import venue_spread_segment
+
+        slug_segment = venue_spread_segment(parsed.get("league"), parsed.get("modifiers") or [])
+        if slug_segment is None:
+            return None, "spread_slug_segment_not_measured"
+        if str(getattr(request, "segment", None) or "full").strip().lower() != slug_segment:
+            return None, "spread_slug_segment_is_not_ours"
     league = {"cfb": "ncaaf", "cbb": "ncaab", "wcbb": "wncaab"}.get(
         str(parsed.get("league") or ""), parsed.get("league"))
     sport = getattr(request, "sport", None) or league
