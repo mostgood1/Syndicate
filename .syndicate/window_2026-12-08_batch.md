@@ -277,6 +277,12 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - Kit: `C:\tmp\w1208_batch\kit_env_845.sh`, built 11-27 by this lane; self-test 13/13 PASS.
 - Load check: `SOCCER_UNDERSTAT_SPLICE league=<big5> ... spliced_matches=N` with N > 0 in a worker log, at the next
   soccer artifact build. OWED if no build runs in the window.
+- **K variant K-xg (added 2026-12-07; install approved by the user's own "Yes install it", 05:24Z):** right after K,
+  APPEND GLOBAL `SYNDICATE_SOCCER_UNDERSTAT_SPLICE_XG=shots` (shots-based xG; soccer owner, PR #185) ONLY if PR #185 is
+  merged and in TARGET; otherwise K loads as-is (goals). Rides on K's LOAD YES; registered once with K. Evidence: 117
+  matches since the outage, shots beat goals on 1X2 log-loss, CI [-0.0071, -0.0006]. Kit
+  `w1208_splicexg/kit_env_splicexg.sh apply` (sha16 `a0856646df07dbae`). Load check: the K log line carries
+  `xg_mode=shots`. Revert: remove the K-xg line (back to goals).
 
 ### L — #856 hold-value exits, shadow -> on
 - Line: `LIVE_ODDS_WORKER__SYNDICATE_EXIT_HOLD_VALUE=on`, promoted IN PLACE from the 11-24 shadow line.
