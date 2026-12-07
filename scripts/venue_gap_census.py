@@ -11,7 +11,7 @@ Run on the fleet host, at Idle priority (it loads one sport's grid and both venu
 Env: SYNDICATE_DATA_ROOT (default ~/syndicate-prod/data), SYNDICATE_REFRESH_STATE_URL (default the fleet Redis).
 Prints unmatched Kalshi markets by series and refusal, and Polymarket by slug prefix:family and refusal."""
 import os, sys, collections, re, json, datetime as dt
-SW = {'SYNDICATE_COLLEGE_RUNG_ROWS': 'on', 'SYNDICATE_COLLEGE_SLATE_SEED_ROWS': 'on', 'SYNDICATE_COLLEGE_POLYMARKET_TOKENS': 'on',
+SW = {'SYNDICATE_COLLEGE_RUNG_ROWS': 'on', 'SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER': 'on', 'SYNDICATE_COLLEGE_SLATE_SEED_ROWS': 'on', 'SYNDICATE_COLLEGE_POLYMARKET_TOKENS': 'on',
       'SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES': 'ncaab,wncaab,nfl,ncaaf,nhl', 'SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES': 'ncaab,wncaab',
       'SYNDICATE_KALSHI_GAME_LINES': '1', 'SYNDICATE_KALSHI_JOIN_SPORT_SCOPE': 'on', 'SYNDICATE_KALSHI_TEAM_TOTALS': 'on',
       'SYNDICATE_KALSHI_CITY_INITIAL_NAMES': 'on', 'SYNDICATE_KALSHI_NBA_SEGMENT_LINES': 'on', 'SYNDICATE_KALSHI_NHL_PERIOD_LINES': 'on',
@@ -97,6 +97,10 @@ print(f'KALSHI {sport}: listed {tot}, classified {len(mine)}, matched {len(mt)},
 print('  join reasons', dict(sorted((o.get('reasons') or {}).items(), key=lambda kv: -kv[1])[:10]))
 print('  unmatched by series', unm.most_common(15))
 print('  refused by (series, reason)', refused.most_common(15))
+if os.environ.get('CENSUS_MATCH_GREP'):  # matched Kalshi tickers containing this text: ticker -> board side and line
+    for x in sorted((x for x in o.get('matches') or [] if os.environ['CENSUS_MATCH_GREP'] in x['ticker']), key=lambda x: x['ticker']):
+        b = x.get('board_row') or x.get('row') or {}
+        print('  MATCHED', x['ticker'], '->', {kk: vv for kk, vv in x.items() if kk not in ('ticker',) and not isinstance(vv, (dict, list))})
 if os.environ.get('CENSUS_LIST_UNMATCHED'):  # one line per unmatched Kalshi ticker, for the owning sport to classify
     for m in sorted((m for m in mine if m['ticker'] not in mt), key=lambda m: m['ticker']):
         print('  UNMATCHED', m['ticker'], '|', str(m.get('title') or '')[:90], '|', m.get('yes_sub_title') or m.get('subtitle') or '')

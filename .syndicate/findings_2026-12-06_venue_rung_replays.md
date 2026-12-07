@@ -300,3 +300,14 @@ before a graded replay. Note the fit's test window ran 1-10 pp UNDER, the same d
 - **12-08 NCAAB's 57 (with the fix):** 40 are one game, HOUALA (Houston-Alabama: no board row, not seeded); 6 GAME
   (WAGSJU, NEOMTTU, MVSUCONN, MEDEP, JKSTTEX, COOKUVA: one club each); 11 total/spread tails. WNCAAB 12: 4 GAME, 7 total
   tails at 144.5-154.5, 1 spread tail.
+
+### 2026-12-07 ~4:10 PM CST -- HOUALA is an order mismatch, not a stale index (re-run on b66990d12)
+
+- The 12-08 index and seed rows DO carry HOUALA (espn:401906764, Alabama at Houston, 23:30Z; 57 games seeded). Its 40
+  Kalshi markets still refused `event_not_on_our_board` on b66990d12: Kalshi writes the game `HOUALA`, i.e. Houston away
+  (PURWIS = Purdue at Wisconsin matches ESPN), and `match_event_blob` builds only AWAY+HOME outside soccer.
+- Built `SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER` (absent = off; ncaab/wncaab only) in `kalshi_catalogue._candidate_blobs`.
+  Sides stay name-based (`kalshi_board_join._side_for_team` places a club by name against our game), so the order picks
+  the game, never the side; two games that fit still refuse `ambiguous`. 4 tests + 85 neighbours pass.
+- Measured on, 12-08: `event_not_on_our_board` 40 -> 0; HOUALA-ALA -> board away 0.17, HOUALA-HOU -> board home 0.83.
+  Kalshi had by then delisted HOUALA's spreads and totals (listing 552 -> 419), so only the two GAME markets were readable.
