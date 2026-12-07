@@ -27,7 +27,7 @@ def test_env_absent_is_off(monkeypatch):
 def test_rows_for_both_clubs_priced_and_split_by_the_spread():
     grid = _grid()
     tally = T.add_team_total_rows(grid, now=NOW, env={"SYNDICATE_NBA_TEAM_TOTAL_PRICE": "on"})
-    rows = [r for r in grid if r.get("market") == "team_totals"]
+    rows = [r for r in grid if r.get("market") == "team_totals" and r["segment"] == "full"]
     assert tally["rows_priced"] == len(rows) > 20
     assert {r["team"] for r in rows} == {"Houston Rockets", "Phoenix Suns"}
     home = {r["line"]: r["projection"]["model_prob_over"] for r in rows if r["team"] == "Houston Rockets"}
@@ -37,7 +37,7 @@ def test_rows_for_both_clubs_priced_and_split_by_the_spread():
     assert shared and all(home[x] > away[x] for x in shared)
     assert all(r["projection"]["edge_vs_market_pct"] is None and r["projection"]["edge_unavailable_reason"]
                for r in rows)
-    assert all(r["sides"] == ["over", "under"] and r["segment"] == "full" for r in rows)
+    assert all(r["sides"] == ["over", "under"] for r in rows)
 
 
 def test_price_off_rows_carry_identity_and_no_number():
@@ -51,6 +51,47 @@ def test_started_game_gets_no_rows():
     grid = _grid(commence="2026-12-06T11:00:00Z")
     tally = T.add_team_total_rows(grid, now=NOW, env={"SYNDICATE_NBA_TEAM_TOTAL_PRICE": "on"})
     assert tally == {"started": 1} and not any(r.get("market") == "team_totals" for r in grid)
+
+
+def _h1_mains(grid, total=114.5, spread=3.5):
+    base = {k: grid[0][k] for k in ("sport", "kind", "event_id", "home_team", "away_team", "commence_time")}
+    return grid + [
+        {**base, "segment": "h1", "market": "totals", "line": total, "projection": {"market_fair_prob_over": 0.5}},
+        {**base, "segment": "h1", "market": "spreads", "line": spread, "projection": {"market_fair_prob_over": 0.5}},
+    ]
+
+
+def test_first_half_rows_priced_from_the_games_own_h1_mains():
+    grid = _h1_mains(_grid())
+    tally = T.add_team_total_rows(grid, now=NOW, env={"SYNDICATE_NBA_TEAM_TOTAL_PRICE": "on"})
+    h1 = [r for r in grid if r.get("market") == "team_totals" and r["segment"] == "h1"]
+    assert tally["rows_priced_h1"] == len(h1) > 10 and tally["h1_lines_source_h1_lines"] == 1
+    assert {r["team"] for r in h1} == {"Houston Rockets", "Phoenix Suns"}
+    home = {r["line"]: r["projection"] for r in h1 if r["team"] == "Houston Rockets"}
+    away = {r["line"]: r["projection"] for r in h1 if r["team"] == "Phoenix Suns"}
+    # h1 total 114.5 and home margin 3.5 at fair 0.5: home 59.0, away 55.5, sd 8.1.
+    assert next(iter(home.values()))["team_mean"] == 59.0 and next(iter(away.values()))["team_mean"] == 55.5
+    assert all(p["team_sd"] == 8.1 and p["lines_source"] == "h1_lines" for p in [*home.values(), *away.values()])
+    assert abs(home[58.5]["model_prob_over"] - 0.5246) < 1e-3
+    assert all(r["projection"]["edge_vs_market_pct"] is None for r in h1)
+    # The full-game ladder still prices off the full-game mains, untouched by the h1 rows.
+    assert all(r["line"] > 80 for r in grid if r.get("market") == "team_totals" and r["segment"] == "full")
+
+
+def test_first_half_falls_back_to_the_full_game_share_without_h1_mains():
+    grid = _grid()
+    tally = T.add_team_total_rows(grid, now=NOW, env={"SYNDICATE_NBA_TEAM_TOTAL_PRICE": "on"})
+    h1 = [r for r in grid if r.get("market") == "team_totals" and r["segment"] == "h1"]
+    assert h1 and tally["h1_lines_source_full_game_share"] == 1
+    assert all(r["projection"]["lines_source"] == "full_game_share" for r in h1)
+    assert all(35 < r["line"] < 85 for r in h1)
+
+
+def test_first_half_price_off_rows_carry_identity_and_no_number():
+    grid = _h1_mains(_grid())
+    T.add_team_total_rows(grid, now=NOW, env={})
+    h1 = [r for r in grid if r.get("market") == "team_totals" and r["segment"] == "h1"]
+    assert h1 and all(r["projection"]["model_prob_over"] is None for r in h1)
 
 
 def test_coverage_join_rows_carry_the_club_only_when_on(monkeypatch):

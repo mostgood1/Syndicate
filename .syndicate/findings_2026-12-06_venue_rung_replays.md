@@ -264,3 +264,23 @@ Replay script: `C:\tmp\pm_deposit\rungdrop.py`.
     at 6 each.
 - **12-07 NFL** (book grid only): 80 = 80. **12-06 NBA**: 850 = 850. **12-06 NHL**: 807 = 807. No ladder on those
   inputs was out of order, so the switch changes nothing there.
+
+## NBA first-half team totals (KXNBA1HTEAMTOTAL), 2026-12-07 ~10:20 AM CST
+
+Coordinator relay 15:52Z: basketball's `team_total_price.price_h1_row` (acc7bd1d0) needed board rows. Built in
+`nba_team_total_rows.py`: `segment="h1"` `team_totals` rows per club per half-point line, priced from each game's own
+h1 main total and spread (first row with a usable fair, as `main_lines_from_grid` reads the full game), else the
+full-game share. Same switches, both absent = off.
+
+Replay (`C:\tmp\pm_deposit\h1tt.py 2026-12-07`, fleet NBA book grid and Kalshi catalogue, read-only, read ~16:15Z):
+
+| | matched | of |
+|---|---|---|
+| KXNBA1HTEAMTOTAL, full rows only | 0 | 88 (`no_matching_board_row`) |
+| KXNBA1HTEAMTOTAL, with h1 rows | 88 | 88 |
+| KXNBATEAMTOTAL (full), same run | 152 | 152 |
+
+All 88 priced from h1 lines (4 games carry h1 mains). |h1 price - Kalshi mid|: median 0.036, p90 0.063, 0 above
+0.15; signed median +0.025 (the price sits over Kalshi). 3 side flips, all near a coin: NOP 56 (0.475 vs 0.530),
+TOR 56 (0.519 vs 0.455), CHA 53 (0.519 vs 0.440). Market-implied: no edge is published and nothing is green
+before a graded replay. Note the fit's test window ran 1-10 pp UNDER, the same direction as the +0.025 lean here.
