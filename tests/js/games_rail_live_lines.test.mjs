@@ -583,7 +583,7 @@ check('book off: a sport with no period rule (soccer) never reads off', offCell(
 on.setLiveRailBookOff(false);
 
 // ---------------------------------------------------------------- SHOWN-EDGE CAP + HAIRCUT (default off, 2026-12-07)
-check('edge cap: OFF in the shipped page', /let LIVE_RAIL_EDGE_CAP_ON = false;/.test(html), true);
+check('edge cap: switched ON in the shipped page', /let LIVE_RAIL_EDGE_CAP_ON = true;/.test(html), true);
 const capOff = text(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW)));
 check('edge cap: off, the callout is unchanged', /≠ Total u149: ours 145\.9 · sim 66% vs book 56%/.test(capOff), true);
 on.setLiveRailEdgeCap(true, {});

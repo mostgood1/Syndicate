@@ -3527,7 +3527,7 @@
   // logit p' = logit fair + k (logit p - logit fair)), read live from /api/model-scorecard/live-cell-k (keys
   // "sport|market|segment"; a cell not served keeps k = 1), and the gap is capped at LIVE_RAIL_EDGE_CAP_PP ("20+").
   // A row the join already calibrated (live_model_probability_cal) is not shrunk twice.
-  let LIVE_RAIL_EDGE_CAP_ON = false;
+  let LIVE_RAIL_EDGE_CAP_ON = true; // switched on 2026-12-07 (Amyn: "yes" to the display-only edge shrink + 20+ cap)
   const LIVE_RAIL_EDGE_CAP_PP = 20;
   let LIVE_RAIL_EDGE_K = {};
   function setLiveRailEdgeCap(on, kByCell) {
