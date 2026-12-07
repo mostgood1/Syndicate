@@ -28,6 +28,24 @@
      tests/test_layer2_board_ui_redesign.py. #}
   <script id="initial-intelligence-response" type="application/json">{% if initial_intelligence_response_json %}{{ initial_intelligence_response_json | safe }}{% else %}{{ initial_intelligence_response | default({}) | tojson }}{% endif %}</script>
 
+  {# BET SLIP LINK `[user 2026-12-07, lane layer2-rail-monitor]`: a link to /bet-slip (the DraftKings / Fanatics
+     "place this bet" page, lane bet-slip). Display only. It stays HIDDEN unless /api/bet-slip answers
+     `enabled: true`, so it follows the page's own switch (SYNDICATE_BET_SLIP, absent = off) and never shows on a
+     checkout without the route (404) or when the read fails. The script that reveals it is at the end of this file. #}
+  <a id="board-bet-slip-link" class="board-bet-slip-link" href="/bet-slip" hidden>
+    <span class="board-bet-slip-link__icon" aria-hidden="true">&#127915;</span>
+    <span class="board-bet-slip-link__text"><strong>Bet slip</strong> <span id="board-bet-slip-link-count">Today's picks to place at DraftKings and Fanatics</span></span>
+    <span class="board-bet-slip-link__go" aria-hidden="true">Open &rarr;</span>
+  </a>
+  <style>
+    .board-bet-slip-link { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(74, 222, 128, 0.45); background: rgba(74, 222, 128, 0.10); color: inherit; text-decoration: none; font-size: 14px; }
+    .board-bet-slip-link[hidden] { display: none; }
+    .board-bet-slip-link:hover, .board-bet-slip-link:focus-visible { background: rgba(74, 222, 128, 0.18); }
+    .board-bet-slip-link__icon { font-size: 18px; line-height: 1; }
+    .board-bet-slip-link__text { flex: 1 1 auto; min-width: 0; }
+    .board-bet-slip-link__go { font-weight: 600; white-space: nowrap; }
+  </style>
+
   <form id="board-toolbar" class="cards-control-card board-toolbar">
     <div class="board-toolbar-row">
       <div class="board-tabs cards-tabs" id="board-sport-tabs" role="tablist" aria-label="Sport filter"></div>
@@ -7161,6 +7179,29 @@
       onResume: () => {},
     });
   }
+})();
+</script>
+<script>
+// BET SLIP LINK (see the #board-bet-slip-link comment): reveal it only when /api/bet-slip says the slip is on.
+// One read per page load, no polling; any failure (404 on a checkout without the route, a network error, a
+// non-JSON answer) leaves the link hidden.
+(function () {
+  const link = document.getElementById("board-bet-slip-link");
+  if (!link || typeof fetch !== "function") return;
+  fetch("/api/bet-slip", { cache: "no-store" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((payload) => {
+      if (!payload || payload.enabled !== true) return;
+      const picks = Array.isArray(payload.picks) ? payload.picks.length : 0;
+      const count = document.getElementById("board-bet-slip-link-count");
+      if (count) {
+        count.textContent = picks > 0
+          ? `${picks} ${picks === 1 ? "pick" : "picks"} to place at DraftKings and Fanatics`
+          : "No bet right now. Check back as prices move.";
+      }
+      link.hidden = false;
+    })
+    .catch(() => {});
 })();
 </script>
 {% endblock %}
