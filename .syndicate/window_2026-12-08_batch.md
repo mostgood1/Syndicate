@@ -806,6 +806,27 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   asked in the 12-07 ask. Rehearsals A..AL (`w1208_pmcov/rehearsal_a_to_al.sh` sha16 `5ce433d7436215e8`, `_ncaaf`
   `dfa15a6717ac243f`) PASS; real env untouched.
 
+### AM — layer2 order candidates writer (NOT a betting change; added 2026-12-07)
+
+- Line: APPEND `REFRESH_WORKER__SYNDICATE_LAYER2_ORDER_CANDIDATES=on` (PR #183, `8cfffd0bc`). Each board build writes
+  every value-floor prop row to `<data root>/layer2/order_candidates/order_candidates_<date>.json` on disk, for
+  execution's paper comparison of extra props. Never registered in `betting_change.py`. The reader
+  `SYNDICATE_PORTFOLIO_ORDER_CANDIDATES` (a betting change) stays absent on every role. Kit
+  `w1208_ordercand/kit_env_ordercand.sh apply` (sha16 `4a0387ccdaebe15a`). Joins the memory gate, reverted first.
+  Revert: remove the line.
+
+### AN — portfolio max positions 50 (a BETTING change; added 2026-12-07)
+
+- Line: APPEND GLOBAL `SYNDICATE_PORTFOLIO_MAX_POSITIONS=50`, asked for in the user's own words 12-06 23:43Z ("We should
+  increase to 50 at least"); still needs its own LOAD YES. The live plan's cap is 25 today (refresh-worker's
+  `fleet_env` snapshot; web shows the default 12). 12-06 23:46Z CST plan: 25 / source env, 11 positions, 46 refused
+  `beyond_max_positions`, $37.38 of a $200 slate ceiling. A temp `--home` build gives 50 on all three roles. Precondition:
+  no stored `max_positions`. Kit `w1208_maxpos/kit_env_maxpos.sh apply` (sha16 `33932e4fc672919c`). Revert: remove the
+  line (refresh-worker back to 25).
+- AM and AN added 2026-12-07 by lane `fleet-ops-owner` at the coordinator's requests; the INSTALL of the re-pinned
+  prompts was approved by the user's own "Yes install it" (00:38Z 12-07). Rehearsals A..AN
+  (`w1208_pmcov/rehearsal_a_to_an.sh` sha16 `6ebab4f68d7a4c76`, `_ncaaf` `566de85f3674a1d5`) PASS; real env untouched.
+
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
 - The `SYNDICATE_COLLEGE_POLYMARKET_TOKENS` and `SYNDICATE_COLLEGE_RUNG_ROWS` entries below are now items AD and AC (2026-12-06).
@@ -867,3 +888,5 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### AJ
 #### AK
 #### AL
+#### AM
+#### AN
