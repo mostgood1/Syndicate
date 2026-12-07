@@ -1393,6 +1393,7 @@ fl_watch.py to 12:30 AM CST. Next: late-game 'book off' display (default-off). b
 - CHILD 2026-12-06: lane ncaab-resim-official-fallback opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-06: lane ncaab-model-key-exits opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-06: lane college-live-totals-without-anchor opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+- 2026-12-07 ~10:20 AM CST OWNER ROUND (panel read, nothing red). WNCAAB INTERVAL BETS CLOSED AS NO SOURCE: the fleet's book-quote shards hold 0 WNCAAB quarter/half quotes on the full weekend (12-05, 12-06), against thousands of NCAAB h1/h2 quotes from 6+ books on the same days. Kalshi lists KXNCAAWB 1Q-4Q/1H/2H series, but only for a few marquee games (1H total: 21 events season to date, 1Q total: 10) and every market sampled shows volume 0. No interval-bet source exists for WNCAAB today; nothing to build. Betting change no.
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
