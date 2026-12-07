@@ -200,3 +200,13 @@ PREREGISTERED (no code: the ledger already records every input). Cell: NHL live 
 quote <= 120 s, model P(over) - market fair >= 0.25, one row per (game, line, score). Window 2026-12-07..2026-12-20,
 read on/after 12-21 with `C:\tmp\nhl_props_acc\live_totals_cells.py` (move the date window). PASS: Brier gap CI upper < 0
 over >= 30 games AND LODO < 0. Also report the >= 10 pp over-lean cell. Until then live totals stay display-only.
+
+## 2026-12-07: the over-lean cell's fix, built default off
+
+`SYNDICATE_NHL_LIVE_TOTALS_PRICING` (absent = off) in `nhl/live_resim.py`. With it on, the live lane publishes
+`totalRunsDist` as score + Poisson(projection.total - score), which is the exact estimator graded above (tested to
+1e-4 against the grader's pricer). It does not publish the re-sim's raw histogram. The shared join prices live totals
+from that key, so on = every live NHL total gets a model probability and an edge. Off, the lane is byte-identical
+(tested). This is a betting change. It loads only if the preregistered forward grade (read on/after 12-21) passes,
+then in a window on LOAD YES. Whether admission is the >= 25 pp cell or all rows gets decided with that grade: the
+all-rows gap is about 0, so admitting all rows would mostly add noise.
