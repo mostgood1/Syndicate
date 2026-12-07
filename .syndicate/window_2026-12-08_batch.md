@@ -865,6 +865,23 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   was approved by the user's own "yes install it" (17:41Z 12-07). Rehearsals A..AR (`w1208_pmcov/rehearsal_a_to_ar.sh`
   sha16 `860ce98570c78d95`, `_ncaaf` `c72fa1ab0bc6a32b`) PASS; real env untouched.
 
+### AS, AT, AU, AV — PR #188 Polymarket segments / segment spread orders / NBA team totals, Kalshi college either-order (BETTING changes; added 2026-12-07)
+
+- Each item APPENDS two role lines, `REFRESH_WORKER__<KEY>=on` and `LIVE_ODDS_WORKER__<KEY>=on` (web absent):
+  AS `SYNDICATE_POLYMARKET_NBA_SEGMENT_LINES` (NBA halves and quarters, replay 258 -> 850 slugs, 0 flips), kit
+  `w1208_pmnbaseg/kit_env_pmnbaseg.sh` sha16 `5a7ba139fafb2e6a`; AT `SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS` (the
+  executor places half, quarter and NHL period spreads), kit `w1208_pmsegspread/kit_env_pmsegspread.sh` sha16
+  `c58dcc51ae093967`; AU `SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS` (0 -> 240 of 280; IN only with AG), kit
+  `w1208_pmnbatt/kit_env_pmnbatt.sh` sha16 `745989f73000ebca`; AV `SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER` (college blob
+  written home-first, 40 misses -> 0), kit `w1208_kcollege/kit_env_kcollege.sh` sha16 `2acc135ae6b6d689`.
+- Hard precondition for all four: PR #188 MERGED and its merge commit in TARGET. Verify after the first NBA slate:
+  `scripts/venue_gap_census.py nba <date>`, Polymarket NBA unmatched near 530 (from about 1,370). Lane
+  `portfolio-monitor`. Revert: remove an item's two lines, then a drained full down/up.
+- Added by lane `fleet-ops-owner` on the user's "do it now" (22:11Z 12-07, relayed by the coordinator); the INSTALL was
+  approved by the user's own "yes install it, load AS AT AU AV" (22:47Z 12-07). They came after the 12-07 ask, so their
+  LOAD YES lines are recorded from the oversight thread. Rehearsals A..AV (`w1208_pmcov/rehearsal_a_to_av.sh` sha16
+  `6f183b74b2b41969`, plus `_ncaaf`) PASS; real env untouched.
+
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
 - The `SYNDICATE_COLLEGE_POLYMARKET_TOKENS` and `SYNDICATE_COLLEGE_RUNG_ROWS` entries below are now items AD and AC (2026-12-06).
@@ -935,3 +952,7 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### AP
 #### AQ
 #### AR
+#### AS
+#### AT
+#### AU
+#### AV
