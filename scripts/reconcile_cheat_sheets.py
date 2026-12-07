@@ -560,6 +560,41 @@ def write_postmortem(root: Path, path: Path, sheet: dict[str, Any], rec: dict[st
         return None
 
 
+#: GRADING SWITCHES THIS SCRIPT TAKES FROM THE FLEET ENV (soccer-owner, 2026-12-07; fleet ops: the Windows task
+#: `\SyndicateCheatSheetsReconcile` exports only SYNDICATE_DATA_ROOT, so a switch loaded on the fleet never reached the
+#: sheets, and they would grade differently from the scorecard). A key already in this process's env wins; otherwise
+#: the value refresh-worker sees in `<data root>/../local_production.env` (global key, then `REFRESH_WORKER__KEY`).
+#: Absent there too = absent here = the code's own default (off). Read once at start; the line names what was taken.
+FLEET_ENV_SWITCHES = ("SYNDICATE_SOCCER_SETTLER_SURNAME_MATCH",)
+FLEET_ENV_ROLE = "refresh-worker"
+
+
+def inherit_fleet_switches(data_root: Path, env: dict | None = None) -> dict[str, str]:
+    """Copy `FLEET_ENV_SWITCHES` from the fleet's local env file into `env` (default os.environ) when unset there."""
+    env = os.environ if env is None else env
+    taken: dict[str, str] = {}
+    missing = [k for k in FLEET_ENV_SWITCHES if k not in env]
+    if not missing:
+        return taken
+    try:
+        lp = sys.modules.get("local_production")
+        if lp is None:  # registered BEFORE exec: its dataclasses look their module up in sys.modules
+            spec = importlib.util.spec_from_file_location("local_production", REPO_ROOT / "scripts" / "local_production.py")
+            lp = importlib.util.module_from_spec(spec)
+            sys.modules["local_production"] = lp
+            spec.loader.exec_module(lp)
+        local = lp.parse_env_file(Path(data_root).parent / lp.ENV_FILE_NAME)
+        view, _scoped = lp.role_local_view(local, FLEET_ENV_ROLE)
+    except Exception as exc:  # noqa: BLE001 - grading must not stop on an unreadable env file
+        print(f"RECONCILE fleet_env_switches unreadable: {type(exc).__name__}", flush=True)
+        return taken
+    for key in missing:
+        if key in view:
+            env[key] = view[key]
+            taken[key] = view[key]
+    return taken
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data-root", default=os.environ.get("SYNDICATE_DATA_ROOT"))
@@ -570,6 +605,8 @@ def main(argv: list[str] | None = None) -> int:
         print("REFUSING: no --data-root", flush=True)
         return 2
     root = Path(os.path.expanduser(args.data_root))
+    taken = inherit_fleet_switches(root)
+    print(f"RECONCILE fleet_env_switches taken={sorted(taken.items())}", flush=True)
     sheets_dir = root / "cheatsheets"
     today = central_today()
     # One marker a run, so the daily review reads only the LAST run's lines (scripts/review_cheat_sheets.py).
