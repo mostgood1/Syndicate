@@ -231,3 +231,42 @@ Conditional on a SUPPORT verdict on 12-07 and the user's yes. Read over the 14 d
 ## 5b. The 12-07 grade is scheduled (2026-11-20 ~11:20 AM CST)
 
 **12-07 GRADE SCHEDULED `[2026-11-20 ~11:20 AM CST]`** (user "Yes, schedule it" to "Schedule the read-only 12-07 shadow grade now?"): one-time tasks `hold-value-shadow-grade-1207` (Mon 12-07 12:30 PM CST) and `hold-value-shadow-grade-1207-backup` (4:30 PM CST; stands down if a "12-07 GRADE" line exists), both saved in Bypass permissions mode, READ-ONLY, recording the verdict in findings section 6 / this lane / todo #856 and putting the 12-08 switch-on question to the user. Wrapper `C:/tmp/hv856/grade_on_fleet.sh` (fleet checkout + live-odds-worker's environ, nice 19; strips the role's stdout timestamp prefix, validates the JSON). DRY RUN 17:16:45Z against the fleet checkout `3c8ba5b14`: rc 0, both files valid JSON, `registered_parameters: true`, verdict INSUFFICIENT on 0 shadow rows (nothing loaded yet). FLEET FACT: the checkout carries `ace2020d3` since 17:03:49Z (11:03 AM CST, lane `web-silent-worker-kills`' web ff `3c8ba5b14`, which lists it as a default-off ride-along); live-odds-worker pid 1451655 has not restarted and its environ has no `SYNDICATE_EXIT_HOLD_VALUE` (read 17:16:29Z): the code is on disk, not loaded, and inert either way.
+
+## 6. 12-07 GRADE
+
+**Verdict: `INSUFFICIENT`** (as the script states it; `registered_parameters: true`). Read 2026-12-07 18:31:31Z
+(12:31 PM CST) by scheduled task `hold-value-shadow-grade-1207`, read-only. Fleet checkout HEAD `ca54610be`;
+grader `scripts/exit_hold_value_shadow_grade.py` (on main since `ace2020d3`) run from that checkout under
+live-odds-worker's environment (pid 1165354, `SYNDICATE_EXIT_HOLD_VALUE=shadow`; refresh-worker and web ABSENT),
+nice 19, registered defaults, rc 0. Full JSON (per-position list included):
+`C:/tmp/hv856/grade_1207/grade_full.json`; summary `grade_summary.json` beside it.
+
+**Instrument note.** The original wrapper `C:/tmp/hv856/grade_on_fleet.sh` (and the whole `C:/tmp/hv856/` kit)
+was GONE at run time. A replacement wrapper `C:/tmp/hv856/grade_on_fleet_rebuilt.sh` does only what the original
+did: the committed grader, default arguments, live-odds-worker's `/proc/<pid>/environ`, the role's stdout
+timestamp prefix stripped per line before JSON parsing. No grader logic was changed or written.
+
+- **Window:** start 2026-11-24T08:31:10Z, end 2026-12-07T05:59:59Z (last game date 2026-12-06), 44,683 shadow rows.
+  Shadow files `shadow_2026-11-24.jsonl` .. `shadow_2026-12-07.jsonl` on the fleet data root.
+- **Instrument:** I1 (venue_mid rows that would exit) **0**; I2 live take-profit sales **63**, with a shadow row
+  **62**, share **0.9841** (>= 0.95: instrument valid).
+- **Primary (P):** n **62** positions, **52** events, over **13** dates (LODO keys 11-24..12-06); mean exit-minus-hold
+  **-8.7376 pp**, se 4.933, 95% CI **[-18.4061, +0.931]**. LODO means (all negative): 11-24 -8.281, 11-25 -9.6989,
+  11-26 -8.1083, 11-27 -11.4157, 11-28 -1.2855, 11-29 -10.2637, 11-30 -10.0549, 12-01 -8.6375, 12-02 -7.1384,
+  12-03 -9.6467, 12-04 -8.1975, 12-05 -9.493, 12-06 -9.2172. **Registered minimum not met:** events 52 < 60 and
+  positions 62 < 80, hence INSUFFICIENT whatever the sign.
+- **Secondary:** S1 first take-profit fires 62, held at T1 62, share held **1.00** (hypothesis said >= 80%);
+  S2 contract-weighted mean -13.1231; S3 paper n 973 / 345 events, mean -3.9849, se 1.4803, CI [-6.8864, -1.0835];
+  S4 break-even variant identical to the primary (n 62 / 52 events, -8.7376, [-18.4061, +0.931]); S5 by T1 in-play:
+  all 62 `True`; by T1 source: all 62 `venue_mid` (the consensus-fair branch never set T1 in P); S6 actual fill minus
+  shadow net +1.1448 pp (n 55); S7 live pregame rows by hold source: consensus 1,035, venue_mid 37,873;
+  S8 consensus-T1-unobserved-after 0, flag false.
+- **Exclusions:** live none; paper `outcome_ungraded` 27.
+
+**Reading (no decision).** Sign is in the hypothesis's direction (exit-minus-hold < 0: the sales paid less than holding)
+on every leave-one-date-out mean, and the paper population agrees with a CI below 0, but the live primary sits under the
+registered minimum sample, so by the frozen rule there is no verdict for the 12-08 window: 12-08 batch item L (needs
+SUPPORT) does not load. Every P position was held because the venue mid never clears the bid (S5), not because a
+consensus fair was read; the hypothesis's consensus branch is untested by this sample. The same frozen rule can be
+re-read for the 12-22 window (note the 11-29 decision to freeze betting changes in 12-22 and later windows; that is the
+user's call). Betting change no.
