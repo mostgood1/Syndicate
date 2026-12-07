@@ -1596,6 +1596,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: Forward grade 12-04..: projection LL minus fair LL >= 0 with CI above 0 on main spreads or main totals in any phase, or projection worse than served anywhere.
 - Verification: C:/tmp/oversight_nba_live/bt.py re-run on forward dates; off!=on test; default-off byte-identity test.
 - Blocked by: none
+- AA grade 2026-12-07 ~1:10 AM CST: NOT READABLE, so no verdict either way, and item AA does not load in the 12-08 window. The NBA slate was 2 / 2 / 7 games on 12-04 / 12-05 / 12-06 (cards_sim_detail; the ledger holds all 11, and all 11 joined ESPN finals), so no cell reaches the pre-registered 15-game floor. Grader: C:/tmp/oversight_nba_live/aa_grade.py, frozen live_projection tables, no refit. For information only, ungated, on 11 games: the projection is better than served in 13 of 16 cells. The 3 exceptions are main totals early/mid/late, where w = 0 and the row is withheld anyway. Its CI upper bound vs the fair is <= +0.01 in all 4 close cells and in spreads late, and wider elsewhere. NEXT READ: the same grader and the same rule over 12-04..12-08 (+4 games on 12-07, +2 on 12-08 = 17), read 12-09 ~1 AM CST; if still under 15 games, extend by whole slates. Any load then goes to the 12-22 window on Amyn's LOAD YES. betting change: no.
 
 ### nhl-period-lines — OPEN — opened 2026-12-03 — session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b
 - Area: nhl
