@@ -1394,6 +1394,14 @@ fl_watch.py to 12:30 AM CST. Next: late-game 'book off' display (default-off). b
 - CHILD 2026-12-06: lane ncaab-model-key-exits opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-06: lane college-live-totals-without-anchor opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - 2026-12-07 ~10:20 AM CST OWNER ROUND (panel read, nothing red). WNCAAB INTERVAL BETS CLOSED AS NO SOURCE: the fleet's book-quote shards hold 0 WNCAAB quarter/half quotes on the full weekend (12-05, 12-06), against thousands of NCAAB h1/h2 quotes from 6+ books on the same days. Kalshi lists KXNCAAWB 1Q-4Q/1H/2H series, but only for a few marquee games (1H total: 21 events season to date, 1Q total: 10) and every market sampled shows volume 0. No interval-bet source exists for WNCAAB today; nothing to build. Betting change no.
+- 2026-12-07 CHILDREN 10 -> 3 (owners.md max 4, now enforced): CLOSED as GOAL MET seven built-and-landed default-off children; each is queued in the window file's 'Not in the batch' for 12-22 and needs its own LOAD YES. OWED HERE for each: the LOAD YES ask before its window, then the after-load reading.
+  - QUEUED college-pregame-orientation: BUILT 3dedbb98a, default-off SYNDICATE_COLLEGE_PREGAME_JOIN_ORIENTATION (replay Villanova 0/9 -> 9/9 rows).
+  - QUEUED college-pregame-margin-width: BUILT d6d02ea46, default-off SYNDICATE_COLLEGE_PREGAME_MARGIN_SCALE=0.675 (Kalshi rung grade -0.0081 [-0.0096, -0.0066]).
+  - QUEUED college-rung-rows: BUILT 08340a082, default-off SYNDICATE_COLLEGE_RUNG_ROWS (replay +1,988 NCAAB / +1,377 WNCAAB rows; execution replay owed).
+  - QUEUED college-polymarket-tokens: BUILT e8a56dd16, default-off SYNDICATE_COLLEGE_POLYMARKET_TOKENS (both-clubs resolved NCAAB 307 -> 1,039, WNCAAB 132 -> 409).
+  - QUEUED ncaab-resim-official-fallback: BUILT cf8235769, default-off SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK (tests pass; mismatch refusals NCAAB 0.47% / WNCAAB 1.9% of ticks).
+  - QUEUED ncaab-model-key-exits: BUILT 1a03c146a, default-off SYNDICATE_COLLEGE_LIVE_MODEL_KEY_EXITS (tests pass; 12-05 gate refused 18 of 113 NCAAB games).
+  - QUEUED college-live-totals-without-anchor: BUILT 75d36a3b3, default-off SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR (tests pass; WNCAAB 84 of 497 refused games had tradeable totals).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
@@ -1632,7 +1640,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
-### college-pregame-orientation — OPEN — opened 2026-12-05 — session 4015c490-46c1-4912-89bd-898660d19aa5
+### college-pregame-orientation — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-05 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Pregame college model attaches when the odds feed and ESPN orient a NON-neutral game differently (Villanova/Saint Joseph's 12-05): restate the sim entry in the row's frame behind SYNDICATE_COLLEGE_PREGAME_JOIN_ORIENTATION, absent = off; a betting change, queued for a window
 - Files: syndicate/features/shared/college_game_projections.py (the lookup reversed branch + a reversed-view helper + its coverage count ONLY), tests/test_college_pregame_orientation.py (NEW)
@@ -1662,7 +1670,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - STATUS 2026-12-06 12:20 PM CST: per-cell grade done (findings_2026-12-06_nfl_live_cells.md, no cell beats; Q4 15pp+ spreads and 5pp+ totals LOSE); switch built default-off on PR #176 (3c2c868a1), 30 new tests + 270 NFL live tests pass. Load plan: record mode after MNF (betting change no, refresh-worker restart + env key, claims + preflight); any priced cell waits for a window + LOAD YES. Nothing loaded.
 
-### college-pregame-margin-width — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+### college-pregame-margin-width — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Pregame college margin histogram is ~25-35% too wide (sim sd 14.9 vs real 12.0 around the market): compress full-game margin about the sim mean by SYNDICATE_COLLEGE_PREGAME_MARGIN_SCALE (absent = 1.0); a betting change, default-off, for a window
 - Files: syndicate/features/shared/college_game_projections.py (a margin-scale helper + its call in _project_row ONLY), tests/test_college_pregame_margin_scale.py (NEW)
@@ -1681,7 +1689,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - STATUS 2026-12-06 12:20 PM CST (Amyn 'yes grab everything'): built on PR #176 (402f7b476); written once by hand to nfl_source/model_rungs/2026-12-06.json (28,428 rows: 11,446 game-line segment rungs + 16,982 prop rungs, prop self-check 1,659/1,659 within 1e-4), 2026-12-07.json (2,439), ncaaf_source/model_rungs/2026-12-12.json (1,022). Nothing reads them; execution replays before un-refusing NFL/NCAAF alt rows. Owed: daily schedule after the replay accepts the shape; per-series no_matching_board_row counts asked of execution. Betting change no.
 
-### college-rung-rows — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+### college-rung-rows — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Model-only alt rung rows (spreads_alt / totals_alt, full game) for every NCAAB and WNCAAB game so Polymarket and Kalshi rungs can match (user 12-06 'yes grab everything'); priced by the market-anchored sim ladder, edge withheld; SYNDICATE_COLLEGE_RUNG_ROWS absent = off
 - Files: syndicate/features/shared/college_game_projections.py (a rung-row builder + its call at the top of attach_college_game_projections + the anchored branch in _project_row ONLY), tests/test_college_rung_rows.py (NEW)
@@ -1690,7 +1698,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
-### college-polymarket-tokens — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+### college-polymarket-tokens — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Polymarket college slug tokens (longwd, ohiost, ...) resolve to their schools: a measured token table offered to the college alias map behind SYNDICATE_COLLEGE_POLYMARKET_TOKENS (absent = off); execution's ask 12-06; a betting change (more venue joins)
 - Files: syndicate/features/shared/ncaab_team_registry.py (a Polymarket token table + its switch + its yield in iter_team_alias_offers ONLY), tests/test_college_polymarket_tokens.py (NEW)
@@ -1699,7 +1707,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
-### ncaab-resim-official-fallback — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+### ncaab-resim-official-fallback — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: NCAAB/WNCAAB live re-sim refuses pbp_score_mismatch when the play-by-play disagrees with the official score beyond a lagging header (APB @ Texas A&M 12-06: pbp 64-25 vs official 61-25, no live model); with SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK=on re-sim from the official score (current period's points absorb the difference), score_source=official_fallback; absent = off; a betting change for a window (rail owner's spec 12-06)
 - Files: syndicate/features/ncaab/live_resim.py (the pbp_score_mismatch branch of resume_from_summary + a switch helper ONLY), tests/test_ncaab_resim_official_fallback.py (NEW)
@@ -1709,7 +1717,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Side finding 2026-12-06 (Miss Valley St @ North Texas, 0 of 13 rows): NOT a join or mismatch bug. Lane priced every tick 21:06-22:30Z (rail readings 21:23-22:23Z: 25/25, 16/16, 11/11, 10/10 rows modelled). At 22:32:37Z it refused key_player_out (UNT:Reece Robinson:off_floor): the starter subbed out at H1 15:14 after 5 min and never returned, and the off_floor gate fires 8 min into H2 by design. Gate cost 12-05: 27 of ~4,054 NCAAB lane ticks, 18 games. Candidate (not built): model the exit by pinning the player at the foul limit, as foul-outs are.
 - Blocked by: none
 
-### ncaab-model-key-exits — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+### ncaab-model-key-exits — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Model a key player exit (off_floor, injury, ejection) in the NCAAB/WNCAAB live re-sim by pinning the player at the foul limit, instead of refusing the game key_player_out; default-off SYNDICATE_COLLEGE_LIVE_MODEL_KEY_EXITS (coordinator 12-06 on the user's never-throw-out-a-game rule)
 - Files: syndicate/features/ncaab/live_resim.py (the key-exit gate in build_live_lens_snapshot, _gate_published_rows, and a pin helper ONLY), tests/test_ncaab_live_model_key_exits.py (NEW)
@@ -1718,7 +1726,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
-### college-live-totals-without-anchor — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+### college-live-totals-without-anchor — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: A live college game with no margin anchor (no closing spread) is refused whole (no_margin_anchor: WNCAAB 497 games in 14 days, 84 of them with tradeable totals/moneylines). Default-off SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR: sim it anyway, publish totals, withhold every margin market (h2h, spreads) by name (coordinator 12-07 on the user's never-throw-out-a-game rule)
 - Files: syndicate/features/ncaab/live_resim.py (the no_margin_anchor branch, finish(), the anchor carry filter, build_game_lens and a withhold helper ONLY), syndicate/features/shared/live_gameline_join.py (the marginWithheld lens acceptance in live_gameline_from_lens, its full-game hit keys, and one margin-withheld refusal beside the segment_margin_unanchored check ONLY), syndicate/features/shared/live_gameline_orientation.py (margin_withheld added to SIDE_FREE_FIELDS ONLY), tests/test_college_live_totals_without_anchor.py (NEW)
