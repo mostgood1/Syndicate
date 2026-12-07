@@ -54,7 +54,7 @@ def test_on_seeds_an_unquoted_unstarted_game_with_edge_withheld(monkeypatch):
     assert set(by) == {"h2h", "spreads", "totals"}
     assert by["spreads"]["line"] == 10.5 and by["totals"]["line"] == 140.5 and by["h2h"]["line"] is None
     for r in grid:
-        assert r["event_id"] == "espn:401" and r["synthetic"] == cgp.SLATE_SEED_SOURCE
+        assert r["event_id"] == "espn:401" and r["synthetic"] == cgp.SLATE_SEED_SOURCE and r["segment"] == "full"  # the venue joins accept "full" only
         assert r["books_quoting"] == 0 and r["consensus"] == {} and r["commence_time"] == "2026-12-08 00:00:00+00:00"
         p = r.get("projection")
         assert p is not None, r["market"]

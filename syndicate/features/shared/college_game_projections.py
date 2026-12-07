@@ -340,7 +340,7 @@ def add_college_slate_seed_rows(grid: list[Any], index: "CollegeGameProjectionIn
             continue
         base = {"kind": "game", "sport": entry.league, "league": entry.league, "event_id": f"espn:{entry.event_id}",
                 "home_team": entry.home_name, "away_team": entry.away_name,
-                "commence_time": start.strftime("%Y-%m-%d %H:%M:%S+00:00"), "segment": "full_game",
+                "commence_time": start.strftime("%Y-%m-%d %H:%M:%S+00:00"), "segment": "full",
                 "consensus": {}, "books": [], "books_quoting": 0, "synthetic": SLATE_SEED_SOURCE}
         grid.append({**base, "market": "h2h", "line": None, "sides": ["home", "away"]})
         for market, center, sides in (("spreads", _half_point(margin), ["home", "away"]),
