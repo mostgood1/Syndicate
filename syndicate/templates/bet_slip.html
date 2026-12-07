@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bet slip · Syndicate</title>
+  <style>
+    :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaf0; --muted:#9aa3b2; --bet:#2fbf71; --lean:#e0b341;
+            --bad:#e0605a; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif; }
+    header { padding:16px 20px 8px; display:flex; flex-wrap:wrap; gap:12px; align-items:baseline; }
+    h1 { font-size:20px; margin:0; }
+    .sub { color:var(--muted); font-size:13px; }
+    .tabs { display:flex; gap:8px; padding:0 20px 12px; }
+    .tab { background:var(--panel); border:1px solid var(--line); color:var(--text); padding:6px 14px; border-radius:16px;
+           cursor:pointer; font-size:14px; }
+    .tab[aria-selected="true"] { border-color:var(--text); }
+    main { padding:0 20px 24px; display:grid; gap:12px; max-width:820px; }
+    .pick { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--lean); border-radius:8px;
+            padding:12px 14px; }
+    .pick.bet { border-left-color:var(--bet); }
+    .row1 { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; color:var(--muted); }
+    .badge { font-weight:700; font-size:12px; padding:2px 8px; border-radius:10px; color:#111; background:var(--lean); }
+    .badge.bet { background:var(--bet); }
+    .action { font-size:18px; font-weight:650; margin:6px 0 2px; }
+    .take { font-size:14px; }
+    .meta { color:var(--muted); font-size:13px; margin-top:6px; }
+    .rec { font-size:13px; margin-top:6px; border-top:1px solid var(--line); padding-top:6px; }
+    .expired { opacity:.45; }
+    .nobet { background:var(--panel); border:1px dashed var(--line); border-radius:8px; padding:18px; }
+    .nobet h2 { margin:0 0 6px; font-size:18px; }
+    table { border-collapse:collapse; font-size:13px; width:100%; }
+    th, td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:500; }
+    footer { padding:0 20px 24px; max-width:820px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Bet slip</h1>
+  <span class="sub">DraftKings and Fanatics · display only · every pick shown is graded at the price shown</span>
+  <span class="sub" id="updated"></span>
+</header>
+{% if not enabled %}
+<main><div class="nobet"><h2>The bet slip is switched off</h2>
+  <div class="sub">It turns on with SYNDICATE_BET_SLIP=on (web and refresh-worker).</div></div></main>
+{% else %}
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" data-phase="live" aria-selected="true">Live</button>
+  <button class="tab" role="tab" data-phase="pregame" aria-selected="false">Pregame</button>
+</div>
+<main id="list"></main>
+<footer id="record"></footer>
+<script>
+(() => {
+  const REASONS = {
+    no_current_dk_fanatics_price: "DraftKings and Fanatics had no current price at that line",
+    price_below_take_at: "the book's price was worse than the take-at price",
+    outside_proven_ev_band: "outside the edge range the cell was proven in",
+    live_gap_below_rule: "sim and market agreed (gap under 10 points)",
+    live_quote_too_old: "the market quote was too old to act on",
+    live_not_first_sighting: "already shown earlier in the game",
+    live_before_rule_period: "too early in the game for the rule",
+    live_cell_not_proven: "market not proven live",
+    pregame_cell_not_proven: "market not proven pregame",
+    rule_dropped_by_record: "rule dropped on its own record",
+  };
+  let phase = "live";
+  let data = null;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  const am = (p) => (p === null || p === undefined) ? "" : (p > 0 ? `+${p}` : `${p}`);
+  const sideText = (p) => {
+    const s = String(p.side || "");
+    if (p.market === "totals" || p.kind === "prop") {
+      const who = p.player ? `${p.player} ` : "";
+      const mk = p.kind === "prop" ? ` ${String(p.market).replace(/^player_/, "")}` : "";
+      return `${who}${s.charAt(0).toUpperCase()}${s.slice(1)} ${p.line ?? ""}${mk}`;
+    }
+    const team = s === "home" ? p.home_team : (s === "away" ? p.away_team : s);
+    if (p.market === "spreads") return `${team} ${p.line > 0 ? "+" : ""}${p.line}`;
+    return `${team} moneyline`;
+  };
+  const recText = (r) => {
+    if (!r || !r.shown) return "At your books: no picks graded yet.";
+    const roi = r.roi_pct === null || r.roi_pct === undefined ? "n/a"
+      : `${r.roi_pct > 0 ? "+" : ""}${r.roi_pct}% (95%: ${r.roi_lo95 ?? "?"} to ${r.roi_hi95 ?? "?"})`;
+    return `At your books: ${r.shown} shown, ${r.graded} graded over ${r.games} games, ${r.won}-${r.lost}-${r.push}, ROI ${roi}` +
+      (r.clv_pct !== null && r.clv_pct !== undefined ? `, CLV ${r.clv_pct}% (${r.clv_n})` : "") +
+      (r.markout_pct !== null && r.markout_pct !== undefined ? `, 5-min mark-out ${r.markout_pct}% (${r.markout_n})` : "");
+  };
+  function render() {
+    const list = document.getElementById("list");
+    if (!data) return;
+    document.getElementById("updated").textContent = `updated ${new Date().toLocaleTimeString()}`;
+    const now = Date.now();
+    const picks = (data.picks || []).filter((p) => p.phase === phase);
+    if (data.error) list.innerHTML = `<div class="nobet"><h2>Could not read the slip</h2><div class="sub">${esc(data.error)}</div></div>`;
+    else if (!picks.length) {
+      const reasons = Object.entries(data.not_a_pick || {}).sort((a, b) => b[1] - a[1]).slice(0, 3)
+        .map(([k, v]) => `${esc(REASONS[k] || k)} (${v})`).join("; ");
+      list.innerHTML = `<div class="nobet"><h2>No bet right now</h2><div class="sub">Checked ${data.rows_checked || 0} lines in proven cells.` +
+        (reasons ? ` Top reasons: ${reasons}.` : "") + `</div></div>`;
+    } else {
+      list.innerHTML = picks.map((p) => {
+        const lvl = p.level === "bet" ? "bet" : "lean";
+        const exp = p.phase === "live" && p.expires_at ? Math.round((Date.parse(p.expires_at) - now) / 1000) : null;
+        const other = p.other_book ? ` · ${esc(p.other_book.book === "draftkings" ? "DraftKings" : "Fanatics")} ${am(p.other_book.price)}` : "";
+        const game = `${esc(p.away_team || "")} at ${esc(p.home_team || "")}`;
+        return `<div class="pick ${lvl}${exp !== null && exp <= 0 ? " expired" : ""}">
+          <div class="row1"><span class="badge ${lvl}">${lvl === "bet" ? "BET" : "LEAN · half stake"}</span>
+            <span>${esc(p.phase.toUpperCase())}</span><span>${esc(String(p.sport).toUpperCase())}</span><span>${game}</span>
+            ${p.period ? `<span>period ${esc(p.period)}</span>` : ""}
+            ${exp !== null ? `<span>${exp > 0 ? `good for about ${exp} s` : "expired"}</span>` : ""}</div>
+          <div class="action">${esc(p.book_label)}: ${esc(sideText(p))} at ${am(p.price)}</div>
+          <div class="take">Take it at ${am(p.take_at)} or better · stake ${p.stake_units} unit ($${esc(p.stake_dollars)})${other}</div>
+          <div class="meta">Why: ${esc(p.why)}. Model ${(p.p_model * 100).toFixed(1)}% vs market ${(p.p_fair * 100).toFixed(1)}%
+            (${p.gap_pp > 0 ? "+" : ""}${p.gap_pp} pts); edge at this price after shrinking ${p.ev_after_shrink_pct}%.</div>
+          <div class="rec">Cell proof: ${esc(p.record)}<br>${esc(recText(p.track_record))}</div>
+        </div>`;
+      }).join("");
+    }
+    const rec = data.record;
+    const lv = (rec && rec.levels) || {};
+    const rows = ["bet", "lean"].filter((k) => lv[k]).map((k) => {
+      const r = lv[k];
+      return `<tr><td>${k === "bet" ? "Bet" : "Lean"}</td><td>${r.shown}</td><td>${r.graded}</td><td>${r.won}-${r.lost}-${r.push}</td>
+        <td>${r.roi_pct ?? "n/a"}</td><td>${r.roi_lo95 ?? "?"} to ${r.roi_hi95 ?? "?"}</td><td>${r.clv_pct ?? "n/a"}</td></tr>`;
+    }).join("");
+    document.getElementById("record").innerHTML = rows
+      ? `<h3>Record at DraftKings and Fanatics</h3><table><tr><th>Level</th><th>Shown</th><th>Graded</th><th>W-L-P</th><th>ROI %</th><th>95%</th><th>CLV %</th></tr>${rows}</table>`
+      : `<div class="sub">No picks graded yet. The record starts with the first pick shown.</div>`;
+  }
+  async function load() {
+    try {
+      const res = await fetch("/api/bet-slip", { cache: "no-store" });
+      data = await res.json();
+    } catch (e) {
+      data = { error: String(e), picks: [] };
+    }
+    render();
+  }
+  document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
+    phase = b.dataset.phase;
+    document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+    render();
+  }));
+  load();
+  setInterval(load, 15000);
+  setInterval(render, 5000);
+})();
+</script>
+{% endif %}
+</body>
+</html>
