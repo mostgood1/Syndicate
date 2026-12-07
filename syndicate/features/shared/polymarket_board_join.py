@@ -372,6 +372,27 @@ _NHL_PERIOD_TOKENS = frozenset({"p1", "p2", "p3"})
 _NHL_PERIOD_MARKETS = frozenset({"spreads", "totals"})
 
 
+# NBA HALVES AND QUARTERS, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-07). ABSENT = OFF.
+#
+# Measured 12-07 on the fleet slate (`C:\tmp\pm_deposit\gapcensus.py nba`): Polymarket lists NBA first/second-half and
+# quarter spreads and totals (`asc-nba-...-fh-...`, `tsc-nba-...-q3-...`, ~800 markets) and every one refuses
+# `segment_market_not_full_game`, while the board carries h1/h2/q1-q4 `spreads`/`totals` rows with alternates (the
+# same pairing Kalshi's `SYNDICATE_KALSHI_NBA_SEGMENT_LINES` admits). Half-point lines, so no push. On, the venue's
+# `fh`/`sh`/`1h`/`2h`/`h1`/`h2` and `q1`-`q4`/`1q`-`4q` index under the board's spelling and pair only with a row at
+# that segment. NOT the segment winners (`atc-...`): a tied half or quarter is a 3-way there.
+NBA_SEGMENT_LINES_ENV = "SYNDICATE_POLYMARKET_NBA_SEGMENT_LINES"
+_NBA_SEGMENT_TOKENS: dict[str, str] = {
+    "fh": "h1", "1h": "h1", "h1": "h1", "sh": "h2", "2h": "h2", "h2": "h2",
+    **{f"q{n}": f"q{n}" for n in (1, 2, 3, 4)}, **{f"{n}q": f"q{n}" for n in (1, 2, 3, 4)},
+}
+
+
+def _nba_segment_lines_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(NBA_SEGMENT_LINES_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
 def _nhl_period_lines_on() -> bool:
     import os as _os
 
@@ -379,23 +400,87 @@ def _nhl_period_lines_on() -> bool:
 
 
 def _admitted_period(league: Any, market: Any, modifiers: Sequence[str]) -> str | None:
-    """The NHL period (`p1`..`p3`) a venue market settles on, when that period is admitted. Else None.
+    """The segment (NHL `p1`..`p3`; NBA `h1`, `h2`, `q1`..`q4`) a venue market or board row settles on, when that
+    league's segment lines are admitted. Else None. Returns the BOARD's spelling, so both sides index alike.
 
-    Exactly ONE segment token, and it must be a period: `p1` beside a team-total `tt` token, or any second
-    segment marker, is not the plain period line the board carries.
+    Exactly ONE segment token, and it must be a plain period/half/quarter: `p1` beside a team-total `tt` token, or
+    any second segment marker, is not the plain segment line the board carries.
     """
-    if not _nhl_period_lines_on() or _norm(league) != "nhl" or str(market or "") not in _NHL_PERIOD_MARKETS:
+    if str(market or "") not in _NHL_PERIOD_MARKETS:
+        return None
+    lg = _norm(league)
+    if lg == "nhl" and _nhl_period_lines_on():
+        allowed = {t: t for t in _NHL_PERIOD_TOKENS}
+    elif lg == "nba" and _nba_segment_lines_on():
+        allowed = _NBA_SEGMENT_TOKENS
+    else:
         return None
     tokens = [str(m).strip().lower() for m in modifiers or []]
     segments = [t for t in tokens if _SEGMENT_TOKEN.fullmatch(t)]
-    if len(segments) != 1 or segments[0] not in _NHL_PERIOD_TOKENS:
+    if len(segments) != 1:
         return None
-    return segments[0]
+    return allowed.get(segments[0])
 
 
 def _index_market(market: str, segment: str | None) -> str:
     """The index bucket: the market alone for the full game, `market@segment` for an admitted period."""
     return market if not segment else f"{market}@{segment}"
+
+
+# NBA TEAM TOTALS, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-07). ABSENT = OFF.
+#
+# The venue lists one club's points as `tsc-nba-<away>-<home>-<date>-tt-<club>-fg-<line>` (280 on 12-07), typed TOTAL
+# like the game total, so `_has_segment` refuses the `tt` token. The board now carries `team_totals` rows (one per
+# club per line, `nba_team_total_rows`, `team` = the club's full name, `segment` full or h1). On, the venue market is
+# indexed under `totals@tt:<home|away>[:h1]` from the slug's own club token (which must be the slug's away or home
+# code: no name matching), and a board `team_totals` row looks up the bucket of its own club's ROLE in the fixture.
+# Everything after the index (line agreement, over/under) is the plain totals path.
+NBA_TEAM_TOTALS_ENV = "SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS"
+_TEAM_TOTAL_SEGMENTS = {"fg": None, "1h": "h1", "fh": "h1", "h1": "h1"}
+
+
+def _nba_team_totals_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(NBA_TEAM_TOTALS_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def _venue_team_total_bucket(parsed: Mapping[str, Any], board_market: Any) -> str | None:
+    """`tt:<role>[:h1]` for an admitted NBA team-total slug, else None."""
+    if not _nba_team_totals_on() or _norm(parsed.get("league")) != "nba" or str(board_market or "") != "totals":
+        return None
+    tokens = [str(m).strip().lower() for m in parsed.get("modifiers") or []]
+    if tokens.count("tt") != 1:
+        return None
+    at = tokens.index("tt")
+    if len(tokens) < at + 4 or tokens[at + 2] not in _TEAM_TOTAL_SEGMENTS:
+        return None
+    club = tokens[at + 1]
+    role = "home" if club == str(parsed.get("home") or "").lower() else (
+        "away" if club == str(parsed.get("away") or "").lower() else None)
+    if role is None or str(parsed.get("home") or "").lower() == str(parsed.get("away") or "").lower():
+        return None
+    # Nothing else may qualify the market: one segment marker at most, and it is the one read above.
+    others = [t for i, t in enumerate(tokens) if i not in (at, at + 1, at + 2) and _SEGMENT_TOKEN.fullmatch(t)]
+    if others:
+        return None
+    seg = _TEAM_TOTAL_SEGMENTS[tokens[at + 2]]
+    return f"tt:{role}" + (f":{seg}" if seg else "")
+
+
+def _board_team_total_bucket(board_row: Mapping[str, Any], sport: Any) -> str | None:
+    """`tt:<role>[:h1]` for a board `team_totals` row whose `team` is one of its own clubs, else None."""
+    if not _nba_team_totals_on() or _norm(board_row.get("sport") or sport) != "nba":
+        return None
+    team = _norm(board_row.get("team"))
+    home, away = _norm(board_row.get("home_team")), _norm(board_row.get("away_team"))
+    role = "home" if team and team == home else ("away" if team and team == away else None)
+    if role is None or home == away:
+        return None
+    seg = str(board_row.get("segment") or "full").strip().lower()
+    if seg in {"full", "full_game", "game"}:
+        return f"tt:{role}"
+    return f"tt:{role}:h1" if _NBA_SEGMENT_TOKENS.get(seg) == "h1" else None
 
 
 def admitted_prop_leagues() -> frozenset[str]:
@@ -2332,7 +2417,8 @@ def _join_polymarket_to_board_impl(
             _note_out_of_scope(venue_type, parsed, row)
             refuse("market_type_not_a_game_line")
             continue
-        _venue_period = _admitted_period(parsed.get("league"), board_market, parsed["modifiers"])
+        _venue_period = _venue_team_total_bucket(parsed, board_market) or _admitted_period(
+            parsed.get("league"), board_market, parsed["modifiers"])
         if _venue_period is None and _has_segment(parsed["modifiers"]):
             _note_out_of_scope(f"{venue_type}|SEGMENT", parsed, row)
             refuse("segment_market_not_full_game")
@@ -2485,6 +2571,13 @@ def _join_polymarket_to_board_impl(
         board_market = str(board_row.get("market") or "").strip().lower()
         is_prop = False
         prop_token: str | None = None
+        _tt_bucket: str | None = None
+        if board_market in {"team_totals", "team_total"} and _nba_team_totals_on():
+            _tt_bucket = _board_team_total_bucket(board_row, sport)
+            if _tt_bucket is None:
+                refuse("team_total_club_or_segment_unresolved")
+                continue
+            board_market = "totals"  # from here on the plain totals path: line agreement, over/under
         _alt_base = _alt_game_line_base(board_market, board_row.get("sport") or sport)
         if _alt_base is not None:
             # An alt rung IS a spreads/totals row to the venue; from here on it
@@ -2547,9 +2640,9 @@ def _join_polymarket_to_board_impl(
         from syndicate.features.shared.kalshi_catalogue import FULL_GAME_SEGMENT
 
         _row_segment = str(board_row.get("segment") or FULL_GAME_SEGMENT).strip().lower()
-        _row_period: str | None = None
-        if _row_segment != FULL_GAME_SEGMENT:
-            # An admitted NHL period row looks up its OWN segment's bucket (`_admitted_period`); every other
+        _row_period: str | None = _tt_bucket
+        if _tt_bucket is None and _row_segment != FULL_GAME_SEGMENT:
+            # An admitted NHL period / NBA half or quarter row looks up its OWN segment's bucket (`_admitted_period`); every other
             # segment row refuses exactly as before.
             _row_period = _admitted_period(board_row.get("sport") or sport, board_market, [_row_segment])
             if _row_period is None:
@@ -3227,7 +3320,12 @@ def _join_polymarket_to_board_impl(
             "board_market": str(board_row.get("market") or "").strip().lower(),
             # The period an admitted NHL period match settles on; `_resolver_key` reads it, so the row's own
             # `segment` finds this contract and a full-game row never does. Absent for every full-game match.
-            **({"segment": _row_period} if _row_period else {}),
+            **({"segment": _row_period} if _row_period and _tt_bucket is None else {}),
+            # A TEAM TOTAL keys as the BOARD row does: its own market, its own segment, and its club (`_resolver_key`
+            # puts the club in the player slot), so the two clubs' rungs at one line never share a key.
+            **({"market": "team_totals", "team": board_row.get("team"),
+                **({"segment": _row_segment} if _row_segment != FULL_GAME_SEGMENT else {})}
+               if _tt_bucket is not None else {}),
             "sport": board_row.get("sport") or sport,
             "side": side,
             "line": board_line,
@@ -4225,6 +4323,14 @@ def _resolver_key(record: Mapping[str, Any]) -> tuple[str, str, str, float | Non
     # join matched e.g. Matt Coronato assists over 0.5, but the Suggested row asked for `assists`, missed,
     # and refused `venue_not_quoting` ("Polymarket doesn't list it"). Canonicalising both sides is
     # symmetric: a match's market is already canonical, so only the row's spelling moves.
+    # A TEAM TOTAL HAS NO PLAYER BUT HAS A CLUB, behind `NBA_TEAM_TOTALS_ENV` (absent = off): the club takes the player
+    # slot, or both clubs' rungs at one line collapse to one key and one club's contract prices the other's row.
+    if market in {"team_totals", "team_total"} and _nba_team_totals_on():
+        team = _norm(record.get("team"))
+        if not team:
+            return None
+        return (event_id, "team_totals", f"team:{team}", _as_float(record.get("line")),
+                str(record.get("side") or "").strip().lower(), segment)
     if _canonical_prop_key_on() and str(record.get("player_name") or "").strip():
         from syndicate.features.shared.market_keys import canonical_market_key
 
