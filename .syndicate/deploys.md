@@ -66047,3 +66047,9 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - why: 12-06 NFL 4th-quarter main lines stood 7-14 min old as books stopped quoting; the rail showed the old number. Now, in a game's last regulation period or OT, an unflagged market whose main line is older than 300 s reads "off" (old line in the tooltip). Soccer never reads off.
 - verify (reading 13:04:04Z): served page carries `LIVE_RAIL_BOOK_OFF_ON = true` (1; baseline 0 at 13:03:37Z); /api/board/live-rail 200. live-odds-worker undisturbed: pid 591681 up 15,597 s, log writing at 13:04:09Z. First late-game sighting owed on tonight's slate.
 - betting change: no
+
+## 2026-12-07 15:12Z READING: #821 F1 + outs-off keep/revert grade = NOT YET N=114 (lane nba-f1-grade-1207)
+- what: read-only grade per the rule pre-registered at 96d9d3a57 (scheduled task nba-f1-outs-off-grade-1207). Nothing loaded, no role touched; fleet switch file unchanged {skip_def_subtraction, skip_outs_penalties, feed_game_model: true}.
+- why: the rule grades the first 150 post-flip NBA regular-season games; F1 + outs-off has been on since 2026-11-17 17:35:08Z (BC-028).
+- verify (reading ~15:05Z, fleet nba_source/data/processed, nice 19): 137 fed + outs-off sims; 114 qualify (excluded: 15 sim_written_after_tip, 4 NBA.com id no_espn_event, 4 not final). 114 of 133 finished ESPN regular-season games, coverage complete. Validity gate PASS: the real _simulate_quarters_local reproduced served model_total_raw and anchored_total to 1e-9 on 114/114 (0 calibration_totals files). 114 < 150, so NO grade was taken; projected 150 on the 12-14 slate, re-run 2026-12-15 AM CST (C:\tmp\nba_f1_grade\f1_grade.py). Findings: .syndicate/findings_2026-11-16_nba_margin_raw_zero.md § "F1 + outs-off keep/revert grade RESULT". BC-086.
+- betting change: no

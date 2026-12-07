@@ -120,6 +120,7 @@ death, never life — do not invert it.
 - LOAN RETURNED 2026-12-03: engine.py bonus sections from lane ncaab-bonus-mechanism (CLOSED, FAIL); last change 450211847, field default 0.0, nothing proposes a non-zero value.
 - READING 2026-12-03 ~12:40 PM CST (#740 / forward read 3020b556 + 218c26dd prerequisites, dry run, read-only, nothing scored): the 2026-27 NBA injury feed builds and PASSES its gates through 12-02 -- 234 games, B1 0 without a report, B2 452/468 team-games (96.6%), B3 27/1,978 rows off-roster, the frozen B2' verifier (sha 07dd34db) amended PASS. The registered `build_inj2627.sh` would NOT have run on the read date (its worktree nba-lines-props-backtest is gone, and b2_verify.py's hardcoded sys.path then fails on import); use `C:/tmp/bball_sc/r2s/build_inj2627_w.sh` (differs only in W and PYTHONPATH). All seven pinned files still match their hashes. The read's C:/tmp inputs (r2s, calfiles_sw_all, switch_sw, qcal_real, realx, inj2627, fit_inj; 2,689 files) are backed up to WSL ~/bball_sc/backup_ctmp_bball_sc_20261203.tgz (sha256 f8d701bceaf8f11a) because C:/tmp was wiped on 11-17. Reminder task nba-forward-read-reminder-1214 now names the _w script and the backup. 12-02's 234 games < the read's 250-with-period-lines trigger, so the read stays ~mid-December. #789 OT tie rule stays NOT built (12-03 10:20 decision; coordinator asked, declined on the record). Betting change no.
 - CHILD 2026-12-03: lane nba-live-projection opened in this area by session a4021ea6-c75c-4ef3-9d31-89a2303f11d4 (scripts/lane_open.py --area basketball).
+- CHILD 2026-12-07: lane nba-f1-grade-1207 opened in this area by session e41b15e3-ac3b-4e29-974e-ff475566640f (scripts/lane_open.py --area basketball); CLOSED same day, NOT YET N=114 of 150 (#821 re-grade owed ~12-15).
 
 ### dh-state-aware-pairing — OPEN — opened 2026-09-25 — session 16da93b3-0e56-4617-857a-6705b02ff912
 - **PARKED `[2026-12-02 3:58 PM CST, mlb caretaker = evaluation owner, session a9fdc75f, sweep]`:** the verification needs a LIVE MLB doubleheader with one half In Progress; the season ended 10-31, so it cannot be met or falsified until spring 2027. Owner session 16da93b3 is gone. Next step: first doubleheader of the 2027 regular season (~April), re-read the served board per this lane's Verification; the September DH leads in leads.md (lines from `dh-rail-recheck-0925`, `dh-state-aware-pairing`) go with it. Its intelligence.html claim was released 10-02 and stays released. Keep OPEN (closing would drop a real, unverified rail defect).
@@ -1728,6 +1729,14 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved closed-lane-archive-20261207-0245 (owner c05f00b1 241m idle, block 243m; owner_liveness SAFE). Table in .syndicate/log/2026-12-07.md.
+
+### nba-f1-grade-1207 — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
+- Area: basketball
+- Goal: Read-only grade of #821 F1+outs-off vs pre-flip counterfactual per the rule pre-registered at 96d9d3a57; verdict to user, no fleet change
+- Files: none (released at close; held .syndicate/findings_2026-11-16_nba_margin_raw_zero.md result section, docs/ai_context/todo.md #821 section, .syndicate/deploys.md)
+- Hypothesis: Pre-registered rule: KEEP if CI upper<0, REVERT if CI lower>0, else INCONCLUSIVE
+- Verification: ran. 114 qualify (< 150), validity gate PASS 114/114 to 1e-9, so per the rule no outcome statistic is taken. deploys.md 2026-12-07 15:12Z, BC-086.
+- Verdict: NOT YET N=114. Projected 150 on the 12-14 slate; re-run C:\tmp\nba_f1_grade\f1_grade.py on/after 2026-12-15 AM CST (WSL backup ~/bball_sc/backup_ctmp_nba_f1_grade_20261207.tgz). No scheduled re-run created (user's call).
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 

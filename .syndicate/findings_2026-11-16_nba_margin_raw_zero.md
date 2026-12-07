@@ -512,3 +512,76 @@ sized below and not graded.
 - Read-only data: `C:\tmp\nba_margin0\preds\` (fleet predictions, `cp -p`) and
   `C:\tmp\nba_margin0\corpus_rows.json`.
 - Run with `PYTHONHASHSEED=0` at Idle priority.
+
+## F1 + outs-off keep/revert grade RESULT `[2026-12-07 ~9:15 AM CST, lane nba-f1-grade-1207, scheduled task nba-f1-outs-off-grade-1207; read-only]`
+
+**Verdict: NOT YET N=114.** 114 games qualify against the 150 the rule needs, so **no grade was
+taken.** The rule (`96d9d3a57`, byte-identical on main) says not to compute Δ below 150. The
+switch stays as it is: `{"skip_def_subtraction": true, "skip_outs_penalties": true, "feed_game_model": true}`,
+read from the fleet the morning of 12-07. Nothing on the fleet was changed.
+
+**Disclosure.** The first run of the script computed the outcome statistics before it checked N.
+Those numbers are not a grade, they are not recorded anywhere in the ledger, and they were deleted
+from the outputs so that the 150-game read stays blind. The script now refuses to compute them
+below N.
+
+**Population** (NBA sims on the fleet's `nba_source/data/processed`, read 2026-12-07 ~9:05 AM CST,
+`nice 19`).
+
+- 137 sims dated on/after 11-17 carry `game_model_fed: true` and `nba_total_inputs.skip_outs_penalties: true`.
+  - The earliest surviving post-flip sim was written 11-17 22:29:08Z (4:29 PM CST). Each file is
+    overwritten per game, so the first two sims verified at the flip are not on disk any more.
+  - Every pre-flip-dated sim in the window was rewritten fed.
+- Excluded, by reason:
+  - 15 `sim_written_after_tip`: the file mtime is 3–8 min after ESPN's scheduled tip in 14 cases,
+    and 69 min after in one (DAL_GSW 11-18). The file on disk at tip is therefore not the one that
+    is there now. Including them would make 129 games, still under 150.
+  - 4 `no_espn_event`: the sim carries an NBA.com id (OKC_ATL 11-18 22600265, DAL_ORL 12-02
+    22600330, and two on 12-08).
+  - 4 `no_espn_final`: the 12-07 slate, not yet played.
+  - 0 not regular season: every ESPN event has `season.type` 2.
+- Coverage is complete. Each regular-season ESPN game in the window has a fed sim, so the count
+  is short because the slate is thin, not because sims are missing.
+- Qualifying per Central tip date (qualified / ESPN regular-season games):
+
+  | date | q/g | date | q/g | date | q/g |
+  |---|---|---|---|---|---|
+  | 11-17 | 4/5 | 11-24 | 3/3 | 12-01 | 8/8 |
+  | 11-18 | 7/12 | 11-25 | 7/9 | 12-02 | 9/11 |
+  | 11-19 | 4/4 | 11-27 | 11/11 | 12-03 | 3/3 |
+  | 11-20 | 9/9 | 11-28 | 4/5 | 12-04 | 2/2 |
+  | 11-21 | 6/6 | 11-29 | 10/10 | 12-05 | 2/2 |
+  | 11-22 | 5/7 | 11-30 | 5/7 | 12-06 | 7/7 |
+  | 11-23 | 8/10 | | | | |
+
+  That is 114 of 133 finished games (86%), at 5.7 a day over 20 days. The last 7 days ran 5.1 a day.
+
+**Validity gate: PASS on all 114.** The real `_simulate_quarters_local` was imported from the
+worktree at main `1152af232`, with the switch file per arm on a temp root and the recorded weights
+pinned. Arm D's rebuild reproduced every game's served `model_total_raw` and `anchored_total` to
+1e-9, with 0 misses.
+- Inputs: ratings = `_game_model_points_local(row, read_pred_columns=True)` mu / matchup pace ×
+  100. The row comes from the fleet's `predictions_<date>.csv`, joined by `_to_tricode_local`.
+- There is no `calibration_totals_*.json` in the NBA processed root (0 files), so no calibration
+  enters either arm.
+
+**Projected date for 150.** 36 more are needed (strict population). ESPN's schedule by ET date:
+
+| date | 12-07 | 12-08 | 12-09 | 12-10 | 12-11 | 12-12 | 12-13 | 12-14 | 12-15 | 12-16 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| games | 4 | 2 | 0 | 13 | 1 | 8 | 6 | 11 | 2 | 13 |
+
+At the 86% qualifying rate the cumulative count reaches 36 on the **12-14 slate** (38.6). The
+grade can therefore run on **Tue 2026-12-15, morning CST**. If the 12-14 slate falls short, the
+fallback is 12-17 (the 12-16 slate adds 13).
+
+**Re-run.** `PYTHONHASHSEED=0 py -3 C:\tmp\nba_f1_grade\f1_grade.py <worktree at origin/main> C:\tmp\nba_f1_grade`
+(Idle priority is set by the script itself). Refresh its inputs first:
+
+- `wsl -- nice -n 19 python3 /mnt/c/tmp/nba_f1_grade/ls_sims.py /mnt/c/tmp/nba_f1_grade/sims_index.json`
+- `wsl -- bash /mnt/c/tmp/nba_f1_grade/cp_preds.sh`
+
+The script takes the first 150 by tip and applies the rule verbatim: a percentile bootstrap over
+Central tip dates, 2,000 reps, `numpy.random.default_rng(821)`. A WSL backup of the folder is at
+`~/bball_sc/backup_ctmp_nba_f1_grade_20261207.tgz` (sha256 `cc13e17c9c60c1c1`), because C:\tmp
+was wiped once already, on 11-17.
