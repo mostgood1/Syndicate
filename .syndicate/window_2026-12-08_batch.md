@@ -882,6 +882,15 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   LOAD YES lines are recorded from the oversight thread. Rehearsals A..AV (`w1208_pmcov/rehearsal_a_to_av.sh` sha16
   `6f183b74b2b41969`, plus `_ncaaf`) PASS; real env untouched.
 
+### AW — web home embed row cap 600 (NOT a betting change; added 2026-12-07)
+
+- Line: APPEND `WEB__SYNDICATE_HOME_EMBED_ROW_CAP=600` (`b70ced23c`; absent = off). The home page's HTML embed carries
+  the first 600 ranked rows; the page's own first query brings the full board (about 20.6 MB -> about 3.0 MB expected).
+  Never registered in `betting_change.py`. Kit `w1208_embedcap/kit_env_embedcap.sh apply`. Readings owed to the surfaces
+  owner lane `surface-consistency-oversight`. Revert: remove the line, then a drained full down/up.
+- Added by lane `fleet-ops-owner` at the coordinator's request (22:55Z 12-07); INSTALL approved by the user's own "yes
+  install it, load AW" (22:58Z 12-07). Rehearsals A..AW (`w1208_pmcov/rehearsal_a_to_aw.sh`, plus `_ncaaf`) PASS.
+
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
 - The `SYNDICATE_COLLEGE_POLYMARKET_TOKENS` and `SYNDICATE_COLLEGE_RUNG_ROWS` entries below are now items AD and AC (2026-12-06).
@@ -960,3 +969,4 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AU (Polymarket NBA team totals, SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS; only if AG loads) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
 #### AV
 - LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AV (Kalshi college games listed home team first, SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
+#### AW
