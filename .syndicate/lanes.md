@@ -747,6 +747,8 @@ death, never life — do not invert it.
 - 2026-11-29 ~5:10 PM CST (user "yes proceed"): (a) #870 sent to the batch session local_91b0c989 (lane window-1208-batch claims the batch file) as a request to add it as its own item from C:\tmp\w1208_inplay_anchor\batch_item_draft.md; not confirmed read yet. (b) DECISION OWED BEFORE Wed 12-02 9:19 AM CST (task ncaab-edge20-prereg-grade): PREREG_780 model_prob() falls back from model_home_win_prob_unscaled only, so since #816 (11-17) it selects on the CALIBRATED probability, against amendment 1's stated intent (the engine's own number); todo #780 lead (1): count 11-16..11-28 served 110 vs engine 499. Recommended: amendment 2 (also read the #816 _uncalibrated field), pushed before any outcome is read, so the Wed task grades the first 200 engine-selected games. Put to the user. (c) #816 spread-only put to the user with the recommendation: build FIT_LEVEL behind a switch, default off, on main, offered for the 12-08 window.
 - 2026-12-03 ~11 AM CST (user "proceed"): #780 PAPER TRACK BUILT, read-only, no stakes: scripts/prereg_780_paper_track.py (NEW) + tests/test_prereg_780_paper_track.py (NEW, 4 pass), owned by this owner lane. Rule = PREREG_780 unchanged, ledger dates >= 12-02. Taken price, fixed before any outcome: per book the newest quote CAPTURED <= 120 s before the state at the same event/side/line, best price reported (book_updated_at matching priced 34 of 60; captured_at 56 of 60). Record 12-03 ~16:5xZ (no outcomes): 60 picks on 12-02, 56 priced, over 6 / under 54, best taken price median -120. GRADE REFUSES before 2026-12-16 (the R1/R2 12-02..12-15 population stays unread). First grade owed 12-16.
 - 2026-12-07 CHILDREN 10 -> 3 (owners.md max 4, now enforced): CLOSED as GOAL MET seven built-and-landed default-off children; each is queued in the window file's 'Not in the batch' for 12-22 and needs its own LOAD YES. OWED HERE for each: the LOAD YES ask before its window, then the after-load reading.
+- CHILD 2026-12-07: lane college-rung-ladder-width opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
 - Goal: Own the fleet-ops area (.syndicate/owners.md; user 'Yes, as drawn' 2026-11-29; owner session started on the user's approval of new owner sessions, relayed by the project coordinator 2026-11-29): one fleet-ops queue of readings and fleet events in this block; at most 4 open fleet-ops child lanes, each with an Area: fleet-ops line and a pointer line here; no fleet event (ff, reload-web, role TERM, down/up) and no betting change without the user's own yes. EDITS NO CODE: each child keeps its own files and readings
@@ -1085,6 +1087,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved `closed-lane-archive-20261207-1055` (owner 01dc1d81 idle 242m, block 258m, SAFE at 240m). Table and narrative: `.syndicate/log/2026-12-07.md`.
+
+### college-rung-ladder-width — OPEN — opened 2026-12-07 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Widen the default-off college rung ladder to the venues' ladders: execution's 12-07 replay left 98 Kalshi NCAAB spread rungs refused spread_line_orientation_mismatch (underdog 'wins by' rungs below the ladder) and 123 Polymarket spread + 57 Kalshi total rungs unmatched (tails past +-16). Kalshi 12-08 ladders: spreads 22-52 pts wide, totals 42-62.
+- Files: syndicate/features/shared/college_game_projections.py (rung_span + add_college_rung_rows ladder bounds ONLY), tests/test_college_rung_rows.py
+- Hypothesis: Kalshi lists both clubs' 'wins by over N' ladders (the underdog's from 1.5) and favourite/total tails out to ~25 past the main line; a ladder covering [min(c-S,-D), max(c+S,D)] with S=26, D=12 matches them.
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 

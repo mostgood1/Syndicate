@@ -125,6 +125,14 @@ def _scaled_margin(dist: Mapping[str, Any], scale: float) -> dict[str, Any] | No
 
 RUNG_ROWS_ENV = "SYNDICATE_COLLEGE_RUNG_ROWS"
 RUNG_SPAN_ENV = "SYNDICATE_COLLEGE_RUNG_SPAN"
+RUNG_DOG_SPAN_ENV = "SYNDICATE_COLLEGE_RUNG_DOG_SPAN"
+# Lane college-rung-ladder-width (2026-12-07, execution's replay of the 12-07 slate): the venues' ladders are wider
+# than +-16 and two-sided. Kalshi lists BOTH clubs' "wins by over N" (the underdog's from 1.5, which is a spread line
+# BELOW zero for the favourite's game) and favourite / total tails ~25 points past the main line (12-08 ladders:
+# spreads 22-52 points wide, totals 42-62). At +-16 the replay left 98 Kalshi spread rungs refused
+# `spread_line_orientation_mismatch` and 123 Polymarket spread + 57 Kalshi total rungs unmatched.
+_RUNG_SPAN_DEFAULT = 26.0
+_RUNG_DOG_SPAN_DEFAULT = 12.0
 RUNG_SOURCE = "college_rung_ladder"
 RUNG_EDGE_REASON = (
     "rung priced by the market-anchored sim ladder: graded at parity with Kalshi's mid (7,662 NCAAB rungs, 2026-12-06), "
@@ -142,15 +150,28 @@ def rung_rows_enabled() -> bool:
 
 
 def rung_span() -> float:
-    """Points either side of the main line the ladder covers. Polymarket lists up to 33 spread rungs a game (+-16)."""
+    """Points either side of the main line the ladder covers (default 26; 1..40, anything else = the default)."""
     import os
 
     raw = str(os.environ.get(RUNG_SPAN_ENV) or "").strip()
     try:
-        value = float(raw) if raw else 16.0
+        value = float(raw) if raw else _RUNG_SPAN_DEFAULT
     except ValueError:
-        return 16.0
-    return value if 1.0 <= value <= 40.0 else 16.0
+        return _RUNG_SPAN_DEFAULT
+    return value if 1.0 <= value <= 40.0 else _RUNG_SPAN_DEFAULT
+
+
+def rung_dog_span() -> float:
+    """SPREADS ONLY: the ladder always reaches this far either side of a pick'em line (default 12; 0..30), so the
+    underdog's "wins by over N" rungs exist however big the favourite is."""
+    import os
+
+    raw = str(os.environ.get(RUNG_DOG_SPAN_ENV) or "").strip()
+    try:
+        value = float(raw) if raw else _RUNG_DOG_SPAN_DEFAULT
+    except ValueError:
+        return _RUNG_DOG_SPAN_DEFAULT
+    return value if 0.0 <= value <= 30.0 else _RUNG_DOG_SPAN_DEFAULT
 
 
 def _books_quoting(row: Mapping[str, Any]) -> int:
@@ -181,7 +202,7 @@ def add_college_rung_rows(grid: list[Any], now: Any = None) -> dict[str, Any]:
     from datetime import datetime, timezone
 
     now = now or datetime.now(timezone.utc)
-    span = rung_span()
+    span, dog_span = rung_span(), rung_dog_span()
     games: dict[tuple[Any, Any, Any], dict[str, Any]] = {}
     for row in grid:
         if not isinstance(row, Mapping) or str(row.get("kind") or "") == "prop":
@@ -214,10 +235,12 @@ def add_college_rung_rows(grid: list[Any], now: Any = None) -> dict[str, Any]:
             if started:
                 skipped += 1
                 continue
-            low = int((center - span) // 1)
-            for whole in range(low, int(center + span) + 2):
+            lo, hi = center - span, center + span
+            if market == "spreads" and dog_span > 0:  # both clubs' ladders: the line's sign is which club covers
+                lo, hi = min(lo, -dog_span), max(hi, dog_span)
+            for whole in range(int(lo // 1) - 1, int(hi // 1) + 2):
                 rung = whole + 0.5
-                if abs(rung - center) > span or round(rung, 1) in slot["lines"]:
+                if rung < lo or rung > hi or round(rung, 1) in slot["lines"]:
                     continue
                 row = {k: main.get(k) for k in _ROW_IDENTITY if k in main}
                 row.update(
