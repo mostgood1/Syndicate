@@ -63,7 +63,7 @@ def _h1_mains(grid, total=114.5, spread=3.5):
 
 def test_first_half_rows_priced_from_the_games_own_h1_mains():
     grid = _h1_mains(_grid())
-    tally = T.add_team_total_rows(grid, now=NOW, env={"SYNDICATE_NBA_TEAM_TOTAL_PRICE": "on"})
+    tally = T.add_team_total_rows(grid, now=NOW, env={"SYNDICATE_NBA_TEAM_TOTAL_PRICE": "on", T.H1_ROWS_ENV: "on"})
     h1 = [r for r in grid if r.get("market") == "team_totals" and r["segment"] == "h1"]
     assert tally["rows_priced_h1"] == len(h1) > 10 and tally["h1_lines_source_h1_lines"] == 1
     assert {r["team"] for r in h1} == {"Houston Rockets", "Phoenix Suns"}
@@ -80,7 +80,7 @@ def test_first_half_rows_priced_from_the_games_own_h1_mains():
 
 def test_first_half_falls_back_to_the_full_game_share_without_h1_mains():
     grid = _grid()
-    tally = T.add_team_total_rows(grid, now=NOW, env={"SYNDICATE_NBA_TEAM_TOTAL_PRICE": "on"})
+    tally = T.add_team_total_rows(grid, now=NOW, env={"SYNDICATE_NBA_TEAM_TOTAL_PRICE": "on", T.H1_ROWS_ENV: "on"})
     h1 = [r for r in grid if r.get("market") == "team_totals" and r["segment"] == "h1"]
     assert h1 and tally["h1_lines_source_full_game_share"] == 1
     assert all(r["projection"]["lines_source"] == "full_game_share" for r in h1)
@@ -89,9 +89,16 @@ def test_first_half_falls_back_to_the_full_game_share_without_h1_mains():
 
 def test_first_half_price_off_rows_carry_identity_and_no_number():
     grid = _h1_mains(_grid())
-    T.add_team_total_rows(grid, now=NOW, env={})
+    T.add_team_total_rows(grid, now=NOW, env={T.H1_ROWS_ENV: "on"})
     h1 = [r for r in grid if r.get("market") == "team_totals" and r["segment"] == "h1"]
     assert h1 and all(r["projection"]["model_prob_over"] is None for r in h1)
+
+
+def test_first_half_rows_need_their_own_switch():
+    grid = _h1_mains(_grid())
+    tally = T.add_team_total_rows(grid, now=NOW, env={"SYNDICATE_NBA_TEAM_TOTAL_PRICE": "on"})
+    assert not any(r.get("segment") == "h1" and r.get("market") == "team_totals" for r in grid)
+    assert tally["rows_priced"] > 20 and not any(k.endswith("_h1") or k.startswith("h1_") for k in tally)
 
 
 def test_coverage_join_rows_carry_the_club_only_when_on(monkeypatch):

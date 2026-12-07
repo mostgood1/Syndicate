@@ -13,7 +13,8 @@ is named.
 
 FIRST HALF (Kalshi KXNBA1HTEAMTOTAL, 154 markets on 12-06; added 12-07): one `segment="h1"` row per club per
 half-point line, priced by `team_total_price.price_h1_row` (h1 team sd 8.1, fitted on 223 games) from the game's own h1
-main total and spread rows, or from the full-game lines by share when a game has no h1 mains. Same switches.
+main total and spread rows, or from the full-game lines by share when a game has no h1 mains. Price switch shared; the
+rows need ALSO `SYNDICATE_NBA_TEAM_TOTAL_H1_ROWS` (absent = off).
 
 SWITCH `SYNDICATE_NBA_TEAM_TOTAL_ROWS` (absent = off). Appended after every other NBA join, so no other join sees them.
 """
@@ -27,6 +28,9 @@ from typing import Any, Mapping
 from syndicate.features.shared.probability_refusal import refuse_published_certainty
 
 ROWS_ENV = "SYNDICATE_NBA_TEAM_TOTAL_ROWS"
+# First-half rows have their OWN switch (absent = off), on top of ROWS_ENV: an ff that lands them after the full-game rows
+# load must not ship them outside a betting-change window.
+H1_ROWS_ENV = "SYNDICATE_NBA_TEAM_TOTAL_H1_ROWS"
 SOURCE = "nba_team_total_rows"
 SPAN_SD = 2.5
 P_BAND = (0.02, 0.98)
@@ -39,6 +43,11 @@ _IDENTITY = ("sport", "kind", "event_id", "home_team", "away_team", "commence_ti
 
 def rows_enabled(env: Mapping[str, str] | None = None) -> bool:
     raw = str((env if env is not None else os.environ).get(ROWS_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
+
+
+def h1_rows_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(H1_ROWS_ENV) or "").strip().lower()
     return raw in {"on", "1", "true", "yes"}
 
 
@@ -146,7 +155,9 @@ def add_team_total_rows(grid: list[Any], *, now: datetime | None = None,
             else:
                 ladder(base, "full", means,
                        lambda row, full=full: ttp.price_row(row, **full, prog=0.0, env=env))
-        # FIRST HALF: the game's own h1 mains, else the full-game lines by share (inside h1_team_means).
+        # FIRST HALF: the game's own h1 mains, else the full-game lines by share (inside h1_team_means). Own switch.
+        if not h1_rows_enabled(env):
+            continue
         h1_total, h1_spread = h1_mains.get((event_id, "total")), h1_mains.get((event_id, "margin"))
         h1 = dict(full)
         if h1_total is not None and h1_spread is not None:
