@@ -970,3 +970,4 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### AV
 - LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AV (Kalshi college games listed home team first, SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
 #### AW
+- LOAD YES 2026-12-07 4:58 PM CST, session da114c7f, to "Load answer for AW (web home embed row cap 600, WEB__SYNDICATE_HOME_EMBED_ROW_CAP) in tonight's 12-08 window": "yes install it, load AW"
