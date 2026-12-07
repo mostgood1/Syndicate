@@ -119,3 +119,20 @@ def test_team_goal_pmfs_follow_the_env_switch_into_the_artifact(monkeypatch):
     js = artifacts._team_goal_pmfs_json({"home": {2: 0.6, 3: 0.4}, "away": {1: 1.0}, "reg": {"home": 0.5, "tie": 0.2, "away": 0.3}})
     assert json.loads(js) == {"home": {"2": 0.6, "3": 0.4}, "away": {"1": 1.0}, "reg": {"away": 0.3, "home": 0.5, "tie": 0.2}}
     assert artifacts._team_goal_pmfs_json(None) == ""
+
+
+def test_projection_index_parses_and_orients_team_goal_pmfs():
+    import json as _json
+
+    from syndicate.features.nhl.game_projections import NhlGameProjectionEntry, _parse_team_goal_pmfs
+
+    raw = _json.dumps({"home": {"0": 0.4, "1": 0.6}, "away": {"0": 0.7, "2": 0.3},
+                       "reg": {"away": 0.3, "home": 0.5, "tie": 0.2}})
+    tg = _parse_team_goal_pmfs(raw)
+    assert tg == {"home": {0: 0.4, 1: 0.6}, "away": {0: 0.7, 2: 0.3}, "reg": {"home": 0.5, "tie": 0.2, "away": 0.3}}
+    assert _parse_team_goal_pmfs("") is None and _parse_team_goal_pmfs('{"home": {}}') is None
+    e = NhlGameProjectionEntry(home="A", away="B", p_home_ml=None, model_total=None, model_spread=None,
+                               p_home_pl_minus_1_5=None, p_over=None, totals_line_used=None, anchor_state="anchored",
+                               team_goal_pmfs=tg)
+    f = e.oriented(flipped=True).team_goal_pmfs
+    assert f["home"] == tg["away"] and f["reg"] == {"home": 0.3, "tie": 0.2, "away": 0.5}

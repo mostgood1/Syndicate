@@ -17,9 +17,13 @@ shifting the sim's distribution until its probability at the main line equals th
 (`football_model_rungs.anchored_game_ladder`, the same solve). So these rows are for matching, display and price
 shopping, never an independent model view; the any-line pricing switch (#751) is the separate, graded path to an edge.
 
-Not built here (each needs a sim output hockeysim does not write yet): team totals (one club's goals; only the
-two-club total and margin are written), regulation and period three-way results, and period rungs (period PMFs exist
-only under `SYNDICATE_NHL_PERIOD_PMFS`, batch item Y).
+TEAM TOTALS AND REGULATION (2026-12-07, `add_nhl_team_rows`, its own switch `SYNDICATE_NHL_TEAM_ROWS`, absent = off):
+one club's goals (`team_totals`, `team` = the club) and the regulation three-way (`h2h_3_way`, segment full, settled
+on periods 1-3 by `bet_status_nhl`). They read hockeysim's per-club settled goals PMF and regulation split
+(`team_goal_pmfs`, written only under `SYNDICATE_NHL_TEAM_GOAL_PMFS`); without that column no row is added. Books quote
+neither market on the NHL grid, so there is no main line to anchor to: the level is the calibrated sim's, which is
+itself fitted to the game's market total and moneyline. Edge withheld by name, as for the rungs. Venue demand on 12-06:
+Polymarket 72 team-total and 18 regulation markets, Kalshi 100 KXNHLTEAMTOTAL. Period rungs wait for batch item Y.
 """
 from __future__ import annotations
 
@@ -122,5 +126,121 @@ def add_nhl_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
             new_rows.append(row)
             name = _GAME_RUNG_MARKETS[market]
             added[name] = added.get(name, 0) + 1
+    grid.extend(new_rows)
+    return {"rows_added": added, "refused": refused}
+
+
+TEAM_ROWS_ENV = "SYNDICATE_NHL_TEAM_ROWS"
+TEAM_BOARD_SOURCE = "nhl_team_goal_pmf"
+TEAM_EDGE_REASON = (
+    "priced by hockeysim's per-club settled goals distribution (the calibrated sim, fitted to the game's market total "
+    "and moneyline); no book quotes this market, so no edge is published until the rows are graded"
+)
+TEAM_LINES = tuple(k + 0.5 for k in range(0, 7))
+
+
+def team_rows_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(TEAM_ROWS_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
+
+
+def add_nhl_team_rows(grid: list[Any], index: Any, *, now: Any = None,
+                      band: tuple[float, float] = P_BAND) -> dict[str, Any]:
+    """Append `team_totals` rows (each club, 0.5..6.5) and one regulation `h2h_3_way` row per pregame NHL game.
+
+    Lines the grid already carries for that club (or a 3-way row already on the event) are left to the book's row.
+    The index entry is already in the board's frame (`lookup` swaps the clubs when hockeysim's home is the board's away).
+    """
+    from datetime import datetime, timezone
+
+    from syndicate.features.shared.football_model_rungs import _started
+
+    now = now or datetime.now(timezone.utc)
+    added: dict[str, int] = {}
+    refused: dict[str, int] = {}
+
+    def refuse(reason: str) -> None:
+        refused[reason] = refused.get(reason, 0) + 1
+
+    events: dict[Any, dict[str, Any]] = {}
+    have_tt: set[tuple[Any, str, float]] = set()
+    have_3way: set[Any] = set()
+    for row in grid:
+        if not isinstance(row, Mapping) or str(row.get("kind") or "") != "game":
+            continue
+        if str(row.get("segment") or "full").strip().lower() not in {"", "full"}:
+            continue
+        event = row.get("event_id")
+        market = str(row.get("market") or "").strip().lower()
+        if market in {"team_totals", "team_total"}:
+            try:
+                have_tt.add((event, str(row.get("team") or "").strip().lower(), round(float(row.get("line")), 1)))
+            except (TypeError, ValueError):
+                pass
+        elif market == "h2h_3_way":
+            have_3way.add(event)
+        if event is not None and not row.get("synthetic") and event not in events:
+            events[event] = row
+
+    new_rows: list[dict[str, Any]] = []
+    for event, main in events.items():
+        if _started(main, now):
+            refuse("started")
+            continue
+        entry = index.lookup(main.get("home_team"), main.get("away_team"))
+        if entry is None:
+            refuse("no_sim_game")
+            continue
+        if str(entry.anchor_state or "") != "anchored":
+            refuse("sim_not_anchored")
+            continue
+        tg = getattr(entry, "team_goal_pmfs", None)
+        if not tg:
+            refuse("no_team_goal_pmfs")
+            continue
+        base = {k: main.get(k) for k in ("sport", "kind", "event_id", "home_team", "away_team", "commence_time",
+                                         "league") if k in main}
+        base["segment"] = "full"
+        for side in ("home", "away"):
+            club = str(main.get(f"{side}_team") or "")
+            pmf = tg[side]
+            mean = sum(k * p for k, p in pmf.items())
+            for line in TEAM_LINES:
+                if (event, club.strip().lower(), line) in have_tt:
+                    continue
+                p = sum(q for k, q in pmf.items() if k > line)
+                if not (band[0] <= p <= band[1]):
+                    continue
+                row = dict(base)
+                row.update(
+                    market="team_totals", team=club, player_name=None, line=line, sides=["over", "under"],
+                    consensus={}, books=[], books_quoting=0, cells={}, best={}, synthetic=TEAM_BOARD_SOURCE,
+                    projection={
+                        "source": TEAM_BOARD_SOURCE, "basis": "hockeysim_team_goal_pmf", "side": "over",
+                        "team": club, "projected": round(mean, 3), "model_prob_over": round(p, 4),
+                        "market_fair_prob_over": None, "edge_vs_market_pct": None,
+                        "edge_unavailable_reason": TEAM_EDGE_REASON,
+                    },
+                )
+                new_rows.append(row)
+                added["team_totals"] = added.get("team_totals", 0) + 1
+        if event in have_3way:
+            refuse("three_way_on_grid")
+            continue
+        reg = tg["reg"]
+        row = dict(base)
+        row.update(
+            market="h2h_3_way", line=None, sides=["away", "home", "draw"], consensus={}, books=[], books_quoting=0,
+            cells={}, best={}, synthetic=TEAM_BOARD_SOURCE,
+            projection={
+                "source": TEAM_BOARD_SOURCE, "basis": "hockeysim_regulation_split", "settles_on": "regulation",
+                "model_prob": {"home": round(reg["home"], 4), "draw": round(reg["tie"], 4),
+                               "away": round(reg["away"], 4)},
+                "model_prob_over": None, "market_fair_prob_over": None, "edge_vs_market_pct": None,
+                "edge_unavailable_reason": TEAM_EDGE_REASON,
+            },
+        )
+        new_rows.append(row)
+        added["h2h_3_way"] = added.get("h2h_3_way", 0) + 1
     grid.extend(new_rows)
     return {"rows_added": added, "refused": refused}

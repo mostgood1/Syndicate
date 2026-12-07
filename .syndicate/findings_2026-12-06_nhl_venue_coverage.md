@@ -107,3 +107,20 @@ it is supposed to be judged against, on one night of thin books. The term is jud
 the box scores the fleet already caches, so grade off vs on (starter-only NB 16.367 vs +0.57 / k 23.6) on log loss over
 the club-games from 2026-12-07 on, using each night's pregame anchored starter mean, read once there are >= 150 club-games
 (~2 weeks). The rows stay display-only and refused for betting until then; the switch stays off.
+
+## 2026-12-07: team totals and regulation 3-way (built default off, not replayed yet)
+
+Step 2 of "Not built yet". Two switches, both absent = off:
+- `SYNDICATE_NHL_TEAM_GOAL_PMFS` (hockeysim, landed f143dd5f8): the predictions file gains `team_goal_pmfs`, each
+  club's settled goals PMF plus the regulation split `{home, tie, away}`, from the same served draws as the settled
+  total and margin PMFs. A regulation tie credits the OT goal to home with the calibrated OT win probability q. It writes a
+  column only, and nothing reads it unless the next switch is on.
+- `SYNDICATE_NHL_TEAM_ROWS` (`nhl/model_rungs.add_nhl_team_rows`, hooked in board_enrichment after the rung rows):
+  `team_totals` rows for each club at 0.5..6.5 inside the 2-98% band, plus one `h2h_3_way` regulation row per pregame
+  game (sides away/home/draw). These are priced straight off the calibrated sim, since no book quotes either market
+  on the NHL grid. Edge withheld by name. `game_projections` parses the column and swaps the clubs when hockeysim's
+  frame is flipped (tested).
+
+Not a PASS yet: no fleet predictions file carries the column, so there is no venue agreement replay. Owed: run one
+date's hockeysim with the column on (nice 19), then pair it against Polymarket `tt-<club>` / `reg-*` and Kalshi
+KXNHLTEAMTOTAL. The joins do not admit NHL team totals or regulation yet (lead filed to execution).
