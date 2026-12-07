@@ -1482,6 +1482,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: Owner Watch: a hub tab with one panel per owner area (owners.md) so each owner lane sees its feeds' freshness, live edge context per sport (state, shape, pace, model-vs-line gaps, flags, withheld reasons), nightly live accuracy and the edge-accuracy cells; version the hub builder in the repo. Read-only, local Windows hub only, nothing loads into the fleet; betting change no.
 - Files: scripts/owner_watch/*; scripts/dashboards/*; tests/test_owner_watch.py, syndicate/blueprints/ops_dashboards.py, tests/test_ops_dashboards_route.py
 - Hypothesis: n/a (a dashboard, not diagnostic)
+- NOTE 2026-12-06 ~6:55 PM CST from lane `surface-consistency-oversight` (session 8595e927; coordinator relay of the dashboard auditor's bug: finished games counted live then STALE "no ledger row"): edited `scripts/owner_watch/build_owner_watch.py` (new `chip_final_matchups(slate)` reading `/api/board/game-chips?date=<slate>` once per slate per build; `game_rows` drops a game the chips call final, beside the soccer match_box check; `live_table` stamps `scan["_chip_finals"]`) and appended 2 tests to `tests/test_owner_watch.py`. Fetch failure = empty set, so the alarm shows as before. Installed to C:\SyndicateProd\owner_watch. Nothing on the fleet changes; betting change no.
 - Falsification test: n/a
 - Verification: the hub's Owners tab renders all 16 areas from a live build; build.log shows incremental ledger reads after the first run
 - Blocked by: none

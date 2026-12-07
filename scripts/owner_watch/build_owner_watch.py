@@ -480,6 +480,33 @@ def soccer_final_ids(root: str) -> set[str]:
     return out
 
 
+@functools.lru_cache(maxsize=8)
+def chip_final_matchups(slate: str) -> frozenset[tuple[str, str, str]]:
+    """(sport, away name, home name), lower case, for every game the board's game chips call final on `slate`.
+
+    12-06 (coordinator, from the dashboard auditor): BUF @ NE, CAR @ MIN, MIL @ UTA and NHL CHI @ STL (12-04) stayed
+    LIVE after the final and then went STALE "no ledger row": the ledger stops at the final while the game's live state
+    is still under 15 min old. The chips (`/api/board/game-chips?date=<slate>`, ~0.1 s, the board's own state) say
+    final. One fetch per slate per build. On any failure: empty, so the alarm shows as before (never hidden on a
+    guess)."""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"{APP}/api/board/game-chips?date={slate}", timeout=10) as r:
+            chips = json.loads(r.read().decode("utf-8")).get("chips") or []
+    except Exception:  # noqa: BLE001
+        return frozenset()
+    out = set()
+    for c in chips:
+        if not isinstance(c, dict) or c.get("state") != "final":
+            continue
+        away, home = c.get("away") or {}, c.get("home") or {}
+        names = [str((t or {}).get("name") or "").strip().lower() for t in (away, home)]
+        if all(names):
+            out.add((str(c.get("sport") or "").lower(), names[0], names[1]))
+    return frozenset(out)
+
+
 def scan_sport(root: str, sport: str, cache_dir: Path) -> dict[str, Any]:
     """Incremental read of the newest ledger file. The cache keeps (file, offset, games)."""
     path = newest_ledger(root, sport)
@@ -1039,6 +1066,9 @@ def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp
             live = last_row is not None and (now - last_row).total_seconds() <= LIVE_STATE_FRESH_S
         if live and sport == "soccer" and g.get("game_pk") in (scan.get("_finals") or ()):
             live = False  # final per the live_state match_box: not live, so never STALE
+        if live and (sport, str(g.get("away") or "").strip().lower(),
+                     str(g.get("home") or "").strip().lower()) in (scan.get("_chip_finals") or ()):
+            live = False  # final per the board's game chips: not live, so never STALE
         games.append((not live, -(ls.timestamp() if ls else 0), eid, g, live, ls))
     games.sort()
     out, n_live, n_flags = [], 0, 0
@@ -1114,6 +1144,7 @@ def live_table(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, ro
     pbp = area in BASKETBALL_CONTEXT
     if sport == "soccer":
         scan["_finals"] = soccer_final_ids(root)
+    scan["_chip_finals"] = chip_final_matchups(slate)
     rows, n_live, n_flags = game_rows(area, sport, scan, now, pbp, context)
     ctx_head = "<th>FG% (eFG)</th><th>in bonus</th><th>foul trouble</th>" if pbp else ""
     pbp_note = ""

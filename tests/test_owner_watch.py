@@ -300,3 +300,36 @@ def test_game_with_refused_resim_stays_live_by_its_newest_row(tmp_path):
     s2 = dict(scan, games={"g1": dict(scan["games"]["g1"], last_row_game_state="final")})
     _, n_live2, _ = ow.game_rows("ncaab", "ncaab", s2, now, False)
     assert n_live2 == 0
+
+
+def test_game_final_on_the_board_chips_is_neither_live_nor_stale(tmp_path, monkeypatch):
+    """12-06: BUF @ NE / MIL @ UTA stayed LIVE, then STALE "no ledger row", for 15 min after the final (the ledger
+    stops at the final; the live state is still fresh). The board's game chips say final."""
+    import datetime as dt
+    root, cache = tmp_path / "data", tmp_path / "cache"
+    cache.mkdir()
+    rows = []
+    for eid, home, away in (("g1", "Utah Jazz", "Milwaukee Bucks"), ("g2", "Houston Rockets", "Dallas Mavericks")):
+        r = _row("2026-12-06T18:20:00+00:00", eid=eid)
+        r.update(home_team=home, away_team=away, live_state_as_of="2026-12-06T18:20:00+00:00")
+        rows.append(r)
+    _ledger(root, rows)
+    scan = ow.scan_sport(str(root), "ncaab", cache)
+    now = dt.datetime(2026, 12, 6, 18, 30, tzinfo=dt.timezone.utc)
+    _, n_live, _ = ow.game_rows("ncaab", "ncaab", scan, now, False)
+    assert n_live == 2 and len(scan["_stale_games"]) == 2  # before: both read LIVE STALE
+    scan["_chip_finals"] = frozenset({("ncaab", "milwaukee bucks", "utah jazz")})
+    _, n_live, _ = ow.game_rows("ncaab", "ncaab", scan, now, False)
+    assert n_live == 1 and len(scan["_stale_games"]) == 1 and "Houston" in scan["_stale_games"][0]
+
+
+def test_chip_finals_fetch_failure_hides_nothing(monkeypatch):
+    import urllib.request
+
+    def boom(*a, **k):
+        raise OSError("down")
+
+    monkeypatch.setattr(urllib.request, "urlopen", boom)
+    ow.chip_final_matchups.cache_clear()
+    assert ow.chip_final_matchups("2026-12-06") == frozenset()
+    ow.chip_final_matchups.cache_clear()
