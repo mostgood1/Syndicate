@@ -1203,6 +1203,37 @@ def _anchor_segments(segments: Any, anchor: MarginAnchor) -> dict[str, Any]:
     return out
 
 
+# Lane college-live-totals-without-anchor (2026-12-07, coordinator on the user's standing rule "never throw out a whole
+# game or line"): `no_margin_anchor` refused the WHOLE game, totals included, though totals never use the anchor (they
+# stay raw by decision). Measured on the fleet's live evidence 11-23..12-06: WNCAAB refused 497 games for it, 84 of them
+# with tradeable totals or moneylines. With SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR=on such a game is simmed
+# anyway and its lane publishes the TOTALS only: `modelHomeWinProb` and every margin histogram are withheld (the raw sim
+# margin is the scale defect the anchor exists for), the lane says why (`marginWithheld`), and the join refuses each
+# h2h / spread row by name. ABSENT = OFF; a betting change (it prices totals the gate refuses today), so it loads in a
+# betting-change window only.
+TOTALS_WITHOUT_ANCHOR_ENV = "SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR"
+
+
+def totals_without_anchor_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    raw = (os.environ if env is None else env).get(TOTALS_WITHOUT_ANCHOR_ENV, "")
+    return str(raw or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
+def withhold_margins(result: Mapping[str, Any], refusal: "NcaabResimRefusal") -> dict[str, Any]:
+    """A re-sim result with every MARGIN number withheld and the totals kept: the full-game win probability and margin
+    mean move to raw_* keys, the margin histograms are emptied, and each segment is marked unanchored."""
+    out = dict(result)
+    out["raw_home_win_prob"] = result.get("home_win_prob")
+    out["raw_home_margin_mean"] = result.get("home_margin_mean")
+    out["home_win_prob"] = None
+    out["home_margin_mean"] = None
+    out["margin_dist"] = {}
+    out["margin_withheld"] = {"reason": refusal.reason, "detail": str(refusal.detail or "")[:200]}
+    out["segments"] = {name: {**block, "marginAnchored": False, "margin_dist": {}}
+                       for name, block in (result.get("segments") or {}).items() if isinstance(block, Mapping)}
+    return out
+
+
 _ANCHOR_CACHE: dict[tuple[str, str], MarginAnchor] = {}
 _ANCHOR_SOURCES: dict[tuple[str, str], tuple[float, Any, Any]] = {}
 
@@ -1271,6 +1302,12 @@ def build_game_lens(facts: Optional[ResumeFacts], result: Any, *, live_state_as_
         "resumeMatch": dict(match_report or {}),
         "inputs": dict(provenance or {}),
     }
+    if result.get("margin_withheld"):
+        # Totals only: no win probability, no margin (the join refuses every margin row by this key).
+        lane["marginWithheld"] = result["margin_withheld"].get("reason") or "no_margin_anchor"
+        lane["marginWithheldDetail"] = result["margin_withheld"].get("detail") or ""
+        lane["rawModelHomeWinProb"] = result.get("raw_home_win_prob")
+        lane["projection"]["rawHomeMargin"] = result.get("raw_home_margin_mean")
     if result.get("margin_anchor"):
         # The served margin is anchored; the sim's own numbers stay beside it.
         lane["rawModelHomeWinProb"] = result.get("raw_home_win_prob")
@@ -1633,10 +1670,13 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
     cursor_key = _cursor_key(str(date_str), league)
     anchor_on = margin_anchor_enabled()
     inplay_on = anchor_on and inplay_anchor_enabled(league)
+    totals_only_on = anchor_on and totals_without_anchor_enabled()
     if anchor_on:
-        # Never carry forward a priced lane computed before the anchor existed: it would republish the raw margin.
+        # Never carry forward a priced lane computed before the anchor existed: it would republish the raw margin. A
+        # totals-only lane publishes no margin, so it may carry while its switch is on.
         previous = {eid: g for eid, g in previous.items()
                     if all(lane.get("source") != LIVE_RESIM_LENS_SOURCE or (lane.get("projection") or {}).get("marginAnchor")
+                           or (totals_only_on and lane.get("marginWithheld"))
                            for lane in g.get("gameLens") or [])}
     start = _ROTATION_CURSOR.get(cursor_key, 0) % max(1, len(ids)) if ids else 0
     order = ids[start:] + ids[:start]
@@ -1697,6 +1737,8 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
             result = stamp_segment_progress(result, facts, league)
         if isinstance(anchor, MarginAnchor) and not isinstance(result, NcaabResimRefusal):
             result = anchor_result(result, anchor, remaining_fraction=remaining_regulation_fraction(facts, league))
+        elif isinstance(anchor, NcaabResimRefusal) and not isinstance(result, NcaabResimRefusal):
+            result = withhold_margins(result, anchor)  # totals only (TOTALS_WITHOUT_ANCHOR_ENV)
         if isinstance(result, NcaabResimRefusal) and result.reason == "budget_exhausted" and event_id in previous:
             stops.append(pos)
             games[event_id] = carry_or_expire(event_id)
@@ -1791,10 +1833,12 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
                     anchor = NcaabResimRefusal("no_margin_anchor", f"anchor sources unreadable: {type(exc).__name__}")
                 if isinstance(anchor, MarginAnchor):
                     _ANCHOR_CACHE[(league, str(facts.event_id))] = anchor
-            if isinstance(anchor, NcaabResimRefusal):
+            if isinstance(anchor, NcaabResimRefusal) and not (totals_only_on and anchor.reason == "no_margin_anchor"):
                 games[event_id] = _lane_row(event_id, names, facts, anchor)
                 counts["refused"] += 1
                 continue
+            if isinstance(anchor, NcaabResimRefusal):
+                counts["totals_only"] = counts.get("totals_only", 0) + 1
         gs, match = map_state_names(gs, inputs["home_players"], inputs["away_players"])
         if players_out:
             limit = lps.FOUL_LIMIT.get(str(league).lower(), 5)

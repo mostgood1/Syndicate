@@ -342,6 +342,9 @@ REASON_SEGMENT_LEG_SET_UNKNOWN = "segment_leg_set_unknown"
 # first5 precedent above).
 REASON_SEGMENT_OVER = "segment_already_over"
 REASON_SEGMENT_MARGIN_UNANCHORED = "segment_margin_not_anchored"
+# A college lane that publishes TOTALS ONLY (`ncaab/live_resim.withhold_margins`, lane college-live-totals-without-anchor):
+# its game had no margin anchor, so every h2h / spread row is refused by this name and only totals price.
+REASON_MARGIN_WITHHELD = "live_margin_withheld_no_anchor"
 COLLEGE_SEGMENT_PRICING_ENV = "SYNDICATE_COLLEGE_LIVE_SEGMENT_PRICING"
 
 
@@ -1188,14 +1191,18 @@ def live_gameline_from_lens(
         if str(lens.get("source") or "").strip().lower() not in accepted:
             continue
         prob = lens.get("modelHomeWinProb")
-        if prob is None:
+        margin_withheld = bool(lens.get("marginWithheld"))
+        if prob is None and margin_withheld:
+            p = None  # a totals-only lane: accepted, its margin rows refused by REASON_MARGIN_WITHHELD
+        elif prob is None:
             continue
-        try:
-            p = float(prob)
-        except (TypeError, ValueError):
-            continue
-        if not (0.0 <= p <= 1.0):
-            continue
+        else:
+            try:
+                p = float(prob)
+            except (TypeError, ValueError):
+                continue
+            if not (0.0 <= p <= 1.0):
+                continue
         projection = lens.get("projection") if isinstance(lens.get("projection"), Mapping) else {}
         if segment is not None:
             return _segment_hit(lens, projection, segment)
@@ -1223,6 +1230,7 @@ def live_gameline_from_lens(
             # Whether the producer anchored this lane's margin to the market (NBA `marginAnchor` on the lane; college
             # on its projection). `spreads_prob_scale` picks the k fitted on margins of the same kind (#780).
             "margin_anchored": bool(lens.get("marginAnchor") or projection.get("marginAnchor")),
+            "margin_withheld": margin_withheld,
             "as_of": lens.get("liveStateAsOf"),
             # When the last score change the re-sim saw happened (NCAAB lanes, `#762`); judged by
             # `quote_behind_score_verdict`. Absent on other lanes and older snapshots: the state-fetch rule applies.
@@ -3022,6 +3030,10 @@ def attach_live_gamelines(
                 key_sport = str(hit.get("sport") or sport or "").strip().lower()
                 would = coverage["model_behind_score_would_refuse"]
                 would[key_sport] = int(would.get(key_sport, 0)) + 1
+        if hit.get("margin_withheld") and market_key not in _TOTALS_MARKETS:
+            verdict = {"priceable": False, "withheld_reason": REASON_MARGIN_WITHHELD}
+            _apply_verdict(row, projection, verdict, hit, coverage, sport=sport)
+            continue
         if hit.get("segment_margin_unanchored") and market_key not in _TOTALS_MARKETS:
             verdict = {"priceable": False, "withheld_reason": REASON_SEGMENT_MARGIN_UNANCHORED}
             _apply_verdict(row, projection, verdict, hit, coverage, sport=sport)

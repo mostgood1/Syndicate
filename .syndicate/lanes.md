@@ -1385,6 +1385,7 @@ fl_watch.py to 12:30 AM CST. Next: late-game 'book off' display (default-off). b
 - CHILD 2026-12-06: lane college-polymarket-tokens opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-06: lane ncaab-resim-official-fallback opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-06: lane ncaab-model-key-exits opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+- CHILD 2026-12-06: lane college-live-totals-without-anchor opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
@@ -1711,6 +1712,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Scheduled task archive-closed-lanes-0917; owner_liveness --idle-min 240 SAFE, dry run then apply, invariants unchanged. Details in .syndicate/log/2026-12-06.md.
 - Moved: closed-lane-archive-20261206-1322
+
+### college-live-totals-without-anchor — OPEN — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: A live college game with no margin anchor (no closing spread) is refused whole (no_margin_anchor: WNCAAB 497 games in 14 days, 84 of them with tradeable totals/moneylines). Default-off SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR: sim it anyway, publish totals, withhold every margin market (h2h, spreads) by name (coordinator 12-07 on the user's never-throw-out-a-game rule)
+- Files: syndicate/features/ncaab/live_resim.py (the no_margin_anchor branch, finish(), the anchor carry filter, build_game_lens and a withhold helper ONLY), syndicate/features/shared/live_gameline_join.py (the marginWithheld lens acceptance in live_gameline_from_lens, its full-game hit keys, and one margin-withheld refusal beside the segment_margin_unanchored check ONLY), syndicate/features/shared/live_gameline_orientation.py (margin_withheld added to SIDE_FREE_FIELDS ONLY), tests/test_college_live_totals_without_anchor.py (NEW)
+- Hypothesis: Totals never used the anchor (they stay raw by decision), so refusing the whole game for a missing margin anchor throws away priceable totals.
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
