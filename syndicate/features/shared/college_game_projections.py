@@ -256,6 +256,102 @@ def add_college_rung_rows(grid: list[Any], now: Any = None) -> dict[str, Any]:
             "rung_markets_skipped_started": skipped}
 
 
+SLATE_SEED_ENV = "SYNDICATE_COLLEGE_SLATE_SEED_ROWS"
+SLATE_SEED_SOURCE = "college_slate_seed"
+
+
+def slate_seed_enabled() -> bool:
+    """ABSENT = OFF (lane college-rung-ladder-width, 2026-12-07)."""
+    import os
+
+    return str(os.environ.get(SLATE_SEED_ENV) or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
+def _hist_mean(dist: Any) -> float | None:
+    if not isinstance(dist, Mapping):
+        return None
+    num = den = 0.0
+    for k, v in dist.items():
+        try:
+            value, count = float(k), float(v)
+        except (TypeError, ValueError):
+            return None
+        num, den = num + value * count, den + count
+    return num / den if den > 0 else None
+
+
+def _half_point(value: float) -> float:
+    import math
+
+    return math.floor(value) + 0.5
+
+
+def add_college_slate_seed_rows(grid: list[Any], index: "CollegeGameProjectionIndex", now: Any = None) -> dict[str, Any]:
+    """MODEL-ONLY ROWS FOR SLATE GAMES NO BOOK QUOTES (lane college-rung-ladder-width, 2026-12-07).
+
+    The board grid is built from sportsbook quotes, and the books quote few college games: on 12-07 WNCAAB 2 of the
+    16 the pregame sim covered, while Kalshi listed 13 (execution's census: 11 Kalshi WNCAAB events
+    `event_not_on_our_board`). With SYNDICATE_COLLEGE_SLATE_SEED_ROWS=on every pregame-simmed game that has no board
+    row and has not started gets a full-game h2h row plus a spreads and a totals row at the sim's own (margin-scaled)
+    mean rounded to the half point; the rung ladder (`add_college_rung_rows`, its own switch) then builds around those.
+    NO BOOK, NO EDGE: the rows carry no consensus, and the spreads/totals rows are priced as rungs (edge withheld by
+    `RUNG_EDGE_REASON`). Event id `espn:<id>`; names are ESPN's (the venue joins resolve by club)."""
+    if not slate_seed_enabled():
+        return {"slate_seed_rows": "off"}
+    from datetime import datetime, timezone
+
+    from syndicate.features.shared.team_aliases import chip_join_key
+
+    def key(name: Any) -> str:
+        return chip_join_key(index.league, str(name or "")) or str(name or "").strip().lower()
+
+    now = now or datetime.now(timezone.utc)
+    on_board = set()
+    for row in grid:
+        if isinstance(row, Mapping) and str(row.get("kind") or "") != "prop":
+            on_board.add(frozenset((key(row.get("home_team")), key(row.get("away_team")))))
+    added: Counter[str] = Counter()
+    skipped: Counter[str] = Counter()
+    seen: set[str] = set()
+    for entry in index.entries:
+        if entry.event_id in seen:
+            continue
+        seen.add(entry.event_id)
+        if entry.dist is None:
+            skipped["sim_refused"] += 1
+            continue
+        if frozenset((key(entry.home_name), key(entry.away_name))) in on_board:
+            skipped["on_board"] += 1
+            continue
+        try:
+            start = datetime.fromisoformat(entry.start_time_utc.replace("Z", "+00:00"))
+        except (AttributeError, ValueError):
+            skipped["no_start_time"] += 1
+            continue
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        if start <= now:
+            skipped["started"] += 1
+            continue
+        full = _dist_segment({"dist": entry.dist}, "full") or {}
+        margin, total = _hist_mean(full.get("margin")), _hist_mean(full.get("total"))
+        if margin is None or total is None:
+            skipped["no_full_game_histogram"] += 1
+            continue
+        base = {"kind": "game", "sport": entry.league, "league": entry.league, "event_id": f"espn:{entry.event_id}",
+                "home_team": entry.home_name, "away_team": entry.away_name,
+                "commence_time": start.strftime("%Y-%m-%d %H:%M:%S+00:00"), "segment": "full_game",
+                "consensus": {}, "books": [], "books_quoting": 0, "synthetic": SLATE_SEED_SOURCE}
+        grid.append({**base, "market": "h2h", "line": None, "sides": ["home", "away"]})
+        for market, center, sides in (("spreads", _half_point(margin), ["home", "away"]),
+                                      ("totals", _half_point(total), ["over", "under"])):
+            grid.append({**base, "market": market, "line": center, "sides": sides,
+                         "rung_anchor": {"center": center, "main_line": center, "market": market,
+                                         "seed": SLATE_SEED_SOURCE}})
+        added["games"] += 1
+    return {"slate_seed_rows": "on", "slate_seed_games": added["games"], "slate_seed_skipped": dict(skipped)}
+
+
 def _anchored_block(block: Mapping[str, Any], market: str, center: float) -> Mapping[str, Any] | None:
     """The segment's histogram centred on the main line: margin also compressed by `pregame_margin_scale()`."""
     key = "margin" if market == "spreads" else "total"
@@ -361,6 +457,7 @@ class CollegeGameEntry:
     sims: Any = None
     refused: str | None = None
     orientation_reversed: bool = False
+    start_time_utc: str = ""  # the slate's tip time (read by the slate seed rows only)
 
 
 def _reversed_dist(dist: Mapping[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
@@ -469,6 +566,7 @@ def load_college_game_projections(selected_date: str, league: str) -> CollegeGam
                 home_name=str(home.get("name") or ""), away_name=str(away.get("name") or ""),
                 dist=game.get("dist") if isinstance(game.get("dist"), Mapping) else None,
                 sims=game.get("sims_run"), refused=game.get("refused"),
+                start_time_utc=str(game.get("start_time_utc") or ""),
             ))
     return index
 
@@ -530,6 +628,8 @@ def _fill_edge_reason(projection: dict[str, Any]) -> None:
 def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: CollegeGameProjectionIndex,
                                     now: Any = None) -> dict[str, Any]:
     """Stamp `projection` onto college game rows. Returns the coverage payload board enrichment reports."""
+    seed_coverage = (add_college_slate_seed_rows(grid, index, now) if isinstance(grid, list)
+                     else {"slate_seed_rows": "grid_not_a_list"})
     rung_coverage = add_college_rung_rows(grid, now) if isinstance(grid, list) else {"rung_rows": "grid_not_a_list"}
     considered = attached = with_probability = with_edge = unmatched = period_rows = unsupported = 0
     reversed_joined = reversed_would_join = 0
@@ -579,6 +679,7 @@ def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: Co
         "unprojected_by_reason": dict(sorted(refused.items())),
         "period_rows_priced": period_rows,
         **rung_coverage,
+        **seed_coverage,
         "pregame_join_orientation": "on" if pregame_orientation_enabled() else "off",
         "rows_orientation_reversed_joined": reversed_joined,
         "rows_orientation_reversed_would_join": reversed_would_join,
