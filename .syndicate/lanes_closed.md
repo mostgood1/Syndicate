@@ -20154,3 +20154,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: goal met; owner_liveness SAFE at 240m, moved `closed-lane-archive-20261206-1752`. Detail in log/2026-12-07.md.
+
+### closed-lane-archive-20261207-0245 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session c05f00b1-dc0a-42a5-8845-cbd5cab142bd
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE for 1 slug; moved closed-lane-archive-20261206-2211 to lanes_closed.md (1 pointer). Detail: .syndicate/log/2026-12-07.md 08:5xZ entry.
