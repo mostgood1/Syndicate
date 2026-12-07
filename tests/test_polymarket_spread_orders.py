@@ -120,9 +120,10 @@ def test_a_team_name_side_maps_to_its_slot(monkeypatch):
          dict(slug="asc-nba-min-orl-2026-10-23-q4-neg-2pt5", outcomes=("-2.50", "+2.50")),
          "spread_slug_is_a_segment"),
         # A league whose spreads were not in the measurement.
-        (dict(side="away", line=-3.5, slug="asc-ncaab-duke-unc-2026-11-20-neg-3pt5", sport="ncaab",
-              home_team="North Carolina Tar Heels", away_team="Duke Blue Devils"),
-         dict(slug="asc-ncaab-duke-unc-2026-11-20-neg-3pt5", outcomes=("-3.50", "+3.50")),
+        # (College basketball was measured 2026-12-06 and moved out of this case; WNBA still is not.)
+        (dict(side="away", line=-3.5, slug="asc-wnba-lv-sea-2026-07-20-neg-3pt5", sport="wnba",
+              home_team="Seattle Storm", away_team="Las Vegas Aces"),
+         dict(slug="asc-wnba-lv-sea-2026-07-20-neg-3pt5", outcomes=("-3.50", "+3.50")),
          "spread_side_needs_verified_team_mapping"),
     ],
 )

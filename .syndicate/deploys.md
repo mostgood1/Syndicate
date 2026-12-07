@@ -66024,3 +66024,32 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - why: soccer rows carry no live_state_as_of, so a finished match read LIVE STALE until its last row aged out (3 false alarms 12-05/06: Utrecht @ Ajax, Twente @ Go Ahead Eagles; lead from soccer-owner via the coordinator).
 - verify: build 09:53:38 CST (15:53:38Z) `ok ... fleet_copy=ok`; index.html 'LIVE STALE' count 1 -> 0 and the 'Soccer: 1 live game(s) with no ledger row' attention item (Twente @ Go Ahead Eagles, 11 min) gone; Needs attention 4 -> 3 (the rest are cheat-sheets items). tests/test_owner_watch.py 17 passed.
 - betting change: no
+
+## 2026-12-06 17:31Z web 4618a3718 rail pregame grades, opt-in (layer2-rail-monitor)
+- what: fleet ff 75dee4a0f..4618a3718 + reload-web (venv python; RELOAD_WEB state done, failures 0, 5.0 s). Ride-along for web/workers: 58239a307 (scorecard price-cell ev_overstated test, verdict unchanged, its own message says betting change no).
+- why: Amyn 12-06 "Syndicate is informing ME making manual buying decisions ... potentially with pregame info". Opt-in box in the rail colour key adds one line per market (spread/total/ML) to pregame cards from the scorecard's PREGAME groups (`/api/model-scorecard/rail-cells?phase=pregame`). Default off per browser; card colour unchanged.
+- verify (reading 17:31:33Z): `rail-cells?phase=pregame` -> phase=pregame, 97 cells, nfl|h2h|full sim=loses_to_market (baseline 17:30:48Z: phase absent); plain `rail-cells` -> phase=live. Browser pane: box off = 0 strips; ticked = 137 of 137 pregame cards carry the strip; NFL cards read "Spread sim about even / Total sim about even / ML sim worse than market: don't follow it" (screenshot C:\SyndicateProd\rail_tiers_1204\rail_pregame_grades_nfl.jpg). Pane box reset to off.
+- betting change: no
+
+## 2026-12-06 18:48Z owner-watch: refused-re-sim games stay live (fleet-ops-owner, lane owner-watch-dashboard)
+- what: installed scripts/owner_watch/build_owner_watch.py from b0f06d304 into C:\SyndicateProd\owner_watch (backup build_owner_watch.py.bak-20261206b; live copy matched b0f06d304~1). A game whose NEWEST ledger row is game_state=live stays LIVE by that row when its live_state_as_of froze; ledger cache v3 re-reads once. Display only, no fleet role touched.
+- why: an NFL game whose re-sim is refused (key_player_out: WSH @ TEN after Jayden Daniels went out; DET @ ATL; or uninformative_probability) keeps writing live rows with no live_state_as_of (WSH @ TEN: last live_state_as_of 18:11Z, rows through 18:39Z), so it dropped out of the live count (coordinator relay).
+- verify: build 12:48:38 PM CST `ok ... fleet_copy=ok`; WSH @ TEN, DET @ ATL and JAX @ CHI all read LIVE; Needs attention 3 (unchanged, cheat-sheets items). tests/test_owner_watch.py 18 passed.
+- betting change: no
+
+## 2026-12-06 23:10Z — VERIFY: web 75dee4a0f (live opportunity lines nulled) — lane surface-consistency-oversight
+- loaded: 2026-12-06 13:06:11Z (entry above); fleet now at 4618a3718 (another lane's ff, carries it).
+- betting change: no
+- verify: MET. QUERY_STAGE_MS 13:07Z..23:03Z 12-06: nan_walk true 0 of 136 (was 51 of 134 in the prior window); 0 BOARD_NONFINITE_PATHS lines (was 40). The window includes the Sunday NFL slate live (18Z..23Z), the population the walks came from.
+
+## 2026-12-07 13:04Z web ca54610be rail late-game "book off" ON (layer2-rail-monitor)
+- what: fleet ff 4618a3718..ca54610be + reload-web (venv python; RELOAD_WEB state done, failures 0, 2.0 s). Mine: d2aa073bf (book-off state, default off) + ca54610be (switch on, coordinator 12-07 "Go ahead and switch it on before tonight's slate"). Ride-alongs on disk, every one labelled default-off by its own message: venue/Polymarket/Kalshi joins (3d46a44ae, 86aa3fb17, 87d9c9479, ece14bc3d, 37627737b, e96cb77f9), NBA/NHL rung + team-total rows (40458eb8d, 729e3b009, ef84d1985, 1f7d32949, c0654e410, 83adab33c, f639a2a84, 32b0d8e3b, d5a8c78aa), ncaab re-sim fallbacks (cf8235769, 1a03c146a, 75d36a3b3 reviewed), soccer join/settler (deedbc7ce, 915454807), portfolio order-candidates reader (ac57bd4ce), props census (8cfffd0bc), pregame edge badge opt-in (3c5d1b663). Workers load them at their next recycle.
+- why: 12-06 NFL 4th-quarter main lines stood 7-14 min old as books stopped quoting; the rail showed the old number. Now, in a game's last regulation period or OT, an unflagged market whose main line is older than 300 s reads "off" (old line in the tooltip). Soccer never reads off.
+- verify (reading 13:04:04Z): served page carries `LIVE_RAIL_BOOK_OFF_ON = true` (1; baseline 0 at 13:03:37Z); /api/board/live-rail 200. live-odds-worker undisturbed: pid 591681 up 15,597 s, log writing at 13:04:09Z. First late-game sighting owed on tonight's slate.
+- betting change: no
+
+## 2026-12-07 15:12Z READING: #821 F1 + outs-off keep/revert grade = NOT YET N=114 (lane nba-f1-grade-1207)
+- what: read-only grade per the rule pre-registered at 96d9d3a57 (scheduled task nba-f1-outs-off-grade-1207). Nothing loaded, no role touched; fleet switch file unchanged {skip_def_subtraction, skip_outs_penalties, feed_game_model: true}.
+- why: the rule grades the first 150 post-flip NBA regular-season games; F1 + outs-off has been on since 2026-11-17 17:35:08Z (BC-028).
+- verify (reading ~15:05Z, fleet nba_source/data/processed, nice 19): 137 fed + outs-off sims; 114 qualify (excluded: 15 sim_written_after_tip, 4 NBA.com id no_espn_event, 4 not final). 114 of 133 finished ESPN regular-season games, coverage complete. Validity gate PASS: the real _simulate_quarters_local reproduced served model_total_raw and anchored_total to 1e-9 on 114/114 (0 calibration_totals files). 114 < 150, so NO grade was taken; projected 150 on the 12-14 slate, re-run 2026-12-15 AM CST (C:\tmp\nba_f1_grade\f1_grade.py). Findings: .syndicate/findings_2026-11-16_nba_margin_raw_zero.md § "F1 + outs-off keep/revert grade RESULT". BC-086.
+- betting change: no

@@ -180,3 +180,23 @@ carries `model_total_mean` on every live NHL totals row. Pricing P(over) as scor
 
 Negative-binomial remaining goals (k 20 / 8) changes nothing. Not proven once staleness is removed, so nothing is
 built: it can be re-graded from the ledger at any time with no code. Re-read with the live ML on 12-14.
+
+## 2026-12-06 evening: NHL live totals cell hunt, a candidate cell (read-only; PREREGISTERED forward grade)
+
+Same pricing as the 12-06 live-totals section: score so far plus Poisson(model_total_mean - score), quote <= 120 s, and the
+strict filter (state not newer than quote). 927 rows, 161 games, 11-05..12-03. Sliced by period and by lean
+(`live_totals_cells.py strict`, about 14 cells, so read with multiple comparisons in mind):
+
+- Under-lean (model below the market by >= 10 pp): +0.009 [-0.025, +0.043], 107 games. No edge in any period.
+- **Over-lean (model above the market by >= 10 pp): -0.0574 [-0.0972, -0.0185], 84 games, 20 dates, LODO worst -0.047;
+  since 11-19 -0.070 [-0.118, -0.018] (55 games). First sighting per game: -0.046 [-0.091, -0.001].**
+- It is concentrated in the largest gaps: 10-15 pp -0.005 (CI crosses 0), 15-25 pp -0.012 (crosses), and **>= 25 pp
+  -0.181 [-0.264, -0.081], 31 games**. On average there, the model said 0.73 and the market 0.50, and the over hit 0.69.
+- Not obviously quote lag: in the >= 25 pp rows the score had been at its current value for a median of 237 s, against 278 s
+  in no-gap rows. Shape: the median line is the current score + 0.5 (one more goal), and it is mostly period 3. That fits a
+  real mechanism, the pulled goalie and empty-net goals that the sim plays and the market may underprice late. Unproven.
+
+PREREGISTERED (no code: the ledger already records every input). Cell: NHL live full-game totals, strict filter,
+quote <= 120 s, model P(over) - market fair >= 0.25, one row per (game, line, score). Window 2026-12-07..2026-12-20,
+read on/after 12-21 with `C:\tmp\nhl_props_acc\live_totals_cells.py` (move the date window). PASS: Brier gap CI upper < 0
+over >= 30 games AND LODO < 0. Also report the >= 10 pp over-lean cell. Until then live totals stay display-only.

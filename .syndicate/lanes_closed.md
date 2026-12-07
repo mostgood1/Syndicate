@@ -17981,6 +17981,7 @@ Slugs: book-grid-own-capture-staleness, closed-lane-archive-20261019-1006, ev-ov
 - Verification: Tests: off != on, side mapping, reachability via board_enrichment; replay on the fleet's 11-19 artifacts (read-only, nice 19); after a user-approved load, LIVE_GAMELINE_BUILD shows a nonzero orientation-reversed count and the reversed games' rows carry a model.
 - Blocked by: none
 - LOADED 2026-11-24 08:30:37Z (2:30 AM CST) in the 11-24 window batch (deploys.md 2026-11-24 08:30:10Z, the 11-24 window batch DEPLOY entry); register BC-064; key on in both workers; 0 shadow/off COLLEGE_ORIENTATION_JOIN lines since the up; #854 P1-P4 owed on the first live evening with a reversed NCAAB game.
+- STATUS 2026-12-07 ~9:10 AM CST (scheduled task `ncaaf-orientation-recheck-1207`, read-only): NCAAF after championship weekend is VERDICT A. 0 of 143 live games 11-20..12-06 were reversed or dark, and all 10 games on 12-04/05 were direct and modelled with 0 live `no_live_state`. The script's 3 REVERSED lines are a rematch-collapse defect. Bowls are unmeasured: the user decides on a re-check. Findings section 9.
 
 ### s8-lip-shadow — CLOSED 2026-11-26 10:15 PM CST (GOAL MET: PASS at both pre-registered looks; final net $161.8/day [$46.0, $317.3] over 5.15 days / 89 events; collector disabled; a pilot is the user's decision) — opened 2026-11-20 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
 - GOAL VERDICT 2026-11-26 10:15 PM CST. Goal (verbatim): "Measure, read-only and pre-registered, whether resting maker orders on Kalshi liquidity-incentive markets would earn more in rewards than they lose to fills (reward minus markout per dollar of capital, event-clustered), as the S8 study of the profit learning program" -- GOAL: MET. Readings: look 1 (11-24 07:52Z) PASS, net $176.0/day [$81.8, $288.2]; look 2 FINAL (11-27 04:09:31Z, user "Run it now") PASS, net $161.8/day [$46.0, $317.3], 235 markets / 89 events, 368 of 713 M1 fills settled. Both are recorded in findings_2026-11-20_s8_lip_shadow.md and the plan's S8 entry. `SyndicateS8Collector` is disabled, and the learning review no longer scores. Not measured: M2 FIFO fills, 1 h / 24 h markouts, competitor reaction. Next is the user's: (1) can reward credits be withdrawn as cash, (2) the program's term past 2027-01-01, (3) a capped $500 pilot in a betting-change window (its own lane, a betting change).
@@ -20131,3 +20132,31 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness.py --idle-min 240 read both CLOSED blocks SAFE; moved closed-lane-archive-20261205-2305 and closed-lane-archive-20261206-0100 to lanes_closed.md. Table in .syndicate/log/2026-12-06.md.
+
+### closed-lane-archive-20261206-0911 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 8b7cca4e-4c1f-45ea-946b-c613649aad38
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 read the one CLOSED block SAFE (owner 05bcf585 241m, block 245m); moved, invariants unchanged. Reading in .syndicate/log/2026-12-06.md.
+- Moved: closed-lane-archive-20261206-0504
+
+### closed-lane-archive-20261206-1322 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session abfeabc9-848b-4c99-bc2e-4a4869e63bd0
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 read SAFE for the one CLOSED block; dry run, apply and invariant check clean (no new FAIL).
+- Moved: closed-lane-archive-20261206-0911. Table and narrative: log/2026-12-06.md 19:25Z.
+
+### closed-lane-archive-20261206-1752 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 121138e0-9d06-4ecb-8c70-83f930f26b4d
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Scheduled task archive-closed-lanes-0917; owner_liveness --idle-min 240 SAFE, dry run then apply, invariants unchanged. Details in .syndicate/log/2026-12-06.md.
+- Moved: closed-lane-archive-20261206-1322
+
+### closed-lane-archive-20261206-2211 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 688dd174-5eaa-4927-8a02-978456e04472
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: goal met; owner_liveness SAFE at 240m, moved `closed-lane-archive-20261206-1752`. Detail in log/2026-12-07.md.
+
+### closed-lane-archive-20261207-0245 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session c05f00b1-dc0a-42a5-8845-cbd5cab142bd
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE for 1 slug; moved closed-lane-archive-20261206-2211 to lanes_closed.md (1 pointer). Detail: .syndicate/log/2026-12-07.md 08:5xZ entry.

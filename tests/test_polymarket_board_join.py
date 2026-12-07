@@ -3266,3 +3266,79 @@ def test_an_nba_board_row_never_matches_an_mlb_family(monkeypatch):
     monkeypatch.setenv(mod.PROP_LEAGUES_ENV, "nba")
     out = mod.join_polymarket_to_board([_prop_market()], [_nba_prop_board(market="batter_hits", line=1.5)])
     assert out["matched"] == 0
+
+
+# ==========================================================================
+# NFL PLAYER PROPS -- admitted by naming `nfl` in SYNDICATE_POLYMARKET_PROP_LEAGUES, default off
+# [2026-12-06, lane portfolio-monitor]. ~3,400 listed on the 12-06 Sunday slate, 0 matched before.
+# ==========================================================================
+
+_NFL_SLUG = "astatc-nfl-jax-chi-2026-12-06-recyd-traeti-gte10"
+
+
+def _nfl_prop_board(**kw):
+    base = dict(market="Receiving Yards", player="Travis Etienne Jr.", side="over", line=9.5,
+                home="Chicago Bears", away="Jacksonville Jaguars", date="2026-12-06", sport="nfl",
+                event_id="evt-jax-chi")
+    base.update(kw)
+    return _prop_board(**base)
+
+
+def test_nfl_props_absent_from_env_stay_out(monkeypatch):
+    monkeypatch.setenv(mod.PROP_LEAGUES_ENV, "nba,nhl")
+    assert "nfl" not in mod.admitted_prop_leagues()
+    out = mod.join_polymarket_to_board([_prop_market(slug=_NFL_SLUG)], [_nfl_prop_board()])
+    assert out["matched"] == 0
+    assert out["refusals"].get("board_market_not_a_game_line") == 1
+
+
+def test_nfl_props_match_label_rows_when_admitted(monkeypatch):
+    """off != on, and the board's LABEL market (`Receiving Yards`) reaches the canonical family."""
+    monkeypatch.setenv(mod.PROP_LEAGUES_ENV, "nba,nhl,nfl")
+    assert mod._parse_player_prop(mod.parse_slug(_NFL_SLUG)) == {
+        "market": "player_reception_yds", "token": "traeti", "line": 9.5}
+    out = mod.join_polymarket_to_board([_prop_market(slug=_NFL_SLUG)], [_nfl_prop_board()])
+    assert out["matched"] == 1, out["refusals"]
+    match = out["matches"][0]
+    assert match["market"] == "player_reception_yds" and match["polymarket_slug"] == _NFL_SLUG
+    assert mod.polymarket_price_resolver(out["matches"])(_nfl_prop_board()) is not None
+    # Wrong line or wrong family never crosses.
+    assert mod.join_polymarket_to_board([_prop_market(slug=_NFL_SLUG)], [_nfl_prop_board(line=10.5)])["matched"] == 0
+    assert mod.join_polymarket_to_board(
+        [_prop_market(slug=_NFL_SLUG)], [_nfl_prop_board(market="Rushing Yards")])["matched"] == 0
+
+
+def test_nfl_families_admitted_and_held_out(monkeypatch):
+    monkeypatch.setenv(mod.PROP_LEAGUES_ENV, "nfl")
+    parse = lambda s: mod._parse_player_prop(mod.parse_slug(s))  # noqa: E731
+    base = "astatc-nfl-was-ten-2026-12-06-"
+    assert parse(base + "pyd-jaydan-gte125") == {"market": "player_pass_yds", "token": "jaydan", "line": 124.5}
+    assert parse(base + "rec-dswi-gte2")["market"] == "player_receptions"
+    assert parse(base + "ryd-tonpol-gte20")["market"] == "player_rush_yds"
+    assert parse(base + "ptd-jaydan-gte2")["market"] == "player_pass_tds"
+    assert parse(base + "patt-jaydan-gte24")["market"] == "player_pass_attempts"
+    assert parse(base + "ratt-tonpol-gte8")["market"] == "player_rush_attempts"
+    # Held out by name: anytime TD (yes/no board row, no line), interceptions, fantasy/scrimmage/longest,
+    # team-token and segment families.
+    assert parse(base + "td-jacomer-gte1")["market"] == "player_anytime_td"
+    for held in ("int-jaydan-gte1", "fpts-jacomer-gte11", "scrim-tonpol-gte80",
+                 "lrec-stedig-gte20", "toyd-was-250pt5", "htft-away-home"):
+        assert parse(base + held) is None, held
+
+
+def test_nfl_anytime_td_yes_no_row_matches_gte1_only(monkeypatch):
+    monkeypatch.setenv(mod.PROP_LEAGUES_ENV, "nfl")
+    slug = "astatc-nfl-jax-chi-2026-12-06-td-traeti-gte1"
+    row = _nfl_prop_board(market="Anytime TD", line=None, side="yes")
+    out = mod.join_polymarket_to_board([_prop_market(slug=slug)], [row])
+    assert out["matched"] == 1, out["refusals"]
+    assert out["matches"][0]["polymarket_probability"] == pytest.approx(0.62)
+    assert mod.polymarket_price_resolver(out["matches"])(row) is not None
+    no = mod.join_polymarket_to_board([_prop_market(slug=slug)], [dict(row, side="no")])
+    assert no["matches"][0]["polymarket_probability"] == pytest.approx(0.40)
+    two = mod.join_polymarket_to_board(
+        [_prop_market(slug=slug.replace("gte1", "gte2"))], [row])
+    assert two["matched"] == 0
+    # Off: NFL not admitted, nothing matches.
+    monkeypatch.setenv(mod.PROP_LEAGUES_ENV, "nba")
+    assert mod.join_polymarket_to_board([_prop_market(slug=slug)], [row])["matched"] == 0

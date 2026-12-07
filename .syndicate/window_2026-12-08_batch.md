@@ -277,6 +277,12 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - Kit: `C:\tmp\w1208_batch\kit_env_845.sh`, built 11-27 by this lane; self-test 13/13 PASS.
 - Load check: `SOCCER_UNDERSTAT_SPLICE league=<big5> ... spliced_matches=N` with N > 0 in a worker log, at the next
   soccer artifact build. OWED if no build runs in the window.
+- **K variant K-xg (added 2026-12-07; install approved by the user's own "Yes install it", 05:24Z):** right after K,
+  APPEND GLOBAL `SYNDICATE_SOCCER_UNDERSTAT_SPLICE_XG=shots` (shots-based xG; soccer owner, PR #185) ONLY if PR #185 is
+  merged and in TARGET; otherwise K loads as-is (goals). Rides on K's LOAD YES; registered once with K. Evidence: 117
+  matches since the outage, shots beat goals on 1X2 log-loss, CI [-0.0071, -0.0006]. Kit
+  `w1208_splicexg/kit_env_splicexg.sh apply` (sha16 `a0856646df07dbae`). Load check: the K log line carries
+  `xg_mode=shots`. Revert: remove the K-xg line (back to goals).
 
 ### L — #856 hold-value exits, shadow -> on
 - Line: `LIVE_ODDS_WORKER__SYNDICATE_EXIT_HOLD_VALUE=on`, promoted IN PLACE from the 11-24 shadow line.
@@ -719,7 +725,118 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - **Q vs live-odds-worker capacity.** Each newly anchored game is one more re-sim job a tick on its two college sim
   workers (about 1-2 games a day; not measured). The same role carries P's longer NHL ticks.
 
+### AB — PR #175 venue coverage: Polymarket NFL props / college spreads, Kalshi NFL extra series (a BETTING change; added 2026-12-06)
+
+- Lines (always together): refresh-worker `SYNDICATE_POLYMARKET_PROP_LEAGUES` promoted in place `nba,nhl` -> `nba,nhl,nfl`;
+  APPEND `REFRESH_WORKER__SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES=ncaab,wncaab`,
+  `REFRESH_WORKER__SYNDICATE_KALSHI_EXTRA_PROP_SERIES=on` and `LIVE_ODDS_WORKER__SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET=on`.
+- REQUIRED `d58a63139`. Lane `portfolio-monitor`. Replay 12-06: NFL props 0 -> 307 matches (91 anytime TD), college
+  spreads 0 -> 19 of 24 board rows, +101 Kalshi NFL matches. Kit `w1208_pmcov/kit_env_pmcov.sh apply` (sha16
+  `c76e172f065b66c1`). Register `--loaded-at` = the later worker start. Revert: prop line back to `nba,nhl`, the three
+  appended lines removed, then a drained down/up.
+
+### AC — College rung rows + PR #177 college alt admission (a BETTING change; added 2026-12-06)
+
+- Lines: APPEND GLOBAL `SYNDICATE_COLLEGE_RUNG_ROWS=on` (`08340a082`, lane `college-rung-rows`) and
+  `REFRESH_WORKER__SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES=ncaab,wncaab` (PR #177, `e71d3e86d`). Replay 0 -> 1,106
+  Polymarket college matches. Kit `w1208_rungs/kit_env_rungs.sh apply` (sha16 `eaa9c285d3b3ad47`). Memory gate on the
+  first full NCAAB build: `w1208_rungs/mem_check.sh <up UTC>` (sha16 `d85d12a70ccb8c25`), `AC_MEM_VIOLATED` = revert.
+  Owed (fleet-ops-owner): college rung rows' count in the layer2 shortlist. Revert: remove both lines (AE/AH present:
+  take only ncaab,wncaab out of the alt line).
+
+### AD — College Polymarket slug tokens (a BETTING change; added 2026-12-06)
+
+- Line: APPEND GLOBAL `SYNDICATE_COLLEGE_POLYMARKET_TOKENS=on` (`e8a56dd16`, lane `college-polymarket-tokens`). Kit
+  `w1208_cbbtok/kit_env_cbbtok.sh apply` (sha16 `ca87ab1b58e64202`). Revert: remove the line.
+
+### AE — NFL rung rows + Polymarket NFL alt admission (a BETTING change; added 2026-12-06)
+
+- Lines: APPEND `REFRESH_WORKER__SYNDICATE_FOOTBALL_RUNG_ROWS=on` (PR #176, `d3f6eacb5`, lane `football-model-rungs`);
+  `nfl` added to the refresh-worker alt-line leagues (AC's line -> `ncaab,wncaab,nfl`, or `=nfl`). Gate: execution's
+  `AE REPLAY PASS` line (`df5274863`; matches 1,874 -> 2,714). Kit `w1208_fbrungs/kit_env_fbrungs.sh apply` (sha16
+  `74c0e980ee782ddb`). Owed (fleet-ops-owner): NFL rung rows in the layer2 shortlist.
+
+### AF — Kalshi NBA half/quarter lines + LA city initials (a BETTING change; added 2026-12-06)
+
+- Lines: APPEND GLOBAL `SYNDICATE_KALSHI_NBA_SEGMENT_LINES=on` and `SYNDICATE_KALSHI_CITY_INITIAL_NAMES=on` (PR #178,
+  `707ef1213`, lane `portfolio-monitor`). Replay: Kalshi NBA matches 246 -> 389; `team_side_unresolved` 137 -> 0. Kit
+  `w1208_kalshinba/kit_env_kalshinba.sh apply af` (sha16 `1c156a1f2831abe3`). Revert: remove both lines.
+
+### AG — NBA team-total rows priced and joined to Kalshi team totals (a BETTING change; added 2026-12-06)
+
+- Lines: APPEND GLOBAL `SYNDICATE_KALSHI_TEAM_TOTALS=on`, `SYNDICATE_NBA_TEAM_TOTAL_ROWS=on` and
+  `SYNDICATE_NBA_TEAM_TOTAL_PRICE=on` (PR #178). Replay: 658 rows all priced, 532 Kalshi sides matched, median gap
+  0.009. Kit `w1208_kalshinba/kit_env_kalshinba.sh apply ag`. Load check: `[board_enrichment] NBA_TEAM_TOTAL_ROWS`
+  after the first NBA build (owed fleet-ops-owner). Revert: remove the three lines.
+
+### AH — NHL alt puck lines and alt totals + Polymarket NHL alt admission (a BETTING change; added 2026-12-06)
+
+- Lines: APPEND `REFRESH_WORKER__SYNDICATE_NHL_RUNG_ROWS=on` (`729e3b009`, lane `nhl-period-lines`); `nhl` appended in
+  place to the refresh-worker alt-line leagues (`ncaab,wncaab,nfl,nhl` with AC and AE), or `=nhl`. APPLIED LAST.
+  Replay (findings `4e2cea5ea`): Polymarket NHL alt matches 0 -> 106, median gap 0.02-0.03. Kit
+  `w1208_nhlrungs/kit_env_nhlrungs.sh apply` (sha16 `58de7cc5367c240c`). Owed (fleet-ops-owner): NHL rung rows in the
+  layer2 shortlist. Revert: remove the rung line, take only `nhl` out of the alt line.
+- AB..AH added to the batch 2026-12-06 by lane `fleet-ops-owner` at the coordinator's requests; the INSTALL of the
+  re-pinned prompts was approved by the user's own "yes install it" (21:17Z 12-06). That is not a load yes: each
+  item still needs its own LOAD YES under its `####` heading, asked in the 12-07 ask. Rehearsal A..AH
+  (`w1208_pmcov/rehearsal_a_to_ah.sh`, sha16 `7c5e16da3076753b`) PASS; real env untouched.
+
+### AI — in-play NBA prop pull spacing 180 s (treated as a BETTING change; added 2026-12-06)
+
+- Line: APPEND `LIVE_ODDS_WORKER__SYNDICATE_NBA_IN_PLAY_PROPS_INTERVAL_SECONDS=180` (absent = 240). Fresher in-play prop
+  quotes can change which live prop bets pass freshness gates. Kit `w1208_nbaival/kit_env_nbaival.sh apply` (sha16
+  `b34cdb57137a2200`). Owed: OddsAPI credits per hour after the load. Revert: remove the line.
+
+### AJ — per-sport book grid row caps (treated as a BETTING change; added 2026-12-06)
+
+- Lines: APPEND `REFRESH_WORKER__SYNDICATE_BOOK_GRID_MAX_ROWS_SOCCER=10000` and `..._NBA=7000` (absent = 6000). PR #183,
+  merged as `8cfffd0bc`; precondition: that merge is in TARGET. Kit `w1208_gridcap/kit_env_gridcap.sh apply`. Shares the
+  memory gate with AC and AK; on a violation revert AJ, then AK, then AC. Revert: remove both lines.
+
+### AK — NBA prop ladder rung rows (a BETTING change; added 2026-12-06)
+
+- Line: APPEND `REFRESH_WORKER__SYNDICATE_NBA_PROP_RUNG_ROWS=on`. Preconditions: execution's `NBA PROP RUNG REPLAY PASS`
+  line on `origin/main` (findings `43755fa82`, on PR #182: Kalshi 444 -> 1,134, Polymarket 456 -> 1,553, median gap
+  0.027, 0 flips), and `1f7d32949` (blocks dropped) an ancestor of TARGET. Kit
+  `w1208_nbaproprung/kit_env_nbaproprung.sh apply` (sha16 `24d147fab885888d`). Revert: remove the line.
+
+### AL — in-play Kalshi / Polymarket US quote streams, publish only (NOT a betting change; added 2026-12-06)
+
+- Line: APPEND `LIVE_ODDS_WORKER__SYNDICATE_VENUE_WS_QUOTES=on` (PR #182). Never registered in `betting_change.py`.
+  `SYNDICATE_VENUE_WS_OVERLAY` (a betting change) stays absent on every role. Precondition: PR #182 merged and in TARGET.
+  Kit `w1208_wsquotes/kit_env_wsquotes.sh apply` (sha16 `172f95a9424edf59`). Load check: `[live_odds_worker]
+  VENUE_WS_QUOTES` boot line and live-odds-worker peak RSS (near its 3,072 MB cap). Revert: remove the line.
+- AI..AL, plus the AE ncaaf option and the AH v2 kit (`939a6534fb471dcd`) and its period-series guard precondition,
+  added 2026-12-06 by lane `fleet-ops-owner` at the coordinator's requests; the INSTALL of the re-pinned prompts was
+  approved by the user's own "yes install it" (23:42Z 12-06). Not a load yes: each item still needs its own LOAD YES,
+  asked in the 12-07 ask. Rehearsals A..AL (`w1208_pmcov/rehearsal_a_to_al.sh` sha16 `5ce433d7436215e8`, `_ncaaf`
+  `dfa15a6717ac243f`) PASS; real env untouched.
+
+### AM — layer2 order candidates writer (NOT a betting change; added 2026-12-07)
+
+- Line: APPEND `REFRESH_WORKER__SYNDICATE_LAYER2_ORDER_CANDIDATES=on` (PR #183, `8cfffd0bc`). Each board build writes
+  every value-floor prop row to `<data root>/layer2/order_candidates/order_candidates_<date>.json` on disk, for
+  execution's paper comparison of extra props. Never registered in `betting_change.py`. The reader
+  `SYNDICATE_PORTFOLIO_ORDER_CANDIDATES` (a betting change) stays absent on every role. Kit
+  `w1208_ordercand/kit_env_ordercand.sh apply` (sha16 `4a0387ccdaebe15a`). Joins the memory gate, reverted first.
+  Revert: remove the line.
+
+### AN — portfolio max positions 50 (a BETTING change; added 2026-12-07)
+
+- Line: APPEND GLOBAL `SYNDICATE_PORTFOLIO_MAX_POSITIONS=50`, asked for in the user's own words 12-06 23:43Z ("We should
+  increase to 50 at least"); still needs its own LOAD YES. The live plan's cap is 25 today (refresh-worker's
+  `fleet_env` snapshot; web shows the default 12). 12-06 23:46Z CST plan: 25 / source env, 11 positions, 46 refused
+  `beyond_max_positions`, $37.38 of a $200 slate ceiling. A temp `--home` build gives 50 on all three roles. Precondition:
+  no stored `max_positions`. Kit `w1208_maxpos/kit_env_maxpos.sh apply` (sha16 `33932e4fc672919c`). Revert: remove the
+  line (refresh-worker back to 25).
+- AM and AN added 2026-12-07 by lane `fleet-ops-owner` at the coordinator's requests; the INSTALL of the re-pinned
+  prompts was approved by the user's own "Yes install it" (00:38Z 12-07). Rehearsals A..AN
+  (`w1208_pmcov/rehearsal_a_to_an.sh` sha16 `6ebab4f68d7a4c76`, `_ncaaf` `566de85f3674a1d5`) PASS; real env untouched.
+
 ## Not in the batch (no load yes, no kit line, or already loaded)
+
+- The `SYNDICATE_COLLEGE_POLYMARKET_TOKENS` and `SYNDICATE_COLLEGE_RUNG_ROWS` entries below are now items AD and AC (2026-12-06).
+
 
 - `SYNDICATE_NCAAF_LIVE_MARGIN_ANCHOR` (#859 anchor, `cf12ae61f`): no load decision. The anchored spreads k
   `d8d0af0b7` is HELD by the user ("Yes, hold it").
@@ -728,7 +845,13 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - The staked-probability guard `..._STAKED_PROBABILITY_UNFITTED=market`: no queue yes.
 - #842, #844, #834, the Central soccer shard, #861 step 1c: already loaded (11-24 / 11-25).
 - The NCAAB Central-day quote shard (rail monitor 11-26): a candidate, with no lane and no decision.
+- `SYNDICATE_COLLEGE_POLYMARKET_TOKENS=on` (lane `college-polymarket-tokens`, added 2026-12-06 on execution's ask): 142 NCAAB / 108 WNCAAB Polymarket slug tokens (`longwd`, `ohiost`, ...) learned from venue_odds 11-03..12-06 resolve to their schools. Same events, both clubs resolved by name: NCAAB 307 -> 1,039 of 1,700, WNCAAB 132 -> 409 of 1,679 (in-sample; the rest mostly have no board game). Pairs with execution's PR #175 signed-spread admission. A BETTING change: QUEUED FOR THE 12-22 WINDOW unless the 12-08 batch is re-pinned; needs its own LOAD YES.
 - `SYNDICATE_COLLEGE_PREGAME_JOIN_ORIENTATION=on` (lane `college-pregame-orientation`, added 2026-12-05): the pregame college model attaches to a NON-neutral game the odds feed and ESPN orient differently (Villanova / Saint Joseph's, 1 of 51 games on 12-05). Built default-off; QUEUED FOR THE 12-22 WINDOW, not this batch (the batch's prompts and recorder are pinned at A..AA). Replay on the fleet's 12-05 rows: off 0/9 rows projected, on 9/9, every served number equal to the market (margin weight 0, #816 totals calibration), so its edge effect today is nil. Needs its own LOAD YES.
+- `SYNDICATE_COLLEGE_PREGAME_MARGIN_SCALE=0.675` (lane `college-pregame-margin-width`, added 2026-12-06): compresses the pregame NCAAB full-game margin histogram (sim sd 14.9 vs real 12.0). Out of sample on Kalshi rungs: -0.0081 [-0.0096, -0.0066] Brier vs today, 740 games; still +0.0038 behind the Kalshi mid, and served spreads/moneylines are the market fair at margin weight 0, so no edge today. QUEUED FOR THE 12-22 WINDOW; needs its own LOAD YES.
+- `SYNDICATE_COLLEGE_RUNG_ROWS=on` (lane `college-rung-rows`, added 2026-12-06 on the user's "yes grab everything"): model-only `spreads_alt` / `totals_alt` full-game rows at every half-point line within 16 points of each NCAAB / WNCAAB game's main line, priced by the main-line-anchored sim (with the margin scale above), EDGE WITHHELD. Replay on the fleet's 12-06 grids (mid-afternoon, unstarted games only): +1,988 NCAAB and +1,377 WNCAAB rows, 2.7 MB + 1.8 MB JSON, +1.4 s NCAAB attach. A full morning slate is roughly 9-10k NCAAB rows: measure host memory at the load. Pairs with execution's alt admission for ncaab/wncaab (needs their replay). QUEUED FOR THE 12-22 WINDOW unless the 12-08 batch is re-pinned; needs its own LOAD YES.
+- `SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK=on` (lane `ncaab-resim-official-fallback`, added 2026-12-06 on the live rail owner's ask): when an NCAAB / WNCAAB play-by-play log disagrees with ESPN's official score by more than a lagging header (12-06 Arkansas-Pine Bluff @ Texas A&M: pbp 64-25 vs official 61-25, refused as `pbp_score_mismatch`, no live model), the live re-sim starts from the official score with the difference booked to the current period, and the lane is marked `scoreSource=official_fallback` with no score-change time (the quote-order join keeps its stricter rule). Still refuses if the current period would go negative. Absent = off. QUEUED FOR THE 12-22 WINDOW unless the 12-08 batch is re-pinned; needs its own LOAD YES.
+- `SYNDICATE_COLLEGE_LIVE_MODEL_KEY_EXITS=on` (lane `ncaab-model-key-exits`, added 2026-12-06 on the coordinator's ask under the user's never-throw-out-a-game rule): an NCAAB / WNCAAB key exit that is not a foul-out (off_floor, in-game injury, ejection, replaced) is MODELLED instead of refusing the game `key_player_out`: the player is pinned at the foul limit in the engine state, so the engine drops every lineup holding him (the foul-out mechanism), and a pinned player in the on-floor five clears that side's five. A name the engine frame cannot match still refuses. 12-06 case: Miss Valley St @ North Texas refused from 22:32Z (UNT Reece Robinson, out since H1 15:14). Size: 12-05 refused 18 of 113 NCAAB games for 27 lane ticks. Absent = off. QUEUED FOR THE 12-22 WINDOW unless the 12-08 batch is re-pinned; needs its own LOAD YES.
+- `SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR=on` (lane `college-live-totals-without-anchor`, added 2026-12-07 on the coordinator's ask under the user's never-throw-out-a-game rule): a live NCAAB / WNCAAB game refused `no_margin_anchor` (no closing spread) is simmed anyway and publishes TOTALS ONLY; its win probability and margin histograms are withheld, and the join refuses each h2h / spread row as `live_margin_withheld_no_anchor`. Totals never used the anchor. Size, fleet live evidence 11-23..12-06: WNCAAB refused 497 games for it, 84 with tradeable totals or moneylines (the other 413 had no quotes at all). Pairs with item Q (the WNCAAB in-play anchor), which turns some of these back into fully priced games. Touches `live_gameline_join.py` (one refusal + lens acceptance) and the orientation field table. Absent = off. QUEUED FOR THE 12-22 WINDOW unless the 12-08 batch is re-pinned; needs its own LOAD YES.
 
 ## LOAD yes lines
 
@@ -761,3 +884,16 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### Y
 #### Z
 #### AA
+#### AB
+#### AC
+#### AD
+#### AE
+#### AF
+#### AG
+#### AH
+#### AI
+#### AJ
+#### AK
+#### AL
+#### AM
+#### AN

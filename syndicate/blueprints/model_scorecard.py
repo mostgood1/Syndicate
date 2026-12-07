@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from flask import Blueprint, Response, jsonify
+from flask import Blueprint, Response, jsonify, request
 
 from syndicate.features.shared import skill_overlay
 
@@ -52,18 +52,21 @@ def model_scorecard_latest():
     return jsonify(payload), status
 
 
+RAIL_CELL_PHASES = frozenset({"live", "pregame"})
 RAIL_CELL_MARKETS = frozenset({"totals", "totals_alt", "spreads", "spreads_alt", "h2h"})
 _RAIL_SIM_FIELDS = ("verdict", "brier_diff", "ci95", "model_brier", "market_brier", "games", "dates")
 _RAIL_PRICE_FIELDS = ("verdict", "realised_roi", "roi_ci95", "predicted_ev", "games", "dates")
 
 
-def rail_cells(payload: Any, window: str = "28d") -> dict[str, Any]:
+def rail_cells(payload: Any, window: str = "28d", phase: str = "live") -> dict[str, Any]:
     """The scorecard's LIVE game-line groups, small enough for the Games rail to read every few minutes.
 
     User 2026-12-04 ("How are you calling out the edges ... as the reason a rail card is green"; green only when
     earned). Two grades per group, both the scorecard's own, nothing recomputed here: `sim` is the sim's probability
     against the market's (Brier; `beats_market` / `parity` / `loses_to_market` / `insufficient`), `price` is the return
     at the price shown (`edge_holds` / `unproven` / ...). Keyed `sport|market|segment`.
+
+    `phase="pregame"` returns the scorecard's PREGAME groups instead (the rail's opt-in pregame grades, 2026-12-06).
     """
     if not isinstance(payload, dict):
         return {"ok": False, "error": "no_scorecard"}
@@ -72,13 +75,13 @@ def rail_cells(payload: Any, window: str = "28d") -> dict[str, Any]:
     for source, rows, fields in (("sim", win.get("cells"), _RAIL_SIM_FIELDS),
                                  ("price", win.get("price_cells"), _RAIL_PRICE_FIELDS)):
         for row in rows or []:
-            if not isinstance(row, dict) or row.get("phase") != "live" or row.get("market") not in RAIL_CELL_MARKETS:
+            if not isinstance(row, dict) or row.get("phase") != phase or row.get("market") not in RAIL_CELL_MARKETS:
                 continue
             key = f"{row.get('sport')}|{row.get('market')}|{row.get('segment') or 'full'}"
             out.setdefault(key, {})[source] = {f: row.get(f) for f in fields}
     meta = payload.get("sim_gap_ev") or {}
     return {"ok": True, "generated_at": payload.get("generated_at"), "today_central": payload.get("today_central"),
-            "window": window, "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {},
+            "window": window, "phase": phase, "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {},
             "cells": out}
 
 
@@ -87,7 +90,10 @@ def model_scorecard_rail_cells():
     payload, status = _read_json(LATEST)
     if status != 200:
         return jsonify(payload), status
-    response = jsonify(rail_cells(payload))
+    phase = str(request.args.get("phase") or "live").strip().lower()
+    if phase not in RAIL_CELL_PHASES:
+        return jsonify({"ok": False, "error": "phase must be live or pregame"}), 400
+    response = jsonify(rail_cells(payload, phase=phase))
     response.headers["Cache-Control"] = "max-age=300"
     return response
 

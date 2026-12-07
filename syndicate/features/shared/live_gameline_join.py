@@ -342,6 +342,9 @@ REASON_SEGMENT_LEG_SET_UNKNOWN = "segment_leg_set_unknown"
 # first5 precedent above).
 REASON_SEGMENT_OVER = "segment_already_over"
 REASON_SEGMENT_MARGIN_UNANCHORED = "segment_margin_not_anchored"
+# A college lane that publishes TOTALS ONLY (`ncaab/live_resim.withhold_margins`, lane college-live-totals-without-anchor):
+# its game had no margin anchor, so every h2h / spread row is refused by this name and only totals price.
+REASON_MARGIN_WITHHELD = "live_margin_withheld_no_anchor"
 COLLEGE_SEGMENT_PRICING_ENV = "SYNDICATE_COLLEGE_LIVE_SEGMENT_PRICING"
 
 
@@ -590,6 +593,32 @@ _MAX_QUOTE_AGE_BY_SPORT: dict[str, float] = {
 }
 
 
+# SOCCER AT 120 S, DEFAULT-OFF (soccer-owner, 2026-12-06; coordinator ask 12-07 "build the 120 s soccer quote-age
+# limit you proposed, default-off, for a window").
+#
+# Soccer was never measured, so it took the 600 s default. MEASURED 2026-12-06 on the fleet's
+# `live_gameline_accuracy_soccer.jsonl`, the last record of each date pooled, 47 dates 09-30..12-06 (~830 games):
+#
+#                    <=120 s                 120-300 s               300-600 s
+#   totals  hit      56.7% (47,348 rows)     63.2% (13,867)          70.2% (10,873)
+#           model-minus-line MAE   -0.018    -0.124                  -0.222
+#   spreads hit      62.6% (43,672)          64.0% (19,530)          72.1% (12,433)
+#   h2h     Brier model minus market +0.0109 (34,621)   +0.0069 (3,023)   -0.0016 (377)
+#
+# The same decay signature as the table above: the "edge" grows as the quote goes stale, and at fresh quotes the
+# model's h2h loses to the market. Cost on 12-06: 6,260 priced soccer rows, quote age p50 60 s, p90 392 s.
+# `SYNDICATE_LIVE_GAMELINE_SOCCER_QUOTE_AGE`: absent (or anything but on / 1 / true / yes) = off = 600 s exactly as
+# before. On = 120 s. The global `SYNDICATE_LIVE_GAMELINE_MAX_QUOTE_AGE_SECONDS` still overrides every sport. Soccer
+# trades live money, so loading it is a BETTING CHANGE (window + LOAD YES). Read per call.
+SOCCER_QUOTE_AGE_ENV = "SYNDICATE_LIVE_GAMELINE_SOCCER_QUOTE_AGE"
+SOCCER_MAX_QUOTE_AGE_SECONDS = 120.0
+
+
+def soccer_quote_age_on(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((os.environ if env is None else env).get(SOCCER_QUOTE_AGE_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
 def max_quote_age_seconds(sport: Any = None) -> float:
     """Ceiling on how old a quote may be and still be priced live.
 
@@ -608,6 +637,8 @@ def max_quote_age_seconds(sport: Any = None) -> float:
         if value > 0.0:
             return value
     key = str(sport or "").strip().lower()
+    if key == "soccer" and soccer_quote_age_on():
+        return SOCCER_MAX_QUOTE_AGE_SECONDS
     return _MAX_QUOTE_AGE_BY_SPORT.get(key, _DEFAULT_MAX_QUOTE_AGE_SECONDS)
 
 
@@ -1188,14 +1219,18 @@ def live_gameline_from_lens(
         if str(lens.get("source") or "").strip().lower() not in accepted:
             continue
         prob = lens.get("modelHomeWinProb")
-        if prob is None:
+        margin_withheld = bool(lens.get("marginWithheld"))
+        if prob is None and margin_withheld:
+            p = None  # a totals-only lane: accepted, its margin rows refused by REASON_MARGIN_WITHHELD
+        elif prob is None:
             continue
-        try:
-            p = float(prob)
-        except (TypeError, ValueError):
-            continue
-        if not (0.0 <= p <= 1.0):
-            continue
+        else:
+            try:
+                p = float(prob)
+            except (TypeError, ValueError):
+                continue
+            if not (0.0 <= p <= 1.0):
+                continue
         projection = lens.get("projection") if isinstance(lens.get("projection"), Mapping) else {}
         if segment is not None:
             return _segment_hit(lens, projection, segment)
@@ -1223,6 +1258,7 @@ def live_gameline_from_lens(
             # Whether the producer anchored this lane's margin to the market (NBA `marginAnchor` on the lane; college
             # on its projection). `spreads_prob_scale` picks the k fitted on margins of the same kind (#780).
             "margin_anchored": bool(lens.get("marginAnchor") or projection.get("marginAnchor")),
+            "margin_withheld": margin_withheld,
             "as_of": lens.get("liveStateAsOf"),
             # When the last score change the re-sim saw happened (NCAAB lanes, `#762`); judged by
             # `quote_behind_score_verdict`. Absent on other lanes and older snapshots: the state-fetch rule applies.
@@ -2980,7 +3016,10 @@ def attach_live_gamelines(
                 coverage["college_endgame_judged"] += 1
                 college_v = college_endgame.verdict(college_sport, market_key, "full", hit.get("state_period"),
                                                     hit.get("state_clock_seconds"), hit.get("as_of"), build_now)
-        stale = (quote_age_verdict(row.get("age_seconds"), sport=hit.get("sport"))
+        # Soccer's index entries carry no `sport`, so its quote ceiling is named from the caller's (soccer only: any
+        # other sport's fallback would newly gate rows, and off, "soccer" and None both read the 600 s default).
+        quote_sport = hit.get("sport") or (sport if str(sport or "").strip().lower() == "soccer" else None)
+        stale = (quote_age_verdict(row.get("age_seconds"), sport=quote_sport)
                  or quote_behind_score_verdict(row.get("updated_at"), hit.get("as_of"), sport=hit.get("sport"),
                                                score_changed_at=hit.get("score_changed_at"))
                  or (lane_verdict if row_lane_gate == "on" else None)
@@ -3022,6 +3061,10 @@ def attach_live_gamelines(
                 key_sport = str(hit.get("sport") or sport or "").strip().lower()
                 would = coverage["model_behind_score_would_refuse"]
                 would[key_sport] = int(would.get(key_sport, 0)) + 1
+        if hit.get("margin_withheld") and market_key not in _TOTALS_MARKETS:
+            verdict = {"priceable": False, "withheld_reason": REASON_MARGIN_WITHHELD}
+            _apply_verdict(row, projection, verdict, hit, coverage, sport=sport)
+            continue
         if hit.get("segment_margin_unanchored") and market_key not in _TOTALS_MARKETS:
             verdict = {"priceable": False, "withheld_reason": REASON_SEGMENT_MARGIN_UNANCHORED}
             _apply_verdict(row, projection, verdict, hit, coverage, sport=sport)

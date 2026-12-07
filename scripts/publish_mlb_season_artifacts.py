@@ -134,15 +134,31 @@ def _fetch_published(rel: str, token: str, *, attempts: int = 5) -> dict | None:
     return None
 
 
+OFF_SEASON_MONTHS = frozenset({12, 1, 2})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--season", type=int, default=datetime.now(timezone.utc).year)
+    ap.add_argument("--season", type=int, default=None,
+                    help="season to rebuild; default the current UTC year, and in the off-season nothing (see --force)")
+    ap.add_argument("--force", action="store_true",
+                    help="rebuild even in the off-season (December to February) when no --season is given")
     ap.add_argument("--publish", action="store_true",
                     help="upload each rebuilt artifact to web")
     ap.add_argument("--verify", action="store_true",
                     help="read each artifact BACK from production and compare "
                          "generated_at against what was just built")
     args = ap.parse_args()
+    if args.season is None:
+        now = datetime.now(timezone.utc)
+        # OFF-SEASON (MLB caretaker, 2026-12-06). From December to February no season is being played: the finished
+        # season's inputs no longer change, and the current year's season has no Savant data yet (a January run would
+        # build an empty <year> and fail). The weekly supervisor job exits 0 here instead of a standing watchdog fault.
+        if now.month in OFF_SEASON_MONTHS and not args.force:
+            print(f"SKIP off-season ({now.date()}): no MLB season in play; pass --season or --force to rebuild",
+                  flush=True)
+            return 0
+        args.season = now.year
 
     root = _data_root()
     print(f"season      {args.season}")

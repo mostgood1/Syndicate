@@ -478,7 +478,7 @@ const on = new Function('escapeHtml', 'trimClubAffixes', `
   ${formatAgeSrc[0]}
   ${buildSrc[0]}
   ${block[0]}
-  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter };
+  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter, setRailPregameOn, setRailPregameCells, railPregameGrade, renderPregameGrades, setLiveRailBookOff };
 `)(escapeHtml, trimClubAffixes);
 on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: { 'ncaab|totals|full': { sim: { verdict: 'parity', brier_diff: 0.006, games: 876 } } } });
 const simRow = (build, model, extra = {}) => ({ ...base, event_id: 'e1', market: 'totals', line: 149.0, side: 'under', odds: -110, live_model_probability: model,
@@ -563,6 +563,45 @@ on.toggleRailColor('green');
 check('colour filter: un-picking green leaves yellow only', on.railColorMatches(g1card), false);
 on.toggleRailColor('all');
 check('colour filter: "Any colour" clears the picks', on.railColorMatches(undefined), true);
+
+// ---------------------------------------------------------------- LATE-GAME BOOK OFF (default off, 2026-12-07)
+const oldTotal = (extra = {}) => totals(147.5, 'over', 0.5, { book_age_seconds: 600, quote: { fair_probability: 0.5, books_quoting: 3, book_age_seconds: 600 }, ...extra });
+const nflQ4 = { ...chip, sport: 'nfl', status_token: 'Q4 3:12' };
+const nflQ2 = { ...chip, sport: 'nfl', status_token: 'Q2 3:12' };
+const offCell = (s) => /game-mini-card__live-book--off/.test(on.renderLiveRailLines(s));
+check('book off: switched ON in the shipped page', /let LIVE_RAIL_BOOK_OFF_ON = true;/.test(html), true);
+on.setLiveRailBookOff(false);
+check('book off: switched off, a 10-min-old Q4 line still shows', offCell(on.liveRailSummary([oldTotal()], nflQ4, response, NOW)), false);
+on.setLiveRailBookOff(true);
+check('book off: on, a 10-min-old line in Q4 reads "off"', offCell(on.liveRailSummary([oldTotal()], nflQ4, response, NOW)), true);
+check('book off: the old line stays in the tooltip', /Book off: its last line here \([^)]*147\.5[^)]*\) is/.test(on.renderLiveRailLines(on.liveRailSummary([oldTotal()], nflQ4, response, NOW))), true);
+check('book off: the same line in Q2 still shows (not late)', offCell(on.liveRailSummary([oldTotal()], nflQ2, response, NOW)), false);
+check('book off: a fresh Q4 line still shows', offCell(on.liveRailSummary([totals(147.5, 'over', 0.5)], nflQ4, response, NOW)), false);
+check('book off: overtime counts as late', offCell(on.liveRailSummary([oldTotal()], { ...chip, sport: 'nba', status_token: 'OT 2:10' }, response, NOW)), true);
+check('book off: NCAAB 2nd half is the last period', offCell(on.liveRailSummary([oldTotal()], { ...chip, sport: 'ncaab', status_token: '2nd 4:10' }, response, NOW)), true);
+check('book off: a sport with no period rule (soccer) never reads off', offCell(on.liveRailSummary([oldTotal()], { ...chip, sport: 'soccer', status_token: "88'" }, response, NOW)), false);
+on.setLiveRailBookOff(false);
+
+// ---------------------------------------------------------------- PREGAME GRADES (opt-in, 2026-12-06)
+check('pregame grades: off by default, nothing rendered', on.renderPregameGrades('nfl'), '');
+check('pregame grades: the colour key carries the opt-in box, unticked', /data-rail-pregame>/.test(on.railColorKey()), true);
+on.setRailPregameOn(true);
+check('pregame grades: on but no grades loaded yet -> nothing', on.renderPregameGrades('nfl'), '');
+on.setRailPregameCells({ ok: true, generated_at: '2026-12-06T11:30:00Z', window_dates: { from: '2026-11-08', to: '2026-12-05' }, cells: {
+  'nfl|h2h|full': { sim: { verdict: 'loses_to_market', brier_diff: 0.052608, ci95: [0.020657, 0.081384], games: 58 } },
+  'nfl|spreads|full': { sim: { verdict: 'parity', brier_diff: 0.012373, ci95: [-0.019883, 0.050937], games: 43 } },
+} });
+const nflPre = on.renderPregameGrades('NFL');
+check('pregame grades: NFL moneyline is red, "don\'t follow it"', /cell--red"[^>]*><b>ML<\/b> sim worse than market: don(&#39;|&#x27;|')t follow it/.test(nflPre), true);
+check('pregame grades: NFL spread is yellow (about even)', /cell--yellow"[^>]*><b>Spread<\/b> sim about even with market/.test(nflPre), true);
+check('pregame grades: an ungraded market says so, uncoloured', /cell--none"[^>]*><b>Total<\/b> not graded/.test(nflPre), true);
+check('pregame grades: the tooltip gives the record', /Pregame ML: sim worse than the market \(Brier \+0\.053\), 58 games, 11-08\.\.12-05/.test(nflPre), true);
+check('pregame grades: a sim equal to the market reads "no own view"', on.railPregameGrade({ sim: { verdict: 'parity', brier_diff: 0, ci95: [0, 0] } }).text, 'no own view (sim = market)');
+check('pregame grades: the box is ticked once on', /data-rail-pregame checked/.test(on.railColorKey()), true);
+on.setRailPregameOn(false);
+check('pregame grades: switched off again -> nothing', on.renderPregameGrades('nfl'), '');
+check('pregame grades render only on pregame cards', /chip\.state === "pregame" \? renderPregameGrades\(/.test(html), true);
+check('pregame grades load only while switched on', /if \(!railPregameOn \|\| Date\.now\(\) - railPregameCellsFetchedAt < 600000\) return;/.test(html), true);
 
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);

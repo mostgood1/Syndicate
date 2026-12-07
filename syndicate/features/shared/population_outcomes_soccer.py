@@ -74,6 +74,20 @@ def grading_848_on() -> bool:
 
 GRADER_VERSION = "soccer/2" if grading_848_on() else "soccer/1"
 
+# A SURNAME UNIQUE IN THE MATCH SETTLES A PLAYER ROW (soccer-owner, 2026-12-06), DEFAULT-OFF.
+# The feed and ESPN spell first names differently (`Niko O'Reilly` / `Nico O'Reilly`, `Heorhii` / `Giorgi
+# Tsitaishvili`, `Ismaelo` / `Pierre Ganiou`), so tier 3's three-letter first-name check misses them and the row voids
+# as `player_not_in_box` (25 rows on the 12-05 cheat sheet). On, a fourth tier matches the feed's LAST token against
+# the one roster player in this match whose last token it is (4+ characters); two such players refuse as ambiguous.
+# Why a switch: newly graded rows reach the scorecard and the optimizer overlay's soccer cells, so loading it is
+# treated as a betting change (window + LOAD YES) unless the owner of the overlay says otherwise.
+SURNAME_MATCH_ENV = "SYNDICATE_SOCCER_SETTLER_SURNAME_MATCH"
+
+
+def surname_match_on() -> bool:
+    return str(os.environ.get(SURNAME_MATCH_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
 LIVE_STATE_PATH_TEMPLATE = "soccer_source/{league}/api/live_state/live_state_{date}.json"
 
 REASON_NOT_HANDLED = "not_handled"
@@ -295,6 +309,8 @@ def find_player(box: Mapping[str, Any], player_name: Any) -> tuple[Mapping[str, 
       3. same surname (ESPN's last token, inside the feed's name after its first token) and the
          first names share their first three letters: `javier guerra` / `Javi Guerra`,
          `alex grimaldo` / `Alejandro Grimaldo`. Measured on the 2026-09-15/16 La Liga boxes.
+      4. (`SURNAME_MATCH_ENV` on only) the feed's last token is the last token of exactly one roster
+         player: `niko oreilly` / `Nico O'Reilly`.
     """
     roster: list[Mapping[str, Any]] = []
     for side in (box.get("players") or {}).values():
@@ -336,7 +352,15 @@ def find_player(box: Mapping[str, Any], player_name: Any) -> tuple[Mapping[str, 
             if len(form) >= 2 and form[-1] in tokens[1:] and len(form[-1]) >= 3 and form[0][:3] == tokens[0][:3]:
                 surname.append(player)
     found = _unique(surname)
-    return found if found else (None, REASON_PLAYER_NOT_IN_BOX)
+    if found:
+        return found
+    if surname_match_on() and len(tokens) >= 2 and len(tokens[-1]) >= 4:
+        same_last = [player for player in roster
+                     if len(forms(player)[0]) >= 2 and forms(player)[0][-1] == tokens[-1]]
+        found = _unique(same_last)
+        if found:
+            return found
+    return None, REASON_PLAYER_NOT_IN_BOX
 
 
 # --------------------------------------------------------------------------------------------

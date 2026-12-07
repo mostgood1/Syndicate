@@ -2101,10 +2101,20 @@ def build_layer2_shortlist(
         # The board's own date anchors the horizon (lane `layer2-next-day-horizon`): a next-day board built before 7 PM CT
         # otherwise drops every game of that day starting after 7 PM CT. See `select_shortlist`.
         anchor = _date_start_central(selected_date)
+        # Default-off (props census 2026-12-06): see `layer2_order_candidates`.
+        from syndicate.features.shared import layer2_order_candidates
+
+        collect = layer2_order_candidates.enabled()
+        extra = {"collect_order_candidates": True} if collect else {}
         if horizon_days is _UNSET:
-            shortlist = select_shortlist(opportunities, horizon_anchor=anchor)
+            shortlist = select_shortlist(opportunities, horizon_anchor=anchor, **extra)
         else:
-            shortlist = select_shortlist(opportunities, horizon_days=horizon_days, horizon_anchor=anchor)
+            shortlist = select_shortlist(opportunities, horizon_days=horizon_days, horizon_anchor=anchor, **extra)
+        if collect:
+            # POPPED, so the rows never reach the keyvalue board; only the small summary rides along.
+            shortlist["order_candidates"] = layer2_order_candidates.write_order_candidates(
+                shortlist.pop("order_candidates", None) or [], str(selected_date)
+            )
     except Exception as exc:
         return {
             "rows": [],

@@ -34,6 +34,7 @@ def test_only_live_props_that_hold_above_zero():
     assert out["ok"] is True
     assert sorted(out["cells"]) == ["nfl|rushing yards|full", "nhl|goals|full"]
     assert out["cells"]["nhl|goals|full"]["games"] == 176
+    assert sorted(out["pregame_cells"]) == ["nhl|assists|full"]  # its own map: a live row never borrows it
     assert out["window_dates"]["from"] == "2026-11-05"
 
 
@@ -76,7 +77,7 @@ def test_badge_shows_only_on_a_live_row_of_a_graded_group():
         "const escapeHtml = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');",
         "let propPriceEdges = {ok:true, generated_at:'2026-12-03T11:30:01Z', window_dates:{from:'2026-11-05',to:'2026-12-02'},"
         " cells:{'nhl|goals|full':{realised_roi:0.5856, roi_ci95:[0.36973,1.71186], games:176}}};",
-        _extract(src, "propPriceEdgeCell"), _extract(src, "propPriceEdgeBadge"),
+        _extract(src, "propPriceEdgeCell"), _extract(src, "propPregameGradesOn"), _extract(src, "propPriceEdgeBadge"),
         "const row = {sport:'nhl', market:'GOALS'};",
         "console.log(JSON.stringify([propPriceEdgeBadge(row,'live'), propPriceEdgeBadge(row,'pregame'),"
         " propPriceEdgeBadge({sport:'nhl', market:'ASSISTS'},'live')]));",
@@ -93,3 +94,24 @@ def test_both_card_paths_carry_it_and_it_loads_on_each_tick():
     src = TEMPLATE.read_text(encoding="utf-8")
     assert len(re.findall(r"propPriceEdgeBadge\(item, itemState\)", src)) >= 2
     assert "void loadPropPriceEdges();" in src and "void loadPropPriceEdges(); return loadIntelligence" in src
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_pregame_badge_only_when_the_browser_opted_in():
+    src = TEMPLATE.read_text(encoding="utf-8")
+    def run(opted: bool):
+        js = "\n".join([
+            "const escapeHtml = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');",
+            f"globalThis.localStorage = {{getItem: (k) => k === 'syndicate:rail-pregame-grades' ? '{'1' if opted else '0'}' : null}};",
+            "let propPriceEdges = {ok:true, generated_at:'2026-12-06T11:30:02Z', window_dates:{}, cells:{},"
+            " pregame_cells:{'nhl|saves|full':{realised_roi:0.62955, roi_ci95:[0.36044,0.98593], games:16}}};",
+            _extract(src, "propPriceEdgeCell"), _extract(src, "propPregameGradesOn"), _extract(src, "propPriceEdgeBadge"),
+            "const row = {sport:'nhl', market:'saves'};",
+            "console.log(JSON.stringify([propPriceEdgeBadge(row,'pregame'), propPriceEdgeBadge(row,'live')]));",
+        ])
+        out = subprocess.run(["node", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+        return __import__("json").loads(out)
+    pre, live = run(True)
+    assert "PREGAME EDGE +63% · 16 g" in pre and "pregame NHL saves" in pre
+    assert live == ""
+    assert run(False) == ["", ""]
