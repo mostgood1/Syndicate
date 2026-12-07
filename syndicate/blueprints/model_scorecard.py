@@ -98,6 +98,29 @@ def model_scorecard_rail_cells():
     return response
 
 
+def live_cell_k(table: Any, meta: Any) -> dict[str, Any]:
+    """The served per-cell live k, keyed "sport|market|segment" (the rail's own key), for the rail's shown-edge
+    shrink (display only, LIVE_RAIL_EDGE_CAP_ON in intelligence.html). Pregame cells are left out."""
+    cells = {}
+    for cell, k in (table or {}).items():
+        parts = str(cell).split("|")
+        if len(parts) == 4 and parts[3] == "live":
+            cells["|".join(parts[:3])] = k
+    meta = meta if isinstance(meta, dict) else {}
+    return {"ok": bool(cells), "reason": meta.get("reason"), "generated_at": meta.get("generated_at"),
+            "expires_at": meta.get("expires_at"), "cells": cells}
+
+
+@model_scorecard_bp.get("/api/model-scorecard/live-cell-k")
+def model_scorecard_live_cell_k():
+    from syndicate.features.shared import cell_calibration
+
+    table = cell_calibration.active_table()
+    response = jsonify(live_cell_k(table, cell_calibration.status()))
+    response.headers["Cache-Control"] = "max-age=300"
+    return response
+
+
 @model_scorecard_bp.get("/api/model-scorecard/<day>")
 def model_scorecard_day(day: str):
     if not _DAY.match(day):

@@ -478,7 +478,7 @@ const on = new Function('escapeHtml', 'trimClubAffixes', `
   ${formatAgeSrc[0]}
   ${buildSrc[0]}
   ${block[0]}
-  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter, setRailPregameOn, setRailPregameCells, railPregameGrade, renderPregameGrades, setLiveRailBookOff, setLiveRailEdgeCap };
+  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter, setRailPregameOn, setRailPregameCells, railPregameGrade, renderPregameGrades, setLiveRailBookOff, setLiveRailEdgeCap, setLiveRailEdgeK };
 `)(escapeHtml, trimClubAffixes);
 on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: { 'ncaab|totals|full': { sim: { verdict: 'parity', brier_diff: 0.006, games: 876 } } } });
 const simRow = (build, model, extra = {}) => ({ ...base, event_id: 'e1', market: 'totals', line: 149.0, side: 'under', odds: -110, live_model_probability: model,
@@ -595,10 +595,16 @@ const bigGap = { ...capOn, markets: capOn.markets.map((m) => (m.edge ? { ...m, e
 const bigOut = on.renderLiveRailLines(bigGap);
 check('edge cap: a gap over 20 points reads "20+" above the book', /sim 76%\+ vs book 56%/.test(text(bigOut)), true);
 check('edge cap: the tooltip keeps the raw sim and says why', /capped at 20\+ points \(raw sim 87%\)/.test(bigOut), true);
-on.setLiveRailEdgeCap(true, { 'ncaab|totals|full': 0.5 });
+on.setLiveRailEdgeCap(true, { 'ncaab|totals|full': 0.41 });
 const cut = on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW));
-check('edge cap: a per-cell haircut cuts the shown gap (10 -> 5 points)', /sim 61% vs book 56%/.test(text(cut)) && /after a 50% haircut/.test(cut), true);
-check('edge cap: a haircut keyed to another cell does nothing here', (on.setLiveRailEdgeCap(true, { 'nba|totals|full': 0.5 }), /sim 66% vs book 56%/.test(text(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW))))), true);
+check('edge cap: the cell k shrinks the shown sim toward the book (logit, k 0.41: 66% -> 60%)', /sim 60% vs book 56%/.test(text(cut)) && /graded k 0\.41/.test(cut), true);
+check('edge cap: a k keyed to another cell does nothing here', (on.setLiveRailEdgeCap(true, { 'nba|totals|full': 0.5 }), /sim 66% vs book 56%/.test(text(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW))))), true);
+check('edge cap: the live k table loads from its route payload', on.setLiveRailEdgeK({ ok: true, cells: { 'ncaab|totals|full': 0.41 } }) && /sim 60% vs book 56%/.test(text(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW)))), true);
+check('edge cap: a not-ok k payload is ignored', on.setLiveRailEdgeK({ ok: false, cells: {} }), false);
+on.setLiveRailEdgeK({ ok: true, cells: { 'ncaab|spreads|full': 0.31 } });
+check('edge cap: a raw spread gap is shrunk by its cell k', /Shown as [0-9.]+ points, shrunk toward the book by this group's graded k 0\.31 \(raw sim 68%\)/.test(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW))), true);
+const calRow = fresh().map((r) => (r.market === 'spreads' && r.live_model_probability != null ? { ...r, live_model_probability_cal: r.live_model_probability > 0.5 ? 0.6 : 0.4, live_cal_k: 0.31 } : r));
+check('edge cap: a row the join already calibrated is not shrunk twice', /Shown as 10\.0 points \(raw sim 68%\)/.test(on.renderLiveRailLines(on.liveRailSummary(calRow, chip, response, NOW))), true);
 on.setLiveRailEdgeCap(false, {});
 
 // ---------------------------------------------------------------- PREGAME GRADES (opt-in, 2026-12-06)
