@@ -20165,3 +20165,11 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved closed-lane-archive-20261207-0245 (owner c05f00b1 241m idle, block 243m; owner_liveness SAFE). Table in .syndicate/log/2026-12-07.md.
+
+### nba-f1-grade-1207 — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
+- Area: basketball
+- Goal: Read-only grade of #821 F1+outs-off vs pre-flip counterfactual per the rule pre-registered at 96d9d3a57; verdict to user, no fleet change
+- Files: none (released at close; held .syndicate/findings_2026-11-16_nba_margin_raw_zero.md result section, docs/ai_context/todo.md #821 section, .syndicate/deploys.md)
+- Hypothesis: Pre-registered rule: KEEP if CI upper<0, REVERT if CI lower>0, else INCONCLUSIVE
+- Verification: ran. 114 qualify (< 150), validity gate PASS 114/114 to 1e-9, so per the rule no outcome statistic is taken. deploys.md 2026-12-07 15:12Z, BC-086.
+- Verdict: NOT YET N=114. Projected 150 on the 12-14 slate; re-run C:\tmp\nba_f1_grade\f1_grade.py on/after 2026-12-15 AM CST (WSL backup ~/bball_sc/backup_ctmp_nba_f1_grade_20261207.tgz). No scheduled re-run created (user's call).

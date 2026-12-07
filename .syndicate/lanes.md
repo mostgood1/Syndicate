@@ -1062,14 +1062,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
-### nba-f1-grade-1207 — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
-- Area: basketball
-- Goal: Read-only grade of #821 F1+outs-off vs pre-flip counterfactual per the rule pre-registered at 96d9d3a57; verdict to user, no fleet change
-- Files: none (released at close; held .syndicate/findings_2026-11-16_nba_margin_raw_zero.md result section, docs/ai_context/todo.md #821 section, .syndicate/deploys.md)
-- Hypothesis: Pre-registered rule: KEEP if CI upper<0, REVERT if CI lower>0, else INCONCLUSIVE
-- Verification: ran. 114 qualify (< 150), validity gate PASS 114/114 to 1e-9, so per the rule no outcome statistic is taken. deploys.md 2026-12-07 15:12Z, BC-086.
-- Verdict: NOT YET N=114. Projected 150 on the 12-14 slate; re-run C:\tmp\nba_f1_grade\f1_grade.py on/after 2026-12-15 AM CST (WSL backup ~/bball_sc/backup_ctmp_nba_f1_grade_20261207.tgz). No scheduled re-run created (user's call).
-
 ### ncaaf-segment-regrade-805 — OPEN — opened 2026-12-07 — session a2aedafc-00e2-4541-85c9-36c840e8dab8
 - Area: football
 - Goal: Run the pre-registered NCAAF segment re-grade (#805/#807, findings_2026-11-16_ncaaf_segment_regrade.md) exactly as registered and write RESULTS scoring P1-P6
@@ -1084,6 +1076,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 16:55Z (10:55 AM CST) read 1 SAFE of 9 CLOSED; moved `closed-lane-archive-20261207-0650` (1 block, 5 lines) to lanes_closed.md. Table and WAIT reasons in log/2026-12-07.md. Betting change no.
+
+### closed-lane-archive-20261207-1331 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session e9485beb-f7b3-4cb6-95c9-b394a57ecacc
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 at ~19:33Z (1:33 PM CST) SAFE for 1 of 9 CLOSED; moved `nba-f1-grade-1207`. 7 college blocks (owner 4015c490 221m) and closed-lane-archive-20261207-1055 (138m) WAIT. Table in .syndicate/log/2026-12-07.md. Betting change no.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1108,6 +1105,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261207-0650` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 79e51e4d-fd48-41b5-ad59-ed940733a699
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
+- `nba-f1-grade-1207` — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
 - `ncaaf-end-of-half-heldout` — CLOSED 2026-12-03 (FIT FAIL: no ship; the NCAAF 2026 wk9-14 held-out stays UNREAD) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
 - `soccer-half-pricing` — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
 - `soccer-ledger-match-state` — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
