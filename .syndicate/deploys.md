@@ -66041,3 +66041,9 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - loaded: 2026-12-06 13:06:11Z (entry above); fleet now at 4618a3718 (another lane's ff, carries it).
 - betting change: no
 - verify: MET. QUERY_STAGE_MS 13:07Z..23:03Z 12-06: nan_walk true 0 of 136 (was 51 of 134 in the prior window); 0 BOARD_NONFINITE_PATHS lines (was 40). The window includes the Sunday NFL slate live (18Z..23Z), the population the walks came from.
+
+## 2026-12-07 13:04Z web ca54610be rail late-game "book off" ON (layer2-rail-monitor)
+- what: fleet ff 4618a3718..ca54610be + reload-web (venv python; RELOAD_WEB state done, failures 0, 2.0 s). Mine: d2aa073bf (book-off state, default off) + ca54610be (switch on, coordinator 12-07 "Go ahead and switch it on before tonight's slate"). Ride-alongs on disk, every one labelled default-off by its own message: venue/Polymarket/Kalshi joins (3d46a44ae, 86aa3fb17, 87d9c9479, ece14bc3d, 37627737b, e96cb77f9), NBA/NHL rung + team-total rows (40458eb8d, 729e3b009, ef84d1985, 1f7d32949, c0654e410, 83adab33c, f639a2a84, 32b0d8e3b, d5a8c78aa), ncaab re-sim fallbacks (cf8235769, 1a03c146a, 75d36a3b3 reviewed), soccer join/settler (deedbc7ce, 915454807), portfolio order-candidates reader (ac57bd4ce), props census (8cfffd0bc), pregame edge badge opt-in (3c5d1b663). Workers load them at their next recycle.
+- why: 12-06 NFL 4th-quarter main lines stood 7-14 min old as books stopped quoting; the rail showed the old number. Now, in a game's last regulation period or OT, an unflagged market whose main line is older than 300 s reads "off" (old line in the tooltip). Soccer never reads off.
+- verify (reading 13:04:04Z): served page carries `LIVE_RAIL_BOOK_OFF_ON = true` (1; baseline 0 at 13:03:37Z); /api/board/live-rail 200. live-odds-worker undisturbed: pid 591681 up 15,597 s, log writing at 13:04:09Z. First late-game sighting owed on tonight's slate.
+- betting change: no
