@@ -720,3 +720,26 @@ def test_the_serve_path_drops_the_block_of_a_chip_served_final(monkeypatch):
     counts = gci.attach_interval_projections([final, pregame], "2026-11-07", live_only=True)
     assert "intervals" not in final and counts.get("removed") == 1
     assert pregame["intervals"] == {"source": "pregame_sim", "kept": True}
+
+
+def test_nhl_pregame_shows_simulated_periods_when_the_sim_publishes_them(monkeypatch):
+    """With SYNDICATE_NHL_PERIOD_PMFS on, hockeysim's own per-period pmfs become P1-P3 on the pregame card."""
+    from syndicate.features.nhl.game_projections import NhlGameProjectionEntry
+
+    p = {"total": {1: 0.5, 2: 0.5}, "margin": {0: 0.5, 1: 0.5}}  # mean total 1.5, home margin +0.5
+    p3 = {"total": {2: 1.0}, "margin": {-1: 1.0}}  # total 2, home margin -1
+    entry = NhlGameProjectionEntry(home="Toronto Maple Leafs", away="Montreal Canadiens", p_home_ml=0.465789,
+                                   model_total=6.6414, model_spread=-0.2149, p_home_pl_minus_1_5=0.25, p_over=0.51,
+                                   totals_line_used=6.5, anchor_state="anchored",
+                                   period_pmfs={"p1": p, "p2": p, "p3": p3})
+    _patch_sources(monkeypatch, nhl={"2026-11-07": _NhlIndex(entry)})
+    chip = _other_chip("nhl", key="4", away=("Montreal Canadiens", "montreal canadiens", "MTL"),
+                       home=("Toronto Maple Leafs", "toronto maple leafs", "TOR"))
+    gci.attach_interval_projections([chip], "2026-11-07")
+    block = chip["intervals"]
+    assert [x["label"] for x in block["periods"]] == ["P1", "P2", "P3"]
+    assert block["periods"][0] == {"key": "p1", "label": "P1", "away": 0.5, "home": 1.0, "total": 1.5,
+                                   "home_margin": 0.5, "state": "ahead"}
+    assert (block["periods"][2]["away"], block["periods"][2]["home"]) == (1.5, 0.5)
+    assert block["final"]["total"] == 6.6 and block["source"] == "pregame_sim"
+    assert gci.PERIODS["nhl"] == ()  # live NHL stays final-only

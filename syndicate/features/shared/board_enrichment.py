@@ -2219,6 +2219,19 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
                 print(f"[board_enrichment] NHL_RUNGS date={selected_date} {rung_cov}", flush=True)
         except Exception:
             _LOGGER.exception("BOOK_GRID_RUNG_FAILURE sport=nhl date=%s", selected_date)
+        # TEAM TOTALS + REGULATION 3-WAY from hockeysim's per-club goals PMF (lane nhl-period-lines, 2026-12-07).
+        # ABSENT = OFF (`SYNDICATE_NHL_TEAM_ROWS`); with no `team_goal_pmfs` column it adds nothing. Edge withheld.
+        try:
+            from syndicate.features.nhl import model_rungs as _nhl_team_rows
+
+            if _nhl_team_rows.team_rows_enabled() and isinstance(grid, list):
+                from syndicate.features.nhl.game_projections import load_nhl_game_projections as _load_nhl_tg
+
+                team_cov = _nhl_team_rows.add_nhl_team_rows(grid, _load_nhl_tg(selected_date))
+                game_coverage = {**game_coverage, "nhl_team_rows": team_cov}
+                print(f"[board_enrichment] NHL_TEAM_ROWS date={selected_date} {team_cov}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_TEAM_ROWS_FAILURE sport=nhl date=%s", selected_date)
         # MODEL-ONLY PROP RUNGS + CLUB SAVES (lane nhl-period-lines, 2026-12-06). ABSENT = OFF (`nhl/prop_rungs.py`).
         try:
             from syndicate.features.nhl import prop_rungs as _nhl_prop_rungs

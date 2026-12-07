@@ -40,6 +40,7 @@ like, so one daily discovery run is the whole discovery loop.
 
 from __future__ import annotations
 
+import os
 import re
 from datetime import datetime, timezone
 from collections.abc import Mapping, Sequence
@@ -1035,9 +1036,25 @@ def _candidate_blobs(game: Mapping[str, Any], sport: Any) -> list[tuple[str, str
     """
     away, home = game.get("away_team"), game.get("home_team")
     orderings = [(away, home)]
-    if str(sport or "").strip().lower() in _HOME_FIRST_BLOB_SPORTS:
+    sport_key = str(sport or "").strip().lower()
+    if sport_key in _HOME_FIRST_BLOB_SPORTS or (
+            sport_key in _COLLEGE_EITHER_ORDER_SPORTS and college_either_order_enabled()):
         orderings.append((home, away))
     return orderings
+
+
+# COLLEGE BASKETBALL, EITHER ORDER (lane portfolio-monitor, 2026-12-07). ABSENT = OFF.
+# Kalshi writes most college games AWAY+HOME, but a game ESPN lists one way round can be listed the other (12-08
+# KXNCAAMBGAME-26DEC08HOUALA is Houston at Alabama; ESPN 401906764 is Alabama at Houston), and every market of it then
+# refuses `event_not_on_our_board` (40 on 12-08). Game and spread contracts name their club in the ticker suffix and a
+# total names neither, so the ordering decides only WHICH game, never which side; two games that both fit still refuse
+# `ambiguous`.
+COLLEGE_EITHER_ORDER_ENV = "SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER"
+_COLLEGE_EITHER_ORDER_SPORTS = frozenset({"ncaab", "wncaab"})
+
+
+def college_either_order_enabled() -> bool:
+    return str(os.environ.get(COLLEGE_EITHER_ORDER_ENV) or "").strip().lower() in {"on", "1", "true", "yes"}
 
 
 # FIVE-CHARACTER CLUB CODES (lane `kalshi-five-char-codes`, 2026-11-09).

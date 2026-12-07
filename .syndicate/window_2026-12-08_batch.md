@@ -833,6 +833,64 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   prompts was approved by the user's own "Yes install it" (00:38Z 12-07). Rehearsals A..AN
   (`w1208_pmcov/rehearsal_a_to_an.sh` sha16 `6ebab4f68d7a4c76`, `_ncaaf` `566de85f3674a1d5`) PASS; real env untouched.
 
+### AO — soccer live quote-age ceiling 120 s (a BETTING change; added 2026-12-07)
+
+- Line: APPEND GLOBAL `SYNDICATE_LIVE_GAMELINE_SOCCER_QUOTE_AGE=on` (PR #185, merged `a12d818e6`; absent = 600 s, on =
+  120 s). Soccer live game-line orders priced against quotes 120-600 s old stop. The user's soccer-thread "Load yes"
+  (12-06 11:25 PM CST) is not a recorded LOAD YES; it needs its own line under `#### AO`. Kit
+  `w1208_quoteage/kit_env_quoteage.sh apply` (sha16 `92ce947d6aa69641`). Revert: remove the line.
+
+### AP — soccer settler surname match (a BETTING change; added 2026-12-07)
+
+- Line: APPEND GLOBAL `SYNDICATE_SOCCER_SETTLER_SURNAME_MATCH=on` (PR #185). A surname unique in the match settles a
+  player row that voided as `player_not_in_box` (25 rows on the 12-05 cheat sheet). Reaches every role and the
+  supervisor jobs. The cheat-sheet reconcile task takes it from `local_production.env` once `~/Syndicate` carries
+  PR #186 (`088c4c2cc`, merged 12-07); proof is its `RECONCILE fleet_env_switches taken=` log line. Same soccer-thread
+  note as AO. Kit `w1208_surname/kit_env_surname.sh apply` (sha16 `d508587cbd766d59`). Revert: remove the line.
+
+### AQ — NBA first-half team-total rows (a BETTING change; added 2026-12-07)
+
+- Line: APPEND `REFRESH_WORKER__SYNDICATE_NBA_TEAM_TOTAL_H1_ROWS=on` (PR #187, merged `482022631`; its own switch,
+  absent = off). Works only with AG's switches, so AQ is IN only if AG is IN. Live money: Kalshi NBA first-half
+  team-total orders (replay 88 of 88 markets matched). Kit `w1208_nbah1/kit_env_nbah1.sh apply` (sha16
+  `caebbb40859c4b94`). Revert: remove the line.
+
+### AR — NHL team goal PMF column (NOT a betting change; added 2026-12-07)
+
+- Line: APPEND GLOBAL `SYNDICATE_NHL_TEAM_GOAL_PMFS=on` (`3ffb5d956`). The NHL predictions file gains a
+  `team_goal_pmfs` column for execution's replay; no rows. `SYNDICATE_NHL_TEAM_ROWS` stays absent everywhere. Never
+  registered in `betting_change.py`. Kit `w1208_nhlteampmf/kit_env_nhlteampmf.sh apply` (sha16 `437e28f324251ca3`).
+  Revert: remove the line.
+- AO..AR added 2026-12-07 by lane `fleet-ops-owner` at the coordinator's requests; the INSTALL of the re-pinned prompts
+  was approved by the user's own "yes install it" (17:41Z 12-07). Rehearsals A..AR (`w1208_pmcov/rehearsal_a_to_ar.sh`
+  sha16 `860ce98570c78d95`, `_ncaaf` `c72fa1ab0bc6a32b`) PASS; real env untouched.
+
+### AS, AT, AU, AV — PR #188 Polymarket segments / segment spread orders / NBA team totals, Kalshi college either-order (BETTING changes; added 2026-12-07)
+
+- Each item APPENDS two role lines, `REFRESH_WORKER__<KEY>=on` and `LIVE_ODDS_WORKER__<KEY>=on` (web absent):
+  AS `SYNDICATE_POLYMARKET_NBA_SEGMENT_LINES` (NBA halves and quarters, replay 258 -> 850 slugs, 0 flips), kit
+  `w1208_pmnbaseg/kit_env_pmnbaseg.sh` sha16 `5a7ba139fafb2e6a`; AT `SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS` (the
+  executor places half, quarter and NHL period spreads), kit `w1208_pmsegspread/kit_env_pmsegspread.sh` sha16
+  `c58dcc51ae093967`; AU `SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS` (0 -> 240 of 280; IN only with AG), kit
+  `w1208_pmnbatt/kit_env_pmnbatt.sh` sha16 `745989f73000ebca`; AV `SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER` (college blob
+  written home-first, 40 misses -> 0), kit `w1208_kcollege/kit_env_kcollege.sh` sha16 `2acc135ae6b6d689`.
+- Hard precondition for all four: PR #188 MERGED and its merge commit in TARGET. Verify after the first NBA slate:
+  `scripts/venue_gap_census.py nba <date>`, Polymarket NBA unmatched near 530 (from about 1,370). Lane
+  `portfolio-monitor`. Revert: remove an item's two lines, then a drained full down/up.
+- Added by lane `fleet-ops-owner` on the user's "do it now" (22:11Z 12-07, relayed by the coordinator); the INSTALL was
+  approved by the user's own "yes install it, load AS AT AU AV" (22:47Z 12-07). They came after the 12-07 ask, so their
+  LOAD YES lines are recorded from the oversight thread. Rehearsals A..AV (`w1208_pmcov/rehearsal_a_to_av.sh` sha16
+  `6f183b74b2b41969`, plus `_ncaaf`) PASS; real env untouched.
+
+### AW — web home embed row cap 600 (NOT a betting change; added 2026-12-07)
+
+- Line: APPEND `WEB__SYNDICATE_HOME_EMBED_ROW_CAP=600` (`b70ced23c`; absent = off). The home page's HTML embed carries
+  the first 600 ranked rows; the page's own first query brings the full board (about 20.6 MB -> about 3.0 MB expected).
+  Never registered in `betting_change.py`. Kit `w1208_embedcap/kit_env_embedcap.sh apply`. Readings owed to the surfaces
+  owner lane `surface-consistency-oversight`. Revert: remove the line, then a drained full down/up.
+- Added by lane `fleet-ops-owner` at the coordinator's request (22:55Z 12-07); INSTALL approved by the user's own "yes
+  install it, load AW" (22:58Z 12-07). Rehearsals A..AW (`w1208_pmcov/rehearsal_a_to_aw.sh`, plus `_ncaaf`) PASS.
+
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
 - The `SYNDICATE_COLLEGE_POLYMARKET_TOKENS` and `SYNDICATE_COLLEGE_RUNG_ROWS` entries below are now items AD and AC (2026-12-06).
@@ -849,6 +907,8 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - `SYNDICATE_COLLEGE_PREGAME_JOIN_ORIENTATION=on` (lane `college-pregame-orientation`, added 2026-12-05): the pregame college model attaches to a NON-neutral game the odds feed and ESPN orient differently (Villanova / Saint Joseph's, 1 of 51 games on 12-05). Built default-off; QUEUED FOR THE 12-22 WINDOW, not this batch (the batch's prompts and recorder are pinned at A..AA). Replay on the fleet's 12-05 rows: off 0/9 rows projected, on 9/9, every served number equal to the market (margin weight 0, #816 totals calibration), so its edge effect today is nil. Needs its own LOAD YES.
 - `SYNDICATE_COLLEGE_PREGAME_MARGIN_SCALE=0.675` (lane `college-pregame-margin-width`, added 2026-12-06): compresses the pregame NCAAB full-game margin histogram (sim sd 14.9 vs real 12.0). Out of sample on Kalshi rungs: -0.0081 [-0.0096, -0.0066] Brier vs today, 740 games; still +0.0038 behind the Kalshi mid, and served spreads/moneylines are the market fair at margin weight 0, so no edge today. QUEUED FOR THE 12-22 WINDOW; needs its own LOAD YES.
 - `SYNDICATE_COLLEGE_RUNG_ROWS=on` (lane `college-rung-rows`, added 2026-12-06 on the user's "yes grab everything"): model-only `spreads_alt` / `totals_alt` full-game rows at every half-point line within 16 points of each NCAAB / WNCAAB game's main line, priced by the main-line-anchored sim (with the margin scale above), EDGE WITHHELD. Replay on the fleet's 12-06 grids (mid-afternoon, unstarted games only): +1,988 NCAAB and +1,377 WNCAAB rows, 2.7 MB + 1.8 MB JSON, +1.4 s NCAAB attach. A full morning slate is roughly 9-10k NCAAB rows: measure host memory at the load. Pairs with execution's alt admission for ncaab/wncaab (needs their replay). QUEUED FOR THE 12-22 WINDOW unless the 12-08 batch is re-pinned; needs its own LOAD YES.
+  - 2026-12-07 WIDENED (lane `college-rung-ladder-width`): default span 16 -> 26 (`SYNDICATE_COLLEGE_RUNG_SPAN`) and spread ladders always reach +-12 of pick'em (`SYNDICATE_COLLEGE_RUNG_DOG_SPAN`), so both clubs' "wins by over N" ladders and the venue tails have rows (execution's 12-07 replay at 16: 98 Kalshi spread rungs refused `spread_line_orientation_mismatch`, 123 Polymarket spread + 57 Kalshi total rungs unmatched). SIZE: 12-07 replay on 38 unstarted NCAAB games 4,021 rows / 5.4 MB at 26 vs 2,701 / 3.6 MB at 16 (+dog); a full morning slate may be ~3-4x that, so measure host memory at load and set SPAN=16 if tight.
+  - 2026-12-07 NEW (lane `college-rung-ladder-width`): `SYNDICATE_COLLEGE_SLATE_SEED_ROWS=on` seeds a model-only h2h/spreads/totals row for every pregame-simmed, unstarted college game no book quotes (WNCAAB 12-08: books quoted 2 of 16; the seed covers all 11 Kalshi WNCAAB events execution found off-board). Edge withheld (no consensus), so on its own it places nothing; it gives the venue joins a row to land on. Load WITH RUNG_ROWS. Betting change: yes (the venue joins can price these games). Owed: LOAD YES; after-load reading = execution's census WNCAAB event match (baseline 2 of 13).
 - `SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK=on` (lane `ncaab-resim-official-fallback`, added 2026-12-06 on the live rail owner's ask): when an NCAAB / WNCAAB play-by-play log disagrees with ESPN's official score by more than a lagging header (12-06 Arkansas-Pine Bluff @ Texas A&M: pbp 64-25 vs official 61-25, refused as `pbp_score_mismatch`, no live model), the live re-sim starts from the official score with the difference booked to the current period, and the lane is marked `scoreSource=official_fallback` with no score-change time (the quote-order join keeps its stricter rule). Still refuses if the current period would go negative. Absent = off. QUEUED FOR THE 12-22 WINDOW unless the 12-08 batch is re-pinned; needs its own LOAD YES.
 - `SYNDICATE_COLLEGE_LIVE_MODEL_KEY_EXITS=on` (lane `ncaab-model-key-exits`, added 2026-12-06 on the coordinator's ask under the user's never-throw-out-a-game rule): an NCAAB / WNCAAB key exit that is not a foul-out (off_floor, in-game injury, ejection, replaced) is MODELLED instead of refusing the game `key_player_out`: the player is pinned at the foul limit in the engine state, so the engine drops every lineup holding him (the foul-out mechanism), and a pinned player in the on-floor five clears that side's five. A name the engine frame cannot match still refuses. 12-06 case: Miss Valley St @ North Texas refused from 22:32Z (UNT Reece Robinson, out since H1 15:14). Size: 12-05 refused 18 of 113 NCAAB games for 27 lane ticks. Absent = off. QUEUED FOR THE 12-22 WINDOW unless the 12-08 batch is re-pinned; needs its own LOAD YES.
 - `SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR=on` (lane `college-live-totals-without-anchor`, added 2026-12-07 on the coordinator's ask under the user's never-throw-out-a-game rule): a live NCAAB / WNCAAB game refused `no_margin_anchor` (no closing spread) is simmed anyway and publishes TOTALS ONLY; its win probability and margin histograms are withheld, and the join refuses each h2h / spread row as `live_margin_withheld_no_anchor`. Totals never used the anchor. Size, fleet live evidence 11-23..12-06: WNCAAB refused 497 games for it, 84 with tradeable totals or moneylines (the other 413 had no quotes at all). Pairs with item Q (the WNCAAB in-play anchor), which turns some of these back into fully priced games. Touches `live_gameline_join.py` (one refusal + lens acceptance) and the orientation field table. Absent = off. QUEUED FOR THE 12-22 WINDOW unless the 12-08 batch is re-pinned; needs its own LOAD YES.
@@ -858,42 +918,91 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 (Additions only, under each item's letter, in the form above. The batch reads them from `origin/main`.)
 
 #### A
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item A (#850 head rule, REFRESH_WORKER__SYNDICATE_BOARD_PROCESS_PARENT_RECYCLE_HEAD_RULE=loaded) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### B
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item B (#850 host headroom, REFRESH_WORKER__SYNDICATE_BOARD_PROCESS_HOST_OVERDRAFT_MB=1024) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### C
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item C (#861 one model number, SYNDICATE_LAYER2_ONE_MODEL_NUMBER=on; D rides with it) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### D
 #### E
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item E (#847 (c) rank/stake, SYNDICATE_CELL_CALIBRATION_RANK_STAKE=on) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### F
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item F (#847 (d) per-cell live probability, SYNDICATE_CELL_CALIBRATION_LIVE_PROB=on) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### G
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item G (#863 NBA pregame reuse age limit, SYNDICATE_NBA_PREGAME_REUSE_MAX_AGE_SECONDS=4500) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### H
 #### I
 #### J
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item J (Polymarket stale cancel, LIVE_ODDS_WORKER__SYNDICATE_POLYMARKET_STALE_CANCEL shadow to on) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### K
+- LOAD NO 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item K (#845 soccer Understat splice, SYNDICATE_SOCCER_UNDERSTAT_SPLICE=1; in shots-xG mode if PR 185 is merged) in the 12-08 window?": "No, not 12-08: K"
 #### L
 #### M
 #### N
 #### O
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item O (#869 + #874 college prior-date live pricing, SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS=ncaab,ncaaf,wncaab) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### P
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item P (#875 NHL live intermission resume and 60 s re-sim budget, two LIVE_ODDS_WORKER__ lines) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### Q
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item Q (#870 WNCAAB in-play margin anchor, SYNDICATE_COLLEGE_LIVE_INPLAY_ANCHOR_LEAGUES=wncaab) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### R
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item R (NBA exact-target calibration, the data file nba_engine_config.json with exact_target_calibration=true) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### S
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item S (the 2x live stake step-up: REFRESH_WORKER__SYNDICATE_LIVE_STAKE_MULTIPLIER=2 and in-play order dollars 3 to 5) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### T
 #### U
 #### V
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item V (#872 CLV same-book index, REFRESH_WORKER__SYNDICATE_CLV_SAME_BOOK_INDEX=1) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### W
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item W (#816 NCAAB totals spread-only refit, SYNDICATE_COLLEGE_TOTAL_SPREAD_ONLY_LEAGUES=ncaab) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### X
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item X (WNCAAB live spreads width scale, SYNDICATE_LIVE_SPREADS_PROB_SCALE_WNCAAB=2.81) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### Y
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item Y (NHL period lines, SYNDICATE_NHL_SEGMENT_MARKETS=all and SYNDICATE_NHL_PERIOD_PMFS=1) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### Z
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item Z (NHL props season blend, SYNDICATE_NHL_PROP_SEASON_BLEND=1) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AA
 #### AB
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AB (PR #175: Polymarket NFL props and college spreads, Kalshi NFL extra prop series; live money) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AC
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AC (college rung rows plus Polymarket college alt admission; live money) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AD
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AD (college Polymarket team tokens, SYNDICATE_COLLEGE_POLYMARKET_TOKENS=on) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AE
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AE (NFL rung rows plus Polymarket NFL alt admission; live money) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AF
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AF (PR #178: Kalshi NBA half/quarter lines and LA city initials; live money) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AG
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AG (PR #178: NBA team-total rows priced and joined to Kalshi team totals; live money) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AH
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AH (NHL alt puck lines and alt totals plus Polymarket NHL alt admission; live money; only if the NHL period guard is on main) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AI
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AI (NBA in-play props every 180 s instead of 240; about 1k more OddsAPI credits an hour while NBA is live) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AJ
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AJ (book grid row caps: soccer 10000, NBA 7000; adds memory; only if PR #183 is merged) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AK
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AK (NBA prop ladder rung rows on Kalshi and Polymarket; live money; only with execution's replay pass) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AL
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AL (in-play Kalshi/Polymarket quote streams, publish only, not a betting change; only if PR #182 is merged) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AM
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AM (order candidates file for execution's paper test of extra props; not a betting change) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 #### AN
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AN (max positions 25 -> 50 on the live plan; a betting change, as you asked on 12-06) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
+#### AO
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AO (soccer live quote-age limit 600 s -> 120 s; a betting change) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
+#### AP
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AP (soccer settler surname match; a betting change) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
+#### AQ
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AQ (NBA first-half team-total rows on Kalshi; live money; only with AG and only if PR 187 is merged) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
+#### AR
+- LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AR (NHL team goals distribution column for execution's replay; no rows, not a betting change) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
+#### AS
+- LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AS (Polymarket NBA halves and quarters, SYNDICATE_POLYMARKET_NBA_SEGMENT_LINES) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
+#### AT
+- LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AT (Polymarket half, quarter and NHL period spread orders, SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
+#### AU
+- LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AU (Polymarket NBA team totals, SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS; only if AG loads) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
+#### AV
+- LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AV (Kalshi college games listed home team first, SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
+#### AW
+- LOAD YES 2026-12-07 4:58 PM CST, session da114c7f, to "Load answer for AW (web home embed row cap 600, WEB__SYNDICATE_HOME_EMBED_ROW_CAP) in tonight's 12-08 window": "yes install it, load AW"

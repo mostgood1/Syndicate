@@ -971,3 +971,38 @@ and BH over the same family (`ev_gap_per_game`, `ev_gap_ci95`, `ev_gap_p`, `ev_o
 rail and every reader read exactly what they did. `ev_overstated` is the red the live rail can show next to the price grade.
 It reaches the fleet at the next ff; first reading is the 05:30 AM CST run after that.
 
+## 19. Shadow scorecard v2 built: the earliest sighting that carries a model number (2026-12-07, session a9fdc75f, evaluation owner)
+
+Section 15's real repair, built the way the coordinator set it: a separate versioned scorecard in shadow, so the live
+one keeps its history. v2 filters each (sport, key, phase) to sightings at or after the first `me`-carrying one and
+hands them to the unchanged `grade_population`, whose earliest-sighting rule then grades the earliest sighting WITH a
+model number. Groups with no `me` grade market-only, as in v1. Own state, own latest file, own signature (v1's + variant
++ filter digest); no overlay, optimizer, rail or web publish. Supervisor job `model-scorecard-v2`, 12:30Z, loads at the
+next drained `up`. Trial on the fleet (NCAAF only, 3 board dates): 63 games committed, peak RSS 243 MB, 39 s.
+
+Prediction to check once v2 has ~28 days: ncaaf|h2h|full|pregame model coverage rises from ~0.15 toward the ~0.87 a later
+sighting carries (239 of 275), and its Brier gap moves toward the football owner's full-population loss (model 0.2008 vs
+market 0.1939). Read v1 vs v2 per cell then; only a decision switches the live scorecard.
+
+
+## 20. First ev_overstated reading: live price-shop EV is overstated across 32 cells (2026-12-07 ~1:10 PM CST, session a9fdc75f, evaluation owner)
+
+12-07 11:30Z scorecard (the section 18 test is live; 250 of 250 price cells carry it), 28d: 32 cells read
+`ev_overstated` (realised minus predicted per game, BH q 0.10, lodo stable, CI upper < 0). ALL are LIVE. Largest by
++EV rows (population rows that were +EV against the recorded fair at the recorded best price, not orders):
+
+    cell                         games  +EV rows  predicted  realised  gap per game [95% CI]
+    ncaab totals full live        1259     9002     +19.2%    -2.1%    -19.4 pp [-23.7, -15.4]
+    nba totals_alt full live       186     5343     +12.3%    -5.6%    -12.3 pp [-21.5,  -3.3]
+    nba player_points live         190     5308      +7.3%    +2.1%     -5.9 pp [ -8.6,  -3.2]
+    ncaab spreads full live       1032     2687     +16.0%    -2.3%    -17.8 pp [-23.4, -12.3]
+    nba totals full live           181     2644     +14.6%    -2.7%    -18.6 pp [-23.6, -13.6]
+    ncaaf totals full live         215     2320     +12.5%    +0.1%    -16.2 pp [-22.5, -10.3]
+    nfl totals full live            57      716     +12.7%   -12.4%    -24.8 pp [-34.7, -15.5]
+
+Only 4 of the 32 carry the ROI verdict `edge_fails`; the other 28 read `unproven` on ROI while realising ~0 or below
+against a claimed +7..+68%. Read: at LIVE, a quote that looks +EV against the recorded fair is, in aggregate, about
+fair-priced; the gap is the fair lagging the market (quote age / stale consensus, the NHL finding generalised), not the
+model. This is the population, not the live book's orders: the registered test for orders stays section 13 (look 1 at
+400 bets in band 2-5). Candidate fix, NOT built (betting change, window + LOAD YES): a per-cell live price-EV haircut
+from `ev_gap_per_game`, default-off, read beside the section 13 look.

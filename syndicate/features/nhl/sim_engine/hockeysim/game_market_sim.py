@@ -58,6 +58,11 @@ class SimConfig:
     # no OT step; a late empty-net goal is a P3 goal. Weights are the run's tie weights, so each period is a
     # marginal of the same served joint draw. Ignored on the legacy path, like `emit_pmfs`.
     emit_period_pmfs: bool = False
+    # --- team totals (lane `nhl-period-lines`, 2026-12-06; venues list 172 NHL team totals a night). True adds
+    # `team_goal_pmfs`: {"home": pmf, "away": pmf, "reg": {"home", "tie", "away"}}. Each club's SETTLED goals off the
+    # SAME draws: a regulation tie credits the OT / shootout goal to home w.p. ot_home_win_prob, as the official final
+    # score does, and "reg" is the regulation three-way. No RNG draw added, no other key changes. Calibrated path only.
+    emit_team_pmfs: bool = False
 
 
 def _rng(seed: Optional[int]) -> np.random.Generator:
@@ -248,7 +253,36 @@ def simulate_from_period_lambdas(
         out["settled_margin_pmf"] = dict(sorted(margin_pmf.items()))
     if cfg.emit_period_pmfs:
         out["period_pmfs"] = _period_pmfs(h_samples, a_samples, home_goals, away_goals, w, W)
+    if cfg.emit_team_pmfs:
+        out["team_goal_pmfs"] = _team_goal_pmfs(home_goals, away_goals, tie, w, W,
+                                                q if cfg.full_game_settlement else None, out)
     return out
+
+
+def _team_goal_pmfs(home_goals, away_goals, tie, w, W: float, q, out) -> Dict[str, Dict]:
+    """Each club's settled goals pmf plus the regulation three-way, from the served draws.
+
+    `q` None (no full-game settlement) leaves a regulation tie's goals as drawn: no OT goal is credited.
+    """
+    hg = np.asarray(home_goals, dtype=np.int64)
+    ag = np.asarray(away_goals, dtype=np.int64)
+    w = np.asarray(w, dtype=np.float64)
+
+    def club(goals, win_q):
+        pmf = _weighted_pmf(goals[~tie], w[~tie], W)
+        if tie.any():
+            parts = ([(goals[tie], w[tie])] if win_q is None
+                     else [(goals[tie] + 1, w[tie] * win_q), (goals[tie], w[tie] * (1.0 - win_q))])
+            for values, weights in parts:
+                for k, v in _weighted_pmf(values, weights, W).items():
+                    pmf[k] = pmf.get(k, 0.0) + v
+        return dict(sorted(pmf.items()))
+
+    return {
+        "home": club(hg, q),
+        "away": club(ag, None if q is None else 1.0 - q),
+        "reg": {"home": float(out["p_reg_home"]), "tie": float(out["p_reg_tie"]), "away": float(out["p_reg_away"])},
+    }
 
 
 def _period_pmfs(h_samples, a_samples, home_goals, away_goals, w, W: float) -> Dict[str, Dict[str, Dict[int, float]]]:

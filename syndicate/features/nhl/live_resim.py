@@ -932,8 +932,63 @@ def build_game_lens(
     return [lane]
 
 
+# LIVE TOTALS PRICING, DEFAULT OFF (lane nhl-period-lines, 2026-12-07; NHL owner's cell hunt). ABSENT = OFF: off, the
+# lane carries no `totalRunsDist` and every live totals row stays refused, exactly as before.
+#
+# WHAT IT PUBLISHES: the estimator that was GRADED, not the re-sim's raw histogram. The final total is the score so far
+# plus Poisson(total_mean - score), where `total_mean` is this lane's `projection.total` (the ledger's
+# `model_total_mean`). Graded from the ledger, 161 games 11-05..12-03, strict filter (state not newer than quote),
+# quote <= 120 s: all rows Brier gap -0.005 (CI crosses 0); the over-lean cell (model P(over) - market >= 25 pp) -0.181
+# [-0.264, -0.081] over 31 games, mostly late P3 needing one goal (findings_2026-12-04_nhl_props_accuracy.md,
+# "evening" section). That cell is PREREGISTERED for a forward grade 12-07..12-20, read on/after 12-21. Turning
+# this on prices EVERY live NHL total, so it is a betting change: it loads only after that grade passes, in a window, on
+# the user's LOAD YES, and which rows are admitted (the cell, or all) is decided with the grade.
+LIVE_TOTALS_PRICING_ENV = "SYNDICATE_NHL_LIVE_TOTALS_PRICING"
+_LIVE_TOTAL_TAIL = 1e-6
+
+
+def live_totals_pricing_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(LIVE_TOTALS_PRICING_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
+
+
+def live_total_dist(score_total: int, total_mean: Any, sims: Any) -> dict[str, float]:
+    """`{str(final total): weight}` from score + Poisson(total_mean - score), weights summing to `sims` (the pricer reads
+    a ratio and sizes its interval from `sims`). `{}` when the mean is unusable."""
+    import math
+
+    try:
+        lam = max(float(total_mean) - int(score_total), 0.01)
+        n = float(sims) if sims else 0.0
+    except (TypeError, ValueError):
+        return {}
+    if lam != lam or n <= 0:
+        return {}
+    out: dict[str, float] = {}
+    p, k, mass = math.exp(-lam), 0, 0.0
+    while k < 40:
+        out[str(int(score_total) + k)] = p
+        mass += p
+        if mass > 1.0 - _LIVE_TOTAL_TAIL and k > lam:
+            break
+        k += 1
+        p *= lam / k
+    return {key: round(v / mass * n, 6) for key, v in out.items()}
+
+
 def _live_lane(state: NhlLiveGameState, result: Mapping[str, Any], *, live_state_as_of: str) -> dict[str, Any]:
     """The `live_resim` lane for one re-simmed game (`build_game_lens`)."""
+    lane = _live_lane_base(state, result, live_state_as_of=live_state_as_of)
+    if live_totals_pricing_enabled():
+        dist = live_total_dist(int(state.home_score) + int(state.away_score), result.get("total_mean"),
+                               result.get("sims_run"))
+        if dist:
+            lane["projection"]["totalRunsDist"] = dist
+            lane["liveTotalsPricing"] = {"basis": "score_plus_poisson_remaining_mean", "env": LIVE_TOTALS_PRICING_ENV}
+    return lane
+
+
+def _live_lane_base(state: NhlLiveGameState, result: Mapping[str, Any], *, live_state_as_of: str) -> dict[str, Any]:
     return {
         "key": "live",
         "label": "Live",

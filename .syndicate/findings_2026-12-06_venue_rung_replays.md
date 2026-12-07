@@ -264,3 +264,50 @@ Replay script: `C:\tmp\pm_deposit\rungdrop.py`.
     at 6 each.
 - **12-07 NFL** (book grid only): 80 = 80. **12-06 NBA**: 850 = 850. **12-06 NHL**: 807 = 807. No ladder on those
   inputs was out of order, so the switch changes nothing there.
+
+## NBA first-half team totals (KXNBA1HTEAMTOTAL), 2026-12-07 ~10:20 AM CST
+
+Coordinator relay 15:52Z: basketball's `team_total_price.price_h1_row` (acc7bd1d0) needed board rows. Built in
+`nba_team_total_rows.py`: `segment="h1"` `team_totals` rows per club per half-point line, priced from each game's own
+h1 main total and spread (first row with a usable fair, as `main_lines_from_grid` reads the full game), else the
+full-game share. Same switches, both absent = off.
+
+Replay (`C:\tmp\pm_deposit\h1tt.py 2026-12-07`, fleet NBA book grid and Kalshi catalogue, read-only, read ~16:15Z):
+
+| | matched | of |
+|---|---|---|
+| KXNBA1HTEAMTOTAL, full rows only | 0 | 88 (`no_matching_board_row`) |
+| KXNBA1HTEAMTOTAL, with h1 rows | 88 | 88 |
+| KXNBATEAMTOTAL (full), same run | 152 | 152 |
+
+All 88 priced from h1 lines (4 games carry h1 mains). |h1 price - Kalshi mid|: median 0.036, p90 0.063, 0 above
+0.15; signed median +0.025 (the price sits over Kalshi). 3 side flips, all near a coin: NOP 56 (0.475 vs 0.530),
+TOR 56 (0.519 vs 0.455), CHA 53 (0.519 vs 0.440). Market-implied: no edge is published and nothing is green
+before a graded replay. Note the fit's test window ran 1-10 pp UNDER, the same direction as the +0.025 lean here.
+
+## 2026-12-07 ~3:45 PM CST -- college slate seed rows replay (lane portfolio-monitor; read-only; betting change no)
+
+`scripts/venue_gap_census.py` now sets `SYNDICATE_COLLEGE_SLATE_SEED_ROWS=on` and lists each unmatched Kalshi ticker with
+`CENSUS_LIST_UNMATCHED=1`. Lists: `C:\tmp\pm_deposit\{ncaab_1207,ncaab_1208,wncaab_1208}_unmatched.txt`.
+
+- **Seed rows as built at 65e1ee30e match NOTHING.** They carry `segment="full_game"`
+  (`college_game_projections.py:343`); Kalshi's join accepts only `full` (`segment_has_no_matching_series`) and Polymarket's
+  refuses `board_row_is_a_segment_bet`. 12-08: NCAAB Kalshi 0 of 552, WNCAAB 0 of 89, Polymarket 0 of 1,177 / 19.
+- **With `"segment": "full"` (measured on an uncommitted local edit, reverted):** NCAAB Kalshi 495 of 552, WNCAAB 77 of
+  89, Polymarket NCAAB 546 of 1,340, WNCAAB 15 of 19. Fix is college basketball's (file claimed by their lanes).
+- **12-07 NCAAB's 28 misses:** 19 are two non-D1 games (Christendom at VMI 13, York College NY at Army 6); 4 spread tails
+  (LAM38, SELA26, IND26, MCNS46) and 5 total tails (four at 170.5, INDIOWA 112.5) past the ladder.
+- **12-08 NCAAB's 57 (with the fix):** 40 are one game, HOUALA (Houston-Alabama: no board row, not seeded); 6 GAME
+  (WAGSJU, NEOMTTU, MVSUCONN, MEDEP, JKSTTEX, COOKUVA: one club each); 11 total/spread tails. WNCAAB 12: 4 GAME, 7 total
+  tails at 144.5-154.5, 1 spread tail.
+
+### 2026-12-07 ~4:10 PM CST -- HOUALA is an order mismatch, not a stale index (re-run on b66990d12)
+
+- The 12-08 index and seed rows DO carry HOUALA (espn:401906764, Alabama at Houston, 23:30Z; 57 games seeded). Its 40
+  Kalshi markets still refused `event_not_on_our_board` on b66990d12: Kalshi writes the game `HOUALA`, i.e. Houston away
+  (PURWIS = Purdue at Wisconsin matches ESPN), and `match_event_blob` builds only AWAY+HOME outside soccer.
+- Built `SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER` (absent = off; ncaab/wncaab only) in `kalshi_catalogue._candidate_blobs`.
+  Sides stay name-based (`kalshi_board_join._side_for_team` places a club by name against our game), so the order picks
+  the game, never the side; two games that fit still refuse `ambiguous`. 4 tests + 85 neighbours pass.
+- Measured on, 12-08: `event_not_on_our_board` 40 -> 0; HOUALA-ALA -> board away 0.17, HOUALA-HOU -> board home 0.83.
+  Kalshi had by then delisted HOUALA's spreads and totals (listing 552 -> 419), so only the two GAME markets were readable.

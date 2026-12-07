@@ -20160,3 +20160,21 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE for 1 slug; moved closed-lane-archive-20261206-2211 to lanes_closed.md (1 pointer). Detail: .syndicate/log/2026-12-07.md 08:5xZ entry.
+
+### closed-lane-archive-20261207-0650 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 79e51e4d-fd48-41b5-ad59-ed940733a699
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved closed-lane-archive-20261207-0245 (owner c05f00b1 241m idle, block 243m; owner_liveness SAFE). Table in .syndicate/log/2026-12-07.md.
+
+### nba-f1-grade-1207 — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
+- Area: basketball
+- Goal: Read-only grade of #821 F1+outs-off vs pre-flip counterfactual per the rule pre-registered at 96d9d3a57; verdict to user, no fleet change
+- Files: none (released at close; held .syndicate/findings_2026-11-16_nba_margin_raw_zero.md result section, docs/ai_context/todo.md #821 section, .syndicate/deploys.md)
+- Hypothesis: Pre-registered rule: KEEP if CI upper<0, REVERT if CI lower>0, else INCONCLUSIVE
+- Verification: ran. 114 qualify (< 150), validity gate PASS 114/114 to 1e-9, so per the rule no outcome statistic is taken. deploys.md 2026-12-07 15:12Z, BC-086.
+- Verdict: NOT YET N=114. Projected 150 on the 12-14 slate; re-run C:\tmp\nba_f1_grade\f1_grade.py on/after 2026-12-15 AM CST (WSL backup ~/bball_sc/backup_ctmp_nba_f1_grade_20261207.tgz). No scheduled re-run created (user's call).
+
+### closed-lane-archive-20261207-1055 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 01dc1d81-306b-422b-8054-7bc6be824ffc
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 16:55Z (10:55 AM CST) read 1 SAFE of 9 CLOSED; moved `closed-lane-archive-20261207-0650` (1 block, 5 lines) to lanes_closed.md. Table and WAIT reasons in log/2026-12-07.md. Betting change no.

@@ -1,0 +1,125 @@
+"""Venue gap census (lane portfolio-monitor, 2026-12-07): for one sport and date, how many Kalshi and Polymarket markets
+the board joins match, and why the rest do not. READ-ONLY: reads the book grid, the Kalshi catalogue and the Polymarket
+slate from the data root; writes nothing.
+
+Every built default-off venue-join switch is turned ON inside this process (`SW` below), so the counts are the gap
+that REMAINS after everything already built is loaded. NBA also gets the team-total and prop-rung rows the board
+appends at build time; NHL gets its prop rungs.
+
+Run on the fleet host, at Idle priority (it loads one sport's grid and both venues' slates):
+    wsl -d Ubuntu-24.04 -- nice -n 19 ~/.venvs/syndicate/bin/python scripts/venue_gap_census.py nba 2026-12-07
+Env: SYNDICATE_DATA_ROOT (default ~/syndicate-prod/data), SYNDICATE_REFRESH_STATE_URL (default the fleet Redis).
+Prints unmatched Kalshi markets by series and refusal, and Polymarket by slug prefix:family and refusal."""
+import os, sys, collections, re, json, datetime as dt
+SW = {'SYNDICATE_COLLEGE_RUNG_ROWS': 'on', 'SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER': 'on', 'SYNDICATE_COLLEGE_SLATE_SEED_ROWS': 'on', 'SYNDICATE_COLLEGE_POLYMARKET_TOKENS': 'on',
+      'SYNDICATE_POLYMARKET_ALT_LINE_LEAGUES': 'ncaab,wncaab,nfl,ncaaf,nhl', 'SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES': 'ncaab,wncaab',
+      'SYNDICATE_KALSHI_GAME_LINES': '1', 'SYNDICATE_KALSHI_JOIN_SPORT_SCOPE': 'on', 'SYNDICATE_KALSHI_TEAM_TOTALS': 'on',
+      'SYNDICATE_KALSHI_CITY_INITIAL_NAMES': 'on', 'SYNDICATE_KALSHI_NBA_SEGMENT_LINES': 'on', 'SYNDICATE_KALSHI_NHL_PERIOD_LINES': 'on',
+      'SYNDICATE_POLYMARKET_PROP_LEAGUES': 'nba,nhl,nfl,cbb,cfb,ncaab,ncaaf,wnba,mlb,epl,laliga,seriea,bundesliga,ligue1,ucl,uel,mls',
+      'SYNDICATE_POLYMARKET_NHL_PERIOD_LINES': 'on', 'SYNDICATE_POLYMARKET_NBA_DD_TD': 'on', 'SYNDICATE_POLYMARKET_SOCCER_PROPS': 'on',
+      'SYNDICATE_POLYMARKET_NHL_CLUB_SAVES': 'on', 'SYNDICATE_POLYMARKET_PROP_TOKEN_VARIANTS': 'on', 'SYNDICATE_POLYMARKET_PROP_RUNG_DROP': 'on',
+      'SYNDICATE_POLYMARKET_NBA_SEGMENT_LINES': 'on', 'SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS': 'on',
+      'SYNDICATE_NBA_TEAM_TOTAL_PRICE': 'on', 'SYNDICATE_NBA_TEAM_TOTAL_H1_ROWS': 'on'}
+_ROOT = os.environ.get('SYNDICATE_DATA_ROOT') or os.path.expanduser('~/syndicate-prod/data')
+os.environ.setdefault('SYNDICATE_REFRESH_STATE_BACKEND', 'keyvalue')
+os.environ.setdefault('SYNDICATE_REFRESH_STATE_URL', 'redis://127.0.0.1:6379/0')
+os.environ.setdefault('SYNDICATE_DATA_ROOT', _ROOT)
+os.environ.setdefault('SYNDICATE_REPORTS_ROOT', os.path.join(_ROOT, 'reports'))
+os.environ.update(SW)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pathlib import Path
+sport, day = sys.argv[1], sys.argv[2]
+now = dt.datetime.now(dt.timezone.utc)
+from syndicate.features.shared.book_grid_artifact import read_book_grid_artifact
+grid = list((read_book_grid_artifact(sport, day) or {}).get('rows') or [])
+extra = {}
+if sport == 'nba':
+    from syndicate.features.shared import nba_team_total_rows as T
+    extra['team_totals'] = T.add_team_total_rows(grid, now=now)
+    try:
+        from syndicate.features.shared.nba_game_projections import load_nba_game_projections
+        from syndicate.features.shared.nba_projections import load_nba_prop_projections
+        from syndicate.features.shared import nba_prop_rung_rows as nr
+        extra['nba_rungs'] = nr.add_nba_prop_rung_rows(grid, load_nba_prop_projections(day, load_nba_game_projections(day)), now=now)
+    except Exception as e:
+        extra['nba_rungs'] = repr(e)
+if sport in ('ncaab', 'wncaab'):
+    from syndicate.features.shared import college_game_projections as C
+    try:
+        extra['college'] = C.attach_college_game_projections(grid, C.load_college_game_projections(day, sport), now)
+        extra['college'] = {k: extra['college'].get(k) for k in ('slate_seed_rows', 'slate_seed_games', 'slate_seed_skipped', 'rung_rows', 'rung_rows_added', 'rung_games', 'rows_with_probability', 'unmatched_game_rows')}
+    except Exception as e:
+        extra['college'] = repr(e)
+if sport == 'nhl':
+    try:
+        from syndicate.features.nhl import prop_rungs as P
+        from syndicate.features.nhl.prop_projections import load_nhl_prop_projections
+        extra['nhl_rungs'] = P.add_nhl_prop_rung_rows(grid, load_nhl_prop_projections(day), now=now)
+    except Exception as e:
+        extra['nhl_rungs'] = repr(e)
+rows = []
+for r in grid:
+    for s in (r.get('sides') or ['over', 'under']):
+        row = {k: r.get(k) for k in ('sport', 'kind', 'event_id', 'market', 'line', 'player_name', 'team', 'home_team', 'away_team', 'commence_time', 'segment')}
+        # THE GRID'S SPREAD LINE IS THE AWAY CLUB'S HANDICAP (home covers when home - away > line; an alt ladder's -33.5
+        # row prices away at +3500). Order-path (shortlist) rows carry each SIDE's own handicap, so the home side is the
+        # negation -- measured 12-07: 12 shortlist home rows have a grid row only at the negated line, 0 only at the same.
+        if str(r.get('market') or '').startswith('spreads') and s == 'home' and r.get('line') is not None:
+            row['line'] = -float(r['line'])
+        rows.append(row | {'side': s, 'sport': r.get('sport') or sport, 'selected_date': day})
+print(f'== {sport} {day}: grid rows {len(grid)} sides {len(rows)} extra {extra}')
+# Kalshi
+import pipeline.kalshi_odds_refresh as k
+k.ensure_series_discovered()
+from syndicate.features.shared.refresh_state_store import read_json_file
+from syndicate.features.shared import kalshi_catalogue as cat
+from syndicate.features.shared.kalshi_board_join import join_kalshi_to_board
+st = read_json_file(Path(os.environ['SYNDICATE_REPORTS_ROOT']) / 'intelligence' / 'kalshi_markets.json') or {}
+kt = dt.date.fromisoformat(day).strftime('%y%b%d').upper()
+fam = lambda t: str(t).split('-')[0]
+mine, refused = [], collections.Counter()
+for m in k.markets_from_state(st, overlay=False):
+    if kt not in str(m.get('ticker')):
+        continue
+    v = cat.classify_market(m)
+    s = v.get('sport') or cat.sport_for_series(fam(m.get('ticker')))
+    if s != sport:
+        continue
+    if v.get('status') == 'ok':
+        mine.append(m)
+    else:
+        refused[(fam(m.get('ticker')), v.get('reason'))] += 1
+o = join_kalshi_to_board(mine, rows, selected_date=day) if mine else {'matches': []}
+mt = {x['ticker'] for x in o.get('matches') or []}
+unm = collections.Counter(fam(m['ticker']) for m in mine if m['ticker'] not in mt)
+tot = len(mine) + sum(refused.values())
+print(f'KALSHI {sport}: listed {tot}, classified {len(mine)}, matched {len(mt)}, unmatched-classified {len(mine) - len(mt)}, refused {sum(refused.values())}')
+print('  join reasons', dict(sorted((o.get('reasons') or {}).items(), key=lambda kv: -kv[1])[:10]))
+print('  unmatched by series', unm.most_common(15))
+print('  refused by (series, reason)', refused.most_common(15))
+if os.environ.get('CENSUS_MATCH_GREP'):  # matched Kalshi tickers containing this text: ticker -> board side and line
+    for x in sorted((x for x in o.get('matches') or [] if os.environ['CENSUS_MATCH_GREP'] in x['ticker']), key=lambda x: x['ticker']):
+        b = x.get('board_row') or x.get('row') or {}
+        print('  MATCHED', x['ticker'], '->', {kk: vv for kk, vv in x.items() if kk not in ('ticker',) and not isinstance(vv, (dict, list))})
+if os.environ.get('CENSUS_LIST_UNMATCHED'):  # one line per unmatched Kalshi ticker, for the owning sport to classify
+    for m in sorted((m for m in mine if m['ticker'] not in mt), key=lambda m: m['ticker']):
+        print('  UNMATCHED', m['ticker'], '|', str(m.get('title') or '')[:90], '|', m.get('yes_sub_title') or m.get('subtitle') or '')
+# Polymarket
+import syndicate.features.shared.polymarket_board_join as j
+PM = {'nba': {'nba'}, 'nhl': {'nhl'}, 'nfl': {'nfl'}, 'ncaab': {'cbb', 'ncaab'}, 'ncaaf': {'cfb', 'ncaaf'}, 'wnba': {'wnba'}, 'mlb': {'mlb'}, 'wncaab': {'wcbb', 'wncaab'}}
+m, _ = j.load_polymarket_markets(overlay=False)
+def lg(s):
+    p = str(s).split('-'); return p[1] if len(p) > 1 else ''
+NON = {'wcbb', 'nba', 'nhl', 'nfl', 'cbb', 'cfb', 'mlb', 'wnba', 'ncaab', 'ncaaf', 'lol', 'cs2', 'val', 'dota2', 'mma', 'ufc', 'atp', 'wta', 'pga', 'f1', 'box'}
+pm = [x for x in m if day in str(x.get('slug')) and ((lg(x['slug']) in PM[sport]) if sport in PM else (lg(x['slug']) not in NON))]
+o = j.join_polymarket_to_board(pm, rows, selected_date=day) if pm else {'matches': []}
+ms = {x.get('polymarket_slug') for x in o.get('matches') or []}
+def pf(s):
+    mm = re.search(r'\d{4}-\d{2}-\d{2}-?([a-z0-9]*)', str(s)); 
+    pre = str(s).split('-')[0]
+    return pre + ':' + (mm.group(1) if mm and mm.group(1) else 'game')
+unp = collections.Counter(pf(x['slug']) for x in pm if x['slug'] not in ms)
+print(f'POLYMARKET {sport}: listed {len(pm)}, matched {len(ms)}, unmatched {len(pm) - len(ms)}')
+print('  refusals', dict(sorted((o.get('refusals') or {}).items(), key=lambda kv: -kv[1])[:10]))
+print('  prop classes', dict(list((o.get('prop_unmatched_classes') or {}).items())[:8]))
+print('  unmatched by prefix:family', unp.most_common(15))

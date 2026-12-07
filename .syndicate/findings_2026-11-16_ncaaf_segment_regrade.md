@@ -127,3 +127,133 @@ where #805 read parity.
 - Kept writes: `~/syndicate-prod/data/sim_history/ncaaf/` (all files).
 - Linescores: ESPN, cached to `linescores.json` in the run directory.
 - Run directory: `C:\tmp\ncaaf_seg_regrade\`, a new one. `C:\tmp\ncaaf_seg\` stays #805's.
+
+---
+
+## RESULTS — run 2026-12-07 ~10:00-10:10 AM CST (scheduled task `ncaaf-segment-regrade-805`, lane `ncaaf-segment-regrade-805`, session a2aedafc)
+
+Read-only. Nothing on the fleet was written, nothing was loaded, `measured_market_skill` is untouched.
+Run directory `C:\tmp\ncaaf_seg_regrade\` (`result.json`, `result.obs.json`, `g2.json`, `g2.py`, the copy and
+check scripts). Idle priority, PYTHONHASHSEED=0.
+
+### Preconditions
+
+- **(d) profile — HELD as written.** `data/calibration/ncaaf_profile.json` last changed `600a753af` (2026-08-27)
+  on origin/main AND on the fleet checkout `~/Syndicate` (HEAD `ca54610be` at the read); version on the fleet disk
+  `ncaaf-goal-line-refit-1`. Key `SYNDICATE_CALIBRATION_PROFILE_DIR` / `_PATH_*`: 0 in `fleet_env/web.json`,
+  `fleet_env/refresh-worker.json`, `fleet_env/live-odds-worker.json` and `local_production.env`;
+  `~/syndicate-prod/render_env/` holds no json (moved to `fleet_env/` 11-17); 0 of 7 readable fleet python
+  processes carry it. No profile change in deploys.md over the window. No split needed.
+- **NOT covered by (d), reported: an NCAAF ENGINE change inside the window.** deploys.md 2026-12-05 01:54:17Z
+  (7:54 PM CST 12-04): `d61b48a84`, neutral-site symmetrisation ON (lane `ncaaf-schedule-refresh`), and a hand
+  re-run of week 14 at 01:55Z. The registration's "the engine is unchanged" premise therefore does not hold for
+  week 14's neutral-site games. 6 graded games were priced off the 12-05 01:55Z write (Texas-Georgia,
+  Toledo-Buffalo, UCLA-Indiana, Wake Forest-Miami: symmetrised; NDSU-New Mexico, North Texas-UTSA: campus games,
+  byte-identical rows per that entry). The registration names no rule for this, so G1 below is AS REGISTERED
+  (all 145 games). A sensitivity without those 6 games, **descriptive and NOT registered**, changes no verdict:
+  totals +0.0185 [+0.0077, +0.0306], spreads +0.0070 [−0.0006, +0.0146], h2h +0.0096 [+0.0023, +0.0173]
+  (139 games, seed 804).
+- **Archive integrity.** Role logs (`refresh-worker.log` .. `.log.5`) reach back only to **2026-11-30 23:58Z**:
+  week 14 is covered (5 × `sim_history_kept=unchanged` 12-01..12-06, 0 `sim_history_error=`); **weeks 12 and 13
+  are not covered by any surviving log** and are graded with that gap stated (deploys.md 11-17 06:38Z and 11-18
+  06:37:28Z readings had 0 errors through 11-18). 0 `sim_history_error=` lines in every log that exists. No week
+  excluded. The two week-14 writes at 12-05 01:33Z and 01:55Z have no `sim_history_kept=` line in the role log
+  (the 01:55Z one is the hand re-run above).
+- **Grader blobs — as registered.** `git ls-tree origin/main`: `scripts/ncaaf_segment_skill.py` 97b450918eee…,
+  `scripts/nfl_segment_skill.py` 020cb082b5a9…. No substitute needed.
+- **Library changes since `281c809a6`:** `ncaaf/oddsapi_lines.py` (`4bfaa108a`, quote-shard streaming for the line
+  index; `resolve_team`, the one function the grader imports from it, is outside the diff) and
+  `shared/football_segment_distributions.py` (`0a60d9e0a`, order-insensitive archive dedupe; `sim_history_names`
+  unchanged). `ncaaf/segment_projections.py`, `ncaaf/game_projections.py`, `shared/segment_actuals.py`: no change.
+- **Team registry:** the fleet's `ncaaf_team_registry_snapshot.csv` copied read-only and pointed at with
+  `SYNDICATE_NCAAF_SOURCE_ROOT` (the worktree has no `data/`); sha `cceced97`, the same as #805's.
+
+### Population (count-only first, then the grade)
+
+- Quotes: 12 date files exist of 2026-11-16..12-06 (absent on the fleet: 11-16, 11-22, 11-23, 11-25, 11-29,
+  11-30, 12-01, 12-03, 12-06). 150 quoted events, kickoffs 11-17 23:08Z .. 12-06 01:16Z: **0 outside the window,
+  nothing filtered.**
+- Count-only: 2,633 segment markets quoted over 149 games; refused `no_projection_pair` 29; **eligible 2,604
+  markets / 145 games**. The grade then refused 127 more as `push`: **2,477 observations, 145 games**, kickoffs
+  2026-11-17 23:00Z .. 2026-12-06 01:00Z (Tue 11-17 5:00 PM CST .. Sat 12-05 7:00 PM CST).
+- Week of pricing: wk12 66 games (all off the 11-17 06:31Z write), wk13 69 (31 off 11-22 15:21Z, 38 off
+  11-28 18:27Z), wk14 10 (4 off 11-30 16:05Z, 6 off 12-05 01:55Z).
+- Slot (CST): weeknight 33, Saturday before 2:30 PM 51, Saturday 2:30 PM or later 61.
+- Expected ~140; got 145.
+
+### G1 — verdict of record, weeks 12-14 (seed 804, 2,000 reps)
+
+| family | lines | games | Brier model | Brier market | dBrier [95% CI] | verdict | established_loss_rel | #805 weeks 5-10 (registry) |
+|---|---|---|---|---|---|---|---|---|
+| totals | 869 | 145 | 0.2648 | 0.2483 | **+0.0165 [+0.0062, +0.0280]** | **loses** | 0.02477 | +0.0230 [+0.0115, +0.0349] loses, 0.04617 |
+| spreads | 866 | 145 | 0.2563 | 0.2496 | +0.0067 [−0.0008, +0.0140] | **parity** | 0 | +0.0080 [+0.0010, +0.0153] loses, 0.00387 |
+| h2h | 742 | 145 | 0.2274 | 0.2175 | **+0.0098 [+0.0025, +0.0169]** | **loses** | 0.01163 | +0.0057 [−0.0012, +0.0131] parity, 0 |
+| all | 2,477 | 145 | 0.2506 | 0.2396 | +0.0111 [+0.0054, +0.0169] | loses | | +0.0125 [+0.0069, +0.0186] loses |
+
+**Calibration (logit fit of the outcome on logit(market) + logit(model), the grader's own):**
+
+| family | model weight | model calibration slope | market calibration slope | #805 (w / slope) |
+|---|---|---|---|---|
+| totals | −0.025 | **0.044** | 1.557 | −0.075 / −0.028 |
+| spreads | +0.102 | 0.171 | 0.553 | +0.008 / 0.182 |
+| h2h | −0.112 | 0.677 | 1.002 | +0.12 / 0.723 |
+
+Segment alone (descriptive): totals h1 +0.0346 [+0.0118, +0.0601] and q1 +0.0310 [+0.0135, +0.0495] lose;
+spreads q2 +0.0174 [+0.0032, +0.0302] and h2h q2 +0.0173 [+0.0040, +0.0314] lose; every other segment parity;
+only totals q4 (−0.0040), spreads q1 (−0.0079) and h2h q1 (−0.0040) have a point estimate in the model's favour.
+
+**Weeks 5-14 pool: COULD NOT BE BUILT.** #805's observations (`C:\tmp\ncaaf_seg\result.obs.json`) are gone; that
+directory holds only `envread.sh`, `find.sh`, `logread.sh`. Not substituted (a re-run of #805 would be a new grade).
+
+**Falsification rule:** met for TWO families. Spreads reads parity where #805 read loses; h2h reads loses where #805
+read parity. Totals agrees. `established_loss_rel` differs in all three (totals 0.04617 → 0.02477, spreads
+0.00387 → 0, h2h 0 → 0.01163).
+
+### G2 — was #805's population representative? (reported, not gated; seed 807, 2,000 reps)
+
+A = kickoff after the week's last write (the current file's `generated_at`: wk12 11-22 07:12:58Z, wk13 11-28
+18:27:36Z, wk14 12-06 02:00:11Z); B = the rest. **A = 38 games, all week 13** (27 Saturday-late, 11
+Saturday-early); week 12's last write came after every week-12 game and week 14's after every week-14 game, so
+B = 107 games (33 weeknight, 40 Saturday-early, 34 Saturday-late).
+
+| family | A dBrier [CI] (38 g) | B dBrier [CI] (107 g) | B − A [95% CI] |
+|---|---|---|---|
+| totals | +0.0119 [−0.0089, +0.0364] | +0.0181 [+0.0063, +0.0302] | +0.0061 [−0.0203, +0.0315] |
+| spreads | −0.0019 [−0.0169, +0.0142] | +0.0097 [+0.0020, +0.0178] | +0.0117 [−0.0070, +0.0294] |
+| h2h | +0.0003 [−0.0152, +0.0171] | +0.0133 [+0.0060, +0.0206] | +0.0129 [−0.0063, +0.0306] |
+
+B − A bootstrap: A's and B's games resampled independently each rep from one `random.Random(807)` (B drawn first).
+No CI excludes 0. Every point estimate has B worse than A, but A is one Saturday (38 games) and the CIs are wide.
+
+### G3 — engine read (reported, not gated; 145 games)
+
+| segment | sim mean | actual | bias [95% CI] | PIT outer-20% | #805: bias, PIT |
+|---|---|---|---|---|---|
+| full | 50.9 | 51.9 | −1.0 [−3.5, +1.6] | 0.30 | −1.3, 0.37 |
+| h1 | 24.6 | 25.8 | −1.2 [−2.9, +0.7] | 0.28 | −1.3, 0.37 |
+| h2 | 26.3 | 26.1 | +0.2 [−1.5, +1.8] | 0.26 | −0.0, 0.29 |
+| q1 | 10.9 | 10.6 | +0.4 [−0.8, +1.5] | 0.28 | +0.7, 0.27 |
+| **q2** | **13.7** | **15.2** | **−1.5 [−2.8, −0.2]** | 0.24 | −2.0, 0.27 |
+| q3 | 12.0 | 11.2 | +0.8 [−0.3, +1.9] | 0.24 | +0.5, 0.26 |
+| q4 | 14.2 | 14.1 | +0.0 [−1.3, +1.2] | 0.23 | −0.1, 0.27 |
+
+Quarter shares (sim / actual): q1 0.215 / 0.204, **q2 0.269 / 0.293**, **q3 0.236 / 0.216**, q4 0.278 / 0.272
+(#805: q2 0.269 / 0.301, q3 0.236 / 0.221). Same shape; the outer-20% PIT shares are closer to 0.20 than #805's.
+
+### Predictions
+
+| # | prediction | result | |
+|---|---|---|---|
+| P1 | totals loses, point within ±0.015 of +0.0230 | loses, +0.0165 (0.0065 away) | **HELD** |
+| P2 | spreads point > 0 | +0.0067 (parity) | **HELD** |
+| P3 | h2h parity | **loses**, CI [+0.0025, +0.0169] | **FAILED** |
+| P4 | totals model calibration slope < 0.3 | 0.044 (model weight −0.025) | **HELD** |
+| P5 | no family's B − A CI excludes 0 | none excludes 0 | **HELD** |
+| P6 | sim q2 share < actual, q3 share > actual | q2 0.269 < 0.293; q3 0.236 > 0.216 | **HELD** |
+
+### What this changes
+
+Nothing by itself. G1 differs from the 18 `("ncaaf", …, pregame)` registry entries: spreads loses → parity
+(rank x0.981 → x1.0), h2h parity → loses (x1.0 → a penalty), totals loses at a smaller loss (0.04617 → 0.02477).
+Updating the registry is a code change plus a load (the #805 recipe), and since it moves board rank it is likely a betting change (window rules apply); it is the user's call.
+P5 held, so #805's slice was not shown unrepresentative.

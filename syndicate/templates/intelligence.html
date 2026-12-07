@@ -3518,6 +3518,60 @@
   // "off" in BOOK, with the old line in the tooltip, so a stale number never reads as a price you can get.
   let LIVE_RAIL_BOOK_OFF_ON = true; // switched on 2026-12-07 (coordinator: "switch it on before tonight's slate")
   function setLiveRailBookOff(on) { LIVE_RAIL_BOOK_OFF_ON = Boolean(on); return LIVE_RAIL_BOOK_OFF_ON; }
+  // SHOWN EDGE (12-07, coordinator: build the "20pp+" cap default-off, with evaluation's per-cell k). The rail's
+  // sim-vs-book gap overstates what it returns: NCAAB live totals first sightings graded on finals 11-19..12-06 hit
+  // 59.0% on a claimed 66.0% at a 10+ point gap, and 54.0% on a claimed 76.7% at 20+
+  // (scripts/rail_monitor/green_cell_ev_check.py; .syndicate/findings_2026-12-04_06_layer2_rail_monitor_close.md).
+  // Display only: the tiers and green rules still read the raw gap. With LIVE_RAIL_EDGE_CAP_ON the shown sim is
+  // shrunk toward the book by its cell's k, the same transform the scorecard fits (cell_calibration.py:
+  // logit p' = logit fair + k (logit p - logit fair)), read live from /api/model-scorecard/live-cell-k (keys
+  // "sport|market|segment"; a cell not served keeps k = 1), and the gap is capped at LIVE_RAIL_EDGE_CAP_PP ("20+").
+  // A row the join already calibrated (live_model_probability_cal) is not shrunk twice.
+  let LIVE_RAIL_EDGE_CAP_ON = true; // switched on 2026-12-07 (Amyn: "yes" to the display-only edge shrink + 20+ cap)
+  const LIVE_RAIL_EDGE_CAP_PP = 20;
+  let LIVE_RAIL_EDGE_K = {};
+  function setLiveRailEdgeCap(on, kByCell) {
+    LIVE_RAIL_EDGE_CAP_ON = Boolean(on);
+    if (kByCell && typeof kByCell === "object") LIVE_RAIL_EDGE_K = kByCell;
+    return LIVE_RAIL_EDGE_CAP_ON;
+  }
+  function setLiveRailEdgeK(payload) {
+    const cells = payload && payload.ok && payload.cells && typeof payload.cells === "object" ? payload.cells : null;
+    if (!cells) return false;
+    LIVE_RAIL_EDGE_K = cells;
+    return true;
+  }
+  const liveRailLogit = (p) => Math.log(p / (1 - p));
+  // {gap, capped, k, model} in points / probability for display, or null when the cap is off or inputs are unusable.
+  function liveRailShownEdge(sport, market, segment, gap, model, fair, alreadyCalibrated) {
+    const g = Number(gap);
+    if (!LIVE_RAIL_EDGE_CAP_ON || !Number.isFinite(g)) return null;
+    const key = `${String(sport || "").toLowerCase()}|${String(market || "").toLowerCase()}|${segment ? String(segment).toLowerCase() : "full"}`;
+    const raw = Number(LIVE_RAIL_EDGE_K[key]);
+    const k = !alreadyCalibrated && Number.isFinite(raw) && raw >= 0 && raw <= 1 ? raw : 1;
+    const f = Number(fair);
+    // A priced-only row (no live probability, the join's model_edge_pct) reads its sim as fair + gap, as the callout does.
+    const m = model !== null && model !== undefined && Number.isFinite(Number(model)) ? Number(model) : f + g / 100;
+    let cut = g;
+    let shownModel = Number.isFinite(m) ? m : null;
+    if (k < 1 && m > 0 && m < 1 && f > 0 && f < 1) {
+      const lf = liveRailLogit(f);
+      shownModel = 1 / (1 + Math.exp(-(lf + k * (liveRailLogit(m) - lf))));
+      cut = (shownModel - f) * 100;
+    }
+    return cut >= LIVE_RAIL_EDGE_CAP_PP ? { gap: LIVE_RAIL_EDGE_CAP_PP, capped: true, k, model: shownModel }
+      : { gap: cut, capped: false, k, model: shownModel };
+  }
+  // An alt-line row reads its own cell's k (nba|totals_alt), a main line its market's.
+  function liveRailKMarket(key, row) {
+    const m = String((row && row.market) || "").toLowerCase();
+    return /_alt$/.test(m) ? m : key;
+  }
+  function liveRailEdgeWords(edge, digits) {
+    const shown = edge && edge.shown;
+    if (!shown) return `${Number(edge.edge).toFixed(digits)}`;
+    return shown.capped ? `${LIVE_RAIL_EDGE_CAP_PP}+` : shown.gap.toFixed(digits);
+  }
   const LIVE_RAIL_LAST_PERIOD = { nba: 4, wnba: 4, nfl: 4, ncaaf: 4, wncaab: 4, ncaab: 2, nhl: 3 };
   function liveRailBookOff(sport, chip, ageNow) {
     if (!LIVE_RAIL_BOOK_OFF_ON || ageNow === null || ageNow === undefined || !(ageNow > LIVE_PRICE_STALE_AFTER_SECONDS)) return false;
@@ -3780,7 +3834,7 @@
     if (priced === null || priced > LIVE_EDGE_FRESH_QUOTE_SECONDS) return null;
     const ageNow = liveQuoteAgeNowSeconds(item, response, nowMs);
     if (ageNow === null || ageNow > LIVE_EDGE_MAX_AGE_NOW_SECONDS) return null;
-    return { edge: found.gap, model: found.model, fair: found.fair, priced, ageNow };
+    return { edge: found.gap, model: found.model, fair: found.fair, calibrated: found.calibrated ?? null, priced, ageNow };
   }
 
   function liveRailFairProb(row) {
@@ -3988,7 +4042,8 @@
             // A certified sim rule outranks the group grade; a probation (yellow) rule only replaces a red.
             tier = simRule.tier === "green" ? "green" : (tier === "red" ? "yellow" : tier);
             basis = "sim";
-            reason = `${simRule.tier === "green" && simRule.rule.act ? `${simRule.rule.act} ` : ""}sim ${best.edge.toFixed(0)} points off a ${Math.round(best.priced)}s quote. ${simRule.rule.record}`;
+            const shownSim = liveRailShownEdge(sport, liveRailKMarket(spec.key, best.row), segment, best.edge, best.model, best.fair, best.calibrated != null);
+            reason = `${simRule.tier === "green" && simRule.rule.act ? `${simRule.rule.act} ` : ""}sim ${liveRailEdgeWords({ edge: best.edge, shown: shownSim }, 0)} points off a ${Math.round(best.priced)}s quote. ${simRule.rule.record}`;
           } else if (liveRailReasonsOn() && liveRailCells && (tier === "green" || tier === "yellow" || tier === "red")) {
             const cell = liveRailCellFor(String(sport || "").toLowerCase(), r, segment);
             const grade = liveRailCellGrade(cell);
@@ -3996,7 +4051,7 @@
             reason = liveRailCellReason(cell, grade, groupLabel);
             basis = grade.basis;
           }
-          edge = { side, edge: best.edge, model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow, tier, reason, basis };
+          edge = { side, edge: best.edge, shown: liveRailShownEdge(sport, liveRailKMarket(spec.key, best.row), segment, best.edge, best.model, best.fair, best.calibrated != null), model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow, tier, reason, basis };
           out.freshEdges[spec.key] = true;
           out.hasFreshEdge = true;
           // Best tier wins; between two greens a SIM edge outranks a PRICE edge.
@@ -4240,13 +4295,17 @@
       // probabilities as percentages, and the quote's age now.
       const fair = m.edge.fair;
       const model = m.edge.model ?? (fair !== null && fair !== undefined ? fair + m.edge.edge / 100 : null);
-      const probs = model !== null && fair !== null && fair !== undefined
+      const shown = m.edge.shown;
+      const probs = shown && fair !== null && fair !== undefined
+        ? `sim ${pct(Math.min(1, fair + shown.gap / 100))}${shown.capped ? "+" : ""} vs book ${pct(fair)}`
+        : model !== null && fair !== null && fair !== undefined
         ? `sim ${pct(model)} vs book ${pct(fair)}`
-        : `sim ${m.edge.edge.toFixed(1)} points above the book's no-vig price`;
+        : `sim ${liveRailEdgeWords(m.edge, 1)} points above the book's no-vig price`;
+      const shownTip = shown ? ` Shown ${shown.capped ? `capped at ${LIVE_RAIL_EDGE_CAP_PP}+ points` : `as ${shown.gap.toFixed(1)} points`}${shown.k < 1 ? `, shrunk toward the book by this group's graded k ${shown.k.toFixed(2)}` : ""} (raw sim ${model === null ? "?" : pct(model)}): graded on finals, the raw gap has returned well under what it claims.` : "";
       const ours = m.edge.ours ? `ours ${m.edge.ours} · ` : "";
       const ageNow = m.ageNow !== null ? m.ageNow : m.edge.ageNow;
       const aged = ageNow !== null && ageNow !== undefined && ageNow > LIVE_EDGE_FRESH_QUOTE_SECONDS;
-      const tip = `Our live sim gives ${m.edge.side} ${model === null ? "?" : pct(model)}; the book's no-vig price says ${fair === null || fair === undefined ? "?" : pct(fair)}. The book's quote was ${formatAge(m.edge.priced) || "?"} old when the board priced it.${m.edge.oursTip ? ` ${m.edge.oursTip}.` : ""} Information -- the sim against the book -- not a graded bet signal.`;
+      const tip = `Our live sim gives ${m.edge.side} ${model === null ? "?" : pct(model)}; the book's no-vig price says ${fair === null || fair === undefined ? "?" : pct(fair)}. The book's quote was ${formatAge(m.edge.priced) || "?"} old when the board priced it.${m.edge.oursTip ? ` ${m.edge.oursTip}.` : ""} Information -- the sim against the book -- not a graded bet signal.${shownTip}`;
       const tierCls = m.edge.tier === "green" && m.edge.basis === "price" ? " game-mini-card__live-edge--green-price"
         : m.edge.tier && m.edge.tier !== "legacy" && m.edge.tier !== "green" ? ` game-mini-card__live-edge--${m.edge.tier}` : "";
       const why = m.edge.reason && (m.edge.tier === "green" || m.edge.tier === "yellow")
@@ -7034,6 +7093,16 @@
       if (res.ok && setRailPregameCells(await res.json()) && typeof onLoaded === "function") onLoaded();
     } catch (error) { /* no grades: no pregame line */ }
   }
+  let liveRailEdgeKFetchedAt = 0;
+  async function loadLiveRailEdgeK() {
+    // The k table is rebuilt once a day; re-read it at most every 10 minutes, and only with the cap on.
+    if (!LIVE_RAIL_EDGE_CAP_ON || Date.now() - liveRailEdgeKFetchedAt < 600000) return;
+    liveRailEdgeKFetchedAt = Date.now();
+    try {
+      const res = await fetch("/api/model-scorecard/live-cell-k");
+      if (res.ok) setLiveRailEdgeK(await res.json());
+    } catch (error) { /* no table: k = 1, the cap alone */ }
+  }
   let liveRailCellsFetchedAt = 0;
   async function loadLiveRailCells() {
     // The scorecard is graded once a day; re-read it at most every 10 minutes.
@@ -7050,6 +7119,7 @@
     if (!liveRailHasLive) return;
     const hadCells = Boolean(liveRailCells);
     await loadLiveRailCells();
+    await loadLiveRailEdgeK();
     const cellsArrived = !hadCells && Boolean(liveRailCells);
     let body = null;
     try {

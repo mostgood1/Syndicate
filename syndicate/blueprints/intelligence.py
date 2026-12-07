@@ -2689,7 +2689,47 @@ def _slim_embedded_board_payload(response: Any) -> Any:
     # `_dropped_row_aliases` (`:725-750`) whichever producer sent them. The embed never
     # applied it: measured 2026-09-22, `trace` 0.69 MB + `score_breakdown` 0.98 MB per row
     # list. Applied here, on the template's copy only, never on the API's.
-    return _drop_embed_unread_row_fields(_drop_unconsumed_row_diagnostics(slim))
+    return _cap_embed_rows(_drop_embed_unread_row_fields(_drop_unconsumed_row_diagnostics(slim)))
+
+
+def _home_embed_row_cap() -> int:
+    """`SYNDICATE_HOME_EMBED_ROW_CAP`: how many `ranked_all` rows the HTML embed carries. Absent / 0 / junk = OFF."""
+    try:
+        return max(0, int(str(os.environ.get("SYNDICATE_HOME_EMBED_ROW_CAP") or "0").strip()))
+    except ValueError:
+        return 0
+
+
+def _cap_embed_rows(slim: Any) -> Any:
+    """The embed carries only the board's first N rows; the page's own load, fired right after first paint, brings
+    the rest. DEFAULT OFF (`SYNDICATE_HOME_EMBED_ROW_CAP`, absent = off).
+
+    Measured on the fleet's `/` 2026-12-07 19:2xZ (lane surface-consistency-oversight): 20.6 MB of HTML (3.95 MB
+    gzip, 2.5-4.0 s), 19.9 MB of it `ranked_all` (5,255 rows, every field read by the page). The page renders the
+    embed, then immediately sends `/api/intelligence/query`, which returns the whole board again, so the embed's
+    long tail is transferred twice and painted once. Capped, the embed is the head of the ranking.
+
+    The capped embed's `response_hash` is BLANKED, so the page's first query can never come back as an "unchanged"
+    stub against the partial board: it always gets the full one. `top_opportunities` refs keep only kept ids.
+    """
+    cap = _home_embed_row_cap()
+    if not cap or not isinstance(slim, dict):
+        return slim
+    rows = slim.get("ranked_all")
+    if not isinstance(rows, list) or len(rows) <= cap:
+        return slim
+    slim = dict(slim)
+    kept = rows[:cap]
+    slim["ranked_all"] = kept
+    refs = slim.get("_embed_row_refs")
+    if isinstance(refs, dict) and isinstance(refs.get("top_opportunities"), dict):
+        kept_ids = {str(r.get("pick_id")) for r in kept if isinstance(r, dict) and r.get("pick_id")}
+        top = dict(refs["top_opportunities"])
+        top["ids"] = [i for i in (top.get("ids") or []) if i in kept_ids]
+        slim["_embed_row_refs"] = dict(refs, top_opportunities=top)
+    slim["response_hash"] = ""
+    slim["_embed_row_cap"] = {"kept": cap, "of": len(rows)}
+    return slim
 
 
 #: Row fields that NO page reads, dropped from the HTML EMBED only (lane
