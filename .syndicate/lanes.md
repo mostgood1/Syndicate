@@ -850,11 +850,12 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### down-kills-supervisor-jobs — OPEN — opened 2026-12-02 — session da114c7f-1879-47f1-ac5e-8127f8f66f61
 - Area: fleet-ops
 - Goal: A drained fleet stop/start no longer silently loses a scheduled supervisor job: (A) the launcher's stop command (cmd_down) REFUSES while a supervisor job's pid is alive, override --kill-jobs-ok REASON (a systemd host stop is never refused); (B) a fresh supervisor reruns a job the previous one was killed mid-run (started, no finished_at, pid dead) instead of skipping it for the UTC day. Lead 2026-11-29 (layer2-rail-monitor): the 11-29 08:23Z stop/start killed that day's ci-suite; data-backup 09:15-09:39Z is exposed the same way. Amyn 'proceed' / 'whats next' 12-02. Betting change: no.
-- Files: scripts/local_production.py (cmd_down + run_due_jobs + the supervisor loop's HOST_PRESSURE line), tests/test_local_production_down_jobs.py, tests/test_local_production_host_pressure.py
+- Files: none (RELEASED 2026-12-07: scripts/local_production.py, tests/test_local_production_down_jobs.py and tests/test_local_production_host_pressure.py; the rerun part merged in PR #142 a475c6761)
 - Hypothesis: n/a (a guard, not diagnostic)
 - Falsification test: n/a
 - Verification: unit tests: stop refused with a live job pid, allowed with --kill-jobs-ok, allowed when no job runs; run_due_jobs reruns a killed row the same day and does not rerun a finished one. Fleet: loads at the next ff (the stop command reads the checkout); first real reading is the 12-08 window stop/start's job state.
 - Blocked by: none
+- CLAIM RELEASED 2026-12-07 ~11:00 AM CST (fleet-ops-owner, ledger hygiene at the coordinator's request): this lane holds no file. Killed-job reruns landed in PR #142 (a475c6761) and loaded 12-04. The HOST_PRESSURE line and its test were never built; if that work starts, the lane re-claims `scripts/local_production.py (HOST_PRESSURE line only)`. Betting change: no.
 
 ### nhl-puckline-shadow-grade — OPEN — opened 2026-12-03 — session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b
 - Area: nhl
