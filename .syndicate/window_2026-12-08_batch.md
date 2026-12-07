@@ -833,6 +833,38 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   prompts was approved by the user's own "Yes install it" (00:38Z 12-07). Rehearsals A..AN
   (`w1208_pmcov/rehearsal_a_to_an.sh` sha16 `6ebab4f68d7a4c76`, `_ncaaf` `566de85f3674a1d5`) PASS; real env untouched.
 
+### AO — soccer live quote-age ceiling 120 s (a BETTING change; added 2026-12-07)
+
+- Line: APPEND GLOBAL `SYNDICATE_LIVE_GAMELINE_SOCCER_QUOTE_AGE=on` (PR #185, merged `a12d818e6`; absent = 600 s, on =
+  120 s). Soccer live game-line orders priced against quotes 120-600 s old stop. The user's soccer-thread "Load yes"
+  (12-06 11:25 PM CST) is not a recorded LOAD YES; it needs its own line under `#### AO`. Kit
+  `w1208_quoteage/kit_env_quoteage.sh apply` (sha16 `92ce947d6aa69641`). Revert: remove the line.
+
+### AP — soccer settler surname match (a BETTING change; added 2026-12-07)
+
+- Line: APPEND GLOBAL `SYNDICATE_SOCCER_SETTLER_SURNAME_MATCH=on` (PR #185). A surname unique in the match settles a
+  player row that voided as `player_not_in_box` (25 rows on the 12-05 cheat sheet). Reaches every role and the
+  supervisor jobs. The cheat-sheet reconcile task takes it from `local_production.env` once `~/Syndicate` carries
+  PR #186 (`088c4c2cc`, merged 12-07); proof is its `RECONCILE fleet_env_switches taken=` log line. Same soccer-thread
+  note as AO. Kit `w1208_surname/kit_env_surname.sh apply` (sha16 `d508587cbd766d59`). Revert: remove the line.
+
+### AQ — NBA first-half team-total rows (a BETTING change; added 2026-12-07)
+
+- Line: APPEND `REFRESH_WORKER__SYNDICATE_NBA_TEAM_TOTAL_H1_ROWS=on` (PR #187, merged `482022631`; its own switch,
+  absent = off). Works only with AG's switches, so AQ is IN only if AG is IN. Live money: Kalshi NBA first-half
+  team-total orders (replay 88 of 88 markets matched). Kit `w1208_nbah1/kit_env_nbah1.sh apply` (sha16
+  `caebbb40859c4b94`). Revert: remove the line.
+
+### AR — NHL team goal PMF column (NOT a betting change; added 2026-12-07)
+
+- Line: APPEND GLOBAL `SYNDICATE_NHL_TEAM_GOAL_PMFS=on` (`3ffb5d956`). The NHL predictions file gains a
+  `team_goal_pmfs` column for execution's replay; no rows. `SYNDICATE_NHL_TEAM_ROWS` stays absent everywhere. Never
+  registered in `betting_change.py`. Kit `w1208_nhlteampmf/kit_env_nhlteampmf.sh apply` (sha16 `437e28f324251ca3`).
+  Revert: remove the line.
+- AO..AR added 2026-12-07 by lane `fleet-ops-owner` at the coordinator's requests; the INSTALL of the re-pinned prompts
+  was approved by the user's own "yes install it" (17:41Z 12-07). Rehearsals A..AR (`w1208_pmcov/rehearsal_a_to_ar.sh`
+  sha16 `860ce98570c78d95`, `_ncaaf` `c72fa1ab0bc6a32b`) PASS; real env untouched.
+
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
 - The `SYNDICATE_COLLEGE_POLYMARKET_TOKENS` and `SYNDICATE_COLLEGE_RUNG_ROWS` entries below are now items AD and AC (2026-12-06).
@@ -897,3 +929,7 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### AL
 #### AM
 #### AN
+#### AO
+#### AP
+#### AQ
+#### AR
