@@ -66053,3 +66053,9 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - why: the rule grades the first 150 post-flip NBA regular-season games; F1 + outs-off has been on since 2026-11-17 17:35:08Z (BC-028).
 - verify (reading ~15:05Z, fleet nba_source/data/processed, nice 19): 137 fed + outs-off sims; 114 qualify (excluded: 15 sim_written_after_tip, 4 NBA.com id no_espn_event, 4 not final). 114 of 133 finished ESPN regular-season games, coverage complete. Validity gate PASS: the real _simulate_quarters_local reproduced served model_total_raw and anchored_total to 1e-9 on 114/114 (0 calibration_totals files). 114 < 150, so NO grade was taken; projected 150 on the 12-14 slate, re-run 2026-12-15 AM CST (C:\tmp\nba_f1_grade\f1_grade.py). Findings: .syndicate/findings_2026-11-16_nba_margin_raw_zero.md § "F1 + outs-off keep/revert grade RESULT". BC-086.
 - betting change: no
+
+## 2026-12-07 16:10Z (10:10 AM CST) READING, no deploy: todo #805 + #807 NCAAF segment re-grade, weeks 12-14 (lane ncaaf-segment-regrade-805, scheduled task ncaaf-segment-regrade-805)
+- what: the pre-registered re-grade (`c97c8ddde`), read-only. Fleet data copied to C:\tmp\ncaaf_seg_regrade\; nothing written to the fleet, nothing loaded, no role touched.
+- verify (reading 16:05:05Z, grader blob 97b450918eee, seed 804, 2,000 reps): 145 games / 2,477 lines. totals +0.0165 [+0.0062, +0.0280] LOSES (loss_rel 0.02477); spreads +0.0067 [-0.0008, +0.0140] PARITY; h2h +0.0098 [+0.0025, +0.0169] LOSES (loss_rel 0.01163). Registry (#805) says loses / loses / parity: spreads and h2h differ. G2 B-A CIs all span 0 (seed 807). P3 failed, P1 P2 P4 P5 P6 held.
+- caveats: role logs cover 11-30 23:58Z on only (weeks 12-13 unverified by log, 0 errors anywhere); `d61b48a84` neutral-site symmetrisation loaded 12-05 01:54Z changed 4 of the 6 games priced off the 01:55Z write (ex-6 sensitivity: same verdicts); weeks 5-14 pool not built (#805 obs gone).
+- betting change: no

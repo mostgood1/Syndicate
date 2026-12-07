@@ -1346,6 +1346,7 @@ fl_watch.py to 12:30 AM CST. Next: late-game 'book off' display (default-off). b
 - CHILD 2026-12-04: lane ncaaf-schedule-refresh opened in this area by session 3f2eb516-a358-450d-82ce-752a798b5b31 (scripts/lane_open.py --area football).
 - CHILD 2026-12-06: lane nfl-live-cells opened in this area by session 3f2eb516-a358-450d-82ce-752a798b5b31 (scripts/lane_open.py --area football).
 - CHILD 2026-12-06: lane football-model-rungs opened in this area by session 3f2eb516-a358-450d-82ce-752a798b5b31 (scripts/lane_open.py --area football).
+- CHILD 2026-12-07: lane ncaaf-segment-regrade-805 opened in this area by session a2aedafc-00e2-4541-85c9-36c840e8dab8 (scripts/lane_open.py --area football).
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -1749,6 +1750,16 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: Pre-registered rule: KEEP if CI upper<0, REVERT if CI lower>0, else INCONCLUSIVE
 - Verification: ran. 114 qualify (< 150), validity gate PASS 114/114 to 1e-9, so per the rule no outcome statistic is taken. deploys.md 2026-12-07 15:12Z, BC-086.
 - Verdict: NOT YET N=114. Projected 150 on the 12-14 slate; re-run C:\tmp\nba_f1_grade\f1_grade.py on/after 2026-12-15 AM CST (WSL backup ~/bball_sc/backup_ctmp_nba_f1_grade_20261207.tgz). No scheduled re-run created (user's call).
+
+### ncaaf-segment-regrade-805 — OPEN — opened 2026-12-07 — session a2aedafc-00e2-4541-85c9-36c840e8dab8
+- Area: football
+- Goal: Run the pre-registered NCAAF segment re-grade (#805/#807, findings_2026-11-16_ncaaf_segment_regrade.md) exactly as registered and write RESULTS scoring P1-P6
+- Files: .syndicate/findings_2026-11-16_ncaaf_segment_regrade.md
+- Hypothesis: P1-P6 as pre-registered
+- Falsification test: a G1 family verdict differs from #805's registry; P5 B-A CI excludes 0
+- Verification: RESULTS section with G1/G2/G3 tables in the findings file
+- Blocked by: none
+- Verdict 2026-12-07 10:15 AM CST: Goal "Run the pre-registered NCAAF segment re-grade (#805/#807, findings_2026-11-16_ncaaf_segment_regrade.md) exactly as registered and write RESULTS scoring P1-P6" -- GOAL: MET. Ran as registered (blobs 97b450918eee / 020cb082b5a9, seed 804, G2 seed 807), read-only. 145 games / 2,477 lines. G1 totals LOSES +0.0165 [+0.0062, +0.0280]; spreads PARITY +0.0067 [-0.0008, +0.0140]; h2h LOSES +0.0098 [+0.0025, +0.0169]. P1 P2 P4 P5 P6 held, P3 failed; spreads and h2h falsify #805's registry verdicts. Not done as written: the weeks 5-14 pool (#805's obs file is gone). Caveats: role logs cover 11-30 23:58Z on only; `d61b48a84` neutral-site engine change in window (ex-6-games sensitivity, same verdicts). Owed: the user's decision on the 18 registry entries. Lane can close.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
