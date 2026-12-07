@@ -74,6 +74,11 @@ def main(days):
     rc2, so2, se2 = run([PY, os.path.join(R, "railwatch", "tick.py"), "--render-only"], 600,
                         cwd=os.path.join(R, "railwatch"))
     log(f"render-only tick rc={rc2} {se2.strip()[-200:]}")
+    # nightly watch on the NCAAB live totals green cell (coordinator 12-07): first sightings graded on finals
+    rc3, so3, se3 = run([PY, os.path.join(R, "evcheck", "green_cell.py")], 600, cwd=os.path.join(R, "evcheck"))
+    for line in so3.splitlines():
+        if line.startswith("full "):
+            log("green_cell " + line)
     return 0 if ok and rc == 0 and rc2 == 0 else 1
 
 
