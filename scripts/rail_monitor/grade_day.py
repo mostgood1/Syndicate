@@ -22,7 +22,7 @@ from collections import defaultdict
 sys.path.insert(0, r"C:\Users\tempadmin\Coding\Syndicate\.claude\worktrees\brave-swanson-6e6c6a\scripts")
 from layer2_rail_flag_grade import grade  # noqa: E402
 
-READINGS = r"C:\tmp\railmon\readings"
+READINGS = r"C:\SyndicateProd\railmon\readings"
 import argparse as _ap
 _a = _ap.ArgumentParser()
 _a.add_argument("chips")
@@ -31,6 +31,8 @@ _a.add_argument("--pop-start", required=True, help="pre-registration instant, UT
 _a.add_argument("--json")
 _ARGS = _a.parse_args()
 DAY_START = _ARGS.day + "T06:00"
+# upper bound (2026-12-07): a backfill run days later must not count the later days' flags as no_chip
+DAY_END = (__import__("datetime").date.fromisoformat(_ARGS.day) + __import__("datetime").timedelta(days=1)).isoformat() + "T06:00"
 POP_START = _ARGS.pop_start
 CAL_LOAD = "2026-11-17T00:04:38"
 
@@ -141,7 +143,7 @@ def main():
         k = (f.get("chip"), f["market"], f["segment"], f["side"])
         if k not in first or f["read_at"] < first[k]["read_at"]:
             first[k] = f
-    first = {k: f for k, f in first.items() if f["read_at"] >= DAY_START}
+    first = {k: f for k, f in first.items() if DAY_START <= f["read_at"] < DAY_END}
     lines = main_lines()
     first_seen = chip_first_seen()
     stamps = sorted(lines)

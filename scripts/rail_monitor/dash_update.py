@@ -149,7 +149,7 @@ def row(args):
         k = str(card.get("key") or "")
         if "|" in k:
             card_chip[k.split("|", 1)[1]] = str((card.get("chip") or {}).get("game_key"))
-    floor_rows = floor_viol = 0
+    floor_rows = floor_viol = floor_lagged = 0
     floor_examples = []
     lr_path = os.path.join(rdir, "liverail_0.json")
     if os.path.exists(lr_path):
@@ -164,7 +164,16 @@ def row(args):
             except (TypeError, ValueError):
                 continue
             floor_rows += 1
-            if gk in pts and lt < pts[gk]:
+            # 12-06: only a row PRICED fresh (book age <= 120 s) is a violation. An older row's live_total was set
+            # against an earlier score, and the chip's newer score passes it (all 6 of 12-06's were 189-658 s old;
+            # the card-level check, ours_below_points, stayed 0). Those count as floor_lagged, not red.
+            try:
+                row_age = float(r.get("book_age_seconds"))
+            except (TypeError, ValueError):
+                row_age = None
+            if gk in pts and lt < pts[gk] and (row_age is None or row_age > 120):
+                floor_lagged += 1
+            elif gk in pts and lt < pts[gk]:
                 floor_viol += 1
                 if len(floor_examples) < 3:
                     floor_examples.append(f"{r.get('matchup')} {r.get('side')} {r.get('line')}: total {lt} < {pts[gk]:.0f} scored, age {r.get('book_age_seconds')}")
@@ -347,6 +356,7 @@ def row(args):
         "ours_below_points": below,
         "floor_calibrated_rows": floor_rows,
         "floor_violations": floor_viol,
+        "floor_lagged": floor_lagged,
         "floor_examples": floor_examples,
         "pregame_college_total_flags": p6,
         "live_games_with_rows": len(by_game),
