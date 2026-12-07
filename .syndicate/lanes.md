@@ -1111,6 +1111,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
+### bet-slip — OPEN — opened 2026-12-07 — session 92a84efd-85cc-4aab-a0dd-badc8743c2df
+- Area: decision-engine
+- Goal: Bet slip: display-only 'place this bet' picks at DraftKings and Fanatics with a half-stake Lean level; every shown pick logged and graded at the exact book price; default-off SYNDICATE_BET_SLIP (user 2026-12-07 'ok move forward, I do like the lean idea. Ensure that this is being tracked once live')
+- Files: syndicate/features/shared/bet_slip.py, scripts/bet_slip_grade.py, tests/test_bet_slip.py, syndicate/features/shared/book_grid_artifact.py (one hook line), syndicate/blueprints/bet_slip.py (NEW, read-only page + API), syndicate/templates/bet_slip.html (NEW), syndicate/app.py (the bet_slip blueprint registration ONLY). intelligence.html / intelligence.py are NOT claimed: the rail link goes to the live-rail owner, scripts/owner_watch/decision_engine_panel.py
+- Hypothesis: n/a
+- Falsification test: n/a
+- Verification: with the switch on: slip_<sport>_<date>.json written each grid build; picks_*.jsonl gains a record per first-shown pick; record.json graded nightly
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
