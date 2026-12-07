@@ -422,6 +422,22 @@ def _admitted_period(league: Any, market: Any, modifiers: Sequence[str]) -> str 
     return allowed.get(segments[0])
 
 
+def venue_spread_segment(league: Any, modifiers: Sequence[str]) -> str | None:
+    """The board's spelling of a segment slug's ONE segment (NHL `p1`-`p3`; NBA `h1`, `h2`, `q1`-`q4`), whatever this
+    role's admission env says, or None. The EXECUTOR's reader: it checks a slug the join already chose, on a role where
+    the join's switches may not be set (the same split `ALL_MEASURED_SIGNED_SPREAD_LEAGUES` exists for)."""
+    tokens = [str(m).strip().lower() for m in modifiers or []]
+    segments = [t for t in tokens if _SEGMENT_TOKEN.fullmatch(t)]
+    if len(segments) != 1:
+        return None
+    lg = _norm(league)
+    if lg == "nhl":
+        return segments[0] if segments[0] in _NHL_PERIOD_TOKENS else None
+    if lg == "nba":
+        return _NBA_SEGMENT_TOKENS.get(segments[0])
+    return None
+
+
 def _index_market(market: str, segment: str | None) -> str:
     """The index bucket: the market alone for the full game, `market@segment` for an admitted period."""
     return market if not segment else f"{market}@{segment}"
