@@ -20173,3 +20173,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Hypothesis: Pre-registered rule: KEEP if CI upper<0, REVERT if CI lower>0, else INCONCLUSIVE
 - Verification: ran. 114 qualify (< 150), validity gate PASS 114/114 to 1e-9, so per the rule no outcome statistic is taken. deploys.md 2026-12-07 15:12Z, BC-086.
 - Verdict: NOT YET N=114. Projected 150 on the 12-14 slate; re-run C:\tmp\nba_f1_grade\f1_grade.py on/after 2026-12-15 AM CST (WSL backup ~/bball_sc/backup_ctmp_nba_f1_grade_20261207.tgz). No scheduled re-run created (user's call).
+
+### closed-lane-archive-20261207-1055 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 01dc1d81-306b-422b-8054-7bc6be824ffc
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 16:55Z (10:55 AM CST) read 1 SAFE of 9 CLOSED; moved `closed-lane-archive-20261207-0650` (1 block, 5 lines) to lanes_closed.md. Table and WAIT reasons in log/2026-12-07.md. Betting change no.

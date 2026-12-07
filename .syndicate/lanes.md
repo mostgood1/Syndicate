@@ -1075,15 +1075,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - Verdict 2026-12-07 10:15 AM CST: Goal "Run the pre-registered NCAAF segment re-grade (#805/#807, findings_2026-11-16_ncaaf_segment_regrade.md) exactly as registered and write RESULTS scoring P1-P6" -- GOAL: MET. Ran as registered (blobs 97b450918eee / 020cb082b5a9, seed 804, G2 seed 807), read-only. 145 games / 2,477 lines. G1 totals LOSES +0.0165 [+0.0062, +0.0280]; spreads PARITY +0.0067 [-0.0008, +0.0140]; h2h LOSES +0.0098 [+0.0025, +0.0169]. P1 P2 P4 P5 P6 held, P3 failed; spreads and h2h falsify #805's registry verdicts. Not done as written: the weeks 5-14 pool (#805's obs file is gone). Caveats: role logs cover 11-30 23:58Z on only; `d61b48a84` neutral-site engine change in window (ex-6-games sensitivity, same verdicts). Owed: the user's decision on the 18 registry entries. Lane can close.
 
-### closed-lane-archive-20261207-1055 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 01dc1d81-306b-422b-8054-7bc6be824ffc
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 16:55Z (10:55 AM CST) read 1 SAFE of 9 CLOSED; moved `closed-lane-archive-20261207-0650` (1 block, 5 lines) to lanes_closed.md. Table and WAIT reasons in log/2026-12-07.md. Betting change no.
-
 ### closed-lane-archive-20261207-1331 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session e9485beb-f7b3-4cb6-95c9-b394a57ecacc
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 at ~19:33Z (1:33 PM CST) SAFE for 1 of 9 CLOSED; moved `nba-f1-grade-1207`. 7 college blocks (owner 4015c490 221m) and closed-lane-archive-20261207-1055 (138m) WAIT. Table in .syndicate/log/2026-12-07.md. Betting change no.
+
+### closed-lane-archive-20261207-1515 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 6e242e20-dedd-43bb-be7a-e4c1166fcd2f
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261207-1055` (owner 01dc1d81 idle 242m, block 258m, SAFE at 240m). Table and narrative: `.syndicate/log/2026-12-07.md`.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1106,6 +1106,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261206-2211` — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 688dd174-5eaa-4927-8a02-978456e04472
 - `closed-lane-archive-20261207-0245` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session c05f00b1-dc0a-42a5-8845-cbd5cab142bd
 - `closed-lane-archive-20261207-0650` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 79e51e4d-fd48-41b5-ad59-ed940733a699
+- `closed-lane-archive-20261207-1055` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 01dc1d81-306b-422b-8054-7bc6be824ffc
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `nba-f1-grade-1207` — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
