@@ -20149,3 +20149,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Scheduled task archive-closed-lanes-0917; owner_liveness --idle-min 240 SAFE, dry run then apply, invariants unchanged. Details in .syndicate/log/2026-12-06.md.
 - Moved: closed-lane-archive-20261206-1322
+
+### closed-lane-archive-20261206-2211 — CLOSED 2026-12-06 (GOAL MET: 1 block archived) — opened 2026-12-06 — session 688dd174-5eaa-4927-8a02-978456e04472
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: goal met; owner_liveness SAFE at 240m, moved `closed-lane-archive-20261206-1752`. Detail in log/2026-12-07.md.
