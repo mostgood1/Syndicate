@@ -45,7 +45,9 @@ _LEGACY_COLUMNS = [c for c in PREDICTIONS_COLUMNS
                                 # todo #751 (2026-12-02): appended after the P4 columns
                                 "settled_total_pmf", "settled_margin_pmf",
                                 # lane nhl-period-lines (2026-12-04)
-                                "period_pmfs")]
+                                "period_pmfs",
+                                # lane nhl-period-lines (2026-12-06), off unless SYNDICATE_NHL_TEAM_GOAL_PMFS
+                                "team_goal_pmfs")]
 
 
 def _game(pk: str, home: str, away: str, home_periods=(1.05, 1.1, 1.15), away_periods=(0.9, 0.95, 1.0)):

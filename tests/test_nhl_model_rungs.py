@@ -91,3 +91,62 @@ def test_polymarket_admits_nhl_alt_rows_only_by_name(monkeypatch):
     monkeypatch.setenv(j.ALT_LINE_LEAGUES_ENV, "nhl")
     assert j._alt_game_line_base("totals_alt", "nhl") == "totals"
     assert j._alt_game_line_base("spreads_alt", "nhl") == "spreads"
+
+
+# --- team totals + regulation three-way (`add_nhl_team_rows`, SYNDICATE_NHL_TEAM_ROWS) -------------------------------
+HOME_G = {0: 0.06, 1: 0.17, 2: 0.25, 3: 0.24, 4: 0.16, 5: 0.08, 6: 0.04}
+AWAY_G = {0: 0.1, 1: 0.24, 2: 0.28, 3: 0.2, 4: 0.12, 5: 0.06}
+REG = {"home": 0.45, "tie": 0.22, "away": 0.33}
+
+
+def _team_index(home="Pittsburgh Penguins", away="San Jose Sharks"):
+    idx = _index(home, away)
+    entry = next(iter(idx.by_pair.values()))
+    entry.team_goal_pmfs = {"home": dict(HOME_G), "away": dict(AWAY_G), "reg": dict(REG)}
+    return idx
+
+
+def test_team_rows_switch_absent_is_off(monkeypatch):
+    monkeypatch.delenv(R.TEAM_ROWS_ENV, raising=False)
+    assert R.team_rows_enabled() is False
+    monkeypatch.setenv(R.TEAM_ROWS_ENV, "1")
+    assert R.team_rows_enabled() is True
+
+
+def test_team_rows_need_the_team_goal_pmf_column():
+    grid = [_main("totals", 6.5)]
+    out = R.add_nhl_team_rows(grid, _index(), now=NOW)
+    assert len(grid) == 1 and out["refused"] == {"no_team_goal_pmfs": 1}
+
+
+def test_team_totals_and_regulation_rows_price_each_club():
+    grid = [_main("totals", 6.5)]
+    out = R.add_nhl_team_rows(grid, _team_index(), now=NOW)
+    tt = {(r["team"], r["line"]): r for r in grid if r.get("market") == "team_totals"}
+    p = tt[("Pittsburgh Penguins", 2.5)]["projection"]
+    assert p["model_prob_over"] == pytest.approx(0.24 + 0.16 + 0.08 + 0.04)
+    assert p["edge_vs_market_pct"] is None and p["edge_unavailable_reason"] == R.TEAM_EDGE_REASON
+    assert tt[("San Jose Sharks", 2.5)]["projection"]["model_prob_over"] == pytest.approx(0.2 + 0.12 + 0.06)
+    three = [r for r in grid if r.get("market") == "h2h_3_way"]
+    assert len(three) == 1 and three[0]["projection"]["model_prob"] == {"home": 0.45, "draw": 0.22, "away": 0.33}
+    assert out["rows_added"]["h2h_3_way"] == 1 and out["rows_added"]["team_totals"] == len(tt)
+
+
+def test_team_rows_follow_the_board_frame_when_hockeysim_is_flipped():
+    # hockeysim's home is the board's away: the board's home club must get hockeysim's AWAY pmf.
+    grid = [_main("totals", 6.5)]
+    R.add_nhl_team_rows(grid, _team_index(home="San Jose Sharks", away="Pittsburgh Penguins"), now=NOW)
+    tt = {(r["team"], r["line"]): r["projection"]["model_prob_over"] for r in grid if r.get("market") == "team_totals"}
+    assert tt[("Pittsburgh Penguins", 2.5)] == pytest.approx(0.2 + 0.12 + 0.06)
+    reg = next(r for r in grid if r.get("market") == "h2h_3_way")["projection"]["model_prob"]
+    assert reg == {"home": 0.33, "draw": 0.22, "away": 0.45}
+
+
+def test_team_rows_leave_book_lines_alone_and_skip_started_games():
+    book = {**_main("totals", 6.5), "market": "team_totals", "team": "Pittsburgh Penguins", "line": 2.5}
+    grid = [_main("totals", 6.5), book]
+    R.add_nhl_team_rows(grid, _team_index(), now=NOW)
+    assert [r for r in grid if r.get("market") == "team_totals" and r["line"] == 2.5
+            and r["team"] == "Pittsburgh Penguins"] == [book]
+    late = [{**_main("totals", 6.5), "commence_time": "2026-12-06T17:00:00Z"}]
+    assert R.add_nhl_team_rows(late, _team_index(), now=NOW)["refused"] == {"started": 1} and len(late) == 1

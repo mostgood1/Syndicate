@@ -173,6 +173,10 @@ class HockeyGamePrediction:
     # from the same served run; margin is home - away within the period. `None` unless
     # `SYNDICATE_NHL_PERIOD_PMFS` is on (absent = off), and on the legacy calibration.
     period_pmfs: Optional[Dict[str, Dict[str, Dict[int, float]]]] = None
+    # Team totals (lane `nhl-period-lines`, 2026-12-06): {"home": pmf, "away": pmf, "reg": {"home", "tie", "away"}},
+    # each club's SETTLED goals and the regulation three-way, from the same served run. `None` unless
+    # `SYNDICATE_NHL_TEAM_GOAL_PMFS` is on (absent = off), and on the legacy calibration.
+    team_goal_pmfs: Optional[Dict[str, Dict]] = None
 
 
 @dataclass(frozen=True)

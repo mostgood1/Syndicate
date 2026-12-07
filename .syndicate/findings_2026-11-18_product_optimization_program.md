@@ -971,3 +971,16 @@ and BH over the same family (`ev_gap_per_game`, `ev_gap_ci95`, `ev_gap_p`, `ev_o
 rail and every reader read exactly what they did. `ev_overstated` is the red the live rail can show next to the price grade.
 It reaches the fleet at the next ff; first reading is the 05:30 AM CST run after that.
 
+## 19. Shadow scorecard v2 built: the earliest sighting that carries a model number (2026-12-07, session a9fdc75f, evaluation owner)
+
+Section 15's real repair, built the way the coordinator set it: a separate versioned scorecard in shadow, so the live
+one keeps its history. v2 filters each (sport, key, phase) to sightings at or after the first `me`-carrying one and
+hands them to the unchanged `grade_population`, whose earliest-sighting rule then grades the earliest sighting WITH a
+model number. Groups with no `me` grade market-only, as in v1. Own state, own latest file, own signature (v1's + variant
++ filter digest); no overlay, optimizer, rail or web publish. Supervisor job `model-scorecard-v2`, 12:30Z, loads at the
+next drained `up`. Trial on the fleet (NCAAF only, 3 board dates): 63 games committed, peak RSS 243 MB, 39 s.
+
+Prediction to check once v2 has ~28 days: ncaaf|h2h|full|pregame model coverage rises from ~0.15 toward the ~0.87 a later
+sighting carries (239 of 275), and its Brier gap moves toward the football owner's full-population loss (model 0.2008 vs
+market 0.1939). Read v1 vs v2 per cell then; only a decision switches the live scorecard.
+

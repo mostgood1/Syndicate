@@ -1092,6 +1092,12 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # READ-ONLY on the ledger; writes only reports/evaluation/fair_tier_live.json. Renices itself to 19. rc 4 = the
     # live ledger document did not read, nothing written. 13:50Z: after the night's settlement.
     ScheduledJob("evaluation-fair-tier", 13, 50, ("scripts/evaluation_feeds/fair_tier_feed.py",)),
+    # `model-scorecard-v2` (lane `product-optimization-program`, evaluation owner, 2026-12-07, findings §15/§19;
+    # coordinator design): the SHADOW scorecard graded on the earliest sighting that carries a model number, beside
+    # `model-scorecard`. Own state and latest file under reports/model_scorecard/ (`model_scorecard_v2`); no overlay,
+    # no optimizer, no publish; nothing reads it. Renices itself to 19. Trial 12-07: 243 MB peak, 39 s for NCAAF on
+    # 3 board dates. 12:30Z: after the live scorecard's 11:30Z run, so the two never grade at once.
+    ScheduledJob("model-scorecard-v2", 12, 30, ("scripts/publish_model_scorecard_v2.py",)),
 )
 
 
