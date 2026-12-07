@@ -146,7 +146,16 @@ def load_league(league: str, src: Path, fd_raw: Path) -> dict[str, Any]:
         calendar.append((day, str(row["home_team"]), str(row["away_team"]), hg, ag))
         teams_by_season[int(row.get("season"))].update({str(row["home_team"]), str(row["away_team"])})
     calendar.sort()
-    return {
+    shots: dict[tuple[str, str, str], tuple[float, float, float, float]] = {}
+    for row in fd_rows:
+        day = _as_iso_day(row.get("date"))
+        try:
+            values = tuple(float(row[k]) for k in ("home_shots", "home_shots_on_target", "away_shots", "away_shots_on_target"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if day and not any(math.isnan(v) for v in values):
+            shots[(day, str(row["home_team"]), str(row["away_team"]))] = values  # type: ignore[assignment]
+    return {"shots": shots,
         "league": league, "us_rows": us_rows, "fd_rows": fd_rows, "espn_stats": espn_stats, "close": close,
         "calendar": calendar, "teams_by_season": {s: sorted(t) for s, t in teams_by_season.items()},
         "us_last_day": max(d for d in (_as_iso_day(r.get("date")) for r in us_rows) if d),
@@ -208,17 +217,32 @@ def production_finish(ratings: dict, fixtures: list[tuple[str, str]], league: st
     return ratings, promoted, gated
 
 
-def splice_rows(calendar: list[tuple], lo: str, hi: str, fd_to_us: dict[str, str | None], league: str) -> list[dict]:
-    """Goals-as-xG rows for matches in [lo, hi), keyed by the Understat club name, Understat's field set."""
+#: The production shots proxy (`build_soccer_artifacts._SHOTS_PROXY_WEIGHTS`, 2026-12-07): intercept, shots, on target, goals.
+SHOTS_PROXY_WEIGHTS = (-0.142, 0.075, 0.070, 0.296)
+
+
+def _shots_proxy(shots: float, on_target: float, goals: float) -> float:
+    a, b, c, d = SHOTS_PROXY_WEIGHTS
+    return max(0.0, a + b * shots + c * on_target + d * goals)
+
+
+def splice_rows(calendar: list[tuple], lo: str, hi: str, fd_to_us: dict[str, str | None], league: str,
+                shots: dict | None = None) -> list[dict]:
+    """Goals-as-xG rows for matches in [lo, hi), keyed by the Understat club name, Understat's field set.
+    With `shots` (the SH arm), xG is the shots proxy where the match has shot counts, goals where it has none."""
     out: list[dict] = []
     for day, home, away, hg, ag in calendar:
         if not (lo <= day < hi):
             continue
-        for team, gf, ga in ((home, hg, ag), (away, ag, hg)):
+        hx, ax = hg, ag
+        box = shots.get((day, home, away)) if shots is not None else None
+        if box is not None:
+            hx, ax = _shots_proxy(box[0], box[1], hg), _shots_proxy(box[2], box[3], ag)
+        for team, gf, ga, xf, xa in ((home, hg, ag, hx, ax), (away, ag, hg, ax, hx)):
             us_name = fd_to_us.get(team) or team
             pts = 3.0 if gf > ga else (1.0 if gf == ga else 0.0)
             out.append({"league": league, "season": season_of(day), "team": us_name, "date": day,
-                        "xg_for": gf, "xg_against": ga, "goals_for": gf, "goals_against": ga, "points": pts,
+                        "xg_for": xf, "xg_against": xa, "goals_for": gf, "goals_against": ga, "points": pts,
                         "splice": True})
     return out
 
@@ -234,12 +258,13 @@ def arm_ratings(data: dict, arm: str, day: str, fixtures: list[tuple[str, str]],
         ratings = compute_team_ratings(data["us_rows"], as_of=cut, window=45)
     elif arm.startswith("S"):
         # SA = the ACTUAL outage splice: every Understat row (they end at the outage) + goals rows after it.
-        k = None if arm == "SA" else int(arm[1:])
+        k = None if arm in ("SA", "SH") else int(arm[1:])
         cut = (data["us_last_day"][:10] + "~") if k is None else freeze_cutoff(data["calendar"], day, k, clubs)
         meta["cutoff"] = cut
         us_keep = [r for r in data["us_rows"] if (_as_iso_day(r.get("date")) or "9999") < cut]
         lo = cut if k is not None else data["us_last_day"][:10] + "~"
-        rows = us_keep + splice_rows(data["calendar"], lo, day, fd_to_us, league)
+        rows = us_keep + splice_rows(data["calendar"], lo, day, fd_to_us, league,
+                                     shots=data.get("shots") if arm == "SH" else None)
         ratings = compute_team_ratings(rows, as_of=day, window=45)
     elif arm.startswith("G"):
         window = int(arm[1:])
@@ -334,6 +359,7 @@ def build_rows(data: dict, arms: list[str], audit: dict) -> list[dict]:
             per_arm[arm] = arm_ratings(data, arm, day, fixtures, fd_to_us)
         if seg == "now":
             per_arm["SA"] = arm_ratings(data, "SA", day, fixtures, fd_to_us)
+            per_arm["SH"] = arm_ratings(data, "SH", day, fixtures, fd_to_us)
         for day_, home, away, hg, ag in by_day[day]:
             actual = "home" if hg > ag else ("away" if ag > hg else "draw")
             close = data["close"].get((day, home, away)) or {}
@@ -370,7 +396,7 @@ def score(rows: list[dict], arms: list[str]) -> list[dict]:
     for league in present:
         lrows = [r for r in rows if r["league"] == league]
         hist = [r for r in lrows if r["segment"] != "now"]
-        for arm in arms + ["SA"]:
+        for arm in arms + ["SA", "SH"]:
             def xs(rr):
                 a = rr["arms"][arm]
                 return a["ha"] - a["ad"], a["aa"] - a["hd"]
@@ -385,7 +411,7 @@ def score(rows: list[dict], arms: list[str]) -> list[dict]:
             if full:
                 xh, xa = zip(*(xs(r) for r in full))
                 fits["all"] = fit_link(np.array(xh), np.array(xa), np.array([r["hg"] for r in full]), np.array([r["ag"] for r in full]))
-            elif arm == "SA":
+            elif arm in ("SA", "SH"):
                 fits["all"] = all_fits[(league, "S2")]
             all_fits[(league, arm)] = fits["all"]
             if arm == "U0":

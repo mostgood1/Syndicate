@@ -593,6 +593,32 @@ _MAX_QUOTE_AGE_BY_SPORT: dict[str, float] = {
 }
 
 
+# SOCCER AT 120 S, DEFAULT-OFF (soccer-owner, 2026-12-06; coordinator ask 12-07 "build the 120 s soccer quote-age
+# limit you proposed, default-off, for a window").
+#
+# Soccer was never measured, so it took the 600 s default. MEASURED 2026-12-06 on the fleet's
+# `live_gameline_accuracy_soccer.jsonl`, the last record of each date pooled, 47 dates 09-30..12-06 (~830 games):
+#
+#                    <=120 s                 120-300 s               300-600 s
+#   totals  hit      56.7% (47,348 rows)     63.2% (13,867)          70.2% (10,873)
+#           model-minus-line MAE   -0.018    -0.124                  -0.222
+#   spreads hit      62.6% (43,672)          64.0% (19,530)          72.1% (12,433)
+#   h2h     Brier model minus market +0.0109 (34,621)   +0.0069 (3,023)   -0.0016 (377)
+#
+# The same decay signature as the table above: the "edge" grows as the quote goes stale, and at fresh quotes the
+# model's h2h loses to the market. Cost on 12-06: 6,260 priced soccer rows, quote age p50 60 s, p90 392 s.
+# `SYNDICATE_LIVE_GAMELINE_SOCCER_QUOTE_AGE`: absent (or anything but on / 1 / true / yes) = off = 600 s exactly as
+# before. On = 120 s. The global `SYNDICATE_LIVE_GAMELINE_MAX_QUOTE_AGE_SECONDS` still overrides every sport. Soccer
+# trades live money, so loading it is a BETTING CHANGE (window + LOAD YES). Read per call.
+SOCCER_QUOTE_AGE_ENV = "SYNDICATE_LIVE_GAMELINE_SOCCER_QUOTE_AGE"
+SOCCER_MAX_QUOTE_AGE_SECONDS = 120.0
+
+
+def soccer_quote_age_on(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((os.environ if env is None else env).get(SOCCER_QUOTE_AGE_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
 def max_quote_age_seconds(sport: Any = None) -> float:
     """Ceiling on how old a quote may be and still be priced live.
 
@@ -611,6 +637,8 @@ def max_quote_age_seconds(sport: Any = None) -> float:
         if value > 0.0:
             return value
     key = str(sport or "").strip().lower()
+    if key == "soccer" and soccer_quote_age_on():
+        return SOCCER_MAX_QUOTE_AGE_SECONDS
     return _MAX_QUOTE_AGE_BY_SPORT.get(key, _DEFAULT_MAX_QUOTE_AGE_SECONDS)
 
 
@@ -2988,7 +3016,10 @@ def attach_live_gamelines(
                 coverage["college_endgame_judged"] += 1
                 college_v = college_endgame.verdict(college_sport, market_key, "full", hit.get("state_period"),
                                                     hit.get("state_clock_seconds"), hit.get("as_of"), build_now)
-        stale = (quote_age_verdict(row.get("age_seconds"), sport=hit.get("sport"))
+        # Soccer's index entries carry no `sport`, so its quote ceiling is named from the caller's (soccer only: any
+        # other sport's fallback would newly gate rows, and off, "soccer" and None both read the 600 s default).
+        quote_sport = hit.get("sport") or (sport if str(sport or "").strip().lower() == "soccer" else None)
+        stale = (quote_age_verdict(row.get("age_seconds"), sport=quote_sport)
                  or quote_behind_score_verdict(row.get("updated_at"), hit.get("as_of"), sport=hit.get("sport"),
                                                score_changed_at=hit.get("score_changed_at"))
                  or (lane_verdict if row_lane_gate == "on" else None)
