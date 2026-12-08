@@ -400,3 +400,61 @@ def test_board_vintage_on_every_pick_and_sla_refusal_is_off_by_default(root):
     out = bs.read_slip([DAY], now=later, env={**ON, "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS": "600"})
     assert out["picks"] == [] and out["not_a_pick"]["board_past_sla"] == 1
     assert len(bs.read_slip([DAY], now=later, env={**ON, "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS": "1800"})["picks"]) == 1
+
+
+# ------------------------------------------------------------------------------ BetMGM paper (SYNDICATE_BET_SLIP_BETMGM_PAPER)
+
+MGM_ON = {"SYNDICATE_BET_SLIP": "on", "SYNDICATE_BET_SLIP_BETMGM_PAPER": "on"}
+
+
+def _with_mgm(row, over=115, under=-145):
+    line = row["line"]
+    row["cells"]["betmgm"] = {"over": _cell(over, line, 600), "under": _cell(under, line, 600)}
+    return row
+
+
+def test_betmgm_paper_is_off_unless_its_own_switch_is_on(root):
+    _write_sheet(root, [_sheet_row()])
+    assert run([_with_mgm(nba_points())], sport="nba", env=ON).get("skipped") == "no_rule_for_sport"
+    assert not any(r.books == ("betmgm",) for r in bs.active_rules(SHEET_ON))
+    assert {r.id for r in bs.active_rules(MGM_ON) if r.level == "paper"} == {
+        "M_sheet_value_nba", "M_sheet_value_nhl", "M_sheet_value_nfl"}
+
+
+def test_betmgm_paper_is_logged_at_betmgm_price_and_never_shown(root):
+    _write_sheet(root, [_sheet_row()])
+    out = run([_with_mgm(nba_points(dk_over=-120), over=115)], sport="nba", env=MGM_ON)  # DK below the bar; MGM +7.5%
+    assert out["picks"] == 0 and out["shadow"] == 1
+    (p,) = bs.read_picks("nba", DAY)
+    assert p["level"] == "paper" and p["book"] == "betmgm" and p["price"] == 115 and p["stake_units"] == 0.0
+    assert p["rule_id"] == "M_sheet_value_nba" and p["source"] == "sheet"
+    assert bs.read_slip([DAY], now=NOW, env=MGM_ON)["picks"] == []
+
+
+def test_betmgm_paper_and_dk_shadow_of_one_line_are_both_kept(root):
+    _write_sheet(root, [_sheet_row()])
+    env = {**MGM_ON, "SYNDICATE_BET_SLIP_SHEET_VALUE": "on"}
+    out = run([_with_mgm(nba_points(dk_over=110), over=115)], sport="nba", env=env)
+    assert out["shadow"] == 2
+    assert {(p["level"], p["book"]) for p in bs.read_picks("nba", DAY)} == {("shadow", "draftkings"),
+                                                                           ("paper", "betmgm")}
+
+
+def test_betmgm_paper_never_promotes_and_stays_out_of_the_record():
+    rule = next(r for r in bs.RULES if r.id == "M_sheet_value_nba")
+    picks = [{"pick_id": f"m{i}", "rule_id": rule.id, "level": "paper", "sport": "nba", "event_id": f"e{i % 40}",
+              "price": -110} for i in range(120)]
+    winning = {f"m{i}": {"result": "won" if i % 10 < 7 else "lost"} for i in range(120)}
+    rec = bs.summarize(picks, winning)
+    assert "nba" not in rec["sports"] and rec["levels"]["paper"]["graded"] == 120
+    assert rec["rules"][rule.id]["graded"] == 120
+    assert bs.effective_level(rule, rec) == "paper"
+
+
+def test_betmgm_close_is_tracked_at_betmgm(root):
+    _write_sheet(root, [_sheet_row()])
+    run([_with_mgm(nba_points(dk_over=-120), over=115)], sport="nba", env=MGM_ON)
+    later = NOW + timedelta(minutes=30)
+    bs._update_tracks([_with_mgm(nba_points(dk_over=-120), over=105)], "nba", DAY, later)
+    (t,) = json.loads(bs.track_path("nba", DAY).read_text()).values()
+    assert t["close_price"] == 105 and t["clv_pct"] > 0

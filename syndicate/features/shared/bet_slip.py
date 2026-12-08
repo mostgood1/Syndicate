@@ -44,8 +44,13 @@ FLAG = "SYNDICATE_BET_SLIP"
 UNIT_ENV = "SYNDICATE_BET_SLIP_UNIT_DOLLARS"
 RULES_VERSION = "bet_slip_rules_v1"
 BOOKS = ("draftkings", "fanatics")
-BOOK_LABELS = {"draftkings": "DraftKings", "fanatics": "Fanatics"}
-LEVEL_STAKE = {"bet": 1.0, "lean": 0.5, "shadow": 0.0}
+BOOK_LABELS = {"draftkings": "DraftKings", "fanatics": "Fanatics", "betmgm": "BetMGM"}
+# PAPER BOOKS (2026-12-08, user "Yes test paper BetMGM", relayed by the coordinator): a book the slip GRADES at but never
+# shows or places. BetMGM is the only book with a positive cheat-sheet Value record in both NBA (116 bets, +10.5%) and
+# NHL (195, +2.3%), and the value parlays' edge sits there too (+27.2% on 179 tickets). Its own switch, OFF when absent.
+BETMGM_PAPER_FLAG = "SYNDICATE_BET_SLIP_BETMGM_PAPER"
+PAPER = "paper"
+LEVEL_STAKE = {"bet": 1.0, "lean": 0.5, "shadow": 0.0, "paper": 0.0}
 # SHADOW (2026-12-08, user via the coordinator: "display-only until they earn it"): a shadow rule's picks are LOGGED and
 # GRADED like every pick but never SHOWN on the slip, and never counted in its overall or per-sport record. A shadow
 # rule moves to `lean` (shown) on the same promotion bar a lean rule needs for `bet`, and leaves when it loses beyond
@@ -108,6 +113,10 @@ class Rule:
     # Where the candidates come from: "grid" (the book-grid rows) or "sheet" (that day's cheat sheet, priced at the
     # grid's current DraftKings / Fanatics cell).
     source: str = "grid"
+    # The books this rule prices at (best current price among them).
+    books: tuple[str, ...] = BOOKS
+    # The env switch that must be on for this rule to run, beside SYNDICATE_BET_SLIP (None = no extra switch).
+    switch: str | None = None
 
 
 RULES: tuple[Rule, ...] = (
@@ -138,15 +147,29 @@ RULES: tuple[Rule, ...] = (
     Rule("S_sheet_value_nba", "pregame", "nba", "prop", (),
          "Cheat sheet Value, DraftKings / Fanatics itself 2%+ over the no-vig fair, sim backs the side "
          "(sheets 11-13..12-07 at DK/Fanatics: 30 rows, ROI -0.7% on 29 graded; the section's +3.4% CLV is at the "
-         "best of ~6 books)", level=SHADOW, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0),
+         "best of ~6 books)", level=SHADOW, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0, switch=SHEET_FLAG),
     Rule("S_sheet_value_nhl", "pregame", "nhl", "prop", (),
          "Cheat sheet Value, DraftKings / Fanatics itself 2%+ over the no-vig fair, sim backs the side "
          "(sheets 11-13..12-07 at DK: 10 rows, +13.5% on 8 graded; the section's +2.2% CLV is at the best book)",
-         level=SHADOW, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0),
+         level=SHADOW, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0, switch=SHEET_FLAG),
     Rule("S_sheet_value_nfl", "pregame", "nfl", "prop", (),
          "Cheat sheet Value, DraftKings / Fanatics itself 2%+ over the no-vig fair, sim backs the side "
          "(sheets 11-13..12-07 at DK/Fanatics: 15 rows, -28 to -35% on 15 graded, noise)",
-         level=SHADOW, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0),
+         level=SHADOW, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0, switch=SHEET_FLAG),
+    # The same sheet Value lines graded at BetMGM on PAPER (SYNDICATE_BET_SLIP_BETMGM_PAPER): logged at BetMGM's
+    # current price, tracked to its close, graded; never shown, never promoted, never placed.
+    Rule("M_sheet_value_nba", "pregame", "nba", "prop", (),
+         "PAPER at BetMGM: cheat sheet Value where BetMGM itself is 2%+ over the no-vig fair (sheet Value at BetMGM "
+         "11-13..12-07: NBA 116 bets +10.5%)", level=PAPER, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0,
+         books=("betmgm",), switch=BETMGM_PAPER_FLAG),
+    Rule("M_sheet_value_nhl", "pregame", "nhl", "prop", (),
+         "PAPER at BetMGM: cheat sheet Value where BetMGM itself is 2%+ over the no-vig fair (NHL 195 bets +2.3%)",
+         level=PAPER, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0, books=("betmgm",),
+         switch=BETMGM_PAPER_FLAG),
+    Rule("M_sheet_value_nfl", "pregame", "nfl", "prop", (),
+         "PAPER at BetMGM: cheat sheet Value where BetMGM itself is 2%+ over the no-vig fair (NFL: no BetMGM record "
+         "yet)", level=PAPER, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0, books=("betmgm",),
+         switch=BETMGM_PAPER_FLAG),
 )
 
 
@@ -208,10 +231,14 @@ def board_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
     return value if value > 0 else None
 
 
+def _switch_on(name: str, env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(name) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
 def active_rules(env: Mapping[str, str] | None = None) -> tuple[Rule, ...]:
-    """The rules this build runs: every grid rule, plus the sheet rules when their own switch is on."""
-    sheet_on = sheet_value_enabled(env)
-    return tuple(r for r in RULES if r.source == "grid" or (r.source == "sheet" and sheet_on))
+    """The rules this build runs: every rule with no switch of its own, plus each switched rule whose switch is on."""
+    return tuple(r for r in RULES if r.switch is None or _switch_on(r.switch, env))
 
 
 def unit_dollars(env: Mapping[str, str] | None = None) -> float:
@@ -584,7 +611,7 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
     rule = c.rule
     live = rule.phase == "live"
     max_seen = LIVE_BOOK_MAX_SEEN_AGE_SECONDS if live else PREGAME_BOOK_MAX_SEEN_AGE_SECONDS
-    book, quotes = best_book(c.row, c.side, line=c.line, max_seen_age=max_seen)
+    book, quotes = best_book(c.row, c.side, line=c.line, max_seen_age=max_seen, books=rule.books)
     if book is None:
         counts["no_current_dk_fanatics_price"] = counts.get("no_current_dk_fanatics_price", 0) + 1
         return None
@@ -687,6 +714,8 @@ def _wilson_free_roi_ci(pnls: list[float]) -> tuple[float | None, float | None]:
 
 def effective_level(rule: Rule, record: Mapping[str, Any] | None) -> str:
     """lean -> bet on the rule's own forward record at these books; `dropped` when it loses beyond noise."""
+    if rule.level == PAPER:  # a paper rule is a reading, never a shown pick, whatever its record says
+        return PAPER
     rec = (record or {}).get("rules", {}).get(rule.id) if isinstance(record, Mapping) else None
     if not isinstance(rec, Mapping):
         return rule.level
@@ -716,7 +745,7 @@ def summarize(picks: Iterable[Mapping[str, Any]], results: Mapping[str, Mapping[
         res = results.get(pid) or {}
         trk = tracks.get(pid) or {}
         targets = [bucket("rules", str(p.get("rule_id"))), bucket("levels", str(p.get("level")))]
-        if _norm(p.get("level")) != SHADOW:  # a shadow pick was never shown: it stays out of the slip's own record
+        if _norm(p.get("level")) not in (SHADOW, "paper"):  # never shown: kept out of the slip's own record
             targets += [bucket("sports", str(p.get("sport"))), bucket("all", "all")]
         outcome = _norm(res.get("result"))
         dec = american_to_decimal(p.get("price"))
@@ -852,13 +881,16 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
     order = {r.id: i for i, r in enumerate(RULES)}
     best: dict[tuple, dict[str, Any]] = {}
     for p in picks:
-        k = (p.get("level") == SHADOW, p["event_id"], p["market"], _norm(p.get("player")), p["side"])
+        hidden = p.get("level") in (SHADOW, PAPER)
+        # A hidden pick is keyed by its book too, so the DK/Fanatics shadow and the BetMGM paper reading of one line
+        # are both kept.
+        k = (hidden, p["book"] if hidden else "", p["event_id"], p["market"], _norm(p.get("player")), p["side"])
         cur = best.get(k)
         if cur is None or (order[p["rule_id"]], -american_to_decimal(p["price"])) < (
                 order[cur["rule_id"]], -american_to_decimal(cur["price"])):
             best[k] = p
-    shown = [p for p in best.values() if p.get("level") != SHADOW]
-    shadow = [p for p in best.values() if p.get("level") == SHADOW]
+    shown = [p for p in best.values() if p.get("level") not in (SHADOW, PAPER)]
+    shadow = [p for p in best.values() if p.get("level") in (SHADOW, PAPER)]
 
     logged = _log_new_picks(sport, date_str, shown + shadow)
     tracked = _update_tracks(rows, sport, date_str, now)
