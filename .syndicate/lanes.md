@@ -1073,7 +1073,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### football-model-rungs — OPEN — opened 2026-12-06 — session 3f2eb516-a358-450d-82ce-752a798b5b31
 - Area: football
 - Goal: Price every Polymarket/Kalshi football rung (coordinator 12-06 for Amyn: ALL venue lines): model-only spreads_alt/totals_alt rows per segment (full/h1/h2/q1-q4) at every half-point line from the pregame sim sidecar, as an artifact execution replays against venue rungs before its join un-refuses NFL/NCAAF alt rows (alt_line_league_not_measured). Nothing reads it until then; props next.
-- Files: syndicate/features/shared/football_model_rungs.py (NEW), scripts/build_football_model_rungs.py (NEW), tests/test_football_model_rungs.py (NEW)
+- Files: syndicate/features/shared/football_model_rungs.py (NEW), scripts/build_football_model_rungs.py (NEW), tests/test_football_model_rungs.py (NEW), syndicate/features/shared/board_enrichment.py (the NFL rung hook after add_nfl_prop_rung_rows only), syndicate/features/nfl/pass_completions.py (NEW), scripts/build_nfl_pass_completion_inputs.py (NEW), tests/test_nfl_pass_completions.py (NEW)
 - Hypothesis: n/a (coverage build; the replay by execution is the measurement)
 - Falsification test: n/a
 - Verification: artifact rows for today's NFL slate: every game matched to an odds event_id, per-segment row counts, P(home)+P(away)=1
