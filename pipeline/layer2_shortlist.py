@@ -30,6 +30,9 @@ from __future__ import annotations
 
 import functools
 import json
+import os
+import threading
+import time
 from typing import Any, Iterable, Mapping
 
 
@@ -980,10 +983,82 @@ def _reports_book_quote_cache_stats(build):
     return reported
 
 
+# `SYNDICATE_LAYER2_SPORT_TIMING=1` (lane `board-memory-owner`, 2026-12-08). The board
+# build's largest stage is `layer2_shortlist_build`: 85 builds 08:45-13:50Z read a median
+# 48.9 s (40% of wall), growing 37.3 -> 57.1 s from the first to the last five builds.
+# About 44 s of it passes before its first log line, so no log names the sport or the
+# section. This prints ONE line per build: pre-loop, per-sport (wall and thread CPU) and
+# post-loop seconds. Unlike the profiler above it costs nothing measurable. Absent / off =
+# the loop iterates `sport_slugs` itself and nothing is printed.
+_SPORT_TIMING_ENV = "SYNDICATE_LAYER2_SPORT_TIMING"
+_SPORT_TIMING = threading.local()
+
+
+def _sport_timing_enabled() -> bool:
+    return str(os.environ.get(_SPORT_TIMING_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def _timed_sports(sport_slugs: Iterable[str]) -> Iterable[str]:
+    """`sport_slugs` itself when the switch is off (or no build is being timed); else a
+    generator that records each iteration's wall and thread-CPU seconds."""
+    state = getattr(_SPORT_TIMING, "build", None)
+    if state is None:
+        return sport_slugs
+
+    def _gen():
+        state["loop_start"] = time.perf_counter()
+        try:
+            for slug in sport_slugs:
+                wall0, cpu0 = time.perf_counter(), time.thread_time()
+                try:
+                    yield slug
+                finally:
+                    state["sports"].append(
+                        (str(slug or "").strip().lower() or "?", time.perf_counter() - wall0, time.thread_time() - cpu0)
+                    )
+        finally:
+            state["loop_end"] = time.perf_counter()
+
+    return _gen()
+
+
+def _reports_sport_timing(build):
+    @functools.wraps(build)
+    def timed(*args, **kwargs):
+        if not _sport_timing_enabled():
+            return build(*args, **kwargs)
+        state = {"t0": time.perf_counter(), "sports": [], "loop_start": None, "loop_end": None}
+        _SPORT_TIMING.build = state
+        try:
+            return build(*args, **kwargs)
+        finally:
+            _SPORT_TIMING.build = None
+            try:
+                end = time.perf_counter()
+                loop_start = state["loop_start"] if state["loop_start"] is not None else end
+                loop_end = state["loop_end"] if state["loop_end"] is not None else end
+                per_sport = {
+                    slug: {"wall_s": round(wall, 2), "cpu_s": round(cpu, 2)}
+                    for slug, wall, cpu in sorted(state["sports"], key=lambda item: -item[1])
+                }
+                print(
+                    "[layer2_shortlist] LAYER2_STAGE_TIMING "
+                    f"date={args[0] if args else kwargs.get('selected_date')} total_s={end - state['t0']:.2f} "
+                    f"pre_loop_s={loop_start - state['t0']:.2f} loop_s={loop_end - loop_start:.2f} "
+                    f"post_loop_s={end - loop_end:.2f} per_sport={json.dumps(per_sport, sort_keys=False)}",
+                    flush=True,
+                )
+            except Exception as exc:  # noqa: BLE001 -- an instrument must not cost the build
+                print(f"[layer2_shortlist] LAYER2_STAGE_TIMING_FAILED {type(exc).__name__}: {exc}", flush=True)
+
+    return timed
+
+
 # `SYNDICATE_LAYER2_SHORTLIST_PROFILE=all` (or a date) profiles a real build. The
 # stage's cost per 1k candidates about doubled on uncontended builds 2026-09-17..18
 # (2.3-3.4 s to 5.4 s), and logs cannot name the leaf.
 @_reports_book_quote_cache_stats
+@_reports_sport_timing
 @_profiled_by_date("SYNDICATE_LAYER2_SHORTLIST_PROFILE", label="layer2_shortlist")
 def build_layer2_shortlist(
     selected_date: str,
@@ -1187,7 +1262,7 @@ def build_layer2_shortlist(
     opportunities: list[dict[str, Any]] = []
     per_sport_stats: dict[str, Any] = {}
 
-    for sport_slug in sport_slugs:
+    for sport_slug in _timed_sports(sport_slugs):
         sport = str(sport_slug or "").strip().lower()
         if not sport:
             continue
