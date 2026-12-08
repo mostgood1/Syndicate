@@ -11,7 +11,7 @@ and closed-lane archiving could only ever recover 9% of the overage.
 WHAT IT KEEPS, as a stated policy rather than a per-block judgement:
 
   - the header (the lane stays OPEN; this tool never changes lane status)
-  - contract keys -- Goal / Why / Files / Hypothesis / Falsification test /
+  - contract keys -- Goal / Why / Files / Area / Cross-area / Hypothesis / Falsification test /
     Verification / Blocked by / GOAL VERDICT -- **and their whole subtrees**
   - the newest dated top-level entry
   - every line still marking work OUTSTANDING: OWED / LEFT: / STILL / NOT MET /
@@ -77,7 +77,7 @@ LF = "\n"
 EM = "—"
 
 CONTRACT = re.compile(r"^\s*-\s*(Goal|Why|Files|Hypothesis|Falsification test|"
-                      r"Verification|Blocked by|GOAL VERDICT)\b", re.I)
+                      r"Verification|Blocked by|GOAL VERDICT|Area|Cross-area)\b", re.I)
 OUTSTANDING = re.compile(r"\bOWED\b|\bLEFT:|\bSTILL\b|NOT MET|\bTODO\b")
 DATE = re.compile(r"20\d\d-\d\d-\d\d")
 OPEN_RE = re.compile(r"^### \S+ — OPEN\b")
