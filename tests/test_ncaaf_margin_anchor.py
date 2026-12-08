@@ -124,9 +124,19 @@ def test_solver_never_calls_the_pilot_when_off_or_without_market():
 
 def test_solver_accepts_a_zero_market_margin():
     # A pick'em is a real market (0.0), not a missing one.
-    result = A.solve_margin_shift(lambda d: 4.0 + 45.0 * d, 0.0, 1.0)
+    result = A.solve_margin_shift(lambda d: 4.0 + 45.0 * d, 0.0, 1.0)  # slope inside the bounds
     assert result.reason == "solved"
     assert abs(4.0 + 45.0 * result.shift) < 1e-9
+
+
+def test_solver_bounds_a_noisy_secant_slope():
+    # A pilot whose second reading is noise-dominated (slope ~400) must not shrink the step to nothing.
+    calls = iter([3.0, 3.0 + 400.0 * (2.0 / A.MARGIN_INITIAL_SLOPE)])
+    result = A.solve_margin_shift(lambda d: next(calls), 5.0, 1.0)
+    assert result.reason == "solved_bounded_slope"
+    d1 = 2.0 / A.MARGIN_INITIAL_SLOPE
+    m1 = 3.0 + 400.0 * d1
+    assert result.shift == pytest.approx(d1 + (5.0 - m1) / A.MARGIN_SLOPE_BOUNDS[1])
 
 
 def test_solver_clamps_a_wild_market_margin():

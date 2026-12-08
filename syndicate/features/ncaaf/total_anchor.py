@@ -131,9 +131,13 @@ def _clamp(value: float) -> float:
 # ---------------------------------------------------------------------------
 
 MARGIN_ENV = "SYNDICATE_NCAAF_MARGIN_CLOSE_ANCHOR"
-#: Points of mean margin per unit of d (home +d, away -d), measured 12-08 near d=0
-#: by the same pilot design; refined by the secant step either way.
-MARGIN_INITIAL_SLOPE = 45.0
+#: Points of mean margin per unit of d (home +d, away -d). Measured 12-08 from the
+#: first nine L25 backtest solves: about 35 (25-45 on moves of 3+ points).
+MARGIN_INITIAL_SLOPE = 35.0
+#: The secant slope is BOUNDED to this range. On a small move the pilot noise (60
+#: seeds, ~1 point on the mean) swamps m1 - m0 even with common seeds: measured
+#: 12-08, a 1.4-point move read a slope of 102 and a 3.1-point move 17.
+MARGIN_SLOPE_BOUNDS = (20.0, 70.0)
 #: +/- 0.6 is about +/- 27 points of margin; a larger gap is a bad join.
 MARGIN_MAX_SHIFT = 0.6
 
@@ -193,8 +197,10 @@ def solve_margin_shift(
     slope = (m1 - m0) / d1 if d1 else 0.0
     if slope <= 5.0:
         return MarginAnchorResult(d1, m0, target, market, "first_step")
-    shift = _clamp_margin(d1 + (target - m1) / slope)
-    reason = "clamped" if abs(shift) >= MARGIN_MAX_SHIFT else "solved"
+    lo, hi = MARGIN_SLOPE_BOUNDS
+    bounded = min(hi, max(lo, slope))
+    shift = _clamp_margin(d1 + (target - m1) / bounded)
+    reason = "clamped" if abs(shift) >= MARGIN_MAX_SHIFT else ("solved" if bounded == slope else "solved_bounded_slope")
     return MarginAnchorResult(shift, m0, target, market, reason)
 
 
