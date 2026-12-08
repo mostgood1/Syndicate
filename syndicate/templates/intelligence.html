@@ -522,6 +522,10 @@
   // initializes to "All", not implicitly "today".
   const TODAY_ISO = "{{ initial_intelligence_today_iso | default('', true) }}";
   // RAIL TIERS switch (SYNDICATE_RAIL_EDGE_TIERS; absent = on): see liveRailEdgeTier in the LIVE RAIL LINES block.
+  // ROW WINDOW (SYNDICATE_BOARD_ROW_WINDOW; absent / 0 = off, lane surface-consistency-oversight 2026-12-08): the
+  // blotter draws its first N rows and a "Show more" button instead of every row. A fleet CPU profile of the board's
+  // first full render (12-08) put 4-7.5 s in renderBlotter for ~2,900 rows, most of it the table's innerHTML parse.
+  const BOARD_ROW_WINDOW = {{ (board_row_window | default(0)) | int }};
   const RAIL_EDGE_TIERS_ON = {{ 'false' if rail_edge_tiers_enabled is defined and not rail_edge_tiers_enabled else 'true' }};
   // Green by graded group + its reason (SYNDICATE_RAIL_EDGE_REASONS; absent = on): liveRailCellGrade in that block.
   const RAIL_EDGE_REASONS_ON = {{ 'false' if rail_edge_reasons_enabled is defined and not rail_edge_reasons_enabled else 'true' }};
@@ -5563,7 +5567,13 @@
       button.addEventListener("click", () => {
         const key = button.getAttribute("data-top-rail-pick");
         if (!key) return;
-        const row = document.querySelector(`#board-cards [data-pick-id="${CSS.escape(key)}"]`);
+        let row = document.querySelector(`#board-cards [data-pick-id="${CSS.escape(key)}"]`);
+        if (!row && blotterRowLimit() !== Infinity) {
+          // The row window left it undrawn: draw every row, then jump.
+          state.blotterRowLimit = Number.MAX_SAFE_INTEGER;
+          renderBoardBody();
+          row = document.querySelector(`#board-cards [data-pick-id="${CSS.escape(key)}"]`);
+        }
         if (!row) return;
         row.scrollIntoView({ behavior: "smooth", block: "center" });
         row.classList.add("is-flashed");
@@ -5916,6 +5926,14 @@
     return `<span class="board-blotter__age${stale ? " board-blotter__age--stale" : ""}" title="Since this book last moved the number">${escapeHtml(text || "&mdash;")}</span>`;
   }
 
+  // How many blotter rows to draw: all of them unless the row window is on; then the window, grown by "Show more"
+  // (state.blotterRowLimit), and everything once a top-rail jump needed a row past it.
+  function blotterRowLimit() {
+    const win = typeof BOARD_ROW_WINDOW === "number" ? BOARD_ROW_WINDOW : 0;
+    if (!(win > 0)) return Infinity;
+    return Math.max(win, Number(state.blotterRowLimit) || 0);
+  }
+
   function renderBlotter(items) {
     const container = document.getElementById("board-cards");
     if (!container) return;
@@ -5929,6 +5947,8 @@
     const activeColumn = BLOTTER_COLUMNS.find((col) => col.key === state.sortColumn) || BLOTTER_COLUMNS.find((col) => col.key === "score");
     const sortDirection = state.sortColumn ? state.sortDirection : "desc";
     const sorted = items.slice().sort((a, b) => compareBlotterItems(a, b, activeColumn, sortDirection));
+    const rowLimit = blotterRowLimit();
+    const shownRows = sorted.length > rowLimit ? sorted.slice(0, rowLimit) : sorted;
     const anyLive = sorted.some((item) => recommendationState(item) === "live");
     const visibleColumns = BLOTTER_COLUMNS.filter((col) => !col.liveOnly || anyLive);
     const headerCells = visibleColumns.map((col) => {
@@ -5943,7 +5963,7 @@
             <tr>${headerCells}<th><span class="board-visually-hidden">Actions</span></th></tr>
           </thead>
           <tbody>
-            ${sorted.map((item) => {
+            ${shownRows.map((item) => {
               const edge = edgeValue(item);
               const tier = edgeTier(edge);
               const itemState = recommendationState(item);
@@ -6100,8 +6120,16 @@
             }).join("")}
           </tbody>
         </table>
+        ${shownRows.length < sorted.length ? `<div class="board-blotter__more"><button type="button" class="board-blotter__more-btn" data-blotter-more>Show ${Math.min(BOARD_ROW_WINDOW, sorted.length - shownRows.length).toLocaleString()} more</button> <span class="board-blotter__more-count">${shownRows.length.toLocaleString()} of ${sorted.length.toLocaleString()} shown</span></div>` : ""}
       </div>
     `;
+    const moreButton = container.querySelector("[data-blotter-more]");
+    if (moreButton) {
+      moreButton.addEventListener("click", () => {
+        state.blotterRowLimit = rowLimit + BOARD_ROW_WINDOW;
+        renderBoardBody();
+      });
+    }
     container.querySelectorAll("[data-portfolio-action]").forEach((button) => {
       button.addEventListener("click", (event) => {
         event.preventDefault();

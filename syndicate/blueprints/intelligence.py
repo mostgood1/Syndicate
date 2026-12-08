@@ -2692,6 +2692,15 @@ def _slim_embedded_board_payload(response: Any) -> Any:
     return _cap_embed_rows(_drop_embed_unread_row_fields(_drop_unconsumed_row_diagnostics(slim)))
 
 
+def _board_row_window() -> int:
+    """`SYNDICATE_BOARD_ROW_WINDOW`: how many blotter rows the board page draws before a "Show more" button.
+    Absent / 0 / junk = OFF (every row, as before). Display only; lane surface-consistency-oversight 2026-12-08."""
+    try:
+        return max(0, int(str(os.environ.get("SYNDICATE_BOARD_ROW_WINDOW") or "0").strip()))
+    except ValueError:
+        return 0
+
+
 def _home_embed_row_cap() -> int:
     """`SYNDICATE_HOME_EMBED_ROW_CAP`: how many `ranked_all` rows the HTML embed carries. Absent / 0 / junk = OFF."""
     try:
@@ -3095,6 +3104,7 @@ def intelligence_home():
             rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
             rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
             rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
+            board_row_window=_board_row_window(),
             initial_intelligence_today_iso=central_today_iso(),
         )
     payload = _intelligence_page_payload(selected_date, force_refresh=True)
@@ -3142,6 +3152,7 @@ def intelligence_home():
         rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
         rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
         rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
+        board_row_window=_board_row_window(),
         initial_intelligence_today_iso=selected_date,
     )
 

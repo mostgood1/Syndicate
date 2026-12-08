@@ -2241,6 +2241,26 @@ table.board-blotter tbody tr:last-child td {
   font-weight: 700;
 }
 
+/* Row window (SYNDICATE_BOARD_ROW_WINDOW, default off): the "Show more" bar under a capped blotter. */
+.board-blotter__more {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.5rem;
+  color: var(--cards-text-dim, #64748b);
+  font-size: 0.85rem;
+}
+
+.board-blotter__more-btn {
+  cursor: pointer;
+  padding: 0.35rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--cards-border, #334155);
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+
 .board-blotter__muted {
   color: var(--cards-text-dim, #64748b);
 }
