@@ -68,6 +68,18 @@ BLOCKS_ENV = "SYNDICATE_NBA_PROP_RUNG_BLOCKS"
 EXTEND_BAND = (0.005, 0.995)
 BLOCKS_GRID: dict[str, tuple[str, float, float]] = {"player_blocks": ("blk", 1.0, 0.5)}
 UNANCHORED_BASIS = "nba_sim_player_ladder_unanchored"
+# LEVEL SHIFT (2026-12-08, execution's band split, one slate): unanchored rows sat BELOW both venues beyond what anchored
+# rows in the same probability band show (under 10%: +0.074/+0.115 vs +0.021/+0.017; 10-30%: +0.049/+0.047 vs ~0), so
+# the sim's level for these players reads low, not just the venues' long-shot pricing. With
+# SYNDICATE_NBA_PROP_RUNG_LEVEL_SHIFT on (and EXTEND on), an unanchored player-stat borrows the level the books set on
+# that SAME player's anchored stats: ratio = mean over his anchored stats of (sim mean + anchor shift) / sim mean, and
+# the unanchored ladder is shifted by (ratio - 1) x its own sim mean. A player with no anchored stat takes his game's
+# median ratio. Ratios are clipped to LEVEL_RATIO_CLIP; stats with a sim mean under LEVEL_MIN_MEAN do not vote. Rows stay
+# marked (basis LEVEL_SHIFTED_BASIS) until outcomes grade them.
+LEVEL_ENV = "SYNDICATE_NBA_PROP_RUNG_LEVEL_SHIFT"
+LEVEL_SHIFTED_BASIS = "nba_sim_player_ladder_unanchored_level_shifted"
+LEVEL_RATIO_CLIP = (0.5, 2.0)
+LEVEL_MIN_MEAN = 1.0
 UNANCHORED_EDGE_REASON = (
     "rung priced from the sim's own player ladder: no sportsbook quotes this player's stat, so there is no market "
     "level to anchor to; no edge is published"
@@ -89,6 +101,15 @@ def extend_enabled(env: Mapping[str, str] | None = None) -> bool:
 
 def blocks_enabled(env: Mapping[str, str] | None = None) -> bool:
     return _on(BLOCKS_ENV, env)
+
+
+def level_shift_enabled(env: Mapping[str, str] | None = None) -> bool:
+    return _on(LEVEL_ENV, env)
+
+
+def hist_mean(hist: Mapping[int, int]) -> float | None:
+    total = sum(hist.values())
+    return None if total <= 0 else sum(v * c for v, c in hist.items()) / total
 
 
 def grid_for(env: Mapping[str, str] | None = None) -> dict[str, tuple[str, float, float]]:
@@ -141,6 +162,7 @@ def add_nba_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
     if band is None:
         band = EXTEND_BAND if extend else fmr.P_BAND
     new_rows: list[dict[str, Any]] = []
+    ratios: dict[tuple[Any, str], list[float]] = {}   # (event_id, player key) -> anchored level / sim level, per stat
     for (_event, label, segment, _player), slot in fmr._main_rows(grid, kind="prop", markets=markets).items():
         market = label.strip().lower()
         main = slot["main"]
@@ -165,6 +187,10 @@ def add_nba_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
             bump(refused, "anchor_unsolvable")
             continue
         shift, p_above = solved
+        sim_mean = hist_mean(hist)
+        if fair is not None and sim_mean is not None and sim_mean >= LEVEL_MIN_MEAN:
+            ratios.setdefault((main.get("event_id"), str(entry.player_id or entry.player_name)), []).append(
+                (sim_mean + shift) / sim_mean)
         anchor = {"center": center, "main_line": center, "market": label, "segment": "full",
                   "main_fair": None if fair is None else round(float(fair), 4), "shift": round(shift, 3),
                   "model_mean": entry.means.get(stat), "sim_draws": entry.sim_draws,
@@ -179,7 +205,8 @@ def add_nba_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
             bump(added, stat)
     out: dict[str, Any] = {"rows_added": added, "rows_total": len(new_rows), "refused": refused}
     if extend:
-        out["unanchored"] = _add_unanchored_rows(grid, index, new_rows, markets, now, band)
+        out["unanchored"] = _add_unanchored_rows(grid, index, new_rows, markets, now, band,
+                                                 ratios if level_shift_enabled(env) else None)
         out["rows_total"] = len(new_rows)
     grid.extend(new_rows)
     return out
@@ -187,7 +214,8 @@ def add_nba_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
 
 def _add_unanchored_rows(grid: list[Any], index: Any, new_rows: list[dict[str, Any]],
                          markets: Mapping[str, tuple[str, float, float]], now: Any,
-                         band: tuple[float, float]) -> dict[str, Any]:
+                         band: tuple[float, float],
+                         ratios: Mapping[tuple[Any, str], list[float]] | None = None) -> dict[str, Any]:
     """Rows for every sim player-stat with NO book row, in a pregame game the board carries. The game is found through
     its own book prop rows (each matched to a sim entry gives the sim's (date, home, away)); a game with no book prop
     row gets nothing. Appends to `new_rows`; returns counts."""
@@ -210,8 +238,21 @@ def _add_unanchored_rows(grid: list[Any], index: Any, new_rows: list[dict[str, A
         games.setdefault(event, {"tris": (entry.slate_date, entry.home_tri, entry.away_tri), "template": row})
         covered.add((event, str(row.get("market") or "").strip().lower(), key))
         spelling.setdefault((event, key), str(row.get("player_name") or entry.player_name))
+    def clip(x: float) -> float:
+        return min(LEVEL_RATIO_CLIP[1], max(LEVEL_RATIO_CLIP[0], x))
+
+    level_source: dict[str, int] = {}
     for event, game in games.items():
         seen: set[str] = set()
+        player_ratio: dict[str, float] = {}
+        if ratios is not None:
+            for (ev, pk), vals in ratios.items():
+                if ev == event and vals:
+                    player_ratio[pk] = clip(sum(vals) / len(vals))
+        game_vals = sorted(player_ratio.values())
+        game_ratio = None if not game_vals else (
+            game_vals[len(game_vals) // 2] if len(game_vals) % 2 else
+            (game_vals[len(game_vals) // 2 - 1] + game_vals[len(game_vals) // 2]) / 2.0)
         entries = [e for lst in (index.by_player or {}).values() for e in lst
                    if (e.slate_date, e.home_tri, e.away_tri) == game["tris"]]
         template = {k: game["template"].get(k) for k in fmr._IDENTITY if k in game["template"]}
@@ -228,11 +269,22 @@ def _add_unanchored_rows(grid: list[Any], index: Any, new_rows: list[dict[str, A
                     continue
                 items = [(float(v), float(c)) for v, c in hist.items()]
                 total = sum(c for _, c in items)
+                basis, shift, ratio, source = UNANCHORED_BASIS, 0.0, None, None
+                if ratios is not None:
+                    ratio, source = (player_ratio[key], "player") if key in player_ratio else (game_ratio, "game")
+                    if ratio is None:
+                        source = "none"
+                    else:
+                        shift = (ratio - 1.0) * (hist_mean(hist) or 0.0)
+                        basis = LEVEL_SHIFTED_BASIS
+                    level_source[source] = level_source.get(source, 0) + 1
                 anchor = {"center": None, "main_line": None, "market": market, "segment": "full", "main_fair": None,
-                          "shift": 0.0, "model_mean": entry.means.get(stat), "sim_draws": entry.sim_draws,
-                          "basis": UNANCHORED_BASIS}
-                for rung in rungs_for(market, hist, 0.0, markets):
-                    p = fmr._smoothed_p_above(items, total, rung, 0.0)
+                          "shift": round(shift, 3), "model_mean": entry.means.get(stat), "sim_draws": entry.sim_draws,
+                          "basis": basis}
+                if ratios is not None:
+                    anchor.update(level_ratio=None if ratio is None else round(ratio, 4), level_source=source)
+                for rung in rungs_for(market, hist, shift, markets):
+                    p = fmr._smoothed_p_above(items, total, rung, shift)
                     if not (band[0] <= p <= band[1]):
                         continue
                     row = dict(template)
@@ -241,9 +293,12 @@ def _add_unanchored_rows(grid: list[Any], index: Any, new_rows: list[dict[str, A
                                consensus={}, books=[], books_quoting=0, cells={}, best={},
                                synthetic=fmr.BOARD_SOURCE, rung_anchor=dict(anchor))
                     row["projection"] = refuse_published_certainty({
-                        "source": fmr.BOARD_SOURCE, "basis": UNANCHORED_BASIS, "side": "over",
+                        "source": fmr.BOARD_SOURCE, "basis": basis, "side": "over",
                         "model_prob_over": round(p, 4), "market_fair_prob_over": None, "edge_vs_market_pct": None,
                         "edge_unavailable_reason": UNANCHORED_EDGE_REASON, "rung_anchor": dict(anchor)})
                     new_rows.append(row)
                     added[stat] = added.get(stat, 0) + 1
-    return {"games": len(games), "rows_added": added}
+    out: dict[str, Any] = {"games": len(games), "rows_added": added}
+    if ratios is not None:
+        out["level_source"] = level_source
+    return out

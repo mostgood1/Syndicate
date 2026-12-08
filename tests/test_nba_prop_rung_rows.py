@@ -174,3 +174,32 @@ def test_blocks_only_with_their_own_switch():
     lines = sorted(r["line"] for r in _syn(grid))
     assert lines and 1.5 not in lines and all((x - 0.5) % 1 == 0 for x in lines)
     assert npr.grid_for({}) == npr.RUNG_GRID and "player_blocks" in npr.grid_for({npr.BLOCKS_ENV: "1"})
+
+
+def test_level_shift_borrows_the_players_own_anchored_level():
+    lev = {npr.EXTEND_ENV: "on", npr.LEVEL_ENV: "on"}
+    # the books put the star's points ABOVE the sim's (fair 0.80 at 26.5 vs a sim centred at 25): ratio > 1
+    base, shifted = [_main(over=-400, under=300)], [_main(over=-400, under=300)]
+    npr.add_nba_prop_rung_rows(base, _index2(), now=NOW, env=EXT)
+    cov = npr.add_nba_prop_rung_rows(shifted, _index2(), now=NOW, env=lev)
+    def reb(grid):
+        return {r["line"]: r for r in _syn(grid) if r["player_name"] == "Donovan Mitchell" and r["market"] == "player_rebounds"}
+    b, s = reb(base), reb(shifted)
+    common = sorted(set(b) & set(s))
+    assert common and all(s[x]["projection"]["model_prob_over"] > b[x]["projection"]["model_prob_over"] for x in common)
+    assert all(r["projection"]["basis"] == npr.LEVEL_SHIFTED_BASIS for r in s.values())
+    assert all(r["rung_anchor"]["level_source"] == "player" and r["rung_anchor"]["level_ratio"] > 1 for r in s.values())
+    # the bench player has no anchored stat: he takes the game's median ratio
+    bench = [r for r in _syn(shifted) if r["player_name"] == "Bench Guy"]
+    assert bench and all(r["rung_anchor"]["level_source"] == "game" for r in bench)
+    assert cov["unanchored"]["level_source"]["player"] >= 1 and cov["unanchored"]["level_source"]["game"] >= 1
+
+
+def test_level_shift_needs_extend_and_is_off_by_default():
+    grid = [_main()]
+    npr.add_nba_prop_rung_rows(grid, _index2(), now=NOW, env={npr.LEVEL_ENV: "on"})
+    assert {r["player_name"] for r in _syn(grid)} == {"Donovan Mitchell"}
+    grid = [_main()]
+    cov = npr.add_nba_prop_rung_rows(grid, _index2(), now=NOW, env=EXT)
+    assert "level_source" not in cov["unanchored"]
+    assert all(r["projection"]["basis"] != npr.LEVEL_SHIFTED_BASIS for r in _syn(grid))
