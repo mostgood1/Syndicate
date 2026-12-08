@@ -1340,6 +1340,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: tests: off sends no request and writes nothing, shadow reaches the network, E0_adj == E0 + 2.86 x; fleet: after shadow load, qb_status_<date>.json captures before each week-15 kickoff
 - Blocked by: none
+- STATUS 2026-12-08 11:30 AM CST: MERGED to main 191be3bdb (PR #214, user "Ok to merge, and add the shadow to the 12-11 restart"). Shadow = REFRESH_WORKER__SYNDICATE_NFL_QB_CHANGE_ADJ=shadow at the 12-11 drained up (fleet ops); after-up checks: scheduled_jobs.json nfl-qb-status row, job log CAPTURE mode=shadow + WROTE, captures[-1].served_change false. Betting change no.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
