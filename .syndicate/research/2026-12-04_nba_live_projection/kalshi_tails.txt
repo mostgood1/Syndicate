@@ -1,0 +1,20 @@
+total sd 18.08 bias -1.36 (n 318)
+KXNBASPREAD settled markets 3934
+KXNBASPREAD graded 3484
+KXNBATOTAL settled markets 3645
+KXNBATOTAL graded 3074
+
+ KXNBASPREAD n 3484 games 106
+  |z| 0-0.5: n 1243 hit 0.393 kalshi mid 0.462 ours 0.461 | LL kalshi 0.6579 ours 0.6618
+  |z| 0.5-1: n  793 hit 0.237 kalshi mid 0.274 ours 0.275 | LL kalshi 0.4856 ours 0.4899
+  |z| 1-1.5: n  706 hit 0.091 kalshi mid 0.106 ours 0.112 | LL kalshi 0.2895 ours 0.2907
+  |z| 1.5-2: n  668 hit 0.034 kalshi mid 0.040 ours 0.043 | LL kalshi 0.1460 ours 0.1471
+  |z| 2-2.7: n   74 hit 0.000 kalshi mid 0.021 ours 0.018 | LL kalshi 0.0213 ours 0.0185
+  paper: 1 bets at gap >= 5c, ROI -1.000 (pre-fee), mean price 0.610
+
+ KXNBATOTAL n 3074 games 106
+  |z| 0-0.5: n  966 hit 0.469 kalshi mid 0.502 ours 0.501 | LL kalshi 0.6652 ours 0.6657
+  |z| 0.5-1: n  957 hit 0.479 kalshi mid 0.504 ours 0.500 | LL kalshi 0.5475 ours 0.5469
+  |z| 1-1.5: n  900 hit 0.456 kalshi mid 0.496 ours 0.492 | LL kalshi 0.3526 ours 0.3522
+  |z| 1.5-2: n  250 hit 0.352 kalshi mid 0.380 ours 0.378 | LL kalshi 0.2030 ours 0.2025
+  paper: 1 bets at gap >= 5c, ROI -1.000 (pre-fee), mean price 0.350
