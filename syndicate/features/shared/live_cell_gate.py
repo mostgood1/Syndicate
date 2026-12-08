@@ -166,7 +166,7 @@ def veto_reason(cell: str, veto: Mapping[str, Any] | None) -> str | None:
 # The grade's key is sport|market|segment|phase; the gate's is venue|sport|family|phase. A gate cell's grade is the
 # MOST CAUTIOUS over every full-game grade cell of the same sport and phase whose market `family_of` puts in the same
 # family (so `totals_alt` counts for `total`, `player_points` for `prop`). The venue does not enter: the grade is
-# the model's, graded at consensus prices.
+# the model's, graded at consensus prices. `sheet` rows (a cheat-sheet section, not a market) and `*` rows are skipped.
 GRADE_SURFACE = "decision_engine"
 _GRADE_PHASE = {"pregame": "pregame", "in_game": "live"}
 
@@ -205,7 +205,7 @@ def grade_of_cell(cell: str, doc: Mapping[str, Any] | None) -> dict[str, Any] | 
     for row in doc.get("rows") or ():
         bits = str(row.get("cell_key") or "").split("|")
         if len(bits) == 4 and bits[0] == sport and bits[2] == "full" and bits[3] == gphase \
-                and bits[1] != "*" and family_of({"market": bits[1]}) == family:
+                and bits[1] not in ("*", "sheet") and family_of({"market": bits[1]}) == family:
             keys.add(row["cell_key"])
     grades = [gr for gr in (cell_grades.grade_for(k, doc=doc) for k in sorted(keys)) if gr]
     if not grades:
