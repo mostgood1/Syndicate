@@ -717,6 +717,7 @@ death, never life — do not invert it.
 - 2026-12-08 ~12:10 AM CST GRADING LEAD (from evaluation findings s21 via the coordinator: soccer 35.5% ungraded): fleet scorecard 28d soccer ungraded = cards_not_gradeable 30,148, dnp_void 22,931, player_not_in_box 22,606, match_not_final 850, ambiguous 270, quarter-line 230. BUILT DEFAULT-OFF on PR 192: `SYNDICATE_SOCCER_CARD_GRADING` (espn_match_box records per-player yellow/red from ESPN roster stats; population_outcomes_soccer settles player_to_receive_card / _red_card; old boxes refuse; 4 tests, 38 pass), recovers the 13.6% card share forward from a load. dnp_void is a real void (books void it). player_not_in_box: of 10,679 priced-but-absent rows 11-09..12-06, 6,190 names appear elsewhere in 2026 ESPN logs (real non-squad), 3,142 share a known surname (spelling candidates, AP's surname tier), 1,347 unknown. Loading the card key is treated as a betting change (scorecard/overlay cells). Scripts C:/SyndicateProd/soccer_owner/prop_appear/notinbox.py.
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); AO (soccer live quote age 120 s) and AP (settler surname match). owed: AO quote-age refusals on the first soccer live slate; AP player_not_in_box voids at the next scorecard run; betting change: see the entry
 - CHILD 2026-12-08: lane uefa-display-sims opened in this area by session soccer-owner-thread (scripts/lane_open.py --area soccer).
+- CHILD 2026-12-08: lane soccer-asian-line-pricing opened in this area by session soccer-owner-thread (scripts/lane_open.py --area soccer).
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
@@ -1264,6 +1265,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 gave SAFE for 1 of 20 CLOSED slugs; moved `nfl-segment-regrade-808` to lanes_closed.md (invariants = baseline, 6 pre-existing contested files). Table in .syndicate/log/2026-12-08.md.
+
+### soccer-asian-line-pricing — OPEN — opened 2026-12-08 — session soccer-owner-thread
+- Area: soccer
+- Goal: Live soccer whole (2.0, 0.0) and Asian quarter (.25/.75) totals/spreads lines priced push-aware: model P(win | no push) for whole lines, the two half-stakes for quarter lines, so it compares with the market's de-vigged two-way. Switch SYNDICATE_LIVE_SOCCER_ASIAN_LINES absent=off
+- Files: syndicate/features/shared/live_gameline_join.py (a push_aware_line_prob helper + one switch-gated soccer step in price_distribution_market's totals/spreads branch ONLY), tests/test_soccer_live_asian_lines.py (NEW)
+- Hypothesis: Whole lines read P(over) with the push counted as a loss against a market de-vigged on no-push, so soccer whole-line edges sit ~-16 pp (fleet ledger 12-05..12-08: totals w mean -16.6 n 2,958; spreads w -15.7 n 6,810; half lines +0.9/-4.2)
+- Falsification test: With the switch on in a replay of the same ledger rows, whole/quarter mean edge stays more than 3 pp below the half-line mean
+- Verification: Unit tests (off = byte-identical, whole/quarter/half formula); fleet replay of 12-05..12-08 rows; load only in a window with LOAD YES
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
