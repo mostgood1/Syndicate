@@ -116,3 +116,50 @@ def test_cheat_sheet_record_grades(monkeypatch):
     monkeypatch.setenv(cg.READERS_ENV, "cheat_sheets=on")
     got = bp._shared_sheet_grades()
     assert got["shared_mode"] == "on" and got["shared_grades"]["nba|value"]["status"] == cg.INSUFFICIENT
+
+
+def _static(key, status, games):
+    return {"cell_key": key, "rule": "registry", "status": status, "status_basis": "registry", "flags": ["static"],
+            "sample": {"games": games}, "metrics": {}, "source": {"system": "registry", "as_of": None}}
+
+
+def _dated(key, status, rule="scorecard"):
+    return {"cell_key": key, "rule": rule, "status": status, "status_basis": "x", "flags": [],
+            "sample": {"games": 200}, "metrics": {}, "source": {"system": rule, "as_of": "2026-12-08"}}
+
+
+def test_static_row_under_floor_never_vetoes():
+    from syndicate.features.shared import cell_grades as cg
+    doc = {"rows": [_static("nfl|spreads|full|pregame", cg.PROVEN_LOSES, 15),
+                    _dated("nfl|spreads|full|pregame", cg.UNPROVEN)]}
+    g = cg.grade_for("nfl|spreads|full|pregame", doc=doc)
+    assert g["status"] == cg.UNPROVEN
+
+
+def test_decided_dated_row_supersedes_static_but_thin_one_does_not():
+    from syndicate.features.shared import cell_grades as cg
+    k = "nfl|receptions|full|pregame"
+    big = _static(k, cg.PROVEN_LOSES, 2542)
+    assert cg.grade_for(k, doc={"rows": [big, _dated(k, cg.UNPROVEN)]})["status"] == cg.PROVEN_LOSES
+    assert cg.grade_for(k, doc={"rows": [big, _dated(k, cg.INSUFFICIENT)]})["status"] == cg.PROVEN_LOSES
+    assert cg.grade_for(k, doc={"rows": [big, _dated(k, cg.PARITY)]})["status"] == cg.PARITY
+    beats = _dated(k, cg.PROVEN_BEATS)
+    beats["metrics"] = {"clv_pct": {"value": 1.2, "ci95": [0.4, 2.0]}}
+    assert cg.grade_for(k, doc={"rows": [big, beats]})["status"] == cg.PROVEN_BEATS
+    # among dated rows the most cautious still wins
+    assert cg.grade_for(k, doc={"rows": [big, beats, _dated(k, cg.PROVEN_LOSES, "slip")]}
+                        )["status"] == cg.PROVEN_LOSES
+
+
+def test_lifting_static_to_beats_needs_price_evidence():
+    from syndicate.features.shared import cell_grades as cg
+    k = "soccer|player_shots|full|pregame"
+    big = _static(k, cg.PROVEN_LOSES, 143)
+    brier_win = _dated(k, cg.PROVEN_BEATS)
+    brier_win["metrics"] = {"brier_skill": {"value": 0.005, "ci95": [0.003, 0.007]}}
+    assert cg.grade_for(k, doc={"rows": [big, brier_win]})["status"] == cg.PARITY
+    roi_win = _dated(k, cg.PROVEN_BEATS, "slip")
+    roi_win["metrics"] = {"roi_pct": {"value": 4.0, "ci95": [1.0, 7.0]}}
+    assert cg.grade_for(k, doc={"rows": [big, roi_win]})["status"] == cg.PROVEN_BEATS
+    # with no static row in the cell nothing is capped
+    assert cg.grade_for(k, doc={"rows": [brier_win]})["status"] == cg.PROVEN_BEATS
