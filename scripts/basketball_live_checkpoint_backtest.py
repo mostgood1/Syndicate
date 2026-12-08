@@ -617,7 +617,8 @@ ESPN_TO_TRI = {"GS": "GSW", "NY": "NYK", "SA": "SAS", "NO": "NOP", "UTAH": "UTA"
 
 def _devig(a: Optional[float], b: Optional[float]) -> Optional[float]:
     def imp(o: Optional[float]) -> Optional[float]:
-        if o is None:
+        # American odds live outside (-100, +100); 0 is not a price (it imputed 1.0, lead 2026-10-15).
+        if o is None or -100.0 < o < 100.0:
             return None
         return 100.0 / (o + 100.0) if o > 0 else -o / (-o + 100.0)
 
