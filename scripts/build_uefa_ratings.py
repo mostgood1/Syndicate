@@ -14,8 +14,9 @@ run through the same audited research code (`fit_uefa_outscope_ratings._build`),
 
 Inputs under the root (written by `scripts/fetch_uefa_history.py --out-root <root>/uefa` and
 `scripts/fit_uefa_league_offsets.py pull --root <root>`): `uefa/<comp>/history/uefa_results_*.csv`, `raw/`,
-`domestic_rows.json`, `uefa_flags.json`. `prod_history` is a symlink to the source root (created if absent), so
-the historical in-scope ratings are production's own rows on the fleet's disk.
+`domestic_rows.json`, `uefa_flags.json`. The research code reads production's history from `<root>/prod_history`;
+here that read is pointed straight at the source root instead (no symlink: `<root>` lives INSIDE the source root on
+the fleet, and a link back to its own parent is a loop for any walker -- the backup, the mirror, an rglob).
 
     python scripts/build_uefa_ratings.py --root ~/syndicate-prod/data/soccer_source/uefa_model \
         --source-root ~/syndicate-prod/data/soccer_source [--as-of 2026-12-08] [--holdout-from 2026-07-01]
@@ -67,11 +68,17 @@ def _write_json(path: Path, payload) -> None:
     os.replace(tmp, path)
 
 
-def _ensure_prod_history(root: Path, source_root: Path) -> None:
-    link = root / "prod_history"
-    if link.exists() or link.is_symlink():
+def _point_prod_history_at(source_root: Path) -> None:
+    """`fit_uefa_offsets_prod_ratings._build` reads `ProdRatingIndex(root / "prod_history")`; read the source root."""
+    original = prod.ProdRatingIndex
+    if getattr(original, "_uefa_source_root", None) is not None:
         return
-    link.symlink_to(source_root.resolve(), target_is_directory=True)
+
+    def _index(_ignored_path, *a, **kw):
+        return original(source_root, *a, **kw)
+
+    _index._uefa_source_root = source_root  # type: ignore[attr-defined]
+    prod.ProdRatingIndex = _index
 
 
 def _ll(fit, matches) -> float:
@@ -117,7 +124,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     root, source_root = Path(args.root).expanduser(), Path(args.source_root).expanduser()
     as_of = date.fromisoformat(args.as_of)
-    _ensure_prod_history(root, source_root)
+    _point_prod_history_at(source_root)
 
     placed, flags = prod._placed(root)
     pending, cross, assoc, skipped, appearances, names = research._build(root)
