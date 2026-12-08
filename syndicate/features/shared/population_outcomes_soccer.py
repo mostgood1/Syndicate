@@ -88,6 +88,16 @@ def surname_match_on() -> bool:
     return str(os.environ.get(SURNAME_MATCH_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
 
 
+# PLAYER CARD GRADING (soccer-owner, 2026-12-08), DEFAULT-OFF: the same key as the box writer
+# (`espn_match_box.CARD_GRADING_ENV`). Newly graded rows reach the scorecard and the optimizer overlay's
+# soccer cells, so loading it is treated as a betting change, like the surname tier above.
+CARD_GRADING_ENV = "SYNDICATE_SOCCER_CARD_GRADING"
+
+
+def card_grading_on() -> bool:
+    return str(os.environ.get(CARD_GRADING_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
 LIVE_STATE_PATH_TEMPLATE = "soccer_source/{league}/api/live_state/live_state_{date}.json"
 
 REASON_NOT_HANDLED = "not_handled"
@@ -120,6 +130,11 @@ _GOALSCORER_MARKETS = {
     "player_goal_scorer_anytime": "anytime",
     "player_first_goal_scorer": "first",
     "player_last_goal_scorer": "last",
+}
+# Player card markets, graded only with `SYNDICATE_SOCCER_CARD_GRADING` on (the box records the counts then).
+_PLAYER_CARD_MARKETS = {
+    "player_to_receive_card": "card",
+    "player_to_receive_red_card": "red",
 }
 _PLAYER_STAT_MARKETS = {
     "player_shots": "shots",
@@ -511,7 +526,10 @@ class SoccerPopulationSettler:
             return None, REASON_NOT_HANDLED
         market, segment = _market(shaped, view), _segment(shaped, view)
         # Structural refusals first: they are permanent, and must not wait on a fetch.
-        if _is_card_market(market):
+        if _is_card_market(market) and not (
+            card_grading_on() and market in _PLAYER_CARD_MARKETS and segment == "full"
+            and _norm(shaped.get("player_name"))
+        ):
             return None, REASON_CARDS
         is_player = market in _GOALSCORER_MARKETS or market in _PLAYER_STAT_MARKETS
         if is_player and segment != "full":
@@ -539,7 +557,35 @@ class SoccerPopulationSettler:
             return self._settle_goalscorer(box, _GOALSCORER_MARKETS[market], shaped)
         if market in _PLAYER_STAT_MARKETS:
             return self._settle_player_stat(box, _PLAYER_STAT_MARKETS[market], shaped)
+        if market in _PLAYER_CARD_MARKETS:
+            return self._settle_player_card(box, _PLAYER_CARD_MARKETS[market], shaped)
         return self._settle_corners(box, market, shaped)
+
+    def _settle_player_card(self, box, kind, shaped):
+        """`card`: any yellow or red; `red`: a red (ESPN counts a second-yellow dismissal as a red).
+
+        Only reached with `SYNDICATE_SOCCER_CARD_GRADING` on, and only boxes recorded with it on carry
+        `yellow_cards` / `red_cards`; an older box refuses as `cards_not_gradeable`, never a loss. A player
+        who did not appear voids, as in every player market. `no` wins exactly when `yes` loses.
+        """
+        side = _norm(shaped.get("side"))
+        if side not in _GOALSCORER_SIDES:
+            return None, REASON_UNSETTLEABLE
+        player, why = find_player(box, shaped.get("player_name"))
+        if player is None:
+            return None, why
+        if not player.get("appeared"):
+            return None, REASON_DNP
+        if "yellow_cards" not in player or "red_cards" not in player:
+            return None, REASON_CARDS
+        yellow, red = _as_int(player.get("yellow_cards")), _as_int(player.get("red_cards"))
+        if red is None or (kind == "card" and yellow is None):
+            return None, REASON_STAT_MISSING
+        carded = red >= 1 if kind == "red" else (yellow >= 1 or red >= 1)
+        result = "win" if carded else "loss"
+        if side == "no":
+            result = "loss" if result == "win" else "win"
+        return result, None
 
     def _settle_goalscorer(self, box, kind, shaped):
         """The row's OWN side: a `no` selection wins exactly when `yes` loses (void and refusals alike).
