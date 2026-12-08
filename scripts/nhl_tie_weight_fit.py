@@ -34,6 +34,8 @@ for p in sorted(glob.glob(D + "/processed/predictions_2026-1*.csv")):
         try:
             hp = [float(r[f"period{i}_home_proj"]) for i in (1,2,3)]; ap = [float(r[f"period{i}_away_proj"]) for i in (1,2,3)]
         except Exception: continue
+        # the CSV period columns are pre-anchor; rescale so the settled total ~ production model_total (12-08 check)
+        mt = float(r["model_total"]); k = (mt - 0.25) / (sum(hp) + sum(ap)) / CAL["regulation_scale"]; hp = [x*k for x in hp]; ap = [x*k for x in ap]
         games.append((dt, hp, ap, m[0][2], float(r.get("p_home_ml_raw") or r["p_home_ml"])))
 print("matched", len(games), "unmatched", unmatched, "e.g.", sample)
 def run(tw, check=False):
@@ -55,7 +57,7 @@ for tw in (CAL["tie_weight"], 0.0, 0.3, 0.45, 0.55, 0.65):
 # walk-forward half split: fit on games before the median date, score after
 dates = sorted(g[0] for g in games); cut = dates[len(dates)//2]
 allg = games
-grid = (0.15, 0.3, 0.45, 0.6, CAL["tie_weight"])
+grid = (0.2, 0.3, 0.4, 0.5, CAL["tie_weight"])
 first = [g for g in allg if g[0] < cut]; second = [g for g in allg if g[0] >= cut]
 for name, part in (("first", first), ("second", second)):
     games = part

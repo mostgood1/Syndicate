@@ -173,3 +173,14 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   between the in-sample optimum (0.30) and a pool with 2025-26's 0.2465 rate. It is a 12-22 window item and needs LOAD YES.
 - Pre-registered re-read on or after 12-21: rerun the script on games 12-08..12-20 only (out of sample for this fit).
   It PASSES if 3-way logloss at 0.40 < at 0.7539 on those games. Otherwise drop the item.
+
+### 2026-12-08 ~9:20 AM CST addendum: tie-weight re-check at PRODUCTION lambda levels (supersedes the logloss table above)
+
+- The CSV period columns are pre-anchor (their recompute's total ran 0.5 goals low). Rescaled per game so the settled total
+  matches production's model_total. Mean regulation tie at 0.7539: 0.2533 (production's 12-08 mean 0.259). At 0.40: 0.2131,
+  vs 0.2096 actual.
+- Walk-forward: the first half (238 g) picks 0.40 (0.94245 vs 0.94564 prod). Out of sample, on the second half (239 g),
+  0.40 scores 0.93905 vs 0.94632 prod (-0.0073 per game). 0.40 is confirmed; the script now applies the rescale.
+- Period draws at production levels, prod weight vs actual (485 g): P1 0.341 vs 0.334, P2 0.309 vs 0.278, P3 0.287 vs 0.250
+  (SE ~0.02). At 0.40: 0.338 / 0.305 / 0.283. So the tie weight barely moves period draws. The P2/P3 excess (P3 z~1.7) is a
+  separate mechanism, a candidate overdispersion or late-game score effect. Lead only; the 12-23 period grade reads it.
