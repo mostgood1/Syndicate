@@ -142,3 +142,22 @@ across S 250..1,000). ESPN S = 1,500 passes direction but is thin: ESPN-league p
 population (202 anytime rows in 28 games over four weeks, 1 assists row), so its effect on money is small either
 way. Both are candidates for the 12-22 window on Amyn's LOAD YES; each is a betting change. Load them as two
 separate items so each can be read on its own.
+
+## 7. Lineup confirmation: the prop price never learns who starts (2026-12-08 morning)
+
+- **Value if it did** (`C:/SyndicateProd/soccer_owner/prop_appear/oracle_start.py`, read-only). Fit a per-class
+  multiplier on the served mean (starter vs off the bench, among players who appeared; DNPs are void at books) on the
+  first half of 11-09..12-06 and test it on the second half (105 games, game-clustered):
+  - **shots: d log loss -0.0239 [-0.0315, -0.0166], d Brier -0.0072 [-0.0101, -0.0043]** (starter x1.10, bench x0.50);
+  - SOT: -0.0082 [-0.0146, -0.0020], Brier -0.0019 [-0.0037, -0.0002];
+  - anytime: -0.0060 [-0.0110, -0.0018]; assists: no gain.
+  The shots gain is about 4x any estimator fix in s3-s6. It is an upper bound: it assumes the lineup is known at price time.
+- **Why the price doesn't know.** The engine already takes confirmed starters (`adapters._player_outputs_for_match` ->
+  `build_usage_profiles(starters=...)`), but the build rarely runs after lineups are out:
+  - 12-07's stderr shows `SOCCER_CONFIRMED_LINEUPS` with 10 of 1,030 sides confirmed (11-29: 4 of 692; 11-30: 0 of 500).
+  - The pregame refresh runs every 2,700 s and builds dates days ahead; ESPN posts lineups about 60 min before kickoff.
+  - The population's latest pregame sighting carries the same mean model probability as the first (shots 0.229 both).
+- **Next build (default-off):** a lineup-triggered soccer re-price. When a match inside 75 min of kickoff gains
+  confirmed starters, rebuild that league-date's props. Two things still need measuring: the soccer refresh's cost per
+  league-date, and how many soccer prop orders are placed inside the last hour. The second decides whether this is
+  worth money or only grading.
