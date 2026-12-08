@@ -1294,6 +1294,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: off != on tests through run_execution and live_entries_enabled; gate start=tripped tests; after-up env + first refusal line on the fleet
 - Blocked by: none
 
+- STATUS 2026-12-08 ~10:45 AM CST: draft PR 212 (branch claude/project-thread-0ulzhg, 1e961bdac + panel fix) has SYNDICATE_LIVE_MAKER_ONLY (default-off) + SYNDICATE_LIVE_CELL_GATE_START=tripped with env-readable SYNDICATE_LIVE_CELL_TRIP_*/_REARM_* (default-off); 223 tests pass. FINDING: SYNDICATE_EXECUTION_LIVE_ARMED=0 also stops the maker pilot AND live exits (execution_exits.exit_live_armed needs the entry arm). OWED: merge OK from Amyn before 12-11; fleet ops has the 12-11 lines (append SYNDICATE_LIVE_MAKER_ONLY=on, delete LIVE_ODDS_WORKER__SYNDICATE_INPLAY_ENTRIES=on line 180, keep ARMED=1, plus the S/AN revert) and after-up checks; fallback ARMED=0. 12-22 window: START=tripped needs its window entry + LOAD YES + after-load reader. Betting change no (both off).
 ### nfl-segment-regrade-808 — OPEN — opened 2026-12-08 — session 71e38346-b330-4696-bda3-4ebffedd0b2d
 - Area: football
 - Goal: Run the pre-registered NFL segment re-grade (todo #752 + #808) per .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md: G1/G2/G3 on the weeks of 11-13 that pass condition (d), RESULTS written below the pre-registration, P1-P5 scored; read-only on the fleet
