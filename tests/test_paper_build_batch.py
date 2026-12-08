@@ -192,3 +192,15 @@ def test_live_never_joins_the_build_batch(monkeypatch):
     with runner.paper_build_batch() as holder:
         assert runner._paper_batch_for_run(runner.LIVE, []) == (None, False)
         assert holder["batch"] is None
+
+
+def test_the_board_build_wraps_its_paper_runs_in_the_build_batch():
+    """Reachability: a switch whose block nobody enters is a feature that is off."""
+    import inspect
+
+    import pipeline.intelligence_state as state
+
+    source = inspect.getsource(state)
+    wrap = source.index("with paper_build_batch():")
+    assert wrap < source.index('run_execution(str(selected_date or ""), inline=True)')
+    assert wrap < source.index('book="ladder"')
