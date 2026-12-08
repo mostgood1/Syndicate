@@ -53,3 +53,35 @@ Replay: `C:\tmp\cbbowner_bonus\venue_module_replay.py`, run through the built mo
 1. **Wiring: DONE 2026-12-08** under the loan from live-player-exit-gate (0255949d4): `venue=` on `margin_anchor_for` (close, ladder, in-play), `_venue_anchor_enabled` + `_venue_sources` (10-min TTL) above `pregame_sim_margins`, and the read at the anchor call site. Off != on through `build_live_lens_snapshot` in `tests/test_ncaab_live_venue_anchor.py` (21 tests); 209 college live tests pass.
 2. **Queue** for the 12-22 betting-change window. It needs the user's LOAD YES.
 3. **After load:** read the WNCAAB `no_margin_anchor` share, from a baseline of about 67% of live game-ticks.
+
+## 2026-12-08 follow-up: do Kalshi-only WNCAAB games deserve live rows? NOT on this evidence
+
+**Gap.** The fleet's WNCAAB live ledger only covers games that books quote: 23 of 78 simmed on 12-06. The ~55 games a day that only Kalshi lists get no live rows, so the venue anchor's newly anchored games have nothing to price on. Their Kalshi in-play markets are real:
+- 405 of 426 team ML markets traded in-play.
+- 12,020 two-sided in-play quotes.
+- Median width 3c, median volume ~$15k (book-quoted games: 1c, ~$43k).
+
+**Grade, read-only.**
+- Scripts: `C:\tmp\cbbowner_bonus\kalshi_only_grade.py` and `kalshi_only_totals.py`.
+- ESPN summaries were fetched to a local cache. Nothing was written to the fleet.
+- The re-sim can't be replayed (no women's play-by-play corpus), so the model is a cousin of it:
+  - ML: the venue-anchored margin x share left + the live lead, normal, sigma 12 (fit on pre-tip ML mids).
+  - Totals: the venue pre-tip total, else the sim total, x share left + points so far, sd 16 x sqrt(share).
+- Each is read at Kalshi's in-play ticks, one per 2-minute bucket of each period, against the Kalshi mid. Graded on finals, game-cluster bootstrap.
+
+| market | ticks | games | Brier mid | model - mid | 95% CI |
+|---|---|---|---|---|---|
+| ML | 1,570 | 131 | 0.1338 | +0.0008 | [-0.0052, +0.0070] |
+| ML, gap >= 10pp | 214 | 65 | 0.1994 | -0.0014 | [-0.0379, +0.0341] |
+| totals | 8,568 | 134 | 0.1196 | +0.0010 | [-0.0056, +0.0075] |
+| totals, gap >= 10pp | 1,607 | 126 | 0.2083 | -0.0028 | [-0.0278, +0.0237] |
+
+No quarter's CI excludes 0 on either market.
+
+**Pre-tip totals, same games (112).**
+- Venue total vs final: MAE 12.13, bias -2.75.
+- Sim total vs final: MAE 12.18, bias +1.08.
+- The sim's distance from the venue total carries nothing (slope -0.15).
+- So a venue total anchor for live totals adds little.
+
+**Verdict.** On these games Kalshi's in-play prices are at least as good as a score/clock model on the anchored line. Live rows for Kalshi-only games are NOT worth building yet. The anchor stays queued for 12-22 as the re-sim's own input. What would reopen this: a forward record of the actual re-sim against those mids once the anchor is loaded.
