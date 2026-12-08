@@ -75,6 +75,19 @@
   let data = null;
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
   const am = (p) => (p === null || p === undefined) ? "" : (p > 0 ? `+${p}` : `${p}`);
+  // Exchange prices beside the pick (SYNDICATE_BET_SLIP_EXCHANGE_PRICES): Kalshi / Polymarket for the same bet,
+  // before exchange fees. "better" = the exchange pays more than the book's price shown above.
+  const exchangeHtml = (p) => {
+    const ex = p.exchange;
+    if (!ex) return "";
+    const dec = (a) => (a > 0 ? 1 + a / 100 : 1 + 100 / Math.abs(a));
+    const parts = [["kalshi", "Kalshi"], ["polymarket", "Polymarket"]].filter(([k]) => ex[k] && ex[k].american != null)
+      .map(([k, label]) => {
+        const better = p.price != null && dec(Number(ex[k].american)) > dec(Number(p.price));
+        return `${label} ${am(ex[k].american)}${better ? " <b>(better)</b>" : ""}`;
+      });
+    return parts.length ? `<div class="take">Exchanges, same bet, before fees: ${parts.join(" · ")}</div>` : "";
+  };
   const sideText = (p) => {
     const s = String(p.side || "");
     if (p.market === "totals" || p.kind === "prop") {
@@ -167,6 +180,7 @@
             ${ageText(p)}</div>
           <div class="action">${esc(p.book_label)}: ${esc(sideText(p))} at ${am(p.price)}</div>
           <div class="take">Take it at ${am(p.take_at)} or better · stake ${p.stake_units} unit ($${esc(p.stake_dollars)})${other}</div>
+          ${exchangeHtml(p)}
           <div class="meta">Why: ${esc(p.why)}. Model ${(p.p_model * 100).toFixed(1)}% vs market ${(p.p_fair * 100).toFixed(1)}%
             (${p.gap_pp > 0 ? "+" : ""}${p.gap_pp} pts); edge at this price after shrinking ${p.ev_after_shrink_pct}%.</div>
           <div class="rec">Cell proof: ${esc(p.record)}<br>${esc(recText(p.track_record))}</div>

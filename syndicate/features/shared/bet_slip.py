@@ -71,6 +71,14 @@ PLACED_UNDO_SECONDS = 600
 # with `SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS` set (> 0) a pick whose build is older than that is not shown
 # (`board_past_sla`). Absent / 0 = off: today's behaviour (live picks still expire on their own 120 s TTL).
 BOARD_SLA_ENV = "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS"
+# EXCHANGE PRICES BESIDE EACH PICK (2026-12-08, cross-area item #3, coordinator relay): Kalshi's and Polymarket's
+# price for the SAME bet, from execution's `venue_line_probs` artifact (PR 204), so Amyn can shop against the
+# exchanges before the sportsbook. Display only: the pick, its grade and its record never read it.
+#   absent / off  today's slip, nothing read
+#   on            each pick carries `exchange` = {kalshi: {american, prob, contract, at}, polymarket: {...}} for the
+#                 venues that priced that line. It also needs SYNDICATE_VENUE_LINE_PROBS on the web role, because the
+#                 reader returns nothing without it.
+EXCHANGE_ENV = "SYNDICATE_BET_SLIP_EXCHANGE_PRICES"
 # Lane `board-memory-owner` (unify item #4, user "lets proceed" 2026-12-08): the BOARD's age is above; this is the
 # age of the live re-sim a live pick rests on (`live_gameline.as_of`, the score state the lane simmed from). The live
 # join refuses an old lane only for the sports in `live_gameline_join._MAX_LANE_AGE_SECONDS_BY_SPORT`, so a pick from
@@ -237,6 +245,40 @@ def sheet_value_enabled(env: Mapping[str, str] | None = None) -> bool:
 def placed_enabled(env: Mapping[str, str] | None = None) -> bool:
     raw = str((env if env is not None else os.environ).get(PLACED_FLAG) or "").strip().lower()
     return raw in {"1", "on", "true", "yes"}
+
+
+def exchange_prices_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(EXCHANGE_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def _exchange_row(p: Mapping[str, Any]) -> dict[str, Any]:
+    """A slip pick in the board-row shape `venue_line_probs.row_key` reads."""
+    return {"event_id": p.get("event_id"), "market": p.get("market"), "segment": p.get("segment") or "full",
+            "line": p.get("line"), "side": p.get("side"), "player_name": p.get("player"), "team": p.get("team")}
+
+
+def attach_exchange_prices(picks: list[dict[str, Any]]) -> dict[str, Any]:
+    """Put `exchange` on each pick the exchanges priced. Returns {"available", "matched", "picks"}. Never raises."""
+    try:
+        from syndicate.features.shared import venue_line_probs as vlp
+    except Exception:  # noqa: BLE001 -- the reader is not on this checkout yet: no column, said so
+        return {"available": False, "matched": 0, "picks": len(picks)}
+    docs: dict[str, Any] = {}
+    matched = 0
+    for p in picks:
+        day = str(p.get("date") or "")
+        try:
+            if day not in docs:
+                docs[day] = vlp.read_venue_line_probs(day)
+            hit = vlp.venue_line_probs_for(_exchange_row(p), day, doc=docs[day]) if docs[day] else {}
+        except Exception:  # noqa: BLE001 -- a broken artifact is a missing column, never a broken slip
+            hit = {}
+        if hit:
+            p["exchange"] = {v: {k: e.get(k) for k in ("american", "prob", "contract", "venue_side", "at")}
+                             for v, e in hit.items()}
+            matched += 1
+    return {"available": any(bool(d) for d in docs.values()), "matched": matched, "picks": len(picks)}
 
 
 def board_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
@@ -1384,7 +1426,9 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
             p["placed"] = {"price": rec.get("odds"), "stake_dollars": rec.get("stake"), "book": snap.get("book"),
                            "placed_at": snap.get("placed_at")}
     picks.sort(key=lambda p: (p.get("phase") != "live", -(p.get("ev_after_shrink_pct") or 0.0)))
+    exchange = attach_exchange_prices(picks) if exchange_prices_enabled(env) and picks else None
     return {
+        **({"exchange": exchange} if exchange is not None else {}),
         "enabled": True,
         "generated_at": _now_iso(now),
         "built": built,
