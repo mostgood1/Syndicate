@@ -174,6 +174,8 @@ ALLOWED_READERS = {
     "scripts/grade_uefa_projections.py",
     "scripts/run_uefa_model_refresh.py",
     "scripts/refresh_odds_sources.py",
+    # The hot-artifact allowlist: it names the paths so the mirror can carry them; it reads no content.
+    "syndicate/features/shared/artifact_publisher.py",
 }
 PATTERN = re.compile(r"uefa_projections|uefa_model|api/projections|PROJECTIONS_DIRNAME")
 
