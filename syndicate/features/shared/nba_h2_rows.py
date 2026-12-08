@@ -5,11 +5,13 @@ WHY. Kalshi lists ~76 NBA second-half markets a day (KXNBA2HSPREAD, KXNBA2HTOTAL
 `segment_has_no_matching_series`. Kalshi's second half INCLUDES OVERTIME (its rules: "2nd half markets are inclusive of
 overtime"), which is exactly full game minus first half on the books' own lines.
 
-PRICE (market-implied, no edge). Mean = the full game's market mean minus the first half's
-(`team_total_price.h1_team_means`: the h1 main lines when a game has them, else the full game's by share). Width = the
-fitted live table at half time (`live_projection.SD_TABLE` at progress 0.5: total 12.3, margin 9.5), i.e. the sd of the
-final around a line that already knows the first half. The number is the books' own split, so `edge_vs_market_pct`
-is None with the reason named, as for team totals.
+PRICE (market-implied, no edge). Implied mean = the full game's market mean minus the first half's
+(`team_total_price.h1_team_means`: the h1 main lines when a game has them, else the full game's by share). Widths are
+FITTED by the basketball owner (2026-12-08, 333 games, overtime included):
+    margin: Normal(implied, sd 10.7), no bias
+    total:  0.952 x N(implied - 1.1, 12.3) + 0.048 x N(implied + 21.3, 16.5)   (the second part is overtime)
+The total mixture lands within 2.3 pp of the real over rate at every rung. The number is the books' own split, so
+`edge_vs_market_pct` is None with the reason named, as for team totals.
 
 SHAPE. `kind="game"`, `segment="h2"`, `market` `totals_alt` / `spreads_alt`, one row per half-point line, sides
 over/under and home/away. A spread `line` is in the grid's frame (the AWAY club's handicap: home covers when
@@ -30,7 +32,10 @@ from syndicate.features.shared.probability_refusal import refuse_published_certa
 ENV = "SYNDICATE_NBA_H2_ROWS"
 SOURCE = "nba_h2_rows"
 SEGMENT = "h2"
-HALF_TIME_PROGRESS = 0.5
+MARGIN_SD = 10.7
+# (weight, mean shift from the implied mean, sd): regulation, then overtime.
+TOTAL_MIXTURE = ((0.952, -1.1, 12.3), (0.048, 21.3, 16.5))
+FIT_STAMP = "nba-h2 fit 2026-12-08 basketball-owner (333 games, OT included)"
 SPAN_SD = 2.5
 P_BAND = (0.02, 0.98)
 EDGE_REASON = (
@@ -69,12 +74,15 @@ def h2_means(*, total_line: Any, total_fair: Any, spread_line: Any, spread_fair:
                            spread_line=spread_line, spread_fair=spread_fair)
     if h1 is None:
         return None
-    return {"total": T - h1["total"], "margin": M - h1["margin"], "total_sd": lp.sd_for("total", HALF_TIME_PROGRESS),
-            "margin_sd": lp.sd_for("margin", HALF_TIME_PROGRESS), "h1_source": h1["source"]}
+    return {"total": T - h1["total"], "margin": M - h1["margin"], "h1_source": h1["source"]}
 
 
-def _p_over(line: float, mean: float, sd: float) -> float:
-    return 1.0 - _N.cdf((line - mean) / sd)
+def p_over_total(line: float, implied: float) -> float:
+    return sum(w * (1.0 - _N.cdf((line - (implied + shift)) / sd)) for w, shift, sd in TOTAL_MIXTURE)
+
+
+def p_home_covers(line: float, implied: float) -> float:
+    return 1.0 - _N.cdf((line - implied) / MARGIN_SD)
 
 
 def add_h2_rows(grid: list[Any], *, now: datetime | None = None, env: Mapping[str, str] | None = None) -> dict[str, Any]:
@@ -115,18 +123,19 @@ def add_h2_rows(grid: list[Any], *, now: datetime | None = None, env: Mapping[st
         bump(f"h1_source_{means['h1_source']}")
         base = {k: game.get(k) for k in _IDENTITY if k in game}
         base.update(kind="game", segment=SEGMENT, consensus={}, books=[], books_quoting=0, cells={}, synthetic=SOURCE)
-        for market, mean, sd, sides in (("totals_alt", means["total"], means["total_sd"], ["over", "under"]),
-                                        ("spreads_alt", means["margin"], means["margin_sd"], ["home", "away"])):
+        for market, mean, sd, sides, price in (
+                ("totals_alt", means["total"], TOTAL_MIXTURE[0][2], ["over", "under"], p_over_total),
+                ("spreads_alt", means["margin"], MARGIN_SD, ["home", "away"], p_home_covers)):
             for whole in range(math.floor(mean - SPAN_SD * sd), math.ceil(mean + SPAN_SD * sd) + 1):
                 line = whole + 0.5
                 if (event_id, market, line) in existing:
                     continue
-                p = _p_over(line, mean, sd)
+                p = price(line, mean)
                 if not (P_BAND[0] <= p <= P_BAND[1]):
                     continue
                 projection = {
                     "source": SOURCE, "basis": "market_implied", "side": sides[0], "model_prob_over": round(p, 4),
-                    "h2_mean": round(mean, 2), "h2_sd": round(sd, 2), "h1_lines_source": means["h1_source"],
+                    "h2_implied_mean": round(mean, 2), "h1_lines_source": means["h1_source"], "fit": FIT_STAMP,
                     "market_fair_prob_over": None, "edge_vs_market_pct": None, "edge_unavailable_reason": EDGE_REASON,
                 }
                 new_rows.append({**base, "market": market, "line": line, "sides": list(sides),

@@ -361,3 +361,8 @@ pair Kalshi with the wrong bet. Replay `C:\tmp\pm_deposit\homespread*.py` (pure 
   halves (ESPN h1 + final, closing full and h1 lines) once enough games settle. No edge is published, so nothing
   orders on these rows as built.
 - betting change at load: yes (new rows reach the Kalshi join). Window item, needs LOAD YES.
+- 2026-12-08 ~08:40Z WIDTHS ADOPTED from the basketball owner's fit (333 games, OT included): margin N(implied, 10.7),
+  total 0.952 x N(implied - 1.1, 12.3) + 0.048 x N(implied + 21.3, 16.5). Re-replay: off 989 / 1,118 (props drifted 2
+  since 07:54Z), on 1,065, all 76 KXNBA2H still matched (199 rows). Devigged gap to Kalshi: median 3.9 -> 2.3 pp, p90
+  6.6 -> 4.7, max 7.8 -> 5.5. Kalshi tails still fatter (ours < 0.3: +3.2 totals, +2.4 spreads; ours > 0.7: -3.9
+  totals); the fit says those tails are rich on Kalshi, not a width we miss. Still default-off, still no edge published.
