@@ -843,6 +843,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-08: lane ncaab-live-spread-green-prereg opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); W, X (WNCAAB spreads k 2.81), AX (official-score fallback), AY (totals without anchor); AC (college rung rows) and AD (college Polymarket tokens), whose lanes are CLOSED, owed here. owed: W refit line; X ledger rows with prob_scale 2.81 on the first WNCAAB slate; AX scoreSource=official_fallback lanes; AY totals-only lanes vs no_margin_anchor; AC rung row counts; AD resolved-name counts; betting change: see the entry
 - CHILD 2026-12-08: lane college-team-total-rows opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+- CHILD 2026-12-08: lane college-venue-margin-anchor opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
@@ -1239,6 +1240,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 14:03Z (8:03 AM CST): 1 SAFE of 11 CLOSED; moved closed-lane-archive-20261208-0346. Table and waits in .syndicate/log/2026-12-08.md.
+
+### college-venue-margin-anchor — OPEN — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Kalshi pre-tip spread-ladder margin anchor for college live re-sims with no book close (WNCAAB: 150 of 241 no-close games over 12-01..12-07), default-off SYNDICATE_COLLEGE_LIVE_VENUE_ANCHOR_LEAGUES, queued 12-22 window
+- Files: syndicate/features/college_basketball/venue_margin_anchor.py (NEW), tests/test_ncaab_live_venue_anchor.py (NEW), .syndicate/findings_2026-12-08_college_venue_anchor.md (NEW)
+- Hypothesis: The Kalshi 'wins by over X' ladder's 50% strike before tip agrees with the book close (measured 12-01..12-07: 61 games, median abs err 0.71, 93% within 3, max 4.4), so it can stand in where no book priced the game
+- Falsification test: median abs error vs close > 1.0 or any off!=on test failing
+- Verification: off == today byte for byte; on anchors a no-close game from the ladder; after a 12-22 load, the WNCAAB no_margin_anchor share falls from ~67%
+- Blocked by: the live_resim.py wiring waits for a loan from live-player-exit-gate (asked via the coordinator 2026-12-08)
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
