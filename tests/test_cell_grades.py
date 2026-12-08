@@ -77,3 +77,44 @@ def test_tournament_rows():
     r = cg.rows_from_tournament(sb, "x")[0]
     assert r["cell_key"] == "nba|*|full|pregame" and r["rule"] == "tournament:P1_ev_lb"
     assert r["status"] == cg.PROVEN_BEATS and r["dims"] == {"ev_band": "ev5-8"}
+
+
+def test_live_needs_strict_read():
+    sc = _scorecard()
+    rows = cg.rows_from_scorecard(sc, None, "x")
+    doc = cg.build(rows, {})
+    nh = {r["cell_key"]: r for r in doc["rows"]}["nhl|goals|full|live"]
+    assert nh["status"] == cg.UNPROVEN and "strict_unverified" in nh["flags"]
+    greens = {g["cell_key"]: g for g in doc["disagreements"]["live_greens_vs_strict"]}
+    assert greens["nhl|goals|full|live"]["strict"] == "unverified"
+    rows = cg.rows_from_scorecard(sc, None, "x")
+    ok = cg.build(rows, {}, strict={"cells": {"nhl|goals|full|live": {"pass": True}},
+                                     "rail_rules": {"G1": {"cell_key": "ncaab|totals|full|live", "pass": False}}})
+    nh = {r["cell_key"]: r for r in ok["rows"]}["nhl|goals|full|live"]
+    assert nh["status"] == cg.PROVEN_BEATS and "strict_ok" in nh["flags"]
+    rr = [g for g in ok["disagreements"]["live_greens_vs_strict"] if g["green_by"] == "rail_rule:G1"]
+    assert rr and rr[0]["strict"] == "fail"
+    rows = cg.rows_from_scorecard(sc, None, "x")
+    bad = cg.build(rows, {}, strict={"cells": {"nhl|goals|full|live": {"pass": False}}})
+    assert "strict_fails" in {r["cell_key"]: r for r in bad["rows"]}["nhl|goals|full|live"]["flags"]
+
+
+def test_old_spread_strict_evidence_is_void():
+    sc = {"generated_at": "t", "windows": {"28d": {"cells": [], "price_cells": [
+        {"sport": "ncaab", "market": "spreads", "segment": "full", "phase": "live", "verdict": "edge_holds",
+         "realised_roi": 0.1, "roi_ci95": [0.02, 0.2], "games": 200, "priced_rows": 900, "lodo_stable": True}]}}}
+    old = cg.build(cg.rows_from_scorecard(sc, None, "x"), {},
+                   strict={"cells": {"ncaab|spreads|full|live": {"pass": True, "as_of": "2026-12-07"}}})
+    r = old["rows"][0]
+    assert r["status"] == cg.UNPROVEN and "strict_evidence_void" in r["flags"]
+    new = cg.build(cg.rows_from_scorecard(sc, None, "x"), {},
+                   strict={"cells": {"ncaab|spreads|full|live": {"pass": True, "as_of": "2026-12-08"}}})
+    assert new["rows"][0]["status"] == cg.PROVEN_BEATS
+
+
+def test_stake_multiplier_mirrors_registry_curve():
+    from syndicate.features.shared import measured_market_skill as mms
+    assert (cg.SKILL_GAIN, cg.SKILL_FLOOR) == (mms.SKILL_GAIN, mms.SKILL_FLOOR)
+    for loss in (None, 0.0, 0.02, 0.05, 0.3):
+        note = {"status": "measured", "established_loss_rel": loss}
+        assert abs(cg.stake_multiplier(loss) - mms.skill_reliability(note)) < 1e-4
