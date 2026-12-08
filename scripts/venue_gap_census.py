@@ -23,7 +23,11 @@ SW = {'SYNDICATE_COLLEGE_RUNG_ROWS': 'on', 'SYNDICATE_KALSHI_COLLEGE_EITHER_ORDE
       'SYNDICATE_NBA_H2_ROWS': os.environ.get('SYNDICATE_NBA_H2_ROWS', 'on'),
       'SYNDICATE_KALSHI_NBA_SEGMENT_WINNERS': os.environ.get('SYNDICATE_KALSHI_NBA_SEGMENT_WINNERS', 'on'),
       'SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS': os.environ.get('SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS', 'on'),
-      'SYNDICATE_KALSHI_NBA_DOUBLES': os.environ.get('SYNDICATE_KALSHI_NBA_DOUBLES', 'on')}
+      'SYNDICATE_KALSHI_NBA_DOUBLES': os.environ.get('SYNDICATE_KALSHI_NBA_DOUBLES', 'on'),
+      'SYNDICATE_COLLEGE_TEAM_TOTAL_ROWS': os.environ.get('SYNDICATE_COLLEGE_TEAM_TOTAL_ROWS', 'on'),
+      'SYNDICATE_NHL_TEAM_ROWS': os.environ.get('SYNDICATE_NHL_TEAM_ROWS', 'on'),
+      'SYNDICATE_POLYMARKET_TEAM_TOTAL_LEAGUES': os.environ.get('SYNDICATE_POLYMARKET_TEAM_TOTAL_LEAGUES', 'ncaab,wncaab,nhl'),
+      'SYNDICATE_POLYMARKET_NHL_THREE_WAY': os.environ.get('SYNDICATE_POLYMARKET_NHL_THREE_WAY', 'on')}
 _ROOT = os.environ.get('SYNDICATE_DATA_ROOT') or os.path.expanduser('~/syndicate-prod/data')
 os.environ.setdefault('SYNDICATE_REFRESH_STATE_BACKEND', 'keyvalue')
 os.environ.setdefault('SYNDICATE_REFRESH_STATE_URL', 'redis://127.0.0.1:6379/0')
@@ -54,7 +58,7 @@ if sport in ('ncaab', 'wncaab'):
     from syndicate.features.shared import college_game_projections as C
     try:
         extra['college'] = C.attach_college_game_projections(grid, C.load_college_game_projections(day, sport), now)
-        extra['college'] = {k: extra['college'].get(k) for k in ('slate_seed_rows', 'slate_seed_games', 'slate_seed_skipped', 'rung_rows', 'rung_rows_added', 'rung_games', 'rows_with_probability', 'unmatched_game_rows')}
+        extra['college'] = {k: extra['college'].get(k) for k in ('slate_seed_rows', 'slate_seed_games', 'slate_seed_skipped', 'rung_rows', 'rung_rows_added', 'rung_games', 'team_total_rows', 'team_total_rows_added', 'team_total_games', 'team_total_skipped', 'rows_with_probability', 'unmatched_game_rows')}
     except Exception as e:
         extra['college'] = repr(e)
 if sport == 'nhl':
@@ -64,6 +68,13 @@ if sport == 'nhl':
         extra['nhl_rungs'] = P.add_nhl_prop_rung_rows(grid, load_nhl_prop_projections(day), now=now)
     except Exception as e:
         extra['nhl_rungs'] = repr(e)
+    try:
+        from syndicate.features.nhl import model_rungs as MR
+        from syndicate.features.nhl.game_projections import load_nhl_game_projections
+        if MR.team_rows_enabled():
+            extra['nhl_team_rows'] = MR.add_nhl_team_rows(grid, load_nhl_game_projections(day), now=now)
+    except Exception as e:
+        extra['nhl_team_rows'] = repr(e)
 rows = []
 for r in grid:
     for s in (r.get('sides') or ['over', 'under']):
@@ -206,6 +217,29 @@ if os.environ.get('CENSUS_TOTALS_GAP'):  # matched full-game totals: |venue - bo
     gaps.sort()
     q = lambda a: round(gaps[min(len(gaps) - 1, int(a * len(gaps)))], 3) if gaps else None
     print('  totals gap n', len(gaps), 'median', q(0.5), 'p90', q(0.9), 'max', q(0.999), 'flips>0.25', flips)
+if os.environ.get('CENSUS_TT_GAP'):  # matched team totals: venue (devigged per contract) vs our row's model_prob_over
+    tp = {(str(r.get('event_id')), str(r.get('team') or '').lower(), float(r['line'])): (r.get('projection') or {}).get('model_prob_over')
+          for r in grid if r.get('market') == 'team_totals' and r.get('line') is not None}
+    per = {}
+    for x in ms_list:
+        if x.get('market') != 'team_totals' or x.get('line') is None:
+            continue
+        per.setdefault(x.get('polymarket_slug'), {})[x.get('side')] = (float(x['polymarket_probability']), x)
+    gaps = []
+    for slug, sides in per.items():
+        if 'over' not in sides or 'under' not in sides:
+            continue
+        po, x = sides['over']; pu = sides['under'][0]
+        mine = tp.get((str(x.get('board_event_id') or x.get('event_id')), str(x.get('team') or '').lower(), float(x['line'])))
+        if mine is None or po + pu <= 0:
+            continue
+        gaps.append((round(po / (po + pu) - mine, 3), slug, round(mine, 3)))
+    gaps.sort()
+    ab = sorted(abs(g[0]) for g in gaps)
+    print('  tt vs POLYMARKET devigged n', len(ab), 'mean signed', round(sum(g[0] for g in gaps) / len(gaps), 3) if gaps else None,
+          'median', ab[len(ab) // 2] if ab else None, 'p90', ab[int(0.9 * len(ab))] if ab else None, 'max', ab[-1] if ab else None)
+    for g in gaps[:3] + gaps[-3:]:
+        print('  TTGAP', g)
 if os.environ.get('CENSUS_LADDERS'):
     print('  ladder_counts', o.get('ladder_counts'))
     for smp in o.get('ladder_samples') or []:

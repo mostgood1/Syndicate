@@ -2356,14 +2356,16 @@ def _polymarket_resolve_market(request) -> tuple | None:
     three_way_refusal = None
     if market == "h2h_3_way":
         from syndicate.features.shared.polymarket_board_join import (
-            nba_segment_winners_on,
             parse_slug,
+            three_way_on,
             venue_three_way_segment,
         )
 
+        # The slug's league picks the switch: NBA `SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS`, NHL (regulation `reg`
+        # and periods p1-p3) `SYNDICATE_POLYMARKET_NHL_THREE_WAY`. Either absent = this refusal, as before.
         _tw_parsed = parse_slug(slug) or {}
         _tw_segment = venue_three_way_segment(_tw_parsed.get("league"), _tw_parsed.get("modifiers") or [])
-        if not nba_segment_winners_on():
+        if not three_way_on(_tw_parsed.get("league")):
             three_way_refusal = "three_way_segment_orders_off"
         elif _tw_segment is None:
             three_way_refusal = "three_way_slug_segment_not_admitted"

@@ -419,3 +419,25 @@ pair Kalshi with the wrong bet. Replay `C:\tmp\pm_deposit\homespread*.py` (pure 
 - REPLAY 12-08 (on): Kalshi NBA matched 1,089 -> 1,126 (+37 of 38; one player with no board row). Off identical to
   baseline. Kalshi suite: the same 9 pre-existing failures, nothing new.
 - betting change at load: yes. Window item, needs LOAD YES.
+
+## 2026-12-08 11:54Z — Polymarket college + NHL team totals, NHL three-ways (lane portfolio-monitor; betting change no, default-off)
+
+Asked by the coordinator for the college owner (d27f6ac09) and the NHL owner (ca9cdc659).
+- `SYNDICATE_POLYMARKET_TEAM_TOTAL_LEAGUES` (comma list ncaab, wncaab, nhl; absent = off; NBA keeps its own switch).
+  Keyed (event, team, line) exactly as NBA: the slug's club token picks home/away, the board row's `team` must be its
+  own home_team/away_team. NHL slugs are `tt-<club>-<N>pt5`, typed PROP, Yes/No: Yes = over (every club's Yes falls as
+  the line rises on 12-08, e.g. veg 0.5 0.99 .. 5.5 0.09).
+- `SYNDICATE_POLYMARKET_NHL_THREE_WAY` (absent = off): `atc-nhl-...-reg-<club|draw>` -> board `h2h_3_way` segment full
+  (regulation), `-p1/-p2/-p3-<club|draw>` -> that period. The executor's three-way gate now reads the slug's league
+  (NBA switch for NBA, NHL switch for NHL); the NBA switch does not open NHL.
+- Team-total ORDERS: none can arise (both owners' rows withhold edge), and `OrderRequest` carries no club, so a
+  team-total order still refuses `no_order_branch_for_market` by name. An order path needs a club field first.
+
+12-08 fleet replay (`venue_gap_census.py`, new `CENSUS_TT_GAP`):
+- NCAAB, same-slate diff of matched slugs: 1,471 -> 1,722; +252 team-total contracts of 258 listed; other families
+  +23/-24 (slate churn between the two runs). Gap after devig vs our model_prob_over: n 237, median 1.3 pp, p90 3.3,
+  max 5.7, mean signed -0.3. All Polymarket lines fall inside the ±6 span. The 6 unmatched are Houston @ Alabama, all
+  six legs: not read yet (a neutral-site orientation swap would refuse exactly this way).
+- WNCAAB: 75 Polymarket markets, no team totals listed.
+- NHL: 1,083 -> 1,328; team totals 117 contracts (gap n 114, median 3.0 pp, p90 8.0, max 10.0, worst at the 0.5 line
+  where Yes trades 0.99), regulation 30 legs, P1 30, P2 30, P3 30; sides checked by hand on veg-mon and nyr-car.
