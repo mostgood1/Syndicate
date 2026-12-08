@@ -124,3 +124,27 @@ Step 2 of "Not built yet". Two switches, both absent = off:
 Not a PASS yet: no fleet predictions file carries the column, so there is no venue agreement replay. Owed: run one
 date's hockeysim with the column on (nice 19), then pair it against Polymarket `tt-<club>` / `reg-*` and Kalshi
 KXNHLTEAMTOTAL. The joins do not admit NHL team totals or regulation yet (lead filed to execution).
+
+## 2026-12-08: three-way rows (regulation + P1-P3) and team totals, replayed on the 12-08 fleet (PASS on agreement)
+
+Execution's 12-08 census counted about 210 three-way markets a day with no board row: Kalshi KXNHL1P/2P/3P (90),
+Polymarket p1-p3 club/draw (90) and Polymarket regulation (30). `SYNDICATE_NHL_TEAM_ROWS` (still absent = off) now also
+adds a P1-P3 `h2h_3_way` row per game from the period's home-margin PMF (`period_pmfs`); a level period is the draw. A
+book's three-way row for that segment wins whenever one is on the grid. The rows need no team_goal_pmfs column.
+
+Item Y LOADED in the 12-08 window: env up at 08:42Z, and `predictions_2026-12-08.csv` plus its period freeze carry
+period_pmfs on 10 of 10 games. Item AR also loaded: team_goal_pmfs on 10 of 10. NO period book rows exist yet: the 11:20Z
+team-odds write and the book-quote log hold full-game rows only. That is expected. The segment fetch's pregame tier opens
+6 h before puck drop (`DEFAULT_PREGAME_WINDOW_SECONDS`), so tonight's ~00:00Z games first capture at ~18:00Z (noon CST).
+The NHL segment bases include `h2h_3_way`, so a book-quoted period three-way arrives then if the books carry it. Check
+the book-quote log for `segment` p1..p3 after 18:00Z.
+
+Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_venue/threeway.py`): 30 period three-way,
+10 regulation, 137 team totals. Polymarket hand pairing, de-vigged within each three-way (the yes prices sum to ~1.14):
+- regulation: 30 legs, median |gap| 0.021, p90 0.033, mean signed 0.000. Draw leg: +0.022, so the model's tie is a
+  little above the venue.
+- P1 / P2 / P3: 30 legs each, median 0.017 / 0.015 / 0.025, p90 0.035 / 0.032 / 0.042. P3 draw +0.028.
+- team totals (`tsc-...-tt-<club>-Npt5`, yes = over, normalised): 119 pairs, median 0.030, p90 0.080, mean signed +0.003.
+- **2026-12-08 PASS (NHL three-way and team-total rows: agreement with Polymarket, 10 games).** These are rows for
+  matching and display, with edge withheld. Execution's joins must still admit them (lead filed 12-07). The switch is a
+  betting change, so it needs a window plus LOAD YES.
