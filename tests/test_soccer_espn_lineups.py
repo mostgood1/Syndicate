@@ -284,3 +284,33 @@ class EspnRequestsUseNoCustomHeadersTests(unittest.TestCase):
 
         mocked_get.assert_called_once()
         self.assertNotIn("headers", mocked_get.call_args.kwargs)
+
+
+def _card_summary():
+    def entry(pid, name, starter, yellow, red):
+        return {"athlete": {"id": pid, "displayName": name}, "starter": starter, "position": {"name": "Defender"},
+                "stats": [{"name": "yellowCards", "value": yellow}, {"name": "redCards", "value": red},
+                          {"name": "totalGoals", "value": 0}]}
+    return {"rosters": [
+        {"homeAway": "home", "team": {"displayName": "Everton"},
+         "roster": [entry("1", "Booked Back", True, 1.0, 0.0), entry("2", "Clean Mid", True, 0.0, 0.0)]},
+        {"homeAway": "away", "team": {"displayName": "Fulham"},
+         "roster": [entry("3", "Sent Off", True, 0.0, 1.0)]},
+    ]}
+
+
+def test_match_box_records_player_cards_only_when_switched_on(monkeypatch):
+    from syndicate.features.soccer.ingestion import espn_match_box as mb
+
+    monkeypatch.delenv("SYNDICATE_SOCCER_CARD_GRADING", raising=False)
+    off = mb.extract_player_box(_card_summary(), event_id="e1")
+    for side in off.values():
+        for player in side["players"]:
+            assert "yellow_cards" not in player and "red_cards" not in player
+    monkeypatch.setenv("SYNDICATE_SOCCER_CARD_GRADING", "on")
+    on = mb.extract_player_box(_card_summary(), event_id="e1")
+    cards = {p["player_name"]: (p["yellow_cards"], p["red_cards"]) for s in on.values() for p in s["players"]}
+    assert cards == {"Booked Back": (1, 0), "Clean Mid": (0, 0), "Sent Off": (0, 1)}
+    # Everything else in the box is identical to off.
+    strip = lambda box: {k: [{f: v for f, v in p.items() if f not in ("yellow_cards", "red_cards")} for p in s["players"]] for k, s in box.items()}
+    assert strip(on) == strip(off)

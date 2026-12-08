@@ -66,6 +66,7 @@ from syndicate.features.soccer.sources import active_leagues_for_date as soccer_
 from syndicate.features.soccer.sources import default_season as soccer_default_season
 from syndicate.features.soccer.sources import default_week as soccer_default_week
 from syndicate.features.soccer.sources import league_has_sim as soccer_league_has_sim
+from syndicate.features.soccer.uefa_projections import uefa_projections_enabled as soccer_uefa_projections_enabled
 from syndicate.features.soccer.sources import week_date_list as soccer_week_date_list
 from syndicate.features.soccer.features.schedule import season_date_range as soccer_season_date_range
 from syndicate.features.shared.timezone import central_today
@@ -2733,6 +2734,33 @@ def _build_soccer_steps(args: argparse.Namespace) -> list[RefreshStep]:
                     str(soccer_root),
                 ),
                 description=f"Grade {league}'s simulated projections against captured odds into an EV/edge picks artifact.",
+            )
+        )
+
+    # DISPLAY-ONLY UEFA PROJECTIONS (lane `uefa-display-sims`, user 2026-12-08 "yeah thats the whole point of our
+    # app"). NOT ADDED AT ALL unless `SYNDICATE_SOCCER_UEFA_PROJECTIONS` is on, so with it absent the step list is
+    # byte-identical to before. One step, not three: the script throttles ratings (weekly), projections (hourly)
+    # and grades (6h) on its own clock, so the 60s `live` cadence costs a spawn. Both phases for the reason the
+    # checklist below gives: refresh-worker runs phase=live, where a pregame-only step never executes. It writes
+    # only `<soccer_root>/uefa_model/` and `<comp>/api/projections/`, which nothing that prices or bets reads.
+    if soccer_uefa_projections_enabled() and not pinned_date and any(
+        league in active_leagues for league in ("ucl", "uel", "uecl")
+    ):
+        steps.append(
+            RefreshStep(
+                name="soccer_uefa_display_model",
+                phases=("pregame", "live"),
+                modes=("full",),
+                cwd=REPO_ROOT,
+                command=(
+                    python_exe,
+                    "scripts/run_uefa_model_refresh.py",
+                    "--date",
+                    args.date,
+                    "--source-root",
+                    str(soccer_root),
+                ),
+                description="Display-only UEFA ratings (weekly), projections (hourly) and per-cell grades (6h); never priced.",
             )
         )
 

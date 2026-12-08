@@ -522,6 +522,10 @@ SP_RATING_SCALE = 10.0
 # THE TOTAL-LEVEL SHRINK lives in ONE place, `syndicate/features/ncaaf/total_level.py`,
 # because the live re-sim applies the same lambda and two copies of a constant
 # drift. The names are re-exported here for this module's callers and tests.
+from syndicate.features.ncaaf.total_anchor import PILOT_SEEDS as _CLOSE_ANCHOR_PILOT_SEEDS  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import anchor_alpha as _close_anchor_alpha  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import apply_offense_shift as _apply_close_anchor  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import solve_offense_shift as _solve_close_anchor  # noqa: E402
 from syndicate.features.ncaaf.total_level import (  # noqa: E402
     NCAAF_TOTAL_LEVEL_SHRINK,
     shrink_rating_level,
@@ -1441,6 +1445,7 @@ def build_projection(
     sp_means: tuple[float, float] = (0.0, 0.0),
     segment_accumulator: FootballSegmentAccumulator | None = None,
     neutral_site: bool = False,
+    market_total: float | None = None,
 ) -> SmartSimNcaafProjection:
     # SP+ FIRST, PPA AS FALLBACK. SP+ is points-per-game and backtests better on
     # margin (r 0.506 vs 0.372, residual SD 17.63 vs 18.97 over 740 games); PPA
@@ -1496,6 +1501,39 @@ def build_projection(
         if symmetric and _ncaaf_drive_priors_enabled()
         else {}
     )
+    # CLOSE ANCHOR (`ncaaf-total-close-anchor`, default OFF): after the shrink, so
+    # it sets the level the engine actually plays. Off -> nothing below runs.
+    close_alpha = _close_anchor_alpha()
+    if close_alpha > 0.0:
+        def _pilot_mean_total(shift: float) -> float:
+            pilot_totals = []
+            for pilot_seed in range(1, _CLOSE_ANCHOR_PILOT_SEEDS + 1):
+                pilot = simulate_game(
+                    SmartSim2SimulationInput(
+                        feature_generation_payload=_ncaaf_feature_payload,
+                        home_team=home_team,
+                        away_team=away_team,
+                        seed=pilot_seed,
+                        home_offense_rating=home_off + shift,
+                        home_defense_rating=home_def,
+                        away_offense_rating=away_off + shift,
+                        away_defense_rating=away_def,
+                    ),
+                    profile=NCAAF_CALIBRATION_PROFILE,
+                )
+                pilot_totals.append(pilot.final_score["home"] + pilot.final_score["away"])
+            return statistics.fmean(pilot_totals)
+
+        anchor = _solve_close_anchor(_pilot_mean_total, market_total, close_alpha)
+        home_off, away_off = _apply_close_anchor(home_off, away_off, anchor.shift)
+        rating_source += f"+close_anchor_{close_alpha:g}"
+        print(
+            f"[ncaaf_close_anchor] game={game_id} alpha={close_alpha:g} reason={anchor.reason} "
+            f"market_total={anchor.market_total} pilot_total={anchor.pilot_total} "
+            f"target_total={anchor.target_total} shift={anchor.shift:+.4f}",
+            flush=True,
+        )
+
     for seed in range(1, seeds + 1):
         swap = symmetric and seed % 2 == 0
         if swap:
@@ -1762,6 +1800,25 @@ def main() -> None:
     skipped_no_cfbd_match: list[str] = []
     skipped_not_fbs_vs_fbs: list[str] = []
 
+    # CLOSE ANCHOR market totals: read ONLY when the anchor is on, from the SAME
+    # merged line index the NCAAF board joins on (OddsAPI quote log, CFBD fill),
+    # so the anchor and the board can never disagree about what the market said.
+    close_market_lines: dict = {}
+    close_key_fn = None
+    if _close_anchor_alpha() > 0.0:
+        try:
+            from syndicate.features.ncaaf import cards as _ncaaf_cards
+
+            close_key_fn = _ncaaf_cards._normalize_text
+            close_market_lines = _ncaaf_cards._smartsim2_standalone_market_lines(
+                args.season,
+                args.week,
+                kickoff_dates=_ncaaf_cards._ncaaf_week_kickoff_dates(args.season, args.week),
+            ) or {}
+        except Exception as exc:  # a missing market is "no anchor", never a failed slate
+            log(f"CLOSE_ANCHOR_MARKET_READ_FAILED {type(exc).__name__}: {exc}")
+        log(f"CLOSE_ANCHOR alpha={_close_anchor_alpha():g} market_games={len(close_market_lines)}")
+
     for row in schedule_rows:
         home_team = str(row.get("home_team") or "").strip()
         away_team = str(row.get("away_team") or "").strip()
@@ -1789,6 +1846,11 @@ def main() -> None:
             seeds=args.seeds,
             segment_accumulator=segment_accumulator,
             neutral_site=bool(cfbd_game.get("neutralSite")),
+            market_total=(
+                (close_market_lines.get((close_key_fn(home_team), close_key_fn(away_team))) or {}).get("market_total")
+                if close_key_fn is not None
+                else None
+            ),
         )
         projections.append(projection)
         if segment_accumulator is not None:

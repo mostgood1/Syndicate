@@ -55,9 +55,24 @@ def norm(s) -> str:
     return "".join(c for c in str(s or "").lower() if c.isalnum())
 
 
+def _utc(value):
+    """An ISO time as an aware UTC datetime, or None. The ledgers mix "2026-12-08T00:02:56+00:00" (state) with
+    "2026-12-08 00:03:16+00:00" (college quotes): compared as STRINGS, 'T' > ' ' made every same-day college row look
+    stale (found 2026-12-08, lane product-optimization-program)."""
+    import datetime as _dt
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        moment = _dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=_dt.timezone.utc)
+
+
 def strict_ok(r) -> bool:
-    sa, qu = str(r.get("live_state_as_of") or ""), str(r.get("quote_updated_at") or "")
-    return bool(sa and qu and sa[:19] <= qu[:19])
+    sa, qu = _utc(r.get("live_state_as_of")), _utc(r.get("quote_updated_at"))
+    return bool(sa is not None and qu is not None and sa <= qu)
 
 
 def spread_home_covers(home: float, away: float, line) -> float | None:
