@@ -293,3 +293,99 @@ def test_shadow_stays_out_of_the_slip_record_and_promotes_to_lean_only():
     assert bs.effective_level(rule, bs.summarize(picks[:20], winning)) == "shadow"
     losing = {f"s{i}": {"result": "won" if i % 10 < 3 else "lost"} for i in range(120)}
     assert bs.effective_level(rule, bs.summarize(picks, losing)) == "dropped"
+
+
+# ------------------------------------------------------------------------------ "I placed this" (SYNDICATE_BET_SLIP_PLACED)
+
+PLACED_ON = {"SYNDICATE_BET_SLIP": "on", "SYNDICATE_BET_SLIP_PLACED": "on"}
+
+
+def _one_live_pick():
+    run([live_total()])
+    (p,) = bs.read_picks("ncaab", DAY)
+    return p
+
+
+def _client(monkeypatch, env):
+    from flask import Flask
+
+    from syndicate.blueprints.bet_slip import bet_slip_bp
+
+    for k in ("SYNDICATE_BET_SLIP", "SYNDICATE_BET_SLIP_PLACED"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    app = Flask(__name__)
+    app.register_blueprint(bet_slip_bp)
+    return app.test_client()
+
+
+def test_placed_route_is_off_unless_its_own_switch_is_on(root, monkeypatch):
+    p = _one_live_pick()
+    client = _client(monkeypatch, ON)
+    res = client.post("/api/bet-slip/placed", json={"pick_id": p["pick_id"], "price": -110, "stake_dollars": 5})
+    assert res.status_code == 404 and bs.placed_by_pick() == {}
+    assert "placed" not in bs.build_record(NOW) and bs.read_slip([DAY], now=NOW, env=ON)["placed_enabled"] is False
+
+
+def test_placed_writes_the_manual_portfolio_and_shows_on_the_slip(root, monkeypatch):
+    p = _one_live_pick()
+    client = _client(monkeypatch, PLACED_ON)
+    res = client.post("/api/bet-slip/placed", json={"pick_id": p["pick_id"], "price": -115, "stake_dollars": 7.5,
+                                                    "book": "fanatics", "market": "IGNORED", "side": "IGNORED"})
+    assert res.status_code == 200 and res.get_json()["id"] == "slip:" + p["pick_id"]
+    from syndicate.features import prediction_ledger as pl
+
+    (rec,) = [r for r in pl.load_all_predictions() if r["id"] == "slip:" + p["pick_id"]]
+    snap = rec["features_snapshot"]
+    assert rec["odds"] == -115 and rec["stake"] == 7.5 and rec["market"] == p["market"]  # re-derived, not the client's
+    assert snap["book"] == "fanatics" and snap["pick"] == p["side"] and snap["shown_price"] == p["price"]
+    shown = bs.read_slip([DAY], now=NOW, env=PLACED_ON)["picks"][0]
+    assert shown["placed"]["price"] == -115 and shown["placed"]["book"] == "fanatics"
+    # Re-placing replaces; a bad price, a bad book and an unknown pick are refused.
+    client.post("/api/bet-slip/placed", json={"pick_id": p["pick_id"], "price": -105, "stake_dollars": 5})
+    assert [r["odds"] for r in pl.load_all_predictions() if r["id"] == "slip:" + p["pick_id"]] == [-105]
+    for bad in ({"price": 50}, {"price": -110, "stake_dollars": 0}, {"price": -110, "book": "fanduel"}):
+        body = {"pick_id": p["pick_id"], "stake_dollars": 5, **bad}
+        assert client.post("/api/bet-slip/placed", json=body).status_code == 400
+    assert client.post("/api/bet-slip/placed", json={"pick_id": "2026-12-07|ncaab|nope", "price": -110,
+                                                     "stake_dollars": 5}).status_code == 400
+
+
+def test_undo_only_inside_ten_minutes(root):
+    p = _one_live_pick()
+    bs.record_placed(p["pick_id"], price=-110, stake_dollars=5, now=NOW)
+    assert not bs.undo_placed(p["pick_id"], now=NOW + timedelta(minutes=11))
+    assert bs.undo_placed(p["pick_id"], now=NOW + timedelta(minutes=5)) and bs.placed_by_pick() == {}
+
+
+def test_placed_record_grades_at_the_real_price_beside_the_shown_price(root, monkeypatch):
+    p = _one_live_pick()
+    bs.record_placed(p["pick_id"], price=+100, stake_dollars=10, now=NOW)
+    monkeypatch.setenv("SYNDICATE_BET_SLIP_PLACED", "on")
+    bs._write_json(bs.track_path("ncaab", DAY), {p["pick_id"]: {"result": "won"}})
+    placed = bs.build_record(NOW)["placed"]
+    assert placed["placed"] == 1 and placed["graded"] == 1 and placed["pnl_dollars"] == 10.0
+    assert placed["roi_unit_at_placed_pct"] == 100.0
+    assert placed["roi_unit_at_shown_pct"] == round(100.0 * (bs.american_to_decimal(p["price"]) - 1.0), 2)
+    assert placed["slippage_pct"] is not None
+
+
+def test_open_manual_bets_contract_for_the_exposure_reader(root):
+    from syndicate.features.shared.decision_manual_bets import all_manual_bets, open_manual_bets
+    from syndicate.features.shared.event_concentration import axis_key
+
+    assert open_manual_bets() == []
+    p = _one_live_pick()
+    bs.record_placed(p["pick_id"], price=-110, stake_dollars=8, book="draftkings", now=NOW)
+    (bet,) = [b for b in all_manual_bets(now=NOW) if b["status"] == "open"]
+    want = {"id", "book", "event_id", "sport", "market", "segment", "side", "line", "player_name", "stake_dollars",
+            "american_price", "status"}
+    assert want <= set(bet) and bet["event_id"] == p["event_id"] and bet["book"] == "draftkings"
+    assert bet["stake_dollars"] == 8 and bet["american_price"] == -110 and bet["side"] == p["side"]
+    assert axis_key(bet) == "total|full"
+    # Settled by the pick's own result, or by age.
+    bs._write_json(bs.track_path("ncaab", DAY), {p["pick_id"]: {"result": "won"}})
+    assert [b["status"] for b in all_manual_bets(now=NOW)] == ["settled"]
+    bs._write_json(bs.track_path("ncaab", DAY), {})
+    assert [b["status"] for b in all_manual_bets(now=NOW + timedelta(hours=9))] == ["settled"]

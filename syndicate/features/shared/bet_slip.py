@@ -55,6 +55,13 @@ SHADOW = "shadow"
 # `.syndicate/handoff/2026-12-08_bet_slip_sheet_value_rule.md`). Its own switch, OFF when absent, inside
 # SYNDICATE_BET_SLIP: off, no sheet file is read and no sheet rule runs.
 SHEET_FLAG = "SYNDICATE_BET_SLIP_SHEET_VALUE"
+# "I PLACED THIS" (2026-12-08, user "Do 2 and 3 first", relayed by the coordinator): Amyn's manual DraftKings / Fanatics
+# bets on slip picks, at the price and stake he actually got. Written into the SAME manual-portfolio store /portfolio
+# reads (`prediction_ledger.json`, id `slip:<pick_id>`), so a placed bet is one record everywhere. Its own switch, OFF
+# when absent: off, no button, the write route refuses, and nothing reads the ledger.
+PLACED_FLAG = "SYNDICATE_BET_SLIP_PLACED"
+PLACED_ID_PREFIX = "slip:"
+PLACED_UNDO_SECONDS = 600
 
 # Live: the pick must be acted on before the book catches up (the rail's G1 note: ~2 minutes).
 LIVE_PICK_TTL_SECONDS = 120
@@ -180,6 +187,11 @@ def bet_slip_enabled(env: Mapping[str, str] | None = None) -> bool:
 
 def sheet_value_enabled(env: Mapping[str, str] | None = None) -> bool:
     raw = str((env if env is not None else os.environ).get(SHEET_FLAG) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def placed_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(PLACED_FLAG) or "").strip().lower()
     return raw in {"1", "on", "true", "yes"}
 
 
@@ -879,6 +891,11 @@ def build_record(now: datetime) -> dict[str, Any]:
                 results[pid] = {"result": box[pid]["result"]}
         all_picks.extend(picks)
     record = summarize(all_picks, results, tracks_all)
+    if placed_enabled():
+        try:
+            record["placed"] = placed_summary(all_picks, results, placed_by_pick())
+        except Exception as exc:  # the record must still build
+            record["placed"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     record["generated_at"] = _now_iso(now)
     record["rules_version"] = RULES_VERSION
     record["dates"] = sorted(dates)
@@ -970,6 +987,143 @@ def _update_tracks(rows: list[Mapping[str, Any]], sport: str, date_str: str, now
     return {"tracked": changed, "settled": settled}
 
 
+# ------------------------------------------------------------------------------------------------- "I placed this"
+
+
+def find_pick(pick_id: str) -> dict[str, Any] | None:
+    """The logged pick for an id, read from its own `picks_<sport>_<date>.jsonl` (the id starts `<date>|<sport>|`).
+    The placed route re-derives the bet from here and never trusts the client for market, side or line."""
+    parts = str(pick_id or "").split("|")
+    if len(parts) < 3:
+        return None
+    day, sport = parts[0].strip(), _norm(parts[1])
+    if not (len(day) == 10 and day[4] == "-" and day[7] == "-") or not sport.isalpha():
+        return None
+    for p in read_picks(sport, day):
+        if str(p.get("pick_id")) == pick_id:
+            return p
+    return None
+
+
+def _placed_selection(p: Mapping[str, Any]) -> str:
+    side = str(p.get("side") or "")
+    line = p.get("line")
+    if p.get("kind") == "prop" or p.get("market") == "totals":
+        who = f"{p.get('player')} " if p.get("player") else ""
+        mk = f" {str(p.get('market') or '').removeprefix('player_')}" if p.get("kind") == "prop" else ""
+        return f"{who}{side.capitalize()} {'' if line is None else f'{line:g}'}{mk}".strip()
+    team = p.get("home_team") if side == "home" else (p.get("away_team") if side == "away" else side)
+    if p.get("market") == "spreads" and line is not None:
+        return f"{team} {'+' if line > 0 else ''}{line:g}"
+    return f"{team} moneyline"
+
+
+def record_placed(pick_id: str, *, price: Any, stake_dollars: Any, book: Any = None, portfolio_id: Any = None,
+                  now: datetime | None = None, ledger_path: Any = None) -> dict[str, Any]:
+    """Write Amyn's placed bet into the manual-portfolio ledger. Re-placing the same pick replaces it."""
+    pick = find_pick(pick_id)
+    if pick is None:
+        raise ValueError("unknown pick")
+    dec = american_to_decimal(price)
+    stake = _num(stake_dollars)
+    if dec is None or stake is None or stake <= 0 or stake > 10000:
+        raise ValueError("a price (American, |price| >= 100) and a stake between 0 and 10000 dollars are required")
+    book = _norm(book) or str(pick.get("book"))
+    if book not in BOOKS:
+        raise ValueError("book must be draftkings or fanatics")
+    from syndicate.features import prediction_ledger as pl
+
+    pid = PLACED_ID_PREFIX + pick_id
+    pl.delete_prediction(pid, ledger_path=ledger_path)
+    shown_dec = american_to_decimal(pick.get("price"))
+    snapshot = {
+        "source": "bet_slip", "recommendation_id": pick_id, "pick": pick.get("side"), "line": pick.get("line"),
+        "event_id": pick.get("event_id"), "game_date": pick.get("date"), "book": book,
+        "player_name": pick.get("player"), "segment": pick.get("segment") or "full", "kind": pick.get("kind"),
+        "rule_id": pick.get("rule_id"), "level": pick.get("level"), "commence_time": pick.get("commence_time"),
+        "home_team": pick.get("home_team"), "away_team": pick.get("away_team"),
+        "shown_price": pick.get("price"), "take_at": pick.get("take_at"),
+        "slippage_pct": round((dec / shown_dec - 1.0) * 100.0, 2) if shown_dec else None,
+        "placed_at": _now_iso(now or datetime.now(timezone.utc)),
+    }
+    return pl.record_prediction(
+        sport=pick.get("sport"), market=pick.get("market"), selection=_placed_selection(pick), odds=int(float(price)),
+        stake=round(stake, 2), model_probability=pick.get("p_used"), implied_probability=round(1.0 / dec, 4),
+        edge=round((float(pick.get("p_used") or 0) * dec - 1.0) * 100.0, 2) if pick.get("p_used") else None,
+        bet_type="straight", prediction_id=pid, features_snapshot=snapshot, portfolio_id=portfolio_id,
+        timestamp=snapshot["placed_at"], ledger_path=ledger_path)
+
+
+def undo_placed(pick_id: str, *, now: datetime | None = None, ledger_path: Any = None) -> bool:
+    """Remove a placed record within PLACED_UNDO_SECONDS of placing it (a mis-tap), never later: after that the
+    record is history, and /portfolio's own delete is the way."""
+    rec = placed_by_pick(ledger_path=ledger_path).get(pick_id)
+    if rec is None:
+        return False
+    at = _parse_iso((rec.get("features_snapshot") or {}).get("placed_at"))
+    now = now or datetime.now(timezone.utc)
+    if at is None or (now - at).total_seconds() > PLACED_UNDO_SECONDS:
+        return False
+    from syndicate.features import prediction_ledger as pl
+
+    return pl.delete_prediction(PLACED_ID_PREFIX + pick_id, ledger_path=ledger_path)
+
+
+def placed_by_pick(*, ledger_path: Any = None) -> dict[str, dict[str, Any]]:
+    """{pick_id: the latest placed record} for every slip bet in the manual-portfolio ledger."""
+    from syndicate.features import prediction_ledger as pl
+
+    out: dict[str, dict[str, Any]] = {}
+    try:
+        records = pl.load_all_predictions(ledger_path=ledger_path)
+    except Exception:
+        return out
+    for rec in records:
+        rid = str(rec.get("id") or rec.get("prediction_id") or "")
+        snap = rec.get("features_snapshot") if isinstance(rec.get("features_snapshot"), Mapping) else {}
+        if rid.startswith(PLACED_ID_PREFIX) and snap.get("source") == "bet_slip":
+            out[rid[len(PLACED_ID_PREFIX):]] = rec
+    return out
+
+
+def placed_summary(picks: Iterable[Mapping[str, Any]], results: Mapping[str, Mapping[str, Any]],
+                   placed: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """The slip at Amyn's own prices: dollars staked and won, ROI at the placed price beside ROI at the shown price
+    for the SAME bets, and slippage (placed vs shown). Promotion never reads this: a rule is judged on what it showed."""
+    by_id = {str(p.get("pick_id")): p for p in picks}
+    n = graded = 0
+    staked = pnl = 0.0
+    unit_placed: list[float] = []
+    unit_shown: list[float] = []
+    slips: list[float] = []
+    for pid, rec in placed.items():
+        p = by_id.get(pid)
+        if p is None:
+            continue
+        n += 1
+        snap = rec.get("features_snapshot") or {}
+        if _num(snap.get("slippage_pct")) is not None:
+            slips.append(float(snap["slippage_pct"]))
+        outcome = _norm((results.get(pid) or {}).get("result"))
+        dec, dec_shown, stake = american_to_decimal(rec.get("odds")), american_to_decimal(p.get("price")), _num(rec.get("stake"))
+        if outcome not in ("won", "lost", "push") or dec is None or dec_shown is None or stake is None:
+            continue
+        graded += 1
+        u = dec - 1.0 if outcome == "won" else (-1.0 if outcome == "lost" else 0.0)
+        us = dec_shown - 1.0 if outcome == "won" else (-1.0 if outcome == "lost" else 0.0)
+        unit_placed.append(u)
+        unit_shown.append(us)
+        staked += stake
+        pnl += stake * u
+    return {
+        "placed": n, "graded": graded, "staked_dollars": round(staked, 2), "pnl_dollars": round(pnl, 2),
+        "roi_pct": round(100.0 * pnl / staked, 2) if staked else None,
+        "roi_unit_at_placed_pct": round(100.0 * sum(unit_placed) / len(unit_placed), 2) if unit_placed else None,
+        "roi_unit_at_shown_pct": round(100.0 * sum(unit_shown) / len(unit_shown), 2) if unit_shown else None,
+        "slippage_pct": round(sum(slips) / len(slips), 2) if slips else None, "slippage_n": len(slips),
+    }
+
+
 def bet_slip_build_line(result: Mapping[str, Any]) -> str:
     """One grep-able line per build in the refresh-worker log (print, not logger: see CLAUDE.md)."""
     keys = ("sport", "date", "picks", "shadow", "logged", "checked", "tracked", "settled", "skipped", "error")
@@ -1005,8 +1159,15 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
                 picks.append(dict(p))
     record = _read_json(record_path()) or {}
     rule_rec = (record.get("rules") or {}) if isinstance(record, Mapping) else {}
+    placed_on = placed_enabled(env)
+    placed = placed_by_pick() if placed_on and picks else {}
     for p in picks:
         p["track_record"] = rule_rec.get(p.get("rule_id"))
+        rec = placed.get(str(p.get("pick_id")))
+        if rec is not None:
+            snap = rec.get("features_snapshot") or {}
+            p["placed"] = {"price": rec.get("odds"), "stake_dollars": rec.get("stake"), "book": snap.get("book"),
+                           "placed_at": snap.get("placed_at")}
     picks.sort(key=lambda p: (p.get("phase") != "live", -(p.get("ev_after_shrink_pct") or 0.0)))
     return {
         "enabled": True,
@@ -1019,4 +1180,6 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
         "rules": [asdict(r) | {"effective_level": effective_level(r, record)} for r in RULES],
         "record": {k: record.get(k) for k in ("generated_at", "all", "levels", "sports")} if record else None,
         "books": [BOOK_LABELS[b] for b in BOOKS],
+        "placed_enabled": placed_on,
+        "placed_record": (record.get("placed") if placed_on and isinstance(record, Mapping) else None),
     }

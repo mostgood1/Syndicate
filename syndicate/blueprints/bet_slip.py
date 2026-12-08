@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from flask import Blueprint, jsonify, render_template
+from flask import Blueprint, jsonify, render_template, request
 
 bet_slip_bp = Blueprint("bet_slip", __name__)
 
@@ -33,6 +33,29 @@ def bet_slip_api():
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@bet_slip_bp.post("/api/bet-slip/placed")
+def bet_slip_placed():
+    """"I placed this": Amyn's real price and stake for one slip pick, into the manual-portfolio ledger (the store
+    /portfolio reads) as `slip:<pick_id>`. Re-derived from the logged pick; the client sends only the id, the price,
+    the stake and the book. Off (`SYNDICATE_BET_SLIP_PLACED` absent) -> 404. A small append, like /api/portfolio/bets."""
+    from syndicate.features.shared import bet_slip as bs
+
+    if not (bs.bet_slip_enabled() and bs.placed_enabled()):
+        return jsonify({"ok": False, "error": "placing from the slip is switched off"}), 404
+    body = request.get_json(silent=True) or {}
+    pick_id = str(body.get("pick_id") or "")[:400]
+    try:
+        if body.get("undo"):
+            ok = bs.undo_placed(pick_id)
+            return jsonify({"ok": ok, **({} if ok else {"error": "nothing to undo (or older than 10 minutes)"})}), (
+                200 if ok else 409)
+        rec = bs.record_placed(pick_id, price=body.get("price"), stake_dollars=body.get("stake_dollars"),
+                               book=body.get("book"), portfolio_id=body.get("portfolio_id") or None)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    return jsonify({"ok": True, "id": rec.get("id"), "odds": rec.get("odds"), "stake": rec.get("stake")}), 200
 
 
 @bet_slip_bp.get("/bet-slip")
