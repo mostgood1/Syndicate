@@ -329,6 +329,8 @@ death, never life — do not invert it.
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); T (#830 PAPER, not a betting change), AB, AF, AG, AI, AL (publish only, VENUE_WS_QUOTES started), AN (max positions 50: settings 50/env; first plan 10 positions, 0 beyond_max_positions), AS, AT, AU, AV, BA; AC/AE/AK/AM/AQ/AR joins. owed: T first college WOULD_ENTER + paper falsification read before 12-22; AB NFL prop / college signed-spread / Kalshi NFL extra-series join counts; AF Kalshi NBA matches (~400) + team_side_unresolved ~0; AG Kalshi team-total matches (~530 sides); AI prop pull spacing ~180 s; AL stream freshness and document size; AN placed-order counts vs 12-06; AS..AV venue_gap_census nba near 530, segment spread orders, Kalshi college misses; BA totals ladders kept vs condemned; AC/AE Polymarket alt matches; betting change: see the entry
 - **READING 2026-12-08 ~9:50 AM CST -- Kalshi maker pilot re-judge VERDICT: PASS** (pre-registered rule, findings_2026-10-31_maker_pilot_review.md: mean edge at FILL >= +1.5pp with 90% CI lower bound > 0, AND filled-order wins minus fair not below -3pp). `C:\tmp\maker_rejudge2` paths6 (run 12-05, pilot_rows refreshed 12-05 incl. the 30th timed fill SDSU-BSU, settled won) + summ6: pooled 56 fills / 31 timed / 55 settled; edge@fill +1.98pp sd 2.99, 90% CI [+1.15, +2.92] over 30 games, 7 of 31 negative; wins minus fair -0.5pp on 53 settled (timed-only 17/30 vs 17.89 = -3.0pp, at not below the bar); held +$11.60 on $289.80, realised +$13.03. Post-11-03 fills alone: +2.44pp [+1.49, +3.55]. Consequence: draft PR #169 (`SYNDICATE_KALSHI_MAKER_PILOT_SCALE=on`, day ceiling $10 -> $50) is now eligible for the user's LOAD YES in the 12-22 window; betting change yes, nothing loaded. Owner round also: past-date-chips-latency's 12-05 busy-slate reading has not landed (that lane owns it); clv-fair-close's 12-06 share was read 12-07 (50%, below the 60% bar), its row stays red only because the panel's regex wants GOAL MET (panel file is claimed by lane owner-watch-dashboard).
 - LOAN 2026-12-08 ~9:55 AM CST: execute_portfolio.py maker-only seam (after `_maker_route`, before `check_order`) to live-paper-first-gate, recorded on child lane polymarket-stale-cancel, which holds the file.
+- CHILD 2026-12-08: lane live-paper-first-gate opened in this area by session 6f966817-5e99-4d3d-bf9f-b838340b8e2b (scripts/lane_open.py --area execution).
+
 ### fanduel-lead-forward — OPEN — opened 2026-11-17 — session c5ab914e-f248-426b-88e3-57112faeabe0
 - **NEXT STEP `[2026-12-02 3:58 PM CST, area owner product-optimization-program, session a9fdc75f, sweep]`:** nothing is owed before look 1. The lane is read-only and waits by design; no entry since 11-18 is expected, not stale. Look 1 is read on 2026-12-16 per the registration (ae2051b10); the evaluation owner reads it if this lane's session (c5ab914e) is gone by then. Keep OPEN.
 - Area: evaluation (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
@@ -1276,6 +1278,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: median abs error vs close > 1.0 or any off!=on test failing
 - Verification: off == today byte for byte; on anchors a no-close game from the ladder; after a 12-22 load, the WNCAAB no_margin_anchor share falls from ~67%
 - Blocked by: none (loan granted 0255949d4)
+
+### live-paper-first-gate — OPEN — opened 2026-12-08 — session 6f966817-5e99-4d3d-bf9f-b838340b8e2b
+- Area: execution
+- Goal: User 12-08 'Pause now, then earn it': (1) SYNDICATE_LIVE_MAKER_ONLY=on default-off carve-out (no live taker entries; maker pilot + live exits keep running) for the post-12-11 up; (2) SYNDICATE_LIVE_CELL_GATE_START=tripped paper-first cell gate with env-readable trip/re-arm constants, default-off, for the 12-22 window
+- Files: syndicate/features/shared/live_maker_only.py, pipeline/execute_portfolio.py (LOAN from polymarket-stale-cancel; e57d2f616; maker-only refusal after _maker_route and before check_order ONLY), syndicate/features/shared/live_cell_gate.py, tests/test_live_maker_only.py, tests/test_live_cell_gate_start.py
+- Hypothesis: Live taker returns are negative (Test B P1 FUTILITY -6.8% [-13.0,-0.6]); a cell must earn live money on its paper twin first
+- Falsification test: n/a
+- Verification: off != on tests through run_execution and live_entries_enabled; gate start=tripped tests; after-up env + first refusal line on the fleet
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
