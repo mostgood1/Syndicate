@@ -1058,3 +1058,20 @@ PASS (loose -0.0013, parity); first q<=30 strict -0.0218 [-0.0296,-0.0143] 534 g
 NHL: 0 spread rows in the ledger window (puck-line rows are display-only), so no NHL puck-line read went through the bug.
 The registered NHL reads (12-14 live ML, 12-21 totals-cells) do not use spreads. Totals and h2h in §22 are unaffected.
 The shared grade voids strict evidence on a spreads cell dated before 2026-12-08 (`cell_grades.SPREAD_GRADER_FIXED_ON`).
+
+## §23 Price-shopping EV calibration (unify #2 pivot) `[2026-12-08 ~11:30 AM CST, session a9fdc75f]`
+
+Why the pivot: the k-shrink of MODEL EV has no money path. Settled live orders in the 12-08 9:04 AM CST Portfolio Watch
+reading (2,702): `sim_share_of_stake` 0 on 1,599, > 0 on 19, unattributed (older / in-play) on 1,085; `side_picked_by`
+simulation on 1. (CORRECTION of my 12-08 9:30 AM message to the coordinator, which said 2,700 of 2,702 carry 0: the
+unattributed 1,085 were counted as 0.) The paper book's `p` is book-dispersion based (S2), not the sim.
+
+`scripts/evaluation_feeds/price_ev_calibration.py` (+ `tests/test_price_ev_calibration.py`, 3 pass), read-only, on
+the same reading, orders with a claimed `ev_pct` (futures with market none excluded): POOLED 1,618 orders / 830 games /
+50 dates: claimed +4.24% per order, realised fee-net -6.99% [-11.52, -2.49], gap -11.23 [-15.49, -6.59], worst LODO
+-10.49. Cells (>= 40 orders, >= 20 games; BH q 0.10 + gap CI upper < 0 + LODO < 0): OVERSTATED ncaab spreads kalshi
+(43 / 42 g, claimed +4.98, realised -21.76, gap -26.7 [-49.9, -2.0]) and nfl receptions kalshi (88 / 46 g, +4.62 ->
+-15.42, gap -20.0 [-36.5, -2.8]). Not separable yet: ncaab totals (both venues, gap ~ -19), nba totals_alt (both ~ -9.7),
+nhl assists kalshi -8.3. At or near claimed: nba spreads_alt polymarket (haircut 0.47), ncaaf totals kalshi (0.74),
+ncaaf spreads kalshi (1.0). Realised return is slow; the decision engine's same-book CLV is the faster instrument.
+Nothing applied. Output C:/tmp/optprog_price_ev_cal.json. Betting change: no.
