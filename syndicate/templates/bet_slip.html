@@ -27,6 +27,10 @@
     .take { font-size:14px; }
     .meta { color:var(--muted); font-size:13px; margin-top:6px; }
     .rec { font-size:13px; margin-top:6px; border-top:1px solid var(--line); padding-top:6px; }
+    .place, .placed { font-size:13px; margin-top:6px; }
+    .place summary { cursor:pointer; font-weight:600; }
+    .place-form { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; }
+    .place-form input, .place-form select { font-size:14px; }
     .expired { opacity:.45; }
     .nobet { background:var(--panel); border:1px dashed var(--line); border-radius:8px; padding:18px; }
     .nobet h2 { margin:0 0 6px; font-size:18px; }
@@ -65,6 +69,7 @@
     live_cell_not_proven: "market not proven live",
     pregame_cell_not_proven: "market not proven pregame",
     rule_dropped_by_record: "rule dropped on its own record",
+    board_past_sla: "the board behind it was too old",
   };
   let phase = "live";
   let data = null;
@@ -89,9 +94,56 @@
       (r.clv_pct !== null && r.clv_pct !== undefined ? `, CLV ${r.clv_pct}% (${r.clv_n})` : "") +
       (r.markout_pct !== null && r.markout_pct !== undefined ? `, 5-min mark-out ${r.markout_pct}% (${r.markout_n})` : "");
   };
+  // "I placed this" (SYNDICATE_BET_SLIP_PLACED): one tap opens the shown book, price and stake; edit what differs, save.
+  const placedHtml = (p) => {
+    if (!data || !data.placed_enabled) return "";
+    const id = esc(p.pick_id);
+    if (p.placed) {
+      const bk = p.placed.book === "fanatics" ? "Fanatics" : "DraftKings";
+      return `<div class="placed">Placed: ${esc(bk)} ${am(p.placed.price)} for $${esc(p.placed.stake_dollars)}
+        <button type="button" class="placed-undo" data-pick="${id}">Undo</button></div>`;
+    }
+    return `<details class="place"><summary>I placed this</summary>
+      <form class="place-form" data-pick="${id}">
+        <select name="book"><option value="draftkings"${p.book === "draftkings" ? " selected" : ""}>DraftKings</option>
+          <option value="fanatics"${p.book === "fanatics" ? " selected" : ""}>Fanatics</option></select>
+        <label>price <input name="price" inputmode="numeric" size="5" value="${esc(am(p.price))}"></label>
+        <label>stake $ <input name="stake" inputmode="decimal" size="5" value="${esc(p.stake_dollars)}"></label>
+        <button type="submit">Save</button><span class="place-msg"></span></form></details>`;
+  };
+  async function postPlaced(body) {
+    const res = await fetch("/api/bet-slip/placed", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body) });
+    return res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  }
+  document.addEventListener("submit", async (e) => {
+    const f = e.target.closest(".place-form");
+    if (!f) return;
+    e.preventDefault();
+    const msg = f.querySelector(".place-msg");
+    msg.textContent = "saving...";
+    const out = await postPlaced({ pick_id: f.dataset.pick, book: f.book.value,
+      price: Number(String(f.price.value).replace("+", "")), stake_dollars: Number(f.stake.value) });
+    msg.textContent = out.ok ? "saved" : (out.error || "failed");
+    if (out.ok) load();
+  });
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest(".placed-undo");
+    if (!b) return;
+    const out = await postPlaced({ pick_id: b.dataset.pick, undo: true });
+    if (!out.ok) b.textContent = out.error || "failed"; else load();
+  });
+  // Board vintage: how old the build behind this pick is, and how old the book's own quote was when it was read.
+  const ageText = (p) => {
+    const fmt = (s) => s === null || s === undefined ? "?" : (s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+    if (p.board_age_seconds === undefined) return "";
+    return `<span title="board built ${esc(p.board_built_at || "")}">board ${fmt(p.board_age_seconds)} old · quote ${fmt(p.book_seen_age_seconds)}</span>`;
+  };
   function render() {
     const list = document.getElementById("list");
     if (!data) return;
+    // Never redraw under an open "I placed this" form: the 5 s refresh would wipe what is being typed.
+    if (document.querySelector(".place[open]")) return;
     document.getElementById("updated").textContent = `updated ${new Date().toLocaleTimeString()}`;
     const now = Date.now();
     const picks = (data.picks || []).filter((p) => p.phase === phase);
@@ -111,12 +163,14 @@
           <div class="row1"><span class="badge ${lvl}">${lvl === "bet" ? "BET" : "LEAN · half stake"}</span>
             <span>${esc(p.phase.toUpperCase())}</span><span>${esc(String(p.sport).toUpperCase())}</span><span>${game}</span>
             ${p.period ? `<span>period ${esc(p.period)}</span>` : ""}
-            ${exp !== null ? `<span>${exp > 0 ? `good for about ${exp} s` : "expired"}</span>` : ""}</div>
+            ${exp !== null ? `<span>${exp > 0 ? `good for about ${exp} s` : "expired"}</span>` : ""}
+            ${ageText(p)}</div>
           <div class="action">${esc(p.book_label)}: ${esc(sideText(p))} at ${am(p.price)}</div>
           <div class="take">Take it at ${am(p.take_at)} or better · stake ${p.stake_units} unit ($${esc(p.stake_dollars)})${other}</div>
           <div class="meta">Why: ${esc(p.why)}. Model ${(p.p_model * 100).toFixed(1)}% vs market ${(p.p_fair * 100).toFixed(1)}%
             (${p.gap_pp > 0 ? "+" : ""}${p.gap_pp} pts); edge at this price after shrinking ${p.ev_after_shrink_pct}%.</div>
           <div class="rec">Cell proof: ${esc(p.record)}<br>${esc(recText(p.track_record))}</div>
+          ${placedHtml(p)}
         </div>`;
       }).join("");
     }
