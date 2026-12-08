@@ -827,9 +827,11 @@ death, never life — do not invert it.
 - 2026-12-03 ~11 AM CST (user "proceed"): #780 PAPER TRACK BUILT, read-only, no stakes: scripts/prereg_780_paper_track.py (NEW) + tests/test_prereg_780_paper_track.py (NEW, 4 pass), owned by this owner lane. Rule = PREREG_780 unchanged, ledger dates >= 12-02. Taken price, fixed before any outcome: per book the newest quote CAPTURED <= 120 s before the state at the same event/side/line, best price reported (book_updated_at matching priced 34 of 60; captured_at 56 of 60). Record 12-03 ~16:5xZ (no outcomes): 60 picks on 12-02, 56 priced, over 6 / under 54, best taken price median -120. GRADE REFUSES before 2026-12-16 (the R1/R2 12-02..12-15 population stays unread). First grade owed 12-16.
 - 2026-12-07 CHILDREN 10 -> 3 (owners.md max 4, now enforced): CLOSED as GOAL MET seven built-and-landed default-off children; each is queued in the window file's 'Not in the batch' for 12-22 and needs its own LOAD YES. OWED HERE for each: the LOAD YES ask before its window, then the after-load reading.
 - CHILD 2026-12-07: lane college-rung-ladder-width opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+- OWED 2026-12-22 (from closed child ncaab-live-spread-green-prereg): grade scripts/live_edge_prereg_1208_college.py S1-S4 with live rail's B1/B2 (coordinator wakes); a green needs S3/S4 PASS plus a quote-time >= state-time field on the rail row. Evaluation told 12-08 that nhl_live_cell_grade.py scores spreads flipped (H-A+L>0).
 - 2026-12-07 ~11:30 PM CST READING (live-odds-worker.log, 12-07 slate): resim refusals per game-tick: NCAAB 23 of 636 (key_player_out 12, pbp_score_mismatch 6, regulation_over 5); WNCAAB no_margin_anchor 403 of 601 (67%), the largest college live coverage gap (fix = batch item Q in-play anchor, then TOTALS_WITHOUT_ANCHOR at 12-22). Indiana @ Iowa 00:35-00:39Z rail gap = one pbp_score_mismatch tick (PBP 33-26 vs scoreboard 35-26); fix = OFFICIAL_SCORE_FALLBACK (12-22 queue). Kalshi single-club GAME misses (COOKUVA etc.) = the join never learns the dog's code; low value (95-99.5% favourites), left to execution. Owed: 12-08 9:30 PM CST reading of WNCAAB no_margin_anchor share if Q loaded (coordinator wakes).
 - CHILD 2026-12-08: lane ncaab-live-spread-green-prereg opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); W, X (WNCAAB spreads k 2.81), AX (official-score fallback), AY (totals without anchor); AC (college rung rows) and AD (college Polymarket tokens), whose lanes are CLOSED, owed here. owed: W refit line; X ledger rows with prob_scale 2.81 on the first WNCAAB slate; AX scoreSource=official_fallback lanes; AY totals-only lanes vs no_margin_anchor; AC rung row counts; AD resolved-name counts; betting change: see the entry
+- CHILD 2026-12-08: lane college-team-total-rows opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
@@ -1197,7 +1199,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - STATUS 2026-12-07 7:10 PM CST: PR 174 MERGED to main as 233b5d712 (bet slip 0530b41e7 + converter registry fix 7d610c0cb in scripts/probability_differential.py; min_ev_tuner rides the same PR). Everything default-off behind SYNDICATE_BET_SLIP, which the fleet does not set; betting change: no (display only, places nothing). User, verbatim, 2026-12-07 5:42 PM CST in the project thread: "yes to all", answering (1) turn it on (WEB__ and REFRESH_WORKER__ SYNDICATE_BET_SLIP=on, one drained down/up) after merge and (2) run the nightly prop grader from a Windows task. DONE: Windows task SyndicateBetSlipGrade daily 7:55 AM CST (wsl, nice 19, ~/.venvs/syndicate, log ~/syndicate-prod/logs/bet_slip_grade.log); it skips until scripts/bet_slip_grade.py is on ~/Syndicate. OWED: the switch-on, NOT inside the 12-08 window batch (its env compare would see an unlisted key): after the window, 12-08 morning, lane bet-slip takes its own 3 claims + preflight --reinject-env --betting-change no, then measures the first slip_<sport>_<date>.json and BET_SLIP_BUILD lines. CI note: tests/test_nhl_web_scoreboard.py::test_tick_snapshot_is_the_same_with_the_switch_on failed once on the CI runner (passed on rerun and locally): flaky, budget_seconds=1.0 sims; lead for the NHL owner.
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); AZ (SYNDICATE_BET_SLIP=on on all roles, display only, not a betting change; UNIT_DOLLARS absent). owed: /api/bet-slip enabled=true, a BET_SLIP log line and slip_*.json files (7:15 AM CST read); betting change: see the entry
 
-### ncaab-live-spread-green-prereg — OPEN — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
+### ncaab-live-spread-green-prereg — CLOSED 2026-12-08 (GOAL MET: S1-S4 pre-registered d8e942c63 before any 12-08 outcome; the 12-22 grade is owed in the college-basketball-owner block) — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Pre-register a forward grade (12-08..12-21, graded on/after 12-22, aligned with live rail's live_edge_prereg_1208.py) for NCAAB live full main spreads at gap >= 10 pp, quote <= 30 s, period >= 2 (S1) and any period (S2), graded with the correct outcome H - A > L; propose a rail green to live rail only if it PASSes
 - Files: scripts/live_edge_prereg_1208_college.py (NEW), tests/test_live_edge_prereg_1208_college.py (NEW)
@@ -1210,6 +1212,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 09:47Z (3:47 AM CST) read 1 SAFE of 10 CLOSED; moved closed-lane-archive-20261207-2336. 9 WAIT (8 college/ncaab children: owner 4015c490 idle 39m; window-1208-batch: block modified 46m ago). Table and Part B in .syndicate/log/2026-12-08.md. Betting change no.
+
+### college-team-total-rows — OPEN — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Default-off model-only college team-total board rows (SYNDICATE_COLLEGE_TEAM_TOTAL_ROWS) so Polymarket NCAAB tsc:tt markets (258 unmatched on execution's 12-08 census) have a row to join; execution extends the join
+- Files: syndicate/features/shared/college_game_projections.py (TEAM_TOTAL_* + team_total_rows_enabled + _hist_var + add_college_team_total_rows + its call in attach_college_game_projections ONLY; file shared with lane ncaab-total-overprojection, same owner), tests/test_college_team_total_rows.py (NEW)
+- Hypothesis: n/a (a build)
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
