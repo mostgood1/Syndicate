@@ -141,6 +141,7 @@ td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .chip.beta { color: var(--bg0); background: var(--accent2); vertical-align: 4px; }
 .chip.one_sided_fair { color: var(--viz-model); background: color-mix(in srgb, var(--viz-model) 14%, transparent); }
 .chip.suspect_price { color: var(--viz-price); background: color-mix(in srgb, var(--red) 14%, transparent); }
+.chip.held_out { color: var(--muted, #8a8f98); background: color-mix(in srgb, var(--muted, #8a8f98) 14%, transparent); }
 table.every td { vertical-align: middle; }
 .vsr { font-weight: 700; white-space: nowrap; } .vsr.hit { color: var(--accent); } .vsr.miss { color: var(--price); }
 .tr { font-weight: 700; white-space: nowrap; } .tr.up { color: var(--accent); } .tr.down { color: var(--price); } .tr.flat { color: var(--muted); }
@@ -316,7 +317,7 @@ const MARKET_WORDS = {player_goal_scorer_anytime: "Anytime goalscorer", player_f
   player_assists: "Assists", player_to_receive_card: "To be carded", player_to_receive_red_card: "Red card"};
 const marketName = m => MARKET_WORDS[m] || String(m || "").replace(/^(player|batter|pitcher)_/, "").replace(/_/g, " ").replace(/\b\w/g, ch => ch.toUpperCase());
 const betText = r => `${marketName(r.market)}${r.side && r.side !== "yes" ? " " + r.side : ""}${r.line != null ? " " + r.line : ""}`;
-const VERDICT = {value: "Value", streak_with_room: "Hot streak", streak_priced_in: "Hot streak", neutral: "Neutral", one_sided_fair: "One-sided price", suspect_price: "Check price"};
+const VERDICT = {value: "Value", streak_with_room: "Hot streak", streak_priced_in: "Hot streak", neutral: "Neutral", one_sided_fair: "One-sided price", suspect_price: "Check price", held_out: "Held out"};
 // Every streak gets ONE colour and its count (user 2026-10-15: "explain the color differences for the hot streaks").
 // Blue "with room" leaned on the form-adjusted estimate, which our backtest says overrates streaks (they ran 2.6 points
 // below the fair price), and both chips read "Hot streak" -- a colour difference nothing explained. The verdict stays

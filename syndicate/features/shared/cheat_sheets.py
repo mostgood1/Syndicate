@@ -19,6 +19,7 @@ EV is computed at the best US price for each probability. Pure functions only: t
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -1493,6 +1494,36 @@ def _pick_price_featurable(card: Mapping[str, Any]) -> bool:
     return isinstance(odds, (int, float)) and not isinstance(odds, bool) and FEATURED_MIN_PRICE <= odds <= FEATURED_MAX_PRICE
 
 
+# HELD-OUT PREGAME TOTALS (default-off). A sport listed in this switch (comma-separated, e.g. "ncaab") features no
+# pregame game total: no Syndicate pick or price play on a total, and a total that would be game-line "value" is stamped
+# `held_out` instead, so the sheet still shows it as a line but neither section nor the cross-game tickets carry it,
+# and the reconcile (which re-derives sections from the stored verdict) never grades it. Why (lead from the college
+# basketball owner, 2026-12-08): NCAAB pregame totals paper picks at EV 3-6% lost 11% over 2,587 picks, and the #816
+# calibration serves the market there, so a pregame totals "edge" is the price alone. Lift it per sport once a forward
+# grade passes. Absent = off = every sport features its totals as before.
+HOLD_OUT_PREGAME_TOTALS_ENV = "SYNDICATE_SHEETS_HOLD_OUT_PREGAME_TOTALS"
+HELD_OUT_REASON = ("pregame totals are held out of this sport's featured bets until a forward grade passes "
+                   "(paper picks at EV 3-6% lost 11% over 2,587 NCAAB picks)")
+
+
+def held_out_total_sports() -> frozenset[str]:
+    raw = str(os.environ.get(HOLD_OUT_PREGAME_TOTALS_ENV) or "")
+    return frozenset(s.strip().lower() for s in raw.split(",") if s.strip())
+
+
+def held_out_market(sport: Any, market: Any) -> bool:
+    """True for a pregame total (any segment, alt or not) in a sport the switch lists."""
+    sports = held_out_total_sports()
+    return bool(sports) and str(sport or "").strip().lower() in sports         and str(market or "").strip().lower().startswith("totals")
+
+
+def hold_out_line(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
+    """`check` (a `game_line_check`) with a would-be "value" total stamped `held_out` for a listed sport."""
+    if check.get("verdict") == "value" and held_out_market(sport, market):
+        return {**check, "verdict": "held_out", "reasons": [HELD_OUT_REASON, *(check.get("reasons") or [])]}
+    return check
+
+
 def select_picks(cards: Sequence[Mapping[str, Any]], *, sport: str, day: str) -> list[Mapping[str, Any]]:
     """The board's suggested, pregame, main-line opportunities for this sport's games on `day`, priced inside the
     featured band, best score first."""
@@ -1501,7 +1532,7 @@ def select_picks(cards: Sequence[Mapping[str, Any]], *, sport: str, day: str) ->
               if c.get("suggested") and str(c.get("sport") or "").lower() == sport and _card_day(c) == day
               and str(c.get("market_state") or c.get("lane") or "").lower() == "pregame"
               and str(c.get("board_lane") or "opportunity") == "opportunity" and not is_alt_line(c, primaries)
-              and _pick_price_featurable(c)]
+              and _pick_price_featurable(c) and not held_out_market(sport, c.get("market"))]
     return sorted(chosen, key=lambda c: -(_num(c.get("board_score") or c.get("score")) or 0))
 
 
