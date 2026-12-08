@@ -824,6 +824,8 @@ death, never life — do not invert it.
 - READINGS 2026-11-29 10:34 PM CST (user "Yes, take them"; pre-registration `90d75bddb`; deploys.md 2026-11-30 04:34Z): #823 on SNF LV @ CLE NOT MET on criterion (c) alone, by 48 s at 60 s poll resolution (gaps > 300 s 0 of 144, wall time without 5%, rail 0 of 177 empty; last quarter/half quote at the two-minute warning); the user's call on (c) is owed. #753 PARTLY, 86.5% of running-clock live chip-polls carry all three; the chip text is area board's (game_chip_*), lead sent. Watcher stopped by itself; nothing loaded; betting change no.
 - CHILD 2026-12-07: lane ncaaf-segment-regrade-805 opened in this area by session a2aedafc-00e2-4541-85c9-36c840e8dab8 (scripts/lane_open.py --area football).
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); H (#835 alone: NCAAF_LIVE_TOTAL_CALIBRATION=on + LIVE_TOTALS_PROB_SCALE_NCAAF=1; #852 damping NOT loaded). owed: at Army-Navy 12-12, total_calibration.anchored > 0 and NO `NCAAF_LIVE_BLOWOUT_DAMPING on` line (a DEFECT if present); AE (football rungs, nfl+ncaaf) also loaded, see football-model-rungs; betting change: see the entry
+- CHILD 2026-12-08: lane nfl-segment-regrade-808 opened in this area by session 71e38346-b330-4696-bda3-4ebffedd0b2d (scripts/lane_open.py --area football).
+
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
 - Goal: Own the ledger and session-tooling area (.syndicate/owners.md; user 'Yes, as drawn' and 'yes proceed' 2026-11-29): the area registry, the lane/todo/state checkers and the session-start hooks stay coherent, and check_area_owners.py reports no NO_OWNER, TOO_MANY_KIDS or OWNER_QUIET before it starts enforcing on 2026-12-07. Driven from the claude.ai project 'Syndicate Oversight' (cloud thread 'Assign one owner per sport, endpoint and feature'); edits land as PRs to main.
@@ -1287,6 +1289,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: Live taker returns are negative (Test B P1 FUTILITY -6.8% [-13.0,-0.6]); a cell must earn live money on its paper twin first
 - Falsification test: n/a
 - Verification: off != on tests through run_execution and live_entries_enabled; gate start=tripped tests; after-up env + first refusal line on the fleet
+- Blocked by: none
+
+### nfl-segment-regrade-808 — OPEN — opened 2026-12-08 — session 71e38346-b330-4696-bda3-4ebffedd0b2d
+- Area: football
+- Goal: Run the pre-registered NFL segment re-grade (todo #752 + #808) per .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md: G1/G2/G3 on the weeks of 11-13 that pass condition (d), RESULTS written below the pre-registration, P1-P5 scored; read-only on the fleet
+- Files: .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md, docs/ai_context/todo.md, .syndicate/log/2026-12-08.md, .syndicate/deploys.md
+- Hypothesis: pre-registered P1-P5 in the findings file
+- Falsification test: G2 totals CI lower bound > 0
+- Verification: RESULTS section committed on main with G1/G2/G3 tables and P1-P5 scored
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
