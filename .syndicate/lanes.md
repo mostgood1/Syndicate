@@ -1216,7 +1216,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### college-team-total-rows — OPEN — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Default-off model-only college team-total board rows (SYNDICATE_COLLEGE_TEAM_TOTAL_ROWS) so Polymarket NCAAB tsc:tt markets (258 unmatched on execution's 12-08 census) have a row to join; execution extends the join
-- Files: syndicate/features/shared/college_game_projections.py (TEAM_TOTAL_* + team_total_rows_enabled + _hist_var + add_college_team_total_rows + its call in attach_college_game_projections ONLY; file shared with lane ncaab-total-overprojection, same owner), tests/test_college_team_total_rows.py (NEW)
+- Files: syndicate/features/shared/college_game_projections.py (TEAM_TOTAL_* + team_total_rows_enabled + _hist_var + add_college_team_total_rows + its call in attach_college_game_projections ONLY; file shared with lane ncaab-total-overprojection, same owner), tests/test_college_team_total_rows.py (NEW), syndicate/features/shared/ncaab_team_registry.py (the _POLYMARKET_SLUG_TOKENS table ONLY: + umkc), tests/test_college_polymarket_tokens.py (CASES ONLY)
 - Hypothesis: n/a (a build)
 - Falsification test: n/a
 - Verification: 
