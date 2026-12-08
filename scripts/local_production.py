@@ -1098,6 +1098,17 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # no optimizer, no publish; nothing reads it. Renices itself to 19. Trial 12-07: 243 MB peak, 39 s for NCAAF on
     # 3 board dates. 12:30Z: after the live scorecard's 11:30Z run, so the two never grade at once.
     ScheduledJob("model-scorecard-v2", 12, 30, ("scripts/publish_model_scorecard_v2.py",)),
+    # `cell-grades` (lane `product-optimization-program`, evaluation owner; user 2026-12-08 05:35Z "Yes do it" to the
+    # shared per-cell grade, docs/ai_context/unified_cell_grade_design.md): SHADOW. Reads the scorecard, registry,
+    # tournament, cheat-sheet scorecard and slip record already published and writes
+    # evaluation/cell_grades/cell_grades_latest.json|.md; re-grades nothing; nothing reads it. Trial 12-08: 30 MB,
+    # 0.3 s. 12:45Z: after the scorecard (11:30Z) and v2 (12:30Z).
+    # `strict-live-cells` (same lane, 2026-12-08; coordinator from the NHL owner: a live cell is PROVEN only on a
+    # strict read): grades live full-game h2h/spreads/totals and the rail's green/probation rules on the ledgers with
+    # rows whose game state is newer than the quote dropped; writes evaluation/cell_grades/strict_live_cells.json,
+    # which `cell-grades` reads. Read-only. Trial 12-08: 176 MB, 126 s for 19 days x 6 sports. 12:15Z: before it.
+    ScheduledJob("strict-live-cells", 12, 15, ("scripts/evaluation_feeds/strict_live_cells.py",)),
+    ScheduledJob("cell-grades", 12, 45, ("scripts/publish_cell_grades.py",)),
 )
 
 
@@ -1174,6 +1185,7 @@ def run_due_jobs(
             if proc.poll() is None:
                 continue
             print(f"  [job:{name}] finished rc={proc.returncode}", flush=True)
+            fleet_event("job_finish", job=name, rc=proc.returncode, pid=proc.pid)
             state.setdefault(name, {})["last_rc"] = proc.returncode
             state[name]["finished_at"] = now.isoformat()
             running.pop(name, None)
@@ -1194,6 +1206,8 @@ def run_due_jobs(
                 rerun_after = now + dt.timedelta(seconds=KILLED_RERUN_DELAY_S)
                 print(f"  [job:{name}] was killed mid-run (started {row.get('started_at')}, "
                       f"pid {row.get('pid')} gone) -- due again after {rerun_after.isoformat()}", flush=True)
+                fleet_event("job_killed", job=name, started_at=row.get("started_at"), pid=row.get("pid"),
+                            rerun_after=rerun_after.isoformat())
                 row = dict(row, last_run_date=None, killed_at=now.isoformat(), rerun_after=rerun_after.isoformat())
                 state[name] = row
             if row.get("rerun_after"):
@@ -1213,6 +1227,7 @@ def run_due_jobs(
         running[name] = subprocess.Popen([sys.executable, *argv], cwd=str(REPO_ROOT), env=env, stdout=handle, stderr=subprocess.STDOUT)
         state[name] = {"last_run_date": today, "started_at": now.isoformat(), "pid": running[name].pid}
         print(f"  [job:{name}] started pid={running[name].pid} log={log_path}", flush=True)
+        fleet_event("job_start", job=name, pid=running[name].pid)
     state_path.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
 
@@ -1230,6 +1245,8 @@ def _spawn(item: Supervised) -> None:
     item.process = subprocess.Popen(item.command, cwd=str(REPO_ROOT), env=item.env, stdout=handle, stderr=subprocess.STDOUT, **kwargs)
     item.started_at = time.time()
     print(f"  [{item.name}] pid={item.process.pid} log={item.log_path}", flush=True)
+    fleet_event("role_start", role=item.name, pid=item.process.pid, restarts=item.restarts,
+                instance_id=(item.env or {}).get("SYNDICATE_INSTANCE_ID"))
 
 
 def rotate_log(path: Path, max_bytes: int = 200 * 1024 * 1024, keep: int = 5) -> None:
@@ -1372,8 +1389,13 @@ def cmd_up(args: argparse.Namespace) -> int:
     )
     print(f"LOCAL PRODUCTION UP   home={settings.home}   state={settings.state}   port={settings.port}   commit={git_commit()[:12]}")
     print(f"  money: {'LIVE -- real orders can be placed' if live_money else 'paper'}", flush=True)
+    set_fleet_events_path(settings.logs_dir / FLEET_EVENTS_LOG)
+    fleet_event("up", commit=git_commit()[:12], money="live" if live_money else "paper", roles=list(roles),
+                state=settings.state, env_sha16=_file_sha16(settings.env_file))
 
     redis_proc = start_local_redis(settings) if settings.state == "redis" else None
+    if redis_proc is not None:
+        fleet_event("redis_start", pid=redis_proc.pid)
     if settings.state == "redis":
         print(f"  [redis] {ensure_redis_durable(settings.redis_url)}", flush=True)
 
@@ -1465,6 +1487,9 @@ def cmd_up(args: argparse.Namespace) -> int:
                 item.backoff = 5.0 if ran > 600 else min(item.backoff * 2, 300.0)
                 print(f"  [{item.name}] exited code={code} after {ran:.0f}s -- restarting in {item.backoff:.0f}s", flush=True)
                 verdict = note_role_exit(settings, local, item.name, code, ran)
+                fleet_event("role_exit", role=item.name, code=code, signal=_signal_name(code) if code is not None else None,
+                            ran_s=round(ran), backoff_s=item.backoff,
+                            claim=(verdict.split()[0] if verdict else None))
                 if verdict:
                     print(f"  [{item.name}] {verdict}", flush=True)
                 deadline = time.time() + item.backoff
@@ -1480,6 +1505,7 @@ def cmd_up(args: argparse.Namespace) -> int:
             time.sleep(2)
     finally:
         print("  stopping roles ...", flush=True)
+        fleet_event("down_begin", reason="signal" if stopping["flag"] else "stop_file_or_error")
         for proc in jobs.values():
             _terminate(proc)
         for item in reversed(items):
@@ -1487,6 +1513,7 @@ def cmd_up(args: argparse.Namespace) -> int:
         if redis_proc is not None:
             _terminate(redis_proc, timeout=15)
         pidfile.unlink(missing_ok=True)
+        fleet_event("down_done")
         print("  stopped.", flush=True)
     return 0
 
@@ -1497,6 +1524,45 @@ def cmd_up(args: argparse.Namespace) -> int:
 #: 2026-10-07, five unannounced restarts in one afternoon kept the board stale).
 CLAIM_GUARDED_ROLES = ("refresh-worker",)
 ROLE_RESTARTS_LOG = "role_restarts.jsonl"
+# One timestamped JSON line per supervisor event (up, redis start, role start/exit, job start/finish/killed, down),
+# in logs/. supervisor.log's lines carry no timestamp, so a confounded window (a restart, a Redis restart, a job)
+# could not be dated from it. Every area reads this file to mark such windows. The print lines are unchanged, so
+# existing greps keep working. Lane fleet-ops-owner, 2026-12-08. Read-only for every reader; never raises.
+FLEET_EVENTS_LOG = "fleet_events.jsonl"
+FLEET_EVENTS_MAX_BYTES = 20 * 1024 * 1024
+_FLEET_EVENTS_PATH: Path | None = None
+
+
+def set_fleet_events_path(path: Path | None) -> None:
+    global _FLEET_EVENTS_PATH
+    _FLEET_EVENTS_PATH = path
+
+
+def fleet_event(event: str, **fields: Any) -> dict | None:
+    """Append one event to the fleet events file (if `up` set one). Never raises: a full disk must not stop the
+    supervisor. Returns the entry written, or None."""
+    path = _FLEET_EVENTS_PATH
+    if path is None:
+        return None
+    entry = {"ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds"), "event": event,
+             "supervisor_pid": os.getpid(), **fields}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rotate_log(path, max_bytes=FLEET_EVENTS_MAX_BYTES)
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry, sort_keys=True, default=str) + "\n")
+    except Exception:  # noqa: BLE001 - an event line is never worth the supervisor
+        return None
+    return entry
+
+
+def _file_sha16(path: Path) -> str | None:
+    try:
+        import hashlib
+
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    except OSError:
+        return None
 _CLAIM_DEFAULT_TTL_SECONDS = 45 * 60
 
 

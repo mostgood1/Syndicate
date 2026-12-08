@@ -3521,6 +3521,38 @@
     { id: "G5_ncaaf_totals_any", sport: "ncaaf", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "any",
       record: "NCAAF live totals, 10+ points, quote 30 s or less: sim beats market since 11-19 on 69 games, Brier −0.059; 11-05..12-02 −0.040 [−0.065, −0.014], 112 games (short record: only 50 games matched later in the game)" },
   ];
+  // ONE RULE SET (2026-12-08, Amyn 12-07 "unify the app"): when the server's SYNDICATE_RAIL_RULES_FROM_BET_SLIP is on,
+  // /api/rail-watch/sim-rules serves the Bet slip's own live game rules (bet_slip.RULES) and they REPLACE the list
+  // above, so a rail green is always a Bet slip pick and a new or revoked cell changes in one place. Off (absent) or
+  // unreachable = the list above, unchanged. Display only.
+  const LIVE_RAIL_RULE_ACT = { "ncaab|totals": "Act now: the book catches up within about 2 minutes." };
+  let liveRailRulesSource = "rail";
+  function setLiveRailSimRules(payload) {
+    const rules = payload && payload.ok && payload.enabled && Array.isArray(payload.rules) ? payload.rules : null;
+    if (!rules || !rules.length) return false;
+    const mapped = [];
+    for (const r of rules) {
+      const sport = String((r && r.sport) || "").toLowerCase();
+      const market = String((r && r.market) || "").toLowerCase();
+      const minGap = Number(r && r.minGap);
+      const maxQuoteAge = Number(r && r.maxQuoteAge);
+      const sighting = ["first", "repeat", "any"].includes(r && r.sighting) ? r.sighting : null;
+      if (!sport || !market || !Number.isFinite(minGap) || !Number.isFinite(maxQuoteAge) || !sighting) return false;
+      const rule = { id: String(r.id || `${sport}_${market}`), sport, market, minGap, maxQuoteAge, sighting,
+        record: String(r.record || "") };
+      if (sighting === "repeat") {
+        const fp = Number(r.fromPeriod);
+        if (!Number.isFinite(fp)) return false;
+        rule.fromPeriod = fp;
+      }
+      const act = LIVE_RAIL_RULE_ACT[`${sport}|${market}`];
+      if (act) rule.act = act;
+      mapped.push(rule);
+    }
+    LIVE_RAIL_SIM_RULES.splice(0, LIVE_RAIL_SIM_RULES.length, ...mapped);
+    liveRailRulesSource = "bet_slip";
+    return true;
+  }
   // Yellow on probation (GREEN LIST v1): close to passing, not yet green.
   const LIVE_RAIL_PROBATION_RULES = [
     { id: "Y_ncaab_totals_q120", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 120,
@@ -7133,8 +7165,19 @@
       /* no grades: the rail falls back to the fixed tier rule */
     }
   }
+  let liveRailSimRulesFetchedAt = 0;
+  async function loadLiveRailSimRules() {
+    // The rules change only with a deploy; re-read at most every 10 minutes.
+    if (Date.now() - liveRailSimRulesFetchedAt < 600000) return;
+    liveRailSimRulesFetchedAt = Date.now();
+    try {
+      const res = await fetch("/api/rail-watch/sim-rules");
+      if (res.ok) setLiveRailSimRules(await res.json());
+    } catch (error) { /* unreachable: the rail's own list stands */ }
+  }
   async function loadLiveRail() {
     if (!liveRailHasLive) return;
+    await loadLiveRailSimRules();
     const hadCells = Boolean(liveRailCells);
     await loadLiveRailCells();
     await loadLiveRailEdgeK();

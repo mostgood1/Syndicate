@@ -23,7 +23,15 @@ THE SWITCH, `SYNDICATE_NFL_LIVE_DISTRIBUTIONS` (ABSENT IS OFF):
   prices nothing either. A non-empty list IS a betting change (it opens pricing for that cell) and loads only in a
   betting-change window.
 
-A CELL is `<market>:<quarter>:<score gap>`: market `spreads` | `totals`; quarter `Q1`..`Q4` | `OT`; score gap `0-7` |
+THE MONEYLINE BAND, per cell (coordinator 12-06, the per-line rule). `resim_live_game` refuses every tick whose win
+probability sits inside 0.35-0.65 (`uninformative_probability`), i.e. most of every close game, wholesale. In `record`
+and `cells` the tick's probability is kept anyway (`recordDistributions.model_home_win_prob`, `in_band`), so close-game
+cells grade forward on their own. In `cells`, an `h2h:<quarter>:<gap>` entry on the allowlist ADMITS that cell's
+in-band ticks: the band refusal is lifted for that tick only and the lane carries `cellAdmission`. This is how the
+12-16 close-game grade (`nfl-closegame-study`) replaces the band: it names the cells that pass, and those go on the
+list in a window. An empty list keeps the band exactly as today.
+
+A CELL is `<market>:<quarter>:<score gap>`: market `h2h` | `spreads` | `totals`; quarter `Q1`..`Q4` | `OT`; score gap `0-7` |
 `8-16` | `17+` (absolute, at the tick). `*` matches any part, e.g. `spreads:Q2:*`. The model-versus-market gap is a
 cell the grade also slices, but the producer never sees the market, so that slice belongs to the join's own gates.
 """
@@ -37,6 +45,7 @@ CELLS_ENV = "SYNDICATE_NFL_LIVE_PRICED_CELLS"
 MODES = ("off", "record", "cells")
 RECORD_KEY = "recordDistributions"
 MARKETS = ("spreads", "totals")
+BAND_MARKET = "h2h"
 _PROJECTION_KEY = {"spreads": ("marginDist", "margin_dist"), "totals": ("totalRunsDist", "total_dist")}
 
 
@@ -54,7 +63,7 @@ def priced_cells(env: Mapping[str, str] | None = None) -> tuple[tuple[str, str, 
         parts = tuple(p.strip() for p in item.strip().split(":"))
         if len(parts) != 3 or not all(parts):
             continue
-        if parts[0] not in MARKETS and parts[0] != "*":
+        if parts[0] not in MARKETS and parts[0] not in (BAND_MARKET, "*"):
             continue
         out.append(parts)
     return tuple(out)
@@ -128,13 +137,27 @@ def record_block(result: Any, state: Any) -> dict[str, Any] | None:
     return block
 
 
-def guarded(result: Any, *, anchor_active: bool) -> Any:
+def guarded(result: Any, *, anchor_active: bool, state: Any = None,
+            env: Mapping[str, str] | None = None) -> Any:
     """Restore the band guard this module switched off. With the close anchor active the anchor owns that decision
-    (it returns `_band_refusal` itself), so the result passes through untouched."""
+    (it returns `_band_refusal` itself), so the result passes through untouched.
+
+    In `cells`, an in-band tick whose `h2h` cell is on the allowlist is ADMITTED instead: the refusal is dropped and
+    the result carries `cellAdmission`. A `*` market pattern never admits the band: only an explicit `h2h` entry does.
+    """
     if anchor_active or not isinstance(result, Mapping):
         return result
     refusal = result.get("_band_refusal")
-    return refusal if refusal is not None else result
+    if refusal is None:
+        return result
+    if mode(env) == "cells":
+        allow = tuple(p for p in priced_cells(env) if p[0] == BAND_MARKET)
+        cell = cell_of(state, BAND_MARKET)
+        if allow and cell_is_priced(cell, allow):
+            admitted = {k: v for k, v in result.items() if k != "_band_refusal"}
+            admitted["cellAdmission"] = {"cell": ":".join(cell), "band": "0.35-0.65"}
+            return admitted
+    return refusal
 
 
 def attach(lanes: list[dict[str, Any]], block: Mapping[str, Any] | None, state: Any,
@@ -149,7 +172,9 @@ def attach(lanes: list[dict[str, Any]], block: Mapping[str, Any] | None, state: 
     lane = lanes[0]
     lane[RECORD_KEY] = dict(block)
     tally["recorded"] = 1
-    if current != "cells" or not lane.get("ok") or block.get("in_band"):
+    # An in-band tick reaches here `ok` only when its h2h cell was admitted (`guarded`); its spreads/totals still
+    # need their OWN cells on the list, the same as an out-of-band tick's.
+    if current != "cells" or not lane.get("ok") or (block.get("in_band") and not lane.get("cellAdmission")):
         return tally
     allow = priced_cells(env)
     if not allow:

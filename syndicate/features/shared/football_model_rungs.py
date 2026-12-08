@@ -475,3 +475,201 @@ def add_nfl_prop_rung_rows(grid: list[Any], inputs_for, *, now: Any = None,
             added[stat] = added.get(stat, 0) + 1
     grid.extend(new_rows)
     return {"rows_added": added, "refused": refused}
+
+
+# MULTI-TD RUNGS (lane football-model-rungs, coordinator relay 2026-12-06 "close these gaps, default-off").
+# Polymarket lists `td-<player>-gte2` / `gte3` (2+ / 3+ TDs) beside the anytime `gte1`; the board carries only the
+# line-less "Anytime TD" yes/no row, so 59 of the 12-06/12-07 pregame NFL prop misses were these. A row here is
+# market "Anytime TD" AT A LINE (1.5 = 2+, 2.5 = 3+), which the Polymarket join's `prop_row_line` already reads as
+# `gte<line+0.5>`. Priced by a Poisson count anchored to the main row's no-vig P(>=1): lambda = -ln(1 - fair).
+# Edge withheld (`RUNG_EDGE_REASON`) like every other rung. Needs `SYNDICATE_FOOTBALL_RUNG_ROWS` AND this switch.
+MULTI_TD_ENV = "SYNDICATE_FOOTBALL_MULTI_TD_RUNGS"
+MULTI_TD_MARKET = "Anytime TD"
+MULTI_TD_LINES = (1.5, 2.5)
+# Most anytime-TD rows carry a Yes price only (354 of 424 pregame on 12-06). Their fair is the Yes implied probability
+# divided by this margin. MEASURED 12-06/12-07 pregame: the two-sided rows' median overround is 1.065 / 1.062; one-sided
+# rows are mostly long shots, which carry more hold, so 1.08 errs toward a LOWER P(>=2) (the safe direction for a Yes).
+ONE_SIDED_TD_MARGIN = 1.08
+
+
+def multi_td_rungs_enabled(env: Mapping[str, str] | None = None) -> bool:
+    import os
+
+    raw = str((env if env is not None else os.environ).get(MULTI_TD_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
+
+
+def poisson_at_least(lam: float, k: int) -> float:
+    """P(X >= k) for X ~ Poisson(lam)."""
+    import math
+
+    if lam <= 0.0:
+        return 0.0 if k > 0 else 1.0
+    term, below = math.exp(-lam), 0.0
+    for i in range(k):
+        below += term
+        term *= lam / (i + 1)
+    return max(0.0, min(1.0, 1.0 - below))
+
+
+def _one_sided_yes_fair(row: Mapping[str, Any]) -> float | None:
+    """Fair P(yes) of a Yes-only row: consensus Yes implied / `ONE_SIDED_TD_MARGIN`; None when unreadable."""
+    price = None
+    for side, value in (row.get("consensus") or {}).items():
+        if str(side).strip().lower() == "yes":
+            price = value
+    try:
+        american = float(price)
+    except (TypeError, ValueError):
+        return None
+    if -100.0 < american < 100.0:
+        return None
+    implied = 100.0 / (american + 100.0) if american > 0 else -american / (-american + 100.0)
+    return implied / ONE_SIDED_TD_MARGIN
+
+
+def add_nfl_multi_td_rung_rows(grid: list[Any], *, now: Any = None, band: tuple[float, float] = P_BAND,
+                               lines: Iterable[float] = MULTI_TD_LINES) -> dict[str, Any]:
+    """2+ / 3+ TD rows beside each pregame NFL "Anytime TD" row with a two-sided price."""
+    import math
+    from datetime import datetime, timezone
+    from syndicate.features.shared.prop_projections import _no_vig_over_probability
+
+    now = now or datetime.now(timezone.utc)
+    added = 0
+    refused: dict[str, int] = {}
+    best: dict[tuple, Mapping[str, Any]] = {}
+    for row in grid:
+        if not isinstance(row, Mapping) or str(row.get("kind") or "") != "prop" or row.get("synthetic"):
+            continue
+        if str(row.get("market") or "").strip().casefold() != MULTI_TD_MARKET.casefold():
+            continue
+        if row.get("line") is not None or str(row.get("segment") or "full").strip().lower() not in {"", "full"}:
+            continue
+        key = (row.get("event_id"), str(row.get("player_name") or ""))
+        if key not in best or int(row.get("books_quoting") or 0) > int(best[key].get("books_quoting") or 0):
+            best[key] = row
+    existing = {(r.get("event_id"), str(r.get("player_name") or ""), round(float(r["line"]), 1))
+                for r in grid if isinstance(r, Mapping) and str(r.get("market") or "").strip().casefold()
+                == MULTI_TD_MARKET.casefold() and isinstance(r.get("line"), (int, float))}
+    new_rows: list[dict[str, Any]] = []
+    for (event_id, player), main in best.items():
+        if not player:
+            continue
+        if _started(main, now):
+            refused["started"] = refused.get("started", 0) + 1
+            continue
+        fair = _no_vig_over_probability(main)
+        basis = "nfl_td_poisson"
+        if fair is None:
+            fair = _one_sided_yes_fair(main)
+            basis = "nfl_td_poisson_one_sided"
+        if fair is None or not (0.0 < float(fair) < 1.0):
+            refused["no_fair"] = refused.get("no_fair", 0) + 1
+            continue
+        lam = -math.log(1.0 - float(fair))
+        anchor = {"center": 0.5, "main_line": 0.5, "market": MULTI_TD_MARKET, "segment": "full",
+                  "main_fair": round(float(fair), 4), "anchored_mean": round(lam, 4), "model_mean": None,
+                  "basis": basis}
+        for line in lines:
+            line = round(float(line), 1)
+            if (event_id, player, line) in existing:
+                continue
+            p = poisson_at_least(lam, int(math.floor(line)) + 1)
+            if not (band[0] <= p <= band[1]):
+                refused["out_of_band"] = refused.get("out_of_band", 0) + 1
+                continue
+            new_rows.append(_rung_row(main, MULTI_TD_MARKET, line, p, anchor, "yes"))
+            added += 1
+    grid.extend(new_rows)
+    return {"rows_added": {"multi_td": added}, "refused": refused}
+
+
+# PASS-COMPLETION RUNGS (lane football-model-rungs, coordinator relay 2026-12-06 "build the NFL pass-completions prop
+# model ... default-off, with anchored rungs like the others"). No feed book quotes completions, so there is no main row:
+# each QB's Passing Attempts main row anchors the VOLUME (its fair carried into the attempts model, exactly as the
+# attempts ladder does), and his regressed completion rate (`nfl.pass_completions`) turns attempts into completions.
+# Rows are "Passing Completions" at half-point lines, edge withheld. Needs `SYNDICATE_FOOTBALL_RUNG_ROWS` AND this switch.
+PASS_COMPLETION_ENV = "SYNDICATE_NFL_PASS_COMPLETION_RUNGS"
+PASS_COMPLETION_MARKET = "Passing Completions"
+
+
+def pass_completion_rungs_enabled(env: Mapping[str, str] | None = None) -> bool:
+    import os
+
+    raw = str((env if env is not None else os.environ).get(PASS_COMPLETION_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
+
+
+def add_nfl_pass_completion_rung_rows(grid: list[Any], inputs_for, table: Mapping[str, Any] | None, *, now: Any = None,
+                                      band: tuple[float, float] = P_BAND) -> dict[str, Any]:
+    """"Passing Completions" rows for every pregame QB with a Passing Attempts main row and a completion rate.
+    `inputs_for(stat, player_key)` is `NflPropProjectionIndex.inputs_for`; `table` is `pass_completions.load_table()`."""
+    from datetime import datetime, timezone
+    from syndicate.features.nfl import pass_completions as PC
+    from syndicate.features.nfl.props import _nfl_prop_join_market_key, _nfl_prop_model_probability
+    from syndicate.features.shared.prop_projections import _no_vig_over_probability
+
+    now = now or datetime.now(timezone.utc)
+    added = 0
+    refused: dict[str, int] = {}
+
+    def refuse(reason: str) -> None:
+        refused[reason] = refused.get(reason, 0) + 1
+
+    if not table or not isinstance(table.get("players"), Mapping):
+        return {"rows_added": {"passing_completions": 0}, "refused": {"no_completion_table": 1}}
+    players = table["players"]
+    taken = {(r.get("event_id"), str(r.get("player_name") or "")) for r in grid if isinstance(r, Mapping)
+             and str(r.get("market") or "").strip().casefold() == PASS_COMPLETION_MARKET.casefold()}
+    new_rows: list[dict[str, Any]] = []
+    for (event_id, _label, segment, player), slot in _main_rows(grid, kind="prop", markets=["Passing Attempts"]).items():
+        main = slot["main"]
+        if segment != "full" or (event_id, player) in taken:
+            continue
+        if _started(main, now):
+            refuse("started")
+            continue
+        entry = players.get(PC.name_key(player))
+        if not entry or entry.get("cp") is None:
+            refuse("no_completion_rate")
+            continue
+        parts = _nfl_prop_join_market_key("passing_attempts", player, None).split("::")
+        base = inputs_for(parts[0], parts[1]) if len(parts) >= 2 else None
+        try:
+            sd = float(base["projected_sd"]) if base and base.get("projected_sd") is not None else None
+            n = int(base.get("sample_games") or 0) if base else 0
+        except (TypeError, ValueError):
+            sd, n = None, 0
+        if base is None or n < 2 or not sd:
+            refuse("no_model_inputs")
+            continue
+        center = float(main["line"])
+        fair = _no_vig_over_probability(main)
+        target = 0.5 if fair is None else min(0.99, max(0.01, float(fair)))
+
+        def p_att(mean: float, line: float) -> float:
+            v = _nfl_prop_model_probability(stat="passing_attempts", mean=mean, stdev=sd, n=n, line=line)
+            return 0.0 if v is None else float(v)
+
+        att_mean = _bisect(lambda m: p_att(m, center), target, 0.01, max(10.0, center * 4.0 + 20.0))
+        if att_mean is None:
+            refuse("anchor_unsolvable")
+            continue
+        cp = float(entry["cp"])
+        mean, csd = PC.completion_distribution(att_mean, sd, cp)
+        anchor = {"center": center, "main_line": center, "market": "Passing Attempts", "segment": "full",
+                  "main_fair": None if fair is None else round(float(fair), 4), "anchored_mean": round(mean, 3),
+                  "anchored_attempts": round(att_mean, 3), "completion_rate": cp, "completions_sd": round(csd, 3),
+                  "model_mean": None,
+                  "basis": "nfl_completions_from_anchored_attempts" if fair is not None
+                  else "nfl_completions_from_attempts_no_fair_centred"}
+        x = 0.5
+        while x <= mean + 4.0 * csd:
+            p = PC.p_over(mean, csd, x)
+            if band[0] <= p <= band[1]:
+                new_rows.append(_rung_row(main, PASS_COMPLETION_MARKET, round(x, 1), p, anchor, "over"))
+                added += 1
+            x += 1.0
+    grid.extend(new_rows)
+    return {"rows_added": {"passing_completions": added}, "refused": refused}

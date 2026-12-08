@@ -31,7 +31,9 @@ def mode(monkeypatch):
 
 
 CASES = [("ncaab", "longwd", "Longwood Lancers"), ("ncaab", "ohiost", "Ohio State Buckeyes"),
-         ("ncaab", "jmad", "James Madison Dukes"), ("wncaab", "ncst", "NC State Wolfpack")]
+         ("ncaab", "jmad", "James Madison Dukes"), ("wncaab", "ncst", "NC State Wolfpack"),
+         ("ncaab", "umkc", "Kansas City Roos"), ("ncaab", "stjohn", "St. John's Red Storm"),
+         ("ncaab", "morgst", "Morgan State Bears"), ("ncaab", "gmsn", "George Mason Patriots")]
 
 
 @pytest.mark.parametrize("league, token, team", CASES)

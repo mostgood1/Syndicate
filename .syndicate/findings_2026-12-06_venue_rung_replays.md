@@ -338,3 +338,167 @@ pair Kalshi with the wrong bet. Replay `C:\tmp\pm_deposit\homespread*.py` (pure 
   Against the board's fair (the college sim; known to run high on totals) median 0.075 -> 0.105, 18 rungs >0.25 apart
   -- the model's disagreement, not a pairing error, since Kalshi agrees.
 - Betting change: yes when loaded (window item, needs LOAD YES).
+
+## 2026-12-08 -- NBA second-half rows for Kalshi KXNBA2H* (portfolio-monitor), built default-off
+
+- GAP: 12-08 census, Kalshi NBA 991 of 1,118 matched; 76 of the 127 unmatched were KXNBA2HSPREAD (38) + KXNBA2HTOTAL
+  (38), all `segment_has_no_matching_series`. The board had no `h2` row (full, h1, q1-q4 only; no book we read quotes a
+  pregame second half). Kalshi's rules: second-half markets include overtime, i.e. full game minus first half.
+- BUILT: `syndicate/features/shared/nba_h2_rows.py`, switch `SYNDICATE_NBA_H2_ROWS` (absent = off), hook in
+  `board_enrichment.py` after the NBA team-total rows (a 9-line hook in a file claimed by football-model-rungs /
+  nhl-period-lines; same pattern as the team-total and prop-rung hooks). Mean = full-game market mean minus first-half
+  (`team_total_price.h1_team_means`: h1 main lines, else full-game share); width = `live_projection.SD_TABLE` at
+  progress 0.5 (total 12.3, margin 9.5). Market-implied: `edge_vs_market_pct` None with the reason. 8 tests.
+- REPLAY (fleet data, 07:54Z 12-08, read-only, `scripts/venue_gap_census.py nba 2026-12-08`, new `CENSUS_H2_GAP`):
+  off: 991 / 1,118 (identical to the baseline). on: 1,067 / 1,118, 180 rows (102 totals_alt, 78 spreads_alt) on 2
+  games, every KXNBA2H market matched, 0 left. Sides: "Atlanta wins the 2nd half by over 10.5" -> board home, own line
+  -10.5 (checked by hand).
+- PRICE vs Kalshi (76 tickers, yes/no devigged per ticker): median |gap| 3.9 pp, p90 6.6, max 7.8. Middle band
+  (ours 0.3-0.7) agrees within 1.3 pp; tails are 4-5 pp fatter on Kalshi (ours < 0.3: Kalshi +4.1 totals, +4.8
+  spreads; ours > 0.7: Kalshi -4.6 totals). Either our width is narrow (the half-time sd does not carry the pregame
+  pace uncertainty; same direction) or Kalshi's thin ladders carry a longshot lean. NOT FITTED: the h1-fit scripts
+  were never committed, so the width is the table's. OWED before any green: grade the width against real second
+  halves (ESPN h1 + final, closing full and h1 lines) once enough games settle. No edge is published, so nothing
+  orders on these rows as built.
+- betting change at load: yes (new rows reach the Kalshi join). Window item, needs LOAD YES.
+- 2026-12-08 ~08:40Z WIDTHS ADOPTED from the basketball owner's fit (333 games, OT included): margin N(implied, 10.7),
+  total 0.952 x N(implied - 1.1, 12.3) + 0.048 x N(implied + 21.3, 16.5). Re-replay: off 989 / 1,118 (props drifted 2
+  since 07:54Z), on 1,065, all 76 KXNBA2H still matched (199 rows). Devigged gap to Kalshi: median 3.9 -> 2.3 pp, p90
+  6.6 -> 4.7, max 7.8 -> 5.5. Kalshi tails still fatter (ours < 0.3: +3.2 totals, +2.4 spreads; ours > 0.7: -3.9
+  totals); the fit says those tails are rich on Kalshi, not a width we miss. Still default-off, still no edge published.
+
+## 2026-12-08 -- Kalshi NBA segment winners, three-way (portfolio-monitor), built default-off
+
+- GAP: KXNBA1H/2H/1Q-4Q ('Boston wins the 1st half', 'Tie in the 1st half', '1st quarter tie'), 36 on 12-08, refused
+  `recognised_but_no_board_market`. Kalshi rules: a tie is YES on the TIE contract and NO for both clubs, so this is a
+  three-way. The board now carries book-quoted `h2h_3_way` at h1 and q1-q4 (sides home/away/Draw; not h2).
+- BUILT: switch `SYNDICATE_KALSHI_NBA_SEGMENT_WINNERS` (absent = off). Catalogue reads the titles ONLY for KXNBA1H,
+  KXNBA1Q, KXNBA2Q, KXNBA3Q into `h2h_3_way` at the series segment; the join's moneyline rules (club YES on its own
+  contract, TIE on the draw row, other club refused) now cover `h2h_3_way`; `kalshi_orders._side_to_kalshi` maps
+  home/away/draw on `h2h_3_way` to BUY YES only while on. Excluded: KXNBA2H (no board h2 three-way) and KXNBA4Q
+  (Kalshi's q4 excludes OT; the books' q4 OT rules differ, so the board's q4 three-way is not known to be the same bet).
+  8 tests: off refuses, on pairs three legs, never pairs the two-way `h2h`, full-game three-way refused on segment,
+  quarter, 2H/4Q refused, spread title not read as winner, order side off/on.
+- REPLAY 12-08 (fleet data, on): Kalshi NBA matched 1,067 -> 1,089 (+24, all four series on both games). Prices are the
+  same bet: BOS@ATL h1 Kalshi BOS 0.56 / ATL 0.39 / TIE 0.05 vs board consensus -152 / +141 / +1795 (60 / 41 / 5%).
+- Suite: all Kalshi test files, 9 failures, every one also failing on the base commit (date-dependent placeholder,
+  college fan-in naming, Serie A control arm): not this change.
+- GRADING GAP FOUND (not mine to fix: `bet_status_nba._OVERTIME_RULES`, basketball owner): a venue order's `book` is
+  the venue (`venue_ledger_rebuild`) or the board row's book (`execute_portfolio`). Kalshi's 2nd half INCLUDES OT and
+  its 4th quarter EXCLUDES it (rules text 12-08). With book=kalshi an h2/q4 order on an OT game refuses
+  `nba_overtime_rule_unread:kalshi`; with a sportsbook book it is graded by that book's rule (DraftKings q4 includes OT,
+  so a Kalshi q4 order would be graded wrong). Needs a `kalshi` entry (h2 True, q4 False) keyed off the venue.
+- betting change at load: yes. Window item, needs LOAD YES.
+
+## 2026-12-08 -- Polymarket NBA segment winners, three-way (portfolio-monitor), built default-off
+
+- GAP: `atc-nba-<away>-<home>-<date>-{fh,sh,q1..q4}-{<club>,draw}`, one Yes/No binary per leg, typed
+  SPORTS_MARKET_TYPE_PROP, 36 on 12-08, refused `market_type_not_a_game_line`.
+- BUILT: switch `SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS` (absent = off). Join: an NBA `atc` PROP slug with ONE
+  segment token in fh/q1/q2/q3 is read as the moneyline family and indexed as `h2h_3_way@<segment>`; a board
+  `h2h_3_way` row at h1/q1/q2/q3 looks up that bucket; legs by slug subject (soccer's three-way rule). sh/q4 excluded
+  (no board h2 three-way; venue q4 overtime rule unread). Executor (`execute_portfolio._polymarket_resolve_market`):
+  `h2h_3_way` takes the Yes/No subject branch only while on and only when the slug's one segment is the order's own;
+  else named refusals `three_way_segment_orders_off` / `three_way_slug_segment_not_admitted` /
+  `three_way_slug_segment_is_not_ours`. 8 tests (join off/on/quarter/two-way and full never/sh+q4 refused;
+  executor off/on/other segment and subject).
+- REPLAY 12-08 (fleet, on): Polymarket NBA matched 1,114 -> 1,138 (+24), every fh/q1/q2/q3 leg on both games,
+  sides by hand (fh-bos -> away 0.58, fh-atl -> home 0.40, fh-draw -> Draw 0.05; board consensus 60/41/5%).
+  Suites: all Polymarket test files + test_execute_portfolio, 1,000 passed.
+- betting change at load: yes. Window item, needs LOAD YES.
+
+## 2026-12-08 -- Kalshi NBA double-double / triple-double (portfolio-monitor), built default-off
+
+- GAP: KXNBA2D 'Jalen Johnson: Double Double' (29) and KXNBA3D 'Stephon Castle: Triple Double' (9) on 12-08, all
+  `unreadable_title`. Board carries book-quoted line-less `player_double_double` / `player_triple_double` rows (41,
+  sides Yes/No; Polymarket twin `SYNDICATE_POLYMARKET_NBA_DD_TD`).
+- BUILT: `SYNDICATE_KALSHI_NBA_DOUBLES` (absent = off). Catalogue reads the title only on its own series (2D ->
+  double, 3D -> triple); `_board_key` indexes the line-less row at None only for those markets while on; board Yes ->
+  Kalshi YES, No -> NO, each from its own quote. Orders: `_side_to_kalshi` already maps yes/no; the NBA grader already
+  restates the count (#744). 4 tests.
+- REPLAY 12-08 (on): Kalshi NBA matched 1,089 -> 1,126 (+37 of 38; one player with no board row). Off identical to
+  baseline. Kalshi suite: the same 9 pre-existing failures, nothing new.
+- betting change at load: yes. Window item, needs LOAD YES.
+
+## 2026-12-08 11:54Z — Polymarket college + NHL team totals, NHL three-ways (lane portfolio-monitor; betting change no, default-off)
+
+Asked by the coordinator for the college owner (d27f6ac09) and the NHL owner (ca9cdc659).
+- `SYNDICATE_POLYMARKET_TEAM_TOTAL_LEAGUES` (comma list ncaab, wncaab, nhl; absent = off; NBA keeps its own switch).
+  Keyed (event, team, line) exactly as NBA: the slug's club token picks home/away, the board row's `team` must be its
+  own home_team/away_team. NHL slugs are `tt-<club>-<N>pt5`, typed PROP, Yes/No: Yes = over (every club's Yes falls as
+  the line rises on 12-08, e.g. veg 0.5 0.99 .. 5.5 0.09).
+- `SYNDICATE_POLYMARKET_NHL_THREE_WAY` (absent = off): `atc-nhl-...-reg-<club|draw>` -> board `h2h_3_way` segment full
+  (regulation), `-p1/-p2/-p3-<club|draw>` -> that period. The executor's three-way gate now reads the slug's league
+  (NBA switch for NBA, NHL switch for NHL); the NBA switch does not open NHL.
+- Team-total ORDERS: none can arise (both owners' rows withhold edge), and `OrderRequest` carries no club, so a
+  team-total order still refuses `no_order_branch_for_market` by name. An order path needs a club field first.
+
+12-08 fleet replay (`venue_gap_census.py`, new `CENSUS_TT_GAP`):
+- NCAAB, same-slate diff of matched slugs: 1,471 -> 1,722; +252 team-total contracts of 258 listed; other families
+  +23/-24 (slate churn between the two runs). Gap after devig vs our model_prob_over: n 237, median 1.3 pp, p90 3.3,
+  max 5.7, mean signed -0.3. All Polymarket lines fall inside the ±6 span. The 6 unmatched are Houston @ Alabama, all
+  six legs: not read yet (a neutral-site orientation swap would refuse exactly this way).
+- WNCAAB: 75 Polymarket markets, no team totals listed.
+- NHL: 1,083 -> 1,328; team totals 117 contracts (gap n 114, median 3.0 pp, p90 8.0, max 10.0, worst at the 0.5 line
+  where Yes trades 0.99), regulation 30 legs, P1 30, P2 30, P3 30; sides checked by hand on veg-mon and nyr-car.
+- 12:08Z follow-up, the college owner's ask: neutral-site team totals key on the CLUB. For ncaab/wncaab a tt row also
+  reads the other role's bucket, and a contract from it is admitted only when the fixture resolves REVERSED (both
+  codes alias to the opposite roles) and the slug's club aliases to the row's own team and not the other. A
+  same-role contract of a reversed fixture is refused (it is the other club's). Re-run 12-08: every listed NCAAB
+  team total matched, Houston @ Alabama included (6 of 6, clubs checked by line: hou 81.5-85.5, ala 70.5-74.5); gap
+  n 240, median 1.3 pp, p90 3.3. Codes that do not alias (stjohn, morgst, gmsn, umkc on 12-08) keep the role path,
+  so a neutral-site swap there stays unmatched rather than guessed.
+- 12:35Z, the basketball owner's prop-rung extension (c6998684d), 12-08 NBA replay (`CENSUS_PROP_RUNG_GAP`, new:
+  per-contract devig vs the rung row's model_prob_over, by basis). Off -> EXTEND+BLOCKS on: Kalshi 1,127 -> 1,198
+  matched (unmatched-classified 79 -> 8), Polymarket 1,127 -> 1,175. Gap medians (p90): anchored non-blocks Kalshi
+  0.027 (0.071) n 319, Polymarket 0.030 (0.077) n 414 (unchanged from off); anchored blocks Kalshi 0.095 (0.202)
+  n 10, Polymarket 0.105 (0.180) n 11; unanchored non-blocks Kalshi 0.048 (0.127) n 42, Polymarket 0.055 (0.202)
+  n 20, both venues above us (mean signed +0.033 / +0.056); unanchored blocks Polymarket n 2 at 0.29.
+- 12:50Z, two more for the basketball owner (12-08 replays, betting change no):
+  * Rung gap by OUR probability of the longshot side (venue devigged minus ours, on that side; EXTEND on, BLOCKS
+    off). Anchored: <10% Kalshi +0.021 (n 73) / Polymarket +0.017 (n 115); 10-30% -0.002 (215) / -0.013 (253);
+    30-50% -0.005 (30) / -0.029 (45). Unanchored: <10% +0.074 (11) / +0.115 (7); 10-30% +0.049 (16) / +0.047 (8);
+    30-50% -0.003 (16) / +0.041 (7). So the venues price our longshots ~+0.02 above us on anchored rows too (the
+    favourite-longshot part), but the unanchored excess is 2-5x that and also present at 10-30%, where anchored is
+    ~0. One slate, cells of 7-16: read as "unanchored-specific", not yet sized.
+  * `SYNDICATE_POLYMARKET_NBA_WINNING_MARGIN` (absent = off) joins `wm-<club>-<lo>-<hi>` / `-21p` legs to the owner's
+    `winning_margin` rows (146086238) on (event, club role, bucket); resolver key carries club + bucket; executor
+    refuses `winning_margin_order_cannot_check_club_or_bucket` (OrderRequest has no club or bucket). Replay: 16 of 20
+    legs matched (the other 4, SA-MEM, carry one price only: `outcomes_count_mismatch`); per-contract devig gap
+    median 0.029, max 0.069, mean signed +0.018 (venue above: the legs' overround across buckets is not removed).
+- 13:05Z, level shift (7051a356e) replay, EXTEND on, BLOCKS off, shift off -> on (same matched counts: Kalshi 1,188,
+  Polymarket 1,196). Unanchored mean signed gap Kalshi +0.034 -> +0.010 (median |gap| 0.048 -> 0.044, n 43),
+  Polymarket +0.058 -> +0.042 (0.055 -> 0.069, n 21). By level_source, longshot side, venue minus ours:
+  `game` rows now sit at the anchored level (Kalshi <10% +0.033 n 5, 10-30% +0.012 n 3, 30-50% +0.010 n 4;
+  Polymarket +0.028 / +0.014 / +0.058, n 2-3); `player` rows do not (Kalshi <10% +0.100 n 6, 10-30% +0.060 n 12,
+  30-50% -0.005 n 13; Polymarket +0.088 n 3, +0.098 n 6, -0.017 n 5). Anchored reference unchanged: <10% +0.02,
+  10-30% ~0 (Kalshi -0.003, Polymarket -0.014). Cells of 2-13: direction only.
+- 13:03Z, standing optimization: TEAM-TOTAL ladders now ride `SYNDICATE_POLYMARKET_GAME_TOTAL_RUNG_DROP` (absent = off; same
+  cap: at most a third of a ladder dropped, else whole). Found on Boston @ Atlanta: Boston's whole 19-rung tt ladder
+  (91.5-127.5) refused `ladder_not_monotonic` for two stale tail quotes. 12-08 replay, switch off -> on (team-total
+  switches on for all leagues): NBA matched 1,163 -> 1,184, tt sides 164 -> 236; NCAAB 1,776 -> 1,798 (game totals
+  and tt together), tt sides 498 -> 512; NHL 1,343 -> 1,343, tt sides 234 -> 239.
+
+## 2026-12-08 13:52Z (7:52 AM CST) -- Kalshi NHL period winners + team totals (lane portfolio-monitor, for the NHL owner)
+
+Switches, both absent = off: `SYNDICATE_KALSHI_NHL_PERIOD_WINNERS` (KXNHL1P/2P/3P -> h2h_3_way at p1/p2/p3, YES only)
+and `SYNDICATE_KALSHI_NHL_TEAM_TOTALS` (KXNHLTEAMTOTAL 'Vegas over 5.5 goals scored' -> team total, full game).
+Replay `venue_gap_census.py nhl 2026-12-08` with `SYNDICATE_NHL_TEAM_ROWS` on, Kalshi switches off vs on:
+
+- off: listed 1,391, classified 1,201, matched 1,038, refused 190 (KXNHL1P/2P/3P unreadable_title 90; KXNHLTEAMTOTAL
+  recognised_but_no_board_market 100).
+- on: classified 1,391, matched 1,228 (+190), refused 0. KXNHL1P-26DEC08VGKMTL legs map VGK -> away (+194),
+  MTL -> home (+186), TIE -> draw (+203), each YES on its own contract.
+- Still unmatched (163, unchanged): period totals/spreads (180 contracts, waiting on book period rows ~18:00Z) and
+  a handful of player props.
+- UNREAD: Kalshi's rules text for these series is empty in our catalogue, so whether OT/shootout counts toward the
+  team-total is not confirmed. Period winners are regulation-period only by construction. Keep TEAM_TOTALS off until
+  the rules are read. Tests: tests/test_kalshi_nhl_period_winners_team_totals.py (4); Kalshi suite has the same 9
+  pre-existing failures. Betting change: no (default-off; loading either switch is a window item, LOAD YES).
+
+## 2026-12-08 14:16Z (8:16 AM CST) -- Kalshi NHL rules, read by the NHL owner (via coordinator)
+
+KXNHLTEAMTOTAL counts overtime goals, and a shootout win credits the winner one goal; hockeysim's
+`team_goal_pmfs` settle the same way. KXNHL1P/2P/3P count only that period's goals, matching
+`period_pmfs`. That clears the OT/shootout blocker noted above on `SYNDICATE_KALSHI_NHL_TEAM_TOTALS`.
+Both switches remain window items needing LOAD YES.

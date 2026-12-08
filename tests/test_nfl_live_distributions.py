@@ -177,3 +177,41 @@ def test_the_evidence_log_keeps_the_record_block_in_or_out_of_band(band, monkeyp
     kept = row["extra"][D.RECORD_KEY]
     assert kept["margin_dist"] == _lane(snap)[D.RECORD_KEY]["margin_dist"]
     assert "dropped" not in row
+
+
+# ------------------------------------------------------------------ the moneyline band, per cell (coordinator 12-06)
+
+def test_an_allowlisted_h2h_cell_admits_its_in_band_tick(monkeypatch):
+    off = _snap(monkeypatch, band=IN_BAND)
+    snap = _snap(monkeypatch, band=IN_BAND, mode="cells", cells="h2h:Q2:0-7")
+    assert _lane(off)["ok"] is False
+    lane = _lane(snap)
+    assert lane["ok"] is True and lane["source"] == R.LIVE_RESIM_LENS_SOURCE
+    assert lane["cellAdmission"] == {"cell": "h2h:Q2:0-7", "band": "0.35-0.65"}
+    assert lane["modelHomeWinProb"] == lane[D.RECORD_KEY]["model_home_win_prob"]
+    assert "_band_refusal" not in lane
+    assert "marginDist" not in lane["projection"]  # spreads still need their own cell
+    hit = J.live_gameline_from_lens(snap["games"][0]["gameLens"], sources=J.LIVE_LENS_SOURCES_BY_SPORT["nfl"])
+    assert hit is not None
+
+
+def test_an_admitted_tick_prices_its_spread_only_with_the_spread_cell(monkeypatch):
+    snap = _snap(monkeypatch, band=IN_BAND, mode="cells", cells="h2h:Q2:*,spreads:Q2:0-7")
+    assert _lane(snap)["projection"]["marginDist"] == _lane(snap)[D.RECORD_KEY]["margin_dist"]
+
+
+@pytest.mark.parametrize("cells", ["h2h:Q3:*", "h2h:Q2:8-16", "*:*:*", "spreads:*:*"])
+def test_band_holds_off_the_h2h_list_and_never_on_a_wildcard_market(cells, monkeypatch):
+    lane = _lane(_snap(monkeypatch, band=IN_BAND, mode="cells", cells=cells))
+    assert lane["ok"] is False and lane["refusal"]["reason"] == "uninformative_probability"
+
+
+def test_h2h_list_does_nothing_in_record(monkeypatch):
+    lane = _lane(_snap(monkeypatch, band=IN_BAND, mode="record", cells="h2h:*:*"))
+    assert lane["ok"] is False and lane["refusal"]["reason"] == "uninformative_probability"
+
+
+def test_a_refused_lane_carries_the_score_for_display(monkeypatch):
+    lane = _lane(_snap(monkeypatch, band=IN_BAND))
+    assert lane["source"] == R.PREGAME_LENS_SOURCE and lane["ok"] is False
+    assert lane["live_state"] == {"period": 2, "clock_seconds": 900, "home_score": 7, "away_score": 3}

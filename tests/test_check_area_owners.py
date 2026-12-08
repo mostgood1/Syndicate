@@ -262,3 +262,19 @@ def test_digest_never_prints_advisories(tmp_path):
     r = _run(tmp_path, lanes(lane("nhl-owner"), lane("soccer-owner"),
                              lane("old-kid", area="nhl", date="2026-11-01")), "2026-12-01")
     assert r.returncode == 0 and r.stdout == "", r.stdout
+
+
+def test_lead_stale_counts_old_open_leads_per_area():
+    leads = LEADS.replace("## Promoted", "## Promoted-x").replace("## Open\n\n", "## Open\n\n" + (
+        "- [ ] 2026-10-01 — from `y` — area:soccer — ancient\n"
+        "- [ ] 2026-10-20 — from `y` — area:soccer — old\n"
+        "- [x] 2026-09-01 — from `y` — area:soccer — closed, not counted\n"
+        "- [ ] 2026-09-15 — from `y` — no tag at all\n"
+        ""))
+    got = [m for c, m in cao.advisories(OWNERS, lanes(lane("nhl-owner"), lane("soccer-owner")), leads, TODAY)
+           if c == "LEAD_STALE"]
+    # 2026-11-20 is 9 days before TODAY (11-29): not stale. Largest area first.
+    assert got == [
+        "soccer: 2 open lead(s) older than 21 days, oldest 2026-10-01; take, close or re-date each",
+        "?: 1 open lead(s) older than 21 days, oldest 2026-09-15; take, close or re-date each",
+    ]

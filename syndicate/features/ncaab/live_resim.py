@@ -1055,6 +1055,30 @@ def inplay_anchor_margin(quotes: Sequence[InplayQuote], timeline: Sequence[tuple
                             books=len({b for _m, _s, b in used}), min_remaining_fraction=least)
 
 
+def _venue_anchor_enabled(league: str) -> bool:
+    """The venue-ladder anchor's switch (`venue_margin_anchor.ENV`); absent = OFF."""
+    from syndicate.features.college_basketball import venue_margin_anchor as vma
+
+    return vma.enabled(league)
+
+
+_VENUE_SOURCES: dict[tuple[str, str], tuple[float, Any]] = {}
+
+
+def _venue_sources(league: str, date_str: str, clock: Callable[[], float] = time.monotonic):
+    """Kalshi's spread ladders for a league-date, read at most every 10 minutes, and only while the venue-ladder
+    anchor is on for the league. Only pre-tip quotes ever vote, so a re-read never moves a found anchor."""
+    from syndicate.features.college_basketball import venue_margin_anchor as vma
+
+    key = (league, str(date_str))
+    hit = _VENUE_SOURCES.get(key)
+    if hit is not None and clock() - hit[0] < _ANCHOR_SOURCES_TTL_S:
+        return hit[1]
+    ladders = vma.ladders_for(league, str(date_str), lambda name: _join_key(league, name))
+    _VENUE_SOURCES[key] = (clock(), ladders)
+    return ladders
+
+
 def pregame_sim_margins(league: str, date_str: str) -> dict[str, tuple[float, str]]:
     """ESPN event id -> (pregame sim home margin, the sim's home ESPN id), from `pregame_sim_<date>.json`."""
     from syndicate.features.college_basketball.pregame_sim import read_pregame_sims
@@ -1071,11 +1095,14 @@ def pregame_sim_margins(league: str, date_str: str) -> dict[str, tuple[float, st
 def margin_anchor_for(facts: ResumeFacts, names: Mapping[str, str], *, league: str,
                       market: Mapping[tuple[str, str], Sequence[SpreadQuote]],
                       sims: Mapping[str, tuple[float, str]],
-                      inplay: Optional[Mapping[tuple[str, str], Sequence[InplayQuote]]] = None):
+                      inplay: Optional[Mapping[tuple[str, str], Sequence[InplayQuote]]] = None,
+                      venue: Optional[Mapping[str, Sequence[Any]]] = None):
     """The game's anchor in the LIVE home orientation, or `no_margin_anchor`. A neutral-site game can be oriented
     differently by the odds feed or the slate than by ESPN's summary; both are flipped onto the live home side.
 
-    `inplay` (None = the in-play anchor is off): with no close, the game's first in-play quotes backed out
+    `venue` (None = the venue-ladder anchor is off; `college_basketball/venue_margin_anchor.py`): with no close,
+    Kalshi's pre-tip "wins by over X" ladder stands in.
+    `inplay` (None = the in-play anchor is off): with neither, the game's first in-play quotes backed out
     (`inplay_anchor_margin`) stand in for it."""
     sim = sims.get(str(facts.event_id))
     if sim is None:
@@ -1093,6 +1120,13 @@ def margin_anchor_for(facts: ResumeFacts, names: Mapping[str, str], *, league: s
             market_margin, books = close
             return MarginAnchor(market_home_margin=-market_margin if flip else market_margin,
                                 sim_home_margin=sim_margin, books=books)
+    if venue is not None:
+        from syndicate.features.college_basketball import venue_margin_anchor as vma
+
+        ladder_margin = vma.home_margin(venue, home, away, tip)
+        if ladder_margin is not None:
+            return MarginAnchor(market_home_margin=ladder_margin, sim_home_margin=sim_margin, books=1,
+                                source=vma.SOURCE)
     if inplay is None:
         return NcaabResimRefusal("no_margin_anchor", "no closing full-game spread in the quote log")
     why = "no in-play full-game spread"
@@ -1670,6 +1704,7 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
     cursor_key = _cursor_key(str(date_str), league)
     anchor_on = margin_anchor_enabled()
     inplay_on = anchor_on and inplay_anchor_enabled(league)
+    venue_on = anchor_on and _venue_anchor_enabled(league)
     totals_only_on = anchor_on and totals_without_anchor_enabled()
     if anchor_on:
         # Never carry forward a priced lane computed before the anchor existed: it would republish the raw margin. A
@@ -1827,8 +1862,9 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
                 try:
                     market, sim_margins = _anchor_sources(league, str(date_str))
                     inplay = _inplay_sources(league, str(date_str)) if inplay_on else None
+                    venue = _venue_sources(league, str(date_str)) if venue_on else None
                     anchor = margin_anchor_for(facts, names, league=league, market=market, sims=sim_margins,
-                                               inplay=inplay)
+                                               inplay=inplay, venue=venue)
                 except Exception as exc:  # noqa: BLE001 -- unreadable sources are this game's named refusal
                     anchor = NcaabResimRefusal("no_margin_anchor", f"anchor sources unreadable: {type(exc).__name__}")
                 if isinstance(anchor, MarginAnchor):

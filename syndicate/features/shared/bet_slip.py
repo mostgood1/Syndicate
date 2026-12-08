@@ -44,8 +44,43 @@ FLAG = "SYNDICATE_BET_SLIP"
 UNIT_ENV = "SYNDICATE_BET_SLIP_UNIT_DOLLARS"
 RULES_VERSION = "bet_slip_rules_v1"
 BOOKS = ("draftkings", "fanatics")
-BOOK_LABELS = {"draftkings": "DraftKings", "fanatics": "Fanatics"}
-LEVEL_STAKE = {"bet": 1.0, "lean": 0.5}
+BOOK_LABELS = {"draftkings": "DraftKings", "fanatics": "Fanatics", "betmgm": "BetMGM"}
+# PAPER BOOKS (2026-12-08, user "Yes test paper BetMGM", relayed by the coordinator): a book the slip GRADES at but never
+# shows or places. BetMGM is the only book with a positive cheat-sheet Value record in both NBA (116 bets, +10.5%) and
+# NHL (195, +2.3%), and the value parlays' edge sits there too (+27.2% on 179 tickets). Its own switch, OFF when absent.
+BETMGM_PAPER_FLAG = "SYNDICATE_BET_SLIP_BETMGM_PAPER"
+PAPER = "paper"
+LEVEL_STAKE = {"bet": 1.0, "lean": 0.5, "shadow": 0.0, "paper": 0.0}
+# SHADOW (2026-12-08, user via the coordinator: "display-only until they earn it"): a shadow rule's picks are LOGGED and
+# GRADED like every pick but never SHOWN on the slip, and never counted in its overall or per-sport record. A shadow
+# rule moves to `lean` (shown) on the same promotion bar a lean rule needs for `bet`, and leaves when it loses beyond
+# noise.
+SHADOW = "shadow"
+# The cheat sheets' "Value at the best price" rule, read from the sheets (lane `cheat-sheets` hand-off
+# `.syndicate/handoff/2026-12-08_bet_slip_sheet_value_rule.md`). Its own switch, OFF when absent, inside
+# SYNDICATE_BET_SLIP: off, no sheet file is read and no sheet rule runs.
+SHEET_FLAG = "SYNDICATE_BET_SLIP_SHEET_VALUE"
+# "I PLACED THIS" (2026-12-08, user "Do 2 and 3 first", relayed by the coordinator): Amyn's manual DraftKings / Fanatics
+# bets on slip picks, at the price and stake he actually got. Written into the SAME manual-portfolio store /portfolio
+# reads (`prediction_ledger.json`, id `slip:<pick_id>`), so a placed bet is one record everywhere. Its own switch, OFF
+# when absent: off, no button, the write route refuses, and nothing reads the ledger.
+PLACED_FLAG = "SYNDICATE_BET_SLIP_PLACED"
+PLACED_ID_PREFIX = "slip:"
+PLACED_UNDO_SECONDS = 600
+# BOARD VINTAGE (board-memory owner's ask, 2026-12-08): every pick carries the age of the grid build that made it, and
+# with `SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS` set (> 0) a pick whose build is older than that is not shown
+# (`board_past_sla`). Absent / 0 = off: today's behaviour (live picks still expire on their own 120 s TTL).
+BOARD_SLA_ENV = "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS"
+# MEASURED PER-CELL k (rail owner, 2026-12-08, coordinator relay of the unify answer): the live rules' take-at bar
+# from evaluation's per-cell k (`cell_calibration.active_table()`, logit form, the CI-upper shrink the scorecard
+# cron fits daily) instead of the flat linear k = 0.5. LIVE RULES ONLY: a pregame rule's proof is a band cut on its
+# own EV basis (NHL assists on the k = 0.5 shrunk EV), and swapping k under it would cut picks the proof never
+# graded (measured 12-08 on the 65 logged NHL assists picks: 49 would drop). A cell absent from the table keeps 0.5.
+#   absent / off  today's behaviour, nothing read
+#   shadow        decisions unchanged; every live pick carries the cell-k verdict, and the slip counts would-add /
+#                 would-drop (`cell_k`), so the switch is judged on a count before it decides anything
+#   on            live rules decide on the cell k where the table has the cell
+CELL_K_ENV = "SYNDICATE_BET_SLIP_CELL_K"
 
 # Live: the pick must be acted on before the book catches up (the rail's G1 note: ~2 minutes).
 LIVE_PICK_TTL_SECONDS = 120
@@ -85,6 +120,13 @@ class Rule:
     # The bar after the shrink. Live: +2%. Pregame: 0, because the proven cell is already cut on raw EV (a second
     # +2% bar on top of the band would refuse nearly every row the proof was measured on).
     min_ev_pct: float = 2.0
+    # Where the candidates come from: "grid" (the book-grid rows) or "sheet" (that day's cheat sheet, priced at the
+    # grid's current DraftKings / Fanatics cell).
+    source: str = "grid"
+    # The books this rule prices at (best current price among them).
+    books: tuple[str, ...] = BOOKS
+    # The env switch that must be on for this rule to run, beside SYNDICATE_BET_SLIP (None = no extra switch).
+    switch: str | None = None
 
 
 RULES: tuple[Rule, ...] = (
@@ -108,6 +150,36 @@ RULES: tuple[Rule, ...] = (
          "NHL assists pregame at model EV 2-6%: +2.78 pts fee-net CLV (85 bets / 60 events, 11-06..12-05; "
          "mostly unders)",
          raw_ev_band=(2.0, 6.0), band_basis="shrunk", min_ev_pct=0.0),
+    # Cheat-sheet Value at DraftKings / Fanatics, SHADOW (SYNDICATE_BET_SLIP_SHEET_VALUE). The row filter is the sheet's
+    # own: a primary line, a two-sided fair, the sim backing the side. The book then has to carry the edge itself: its
+    # current price beats the sheet's no-vig fair by 2-10% (cs.VALUE_EV_PCT .. cs.SUSPECT_EV_PCT). The model number is
+    # the fair, so the take-at bar is exactly that +2%.
+    Rule("S_sheet_value_nba", "pregame", "nba", "prop", (),
+         "Cheat sheet Value, DraftKings / Fanatics itself 2%+ over the no-vig fair, sim backs the side "
+         "(sheets 11-13..12-07 at DK/Fanatics: 30 rows, ROI -0.7% on 29 graded; the section's +3.4% CLV is at the "
+         "best of ~6 books)", level=SHADOW, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0, switch=SHEET_FLAG),
+    Rule("S_sheet_value_nhl", "pregame", "nhl", "prop", (),
+         "Cheat sheet Value, DraftKings / Fanatics itself 2%+ over the no-vig fair, sim backs the side "
+         "(sheets 11-13..12-07 at DK: 10 rows, +13.5% on 8 graded; the section's +2.2% CLV is at the best book)",
+         level=SHADOW, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0, switch=SHEET_FLAG),
+    Rule("S_sheet_value_nfl", "pregame", "nfl", "prop", (),
+         "Cheat sheet Value, DraftKings / Fanatics itself 2%+ over the no-vig fair, sim backs the side "
+         "(sheets 11-13..12-07 at DK/Fanatics: 15 rows, -28 to -35% on 15 graded, noise)",
+         level=SHADOW, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0, switch=SHEET_FLAG),
+    # The same sheet Value lines graded at BetMGM on PAPER (SYNDICATE_BET_SLIP_BETMGM_PAPER): logged at BetMGM's
+    # current price, tracked to its close, graded; never shown, never promoted, never placed.
+    Rule("M_sheet_value_nba", "pregame", "nba", "prop", (),
+         "PAPER at BetMGM: cheat sheet Value where BetMGM itself is 2%+ over the no-vig fair (sheet Value at BetMGM "
+         "11-13..12-07: NBA 116 bets +10.5%)", level=PAPER, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0,
+         books=("betmgm",), switch=BETMGM_PAPER_FLAG),
+    Rule("M_sheet_value_nhl", "pregame", "nhl", "prop", (),
+         "PAPER at BetMGM: cheat sheet Value where BetMGM itself is 2%+ over the no-vig fair (NHL 195 bets +2.3%)",
+         level=PAPER, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0, books=("betmgm",),
+         switch=BETMGM_PAPER_FLAG),
+    Rule("M_sheet_value_nfl", "pregame", "nfl", "prop", (),
+         "PAPER at BetMGM: cheat sheet Value where BetMGM itself is 2%+ over the no-vig fair (NFL: no BetMGM record "
+         "yet)", level=PAPER, source="sheet", raw_ev_band=(2.0, 10.0), min_ev_pct=2.0, books=("betmgm",),
+         switch=BETMGM_PAPER_FLAG),
 )
 
 
@@ -148,6 +220,62 @@ def take_at_decimal(p_used: float, min_ev_pct: float) -> float | None:
 def bet_slip_enabled(env: Mapping[str, str] | None = None) -> bool:
     raw = str((env if env is not None else os.environ).get(FLAG) or "").strip().lower()
     return raw in {"1", "on", "true", "yes"}
+
+
+def sheet_value_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(SHEET_FLAG) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def placed_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(PLACED_FLAG) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def board_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
+    raw = (env if env is not None else os.environ).get(BOARD_SLA_ENV)
+    try:
+        value = float(raw) if raw not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        value = 0.0
+    return value if value > 0 else None
+
+
+def _switch_on(name: str, env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(name) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def active_rules(env: Mapping[str, str] | None = None) -> tuple[Rule, ...]:
+    """The rules this build runs: every rule with no switch of its own, plus each switched rule whose switch is on."""
+    return tuple(r for r in RULES if r.switch is None or _switch_on(r.switch, env))
+
+
+def cell_k_mode(env: Mapping[str, str] | None = None) -> str:
+    raw = str((env if env is not None else os.environ).get(CELL_K_ENV) or "").strip().lower()
+    if raw == "shadow":
+        return "shadow"
+    return "on" if raw in {"1", "on", "true", "yes"} else "off"
+
+
+def _cell_k_table(mode: str) -> Mapping[str, float] | None:
+    if mode == "off":
+        return None
+    try:
+        from syndicate.features.shared import cell_calibration
+
+        return cell_calibration.active_table() or {}
+    except Exception:  # a broken table is the flat k, never a broken slip
+        return {}
+
+
+def _cell_key(c: "Candidate") -> str:
+    """The cell as `cell_calibration` keys it (`measured_bucket_skill.view_from_candidate`: strip + lower, segment
+    defaulting to full), so a table key and a slip candidate can never disagree on case or blanks."""
+    def n(v: Any) -> str:
+        return str(v or "").strip().lower()
+
+    return f"{n(c.sport)}|{n(c.market)}|{n(c.segment) or 'full'}|{c.rule.phase}"
 
 
 def unit_dollars(env: Mapping[str, str] | None = None) -> float:
@@ -377,7 +505,8 @@ def _pregame_candidates(row: Mapping[str, Any], sport: str, counts: dict[str, in
     proj = row.get("projection") if isinstance(row.get("projection"), Mapping) else None
     market = _norm(row.get("market"))
     kind = _norm(row.get("kind")) or "game"
-    rules = [r for r in RULES if r.phase == "pregame" and r.sport == sport and r.kind == kind and market in r.markets]
+    rules = [r for r in RULES if r.source == "grid" and r.phase == "pregame" and r.sport == sport and r.kind == kind
+             and market in r.markets]
     if not rules:
         counts["pregame_cell_not_proven"] = counts.get("pregame_cell_not_proven", 0) + 1
         return []
@@ -418,18 +547,109 @@ def _pregame_candidates(row: Mapping[str, Any], sport: str, counts: dict[str, in
     return out
 
 
+# ------------------------------------------------------------------------------------------- the cheat-sheet source
+
+
+_SHEET_CACHE: dict[str, tuple[int, list[dict[str, Any]]]] = {}
+
+
+def sheet_path(sport: str, date_str: str) -> Path:
+    from syndicate.features.shared.refresh_state_store import data_root
+
+    return data_root() / "cheatsheets" / _norm(sport) / f"{str(date_str).strip()}.json"
+
+
+def sheet_value_rows(sport: str, date_str: str) -> list[dict[str, Any]]:
+    """The sheet's candidate lines (hand-off filter 1-4): a primary line, not a one-sided or suspect price, the sim
+    backing the side, a number for the no-vig fair. Parsed once per sheet write (keyed on mtime): a sheet is ~1 MB."""
+    path = sheet_path(sport, date_str)
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        return []
+    key = str(path)
+    hit = _SHEET_CACHE.get(key)
+    if hit is not None and hit[0] == mtime:
+        return hit[1]
+    from syndicate.features.shared import cheat_sheets as cs
+
+    sheet = _read_json(path)
+    rows = sheet.get("rows") if isinstance(sheet, Mapping) else None
+    out: list[dict[str, Any]] = []
+    if isinstance(rows, list):
+        rows = [r if isinstance(r, Mapping) else {} for r in rows]
+        for i in sorted(cs.primary_lines(rows, rules=cs.sheet_rules(sheet))):
+            row = rows[i]
+            check = row.get("check") if isinstance(row.get("check"), Mapping) else {}
+            if check.get("verdict") in ("one_sided_fair", "suspect_price") or not cs.sim_backs(row):
+                continue
+            p_fair = _num(check.get("p_market"))
+            side = _norm(row.get("side"))
+            if p_fair is None or not (0.0 < p_fair < 1.0) or side not in ("over", "under", "yes", "no"):
+                continue
+            try:
+                sheet_key = cs.prop_result_key(row)
+            except Exception:
+                sheet_key = None
+            out.append({"event_id": str(row.get("event_id") or ""), "market": _norm(row.get("market")),
+                        "player": row.get("player"), "line": _num(row.get("line")), "side": side, "p_fair": p_fair,
+                        "sim_edge": cs.sim_edge(row), "projected": _num(row.get("projected")),
+                        "sheet_key": sheet_key, "commence_time": row.get("commence_time")})
+    _SHEET_CACHE.clear()  # one sheet per process at a time is plenty; never grows
+    _SHEET_CACHE[key] = (mtime, out)
+    return out
+
+
+def _sheet_candidates(rows: list[Mapping[str, Any]], sport: str, date_str: str,
+                      rules: Iterable[Rule], counts: dict[str, int]) -> list[Candidate]:
+    """One candidate per sheet line whose grid row is still pregame; the grid row carries the books' prices."""
+    sheet_rules = [r for r in rules if r.source == "sheet" and r.sport == sport]
+    if not sheet_rules:
+        return []
+    lines = sheet_value_rows(sport, date_str)
+    if not lines:
+        counts["sheet_none_for_day"] = counts.get("sheet_none_for_day", 0) + 1
+        return []
+    index: dict[tuple, Mapping[str, Any]] = {}
+    for row in rows:
+        if _norm(row.get("kind")) == "prop":
+            index[(str(row.get("event_id") or ""), _norm(row.get("market")), _norm(row.get("player_name")),
+                   _num(row.get("line")))] = row
+    out: list[Candidate] = []
+    for ln in lines:
+        row = index.get((ln["event_id"], ln["market"], _norm(ln["player"]), ln["line"]))
+        if row is None:
+            counts["sheet_line_not_on_grid"] = counts.get("sheet_line_not_on_grid", 0) + 1
+            continue
+        if _game_state(row) not in ("", "pregame", "scheduled", "pre"):
+            continue
+        edge = ln.get("sim_edge")
+        why = (f"cheat sheet Value: sim backs the {ln['side']}"
+               + (f" by {edge:+.1f}%" if isinstance(edge, (int, float)) else "")
+               + (f", projects {ln['projected']:g}" if ln.get("projected") is not None else ""))
+        for rule in sheet_rules:
+            out.append(Candidate(rule=rule, sport=sport, event_id=ln["event_id"], market=ln["market"],
+                                 segment="full", side=ln["side"], line=ln["line"], p_model=ln["p_fair"],
+                                 p_fair=ln["p_fair"], row=row, player=row.get("player_name") or ln["player"],
+                                 home_team=row.get("home_team"), away_team=row.get("away_team"),
+                                 commence_time=row.get("commence_time") or ln.get("commence_time"), why=why,
+                                 extra={"sheet_key": ln.get("sheet_key"), "sheet_date": date_str}))
+    return out
+
+
 def _pick_id(date_str: str, c: Candidate) -> str:
     line = "" if c.line is None else f"{c.line:g}"
     return "|".join([date_str, c.sport, c.event_id, c.market, c.segment, _norm(c.player), c.side, line, c.rule.id])
 
 
 def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts: dict[str, int],
-             level: str | None = None) -> dict[str, Any] | None:
+             level: str | None = None, cell_k: tuple[str, Mapping[str, float] | None] | None = None
+             ) -> dict[str, Any] | None:
     """The pick this candidate makes at DraftKings / Fanatics, or None with the reason counted."""
     rule = c.rule
     live = rule.phase == "live"
     max_seen = LIVE_BOOK_MAX_SEEN_AGE_SECONDS if live else PREGAME_BOOK_MAX_SEEN_AGE_SECONDS
-    book, quotes = best_book(c.row, c.side, line=c.line, max_seen_age=max_seen)
+    book, quotes = best_book(c.row, c.side, line=c.line, max_seen_age=max_seen, books=rule.books)
     if book is None:
         counts["no_current_dk_fanatics_price"] = counts.get("no_current_dk_fanatics_price", 0) + 1
         return None
@@ -442,6 +662,26 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
             counts["outside_proven_ev_band"] = counts.get("outside_proven_ev_band", 0) + 1
             return None
     bar = take_at_decimal(p_used, rule.min_ev_pct)
+    ck_fields: dict[str, Any] = {}
+    mode, table = cell_k if cell_k else ("off", None)
+    if mode != "off" and rule.phase == "live" and table:
+        ck = table.get(_cell_key(c))
+        if ck is not None:
+            from syndicate.features.shared.cell_calibration import calibrate
+
+            p_ck = calibrate(c.p_model, c.p_fair, ck)
+            bar_ck = take_at_decimal(p_ck, rule.min_ev_pct) if p_ck is not None else None
+            flat_ok = bar is not None and book["decimal"] + 1e-9 >= bar
+            ck_ok = bar_ck is not None and book["decimal"] + 1e-9 >= bar_ck
+            if flat_ok != ck_ok:
+                key = "cell_k_would_add" if ck_ok else "cell_k_would_drop"
+                counts[key] = counts.get(key, 0) + 1
+            ck_fields = {"cell_k_mode": mode, "cell_k": round(float(ck), 5),
+                         "p_cell_k": round(p_ck, 4) if p_ck is not None else None,
+                         "take_at_cell_k": decimal_to_american(bar_ck) if bar_ck else None,
+                         "cell_k_take": ck_ok}
+            if mode == "on" and p_ck is not None:
+                p_used, bar = p_ck, bar_ck
     if bar is None or book["decimal"] + 1e-9 < bar:
         counts["price_below_take_at"] = counts.get("price_below_take_at", 0) + 1
         return None
@@ -490,6 +730,9 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
         "shown_at": _now_iso(now),
         "expires_at": (_now_iso(datetime.fromtimestamp(now.timestamp() + LIVE_PICK_TTL_SECONDS, tz=timezone.utc))
                        if live else c.commence_time),
+        "source": rule.source,
+        **ck_fields,
+        **c.extra,
     }
 
 
@@ -530,6 +773,8 @@ def _wilson_free_roi_ci(pnls: list[float]) -> tuple[float | None, float | None]:
 
 def effective_level(rule: Rule, record: Mapping[str, Any] | None) -> str:
     """lean -> bet on the rule's own forward record at these books; `dropped` when it loses beyond noise."""
+    if rule.level == PAPER:  # a paper rule is a reading, never a shown pick, whatever its record says
+        return PAPER
     rec = (record or {}).get("rules", {}).get(rule.id) if isinstance(record, Mapping) else None
     if not isinstance(rec, Mapping):
         return rule.level
@@ -539,7 +784,8 @@ def effective_level(rule: Rule, record: Mapping[str, Any] | None) -> str:
     if games >= DROP_MIN_GAMES and hi is not None and hi < 0:
         return "dropped"
     if graded >= PROMOTE_MIN_PICKS and games >= PROMOTE_MIN_GAMES and lo is not None and lo > 0:
-        return "bet"
+        # A shadow rule earns `lean` (shown at half stake); `bet` then needs its record as a shown rule.
+        return "lean" if rule.level == SHADOW else "bet"
     return rule.level
 
 
@@ -557,8 +803,9 @@ def summarize(picks: Iterable[Mapping[str, Any]], results: Mapping[str, Mapping[
         pid = str(p.get("pick_id") or "")
         res = results.get(pid) or {}
         trk = tracks.get(pid) or {}
-        targets = [bucket("rules", str(p.get("rule_id"))), bucket("levels", str(p.get("level"))),
-                   bucket("sports", str(p.get("sport"))), bucket("all", "all")]
+        targets = [bucket("rules", str(p.get("rule_id"))), bucket("levels", str(p.get("level")))]
+        if _norm(p.get("level")) not in (SHADOW, "paper"):  # never shown: kept out of the slip's own record
+            targets += [bucket("sports", str(p.get("sport"))), bucket("all", "all")]
         outcome = _norm(res.get("result"))
         dec = american_to_decimal(p.get("price"))
         for b in targets:
@@ -642,12 +889,15 @@ def record_round(grid: Any, *, sport: str, date_str: str, now: datetime | None =
 def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
                   env: Mapping[str, str] | None) -> dict[str, Any]:
     rows = [r for r in (grid or []) if isinstance(r, Mapping)]
-    if not any(r.sport == sport for r in RULES):
+    rules_now = active_rules(env)
+    if not any(r.sport == sport for r in rules_now):
         return {"enabled": True, "sport": sport, "skipped": "no_rule_for_sport"}
     counts: dict[str, int] = {}
     unit = unit_dollars(env)
+    ck_mode = cell_k_mode(env)
+    cell_k = (ck_mode, _cell_k_table(ck_mode))
     record = _read_json(record_path())
-    levels = {r.id: effective_level(r, record) for r in RULES}
+    levels = {r.id: effective_level(r, record) for r in rules_now}
     state = _read_json(state_path(sport, date_str)) or {}
     first_seen: dict[str, str] = dict(state.get("first_seen") or {})
     stamp = _now_iso(now)
@@ -671,7 +921,7 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
                 if not _live_rule_passes(cand, first=first, counts=counts):
                     continue
                 pick = evaluate(cand, date_str=date_str, now=now, unit=unit, counts=counts,
-                                level=levels.get(cand.rule.id))
+                                level=levels.get(cand.rule.id), cell_k=cell_k)
                 if pick:
                     picks.append(pick)
         elif gs in ("", "pregame", "scheduled", "pre"):
@@ -681,30 +931,43 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
                                 level=levels.get(cand.rule.id))
                 if pick:
                     picks.append(pick)
+    for cand in _sheet_candidates(rows, sport, date_str, rules_now, counts):
+        checked += 1
+        pick = evaluate(cand, date_str=date_str, now=now, unit=unit, counts=counts, level=levels.get(cand.rule.id))
+        if pick:
+            picks.append(pick)
 
     # One pick per event x market x side x player: the higher-priority rule (list order), then the better price.
+    # Shown and shadow picks are deduplicated apart, so a shadow rule can never displace a shown pick.
     order = {r.id: i for i, r in enumerate(RULES)}
     best: dict[tuple, dict[str, Any]] = {}
     for p in picks:
-        k = (p["event_id"], p["market"], _norm(p.get("player")), p["side"])
+        hidden = p.get("level") in (SHADOW, PAPER)
+        # A hidden pick is keyed by its book too, so the DK/Fanatics shadow and the BetMGM paper reading of one line
+        # are both kept.
+        k = (hidden, p["book"] if hidden else "", p["event_id"], p["market"], _norm(p.get("player")), p["side"])
         cur = best.get(k)
         if cur is None or (order[p["rule_id"]], -american_to_decimal(p["price"])) < (
                 order[cur["rule_id"]], -american_to_decimal(cur["price"])):
             best[k] = p
-    shown = list(best.values())
+    shown = [p for p in best.values() if p.get("level") not in (SHADOW, PAPER)]
+    shadow = [p for p in best.values() if p.get("level") in (SHADOW, PAPER)]
 
-    logged = _log_new_picks(sport, date_str, shown)
+    logged = _log_new_picks(sport, date_str, shown + shadow)
     tracked = _update_tracks(rows, sport, date_str, now)
     refreshed = maybe_refresh_record(now)
     state["first_seen"] = first_seen
     state["updated_at"] = stamp
     _write_json(state_path(sport, date_str), state)
+    ck_counts = {k: counts.pop(k) for k in [k for k in counts if k.startswith("cell_k_")]}
     _write_json(slip_path(sport, date_str), {
         "version": 1, "rules_version": RULES_VERSION, "sport": sport, "date": date_str, "generated_at": stamp,
-        "picks": shown, "rows_checked": checked, "not_a_pick": counts,
+        "picks": shown, "rows_checked": checked, "not_a_pick": counts, "shadow_picks": len(shadow),
+        "cell_k": {"mode": ck_mode, "cells": len(cell_k[1] or {}), **ck_counts},
         "levels": {k: v for k, v in levels.items() if any(r.id == k and r.sport == sport for r in RULES)},
     })
-    return {"enabled": True, "sport": sport, "date": date_str, "picks": len(shown), "logged": logged,
+    return {"enabled": True, "sport": sport, "date": date_str, "picks": len(shown), "shadow": len(shadow),
+            "logged": logged,
             "checked": checked, "record_refreshed": refreshed, **tracked}
 
 
@@ -736,6 +999,11 @@ def build_record(now: datetime) -> dict[str, Any]:
                 results[pid] = {"result": box[pid]["result"]}
         all_picks.extend(picks)
     record = summarize(all_picks, results, tracks_all)
+    if placed_enabled():
+        try:
+            record["placed"] = placed_summary(all_picks, results, placed_by_pick())
+        except Exception as exc:  # the record must still build
+            record["placed"] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
     record["generated_at"] = _now_iso(now)
     record["rules_version"] = RULES_VERSION
     record["dates"] = sorted(dates)
@@ -827,9 +1095,146 @@ def _update_tracks(rows: list[Mapping[str, Any]], sport: str, date_str: str, now
     return {"tracked": changed, "settled": settled}
 
 
+# ------------------------------------------------------------------------------------------------- "I placed this"
+
+
+def find_pick(pick_id: str) -> dict[str, Any] | None:
+    """The logged pick for an id, read from its own `picks_<sport>_<date>.jsonl` (the id starts `<date>|<sport>|`).
+    The placed route re-derives the bet from here and never trusts the client for market, side or line."""
+    parts = str(pick_id or "").split("|")
+    if len(parts) < 3:
+        return None
+    day, sport = parts[0].strip(), _norm(parts[1])
+    if not (len(day) == 10 and day[4] == "-" and day[7] == "-") or not sport.isalpha():
+        return None
+    for p in read_picks(sport, day):
+        if str(p.get("pick_id")) == pick_id:
+            return p
+    return None
+
+
+def _placed_selection(p: Mapping[str, Any]) -> str:
+    side = str(p.get("side") or "")
+    line = p.get("line")
+    if p.get("kind") == "prop" or p.get("market") == "totals":
+        who = f"{p.get('player')} " if p.get("player") else ""
+        mk = f" {str(p.get('market') or '').removeprefix('player_')}" if p.get("kind") == "prop" else ""
+        return f"{who}{side.capitalize()} {'' if line is None else f'{line:g}'}{mk}".strip()
+    team = p.get("home_team") if side == "home" else (p.get("away_team") if side == "away" else side)
+    if p.get("market") == "spreads" and line is not None:
+        return f"{team} {'+' if line > 0 else ''}{line:g}"
+    return f"{team} moneyline"
+
+
+def record_placed(pick_id: str, *, price: Any, stake_dollars: Any, book: Any = None, portfolio_id: Any = None,
+                  now: datetime | None = None, ledger_path: Any = None) -> dict[str, Any]:
+    """Write Amyn's placed bet into the manual-portfolio ledger. Re-placing the same pick replaces it."""
+    pick = find_pick(pick_id)
+    if pick is None:
+        raise ValueError("unknown pick")
+    dec = american_to_decimal(price)
+    stake = _num(stake_dollars)
+    if dec is None or stake is None or stake <= 0 or stake > 10000:
+        raise ValueError("a price (American, |price| >= 100) and a stake between 0 and 10000 dollars are required")
+    book = _norm(book) or str(pick.get("book"))
+    if book not in BOOKS:
+        raise ValueError("book must be draftkings or fanatics")
+    from syndicate.features import prediction_ledger as pl
+
+    pid = PLACED_ID_PREFIX + pick_id
+    pl.delete_prediction(pid, ledger_path=ledger_path)
+    shown_dec = american_to_decimal(pick.get("price"))
+    snapshot = {
+        "source": "bet_slip", "recommendation_id": pick_id, "pick": pick.get("side"), "line": pick.get("line"),
+        "event_id": pick.get("event_id"), "game_date": pick.get("date"), "book": book,
+        "player_name": pick.get("player"), "segment": pick.get("segment") or "full", "kind": pick.get("kind"),
+        "rule_id": pick.get("rule_id"), "level": pick.get("level"), "commence_time": pick.get("commence_time"),
+        "home_team": pick.get("home_team"), "away_team": pick.get("away_team"),
+        "shown_price": pick.get("price"), "take_at": pick.get("take_at"),
+        "slippage_pct": round((dec / shown_dec - 1.0) * 100.0, 2) if shown_dec else None,
+        "placed_at": _now_iso(now or datetime.now(timezone.utc)),
+    }
+    return pl.record_prediction(
+        sport=pick.get("sport"), market=pick.get("market"), selection=_placed_selection(pick), odds=int(float(price)),
+        stake=round(stake, 2), model_probability=pick.get("p_used"), implied_probability=round(1.0 / dec, 4),
+        edge=round((float(pick.get("p_used") or 0) * dec - 1.0) * 100.0, 2) if pick.get("p_used") else None,
+        bet_type="straight", prediction_id=pid, features_snapshot=snapshot, portfolio_id=portfolio_id,
+        timestamp=snapshot["placed_at"], ledger_path=ledger_path)
+
+
+def undo_placed(pick_id: str, *, now: datetime | None = None, ledger_path: Any = None) -> bool:
+    """Remove a placed record within PLACED_UNDO_SECONDS of placing it (a mis-tap), never later: after that the
+    record is history, and /portfolio's own delete is the way."""
+    rec = placed_by_pick(ledger_path=ledger_path).get(pick_id)
+    if rec is None:
+        return False
+    at = _parse_iso((rec.get("features_snapshot") or {}).get("placed_at"))
+    now = now or datetime.now(timezone.utc)
+    if at is None or (now - at).total_seconds() > PLACED_UNDO_SECONDS:
+        return False
+    from syndicate.features import prediction_ledger as pl
+
+    return pl.delete_prediction(PLACED_ID_PREFIX + pick_id, ledger_path=ledger_path)
+
+
+def placed_by_pick(*, ledger_path: Any = None) -> dict[str, dict[str, Any]]:
+    """{pick_id: the latest placed record} for every slip bet in the manual-portfolio ledger."""
+    from syndicate.features import prediction_ledger as pl
+
+    out: dict[str, dict[str, Any]] = {}
+    try:
+        records = pl.load_all_predictions(ledger_path=ledger_path)
+    except Exception:
+        return out
+    for rec in records:
+        rid = str(rec.get("id") or rec.get("prediction_id") or "")
+        snap = rec.get("features_snapshot") if isinstance(rec.get("features_snapshot"), Mapping) else {}
+        if rid.startswith(PLACED_ID_PREFIX) and snap.get("source") == "bet_slip":
+            out[rid[len(PLACED_ID_PREFIX):]] = rec
+    return out
+
+
+def placed_summary(picks: Iterable[Mapping[str, Any]], results: Mapping[str, Mapping[str, Any]],
+                   placed: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """The slip at Amyn's own prices: dollars staked and won, ROI at the placed price beside ROI at the shown price
+    for the SAME bets, and slippage (placed vs shown). Promotion never reads this: a rule is judged on what it showed."""
+    by_id = {str(p.get("pick_id")): p for p in picks}
+    n = graded = 0
+    staked = pnl = 0.0
+    unit_placed: list[float] = []
+    unit_shown: list[float] = []
+    slips: list[float] = []
+    for pid, rec in placed.items():
+        p = by_id.get(pid)
+        if p is None:
+            continue
+        n += 1
+        snap = rec.get("features_snapshot") or {}
+        if _num(snap.get("slippage_pct")) is not None:
+            slips.append(float(snap["slippage_pct"]))
+        outcome = _norm((results.get(pid) or {}).get("result"))
+        dec, dec_shown, stake = american_to_decimal(rec.get("odds")), american_to_decimal(p.get("price")), _num(rec.get("stake"))
+        if outcome not in ("won", "lost", "push") or dec is None or dec_shown is None or stake is None:
+            continue
+        graded += 1
+        u = dec - 1.0 if outcome == "won" else (-1.0 if outcome == "lost" else 0.0)
+        us = dec_shown - 1.0 if outcome == "won" else (-1.0 if outcome == "lost" else 0.0)
+        unit_placed.append(u)
+        unit_shown.append(us)
+        staked += stake
+        pnl += stake * u
+    return {
+        "placed": n, "graded": graded, "staked_dollars": round(staked, 2), "pnl_dollars": round(pnl, 2),
+        "roi_pct": round(100.0 * pnl / staked, 2) if staked else None,
+        "roi_unit_at_placed_pct": round(100.0 * sum(unit_placed) / len(unit_placed), 2) if unit_placed else None,
+        "roi_unit_at_shown_pct": round(100.0 * sum(unit_shown) / len(unit_shown), 2) if unit_shown else None,
+        "slippage_pct": round(sum(slips) / len(slips), 2) if slips else None, "slippage_n": len(slips),
+    }
+
+
 def bet_slip_build_line(result: Mapping[str, Any]) -> str:
     """One grep-able line per build in the refresh-worker log (print, not logger: see CLAUDE.md)."""
-    keys = ("sport", "date", "picks", "logged", "checked", "tracked", "settled", "skipped", "error")
+    keys = ("sport", "date", "picks", "shadow", "logged", "checked", "tracked", "settled", "skipped", "error")
     return "[bet_slip] BET_SLIP_BUILD " + " ".join(f"{k}={result[k]}" for k in keys if k in result)
 
 
@@ -846,6 +1251,7 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
     built: dict[str, str] = {}
     checked = 0
     root = slip_dir()
+    sla = board_sla_seconds(env)
     for d in dates:
         for path in sorted(root.glob(f"slip_*_{d}.json")):
             doc = _read_json(path)
@@ -855,15 +1261,27 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
             checked += int(doc.get("rows_checked") or 0)
             for k, v in (doc.get("not_a_pick") or {}).items():
                 not_a_pick[k] = not_a_pick.get(k, 0) + int(v or 0)
+            built_at = _parse_iso(doc.get("generated_at"))
+            board_age = round((now - built_at).total_seconds(), 1) if built_at is not None else None
             for p in doc.get("picks") or []:
                 exp = _parse_iso(p.get("expires_at"))
                 if exp is not None and exp <= now:
                     continue
-                picks.append(dict(p))
+                if sla is not None and (board_age is None or board_age > sla):
+                    not_a_pick["board_past_sla"] = not_a_pick.get("board_past_sla", 0) + 1
+                    continue
+                picks.append({**p, "board_built_at": doc.get("generated_at"), "board_age_seconds": board_age})
     record = _read_json(record_path()) or {}
     rule_rec = (record.get("rules") or {}) if isinstance(record, Mapping) else {}
+    placed_on = placed_enabled(env)
+    placed = placed_by_pick() if placed_on and picks else {}
     for p in picks:
         p["track_record"] = rule_rec.get(p.get("rule_id"))
+        rec = placed.get(str(p.get("pick_id")))
+        if rec is not None:
+            snap = rec.get("features_snapshot") or {}
+            p["placed"] = {"price": rec.get("odds"), "stake_dollars": rec.get("stake"), "book": snap.get("book"),
+                           "placed_at": snap.get("placed_at")}
     picks.sort(key=lambda p: (p.get("phase") != "live", -(p.get("ev_after_shrink_pct") or 0.0)))
     return {
         "enabled": True,
@@ -876,4 +1294,7 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
         "rules": [asdict(r) | {"effective_level": effective_level(r, record)} for r in RULES],
         "record": {k: record.get(k) for k in ("generated_at", "all", "levels", "sports")} if record else None,
         "books": [BOOK_LABELS[b] for b in BOOKS],
+        "placed_enabled": placed_on,
+        "board_sla_seconds": sla,
+        "placed_record": (record.get("placed") if placed_on and isinstance(record, Mapping) else None),
     }

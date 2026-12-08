@@ -590,7 +590,7 @@ def build_sport(sport: str, rows: list[dict[str, Any]], *, selected_date: str, c
             "suggested": bool(r.get("suggested")), "fair_method": quote.get("fair_method"),
             "projected": proj.get("projected"), "projection_basis": proj.get("basis"), "projection_side": proj.get("side"),
             "commence_time": r.get("commence_time"), "kickoff_ct": games[event_id]["kickoff_ct"],
-            "check": cs.game_line_check(r),
+            "check": cs.hold_out_line(sport, r.get("market"), cs.game_line_check(r)),
         })
     for (event_id, player, market), grp in ordered:
         rep = max(grp, key=lambda r: len((r.get("quote") or {}).get("book_prices") or {}))

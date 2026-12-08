@@ -150,3 +150,28 @@ def test_team_rows_leave_book_lines_alone_and_skip_started_games():
             and r["team"] == "Pittsburgh Penguins"] == [book]
     late = [{**_main("totals", 6.5), "commence_time": "2026-12-06T17:00:00Z"}]
     assert R.add_nhl_team_rows(late, _team_index(), now=NOW)["refused"] == {"started": 1} and len(late) == 1
+
+
+def test_period_three_way_rows_from_period_pmfs_and_book_rows_win():
+    idx = _team_index()
+    entry = next(iter(idx.by_pair.values()))
+    entry.period_pmfs = {seg: {"total": {0: 0.3, 1: 0.4, 2: 0.3}, "margin": {-1: 0.3, 0: 0.4, 1: 0.3}}
+                         for seg in ("p1", "p2", "p3")}
+    entry.period_pmfs["p2"]["margin"] = {-1: 0.25, 0: 0.35, 1: 0.3, 2: 0.1}
+    book = {**_main("totals", 6.5), "market": "h2h_3_way", "segment": "p3", "line": None}
+    grid = [_main("totals", 6.5), book]
+    out = R.add_nhl_team_rows(grid, idx, now=NOW)
+    per = {r["segment"]: r for r in grid if r.get("market") == "h2h_3_way" and r.get("synthetic")}
+    assert set(per) == {"p1", "p2", "full"}  # p3 has a book row
+    assert per["p2"]["projection"]["model_prob"] == {"home": 0.4, "draw": 0.35, "away": 0.25}
+    assert per["p1"]["projection"]["edge_vs_market_pct"] is None
+    assert out["rows_added"]["h2h_3_way_period"] == 2 and out["refused"]["three_way_on_grid"] == 1
+
+
+def test_period_three_way_needs_no_team_goal_pmfs():
+    idx = _index()
+    entry = next(iter(idx.by_pair.values()))
+    entry.period_pmfs = {"p1": {"total": {0: 1.0}, "margin": {0: 0.5, 1: 0.25, -1: 0.25}}}
+    grid = [_main("totals", 6.5)]
+    out = R.add_nhl_team_rows(grid, idx, now=NOW)
+    assert out["rows_added"] == {"h2h_3_way_period": 1} and out["refused"] == {"no_team_goal_pmfs": 1}

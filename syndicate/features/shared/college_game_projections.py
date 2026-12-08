@@ -625,6 +625,128 @@ def _fill_edge_reason(projection: dict[str, Any]) -> None:
         )
 
 
+TEAM_TOTAL_ROWS_ENV = "SYNDICATE_COLLEGE_TEAM_TOTAL_ROWS"
+TEAM_TOTAL_SOURCE = "college_team_total_rows"
+TEAM_TOTAL_SPAN_ENV = "SYNDICATE_COLLEGE_TEAM_TOTAL_SPAN"
+_TEAM_TOTAL_SPAN_DEFAULT = 6.0
+TEAM_TOTAL_P_BAND = (0.02, 0.98)
+TEAM_TOTAL_MIN_SD = 4.0
+TEAM_TOTAL_EDGE_REASON = (
+    "college team total centred on the game's own main total and spread split per team (market-implied mean), "
+    "spread from the pregame sim: no independent model view of the mean, so no edge is published"
+)
+
+
+def team_total_rows_enabled() -> bool:
+    """ABSENT = OFF (lane college-team-total-rows, 2026-12-08)."""
+    import os
+
+    return str(os.environ.get(TEAM_TOTAL_ROWS_ENV) or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
+def team_total_span() -> float:
+    """Points either side of the club's mean the ladder reaches (default 6: ~13 lines a club; 12-08 replay at 2.5 sd
+    was ~89 rows / 83 KB a game, 6.7 MB on an 81-game NCAAB slate). Bounds 1..30; anything else is the default."""
+    import os
+
+    try:
+        value = float(str(os.environ.get(TEAM_TOTAL_SPAN_ENV) or "").strip())
+    except ValueError:
+        return _TEAM_TOTAL_SPAN_DEFAULT
+    return value if 1.0 <= value <= 30.0 else _TEAM_TOTAL_SPAN_DEFAULT
+
+
+def _hist_var(dist: Any) -> float | None:
+    mean = _hist_mean(dist)
+    if mean is None:
+        return None
+    num = den = 0.0
+    for k, v in dist.items():
+        value, count = float(k), float(v)
+        num, den = num + count * (value - mean) ** 2, den + count
+    return num / den if den > 0 else None
+
+
+def add_college_team_total_rows(grid: list[Any], index: "CollegeGameProjectionIndex", now: Any = None) -> dict[str, Any]:
+    """MODEL-ONLY COLLEGE TEAM-TOTAL ROWS (lane college-team-total-rows, 2026-12-08). ABSENT = OFF.
+
+    Polymarket lists NCAAB team totals (`tsc:tt`, 258 unmatched on execution's 12-08 census) and no book we read
+    quotes one, so the board had no row for them. With SYNDICATE_COLLEGE_TEAM_TOTAL_ROWS=on every PREGAME, FULL-GAME
+    college game with a main total T and main spread M (the most-quoted full-game rows, slate seed rows included)
+    gets one `team_totals` row per club per half-point line within `team_total_span()` points (default 6) of the
+    club's mean: home (T + M) / 2,
+    away (T - M) / 2 (M is the home margin the spread line prices at even). The sd is the pregame sim's own:
+    var(team) = (var(total) + var(margin)) / 4 (the two clubs taken as equally variable), floored at 4 points.
+    Priced normal, P(over) kept inside [0.02, 0.98]. NO EDGE: the mean is the books' own lines split per team.
+    Shape as NBA's (`nba_team_total_rows`): kind game, market team_totals, segment full, `team` spelled exactly as
+    `home_team` / `away_team`, sides over/under, one empty `best` slot per side for the venue fan-in."""
+    if not team_total_rows_enabled():
+        return {"team_total_rows": "off"}
+    import math
+    from datetime import datetime, timezone
+
+    now = now or datetime.now(timezone.utc)
+    span = team_total_span()
+    tally: Counter[str] = Counter()
+    mains: dict[tuple[Any, Any, Any], dict[str, Mapping[str, Any]]] = {}
+    for row in grid:
+        if not isinstance(row, Mapping) or str(row.get("kind") or "") != "game" or _segment(row.get("segment")) != "full":
+            continue
+        market = str(row.get("market") or "").strip().lower()
+        if market not in {"spreads", "totals"} or row.get("synthetic") == RUNG_SOURCE or _as_float(row.get("line")) is None:
+            continue
+        slot = mains.setdefault((row.get("event_id"), row.get("home_team"), row.get("away_team")), {})
+        if market not in slot or _books_quoting(row) > _books_quoting(slot[market]):
+            slot[market] = row
+    existing = {(r.get("event_id"), str(r.get("team") or "").lower(), r.get("line"))
+                for r in grid if isinstance(r, Mapping) and str(r.get("market") or "") == "team_totals"}
+    new_rows: list[dict[str, Any]] = []
+    for (event_id, home, away), slot in mains.items():
+        if "spreads" not in slot or "totals" not in slot:
+            tally["no_main_lines"] += 1
+            continue
+        game = slot["totals"]
+        try:
+            started = datetime.fromisoformat(str(game.get("commence_time")).replace(" ", "T").replace("Z", "+00:00")) <= now
+        except (TypeError, ValueError):
+            started = True
+        if started:
+            tally["started"] += 1
+            continue
+        entry, _reason = index.lookup(home, away, game.get("commence_time"))
+        full = _dist_segment({"dist": entry.dist}, "full") if entry is not None and entry.dist is not None else None
+        var_t, var_m = (_hist_var(full.get("total")), _hist_var(full.get("margin"))) if full else (None, None)
+        if var_t is None or var_m is None:
+            tally["no_sim_spread"] += 1
+            continue
+        sd = max(TEAM_TOTAL_MIN_SD, math.sqrt(max(0.0, (var_t + var_m) / 4.0)))
+        total, margin = float(game["line"]), float(slot["spreads"]["line"])
+        base = {k: game.get(k) for k in ("sport", "league", "event_id", "home_team", "away_team", "commence_time") if k in game}
+        base.update(kind="game", market="team_totals", segment="full", sides=["over", "under"], consensus={}, books=[],
+                    books_quoting=0, synthetic=TEAM_TOTAL_SOURCE)
+        for team, mean in ((home, (total + margin) / 2.0), (away, (total - margin) / 2.0)):
+            for whole in range(math.floor(mean - span) - 1, math.ceil(mean + span) + 1):
+                line = whole + 0.5
+                if abs(line - mean) > span:
+                    continue
+                if (event_id, str(team or "").lower(), line) in existing:
+                    continue
+                p_over = 0.5 * math.erfc((line - mean) / (sd * math.sqrt(2.0)))
+                if not (TEAM_TOTAL_P_BAND[0] <= p_over <= TEAM_TOTAL_P_BAND[1]):
+                    continue
+                projection = {"source": TEAM_TOTAL_SOURCE, "basis": "main_lines_split/sim_sd/normal", "side": "over",
+                              "projected": round(mean, 2), "model_prob_over": round(p_over, 4), "team_mean": round(mean, 2),
+                              "team_sd": round(sd, 2), "market_fair_prob_over": None, "edge_vs_market_pct": None,
+                              "edge_unavailable_reason": TEAM_TOTAL_EDGE_REASON}
+                new_rows.append({**base, "team": team, "line": line, "best": {"over": {}, "under": {}},
+                                 "projection": refuse_published_certainty(projection)})
+                tally["rows"] += 1
+        tally["games"] += 1
+    grid.extend(new_rows)
+    return {"team_total_rows": "on", "team_total_span": span, "team_total_rows_added": tally.pop("rows", 0),
+            "team_total_games": tally.pop("games", 0), "team_total_skipped": dict(tally)}
+
+
 def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: CollegeGameProjectionIndex,
                                     now: Any = None) -> dict[str, Any]:
     """Stamp `projection` onto college game rows. Returns the coverage payload board enrichment reports."""
@@ -667,6 +789,8 @@ def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: Co
         period_rows += segment != "full"
         with_probability += row["projection"].get("model_prob_over") is not None  # type: ignore[index]
         with_edge += row["projection"].get("edge_vs_market_pct") is not None  # type: ignore[index]
+    team_total_coverage = (add_college_team_total_rows(grid, index, now) if isinstance(grid, list)
+                           else {"team_total_rows": "grid_not_a_list"})
     return {
         "supported": True,
         "source": SOURCE,
@@ -680,6 +804,7 @@ def attach_college_game_projections(grid: Iterable[Mapping[str, Any]], index: Co
         "period_rows_priced": period_rows,
         **rung_coverage,
         **seed_coverage,
+        **team_total_coverage,
         "pregame_join_orientation": "on" if pregame_orientation_enabled() else "off",
         "rows_orientation_reversed_joined": reversed_joined,
         "rows_orientation_reversed_would_join": reversed_would_join,

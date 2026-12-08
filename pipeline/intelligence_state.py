@@ -8181,6 +8181,12 @@ class IntelligenceStateService:
                         f"detail={[(e['date'], e['orders'], e['sports']) for e in _stragglers if e['date'] in _dates[2:]]}",
                         flush=True,
                     )
+                from syndicate.features.shared.paper_settlement import (
+                    report_settlement_pnl,
+                    settlement_pnl_once_enabled,
+                )
+
+                _pnl_once = settlement_pnl_once_enabled()
                 for _settle_date in _dates:
                     if not _settle_date:
                         continue
@@ -8196,7 +8202,11 @@ class IntelligenceStateService:
                     _holds_wnba = "wnba" in _straggler_sports.get(_settle_date, set())
                     if _settle_date in _dates[:2] or _holds_wnba:
                         _refresh_wnba_boxscores(_settle_date, holds_ungraded_wnba=_holds_wnba)
-                    settle_orders(_settle_date)
+                    settle_orders(_settle_date, report_pnl=not _pnl_once)
+                # ONE P&L report for every date settled above (`SYNDICATE_SETTLEMENT_PNL_ONCE`,
+                # off when absent): one history load and one all-time sum per build, not per date.
+                if _pnl_once:
+                    report_settlement_pnl([d for d in _dates if d])
             except Exception as exc:
                 print(f"[intelligence_state] SETTLEMENT_FAILED error={exc}", flush=True)
 
@@ -10277,6 +10287,8 @@ def _warm_combined_board_overlays_once(now: float | None = None) -> list[dict[st
             continue
         newest, expired = _combined_board_overlay_state(list(cache_key[0]), cached, cache_key)
         if not expired:
+            if _combined_board_ttl_prewarm_due(cached, now):
+                _prewarm_combined_board_ttl(cache_key, cached, now, warmed)
             continue
         started = time.time()
         try:
@@ -10301,6 +10313,69 @@ def _warm_combined_board_overlays_once(now: float | None = None) -> list[dict[st
         )
         warmed.append(record)
     return warmed
+
+
+def _combined_board_ttl_prewarm_lead_seconds() -> float:
+    """`SYNDICATE_COMBINED_BOARD_TTL_PREWARM_SECONDS`: rebuild a watched board this many
+    seconds BEFORE its TTL lapses. Absent, 0 or unreadable = off (today's behaviour).
+
+    Lane `board-memory-owner`, measured on Amyn's tab 2026-12-07 22:45Z-12-08 01:24Z:
+    9 of 85 browser polls (11%) were a cold rebuild (median 4.1 s, max 6.6 s), and all
+    249 rebuilds in that window logged `own=expired` -- the per-worker TTL (180 s on
+    fleet web), not an overlay. The tab polls every ~59 s, so roughly every third poll
+    lands just past the TTL and pays the rebuild. This moves that rebuild onto the
+    warmer thread, ahead of the poll. Clamped to half the TTL so it can never turn the
+    cache into a rebuild loop.
+    """
+    try:
+        lead = float(str(os.environ.get("SYNDICATE_COMBINED_BOARD_TTL_PREWARM_SECONDS") or "0").strip() or 0)
+    except ValueError:
+        return 0.0
+    if lead != lead or lead <= 0:  # NaN or off
+        return 0.0
+    return min(lead, _combined_board_response_cache_ttl_seconds() / 2.0)
+
+
+def _combined_board_ttl_prewarm_due(cached: tuple[float, dict[str, Any]], now: float) -> bool:
+    lead = _combined_board_ttl_prewarm_lead_seconds()
+    if lead <= 0:
+        return False
+    return (now - cached[0]) >= _combined_board_response_cache_ttl_seconds() - lead
+
+
+def _prewarm_combined_board_ttl(
+    cache_key: tuple[Any, ...],
+    cached: tuple[float, dict[str, Any]],
+    now: float,
+    warmed: list[dict[str, Any]],
+) -> None:
+    """Rebuild one watched board ahead of its TTL. Through `read_combined_intelligence_response`
+    with `_force=True`, so the single flight and the shared copy behave exactly as they do for
+    a request: a newer copy from the other worker is ADOPTED instead of rebuilt, and a request
+    arriving mid-rebuild is served the board it would have been served anyway."""
+    started = time.time()
+    try:
+        read_combined_intelligence_response(
+            list(cache_key[0]), sport=cache_key[1], limit=cache_key[2], _warm=True, _force=True
+        )
+    except Exception as exc:  # noqa: BLE001 -- a failed warm leaves the request path as it was
+        print(f"[intelligence_state] COMBINED_BOARD_TTL_PREWARM_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return
+    rebuilt = _COMBINED_INTELLIGENCE_RESPONSE_CACHE.get(cache_key)
+    record = {
+        "dates": len(cache_key[0]),
+        "sport": cache_key[1],
+        "reason": "ttl",
+        "age_s": round(now - cached[0], 1),
+        "build_s": round(time.time() - started, 2),
+        "rebuilt": bool(rebuilt is not None and rebuilt[0] > cached[0]),
+    }
+    print(
+        f"[intelligence_state] COMBINED_BOARD_TTL_PREWARMED dates={record['dates']} sport={record['sport']} "
+        f"age_s={record['age_s']} build_s={record['build_s']} rebuilt={record['rebuilt']}",
+        flush=True,
+    )
+    warmed.append(record)
 
 
 def _combined_board_overlay_warmer_loop() -> None:
@@ -10695,6 +10770,7 @@ def read_combined_intelligence_response(
     sport: str = "all",
     limit: int | None = None,
     _warm: bool = False,
+    _force: bool = False,
 ) -> dict[str, Any]:
     """Unions several already-computed per-date responses into one cross-date
     board -- the read-side half of #93's follow-up: the default board is
@@ -10732,7 +10808,9 @@ def read_combined_intelligence_response(
     ttl_seconds = _combined_board_response_cache_ttl_seconds()
     cached = _COMBINED_INTELLIGENCE_RESPONSE_CACHE.get(cache_key)
     overlay_mtime, overlay_expired = _combined_board_overlay_state(requested_dates, cached, cache_key)
-    if cached is not None and (time.time() - cached[0]) < ttl_seconds:
+    # `_force`: only the warmer's TTL prewarm passes it, to rebuild a board shortly
+    # before it would expire. Everything after this check is unchanged for it.
+    if cached is not None and (time.time() - cached[0]) < ttl_seconds and not _force:
         if not overlay_expired:
             return dict(cached[1])
         print(f"[intelligence_state] COMBINED_BOARD_OVERLAY_EXPIRED age_s={time.time() - cached[0]:.1f}", flush=True)

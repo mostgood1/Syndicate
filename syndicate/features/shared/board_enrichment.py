@@ -2034,6 +2034,21 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
                         rung_cov["props"] = _rungs.add_nfl_prop_rung_rows(grid, _prop_index.inputs_for)
                 except Exception:
                     _LOGGER.exception("BOOK_GRID_PROP_RUNG_FAILURE sport=nfl date=%s", selected_date)
+                if _rungs.pass_completion_rungs_enabled():
+                    try:
+                        from syndicate.features.nfl.pass_completions import load_table as _cmp_table
+                        from syndicate.features.shared.nfl_prop_projections import load_nfl_prop_projections as _lpp
+
+                        _pidx = _lpp(selected_date)
+                        rung_cov["pass_completions"] = _rungs.add_nfl_pass_completion_rung_rows(
+                            grid, _pidx.inputs_for, _cmp_table(_pidx.season, _pidx.week) or _cmp_table())
+                    except Exception:
+                        _LOGGER.exception("BOOK_GRID_PASS_COMPLETION_RUNG_FAILURE sport=nfl date=%s", selected_date)
+                if _rungs.multi_td_rungs_enabled():
+                    try:
+                        rung_cov["multi_td"] = _rungs.add_nfl_multi_td_rung_rows(grid)
+                    except Exception:
+                        _LOGGER.exception("BOOK_GRID_MULTI_TD_RUNG_FAILURE sport=nfl date=%s", selected_date)
                 game_coverage = {**game_coverage, "football_rungs": rung_cov}
                 print(f"[board_enrichment] FOOTBALL_RUNGS sport=nfl date={selected_date} {rung_cov}", flush=True)
         except Exception:
@@ -2321,6 +2336,26 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
                       flush=True)
         except Exception:
             _LOGGER.exception("BOOK_GRID_TEAM_TOTAL_ROWS_FAILURE sport=nba date=%s", selected_date)
+        # NBA SECOND-HALF ROWS for Kalshi's KXNBA2H* (lane portfolio-monitor 2026-12-08). ABSENT = OFF. No edge.
+        try:
+            from syndicate.features.shared import nba_h2_rows as _h2_rows
+
+            if _h2_rows.enabled() and isinstance(grid, list):
+                merged["h2_rows"] = _h2_rows.add_h2_rows(grid)
+                print(f"[board_enrichment] NBA_H2_ROWS date={selected_date} {merged['h2_rows']}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_H2_ROWS_FAILURE sport=nba date=%s", selected_date)
+        # NBA WINNING-MARGIN BUCKET ROWS (basketball owner, module 146086238; hook added by nhl-period-lines on
+        # request 12-08). ABSENT = OFF (`SYNDICATE_NBA_WINNING_MARGIN_ROWS`); edge withheld on every row.
+        try:
+            from syndicate.features.shared import nba_winning_margin_rows as _wm_rows
+
+            if _wm_rows.enabled() and isinstance(grid, list):
+                merged["winning_margin_rows"] = _wm_rows.add_winning_margin_rows(grid)
+                print(f"[board_enrichment] NBA_WINNING_MARGIN_ROWS date={selected_date} "
+                      f"{merged['winning_margin_rows']}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_WINNING_MARGIN_ROWS_FAILURE sport=nba date=%s", selected_date)
         # NBA PROP LADDER ROWS (lane basketball-owner, 2026-12-06; hook added by nhl-period-lines on request). ABSENT = OFF.
         try:
             from syndicate.features.shared import nba_prop_rung_rows
