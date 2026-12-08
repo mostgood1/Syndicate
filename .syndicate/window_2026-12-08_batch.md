@@ -904,6 +904,27 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
   Rehearsals A..AY (`w1208_pmcov/rehearsal_a_to_ay.sh`, plus `_ncaaf`) PASS. Revert: remove the line, then a drained
   full down/up.
 
+### AZ — bet slip, display only (NOT a betting change; added 2026-12-08)
+
+- APPENDS one GLOBAL line `SYNDICATE_BET_SLIP=on` (GLOBAL because the book-grid build runs on several roles); kit
+  `w1208_betslip/kit_env_betslip.sh` sha16 `11328def4f4d8137`. `SYNDICATE_BET_SLIP_UNIT_DOLLARS` stays absent. Writes only
+  `reports/intelligence/bet_slip/`; touches no order, plan or portfolio file. Registered nowhere in `betting_change.py`.
+- Precondition: PR 174 merge `233b5d712` in TARGET. After-load check (`/api/bet-slip` enabled=true, a `BET_SLIP` log line,
+  `slip_*.json` files) owed to the decision engine owner at 7:15 AM CST. Revert: remove the line, drained down/up.
+
+### BA — Polymarket game totals rung drop (BETTING change; added 2026-12-08)
+
+- APPENDS `REFRESH_WORKER__SYNDICATE_POLYMARKET_GAME_TOTAL_RUNG_DROP=on` and
+  `LIVE_ODDS_WORKER__SYNDICATE_POLYMARKET_GAME_TOTAL_RUNG_DROP=on` (web absent); kit `w1208_pmtotrung/kit_env_pmtotrung.sh`
+  sha16 `3d6e864793b5cd4d`. An out-of-order game totals ladder drops only its bad rungs (at most a third) instead of the
+  whole ladder (12-08: 63 of 86 NCAAB totals ladders condemned).
+- Precondition: PR 191 merge `a7ee2d366` in TARGET. First-slate reading owed to `portfolio-monitor`. Revert: remove both
+  lines, drained down/up.
+- AZ and BA were added by lane `fleet-ops-owner` on coordinator relays 05:10Z / 05:11Z 12-08; the INSTALL was approved
+  by the user's own "Yes install it load AZ and BA" (05:17Z 12-08, oversight thread), which is also their LOAD YES.
+  Rehearsals A..BA (`w1208_pmcov/rehearsal_a_to_ba.sh` sha16 `0d14b40c2f458322`, plus `_ncaaf` `371e971755117469`)
+  PASS; real env untouched. Main prompt sha16 `6c0e3646a850fad8`, backup `e5c767cde0c1a446`.
+
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
 - The `SYNDICATE_COLLEGE_POLYMARKET_TOKENS` and `SYNDICATE_COLLEGE_RUNG_ROWS` entries below are now items AD and AC (2026-12-06).
@@ -1059,3 +1080,5 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - LOAD YES 2026-12-07 7:43 PM CST, session da114c7f, to "Load answer for AX (NCAAB/WNCAAB live re-sim official-score fallback, SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK) in tonight's 12-08 window": "yes install it, load AX AY"
 #### AY
 - LOAD YES 2026-12-07 7:43 PM CST, session da114c7f, to "Load answer for AY (college live totals without a margin anchor, SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR) in tonight's 12-08 window": "yes install it, load AX AY"
+#### AZ
+#### BA
