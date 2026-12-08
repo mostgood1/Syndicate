@@ -1105,7 +1105,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: record mode: live_evidence/nfl rows carry extra.recordDistributions on in-band refusal ticks; off: snapshot byte-identical to today
 - Blocked by: none
 - STATUS 2026-12-06 12:20 PM CST: per-cell grade done (findings_2026-12-06_nfl_live_cells.md, no cell beats; Q4 15pp+ spreads and 5pp+ totals LOSE); switch built default-off on PR #176 (3c2c868a1), 30 new tests + 270 NFL live tests pass. Load plan: record mode after MNF (betting change no, refresh-worker restart + env key, claims + preflight); any priced cell waits for a window + LOAD YES. Nothing loaded.
-- STATUS 2026-12-08 ~7:45 AM CST: LANDED on main default-off (PRs 179 key-exit re-sim SYNDICATE_NFL_KEY_EXIT_RESIM, 180 refused-lane live_state + h2h cells). The key-exit work's own lane block (nfl-key-exit-resim) never reached main; its files and loan are folded into this lane. Next: load SYNDICATE_NFL_LIVE_DISTRIBUTIONS=record (betting change no) behind claims + preflight.
+- STATUS 2026-12-08 ~7:45 AM CST: LANDED on main default-off (PRs 179 key-exit re-sim SYNDICATE_NFL_KEY_EXIT_RESIM, 180 refused-lane live_state + h2h cells). The key-exit work's own lane block (nfl-key-exit-resim) never reached main; its files and loan are folded into this lane. LOADED 13:44:50Z (7:44 AM CST) REFRESH_WORKER__SYNDICATE_NFL_LIVE_DISTRIBUTIONS=record (deploys.md, betting change no); first slate TNF 12-10, read 12-11.
 
 ### college-pregame-margin-width — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
