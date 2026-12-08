@@ -2769,6 +2769,13 @@ def attach_live_gamelines(
     coverage["college_endgame_freshness"] = college_endgame_mode
     coverage["college_endgame_judged"] = 0
     coverage["college_endgame_would_refuse"] = {}
+    # A live GREEN only on a price that saw the game state (lane product-optimization-program, Amyn 12-08 "yes to
+    # both"; `live_green_fresh_quote`). ABSENT = off: nothing stamped. shadow / on: every resolved full-game row carries
+    # `quote_state_lead_s` for the rail and the Bet slip, and the build logs how many rows a stale price would lose.
+    from syndicate.features.shared import live_green_fresh_quote as fresh_quote
+
+    fresh_quote_mode = fresh_quote.mode()
+    coverage["fresh_quote_mode"] = fresh_quote_mode
     if not isinstance(grid, (list, tuple)):
         return coverage
     # NBA LIVE PROJECTION (lane nba-live-projection, 2026-12-04; `nba/live_projection.py`). Switch absent = off: nothing
@@ -2970,6 +2977,12 @@ def attach_live_gamelines(
             # A finished segment cannot move; its histogram is the real score. Not a projection.
             record(coverage, {"priceable": False, "withheld_reason": REASON_SEGMENT_OVER}, projected=False)
             continue
+        if fresh_quote_mode != fresh_quote.MODE_OFF and segment in _FULL_GAME_SEGMENTS and isinstance(row, dict):
+            # Stamped before every gate below, so a refused row (shown for display) carries it too: the rail colours
+            # those rows, and they must fail the same test.
+            lead = fresh_quote.lead_seconds(hit.get("as_of"), row.get("updated_at"))
+            row[fresh_quote.STAMP_KEY] = lead
+            fresh_quote.tally(coverage, hit.get("sport") or sport, lead)
 
         # THE STALENESS GATE SITS HERE, ABOVE THE MARKET BRANCH, ON PURPOSE.
         # Below this line the code forks three ways (moneyline, distribution,
@@ -3222,6 +3235,9 @@ def attach_live_gamelines(
         print(f"[live_gameline_join] LIVE_ENDGAME_FRESHNESS sport={str(sport or '').lower() or '-'} "
               f"mode={endgame_mode} judged={coverage['endgame_judged']} would_refuse={eg_would or {}} "
               f"would_refuse_priced={eg_priced or {}} refused={refused}", flush=True)
+    if coverage.get("fresh_quote"):
+        print(f"[live_gameline_join] LIVE_GREEN_FRESH_QUOTE sport={str(sport or '').lower() or '-'} "
+              f"mode={fresh_quote_mode} counts={coverage['fresh_quote']}", flush=True)
     if coverage["college_endgame_judged"]:
         by_reason = coverage.get("withheld_by_reason") or {}
         college_reasons = (college_endgame.REASON_STALE, college_endgame.REASON_TIME_ABSENT,

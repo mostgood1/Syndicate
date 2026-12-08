@@ -1214,6 +1214,13 @@ const signClass = v => v == null || v === 0 ? "" : v > 0 ? "gain" : "neg";
 // EVERY category that applies to the scorecard's sport, with "No bets yet" where none was featured (user 2026-10-19:
 // "make sure ... the overall scorecards and scorecards by sports show all categories"). Same-game parlays are paper:
 // a won-lost count against what our probabilities said, never units, and never in "All featured picks".
+// THE SHARED CELL GRADE (Amyn 2026-12-08 "yes to both"; SYNDICATE_CELL_GRADE_READERS cheat_sheets=on): the one grade
+// every surface reads, under the section's name. Per sport only (the all-sports table has no single cell).
+function sharedGradeLine(sport, key) {
+  if (META.shared_mode !== "on" || !META.shared_grades || sport === "all") return "";
+  const g = META.shared_grades[`${sport}|${key}`];
+  return g ? `<div class="sub">${esc(g.line)}</div>` : "";
+}
 function recordTable(R, totals, sport) {
   const applies = R.applies;
   const shown = sec => !!totals[sec.key] || sec.key === "featured"
@@ -1225,7 +1232,7 @@ function recordTable(R, totals, sport) {
     keys.map(sec => { const t = totals[sec.key], cls = sec.key === "featured" ? "all" : sec.paper ? "paper" : "";
       if (!t || !t.n && !t.pending) return `<tr class="${cls} none"><td class="lab">${esc(sec.label)}</td><td class="n">0</td><td class="n" colspan="4">No bets yet</td></tr>`;
       if (t.paper) return `<tr class="${cls}"><td class="lab">${esc(sec.label)}</td><td class="n">${t.n}</td><td class="n">${t.w}-${t.l}</td><td class="n">${pctText(t.win_pct)}</td><td class="n" colspan="2">${t.n ? `our probabilities said ${t.expected.toFixed(1)}` : "none settled"}${t.pending ? ` · ${t.pending} pending` : ""} · paper, no units</td></tr>`;
-      return `<tr class="${cls}"><td class="lab">${esc(sec.label)}</td><td class="n">${t.n}</td><td class="n">${t.w}-${t.l}</td><td class="n">${pctText(t.win_pct)}</td><td class="n ${signClass(t.units)}">${unitsText(t.units)}</td><td class="n ${signClass(t.roi_pct)}">${roi(t)}</td></tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr class="${cls}"><td class="lab">${esc(sec.label)}${sharedGradeLine(sport, sec.key)}</td><td class="n">${t.n}</td><td class="n">${t.w}-${t.l}</td><td class="n">${pctText(t.win_pct)}</td><td class="n ${signClass(t.units)}">${unitsText(t.units)}</td><td class="n ${signClass(t.roi_pct)}">${roi(t)}</td></tr>`; }).join("")}</tbody></table></div>`;
 }
 function unitsChart(series) {
   if (series.length < 2) return `<div class="empty">The running line needs two graded days; it starts with the next one.</div>`;

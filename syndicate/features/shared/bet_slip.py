@@ -71,6 +71,13 @@ PLACED_UNDO_SECONDS = 600
 # with `SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS` set (> 0) a pick whose build is older than that is not shown
 # (`board_past_sla`). Absent / 0 = off: today's behaviour (live picks still expire on their own 120 s TTL).
 BOARD_SLA_ENV = "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS"
+# Lane `board-memory-owner` (unify item #4, user "lets proceed" 2026-12-08): the BOARD's age is above; this is the
+# age of the live re-sim a live pick rests on (`live_gameline.as_of`, the score state the lane simmed from). The live
+# join refuses an old lane only for the sports in `live_gameline_join._MAX_LANE_AGE_SECONDS_BY_SPORT`, so a pick from
+# any other sport could rest on a re-sim of any age. Live picks always carry `model_as_of` (written by the worker).
+# On WEB, `<s>` > 0 makes the panel show `model_age_seconds` and refuse a pick older than `s` (`model_past_sla`);
+# absent / 0 = the panel shows and refuses nothing new.
+MODEL_SLA_ENV = "SYNDICATE_BET_SLIP_MODEL_SLA_SECONDS"
 # MEASURED PER-CELL k (rail owner, 2026-12-08, coordinator relay of the unify answer): the live rules' take-at bar
 # from evaluation's per-cell k (`cell_calibration.active_table()`, logit form, the CI-upper shrink the scorecard
 # cron fits daily) instead of the flat linear k = 0.5. LIVE RULES ONLY: a pregame rule's proof is a band cut on its
@@ -239,6 +246,15 @@ def board_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
     except (TypeError, ValueError):
         value = 0.0
     return value if value > 0 else None
+
+
+def model_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
+    raw = (env if env is not None else os.environ).get(MODEL_SLA_ENV)
+    try:
+        value = float(raw) if raw not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        value = 0.0
+    return value if value > 0 and math.isfinite(value) else None
 
 
 def _switch_on(name: str, env: Mapping[str, str] | None = None) -> bool:
@@ -491,13 +507,15 @@ def _live_candidates(row: Mapping[str, Any], sport: str, counts: dict[str, int])
     if hs is not None and as_ is not None:
         why += f" at {as_}-{hs}" + (f", period {period_i}" if period_i else "")
     key = f"{sport}|{row.get('event_id')}|{market}|{side}"
+    # Always stamped (display data, worker side), so the refusal needs the switch on ONE role only: web's read.
+    model_extra = {"model_as_of": lg.get("as_of")}
     out = []
     for rule in rules:
         out.append((Candidate(rule=rule, sport=sport, event_id=str(row.get("event_id") or ""), market=market,
                               segment="full", side=side, line=_num(row.get("line")), p_model=p_model, p_fair=p_fair,
                               row=row, home_team=row.get("home_team"), away_team=row.get("away_team"),
                               commence_time=row.get("commence_time"), period=period_i, quote_age_seconds=qage,
-                              why=why), key))
+                              why=why, extra=model_extra), key))
     return out
 
 
@@ -686,6 +704,14 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
         counts["price_below_take_at"] = counts.get("price_below_take_at", 0) + 1
         return None
     eff_level = level or rule.level
+    # THE SHARED CELL GRADE (lane product-optimization-program; Amyn 2026-12-08 "yes to both",
+    # docs/ai_context/unify_greens_design.md Part 2). `SYNDICATE_CELL_GRADE_READERS` bet_slip=off (absent): not read.
+    # shadow: the pick carries the grade and what it would change. on: the grade is a CEILING on the level and its
+    # reason line replaces the rule's typed-in proof.
+    grade_fields, record_text = _grade_fields(rule, eff_level, counts)
+    if grade_fields.get("grade_mode") == "on":
+        eff_level = grade_fields.get("grade_level", eff_level)
+        record_text = grade_fields.get("grade_line") or record_text
     if eff_level not in LEVEL_STAKE:
         counts["rule_dropped_by_record"] = counts.get("rule_dropped_by_record", 0) + 1
         return None
@@ -724,7 +750,7 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
         "ev_at_book_pct": round(raw_ev, 2),
         "ev_after_shrink_pct": round((p_used * book["decimal"] - 1.0) * 100.0, 2),
         "why": c.why,
-        "record": rule.record,
+        "record": record_text,
         "period": c.period,
         "quote_age_seconds": c.quote_age_seconds,
         "shown_at": _now_iso(now),
@@ -732,8 +758,58 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
                        if live else c.commence_time),
         "source": rule.source,
         **ck_fields,
+        **grade_fields,
         **c.extra,
     }
+
+
+# Which shared-grade row stands behind each rule: (cell_key, rule, dims). A rule absent here reads the whole cell.
+GRADE_KEYS: dict[str, tuple[str, str | None, Mapping[str, Any] | None]] = {
+    "L_ncaab_totals_first": ("ncaab|totals|full|live", "rail:G1_ncaab_totals_first", None),
+    "L_ncaab_totals_2h": ("ncaab|totals|full|live", "rail:G1_ncaab_totals_repeat", None),
+    "L_ncaaf_totals": ("ncaaf|totals|full|live", "rail:G5_ncaaf_totals_any", None),
+    "P_ncaaf_ev5_8": ("ncaaf|*|full|pregame", None, {"ev_band": "ev5-8"}),
+    "P_nhl_assists": ("nhl|assists|full|pregame", None, None),
+    "S_sheet_value_nba": ("nba|sheet|full|pregame", "sheet:value@", None),
+    "S_sheet_value_nhl": ("nhl|sheet|full|pregame", "sheet:value@", None),
+    "S_sheet_value_nfl": ("nfl|sheet|full|pregame", "sheet:value@", None),
+}
+
+
+def grade_level(level: str, status: str | None) -> str:
+    """The level the shared grade allows: PROVEN_LOSES -> shadow; full stake (`bet`) only on PROVEN_BEATS. Never raises
+    a level (the rule's own record still promotes), and a paper rule stays paper."""
+    if level == PAPER:
+        return level
+    if status == "PROVEN_LOSES":
+        return SHADOW
+    if level == "bet" and status != "PROVEN_BEATS":
+        return "lean"
+    return level
+
+
+def _grade_fields(rule: "Rule", level: str, counts: dict[str, int]) -> tuple[dict[str, Any], str]:
+    try:
+        from syndicate.features.shared import cell_grades
+
+        mode = cell_grades.reader_mode("bet_slip")
+        if mode == "off":
+            return {}, rule.record
+        cell, grade_rule, dims = GRADE_KEYS.get(rule.id, (f"{rule.sport}|*|full|{rule.phase}", None, None))
+        g = cell_grades.grade_for(cell, grade_rule, dims=dims)
+        status = g.get("status") if g else None
+        allowed = grade_level(level, status)
+        fields: dict[str, Any] = {"grade_mode": mode, "grade_status": status,
+                                  "grade_line": g.get("line") if g else "No current shared grade for this cell",
+                                  "grade_rule": g.get("rule") if g else None}
+        if allowed != level:
+            fields["grade_level"] = allowed
+            key = "grade_lowers_level" if mode == "on" else "grade_would_lower_level"
+            counts[key] = counts.get(key, 0) + 1
+        return fields, rule.record
+    except Exception:  # noqa: BLE001 - never into the grid build; the rule's own text stands
+        counts["grade_read_failed"] = counts.get("grade_read_failed", 0) + 1
+        return {}, rule.record
 
 
 def _live_rule_passes(c: Candidate, *, first: bool, counts: dict[str, int]) -> bool:
@@ -745,6 +821,18 @@ def _live_rule_passes(c: Candidate, *, first: bool, counts: dict[str, int]) -> b
     if rule.max_quote_age_s is not None and (c.quote_age_seconds is None or c.quote_age_seconds > rule.max_quote_age_s):
         counts["live_quote_too_old"] = counts.get("live_quote_too_old", 0) + 1
         return False
+    # A live pick only on a price that saw the game state the sim used (lane product-optimization-program, Amyn
+    # 2026-12-08 "yes to both"; `live_green_fresh_quote`): the join's `quote_state_lead_s` must be known and <= 0.
+    # Switch absent / off: not read. shadow: counted, the pick stands. on: refused.
+    from syndicate.features.shared import live_green_fresh_quote as fresh_quote
+
+    fq_mode = fresh_quote.mode()
+    if fq_mode != fresh_quote.MODE_OFF and not fresh_quote.green_ok(
+            c.row.get(fresh_quote.STAMP_KEY) if isinstance(c.row, Mapping) else None):
+        if fq_mode == fresh_quote.MODE_ON:
+            counts["live_price_older_than_state"] = counts.get("live_price_older_than_state", 0) + 1
+            return False
+        counts["fresh_quote_would_drop"] = counts.get("fresh_quote_would_drop", 0) + 1
     if rule.sighting == "first" and not first:
         counts["live_not_first_sighting"] = counts.get("live_not_first_sighting", 0) + 1
         return False
@@ -1252,6 +1340,7 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
     checked = 0
     root = slip_dir()
     sla = board_sla_seconds(env)
+    model_sla = model_sla_seconds(env)
     for d in dates:
         for path in sorted(root.glob(f"slip_*_{d}.json")):
             doc = _read_json(path)
@@ -1270,7 +1359,15 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
                 if sla is not None and (board_age is None or board_age > sla):
                     not_a_pick["board_past_sla"] = not_a_pick.get("board_past_sla", 0) + 1
                     continue
-                picks.append({**p, "board_built_at": doc.get("generated_at"), "board_age_seconds": board_age})
+                extra: dict[str, Any] = {}
+                if model_sla is not None and "model_as_of" in p:
+                    model_at = _parse_iso(p.get("model_as_of"))
+                    model_age = round(max(0.0, (now - model_at).total_seconds()), 1) if model_at is not None else None
+                    if model_age is None or model_age > model_sla:
+                        not_a_pick["model_past_sla"] = not_a_pick.get("model_past_sla", 0) + 1
+                        continue
+                    extra["model_age_seconds"] = model_age
+                picks.append({**p, "board_built_at": doc.get("generated_at"), "board_age_seconds": board_age, **extra})
     record = _read_json(record_path()) or {}
     rule_rec = (record.get("rules") or {}) if isinstance(record, Mapping) else {}
     placed_on = placed_enabled(env)

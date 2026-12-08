@@ -33,6 +33,7 @@ from syndicate.features.soccer.sources import soccer_read_scope
 from syndicate.features.shared.game_board_contract import apply_game_board_contract
 from syndicate.features.soccer.props import _normalize_player_name
 from syndicate.features.soccer.props import _prop_picks_by_player
+from syndicate.features.soccer import uefa_projections
 
 
 def _safe_float(value: Any) -> float | None:
@@ -508,6 +509,75 @@ def _placeholder_panels(*, away_team, home_team, league, date_str, status_state,
             ],
         }
     ]
+
+
+def _projection_panel(projection: dict[str, Any], *, away_team: str, home_team: str, league: str) -> dict[str, Any]:
+    """The display-only UEFA projection (lane uefa-display-sims). Numbers only: no price, no edge, no pick."""
+    wp = projection.get("win_probability") or {}
+    xg = projection.get("expected_goals") or {}
+    totals = projection.get("totals") or {}
+    scores = ", ".join(f"{row.get('score')} ({_fmt_pct(row.get('probability'))})"
+                       for row in (projection.get("top_scores") or [])[:3])
+    return {
+        "eyebrow": "Model projection (display only)",
+        "title": f"{away_team} @ {home_team}",
+        "body": uefa_projections.DISPLAY_NOTE,
+        "items": [
+            f"Win: {home_team} {_fmt_pct(wp.get('home'))}, draw {_fmt_pct(wp.get('draw'))}, {away_team} {_fmt_pct(wp.get('away'))}",
+            f"Expected goals: {home_team} {_fmt_num(xg.get('home'), 2)}, {away_team} {_fmt_num(xg.get('away'), 2)}",
+            f"Over 2.5 goals {_fmt_pct(totals.get('over_2.5'))}, both teams score {_fmt_pct(projection.get('btts_yes'))}",
+            *([f"Most likely scores: {scores}"] if scores else []),
+        ],
+        "table_groups": [
+            {
+                "heading": "Projected goals",
+                "rows": [
+                    {"name": _abbr(away_team, league), "detail": away_team, "value": _fmt_num(xg.get("away"), 2)},
+                    {"name": _abbr(home_team, league), "detail": home_team, "value": _fmt_num(xg.get("home"), 2)},
+                ],
+            }
+        ],
+    }
+
+
+def _apply_uefa_projection(game: dict[str, Any], fixture: dict[str, Any], *, league: str) -> None:
+    """Show the display-only UEFA projection on an unsimulated UEFA card, when the switch is on and a file has it.
+
+    The card stays `is_unsimulated_placeholder: True` and its `market_tiles` stay empty ON PURPOSE: that marker is
+    what keeps the card off the Layer 2 board and every candidate path (`home.py`, `layer2_board.py`), so the
+    projection is shown without ever becoming a priced row. Off (the default) = this returns before reading."""
+    if league_has_sim(league) or not uefa_projections.uefa_projections_enabled():
+        return
+    projection = uefa_projections.card_projection(league, fixture.get("date"), str(fixture.get("event_id") or ""))
+    if not projection:
+        return
+    wp = projection.get("win_probability") or {}
+    xg = projection.get("expected_goals") or {}
+    totals = projection.get("totals") or {}
+    away_team, home_team = game["away"]["name"], game["home"]["name"]
+    game["metrics"] = [
+        {"label": "Home win", "value": _fmt_pct(wp.get("home"))},
+        {"label": "Draw", "value": _fmt_pct(wp.get("draw"))},
+        {"label": "Away win", "value": _fmt_pct(wp.get("away"))},
+        {"label": "Total goals", "value": _fmt_num(xg.get("total"), 2)},
+        {"label": "BTTS", "value": _fmt_pct(projection.get("btts_yes"))},
+        {"label": "Over 2.5", "value": _fmt_pct(totals.get("over_2.5"))},
+    ]
+    panel = _projection_panel(projection, away_team=away_team, home_team=home_team, league=league)
+    panels = [p for p in game.get("panels") or [] if p.get("eyebrow") != "No model for this competition"]
+    game["panels"] = [*panels, panel]
+    game["display_projection"] = {
+        "source": uefa_projections.SOURCE_LABEL,
+        "display_only": True,
+        "priced": False,
+        "edge": "withheld",
+        "win_probability": dict(wp),
+        "expected_goals": dict(xg),
+    }
+    if str(game.get("summary") or "").endswith("so this match shows market odds only."):
+        game["summary"] = (f"{away_team} at {home_team}. Display-only projection: {home_team} "
+                           f"{_fmt_pct(wp.get('home'))}, draw {_fmt_pct(wp.get('draw'))}, {away_team} "
+                           f"{_fmt_pct(wp.get('away'))}. Not priced or bet.")
 
 
 def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season: int) -> dict[str, Any]:
@@ -2649,7 +2719,9 @@ def _week_games_inner(league: str, week: int, season: int) -> list[dict[str, Any
                 )
             )
         else:
-            games.append(_unsimulated_game(fixture, league=league, week=week, season=season))
+            game = _unsimulated_game(fixture, league=league, week=week, season=season)
+            _apply_uefa_projection(game, fixture, league=league)
+            games.append(game)
     try:
         _wg_total = time.monotonic() - _wg_t0
         if _wg_total >= _cards_phase_log_threshold_sec():

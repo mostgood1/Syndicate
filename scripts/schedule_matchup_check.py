@@ -215,6 +215,9 @@ def chips(date: str) -> list[dict]:
     return list(payload.get("chips") or [])
 
 
+FINAL_STATES = frozenset({"final", "post", "completed", "complete"})
+
+
 def sim_check(chip_rows: list[dict], lo: str, hi: str) -> dict:
     """Every board game whose start falls in [lo, hi] (UTC dates) must carry a sim on its chip.
 
@@ -224,9 +227,15 @@ def sim_check(chip_rows: list[dict], lo: str, hi: str) -> dict:
     """
     games = collections.Counter()
     missing = []
+    finals = 0
     for c in chip_rows:
         day = str(c.get("start_time_utc") or "")[:10]
         if not (lo <= day <= hi):
+            continue
+        if str(c.get("state") or "").lower() in FINAL_STATES:
+            # attach_interval_projections builds no intervals block for a FINAL chip by design, so a final
+            # carries no evidence either way (12-08: 2 WNCAAB finals with 200-sim pregame files were flagged).
+            finals += 1
             continue
         league = c.get("league_display") or c.get("league") or ""
         games[(c.get("sport"), league)] += 1
@@ -239,6 +248,7 @@ def sim_check(chip_rows: list[dict], lo: str, hi: str) -> dict:
     return {
         "window": [lo, hi],
         "games": sum(games.values()),
+        "finals_skipped": finals,
         "no_sim": len(missing),
         "no_sim_with_plays": sum(1 for m in missing if m["plays"]),
         "by_league": [{"sport": s, "league": lg, "games": games[(s, lg)], "no_sim": n}
@@ -302,7 +312,8 @@ def main(argv: list[str] | None = None) -> int:
         if a.json:
             print(json.dumps(report, indent=2))
         else:
-            print(f"window {lo}..{hi}: {report['games']} board games, {report['no_sim']} with no sim "
+            print(f"window {lo}..{hi}: {report['games']} board games not yet final "
+                  f"({report['finals_skipped']} finals skipped), {report['no_sim']} with no sim "
                   f"({report['no_sim_with_plays']} of them carry plays)", flush=True)
             for r in report["by_league"]:
                 print(f"  {r['sport']} {r['league'] or '-'}: {r['no_sim']} of {r['games']} with no sim", flush=True)
