@@ -97,3 +97,16 @@ def test_live_needs_strict_read():
     rows = cg.rows_from_scorecard(sc, None, "x")
     bad = cg.build(rows, {}, strict={"cells": {"nhl|goals|full|live": {"pass": False}}})
     assert "strict_fails" in {r["cell_key"]: r for r in bad["rows"]}["nhl|goals|full|live"]["flags"]
+
+
+def test_old_spread_strict_evidence_is_void():
+    sc = {"generated_at": "t", "windows": {"28d": {"cells": [], "price_cells": [
+        {"sport": "ncaab", "market": "spreads", "segment": "full", "phase": "live", "verdict": "edge_holds",
+         "realised_roi": 0.1, "roi_ci95": [0.02, 0.2], "games": 200, "priced_rows": 900, "lodo_stable": True}]}}}
+    old = cg.build(cg.rows_from_scorecard(sc, None, "x"), {},
+                   strict={"cells": {"ncaab|spreads|full|live": {"pass": True, "as_of": "2026-12-07"}}})
+    r = old["rows"][0]
+    assert r["status"] == cg.UNPROVEN and "strict_evidence_void" in r["flags"]
+    new = cg.build(cg.rows_from_scorecard(sc, None, "x"), {},
+                   strict={"cells": {"ncaab|spreads|full|live": {"pass": True, "as_of": "2026-12-08"}}})
+    assert new["rows"][0]["status"] == cg.PROVEN_BEATS

@@ -1045,3 +1045,16 @@ probation. Not rail greens, for leads: ncaab spreads repeat per>=2 strict -0.047
 q<=30 LOSE +0.0161 loose -> -0.0028 strict (even). Scorecard live greens (nfl spreads q3, nhl goals props, soccer
 assists / anytime scorer props) are not gradable strict today: no ledger state time on props or period segments.
 Raw outputs C:/tmp/optprog_strict_<sport>_{loose,strict}.txt. Betting change: no.
+
+## §22a CORRECTION: spreads in §22 were mis-graded `[2026-12-08 ~12:50 AM CST, session a9fdc75f]`
+
+College basketball (via the coordinator 06:29Z) found `scripts/nhl_live_cell_grade.py` scored spreads as H - A + L > 0.
+The live_gameline_ledger's `line` is the AWAY-frame line (ledger v6 note), so home covers when H - A > L; the served
+model agrees with H - A > L on 80 of 81 decisive late NCAAB rows. Fixed: `spread_home_covers()` +
+`tests/test_nhl_live_cell_grade_spreads.py` (home-favourite and away-favourite known finals, push). §22's spreads
+lead (-0.0471) is VOID. Corrected, 11-19..12-07: NCAAB spreads repeat per>=2 strict -0.0321 [-0.0418,-0.0231] 614 g
+PASS (loose -0.0013, parity); first q<=30 strict -0.0218 [-0.0296,-0.0143] 534 g PASS (loose -0.0025). WNCAAB spreads
+>=10pp strict -0.0418 79 g PASS (loose +0.0175). NCAAF spreads >=10pp first q<=120 strict -0.0298 75 g / 6 d PASS.
+NHL: 0 spread rows in the ledger window (puck-line rows are display-only), so no NHL puck-line read went through the bug.
+The registered NHL reads (12-14 live ML, 12-21 totals-cells) do not use spreads. Totals and h2h in §22 are unaffected.
+The shared grade voids strict evidence on a spreads cell dated before 2026-12-08 (`cell_grades.SPREAD_GRADER_FIXED_ON`).

@@ -332,6 +332,16 @@ def unified_tier(row: Mapping[str, Any]) -> str:
     return "red"
 
 
+# Spread reads from `scripts/nhl_live_cell_grade.py` before this date scored H - A + L > 0 on an AWAY-frame line (the
+# flipped outcome; fixed 2026-12-08, findings §22a). Strict evidence on a spreads cell must be dated on or after it.
+SPREAD_GRADER_FIXED_ON = "2026-12-08"
+
+
+def _evidence_void(cell_key: str, ev: Mapping[str, Any]) -> bool:
+    market = cell_key.split("|")[1] if cell_key.count("|") >= 3 else ""
+    return market.startswith("spreads") and str(ev.get("as_of") or "")[:10] < SPREAD_GRADER_FIXED_ON
+
+
 def apply_strict(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None) -> None:
     """Demote every LIVE PROVEN_BEATS that no passing strict read backs (in place)."""
     cells = ((strict or {}).get("cells") or {}) if isinstance(strict, Mapping) else {}
@@ -339,6 +349,9 @@ def apply_strict(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None) -
         if not str(r.get("cell_key", "")).endswith("|live"):
             continue
         ev = cells.get(r["cell_key"])
+        if isinstance(ev, Mapping) and _evidence_void(r["cell_key"], ev):
+            r["flags"] = sorted(set(r["flags"]) | {"strict_evidence_void"})
+            ev = None
         if isinstance(ev, Mapping):
             r["strict"] = {k: ev.get(k) for k in ("pass", "brier_diff", "ci95", "games", "as_of", "source")}
         if r.get("status") != PROVEN_BEATS:
@@ -409,6 +422,8 @@ def disagreements(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None =
                                "strict": ("pass" if ev.get("pass") is True else "fail" if ev.get("pass") is False
                                           else "unverified"), "strict_read": ev or None})
     for rid, ev in sorted((((strict or {}).get("rail_rules") or {}) if isinstance(strict, Mapping) else {}).items()):
+        if isinstance(ev, Mapping) and _evidence_void(str(ev.get("cell_key") or ""), ev):
+            ev = {"cell_key": ev.get("cell_key"), "void": "spread read predates the 2026-12-08 outcome fix"}
         if isinstance(ev, Mapping):
             live_green.append({"cell_key": ev.get("cell_key"), "green_by": f"rail_rule:{rid}",
                                "strict": "pass" if ev.get("pass") is True else "fail" if ev.get("pass") is False
