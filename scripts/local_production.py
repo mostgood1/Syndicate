@@ -1108,6 +1108,10 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # rows whose game state is newer than the quote dropped; writes evaluation/cell_grades/strict_live_cells.json,
     # which `cell-grades` reads. Read-only. Trial 12-08: 176 MB, 126 s for 19 days x 6 sports. 12:15Z: before it.
     ScheduledJob("strict-live-cells", 12, 15, ("scripts/evaluation_feeds/strict_live_cells.py",)),
+    # `price-ev-calibration` (same lane, 2026-12-08; decision engine: the paper-first live gate reads it as a re-arm
+    # VETO -- an overstated cell stays paper). Claimed vs realised price-shopping EV per venue|sport|family|phase from
+    # the execution ledger; writes evaluation/price_ev_calibration/. Read-only. 12:20Z.
+    ScheduledJob("price-ev-calibration", 12, 20, ("scripts/evaluation_feeds/price_ev_calibration.py",)),
     ScheduledJob("cell-grades", 12, 45, ("scripts/publish_cell_grades.py",)),
 )
 
