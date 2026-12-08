@@ -359,7 +359,7 @@ death, never life — do not invert it.
 - STATUS 2026-12-02 ~4:00 PM CST (execution owner portfolio-monitor, read-only): the shadow is still running. local_production.env carries `LIVE_ODDS_WORKER__SYNDICATE_EXIT_HOLD_VALUE=shadow`, and the newest live-odds-worker EXIT_TICK (21:58:00Z) reads hold_value mode shadow, 119 assessed, 0 would_exit today. The 12-07 GRADE tasks hold-value-shadow-grade-1207 and its 4:30 PM backup are installed. Nothing changed; the 12-07 GRADE line stays owed. Betting change: no.
 - STATUS 2026-12-03 ~9:50 AM CST (execution owner portfolio-monitor, read-only; daily owner round): the shadow is still running. local_production.env carries `LIVE_ODDS_WORKER__SYNDICATE_EXIT_HOLD_VALUE=shadow`; the newest live-odds-worker EXIT_TICK (2026-12-03 15:47:16Z) reads hold_value mode shadow, 110 assessed, 0 would_exit today (12-02 21:58Z: 119 assessed, 0 would_exit). The 12-07 GRADE tasks hold-value-shadow-grade-1207 and its 4:30 PM backup are installed. Nothing changed; the 12-07 GRADE line stays owed and the lane stays OPEN for it. (CORRECTION: my 12-02 STATUS line for this lane landed in lane live-player-exit-gate by a mis-anchored edit; moved here.) Betting change: no.
 
-### ncaaf-margin-aware-endgame — OPEN — opened 2026-11-20 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
+### ncaaf-margin-aware-endgame — CLOSED 2026-12-08 (GOAL MET for H) — opened 2026-11-20 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
 - Cross-area: live-rail (claims paths in those areas' scope; recorded 2026-11-29 from check_area_owners.py)
 - **TRIMMED 2026-12-07 by `scripts/trim_lane_narrative.py`. 33 lines / 14463 B of HISTORY moved VERBATIM to `lanes_history.md` under `## TRIMMED FROM lanes.md — 2026-12-07 (ncaaf-margin-aware-endgame)`; nothing summarised, nothing deleted, fully reversible. KEPT: the header, the contract keys and their subtrees, the newest dated entry, every line still marking work OUTSTANDING, and every CLAIM-BEARING line — which lines those are was MEASURED by removal, not grepped. Block was 24598 B.
@@ -385,6 +385,8 @@ death, never life — do not invert it.
 - Verification: Findings with the measured real targets, the pre-registered arms, G1-G3 against base, the 17+ rest shift; a loan request only on a pass
 - Blocked by: none
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); H (#835 alone) loaded; #852 and #859 not loaded. owed: football-owner reads Army-Navy 12-12; betting change: see the entry
+- CLOSED 2026-12-08 ~1:00 PM CST by football-owner (area cap 4, check_area_owners TOO_MANY_KIDS): GOAL MET for H: #835 LOADED in the 12-08 window; #852/#859 not loaded and not queued. owed read moved to football-owner (already there): Army-Navy 12-12, total_calibration.anchored > 0 and NO NCAAF_LIVE_BLOWOUT_DAMPING on line. Betting change no.
+
 ### polymarket-stale-cancel — OPEN — opened 2026-11-21 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
 - Area: execution (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
 - **ADOPTED 2026-12-02 ~11:40 AM CST by session fb98084b-eb02-453a-9807-80c22de2fdbf** (Owner: execution, project "Syndicate Oversight"), per the HANDED OVER line below (the user's "Yes, hand over", ~11:30 AM CST, session 69d80317). This session now drives this lane; the header still names the opening session. Betting change: no.
@@ -809,6 +811,7 @@ death, never life — do not invert it.
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); H (#835 alone: NCAAF_LIVE_TOTAL_CALIBRATION=on + LIVE_TOTALS_PROB_SCALE_NCAAF=1; #852 damping NOT loaded). owed: at Army-Navy 12-12, total_calibration.anchored > 0 and NO `NCAAF_LIVE_BLOWOUT_DAMPING on` line (a DEFECT if present); AE (football rungs, nfl+ncaaf) also loaded, see football-model-rungs; betting change: see the entry
 - CHILD 2026-12-08: lane nfl-segment-regrade-808 opened in this area by session 71e38346-b330-4696-bda3-4ebffedd0b2d (scripts/lane_open.py --area football). CLOSED 2026-12-08, GOAL MET (week 11 only; owed: user call on the registry h2h entry).
 - CHILD 2026-12-08: lane nfl-qb-change-adj opened in this area by session 617b553b-0e2f-4987-9bfc-2b4c6a617a73 (scripts/lane_open.py --area football).
+- CHILDREN 2026-12-08 ~1:00 PM CST: closed 5 (ncaaf-schedule-refresh, ncaaf-segment-regrade-805, football-model-rungs, ncaaf-margin-aware-endgame, ncaaf-q4-leader-grind) to meet the cap of 4. OPEN children: nfl-closegame-study, nfl-live-cells, nfl-qb-change-adj, ncaaf-total-close-anchor (PR #210). OWED here: football-model-rungs' NFL rung rows in the layer2 shortlist on the first NFL build, and its Polymarket NFL alt matches (portfolio-monitor). IDEA: NCAAF Q4 leader-grind (#808 v2), parked from ncaaf-q4-leader-grind. Betting change no.
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -867,6 +870,8 @@ death, never life — do not invert it.
 - Blocked by: none
 - 2026-12-08 16:05Z (fleet-ops-owner): PR 167 MERGED on the user's 'ok to merge' (15:59:36Z, oversight thread) as b6b7b580a: Redis BusyLoadingError wait (default off), fleet events file (supervisor, loads at the next up), Owner Watch mirror + ledger panel + execution panel OWED fix. Targeted tests 119 passed before merge. Ships nothing until the fleet ff; the post-12-11 TARGET must be >= b6b7b580a so the two Redis-wait lines in w1211_append stay in. betting change: no
 - 2026-12-08 17:55Z (fleet-ops-owner): 12-09 8:05 AM CST UEFA restart KITTED: C:\SyndicateProd\w1211_kits\w1209_uefa (run.sh = the w1211_append kit with its own spec: REFRESH_WORKER__ + WEB__ SYNDICATE_SOCCER_UEFA_PROJECTIONS=1; reader uefa_projections_enabled {1,true,on,yes}). Rehearsed on a copy: web + refresh-worker UEFA=1, live-odds-worker absent, env_sha16 0c0c4d4ec9a3e809 -> 4d137b76c1f5ed00; uefa_model seed 684M present. Steps: ff to >= PR 192 merge and >= d3791cdb6 (classify range), claims x3, preflight, fleet_role_env_reading snapshot, drained down (log DRAIN START for #153), kit, up, compare (exactly 2 keys), soccer's 6 checks. betting change: no
+- CROSS-AREA 2026-12-08: lane nfl-qb-change-adj (football) claims scripts/local_production.py, the SCHEDULED_JOBS nfl-qb-status entry ONLY (merged 191be3bdb; shadow key REFRESH_WORKER__SYNDICATE_NFL_QB_CHANGE_ADJ=shadow at the 12-11 up).
+
 ### live-state-freshness-guard — OPEN — opened 2026-11-29 — session 9b13eac5-0109-468b-bde4-e00bd70a83fd
 - Area: live-rail
 - Cross-area: board (claims `syndicate/features/shared/game_chip_intervals.py`, board's scope: commit `414e5f52e` 11-29, the NFL live projected final shown display-only; recorded 6:57 PM CST 12-01 by owner lane `layer2-rail-monitor` from check_area_owners.py, the user: "Yes, add them" (6:57 PM CST 12-01) to "Add the missing Cross-area lines for live-state-freshness-guard too?")
@@ -1003,7 +1008,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - STATUS 2026-12-03: built `0a39f0991` default-off (19 tests incl. the real poll_league with ESPN stubbed). Oct 1..Dec 3 on the fleet: exactly ONE box stuck in play (mls 11-28, 401933721), so the cost is one scoreboard read per tick on such a day and file reads otherwise. Load = `SYNDICATE_SOCCER_LIVE_FINAL_PASS=on` on live-odds-worker (owner of the live lens loop), drained down/up; betting change no. Not covered: the keyvalue `finals` list stays today-only, so a paper soccer order on such a match still waits for settlement by another path.
 
-### ncaaf-q4-leader-grind — OPEN — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
+### ncaaf-q4-leader-grind — CLOSED 2026-12-08 (PARKED) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
 - Area: football
 - Goal: v2 of #808's NCAAF arm: a default-off college Q4 leader clock-burn (four-minute mode for a leader up >= L from S seconds) plus the existing #859 trailer concede, pre-registered, built with off byte-identity and off != on tests, FIT on 2024 against the Q4 cell table (findings_2026-12-03 Q4 DIAGNOSTIC) and gates G1-G5; the 2026 wk9-14 held-out read only on a FIT pass and the user's yes (todo #808)
 - Files: syndicate/features/football/sim_engine/smartsim2/situation_model.py (classify_urgency's leader-grind argument only), syndicate/features/football/sim_engine/smartsim2/drive_simulator.py (passing the leader-grind setting only), syndicate/features/football/sim_engine/smartsim2/calibration_profile.py (the q4_leader_grind_* fields only), syndicate/features/football/sim_engine/smartsim2/play_state.py (the q4_leader_grind PlayState field and builder argument only) [the concede field stays ncaaf-margin-aware-endgame's], tests/test_smartsim2_q4_leader_grind.py (NEW), .syndicate/findings_2026-12-03_ncaaf_end_of_half_heldout.md
@@ -1011,6 +1016,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: No grind arm brings Q4 inside [13.43, 14.24] with G1-G5 passing, or the leader 8:00-2:01 cells stay > 2x the league's (H-RATE, #859's rival: it is the per-play rate, not the mode)
 - Verification: pre-registration on main before any v2 run; tests: off byte-identical digest, off != on; FIT section in the findings
 - Blocked by: none
+- CLOSED 2026-12-08 ~1:00 PM CST by football-owner (area cap 4, check_area_owners TOO_MANY_KIDS): PARKED: pre-registration and FIT never started (host-bound sims); the Q4 leader-grind idea is carried on football-owner's idea list. nothing owed. Betting change no.
 
 ### dashboard-audit — OPEN — opened 2026-12-03 — session project-thread-0744g2
 - Area: ledger
@@ -1075,7 +1081,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: Green list with records in the findings file; executability check; nightly pass/fail feed the rail reads.
 - Blocked by: none
 
-### ncaaf-schedule-refresh — OPEN — opened 2026-12-04 — session 3f2eb516-a358-450d-82ce-752a798b5b31
+### ncaaf-schedule-refresh — CLOSED 2026-12-08 (GOAL MET) — opened 2026-12-04 — session 3f2eb516-a358-450d-82ce-752a798b5b31
 - Area: football
 - Goal: NCAAF schedule cache misses games scheduled after its last fetch (12-04 Mountain West title game absent: card had no time/score/line/sim). Default-off age rule: refresh when the last successful CFBD fetch is >24h old; one-off forced refresh for tonight needs the fleet's CFBD key (user's call)
 - Files: syndicate/features/football/sim_engine/smartsim2/historical_truth/ncaaf_historical_loader.py, tests/test_ncaaf_games_cache_age_refresh.py
@@ -1083,6 +1089,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: 
 - Blocked by: none
+- CLOSED 2026-12-08 ~1:00 PM CST by football-owner (area cap 4, check_area_owners TOO_MANY_KIDS): GOAL MET: CFBD age-refresh landed (tests on main) and the neutral-site symmetrisation it carried is ON since d61b48a84 (12-05). nothing owed. Betting change no.
 
 ### college-pregame-orientation — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-05 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
@@ -1125,7 +1132,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: Grade C:/tmp/cbbowner_bonus/kr_grade.py ncaab 12-06: unanchored s=0.675 minus s=1 -0.0081 [-0.0096, -0.0066], 740 test games; still +0.0038 behind Kalshi mid.
 - Blocked by: none
 
-### football-model-rungs — OPEN — opened 2026-12-06 — session 3f2eb516-a358-450d-82ce-752a798b5b31
+### football-model-rungs — CLOSED 2026-12-08 (GOAL MET) — opened 2026-12-06 — session 3f2eb516-a358-450d-82ce-752a798b5b31
 - Area: football
 - Goal: Price every Polymarket/Kalshi football rung (coordinator 12-06 for Amyn: ALL venue lines): model-only spreads_alt/totals_alt rows per segment (full/h1/h2/q1-q4) at every half-point line from the pregame sim sidecar, as an artifact execution replays against venue rungs before its join un-refuses NFL/NCAAF alt rows (alt_line_league_not_measured). Nothing reads it until then; props next.
 - Files: syndicate/features/shared/football_model_rungs.py (NEW), scripts/build_football_model_rungs.py (NEW), tests/test_football_model_rungs.py (NEW), syndicate/features/shared/board_enrichment.py (the NFL rung hook after add_nfl_prop_rung_rows only), syndicate/features/nfl/pass_completions.py (NEW), scripts/build_nfl_pass_completion_inputs.py (NEW), tests/test_nfl_pass_completions.py (NEW)
@@ -1135,6 +1142,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - STATUS 2026-12-06 12:20 PM CST (Amyn 'yes grab everything'): built on PR #176 (402f7b476); written once by hand to nfl_source/model_rungs/2026-12-06.json (28,428 rows: 11,446 game-line segment rungs + 16,982 prop rungs, prop self-check 1,659/1,659 within 1e-4), 2026-12-07.json (2,439), ncaaf_source/model_rungs/2026-12-12.json (1,022). Nothing reads them; execution replays before un-refusing NFL/NCAAF alt rows. Owed: daily schedule after the replay accepts the shape; per-series no_matching_board_row counts asked of execution. Betting change no.
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); AE (FOOTBALL_RUNG_ROWS=on; alt-line leagues now ncaab,wncaab,nfl,ncaaf,nhl; NCAAF condition met by `AE NCAAF REPLAY PASS`). owed: NFL rung rows in the layer2 shortlist on the first NFL build; Polymarket NFL alt matches (portfolio-monitor); betting change: see the entry
+- CLOSED 2026-12-08 ~1:00 PM CST by football-owner (area cap 4, check_area_owners TOO_MANY_KIDS): GOAL MET: built and LOADED in the 12-08 window (AE). owed reads moved to football-owner: NFL rung rows in the layer2 shortlist on the first NFL build; Polymarket NFL alt matches (portfolio-monitor). Betting change no.
 
 ### college-rung-rows — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
@@ -1182,7 +1190,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
-### ncaaf-segment-regrade-805 — OPEN — opened 2026-12-07 — session a2aedafc-00e2-4541-85c9-36c840e8dab8
+### ncaaf-segment-regrade-805 — CLOSED 2026-12-08 (GOAL MET) — opened 2026-12-07 — session a2aedafc-00e2-4541-85c9-36c840e8dab8
 - Area: football
 - Goal: Run the pre-registered NCAAF segment re-grade (#805/#807, findings_2026-11-16_ncaaf_segment_regrade.md) exactly as registered and write RESULTS scoring P1-P6
 - Files: .syndicate/findings_2026-11-16_ncaaf_segment_regrade.md
@@ -1191,6 +1199,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: RESULTS section with G1/G2/G3 tables in the findings file
 - Blocked by: none
 - Verdict 2026-12-07 10:15 AM CST: Goal "Run the pre-registered NCAAF segment re-grade (#805/#807, findings_2026-11-16_ncaaf_segment_regrade.md) exactly as registered and write RESULTS scoring P1-P6" -- GOAL: MET. Ran as registered (blobs 97b450918eee / 020cb082b5a9, seed 804, G2 seed 807), read-only. 145 games / 2,477 lines. G1 totals LOSES +0.0165 [+0.0062, +0.0280]; spreads PARITY +0.0067 [-0.0008, +0.0140]; h2h LOSES +0.0098 [+0.0025, +0.0169]. P1 P2 P4 P5 P6 held, P3 failed; spreads and h2h falsify #805's registry verdicts. Not done as written: the weeks 5-14 pool (#805's obs file is gone). Caveats: role logs cover 11-30 23:58Z on only; `d61b48a84` neutral-site engine change in window (ex-6-games sensitivity, same verdicts). Owed: the user's decision on the 18 registry entries. Lane can close.
+- CLOSED 2026-12-08 ~1:00 PM CST by football-owner (area cap 4, check_area_owners TOO_MANY_KIDS): GOAL MET: re-grade ran as registered, RESULTS written 12-07. nothing owed. Betting change no.
 
 ### college-rung-ladder-width — CLOSED 2026-12-08 (GOAL MET: width 9231e2417 + slate seed 65e1ee30e/b66990d12 built default-off, queued 12-22; execution's replay with everything on: NCAAB Kalshi 403/419, WNCAAB 77/89) — opened 2026-12-07 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
@@ -1274,6 +1283,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 
 ### nfl-qb-change-adj — OPEN — opened 2026-12-08 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
+- Cross-area: fleet-ops (claims scripts/local_production.py, the SCHEDULED_JOBS nfl-qb-status entry only; recorded 2026-12-08 from check_area_owners.py)
 - Goal: Build the NFL QB-change capture to the pre-registration (.syndicate/findings_2026-12-08_nfl_qb_change_prereg.md): SYNDICATE_NFL_QB_CHANGE_ADJ=off|shadow|on (absent = off), a 30-min fleet job appending nfl_source/qb_status_<date>.json (announced ESPN depth-chart QB1 past Out/Doubtful vs usual pbp starter, x, E0, E0_adj = E0 + 2.86 x) for games not yet kicked off; shadow loaded before week 15 (12-17). on = later, a betting change (window + LOAD YES), only after the prereg's look passes.
 - Files: syndicate/features/nfl/qb_status.py (NEW), scripts/capture_nfl_qb_status.py (NEW), tests/test_nfl_qb_status.py (NEW), scripts/local_production.py (the SCHEDULED_JOBS nfl-qb-status entry ONLY)
 - Hypothesis: n/a (build to a filed pre-registration; nfl-closegame-study runs the grade)
