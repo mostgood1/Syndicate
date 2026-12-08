@@ -210,3 +210,17 @@ from that key, so on = every live NHL total gets a model probability and an edge
 (tested). This is a betting change. It loads only if the preregistered forward grade (read on/after 12-21) passes,
 then in a window on LOAD YES. Whether admission is the >= 25 pp cell or all rows gets decided with that grade: the
 all-rows gap is about 0, so admitting all rows would mostly add noise.
+
+## 2026-12-07: the registered live reads moved into the repo (`scripts/nhl_live_cell_grade.py`)
+
+The scratch graders lived in a folder that gets wiped, so they are now one durable script. The coordinator holds the 12-14
+and 12-21 reminders. Verified on 11-05..12-03, strict:
+- `lines` reproduces the registered h2h numbers to the digit: >= 10 pp -0.0210 [-0.0408, +0.0010] (109 g),
+  since 11-19 -0.0262 [-0.0474, -0.0025] (77 g). This needs the registered bootstrap: one shared RNG stream and the
+  original row order. A plain per-cell bootstrap put the 28-day cell at [-0.0397, -0.0002], which would flip the verdict.
+  That cell sits on a bootstrap knife-edge, so the 12-14 read must use this script unchanged.
+- `totals-cells` reproduces the over-lean >= 25 pp cell exactly: -0.1811 [-0.2641, -0.0814], 31 g, LODO -0.159.
+Commands:
+- 12-14: `py -3 scripts/nhl_live_cell_grade.py lines --start 2026-11-05 --end 2026-12-13 --strict`, plus the same
+  command without `--strict`.
+- 12-21: `py -3 scripts/nhl_live_cell_grade.py totals-cells --start 2026-12-07 --end 2026-12-20 --strict`.
