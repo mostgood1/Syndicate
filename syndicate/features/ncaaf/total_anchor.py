@@ -108,3 +108,101 @@ def apply_offense_shift(home_off: float, away_off: float, shift: float) -> tuple
 
 def _clamp(value: float) -> float:
     return max(-MAX_SHIFT, min(MAX_SHIFT, value))
+
+
+# ---------------------------------------------------------------------------
+# MARGIN anchor (same lane, widened 2026-12-08) -- DEFAULT OFF.
+#
+# WHY. On the 644 L25 games (2025 FBS-vs-FBS weeks 3-15, as-of ratings) the sim's
+# mean margin carries no information beyond the close (w* 0.055 [-0.16, +0.28]):
+# sim margin MAE 12.82 vs the close's 11.92, sim - close mean -1.25. Every half and
+# quarter spread is drawn from the same simulated game, so they inherit the miss.
+# Bowls make it worse: opt-outs and coaching changes are in the close and in no
+# rating.
+#
+# WHAT. An ANTISYMMETRIC offense shift, home +d and away -d, so the sim's mean
+# margin moves alpha of the way to the market margin. It runs AFTER the total
+# anchor (so the margin pilot sees the level the engine will play); the engine is
+# convex in the level, so +d/-d moves the total by a second-order amount only.
+#
+# SWITCH. `SYNDICATE_NCAAF_MARGIN_CLOSE_ANCHOR` = alpha in [0, 1]; absent, empty,
+# unparseable or 0 = OFF, byte-identical. Loading it moves pregame spread, ML and
+# segment prices: a BETTING CHANGE (window + LOAD YES).
+# ---------------------------------------------------------------------------
+
+MARGIN_ENV = "SYNDICATE_NCAAF_MARGIN_CLOSE_ANCHOR"
+#: Points of mean margin per unit of d (home +d, away -d), measured 12-08 near d=0
+#: by the same pilot design; refined by the secant step either way.
+MARGIN_INITIAL_SLOPE = 45.0
+#: +/- 0.6 is about +/- 27 points of margin; a larger gap is a bad join.
+MARGIN_MAX_SHIFT = 0.6
+
+
+def margin_anchor_alpha() -> float:
+    """alpha in [0, 1] for the margin anchor; 0.0 (off) for absent, empty or unparseable."""
+    return _alpha_from(MARGIN_ENV)
+
+
+def _alpha_from(env: str) -> float:
+    raw = str(os.environ.get(env) or "").strip()
+    if not raw:
+        return 0.0
+    try:
+        value = float(raw)
+    except ValueError:
+        return 0.0
+    if value != value:  # NaN
+        return 0.0
+    return min(1.0, max(0.0, value))
+
+
+@dataclass(frozen=True)
+class MarginAnchorResult:
+    shift: float
+    pilot_margin: float | None
+    target_margin: float | None
+    market_margin: float | None
+    reason: str
+
+    def stamp(self) -> str:
+        return f"margin_anchor[{self.reason};shift={self.shift:+.3f}]"
+
+
+def solve_margin_shift(
+    mean_margin_at: Callable[[float], float],
+    market_margin: float | None,
+    alpha: float,
+) -> MarginAnchorResult:
+    """The antisymmetric shift d (home offense +d, away offense -d) that moves the
+    sim's mean HOME margin alpha of the way to `market_margin` (home frame: the
+    negated home spread). `mean_margin_at(d)` runs the pilot on the SAME seeds."""
+    if alpha <= 0.0:
+        return MarginAnchorResult(0.0, None, None, market_margin, "off")
+    try:
+        market = float(market_margin) if market_margin is not None else None
+    except (TypeError, ValueError):
+        market = None
+    if market is None or market != market:
+        return MarginAnchorResult(0.0, None, None, None, "no_market_margin")
+    m0 = float(mean_margin_at(0.0))
+    target = m0 + alpha * (market - m0)
+    if abs(target - m0) < MIN_MOVE:
+        return MarginAnchorResult(0.0, m0, target, market, "within_noise")
+    d1 = _clamp_margin((target - m0) / MARGIN_INITIAL_SLOPE)
+    m1 = float(mean_margin_at(d1))
+    slope = (m1 - m0) / d1 if d1 else 0.0
+    if slope <= 5.0:
+        return MarginAnchorResult(d1, m0, target, market, "first_step")
+    shift = _clamp_margin(d1 + (target - m1) / slope)
+    reason = "clamped" if abs(shift) >= MARGIN_MAX_SHIFT else "solved"
+    return MarginAnchorResult(shift, m0, target, market, reason)
+
+
+def apply_margin_shift(home_off: float, away_off: float, shift: float) -> tuple[float, float]:
+    if shift == 0.0:
+        return home_off, away_off
+    return home_off + shift, away_off - shift
+
+
+def _clamp_margin(value: float) -> float:
+    return max(-MARGIN_MAX_SHIFT, min(MARGIN_MAX_SHIFT, value))
