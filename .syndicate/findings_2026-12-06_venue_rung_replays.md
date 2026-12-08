@@ -311,3 +311,30 @@ before a graded replay. Note the fit's test window ran 1-10 pp UNDER, the same d
   the game, never the side; two games that fit still refuse `ambiguous`. 4 tests + 85 neighbours pass.
 - Measured on, 12-08: `event_not_on_our_board` 40 -> 0; HOUALA-ALA -> board away 0.17, HOUALA-HOU -> board home 0.83.
   Kalshi had by then delisted HOUALA's spreads and totals (listing 552 -> 419), so only the two GAME markets were readable.
+
+## 2026-12-07 ~7:30 PM CST -- lead EXONERATED: home spread lines in `venue_odds_loop.all_game_line_rows` (read-only replay)
+
+Hypothesis (from the 12-07 census): extras rows give a home spread side the GRID line (the away club's handicap), so they
+pair Kalshi with the wrong bet. Replay `C:\tmp\pm_deposit\homespread*.py` (pure `join_kalshi_to_board`, shortlist +
+`kalshi_join_rows`, `SYNDICATE_KALSHI_JOIN_ALL_GAME_LINES=1` as refresh-worker runs it) on 12-07 and 12-08:
+
+- Negating home lines: 12-07 matched tickers 1,031 -> 1,021 (lost 9-10, gained 0); spread pairings 272 -> 290 (second
+  sides of tickers already matched); 12-08 identical (shortlist already covers it).
+- Lost example: `KXNBASPREAD-26DEC07CHATOR-CHA3` paired old to (home, 2.5, NO, 0.67). The join and every reader take a
+  row's line as THAT SIDE's own handicap, so (home, 2.5) means Toronto +2.5 -- the correct NO of "Charlotte by over 2.5"
+  -- and that bet exists on the grid (line -2.5). The row's origin is mislabelled, its key is not.
+- Verdict: no mispricing, and the fix costs coverage. NOT BUILT. Betting change no.
+
+## 2026-12-07 ~10:45 PM CST -- Polymarket game TOTALS rung drop (built default-off; read-only replay)
+
+- 12-08 NCAAB: `ladder_not_monotonic` refused 1,500 attempts (63 of 86 totals ladders), each off by 2-8 points at a
+  rung or two of a thin book (over+under asks ~1.2). The check condemned whole ladders.
+- Built `SYNDICATE_POLYMARKET_GAME_TOTAL_RUNG_DROP` (absent = off): full-game `totals` ladders reuse the prop rung drop
+  (`_monotonic_rung_keep`, at most a third of the rungs, else whole ladder still refused). Spreads, segment and
+  team-total ladders unchanged. 4 tests (incl. a flipped ladder and a 2-rung contradiction still refused whole) + 234
+  neighbours pass.
+- Replay (`venue_gap_census.py`, CENSUS_TOTALS_GAP): NCAAB Polymarket matched 1,395-1,460 -> 1,971-1,975; ladder refusals
+  1,500 -> 118. **Against Kalshi on the same rung: n 81 -> 386, median |gap| 0.01-0.02, p90 0.03, 0 side flips.**
+  Against the board's fair (the college sim; known to run high on totals) median 0.075 -> 0.105, 18 rungs >0.25 apart
+  -- the model's disagreement, not a pairing error, since Kalshi agrees.
+- Betting change: yes when loaded (window item, needs LOAD YES).

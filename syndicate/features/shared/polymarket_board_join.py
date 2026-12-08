@@ -1637,6 +1637,21 @@ def _prop_rung_drop_on() -> bool:
     return str(_os.environ.get(PROP_RUNG_DROP_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+# GAME TOTALS rung drop (lane portfolio-monitor, 2026-12-08). ABSENT = OFF. A game `totals` ladder out of order condemned
+# every rung of it; on 12-08 that was 63 of 86 NCAAB totals ladders, each off by 2-8 points at a rung or two of a thin book
+# (over and under asks summing to ~1.2). With this on, a game TOTALS ladder drops only its out-of-order rungs, under the
+# same cap as props (`_monotonic_rung_keep`: at most a third of the rungs, else the whole ladder still goes), so a ladder
+# whose over/under mapping is flipped -- the soccer failure this check was built for -- still refuses whole. Spreads are
+# NOT covered: a spread ladder's order also depends on which club the rung names.
+GAME_TOTAL_RUNG_DROP_ENV = "SYNDICATE_POLYMARKET_GAME_TOTAL_RUNG_DROP"
+
+
+def _game_total_rung_drop_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(GAME_TOTAL_RUNG_DROP_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _monotonic_rung_keep(ordered: Sequence[tuple[float, float, int]], side: str) -> set[int] | None:
     """Indices of the largest monotonic subset of a line-sorted ladder, or None when too much would go.
 
@@ -3407,7 +3422,8 @@ def _join_polymarket_to_board_impl(
             )
             # PROP LADDERS ONLY, behind PROP_RUNG_DROP_ENV: drop just the rungs out of order, when that is few.
             _keep = _monotonic_rung_keep(ordered, side_name) if (
-                "|" in market_name and _prop_rung_drop_on()
+                ("|" in market_name and _prop_rung_drop_on())
+                or (market_name == "totals" and _game_total_rung_drop_on())
             ) else None
             if _keep is not None:
                 _bad = [i for _l, _p, i in ordered if i not in _keep]
