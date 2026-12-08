@@ -1096,6 +1096,16 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - Verdict 2026-12-07 10:15 AM CST: Goal "Run the pre-registered NCAAF segment re-grade (#805/#807, findings_2026-11-16_ncaaf_segment_regrade.md) exactly as registered and write RESULTS scoring P1-P6" -- GOAL: MET. Ran as registered (blobs 97b450918eee / 020cb082b5a9, seed 804, G2 seed 807), read-only. 145 games / 2,477 lines. G1 totals LOSES +0.0165 [+0.0062, +0.0280]; spreads PARITY +0.0067 [-0.0008, +0.0140]; h2h LOSES +0.0098 [+0.0025, +0.0169]. P1 P2 P4 P5 P6 held, P3 failed; spreads and h2h falsify #805's registry verdicts. Not done as written: the weeks 5-14 pool (#805's obs file is gone). Caveats: role logs cover 11-30 23:58Z on only; `d61b48a84` neutral-site engine change in window (ex-6-games sensitivity, same verdicts). Owed: the user's decision on the 18 registry entries. Lane can close.
 
+### closed-lane-archive-20261207-1331 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session e9485beb-f7b3-4cb6-95c9-b394a57ecacc
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 at ~19:33Z (1:33 PM CST) SAFE for 1 of 9 CLOSED; moved `nba-f1-grade-1207`. 7 college blocks (owner 4015c490 221m) and closed-lane-archive-20261207-1055 (138m) WAIT. Table in .syndicate/log/2026-12-07.md. Betting change no.
+
+### closed-lane-archive-20261207-1515 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 6e242e20-dedd-43bb-be7a-e4c1166fcd2f
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261207-1055` (owner 01dc1d81 idle 242m, block 258m, SAFE at 240m). Table and narrative: `.syndicate/log/2026-12-07.md`.
+
 ### college-rung-ladder-width — OPEN — opened 2026-12-07 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Widen the default-off college rung ladder to the venues' ladders: execution's 12-07 replay left 98 Kalshi NCAAB spread rungs refused spread_line_orientation_mismatch (underdog 'wins by' rungs below the ladder) and 123 Polymarket spread + 57 Kalshi total rungs unmatched (tails past +-16). Kalshi 12-08 ladders: spreads 22-52 pts wide, totals 42-62.
@@ -1115,11 +1125,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: with the switch on: slip_<sport>_<date>.json written each grid build; picks_*.jsonl gains a record per first-shown pick; record.json graded nightly
 - Blocked by: none
 - STATUS 2026-12-07 7:10 PM CST: PR 174 MERGED to main as 233b5d712 (bet slip 0530b41e7 + converter registry fix 7d610c0cb in scripts/probability_differential.py; min_ev_tuner rides the same PR). Everything default-off behind SYNDICATE_BET_SLIP, which the fleet does not set; betting change: no (display only, places nothing). User, verbatim, 2026-12-07 5:42 PM CST in the project thread: "yes to all", answering (1) turn it on (WEB__ and REFRESH_WORKER__ SYNDICATE_BET_SLIP=on, one drained down/up) after merge and (2) run the nightly prop grader from a Windows task. DONE: Windows task SyndicateBetSlipGrade daily 7:55 AM CST (wsl, nice 19, ~/.venvs/syndicate, log ~/syndicate-prod/logs/bet_slip_grade.log); it skips until scripts/bet_slip_grade.py is on ~/Syndicate. OWED: the switch-on, NOT inside the 12-08 window batch (its env compare would see an unlisted key): after the window, 12-08 morning, lane bet-slip takes its own 3 claims + preflight --reinject-env --betting-change no, then measures the first slip_<sport>_<date>.json and BET_SLIP_BUILD lines. CI note: tests/test_nhl_web_scoreboard.py::test_tick_snapshot_is_the_same_with_the_switch_on failed once on the CI runner (passed on rerun and locally): flaky, budget_seconds=1.0 sims; lead for the NHL owner.
-
-### closed-lane-archive-20261207-1921 — CLOSED 2026-12-07 (GOAL MET: 2 blocks archived) — opened 2026-12-07 — session a726ea9f-0467-4eef-9b8a-23a904b6c749
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. Moved closed-lane-archive-20261207-1331 and closed-lane-archive-20261207-1515 to lanes_closed.md (owner_liveness SAFE at 240m). 7 college-basketball-owner blocks WAIT (owner 4015c490 idle 38m). Table in .syndicate/log/2026-12-07.md. Betting change no.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1143,8 +1148,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261207-0245` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session c05f00b1-dc0a-42a5-8845-cbd5cab142bd
 - `closed-lane-archive-20261207-0650` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 79e51e4d-fd48-41b5-ad59-ed940733a699
 - `closed-lane-archive-20261207-1055` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 01dc1d81-306b-422b-8054-7bc6be824ffc
-- `closed-lane-archive-20261207-1331` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session e9485beb-f7b3-4cb6-95c9-b394a57ecacc
-- `closed-lane-archive-20261207-1515` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 6e242e20-dedd-43bb-be7a-e4c1166fcd2f
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `nba-f1-grade-1207` — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
