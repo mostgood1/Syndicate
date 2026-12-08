@@ -1622,6 +1622,117 @@ def scale_prob_std_err(probability: float, std_err: float, scale: float) -> floa
     return std_err * nd.pdf(z / scale) / (scale * nd.pdf(z))
 
 
+# ---------------------------------------------------------------------------
+# SOCCER WHOLE AND ASIAN QUARTER LINES (lane soccer-asian-line-pricing, 2026-12-08; the live rail's report:
+# quarter .25/.75 lines on live Championship rows get no usable live price).
+#
+# THE DEFECT. `_dist_prob_over(dist, L)` is P(X > L) with the push mass counted as a LOSS for both sides, while
+# `market_fair_prob_over` is de-vigged from a two-way quote, i.e. the probability on a NO-PUSH basis (fair odds
+# 1/q with the push refunded). At a half line the two agree. At a whole line (2.0, 3.0, a 0.0 draw-no-bet) and at a
+# quarter line (2.25 = half the stake on 2.0 and half on 2.5) they do not, and the model reads low on BOTH sides.
+# MEASURED on the fleet's soccer live ledger 12-05..12-08, full-game rows, the recorded side's edge_pp:
+#   totals  half n 9,183 mean -4.2 | quarter n 1,411 mean -4.2 (median -5.0) | whole n 2,958 mean -16.6
+#   spreads half n 6,635 mean +0.9 | quarter n 3,475 mean -0.9 (median -4.6) | whole n 6,810 mean -15.7
+# so every whole line carries a ~16 pp phantom negative edge (5,068 + 2,366 of them "priceable"), and a real
+# positive edge at those lines is buried under it.
+#
+# THE FIX. For each half-stake leg h of the line (one leg at a whole or half line; L - 0.25 and L + 0.25 at a
+# quarter line), win = P(X > h), push = P(X == h), lose = P(X < h) for the over/home side (mirrored for the
+# under/away side). The fair no-push probability is q = sum(win) / (sum(win) + sum(lose)): the q whose fair odds
+# 1/q make the bet's expected value zero with the pushed half refunded. At a half line it is exactly P(X > L), so
+# half lines do not move. Soccer only, behind `SYNDICATE_LIVE_SOCCER_ASIAN_LINES` (absent / anything but
+# on|1|true|yes = off = today). Other sports' whole lines have the same shape (NFL key numbers most of all); that is
+# a lead for their owners, not changed here.
+# ---------------------------------------------------------------------------
+SOCCER_ASIAN_LINES_ENV = "SYNDICATE_LIVE_SOCCER_ASIAN_LINES"
+
+
+def soccer_asian_lines_on(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((os.environ if env is None else env).get(SOCCER_ASIAN_LINES_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+BASKETBALL_WHOLE_LINES_ENV = "SYNDICATE_LIVE_BASKETBALL_WHOLE_LINES"
+BASKETBALL_WHOLE_LINE_SPORTS = frozenset({"nba", "ncaab", "wnba", "wncaab"})
+
+
+def basketball_whole_lines_on(env: Mapping[str, str] | None = None) -> bool:
+    """Push-aware whole basketball spreads/totals (see price_distribution_market). Absent / anything else = off."""
+    raw = str((os.environ if env is None else env).get(BASKETBALL_WHOLE_LINES_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+# FOOTBALL WHOLE LINES (football owner, lane ncaaf-total-close-anchor, 2026-12-08; coordinator lead from PR 232).
+# `SYNDICATE_LIVE_FOOTBALL_WHOLE_LINES`: on / 1 / true / yes = NFL and NCAAF; or a comma list of those sports
+# (`ncaaf`), so NCAAF can load without NFL; absent / anything else = off = today. MEASURED on the fleet's NCAAF live
+# ledger 10-01..12-05, full-game rows, push mass read per tick as raw(L - 0.5) - raw(L) from the same tick's adjacent
+# lines: spreads on 3/7/10/14 Q1-Q3 push 0.05-0.09, BOTH sides 2.3-5.2 pp low; Q4 push 0.29, 13-16 pp low; other
+# whole spreads 1-3 pp (Q4 7); whole totals 1.2-4.5 pp (Q4 9). Live rail's whole-vs-half edge read 12-01..12-08:
+# -5.85 vs -2.23 pp (n 1,114). NFL prices no live spread/total today; 3 and 7 are its worst case once a cell is
+# allowlisted. Pregame is already push-aware (`segment_projections.probability_above`; NCAAF full game is a normal).
+FOOTBALL_WHOLE_LINES_ENV = "SYNDICATE_LIVE_FOOTBALL_WHOLE_LINES"
+FOOTBALL_WHOLE_LINE_SPORTS = frozenset({"nfl", "ncaaf"})
+
+
+def football_whole_line_sports(env: Mapping[str, str] | None = None) -> frozenset[str]:
+    """The football sports whose whole lines price push-aware. Empty (off) for absent or unrecognised values."""
+    raw = str((os.environ if env is None else env).get(FOOTBALL_WHOLE_LINES_ENV) or "").strip().lower()
+    if raw in {"1", "on", "true", "yes"}:
+        return FOOTBALL_WHOLE_LINE_SPORTS
+    return frozenset(t.strip() for t in raw.split(",") if t.strip()) & FOOTBALL_WHOLE_LINE_SPORTS
+
+
+def line_legs(line: float) -> tuple[float, ...]:
+    """The half-stake legs of a line: an Asian quarter line (x.25 / x.75) splits into its two neighbours."""
+    scaled = float(line) * 4
+    quarters = round(scaled)
+    if abs(scaled - quarters) > 1e-9 or quarters % 2 == 0:
+        return (float(line),)
+    return ((quarters - 1) / 4.0, (quarters + 1) / 4.0)
+
+
+def push_aware_line_prob(dist: Any, line: float, *, over_side: bool) -> tuple[float, float, str] | None:
+    """(q, decisive share, kind) for one side of a totals/spreads line, or None when it cannot be answered.
+
+    q is the no-push probability (see the block above); the decisive share is the stake-weighted mass that does not
+    push, which scales the sim count for the precision gate. An exact 0 or 1 is refused, as `_dist_prob_over` refuses
+    it: N sims can bound a probability, never zero it."""
+    if not isinstance(dist, Mapping) or not dist:
+        return None
+    values: list[tuple[float, float]] = []
+    total = 0.0
+    for raw_value, raw_count in dist.items():
+        try:
+            value, count = float(raw_value), float(raw_count)
+        except (TypeError, ValueError):
+            continue
+        if count <= 0:
+            continue
+        values.append((value, count))
+        total += count
+    if total <= 0:
+        return None
+    legs = line_legs(line)
+    win = lose = 0.0
+    for leg in legs:
+        for value, count in values:
+            if abs(value - leg) < 1e-9:
+                continue  # this leg's push: refunded
+            if (value > leg) == over_side:
+                win += count
+            else:
+                lose += count
+    win, lose = win / (total * len(legs)), lose / (total * len(legs))
+    decisive = win + lose
+    if decisive <= 0:
+        return None
+    q = round(win / decisive, 4)
+    if q <= 0.0 or q >= 1.0:
+        return None
+    kind = "quarter" if len(legs) == 2 else ("whole" if float(line).is_integer() else "half")
+    return q, round(decisive, 6), kind
+
+
 def price_distribution_market(
     *,
     dist: Any,
@@ -1710,6 +1821,37 @@ def price_distribution_market(
     else:
         out["withheld_reason"] = REASON_UNSUPPORTED_MARKET
         return out
+
+    # SOCCER WHOLE AND ASIAN QUARTER LINES, PUSH-AWARE (lane soccer-asian-line-pricing; switch absent = off = the
+    # strict-threshold number above, unchanged). See `push_aware_line_prob` for the measurement.
+    if soccer_asian_lines_on() and str(sport or "").strip().lower() == "soccer":
+        asian = push_aware_line_prob(dist, line_value, over_side=token in {"over", "o", "home", "1"})
+        model_prob = asian[0] if asian is not None else None
+        if asian is not None:
+            out["line_pricing"] = asian[2]
+            # The precision gate judges the sims that decide the bet: a refunded (pushed) stake carries no information.
+            try:
+                sims = max(1, int(round(float(sims) * asian[1])))
+            except (TypeError, ValueError):
+                pass
+            out["decisive_sims"] = sims
+    # BASKETBALL WHOLE LINES, PUSH-AWARE (basketball owner, lane nba-live-projection, 2026-12-08; switch absent = off).
+    # Same defect as the soccer block above at a whole spread/total. Measured on the fleet's live_gameline_ledger
+    # 11-21..12-07, full-game rows, mean over/home edge_pp whole vs half: NBA spreads -1.32 vs -0.14 (10% of priced
+    # rows are whole), NCAAB spreads -1.02 vs +0.97 (2%); totals within ~0.3 pp. Whole lines only -- a basketball half
+    # line is unchanged, and basketball books quote no quarter lines.
+    elif ((basketball_whole_lines_on() and str(sport or "").strip().lower() in BASKETBALL_WHOLE_LINE_SPORTS)
+          or str(sport or "").strip().lower() in football_whole_line_sports()) \
+            and float(line_value).is_integer():
+        whole = push_aware_line_prob(dist, line_value, over_side=token in {"over", "o", "home", "1"})
+        model_prob = whole[0] if whole is not None else None
+        if whole is not None:
+            out["line_pricing"] = whole[2]
+            try:
+                sims = max(1, int(round(float(sims) * whole[1])))
+            except (TypeError, ValueError):
+                pass
+            out["decisive_sims"] = sims
 
     if model_prob is None:
         out["withheld_reason"] = REASON_NO_LIVE_DISTRIBUTION

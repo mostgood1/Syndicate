@@ -49,6 +49,26 @@ def enabled(env: Mapping[str, str] | None = None) -> bool:
     return raw in {"on", "1", "true", "yes"}
 
 
+# PERIOD RUNGS (12-08, execution's census: Kalshi 75 unmatched NHL period alt rungs, Polymarket ~104 P1-P3 totals and
+# spreads). The same anchored ladder on each period's main book row, shaped by that period's own PMF (`period_pmfs`,
+# SYNDICATE_NHL_PERIOD_PMFS). Its own switch, ABSENT = OFF; the full-game rungs are unchanged by it.
+PERIOD_RUNG_ROWS_ENV = "SYNDICATE_NHL_PERIOD_RUNG_ROWS"
+PERIOD_SEGMENTS = ("p1", "p2", "p3")
+PERIOD_SPAN = 3.0
+
+
+def period_rungs_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(PERIOD_RUNG_ROWS_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
+
+
+def _rung_segments(env: Mapping[str, str] | None = None) -> set[str]:
+    segs = {"full"} if enabled(env) else set()
+    if period_rungs_enabled(env):
+        segs.update(PERIOD_SEGMENTS)
+    return segs
+
+
 def _counts(pmf: Mapping[int, float] | None) -> dict[int, int]:
     if not pmf:
         return {}
@@ -56,7 +76,7 @@ def _counts(pmf: Mapping[int, float] | None) -> dict[int, int]:
 
 
 def add_nhl_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
-                      band: tuple[float, float] = P_BAND) -> dict[str, Any]:
+                      band: tuple[float, float] = P_BAND, segments: Any = None) -> dict[str, Any]:
     """Append anchored full-game `spreads_alt` / `totals_alt` rows for every pregame NHL game with a main line.
 
     `index` is `game_projections.NhlGameProjectionIndex`; its `lookup` restates the margin in the board's home frame.
@@ -69,6 +89,7 @@ def add_nhl_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
     from syndicate.features.shared.prop_projections import _no_vig_over_probability
 
     now = now or datetime.now(timezone.utc)
+    segments = {"full"} if segments is None else set(segments)
     added: dict[str, int] = {}
     refused: dict[str, int] = {}
 
@@ -79,7 +100,7 @@ def add_nhl_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
     for (_event, market, segment, _p), slot in _main_rows(grid, kind="game", markets=_GAME_RUNG_MARKETS).items():
         main = slot["main"]
         market = market.lower()
-        if segment != "full":
+        if segment not in segments:
             continue
         if _started(main, now):
             refuse("started")
@@ -91,7 +112,12 @@ def add_nhl_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
         if str(entry.anchor_state or "") != "anchored":
             refuse("sim_not_anchored")
             continue
-        hist = _counts(entry.margin_pmf if market == "spreads" else entry.total_pmf)
+        if segment == "full":
+            hist = _counts(entry.margin_pmf if market == "spreads" else entry.total_pmf)
+        else:
+            parts = (getattr(entry, "period_pmfs", None) or {}).get(segment) or {}
+            hist = _counts(parts.get("margin" if market == "spreads" else "total"))
+        span = SPAN if segment == "full" else PERIOD_SPAN
         if not hist:
             refuse("no_sim_distribution")
             continue
@@ -106,9 +132,9 @@ def add_nhl_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
                   "main_fair": None if fair is None else round(float(fair), 4), "shift": round(shift, 3),
                   "basis": "hockeysim_settled_pmf" if fair is not None else "hockeysim_settled_pmf_no_fair_centred"}
         side_label = str(main.get("home_team") or "") if market == "spreads" else "over"
-        for whole in range(int((center - SPAN) // 1), int(center + SPAN) + 2):
+        for whole in range(int((center - span) // 1), int(center + span) + 2):
             rung = whole + 0.5
-            if abs(rung - center) > SPAN or round(rung, 1) in slot["lines"]:
+            if abs(rung - center) > span or round(rung, 1) in slot["lines"]:
                 continue
             p = p_above(rung)
             if not (band[0] <= p <= band[1]):
@@ -125,7 +151,7 @@ def add_nhl_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
                 },
             )
             new_rows.append(row)
-            name = _GAME_RUNG_MARKETS[market]
+            name = _GAME_RUNG_MARKETS[market] + ("" if segment == "full" else "_" + segment)
             added[name] = added.get(name, 0) + 1
     grid.extend(new_rows)
     return {"rows_added": added, "refused": refused}

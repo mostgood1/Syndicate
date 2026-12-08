@@ -507,10 +507,39 @@ def _section_of(fragment):
     return re.sub(r"\s+", " ", m.group(1)).strip().lower()
 
 
+def _top_level_fragments(segment):
+    """A Files segment split on the commas and semicolons OUTSIDE parentheses.
+
+    WHY (leads 2026-11-17 and 2026-12-03, lane ledger-owner). A plain
+    `split(",")` cut every section qualifier that itself held a comma, so
+    `(_a, _b, the x routes ONLY)` and `(status api + helpers, for PR #156, ONLY)`
+    each parsed to NO section: the file read as a whole-file claim and
+    contested disjoint section-scoped lanes. The `#` in the second lead was a
+    red herring; its `, ONLY` comma was the cause. An unbalanced `)` resets the
+    depth to 0 rather than going negative, so a stray bracket cannot swallow
+    the rest of the line. Semicolons separate too: some lanes list their files
+    with `;`, and a single fragment then carried ONE lane's qualifier onto
+    every path in the line.
+    """
+    out, buf, depth = [], [], 0
+    for ch in str(segment):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(depth - 1, 0)
+        elif ch in ",;" and depth == 0:
+            out.append("".join(buf))
+            buf = []
+            continue
+        buf.append(ch)
+    out.append("".join(buf))
+    return out
+
+
 def _section_entries(text):
     """(slug, path, section) for every OPEN lane claim carrying a section qualifier."""
     for slug, seg in _files_segments(text):
-        for frag in str(seg).split(","):
+        for frag in _top_level_fragments(seg):
             section = _section_of(frag)
             if not section:
                 continue

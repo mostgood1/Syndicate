@@ -1234,7 +1234,20 @@
     if (!raw || raw === "-" || raw === "—") return "";
     const date = new Date(raw);
     if (Number.isNaN(date.getTime())) return raw;
-    return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(date);
+    return cachedDateFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(date);
+  }
+
+  // Lane surface-consistency-oversight (2026-12-08): one Intl.DateTimeFormat per (locale, options), built once.
+  // Building one is the expensive part, and the board built one per row per call: a fleet CPU profile of the first
+  // full render (12-08, 3:50 PM CST) put ~1.7 s in _movementClock / centralDateOfMs / chipCentralDate alone.
+  // `toLocaleDateString(loc, opts)` and `new Intl.DateTimeFormat(loc, opts).format()` give the same text for the
+  // same options (tests/test_board_date_format_cache.py runs both). Lazily made, so a call at load time is safe.
+  function cachedDateFormat(locale, options) {
+    const cache = cachedDateFormat._cache || (cachedDateFormat._cache = new Map());
+    const key = `${locale || ""}|${JSON.stringify(options || {})}`;
+    let fmt = cache.get(key);
+    if (!fmt) { fmt = new Intl.DateTimeFormat(locale, options); cache.set(key, fmt); }
+    return fmt;
   }
 
   // Some candidate sources leak a badge/EV-percentage string ("38.1% EV")
@@ -1639,7 +1652,7 @@
     const options = sameDay
       ? { hour: "numeric", minute: "2-digit" }
       : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
-    return new Intl.DateTimeFormat(undefined, options).format(date);
+    return cachedDateFormat(undefined, options).format(date);
   }
 
   // The sparkline's data: points of shape `{ t, v }` where a RISING v means
@@ -2842,7 +2855,7 @@
   function centralDateOfMs(ms) {
     if (ms === null || ms === undefined || Number.isNaN(ms)) return null;
     try {
-      return new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+      return cachedDateFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date(ms));
     } catch (e) {
       return null;
     }
@@ -4577,7 +4590,7 @@
       const parsed = new Date(raw);
       if (Number.isNaN(parsed.getTime())) return null;
       try {
-        return parsed.toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+        return cachedDateFormat("en-CA", { timeZone: "America/Chicago" }).format(parsed);
       } catch (e) {
         return null;
       }
@@ -5178,8 +5191,8 @@
     if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
     const parsed = new Date(`${isoDate}T00:00:00`);
     if (Number.isNaN(parsed.getTime())) return null;
-    const weekday = parsed.toLocaleDateString("en-US", { weekday: "short" });
-    const month = parsed.toLocaleDateString("en-US", { month: "short" });
+    const weekday = cachedDateFormat("en-US", { weekday: "short" }).format(parsed);
+    const month = cachedDateFormat("en-US", { month: "short" }).format(parsed);
     return `${weekday} ${month} ${parsed.getDate()}`;
   }
 
@@ -6244,7 +6257,7 @@
     // the payload is cached, and a "today" frozen into it outlives midnight.
     let today = "";
     try {
-      today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+      today = cachedDateFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
     } catch (e) {
       today = "";
     }
@@ -6258,7 +6271,7 @@
         label = "Today";
       } else {
         const parsed = new Date(`${key}T12:00:00`);
-        if (!Number.isNaN(parsed.getTime())) label = new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(parsed);
+        if (!Number.isNaN(parsed.getTime())) label = cachedDateFormat(undefined, { weekday: "short" }).format(parsed);
       }
       // BOTH STAMPS WHEN THEY DIFFER (lane `live-inplay-board-cadence`, user
       // 2026-09-19 "Honest freshness stamp"). `written_at` is the OLDER of the
@@ -6855,7 +6868,7 @@
     if (state.date === TOMORROW_ISO) return "tomorrow";
     const date = new Date(`${state.date}T12:00:00`);
     return Number.isNaN(date.getTime()) ? state.date
-      : new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(date);
+      : cachedDateFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(date);
   }
 
   function isPropRow(item) {

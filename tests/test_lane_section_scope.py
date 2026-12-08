@@ -138,3 +138,26 @@ def test_section_scopes_reports_the_declaration():
     scopes = lc.section_scopes(text)
     assert scopes[("watchdog-lane", DOC)] == "watchdog section only"
     assert scopes[("webreload-lane", DOC)] == "web reload section only"
+
+
+def test_a_comma_INSIDE_the_qualifier_keeps_the_section():
+    """Leads 2026-11-17 and 2026-12-03: `split(",")` cut a qualifier holding a
+    comma, so the file read as a whole-file claim and contested disjoint lanes.
+    The `#156` in the second lead was not the cause; its `, ONLY` was."""
+    text = _lanes(
+        _lane("a-lane", f"{DOC} (_a, _b, the x routes ONLY)"),
+        _lane("b-lane", f"{DOC} (status api + helpers above it, for PR #156, ONLY)"))
+    scopes = lc.section_scopes(text)
+    assert scopes[("a-lane", DOC)] == "_a, _b, the x routes only"
+    assert scopes[("b-lane", DOC)] == "status api + helpers above it, for pr #156, only"
+    assert lc.sections_are_disjoint(text, "a-lane", DOC)
+    assert lc.sections_are_disjoint(text, "b-lane", DOC)
+
+
+def test_semicolon_lists_scope_each_path_by_its_own_qualifier():
+    """A `;`-separated Files line used to be ONE fragment, so the first ONLY
+    qualifier was applied to every path on the line, including NEW files."""
+    text = _lanes(_lane(
+        "semi-lane", f"scripts/new.py (NEW); {DOC} (watchdog section ONLY); tests/t.py"))
+    scopes = lc.section_scopes(text)
+    assert scopes == {("semi-lane", DOC): "watchdog section only"}
