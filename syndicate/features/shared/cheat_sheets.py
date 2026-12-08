@@ -1529,6 +1529,26 @@ def restrict_books(row: dict[str, Any], books: frozenset[str] | None = None) -> 
     return out
 
 
+def restrict_card_books(card: Mapping[str, Any], books: frozenset[str] | None = None) -> Mapping[str, Any] | None:
+    """A board card re-priced at the best listed book (`restrict_books`), for the picks. Unchanged when the switch is
+    off or the board's own book is listed. None when no listed book quotes it, or when its EV at the listed price
+    (fee-net, against the board's fair) falls below VALUE_EV_PCT: the board suggested it at a price the user cannot
+    take, so it is not a pick there."""
+    books = price_books() if books is None else books
+    quote = card.get("quote") if isinstance(card.get("quote"), Mapping) else {}
+    if not books or quote.get("bookmaker") in books:
+        return card
+    row = restrict_books({**card, "quote": {**quote, "price": card.get("odds")}}, books)
+    q = row["quote"]
+    price = q.get("price")
+    if price is None:
+        return None
+    ev = ev_pct(q.get("fair_probability"), price, taker_fee(row, q.get("bookmaker"), price))
+    if ev is None or ev < VALUE_EV_PCT:
+        return None
+    return {**row, "odds": price, "ev_pct": round(ev, 2)}
+
+
 # HELD-OUT PREGAME TOTALS (default-off). A sport listed in this switch (comma-separated, e.g. "ncaab") features no
 # pregame game total: no Syndicate pick or price play on a total, and a total that would be game-line "value" is stamped
 # `held_out` instead, so the sheet still shows it as a line but neither section nor the cross-game tickets carry it,
@@ -1563,11 +1583,13 @@ def select_picks(cards: Sequence[Mapping[str, Any]], *, sport: str, day: str) ->
     """The board's suggested, pregame, main-line opportunities for this sport's games on `day`, priced inside the
     featured band, best score first."""
     primaries = alt_primaries(cards)
-    chosen = [c for c in cards
-              if c.get("suggested") and str(c.get("sport") or "").lower() == sport and _card_day(c) == day
-              and str(c.get("market_state") or c.get("lane") or "").lower() == "pregame"
-              and str(c.get("board_lane") or "opportunity") == "opportunity" and not is_alt_line(c, primaries)
-              and _pick_price_featurable(c) and not held_out_market(sport, c.get("market"))]
+    eligible = [c for c in cards
+                if c.get("suggested") and str(c.get("sport") or "").lower() == sport and _card_day(c) == day
+                and str(c.get("market_state") or c.get("lane") or "").lower() == "pregame"
+                and str(c.get("board_lane") or "opportunity") == "opportunity" and not is_alt_line(c, primaries)
+                and not held_out_market(sport, c.get("market"))]
+    # SYNDICATE_SHEETS_PRICE_BOOKS (absent = off): a pick is promoted at a book the user can bet, or not at all.
+    chosen = [r for c in eligible if (r := restrict_card_books(c)) is not None and _pick_price_featurable(r)]
     return sorted(chosen, key=lambda c: -(_num(c.get("board_score") or c.get("score")) or 0))
 
 

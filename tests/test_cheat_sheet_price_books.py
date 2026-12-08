@@ -76,3 +76,31 @@ def test_build_sport_off_differs_from_on(monkeypatch):
     on = m.build_sport("ncaab", rows, selected_date="2026-12-08", cap=10, dvp={})
     assert (off["game_lines"][0]["check"]["book"], off["game_lines"][0]["check"]["price"]) == ("bovada", 120)
     assert (on["game_lines"][0]["check"]["book"], on["game_lines"][0]["check"]["price"]) == ("draftkings", 105)
+
+
+def _card(pick_id, *, book="bovada", odds=120, prices=None, fair=0.5):
+    return {"pick_id": pick_id, "kind": "game", "sport": "nba", "event_id": "e1", "market": "spreads", "side": "home",
+            "line": -3.5, "segment": "full", "suggested": True, "market_state": "pregame", "game_date": "2026-12-08",
+            "board_score": 1.0, "board_lane": "opportunity", "player_name": None, "display_name": "Celtics",
+            "matchup": "Hawks @ Celtics", "home_team": "Celtics", "away_team": "Hawks", "odds": odds, "ev_pct": 10.0,
+            "quote": {"bookmaker": book, "fair_probability": fair, "books_quoting": 3,
+                      "book_prices": prices if prices is not None else {"bovada": 120, "draftkings": 110, "pinnacle": 115}},
+            "commence_time": "2026-12-09T00:00:00Z"}
+
+
+def test_picks_off_unchanged_on_repriced_or_dropped(monkeypatch):
+    cards = [_card("keep"),                                                   # DK 110 vs fair 0.5: +5% -> kept at DK
+             _card("thin", prices={"bovada": 120, "draftkings": -105}),      # DK -105: EV < 2% -> dropped
+             _card("none", prices={"bovada": 120})]                           # no listed book -> dropped
+    monkeypatch.delenv(ENV, raising=False)
+    assert [c["pick_id"] for c in cs.select_picks(cards, sport="nba", day="2026-12-08")] == ["keep", "thin", "none"]
+    monkeypatch.setenv(ENV, "draftkings,betmgm")
+    on = cs.select_picks(cards, sport="nba", day="2026-12-08")
+    assert [c["pick_id"] for c in on] == ["keep"]
+    pick = cs.pick_record(on[0], promoted_at="2026-12-08T15:00:00+00:00")
+    assert (pick["price"], pick["book"], pick["ev_pct"]) == (110, "draftkings", round(cs.ev_pct(0.5, 110), 2))
+
+
+def test_a_pick_already_at_a_listed_book_is_untouched():
+    card = _card("dk", book="draftkings", odds=110)
+    assert cs.restrict_card_books(card, US) is card
