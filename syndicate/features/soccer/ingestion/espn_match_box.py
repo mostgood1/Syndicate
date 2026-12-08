@@ -32,6 +32,7 @@ published file.
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from syndicate.features.soccer.ingestion.espn_lineups import extract_match_player_rows
@@ -221,6 +222,39 @@ def summary_clock_seconds(summary: dict[str, Any]) -> float | None:
     return value if value > 0.0 else None
 
 
+# PER-PLAYER CARDS IN THE BOX (soccer-owner, 2026-12-08), DEFAULT-OFF. The population grader refuses every
+# player card row (`cards_not_gradeable`, 13.6% of soccer rows over 28 days) because the box carried team card
+# counts only. ESPN's summary rosters already carry each player's `yellowCards` / `redCards` (checked on
+# 401879212 12-06: 3 players, matching keyEvents and the team totals). On, the box records them as
+# `yellow_cards` / `red_cards` and `population_outcomes_soccer` settles the two card markets from them. Off,
+# the box is byte-identical. One key for both halves, so a box can never claim cards the grader ignores.
+CARD_GRADING_ENV = "SYNDICATE_SOCCER_CARD_GRADING"
+
+
+def card_grading_on() -> bool:
+    return str(os.environ.get(CARD_GRADING_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def _player_cards(summary: dict[str, Any]) -> dict[str, tuple[int | None, int | None]]:
+    """``{player_id: (yellow, red)}`` from the summary rosters; a stat ESPN did not send is None."""
+    cards: dict[str, tuple[int | None, int | None]] = {}
+    for team_block in summary.get("rosters") or []:
+        for entry in team_block.get("roster") or []:
+            player_id = str((entry.get("athlete") or {}).get("id") or "")
+            if not player_id:
+                continue
+            values: dict[str, int | None] = {"yellowCards": None, "redCards": None}
+            for stat in entry.get("stats") or []:
+                name = stat.get("name")
+                if name in values:
+                    try:
+                        values[name] = int(float(stat.get("value")))
+                    except (TypeError, ValueError):
+                        values[name] = None
+            cards[player_id] = (values["yellowCards"], values["redCards"])
+    return cards
+
+
 def extract_player_box(summary: dict[str, Any], *, event_id: str) -> dict[str, Any]:
     """``{"home": {"team": ..., "players": [...]}, "away": {...}}`` of REAL
     per-player match lines -- minutes, goals, assists, shots, shots on target.
@@ -251,6 +285,7 @@ def extract_player_box(summary: dict[str, Any], *, event_id: str) -> dict[str, A
     else:
         minutes = compute_minutes_played(key_events, rows, match_end_seconds=clock)
 
+    cards = _player_cards(summary) if card_grading_on() else None
     box: dict[str, Any] = {}
     for row in rows:
         side = str(row.get("side") or "").strip().lower()
@@ -273,6 +308,10 @@ def extract_player_box(summary: dict[str, Any], *, event_id: str) -> dict[str, A
                 "shots_on_target": row.get("shots_on_target"),
             }
         )
+        if cards is not None:
+            yellow, red = cards.get(player_id, (None, None))
+            bucket["players"][-1]["yellow_cards"] = yellow
+            bucket["players"][-1]["red_cards"] = red
     return box
 
 
