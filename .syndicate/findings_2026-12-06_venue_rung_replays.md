@@ -324,3 +324,17 @@ pair Kalshi with the wrong bet. Replay `C:\tmp\pm_deposit\homespread*.py` (pure 
   row's line as THAT SIDE's own handicap, so (home, 2.5) means Toronto +2.5 -- the correct NO of "Charlotte by over 2.5"
   -- and that bet exists on the grid (line -2.5). The row's origin is mislabelled, its key is not.
 - Verdict: no mispricing, and the fix costs coverage. NOT BUILT. Betting change no.
+
+## 2026-12-07 ~10:45 PM CST -- Polymarket game TOTALS rung drop (built default-off; read-only replay)
+
+- 12-08 NCAAB: `ladder_not_monotonic` refused 1,500 attempts (63 of 86 totals ladders), each off by 2-8 points at a
+  rung or two of a thin book (over+under asks ~1.2). The check condemned whole ladders.
+- Built `SYNDICATE_POLYMARKET_GAME_TOTAL_RUNG_DROP` (absent = off): full-game `totals` ladders reuse the prop rung drop
+  (`_monotonic_rung_keep`, at most a third of the rungs, else whole ladder still refused). Spreads, segment and
+  team-total ladders unchanged. 4 tests (incl. a flipped ladder and a 2-rung contradiction still refused whole) + 234
+  neighbours pass.
+- Replay (`venue_gap_census.py`, CENSUS_TOTALS_GAP): NCAAB Polymarket matched 1,395-1,460 -> 1,971-1,975; ladder refusals
+  1,500 -> 118. **Against Kalshi on the same rung: n 81 -> 386, median |gap| 0.01-0.02, p90 0.03, 0 side flips.**
+  Against the board's fair (the college sim; known to run high on totals) median 0.075 -> 0.105, 18 rungs >0.25 apart
+  -- the model's disagreement, not a pairing error, since Kalshi agrees.
+- Betting change: yes when loaded (window item, needs LOAD YES).

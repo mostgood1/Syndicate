@@ -91,6 +91,7 @@ for m in k.markets_from_state(st, overlay=False):
         refused[(fam(m.get('ticker')), v.get('reason'))] += 1
 o = join_kalshi_to_board(mine, rows, selected_date=day) if mine else {'matches': []}
 mt = {x['ticker'] for x in o.get('matches') or []}
+kalshi_tot = {(str(x.get('board_event_id')), float(x['line']), x.get('board_side')): float(x['kalshi_probability']) for x in o.get('matches') or [] if x.get('market') == 'totals' and x.get('line') is not None and x.get('kalshi_probability') is not None}
 unm = collections.Counter(fam(m['ticker']) for m in mine if m['ticker'] not in mt)
 tot = len(mine) + sum(refused.values())
 print(f'KALSHI {sport}: listed {tot}, classified {len(mine)}, matched {len(mt)}, unmatched-classified {len(mine) - len(mt)}, refused {sum(refused.values())}')
@@ -113,7 +114,8 @@ def lg(s):
 NON = {'wcbb', 'nba', 'nhl', 'nfl', 'cbb', 'cfb', 'mlb', 'wnba', 'ncaab', 'ncaaf', 'lol', 'cs2', 'val', 'dota2', 'mma', 'ufc', 'atp', 'wta', 'pga', 'f1', 'box'}
 pm = [x for x in m if day in str(x.get('slug')) and ((lg(x['slug']) in PM[sport]) if sport in PM else (lg(x['slug']) not in NON))]
 o = j.join_polymarket_to_board(pm, rows, selected_date=day) if pm else {'matches': []}
-ms = {x.get('polymarket_slug') for x in o.get('matches') or []}
+ms_list = o.get('matches') or []
+ms = {x.get('polymarket_slug') for x in ms_list}
 def pf(s):
     mm = re.search(r'\d{4}-\d{2}-\d{2}-?([a-z0-9]*)', str(s)); 
     pre = str(s).split('-')[0]
@@ -121,5 +123,42 @@ def pf(s):
 unp = collections.Counter(pf(x['slug']) for x in pm if x['slug'] not in ms)
 print(f'POLYMARKET {sport}: listed {len(pm)}, matched {len(ms)}, unmatched {len(pm) - len(ms)}')
 print('  refusals', dict(sorted((o.get('refusals') or {}).items(), key=lambda kv: -kv[1])[:10]))
+if os.environ.get('CENSUS_TOTALS_GAP'):  # matched full-game totals: |venue - board fair| per side, and side flips
+    fair = {}
+    for r in grid:
+        if r.get('market') in ('totals', 'totals_alt') and (r.get('segment') or 'full') in ('full', 'full_game') and r.get('line') is not None:
+            pr = r.get('projection') or {}
+            f = pr.get('market_fair_prob_over') or pr.get('model_prob_over')
+            if f is not None:
+                fair.setdefault((str(r.get('event_id')), float(r['line'])), float(f))
+    gaps, flips = [], 0
+    for x in ms_list:
+        if x.get('market') not in ('totals', 'totals_alt') or x.get('segment') or x.get('line') is None:
+            continue
+        f = fair.get((str(x.get('board_event_id') or x.get('event_id')), float(x['line'])))
+        if f is None:
+            continue
+        f = f if x.get('side') == 'over' else 1 - f
+        pp = float(x['polymarket_probability'])
+        gaps.append(abs(pp - f))
+        flips += (pp - 0.5) * (f - 0.5) < 0 and abs(pp - f) > 0.25
+    kg, kflip = [], 0
+    for x in ms_list:
+        if x.get('market') not in ('totals', 'totals_alt') or x.get('segment') or x.get('line') is None:
+            continue
+        kp = kalshi_tot.get((str(x.get('event_id')), float(x['line']), x.get('side')))
+        if kp is None:
+            continue
+        pp = float(x['polymarket_probability'])
+        kg.append(abs(pp - kp)); kflip += (pp - 0.5) * (kp - 0.5) < 0 and abs(pp - kp) > 0.15
+    kg.sort()
+    print('  totals vs KALSHI n', len(kg), 'median', kg[len(kg)//2] if kg else None, 'p90', kg[int(0.9*len(kg))] if kg else None, 'flips>0.15', kflip)
+    gaps.sort()
+    q = lambda a: round(gaps[min(len(gaps) - 1, int(a * len(gaps)))], 3) if gaps else None
+    print('  totals gap n', len(gaps), 'median', q(0.5), 'p90', q(0.9), 'max', q(0.999), 'flips>0.25', flips)
+if os.environ.get('CENSUS_LADDERS'):
+    print('  ladder_counts', o.get('ladder_counts'))
+    for smp in o.get('ladder_samples') or []:
+        print('  LADDER', smp)
 print('  prop classes', dict(list((o.get('prop_unmatched_classes') or {}).items())[:8]))
 print('  unmatched by prefix:family', unp.most_common(15))
