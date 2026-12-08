@@ -1075,3 +1075,14 @@ the same reading, orders with a claimed `ev_pct` (futures with market none exclu
 nhl assists kalshi -8.3. At or near claimed: nba spreads_alt polymarket (haircut 0.47), ncaaf totals kalshi (0.74),
 ncaaf spreads kalshi (1.0). Realised return is slow; the decision engine's same-book CLV is the faster instrument.
 Nothing applied. Output C:/tmp/optprog_price_ev_cal.json. Betting change: no.
+
+## §23a Gate-grain calibration for the paper-first live gate `[2026-12-08 ~11:10 AM CST, session a9fdc75f]`
+
+Ask (decision engine, via the coordinator): use §23 as a re-arm VETO, so publish it nightly on the fleet at the gate's grain. Code `3049c7186`.
+- **Source.** The fleet execution ledger, archive plus document, with `full_history_orders` semantics (last copy per identity, the document wins), STREAMED. The full read alone peaked at 1.76 GB (87,913 orders); the streamed job takes 150 MB and 40 s. It refuses to run when the keyvalue document is unreadable, so it never grades the archive alone (the archive is all paper).
+- **Two populations, never pooled.** `cell_of_order` strips `paper:`, so a mixed run grades paper as live. The first trial did exactly that. Live = venue kalshi/polymarket (the gate's `LIVE_VENUES`, asserted equal in the tests). The twin = `paper:<venue>` and `paper:<venue>:ladder`.
+- **Pooled.** Live: 1,618 orders / 830 games; claimed +4.24, realised −6.99, gap −11.23 [−15.69, −7.13]. This matches §23's Portfolio Watch read. Paper twin: 55,296 / 3,658; gap −7.60 [−8.96, −6.33].
+- **Live family cells.** 48 cells, 13 graded. OVERSTATED: kalshi nba prop pregame (−27.7, n 46 / 20 g), kalshi ncaab spread pregame (−26.7, 43 / 42), kalshi nfl prop pregame (−19.9, 102 / 52) and kalshi nhl prop pregame (−11.1, 192 / 104). The paper twin flags 24 of 65 graded cells.
+- **Live in-game cells can never be graded here, by construction.** `phase_of` calls a live order in_game exactly when it carries no `ev_pct`. Their paper twins do carry ev_pct and are graded.
+- **Kalshi NCAAF h2h: yes, it is the size floor.** Settled live pregame: 39 with a claimed EV (39 games) plus 1 with market None and no EV. In-game: 15, none with an EV. The gate's n 54 is about 40 + 15. 39 < MIN_ORDERS 40, so the cell is listed "below the size floor", never tested. Read-only numbers: claimed +3.64, realised −12.32 [−32.2, +5.4], gap −15.96 [−35.7, +1.6]. The CI crosses 0, so even at the floor it would not flag today. Its twin, kalshi ncaaf h2h pregame: 1,791 / 414, gap −4.12 [−10.2, +1.7], not overstated.
+- Output: `/home/amyn/syndicate-prod/data/evaluation/price_ev_calibration/price_ev_calibration_latest.json` plus a dated copy, from supervisor job `price-ev-calibration` 12:20Z (rides the next drained up, planned 12-11). Below-floor cells carry `overstated: null` and `why`. Betting change: no.
