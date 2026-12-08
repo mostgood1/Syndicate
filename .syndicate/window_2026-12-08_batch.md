@@ -955,132 +955,185 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### A
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item A (#850 head rule, REFRESH_WORKER__SYNDICATE_BOARD_PROCESS_PARENT_RECYCLE_HEAD_RULE=loaded) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for A (board head rule (#850)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### B
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item B (#850 host headroom, REFRESH_WORKER__SYNDICATE_BOARD_PROCESS_HOST_OVERDRAFT_MB=1024) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for B (host memory headroom 1024 MB (#850)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### C
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item C (#861 one model number, SYNDICATE_LAYER2_ONE_MODEL_NUMBER=on; D rides with it) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for C (one model number (#861); D rides with it) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### D
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### E
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item E (#847 (c) rank/stake, SYNDICATE_CELL_CALIBRATION_RANK_STAKE=on) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for E (cell calibration in rank/stake (#847c)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### F
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item F (#847 (d) per-cell live probability, SYNDICATE_CELL_CALIBRATION_LIVE_PROB=on) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for F (per-cell live probability (#847d)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### G
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item G (#863 NBA pregame reuse age limit, SYNDICATE_NBA_PREGAME_REUSE_MAX_AGE_SECONDS=4500) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for G (NBA pregame reuse age limit (#863)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### H
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### I
+- NOT LOADED 2026-12-08: dropped 2026-11-30, never IN
 #### J
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item J (Polymarket stale cancel, LIVE_ODDS_WORKER__SYNDICATE_POLYMARKET_STALE_CANCEL shadow to on) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for J (Polymarket stale-order cancel shadow to on) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### K
 - LOAD NO 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item K (#845 soccer Understat splice, SYNDICATE_SOCCER_UNDERSTAT_SPLICE=1; in shots-xG mode if PR 185 is merged) in the 12-08 window?": "No, not 12-08: K"
 - LOAD NO 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for K (soccer Understat splice in shots-xG mode (#845)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- NOT LOADED 2026-12-08: LOAD NO (user "No, not 12-08: K", 12-07)
 #### L
+- NOT LOADED 2026-12-08: no LOAD YES; 12-07 GRADE INSUFFICIENT (gate not met)
 #### M
+- NOT LOADED 2026-12-08: already loaded 2026-11-29 08:23:28Z (lines_any_anonlimit_key=1 at the check)
 #### N
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### O
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item O (#869 + #874 college prior-date live pricing, SYNDICATE_PRIOR_DATE_LIVE_PRICING_SPORTS=ncaab,ncaaf,wncaab) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for O (college prior-date live pricing (#869/#874)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### P
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item P (#875 NHL live intermission resume and 60 s re-sim budget, two LIVE_ODDS_WORKER__ lines) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for P (NHL live intermission resume and 60 s re-sim (#875)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### Q
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item Q (#870 WNCAAB in-play margin anchor, SYNDICATE_COLLEGE_LIVE_INPLAY_ANCHOR_LEAGUES=wncaab) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for Q (WNCAAB in-play margin anchor (#870)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### R
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item R (NBA exact-target calibration, the data file nba_engine_config.json with exact_target_calibration=true) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for R (NBA exact-target calibration data file) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (file written 08:30:27Z) (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### S
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item S (the 2x live stake step-up: REFRESH_WORKER__SYNDICATE_LIVE_STAKE_MULTIPLIER=2 and in-play order dollars 3 to 5) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for S (2x live stake step-up) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### T
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### U
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### V
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item V (#872 CLV same-book index, REFRESH_WORKER__SYNDICATE_CLV_SAME_BOOK_INDEX=1) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for V (CLV same-book index (#872)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### W
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item W (#816 NCAAB totals spread-only refit, SYNDICATE_COLLEGE_TOTAL_SPREAD_ONLY_LEAGUES=ncaab) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for W (NCAAB totals spread-only refit (#816)) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### X
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item X (WNCAAB live spreads width scale, SYNDICATE_LIVE_SPREADS_PROB_SCALE_WNCAAB=2.81) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for X (WNCAAB live spreads width 2.81) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### Y
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item Y (NHL period lines, SYNDICATE_NHL_SEGMENT_MARKETS=all and SYNDICATE_NHL_PERIOD_PMFS=1) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for Y (NHL period lines and period PMFs) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### Z
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item Z (NHL props season blend, SYNDICATE_NHL_PROP_SEASON_BLEND=1) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for Z (NHL props season blend) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AA
+- NOT LOADED 2026-12-08: no AA GRADE PASS line and no LOAD YES
 #### AB
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AB (PR #175: Polymarket NFL props and college spreads, Kalshi NFL extra prop series; live money) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AB (Polymarket NFL props and college spreads plus Kalshi NFL props) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AC
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AC (college rung rows plus Polymarket college alt admission; live money) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AC (college alt rungs on Polymarket) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AD
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AD (college Polymarket team tokens, SYNDICATE_COLLEGE_POLYMARKET_TOKENS=on) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AD (college Polymarket team tokens) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AE
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AE (NFL rung rows plus Polymarket NFL alt admission; live money) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AE (NFL and NCAAF alt rungs on Polymarket) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AF
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AF (PR #178: Kalshi NBA half/quarter lines and LA city initials; live money) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AF (Kalshi NBA halves and quarters) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AG
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AG (PR #178: NBA team-total rows priced and joined to Kalshi team totals; live money) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AG (Kalshi NBA team totals) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AH
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AH (NHL alt puck lines and alt totals plus Polymarket NHL alt admission; live money; only if the NHL period guard is on main) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AH (NHL alt puck lines and totals on Polymarket) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AI
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AI (NBA in-play props every 180 s instead of 240; about 1k more OddsAPI credits an hour while NBA is live) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AI (NBA in-play props every 180 s) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AJ
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AJ (book grid row caps: soccer 10000, NBA 7000; adds memory; only if PR #183 is merged) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AJ (book grid row caps) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AK
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AK (NBA prop ladder rung rows on Kalshi and Polymarket; live money; only with execution's replay pass) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AK (NBA prop rung matching on Kalshi and Polymarket) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AL
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AL (in-play Kalshi/Polymarket quote streams, publish only, not a betting change; only if PR #182 is merged) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AL (in-play venue quote streams, publish only) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AM
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AM (order candidates file for execution's paper test of extra props; not a betting change) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AM (order-candidates file, paper only) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AN
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AN (max positions 25 -> 50 on the live plan; a betting change, as you asked on 12-06) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AN (max positions 25 to 50) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AO
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AO (soccer live quote-age limit 600 s -> 120 s; a betting change) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AO (soccer live quote age 600 s to 120 s) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AP
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AP (soccer settler surname match; a betting change) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AP (soccer settler surname match) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AQ
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AQ (NBA first-half team-total rows on Kalshi; live money; only with AG and only if PR 187 is merged) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AQ (Kalshi NBA first-half team totals, only with AG) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AR
 - LOAD YES 2026-12-07 5:05 PM CST, session 91d5c572, to "Load item AR (NHL team goals distribution column for execution's replay; no rows, not a betting change) in the 12-08 window?": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR"
 - LOAD YES 2026-12-07 5:12 PM CST, session da114c7f, to "Load answer for AR (NHL team goals column, no rows) in tonight's 12-08 window": "Yes, load A B C E F G J O P Q R S V W X Y Z AB AC AD AE AF AG AH AI AJ AK AL AM AN AO AP AQ AR. No, not 12-08: K"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AS
 - LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AS (Polymarket NBA halves and quarters, SYNDICATE_POLYMARKET_NBA_SEGMENT_LINES) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AT
 - LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AT (Polymarket half, quarter and NHL period spread orders, SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AU
 - LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AU (Polymarket NBA team totals, SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS; only if AG loads) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AV
 - LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AV (Kalshi college games listed home team first, SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AW
 - LOAD YES 2026-12-07 4:58 PM CST, session da114c7f, to "Load answer for AW (web home embed row cap 600, WEB__SYNDICATE_HOME_EMBED_ROW_CAP) in tonight's 12-08 window": "yes install it, load AW"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AX
 - LOAD YES 2026-12-07 7:43 PM CST, session da114c7f, to "Load answer for AX (NCAAB/WNCAAB live re-sim official-score fallback, SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK) in tonight's 12-08 window": "yes install it, load AX AY"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AY
 - LOAD YES 2026-12-07 7:43 PM CST, session da114c7f, to "Load answer for AY (college live totals without a margin anchor, SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR) in tonight's 12-08 window": "yes install it, load AX AY"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### AZ
 - LOAD YES 2026-12-07 11:17 PM CST, session da114c7f, to "Load answer for AZ (bet slip, display only) in tonight's 12-08 window": "Yes install it load AZ and BA"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
 #### BA
 - LOAD YES 2026-12-07 11:17 PM CST, session da114c7f, to "Load answer for BA (Polymarket game totals rung drop) in tonight's 12-08 window": "Yes install it load AZ and BA"
+- LOADED 2026-12-08 08:41:18Z (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST))
