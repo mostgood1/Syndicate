@@ -454,3 +454,15 @@ Asked by the coordinator for the college owner (d27f6ac09) and the NHL owner (ca
   0.027 (0.071) n 319, Polymarket 0.030 (0.077) n 414 (unchanged from off); anchored blocks Kalshi 0.095 (0.202)
   n 10, Polymarket 0.105 (0.180) n 11; unanchored non-blocks Kalshi 0.048 (0.127) n 42, Polymarket 0.055 (0.202)
   n 20, both venues above us (mean signed +0.033 / +0.056); unanchored blocks Polymarket n 2 at 0.29.
+- 12:50Z, two more for the basketball owner (12-08 replays, betting change no):
+  * Rung gap by OUR probability of the longshot side (venue devigged minus ours, on that side; EXTEND on, BLOCKS
+    off). Anchored: <10% Kalshi +0.021 (n 73) / Polymarket +0.017 (n 115); 10-30% -0.002 (215) / -0.013 (253);
+    30-50% -0.005 (30) / -0.029 (45). Unanchored: <10% +0.074 (11) / +0.115 (7); 10-30% +0.049 (16) / +0.047 (8);
+    30-50% -0.003 (16) / +0.041 (7). So the venues price our longshots ~+0.02 above us on anchored rows too (the
+    favourite-longshot part), but the unanchored excess is 2-5x that and also present at 10-30%, where anchored is
+    ~0. One slate, cells of 7-16: read as "unanchored-specific", not yet sized.
+  * `SYNDICATE_POLYMARKET_NBA_WINNING_MARGIN` (absent = off) joins `wm-<club>-<lo>-<hi>` / `-21p` legs to the owner's
+    `winning_margin` rows (146086238) on (event, club role, bucket); resolver key carries club + bucket; executor
+    refuses `winning_margin_order_cannot_check_club_or_bucket` (OrderRequest has no club or bucket). Replay: 16 of 20
+    legs matched (the other 4, SA-MEM, carry one price only: `outcomes_count_mismatch`); per-contract devig gap
+    median 0.029, max 0.069, mean signed +0.018 (venue above: the legs' overround across buckets is not removed).

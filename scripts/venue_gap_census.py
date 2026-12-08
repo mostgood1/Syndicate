@@ -26,6 +26,8 @@ SW = {'SYNDICATE_COLLEGE_RUNG_ROWS': 'on', 'SYNDICATE_KALSHI_COLLEGE_EITHER_ORDE
       'SYNDICATE_KALSHI_NBA_DOUBLES': os.environ.get('SYNDICATE_KALSHI_NBA_DOUBLES', 'on'),
       'SYNDICATE_COLLEGE_TEAM_TOTAL_ROWS': os.environ.get('SYNDICATE_COLLEGE_TEAM_TOTAL_ROWS', 'on'),
       'SYNDICATE_NHL_TEAM_ROWS': os.environ.get('SYNDICATE_NHL_TEAM_ROWS', 'on'),
+      'SYNDICATE_NBA_WINNING_MARGIN_ROWS': os.environ.get('SYNDICATE_NBA_WINNING_MARGIN_ROWS', 'on'),
+      'SYNDICATE_POLYMARKET_NBA_WINNING_MARGIN': os.environ.get('SYNDICATE_POLYMARKET_NBA_WINNING_MARGIN', 'on'),
       'SYNDICATE_POLYMARKET_TEAM_TOTAL_LEAGUES': os.environ.get('SYNDICATE_POLYMARKET_TEAM_TOTAL_LEAGUES', 'ncaab,wncaab,nhl'),
       'SYNDICATE_POLYMARKET_NHL_THREE_WAY': os.environ.get('SYNDICATE_POLYMARKET_NHL_THREE_WAY', 'on')}
 _ROOT = os.environ.get('SYNDICATE_DATA_ROOT') or os.path.expanduser('~/syndicate-prod/data')
@@ -44,6 +46,8 @@ extra = {}
 if sport == 'nba':
     from syndicate.features.shared import nba_team_total_rows as T
     extra['team_totals'] = T.add_team_total_rows(grid, now=now)
+    from syndicate.features.shared import nba_winning_margin_rows as WM
+    extra['wm_rows'] = WM.add_winning_margin_rows(grid, now=now)
     from syndicate.features.shared import nba_h2_rows as H2
     if H2.enabled():
         extra['h2_rows'] = H2.add_h2_rows(grid, now=now)
@@ -78,7 +82,7 @@ if sport == 'nhl':
 rows = []
 for r in grid:
     for s in (r.get('sides') or ['over', 'under']):
-        row = {k: r.get(k) for k in ('sport', 'kind', 'event_id', 'market', 'line', 'player_name', 'team', 'home_team', 'away_team', 'commence_time', 'segment')}
+        row = {k: r.get(k) for k in ('sport', 'kind', 'event_id', 'market', 'line', 'player_name', 'team', 'home_team', 'away_team', 'commence_time', 'segment', 'margin_lo', 'margin_hi')}
         # THE GRID'S SPREAD LINE IS THE AWAY CLUB'S HANDICAP (home covers when home - away > line; an alt ladder's -33.5
         # row prices away at +3500). Order-path (shortlist) rows carry each SIDE's own handicap, so the home side is the
         # negation -- measured 12-07: 12 shortlist home rows have a grid row only at the negated line, 0 only at the same.
@@ -258,6 +262,7 @@ if os.environ.get('CENSUS_PROP_RUNG_GAP'):  # rung rows by basis vs each venue, 
                 continue
             per.setdefault(x[cid], {})[str(x.get(side_k)).lower()] = (float(x[prob_k]), x)
         cells = collections.defaultdict(list)
+        cells_b = collections.defaultdict(list)
         for c, sides in per.items():
             if 'over' not in sides or 'under' not in sides:
                 continue
@@ -266,9 +271,35 @@ if os.environ.get('CENSUS_PROP_RUNG_GAP'):  # rung rows by basis vs each venue, 
             if hit is None or po + pu <= 0:
                 continue
             cells[(hit[1], hit[2])].append(po / (po + pu) - hit[0])
+            q = min(hit[0], 1 - hit[0])  # OUR probability of the less likely side; gap signed on THAT side
+            g_long = (po / (po + pu) - hit[0]) * (1 if hit[0] <= 0.5 else -1)
+            band = '<10' if q < 0.10 else ('10-30' if q < 0.30 else '30-50')
+            cells_b[(hit[1], hit[2], band)].append(g_long)
         for (basis, fam_), g in sorted(cells.items()):
             ab = sorted(abs(v) for v in g)
             print(f'  RUNGGAP {venue} {basis} {fam_}: n {len(g)} mean signed {sum(g)/len(g):+.3f} median {ab[len(ab)//2]:.3f} p90 {ab[int(0.9*len(ab))]:.3f}')
+        for (basis, fam_, band), g in sorted(cells_b.items()):
+            g = sorted(g)
+            print(f'  RUNGBAND {venue} {basis} {fam_} ours {band}%: n {len(g)} venue-minus-ours on the longshot side mean {sum(g)/len(g):+.3f} median {g[len(g)//2]:+.3f}')
+if os.environ.get('CENSUS_WM_GAP'):  # matched NBA winning-margin legs: venue Yes devigged per contract vs our model_prob
+    wp = {(str(r.get('event_id')), str(r.get('team') or '').lower(), r.get('margin_lo')): (r.get('projection') or {}).get('model_prob')
+          for r in grid if r.get('market') == 'winning_margin'}
+    per = {}
+    for x in ms_list:
+        if x.get('market') == 'winning_margin':
+            per.setdefault(x.get('polymarket_slug'), {})[x.get('side')] = (float(x['polymarket_probability']), x)
+    gaps = []
+    for slug, sd in per.items():
+        if 'yes' in sd and 'no' in sd:
+            py, x = sd['yes']; pn = sd['no'][0]
+            mine = wp.get((str(x.get('event_id')), str(x.get('team') or '').lower(), x.get('margin_lo')))
+            if mine is not None:
+                gaps.append((round(py / (py + pn) - mine, 3), slug.split('-wm-')[-1], round(mine, 3)))
+    ab = sorted(abs(g[0]) for g in gaps)
+    print('  wm vs POLYMARKET devigged n', len(gaps), 'mean signed', round(sum(g[0] for g in gaps) / len(gaps), 3) if gaps else None,
+          'median', ab[len(ab) // 2] if ab else None, 'max', ab[-1] if ab else None)
+    for g in sorted(gaps):
+        print('  WMGAP', g)
 if os.environ.get('CENSUS_LADDERS'):
     print('  ladder_counts', o.get('ladder_counts'))
     for smp in o.get('ladder_samples') or []:

@@ -2372,7 +2372,13 @@ def _polymarket_resolve_market(request) -> tuple | None:
         elif str(getattr(request, "segment", None) or "full").strip().lower() != _tw_segment:
             three_way_refusal = "three_way_slug_segment_is_not_ours"
 
-    if market in _TOTAL_MARKETS:
+    if market == "winning_margin":
+        # A WINNING-MARGIN leg (`polymarket_board_join.NBA_WINNING_MARGIN_ENV`) is a Yes/No contract on ONE club's
+        # margin bucket, and an `OrderRequest` carries neither the club nor the bucket, so nothing here can check the
+        # slug describes the position. Refused by name, before the Yes/No branches below could buy it unchecked.
+        # The owner's rows withhold edge, so no order arises today.
+        refusal = "winning_margin_order_cannot_check_club_or_bucket"
+    elif market in _TOTAL_MARKETS:
         # UNAMBIGUOUS. `Over` and `Under` name the side directly, and our own
         # side is already `over`/`under`.
         for position, (name, raw_price) in enumerate(zip(outcomes, prices)):

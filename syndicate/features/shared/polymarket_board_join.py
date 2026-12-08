@@ -655,6 +655,57 @@ def _tt_role_is_other_club(board_row: Mapping[str, Any], parsed: Mapping[str, An
     return bool(alias_match(sport, tokens[tokens.index("tt") + 1], other_team))
 
 
+# NBA WINNING MARGIN, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-08; basketball owner's rows 146086238).
+# ABSENT = OFF. The venue lists `astatc-nba-<away>-<home>-<date>-wm-<club>-<lo>-<hi>` (and `-wm-<club>-21p`), typed PROP,
+# Yes/No, 10 legs a game (12-08: 20 unmatched). The owner's `winning_margin` rows carry `team`, `margin_lo`,
+# `margin_hi` (None for 21+), sides yes/no. Both sides key `wm:<role>:<lo>-<hi|p>`: the venue's role from the slug's own
+# club token (away or home code, no name matching), the board's from `team` against its own home_team/away_team.
+NBA_WINNING_MARGIN_ENV = "SYNDICATE_POLYMARKET_NBA_WINNING_MARGIN"
+WINNING_MARGIN_MARKET = "winning_margin"
+
+
+def nba_winning_margin_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(NBA_WINNING_MARGIN_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def venue_winning_margin_bucket(parsed: Mapping[str, Any]) -> str | None:
+    """`wm:<role>:<lo>-<hi|p>` for an NBA winning-margin slug, else None. No env check."""
+    if _norm(parsed.get("league")) != "nba":
+        return None
+    tokens = [str(m).strip().lower() for m in parsed.get("modifiers") or []]
+    if len(tokens) not in (3, 4) or tokens[0] != "wm":
+        return None
+    club, home, away = tokens[1], str(parsed.get("home") or "").lower(), str(parsed.get("away") or "").lower()
+    if home == away:
+        return None
+    role = "home" if club == home else ("away" if club == away else None)
+    if role is None:
+        return None
+    if len(tokens) == 4 and tokens[2].isdigit() and tokens[3].isdigit() and int(tokens[2]) <= int(tokens[3]):
+        return f"wm:{role}:{int(tokens[2])}-{int(tokens[3])}"
+    if len(tokens) == 3 and tokens[2].endswith("p") and tokens[2][:-1].isdigit():
+        return f"wm:{role}:{int(tokens[2][:-1])}-p"
+    return None
+
+
+def _board_winning_margin_bucket(board_row: Mapping[str, Any], sport: Any) -> str | None:
+    if not nba_winning_margin_on() or _norm(board_row.get("sport") or sport) != "nba":
+        return None
+    team = _norm(board_row.get("team"))
+    home, away = _norm(board_row.get("home_team")), _norm(board_row.get("away_team"))
+    role = "home" if team and team == home else ("away" if team and team == away else None)
+    if role is None or home == away:
+        return None
+    try:
+        lo = int(board_row.get("margin_lo"))
+        hi = None if board_row.get("margin_hi") is None else int(board_row.get("margin_hi"))
+    except (TypeError, ValueError):
+        return None
+    return f"wm:{role}:{lo}-" + ("p" if hi is None else str(hi))
+
+
 def _board_team_total_bucket(board_row: Mapping[str, Any], sport: Any) -> str | None:
     """`tt:<role>[:h1]` for a board `team_totals` row whose `team` is one of its own clubs, else None."""
     if not team_total_league_on(board_row.get("sport") or sport):
@@ -2607,6 +2658,14 @@ def _join_polymarket_to_board_impl(
         if (
             board_market is None
             and venue_type == "SPORTS_MARKET_TYPE_PROP"
+            and str(parsed.get("prefix") or "") == "astatc"
+            and nba_winning_margin_on()
+            and venue_winning_margin_bucket(parsed) is not None
+        ):
+            board_market = WINNING_MARGIN_MARKET  # NBA_WINNING_MARGIN_ENV; bucketed just below
+        if (
+            board_market is None
+            and venue_type == "SPORTS_MARKET_TYPE_PROP"
             and str(parsed.get("prefix") or "") == "tsc"
             and team_total_league_on(parsed.get("league"))
             and nhl_team_total_yes_line(parsed) is not None
@@ -2641,7 +2700,8 @@ def _join_polymarket_to_board_impl(
         _three_way_period = _venue_nba_three_way_period(parsed, board_market)
         if _three_way_period is not None:
             board_market = THREE_WAY_MARKET
-        _venue_period = _three_way_period or _venue_team_total_bucket(parsed, board_market) or _admitted_period(
+        _wm_bucket = venue_winning_margin_bucket(parsed) if board_market == WINNING_MARGIN_MARKET else None
+        _venue_period = _three_way_period or _wm_bucket or _venue_team_total_bucket(parsed, board_market) or _admitted_period(
             parsed.get("league"), board_market, parsed["modifiers"])
         if _venue_period is None and _has_segment(parsed["modifiers"]):
             _note_out_of_scope(f"{venue_type}|SEGMENT", parsed, row)
@@ -2798,6 +2858,11 @@ def _join_polymarket_to_board_impl(
         _tt_bucket: str | None = None
         _three_way_row_period = (
             _board_nba_three_way_period(board_row, sport) if board_market == THREE_WAY_MARKET else None)
+        if board_market == WINNING_MARGIN_MARKET and nba_winning_margin_on():
+            _three_way_row_period = _board_winning_margin_bucket(board_row, sport)  # same bypass: own bucket, no line
+            if _three_way_row_period is None:
+                refuse("winning_margin_club_or_bucket_unresolved")
+                continue
         if board_market in {"team_totals", "team_total"} and team_total_league_on(board_row.get("sport") or sport):
             _tt_bucket = _board_team_total_bucket(board_row, sport)
             if _tt_bucket is None:
@@ -3564,7 +3629,11 @@ def _join_polymarket_to_board_impl(
             "board_market": str(board_row.get("market") or "").strip().lower(),
             # The period an admitted NHL period match settles on; `_resolver_key` reads it, so the row's own
             # `segment` finds this contract and a full-game row never does. Absent for every full-game match.
-            **({"segment": _row_period} if _row_period and _tt_bucket is None else {}),
+            **({"segment": _row_period} if _row_period and _tt_bucket is None and board_market != WINNING_MARGIN_MARKET
+               else {}),
+            # A WINNING-MARGIN leg keys on its club and bucket (`_resolver_key`), never a segment.
+            **({"team": board_row.get("team"), "margin_lo": board_row.get("margin_lo"),
+                "margin_hi": board_row.get("margin_hi")} if board_market == WINNING_MARGIN_MARKET else {}),
             # A TEAM TOTAL keys as the BOARD row does: its own market, its own segment, and its club (`_resolver_key`
             # puts the club in the player slot), so the two clubs' rungs at one line never share a key.
             **({"market": "team_totals", "team": board_row.get("team"),
@@ -4572,6 +4641,12 @@ def _resolver_key(record: Mapping[str, Any]) -> tuple[str, str, str, float | Non
     # symmetric: a match's market is already canonical, so only the row's spelling moves.
     # A TEAM TOTAL HAS NO PLAYER BUT HAS A CLUB, behind `NBA_TEAM_TOTALS_ENV` (absent = off): the club takes the player
     # slot, or both clubs' rungs at one line collapse to one key and one club's contract prices the other's row.
+    if market == WINNING_MARGIN_MARKET and nba_winning_margin_on():
+        team = _norm(record.get("team"))
+        if not team or record.get("margin_lo") is None:
+            return None
+        return (event_id, market, f"team:{team}:{record.get('margin_lo')}-{record.get('margin_hi')}", None,
+                str(record.get("side") or "").strip().lower(), segment)
     if market in {"team_totals", "team_total"} and _any_team_totals_on():
         team = _norm(record.get("team"))
         if not team:
