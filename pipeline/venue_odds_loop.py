@@ -66,9 +66,59 @@ _lock = threading.Lock()
 
 
 def venue_odds_loop_running() -> bool:
-    """True only when the loop thread is alive in THIS process (not merely enabled)."""
+    """True when the loop thread is alive in THIS process (not merely enabled) -- or, with
+    `SYNDICATE_BOARD_BUILD_KALSHI_SKIP_WHEN_FRESH` on, when the Kalshi artifact the loop writes is fresh.
+
+    Its one caller is `intelligence_state._board_build_kalshi_inline`, which skips the board build's
+    inline Kalshi refresh + join when this is True.
+    """
     thread = globals().get("_thread")
-    return bool(thread is not None and thread.is_alive())
+    if thread is not None and thread.is_alive():
+        return True
+    age = kalshi_artifact_fresh_age()
+    if age is None:
+        return False
+    print(f"[venue_odds_loop] BOARD_KALSHI_INLINE_SKIP reason=artifact_fresh age_s={int(age)}", flush=True)
+    return True
+
+
+KALSHI_SKIP_WHEN_FRESH_ENV = "SYNDICATE_BOARD_BUILD_KALSHI_SKIP_WHEN_FRESH"
+KALSHI_FRESH_SECONDS_ENV = "SYNDICATE_BOARD_BUILD_KALSHI_FRESH_SECONDS"
+
+
+def kalshi_artifact_fresh_age() -> float | None:
+    """The Kalshi markets artifact's age when the switch is on and it is fresh and non-empty, else None.
+
+    Lane `portfolio-monitor` `[2026-12-08]`, default OFF. Under `SYNDICATE_BOARD_BUILD_PROCESS` the board
+    build runs in a CHILD while this loop runs in the refresh-worker PARENT, so the in-process thread check
+    above is always False there and the build paid the inline refresh every time (fleet 12-08: 0
+    KALSHI_INLINE_SKIPPED in refresh-worker.log; ~35 s a build, BUDGET_STOP fetched=60 unattempted=103).
+    Gated on the OUTPUT, not the loop: `fetched_at` within `SYNDICATE_BOARD_BUILD_KALSHI_FRESH_SECONDS`
+    (default 600, floor 60). A dead parent loop leaves the artifact stale, and the build goes back to inline
+    on its own. A BETTING CHANGE: the commit then prices against the loop's latest snapshot instead of a
+    partial inline one, so it loads only in a betting-change window.
+    """
+    if str(os.environ.get(KALSHI_SKIP_WHEN_FRESH_ENV) or "").strip().lower() not in {"1", "true", "yes", "on"}:
+        return None
+    try:
+        from pipeline.kalshi_odds_refresh import _seconds_since, markets_artifact_path
+        from syndicate.features.shared.refresh_state_store import read_json_file as _read_state
+
+        state = _read_state(markets_artifact_path()) or {}
+        if not isinstance(state, dict):
+            return None
+        age = _seconds_since(state.get("fetched_at"))
+        has_markets = bool(state.get("markets"))
+        del state
+    except Exception:
+        return None
+    try:
+        max_age = max(60.0, float(str(os.environ.get(KALSHI_FRESH_SECONDS_ENV) or "600").strip()))
+    except ValueError:
+        max_age = 600.0
+    if age is None or age < 0 or age > max_age or not has_markets:
+        return None
+    return age
 
 
 def venue_odds_loop_enabled() -> bool:
