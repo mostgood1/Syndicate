@@ -1098,6 +1098,13 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # no optimizer, no publish; nothing reads it. Renices itself to 19. Trial 12-07: 243 MB peak, 39 s for NCAAF on
     # 3 board dates. 12:30Z: after the live scorecard's 11:30Z run, so the two never grade at once.
     ScheduledJob("model-scorecard-v2", 12, 30, ("scripts/publish_model_scorecard_v2.py",)),
+    # `nfl-qb-status` (lane `nfl-qb-change-adj`, football owner, 2026-12-08; pre-registration
+    # .syndicate/findings_2026-12-08_nfl_qb_change_prereg.md): every 30 min, the announced (ESPN depth chart, past
+    # Out/Doubtful) vs usual (nflverse pbp) starting QB for every NFL game not yet kicked off, appended to
+    # nfl_source/qb_status_<date>.json with E0 and E0_adj = E0 + 2.86 x. RECORD-ONLY: nothing served or bet reads it.
+    # INERT until SYNDICATE_NFL_QB_CHANGE_ADJ=shadow is in the env: absent = off, and off sends no request. ~5 ESPN
+    # GETs + 2 per team on a game day; reads the 68 MB pbp once per run (~20 s).
+    ScheduledJob("nfl-qb-status", 0, 0, ("scripts/capture_nfl_qb_status.py",), every_minutes=30),
     # `cell-grades` (lane `product-optimization-program`, evaluation owner; user 2026-12-08 05:35Z "Yes do it" to the
     # shared per-cell grade, docs/ai_context/unified_cell_grade_design.md): SHADOW. Reads the scorecard, registry,
     # tournament, cheat-sheet scorecard and slip record already published and writes

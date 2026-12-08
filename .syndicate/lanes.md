@@ -831,6 +831,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-07: lane ncaaf-segment-regrade-805 opened in this area by session a2aedafc-00e2-4541-85c9-36c840e8dab8 (scripts/lane_open.py --area football).
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); H (#835 alone: NCAAF_LIVE_TOTAL_CALIBRATION=on + LIVE_TOTALS_PROB_SCALE_NCAAF=1; #852 damping NOT loaded). owed: at Army-Navy 12-12, total_calibration.anchored > 0 and NO `NCAAF_LIVE_BLOWOUT_DAMPING on` line (a DEFECT if present); AE (football rungs, nfl+ncaaf) also loaded, see football-model-rungs; betting change: see the entry
 - CHILD 2026-12-08: lane nfl-segment-regrade-808 opened in this area by session 71e38346-b330-4696-bda3-4ebffedd0b2d (scripts/lane_open.py --area football). CLOSED 2026-12-08, GOAL MET (week 11 only; owed: user call on the registry h2h entry).
+- CHILD 2026-12-08: lane nfl-qb-change-adj opened in this area by session 617b553b-0e2f-4987-9bfc-2b4c6a617a73 (scripts/lane_open.py --area football).
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -1326,6 +1327,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: Domestic ratings + offsets + OOS fit price UEFA 1X2 within the Oct walk-forward loss (no worse than CONST/FITTED there) on this season's matches
 - Falsification test: Held-out 2026-27 league-phase log loss worse than the Oct-16 FITTED walk-forward by more than its CI, or projections missing for any scheduled UEFA fixture
 - Verification: projection file per comp-date on the fleet with every scheduled fixture; test proves no betting reader opens it; nightly grade report
+- Blocked by: none
+
+### nfl-qb-change-adj — OPEN — opened 2026-12-08 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
+- Area: football
+- Goal: Build the NFL QB-change capture to the pre-registration (.syndicate/findings_2026-12-08_nfl_qb_change_prereg.md): SYNDICATE_NFL_QB_CHANGE_ADJ=off|shadow|on (absent = off), a 30-min fleet job appending nfl_source/qb_status_<date>.json (announced ESPN depth-chart QB1 past Out/Doubtful vs usual pbp starter, x, E0, E0_adj = E0 + 2.86 x) for games not yet kicked off; shadow loaded before week 15 (12-17). on = later, a betting change (window + LOAD YES), only after the prereg's look passes.
+- Files: syndicate/features/nfl/qb_status.py (NEW), scripts/capture_nfl_qb_status.py (NEW), tests/test_nfl_qb_status.py (NEW), scripts/local_production.py (the SCHEDULED_JOBS nfl-qb-status entry ONLY)
+- Hypothesis: n/a (build to a filed pre-registration; nfl-closegame-study runs the grade)
+- Falsification test: n/a
+- Verification: tests: off sends no request and writes nothing, shadow reaches the network, E0_adj == E0 + 2.86 x; fleet: after shadow load, qb_status_<date>.json captures before each week-15 kickoff
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
