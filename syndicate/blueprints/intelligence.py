@@ -3247,7 +3247,8 @@ def intelligence_query_api():
             # saved nothing, and only a measurement of the SERVED payload caught it.
             _mirror_is_ours = "response" not in response_payload
             response_payload.setdefault("response", dict(response_payload))
-            _attach_intelligence_response_aliases(response_payload)
+            _attach_intelligence_response_aliases(
+                response_payload, skip_rationale=_row_diagnostics_drop_requested(payload))
             # `#632`: measure what this reassignment ALLOCATES and what it
             # REFUNDS. The old value -- a full copy of the previous query's
             # payload -- loses its last reference here and is freed by refcount,
@@ -3340,7 +3341,8 @@ def intelligence_query_api():
                 response_payload.setdefault("ok", True)
                 _mirror_is_ours = "response" not in response_payload   # `#632`, see above
                 response_payload.setdefault("response", dict(response_payload))
-                _attach_intelligence_response_aliases(response_payload)
+                _attach_intelligence_response_aliases(
+                response_payload, skip_rationale=_row_diagnostics_drop_requested(payload))
                 # global LAST_RESULT already declared at the top of this
                 # function -- a second nested declaration here is now a
                 # SyntaxError, since the new combined-board branch above
@@ -3408,7 +3410,8 @@ def intelligence_query_api():
             # saved nothing, and only a measurement of the SERVED payload caught it.
             _mirror_is_ours = "response" not in response_payload
             response_payload.setdefault("response", dict(response_payload))
-            _attach_intelligence_response_aliases(response_payload)
+            _attach_intelligence_response_aliases(
+                response_payload, skip_rationale=_row_diagnostics_drop_requested(payload))
             # `#632`: measure what this reassignment ALLOCATES and what it
             # REFUNDS. The old value -- a full copy of the previous query's
             # payload -- loses its last reference here and is freed by refcount,

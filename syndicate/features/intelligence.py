@@ -177,8 +177,36 @@ def _read_cached_query_response(cache_key: str) -> dict[str, Any] | None:
     return None
 
 
-def _attach_intelligence_response_aliases(response: dict[str, Any]) -> dict[str, Any]:
+# NORMALIZE ONCE (`SYNDICATE_INTEL_NORMALIZE_ONCE`, absent = off; lead from surface-consistency-oversight, 2026-12-08).
+# Profiled on the fleet at 3:26 PM CST: the home board's /api/intelligence/query spent ~28% of its profiled time in
+# `_candidate_rationale` (18,298 calls) for rows whose `rationale` the page then drops (`drop_row_diagnostics`), and the
+# same ~4,669 rows were normalized 3-4 times: `recommendations` aliases `top_opportunities`, and the nested `response`
+# mirror holds the same lists again. On: one normalization per distinct row per call (each list still gets its own
+# dict), and no rationale when the caller says the route will drop it. Display path only; the served bytes are the same.
+NORMALIZE_ONCE_ENV = "SYNDICATE_INTEL_NORMALIZE_ONCE"
+
+
+def normalize_once_on() -> bool:
+    return str(os.environ.get(NORMALIZE_ONCE_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _attach_intelligence_response_aliases(response: dict[str, Any], *, skip_rationale: bool = False) -> dict[str, Any]:
+    once = normalize_once_on()
+    skip_rationale = once and skip_rationale
+    # id(item) -> (item, normalized). The item is held so its id cannot be reused within this call.
+    memo: dict[int, tuple[Any, dict[str, Any]]] = {}
+
     def _normalize_opportunity_item(item: Any) -> dict[str, Any]:
+        if once:
+            hit = memo.get(id(item))
+            if hit is not None and hit[0] is item:
+                return dict(hit[1])
+            out = _normalize_opportunity_item_uncached(item)
+            memo[id(item)] = (item, out)
+            return dict(out)
+        return _normalize_opportunity_item_uncached(item)
+
+    def _normalize_opportunity_item_uncached(item: Any) -> dict[str, Any]:
         payload = dict(item) if isinstance(item, dict) else {}
         selection = payload.get("selection") or payload.get("pick") or payload.get("name") or payload.get("label")
         market = payload.get("market") or payload.get("market_label") or payload.get("market_key")
@@ -247,7 +275,8 @@ def _attach_intelligence_response_aliases(response: dict[str, Any]) -> dict[str,
         # through that path -- run_intelligence_query's flat recommendations
         # never had a "rationale" populated at all.
         if not _safe_text(payload.get("rationale"), ""):
-            payload["rationale"] = _candidate_rationale(payload)
+            # Skipped, the key stays (None): the route's drop then declares `_dropped_row_fields` exactly as before.
+            payload["rationale"] = None if skip_rationale else _candidate_rationale(payload)
         # _score_candidates nests this under candidate["market_fit"]
         # ({"market_fit_score": ...}); several table/chart builders already
         # flatten it back out at read time (see the market_fit.get(...)
