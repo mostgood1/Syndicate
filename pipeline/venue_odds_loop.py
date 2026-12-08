@@ -179,7 +179,7 @@ def _line_or_none(value: Any) -> float | None:
 
 def _kalshi_team_totals_on() -> bool:
     try:
-        from syndicate.features.shared.kalshi_catalogue import team_totals_on
+        from syndicate.features.shared.kalshi_catalogue import any_team_totals_on as team_totals_on
     except Exception:  # noqa: BLE001
         return False
     return team_totals_on()

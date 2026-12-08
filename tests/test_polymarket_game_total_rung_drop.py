@@ -61,3 +61,23 @@ def test_on_a_two_rung_contradiction_still_refuses_whole(monkeypatch):
     monkeypatch.setenv(mod.GAME_TOTAL_RUNG_DROP_ENV, "on")
     out = _run([_tot("2pt5", '["0.42","0.58"]'), _tot("3pt5", '["0.61","0.39"]')], [_board(2.5), _board(3.5)])
     assert out["matched"] == 0 and out["refusals"].get("ladder_not_monotonic") == 2, out["refusals"]
+
+
+def test_on_a_team_total_ladder_drops_only_its_bad_rung(monkeypatch):
+    """12-08 Boston: one club's team-total ladder (`totals@tt:away`) with a stale tail rung."""
+    import json
+
+    monkeypatch.setenv(mod.NBA_TEAM_TOTALS_ENV, "on")
+    rungs = [(107, 0.63), (109, 0.56), (111, 0.49), (113, 0.42), (115, 0.35), (117, 0.29), (119, 0.23), (121, 0.26)]
+    markets = [{"slug": f"tsc-nba-bos-atl-2026-12-08-tt-bos-fg-{n}pt5", "sportsMarketTypeV2": "SPORTS_MARKET_TYPE_TOTAL",
+                "outcomes": '["Over","Under"]', "outcomePrices": json.dumps([f"{p:.2f}", f"{1 - p:.2f}"])}
+               for n, p in rungs]
+    rows = [{"event_id": "g1", "sport": "nba", "market": "team_totals", "side": "over", "line": n + 0.5,
+             "segment": "full", "team": "Boston Celtics", "home_team": "Atlanta Hawks", "away_team": "Boston Celtics",
+             "commence_time": "2026-12-09T00:10:00Z"} for n, _p in rungs]
+    monkeypatch.delenv(mod.GAME_TOTAL_RUNG_DROP_ENV, raising=False)
+    assert mod.join_polymarket_to_board(markets, rows, selected_date="2026-12-08")["matched"] == 0
+    monkeypatch.setenv(mod.GAME_TOTAL_RUNG_DROP_ENV, "on")
+    out = mod.join_polymarket_to_board(markets, rows, selected_date="2026-12-08")
+    assert out["matched"] == 7 and out["refusals"].get("ladder_not_monotonic") == 1, out["refusals"]
+    assert 121.5 not in {m["line"] for m in out["matches"]}

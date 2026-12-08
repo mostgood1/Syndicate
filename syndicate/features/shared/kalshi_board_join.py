@@ -196,6 +196,9 @@ REASON_THREE_WAY_NO_LEG = "three_way_no_leg_is_not_a_board_bet"
 # The OTHER club's h2h row, met by a "<Club> wins" market. Not a gap: that club
 # has its own `-<CODE>` contract and is matched from it. See the join's h2h branch.
 REASON_ML_OTHER_CLUB = "moneyline_other_club_has_its_own_contract"
+# The winner families the moneyline rules below apply to. `h2h_3_way` reaches the join only from the NBA segment-winner
+# series (`kalshi_catalogue.NBA_SEGMENT_WINNERS_ENV`, absent = off): one contract per club plus TIE, as soccer's h2h.
+_MONEYLINE_KEYS = frozenset({"h2h", "h2h_3_way"})
 # A PROP contract whose game could not be pinned to one of the board rows it
 # keys onto. A prop's key is (market, player, line) -- no game -- so on a
 # doubleheader the same player's rows from BOTH halves share it, and the
@@ -1107,10 +1110,21 @@ def _board_key(row: Mapping[str, Any]) -> tuple[str, str, float] | None:
     try:
         line = float(row.get("line"))
     except (TypeError, ValueError):
-        return None
+        # A DOUBLE-DOUBLE HAS NO LINE (`kalshi_catalogue.NBA_DOUBLES_ENV`, absent = off): keyed at None, which is what
+        # the catalogue's verdict carries. Every other line-less prop row stays unindexed, as before.
+        if row.get("line") is None and market in _doubles_markets_on():
+            line = None
+        else:
+            return None
     if not market or not player:
         return None
     return (market, player, line)
+
+
+def _doubles_markets_on() -> frozenset:
+    from syndicate.features.shared.kalshi_catalogue import NBA_DOUBLES_MARKETS, nba_doubles_on
+
+    return NBA_DOUBLES_MARKETS if nba_doubles_on() else frozenset()
 
 
 def _as_float(value: Any) -> float | None:
@@ -1164,9 +1178,9 @@ def _key_line(value: Any) -> tuple[bool, float | None]:
 
 
 def _team_totals_on() -> bool:
-    from syndicate.features.shared.kalshi_catalogue import team_totals_on
+    from syndicate.features.shared.kalshi_catalogue import any_team_totals_on
 
-    return team_totals_on()
+    return any_team_totals_on()  # NBA `SYNDICATE_KALSHI_TEAM_TOTALS` or NHL `SYNDICATE_KALSHI_NHL_TEAM_TOTALS`
 
 
 def _subject_slot(market: Any, player_name: Any, team: Any) -> str:
@@ -2130,14 +2144,14 @@ def join_kalshi_to_board(
                         _refuse("unmapped_board_side")
                         continue
                     kalshi_side = board_side
-                elif market_key == "h2h" and subject == "draw":
+                elif market_key in _MONEYLINE_KEYS and subject == "draw":
                     # "Tie is the result": YES is the draw row. NO is "either
                     # club wins", which no single board row is.
                     if board_side != "draw":
                         _refuse(REASON_THREE_WAY_NO_LEG)
                         continue
                     kalshi_side = "yes"
-                elif subject and market_key == "h2h" and board_side == "draw":
+                elif subject and market_key in _MONEYLINE_KEYS and board_side == "draw":
                     # "<Club> wins" never prices the draw row, YES or NO.
                     _refuse(REASON_THREE_WAY_NO_LEG)
                     continue
@@ -2190,7 +2204,7 @@ def join_kalshi_to_board(
                         # is precisely the inversion this block exists to stop.
                         _refuse(REASON_SPREAD_ORIENTATION)
                         continue
-                    if market_key == "h2h" and not is_named:
+                    if market_key in _MONEYLINE_KEYS and not is_named:
                         # EACH CLUB'S MONEYLINE ROW TAKES ITS OWN CONTRACT, AND
                         # ONLY ON YES. Kalshi lists one market per club (`-MIN`,
                         # `-ATH`), and `kalshi_orders._side_to_kalshi` buys YES on
@@ -2374,6 +2388,10 @@ def join_kalshi_to_board(
             elif side in {"under", "u"}:
                 kalshi_price = no_price
                 kalshi_side = "no"
+            elif side in {"yes", "no"} and board_market in _doubles_markets_on():
+                # A Yes/No prop names its own leg: the board's Yes is Kalshi's YES, its No is NO.
+                kalshi_price = yes_price if side == "yes" else no_price
+                kalshi_side = side
             else:
                 _refuse("unmapped_board_side")
                 continue

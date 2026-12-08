@@ -2336,6 +2336,15 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
                       flush=True)
         except Exception:
             _LOGGER.exception("BOOK_GRID_TEAM_TOTAL_ROWS_FAILURE sport=nba date=%s", selected_date)
+        # NBA SECOND-HALF ROWS for Kalshi's KXNBA2H* (lane portfolio-monitor 2026-12-08). ABSENT = OFF. No edge.
+        try:
+            from syndicate.features.shared import nba_h2_rows as _h2_rows
+
+            if _h2_rows.enabled() and isinstance(grid, list):
+                merged["h2_rows"] = _h2_rows.add_h2_rows(grid)
+                print(f"[board_enrichment] NBA_H2_ROWS date={selected_date} {merged['h2_rows']}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_H2_ROWS_FAILURE sport=nba date=%s", selected_date)
         # NBA WINNING-MARGIN BUCKET ROWS (basketball owner, module 146086238; hook added by nhl-period-lines on
         # request 12-08). ABSENT = OFF (`SYNDICATE_NBA_WINNING_MARGIN_ROWS`); edge withheld on every row.
         try:

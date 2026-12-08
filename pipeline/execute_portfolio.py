@@ -764,7 +764,9 @@ def _run_execution(
     # day its budget back; incremented rather than re-read, because a re-read
     # between two placements in the same loop would still miss the one just
     # made if the store lags, and the local count cannot.
-    used = spent_today(normalized, venue=venue, mode=mode)
+    from syndicate.features.shared.execution_guard import budget_day_for_check
+
+    used = spent_today(budget_day_for_check(normalized, mode), venue=venue, mode=mode)
     print(
         f"[execute_portfolio] LIMITS date={normalized} mode={mode} venue={venue} "
         f"already={used} caps={caps}",
@@ -1065,6 +1067,29 @@ def _run_execution(
 
                 # Pooled across live venues: the same game on Kalshi and Polymarket is one risk.
                 ec_held = _ec.held_live_orders(_ledger_load().get("orders") or [], event_id=request.event_id)
+                # MANUAL SPORTSBOOK BETS AS HELD LEGS [2026-12-08, lane portfolio-monitor]: Amyn's own DraftKings /
+                # Fanatics bets from the decision engine's "I placed this" log, so automation does not double the
+                # same game and outcome. Off unless SYNDICATE_EVENT_CONCENTRATION_MANUAL_EXPOSURE=shadow|on.
+                from syndicate.features.shared import manual_exposure as _mx
+
+                mx_mode = _mx.mode()
+                mx_legs = _mx.manual_held_legs(request.event_id) if mx_mode != "off" else []
+                if mx_mode == "shadow" and mx_legs:
+                    mx_would = _ec.verdict_for(
+                        request,
+                        list(ec_held) + mx_legs,
+                        cap=_ec.max_event_dollars(),
+                        placed_this_pass=ec_placed.get(request.event_id, ()),
+                    )
+                    print(
+                        f"[execute_portfolio] MANUAL_EXPOSURE_SHADOW event={request.event_id}"
+                        f" manual_legs={len(mx_legs)} manual_dollars={sum(l['requested_stake_dollars'] for l in mx_legs):.2f}"
+                        f" would={mx_would.action} reason={mx_would.reason} stake={mx_would.stake:.2f}"
+                        f" blocking_key={mx_would.blocking_key} -- shadow, order unchanged",
+                        flush=True,
+                    )
+                elif mx_mode == "on" and mx_legs:
+                    ec_held = list(ec_held) + mx_legs
                 ec = _ec.verdict_for(
                     request,
                     ec_held,
@@ -2325,8 +2350,35 @@ def _polymarket_resolve_market(request) -> tuple | None:
     # checked against the venue's `yesLegIndex` below.
     signed_spread_index = None
     prop = _polymarket_gte_prop(slug, market)
+    # AN NBA SEGMENT WINNER (`polymarket_board_join.NBA_SEGMENT_WINNERS_ENV`, absent = off): a three-way leg priced as
+    # one Yes/No binary per club or draw, so it takes the soccer three-way branch below -- but only while the switch
+    # is on, and only when the slug's ONE segment is this order's own (a first-half order never takes a quarter).
+    three_way_refusal = None
+    if market == "h2h_3_way":
+        from syndicate.features.shared.polymarket_board_join import (
+            parse_slug,
+            three_way_on,
+            venue_three_way_segment,
+        )
 
-    if market in _TOTAL_MARKETS:
+        # The slug's league picks the switch: NBA `SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS`, NHL (regulation `reg`
+        # and periods p1-p3) `SYNDICATE_POLYMARKET_NHL_THREE_WAY`. Either absent = this refusal, as before.
+        _tw_parsed = parse_slug(slug) or {}
+        _tw_segment = venue_three_way_segment(_tw_parsed.get("league"), _tw_parsed.get("modifiers") or [])
+        if not three_way_on(_tw_parsed.get("league")):
+            three_way_refusal = "three_way_segment_orders_off"
+        elif _tw_segment is None:
+            three_way_refusal = "three_way_slug_segment_not_admitted"
+        elif str(getattr(request, "segment", None) or "full").strip().lower() != _tw_segment:
+            three_way_refusal = "three_way_slug_segment_is_not_ours"
+
+    if market == "winning_margin":
+        # A WINNING-MARGIN leg (`polymarket_board_join.NBA_WINNING_MARGIN_ENV`) is a Yes/No contract on ONE club's
+        # margin bucket, and an `OrderRequest` carries neither the club nor the bucket, so nothing here can check the
+        # slug describes the position. Refused by name, before the Yes/No branches below could buy it unchecked.
+        # The owner's rows withhold edge, so no order arises today.
+        refusal = "winning_margin_order_cannot_check_club_or_bucket"
+    elif market in _TOTAL_MARKETS:
         # UNAMBIGUOUS. `Over` and `Under` name the side directly, and our own
         # side is already `over`/`under`.
         for position, (name, raw_price) in enumerate(zip(outcomes, prices)):
@@ -2495,7 +2547,9 @@ def _polymarket_resolve_market(request) -> tuple | None:
             break
         if outcome_index is None:
             refusal = "yes_no_side_unpriced"
-    elif market not in _team_outcome_markets():
+    elif three_way_refusal is not None:
+        refusal = three_way_refusal
+    elif market not in _team_outcome_markets() and market != "h2h_3_way":
         # THE SAFETY NET, and the whole reason corners was silent for as long
         # as the join has produced corners matches.
         #
