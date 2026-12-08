@@ -1652,6 +1652,16 @@ def soccer_asian_lines_on(env: Mapping[str, str] | None = None) -> bool:
     return raw in {"1", "on", "true", "yes"}
 
 
+BASKETBALL_WHOLE_LINES_ENV = "SYNDICATE_LIVE_BASKETBALL_WHOLE_LINES"
+BASKETBALL_WHOLE_LINE_SPORTS = frozenset({"nba", "ncaab", "wnba", "wncaab"})
+
+
+def basketball_whole_lines_on(env: Mapping[str, str] | None = None) -> bool:
+    """Push-aware whole basketball spreads/totals (see price_distribution_market). Absent / anything else = off."""
+    raw = str((os.environ if env is None else env).get(BASKETBALL_WHOLE_LINES_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
 def line_legs(line: float) -> tuple[float, ...]:
     """The half-stake legs of a line: an Asian quarter line (x.25 / x.75) splits into its two neighbours."""
     scaled = float(line) * 4
@@ -1802,6 +1812,22 @@ def price_distribution_market(
             # The precision gate judges the sims that decide the bet: a refunded (pushed) stake carries no information.
             try:
                 sims = max(1, int(round(float(sims) * asian[1])))
+            except (TypeError, ValueError):
+                pass
+            out["decisive_sims"] = sims
+    # BASKETBALL WHOLE LINES, PUSH-AWARE (basketball owner, lane nba-live-projection, 2026-12-08; switch absent = off).
+    # Same defect as the soccer block above at a whole spread/total. Measured on the fleet's live_gameline_ledger
+    # 11-21..12-07, full-game rows, mean over/home edge_pp whole vs half: NBA spreads -1.32 vs -0.14 (10% of priced
+    # rows are whole), NCAAB spreads -1.02 vs +0.97 (2%); totals within ~0.3 pp. Whole lines only -- a basketball half
+    # line is unchanged, and basketball books quote no quarter lines.
+    elif basketball_whole_lines_on() and str(sport or "").strip().lower() in BASKETBALL_WHOLE_LINE_SPORTS \
+            and float(line_value).is_integer():
+        whole = push_aware_line_prob(dist, line_value, over_side=token in {"over", "o", "home", "1"})
+        model_prob = whole[0] if whole is not None else None
+        if whole is not None:
+            out["line_pricing"] = whole[2]
+            try:
+                sims = max(1, int(round(float(sims) * whole[1])))
             except (TypeError, ValueError):
                 pass
             out["decisive_sims"] = sims
