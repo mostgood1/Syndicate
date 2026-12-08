@@ -891,6 +891,19 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - Added by lane `fleet-ops-owner` at the coordinator's request (22:55Z 12-07); INSTALL approved by the user's own "yes
   install it, load AW" (22:58Z 12-07). Rehearsals A..AW (`w1208_pmcov/rehearsal_a_to_aw.sh`, plus `_ncaaf`) PASS.
 
+### AX, AY — college basketball live-coverage fixes (BETTING changes; added 2026-12-08)
+
+- AX: APPEND GLOBAL `SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK=on` (`cf8235769`): the NCAAB/WNCAAB live re-sim resumes
+  from ESPN's official score on a play-by-play mismatch instead of refusing `pbp_score_mismatch`. Kit
+  `w1208_ncaabofficial/kit_env_ncaabofficial.sh`.
+- AY: APPEND GLOBAL `SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR=on` (`75d36a3b3`): a live college game with no margin
+  anchor publishes totals only (margins withheld, h2h/spread rows refused by name). Kit
+  `w1208_collegetotals/kit_env_collegetotals.sh`.
+- Both moved here from the 12-22 queue below on the user's "include tonight" (01:37Z 12-08, relayed by the coordinator);
+  INSTALL approved by the user's own "yes install it, load AX AY" (01:43Z 12-08). Lane `college-basketball-owner`.
+  Rehearsals A..AY (`w1208_pmcov/rehearsal_a_to_ay.sh`, plus `_ncaaf`) PASS. Revert: remove the line, then a drained
+  full down/up.
+
 ## Not in the batch (no load yes, no kit line, or already loaded)
 
 - The `SYNDICATE_COLLEGE_POLYMARKET_TOKENS` and `SYNDICATE_COLLEGE_RUNG_ROWS` entries below are now items AD and AC (2026-12-06).
@@ -1041,3 +1054,7 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 - LOAD YES 2026-12-07 4:47 PM CST, session da114c7f, to "Load answer for AV (Kalshi college games listed home team first, SYNDICATE_KALSHI_COLLEGE_EITHER_ORDER) in tonight's 12-08 window": "yes install it, load AS AT AU AV"
 #### AW
 - LOAD YES 2026-12-07 4:58 PM CST, session da114c7f, to "Load answer for AW (web home embed row cap 600, WEB__SYNDICATE_HOME_EMBED_ROW_CAP) in tonight's 12-08 window": "yes install it, load AW"
+#### AX
+- LOAD YES 2026-12-07 7:43 PM CST, session da114c7f, to "Load answer for AX (NCAAB/WNCAAB live re-sim official-score fallback, SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK) in tonight's 12-08 window": "yes install it, load AX AY"
+#### AY
+- LOAD YES 2026-12-07 7:43 PM CST, session da114c7f, to "Load answer for AY (college live totals without a margin anchor, SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR) in tonight's 12-08 window": "yes install it, load AX AY"

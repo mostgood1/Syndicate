@@ -74,3 +74,25 @@ anytime is a long-shot market with no live-money orders seen. **Not built: too s
 - The mechanism worth a lane, if anytime matters: shrink each player's goal rate toward a position prior with a
   stabilizer FITTED on goals (a rare event wants thousands of minutes, not 180), for the ESPN leagues and as a
   floor for Understat. Re-fit, per the engine standard, since it moves team goal allocation.
+
+## 4. Follow-up (2026-12-07 evening): the ESPN goal-shrink stabilizer, fitted
+
+The worked example in s2 is the ESPN goal shrink's 180-minute stabilizer. Fitted held out on the fleet's logs
+(`C:/SyndicateProd/soccer_owner/prop_appear/stabfit.py`, `stabfit2.py`), mean Poisson log-lik per appearance
+relative to S = 180 (higher is better):
+
+| fit | n appearances | S 360 | S 720 | S 1,080 | S 1,500 | S 2,000 | S 3,000 | best |
+|---|---|---|---|---|---|---|---|---|
+| production-shaped, goals: 2025 players row (what the dedupe keeps) -> every 2026 appearance | 9,163 | +0.0076 | +0.0113 | **+0.0118** | +0.0115 | +0.0108 | +0.0095 | 1,080 |
+| same, assists (`xa_per90`) | 9,163 | +0.0081 | +0.0128 | +0.0141 | **+0.0144** | +0.0144 | +0.0139 | 1,500 |
+| within-season 2025 splits (40/60/80%), goals | 46,716 | +0.0076 | +0.0123 | +0.0137 | +0.0142 | **+0.0143** | +0.0139 | 2,000 |
+| same, assists | 46,716 | +0.0084 | +0.0141 | +0.0162 | +0.0172 | +0.0177 | **+0.0180** | 3,000 |
+| check: big-5 goals, within-season | 57,498 | +0.0079 | +0.0130 | +0.0145 | +0.0152 | **+0.0153** | +0.0150 | 2,000 |
+
+Every fit puts the optimum 6-17x above 180, and S = 1,500 is within 0.0003 of the best in every row. Built
+default-off: `SYNDICATE_SOCCER_ESPN_GOAL_SHRINK_STABILIZER` (absent, malformed, <= 0 or > 20,000 = 180 = today;
+the audit's `espn_goal_shrink.stabilizer` and the `SOCCER_ESPN_GOAL_SHRINK ... stabilizer=` log line show the value
+in use). Recommended value 1500. Scope: ESPN-sourced leagues only (Belgian Pro League, Championship, Eredivisie,
+Primeira Liga); Understat and ASA rows are untouched. Team totals do not move (player shares re-normalise).
+**Setting it is a BETTING change** (ESPN-league scorer/assist prices). Owed before any load: a served-price replay on
+a rebuilt slate (the fits above score the input rate, not the priced row).

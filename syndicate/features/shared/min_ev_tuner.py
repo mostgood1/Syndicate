@@ -169,6 +169,56 @@ def tuner_mode() -> str:
     return MODE_SHADOW
 
 
+# --------------------------------------------------------------------------
+# Whole-cell CLV rule (lane syndicate-decision-engine, 2026-12-06;
+# `.syndicate/findings_2026-12-06_suggested_clv_root_cause.md`)
+# --------------------------------------------------------------------------
+# The marginal-band rule above has held every cell since it shipped (99 of 99
+# `hold` on 12-06), while whole cells lose to the close after fees with a CI
+# that excludes 0 (NCAAB totals -2.65 pp, NFL receptions -2.23 pp, ...). This
+# second rule reads the WHOLE cell's fee-net same-book CLV, clustered by event:
+# a cell whose CLV is significantly negative over enough events is cut at the
+# ceiling -- a stricter bar, never a closed door, so the 2026-09-16 decision
+# ("every prop and game line is its own entity") stands: each row is still
+# judged on its own EV, and a row clearing the ceiling clears every cell.
+#
+# MODES (`SYNDICATE_MIN_EV_TUNER_CELL_CLV`): `off` -- the DEFAULT, absent or
+# unrecognised -- computes nothing; `shadow` records each cell's verdict in the
+# nightly state and log line and changes no cut; `apply` makes commit use the
+# ceiling for a `loses` cell. `apply` is a betting change.
+_ENV_CELL_CLV = "SYNDICATE_MIN_EV_TUNER_CELL_CLV"
+CELL_CLV_LOSES = "loses"
+CELL_CLV_BEATS = "beats"
+CELL_CLV_UNCLEAR = "unclear"
+CELL_CLV_INSUFFICIENT = "insufficient_clv_events"
+_CELL_CLV_MIN_EVENTS = 30
+
+
+def cell_clv_mode() -> str:
+    raw = str(os.environ.get(_ENV_CELL_CLV) or "").strip().lower()
+    if raw == MODE_SHADOW:
+        return MODE_SHADOW
+    if raw == MODE_APPLY:
+        return MODE_APPLY
+    return MODE_OFF
+
+
+def cell_clv_verdict(evidence: Mapping[str, Any], *, params: Mapping[str, float]) -> dict[str, Any]:
+    """The whole cell's CLV verdict. Pure. `loses` carries the cut it would impose."""
+    n = int(evidence.get("clv_events") or 0)
+    avg, t = evidence.get("avg_clv_pct"), evidence.get("clv_t")
+    out: dict[str, Any] = {"clv_events": n, "avg_clv_pct": avg, "clv_t": t, "clv_basis": evidence.get("clv_basis")}
+    if n < _CELL_CLV_MIN_EVENTS:
+        return {**out, "verdict": CELL_CLV_INSUFFICIENT, "cut_pct": None}
+    if t is None:
+        return {**out, "verdict": CELL_CLV_UNCLEAR, "cut_pct": None}
+    if t <= -params["z"]:
+        return {**out, "verdict": CELL_CLV_LOSES, "cut_pct": float(params["ceiling_pct"])}
+    if t >= params["z"]:
+        return {**out, "verdict": CELL_CLV_BEATS, "cut_pct": None}
+    return {**out, "verdict": CELL_CLV_UNCLEAR, "cut_pct": None}
+
+
 def knobs() -> dict[str, float]:
     out: dict[str, float] = {}
     for name, (env_key, default, low, high) in _KNOBS.items():
@@ -831,6 +881,8 @@ def compute_proposals(
     out_cells: dict[str, dict[str, Any]] = {}
     actions: dict[str, int] = {}
     pool_contexts: dict[str, dict[str, Any]] = {}
+    cell_clv_on = cell_clv_mode() != MODE_OFF
+    cell_clv_verdicts: dict[str, int] = {}
     for key, group in sorted(cells.items()):
         prior = prior_cells.get(key) if isinstance(prior_cells.get(key), Mapping) else {}
         # The OVERRIDE, or None for a cell that has never moved -- which keeps
@@ -875,6 +927,10 @@ def compute_proposals(
         }
         if action == ACTION_HOLD and prior.get("moved_at"):
             entry["moved_at"] = prior.get("moved_at")
+        if cell_clv_on:
+            verdict = cell_clv_verdict(evidence, params=params)
+            entry["cell_clv"] = verdict
+            cell_clv_verdicts[verdict["verdict"]] = cell_clv_verdicts.get(verdict["verdict"], 0) + 1
         out_cells[key] = entry
         flats, band_clvs = _band_event_values(
             marginal_rows, trailing_events=int(params["trailing_events"]), clv_scopes=clv_scopes,
@@ -922,6 +978,8 @@ def compute_proposals(
         "clv_basis": clv_on,
         "pooling": pooling,
         "pooled_actions": dict(sorted(pooled_actions.items())),
+        "cell_clv_mode": cell_clv_mode(),
+        "cell_clv_verdicts": dict(sorted(cell_clv_verdicts.items())),
         "base_min_ev_pct": float(base_min_ev_pct),
     }
 
@@ -939,7 +997,9 @@ def run_nightly(
     the same in shadow and apply; only `effective_min_ev_pct` reads the mode.
     """
     mode = tuner_mode()
-    if mode == MODE_OFF:
+    # The whole-cell CLV rule needs tonight's verdicts even when the band tuner is off
+    # (its own switch; otherwise `apply` would read stale or missing verdicts).
+    if mode == MODE_OFF and cell_clv_mode() == MODE_OFF:
         return {"ran": False, "reason": "off"}
     current = now or _utc_now()
     today = current.strftime("%Y-%m-%d")
@@ -998,6 +1058,8 @@ def run_nightly(
         "clv_basis": result["clv_basis"],
         "pooling": result["pooling"],
         "pooled_actions": result["pooled_actions"],
+        "cell_clv_mode": result["cell_clv_mode"],
+        "cell_clv_verdicts": result["cell_clv_verdicts"],
         "skipped": result["skipped"],
         "actions": result["actions"],
         "cells": dict(list(result["cells"].items())[:_PROPOSAL_CELLS_CAP]),
@@ -1016,9 +1078,21 @@ def run_nightly(
         f" actions={result['actions']} skipped={result['skipped']}"
         f" clv_basis={result['clv_basis']}"
         f" pooling={result['pooling']} pooled_actions={result['pooled_actions']}"
-        f" base={result['base_min_ev_pct']} moves={len(moves)}",
+        f" base={result['base_min_ev_pct']} moves={len(moves)}"
+        f" cell_clv={result['cell_clv_mode']} cell_clv_verdicts={result['cell_clv_verdicts']}",
         flush=True,
     )
+    if result["cell_clv_mode"] != MODE_OFF:
+        for key, entry in result["cells"].items():
+            verdict = entry.get("cell_clv") if isinstance(entry.get("cell_clv"), Mapping) else {}
+            if verdict.get("verdict") in (CELL_CLV_LOSES, CELL_CLV_BEATS):
+                print(
+                    "[min_ev_tuner] MIN_EV_TUNER_CELL_CLV "
+                    f"mode={result['cell_clv_mode']} cell={key} verdict={verdict.get('verdict')}"
+                    f" clv_events={verdict.get('clv_events')} avg_clv_pct={verdict.get('avg_clv_pct')}"
+                    f" clv_t={verdict.get('clv_t')} cut_pct={verdict.get('cut_pct')}",
+                    flush=True,
+                )
     for move in moves:
         print(
             "[min_ev_tuner] MIN_EV_TUNER_MOVE "
@@ -1041,7 +1115,7 @@ def maybe_run_nightly(*, now: datetime | None = None) -> dict[str, Any]:
     The in-process memo keeps the per-cycle cost at a clock read; the
     persisted `last_run_date` keeps a restart from running twice in a day.
     """
-    if tuner_mode() == MODE_OFF:
+    if tuner_mode() == MODE_OFF and cell_clv_mode() == MODE_OFF:
         return {"ran": False, "reason": "off"}
     current = now or _utc_now()
     today = current.strftime("%Y-%m-%d")
@@ -1078,14 +1152,44 @@ def effective_min_ev_pct(
 
     In `shadow` and `off` this returns the base unconditionally -- the shadow
     readout is computed beside it by `shadow_cut_line`, never instead of it.
+
+    The whole-cell CLV rule is read only when `SYNDICATE_MIN_EV_TUNER_CELL_CLV`
+    is `apply` (its own switch, independent of the tuner's mode): a `loses` cell
+    is cut at the higher of the line above and the rule's ceiling (`cell_clv`).
     """
     mode = mode or tuner_mode()
-    if mode != MODE_APPLY:
-        return float(base_min_ev_pct), "base"
-    override = shadow_cut_line(row, selected_date=selected_date, state=state)
-    if override is None:
-        return float(base_min_ev_pct), "base"
-    return override, "tuned_cell"
+    cut, source = float(base_min_ev_pct), "base"
+    if mode == MODE_APPLY:
+        override = shadow_cut_line(row, selected_date=selected_date, state=state)
+        if override is not None:
+            cut, source = override, "tuned_cell"
+    if cell_clv_mode() == MODE_APPLY:
+        clv_cut = cell_clv_cut_line(row, selected_date=selected_date, state=state)
+        if clv_cut is not None and clv_cut > cut:
+            cut, source = clv_cut, "cell_clv"
+    return cut, source
+
+
+def cell_clv_cut_line(
+    row: Mapping[str, Any],
+    *,
+    selected_date: str,
+    state: Mapping[str, Any] | None = None,
+) -> float | None:
+    """The whole-cell CLV rule's cut for the row's cell, or None unless the cell `loses`."""
+    key = cell_key(row.get("venue"), row.get("sport"), row.get("market"), selected_date)
+    if key is None:
+        return None
+    cells = (state if state is not None else load_state()).get("cells")
+    entry = cells.get(key) if isinstance(cells, Mapping) else None
+    verdict = entry.get("cell_clv") if isinstance(entry, Mapping) else None
+    if not isinstance(verdict, Mapping) or verdict.get("verdict") != CELL_CLV_LOSES:
+        return None
+    value = _as_float(verdict.get("cut_pct"))
+    params = knobs()
+    if value is None or not params["floor_pct"] <= value <= params["ceiling_pct"]:
+        return None
+    return value
 
 
 def shadow_cut_line(
