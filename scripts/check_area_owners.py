@@ -67,6 +67,9 @@ MAX_CHILDREN = 4
 QUIET_DAYS = 7
 STALE_CHILD_DAYS = 7
 LEAD_CONFIRM_DAYS = 7
+LEAD_STALE_DAYS = 21
+LEAD_DATE_RE = re.compile(r"^- \[ \] (20\d\d-\d\d-\d\d)")
+LEAD_AREA_RE = re.compile(r"\barea:([a-z0-9][a-z0-9-]*)")
 LEADS = REPO / ".syndicate" / "leads.md"
 GUESS_RE = re.compile(r"area:([a-z0-9][a-z0-9-]*) \(ledger guess (20\d\d-\d\d-\d\d)")
 
@@ -263,7 +266,7 @@ def check(owners_text: str, lanes_text: str, today: dt.date) -> list[tuple[str, 
 
 def advisories(owners_text: str, lanes_text: str, leads_text: str,
                today: dt.date) -> list[tuple[str, str]]:
-    """Owner to-dos that are not ledger faults: stale children and unconfirmed lead areas."""
+    """Owner to-dos that are not ledger faults: stale children, unconfirmed lead areas, stale leads."""
     areas = parse_owners(owners_text)
     owners = {r["owner"] for r in areas.values() if r["owner"]}
     out: list[tuple[str, str]] = []
@@ -278,6 +281,7 @@ def advisories(owners_text: str, lanes_text: str, leads_text: str,
         if age > STALE_CHILD_DAYS:
             out.append(("STALE_CHILD", f"{slug} ({ln['area'] or '?'}): newest entry {newest}, {age} days ago"))
     per_area: dict[str, int] = {}
+    stale: dict[str, list[str]] = {}
     in_open = False
     for line in leads_text.splitlines():
         if line.startswith("## "):
@@ -285,11 +289,17 @@ def advisories(owners_text: str, lanes_text: str, leads_text: str,
             continue
         if not in_open or not line.startswith("- [ ]"):
             continue
+        d = LEAD_DATE_RE.match(line)
+        if d and (today - dt.date.fromisoformat(d.group(1))).days > LEAD_STALE_DAYS:
+            a = LEAD_AREA_RE.search(line)
+            stale.setdefault(a.group(1) if a else "?", []).append(d.group(1))
         m = GUESS_RE.search(line)
         if m and (today - dt.date.fromisoformat(m.group(2))).days > LEAD_CONFIRM_DAYS:
             per_area[m.group(1)] = per_area.get(m.group(1), 0) + 1
     for area, n in sorted(per_area.items()):
         out.append(("LEAD_UNCONFIRMED", f"{area}: {n} open lead(s) still tagged 'ledger guess ... owner confirm'"))
+    for area, dates in sorted(stale.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        out.append(("LEAD_STALE", f"{area}: {len(dates)} open lead(s) older than {LEAD_STALE_DAYS} days, oldest {min(dates)}; take, close or re-date each"))
     return out
 
 
