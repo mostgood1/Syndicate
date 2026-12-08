@@ -718,6 +718,7 @@ death, never life — do not invert it.
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); AO (soccer live quote age 120 s) and AP (settler surname match). owed: AO quote-age refusals on the first soccer live slate; AP player_not_in_box voids at the next scorecard run; betting change: see the entry
 - CHILD 2026-12-08: lane uefa-display-sims opened in this area by session soccer-owner-thread (scripts/lane_open.py --area soccer).
 - CHILD 2026-12-08: lane soccer-asian-line-pricing opened in this area by session soccer-owner-thread (scripts/lane_open.py --area soccer).
+- 2026-12-08 ~4:55 PM CST OWNER ROUND: live-rail gaps worked. Whole + quarter soccer lines were mispriced, not unpriced (push counted as a loss; whole lines ~-16 pp both sides on the ledger) -> PR 232 default-off, child lane soccer-asian-line-pricing. Live BTTS: recorded for a forward grade (same PR, record only); corners stays unpriced on H36. Scorecard 12-08 11:30Z (7d) soccer ungraded 36.6%: cards 14.3%, player_not_in_box 10.8%, dnp_void 10.7%, quarter-split 0.15%; AP's effect is owed at the 12-09 11:30Z run. OWED 12-09 after the 8:05 AM CST UEFA up: web + refresh-worker carry SYNDICATE_SOCCER_UEFA_PROJECTIONS=1, a projection file per UEFA comp-date with every 12-09/12-10 fixture, a UCL card shows the projection panel, live-odds-worker unchanged. Betting change no.
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
@@ -1274,6 +1275,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: With the switch on in a replay of the same ledger rows, whole/quarter mean edge stays more than 3 pp below the half-line mean
 - Verification: Unit tests (off = byte-identical, whole/quarter/half formula); fleet replay of 12-05..12-08 rows; load only in a window with LOAD YES
 - Blocked by: none
+- WORK 2026-12-08 ~4:55 PM CST: BUILT DEFAULT-OFF on PR 232 (branch claude/project-thread-fu4pic). (1) `SYNDICATE_LIVE_SOCCER_ASIAN_LINES`: price_distribution_market prices soccer whole/quarter lines as q = win/(win+lose) over the half-stake legs; half lines unchanged; display path shares it. Fleet ledger 12-05..12-08 replay (survival from neighbouring half lines, same tick): spreads whole -16.7 -> -2.0 pp (n 2,956), totals whole -19.4 -> -7.7 (n 1,907; half baseline -4.9), spreads quarter +7.2 -> +0.7 (n 990), totals quarter +2.1 -> -4.6 (n 478). Falsification (> 3 pp below half) NOT met: totals whole 2.9 pp under. BETTING change when set: window + Amyn's LOAD YES. (2) `SYNDICATE_SOCCER_LIVE_BTTS_HISTORY` (record only, betting change no): live BTTS prob + sims into projection_history for a forward grade vs in-play books (12-07: 454 in-play btts quotes incl. Pinnacle/Polymarket). Live corners stays unpriced (H36 2026-11-15: +0.0099 [-0.0053, +0.0268] vs book). Tests 18 + 3 new, 173 related pass. Lead: other sports' whole lines have the same push shape (NFL key numbers) -> coordinator.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
