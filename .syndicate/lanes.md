@@ -857,6 +857,7 @@ death, never life — do not invert it.
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); W, X (WNCAAB spreads k 2.81), AX (official-score fallback), AY (totals without anchor); AC (college rung rows) and AD (college Polymarket tokens), whose lanes are CLOSED, owed here. owed: W refit line; X ledger rows with prob_scale 2.81 on the first WNCAAB slate; AX scoreSource=official_fallback lanes; AY totals-only lanes vs no_margin_anchor; AC rung row counts; AD resolved-name counts; betting change: see the entry
 - CHILD 2026-12-08: lane college-team-total-rows opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - CHILD 2026-12-08: lane college-venue-margin-anchor opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
+- CHILD 2026-12-08 (CLOSED 2026-12-08, GOAL MET): lane ncaab-segment-regrade-763 opened in this area by session 2bef2e05-c5a9-4afd-8174-283f8d298abc (scripts/lane_open.py --area college-basketball).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - **TRIMMED 2026-12-08 by `scripts/trim_lane_narrative.py`. 38 lines / 20808 B of HISTORY moved VERBATIM to `lanes_history.md` under `## TRIMMED FROM lanes.md — 2026-12-08 (fleet-ops-owner)`; nothing summarised, nothing deleted, fully reversible. KEPT: the header, the contract keys and their subtrees, the newest dated entry, every line still marking work OUTSTANDING, and every CLAIM-BEARING line — which lines those are was MEASURED by removal, not grepped. Block was 23023 B. by scripts/ledger_budget_trim.py
@@ -1302,6 +1303,17 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: keep lanes.md under its cap with scripts/ledger_budget_trim.py, verified, ledger-only
 - Files: none (ledger-only)
 - Trimmed (history moved verbatim to lanes_history.md): fleet-ops-owner, portfolio-monitor, layer2-rail-monitor, surface-consistency-oversight, cheat-sheets. Skipped: cheat-sheet-optimization (already trimmed). Claims 521 and OPEN 62 unchanged; invariants match the origin/main baseline (same 8 contested files).
+
+### ncaab-segment-regrade-763 — CLOSED 2026-12-08 — opened 2026-12-08 — session 2bef2e05-c5a9-4afd-8174-283f8d298abc
+- Area: college-basketball
+- Goal: Run the pre-registered #763/#736 re-grade of college live half lines (.syndicate/findings_2026-11-16_college_segment_regrade.md) on nights 11-13..12-06 with grader blob dbcdcce69a22, read-only on the fleet, and record the eight tests and P1-P5 in RESULTS
+- Files: .syndicate/findings_2026-11-16_college_segment_regrade.md, docs/ai_context/todo.md (#763 section only), .syndicate/log/2026-12-08.md, .syndicate/deploys.md (READING append)
+- Hypothesis: P1: no primary test passes (registered 11-16)
+- Falsification test: any of the eight primary tests PASSES (>=30 games and Bonferroni upper bound < 0)
+- Verification: result.json written by one --grade run; RESULTS section committed on main
+- Blocked by: none
+- Goal (verbatim): Run the pre-registered #763/#736 re-grade of college live half lines (.syndicate/findings_2026-11-16_college_segment_regrade.md) on nights 11-13..12-06 with grader blob dbcdcce69a22, read-only on the fleet, and record the eight tests and P1-P5 in RESULTS
+- **GOAL: MET** 2026-12-08 1:11 PM CST. result.json from one scored --grade run (attempt 1 aborted before any score: launcher interpreter lacked numpy); RESULTS in the findings file. Hypothesis HOLDS on 1,105 games: 0 of 8 pass, #763 pricing stays off, no decision owed. P1/P2/P3/P5 held, P4 failed. Nothing on the fleet changed. betting change: no
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
