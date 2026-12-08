@@ -23,7 +23,8 @@ on periods 1-3 by `bet_status_nhl`). They read hockeysim's per-club settled goal
 (`team_goal_pmfs`, written only under `SYNDICATE_NHL_TEAM_GOAL_PMFS`); without that column no row is added. Books quote
 neither market on the NHL grid, so there is no main line to anchor to: the level is the calibrated sim's, which is
 itself fitted to the game's market total and moneyline. Edge withheld by name, as for the rungs. Venue demand on 12-06:
-Polymarket 72 team-total and 18 regulation markets, Kalshi 100 KXNHLTEAMTOTAL. Period rungs wait for batch item Y.
+Polymarket 72 team-total and 18 regulation markets, Kalshi 100 KXNHLTEAMTOTAL. The same switch adds a P1-P3 `h2h_3_way` row per
+game from `period_pmfs` (12-08), unless a book's three-way is already on the grid for that segment.
 """
 from __future__ import annotations
 
@@ -164,21 +165,22 @@ def add_nhl_team_rows(grid: list[Any], index: Any, *, now: Any = None,
 
     events: dict[Any, dict[str, Any]] = {}
     have_tt: set[tuple[Any, str, float]] = set()
-    have_3way: set[Any] = set()
+    have_3way: set[tuple[Any, str]] = set()
     for row in grid:
         if not isinstance(row, Mapping) or str(row.get("kind") or "") != "game":
             continue
-        if str(row.get("segment") or "full").strip().lower() not in {"", "full"}:
-            continue
         event = row.get("event_id")
         market = str(row.get("market") or "").strip().lower()
+        segment = str(row.get("segment") or "full").strip().lower() or "full"
+        if market == "h2h_3_way":
+            have_3way.add((event, segment))  # a BOOK's three-way (any segment) is kept; no model row beside it
+        if segment != "full":
+            continue
         if market in {"team_totals", "team_total"}:
             try:
                 have_tt.add((event, str(row.get("team") or "").strip().lower(), round(float(row.get("line")), 1)))
             except (TypeError, ValueError):
                 pass
-        elif market == "h2h_3_way":
-            have_3way.add(event)
         if event is not None and not row.get("synthetic") and event not in events:
             events[event] = row
 
@@ -194,13 +196,35 @@ def add_nhl_team_rows(grid: list[Any], index: Any, *, now: Any = None,
         if str(entry.anchor_state or "") != "anchored":
             refuse("sim_not_anchored")
             continue
+        base = {k: main.get(k) for k in ("sport", "kind", "event_id", "home_team", "away_team", "commence_time",
+                                         "league") if k in main}
+        base["segment"] = "full"
+        # PERIOD THREE-WAY (12-08, execution's census: Kalshi KXNHL1P/2P/3P 90 + Polymarket p1-p3 club/draw 90 a day).
+        # From the period's own home-margin PMF (`period_pmfs`, SYNDICATE_NHL_PERIOD_PMFS); a level period is the draw.
+        for seg, parts in sorted((getattr(entry, "period_pmfs", None) or {}).items()):
+            if (event, seg) in have_3way:
+                refuse("three_way_on_grid")
+                continue
+            margin = parts.get("margin") or {}
+            three = {"home": sum(q for k, q in margin.items() if k > 0), "draw": float(margin.get(0, 0.0)),
+                     "away": sum(q for k, q in margin.items() if k < 0)}
+            row = dict(base)
+            row.update(
+                segment=seg, market="h2h_3_way", line=None, sides=["away", "home", "draw"], consensus={}, books=[],
+                books_quoting=0, cells={}, best={}, synthetic=TEAM_BOARD_SOURCE,
+                projection={
+                    "source": TEAM_BOARD_SOURCE, "basis": "hockeysim_period_margin_pmf", "settles_on": seg,
+                    "model_prob": {k: round(v, 4) for k, v in three.items()},
+                    "model_prob_over": None, "market_fair_prob_over": None, "edge_vs_market_pct": None,
+                    "edge_unavailable_reason": TEAM_EDGE_REASON,
+                },
+            )
+            new_rows.append(row)
+            added["h2h_3_way_period"] = added.get("h2h_3_way_period", 0) + 1
         tg = getattr(entry, "team_goal_pmfs", None)
         if not tg:
             refuse("no_team_goal_pmfs")
             continue
-        base = {k: main.get(k) for k in ("sport", "kind", "event_id", "home_team", "away_team", "commence_time",
-                                         "league") if k in main}
-        base["segment"] = "full"
         for side in ("home", "away"):
             club = str(main.get(f"{side}_team") or "")
             pmf = tg[side]
@@ -224,7 +248,7 @@ def add_nhl_team_rows(grid: list[Any], index: Any, *, now: Any = None,
                 )
                 new_rows.append(row)
                 added["team_totals"] = added.get("team_totals", 0) + 1
-        if event in have_3way:
+        if (event, "full") in have_3way:
             refuse("three_way_on_grid")
             continue
         reg = tg["reg"]

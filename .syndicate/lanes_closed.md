@@ -20188,3 +20188,14 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved `closed-lane-archive-20261207-1055` (owner 01dc1d81 idle 242m, block 258m, SAFE at 240m). Table and narrative: `.syndicate/log/2026-12-07.md`.
+
+### closed-lane-archive-20261207-1921 — CLOSED 2026-12-07 (GOAL MET: 2 blocks archived) — opened 2026-12-07 — session a726ea9f-0467-4eef-9b8a-23a904b6c749
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved closed-lane-archive-20261207-1331 and closed-lane-archive-20261207-1515 to lanes_closed.md (owner_liveness SAFE at 240m). 7 college-basketball-owner blocks WAIT (owner 4015c490 idle 38m). Table in .syndicate/log/2026-12-07.md. Betting change no.
+
+### closed-lane-archive-20261207-2336 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 2e230d52-855c-4e85-adc0-a84e4f34a3aa
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET -- owner_liveness --idle-min 240 SAFE on 1 slug; 7 college-basketball-owner blocks WAIT (owner 4015c490 idle 8m). Detail in log/2026-12-07.md.
+- Moved: closed-lane-archive-20261207-1921
