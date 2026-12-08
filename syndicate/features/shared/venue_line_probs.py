@@ -24,6 +24,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+# The registered american -> probability converter (scripts/probability_differential.py), not a private copy.
+from syndicate.features.shared.odds_lifecycle import _implied_probability_from_american_odds as _price_prob
+
 ENV = "SYNDICATE_VENUE_LINE_PROBS"
 VENUES = ("kalshi", "polymarket")
 
@@ -92,16 +95,6 @@ def row_key(row: Mapping[str, Any]) -> str:
                     side=row.get("side"), player=row.get("player_name"), team=team)
 
 
-def _american_to_probability(price: Any) -> float | None:
-    try:
-        p = float(price)
-    except (TypeError, ValueError):
-        return None
-    if p == 0:
-        return None
-    return 100.0 / (p + 100.0) if p > 0 else -p / (-p + 100.0)
-
-
 def _kalshi_entries(matches: list[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     from syndicate.features.shared.kalshi_catalogue import segment_for_series
 
@@ -109,7 +102,7 @@ def _kalshi_entries(matches: list[Mapping[str, Any]]) -> dict[str, dict[str, Any
     for m in matches:
         market = _norm(m.get("market"))
         prob = m.get("kalshi_probability")
-        prob = float(prob) if isinstance(prob, (int, float)) else _american_to_probability(m.get("kalshi_american"))
+        prob = float(prob) if isinstance(prob, (int, float)) else _price_prob(m.get("kalshi_american"))
         if not market or prob is None:
             continue
         segment = segment_for_series(m.get("series"))
@@ -130,7 +123,7 @@ def _polymarket_entries(matches: list[Mapping[str, Any]]) -> dict[str, dict[str,
     for m in matches:
         market = _norm(m.get("board_market") or m.get("market"))
         prob = m.get("polymarket_probability")
-        prob = float(prob) if isinstance(prob, (int, float)) else _american_to_probability(m.get("polymarket_american"))
+        prob = float(prob) if isinstance(prob, (int, float)) else _price_prob(m.get("polymarket_american"))
         if not market or prob is None:
             continue
         team = m.get("team") if "team" in market else None
