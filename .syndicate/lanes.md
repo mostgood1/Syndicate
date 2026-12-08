@@ -1292,11 +1292,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
-### closed-lane-archive-20261208-0803 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9eddd31b-2a9c-4b07-bf06-744d536d4d9d
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 14:03Z (8:03 AM CST): 1 SAFE of 11 CLOSED; moved closed-lane-archive-20261208-0346. Table and waits in .syndicate/log/2026-12-08.md.
-
 ### college-venue-margin-anchor — CLOSED 2026-12-08 (GOAL MET: built and wired default-off, on main b1dba0486, queued 12-22; live_resim.py loan RETURNED to live-player-exit-gate; owed items moved to college-basketball-owner) — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Kalshi pre-tip spread-ladder margin anchor for college live re-sims with no book close (WNCAAB: 150 of 241 no-close games over 12-01..12-07), default-off SYNDICATE_COLLEGE_LIVE_VENUE_ANCHOR_LEAGUES, queued 12-22 window
@@ -1346,6 +1341,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - STATUS 2026-12-08 11:30 AM CST: MERGED to main 191be3bdb (PR #214, user "Ok to merge, and add the shadow to the 12-11 restart"). Shadow = REFRESH_WORKER__SYNDICATE_NFL_QB_CHANGE_ADJ=shadow at the 12-11 drained up (fleet ops); after-up checks: scheduled_jobs.json nfl-qb-status row, job log CAPTURE mode=shadow + WROTE, captures[-1].served_change false. Betting change no.
 
+### closed-lane-archive-20261208-1210 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 96140003-ef7f-4e4a-93b0-6d1f454c8da4
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness 240m at 18:10Z SAFE 1 of 13 CLOSED; moved closed-lane-archive-20261208-0803 to lanes_closed.md (pointer kept). Table and WAIT reasons in log/2026-12-08.md.
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
@@ -1373,6 +1373,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261207-1921` — CLOSED 2026-12-07 (GOAL MET: 2 blocks archived) — opened 2026-12-07 — session a726ea9f-0467-4eef-9b8a-23a904b6c749
 - `closed-lane-archive-20261207-2336` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 2e230d52-855c-4e85-adc0-a84e4f34a3aa
 - `closed-lane-archive-20261208-0346` — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9f677cf9-1ae3-465b-bc57-24ff3261d62d
+- `closed-lane-archive-20261208-0803` — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9eddd31b-2a9c-4b07-bf06-744d536d4d9d
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `nba-f1-grade-1207` — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
