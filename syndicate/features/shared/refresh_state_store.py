@@ -140,12 +140,76 @@ def _get_keyvalue_client() -> Any:
     )
 
 
-def _execute_keyvalue_operation(operation):
+# BUSY-LOADING WAIT (lane fleet-ops-owner, 2026-12-08). ABSENT / 0 = OFF (behaviour identical to before).
+# On 2026-12-08 12:25:55Z Ubuntu unattended-upgrades restarted redis-server under the live fleet; while Redis
+# reloaded its AOF every command answered `BusyLoadingError` ("Redis is loading the dataset in memory"). That is a
+# ConnectionError subclass, so the one immediate retry below fired, hit the same loading Redis a millisecond later,
+# and refresh-worker exited code 1 from `_launch_autorun_soccer_weekly_refresh`.
+# With `SYNDICATE_KEYVALUE_BUSY_LOADING_WAIT_SECONDS` = N > 0 a BusyLoadingError is retried with a short backoff
+# until N seconds have passed since the first one, then raised as before. Set it on the WORKER roles only
+# (`REFRESH_WORKER__` / `LIVE_ODDS_WORKER__`): a web request must not sleep for N seconds.
+_ENV_BUSY_LOADING_WAIT = "SYNDICATE_KEYVALUE_BUSY_LOADING_WAIT_SECONDS"
+_BUSY_LOADING_WAIT_CAP_SECONDS = 300.0
+_BUSY_LOADING_BACKOFF_SECONDS = (0.25, 0.5, 1.0, 2.0)
+
+
+def _busy_loading_wait_seconds() -> float:
+    raw = str(os.environ.get(_ENV_BUSY_LOADING_WAIT) or "").strip()
+    if not raw:
+        return 0.0
+    try:
+        value = float(raw)
+    except ValueError:
+        return 0.0
+    if value != value or value <= 0:  # NaN or non-positive -> off
+        return 0.0
+    return min(value, _BUSY_LOADING_WAIT_CAP_SECONDS)
+
+
+def _is_busy_loading(redis_module: Any, exc: BaseException) -> bool:
+    exceptions = getattr(redis_module, "exceptions", None) if redis_module is not None else None
+    busy = getattr(exceptions, "BusyLoadingError", None)
+    return isinstance(busy, type) and isinstance(exc, busy)
+
+
+def _execute_keyvalue_operation(operation, *, _sleep: Callable[[float], None] = time.sleep,
+                                _monotonic: Callable[[], float] = time.monotonic):
     try:
         import redis
     except ImportError:
         redis = None
 
+    wait_budget = _busy_loading_wait_seconds()
+    if wait_budget <= 0:
+        return _execute_keyvalue_operation_once(operation, redis)
+    busy_started: float | None = None
+    busy_attempts = 0
+    while True:
+        try:
+            result = _execute_keyvalue_operation_once(operation, redis)
+        except Exception as exc:
+            if not _is_busy_loading(redis, exc):
+                raise
+            now = _monotonic()
+            if busy_started is None:
+                busy_started = now
+                print(f"[refresh_state_store] KEYVALUE_BUSY_LOADING_WAIT budget_s={wait_budget:g}", flush=True)
+            waited = now - busy_started
+            if waited >= wait_budget:
+                print(f"[refresh_state_store] KEYVALUE_BUSY_LOADING_GAVE_UP waited_s={waited:.1f} "
+                      f"attempts={busy_attempts} budget_s={wait_budget:g}", flush=True)
+                raise
+            delay = _BUSY_LOADING_BACKOFF_SECONDS[min(busy_attempts, len(_BUSY_LOADING_BACKOFF_SECONDS) - 1)]
+            busy_attempts += 1
+            _sleep(min(delay, wait_budget - waited))
+            continue
+        if busy_attempts:
+            print(f"[refresh_state_store] KEYVALUE_BUSY_LOADING_RECOVERED waited_s={_monotonic() - busy_started:.1f} "
+                  f"attempts={busy_attempts}", flush=True)
+        return result
+
+
+def _execute_keyvalue_operation_once(operation, redis):
     last_error: Exception | None = None
     for attempt in range(2):
         client = _get_keyvalue_client()
