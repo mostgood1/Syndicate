@@ -809,6 +809,7 @@ death, never life — do not invert it.
 - 2026-12-07 ~10:45 PM CST BUILT DEFAULT-OFF #2 (soccer owner): `SYNDICATE_SOCCER_UNDERSTAT_RATE_SHRINK` (big-5 Understat xg/xa shrink toward a position prior; absent = off = today; scripts/build_soccer_artifacts.py new `_shrink_understat_rates` chained in `_finalize_player_rows`; 4 new tests incl. real-loader reachability, 23 pass). Held out on 11,336 2026 big-5 appearances: goals +0.0058 [+0.0022, +0.0101] at S 360, assists +0.0034 [+0.0014, +0.0055] at S 720; recommend 500. Same branch/PR 192. BETTING change when set; served-price replay owed. Findings s5.
 - 2026-12-08 ~12:10 AM CST GRADING LEAD (from evaluation findings s21 via the coordinator: soccer 35.5% ungraded): fleet scorecard 28d soccer ungraded = cards_not_gradeable 30,148, dnp_void 22,931, player_not_in_box 22,606, match_not_final 850, ambiguous 270, quarter-line 230. BUILT DEFAULT-OFF on PR 192: `SYNDICATE_SOCCER_CARD_GRADING` (espn_match_box records per-player yellow/red from ESPN roster stats; population_outcomes_soccer settles player_to_receive_card / _red_card; old boxes refuse; 4 tests, 38 pass), recovers the 13.6% card share forward from a load. dnp_void is a real void (books void it). player_not_in_box: of 10,679 priced-but-absent rows 11-09..12-06, 6,190 names appear elsewhere in 2026 ESPN logs (real non-squad), 3,142 share a known surname (spelling candidates, AP's surname tier), 1,347 unknown. Loading the card key is treated as a betting change (scorecard/overlay cells). Scripts C:/SyndicateProd/soccer_owner/prop_appear/notinbox.py.
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); AO (soccer live quote age 120 s) and AP (settler surname match). owed: AO quote-age refusals on the first soccer live slate; AP player_not_in_box voids at the next scorecard run; betting change: see the entry
+- CHILD 2026-12-08: lane uefa-display-sims opened in this area by session soccer-owner-thread (scripts/lane_open.py --area soccer).
 
 ### football-owner — OPEN — opened 2026-11-29 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
@@ -1305,6 +1306,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: pre-registered P1-P5 in the findings file
 - Falsification test: G2 totals CI lower bound > 0
 - Verification: RESULTS section committed on main with G1/G2/G3 tables and P1-P5 scored
+- Blocked by: none
+
+### uefa-display-sims — OPEN — opened 2026-12-08 — session soccer-owner-thread
+- Area: soccer
+- Goal: Display-only sims for UCL/UEL/UECL (Amyn 12-08 16:15Z 'yeah thats the whole point of our app'): ratings artifact (production domestic ratings + Oct-16 CONST offsets + out-of-scope club fit), per-fixture 1X2/totals projection written to a separate file no edge/board/execution reader opens, cards show it, nightly per-cell grade vs finals and de-vigged close; switch SYNDICATE_SOCCER_UEFA_PROJECTIONS absent=off; not a betting change (nothing that bets reads it)
+- Files: syndicate/features/soccer/uefa_projections.py, scripts/build_uefa_ratings.py, scripts/build_uefa_projections.py, scripts/grade_uefa_projections.py, syndicate/features/soccer/cards.py, tests/test_uefa_projections.py
+- Hypothesis: Domestic ratings + offsets + OOS fit price UEFA 1X2 within the Oct walk-forward loss (no worse than CONST/FITTED there) on this season's matches
+- Falsification test: Held-out 2026-27 league-phase log loss worse than the Oct-16 FITTED walk-forward by more than its CI, or projections missing for any scheduled UEFA fixture
+- Verification: projection file per comp-date on the fleet with every scheduled fixture; test proves no betting reader opens it; nightly grade report
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
