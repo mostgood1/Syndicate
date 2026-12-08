@@ -367,12 +367,16 @@ def settle_open_props(sheet: Mapping[str, Any], rec: dict[str, Any], settler: Ca
     for r in sheet.get("rows") or []:
         k = cs.prop_result_key(r)
         line = r.get("line")
-        if (k in rec["props"] or k in rec["void"] or not r.get("player") or not isinstance(line, (int, float))
-                or isinstance(line, bool)):
+        side = str(r.get("side") or "").strip().lower()
+        # A one-sided yes/no prop (anytime TD) carries no line; the settler reads it as 1+ (`td > 0.5`). Skipping it
+        # left the "no" side open whenever the recorder held only the "yes": 8 of 161 on the NFL 12-07 sheet.
+        lineless = line is None and side in ("yes", "no")
+        if (k in rec["props"] or k in rec["void"] or not r.get("player")
+                or (not lineless and (not isinstance(line, (int, float)) or isinstance(line, bool)))):
             continue
         game = games.get(str(r.get("event_id") or "")) or {}
         shaped = {"sport": sheet.get("sport"), "market": r.get("market"), "segment": "full",
-                  "player_name": r.get("player"), "side": str(r.get("side") or "").strip().lower(), "line": float(line),
+                  "player_name": r.get("player"), "side": side, "line": None if lineless else float(line),
                   "event_id": str(r.get("event_id") or ""),
                   "commence_time": r.get("commence_time") or game.get("commence_time"),
                   "home_team": game.get("home_team"), "away_team": game.get("away_team")}
