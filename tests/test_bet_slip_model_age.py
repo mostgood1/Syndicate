@@ -17,11 +17,19 @@ def _row(as_of):
     return row
 
 
-def test_off_adds_nothing(monkeypatch):
+def test_off_stamps_but_shows_and_refuses_nothing(monkeypatch):
     monkeypatch.delenv(FLAG, raising=False)
-    run([_row("2026-12-08T01:59:00Z")])
+    run([_row("2026-12-08T01:00:00Z")])
     (p,) = bs.read_slip([DAY], now=NOW + timedelta(seconds=30), env=ON)["picks"]
-    assert "model_as_of" not in p and "model_age_seconds" not in p
+    assert p["model_as_of"] == "2026-12-08T01:00:00Z"  # the worker always stamps
+    assert "model_age_seconds" not in p  # web off: no age shown, a 1 h old re-sim not refused
+
+
+def test_the_switch_on_web_alone_is_enough(monkeypatch):
+    monkeypatch.delenv(FLAG, raising=False)  # worker WITHOUT the key
+    run([_row("2026-12-08T01:00:00Z")])
+    out = bs.read_slip([DAY], now=NOW + timedelta(seconds=30), env={**ON, FLAG: "300"})  # web WITH it
+    assert out["picks"] == [] and out["not_a_pick"]["model_past_sla"] == 1
 
 
 def test_on_shows_the_resim_age_and_refuses_past_the_limit(monkeypatch):

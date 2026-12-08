@@ -74,8 +74,9 @@ BOARD_SLA_ENV = "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS"
 # Lane `board-memory-owner` (unify item #4, user "lets proceed" 2026-12-08): the BOARD's age is above; this is the
 # age of the live re-sim a live pick rests on (`live_gameline.as_of`, the score state the lane simmed from). The live
 # join refuses an old lane only for the sports in `live_gameline_join._MAX_LANE_AGE_SECONDS_BY_SPORT`, so a pick from
-# any other sport could rest on a re-sim of any age. `<s>` > 0: live picks carry `model_as_of`, the panel shows
-# `model_age_seconds`, and refuses a pick older than `s` (`model_past_sla`). Absent / 0 = nothing added.
+# any other sport could rest on a re-sim of any age. Live picks always carry `model_as_of` (written by the worker).
+# On WEB, `<s>` > 0 makes the panel show `model_age_seconds` and refuse a pick older than `s` (`model_past_sla`);
+# absent / 0 = the panel shows and refuses nothing new.
 MODEL_SLA_ENV = "SYNDICATE_BET_SLIP_MODEL_SLA_SECONDS"
 # MEASURED PER-CELL k (rail owner, 2026-12-08, coordinator relay of the unify answer): the live rules' take-at bar
 # from evaluation's per-cell k (`cell_calibration.active_table()`, logit form, the CI-upper shrink the scorecard
@@ -506,7 +507,8 @@ def _live_candidates(row: Mapping[str, Any], sport: str, counts: dict[str, int])
     if hs is not None and as_ is not None:
         why += f" at {as_}-{hs}" + (f", period {period_i}" if period_i else "")
     key = f"{sport}|{row.get('event_id')}|{market}|{side}"
-    model_extra = {"model_as_of": lg.get("as_of")} if model_sla_seconds() is not None else {}
+    # Always stamped (display data, worker side), so the refusal needs the switch on ONE role only: web's read.
+    model_extra = {"model_as_of": lg.get("as_of")}
     out = []
     for rule in rules:
         out.append((Candidate(rule=rule, sport=sport, event_id=str(row.get("event_id") or ""), market=market,
