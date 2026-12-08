@@ -270,7 +270,12 @@ def _cell_k_table(mode: str) -> Mapping[str, float] | None:
 
 
 def _cell_key(c: "Candidate") -> str:
-    return f"{_norm(c.sport)}|{str(c.market or '').strip().lower()}|{c.segment or 'full'}|{c.rule.phase}"
+    """The cell as `cell_calibration` keys it (`measured_bucket_skill.view_from_candidate`: strip + lower, segment
+    defaulting to full), so a table key and a slip candidate can never disagree on case or blanks."""
+    def n(v: Any) -> str:
+        return str(v or "").strip().lower()
+
+    return f"{n(c.sport)}|{n(c.market)}|{n(c.segment) or 'full'}|{c.rule.phase}"
 
 
 def unit_dollars(env: Mapping[str, str] | None = None) -> float:

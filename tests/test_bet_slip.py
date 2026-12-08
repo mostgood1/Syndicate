@@ -509,3 +509,12 @@ def test_cell_k_never_touches_a_pregame_band_rule(root, monkeypatch):
     on = run([nhl_assists()], sport="nhl", env={**ON, "SYNDICATE_BET_SLIP_CELL_K": "on"})["picks"]
     assert base == on
     assert all("cell_k" not in p for p in slip("nhl")["picks"])
+
+
+def test_cell_key_matches_cell_calibration_normalisation():
+    rule = next(r for r in bs.RULES if r.id == "L_ncaab_totals_first")
+    c = bs.Candidate(rule=rule, sport=" NCAAB", event_id="e", market="Totals ", segment=" FULL ", side="over",
+                     line=148.5, p_model=0.6, p_fair=0.5, row={})
+    assert bs._cell_key(c) == "ncaab|totals|full|live"
+    assert bs._cell_key(bs.Candidate(rule=rule, sport="ncaab", event_id="e", market="totals", segment="  ",
+                                     side="over", line=148.5, p_model=0.6, p_fair=0.5, row={})) == "ncaab|totals|full|live"
