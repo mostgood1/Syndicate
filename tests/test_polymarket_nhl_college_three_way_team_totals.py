@@ -150,3 +150,27 @@ def test_executor_nhl_on_regulation_and_period(monkeypatch, capsys):
     assert _resolve(monkeypatch, _req(slug=p1), p1, env=pm.NHL_THREE_WAY_ENV) is None  # full order, period slug
     assert "reason=three_way_slug_segment_is_not_ours" in capsys.readouterr().out
     assert _resolve(monkeypatch, _req(slug=p1, segment="p1"), p1, env=pm.NHL_THREE_WAY_ENV) is not None
+
+
+# ------------------------------------------------------- college neutral site
+HOU, ALA = "Houston Cougars", "Alabama Crimson Tide"
+CBB = [_m(f"tsc-cbb-hou-ala-{DATE}-tt-{club}-fg-{n}pt5", y, kind="TOTAL", outcomes=("Over", "Under"))
+       for club, n, y in (("hou", 83, 0.56), ("ala", 72, 0.52), ("ala", 83, 0.10), ("hou", 72, 0.90))]
+
+
+def _cbb_row(team, line, home, away):
+    return {"event_id": "c1", "sport": "ncaab", "market": "team_totals", "side": "over", "line": line,
+            "segment": "full", "team": team, "home_team": home, "away_team": away,
+            "commence_time": "2026-12-09T00:00:00Z"}
+
+
+@pytest.mark.parametrize("home,away", [(ALA, HOU), (HOU, ALA)])  # venue order, then our neutral-site swap
+def test_college_team_total_keys_on_the_club_either_orientation(monkeypatch, home, away):
+    monkeypatch.setenv(pm.TEAM_TOTAL_LEAGUES_ENV, "ncaab")
+    rep = _join([_cbb_row(HOU, 83.5, home, away), _cbb_row(ALA, 72.5, home, away),
+                 _cbb_row(HOU, 72.5, home, away), _cbb_row(ALA, 83.5, home, away)], markets=CBB)
+    got = {(m["team"], m["line"]): m["polymarket_slug"] for m in rep["matches"]}
+    assert got == {(HOU, 83.5): f"tsc-cbb-hou-ala-{DATE}-tt-hou-fg-83pt5",
+                   (ALA, 72.5): f"tsc-cbb-hou-ala-{DATE}-tt-ala-fg-72pt5",
+                   (HOU, 72.5): f"tsc-cbb-hou-ala-{DATE}-tt-hou-fg-72pt5",
+                   (ALA, 83.5): f"tsc-cbb-hou-ala-{DATE}-tt-ala-fg-83pt5"}

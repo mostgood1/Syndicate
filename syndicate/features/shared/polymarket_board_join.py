@@ -607,6 +607,54 @@ def _venue_team_total_bucket(parsed: Mapping[str, Any], board_market: Any) -> st
     return f"tt:{role}" + (f":{seg}" if seg else "")
 
 
+_TT_SWAP_LEAGUES = frozenset({"ncaab", "wncaab"})
+
+
+def _tt_swapped_role_ok(board_row: Mapping[str, Any], parsed: Mapping[str, Any], sport: Any) -> bool:
+    """A team-total slug from the OTHER role's bucket is this row's contract only when BOTH hold: the slug's two clubs
+    are the board's two clubs in REVERSED order (each code resolves to the opposite role's club), and the slug's own
+    club code resolves to this row's `team` and not to the other club. Anything unresolved refuses."""
+    try:
+        from syndicate.features.shared.team_aliases import teams_match as alias_match
+    except Exception:
+        return False
+    home = board_row.get("home") or board_row.get("home_team")
+    away = board_row.get("away") or board_row.get("away_team")
+    team = board_row.get("team")
+    tokens = [str(m).strip().lower() for m in parsed.get("modifiers") or []]
+    if not home or not away or not team or tokens.count("tt") != 1 or tokens.index("tt") + 1 >= len(tokens):
+        return False
+    club = tokens[tokens.index("tt") + 1]
+    other = str(parsed.get("home") or "").lower() if club == str(parsed.get("away") or "").lower() else (
+        str(parsed.get("away") or "").lower() if club == str(parsed.get("home") or "").lower() else None)
+    if other is None:
+        return False
+    if not (alias_match(sport, parsed.get("home"), away) and alias_match(sport, parsed.get("away"), home)):
+        return False
+    other_team = away if _norm(team) == _norm(home) else home
+    return bool(alias_match(sport, club, team)) and not alias_match(sport, club, other_team)         and bool(alias_match(sport, other, other_team))
+
+
+def _tt_role_is_other_club(board_row: Mapping[str, Any], parsed: Mapping[str, Any], sport: Any) -> bool:
+    """True when the fixture resolves REVERSED, or the slug's club code resolves to the row's OTHER club."""
+    try:
+        from syndicate.features.shared.team_aliases import teams_match as alias_match
+    except Exception:
+        return True
+    home = board_row.get("home") or board_row.get("home_team")
+    away = board_row.get("away") or board_row.get("away_team")
+    team = board_row.get("team")
+    if not home or not away or not team:
+        return True
+    if alias_match(sport, parsed.get("home"), away) and alias_match(sport, parsed.get("away"), home):
+        return True
+    tokens = [str(m).strip().lower() for m in parsed.get("modifiers") or []]
+    if tokens.count("tt") != 1 or tokens.index("tt") + 1 >= len(tokens):
+        return True
+    other_team = away if _norm(team) == _norm(home) else home
+    return bool(alias_match(sport, tokens[tokens.index("tt") + 1], other_team))
+
+
 def _board_team_total_bucket(board_row: Mapping[str, Any], sport: Any) -> str | None:
     """`tt:<role>[:h1]` for a board `team_totals` row whose `team` is one of its own clubs, else None."""
     if not team_total_league_on(board_row.get("sport") or sport):
@@ -2854,6 +2902,17 @@ def _join_polymarket_to_board_impl(
         ).strip()
         wanted_key = (league, date, index_market)
         candidates = index.get(wanted_key) or []
+        # A COLLEGE TEAM TOTAL AT A NEUTRAL SITE (12-08, Houston @ Alabama: our grid has Houston home, the venues list
+        # `hou-ala`). The row's own role bucket holds the other club's contracts, so the OTHER role's bucket is read too,
+        # and each of those candidates is admitted below only when the fixture matches REVERSED and the slug's club
+        # resolves to this row's own team (`_tt_swapped_role_ok`).
+        _tt_swapped: set[int] = set()
+        if _tt_bucket is not None and league in _TT_SWAP_LEAGUES:
+            _role, _, _rest = _tt_bucket[len("tt:"):].partition(":")
+            _other = "tt:" + {"home": "away", "away": "home"}.get(_role, _role) + (f":{_rest}" if _rest else "")
+            _extra = index.get((league, date, _index_market(board_market, _other))) or []
+            _tt_swapped = {id(c) for c in _extra}
+            candidates = list(candidates) + list(_extra)
         # ------------------------------------------------------------------
         # THE BOARD DATES BY SLATE; THE VENUE DATES BY FIXTURE.
         # ------------------------------------------------------------------
@@ -3035,7 +3094,14 @@ def _join_polymarket_to_board_impl(
                 )
             ):
                 continue
-            if not _teams_match(
+            if id(candidate) in _tt_swapped:
+                if not _tt_swapped_role_ok(board_row, candidate["parsed"], board_row.get("sport") or sport):
+                    continue
+            elif _tt_bucket is not None and league in _TT_SWAP_LEAGUES and _tt_role_is_other_club(
+                    board_row, candidate["parsed"], board_row.get("sport") or sport):
+                # The same-role contract of a REVERSED fixture is the other club's: never this row's.
+                continue
+            elif not _teams_match(
                 board_row, candidate["parsed"], board_row.get("sport") or sport,
                 board_fixtures.get((league, date)),
             ):

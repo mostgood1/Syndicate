@@ -441,3 +441,10 @@ Asked by the coordinator for the college owner (d27f6ac09) and the NHL owner (ca
 - WNCAAB: 75 Polymarket markets, no team totals listed.
 - NHL: 1,083 -> 1,328; team totals 117 contracts (gap n 114, median 3.0 pp, p90 8.0, max 10.0, worst at the 0.5 line
   where Yes trades 0.99), regulation 30 legs, P1 30, P2 30, P3 30; sides checked by hand on veg-mon and nyr-car.
+- 12:08Z follow-up, the college owner's ask: neutral-site team totals key on the CLUB. For ncaab/wncaab a tt row also
+  reads the other role's bucket, and a contract from it is admitted only when the fixture resolves REVERSED (both
+  codes alias to the opposite roles) and the slug's club aliases to the row's own team and not the other. A
+  same-role contract of a reversed fixture is refused (it is the other club's). Re-run 12-08: every listed NCAAB
+  team total matched, Houston @ Alabama included (6 of 6, clubs checked by line: hou 81.5-85.5, ala 70.5-74.5); gap
+  n 240, median 1.3 pp, p90 3.3. Codes that do not alias (stjohn, morgst, gmsn, umkc on 12-08) keep the role path,
+  so a neutral-site swap there stays unmatched rather than guessed.
