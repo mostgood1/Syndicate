@@ -64,7 +64,33 @@ def game_market_calibration() -> Dict[str, object]:
     import os
 
     raw = str(os.environ.get("SYNDICATE_NHL_GAME_MARKET_CALIBRATION") or "").strip().lower()
-    return dict(LEGACY_GAME_MARKET if raw in {"off", "0", "false", "legacy"} else NHL_GAME_MARKET_CALIBRATION)
+    if raw in {"off", "0", "false", "legacy"}:
+        return dict(LEGACY_GAME_MARKET)
+    cal = dict(NHL_GAME_MARKET_CALIBRATION)
+    tw = tie_weight_override()
+    if tw is not None:
+        cal["tie_weight"] = tw
+    return cal
+
+
+# Lane `nhl-period-lines` (2026-12-08): the 2025-26 fit (0.7539, regulation ties 0.2465) over-produces
+# 2026-27's. Measured on 477 graded 2026-27 games: production regulation tie ~0.26 vs 0.2096 actual, and
+# a walk-forward half split prefers 0.30-0.45 in both halves (second-half 3-way logloss 0.9426 at 0.45 vs
+# 0.9507 at 0.7539). Absent / unparsable / outside [0, 2] = the fitted value, unchanged.
+TIE_WEIGHT_ENV = "SYNDICATE_NHL_TIE_WEIGHT"
+
+
+def tie_weight_override() -> Optional[float]:
+    raw = str(os.environ.get(TIE_WEIGHT_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        val = float(raw)
+    except ValueError:
+        return None
+    if not math.isfinite(val) or val < 0.0 or val > 2.0:
+        return None
+    return val
 
 
 def game_seed(date: str, game_pk: str) -> int:

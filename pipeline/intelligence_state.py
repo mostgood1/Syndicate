@@ -8181,6 +8181,12 @@ class IntelligenceStateService:
                         f"detail={[(e['date'], e['orders'], e['sports']) for e in _stragglers if e['date'] in _dates[2:]]}",
                         flush=True,
                     )
+                from syndicate.features.shared.paper_settlement import (
+                    report_settlement_pnl,
+                    settlement_pnl_once_enabled,
+                )
+
+                _pnl_once = settlement_pnl_once_enabled()
                 for _settle_date in _dates:
                     if not _settle_date:
                         continue
@@ -8196,7 +8202,11 @@ class IntelligenceStateService:
                     _holds_wnba = "wnba" in _straggler_sports.get(_settle_date, set())
                     if _settle_date in _dates[:2] or _holds_wnba:
                         _refresh_wnba_boxscores(_settle_date, holds_ungraded_wnba=_holds_wnba)
-                    settle_orders(_settle_date)
+                    settle_orders(_settle_date, report_pnl=not _pnl_once)
+                # ONE P&L report for every date settled above (`SYNDICATE_SETTLEMENT_PNL_ONCE`,
+                # off when absent): one history load and one all-time sum per build, not per date.
+                if _pnl_once:
+                    report_settlement_pnl([d for d in _dates if d])
             except Exception as exc:
                 print(f"[intelligence_state] SETTLEMENT_FAILED error={exc}", flush=True)
 

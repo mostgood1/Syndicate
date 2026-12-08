@@ -116,3 +116,29 @@ both fields' flat optimum). It moves share from high-xG forwards toward the rest
 big-5 anytime miss (non-forwards 25% low, top strikers calibrated). **A BETTING change when set**; the same
 served-price replay is owed before any load. Note Understat is down since 11-18, so the rows it shrinks are frozen
 at that date; the shrink does not depend on fresh Understat data.
+
+## 6. Served-price replay for PR 192 (2026-12-08 morning; the gate both switches were waiting on)
+
+`C:/SyndicateProd/soccer_owner/prop_appear/replay192.py` (read-only, stdout only). Every graded pregame anytime /
+assists yes row, 11-09..12-06, first sighting, appearing players only. Each row's served Poisson mean (inverted
+from `fp + me/100`) is rescaled by the change in the player's team share the switch causes, with team goal volume
+held fixed (`share = rate * ems / sum_team`; checked: `goal_share / (xg_per90 * ems)` is constant within a team in
+the build's own `recommendations_<date>.json`). Rosters, ems and served rates come from those build files; priors
+and ESPN minutes come from today's players files (ESPN usage_inputs carry no minutes; 7,472 of 9,624 ESPN rows
+re-derive the served rate within 10%). Mixture shape is ignored (mean scaled only). Game-clustered bootstrap, on
+minus off (negative = better):
+
+| arm | market | n / games | p off -> on (realised) | d log loss [95% CI] | d Brier [95% CI] |
+|---|---|---|---|---|---|
+| Understat S = 500 | assists | 2,283 / 136 | 0.0661 -> 0.0658 (0.062) | **-0.0040 [-0.0073, -0.0013]** | **-0.00030 [-0.00052, -0.00008]** |
+| same | anytime | 3,689 / 207 | 0.0697 -> 0.0707 (0.083) | -0.0020 [-0.0043, +0.0002] | +0.00003 [-0.00025, +0.00033] |
+| Understat S = 250 / 1,000 | assists | same | | -0.0030 / -0.0048 (both CIs below 0) | both below 0 |
+| same | anytime | same | | -0.0018 [-0.0035, -0.0003] / -0.0019 [-0.0050, +0.0010] | ~0 |
+| ESPN S = 1,500 | anytime, rows it moves | 202 / 28 | 0.1003 -> 0.1020 (0.094) | -0.0094 [-0.0252, +0.0028] | **-0.0023 [-0.0038, -0.0009]** |
+| same | assists | 1 row moved | | n/a | n/a |
+
+**Verdict:** Understat S = 500 PASSES on served prices (assists better on both scores, anytime no worse, stable
+across S 250..1,000). ESPN S = 1,500 passes direction but is thin: ESPN-league props are barely priced in the
+population (202 anytime rows in 28 games over four weeks, 1 assists row), so its effect on money is small either
+way. Both are candidates for the 12-22 window on Amyn's LOAD YES; each is a betting change. Load them as two
+separate items so each can be read on its own.

@@ -495,3 +495,10 @@ Replay `venue_gap_census.py nhl 2026-12-08` with `SYNDICATE_NHL_TEAM_ROWS` on, K
   team-total is not confirmed. Period winners are regulation-period only by construction. Keep TEAM_TOTALS off until
   the rules are read. Tests: tests/test_kalshi_nhl_period_winners_team_totals.py (4); Kalshi suite has the same 9
   pre-existing failures. Betting change: no (default-off; loading either switch is a window item, LOAD YES).
+
+## 2026-12-08 14:16Z (8:16 AM CST) -- Kalshi NHL rules, read by the NHL owner (via coordinator)
+
+KXNHLTEAMTOTAL counts overtime goals, and a shootout win credits the winner one goal; hockeysim's
+`team_goal_pmfs` settle the same way. KXNHL1P/2P/3P count only that period's goals, matching
+`period_pmfs`. That clears the OT/shootout blocker noted above on `SYNDICATE_KALSHI_NHL_TEAM_TOTALS`.
+Both switches remain window items needing LOAD YES.
