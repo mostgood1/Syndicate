@@ -605,6 +605,31 @@ _ESPN_GOAL_SHRINK_FIELDS = ("xg_per90", "xa_per90")
 _ESPN_GOAL_SHRINK_SOURCE = "espn_true_per90"
 
 
+#: `SYNDICATE_SOCCER_ESPN_GOAL_SHRINK_STABILIZER` (absent = 180 = today). Lane
+#: soccer-owner 2026-12-07: 180 minutes is far too weak for goals, a rare event. Fitted
+#: held out on the fleet's own logs (`.syndicate/findings_2026-12-07_soccer_props_vs_outcomes.md`
+#: s4): the 2025 players row (what the dedupe usually keeps) shrunk with S, scored by Poisson
+#: log-lik of every 2026 ESPN-league appearance, is best near S 1,080-1,500 (xg +0.0118,
+#: xa +0.0144 nats per appearance over 180); a within-season split agrees (S 2,000-3,000).
+#: Moves ESPN-league player goal/assist rates, so setting it is a BETTING change.
+_ESPN_GOAL_SHRINK_STABILIZER_ENV = "SYNDICATE_SOCCER_ESPN_GOAL_SHRINK_STABILIZER"
+
+
+def _espn_goal_shrink_stabilizer() -> float:
+    """The stabilizer in minutes: the env value when it is a finite number in
+    (0, 20000], otherwise the 180 default, so an absent or malformed key is today."""
+    raw = str(os.environ.get(_ESPN_GOAL_SHRINK_STABILIZER_ENV) or "").strip()
+    if not raw:
+        return _ESPN_GOAL_SHRINK_STABILIZER
+    try:
+        value = float(raw)
+    except ValueError:
+        return _ESPN_GOAL_SHRINK_STABILIZER
+    if not (value == value) or value <= 0.0 or value > 20000.0:
+        return _ESPN_GOAL_SHRINK_STABILIZER
+    return value
+
+
 def _espn_goal_shrink_enabled() -> bool:
     """On unless explicitly disabled. The off switch exists so the reachability
     test can compare the two paths through the real loader."""
@@ -681,6 +706,7 @@ def _shrink_espn_goal_rates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     groups: dict[str, list[dict[str, Any]]] = {}
     for row in espn:
         groups.setdefault(_position_bucket(row.get("position")), []).append(row)
+    stabilizer = _espn_goal_shrink_stabilizer()
     zeros_before = sum(1 for row in espn if _row_float(row, ("xg_per90",)) == 0.0)
     for bucket, group in groups.items():
         # The "?" bucket is Substitute/blank -- no position information, so it
@@ -688,13 +714,13 @@ def _shrink_espn_goal_rates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         prior = (weighted_prior(group) if bucket != "?" else None) or league_prior
         for row in group:
             minutes = minutes_of(row)
-            weight = minutes / (minutes + _ESPN_GOAL_SHRINK_STABILIZER)
+            weight = minutes / (minutes + stabilizer)
             for field in _ESPN_GOAL_SHRINK_FIELDS:
                 row[field] = weight * _row_float(row, (field,)) + (1.0 - weight) * prior[field]
     zeros_after = sum(1 for row in espn if _row_float(row, ("xg_per90",)) == 0.0)
     audit["espn_goal_shrink"] = {
         "state": "applied",
-        "stabilizer": _ESPN_GOAL_SHRINK_STABILIZER,
+        "stabilizer": stabilizer,
         "rows": len(espn),
         "buckets": {bucket: len(group) for bucket, group in sorted(groups.items())},
         "xg_zero_rows_before": zeros_before,
@@ -702,9 +728,97 @@ def _shrink_espn_goal_rates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     }
     print(
         f"[build_soccer_artifacts] SOCCER_ESPN_GOAL_SHRINK rows={len(espn)} "
-        f"stabilizer={_ESPN_GOAL_SHRINK_STABILIZER:.0f} "
+        f"stabilizer={stabilizer:.0f} "
         f"buckets={ {bucket: len(group) for bucket, group in sorted(groups.items())} } "
         f"xg_zero {zeros_before} -> {zeros_after}",
+        flush=True,
+    )
+    return rows
+
+
+#: `SYNDICATE_SOCCER_UNDERSTAT_RATE_SHRINK` (minutes; absent = OFF = today, Understat rows are
+#: not shrunk at all). Lane soccer-owner 2026-12-07: big-5 anytime scorer runs ~25% low for
+#: non-forwards. Fitted held out on the fleet's files (`.syndicate/findings_2026-12-07_soccer_props_vs_outcomes.md`
+#: s5): the 2025 Understat row's xg_per90 / xa_per90 shrunk toward its (league, position) prior,
+#: scored by Poisson log-lik of 11,336 2026 big-5 appearances, gains +0.0058 (S 360, player
+#: bootstrap CI [+0.0022, +0.0101]) and +0.0034 (S 720, [+0.0014, +0.0055]) per appearance.
+#: Setting it moves big-5 player goal/assist shares, so it is a BETTING change.
+_UNDERSTAT_RATE_SHRINK_ENV = "SYNDICATE_SOCCER_UNDERSTAT_RATE_SHRINK"
+_UNDERSTAT_RATE_SHRINK_SOURCE = "understat"
+
+
+def _understat_position_bucket(position: Any) -> str:
+    """Understat codes positions as letters ("F S", "D M S", "GK"); "S" alone means
+    substitute appearances only, which carries no position and takes the league prior."""
+    tokens = str(position or "").upper().split()
+    return tokens[0] if tokens and tokens[0] in ("GK", "D", "M", "F") else "?"
+
+
+def _understat_rate_shrink_stabilizer() -> float | None:
+    """Minutes stabilizer when the env holds a finite number in (0, 20000], else None (off)."""
+    raw = str(os.environ.get(_UNDERSTAT_RATE_SHRINK_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    if not (value == value) or value <= 0.0 or value > 20000.0:
+        return None
+    return value
+
+
+def _shrink_understat_rates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Shrink Understat rows' `xg_per90` / `xa_per90` toward a (position, league)
+    minutes-weighted prior, `w = minutes / (minutes + S)`, the same form as the ESPN
+    goal shrink. Off unless the env sets S. Records what it did in the audit."""
+    audit = _PLAYER_LOAD_AUDIT
+    stabilizer = _understat_rate_shrink_stabilizer()
+    if stabilizer is None:
+        audit["understat_rate_shrink"] = {"state": "off"}
+        return rows
+    rows_us = [
+        row for row in rows
+        if str(row.get("source")) == _UNDERSTAT_RATE_SHRINK_SOURCE
+        and _understat_position_bucket(row.get("position")) != "GK"
+    ]
+    if not rows_us:
+        audit["understat_rate_shrink"] = {"state": "no_understat_rows", "stabilizer": stabilizer}
+        return rows
+
+    def minutes_of(row: dict[str, Any]) -> float:
+        return _row_float(row, ("minutes_played", "minutes"))
+
+    def weighted_prior(group: list[dict[str, Any]]) -> dict[str, float] | None:
+        total = sum(minutes_of(row) for row in group)
+        if total <= 0:
+            return None
+        return {
+            field: sum(_row_float(row, (field,)) * minutes_of(row) for row in group) / total
+            for field in _ESPN_GOAL_SHRINK_FIELDS
+        }
+
+    league_prior = weighted_prior(rows_us) or {field: 0.0 for field in _ESPN_GOAL_SHRINK_FIELDS}
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in rows_us:
+        groups.setdefault(_understat_position_bucket(row.get("position")), []).append(row)
+    for bucket, group in groups.items():
+        prior = (weighted_prior(group) if bucket != "?" else None) or league_prior
+        for row in group:
+            minutes = minutes_of(row)
+            weight = minutes / (minutes + stabilizer)
+            for field in _ESPN_GOAL_SHRINK_FIELDS:
+                row[field] = weight * _row_float(row, (field,)) + (1.0 - weight) * prior[field]
+    audit["understat_rate_shrink"] = {
+        "state": "applied",
+        "stabilizer": stabilizer,
+        "rows": len(rows_us),
+        "buckets": {bucket: len(group) for bucket, group in sorted(groups.items())},
+    }
+    print(
+        f"[build_soccer_artifacts] SOCCER_UNDERSTAT_RATE_SHRINK rows={len(rows_us)} "
+        f"stabilizer={stabilizer:.0f} "
+        f"buckets={ {bucket: len(group) for bucket, group in sorted(groups.items())} }",
         flush=True,
     )
     return rows
@@ -714,9 +828,9 @@ def _finalize_player_rows(
     frame: "pd.DataFrame", latest_frame: "pd.DataFrame | None"
 ) -> list[dict[str, Any]]:
     """The single exit every non-empty `_load_player_rows` path takes: tag season
-    evidence, then shrink ESPN goal rates. Both act on the DEDUPED rows, which is
-    the only place a change reaches `build_usage_profiles`."""
-    return _shrink_espn_goal_rates(_tag_season_evidence(frame, latest_frame))
+    evidence, then shrink ESPN goal rates, then (switch on) Understat rates. All act on
+    the DEDUPED rows, which is the only place a change reaches `build_usage_profiles`."""
+    return _shrink_understat_rates(_shrink_espn_goal_rates(_tag_season_evidence(frame, latest_frame)))
 
 
 def _drop_departed_players(

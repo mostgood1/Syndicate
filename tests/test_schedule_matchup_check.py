@@ -32,6 +32,26 @@ def test_nomatch():
     assert smc.classify("NDSU Bison", "Gonzaga Bulldogs", ESPN) == ("nomatch", None)
 
 
+def test_sim_check_flags_games_without_a_sim():
+    chips = [
+        {"sport": "soccer", "league_display": "Champions League", "matchup": "PSG @ AVL",
+         "start_time_utc": "2026-12-08T20:00:00+00:00", "intervals": {}, "plays": {"total": 13}},
+        {"sport": "soccer", "league_display": "Championship", "matchup": "LEE @ HUL",
+         "start_time_utc": "2026-12-08T20:00:00+00:00", "intervals": {"source": "pregame_sim", "sims": 100}},
+        {"sport": "nhl", "matchup": "NJ @ NYR", "start_time_utc": "2026-12-08T00:00:00+00:00",
+         "intervals": {"source": "pregame_sim"}},
+        {"sport": "soccer", "league_display": "Europa League", "matchup": "A @ B",
+         "start_time_utc": "2026-12-20T20:00:00+00:00", "intervals": None},
+        # a FINAL chip has no intervals block by design: not evidence of a missing sim
+        {"sport": "wncaab", "matchup": "SBU @ FAU", "state": "final",
+         "start_time_utc": "2026-12-08T17:00:00+00:00", "intervals": None, "plays": {"total": 7}},
+    ]
+    r = smc.sim_check(chips, "2026-12-08", "2026-12-09")
+    assert (r["games"], r["no_sim"], r["no_sim_with_plays"], r["finals_skipped"]) == (3, 1, 1, 1)
+    assert r["missing"][0]["matchup"] == "PSG @ AVL"
+    assert r["by_league"] == [{"sport": "soccer", "league": "Champions League", "games": 1, "no_sim": 1}]
+
+
 def test_check_window_and_exit_shape(monkeypatch):
     monkeypatch.setattr(smc, "espn_games", lambda sport, dates: (ESPN, 0))
     games = [

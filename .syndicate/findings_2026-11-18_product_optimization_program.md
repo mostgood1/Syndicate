@@ -1058,3 +1058,41 @@ PASS (loose -0.0013, parity); first q<=30 strict -0.0218 [-0.0296,-0.0143] 534 g
 NHL: 0 spread rows in the ledger window (puck-line rows are display-only), so no NHL puck-line read went through the bug.
 The registered NHL reads (12-14 live ML, 12-21 totals-cells) do not use spreads. Totals and h2h in §22 are unaffected.
 The shared grade voids strict evidence on a spreads cell dated before 2026-12-08 (`cell_grades.SPREAD_GRADER_FIXED_ON`).
+
+## §23 Price-shopping EV calibration (unify #2 pivot) `[2026-12-08 ~11:30 AM CST, session a9fdc75f]`
+
+Why the pivot: the k-shrink of MODEL EV has no money path. Settled live orders in the 12-08 9:04 AM CST Portfolio Watch
+reading (2,702): `sim_share_of_stake` 0 on 1,599, > 0 on 19, unattributed (older / in-play) on 1,085; `side_picked_by`
+simulation on 1. (CORRECTION of my 12-08 9:30 AM message to the coordinator, which said 2,700 of 2,702 carry 0: the
+unattributed 1,085 were counted as 0.) The paper book's `p` is book-dispersion based (S2), not the sim.
+
+`scripts/evaluation_feeds/price_ev_calibration.py` (+ `tests/test_price_ev_calibration.py`, 3 pass), read-only, on
+the same reading, orders with a claimed `ev_pct` (futures with market none excluded): POOLED 1,618 orders / 830 games /
+50 dates: claimed +4.24% per order, realised fee-net -6.99% [-11.52, -2.49], gap -11.23 [-15.49, -6.59], worst LODO
+-10.49. Cells (>= 40 orders, >= 20 games; BH q 0.10 + gap CI upper < 0 + LODO < 0): OVERSTATED ncaab spreads kalshi
+(43 / 42 g, claimed +4.98, realised -21.76, gap -26.7 [-49.9, -2.0]) and nfl receptions kalshi (88 / 46 g, +4.62 ->
+-15.42, gap -20.0 [-36.5, -2.8]). Not separable yet: ncaab totals (both venues, gap ~ -19), nba totals_alt (both ~ -9.7),
+nhl assists kalshi -8.3. At or near claimed: nba spreads_alt polymarket (haircut 0.47), ncaaf totals kalshi (0.74),
+ncaaf spreads kalshi (1.0). Realised return is slow; the decision engine's same-book CLV is the faster instrument.
+Nothing applied. Output C:/tmp/optprog_price_ev_cal.json. Betting change: no.
+
+## §23a Gate-grain calibration for the paper-first live gate `[2026-12-08 ~11:10 AM CST, session a9fdc75f]`
+
+Ask (decision engine, via the coordinator): use §23 as a re-arm VETO, so publish it nightly on the fleet at the gate's grain. Code `3049c7186`.
+- **Source.** The fleet execution ledger, archive plus document, with `full_history_orders` semantics (last copy per identity, the document wins), STREAMED. The full read alone peaked at 1.76 GB (87,913 orders); the streamed job takes 150 MB and 40 s. It refuses to run when the keyvalue document is unreadable, so it never grades the archive alone (the archive is all paper).
+- **Two populations, never pooled.** `cell_of_order` strips `paper:`, so a mixed run grades paper as live. The first trial did exactly that. Live = venue kalshi/polymarket (the gate's `LIVE_VENUES`, asserted equal in the tests). The twin = `paper:<venue>` and `paper:<venue>:ladder`.
+- **Pooled.** Live: 1,618 orders / 830 games; claimed +4.24, realised −6.99, gap −11.23 [−15.69, −7.13]. This matches §23's Portfolio Watch read. Paper twin: 55,296 / 3,658; gap −7.60 [−8.96, −6.33].
+- **Live family cells.** 48 cells, 13 graded. OVERSTATED: kalshi nba prop pregame (−27.7, n 46 / 20 g), kalshi ncaab spread pregame (−26.7, 43 / 42), kalshi nfl prop pregame (−19.9, 102 / 52) and kalshi nhl prop pregame (−11.1, 192 / 104). The paper twin flags 24 of 65 graded cells.
+- **Live in-game cells can never be graded here, by construction.** `phase_of` calls a live order in_game exactly when it carries no `ev_pct`. Their paper twins do carry ev_pct and are graded.
+- **Kalshi NCAAF h2h: yes, it is the size floor.** Settled live pregame: 39 with a claimed EV (39 games) plus 1 with market None and no EV. In-game: 15, none with an EV. The gate's n 54 is about 40 + 15. 39 < MIN_ORDERS 40, so the cell is listed "below the size floor", never tested. Read-only numbers: claimed +3.64, realised −12.32 [−32.2, +5.4], gap −15.96 [−35.7, +1.6]. The CI crosses 0, so even at the floor it would not flag today. Its twin, kalshi ncaaf h2h pregame: 1,791 / 414, gap −4.12 [−10.2, +1.7], not overstated.
+- Output: `/home/amyn/syndicate-prod/data/evaluation/price_ev_calibration/price_ev_calibration_latest.json` plus a dated copy, from supervisor job `price-ev-calibration` 12:20Z (rides the next drained up, planned 12-11). Below-floor cells carry `overstated: null` and `why`. Betting change: no.
+
+## §22b CORRECTION: the strict read compared college times as TEXT `[2026-12-08 ~2:20 PM CST, session a9fdc75f]`
+
+`strict_ok` (mine, `scripts/evaluation_feeds/strict_live_cells.py`) and `_strict_ok` (`scripts/nhl_live_cell_grade.py`, CROSS-LANE) compared `live_state_as_of[:19] <= quote_updated_at[:19]` as strings. NCAAB / WNCAAB ledgers write the quote time with a SPACE ("2026-12-08 00:03:16+00:00") and the state with a 'T'. 'T' > ' ', so on any same-day pair the state looked newer and the row was dropped. Measured on 11-19..12-07, q <= 120 s: NCAAB called 396,886 of 517,763 rows stale; the true count is 99,960. WNCAAB called 45,398 of 52,413; the true count is 9,796. NBA, NCAAF, NFL and NHL write 'T' on both sides and were unaffected. Fixed: both now parse to aware UTC datetimes, with a mixed-format test. §22's college strict numbers are VOID. Re-graded with the fix (`strict_live_cells --end 2026-12-07 --days 19`):
+- G1 ncaab totals first -0.0453 [-0.0524, -0.0384] 429 g PASS; G1 repeat -0.0315 [-0.0418, -0.0208] 543 g PASS; Y ncaab totals q<=120 -0.0134 590 g PASS.
+- G5 ncaaf totals -0.0555 [-0.0798, -0.0287] 73 g / 6 d PASS (unaffected sport; window differs from §22).
+- **Y wncaab totals -0.0188 [-0.0414, +0.0034] 140 g: FAILS strict.** §22 said it passed; that rested on the few rows the bug happened to keep. It stays probation.
+- Y nhl h2h -0.0276 [-0.0494, -0.0041] 91 g / 16 d PASS (this rule's own definition, quote <= 120 s, any sighting).
+- Cells: ncaab totals -0.0020 PASS, ncaaf totals -0.0172 PASS; every other live cell fails strict.
+Stale-quote measurement for the rail filter design (flag-eligible live rows, quote <= 120 s, state newer than quote): NBA 25%, NCAAB 19%, WNCAAB 19%, NCAAF 24%, NFL 14%, NHL 28%; median state lead 13-31 s, p90 27-75 s. On those rows the model "beats" the stale fair, by more than on fresh rows in NCAAB totals (-0.039 vs -0.022) and WNCAAB totals (-0.037 vs -0.009). That is the expected artifact: the edge is against a price that had not seen the score. Raw: `C:/tmp/optprog_behind.json`, `C:/tmp/optprog_strict_fixed.json`. Betting change: no.

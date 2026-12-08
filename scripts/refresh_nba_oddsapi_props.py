@@ -4218,6 +4218,105 @@ def _merge_missing_cards_sim_detail_games(*, path: Path, processed_root: Path, d
     return len(added)
 
 
+CARDS_SIM_DETAIL_REFRESH_ENV = "SYNDICATE_NBA_CARDS_SIM_DETAIL_REFRESH"
+
+
+def _cards_sim_detail_refresh_mode() -> str:
+    """absent / off / anything else -> "off" (the default); "shadow" -> log only; "on" / 1 / true / yes -> "on"."""
+    raw = str(os.environ.get(CARDS_SIM_DETAIL_REFRESH_ENV, "") or "").strip().lower()
+    if raw in {"on", "1", "true", "yes"}:
+        return "on"
+    if raw == "shadow":
+        return "shadow"
+    return "off"
+
+
+def _refresh_resimmed_cards_sim_detail_games(
+    *, path: Path, processed_root: Path, date_str: str, log_file: Path | None = None
+) -> int:
+    """Replace an entry of an existing `cards_sim_detail_<D>.json` with its game's NEWER pre-tip sim. Returns the
+    number of entries replaced (in shadow: that would be replaced; the file is not written).
+
+    THE BOARD PRICED NBA PROPS FROM THE DAY'S FIRST SIM (basketball owner, lane `nba-live-projection`, 2026-12-08).
+    The file is written once, usually ~06:00Z, and `_merge_missing_cards_sim_detail_games` (#778) only ADDS games.
+    The game-day SmartSim re-runs (injury report, exclusion drift, anchor drift) rewrite `smart_sim_<D>_<H>_<A>.json`
+    up to tip freeze, and none of them reached this file -- the one the pregame prop join (`nba_projections`), prop
+    evidence, the SGP pool and the live lens read. Measured on the fleet, 11-21..12-07: 76 of 105 games changed their
+    simmed player set after the cards entry; on the same 26,781 pregame lines the final pre-tip sim's ladder beat the
+    served one, log loss 0.7031 -> 0.6947, CI95 [-0.0160, -0.0007] on game clusters. DEN@DET 11-30: the 16:12Z entry
+    had Murray 38.0 / Braun 33.9 / Gordon 30.0 minutes, all three OUT on that day's NBA report and not in the box.
+
+    Rule: an entry is replaced by what `_build_cards_sim_detail_from_local_smart_sim` makes from its game's sim file
+    when that file is newer than the entry's source (`sim_source_mtime`, else this file's own mtime) AND was written
+    before the game's scheduled tip. A sim written at or after tip is never taken (tip freeze keeps a started game's
+    sim, but a game with no earlier sim can still be built late). A game whose tip is unknown is taken, as tip freeze
+    takes it. Every entry written here carries `sim_source_mtime`. Off unless SYNDICATE_NBA_CARDS_SIM_DETAIL_REFRESH is
+    on: it moves the board's NBA prop probabilities, so it is a betting change.
+    """
+    mode = _cards_sim_detail_refresh_mode()
+    if mode == "off":
+        return 0
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        file_mtime = path.stat().st_mtime
+    except Exception:
+        return 0
+    if not isinstance(payload, dict) or not isinstance(payload.get("games"), list):
+        return 0
+    from syndicate.features.shared import smart_sim_tip_freeze as _freeze
+
+    tips = _freeze.schedule_tips(processed_root, date_str)
+    built = {}
+    for game in _build_cards_sim_detail_from_local_smart_sim(processed_root=processed_root, date_str=date_str):
+        home = str(game.get("home_tri") or "").upper()
+        away = str(game.get("away_tri") or "").upper()
+        try:
+            sim_mtime = (processed_root / f"smart_sim_{date_str}_{home}_{away}.json").stat().st_mtime
+        except OSError:
+            continue
+        built[frozenset((home, away))] = (game, sim_mtime, tips.get((home, away)) or tips.get((away, home)))
+    games = list(payload["games"])
+    replaced: list[str] = []
+    late: list[str] = []
+    for i, entry in enumerate(games):
+        if not isinstance(entry, dict):
+            continue
+        hit = built.get(frozenset((str(entry.get("home_tri") or "").upper(), str(entry.get("away_tri") or "").upper())))
+        if hit is None:
+            continue
+        game, sim_mtime, tip = hit
+        try:
+            source = float(entry.get("sim_source_mtime"))
+        except (TypeError, ValueError):
+            source = file_mtime
+        if sim_mtime <= source:
+            continue
+        name = "%s@%s" % (game.get("away_tri"), game.get("home_tri"))
+        if tip is not None and sim_mtime >= tip.timestamp():
+            late.append(name)
+            continue
+        fresh = dict(game)
+        fresh["sim_source_mtime"] = sim_mtime
+        games[i] = fresh
+        replaced.append(name)
+    if not replaced and not late:
+        return 0
+    if replaced and mode == "on":
+        out = dict(payload)
+        out["games"] = games
+        tmp_path = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+        tmp_path.write_text(json.dumps(out, indent=2), encoding="utf-8")
+        os.replace(tmp_path, path)
+    line = (
+        f"[refresh_nba_oddsapi_props] CARDS_SIM_DETAIL_RESIM_REFRESH date={date_str} mode={mode} "
+        f"{'replaced' if mode == 'on' else 'would_replace'}={len(replaced)} games={replaced} after_tip_skipped={late}"
+    )
+    print(line, flush=True)
+    if log_file is not None:
+        _append_log(log_file, line)
+    return len(replaced)
+
+
 def _export_cards_sim_detail_snapshot(
     *, source_root: Path, date_str: str, processed_root: Path, log_file: Path | None = None
 ) -> str | None:
@@ -4233,6 +4332,15 @@ def _export_cards_sim_detail_snapshot(
             )
         except Exception as exc:  # a failed merge must leave the pre-#778 behaviour, never break the export
             line = f"[refresh_nba_oddsapi_props] CARDS_SIM_DETAIL_MISSING_GAMES_FAILED date={date_str} error={exc!r}"
+            print(line, flush=True)
+            if log_file is not None:
+                _append_log(log_file, line)
+        try:
+            _refresh_resimmed_cards_sim_detail_games(
+                path=Path(existing), processed_root=processed_root, date_str=date_str, log_file=log_file
+            )
+        except Exception as exc:  # a failed refresh leaves the file as the merge left it
+            line = f"[refresh_nba_oddsapi_props] CARDS_SIM_DETAIL_RESIM_REFRESH_FAILED date={date_str} error={exc!r}"
             print(line, flush=True)
             if log_file is not None:
                 _append_log(log_file, line)

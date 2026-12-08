@@ -349,11 +349,18 @@ def reconcile(sheet: dict[str, Any], props: dict[str, Any], lines: dict[str, Any
 # settlement grades with) left NHL out only because the pass was written for ESPN's box. The recorder held 53 of 82
 # props on 11-30 (the WSL DNS outage, 05:58Z-15:48Z); read-only replay 11-25..12-01: the box grades every open NHL prop
 # (29 on 11-30), and it agrees with the recorder's grade on 431 of 431 props the recorder had graded.
-BOX_SETTLED_SPORTS = frozenset({"nfl", "ncaaf", "wnba", "nba", "ncaab", "nhl"})
+# `soccer` added 2026-12-08 (lane `cheat-sheets`): the soccer 12-02 sheet kept 1 prop open (no result, no reason) because
+# the recorder never held that line and soccer had no box pass. Read-only replay 12-02 / 12-05..12-07: the composite
+# agrees with the recorder's grade on 836 of the props both graded and disagrees on none; it reads 15 recorder-graded
+# props as `player_not_in_box` (name spellings the recorder matched), which the box pass never re-asks.
+BOX_SETTLED_SPORTS = frozenset({"nfl", "ncaaf", "wnba", "nba", "ncaab", "nhl", "soccer"})
 # Reasons that will not change on a later run: the prop is void, with that reason. Anything else (not final, a fetch
 # that failed, a game not found) leaves it open for the next run.
 _FINAL_REASONS = frozenset({"dnp_void", "player_absent_unverifiable", "player_ambiguous", "prop_market_unmapped",
                             "prop_segment_unsupported", "non_player_prop_unsupported", "unsettleable_side_or_line"})
+# Final for one sport only. Soccer's settler says `player_not_in_box` for a player with no stat line, the same void the
+# recorder itself writes on soccer (57 on 12-02 / 12-05..12-07); NBA / WNBA use the name for a live miss, so not there.
+_FINAL_REASONS_BY_SPORT = {"soccer": frozenset({"player_not_in_box"})}
 
 
 def settle_open_props(sheet: Mapping[str, Any], rec: dict[str, Any], settler: Callable[..., Any],
@@ -367,12 +374,16 @@ def settle_open_props(sheet: Mapping[str, Any], rec: dict[str, Any], settler: Ca
     for r in sheet.get("rows") or []:
         k = cs.prop_result_key(r)
         line = r.get("line")
-        if (k in rec["props"] or k in rec["void"] or not r.get("player") or not isinstance(line, (int, float))
-                or isinstance(line, bool)):
+        side = str(r.get("side") or "").strip().lower()
+        # A one-sided yes/no prop (anytime TD) carries no line; the settler reads it as 1+ (`td > 0.5`). Skipping it
+        # left the "no" side open whenever the recorder held only the "yes": 8 of 161 on the NFL 12-07 sheet.
+        lineless = line is None and side in ("yes", "no")
+        if (k in rec["props"] or k in rec["void"] or not r.get("player")
+                or (not lineless and (not isinstance(line, (int, float)) or isinstance(line, bool)))):
             continue
         game = games.get(str(r.get("event_id") or "")) or {}
         shaped = {"sport": sheet.get("sport"), "market": r.get("market"), "segment": "full",
-                  "player_name": r.get("player"), "side": str(r.get("side") or "").strip().lower(), "line": float(line),
+                  "player_name": r.get("player"), "side": side, "line": None if lineless else float(line),
                   "event_id": str(r.get("event_id") or ""),
                   "commence_time": r.get("commence_time") or game.get("commence_time"),
                   "home_team": game.get("home_team"), "away_team": game.get("away_team")}
@@ -389,7 +400,7 @@ def settle_open_props(sheet: Mapping[str, Any], rec: dict[str, Any], settler: Ca
             graded += 1
         elif result == "push":
             rec["void"][k] = "push"
-        elif reason in _FINAL_REASONS:
+        elif reason in _FINAL_REASONS or reason in _FINAL_REASONS_BY_SPORT.get(str(sheet.get("sport") or ""), ()):
             rec["void"][k] = reason
     counts = rec.setdefault("counts", {})
     counts["props_graded"] = len(rec["props"])

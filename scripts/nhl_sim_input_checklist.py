@@ -92,6 +92,35 @@ EXPECTED_SPARSE = {
     "pk_unit": "only players actually assigned a penalty-kill unit carry one",
     "line_slot": "bench/extra players legitimately carry no line slot",
 }
+# special_teams keys the engine reads ONLY behind a config gate. When the RESOLVED production config leaves the gate
+# closed, the read is unreachable and an unfed key is a note, not a failure. Open the gate and it FAILS as usual.
+# committed_per_game_recent: read only when pp_time_model == "per_minor" AND pp_rate_source == "recent"
+# (engine.py, lane nhl-pp-time). That path is CLOSED NOT MET by decision (findings_2026-10-05_nhl_pp_time.md 7d).
+def _pp_recent_gate_open() -> bool:
+    from syndicate.features.nhl.sim_engine.hockeysim.calibration_profile import build_nhl_sim_config
+
+    cfg = build_nhl_sim_config()
+    model = str(os.environ.get("SYNDICATE_NHL_PP_TIME_MODEL") or getattr(cfg, "pp_time_model", "minors_2min")).strip().lower()
+    source = str(getattr(cfg, "pp_rate_source", "season") or "season").strip().lower()
+    return model == "per_minor" and source == "recent"
+
+
+GATED_SPECIAL_TEAMS_READS = {
+    "committed_per_game_recent": (_pp_recent_gate_open, "pp_time_model=per_minor + pp_rate_source=recent"),
+}
+
+
+def _gate_open(key: str) -> bool:
+    """True unless `key` is gated AND its gate is provably closed (an error resolving the gate counts as open)."""
+    gate = GATED_SPECIAL_TEAMS_READS.get(key)
+    if gate is None:
+        return True
+    try:
+        return bool(gate[0]())
+    except Exception:
+        return True
+
+
 SPARSE_FLOOR = 0.05
 POPULATED_FLOOR = 0.50
 
@@ -335,7 +364,13 @@ def main() -> int:
     print(f"  keys the engine actually reads via `st_home`/`st_away`.get(key, default): {len(st_keys)}")
     for key, default in st_keys:
         pct = st_key_hits.get(key, 0) / max(1, n_teams)
-        if pct == 0.0:
+        if pct == 0.0 and not _gate_open(key):
+            rows.append({"kind": "team", "field": f"special_teams.{key}", "pct": 0.0,
+                         "consumed": True, "status": "gated",
+                         "note": "read only when " + GATED_SPECIAL_TEAMS_READS[key][1] + "; gate closed in production"})
+            print(f"  {pct:6.1%}   special_teams.{key:28s} note  gated read, gate CLOSED "
+                  f"({GATED_SPECIAL_TEAMS_READS[key][1]}); unreachable, so unfed is not a failure")
+        elif pct == 0.0:
             failures.append(("team", f"special_teams.{key}", 0.0))
             rows.append({"kind": "team", "field": f"special_teams.{key}", "pct": 0.0,
                           "consumed": True, "status": "FAIL"})

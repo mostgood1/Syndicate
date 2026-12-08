@@ -226,6 +226,64 @@ class EspnGoalShrinkMechanicsTests(unittest.TestCase):
         self.assertEqual(self.module._PLAYER_LOAD_AUDIT.get("espn_goal_shrink", {}).get("state"), "disabled")
 
 
+class EspnGoalShrinkStabilizerTests(unittest.TestCase):
+    """SYNDICATE_SOCCER_ESPN_GOAL_SHRINK_STABILIZER (soccer-owner 2026-12-07): absent = 180 = today."""
+
+    KEY = "SYNDICATE_SOCCER_ESPN_GOAL_SHRINK_STABILIZER"
+
+    def setUp(self) -> None:
+        self.module = _load_module(Path(__file__).resolve().parents[1])
+
+    def _rows(self):
+        return [
+            {"source": "espn_true_per90", "position": "Right Back",
+             "minutes_played": 1100.0, "xg_per90": 0.0, "xa_per90": 0.3},
+            {"source": "espn_true_per90", "position": "Center Left Defender",
+             "minutes_played": 900.0, "xg_per90": 0.2, "xa_per90": 0.0},
+        ]
+
+    def _shrunk(self, env):
+        rows = self._rows()
+        with patch.dict(os.environ, env, clear=False):
+            if self.KEY not in env:
+                os.environ.pop(self.KEY, None)
+            self.module._shrink_espn_goal_rates(rows)
+            audit = dict(self.module._PLAYER_LOAD_AUDIT.get("espn_goal_shrink") or {})
+        return rows, audit
+
+    def test_absent_and_malformed_values_are_today(self) -> None:
+        base, base_audit = self._shrunk({})
+        self.assertEqual(base_audit.get("stabilizer"), 180.0)
+        for bad in ("", "abc", "0", "-5", "nan", "50000"):
+            rows, audit = self._shrunk({self.KEY: bad})
+            self.assertEqual(rows, base, f"value {bad!r} moved the rows")
+            self.assertEqual(audit.get("stabilizer"), 180.0)
+
+    def test_set_value_reaches_the_formula(self) -> None:
+        base, _ = self._shrunk({})
+        rows, audit = self._shrunk({self.KEY: "1500"})
+        self.assertEqual(audit.get("stabilizer"), 1500.0)
+        self.assertNotEqual(rows, base, "off == on: the stabilizer did not reach the rows")
+        # D-bucket prior = (0*1100 + 0.2*900) / 2000 = 0.09; row 1 w = 1100/2600.
+        self.assertAlmostEqual(rows[0]["xg_per90"], (1 - 1100.0 / 2600.0) * 0.09, places=12)
+        # A stronger shrink pulls the scoreless regular further off zero.
+        self.assertGreater(rows[0]["xg_per90"], base[0]["xg_per90"])
+
+    def test_set_value_reaches_the_real_loader(self) -> None:
+        with TemporaryDirectory() as tmp_dir:
+            source_root = EspnGoalShrinkReachabilityTests()._two_season_root(tmp_dir)
+            with patch.dict(os.environ, {"SYNDICATE_SOCCER_ESPN_GOAL_SHRINK": "on"}):
+                os.environ.pop(self.KEY, None)
+                off = {r["player_id"]: r["xg_per90"] for r in self.module._load_player_rows("championship", source_root)}
+                os.environ[self.KEY] = "1500"
+                try:
+                    on = {r["player_id"]: r["xg_per90"] for r in self.module._load_player_rows("championship", source_root)}
+                finally:
+                    os.environ.pop(self.KEY, None)
+        self.assertEqual(set(off), set(on))
+        self.assertNotEqual(off, on)
+
+
 class GoalRoleMixtureTests(unittest.TestCase):
     """H17: goals price on the same start/sub mixture as shots.
 
@@ -328,3 +386,90 @@ class GoalRoleMixtureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+UNDERSTAT_COLUMNS = (
+    "league,season,player_id,player_name,team,position,minutes,games,shots_per90,xg_per90,xa_per90,"
+    "goals_per90,assists_per90,key_passes_per90,expected_minutes_share,is_goalkeeper,source"
+)
+
+
+def _us_row(pid, name, position, minutes, xg, xa=0.05, team="Arsenal"):
+    return f"epl,2026,{pid},{name},{team},{position},{minutes},10,1.0,{xg},{xa},0.1,0.05,0.5,0.8,False,understat"
+
+
+class UnderstatRateShrinkTests(unittest.TestCase):
+    """SYNDICATE_SOCCER_UNDERSTAT_RATE_SHRINK (soccer-owner 2026-12-07): absent = off = today."""
+
+    KEY = "SYNDICATE_SOCCER_UNDERSTAT_RATE_SHRINK"
+
+    def setUp(self) -> None:
+        self.module = _load_module(Path(__file__).resolve().parents[1])
+
+    def _rows(self):
+        return [
+            {"source": "understat", "position": "D S", "minutes": 1200.0, "xg_per90": 0.01, "xa_per90": 0.02},
+            {"source": "understat", "position": "D", "minutes": 800.0, "xg_per90": 0.10, "xa_per90": 0.10},
+            {"source": "understat", "position": "F S", "minutes": 2000.0, "xg_per90": 0.60, "xa_per90": 0.20},
+            {"source": "understat", "position": "GK", "minutes": 2700.0, "xg_per90": 0.0, "xa_per90": 0.0},
+            {"source": "understat", "position": "S", "minutes": 90.0, "xg_per90": 0.0, "xa_per90": 0.0},
+            {"source": "espn_true_per90", "position": "Center Forward", "minutes_played": 900.0,
+             "xg_per90": 0.4, "xa_per90": 0.1},
+        ]
+
+    def _run(self, value):
+        rows = self._rows()
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(self.KEY, None)
+            if value is not None:
+                os.environ[self.KEY] = value
+            self.module._shrink_understat_rates(rows)
+            audit = dict(self.module._PLAYER_LOAD_AUDIT.get("understat_rate_shrink") or {})
+        return rows, audit
+
+    def test_absent_and_malformed_are_off_and_identical(self) -> None:
+        for value in (None, "", "abc", "0", "-1", "nan", "50000"):
+            rows, audit = self._run(value)
+            self.assertEqual(rows, self._rows(), f"value {value!r} moved the rows")
+            self.assertEqual(audit.get("state"), "off")
+
+    def test_on_matches_hand_computation(self) -> None:
+        rows, audit = self._run("500")
+        self.assertEqual(audit.get("state"), "applied")
+        self.assertEqual(audit.get("stabilizer"), 500.0)
+        # D prior = (0.01*1200 + 0.10*800) / 2000 = 0.046
+        w = 1200.0 / 1700.0
+        self.assertAlmostEqual(rows[0]["xg_per90"], w * 0.01 + (1 - w) * 0.046, places=12)
+        # "S" (substitute only) takes the LEAGUE prior over all non-GK Understat rows.
+        league = (0.01 * 1200 + 0.10 * 800 + 0.60 * 2000 + 0.0 * 90) / (1200 + 800 + 2000 + 90)
+        w_s = 90.0 / 590.0
+        self.assertAlmostEqual(rows[4]["xg_per90"], (1 - w_s) * league, places=12)
+
+    def test_goalkeepers_and_other_sources_untouched(self) -> None:
+        rows, _ = self._run("500")
+        base = self._rows()
+        self.assertEqual(rows[3], base[3], "a goalkeeper was shrunk")
+        self.assertEqual(rows[5], base[5], "an ESPN row was touched by the Understat shrink")
+
+    def test_reaches_the_real_loader(self) -> None:
+        with TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            players = root / "epl" / "players"
+            players.mkdir(parents=True)
+            rows = [
+                _us_row("understat_1", "Busy Striker", "F S", 2400.0, 0.7),
+                _us_row("understat_2", "Quiet Back", "D S", 1500.0, 0.01),
+                _us_row("understat_3", "Other Back", "D", 1300.0, 0.08),
+                _us_row("understat_4", "Mid One", "M S", 1800.0, 0.15),
+            ]
+            (players / "players_2026.csv").write_text("\n".join([UNDERSTAT_COLUMNS, *rows]) + "\n", encoding="utf-8")
+            with patch.dict(os.environ, {}, clear=False):
+                os.environ.pop(self.KEY, None)
+                off = {r["player_id"]: r["xg_per90"] for r in self.module._load_player_rows("epl", root)}
+                os.environ[self.KEY] = "500"
+                on = {r["player_id"]: r["xg_per90"] for r in self.module._load_player_rows("epl", root)}
+                state = (self.module._PLAYER_LOAD_AUDIT.get("understat_rate_shrink") or {}).get("state")
+        self.assertTrue(off, "the loader returned no rows, so nothing was tested")
+        self.assertEqual(set(off), set(on))
+        self.assertNotEqual(off, on, "off == on: the Understat shrink did not reach the rows the engine reads")
+        self.assertEqual(state, "applied")

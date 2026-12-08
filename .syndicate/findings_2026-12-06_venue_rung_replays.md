@@ -502,3 +502,48 @@ KXNHLTEAMTOTAL counts overtime goals, and a shootout win credits the winner one 
 `team_goal_pmfs` settle the same way. KXNHL1P/2P/3P count only that period's goals, matching
 `period_pmfs`. That clears the OT/shootout blocker noted above on `SYNDICATE_KALSHI_NHL_TEAM_TOTALS`.
 Both switches remain window items needing LOAD YES.
+## 2026-12-08 ~14:10Z (8:10 AM CST) -- board build's inline Kalshi refresh (lead from board memory, via coordinator)
+
+Cause: `intelligence_state._board_build_kalshi_inline` skips the inline refresh only when
+`venue_odds_loop_running()`, a THIS-PROCESS thread check. Refresh-worker runs with
+`SYNDICATE_BOARD_BUILD_PROCESS=1`, so the build runs in a child while the loop runs in the parent: the
+child always answered "not running". Fleet log 12-08: 0 `KALSHI_INLINE_SKIPPED` lines, 389 `BUDGET_STOP`.
+The loop meanwhile refreshes Kalshi every ~5 min (24 `REFRESH venue=kalshi` lines 12:04Z..13:56Z, count
+6,000, ~43 s each) and runs the board join + quote capture for today and the next two days itself.
+Fix, default OFF: `SYNDICATE_BOARD_BUILD_KALSHI_SKIP_WHEN_FRESH` -- `venue_odds_loop_running()` also
+answers True when the Kalshi markets artifact's `fetched_at` is within
+`SYNDICATE_BOARD_BUILD_KALSHI_FRESH_SECONDS` (600) and it has markets; a stale or unreadable artifact falls
+back to inline. Edited in `pipeline/venue_odds_loop.py` (the only caller is intelligence_state, whose file
+is claimed by lane web-request-stall-fix). Classified BETTING CHANGE: portfolio_commit then prices against
+the loop's snapshot (up to ~5 min old) instead of one the build partly refreshed. Expected saving ~30-35 s
+a build. Tests: tests/test_board_build_kalshi_skip_when_fresh.py (5, off != on). Window item, LOAD YES.
+Decision-record write: `DECISION_RECORD_WRITTEN` elapsed_s 4.1 / 5.8 for 4,984 / 4,944 records today, not
+~27 s; the file is `syndicate/features/shared/decision_record.py`, area decision-engine (owner lane
+syndicate-decision-engine), not portfolio-monitor.
+
+## 2026-12-08 ~14:30Z (8:30 AM CST) -- paper ledger rewrites per build (lead from the decision-engine owner)
+
+Fleet refresh-worker.log: 380 `KEYVALUE_WRITE_LARGE ... execution_ledger.json` (~5.89 MB each) from the
+paper path (`execution_ledger._persist <- PaperLedgerBatch.flush <- execute_portfolio`) against 19 from
+paper_settlement. `PaperLedgerBatch` is per `run_execution`, and a build makes one run per book
+(unrestricted, each `paper:<venue>`, each ladder), so every book that places anything rewrites the ledger.
+Built, default OFF: `SYNDICATE_PAPER_BUILD_BATCH` + `execute_portfolio.paper_build_batch()` -- inside the
+block every paper run shares one batch and the ledger is written once at the exit (unchanged `_persist`,
+same CAS + merge); live never joins. Not a betting change (when paper rows are written, not which bets).
+INERT UNTIL THE CALLER WRAPS: the three `run_execution` calls are in `pipeline/intelligence_state.py`
+(~8040-8130), claimed by lane web-request-stall-fix (and PR 201 edits the settlement block right after),
+so the 2-line `with paper_build_batch():` wrap is surfaced, not made. Edited execute_portfolio.py, which
+lane polymarket-stale-cancel also lists (execution area; portfolio-monitor is the area owner).
+Tests: tests/test_paper_build_batch.py (5, off != on: 2 writes -> 1); paper batch + execute suites 123 pass.
+
+## 2026-12-08 16:45Z (10:45 AM CST) -- venue join: each spreads side carries its own line (lead from fleet-ops-owner 12-07)
+
+`venue_odds_loop.all_game_line_rows` gave both spreads sides the grid's anchor line, which is the away
+handicap (`book_grid._anchor_line` negates the home leg), so every HOME spread row carried the away line.
+Built default-off: `SYNDICATE_ALL_GAME_LINES_SIDE_SPREAD_LINE` -- a spreads side reads its own line off the
+book cells (`layer2_board._side_line_from_cells`, the shortlist's rule), else home takes the negated anchor.
+Read-only replay (pure `join_kalshi_to_board`, no capture; `C:\tmp\syndicate-sessions\sideline_replay.py`)
+on 12-08's grid rows for nba/ncaab/wncaab/nfl/ncaaf/nhl against 4,090 Kalshi markets dated 12-08: matched
+317 -> 345 (+28), all spreads (93 -> 121); orientation refusals 287 -> 282 (the rest are rungs whose club
+the board carries no row for). Betting change: yes (more Kalshi quotes captured into book_quotes, which reprice
+the live grid), so a window item with LOAD YES. Tests: tests/test_venue_all_game_lines_side_spread_line.py (5).

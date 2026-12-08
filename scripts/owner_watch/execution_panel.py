@@ -50,16 +50,17 @@ OWED: list[dict[str, str]] = [
     {"when": "2026-12-06", "lane": "clv-fair-close",
      "what": "Polymarket fair-close share at n >= 10, bar >= 60% (py -3 C:\\tmp\\pfmon\\clvload\\marks_reading.py "
              "<label> 2026-11-27T23:02:03Z)",
-     "done": r"(?m)^\s*-\s*\**(?:STATUS [^:]*: )?GOAL(?: VERDICT[^:]*)?:?\**:? \**MET"},
+     "done": r"(?m)^\s*-\s*\**(?:STATUS [^:]*: )?GOAL(?: VERDICT[^:]*)?:?\**:? \**MET",
+     "missed": r"(?m)^\s*-\s*\**READING 2026-12-[0-9]{2}[^\n]*BELOW the 60% bar"},
     {"when": "2026-12-07 12:30", "lane": "hold-value-exits",
      "what": "#856 shadow 12-07 GRADE (tasks hold-value-shadow-grade-1207 + backup 4:30 PM); gates 12-08 item L",
      "done": r"(?m)^\s*-?\s*\**12-07 GRADE(?! SCHEDULED)"},
     {"when": "2026-12-07", "lane": "polymarket-stale-cancel",
      "what": "12-08 summary (the daily review writes it), then the user's 12-07 2 PM LOAD YES/NO for `on`",
-     "done": r"(?m)^\s*-\s*\**(?:12-07 )?LOAD (?:YES|NO)"},
+     "done": r"(?m)^\s*-\s*\**(?:12-07 )?LOAD (?:YES|NO)\b"},
     {"when": "2026-12-07 14:00", "lane": "live-stake-step-up",
      "what": "12-08 batch item S (2x live stake + in-play $3 -> $5): needs the user's 12-07 LOAD YES",
-     "done": r"(?m)^\s*-\s*\**(?:12-07 )?LOAD (?:YES|NO)"},
+     "done": r"(?m)^\s*-\s*\**(?:12-07 )?LOAD (?:YES|NO)\b"},
     {"when": "2026-12-08 02:15", "lane": "portfolio-monitor",
      "what": "12-08 betting-change window (task window-batch-load-1208): execution items L, S, the stale cancel and T (college C3/C4r PAPER)",
      "done": r"(?m)^\s*-\s*\**(?:12-08 )?(?:WINDOW )?(?:BATCH )?LOADED 2026-12-08"},
@@ -257,12 +258,15 @@ def _owed(lanes_md: str, now_ct: dt.datetime) -> str:
         head = blk.split("\n", 1)[0]
         closed = " — CLOSED" in head or " - CLOSED" in head
         done = closed or bool(re.search(o["done"], blk))
+        # A reading that came in and missed its bar is an ANSWER (goal not met), not an overdue reading.
+        missed = (not done) and bool(o.get("missed")) and bool(re.search(o["missed"], blk))
         try:
             when = dt.datetime.strptime(o["when"], "%Y-%m-%d %H:%M" if " " in o["when"] else "%Y-%m-%d")
         except ValueError:
             when = None
-        overdue = (not done) and when is not None and when < now_ct.replace(tzinfo=None) - dt.timedelta(hours=6)
+        overdue = (not done) and (not missed) and when is not None and when < now_ct.replace(tzinfo=None) - dt.timedelta(hours=6)
         state = ("<span class='good'>DONE</span>" if done else
+                 "<span class='warn'>READ: goal missed</span>" if missed else
                  "<span class='bad'>OVERDUE</span>" if overdue else
                  ("<span class='bad'>lane missing</span>" if not blk else "<span class='mute'>owed</span>"))
         rows.append(f"<tr><td>{E(o['when'])}</td><td>{E(o['lane'])}{' <span class=mute>(closed)</span>' if closed else ''}"

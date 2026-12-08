@@ -4195,6 +4195,10 @@ def _live_projection_columns(row: Mapping[str, Any]) -> dict[str, Any]:
             from syndicate.features.shared.cell_calibration import rail_columns as _cell_calibration_rail
 
             out.update(_cell_calibration_rail(row, live_prob))
+        # The rail's green needs a price that saw the game state (lane product-optimization-program, Amyn 12-08 "yes
+        # to both"; `live_green_fresh_quote`). Present only when the join stamped it (switch shadow / on).
+        if is_game and isinstance(row, Mapping) and "quote_state_lead_s" in row:
+            out["quote_state_lead_s"] = row.get("quote_state_lead_s")
 
     # `layer2-live-projection-actual`, 2026-08-20: the real box-score/current-
     # game-state value, under the name `displayLiveActual()` reads

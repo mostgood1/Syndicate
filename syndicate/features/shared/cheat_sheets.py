@@ -1524,6 +1524,84 @@ def hold_out_line(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, A
     return check
 
 
+# EXCHANGE PRICES ON THE VALUE ROWS (`SYNDICATE_SHEETS_VENUE_PRICES`, absent = off; cross-area unify item 3, 2026-12-08).
+# A manual Value bet is shopped against Kalshi and Polymarket first: each Value prop and game line carries what the
+# exchanges price it at, read from execution's per-line artifact (`venue_line_probs`, itself behind
+# `SYNDICATE_VENUE_LINE_PROBS`). Display only: nothing that selects, sizes or grades a bet reads it.
+VENUE_PRICES_ENV = "SYNDICATE_SHEETS_VENUE_PRICES"
+
+
+def venue_prices_on() -> bool:
+    return str(os.environ.get(VENUE_PRICES_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _venue_reader() -> Any:
+    try:
+        from syndicate.features.shared import venue_line_probs
+    except ImportError:          # the reader lands with execution's PR; until then this is a no-op
+        return None
+    return venue_line_probs
+
+
+def venue_doc(day: Any) -> dict[str, Any]:
+    """The day's exchange prices, read ONCE per page; {} when off, missing or unreadable."""
+    reader = _venue_reader() if venue_prices_on() else None
+    if reader is None:
+        return {}
+    try:
+        return reader.read_venue_line_probs(day) or {}
+    except Exception:  # noqa: BLE001 -- display data
+        return {}
+
+
+def venue_prices(row: Mapping[str, Any], doc: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """`{"kalshi": {"american", "prob"}, "polymarket": {...}}` for a sheet prop or game line, only venues that priced
+    it. A sheet prop names its player `player`; the reader keys on `player_name`."""
+    reader = _venue_reader() if doc else None
+    if reader is None:
+        return {}
+    keyed = dict(row, player_name=row.get("player_name") or row.get("player"))
+    try:
+        hits = reader.venue_line_probs_for(keyed, doc=doc) or {}
+    except Exception:  # noqa: BLE001
+        return {}
+    return {v: {"american": h.get("american"), "prob": h.get("prob")} for v, h in hits.items()
+            if isinstance(h, Mapping) and h.get("american") is not None}
+
+
+def _value_ids(*maps: Any) -> set[int]:
+    """Every index any of these section maps (flat, or per game) lists under `value`."""
+    out: set[int] = set()
+    for m in maps:
+        if not isinstance(m, Mapping):
+            continue
+        if "value" in m and isinstance(m["value"], list):
+            out.update(i for i in m["value"] if isinstance(i, int))
+        for v in m.values():
+            if isinstance(v, Mapping):
+                out |= _value_ids(v)
+    return out
+
+
+def stamp_venue_prices(doc: dict[str, Any], day: Any) -> int:
+    """Put `venue` on each Value prop and Value game line of a page doc; returns how many got one."""
+    vdoc = venue_doc(day)
+    if not vdoc:
+        return 0
+    n = 0
+    for key, sec_keys in (("rows", ("sections", "sections_after_post", "game_sections", "game_sections_after_post")),
+                          ("game_lines", ("game_line_sections", "game_line_sections_after_post",
+                                          "game_line_sections_by_game", "game_line_sections_by_game_after_post"))):
+        items = doc.get(key) or []
+        for i in sorted(_value_ids(*(doc.get(k) for k in sec_keys))):
+            if 0 <= i < len(items):
+                prices = venue_prices(items[i], vdoc)
+                if prices:
+                    items[i]["venue"] = prices
+                    n += 1
+    return n
+
+
 def select_picks(cards: Sequence[Mapping[str, Any]], *, sport: str, day: str) -> list[Mapping[str, Any]]:
     """The board's suggested, pregame, main-line opportunities for this sport's games on `day`, priced inside the
     featured band, best score first."""
@@ -2353,6 +2431,7 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
                              "game_line_sections": doc["game_line_sections"],
                              "game_line_sections_by_game": doc["game_line_sections_by_game"],
                              **({"sgp_ids": sgp_ids} if sgp_ids else {})}
+        stamp_venue_prices(doc, day)
         out[sport] = doc
     return out
 

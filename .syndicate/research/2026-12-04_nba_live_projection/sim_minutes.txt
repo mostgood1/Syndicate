@@ -1,0 +1,27 @@
+env from role refresh-worker keys 329 backend keyvalue
+entry fields: [['away_tri', 'home_tri', 'ladders', 'means', 'player_id', 'player_name', 'side', 'sim_draws', 'slate_date']]
+pts    n  1859 sim mean  12.83 actual  13.81 bias +0.98 (+7.1%) | ladder P(0) 0.052 real P(0) 0.018 | mean given >0 sim 13.30
+    sim mean 0-10: n   687 sim   7.33 actual   9.10
+    sim mean 10-20: n   907 sim  13.75 actual  14.56
+    sim mean 20-30: n   247 sim  23.27 actual  22.92
+reb    n  1859 sim mean   4.69 actual   5.02 bias +0.33 (+6.7%) | ladder P(0) 0.105 real P(0) 0.040 | mean given >0 sim 5.08
+    sim mean 0-10: n  1779 sim   4.37 actual   4.72
+    sim mean 10-20: n    80 sim  11.72 actual  11.79
+ast    n  1859 sim mean   3.00 actual   3.31 bias +0.31 (+9.3%) | ladder P(0) 0.174 real P(0) 0.130 | mean given >0 sim 3.39
+    sim mean 0-10: n  1857 sim   2.99 actual   3.30
+threes n  1859 sim mean   1.50 actual   1.60 bias +0.09 (+5.8%) | ladder P(0) 0.345 real P(0) 0.291 | mean given >0 sim 2.01
+    sim mean 0-10: n  1859 sim   1.50 actual   1.60
+pra    n  1859 sim mean  20.52 actual  22.14 bias +1.62 (+7.3%) | ladder P(0) 0.023 real P(0) 0.001 | mean given >0 sim 20.84
+    sim mean 0-10: n   110 sim   7.77 actual  11.55
+    sim mean 10-20: n   933 sim  15.31 actual  17.87
+    sim mean 20-30: n   567 sim  24.80 actual  25.01
+    sim mean 30-99: n   249 sim  35.94 actual  36.30
+env from role refresh-worker keys 329 backend keyvalue
+team-games 210 sim min sum 227.4 box min sum 234.3 | players simmed 11.2 played 9.9
+players who played: n 2075 sim min 21.87 box min 23.71
+  sim min 0-10: n   268 sim   6.0 box  13.2
+  sim min 10-20: n   583 sim  15.3 box  18.0
+  sim min 20-28: n   593 sim  24.0 box  25.1
+  sim min 28-34: n   414 sim  30.8 box  31.2
+  sim min 34-48: n   217 sim  36.3 box  33.9
+sim minutes given to players who did NOT play: n 283, mean 8.39, total per team-game 11.3

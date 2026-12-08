@@ -524,6 +524,7 @@ def _sim_task(task: dict) -> dict:
         season=task["season"], week=task["week"], home_team=task["home"], away_team=task["away"],
         game_id=str(task["game_id"]), ppa_index={}, rating_source=task["rating_source"], seeds=SEEDS,
         sp_index=task["index"], sp_means=tuple(task["means"]), segment_accumulator=acc,
+        market_total=task.get("market_total"),  # read only when SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR > 0
     )
     payload = acc.payload() or {}
     segs = {}
@@ -588,6 +589,7 @@ def build_tasks(work: Path, arm: str) -> list[dict]:
         games = load_games(work, 2025)
         prior = dict(gen._read_sp_cache(_src(work) / "historical_truth" / "sp_ratings_2024.json"))
         by_week = _blend_2025_by_week(work, games)
+        closes = load_cfbd_lines_2025()  # the close, for `--close-anchor` arms only
         for g in games:
             wk = int(g.get("week") or 0)
             if wk not in L25_WEEKS or not is_final(g):
@@ -602,7 +604,8 @@ def build_tasks(work: Path, arm: str) -> list[dict]:
             tasks.append({"arm": arm, "season": 2025, "week": wk, "game_id": int(g["id"]),
                           "home": g["homeTeam"], "away": g["awayTeam"], "means": list(means),
                           "index": {h: index[h], a: index[a]},
-                          "rating_source": f"asof_blend_ppa_2025_wk{wk}"})
+                          "rating_source": f"asof_blend_ppa_2025_wk{wk}",
+                          "market_total": (closes.get(int(g["id"])) or {}).get("total")})
     elif arm in ("L26", "L26C"):
         weeks = (3, 4) if arm == "L26" else (5,)
         for week in weeks:
@@ -633,6 +636,10 @@ def cmd_sim(args) -> None:
     if args.level_shrink is not None:
         # Read by the generator's `_total_level_shrink`; spawned workers inherit it.
         os.environ["SYNDICATE_NCAAF_TOTAL_LEVEL_SHRINK"] = repr(float(args.level_shrink))
+    os.environ.pop("SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR", None)
+    if args.close_anchor is not None:
+        # `ncaaf-total-close-anchor`: alpha in [0, 1]; spawned workers inherit it.
+        os.environ["SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR"] = repr(float(args.close_anchor))
     out_path = work / (f"sim_{args.arm}_{args.tag}.jsonl" if args.tag else f"sim_{args.arm}.jsonl")
     done = set()
     if out_path.exists():
@@ -642,7 +649,7 @@ def cmd_sim(args) -> None:
     tasks = [t for t in build_tasks(work, args.arm) if t["game_id"] not in done]
     if args.sample_every > 1:
         # A deterministic stratified sample (every k-th game by id), for fits.
-        tasks = [t for t in sorted(tasks, key=lambda t: t["game_id"]) if t["game_id"] % args.sample_every == 0]
+        tasks = [t for t in sorted(tasks, key=lambda t: t["game_id"]) if t["game_id"] % args.sample_every == args.sample_offset % args.sample_every]
     if args.limit:
         tasks = tasks[: args.limit]
     print(f"{args.arm}: {len(tasks)} games to simulate ({len(done)} cached), {args.workers} workers, below-normal priority", flush=True)
@@ -1186,6 +1193,9 @@ def main() -> None:
             p.add_argument("--tag", default="", help="Write sim_<arm>_<tag>.jsonl (e.g. a level-shrink arm).")
             p.add_argument("--level-shrink", type=float, default=None,
                            help="Set SYNDICATE_NCAAF_TOTAL_LEVEL_SHRINK for this run.")
+            p.add_argument("--close-anchor", type=float, default=None,
+                           help="SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR alpha for this arm (L25 carries the CFBD close).")
+            p.add_argument("--sample-offset", type=int, default=0, help="With --sample-every k: keep id %% k == offset (the other halves).")
             p.add_argument("--sample-every", type=int, default=1, help="Keep games whose id %% k == 0.")
         if name == "score":
             p.add_argument("--lines-only", action="store_true")

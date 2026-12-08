@@ -71,6 +71,31 @@ PLACED_UNDO_SECONDS = 600
 # with `SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS` set (> 0) a pick whose build is older than that is not shown
 # (`board_past_sla`). Absent / 0 = off: today's behaviour (live picks still expire on their own 120 s TTL).
 BOARD_SLA_ENV = "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS"
+# EXCHANGE PRICES BESIDE EACH PICK (2026-12-08, cross-area item #3, coordinator relay): Kalshi's and Polymarket's
+# price for the SAME bet, from execution's `venue_line_probs` artifact (PR 204), so Amyn can shop against the
+# exchanges before the sportsbook. Display only: the pick, its grade and its record never read it.
+#   absent / off  today's slip, nothing read
+#   on            each pick carries `exchange` = {kalshi: {american, prob, contract, at}, polymarket: {...}} for the
+#                 venues that priced that line. It also needs SYNDICATE_VENUE_LINE_PROBS on the web role, because the
+#                 reader returns nothing without it.
+EXCHANGE_ENV = "SYNDICATE_BET_SLIP_EXCHANGE_PRICES"
+# Lane `board-memory-owner` (unify item #4, user "lets proceed" 2026-12-08): the BOARD's age is above; this is the
+# age of the live re-sim a live pick rests on (`live_gameline.as_of`, the score state the lane simmed from). The live
+# join refuses an old lane only for the sports in `live_gameline_join._MAX_LANE_AGE_SECONDS_BY_SPORT`, so a pick from
+# any other sport could rest on a re-sim of any age. Live picks always carry `model_as_of` (written by the worker).
+# On WEB, `<s>` > 0 makes the panel show `model_age_seconds` and refuse a pick older than `s` (`model_past_sla`);
+# absent / 0 = the panel shows and refuses nothing new.
+MODEL_SLA_ENV = "SYNDICATE_BET_SLIP_MODEL_SLA_SECONDS"
+# MEASURED PER-CELL k (rail owner, 2026-12-08, coordinator relay of the unify answer): the live rules' take-at bar
+# from evaluation's per-cell k (`cell_calibration.active_table()`, logit form, the CI-upper shrink the scorecard
+# cron fits daily) instead of the flat linear k = 0.5. LIVE RULES ONLY: a pregame rule's proof is a band cut on its
+# own EV basis (NHL assists on the k = 0.5 shrunk EV), and swapping k under it would cut picks the proof never
+# graded (measured 12-08 on the 65 logged NHL assists picks: 49 would drop). A cell absent from the table keeps 0.5.
+#   absent / off  today's behaviour, nothing read
+#   shadow        decisions unchanged; every live pick carries the cell-k verdict, and the slip counts would-add /
+#                 would-drop (`cell_k`), so the switch is judged on a count before it decides anything
+#   on            live rules decide on the cell k where the table has the cell
+CELL_K_ENV = "SYNDICATE_BET_SLIP_CELL_K"
 
 # Live: the pick must be acted on before the book catches up (the rail's G1 note: ~2 minutes).
 LIVE_PICK_TTL_SECONDS = 120
@@ -222,6 +247,40 @@ def placed_enabled(env: Mapping[str, str] | None = None) -> bool:
     return raw in {"1", "on", "true", "yes"}
 
 
+def exchange_prices_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(EXCHANGE_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def _exchange_row(p: Mapping[str, Any]) -> dict[str, Any]:
+    """A slip pick in the board-row shape `venue_line_probs.row_key` reads."""
+    return {"event_id": p.get("event_id"), "market": p.get("market"), "segment": p.get("segment") or "full",
+            "line": p.get("line"), "side": p.get("side"), "player_name": p.get("player"), "team": p.get("team")}
+
+
+def attach_exchange_prices(picks: list[dict[str, Any]]) -> dict[str, Any]:
+    """Put `exchange` on each pick the exchanges priced. Returns {"available", "matched", "picks"}. Never raises."""
+    try:
+        from syndicate.features.shared import venue_line_probs as vlp
+    except Exception:  # noqa: BLE001 -- the reader is not on this checkout yet: no column, said so
+        return {"available": False, "matched": 0, "picks": len(picks)}
+    docs: dict[str, Any] = {}
+    matched = 0
+    for p in picks:
+        day = str(p.get("date") or "")
+        try:
+            if day not in docs:
+                docs[day] = vlp.read_venue_line_probs(day)
+            hit = vlp.venue_line_probs_for(_exchange_row(p), day, doc=docs[day]) if docs[day] else {}
+        except Exception:  # noqa: BLE001 -- a broken artifact is a missing column, never a broken slip
+            hit = {}
+        if hit:
+            p["exchange"] = {v: {k: e.get(k) for k in ("american", "prob", "contract", "venue_side", "at")}
+                             for v, e in hit.items()}
+            matched += 1
+    return {"available": any(bool(d) for d in docs.values()), "matched": matched, "picks": len(picks)}
+
+
 def board_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
     raw = (env if env is not None else os.environ).get(BOARD_SLA_ENV)
     try:
@@ -229,6 +288,15 @@ def board_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
     except (TypeError, ValueError):
         value = 0.0
     return value if value > 0 else None
+
+
+def model_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
+    raw = (env if env is not None else os.environ).get(MODEL_SLA_ENV)
+    try:
+        value = float(raw) if raw not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        value = 0.0
+    return value if value > 0 and math.isfinite(value) else None
 
 
 def _switch_on(name: str, env: Mapping[str, str] | None = None) -> bool:
@@ -239,6 +307,33 @@ def _switch_on(name: str, env: Mapping[str, str] | None = None) -> bool:
 def active_rules(env: Mapping[str, str] | None = None) -> tuple[Rule, ...]:
     """The rules this build runs: every rule with no switch of its own, plus each switched rule whose switch is on."""
     return tuple(r for r in RULES if r.switch is None or _switch_on(r.switch, env))
+
+
+def cell_k_mode(env: Mapping[str, str] | None = None) -> str:
+    raw = str((env if env is not None else os.environ).get(CELL_K_ENV) or "").strip().lower()
+    if raw == "shadow":
+        return "shadow"
+    return "on" if raw in {"1", "on", "true", "yes"} else "off"
+
+
+def _cell_k_table(mode: str) -> Mapping[str, float] | None:
+    if mode == "off":
+        return None
+    try:
+        from syndicate.features.shared import cell_calibration
+
+        return cell_calibration.active_table() or {}
+    except Exception:  # a broken table is the flat k, never a broken slip
+        return {}
+
+
+def _cell_key(c: "Candidate") -> str:
+    """The cell as `cell_calibration` keys it (`measured_bucket_skill.view_from_candidate`: strip + lower, segment
+    defaulting to full), so a table key and a slip candidate can never disagree on case or blanks."""
+    def n(v: Any) -> str:
+        return str(v or "").strip().lower()
+
+    return f"{n(c.sport)}|{n(c.market)}|{n(c.segment) or 'full'}|{c.rule.phase}"
 
 
 def unit_dollars(env: Mapping[str, str] | None = None) -> float:
@@ -454,13 +549,15 @@ def _live_candidates(row: Mapping[str, Any], sport: str, counts: dict[str, int])
     if hs is not None and as_ is not None:
         why += f" at {as_}-{hs}" + (f", period {period_i}" if period_i else "")
     key = f"{sport}|{row.get('event_id')}|{market}|{side}"
+    # Always stamped (display data, worker side), so the refusal needs the switch on ONE role only: web's read.
+    model_extra = {"model_as_of": lg.get("as_of")}
     out = []
     for rule in rules:
         out.append((Candidate(rule=rule, sport=sport, event_id=str(row.get("event_id") or ""), market=market,
                               segment="full", side=side, line=_num(row.get("line")), p_model=p_model, p_fair=p_fair,
                               row=row, home_team=row.get("home_team"), away_team=row.get("away_team"),
                               commence_time=row.get("commence_time"), period=period_i, quote_age_seconds=qage,
-                              why=why), key))
+                              why=why, extra=model_extra), key))
     return out
 
 
@@ -606,7 +703,8 @@ def _pick_id(date_str: str, c: Candidate) -> str:
 
 
 def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts: dict[str, int],
-             level: str | None = None) -> dict[str, Any] | None:
+             level: str | None = None, cell_k: tuple[str, Mapping[str, float] | None] | None = None
+             ) -> dict[str, Any] | None:
     """The pick this candidate makes at DraftKings / Fanatics, or None with the reason counted."""
     rule = c.rule
     live = rule.phase == "live"
@@ -624,10 +722,38 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
             counts["outside_proven_ev_band"] = counts.get("outside_proven_ev_band", 0) + 1
             return None
     bar = take_at_decimal(p_used, rule.min_ev_pct)
+    ck_fields: dict[str, Any] = {}
+    mode, table = cell_k if cell_k else ("off", None)
+    if mode != "off" and rule.phase == "live" and table:
+        ck = table.get(_cell_key(c))
+        if ck is not None:
+            from syndicate.features.shared.cell_calibration import calibrate
+
+            p_ck = calibrate(c.p_model, c.p_fair, ck)
+            bar_ck = take_at_decimal(p_ck, rule.min_ev_pct) if p_ck is not None else None
+            flat_ok = bar is not None and book["decimal"] + 1e-9 >= bar
+            ck_ok = bar_ck is not None and book["decimal"] + 1e-9 >= bar_ck
+            if flat_ok != ck_ok:
+                key = "cell_k_would_add" if ck_ok else "cell_k_would_drop"
+                counts[key] = counts.get(key, 0) + 1
+            ck_fields = {"cell_k_mode": mode, "cell_k": round(float(ck), 5),
+                         "p_cell_k": round(p_ck, 4) if p_ck is not None else None,
+                         "take_at_cell_k": decimal_to_american(bar_ck) if bar_ck else None,
+                         "cell_k_take": ck_ok}
+            if mode == "on" and p_ck is not None:
+                p_used, bar = p_ck, bar_ck
     if bar is None or book["decimal"] + 1e-9 < bar:
         counts["price_below_take_at"] = counts.get("price_below_take_at", 0) + 1
         return None
     eff_level = level or rule.level
+    # THE SHARED CELL GRADE (lane product-optimization-program; Amyn 2026-12-08 "yes to both",
+    # docs/ai_context/unify_greens_design.md Part 2). `SYNDICATE_CELL_GRADE_READERS` bet_slip=off (absent): not read.
+    # shadow: the pick carries the grade and what it would change. on: the grade is a CEILING on the level and its
+    # reason line replaces the rule's typed-in proof.
+    grade_fields, record_text = _grade_fields(rule, eff_level, counts)
+    if grade_fields.get("grade_mode") == "on":
+        eff_level = grade_fields.get("grade_level", eff_level)
+        record_text = grade_fields.get("grade_line") or record_text
     if eff_level not in LEVEL_STAKE:
         counts["rule_dropped_by_record"] = counts.get("rule_dropped_by_record", 0) + 1
         return None
@@ -666,15 +792,66 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
         "ev_at_book_pct": round(raw_ev, 2),
         "ev_after_shrink_pct": round((p_used * book["decimal"] - 1.0) * 100.0, 2),
         "why": c.why,
-        "record": rule.record,
+        "record": record_text,
         "period": c.period,
         "quote_age_seconds": c.quote_age_seconds,
         "shown_at": _now_iso(now),
         "expires_at": (_now_iso(datetime.fromtimestamp(now.timestamp() + LIVE_PICK_TTL_SECONDS, tz=timezone.utc))
                        if live else c.commence_time),
         "source": rule.source,
+        **ck_fields,
+        **grade_fields,
         **c.extra,
     }
+
+
+# Which shared-grade row stands behind each rule: (cell_key, rule, dims). A rule absent here reads the whole cell.
+GRADE_KEYS: dict[str, tuple[str, str | None, Mapping[str, Any] | None]] = {
+    "L_ncaab_totals_first": ("ncaab|totals|full|live", "rail:G1_ncaab_totals_first", None),
+    "L_ncaab_totals_2h": ("ncaab|totals|full|live", "rail:G1_ncaab_totals_repeat", None),
+    "L_ncaaf_totals": ("ncaaf|totals|full|live", "rail:G5_ncaaf_totals_any", None),
+    "P_ncaaf_ev5_8": ("ncaaf|*|full|pregame", None, {"ev_band": "ev5-8"}),
+    "P_nhl_assists": ("nhl|assists|full|pregame", None, None),
+    "S_sheet_value_nba": ("nba|sheet|full|pregame", "sheet:value@", None),
+    "S_sheet_value_nhl": ("nhl|sheet|full|pregame", "sheet:value@", None),
+    "S_sheet_value_nfl": ("nfl|sheet|full|pregame", "sheet:value@", None),
+}
+
+
+def grade_level(level: str, status: str | None) -> str:
+    """The level the shared grade allows: PROVEN_LOSES -> shadow; full stake (`bet`) only on PROVEN_BEATS. Never raises
+    a level (the rule's own record still promotes), and a paper rule stays paper."""
+    if level == PAPER:
+        return level
+    if status == "PROVEN_LOSES":
+        return SHADOW
+    if level == "bet" and status != "PROVEN_BEATS":
+        return "lean"
+    return level
+
+
+def _grade_fields(rule: "Rule", level: str, counts: dict[str, int]) -> tuple[dict[str, Any], str]:
+    try:
+        from syndicate.features.shared import cell_grades
+
+        mode = cell_grades.reader_mode("bet_slip")
+        if mode == "off":
+            return {}, rule.record
+        cell, grade_rule, dims = GRADE_KEYS.get(rule.id, (f"{rule.sport}|*|full|{rule.phase}", None, None))
+        g = cell_grades.grade_for(cell, grade_rule, dims=dims)
+        status = g.get("status") if g else None
+        allowed = grade_level(level, status)
+        fields: dict[str, Any] = {"grade_mode": mode, "grade_status": status,
+                                  "grade_line": g.get("line") if g else "No current shared grade for this cell",
+                                  "grade_rule": g.get("rule") if g else None}
+        if allowed != level:
+            fields["grade_level"] = allowed
+            key = "grade_lowers_level" if mode == "on" else "grade_would_lower_level"
+            counts[key] = counts.get(key, 0) + 1
+        return fields, rule.record
+    except Exception:  # noqa: BLE001 - never into the grid build; the rule's own text stands
+        counts["grade_read_failed"] = counts.get("grade_read_failed", 0) + 1
+        return {}, rule.record
 
 
 def _live_rule_passes(c: Candidate, *, first: bool, counts: dict[str, int]) -> bool:
@@ -686,6 +863,18 @@ def _live_rule_passes(c: Candidate, *, first: bool, counts: dict[str, int]) -> b
     if rule.max_quote_age_s is not None and (c.quote_age_seconds is None or c.quote_age_seconds > rule.max_quote_age_s):
         counts["live_quote_too_old"] = counts.get("live_quote_too_old", 0) + 1
         return False
+    # A live pick only on a price that saw the game state the sim used (lane product-optimization-program, Amyn
+    # 2026-12-08 "yes to both"; `live_green_fresh_quote`): the join's `quote_state_lead_s` must be known and <= 0.
+    # Switch absent / off: not read. shadow: counted, the pick stands. on: refused.
+    from syndicate.features.shared import live_green_fresh_quote as fresh_quote
+
+    fq_mode = fresh_quote.mode()
+    if fq_mode != fresh_quote.MODE_OFF and not fresh_quote.green_ok(
+            c.row.get(fresh_quote.STAMP_KEY) if isinstance(c.row, Mapping) else None):
+        if fq_mode == fresh_quote.MODE_ON:
+            counts["live_price_older_than_state"] = counts.get("live_price_older_than_state", 0) + 1
+            return False
+        counts["fresh_quote_would_drop"] = counts.get("fresh_quote_would_drop", 0) + 1
     if rule.sighting == "first" and not first:
         counts["live_not_first_sighting"] = counts.get("live_not_first_sighting", 0) + 1
         return False
@@ -835,6 +1024,8 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
         return {"enabled": True, "sport": sport, "skipped": "no_rule_for_sport"}
     counts: dict[str, int] = {}
     unit = unit_dollars(env)
+    ck_mode = cell_k_mode(env)
+    cell_k = (ck_mode, _cell_k_table(ck_mode))
     record = _read_json(record_path())
     levels = {r.id: effective_level(r, record) for r in rules_now}
     state = _read_json(state_path(sport, date_str)) or {}
@@ -860,7 +1051,7 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
                 if not _live_rule_passes(cand, first=first, counts=counts):
                     continue
                 pick = evaluate(cand, date_str=date_str, now=now, unit=unit, counts=counts,
-                                level=levels.get(cand.rule.id))
+                                level=levels.get(cand.rule.id), cell_k=cell_k)
                 if pick:
                     picks.append(pick)
         elif gs in ("", "pregame", "scheduled", "pre"):
@@ -898,9 +1089,11 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
     state["first_seen"] = first_seen
     state["updated_at"] = stamp
     _write_json(state_path(sport, date_str), state)
+    ck_counts = {k: counts.pop(k) for k in [k for k in counts if k.startswith("cell_k_")]}
     _write_json(slip_path(sport, date_str), {
         "version": 1, "rules_version": RULES_VERSION, "sport": sport, "date": date_str, "generated_at": stamp,
         "picks": shown, "rows_checked": checked, "not_a_pick": counts, "shadow_picks": len(shadow),
+        "cell_k": {"mode": ck_mode, "cells": len(cell_k[1] or {}), **ck_counts},
         "levels": {k: v for k, v in levels.items() if any(r.id == k and r.sport == sport for r in RULES)},
     })
     return {"enabled": True, "sport": sport, "date": date_str, "picks": len(shown), "shadow": len(shadow),
@@ -970,9 +1163,13 @@ def _log_new_picks(sport: str, date_str: str, shown: list[dict[str, Any]]) -> in
         return 0
     path = picks_path(sport, date_str)
     path.parent.mkdir(parents=True, exist_ok=True)
+    # BUILD STAMP (`SYNDICATE_BUILD_STAMP`, default off): which code + env logged the pick, so its grade can be
+    # split at a load. Added to a COPY, so the shown pick is unchanged. Lane fleet-ops-owner, 12-08.
+    from syndicate.features.shared import build_stamp
+
     with path.open("a", encoding="utf-8") as fh:
         for p in new:
-            fh.write(json.dumps(p, separators=(",", ":"), default=str) + "\n")
+            fh.write(json.dumps(build_stamp.apply(dict(p)), separators=(",", ":"), default=str) + "\n")
     return len(new)
 
 
@@ -1189,6 +1386,7 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
     checked = 0
     root = slip_dir()
     sla = board_sla_seconds(env)
+    model_sla = model_sla_seconds(env)
     for d in dates:
         for path in sorted(root.glob(f"slip_*_{d}.json")):
             doc = _read_json(path)
@@ -1207,7 +1405,15 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
                 if sla is not None and (board_age is None or board_age > sla):
                     not_a_pick["board_past_sla"] = not_a_pick.get("board_past_sla", 0) + 1
                     continue
-                picks.append({**p, "board_built_at": doc.get("generated_at"), "board_age_seconds": board_age})
+                extra: dict[str, Any] = {}
+                if model_sla is not None and "model_as_of" in p:
+                    model_at = _parse_iso(p.get("model_as_of"))
+                    model_age = round(max(0.0, (now - model_at).total_seconds()), 1) if model_at is not None else None
+                    if model_age is None or model_age > model_sla:
+                        not_a_pick["model_past_sla"] = not_a_pick.get("model_past_sla", 0) + 1
+                        continue
+                    extra["model_age_seconds"] = model_age
+                picks.append({**p, "board_built_at": doc.get("generated_at"), "board_age_seconds": board_age, **extra})
     record = _read_json(record_path()) or {}
     rule_rec = (record.get("rules") or {}) if isinstance(record, Mapping) else {}
     placed_on = placed_enabled(env)
@@ -1220,7 +1426,9 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
             p["placed"] = {"price": rec.get("odds"), "stake_dollars": rec.get("stake"), "book": snap.get("book"),
                            "placed_at": snap.get("placed_at")}
     picks.sort(key=lambda p: (p.get("phase") != "live", -(p.get("ev_after_shrink_pct") or 0.0)))
+    exchange = attach_exchange_prices(picks) if exchange_prices_enabled(env) and picks else None
     return {
+        **({"exchange": exchange} if exchange is not None else {}),
         "enabled": True,
         "generated_at": _now_iso(now),
         "built": built,

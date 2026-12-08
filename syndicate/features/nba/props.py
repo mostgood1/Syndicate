@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 
 from syndicate.features.nba.cards import build_cards_page_context
 from syndicate.features.nba.cards import build_live_player_lens_payload
+from syndicate.features.nba.cards import cards_context_read_only
 from syndicate.features.nba.sources import available_dates
 from syndicate.features.nba.sources import build_module_links
 from syndicate.features.nba.sources import central_today_iso
@@ -286,7 +287,10 @@ def _live_team_context(selected_date: str) -> dict[str, dict[str, Any]]:
     an error. Mirrors wnba/props.py's _live_team_context.
     """
     try:
-        cards_context = build_cards_page_context(selected_date, allow_stored_date_fallback=False)
+        # read-only: only event ids and team abbrs are read, so skip the cached context's deepcopy (8.6 of 9.2 s
+        # of a /nba/props hit, surfaces lead f6ea8ece1, 2026-12-08)
+        with cards_context_read_only():
+            cards_context = build_cards_page_context(selected_date, allow_stored_date_fallback=False)
     except Exception:
         return {}
     games = cards_context.get("games") if isinstance(cards_context.get("games"), list) else []

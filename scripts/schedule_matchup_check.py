@@ -209,6 +209,54 @@ def board_games() -> list[dict]:
     return [dict(g, ct=sorted(g["ct"])) for g in games.values()]
 
 
+def chips(date: str) -> list[dict]:
+    base, headers = _fleet_headers()
+    payload = _get_json(f"{base.rstrip('/')}/api/board/game-chips?date={date}", headers, timeout=120)
+    return list(payload.get("chips") or [])
+
+
+FINAL_STATES = frozenset({"final", "post", "completed", "complete"})
+
+
+def sim_check(chip_rows: list[dict], lo: str, hi: str) -> dict:
+    """Every board game whose start falls in [lo, hi] (UTC dates) must carry a sim on its chip.
+
+    A chip has a sim when `intervals.source` is set (pregame_sim, pregame_pace, ...). A game with plays and no
+    sim is the failure: the board offers bets with no model behind them (12-08: every Champions League,
+    Europa League and Conference League game, which the user found first).
+    """
+    games = collections.Counter()
+    missing = []
+    finals = 0
+    for c in chip_rows:
+        day = str(c.get("start_time_utc") or "")[:10]
+        if not (lo <= day <= hi):
+            continue
+        if str(c.get("state") or "").lower() in FINAL_STATES:
+            # attach_interval_projections builds no intervals block for a FINAL chip by design, so a final
+            # carries no evidence either way (12-08: 2 WNCAAB finals with 200-sim pregame files were flagged).
+            finals += 1
+            continue
+        league = c.get("league_display") or c.get("league") or ""
+        games[(c.get("sport"), league)] += 1
+        if (c.get("intervals") or {}).get("source"):
+            continue
+        plays = int((c.get("plays") or {}).get("total") or 0)
+        missing.append({"sport": c.get("sport"), "league": league, "matchup": c.get("matchup"), "day": day,
+                        "state": c.get("state"), "plays": plays})
+    by_league = collections.Counter((m["sport"], m["league"]) for m in missing)
+    return {
+        "window": [lo, hi],
+        "games": sum(games.values()),
+        "finals_skipped": finals,
+        "no_sim": len(missing),
+        "no_sim_with_plays": sum(1 for m in missing if m["plays"]),
+        "by_league": [{"sport": s, "league": lg, "games": games[(s, lg)], "no_sim": n}
+                      for (s, lg), n in sorted(by_league.items(), key=lambda kv: -kv[1])],
+        "missing": sorted(missing, key=lambda m: (m["day"], m["sport"], m["league"], -m["plays"])),
+    }
+
+
 def check(games: list[dict], lo: str, hi: str) -> dict:
     def in_window(g):
         return sorted({c[:10] for c in g.get("ct") or [] if lo <= c[:10] <= hi})
@@ -249,10 +297,29 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--games", help="JSON file of games to check instead of reading the fleet")
     ap.add_argument("--from", dest="lo", help="first date, YYYY-MM-DD (default: today, UTC)")
     ap.add_argument("--days", type=int, default=2, help="window length in days (default 2)")
+    ap.add_argument("--sims", action="store_true",
+                    help="instead: every board game in the window must carry a sim (game chips); exit 1 on any without")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     lo = a.lo or dt.datetime.now(dt.timezone.utc).date().isoformat()
     hi = (dt.date.fromisoformat(lo) + dt.timedelta(days=max(a.days, 1) - 1)).isoformat()
+    if a.sims:
+        try:
+            report = sim_check(chips(lo), lo, hi)
+        except Exception as exc:  # noqa: BLE001
+            print(f"UNKNOWN: could not read game chips: {exc}", flush=True)
+            return 2
+        if a.json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(f"window {lo}..{hi}: {report['games']} board games not yet final "
+                  f"({report['finals_skipped']} finals skipped), {report['no_sim']} with no sim "
+                  f"({report['no_sim_with_plays']} of them carry plays)", flush=True)
+            for r in report["by_league"]:
+                print(f"  {r['sport']} {r['league'] or '-'}: {r['no_sim']} of {r['games']} with no sim", flush=True)
+            for m in report["missing"]:
+                print(f"NOSIM {m['day']} {m['sport']} {m['league'] or '-'} | {m['matchup']} | plays {m['plays']}", flush=True)
+        return 1 if report["no_sim"] else 0
     try:
         if a.games:
             with open(a.games, encoding="utf-8") as f:

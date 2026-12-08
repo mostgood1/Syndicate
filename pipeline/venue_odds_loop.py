@@ -66,9 +66,59 @@ _lock = threading.Lock()
 
 
 def venue_odds_loop_running() -> bool:
-    """True only when the loop thread is alive in THIS process (not merely enabled)."""
+    """True when the loop thread is alive in THIS process (not merely enabled) -- or, with
+    `SYNDICATE_BOARD_BUILD_KALSHI_SKIP_WHEN_FRESH` on, when the Kalshi artifact the loop writes is fresh.
+
+    Its one caller is `intelligence_state._board_build_kalshi_inline`, which skips the board build's
+    inline Kalshi refresh + join when this is True.
+    """
     thread = globals().get("_thread")
-    return bool(thread is not None and thread.is_alive())
+    if thread is not None and thread.is_alive():
+        return True
+    age = kalshi_artifact_fresh_age()
+    if age is None:
+        return False
+    print(f"[venue_odds_loop] BOARD_KALSHI_INLINE_SKIP reason=artifact_fresh age_s={int(age)}", flush=True)
+    return True
+
+
+KALSHI_SKIP_WHEN_FRESH_ENV = "SYNDICATE_BOARD_BUILD_KALSHI_SKIP_WHEN_FRESH"
+KALSHI_FRESH_SECONDS_ENV = "SYNDICATE_BOARD_BUILD_KALSHI_FRESH_SECONDS"
+
+
+def kalshi_artifact_fresh_age() -> float | None:
+    """The Kalshi markets artifact's age when the switch is on and it is fresh and non-empty, else None.
+
+    Lane `portfolio-monitor` `[2026-12-08]`, default OFF. Under `SYNDICATE_BOARD_BUILD_PROCESS` the board
+    build runs in a CHILD while this loop runs in the refresh-worker PARENT, so the in-process thread check
+    above is always False there and the build paid the inline refresh every time (fleet 12-08: 0
+    KALSHI_INLINE_SKIPPED in refresh-worker.log; ~35 s a build, BUDGET_STOP fetched=60 unattempted=103).
+    Gated on the OUTPUT, not the loop: `fetched_at` within `SYNDICATE_BOARD_BUILD_KALSHI_FRESH_SECONDS`
+    (default 600, floor 60). A dead parent loop leaves the artifact stale, and the build goes back to inline
+    on its own. A BETTING CHANGE: the commit then prices against the loop's latest snapshot instead of a
+    partial inline one, so it loads only in a betting-change window.
+    """
+    if str(os.environ.get(KALSHI_SKIP_WHEN_FRESH_ENV) or "").strip().lower() not in {"1", "true", "yes", "on"}:
+        return None
+    try:
+        from pipeline.kalshi_odds_refresh import _seconds_since, markets_artifact_path
+        from syndicate.features.shared.refresh_state_store import read_json_file as _read_state
+
+        state = _read_state(markets_artifact_path()) or {}
+        if not isinstance(state, dict):
+            return None
+        age = _seconds_since(state.get("fetched_at"))
+        has_markets = bool(state.get("markets"))
+        del state
+    except Exception:
+        return None
+    try:
+        max_age = max(60.0, float(str(os.environ.get(KALSHI_FRESH_SECONDS_ENV) or "600").strip()))
+    except ValueError:
+        max_age = 600.0
+    if age is None or age < 0 or age > max_age or not has_markets:
+        return None
+    return age
 
 
 def venue_odds_loop_enabled() -> bool:
@@ -185,6 +235,42 @@ def _kalshi_team_totals_on() -> bool:
     return team_totals_on()
 
 
+ALL_GAME_LINES_SIDE_SPREAD_LINE_ENV = "SYNDICATE_ALL_GAME_LINES_SIDE_SPREAD_LINE"
+
+
+def all_game_lines_side_spread_line_on() -> bool:
+    """Default OFF. Lane `portfolio-monitor` `[2026-12-08]`, lead from fleet-ops-owner 12-07."""
+    return str(os.environ.get(ALL_GAME_LINES_SIDE_SPREAD_LINE_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _side_line(grid_row: dict[str, Any], side: str) -> float | None:
+    """The line THIS side of a grid row is priced at.
+
+    A spreads grid row carries ONE `line`, the anchor in the away orientation (`book_grid._anchor_line` negates
+    the home leg), so handing it to both sides gave the HOME row the away handicap. The Kalshi join's orientation
+    guard then refused those rows as `spread_line_orientation_mismatch` (12-08 census: nba 2,991, ncaab 773,
+    wncaab 225 refusals) -- lost coverage, not a wrong price. With `SYNDICATE_ALL_GAME_LINES_SIDE_SPREAD_LINE` on,
+    a spreads side reads its own line off the book cells (`layer2_board._side_line_from_cells`, the shortlist's
+    rule) and, when the cells cannot answer, the home side takes the negated anchor. Off, every side keeps the
+    grid line (byte-identical). Totals, h2h and team totals are untouched: their line is the same for both sides.
+    BETTING CHANGE (more Kalshi quotes captured into `book_quotes`, which reprice the live grid): a window item.
+    """
+    line = _line_or_none(grid_row.get("line"))
+    if not all_game_lines_side_spread_line_on() or grid_row.get("market") != "spreads" or side not in {"home", "away"}:
+        return line
+    try:
+        from syndicate.features.shared.layer2_board import _side_line_from_cells
+
+        own = _side_line_from_cells(grid_row, side)
+    except Exception:  # noqa: BLE001
+        own = None
+    if own is not None:
+        return own
+    if line is None:
+        return None
+    return -line if side == "home" else line
+
+
 def all_game_line_rows(day: str) -> list[dict[str, Any]]:
     """One side row per fixture game line (h2h / totals / spreads), every sport. Never raises.
 
@@ -213,7 +299,7 @@ def all_game_line_rows(day: str) -> list[dict[str, Any]]:
                     continue
                 for side in grid_row.get("sides") or []:
                     side_row = {"sport": sport, "event_id": str(grid_row.get("event_id") or ""),
-                                "market": grid_row.get("market"), "line": _line_or_none(grid_row.get("line")),
+                                "market": grid_row.get("market"), "line": _side_line(grid_row, str(side)),
                                 "segment": grid_row.get("segment") or "full", "side": str(side),
                                 "home_team": grid_row.get("home_team"), "away_team": grid_row.get("away_team"),
                                 "commence_time": grid_row.get("commence_time")}
