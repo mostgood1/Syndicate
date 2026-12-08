@@ -535,3 +535,15 @@ INERT UNTIL THE CALLER WRAPS: the three `run_execution` calls are in `pipeline/i
 so the 2-line `with paper_build_batch():` wrap is surfaced, not made. Edited execute_portfolio.py, which
 lane polymarket-stale-cancel also lists (execution area; portfolio-monitor is the area owner).
 Tests: tests/test_paper_build_batch.py (5, off != on: 2 writes -> 1); paper batch + execute suites 123 pass.
+
+## 2026-12-08 ~11:15 AM CST -- venue join: each spreads side carries its own line (lead from fleet-ops-owner 12-07)
+
+`venue_odds_loop.all_game_line_rows` gave both spreads sides the grid's anchor line, which is the away
+handicap (`book_grid._anchor_line` negates the home leg), so every HOME spread row carried the away line.
+Built default-off: `SYNDICATE_ALL_GAME_LINES_SIDE_SPREAD_LINE` -- a spreads side reads its own line off the
+book cells (`layer2_board._side_line_from_cells`, the shortlist's rule), else home takes the negated anchor.
+Read-only replay (pure `join_kalshi_to_board`, no capture; `C:\tmp\syndicate-sessions\sideline_replay.py`)
+on 12-08's grid rows for nba/ncaab/wncaab/nfl/ncaaf/nhl against 4,090 Kalshi markets dated 12-08: matched
+317 -> 345 (+28), all spreads (93 -> 121); orientation refusals 287 -> 282 (the rest are rungs whose club
+the board carries no row for). Betting change: yes (more Kalshi quotes captured into book_quotes, which reprice
+the live grid), so a window item with LOAD YES. Tests: tests/test_venue_all_game_lines_side_spread_line.py (5).
