@@ -253,7 +253,7 @@ if os.environ.get('CENSUS_PROP_RUNG_GAP'):  # rung rows by basis vs each venue, 
         pr = r.get('projection') or {}
         if r.get('kind') == 'prop' and r.get('player_name') and r.get('line') is not None and pr.get('model_prob_over') is not None and pr.get('basis'):
             fam_ = 'blocks' if 'block' in str(r.get('market')).lower() else 'other'
-            rung[_pk(r.get('event_id'), r.get('market'), r.get('player_name'), r['line'])] = (float(pr['model_prob_over']), str(pr['basis']), fam_)
+            rung[_pk(r.get('event_id'), r.get('market'), r.get('player_name'), r['line'])] = (float(pr['model_prob_over']), str(pr['basis']), fam_, str((pr.get('rung_anchor') or r.get('rung_anchor') or {}).get('level_source') or '-'))
     for venue, recs, cid, ev, side_k, prob_k in (('KALSHI', kalshi_matches, 'ticker', 'board_event_id', 'board_side', 'kalshi_probability'),
                                                   ('POLYMARKET', ms_list, 'polymarket_slug', 'event_id', 'side', 'polymarket_probability')):
         per = {}
@@ -274,13 +274,13 @@ if os.environ.get('CENSUS_PROP_RUNG_GAP'):  # rung rows by basis vs each venue, 
             q = min(hit[0], 1 - hit[0])  # OUR probability of the less likely side; gap signed on THAT side
             g_long = (po / (po + pu) - hit[0]) * (1 if hit[0] <= 0.5 else -1)
             band = '<10' if q < 0.10 else ('10-30' if q < 0.30 else '30-50')
-            cells_b[(hit[1], hit[2], band)].append(g_long)
+            cells_b[(hit[1], hit[2], band, hit[3])].append(g_long)
         for (basis, fam_), g in sorted(cells.items()):
             ab = sorted(abs(v) for v in g)
             print(f'  RUNGGAP {venue} {basis} {fam_}: n {len(g)} mean signed {sum(g)/len(g):+.3f} median {ab[len(ab)//2]:.3f} p90 {ab[int(0.9*len(ab))]:.3f}')
-        for (basis, fam_, band), g in sorted(cells_b.items()):
+        for (basis, fam_, band, lsrc), g in sorted(cells_b.items()):
             g = sorted(g)
-            print(f'  RUNGBAND {venue} {basis} {fam_} ours {band}%: n {len(g)} venue-minus-ours on the longshot side mean {sum(g)/len(g):+.3f} median {g[len(g)//2]:+.3f}')
+            print(f'  RUNGBAND {venue} {basis} {fam_} src {lsrc} ours {band}%: n {len(g)} venue-minus-ours on the longshot side mean {sum(g)/len(g):+.3f} median {g[len(g)//2]:+.3f}')
 if os.environ.get('CENSUS_WM_GAP'):  # matched NBA winning-margin legs: venue Yes devigged per contract vs our model_prob
     wp = {(str(r.get('event_id')), str(r.get('team') or '').lower(), r.get('margin_lo')): (r.get('projection') or {}).get('model_prob')
           for r in grid if r.get('market') == 'winning_margin'}

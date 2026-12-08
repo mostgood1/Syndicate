@@ -466,3 +466,10 @@ Asked by the coordinator for the college owner (d27f6ac09) and the NHL owner (ca
     refuses `winning_margin_order_cannot_check_club_or_bucket` (OrderRequest has no club or bucket). Replay: 16 of 20
     legs matched (the other 4, SA-MEM, carry one price only: `outcomes_count_mismatch`); per-contract devig gap
     median 0.029, max 0.069, mean signed +0.018 (venue above: the legs' overround across buckets is not removed).
+- 13:05Z, level shift (7051a356e) replay, EXTEND on, BLOCKS off, shift off -> on (same matched counts: Kalshi 1,188,
+  Polymarket 1,196). Unanchored mean signed gap Kalshi +0.034 -> +0.010 (median |gap| 0.048 -> 0.044, n 43),
+  Polymarket +0.058 -> +0.042 (0.055 -> 0.069, n 21). By level_source, longshot side, venue minus ours:
+  `game` rows now sit at the anchored level (Kalshi <10% +0.033 n 5, 10-30% +0.012 n 3, 30-50% +0.010 n 4;
+  Polymarket +0.028 / +0.014 / +0.058, n 2-3); `player` rows do not (Kalshi <10% +0.100 n 6, 10-30% +0.060 n 12,
+  30-50% -0.005 n 13; Polymarket +0.088 n 3, +0.098 n 6, -0.017 n 5). Anchored reference unchanged: <10% +0.02,
+  10-30% ~0 (Kalshi -0.003, Polymarket -0.014). Cells of 2-13: direction only.
