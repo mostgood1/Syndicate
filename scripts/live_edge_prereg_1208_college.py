@@ -26,6 +26,12 @@ inclusive. Graded ONCE, on or after 2026-12-22. Only rail fields: segment, marke
 THE RULES (hit - fair in points; 95% bootstrap over games, 2,000 draws, seed 20261222):
   S1  NCAAB full main spreads, edge_pp >= 10, quote_age_seconds <= 30, state_period >= 2 (second half or OT)
   S2  NCAAB full main spreads, edge_pp >= 10, quote_age_seconds <= 30, any period (every first sighting)
+  S3  S1 on the STRICT read: the game state is no newer than the quote (`live_state_as_of` <= the quote's time,
+      `recorded_at` - `quote_age_seconds`; a flag missing either is dropped)
+  S4  S2 on the STRICT read
+  (S3/S4 added ~1:20 AM CST 12-08, still before any 12-08 outcome: the in-sample edge exists ONLY on the strict
+  read. Loose, same grader, 11-19..12-07: repeats period >= 2 -0.0013 [-0.0093, +0.0069] over 688 games,
+  first q <= 30 s -0.0025 [-0.0107, +0.0057], i.e. parity. A PASS on S1/S2 alone is not expected.)
 
 VERDICT, per rule (the 1202/1208 logic): THIN under MIN_GAMES games; PASS when the interval's lower bound > 0
 AND the point >= +2.4 (a -110 bet's break-even over fair); FAIL when the upper bound < +2.4; else OPEN.
@@ -66,11 +72,25 @@ def _big_fresh_spread(flag: Mapping[str, Any], min_period: float) -> bool:
             and (min_period <= 0 or (period is not None and float(period) >= min_period)))
 
 
+def _strict(flag: Mapping[str, Any]) -> bool:
+    from datetime import datetime, timedelta
+
+    try:
+        state = datetime.fromisoformat(str(flag["live_state_as_of"]).replace("Z", "+00:00"))
+        quote = datetime.fromisoformat(str(flag["recorded_at"]).replace("Z", "+00:00")) - timedelta(
+            seconds=float(flag["quote_age_seconds"]))
+    except (KeyError, TypeError, ValueError):
+        return False
+    return state.replace(microsecond=0) <= quote.replace(microsecond=0)
+
+
 RULES: dict[str, tuple[str, Callable[[Mapping[str, Any]], bool]]] = {
     "S1": ("NCAAB full main spreads, gap >= 10 pp, quote <= 30 s, period >= 2", lambda f: _big_fresh_spread(f, 2)),
     "S2": ("NCAAB full main spreads, gap >= 10 pp, quote <= 30 s, any period", lambda f: _big_fresh_spread(f, 0)),
+    "S3": ("S1, strict read (state no newer than the quote)", lambda f: _big_fresh_spread(f, 2) and _strict(f)),
+    "S4": ("S2, strict read (state no newer than the quote)", lambda f: _big_fresh_spread(f, 0) and _strict(f)),
 }
-MIN_GAMES = {"S1": 60, "S2": 60}
+MIN_GAMES = {"S1": 60, "S2": 60, "S3": 60, "S4": 60}
 
 
 def verdict(stats: Mapping[str, Any], min_games: int) -> str:
