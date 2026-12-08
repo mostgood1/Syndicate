@@ -721,8 +721,12 @@ def settle_orders(
     *,
     resolver: Callable[[Mapping[str, Any]], dict[str, Any]] | None = None,
     closer: Callable[[Sequence[Mapping[str, Any]], str], Mapping[str, Any]] | None = None,
+    report_pnl: bool = True,
 ) -> dict[str, Any]:
     """Grade every ungraded, decided order for `selected_date`. Persists.
+
+    `report_pnl=False` skips the P&L lines; a caller settling several dates then
+    calls `report_settlement_pnl(dates)` once (see `SETTLEMENT_PNL_ONCE_ENV`).
 
     Idempotent by construction: an order carrying an `outcome` is skipped before
     the resolver is even asked, so re-running this cannot change a settled bet
@@ -944,13 +948,62 @@ def settle_orders(
     # alone cannot answer the second: the date says "how did Saturday go", the
     # all-time says "is this working". Clicking through days and adding them up
     # by eye is not the second answer, it is a chore that produces a guess.
+    if report_pnl:
+        report_settlement_pnl([normalized])
+
+    return {
+        "status": "ok",
+        "date": normalized,
+        "orders": len(orders),
+        "graded": graded,
+        "already_graded": already,
+        "outcomes": outcomes,
+        "ungraded": reasons,
+        "unmapped_markets": dict(sorted(unmapped.items(), key=lambda kv: -kv[1])),
+        # The cross-check's result, so a caller can assert on it rather than
+        # grepping a log line for it. See `_check_venue_grade`.
+        "verified": agreements,
+        "conflicts": conflicts,
+        "unverifiable": dict(unchecked),
+        "closing_marks": marks,
+    }
+
+
+# ---------------------------------------------------------------------------
+# THE P&L REPORT, ONCE PER BUILD  [2026-12-08, lane bet-slip, coordinator's build-tail lead]
+# ---------------------------------------------------------------------------
+#
+# Each `settle_orders` call used to end with this report, and the board build settles
+# today, yesterday and any straggler date in turn. Every call reloaded the FULL
+# history and re-summed all-time, and the all-time lines came out identical each
+# time. Measured 2026-12-08 on the fleet, read-only: 87,663 rows, history load 1.9 s
+# warm, all-time sum 1.1 s, per-date sum 0.06-0.09 s. Over 40 builds the P&L
+# report took a median of 3.7 s of the 17.4 s after `portfolio_commit`.
+#
+# With `SYNDICATE_SETTLEMENT_PNL_ONCE` on, the build grades every date first,
+# then reports once: one history load, one all-time sum, a per-date line for each
+# date. The lines themselves are unchanged; only their order and count change.
+# Absent = off = today's per-date report. Reporting only: no grade, order or stake changes.
+SETTLEMENT_PNL_ONCE_ENV = "SYNDICATE_SETTLEMENT_PNL_ONCE"
+
+
+def settlement_pnl_once_enabled() -> bool:
+    import os
+
+    return str(os.environ.get(SETTLEMENT_PNL_ONCE_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def report_settlement_pnl(dates: Sequence[str]) -> None:
+    """Print the money beside the counts: one PNL block per date, then all-time once. Never raises."""
+    dates = [str(d).strip() for d in dates if str(d or "").strip()]
+    if not dates:
+        return
     try:
         # Both over the FULL history: the date's settled rows may already sit in
         # the archive the record cap moves them to, with only stragglers left here.
         from syndicate.features.shared.execution_ledger import full_history_orders
 
         history = full_history_orders()
-        by_date = settlement_summary(normalized, orders=history)
         all_time = settlement_summary(None, orders=history)
         try:
             stored = write_paper_all_time(history)
@@ -968,7 +1021,8 @@ def settle_orders(
                 )
         except Exception as exc:  # noqa: BLE001 -- the page's all-dates line is not worth a settle pass
             print(f"[paper_settlement] PAPER_ALL_TIME_FAILED error={type(exc).__name__}: {exc}", flush=True)
-        for scope, summary in (("date=" + normalized, by_date), ("all_time", all_time)):
+        scopes = [("date=" + d, settlement_summary(d, orders=history)) for d in dates]
+        for scope, summary in (*scopes, ("all_time", all_time)):
             total = summary.get("total") or {}
             # ROI stays ABSENT rather than 0.0 when nothing is settled -- a
             # 0.0% return on zero bets and on fifty are the same string and
@@ -1029,24 +1083,8 @@ def settle_orders(
     except Exception as exc:
         # NEVER FATAL. Grading already happened and is persisted; a reporting
         # failure must not undo it or stop the next date.
-        print(f"[paper_settlement] PNL_FAILED date={normalized} {type(exc).__name__}: {exc}", flush=True)
+        print(f"[paper_settlement] PNL_FAILED date={','.join(dates)} {type(exc).__name__}: {exc}", flush=True)
 
-    return {
-        "status": "ok",
-        "date": normalized,
-        "orders": len(orders),
-        "graded": graded,
-        "already_graded": already,
-        "outcomes": outcomes,
-        "ungraded": reasons,
-        "unmapped_markets": dict(sorted(unmapped.items(), key=lambda kv: -kv[1])),
-        # The cross-check's result, so a caller can assert on it rather than
-        # grepping a log line for it. See `_check_venue_grade`.
-        "verified": agreements,
-        "conflicts": conflicts,
-        "unverifiable": dict(unchecked),
-        "closing_marks": marks,
-    }
 
 
 # ---------------------------------------------------------------------------
