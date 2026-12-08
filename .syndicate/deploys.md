@@ -66182,3 +66182,8 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - CONFOUNDER for board memory's #153 refresh-worker reading (hold to 2026-12-11 05:00Z): refresh-worker's 12-08 08:41Z boot ended at 12:26Z; the reading's window restarts at 12:26:01Z.
 - Same class as the 11-09 WSL Store update: an OS auto-update restarting a fleet dependency. Proposed fix (needs the user's yes, host setting): add `redis-server` to `Unattended-Upgrade::Package-Blacklist` so Redis only updates at a drained up; separately, refresh_state_store could retry `BusyLoadingError` instead of raising (owner: fleet ops, default-off).
 - verify: refresh-worker pid 163003 up since ~12:26Z; redis pid 162916 up since 12:25:55Z; HEAD 5e5fa24fc unchanged.
+
+## 2026-12-08 13:49Z (7:49 AM CST) -- HOST CONFIG: Redis removed from Ubuntu unattended-upgrades (no restart)
+- betting change: no. No role restarted; no code or env changed.
+- On the user's own "Yes install BB and BC and stop redis" (13:46Z, oversight thread), after the 12-08 12:25:55Z unattended-upgrade Redis restart (entry above). Wrote /etc/apt/apt.conf.d/51syndicate-no-redis-autoupdate: Unattended-Upgrade::Package-Blacklist redis-server$, redis-tools$, redis$. Revert: delete the file.
+- verify: `python3 -c apt_pkg...value_list('Unattended-Upgrade::Package-Blacklist')` as root -> ['redis-server$', 'redis-tools$', 'redis$'] at 13:49Z. Redis updates now only by hand at a drained down/up.
