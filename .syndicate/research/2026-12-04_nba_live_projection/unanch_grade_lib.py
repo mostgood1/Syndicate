@@ -73,7 +73,9 @@ def book_rows(date):
     rows = []
     for (ev, m, pl, line), g in groups.items():
         q = g["q"]
-        cons = {s: st.median(g[s]) for s in ("over", "under") if g[s]}
+        # median of IMPLIED probability, back to American: a median of American prices is wrong across the -100/+100
+        # gap ([-110, +105] -> -2.5 -> p 0.024), which planted ~1% impossible consensus prices in the first pass.
+        cons = {s: _p_to_amer(st.median(amer(p) for p in g[s])) for s in ("over", "under") if g[s]}
         rows.append({"kind": "prop", "sport": "nba", "event_id": ev, "market": m, "segment": "full", "line": line,
                      "player_name": pl, "home_team": q["home_team"], "away_team": q["away_team"],
                      "commence_time": q["commence_time"], "sides": ["over", "under"],
@@ -81,6 +83,11 @@ def book_rows(date):
     return rows
 
 
+
+
+def _p_to_amer(p):
+    p = min(max(p, 1e-6), 1 - 1e-6)
+    return -100 * p / (1 - p) if p >= 0.5 else 100 * (1 - p) / p
 
 
 def amer(a):
