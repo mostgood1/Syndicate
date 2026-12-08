@@ -338,3 +338,26 @@ pair Kalshi with the wrong bet. Replay `C:\tmp\pm_deposit\homespread*.py` (pure 
   Against the board's fair (the college sim; known to run high on totals) median 0.075 -> 0.105, 18 rungs >0.25 apart
   -- the model's disagreement, not a pairing error, since Kalshi agrees.
 - Betting change: yes when loaded (window item, needs LOAD YES).
+
+## 2026-12-08 -- NBA second-half rows for Kalshi KXNBA2H* (portfolio-monitor), built default-off
+
+- GAP: 12-08 census, Kalshi NBA 991 of 1,118 matched; 76 of the 127 unmatched were KXNBA2HSPREAD (38) + KXNBA2HTOTAL
+  (38), all `segment_has_no_matching_series`. The board had no `h2` row (full, h1, q1-q4 only; no book we read quotes a
+  pregame second half). Kalshi's rules: second-half markets include overtime, i.e. full game minus first half.
+- BUILT: `syndicate/features/shared/nba_h2_rows.py`, switch `SYNDICATE_NBA_H2_ROWS` (absent = off), hook in
+  `board_enrichment.py` after the NBA team-total rows (a 9-line hook in a file claimed by football-model-rungs /
+  nhl-period-lines; same pattern as the team-total and prop-rung hooks). Mean = full-game market mean minus first-half
+  (`team_total_price.h1_team_means`: h1 main lines, else full-game share); width = `live_projection.SD_TABLE` at
+  progress 0.5 (total 12.3, margin 9.5). Market-implied: `edge_vs_market_pct` None with the reason. 8 tests.
+- REPLAY (fleet data, 07:54Z 12-08, read-only, `scripts/venue_gap_census.py nba 2026-12-08`, new `CENSUS_H2_GAP`):
+  off: 991 / 1,118 (identical to the baseline). on: 1,067 / 1,118, 180 rows (102 totals_alt, 78 spreads_alt) on 2
+  games, every KXNBA2H market matched, 0 left. Sides: "Atlanta wins the 2nd half by over 10.5" -> board home, own line
+  -10.5 (checked by hand).
+- PRICE vs Kalshi (76 tickers, yes/no devigged per ticker): median |gap| 3.9 pp, p90 6.6, max 7.8. Middle band
+  (ours 0.3-0.7) agrees within 1.3 pp; tails are 4-5 pp fatter on Kalshi (ours < 0.3: Kalshi +4.1 totals, +4.8
+  spreads; ours > 0.7: Kalshi -4.6 totals). Either our width is narrow (the half-time sd does not carry the pregame
+  pace uncertainty; same direction) or Kalshi's thin ladders carry a longshot lean. NOT FITTED: the h1-fit scripts
+  were never committed, so the width is the table's. OWED before any green: grade the width against real second
+  halves (ESPN h1 + final, closing full and h1 lines) once enough games settle. No edge is published, so nothing
+  orders on these rows as built.
+- betting change at load: yes (new rows reach the Kalshi join). Window item, needs LOAD YES.

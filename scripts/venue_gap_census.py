@@ -19,7 +19,8 @@ SW = {'SYNDICATE_COLLEGE_RUNG_ROWS': 'on', 'SYNDICATE_KALSHI_COLLEGE_EITHER_ORDE
       'SYNDICATE_POLYMARKET_NHL_PERIOD_LINES': 'on', 'SYNDICATE_POLYMARKET_NBA_DD_TD': 'on', 'SYNDICATE_POLYMARKET_SOCCER_PROPS': 'on',
       'SYNDICATE_POLYMARKET_NHL_CLUB_SAVES': 'on', 'SYNDICATE_POLYMARKET_PROP_TOKEN_VARIANTS': 'on', 'SYNDICATE_POLYMARKET_PROP_RUNG_DROP': 'on',
       'SYNDICATE_POLYMARKET_NBA_SEGMENT_LINES': 'on', 'SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS': 'on',
-      'SYNDICATE_NBA_TEAM_TOTAL_PRICE': 'on', 'SYNDICATE_NBA_TEAM_TOTAL_H1_ROWS': 'on'}
+      'SYNDICATE_NBA_TEAM_TOTAL_PRICE': 'on', 'SYNDICATE_NBA_TEAM_TOTAL_H1_ROWS': 'on',
+      'SYNDICATE_NBA_H2_ROWS': os.environ.get('SYNDICATE_NBA_H2_ROWS', 'on')}
 _ROOT = os.environ.get('SYNDICATE_DATA_ROOT') or os.path.expanduser('~/syndicate-prod/data')
 os.environ.setdefault('SYNDICATE_REFRESH_STATE_BACKEND', 'keyvalue')
 os.environ.setdefault('SYNDICATE_REFRESH_STATE_URL', 'redis://127.0.0.1:6379/0')
@@ -36,6 +37,9 @@ extra = {}
 if sport == 'nba':
     from syndicate.features.shared import nba_team_total_rows as T
     extra['team_totals'] = T.add_team_total_rows(grid, now=now)
+    from syndicate.features.shared import nba_h2_rows as H2
+    if H2.enabled():
+        extra['h2_rows'] = H2.add_h2_rows(grid, now=now)
     try:
         from syndicate.features.shared.nba_game_projections import load_nba_game_projections
         from syndicate.features.shared.nba_projections import load_nba_prop_projections
@@ -102,6 +106,39 @@ if os.environ.get('CENSUS_MATCH_GREP'):  # matched Kalshi tickers containing thi
     for x in sorted((x for x in o.get('matches') or [] if os.environ['CENSUS_MATCH_GREP'] in x['ticker']), key=lambda x: x['ticker']):
         b = x.get('board_row') or x.get('row') or {}
         print('  MATCHED', x['ticker'], '->', {kk: vv for kk, vv in x.items() if kk not in ('ticker',) and not isinstance(vv, (dict, list))})
+if os.environ.get('CENSUS_H2_GAP'):  # NBA second-half rows (nba_h2_rows) vs Kalshi KXNBA2H*: |Kalshi - our side prob|
+    h2p = {(r.get('event_id'), str(r.get('market') or '').replace('_alt', ''), float(r['line'])):
+           (r.get('projection') or {}).get('model_prob_over') for r in grid
+           if r.get('segment') == 'h2' and r.get('source', r.get('synthetic')) and isinstance(r.get('line'), (int, float))}
+    gaps, kp = [], {}
+    for x in o.get('matches') or []:
+        if not str(x.get('ticker') or '').startswith('KXNBA2H') or x.get('kalshi_probability') is None:
+            continue
+        side, line = x.get('board_side'), float(x['line'])
+        grid_line = -line if side == 'home' else line
+        p = h2p.get((x.get('board_event_id'), x.get('market'), grid_line))
+        if p is None:
+            continue
+        mine = p if side in ('over', 'home') else 1 - p
+        gaps.append((round(x['kalshi_probability'] - mine, 3), x['ticker'], side, line))
+        kp.setdefault(x['ticker'], []).append((x['kalshi_probability'], mine))
+    gaps.sort()
+    ab = sorted(abs(g[0]) for g in gaps)
+    q = lambda f: ab[min(int(f * len(ab)), len(ab) - 1)] if ab else None
+    print('  h2 vs KALSHI n', len(gaps), 'mean signed', round(sum(g[0] for g in gaps) / len(gaps), 3) if gaps else None,
+          'median |gap|', q(0.5), 'p90', q(0.9), 'max', q(0.999))
+    for g in gaps[:4] + gaps[-4:]:
+        print('  H2GAP', g)
+    # Devigged per ticker (yes and no priced together): the gap left is the price, not Kalshi's overround.
+    sg = [(t, a[0] / (a[0] + b[0]) - a[1], a[1]) for t, (a, b) in ((t, v) for t, v in kp.items() if len(v) == 2)]
+    dv = sorted(abs(g) for _, g, _ in sg)
+    for fam in ('KXNBA2HTOTAL', 'KXNBA2HSPREAD'):
+        for lo, hi in ((0.0, 0.3), (0.3, 0.7), (0.7, 1.0)):
+            cell = [g for t, g, m in sg if t.startswith(fam + '-') and lo <= m < hi]
+            if cell:
+                print('  h2 devig signed', fam, f'ours {lo}-{hi}', 'n', len(cell), 'mean', round(sum(cell) / len(cell), 3))
+    print('  h2 vs KALSHI devigged n', len(dv), 'median', dv[len(dv) // 2] if dv else None,
+          'p90', dv[int(0.9 * len(dv))] if dv else None, 'max', dv[-1] if dv else None)
 if os.environ.get('CENSUS_LIST_UNMATCHED'):  # one line per unmatched Kalshi ticker, for the owning sport to classify
     for m in sorted((m for m in mine if m['ticker'] not in mt), key=lambda m: m['ticker']):
         print('  UNMATCHED', m['ticker'], '|', str(m.get('title') or '')[:90], '|', m.get('yes_sub_title') or m.get('subtitle') or '')
