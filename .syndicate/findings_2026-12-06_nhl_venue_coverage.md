@@ -217,3 +217,6 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   every game. Script: C:\tmp\nhl_venue\prung_replay_2026-12-08.py.
 - Not a betting change while the edge is withheld. The venue joins must admit segment p1-p3 `*_alt` rows (execution's side).
   Load with the other NHL row switches in a window.
+- 2026-12-08 ~4:05 PM CST, execution's replay with SYNDICATE_NHL_PERIOD_RUNG_ROWS on needed no join change. Kalshi NHL matched
+  went 1,428 to 1,503 of 1,520, with all 75 period lines matched. Polymarket went 1,533 to 1,647 of 1,789, with all P1-P3 totals and
+  spreads matched. Load it with the other NHL row switches in a window.
