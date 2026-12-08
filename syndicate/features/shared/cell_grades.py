@@ -430,7 +430,7 @@ def build(rows: list[dict[str, Any]], sources: Mapping[str, Any], now: datetime 
             "expires_at": (now + timedelta(hours=EXPIRY_HOURS)).isoformat(timespec="seconds"),
             "rule": {"min_bets": MIN_BETS, "min_games": MIN_GAMES, "min_close_coverage": MIN_CLOSE_COVERAGE,
                      "metric_order": ["clv", "roi", "brier"],
-                     "live_requires_strict": True, "design": "docs/ai_context/unified_cell_grade_design.md"},
+                     "live_requires_strict": True, "design": "unified_cell_grade_design"},
             "sources": dict(sources), "counts": counts, "disagreements": disagreements(rows, strict), "rows": rows}
 
 
