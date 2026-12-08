@@ -71,7 +71,7 @@ def test_only_box_settled_sports_take_the_box_pass():
     rows = [_row("Some Player", "player_shots", "over", 0.5)]
     rec = {"props": {}, "void": {}, "counts": {}}
     settler = FakeSettler({"Some Player": ("win", None)})
-    assert rec_mod.settle_open_props(_sheet(rows, sport="soccer"), rec, settler, {}) == 0 and settler.seen == []
+    assert rec_mod.settle_open_props(_sheet(rows, sport="mlb"), rec, settler, {}) == 0 and settler.seen == []
 
 
 def test_nhl_takes_the_box_pass():
@@ -103,3 +103,15 @@ def test_a_lineless_anytime_td_no_is_sent_to_the_settler_with_no_line():
     assert [(s["player_name"], s["side"], s["line"]) for s in settler.seen] == [
         ("Cooper Kupp", "no", None), ("Sam Darnold", "yes", None)]
     assert rec["props"][cs.prop_result_key(rows[0])] == {"y": 1.0, "by": "box"}
+
+
+def test_soccer_goes_through_the_box_and_not_in_box_is_final_there_only():
+    """Soccer 12-02: Evann Guessand shots on target, a line the recorder never held, stayed open with no reason."""
+    row = _row("Evann Guessand", "player_shots_on_target", "over", 2.5)
+    rec = {"props": {}, "void": {}, "counts": {}}
+    settler = FakeSettler({"Evann Guessand": (None, "player_not_in_box")})
+    assert rec_mod.settle_open_props(_sheet([row], sport="soccer"), rec, settler, {}) == 0
+    assert settler.seen and rec["void"] == {cs.prop_result_key(row): "player_not_in_box"}
+    nba = {"props": {}, "void": {}, "counts": {}}
+    rec_mod.settle_open_props(_sheet([row], sport="nba"), nba, FakeSettler({"Evann Guessand": (None, "player_not_in_box")}), {})
+    assert nba["void"] == {}
