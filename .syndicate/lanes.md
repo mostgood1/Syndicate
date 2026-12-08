@@ -1307,6 +1307,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: G2 totals CI lower bound > 0
 - Verification: RESULTS section committed on main with G1/G2/G3 tables and P1-P5 scored
 - Blocked by: none
+- STATUS 2026-12-08 10:25 AM CST: Goal: Run the pre-registered NFL segment re-grade (todo #752 + #808) per .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md: G1/G2/G3 on the weeks of 11-13 that pass condition (d), RESULTS written below the pre-registration, P1-P5 scored; read-only on the fleet -- **GOAL: MET** (week 11 only, 13 games; weeks 12-13 fail (d), excluded by name, because t0.825 was replaced by t0.925 at the 11-24 2:30 AM CST window load. G1 parity x3, every point worse than the market. G2 NEW-OLD totals -0.0204 [-0.0427, +0.0006], spreads -0.0069, h2h -0.0019: none WORSE. G3 P5 held. P1 held, P2 failed, P3 failed as written, P4 held, P5 held. No fleet change. Owed, the user's call: G1 h2h parity vs the registry's loses.)
 
 ### uefa-display-sims — OPEN — opened 2026-12-08 — session soccer-owner-thread
 - Area: soccer

@@ -66196,3 +66196,11 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - expect -> measured (13:46:38Z): refresh_worker_pid 163003 -> 218585; refresh-worker NFL_LIVE_DISTRIBUTIONS ABSENT -> record; web and live-odds-worker ABSENT (unchanged); fleet_role_env_reading compare OK (only refresh-worker added the key; instance id / WSL_INTEROP changed as every up); healthz 200; 0 Traceback lines on all three roles; `money: LIVE`; HEAD 5e5fa24fc.
 - revert: delete the `REFRESH_WORKER__SYNDICATE_NFL_LIVE_DISTRIBUTIONS=record` line (+ its comment) from local_production.env, then a drained down/up (absent = off).
 - verify: first NFL slate (TNF 12-10, ~7:15 PM CST): refresh-worker prints `[nfl_live_resim] LIVE_DISTRIBUTIONS_TICK mode=record recorded=N` with N > 0, and live_evidence/nfl rows carry extra.recordDistributions on in-band ticks. Read due 12-11 morning.
+
+## 2026-12-08 16:25Z (10:25 AM CST) -- READING (no deploy, no fleet change): the pre-registered #752/#808 NFL segment re-grade (lane `nfl-segment-regrade-808`, scheduled task) -- **WEEK 11 ONLY: G2 NOT WORSE on any family; G1 parity everywhere at n 13**
+- **Population:** condition (d) passes for week 11 only (sidecar written 11-23 11:04 AM CST, under t0.825: ff 11-17 15:25:08Z, replaced 11-24 08:30Z). Weeks 12-13 (sidecars 11-29 and 12-06, under `nfl-813-refit-v3h0.03-t0.925`) are excluded by name. Fresh process under refresh-worker's environ (pid 218585) 16:04Z: `source=artifact version=nfl-813-refit-v3h0.03-t0.925`. No revert on main or on `~/Syndicate`.
+- **G1 (13 g):** totals +0.0120 [-0.0051, +0.0327], spreads +0.0107 [-0.0114, +0.0346], h2h +0.0186 [-0.0065, +0.0418]: parity, every point worse than the market.
+- **G2 NEW-OLD (13 g, seed 808):** totals -0.0204 [-0.0427, +0.0006], spreads -0.0069 [-0.0194, +0.0052], h2h -0.0019 [-0.0141, +0.0095]. Reproduction 0/13 exact: ratings moved for 26/26 teams, max 0.041; the fleet pbp_2026 was revised since 11-23.
+- **G3:** q2/q3 shares NEW 0.314/0.203 (inside the league CIs), OLD 0.279/0.234 (outside).
+- verify: `.syndicate/findings_2026-11-16_nfl_segment_regrade_808.md` RESULTS; data in `C:\tmp\nfl_seg808\`.
+- betting change: no
