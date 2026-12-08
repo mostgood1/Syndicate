@@ -458,3 +458,54 @@ def test_betmgm_close_is_tracked_at_betmgm(root):
     bs._update_tracks([_with_mgm(nba_points(dk_over=-120), over=105)], "nba", DAY, later)
     (t,) = json.loads(bs.track_path("nba", DAY).read_text()).values()
     assert t["close_price"] == 105 and t["clv_pct"] > 0
+
+
+# ---- measured per-cell k (SYNDICATE_BET_SLIP_CELL_K): off != shadow != on, live rules only --------------------------
+
+CELL_TABLE = {"ncaab|totals|full|live": 0.2, "nhl|assists|full|pregame": 0.1}
+
+
+def test_cell_k_switch_values():
+    assert bs.cell_k_mode({}) == "off"
+    assert bs.cell_k_mode({"SYNDICATE_BET_SLIP_CELL_K": "shadow"}) == "shadow"
+    assert bs.cell_k_mode({"SYNDICATE_BET_SLIP_CELL_K": "on"}) == "on"
+    assert bs.cell_k_mode({"SYNDICATE_BET_SLIP_CELL_K": "junk"}) == "off"
+
+
+def test_cell_k_off_reads_no_table_and_changes_nothing(root, monkeypatch):
+    def boom(mode):
+        raise AssertionError("off must not read the table")
+    monkeypatch.setattr(bs, "_cell_k_table", lambda mode: None if mode == "off" else boom(mode))
+    assert run([live_total()])["picks"] == 1
+    p = slip()["picks"][0]
+    assert "cell_k" not in p and p["take_at"] == -122
+    assert slip()["cell_k"] == {"mode": "off", "cells": 0}
+
+
+def test_cell_k_shadow_keeps_the_pick_and_counts_the_drop(root, monkeypatch):
+    monkeypatch.setattr(bs, "_cell_k_table", lambda mode: dict(CELL_TABLE))
+    out = run([live_total()], env={**ON, "SYNDICATE_BET_SLIP_CELL_K": "shadow"})
+    assert out["picks"] == 1
+    p = slip()["picks"][0]
+    # logit k 0.2: p' = 0.5245, +2% -> -106; DK -110 does not clear it.
+    assert p["take_at"] == -122 and p["cell_k"] == 0.2 and p["take_at_cell_k"] == -106 and p["cell_k_take"] is False
+    assert slip()["cell_k"] == {"mode": "shadow", "cells": 2, "cell_k_would_drop": 1}
+    assert "cell_k_would_drop" not in slip()["not_a_pick"]
+
+
+def test_cell_k_on_decides_live_rules_on_the_cell_k(root, monkeypatch):
+    monkeypatch.setattr(bs, "_cell_k_table", lambda mode: dict(CELL_TABLE))
+    env = {**ON, "SYNDICATE_BET_SLIP_CELL_K": "on"}
+    out = run([live_total()], env=env)
+    assert out["picks"] == 0 and slip()["not_a_pick"].get("price_below_take_at") == 1
+    # A cell the table does not carry keeps the flat k.
+    monkeypatch.setattr(bs, "_cell_k_table", lambda mode: {"nba|totals|full|live": 0.2})
+    assert run([live_total(event="e9")], env=env)["picks"] == 1
+
+
+def test_cell_k_never_touches_a_pregame_band_rule(root, monkeypatch):
+    monkeypatch.setattr(bs, "_cell_k_table", lambda mode: dict(CELL_TABLE))
+    base = run([nhl_assists()], sport="nhl")["picks"]
+    on = run([nhl_assists()], sport="nhl", env={**ON, "SYNDICATE_BET_SLIP_CELL_K": "on"})["picks"]
+    assert base == on
+    assert all("cell_k" not in p for p in slip("nhl")["picks"])
