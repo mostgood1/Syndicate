@@ -3094,6 +3094,7 @@ def intelligence_home():
             initial_intelligence_selected_date=selected_date if explicit_date else None,
             rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
             rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
+            rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
             initial_intelligence_today_iso=central_today_iso(),
         )
     payload = _intelligence_page_payload(selected_date, force_refresh=True)
@@ -3140,6 +3141,7 @@ def intelligence_home():
         initial_intelligence_selected_date=selected_date,
         rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
         rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
+        rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
         initial_intelligence_today_iso=selected_date,
     )
 
@@ -4235,6 +4237,14 @@ def _rail_edge_tiers_enabled() -> bool:
     only); SYNDICATE_RAIL_EDGE_TIERS=0/false/no/off restores the single green model-vs-line outline."""
     raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_TIERS") or "").strip().lower()
     return raw not in {"0", "false", "no", "off"}
+
+
+def _rail_green_fresh_quote_mode() -> str:
+    """`live_green_fresh_quote.mode()` for the rail page (lane product-optimization-program, Amyn 12-08 "yes to both"):
+    "on" = a line whose price is older than the sim's game state is never green. Absent = off. Display only."""
+    from syndicate.features.shared.live_green_fresh_quote import mode
+
+    return mode()
 
 
 def _rail_edge_reasons_enabled() -> bool:

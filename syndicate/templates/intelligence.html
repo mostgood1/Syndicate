@@ -525,6 +525,8 @@
   const RAIL_EDGE_TIERS_ON = {{ 'false' if rail_edge_tiers_enabled is defined and not rail_edge_tiers_enabled else 'true' }};
   // Green by graded group + its reason (SYNDICATE_RAIL_EDGE_REASONS; absent = on): liveRailCellGrade in that block.
   const RAIL_EDGE_REASONS_ON = {{ 'false' if rail_edge_reasons_enabled is defined and not rail_edge_reasons_enabled else 'true' }};
+  // Green only on a price that saw the game state (SYNDICATE_LIVE_GREEN_FRESH_QUOTE; absent = off): liveRailFreshQuoteOk.
+  const RAIL_GREEN_FRESH_QUOTE_ON = {{ 'true' if rail_green_fresh_quote_mode is defined and rail_green_fresh_quote_mode == 'on' else 'false' }};
   function isoDatePlusDays(isoDate, days) {
     if (!isoDate) return "";
     const parts = isoDate.split("-").map(Number);
@@ -3464,6 +3466,12 @@
   }
   const liveRailPct = (v, digits = 1) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(digits)}%`;
   function liveRailCellGrade(cell) {
+    // THE SHARED CELL GRADE (Amyn 2026-12-08 "yes to both"; SYNDICATE_CELL_GRADE_READERS rail=on): the one grade every
+    // surface reads. Green = proven to beat the market, yellow = even with it, red otherwise. Off / shadow: unchanged.
+    if (liveRailCells && liveRailCells.shared_mode === "on") {
+      const st = cell && cell.shared ? cell.shared.status : null;
+      return { tier: st === "PROVEN_BEATS" ? "green" : st === "PARITY" ? "yellow" : "red", basis: "shared" };
+    }
     const sim = cell && cell.sim;
     const price = cell && cell.price;
     const roi = price ? liveRailNum(price.realised_roi) : null;
@@ -3478,6 +3486,7 @@
     const dates = source && source.window_dates ? source.window_dates : {};
     const span = dates.from && dates.to ? `${String(dates.from).slice(5)}..${String(dates.to).slice(5)}` : "28 days";
     const graded = source && source.generated_at ? `graded ${String(source.generated_at).slice(5, 16).replace("T", " ")}Z` : "";
+    if (grade && grade.basis === "shared") return `${label}: ${cell && cell.shared ? cell.shared.line : "No current shared grade"}`;
     if (!cell || !grade || !grade.basis) return `${label}: no graded record yet${graded ? ` (${graded})` : ""}`;
     const g = grade.basis === "sim" ? cell.sim : cell.price;
     const games = liveRailNum(g.games);
@@ -3681,7 +3690,13 @@
     const s = String(sport || "").trim().toLowerCase();
     const market = String(row.market || row.market_type || "").trim().toLowerCase();
     if (!(found.edge >= 10 - 1e-6)) return null;
-    const revoked = liveRailCells && Array.isArray(liveRailCells.revoked_rules) ? liveRailCells.revoked_rules : [];
+    const revoked = (liveRailCells && Array.isArray(liveRailCells.revoked_rules) ? liveRailCells.revoked_rules : []).slice();
+    // Shared grade on (rail=on): a certified rule stays green only while its own strict-read grade is PROVEN_BEATS.
+    if (liveRailCells && liveRailCells.shared_mode === "on" && liveRailCells.shared_rules) {
+      for (const [id, g] of Object.entries(liveRailCells.shared_rules)) {
+        if (!g || g.status !== "PROVEN_BEATS") revoked.push(id);
+      }
+    }
     const build = String(row.price_grid_generated_at || "");
     const key = `syndicate:rail-sim-first:${build.slice(0, 10)}:${s}:${market}:${row.event_id || row.game_id || row.matchup || ""}:${String(row.side || "").toLowerCase()}`;
     const first = build ? liveRailFirstSighting(key, build) === build : false;
@@ -3698,6 +3713,11 @@
       if (!revoked.includes(rule.id) && liveRailRuleMatches(rule, s, market, found)) return { rule, tier: "yellow" };
     }
     return null;
+  }
+  function liveRailFreshQuoteOk(row) {
+    if (typeof RAIL_GREEN_FRESH_QUOTE_ON === "undefined" || !RAIL_GREEN_FRESH_QUOTE_ON) return true;
+    const lead = liveRailNum(row && row.quote_state_lead_s);
+    return lead !== null && lead <= 0;
   }
   function liveRailEdgeTier(sport, marketKey, segment, row, gap) {
     if (!liveRailTiersOn()) return "legacy";
@@ -4100,6 +4120,15 @@
             const groupLabel = `${String(sport || "").toUpperCase()} live ${prefix ? `${prefix} ` : "full-game "}${spec.label.toLowerCase()}${/_alt$/.test(String(r.market || "")) ? " (alt lines)" : ""}`;
             reason = liveRailCellReason(cell, grade, groupLabel);
             basis = grade.basis;
+          }
+          // A LIVE GREEN ONLY ON A PRICE THAT SAW THE GAME STATE (lane product-optimization-program; Amyn 2026-12-08
+          // "yes to both", docs/ai_context/unify_greens_design.md Part 1). The join stamps `quote_state_lead_s` (seconds
+          // the sim's state leads this quote); with the switch on, a green needs a known lead <= 0, the same rows the
+          // shared grade counts. Anything else drops to yellow and says why. Yellow and red are unchanged.
+          if (tier === "green" && !liveRailFreshQuoteOk(r)) {
+            tier = "yellow";
+            const lead = liveRailNum(r.quote_state_lead_s);
+            reason = `Not green: the price is older than the game state the sim used${lead === null ? " (times unknown)" : ` (${Math.round(lead)}s)`}, so the edge may already be gone. ${reason || ""}`.trim();
           }
           edge = { side, edge: best.edge, shown: liveRailShownEdge(sport, liveRailKMarket(spec.key, best.row), segment, best.edge, best.model, best.fair, best.calibrated != null), model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow, tier, reason, basis };
           out.freshEdges[spec.key] = true;

@@ -34,6 +34,7 @@ time today, so every live scorecard cell is unverified until a strict producer c
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -329,6 +330,29 @@ def rows_from_slip(record: Mapping[str, Any], artifact: str) -> list[dict[str, A
     return out
 
 
+def rows_from_rail_rules(strict: Mapping[str, Any] | None, artifact: str = "strict_live_cells") -> list[dict[str, Any]]:
+    """One row per certified rail / Bet slip live rule, from the STRICT read itself (`strict_live_cells.rail_rules`).
+
+    A rule is a sub-cell the per-cell grade cannot see (10+ points, a quote age, a sighting), and its registered bar
+    (CI upper < 0, every LODO < 0, >= 60 games, >= 5 dates) is its family test, so `family_pass` is that pass. Brier
+    model-minus-market is turned into a skill (positive = the sim beat the market) for `status_for`. Strict by
+    construction: `apply_strict` leaves these rows alone (`rail:` rule)."""
+    out = []
+    for rid, ev in (((strict or {}).get("rail_rules") or {}) if isinstance(strict, Mapping) else {}).items():
+        if not isinstance(ev, Mapping) or not ev.get("cell_key"):
+            continue
+        diff, ci = _f(ev.get("brier_diff")), _ci(ev.get("ci95"))
+        skill = metric(-diff if diff is not None else None, [-ci[1], -ci[0]] if ci else None, games=_int(ev.get("games")))
+        passed = ev.get("pass")
+        out.append(_row(cell_key=str(ev["cell_key"]), rule=f"rail:{rid}", venue="consensus", window="strict",
+                        bets=_int(ev.get("rows")), games=_int(ev.get("games")), dates=ev.get("dates"),
+                        metrics={"brier_skill": skill}, source="strict_live", artifact=artifact,
+                        as_of=ev.get("as_of"), family_pass=bool(passed) if passed is not None else None,
+                        lodo_stable=(_f(ev.get("lodo")) is not None and _f(ev.get("lodo")) < 0),
+                        flags=("strict_ok",) if passed else ()))
+    return out
+
+
 def _int(x: Any) -> int | None:
     v = _f(x)
     return int(v) if v is not None else None
@@ -380,7 +404,7 @@ def apply_strict(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None) -
     """Demote every LIVE PROVEN_BEATS that no passing strict read backs (in place)."""
     cells = ((strict or {}).get("cells") or {}) if isinstance(strict, Mapping) else {}
     for r in rows:
-        if not str(r.get("cell_key", "")).endswith("|live"):
+        if not str(r.get("cell_key", "")).endswith("|live") or str(r.get("rule", "")).startswith("rail:"):
             continue
         ev = cells.get(r["cell_key"])
         if isinstance(ev, Mapping) and _evidence_void(r["cell_key"], ev):
@@ -496,6 +520,109 @@ def build(rows: list[dict[str, Any]], sources: Mapping[str, Any], now: datetime 
                      "metric_order": ["clv", "roi", "brier"],
                      "live_requires_strict": True, "design": "unified_cell_grade_design"},
             "sources": dict(sources), "counts": counts, "disagreements": disagreements(rows, strict), "rows": rows}
+
+
+# ---- readers (Amyn 2026-12-08 "yes to both", docs/ai_context/unify_greens_design.md Part 2) -------------------------
+#
+# Every surface asks the shared grade through `grade_for`, never its own frozen proof text. A grade past `expires_at`
+# reads as "no grade": the surface shows the cell as unproven and NEVER falls back to the frozen text.
+
+READERS_ENV = "SYNDICATE_CELL_GRADE_READERS"
+READER_SURFACES = ("bet_slip", "rail", "cheat_sheets", "decision_engine")
+_LATEST_RELPATH = ("evaluation", "cell_grades", "cell_grades_latest.json")
+_LATEST_CACHE: dict[str, Any] = {}
+_STATUS_RANK = {PROVEN_LOSES: 0, UNPROVEN: 1, INSUFFICIENT: 2, PARITY: 3, PROVEN_BEATS: 4}
+
+
+def reader_mode(surface: str, env: Mapping[str, str] | None = None) -> str:
+    """`off` (absent), `shadow` or `on` for one surface, from e.g. "bet_slip=shadow,rail=on". An unrecognised value
+    reads as `shadow`: a typo neither changes a surface nor silently skips the comparison."""
+    raw = str((os.environ if env is None else env).get(READERS_ENV) or "")
+    for part in raw.split(","):
+        name, _, value = part.partition("=")
+        if name.strip().lower() == surface:
+            v = value.strip().lower()
+            if v in ("", "off", "0", "false", "no"):
+                return "off"
+            return "on" if v in ("on", "1", "true", "yes") else "shadow"
+    return "off"
+
+
+def load_latest(now: datetime | None = None, path: Path | None = None) -> dict[str, Any] | None:
+    """The newest published grade, or None when absent, unreadable or past `expires_at`. Cached by file mtime."""
+    if path is None:
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        path = Path(data_root()).joinpath(*_LATEST_RELPATH)
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return None
+    cached = _LATEST_CACHE.get(str(path))
+    if cached is None or cached[0] != mtime:
+        doc = load_json(path)
+        cached = (mtime, doc if isinstance(doc, dict) else None)
+        _LATEST_CACHE[str(path)] = cached
+    doc = cached[1]
+    if doc is None:
+        return None
+    try:
+        expires = datetime.fromisoformat(str(doc.get("expires_at")).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if (now or datetime.now(timezone.utc)) >= expires:
+        return None
+    return doc
+
+
+def reason_line(row: Mapping[str, Any]) -> str:
+    """One plain line a surface shows beside the grade: status, its basis, the lead metric and sample, as of when."""
+    words = {PROVEN_BEATS: "Proven to beat the market", PROVEN_LOSES: "Proven to lose", PARITY: "Even with the market",
+             UNPROVEN: "Not proven", INSUFFICIENT: "Too few graded bets"}
+    mets = row.get("metrics") or {}
+    lead = next(((n, mets[k]) for n, k in (("CLV", "clv_pct"), ("ROI", "roi_pct"), ("Brier skill", "brier_skill"))
+                 if mets.get(k)), None)
+    sample = row.get("sample") or {}
+    bits = [words.get(str(row.get("status")), str(row.get("status")))]
+    if lead:
+        ci = _ci(lead[1].get("ci95"))
+        bits.append(f"{lead[0]} {lead[1].get('value'):+.3g}" + (f" [{ci[0]:+.3g}, {ci[1]:+.3g}]" if ci else ""))
+    if sample.get("games"):
+        bits.append(f"{sample['games']} games")
+    as_of = str((row.get("source") or {}).get("as_of") or "")[:10]
+    return ", ".join(bits) + (f" (graded {as_of})" if as_of else "")
+
+
+def grade_for(cell_key: str, rule: str | None = None, *, dims: Mapping[str, Any] | None = None,
+              doc: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+    """The shared grade for one cell, or None when there is no current grade for it.
+
+    With `rule` (e.g. "rail:G1_ncaab_totals_first", "sheet:value@v9"), that rule's row; a `rule` ending in "@" takes
+    the highest version of that rule family. Without, every row of the cell, and the MOST CAUTIOUS status wins
+    (PROVEN_LOSES over everything; PROVEN_BEATS only when nothing disagrees). `dims` must match a row's own dims."""
+    doc = doc if doc is not None else load_latest()
+    if not doc:
+        return None
+    rows = [r for r in doc.get("rows") or [] if r.get("cell_key") == cell_key
+            and (dims is None or (r.get("dims") or {}) == dict(dims))]
+    if rule is not None:
+        if rule.endswith("@"):
+            fam = [r for r in rows if str(r.get("rule", "")).startswith(rule)]
+
+            def _ver(r: Mapping[str, Any]) -> int:
+                try:
+                    return int(str(r.get("rule", "")).rsplit("@v", 1)[1])
+                except (IndexError, ValueError):
+                    return -1
+            rows = sorted(fam, key=_ver)[-1:]
+        else:
+            rows = [r for r in rows if r.get("rule") == rule]
+    if not rows:
+        return None
+    row = min(rows, key=lambda r: _STATUS_RANK.get(str(r.get("status")), 1))
+    return {"cell_key": cell_key, "rule": row.get("rule"), "status": row.get("status"),
+            "basis": row.get("status_basis"), "flags": row.get("flags") or [], "line": reason_line(row),
+            "graded_at": doc.get("generated_at"), "rows": len(rows)}
 
 
 def load_json(path: Path) -> Any:

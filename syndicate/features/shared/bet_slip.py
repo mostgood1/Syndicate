@@ -704,6 +704,14 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
         counts["price_below_take_at"] = counts.get("price_below_take_at", 0) + 1
         return None
     eff_level = level or rule.level
+    # THE SHARED CELL GRADE (lane product-optimization-program; Amyn 2026-12-08 "yes to both",
+    # docs/ai_context/unify_greens_design.md Part 2). `SYNDICATE_CELL_GRADE_READERS` bet_slip=off (absent): not read.
+    # shadow: the pick carries the grade and what it would change. on: the grade is a CEILING on the level and its
+    # reason line replaces the rule's typed-in proof.
+    grade_fields, record_text = _grade_fields(rule, eff_level, counts)
+    if grade_fields.get("grade_mode") == "on":
+        eff_level = grade_fields.get("grade_level", eff_level)
+        record_text = grade_fields.get("grade_line") or record_text
     if eff_level not in LEVEL_STAKE:
         counts["rule_dropped_by_record"] = counts.get("rule_dropped_by_record", 0) + 1
         return None
@@ -742,7 +750,7 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
         "ev_at_book_pct": round(raw_ev, 2),
         "ev_after_shrink_pct": round((p_used * book["decimal"] - 1.0) * 100.0, 2),
         "why": c.why,
-        "record": rule.record,
+        "record": record_text,
         "period": c.period,
         "quote_age_seconds": c.quote_age_seconds,
         "shown_at": _now_iso(now),
@@ -750,8 +758,58 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
                        if live else c.commence_time),
         "source": rule.source,
         **ck_fields,
+        **grade_fields,
         **c.extra,
     }
+
+
+# Which shared-grade row stands behind each rule: (cell_key, rule, dims). A rule absent here reads the whole cell.
+GRADE_KEYS: dict[str, tuple[str, str | None, Mapping[str, Any] | None]] = {
+    "L_ncaab_totals_first": ("ncaab|totals|full|live", "rail:G1_ncaab_totals_first", None),
+    "L_ncaab_totals_2h": ("ncaab|totals|full|live", "rail:G1_ncaab_totals_repeat", None),
+    "L_ncaaf_totals": ("ncaaf|totals|full|live", "rail:G5_ncaaf_totals_any", None),
+    "P_ncaaf_ev5_8": ("ncaaf|*|full|pregame", None, {"ev_band": "ev5-8"}),
+    "P_nhl_assists": ("nhl|assists|full|pregame", None, None),
+    "S_sheet_value_nba": ("nba|sheet|full|pregame", "sheet:value@", None),
+    "S_sheet_value_nhl": ("nhl|sheet|full|pregame", "sheet:value@", None),
+    "S_sheet_value_nfl": ("nfl|sheet|full|pregame", "sheet:value@", None),
+}
+
+
+def grade_level(level: str, status: str | None) -> str:
+    """The level the shared grade allows: PROVEN_LOSES -> shadow; full stake (`bet`) only on PROVEN_BEATS. Never raises
+    a level (the rule's own record still promotes), and a paper rule stays paper."""
+    if level == PAPER:
+        return level
+    if status == "PROVEN_LOSES":
+        return SHADOW
+    if level == "bet" and status != "PROVEN_BEATS":
+        return "lean"
+    return level
+
+
+def _grade_fields(rule: "Rule", level: str, counts: dict[str, int]) -> tuple[dict[str, Any], str]:
+    try:
+        from syndicate.features.shared import cell_grades
+
+        mode = cell_grades.reader_mode("bet_slip")
+        if mode == "off":
+            return {}, rule.record
+        cell, grade_rule, dims = GRADE_KEYS.get(rule.id, (f"{rule.sport}|*|full|{rule.phase}", None, None))
+        g = cell_grades.grade_for(cell, grade_rule, dims=dims)
+        status = g.get("status") if g else None
+        allowed = grade_level(level, status)
+        fields: dict[str, Any] = {"grade_mode": mode, "grade_status": status,
+                                  "grade_line": g.get("line") if g else "No current shared grade for this cell",
+                                  "grade_rule": g.get("rule") if g else None}
+        if allowed != level:
+            fields["grade_level"] = allowed
+            key = "grade_lowers_level" if mode == "on" else "grade_would_lower_level"
+            counts[key] = counts.get(key, 0) + 1
+        return fields, rule.record
+    except Exception:  # noqa: BLE001 - never into the grid build; the rule's own text stands
+        counts["grade_read_failed"] = counts.get("grade_read_failed", 0) + 1
+        return {}, rule.record
 
 
 def _live_rule_passes(c: Candidate, *, first: bool, counts: dict[str, int]) -> bool:
@@ -763,6 +821,18 @@ def _live_rule_passes(c: Candidate, *, first: bool, counts: dict[str, int]) -> b
     if rule.max_quote_age_s is not None and (c.quote_age_seconds is None or c.quote_age_seconds > rule.max_quote_age_s):
         counts["live_quote_too_old"] = counts.get("live_quote_too_old", 0) + 1
         return False
+    # A live pick only on a price that saw the game state the sim used (lane product-optimization-program, Amyn
+    # 2026-12-08 "yes to both"; `live_green_fresh_quote`): the join's `quote_state_lead_s` must be known and <= 0.
+    # Switch absent / off: not read. shadow: counted, the pick stands. on: refused.
+    from syndicate.features.shared import live_green_fresh_quote as fresh_quote
+
+    fq_mode = fresh_quote.mode()
+    if fq_mode != fresh_quote.MODE_OFF and not fresh_quote.green_ok(
+            c.row.get(fresh_quote.STAMP_KEY) if isinstance(c.row, Mapping) else None):
+        if fq_mode == fresh_quote.MODE_ON:
+            counts["live_price_older_than_state"] = counts.get("live_price_older_than_state", 0) + 1
+            return False
+        counts["fresh_quote_would_drop"] = counts.get("fresh_quote_would_drop", 0) + 1
     if rule.sighting == "first" and not first:
         counts["live_not_first_sighting"] = counts.get("live_not_first_sighting", 0) + 1
         return False
