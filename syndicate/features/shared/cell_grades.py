@@ -22,6 +22,14 @@ THE ONE RULE (`status_for`). Metric order CLV, then ROI, then Brier (agreed by t
   PARITY        full sample, the leading CI spans 0.
   UNPROVEN      past or near a bound but short of a bar (family test, LODO, the brake, or a conflict).
   INSUFFICIENT  below the floor, or CLV close coverage < 80% with no other metric.
+
+LIVE NEEDS THE STRICT READ (coordinator 12-08 06:10Z, from the NHL owner). Part of a measured live edge is quote
+staleness: the model saw a goal before the quote moved (`live_state_as_of` > `quote_updated_at`), which no bettor can
+take. NHL live h2h >= 10 pp first sighting went from -0.0291 to -0.0102 [-0.0302, +0.0075] once those rows were dropped
+(`scripts/nhl_live_cell_grade.py --strict`). So a LIVE row reaches PROVEN_BEATS only when a strict read of the same
+cell passes (`apply_strict`, evidence keyed by cell_key or rail rule id). Without one it is UNPROVEN +
+`strict_unverified`; with a failing one, UNPROVEN + `strict_fails`. The scorecard's population records carry no state
+time today, so every live scorecard cell is unverified until a strict producer covers it.
 """
 from __future__ import annotations
 
@@ -324,7 +332,27 @@ def unified_tier(row: Mapping[str, Any]) -> str:
     return "red"
 
 
-def disagreements(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+def apply_strict(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None) -> None:
+    """Demote every LIVE PROVEN_BEATS that no passing strict read backs (in place)."""
+    cells = ((strict or {}).get("cells") or {}) if isinstance(strict, Mapping) else {}
+    for r in rows:
+        if not str(r.get("cell_key", "")).endswith("|live"):
+            continue
+        ev = cells.get(r["cell_key"])
+        if isinstance(ev, Mapping):
+            r["strict"] = {k: ev.get(k) for k in ("pass", "brier_diff", "ci95", "games", "as_of", "source")}
+        if r.get("status") != PROVEN_BEATS:
+            continue
+        if isinstance(ev, Mapping) and ev.get("pass") is True:
+            r["flags"] = sorted(set(r["flags"]) | {"strict_ok"})
+            continue
+        why = "strict_fails" if isinstance(ev, Mapping) else "strict_unverified"
+        r["status"] = UNPROVEN
+        r["status_basis"] = f"{r['status_basis']}; {why.replace('_', ' ')} (live needs the strict read)"
+        r["flags"] = sorted(set(r["flags"]) | {why})
+
+
+def disagreements(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None = None) -> dict[str, list[dict[str, Any]]]:
     model = {r["cell_key"]: r for r in rows if r["rule"] == "model"}
     reg = {r["cell_key"]: r for r in rows if r["rule"] == "registry"}
     game_markets = {"totals", "totals_alt", "spreads", "spreads_alt", "h2h", "h2h_3_way"}
@@ -368,12 +396,32 @@ def disagreements(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]
                                                                                  {}).get("value"),
                    "roi": (r["metrics"].get("roi_pct") or {}).get("value")}
                   for r in rows if "overstated" in r.get("flags", [])]
-    return {"rail_tier_changes": rail, "prop_badge_changes": badge, "registry_vs_scorecard": registry, "conflicts": conflicts, "clv_roi_diverge": diverge,
-            "overstated": overstated}
+    # Every LIVE cell the rail or the prop badge paints green today, against the strict read (scorecard cells), plus
+    # the rail's own band rules (G1/G5..., `LIVE_RAIL_SIM_RULES`) which the strict evidence names by rule id.
+    live_green = []
+    for k, r in sorted(model.items()):
+        if not k.endswith("|live"):
+            continue
+        v = r["source"].get("verdict") or {}
+        if v.get("sim") == "beats_market" or v.get("price") == "edge_holds":
+            ev = r.get("strict") or {}
+            live_green.append({"cell_key": k, "green_by": "sim" if v.get("sim") == "beats_market" else "price",
+                               "strict": ("pass" if ev.get("pass") is True else "fail" if ev.get("pass") is False
+                                          else "unverified"), "strict_read": ev or None})
+    for rid, ev in sorted((((strict or {}).get("rail_rules") or {}) if isinstance(strict, Mapping) else {}).items()):
+        if isinstance(ev, Mapping):
+            live_green.append({"cell_key": ev.get("cell_key"), "green_by": f"rail_rule:{rid}",
+                               "strict": "pass" if ev.get("pass") is True else "fail" if ev.get("pass") is False
+                               else "unverified", "strict_read": dict(ev)})
+    return {"rail_tier_changes": rail, "prop_badge_changes": badge, "registry_vs_scorecard": registry,
+            "conflicts": conflicts, "clv_roi_diverge": diverge, "overstated": overstated,
+            "live_greens_vs_strict": live_green}
 
 
-def build(rows: list[dict[str, Any]], sources: Mapping[str, Any], now: datetime | None = None) -> dict[str, Any]:
+def build(rows: list[dict[str, Any]], sources: Mapping[str, Any], now: datetime | None = None,
+          strict: Mapping[str, Any] | None = None) -> dict[str, Any]:
     now = now or datetime.now(timezone.utc)
+    apply_strict(rows, strict)
     counts: dict[str, dict[str, int]] = {}
     for r in rows:
         c = counts.setdefault(r["source"]["system"], {s: 0 for s in STATUSES})
@@ -381,8 +429,9 @@ def build(rows: list[dict[str, Any]], sources: Mapping[str, Any], now: datetime 
     return {"version": VERSION, "mode": "shadow", "generated_at": now.isoformat(timespec="seconds"),
             "expires_at": (now + timedelta(hours=EXPIRY_HOURS)).isoformat(timespec="seconds"),
             "rule": {"min_bets": MIN_BETS, "min_games": MIN_GAMES, "min_close_coverage": MIN_CLOSE_COVERAGE,
-                     "metric_order": ["clv", "roi", "brier"], "design": "docs/ai_context/unified_cell_grade_design.md"},
-            "sources": dict(sources), "counts": counts, "disagreements": disagreements(rows), "rows": rows}
+                     "metric_order": ["clv", "roi", "brier"],
+                     "live_requires_strict": True, "design": "docs/ai_context/unified_cell_grade_design.md"},
+            "sources": dict(sources), "counts": counts, "disagreements": disagreements(rows, strict), "rows": rows}
 
 
 def load_json(path: Path) -> Any:

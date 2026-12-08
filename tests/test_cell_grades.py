@@ -77,3 +77,23 @@ def test_tournament_rows():
     r = cg.rows_from_tournament(sb, "x")[0]
     assert r["cell_key"] == "nba|*|full|pregame" and r["rule"] == "tournament:P1_ev_lb"
     assert r["status"] == cg.PROVEN_BEATS and r["dims"] == {"ev_band": "ev5-8"}
+
+
+def test_live_needs_strict_read():
+    sc = _scorecard()
+    rows = cg.rows_from_scorecard(sc, None, "x")
+    doc = cg.build(rows, {})
+    nh = {r["cell_key"]: r for r in doc["rows"]}["nhl|goals|full|live"]
+    assert nh["status"] == cg.UNPROVEN and "strict_unverified" in nh["flags"]
+    greens = {g["cell_key"]: g for g in doc["disagreements"]["live_greens_vs_strict"]}
+    assert greens["nhl|goals|full|live"]["strict"] == "unverified"
+    rows = cg.rows_from_scorecard(sc, None, "x")
+    ok = cg.build(rows, {}, strict={"cells": {"nhl|goals|full|live": {"pass": True}},
+                                     "rail_rules": {"G1": {"cell_key": "ncaab|totals|full|live", "pass": False}}})
+    nh = {r["cell_key"]: r for r in ok["rows"]}["nhl|goals|full|live"]
+    assert nh["status"] == cg.PROVEN_BEATS and "strict_ok" in nh["flags"]
+    rr = [g for g in ok["disagreements"]["live_greens_vs_strict"] if g["green_by"] == "rail_rule:G1"]
+    assert rr and rr[0]["strict"] == "fail"
+    rows = cg.rows_from_scorecard(sc, None, "x")
+    bad = cg.build(rows, {}, strict={"cells": {"nhl|goals|full|live": {"pass": False}}})
+    assert "strict_fails" in {r["cell_key"]: r for r in bad["rows"]}["nhl|goals|full|live"]["flags"]

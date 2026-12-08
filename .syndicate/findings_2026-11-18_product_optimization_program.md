@@ -1019,3 +1019,29 @@ already settles those from the box: 12-07 11:30Z, 28d, NHL ungraded 2.49% of 82,
 So there are no lost graded rows for the pass to recover; adding sheet-only lines would change the population the
 scorecard measures, not repair it. The losses that ARE large sit elsewhere: soccer 35.5% ungraded (cards not
 gradeable 13.6%, dnp_void 10.3%) and NCAAF player_absent_unverifiable 3.1%. Lead for those stays with the soccer owner.
+
+## §22 Shared cell grade: live needs the strict read `[2026-12-08 ~12:25 AM CST, session a9fdc75f]`
+
+Ask (coordinator 06:10Z, from the NHL owner): a live cell reaches PROVEN_BEATS only on a strict read (rows with
+`live_state_as_of` > `quote_updated_at` dropped), every sport; flag which rail greens fail it. Built in
+`cell_grades.apply_strict` (live PROVEN_BEATS -> UNPROVEN + `strict_unverified` / `strict_fails` unless a passing
+strict read is supplied in `evaluation/cell_grades/strict_live_cells.json`; none exists yet, so all are unverified).
+The scorecard's population records carry no state time (fields `ba`/`ca` are book/consensus ages only), so the
+scorecard cannot strict-grade; a strict producer is owed (step 2).
+
+Strict vs loose, read-only, `scripts/nhl_live_cell_grade.py lines --sport S --start 2026-11-19 --end 2026-12-07
+[--strict]` (Brier model minus market, game bootstrap, PASS = CI upper < 0, LODO < 0, >= 60 games, >= 5 dates):
+
+| rail rule | loose | strict |
+|---|---|---|
+| G1 ncaab totals >=10pp first q<=30 | -0.0445 [-0.0523,-0.0369] 383 g PASS | -0.0486 [-0.0557,-0.0414] 457 g PASS |
+| G1 ncaab totals repeat per>=2 (grader q<=120) | -0.0280 617 g PASS | -0.0489 [-0.0583,-0.0395] 467 g PASS |
+| G5 ncaaf totals >=10pp (grader q<=120) | -0.0475 75 g PASS | -0.0441 [-0.0742,-0.0107] 75 g / 6 d PASS |
+| Y wncaab totals >=10pp first q<=30 (probation) | -0.0446 99 g PASS | -0.0596 [-0.0761,-0.0441] 107 g PASS |
+| Y nhl h2h >=10pp first q<=120 (probation) | -0.0242 [-0.0528,+0.0012] - | -0.0155 [-0.0328,+0.0026] - |
+
+All three rail greens hold under strict (none fail). WNCAAB totals probation passes strict. NHL h2h stays
+probation. Not rail greens, for leads: ncaab spreads repeat per>=2 strict -0.0471 PASS (614 g); ncaab spreads first
+q<=30 LOSE +0.0161 loose -> -0.0028 strict (even). Scorecard live greens (nfl spreads q3, nhl goals props, soccer
+assists / anytime scorer props) are not gradable strict today: no ledger state time on props or period segments.
+Raw outputs C:/tmp/optprog_strict_<sport>_{loose,strict}.txt. Betting change: no.

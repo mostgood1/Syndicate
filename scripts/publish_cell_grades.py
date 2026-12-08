@@ -108,6 +108,8 @@ def render_md(doc: dict) -> str:
     out += [f"- {r['rule']} {r['cell_key']}: {r['metrics']}" for r in d["conflicts"]]
     out += ["", f"## CLV proven one way, ROI pointing the other (not a status change): {len(d['clv_roi_diverge'])}"]
     out += [f"- {r['rule']} {r['cell_key']} ({r['bets']} bets): {r['metrics']}" for r in d["clv_roi_diverge"]]
+    out += ["", f"## Live greens today vs the strict read (state no newer than the quote): {len(d['live_greens_vs_strict'])}"]
+    out += [f"- {r['cell_key']} ({r['green_by']}): strict {r['strict']}" for r in d["live_greens_vs_strict"]]
     out += ["", f"## EV overstated: {len(d['overstated'])}"]
     out += [f"- {r['cell_key']}: claimed {r['ev_claimed']}% vs realised {r['roi']}%" for r in d["overstated"]]
     return "\n".join(out) + "\n"
@@ -129,7 +131,15 @@ def main(argv: list[str] | None = None) -> int:
         root = Path(data_root())
     out_dir = Path(args.out_dir).expanduser() if args.out_dir else root / "evaluation" / "cell_grades"
     rows, sources = collect(root)
-    doc = cg.build(rows, sources)
+    # Strict live reads (live_state_as_of <= quote_updated_at), keyed by cell_key and by rail rule id. Absent = every
+    # live PROVEN_BEATS stays UNPROVEN (`strict_unverified`), never assumed to pass.
+    strict_path = out_dir / "strict_live_cells.json"
+    strict = cg.load_json(strict_path)
+    sources["strict_live"] = {"artifact": str(strict_path),
+                              "rows": len((strict or {}).get("cells") or {}) + len((strict or {}).get("rail_rules") or {})
+                              if isinstance(strict, dict) else 0, **({} if isinstance(strict, dict) else
+                                                                     {"missing": "no strict read yet"})}
+    doc = cg.build(rows, sources, strict=strict if isinstance(strict, dict) else None)
     text = json.dumps(doc, indent=1, sort_keys=False, default=str)
     day = datetime.now(timezone.utc).strftime("%Y%m%d")
     _atomic_write(out_dir / "cell_grades_latest.json", text)
