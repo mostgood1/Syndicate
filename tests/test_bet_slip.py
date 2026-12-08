@@ -215,3 +215,81 @@ def test_worker_rebuilds_record_with_grid_final_results():
     rec = json.loads(bs.record_path().read_text())
     assert rec["dates"] == [DAY] and rec["all"]["all"]["graded"] == 1 and rec["all"]["all"]["won"] == 1
     assert not bs.maybe_refresh_record(NOW + timedelta(hours=3, seconds=60))  # throttled to every 10 min
+
+
+# ------------------------------------------------------------------ cheat-sheet Value, shadow (SYNDICATE_BET_SLIP_SHEET_VALUE)
+
+SHEET_ON = {"SYNDICATE_BET_SLIP": "on", "SYNDICATE_BET_SLIP_SHEET_VALUE": "on"}
+
+
+def _sheet_row(*, side="over", line=24.5, p_market=0.50, projected=27.0, verdict="neutral"):
+    return {"event_id": "b1", "player": "Jalen Brunson", "market": "player_points", "line": line, "side": side,
+            "projected": projected, "commence_time": "2026-12-08T00:30:00Z",
+            "book_prices": {"draftkings": 110}, "books_quoting": 6,
+            "check": {"p_market": p_market, "verdict": verdict, "price": 110}}
+
+
+def _write_sheet(root, rows):
+    path = root / "cheatsheets" / "nba" / f"{DAY}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"sport": "nba", "date": DAY, "section_rules": 9, "rows": rows}))
+    bs._SHEET_CACHE.clear()
+
+
+def nba_points(*, dk_over=110, dk_under=-140, line=24.5, state="pregame"):
+    return {
+        "sport": "nba", "kind": "prop", "event_id": "b1", "market": "player_points", "segment": "full", "line": line,
+        "player_name": "Jalen Brunson", "home_team": "NYK", "away_team": "BOS",
+        "commence_time": "2026-12-08T00:30:00Z", "sides": ["over", "under"], "game": {"state": state},
+        "cells": {"draftkings": {"over": _cell(dk_over, line, 600), "under": _cell(dk_under, line, 600)}},
+    }
+
+
+def test_sheet_rule_is_off_unless_its_own_switch_is_on(root):
+    _write_sheet(root, [_sheet_row()])
+    out = run([nba_points()], sport="nba", env=ON)
+    assert out.get("skipped") == "no_rule_for_sport" and not bs.picks_path("nba", DAY).exists()
+
+
+def test_sheet_value_is_logged_as_shadow_and_never_shown(root):
+    _write_sheet(root, [_sheet_row()])
+    out = run([nba_points(dk_over=110)], sport="nba", env=SHEET_ON)  # 0.50 x 2.10 = +5% over the fair
+    assert out["picks"] == 0 and out["shadow"] == 1 and out["logged"] == 1
+    assert slip("nba")["picks"] == [] and slip("nba")["shadow_picks"] == 1
+    (p,) = bs.read_picks("nba", DAY)
+    assert p["level"] == "shadow" and p["stake_units"] == 0.0 and p["book"] == "draftkings" and p["price"] == 110
+    assert p["source"] == "sheet" and p["rule_id"] == "S_sheet_value_nba" and p["sheet_key"]
+    assert bs.read_slip([DAY], now=NOW, env=SHEET_ON)["picks"] == []
+
+
+def test_sheet_value_needs_the_book_itself_inside_2_to_10_pct(root):
+    _write_sheet(root, [_sheet_row()])
+    assert run([nba_points(dk_over=-102)], sport="nba", env=SHEET_ON)["shadow"] == 0   # +-1%: below the bar
+    bs.picks_path("nba", DAY).unlink(missing_ok=True)
+    assert run([nba_points(dk_over=125)], sport="nba", env=SHEET_ON)["shadow"] == 0    # +12.5%: suspect
+
+
+def test_sheet_filter_sim_must_back_the_side_and_no_suspect_or_one_sided(root):
+    for row in (_sheet_row(projected=22.0), _sheet_row(verdict="suspect_price"), _sheet_row(verdict="one_sided_fair")):
+        _write_sheet(root, [row])
+        assert run([nba_points()], sport="nba", env=SHEET_ON)["shadow"] == 0
+
+
+def test_sheet_line_needs_the_same_grid_line_still_pregame(root):
+    _write_sheet(root, [_sheet_row()])
+    assert run([nba_points(line=25.5)], sport="nba", env=SHEET_ON)["shadow"] == 0
+    assert slip("nba")["not_a_pick"].get("sheet_line_not_on_grid") == 1
+    assert run([nba_points(state="live")], sport="nba", env=SHEET_ON)["shadow"] == 0
+
+
+def test_shadow_stays_out_of_the_slip_record_and_promotes_to_lean_only():
+    rule = next(r for r in bs.RULES if r.id == "S_sheet_value_nba")
+    picks = [{"pick_id": f"s{i}", "rule_id": rule.id, "level": "shadow", "sport": "nba", "event_id": f"e{i % 40}",
+              "price": -110} for i in range(120)]
+    winning = {f"s{i}": {"result": "won" if i % 10 < 7 else "lost"} for i in range(120)}
+    rec = bs.summarize(picks, winning)
+    assert "all" not in rec["all"] and "nba" not in rec["sports"] and rec["levels"]["shadow"]["graded"] == 120
+    assert bs.effective_level(rule, rec) == "lean"
+    assert bs.effective_level(rule, bs.summarize(picks[:20], winning)) == "shadow"
+    losing = {f"s{i}": {"result": "won" if i % 10 < 3 else "lost"} for i in range(120)}
+    assert bs.effective_level(rule, bs.summarize(picks, losing)) == "dropped"
