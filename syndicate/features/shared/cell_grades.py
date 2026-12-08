@@ -593,6 +593,41 @@ def reason_line(row: Mapping[str, Any]) -> str:
     return ", ".join(bits) + (f" (graded {as_of})" if as_of else "")
 
 
+_DECIDED = (PROVEN_BEATS, PARITY, PROVEN_LOSES)
+
+
+def _static_rows_yield(rows: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """How an undated static row (the registry table, flag `static`) takes part in the most-cautious merge.
+
+    1. It meets the same floor as every dated row: under MIN_GAMES games it reads INSUFFICIENT, so a 15-game study
+       never vetoes anything.
+    2. A dated row that reached a decided status on current data (PROVEN_BEATS, PARITY or PROVEN_LOSES) supersedes
+       it (but see 3). A dated row that is merely UNPROVEN or INSUFFICIENT does not: a thin fresh record cannot re-arm a cell a
+       large study says loses.
+    Decided 2026-12-08 (evaluation owner, for the decision engine's reader, PR 227)."""
+    out: list[Mapping[str, Any]] = []
+    for r in rows:
+        if "static" in (r.get("flags") or []) and (_int((r.get("sample") or {}).get("games")) or 0) < MIN_GAMES                 and r.get("status") in _DECIDED:
+            r = {**r, "status": INSUFFICIENT,
+                 "status_basis": f"{r.get('status_basis')}; {(r.get('sample') or {}).get('games')} games < {MIN_GAMES}"}
+        out.append(r)
+    static_decided = [r for r in out if "static" in (r.get("flags") or []) and r.get("status") in _DECIDED]
+    if static_decided and any("static" not in (r.get("flags") or []) and r.get("status") in _DECIDED for r in out):
+        out = [r for r in out if "static" not in (r.get("flags") or [])]
+        # 3. Lifting a static grade to PROVEN_BEATS takes PRICE evidence (a ROI or CLV row); accuracy alone (a Brier
+        #    win against a price with no realised return) lifts it only as far as PARITY.
+        if not any(r.get("status") == PROVEN_BEATS and _price_evidence(r) for r in out):
+            out = [{**r, "status": PARITY, "status_basis": f"{r.get('status_basis')}; capped at PARITY over the "
+                    f"static {static_decided[0].get('status')} (no price evidence)"}
+                   if r.get("status") == PROVEN_BEATS else r for r in out]
+    return out
+
+
+def _price_evidence(row: Mapping[str, Any]) -> bool:
+    m = row.get("metrics") or {}
+    return bool(m.get("roi_pct") or m.get("clv_pct"))
+
+
 def grade_for(cell_key: str, rule: str | None = None, *, dims: Mapping[str, Any] | None = None,
               doc: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
     """The shared grade for one cell, or None when there is no current grade for it.
@@ -619,6 +654,7 @@ def grade_for(cell_key: str, rule: str | None = None, *, dims: Mapping[str, Any]
             rows = [r for r in rows if r.get("rule") == rule]
     if not rows:
         return None
+    rows = _static_rows_yield(rows)
     row = min(rows, key=lambda r: _STATUS_RANK.get(str(r.get("status")), 1))
     return {"cell_key": cell_key, "rule": row.get("rule"), "status": row.get("status"),
             "basis": row.get("status_basis"), "flags": row.get("flags") or [], "line": reason_line(row),

@@ -196,3 +196,8 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   ~0.2 light, the model's total ~0.15 under the final). It does NOT agree with P3 being over-weighted relative to the market.
 - Script: C:\tmp\nhl_venue\psplit_2026-12-08.py (date arg). Re-read with >= 3 slates on or after 12-11. A period-level total
   re-scale (P1/P2 up) is the candidate fix, default-off, only if the gap holds across slates.
+- 2026-12-08 ~3:05 PM CST add-on, same slate with the full game included (9 games): model minus book P(over) is
+  P1 -0.031, P2 -0.059, P3 -0.034, and FULL -0.043 (21 lines, 5.5-6.5). The periods inherit the full-game level gap.
+  Relative to it, only P2 is lower (about -0.016), so this slate shows no period-SPLIT error beyond noise. The fix question is the
+  full-game total level, which anchoring already owns. No build. The 12-11 re-read compares each period's gap against the
+  full-game gap, not against zero. Script: C:\tmp\nhl_venue\psplit_full_2026-12-08.py.
