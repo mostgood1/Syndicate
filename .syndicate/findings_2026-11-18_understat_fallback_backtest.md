@@ -573,3 +573,47 @@ run_done=2026-12-07T19:00:31Z
 ```
 
 The 6:15 PM task `understat-845-reread-1207-eve` runs the same kit and will hit the same missing baseline unless `C:\tmp\ustale_1118\stageA` is restored. No recommendation.
+
+## 14. Re-read on the real gap, 2026-12-07 (INVALID: reproduction check failed a third time, no reading; coverage now COMPLETE; task understat-845-reread-1207-eve, 6:40 PM CST)
+
+Run tag `1207c`, `C:\tmp\u845_reread\1207c.out`, run 6:15-6:40 PM CST. The 10:45 AM and 12:40 PM runs (sections 12, 13) were INVALID, so this evening run re-ran the whole kit after football-data's evening update. Kit check: all 7 files matched their 2026-11-29 sha256 prefixes, and the main prompt's sha256 matched. Interpreter: Python 3.12.10 (`py -3`).
+
+Understat status:
+
+```
+understat_state=down
+understat_down_since=2026-11-18T19:22:04Z
+understat_last_ok_at=None
+understat_last_probe_at=2026-12-08T00:12:02Z
+understat_last_reason=non_json
+read_at=2026-12-08T00:15:42Z
+```
+
+```
+origin_main=7a0013fbd35afc0d0615123c6af32503ff88d69a harness_last_change=f997482a4 (the 11-27 interim read ran harness 84a1fa85e)
+```
+
+`harness_last_change` is `f997482a4`, not `84a1fa85e`, as in sections 12 and 13.
+
+Coverage: football-data now carries every played big-5 outage match, 222 of 222 (it was 177 of 222 at 10:45 AM and 1:00 PM):
+
+```
+coverage epl        football-data  52 of schedule-played  52 in 2026-11-01..2026-12-06; newest football-data 2026-12-06 newest schedule-played 2026-12-06; schedule generated_at 2026-12-08T00:05:38.997326+00:00
+coverage la_liga    football-data  46 of schedule-played  46 in 2026-11-01..2026-12-06; newest football-data 2026-12-07 newest schedule-played 2026-12-06; schedule generated_at 2026-12-08T00:05:41.318788+00:00
+coverage bundesliga football-data  38 of schedule-played  38 in 2026-11-01..2026-12-06; newest football-data 2026-12-06 newest schedule-played 2026-12-06; schedule generated_at 2026-12-08T00:05:43.772240+00:00
+coverage serie_a    football-data  45 of schedule-played  45 in 2026-11-01..2026-12-06; newest football-data 2026-12-07 newest schedule-played 2026-12-06; schedule generated_at 2026-12-08T00:05:46.118124+00:00
+coverage ligue_1    football-data  41 of schedule-played  41 in 2026-11-01..2026-12-06; newest football-data 2026-12-06 newest schedule-played 2026-12-06; schedule generated_at 2026-12-08T00:05:48.376392+00:00
+COVERAGE COMPLETE
+```
+
+Reproduction line: none was printed. **Failed check: `STEP repro69 rc=1`** (every other step read `rc=0`, export `rc=0/0`). The 11-18 baseline `C:\tmp\ustale_1118\stageA` is still missing, so the instrument cannot be shown to reproduce the 69 matches of 11-01..11-08. This run's SA − U0 numbers are not a reading and are not recorded. Last 5 lines of `1207c.out`:
+
+```
+    for l in open(fr"{d}\{L}\rows.jsonl", encoding="utf-8"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\tmp\\ustale_1118\\stageA\\epl\\rows.jsonl'
+STEP repro69 rc=1
+run_done=2026-12-08T00:40:17Z
+```
+
+The one-retry rule applies only to a VALID PARTIAL run, so there was no `1207d` run. Coverage is no longer what blocks this reading; only the missing baseline is. No later task re-runs it. No recommendation.
