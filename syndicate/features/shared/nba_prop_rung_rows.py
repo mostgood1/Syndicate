@@ -34,6 +34,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from syndicate.features.shared import football_model_rungs as fmr
+from syndicate.features.shared.probability_refusal import refuse_published_certainty
 
 ENV = "SYNDICATE_NBA_PROP_RUNG_ROWS"
 BASIS = "nba_sim_player_ladder"
@@ -52,9 +53,46 @@ RUNG_GRID: dict[str, tuple[str, float, float]] = {
 }
 
 
-def enabled(env: Mapping[str, str] | None = None) -> bool:
-    raw = str((env if env is not None else os.environ).get(ENV) or "").strip().lower()
+# EXTENSION (2026-12-08, execution's census: ~53 Kalshi NBA prop rungs still `no_matching_board_row` with the rows on).
+# The misses were (a) a player the sim prices but no book quotes for that stat (Zuby Ejiofor's every rung, Mitchell
+# Robinson's assists), (b) tail rungs outside 2%..98% (4+ threes, 6+ assists for a centre), (c) blocks. Each has its own
+# switch, absent = off, so the anchored rows above are byte-identical with both off.
+#   SYNDICATE_NBA_PROP_RUNG_EXTEND: (a) unanchored rows read off the sim's OWN ladder for every sim player-stat in a
+#     game the board carries with no book row (basis UNANCHORED_BASIS: there is no market level, so the sim's level is
+#     the only one; the edge is withheld as for every rung), and (b) the band widened to EXTEND_BAND for all rung rows.
+#   SYNDICATE_NBA_PROP_RUNG_BLOCKS: blocks join the grid (anchored when a book quotes the player's blocks, else
+#     unanchored under EXTEND). The 12-06 replay found anchored blocks the one weak family (median gap 0.07), so this is
+#     separate and wants its own replay.
+EXTEND_ENV = "SYNDICATE_NBA_PROP_RUNG_EXTEND"
+BLOCKS_ENV = "SYNDICATE_NBA_PROP_RUNG_BLOCKS"
+EXTEND_BAND = (0.005, 0.995)
+BLOCKS_GRID: dict[str, tuple[str, float, float]] = {"player_blocks": ("blk", 1.0, 0.5)}
+UNANCHORED_BASIS = "nba_sim_player_ladder_unanchored"
+UNANCHORED_EDGE_REASON = (
+    "rung priced from the sim's own player ladder: no sportsbook quotes this player's stat, so there is no market "
+    "level to anchor to; no edge is published"
+)
+
+
+def _on(name: str, env: Mapping[str, str] | None) -> bool:
+    raw = str((env if env is not None else os.environ).get(name) or "").strip().lower()
     return raw in {"on", "1", "true", "yes"}
+
+
+def enabled(env: Mapping[str, str] | None = None) -> bool:
+    return _on(ENV, env)
+
+
+def extend_enabled(env: Mapping[str, str] | None = None) -> bool:
+    return _on(EXTEND_ENV, env)
+
+
+def blocks_enabled(env: Mapping[str, str] | None = None) -> bool:
+    return _on(BLOCKS_ENV, env)
+
+
+def grid_for(env: Mapping[str, str] | None = None) -> dict[str, tuple[str, float, float]]:
+    return {**RUNG_GRID, **BLOCKS_GRID} if blocks_enabled(env) else dict(RUNG_GRID)
 
 
 def ladder_hist(ladder: Any) -> dict[int, int]:
@@ -72,8 +110,9 @@ def ladder_hist(ladder: Any) -> dict[int, int]:
     return out
 
 
-def rungs_for(market: str, hist: Mapping[int, int], shift: float) -> list[float]:
-    _stat, step, first = RUNG_GRID[market]
+def rungs_for(market: str, hist: Mapping[int, int], shift: float,
+              grid: Mapping[str, tuple[str, float, float]] = RUNG_GRID) -> list[float]:
+    _stat, step, first = grid[market]
     top = max(hist) + shift + 1.0
     out, x = [], first
     while x <= top:
@@ -83,7 +122,8 @@ def rungs_for(market: str, hist: Mapping[int, int], shift: float) -> list[float]
 
 
 def add_nba_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
-                           band: tuple[float, float] = fmr.P_BAND) -> dict[str, Any]:
+                           band: tuple[float, float] | None = None,
+                           env: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Append anchored rung rows to `grid` for every NBA (event, player, stat) main prop row the sim can price.
     `index` is `nba_projections.load_nba_prop_projections(...)`. Returns coverage counts."""
     from syndicate.features.shared.nba_projections import _match_player
@@ -96,8 +136,12 @@ def add_nba_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
     def bump(d: dict[str, int], key: str, n: int = 1) -> None:
         d[key] = d.get(key, 0) + n
 
+    extend = extend_enabled(env)
+    markets = grid_for(env)
+    if band is None:
+        band = EXTEND_BAND if extend else fmr.P_BAND
     new_rows: list[dict[str, Any]] = []
-    for (_event, label, segment, _player), slot in fmr._main_rows(grid, kind="prop", markets=RUNG_GRID).items():
+    for (_event, label, segment, _player), slot in fmr._main_rows(grid, kind="prop", markets=markets).items():
         market = label.strip().lower()
         main = slot["main"]
         if main is None or segment != "full":
@@ -109,7 +153,7 @@ def add_nba_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
         if entry is None:
             bump(refused, "no_sim_player")
             continue
-        stat = RUNG_GRID[market][0]
+        stat = markets[market][0]
         hist = ladder_hist(entry.ladders.get(stat))
         if not hist:
             bump(refused, f"no_sim_ladder:{stat}")
@@ -125,7 +169,7 @@ def add_nba_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
                   "main_fair": None if fair is None else round(float(fair), 4), "shift": round(shift, 3),
                   "model_mean": entry.means.get(stat), "sim_draws": entry.sim_draws,
                   "basis": BASIS if fair is not None else f"{BASIS}_no_fair_centred"}
-        for rung in rungs_for(market, hist, shift):
+        for rung in rungs_for(market, hist, shift, markets):
             if rung in slot["lines"]:
                 continue
             p = p_above(rung)
@@ -133,5 +177,73 @@ def add_nba_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
                 continue
             new_rows.append(fmr._rung_row(main, label, rung, p, anchor, "over"))
             bump(added, stat)
+    out: dict[str, Any] = {"rows_added": added, "rows_total": len(new_rows), "refused": refused}
+    if extend:
+        out["unanchored"] = _add_unanchored_rows(grid, index, new_rows, markets, now, band)
+        out["rows_total"] = len(new_rows)
     grid.extend(new_rows)
-    return {"rows_added": added, "rows_total": len(new_rows), "refused": refused}
+    return out
+
+
+def _add_unanchored_rows(grid: list[Any], index: Any, new_rows: list[dict[str, Any]],
+                         markets: Mapping[str, tuple[str, float, float]], now: Any,
+                         band: tuple[float, float]) -> dict[str, Any]:
+    """Rows for every sim player-stat with NO book row, in a pregame game the board carries. The game is found through
+    its own book prop rows (each matched to a sim entry gives the sim's (date, home, away)); a game with no book prop
+    row gets nothing. Appends to `new_rows`; returns counts."""
+    from syndicate.features.shared.nba_projections import _match_player
+
+    added: dict[str, int] = {}
+    games: dict[Any, dict[str, Any]] = {}        # event_id -> {"tris", "template"}
+    covered: set[tuple[Any, str, str]] = set()   # (event_id, market, player key) with a book row
+    spelling: dict[tuple[Any, str], str] = {}    # (event_id, player key) -> the book's spelling of the name
+    for row in grid:
+        if not isinstance(row, Mapping) or str(row.get("kind") or "") != "prop" or row.get("synthetic"):
+            continue
+        if str(row.get("segment") or "full").strip().lower() not in ("", "full") or fmr._started(row, now):
+            continue
+        entry, _why = _match_player(index, row)
+        if entry is None:
+            continue
+        event = row.get("event_id")
+        key = str(entry.player_id or entry.player_name)
+        games.setdefault(event, {"tris": (entry.slate_date, entry.home_tri, entry.away_tri), "template": row})
+        covered.add((event, str(row.get("market") or "").strip().lower(), key))
+        spelling.setdefault((event, key), str(row.get("player_name") or entry.player_name))
+    for event, game in games.items():
+        seen: set[str] = set()
+        entries = [e for lst in (index.by_player or {}).values() for e in lst
+                   if (e.slate_date, e.home_tri, e.away_tri) == game["tris"]]
+        template = {k: game["template"].get(k) for k in fmr._IDENTITY if k in game["template"]}
+        for entry in entries:
+            key = str(entry.player_id or entry.player_name)
+            if key in seen:
+                continue
+            seen.add(key)
+            for market, (stat, _step, _first) in markets.items():
+                if (event, market, key) in covered:
+                    continue
+                hist = ladder_hist(entry.ladders.get(stat))
+                if not hist:
+                    continue
+                items = [(float(v), float(c)) for v, c in hist.items()]
+                total = sum(c for _, c in items)
+                anchor = {"center": None, "main_line": None, "market": market, "segment": "full", "main_fair": None,
+                          "shift": 0.0, "model_mean": entry.means.get(stat), "sim_draws": entry.sim_draws,
+                          "basis": UNANCHORED_BASIS}
+                for rung in rungs_for(market, hist, 0.0, markets):
+                    p = fmr._smoothed_p_above(items, total, rung, 0.0)
+                    if not (band[0] <= p <= band[1]):
+                        continue
+                    row = dict(template)
+                    row.update(kind="prop", segment="full", market=market, line=rung,
+                               player_name=spelling.get((event, key), entry.player_name), sides=["over", "under"],
+                               consensus={}, books=[], books_quoting=0, cells={}, best={},
+                               synthetic=fmr.BOARD_SOURCE, rung_anchor=dict(anchor))
+                    row["projection"] = refuse_published_certainty({
+                        "source": fmr.BOARD_SOURCE, "basis": UNANCHORED_BASIS, "side": "over",
+                        "model_prob_over": round(p, 4), "market_fair_prob_over": None, "edge_vs_market_pct": None,
+                        "edge_unavailable_reason": UNANCHORED_EDGE_REASON, "rung_anchor": dict(anchor)})
+                    new_rows.append(row)
+                    added[stat] = added.get(stat, 0) + 1
+    return {"games": len(games), "rows_added": added}
