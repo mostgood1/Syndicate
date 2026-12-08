@@ -1269,7 +1269,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### soccer-asian-line-pricing — OPEN — opened 2026-12-08 — session soccer-owner-thread
 - Area: soccer
 - Goal: Live soccer whole (2.0, 0.0) and Asian quarter (.25/.75) totals/spreads lines priced push-aware: model P(win | no push) for whole lines, the two half-stakes for quarter lines, so it compares with the market's de-vigged two-way. Switch SYNDICATE_LIVE_SOCCER_ASIAN_LINES absent=off
-- Files: syndicate/features/shared/live_gameline_join.py (a push_aware_line_prob helper + one switch-gated soccer step in price_distribution_market's totals/spreads branch ONLY), tests/test_soccer_live_asian_lines.py (NEW)
+- Files: syndicate/features/shared/live_gameline_join.py (a push_aware_line_prob helper + one switch-gated soccer step in price_distribution_market's totals/spreads branch ONLY), tests/test_soccer_live_asian_lines.py (NEW), syndicate/features/soccer/features/live_projection_history.py (a switch-gated live BTTS arm in history_row ONLY), tests/test_soccer_live_btts_history.py (NEW)
 - Hypothesis: Whole lines read P(over) with the push counted as a loss against a market de-vigged on no-push, so soccer whole-line edges sit ~-16 pp (fleet ledger 12-05..12-08: totals w mean -16.6 n 2,958; spreads w -15.7 n 6,810; half lines +0.9/-4.2)
 - Falsification test: With the switch on in a replay of the same ledger rows, whole/quarter mean edge stays more than 3 pp below the half-line mean
 - Verification: Unit tests (off = byte-identical, whole/quarter/half formula); fleet replay of 12-05..12-08 rows; load only in a window with LOAD YES
