@@ -226,6 +226,64 @@ class EspnGoalShrinkMechanicsTests(unittest.TestCase):
         self.assertEqual(self.module._PLAYER_LOAD_AUDIT.get("espn_goal_shrink", {}).get("state"), "disabled")
 
 
+class EspnGoalShrinkStabilizerTests(unittest.TestCase):
+    """SYNDICATE_SOCCER_ESPN_GOAL_SHRINK_STABILIZER (soccer-owner 2026-12-07): absent = 180 = today."""
+
+    KEY = "SYNDICATE_SOCCER_ESPN_GOAL_SHRINK_STABILIZER"
+
+    def setUp(self) -> None:
+        self.module = _load_module(Path(__file__).resolve().parents[1])
+
+    def _rows(self):
+        return [
+            {"source": "espn_true_per90", "position": "Right Back",
+             "minutes_played": 1100.0, "xg_per90": 0.0, "xa_per90": 0.3},
+            {"source": "espn_true_per90", "position": "Center Left Defender",
+             "minutes_played": 900.0, "xg_per90": 0.2, "xa_per90": 0.0},
+        ]
+
+    def _shrunk(self, env):
+        rows = self._rows()
+        with patch.dict(os.environ, env, clear=False):
+            if self.KEY not in env:
+                os.environ.pop(self.KEY, None)
+            self.module._shrink_espn_goal_rates(rows)
+            audit = dict(self.module._PLAYER_LOAD_AUDIT.get("espn_goal_shrink") or {})
+        return rows, audit
+
+    def test_absent_and_malformed_values_are_today(self) -> None:
+        base, base_audit = self._shrunk({})
+        self.assertEqual(base_audit.get("stabilizer"), 180.0)
+        for bad in ("", "abc", "0", "-5", "nan", "50000"):
+            rows, audit = self._shrunk({self.KEY: bad})
+            self.assertEqual(rows, base, f"value {bad!r} moved the rows")
+            self.assertEqual(audit.get("stabilizer"), 180.0)
+
+    def test_set_value_reaches_the_formula(self) -> None:
+        base, _ = self._shrunk({})
+        rows, audit = self._shrunk({self.KEY: "1500"})
+        self.assertEqual(audit.get("stabilizer"), 1500.0)
+        self.assertNotEqual(rows, base, "off == on: the stabilizer did not reach the rows")
+        # D-bucket prior = (0*1100 + 0.2*900) / 2000 = 0.09; row 1 w = 1100/2600.
+        self.assertAlmostEqual(rows[0]["xg_per90"], (1 - 1100.0 / 2600.0) * 0.09, places=12)
+        # A stronger shrink pulls the scoreless regular further off zero.
+        self.assertGreater(rows[0]["xg_per90"], base[0]["xg_per90"])
+
+    def test_set_value_reaches_the_real_loader(self) -> None:
+        with TemporaryDirectory() as tmp_dir:
+            source_root = EspnGoalShrinkReachabilityTests()._two_season_root(tmp_dir)
+            with patch.dict(os.environ, {"SYNDICATE_SOCCER_ESPN_GOAL_SHRINK": "on"}):
+                os.environ.pop(self.KEY, None)
+                off = {r["player_id"]: r["xg_per90"] for r in self.module._load_player_rows("championship", source_root)}
+                os.environ[self.KEY] = "1500"
+                try:
+                    on = {r["player_id"]: r["xg_per90"] for r in self.module._load_player_rows("championship", source_root)}
+                finally:
+                    os.environ.pop(self.KEY, None)
+        self.assertEqual(set(off), set(on))
+        self.assertNotEqual(off, on)
+
+
 class GoalRoleMixtureTests(unittest.TestCase):
     """H17: goals price on the same start/sub mixture as shots.
 

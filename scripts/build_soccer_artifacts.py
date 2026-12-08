@@ -605,6 +605,31 @@ _ESPN_GOAL_SHRINK_FIELDS = ("xg_per90", "xa_per90")
 _ESPN_GOAL_SHRINK_SOURCE = "espn_true_per90"
 
 
+#: `SYNDICATE_SOCCER_ESPN_GOAL_SHRINK_STABILIZER` (absent = 180 = today). Lane
+#: soccer-owner 2026-12-07: 180 minutes is far too weak for goals, a rare event. Fitted
+#: held out on the fleet's own logs (`.syndicate/findings_2026-12-07_soccer_props_vs_outcomes.md`
+#: s4): the 2025 players row (what the dedupe usually keeps) shrunk with S, scored by Poisson
+#: log-lik of every 2026 ESPN-league appearance, is best near S 1,080-1,500 (xg +0.0118,
+#: xa +0.0144 nats per appearance over 180); a within-season split agrees (S 2,000-3,000).
+#: Moves ESPN-league player goal/assist rates, so setting it is a BETTING change.
+_ESPN_GOAL_SHRINK_STABILIZER_ENV = "SYNDICATE_SOCCER_ESPN_GOAL_SHRINK_STABILIZER"
+
+
+def _espn_goal_shrink_stabilizer() -> float:
+    """The stabilizer in minutes: the env value when it is a finite number in
+    (0, 20000], otherwise the 180 default, so an absent or malformed key is today."""
+    raw = str(os.environ.get(_ESPN_GOAL_SHRINK_STABILIZER_ENV) or "").strip()
+    if not raw:
+        return _ESPN_GOAL_SHRINK_STABILIZER
+    try:
+        value = float(raw)
+    except ValueError:
+        return _ESPN_GOAL_SHRINK_STABILIZER
+    if not (value == value) or value <= 0.0 or value > 20000.0:
+        return _ESPN_GOAL_SHRINK_STABILIZER
+    return value
+
+
 def _espn_goal_shrink_enabled() -> bool:
     """On unless explicitly disabled. The off switch exists so the reachability
     test can compare the two paths through the real loader."""
@@ -681,6 +706,7 @@ def _shrink_espn_goal_rates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     groups: dict[str, list[dict[str, Any]]] = {}
     for row in espn:
         groups.setdefault(_position_bucket(row.get("position")), []).append(row)
+    stabilizer = _espn_goal_shrink_stabilizer()
     zeros_before = sum(1 for row in espn if _row_float(row, ("xg_per90",)) == 0.0)
     for bucket, group in groups.items():
         # The "?" bucket is Substitute/blank -- no position information, so it
@@ -688,13 +714,13 @@ def _shrink_espn_goal_rates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         prior = (weighted_prior(group) if bucket != "?" else None) or league_prior
         for row in group:
             minutes = minutes_of(row)
-            weight = minutes / (minutes + _ESPN_GOAL_SHRINK_STABILIZER)
+            weight = minutes / (minutes + stabilizer)
             for field in _ESPN_GOAL_SHRINK_FIELDS:
                 row[field] = weight * _row_float(row, (field,)) + (1.0 - weight) * prior[field]
     zeros_after = sum(1 for row in espn if _row_float(row, ("xg_per90",)) == 0.0)
     audit["espn_goal_shrink"] = {
         "state": "applied",
-        "stabilizer": _ESPN_GOAL_SHRINK_STABILIZER,
+        "stabilizer": stabilizer,
         "rows": len(espn),
         "buckets": {bucket: len(group) for bucket, group in sorted(groups.items())},
         "xg_zero_rows_before": zeros_before,
@@ -702,7 +728,7 @@ def _shrink_espn_goal_rates(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     }
     print(
         f"[build_soccer_artifacts] SOCCER_ESPN_GOAL_SHRINK rows={len(espn)} "
-        f"stabilizer={_ESPN_GOAL_SHRINK_STABILIZER:.0f} "
+        f"stabilizer={stabilizer:.0f} "
         f"buckets={ {bucket: len(group) for bucket, group in sorted(groups.items())} } "
         f"xg_zero {zeros_before} -> {zeros_after}",
         flush=True,
