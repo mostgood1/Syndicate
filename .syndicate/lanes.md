@@ -1220,11 +1220,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
-### closed-lane-archive-20261208-0346 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9f677cf9-1ae3-465b-bc57-24ff3261d62d
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 09:47Z (3:47 AM CST) read 1 SAFE of 10 CLOSED; moved closed-lane-archive-20261207-2336. 9 WAIT (8 college/ncaab children: owner 4015c490 idle 39m; window-1208-batch: block modified 46m ago). Table and Part B in .syndicate/log/2026-12-08.md. Betting change no.
-
 ### college-team-total-rows — OPEN — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Default-off model-only college team-total board rows (SYNDICATE_COLLEGE_TEAM_TOTAL_ROWS) so Polymarket NCAAB tsc:tt markets (258 unmatched on execution's 12-08 census) have a row to join; execution extends the join
@@ -1233,6 +1228,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: 
 - Blocked by: none
+
+### closed-lane-archive-20261208-0803 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9eddd31b-2a9c-4b07-bf06-744d536d4d9d
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 14:03Z (8:03 AM CST): 1 SAFE of 11 CLOSED; moved closed-lane-archive-20261208-0346. Table and waits in .syndicate/log/2026-12-08.md.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1260,6 +1260,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261207-1515` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 6e242e20-dedd-43bb-be7a-e4c1166fcd2f
 - `closed-lane-archive-20261207-1921` — CLOSED 2026-12-07 (GOAL MET: 2 blocks archived) — opened 2026-12-07 — session a726ea9f-0467-4eef-9b8a-23a904b6c749
 - `closed-lane-archive-20261207-2336` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 2e230d52-855c-4e85-adc0-a84e4f34a3aa
+- `closed-lane-archive-20261208-0346` — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9f677cf9-1ae3-465b-bc57-24ff3261d62d
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `nba-f1-grade-1207` — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f

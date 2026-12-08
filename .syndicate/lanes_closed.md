@@ -20199,3 +20199,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Files: none (ledger-only)
 - Verdict: GOAL MET -- owner_liveness --idle-min 240 SAFE on 1 slug; 7 college-basketball-owner blocks WAIT (owner 4015c490 idle 8m). Detail in log/2026-12-07.md.
 - Moved: closed-lane-archive-20261207-1921
+
+### closed-lane-archive-20261208-0346 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9f677cf9-1ae3-465b-bc57-24ff3261d62d
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 09:47Z (3:47 AM CST) read 1 SAFE of 10 CLOSED; moved closed-lane-archive-20261207-2336. 9 WAIT (8 college/ncaab children: owner 4015c490 idle 39m; window-1208-batch: block modified 46m ago). Table and Part B in .syndicate/log/2026-12-08.md. Betting change no.
