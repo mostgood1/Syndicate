@@ -1033,9 +1033,13 @@ def _log_new_picks(sport: str, date_str: str, shown: list[dict[str, Any]]) -> in
         return 0
     path = picks_path(sport, date_str)
     path.parent.mkdir(parents=True, exist_ok=True)
+    # BUILD STAMP (`SYNDICATE_BUILD_STAMP`, default off): which code + env logged the pick, so its grade can be
+    # split at a load. Added to a COPY, so the shown pick is unchanged. Lane fleet-ops-owner, 12-08.
+    from syndicate.features.shared import build_stamp
+
     with path.open("a", encoding="utf-8") as fh:
         for p in new:
-            fh.write(json.dumps(p, separators=(",", ":"), default=str) + "\n")
+            fh.write(json.dumps(build_stamp.apply(dict(p)), separators=(",", ":"), default=str) + "\n")
     return len(new)
 
 
