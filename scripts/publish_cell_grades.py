@@ -104,6 +104,9 @@ def render_md(doc: dict) -> str:
     out += ["", f"## Registry (stakes by it) vs scorecard: {len(d['registry_vs_scorecard'])} cells disagree"]
     out += [f"- {r['cell_key']}: registry {r['registry']} vs scorecard {r['scorecard']}"
             for r in d["registry_vs_scorecard"]]
+    out += ["", f"## Stake multiplier (skill_reliability) if it read the shared grade: {len(d['stake_multiplier_changes'])} cells change"]
+    out += [f"- {r['cell_key']}: x{r['today']} -> x{r['shared']} (registry {r['registry']}, scorecard {r['scorecard']}, "
+            f"{r['scorecard_games']} games)" for r in d["stake_multiplier_changes"]]
     out += ["", f"## Conflicts (accuracy or close says win, money says lose): {len(d['conflicts'])}"]
     out += [f"- {r['rule']} {r['cell_key']}: {r['metrics']}" for r in d["conflicts"]]
     out += ["", f"## CLV proven one way, ROI pointing the other (not a status change): {len(d['clv_roi_diverge'])}"]

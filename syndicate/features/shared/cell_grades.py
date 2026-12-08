@@ -216,12 +216,46 @@ def rows_from_registry(table: Mapping[Any, Mapping[str, Any]]) -> list[dict[str,
             continue
         vc = e.get("verdict_class")
         status = {"beats_market": PROVEN_BEATS, "loses_to_market": PROVEN_LOSES, "parity": PARITY}.get(vc, UNPROVEN)
-        out.append({"cell_key": _key(*k), "rule": "registry", "venue": "consensus", "window": str(e.get("seasons")),
+        loss = _f(e.get("established_loss_rel"))
+        if loss is None:
+            try:
+                from syndicate.features.shared.measured_market_skill import established_loss_rel
+                loss = established_loss_rel(e)
+            except Exception:  # noqa: BLE001
+                loss = None
+        out.append({"stake_multiplier": stake_multiplier(loss),"cell_key": _key(*k), "rule": "registry", "venue": "consensus", "window": str(e.get("seasons")),
                     "sample": {"bets": None, "games": _int(e.get("sample_games")), "dates": None},
                     "metrics": {}, "status": status, "status_basis": "registry verdict_class (static table)",
                     "flags": ["static"], "source": {"system": "registry", "artifact": "measured_market_skill.py",
                                                      "as_of": None, "verdict": vc}})
     return out
+
+
+# `measured_market_skill.skill_reliability`'s curve (SKILL_GAIN 5.0, SKILL_FLOOR 0.5): 1.0 unless a loss is
+# ESTABLISHED by the CI, then 1 - 5 x the relative loss, floored at 0.5. Mirrored here so the shadow can say what the
+# stake multiplier WOULD be if it read the shared grade; a test pins the two together.
+SKILL_GAIN = 5.0
+SKILL_FLOOR = 0.5
+
+
+def stake_multiplier(established_loss_rel: float | None) -> float:
+    if established_loss_rel is None or established_loss_rel <= 0:
+        return 1.0
+    return round(max(SKILL_FLOOR, 1.0 - SKILL_GAIN * established_loss_rel), 4)
+
+
+def shared_loss_rel(row: Mapping[str, Any]) -> float | None:
+    """The relative loss the shared row's CI establishes: ROI upper bound below 0 (per unit staked), else the Brier
+    skill's upper bound below 0 over the market's Brier -- the registry's own definition, on current data."""
+    m = row.get("metrics") or {}
+    roi = _ci((m.get("roi_pct") or {}).get("ci95"))
+    if roi is not None:
+        return round(max(0.0, -roi[1]) / 100.0, 5)
+    b = m.get("brier_skill") or {}
+    ci, mkt = _ci(b.get("ci95")), _f(b.get("market"))
+    if ci is not None and mkt and mkt > 0:
+        return round(max(0.0, -ci[1]) / mkt, 5)
+    return None
 
 
 _CELL_RE = re.compile(r"([a-z_]+)=([^|]+)")
@@ -399,6 +433,20 @@ def disagreements(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None =
         if a != b:
             registry.append({"cell_key": k, "registry": g["status"], "scorecard": m["status"],
                              "registry_games": g["sample"]["games"], "scorecard_games": m["sample"]["games"]})
+    stake = []
+    for k, g in sorted(reg.items()):
+        m = model.get(k)
+        if not m:
+            continue
+        today = g.get("stake_multiplier", 1.0)
+        # INSUFFICIENT keeps today's multiplier: a thin 28-day window must not erase a season's measured loss
+        # (unknown must not default permissive).
+        if m["status"] == INSUFFICIENT:
+            continue
+        shared = stake_multiplier(shared_loss_rel(m)) if m["status"] == PROVEN_LOSES else 1.0
+        if abs(today - shared) >= 0.01:
+            stake.append({"cell_key": k, "today": today, "shared": shared, "registry": g["status"],
+                          "scorecard": m["status"], "scorecard_games": m["sample"]["games"]})
     conflicts = [{"cell_key": r["cell_key"], "rule": r["rule"], "status": r["status"], "basis": r["status_basis"],
                   "metrics": {k: (v or {}).get("value") for k, v in r["metrics"].items()}}
                  for r in rows if "conflict" in r.get("flags", [])]
@@ -430,7 +478,8 @@ def disagreements(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None =
                                else "unverified", "strict_read": dict(ev)})
     return {"rail_tier_changes": rail, "prop_badge_changes": badge, "registry_vs_scorecard": registry,
             "conflicts": conflicts, "clv_roi_diverge": diverge, "overstated": overstated,
-            "live_greens_vs_strict": live_green}
+            "live_greens_vs_strict": live_green,
+            "stake_multiplier_changes": stake}
 
 
 def build(rows: list[dict[str, Any]], sources: Mapping[str, Any], now: datetime | None = None,

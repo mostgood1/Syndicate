@@ -110,3 +110,11 @@ def test_old_spread_strict_evidence_is_void():
     new = cg.build(cg.rows_from_scorecard(sc, None, "x"), {},
                    strict={"cells": {"ncaab|spreads|full|live": {"pass": True, "as_of": "2026-12-08"}}})
     assert new["rows"][0]["status"] == cg.PROVEN_BEATS
+
+
+def test_stake_multiplier_mirrors_registry_curve():
+    from syndicate.features.shared import measured_market_skill as mms
+    assert (cg.SKILL_GAIN, cg.SKILL_FLOOR) == (mms.SKILL_GAIN, mms.SKILL_FLOOR)
+    for loss in (None, 0.0, 0.02, 0.05, 0.3):
+        note = {"status": "measured", "established_loss_rel": loss}
+        assert abs(cg.stake_multiplier(loss) - mms.skill_reliability(note)) < 1e-4
