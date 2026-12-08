@@ -103,6 +103,58 @@ _KNOBS: dict[str, tuple[str, float, float, float]] = {
 }
 
 
+# --------------------------------------------------------------------------- price-EV veto on re-arm
+# AGREED 2026-12-08 (coordinator relay; evaluation publishes the file, findings §23a): a paper twin fills at the quoted
+# price, so it cannot see the adverse selection a live order meets. Evaluation's nightly price-EV calibration measures it
+# on LIVE orders, per gate cell (`family_cells`, keyed by `cell_of_order`). With SYNDICATE_LIVE_CELL_GATE_VETO=on, a
+# tripped cell whose live price-shopping EV is OVERSTATED beyond noise (`overstated: true`) does NOT re-arm, even when
+# its paper twin passes. `overstated` null (under the size floor) or a cell absent from the file is no evidence, so it
+# does not veto: the paper rule still has to pass. FAIL CLOSED: with the switch on, an unreadable, malformed or stale
+# file blocks every re-arm (it never trips anything). The veto never touches an armed cell.
+VETO_ENV = "SYNDICATE_LIVE_CELL_GATE_VETO"
+VETO_RELPATH = ("evaluation", "price_ev_calibration", "price_ev_calibration_latest.json")
+VETO_MAX_AGE_HOURS = 48.0
+
+
+def veto_enabled() -> bool:
+    return str(os.environ.get(VETO_ENV) or "").strip().lower() == "on"
+
+
+def read_veto(*, now: datetime | None = None, path=None) -> dict[str, Any]:
+    """{"cells": {cell: True|False|None}, "unknown": reason|None, "generated_at": ...}. Never raises."""
+    import json
+    from pathlib import Path
+
+    try:
+        if path is None:
+            from syndicate.features.shared.refresh_state_store import data_root
+
+            path = data_root().joinpath(*VETO_RELPATH)
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+        cells = doc.get("family_cells")
+        if not isinstance(cells, dict):
+            return {"cells": {}, "unknown": "family_cells missing"}
+        generated = parse_ts(doc.get("generated_at"))
+        age_h = None if generated is None else ((now or datetime.now(timezone.utc)) - generated).total_seconds() / 3600
+        if age_h is None or age_h > VETO_MAX_AGE_HOURS:
+            return {"cells": {}, "unknown": f"stale (generated_at={doc.get('generated_at')})"}
+        out = {str(k): (v.get("overstated") if isinstance(v, dict) else None) for k, v in cells.items()}
+        return {"cells": out, "unknown": None, "generated_at": doc.get("generated_at")}
+    except Exception as exc:  # absent, unreadable, unparseable
+        return {"cells": {}, "unknown": f"{type(exc).__name__}: {exc}"[:160]}
+
+
+def veto_reason(cell: str, veto: Mapping[str, Any] | None) -> str | None:
+    """Why `cell` may not re-arm, or None. `veto` None = the switch is off."""
+    if veto is None:
+        return None
+    if veto.get("unknown"):
+        return f"veto_unknown: {veto['unknown']}"
+    if (veto.get("cells") or {}).get(cell) is True:
+        return "price_ev_overstated"
+    return None
+
+
 def knob(name: str) -> float:
     """The constant `name`, from its env key when that parses inside the bounds, else the default."""
     env, default, low, high = _KNOBS[name]
@@ -334,7 +386,8 @@ def _start_revert(cells: dict[str, dict[str, Any]], events: list[dict[str, Any]]
             events.append({"event": "CELL_PAPER_FIRST_OFF", "cell": cell})
 
 
-def evaluate(orders: Iterable[Mapping[str, Any]], state: Mapping[str, Any] | None, now: datetime) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def evaluate(orders: Iterable[Mapping[str, Any]], state: Mapping[str, Any] | None, now: datetime,
+             veto: Mapping[str, Any] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """(new state, events). Pure: no I/O. `state` None = first run, every cell armed (tripped with START=tripped)."""
     cells: dict[str, dict[str, Any]] = {k: dict(v) for k, v in ((state or {}).get("cells") or {}).items()}
     paper_first = start_tripped()
@@ -370,6 +423,11 @@ def evaluate(orders: Iterable[Mapping[str, Any]], state: Mapping[str, Any] | Non
             entry["twin"] = _summary(fresh)
             if verdict is None and entry.get("start") == START_TAG:
                 entry["earned"] = False
+            blocked = veto_reason(cell, veto) if verdict is not None else None
+            if blocked is not None:
+                entry["vetoed"] = {"reason": blocked, "twin": verdict, "at": _iso(now)}
+                events.append({"event": "CELL_REARM_VETOED", "cell": cell, "reason": blocked})
+                verdict = None
             if verdict is not None:
                 entry = {"status": "armed", "armed_since": _iso(now), "rearmed": verdict,
                          "previous_trip": {k: entry.get(k) for k in ("tripped_at", "trip")}}
@@ -432,7 +490,10 @@ def refresh(*, force: bool = False, now: datetime | None = None, orders_fn=None,
         orders = (orders_fn or _read_orders)()
         if orders is None:
             raise RuntimeError("ledger live document read not ok")
-        new_state, events = evaluate(orders, state, now)
+        veto = read_veto(now=now) if veto_enabled() else None
+        if veto is not None and veto.get("unknown"):
+            _log(f"CELL_GATE_VETO_UNKNOWN error={veto['unknown']} -- no tripped cell re-arms until it reads (fail closed)")
+        new_state, events = evaluate(orders, state, now, veto=veto)
         for e in events:
             detail = " ".join(f"{k}={v}" for k, v in e.items() if k not in ("event", "cell"))
             _log(f"{e['event']} cell={e['cell']} {detail}")
