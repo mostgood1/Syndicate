@@ -581,6 +581,7 @@ death, never life — do not invert it.
 - 2026-12-08 05:36Z (fleet-ops-owner): HOLD after the 12-08 batch, at board memory's request for the #153 memory reading: no non-urgent refresh-worker change (code ff reaching it, env, TERM) until 2026-12-11 05:00Z (NBA nights 12-08, 12-09 and 12-10 CT). Anything that must load is logged in deploys.md as a named confounder. betting change: no
 - RUN STARTED 2026-12-08 08:17Z (2:17 AM CST) by task window-batch-load-1208
 - RUN ENDED 2026-12-08 ~09:05Z (3:05 AM CST): loaded per deploys.md 2026-12-08 08:39:54Z (2:39 AM CST); claims released after the push
+- 2026-12-08 10:10Z (fleet-ops-owner): QUEUE for ONE drained up AFTER 2026-12-11 05:00Z (board memory #153 hold), all non-betting per their owners: code f3fe43448 cell-grades job (held back as (c) by the batch), 7addafc23 + BB env (only on the user's yes), BC env REFRESH_WORKER__SYNDICATE_MIN_EV_TUNER_CELL_CLV=shadow (code already loaded; only on the user's yes), d014593b7 Kalshi NBA q4/h2 overtime grading (NOT behind a key; imported by nba/live_resim.py and live_projection_join.py, so classify (b)/(c) at the up), PR 200 REFRESH_WORKER__SYNDICATE_BOARD_PROCESS_CHILD_ARENA_MAX=2 (OPEN; watch board build time vs 88-175 s), PR 193 board TTL prewarm web line (OPEN). PR #183 row caps already LOADED tonight as AJ (8cfffd0bc in 5e5fa24fc). betting change: no
 
 ### mls-ratings-season-rollover — OPEN — opened 2026-11-27 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - Area: soccer (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
