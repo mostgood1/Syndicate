@@ -897,3 +897,11 @@ def test_a_clean_ledger_prints_no_remedy(capsys):
     to skip the whole report."""
     assert mod.main([_write(ONE_HOLDER)]) == 0
     assert "WHY A PATH YOU MEANT TO RELEASE" not in capsys.readouterr().out
+
+
+def test_summary_counts_open_lanes_with_and_without_claims(capsys):
+    """An OPEN lane with no Files claim is still an OPEN lane (lead 2026-09-24)."""
+    text = ONE_HOLDER + "\n### gamma — OPEN — opened 2026-08-17\n- Goal: read-only study\n"
+    assert mod.main([_write(text)]) == 0
+    first = capsys.readouterr().out.splitlines()[0]
+    assert "3 OPEN lanes (2 holding claims), 3 claims" in first
