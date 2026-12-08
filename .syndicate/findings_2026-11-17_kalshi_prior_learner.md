@@ -467,3 +467,9 @@ eabfb722e68f5068a538a3abb8824368f9d9b7cce55d8a3b5235d125f2f8b241 */c/tmp/elp/kpr
 02e4a0e4eb4c12badd517c31137ddaf01f23daa5eb99c5a934ff84077d625ecd */c/tmp/elp/kprior4/task_prompt.md
 bd2459238c7f4e53f74f4c942f34ecf3016b0137974ac348160e3efc07a1744e */c/tmp/elp/kprior4/read_backup_prompt.md
 ```
+
+### RE-CHECK 2 base snapshot (2026-12-08 4:01 PM CST)
+
+- `KCHECK2_BASE_SHA256 ffd52a8c877d00cdac5a3a07f42f484e57bf3e5ac89b0b59257f88d08fc26eb4` (`C:\tmp\elp\kprior4\vsnap_base.json`, taken 2026-12-08T22:01:00+00:00, by the pinned `kprior3\vsnap.py`; hashes only).
+- Roles (NBA setting names per running role): {'live-odds-worker': 9, 'refresh-worker': 7}; `local_production.env` NBA names: {'live-odds-worker': 9, 'refresh-worker': 7}; env backups listed: 136; `nba_source` settings files: 4.
+- Taken after the 12-08 window and before the span (2026-12-09T08:00Z). The 12-21 read compares its own snapshot with this one (V2) and refuses to run if this file's sha256 differs from the line above.

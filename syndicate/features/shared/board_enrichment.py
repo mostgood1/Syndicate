@@ -2226,10 +2226,11 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
         try:
             from syndicate.features.nhl import model_rungs as _nhl_rungs
 
-            if _nhl_rungs.enabled() and isinstance(grid, list):
+            _rung_segs = _nhl_rungs._rung_segments()
+            if _rung_segs and isinstance(grid, list):
                 from syndicate.features.nhl.game_projections import load_nhl_game_projections as _load_nhl
 
-                rung_cov = _nhl_rungs.add_nhl_rung_rows(grid, _load_nhl(selected_date))
+                rung_cov = _nhl_rungs.add_nhl_rung_rows(grid, _load_nhl(selected_date), segments=_rung_segs)
                 game_coverage = {**game_coverage, "nhl_rungs": rung_cov}
                 print(f"[board_enrichment] NHL_RUNGS date={selected_date} {rung_cov}", flush=True)
         except Exception:

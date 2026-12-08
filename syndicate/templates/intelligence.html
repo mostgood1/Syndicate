@@ -522,6 +522,10 @@
   // initializes to "All", not implicitly "today".
   const TODAY_ISO = "{{ initial_intelligence_today_iso | default('', true) }}";
   // RAIL TIERS switch (SYNDICATE_RAIL_EDGE_TIERS; absent = on): see liveRailEdgeTier in the LIVE RAIL LINES block.
+  // ROW WINDOW (SYNDICATE_BOARD_ROW_WINDOW; absent / 0 = off, lane surface-consistency-oversight 2026-12-08): the
+  // blotter draws its first N rows and a "Show more" button instead of every row. A fleet CPU profile of the board's
+  // first full render (12-08) put 4-7.5 s in renderBlotter for ~2,900 rows, most of it the table's innerHTML parse.
+  const BOARD_ROW_WINDOW = {{ (board_row_window | default(0)) | int }};
   const RAIL_EDGE_TIERS_ON = {{ 'false' if rail_edge_tiers_enabled is defined and not rail_edge_tiers_enabled else 'true' }};
   // Green by graded group + its reason (SYNDICATE_RAIL_EDGE_REASONS; absent = on): liveRailCellGrade in that block.
   const RAIL_EDGE_REASONS_ON = {{ 'false' if rail_edge_reasons_enabled is defined and not rail_edge_reasons_enabled else 'true' }};
@@ -1234,7 +1238,20 @@
     if (!raw || raw === "-" || raw === "—") return "";
     const date = new Date(raw);
     if (Number.isNaN(date.getTime())) return raw;
-    return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(date);
+    return cachedDateFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(date);
+  }
+
+  // Lane surface-consistency-oversight (2026-12-08): one Intl.DateTimeFormat per (locale, options), built once.
+  // Building one is the expensive part, and the board built one per row per call: a fleet CPU profile of the first
+  // full render (12-08, 3:50 PM CST) put ~1.7 s in _movementClock / centralDateOfMs / chipCentralDate alone.
+  // `toLocaleDateString(loc, opts)` and `new Intl.DateTimeFormat(loc, opts).format()` give the same text for the
+  // same options (tests/test_board_date_format_cache.py runs both). Lazily made, so a call at load time is safe.
+  function cachedDateFormat(locale, options) {
+    const cache = cachedDateFormat._cache || (cachedDateFormat._cache = new Map());
+    const key = `${locale || ""}|${JSON.stringify(options || {})}`;
+    let fmt = cache.get(key);
+    if (!fmt) { fmt = new Intl.DateTimeFormat(locale, options); cache.set(key, fmt); }
+    return fmt;
   }
 
   // Some candidate sources leak a badge/EV-percentage string ("38.1% EV")
@@ -1639,7 +1656,7 @@
     const options = sameDay
       ? { hour: "numeric", minute: "2-digit" }
       : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
-    return new Intl.DateTimeFormat(undefined, options).format(date);
+    return cachedDateFormat(undefined, options).format(date);
   }
 
   // The sparkline's data: points of shape `{ t, v }` where a RISING v means
@@ -2842,7 +2859,7 @@
   function centralDateOfMs(ms) {
     if (ms === null || ms === undefined || Number.isNaN(ms)) return null;
     try {
-      return new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+      return cachedDateFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date(ms));
     } catch (e) {
       return null;
     }
@@ -4577,7 +4594,7 @@
       const parsed = new Date(raw);
       if (Number.isNaN(parsed.getTime())) return null;
       try {
-        return parsed.toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+        return cachedDateFormat("en-CA", { timeZone: "America/Chicago" }).format(parsed);
       } catch (e) {
         return null;
       }
@@ -5178,8 +5195,8 @@
     if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
     const parsed = new Date(`${isoDate}T00:00:00`);
     if (Number.isNaN(parsed.getTime())) return null;
-    const weekday = parsed.toLocaleDateString("en-US", { weekday: "short" });
-    const month = parsed.toLocaleDateString("en-US", { month: "short" });
+    const weekday = cachedDateFormat("en-US", { weekday: "short" }).format(parsed);
+    const month = cachedDateFormat("en-US", { month: "short" }).format(parsed);
     return `${weekday} ${month} ${parsed.getDate()}`;
   }
 
@@ -5550,7 +5567,13 @@
       button.addEventListener("click", () => {
         const key = button.getAttribute("data-top-rail-pick");
         if (!key) return;
-        const row = document.querySelector(`#board-cards [data-pick-id="${CSS.escape(key)}"]`);
+        let row = document.querySelector(`#board-cards [data-pick-id="${CSS.escape(key)}"]`);
+        if (!row && blotterRowLimit() !== Infinity) {
+          // The row window left it undrawn: draw every row, then jump.
+          state.blotterRowLimit = Number.MAX_SAFE_INTEGER;
+          renderBoardBody();
+          row = document.querySelector(`#board-cards [data-pick-id="${CSS.escape(key)}"]`);
+        }
         if (!row) return;
         row.scrollIntoView({ behavior: "smooth", block: "center" });
         row.classList.add("is-flashed");
@@ -5903,6 +5926,14 @@
     return `<span class="board-blotter__age${stale ? " board-blotter__age--stale" : ""}" title="Since this book last moved the number">${escapeHtml(text || "&mdash;")}</span>`;
   }
 
+  // How many blotter rows to draw: all of them unless the row window is on; then the window, grown by "Show more"
+  // (state.blotterRowLimit), and everything once a top-rail jump needed a row past it.
+  function blotterRowLimit() {
+    const win = typeof BOARD_ROW_WINDOW === "number" ? BOARD_ROW_WINDOW : 0;
+    if (!(win > 0)) return Infinity;
+    return Math.max(win, Number(state.blotterRowLimit) || 0);
+  }
+
   function renderBlotter(items) {
     const container = document.getElementById("board-cards");
     if (!container) return;
@@ -5916,6 +5947,8 @@
     const activeColumn = BLOTTER_COLUMNS.find((col) => col.key === state.sortColumn) || BLOTTER_COLUMNS.find((col) => col.key === "score");
     const sortDirection = state.sortColumn ? state.sortDirection : "desc";
     const sorted = items.slice().sort((a, b) => compareBlotterItems(a, b, activeColumn, sortDirection));
+    const rowLimit = blotterRowLimit();
+    const shownRows = sorted.length > rowLimit ? sorted.slice(0, rowLimit) : sorted;
     const anyLive = sorted.some((item) => recommendationState(item) === "live");
     const visibleColumns = BLOTTER_COLUMNS.filter((col) => !col.liveOnly || anyLive);
     const headerCells = visibleColumns.map((col) => {
@@ -5930,7 +5963,7 @@
             <tr>${headerCells}<th><span class="board-visually-hidden">Actions</span></th></tr>
           </thead>
           <tbody>
-            ${sorted.map((item) => {
+            ${shownRows.map((item) => {
               const edge = edgeValue(item);
               const tier = edgeTier(edge);
               const itemState = recommendationState(item);
@@ -6087,8 +6120,16 @@
             }).join("")}
           </tbody>
         </table>
+        ${shownRows.length < sorted.length ? `<div class="board-blotter__more"><button type="button" class="board-blotter__more-btn" data-blotter-more>Show ${Math.min(BOARD_ROW_WINDOW, sorted.length - shownRows.length).toLocaleString()} more</button> <span class="board-blotter__more-count">${shownRows.length.toLocaleString()} of ${sorted.length.toLocaleString()} shown</span></div>` : ""}
       </div>
     `;
+    const moreButton = container.querySelector("[data-blotter-more]");
+    if (moreButton) {
+      moreButton.addEventListener("click", () => {
+        state.blotterRowLimit = rowLimit + BOARD_ROW_WINDOW;
+        renderBoardBody();
+      });
+    }
     container.querySelectorAll("[data-portfolio-action]").forEach((button) => {
       button.addEventListener("click", (event) => {
         event.preventDefault();
@@ -6244,7 +6285,7 @@
     // the payload is cached, and a "today" frozen into it outlives midnight.
     let today = "";
     try {
-      today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+      today = cachedDateFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
     } catch (e) {
       today = "";
     }
@@ -6258,7 +6299,7 @@
         label = "Today";
       } else {
         const parsed = new Date(`${key}T12:00:00`);
-        if (!Number.isNaN(parsed.getTime())) label = new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(parsed);
+        if (!Number.isNaN(parsed.getTime())) label = cachedDateFormat(undefined, { weekday: "short" }).format(parsed);
       }
       // BOTH STAMPS WHEN THEY DIFFER (lane `live-inplay-board-cadence`, user
       // 2026-09-19 "Honest freshness stamp"). `written_at` is the OLDER of the
@@ -6855,7 +6896,7 @@
     if (state.date === TOMORROW_ISO) return "tomorrow";
     const date = new Date(`${state.date}T12:00:00`);
     return Number.isNaN(date.getTime()) ? state.date
-      : new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(date);
+      : cachedDateFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(date);
   }
 
   function isPropRow(item) {
