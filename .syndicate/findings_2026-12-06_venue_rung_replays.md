@@ -389,3 +389,20 @@ pair Kalshi with the wrong bet. Replay `C:\tmp\pm_deposit\homespread*.py` (pure 
   `nba_overtime_rule_unread:kalshi`; with a sportsbook book it is graded by that book's rule (DraftKings q4 includes OT,
   so a Kalshi q4 order would be graded wrong). Needs a `kalshi` entry (h2 True, q4 False) keyed off the venue.
 - betting change at load: yes. Window item, needs LOAD YES.
+
+## 2026-12-08 -- Polymarket NBA segment winners, three-way (portfolio-monitor), built default-off
+
+- GAP: `atc-nba-<away>-<home>-<date>-{fh,sh,q1..q4}-{<club>,draw}`, one Yes/No binary per leg, typed
+  SPORTS_MARKET_TYPE_PROP, 36 on 12-08, refused `market_type_not_a_game_line`.
+- BUILT: switch `SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS` (absent = off). Join: an NBA `atc` PROP slug with ONE
+  segment token in fh/q1/q2/q3 is read as the moneyline family and indexed as `h2h_3_way@<segment>`; a board
+  `h2h_3_way` row at h1/q1/q2/q3 looks up that bucket; legs by slug subject (soccer's three-way rule). sh/q4 excluded
+  (no board h2 three-way; venue q4 overtime rule unread). Executor (`execute_portfolio._polymarket_resolve_market`):
+  `h2h_3_way` takes the Yes/No subject branch only while on and only when the slug's one segment is the order's own;
+  else named refusals `three_way_segment_orders_off` / `three_way_slug_segment_not_admitted` /
+  `three_way_slug_segment_is_not_ours`. 8 tests (join off/on/quarter/two-way and full never/sh+q4 refused;
+  executor off/on/other segment and subject).
+- REPLAY 12-08 (fleet, on): Polymarket NBA matched 1,114 -> 1,138 (+24), every fh/q1/q2/q3 leg on both games,
+  sides by hand (fh-bos -> away 0.58, fh-atl -> home 0.40, fh-draw -> Draw 0.05; board consensus 60/41/5%).
+  Suites: all Polymarket test files + test_execute_portfolio, 1,000 passed.
+- betting change at load: yes. Window item, needs LOAD YES.

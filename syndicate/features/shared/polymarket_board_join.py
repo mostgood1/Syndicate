@@ -387,6 +387,49 @@ _NBA_SEGMENT_TOKENS: dict[str, str] = {
 }
 
 
+# NBA SEGMENT WINNERS, THREE-WAY, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-08). ABSENT = OFF.
+#
+# The venue lists `atc-nba-<away>-<home>-<date>-fh-<club>` / `-fh-draw` (and `q1`..`q4`, `sh`): one Yes/No binary per
+# leg, 36 on 12-08, all refused `segment_market_not_full_game`. A tied half or quarter is the DRAW leg, so this is a
+# three-way: it pairs ONLY with the board's book-quoted `h2h_3_way` row at the same segment (never the two-way segment
+# `h2h`), leg by slug subject exactly as soccer's full-game three-way. Admitted for the first half and quarters 1-3
+# only: the board has no h2 three-way row, and whether the venue's q4 includes overtime is unread (the books differ,
+# `bet_status_nba._OVERTIME_RULES`). The Kalshi twin is `kalshi_catalogue.NBA_SEGMENT_WINNERS_ENV`.
+NBA_SEGMENT_WINNERS_ENV = "SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS"
+THREE_WAY_MARKET = "h2h_3_way"
+_NBA_THREE_WAY_TOKENS: dict[str, str] = {"fh": "h1", "1h": "h1", "h1": "h1", "q1": "q1", "1q": "q1", "q2": "q2",
+                                         "2q": "q2", "q3": "q3", "3q": "q3"}
+_NBA_THREE_WAY_SEGMENTS = frozenset(_NBA_THREE_WAY_TOKENS.values())
+
+
+def nba_segment_winners_on() -> bool:
+    import os as _os
+
+    return str(_os.environ.get(NBA_SEGMENT_WINNERS_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+def venue_three_way_segment(league: Any, modifiers: Sequence[str]) -> str | None:
+    """The board segment of an admitted NBA segment-winner slug (one segment token: fh/q1/q2/q3), else None. No env
+    check: the executor's reader, on a role where the join's switch may not be set."""
+    if _norm(league) != "nba":
+        return None
+    segments = [str(m).strip().lower() for m in modifiers or [] if _SEGMENT_TOKEN.fullmatch(str(m).strip().lower())]
+    return _NBA_THREE_WAY_TOKENS.get(segments[0]) if len(segments) == 1 else None
+
+
+def _venue_nba_three_way_period(parsed: Mapping[str, Any], board_market: Any) -> str | None:
+    if not nba_segment_winners_on() or str(board_market or "") != "h2h":
+        return None
+    return venue_three_way_segment(parsed.get("league"), parsed.get("modifiers") or [])
+
+
+def _board_nba_three_way_period(board_row: Mapping[str, Any], sport: Any) -> str | None:
+    if not nba_segment_winners_on() or _norm(board_row.get("sport") or sport) != "nba":
+        return None
+    segment = str(board_row.get("segment") or "").strip().lower()
+    return segment if segment in _NBA_THREE_WAY_SEGMENTS else None
+
+
 def _nba_segment_lines_on() -> bool:
     import os as _os
 
@@ -2423,6 +2466,16 @@ def _join_polymarket_to_board_impl(
             prop_info = _parse_player_prop(parsed, prop_leagues)
             if prop_info is not None:
                 board_market = prop_info["market"]
+        if (
+            board_market is None
+            and venue_type == "SPORTS_MARKET_TYPE_PROP"
+            and str(parsed.get("prefix") or "") == "atc"
+            and nba_segment_winners_on()
+            and venue_three_way_segment(parsed.get("league"), parsed.get("modifiers") or []) is not None
+        ):
+            # The venue types its NBA segment winners PROP (12-08: all 36). Read as the moneyline family here and
+            # re-keyed to `h2h_3_way` at its segment just below (`NBA_SEGMENT_WINNERS_ENV`).
+            board_market = "h2h"
         if board_market is None:
             # PROP lands here -- a real market, deliberately out of scope (see
             # the module header). DRAWABLE_OUTCOME no longer does; it is in
@@ -2448,7 +2501,10 @@ def _join_polymarket_to_board_impl(
             _note_out_of_scope(venue_type, parsed, row)
             refuse("market_type_not_a_game_line")
             continue
-        _venue_period = _venue_team_total_bucket(parsed, board_market) or _admitted_period(
+        _three_way_period = _venue_nba_three_way_period(parsed, board_market)
+        if _three_way_period is not None:
+            board_market = THREE_WAY_MARKET
+        _venue_period = _three_way_period or _venue_team_total_bucket(parsed, board_market) or _admitted_period(
             parsed.get("league"), board_market, parsed["modifiers"])
         if _venue_period is None and _has_segment(parsed["modifiers"]):
             _note_out_of_scope(f"{venue_type}|SEGMENT", parsed, row)
@@ -2603,6 +2659,8 @@ def _join_polymarket_to_board_impl(
         is_prop = False
         prop_token: str | None = None
         _tt_bucket: str | None = None
+        _three_way_row_period = (
+            _board_nba_three_way_period(board_row, sport) if board_market == THREE_WAY_MARKET else None)
         if board_market in {"team_totals", "team_total"} and _nba_team_totals_on():
             _tt_bucket = _board_team_total_bucket(board_row, sport)
             if _tt_bucket is None:
@@ -2617,7 +2675,7 @@ def _join_polymarket_to_board_impl(
         elif board_market in _ALT_GAME_LINE_TO_BASE:
             refuse("alt_line_league_not_measured")
             continue
-        if board_market not in _JOINABLE_BOARD_MARKETS:
+        if board_market not in _JOINABLE_BOARD_MARKETS and _three_way_row_period is None:
             # THE PROP GATE. Canonicalised first (`pitcher_strikeouts` and
             # `strikeouts` are one market, `#224`), then bounded exactly the
             # way the venue side is: MLB only, player present, token
@@ -2671,8 +2729,8 @@ def _join_polymarket_to_board_impl(
         from syndicate.features.shared.kalshi_catalogue import FULL_GAME_SEGMENT
 
         _row_segment = str(board_row.get("segment") or FULL_GAME_SEGMENT).strip().lower()
-        _row_period: str | None = _tt_bucket
-        if _tt_bucket is None and _row_segment != FULL_GAME_SEGMENT:
+        _row_period: str | None = _tt_bucket or _three_way_row_period
+        if _row_period is None and _row_segment != FULL_GAME_SEGMENT:
             # An admitted NHL period / NBA half or quarter row looks up its OWN segment's bucket (`_admitted_period`); every other
             # segment row refuses exactly as before.
             _row_period = _admitted_period(board_row.get("sport") or sport, board_market, [_row_segment])

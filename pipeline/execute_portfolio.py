@@ -2350,6 +2350,25 @@ def _polymarket_resolve_market(request) -> tuple | None:
     # checked against the venue's `yesLegIndex` below.
     signed_spread_index = None
     prop = _polymarket_gte_prop(slug, market)
+    # AN NBA SEGMENT WINNER (`polymarket_board_join.NBA_SEGMENT_WINNERS_ENV`, absent = off): a three-way leg priced as
+    # one Yes/No binary per club or draw, so it takes the soccer three-way branch below -- but only while the switch
+    # is on, and only when the slug's ONE segment is this order's own (a first-half order never takes a quarter).
+    three_way_refusal = None
+    if market == "h2h_3_way":
+        from syndicate.features.shared.polymarket_board_join import (
+            nba_segment_winners_on,
+            parse_slug,
+            venue_three_way_segment,
+        )
+
+        _tw_parsed = parse_slug(slug) or {}
+        _tw_segment = venue_three_way_segment(_tw_parsed.get("league"), _tw_parsed.get("modifiers") or [])
+        if not nba_segment_winners_on():
+            three_way_refusal = "three_way_segment_orders_off"
+        elif _tw_segment is None:
+            three_way_refusal = "three_way_slug_segment_not_admitted"
+        elif str(getattr(request, "segment", None) or "full").strip().lower() != _tw_segment:
+            three_way_refusal = "three_way_slug_segment_is_not_ours"
 
     if market in _TOTAL_MARKETS:
         # UNAMBIGUOUS. `Over` and `Under` name the side directly, and our own
@@ -2520,7 +2539,9 @@ def _polymarket_resolve_market(request) -> tuple | None:
             break
         if outcome_index is None:
             refusal = "yes_no_side_unpriced"
-    elif market not in _team_outcome_markets():
+    elif three_way_refusal is not None:
+        refusal = three_way_refusal
+    elif market not in _team_outcome_markets() and market != "h2h_3_way":
         # THE SAFETY NET, and the whole reason corners was silent for as long
         # as the join has produced corners matches.
         #

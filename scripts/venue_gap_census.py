@@ -21,7 +21,8 @@ SW = {'SYNDICATE_COLLEGE_RUNG_ROWS': 'on', 'SYNDICATE_KALSHI_COLLEGE_EITHER_ORDE
       'SYNDICATE_POLYMARKET_NBA_SEGMENT_LINES': 'on', 'SYNDICATE_POLYMARKET_NBA_TEAM_TOTALS': 'on',
       'SYNDICATE_NBA_TEAM_TOTAL_PRICE': 'on', 'SYNDICATE_NBA_TEAM_TOTAL_H1_ROWS': 'on',
       'SYNDICATE_NBA_H2_ROWS': os.environ.get('SYNDICATE_NBA_H2_ROWS', 'on'),
-      'SYNDICATE_KALSHI_NBA_SEGMENT_WINNERS': os.environ.get('SYNDICATE_KALSHI_NBA_SEGMENT_WINNERS', 'on')}
+      'SYNDICATE_KALSHI_NBA_SEGMENT_WINNERS': os.environ.get('SYNDICATE_KALSHI_NBA_SEGMENT_WINNERS', 'on'),
+      'SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS': os.environ.get('SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS', 'on')}
 _ROOT = os.environ.get('SYNDICATE_DATA_ROOT') or os.path.expanduser('~/syndicate-prod/data')
 os.environ.setdefault('SYNDICATE_REFRESH_STATE_BACKEND', 'keyvalue')
 os.environ.setdefault('SYNDICATE_REFRESH_STATE_URL', 'redis://127.0.0.1:6379/0')
@@ -160,6 +161,16 @@ def pf(s):
     return pre + ':' + (mm.group(1) if mm and mm.group(1) else 'game')
 unp = collections.Counter(pf(x['slug']) for x in pm if x['slug'] not in ms)
 print(f'POLYMARKET {sport}: listed {len(pm)}, matched {len(ms)}, unmatched {len(pm) - len(ms)}')
+if os.environ.get('CENSUS_PM_MATCH_GREP'):  # matched Polymarket markets whose slug contains this text: slug -> board side
+    for x in ms_list:
+        if os.environ['CENSUS_PM_MATCH_GREP'] in str(x.get('polymarket_slug')):
+            print('  PM_MATCHED', x.get('polymarket_slug'), '->', {k: v for k, v in x.items()
+                  if k in ('market', 'segment', 'side', 'board_side', 'polymarket_probability', 'board_event_id')})
+if os.environ.get('CENSUS_PM_UNMATCHED_GREP'):  # unmatched Polymarket markets whose slug contains this text
+    for x in pm:
+        if x['slug'] not in ms and os.environ['CENSUS_PM_UNMATCHED_GREP'] in x['slug']:
+            print('  PM_UNMATCHED', x['slug'], '|', str(x.get('question'))[:90], '|', str(x.get('outcomes'))[:60],
+                  str(x.get('outcomePrices') or x.get('outcome_prices'))[:50], '|', x.get('sportsMarketTypeV2') or x.get('sportsMarketType'))
 print('  refusals', dict(sorted((o.get('refusals') or {}).items(), key=lambda kv: -kv[1])[:10]))
 if os.environ.get('CENSUS_TOTALS_GAP'):  # matched full-game totals: |venue - board fair| per side, and side flips
     fair = {}
