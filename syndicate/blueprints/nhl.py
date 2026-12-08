@@ -8,6 +8,7 @@ from syndicate.blueprints.layer1_page import render_layer1_board
 from flask import Blueprint, jsonify, redirect, render_template, request
 
 from syndicate.features.shared import board_game_picks
+from syndicate.features.shared.prop_grade_notes import prop_grade_note
 from syndicate.features.shared.asset_version import cards_source_asset_version
 from syndicate.features.shared.game_board_contract import build_game_board_api_payload
 from syndicate.features.shared.hub_summary import build_hub_bettor_summary
@@ -482,6 +483,10 @@ def _attach_board_to_props(payload: dict) -> None:
         line = view.find_prop(card.get("player"), card.get("market"), card.get("side"), card.get("line")) if view.ok else None
         card["board_pick"] = bool(line is not None and line.suggested)
         card["board_verdict"] = view.verdict(line) if view.ok else "Board: no saved shortlist for this date."
+        # 12-08: the scorecard's proven-group grade, the same one the board badges (default off).
+        note = prop_grade_note("nhl", card.get("market"), "pregame")
+        if note:
+            card["price_edge_note"] = note
 
 
 @nhl_bp.get("/game/<game_pk>")

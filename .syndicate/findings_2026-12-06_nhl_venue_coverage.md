@@ -148,3 +148,39 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
 - **2026-12-08 PASS (NHL three-way and team-total rows: agreement with Polymarket, 10 games).** These are rows for
   matching and display, with edge withheld. Execution's joins must still admit them (lead filed 12-07). The switch is a
   betting change, so it needs a window plus LOAD YES.
+
+## 2026-12-08 ~9:30 AM CST: regulation draws are over-produced; default-off SYNDICATE_NHL_TIE_WEIGHT built
+
+- Trigger: on 12-08 the sim's regulation draw sat ~0.02 above Polymarket's de-vigged draw on every game (section above).
+- Kalshi OT rule (read from Kalshi's public market rules, 12-09 SJ@LA): KXNHLTEAMTOTAL counts OT goals, and a shootout win
+  credits the winner one goal. KXNHL1P..3P count only that period's goals. Both match hockeysim's settlement, so
+  execution's cc9422b34 joins are rule-consistent on the NHL side.
+- Actual 2026-27 regulation-tie rate: 0.2096 (100 of 477 graded regular-season games went to OT/SO; fleet
+  ingestion cache lastPeriodType). All 485 finals: 0.2103 [0.174, 0.247]. The 2025-26 fit targeted 0.2465.
+- Production's modelled regulation tie: ~0.26 mean (12-08 team_goal_pmfs reg.tie, 10 games: 0.232-0.268). A recompute
+  from the predictions CSV period projections reproduces production within ~0.008 (12-08 validation), giving a mean of 0.2615
+  across the 477 games.
+- Regulation three-way logloss by tie_weight (477 games): 0.7539 (prod) 0.95028 | 0.65 0.94747 | 0.55 0.94532 |
+  0.45 0.94380 | 0.30 0.94299 | 0.0 0.94882. Walk-forward half split (cut at the median date), first 238 / second 239:
+  0.30 0.94652 / 0.94081, 0.45 0.94635 / 0.94258, 0.7539 0.95112 / 0.95072. The lower weight wins in BOTH halves.
+- Side effects at 0.30 vs prod: full-game ML logloss 0.59894 vs 0.60421 (better); the settled total drops ~0.012 goals. The
+  recompute's total bias is -0.50 against production's model_total bias of -0.152 [-0.361, +0.057] (n 477, ~ the book line's
+  -0.176), so the CSV lambdas are not production's for totals. Only tie LEVELS are read from the recompute.
+- Built: `adapters.game_market_calibration` reads SYNDICATE_NHL_TIE_WEIGHT (absent, unparsable or outside [0, 2] gives
+  the fitted 0.7539, byte-identical; the legacy switch still wins). Tests: tests/test_nhl_tie_weight_override.py
+  (6 pass, incl. off != on reachability). Script: scripts/nhl_tie_weight_fit.py.
+- It IS a betting change: the value moves p_home_ml, the puck line and the OT goal in totals. Proposed value 0.40,
+  between the in-sample optimum (0.30) and a pool with 2025-26's 0.2465 rate. It is a 12-22 window item and needs LOAD YES.
+- Pre-registered re-read on or after 12-21: rerun the script on games 12-08..12-20 only (out of sample for this fit).
+  It PASSES if 3-way logloss at 0.40 < at 0.7539 on those games. Otherwise drop the item.
+
+### 2026-12-08 ~9:20 AM CST addendum: tie-weight re-check at PRODUCTION lambda levels (supersedes the logloss table above)
+
+- The CSV period columns are pre-anchor (their recompute's total ran 0.5 goals low). Rescaled per game so the settled total
+  matches production's model_total. Mean regulation tie at 0.7539: 0.2533 (production's 12-08 mean 0.259). At 0.40: 0.2131,
+  vs 0.2096 actual.
+- Walk-forward: the first half (238 g) picks 0.40 (0.94245 vs 0.94564 prod). Out of sample, on the second half (239 g),
+  0.40 scores 0.93905 vs 0.94632 prod (-0.0073 per game). 0.40 is confirmed; the script now applies the rescale.
+- Period draws at production levels, prod weight vs actual (485 g): P1 0.341 vs 0.334, P2 0.309 vs 0.278, P3 0.287 vs 0.250
+  (SE ~0.02). At 0.40: 0.338 / 0.305 / 0.283. So the tie weight barely moves period draws. The P2/P3 excess (P3 z~1.7) is a
+  separate mechanism, a candidate overdispersion or late-game score effect. Lead only; the 12-23 period grade reads it.

@@ -1039,6 +1039,7 @@ def attach_board_verdicts(context: dict[str, Any], board: Any) -> dict[str, Any]
     `board` is a `board_game_picks.SportBoardView` (normally `upcoming_view("nfl")`). Nothing is recomputed: the
     verdict, price and EV are the board's own row."""
     from syndicate.features.shared import board_game_picks
+    from syndicate.features.shared.prop_grade_notes import prop_grade_note
 
     cards = context.get("rank_cards") if isinstance(context.get("rank_cards"), list) else []
     games: list[tuple[str, str]] = []
@@ -1052,6 +1053,10 @@ def attach_board_verdicts(context: dict[str, Any], board: Any) -> dict[str, Any]
         if pair not in seen:
             seen.add(pair)
             games.append(pair)
+        grade = prop_grade_note("nfl", key.get("market"), "pregame")  # 2026-12-08, off unless the switch is on
+        if grade:
+            card["price_edge_note"] = grade
+            card["list_items"] = [*[i for i in (card.get("list_items") or []) if i != grade], grade]
         if not board.ok:
             continue
         line = board.find_prop(key.get("player"), key.get("market"), key.get("side"), key.get("line"),

@@ -224,3 +224,18 @@ Commands:
 - 12-14: `py -3 scripts/nhl_live_cell_grade.py lines --start 2026-11-05 --end 2026-12-13 --strict`, plus the same
   command without `--strict`.
 - 12-21: `py -3 scripts/nhl_live_cell_grade.py totals-cells --start 2026-12-07 --end 2026-12-20 --strict`.
+
+## 2026-12-08 ~8:40 AM CST: PRE-REGISTRATION, NHL live h2h >=10pp ANY-SIGHTING (a new rule, not a switch)
+
+- Context: evaluation's strict producer (drops rows whose state is newer than the quote) shows NHL h2h |gap| >=10pp at ANY
+  sighting passing in-sample at -0.0276 [-0.0494, -0.0041], 91 games, 11-19..12-07. The registered 12-14 read is
+  FIRST-sighting and still fails. Choosing any-sighting after seeing this would be a post-hoc switch, so it gets its own
+  forward test. The 12-14 first-sighting read stays as registered, with no change.
+- Rule under test (FROZEN with the live rail owner, 12-08 ~8:35 AM CST, before any window data): full-game NHL live h2h,
+  model-vs-market |gap| >= 10pp, quote age <= 120 s, EVERY sighting. Graded by evaluation's strict live-cell producer
+  (drops rows whose state is newer than the quote), with game-clustered bootstrap CIs.
+- Window: games 2026-12-09..2026-12-22 ONLY (none of the 91 in-sample games). Read on 2026-12-23.
+- PASS: the bootstrap CI95 upper bound < 0 (model beats market) with >= 60 games. FAIL: the upper bound >= 0. INCONCLUSIVE:
+  < 60 games, which extends to 01-05 once with no other change. The cell stays yellow until it passes.
+- Promotion on PASS: it goes to the live rail owner as a green-cell candidate, which is a betting change (window +
+  LOAD YES). Nothing changes on the rail before then.
