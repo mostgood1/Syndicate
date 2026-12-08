@@ -39,3 +39,51 @@ def rail_watch_page():
     response = Response(page, mimetype="text/html")
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+# ONE RULE SET FOR GREENS (lane layer2-rail-monitor, 2026-12-08; Amyn 12-07 "unify the app, stop siloing").
+# The rail's green rules were a hand copy (intelligence.html `LIVE_RAIL_SIM_RULES`) of the Bet slip's live game rules
+# (`bet_slip.RULES`, lane syndicate-decision-engine). Two copies let a green and a slip pick disagree, and every new or
+# revoked cell had to change twice. With `SYNDICATE_RAIL_RULES_FROM_BET_SLIP` on, this route serves the slip's LIVE
+# GAME rules in the rail's own shape and the rail colours from them; absent = OFF, the rail keeps its JS list. Reads
+# module constants only (no file, no fleet call). Display only: no order path reads either list. Betting change: no.
+RULES_SWITCH = "SYNDICATE_RAIL_RULES_FROM_BET_SLIP"
+
+
+def rail_rules_enabled(env=None) -> bool:
+    import os
+
+    raw = str((env if env is not None else os.environ).get(RULES_SWITCH) or "").strip().lower()
+    return raw in ("1", "true", "on", "yes")
+
+
+def rail_sim_rules() -> list[dict]:
+    """The Bet slip's live game rules, one rail rule per market, in the shape `LIVE_RAIL_SIM_RULES` uses."""
+    from syndicate.features.shared import bet_slip
+
+    out: list[dict] = []
+    for rule in bet_slip.RULES:
+        if rule.phase != "live" or rule.kind != "game" or rule.min_gap_pp is None or rule.max_quote_age_s is None:
+            continue
+        if getattr(rule, "source", "grid") != "grid" or rule.level == bet_slip.SHADOW:
+            continue  # a shadow rule is logged, never shown as a pick, so it never colours green
+        for market in rule.markets:
+            entry = {"id": rule.id if len(rule.markets) == 1 else f"{rule.id}:{market}", "sport": rule.sport,
+                     "market": market, "minGap": float(rule.min_gap_pp), "maxQuoteAge": float(rule.max_quote_age_s),
+                     "sighting": rule.sighting, "record": rule.record, "level": rule.level}
+            if rule.from_period is not None:
+                entry["fromPeriod"] = int(rule.from_period)
+            out.append(entry)
+    return out
+
+
+@rail_watch_bp.get("/api/rail-watch/sim-rules")
+def rail_watch_sim_rules():
+    from flask import jsonify
+
+    enabled = rail_rules_enabled()
+    payload = {"ok": True, "enabled": enabled, "source": "bet_slip.RULES",
+               "rules": rail_sim_rules() if enabled else []}
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response
