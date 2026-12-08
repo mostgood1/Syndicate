@@ -66204,3 +66204,12 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - **G3:** q2/q3 shares NEW 0.314/0.203 (inside the league CIs), OLD 0.279/0.234 (outside).
 - verify: `.syndicate/findings_2026-11-16_nfl_segment_regrade_808.md` RESULTS; data in `C:\tmp\nfl_seg808\`.
 - betting change: no
+
+## 2026-12-08 16:29:02Z (10:29 AM CST) -- down-kills-supervisor-jobs (fleet-ops-owner session) -- DEPLOY fleet ff only, no restart: 5e5fa24fc -> 6d73b7cc2 (PR 209 anytime-TD 'no' grading for the cheat-sheets reconcile)
+- what: fleet `git merge --ff-only 6d73b7cc2` at 16:29:02Z (from 5e5fa24fc, 151 commits). No role restarted, no reload-web. The cheat-sheets reconcile (Windows task SyndicateCheatSheetsReconcile, runs scripts/reconcile_cheat_sheets.py from ~/Syndicate) reads the new code at its next run, 12-09 10:50 PM CST. Web picks the range up at its next worker recycle; board children and supervisor jobs at their next start. The supervisor's own code (PR 167 fleet events) loads only at the next `up`.
+- why: the coordinator 16:11Z (PR 209 must be on the fleet before the 12-09 reconcile, when 12-07 drops out of range); the user's own 'OK to take the claim under down-kills-supervisor-jobs and ff ~/Syndicate to 6d73b7cc2' (16:26:02Z, oversight thread).
+- ride-along check (every code commit in 5e5fa24fc..6d73b7cc2): all default-off, record-only, display, scripts or tests, or already approved (07ba90f19 rail greens default ON, display only, the user's 'Merge and switch on'; d014593b7 Kalshi NBA OT grading, classed (b) 12-08 10:15Z). Inert today by env: 1f289772b (acts only when SYNDICATE_NFL_LIVE_DISTRIBUTIONS=cells; the fleet runs `record`); d7b8af490 (acts only with SYNDICATE_NBA_H2_ROWS, absent). PR 212 is NOT in the range.
+- betting change: no
+- gates: claim web (down-kills-supervisor-jobs) 16:26Z; preflight web CLEAR 16:26:30Z (`--allow-mid-build`, an ff restarts nothing; `--expect fleet_head=6d73b7cc2`, baseline 5e5fa24fc read 16:26:30Z). An earlier refresh-worker claim taken as fleet-ops-owner at 16:19Z did not match this session's lane marker; it was not used and expires 17:04Z.
+- verify (MET 16:29:02Z): fleet HEAD 6d73b7cc2; scripts/reconcile_cheat_sheets.py carries the PR 209 lineless yes/no box pass (3 matches). Forward reading OWED: the 12-09 10:50 PM CST reconcile log grades NFL anytime TD 'no' rows (cheat_sheets_reconcile.log), read 12-10 morning.
+- off switch: none needed (script-only fix); revert 08ee8439e on main + ff.
