@@ -327,6 +327,9 @@ AMERICAN_TO_PROBABILITY: list[Impl] = [
 ]
 
 AMERICAN_TO_DECIMAL: list[Impl] = [
+    # ADDED 2026-12-07 (lane `bet-slip`): the bet slip's price math.
+    Impl("american_to_decimal", "syndicate.features.shared.bet_slip", "american_to_decimal",
+         "float() coercion; refuses None/text/NaN AND |price| < 100"),
     Impl("american_to_decimal", "syndicate.features.bankroll_manager", "_american_to_decimal"),
     Impl("american_to_decimal", "syndicate.features.intelligence", "_american_to_decimal",
          "NO zero guard"),
@@ -664,6 +667,9 @@ NOT_A_SCALAR_CONVERTER: dict[str, str] = {
     "scripts/sgp_pjoint_calibration.py:devig": "logit recalibration of a market probability by fitted (a, b); two args, probability in AND out",
     "scripts/sgp_pjoint_calibration.py:fit_devig": "fits the (a, b) logistic coefficients over a list of legs; not a conversion",
     "syndicate/features/shared/decision_record.py:_min_implied_book_total_pct": "reads venue_scope's threshold (a percent); same as the venue_scope entry above",
+    # ADDED 2026-12-07 (lane `bet-slip`).
+    "syndicate/features/shared/bet_slip.py:decimal_to_american": "quotes a take-at BAR, rounded toward the WORSE price on purpose (floor both branches); decimal in, a display price out, never a probability",
+    "syndicate/features/shared/bet_slip.py:take_at_decimal": "(probability, min EV %) -> the decimal price that clears the bar; two args, a threshold not a conversion",
     "syndicate/features/ncaab/source_cards.py:_implied_points": "(total, home spread) -> (away, home) implied team POINTS; takes a Mapping, returns a tuple, no price or probability",
 }
 

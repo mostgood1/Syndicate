@@ -1,0 +1,217 @@
+"""Bet slip (lane `bet-slip`): reachability first (off writes nothing, on writes picks), then the rules, the price bar,
+the ledger, settlement, mark-out and the level promotion. Hermetic: a temporary SYNDICATE_DATA_ROOT."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from syndicate.features.shared import bet_slip as bs
+
+NOW = datetime(2026, 12, 8, 2, 0, tzinfo=timezone.utc)
+DAY = "2026-12-07"
+ON = {"SYNDICATE_BET_SLIP": "on"}
+
+
+@pytest.fixture(autouse=True)
+def root(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("SYNDICATE_BET_SLIP", raising=False)
+    return tmp_path
+
+
+def _cell(price, line, seen=10.0, stale=False):
+    return {"price": price, "line": line, "seen_age_seconds": seen, "stale": stale}
+
+
+def live_total(*, event="e1", p_over=0.62, fair=0.50, qage=20.0, period=1, dk=(-110, -110), fan=(-115, -105),
+               line=148.5, state="live", dk_seen=10.0):
+    return {
+        "sport": "ncaab", "kind": "game", "event_id": event, "market": "totals", "segment": "full", "line": line,
+        "home_team": "UNC", "away_team": "Duke", "commence_time": "2026-12-08T00:00:00Z", "sides": ["over", "under"],
+        "game": {"state": state, "home_score": 70, "away_score": 74},
+        "live_gameline": {"model_home_win_prob": p_over, "market_fair_prob": fair, "priceable": True,
+                          "quote_age_seconds": qage, "state_period": period, "model_total_mean": 152.8,
+                          "state_home_score": 40, "state_away_score": 38},
+        "cells": {"draftkings": {"over": _cell(dk[0], line, dk_seen), "under": _cell(dk[1], line, dk_seen)},
+                  "fanatics": {"over": _cell(fan[0], line), "under": _cell(fan[1], line)}},
+    }
+
+
+def nhl_assists(*, p_over=0.45, fair=0.38, dk_over=150, dk_under=-220):
+    return {
+        "sport": "nhl", "kind": "prop", "event_id": "n1", "market": "ASSISTS", "segment": "full", "line": 0.5,
+        "player_name": "Luke Hughes", "home_team": "NYR", "away_team": "NJD", "commence_time": "2026-12-08T00:10:00Z",
+        "sides": ["over", "under"], "game": {"state": "pregame"},
+        "projection": {"model_prob_over": p_over, "market_fair_prob_over": fair, "projected": 0.6},
+        "cells": {"draftkings": {"over": _cell(dk_over, 0.5, 600), "under": _cell(dk_under, 0.5, 600)}},
+    }
+
+
+def run(grid, sport="ncaab", now=NOW, env=ON):
+    return bs.record_round(grid, sport=sport, date_str=DAY, now=now, env=env)
+
+
+def slip(sport="ncaab"):
+    return json.loads(bs.slip_path(sport, DAY).read_text())
+
+
+def test_off_writes_nothing_on_writes_a_pick(root):
+    assert run([live_total()], env={}) == {"enabled": False}
+    assert not (root / "reports").exists()
+    out = run([live_total()])
+    assert out["enabled"] and out["picks"] == 1 and out["logged"] == 1
+    p = slip()["picks"][0]
+    assert (p["book"], p["side"], p["price"], p["rule_id"], p["level"]) == (
+        "draftkings", "over", -110, "L_ncaab_totals_first", "lean")
+    assert p["stake_units"] == 0.5 and p["other_book"] == {"book": "fanatics", "price": -115}
+
+
+def test_switch_values():
+    assert not bs.bet_slip_enabled({})
+    assert not bs.bet_slip_enabled({"SYNDICATE_BET_SLIP": "shadow"})
+    assert bs.bet_slip_enabled({"SYNDICATE_BET_SLIP": "on"})
+
+
+def test_first_sighting_then_second_half_rule_and_ledger_dedupes():
+    run([live_total(period=1)])
+    later = NOW + timedelta(seconds=60)
+    out = run([live_total(period=1)], now=later)  # not first, first half: no rule fits
+    assert out["picks"] == 0 and slip()["not_a_pick"].get("live_before_rule_period") == 1
+    out = run([live_total(period=2)], now=later + timedelta(seconds=60))
+    assert out["picks"] == 1 and slip()["picks"][0]["rule_id"] == "L_ncaab_totals_2h"
+    run([live_total(period=2)], now=later + timedelta(seconds=90))
+    ids = [p["rule_id"] for p in bs.read_picks("ncaab", DAY)]
+    assert ids == ["L_ncaab_totals_first", "L_ncaab_totals_2h"]
+
+
+def test_small_gap_old_quote_stale_book_and_bad_price_are_not_picks():
+    assert run([live_total(p_over=0.55)])["picks"] == 0
+    assert run([live_total(event="e2", qage=45.0)])["picks"] == 0
+    assert run([live_total(event="e3", dk_seen=400.0, fan=(-115, -105))])["picks"] == 1  # Fanatics still current
+    assert slip()["picks"][0]["book"] == "fanatics"
+    out = run([live_total(event="e4", dk=(-400, 300), fan=(-450, 320))])
+    assert out["picks"] == 0 and slip()["not_a_pick"].get("price_below_take_at") == 1
+
+
+def test_under_side_when_sim_is_below_market():
+    run([live_total(p_over=0.36)])
+    assert slip()["picks"][0]["side"] == "under"
+
+
+def test_take_at_is_the_shrunk_bar():
+    run([live_total()])
+    p = slip()["picks"][0]
+    # p 0.62 vs fair 0.50, k 0.5 -> 0.56; +2% -> decimal 1.8214 -> -122 (rounded toward the worse price).
+    assert p["p_used"] == 0.56 and p["take_at"] == -122
+
+
+def test_nhl_assists_pregame_and_ev_band():
+    out = run([nhl_assists()], sport="nhl")
+    picks = slip("nhl")["picks"]
+    assert out["picks"] == 1 and picks[0]["side"] == "over" and picks[0]["book"] == "draftkings"
+    assert run([nhl_assists(p_over=0.30, fair=0.38)], sport="nhl")["picks"] == 0
+
+
+def test_ncaaf_pregame_only_inside_the_proven_band():
+    def row(p):
+        return {"sport": "ncaaf", "kind": "game", "event_id": "f1", "market": "totals", "segment": "full",
+                "line": 50.5, "sides": ["over", "under"], "game": {"state": "pregame"},
+                "commence_time": "2026-12-20T00:00:00Z",
+                "projection": {"model_prob_over": p, "market_fair_prob_over": 0.50},
+                "cells": {"draftkings": {"over": _cell(-110, 50.5, 60), "under": _cell(-110, 50.5, 60)}}}
+    # -110 = 1.909: p 0.555 -> +5.97% raw (in 5-8); p 0.58 -> +10.7% (outside).
+    assert run([row(0.555)], sport="ncaaf")["picks"] == 1
+    out = run([row(0.58)], sport="ncaaf")
+    assert out["picks"] == 0 and slip("ncaaf")["not_a_pick"].get("outside_proven_ev_band") == 2  # both sides
+
+
+def test_grid_final_settles_and_markout_is_taken_after_300s():
+    run([live_total()])
+    run([live_total(dk=(-125, 105))], now=NOW + timedelta(seconds=310))
+    pid = bs.read_picks("ncaab", DAY)[0]["pick_id"]
+    track = json.loads(bs.track_path("ncaab", DAY).read_text())[pid]
+    assert track["markout_price"] == -125 and track["markout_pct"] > 0  # took -110; 5 min later the book wants -125
+    final = live_total(state="final")
+    final["game"].update({"home_score": 80, "away_score": 75})
+    run([final], now=NOW + timedelta(hours=3))
+    track = json.loads(bs.track_path("ncaab", DAY).read_text())[pid]
+    assert track["result"] == "won"  # 155 > 148.5, over
+
+
+def test_settle_game_line_orientation():
+    assert bs.settle_game_line({"kind": "game", "market": "spreads", "side": "home", "line": -3.5}, 70, 75) == "won"
+    assert bs.settle_game_line({"kind": "game", "market": "spreads", "side": "away", "line": 3.5}, 70, 75) == "lost"
+    assert bs.settle_game_line({"kind": "game", "market": "totals", "side": "under", "line": 145}, 70, 75) == "push"
+    assert bs.settle_game_line({"kind": "game", "market": "h2h", "side": "away"}, 77, 75) == "won"
+
+
+def test_record_promotes_and_drops_on_its_own_record():
+    rule = bs.RULES[0]
+    picks = [{"pick_id": f"p{i}", "rule_id": rule.id, "level": "lean", "sport": "ncaab", "event_id": f"e{i % 40}",
+              "price": -110} for i in range(120)]
+    winning = {f"p{i}": {"result": "won" if i % 10 < 7 else "lost"} for i in range(120)}
+    rec = bs.summarize(picks, winning)
+    assert rec["rules"][rule.id]["games"] == 40 and bs.effective_level(rule, rec) == "bet"
+    losing = {f"p{i}": {"result": "won" if i % 10 < 3 else "lost"} for i in range(120)}
+    assert bs.effective_level(rule, bs.summarize(picks, losing)) == "dropped"
+    assert bs.effective_level(rule, bs.summarize(picks[:20], winning)) == "lean"
+
+
+def test_dropped_rule_shows_no_pick(root):
+    rule = bs.RULES[0]
+    bs._write_json(bs.record_path(), {"rules": {rule.id: {"games": 40, "graded": 120, "roi_lo95": -30.0,
+                                                           "roi_hi95": -5.0}}})
+    out = run([live_total()])
+    assert out["picks"] == 0 and slip()["not_a_pick"].get("rule_dropped_by_record") == 1
+
+
+def test_read_slip_off_and_expiry():
+    assert bs.read_slip([DAY], env={}) == {"enabled": False}
+    run([live_total()])
+    now_view = bs.read_slip([DAY], now=NOW + timedelta(seconds=30), env=ON)
+    assert len(now_view["picks"]) == 1 and not now_view["no_bet"]
+    later = bs.read_slip([DAY], now=NOW + timedelta(seconds=200), env=ON)
+    assert later["picks"] == [] and later["no_bet"]
+
+
+def test_api_and_page(monkeypatch):
+    from flask import Flask
+
+    from syndicate.blueprints.bet_slip import bet_slip_bp
+
+    app = Flask(__name__, template_folder=str(__import__("pathlib").Path(bs.__file__).resolve().parents[2] / "templates"))
+    app.register_blueprint(bet_slip_bp)
+    client = app.test_client()
+    assert client.get("/api/bet-slip").get_json() == {"enabled": False}
+    assert b"switched off" in client.get("/bet-slip").data
+    monkeypatch.setenv("SYNDICATE_BET_SLIP", "on")
+    body = client.get("/api/bet-slip").get_json()
+    assert body["enabled"] and body["no_bet"] and body["picks"] == []
+    assert b"No bet" in client.get("/bet-slip").data or b"list" in client.get("/bet-slip").data
+
+
+def test_never_raises_into_the_grid_build(monkeypatch):
+    monkeypatch.setattr(bs, "_record_round", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    assert bs.record_round([live_total()], sport="ncaab", date_str=DAY, env=ON)["error"].startswith("RuntimeError")
+
+
+def test_grid_build_calls_the_slip(monkeypatch):
+    """Reachability of the hook: the grid builder's module imports and calls record_round."""
+    import inspect
+
+    from syndicate.features.shared import book_grid_artifact as bga
+
+    src = inspect.getsource(bga._build_book_grid_artifact)
+    assert "record_round(grid, sport=sport, date_str=date_str)" in src
+
+
+def test_worker_rebuilds_record_with_grid_final_results():
+    run([live_total()])
+    final = live_total(state="final")
+    final["game"].update({"home_score": 80, "away_score": 75})
+    run([final], now=NOW + timedelta(hours=3))
+    rec = json.loads(bs.record_path().read_text())
+    assert rec["dates"] == [DAY] and rec["all"]["all"]["graded"] == 1 and rec["all"]["all"]["won"] == 1
+    assert not bs.maybe_refresh_record(NOW + timedelta(hours=3, seconds=60))  # throttled to every 10 min

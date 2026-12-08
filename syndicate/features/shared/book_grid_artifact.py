@@ -861,6 +861,14 @@ def _build_book_grid_artifact(sport: str, date_str: str, *, max_rows: int) -> di
         if market_name and row_kind:
             market_kinds.setdefault(market_name, row_kind)
 
+    # BET SLIP (lane `bet-slip`, display-only, SYNDICATE_BET_SLIP absent = off): the DraftKings / Fanatics picks of
+    # this build, logged and graded at the price shown. Pre-bound, on the rows this build already holds; never raises.
+    from syndicate.features.shared.bet_slip import bet_slip_build_line, record_round
+
+    bet_slip_result = record_round(grid, sport=sport, date_str=date_str)
+    if bet_slip_result.get("enabled"):
+        print(bet_slip_build_line(bet_slip_result), flush=True)
+
     # Summary BEFORE the bound: coverage must describe the real surface, not the
     # slice that happened to fit.
     summary = book_grid_summary(grid)
