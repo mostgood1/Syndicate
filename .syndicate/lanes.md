@@ -272,6 +272,7 @@ death, never life — do not invert it.
 - Verification: fleet dry run over 11-09..11-16: graded-opinion coverage per sport x family x phase x clock bucket with its denominator; weights-0 equals the prior; held-out report printed; tests pass; gate registration pushed before its data
 - Blocked by: none
 - **KALSHI RE-CHECK 2 REGISTERED `[2026-12-02 2:42 PM CST]`** (user "Yes, re-register it"): same rule, kit and validity as the 11-25 registration; NBA slates 12-09..12-20, train to 12-15, test 12-16..12-20, V2 span 2026-12-09T08:00Z..2026-12-21T08:00Z. Base snapshot by task `engine-learner-kalshi-recheck2-snap-1208` (12-08 4:00 PM CST, backup 8:00 PM); read by task `engine-learner-kalshi-recheck2-1221` (12-21 11:30 AM CST, backup 3:30 PM). All four tasks in Bypass mode. M2b stays held until then. Findings "POST-#834 RE-CHECK 2: registered".
+- **12-08 4:01 PM CST: Kalshi re-check 2 BASE SNAPSHOT** taken 2026-12-08T22:01:00+00:00 (`KCHECK2_BASE_SHA256 ffd52a8c877d00cd...`, findings section "RE-CHECK 2 base snapshot"). The read is task `engine-learner-kalshi-recheck2-1221`, Mon 12-21 11:30 AM CST.
 ### ncaab-total-overprojection — OPEN — opened 2026-11-16 — session b1d2088f-b4a3-474a-99c8-8fd14e19d2c2
 - Area: college-basketball (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
 - Cross-area: board live-rail surfaces (claims paths in those areas' scope; recorded 2026-11-29 from check_area_owners.py)
