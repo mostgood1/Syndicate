@@ -259,9 +259,9 @@ def test_live_lens_game_payload_on_drops_the_boxscore_call(monkeypatch):
 
 # --- the worker tick (nhl/live_resim.py build_live_lens_snapshot) ---------------------------------------
 
-def _tick(monkeypatch, *, fetched=(GAME_CHI, GAME_BOS), **kwargs):
+def _tick(monkeypatch, *, fetched=(GAME_CHI, GAME_BOS), budget_seconds=1.0, **kwargs):
     monkeypatch.setattr(LR, "fetch_score_rows", lambda d, **kw: [copy.deepcopy(g) for g in fetched])
-    return LR.build_live_lens_snapshot(DATE, sims=10, budget_seconds=1.0, slate_features=[],
+    return LR.build_live_lens_snapshot(DATE, sims=10, budget_seconds=budget_seconds, slate_features=[],
                                        player_stats_fetch_json=lambda url: {}, **kwargs)
 
 
@@ -285,9 +285,13 @@ def test_tick_snapshot_is_the_same_with_the_switch_on(monkeypatch):
     """The write rides the tick; it changes nothing the tick publishes (generatedAt and timing aside)."""
     def _strip(s):
         return {k: v for k, v in s.items() if k not in {"generatedAt", "elapsedSeconds"}}
-    off = _tick(monkeypatch)
+    # NO WALL-CLOCK BUDGET HERE (flaked once on CI, 2026-12-07): with 1 s, a slow runner can exhaust the budget on one
+    # tick and not the other, so the two snapshots differ in which games were re-simmed, not in anything the switch
+    # does. A budget no run can reach makes both ticks sim every game; the comparison is then about the switch alone.
+    off = _tick(monkeypatch, budget_seconds=1e9)
     monkeypatch.setenv(ws.WRITE_ENV, "on")
-    on = _tick(monkeypatch)
+    on = _tick(monkeypatch, budget_seconds=1e9)
+    assert off["coverage"] == on["coverage"]  # same games simmed: neither tick ran out of budget
     for snap in (off, on):
         for game in snap["games"]:
             for lane in game["gameLens"]:

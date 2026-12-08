@@ -217,4 +217,119 @@ def test_fleet_copy_is_written_atomically_and_never_raises(tmp_path):
     assert not (out.parent / "index.html.tmp").exists()
     blocker = tmp_path / "file_not_dir"
     blocker.write_text("x", encoding="utf-8")
-    assert mod.write_fleet_copy("<html>y</html>", str(blocker)).startswith("FAILED(")
+    failed = mod.write_fleet_copy("<html>y</html>", str(blocker), retry_wait_s=0)
+    assert failed.startswith("FAILED(") and "@mkdir" in failed  # names the step, not just the class
+
+
+def test_fleet_copy_retries_a_refused_replace_once(tmp_path, monkeypatch):
+    # 2026-12-04 10:13 CST: os.replace over \\wsl.localhost refused once under host paging; the next run copied.
+    import importlib.util, sys
+    from pathlib import Path as _P
+    spec = importlib.util.spec_from_file_location(
+        "_ow_fleet_retry", _P(__file__).resolve().parents[1] / "scripts" / "owner_watch" / "build_owner_watch.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    real = mod.os.replace
+    calls = []
+
+    def flaky(a, b):
+        calls.append(1)
+        if len(calls) == 1:
+            raise PermissionError(13, "Permission denied", str(b))
+        return real(a, b)
+
+    monkeypatch.setattr(mod.os, "replace", flaky)
+    got = mod.write_fleet_copy("<html>z</html>", str(tmp_path), retry_wait_s=0)
+    assert got.startswith("ok(retry after PermissionError@replace: ") and len(calls) == 2
+    out = tmp_path / "reports" / "owner_watch" / "index.html"
+    assert out.read_text(encoding="utf-8") == "<html>z</html>"
+    assert not (out.parent / "index.html.tmp").exists()
+
+    calls.clear()
+    monkeypatch.setattr(mod.os, "replace", lambda a, b: (_ for _ in ()).throw(PermissionError(13, "Permission denied")))
+    got = mod.write_fleet_copy("<html>w</html>", str(tmp_path), retry_wait_s=0)
+    assert got.startswith("FAILED(PermissionError@replace: ") and out.read_text(encoding="utf-8") == "<html>z</html>"
+    assert not (out.parent / "index.html.tmp").exists()
+
+
+def test_soccer_game_final_in_match_box_is_neither_live_nor_stale(tmp_path):
+    """12-05/06: soccer rows carry no live_state_as_of, so a finished match read as LIVE STALE until it aged out."""
+    import datetime as dt
+    root, cache = tmp_path / "data", tmp_path / "cache"
+    cache.mkdir()
+    d = root / "soccer_source/data/live_gameline_ledger"
+    d.mkdir(parents=True)
+    rows = []
+    for eid, pk, home, away in (("h1", 701, "Ajax", "Utrecht"), ("h2", 702, "Genoa", "Lecce")):
+        r = _row("2026-12-06T15:00:00+00:00", eid=eid)
+        r.update(sport="soccer", home_team=home, away_team=away, game_pk=pk, live_state_as_of=None)
+        rows.append(r)
+    (d / "live_gameline_ledger_2026-12-06.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    ls = root / "soccer_source/ned.1/api/live_state"
+    ls.mkdir(parents=True)
+    (ls / "live_state_2026-12-06.json").write_text(json.dumps(
+        {"match_box": {"701": {"final": True, "status_state": "post"}, "702": {"final": False, "status_state": "in"}}}))
+    scan = ow.scan_sport(str(root), "soccer", cache)
+    assert scan["games"]["h1"]["game_pk"] == "701"
+    assert ow.soccer_final_ids(str(root)) == {"701"}
+    scan["_finals"] = ow.soccer_final_ids(str(root))
+    now = dt.datetime(2026, 12, 6, 15, 10, tzinfo=dt.timezone.utc)
+    _, n_live, _ = ow.game_rows("soccer", "soccer", scan, now, False)
+    assert n_live == 1
+    assert len(scan["_stale_games"]) == 1 and "Genoa" in scan["_stale_games"][0]
+
+
+def test_game_with_refused_resim_stays_live_by_its_newest_row(tmp_path):
+    """12-06: WSH @ TEN kept writing game_state=live rows without live_state_as_of after its re-sim was refused
+    (key_player_out); the frozen live_state_as_of dropped it from the live count."""
+    import datetime as dt
+    root, cache = tmp_path / "data", tmp_path / "cache"
+    cache.mkdir()
+    rows = [_row("2026-12-06T18:11:00+00:00", eid="g1")]
+    later = _row("2026-12-06T18:39:00+00:00", eid="g1")
+    later.update(live_state_as_of=None, state_home_score=None, state_away_score=None)
+    rows.append(later)
+    _ledger(root, rows)
+    scan = ow.scan_sport(str(root), "ncaab", cache)
+    assert scan["games"]["g1"]["last_row_game_state"] == "live"
+    now = dt.datetime(2026, 12, 6, 18, 40, tzinfo=dt.timezone.utc)
+    _, n_live, _ = ow.game_rows("ncaab", "ncaab", scan, now, False)
+    assert n_live == 1 and scan["_stale_games"] == []
+    # a game whose newest row is not live stays out once its state is old
+    s2 = dict(scan, games={"g1": dict(scan["games"]["g1"], last_row_game_state="final")})
+    _, n_live2, _ = ow.game_rows("ncaab", "ncaab", s2, now, False)
+    assert n_live2 == 0
+
+
+def test_game_final_on_the_board_chips_is_neither_live_nor_stale(tmp_path, monkeypatch):
+    """12-06: BUF @ NE / MIL @ UTA stayed LIVE, then STALE "no ledger row", for 15 min after the final (the ledger
+    stops at the final; the live state is still fresh). The board's game chips say final."""
+    import datetime as dt
+    root, cache = tmp_path / "data", tmp_path / "cache"
+    cache.mkdir()
+    rows = []
+    for eid, home, away in (("g1", "Utah Jazz", "Milwaukee Bucks"), ("g2", "Houston Rockets", "Dallas Mavericks")):
+        r = _row("2026-12-06T18:20:00+00:00", eid=eid)
+        r.update(home_team=home, away_team=away, live_state_as_of="2026-12-06T18:20:00+00:00")
+        rows.append(r)
+    _ledger(root, rows)
+    scan = ow.scan_sport(str(root), "ncaab", cache)
+    now = dt.datetime(2026, 12, 6, 18, 30, tzinfo=dt.timezone.utc)
+    _, n_live, _ = ow.game_rows("ncaab", "ncaab", scan, now, False)
+    assert n_live == 2 and len(scan["_stale_games"]) == 2  # before: both read LIVE STALE
+    scan["_chip_finals"] = frozenset({("ncaab", "milwaukee bucks", "utah jazz")})
+    _, n_live, _ = ow.game_rows("ncaab", "ncaab", scan, now, False)
+    assert n_live == 1 and len(scan["_stale_games"]) == 1 and "Houston" in scan["_stale_games"][0]
+
+
+def test_chip_finals_fetch_failure_hides_nothing(monkeypatch):
+    import urllib.request
+
+    def boom(*a, **k):
+        raise OSError("down")
+
+    monkeypatch.setattr(urllib.request, "urlopen", boom)
+    ow.chip_final_matchups.cache_clear()
+    assert ow.chip_final_matchups("2026-12-06") == frozenset()
+    ow.chip_final_matchups.cache_clear()

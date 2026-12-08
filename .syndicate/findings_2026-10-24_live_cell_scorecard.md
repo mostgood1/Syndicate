@@ -931,6 +931,57 @@ fills**: `taker_fill_cost_dollars` None on every row, and all 6 retained `MAKER_
 `filled_as=maker taker_cost=0.0`. Fills of 11-24..11-25 predate the retained logs (oldest 11-25 17:19Z). 0 `FAIR_CANCEL`.
 Maker shadow 11-30: 1,090 counted, all `CONTINUE`; soccer:totals (600 settled) still has only its 11-23 look.
 
+## s16. Test B LOOK 6 + 2026-W49 `[read 2026-12-07 15:06-15:40Z, fleet ledger, read-only; scheduled Monday read]`
+
+**Substrate.** Ledger dump 15:06:15Z: 88,872 rows, `live_document_read_ok=True`, newest submit 15:04:33Z. Join run chunked
+from the start (7 chunks by submitted_at, each `prlimit --as=5GB`, nice 19; 15:06-15:23Z), because the single-process join
+was OOM-killed at 77.6k rows on 11-30 and no chunked `quotes` mode has landed. Result 54,062 orders, 16,092 Pinnacle at
+submit, 52,374 consensus, 39,330 capture-age known. **Exactness check:** all 46,495 rows of the 11-30 join reappear with
+identical Pinnacle, consensus and close edges (0 differ). as_of 2026-12-07T00:00:00Z (42.35 days since REG).
+
+**Test B LOOK 6** (49,020 settled orders since REG). Status unchanged from LOOK 5: **P1 FUTILITY holds, P2 CONFIRMED
+holds.** Both remain recommendations to the user; nothing reads them and nothing was acted on.
+
+| arm | n | games | staked | P&L | ROI flat | CI95 | close edge pp (n) | status |
+|---|---|---|---|---|---|---|---|---|
+| P1 Pinnacle >= +0.4 | 2,710 | 750 | $4,031.47 | -$276.29 | -6.8% | [-13.0, -0.6] | +0.73 (2,486) | FUTILITY (upper < 0); PASS false |
+| P2 Pinnacle < 0 | 10,498 | 1,115 | $12,486.78 | -$532.22 | -3.8% | [-6.6, -1.3] | -2.30 (10,219) | CONFIRMED |
+| C1 consensus >= +0.4 | 8,473 | 1,912 | $10,797.58 | -$497.23 | -4.7% | [-8.4, -1.2] | +0.64 (7,504) | control |
+| C1-only | 7,345 | 1,862 | $9,278.04 | -$380.19 | -4.3% | [-8.1, -0.4] | +0.54 (6,407) | |
+| population | 49,020 | 2,891 | $59,029.15 | -$3,031.20 | -4.6% | [-6.1, -3.2] | -1.70 (17,982) | |
+
+C2 = -2.5pp (look 5 -2.6, look 4 -1.7, look 3 -4.4, look 2 -0.6, look 1 +2.5). P1 capture age: <= 2m n 1,227 / 485 g
+-5.5% [-14.0, +3.5]; **> 2m n 1,475 / 565 g -8.1% [-16.0, -1.6]**; unknown n 8. The <= 2m arm fell from -1.3% at look 5;
+the stale-capture gap narrowed. NCAAB still has 0 Pinnacle coverage (7,328 orders since REG).
+
+**W49 live** (11-30..12-07, settled, CI90 flat by game): Kalshi pregame 18 bets / 17 g, $49.20, +$16.22, +13.6% [-12, +36];
+**Kalshi in-game 31 / 31 g, $81.15, -$26.31, -34.4% [-57, -10] LOSES** (last week's +25.6% EDGE reversed; one week, n 31);
+Polymarket pregame 17 / 15 g, $6.51, -$3.87, -37.9% [-64, -8] LOSES. **Total 66 bets, $136.86 staked, -$13.96 (-10.2%)**,
+down from 158 / $194.53 in W48. Drops: live not_filled 154. Live families n >= 8: Kalshi NBA h2h 16 / 16 g -14.8%
+[-48, +18] unproven; Kalshi NHL spread 8 / 8 g -38.9% [-83, +6] thin. Live Kalshi 55-75c 41 / 40 g -23.6% [-43, -4] LOSES.
+Ladder: Kalshi pregame 2,664 / 488 g -7.5% [-11, -4] LOSES; Kalshi in-game 1,182 / 278 g -0.1% [-5, +5], Polymarket pregame
+2,003 / 444 g -2.5% [-7, +2], Polymarket in-game 684 / 217 g -3.2% [-9, +1] unproven. Paper Kalshi 55-75c 69 / 48 g +14.4%
+[+2, +27] EDGE; all paper headlines unproven.
+
+**Gate** (evaluated 15:21:11Z, 68 cells): **0 new trips**, 7 tripped (same set as 11-30), no re-arm, and no anchored
+`[live_cell_gate] CELL_TRIP|CELL_REARM` line dated 11-30..12-07 in the retained logs.
+
+**Nightly flags 12-07** (13:30:05Z): 184 (161 LOSES / 23 EDGE), down from 205 (183 / 22) on 11-30; vs 12-06, 27 new and 30
+cleared; vs 11-30, 47 new and 68 gone. Live EDGE now: all-time `kalshi|ncaaf|spread|40-55c|pregame` n 100 / 96 g +13.5%
+[+1.3, +25.5] (lower bound down from +2.0); `kalshi|nhl|h2h|55-75c|in_game` n 17 +25.9% [+0.2, +48.6] (all-time and
+since-10-20; thin). Gone since 11-30: `kalshi|nhl|h2h` family, `kalshi|nhl|spread|55-75c|in_game`, since-10-20
+`kalshi|nfl|h2h`. New live LOSES: since-10-20 `kalshi|ncaaf|h2h` n 54 / 51 g -14.7% [-29.2, -0.1] (matches the 11-29 gate
+trip); last_7d headlines `kalshi|in_game` n 28 -26.4% and `polymarket|pregame` n 23 -28.4%. Multiple-comparison caution
+applies.
+
+**Maker pilot** (last copy per key): 97 posts, 57 filled / 39 cancelled / 1 failed / 0 resting; since 11-30 by submit, 8
+filled and 3 cancelled. 57 settled fills (34 won), $300.21 staked, **held +$26.24, realised +$15.96** (11-30: held +$8.29,
+realised -$0.16). The 8 fills settled since the 11-30 read (6 won, $41.74): held +$17.95, realised +$16.12. Early exits this
+week gave up $14.66 on 5 winners and saved $12.86 on 2 losers, net -$1.80. **0 taker fills**: `taker_fill_cost_dollars`
+None on every row, and all 4 retained `MAKER_PILOT FILL` lines (12-03..12-06) read `filled_as=maker taker_cost=0.0`. Fills
+of 11-30..12-02 predate the retained logs (oldest 12-03 08:32Z); the ledger covers them. 0 `FAIR_CANCEL`. Maker shadow
+12-07: 1,214 counted, all `CONTINUE`; soccer:totals (696 settled) still has only its 11-23 look.
+
 ## s5. Running it
 
 **NIGHTLY JOB (built 2026-10-24, NOT LIVE until the coordinator's restart).**

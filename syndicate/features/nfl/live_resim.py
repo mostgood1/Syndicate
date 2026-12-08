@@ -711,6 +711,12 @@ def build_game_lens(
             # Display only: `game_chip_intervals._display_only_block` shows it as the chip's projected final. The
             # source stays `pregame`, so `live_gameline_join` indexes nothing from this lane and prices nothing.
             lane["displayProjection"] = {**result.display, "liveStateAsOf": as_of}
+        if isinstance(state, NflLiveGameState):
+            # DISPLAY ONLY (lane nfl-live-cells, coordinator 12-06): a refused game still has a score. Without it a
+            # band-refused game read "None-None" on the 12-06 late window (BUF @ NE, CAR @ MIN). Same keys as an
+            # accepted lane; the lane stays `pregame`, so nothing prices from it.
+            lane["live_state"] = {"period": state.period, "clock_seconds": state.clock_seconds,
+                                  "home_score": state.home_score, "away_score": state.away_score}
         return [lane]
     lane = {
         "source": LIVE_RESIM_LENS_SOURCE,
@@ -1285,6 +1291,18 @@ def build_live_lens_snapshot(
         [item[3] for item in prepared], env=env, summaries_out=anchor_summaries)
     anchor_ctx = (_close_anchor.TickContext(mode_=anchor_mode, date_str=str(date_str), summaries=anchor_summaries)
                   if anchor_mode != "off" else None)
+    # PER-CELL DISTRIBUTIONS (lane `nfl-live-cells`, 2026-12-06): ABSENT IS OFF, and off runs none of it.
+    from syndicate.features.nfl import live_distributions as _cells
+
+    cells_on = _cells.wants_unguarded_result(env)
+    cells_tally = {"recorded": 0, "priced_spreads": 0, "priced_totals": 0}
+    # KEY EXIT RE-SIM (lane `nfl-key-exit-resim`, 2026-12-06): ABSENT IS OFF, and off runs none of it --
+    # a starting QB's exit then refuses the game `key_player_out` exactly as before.
+    from syndicate.features.nfl import live_key_exit as _key_exit
+
+    key_exit_on = _key_exit.enabled(env)
+    key_exit_table = _key_exit.load_table() if key_exit_on else None
+    key_exit_tally: dict[str, int] = {}
 
     started = time.monotonic()
     out_games: list[dict[str, Any]] = []
@@ -1292,10 +1310,23 @@ def build_live_lens_snapshot(
     for _remaining, names, resolved, live_row in prepared:
         state: Any = None
         anchor_block: dict[str, Any] | None = None
+        cells_block: dict[str, Any] | None = None
         exit_status = exit_statuses.get(
             str((live_row or {}).get("event_id") or "").strip() if isinstance(live_row, Mapping) else ""
         )
         exit_refusal = gameline_refusal(exit_status)
+        key_exit_block: dict[str, Any] | None = None
+        key_exit_ratings: tuple[float, float, float, float] | None = None
+        if exit_refusal is not None and key_exit_on and not isinstance(resolved, NflResimRefusal):
+            _h = ratings.get(names["home_team"], (0.0, 0.0))
+            _a = ratings.get(names["away_team"], (0.0, 0.0))
+            key_exit_ratings, key_exit_block = _key_exit.adjust(
+                exit_status.key_players_out, home_code=names["home_team"], away_code=names["away_team"],
+                ratings=(float(_h[0]), float(_h[1]), float(_a[0]), float(_a[1])), table=key_exit_table)
+            _k = "applied" if key_exit_ratings is not None else str(key_exit_block.get("refused"))
+            key_exit_tally[_k] = key_exit_tally.get(_k, 0) + 1
+            if key_exit_ratings is not None:
+                exit_refusal = None
         if isinstance(resolved, NflResimRefusal):
             result: Any = resolved
         elif exit_refusal is not None:
@@ -1312,12 +1343,18 @@ def build_live_lens_snapshot(
             state = resolved
             home_off, home_def = ratings.get(names["home_team"], (0.0, 0.0))
             away_off, away_def = ratings.get(names["away_team"], (0.0, 0.0))
+            if key_exit_ratings is not None:
+                home_off, home_def, away_off, away_def = key_exit_ratings
             result = resim_live_game(
                 state,
                 home_offense=float(home_off), home_defense=float(home_def),
                 away_offense=float(away_off), away_defense=float(away_def),
-                sims=n_sims, env=env, band_guard=anchor_ctx is None,
+                sims=n_sims, env=env, band_guard=anchor_ctx is None and not cells_on,
             )
+            if cells_on:
+                # Keep the histograms of an in-band tick, then restore the band refusal exactly as before.
+                cells_block = _cells.record_block(result, state)
+                result = _cells.guarded(result, anchor_active=anchor_ctx is not None, state=state, env=env)
             if anchor_ctx is not None:
                 result, anchor_block = _close_anchor.resolve(
                     result, state=state,
@@ -1341,14 +1378,31 @@ def build_live_lens_snapshot(
             "home_code": names["home_team"],
             "gameLens": build_game_lens(state, result, live_state_as_of=generated_at),
         })
+        if cells_on:
+            for key, value in _cells.attach(out_games[-1]["gameLens"], cells_block, state, env).items():
+                cells_tally[key] += value
         if exit_status is not None:
             out_games[-1]["playersOut"] = exit_status.to_dict()["players_out"]
+            if key_exit_ratings is not None:
+                # The hold (`live_player_exit_hold`) lets this game's LINES trade; the player stays out
+                # for his own props (`modelled` is left False, so the props join still refuses him).
+                _adj = {str(x.get("player")) for x in key_exit_block.get("applied") or ()}
+                for _p in out_games[-1]["playersOut"]:
+                    if _p.get("key") and str(_p.get("player")) in _adj:
+                        _p["gamelineModelled"] = True
+        if key_exit_block is not None:
+            out_games[-1]["keyExitResim"] = key_exit_block
         if anchor_block is not None:
             out_games[-1]["closeAnchor"] = anchor_block
         box_targets.append((out_games[-1], live_row))
 
     coverage = summarise(out_games)
     coverage["budget_seconds"] = budget
+    if key_exit_on:
+        coverage["key_exit_resim"] = dict(key_exit_tally, table_loaded=key_exit_table is not None)
+        if key_exit_tally:
+            print("[nfl_live_resim] KEY_EXIT_RESIM "
+                  + " ".join(f"{k}={v}" for k, v in sorted(key_exit_tally.items())), flush=True)
     coverage["elapsed_seconds"] = round(time.monotonic() - started, 3)
     # LIVE BOX SCORES, after every re-sim (lane `nhl-nfl-live-prop-actuals`, 2026-11-09). Live NFL props
     # had no Actual on the board (0 of 140 measured 01:31Z, SNF TB@CHI), and the board join must not
@@ -1358,6 +1412,10 @@ def build_live_lens_snapshot(
     # has a box. One GET per in-progress game per tick, under its own wall clock. Never raises.
     coverage["live_player_stats"] = _attach_live_player_stats(box_targets)
     coverage["player_exits"] = exit_tally
+    if cells_on:
+        coverage["live_distributions"] = {"mode": _cells.mode(env), **cells_tally}
+        print("[nfl_live_resim] LIVE_DISTRIBUTIONS_TICK "
+              + " ".join(f"{k}={v}" for k, v in coverage["live_distributions"].items()), flush=True)
     if anchor_ctx is not None:
         coverage["close_anchor"] = anchor_ctx.coverage()
         print("[nfl_live_resim] CLOSE_ANCHOR_TICK "

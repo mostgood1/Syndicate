@@ -68,7 +68,7 @@ LOG_TAG = "[live_gameline_orientation] COLLEGE_ORIENTATION_JOIN"
 
 # Values that do not depend on which team is called home.
 SIDE_FREE_FIELDS = frozenset({
-    "sims_run", "total_mean", "total_runs_dist", "margin_anchored", "as_of", "score_changed_at",
+    "sims_run", "total_mean", "total_runs_dist", "margin_anchored", "margin_withheld", "as_of", "score_changed_at",
     "state_period", "state_clock_seconds", "carried_forward", "lane", "game_pk", "start_epoch",
     "analytic_std_err", "sport", "segment", "segment_settled", "segment_margin_unanchored",
 })

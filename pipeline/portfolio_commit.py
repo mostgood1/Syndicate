@@ -1331,6 +1331,18 @@ def _capture_polymarket_quotes(
         by_sport: dict[str, list[dict[str, Any]]] = {}
         no_sport = 0
         identity_stamped = 0
+        # WHICH LEAGUES' PROP QUOTES REACH THE QUOTE LOG  [2026-12-04, lane portfolio-monitor]. The join may
+        # admit NBA/NHL props (`SYNDICATE_POLYMARKET_PROP_LEAGUES`) so the live verdict can say the venue
+        # LISTS them; recording their prices is a separate, later step, because a venue-direct quote enters
+        # the book grid's de-vig and best price -- and so the fair and EV every venue's bets are sized on.
+        # That is a betting change. `SYNDICATE_POLYMARKET_PROP_CAPTURE_LEAGUES` (comma list) names them;
+        # absent = MLB only, today's capture.
+        _capture_leagues = {"mlb"} | {
+            t.strip().lower()
+            for t in str(os.environ.get("SYNDICATE_POLYMARKET_PROP_CAPTURE_LEAGUES") or "").split(",")
+            if t.strip()
+        }
+        prop_capture_held = 0
         for match in matches:
             if not isinstance(match, Mapping):
                 continue
@@ -1338,7 +1350,13 @@ def _capture_polymarket_quotes(
             if not sport:
                 no_sport += 1
                 continue
+            if str(match.get("player_name") or "").strip() and sport not in _capture_leagues:
+                prop_capture_held += 1
+                continue
             by_sport.setdefault(sport, []).append(dict(match))
+        if prop_capture_held:
+            print(f"[portfolio_commit] POLYMARKET_PROP_CAPTURE_HELD props={prop_capture_held} "
+                  f"leagues={sorted(_capture_leagues)}", flush=True)
 
         captured = 0
         appended_by_sport: dict[str, int] = {}
@@ -1433,9 +1451,13 @@ class _VenueResolvers(tuple):
     # non-empty one -- `TypeError: nonempty __slots__ not supported for subtype
     # of 'tuple'` -- and the attribute is the whole point of the class.
 
-    def __new__(cls, price, ticker, withheld_by: str | None = None):
+    def __new__(cls, price, ticker, withheld_by: str | None = None, listed=None):
         self = super().__new__(cls, (price, ticker))
         self.withheld_by = str(withheld_by).strip() if withheld_by else None
+        # `listed`: a price resolver over the venue's WITHHELD prop matches, or None. Read by the venue
+        # scope ONLY to name a refusal truthfully ("lists it, prop orders off" rather than "doesn't list
+        # it"); it never prices a row. See `_polymarket_price_resolver`.
+        self.listed = listed
         return self
 
 
@@ -1665,7 +1687,19 @@ def _polymarket_price_resolver(selected_date: str | None):
     props_armed = str(
         os.environ.get("SYNDICATE_POLYMARKET_PROP_RESOLVERS") or ""
     ).strip().lower() in {"1", "on", "true", "yes"}
+    # THE WITHHELD PROPS, KEPT FOR ONE PURPOSE: naming the refusal. Without this the live verdict told the
+    # user "Polymarket doesn't list it" for props the venue DOES list (user 2026-12-04: "all props saying
+    # polymarket doesnt have them BUT they do"). Built only when the NBA/NHL prop admission is on
+    # (`SYNDICATE_POLYMARKET_PROP_LEAGUES` non-empty), so absent = today, byte for byte.
+    listed = None
     if prop_matches and not props_armed:
+        try:
+            from syndicate.features.shared.polymarket_board_join import admitted_prop_leagues
+
+            if admitted_prop_leagues() - {"mlb"}:
+                listed = polymarket_price_resolver(prop_matches)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[portfolio_commit] POLYMARKET_PROP_LISTED_FAILED {type(exc).__name__}: {exc}", flush=True)
         matches = [m for m in matches if not str(m.get("player_name") or "").strip()]
     print(
         "[portfolio_commit] POLYMARKET_PROP_RESOLVERS"
@@ -1687,7 +1721,11 @@ def _polymarket_price_resolver(selected_date: str | None):
                 if (prop_matches and not props_armed)
                 else None
             ),
+            listed=listed,
         )
+    if listed is not None:
+        return _VenueResolvers(polymarket_price_resolver(matches), polymarket_ticker_resolver(matches),
+                               listed=listed)
     return polymarket_price_resolver(matches), polymarket_ticker_resolver(matches)
 
 
@@ -1703,7 +1741,116 @@ def _board_rows_for_join(selected_date: str | None) -> list[dict]:
 
     shortlist = read_layer2_shortlist(str(selected_date or ""))
     rows = (shortlist or {}).get("rows") if isinstance(shortlist, dict) else None
-    return [r for r in (rows or []) if isinstance(r, dict)]
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    # The joins must see the same rows the commit prices, so the order
+    # candidates are merged here too (absent flag = the shortlist unchanged).
+    rows, _report = merge_order_candidates(rows, str(selected_date or ""))
+    return rows
+
+
+# ORDER CANDIDATES READER (lane portfolio-monitor, 2026-12-06; board writer in
+# `layer2_order_candidates`, PR #183). The props census measured the order path
+# reaching ~15% of prop rows (NBA 384 of 2,420; NHL Kalshi props 237 of 753
+# against the shortlist vs 524 against the grid) because it read the DISPLAY
+# shortlist, whose per-sport / total / per-game caps bound what a person reads.
+# The board now writes every value-floor PROP row, taken before those caps, to
+# `<data_root>/layer2/order_candidates/order_candidates_<date>.json`. Under this
+# flag the commit (and its venue joins) read those rows beside the shortlist.
+# Candidates carry the board's own `suggested` stamp (`_stamp_suggested` runs on
+# every candidate before `select_shortlist`), so `suggested_rows` still gates
+# them exactly like shortlist rows. ABSENT = OFF; ON is a betting change.
+ORDER_CANDIDATES_READER_ENV = "SYNDICATE_PORTFOLIO_ORDER_CANDIDATES"
+ORDER_CANDIDATES_MAX_AGE_S = 2 * 3600.0
+
+
+def order_candidates_reader_enabled() -> bool:
+    raw = str(os.environ.get(ORDER_CANDIDATES_READER_ENV) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def _candidate_identity(row: Mapping[str, Any]) -> tuple:
+    line = row.get("line")
+    try:
+        line = round(float(line), 2)
+    except (TypeError, ValueError):
+        line = None
+    return (
+        str(row.get("sport") or "").strip().lower(),
+        str(row.get("event_id") or ""),
+        str(row.get("market") or "").strip().lower(),
+        str(row.get("segment") or "full").strip().lower() or "full",
+        str(row.get("player_name") or "").strip().lower(),
+        line,
+        str(row.get("side") or row.get("selection") or "").strip().lower(),
+    )
+
+
+def merge_order_candidates(
+    rows: list,
+    selected_date: str,
+    *,
+    read: Any = None,
+    enabled: bool | None = None,
+    now: float | None = None,
+) -> tuple[list, dict[str, Any]]:
+    """`(rows + candidate prop rows not already present, report)`.
+
+    Every refusal is NAMED in the report and leaves `rows` unchanged:
+    `module_absent` (the writer has not landed), `artifact_absent`,
+    `date_mismatch`, `stale` (older than ORDER_CANDIDATES_MAX_AGE_S: a writer
+    switched off mid-day must not leave a frozen list in the order path).
+    """
+    if not (order_candidates_reader_enabled() if enabled is None else enabled):
+        return rows, {"enabled": False}
+    report: dict[str, Any] = {"enabled": True, "shortlist_rows": len(rows)}
+    if read is None:
+        try:
+            from syndicate.features.shared.layer2_order_candidates import read_order_candidates as read
+        except ImportError:
+            report["status"] = "module_absent"
+            return rows, report
+    payload = read(selected_date)
+    if not isinstance(payload, Mapping):
+        report["status"] = "artifact_absent"
+        return rows, report
+    if str(payload.get("date") or "") != str(selected_date):
+        report["status"] = "date_mismatch"
+        return rows, report
+    stamp = str(payload.get("generated_at") or "")
+    try:
+        from datetime import datetime as _dt
+
+        age = (time.time() if now is None else now) - _dt.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        age = None
+    report["age_s"] = None if age is None else round(age)
+    if age is None or age > ORDER_CANDIDATES_MAX_AGE_S:
+        report["status"] = "stale"
+        return rows, report
+    seen = {_candidate_identity(r) for r in rows if isinstance(r, Mapping)}
+    added: dict[str, int] = {}
+    duplicates = 0
+    merged = list(rows)
+    for row in payload.get("rows") or []:
+        if not isinstance(row, Mapping) or str(row.get("kind") or "") != "prop":
+            continue
+        key = _candidate_identity(row)
+        if key in seen:
+            duplicates += 1
+            continue
+        seen.add(key)
+        extra = dict(row)
+        extra["order_candidate"] = True
+        merged.append(extra)
+        added[key[0]] = added.get(key[0], 0) + 1
+    report.update(status="merged", added=sum(added.values()), added_by_sport=dict(sorted(added.items())),
+                  already_on_shortlist=duplicates)
+    print(
+        f"[portfolio_commit] ORDER_CANDIDATES date={selected_date} added={report['added']} "
+        f"by_sport={report['added_by_sport']} duplicates={duplicates} age_s={report['age_s']}",
+        flush=True,
+    )
+    return merged, report
 
 
 
@@ -2372,6 +2519,9 @@ def run_portfolio_commit(
     rows = shortlist.get("rows")
     if not isinstance(rows, list):
         return {"status": "skipped", "reason": "shortlist_has_no_rows_key", "date": normalized}
+    # ORDER CANDIDATES (SYNDICATE_PORTFOLIO_ORDER_CANDIDATES, absent = off): every
+    # value-floor prop row beside the display shortlist, gated by `suggested` below.
+    rows, order_candidates_report = merge_order_candidates(rows, normalized)
 
     # SUGGESTED ONLY -- see `suggested_rows`. A shortlist built entirely before the
     # flag existed leaves the previous plan standing instead of writing an empty one.
@@ -2497,6 +2647,7 @@ def run_portfolio_commit(
     # exactly backwards as a status line. The flags are worker-side facts, so
     # the worker records them.
     plan["suggested_gate"] = suggested_gate
+    plan["order_candidates"] = order_candidates_report
     plan["job_state"] = {
         "commit_enabled": True,
         "execution_enabled": _execution_enabled(),
@@ -2706,6 +2857,7 @@ def run_portfolio_commit(
                 venue,
                 price_resolver=venue_price_resolver,
                 ticker_resolver=venue_ticker_resolver,
+                listed_resolver=getattr(venue_resolvers, "listed", None),
                 on_refuse=scope_sink,
             )
             print(
@@ -2786,6 +2938,7 @@ def run_portfolio_commit(
                         venue,
                         price_resolver=venue_price_resolver,
                         ticker_resolver=venue_ticker_resolver,
+                        listed_resolver=getattr(venue_resolvers, "listed", None),
                         on_refuse=live_scope_sink,
                     )
                 gate_sink = _verdict_sink("cell_gate")

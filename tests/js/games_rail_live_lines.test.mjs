@@ -421,7 +421,7 @@ check('a chip-less live card renders them too', /\$\{game\.hasLive \? renderLive
 check('the card highlight is the fresh-edge flag, coloured by its tier', /const liveEdgeClass = liveRailCardTierClass\(liveSummary\);/.test(r)
   && (r.match(/\$\{liveEdgeClass\}/g) || []).length === 2, true);
 check('the rail is filtered by the live-edge filter (and the rail sport, #806)', /const edgeMatch = \(game\) => liveEdgeFilterMatches\(liveSummaries\.get\(game\.key\), liveFilter\);/.test(r)
-  && /games\.filter\(\(game\) => game\.key === state\.game \|\| \(railSportMatches\(game, railSport\) && edgeMatch\(game\)\)\)/.test(r), true);
+  && /games\.filter\(\(game\) => game\.key === state\.game \|\| \(railSportMatches\(game, railSport\) && edgeMatch\(game\)( && colorMatch\(game\))?\)\)/.test(r), true);
 check('the filter tabs are rendered', /data-live-edge-filter=/.test(r), true);
 check('the empty note speaks of a fresh line, not an edge', r.includes('No live game has our model off a fresh ${liveFilter === "any" ? "" :'), true);
 check('the card badge comes from the tier helper, never EDGE', /const edgeBadge = liveRailEdgeBadge\(liveSummary\);/.test(r) && !/>▲ EDGE</.test(r), true);
@@ -478,7 +478,7 @@ const on = new Function('escapeHtml', 'trimClubAffixes', `
   ${formatAgeSrc[0]}
   ${buildSrc[0]}
   ${block[0]}
-  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge };
+  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter, setRailPregameOn, setRailPregameCells, railPregameGrade, renderPregameGrades, setLiveRailBookOff, setLiveRailEdgeCap, setLiveRailEdgeK };
 `)(escapeHtml, trimClubAffixes);
 on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: { 'ncaab|totals|full': { sim: { verdict: 'parity', brier_diff: 0.006, games: 876 } } } });
 const simRow = (build, model, extra = {}) => ({ ...base, event_id: 'e1', market: 'totals', line: 149.0, side: 'under', odds: -110, live_model_probability: model,
@@ -504,11 +504,30 @@ check('sim rule: a revoked rule never fires', s6.tier === 'green', false);
 const s7 = on.liveRailSummary([simRow(later, 0.62, { sport: 'nba' })], { ...h2, sport: 'nba' }, response, LATER_NOW);
 check('sim rule: never on NBA', s7.tier, 'none');
 on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: {} });
+const g3Chip = (token, quarters) => ({ ...chip, sport: 'nba', status_token: token, linescore: { away: Array(quarters).fill(25), home: Array(quarters).fill(25) } });
+const g3Spread = (build, ev, extra = {}) => simRow(build, 0.65, { event_id: ev, sport: 'nba', market: 'spreads', line: -4.5, side: 'home', ...extra });
+const nbaG3 = (ev, token, quarters) => { on.liveRailSummary([g3Spread(BUILT, ev)], g3Chip(token, quarters), response, NOW); return on.liveRailSummary([g3Spread(later, ev)], g3Chip(token, quarters), response, LATER_NOW); };
+const g3ok = nbaG3('n1', 'Q3 6:10', 3);
+check('PULLED 12-04 (flipped spread grade): a later NBA spread sighting in Q3 is NOT coloured', g3ok.tier, 'none');
+check('PULLED: no NBA spread record on the card', /NBA live spreads, 10\+ points/.test(text(on.renderLiveRailLines(g3ok))), false);
+check('PULLED: Q4 NBA spread is not coloured', nbaG3('n2', 'Q4 7:45', 4).tier, 'none');
+check('G3: never in the last 5 minutes of Q4', nbaG3('n3', 'Q4 4:59', 4).tier, 'none');
+check('G3: never in the last 5 minutes (sub-minute clock)', nbaG3('n4', 'Q4 45.3', 4).tier, 'none');
+check('G3: never in overtime', nbaG3('n5', 'Q5 3:00', 5).tier, 'none');
+check('G3: Q4 with no readable clock is treated as late', nbaG3('n6', 'Q4', 4).tier, 'none');
+check('G3: never in Q1', nbaG3('n7', 'Q1 6:00', 1).tier, 'none');
+const g3first = on.liveRailSummary([g3Spread(BUILT, 'n8')], g3Chip('Q3 6:10', 3), response, NOW);
+check('G3: never on the first sighting', g3first.tier, 'none');
+on.liveRailSummary([g3Spread(BUILT, 'n9')], g3Chip('Q3 6:10', 3), response, NOW);
+const g3ext = on.liveRailSummary([g3Spread(later, 'n9', { live_model_probability: 0.95, quote: { fair_probability: 0.80, books_quoting: 6, book_age_seconds: 12 } })], g3Chip('Q3 6:10', 3), response, LATER_NOW);
+check('G3: never past sim P 0.90', g3ext.tier, 'none');
+on.liveRailSummary([g3Spread(BUILT, 'n10', { market: 'spreads_alt' })], g3Chip('Q3 6:10', 3), response, NOW);
+check('G3: never on an NBA alt spread', on.liveRailSummary([g3Spread(later, 'n10', { market: 'spreads_alt' })], g3Chip('Q3 6:10', 3), response, LATER_NOW).tier, 'none');
 const spreadRow = (build, extra = {}) => simRow(build, 0.65, { event_id: 'sp1', market: 'spreads', line: -4.5, side: 'home', ...extra });
 const g2first = on.liveRailSummary([spreadRow(BUILT)], h2, response, NOW);
 check('G2: an NCAAB spread on its FIRST sighting is not green (first sightings lose)', g2first.tier === 'green', false);
 const g2later = on.liveRailSummary([spreadRow(later)], h2, response, LATER_NOW);
-check('G2: a later NCAAB spread sighting in the second half is green', `${g2later.tier}|${g2later.basis}`, 'green|sim');
+check('PULLED 12-04: a later NCAAB spread sighting in the second half is not sim-green', g2later.tier === 'green' && g2later.basis === 'sim', false);
 const g2h1 = on.liveRailSummary([spreadRow(later, { event_id: 'sp2' }), ], h1, response, LATER_NOW);
 check('G2: never in the first half', g2h1.tier === 'green', false);
 on.liveRailSummary([spreadRow(BUILT, { event_id: 'sp3' })], h2, response, NOW); // first sighting
@@ -516,14 +535,98 @@ const g2ext = on.liveRailSummary([spreadRow(later, { event_id: 'sp3', live_model
 check('G2: a spread whose sim P is past 0.90 is never green (the extremes lose)', g2ext.tier === 'green', false);
 on.liveRailSummary([spreadRow(BUILT, { event_id: 'sp4' })], h2, response, NOW); // first sighting
 const g2edge = on.liveRailSummary([spreadRow(later, { event_id: 'sp4', live_model_probability: 0.88, quote: { fair_probability: 0.74, books_quoting: 6, book_age_seconds: 12 } })], h2, response, LATER_NOW);
-check('G2: a spread at sim P 0.88 is still green', `${g2edge.tier}|${g2edge.basis}`, 'green|sim');
+check('PULLED: a spread at sim P 0.88 is not sim-green', g2edge.tier === 'green' && g2edge.basis === 'sim', false);
 check('G2: a spread card does not say act now (spreads hold)', /Act now/.test(text(on.renderLiveRailLines(g2later))), false);
+const ten = on.liveRailSummary([simRow(BUILT, 0.6, { event_id: 'ten' })], h1, response, NOW);
+check('G1: a gap of exactly 10 points (0.60 vs 0.50, a float 9.999...) is green', `${ten.tier}|${ten.basis}`, 'green|sim');
 const q60 = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'q60', book_age_seconds: 60, quote: { fair_probability: 0.5, books_quoting: 6, book_age_seconds: 60 } })], h1, response, NOW);
 check('G1: a 31-120 s quote is yellow (probation), not green', `${q60.tier}|${q60.basis}`, 'yellow|sim');
 const fb = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'f1' })], { ...h1, sport: 'ncaaf' }, response, NOW);
 check('G5: an NCAAF total at 10+ points on a fresh quote is green on any sighting', `${fb.tier}|${fb.basis}`, 'green|sim');
 const ncaafSpread = on.liveRailSummary([spreadRow(later, { event_id: 'f2' })], { ...h2, sport: 'ncaaf' }, response, LATER_NOW);
 check('NCAAF spreads are never sim-green', ncaafSpread.tier === 'green' && ncaafSpread.basis === 'sim', false);
+
+const key = on.railColorKey();
+check('colour key: five entries, in tier order', (key.match(/class="game-rail-key__item"/g) || []).length, 5);
+check('colour key: names SIM EDGE, PRICE EDGE, BORDERLINE, NO BET, MODEL ≠ LINE', /SIM EDGE[\s\S]*PRICE EDGE[\s\S]*BORDERLINE[\s\S]*NO BET[\s\S]*MODEL ≠ LINE/.test(key), true);
+
+// ---- colour filter (multiselect)
+const g1card = on.liveRailSummary([simRow(BUILT, 0.62, { event_id: 'cf1' })], h1, response, NOW);
+check('colour filter: a SIM EDGE card is "green"', on.railColorOf(g1card), 'green');
+check('colour filter: a pregame card (no summary) is "none"', on.railColorOf(undefined), 'none');
+check('colour filter: nothing picked shows every card', on.railColorMatches(undefined), true);
+on.toggleRailColor('green'); on.toggleRailColor('yellow');
+check('colour filter: green + yellow picked shows the green card', on.railColorMatches(g1card), true);
+check('colour filter: green + yellow picked hides an uncoloured card', on.railColorMatches(undefined), false);
+check('colour filter: tabs mark both picks active', (on.railColorFilter({ all: 3, green: 1, yellow: 1, none: 1 }).match(/is-active/g) || []).length, 2);
+on.toggleRailColor('green');
+check('colour filter: un-picking green leaves yellow only', on.railColorMatches(g1card), false);
+on.toggleRailColor('all');
+check('colour filter: "Any colour" clears the picks', on.railColorMatches(undefined), true);
+
+// ---------------------------------------------------------------- LATE-GAME BOOK OFF (default off, 2026-12-07)
+const oldTotal = (extra = {}) => totals(147.5, 'over', 0.5, { book_age_seconds: 600, quote: { fair_probability: 0.5, books_quoting: 3, book_age_seconds: 600 }, ...extra });
+const nflQ4 = { ...chip, sport: 'nfl', status_token: 'Q4 3:12' };
+const nflQ2 = { ...chip, sport: 'nfl', status_token: 'Q2 3:12' };
+const offCell = (s) => /game-mini-card__live-book--off/.test(on.renderLiveRailLines(s));
+check('book off: switched ON in the shipped page', /let LIVE_RAIL_BOOK_OFF_ON = true;/.test(html), true);
+on.setLiveRailBookOff(false);
+check('book off: switched off, a 10-min-old Q4 line still shows', offCell(on.liveRailSummary([oldTotal()], nflQ4, response, NOW)), false);
+on.setLiveRailBookOff(true);
+check('book off: on, a 10-min-old line in Q4 reads "off"', offCell(on.liveRailSummary([oldTotal()], nflQ4, response, NOW)), true);
+check('book off: the old line stays in the tooltip', /Book off: its last line here \([^)]*147\.5[^)]*\) is/.test(on.renderLiveRailLines(on.liveRailSummary([oldTotal()], nflQ4, response, NOW))), true);
+check('book off: the same line in Q2 still shows (not late)', offCell(on.liveRailSummary([oldTotal()], nflQ2, response, NOW)), false);
+check('book off: a fresh Q4 line still shows', offCell(on.liveRailSummary([totals(147.5, 'over', 0.5)], nflQ4, response, NOW)), false);
+check('book off: overtime counts as late', offCell(on.liveRailSummary([oldTotal()], { ...chip, sport: 'nba', status_token: 'OT 2:10' }, response, NOW)), true);
+check('book off: NCAAB 2nd half is the last period', offCell(on.liveRailSummary([oldTotal()], { ...chip, sport: 'ncaab', status_token: '2nd 4:10' }, response, NOW)), true);
+check('book off: a sport with no period rule (soccer) never reads off', offCell(on.liveRailSummary([oldTotal()], { ...chip, sport: 'soccer', status_token: "88'" }, response, NOW)), false);
+on.setLiveRailBookOff(false);
+
+// ---------------------------------------------------------------- SHOWN-EDGE CAP + HAIRCUT (default off, 2026-12-07)
+check('edge cap: switched ON in the shipped page', /let LIVE_RAIL_EDGE_CAP_ON = true;/.test(html), true);
+const capOff = text(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW)));
+check('edge cap: off, the callout is unchanged', /≠ Total u149: ours 145\.9 · sim 66% vs book 56%/.test(capOff), true);
+on.setLiveRailEdgeCap(true, {});
+const capOn = on.liveRailSummary(fresh(), chip, response, NOW);
+check('edge cap: on, a 10-point gap under the cap reads the same', /sim 66% vs book 56%/.test(text(on.renderLiveRailLines(capOn))), true);
+check('edge cap: the tiers still read the raw gap', (on.setLiveRailEdgeCap(false), on.liveRailSummary(fresh(), chip, response, NOW).tier) === capOn.tier, true);
+on.setLiveRailEdgeCap(true, {});
+const bigGap = { ...capOn, markets: capOn.markets.map((m) => (m.edge ? { ...m, edge: { ...m.edge, edge: 31, model: 0.87, shown: { gap: 20, capped: true, kept: 1 } } } : m)) };
+const bigOut = on.renderLiveRailLines(bigGap);
+check('edge cap: a gap over 20 points reads "20+" above the book', /sim 76%\+ vs book 56%/.test(text(bigOut)), true);
+check('edge cap: the tooltip keeps the raw sim and says why', /capped at 20\+ points \(raw sim 87%\)/.test(bigOut), true);
+on.setLiveRailEdgeCap(true, { 'ncaab|totals|full': 0.41 });
+const cut = on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW));
+check('edge cap: the cell k shrinks the shown sim toward the book (logit, k 0.41: 66% -> 60%)', /sim 60% vs book 56%/.test(text(cut)) && /graded k 0\.41/.test(cut), true);
+check('edge cap: a k keyed to another cell does nothing here', (on.setLiveRailEdgeCap(true, { 'nba|totals|full': 0.5 }), /sim 66% vs book 56%/.test(text(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW))))), true);
+check('edge cap: the live k table loads from its route payload', on.setLiveRailEdgeK({ ok: true, cells: { 'ncaab|totals|full': 0.41 } }) && /sim 60% vs book 56%/.test(text(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW)))), true);
+check('edge cap: a not-ok k payload is ignored', on.setLiveRailEdgeK({ ok: false, cells: {} }), false);
+on.setLiveRailEdgeK({ ok: true, cells: { 'ncaab|spreads|full': 0.31 } });
+check('edge cap: a raw spread gap is shrunk by its cell k', /Shown as [0-9.]+ points, shrunk toward the book by this group's graded k 0\.31 \(raw sim 68%\)/.test(on.renderLiveRailLines(on.liveRailSummary(fresh(), chip, response, NOW))), true);
+const calRow = fresh().map((r) => (r.market === 'spreads' && r.live_model_probability != null ? { ...r, live_model_probability_cal: r.live_model_probability > 0.5 ? 0.6 : 0.4, live_cal_k: 0.31 } : r));
+check('edge cap: a row the join already calibrated is not shrunk twice', /Shown as 10\.0 points \(raw sim 68%\)/.test(on.renderLiveRailLines(on.liveRailSummary(calRow, chip, response, NOW))), true);
+on.setLiveRailEdgeCap(false, {});
+
+// ---------------------------------------------------------------- PREGAME GRADES (opt-in, 2026-12-06)
+check('pregame grades: off by default, nothing rendered', on.renderPregameGrades('nfl'), '');
+check('pregame grades: the colour key carries the opt-in box, unticked', /data-rail-pregame>/.test(on.railColorKey()), true);
+on.setRailPregameOn(true);
+check('pregame grades: on but no grades loaded yet -> nothing', on.renderPregameGrades('nfl'), '');
+on.setRailPregameCells({ ok: true, generated_at: '2026-12-06T11:30:00Z', window_dates: { from: '2026-11-08', to: '2026-12-05' }, cells: {
+  'nfl|h2h|full': { sim: { verdict: 'loses_to_market', brier_diff: 0.052608, ci95: [0.020657, 0.081384], games: 58 } },
+  'nfl|spreads|full': { sim: { verdict: 'parity', brier_diff: 0.012373, ci95: [-0.019883, 0.050937], games: 43 } },
+} });
+const nflPre = on.renderPregameGrades('NFL');
+check('pregame grades: NFL moneyline is red, "don\'t follow it"', /cell--red"[^>]*><b>ML<\/b> sim worse than market: don(&#39;|&#x27;|')t follow it/.test(nflPre), true);
+check('pregame grades: NFL spread is yellow (about even)', /cell--yellow"[^>]*><b>Spread<\/b> sim about even with market/.test(nflPre), true);
+check('pregame grades: an ungraded market says so, uncoloured', /cell--none"[^>]*><b>Total<\/b> not graded/.test(nflPre), true);
+check('pregame grades: the tooltip gives the record', /Pregame ML: sim worse than the market \(Brier \+0\.053\), 58 games, 11-08\.\.12-05/.test(nflPre), true);
+check('pregame grades: a sim equal to the market reads "no own view"', on.railPregameGrade({ sim: { verdict: 'parity', brier_diff: 0, ci95: [0, 0] } }).text, 'no own view (sim = market)');
+check('pregame grades: the box is ticked once on', /data-rail-pregame checked/.test(on.railColorKey()), true);
+on.setRailPregameOn(false);
+check('pregame grades: switched off again -> nothing', on.renderPregameGrades('nfl'), '');
+check('pregame grades render only on pregame cards', /chip\.state === "pregame" \? renderPregameGrades\(/.test(html), true);
+check('pregame grades load only while switched on', /if \(!railPregameOn \|\| Date\.now\(\) - railPregameCellsFetchedAt < 600000\) return;/.test(html), true);
 
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);

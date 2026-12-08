@@ -36,9 +36,7 @@ accuracy program ("We need our sim engines ... focused on accuracy across games 
   calibration: served k for these cells 0.17-0.53, in `model_cell_calibration.json`), but its switches are all
   absent on the fleet (`SYNDICATE_CELL_CALIBRATION_DISPLAY` / `_RANK_STAKE`; state_model.md), so the board serves
   the raw, losing number. Loading `_DISPLAY` is display only; `_RANK_STAKE` is a betting change (its owner's window item).
-- **So no new NHL prop code is proposed.** The accuracy gain has to come from the sim's INPUTS (per-player
-  signal), not its pricing. Next: an input audit of hockeysim's prop path (TOI / line slot / PP unit / opponent
-  shot suppression) against a player-average baseline, per `model_engine_standard.md`.
+- **So no new pricing code is proposed.** The gain has to come from per-player signal; see the input audit below.
 
 ## NHL live scorecard cells (the coordinator's second question)
 
@@ -49,3 +47,180 @@ price: live NHL spreads and totals are display-only by design (`#773`, `nhl/live
 refused (a pregame projection on a live row), and live h2h carries a model edge on only 31 of the 132 games
 (why the other 101 carry none was not chased: a lead for the evaluation owner). So: nothing is
 missing from the recorder; NHL live spreads / totals / props are simply not priced.
+
+## Input audit: are the goalie, deployment and xG inputs actually FED? (coordinator relay 12-04 06:35Z)
+
+Read on the fleet's own files (`~/syndicate-prod/data/nhl_source/data/processed`, slates 12-02..12-04) and code paths.
+
+| input | fed? | evidence |
+|---|---|---|
+| confirmed starting goalie | **yes** | `confirmed_goalies.overlay` rewrites `starting_goalies_<date>.csv` from Daily Faceoff (Confirmed + posted before puck drop); `loaders.build_player_features` sets `is_starting_goalie` by the lineup's name. 12-03: 24/24 rows `confirmed/dailyfaceoff`; 12-04 at 12:05 AM: 7 of 8 still `projected/hockeysim_toi` (confirmations land later in the day). Wrong-starter signature in the graded saves rows: 3 of 574 (lam < 18). Not the loss. |
+| line slot / PP unit / TOI | **yes**, NHL API | `ingestion/lineups.py`: 8-game window of api-web box scores, real PP/SH minutes per player (`special_teams_toi`), PP1/PP2 from real PP minutes, L1-L4 / D1-D3 from TOI rank. 12-03: proj_toi 481/481, line_slot 428/481, pp_unit 240/481, proj_pp_toi 333/481 (every team has real PP minutes; blanks are extras). **TOI trend: none** -- `proj_toi` is a flat 8-game mean; line slots are inferred from TOI, not published combos. |
+| xG / shot quality | **team: yes; player: no** | team xGF/xGA in-season + score-adjusted (`inseason_team_xg.py`, `team_xg_scoreadj_2026-2027.csv`) drives the game lines. Player finishing is `goal_weight / shot_weight` (blended goals and shots per game, `inseason_season_inputs.py`, W 20 / 10 games of last season); no per-shot location or xG per player. |
+
+Note on the scorecard's timing: the recorder is append-once per key, so the graded number is each key's FIRST
+pregame sighting, median 15-26 h before puck drop (saves 6.8 h). The last pregame sighting differs from the first on
+0-8% of keys, and its gap to the market is the same within 0.0003. Grading later sightings would not change the story.
+
+### Player-average baseline (held out 11-21..12-03, 101 games; current-season box scores, games strictly before the slate)
+
+Brier(model) - Brier(de-vigged market), game bootstrap:
+
+| market | n | served sim | season avg | last 10 | last-10 rate x last-5 TOI |
+|---|---|---|---|---|---|
+| SOG | 2,005 | +0.0087 [+0.0022, +0.0148] | **+0.0045** [+0.0002, +0.0090] | +0.0123 | +0.0129 |
+| goals | 3,364 | +0.0005 | +0.0007 | +0.0024 | +0.0024 |
+| assists | 1,859 | +0.0057 | +0.0081 | +0.0156 | +0.0156 |
+| points | 2,060 | +0.0038 | +0.0068 | +0.0152 | +0.0152 |
+| saves | 233 | +0.0098 | +0.0151 | +0.0180 | +0.0229 |
+
+- A season average alone beats the sim on SOG. Short windows and a TOI trend are much worse (noise), so a
+  recency/TOI-trend input is **not** worth building.
+- Saves: the sim's saves mean is uncorrelated with the goalie's own season saves per start (r -0.23 held out,
+  -0.11 all dates). Too few rows (233) to fit anything; left alone, noted for a later look.
+
+### Built (default OFF): season-average blend, weight fitted on the FIT window only
+
+lam = (1 - w) x sim lam + w x current-season per-game average (>= 5 games before the slate), w fitted by log loss on
+11-05..11-20, scored on 11-21..12-03:
+
+| market | w | served | blend | blend - served (paired) |
+|---|---|---|---|---|
+| SOG | 0.4 | +0.0087 [+0.0022, +0.0148] | +0.0038 [-0.0010, +0.0085] | **-0.0049 [-0.0072, -0.0026]** |
+| assists | 0.3 | +0.0057 [+0.0017, +0.0097] | +0.0030 [+0.0001, +0.0060] | **-0.0027 [-0.0045, -0.0009]** |
+| points | 0.3 | +0.0038 [-0.0004, +0.0083] | +0.0012 [-0.0019, +0.0045] | **-0.0026 [-0.0045, -0.0009]** |
+| goals | 0.0 | +0.0005 | (unchanged) | 0 |
+| saves | (0.8 fit; not shipped) | +0.0098 | +0.0088 | -0.0011 [-0.0265, +0.0268] |
+
+It is a real improvement on three markets, but it does NOT beat the market: SOG and points become not significantly
+worse than the market, assists still lose. Shrink-to-market (above) remains the honest number for betting.
+
+Code: `syndicate/features/nhl/prop_season_blend.py`, hooked in `scripts/build_nhl_artifacts.build_props_for_date`
+(worker); switch `SYNDICATE_NHL_PROP_SEASON_BLEND=1`, absent = off and byte-identical (tested, off != on).
+Reads the boxscore cache `refresh_inseason_season_inputs` already keeps under `nhl_source/data/ingestion_cache/`.
+Log line when on: `[hockeysim] NHL_PROP_SEASON_BLEND ... blended= no_history=`. **Loading it changes served prop
+prices: a betting change** (window + LOAD YES). Backtest scripts: `C:\tmp\nhl_props_acc\gamelog.py` (WSL),
+`baseline.py`, `first_vs_last.py`, `saves_lam.py`.
+
+Not built: player xG (needs a shot-location model from play-by-play; goals is already at market parity, so the
+upside is the goals market only), TOI trend (measured worse), published line combos (no free source checked).
+
+## NHL edge hunt (2026-12-04 ~12:30 PM CST, standing task from the coordinator: "hunt for the next sim edge in NHL")
+
+### Live moneyline: the certification read
+`scripts/sim_accuracy/live_served_grade.py nhl` (served `model_home_win_prob`, live full-game h2h, quote <= 120 s),
+re-run with END 12-03 (copy at `C:\tmp\nhl_props_acc\lsg_1203.py`):
+
+| cell | window | games | Brier model - market [95% CI] | LODO | verdict |
+|---|---|---|---|---|---|
+| h2h >=10pp | 11-05..12-03 | 102 | -0.0274 [-0.0512, -0.0037] | -0.0216 | PASS |
+| h2h >=10pp first, q<=120 | 11-05..12-03 | 87 | -0.0291 [-0.0538, -0.0066] | -0.0221 | PASS |
+| h2h >=10pp | 11-19..12-03 | 67 | -0.0221 [-0.0500, +0.0076] | -0.0172 | not yet |
+| h2h all gaps | 11-05..12-03 | 163 | -0.0063 [-0.0134, +0.0005] | -0.0054 | not yet |
+
+The effect is stable across both windows (-0.027 vs -0.022). The recent window lacks games, not signal: at that effect
+size the CI clears zero at roughly 115 games since 11-19, about 10 more slates. Re-read on/after **2026-12-14**
+with END = the day before; certification = PASS in both windows (the green list's own rule). Nothing to build.
+
+### Next-closest cell: pregame game lines (anchor weight)
+The daily optimizer (fleet, 12-04 11:30Z) has every NHL pregame game-line cell ahead of the market but unproven and
+UNDER-confident: h2h -0.0037 (198 g, w 2.20), spreads -0.0060 (147 g, w 1.51), totals -0.0057 (173 g, w 1.38).
+w > 1 on an anchored number points at `SYNDICATE_NHL_MARKET_ANCHOR_WEIGHT` (0.35) pulling the sim too far to the market.
+
+**It cannot be tested on existing files.** `predictions_<date>.csv` is rewritten after the games and its stored odds
+see the result: on 208 games 11-04..12-03 those odds score Brier 0.166 (no pregame NHL moneyline does; ~0.24 is
+normal), so any anchor sweep on them is void (run and discarded: `C:\tmp\nhl_props_acc\anchor_w.py`).
+
+Built instead (read-only, no runtime change): `scripts/nhl_anchor_weight_grade.py` on the period-line FREEZE, which
+keeps each game's first write of the day with `p_home_ml`, `p_home_ml_raw`, `anchor_weight` and the odds the anchor
+used. p(a) is exact at a = 0 and a = 0.35, linear in between (labelled approximate). The freeze starts with item Y's
+load (12-08). PRE-REGISTERED: run `--start 2026-12-09 --end 2026-12-22 --fit-end 2026-12-15` on/after 12-23; if the
+chosen a beats the served 0.35 held out with the CI of (chosen - market) below the served one's point, propose an
+anchor-weight change as a betting change for the next window (12-22 is too early: the earliest is the window after).
+
+## Saves props: a shots-against x save% baseline (2026-12-05, read-only; existing files only)
+
+Baseline lam = opponent's current-season shots-for per game (box scores, games before the slate, >= 5) x league save%
+(or the goalie's, shrunk to league with ~500 shots). Goalie = the one with 30+ minutes that night. 558 graded saves
+rows, 188 games (`saves_base.py` in the scratch folder named above). Brier model - market:
+
+| window | served sim | baseline (league sv%) | baseline (goalie sv%) | baseline - served, paired |
+|---|---|---|---|---|
+| all 11-05..12-03 | +0.0171 [+0.0046, +0.0294] | +0.0111 [+0.0019, +0.0209] | +0.0108 [+0.0012, +0.0208] | -0.0063 [-0.0141, +0.0018] |
+| held out 11-21.. (91 g) | +0.0101 | +0.0033 | +0.0031 | blend (w fit = 1.0) -0.0071 [-0.0184, +0.0054] |
+
+The baseline is better on the point estimate but the paired CIs include zero, and it still loses to the market.
+**Not built.** Re-test with more games (the saves sample grows ~6 games a slate); a saves fix needs a paired CI
+below zero first. Sim and baseline means correlate 0.84, so the sim is not broken, just noisier.
+
+## 2026-12-06: live certification re-checked against stale quotes; live totals priced from the ledger mean
+
+**Stale-quote check.** The green-list grader admits a row whose game state is newer than its quote
+(`live_state_as_of` > `quote_updated_at`), i.e. the model has seen a goal the quote has not. Dropping those rows
+(`lsg_strict.py` in the scratch folder named above), NHL live h2h, 11-05..12-03 unless noted:
+
+| cell | as graded | state not newer than quote |
+|---|---|---|
+| >=10pp, 28 d | -0.0274 [-0.0512, -0.0037] PASS (102 g) | -0.0210 [-0.0408, +0.0010] (109 g) |
+| >=10pp first sighting q<=120, 28 d | -0.0291 [-0.0538, -0.0066] PASS | -0.0102 [-0.0302, +0.0075] |
+| >=10pp since 11-19 | -0.0221 [-0.0500, +0.0076] | -0.0262 [-0.0474, -0.0025] PASS (77 g) |
+
+Part of the measured edge (most of the first-sighting cell) is quote staleness, which a bettor cannot take if the book
+has moved. The 12-14 re-read uses BOTH filters; certification needs the strict one to pass. Lead filed (area:evaluation)
+to re-check every green-list cell the same way.
+
+**Live totals (display only today: `live_resim_published_no_distribution_for_this_market`).** The ledger already
+carries `model_total_mean` on every live NHL totals row. Pricing P(over) as score so far + Poisson(mean - score)
+(`live_totals.py`), quote <= 120 s, one row per (game, line, score), 161 games:
+
+| filter | all rows | gap >= 10 pp |
+|---|---|---|
+| as recorded | -0.0070 [-0.0160, +0.0023] | -0.0239 [-0.0480, -0.0032] (152 g) |
+| state not newer than quote | -0.0052 [-0.0155, +0.0053] | -0.0168 [-0.0419, +0.0075] (144 g), LODO -0.0108 |
+
+Negative-binomial remaining goals (k 20 / 8) changes nothing. Not proven once staleness is removed, so nothing is
+built: it can be re-graded from the ledger at any time with no code. Re-read with the live ML on 12-14.
+
+## 2026-12-06 evening: NHL live totals cell hunt, a candidate cell (read-only; PREREGISTERED forward grade)
+
+Same pricing as the 12-06 live-totals section: score so far plus Poisson(model_total_mean - score), quote <= 120 s, and the
+strict filter (state not newer than quote). 927 rows, 161 games, 11-05..12-03. Sliced by period and by lean
+(`live_totals_cells.py strict`, about 14 cells, so read with multiple comparisons in mind):
+
+- Under-lean (model below the market by >= 10 pp): +0.009 [-0.025, +0.043], 107 games. No edge in any period.
+- **Over-lean (model above the market by >= 10 pp): -0.0574 [-0.0972, -0.0185], 84 games, 20 dates, LODO worst -0.047;
+  since 11-19 -0.070 [-0.118, -0.018] (55 games). First sighting per game: -0.046 [-0.091, -0.001].**
+- It is concentrated in the largest gaps: 10-15 pp -0.005 (CI crosses 0), 15-25 pp -0.012 (crosses), and **>= 25 pp
+  -0.181 [-0.264, -0.081], 31 games**. On average there, the model said 0.73 and the market 0.50, and the over hit 0.69.
+- Not obviously quote lag: in the >= 25 pp rows the score had been at its current value for a median of 237 s, against 278 s
+  in no-gap rows. Shape: the median line is the current score + 0.5 (one more goal), and it is mostly period 3. That fits a
+  real mechanism, the pulled goalie and empty-net goals that the sim plays and the market may underprice late. Unproven.
+
+PREREGISTERED (no code: the ledger already records every input). Cell: NHL live full-game totals, strict filter,
+quote <= 120 s, model P(over) - market fair >= 0.25, one row per (game, line, score). Window 2026-12-07..2026-12-20,
+read on/after 12-21 with `C:\tmp\nhl_props_acc\live_totals_cells.py` (move the date window). PASS: Brier gap CI upper < 0
+over >= 30 games AND LODO < 0. Also report the >= 10 pp over-lean cell. Until then live totals stay display-only.
+
+## 2026-12-07: the over-lean cell's fix, built default off
+
+`SYNDICATE_NHL_LIVE_TOTALS_PRICING` (absent = off) in `nhl/live_resim.py`. With it on, the live lane publishes
+`totalRunsDist` as score + Poisson(projection.total - score), which is the exact estimator graded above (tested to
+1e-4 against the grader's pricer). It does not publish the re-sim's raw histogram. The shared join prices live totals
+from that key, so on = every live NHL total gets a model probability and an edge. Off, the lane is byte-identical
+(tested). This is a betting change. It loads only if the preregistered forward grade (read on/after 12-21) passes,
+then in a window on LOAD YES. Whether admission is the >= 25 pp cell or all rows gets decided with that grade: the
+all-rows gap is about 0, so admitting all rows would mostly add noise.
+
+## 2026-12-07: the registered live reads moved into the repo (`scripts/nhl_live_cell_grade.py`)
+
+The scratch graders lived in a folder that gets wiped, so they are now one durable script. The coordinator holds the 12-14
+and 12-21 reminders. Verified on 11-05..12-03, strict:
+- `lines` reproduces the registered h2h numbers to the digit: >= 10 pp -0.0210 [-0.0408, +0.0010] (109 g),
+  since 11-19 -0.0262 [-0.0474, -0.0025] (77 g). This needs the registered bootstrap: one shared RNG stream and the
+  original row order. A plain per-cell bootstrap put the 28-day cell at [-0.0397, -0.0002], which would flip the verdict.
+  That cell sits on a bootstrap knife-edge, so the 12-14 read must use this script unchanged.
+- `totals-cells` reproduces the over-lean >= 25 pp cell exactly: -0.1811 [-0.2641, -0.0814], 31 g, LODO -0.159.
+Commands:
+- 12-14: `py -3 scripts/nhl_live_cell_grade.py lines --start 2026-11-05 --end 2026-12-13 --strict`, plus the same
+  command without `--strict`.
+- 12-21: `py -3 scripts/nhl_live_cell_grade.py totals-cells --start 2026-12-07 --end 2026-12-20 --strict`.

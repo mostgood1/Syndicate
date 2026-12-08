@@ -70,7 +70,14 @@ PERIODS: dict[str, tuple[str, ...]] = {
     "nhl": (),
 }
 LABELS: dict[str, str] = {"h1": "1H", "h2": "2H", "q1": "Q1", "q2": "Q2", "q3": "Q3", "q4": "Q4",
-                          "f1": "F1", "f3": "F3", "f5": "F5"}
+                          "f1": "F1", "f3": "F3", "f5": "F5", "p1": "P1", "p2": "P2", "p3": "P3"}
+
+#: NHL pregame periods from hockeysim's SIMULATED per-period distributions (`period_pmfs`, behind
+#: SYNDICATE_NHL_PERIOD_PMFS; lane nhl-period-lines). Unlike `periodN_*_proj` (fixed league shares, see PERIODS)
+#: these are the sim's own output, same draws as the final. Shown only when the predictions row carries them, so
+#: with the key off the block is the projected final alone, exactly as before. Display only (lane
+#: layer2-rail-monitor 2026-12-07, Amyn: "the rail doesnt show period pregame projections").
+NHL_PREGAME_PERIODS: tuple[str, ...] = ("p1", "p2", "p3")
 
 #: Decimals a card shows per cell. Goals and runs need one; points do not.
 PRECISION: dict[str, int] = {"soccer": 1, "nhl": 1, "mlb": 1}
@@ -238,16 +245,18 @@ def build_block(
     final_only_ok: bool = False,
     draw_prob: float | None = None,
     away_win_prob: float | None = None,
+    period_names: Any = None,
 ) -> dict[str, Any] | None:
     """The chip's `intervals` block from one sim's segments. None when no period has a projection.
 
     `final_only_ok`: the source simulates the whole game but publishes no period (FINAL_ONLY_SPORTS), so a block
     with the projected final alone is still the sim's own number. It still needs that final.
     `draw_prob` / `away_win_prob`: three-way sports (soccer), where 1 - P(home) is not P(away).
+    `period_names`: the periods this source publishes when they differ from PERIODS[sport] (NHL pregame P1-P3).
     """
     periods: list[dict[str, Any]] = []
     current = _current_index(sport, live_period) if source == SOURCE_LIVE else None
-    for i, name in enumerate(PERIODS.get(sport, ())):
+    for i, name in enumerate(tuple(period_names) if period_names is not None else PERIODS.get(sport, ())):
         block = segments.get(name) if isinstance(segments, Mapping) else None
         total, margin = _segment_means(block)
         away, home = _split(total, margin)
@@ -974,8 +983,12 @@ def _nhl_pregame_block(chip: Mapping[str, Any], date_value: str) -> dict[str, An
         if entry is None:
             continue
         # `lookup` restates a reversed pair in the board's frame (`NhlGameProjectionEntry.oriented`).
-        return build_block("nhl", source=SOURCE_PREGAME, segments={}, final_total=entry.model_total,
-                           final_margin=entry.model_spread, home_win_prob=entry.p_home_ml, final_only_ok=True)
+        # `period_pmfs` ({"p1": {"total": pmf, "margin": pmf}, ...}, margin home - away) is in the board's frame
+        # after `lookup`; its means are the sim's per-period projection.
+        period_pmfs = getattr(entry, "period_pmfs", None) or None
+        return build_block("nhl", source=SOURCE_PREGAME, segments=period_pmfs or {}, final_total=entry.model_total,
+                           final_margin=entry.model_spread, home_win_prob=entry.p_home_ml, final_only_ok=True,
+                           period_names=NHL_PREGAME_PERIODS if period_pmfs else None)
     return None
 
 

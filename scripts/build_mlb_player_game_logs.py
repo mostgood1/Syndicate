@@ -14,8 +14,9 @@ Writes, under `<mlb data root>/derived/`:
     mlb_hand_splits_<season>.csv
 INCREMENTAL: a past season's player already FETCHED is not re-fetched -- recorded in
 `mlb_player_game_log_<season>_<group>.fetched.json`, because a player with no games that season leaves no row
-to prove it; a failed fetch is not recorded, so the next run retries it. The CURRENT season is always
-re-fetched (it changes daily). Regular season ("R") and postseason (F/D/L/W) kept and labelled.
+to prove it; a failed fetch is not recorded, so the next run retries it. The CURRENT season is
+re-fetched in full every run while it is live (it changes daily); once StatsAPI's postSeasonEndDate is
+a week past it freezes like a past season, and before regularSeasonStartDate it is skipped. Regular season ("R") and postseason (F/D/L/W) kept and labelled.
 
     python scripts/build_mlb_player_game_logs.py                   # 2023 .. this season
     python scripts/build_mlb_player_game_logs.py --seasons 2024,2025
@@ -191,15 +192,51 @@ def run(season: int, *, current: int, fetch: FetchJson = _fetch, pause: float = 
     return summary
 
 
-def main(argv: list[str] | None = None) -> int:
+# Days after StatsAPI's scheduled postSeasonEndDate during which the season is still re-fetched daily,
+# so late scoring changes land before it freezes.
+SEASON_FREEZE_GRACE_DAYS = 7
+
+
+def season_phase(year: int, today: dt.date, fetch: FetchJson = _fetch) -> str:
+    """'live', 'complete' or 'not_started' for `year`, from StatsAPI's own season dates.
+
+    Why: the job re-fetched all 1,530 players' current-season logs every day (10-13 min, ~3,000 calls)
+    long after the World Series -- 2026-12-01..03 each read fetched=1530 with unchanged row counts, and on
+    the 11-30 DNS outage the same run took 4.5 hours. A complete season is frozen exactly like a past
+    one; a season whose regular season has not begun has no games to fetch.
+    UNKNOWN IS 'live': if the dates cannot be read, behave as before (re-fetch) rather than freeze a
+    season that may still be adding games.
+    """
+    try:
+        (info,) = fetch(f"{BASE}/seasons/{year}?sportId=1")["seasons"]
+        start = dt.date.fromisoformat(info["regularSeasonStartDate"])
+        end = dt.date.fromisoformat(info.get("postSeasonEndDate") or info["seasonEndDate"])
+    except Exception as exc:  # noqa: BLE001
+        print(f"[mlb_logs] SEASON_DATES_UNKNOWN season={year} {type(exc).__name__} -> live", flush=True)
+        return "live"
+    if today < start:
+        return "not_started"
+    if today > end + dt.timedelta(days=SEASON_FREEZE_GRACE_DAYS):
+        return "complete"
+    return "live"
+
+
+def main(argv: list[str] | None = None, *, today: dt.date | None = None, fetch: FetchJson = _fetch) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--seasons", default=None, help="comma list; default: three seasons back through this one")
     args = parser.parse_args(argv)
-    current = dt.date.today().year
-    seasons = [int(s) for s in args.seasons.split(",")] if args.seasons else list(range(current - 3, current + 1))
+    today = today or dt.date.today()
+    year = today.year
+    seasons = [int(s) for s in args.seasons.split(",")] if args.seasons else list(range(year - 3, year + 1))
+    phase = season_phase(year, today, fetch) if year in seasons else "live"
+    print(f"[mlb_logs] SEASON_PHASE season={year} phase={phase}", flush=True)
+    if phase == "not_started":
+        seasons = [s for s in seasons if s != year]
+    # 0 = no season is current: every season runs incrementally against its .fetched.json record.
+    current = year if phase == "live" else 0
     for season in seasons:
         try:
-            run(season, current=current)
+            run(season, current=current, fetch=fetch)
         except Exception as exc:  # noqa: BLE001
             print(f"[mlb_logs] SEASON_FAILED season={season} {type(exc).__name__}: {exc}", flush=True)
     return 0

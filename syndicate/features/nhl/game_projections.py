@@ -170,6 +170,32 @@ def _parse_period_pmfs(value: Any) -> dict[str, dict[str, dict[int, float]]] | N
     return out
 
 
+def _parse_team_goal_pmfs(value: Any) -> dict[str, Any] | None:
+    """`{"home": pmf, "away": pmf, "reg": {"home","tie","away"}}` (hockeysim, SYNDICATE_NHL_TEAM_GOAL_PMFS) -> parsed;
+    None if any part is malformed. Lane nhl-period-lines, 2026-12-07: the input for team-total and regulation rows."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        raw = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    home = _parse_pmf(json.dumps(raw.get("home") or {}))
+    away = _parse_pmf(json.dumps(raw.get("away") or {}))
+    reg = raw.get("reg")
+    if home is None or away is None or not isinstance(reg, dict):
+        return None
+    try:
+        reg3 = {k: float(reg[k]) for k in ("home", "tie", "away")}
+    except (KeyError, TypeError, ValueError):
+        return None
+    if any(v < 0.0 or v != v for v in reg3.values()) or abs(sum(reg3.values()) - 1.0) > 1e-6:
+        return None
+    return {"home": home, "away": away, "reg": reg3}
+
+
 def _tail_above(pmf: dict[int, float], line: float) -> float:
     """P(X > line), strict -- an integer line's push mass is on neither side, as for `p_over`."""
     return float(sum(p for k, p in pmf.items() if k > line))
@@ -224,6 +250,8 @@ class NhlGameProjectionEntry:
     margin_pmf: dict[int, float] | None = None
     # Lane nhl-period-lines: {"p1": {"total": pmf, "margin": pmf}, ...}; margin is home - away in the period.
     period_pmfs: dict[str, dict[str, dict[int, float]]] | None = None
+    # Lane nhl-period-lines 12-07: {"home": pmf, "away": pmf, "reg": {"home","tie","away"}}, settled goals per club.
+    team_goal_pmfs: dict[str, Any] | None = None
 
     def oriented(self, *, flipped: bool) -> "NhlGameProjectionEntry":
         """Restate every number in the BOARD's home/away frame.
@@ -256,6 +284,11 @@ class NhlGameProjectionEntry:
             period_pmfs=None if self.period_pmfs is None else {
                 seg: {"total": parts["total"], "margin": {-k: p for k, p in parts["margin"].items()}}
                 for seg, parts in self.period_pmfs.items()
+            },
+            team_goal_pmfs=None if self.team_goal_pmfs is None else {
+                "home": self.team_goal_pmfs["away"], "away": self.team_goal_pmfs["home"],
+                "reg": {"home": self.team_goal_pmfs["reg"]["away"], "tie": self.team_goal_pmfs["reg"]["tie"],
+                        "away": self.team_goal_pmfs["reg"]["home"]},
             },
         )
 
@@ -328,6 +361,7 @@ def load_nhl_game_projections(selected_date: str) -> NhlGameProjectionIndex:
             total_pmf=_parse_pmf(raw.get("settled_total_pmf")),
             margin_pmf=_parse_pmf(raw.get("settled_margin_pmf")),
             period_pmfs=_parse_period_pmfs(raw.get("period_pmfs")),
+            team_goal_pmfs=_parse_team_goal_pmfs(raw.get("team_goal_pmfs")),
         )
     return index
 
@@ -598,7 +632,7 @@ def attach_nhl_game_projections(
                     shown["market_fair_prob_over"] = round(float(fair), 4) if fair is not None else None
                     shown["edge_vs_market_pct"] = None
                     shown["edge_unavailable_reason"] = shown["probability_unavailable_reason"]
-                    row["projection"] = shown  # type: ignore[index]
+                    row["projection"] = refuse_published_certainty(shown)  # type: ignore[index]
                     period_shown += 1
             continue
         entry = index.lookup(row.get("home_team"), row.get("away_team"))

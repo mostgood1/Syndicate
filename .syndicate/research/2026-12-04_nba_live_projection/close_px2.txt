@@ -1,0 +1,31 @@
+2026-11-17 done
+2026-11-18 done
+2026-11-19 done
+2026-11-20 done
+2026-11-21 done
+2026-11-22 done
+2026-11-23 done
+2026-11-24 done
+2026-11-25 done
+2026-11-27 done
+2026-11-28 done
+2026-11-29 done
+2026-11-30 done
+2026-12-01 done
+2026-12-02 done
+('ALL', 'both')                bets= 1435 games= 95 ROI=+0.141 [+0.031,+0.281] claimedEV=+0.204 fairEV=-0.066 avg_dec=2.21
+('ALL', 'test')                bets=  599 games= 36 ROI=+0.098 [+0.007,+0.217] claimedEV=+0.149 fairEV=-0.065 avg_dec=1.99
+('ALL', 'train')               bets=  836 games= 59 ROI=+0.171 [-0.003,+0.380] claimedEV=+0.243 fairEV=-0.066 avg_dec=2.36
+('spreads', 'no_price') bets without a price: 760
+('spreads', 'test')            bets=   98 games= 31 ROI=+0.157 [-0.004,+0.309] claimedEV=+0.323 fairEV=+0.074 avg_dec=2.26
+('spreads', 'train')           bets=  145 games= 51 ROI=+0.183 [+0.022,+0.341] claimedEV=+0.219 fairEV=-0.055 avg_dec=1.89
+('spreads_alt', 'no_price') bets without a price: 2249
+('spreads_alt', 'test')        bets=  179 games= 28 ROI=+0.211 [+0.079,+0.363] claimedEV=+0.114 fairEV=-0.112 avg_dec=1.69
+('spreads_alt', 'train')       bets=  219 games= 42 ROI=+0.158 [-0.023,+0.355] claimedEV=+0.243 fairEV=-0.110 avg_dec=2.48
+('totals', 'no_price') bets without a price: 792
+('totals', 'test')             bets=   92 games= 34 ROI=+0.027 [-0.169,+0.220] claimedEV=+0.132 fairEV=-0.075 avg_dec=1.86
+('totals', 'train')            bets=  128 games= 49 ROI=+0.228 [+0.046,+0.389] claimedEV=+0.169 fairEV=-0.065 avg_dec=1.90
+('totals_alt', 'no_price') bets without a price: 3791
+('totals_alt', 'test')         bets=  230 games= 25 ROI=+0.014 [-0.139,+0.270] claimedEV=+0.109 fairEV=-0.083 avg_dec=2.16
+('totals_alt', 'train')        bets=  344 games= 41 ROI=+0.153 [-0.256,+0.586] claimedEV=+0.281 fairEV=-0.043 avg_dec=2.66
+rc=0

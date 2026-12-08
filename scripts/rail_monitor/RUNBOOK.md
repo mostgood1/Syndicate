@@ -23,7 +23,8 @@ The user asked on 11-20 to "make this dashboard self contained so it doesnt use 
 - **The page:** open `C:\tmp\railmon\railwatch\index.html` on this PC.
   - The fleet route (a small web route serving the data-root copy, LAN-reachable) lands and deploys AFTER the 11-24 2:15 AM window batch. Its ride-along gate STOPS the batch on any "(c) changes what a role does" commit, so the route must not be on main before the batch runs.
   - The claude.ai dashboard (HoJ2n52ewHZnVDbN2LpxaJ) is frozen at 11-19.
-- **Claude, once a night:** the session cron `NIGHTLY CLOSE (lean)` at ~12:47 AM CST. Its steps:
+- **The graded part of the close is a Windows task since 2026-12-07:** `SyndicateRailClose`, daily 2:40 AM CST (start-when-available), runs `C:\SyndicateProd\railmon\close_auto.py` (repo copy `scripts/rail_monitor/close_auto.py`): finals by date, `grade_day.py`, `perf_build.py`, a render-only tick; log `close_auto.log`. Backfill: `py -3 close_auto.py <D> ...`. WHY: the session cron b0d262f9 died with its session, and 12-04..12-06 went ungraded until the 12-07 backfill. `grade_day.py` now bounds flags to the day (`DAY_END`); before, a late backfill counted the later days' flags as `no_chip` (12-04: 1,092 of 1,384).
+- **Claude, once a night (when a session is open):** the judgement steps below; a session cron is NOT durable. Steps:
   - check the tick log;
   - finals by date; `grade_day.py --pop-start <D>T16:00`; `perf_build.py` and a `tick.py --render-only`;
   - P1-P6/P8 from the day's rows, P2 from the log with `wsl -- bash -c "cd ~/syndicate-prod && nice -n 19 python3 /mnt/c/tmp/railmon/p2_boardpub.py <D>T23:30 <D+1>T04:30"`. Do not use `d4metrics` for this: after midnight its tail read under-covers the evening and still says `log_window_covered: true` (11-20: 9 builds and 0 sweeps, against 47 publications and 126 sweep launches);

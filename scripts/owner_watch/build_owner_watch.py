@@ -165,12 +165,12 @@ AREA_FEEDS: dict[str, list[tuple[str, str, float | None]]] = {
                ("nightly accuracy", "soccer_source/data/live_gameline_accuracy/*.jsonl", 30),
                ("book quotes", "soccer_source/tracking/book_quotes/*.jsonl", 2),
                ("odds history", "soccer_source/tracking/odds_history/*", 6)],
-    # board (owner board-memory-owner, 12-03): the builder lock is a LEASE each board child takes once at
-    # start and holds for its life (pipeline/board_build_process.py ~1093), and children recycle after up to
-    # ~90 min, so its age is the child's age: 1 h alarmed on a healthy child. 2 h = recycle + one slow build.
-    # The suggested set is written once a day (07:15 CST, scripts/run_suggested_set_daily.sh): 26 h, not 3.
-    # Build freshness itself is the intelligence state history line (1 h).
-    "board": [("board builder lock", "reports/board_process/board_builder.lock", 2),
+    # board (owner board-memory-owner): the builder lock is a LEASE the board child takes once at start and
+    # holds for its whole life (pipeline/board_build_process.py ~1093). Its age is the child's age, not a build's:
+    # a healthy child held it 8.5 h on 12-04 (since 07:05Z) while builds landed every ~3.5 min, so no age clock
+    # fits (1 h on 12-03, 2 h on 12-04 both alarmed). No clock: red only when the lock is missing. Build freshness
+    # is the intelligence state history line (1 h). The suggested set is written once a day (07:15 CST): 26 h.
+    "board": [("board builder lock", "reports/board_process/board_builder.lock", None),
               ("suggested set", "reports/suggested_set/suggested_set_latest.json", 26),
               ("intelligence state history", "reports/intelligence/intelligence_state_history_*.jsonl", 1)],
     # live-rail (owner layer2-rail-monitor, 12-02): the rail serves every in-season sport, so every live ledger.
@@ -415,9 +415,14 @@ def flag_side(row: dict[str, Any]) -> str | None:
 def update_game(g: dict[str, Any], r: dict[str, Any]) -> None:
     rec = r.get("recorded_at") or ""
     g["home"], g["away"] = r.get("home_team") or g.get("home"), r.get("away_team") or g.get("away")
+    if r.get("game_pk") is not None:
+        g["game_pk"] = str(r.get("game_pk"))
     g["first"] = min(g.get("first") or rec, rec) if rec else g.get("first")
     if rec >= (g.get("last") or ""):
         g["last"] = rec
+        # The NEWEST row's own game_state (None included): a game whose re-sim is refused (key_player_out,
+        # uninformative_probability) keeps writing `game_state=live` rows with no live_state_as_of.
+        g["last_row_game_state"] = r.get("game_state")
         for k in ("state_home_score", "state_away_score", "state_period", "state_clock_seconds", "game_state",
                   "live_state_as_of", "home_score", "away_score"):
             if r.get(k) is not None:
@@ -451,6 +456,57 @@ def update_game(g: dict[str, Any], r: dict[str, Any]) -> None:
                 w[wr] = w.get(wr, 0) + 1
 
 
+LEDGER_CACHE_VERSION = 3  # v3 (2026-12-06): last_row_game_state
+SOCCER_FINALS_LOOKBACK_H = 36
+
+
+def soccer_final_ids(root: str) -> set[str]:
+    """ESPN event ids (the ledger's `game_pk`) whose live_state `match_box` record says final.
+
+    Soccer ledger rows never carry `live_state_as_of`, so a finished match counted as LIVE (and then STALE) until
+    its last row aged out: 3 false alarms in 2 days (12-05/06: Utrecht @ Ajax, Twente @ Go Ahead Eagles). Only
+    live_state files written in the last 36 h are read (one small JSON per league). Never raises."""
+    out: set[str] = set()
+    cutoff = time.time() - SOCCER_FINALS_LOOKBACK_H * 3600
+    for path in glob.glob(f"{root}/soccer_source/*/api/live_state/live_state_*.json"):
+        try:
+            if os.path.getmtime(path) < cutoff:
+                continue
+            boxes = json.loads(Path(path).read_text(encoding="utf-8")).get("match_box")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(boxes, dict):
+            out |= {str(k) for k, v in boxes.items() if isinstance(v, dict) and v.get("final")}
+    return out
+
+
+@functools.lru_cache(maxsize=8)
+def chip_final_matchups(slate: str) -> frozenset[tuple[str, str, str]]:
+    """(sport, away name, home name), lower case, for every game the board's game chips call final on `slate`.
+
+    12-06 (coordinator, from the dashboard auditor): BUF @ NE, CAR @ MIN, MIL @ UTA and NHL CHI @ STL (12-04) stayed
+    LIVE after the final and then went STALE "no ledger row": the ledger stops at the final while the game's live state
+    is still under 15 min old. The chips (`/api/board/game-chips?date=<slate>`, ~0.1 s, the board's own state) say
+    final. One fetch per slate per build. On any failure: empty, so the alarm shows as before (never hidden on a
+    guess)."""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"{APP}/api/board/game-chips?date={slate}", timeout=10) as r:
+            chips = json.loads(r.read().decode("utf-8")).get("chips") or []
+    except Exception:  # noqa: BLE001
+        return frozenset()
+    out = set()
+    for c in chips:
+        if not isinstance(c, dict) or c.get("state") != "final":
+            continue
+        away, home = c.get("away") or {}, c.get("home") or {}
+        names = [str((t or {}).get("name") or "").strip().lower() for t in (away, home)]
+        if all(names):
+            out.add((str(c.get("sport") or "").lower(), names[0], names[1]))
+    return frozenset(out)
+
+
 def scan_sport(root: str, sport: str, cache_dir: Path) -> dict[str, Any]:
     """Incremental read of the newest ledger file. The cache keeps (file, offset, games)."""
     path = newest_ledger(root, sport)
@@ -466,8 +522,10 @@ def scan_sport(root: str, sport: str, cache_dir: Path) -> dict[str, Any]:
         # An old slate is shown as one line ("no live games since"), so its file is never parsed. Measured
         # 2026-12-02: a cold parse of the idle NCAAF ledger cost 49 s over a busy WSL share.
         return {"sport": sport, "file": os.path.basename(path), "games": {}, "mtime": mtime, "rows": 0}
-    if cache.get("file") != os.path.basename(path):
-        cache = {"file": os.path.basename(path), "offset": 0, "games": {}, "rows": 0, "bad": 0}
+    if cache.get("file") != os.path.basename(path) or cache.get("v") != LEDGER_CACHE_VERSION:
+        # v2 (2026-12-06) keeps `game_pk`, which the soccer final check needs; an older cache is re-read once.
+        cache = {"file": os.path.basename(path), "offset": 0, "games": {}, "rows": 0, "bad": 0,
+                 "v": LEDGER_CACHE_VERSION}
     size = os.path.getsize(path)
     if size < cache.get("offset", 0):  # rewritten: start over
         cache.update(offset=0, games={}, rows=0, bad=0)
@@ -1001,6 +1059,16 @@ def game_rows(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, pbp
     for eid, g in (scan.get("games") or {}).items():
         ls = parse_iso(g.get("live_state_as_of")) or parse_iso(g.get("last"))
         live = ls is not None and (now - ls).total_seconds() <= LIVE_STATE_FRESH_S
+        if not live and g.get("last_row_game_state") == "live":
+            # Re-sim refused (12-06: WSH @ TEN after a key player went out): the model state froze, but the game is
+            # still being written as live. Live by its newest row; the state time shown stays the frozen one.
+            last_row = parse_iso(g.get("last"))
+            live = last_row is not None and (now - last_row).total_seconds() <= LIVE_STATE_FRESH_S
+        if live and sport == "soccer" and g.get("game_pk") in (scan.get("_finals") or ()):
+            live = False  # final per the live_state match_box: not live, so never STALE
+        if live and (sport, str(g.get("away") or "").strip().lower(),
+                     str(g.get("home") or "").strip().lower()) in (scan.get("_chip_finals") or ()):
+            live = False  # final per the board's game chips: not live, so never STALE
         games.append((not live, -(ls.timestamp() if ls else 0), eid, g, live, ls))
     games.sort()
     out, n_live, n_flags = [], 0, 0
@@ -1074,6 +1142,9 @@ def live_table(area: str, sport: str, scan: dict[str, Any], now: dt.datetime, ro
         return (f"<h4>{E(lab)} live edge context</h4><p class='mute'>No live games since the {E(slate)} slate "
                 f"(ledger last written {age_text(age_h)} ago).</p>")
     pbp = area in BASKETBALL_CONTEXT
+    if sport == "soccer":
+        scan["_finals"] = soccer_final_ids(root)
+    scan["_chip_finals"] = chip_final_matchups(slate)
     rows, n_live, n_flags = game_rows(area, sport, scan, now, pbp, context)
     ctx_head = "<th>FG% (eFG)</th><th>in bonus</th><th>foul trouble</th>" if pbp else ""
     pbp_note = ""
@@ -1369,20 +1440,38 @@ def build(data_root: str, repo: Path, out_dir: Path) -> tuple[str, dict[str, Any
                   "lanes": lanes_src, "edge_src": edge_src}
 
 
-def write_fleet_copy(page: str, data_root: str) -> str:
+def write_fleet_copy(page: str, data_root: str, *, retry_wait_s: float = 2.0) -> str:
     """Atomic copy onto the fleet data root, `reports/owner_watch/index.html`: the web app's `/ops/dashboards`
     Owners tab serves that file (2026-12-03, the app is the one place to look; same pattern as engine_watch).
-    Best effort: a failed copy is logged and never fails the local build. Returns "ok" or the error."""
-    try:
-        target = Path(data_root) / "reports" / "owner_watch" / "index.html"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_name("index.html.tmp")
-        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(page)
-        os.replace(tmp, target)
-        return "ok"
-    except OSError as exc:
-        return f"FAILED({type(exc).__name__})"
+    Best effort: a failed copy is logged and never fails the local build. Returns "ok", "ok(retry)" or the error.
+
+    One retry (12-04): at 10:13 CST the copy over \\wsl.localhost failed with a bare `FAILED(PermissionError)`
+    under host paging, and the next run copied fine. The error now names the step and the message, and the tmp
+    file is removed on failure."""
+    target = Path(data_root) / "reports" / "owner_watch" / "index.html"
+    tmp = target.with_name("index.html.tmp")
+    first = ""
+    for attempt in (1, 2):
+        step = "mkdir"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            step = "write_tmp"
+            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(page)
+            step = "replace"
+            os.replace(tmp, target)
+            return "ok" if attempt == 1 else f"ok(retry after {first})"
+        except OSError as exc:
+            err = f"{type(exc).__name__}@{step}: {str(exc)[:200]}"
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            if attempt == 2:
+                return f"FAILED({err}; first: {first})" if first and first != err else f"FAILED({err})"
+            first = err
+            time.sleep(retry_wait_s)
+    return "FAILED(unreachable)"
 
 
 def main(argv: Iterable[str] | None = None) -> int:

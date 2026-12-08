@@ -45,8 +45,8 @@ for (t,d,ev,L,p,f,qa,per,clk,hs,as_,ht,at) in rows:
         if H+A==L: continue
         y=1.0 if H+A>L else 0.0
     else:
-        if H-A+L==0: continue
-        y=1.0 if H-A+L>0 else 0.0
+        if H-A==L: continue  # L is the away-frame line: home covers when margin > L (live_gameline_join.py ~1610)
+        y=1.0 if H-A>L else 0.0
     gap=(p-f)*100; side=gap>0
     key=(ev,L,hs,as_)
     if key in seen: continue

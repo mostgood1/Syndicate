@@ -43,6 +43,8 @@ from syndicate.features.soccer.features.loaders import build_soccer_simulation_i
 from syndicate.features.soccer.features.loaders import RatingV2
 from syndicate.features.soccer.features.loaders import compute_team_ratings
 from syndicate.features.soccer.features.loaders import rating_from_raw
+from syndicate.features.soccer.features import live_side_anchor
+from syndicate.features.soccer.sim_engine.soccersim.league_profiles import get_league_profile
 from syndicate.features.soccer.features.market_anchoring import anchor_ratings_to_market
 from syndicate.features.soccer.features.market_odds import attach_market_features
 from syndicate.features.soccer.features.market_odds import attach_market_odds
@@ -242,6 +244,53 @@ def _understat_splice_enabled() -> bool:
     return str(os.environ.get(_UNDERSTAT_SPLICE_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}
 
 
+#: WHICH NUMBER A SPLICED ROW CARRIES AS xG (soccer-owner, 2026-12-07; `findings_2026-12-07_understat_xg_alternatives.md`).
+#: `SYNDICATE_SOCCER_UNDERSTAT_SPLICE_XG`: absent / `goals` / anything unrecognised = goals as xG, exactly as before.
+#: `shots` = a shots proxy from the ESPN box the live poller already wrote (`api/live_state/live_state_<day>.json`
+#: `match_box[event_id]`, no new fetch): xg = -0.142 + 0.075*shots + 0.070*on_target + 0.296*goals, floored at 0.
+#: Weights fit on football-data's 2024-25 big 5 against Understat; held out on 2025-26 they track Understat xG at
+#: r 0.80 / MAE 0.42, against r 0.63 / MAE 0.79 for raw goals; on ESPN's own box counts (Oct 2026, 150 held-out
+#: club-matches) r 0.79 / MAE 0.46, against goals 0.64 / 0.87. A match with no box (or a box without both clubs'
+#: shots and shots on target) keeps goals, and the audit line counts it. Only read while the splice itself is on.
+_UNDERSTAT_SPLICE_XG_ENV = "SYNDICATE_SOCCER_UNDERSTAT_SPLICE_XG"
+_SHOTS_PROXY_WEIGHTS = (-0.142, 0.075, 0.070, 0.296)   # intercept, shots, shots on target, goals
+_UNDERSTAT_SPLICE_SHOTS_SOURCE = "espn_shots_proxy_splice"
+
+
+def _understat_splice_xg_mode() -> str:
+    return "shots" if str(os.environ.get(_UNDERSTAT_SPLICE_XG_ENV) or "").strip().lower() == "shots" else "goals"
+
+
+def _shots_proxy_xg(shots: float, on_target: float, goals: float) -> float:
+    a, b, c, d = _SHOTS_PROXY_WEIGHTS
+    return round(max(0.0, a + b * shots + c * on_target + d * goals), 4)
+
+
+def _espn_box_shots(league: str, source_root: Path, days: set[str]) -> dict[str, tuple[float, float, float, float]]:
+    """event_id -> (home shots, home on target, away shots, away on target) from the live poller's ESPN boxes."""
+    def num(value: Any) -> float | None:
+        try:
+            return float(str(value).strip().rstrip("%"))
+        except (TypeError, ValueError):
+            return None
+
+    out: dict[str, tuple[float, float, float, float]] = {}
+    for day in sorted(days):
+        path = source_root / league / "api" / "live_state" / f"live_state_{day}.json"
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for event_id, box in ((payload.get("match_box") or {}) if isinstance(payload, dict) else {}).items():
+            teams = (box or {}).get("teams") or {}
+            home = ((teams.get("home") or {}).get("stats")) or {}
+            away = ((teams.get("away") or {}).get("stats")) or {}
+            values = (num(home.get("Shots")), num(home.get("On target")), num(away.get("Shots")), num(away.get("On target")))
+            if None not in values:
+                out[str(event_id)] = values  # type: ignore[assignment]
+    return out
+
+
 def _understat_splice_rows(
     league: str, source_root: Path, understat_rows: list[dict[str, Any]], as_of: str
 ) -> list[dict[str, Any]]:
@@ -271,6 +320,9 @@ def _understat_splice_rows(
     out: list[dict[str, Any]] = []
     unresolved: set[str] = set()
     spliced = 0
+    xg_mode = _understat_splice_xg_mode()
+    boxes: dict[str, tuple[float, float, float, float]] | None = None
+    shots_rows = no_box = 0
     for season in sorted({season_label(last_day), season_label(cutoff)}):
         path = source_root / league / "api" / "schedule" / f"schedule_{season}.json"
         try:
@@ -296,16 +348,32 @@ def _understat_splice_rows(
             if any((d, home) in covered for d in near):
                 continue
             spliced += 1
-            for team, scored, conceded, side in ((home, home_goals, away_goals, "h"), (away, away_goals, home_goals, "a")):
+            home_xg, away_xg, source = home_goals, away_goals, _UNDERSTAT_SPLICE_SOURCE
+            if xg_mode == "shots":
+                if boxes is None:
+                    days = {(_date.fromisoformat(floor) + _timedelta(days=i)).isoformat()
+                            for i in range((_date.fromisoformat(cutoff) - _date.fromisoformat(floor)).days + 2)}
+                    boxes = _espn_box_shots(league, source_root, days)
+                box = boxes.get(str(match.get("event_id") or ""))
+                if box is None:
+                    no_box += 1
+                else:
+                    hs, hst, as_, ast = box
+                    home_xg, away_xg = _shots_proxy_xg(hs, hst, home_goals), _shots_proxy_xg(as_, ast, away_goals)
+                    source = _UNDERSTAT_SPLICE_SHOTS_SOURCE
+                    shots_rows += 1
+            for team, scored, conceded, side, xg_for, xg_against in (
+                    (home, home_goals, away_goals, "h", home_xg, away_xg), (away, away_goals, home_goals, "a", away_xg, home_xg)):
                 out.append({
                     "league": league, "season": season, "team": team, "date": day, "home_away": side,
-                    "xg_for": scored, "xg_against": conceded, "goals_for": scored, "goals_against": conceded,
+                    "xg_for": xg_for, "xg_against": xg_against, "goals_for": scored, "goals_against": conceded,
                     "points": 3.0 if scored > conceded else (1.0 if scored == conceded else 0.0),
-                    "source": _UNDERSTAT_SPLICE_SOURCE,
+                    "source": source,
                 })
     print(
         f"[build_soccer_artifacts] SOCCER_UNDERSTAT_SPLICE league={league} as_of={cutoff} "
-        f"understat_last_day={last_day} spliced_matches={spliced} unresolved={sorted(unresolved)}",
+        f"understat_last_day={last_day} spliced_matches={spliced} unresolved={sorted(unresolved)}"
+        + (f" xg_mode=shots shots_matches={shots_rows} no_box_matches={no_box}" if xg_mode == "shots" else ""),
         flush=True,
     )
     return out
@@ -1398,6 +1466,9 @@ def build_artifacts(league: str, iso_date: str, *, source_root: Path, out_root: 
         for fixture in fixtures_raw
     ]
     fixtures = _attach_confirmed_starters(league, iso_date, fixtures, player_rows)
+    # The ratings the LIVE poller simulates from (it never applies the pregame anchor), kept for the live
+    # side anchor below; `_apply_market_anchor` returns a new dict, so this one is not mutated by it.
+    history_ratings = ratings
     ratings, anchor_audit = _apply_market_anchor(league, source_root, fixtures, ratings)
     simulation_input = build_soccer_simulation_input(
         league=league,
@@ -1437,6 +1508,11 @@ def build_artifacts(league: str, iso_date: str, *, source_root: Path, out_root: 
     # (lane `soccer-corners-model-rebuild`, H27). The sim's own values stay beside
     # them on each match; see `features/corners_estimator.py` for why and how.
     corners_audit = _apply_corners_estimator(league, source_root, iso_date, matches)
+    # Lane soccer-live-side-anchor: absent switch = nothing solved, no key published.
+    side_anchor_audit = (
+        live_side_anchor.attach_side_anchors(matches, fixtures, history_ratings, profile=get_league_profile(league))
+        if live_side_anchor.enabled() else None
+    )
 
     payload = {
         "league": league,
@@ -1450,6 +1526,7 @@ def build_artifacts(league: str, iso_date: str, *, source_root: Path, out_root: 
         **({"few_match_prior_teams": few_match_gated} if few_match_gated else {}),
         # PUBLISHED BECAUSE THE LOGS CANNOT BE READ. See `_apply_market_anchor`.
         "anchor": anchor_audit,
+        **({"live_side_anchor": side_anchor_audit} if side_anchor_audit is not None else {}),
         # Same reason: which player files were read, whether the departed filter
         # ran, and how many clubs' current-season rows were ready.
         "player_substrate": dict(_PLAYER_LOAD_AUDIT),

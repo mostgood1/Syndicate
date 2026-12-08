@@ -147,6 +147,13 @@ PARENT_RECYCLE_HOURS_ENV = "SYNDICATE_BOARD_PROCESS_PARENT_RECYCLE_UTC_HOURS"
 PARENT_RECYCLE_MIN_UPTIME_ENV = "SYNDICATE_BOARD_PROCESS_PARENT_RECYCLE_MIN_UPTIME_SECONDS"
 PARENT_RECYCLE_HEAD_RULE_ENV = "SYNDICATE_BOARD_PROCESS_PARENT_RECYCLE_HEAD_RULE"
 RECURRING_JOBS_MARGIN_ENV = "SYNDICATE_BOARD_PROCESS_RECURRING_JOBS_MARGIN_MB"
+# Lane `board-memory-owner`, 2026-12-08. The board split (11-18) moved the build into this fresh interpreter, but
+# `#285`'s glibc arena cap (`configure_malloc_arenas(2)`) is called only by the worker entrypoints, so the child has
+# run glibc's DEFAULT arena count (8 x cores) ever since. Read 12-08 10:01Z on pid 842 (80 min old, 21 builds):
+# RSS 4,054 MB, VmHWM 5,414 MB, 99% private anonymous; [heap] 41 MB and 4,048 MB in 317 anonymous mappings, most on
+# 64 MB boundaries (per-thread arena heaps); 15 threads; the floor between builds ratchets 1.5 -> 3.27 -> 4.06 GB and
+# never returns. `<n>` > 0 caps the child's arenas at n before it starts any thread; absent / 0 / unreadable = no call.
+CHILD_ARENA_MAX_ENV = "SYNDICATE_BOARD_PROCESS_CHILD_ARENA_MAX"
 # The host's headroom (2026-11-23): absent = unchanged behaviour. See the module doc, "THE HOST'S HEADROOM".
 HOST_OVERDRAFT_ENV = "SYNDICATE_BOARD_PROCESS_HOST_OVERDRAFT_MB"
 HOST_RESERVE_ENV = "SYNDICATE_BOARD_PROCESS_HOST_RESERVE_MB"
@@ -1315,6 +1322,26 @@ def make_post_build_recycler(
     )
 
 
+def configure_child_arenas(
+    env: Mapping[str, str] | None = None,
+    *,
+    configure: Callable[[int], bool] | None = None,
+) -> dict[str, Any] | None:
+    """CHILD side: cap glibc arenas when `SYNDICATE_BOARD_PROCESS_CHILD_ARENA_MAX` asks for it. None = switch off,
+    nothing called. Never raises: a memory hint must never stop the board."""
+    n = _positive_int_env(CHILD_ARENA_MAX_ENV, env)
+    if n <= 0:
+        return None
+    try:
+        if configure is None:
+            from syndicate.features.shared.memory_observability import configure_malloc_arenas as configure
+        applied = bool(configure(n))
+    except Exception as exc:  # noqa: BLE001
+        _log(f"BOARD_PROCESS_CHILD_ARENA_SETUP_FAILED {type(exc).__name__}: {exc}")
+        applied = False
+    return {"max_arenas": n, "applied": applied}
+
+
 def _serve_main() -> int:
     parent_pid = int(os.environ.get(PARENT_PID_ENV) or 0)
     try:
@@ -1325,6 +1352,7 @@ def _serve_main() -> int:
     gone = threading.Event()
     dry_run = str(os.environ.get(DRY_RUN_ENV) or "").strip().lower() in _TRUE
     _log(f"BOARD_PROCESS_CHILD_BOOT pid={os.getpid()} parent={parent_pid} role_booted_at={parent_booted_at:.0f} dry_run={int(dry_run)}")
+    arena_cap = configure_child_arenas()  # FIRST, before the lifeline or any other thread exists
     if not dry_run:  # a dry run writes nothing, the shutdown record included; SIGTERM's default action ends it
         try:
             from syndicate.features.shared.worker_shutdown import install_shutdown_recorder
@@ -1366,6 +1394,7 @@ def _serve_main() -> int:
     _log(
         f"BOARD_PROCESS_CHILD_SWITCHES pid={os.getpid()} raw_lifeline={int(_switch_on(RAW_LIFELINE_ENV))} "
         f"recycle_after_build={int(recycler is not None)} ceiling_credit={os.environ.get(CEILING_CREDIT_APPLIED_ENV) or 'none'}"
+        + (f" arena_max={arena_cap['max_arenas']} arena_applied={int(arena_cap['applied'])}" if arena_cap else "")
         + (f" jobs_margin_mb={margin}" if margin > 0 else "")
         + (
             f" host_overdraft_mb={host_headroom['overdraft_mb']} host_reserve_mb={host_headroom['reserve_mb']}"

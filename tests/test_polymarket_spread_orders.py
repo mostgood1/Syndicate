@@ -120,9 +120,10 @@ def test_a_team_name_side_maps_to_its_slot(monkeypatch):
          dict(slug="asc-nba-min-orl-2026-10-23-q4-neg-2pt5", outcomes=("-2.50", "+2.50")),
          "spread_slug_is_a_segment"),
         # A league whose spreads were not in the measurement.
-        (dict(side="away", line=-3.5, slug="asc-ncaab-duke-unc-2026-11-20-neg-3pt5", sport="ncaab",
-              home_team="North Carolina Tar Heels", away_team="Duke Blue Devils"),
-         dict(slug="asc-ncaab-duke-unc-2026-11-20-neg-3pt5", outcomes=("-3.50", "+3.50")),
+        # (College basketball was measured 2026-12-06 and moved out of this case; WNBA still is not.)
+        (dict(side="away", line=-3.5, slug="asc-wnba-lv-sea-2026-07-20-neg-3pt5", sport="wnba",
+              home_team="Seattle Storm", away_team="Las Vegas Aces"),
+         dict(slug="asc-wnba-lv-sea-2026-07-20-neg-3pt5", outcomes=("-3.50", "+3.50")),
          "spread_side_needs_verified_team_mapping"),
     ],
 )
@@ -135,3 +136,34 @@ def test_a_wrong_mapping_refuses(monkeypatch, capsys, request_kw, row_kw, reason
 def test_venue_yes_leg_must_be_the_slug_first_leg(monkeypatch, capsys, venue_yes):
     assert _resolve(monkeypatch, _req(), yesLegIndex=venue_yes) is None
     assert "reason=spread_yes_leg_is_not_the_slug_first_leg" in capsys.readouterr().out
+
+
+# ------------------------------------------- segment spreads (2026-12-07): own switch, own segment only
+Q4 = "asc-nba-min-orl-2026-10-23-q4-neg-2pt5"
+FH = "asc-nba-min-orl-2026-10-23-fh-neg-2pt5"
+
+
+def _seg(monkeypatch, request, slug, *, seg_on=True):
+    if seg_on:
+        monkeypatch.setenv("SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS", "on")
+    else:
+        monkeypatch.delenv("SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS", raising=False)
+    return _resolve(monkeypatch, request, slug=slug, outcomes=("-2.50", "+2.50"), prices=("0.40", "0.61"))
+
+
+def test_segment_switch_absent_keeps_the_segment_refusal(monkeypatch, capsys):
+    assert _seg(monkeypatch, _req("away", -2.5, slug=Q4, segment="q4"), Q4, seg_on=False) is None
+    assert "reason=spread_slug_is_a_segment" in capsys.readouterr().out
+
+
+def test_segment_switch_on_places_its_own_segment(monkeypatch):
+    away = _seg(monkeypatch, _req("away", -2.5, slug=Q4, segment="q4", price=0.40), Q4)
+    assert away is not None and away[0] == Q4 and away[4] == 0
+    home = _seg(monkeypatch, _req("home", 2.5, slug=FH, segment="h1", price=0.61), FH)
+    assert home is not None and home[0] == FH and home[4] == 1 and abs(home[1] - 0.61) < 1e-9
+
+
+@pytest.mark.parametrize("segment", [None, "full", "h1", "q3"])
+def test_segment_switch_on_refuses_any_other_segment(monkeypatch, capsys, segment):
+    assert _seg(monkeypatch, _req("away", -2.5, slug=Q4, segment=segment), Q4) is None
+    assert "reason=spread_slug_segment_is_not_ours" in capsys.readouterr().out

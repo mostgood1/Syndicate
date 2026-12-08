@@ -300,6 +300,13 @@ _KEYVALUE_EXCLUDED_PATH_MARKERS = (
     # path to disk on every service: the fleet's roles share one reports root,
     # and disk has no TTL. The live record itself is unchanged.
     "ncaaf_source/api/live_state_final/",
+    # 2026-12-03, lane `past-date-chips-latency` (todo #871). THE GAME-CHIPS DISK ARCHIVE. `game_chips_<date>.json`
+    # itself stays keyvalue (unchanged, so no reader of a recent date changes), where the 10-day date TTL drops it:
+    # on 12-03 a past-date board GET for 11-20..11-22 found no artifact and built nine sports inline in the
+    # request (25 / 86 / 116 s; the 11-22 request's worker was killed, WORKER TIMEOUT). The publisher also writes
+    # each date to `game_chips_archive/`, which this marker sends to disk on every role (one shared reports root),
+    # and `read_game_chips` reads it only when the keyvalue copy is gone.
+    "/intelligence/game_chips_archive/",
 )
 
 

@@ -2919,6 +2919,17 @@ def main() -> int:
             flush=True,
         )
 
+    # Streamed in-play venue quotes (lane portfolio-monitor 2026-12-06): Kalshi +
+    # Polymarket US market-data websockets, published to one keyvalue document
+    # that readers overlay only under SYNDICATE_VENUE_WS_OVERLAY. This switch
+    # (SYNDICATE_VENUE_WS_QUOTES) is absent = off; never fatal.
+    try:
+        from syndicate.features.shared.venue_ws_quotes import start_venue_ws_quotes
+
+        print(f"[live_odds_worker] VENUE_WS_QUOTES {start_venue_ws_quotes()}", flush=True)
+    except Exception as exc:  # noqa: BLE001 - a stream must never stop boot
+        print(f"[live_odds_worker] VENUE_WS_QUOTES_FAILED {type(exc).__name__}", flush=True)
+
     # #57: the intelligence board build can now be hosted here instead of on
     # refresh-worker, where it no longer fits alongside the MLB sim in 2GB.
     # This service runs neither the sim nor the intelligence pipeline today,

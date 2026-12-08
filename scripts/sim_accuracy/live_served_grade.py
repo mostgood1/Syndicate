@@ -54,8 +54,8 @@ for (t,d,ev,mk,L,p,f,qa,per,hs,as_,ht,at) in rows:
         if L is None or H+A==float(L): continue
         y=1.0 if H+A>float(L) else 0.0
     elif mk=='spreads':
-        if L is None or H-A+float(L)==0: continue
-        y=1.0 if H-A+float(L)>0 else 0.0
+        if L is None or H-A==float(L): continue  # L is the away-frame line: home covers when margin > L (live_gameline_join.py ~1610)
+        y=1.0 if H-A>float(L) else 0.0
     else:
         if H==A: continue
         y=1.0 if H>A else 0.0

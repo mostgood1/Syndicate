@@ -115,6 +115,8 @@ def iter_team_alias_offers(league: str = "ncaab") -> Iterator[Tuple[str, str]]:
         yield from _odds_feed_spellings(row, school, extra_mascots=extra)
     for token, school in _ODDS_FEED_ALIASES:
         yield token, school
+    if polymarket_tokens_enabled():
+        yield from _POLYMARKET_SLUG_TOKENS.get(str(league).lower(), {}).items()
 
 
 # THE ODDS FEED SPELLS SCHOOLS ITS OWN WAY, and the registry is ESPN's. Measured
@@ -173,6 +175,97 @@ def _odds_feed_spellings(
 
 
 # Vendor spellings no rule above derives, each read off the 2026-11-02 odds feed.
+# POLYMARKET'S COLLEGE SLUG TOKENS (lane college-polymarket-tokens, 2026-12-06; execution's ask). Polymarket names a
+# college game in its slug with its own club codes -- `aec-cbb-longwd-jmad-2026-12-06` -- and the alias map knew few of
+# them: over the venue_odds files 11-03..12-06, 307 of 1,700 NCAAB and 132 of 1,679 WNCAAB events resolved both clubs
+# by name, so game-line rows matched only through the moneyline's learned pair, and missed where that failed.
+# LEARNED, NOT TYPED: for each event whose OTHER club resolved to exactly one board game that day, the unresolved
+# token was credited to that game's remaining club, across every date (`C:/tmp/cbbowner_bonus/tok_measure.py`,
+# `tok_table.py`). Kept only where >= 80% of credits name one school AND either the token's letters run in order
+# through the school's name (two credits, or one for a token of 4+ letters) or three-plus credits are unanimous; a
+# token ending "st" for a school without "state" is dropped, and so are `tamu` and `minnst` (read ambiguous by hand).
+# The collision pass in `team_aliases._college_alias_to_name` still drops any token another offer claims.
+# ABSENT = OFF: more venue joins change which orders can be placed, so it is a BETTING change, loaded in a window.
+POLYMARKET_TOKENS_ENV = "SYNDICATE_COLLEGE_POLYMARKET_TOKENS"
+
+
+def polymarket_tokens_enabled() -> bool:
+    import os
+
+    return str(os.environ.get(POLYMARKET_TOKENS_ENV) or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
+_POLYMARKET_SLUG_TOKENS: dict[str, dict[str, str]] = {
+    "ncaab": {
+        'abchr': 'Abilene Christian', 'airf': 'Air Force', 'alaam': 'Alabama A&M', 'albny': 'UAlbany',
+        'alcst': 'Alcorn State', 'amercn': 'American University', 'applst': 'App State', 'arkst': 'Arkansas State',
+        'arpb': 'Arkansas-Pine Bluff', 'arz': 'Arizona', 'arzst': 'Arizona State', 'aubrn': 'Auburn',
+        'ausp': 'Austin Peay', 'ballst': 'Ball State', 'bcook': 'Bethune-Cookman', 'boscol': 'Boston College',
+        'bostu': 'Boston University', 'bradly': 'Bradley', 'cabap': 'California Baptist', 'cah': 'California',
+        'calpol': 'Cal Poly', 'cans': 'Canisius', 'cencon': 'Central Connecticut', 'charlt': 'Charlotte',
+        'chist': 'Chicago State', 'chsou': 'Charleston Southern', 'clmsn': 'Clemson', 'clvst': 'Cleveland State',
+        'cmich': 'Central Michigan', 'colmb': 'Columbia', 'coppst': 'Coppin State', 'delst': 'Delaware State',
+        'ecar': 'East Carolina', 'eill': 'Eastern Illinois', 'emich': 'Eastern Michigan', 'etnst': 'East Tennessee State',
+        'ewash': 'Eastern Washington', 'fairdk': 'Fairleigh Dickinson', 'fl': 'Florida', 'flam': 'Florida A&M',
+        'flgc': 'Florida Gulf Coast', 'flint': 'Florida International', 'flst': 'Florida State', 'fordm': 'Fordham',
+        'frest': 'Fresno State', 'ga': 'Georgia', 'gardwb': 'Gardner-Webb', 'gcan': 'Grand Canyon',
+        'geows': 'George Washington', 'gmsn': 'George Mason', 'gtech': 'Georgia Tech', 'harvrd': 'Harvard',
+        'howrd': 'Howard', 'idhst': 'Idaho State', 'indst': 'Indiana State', 'jackst': 'Jackson State',
+        'jaxst': 'Jacksonville State', 'jmad': 'James Madison', 'kenest': 'Kennesaw State', 'lamon': 'UL Monroe',
+        'lasal': 'La Salle', 'lbst': 'Long Beach State', 'lemyn': 'Le Moyne', 'liub': 'Long Island University',
+        'longwd': 'Longwood', 'loutch': 'Louisiana Tech', 'loymry': 'Loyola Marymount', 'maslow': 'UMass Lowell',
+        'mdes': 'Maryland Eastern Shore', 'merc': 'Mercer', 'mhst': 'Morehead State', 'miaoh': 'Miami (OH)',
+        'missr': 'Missouri', 'monst': 'Montana State', 'morgst': 'Morgan State', 'mphs': 'Memphis',
+        'mrcy': 'Mercyhurst', 'mspst': 'Mississippi State', 'msrst': 'Missouri State', 'mst': 'Michigan State',
+        'mstm': "Mount St. Mary's", 'msvlst': 'Mississippi Valley State', 'murst': 'Murray State', 'narz': 'Northern Arizona',
+        'ncar': 'North Carolina', 'ncg': 'UNC Greensboro', 'ncol': 'Northern Colorado', 'ncst': 'NC State',
+        'ncw': 'UNC Wilmington', 'ndak': 'North Dakota', 'nfl': 'North Florida', 'nhamp': 'New Hampshire',
+        'nichls': 'Nicholls', 'nill': 'Northern Illinois', 'niowa': 'Northern Iowa', 'nkent': 'Northern Kentucky',
+        'norfst': 'Norfolk State', 'ohiost': 'Ohio State', 'oregst': 'Oregon State', 'pacfc': 'Pacific',
+        'pennst': 'Penn State', 'portst': 'Portland State', 'prnce': 'Princeton', 'pvam': 'Prairie View A&M',
+        'sacst': 'Sacramento State', 'sala': 'South Alabama', 'scarst': 'South Carolina State', 'scup': 'South Carolina Upstate',
+        'sdst': 'San Diego State', 'selou': 'SE Louisiana', 'sfaus': 'Stephen F. Austin', 'sill': 'Southern Illinois',
+        'sjst': 'San José State', 'smho': 'Sam Houston', 'stbon': 'St. Bonaventure', 'stbr': 'Stony Brook',
+        'stetsn': 'Stetson', 'stjoe': "Saint Joseph's", 'stjohn': "St. John's", 'stlou': 'Saint Louis',
+        'stmry': "Saint Mary's", 'stnh': 'Stonehill', 'stpete': "Saint Peter's", 'tx': 'Texas',
+        'txa': 'UT Arlington', 'txam': 'Texas A&M', 'txamc': 'East Texas A&M', 'txs': 'Texas Southern',
+        'ucdv': 'UC Davis', 'ucrvs': 'UC Riverside', 'umkc': 'Kansas City', 'utahst': 'Utah State', 'utahv': 'Utah Valley',
+        'utrgv': 'UT Rio Grande Valley', 'vamil': 'VMI', 'vtech': 'Virginia Tech', 'washst': 'Washington State',
+        'wcar': 'Western Carolina', 'webst': 'Weber State', 'wichst': 'Wichita State', 'wkent': 'Western Kentucky',
+        'wmich': 'Western Michigan', 'wrght': 'Wright State',
+    },
+    "wncaab": {
+        'abchr': 'Abilene Christian', 'airf': 'Air Force', 'alaam': 'Alabama A&M', 'arpb': 'Arkansas-Pine Bluff',
+        'arz': 'Arizona', 'arzst': 'Arizona State', 'aubrn': 'Auburn', 'ballst': 'Ball State',
+        'bcook': 'Bethune-Cookman', 'boscol': 'Boston College', 'bostu': 'Boston University', 'bowlgr': 'Bowling Green',
+        'calpol': 'Cal Poly', 'cans': 'Canisius', 'cmich': 'Central Michigan', 'colmb': 'Columbia',
+        'colst': 'Colorado State', 'coppst': 'Coppin State', 'delst': 'Delaware State', 'eill': 'Eastern Illinois',
+        'ekent': 'Eastern Kentucky', 'emich': 'Eastern Michigan', 'etnst': 'East Tennessee State', 'fairdk': 'Fairleigh Dickinson',
+        'fl': 'Florida', 'flam': 'Florida A&M', 'flgc': 'Florida Gulf Coast', 'flst': 'Florida State',
+        'fordm': 'Fordham', 'ga': 'Georgia', 'gcan': 'Grand Canyon', 'geows': 'George Washington',
+        'gmsn': 'George Mason', 'gnzg': 'Gonzaga', 'gtech': 'Georgia Tech', 'harvrd': 'Harvard',
+        'howrd': 'Howard', 'hpnt': 'High Point', 'illst': 'Illinois State', 'indst': 'Indiana State',
+        'iowast': 'Iowa State', 'jmad': 'James Madison', 'kanst': 'Kansas State', 'lasal': 'La Salle',
+        'lemyn': 'Le Moyne', 'librty': 'Liberty', 'loutch': 'Louisiana Tech', 'loych': 'Loyola Chicago',
+        'loymd': 'Loyola Maryland', 'mdes': 'Maryland Eastern Shore', 'merc': 'Mercer', 'mhst': 'Morehead State',
+        'miaoh': 'Miami (OH)', 'missr': 'Missouri', 'morgst': 'Morgan State', 'mphs': 'Memphis',
+        'mspst': 'Mississippi State', 'msrst': 'Missouri State', 'mstm': "Mount St. Mary's", 'murst': 'Murray State',
+        'narz': 'Northern Arizona', 'ncar': 'North Carolina', 'ncst': 'NC State', 'ndkst': 'North Dakota State',
+        'nfl': 'North Florida', 'nill': 'Northern Illinois', 'niowa': 'Northern Iowa', 'nkent': 'Northern Kentucky',
+        'nmxst': 'New Mexico State', 'norfst': 'Norfolk State', 'ohiost': 'Ohio State', 'oregst': 'Oregon State',
+        'pacfc': 'Pacific', 'pennst': 'Penn State', 'portst': 'Portland State', 'prnce': 'Princeton',
+        'sacst': 'Sacramento State', 'sala': 'South Alabama', 'sanclr': 'Santa Clara', 'scarst': 'South Carolina State',
+        'scup': 'South Carolina Upstate', 'sdkst': 'South Dakota State', 'sdst': 'San Diego State', 'semst': 'Southeast Missouri State',
+        'sfl': 'South Florida', 'stbr': 'Stony Brook', 'stetsn': 'Stetson', 'stjoe': "Saint Joseph's",
+        'stjohn': "St. John's", 'stmry': "Saint Mary's", 'stnh': 'Stonehill', 'tenst': 'Tennessee State',
+        'tentch': 'Tennessee Tech', 'tx': 'Texas', 'txam': 'Texas A&M', 'txs': 'Texas Southern',
+        'ucirv': 'UC Irvine', 'umkc': 'Kansas City', 'utahst': 'Utah State', 'utrgv': 'UT Rio Grande Valley', 'vtech': 'Virginia Tech',
+        'washst': 'Washington State', 'wcar': 'Western Carolina', 'webst': 'Weber State', 'wichst': 'Wichita State',
+        'will': 'Western Illinois', 'wkent': 'Western Kentucky', 'wvir': 'West Virginia', 'yngst': 'Youngstown State',
+    },
+}
+
+
 _ODDS_FEED_ALIASES: tuple[tuple[str, str], ...] = (
     ("Arkansas-Little Rock Trojans", "Little Rock"),
     ("Boston Univ. Terriers", "Boston University"),

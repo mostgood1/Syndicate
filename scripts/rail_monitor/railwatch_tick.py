@@ -2,13 +2,13 @@
 
 Run by the Windows task "SyndicateRailWatch" every ~20 min (pythonw, no window). Read-only on the fleet: the probe
 reads the served APIs, the WSL helpers read logs and Redis at nice 19. Writes:
-  C:\\tmp\\railmon\\dash\\rows_<D>.jsonl          one row per reading (dash_update.py, the same rows the monitor uses)
-  C:\\tmp\\railmon\\railwatch\\extra_<D>.jsonl    memory-guard counts, parent RSS, games with no live model
-  C:\\tmp\\railmon\\railwatch\\index.html         the page (also copied to ~/syndicate-prod/data/reports/rail_watch/)
-  C:\\tmp\\railmon\\railwatch\\tick.log           one line per tick
+  C:\\SyndicateProd\\railmon\\dash\\rows_<D>.jsonl          one row per reading (dash_update.py, the same rows the monitor uses)
+  C:\\SyndicateProd\\railmon\\railwatch\\extra_<D>.jsonl    memory-guard counts, parent RSS, games with no live model
+  C:\\SyndicateProd\\railmon\\railwatch\\index.html         the page (also copied to ~/syndicate-prod/data/reports/rail_watch/)
+  C:\\SyndicateProd\\railmon\\railwatch\\tick.log           one line per tick
 Quiet hours 2:00-10:00 AM CST are skipped unless --force. The slate day D rolls at 5 AM CST.
 
-  pythonw C:\\tmp\\railmon\\railwatch\\tick.py [--force] [--render-only]
+  pythonw C:\\SyndicateProd\\railmon\\railwatch\\tick.py [--force] [--render-only]
 """
 import datetime as dt
 import glob
@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 CT = ZoneInfo("America/Chicago")
 UTC = dt.timezone.utc
-R = r"C:\tmp\railmon"
+R = r"C:\SyndicateProd\railmon"
 OUT = os.path.join(R, "railwatch")
 DASH = os.path.join(R, "dash")
 READINGS = os.path.join(R, "readings")
@@ -99,7 +99,7 @@ def tick(day, now_utc):
         log("no repo with the probe; skipped")
         return
     before = set(glob.glob(os.path.join(READINGS, "20*")))
-    rc, _, err, secs = run([PY, "scripts/layer2_rail_monitor_probe.py", "--no-page", "--log-minutes", "25"], 300,
+    rc, _, err, secs = run([PY, "scripts/layer2_rail_monitor_probe.py", "--no-page", "--log-minutes", "25", "--out-dir", READINGS], 300,
                            cwd=repo, stdout_path=probe_out)
     if rc != 0:
         log(f"probe rc={rc} {secs:.0f}s {err.strip()[:200]}")
@@ -109,14 +109,14 @@ def tick(day, now_utc):
         log("probe wrote no readings dir")
         return
     rdir = new[-1]
-    rc, _, err, _ = run(["wsl", "--", "nice", "-n", "19", "python3", "/mnt/c/tmp/railmon/dash/d4metrics.py", prev, day],
+    rc, _, err, _ = run(["wsl", "--", "nice", "-n", "19", "python3", "/mnt/c/SyndicateProd/railmon/dash/d4metrics.py", prev, day],
                         300, stdout_path=metrics_out)
     if rc != 0:
         log(f"d4metrics rc={rc} {err.strip()[:200]}")
         return
     since_ct = dt.datetime.combine(dt.date.fromisoformat(day), dt.time(5, 0), CT).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
-    rc7, p7, _, _ = wsl(f"cd ~/syndicate-prod && nice -n 19 python3 /mnt/c/tmp/railmon/p7count.py {since_ct}", 240)
-    p29_cmd = "cd ~/syndicate-prod && nice -n 19 ~/.venvs/syndicate/bin/python /mnt/c/tmp/railmon/p29_orient.py"
+    rc7, p7, _, _ = wsl(f"cd ~/syndicate-prod && nice -n 19 python3 /mnt/c/SyndicateProd/railmon/p7count.py {since_ct}", 240)
+    p29_cmd = "cd ~/syndicate-prod && nice -n 19 ~/.venvs/syndicate/bin/python /mnt/c/SyndicateProd/railmon/p29_orient.py"
     rc29, p29, err29, s29 = wsl(p29_cmd, 120)
     # 11-22 R21 (the fleet-watcher's flag): p29 failed for the whole tick, so every no-model game read "unknown", and
     # this line threw away its rc and stderr, so the cause was never recorded. Its live-rail GET never reached web.log,
@@ -130,9 +130,9 @@ def tick(day, now_utc):
     rcps, ps, _, _ = wsl("ps -eo pid,rss,etimes,args | grep -E 'run_refresh_worker.py|board_build_process --serve' | grep -v grep", 30)
     # 11-25 (R-B, #844 CHANGE D loaded 11-24): the lean tick never ran the #844 grid sampler, so the 11-24 evening has
     # no P2/P3 samples. Sample the 11-25 and 11-26 slates at every tick (read-only: one grid JSON read per sport,
-    # appends to C:\tmp\railmon\p844_<day>.jsonl). Its result does not gate the tick.
+    # appends to C:\SyndicateProd\railmon\p844_<day>.jsonl). Its result does not gate the tick.
     if day <= "2026-11-26":
-        rc844, _, err844, _ = wsl(f"nice -n 19 bash /mnt/c/tmp/railmon/p844.sh {day} > /dev/null", 120)
+        rc844, _, err844, _ = wsl(f"nice -n 19 bash /mnt/c/SyndicateProd/railmon/p844.sh {day} > /dev/null", 120)
         if rc844 != 0:
             log(f"p844 rc={rc844} {err844.strip()[-200:]!r}")
     note = "auto"
@@ -290,7 +290,7 @@ th:first-child,td:first-child {{ text-align:left; }} th {{ color:var(--mute); fo
 <h2>Board memory guard today (#850)</h2><div class="card"><div class="note">{mem}</div><p class="note">Processes: {ps_html}</p></div>
 <h2>Readings</h2><div class="card"><table><thead><tr><th>Time</th><th>Live</th><th>Flags</th><th>False / missed</th><th>Dark rows</th><th>No-model games</th><th>Floor viol.</th><th>Board gap med / max s</th><th>Query s</th><th>Rail rows</th><th>Host load</th></tr></thead><tbody>{''.join(trs)}</tbody></table></div>
 <h2>Flag results by day (graded on finals each night)</h2><div class="card"><table><thead><tr><th>Day</th><th>Flags</th><th>W-L</th><th>Hit</th><th>Fair</th><th>Edge pp</th><th>90% CI pp</th></tr></thead><tbody>{res_rows}</tbody></table></div>
-<p class="note">Read-only probe of the served APIs plus fleet logs. Built by C:\\tmp\\railmon\\railwatch\\tick.py (backup: scripts/rail_monitor/railwatch_tick.py). The nightly grade comes from the Claude close.</p>
+<p class="note">Read-only probe of the served APIs plus fleet logs. Built by C:\\SyndicateProd\\railmon\\railwatch\\tick.py (backup: scripts/rail_monitor/railwatch_tick.py). The nightly grade comes from the Claude close.</p>
 </div></body></html>"""
 
 
@@ -470,7 +470,7 @@ def refresh_product(now_ct):
         return
     ok = True
     for script, out_name in (("perf_series.py", "perf_series_raw.json"), ("sug_series.py", "sug_raw.json"), ("cs_series.py", "cs_raw.json")):
-        rc, _, err, _ = run(["wsl", "--", "nice", "-n", "19", "python3", f"/mnt/c/tmp/railmon/dash/{script}"], 600,
+        rc, _, err, _ = run(["wsl", "--", "nice", "-n", "19", "python3", f"/mnt/c/SyndicateProd/railmon/dash/{script}"], 600,
                             stdout_path=os.path.join(DASH, out_name + ".tmp"))
         if rc == 0 and os.path.getsize(os.path.join(DASH, out_name + ".tmp")) > 2:
             os.replace(os.path.join(DASH, out_name + ".tmp"), os.path.join(DASH, out_name))
@@ -484,7 +484,7 @@ def refresh_product(now_ct):
 
 def publish(day):
     sys.path.insert(0, OUT)
-    import page as page_mod  # noqa: E402  (C:\tmp\railmon\railwatch\page.py)
+    import page as page_mod  # noqa: E402  (C:\SyndicateProd\railmon\railwatch\page.py)
     try:
         refresh_findings(page_mod.all_days(day))
     except Exception:
@@ -493,12 +493,17 @@ def publish(day):
         refresh_product(dt.datetime.now(CT))
     except Exception:
         log("product refresh ERROR " + traceback.format_exc().replace("\n", " | ")[-300:])
+    try:  # 12-04: fleet loads straight from the fleet reflog, so a daytime load shows without waiting for the close
+        rc, out, err, _ = run([PY, r"C:\SyndicateProd\railwatch\loads_auto.py"], 90, cwd=r"C:\SyndicateProd\railwatch")
+        log(f"loads_auto rc={rc} {(out or '').strip()[-160:]}")
+    except Exception:
+        log("loads_auto ERROR " + traceback.format_exc().replace("\n", " | ")[-300:])
     page = page_mod.render_all(day)
     path = os.path.join(OUT, "index.html")
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         f.write(page)
     os.replace(path + ".tmp", path)
-    wsl(f"mkdir -p ~/syndicate-prod/data/reports/rail_watch && cp /mnt/c/tmp/railmon/railwatch/index.html {FLEET_PAGE}.tmp && mv -f {FLEET_PAGE}.tmp {FLEET_PAGE}", 60)
+    wsl(f"mkdir -p ~/syndicate-prod/data/reports/rail_watch && cp /mnt/c/SyndicateProd/railmon/railwatch/index.html {FLEET_PAGE}.tmp && mv -f {FLEET_PAGE}.tmp {FLEET_PAGE}", 60)
 
 
 def main():

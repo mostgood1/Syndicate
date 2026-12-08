@@ -63,12 +63,12 @@ const render = html.match(/ {2}function renderGameCards\(items\)[\s\S]*?\n {2}}\
 const r = render ? render[0] : '';
 check('renderGameCards exists', Boolean(render), true);
 check('the rail is narrowed by the rail sport AND the live-edge filter, the picked game always kept',
-  /games\.filter\(\(game\) => game\.key === state\.game \|\| \(railSportMatches\(game, railSport\) && edgeMatch\(game\)\)\)/.test(r), true);
+  /games\.filter\(\(game\) => game\.key === state\.game \|\| \(railSportMatches\(game, railSport\) && edgeMatch\(game\)( && colorMatch\(game\))?\)\)/.test(r), true);
 check('the live-edge counts are taken under the rail sport', /const sportGames = games\.filter\(\(game\) => railSportMatches\(game, railSport\)\);/.test(r)
   && /tab\.value === "all" \? sportGames\.length/.test(r), true);
 check('the sport counts are taken under the live-edge filter', /railSportOptions\(games\.filter\(edgeMatch\), railSport\)/.test(r), true);
 check('the sport row shows when the rail spans 2+ sports, or while one is picked', /railSports\.size >= 2 \|\| railSport !== "all"/.test(r), true);
-check('the sport row sits above the live-edge row', /\$\{sportFilter\}\$\{edgeFilter\}\$\{emptyNote\}/.test(r), true);
+check('the sport row sits above the live-edge row (then the colour key)', /\$\{sportFilter\}\$\{edgeFilter\}(\$\{colorFilter\})?(\$\{railColorKey\(\)\})?\$\{emptyNote\}/.test(r), true);
 check('a sport chip re-renders the RAIL only (not renderBoardBody)',
   /\[data-rail-sport\][\s\S]*?state\.railSport = [\s\S]*?syncUrlState\(\);\s*renderGameCards\(items\);/.test(r), true);
 check('an empty sport says so by name', /No \$\{escapeHtml\(railSportLabel\(railSport\)\)\} game on the rail right now\./.test(r), true);

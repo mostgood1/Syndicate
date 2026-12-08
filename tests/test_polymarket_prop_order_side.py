@@ -158,3 +158,132 @@ def test_game_line_markets_never_take_the_prop_branch():
     assert runner._polymarket_gte_prop(SLUG, "strikeouts") == {
         "market": "strikeouts", "token": "micsor", "line": 4.5,
     }
+
+
+# ------------------------------------------------- NBA / NHL props on the order path  [2026-12-05]
+NBA_SLUG = "astatc-nba-sa-dal-2026-12-04-3pm-julcha-gte2"
+
+
+class _NbaReq(_PropReq):
+    """Tonight's refused position, verbatim from live-odds-worker 12-05 00:21:50Z."""
+    venue_ticker = NBA_SLUG
+    sport = "nba"
+    market = "player_threes"
+    player_name = "Julian Champagnie"
+    line = 1.5
+    home_team = "Dallas Mavericks"
+    away_team = "San Antonio Spurs"
+    position_key = "pk-champagnie-3pm"
+    selected_date = "2026-12-04"
+    commence_time = "2026-12-05T01:30:00Z"
+
+
+def test_an_nba_prop_resolves_on_a_role_without_the_join_env(monkeypatch, capsys):
+    """live-odds-worker carries no SYNDICATE_POLYMARKET_PROP_LEAGUES; the executor must still read the slug."""
+    monkeypatch.delenv("SYNDICATE_POLYMARKET_PROP_LEAGUES", raising=False)
+    resolved = _resolve(monkeypatch, request=_NbaReq(), slug=NBA_SLUG)
+    out = capsys.readouterr().out
+    assert "yes_no_total_states_no_direction" not in out, out
+    assert resolved is not None, out
+    assert resolved[0] == NBA_SLUG and resolved[4] == 0 and resolved[5] == (0, "gte_prop_yes_by_name")
+    assert _body_for(_NbaReq(), resolved)["outcomeSide"] == "OUTCOME_SIDE_YES"
+
+
+def test_an_nba_under_buys_no(monkeypatch):
+    class _Under(_NbaReq):
+        side = "under"
+    monkeypatch.delenv("SYNDICATE_POLYMARKET_PROP_LEAGUES", raising=False)
+    resolved = _resolve(monkeypatch, request=_Under(), slug=NBA_SLUG)
+    assert resolved is not None and resolved[4] == 1
+    assert _body_for(_Under(), resolved)["outcomeSide"] == "OUTCOME_SIDE_NO"
+
+
+def test_an_nhl_goals_prop_resolves(monkeypatch):
+    class _Nhl(_NbaReq):
+        venue_ticker = "astatc-nhl-sj-nyi-2026-12-04-goals-maccel-gte1"
+        sport = "nhl"
+        market = "player_goals"
+        player_name = "Macklin Celebrini"
+        line = 0.5
+    resolved = _resolve(monkeypatch, request=_Nhl(), slug=_Nhl.venue_ticker)
+    assert resolved is not None and resolved[4] == 0
+
+
+def test_an_nba_slug_for_another_rung_or_player_still_refuses(monkeypatch, capsys):
+    class _Rung(_NbaReq):
+        line = 2.5
+    assert _resolve(monkeypatch, request=_Rung(), slug=NBA_SLUG) is None
+    assert "prop_slug_line_disagrees" in capsys.readouterr().out
+
+    class _Other(_NbaReq):
+        player_name = "Devin Vassell"
+    assert _resolve(monkeypatch, request=_Other(), slug=NBA_SLUG) is None
+    assert "prop_slug_player_disagrees" in capsys.readouterr().out
+
+
+# ------------------------------------------------- NFL anytime TD: a line-less YES/NO prop row
+TD_SLUG = "astatc-nfl-was-ten-2026-12-06-td-tonpol-gte1"
+
+
+class _TdReq(_PropReq):
+    venue_ticker = TD_SLUG
+    sport = "nfl"
+    market = "player_anytime_td"
+    player_name = "Tony Pollard"
+    line = None
+    side = "yes"
+    home_team = "Tennessee Titans"
+    away_team = "Washington Commanders"
+    selected_date = "2026-12-06"
+
+
+def test_anytime_td_yes_buys_yes_and_no_buys_no(monkeypatch):
+    resolved = _resolve(monkeypatch, request=_TdReq(), slug=TD_SLUG)
+    assert resolved is not None and resolved[4] == 0 and abs(resolved[1] - 0.52) < 1e-9
+
+    class _No(_TdReq):
+        side = "no"
+
+    resolved = _resolve(monkeypatch, request=_No(), slug=TD_SLUG)
+    assert resolved is not None and resolved[4] == 1 and abs(resolved[1] - 0.48) < 1e-9
+
+
+def test_anytime_td_never_buys_a_two_plus_td_contract(monkeypatch):
+    slug = "astatc-nfl-was-ten-2026-12-06-td-tonpol-gte2"
+
+    class _Two(_TdReq):
+        venue_ticker = slug
+
+    assert _resolve(monkeypatch, request=_Two(), slug=slug) is None
+
+
+def test_label_market_rows_refuse_when_canonical_switch_absent(monkeypatch):
+    monkeypatch.delenv("SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET", raising=False)
+
+    class _Label(_TdReq):
+        market = "Anytime TD"
+
+    assert _resolve(monkeypatch, request=_Label(), slug=TD_SLUG) is None
+
+
+def test_label_market_rows_agree_with_the_canonical_slug(monkeypatch):
+    """`Anytime TD` (NFL) and `ASSISTS` (NHL) are board LABELS; the slug decodes canonical."""
+    monkeypatch.setenv("SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET", "on")
+
+    class _Label(_TdReq):
+        market = "Anytime TD"
+
+    assert _resolve(monkeypatch, request=_Label(), slug=TD_SLUG) is not None
+    nhl = "astatc-nhl-was-cgy-2026-12-05-ast-matcor-gte1"
+
+    class _Nhl(_PropReq):
+        venue_ticker = nhl
+        sport = "nhl"
+        market = "ASSISTS"
+        player_name = "Matt Coronato"
+        line = 0.5
+        home_team = "Calgary Flames"
+        away_team = "Washington Capitals"
+        selected_date = "2026-12-05"
+
+    assert _resolve(monkeypatch, request=_Nhl(), slug=nhl) is not None

@@ -884,3 +884,177 @@ accrued 39 bets (52 live bets in all), about 5.6 a day. At that rate look 1 (n 4
 (n 800) around April. The gates are NOT changed: at n 200 the CI half-width would be ~15 pp, which cannot tell -7 from 0.
 If the 12-08 window raises live volume (stake step-up S does not add bets; #847 (c)/(d) may), the dates move and the
 confound rule splits the read at that load. Betting change: no.
+
+## 15. NCAAF pregame moneyline "beats the market" on 1 game in 9: a selection artifact (2026-12-04, session a9fdc75f, evaluation owner)
+
+Flag (football owner, main 466295d36): the scorecard's ncaaf|h2h|full|pregame cell read beats-market-ish on ~51 games
+while all 448 recorded games with a model number lose (Brier 0.201 vs 0.194).
+
+Mechanism. `bucket_search.grade_population` keeps the EARLIEST sighting per (sport, key, phase), and the scorecard's
+p_model is `fair + me/100` on that record. NCAAF moneylines are first sighted about a week out, before the sim has a
+number, so most games are graded market-only.
+
+Measured on the fleet's population ledger (`scripts/evaluation_feeds/ncaaf_h2h_first_sighting.py`, read-only, nice 19),
+kickoffs 2026-11-06..12-04: 275 games; the earliest pregame sighting carried `me` on **40** (exactly the 28d cell's 40
+games on 3 dates); some later pregame sighting carried it on **239**. Median lead: earliest sighting 153 h before
+kickoff, first `me`-carrying sighting 131 h. The 12-04 scorecard graded 263 NCAAF games in 28d, so the cell's model
+coverage is about 40/263 = 15%. The 40 are the games whose first listing came after the sim (late-listed games), not a
+random draw. Per-date counts: `ncaaf_h2h_coverage.py`.
+
+Verdict today: parity (28d, brier_diff -0.0204, CI [-0.0405, +0.0009]); nothing reads beats_market, so nothing was green.
+
+Fix (main, betting change no): report cells only. `evaluate_ids(min_model_coverage=REPORT_MIN_MODEL_COVERAGE=0.5)` holds a
+beats/loses or profit verdict at parity when model-graded games are under half the cell's graded games, and publishes
+`graded_games`, `model_coverage`, `coverage_limited` and `verdict_uncapped`. The reading (brier_diff, CI) is unchanged.
+Overlay buckets are NOT guarded: they move Layer 2 scores, so doing that is a betting change for a window.
+
+Not done (would reset all scorecard history through the grader signature): grade the earliest sighting that CARRIES
+`me` instead of the earliest sighting. That is the real repair, and the football owner's 448-game number is the
+nearer truth for "does the NCAAF moneyline model beat the close-ish market": it does not.
+
+
+## 16. Soccer pregame player props "beat the market": a one-sided fair artifact, not a bettable sim edge (2026-12-06 ~9:30 PM CST, session a9fdc75f, evaluation owner)
+
+Hunt for the next sim-beats-market cell (coordinator idle nudge; light reads only). 12-05 11:30Z scorecard, 28d: the
+only `beats_market` cells with model coverage >= 0.5 are soccer pregame player props (assists -0.0076 [-0.0089,
+-0.0061], shots on target -0.0056, shots -0.0052, anytime scorer -0.0051, first/last scorer). Yet their model-side
+ROI is -80% / -27% / -18% / +5%, and the pregame price cells carry no +EV game at all.
+
+Mechanism, measured on the fleet population (soccer, recorder dates 11-20..11-29, 46 files, pregame records with `me`):
+every row is ONE-SIDED (side over / yes only: 6,686 / 19,907 / 14,287 / 19,853 rows), and the sim sits BELOW the fair
+on 95-98% of them (me<0: assists 6,554 of 6,686; SOT 18,797 of 19,907; shots 13,413 of 14,287; anytime 18,876 of
+19,853). The fair there is `book_margin_model` (live price cells name it). So the Brier win is the sim pricing the yes
+side under a fair that still carries margin: it says "the book's yes is too dear", which no book lets us bet (no under
+/ no side is quoted). The few me>0 rows are the losing model-side bets.
+
+Read: nothing to build on the sim side. The actionable part is the FAIR: book_margin_model looks to under-remove margin
+on one-sided soccer props, which would overstate admission EV for any yes bet (live price cells: predicted EV +24% to
++42%, realised -50% to +12%). CORRECTION 2026-12-06: soccer is NOT paper-only (141 live-money soccer orders), so an overstated yes-side fair is a money path; the lead stands with that priority. Lead to the soccer owner.
+Also checked and left: nfl|h2h|q3|pregame (-0.0243 [-0.0470, -0.0024], fails FDR) is the football owner's queued cell,
+registered for the 12-08 #752 re-grade.
+
+## 17. Stale quotes and the live game-line cells: no cell-level edge rides on stale quotes (2026-12-06 ~10:45 AM CST, session a9fdc75f, evaluation owner)
+
+Coordinator ask: NHL found some live green edge came from stale book quotes; consider a stale-quote filter for every
+green cell. Read-only, one load of the fleet scorecard state (`/c/tmp/optprog_quote_age.py`, nice 19): 28d to 12-06,
+every live game-line cell split by the `quote_age` bucket of its graded (EARLIEST) sighting, fresh < 120 s, aging
+120-600 s, stale >= 600 s; game-level Brier gap model - market, 1,000-draw bootstrap.
+
+- Stale is a small share: e.g. ncaab spreads 65 of 10,825 rows, ncaab totals 29 of 9,344, nba totals 29 of 4,106.
+- No cell beats the market in ANY band at the cell level; no stale band reads significantly better than its fresh
+  band (nba totals_alt stale +0.0440 is WORSE; ncaab spreads stale -0.0157 [-0.0413, +0.0104] on 48 games is the only
+  negative stale read and it is not significant).
+- So the stale-quote risk lives inside the owners' NARROWER green rules (gap bands, first sighting, half), not in the
+  cells. A filter at the scorecard cell level would change nothing. The check that matters is per green rule: re-grade
+  each rule with quote age < 120 s at the sighting as a condition (CBB did; NHL found the stale share). Caveat: the
+  scorecard's `ba` is the age at the earliest sighting, not at the bet.
+
+## 18. NFL live: no join gap; NFL live totals "unproven" is a BH near-miss, and a cell can lose without the ROI test saying so (2026-12-06 ~11:30 AM CST, session a9fdc75f, evaluation owner)
+
+Live rail owner's two questions (via the coordinator; NFL is Amyn's priority today).
+
+1. "NFL live spread/total cells show sim dates=0": NOT a scorecard join bug. The 12-06 scorecard state has all 58 NFL games
+graded in every live spread/total cell (graded_game 58) with ZERO model rows; the population carries `me` on 0 of 3,247
+live spread rows and 0 of 3,561 live total rows (11-23..11-30; h2h 7 of 317). The live ledger (11-30) withholds every full-game
+spread and total as `live_resim_published_no_distribution_for_this_market`: `nfl/live_resim.build_game_lens` deliberately
+publishes no `marginDist`/`totalRunsDist` after `nfl-live-distribution-grade` graded NFL live margins a FAIL. The means are
+scored in the nightly live accuracy instead. The football owner confirmed the same.
+
+2. NFL live full totals price cell, 28d to 12-05: 58 games, 741 +EV rows, predicted EV +13.8%, realised -10.7%, ROI per
+game CI [-19.5%, -2.8%], p 0.009, lodo stable, verdict `unproven`. The verdict is correct as designed: the ROI test is
+BH-corrected over 155 eligible price cells, and at its rank (11) it needed p <= 0.0071. The 95% CI is the unadjusted one.
+But the question the board cares about is whether the EV it admitted on is real, and ROI vs 0 is the wrong test for that:
+this cell realised ~24 pp UNDER its claimed EV.
+
+Fix (main, report-only, betting change no): price cells add a per-game realised-minus-predicted gap with its own bootstrap
+and BH over the same family (`ev_gap_per_game`, `ev_gap_ci95`, `ev_gap_p`, `ev_overstated`). `verdict` is unchanged, so the
+rail and every reader read exactly what they did. `ev_overstated` is the red the live rail can show next to the price grade.
+It reaches the fleet at the next ff; first reading is the 05:30 AM CST run after that.
+
+## 19. Shadow scorecard v2 built: the earliest sighting that carries a model number (2026-12-07, session a9fdc75f, evaluation owner)
+
+Section 15's real repair, built the way the coordinator set it: a separate versioned scorecard in shadow, so the live
+one keeps its history. v2 filters each (sport, key, phase) to sightings at or after the first `me`-carrying one and
+hands them to the unchanged `grade_population`, whose earliest-sighting rule then grades the earliest sighting WITH a
+model number. Groups with no `me` grade market-only, as in v1. Own state, own latest file, own signature (v1's + variant
++ filter digest); no overlay, optimizer, rail or web publish. Supervisor job `model-scorecard-v2`, 12:30Z, loads at the
+next drained `up`. Trial on the fleet (NCAAF only, 3 board dates): 63 games committed, peak RSS 243 MB, 39 s.
+
+Prediction to check once v2 has ~28 days: ncaaf|h2h|full|pregame model coverage rises from ~0.15 toward the ~0.87 a later
+sighting carries (239 of 275), and its Brier gap moves toward the football owner's full-population loss (model 0.2008 vs
+market 0.1939). Read v1 vs v2 per cell then; only a decision switches the live scorecard.
+
+
+## 20. First ev_overstated reading: live price-shop EV is overstated across 32 cells (2026-12-07 ~1:10 PM CST, session a9fdc75f, evaluation owner)
+
+12-07 11:30Z scorecard (the section 18 test is live; 250 of 250 price cells carry it), 28d: 32 cells read
+`ev_overstated` (realised minus predicted per game, BH q 0.10, lodo stable, CI upper < 0). ALL are LIVE. Largest by
++EV rows (population rows that were +EV against the recorded fair at the recorded best price, not orders):
+
+    cell                         games  +EV rows  predicted  realised  gap per game [95% CI]
+    ncaab totals full live        1259     9002     +19.2%    -2.1%    -19.4 pp [-23.7, -15.4]
+    nba totals_alt full live       186     5343     +12.3%    -5.6%    -12.3 pp [-21.5,  -3.3]
+    nba player_points live         190     5308      +7.3%    +2.1%     -5.9 pp [ -8.6,  -3.2]
+    ncaab spreads full live       1032     2687     +16.0%    -2.3%    -17.8 pp [-23.4, -12.3]
+    nba totals full live           181     2644     +14.6%    -2.7%    -18.6 pp [-23.6, -13.6]
+    ncaaf totals full live         215     2320     +12.5%    +0.1%    -16.2 pp [-22.5, -10.3]
+    nfl totals full live            57      716     +12.7%   -12.4%    -24.8 pp [-34.7, -15.5]
+
+Only 4 of the 32 carry the ROI verdict `edge_fails`; the other 28 read `unproven` on ROI while realising ~0 or below
+against a claimed +7..+68%. Read: at LIVE, a quote that looks +EV against the recorded fair is, in aggregate, about
+fair-priced; the gap is the fair lagging the market (quote age / stale consensus, the NHL finding generalised), not the
+model. This is the population, not the live book's orders: the registered test for orders stays section 13 (look 1 at
+400 bets in band 2-5). Candidate fix, NOT built (betting change, window + LOAD YES): a per-cell live price-EV haircut
+from `ev_gap_per_game`, default-off, read beside the section 13 look.
+
+## 21. Cheat-sheet box pass vs the population scorecard: does not transfer, nothing built (2026-12-07 ~11:40 PM CST, session a9fdc75f, evaluation owner)
+
+Lead (cheat-sheet owner via the coordinator): the sheet reconcile's box pass took NHL 11-30 from 53 to 82 of 82 graded,
+agreeing on 431 of 431; could the population grader reuse it. Read `scripts/reconcile_cheat_sheets.py`
+(`settle_open_props`, `BOX_SETTLED_SPORTS`): the pass grades sheet props the RECORDER NEVER HELD (the 11-30 WSL DNS outage
+left 29 sheet props with no population row), through the SAME composite settler the scorecard already uses
+(`population_outcomes.build_extra_settler`). The population scorecard grades only rows the recorder holds, and it
+already settles those from the box: 12-07 11:30Z, 28d, NHL ungraded 2.49% of 82,076 considered rows, of which dnp_void
+2.16% (a real void), name unmatched 0.15%, ambiguous 0.12%, push 0.06%. NBA 2.2%, NFL 3.5% (dnp 2.8%), NCAAB 2.0%.
+So there are no lost graded rows for the pass to recover; adding sheet-only lines would change the population the
+scorecard measures, not repair it. The losses that ARE large sit elsewhere: soccer 35.5% ungraded (cards not
+gradeable 13.6%, dnp_void 10.3%) and NCAAF player_absent_unverifiable 3.1%. Lead for those stays with the soccer owner.
+
+## §22 Shared cell grade: live needs the strict read `[2026-12-08 ~12:25 AM CST, session a9fdc75f]`
+
+Ask (coordinator 06:10Z, from the NHL owner): a live cell reaches PROVEN_BEATS only on a strict read (rows with
+`live_state_as_of` > `quote_updated_at` dropped), every sport; flag which rail greens fail it. Built in
+`cell_grades.apply_strict` (live PROVEN_BEATS -> UNPROVEN + `strict_unverified` / `strict_fails` unless a passing
+strict read is supplied in `evaluation/cell_grades/strict_live_cells.json`; none exists yet, so all are unverified).
+The scorecard's population records carry no state time (fields `ba`/`ca` are book/consensus ages only), so the
+scorecard cannot strict-grade; a strict producer is owed (step 2).
+
+Strict vs loose, read-only, `scripts/nhl_live_cell_grade.py lines --sport S --start 2026-11-19 --end 2026-12-07
+[--strict]` (Brier model minus market, game bootstrap, PASS = CI upper < 0, LODO < 0, >= 60 games, >= 5 dates):
+
+| rail rule | loose | strict |
+|---|---|---|
+| G1 ncaab totals >=10pp first q<=30 | -0.0445 [-0.0523,-0.0369] 383 g PASS | -0.0486 [-0.0557,-0.0414] 457 g PASS |
+| G1 ncaab totals repeat per>=2 (grader q<=120) | -0.0280 617 g PASS | -0.0489 [-0.0583,-0.0395] 467 g PASS |
+| G5 ncaaf totals >=10pp (grader q<=120) | -0.0475 75 g PASS | -0.0441 [-0.0742,-0.0107] 75 g / 6 d PASS |
+| Y wncaab totals >=10pp first q<=30 (probation) | -0.0446 99 g PASS | -0.0596 [-0.0761,-0.0441] 107 g PASS |
+| Y nhl h2h >=10pp first q<=120 (probation) | -0.0242 [-0.0528,+0.0012] - | -0.0155 [-0.0328,+0.0026] - |
+
+All three rail greens hold under strict (none fail). WNCAAB totals probation passes strict. NHL h2h stays
+probation. Not rail greens, for leads: ncaab spreads repeat per>=2 strict -0.0471 PASS (614 g); ncaab spreads first
+q<=30 LOSE +0.0161 loose -> -0.0028 strict (even). Scorecard live greens (nfl spreads q3, nhl goals props, soccer
+assists / anytime scorer props) are not gradable strict today: no ledger state time on props or period segments.
+Raw outputs C:/tmp/optprog_strict_<sport>_{loose,strict}.txt. Betting change: no.
+
+## §22a CORRECTION: spreads in §22 were mis-graded `[2026-12-08 ~12:50 AM CST, session a9fdc75f]`
+
+College basketball (via the coordinator 06:29Z) found `scripts/nhl_live_cell_grade.py` scored spreads as H - A + L > 0.
+The live_gameline_ledger's `line` is the AWAY-frame line (ledger v6 note), so home covers when H - A > L; the served
+model agrees with H - A > L on 80 of 81 decisive late NCAAB rows. Fixed: `spread_home_covers()` +
+`tests/test_nhl_live_cell_grade_spreads.py` (home-favourite and away-favourite known finals, push). §22's spreads
+lead (-0.0471) is VOID. Corrected, 11-19..12-07: NCAAB spreads repeat per>=2 strict -0.0321 [-0.0418,-0.0231] 614 g
+PASS (loose -0.0013, parity); first q<=30 strict -0.0218 [-0.0296,-0.0143] 534 g PASS (loose -0.0025). WNCAAB spreads
+>=10pp strict -0.0418 79 g PASS (loose +0.0175). NCAAF spreads >=10pp first q<=120 strict -0.0298 75 g / 6 d PASS.
+NHL: 0 spread rows in the ledger window (puck-line rows are display-only), so no NHL puck-line read went through the bug.
+The registered NHL reads (12-14 live ML, 12-21 totals-cells) do not use spreads. Totals and h2h in §22 are unaffected.
+The shared grade voids strict evidence on a spreads cell dated before 2026-12-08 (`cell_grades.SPREAD_GRADER_FIXED_ON`).

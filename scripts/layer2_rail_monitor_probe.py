@@ -22,7 +22,7 @@ What it measures, each as a rate with its denominator:
     (detector 3 is the one that sees the 2026-09-16 shape), flipped home/away, abbreviations that look
     minted from a truncated name, and live chips with no live rail card.
 
-Usage:  py -3 scripts/layer2_rail_monitor_probe.py [--out-dir C:\\tmp\\railmon\\readings] [--log-minutes 30]
+Usage:  py -3 scripts/layer2_rail_monitor_probe.py [--out-dir C:\\SyndicateProd\\railmon\\readings] [--log-minutes 30]
 Run at Idle priority on the fleet host (it shares the CPU with production).
 """
 from __future__ import annotations
@@ -291,7 +291,7 @@ def looks_truncated(abbr: str) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", default=FLEET_BASE_URL)
-    ap.add_argument("--out-dir", default=r"C:\tmp\railmon\readings")
+    ap.add_argument("--out-dir", default=r"C:\SyndicateProd\railmon\readings")
     ap.add_argument("--log-minutes", type=int, default=30)
     ap.add_argument("--rail-date", default=None, help="default: today, Central (the page's default day)")
     ap.add_argument("--no-page", action="store_true",

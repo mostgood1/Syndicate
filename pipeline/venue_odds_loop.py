@@ -177,6 +177,14 @@ def _line_or_none(value: Any) -> float | None:
         return None
 
 
+def _kalshi_team_totals_on() -> bool:
+    try:
+        from syndicate.features.shared.kalshi_catalogue import any_team_totals_on as team_totals_on
+    except Exception:  # noqa: BLE001
+        return False
+    return team_totals_on()
+
+
 def all_game_line_rows(day: str) -> list[dict[str, Any]]:
     """One side row per fixture game line (h2h / totals / spreads), every sport. Never raises.
 
@@ -200,14 +208,28 @@ def all_game_line_rows(day: str) -> list[dict[str, Any]]:
         for sport in _GRID_SPORTS:
             payload = read_book_grid_artifact(sport, day) or {}
             for grid_row in payload.get("rows") or []:
-                if grid_row.get("market") not in _GAME_LINE_MARKETS or grid_row.get("player_name"):
+                is_team_total = grid_row.get("market") == "team_totals" and _kalshi_team_totals_on()
+                if (grid_row.get("market") not in _GAME_LINE_MARKETS and not is_team_total) or grid_row.get("player_name"):
                     continue
                 for side in grid_row.get("sides") or []:
-                    _add({"sport": sport, "event_id": str(grid_row.get("event_id") or ""),
-                          "market": grid_row.get("market"), "line": _line_or_none(grid_row.get("line")),
-                          "segment": grid_row.get("segment") or "full", "side": str(side),
-                          "home_team": grid_row.get("home_team"), "away_team": grid_row.get("away_team"),
-                          "commence_time": grid_row.get("commence_time")})
+                    side_row = {"sport": sport, "event_id": str(grid_row.get("event_id") or ""),
+                                "market": grid_row.get("market"), "line": _line_or_none(grid_row.get("line")),
+                                "segment": grid_row.get("segment") or "full", "side": str(side),
+                                "home_team": grid_row.get("home_team"), "away_team": grid_row.get("away_team"),
+                                "commence_time": grid_row.get("commence_time")}
+                    if is_team_total:
+                        # The club IS the bet's identity; without it both clubs' rows collapse to one key.
+                        side_row["team"] = grid_row.get("team")
+                        if side_row["team"] is None:
+                            continue
+                        key = (sport, side_row["event_id"], "team_totals", side_row["line"], side_row["side"],
+                               side_row["segment"], str(side_row["team"]).lower())
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        out.append(side_row)
+                        continue
+                    _add(side_row)
     except Exception as exc:
         print(f"[venue_odds_loop] ALL_GAME_LINES_GRID_FAILED {type(exc).__name__}: {exc}", flush=True)
     try:

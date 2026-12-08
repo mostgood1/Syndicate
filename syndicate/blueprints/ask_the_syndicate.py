@@ -179,6 +179,35 @@ _SPORT_HINTS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
 )
 
 
+# WOMEN'S COLLEGE BASKETBALL had no entry, so an Ask could not name it: on the fleet 2026-12-03,
+# "best women's college basketball bets" routed to `ncaab` (its "college basketball" identifier) and
+# "Best WNCAAB bets tonight?" routed to nothing and answered with NFL / soccer / NBA rows -- while the
+# same Ask with `context.sport = wncaab` returned 2 WNCAAB picks, so only the router was missing.
+# Placed BEFORE `ncaab`: "women's college basketball" also scores ncaab's identifier, and a tie keeps
+# table order. DEFAULT-OFF (`SYNDICATE_ASK_WNCAAB_ROUTING`); absent routes exactly as before.
+_WNCAAB_HINT: tuple[str, tuple[str, ...], tuple[str, ...]] = (
+    "wncaab",
+    ("wncaab", "ncaaw", "wcbb", "women's college basketball", "womens college basketball",
+     "women's ncaab", "women's basketball"),
+    (),
+)
+
+
+def _ask_wncaab_routing_enabled() -> bool:
+    return str(os.environ.get("SYNDICATE_ASK_WNCAAB_ROUTING") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _sport_hints() -> tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...]:
+    if not _ask_wncaab_routing_enabled():
+        return _SPORT_HINTS
+    out: list[tuple[str, tuple[str, ...], tuple[str, ...]]] = []
+    for entry in _SPORT_HINTS:
+        if entry[0] == "ncaab":
+            out.append(_WNCAAB_HINT)
+        out.append(entry)
+    return tuple(out)
+
+
 def _coerce_context(payload: dict[str, Any]) -> dict[str, Any]:
     context = payload.get("context")
     return dict(context) if isinstance(context, dict) else {}
@@ -212,7 +241,7 @@ def _sport_scores(question: str) -> list[tuple[str, int, tuple[str, ...]]]:
     best first. Ties keep `_SPORT_HINTS` order -- `sorted` is stable."""
     normalized_question = f" {str(question or '').lower()} "
     scored: list[tuple[str, int, tuple[str, ...]]] = []
-    for sport, identifiers, hints in _SPORT_HINTS:
+    for sport, identifiers, hints in _sport_hints():
         matched: list[str] = []
         score = 0
         for keyword in identifiers:

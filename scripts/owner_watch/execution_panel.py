@@ -44,21 +44,39 @@ OWED: list[dict[str, str]] = [
     {"when": "2027-01-13", "lane": "portfolio-monitor",
      "what": "#830 C4 NFL longer-window re-run (INSUFFICIENT at 27 games)",
      "done": r"(?m)^\s*-\s*\**[^\n]*C4 NFL[^\n]*(?:HOLDS|FAILS|NOT CONFIRMED)"},
+    {"when": "2026-12-05", "lane": "past-date-chips-latency",
+     "what": "busy-slate reading (that lane owns it; execution only checks it landed)",
+     "done": r"(?m)^\s*-\s*\**[^\n]*(?:12-05|SATURDAY)[^\n]*READING"},
     {"when": "2026-12-06", "lane": "clv-fair-close",
-     "what": "fair-close coverage share by venue (Polymarket same-book n >= 10, bar 60%)",
+     "what": "Polymarket fair-close share at n >= 10, bar >= 60% (py -3 C:\\tmp\\pfmon\\clvload\\marks_reading.py "
+             "<label> 2026-11-27T23:02:03Z)",
      "done": r"(?m)^\s*-\s*\**(?:STATUS [^:]*: )?GOAL(?: VERDICT[^:]*)?:?\**:? \**MET"},
     {"when": "2026-12-07 12:30", "lane": "hold-value-exits",
      "what": "#856 shadow 12-07 GRADE (tasks hold-value-shadow-grade-1207 + backup 4:30 PM); gates 12-08 item L",
      "done": r"(?m)^\s*-?\s*\**12-07 GRADE(?! SCHEDULED)"},
     {"when": "2026-12-07", "lane": "polymarket-stale-cancel",
-     "what": "shadow readings S1-S3, then the 12-07 2 PM LOAD YES/NO for `on` in the 12-08 window",
+     "what": "12-08 summary (the daily review writes it), then the user's 12-07 2 PM LOAD YES/NO for `on`",
      "done": r"(?m)^\s*-\s*\**(?:12-07 )?LOAD (?:YES|NO)"},
     {"when": "2026-12-07 14:00", "lane": "live-stake-step-up",
      "what": "12-08 batch item S (2x live stake + in-play $3 -> $5): needs the user's 12-07 LOAD YES",
      "done": r"(?m)^\s*-\s*\**(?:12-07 )?LOAD (?:YES|NO)"},
     {"when": "2026-12-08 02:15", "lane": "portfolio-monitor",
-     "what": "12-08 betting-change window (task window-batch-load-1208): execution items L, S and the stale cancel",
+     "what": "12-08 betting-change window (task window-batch-load-1208): execution items L, S, the stale cancel and T (college C3/C4r PAPER)",
      "done": r"(?m)^\s*-\s*\**(?:12-08 )?(?:WINDOW )?(?:BATCH )?LOADED 2026-12-08"},
+    {"when": "2026-12-08 22:00", "lane": "portfolio-monitor",
+     "what": "after the 12-08 load: first college WOULD_ENTER line (item T paper) and in-play Kalshi rows carry venue_quote_at_submit "
+             "(fix d7d622774; was 0 of 18)",
+     "done": r"(?m)^\s*-\s*\**(?:READING|READINGS) 2026-12-0[89][^\n]*(?:WOULD_ENTER|quote)"},
+    {"when": "2026-12-05", "lane": "portfolio-monitor",
+     "what": "Kalshi maker pilot re-judge at the 30th timed fill (30th filled 12-04, NCAAF SDSU-BSU, settles 12-04 night; "
+             "refresh pilot_rows.json, then C:\\tmp\\maker_rejudge2 paths6.py + summ6.py)",
+     "done": r"(?m)^\s*-\s*\**[^\n]*maker pilot re-judge[^\n]*VERDICT"},
+    {"when": "2026-12-21", "lane": "portfolio-monitor",
+     "what": "#830 C3/C4r PAPER falsification read (>= 30 games per rule, 300 s markout after fee, settled P&L) before any 12-22 live LOAD YES",
+     "done": r"(?m)^\s*-\s*\**[^\n]*C3[^\n]*PAPER[^\n]*(?:HOLDS|FAILS|PASS|FAIL)"},
+    {"when": "2026-12-17", "lane": "clv-fair-close",
+     "what": "forward falsification at n >= 100 covered same-book marks (quoted-minus-fair gap, overround range)",
+     "done": r"(?m)^\s*-\s*\**[^\n]*FALSIFICATION[^\n]*(?:HOLDS|FAILS|PASS|FAIL)"},
 ]
 
 
@@ -234,7 +252,7 @@ def _results(r: dict[str, Any]) -> str:
 def _owed(lanes_md: str, now_ct: dt.datetime) -> str:
     blocks = _lane_blocks(lanes_md)
     rows = []
-    for o in OWED:
+    for o in sorted(OWED, key=lambda x: x["when"]):
         blk = blocks.get(o["lane"], "")
         head = blk.split("\n", 1)[0]
         closed = " — CLOSED" in head or " - CLOSED" in head

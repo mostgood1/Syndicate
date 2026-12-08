@@ -196,6 +196,9 @@ REASON_THREE_WAY_NO_LEG = "three_way_no_leg_is_not_a_board_bet"
 # The OTHER club's h2h row, met by a "<Club> wins" market. Not a gap: that club
 # has its own `-<CODE>` contract and is matched from it. See the join's h2h branch.
 REASON_ML_OTHER_CLUB = "moneyline_other_club_has_its_own_contract"
+# The winner families the moneyline rules below apply to. `h2h_3_way` reaches the join only from the NBA segment-winner
+# series (`kalshi_catalogue.NBA_SEGMENT_WINNERS_ENV`, absent = off): one contract per club plus TIE, as soccer's h2h.
+_MONEYLINE_KEYS = frozenset({"h2h", "h2h_3_way"})
 # A PROP contract whose game could not be pinned to one of the board rows it
 # keys onto. A prop's key is (market, player, line) -- no game -- so on a
 # doubleheader the same player's rows from BOTH halves share it, and the
@@ -1060,6 +1063,19 @@ def _side_for_team(
         for side, full in (("away", away), ("home", home))
         if wanted and wanted.issubset(set(str(full).split()))
     ]
+    if not hits:
+        from syndicate.features.shared.kalshi_catalogue import city_initial_names_on
+
+        words = str(team or "").strip().lower().split()
+        if city_initial_names_on() and len(words) >= 2 and len(words[-1]) == 1:
+            # 'Los Angeles L': the city as a token subset, plus one more name token starting with the initial.
+            city, initial = set(words[:-1]), words[-1]
+            hits = [
+                side
+                for side, full in (("away", away), ("home", home))
+                if city.issubset(set(str(full).split()))
+                and any(tok.startswith(initial) for tok in set(str(full).split()) - city)
+            ]
     return hits[0] if len(hits) == 1 else None
 
 
@@ -1094,10 +1110,21 @@ def _board_key(row: Mapping[str, Any]) -> tuple[str, str, float] | None:
     try:
         line = float(row.get("line"))
     except (TypeError, ValueError):
-        return None
+        # A DOUBLE-DOUBLE HAS NO LINE (`kalshi_catalogue.NBA_DOUBLES_ENV`, absent = off): keyed at None, which is what
+        # the catalogue's verdict carries. Every other line-less prop row stays unindexed, as before.
+        if row.get("line") is None and market in _doubles_markets_on():
+            line = None
+        else:
+            return None
     if not market or not player:
         return None
     return (market, player, line)
+
+
+def _doubles_markets_on() -> frozenset:
+    from syndicate.features.shared.kalshi_catalogue import NBA_DOUBLES_MARKETS, nba_doubles_on
+
+    return NBA_DOUBLES_MARKETS if nba_doubles_on() else frozenset()
 
 
 def _as_float(value: Any) -> float | None:
@@ -1148,6 +1175,24 @@ def _key_line(value: Any) -> tuple[bool, float | None]:
     # it matches nothing, not even another NaN, so it is the same value as None.
     # An unparseable string still refuses above.
     return (True, None) if parsed != parsed else (True, parsed)
+
+
+def _team_totals_on() -> bool:
+    from syndicate.features.shared.kalshi_catalogue import any_team_totals_on
+
+    return any_team_totals_on()  # NBA `SYNDICATE_KALSHI_TEAM_TOTALS` or NHL `SYNDICATE_KALSHI_NHL_TEAM_TOTALS`
+
+
+def _subject_slot(market: Any, player_name: Any, team: Any) -> str:
+    """The key's subject: the player, or -- for a TEAM TOTAL while `SYNDICATE_KALSHI_TEAM_TOTALS` is on -- the club.
+
+    Without the club, both clubs' team totals at one line share a key and the resolver keeps whichever was written
+    last: a Phoenix row priced with Houston's contract. Off, the slot is exactly what it always was.
+    """
+    if (not str(player_name or "").strip() and str(market or "").strip().lower() in _LADDER_AMBIGUOUS_MARKETS
+            and _team_totals_on()):
+        return normalize_person(team)
+    return normalize_person(player_name)
 
 
 def _match_key(match: Mapping[str, Any]) -> tuple[str, str, str, float, str, str] | None:
@@ -1210,7 +1255,7 @@ def _match_key(match: Mapping[str, Any]) -> tuple[str, str, str, float, str, str
     return (
         event_id,
         str(match.get("market") or "").strip().lower(),
-        normalize_person(match.get("player_name")),
+        _subject_slot(match.get("market"), match.get("player_name"), match.get("board_team")),
         line,
         str(match.get("board_side") or "").strip().lower(),
         segment,
@@ -1238,7 +1283,7 @@ def _row_key(row: Mapping[str, Any]) -> tuple[str, str, str, float, str, str] | 
     return (
         event_id,
         _row_market(row),
-        normalize_person(row.get("player_name")),
+        _subject_slot(_row_market(row), row.get("player_name"), row.get("team")),
         line,
         str(row.get("side") or "").strip().lower(),
         segment,
@@ -2054,6 +2099,8 @@ def join_kalshi_to_board(
             is_team_spread = (
                 verdict.get("grammar") == GRAMMAR_TEAM_SPREAD
                 and verdict.get("line") is not None
+                # A team TOTAL is club-named too, but its line is points, not a margin: no sign flip.
+                and not (market_key in _LADDER_AMBIGUOUS_MARKETS and _team_totals_on())
             )
             if is_team_spread:
                 strike = float(verdict["line"])
@@ -2097,17 +2144,36 @@ def join_kalshi_to_board(
                         _refuse("unmapped_board_side")
                         continue
                     kalshi_side = board_side
-                elif market_key == "h2h" and subject == "draw":
+                elif market_key in _MONEYLINE_KEYS and subject == "draw":
                     # "Tie is the result": YES is the draw row. NO is "either
                     # club wins", which no single board row is.
                     if board_side != "draw":
                         _refuse(REASON_THREE_WAY_NO_LEG)
                         continue
                     kalshi_side = "yes"
-                elif subject and market_key == "h2h" and board_side == "draw":
+                elif subject and market_key in _MONEYLINE_KEYS and board_side == "draw":
                     # "<Club> wins" never prices the draw row, YES or NO.
                     _refuse(REASON_THREE_WAY_NO_LEG)
                     continue
+                elif subject and market_key in _LADDER_AMBIGUOUS_MARKETS and _team_totals_on():
+                    # ONE CLUB'S POINTS (`SYNDICATE_KALSHI_TEAM_TOTALS`, absent = off). Both clubs' rows share
+                    # (event, team_totals, line), so the row's own `team` must name the SAME club as the title,
+                    # resolved against this game's two clubs; the other club's row is skipped, never priced.
+                    _tt_sport = verdict.get("sport") or resolution.get("sport")
+                    named = _side_for_team(subject, resolution, sport=_tt_sport)
+                    row_club = _side_for_team(row.get("team"), resolution, sport=_tt_sport)
+                    if named is None or row_club is None:
+                        _refuse(REASON_TEAM_SIDE_UNRESOLVED)
+                        continue
+                    if row_club != named:
+                        continue
+                    if board_side in {"over", "o"}:
+                        kalshi_side = "yes" if verdict.get("side") == "over" else "no"
+                    elif board_side in {"under", "u"}:
+                        kalshi_side = "no" if verdict.get("side") == "over" else "yes"
+                    else:
+                        _refuse("unmapped_board_side")
+                        continue
                 elif subject:
                     # A TEAM-NAMED market: "Texas wins by over 3.5 runs" is YES
                     # on Texas. The board row's side is `away`/`home`, so the
@@ -2138,7 +2204,7 @@ def join_kalshi_to_board(
                         # is precisely the inversion this block exists to stop.
                         _refuse(REASON_SPREAD_ORIENTATION)
                         continue
-                    if market_key == "h2h" and not is_named:
+                    if market_key in _MONEYLINE_KEYS and not is_named:
                         # EACH CLUB'S MONEYLINE ROW TAKES ITS OWN CONTRACT, AND
                         # ONLY ON YES. Kalshi lists one market per club (`-MIN`,
                         # `-ATH`), and `kalshi_orders._side_to_kalshi` buys YES on
@@ -2197,6 +2263,7 @@ def join_kalshi_to_board(
                         "market": verdict["market"],
                         "player_name": None,
                         "team": subject,
+                        "board_team": row.get("team"),
                         # THE BOARD'S SIGNED LINE, not Kalshi's magnitude.
                         # `_match_key` and `_row_key` must name the same bet;
                         # storing the strike here would rebuild the +X/-X
@@ -2321,6 +2388,10 @@ def join_kalshi_to_board(
             elif side in {"under", "u"}:
                 kalshi_price = no_price
                 kalshi_side = "no"
+            elif side in {"yes", "no"} and board_market in _doubles_markets_on():
+                # A Yes/No prop names its own leg: the board's Yes is Kalshi's YES, its No is NO.
+                kalshi_price = yes_price if side == "yes" else no_price
+                kalshi_side = side
             else:
                 _refuse("unmapped_board_side")
                 continue

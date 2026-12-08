@@ -207,3 +207,21 @@ def test_the_policy_is_idempotent_on_the_live_lanes_file():
         assert any(T.POINTER_RE.search(block[k]) for k in keep), slug
         checked += 1
     assert checked, "no trimmed block found -- this test would be vacuous"
+
+
+# ---------------------------------------------------------- area (2026-12-08)
+def test_area_and_cross_area_lines_are_kept():
+    """`- Area:` / `- Cross-area:` are read by check_area_owners, ENFORCED 12-07.
+
+    The 12-07 trim (PR #181) moved them out of 17 OPEN blocks because they were
+    not contract keys, and the next run read 7 NO_AREA + 6 CROSS_AREA findings.
+    """
+    block = [_hdr(),
+             "- **OLD NOTE 2026-09-02.** history",
+             "- Area: board (`.syndicate/owners.md`, user \"Yes, as drawn\" 2026-11-29)",
+             "- **OLD NOTE 2026-09-03.** more history",
+             "- Cross-area: live-rail execution",
+             "- **NEWEST 2026-09-04.** latest"]
+    _full, _cl, keep = _plan(block)
+    assert 2 in keep and 4 in keep
+    assert 1 not in keep and 3 not in keep, "control: plain history still moves"

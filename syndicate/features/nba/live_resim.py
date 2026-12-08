@@ -1651,6 +1651,21 @@ def _carried_row(prior_row: Mapping[str, Any], refusal: "NbaResimRefusal", *, no
 # Exit reasons the engine models itself (see "A FOUL-OUT THE ENGINE ALREADY MODELS" in build_live_lens_snapshot).
 MODELLED_EXIT_REASONS = frozenset({"foul_out"})
 
+# Lane nba-live-projection (2026-12-07, coordinator on the user's standing rule "never throw out a whole game"): the NBA
+# port of `ncaab.live_resim`'s key-exit model (lane ncaab-model-key-exits). With SYNDICATE_NBA_LIVE_MODEL_KEY_EXITS=on a
+# KEY exit that is not a foul-out (off_floor, an in-game injury, an ejection, a replacement) is MODELLED the way a
+# foul-out is: `ncaab.live_resim.pin_key_exits` sets the player at the foul limit in the engine state, so the engine
+# gives every lineup holding him no further weight, and the game stays priced. A name the engine frame cannot match
+# stays unmodelled and refuses as before. 12-07 cases: GSW @ NO (Yves Missi, off_floor, 111 rail rows) and MIA @ IND
+# (Klay Thompson, 139 rows) were refused whole. ABSENT = OFF; a betting change (it prices games refused today), so
+# it loads in a betting-change window only.
+MODEL_KEY_EXITS_ENV = "SYNDICATE_NBA_LIVE_MODEL_KEY_EXITS"
+
+
+def model_key_exits_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    raw = (os.environ if env is None else env).get(MODEL_KEY_EXITS_ENV, "")
+    return str(raw or "").strip().lower() in {"on", "1", "true", "yes"}
+
 
 def _mark_modelled_foul_outs(players_out: list[dict[str, Any]], gs: Any, limit: int) -> None:
     """Stamp `modelled` on each foul-out: True only when the MAPPED engine state carries that player at the limit
@@ -1764,7 +1779,11 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
         # `_drop_lineups_with`). Every OTHER exit (ejection, in-game injury) is not modelled and refuses before the
         # engine; a foul-out is checked AFTER the name mapping below, because only a fouler whose name reaches the
         # engine state is dropped there.
-        key_out = _unmodelled_key_exits(players_out, MODELLED_EXIT_REASONS)
+        pin_exits = model_key_exits_enabled()
+        if pin_exits:
+            from syndicate.features.ncaab.live_resim import PINNABLE_EXIT_REASONS, pin_key_exits
+        key_out = _unmodelled_key_exits(players_out, MODELLED_EXIT_REASONS | (PINNABLE_EXIT_REASONS if pin_exits
+                                                                               else frozenset()))
         if key_out:
             row = _exit_refusal_row(event_id, home, away, facts, key_out, players_out, league)
             games.append(row)
@@ -1775,7 +1794,13 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
             continue
         gs, match = map_state_names(gs, inputs["home_players"], inputs["away_players"])
         if players_out:
-            _mark_modelled_foul_outs(players_out, gs, lps.FOUL_LIMIT.get(str(league).lower(), 6))
+            limit = lps.FOUL_LIMIT.get(str(league).lower(), 6)
+            _mark_modelled_foul_outs(players_out, gs, limit)
+            if pin_exits:
+                gs, n_pinned = pin_key_exits(gs, players_out, limit, inputs["home_players"], inputs["away_players"])
+                if n_pinned:
+                    exit_tally["pinned_exits"] = exit_tally.get("pinned_exits", 0) + n_pinned
+                    exit_tally["pinned_games"] = exit_tally.get("pinned_games", 0) + 1
             key_out = _unmodelled_key_exits(players_out, ())
             if key_out:  # a starter's foul-out the engine state does not carry: not modelled, so refused
                 games.append(_exit_refusal_row(event_id, home, away, facts, key_out, players_out, league))

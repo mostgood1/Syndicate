@@ -1013,9 +1013,10 @@ def _min_ev_tuner_state_for_commit() -> dict[str, Any]:
     looser one.
     """
     try:
-        from syndicate.features.shared.min_ev_tuner import MODE_APPLY, load_state, tuner_mode
+        from syndicate.features.shared.min_ev_tuner import MODE_APPLY, cell_clv_mode, load_state, tuner_mode
 
-        return load_state() if tuner_mode() == MODE_APPLY else {}
+        # The whole-cell CLV rule (`SYNDICATE_MIN_EV_TUNER_CELL_CLV=apply`) reads the same state.
+        return load_state() if MODE_APPLY in (tuner_mode(), cell_clv_mode()) else {}
     except Exception:  # noqa: BLE001 -- fail to the base, never to a looser cut
         return {}
 

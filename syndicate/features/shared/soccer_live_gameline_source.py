@@ -483,6 +483,12 @@ SOCCER_LIVE_PROP_MARKETS: dict[str, tuple[str, str]] = {
     "player_goals": ("goals_over_probabilities", "projected_final_goals"),
 }
 
+# Lane `soccer-live-scorer-race`: the prop-row field each scorer race publishes (`live_scorer_race`), by market.
+SOCCER_LIVE_SCORER_RACE_MARKETS: dict[str, str] = {
+    "player_first_goal_scorer": "first_scorer_probability",
+    "player_last_goal_scorer": "last_scorer_probability",
+}
+
 
 def soccer_live_prop_index(
     selected_date: str, *, data_root: Any = None
@@ -609,6 +615,26 @@ def soccer_live_prop_index(
                     lines_by_player_market.setdefault((player, market), set()).add(line)
                     report["rows_indexed"] += 1
                     indexed_any = True
+            # FIRST / LAST GOAL SCORER (lane `soccer-live-scorer-race`). Races, not a goal count, so they key under
+            # their OWN families at the yes/no 0.5, never under `player_goals`. Present only when the producer's
+            # switch was on; a None is a state the race refused to price (first after a goal, last with an
+            # unattributed goal), so it is not indexed.
+            for market, prob_field in SOCCER_LIVE_SCORER_RACE_MARKETS.items():
+                prob = _f(prop.get(prob_field)) if prob_field in prop else None
+                if prob is None:
+                    continue
+                report["rows_seen"] += 1
+                index[(player, market, 0.5)] = {
+                    "live_projection": prob,
+                    "model_prob_over": None,
+                    "live_prob_over": prob,
+                    "actual_so_far": None,
+                    "live_edge_hint": None,
+                    "side": "over",
+                }
+                lines_by_player_market.setdefault((player, market), set()).add(0.5)
+                report["rows_indexed"] += 1
+                indexed_any = True
             if not indexed_any:
                 report["skipped_no_key"] += 1
     return report

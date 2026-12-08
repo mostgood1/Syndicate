@@ -764,7 +764,9 @@ def _run_execution(
     # day its budget back; incremented rather than re-read, because a re-read
     # between two placements in the same loop would still miss the one just
     # made if the store lags, and the local count cannot.
-    used = spent_today(normalized, venue=venue, mode=mode)
+    from syndicate.features.shared.execution_guard import budget_day_for_check
+
+    used = spent_today(budget_day_for_check(normalized, mode), venue=venue, mode=mode)
     print(
         f"[execute_portfolio] LIMITS date={normalized} mode={mode} venue={venue} "
         f"already={used} caps={caps}",
@@ -1065,6 +1067,29 @@ def _run_execution(
 
                 # Pooled across live venues: the same game on Kalshi and Polymarket is one risk.
                 ec_held = _ec.held_live_orders(_ledger_load().get("orders") or [], event_id=request.event_id)
+                # MANUAL SPORTSBOOK BETS AS HELD LEGS [2026-12-08, lane portfolio-monitor]: Amyn's own DraftKings /
+                # Fanatics bets from the decision engine's "I placed this" log, so automation does not double the
+                # same game and outcome. Off unless SYNDICATE_EVENT_CONCENTRATION_MANUAL_EXPOSURE=shadow|on.
+                from syndicate.features.shared import manual_exposure as _mx
+
+                mx_mode = _mx.mode()
+                mx_legs = _mx.manual_held_legs(request.event_id) if mx_mode != "off" else []
+                if mx_mode == "shadow" and mx_legs:
+                    mx_would = _ec.verdict_for(
+                        request,
+                        list(ec_held) + mx_legs,
+                        cap=_ec.max_event_dollars(),
+                        placed_this_pass=ec_placed.get(request.event_id, ()),
+                    )
+                    print(
+                        f"[execute_portfolio] MANUAL_EXPOSURE_SHADOW event={request.event_id}"
+                        f" manual_legs={len(mx_legs)} manual_dollars={sum(l['requested_stake_dollars'] for l in mx_legs):.2f}"
+                        f" would={mx_would.action} reason={mx_would.reason} stake={mx_would.stake:.2f}"
+                        f" blocking_key={mx_would.blocking_key} -- shadow, order unchanged",
+                        flush=True,
+                    )
+                elif mx_mode == "on" and mx_legs:
+                    ec_held = list(ec_held) + mx_legs
                 ec = _ec.verdict_for(
                     request,
                     ec_held,
@@ -1840,6 +1865,7 @@ def _polymarket_gte_prop(slug: str, market: str) -> dict[str, Any] | None:
         return None
     try:
         from syndicate.features.shared.polymarket_board_join import (
+            _PROP_FAMILIES_BY_LEAGUE,
             _parse_player_prop,
             parse_slug,
         )
@@ -1850,7 +1876,14 @@ def _polymarket_gte_prop(slug: str, market: str) -> dict[str, Any] | None:
             flush=True,
         )
         return None
-    return _parse_player_prop(parse_slug(slug) or {})
+    # EVERY MEASURED LEAGUE, NOT THIS ROLE'S ENV  [2026-12-05, lane portfolio-monitor]. Which leagues' props
+    # are admitted is decided by the JOIN, on refresh-worker (`SYNDICATE_POLYMARKET_PROP_LEAGUES`); this
+    # decoder only reads what a slug the join already chose says. It used to read the env too, and the env
+    # lived on refresh-worker alone, so on live-odds-worker every NBA prop decoded to None, fell to the Yes/No
+    # total branch and refused `yes_no_total_states_no_direction` -- measured 12-05 00:04-00:21Z, 8 of 8
+    # passes, `astatc-nba-sa-dal-2026-12-04-3pm-julcha-gte2` (Julian Champagnie threes over 1.5). Absent the
+    # join's admission no NBA/NHL slug reaches here, so the gate is unchanged.
+    return _parse_player_prop(parse_slug(slug) or {}, frozenset(_PROP_FAMILIES_BY_LEAGUE))
 
 
 def _polymarket_gt_total(slug: str) -> float | None:
@@ -1934,18 +1967,30 @@ def _gte_prop_disagreement(prop: Mapping[str, Any], request: Any, market: str) -
     the board join's own name encoders (3+3, and the 4+3 collision form), so a
     slug the join matched passes and a different player's never does.
     """
-    if prop.get("market") != market:
-        return "prop_slug_market_disagrees"
-    try:
-        line = float(getattr(request, "line", None))
-    except (TypeError, ValueError):
-        return "prop_line_unreadable"
-    if abs(line - float(prop.get("line"))) > 1e-9:
-        return "prop_slug_line_disagrees"
+    from syndicate.features.shared.market_keys import canonical_market_key
     from syndicate.features.shared.polymarket_board_join import (
         _polymarket_player_token,
         _polymarket_token_alt43,
+        prop_row_line,
     )
+
+    # CANONICAL, like the join: the slug decodes to `player_assists` while a board LABEL row asks for
+    # `assists` (NHL) or `receiving yards` (NFL). The join already matched them as one market. Behind
+    # `SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET` on THIS role (live-odds-worker), default OFF: absent,
+    # a label row refuses `prop_slug_market_disagrees` exactly as before.
+    if str(os.environ.get("SYNDICATE_POLYMARKET_PROP_CANONICAL_MARKET") or "").strip().lower() in {
+        "1", "on", "true", "yes"
+    }:
+        market = canonical_market_key(getattr(request, "sport", None), market) or market
+    if prop.get("market") != market:
+        return "prop_slug_market_disagrees"
+
+    # A line-less YES/NO prop row (NFL anytime TD) reads as over 0.5 -- the join's own rule.
+    line = prop_row_line(market, getattr(request, "line", None))
+    if line is None:
+        return "prop_line_unreadable"
+    if abs(line - float(prop.get("line"))) > 1e-9:
+        return "prop_slug_line_disagrees"
 
     player = getattr(request, "player_name", None)
     tokens = {_polymarket_player_token(player), _polymarket_token_alt43(player)} - {None}
@@ -1970,6 +2015,15 @@ def _polymarket_spread_orders_enabled() -> bool:
     return raw in {"1", "on", "true", "yes"}
 
 
+def _polymarket_segment_spread_orders_enabled() -> bool:
+    """Place a Polymarket HALF / QUARTER / PERIOD spread (NBA h1/h2/q1-q4, NHL p1-p3)? OFF unless
+    `SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS` is on -- absent keeps `spread_slug_is_a_segment`, today's refusal.
+    Built 2026-12-07 (lane portfolio-monitor) for the join's NBA segment and NHL period admissions, which otherwise
+    price segment spreads the executor can never place. A betting change when on."""
+    raw = (os.environ.get("SYNDICATE_POLYMARKET_SEGMENT_SPREAD_ORDERS") or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
 def _polymarket_signed_spread_index(request, slug: str, outcomes: list) -> tuple[int | None, str | None]:
     """`(outcome_index, None)` for our club's handicap on a signed spread, or
     `(None, refusal)`.
@@ -1990,6 +2044,7 @@ def _polymarket_signed_spread_index(request, slug: str, outcomes: list) -> tuple
     The venue's `yesLegIndex` is checked by the caller as a separate witness.
     """
     from syndicate.features.shared.polymarket_board_join import (
+        ALL_MEASURED_SIGNED_SPREAD_LEAGUES,
         _has_segment,
         _line_from_modifiers,
         _signed_spread_applies,
@@ -2003,10 +2058,25 @@ def _polymarket_signed_spread_index(request, slug: str, outcomes: list) -> tuple
     if parsed is None:
         return None, "spread_slug_unparseable"
     if _has_segment(parsed.get("modifiers") or []):
-        return None, "spread_slug_is_a_segment"
-    league = {"cfb": "ncaaf"}.get(str(parsed.get("league") or ""), parsed.get("league"))
+        if not _polymarket_segment_spread_orders_enabled():
+            return None, "spread_slug_is_a_segment"
+        # ON: the slug's ONE segment must be a measured league's half/quarter/period AND exactly this order's own
+        # segment. A full-game order can never take a segment slug, nor a first-half order a quarter's.
+        from syndicate.features.shared.polymarket_board_join import venue_spread_segment
+
+        slug_segment = venue_spread_segment(parsed.get("league"), parsed.get("modifiers") or [])
+        if slug_segment is None:
+            return None, "spread_slug_segment_not_measured"
+        if str(getattr(request, "segment", None) or "full").strip().lower() != slug_segment:
+            return None, "spread_slug_segment_is_not_ours"
+    league = {"cfb": "ncaaf", "cbb": "ncaab", "wcbb": "wncaab"}.get(
+        str(parsed.get("league") or ""), parsed.get("league"))
     sport = getattr(request, "sport", None) or league
-    if not _signed_spread_applies(league, [(name, None) for name in outcomes]):
+    # Every MEASURED league, not this role's env: the join (refresh-worker) decides admission
+    # (`SYNDICATE_POLYMARKET_SIGNED_SPREAD_LEAGUES`); absent it no college slug reaches here.
+    if not _signed_spread_applies(
+        league, [(name, None) for name in outcomes], ALL_MEASURED_SIGNED_SPREAD_LEAGUES
+    ):
         return None, "spread_side_needs_verified_team_mapping"
     away = getattr(request, "away_team", None)
     home = getattr(request, "home_team", None)
@@ -2280,8 +2350,35 @@ def _polymarket_resolve_market(request) -> tuple | None:
     # checked against the venue's `yesLegIndex` below.
     signed_spread_index = None
     prop = _polymarket_gte_prop(slug, market)
+    # AN NBA SEGMENT WINNER (`polymarket_board_join.NBA_SEGMENT_WINNERS_ENV`, absent = off): a three-way leg priced as
+    # one Yes/No binary per club or draw, so it takes the soccer three-way branch below -- but only while the switch
+    # is on, and only when the slug's ONE segment is this order's own (a first-half order never takes a quarter).
+    three_way_refusal = None
+    if market == "h2h_3_way":
+        from syndicate.features.shared.polymarket_board_join import (
+            parse_slug,
+            three_way_on,
+            venue_three_way_segment,
+        )
 
-    if market in _TOTAL_MARKETS:
+        # The slug's league picks the switch: NBA `SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS`, NHL (regulation `reg`
+        # and periods p1-p3) `SYNDICATE_POLYMARKET_NHL_THREE_WAY`. Either absent = this refusal, as before.
+        _tw_parsed = parse_slug(slug) or {}
+        _tw_segment = venue_three_way_segment(_tw_parsed.get("league"), _tw_parsed.get("modifiers") or [])
+        if not three_way_on(_tw_parsed.get("league")):
+            three_way_refusal = "three_way_segment_orders_off"
+        elif _tw_segment is None:
+            three_way_refusal = "three_way_slug_segment_not_admitted"
+        elif str(getattr(request, "segment", None) or "full").strip().lower() != _tw_segment:
+            three_way_refusal = "three_way_slug_segment_is_not_ours"
+
+    if market == "winning_margin":
+        # A WINNING-MARGIN leg (`polymarket_board_join.NBA_WINNING_MARGIN_ENV`) is a Yes/No contract on ONE club's
+        # margin bucket, and an `OrderRequest` carries neither the club nor the bucket, so nothing here can check the
+        # slug describes the position. Refused by name, before the Yes/No branches below could buy it unchecked.
+        # The owner's rows withhold edge, so no order arises today.
+        refusal = "winning_margin_order_cannot_check_club_or_bucket"
+    elif market in _TOTAL_MARKETS:
         # UNAMBIGUOUS. `Over` and `Under` name the side directly, and our own
         # side is already `over`/`under`.
         for position, (name, raw_price) in enumerate(zip(outcomes, prices)):
@@ -2347,7 +2444,10 @@ def _polymarket_resolve_market(request) -> tuple | None:
         # row, so a disagreement is a join defect, and it refuses by name.
         refusal = _gte_prop_disagreement(prop, request, market)
         if refusal is None:
-            wanted = {"over": "yes", "under": "no"}.get(our_side)
+            from syndicate.features.shared.polymarket_board_join import prop_side_outcome
+
+            # over/under, or yes/no on a YES/NO prop row (NFL anytime TD).
+            wanted = prop_side_outcome(our_side)
             names = [str(name or "").strip().lower() for name in outcomes]
             if wanted is None:
                 refusal = "prop_side_not_over_under"
@@ -2447,7 +2547,9 @@ def _polymarket_resolve_market(request) -> tuple | None:
             break
         if outcome_index is None:
             refusal = "yes_no_side_unpriced"
-    elif market not in _team_outcome_markets():
+    elif three_way_refusal is not None:
+        refusal = three_way_refusal
+    elif market not in _team_outcome_markets() and market != "h2h_3_way":
         # THE SAFETY NET, and the whole reason corners was silent for as long
         # as the join has produced corners matches.
         #

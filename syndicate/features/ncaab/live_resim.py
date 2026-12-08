@@ -538,6 +538,40 @@ def _period_points(events: Sequence[Any], period: int) -> tuple[tuple[int, ...],
     return period_points(events, period)
 
 
+# Lane ncaab-resim-official-fallback (2026-12-06): a play-by-play log that disagrees with ESPN's official score by more
+# than a lagging header (e.g. Arkansas-Pine Bluff @ Texas A&M, pbp 64-25 vs official 61-25) refused the whole game. With
+# this switch ON the re-sim starts from the OFFICIAL score instead, the difference booked to the current period, and the
+# lane says so (score_source="official_fallback"; no score-change time, so the quote-order join keeps its stricter rule).
+# ABSENT = OFF: only an explicit on/1/true/yes changes anything. A betting change (it adds live models), so it loads in
+# a betting-change window only. WNCAAB shares this resume, so the one switch covers both leagues.
+OFFICIAL_SCORE_FALLBACK_ENV = "SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK"
+OFFICIAL_FALLBACK_SOURCE = "official_fallback"
+
+
+def official_score_fallback_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    raw = (os.environ if env is None else env).get(OFFICIAL_SCORE_FALLBACK_ENV, "")
+    return str(raw or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
+def _official_score_periods(hp: tuple[int, ...], ap: tuple[int, ...], home_official: Any, away_official: Any,
+                            env: Optional[Mapping[str, str]] = None):
+    """The per-period points restated so they sum to the official score, or None (switch off, no usable official
+    score, or a correction that would leave the current period negative). Earlier periods are kept as logged."""
+    if not official_score_fallback_enabled(env) or not hp or not ap:
+        return None
+    try:
+        home_off, away_off = int(home_official), int(away_official)
+    except (TypeError, ValueError):
+        return None
+    if home_off < 0 or away_off < 0:
+        return None
+    cur_h = hp[-1] + home_off - sum(hp)
+    cur_a = ap[-1] + away_off - sum(ap)
+    if cur_h < 0 or cur_a < 0:
+        return None
+    return hp[:-1] + (cur_h,), ap[:-1] + (cur_a,)
+
+
 def resume_from_summary(summary: Mapping[str, Any], *, date: str = "", as_of: str = "", league: str = LEAGUE):
     """ESPN summary -> (LiveGameState, GameState, ResumeFacts), or a named refusal. NBA's resume, the league's
     clock: two halves (NCAAB) or four quarters (WNCAAB)."""
@@ -576,8 +610,12 @@ def resume_from_summary(summary: Mapping[str, Any], *, date: str = "", as_of: st
         if 0 <= lead_h <= MAX_HEADER_LEAD and 0 <= lead_a <= MAX_HEADER_LEAD:
             score_source = "pbp_lagging_header"
         else:
-            return NcaabResimRefusal("pbp_score_mismatch",
-                                     f"pbp {sum(hp)}-{sum(ap)} official {state.home.score}-{state.away.score}")
+            restated = _official_score_periods(hp, ap, state.home.score, state.away.score)
+            if restated is None:
+                return NcaabResimRefusal("pbp_score_mismatch",
+                                         f"pbp {sum(hp)}-{sum(ap)} official {state.home.score}-{state.away.score}")
+            hp, ap = restated
+            score_source = OFFICIAL_FALLBACK_SOURCE
     if clock <= 0:
         if period >= _regulation_periods(league) and sum(hp) != sum(ap):
             return NcaabResimRefusal("regulation_over")
@@ -1165,6 +1203,37 @@ def _anchor_segments(segments: Any, anchor: MarginAnchor) -> dict[str, Any]:
     return out
 
 
+# Lane college-live-totals-without-anchor (2026-12-07, coordinator on the user's standing rule "never throw out a whole
+# game or line"): `no_margin_anchor` refused the WHOLE game, totals included, though totals never use the anchor (they
+# stay raw by decision). Measured on the fleet's live evidence 11-23..12-06: WNCAAB refused 497 games for it, 84 of them
+# with tradeable totals or moneylines. With SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR=on such a game is simmed
+# anyway and its lane publishes the TOTALS only: `modelHomeWinProb` and every margin histogram are withheld (the raw sim
+# margin is the scale defect the anchor exists for), the lane says why (`marginWithheld`), and the join refuses each
+# h2h / spread row by name. ABSENT = OFF; a betting change (it prices totals the gate refuses today), so it loads in a
+# betting-change window only.
+TOTALS_WITHOUT_ANCHOR_ENV = "SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR"
+
+
+def totals_without_anchor_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    raw = (os.environ if env is None else env).get(TOTALS_WITHOUT_ANCHOR_ENV, "")
+    return str(raw or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
+def withhold_margins(result: Mapping[str, Any], refusal: "NcaabResimRefusal") -> dict[str, Any]:
+    """A re-sim result with every MARGIN number withheld and the totals kept: the full-game win probability and margin
+    mean move to raw_* keys, the margin histograms are emptied, and each segment is marked unanchored."""
+    out = dict(result)
+    out["raw_home_win_prob"] = result.get("home_win_prob")
+    out["raw_home_margin_mean"] = result.get("home_margin_mean")
+    out["home_win_prob"] = None
+    out["home_margin_mean"] = None
+    out["margin_dist"] = {}
+    out["margin_withheld"] = {"reason": refusal.reason, "detail": str(refusal.detail or "")[:200]}
+    out["segments"] = {name: {**block, "marginAnchored": False, "margin_dist": {}}
+                       for name, block in (result.get("segments") or {}).items() if isinstance(block, Mapping)}
+    return out
+
+
 _ANCHOR_CACHE: dict[tuple[str, str], MarginAnchor] = {}
 _ANCHOR_SOURCES: dict[tuple[str, str], tuple[float, Any, Any]] = {}
 
@@ -1233,6 +1302,12 @@ def build_game_lens(facts: Optional[ResumeFacts], result: Any, *, live_state_as_
         "resumeMatch": dict(match_report or {}),
         "inputs": dict(provenance or {}),
     }
+    if result.get("margin_withheld"):
+        # Totals only: no win probability, no margin (the join refuses every margin row by this key).
+        lane["marginWithheld"] = result["margin_withheld"].get("reason") or "no_margin_anchor"
+        lane["marginWithheldDetail"] = result["margin_withheld"].get("detail") or ""
+        lane["rawModelHomeWinProb"] = result.get("raw_home_win_prob")
+        lane["projection"]["rawHomeMargin"] = result.get("raw_home_margin_mean")
     if result.get("margin_anchor"):
         # The served margin is anchored; the sim's own numbers stay beside it.
         lane["rawModelHomeWinProb"] = result.get("raw_home_win_prob")
@@ -1440,6 +1515,65 @@ def _espn_names(summary: Mapping[str, Any]) -> dict[str, str]:
 REASON_KEY_PLAYER_OUT = "key_player_out"
 EXIT_READ_BUDGET_SECONDS = 15.0
 
+# Lane ncaab-model-key-exits (2026-12-06, coordinator on the user's standing rule "never throw out a whole game or
+# line"): with SYNDICATE_COLLEGE_LIVE_MODEL_KEY_EXITS=on a key exit that is NOT a foul-out (off_floor, an in-game
+# injury, an ejection, a replacement) is MODELLED the way a foul-out is: the player is pinned at the league's foul limit
+# in the engine state, so the engine gives every lineup holding him no further weight, and the game stays priced. A
+# pinned player standing in the state's on-floor five clears that side's five (the engine samples the lineup, as at a
+# period tip). A name the engine frame cannot match stays unmodelled and refuses as before. ABSENT = OFF; a betting
+# change (it prices games the gate refuses today), so it loads in a betting-change window only. 12-06 case: Miss Valley
+# St @ North Texas refused key_player_out at 22:32Z (UNT:Reece Robinson:off_floor, out since H1 15:14).
+MODEL_KEY_EXITS_ENV = "SYNDICATE_COLLEGE_LIVE_MODEL_KEY_EXITS"
+PINNABLE_EXIT_REASONS = frozenset({"off_floor", "injury", "injured_in_play", "ejection", "replaced"})
+PINNED_BY = "pinned_at_foul_limit"
+
+
+def model_key_exits_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    raw = (os.environ if env is None else env).get(MODEL_KEY_EXITS_ENV, "")
+    return str(raw or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
+def pin_key_exits(gs: Any, players_out: list[dict[str, Any]], limit: int, home_frame: Any, away_frame: Any):
+    """The engine state with every pinnable KEY exit set at the foul limit, stamping `modelled` / `modelledBy` on each
+    exit it pinned. Matches each name against the engine frames (the state is already re-keyed onto them); a name in
+    neither frame, or in both, is left alone (still unmodelled)."""
+    from dataclasses import replace
+
+    from syndicate.features.shared.live_player_status import normalize_name
+
+    def table(frame):
+        out = {}
+        try:
+            for nm in frame["player_name"].tolist():
+                out.setdefault(normalize_name(nm), str(nm))
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    th, ta = table(home_frame), table(away_frame)
+    fouls = {"home": dict(gs.home_player_fouls or {}), "away": dict(gs.away_player_fouls or {})}
+    floor = {"home": tuple(gs.home_on_floor or ()), "away": tuple(gs.away_on_floor or ())}
+    pinned = 0
+    for p in players_out:
+        if not p.get("key") or p.get("modelled") or p.get("reason") not in PINNABLE_EXIT_REASONS:
+            continue
+        key = normalize_name(p.get("player"))
+        sides = [side for side, t in (("home", th), ("away", ta)) if key in t]
+        if len(sides) != 1:
+            continue
+        side = sides[0]
+        name = (th if side == "home" else ta)[key]
+        fouls[side][name] = max(int(fouls[side].get(name, 0) or 0), int(limit))
+        if name in floor[side]:
+            floor[side] = ()
+        p["modelled"] = True
+        p["modelledBy"] = PINNED_BY
+        pinned += 1
+    if not pinned:
+        return gs, 0
+    return replace(gs, home_player_fouls=fouls["home"], away_player_fouls=fouls["away"],
+                   home_on_floor=floor["home"], away_on_floor=floor["away"]), pinned
+
 
 def _exit_refusal_row(event_id: str, names: Mapping[str, str], facts: Optional[ResumeFacts], key_out: Sequence[str],
                       players_out: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1468,8 +1602,9 @@ def _gate_published_rows(games: dict[str, dict[str, Any]], ids: Sequence[str], e
         if row.get("carriedForward"):
             prev = {normalize_name(p.get("player")) for p in row.get("playersOut") or ()
                     if isinstance(p, Mapping) and p.get("modelled")}
+            carry_reasons = {"foul_out"} | (set(PINNABLE_EXIT_REASONS) if model_key_exits_enabled() else set())
             players_out = [{**p, "modelled": normalize_name(p.get("player")) in prev}
-                           if p.get("reason") == "foul_out" else p for p in players_out]
+                           if p.get("reason") in carry_reasons else p for p in players_out]
             key_out = _unmodelled_key_exits(players_out, ())
             if key_out:
                 games[event_id] = _exit_refusal_row(event_id, _row_names(row), None, key_out, players_out)
@@ -1535,10 +1670,13 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
     cursor_key = _cursor_key(str(date_str), league)
     anchor_on = margin_anchor_enabled()
     inplay_on = anchor_on and inplay_anchor_enabled(league)
+    totals_only_on = anchor_on and totals_without_anchor_enabled()
     if anchor_on:
-        # Never carry forward a priced lane computed before the anchor existed: it would republish the raw margin.
+        # Never carry forward a priced lane computed before the anchor existed: it would republish the raw margin. A
+        # totals-only lane publishes no margin, so it may carry while its switch is on.
         previous = {eid: g for eid, g in previous.items()
                     if all(lane.get("source") != LIVE_RESIM_LENS_SOURCE or (lane.get("projection") or {}).get("marginAnchor")
+                           or (totals_only_on and lane.get("marginWithheld"))
                            for lane in g.get("gameLens") or [])}
     start = _ROTATION_CURSOR.get(cursor_key, 0) % max(1, len(ids)) if ids else 0
     order = ids[start:] + ids[:start]
@@ -1599,6 +1737,8 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
             result = stamp_segment_progress(result, facts, league)
         if isinstance(anchor, MarginAnchor) and not isinstance(result, NcaabResimRefusal):
             result = anchor_result(result, anchor, remaining_fraction=remaining_regulation_fraction(facts, league))
+        elif isinstance(anchor, NcaabResimRefusal) and not isinstance(result, NcaabResimRefusal):
+            result = withhold_margins(result, anchor)  # totals only (TOTALS_WITHOUT_ANCHOR_ENV)
         if isinstance(result, NcaabResimRefusal) and result.reason == "budget_exhausted" and event_id in previous:
             stops.append(pos)
             games[event_id] = carry_or_expire(event_id)
@@ -1666,7 +1806,9 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
             exits_now[event_id] = players_out
         # An ejection / in-game injury is not modelled: refused before any input build or draw. A foul-out waits
         # for the name mapping below.
-        key_out = _unmodelled_key_exits(players_out, MODELLED_EXIT_REASONS)
+        pin_exits = model_key_exits_enabled()
+        key_out = _unmodelled_key_exits(players_out, MODELLED_EXIT_REASONS | (PINNABLE_EXIT_REASONS if pin_exits
+                                                                               else frozenset()))
         if key_out:
             games[event_id] = _exit_refusal_row(event_id, names, facts, key_out, players_out or [])
             counts["refused"] += 1
@@ -1691,13 +1833,21 @@ def build_live_lens_snapshot(date_str: str, *, sims: int = DEFAULT_SIMS, budget_
                     anchor = NcaabResimRefusal("no_margin_anchor", f"anchor sources unreadable: {type(exc).__name__}")
                 if isinstance(anchor, MarginAnchor):
                     _ANCHOR_CACHE[(league, str(facts.event_id))] = anchor
-            if isinstance(anchor, NcaabResimRefusal):
+            if isinstance(anchor, NcaabResimRefusal) and not (totals_only_on and anchor.reason == "no_margin_anchor"):
                 games[event_id] = _lane_row(event_id, names, facts, anchor)
                 counts["refused"] += 1
                 continue
+            if isinstance(anchor, NcaabResimRefusal):
+                counts["totals_only"] = counts.get("totals_only", 0) + 1
         gs, match = map_state_names(gs, inputs["home_players"], inputs["away_players"])
         if players_out:
-            _mark_modelled_foul_outs(players_out, gs, lps.FOUL_LIMIT.get(str(league).lower(), 5))
+            limit = lps.FOUL_LIMIT.get(str(league).lower(), 5)
+            _mark_modelled_foul_outs(players_out, gs, limit)
+            if pin_exits:
+                gs, n_pinned = pin_key_exits(gs, players_out, limit, inputs["home_players"], inputs["away_players"])
+                if n_pinned:
+                    exit_tally["pinned_exits"] = exit_tally.get("pinned_exits", 0) + n_pinned
+                    exit_tally["pinned_games"] = exit_tally.get("pinned_games", 0) + 1
             key_out = _unmodelled_key_exits(players_out, ())
             if key_out:  # a starter's foul-out the engine state does not carry: not modelled, so refused
                 games[event_id] = _exit_refusal_row(event_id, names, facts, key_out, players_out)

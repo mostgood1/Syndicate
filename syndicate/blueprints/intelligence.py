@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import hashlib
+import math
 import json
 import os
 import threading
@@ -762,6 +763,26 @@ def _drop_by_sport_if_requested(response_payload: Any) -> Any:
     return slim
 
 
+_NONFINITE_LOG_EVERY_SECONDS = 600.0
+_nonfinite_logged_at = 0.0
+
+
+def _log_nonfinite_paths(payload: Any) -> None:
+    """At most once per 10 min per process: one `[intelligence] BOARD_NONFINITE_PATHS` line naming the fields that
+    hold NaN / Infinity on the served board, so the NaN walk can be removed at its writer. Never raises."""
+    global _nonfinite_logged_at
+    now = time.monotonic()
+    if now - _nonfinite_logged_at < _NONFINITE_LOG_EVERY_SECONDS:
+        return
+    _nonfinite_logged_at = now
+    try:
+        from syndicate.features.shared.json_safety import nonfinite_paths
+
+        print("[intelligence] BOARD_NONFINITE_PATHS " + json.dumps(nonfinite_paths(payload), sort_keys=True), flush=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _versioned_query_json_response(
     response_payload: dict[str, object],
     envelope_fields: Mapping[str, object],
@@ -819,6 +840,8 @@ def _versioned_query_json_response(
     )
     body = body_text.encode("utf-8")
     del body_text
+    if _walked:
+        _log_nonfinite_paths(response_payload)
     payload_hash = hashlib.sha256(body).hexdigest()
     if _client_already_holds(payload_hash, envelope_fields):
         del body
@@ -1688,7 +1711,40 @@ def _hydrate_board_response_payload(response_payload: dict[str, object] | None) 
                 stamp_row_logos(rows)
     except Exception as exc:  # noqa: BLE001 -- a logo must never break the board
         print(f"[team_logos] STAMP_FAILED {type(exc).__name__}: {exc}", flush=True)
+    _null_nonfinite_row_lines(current)
     return current
+
+
+def _null_nonfinite_row_lines(payload: dict[str, object]) -> None:
+    """A row's `line` that is NaN / Infinity becomes None, in place, before the response is dumped.
+
+    Measured 2026-12-05 (`BOARD_NONFINITE_PATHS`, fleet web.log 16:03Z and 16:07Z): the ONLY non-finite floats on the
+    served board were `line` on 22 `ranked_all` rows (18 NBA, 4 NHL), and their copies in `by_sport`. Each one made
+    `dumps_json_safe` fall back to walking and copying the whole ~30-60 MB tree on every poll (`nan_walk` true on 12
+    of 12). The walk wrote `null` for them anyway, so the served bytes are the same; only the walk goes. Idempotent
+    on a cached row, like the logo stamp above. Never raises. The writer of the NaN is the board build's (lead).
+    """
+    try:
+        lists = [payload.get(key) for key in ("ranked_all", "top_opportunities", "recommendations", "top_live_opportunities")]
+        by_sport = payload.get("by_sport")
+        if isinstance(by_sport, dict):
+            lists.extend(by_sport.values())
+        # 2026-12-05 16:2xZ, after the rows were nulled: the walk still ran, on
+        # `_response_row_refs.board_contract.cards.patch[].line` (22). The contract's cards are separate copies, so
+        # the NaN survived there and, NaN != NaN, surfaced as a patch against each nulled row.
+        contract = payload.get("board_contract")
+        if isinstance(contract, dict):
+            lists.append(contract.get("cards"))
+        for rows in lists:
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if isinstance(row, dict):
+                    line = row.get("line")
+                    if isinstance(line, float) and not math.isfinite(line):
+                        row["line"] = None
+    except Exception:  # noqa: BLE001
+        return
 
 
 # Only the two columns that go stale by the minute. Everything else on a
@@ -2633,7 +2689,47 @@ def _slim_embedded_board_payload(response: Any) -> Any:
     # `_dropped_row_aliases` (`:725-750`) whichever producer sent them. The embed never
     # applied it: measured 2026-09-22, `trace` 0.69 MB + `score_breakdown` 0.98 MB per row
     # list. Applied here, on the template's copy only, never on the API's.
-    return _drop_embed_unread_row_fields(_drop_unconsumed_row_diagnostics(slim))
+    return _cap_embed_rows(_drop_embed_unread_row_fields(_drop_unconsumed_row_diagnostics(slim)))
+
+
+def _home_embed_row_cap() -> int:
+    """`SYNDICATE_HOME_EMBED_ROW_CAP`: how many `ranked_all` rows the HTML embed carries. Absent / 0 / junk = OFF."""
+    try:
+        return max(0, int(str(os.environ.get("SYNDICATE_HOME_EMBED_ROW_CAP") or "0").strip()))
+    except ValueError:
+        return 0
+
+
+def _cap_embed_rows(slim: Any) -> Any:
+    """The embed carries only the board's first N rows; the page's own load, fired right after first paint, brings
+    the rest. DEFAULT OFF (`SYNDICATE_HOME_EMBED_ROW_CAP`, absent = off).
+
+    Measured on the fleet's `/` 2026-12-07 19:2xZ (lane surface-consistency-oversight): 20.6 MB of HTML (3.95 MB
+    gzip, 2.5-4.0 s), 19.9 MB of it `ranked_all` (5,255 rows, every field read by the page). The page renders the
+    embed, then immediately sends `/api/intelligence/query`, which returns the whole board again, so the embed's
+    long tail is transferred twice and painted once. Capped, the embed is the head of the ranking.
+
+    The capped embed's `response_hash` is BLANKED, so the page's first query can never come back as an "unchanged"
+    stub against the partial board: it always gets the full one. `top_opportunities` refs keep only kept ids.
+    """
+    cap = _home_embed_row_cap()
+    if not cap or not isinstance(slim, dict):
+        return slim
+    rows = slim.get("ranked_all")
+    if not isinstance(rows, list) or len(rows) <= cap:
+        return slim
+    slim = dict(slim)
+    kept = rows[:cap]
+    slim["ranked_all"] = kept
+    refs = slim.get("_embed_row_refs")
+    if isinstance(refs, dict) and isinstance(refs.get("top_opportunities"), dict):
+        kept_ids = {str(r.get("pick_id")) for r in kept if isinstance(r, dict) and r.get("pick_id")}
+        top = dict(refs["top_opportunities"])
+        top["ids"] = [i for i in (top.get("ids") or []) if i in kept_ids]
+        slim["_embed_row_refs"] = dict(refs, top_opportunities=top)
+    slim["response_hash"] = ""
+    slim["_embed_row_cap"] = {"kept": cap, "of": len(rows)}
+    return slim
 
 
 #: Row fields that NO page reads, dropped from the HTML EMBED only (lane
@@ -3741,8 +3837,12 @@ def prop_price_edges(payload: Any, window: str = "28d") -> dict[str, Any]:
         return {"ok": False, "error": "no_scorecard"}
     win = ((payload.get("windows") or {}).get(window)) or {}
     cells: dict[str, dict[str, Any]] = {}
+    # 2026-12-06 (coordinator: make the pregame grades easy to act on, display-only, default-off): PREGAME prop groups
+    # that hold go to their own map, so a live row never borrows a pregame grade. The page shows them only when the
+    # browser has opted in to pregame grades (the rail's PREGAME GRADES box).
+    pregame_cells: dict[str, dict[str, Any]] = {}
     for row in win.get("price_cells") or []:
-        if not isinstance(row, dict) or row.get("phase") != "live" or row.get("verdict") != "edge_holds":
+        if not isinstance(row, dict) or row.get("phase") not in ("live", "pregame") or row.get("verdict") != "edge_holds":
             continue
         market = str(row.get("market") or "").strip().lower()
         ci = row.get("roi_ci95")
@@ -3754,10 +3854,12 @@ def prop_price_edges(payload: Any, window: str = "28d") -> dict[str, Any]:
         except (TypeError, ValueError):
             continue
         key = f"{str(row.get('sport') or '').strip().lower()}|{market}|{row.get('segment') or 'full'}"
-        cells[key] = {f: row.get(f) for f in ("realised_roi", "roi_ci95", "games", "dates", "predicted_ev")}
+        target = cells if row.get("phase") == "live" else pregame_cells
+        target[key] = {f: row.get(f) for f in ("realised_roi", "roi_ci95", "games", "dates", "predicted_ev")}
     meta = payload.get("sim_gap_ev") or {}
     return {"ok": True, "generated_at": payload.get("generated_at"), "window": window,
-            "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {}, "cells": cells}
+            "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {}, "cells": cells,
+            "pregame_cells": pregame_cells}
 
 
 @intelligence_bp.get("/api/intelligence/prop-price-edges")
@@ -3774,6 +3876,23 @@ def intelligence_prop_price_edges_api():
 
 
 _STATUS_PICK_LIMIT = 150
+
+
+def _status_single_copy_enabled() -> bool:
+    """Serve the board ONCE, under `status`, instead of also echoing it at top level.
+
+    Why: the handler spread every state key at top level AND nested the same
+    state under `status`, so the body carried the board twice -- 201,652,054 B
+    in 195,711 ms on the fleet 2026-12-03 (105.6 MB on 11-09). A 60 s
+    diagnostic read (`scripts/diagnose_betting_pipeline.py`) can never finish,
+    and one call holds a web worker for minutes.
+    On: top level keeps only scalars (candidate_count, snapshot_generated_at,
+    debug fields...); every dict/list is read from `status`. ABSENT = OFF, and
+    off is byte-identical to before. `SYNDICATE_INTELLIGENCE_STATUS_SINGLE_COPY`.
+    Not a betting change: no worker reads this response.
+    """
+    raw = str(os.environ.get("SYNDICATE_INTELLIGENCE_STATUS_SINGLE_COPY") or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
 
 
 @intelligence_bp.get("/api/intelligence/status")
@@ -3823,10 +3942,15 @@ def intelligence_status_api():
     state_snapshot = dict(status)
     response_payload = {"ok": True, "status": state_snapshot}
     if isinstance(status, dict) and _response_has_board_content(status):
+        single_copy = _status_single_copy_enabled()
         for key, value in status.items():
             if key == "ok":
                 continue
+            if single_copy and isinstance(value, (dict, list)):
+                continue
             response_payload[key] = normalize_timestamped_payload(value)
+        if single_copy:
+            response_payload["status_single_copy"] = True
     response_payload.update(_debug_state_fields(state_snapshot, source="snapshot_read"))
     response_payload["selected_date"] = selected_date
     _LOGGER.info("BETTING_BOARD_REFRESH_DATE", extra={"selected_date": selected_date, "candidate_count": _response_candidate_count(state_snapshot), "source": "status_api"})
@@ -4031,6 +4155,43 @@ def _refresh_from_newer_artifacts(
         elif chip_day <= selected_date:
             unresolved.add(identity[0])
     return {"spliced": spliced, "stale": stale, "resolved": resolved, "rebuilt_sports": sorted(unresolved)}
+
+
+def _past_date_chips_needing_plays(chips: list) -> list:
+    """The past-date chips whose `plays` line can still change, so only they are re-read from the record.
+
+    Measured 12-03 (lane past-date-chips-latency, read-only, fresh process per date): `attach_plays` was the cold
+    cost of an artifact-backed past-date GET -- 2.1 s CPU for 11-23, 4.0 s for 11-24, 5.5 s for 11-25 -- because
+    a date's chips span 17-22 game days (the soccer window, the NFL week, spliced later-dated chips) and each day's
+    whole `layer2_game_plays` file (1-2.3 MB) plus two `layer2_pick_results` files were parsed and every play
+    graded: 22.3 MB of JSON for 11-23. Grows with the date's age.
+    A chip whose stamp is settled -- it has a `plays` stamp, no prop `pending`, and (final) its `line_results` --
+    already reads what a re-read would: lines are graded from the chip's own final score, props from results that
+    are written once. Only a chip with no stamp, a pending prop, or a final without line results is re-read.
+    `SYNDICATE_GAME_CHIP_PAST_DATE_PLAYS_ALL=1` re-reads every chip (the old serve)."""
+    if str(os.environ.get("SYNDICATE_GAME_CHIP_PAST_DATE_PLAYS_ALL") or "").strip().lower() in {"1", "true", "on", "yes"}:
+        return list(chips)
+    out = []
+    for chip in chips or []:
+        if not isinstance(chip, dict):
+            continue
+        plays = chip.get("plays")
+        if not isinstance(plays, Mapping):
+            out.append(chip)
+            continue
+        state = str(chip.get("state") or "").strip().lower()
+        if state in ("postponed", "cancelled", "canceled") and plays.get("void"):
+            continue
+        props = plays.get("prop_results") if isinstance(plays.get("prop_results"), Mapping) else None
+        if (props is not None and (props.get("pending") or 0) > 0) or ((plays.get("props") or 0) and props is None):
+            out.append(chip)
+            continue
+        if state == "final" and (plays.get("lines") or 0) and not isinstance(plays.get("line_results"), Mapping):
+            out.append(chip)
+            continue
+        if state != "final" and state not in ("postponed", "cancelled", "canceled"):
+            out.append(chip)
+    return out
 
 
 def _replace_sports(chips: list, rebuilt: list, sports: list[str]) -> list:
@@ -4369,7 +4530,9 @@ def board_game_chips_api():
         try:
             from syndicate.features.shared.game_chip_plays import attach_plays
 
-            attach_plays(chips, selected_date)
+            plays_chips = _past_date_chips_needing_plays(chips)
+            attach_plays(plays_chips, selected_date)
+            past_date_artifact["plays_reread"] = len(plays_chips)
         except Exception:  # noqa: BLE001 -- the plays line must never cost the scoreboard
             pass
         print(
@@ -4377,7 +4540,7 @@ def board_game_chips_api():
             f"written_at={(published or {}).get('written_at')} chips={len(chips)} "
             f"spliced={past_date_artifact.get('spliced')} stale={past_date_artifact.get('stale')} "
             f"resolved={past_date_artifact.get('resolved')} "
-            f"rebuilt={','.join(rebuild_sports) or '-'} "
+            f"rebuilt={','.join(rebuild_sports) or '-'} plays_reread={past_date_artifact.get('plays_reread')} "
             f"serve_ms={round((time.monotonic() - serve_started) * 1000.0)} pid={os.getpid()}",
             flush=True,
         )

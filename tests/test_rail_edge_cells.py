@@ -52,3 +52,22 @@ def test_reasons_switch_is_on_when_absent_and_turns_off(monkeypatch):
     assert intel._rail_edge_reasons_enabled() is True
     monkeypatch.setenv("SYNDICATE_RAIL_EDGE_REASONS", "0")
     assert intel._rail_edge_reasons_enabled() is False
+
+
+def test_live_cell_k_keeps_live_cells_under_the_rail_key():
+    table = {"ncaab|totals|full|live": 0.41, "nba|spreads_alt|full|live": 0.29, "ncaab|totals|full|pregame": 0.9}
+    out = ms.live_cell_k(table, {"reason": "ok", "generated_at": "g", "expires_at": "e"})
+    assert out["ok"] and out["reason"] == "ok" and out["expires_at"] == "e"
+    assert out["cells"] == {"ncaab|totals|full": 0.41, "nba|spreads_alt|full": 0.29}
+
+
+def test_live_cell_k_route_with_no_table_is_not_ok(monkeypatch):
+    from syndicate.app import app
+    from syndicate.features.shared import cell_calibration
+
+    monkeypatch.setattr(cell_calibration, "active_table", lambda: None)
+    monkeypatch.setattr(cell_calibration, "status", lambda: {"reason": "expired"})
+    res = app.test_client().get("/api/model-scorecard/live-cell-k")
+    assert res.status_code == 200
+    body = res.get_json()
+    assert body["ok"] is False and body["cells"] == {} and body["reason"] == "expired"

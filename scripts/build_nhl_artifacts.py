@@ -336,6 +336,13 @@ def build_props_for_date(
 
     rows_out: List[Dict[str, object]] = []
     all_markets: List[Dict[str, object]] = []
+    # Season-average blend (default OFF; a betting change to load): `syndicate/features/nhl/prop_season_blend.py`.
+    from syndicate.features.nhl import prop_season_blend
+
+    blend_on = prop_season_blend.enabled()
+    season_avgs = (prop_season_blend.season_averages(_processed_dir(root).parent / "ingestion_cache", date)
+                   if blend_on else {})
+    blend_counts: Dict[str, int] = {}
     for g in games:
         line_pids = _match_lines_to_game(g, lines)
         if not line_pids:
@@ -346,6 +353,8 @@ def build_props_for_date(
             pid_market_line.setdefault((pid, str(r["market"])), float(r["line"]))
 
         projs = build_prop_projections(g, lines=pid_market_line, n_sims=n_sims)
+        if blend_on:
+            projs = prop_season_blend.apply_season_blend(projs, season_avgs, blend_counts)
         proj_by_key = {(p.player_id, p.market): p for p in projs}
         game_type = _game_type(g.game_pk)
         starters = {_starter_goalie_id(tuple(g.home_players)), _starter_goalie_id(tuple(g.away_players))}
@@ -391,6 +400,9 @@ def build_props_for_date(
             if row:
                 rows_out.append(row)
 
+    if blend_on:
+        print(f"[hockeysim] NHL_PROP_SEASON_BLEND date={date} players_with_history={len(season_avgs)} "
+              f"blended={blend_counts.get('blended', 0)} no_history={blend_counts.get('no_history', 0)}", flush=True)
     out_path = (out_dir or _processed_dir(root)) / f"props_recommendations_{date}.csv"
     n = write_props_recommendations_csv(out_path, rows_out)
     write_prop_projections_csv(
