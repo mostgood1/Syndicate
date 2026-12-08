@@ -71,6 +71,16 @@ PLACED_UNDO_SECONDS = 600
 # with `SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS` set (> 0) a pick whose build is older than that is not shown
 # (`board_past_sla`). Absent / 0 = off: today's behaviour (live picks still expire on their own 120 s TTL).
 BOARD_SLA_ENV = "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS"
+# MEASURED PER-CELL k (rail owner, 2026-12-08, coordinator relay of the unify answer): the live rules' take-at bar
+# from evaluation's per-cell k (`cell_calibration.active_table()`, logit form, the CI-upper shrink the scorecard
+# cron fits daily) instead of the flat linear k = 0.5. LIVE RULES ONLY: a pregame rule's proof is a band cut on its
+# own EV basis (NHL assists on the k = 0.5 shrunk EV), and swapping k under it would cut picks the proof never
+# graded (measured 12-08 on the 65 logged NHL assists picks: 49 would drop). A cell absent from the table keeps 0.5.
+#   absent / off  today's behaviour, nothing read
+#   shadow        decisions unchanged; every live pick carries the cell-k verdict, and the slip counts would-add /
+#                 would-drop (`cell_k`), so the switch is judged on a count before it decides anything
+#   on            live rules decide on the cell k where the table has the cell
+CELL_K_ENV = "SYNDICATE_BET_SLIP_CELL_K"
 
 # Live: the pick must be acted on before the book catches up (the rail's G1 note: ~2 minutes).
 LIVE_PICK_TTL_SECONDS = 120
@@ -239,6 +249,33 @@ def _switch_on(name: str, env: Mapping[str, str] | None = None) -> bool:
 def active_rules(env: Mapping[str, str] | None = None) -> tuple[Rule, ...]:
     """The rules this build runs: every rule with no switch of its own, plus each switched rule whose switch is on."""
     return tuple(r for r in RULES if r.switch is None or _switch_on(r.switch, env))
+
+
+def cell_k_mode(env: Mapping[str, str] | None = None) -> str:
+    raw = str((env if env is not None else os.environ).get(CELL_K_ENV) or "").strip().lower()
+    if raw == "shadow":
+        return "shadow"
+    return "on" if raw in {"1", "on", "true", "yes"} else "off"
+
+
+def _cell_k_table(mode: str) -> Mapping[str, float] | None:
+    if mode == "off":
+        return None
+    try:
+        from syndicate.features.shared import cell_calibration
+
+        return cell_calibration.active_table() or {}
+    except Exception:  # a broken table is the flat k, never a broken slip
+        return {}
+
+
+def _cell_key(c: "Candidate") -> str:
+    """The cell as `cell_calibration` keys it (`measured_bucket_skill.view_from_candidate`: strip + lower, segment
+    defaulting to full), so a table key and a slip candidate can never disagree on case or blanks."""
+    def n(v: Any) -> str:
+        return str(v or "").strip().lower()
+
+    return f"{n(c.sport)}|{n(c.market)}|{n(c.segment) or 'full'}|{c.rule.phase}"
 
 
 def unit_dollars(env: Mapping[str, str] | None = None) -> float:
@@ -606,7 +643,8 @@ def _pick_id(date_str: str, c: Candidate) -> str:
 
 
 def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts: dict[str, int],
-             level: str | None = None) -> dict[str, Any] | None:
+             level: str | None = None, cell_k: tuple[str, Mapping[str, float] | None] | None = None
+             ) -> dict[str, Any] | None:
     """The pick this candidate makes at DraftKings / Fanatics, or None with the reason counted."""
     rule = c.rule
     live = rule.phase == "live"
@@ -624,6 +662,26 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
             counts["outside_proven_ev_band"] = counts.get("outside_proven_ev_band", 0) + 1
             return None
     bar = take_at_decimal(p_used, rule.min_ev_pct)
+    ck_fields: dict[str, Any] = {}
+    mode, table = cell_k if cell_k else ("off", None)
+    if mode != "off" and rule.phase == "live" and table:
+        ck = table.get(_cell_key(c))
+        if ck is not None:
+            from syndicate.features.shared.cell_calibration import calibrate
+
+            p_ck = calibrate(c.p_model, c.p_fair, ck)
+            bar_ck = take_at_decimal(p_ck, rule.min_ev_pct) if p_ck is not None else None
+            flat_ok = bar is not None and book["decimal"] + 1e-9 >= bar
+            ck_ok = bar_ck is not None and book["decimal"] + 1e-9 >= bar_ck
+            if flat_ok != ck_ok:
+                key = "cell_k_would_add" if ck_ok else "cell_k_would_drop"
+                counts[key] = counts.get(key, 0) + 1
+            ck_fields = {"cell_k_mode": mode, "cell_k": round(float(ck), 5),
+                         "p_cell_k": round(p_ck, 4) if p_ck is not None else None,
+                         "take_at_cell_k": decimal_to_american(bar_ck) if bar_ck else None,
+                         "cell_k_take": ck_ok}
+            if mode == "on" and p_ck is not None:
+                p_used, bar = p_ck, bar_ck
     if bar is None or book["decimal"] + 1e-9 < bar:
         counts["price_below_take_at"] = counts.get("price_below_take_at", 0) + 1
         return None
@@ -673,6 +731,7 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
         "expires_at": (_now_iso(datetime.fromtimestamp(now.timestamp() + LIVE_PICK_TTL_SECONDS, tz=timezone.utc))
                        if live else c.commence_time),
         "source": rule.source,
+        **ck_fields,
         **c.extra,
     }
 
@@ -835,6 +894,8 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
         return {"enabled": True, "sport": sport, "skipped": "no_rule_for_sport"}
     counts: dict[str, int] = {}
     unit = unit_dollars(env)
+    ck_mode = cell_k_mode(env)
+    cell_k = (ck_mode, _cell_k_table(ck_mode))
     record = _read_json(record_path())
     levels = {r.id: effective_level(r, record) for r in rules_now}
     state = _read_json(state_path(sport, date_str)) or {}
@@ -860,7 +921,7 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
                 if not _live_rule_passes(cand, first=first, counts=counts):
                     continue
                 pick = evaluate(cand, date_str=date_str, now=now, unit=unit, counts=counts,
-                                level=levels.get(cand.rule.id))
+                                level=levels.get(cand.rule.id), cell_k=cell_k)
                 if pick:
                     picks.append(pick)
         elif gs in ("", "pregame", "scheduled", "pre"):
@@ -898,9 +959,11 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
     state["first_seen"] = first_seen
     state["updated_at"] = stamp
     _write_json(state_path(sport, date_str), state)
+    ck_counts = {k: counts.pop(k) for k in [k for k in counts if k.startswith("cell_k_")]}
     _write_json(slip_path(sport, date_str), {
         "version": 1, "rules_version": RULES_VERSION, "sport": sport, "date": date_str, "generated_at": stamp,
         "picks": shown, "rows_checked": checked, "not_a_pick": counts, "shadow_picks": len(shadow),
+        "cell_k": {"mode": ck_mode, "cells": len(cell_k[1] or {}), **ck_counts},
         "levels": {k: v for k, v in levels.items() if any(r.id == k and r.sport == sport for r in RULES)},
     })
     return {"enabled": True, "sport": sport, "date": date_str, "picks": len(shown), "shadow": len(shadow),
