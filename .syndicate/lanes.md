@@ -1194,12 +1194,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - STATUS 2026-12-07 7:10 PM CST: PR 174 MERGED to main as 233b5d712 (bet slip 0530b41e7 + converter registry fix 7d610c0cb in scripts/probability_differential.py; min_ev_tuner rides the same PR). Everything default-off behind SYNDICATE_BET_SLIP, which the fleet does not set; betting change: no (display only, places nothing). User, verbatim, 2026-12-07 5:42 PM CST in the project thread: "yes to all", answering (1) turn it on (WEB__ and REFRESH_WORKER__ SYNDICATE_BET_SLIP=on, one drained down/up) after merge and (2) run the nightly prop grader from a Windows task. DONE: Windows task SyndicateBetSlipGrade daily 7:55 AM CST (wsl, nice 19, ~/.venvs/syndicate, log ~/syndicate-prod/logs/bet_slip_grade.log); it skips until scripts/bet_slip_grade.py is on ~/Syndicate. OWED: the switch-on, NOT inside the 12-08 window batch (its env compare would see an unlisted key): after the window, 12-08 morning, lane bet-slip takes its own 3 claims + preflight --reinject-env --betting-change no, then measures the first slip_<sport>_<date>.json and BET_SLIP_BUILD lines. CI note: tests/test_nhl_web_scoreboard.py::test_tick_snapshot_is_the_same_with_the_switch_on failed once on the CI runner (passed on rerun and locally): flaky, budget_seconds=1.0 sims; lead for the NHL owner.
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); AZ (SYNDICATE_BET_SLIP=on on all roles, display only, not a betting change; UNIT_DOLLARS absent). owed: /api/bet-slip enabled=true, a BET_SLIP log line and slip_*.json files (7:15 AM CST read); betting change: see the entry
 
-### closed-lane-archive-20261207-2336 — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 2e230d52-855c-4e85-adc0-a84e4f34a3aa
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET -- owner_liveness --idle-min 240 SAFE on 1 slug; 7 college-basketball-owner blocks WAIT (owner 4015c490 idle 8m). Detail in log/2026-12-07.md.
-- Moved: closed-lane-archive-20261207-1921
-
 ### ncaab-live-spread-green-prereg — OPEN — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Pre-register a forward grade (12-08..12-21, graded on/after 12-22, aligned with live rail's live_edge_prereg_1208.py) for NCAAB live full main spreads at gap >= 10 pp, quote <= 30 s, period >= 2 (S1) and any period (S2), graded with the correct outcome H - A > L; propose a rail green to live rail only if it PASSes
@@ -1208,6 +1202,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: 
 - Blocked by: none
+
+### closed-lane-archive-20261208-0346 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9f677cf9-1ae3-465b-bc57-24ff3261d62d
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 09:47Z (3:47 AM CST) read 1 SAFE of 10 CLOSED; moved closed-lane-archive-20261207-2336. 9 WAIT (8 college/ncaab children: owner 4015c490 idle 39m; window-1208-batch: block modified 46m ago). Table and Part B in .syndicate/log/2026-12-08.md. Betting change no.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1234,6 +1233,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261207-1331` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session e9485beb-f7b3-4cb6-95c9-b394a57ecacc
 - `closed-lane-archive-20261207-1515` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 6e242e20-dedd-43bb-be7a-e4c1166fcd2f
 - `closed-lane-archive-20261207-1921` — CLOSED 2026-12-07 (GOAL MET: 2 blocks archived) — opened 2026-12-07 — session a726ea9f-0467-4eef-9b8a-23a904b6c749
+- `closed-lane-archive-20261207-2336` — CLOSED 2026-12-07 (GOAL MET: 1 block archived) — opened 2026-12-07 — session 2e230d52-855c-4e85-adc0-a84e4f34a3aa
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `nba-f1-grade-1207` — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
