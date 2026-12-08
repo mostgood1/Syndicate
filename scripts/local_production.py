@@ -1098,6 +1098,12 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # no optimizer, no publish; nothing reads it. Renices itself to 19. Trial 12-07: 243 MB peak, 39 s for NCAAF on
     # 3 board dates. 12:30Z: after the live scorecard's 11:30Z run, so the two never grade at once.
     ScheduledJob("model-scorecard-v2", 12, 30, ("scripts/publish_model_scorecard_v2.py",)),
+    # `cell-grades` (lane `product-optimization-program`, evaluation owner; user 2026-12-08 05:35Z "Yes do it" to the
+    # shared per-cell grade, docs/ai_context/unified_cell_grade_design.md): SHADOW. Reads the scorecard, registry,
+    # tournament, cheat-sheet scorecard and slip record already published and writes
+    # evaluation/cell_grades/cell_grades_latest.json|.md; re-grades nothing; nothing reads it. Trial 12-08: 30 MB,
+    # 0.3 s. 12:45Z: after the scorecard (11:30Z) and v2 (12:30Z).
+    ScheduledJob("cell-grades", 12, 45, ("scripts/publish_cell_grades.py",)),
 )
 
 

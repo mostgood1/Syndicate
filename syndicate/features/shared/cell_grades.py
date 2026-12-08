@@ -1,0 +1,393 @@
+"""One shared per-cell grade (lane `product-optimization-program`, evaluation owner; design
+`docs/ai_context/unified_cell_grade_design.md`; user 2026-12-08 05:35Z "Yes do it").
+
+SHADOW (step 1). A read-only aggregator: it reads what each grading system already PUBLISHED and applies one status
+rule to all of them. It re-grades nothing, and nothing reads its output yet. Betting change: no.
+
+Sources (each optional; a missing one is listed in `sources`, never guessed):
+  scorecard   reports/model_scorecard/model_scorecard_latest.json  28d `cells` (Brier) + `price_cells` (return)
+  calibration reports/model_scorecard/model_cell_calibration.json  k per cell (a metric, never a status)
+  registry    measured_market_skill.MEASURED_MARKET_SKILL         the table `skill_reliability` stakes by
+  tournament  reports/intelligence/cell_tournament/scoreboard_<latest>.json  rule x cell, forward CLV
+  sheets      cheatsheets/scorecard/latest.json  section x sport x rules version, ROI + close
+  slip        reports/intelligence/bet_slip/record.json  rule at the slip's books
+  prop badge  `/api/intelligence/prop-price-edges` (surfaces) is the scorecard's own prop `price_cells` filtered to
+              `edge_holds`; its rows are already the scorecard rows above, so it is graded as a CONSUMER (badge today
+              vs the shared status), not read twice.
+
+THE ONE RULE (`status_for`). Metric order CLV, then ROI, then Brier (agreed by the decision engine 12-08):
+  PROVEN_BEATS  >= 100 bets and >= 30 games, the leading metric's CI lower bound > 0, ROI upper bound > 0 when ROI
+                exists (the brake), the source's family test passed, and no conflict.
+  PROVEN_LOSES  >= 30 games and the CLV OR the ROI upper bound < 0 with its family test passed.
+  PARITY        full sample, the leading CI spans 0.
+  UNPROVEN      past or near a bound but short of a bar (family test, LODO, the brake, or a conflict).
+  INSUFFICIENT  below the floor, or CLV close coverage < 80% with no other metric.
+"""
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Iterable, Mapping
+
+VERSION = 1
+MIN_BETS = 100
+MIN_GAMES = 30
+MIN_CLOSE_COVERAGE = 0.80
+EXPIRY_HOURS = 72
+
+PROVEN_BEATS = "PROVEN_BEATS"
+PROVEN_LOSES = "PROVEN_LOSES"
+PARITY = "PARITY"
+UNPROVEN = "UNPROVEN"
+INSUFFICIENT = "INSUFFICIENT"
+STATUSES = (PROVEN_BEATS, PROVEN_LOSES, PARITY, UNPROVEN, INSUFFICIENT)
+
+
+def _f(x: Any) -> float | None:
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if v == v else None
+
+
+def _ci(x: Any) -> tuple[float, float] | None:
+    if isinstance(x, (list, tuple)) and len(x) == 2:
+        lo, hi = _f(x[0]), _f(x[1])
+        if lo is not None and hi is not None:
+            return (lo, hi)
+    return None
+
+
+def metric(value: Any, ci: Any, **extra: Any) -> dict[str, Any] | None:
+    v, c = _f(value), _ci(ci)
+    if v is None and c is None:
+        return None
+    out: dict[str, Any] = {"value": v, "ci95": list(c) if c else None}
+    out.update({k: val for k, val in extra.items() if val is not None})
+    return out
+
+
+def status_for(metrics: Mapping[str, Any], *, bets: int | None, games: int | None,
+               family_pass: bool | None = None, lodo_stable: bool | None = None,
+               conflict: bool = False) -> tuple[str, str]:
+    """(status, basis). `family_pass` None = the source ran no family test (then PROVEN is not reachable)."""
+    clv, roi, brier = metrics.get("clv_pct"), metrics.get("roi_pct"), metrics.get("brier_skill")
+    if clv and _f(clv.get("coverage")) is not None and _f(clv.get("coverage")) < MIN_CLOSE_COVERAGE:
+        clv = None
+    lead_name, lead = next(((n, m) for n, m in (("clv", clv), ("roi", roi), ("brier", brier))
+                            if m and _ci(m.get("ci95"))), (None, None))
+    if lead is None:
+        return INSUFFICIENT, "no metric with an interval"
+    g = int(_f(lead.get("games")) or games or 0)  # each metric counts its own games (sim vs priced rows differ)
+    if g < MIN_GAMES:
+        return INSUFFICIENT, f"{lead_name}: {g} games < {MIN_GAMES}"
+    lo, hi = _ci(lead["ci95"])  # type: ignore[misc]
+    roi_ci = _ci(roi.get("ci95")) if roi else None
+    clv_ci = _ci(clv.get("ci95")) if clv else None
+    passed = family_pass is True and lodo_stable is not False
+    # Losing: either money metric's upper bound below zero (the decision engine's drop rule).
+    loses_by = [n for n, c in (("clv", clv_ci), ("roi", roi_ci)) if c and c[1] < 0]
+    if lead_name == "brier" and hi < 0:
+        loses_by.append("brier")
+    if loses_by:
+        return (PROVEN_LOSES if passed else UNPROVEN), f"{'+'.join(loses_by)} upper95 < 0" + ("" if passed else
+                                                                                             ", family/LODO not passed")
+    if bets is not None and int(bets) < MIN_BETS:
+        return INSUFFICIENT, f"{lead_name}: {bets} bets < {MIN_BETS}"
+    if lo > 0:
+        if conflict:
+            return UNPROVEN, f"{lead_name} lower95 > 0 but conflict"
+        if roi_ci and roi_ci[1] <= 0:
+            return UNPROVEN, f"{lead_name} lower95 > 0 but roi upper95 <= 0 (brake)"
+        return (PROVEN_BEATS if passed else UNPROVEN), f"{lead_name} lower95 > 0" + ("" if passed else
+                                                                                   ", family/LODO not passed")
+    if lo <= 0 <= hi:
+        return PARITY, f"{lead_name} CI spans 0"
+    return UNPROVEN, f"{lead_name} short of a bar"
+
+
+def _row(*, cell_key: str, rule: str, venue: str, window: str, bets: int | None, games: int | None,
+         dates: Any, metrics: Mapping[str, Any], source: str, artifact: str, as_of: str | None,
+         family_pass: bool | None = None, lodo_stable: bool | None = None, flags: Iterable[str] = (),
+         source_verdict: Any = None, dims: Mapping[str, Any] | None = None, conflict: bool = False) -> dict[str, Any]:
+    m = {k: v for k, v in metrics.items() if v}
+    status, basis = status_for(m, bets=bets, games=games, family_pass=family_pass, lodo_stable=lodo_stable,
+                               conflict=conflict)
+    fl = sorted(set(flags) | ({"conflict"} if conflict else set()))
+    return {"cell_key": cell_key, "rule": rule, "venue": venue, "window": window,
+            "sample": {"bets": bets, "games": games, "dates": dates}, "metrics": m, "status": status,
+            "status_basis": basis, "flags": fl, "source": {"system": source, "artifact": artifact, "as_of": as_of,
+                                                            "verdict": source_verdict},
+            **({"dims": dict(dims)} if dims else {})}
+
+
+# ---- sources ----------------------------------------------------------------------------------------------------
+
+def _key(sport: Any, market: Any, segment: Any, phase: Any) -> str:
+    return "|".join(str(x or "").strip().lower() or "*" for x in (sport, market, segment or "full", phase))
+
+
+def rows_from_scorecard(sc: Mapping[str, Any], calib: Mapping[str, Any] | None, artifact: str,
+                        window: str = "28d") -> list[dict[str, Any]]:
+    w = ((sc.get("windows") or {}).get(window) or {})
+    as_of = sc.get("generated_at")
+    kcells = ((calib or {}).get("cells") or {}) if isinstance(calib, Mapping) else {}
+    price = {}
+    for p in w.get("price_cells") or []:
+        price[_key(p.get("sport"), p.get("market"), p.get("segment"), p.get("phase"))] = p
+    out = []
+    seen = set()
+    for c in w.get("cells") or []:
+        key = _key(c.get("sport"), c.get("market"), c.get("segment"), c.get("phase"))
+        seen.add(key)
+        p = price.get(key)
+        bd, ci = _f(c.get("brier_diff")), _ci(c.get("ci95"))
+        mets: dict[str, Any] = {"brier_skill": metric(-bd if bd is not None else None,
+                                                     [-ci[1], -ci[0]] if ci else None,
+                                                     model=c.get("model_brier"), market=c.get("market_brier"),
+                                                     games=c.get("games"))}
+        flags = []
+        if c.get("coverage_limited"):
+            flags.append("coverage_limited")
+        sim_v = c.get("verdict")
+        price_v = None
+        bets = None
+        fam = sim_v in ("beats_market", "loses_to_market")
+        lodo = c.get("lodo_stable")
+        if p:
+            price_v = p.get("verdict")
+            mets["roi_pct"] = metric(_pct(p.get("realised_roi")), _pct_ci(p.get("roi_ci95")),
+                                     games=p.get("games"))
+            mets["ev_claimed_pct"] = metric(_pct(p.get("predicted_ev")), None)
+            mets["ev_gap_pct"] = metric(_pct(p.get("ev_gap_per_game")), _pct_ci(p.get("ev_gap_ci95")))
+            bets = _int(p.get("priced_rows"))
+            if p.get("ev_overstated"):
+                flags.append("overstated")
+            # The price family (BH) decides the money side when it has a verdict.
+            if price_v in ("edge_holds", "edge_fails"):
+                fam, lodo = True, p.get("lodo_stable")
+            elif price_v in ("unproven",):
+                fam = False
+        kc = kcells.get(key)
+        if isinstance(kc, Mapping):
+            mets["k"] = metric(kc.get("k"), None)
+        conflict = _conflict(sim_v, mets.get("roi_pct"))
+        out.append(_row(cell_key=key, rule="model", venue="consensus", window=window, bets=bets,
+                        games=max(_int(c.get("games")) or 0, _int((p or {}).get("games")) or 0), dates=c.get("dates"), metrics=mets, source="scorecard",
+                        artifact=artifact, as_of=as_of, family_pass=fam, lodo_stable=lodo, flags=flags,
+                        source_verdict={"sim": sim_v, "price": price_v}, conflict=conflict))
+    for key, p in price.items():  # price-only cells (one-sided markets with no Brier)
+        if key in seen:
+            continue
+        mets = {"roi_pct": metric(_pct(p.get("realised_roi")), _pct_ci(p.get("roi_ci95")), games=p.get("games")),
+                "ev_claimed_pct": metric(_pct(p.get("predicted_ev")), None),
+                "ev_gap_pct": metric(_pct(p.get("ev_gap_per_game")), _pct_ci(p.get("ev_gap_ci95")))}
+        pv = p.get("verdict")
+        out.append(_row(cell_key=key, rule="model", venue="consensus", window=window,
+                        bets=_int(p.get("priced_rows")), games=_int(p.get("games")), dates=p.get("dates"),
+                        metrics=mets, source="scorecard", artifact=artifact, as_of=as_of,
+                        family_pass=pv in ("edge_holds", "edge_fails"), lodo_stable=p.get("lodo_stable"),
+                        flags=["overstated"] if p.get("ev_overstated") else [],
+                        source_verdict={"sim": None, "price": pv}))
+    return out
+
+
+def _conflict(sim_verdict: Any, roi: Mapping[str, Any] | None) -> bool:
+    """The sim beats the market on accuracy while the realised return at the price is below zero beyond noise."""
+    c = _ci((roi or {}).get("ci95"))
+    return sim_verdict == "beats_market" and c is not None and c[1] < 0
+
+
+def rows_from_registry(table: Mapping[Any, Mapping[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for k, e in table.items():
+        if not (isinstance(k, tuple) and len(k) == 4 and isinstance(e, Mapping)):
+            continue
+        vc = e.get("verdict_class")
+        status = {"beats_market": PROVEN_BEATS, "loses_to_market": PROVEN_LOSES, "parity": PARITY}.get(vc, UNPROVEN)
+        out.append({"cell_key": _key(*k), "rule": "registry", "venue": "consensus", "window": str(e.get("seasons")),
+                    "sample": {"bets": None, "games": _int(e.get("sample_games")), "dates": None},
+                    "metrics": {}, "status": status, "status_basis": "registry verdict_class (static table)",
+                    "flags": ["static"], "source": {"system": "registry", "artifact": "measured_market_skill.py",
+                                                     "as_of": None, "verdict": vc}})
+    return out
+
+
+_CELL_RE = re.compile(r"([a-z_]+)=([^|]+)")
+
+
+def rows_from_tournament(sb: Mapping[str, Any], artifact: str) -> list[dict[str, Any]]:
+    out = []
+    as_of = sb.get("run_date")
+    tracked = sb.get("tracked") or {}
+    for t in (tracked.values() if isinstance(tracked, Mapping) else tracked):
+        dims = dict(_CELL_RE.findall(str(t.get("cell") or "")))
+        fwd = t.get("forward") or {}
+        mean, se = _f(fwd.get("mean")), _f(fwd.get("se"))
+        ci = [mean - 1.96 * se, mean + 1.96 * se] if mean is not None and se is not None else None
+        st = t.get("status")
+        rule = str(t.get("rule"))
+        mets = {"clv_pct": metric(mean, ci, z=fwd.get("z"))}
+        n, ev = _int(fwd.get("n")), _int(fwd.get("events"))
+        row = _row(cell_key=_key(dims.get("sport"), dims.get("market"), dims.get("segment"), dims.get("phase")),
+                   rule=f"tournament:{rule}", venue="placed_book" if rule.startswith("LIVE") else "paper",
+                   window=f"forward_since:{t.get('survived_on')}", bets=n, games=ev, dates=None, metrics=mets,
+                   source="tournament", artifact=artifact, as_of=as_of, family_pass=st == "CONFIRMED",
+                   flags=["retired"] if st == "DROPPED" else [], source_verdict=f"{st} {t.get('direction')}",
+                   dims={k: v for k, v in dims.items() if k not in ("sport", "phase")})
+        out.append(row)
+    return out
+
+
+def rows_from_sheets(sc: Mapping[str, Any], artifact: str) -> list[dict[str, Any]]:
+    """One row per section x sport x rules version at the sheet's best price (cheat sheets' answer 12-08)."""
+    as_of = sc.get("generated_at")
+    close = {(r.get("section"), r.get("sport"), r.get("rules")): r for r in sc.get("close_by_sport") or []}
+    out = []
+    for r in sc.get("by_sport") or []:
+        c = close.get((r.get("section"), r.get("sport"), r.get("rules"))) or {}
+        cov = _f(c.get("coverage_pct"))
+        mets = {"roi_pct": metric(r.get("roi_pct"), r.get("roi_ci")),
+                "excess_pts": metric(r.get("excess_pts"), r.get("excess_ci")),
+                "clv_pct": metric(c.get("ev_close_pct"), c.get("ev_close_ci"),
+                                  coverage=(cov / 100.0) if cov is not None else None, n=c.get("with_close"))}
+        mets = {k: v for k, v in mets.items() if v}
+        roi_ci, clv_ci = _ci((mets.get("roi_pct") or {}).get("ci95")), _ci((mets.get("clv_pct") or {}).get("ci95"))
+        conflict = bool(roi_ci and clv_ci and ((clv_ci[0] > 0 and roi_ci[1] < 0) or (clv_ci[1] < 0 and roi_ci[0] > 0)))
+        roi_v = _f((mets.get("roi_pct") or {}).get("value"))
+        # Weaker than a conflict: the close is proven one way and the money's point estimate points the other way
+        # (cheat sheets 12-08: NBA Value +3.45% CLV, ROI -1.4% on 798 bets). Shown, never a status change.
+        diverge = bool(clv_ci and roi_v is not None and ((clv_ci[0] > 0 and roi_v < 0) or (clv_ci[1] < 0 and roi_v > 0)))
+        # The sheets run no family test across sections; a CI excluding 0 on its own is UNPROVEN, not PROVEN.
+        out.append(_row(cell_key=_key(r.get("sport"), "sheet", "full", "pregame"),
+                        rule=f"sheet:{r.get('section')}@v{r.get('rules')}", venue="best_price", window="season",
+                        bets=_int(r.get("n")), games=_int(r.get("games")), dates=r.get("dates"), metrics=mets,
+                        source="sheets", artifact=artifact, as_of=as_of, family_pass=None,
+                        source_verdict={"roi": r.get("verdict"), "close": c.get("verdict")}, conflict=conflict,
+                        flags=["clv_roi_diverge"] if diverge and not conflict else []))
+    return out
+
+
+def rows_from_slip(record: Mapping[str, Any], artifact: str) -> list[dict[str, Any]]:
+    out = []
+    for rid, rec in ((record or {}).get("rules") or {}).items():
+        if not isinstance(rec, Mapping):
+            continue
+        mets = {"roi_pct": metric(_pct(rec.get("roi")), _pct_ci([rec.get("roi_lo95"), rec.get("roi_hi95")]))}
+        clv = rec.get("clv")
+        if isinstance(clv, Mapping):
+            mets["clv_pct"] = metric(clv.get("mean"), clv.get("ci95"), coverage=clv.get("coverage"))
+        out.append(_row(cell_key=_key(rec.get("sport"), rec.get("market"), None, rec.get("phase")),
+                        rule=f"slip:{rid}", venue=str(rec.get("venue") or "slip_books"), window="forward",
+                        bets=_int(rec.get("graded")), games=_int(rec.get("games")), dates=None, metrics=mets,
+                        source="slip", artifact=artifact, as_of=record.get("generated_at"), family_pass=None))
+    return out
+
+
+def _int(x: Any) -> int | None:
+    v = _f(x)
+    return int(v) if v is not None else None
+
+
+def _pct(x: Any) -> float | None:
+    v = _f(x)
+    return round(v * 100.0, 3) if v is not None else None
+
+
+def _pct_ci(x: Any) -> list[float] | None:
+    c = _ci(x)
+    return [round(c[0] * 100.0, 3), round(c[1] * 100.0, 3)] if c else None
+
+
+# ---- rail tier today vs the shared status ------------------------------------------------------------------------
+
+def rail_tier_today(source_verdict: Mapping[str, Any] | None, roi: Mapping[str, Any] | None) -> str:
+    """The rail's rule as written in intelligence.html (12-04): green = beats_market OR edge_holds; yellow = parity or
+    price return positive but unproven; red = anything else."""
+    sv = source_verdict or {}
+    if sv.get("sim") == "beats_market" or sv.get("price") == "edge_holds":
+        return "green"
+    if sv.get("sim") == "parity" or (sv.get("price") == "unproven" and (_f((roi or {}).get("value")) or 0) > 0):
+        return "yellow"
+    return "red"
+
+
+def unified_tier(row: Mapping[str, Any]) -> str:
+    st = row.get("status")
+    if st == PROVEN_BEATS:
+        return "green"
+    if st == PARITY or (st == UNPROVEN and (_f(((row.get("metrics") or {}).get("roi_pct") or {}).get("value")) or 0) > 0):
+        return "yellow"
+    return "red"
+
+
+def disagreements(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    model = {r["cell_key"]: r for r in rows if r["rule"] == "model"}
+    reg = {r["cell_key"]: r for r in rows if r["rule"] == "registry"}
+    game_markets = {"totals", "totals_alt", "spreads", "spreads_alt", "h2h", "h2h_3_way"}
+    rail = []
+    for k, r in sorted(model.items()):
+        if k.split("|")[1] not in game_markets:  # the rail keeps only game lines
+            continue
+        today = rail_tier_today(r["source"].get("verdict"), r["metrics"].get("roi_pct"))
+        shared = unified_tier(r)
+        if today != shared:
+            rail.append({"cell_key": k, "rail_today": today, "shared": shared, "status": r["status"],
+                         "basis": r["status_basis"], "flags": r["flags"]})
+    badge = []
+    for k, r in sorted(model.items()):
+        sport, market, segment, phase = k.split("|")
+        if market in game_markets or phase not in ("live", "pregame"):
+            continue
+        ci = _ci((r["metrics"].get("roi_pct") or {}).get("ci95"))
+        today = (r["source"].get("verdict") or {}).get("price") == "edge_holds" and bool(ci and ci[0] > 0)
+        shared = r["status"] == PROVEN_BEATS
+        if today != shared:
+            badge.append({"cell_key": k, "badge_today": today, "shared": r["status"], "basis": r["status_basis"],
+                          "games": r["sample"]["games"], "bets": r["sample"]["bets"]})
+    direction = {PROVEN_BEATS: 1, PROVEN_LOSES: -1}
+    registry = []
+    for k, g in sorted(reg.items()):
+        m = model.get(k)
+        if not m:
+            continue
+        a, b = direction.get(g["status"], 0), direction.get(m["status"], 0)
+        if a != b:
+            registry.append({"cell_key": k, "registry": g["status"], "scorecard": m["status"],
+                             "registry_games": g["sample"]["games"], "scorecard_games": m["sample"]["games"]})
+    conflicts = [{"cell_key": r["cell_key"], "rule": r["rule"], "status": r["status"], "basis": r["status_basis"],
+                  "metrics": {k: (v or {}).get("value") for k, v in r["metrics"].items()}}
+                 for r in rows if "conflict" in r.get("flags", [])]
+    diverge = [{"cell_key": r["cell_key"], "rule": r["rule"], "bets": r["sample"]["bets"],
+                "metrics": {k: (v or {}).get("value") for k, v in r["metrics"].items()}}
+               for r in rows if "clv_roi_diverge" in r.get("flags", [])]
+    overstated = [{"cell_key": r["cell_key"], "rule": r["rule"], "ev_claimed": (r["metrics"].get("ev_claimed_pct") or
+                                                                                 {}).get("value"),
+                   "roi": (r["metrics"].get("roi_pct") or {}).get("value")}
+                  for r in rows if "overstated" in r.get("flags", [])]
+    return {"rail_tier_changes": rail, "prop_badge_changes": badge, "registry_vs_scorecard": registry, "conflicts": conflicts, "clv_roi_diverge": diverge,
+            "overstated": overstated}
+
+
+def build(rows: list[dict[str, Any]], sources: Mapping[str, Any], now: datetime | None = None) -> dict[str, Any]:
+    now = now or datetime.now(timezone.utc)
+    counts: dict[str, dict[str, int]] = {}
+    for r in rows:
+        c = counts.setdefault(r["source"]["system"], {s: 0 for s in STATUSES})
+        c[r["status"]] = c.get(r["status"], 0) + 1
+    return {"version": VERSION, "mode": "shadow", "generated_at": now.isoformat(timespec="seconds"),
+            "expires_at": (now + timedelta(hours=EXPIRY_HOURS)).isoformat(timespec="seconds"),
+            "rule": {"min_bets": MIN_BETS, "min_games": MIN_GAMES, "min_close_coverage": MIN_CLOSE_COVERAGE,
+                     "metric_order": ["clv", "roi", "brier"], "design": "docs/ai_context/unified_cell_grade_design.md"},
+            "sources": dict(sources), "counts": counts, "disagreements": disagreements(rows), "rows": rows}
+
+
+def load_json(path: Path) -> Any:
+    try:
+        with path.open("r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
