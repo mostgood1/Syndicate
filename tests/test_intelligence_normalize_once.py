@@ -63,7 +63,7 @@ def test_skip_rationale_serves_the_same_bytes_after_the_drop(monkeypatch):
     assert calls and all(r.get("rationale") for r in off["top_opportunities"])
     calls.clear()
     monkeypatch.setenv(ENV, "1")
-    on = intel._attach_intelligence_response_aliases(_response(), skip_rationale=True)
+    on = intel._attach_intelligence_response_aliases(_response(), skip_rationale=True, skip_rationale_nested=True)
     assert calls == [] and not any(r.get("rationale") for r in on["top_opportunities"])
     assert _served(on) == _served(off)
 
@@ -74,3 +74,18 @@ def test_a_rationale_already_present_is_kept(monkeypatch):
     resp["top_opportunities"] = [dict(resp["top_opportunities"][0], rationale="kept")]
     out = intel._attach_intelligence_response_aliases(copy.deepcopy(resp), skip_rationale=True)
     assert out["top_opportunities"][0]["rationale"] == "kept"
+
+
+def test_a_served_mirror_keeps_its_rationale(monkeypatch):
+    """Surfaces review of PR 231: drop on, slim off, and a mirror the route did not build is SERVED, and the drop
+    never touches it. The route passes skip_rationale_nested=False there, so the mirror reads as it did off."""
+    monkeypatch.delenv(ENV, raising=False)
+    off = intel._attach_intelligence_response_aliases(_response())
+    monkeypatch.setenv(ENV, "1")
+    on = intel._attach_intelligence_response_aliases(_response(), skip_rationale=True, skip_rationale_nested=False)
+    for key in ("top_opportunities", "recommendations", "top_live_opportunities"):
+        assert on["response"][key] == off["response"][key]
+        assert all(r["rationale"] for r in on["response"][key])
+    assert not any(r.get("rationale") for r in on["top_opportunities"])
+    both = intel._attach_intelligence_response_aliases(_response(), skip_rationale=True, skip_rationale_nested=True)
+    assert not any(r.get("rationale") for r in both["response"]["top_opportunities"])

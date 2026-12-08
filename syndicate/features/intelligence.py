@@ -190,20 +190,26 @@ def normalize_once_on() -> bool:
     return str(os.environ.get(NORMALIZE_ONCE_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _attach_intelligence_response_aliases(response: dict[str, Any], *, skip_rationale: bool = False) -> dict[str, Any]:
+def _attach_intelligence_response_aliases(response: dict[str, Any], *, skip_rationale: bool = False,
+                                          skip_rationale_nested: bool = False) -> dict[str, Any]:
+    """`skip_rationale` covers the top-level row lists, `skip_rationale_nested` the nested `response` mirror's: the
+    route drops `rationale` from the top level only, and serves the mirror only when it did not build it itself."""
     once = normalize_once_on()
-    skip_rationale = once and skip_rationale
-    # id(item) -> (item, normalized). The item is held so its id cannot be reused within this call.
-    memo: dict[int, tuple[Any, dict[str, Any]]] = {}
+    skip = {"top": once and skip_rationale, "nested": once and skip_rationale_nested}
+    where = "top"
+    # (id(item), skip) -> (item, normalized). The item is held so its id cannot be reused within this call.
+    memo: dict[tuple[int, bool], tuple[Any, dict[str, Any]]] = {}
 
     def _normalize_opportunity_item(item: Any) -> dict[str, Any]:
         if once:
-            hit = memo.get(id(item))
-            if hit is not None and hit[0] is item:
-                return dict(hit[1])
-            out = _normalize_opportunity_item_uncached(item)
-            memo[id(item)] = (item, out)
-            return dict(out)
+            key = (id(item), skip[where])
+            hit = memo.get(key)
+            if hit is None or hit[0] is not item:
+                hit = memo[key] = (item, _normalize_opportunity_item_uncached(item))
+            # A SHALLOW copy per list: nested values (missing_advanced_inputs, advanced_gate, quote ...) are shared
+            # between the lists that held the same row. Nothing downstream mutates them in place (surfaces review of
+            # PR 231, 2026-12-08); the drop and slim steps rebuild what they change.
+            return dict(hit[1])
         return _normalize_opportunity_item_uncached(item)
 
     def _normalize_opportunity_item_uncached(item: Any) -> dict[str, Any]:
@@ -276,7 +282,7 @@ def _attach_intelligence_response_aliases(response: dict[str, Any], *, skip_rati
         # never had a "rationale" populated at all.
         if not _safe_text(payload.get("rationale"), ""):
             # Skipped, the key stays (None): the route's drop then declares `_dropped_row_fields` exactly as before.
-            payload["rationale"] = None if skip_rationale else _candidate_rationale(payload)
+            payload["rationale"] = None if skip[where] else _candidate_rationale(payload)
         # _score_candidates nests this under candidate["market_fit"]
         # ({"market_fit_score": ...}); several table/chart builders already
         # flatten it back out at read time (see the market_fit.get(...)
@@ -322,6 +328,7 @@ def _attach_intelligence_response_aliases(response: dict[str, Any], *, skip_rati
     _normalize_opportunity_list("top_live_opportunities")
 
     nested_response = response.get("response")
+    where = "nested"
     if isinstance(nested_response, dict):
         for key in ("top_opportunities", "recommendations", "top_live_opportunities"):
             nested_items = nested_response.get(key)
