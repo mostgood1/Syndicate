@@ -1193,16 +1193,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 
 - STATUS 2026-12-08 ~10:45 AM CST: draft PR 212 (branch claude/project-thread-0ulzhg, 1e961bdac + panel fix) has SYNDICATE_LIVE_MAKER_ONLY (default-off) + SYNDICATE_LIVE_CELL_GATE_START=tripped with env-readable SYNDICATE_LIVE_CELL_TRIP_*/_REARM_* (default-off); 223 tests pass. FINDING: SYNDICATE_EXECUTION_LIVE_ARMED=0 also stops the maker pilot AND live exits (execution_exits.exit_live_armed needs the entry arm). OWED: merge OK from Amyn before 12-11; fleet ops has the 12-11 lines (append SYNDICATE_LIVE_MAKER_ONLY=on, delete LIVE_ODDS_WORKER__SYNDICATE_INPLAY_ENTRIES=on line 180, keep ARMED=1, plus the S/AN revert) and after-up checks; fallback ARMED=0. 12-22 window: START=tripped needs its window entry + LOAD YES + after-load reader. Betting change no (both off).
-### nfl-segment-regrade-808 — CLOSED 2026-12-08 — opened 2026-12-08 — session 71e38346-b330-4696-bda3-4ebffedd0b2d
-- STATUS 2026-12-08 10:25 AM CST: Goal: Run the pre-registered NFL segment re-grade (todo #752 + #808) per .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md: G1/G2/G3 on the weeks of 11-13 that pass condition (d), RESULTS written below the pre-registration, P1-P5 scored; read-only on the fleet -- **GOAL: MET** (week 11 only, 13 games; weeks 12-13 fail (d), excluded by name, because t0.825 was replaced by t0.925 at the 11-24 2:30 AM CST window load. G1 parity x3, every point worse than the market. G2 NEW-OLD totals -0.0204 [-0.0427, +0.0006], spreads -0.0069, h2h -0.0019: none WORSE. G3 P5 held. P1 held, P2 failed, P3 failed as written, P4 held, P5 held. No fleet change. Owed, the user's call: G1 h2h parity vs the registry's loses.)
-- Area: football
-- Goal: Run the pre-registered NFL segment re-grade (todo #752 + #808) per .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md: G1/G2/G3 on the weeks of 11-13 that pass condition (d), RESULTS written below the pre-registration, P1-P5 scored; read-only on the fleet
-- Files: .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md, docs/ai_context/todo.md, .syndicate/log/2026-12-08.md, .syndicate/deploys.md
-- Hypothesis: pre-registered P1-P5 in the findings file
-- Falsification test: G2 totals CI lower bound > 0
-- Verification: RESULTS section committed on main with G1/G2/G3 tables and P1-P5 scored
-- Blocked by: none
-
 ### uefa-display-sims — OPEN — opened 2026-12-08 — session soccer-owner-thread
 - Area: soccer
 - Goal: Display-only sims for UCL/UEL/UECL (Amyn 12-08 16:15Z 'yeah thats the whole point of our app'): ratings artifact (production domestic ratings + Oct-16 CONST offsets + out-of-scope club fit), per-fixture 1X2/totals projection written to a separate file no edge/board/execution reader opens, cards show it, nightly per-cell grade vs finals and de-vigged close; switch SYNDICATE_SOCCER_UEFA_PROJECTIONS absent=off; not a betting change (nothing that bets reads it)
@@ -1261,6 +1251,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved `window-1208-batch` (owner f6c01c37 idle 6.2 d, block last modified 242m, worktree dir empty) to lanes_closed.md; 19 other CLOSED blocks WAIT (owner or block clock < 240m). Table in `.syndicate/log/2026-12-08.md`.
 
+### closed-lane-archive-20261208-1440 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session b2c2a24c-8039-4149-a5b8-7d0203ccf1ed
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 gave SAFE for 1 of 20 CLOSED slugs; moved `nfl-segment-regrade-808` to lanes_closed.md (invariants = baseline, 6 pre-existing contested files). Table in .syndicate/log/2026-12-08.md.
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
@@ -1293,6 +1288,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `nba-f1-grade-1207` — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
 - `ncaaf-end-of-half-heldout` — CLOSED 2026-12-03 (FIT FAIL: no ship; the NCAAF 2026 wk9-14 held-out stays UNREAD) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
+- `nfl-segment-regrade-808` — CLOSED 2026-12-08 — opened 2026-12-08 — session 71e38346-b330-4696-bda3-4ebffedd0b2d
 - `soccer-half-pricing` — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
 - `soccer-ledger-match-state` — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
 - `soccer-live-scorer-race` — CLOSED 2026-12-05 — opened 2026-12-05 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
