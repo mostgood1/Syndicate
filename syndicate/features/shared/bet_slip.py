@@ -71,6 +71,13 @@ PLACED_UNDO_SECONDS = 600
 # with `SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS` set (> 0) a pick whose build is older than that is not shown
 # (`board_past_sla`). Absent / 0 = off: today's behaviour (live picks still expire on their own 120 s TTL).
 BOARD_SLA_ENV = "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS"
+# Lane `board-memory-owner` (unify item #4, user "lets proceed" 2026-12-08): the BOARD's age is above; this is the
+# age of the live re-sim a live pick rests on (`live_gameline.as_of`, the score state the lane simmed from). The live
+# join refuses an old lane only for the sports in `live_gameline_join._MAX_LANE_AGE_SECONDS_BY_SPORT`, so a pick from
+# any other sport could rest on a re-sim of any age. Live picks always carry `model_as_of` (written by the worker).
+# On WEB, `<s>` > 0 makes the panel show `model_age_seconds` and refuse a pick older than `s` (`model_past_sla`);
+# absent / 0 = the panel shows and refuses nothing new.
+MODEL_SLA_ENV = "SYNDICATE_BET_SLIP_MODEL_SLA_SECONDS"
 # MEASURED PER-CELL k (rail owner, 2026-12-08, coordinator relay of the unify answer): the live rules' take-at bar
 # from evaluation's per-cell k (`cell_calibration.active_table()`, logit form, the CI-upper shrink the scorecard
 # cron fits daily) instead of the flat linear k = 0.5. LIVE RULES ONLY: a pregame rule's proof is a band cut on its
@@ -239,6 +246,15 @@ def board_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
     except (TypeError, ValueError):
         value = 0.0
     return value if value > 0 else None
+
+
+def model_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
+    raw = (env if env is not None else os.environ).get(MODEL_SLA_ENV)
+    try:
+        value = float(raw) if raw not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        value = 0.0
+    return value if value > 0 and math.isfinite(value) else None
 
 
 def _switch_on(name: str, env: Mapping[str, str] | None = None) -> bool:
@@ -491,13 +507,15 @@ def _live_candidates(row: Mapping[str, Any], sport: str, counts: dict[str, int])
     if hs is not None and as_ is not None:
         why += f" at {as_}-{hs}" + (f", period {period_i}" if period_i else "")
     key = f"{sport}|{row.get('event_id')}|{market}|{side}"
+    # Always stamped (display data, worker side), so the refusal needs the switch on ONE role only: web's read.
+    model_extra = {"model_as_of": lg.get("as_of")}
     out = []
     for rule in rules:
         out.append((Candidate(rule=rule, sport=sport, event_id=str(row.get("event_id") or ""), market=market,
                               segment="full", side=side, line=_num(row.get("line")), p_model=p_model, p_fair=p_fair,
                               row=row, home_team=row.get("home_team"), away_team=row.get("away_team"),
                               commence_time=row.get("commence_time"), period=period_i, quote_age_seconds=qage,
-                              why=why), key))
+                              why=why, extra=model_extra), key))
     return out
 
 
@@ -1252,6 +1270,7 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
     checked = 0
     root = slip_dir()
     sla = board_sla_seconds(env)
+    model_sla = model_sla_seconds(env)
     for d in dates:
         for path in sorted(root.glob(f"slip_*_{d}.json")):
             doc = _read_json(path)
@@ -1270,7 +1289,15 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
                 if sla is not None and (board_age is None or board_age > sla):
                     not_a_pick["board_past_sla"] = not_a_pick.get("board_past_sla", 0) + 1
                     continue
-                picks.append({**p, "board_built_at": doc.get("generated_at"), "board_age_seconds": board_age})
+                extra: dict[str, Any] = {}
+                if model_sla is not None and "model_as_of" in p:
+                    model_at = _parse_iso(p.get("model_as_of"))
+                    model_age = round(max(0.0, (now - model_at).total_seconds()), 1) if model_at is not None else None
+                    if model_age is None or model_age > model_sla:
+                        not_a_pick["model_past_sla"] = not_a_pick.get("model_past_sla", 0) + 1
+                        continue
+                    extra["model_age_seconds"] = model_age
+                picks.append({**p, "board_built_at": doc.get("generated_at"), "board_age_seconds": board_age, **extra})
     record = _read_json(record_path()) or {}
     rule_rec = (record.get("rules") or {}) if isinstance(record, Mapping) else {}
     placed_on = placed_enabled(env)
