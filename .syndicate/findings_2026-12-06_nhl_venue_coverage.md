@@ -184,3 +184,15 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
 - Period draws at production levels, prod weight vs actual (485 g): P1 0.341 vs 0.334, P2 0.309 vs 0.278, P3 0.287 vs 0.250
   (SE ~0.02). At 0.40: 0.338 / 0.305 / 0.283. So the tie weight barely moves period draws. The P2/P3 excess (P3 z~1.7) is a
   separate mechanism, a candidate overdispersion or late-game score effect. Lead only; the 12-23 period grade reads it.
+
+### 2026-12-08 ~2:00 PM CST: first period-totals read vs de-vigged books (1 slate, a reading, not a test)
+
+- Model period_pmfs total P(over), minus each book's de-vigged P(over) averaged across books (latest quote per book), on the
+  8 of 9 captured games that match:
+  - P1: -0.029 (19 lines, 0.5-2.5).
+  - P2: -0.057 (28 lines).
+  - P3: -0.034 (21 lines).
+- The model is under the books in every period, most in P2. This agrees with the 477-game actuals (P1+P2 regulation goals
+  ~0.2 light, the model's total ~0.15 under the final). It does NOT agree with P3 being over-weighted relative to the market.
+- Script: C:\tmp\nhl_venue\psplit_2026-12-08.py (date arg). Re-read with >= 3 slates on or after 12-11. A period-level total
+  re-scale (P1/P2 up) is the candidate fix, default-off, only if the gap holds across slates.
