@@ -825,7 +825,7 @@ death, never life — do not invert it.
 - READINGS 2026-11-29 10:34 PM CST (user "Yes, take them"; pre-registration `90d75bddb`; deploys.md 2026-11-30 04:34Z): #823 on SNF LV @ CLE NOT MET on criterion (c) alone, by 48 s at 60 s poll resolution (gaps > 300 s 0 of 144, wall time without 5%, rail 0 of 177 empty; last quarter/half quote at the two-minute warning); the user's call on (c) is owed. #753 PARTLY, 86.5% of running-clock live chip-polls carry all three; the chip text is area board's (game_chip_*), lead sent. Watcher stopped by itself; nothing loaded; betting change no.
 - CHILD 2026-12-07: lane ncaaf-segment-regrade-805 opened in this area by session a2aedafc-00e2-4541-85c9-36c840e8dab8 (scripts/lane_open.py --area football).
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); H (#835 alone: NCAAF_LIVE_TOTAL_CALIBRATION=on + LIVE_TOTALS_PROB_SCALE_NCAAF=1; #852 damping NOT loaded). owed: at Army-Navy 12-12, total_calibration.anchored > 0 and NO `NCAAF_LIVE_BLOWOUT_DAMPING on` line (a DEFECT if present); AE (football rungs, nfl+ncaaf) also loaded, see football-model-rungs; betting change: see the entry
-- CHILD 2026-12-08: lane nfl-segment-regrade-808 opened in this area by session 71e38346-b330-4696-bda3-4ebffedd0b2d (scripts/lane_open.py --area football).
+- CHILD 2026-12-08: lane nfl-segment-regrade-808 opened in this area by session 71e38346-b330-4696-bda3-4ebffedd0b2d (scripts/lane_open.py --area football). CLOSED 2026-12-08, GOAL MET (week 11 only; owed: user call on the registry h2h entry).
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -1299,7 +1299,8 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 
 - STATUS 2026-12-08 ~10:45 AM CST: draft PR 212 (branch claude/project-thread-0ulzhg, 1e961bdac + panel fix) has SYNDICATE_LIVE_MAKER_ONLY (default-off) + SYNDICATE_LIVE_CELL_GATE_START=tripped with env-readable SYNDICATE_LIVE_CELL_TRIP_*/_REARM_* (default-off); 223 tests pass. FINDING: SYNDICATE_EXECUTION_LIVE_ARMED=0 also stops the maker pilot AND live exits (execution_exits.exit_live_armed needs the entry arm). OWED: merge OK from Amyn before 12-11; fleet ops has the 12-11 lines (append SYNDICATE_LIVE_MAKER_ONLY=on, delete LIVE_ODDS_WORKER__SYNDICATE_INPLAY_ENTRIES=on line 180, keep ARMED=1, plus the S/AN revert) and after-up checks; fallback ARMED=0. 12-22 window: START=tripped needs its window entry + LOAD YES + after-load reader. Betting change no (both off).
-### nfl-segment-regrade-808 — OPEN — opened 2026-12-08 — session 71e38346-b330-4696-bda3-4ebffedd0b2d
+### nfl-segment-regrade-808 — CLOSED 2026-12-08 — opened 2026-12-08 — session 71e38346-b330-4696-bda3-4ebffedd0b2d
+- STATUS 2026-12-08 10:25 AM CST: Goal: Run the pre-registered NFL segment re-grade (todo #752 + #808) per .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md: G1/G2/G3 on the weeks of 11-13 that pass condition (d), RESULTS written below the pre-registration, P1-P5 scored; read-only on the fleet -- **GOAL: MET** (week 11 only, 13 games; weeks 12-13 fail (d), excluded by name, because t0.825 was replaced by t0.925 at the 11-24 2:30 AM CST window load. G1 parity x3, every point worse than the market. G2 NEW-OLD totals -0.0204 [-0.0427, +0.0006], spreads -0.0069, h2h -0.0019: none WORSE. G3 P5 held. P1 held, P2 failed, P3 failed as written, P4 held, P5 held. No fleet change. Owed, the user's call: G1 h2h parity vs the registry's loses.)
 - Area: football
 - Goal: Run the pre-registered NFL segment re-grade (todo #752 + #808) per .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md: G1/G2/G3 on the weeks of 11-13 that pass condition (d), RESULTS written below the pre-registration, P1-P5 scored; read-only on the fleet
 - Files: .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md, docs/ai_context/todo.md, .syndicate/log/2026-12-08.md, .syndicate/deploys.md
@@ -1307,7 +1308,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: G2 totals CI lower bound > 0
 - Verification: RESULTS section committed on main with G1/G2/G3 tables and P1-P5 scored
 - Blocked by: none
-- STATUS 2026-12-08 10:25 AM CST: Goal: Run the pre-registered NFL segment re-grade (todo #752 + #808) per .syndicate/findings_2026-11-16_nfl_segment_regrade_808.md: G1/G2/G3 on the weeks of 11-13 that pass condition (d), RESULTS written below the pre-registration, P1-P5 scored; read-only on the fleet -- **GOAL: MET** (week 11 only, 13 games; weeks 12-13 fail (d), excluded by name, because t0.825 was replaced by t0.925 at the 11-24 2:30 AM CST window load. G1 parity x3, every point worse than the market. G2 NEW-OLD totals -0.0204 [-0.0427, +0.0006], spreads -0.0069, h2h -0.0019: none WORSE. G3 P5 held. P1 held, P2 failed, P3 failed as written, P4 held, P5 held. No fleet change. Owed, the user's call: G1 h2h parity vs the registry's loses.)
 
 ### uefa-display-sims — OPEN — opened 2026-12-08 — session soccer-owner-thread
 - Area: soccer
