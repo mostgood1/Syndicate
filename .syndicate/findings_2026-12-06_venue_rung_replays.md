@@ -366,3 +366,26 @@ pair Kalshi with the wrong bet. Replay `C:\tmp\pm_deposit\homespread*.py` (pure 
   since 07:54Z), on 1,065, all 76 KXNBA2H still matched (199 rows). Devigged gap to Kalshi: median 3.9 -> 2.3 pp, p90
   6.6 -> 4.7, max 7.8 -> 5.5. Kalshi tails still fatter (ours < 0.3: +3.2 totals, +2.4 spreads; ours > 0.7: -3.9
   totals); the fit says those tails are rich on Kalshi, not a width we miss. Still default-off, still no edge published.
+
+## 2026-12-08 -- Kalshi NBA segment winners, three-way (portfolio-monitor), built default-off
+
+- GAP: KXNBA1H/2H/1Q-4Q ('Boston wins the 1st half', 'Tie in the 1st half', '1st quarter tie'), 36 on 12-08, refused
+  `recognised_but_no_board_market`. Kalshi rules: a tie is YES on the TIE contract and NO for both clubs, so this is a
+  three-way. The board now carries book-quoted `h2h_3_way` at h1 and q1-q4 (sides home/away/Draw; not h2).
+- BUILT: switch `SYNDICATE_KALSHI_NBA_SEGMENT_WINNERS` (absent = off). Catalogue reads the titles ONLY for KXNBA1H,
+  KXNBA1Q, KXNBA2Q, KXNBA3Q into `h2h_3_way` at the series segment; the join's moneyline rules (club YES on its own
+  contract, TIE on the draw row, other club refused) now cover `h2h_3_way`; `kalshi_orders._side_to_kalshi` maps
+  home/away/draw on `h2h_3_way` to BUY YES only while on. Excluded: KXNBA2H (no board h2 three-way) and KXNBA4Q
+  (Kalshi's q4 excludes OT; the books' q4 OT rules differ, so the board's q4 three-way is not known to be the same bet).
+  8 tests: off refuses, on pairs three legs, never pairs the two-way `h2h`, full-game three-way refused on segment,
+  quarter, 2H/4Q refused, spread title not read as winner, order side off/on.
+- REPLAY 12-08 (fleet data, on): Kalshi NBA matched 1,067 -> 1,089 (+24, all four series on both games). Prices are the
+  same bet: BOS@ATL h1 Kalshi BOS 0.56 / ATL 0.39 / TIE 0.05 vs board consensus -152 / +141 / +1795 (60 / 41 / 5%).
+- Suite: all Kalshi test files, 9 failures, every one also failing on the base commit (date-dependent placeholder,
+  college fan-in naming, Serie A control arm): not this change.
+- GRADING GAP FOUND (not mine to fix: `bet_status_nba._OVERTIME_RULES`, basketball owner): a venue order's `book` is
+  the venue (`venue_ledger_rebuild`) or the board row's book (`execute_portfolio`). Kalshi's 2nd half INCLUDES OT and
+  its 4th quarter EXCLUDES it (rules text 12-08). With book=kalshi an h2/q4 order on an OT game refuses
+  `nba_overtime_rule_unread:kalshi`; with a sportsbook book it is graded by that book's rule (DraftKings q4 includes OT,
+  so a Kalshi q4 order would be graded wrong). Needs a `kalshi` entry (h2 True, q4 False) keyed off the venue.
+- betting change at load: yes. Window item, needs LOAD YES.

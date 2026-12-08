@@ -196,6 +196,9 @@ REASON_THREE_WAY_NO_LEG = "three_way_no_leg_is_not_a_board_bet"
 # The OTHER club's h2h row, met by a "<Club> wins" market. Not a gap: that club
 # has its own `-<CODE>` contract and is matched from it. See the join's h2h branch.
 REASON_ML_OTHER_CLUB = "moneyline_other_club_has_its_own_contract"
+# The winner families the moneyline rules below apply to. `h2h_3_way` reaches the join only from the NBA segment-winner
+# series (`kalshi_catalogue.NBA_SEGMENT_WINNERS_ENV`, absent = off): one contract per club plus TIE, as soccer's h2h.
+_MONEYLINE_KEYS = frozenset({"h2h", "h2h_3_way"})
 # A PROP contract whose game could not be pinned to one of the board rows it
 # keys onto. A prop's key is (market, player, line) -- no game -- so on a
 # doubleheader the same player's rows from BOTH halves share it, and the
@@ -2130,14 +2133,14 @@ def join_kalshi_to_board(
                         _refuse("unmapped_board_side")
                         continue
                     kalshi_side = board_side
-                elif market_key == "h2h" and subject == "draw":
+                elif market_key in _MONEYLINE_KEYS and subject == "draw":
                     # "Tie is the result": YES is the draw row. NO is "either
                     # club wins", which no single board row is.
                     if board_side != "draw":
                         _refuse(REASON_THREE_WAY_NO_LEG)
                         continue
                     kalshi_side = "yes"
-                elif subject and market_key == "h2h" and board_side == "draw":
+                elif subject and market_key in _MONEYLINE_KEYS and board_side == "draw":
                     # "<Club> wins" never prices the draw row, YES or NO.
                     _refuse(REASON_THREE_WAY_NO_LEG)
                     continue
@@ -2190,7 +2193,7 @@ def join_kalshi_to_board(
                         # is precisely the inversion this block exists to stop.
                         _refuse(REASON_SPREAD_ORIENTATION)
                         continue
-                    if market_key == "h2h" and not is_named:
+                    if market_key in _MONEYLINE_KEYS and not is_named:
                         # EACH CLUB'S MONEYLINE ROW TAKES ITS OWN CONTRACT, AND
                         # ONLY ON YES. Kalshi lists one market per club (`-MIN`,
                         # `-ATH`), and `kalshi_orders._side_to_kalshi` buys YES on
