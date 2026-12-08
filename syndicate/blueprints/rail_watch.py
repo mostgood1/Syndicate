@@ -45,7 +45,7 @@ def rail_watch_page():
 # The rail's green rules were a hand copy (intelligence.html `LIVE_RAIL_SIM_RULES`) of the Bet slip's live game rules
 # (`bet_slip.RULES`, lane syndicate-decision-engine). Two copies let a green and a slip pick disagree, and every new or
 # revoked cell had to change twice. With `SYNDICATE_RAIL_RULES_FROM_BET_SLIP` on, this route serves the slip's LIVE
-# GAME rules in the rail's own shape and the rail colours from them; absent = OFF, the rail keeps its JS list. Reads
+# GAME rules in the rail's own shape and the rail colours from them (ON when absent since 2026-12-08; off = the JS list). Reads
 # module constants only (no file, no fleet call). Display only: no order path reads either list. Betting change: no.
 RULES_SWITCH = "SYNDICATE_RAIL_RULES_FROM_BET_SLIP"
 
@@ -53,8 +53,10 @@ RULES_SWITCH = "SYNDICATE_RAIL_RULES_FROM_BET_SLIP"
 def rail_rules_enabled(env=None) -> bool:
     import os
 
+    # ON by default from 2026-12-08 (Amyn, 14:32Z: "Merge and switch on" to PR 205): absent = on, so it loads with
+    # the fleet's next ff + reload-web and needs no env change. 0 / false / off / no turns it off.
     raw = str((env if env is not None else os.environ).get(RULES_SWITCH) or "").strip().lower()
-    return raw in ("1", "true", "on", "yes")
+    return raw not in ("0", "false", "off", "no")
 
 
 SHOWN_LEVELS = ("lean", "bet")
