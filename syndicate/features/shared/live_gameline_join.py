@@ -1662,6 +1662,26 @@ def basketball_whole_lines_on(env: Mapping[str, str] | None = None) -> bool:
     return raw in {"1", "on", "true", "yes"}
 
 
+# FOOTBALL WHOLE LINES (football owner, lane ncaaf-total-close-anchor, 2026-12-08; coordinator lead from PR 232).
+# `SYNDICATE_LIVE_FOOTBALL_WHOLE_LINES`: on / 1 / true / yes = NFL and NCAAF; or a comma list of those sports
+# (`ncaaf`), so NCAAF can load without NFL; absent / anything else = off = today. MEASURED on the fleet's NCAAF live
+# ledger 10-01..12-05, full-game rows, push mass read per tick as raw(L - 0.5) - raw(L) from the same tick's adjacent
+# lines: spreads on 3/7/10/14 Q1-Q3 push 0.05-0.09, BOTH sides 2.3-5.2 pp low; Q4 push 0.29, 13-16 pp low; other
+# whole spreads 1-3 pp (Q4 7); whole totals 1.2-4.5 pp (Q4 9). Live rail's whole-vs-half edge read 12-01..12-08:
+# -5.85 vs -2.23 pp (n 1,114). NFL prices no live spread/total today; 3 and 7 are its worst case once a cell is
+# allowlisted. Pregame is already push-aware (`segment_projections.probability_above`; NCAAF full game is a normal).
+FOOTBALL_WHOLE_LINES_ENV = "SYNDICATE_LIVE_FOOTBALL_WHOLE_LINES"
+FOOTBALL_WHOLE_LINE_SPORTS = frozenset({"nfl", "ncaaf"})
+
+
+def football_whole_line_sports(env: Mapping[str, str] | None = None) -> frozenset[str]:
+    """The football sports whose whole lines price push-aware. Empty (off) for absent or unrecognised values."""
+    raw = str((os.environ if env is None else env).get(FOOTBALL_WHOLE_LINES_ENV) or "").strip().lower()
+    if raw in {"1", "on", "true", "yes"}:
+        return FOOTBALL_WHOLE_LINE_SPORTS
+    return frozenset(t.strip() for t in raw.split(",") if t.strip()) & FOOTBALL_WHOLE_LINE_SPORTS
+
+
 def line_legs(line: float) -> tuple[float, ...]:
     """The half-stake legs of a line: an Asian quarter line (x.25 / x.75) splits into its two neighbours."""
     scaled = float(line) * 4
@@ -1820,7 +1840,8 @@ def price_distribution_market(
     # 11-21..12-07, full-game rows, mean over/home edge_pp whole vs half: NBA spreads -1.32 vs -0.14 (10% of priced
     # rows are whole), NCAAB spreads -1.02 vs +0.97 (2%); totals within ~0.3 pp. Whole lines only -- a basketball half
     # line is unchanged, and basketball books quote no quarter lines.
-    elif basketball_whole_lines_on() and str(sport or "").strip().lower() in BASKETBALL_WHOLE_LINE_SPORTS \
+    elif ((basketball_whole_lines_on() and str(sport or "").strip().lower() in BASKETBALL_WHOLE_LINE_SPORTS)
+          or str(sport or "").strip().lower() in football_whole_line_sports()) \
             and float(line_value).is_integer():
         whole = push_aware_line_prob(dist, line_value, over_side=token in {"over", "o", "home", "1"})
         model_prob = whole[0] if whole is not None else None
