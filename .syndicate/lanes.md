@@ -803,6 +803,7 @@ death, never life — do not invert it.
 - 2026-12-07 CHILDREN 10 -> 3 (owners.md max 4, now enforced): CLOSED as GOAL MET seven built-and-landed default-off children; each is queued in the window file's 'Not in the batch' for 12-22 and needs its own LOAD YES. OWED HERE for each: the LOAD YES ask before its window, then the after-load reading.
 - CHILD 2026-12-07: lane college-rung-ladder-width opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 - 2026-12-07 ~11:30 PM CST READING (live-odds-worker.log, 12-07 slate): resim refusals per game-tick: NCAAB 23 of 636 (key_player_out 12, pbp_score_mismatch 6, regulation_over 5); WNCAAB no_margin_anchor 403 of 601 (67%), the largest college live coverage gap (fix = batch item Q in-play anchor, then TOTALS_WITHOUT_ANCHOR at 12-22). Indiana @ Iowa 00:35-00:39Z rail gap = one pbp_score_mismatch tick (PBP 33-26 vs scoreboard 35-26); fix = OFFICIAL_SCORE_FALLBACK (12-22 queue). Kalshi single-club GAME misses (COOKUVA etc.) = the join never learns the dog's code; low value (95-99.5% favourites), left to execution. Owed: 12-08 9:30 PM CST reading of WNCAAB no_margin_anchor share if Q loaded (coordinator wakes).
+- CHILD 2026-12-08: lane ncaab-live-spread-green-prereg opened in this area by session 4015c490-46c1-4912-89bd-898660d19aa5 (scripts/lane_open.py --area college-basketball).
 
 ### fleet-ops-owner — OPEN — opened 2026-11-29 — session d72d6967-2c92-430d-8167-849fd872ff8e
 - Area: fleet-ops
@@ -1143,7 +1144,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - Verdict 2026-12-07 10:15 AM CST: Goal "Run the pre-registered NCAAF segment re-grade (#805/#807, findings_2026-11-16_ncaaf_segment_regrade.md) exactly as registered and write RESULTS scoring P1-P6" -- GOAL: MET. Ran as registered (blobs 97b450918eee / 020cb082b5a9, seed 804, G2 seed 807), read-only. 145 games / 2,477 lines. G1 totals LOSES +0.0165 [+0.0062, +0.0280]; spreads PARITY +0.0067 [-0.0008, +0.0140]; h2h LOSES +0.0098 [+0.0025, +0.0169]. P1 P2 P4 P5 P6 held, P3 failed; spreads and h2h falsify #805's registry verdicts. Not done as written: the weeks 5-14 pool (#805's obs file is gone). Caveats: role logs cover 11-30 23:58Z on only; `d61b48a84` neutral-site engine change in window (ex-6-games sensitivity, same verdicts). Owed: the user's decision on the 18 registry entries. Lane can close.
 
-### college-rung-ladder-width — OPEN — opened 2026-12-07 — session 4015c490-46c1-4912-89bd-898660d19aa5
+### college-rung-ladder-width — CLOSED 2026-12-08 (GOAL MET: width 9231e2417 + slate seed 65e1ee30e/b66990d12 built default-off, queued 12-22; execution's replay with everything on: NCAAB Kalshi 403/419, WNCAAB 77/89) — opened 2026-12-07 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Widen the default-off college rung ladder to the venues' ladders: execution's 12-07 replay left 98 Kalshi NCAAB spread rungs refused spread_line_orientation_mismatch (underdog 'wins by' rungs below the ladder) and 123 Polymarket spread + 57 Kalshi total rungs unmatched (tails past +-16). Kalshi 12-08 ladders: spreads 22-52 pts wide, totals 42-62.
 - Files: syndicate/features/shared/college_game_projections.py (rung_span + add_college_rung_rows ladder bounds + add_college_slate_seed_rows + CollegeGameEntry.start_time_utc ONLY), tests/test_college_rung_rows.py, tests/test_college_slate_seed_rows.py
@@ -1169,6 +1170,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: none (ledger-only)
 - Verdict: GOAL MET -- owner_liveness --idle-min 240 SAFE on 1 slug; 7 college-basketball-owner blocks WAIT (owner 4015c490 idle 8m). Detail in log/2026-12-07.md.
 - Moved: closed-lane-archive-20261207-1921
+
+### ncaab-live-spread-green-prereg — OPEN — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Pre-register a forward grade (12-08..12-21, graded on/after 12-22, aligned with live rail's live_edge_prereg_1208.py) for NCAAB live full main spreads at gap >= 10 pp, quote <= 30 s, period >= 2 (S1) and any period (S2), graded with the correct outcome H - A > L; propose a rail green to live rail only if it PASSes
+- Files: scripts/live_edge_prereg_1208_college.py (NEW), tests/test_live_edge_prereg_1208_college.py (NEW)
+- Hypothesis: Evaluation's §22 614-game strict PASS used nhl_live_cell_grade.py's flipped spread outcome (H-A+L>0); with H-A>L the cell still beats the market in-sample (-0.0321 [-0.0414,-0.0222], 614 g) and will hold forward: S1 hit-minus-fair CI low > 0 and point >= +2.4 pp
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
