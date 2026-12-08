@@ -1913,6 +1913,37 @@ _ORDINAL_SEGMENT = {("1st", "half"): "h1", ("2nd", "half"): "h2", ("1st", "quart
                     ("2nd", "quarter"): "q2", ("3rd", "quarter"): "q3", ("4th", "quarter"): "q4"}
 
 
+# NBA DOUBLE-DOUBLE / TRIPLE-DOUBLE, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-08). ABSENT = OFF.
+#
+# 'Jalen Johnson: Double Double' (KXNBA2D, 29 on 12-08) and 'Stephon Castle: Triple Double' (KXNBA3D, 9): YES if the
+# player records one. All 38 refused `unreadable_title`. The board carries book-quoted `player_double_double` /
+# `player_triple_double` rows with NO line and sides Yes/No (41 on 12-08) -- the same wager, the Polymarket twin being
+# `polymarket_board_join.YES_NO_PROP_FAMILIES_ENV`. Read only for these two series; the join keys the line-less row
+# (`kalshi_board_join._board_key`) only while this is on.
+NBA_DOUBLES_ENV = "SYNDICATE_KALSHI_NBA_DOUBLES"
+_NBA_DOUBLES_SERIES: dict[str, str] = {"KXNBA2D": "player_double_double", "KXNBA3D": "player_triple_double"}
+NBA_DOUBLES_MARKETS = frozenset(_NBA_DOUBLES_SERIES.values())
+_NBA_DOUBLES_TITLE = re.compile(r"^\s*(?P<player>[^:?]+?)\s*:\s*(?P<kind>double|triple)[\s-]+double\s*\??\s*$",
+                                re.IGNORECASE)
+
+
+def nba_doubles_on() -> bool:
+    return _env_on(NBA_DOUBLES_ENV)
+
+
+def _parse_nba_doubles(series: str, title: str) -> dict[str, Any] | None:
+    if not nba_doubles_on() or series not in _NBA_DOUBLES_SERIES:
+        return None
+    match = _NBA_DOUBLES_TITLE.match(" ".join(str(title or "").split()))
+    if not match:
+        return None
+    market = f"player_{match.group('kind').lower()}_double"
+    if market != _NBA_DOUBLES_SERIES[series]:
+        return None
+    return {"grammar": GRAMMAR_PLAYER_THRESHOLD, "subject": match.group("player").strip(), "stat_text": market,
+            "line": None, "side": "yes"}
+
+
 def nba_segment_winners_on() -> bool:
     return _env_on(NBA_SEGMENT_WINNERS_ENV)
 
@@ -2542,7 +2573,7 @@ def classify_market(market: Mapping[str, Any]) -> dict[str, Any]:
         return {"status": "refused", "reason": REASON_UNMAPPED_SERIES, "series": series}
 
     raw_title = str(market.get("title") or "")
-    parsed = _parse_nba_segment_winner(series, raw_title) or _parse_title(raw_title)
+    parsed = _parse_nba_segment_winner(series, raw_title) or _parse_nba_doubles(series, raw_title) or _parse_title(raw_title)
     if parsed is None:
         known = recognised_unpriceable_title(raw_title)
         if known:

@@ -406,3 +406,16 @@ pair Kalshi with the wrong bet. Replay `C:\tmp\pm_deposit\homespread*.py` (pure 
   sides by hand (fh-bos -> away 0.58, fh-atl -> home 0.40, fh-draw -> Draw 0.05; board consensus 60/41/5%).
   Suites: all Polymarket test files + test_execute_portfolio, 1,000 passed.
 - betting change at load: yes. Window item, needs LOAD YES.
+
+## 2026-12-08 -- Kalshi NBA double-double / triple-double (portfolio-monitor), built default-off
+
+- GAP: KXNBA2D 'Jalen Johnson: Double Double' (29) and KXNBA3D 'Stephon Castle: Triple Double' (9) on 12-08, all
+  `unreadable_title`. Board carries book-quoted line-less `player_double_double` / `player_triple_double` rows (41,
+  sides Yes/No; Polymarket twin `SYNDICATE_POLYMARKET_NBA_DD_TD`).
+- BUILT: `SYNDICATE_KALSHI_NBA_DOUBLES` (absent = off). Catalogue reads the title only on its own series (2D ->
+  double, 3D -> triple); `_board_key` indexes the line-less row at None only for those markets while on; board Yes ->
+  Kalshi YES, No -> NO, each from its own quote. Orders: `_side_to_kalshi` already maps yes/no; the NBA grader already
+  restates the count (#744). 4 tests.
+- REPLAY 12-08 (on): Kalshi NBA matched 1,089 -> 1,126 (+37 of 38; one player with no board row). Off identical to
+  baseline. Kalshi suite: the same 9 pre-existing failures, nothing new.
+- betting change at load: yes. Window item, needs LOAD YES.

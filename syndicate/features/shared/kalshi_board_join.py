@@ -1110,10 +1110,21 @@ def _board_key(row: Mapping[str, Any]) -> tuple[str, str, float] | None:
     try:
         line = float(row.get("line"))
     except (TypeError, ValueError):
-        return None
+        # A DOUBLE-DOUBLE HAS NO LINE (`kalshi_catalogue.NBA_DOUBLES_ENV`, absent = off): keyed at None, which is what
+        # the catalogue's verdict carries. Every other line-less prop row stays unindexed, as before.
+        if row.get("line") is None and market in _doubles_markets_on():
+            line = None
+        else:
+            return None
     if not market or not player:
         return None
     return (market, player, line)
+
+
+def _doubles_markets_on() -> frozenset:
+    from syndicate.features.shared.kalshi_catalogue import NBA_DOUBLES_MARKETS, nba_doubles_on
+
+    return NBA_DOUBLES_MARKETS if nba_doubles_on() else frozenset()
 
 
 def _as_float(value: Any) -> float | None:
@@ -2377,6 +2388,10 @@ def join_kalshi_to_board(
             elif side in {"under", "u"}:
                 kalshi_price = no_price
                 kalshi_side = "no"
+            elif side in {"yes", "no"} and board_market in _doubles_markets_on():
+                # A Yes/No prop names its own leg: the board's Yes is Kalshi's YES, its No is NO.
+                kalshi_price = yes_price if side == "yes" else no_price
+                kalshi_side = side
             else:
                 _refuse("unmapped_board_side")
                 continue
