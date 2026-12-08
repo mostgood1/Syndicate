@@ -57,20 +57,39 @@ def rail_rules_enabled(env=None) -> bool:
     return raw in ("1", "true", "on", "yes")
 
 
-def rail_sim_rules() -> list[dict]:
-    """The Bet slip's live game rules, one rail rule per market, in the shape `LIVE_RAIL_SIM_RULES` uses."""
+SHOWN_LEVELS = ("lean", "bet")
+
+
+def rail_sim_rules(record=None, env=None) -> list[dict]:
+    """The Bet slip's live game rules, one rail rule per market, in the shape `LIVE_RAIL_SIM_RULES` uses.
+
+    Only what the slip itself would show (decision-engine owner's review of PR 205, 2026-12-08): the rules
+    `bet_slip.active_rules()` runs (each rule's own switch respected), at an EFFECTIVE level of lean or bet on the
+    slip's own record (`effective_level`; a whitelist, so shadow, paper and dropped never colour green)."""
     from syndicate.features.shared import bet_slip
 
+    if record is None:
+        record = bet_slip._read_json(bet_slip.record_path())
     out: list[dict] = []
-    for rule in bet_slip.RULES:
+    for rule in bet_slip.active_rules(env):
         if rule.phase != "live" or rule.kind != "game" or rule.min_gap_pp is None or rule.max_quote_age_s is None:
             continue
-        if getattr(rule, "source", "grid") != "grid" or rule.level == bet_slip.SHADOW:
-            continue  # a shadow rule is logged, never shown as a pick, so it never colours green
+        if getattr(rule, "source", "grid") != "grid":
+            continue
+        switch = getattr(rule, "switch", None)
+        if switch:
+            import os
+
+            raw = str((env if env is not None else os.environ).get(switch) or "").strip().lower()
+            if raw not in ("1", "true", "on", "yes"):
+                continue
+        level = bet_slip.effective_level(rule, record)
+        if level not in SHOWN_LEVELS:
+            continue
         for market in rule.markets:
             entry = {"id": rule.id if len(rule.markets) == 1 else f"{rule.id}:{market}", "sport": rule.sport,
                      "market": market, "minGap": float(rule.min_gap_pp), "maxQuoteAge": float(rule.max_quote_age_s),
-                     "sighting": rule.sighting, "record": rule.record, "level": rule.level}
+                     "sighting": rule.sighting, "record": rule.record, "level": level}
             if rule.from_period is not None:
                 entry["fromPeriod"] = int(rule.from_period)
             out.append(entry)

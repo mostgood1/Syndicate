@@ -92,3 +92,42 @@ def test_a_malformed_payload_leaves_the_rail_list(monkeypatch):
     bad = _run({"ok": True, "enabled": True, "rules": [{"sport": "ncaab", "market": "totals", "minGap": 10,
                                                         "maxQuoteAge": 30, "sighting": "repeat"}]})
     assert bad["applied"] is False and bad["after"] == bad["before"]
+
+
+# --- decision-engine owner's review (2026-12-08): only what the slip itself would show --------------------------
+
+def _rule(rule_id, **kw):
+    from dataclasses import replace
+
+    from syndicate.features.shared import bet_slip
+
+    base = next(r for r in bet_slip.RULES if r.id == "L_ncaaf_totals")
+    return replace(base, id=rule_id, **kw)
+
+
+def test_only_lean_or_bet_levels_colour(monkeypatch):
+    from syndicate.features.shared import bet_slip
+
+    monkeypatch.setattr(bet_slip, "active_rules", lambda env=None: (
+        _rule("A"), _rule("B", level="bet"), _rule("C", level=bet_slip.SHADOW), _rule("D", level="paper")))
+    assert [r["id"] for r in rw.rail_sim_rules(record={})] == ["A", "B"]
+
+
+def test_a_dropped_rule_never_colours(monkeypatch):
+    from syndicate.features.shared import bet_slip
+
+    monkeypatch.setattr(bet_slip, "active_rules", lambda env=None: (_rule("A"), _rule("B")))
+    monkeypatch.setattr(bet_slip, "effective_level", lambda rule, record: "dropped" if rule.id == "B" else rule.level)
+    assert [r["id"] for r in rw.rail_sim_rules(record={})] == ["A"]
+
+
+def test_a_rule_with_its_own_switch_off_is_skipped(monkeypatch):
+    from syndicate.features.shared import bet_slip
+
+    rules = (_rule("A"), _rule("B"))
+    object.__setattr__(rules[1], "switch", "SYNDICATE_TEST_RULE_B") if hasattr(rules[1], "__dict__") else None
+    monkeypatch.setattr(bet_slip, "active_rules", lambda env=None: rules)
+    if not hasattr(rules[1], "switch"):
+        pytest.skip("Rule has no `switch` field yet (PR 201)")
+    assert [r["id"] for r in rw.rail_sim_rules(record={}, env={})] == ["A"]
+    assert [r["id"] for r in rw.rail_sim_rules(record={}, env={"SYNDICATE_TEST_RULE_B": "on"})] == ["A", "B"]
