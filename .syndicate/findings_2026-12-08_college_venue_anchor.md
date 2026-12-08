@@ -50,6 +50,6 @@ Replay: `C:\tmp\cbbowner_bonus\venue_module_replay.py`, run through the built mo
 
 ## Owed
 
-1. **Wiring.** Add a `venue` argument to `margin_anchor_for` plus a 10-minute TTL read at its call site in `ncaab/live_resim.py`. That file is claimed by the open lane `live-player-exit-gate`, so the wiring waits for a recorded loan. The in-play anchor (acef50ed9) took the same loan. Then add an off != on test through `build_live_lens_snapshot`.
+1. **Wiring: DONE 2026-12-08** under the loan from live-player-exit-gate (0255949d4): `venue=` on `margin_anchor_for` (close, ladder, in-play), `_venue_anchor_enabled` + `_venue_sources` (10-min TTL) above `pregame_sim_margins`, and the read at the anchor call site. Off != on through `build_live_lens_snapshot` in `tests/test_ncaab_live_venue_anchor.py` (21 tests); 209 college live tests pass.
 2. **Queue** for the 12-22 betting-change window. It needs the user's LOAD YES.
 3. **After load:** read the WNCAAB `no_margin_anchor` share, from a baseline of about 67% of live game-ticks.

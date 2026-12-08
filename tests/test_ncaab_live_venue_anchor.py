@@ -87,3 +87,118 @@ def test_ladders_for_reads_the_venue_file_and_tolerates_absence(tmp_path, monkey
     path.write_text(json.dumps({"markets": {"X": {"market": "spreads", "line": 5.5, "side": "over",
                                                   "player": "Notre Dame", "points": []}}}), encoding="utf-8")
     assert list(vma.ladders_for("wncaab", "2026_12_06", _key)) == ["notre dame"]
+
+
+# ------------------------------------------------------------------------------------------- the live re-sim
+
+from syndicate.features.ncaab import live_resim as lr  # noqa: E402
+
+LG = "wncaab"
+AWAY, HOME = "Army Black Knights", "Duke Blue Devils"
+HKEY, AKEY = lr._join_key(LG, HOME), lr._join_key(LG, AWAY)
+LTIP = "2026-11-29T18:00:00Z"
+LADDER = [(5.5, [_pt("2026-11-29T17:30:00Z", 0.58, 0.62), _pt("2026-11-29T18:10:00Z", 0.05, 0.07)]),
+          (7.5, [_pt("2026-11-29T17:30:00Z", 0.38, 0.42)])]          # home by 6.5 before the tip
+VENUE = {HKEY: LADDER}
+SIMS = {"401": (5.0, "10")}
+NAMES = {"home": HOME, "away": AWAY}
+
+
+def _facts():
+    return lr.ResumeFacts("401", "10", "20", 14, 9, 2, 300.0, "home", 50, "t", tip_wallclock=LTIP)
+
+
+def _close(margin):
+    return [(lr._utc("2026-11-29T17:30:00Z"), f"b{i}", -float(margin), lr._utc(LTIP)) for i in range(2)]
+
+
+def test_margin_anchor_off_refuses_exactly_as_before():
+    r = lr.margin_anchor_for(_facts(), NAMES, league=LG, market={}, sims=SIMS)
+    assert r == lr.NcaabResimRefusal("no_margin_anchor", "no closing full-game spread in the quote log")
+
+
+def test_margin_anchor_on_uses_the_pre_tip_ladder_when_no_book_closed():
+    a = lr.margin_anchor_for(_facts(), NAMES, league=LG, market={}, sims=SIMS, venue=VENUE)
+    assert isinstance(a, lr.MarginAnchor) and a.source == vma.SOURCE and a.books == 1
+    assert a.market_home_margin == pytest.approx(6.5) and a.offset == pytest.approx(1.5)
+    assert a.as_dict()["source"] == "kalshi_ladder_pretip+pregame_sim"
+    # Only the away side's ladder: negated onto the home side.
+    away = {AKEY: [(-7.5, LADDER[0][1]), (-5.5, LADDER[1][1])]}
+    b = lr.margin_anchor_for(_facts(), NAMES, league=LG, market={}, sims=SIMS, venue=away)
+    assert b.market_home_margin == pytest.approx(6.5)   # away by -6.5 -> home by 6.5
+
+
+def test_a_book_close_still_wins_over_the_ladder():
+    a = lr.margin_anchor_for(_facts(), NAMES, league=LG, market={(HKEY, AKEY): _close(7.0)}, sims=SIMS, venue=VENUE)
+    assert (a.market_home_margin, a.source) == (7.0, "book_quotes_close")
+
+
+def test_an_unusable_ladder_falls_through_to_the_old_refusal():
+    r = lr.margin_anchor_for(_facts(), NAMES, league=LG, market={}, sims=SIMS, venue={})
+    assert r == lr.NcaabResimRefusal("no_margin_anchor", "no closing full-game spread in the quote log")
+
+
+def _result(margins):
+    hist = {}
+    for m in margins:
+        hist[str(m)] = hist.get(str(m), 0) + 1
+    n = len(margins)
+    return {"sims_run": n, "home_win_prob": sum(1 for m in margins if m > 0) / n, "total_mean": 140.0,
+            "home_margin_mean": sum(margins) / n, "total_dist": {"140": n}, "margin_dist": hist, "segments": {}}
+
+
+def _snapshot(monkeypatch, *, league=LG):
+    events = [{"event_id": "401", "status_state": "in"}]
+    monkeypatch.setenv("SYNDICATE_LIVE_GAMELINE_LANE_AGE_GATE", "off")
+    monkeypatch.setenv("SYNDICATE_COLLEGE_LIVE_MARGIN_ANCHOR", "1")
+    monkeypatch.delenv(lr.INPLAY_ANCHOR_ENV, raising=False)
+    monkeypatch.setattr("syndicate.features.shared.request_path_guard.refuse_if_compute_in_request_path", lambda *_: None)
+    monkeypatch.setattr("syndicate.features.shared.basketball_pbp.scoreboard_events", lambda sb: events)
+    monkeypatch.setattr(lr, "load_player_priors", lambda *a, **k: lr.NcaabResimRefusal("no_player_priors"))
+    monkeypatch.setattr(lr, "odds_team_names", lambda *a, **k: {})
+    monkeypatch.setattr(lr, "_espn_names", lambda s: {"home": HOME, "away": AWAY, "home_id": "10", "away_id": "20"})
+    monkeypatch.setattr(lr, "resume_from_summary", lambda s, **k: (None, None, _facts()))
+    monkeypatch.setattr(lr, "build_engine_inputs", lambda *a, **k: {"home_players": None, "away_players": None})
+    monkeypatch.setattr("syndicate.features.nba.live_resim.map_state_names", lambda gs, h, a: (gs, {}))
+    monkeypatch.setattr(lr, "_anchor_sources", lambda lg, d, clock=None: ({}, SIMS))
+    reads = []
+
+    def venue_sources(lg, d, clock=None):
+        reads.append((lg, d))
+        return VENUE
+
+    monkeypatch.setattr(lr, "_venue_sources", venue_sources)
+    simmed = []
+    margins = [m for m in range(-5, 20) for _ in range(8)]
+    monkeypatch.setattr(lr, "resim_live_game", lambda inputs, gs, **kw: simmed.append(1) or _result(margins))
+    lr._ROTATION_CURSOR.clear()
+    lr._ANCHOR_CACHE.clear()
+    snap = lr.build_live_lens_snapshot("2026-11-29", previous={}, dirs=[], budget_seconds=240.0, league=league,
+                                       d1_ids=frozenset(), fetch_scoreboard=lambda *a: {},
+                                       fetch_summary=lambda lg, eid: {"id": eid})
+    lr._ANCHOR_CACHE.clear()
+    return snap, simmed, reads
+
+
+def test_off_the_game_is_refused_before_it_is_simmed_and_the_ladders_are_never_read(monkeypatch):
+    monkeypatch.delenv(vma.ENV, raising=False)
+    snap, simmed, reads = _snapshot(monkeypatch)
+    lane = snap["games"][0]["gameLens"][0]
+    assert lane["liveResimRefusal"] == "no_margin_anchor" and "modelHomeWinProb" not in lane
+    assert not simmed and not reads
+
+
+def test_on_the_same_game_is_simmed_and_priced_off_the_ladder(monkeypatch):
+    monkeypatch.setenv(vma.ENV, "wncaab")
+    snap, simmed, reads = _snapshot(monkeypatch)
+    assert len(simmed) == 1 and reads == [(LG, "2026-11-29")]
+    lane = snap["games"][0]["gameLens"][0]
+    anchor = lane["projection"]["marginAnchor"]
+    assert anchor["source"] == "kalshi_ladder_pretip+pregame_sim" and anchor["offset"] == 1.5
+    assert lane["projection"]["homeMargin"] != pytest.approx(lane["projection"]["rawHomeMargin"])
+
+
+def test_listing_the_womens_league_leaves_the_mens_off(monkeypatch):
+    monkeypatch.setenv(vma.ENV, "wncaab")
+    snap, simmed, reads = _snapshot(monkeypatch, league="ncaab")
+    assert not simmed and not reads
