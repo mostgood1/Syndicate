@@ -289,3 +289,52 @@ def test_reachability_a_real_prop_row_is_graded_only_through_the_settler():
     graded, ungraded = bs.grade_population([record], {}, extra_settler=settler)
     assert len(graded) == 1 and graded[0]["y"] == 1.0
     assert "player_prop" not in ungraded
+
+
+# --- player cards, SYNDICATE_SOCCER_CARD_GRADING (soccer-owner 2026-12-08) --------------------
+
+
+def _box_with_cards(cards):
+    """The real 09-16 export with `yellow_cards` / `red_cards` added to every Barcelona player
+    (0 / 0 unless `cards` names them), as a box recorded with the switch on would carry."""
+    payload = json.loads((FIXTURES / BOX_0916.replace("/", "__")).read_text(encoding="utf-8"))
+    box = payload["match_box"]["401882871"]
+    for side in box["players"].values():
+        for player in side["players"]:
+            yellow, red = cards.get(player["player_name"], (0, 0))
+            player["yellow_cards"], player["red_cards"] = yellow, red
+    return json.dumps(payload)
+
+
+def test_cards_off_still_refuse_even_on_a_box_with_cards(monkeypatch):
+    monkeypatch.delenv("SYNDICATE_SOCCER_CARD_GRADING", raising=False)
+    settler = _settler(fetch_export=_fixture_fetch({BOX_0916: _box_with_cards({"Dani Olmo": (1, 0)})}))
+    assert _settle(f"{BARCA}|player_to_receive_card|dani olmo|full|yes|", settler) == (None, "cards_not_gradeable")
+
+
+def test_cards_on_settle_from_the_box(monkeypatch):
+    monkeypatch.setenv("SYNDICATE_SOCCER_CARD_GRADING", "on")
+    settler = _settler(fetch_export=_fixture_fetch({BOX_0916: _box_with_cards({"Dani Olmo": (1, 0), "Lamine Yamal": (0, 1)})}))
+    assert _settle(f"{BARCA}|player_to_receive_card|dani olmo|full|yes|", settler) == ("win", None)
+    assert _settle(f"{BARCA}|player_to_receive_red_card|lamine yamal|full|yes|", settler) == ("win", None)
+    # A red with no yellow still counts as "receives a card".
+    row, view = _row(f"{BARCA}|player_to_receive_card|dani olmo|full|yes|", player_name="lamine yamal")
+    assert settler(row, view) == ("win", None)
+    # Played, no card.
+    row, view = _row(f"{BARCA}|player_to_receive_card|dani olmo|full|yes|", player_name="maguette gueye")
+    assert settler(row, view) == ("loss", None)
+    # A yellow is not a red.
+    row, view = _row(f"{BARCA}|player_to_receive_red_card|lamine yamal|full|yes|", player_name="dani olmo")
+    assert settler(row, view) == ("loss", None)
+    # The `no` side inverts.
+    row, view = _row(f"{BARCA}|player_to_receive_card|dani olmo|full|yes|", side="no")
+    assert settler(row, view) == ("loss", None)
+
+
+def test_cards_on_did_not_appear_voids_and_an_old_box_refuses(monkeypatch):
+    monkeypatch.setenv("SYNDICATE_SOCCER_CARD_GRADING", "on")
+    settler = _settler(fetch_export=_fixture_fetch({BOX_0916: _box_with_cards({})}))
+    row, view = _row(f"{BARCA}|player_to_receive_card|dani olmo|full|yes|", player_name="jules kounde")
+    assert settler(row, view) == (None, "dnp_void")
+    # The fixture box itself was recorded without card counts: refuse, never a loss.
+    assert _settle(f"{BARCA}|player_to_receive_card|dani olmo|full|yes|", _settler()) == (None, "cards_not_gradeable")
