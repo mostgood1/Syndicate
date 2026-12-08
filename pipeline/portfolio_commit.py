@@ -1519,6 +1519,11 @@ def _polymarket_price_resolver(selected_date: str | None):
     joined = join_polymarket_to_board(markets, board_rows, selected_date=str(selected_date or ""))
     _join_elapsed_s = round(time.monotonic() - _join_started, 2)
     _capture_polymarket_quotes(joined, board_rows, selected_date)
+    # Display only, default off (`SYNDICATE_VENUE_LINE_PROBS`, lane portfolio-monitor 12-08): the venue's
+    # probability per joined line, for the Bet slip and the cheat sheets. Never raises.
+    from syndicate.features.shared.venue_line_probs import record_venue_line_probs
+
+    record_venue_line_probs("polymarket", joined, selected_date)
     age = None if fetched_at is None else round(time.time() - float(fetched_at), 1)
     print(
         f"[portfolio_commit] POLYMARKET_BOARD_JOIN elapsed_s={_join_elapsed_s} "
@@ -2050,6 +2055,10 @@ def _resolvers_from_markets(markets, selected_date: str | None = None):
     joined = join_kalshi_to_board(
         markets, board_rows, selected_date=str(selected_date or "")
     )
+    # Display only, default off (`SYNDICATE_VENUE_LINE_PROBS`): see the Polymarket twin above.
+    from syndicate.features.shared.venue_line_probs import record_venue_line_probs
+
+    record_venue_line_probs("kalshi", joined, selected_date)
     # THE DENOMINATOR FOR `alt_main_collisions`, AND IT IS NOT `board_rows`.
     # See the twin in `kalshi_odds_refresh.join_to_board` for the full argument:
     # the collision rate is per COLLAPSED KEY, and the first production reading
