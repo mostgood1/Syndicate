@@ -109,6 +109,7 @@ for m in k.markets_from_state(st, overlay=False):
         refused[(fam(m.get('ticker')), v.get('reason'))] += 1
 o = join_kalshi_to_board(mine, rows, selected_date=day) if mine else {'matches': []}
 mt = {x['ticker'] for x in o.get('matches') or []}
+kalshi_matches = o.get('matches') or []
 kalshi_tot = {(str(x.get('board_event_id')), float(x['line']), x.get('board_side')): float(x['kalshi_probability']) for x in o.get('matches') or [] if x.get('market') == 'totals' and x.get('line') is not None and x.get('kalshi_probability') is not None}
 unm = collections.Counter(fam(m['ticker']) for m in mine if m['ticker'] not in mt)
 tot = len(mine) + sum(refused.values())
@@ -240,6 +241,34 @@ if os.environ.get('CENSUS_TT_GAP'):  # matched team totals: venue (devigged per 
           'median', ab[len(ab) // 2] if ab else None, 'p90', ab[int(0.9 * len(ab))] if ab else None, 'max', ab[-1] if ab else None)
     for g in gaps[:3] + gaps[-3:]:
         print('  TTGAP', g)
+if os.environ.get('CENSUS_PROP_RUNG_GAP'):  # rung rows by basis vs each venue, devigged per contract (Kalshi o, Polymarket ms_list)
+    from syndicate.features.shared.market_keys import canonical_market_key as _ck
+    _pk = lambda ev, mk, pl, ln: (str(ev), _ck(sport, str(mk or '').lower()) or str(mk or '').lower(), str(pl or '').strip().lower(), float(ln))
+    rung = {}
+    for r in grid:
+        pr = r.get('projection') or {}
+        if r.get('kind') == 'prop' and r.get('player_name') and r.get('line') is not None and pr.get('model_prob_over') is not None and pr.get('basis'):
+            fam_ = 'blocks' if 'block' in str(r.get('market')).lower() else 'other'
+            rung[_pk(r.get('event_id'), r.get('market'), r.get('player_name'), r['line'])] = (float(pr['model_prob_over']), str(pr['basis']), fam_)
+    for venue, recs, cid, ev, side_k, prob_k in (('KALSHI', kalshi_matches, 'ticker', 'board_event_id', 'board_side', 'kalshi_probability'),
+                                                  ('POLYMARKET', ms_list, 'polymarket_slug', 'event_id', 'side', 'polymarket_probability')):
+        per = {}
+        for x in recs:
+            if not x.get('player_name') or x.get('line') is None or x.get(prob_k) is None:
+                continue
+            per.setdefault(x[cid], {})[str(x.get(side_k)).lower()] = (float(x[prob_k]), x)
+        cells = collections.defaultdict(list)
+        for c, sides in per.items():
+            if 'over' not in sides or 'under' not in sides:
+                continue
+            po, x = sides['over']; pu = sides['under'][0]
+            hit = rung.get(_pk(x.get(ev) or x.get('event_id'), x.get('market'), x.get('player_name'), x['line']))
+            if hit is None or po + pu <= 0:
+                continue
+            cells[(hit[1], hit[2])].append(po / (po + pu) - hit[0])
+        for (basis, fam_), g in sorted(cells.items()):
+            ab = sorted(abs(v) for v in g)
+            print(f'  RUNGGAP {venue} {basis} {fam_}: n {len(g)} mean signed {sum(g)/len(g):+.3f} median {ab[len(ab)//2]:.3f} p90 {ab[int(0.9*len(ab))]:.3f}')
 if os.environ.get('CENSUS_LADDERS'):
     print('  ladder_counts', o.get('ladder_counts'))
     for smp in o.get('ladder_samples') or []:

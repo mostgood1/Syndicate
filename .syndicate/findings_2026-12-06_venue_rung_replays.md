@@ -448,3 +448,9 @@ Asked by the coordinator for the college owner (d27f6ac09) and the NHL owner (ca
   team total matched, Houston @ Alabama included (6 of 6, clubs checked by line: hou 81.5-85.5, ala 70.5-74.5); gap
   n 240, median 1.3 pp, p90 3.3. Codes that do not alias (stjohn, morgst, gmsn, umkc on 12-08) keep the role path,
   so a neutral-site swap there stays unmatched rather than guessed.
+- 12:35Z, the basketball owner's prop-rung extension (c6998684d), 12-08 NBA replay (`CENSUS_PROP_RUNG_GAP`, new:
+  per-contract devig vs the rung row's model_prob_over, by basis). Off -> EXTEND+BLOCKS on: Kalshi 1,127 -> 1,198
+  matched (unmatched-classified 79 -> 8), Polymarket 1,127 -> 1,175. Gap medians (p90): anchored non-blocks Kalshi
+  0.027 (0.071) n 319, Polymarket 0.030 (0.077) n 414 (unchanged from off); anchored blocks Kalshi 0.095 (0.202)
+  n 10, Polymarket 0.105 (0.180) n 11; unanchored non-blocks Kalshi 0.048 (0.127) n 42, Polymarket 0.055 (0.202)
+  n 20, both venues above us (mean signed +0.033 / +0.056); unanchored blocks Polymarket n 2 at 0.29.
