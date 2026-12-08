@@ -473,3 +473,8 @@ Asked by the coordinator for the college owner (d27f6ac09) and the NHL owner (ca
   Polymarket +0.028 / +0.014 / +0.058, n 2-3); `player` rows do not (Kalshi <10% +0.100 n 6, 10-30% +0.060 n 12,
   30-50% -0.005 n 13; Polymarket +0.088 n 3, +0.098 n 6, -0.017 n 5). Anchored reference unchanged: <10% +0.02,
   10-30% ~0 (Kalshi -0.003, Polymarket -0.014). Cells of 2-13: direction only.
+- 13:03Z, standing optimization: TEAM-TOTAL ladders now ride `SYNDICATE_POLYMARKET_GAME_TOTAL_RUNG_DROP` (absent = off; same
+  cap: at most a third of a ladder dropped, else whole). Found on Boston @ Atlanta: Boston's whole 19-rung tt ladder
+  (91.5-127.5) refused `ladder_not_monotonic` for two stale tail quotes. 12-08 replay, switch off -> on (team-total
+  switches on for all leagues): NBA matched 1,163 -> 1,184, tt sides 164 -> 236; NCAAB 1,776 -> 1,798 (game totals
+  and tt together), tt sides 498 -> 512; NHL 1,343 -> 1,343, tt sides 234 -> 239.

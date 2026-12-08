@@ -1864,7 +1864,9 @@ def _prop_rung_drop_on() -> bool:
 # (over and under asks summing to ~1.2). With this on, a game TOTALS ladder drops only its out-of-order rungs, under the
 # same cap as props (`_monotonic_rung_keep`: at most a third of the rungs, else the whole ladder still goes), so a ladder
 # whose over/under mapping is flipped -- the soccer failure this check was built for -- still refuses whole. Spreads are
-# NOT covered: a spread ladder's order also depends on which club the rung names.
+# NOT covered: a spread ladder's order also depends on which club the rung names. TEAM TOTALS (`totals@tt:<role>`, one
+# club's ladder) are covered by the same switch from 12-08: Boston's 12-08 ladder (19 rungs, 91.5-127.5) went whole for
+# stale tail quotes (Over 0.23 at 119.5 then 0.26 at 121.5) while its middle rungs were clean.
 GAME_TOTAL_RUNG_DROP_ENV = "SYNDICATE_POLYMARKET_GAME_TOTAL_RUNG_DROP"
 
 
@@ -3705,7 +3707,7 @@ def _join_polymarket_to_board_impl(
             # PROP LADDERS ONLY, behind PROP_RUNG_DROP_ENV: drop just the rungs out of order, when that is few.
             _keep = _monotonic_rung_keep(ordered, side_name) if (
                 ("|" in market_name and _prop_rung_drop_on())
-                or (market_name == "totals" and _game_total_rung_drop_on())
+                or ((market_name == "totals" or market_name.startswith("totals@tt:")) and _game_total_rung_drop_on())
             ) else None
             if _keep is not None:
                 _bad = [i for _l, _p, i in ordered if i not in _keep]
