@@ -69,6 +69,7 @@
     live_cell_not_proven: "market not proven live",
     pregame_cell_not_proven: "market not proven pregame",
     rule_dropped_by_record: "rule dropped on its own record",
+    board_past_sla: "the board behind it was too old",
   };
   let phase = "live";
   let data = null;
@@ -132,6 +133,12 @@
     const out = await postPlaced({ pick_id: b.dataset.pick, undo: true });
     if (!out.ok) b.textContent = out.error || "failed"; else load();
   });
+  // Board vintage: how old the build behind this pick is, and how old the book's own quote was when it was read.
+  const ageText = (p) => {
+    const fmt = (s) => s === null || s === undefined ? "?" : (s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+    if (p.board_age_seconds === undefined) return "";
+    return `<span title="board built ${esc(p.board_built_at || "")}">board ${fmt(p.board_age_seconds)} old · quote ${fmt(p.book_seen_age_seconds)}</span>`;
+  };
   function render() {
     const list = document.getElementById("list");
     if (!data) return;
@@ -156,7 +163,8 @@
           <div class="row1"><span class="badge ${lvl}">${lvl === "bet" ? "BET" : "LEAN · half stake"}</span>
             <span>${esc(p.phase.toUpperCase())}</span><span>${esc(String(p.sport).toUpperCase())}</span><span>${game}</span>
             ${p.period ? `<span>period ${esc(p.period)}</span>` : ""}
-            ${exp !== null ? `<span>${exp > 0 ? `good for about ${exp} s` : "expired"}</span>` : ""}</div>
+            ${exp !== null ? `<span>${exp > 0 ? `good for about ${exp} s` : "expired"}</span>` : ""}
+            ${ageText(p)}</div>
           <div class="action">${esc(p.book_label)}: ${esc(sideText(p))} at ${am(p.price)}</div>
           <div class="take">Take it at ${am(p.take_at)} or better · stake ${p.stake_units} unit ($${esc(p.stake_dollars)})${other}</div>
           <div class="meta">Why: ${esc(p.why)}. Model ${(p.p_model * 100).toFixed(1)}% vs market ${(p.p_fair * 100).toFixed(1)}%

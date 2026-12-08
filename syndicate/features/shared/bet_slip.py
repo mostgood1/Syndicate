@@ -62,6 +62,10 @@ SHEET_FLAG = "SYNDICATE_BET_SLIP_SHEET_VALUE"
 PLACED_FLAG = "SYNDICATE_BET_SLIP_PLACED"
 PLACED_ID_PREFIX = "slip:"
 PLACED_UNDO_SECONDS = 600
+# BOARD VINTAGE (board-memory owner's ask, 2026-12-08): every pick carries the age of the grid build that made it, and
+# with `SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS` set (> 0) a pick whose build is older than that is not shown
+# (`board_past_sla`). Absent / 0 = off: today's behaviour (live picks still expire on their own 120 s TTL).
+BOARD_SLA_ENV = "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS"
 
 # Live: the pick must be acted on before the book catches up (the rail's G1 note: ~2 minutes).
 LIVE_PICK_TTL_SECONDS = 120
@@ -193,6 +197,15 @@ def sheet_value_enabled(env: Mapping[str, str] | None = None) -> bool:
 def placed_enabled(env: Mapping[str, str] | None = None) -> bool:
     raw = str((env if env is not None else os.environ).get(PLACED_FLAG) or "").strip().lower()
     return raw in {"1", "on", "true", "yes"}
+
+
+def board_sla_seconds(env: Mapping[str, str] | None = None) -> float | None:
+    raw = (env if env is not None else os.environ).get(BOARD_SLA_ENV)
+    try:
+        value = float(raw) if raw not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        value = 0.0
+    return value if value > 0 else None
 
 
 def active_rules(env: Mapping[str, str] | None = None) -> tuple[Rule, ...]:
@@ -1143,6 +1156,7 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
     built: dict[str, str] = {}
     checked = 0
     root = slip_dir()
+    sla = board_sla_seconds(env)
     for d in dates:
         for path in sorted(root.glob(f"slip_*_{d}.json")):
             doc = _read_json(path)
@@ -1152,11 +1166,16 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
             checked += int(doc.get("rows_checked") or 0)
             for k, v in (doc.get("not_a_pick") or {}).items():
                 not_a_pick[k] = not_a_pick.get(k, 0) + int(v or 0)
+            built_at = _parse_iso(doc.get("generated_at"))
+            board_age = round((now - built_at).total_seconds(), 1) if built_at is not None else None
             for p in doc.get("picks") or []:
                 exp = _parse_iso(p.get("expires_at"))
                 if exp is not None and exp <= now:
                     continue
-                picks.append(dict(p))
+                if sla is not None and (board_age is None or board_age > sla):
+                    not_a_pick["board_past_sla"] = not_a_pick.get("board_past_sla", 0) + 1
+                    continue
+                picks.append({**p, "board_built_at": doc.get("generated_at"), "board_age_seconds": board_age})
     record = _read_json(record_path()) or {}
     rule_rec = (record.get("rules") or {}) if isinstance(record, Mapping) else {}
     placed_on = placed_enabled(env)
@@ -1181,5 +1200,6 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
         "record": {k: record.get(k) for k in ("generated_at", "all", "levels", "sports")} if record else None,
         "books": [BOOK_LABELS[b] for b in BOOKS],
         "placed_enabled": placed_on,
+        "board_sla_seconds": sla,
         "placed_record": (record.get("placed") if placed_on and isinstance(record, Mapping) else None),
     }

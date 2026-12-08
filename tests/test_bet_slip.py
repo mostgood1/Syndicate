@@ -389,3 +389,14 @@ def test_open_manual_bets_contract_for_the_exposure_reader(root):
     assert [b["status"] for b in all_manual_bets(now=NOW)] == ["settled"]
     bs._write_json(bs.track_path("ncaab", DAY), {})
     assert [b["status"] for b in all_manual_bets(now=NOW + timedelta(hours=9))] == ["settled"]
+
+
+def test_board_vintage_on_every_pick_and_sla_refusal_is_off_by_default(root):
+    built = NOW - timedelta(hours=3)  # before the 00:10Z face-off, so the pregame pick has not expired
+    run([nhl_assists()], sport="nhl", now=built)
+    later = built + timedelta(minutes=20)
+    (p,) = bs.read_slip([DAY], now=later, env=ON)["picks"]
+    assert p["board_age_seconds"] == 1200.0 and p["board_built_at"]
+    out = bs.read_slip([DAY], now=later, env={**ON, "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS": "600"})
+    assert out["picks"] == [] and out["not_a_pick"]["board_past_sla"] == 1
+    assert len(bs.read_slip([DAY], now=later, env={**ON, "SYNDICATE_BET_SLIP_BOARD_SLA_SECONDS": "1800"})["picks"]) == 1
