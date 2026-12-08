@@ -637,8 +637,14 @@ def main(argv=None) -> int:
     prose = prose_paths_in_files_blocks(text, claim_set)
 
     if not args.quiet:
+        # "OPEN lanes holding claims", not "OPEN lanes": a lane with no Files claim
+        # (an owner lane, a read-only study) is OPEN and absent from `claim_set`.
+        # Labelled as a plain OPEN count, this read 52 beside lane_census's 59 on the
+        # same file (lead 2026-09-24, re-checked 2026-12-08) and looked like a bug.
+        n_open = len(re.findall(r"(?m)^### \S+ \u2014 OPEN\b", text))
         print(f"{args.path}: {len(re.findall(r'(?m)^### ', text))} headings, "
-              f"{len({s for s, _ in claim_set})} OPEN lanes, {len(claim_set)} claims")
+              f"{n_open} OPEN lanes ({len({s for s, _ in claim_set})} holding claims), "
+              f"{len(claim_set)} claims")
         print()
 
     # DISJOINT DECLARED SECTIONS ARE NOT A CONTEST, and the guard already treats

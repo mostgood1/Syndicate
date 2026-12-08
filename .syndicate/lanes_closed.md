@@ -20204,3 +20204,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 09:47Z (3:47 AM CST) read 1 SAFE of 10 CLOSED; moved closed-lane-archive-20261207-2336. 9 WAIT (8 college/ncaab children: owner 4015c490 idle 39m; window-1208-batch: block modified 46m ago). Table and Part B in .syndicate/log/2026-12-08.md. Betting change no.
+
+### closed-lane-archive-20261208-0803 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9eddd31b-2a9c-4b07-bf06-744d536d4d9d
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 at 14:03Z (8:03 AM CST): 1 SAFE of 11 CLOSED; moved closed-lane-archive-20261208-0346. Table and waits in .syndicate/log/2026-12-08.md.

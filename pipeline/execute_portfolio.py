@@ -1245,6 +1245,27 @@ def _run_execution(
             if routed is not None:
                 request, order_submit = routed.request, routed.submitter
 
+        # LIVE MAKER-ONLY PAUSE [2026-12-08, user decision "Pause now, then earn it", lane
+        # live-paper-first-gate, LOAN of this seam from polymarket-stale-cancel e57d2f616]. With
+        # SYNDICATE_LIVE_MAKER_ONLY=on, a LIVE order that the maker pilot did not route (every
+        # Polymarket order, every Kalshi order the pilot declined) is refused by name. The arm
+        # stays set, so the pilot and live exits keep running. The paper harness runs mode=paper
+        # and never reaches this. Off = byte-identical.
+        if mode == LIVE and batch is None and order_submit is submitter:
+            from syndicate.features.shared import live_maker_only as _maker_only
+
+            if _maker_only.enabled():
+                skipped += 1
+                refused[_maker_only.REFUSAL] = refused.get(_maker_only.REFUSAL, 0) + 1
+                print(
+                    f"[execute_portfolio] LIVE_TAKER_PAUSED venue={venue}"
+                    f" ticker={getattr(request, 'venue_ticker', None)!r} sport={request.sport}"
+                    f" market={request.market} side={request.side}"
+                    f" stake={float(request.requested_stake_dollars):.2f} -- nothing written",
+                    flush=True,
+                )
+                continue
+
         before = batch.status_of(request) if batch is not None else _status_of(request)
         # A REJECTED order never reached the venue, so a fresh attempt is a
         # PLACEMENT, not a duplicate. Measured 2026-08-24T12:58Z: the retry
