@@ -1006,3 +1006,16 @@ fair-priced; the gap is the fair lagging the market (quote age / stale consensus
 model. This is the population, not the live book's orders: the registered test for orders stays section 13 (look 1 at
 400 bets in band 2-5). Candidate fix, NOT built (betting change, window + LOAD YES): a per-cell live price-EV haircut
 from `ev_gap_per_game`, default-off, read beside the section 13 look.
+
+## 21. Cheat-sheet box pass vs the population scorecard: does not transfer, nothing built (2026-12-07 ~11:40 PM CST, session a9fdc75f, evaluation owner)
+
+Lead (cheat-sheet owner via the coordinator): the sheet reconcile's box pass took NHL 11-30 from 53 to 82 of 82 graded,
+agreeing on 431 of 431; could the population grader reuse it. Read `scripts/reconcile_cheat_sheets.py`
+(`settle_open_props`, `BOX_SETTLED_SPORTS`): the pass grades sheet props the RECORDER NEVER HELD (the 11-30 WSL DNS outage
+left 29 sheet props with no population row), through the SAME composite settler the scorecard already uses
+(`population_outcomes.build_extra_settler`). The population scorecard grades only rows the recorder holds, and it
+already settles those from the box: 12-07 11:30Z, 28d, NHL ungraded 2.49% of 82,076 considered rows, of which dnp_void
+2.16% (a real void), name unmatched 0.15%, ambiguous 0.12%, push 0.06%. NBA 2.2%, NFL 3.5% (dnp 2.8%), NCAAB 2.0%.
+So there are no lost graded rows for the pass to recover; adding sheet-only lines would change the population the
+scorecard measures, not repair it. The losses that ARE large sit elsewhere: soccer 35.5% ungraded (cards not
+gradeable 13.6%, dnp_void 10.3%) and NCAAF player_absent_unverifiable 3.1%. Lead for those stays with the soccer owner.
