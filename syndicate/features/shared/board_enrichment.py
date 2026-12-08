@@ -2321,6 +2321,17 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
                       flush=True)
         except Exception:
             _LOGGER.exception("BOOK_GRID_TEAM_TOTAL_ROWS_FAILURE sport=nba date=%s", selected_date)
+        # NBA WINNING-MARGIN BUCKET ROWS (basketball owner, module 146086238; hook added by nhl-period-lines on
+        # request 12-08). ABSENT = OFF (`SYNDICATE_NBA_WINNING_MARGIN_ROWS`); edge withheld on every row.
+        try:
+            from syndicate.features.shared import nba_winning_margin_rows as _wm_rows
+
+            if _wm_rows.enabled() and isinstance(grid, list):
+                merged["winning_margin_rows"] = _wm_rows.add_winning_margin_rows(grid)
+                print(f"[board_enrichment] NBA_WINNING_MARGIN_ROWS date={selected_date} "
+                      f"{merged['winning_margin_rows']}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_WINNING_MARGIN_ROWS_FAILURE sport=nba date=%s", selected_date)
         # NBA PROP LADDER ROWS (lane basketball-owner, 2026-12-06; hook added by nhl-period-lines on request). ABSENT = OFF.
         try:
             from syndicate.features.shared import nba_prop_rung_rows
