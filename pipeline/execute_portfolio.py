@@ -764,7 +764,9 @@ def _run_execution(
     # day its budget back; incremented rather than re-read, because a re-read
     # between two placements in the same loop would still miss the one just
     # made if the store lags, and the local count cannot.
-    used = spent_today(normalized, venue=venue, mode=mode)
+    from syndicate.features.shared.execution_guard import budget_day_for_check
+
+    used = spent_today(budget_day_for_check(normalized, mode), venue=venue, mode=mode)
     print(
         f"[execute_portfolio] LIMITS date={normalized} mode={mode} venue={venue} "
         f"already={used} caps={caps}",
