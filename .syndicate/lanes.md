@@ -817,6 +817,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-08: lane nfl-segment-regrade-808 opened in this area by session 71e38346-b330-4696-bda3-4ebffedd0b2d (scripts/lane_open.py --area football). CLOSED 2026-12-08, GOAL MET (week 11 only; owed: user call on the registry h2h entry).
 - CHILD 2026-12-08: lane nfl-qb-change-adj opened in this area by session 617b553b-0e2f-4987-9bfc-2b4c6a617a73 (scripts/lane_open.py --area football).
 - CHILDREN 2026-12-08 ~1:00 PM CST: closed 5 (ncaaf-schedule-refresh, ncaaf-segment-regrade-805, football-model-rungs, ncaaf-margin-aware-endgame, ncaaf-q4-leader-grind) to meet the cap of 4. OPEN children: nfl-closegame-study, nfl-live-cells, nfl-qb-change-adj, ncaaf-total-close-anchor (PR #210). OWED here: football-model-rungs' NFL rung rows in the layer2 shortlist on the first NFL build, and its Polymarket NFL alt matches (portfolio-monitor). IDEA: NCAAF Q4 leader-grind (#808 v2), parked from ncaaf-q4-leader-grind. Betting change no.
+- CHILD 2026-12-08: lane ncaaf-total-close-anchor opened in this area by session 617b553b-0e2f-4987-9bfc-2b4c6a617a73 (scripts/lane_open.py --area football).
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -1322,6 +1323,17 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - Goal (verbatim): Run the pre-registered #763/#736 re-grade of college live half lines (.syndicate/findings_2026-11-16_college_segment_regrade.md) on nights 11-13..12-06 with grader blob dbcdcce69a22, read-only on the fleet, and record the eight tests and P1-P5 in RESULTS
 - **GOAL: MET** 2026-12-08 1:11 PM CST. result.json from one scored --grade run (attempt 1 aborted before any score: launcher interpreter lacked numpy); RESULTS in the findings file. Hypothesis HOLDS on 1,105 games: 0 of 8 pass, #763 pricing stays off, no decision owed. P1/P2/P3/P5 held, P4 failed. Nothing on the fleet changed. betting change: no
+
+### ncaaf-total-close-anchor — OPEN — opened 2026-12-08 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
+- Area: football
+- Goal: Default-off NCAAF pregame total anchor (SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR, 0..1): after shrink_rating_level, shift both teams' offense ratings so the sim's mean game total moves fraction alpha of the way to the market close, keeping margin and shape; held-out paired backtest on CFBD 2025 closes (L25) grading segment lines, not the full total alone. Lands default-off on main; a load needs the 12-22 window + LOAD YES (betting change).
+- Files: syndicate/features/ncaaf/total_anchor.py (NEW), tests/test_ncaaf_total_anchor.py (NEW), scripts/generate_smartsim2_ncaaf_projections.py (build_projection: the anchor block and its market_total keyword; main(): the anchor-only market read and the market_total argument), scripts/backtest_ncaaf_lines_props.py (L25 task market_total, the build_projection market_total argument, --close-anchor and --sample-offset only), .syndicate/findings_2026-12-08_ncaaf_total_close_anchor.md (NEW)
+- Hypothesis: The sim compresses totals toward the league; anchoring the level to the close makes the segment distributions drawn from the same game market-consistent, improving segment-total MAE and log score held-out.
+- Falsification test: On 2025 L25 paired games, alpha=1 does not improve segment-total MAE beyond the game-bootstrap CI, or margin MAE worsens (CI wholly > 0).
+- Verification: tests: off byte-identical, off != on reachability; findings with paired arms
+- Blocked by: none
+- STATUS 2026-12-08 ~10:15 AM CST: built default-off; first paired L25 grade, 325 even-id 2025 games: DIRECTIONAL (every total metric better, no CI clear). Odd-id half run with --sample-offset 1.
+- RESULT 2026-12-08 ~12:40 PM CST: odd half (319) replicates; POOLED 644 paired games PASS: full MAE -0.78 [-1.30,-0.24], full Brier at close -0.0185 [-0.036,-0.002], H1 MAE -0.37 [-0.66,-0.10], H2 -0.43 [-0.71,-0.17], Q1 -0.24, Q4 -0.21 (CIs clear), Q2/Q3 flat, margin -0.01 [-0.09,+0.07]. findings_2026-12-08_ncaaf_total_close_anchor.md. Landing default-off (PR #210). QUEUED for the 12-22 window: REFRESH_WORKER__SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR=1, a betting change, needs LOAD YES. Betting change no until loaded.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
