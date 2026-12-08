@@ -15,8 +15,10 @@ problem.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import os
+import threading
 import time
 from collections.abc import Sequence
 from typing import Any, Mapping
@@ -433,6 +435,69 @@ def run_execution(
                 print(f"[execute_portfolio] PAPER_FLUSH_FAILED {type(exc).__name__}: {exc}", flush=True)
 
 
+PAPER_BUILD_BATCH_ENV = "SYNDICATE_PAPER_BUILD_BATCH"
+_BUILD_BATCH = threading.local()
+
+
+def paper_build_batch_enabled() -> bool:
+    """Default OFF. Lane `portfolio-monitor` `[2026-12-08]`."""
+    return str(os.environ.get(PAPER_BUILD_BATCH_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@contextlib.contextmanager
+def paper_build_batch():
+    """ONE paper-ledger load and ONE write for every paper run inside the block (one board build).
+
+    `PaperLedgerBatch` already made each `run_execution` one read and one write, but a build makes several
+    paper runs (the unrestricted book, each `paper:<venue>` book, each ladder), so it still rewrote the
+    whole ledger once per run that placed anything. Measured by the decision-engine owner 12-08: 3-5
+    rewrites of a 5.9 MB ledger, ~7.2 s a build; the fleet log shows 380 `_persist` writes from the paper
+    path against 19 from settlement. Inside this block the runs share one batch and the write happens at
+    the exit, through the unchanged `_persist` (same compare-and-swap, same three-way merge).
+
+    PAPER ONLY, like the batch itself: a live run never joins it (`PaperLedgerBatch` refuses live), and
+    `_paper_batch_for_run` only shares a batch of the SAME mode. Off (the default), this yields and does
+    nothing, so every run keeps its own batch and flush. Not a betting change: it moves when paper rows
+    are written, never which bets are placed.
+    """
+    if not paper_build_batch_enabled():
+        yield None
+        return
+    holder: dict[str, Any] = {"batch": None}
+    prior = getattr(_BUILD_BATCH, "holder", None)
+    _BUILD_BATCH.holder = holder
+    try:
+        yield holder
+    finally:
+        _BUILD_BATCH.holder = prior
+        batch = holder.get("batch")
+        if batch is not None:
+            try:
+                written = batch.flush()
+                print(f"[execute_portfolio] PAPER_BUILD_BATCH_FLUSHED rows={written}", flush=True)
+            except Exception as exc:  # noqa: BLE001 -- a flush failure must not mask the caller's raise
+                print(f"[execute_portfolio] PAPER_FLUSH_FAILED build_batch {type(exc).__name__}: {exc}", flush=True)
+
+
+def _paper_batch_for_run(mode: str, batches: list[PaperLedgerBatch]) -> tuple[PaperLedgerBatch | None, bool]:
+    """(batch, shared). Live: no batch. Inside `paper_build_batch`: the build's batch, opened by the
+    first paper run. Otherwise a batch of this run's own, flushed by the run as before."""
+    if mode == LIVE:
+        return None, False
+    holder = getattr(_BUILD_BATCH, "holder", None)
+    if holder is not None:
+        batch = holder.get("batch")
+        if batch is None or batch.mode != mode:
+            if batch is not None:
+                batch.flush()
+            batch = PaperLedgerBatch(mode)
+            holder["batch"] = batch
+        return batch, True
+    batch = PaperLedgerBatch(mode)
+    batches.append(batch)
+    return batch, False
+
+
 def _run_execution(
     selected_date: str,
     *,
@@ -779,9 +844,7 @@ def _run_execution(
     # twice per new order. At 6.1 MB that held refresh-worker's board thread for
     # a median 189-304 s per build. Live keeps its per-order write-ahead through
     # `place_order`: a live row must exist before its send does.
-    batch = PaperLedgerBatch(mode) if mode != LIVE else None
-    if batch is not None:
-        batches.append(batch)
+    batch, shared_batch = _paper_batch_for_run(mode, batches)
     # Paper rows carry their approach tags; live rows keep their exact shape.
     selection = _paper_selection(plan, normalized, bool(scope)) if batch is not None else None
     # THE LADDER IS THE COMPLEMENT OF THE VENUE BOOK, across builds too: a bet the
@@ -1318,8 +1381,10 @@ def _run_execution(
                 "orders": int(used.get("orders") or 0) + 1,
             }
 
-    if batch is not None:
+    if batch is not None and not shared_batch:
         # Before the summary, so it counts this run's rows as it always has.
+        # A build-scoped batch flushes once at `paper_build_batch`'s exit; until then
+        # `_load` on this thread answers from it, so the summary still counts this run.
         batch.flush()
     summary = ledger_summary(normalized)
     print(

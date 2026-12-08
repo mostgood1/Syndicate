@@ -520,3 +520,18 @@ a build. Tests: tests/test_board_build_kalshi_skip_when_fresh.py (5, off != on).
 Decision-record write: `DECISION_RECORD_WRITTEN` elapsed_s 4.1 / 5.8 for 4,984 / 4,944 records today, not
 ~27 s; the file is `syndicate/features/shared/decision_record.py`, area decision-engine (owner lane
 syndicate-decision-engine), not portfolio-monitor.
+
+## 2026-12-08 ~14:30Z (8:30 AM CST) -- paper ledger rewrites per build (lead from the decision-engine owner)
+
+Fleet refresh-worker.log: 380 `KEYVALUE_WRITE_LARGE ... execution_ledger.json` (~5.89 MB each) from the
+paper path (`execution_ledger._persist <- PaperLedgerBatch.flush <- execute_portfolio`) against 19 from
+paper_settlement. `PaperLedgerBatch` is per `run_execution`, and a build makes one run per book
+(unrestricted, each `paper:<venue>`, each ladder), so every book that places anything rewrites the ledger.
+Built, default OFF: `SYNDICATE_PAPER_BUILD_BATCH` + `execute_portfolio.paper_build_batch()` -- inside the
+block every paper run shares one batch and the ledger is written once at the exit (unchanged `_persist`,
+same CAS + merge); live never joins. Not a betting change (when paper rows are written, not which bets).
+INERT UNTIL THE CALLER WRAPS: the three `run_execution` calls are in `pipeline/intelligence_state.py`
+(~8040-8130), claimed by lane web-request-stall-fix (and PR 201 edits the settlement block right after),
+so the 2-line `with paper_build_batch():` wrap is surfaced, not made. Edited execute_portfolio.py, which
+lane polymarket-stale-cancel also lists (execution area; portfolio-monitor is the area owner).
+Tests: tests/test_paper_build_batch.py (5, off != on: 2 writes -> 1); paper batch + execute suites 123 pass.
