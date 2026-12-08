@@ -66182,3 +66182,17 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - CONFOUNDER for board memory's #153 refresh-worker reading (hold to 2026-12-11 05:00Z): refresh-worker's 12-08 08:41Z boot ended at 12:26Z; the reading's window restarts at 12:26:01Z.
 - Same class as the 11-09 WSL Store update: an OS auto-update restarting a fleet dependency. Proposed fix (needs the user's yes, host setting): add `redis-server` to `Unattended-Upgrade::Package-Blacklist` so Redis only updates at a drained up; separately, refresh_state_store could retry `BusyLoadingError` instead of raising (owner: fleet ops, default-off).
 - verify: refresh-worker pid 163003 up since ~12:26Z; redis pid 162916 up since 12:25:55Z; HEAD 5e5fa24fc unchanged.
+
+## 2026-12-08 13:49Z (7:49 AM CST) -- HOST CONFIG: Redis removed from Ubuntu unattended-upgrades (no restart)
+- betting change: no. No role restarted; no code or env changed.
+- On the user's own "Yes install BB and BC and stop redis" (13:46Z, oversight thread), after the 12-08 12:25:55Z unattended-upgrade Redis restart (entry above). Wrote /etc/apt/apt.conf.d/51syndicate-no-redis-autoupdate: Unattended-Upgrade::Package-Blacklist redis-server$, redis-tools$, redis$. Revert: delete the file.
+- verify: `python3 -c apt_pkg...value_list('Unattended-Upgrade::Package-Blacklist')` as root -> ['redis-server$', 'redis-tools$', 'redis$'] at 13:49Z. Redis updates now only by hand at a drained down/up.
+
+## 2026-12-08 13:44:50Z (7:44 AM CST) -- ENV: REFRESH_WORKER__SYNDICATE_NFL_LIVE_DISTRIBUTIONS=record, drained full down/up, no ff -- lane nfl-live-cells
+- betting change: no (record mode keeps each NFL live tick's margin/total histograms on the lane as `recordDistributions`; the 0.35-0.65 band refusal and every published price are unchanged; cells mode and any priced cell wait for a window + LOAD YES)
+- code: unchanged, fleet HEAD 5e5fa24fc (the record code is PR 176 3c2c868a1, already an ancestor). The NFL live re-sim runs on refresh-worker only (12-08 log read: nfl_live_resim tick lines there, 0 on live-odds-worker), so the key is role-scoped.
+- gates: claims web / refresh-worker / live-odds-worker held by nfl-live-cells (TTL 5400 s, 13:40Z); env backup `/home/amyn/syndicate-prod/local_production.env.bak-nflrecord-20261208T134023.788763433Z-214159`; env snapshot `run/env_before_nflrecord_1208.json`; drain 13:41Z; supervisor jobs IDLE (data-backup done 09:15-09:52Z); JOINT CLEAR preflight round 5 at 13:44:12Z (rw --expect refresh_worker_pid=new + NFL_LIVE_DISTRIBUTIONS=record vs baseline 163003 / ABSENT read 13:44:05Z; web + low --no-expectation, env unchanged).
+- load: kit_ff_down no_ff_needed, down 13:44:50-13:45:24Z, Start-ScheduledTask; refresh-worker BOOTED 13:45:33Z; undrained.
+- expect -> measured (13:46:38Z): refresh_worker_pid 163003 -> 218585; refresh-worker NFL_LIVE_DISTRIBUTIONS ABSENT -> record; web and live-odds-worker ABSENT (unchanged); fleet_role_env_reading compare OK (only refresh-worker added the key; instance id / WSL_INTEROP changed as every up); healthz 200; 0 Traceback lines on all three roles; `money: LIVE`; HEAD 5e5fa24fc.
+- revert: delete the `REFRESH_WORKER__SYNDICATE_NFL_LIVE_DISTRIBUTIONS=record` line (+ its comment) from local_production.env, then a drained down/up (absent = off).
+- verify: first NFL slate (TNF 12-10, ~7:15 PM CST): refresh-worker prints `[nfl_live_resim] LIVE_DISTRIBUTIONS_TICK mode=record recorded=N` with N > 0, and live_evidence/nfl rows carry extra.recordDistributions on in-band ticks. Read due 12-11 morning.

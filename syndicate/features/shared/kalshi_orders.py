@@ -212,9 +212,9 @@ def _side_to_kalshi(side: Any, market: Any = None, line: Any = None) -> str:
     # one contract per club plus `-TIE`, exactly as the moneyline above, so every leg is BUY YES on the ticker the join
     # stamped. Only while that env is on; off, `h2h_3_way` refuses as before.
     if market_key == "h2h_3_way" and raw in {"home", "away", "draw"}:
-        from syndicate.features.shared.kalshi_catalogue import nba_segment_winners_on
+        from syndicate.features.shared.kalshi_catalogue import nba_segment_winners_on, nhl_period_winners_on
 
-        if nba_segment_winners_on():
+        if nba_segment_winners_on() or nhl_period_winners_on():
             return "yes"
     if raw in {"home", "away"} and market_key.startswith("spreads"):
         return _spread_side_from_line(side, market, line)

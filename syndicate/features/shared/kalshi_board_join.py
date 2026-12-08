@@ -1178,9 +1178,9 @@ def _key_line(value: Any) -> tuple[bool, float | None]:
 
 
 def _team_totals_on() -> bool:
-    from syndicate.features.shared.kalshi_catalogue import team_totals_on
+    from syndicate.features.shared.kalshi_catalogue import any_team_totals_on
 
-    return team_totals_on()
+    return any_team_totals_on()  # NBA `SYNDICATE_KALSHI_TEAM_TOTALS` or NHL `SYNDICATE_KALSHI_NHL_TEAM_TOTALS`
 
 
 def _subject_slot(market: Any, player_name: Any, team: Any) -> str:

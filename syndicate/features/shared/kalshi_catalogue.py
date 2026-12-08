@@ -1901,16 +1901,47 @@ def _env_on(name: str) -> bool:
 NBA_SEGMENT_WINNERS_ENV = "SYNDICATE_KALSHI_NBA_SEGMENT_WINNERS"
 _NBA_SEGMENT_WINNER_SERIES: dict[str, str] = {"KXNBA1H": "h1", "KXNBA1Q": "q1", "KXNBA2Q": "q2", "KXNBA3Q": "q3"}
 _NBA_SEGMENT_CLUB_WINS = re.compile(
-    r"^\s*(?P<team>[^:?]+?)\s+wins\s+the\s+(?P<ord>1st|2nd|3rd|4th)\s+(?P<unit>half|quarter)\s*\??\s*$",
+    r"^\s*(?P<team>[^:?]+?)\s+wins\s+the\s+(?P<ord>1st|2nd|3rd|4th)\s+(?P<unit>half|quarter|period)\s*\??\s*$",
     re.IGNORECASE,
 )
 _NBA_SEGMENT_TIE = re.compile(
-    r"^\s*(?:tie\s+in\s+the\s+(?P<o1>1st|2nd|3rd|4th)\s+(?P<u1>half|quarter)"
-    r"|(?P<o2>1st|2nd|3rd|4th)\s+(?P<u2>half|quarter)\s+tie)\s*\??\s*$",
+    r"^\s*(?:tie\s+in\s+the\s+(?P<o1>1st|2nd|3rd|4th)\s+(?P<u1>half|quarter|period)"
+    r"|(?P<o2>1st|2nd|3rd|4th)\s+(?P<u2>half|quarter|period)\s+tie)\s*\??\s*$",
     re.IGNORECASE,
 )
 _ORDINAL_SEGMENT = {("1st", "half"): "h1", ("2nd", "half"): "h2", ("1st", "quarter"): "q1",
-                    ("2nd", "quarter"): "q2", ("3rd", "quarter"): "q3", ("4th", "quarter"): "q4"}
+                    ("2nd", "quarter"): "q2", ("3rd", "quarter"): "q3", ("4th", "quarter"): "q4",
+                    ("1st", "period"): "p1", ("2nd", "period"): "p2", ("3rd", "period"): "p3"}
+
+# NHL PERIOD WINNERS, THREE-WAY, AND NHL TEAM TOTALS, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-08). ABSENT = OFF.
+#
+# 'Vegas wins the 1st period' / '1st period tie' (KXNHL1P..3P, 90 on 12-08, all `unreadable_title`): one contract per
+# club plus TIE, so a three-way -- the NHL owner's `h2h_3_way` rows at p1-p3 (ca9cdc659, SYNDICATE_NHL_TEAM_ROWS) are
+# this wager. Same grammar and join path as the NBA segment winners above.
+# 'Vegas over 5.5 goals scored' (KXNHLTEAMTOTAL, 100 on 12-08, `recognised_but_no_board_market`): one club's goals,
+# against the owner's `team_totals` rows. Kalshi's rules text is empty in our catalogue, so whether overtime and the
+# shootout goal count is UNREAD; the owner's rows carry hockeysim's settled per-club goals. Both rows withhold edge.
+NHL_PERIOD_WINNERS_ENV = "SYNDICATE_KALSHI_NHL_PERIOD_WINNERS"
+_NHL_PERIOD_WINNER_SERIES: dict[str, str] = {"KXNHL1P": "p1", "KXNHL2P": "p2", "KXNHL3P": "p3"}
+NHL_TEAM_TOTALS_ENV = "SYNDICATE_KALSHI_NHL_TEAM_TOTALS"
+_NHL_TEAM_TOTAL_SERIES: dict[str, str] = {"KXNHLTEAMTOTAL": "full"}
+_NHL_TEAM_GOALS_SCORED = re.compile(
+    r"^\s*(?P<team>[^:?]+?)\s+(?P<direction>over|under)\s+(?P<line>\d+(?:\.\d+)?)\s+goals\s+scored\s*\??\s*$",
+    re.IGNORECASE,
+)
+
+
+def nhl_period_winners_on() -> bool:
+    return _env_on(NHL_PERIOD_WINNERS_ENV)
+
+
+def nhl_team_totals_on() -> bool:
+    return _env_on(NHL_TEAM_TOTALS_ENV)
+
+
+def any_team_totals_on() -> bool:
+    """The NBA team-total switch OR the NHL one: what the join's club-keyed subject slot follows."""
+    return team_totals_on() or nhl_team_totals_on()
 
 
 # NBA DOUBLE-DOUBLE / TRIPLE-DOUBLE, ADMITTED BY ENV (lane portfolio-monitor, 2026-12-08). ABSENT = OFF.
@@ -1950,9 +1981,15 @@ def nba_segment_winners_on() -> bool:
 
 def _parse_nba_segment_winner(series: str, title: str) -> dict[str, Any] | None:
     """A three-way NBA segment-winner leg, or None. Only for the admitted series, only while the env is on."""
-    if not nba_segment_winners_on() or series not in _NBA_SEGMENT_WINNER_SERIES:
+    nba = nba_segment_winners_on() and series in _NBA_SEGMENT_WINNER_SERIES
+    nhl = nhl_period_winners_on() and series in _NHL_PERIOD_WINNER_SERIES
+    if not (nba or nhl):
         return None
     text = " ".join(str(title or "").split())
+    if nhl and not re.search(r"\bperiod\b", text, re.IGNORECASE):
+        return None  # an NHL series reads only period titles (and an NBA one never does: its units are half/quarter)
+    if nba and re.search(r"\bperiod\b", text, re.IGNORECASE):
+        return None
     match = _NBA_SEGMENT_TIE.match(text)
     if match:
         ordinal = (match.group("o1") or match.group("o2")).lower()
@@ -1992,6 +2029,10 @@ def _env_series_segment(key: str) -> str | None:
         return _TEAM_TOTAL_SERIES[key]
     if nba_segment_winners_on() and key in _NBA_SEGMENT_WINNER_SERIES:
         return _NBA_SEGMENT_WINNER_SERIES[key]
+    if nhl_period_winners_on() and key in _NHL_PERIOD_WINNER_SERIES:
+        return _NHL_PERIOD_WINNER_SERIES[key]
+    if nhl_team_totals_on() and key in _NHL_TEAM_TOTAL_SERIES:
+        return _NHL_TEAM_TOTAL_SERIES[key]
     return None
 
 
@@ -2380,6 +2421,17 @@ def _parse_title(title: str) -> dict[str, Any] | None:
                 "line": float(match.group("line")),
                 "side": match.group("direction").strip().lower(),
                 "title_segment": period,
+            }
+    if nhl_team_totals_on():
+        match = _NHL_TEAM_GOALS_SCORED.match(title)
+        if match:
+            return {
+                "grammar": GRAMMAR_TEAM_SPREAD,
+                "subject": match.group("team").strip(),
+                "stat_text": "team_totals",
+                "line": float(match.group("line")),
+                "side": match.group("direction").strip().lower(),
+                "title_segment": "full",
             }
     if team_totals_on():
         match = _TEAM_POINTS_SCORED.match(title)

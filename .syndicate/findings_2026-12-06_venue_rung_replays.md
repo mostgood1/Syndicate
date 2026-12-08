@@ -478,3 +478,20 @@ Asked by the coordinator for the college owner (d27f6ac09) and the NHL owner (ca
   (91.5-127.5) refused `ladder_not_monotonic` for two stale tail quotes. 12-08 replay, switch off -> on (team-total
   switches on for all leagues): NBA matched 1,163 -> 1,184, tt sides 164 -> 236; NCAAB 1,776 -> 1,798 (game totals
   and tt together), tt sides 498 -> 512; NHL 1,343 -> 1,343, tt sides 234 -> 239.
+
+## 2026-12-08 13:52Z (7:52 AM CST) -- Kalshi NHL period winners + team totals (lane portfolio-monitor, for the NHL owner)
+
+Switches, both absent = off: `SYNDICATE_KALSHI_NHL_PERIOD_WINNERS` (KXNHL1P/2P/3P -> h2h_3_way at p1/p2/p3, YES only)
+and `SYNDICATE_KALSHI_NHL_TEAM_TOTALS` (KXNHLTEAMTOTAL 'Vegas over 5.5 goals scored' -> team total, full game).
+Replay `venue_gap_census.py nhl 2026-12-08` with `SYNDICATE_NHL_TEAM_ROWS` on, Kalshi switches off vs on:
+
+- off: listed 1,391, classified 1,201, matched 1,038, refused 190 (KXNHL1P/2P/3P unreadable_title 90; KXNHLTEAMTOTAL
+  recognised_but_no_board_market 100).
+- on: classified 1,391, matched 1,228 (+190), refused 0. KXNHL1P-26DEC08VGKMTL legs map VGK -> away (+194),
+  MTL -> home (+186), TIE -> draw (+203), each YES on its own contract.
+- Still unmatched (163, unchanged): period totals/spreads (180 contracts, waiting on book period rows ~18:00Z) and
+  a handful of player props.
+- UNREAD: Kalshi's rules text for these series is empty in our catalogue, so whether OT/shootout counts toward the
+  team-total is not confirmed. Period winners are regulation-period only by construction. Keep TEAM_TOTALS off until
+  the rules are read. Tests: tests/test_kalshi_nhl_period_winners_team_totals.py (4); Kalshi suite has the same 9
+  pre-existing failures. Betting change: no (default-off; loading either switch is a window item, LOAD YES).
