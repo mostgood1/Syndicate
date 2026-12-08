@@ -1065,6 +1065,29 @@ def _run_execution(
 
                 # Pooled across live venues: the same game on Kalshi and Polymarket is one risk.
                 ec_held = _ec.held_live_orders(_ledger_load().get("orders") or [], event_id=request.event_id)
+                # MANUAL SPORTSBOOK BETS AS HELD LEGS [2026-12-08, lane portfolio-monitor]: Amyn's own DraftKings /
+                # Fanatics bets from the decision engine's "I placed this" log, so automation does not double the
+                # same game and outcome. Off unless SYNDICATE_EVENT_CONCENTRATION_MANUAL_EXPOSURE=shadow|on.
+                from syndicate.features.shared import manual_exposure as _mx
+
+                mx_mode = _mx.mode()
+                mx_legs = _mx.manual_held_legs(request.event_id) if mx_mode != "off" else []
+                if mx_mode == "shadow" and mx_legs:
+                    mx_would = _ec.verdict_for(
+                        request,
+                        list(ec_held) + mx_legs,
+                        cap=_ec.max_event_dollars(),
+                        placed_this_pass=ec_placed.get(request.event_id, ()),
+                    )
+                    print(
+                        f"[execute_portfolio] MANUAL_EXPOSURE_SHADOW event={request.event_id}"
+                        f" manual_legs={len(mx_legs)} manual_dollars={sum(l['requested_stake_dollars'] for l in mx_legs):.2f}"
+                        f" would={mx_would.action} reason={mx_would.reason} stake={mx_would.stake:.2f}"
+                        f" blocking_key={mx_would.blocking_key} -- shadow, order unchanged",
+                        flush=True,
+                    )
+                elif mx_mode == "on" and mx_legs:
+                    ec_held = list(ec_held) + mx_legs
                 ec = _ec.verdict_for(
                     request,
                     ec_held,
