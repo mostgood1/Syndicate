@@ -90,3 +90,18 @@ def test_on_an_unplaceable_segment_series_is_left_out_not_called_full(monkeypatc
     vlp.record_venue_line_probs("kalshi", KALSHI, DATE)
     full = {"event_id": "e1", "market": "totals", "segment": "full", "line": 111.5, "side": "over"}
     assert vlp.venue_line_probs_for(full, DATE) == {}
+
+
+def test_player_market_spellings_and_nan_moneyline_line_share_a_key():
+    from syndicate.features.shared import venue_line_probs as v
+
+    board = v.line_key(event_id="E", market="ASSISTS", segment="full", line=0.5, side="under", player="Logan Mailloux")
+    joined = v.line_key(event_id="E", market="player_assists", segment="full", line=0.5, side="under",
+                        player="logan  mailloux")
+    assert board == joined
+    assert v.line_key(event_id="E", market="Receiving Yards", segment="", line=50.5, side="over", player="A") == \
+        v.line_key(event_id="E", market="receiving yards", segment="", line=50.5, side="over", player="A")
+    assert v.line_key(event_id="E", market="h2h", segment="full", line=float("nan"), side="home") == \
+        v.line_key(event_id="E", market="h2h", segment="full", line=None, side="home")
+    # A team market keeps its `player_`-less name; a non-player market is never stripped.
+    assert "|player_x|" in v.line_key(event_id="E", market="player_x", segment="full", line=1, side="over")

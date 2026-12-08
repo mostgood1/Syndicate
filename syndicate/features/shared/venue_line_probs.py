@@ -44,15 +44,19 @@ def _norm(value: Any) -> str:
 
 def _line(value: Any) -> str:
     try:
-        return f"{float(value):g}"
+        line = float(value)
     except (TypeError, ValueError):
         return ""
+    return "" if line != line else f"{line:g}"  # NaN (a moneyline row read from a frame) is "no line"
 
 
 def _segment(row: Mapping[str, Any]) -> str:
     from syndicate.features.shared.kalshi_catalogue import segment_for_board_row
 
     return segment_for_board_row(row)
+
+
+_PLAYER_MARKET_ALIASES = {"sog": "shots_on_goal"}
 
 
 def _side(value: Any) -> str:
@@ -66,9 +70,15 @@ def line_key(*, event_id: Any, market: Any, segment: str, line: Any, side: Any, 
 
     `_alt` is dropped from the market (both joins key an alternate rung with its main line's market) and the
     full-game spellings collapse to `full` (MLB rows say `full_game`, the Kalshi series table says `full`)."""
-    m = _norm(market)
+    m = _norm(market).replace(" ", "_")
     if m.endswith("_alt"):
         m = m[: -len("_alt")]
+    if _norm(player):
+        # Player props are spelled per producer: the NHL board says `ASSISTS` / `SOG`, the joins say
+        # `player_assists`; the NFL board says `Receiving Yards`. One stat, one key (replay 12-08: 362 Kalshi
+        # NHL prop prices had no board row to land on before this).
+        m = m[len("player_"):] if m.startswith("player_") else m
+        m = _PLAYER_MARKET_ALIASES.get(m, m)
     seg = _norm(segment)
     seg = "full" if seg in {"", "full", "full_game", "game"} else seg
     return "|".join((_norm(event_id), m, seg, _line(line), _side(side), _norm(player), _norm(team)))
