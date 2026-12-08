@@ -96,3 +96,23 @@ in use). Recommended value 1500. Scope: ESPN-sourced leagues only (Belgian Pro L
 Primeira Liga); Understat and ASA rows are untouched. Team totals do not move (player shares re-normalise).
 **Setting it is a BETTING change** (ESPN-league scorer/assist prices). Owed before any load: a served-price replay on
 a rebuilt slate (the fits above score the input rate, not the priced row).
+
+## 5. Follow-up (2026-12-07 late evening): big-5 Understat rates are not shrunk at all
+
+Understat rows (big five) reach the engine unshrunk. Same production-shaped fit as s4
+(`C:/SyndicateProd/soccer_owner/prop_appear/stabfit_us.py`, `stabfit_us_ci.py`): the 2025 Understat row's rate,
+shrunk toward its (league, position-code) prior, scored by Poisson log-lik of 11,336 2026 big-5 appearances
+(1,190 players joined by name). Gain per appearance relative to today (no shrink), 95% CI by player bootstrap:
+
+| field -> outcome | S 360 | S 720 | S 1,500 | best |
+|---|---|---|---|---|
+| xg_per90 -> goals | **+0.0058 [+0.0022, +0.0101]** | +0.0057 [+0.0018, +0.0095] | +0.0042 [+0.0001, +0.0090] | 360 |
+| xa_per90 -> assists | +0.0032 [+0.0018, +0.0048] | **+0.0034 [+0.0014, +0.0055]** | +0.0026 [-0.0002, +0.0052] | 720 |
+
+Built default-off on the same branch (PR 192): `SYNDICATE_SOCCER_UNDERSTAT_RATE_SHRINK` (minutes; absent, malformed,
+<= 0 or > 20,000 = off = today). Position codes: the first of GK / D / M / F; "S" alone (substitute-only) takes the
+league prior. Audit `understat_rate_shrink`, log line `SOCCER_UNDERSTAT_RATE_SHRINK`. Recommended value 500 (inside
+both fields' flat optimum). It moves share from high-xG forwards toward the rest, which is the direction of s2's
+big-5 anytime miss (non-forwards 25% low, top strikers calibrated). **A BETTING change when set**; the same
+served-price replay is owed before any load. Note Understat is down since 11-18, so the rows it shrinks are frozen
+at that date; the shrink does not depend on fresh Understat data.
