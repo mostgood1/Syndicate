@@ -1,0 +1,33 @@
+env from role refresh-worker keys 329 backend keyvalue
+2026-11-03 no sim file
+[http_compression] HTTP_COMPRESSION pid=866341 gzip_responses=1 plain_responses=0 wire_bytes=51268 decoded_bytes=532192 saved_bytes=480924 ratio=10.38x refused_hosts=0 BILLED_saved_bytes=480924 BILLED_wire=51268 BILLED_responses=1 BILLED_ratio=10.38x
+2026-11-26 no sim file
+ast     n   4957/  2676 train w*=0.20 | test LL book 0.6690 w* 0.6704 current(w=0.0) 0.6690 model 0.7141 | w*-book +0.00145 CI95 [-0.00308,+0.00632] games 105
+blk     n    913/   380 train w*=0.20 | test LL book 0.6309 w* 0.6304 current(w=0.0) 0.6309 model 0.6671 | w*-book -0.00045 CI95 [-0.00619,+0.00550] games 104
+pra     n  12770/  7034 train w*=0.45 | test LL book 0.7128 w* 0.7008 current(w=0.05) 0.7104 model 0.7193 | w*-book -0.01197 CI95 [-0.02306,-0.00063] games 105
+pts     n  19237/ 10305 train w*=0.30 | test LL book 0.6773 w* 0.6732 current(w=0.0) 0.6773 model 0.6972 | w*-book -0.00415 CI95 [-0.00841,+0.00075] games 105
+reb     n   7559/  3982 train w*=0.10 | test LL book 0.6584 w* 0.6580 current(w=0.1) 0.6580 model 0.6899 | w*-book -0.00038 CI95 [-0.00195,+0.00117] games 105
+stl     n   1704/  1001 train w*=0.10 | test LL book 0.6678 w* 0.6667 current(w=0.05) 0.6672 model 0.6874 | w*-book -0.00111 CI95 [-0.00263,+0.00062] games 105
+threes  n   3616/  1954 train w*=0.15 | test LL book 0.6743 w* 0.6733 current(w=0.0) 0.6743 model 0.6971 | w*-book -0.00104 CI95 [-0.00441,+0.00181] games 105
+rows kept 76776
+ast     n   4906/  2654 w*=0.05 | test book 0.6619 w* 0.6623 cur(w=0.0) 0.6619 | w*-book +0.00042 CI95 [-0.00059,+0.00150] g 105
+blk     n    897/   377 w*=0.05 | test book 0.6357 w* 0.6351 cur(w=0.0) 0.6357 | w*-book -0.00053 CI95 [-0.00196,+0.00097] g 104
+pra     n  12406/  6845 w*=0.15 | test book 0.6825 w* 0.6827 cur(w=0.05) 0.6823 | w*-book +0.00013 CI95 [-0.00263,+0.00275] g 105
+pts     n  18886/ 10123 w*=0.05 | test book 0.6591 w* 0.6591 cur(w=0.0) 0.6591 | w*-book +0.00008 CI95 [-0.00050,+0.00067] g 105
+reb     n   7503/  3963 w*=0.00 | test book 0.6591 w* 0.6591 cur(w=0.1) 0.6588 | w*-book +0.00000 CI95 [+0.00000,+0.00000] g 105
+stl     n   1692/   998 w*=0.00 | test book 0.6697 w* 0.6697 cur(w=0.05) 0.6691 | w*-book +0.00000 CI95 [+0.00000,+0.00000] g 105
+threes  n   3590/  1936 w*=0.05 | test book 0.6588 w* 0.6593 cur(w=0.0) 0.6588 | w*-book +0.00047 CI95 [-0.00034,+0.00114] g 105
+pra 19804 hit 0.507 pb 0.517 pm 0.453
+  pb 0.00-0.10 n   293 hit 0.447 pb 0.037 pm 0.406
+  pb 0.30-0.45 n  4123 hit 0.408 pb 0.419 pm 0.377
+  pb 0.45-0.55 n  8503 hit 0.490 pb 0.497 pm 0.432
+  pb 0.55-0.70 n  6578 hit 0.592 pb 0.606 pm 0.529
+  pb 0.90-1.00 n   214 hit 0.514 pb 0.955 pm 0.477
+pts 29542 hit 0.481 pb 0.488 pm 0.435
+  pb 0.00-0.10 n   289 hit 0.388 pb 0.029 pm 0.401
+  pb 0.10-0.30 n   298 hit 0.258 pb 0.293 pm 0.273
+  pb 0.30-0.45 n 11063 hit 0.343 pb 0.360 pm 0.324
+  pb 0.45-0.55 n  8447 hit 0.499 pb 0.500 pm 0.443
+  pb 0.55-0.70 n  8762 hit 0.633 pb 0.637 pm 0.566
+  pb 0.70-0.90 n   439 hit 0.708 pb 0.706 pm 0.611
+  pb 0.90-1.00 n   208 hit 0.567 pb 0.964 pm 0.466
