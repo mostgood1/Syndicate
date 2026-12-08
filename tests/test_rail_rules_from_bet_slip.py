@@ -28,8 +28,14 @@ def _client():
     return app.test_client()
 
 
-def test_route_absent_switch_is_off_and_serves_no_rules(monkeypatch):
+def test_route_absent_switch_is_on(monkeypatch):
     monkeypatch.delenv(rw.RULES_SWITCH, raising=False)
+    body = _client().get("/api/rail-watch/sim-rules").get_json()
+    assert body["enabled"] is True and body["rules"]
+
+
+def test_route_off_serves_no_rules(monkeypatch):
+    monkeypatch.setenv(rw.RULES_SWITCH, "off")
     body = _client().get("/api/rail-watch/sim-rules").get_json()
     assert body["ok"] is True and body["enabled"] is False and body["rules"] == []
 
