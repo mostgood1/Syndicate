@@ -1245,11 +1245,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### college-venue-margin-anchor — OPEN — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - Area: college-basketball
 - Goal: Kalshi pre-tip spread-ladder margin anchor for college live re-sims with no book close (WNCAAB: 150 of 241 no-close games over 12-01..12-07), default-off SYNDICATE_COLLEGE_LIVE_VENUE_ANCHOR_LEAGUES, queued 12-22 window
-- Files: syndicate/features/college_basketball/venue_margin_anchor.py (NEW), tests/test_ncaab_live_venue_anchor.py (NEW), .syndicate/findings_2026-12-08_college_venue_anchor.md (NEW)
+- Files: syndicate/features/college_basketball/venue_margin_anchor.py (NEW), tests/test_ncaab_live_venue_anchor.py (NEW), .syndicate/findings_2026-12-08_college_venue_anchor.md (NEW), syndicate/features/ncaab/live_resim.py (LOAN from live-player-exit-gate, granted on main 0255949d4: margin_anchor_for, its anchor call site and the helpers above pregame_sim_margins only)
 - Hypothesis: The Kalshi 'wins by over X' ladder's 50% strike before tip agrees with the book close (measured 12-01..12-07: 61 games, median abs err 0.71, 93% within 3, max 4.4), so it can stand in where no book priced the game
 - Falsification test: median abs error vs close > 1.0 or any off!=on test failing
 - Verification: off == today byte for byte; on anchors a no-close game from the ladder; after a 12-22 load, the WNCAAB no_margin_anchor share falls from ~67%
-- Blocked by: the live_resim.py wiring waits for a loan from live-player-exit-gate (asked via the coordinator 2026-12-08)
+- Blocked by: none (loan granted 0255949d4)
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
