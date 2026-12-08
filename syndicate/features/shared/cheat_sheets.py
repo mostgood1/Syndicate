@@ -1494,6 +1494,41 @@ def _pick_price_featurable(card: Mapping[str, Any]) -> bool:
     return isinstance(odds, (int, float)) and not isinstance(odds, bool) and FEATURED_MIN_PRICE <= odds <= FEATURED_MAX_PRICE
 
 
+# PRICE BOOKS (default-off). The sheet prices every row at the best of ~6 books, and that best book is often one the
+# user cannot bet: measured 2026-12-08 over every graded sheet, Bovada priced 404 of 800 NBA Value bets (ROI -3.8%), with
+# Pinnacle and BetOnline behind it. With this switch (comma-separated bookmaker keys), each row is priced at the best
+# book IN THE LIST: its quote's price, bookmaker and book_prices are narrowed before any check runs, so the sections, the
+# record and the cross-game tickets all use a price the user can take. The no-vig fair is unchanged (it is the market's).
+# A row no listed book quotes keeps no price, so it cannot feature. Replay over the same sheets with the US-regulated
+# books (cs_value_usbooks.py): NBA Value 578 bets ROI -0.6% (today 800, -1.7%), NHL 279 -1.9% (311, +1.9%), NFL 106
+# -6.6% (86, -18.3%) -- volume kept, every ROI difference within noise. Absent = off = the best of every book.
+PRICE_BOOKS_ENV = "SYNDICATE_SHEETS_PRICE_BOOKS"
+
+
+def price_books() -> frozenset[str]:
+    raw = str(os.environ.get(PRICE_BOOKS_ENV) or "")
+    return frozenset(b.strip().lower() for b in raw.split(",") if b.strip())
+
+
+def restrict_books(row: dict[str, Any], books: frozenset[str] | None = None) -> dict[str, Any]:
+    """`row` with its quote narrowed to `books` (default: the switch). Unchanged when the switch is off or the row has
+    no quote. The board's fee is dropped when the book changes, so `board_fee` falls back to the new book's own fee."""
+    books = price_books() if books is None else books
+    quote = row.get("quote")
+    if not books or not isinstance(quote, Mapping):
+        return row
+    allowed = {b: p for b, p in (quote.get("book_prices") or {}).items() if b in books and decimal_odds(p)}
+    if not allowed and quote.get("bookmaker") in books and decimal_odds(quote.get("price")):
+        allowed = {quote["bookmaker"]: quote["price"]}
+    if not allowed:
+        return {**row, "quote": {**quote, "price": None, "bookmaker": None, "book_prices": {}}}
+    best = max(allowed, key=lambda b: decimal_odds(allowed[b]) or 0.0)
+    out = {**row, "quote": {**quote, "price": allowed[best], "bookmaker": best, "book_prices": allowed}}
+    if best != quote.get("bookmaker") and isinstance(row.get("score_v2"), Mapping):
+        out["score_v2"] = {k: v for k, v in row["score_v2"].items() if k != "fee_per_contract"}
+    return out
+
+
 # HELD-OUT PREGAME TOTALS (default-off). A sport listed in this switch (comma-separated, e.g. "ncaab") features no
 # pregame game total: no Syndicate pick or price play on a total, and a total that would be game-line "value" is stamped
 # `held_out` instead, so the sheet still shows it as a line but neither section nor the cross-game tickets carry it,
