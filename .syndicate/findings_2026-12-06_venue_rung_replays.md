@@ -536,7 +536,7 @@ so the 2-line `with paper_build_batch():` wrap is surfaced, not made. Edited exe
 lane polymarket-stale-cancel also lists (execution area; portfolio-monitor is the area owner).
 Tests: tests/test_paper_build_batch.py (5, off != on: 2 writes -> 1); paper batch + execute suites 123 pass.
 
-## 2026-12-08 ~11:15 AM CST -- venue join: each spreads side carries its own line (lead from fleet-ops-owner 12-07)
+## 2026-12-08 16:45Z (10:45 AM CST) -- venue join: each spreads side carries its own line (lead from fleet-ops-owner 12-07)
 
 `venue_odds_loop.all_game_line_rows` gave both spreads sides the grid's anchor line, which is the away
 handicap (`book_grid._anchor_line` negates the home leg), so every HOME spread row carried the away line.
