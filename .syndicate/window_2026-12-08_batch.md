@@ -1055,4 +1055,6 @@ earliest backup restored it byte for byte (`C:\tmp\w1208_batch\batch_dummy_rehea
 #### AW
 - LOAD YES 2026-12-07 4:58 PM CST, session da114c7f, to "Load answer for AW (web home embed row cap 600, WEB__SYNDICATE_HOME_EMBED_ROW_CAP) in tonight's 12-08 window": "yes install it, load AW"
 #### AX
+- LOAD YES 2026-12-07 7:43 PM CST, session da114c7f, to "Load answer for AX (NCAAB/WNCAAB live re-sim official-score fallback, SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK) in tonight's 12-08 window": "yes install it, load AX AY"
 #### AY
+- LOAD YES 2026-12-07 7:43 PM CST, session da114c7f, to "Load answer for AY (college live totals without a margin anchor, SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR) in tonight's 12-08 window": "yes install it, load AX AY"
