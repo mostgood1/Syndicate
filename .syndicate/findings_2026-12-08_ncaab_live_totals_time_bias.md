@@ -36,3 +36,15 @@ Research only, read-only (lane college-basketball-owner). Betting change: no.
 - **WNCAAB** (154 game-weights): spread-only 0.23853 beats the served spread + level 0.24033 by 0.0018 [-0.0025, +0.0058]. That is not significant, so nothing is queued.
 
 **What would fix the mechanism:** a college bonus free-throw mechanism in the engine, then a re-fit of the exact-target / end-game fields that were absorbing it (engine standard section 4.4), gated on the 2025-26 corpus harness (`scripts/ncaab_live_resim_backtest.py`). The engine file belongs to basketball-owner, so this goes to them as a lead.
+
+## PRE-REGISTRATION: WNCAAB live totals, spread-only vs served spread + level (written 2026-12-08 ~9:35 AM CST, before any 12-08 game)
+
+- **Test window:** WNCAAB game dates 2026-12-08..2026-12-21.
+- **Grade:** on or after 12-22, read by the college-basketball owner. The coordinator wakes me.
+- **Grader:** `C:\SyndicateProd\research\cbb_prereg_1208\bucket_level.py` (sha256 2a04a252060dcdd7...), run with `wncaab` and its date range moved to 11-14..12-21. Only steps dated 12-08..12-21 are scored.
+- **Arms:** A_spread_only (level=False) against A2_spread+level (level=True, served today), each refit walk-forward on every earlier date.
+- **Primary:** Brier(spread-only) - Brier(spread+level) on the scored steps, game-cluster bootstrap 2000 resamples, seed 20261208.
+  - **PASS iff the upper bound is < 0 AND at least 100 scored game-weights.**
+  - FAIL or too few games: nothing changes.
+- **On PASS:** the candidate is adding `wncaab` to `SYNDICATE_COLLEGE_TOTAL_SPREAD_ONLY_LEAGUES` (env list, refresh-worker refit). That is a BETTING change for a window and needs the user's LOAD YES.
+- **Baseline (11-14..12-07, 154 game-weights):** -0.0018 [-0.0058, +0.0025], not significant.
