@@ -1103,6 +1103,11 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # tournament, cheat-sheet scorecard and slip record already published and writes
     # evaluation/cell_grades/cell_grades_latest.json|.md; re-grades nothing; nothing reads it. Trial 12-08: 30 MB,
     # 0.3 s. 12:45Z: after the scorecard (11:30Z) and v2 (12:30Z).
+    # `strict-live-cells` (same lane, 2026-12-08; coordinator from the NHL owner: a live cell is PROVEN only on a
+    # strict read): grades live full-game h2h/spreads/totals and the rail's green/probation rules on the ledgers with
+    # rows whose game state is newer than the quote dropped; writes evaluation/cell_grades/strict_live_cells.json,
+    # which `cell-grades` reads. Read-only. Trial 12-08: 176 MB, 126 s for 19 days x 6 sports. 12:15Z: before it.
+    ScheduledJob("strict-live-cells", 12, 15, ("scripts/evaluation_feeds/strict_live_cells.py",)),
     ScheduledJob("cell-grades", 12, 45, ("scripts/publish_cell_grades.py",)),
 )
 
