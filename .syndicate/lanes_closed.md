@@ -20533,3 +20533,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: MET. owner_liveness --idle-min 240 read 13 of 13 CLOSED blocks SAFE; all 13 moved verbatim to lanes_closed.md with one pointer each (lanes.md 446,049 -> 433,842 B before this block); claims 507 and OPEN 59 unchanged; invariants equal to baseline (6 pre-existing contests). Moved: college-pregame-orientation, college-pregame-margin-width, college-rung-rows, college-polymarket-tokens, ncaab-resim-official-fallback, ncaab-model-key-exits, college-live-totals-without-anchor, college-rung-ladder-width, ncaab-live-spread-green-prereg, college-venue-margin-anchor, closed-lane-archive-20261208-2040, closed-lane-archive-20261208-2239, closed-lane-archive-20261209-0038. Table in .syndicate/log/2026-12-09.md.
+
+### closed-lane-archive-20261209-1146 — CLOSED 2026-12-09 (GOAL MET: 1 block archived) — opened 2026-12-09 — session 89288ff7-324e-4d69-9c54-a54cf12adca7
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261209-0736` (owner 18e60800 idle 243m, lastmod 248m; owner_liveness SAFE at 240m). Invariants identical to the origin/main baseline (same 6 contested files). Table in `.syndicate/log/2026-12-09.md`.

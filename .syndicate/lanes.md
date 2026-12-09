@@ -1153,10 +1153,10 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - WORK 2026-12-08 ~4:55 PM CST: BUILT DEFAULT-OFF on PR 232 (branch claude/project-thread-fu4pic). (1) `SYNDICATE_LIVE_SOCCER_ASIAN_LINES`: price_distribution_market prices soccer whole/quarter lines as q = win/(win+lose) over the half-stake legs; half lines unchanged; display path shares it. Fleet ledger 12-05..12-08 replay (survival from neighbouring half lines, same tick): spreads whole -16.7 -> -2.0 pp (n 2,956), totals whole -19.4 -> -7.7 (n 1,907; half baseline -4.9), spreads quarter +7.2 -> +0.7 (n 990), totals quarter +2.1 -> -4.6 (n 478). Falsification (> 3 pp below half) NOT met: totals whole 2.9 pp under. BETTING change when set: window + Amyn's LOAD YES. (2) `SYNDICATE_SOCCER_LIVE_BTTS_HISTORY` (record only, betting change no): live BTTS prob + sims into projection_history for a forward grade vs in-play books (12-07: 454 in-play btts quotes incl. Pinnacle/Polymarket). Live corners stays unpriced (H36 2026-11-15: +0.0099 [-0.0053, +0.0268] vs book). Tests 18 + 3 new, 173 related pass. Lead: other sports' whole lines have the same push shape (NFL key numbers) -> coordinator.
 - MERGED 2026-12-08 ~4:47 PM CST (user Amyn 'ok to merge 232', CI pytest-baseline + test pass): PR 232 squash f1bd1e8bd on main. Both switches default-off, NOT LOADED. To load: SYNDICATE_LIVE_SOCCER_ASIAN_LINES=on on the roles running the live join (BETTING change: betting-change window + Amyn's LOAD YES); SYNDICATE_SOCCER_LIVE_BTTS_HISTORY=on on the soccer live poller's role (record only, betting change no; needs the user's load go + the fleet env recipe). Merge itself: betting change no.
 
-### closed-lane-archive-20261209-1146 — CLOSED 2026-12-09 (GOAL MET: 1 block archived) — opened 2026-12-09 — session 89288ff7-324e-4d69-9c54-a54cf12adca7
+### closed-lane-archive-20261209-1608 — CLOSED 2026-12-09 (GOAL MET: 1 block archived) — opened 2026-12-09 — session bfe0cbe8-2dfe-48ce-bd14-2fbdcf09dc17
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
-- Verdict: GOAL MET. Moved `closed-lane-archive-20261209-0736` (owner 18e60800 idle 243m, lastmod 248m; owner_liveness SAFE at 240m). Invariants identical to the origin/main baseline (same 6 contested files). Table in `.syndicate/log/2026-12-09.md`.
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261209-1146` (owner 89288ff7 idle 244m, block 261m, SAFE at 240m); reading in `.syndicate/log/2026-12-09.md`.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1195,6 +1195,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261208-2239` — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 16dd6a17-07f5-4c97-9f15-edd746648722
 - `closed-lane-archive-20261209-0038` — CLOSED 2026-12-09 (GOAL MET: 1 block archived) — opened 2026-12-09 — session ed93a46a-668f-40dd-aa2a-f69b5774bd89
 - `closed-lane-archive-20261209-0736` — CLOSED 2026-12-09 (GOAL MET: 13 blocks archived) — opened 2026-12-09 — session 18e60800-9da3-4d26-b6de-496e105c7556
+- `closed-lane-archive-20261209-1146` — CLOSED 2026-12-09 (GOAL MET: 1 block archived) — opened 2026-12-09 — session 89288ff7-324e-4d69-9c54-a54cf12adca7
 - `college-live-totals-without-anchor` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-polymarket-tokens` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-pregame-margin-width` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
