@@ -109,3 +109,49 @@ def test_failure_mid_slate_leaves_grid_unchanged(monkeypatch):
     with pytest.raises(ValueError):
         G.apply_qb_change_edge_guard(grid, now=NOW, flags=flags)
     assert grid == before
+
+
+def _board_run(monkeypatch, tmp_path, env):
+    """Run the real board NFL branch with stubbed joins; the guard reads a real day file."""
+    from types import SimpleNamespace
+
+    from syndicate.features.nfl import sources as S
+    from syndicate.features.shared import board_enrichment as BE
+    from syndicate.features.shared import nfl_game_projections as NGP
+    from syndicate.features.shared import nfl_prop_projections as NPP
+    from syndicate.features.shared import nfl_segment_projections as NSP
+
+    if env is None:
+        monkeypatch.delenv(G.ENV, raising=False)
+    else:
+        monkeypatch.setenv(G.ENV, env)
+
+    def attach(grid, index):
+        for row in grid:
+            row["projection"] = {"model_prob_over": 0.6, "edge_vs_market_pct": 4.5}
+        return {"supported": True, "rows_with_projection": len(grid)}
+
+    monkeypatch.setattr(NGP, "load_nfl_game_projections", lambda d: SimpleNamespace(games=[1]))
+    monkeypatch.setattr(NGP, "attach_nfl_game_projections", attach)
+    monkeypatch.setattr(NSP, "load_nfl_segment_blocks", lambda *a, **k: {})
+    monkeypatch.setattr(NPP, "load_nfl_prop_projections", lambda d: SimpleNamespace(entries=[], season=2026, week=15))
+    (tmp_path / "qb_status_2099-12-14.json").write_text(json.dumps(_doc(-1, kickoff="2099-12-14T18:00:00Z")), "utf-8")
+    monkeypatch.setattr(S, "data_path", lambda name: tmp_path / name)
+    grid = [_row(start="2099-12-14T18:00:00Z")]
+    for row in grid:
+        row.pop("projection")
+    cov = BE._attach_projections_by_sport(grid, sport="nfl", selected_date="2026-12-14")
+    return grid, cov
+
+
+def test_BOARD_absent_is_byte_identical_and_on_differs(monkeypatch, tmp_path):
+    absent_grid, absent_cov = _board_run(monkeypatch, tmp_path, None)
+    off_grid, off_cov = _board_run(monkeypatch, tmp_path, "off")
+    on_grid, on_cov = _board_run(monkeypatch, tmp_path, "on")
+    assert json.dumps(absent_grid, sort_keys=True) == json.dumps(off_grid, sort_keys=True)
+    assert json.dumps(absent_cov, sort_keys=True, default=str) == json.dumps(off_cov, sort_keys=True, default=str)
+    assert "qb_change_guard" not in json.dumps(absent_cov, default=str)
+    assert absent_grid[0]["projection"]["edge_vs_market_pct"] == 4.5
+    assert on_grid != absent_grid  # reachability through the real board path
+    assert on_grid[0]["projection"]["edge_vs_market_pct"] is None
+    assert "qb_guard_withheld" in json.dumps(on_cov, default=str)

@@ -1978,6 +1978,20 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
         except Exception:
             _LOGGER.exception("BOOK_GRID_SEGMENT_PROJECTION_FAILURE sport=nfl date=%s", selected_date)
 
+        # QB-CHANGE EDGE GUARD (lane nfl-qb-change-adj, board-memory-owner OK 2026-12-09). DEFAULT OFF:
+        # absent runs nothing and adds no coverage key. After BOTH game joins, so the full-game spread the
+        # segment join priced is covered too. A failure logs and leaves the grid as the joins left it
+        # (the guard decides the whole slate before it writes any row).
+        try:
+            from syndicate.features.nfl import qb_change_guard as _qb_guard
+
+            if _qb_guard.guard_enabled() and isinstance(grid, list):
+                qb_counts = _qb_guard.apply_qb_change_edge_guard(grid)
+                game_coverage = {**game_coverage, **qb_counts}
+                print(f"NFL_QB_CHANGE_EDGE_GUARD date={selected_date} {qb_counts}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_QB_CHANGE_GUARD_FAILURE sport=nfl date=%s", selected_date)
+
         prop_coverage: dict[str, Any] = {"supported": True, "rows_with_projection": 0}
         try:
             from syndicate.features.shared.nfl_prop_projections import (
