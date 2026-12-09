@@ -526,6 +526,12 @@
   // blotter draws its first N rows and a "Show more" button instead of every row. A fleet CPU profile of the board's
   // first full render (12-08) put 4-7.5 s in renderBlotter for ~2,900 rows, most of it the table's innerHTML parse.
   const BOARD_ROW_WINDOW = {{ (board_row_window | default(0)) | int }};
+  // RENDER COALESCE (SYNDICATE_BOARD_RENDER_COALESCE; absent = off, lane surface-consistency-oversight 2026-12-08):
+  // a game-chip or price-edge arrival while a board query is in flight marks the board stale instead of redrawing it,
+  // and the query's own render (or, when it brings no new board, its `finally`) draws once. Measured in a browser on
+  // the fleet page: 4 full board renders in the first 9 s (embed, price edges, chips, the first query), the middle
+  // two redrawing a capped embed the query was about to replace.
+  const BOARD_RENDER_COALESCE = {{ 'true' if board_render_coalesce is defined and board_render_coalesce else 'false' }};
   const RAIL_EDGE_TIERS_ON = {{ 'false' if rail_edge_tiers_enabled is defined and not rail_edge_tiers_enabled else 'true' }};
   // Green by graded group + its reason (SYNDICATE_RAIL_EDGE_REASONS; absent = on): liveRailCellGrade in that block.
   const RAIL_EDGE_REASONS_ON = {{ 'false' if rail_edge_reasons_enabled is defined and not rail_edge_reasons_enabled else 'true' }};
@@ -2375,7 +2381,7 @@
     } catch (error) {
       return;
     }
-    if (!had && propPriceEdges && Object.keys(propPriceEdges.cells).length) renderBoardBody();
+    if (!had && propPriceEdges && Object.keys(propPriceEdges.cells).length) renderBoardBodySoon();
   }
   function propPriceEdgeCell(item, phase = "live") {
     if (!propPriceEdges || !item) return null;
@@ -2599,7 +2605,7 @@
         // A settled failure still unblocks the strip -- it must not hang on
         // "Loading…" forever just because this one fetch came back non-2xx.
         gameChipsLoadedOnce = true;
-        renderBoardBody();
+        renderBoardBodySoon();
         return;
       }
       const json = await res.json();
@@ -2735,13 +2741,13 @@
       gameChipsByMatchupLoose = byMatchupLoose;
       gameChipsByCanonical = byCanonical;
       gameChipsLoadedOnce = true;
-      renderBoardBody();
+      renderBoardBodySoon();
     } catch (err) {
       // Same reasoning as the !res.ok branch above -- a thrown fetch (offline,
       // aborted, bad JSON) must still unblock the strip rather than leaving it
       // on the loading placeholder indefinitely.
       gameChipsLoadedOnce = true;
-      renderBoardBody();
+      renderBoardBodySoon();
     }
   }
 
@@ -6239,7 +6245,18 @@
     return numeric(item && item.board_score);
   }
 
+  // See BOARD_RENDER_COALESCE: with a query in flight, defer to its render; otherwise draw now.
+  var boardRenderDeferred = false;  // var, not let: renderBoardBody can run before this line executes
+  function renderBoardBodySoon() {
+    if (BOARD_RENDER_COALESCE && currentIntelligenceRequest) {
+      boardRenderDeferred = true;
+      return;
+    }
+    renderBoardBody();
+  }
+
   function renderBoardBody() {
+    boardRenderDeferred = false;
     const uiState = captureBoardUiState();
     // #165: deriveGameCards populates gameKeyMergeMap as a side effect --
     // must run before matchesFilters (which reads it) is used below. Both
@@ -7101,6 +7118,8 @@
         else setRefreshStatus("Refresh failed", "error");
       } finally {
         currentIntelligenceRequest = null;
+        // A chip / price-edge arrival deferred to this query, and the query drew nothing (unchanged, or failed).
+        if (boardRenderDeferred) renderBoardBody();
       }
     })();
     return currentIntelligenceRequest;
