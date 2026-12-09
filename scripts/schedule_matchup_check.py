@@ -224,7 +224,10 @@ def chips(date: str) -> list[dict]:
     return list(payload.get("chips") or [])
 
 
-FINAL_STATES = frozenset({"final", "post", "completed", "complete", "postponed", "canceled", "cancelled"})  # nothing to sim
+FINAL_STATES = frozenset({"final", "post", "completed", "complete", "canceled", "cancelled"})  # nothing to sim
+# A postponed chip is skipped from the red count but listed: 12-09 La Liga Athletic @ Rayo read "postponed"
+# at 15:35Z and kicked off at 19:00Z with no pregame sim, so "postponed" is a claim to verify, not a final.
+POSTPONED_STATES = frozenset({"postponed", "delayed", "suspended"})
 
 
 def sim_check(chip_rows: list[dict], lo: str, hi: str) -> dict:
@@ -237,9 +240,14 @@ def sim_check(chip_rows: list[dict], lo: str, hi: str) -> dict:
     games = collections.Counter()
     missing = []
     finals = 0
+    postponed = []
     for c in chip_rows:
         day = str(c.get("start_time_utc") or "")[:10]
         if not (lo <= day <= hi):
+            continue
+        if str(c.get("state") or "").lower() in POSTPONED_STATES:
+            postponed.append({"sport": c.get("sport"), "league": c.get("league_display") or c.get("league") or "",
+                              "matchup": c.get("matchup"), "start": c.get("start_time_utc"), "state": c.get("state")})
             continue
         if str(c.get("state") or "").lower() in FINAL_STATES:
             # attach_interval_projections builds no intervals block for a FINAL chip by design, so a final
@@ -258,6 +266,7 @@ def sim_check(chip_rows: list[dict], lo: str, hi: str) -> dict:
         "window": [lo, hi],
         "games": sum(games.values()),
         "finals_skipped": finals,
+        "postponed": postponed,
         "no_sim": len(missing),
         "no_sim_with_plays": sum(1 for m in missing if m["plays"]),
         "by_league": [{"sport": s, "league": lg, "games": games[(s, lg)], "no_sim": n}
@@ -329,6 +338,8 @@ def main(argv: list[str] | None = None) -> int:
                   f"({report['no_sim_with_plays']} of them carry plays)", flush=True)
             for r in report["by_league"]:
                 print(f"  {r['sport']} {r['league'] or '-'}: {r['no_sim']} of {r['games']} with no sim", flush=True)
+            for pp in report.get("postponed") or []:
+                print(f"  POSTPONED (verify against the schedule) {pp['sport']} {pp['league']} | {pp['matchup']} | {pp['start']}", flush=True)
             for m in report["missing"]:
                 print(f"NOSIM {m['day']} {m['sport']} {m['league'] or '-'} | {m['matchup']} | plays {m['plays']}", flush=True)
         return 1 if report["no_sim"] else 0
