@@ -20421,3 +20421,110 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness at 240m SAFE 2 of 14 CLOSED; moved ncaab-segment-regrade-763, closed-lane-archive-20261208-1340 to lanes_closed.md (claims 507 and OPEN 59 unchanged; contested set identical to baseline). Table in .syndicate/log/2026-12-08.md.
+
+### college-pregame-orientation — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-05 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Pregame college model attaches when the odds feed and ESPN orient a NON-neutral game differently (Villanova/Saint Joseph's 12-05): restate the sim entry in the row's frame behind SYNDICATE_COLLEGE_PREGAME_JOIN_ORIENTATION, absent = off; a betting change, queued for a window
+- Files: syndicate/features/shared/college_game_projections.py (the lookup reversed branch + a reversed-view helper + its coverage count ONLY), tests/test_college_pregame_orientation.py (NEW)
+- Hypothesis: The pregame miss is only the projection join's ordered (home, away) lookup: the slate keeps ESPN's order for a non-neutral game, the odds feed lists the other order, and lookup refuses 'teams match the sim reversed'. Negating each segment's margin histogram restates the entry exactly (totals are side-free).
+- Falsification test: A reversed-view row whose served P(home) differs from 1 - the direct entry's P(away) on the same histogram, or a dist key outside margin/total that the view would copy unrestated.
+- Verification: 
+- Blocked by: none
+
+### college-pregame-margin-width — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Pregame college margin histogram is ~25-35% too wide (sim sd 14.9 vs real 12.0 around the market): compress full-game margin about the sim mean by SYNDICATE_COLLEGE_PREGAME_MARGIN_SCALE (absent = 1.0); a betting change, default-off, for a window
+- Files: syndicate/features/shared/college_game_projections.py (a margin-scale helper + its call in _project_row ONLY), tests/test_college_pregame_margin_scale.py (NEW)
+- Hypothesis: Compressing the full-game margin histogram about its mean by s~0.675 lowers Brier on Kalshi NCAAB spread rungs out of sample (fit before 11-20, test after).
+- Falsification test: Test-period Brier of s_fit minus s=1 with a 95% range that includes 0.
+- Verification: Grade C:/tmp/cbbowner_bonus/kr_grade.py ncaab 12-06: unanchored s=0.675 minus s=1 -0.0081 [-0.0096, -0.0066], 740 test games; still +0.0038 behind Kalshi mid.
+- Blocked by: none
+
+### college-rung-rows — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Model-only alt rung rows (spreads_alt / totals_alt, full game) for every NCAAB and WNCAAB game so Polymarket and Kalshi rungs can match (user 12-06 'yes grab everything'); priced by the market-anchored sim ladder, edge withheld; SYNDICATE_COLLEGE_RUNG_ROWS absent = off
+- Files: syndicate/features/shared/college_game_projections.py (a rung-row builder + its call at the top of attach_college_game_projections + the anchored branch in _project_row ONLY), tests/test_college_rung_rows.py (NEW)
+- Hypothesis: Every venue rung lies within +-16 points of the board's main line, so a half-point ladder there gives the join a row at each rung.
+- Falsification test: Execution's replay finds venue rungs outside the ladder, or rows the downstream refuses for having no book quote.
+- Verification: 
+- Blocked by: none
+
+### college-polymarket-tokens — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Polymarket college slug tokens (longwd, ohiost, ...) resolve to their schools: a measured token table offered to the college alias map behind SYNDICATE_COLLEGE_POLYMARKET_TOKENS (absent = off); execution's ask 12-06; a betting change (more venue joins)
+- Files: syndicate/features/shared/ncaab_team_registry.py (a Polymarket token table + its switch + its yield in iter_team_alias_offers ONLY), tests/test_college_polymarket_tokens.py (NEW)
+- Hypothesis: Most unresolved Polymarket cbb events fail on one club token the alias map does not know; learning each token from events whose other club resolves, across 11-03..12-06, names its school unanimously.
+- Falsification test: A table token that maps to a school other than the one Polymarket's own moneyline names for it.
+- Verification: 
+- Blocked by: none
+
+### ncaab-resim-official-fallback — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: NCAAB/WNCAAB live re-sim refuses pbp_score_mismatch when the play-by-play disagrees with the official score beyond a lagging header (APB @ Texas A&M 12-06: pbp 64-25 vs official 61-25, no live model); with SYNDICATE_NCAAB_RESIM_OFFICIAL_SCORE_FALLBACK=on re-sim from the official score (current period's points absorb the difference), score_source=official_fallback; absent = off; a betting change for a window (rail owner's spec 12-06)
+- Files: syndicate/features/ncaab/live_resim.py (the pbp_score_mismatch branch of resume_from_summary + a switch helper ONLY), tests/test_ncaab_resim_official_fallback.py (NEW)
+- Hypothesis: The refused games are play-by-play corrections ESPN applied to the header first; the official score is the truth the market prices.
+- Falsification test: n/a
+- Verification: BUILT cf8235769 (default-off, tests 72 pass incl. 7 new; queued 12-22, needs LOAD YES). SIZE, fleet live_evidence last 20 days: pbp_score_mismatch refused NCAAB 188 of 40,379 lane ticks (0.47%, 165 games, nearly all ONE tick), WNCAAB 238 of 12,792 (1.9%, 202 games). The Texas A&M case itself refused one tick (22:22:30Z) and recovered. Small value per game; mostly WNCAAB.
+- Side finding 2026-12-06 (Miss Valley St @ North Texas, 0 of 13 rows): NOT a join or mismatch bug. Lane priced every tick 21:06-22:30Z (rail readings 21:23-22:23Z: 25/25, 16/16, 11/11, 10/10 rows modelled). At 22:32:37Z it refused key_player_out (UNT:Reece Robinson:off_floor): the starter subbed out at H1 15:14 after 5 min and never returned, and the off_floor gate fires 8 min into H2 by design. Gate cost 12-05: 27 of ~4,054 NCAAB lane ticks, 18 games. Candidate (not built): model the exit by pinning the player at the foul limit, as foul-outs are.
+- Blocked by: none
+
+### ncaab-model-key-exits — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Model a key player exit (off_floor, injury, ejection) in the NCAAB/WNCAAB live re-sim by pinning the player at the foul limit, instead of refusing the game key_player_out; default-off SYNDICATE_COLLEGE_LIVE_MODEL_KEY_EXITS (coordinator 12-06 on the user's never-throw-out-a-game rule)
+- Files: syndicate/features/ncaab/live_resim.py (the key-exit gate in build_live_lens_snapshot, _gate_published_rows, and a pin helper ONLY), tests/test_ncaab_live_model_key_exits.py (NEW)
+- Hypothesis: Pricing without the exited player beats no price: the engine already drops lineups holding a player at the foul limit, so a pinned exit is modelled the way a foul-out is.
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
+
+### college-live-totals-without-anchor — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: A live college game with no margin anchor (no closing spread) is refused whole (no_margin_anchor: WNCAAB 497 games in 14 days, 84 of them with tradeable totals/moneylines). Default-off SYNDICATE_COLLEGE_LIVE_TOTALS_WITHOUT_ANCHOR: sim it anyway, publish totals, withhold every margin market (h2h, spreads) by name (coordinator 12-07 on the user's never-throw-out-a-game rule)
+- Files: syndicate/features/ncaab/live_resim.py (the no_margin_anchor branch, finish(), the anchor carry filter, build_game_lens and a withhold helper ONLY), syndicate/features/shared/live_gameline_join.py (the marginWithheld lens acceptance in live_gameline_from_lens, its full-game hit keys, and one margin-withheld refusal beside the segment_margin_unanchored check ONLY), syndicate/features/shared/live_gameline_orientation.py (margin_withheld added to SIDE_FREE_FIELDS ONLY), tests/test_college_live_totals_without_anchor.py (NEW)
+- Hypothesis: Totals never used the anchor (they stay raw by decision), so refusing the whole game for a missing margin anchor throws away priceable totals.
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
+
+### college-rung-ladder-width — CLOSED 2026-12-08 (GOAL MET: width 9231e2417 + slate seed 65e1ee30e/b66990d12 built default-off, queued 12-22; execution's replay with everything on: NCAAB Kalshi 403/419, WNCAAB 77/89) — opened 2026-12-07 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Widen the default-off college rung ladder to the venues' ladders: execution's 12-07 replay left 98 Kalshi NCAAB spread rungs refused spread_line_orientation_mismatch (underdog 'wins by' rungs below the ladder) and 123 Polymarket spread + 57 Kalshi total rungs unmatched (tails past +-16). Kalshi 12-08 ladders: spreads 22-52 pts wide, totals 42-62.
+- Files: syndicate/features/shared/college_game_projections.py (rung_span + add_college_rung_rows ladder bounds + add_college_slate_seed_rows + CollegeGameEntry.start_time_utc ONLY), tests/test_college_rung_rows.py, tests/test_college_slate_seed_rows.py
+- 2026-12-07 ~4:30 PM CST: WIDTH built (9231e2417). Then execution's re-run (338/366 Kalshi NCAAB matched; WNCAAB board 2 of 13 Kalshi events) -> second hypothesis: the WNCAAB miss is board COVERAGE, not width: OddsAPI books quoted 2 of 16 simmed WNCAAB games, and Kalshi events resolve by club names over board rows. Built `SYNDICATE_COLLEGE_SLATE_SEED_ROWS` (absent = off): every pregame-simmed, unstarted game with no board row gets a model-only h2h + spreads + totals row at the sim mean (half point), event `espn:<id>`, no consensus, spreads/totals priced as rungs (edge withheld); the rung ladder builds around them. Fleet replay 12-08 WNCAAB: 32 games seeded (96 rows), all 11 missing Kalshi events among them (CALLMU, MTSTHOU, SEMOGC, MEMLT, SIUSIUE, PRINHCU, MORGUCF, HCMASS, COPPUMBC, GMUNAVY, PROVURI). Orientation refusals (182) are attempt-level: the join tries both clubs' rows at a line and refuses the mis-oriented one even when the other matches, so they rose with matches (225 -> 338), not a miss count.
+- Hypothesis: Kalshi lists both clubs' 'wins by over N' ladders (the underdog's from 1.5) and favourite/total tails out to ~25 past the main line; a ladder covering [min(c-S,-D), max(c+S,D)] with S=26, D=12 matches them.
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
+
+### ncaab-live-spread-green-prereg — CLOSED 2026-12-08 (GOAL MET: S1-S4 pre-registered d8e942c63 before any 12-08 outcome; the 12-22 grade is owed in the college-basketball-owner block) — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Pre-register a forward grade (12-08..12-21, graded on/after 12-22, aligned with live rail's live_edge_prereg_1208.py) for NCAAB live full main spreads at gap >= 10 pp, quote <= 30 s, period >= 2 (S1) and any period (S2), graded with the correct outcome H - A > L; propose a rail green to live rail only if it PASSes
+- Files: scripts/live_edge_prereg_1208_college.py (NEW), tests/test_live_edge_prereg_1208_college.py (NEW)
+- Hypothesis: Evaluation's §22 614-game strict PASS used nhl_live_cell_grade.py's flipped spread outcome (H-A+L>0); with H-A>L the cell still beats the market in-sample (-0.0321 [-0.0414,-0.0222], 614 g) and will hold forward: S1 hit-minus-fair CI low > 0 and point >= +2.4 pp
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
+
+### college-venue-margin-anchor — CLOSED 2026-12-08 (GOAL MET: built and wired default-off, on main b1dba0486, queued 12-22; live_resim.py loan RETURNED to live-player-exit-gate; owed items moved to college-basketball-owner) — opened 2026-12-08 — session 4015c490-46c1-4912-89bd-898660d19aa5
+- Area: college-basketball
+- Goal: Kalshi pre-tip spread-ladder margin anchor for college live re-sims with no book close (WNCAAB: 150 of 241 no-close games over 12-01..12-07), default-off SYNDICATE_COLLEGE_LIVE_VENUE_ANCHOR_LEAGUES, queued 12-22 window
+- Files: syndicate/features/college_basketball/venue_margin_anchor.py (NEW), tests/test_ncaab_live_venue_anchor.py (NEW), .syndicate/findings_2026-12-08_college_venue_anchor.md (NEW), syndicate/features/ncaab/live_resim.py (LOAN from live-player-exit-gate, granted on main 0255949d4: margin_anchor_for, its anchor call site and the helpers above pregame_sim_margins only)
+- Hypothesis: The Kalshi 'wins by over X' ladder's 50% strike before tip agrees with the book close (measured 12-01..12-07: 61 games, median abs err 0.71, 93% within 3, max 4.4), so it can stand in where no book priced the game
+- Falsification test: median abs error vs close > 1.0 or any off!=on test failing
+- Verification: off == today byte for byte; on anchors a no-close game from the ladder; after a 12-22 load, the WNCAAB no_margin_anchor share falls from ~67%
+- Blocked by: none (loan granted 0255949d4)
+
+### closed-lane-archive-20261208-2040 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session d0e0d7bb-dac1-44ae-9002-171ece2da77e
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE 1 of 13 CLOSED; moved closed-lane-archive-20261208-1440. 12 WAIT (owner idle < 240m). Table in log/2026-12-08.md.
+
+### closed-lane-archive-20261208-2239 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 16dd6a17-07f5-4c97-9f15-edd746648722
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved closed-lane-archive-20261208-1639 (owner f1dba8d2 idle 341m, block 359m). 12 CLOSED blocks waited on owner idle < 240m; reading in log/2026-12-08.md.
+
+### closed-lane-archive-20261209-0038 — CLOSED 2026-12-09 (GOAL MET: 1 block archived) — opened 2026-12-09 — session ed93a46a-668f-40dd-aa2a-f69b5774bd89
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved closed-lane-archive-20261208-1839 (owner 172cd6a3 idle 347m, block 357m). 12 CLOSED deferred (owners idle < 240m); reading in .syndicate/log/2026-12-09.md.
