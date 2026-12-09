@@ -125,6 +125,24 @@ def first_names_agree(feed_first: str, espn_first: str) -> bool:
     return frozenset({feed_first, espn_first}) in FIRST_NAME_ALIASES
 
 
+# TIER 5, A NEAR SPELLING OF ONE ROSTER PLAYER (soccer-owner, 2026-12-09), DEFAULT-OFF. Replaying the scorecard's soccer
+# grade over 12-02..12-08 (fleet records): 754 of 8,871 `player_not_in_box` rows (8.5%) were a near spelling of a
+# player in that match's matchday squad that no token tier reaches -- `emanuel`/`Emmanuel Emegha`, `joseph`/`Joe
+# Willock`, `carlos`/`Charly Alcaraz`, `bilal el khannous`/`khannouss`, `pedro dias`/`Pedro Diaz`. All 39 distinct
+# pairs were right by eye, each at a SequenceMatcher ratio >= 0.86 with the runner-up in the roster <= 0.69. On, the
+# last tier takes the roster's best match when it scores >= FUZZY_NAME_MIN and every other roster player scores
+# <= FUZZY_NAME_RUNNER_UP_MAX; anything closer refuses as ambiguous. 84% of the misses were a player in NO roster of
+# the match (not in the 23-man squad), which this cannot and must not reach: no roster player is near enough.
+# Loading it is a betting change (scorecard grading), like tier 4: window + LOAD YES.
+FUZZY_NAME_ENV = "SYNDICATE_SOCCER_SETTLER_FUZZY_NAME"
+FUZZY_NAME_MIN = 0.85
+FUZZY_NAME_RUNNER_UP_MAX = 0.75
+
+
+def fuzzy_name_on() -> bool:
+    return str(os.environ.get(FUZZY_NAME_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
 # PLAYER CARD GRADING (soccer-owner, 2026-12-08), DEFAULT-OFF: the same key as the box writer
 # (`espn_match_box.CARD_GRADING_ENV`). Newly graded rows reach the scorecard and the optimizer overlay's
 # soccer cells, so loading it is treated as a betting change, like the surname tier above.
@@ -419,6 +437,16 @@ def find_player(box: Mapping[str, Any], player_name: Any) -> tuple[Mapping[str, 
         found = _unique(same_last)
         if found:
             return found
+    if fuzzy_name_on():
+        from difflib import SequenceMatcher
+
+        scored = sorted(((SequenceMatcher(None, key, " ".join(forms(player)[0])).ratio(), id(player), player)
+                         for player in roster), key=lambda item: -item[0])
+        if scored and scored[0][0] >= FUZZY_NAME_MIN:
+            others = [score for score, pid, _ in scored[1:] if pid != scored[0][1]]
+            if others and others[0] > FUZZY_NAME_RUNNER_UP_MAX:
+                return None, REASON_PLAYER_AMBIGUOUS
+            return scored[0][2], None
     return None, REASON_PLAYER_NOT_IN_BOX
 
 
