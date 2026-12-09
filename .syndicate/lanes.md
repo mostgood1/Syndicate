@@ -1135,6 +1135,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: On 2024+2025 bowls (92 games), the sim's pregame cover Brier at the close is no worse than on 2025 regular-season neutral-site games (CI includes 0) -> bowls need no special handling beyond the slate fix
 - Verification: Fleet: smartsim2_projections_2026_<postseason key>.csv carries all scheduled FBS bowls; with display, 0 NCAAF postseason recs/edges/live-rail orders; with off, artifacts byte-identical to today
 - Blocked by: none
+- MERGED 2026-12-09 23:26Z (5:26 PM CST): PR #261 squash 948d04302 on main, default-off (user "merge it" 23:25:51Z, answering "Merge PR 261 and set bowl sims to display at the 12-11 restart?"). The display load (REFRESH_WORKER__ + WEB__ SYNDICATE_NCAAF_POSTSEASON=display at the 12-11 up) is NOT yet approved: the user's words named the merge only. Display-only, betting change no. First bowl 12-15 22:30Z. After-load reading: POSTSEASON_CACHE_REFRESH status=refreshed rows>=40, week_state weeks['16'] games>=40, smartsim2_projections_2026_wk16.csv rows, NCAAF_POSTSEASON_DISPLAY_GUARD postseason_edges_withheld on a bowl date, 0 NCAAF postseason pregame bets.
 
 ### ledger-budget-trim-20261209-1639 — CLOSED 2026-12-09 (GOAL MET: 5 blocks trimmed, 469,563 -> 433,414 B) — opened 2026-12-09 — session 9f3de0bd-f917-4ccb-b43a-a734ae4a70f8
 - Goal: keep lanes.md under its cap with scripts/ledger_budget_trim.py, verified, ledger-only
