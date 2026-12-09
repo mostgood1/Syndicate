@@ -261,7 +261,31 @@ def _cached_games(season: int, week: int) -> list[dict] | None:
     return out or None
 
 
+def _postseason_games_for_week(season: int, week: int) -> list[dict] | None:
+    """The bowls/CFP rows when `week` is the postseason's VIRTUAL week; None otherwise (lane ncaaf-bowls).
+
+    DEFAULT OFF: without `SYNDICATE_NCAAF_POSTSEASON` this returns None before reading anything.
+    """
+    from syndicate.features.ncaaf.postseason import is_postseason_row, postseason_enabled
+
+    if not postseason_enabled():
+        return None
+    try:
+        from syndicate.features.football.sim_engine.smartsim2.historical_truth.ncaaf_historical_loader import (
+            load_games_season,
+        )
+
+        rows = [r for r in load_games_season(season) if is_postseason_row(r) and int(r.get("week") or 0) == int(week)]
+    except Exception:  # noqa: BLE001 - an unreadable schedule falls through to the regular path
+        return None
+    return rows or None
+
+
 def load_cfbd_games(season: int, week: int) -> dict[tuple[str, str], dict]:
+    postseason = _postseason_games_for_week(season, week)
+    if postseason is not None:
+        print(f"[games] season={season} week={week} source=postseason_cache rows={len(postseason)}", flush=True)
+        return {(norm(g.get("homeTeam", "")), norm(g.get("awayTeam", ""))): g for g in postseason}
     cached = _cached_games(season, week)
     if cached is not None:
         print(f"[games] season={season} week={week} source=cache rows={len(cached)}", flush=True)
@@ -1767,6 +1791,17 @@ def main() -> None:
     # `status=throttled` are the healthy quiet states; `status=stale` never
     # appears because a stale cache is acted on rather than reported.
     log(f"GAMES_CACHE_REFRESH {' '.join(f'{k}={v}' for k, v in games_refresh.items())}")
+
+    # POSTSEASON CACHE (lane ncaaf-bowls). DEFAULT OFF; with the switch on, the bowls/CFP schedule is
+    # fetched through the quota latch beside the regular cache, BEFORE the week state below counts it.
+    try:
+        from syndicate.features.ncaaf.postseason import postseason_mode, refresh_postseason_cache
+
+        if postseason_mode() != "off":
+            post = refresh_postseason_cache(args.season)
+            log(f"POSTSEASON_CACHE_REFRESH mode={postseason_mode()} {' '.join(f'{k}={v}' for k, v in post.items())}")
+    except Exception as exc:  # noqa: BLE001 - a refresh must never fail generation
+        log(f"POSTSEASON_CACHE_REFRESH_ERROR {type(exc).__name__}: {exc}")
 
     # DERIVE AND PUBLISH THE WEEK STATE. The refresh above fixes THIS service's
     # copy of the games cache; web has its own disk and cannot receive that file
