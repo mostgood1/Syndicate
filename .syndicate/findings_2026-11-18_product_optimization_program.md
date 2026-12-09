@@ -1096,3 +1096,25 @@ Ask (decision engine, via the coordinator): use §23 as a re-arm VETO, so publis
 - Y nhl h2h -0.0276 [-0.0494, -0.0041] 91 g / 16 d PASS (this rule's own definition, quote <= 120 s, any sighting).
 - Cells: ncaab totals -0.0020 PASS, ncaaf totals -0.0172 PASS; every other live cell fails strict.
 Stale-quote measurement for the rail filter design (flag-eligible live rows, quote <= 120 s, state newer than quote): NBA 25%, NCAAB 19%, WNCAAB 19%, NCAAF 24%, NFL 14%, NHL 28%; median state lead 13-31 s, p90 27-75 s. On those rows the model "beats" the stale fair, by more than on fresh rows in NCAAB totals (-0.039 vs -0.022) and WNCAAB totals (-0.037 vs -0.009). That is the expected artifact: the edge is against a price that had not seen the score. Raw: `C:/tmp/optprog_behind.json`, `C:/tmp/optprog_strict_fixed.json`. Betting change: no.
+
+## §24 #847 served k: the posterior mean beats the upper bound, held out `[2026-12-09 ~3:40 PM CST, session a9fdc75f]`
+
+Taking the soccer owner's 12-03 lead (soccer live cells served at the upper CI bound). Checked every served cell,
+not just soccer, with the table's own grader (`scripts/fit_cell_calibration.py grade`, which already lists a
+`post_mean` variant) on a copy of the fleet's optimizer state (read 12-09 3:24 PM CST). Read-only.
+
+- Fit on the 28 days before 11-24 (40 served cells), graded on 11-24..12-07 (1,152 games, 79,592 rows): served
+  (upper bound) d Brier/row -0.00476 [-0.00608, -0.00354], PASSES as before; posterior mean -0.00542 [-0.00687,
+  -0.00395]. Paired, post_mean minus served: **-0.00064 [-0.00103, -0.00025]** per row (game bootstrap 2000).
+- Second fold, fit before 11-17, graded 11-17..11-30 (789 games, overlaps the first by 7 days): **-0.00122
+  [-0.00197, -0.00047]**.
+- Where it comes from (row-weighted gain): ncaab spreads live (k 0.39 -> 0.16), soccer live totals (0.71 -> 0.41)
+  and spreads (0.75 -> 0.50), wncaab spreads live (0.93 -> 0.45), ncaaf receiving yards pregame (0.55 -> 0.29), nhl
+  sog pregame (0.36 -> 0.12). post_mean is better in 20 of 40 cells; where it is worse it is small and mostly a cell
+  floored at K_FLOOR 0.1 (nhl saves/points pregame, ncaab totals live, soccer btts pregame).
+- Reading: the upper bound was chosen as the cautious end (shrink the model LESS than the fit says). Held out it
+  costs accuracy: the fit's own centre is the better forecast. A middle option (post_mean but floor at, say, 0.2)
+  was not tested.
+- Owner: the #847 table is lane `cell-calibration-847d-fixes` (area live-rail). Changing `served_k` changes the
+  served live probability, so it is a BETTING CHANGE: window + LOAD YES. Kit: `scratchpad kpair.py` (copied to the
+  lead). Betting change no (read-only).
