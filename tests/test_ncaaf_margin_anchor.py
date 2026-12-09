@@ -110,7 +110,32 @@ def test_both_anchors_together_hit_both_targets(monkeypatch):
     on = _project(market_margin=-6.0, market_total=62.0)
     assert abs(on.margin_mean - (-6.0)) < 1.0
     assert abs(on.total_mean - 62.0) < 1.5
-    assert on.rating_source.endswith("+close_anchor_1+margin_anchor_1")
+    assert on.rating_source.endswith("+close_anchor_1+margin_anchor_1+close_anchor_resolved")
+
+
+def test_total_is_RE_SOLVED_after_a_convex_margin_shift(monkeypatch):
+    # A convex engine: each team's points rise faster than linearly in its own offense, so home +d / away -d
+    # raises the total. Without the re-solve the total misses the market by the convexity term.
+    def convex(sim_input, profile=None):
+        h = 25 + 15 * sim_input.home_offense_rating + 10 * sim_input.home_offense_rating ** 2 + HOME_FIELD / 2
+        a = 25 + 15 * sim_input.away_offense_rating + 10 * sim_input.away_offense_rating ** 2 - HOME_FIELD / 2
+        jitter = (sim_input.seed % 3) - 1
+        return SimpleNamespace(seed=sim_input.seed, final_score={"home": h + jitter, "away": a},
+                               quarter_log=(), input_state={})
+
+    monkeypatch.setattr(G, "simulate_game", convex)
+    monkeypatch.setenv(A.ENV, "1")
+    monkeypatch.setenv(A.MARGIN_ENV, "1")
+    on = _project(market_margin=25.0, market_total=60.0)
+    assert abs(on.margin_mean - 25.0) < 3.0  # the re-solve moves the margin by a second-order amount only
+    assert abs(on.total_mean - 60.0) < 1.0
+    assert "+close_anchor_resolved" in on.rating_source
+
+
+def test_no_resolve_when_the_total_anchor_is_off(monkeypatch):
+    monkeypatch.setenv(A.MARGIN_ENV, "1")
+    on = _project(market_margin=-6.0, market_total=62.0)
+    assert "close_anchor_resolved" not in on.rating_source
 
 
 def test_solver_never_calls_the_pilot_when_off_or_without_market():
