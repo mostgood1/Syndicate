@@ -60,10 +60,10 @@ def test_coalesce_switch_and_constant(monkeypatch):
 
 def test_async_arrivals_go_through_the_coalescer_and_the_query_flushes():
     src = TEMPLATE.read_text(encoding="utf-8")
-    assert src.count("renderBoardBodySoon();") == 4  # price edges + 3 game-chip exits
-    assert "if (BOARD_RENDER_COALESCE && currentIntelligenceRequest) {" in src
+    assert src.count("renderBoardBody({ soon: true });") == 4  # price edges + 3 game-chip exits
+    assert "if (options && options.soon && BOARD_RENDER_COALESCE && currentIntelligenceRequest) {" in src
     fin = src[src.index("      } finally {\n        currentIntelligenceRequest = null;"):][:300]
     assert "if (boardRenderDeferred) renderBoardBody();" in fin
-    body = src[src.index("  function renderBoardBody() {"):][:120]
+    body = src[src.index("  function renderBoardBody(options) {"):][:300]
     assert "boardRenderDeferred = false;" in body
     assert "var boardRenderDeferred = false;" in src  # var: renderBoardBody may run before the declaration line

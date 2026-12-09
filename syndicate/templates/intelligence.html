@@ -1247,18 +1247,6 @@
     return cachedDateFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(date);
   }
 
-  // Lane surface-consistency-oversight (2026-12-08): one Intl.DateTimeFormat per (locale, options), built once.
-  // Building one is the expensive part, and the board built one per row per call: a fleet CPU profile of the first
-  // full render (12-08, 3:50 PM CST) put ~1.7 s in _movementClock / centralDateOfMs / chipCentralDate alone.
-  // `toLocaleDateString(loc, opts)` and `new Intl.DateTimeFormat(loc, opts).format()` give the same text for the
-  // same options (tests/test_board_date_format_cache.py runs both). Lazily made, so a call at load time is safe.
-  function cachedDateFormat(locale, options) {
-    const cache = cachedDateFormat._cache || (cachedDateFormat._cache = new Map());
-    const key = `${locale || ""}|${JSON.stringify(options || {})}`;
-    let fmt = cache.get(key);
-    if (!fmt) { fmt = new Intl.DateTimeFormat(locale, options); cache.set(key, fmt); }
-    return fmt;
-  }
 
   // Some candidate sources leak a badge/EV-percentage string ("38.1% EV")
   // into name/player_name/pick/selection instead of the real text -- never
@@ -2381,7 +2369,7 @@
     } catch (error) {
       return;
     }
-    if (!had && propPriceEdges && Object.keys(propPriceEdges.cells).length) renderBoardBodySoon();
+    if (!had && propPriceEdges && Object.keys(propPriceEdges.cells).length) renderBoardBody({ soon: true });
   }
   function propPriceEdgeCell(item, phase = "live") {
     if (!propPriceEdges || !item) return null;
@@ -2524,6 +2512,21 @@
   // second (candidates and chips come from different pipelines and don't
   // always share ids).
   let gameChipsById = new Map();
+
+  // Lane surface-consistency-oversight (2026-12-08): one Intl.DateTimeFormat per (locale, options), built once.
+  // Building one is the expensive part, and the board built one per row per call: a fleet CPU profile of the first
+  // full render (12-08, 3:50 PM CST) put ~1.7 s in _movementClock / centralDateOfMs / chipCentralDate alone.
+  // `toLocaleDateString(loc, opts)` and `new Intl.DateTimeFormat(loc, opts).format()` give the same text for the
+  // same options (tests/test_board_date_format_cache.py runs both). Lazily made, so a call at load time is safe.
+  // It sits inside the game-chip block on purpose: tests/test_layer2_page_doubleheader_cards.py runs that block alone.
+  function cachedDateFormat(locale, options) {
+    const cache = cachedDateFormat._cache || (cachedDateFormat._cache = new Map());
+    const key = `${locale || ""}|${JSON.stringify(options || {})}`;
+    let fmt = cache.get(key);
+    if (!fmt) { fmt = new Intl.DateTimeFormat(locale, options); cache.set(key, fmt); }
+    return fmt;
+  }
+
   let gameChipsByMatchup = new Map();
   let gameChipsByMatchupLoose = new Map();
   // The AUTHORITATIVE index: canonical club names stamped by the server's own
@@ -2605,7 +2608,7 @@
         // A settled failure still unblocks the strip -- it must not hang on
         // "Loading…" forever just because this one fetch came back non-2xx.
         gameChipsLoadedOnce = true;
-        renderBoardBodySoon();
+        renderBoardBody({ soon: true });
         return;
       }
       const json = await res.json();
@@ -2741,13 +2744,13 @@
       gameChipsByMatchupLoose = byMatchupLoose;
       gameChipsByCanonical = byCanonical;
       gameChipsLoadedOnce = true;
-      renderBoardBodySoon();
+      renderBoardBody({ soon: true });
     } catch (err) {
       // Same reasoning as the !res.ok branch above -- a thrown fetch (offline,
       // aborted, bad JSON) must still unblock the strip rather than leaving it
       // on the loading placeholder indefinitely.
       gameChipsLoadedOnce = true;
-      renderBoardBodySoon();
+      renderBoardBody({ soon: true });
     }
   }
 
@@ -6245,17 +6248,15 @@
     return numeric(item && item.board_score);
   }
 
-  // See BOARD_RENDER_COALESCE: with a query in flight, defer to its render; otherwise draw now.
+  // See BOARD_RENDER_COALESCE: `{ soon: true }` (a chip / price-edge arrival) defers to an in-flight query's render.
+  // An argument, not a second function, so the game-chip block still runs on its own with one renderBoardBody stub.
   var boardRenderDeferred = false;  // var, not let: renderBoardBody can run before this line executes
-  function renderBoardBodySoon() {
-    if (BOARD_RENDER_COALESCE && currentIntelligenceRequest) {
+
+  function renderBoardBody(options) {
+    if (options && options.soon && BOARD_RENDER_COALESCE && currentIntelligenceRequest) {
       boardRenderDeferred = true;
       return;
     }
-    renderBoardBody();
-  }
-
-  function renderBoardBody() {
     boardRenderDeferred = false;
     const uiState = captureBoardUiState();
     // #165: deriveGameCards populates gameKeyMergeMap as a side effect --
