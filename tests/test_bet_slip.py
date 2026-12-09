@@ -518,3 +518,45 @@ def test_cell_key_matches_cell_calibration_normalisation():
     assert bs._cell_key(c) == "ncaab|totals|full|live"
     assert bs._cell_key(bs.Candidate(rule=rule, sport="ncaab", event_id="e", market="totals", segment="  ",
                                      side="over", line=148.5, p_model=0.6, p_fair=0.5, row={})) == "ncaab|totals|full|live"
+
+
+# ---- pick guards (SYNDICATE_BET_SLIP_PICK_GUARDS, default off; decision engine 2026-12-09) ----
+
+GUARDS = {**ON, "SYNDICATE_BET_SLIP_PICK_GUARDS": "on"}
+BEFORE = datetime(2026, 12, 7, 23, 0, tzinfo=timezone.utc)  # 70 min before the nhl_assists puck drop (00:10Z)
+
+
+def test_guards_off_still_shows_a_pregame_pick_after_start():
+    # NOW (02:00Z) is after nhl_assists' 00:10Z start: today's behaviour shows it; that is what the guard fixes.
+    assert run([nhl_assists()], sport="nhl")["picks"] == 1
+
+
+def test_guard_drops_pregame_pick_after_start_but_not_before():
+    assert run([nhl_assists()], sport="nhl", env=GUARDS)["picks"] == 0
+    assert slip("nhl")["not_a_pick"].get("pregame_after_start") == 1
+    assert bs.read_picks("nhl", DAY) == []
+    assert run([nhl_assists()], sport="nhl", now=BEFORE, env=GUARDS)["picks"] == 1
+
+
+def test_guard_refuses_the_opposite_side_of_a_shown_pick():
+    assert run([nhl_assists()], sport="nhl", now=BEFORE, env=GUARDS)["picks"] == 1  # over shown
+    flipped = nhl_assists(p_over=0.30, fair=0.38, dk_over=150, dk_under=-175)  # model now likes the under
+    out = run([flipped], sport="nhl", now=BEFORE + timedelta(minutes=5), env=GUARDS)
+    assert out["picks"] == 0 and slip("nhl")["not_a_pick"].get("opposite_side_already_shown") == 1
+    assert [p["side"] for p in bs.read_picks("nhl", DAY)] == ["over"]
+    # Without the guard the under is shown and logged beside the over (the 12-08 Hertl case).
+    out = run([flipped], sport="nhl", now=BEFORE + timedelta(minutes=6))
+    assert out["picks"] == 1 and sorted(p["side"] for p in bs.read_picks("nhl", DAY)) == ["over", "under"]
+
+
+def test_apply_pick_guards_same_round_keeps_the_better_side_and_ignores_shadow_history():
+    base = {"phase": "pregame", "event_id": "n1", "market": "assists", "segment": "full", "player": "Roman Josi",
+            "line": 0.5, "commence_time": "2026-12-09T01:00:00Z"}
+    over = {**base, "side": "over", "ev_after_shrink_pct": 3.0}
+    under = {**base, "side": "under", "ev_after_shrink_pct": 1.0}
+    counts: dict[str, int] = {}
+    shadow_history = [{**base, "side": "under", "level": bs.SHADOW}]
+    kept = bs.apply_pick_guards([under, over], shadow_history, now=BEFORE, counts=counts)
+    assert kept == [over] and counts == {"opposite_side_already_shown": 1}
+    live = {**base, "phase": "live", "side": "over", "ev_after_shrink_pct": 2.0}
+    assert bs.apply_pick_guards([live], [], now=NOW + timedelta(days=2), counts={}) == [live]
