@@ -626,7 +626,7 @@ death, never life — do not invert it.
 - Area: nhl
 - Goal: Own the NHL area (.syndicate/owners.md; user 'Yes, as drawn' 2026-11-29; ownership change relayed to session db579b68 2026-11-29): one NHL queue of readings and fleet events in this block; at most 4 open NHL child lanes; every NHL child carries an Area: nhl line and a pointer line here. EDITS NO CODE: each child keeps its own files and readings
 - Files: none (ledger-only: this block and one Area or pointer line per NHL child lane)
-- SETTLED 2026-12-09 by ledger-owner (shared-ledger hygiene): the Owner Watch NHL panel file is released to owner-watch-dashboard (fleet-ops), which holds the whole Owner Watch directory; it was added 2026-12-02 and is read-only. NHL panel changes go as an area:fleet-ops lead, or a LOAN from owner-watch-dashboard on this Files line.
+- SETTLED 2026-12-09 by ledger-owner (shared-ledger hygiene): the Owner Watch NHL panel file is released to owner-watch-dashboard (fleet-ops), which holds the whole Owner Watch directory; it was added 2026-12-02 and is read-only. NHL panel changes go as an area:fleet-ops lead, or a LOAN from owner-watch-dashboard on this Files line. The puck-line shadow COUNTS section (cb74630d3, 12-09 ~20:55Z) was written under this lane's own claim before the ruling, so it needs no retroactive loan; owner-watch-dashboard now holds that code as-is.
 - Hypothesis: n/a (an owner lane, not diagnostic)
 - Falsification test: n/a
 - Verification: scripts/check_area_owners.py reports no NHL finding (no NO_OWNER for nhl and no TOO_MANY_KIDS for nhl); each NHL reading or fleet event has a dated line here naming its window
