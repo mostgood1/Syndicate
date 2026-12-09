@@ -346,3 +346,18 @@ BOX_INDEX_STREAM=1` (+ web if its Ask / overlay builds evidence) on a drained do
 board-memory-owner's calendar (a refresh-worker restart kills an in-flight MLB sim); Amyn's yes first.
 Prediction for that load: refresh-worker parent RSS p50 over live NBA evenings lower by >= 150 MB against the
 week before, same `[book_grid] INPLAY_OVERLAY` evidence counts.
+
+### 13a. Load reading, 2026-12-08 05:34Z (read-only; loaded 12-06 07:11:10Z, deploys.md, with #880/#156 env and #158 code)
+
+- Reachability: the key is on refresh-worker only (env file line, role env, /proc of pid 558); after-up `BS_LOADED_HELD`:
+  962 `BOX_INDEX_BUILT` lines, all `stream=on`, median `cache_csv_rows` 0 (off before: 360 lines, median 168,840),
+  build 1.59 -> 1.24 s, 0 failures. HELD = 264 builds (27%) report `cache_csv_rows` >= 1,000 (max 379,728): the
+  counter sums EVERY `csv` entry in the shared read cache, not only the box sources, so other CSV readers in the
+  same build fill it (code reading, not verified). A counter caveat, not the switch failing.
+- Memory reading (`boxstream_reading.py`, `--confounders 158`): **CONFOUNDED**. Parent RSS p50 1,619 -> 1,584 MB
+  (raw -36 MB; prediction <= -150), p90 -255 MB; age-adjusted median -79 MB (12-07 +44, 12-08 -201); NBA overlay
+  builds ratio 0.91, evidence_s 1.5 -> 1.4. Only 2 after-nights, both on a parent booted at the ~21:53Z 12-06 WSL
+  restart that also cut the WSL memory cap (a second host change). Without the confounder it would read NOT_MET on
+  p50; the p90 drop is in the predicted direction. **The -150 MB p50 claim is NOT shown.** No new failures.
+- Next: a clean re-read needs >= 3 NBA nights with no other refresh-worker change (after 12-08's batch down/up,
+  whose A/B items read the same RSS, so not before ~12-12).
