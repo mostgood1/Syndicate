@@ -654,6 +654,62 @@ def fleet_role_processes(role: str, now: datetime) -> tuple[list[dict] | None, d
     return jobs, facts, last
 
 
+# SUPERVISOR JOBS (lane down-kills-supervisor-jobs, 2026-12-09; lead from layer2-rail-monitor 11-29). The fleet's
+# scheduled jobs (ci-suite, data-backup, the evaluation feeds...) are children of the SUPERVISOR, not of a worker, so
+# the process enumeration never shows them. A role TERM leaves them running; a full `down` kills them, and the next
+# `up` reruns each killed daily job KILLED_RERUN_DELAY_S after it starts (local_production.run_due_jobs, a475c6761).
+# So this is REPORTED, never a HOLD: `down` deliberately does not refuse either (a window batch's down may land inside
+# ci-suite by design). Read on the refresh-worker preflight, the claim a `down` is taken under.
+SUPERVISOR_JOBS_SERVICE = "refresh-worker"
+_SUPERVISOR_JOBS_PY = r"""
+import json, os, sys
+path = os.path.join(os.path.expanduser(sys.argv[1]), "run", "scheduled_jobs.json")
+try:
+    state = json.load(open(path, encoding="utf-8")) or {}
+except (OSError, ValueError) as exc:
+    print(json.dumps({"error": type(exc).__name__})); sys.exit(0)
+out = []
+for name, row in sorted(state.items()):
+    if not isinstance(row, dict) or not row.get("started_at") or row.get("finished_at"):
+        continue
+    try:
+        stat = open("/proc/%d/stat" % int(row.get("pid"))).read()
+    except (OSError, TypeError, ValueError):
+        continue
+    if stat.rsplit(")", 1)[-1].split()[0] == "Z":
+        continue
+    out.append({"name": name, "pid": row.get("pid"), "started_at": row.get("started_at")})
+print(json.dumps({"running": out}))
+"""
+
+
+def read_supervisor_jobs() -> tuple[list[dict] | None, str]:
+    """(running supervisor jobs, error). None = unreadable. Never raises."""
+    home = os.environ.get("SYNDICATE_LOCAL_HOME") or FLEET_HOME_DEFAULT
+    python = os.environ.get("SYNDICATE_FLEET_PYTHON") or FLEET_PYTHON_DEFAULT
+    script = f"{python} - {home} <<'SUPERVISOR_JOBS_PY'\n{_SUPERVISOR_JOBS_PY}\nSUPERVISOR_JOBS_PY\n"
+    try:
+        text = _fleet_shell(script, timeout=60)
+        doc = json.loads(text.strip().splitlines()[-1])
+    except Exception as exc:  # noqa: BLE001 - a report line is never worth a failed preflight
+        return None, f"{type(exc).__name__}: {str(exc)[:120]}"
+    if not isinstance(doc, dict):
+        return None, "unexpected output"
+    if "error" in doc:
+        return None, f"scheduled_jobs.json unreadable ({doc['error']})"
+    return list(doc.get("running") or []), ""
+
+
+def supervisor_jobs_line(jobs: list[dict] | None, error: str) -> str:
+    if jobs is None:
+        return f"supervisor jobs UNREADABLE ({error}) -- read run/scheduled_jobs.json before a `down`"
+    if not jobs:
+        return "supervisor jobs none running (a `down` kills nothing scheduled)"
+    names = ", ".join(f"{j.get('name')} pid {j.get('pid')} since {j.get('started_at')}" for j in jobs)
+    return (f"supervisor jobs RUNNING: {names} -- a role TERM leaves them; a `down` kills them and the next `up` "
+            "reruns each about 20 min after it starts")
+
+
 def board_build_verdict(service: str, allow_mid_build: bool, state: tuple[bool | None, dict]) -> tuple[str, int, str] | None:
     """HOLD while a board build is in flight, UNKNOWN when that is unreadable.
 
@@ -1121,6 +1177,12 @@ def main() -> int:
         "facts": board_build_pair[1],
         "allow_mid_build": bool(getattr(args, "allow_mid_build", False)),
     }
+    supervisor_jobs: tuple[list[dict] | None, str] | None = None
+    if args.service == SUPERVISOR_JOBS_SERVICE:
+        supervisor_jobs = read_supervisor_jobs()
+        report["supervisor_jobs_running"] = supervisor_jobs[0]
+        if supervisor_jobs[1]:
+            report["supervisor_jobs_error"] = supervisor_jobs[1]
 
     # The deploy claim is consulted BEFORE the process checks, because it answers
     # a different question: not "is it safe to deploy now" but "is this yours to
@@ -1427,6 +1489,8 @@ def main() -> int:
         # nothing rather than one that was never applicable to this service.
         print(f"\n{verdict}: {reason}")
         return code
+    if supervisor_jobs is not None:
+        print("\n" + supervisor_jobs_line(*supervisor_jobs))
     print(f"\nprocesses ({report['process_count']} reported):")
     for label, group in (("infra", infra), ("JOB", jobs), ("defunct", defunct), ("UNKNOWN", unidentifiable)):
         for proc in group:
