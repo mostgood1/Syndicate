@@ -585,12 +585,36 @@ def _tag_prices(verdict: dict | None) -> dict[tuple, dict[str, Any]]:
     for e in (doc.get("lines") or {}).values():
         if not isinstance(e, dict):
             continue
-        k = line_key(e.get("event_id"), e.get("market"), e.get("player_name"), e.get("side"), e.get("line"), e.get("segment"))
+        # The document's lines carry no `segment` (12-09, live-rail owner): such a line is keyed `None` in the
+        # segment slot, and `_tag_price_for` matches it on the other five fields only when exactly one fits.
+        seg = e.get("segment")
+        k = line_key(e.get("event_id"), e.get("market"), e.get("player_name"), e.get("side"), e.get("line"), seg)
+        if not seg:
+            k = k[:5] + (None,)
         for v, ve in (e.get("venues") or {}).items():
             vk = _venue_key(v)
             if vk and isinstance(ve, dict) and ve.get("state") in ("bought", "ordered") and ve.get("price") is not None:
-                out.setdefault(k, {})[vk] = ve["price"]
+                if seg:
+                    out.setdefault(k, {})[vk] = ve["price"]
+                else:  # every segment-less line that fits is kept, so a second one makes the match ambiguous
+                    out.setdefault(k, {}).setdefault(vk, []).append(ve["price"])
     return out
+
+
+def _tag_price_for(tag_prices: dict[tuple, dict[str, Any]], key: tuple, venue: str) -> tuple[Any, bool]:
+    """(price, ambiguous) for one order's line at one venue.
+
+    An exact key (the line carried its segment) wins. Otherwise a segment-less line matches on the other five
+    fields, and only when exactly one such line names a price at that venue; more than one is AMBIGUOUS (not judged).
+    12-08: two filled q2 alt orders counted as hidden because every segment-less line was keyed `full`.
+    """
+    exact = (tag_prices.get(key) or {}).get(venue)
+    if exact is not None:
+        return exact, False
+    loose = (tag_prices.get(key[:5] + (None,)) or {}).get(venue) or []
+    if len(loose) > 1:
+        return None, True
+    return (loose[0] if loose else None), False
 
 
 def check_venue_price_hidden(live: dict, l2: dict, verdict: dict | None = None) -> dict:
@@ -611,6 +635,7 @@ def check_venue_price_hidden(live: dict, l2: dict, verdict: dict | None = None) 
     bad = []
     shown_better = 0
     shown_in_tag = 0
+    tag_ambiguous = 0
     shown_other = []
     tag_prices = _tag_prices(verdict)
     for o in live.get("orders") or []:
@@ -631,7 +656,10 @@ def check_venue_price_hidden(live: dict, l2: dict, verdict: dict | None = None) 
                 shown_other.append({"market": o.get("market"), "order": order_txt,
                                     "board_shows": f"{venue} {grid[venue]}", "board_best": f"{row.get('book')} {row.get('price')}"})
             continue
-        tagged = (tag_prices.get(key) or {}).get(venue) if venue else None
+        tagged, ambiguous = _tag_price_for(tag_prices, key, venue) if venue else (None, False)
+        if ambiguous:
+            tag_ambiguous += 1
+            continue
         if tagged is not None:
             shown_in_tag += 1
             if american_to_prob(tagged) != po:
@@ -642,7 +670,7 @@ def check_venue_price_hidden(live: dict, l2: dict, verdict: dict | None = None) 
                     "board_best": f"{row.get('book')} {row.get('price')}", "board_venues": sorted(grid),
                     "order_ev": o.get("ev_pct"), "board_ev": row.get("ev")})
     return {"check": "venue_price_hidden", "n": n, "bad": len(bad), "limit": 0, "examples": bad[:5],
-            "beat_best_but_shown": shown_better, "shown_in_tag": shown_in_tag,
+            "beat_best_but_shown": shown_better, "shown_in_tag": shown_in_tag, "tag_ambiguous": tag_ambiguous,
             "shown_at_other_price": len(shown_other), "shown_examples": shown_other[:3]}
 
 
