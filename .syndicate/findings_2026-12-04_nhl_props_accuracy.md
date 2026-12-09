@@ -239,3 +239,23 @@ Commands:
   < 60 games, which extends to 01-05 once with no other change. The cell stays yellow until it passes.
 - Promotion on PASS: it goes to the live rail owner as a green-cell candidate, which is a betting change (window +
   LOAD YES). Nothing changes on the rail before then.
+
+## 2026-12-09 ~2:15 PM CST: PRE-REGISTRATION, NHL player_points PREGAME forward grade (evaluation's candidate cell)
+
+- In-sample: evaluation's 28-day scorecard to 12-08 has `nhl|points|full|pregame` Brier skill +0.016 and family/LODO
+  pass, with model-side ROI +20.5% [+0.8, +49.2] on 31 games (lead 2026-12-09, product-optimization-program). It is
+  thin and at the 30-game floor, so it is not green.
+- Rule (FROZEN now, before any window data): the same cell as the daily-accuracy scorecard produces it (`nhl|points|full|pregame`,
+  the scorecard's own rows, price convention and settlement). Bet the MODEL'S SIDE on every graded row; ROI and Brier
+  skill come from that producer, with game-clustered bootstrap CIs (game = cluster).
+- Window: games 2026-12-10..2026-12-30 ONLY (in-sample ends 12-08; 12-09 is excluded from both). Read on 2026-12-31.
+- PASS needs all three:
+  - (a) >= 60 games.
+  - (b) ROI CI95 lower bound > 0.
+  - (c) Brier skill vs market > 0.
+- TWO-SIDEDNESS gate: report the share of graded rows where BOTH over and under carried a book price, and the split
+  by line (0.5 vs 1.5+). If more than half the rows are one-sided, or the ROI comes only from the 0.5 line, the verdict is
+  "PASS, one-sided / line-concentrated" and is not promotable to green.
+- FAIL: the ROI CI95 upper bound < 0, or Brier skill <= 0. INCONCLUSIVE: otherwise, or < 60 games. That extends once to 01-13
+  with no other change.
+- Promotion on a clean PASS is a betting change (window + LOAD YES). Nothing changes on the rail or slips before then.
