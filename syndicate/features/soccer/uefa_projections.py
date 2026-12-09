@@ -233,3 +233,149 @@ def card_projection(league: str, kickoff: Any, event_id: str, *, source_root: Pa
         from syndicate.features.soccer import sources
         source_root = sources._source_roots()[0]
     return projection_for_event(source_root, league, [day.isoformat(), (day - _td(days=1)).isoformat()], event_id)
+
+
+# --------------------------------------------------------------------------- live (in-play) projection
+#
+# WHY (2026-12-09, fleet ops 17:58Z; the user's rule that every game has a sim): the live poller gives the UEFA cups
+# `_scoreboard_only_game` -- state, clock and box, `projection: None` -- so every live projection for UCL/UEL/UECL,
+# live BTTS included, was empty by construction (9 UCL games in play on 12-09, 0 with a live number).
+#
+# THE MODEL is the pregame one carried forward, nothing new fitted: the remaining goals of each side are Poisson with
+# the pregame rate times the share of the match's goals still to come, added to the current score.
+#   * Pregame rates come from that day's projection file (the number the card already shows, neutral venue included),
+#     else from the ratings table directly.
+#   * Share still to come: goals are not uniform over the match. The second half carries 1.292x the first half's rate
+#     (the EPL half split `features/live_lens.py` already uses to net out late-match scoring), so H1 holds 0.436 of a
+#     match's goals and H2 0.564, each spread evenly over its 45 minutes. Stoppage time is not modelled: at 90'+ the
+#     share is 0 and the projection is the current score.
+#   * Red cards: the same measured prior the live lens names -- the opponent's rate x1.428 per card (55 single-red EPL
+#     matches, the card-specific residual) and the carded side's own rate x exp(-0.18). A prior, not a UEFA measurement.
+#
+# WHERE IT GOES, and why not `projection`: the poller's `projection` key is PRICED -- `soccer_live_gameline_source`
+# hands it to the live join, which can reach execution. This model lost to the close in October (#699 NO-GO), so it
+# is written to its own key, `uefa_live_projection`, that no pricer, board or execution reader opens
+# (`tests/test_uefa_live_projections.py` pins that). Display and the live-projection history only.
+#
+# SWITCH `SYNDICATE_SOCCER_UEFA_LIVE_PROJECTIONS` ("1"/"true"/"on"/"yes"). Absent = off = the poller writes exactly
+# what it did (no key at all). Deliberately NOT tied to `SYNDICATE_SOCCER_UEFA_PROJECTIONS`: the poller runs on
+# live-odds-worker, and turning that key on there would also add the `soccer_uefa_display_model` step to that role's
+# refresh runs. This one key on the one role is the whole load. It reads the files the refresh-worker job writes.
+
+UEFA_LIVE_ENV = "SYNDICATE_SOCCER_UEFA_LIVE_PROJECTIONS"
+LIVE_SOURCE_LABEL = "uefa_cross_league_poisson_live"
+LIVE_PAYLOAD_KEY = "uefa_live_projection"
+HALF_SECONDS = 2700.0
+SECOND_HALF_RATE_RATIO = 1.292
+RED_CARD_OPPONENT_RATE = 1.428
+RED_CARD_OWN_LOG_PENALTY = 0.18
+LIVE_DISPLAY_NOTE = ("Display-only live projection: the pregame UEFA model carried forward from the current score. "
+                     "Never priced or bet.")
+
+
+def uefa_live_projections_enabled() -> bool:
+    raw = str(os.environ.get(UEFA_LIVE_ENV) or "").strip().lower()
+    return raw in {"1", "true", "on", "yes"}
+
+
+def remaining_goal_share(half: Any, clock_remaining: Any) -> float:
+    """Share of a match's expected goals still to come, from the poller's half and seconds left in that half."""
+    h1 = 1.0 / (1.0 + SECOND_HALF_RATE_RATIO)
+    h2 = 1.0 - h1
+    try:
+        half_n = int(half)
+        left = max(0.0, min(HALF_SECONDS, float(clock_remaining)))
+    except (TypeError, ValueError):
+        return 0.0
+    if half_n <= 1:
+        return h1 * (left / HALF_SECONDS) + h2
+    if half_n == 2:
+        return h2 * (left / HALF_SECONDS)
+    return 0.0  # extra time / shootout: outside the model
+
+
+def _int(value: Any) -> int:
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        return 0
+
+
+def project_live(lam_home: float, lam_away: float, *, score_home: int, score_away: int, half: Any,
+                 clock_remaining: Any, home_red_cards: int = 0, away_red_cards: int = 0) -> dict[str, Any]:
+    """The whole-match 1X2 / totals / BTTS from the current score plus Poisson remaining goals."""
+    share = remaining_goal_share(half, clock_remaining)
+    hr, ar = _int(home_red_cards), _int(away_red_cards)
+    rem_home = lam_home * share * (RED_CARD_OPPONENT_RATE ** ar) * math.exp(-RED_CARD_OWN_LOG_PENALTY * hr)
+    rem_away = lam_away * share * (RED_CARD_OPPONENT_RATE ** hr) * math.exp(-RED_CARD_OWN_LOG_PENALTY * ar)
+    ph, pa = _poisson_pmf(rem_home), _poisson_pmf(rem_away)
+    cells = [(score_home + i, score_away + j, x * y) for i, x in enumerate(ph) for j, y in enumerate(pa)]
+    total = sum(p for _, _, p in cells) or 1.0
+    home = sum(p for i, j, p in cells if i > j) / total
+    draw = sum(p for i, j, p in cells if i == j) / total
+    away = sum(p for i, j, p in cells if i < j) / total
+    totals = {f"over_{line:g}": round(sum(p for i, j, p in cells if i + j > line) / total, 4) for line in TOTAL_LINES}
+    btts = sum(p for i, j, p in cells if i > 0 and j > 0) / total
+    top = sorted(cells, key=lambda c: -c[2])[:8]
+    return {
+        "source": LIVE_SOURCE_LABEL, "display_only": True, "priced": False, "edge": "withheld",
+        "note": LIVE_DISPLAY_NOTE,
+        "simulations": None,  # analytic, not a Monte Carlo: there is no n, and none is invented
+        "remaining_goal_share": round(share, 4),
+        "projected_remaining_home_goals": round(rem_home, 3),
+        "projected_remaining_away_goals": round(rem_away, 3),
+        "projected_final_home_goals": round(score_home + rem_home, 3),
+        "projected_final_away_goals": round(score_away + rem_away, 3),
+        "projected_final_total": round(score_home + score_away + rem_home + rem_away, 3),
+        "home_win_probability": round(home, 4),
+        "draw_probability": round(draw, 4),
+        "away_win_probability": round(away, 4),
+        "over_2_5_probability": totals["over_2.5"],
+        "totals": totals,
+        "both_teams_scored_probability": round(btts, 4),
+        "scoreline_probabilities": {f"{i}-{j}": round(p / total, 4) for i, j, p in top},
+        "home_red_card_applied": hr > 0,
+        "away_red_card_applied": ar > 0,
+    }
+
+
+def pregame_rates(source_root: Path | str, league: str, iso_date: str, *, event_id: str, home_team: str,
+                  away_team: str, table: "RatingsTable | None") -> tuple[float, float, str] | None:
+    """(lam_home, lam_away, basis): the day's projection row when there is one, else the ratings table."""
+    day = None
+    try:
+        from datetime import date as _date, timedelta as _td
+        day = _date.fromisoformat(str(iso_date)[:10])
+    except ValueError:
+        pass
+    dates = [str(iso_date)] + ([(day - _td(days=1)).isoformat(), (day + _td(days=1)).isoformat()] if day else [])
+    row = projection_for_event(source_root, league, dates, event_id) if event_id else None
+    goals = (row or {}).get("expected_goals") or {}
+    try:
+        return float(goals["home"]), float(goals["away"]), "pregame_projection_file"
+    except (KeyError, TypeError, ValueError):
+        pass
+    if table is None:
+        return None
+    home, _ = table.side(home_team)
+    away, _ = table.side(away_team)
+    lam_home, lam_away = rates(home, away, mu=table.mu, eta=table.eta, neutral=False)
+    return lam_home, lam_away, "ratings_table"
+
+
+def live_projection_for_game(source_root: Path | str, league: str, iso_date: str, live_state: Mapping[str, Any],
+                             *, event_id: str, table: "RatingsTable | None") -> dict[str, Any] | None:
+    """The display-only live projection for one in-play UEFA match, or None (no rates)."""
+    found = pregame_rates(source_root, league, iso_date, event_id=event_id,
+                          home_team=str(live_state.get("home_team") or ""),
+                          away_team=str(live_state.get("away_team") or ""), table=table)
+    if found is None:
+        return None
+    lam_home, lam_away, basis = found
+    out = project_live(lam_home, lam_away, score_home=_int(live_state.get("score_home")),
+                       score_away=_int(live_state.get("score_away")), half=live_state.get("half"),
+                       clock_remaining=live_state.get("clock_remaining"),
+                       home_red_cards=_int(live_state.get("home_red_cards")),
+                       away_red_cards=_int(live_state.get("away_red_cards")))
+    out["pregame_rates"] = {"home": round(lam_home, 3), "away": round(lam_away, 3), "basis": basis}
+    return out
