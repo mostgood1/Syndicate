@@ -85,7 +85,44 @@ SURNAME_MATCH_ENV = "SYNDICATE_SOCCER_SETTLER_SURNAME_MATCH"
 
 
 def surname_match_on() -> bool:
-    return str(os.environ.get(SURNAME_MATCH_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+    return surname_match_mode() != "off"
+
+
+# `SYNDICATE_SOCCER_SETTLER_SURNAME_MATCH=strict` (soccer-owner, 2026-12-09), the tier-4 TIGHTEN. A unique surname
+# alone matched a DIFFERENT player when the feed's player was not in the matchday squad and a teammate with his
+# surname was: the cheat-sheets replay over every 11-13..12-08 soccer sheet found the tier's 9 matches held
+# `Braian Ojeda` -> `Martin Ojeda` (11-19), `Felipe de Andrade Vieira` -> `Ronaldo Vieira` (11-24) and
+# `Cristian Romero` -> `Zaid Romero` (11-22). Strict also requires the first names to agree: the same first letter
+# (`Niko`/`Nico`, `Konstantinos`/`Kostas`, `Carlos`/`Charly`), or a reviewed pair in `FIRST_NAME_ALIASES` for the
+# variants that do not share one. `on` keeps the 12-08 behaviour exactly; strict is on for `surname_match_on`, so
+# the reconcile (`reconcile_cheat_sheets.FLEET_ENV_SWITCHES`) carries the value as it is. Changing the fleet value
+# on -> strict is a betting change (scorecard grading): window + LOAD YES.
+SURNAME_MATCH_STRICT = "strict"
+
+# Reviewed first-name variants with different first letters, each seen settling the right player (folded, lower).
+# A pair goes in only from a box where the feed's name and ESPN's are checked to be one person.
+FIRST_NAME_ALIASES: frozenset[frozenset[str]] = frozenset({
+    frozenset({"heorhii", "giorgi"}),     # Tsitaishvili, 12-05 sheet (Ukrainian / Georgian transliteration)
+    frozenset({"ismaelo", "pierre"}),     # Ganiou, 12-05 sheet
+    frozenset({"kike", "enrique"}),       # 11-13..12-08 replay, 2 rows (Kike is the short form)
+    frozenset({"bote", "ridle"}),         # Baku (Ridle Bote Baku), 11-13..12-08 replay
+})
+
+
+def surname_match_mode() -> str:
+    """`off`, `on` (the 12-08 tier) or `strict` (also requires the first names to agree)."""
+    raw = str(os.environ.get(SURNAME_MATCH_ENV) or "").strip().lower()
+    if raw == SURNAME_MATCH_STRICT:
+        return SURNAME_MATCH_STRICT
+    return "on" if raw in {"1", "on", "true", "yes"} else "off"
+
+
+def first_names_agree(feed_first: str, espn_first: str) -> bool:
+    if not feed_first or not espn_first:
+        return False
+    if feed_first[0] == espn_first[0]:
+        return True
+    return frozenset({feed_first, espn_first}) in FIRST_NAME_ALIASES
 
 
 # PLAYER CARD GRADING (soccer-owner, 2026-12-08), DEFAULT-OFF: the same key as the box writer
@@ -325,7 +362,8 @@ def find_player(box: Mapping[str, Any], player_name: Any) -> tuple[Mapping[str, 
          first names share their first three letters: `javier guerra` / `Javi Guerra`,
          `alex grimaldo` / `Alejandro Grimaldo`. Measured on the 2026-09-15/16 La Liga boxes.
       4. (`SURNAME_MATCH_ENV` on only) the feed's last token is the last token of exactly one roster
-         player: `niko oreilly` / `Nico O'Reilly`.
+         player: `niko oreilly` / `Nico O'Reilly`. With the value `strict`, the first names must also agree
+         (`first_names_agree`), so `braian ojeda` no longer settles on `Martin Ojeda`.
     """
     roster: list[Mapping[str, Any]] = []
     for side in (box.get("players") or {}).values():
@@ -369,9 +407,15 @@ def find_player(box: Mapping[str, Any], player_name: Any) -> tuple[Mapping[str, 
     found = _unique(surname)
     if found:
         return found
-    if surname_match_on() and len(tokens) >= 2 and len(tokens[-1]) >= 4:
+    mode = surname_match_mode()
+    if mode != "off" and len(tokens) >= 2 and len(tokens[-1]) >= 4:
         same_last = [player for player in roster
                      if len(forms(player)[0]) >= 2 and forms(player)[0][-1] == tokens[-1]]
+        if mode == SURNAME_MATCH_STRICT:
+            # Uniqueness is judged on the surname alone FIRST, so a strict refusal never turns an ambiguous
+            # surname into a single match; then the one candidate must agree on the first name.
+            if len({id(p) for p in same_last}) == 1 and not first_names_agree(tokens[0], forms(same_last[0])[0][0]):
+                same_last = []
         found = _unique(same_last)
         if found:
             return found
