@@ -107,6 +107,8 @@ try:
         _BULLET_RE,
         _files_bullet_continues,
         claim_groups,
+        loans as _lane_loans,
+        matches as _matches,
     )
 except Exception as exc:  # pragma: no cover - only when the module is missing
     # DELIBERATELY NOT FAIL-OPEN, and that is the opposite of `lane-guard.py`'s
@@ -551,6 +553,54 @@ def _ledger_bytes(root: pathlib.Path, name: str) -> bytes:
     return data
 
 
+def tab_lines(text: str) -> list[int]:
+    """1-based numbers of lines carrying a TAB character.
+
+    WHY (lead 2026-10-05, ledger-owner 2026-12-09). A Bash heredoc that
+    un-escapes backslashes writes `C:\\tmp` as `C:<TAB>mp<LF>`: a TAB, and a
+    line split in two. The ledger is written by hand and never indents with
+    TABs, so a TAB is that corruption until shown otherwise. Hint only.
+    """
+    return [i for i, line in enumerate(text.splitlines(), 1) if "\t" in line]
+
+
+# Borrower-side only: NOTE / OUT / GRANTED / RETURNED / REQUESTED bullets are the
+# lender's or requester's narrative, and the lender holds the path anyway.
+_LOAN_BULLET_RE = re.compile(
+    r"^-\s+\**LOAN\b(?!\s*(NOTE|OUT|GRANTED|RETURNED|REQUESTED))", re.I)
+_BACKTICK_FILE_RE = re.compile(r"`([^`\s]+\.[A-Za-z]{2,5})`")
+
+
+def loan_bullets(text: str) -> list[tuple[str, str]]:
+    """(slug, path) for a path an OPEN lane names in its own `- LOAN ...` bullet
+    but neither claims nor borrows on its `- Files:` line.
+
+    WHY (ledger-owner 2026-12-08, the football push-fix chain). A loan written
+    as its OWN bullet is prose to the parser: only a `- Files:` line claims, and
+    only `(LOAN from <lender> ...)` beside a path there is a loan. So the lane
+    holds nothing, the guard blocks its next edit, and check_area_owners never
+    sees the cross-area use. Hint only.
+    """
+    held = set(claims_tuple(text))
+    borrowed = {(b, p) for b, p, _lender in _lane_loans(text)}
+    out, slug, is_open = [], None, False
+    for line in text.splitlines():
+        if HEADER_RE.match(line):
+            m = LANE_RE.match(line) or ASCII_LANE_RE.match(line)
+            slug = m.group(1) if m else None
+            is_open = bool(m and OPEN_RE.search(m.group(2)))
+            continue
+        if not (is_open and _LOAN_BULLET_RE.match(line)):
+            continue
+        for path in _BACKTICK_FILE_RE.findall(line):
+            if any(s == slug and _matches(path, c) for s, c in held):
+                continue
+            if any(b == slug and _matches(path, q) for b, q in borrowed):
+                continue
+            out.append((slug, path))
+    return out
+
+
 def orphaned_lane_markers(text: str, path: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """Lane slugs a live per-session marker names that no ledger file carries.
 
@@ -759,6 +809,19 @@ def main(argv=None) -> int:
         print(f"        CLAIMS      {line}")
     for line in disclaimed[:5]:
         print(f"        disclaimed  {line}  <- verify the marker is intended")
+
+    tabs = tab_lines(text)
+    if tabs:
+        print(f"[hint] {len(tabs)} line(s) carry a TAB -- a heredoc-unescaped backslash"
+              " (`C:\\t...` -> `C:<TAB>...`)? first at line(s) "
+              + ", ".join(str(n) for n in tabs[:5]))
+    loose = loan_bullets(text)
+    if loose:
+        print(f"[hint] {len(loose)} path(s) named only in a '- LOAN' bullet, not on the"
+              " lane's '- Files:' line -- prose to the parser, so the lane holds NOTHING;"
+              " add `path (LOAN from <lender>, ... ONLY)` to its Files line")
+        for slug, path in loose[:5]:
+            print(f"        {slug}: {path}")
 
     failures = []
     if contested:

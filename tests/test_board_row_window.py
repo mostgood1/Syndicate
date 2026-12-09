@@ -40,3 +40,30 @@ def test_both_page_renders_pass_it_and_the_blotter_uses_it():
     page = TEMPLATE.read_text(encoding="utf-8")
     assert "${shownRows.map((item) => {" in page and "${sorted.map((item) => {" not in page
     assert "data-blotter-more" in page and "state.blotterRowLimit = Number.MAX_SAFE_INTEGER" in page
+
+
+# --- SYNDICATE_BOARD_RENDER_COALESCE (2026-12-08): chip / price-edge arrivals defer to an in-flight query's render ---
+
+def test_coalesce_switch_and_constant(monkeypatch):
+    monkeypatch.delenv("SYNDICATE_BOARD_RENDER_COALESCE", raising=False)
+    assert intel._board_render_coalesce() is False
+    monkeypatch.setenv("SYNDICATE_BOARD_RENDER_COALESCE", "on")
+    assert intel._board_render_coalesce() is True
+    src = TEMPLATE.read_text(encoding="utf-8")
+    line = next(l for l in src.splitlines() if "const BOARD_RENDER_COALESCE =" in l)
+    env = Environment()
+    assert env.from_string(line).render().strip() == "const BOARD_RENDER_COALESCE = false;"
+    assert env.from_string(line).render(board_render_coalesce=False).strip() == "const BOARD_RENDER_COALESCE = false;"
+    assert env.from_string(line).render(board_render_coalesce=True).strip() == "const BOARD_RENDER_COALESCE = true;"
+    assert len(re.findall(r"board_render_coalesce=_board_render_coalesce\(\)", Path(intel.__file__).read_text(encoding="utf-8"))) == 2
+
+
+def test_async_arrivals_go_through_the_coalescer_and_the_query_flushes():
+    src = TEMPLATE.read_text(encoding="utf-8")
+    assert src.count("renderBoardBody({ soon: true });") == 4  # price edges + 3 game-chip exits
+    assert "if (options && options.soon && BOARD_RENDER_COALESCE && currentIntelligenceRequest) {" in src
+    fin = src[src.index("      } finally {\n        currentIntelligenceRequest = null;"):][:300]
+    assert "if (boardRenderDeferred) renderBoardBody();" in fin
+    body = src[src.index("  function renderBoardBody(options) {"):][:300]
+    assert "boardRenderDeferred = false;" in body
+    assert "var boardRenderDeferred = false;" in src  # var: renderBoardBody may run before the declaration line

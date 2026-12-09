@@ -20390,3 +20390,24 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: keep lanes.md under its cap with scripts/ledger_budget_trim.py, verified, ledger-only
 - Files: none (ledger-only)
 - Trimmed (history moved verbatim to lanes_history.md): fleet-ops-owner, portfolio-monitor, layer2-rail-monitor, surface-consistency-oversight, cheat-sheets. Skipped: cheat-sheet-optimization (already trimmed). Claims 521 and OPEN 62 unchanged; invariants match the origin/main baseline (same 8 contested files).
+
+### ncaab-segment-regrade-763 — CLOSED 2026-12-08 — opened 2026-12-08 — session 2bef2e05-c5a9-4afd-8174-283f8d298abc
+- Area: college-basketball
+- Goal: Run the pre-registered #763/#736 re-grade of college live half lines (.syndicate/findings_2026-11-16_college_segment_regrade.md) on nights 11-13..12-06 with grader blob dbcdcce69a22, read-only on the fleet, and record the eight tests and P1-P5 in RESULTS
+- Files: .syndicate/findings_2026-11-16_college_segment_regrade.md, docs/ai_context/todo.md (#763 section only), .syndicate/log/2026-12-08.md, .syndicate/deploys.md (READING append)
+- Hypothesis: P1: no primary test passes (registered 11-16)
+- Falsification test: any of the eight primary tests PASSES (>=30 games and Bonferroni upper bound < 0)
+- Verification: result.json written by one --grade run; RESULTS section committed on main
+- Blocked by: none
+- Goal (verbatim): Run the pre-registered #763/#736 re-grade of college live half lines (.syndicate/findings_2026-11-16_college_segment_regrade.md) on nights 11-13..12-06 with grader blob dbcdcce69a22, read-only on the fleet, and record the eight tests and P1-P5 in RESULTS
+- **GOAL: MET** 2026-12-08 1:11 PM CST. result.json from one scored --grade run (attempt 1 aborted before any score: launcher interpreter lacked numpy); RESULTS in the findings file. Hypothesis HOLDS on 1,105 games: 0 of 8 pass, #763 pricing stays off, no decision owed. P1/P2/P3/P5 held, P4 failed. Nothing on the fleet changed. betting change: no
+
+### closed-lane-archive-20261208-1340 — CLOSED 2026-12-08 (GOAL MET: 1 blocks archived) — opened 2026-12-08 — session 26cf997c-871f-4794-baf7-855171a12c18
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `window-1208-batch` (owner f6c01c37 idle 6.2 d, block last modified 242m, worktree dir empty) to lanes_closed.md; 19 other CLOSED blocks WAIT (owner or block clock < 240m). Table in `.syndicate/log/2026-12-08.md`.
+
+### closed-lane-archive-20261208-1440 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session b2c2a24c-8039-4149-a5b8-7d0203ccf1ed
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 gave SAFE for 1 of 20 CLOSED slugs; moved `nfl-segment-regrade-808` to lanes_closed.md (invariants = baseline, 6 pre-existing contested files). Table in .syndicate/log/2026-12-08.md.
