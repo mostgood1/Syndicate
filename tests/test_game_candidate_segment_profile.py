@@ -142,8 +142,13 @@ class SegmentAccounting(unittest.TestCase):
         with patch.object(qe, "enrich_candidate_rows", lambda *a, **k: time.sleep(0.2)):
             line = _run(_game([_row(), _row()]))
 
+        # The line prints `tail_s = total - rows` with each of the three values rounded
+        # to 2 places on its own, so their rounded sum can be off by exactly 0.01 and
+        # `places=2` (|diff| < 0.005) failed whenever the rounding fell that way (seen
+        # under host load in ci-suite 12-09, lane board-memory-owner). A dropped or
+        # double-counted phase is off by the 0.2 s sleep, so 0.011 still catches it.
         self.assertAlmostEqual(
-            _field(line, "rows_s") + _field(line, "tail_s"), _field(line, "total_s"), places=2
+            _field(line, "rows_s") + _field(line, "tail_s"), _field(line, "total_s"), delta=0.011
         )
 
     def test_a_fast_game_stays_silent(self) -> None:
