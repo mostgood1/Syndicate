@@ -20411,3 +20411,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 gave SAFE for 1 of 20 CLOSED slugs; moved `nfl-segment-regrade-808` to lanes_closed.md (invariants = baseline, 6 pre-existing contested files). Table in .syndicate/log/2026-12-08.md.
+
+### closed-lane-archive-20261208-1639 — CLOSED 2026-12-08 (GOAL MET: 7 blocks archived) — opened 2026-12-08 — session f1dba8d2-a0c1-4f22-ac22-81f9aae915e3
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE 7 of 20 CLOSED; moved ncaaf-margin-aware-endgame, ncaaf-q4-leader-grind, ncaaf-schedule-refresh, football-model-rungs, ncaaf-segment-regrade-805, closed-lane-archive-20261208-1210, ledger-budget-trim-20261208-1215. lanes.md 446,252 -> 427,620 B before this block. Table in log/2026-12-08.md.

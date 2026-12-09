@@ -1203,11 +1203,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - WORK 2026-12-08 ~4:55 PM CST: BUILT DEFAULT-OFF on PR 232 (branch claude/project-thread-fu4pic). (1) `SYNDICATE_LIVE_SOCCER_ASIAN_LINES`: price_distribution_market prices soccer whole/quarter lines as q = win/(win+lose) over the half-stake legs; half lines unchanged; display path shares it. Fleet ledger 12-05..12-08 replay (survival from neighbouring half lines, same tick): spreads whole -16.7 -> -2.0 pp (n 2,956), totals whole -19.4 -> -7.7 (n 1,907; half baseline -4.9), spreads quarter +7.2 -> +0.7 (n 990), totals quarter +2.1 -> -4.6 (n 478). Falsification (> 3 pp below half) NOT met: totals whole 2.9 pp under. BETTING change when set: window + Amyn's LOAD YES. (2) `SYNDICATE_SOCCER_LIVE_BTTS_HISTORY` (record only, betting change no): live BTTS prob + sims into projection_history for a forward grade vs in-play books (12-07: 454 in-play btts quotes incl. Pinnacle/Polymarket). Live corners stays unpriced (H36 2026-11-15: +0.0099 [-0.0053, +0.0268] vs book). Tests 18 + 3 new, 173 related pass. Lead: other sports' whole lines have the same push shape (NFL key numbers) -> coordinator.
 - MERGED 2026-12-08 ~4:47 PM CST (user Amyn 'ok to merge 232', CI pytest-baseline + test pass): PR 232 squash f1bd1e8bd on main. Both switches default-off, NOT LOADED. To load: SYNDICATE_LIVE_SOCCER_ASIAN_LINES=on on the roles running the live join (BETTING change: betting-change window + Amyn's LOAD YES); SYNDICATE_SOCCER_LIVE_BTTS_HISTORY=on on the soccer live poller's role (record only, betting change no; needs the user's load go + the fleet env recipe). Merge itself: betting change no.
 
-### closed-lane-archive-20261208-1639 — CLOSED 2026-12-08 (GOAL MET: 7 blocks archived) — opened 2026-12-08 — session f1dba8d2-a0c1-4f22-ac22-81f9aae915e3
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE 7 of 20 CLOSED; moved ncaaf-margin-aware-endgame, ncaaf-q4-leader-grind, ncaaf-schedule-refresh, football-model-rungs, ncaaf-segment-regrade-805, closed-lane-archive-20261208-1210, ledger-budget-trim-20261208-1215. lanes.md 446,252 -> 427,620 B before this block. Table in log/2026-12-08.md.
-
 ### closed-lane-archive-20261208-1839 — CLOSED 2026-12-08 (GOAL MET: 2 blocks archived) — opened 2026-12-08 — session 172cd6a3-01fc-4a2a-9a8a-4f78b0820c14
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
@@ -1217,6 +1212,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE 1 of 13 CLOSED; moved closed-lane-archive-20261208-1440. 12 WAIT (owner idle < 240m). Table in log/2026-12-08.md.
+
+### closed-lane-archive-20261208-2239 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 16dd6a17-07f5-4c97-9f15-edd746648722
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved closed-lane-archive-20261208-1639 (owner f1dba8d2 idle 341m, block 359m). 12 CLOSED blocks waited on owner idle < 240m; reading in log/2026-12-08.md.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1249,6 +1249,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261208-1210` — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 96140003-ef7f-4e4a-93b0-6d1f454c8da4
 - `closed-lane-archive-20261208-1340` — CLOSED 2026-12-08 (GOAL MET: 1 blocks archived) — opened 2026-12-08 — session 26cf997c-871f-4794-baf7-855171a12c18
 - `closed-lane-archive-20261208-1440` — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session b2c2a24c-8039-4149-a5b8-7d0203ccf1ed
+- `closed-lane-archive-20261208-1639` — CLOSED 2026-12-08 (GOAL MET: 7 blocks archived) — opened 2026-12-08 — session f1dba8d2-a0c1-4f22-ac22-81f9aae915e3
 - `football-model-rungs` — CLOSED 2026-12-08 (GOAL MET) — opened 2026-12-06 — session 3f2eb516-a358-450d-82ce-752a798b5b31
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
