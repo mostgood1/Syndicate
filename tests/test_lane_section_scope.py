@@ -161,3 +161,15 @@ def test_semicolon_lists_scope_each_path_by_its_own_qualifier():
         "semi-lane", f"scripts/new.py (NEW); {DOC} (watchdog section ONLY); tests/t.py"))
     scopes = lc.section_scopes(text)
     assert scopes == {("semi-lane", DOC): "watchdog section only"}
+
+
+def test_a_call_with_parens_inside_the_qualifier_keeps_the_section():
+    """2026-12-09, lane ncaaf-total-close-anchor: `football_whole_line_sports()`
+    inside the qualifier made `[^()]*` reject it, so a declared section read
+    as a whole-file claim and contested five sectioned holders."""
+    text = _lanes(
+        _lane("a-lane", f"{DOC} (ENV_X + helper_sports() + the x term ONLY)"),
+        _lane("b-lane", f"{DOC} (watchdog section ONLY)"))
+    assert lc.section_scopes(text)[("a-lane", DOC)] == "env_x + helper_sports() + the x term only"
+    assert lc.sections_are_disjoint(text, "a-lane", DOC)
+    assert lc.sections_are_disjoint(text, "b-lane", DOC)
