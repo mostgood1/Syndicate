@@ -506,17 +506,61 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
     dropped = False
 
     aliased = False
+    # ONE stripped copy per source object, for this call (lane board-memory-owner,
+    # 2026-12-08). The lists share `quote` / `movement` dicts (each normaliser copies
+    # its row shallowly), and the same row object can sit in two lists. Stripping each
+    # object once does less work, and the lists keep SHARING the stripped copy, so
+    # `encode_row_refs` (the next stage) proves those fields equal by identity instead
+    # of walking them. Same bytes on the wire: the copies are equal by construction.
+    # Keyed by id(), with the source object held alongside so the id stays its own.
+    _rows_done: dict[int, tuple[Any, Any]] = {}
+    _quotes_done: dict[int, tuple[Any, Any]] = {}
+    _movements_done: dict[int, tuple[Any, Any]] = {}
+    # Set forms of the tuples above: `isdisjoint` and `in` run in C.
+    row_fields = frozenset(_UNCONSUMED_ROW_DIAGNOSTICS)
+    quote_fields = frozenset(_UNCONSUMED_QUOTE_FIELDS)
+
+    def _strip_quote(quote: dict) -> dict:
+        hit = _quotes_done.get(id(quote))
+        if hit is not None and hit[0] is quote:
+            return hit[1]
+        out = {k: v for k, v in quote.items() if k not in quote_fields}
+        _quotes_done[id(quote)] = (quote, out)
+        return out
+
+    def _strip_movement(movement: dict) -> dict:
+        hit = _movements_done.get(id(movement))
+        if hit is not None and hit[0] is movement:
+            return hit[1]
+        out = {
+            k: v
+            for k, v in movement.items()
+            if not (k in _ALL_NULL_MOVEMENT_FIELDS and v is None)
+        }
+        _movements_done[id(movement)] = (movement, out)
+        return out
 
     def _strip_row(row: Any) -> Any:
         nonlocal dropped, aliased
         if not isinstance(row, dict):
             return row
+        hit = _rows_done.get(id(row))
+        if hit is not None and hit[0] is row:
+            return hit[1]
+        stripped, row_dropped, row_aliased = _strip_row_once(row)
+        dropped = dropped or row_dropped
+        aliased = aliased or row_aliased
+        _rows_done[id(row)] = (row, stripped)
+        return stripped
+
+    def _strip_row_once(row: dict) -> tuple[dict, bool, bool]:
+        dropped = aliased = False
         # The row is copied at most ONCE (2026-12-03; it used to be copied once per kind of
         # strip, up to four times a row on a ~6,200-row board). Same output: each step reads
         # the row as the previous steps left it.
         source = row
-        if any(k in row for k in _UNCONSUMED_ROW_DIAGNOSTICS):
-            row = {k: v for k, v in row.items() if k not in _UNCONSUMED_ROW_DIAGNOSTICS}
+        if not row_fields.isdisjoint(row):
+            row = {k: v for k, v in row.items() if k not in row_fields}
             dropped = True
 
         def _own() -> dict:
@@ -526,24 +570,20 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
             return row
 
         quote = row.get("quote")
-        if isinstance(quote, dict) and any(k in quote for k in _UNCONSUMED_QUOTE_FIELDS):
-            _own()["quote"] = {k: v for k, v in quote.items() if k not in _UNCONSUMED_QUOTE_FIELDS}
+        if isinstance(quote, dict) and not quote_fields.isdisjoint(quote):
+            _own()["quote"] = _strip_quote(quote)
             dropped = True
         movement = row.get("movement")
         if isinstance(movement, dict) and any(
             movement.get(k) is None for k in _ALL_NULL_MOVEMENT_FIELDS if k in movement
         ):
-            _own()["movement"] = {
-                k: v
-                for k, v in movement.items()
-                if not (k in _ALL_NULL_MOVEMENT_FIELDS and v is None)
-            }
+            _own()["movement"] = _strip_movement(movement)
             dropped = True
         for alias, canonical in _REBUILDABLE_ROW_ALIASES:
             if alias in row and canonical in row and row[alias] == row[canonical]:
                 _own().pop(alias, None)
                 aliased = True
-        return row
+        return row, dropped, aliased
 
     def _strip(rows: Any) -> Any:
         if not isinstance(rows, list):
