@@ -128,6 +128,7 @@ Two lanes the triage proposed closing were left OPEN on purpose:
 
 ### `#875` — **A LIVE NHL GAME HAD A MODEL IN ONE BOARD BUILD AND NOT THE NEXT (rail monitor I-30) BECAUSE THE NHL LIVE RE-SIM REFUSES EVERY INTERMISSION AND RUNS OUT OF ITS 25 s TICK BUDGET -- NOT A SECOND WRITER. Live NHL game-minutes with a model, 11-13..11-28: 71.9% of 17,706 (11-18: 82.6% of 426; 11-19: 69.5% of 1,852); `in_intermission` 19.4%, `budget_exhausted` 8.3%. FIX ON MAIN, DEFAULT OFF: an intermission after P1/P2 resumes at the next period's 20:00, and the budget is an env value. A BETTING CHANGE, for a window** `[2026-11-29, lane nhl-live-lane-flicker, session db579b68; findings `.syndicate/findings_2026-11-29_nhl_live_lane_flicker.md`]`
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) as 12-08 window item P (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); owed readings in the item's lane.
+- POST-LOAD READING 2026-12-08 (10 games, read 9:58 AM CST): **FALSIFIED** -- with a model 77.9% (< 85%; predicted >= 90%); in_intermission 0, resumed 17.5%, budget_exhausted 10.0%, cycle p50 86.5 s. Nothing reverted; the revert is the user's call. deploys.md `## 2026-12-09T15:58Z ... #875 POST-LOAD READING`; findings section 7.
 
 - **The cause (measured, read-only):** one writer. Only live-odds-worker runs the live-lens loop
   (`SYNDICATE_ENABLE_LIVE_LENS_LOOP` is true there, false on refresh-worker), and `nhl/live_resim.build_live_lens_snapshot`

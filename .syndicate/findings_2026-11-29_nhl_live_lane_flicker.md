@@ -218,3 +218,21 @@ adds an item only on the user's own yes).
 
 Scripts (read-only, scratchpad): `ev_cover.py`, `ev_budget.py`, `ev_budget_whatif.py`, `ev_int.py`, `lens_cycle.py`,
 `nhlapi/watch.sh`. Session db579b68.
+
+## 7. Post-load reading (2026-12-08)
+
+Read 2026-12-09T15:58Z (9:58 AM CST), read-only at nice 19 (scheduled task nhl875-postload-reading). Slate 2026-12-08, 10 live games, 1427.4 live game-minutes, gap_after_resim 0. LOAD_UTC 2026-12-08T08:39:54Z (deploys.md window entry, P_LOADED_MET).
+
+| reading | baseline 11-13..11-28 busy slates | predicted (both on) | measured 12-08 | holds? |
+|---|---|---|---|---|
+| with a model (`with_model_share`) | 62.1-74.4% (pooled 71.9%) | >= 90% | **77.9%** | NO (< 85%: FALSIFIED) |
+| `in_intermission` | 18.3-21.7% | <= 1% | 0% (no such minutes) | yes |
+| `intermission_resumed` | 0 | >= 15% | 17.5% (250.4 min) | yes |
+| `budget_exhausted` | 5.9-16.2% | <= 5% | 10.0% (143.2 min) | NO |
+| `gap_after_resim` | 0 | 0 | 0 | yes (not BLIND) |
+| NHL live-lens tick p90 (W) | 32-36 s | <= 70 s | 71.1 s (n 174, p50 5.8, max 148.4) | NO (by 1.1 s) |
+| live-lens cycle p50 (W) | 88-107 s | <= 125 s | 86.5 s (n 174, p90 155.6, max 235.8) | yes (no COST_FAILURE) |
+
+Other categories: key_player_out 12.1% (12-01: 2.4%), live_resim 77.9%.
+
+**Verdict: FALSIFIED** -- with a model 77.9% < 85% (prediction >= 90%). A worked as designed (in_intermission 21.4% -> 0, resumed 17.5%); budget_exhausted 10.0% (> 5%) and key_player_out 12.1% absorbed the freed minutes. Cycle p50 86.5 s: no cost failure. Tick p90 71.1 s misses <= 70 s by 1.1 s. Deploys.md: `2026-12-09T15:58Z (9:58 AM CST) -- READING (no deploy): #875 POST-LOAD READING, NHL slate 2026-12-08 (10 games; lane nhl-live-lane-flicker; read-only, nice 19) -- **FALSIFIED**`.

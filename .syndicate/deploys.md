@@ -66241,3 +66241,23 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - open: the systemd redis-server unit is still ENABLED (failed this boot); a future boot can race the fleet's redis again -- disabling it is a host setting, asked. ci-suite's 08:01Z record has no finish (reboot kill left no job_killed event).
 - revert: env -- restore local_production.env from the kit's backup, then a drained down/up. Keyvalue -- stop the fleet, move ~/syndicate-prod/redis aside and put redis.bak-20261209-prerestore back.
 - verify: soccer owner's after-load checks (UEFA projections served, BTTS projection_history rows on the next live soccer match); execution reads its ledger dedupe and exits watch on the next live tick; Owners execution panel renders again.
+
+## 2026-12-09T15:58Z (9:58 AM CST) -- READING (no deploy): #875 POST-LOAD READING, NHL slate 2026-12-08 (10 games; lane nhl-live-lane-flicker; read-only, nice 19) -- **FALSIFIED**
+- betting change: no (reading only)
+- LOAD_UTC: 2026-12-08T08:39:54Z, from the deploys.md entry `2026-12-08 08:39:54Z (2:39 AM CST) -- DEPLOY (12-08 window batch ...)`, which names P and `P: P_LOADED_MET (budgetSeconds 60.0, intermissionResume present)`. (todo #875 records the up as 08:41:18Z; either is before 12-08 23:00Z, so the slate is the same.) Live-odds-worker today: pid 92345 started ~2026-12-09T14:43:50Z (the 12-09 post-reboot down/up), `SYNDICATE_NHL_LIVE_INTERMISSION_RESUME=on`, `SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS=60`; refresh-worker ABSENT for both (role-scoped, as intended).
+- Lens check (`nhl875_lens_check.py 2026-12-08T08:39:54Z`, today's 12-09 snapshot, 3 games): `budgetSeconds 60.0`, `intermissionResume present {"resumed": 0, "reused": 0}`, last line **P_LOADED_MET**.
+- Slate: first CST date after the load with >= 7 live NHL games = 2026-12-08: games_live 10, live game-minutes 1427.4, 124 snapshot ticks (`scripts/nhl_live_lane_coverage.py --from 2026-12-08 --to 2026-12-08`). Time rows from `lens_cycle.py` over W = 2026-12-09T00:00Z..05:00Z (6 PM-11 PM CST 12-08), files live-odds-worker.log + .log.1 (.1 mtime 2026-12-09T04:45:53Z; .2 ended 2026-12-08 11:07Z, before W).
+
+| reading | baseline 11-13..11-28 busy slates | predicted (both on) | measured 12-08 | holds? |
+|---|---|---|---|---|
+| with a model (`with_model_share`) | 62.1-74.4% (pooled 71.9%) | >= 90% | **77.9%** | NO (< 85%: FALSIFIED) |
+| `in_intermission` | 18.3-21.7% | <= 1% | 0% (no such minutes) | yes |
+| `intermission_resumed` | 0 | >= 15% | 17.5% (250.4 min) | yes |
+| `budget_exhausted` | 5.9-16.2% | <= 5% | 10.0% (143.2 min) | NO |
+| `gap_after_resim` | 0 | 0 | 0 | yes (not BLIND) |
+| NHL live-lens tick p90 (W) | 32-36 s | <= 70 s | 71.1 s (n 174, p50 5.8, max 148.4) | NO (by 1.1 s) |
+| live-lens cycle p50 (W) | 88-107 s | <= 125 s | 86.5 s (n 174, p90 155.6, max 235.8) | yes (no COST_FAILURE) |
+
+- Every category on 12-08: live_resim 77.9% (1112.1 min), intermission_resumed 17.5% (250.4; overlaps live_resim), key_player_out 12.1% (172.1), budget_exhausted 10.0% (143.2), in_intermission 0. Pre-load context 12-01 (9 games): with a model 75.1%, in_intermission 21.4%, key_player_out 2.4%, budget_exhausted 1.1%.
+- Verdict by the 2026-11-29 rule: **FALSIFIED** (with a model 77.9% < 85%). Not BLIND (gap 0), not COST_FAILURE (cycle p50 86.5 s). Diagnostics: A is on (intermission_resumed 17.5%, in_intermission 0), B is on (budgetSeconds 60). The with-model share clears only the registered only-B fallback (>= 76%), not the only-A one (>= 85%).
+- Read, not acted on: intermission refusals went 21.4% -> 0 as predicted, but the freed minutes did not become model minutes: key_player_out rose 2.4% -> 12.1% and budget_exhausted stayed 10.0% (the 60 s budget still runs out; the NHL tick p90 71.1 s sits on the new budget). Nothing reverted. The revert is: remove the two `LIVE_ODDS_WORKER__SYNDICATE_NHL_LIVE_*` lines from local_production.env (or the kit's restore, `C:\tmp\w1208_nhl875\kit_env_nhl875.sh`), then a drained full down/up; it may load outside a window with `--outside-window "revert: ..."`. The user decides.
