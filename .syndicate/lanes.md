@@ -1168,17 +1168,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - STATUS 2026-12-08 11:30 AM CST: MERGED to main 191be3bdb (PR #214, user "Ok to merge, and add the shadow to the 12-11 restart"). Shadow = REFRESH_WORKER__SYNDICATE_NFL_QB_CHANGE_ADJ=shadow at the 12-11 drained up (fleet ops); after-up checks: scheduled_jobs.json nfl-qb-status row, job log CAPTURE mode=shadow + WROTE, captures[-1].served_change false. Betting change no.
 
-### ncaab-segment-regrade-763 — CLOSED 2026-12-08 — opened 2026-12-08 — session 2bef2e05-c5a9-4afd-8174-283f8d298abc
-- Area: college-basketball
-- Goal: Run the pre-registered #763/#736 re-grade of college live half lines (.syndicate/findings_2026-11-16_college_segment_regrade.md) on nights 11-13..12-06 with grader blob dbcdcce69a22, read-only on the fleet, and record the eight tests and P1-P5 in RESULTS
-- Files: .syndicate/findings_2026-11-16_college_segment_regrade.md, docs/ai_context/todo.md (#763 section only), .syndicate/log/2026-12-08.md, .syndicate/deploys.md (READING append)
-- Hypothesis: P1: no primary test passes (registered 11-16)
-- Falsification test: any of the eight primary tests PASSES (>=30 games and Bonferroni upper bound < 0)
-- Verification: result.json written by one --grade run; RESULTS section committed on main
-- Blocked by: none
-- Goal (verbatim): Run the pre-registered #763/#736 re-grade of college live half lines (.syndicate/findings_2026-11-16_college_segment_regrade.md) on nights 11-13..12-06 with grader blob dbcdcce69a22, read-only on the fleet, and record the eight tests and P1-P5 in RESULTS
-- **GOAL: MET** 2026-12-08 1:11 PM CST. result.json from one scored --grade run (attempt 1 aborted before any score: launcher interpreter lacked numpy); RESULTS in the findings file. Hypothesis HOLDS on 1,105 games: 0 of 8 pass, #763 pricing stays off, no decision owed. P1/P2/P3/P5 held, P4 failed. Nothing on the fleet changed. betting change: no
-
 ### ncaaf-total-close-anchor — OPEN — opened 2026-12-08 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - Area: football
 - Goal: Default-off NCAAF pregame total anchor (SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR, 0..1): after shrink_rating_level, shift both teams' offense ratings so the sim's mean game total moves fraction alpha of the way to the market close, keeping margin and shape; held-out paired backtest on CFBD 2025 closes (L25) grading segment lines, not the full total alone. Lands default-off on main; a load needs the 12-22 window + LOAD YES (betting change).
@@ -1191,11 +1180,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - STATUS 2026-12-08 ~10:15 AM CST: built default-off; first paired L25 grade, 325 even-id 2025 games: DIRECTIONAL (every total metric better, no CI clear). Odd-id half run with --sample-offset 1.
 - RESULT 2026-12-08 ~12:40 PM CST: odd half (319) replicates; POOLED 644 paired games PASS: full MAE -0.78 [-1.30,-0.24], full Brier at close -0.0185 [-0.036,-0.002], H1 MAE -0.37 [-0.66,-0.10], H2 -0.43 [-0.71,-0.17], Q1 -0.24, Q4 -0.21 (CIs clear), Q2/Q3 flat, margin -0.01 [-0.09,+0.07]. findings_2026-12-08_ncaaf_total_close_anchor.md. Landing default-off (PR #210). QUEUED for the 12-22 window: REFRESH_WORKER__SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR=1, a betting change, needs LOAD YES. Betting change no until loaded.
 - LOAN 2026-12-08 ~5:10 PM CST (coordinator lead from soccer-asian-line-pricing / PR 232: "measure it on NFL and NCAAF, pregame and live ... Fix default-off"; that lane's own block names football's whole lines as a lead for their owners): `syndicate/features/shared/live_gameline_join.py` -- FOOTBALL_WHOLE_LINES_ENV + football_whole_line_sports() and the football term in PR 233's basketball whole-line condition in price_distribution_market ONLY; tests/test_football_live_push_aware.py (NEW). Branch claude/project-thread-tygsv2-push stacked on PR 233 (on 232), coordinator 22:28Z: "You own the NCAAF whole-line push fix ... on basketball's pattern in PR 233". Absent = today. MEASURED (NCAAF live ledger 10-01..12-05, push = raw(L-0.5) - raw(L) per tick): whole spreads on 3/7/10/14 read 2.3-5.2 pp low on BOTH sides in Q1-Q3, 13-16 pp in Q4 (push 0.29); other whole spreads 1-3 pp (Q4 7); whole totals 1.2-4.5 pp (Q4 9). NFL live spreads/totals unpriced today (no exposure until nfl-live-cells allowlists one). Pregame already push-aware (segment_projections.probability_above; NCAAF full game is a continuous normal). Loading SYNDICATE_LIVE_FOOTBALL_WHOLE_LINES=ncaaf is a betting change (window + LOAD YES); k and the #835 totals calibration were fit on the biased numbers, so a refit is owed after load. Returned when the branch lands.
-
-### closed-lane-archive-20261208-1340 — CLOSED 2026-12-08 (GOAL MET: 1 blocks archived) — opened 2026-12-08 — session 26cf997c-871f-4794-baf7-855171a12c18
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. Moved `window-1208-batch` (owner f6c01c37 idle 6.2 d, block last modified 242m, worktree dir empty) to lanes_closed.md; 19 other CLOSED blocks WAIT (owner or block clock < 240m). Table in `.syndicate/log/2026-12-08.md`.
 
 ### closed-lane-archive-20261208-1440 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session b2c2a24c-8039-4149-a5b8-7d0203ccf1ed
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
@@ -1217,6 +1201,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE 7 of 20 CLOSED; moved ncaaf-margin-aware-endgame, ncaaf-q4-leader-grind, ncaaf-schedule-refresh, football-model-rungs, ncaaf-segment-regrade-805, closed-lane-archive-20261208-1210, ledger-budget-trim-20261208-1215. lanes.md 446,252 -> 427,620 B before this block. Table in log/2026-12-08.md.
+
+### closed-lane-archive-20261208-1839 — CLOSED 2026-12-08 (GOAL MET: 2 blocks archived) — opened 2026-12-08 — session 172cd6a3-01fc-4a2a-9a8a-4f78b0820c14
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness at 240m SAFE 2 of 14 CLOSED; moved ncaab-segment-regrade-763, closed-lane-archive-20261208-1340 to lanes_closed.md (claims 507 and OPEN 59 unchanged; contested set identical to baseline). Table in .syndicate/log/2026-12-08.md.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1247,11 +1236,13 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261208-0346` — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9f677cf9-1ae3-465b-bc57-24ff3261d62d
 - `closed-lane-archive-20261208-0803` — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 9eddd31b-2a9c-4b07-bf06-744d536d4d9d
 - `closed-lane-archive-20261208-1210` — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session 96140003-ef7f-4e4a-93b0-6d1f454c8da4
+- `closed-lane-archive-20261208-1340` — CLOSED 2026-12-08 (GOAL MET: 1 blocks archived) — opened 2026-12-08 — session 26cf997c-871f-4794-baf7-855171a12c18
 - `football-model-rungs` — CLOSED 2026-12-08 (GOAL MET) — opened 2026-12-06 — session 3f2eb516-a358-450d-82ce-752a798b5b31
 - `inplay-fresh-price-loss` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `inplay-suggested-age` — CLOSED — opened 2026-12-03 — session d7019546-1d44-4b8c-8d8d-9d0f738c0691
 - `ledger-budget-trim-20261208-1215` — CLOSED 2026-12-08 (GOAL MET: 5 blocks trimmed, 509,665 -> 469,202 B) — opened 2026-12-08 — session 96140003-ef7f-4e4a-93b0-6d1f454c8da4
 - `nba-f1-grade-1207` — CLOSED 2026-12-07 (NOT YET N=114 of 150: no grade taken; re-grade ~12-15) — opened 2026-12-07 — session e41b15e3-ac3b-4e29-974e-ff475566640f
+- `ncaab-segment-regrade-763` — CLOSED 2026-12-08 — opened 2026-12-08 — session 2bef2e05-c5a9-4afd-8174-283f8d298abc
 - `ncaaf-end-of-half-heldout` — CLOSED 2026-12-03 (FIT FAIL: no ship; the NCAAF 2026 wk9-14 held-out stays UNREAD) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
 - `ncaaf-margin-aware-endgame` — CLOSED 2026-12-08 (GOAL MET for H) — opened 2026-11-20 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - `ncaaf-q4-leader-grind` — CLOSED 2026-12-08 (PARKED) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
