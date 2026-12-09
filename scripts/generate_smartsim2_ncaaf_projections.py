@@ -1588,6 +1588,20 @@ def build_projection(
             f"target_margin={margin_anchor.target_margin} shift={margin_anchor.shift:+.4f}",
             flush=True,
         )
+        # RE-SOLVE THE TOTAL (v2). The engine is convex in each team's level, so home +d / away -d RAISES the
+        # total: measured on 644 L25 games, the margin-only pass moved the sim total off the close (|gap| 1.80 ->
+        # 3.15, +2.46 on games whose margin moved >= 7) and full total MAE worsened +0.43. One more total pass on the
+        # shifted ratings puts it back; its common shift moves the margin by a second-order amount only. The pilot
+        # closure reads home_off / away_off at call time, so it plays the margin-shifted ratings.
+        if close_alpha > 0.0 and margin_anchor.shift != 0.0:
+            retotal = _solve_close_anchor(_pilot_mean_total, market_total, close_alpha)
+            home_off, away_off = _apply_close_anchor(home_off, away_off, retotal.shift)
+            rating_source += "+close_anchor_resolved"
+            print(
+                f"[ncaaf_close_anchor_resolve] game={game_id} reason={retotal.reason} "
+                f"pilot_total={retotal.pilot_total} target_total={retotal.target_total} shift={retotal.shift:+.4f}",
+                flush=True,
+            )
 
     for seed in range(1, seeds + 1):
         swap = symmetric and seed % 2 == 0
