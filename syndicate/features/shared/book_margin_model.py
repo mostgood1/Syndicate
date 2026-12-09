@@ -32,6 +32,7 @@ suppressed values rendered as "0 at 0.0% hold".
 
 from __future__ import annotations
 
+import json
 import statistics
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -173,6 +174,13 @@ def apply_margin_model(
     """
     filled = 0
     considered = 0
+    # Decision engine, default OFF: scale the fair by its measured real/fair ratio
+    # (probability_onesided_correction). Off reads nothing and writes nothing.
+    from syndicate.features.shared import probability_onesided_correction as _osc
+
+    correction_mode = _osc.mode()
+    correction_doc = _osc.load_feed(_osc.feed_path()) if correction_mode != "off" else None
+    correction_reasons: dict[str, int] = {}
     for row in grid_rows:
         sides = list(row.get("sides") or ())
         if len(sides) != 1:
@@ -210,13 +218,24 @@ def apply_margin_model(
                 ),
             }
         }
+        if correction_mode != "off":
+            why = _osc.correct_entry(row["modelled_fair"][side], sport=row.get("sport"), market=row.get("market"),
+                                     doc=correction_doc, current_mode=correction_mode,
+                                     american_price=american_price)
+            correction_reasons[why] = correction_reasons.get(why, 0) + 1
         filled += 1
-    return {
+    coverage = {
         "one_sided_rows": considered,
         "rows_modelled": filled,
         "pct_modelled": round(100.0 * filled / considered, 1) if considered else 0.0,
         "profile": profile.summary(),
     }
+    if correction_mode != "off":
+        coverage["onesided_correction"] = {"mode": correction_mode, "reasons": correction_reasons}
+        print(f"[onesided_fair_correction] ONESIDED_FAIR_CORRECTION mode={correction_mode} rows={filled} "
+              f"corrected={correction_reasons.get('corrected', 0)} reasons={json.dumps(correction_reasons, sort_keys=True)}",
+              flush=True)
+    return coverage
 
 
 # ---------------------------------------------------------------------------
