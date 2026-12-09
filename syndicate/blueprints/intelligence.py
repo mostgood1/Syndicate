@@ -432,6 +432,32 @@ _UNCONSUMED_QUOTE_FIELDS = (
     "consensus_age_seconds",
 )
 
+#: `board_score_components` sub-keys the page never reads (lane board-memory-owner,
+#: 2026-12-09). Measured on the fleet's served board that afternoon: the dict is
+#: 1,928,537 B over 5,106 `ranked_all` rows, the third-largest row key. The page reads
+#: six of its 14 keys (`value_pct`, `ev_component`, `market_move_component`,
+#: `sim_component`, `book_confidence`, `freshness_factor`; intelligence.html, blotter
+#: score tooltip and movement tip) and ranks by the row's own `board_score`, never
+#: `components.score`. These eight appear nowhere in the template or static JS.
+#: Dropped only under `SYNDICATE_QUERY_DROP_SCORE_EXTRAS` (default OFF), and re-proved
+#: against the template on every run (`tests/test_score_component_extras_drop.py`).
+_UNCONSUMED_SCORE_COMPONENT_FIELDS = (
+    "score",
+    "sim_capped",
+    "movement_component",
+    "movement_kind",
+    "movement_term_enabled",
+    "movement_capped",
+    "price_reliability",
+    "reliability_applied",
+)
+SCORE_EXTRAS_DROP_ENV = "SYNDICATE_QUERY_DROP_SCORE_EXTRAS"
+
+
+def _score_extras_drop_enabled() -> bool:
+    return str(os.environ.get(SCORE_EXTRAS_DROP_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 #: `movement` sub-keys that are `null` on EVERY row -- 1,497 of 1,497, measured
 #: 2026-09-06. Transmitting `"percent_change": null` costs ~22 B per row per
 #: key and carries no information the absence of the key does not.
@@ -519,6 +545,17 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
     # Set forms of the tuples above: `isdisjoint` and `in` run in C.
     row_fields = frozenset(_UNCONSUMED_ROW_DIAGNOSTICS)
     quote_fields = frozenset(_UNCONSUMED_QUOTE_FIELDS)
+    score_fields = frozenset(_UNCONSUMED_SCORE_COMPONENT_FIELDS) if _score_extras_drop_enabled() else frozenset()
+    _scores_done: dict[int, tuple[Any, Any]] = {}
+    score_dropped = False
+
+    def _strip_score(parts: dict) -> dict:
+        hit = _scores_done.get(id(parts))
+        if hit is not None and hit[0] is parts:
+            return hit[1]
+        out = {k: v for k, v in parts.items() if k not in score_fields}
+        _scores_done[id(parts)] = (parts, out)
+        return out
 
     def _strip_quote(quote: dict) -> dict:
         hit = _quotes_done.get(id(quote))
@@ -554,6 +591,7 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
         return stripped
 
     def _strip_row_once(row: dict) -> tuple[dict, bool, bool]:
+        nonlocal score_dropped
         dropped = aliased = False
         # The row is copied at most ONCE (2026-12-03; it used to be copied once per kind of
         # strip, up to four times a row on a ~6,200-row board). Same output: each step reads
@@ -579,6 +617,11 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
         ):
             _own()["movement"] = _strip_movement(movement)
             dropped = True
+        if score_fields:
+            parts = row.get("board_score_components")
+            if isinstance(parts, dict) and not score_fields.isdisjoint(parts):
+                _own()["board_score_components"] = _strip_score(parts)
+                score_dropped = True
         for alias, canonical in _REBUILDABLE_ROW_ALIASES:
             if alias in row and canonical in row and row[alias] == row[canonical]:
                 _own().pop(alias, None)
@@ -604,6 +647,8 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
         slim["_dropped_row_fields"] = list(_UNCONSUMED_ROW_DIAGNOSTICS)
         slim["_dropped_quote_fields"] = list(_UNCONSUMED_QUOTE_FIELDS)
         slim["_dropped_movement_fields"] = list(_ALL_NULL_MOVEMENT_FIELDS)
+    if score_dropped:
+        slim["_dropped_score_component_fields"] = list(_UNCONSUMED_SCORE_COMPONENT_FIELDS)
     if aliased:
         # REBUILDABLE, so it is declared as a map rather than a list: the client
         # restores `alias = row[canonical]`. Distinct key from the drops above
