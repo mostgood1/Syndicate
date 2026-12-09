@@ -4221,6 +4221,15 @@ def _merge_missing_cards_sim_detail_games(*, path: Path, processed_root: Path, d
 CARDS_SIM_DETAIL_REFRESH_ENV = "SYNDICATE_NBA_CARDS_SIM_DETAIL_REFRESH"
 
 
+LOCAL_TOP_BY_GAME_ENV = "SYNDICATE_NBA_LOCAL_TOP_BY_GAME"
+
+
+def _local_top_by_game_enabled() -> bool:
+    """absent / off / anything else -> False (the default); on / 1 / true / yes -> True. When True, a run whose outputs
+    are already in processed_root (the fleet) still builds props_recommendations_top_by_game_<D>.json for /nba/props."""
+    return str(os.environ.get(LOCAL_TOP_BY_GAME_ENV, "") or "").strip().lower() in {"on", "1", "true", "yes"}
+
+
 def _cards_sim_detail_refresh_mode() -> str:
     """absent / off / anything else -> "off" (the default); "shadow" -> log only; "on" / 1 / true / yes -> "on"."""
     raw = str(os.environ.get(CARDS_SIM_DETAIL_REFRESH_ENV, "") or "").strip().lower()
@@ -4665,6 +4674,13 @@ def _materialize_artifact_bundle(*, state: dict[str, object], artifact_root: Pat
             copied.update(_export_season_betting_card_artifacts(source_root=source_root, date_str=date_text, processed_root=processed_root))
             copied.update(_export_live_lens_artifacts(source_root=source_root, date_str=date_text, processed_root=processed_root, live_lens_root=live_lens_root))
             copied.update(_build_optional_player_recon_artifacts(source_root=source_root, date_str=date_text, processed_root=processed_root))
+        elif _local_top_by_game_enabled():
+            # The fleet writes its outputs straight into processed_root, so the export block above never runs there and
+            # /nba/props (which reads only this file) has had no top_by_game JSON since 2026-06-10. Build it locally from
+            # the day's props_recommendations CSV; display only. Default OFF (LOCAL_TOP_BY_GAME_ENV).
+            top_by_game_path = _export_top_by_game_snapshot(source_root=source_root, date_str=date_text, processed_root=processed_root, force_refresh=bool(force_refresh))
+            if top_by_game_path:
+                copied["top_by_game_path"] = top_by_game_path
         if not reuse_existing_run:
             copied.update(_export_live_snapshot_artifacts(source_root=source_root, date_str=date_text, processed_root=processed_root))
     boxscores_history_path = _refresh_boxscores_history_artifact(source_root=source_root, processed_root=processed_root)
