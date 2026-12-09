@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import os
 import threading
 import time
 from datetime import datetime
@@ -580,6 +581,15 @@ def _apply_uefa_projection(game: dict[str, Any], fixture: dict[str, Any], *, lea
                            f"{_fmt_pct(wp.get('away'))}. Not priced or bet.")
 
 
+UNSIMULATED_MATCH_BOX_ENV = "SYNDICATE_SOCCER_UNSIMULATED_MATCH_BOX"
+
+
+def _unsimulated_match_box_enabled() -> bool:
+    """Off unless set. When on, a fixture with no recommendations (UCL/UEL/UECL) takes
+    its live/final state and score from the poller's `match_box`, as simulated ones do."""
+    return os.environ.get(UNSIMULATED_MATCH_BOX_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season: int) -> dict[str, Any]:
     home_team = str(fixture.get("home_team") or "Home").strip() or "Home"
     away_team = str(fixture.get("away_team") or "Away").strip() or "Away"
@@ -590,11 +600,27 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
     # (2026-09-17, postponed ATH @ LEV; `deploys.md` 01:25Z). `void` already maps
     # to not-final below; this also refuses a row that carries ESPN's unplayed
     # signals under `post`.
+    date_str = str(fixture.get("date") or "")[:10]
+    away_score, home_score = fixture.get("away_score"), fixture.get("home_score")
     if record_is_unplayed(fixture):
         status_state = UNPLAYED_STATE
+    elif _unsimulated_match_box_enabled():
+        # The SIMULATED path's state rule, on this path too (lane board-memory-owner,
+        # 2026-12-09). UCL fixtures have no recommendations, so they are carded here,
+        # and this used to read only the schedule artifact's `status_state`. On 12-09
+        # Como @ Betis and Shakhtar @ Benfica were 31' in on ESPN while every chip
+        # publish from 17:45Z to 18:15Z read `pregame` with no score: the poller's
+        # `match_box` for them was on disk and nothing here asked for it.
+        # `_effective_state_with_box` keeps every guard (unplayed, kickoff refusal,
+        # final is terminal), and the score follows the same gate.
+        match_box = _match_box_state(league, date_str, event_id)
+        status_state = _effective_state_with_box(fixture.get("status_state") or "pre", fixture.get("date"), match_box)
+        if status_state in {"in", "post"}:
+            box_home, box_away = _real_live_score(match_box, "home"), _real_live_score(match_box, "away")
+            if box_home is not None and box_away is not None:
+                home_score, away_score = box_home, box_away
     else:
         status_state = _effective_status_state(fixture.get("status_state") or "pre", fixture.get("date"))
-    date_str = str(fixture.get("date") or "")[:10]
     return {
         "gamePk": event_id or f"{league}_{date_str}_{home_team}_{away_team}".replace(" ", "_"),
         "event_id": event_id,
@@ -603,7 +629,7 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
         "away": {
             "abbr": _abbr(away_team, league),
             "name": away_team,
-            "score": fixture.get("away_score"),
+            "score": away_score,
             "href": _team_roster_href(away_team, league),
             "logo_url": _team_logo_url(away_team, league),
             "primary_color": _team_primary_color(away_team, league),
@@ -612,7 +638,7 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
         "home": {
             "abbr": _abbr(home_team, league),
             "name": home_team,
-            "score": fixture.get("home_score"),
+            "score": home_score,
             "href": _team_roster_href(home_team, league),
             "logo_url": _team_logo_url(home_team, league),
             "primary_color": _team_primary_color(home_team, league),
@@ -637,8 +663,8 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
             betting={},
             top_props=[],
             live_state_block=_live_state_block(status_state, fixture.get("date")),
-            away_score=fixture.get("away_score"),
-            home_score=fixture.get("home_score"),
+            away_score=away_score,
+            home_score=home_score,
         ),
         # THE PLACEHOLDER NEEDS THIS TOO, and it is the more dangerous of the
         # two producers to leave out. Its `summary` ends "...has not been
@@ -656,8 +682,8 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
             league=league,
             week=week,
             status_state=status_state,
-            away_score=fixture.get("away_score"),
-            home_score=fixture.get("home_score"),
+            away_score=away_score,
+            home_score=home_score,
         ),
         "compact_box_line": "",
         "href": f"/soccer/{league}/game/{event_id or 'unknown'}?week={week}&season={season}",
@@ -676,8 +702,8 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
             league=league,
             date_str=date_str,
             status_state=status_state,
-            away_score=fixture.get("away_score"),
-            home_score=fixture.get("home_score"),
+            away_score=away_score,
+            home_score=home_score,
         ),
     }
 
