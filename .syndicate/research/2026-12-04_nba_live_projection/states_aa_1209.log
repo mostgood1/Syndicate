@@ -1,0 +1,9 @@
+2026-12-04 5357
+2026-12-05 10498
+2026-12-06 29166
+2026-12-07 40790
+2026-12-08 40857
+2026-12-09 40857
+[http_compression] HTTP_COMPRESSION pid=412 gzip_responses=1 plain_responses=0 wire_bytes=9450 decoded_bytes=97640 saved_bytes=88190 ratio=10.33x refused_hosts=0 BILLED_saved_bytes=88190 BILLED_wire=9450 BILLED_responses=1 BILLED_ratio=10.33x
+states 40857 games 17 of 17
+rc=0
