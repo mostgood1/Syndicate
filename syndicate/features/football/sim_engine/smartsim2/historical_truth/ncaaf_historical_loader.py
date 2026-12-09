@@ -649,7 +649,17 @@ def ensure_plays_cached(
 
 def load_games_season(season: int, *, cache_dir: Path = DEFAULT_CACHE_DIR, api_key: str | None = None) -> list[dict[str, Any]]:
     path = ensure_games_cached(season, cache_dir=cache_dir, api_key=api_key)
-    return _read_json_gz(path)
+    rows = _read_json_gz(path)
+    # POSTSEASON (lane ncaaf-bowls). DEFAULT OFF: absent `SYNDICATE_NCAAF_POSTSEASON` returns
+    # `rows` itself. On, the cached bowls/CFP games join at a VIRTUAL week one past the last
+    # regular week (CFBD's own postseason `week: 1` collides with regular week 1), so every
+    # reader of the schedule -- week_state, the board's week window, the segment and prop
+    # joins -- sees them with no reader of its own changed. `syndicate/features/ncaaf/postseason.py`.
+    if isinstance(rows, list):
+        from syndicate.features.ncaaf.postseason import with_postseason
+
+        rows = with_postseason(rows, season, cache_dir=cache_dir)
+    return rows
 
 
 def load_drives_season(season: int, *, cache_dir: Path = DEFAULT_CACHE_DIR, api_key: str | None = None) -> list[dict[str, Any]]:

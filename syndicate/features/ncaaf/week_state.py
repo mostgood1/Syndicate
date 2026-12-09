@@ -126,10 +126,18 @@ def build_week_state(season: int, *, games: Iterable[Any], now: float) -> dict[s
     stale_flags = 0
     cutoff = now - _COMPLETION_GRACE_SECONDS
 
+    # POSTSEASON (lane ncaaf-bowls, DEFAULT OFF). With `SYNDICATE_NCAAF_POSTSEASON` on, the schedule
+    # carries the bowls at their VIRTUAL week (`postseason.with_postseason`), and they count here like
+    # any week so `target_week_from_state` moves the board onto them after the last regular game.
+    # Off, a postseason row is dropped exactly as before.
+    from syndicate.features.ncaaf.postseason import is_postseason_row, postseason_enabled
+
+    keep_postseason = postseason_enabled()
     for game in games or ():
         if not isinstance(game, Mapping):
             continue
-        if str(game.get("seasonType") or "regular").strip().lower() != "regular":
+        season_type = str(game.get("seasonType") or "regular").strip().lower()
+        if season_type != "regular" and not (keep_postseason and is_postseason_row(game)):
             continue
         try:
             week = int(game.get("week"))

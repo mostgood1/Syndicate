@@ -2187,6 +2187,33 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
         except Exception:
             _LOGGER.exception("BOOK_GRID_RUNG_FAILURE sport=ncaaf date=%s", selected_date)
 
+        # POSTSEASON DISPLAY GUARD (lane ncaaf-bowls). DEFAULT OFF: absent or `on` runs nothing here.
+        # `display` serves the bowl sims and withholds their model edges on EVERY row of a postseason
+        # game (game, segment, prop), after all the joins above, so nothing prices off an unbacktested
+        # bowl sim. A failure logs and leaves the grid as the joins left it.
+        try:
+            from syndicate.features.ncaaf import postseason as _post
+
+            if _post.postseason_mode() == "display" and isinstance(grid, list):
+                from syndicate.features.football.sim_engine.smartsim2.historical_truth.ncaaf_historical_loader import (
+                    load_games_season as _load_season,
+                )
+                from syndicate.features.ncaaf.game_projections import _norm as _pnorm
+                from syndicate.features.ncaaf.game_projections import _season_for_date
+                from syndicate.features.ncaaf.oddsapi_lines import resolve_team as _presolve
+
+                _season = _season_for_date(str(selected_date or "")[:10])
+                _pairs = _post.postseason_pairs(_load_season(_season), _pnorm) if _season else set()
+                post_counts = _post.apply_postseason_display_guard(
+                    grid,
+                    _pairs,
+                    lambda row: frozenset((_pnorm(_presolve(row.get("home_team"))), _pnorm(_presolve(row.get("away_team"))))),
+                )
+                game_coverage = {**game_coverage, "postseason_display": post_counts}
+                print(f"NCAAF_POSTSEASON_DISPLAY_GUARD date={selected_date} {post_counts}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_POSTSEASON_GUARD_FAILURE sport=ncaaf date=%s", selected_date)
+
         return _merge_nfl_coverage(game_coverage, prop_coverage)
 
     if sport == "nhl":
