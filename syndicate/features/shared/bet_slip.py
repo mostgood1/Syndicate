@@ -97,6 +97,13 @@ MODEL_SLA_ENV = "SYNDICATE_BET_SLIP_MODEL_SLA_SECONDS"
 #   on            live rules decide on the cell k where the table has the cell
 CELL_K_ENV = "SYNDICATE_BET_SLIP_CELL_K"
 
+# PICK GUARDS (`SYNDICATE_BET_SLIP_PICK_GUARDS`, default off; decision-engine owner 2026-12-09, from the 12-08 NHL assists
+# reading): (1) a PREGAME pick is not shown once its game has started (3 of 80 12-08 picks were first shown 1-2 min after
+# puck drop); (2) a shown pick is refused when the OPPOSITE side of the same event x market x player x segment x line was
+# already shown that date (Roman Josi over AND under at +110, Tomas Hertl under -205 then over +180 on 12-08). Only shown
+# picks are guarded; shadow / paper readings are untouched. Off = byte-identical.
+PICK_GUARDS_ENV = "SYNDICATE_BET_SLIP_PICK_GUARDS"
+
 # Live: the pick must be acted on before the book catches up (the rail's G1 note: ~2 minutes).
 LIVE_PICK_TTL_SECONDS = 120
 LIVE_BOOK_MAX_SEEN_AGE_SECONDS = 90.0
@@ -1082,6 +1089,8 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
             best[k] = p
     shown = [p for p in best.values() if p.get("level") not in (SHADOW, PAPER)]
     shadow = [p for p in best.values() if p.get("level") in (SHADOW, PAPER)]
+    if _switch_on(PICK_GUARDS_ENV, env):
+        shown = apply_pick_guards(shown, read_picks(sport, date_str), now=now, counts=counts)
 
     logged = _log_new_picks(sport, date_str, shown + shadow)
     tracked = _update_tracks(rows, sport, date_str, now)
@@ -1102,6 +1111,41 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
 
 
 RECORD_REFRESH_SECONDS = 600
+
+
+def _line_key(p: Mapping[str, Any]) -> tuple:
+    line = _num(p.get("line"))
+    return (str(p.get("event_id") or ""), _norm(p.get("market")), _norm(p.get("segment")), _norm(p.get("player")),
+            None if line is None else round(line, 3))
+
+
+def apply_pick_guards(shown: list[dict[str, Any]], logged: Iterable[Mapping[str, Any]], *, now: datetime,
+                      counts: dict[str, int]) -> list[dict[str, Any]]:
+    """`PICK_GUARDS_ENV`: drop pregame picks whose game has started, and picks whose opposite side was already shown.
+
+    `logged` is the date's picks log (every pick ever shown). Shadow / paper levels in it do not count as shown. Within
+    one round, the higher EV-after-shrink side is kept and its opposite is refused.
+    """
+    sides: dict[tuple, set[str]] = {}
+    for p in logged:
+        if p.get("level") in (SHADOW, PAPER):
+            continue
+        sides.setdefault(_line_key(p), set()).add(_norm(p.get("side")))
+    kept: list[dict[str, Any]] = []
+    for p in sorted(shown, key=lambda q: -(_num(q.get("ev_after_shrink_pct")) or 0.0)):
+        if p.get("phase") != "live":
+            start = _parse_iso(p.get("commence_time"))
+            if start is not None and now >= start:
+                counts["pregame_after_start"] = counts.get("pregame_after_start", 0) + 1
+                continue
+        key, side = _line_key(p), _norm(p.get("side"))
+        if sides.get(key, set()) - {side}:
+            counts["opposite_side_already_shown"] = counts.get("opposite_side_already_shown", 0) + 1
+            continue
+        sides.setdefault(key, set()).add(side)
+        kept.append(p)
+    order = {id(p): i for i, p in enumerate(shown)}
+    return sorted(kept, key=lambda p: order[id(p)])
 
 
 def build_record(now: datetime) -> dict[str, Any]:
