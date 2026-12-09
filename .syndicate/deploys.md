@@ -66221,3 +66221,12 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - **Predictions:** P1 HELD, P2 HELD, P3 HELD (300-900 s d -0.030..-0.068, all below 0), P4 FAILED (h1 spreads realised 6.68 pp vs half-claimed 5.63), P5 HELD (84.2%). Pool 11-09..12-06 (descriptive): 1,238 games, all no_edge.
 - verify: `.syndicate/findings_2026-11-16_college_segment_regrade.md` RESULTS; data `C:\tmp\ncaab_seg_regrade\result.json`, `pooled.json`.
 - betting change: no
+
+## 2026-12-09 08:29Z-13:29:54Z (2:29-7:29 AM CST) -- OUTAGE (no deploy): Windows Update rebooted the host; the fleet stayed down ~5 h until the user's logon -- lane down-kills-supervisor-jobs (fleet-ops-owner)
+- betting change: no (no code or env change; nothing loaded)
+- cause: System log 1074 at 02:29:07 CST (MoUsoCoreWorker, "Service pack (Planned)") and 02:35:47 CST (TrustedInstaller, "Operating System: Upgrade (Planned)"); boots 6005 at 02:35:20 and 02:36:25 CST. Task SyndicateLocalProduction has a BootTrigger (PT1M delay) but its principal is LogonType=Interactive / RunLevel=Limited, so the boot trigger cannot run with nobody signed in; it ran at 07:29:30 CST (LastRunTime, result 267009 = running) on the user's logon.
+- evidence: logs/fleet_events.jsonl -- `up` 08:01:01Z (then job_killed sim-input-reports 08:01:04Z), NO down_begin, next `up` 13:29:54Z + redis_start 13:29:55Z. Supervisor pid 273 since 13:29:58Z; all 3 roles up on 6d73b7cc, restarts=0; WSL uptime 7 min at 13:37Z.
+- killed by the reboot: ci-suite (started 08:01:04Z, finished_at None). data-backup missed its 09:15Z slot and ran at the up (13:29:58Z), with model-scorecard / -v2.
+- host memory at 13:37Z: commit 30.6 / 47.6 GB; pytest pid 17868 (32.8 GB at 06:17Z) gone with the reboot.
+- fix owed (HOST SETTING, the user's): Task Scheduler > SyndicateLocalProduction > General > "Run whether user is logged on or not" (asks for the user's password). Asked in the fleet-ops thread 13:40Z. Same family as project_watchdog_task_silently_skipped / project_wsl_store_update_kills_fleet.
+- verify: after the setting, the task principal reads LogonType=Password (or S4U); the next reboot's `up` line in fleet_events.jsonl lands within ~2 min of the 6005 boot event.
