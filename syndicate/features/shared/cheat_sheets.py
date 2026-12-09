@@ -530,7 +530,14 @@ def featurable(row: Mapping[str, Any]) -> bool:
 # predict outcomes beyond the price (slope +0.25 per 10 pts [-0.97, +1.49], 1,119 rows). Before 11-13 its rows beat
 # matched non-members (+5.02 [+1.26, +8.35], NBA and WNBA). Label, never hide: the same rows stay on the page as a TREND
 # display (`TREND_SECTIONS`: "matchup_spots_trend"), as v7 did for the form sections.
-SECTION_RULES = 9
+# Version 10 (todo 862, user decision pending on PR; graded 2026-12-08 against the close the reconcile measured): the
+# player-vs-player sections feature a bet only when its shown EV at the best price is 0 or better (`ev_market >= 0`).
+# They were the only featured sections that admitted on history alone, whatever the price said: since 12-01, 35 of
+# Defender matchups' 106 bets were negative EV, and no other featured section had any. Official 11-13..12-07, its
+# negative-EV bets trailed the close (EV at the close -1.32% [-2.12, -0.41], 50 bets / 27 games) while the rest beat
+# it (+1.72% [+1.09, +2.41], 130 / 62). Results are noise both ways (+8.4% and -16.1%), so this rests on the close.
+# The rows stay on the page in "Every prop" with their history.
+SECTION_RULES = 10
 # The first day v8 picks the EV side, for the page's note: a load before that day's first game (`build_rules`).
 EV_SIDE_FROM = "2026-11-30"
 SIM_EDGE_MIN = 0.05
@@ -874,7 +881,9 @@ def sections(rows: Iterable[Mapping[str, Any]], *, top: int = 25, rules: int = S
     idx = sorted(primary_lines(rows, rules=rules))
     verdict = lambda i: (rows[i].get("check") or {}).get("verdict")
     edge = lambda i: sim_edge(rows[i]) or 0.0
-    pvp_ok = (lambda i: pvp_points_to_side(rows[i])) if v2 else (lambda i: True)
+    pvp_hist = (lambda i: pvp_points_to_side(rows[i])) if v2 else (lambda i: True)
+    # Rules v10: a player-vs-player pick also needs a shown EV of 0 or better (no number: not featured).
+    pvp_ok = (lambda i: pvp_hist(i) and ev(i, "ev_market") >= 0) if rules >= 10 else pvp_hist
     # Rules v5: a bet section never features a one-sided fair (-26.3% / -32.6% in both windows measured). `idx` stays
     # whole for "Price shopping", a price comparison rather than a pick; "every prop" reads every row.
     v5 = rules >= 5
