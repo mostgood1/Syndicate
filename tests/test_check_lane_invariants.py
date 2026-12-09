@@ -905,3 +905,39 @@ def test_summary_counts_open_lanes_with_and_without_claims(capsys):
     assert mod.main([_write(text)]) == 0
     first = capsys.readouterr().out.splitlines()[0]
     assert "3 OPEN lanes (2 holding claims), 3 claims" in first
+
+
+# --------------------------------------------------------------------------
+# Ledger-owner hints, 2026-12-09: TAB corruption and loans written as bullets.
+# --------------------------------------------------------------------------
+
+def test_tab_lines_finds_a_heredoc_unescaped_backslash():
+    text = "### a — OPEN — x\n- Files: a.py\n- note: C:\tmp\n- ok line\n"
+    assert mod.tab_lines(text) == [3]
+    assert mod.tab_lines("no tabs here\n") == []
+
+
+def _block(slug, files, extra):
+    return (f"### {slug} — OPEN — opened 2026-12-08 — session s\n"
+            f"- Goal: g\n- Files: {files}\n{extra}\n")
+
+
+def test_a_path_named_only_in_a_loan_bullet_is_reported():
+    text = _block("borrower", "tests/t.py (NEW)",
+                  "- LOAN 2026-12-08 (from lender): `syndicate/x.py` -- the y step ONLY")
+    assert mod.loan_bullets(text) == [("borrower", "syndicate/x.py")]
+
+
+def test_a_loan_bullet_is_quiet_when_the_files_line_holds_the_path():
+    text = _block("borrower", "syndicate/x.py (the y step ONLY)",
+                  "- LOAN 2026-12-08 (from lender): `syndicate/x.py` -- the y step ONLY")
+    assert mod.loan_bullets(text) == []
+
+
+def test_lender_side_loan_notes_and_closed_lanes_are_not_reported():
+    note = _block("lender", "tests/t.py (NEW)",
+                  "- LOAN NOTE 2026-12-08 -- LOAN OUT to b: `syndicate/x.py`")
+    closed = ("### gone — CLOSED 2026-12-08\n- Files: none\n"
+              "- LOAN 2026-12-01: `syndicate/x.py`\n")
+    assert mod.loan_bullets(note) == []
+    assert mod.loan_bullets(closed) == []

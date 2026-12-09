@@ -57,6 +57,25 @@ FROZEN_TABLE: dict[str, float] = {
 }
 
 
+#: SOCCER LIVE MONEYLINE (rail owner, 2026-12-08, soccer-owner lead 12-07: live h2h at |gap| >= 10 pp loses to the
+#: market). Its OWN switch, absent = off, independent of SWITCH: soccer trades live money, so loading it is a BETTING
+#: change (window + LOAD YES), and its forward grade is separate from the basketball table's. Fit on the soccer
+#: live_gameline ledger, h2h full game priceable, home-win binary, first row per game per gap bucket, finals from the
+#: live_state match_box (research C:/SyndicateProd/research/soccer_gap_k/fit.py). Served k = clip(fit-window
+#: bootstrap CI upper, 0.10, 1.0); only cells whose CI upper is below 1. HELD OUT (fit <= 12-01, scored on 12-02..12-07,
+#: ~90 games a cell): 8-12pp Brier raw 0.2102 / market 0.2109 / served 0.2077; 12pp+ raw 0.2374 / market 0.2275 /
+#: served 0.2227 (each within ~1-1.3 SE alone). Frozen from the fit through 12-07 (749 / 687 games). Pre-registered
+#: forward grade 12-08..12-21, read on/after 12-22 (findings_2026-12-08_soccer_live_gap_k.md). Do not refit in place.
+SOCCER_SWITCH = "SYNDICATE_LIVE_GAP_CALIBRATION_SOCCER"
+SOCCER_VERSION = "live_gap_k_soccer/2026-12-08"
+SOCCER_TABLE: dict[str, float] = {"soccer|ml|8-12pp": 0.464, "soccer|ml|12pp+": 0.346}
+
+
+def soccer_enabled(env: Mapping[str, str] | None = None) -> bool:
+    env = os.environ if env is None else env
+    return str(env.get(SOCCER_SWITCH, "") or "").strip().lower() in _ON_VALUES
+
+
 def enabled(env: Mapping[str, str] | None = None) -> bool:
     env = os.environ if env is None else env
     return str(env.get(SWITCH, "") or "").strip().lower() in _ON_VALUES
@@ -95,7 +114,8 @@ def live_probability(sport: Any, market: Any, segment: Any, model_prob: Any, mar
                      table: Mapping[str, float] | None = None) -> tuple[float, dict[str, Any]] | None:
     """(p', stamp) when the switch is on and this line's gap cell is in the table, else None. Never raises."""
     try:
-        if not enabled(env):
+        soccer = str(sport or "").strip().lower() == "soccer"
+        if not (soccer_enabled(env) if soccer else enabled(env)):
             return None
         p, q = float(model_prob), float(market_prob)
         if not (0.0 < p < 1.0 and 0.0 < q < 1.0):
@@ -103,11 +123,12 @@ def live_probability(sport: Any, market: Any, segment: Any, model_prob: Any, mar
         cell = cell_of(sport, market, segment, p, q)
         if cell is None:
             return None
-        k = (FROZEN_TABLE if table is None else table).get(cell)
+        k = ((SOCCER_TABLE if soccer else FROZEN_TABLE) if table is None else table).get(cell)
         if k is None:
             return None
         lq = _logit(q)
         p_new = _sigmoid(lq + float(k) * (_logit(p) - lq))
-        return p_new, {"cell": cell, "k": float(k), "k_sd": 0.0, "p_raw": round(p, 6), "version": VERSION}
+        return p_new, {"cell": cell, "k": float(k), "k_sd": 0.0, "p_raw": round(p, 6),
+                       "version": SOCCER_VERSION if soccer else VERSION}
     except Exception:
         return None
