@@ -20406,3 +20406,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved `window-1208-batch` (owner f6c01c37 idle 6.2 d, block last modified 242m, worktree dir empty) to lanes_closed.md; 19 other CLOSED blocks WAIT (owner or block clock < 240m). Table in `.syndicate/log/2026-12-08.md`.
+
+### closed-lane-archive-20261208-1440 — CLOSED 2026-12-08 (GOAL MET: 1 block archived) — opened 2026-12-08 — session b2c2a24c-8039-4149-a5b8-7d0203ccf1ed
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 gave SAFE for 1 of 20 CLOSED slugs; moved `nfl-segment-regrade-808` to lanes_closed.md (invariants = baseline, 6 pre-existing contested files). Table in .syndicate/log/2026-12-08.md.
