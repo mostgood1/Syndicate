@@ -10,6 +10,10 @@ the owner block's owed lines. What it does not show is what the NHL owner reads 
   2. PREGAME LINE PRICING: today's NHL game lines on the served Layer 1 board, priced vs not. An unpriced line carries
      `projection.edge_unavailable_reason`; the two known causes are todo #751's (hockeysim prices only the home -1.5
      puck line, and only its own anchored total).
+  3. PUCK-LINE SHADOW COUNTS (added 2026-12-09, lead from nhl-puckline-shadow-grade): would-be bets, lines and games
+     per slate in the pre-registered window 12-03..12-16 (`nhl_puckline_shadow_grade.first_bets` on the fleet's
+     `nhl_source/data/live_gameline_ledger/`), cached by size and mtime in `cache/nhl_puckline_shadow.json`. COUNTS
+     ONLY: no outcome or hit rate is shown, because a running result before the 12-17 grade would be a peek.
 
 Install: copy this file into C:\SyndicateProd\owner_watch (README "Owner panel slots"); no builder hook.
 
@@ -87,6 +91,71 @@ def coverage_rows(root: str, repo: str, out_dir: Path) -> tuple[list[dict[str, A
             cache_path.parent.mkdir(parents=True, exist_ok=True)
             keep = {r["date"] for r in rows}
             cache_path.write_text(json.dumps({k: v for k, v in cache.items() if k in keep}), encoding="utf-8")
+        except OSError:
+            pass
+    return rows, None
+
+
+SHADOW_START, SHADOW_END, SHADOW_READ = "2026-12-03", "2026-12-16", "2026-12-17"
+SHADOW_MAX_QUOTE_AGE = 120.0  # the pre-registered grade's default (--max-quote-age)
+
+
+def _load_script(repo: str, name: str) -> Any | None:
+    path = Path(repo) / "scripts" / f"{name}.py"
+    if not path.exists():
+        return None
+    spec = importlib.util.spec_from_file_location(f"{name}_ow", path)
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def shadow_counts(root: str, repo: str, out_dir: Path) -> tuple[list[dict[str, Any]], str | None]:
+    """Would-be puck-line bets / lines / games per slate in the pre-registered window. Counts only, no outcomes."""
+    base = Path(root) / "nhl_source" / "data" / "live_gameline_ledger"
+    try:
+        files = sorted(p for p in base.glob("live_gameline_ledger_20??-??-??.jsonl")
+                       if SHADOW_START <= p.stem[-10:] <= SHADOW_END)
+    except OSError as exc:
+        return [], f"cannot list {base}: {exc}"
+    if not files:
+        return [], f"no ledger files in {SHADOW_START}..{SHADOW_END} under {base}"
+    try:
+        mod = _load_script(repo, "nhl_puckline_shadow_grade")
+    except Exception as exc:  # noqa: BLE001 - the panel must never break the page
+        return [], f"cannot import scripts/nhl_puckline_shadow_grade.py: {type(exc).__name__}: {exc}"
+    if mod is None or not hasattr(mod, "first_bets"):
+        return [], f"scripts/nhl_puckline_shadow_grade.py (first_bets) not found under {repo}"
+    cache_path = out_dir / "cache" / "nhl_puckline_shadow.json"
+    try:
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cache = {}
+    rows, dirty = [], False
+    for p in files:
+        st = p.stat()
+        hit = cache.get(p.stem)
+        if not hit or hit.get("size") != st.st_size or hit.get("mtime") != st.st_mtime:
+            recs = []
+            with p.open(encoding="utf-8") as fh:
+                for line in fh:
+                    try:
+                        recs.append(json.loads(line))
+                    except ValueError:
+                        continue
+            bets = mod.first_bets(recs, max_quote_age=SHADOW_MAX_QUOTE_AGE)
+            hit = {"size": st.st_size, "mtime": st.st_mtime, "date": p.stem[-10:], "bets": len(bets),
+                   "lines": len({(b.get("event_id"), b.get("line")) for b in bets}),
+                   "games": len({b.get("event_id") for b in bets})}
+            cache[p.stem], dirty = hit, True
+        rows.append(hit)
+    if dirty:
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text(json.dumps({k: v for k, v in cache.items() if k in {p.stem for p in files}}),
+                                  encoding="utf-8")
         except OSError:
             pass
     return rows, None
@@ -199,4 +268,24 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str: Callable[..., str]) -> st
             "<p class='note'>Spread lines are in the home frame: -1.5 is away -1.5 / home +1.5. Live NHL totals and puck "
             "lines are display-only by design (nhl/live_resim.py: no NHL live totals or puck-line estimator has been "
             "graded), so the live table's 'no dist' total gap is expected.</p>")
+
+    # 3. Puck-line shadow counts (pre-registered window; counts only, never outcomes)
+    srows, err = shadow_counts(root, repo, Path(out_dir))
+    if err:
+        parts.append(f"<p class='bad'>Puck-line shadow counts: {E(err)}</p>")
+    else:
+        tot = {k: sum(int(r.get(k) or 0) for r in srows) for k in ("bets", "lines", "games")}
+        body = "".join(
+            f"<tr><td>{E(str(r['date']))}</td><td>{int(r['bets'])}</td><td>{int(r['lines'])}</td>"
+            f"<td>{int(r['games'])}</td></tr>" for r in sorted(srows, key=lambda r: r["date"], reverse=True))
+        parts.append(
+            f"<h4>Live puck-line shadow, counts only <span class='mute'>would-be bets in the pre-registered window "
+            f"{SHADOW_START}..{SHADOW_END} (scripts/nhl_puckline_shadow_grade.py first_bets, quote &le; "
+            f"{SHADOW_MAX_QUOTE_AGE:.0f} s, quote after the current state); grade owed on/after {SHADOW_READ} "
+            f"(findings_2026-12-03_nhl_live_edge_first_grade.md Part 4)</span></h4>"
+            "<table class='narrow'><thead><tr><th>slate</th><th>would-be bets</th><th>lines</th><th>games</th></tr>"
+            f"</thead><tbody>{body}<tr><td><b>window so far</b></td><td><b>{tot['bets']}</b></td>"
+            f"<td><b>{tot['lines']}</b></td><td><b>{tot['games']}</b></td></tr></tbody></table>"
+            "<p class='note'>No hit rate or result is shown on purpose: a running outcome before the grade is a peek. "
+            "Games are summed per slate.</p>")
     return "".join(parts)
