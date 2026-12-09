@@ -224,7 +224,7 @@ def chips(date: str) -> list[dict]:
     return list(payload.get("chips") or [])
 
 
-FINAL_STATES = frozenset({"final", "post", "completed", "complete"})
+FINAL_STATES = frozenset({"final", "post", "completed", "complete", "postponed", "canceled", "cancelled"})  # nothing to sim
 
 
 def sim_check(chip_rows: list[dict], lo: str, hi: str) -> dict:
