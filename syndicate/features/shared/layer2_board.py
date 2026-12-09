@@ -4183,7 +4183,18 @@ def _live_projection_columns(row: Mapping[str, Any]) -> dict[str, Any]:
     # function, the home and the away row of one spread line both read 0.7 -- the away row showed P(HOME covers),
     # the defect `_model_prob_for_side` fixed for the pregame column. Game rows only; a prop's Live cell is its
     # count, not this.
-    if live_prob is not None and is_game:
+    # THE SOCCER MONEYLINE IN THE ROW'S OWN SIDE (lane layer2-rail-monitor, 2026-12-08). A three-way market cannot be
+    # restated from P(home) (`_live_prob_for_side` answers the home row only), so the join's display block carries
+    # each side's own number (`live_gameline_join._display_side_probs`, behind `SYNDICATE_LIVE_H2H_SIDE_PROB`; absent
+    # there = no `side_probs` here = unchanged). h2h game rows only, never a published (priced) live number, never a
+    # total. Display only: the Live column and the rail's "ours".
+    side_probs = display.get("side_probs") if isinstance(display, Mapping) else None
+    side_token = str(row.get("side") or "").strip().lower()
+    if (is_game and isinstance(side_probs, Mapping) and str(row.get("market") or "").strip().lower() == "h2h"
+            and projection.get("live_model_prob_over") is None and projection.get("live_prob_over") is None
+            and _as_float(side_probs.get(side_token)) is not None):
+        live_prob = _as_float(side_probs.get(side_token))
+    elif live_prob is not None and is_game:
         live_prob = _live_prob_for_side(row, live_prob)
     if live_prob is not None:
         out["live_model_probability"] = live_prob
