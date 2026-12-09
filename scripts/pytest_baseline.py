@@ -126,7 +126,9 @@ def _tree_provenance() -> str:
 def _run_pytest(pytest_args: list[str], junit_path: Path) -> int:
     command = [
         sys.executable, "-m", "pytest", *pytest_args,
-        "-q", "--tb=no", "-p", "no:cacheprovider",
+        # --tb=line: one "file:line: Error" line per failure, so a failure in the unattended ci-suite job is
+        # diagnosable from its log (12-09: two load flakes left nothing but their names; the junit is a temp file).
+        "-q", "--tb=line", "-p", "no:cacheprovider",
         f"--junitxml={junit_path}",
     ]
     started = dt.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
