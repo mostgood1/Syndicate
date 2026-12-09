@@ -114,6 +114,10 @@ def _pct(x: Any, nd: int = 1) -> str:
     return "-" if x is None else f"{float(x):+.{nd}f}%"
 
 
+def _pp(x: Any) -> str:
+    return "-" if x is None else f"{float(x):+.2f}"
+
+
 def _lane_blocks(lanes_md: str) -> dict[str, str]:
     blocks: dict[str, str] = {}
     for b in re.split(r"(?m)^(?=### )", lanes_md):
@@ -201,7 +205,7 @@ def _today(r: dict[str, Any]) -> str:
         t = (ex.get("live_ticks") or {}).get(v) or {}
         pl = (ex.get("plans") or {}).get(v) or {}
         c = cap.get(v) or {}
-        cap_txt = (f"${c.get('dollars', 0):.2f} of ${c.get('cap_dollars', 0):.2f} ({c.get('dollars_pct', 0):.0f}%)"
+        cap_txt = (f"${(c.get('dollars') or 0):.2f} of ${(c.get('cap_dollars') or 0):.2f} ({(c.get('dollars_pct') or 0):.0f}%)"
                    if c else "-")
         failed = t.get("failed") or 0
         rows.append(f"<tr><td>{E(v)}</td><td>{t.get('ticks', '-')}</td><td>{t.get('placed', '-')}</td>"
@@ -231,8 +235,8 @@ def _results(r: dict[str, Any]) -> str:
     for k in ("last 7", "last 30"):
         c = (perf.get("clv") or {}).get(k)
         if c:
-            clv.append(f"{k}: net {c.get('clv_net_pp'):+.2f} pp &plusmn; {c.get('clv_net_se_pp')} "
-                       f"(gross {c.get('clv_gross_pp'):+.2f}, {c.get('bets')} bets)")
+            clv.append(f"{k}: net {_pp(c.get('clv_net_pp'))} pp &plusmn; {c.get('clv_net_se_pp')} "
+                       f"(gross {_pp(c.get('clv_gross_pp'))}, {c.get('bets')} bets)")
     ck = gate.get("clock") or {}
     fails = [c.get("name", "") + ": " + str(c.get("reading", "")) for c in gate.get("conditions") or []
              if not c.get("pass")]
