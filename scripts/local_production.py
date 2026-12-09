@@ -1119,6 +1119,11 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # VETO -- an overstated cell stays paper). Claimed vs realised price-shopping EV per venue|sport|family|phase from
     # the execution ledger; writes evaluation/price_ev_calibration/. Read-only. 12:20Z.
     ScheduledJob("price-ev-calibration", 12, 20, ("scripts/evaluation_feeds/price_ev_calibration.py",)),
+    # `onesided-fair` (evaluation owner, product-optimization-program, 2026-12-09): one-sided prop fair
+    # (book_margin_model) vs real outcomes per sport|market|fair band, the scorecard's own grader; grades each kickoff
+    # date once into evaluation/onesided_fair/graded/. Read-only, nothing consumes it yet. Seeded by hand 12-09 01:13Z
+    # (28/28 dates, ~6 min at nice 19); nightly it grades 1 date. 12:25Z: after price-ev, before cell-grades.
+    ScheduledJob("onesided-fair", 12, 25, ("scripts/evaluation_feeds/onesided_fair_calibration.py",)),
     ScheduledJob("cell-grades", 12, 45, ("scripts/publish_cell_grades.py",)),
 )
 
