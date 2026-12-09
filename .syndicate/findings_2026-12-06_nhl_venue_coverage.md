@@ -220,3 +220,30 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
 - 2026-12-08 ~4:05 PM CST, execution's replay with SYNDICATE_NHL_PERIOD_RUNG_ROWS on needed no join change. Kalshi NHL matched
   went 1,428 to 1,503 of 1,520, with all 75 period lines matched. Polymarket went 1,533 to 1,647 of 1,789, with all P1-P3 totals and
   spreads matched. Load it with the other NHL row switches in a window.
+
+## 2026-12-09 ~4:05 PM CST: next cell, the PERIOD 3-WAY DRAW (books overprice the P2 draw?) + PRE-REGISTRATION
+
+- Read (`scripts/nhl_period_draw_vs_book.py`, run on the fleet; 12-08 + 12-09 slates, 12 games, latest quote per book).
+  Mean de-vigged book draw vs the model's period_pmfs draw. Model values are pre-anchor; they are read here, never graded.
+
+  | period | book rows | book draw | model draw | model minus book | actual draw, 485 finals 09-29..12-07 |
+  |---|---|---|---|---|---|
+  | P1 | 72 | 0.321 | 0.343 | +0.023 | 0.334 |
+  | P2 | 57 | **0.324** | 0.310 | -0.014 | **0.278** |
+  | P3 | 52 | 0.254 | 0.287 | +0.033 | 0.250 |
+
+- Reading:
+  - The books price the P2 draw like the P1 draw, ~0.32. This season's P2 finals tie only 0.278 (SE ~0.020 on 485 games), about 2.3 SE below. P1 and P3 book draws sit within ~1 pp of the base rate.
+  - The model is no help here: its P2/P3 draws are also too high (the period-draw read above).
+  - So the candidate cell is a BASE-RATE fade of the P2 draw, not a sim edge. The sim-side fix is the period-draw estimator lead already recorded.
+  - Only 12 book games, so this is a lead, not a cell.
+- PRE-REGISTRATION (frozen now, before window data):
+  - Window: games 2026-12-10..2026-12-30. Read on 12-31 with the player-points grade.
+  - Book: every captured book's last pre-game h2h_3_way p2 quote. Average implied probability, de-vigged.
+  - Outcome: the P2 goal margin from the ingestion-cache landing summary.scoring.
+  - Primary metric: actual P2 draw minus mean book draw, with a game-clustered bootstrap CI95.
+  - CONFIRMED needs both: >= 100 games, and a CI upper bound < 0.
+  - Secondary: the flat dutch of P2 home + P2 away at each game's best captured prices, ROI with CI. This is the only way to bet "no draw" from 3-way prices. A promotable cell needs ROI CI lower > 0.
+  - REFUTED: CI lower > -0.01. INCONCLUSIVE: anything else.
+  - The P1/P3 draws are read alongside as controls, with an expected gap ~0.
+  - Nothing bets on this before a clean pass plus a window with LOAD YES.
