@@ -57,6 +57,13 @@ def history_row(game: Mapping[str, Any], generated_at: str) -> dict[str, Any]:
     projection = game.get("projection") or {}
     audit = game.get("live_corners") or {}
     row: dict[str, Any] = {"generated_at": generated_at}
+    # THE UEFA DISPLAY PROJECTION (lane uefa-display-sims, 2026-12-09). A UEFA cup match has no `projection`; with
+    # the live display switch on it carries `uefa_live_projection` instead, and its row records that one, tagged
+    # with its source so a grader never pools it with the resumed sim. Absent key = the row exactly as before.
+    uefa_live = game.get("uefa_live_projection")
+    if not projection and isinstance(uefa_live, Mapping):
+        projection = uefa_live
+        row["projection_source"] = uefa_live.get("source")
     row.update({key: game.get(key) for key in _GAME_FIELDS})
     row.update({key: projection.get(key) for key in _PROJECTION_FIELDS})
     row["live_corners_state"] = audit.get("state")
