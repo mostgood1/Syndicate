@@ -526,6 +526,9 @@ from syndicate.features.ncaaf.total_anchor import PILOT_SEEDS as _CLOSE_ANCHOR_P
 from syndicate.features.ncaaf.total_anchor import anchor_alpha as _close_anchor_alpha  # noqa: E402
 from syndicate.features.ncaaf.total_anchor import apply_offense_shift as _apply_close_anchor  # noqa: E402
 from syndicate.features.ncaaf.total_anchor import solve_offense_shift as _solve_close_anchor  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import apply_margin_shift as _apply_margin_anchor  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import margin_anchor_alpha as _margin_anchor_alpha  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import solve_margin_shift as _solve_margin_anchor  # noqa: E402
 from syndicate.features.ncaaf.total_level import (  # noqa: E402
     NCAAF_TOTAL_LEVEL_SHRINK,
     shrink_rating_level,
@@ -1446,6 +1449,7 @@ def build_projection(
     segment_accumulator: FootballSegmentAccumulator | None = None,
     neutral_site: bool = False,
     market_total: float | None = None,
+    market_margin: float | None = None,
 ) -> SmartSimNcaafProjection:
     # SP+ FIRST, PPA AS FALLBACK. SP+ is points-per-game and backtests better on
     # margin (r 0.506 vs 0.372, residual SD 17.63 vs 18.97 over 740 games); PPA
@@ -1533,6 +1537,71 @@ def build_projection(
             f"target_total={anchor.target_total} shift={anchor.shift:+.4f}",
             flush=True,
         )
+
+    # MARGIN ANCHOR (same lane, default OFF): AFTER the total anchor, so its pilot
+    # plays the level the engine will play. Home offense +d, away offense -d.
+    margin_alpha = _margin_anchor_alpha()
+    if margin_alpha > 0.0:
+        def _pilot_mean_margin(shift: float) -> float:
+            pilot_margins = []
+            for pilot_seed in range(1, _CLOSE_ANCHOR_PILOT_SEEDS + 1):
+                # The SAME neutral-site swap as the real seeds below, so a neutral
+                # game's pilot carries no home-field edge the real run averages out.
+                if symmetric and pilot_seed % 2 == 0:
+                    pilot = simulate_game(
+                        SmartSim2SimulationInput(
+                            feature_generation_payload=_swapped_payload,
+                            home_team=away_team,
+                            away_team=home_team,
+                            seed=pilot_seed,
+                            home_offense_rating=away_off - shift,
+                            home_defense_rating=away_def,
+                            away_offense_rating=home_off + shift,
+                            away_defense_rating=home_def,
+                        ),
+                        profile=NCAAF_CALIBRATION_PROFILE,
+                    )
+                    pilot_margins.append(pilot.final_score["away"] - pilot.final_score["home"])
+                    continue
+                pilot = simulate_game(
+                    SmartSim2SimulationInput(
+                        feature_generation_payload=_ncaaf_feature_payload,
+                        home_team=home_team,
+                        away_team=away_team,
+                        seed=pilot_seed,
+                        home_offense_rating=home_off + shift,
+                        home_defense_rating=home_def,
+                        away_offense_rating=away_off - shift,
+                        away_defense_rating=away_def,
+                    ),
+                    profile=NCAAF_CALIBRATION_PROFILE,
+                )
+                pilot_margins.append(pilot.final_score["home"] - pilot.final_score["away"])
+            return statistics.fmean(pilot_margins)
+
+        margin_anchor = _solve_margin_anchor(_pilot_mean_margin, market_margin, margin_alpha)
+        home_off, away_off = _apply_margin_anchor(home_off, away_off, margin_anchor.shift)
+        rating_source += f"+margin_anchor_{margin_alpha:g}"
+        print(
+            f"[ncaaf_margin_anchor] game={game_id} alpha={margin_alpha:g} reason={margin_anchor.reason} "
+            f"market_margin={margin_anchor.market_margin} pilot_margin={margin_anchor.pilot_margin} "
+            f"target_margin={margin_anchor.target_margin} shift={margin_anchor.shift:+.4f}",
+            flush=True,
+        )
+        # RE-SOLVE THE TOTAL (v2). The engine is convex in each team's level, so home +d / away -d RAISES the
+        # total: measured on 644 L25 games, the margin-only pass moved the sim total off the close (|gap| 1.80 ->
+        # 3.15, +2.46 on games whose margin moved >= 7) and full total MAE worsened +0.43. One more total pass on the
+        # shifted ratings puts it back; its common shift moves the margin by a second-order amount only. The pilot
+        # closure reads home_off / away_off at call time, so it plays the margin-shifted ratings.
+        if close_alpha > 0.0 and margin_anchor.shift != 0.0:
+            retotal = _solve_close_anchor(_pilot_mean_total, market_total, close_alpha)
+            home_off, away_off = _apply_close_anchor(home_off, away_off, retotal.shift)
+            rating_source += "+close_anchor_resolved"
+            print(
+                f"[ncaaf_close_anchor_resolve] game={game_id} reason={retotal.reason} "
+                f"pilot_total={retotal.pilot_total} target_total={retotal.target_total} shift={retotal.shift:+.4f}",
+                flush=True,
+            )
 
     for seed in range(1, seeds + 1):
         swap = symmetric and seed % 2 == 0
@@ -1805,7 +1874,7 @@ def main() -> None:
     # so the anchor and the board can never disagree about what the market said.
     close_market_lines: dict = {}
     close_key_fn = None
-    if _close_anchor_alpha() > 0.0:
+    if _close_anchor_alpha() > 0.0 or _margin_anchor_alpha() > 0.0:
         try:
             from syndicate.features.ncaaf import cards as _ncaaf_cards
 
@@ -1817,7 +1886,10 @@ def main() -> None:
             ) or {}
         except Exception as exc:  # a missing market is "no anchor", never a failed slate
             log(f"CLOSE_ANCHOR_MARKET_READ_FAILED {type(exc).__name__}: {exc}")
-        log(f"CLOSE_ANCHOR alpha={_close_anchor_alpha():g} market_games={len(close_market_lines)}")
+        log(
+            f"CLOSE_ANCHOR alpha={_close_anchor_alpha():g} margin_alpha={_margin_anchor_alpha():g} "
+            f"market_games={len(close_market_lines)}"
+        )
 
     for row in schedule_rows:
         home_team = str(row.get("home_team") or "").strip()
@@ -1848,6 +1920,11 @@ def main() -> None:
             neutral_site=bool(cfbd_game.get("neutralSite")),
             market_total=(
                 (close_market_lines.get((close_key_fn(home_team), close_key_fn(away_team))) or {}).get("market_total")
+                if close_key_fn is not None
+                else None
+            ),
+            market_margin=(
+                (close_market_lines.get((close_key_fn(home_team), close_key_fn(away_team))) or {}).get("market_margin")
                 if close_key_fn is not None
                 else None
             ),

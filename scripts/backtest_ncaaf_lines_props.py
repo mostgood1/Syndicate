@@ -525,6 +525,7 @@ def _sim_task(task: dict) -> dict:
         game_id=str(task["game_id"]), ppa_index={}, rating_source=task["rating_source"], seeds=SEEDS,
         sp_index=task["index"], sp_means=tuple(task["means"]), segment_accumulator=acc,
         market_total=task.get("market_total"),  # read only when SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR > 0
+        market_margin=task.get("market_margin"),  # read only when SYNDICATE_NCAAF_MARGIN_CLOSE_ANCHOR > 0
     )
     payload = acc.payload() or {}
     segs = {}
@@ -605,7 +606,10 @@ def build_tasks(work: Path, arm: str) -> list[dict]:
                           "home": g["homeTeam"], "away": g["awayTeam"], "means": list(means),
                           "index": {h: index[h], a: index[a]},
                           "rating_source": f"asof_blend_ppa_2025_wk{wk}",
-                          "market_total": (closes.get(int(g["id"])) or {}).get("total")})
+                          "market_total": (closes.get(int(g["id"])) or {}).get("total"),
+                          # Home frame, as production's `market_margin`: the negated home spread.
+                          "market_margin": (-closes[int(g["id"])]["spread"]
+                                            if (closes.get(int(g["id"])) or {}).get("spread") is not None else None)})
     elif arm in ("L26", "L26C"):
         weeks = (3, 4) if arm == "L26" else (5,)
         for week in weeks:
@@ -640,6 +644,9 @@ def cmd_sim(args) -> None:
     if args.close_anchor is not None:
         # `ncaaf-total-close-anchor`: alpha in [0, 1]; spawned workers inherit it.
         os.environ["SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR"] = repr(float(args.close_anchor))
+    os.environ.pop("SYNDICATE_NCAAF_MARGIN_CLOSE_ANCHOR", None)
+    if args.margin_anchor is not None:
+        os.environ["SYNDICATE_NCAAF_MARGIN_CLOSE_ANCHOR"] = repr(float(args.margin_anchor))
     out_path = work / (f"sim_{args.arm}_{args.tag}.jsonl" if args.tag else f"sim_{args.arm}.jsonl")
     done = set()
     if out_path.exists():
@@ -1195,6 +1202,8 @@ def main() -> None:
                            help="Set SYNDICATE_NCAAF_TOTAL_LEVEL_SHRINK for this run.")
             p.add_argument("--close-anchor", type=float, default=None,
                            help="SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR alpha for this arm (L25 carries the CFBD close).")
+            p.add_argument("--margin-anchor", type=float, default=None,
+                           help="SYNDICATE_NCAAF_MARGIN_CLOSE_ANCHOR alpha for this arm (L25 carries the CFBD close).")
             p.add_argument("--sample-offset", type=int, default=0, help="With --sample-every k: keep id %% k == offset (the other halves).")
             p.add_argument("--sample-every", type=int, default=1, help="Keep games whose id %% k == 0.")
         if name == "score":
