@@ -163,3 +163,40 @@ def test_lifting_static_to_beats_needs_price_evidence():
     assert cg.grade_for(k, doc={"rows": [big, roi_win]})["status"] == cg.PROVEN_BEATS
     # with no static row in the cell nothing is capped
     assert cg.grade_for(k, doc={"rows": [brier_win]})["status"] == cg.PROVEN_BEATS
+
+
+def _sc(cell, pbf=()):
+    return {"generated_at": "2026-12-09T13:43:00Z",
+            "windows": {"28d": {"cells": [cell], "price_cells": [], "price_by_fair_method": list(pbf)}}}
+
+
+def _cell(sport, market, **kw):
+    base = {"sport": sport, "market": market, "segment": "full", "phase": "pregame", "brier_diff": -0.005,
+            "ci95": [-0.007, -0.003], "games": 200, "dates": 17, "lodo_stable": True, "verdict": "beats_market",
+            "market_brier": 0.11, "model_brier": 0.105}
+    base.update(kw)
+    return base
+
+
+def test_scorecard_model_side_roi_loss_is_a_conflict():
+    from syndicate.features.shared import cell_grades as cg
+    row = cg.rows_from_scorecard(_sc(_cell("nhl", "player_points", roi_model_side=-0.22,
+                                               roi_ci95=[-0.38, -0.04], roi_games=118)), None, "x")[0]
+    assert row["status"] == cg.UNPROVEN and "conflict" in row["flags"]
+    ok = cg.rows_from_scorecard(_sc(_cell("nhl", "player_points", roi_model_side=0.2,
+                                              roi_ci95=[0.01, 0.49], roi_games=31)), None, "x")[0]
+    assert ok["status"] == cg.PROVEN_BEATS
+
+
+def test_one_sided_baseline_cannot_make_proven_beats():
+    from syndicate.features.shared import cell_grades as cg
+    row = cg.rows_from_scorecard(_sc(_cell("soccer", "player_goal_scorer_anytime")), None, "x")[0]
+    assert row["status"] == cg.UNPROVEN and "one_sided_baseline" in row["flags"]
+    pbf = [{"sport": "nhl", "market": "goals", "segment": "full", "phase": "pregame",
+            "fair_method": "book_margin_model", "priced_rows": 900},
+           {"sport": "nhl", "market": "goals", "segment": "full", "phase": "pregame",
+            "fair_method": "consensus", "priced_rows": 100}]
+    row = cg.rows_from_scorecard(_sc(_cell("nhl", "goals"), pbf), None, "x")[0]
+    assert "one_sided_baseline" in row["flags"] and row["status"] != cg.PROVEN_BEATS
+    two = cg.rows_from_scorecard(_sc(_cell("nba", "player_points")), None, "x")[0]
+    assert two["status"] == cg.PROVEN_BEATS and "one_sided_baseline" not in two["flags"]

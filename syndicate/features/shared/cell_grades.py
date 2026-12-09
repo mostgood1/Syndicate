@@ -147,6 +147,7 @@ def rows_from_scorecard(sc: Mapping[str, Any], calib: Mapping[str, Any] | None, 
     price = {}
     for p in w.get("price_cells") or []:
         price[_key(p.get("sport"), p.get("market"), p.get("segment"), p.get("phase"))] = p
+    one_sided = _one_sided_share(w.get("price_by_fair_method") or [])
     out = []
     seen = set()
     for c in w.get("cells") or []:
@@ -183,7 +184,23 @@ def rows_from_scorecard(sc: Mapping[str, Any], calib: Mapping[str, Any] | None, 
         kc = kcells.get(key)
         if isinstance(kc, Mapping):
             mets["k"] = metric(kc.get("k"), None)
-        conflict = _conflict(sim_v, mets.get("roi_pct"))
+        # Without a price cell, the model side's own realised ROI (`roi_model_side`) is the money check: a Brier win
+        # while betting the model's side loses beyond noise is a conflict (soccer player_shots pregame 12-09: Brier
+        # skill +0.005, model-side ROI -22% [-38, -4]).
+        side_roi = None if mets.get("roi_pct") else metric(_pct(c.get("roi_model_side")), _pct_ci(c.get("roi_ci95")),
+                                                          games=c.get("roi_games"))
+        conflict = _conflict(sim_v, mets.get("roi_pct") or side_roi)
+        if side_roi and side_roi.get("value") is not None:
+            mets["roi_model_side_pct"] = side_roi
+        share = one_sided.get(key)
+        if share is None and (str(c.get("sport") or "").lower(), str(c.get("market") or "").lower()) in ONE_SIDED_MARKETS:
+            share = 1.0
+        if share is not None and share >= ONE_SIDED_SHARE and not p:
+            # The market baseline here is the one-sided de-vig, which leaves the long-shot margin in (real/fair
+            # 0.5-0.9, findings_2026-12-08_onesided_fair_vs_outcomes.md; soccer 2026-12-07). Beating it on Brier is
+            # not beating the market, so accuracy alone cannot make this cell PROVEN_BEATS.
+            flags.append("one_sided_baseline")
+            fam = False if sim_v == "beats_market" else fam
         out.append(_row(cell_key=key, rule="model", venue="consensus", window=window, bets=bets,
                         games=max(_int(c.get("games")) or 0, _int((p or {}).get("games")) or 0), dates=c.get("dates"), metrics=mets, source="scorecard",
                         artifact=artifact, as_of=as_of, family_pass=fam, lodo_stable=lodo, flags=flags,
@@ -202,6 +219,31 @@ def rows_from_scorecard(sc: Mapping[str, Any], calib: Mapping[str, Any] | None, 
                         flags=["overstated"] if p.get("ev_overstated") else [],
                         source_verdict={"sim": None, "price": pv}))
     return out
+
+
+ONE_SIDED_SHARE = 0.5
+# Markets whose pregame rows are priced almost only one-sided (`fm=book_margin_model`) in the opportunity population
+# (inventory 11-09..12-08: soccer 429,009 of 429,162 pregame prop rows; NFL/NCAAF anytime TD, NBA double/triple
+# double). The scorecard's `price_by_fair_method` lists a cell only once it has priced rows, so this backs it up.
+ONE_SIDED_MARKETS = frozenset({
+    ("soccer", "player_shots"), ("soccer", "player_shots_on_target"), ("soccer", "player_assists"),
+    ("soccer", "player_goal_scorer_anytime"), ("soccer", "player_first_goal_scorer"),
+    ("soccer", "player_last_goal_scorer"), ("nfl", "anytime td"), ("ncaaf", "anytime td"),
+    ("nba", "player_double_double"), ("nba", "player_triple_double"),
+})
+
+
+def _one_sided_share(rows: Iterable[Mapping[str, Any]]) -> dict[str, float]:
+    """Per cell key, the share of priced rows whose fair is the one-sided `book_margin_model`."""
+    tot: dict[str, list[float]] = {}
+    for r in rows:
+        k = _key(r.get("sport"), r.get("market"), r.get("segment"), r.get("phase"))
+        n = _f(r.get("priced_rows")) or 0.0
+        t = tot.setdefault(k, [0.0, 0.0])
+        t[0] += n
+        if r.get("fair_method") == "book_margin_model":
+            t[1] += n
+    return {k: t[1] / t[0] for k, t in tot.items() if t[0] > 0}
 
 
 def _conflict(sim_verdict: Any, roi: Mapping[str, Any] | None) -> bool:
