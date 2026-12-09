@@ -174,6 +174,9 @@ ALLOWED_READERS = {
     "scripts/grade_uefa_projections.py",
     "scripts/run_uefa_model_refresh.py",
     "scripts/refresh_odds_sources.py",
+    # The board chip's display-only fallback (2026-12-09, board owner yes): behind its own default-off key, the
+    # block is labelled uefa_display / display_only / priced False; nothing that prices reads chip intervals.
+    "syndicate/features/shared/game_chip_intervals.py",
     # The hot-artifact allowlist: it names the paths so the mirror can carry them; it reads no content.
     "syndicate/features/shared/artifact_publisher.py",
 }
