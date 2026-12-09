@@ -98,3 +98,14 @@ def test_load_flags_reads_the_day_file(tmp_path, monkeypatch):
     counts = G.apply_qb_change_edge_guard(grid, now=NOW, data_path=lambda name: tmp_path / name)
     assert counts["qb_guard_withheld"] == 1
     assert grid[0]["projection"]["qb_change_guard"]["x"] == 1
+
+
+def test_failure_mid_slate_leaves_grid_unchanged(monkeypatch):
+    monkeypatch.setenv(G.ENV, "on")
+    bad = _row(home="Buffalo Bills", away="Kansas City Chiefs")
+    grid = [_row(), bad]
+    before = copy.deepcopy(grid)
+    flags = {**_flags(_doc(-1)), ("buffalo bills", "kansas city chiefs"): {"x": "not-an-int", "captured_at": NOW}}
+    with pytest.raises(ValueError):
+        G.apply_qb_change_edge_guard(grid, now=NOW, flags=flags)
+    assert grid == before

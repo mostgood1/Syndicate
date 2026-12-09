@@ -123,6 +123,9 @@ def apply_qb_change_edge_guard(
         flags = load_flags({schedule_date_key(r.get("commence_time")) for r in rows}, data_path=data_path)
     counts = {"qb_change_guard": "on", "qb_guard_considered": 0, "qb_guard_withheld": 0,
               "qb_guard_unknown": 0, "qb_guard_no_capture": 0}
+    # TWO PHASES: decide every row first, write only after the whole slate decided, so an exception
+    # anywhere leaves the grid exactly as the joins left it (board owner's condition, 2026-12-09).
+    to_withhold: list[tuple[dict[str, Any], int, datetime]] = []
     for row in rows:
         start = _parse_ts(row.get("commence_time"))
         if start is None or start <= now:
@@ -141,10 +144,12 @@ def apply_qb_change_edge_guard(
             continue
         if int(x) == 0:
             continue
+        to_withhold.append((projection, int(x), flag["captured_at"]))
+    for projection, x, captured_at in to_withhold:
         projection["qb_change_guard"] = {
-            "x": int(x),
+            "x": x,
             "withheld_edge_pct": projection.get("edge_vs_market_pct"),
-            "captured_at": flag["captured_at"].isoformat(),
+            "captured_at": captured_at.isoformat(),
         }
         projection["edge_vs_market_pct"] = None
         projection["edge_unavailable_reason"] = REASON
