@@ -75,10 +75,13 @@ QUOTE_FIELDS: tuple[str, ...] = (
     "snapshot_ts",
     # TWO CLOCKS, NEVER CONFLATED.
     #
-    # `captured_at` is when OUR loop looked. `book_updated_at` is when the BOOK
-    # last moved this number, straight from OddsAPI's per-market `last_update`.
+    # `captured_at` is when OUR loop looked. `book_updated_at` is OddsAPI's
+    # per-market `last_update` -- when ODDSAPI last refreshed the market, NOT
+    # when the book moved the number. Measured NBA 11-15 (lane
+    # `momentum-lag-study`): p99 3.1 min behind captured_at even on 51,475
+    # first sightings, 0 over 30 min, so it cannot date a price move.
     # They fail independently and the difference is the diagnostic: a price
-    # whose book last moved four hours ago but which we polled 30 seconds ago is
+    # whose OddsAPI refresh is four hours old but which we polled 30 seconds ago is
     # a DEAD MARKET, and every surface in this repo currently renders it as
     # fresh, because loop time was the only clock available.
     #

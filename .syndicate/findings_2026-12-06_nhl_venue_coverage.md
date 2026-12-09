@@ -184,3 +184,39 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
 - Period draws at production levels, prod weight vs actual (485 g): P1 0.341 vs 0.334, P2 0.309 vs 0.278, P3 0.287 vs 0.250
   (SE ~0.02). At 0.40: 0.338 / 0.305 / 0.283. So the tie weight barely moves period draws. The P2/P3 excess (P3 z~1.7) is a
   separate mechanism, a candidate overdispersion or late-game score effect. Lead only; the 12-23 period grade reads it.
+
+### 2026-12-08 ~2:00 PM CST: first period-totals read vs de-vigged books (1 slate, a reading, not a test)
+
+- Model period_pmfs total P(over), minus each book's de-vigged P(over) averaged across books (latest quote per book), on the
+  8 of 9 captured games that match:
+  - P1: -0.029 (19 lines, 0.5-2.5).
+  - P2: -0.057 (28 lines).
+  - P3: -0.034 (21 lines).
+- The model is under the books in every period, most in P2. This agrees with the 477-game actuals (P1+P2 regulation goals
+  ~0.2 light, the model's total ~0.15 under the final). It does NOT agree with P3 being over-weighted relative to the market.
+- Script: C:\tmp\nhl_venue\psplit_2026-12-08.py (date arg). Re-read with >= 3 slates on or after 12-11. A period-level total
+  re-scale (P1/P2 up) is the candidate fix, default-off, only if the gap holds across slates.
+- 2026-12-08 ~3:05 PM CST add-on, same slate with the full game included (9 games): model minus book P(over) is
+  P1 -0.031, P2 -0.059, P3 -0.034, and FULL -0.043 (21 lines, 5.5-6.5). The periods inherit the full-game level gap.
+  Relative to it, only P2 is lower (about -0.016), so this slate shows no period-SPLIT error beyond noise. The fix question is the
+  full-game total level, which anchoring already owns. No build. The 12-11 re-read compares each period's gap against the
+  full-game gap, not against zero. Script: C:\tmp\nhl_venue\psplit_full_2026-12-08.py.
+
+## 2026-12-08 ~4:20 PM CST: NHL PERIOD alt rungs built default-off (SYNDICATE_NHL_PERIOD_RUNG_ROWS)
+
+- Ask: execution counts 75 unmatched Kalshi NHL period alt rungs (spreads "by over 1.5", totals 0.5 / 2.5) and ~104 Polymarket
+  P1-P3 totals and spreads.
+- Built: `model_rungs.add_nhl_rung_rows(..., segments=)` runs the same anchored ladder on each P1-P3 main book row (books now
+  quote p1-p3 totals/spreads on the grid: 10-13 rows per period market on 12-08), shaped by that period's `period_pmfs`
+  total / home-margin PMF, span +/-3 goals, band 0.02-0.98. Edge is withheld by name. Its own switch,
+  SYNDICATE_NHL_PERIOD_RUNG_ROWS, absent = off. With only SYNDICATE_NHL_RUNG_ROWS on, the segments stay {"full"}
+  (byte-identical; tested). The board_enrichment hook passes the switch's segments. Tests: 17 pass in
+  tests/test_nhl_model_rungs.py (5 new).
+- Replay on the 12-08 fleet grid (2,000 rows) + production projections (switch on in the replay only): 269 period rungs on 10 of 10
+  games, refused 0; per period, totals_alt 37-49 and spreads_alt 45-50, including totals 0.5 / 2.5 and spreads +/-1.5 on
+  every game. Script: C:\tmp\nhl_venue\prung_replay_2026-12-08.py.
+- Not a betting change while the edge is withheld. The venue joins must admit segment p1-p3 `*_alt` rows (execution's side).
+  Load with the other NHL row switches in a window.
+- 2026-12-08 ~4:05 PM CST, execution's replay with SYNDICATE_NHL_PERIOD_RUNG_ROWS on needed no join change. Kalshi NHL matched
+  went 1,428 to 1,503 of 1,520, with all 75 period lines matched. Polymarket went 1,533 to 1,647 of 1,789, with all P1-P3 totals and
+  spreads matched. Load it with the other NHL row switches in a window.

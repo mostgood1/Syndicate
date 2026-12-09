@@ -472,6 +472,33 @@ REASON_MARGIN_DISPLAY_ONLY = "live_margin_published_for_display_only"
 REASON_NO_LINE = "row_carries_no_line_to_price_against"
 REASON_UNKNOWN_SIDE = "unrecognised_side_token"
 REASON_UNSUPPORTED_MARKET = "market_not_priced_from_a_live_distribution"
+# THE LINE IS ALREADY DECIDED (lane layer2-rail-monitor, 2026-12-08; soccer Championship "unmodelled in play" report).
+# A non-empty live histogram with every sim on one side of the row's line: `_dist_prob_over` refuses that sample
+# certainty (`#624`) and the row was labelled `REASON_NO_LIVE_DISTRIBUTION`, which reads as "the model has nothing"
+# when the model has decided the line (Over 0.5 at 1-0, a -1.5 at 4-0 in the 90th minute). Railmon 12-08 21:38Z:
+# most of the soccer rows without a number at ~minute 90 were this. Behind `LINE_DECIDED_LABEL_ENV` (absent = off =
+# the old name, bit-identical); an EMPTY histogram keeps the old name either way. A label only: nothing is priced.
+REASON_LINE_DECIDED = "live_resim_line_already_decided"
+LINE_DECIDED_LABEL_ENV = "SYNDICATE_LIVE_LINE_DECIDED_LABEL"
+# THE SIDE-AWARE SOCCER MONEYLINE NUMBER, FOR DISPLAY ONLY (same lane and date). Soccer's moneyline is three-way, so
+# the board's `_live_prob_for_side` can restate a HOME probability for the home row only (`1 - P(home)` is not
+# `P(away)` with a draw), and soccer was not in `LIVE_DISPLAY_SPORTS`: 0 of 12-32 served soccer h2h rows per railmon
+# reading carried a live number on 12-08. With `H2H_SIDE_PROB_ENV` on, the moneyline branch adds the display block on
+# soccer full-game h2h rows with `side_probs` (home / draw / away) from the lane's own three-way vector, and the board
+# reads the row's own side from it. Absent = off = no block, exactly as before. Never priced, never on
+# `live_model_prob_over`; feeding the Bet slip, the decision engine or execution would be a betting change.
+H2H_SIDE_PROB_ENV = "SYNDICATE_LIVE_H2H_SIDE_PROB"
+H2H_SIDE_PROB_SPORTS = frozenset({"soccer"})
+
+
+def line_decided_label_on(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((os.environ if env is None else env).get(LINE_DECIDED_LABEL_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def h2h_side_prob_on(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((os.environ if env is None else env).get(H2H_SIDE_PROB_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
 
 # The alt families are the SAME market at another line, and the distribution
 # prices any line -- which is the whole reason a histogram beats a mean. Leaving
@@ -1622,6 +1649,117 @@ def scale_prob_std_err(probability: float, std_err: float, scale: float) -> floa
     return std_err * nd.pdf(z / scale) / (scale * nd.pdf(z))
 
 
+# ---------------------------------------------------------------------------
+# SOCCER WHOLE AND ASIAN QUARTER LINES (lane soccer-asian-line-pricing, 2026-12-08; the live rail's report:
+# quarter .25/.75 lines on live Championship rows get no usable live price).
+#
+# THE DEFECT. `_dist_prob_over(dist, L)` is P(X > L) with the push mass counted as a LOSS for both sides, while
+# `market_fair_prob_over` is de-vigged from a two-way quote, i.e. the probability on a NO-PUSH basis (fair odds
+# 1/q with the push refunded). At a half line the two agree. At a whole line (2.0, 3.0, a 0.0 draw-no-bet) and at a
+# quarter line (2.25 = half the stake on 2.0 and half on 2.5) they do not, and the model reads low on BOTH sides.
+# MEASURED on the fleet's soccer live ledger 12-05..12-08, full-game rows, the recorded side's edge_pp:
+#   totals  half n 9,183 mean -4.2 | quarter n 1,411 mean -4.2 (median -5.0) | whole n 2,958 mean -16.6
+#   spreads half n 6,635 mean +0.9 | quarter n 3,475 mean -0.9 (median -4.6) | whole n 6,810 mean -15.7
+# so every whole line carries a ~16 pp phantom negative edge (5,068 + 2,366 of them "priceable"), and a real
+# positive edge at those lines is buried under it.
+#
+# THE FIX. For each half-stake leg h of the line (one leg at a whole or half line; L - 0.25 and L + 0.25 at a
+# quarter line), win = P(X > h), push = P(X == h), lose = P(X < h) for the over/home side (mirrored for the
+# under/away side). The fair no-push probability is q = sum(win) / (sum(win) + sum(lose)): the q whose fair odds
+# 1/q make the bet's expected value zero with the pushed half refunded. At a half line it is exactly P(X > L), so
+# half lines do not move. Soccer only, behind `SYNDICATE_LIVE_SOCCER_ASIAN_LINES` (absent / anything but
+# on|1|true|yes = off = today). Other sports' whole lines have the same shape (NFL key numbers most of all); that is
+# a lead for their owners, not changed here.
+# ---------------------------------------------------------------------------
+SOCCER_ASIAN_LINES_ENV = "SYNDICATE_LIVE_SOCCER_ASIAN_LINES"
+
+
+def soccer_asian_lines_on(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((os.environ if env is None else env).get(SOCCER_ASIAN_LINES_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+BASKETBALL_WHOLE_LINES_ENV = "SYNDICATE_LIVE_BASKETBALL_WHOLE_LINES"
+BASKETBALL_WHOLE_LINE_SPORTS = frozenset({"nba", "ncaab", "wnba", "wncaab"})
+
+
+def basketball_whole_lines_on(env: Mapping[str, str] | None = None) -> bool:
+    """Push-aware whole basketball spreads/totals (see price_distribution_market). Absent / anything else = off."""
+    raw = str((os.environ if env is None else env).get(BASKETBALL_WHOLE_LINES_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+# FOOTBALL WHOLE LINES (football owner, lane ncaaf-total-close-anchor, 2026-12-08; coordinator lead from PR 232).
+# `SYNDICATE_LIVE_FOOTBALL_WHOLE_LINES`: on / 1 / true / yes = NFL and NCAAF; or a comma list of those sports
+# (`ncaaf`), so NCAAF can load without NFL; absent / anything else = off = today. MEASURED on the fleet's NCAAF live
+# ledger 10-01..12-05, full-game rows, push mass read per tick as raw(L - 0.5) - raw(L) from the same tick's adjacent
+# lines: spreads on 3/7/10/14 Q1-Q3 push 0.05-0.09, BOTH sides 2.3-5.2 pp low; Q4 push 0.29, 13-16 pp low; other
+# whole spreads 1-3 pp (Q4 7); whole totals 1.2-4.5 pp (Q4 9). Live rail's whole-vs-half edge read 12-01..12-08:
+# -5.85 vs -2.23 pp (n 1,114). NFL prices no live spread/total today; 3 and 7 are its worst case once a cell is
+# allowlisted. Pregame is already push-aware (`segment_projections.probability_above`; NCAAF full game is a normal).
+FOOTBALL_WHOLE_LINES_ENV = "SYNDICATE_LIVE_FOOTBALL_WHOLE_LINES"
+FOOTBALL_WHOLE_LINE_SPORTS = frozenset({"nfl", "ncaaf"})
+
+
+def football_whole_line_sports(env: Mapping[str, str] | None = None) -> frozenset[str]:
+    """The football sports whose whole lines price push-aware. Empty (off) for absent or unrecognised values."""
+    raw = str((os.environ if env is None else env).get(FOOTBALL_WHOLE_LINES_ENV) or "").strip().lower()
+    if raw in {"1", "on", "true", "yes"}:
+        return FOOTBALL_WHOLE_LINE_SPORTS
+    return frozenset(t.strip() for t in raw.split(",") if t.strip()) & FOOTBALL_WHOLE_LINE_SPORTS
+
+
+def line_legs(line: float) -> tuple[float, ...]:
+    """The half-stake legs of a line: an Asian quarter line (x.25 / x.75) splits into its two neighbours."""
+    scaled = float(line) * 4
+    quarters = round(scaled)
+    if abs(scaled - quarters) > 1e-9 or quarters % 2 == 0:
+        return (float(line),)
+    return ((quarters - 1) / 4.0, (quarters + 1) / 4.0)
+
+
+def push_aware_line_prob(dist: Any, line: float, *, over_side: bool) -> tuple[float, float, str] | None:
+    """(q, decisive share, kind) for one side of a totals/spreads line, or None when it cannot be answered.
+
+    q is the no-push probability (see the block above); the decisive share is the stake-weighted mass that does not
+    push, which scales the sim count for the precision gate. An exact 0 or 1 is refused, as `_dist_prob_over` refuses
+    it: N sims can bound a probability, never zero it."""
+    if not isinstance(dist, Mapping) or not dist:
+        return None
+    values: list[tuple[float, float]] = []
+    total = 0.0
+    for raw_value, raw_count in dist.items():
+        try:
+            value, count = float(raw_value), float(raw_count)
+        except (TypeError, ValueError):
+            continue
+        if count <= 0:
+            continue
+        values.append((value, count))
+        total += count
+    if total <= 0:
+        return None
+    legs = line_legs(line)
+    win = lose = 0.0
+    for leg in legs:
+        for value, count in values:
+            if abs(value - leg) < 1e-9:
+                continue  # this leg's push: refunded
+            if (value > leg) == over_side:
+                win += count
+            else:
+                lose += count
+    win, lose = win / (total * len(legs)), lose / (total * len(legs))
+    decisive = win + lose
+    if decisive <= 0:
+        return None
+    q = round(win / decisive, 4)
+    if q <= 0.0 or q >= 1.0:
+        return None
+    kind = "quarter" if len(legs) == 2 else ("whole" if float(line).is_integer() else "half")
+    return q, round(decisive, 6), kind
+
+
 def price_distribution_market(
     *,
     dist: Any,
@@ -1711,8 +1849,40 @@ def price_distribution_market(
         out["withheld_reason"] = REASON_UNSUPPORTED_MARKET
         return out
 
+    # SOCCER WHOLE AND ASIAN QUARTER LINES, PUSH-AWARE (lane soccer-asian-line-pricing; switch absent = off = the
+    # strict-threshold number above, unchanged). See `push_aware_line_prob` for the measurement.
+    if soccer_asian_lines_on() and str(sport or "").strip().lower() == "soccer":
+        asian = push_aware_line_prob(dist, line_value, over_side=token in {"over", "o", "home", "1"})
+        model_prob = asian[0] if asian is not None else None
+        if asian is not None:
+            out["line_pricing"] = asian[2]
+            # The precision gate judges the sims that decide the bet: a refunded (pushed) stake carries no information.
+            try:
+                sims = max(1, int(round(float(sims) * asian[1])))
+            except (TypeError, ValueError):
+                pass
+            out["decisive_sims"] = sims
+    # BASKETBALL WHOLE LINES, PUSH-AWARE (basketball owner, lane nba-live-projection, 2026-12-08; switch absent = off).
+    # Same defect as the soccer block above at a whole spread/total. Measured on the fleet's live_gameline_ledger
+    # 11-21..12-07, full-game rows, mean over/home edge_pp whole vs half: NBA spreads -1.32 vs -0.14 (10% of priced
+    # rows are whole), NCAAB spreads -1.02 vs +0.97 (2%); totals within ~0.3 pp. Whole lines only -- a basketball half
+    # line is unchanged, and basketball books quote no quarter lines.
+    elif ((basketball_whole_lines_on() and str(sport or "").strip().lower() in BASKETBALL_WHOLE_LINE_SPORTS)
+          or str(sport or "").strip().lower() in football_whole_line_sports()) \
+            and float(line_value).is_integer():
+        whole = push_aware_line_prob(dist, line_value, over_side=token in {"over", "o", "home", "1"})
+        model_prob = whole[0] if whole is not None else None
+        if whole is not None:
+            out["line_pricing"] = whole[2]
+            try:
+                sims = max(1, int(round(float(sims) * whole[1])))
+            except (TypeError, ValueError):
+                pass
+            out["decisive_sims"] = sims
+
     if model_prob is None:
-        out["withheld_reason"] = REASON_NO_LIVE_DISTRIBUTION
+        # A histogram exists; every sim sits on one side of this line (or past its support). See `REASON_LINE_DECIDED`.
+        out["withheld_reason"] = REASON_LINE_DECIDED if line_decided_label_on() else REASON_NO_LIVE_DISTRIBUTION
         return out
     out["model_prob"] = float(model_prob)
 
@@ -1887,8 +2057,11 @@ def live_display_block(
     market_key = str(row.get("market") or "").strip().lower()
     sims = hit.get("sims_run")
     prob: Any = None
+    side_probs: dict[str, float] | None = None
     if market_key == "h2h":
         prob = hit.get("home_win_prob")
+        if str(sport or "").strip().lower() in H2H_SIDE_PROB_SPORTS and h2h_side_prob_on():
+            side_probs = _display_side_probs(hit)
     elif market_key in _DIST_MARKETS:
         if market_key in _TOTALS_MARKETS:
             dist, side = hit.get("total_runs_dist"), "over"
@@ -1944,10 +2117,11 @@ def live_display_block(
                     calibration=cal, line=row.get("line"), market_prob_over=fair,
                     points_scored=points_scored_from_game(row.get("game")))
     total_mean = hit.get("total_mean") if market_key in _TOTALS_MARKETS else None
-    if prob is None and total_mean is None:
+    if prob is None and total_mean is None and not side_probs:
         return None
     return {
         "basis": basis,
+        **({"side_probs": side_probs} if side_probs else {}),
         "segment": hit.get("segment") or "full",
         "prob_over": prob,
         "total_mean": total_mean,
@@ -1957,6 +2131,47 @@ def live_display_block(
         "lane": hit.get("lane"),
         **(calibrated or {}),
     }
+
+
+def _display_side_probs(hit: Mapping[str, Any]) -> dict[str, float] | None:
+    """The three-way moneyline in each side's own frame, for display (`H2H_SIDE_PROB_ENV`): the lane's
+    `side_probabilities` (soccer's resumed sim), else the margin histogram's home / level / away shares. Each is
+    Agresti-Coull smoothed as `live_display_block`'s home number is, and an exact 0 or 1 is dropped
+    (`refuse_published_certainty`'s rule), so a side can be missing while the others show. None when no side survives."""
+    sims = hit.get("sims_run")
+    raw = hit.get("side_probabilities") if isinstance(hit.get("side_probabilities"), Mapping) else {}
+    probs: dict[str, Any] = {side: raw.get(side) for side in ("home", "draw", "away")}
+    if any(v is None for v in probs.values()):
+        dist = hit.get("margin_dist") or hit.get("margin_dist_raw")
+        counts: dict[str, int] = {"home": 0, "draw": 0, "away": 0}
+        if isinstance(dist, Mapping):
+            for raw_margin, raw_count in dist.items():
+                try:
+                    margin, count = int(raw_margin), int(raw_count)
+                except (TypeError, ValueError):
+                    continue
+                if count > 0:
+                    counts["home" if margin > 0 else "away" if margin < 0 else "draw"] += count
+        n = sum(counts.values())
+        if n > 0:
+            for side, value in probs.items():
+                if value is None:
+                    probs[side] = counts[side] / n
+            if sims is None:
+                sims = n
+    out: dict[str, float] = {}
+    for side, value in probs.items():
+        try:
+            value = float(value) if value is not None else None
+        except (TypeError, ValueError):
+            value = None
+        if value is None:
+            continue
+        smoothed = agresti_coull_point(value, sims)
+        value = smoothed if smoothed is not None else value
+        if 0.0 < value < 1.0:
+            out[side] = round(value, 4)
+    return out or None
 
 
 def _count_display(coverage: dict[str, Any]) -> None:
@@ -2769,6 +2984,13 @@ def attach_live_gamelines(
     coverage["college_endgame_freshness"] = college_endgame_mode
     coverage["college_endgame_judged"] = 0
     coverage["college_endgame_would_refuse"] = {}
+    # A live GREEN only on a price that saw the game state (lane product-optimization-program, Amyn 12-08 "yes to
+    # both"; `live_green_fresh_quote`). ABSENT = off: nothing stamped. shadow / on: every resolved full-game row carries
+    # `quote_state_lead_s` for the rail and the Bet slip, and the build logs how many rows a stale price would lose.
+    from syndicate.features.shared import live_green_fresh_quote as fresh_quote
+
+    fresh_quote_mode = fresh_quote.mode()
+    coverage["fresh_quote_mode"] = fresh_quote_mode
     if not isinstance(grid, (list, tuple)):
         return coverage
     # NBA LIVE PROJECTION (lane nba-live-projection, 2026-12-04; `nba/live_projection.py`). Switch absent = off: nothing
@@ -2970,6 +3192,12 @@ def attach_live_gamelines(
             # A finished segment cannot move; its histogram is the real score. Not a projection.
             record(coverage, {"priceable": False, "withheld_reason": REASON_SEGMENT_OVER}, projected=False)
             continue
+        if fresh_quote_mode != fresh_quote.MODE_OFF and segment in _FULL_GAME_SEGMENTS and isinstance(row, dict):
+            # Stamped before every gate below, so a refused row (shown for display) carries it too: the rail colours
+            # those rows, and they must fail the same test.
+            lead = fresh_quote.lead_seconds(hit.get("as_of"), row.get("updated_at"))
+            row[fresh_quote.STAMP_KEY] = lead
+            fresh_quote.tally(coverage, hit.get("sport") or sport, lead)
 
         # THE STALENESS GATE SITS HERE, ABOVE THE MARKET BRANCH, ON PURPOSE.
         # Below this line the code forks three ways (moneyline, distribution,
@@ -3192,8 +3420,10 @@ def attach_live_gamelines(
         # THE MONEYLINE'S LIVE NUMBER, FOR THE LIVE COLUMN (`#762`). `_apply_verdict` still does not publish it
         # (`live_model_prob_over` feeds the plausibility gate, so publishing there would change which edges pass);
         # the display block carries the HOME probability and `layer2_board` restates it per side.
+        # Soccer joins with `H2H_SIDE_PROB_ENV` on, for its side-aware three-way number only (`_display_side_probs`).
         if (isinstance(row, dict) and segment in _FULL_GAME_SEGMENTS
-                and str(sport or "").strip().lower() in LIVE_DISPLAY_SPORTS
+                and (str(sport or "").strip().lower() in LIVE_DISPLAY_SPORTS
+                     or (str(sport or "").strip().lower() in H2H_SIDE_PROB_SPORTS and h2h_side_prob_on()))
                 and _display_lane_fresh(hit, build_now, sport)):
             block = live_display_block(hit, row, sport=sport, basis="moneyline_not_published")
             if block is not None:
@@ -3222,6 +3452,9 @@ def attach_live_gamelines(
         print(f"[live_gameline_join] LIVE_ENDGAME_FRESHNESS sport={str(sport or '').lower() or '-'} "
               f"mode={endgame_mode} judged={coverage['endgame_judged']} would_refuse={eg_would or {}} "
               f"would_refuse_priced={eg_priced or {}} refused={refused}", flush=True)
+    if coverage.get("fresh_quote"):
+        print(f"[live_gameline_join] LIVE_GREEN_FRESH_QUOTE sport={str(sport or '').lower() or '-'} "
+              f"mode={fresh_quote_mode} counts={coverage['fresh_quote']}", flush=True)
     if coverage["college_endgame_judged"]:
         by_reason = coverage.get("withheld_by_reason") or {}
         college_reasons = (college_endgame.REASON_STALE, college_endgame.REASON_TIME_ABSENT,

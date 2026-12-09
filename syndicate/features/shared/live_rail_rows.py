@@ -36,6 +36,9 @@ ROW_FIELDS = (
     # todo #847 (lane cell-calibration-847): the per-cell calibrated live probability the flag test reads when
     # `SYNDICATE_CELL_CALIBRATION_RAIL` is on; absent on the row otherwise.
     "live_model_probability_cal", "live_cal_k", "live_cal_cell",
+    # Lane product-optimization-program (Amyn 12-08 "yes to both"): seconds the sim's game state leads this row's
+    # quote, stamped by the join with SYNDICATE_LIVE_GREEN_FRESH_QUOTE on; the rail's green needs <= 0.
+    "quote_state_lead_s",
 )
 QUOTE_FIELDS = ("fair_probability", "fair_consensus_prob", "books_quoting", "book_age_seconds", "bookmaker",
                 "quote_seen_age_seconds")

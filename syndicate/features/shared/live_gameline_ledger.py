@@ -796,9 +796,13 @@ def append_records(path: Path, records: list[dict[str, Any]]) -> dict[str, Any]:
             coverage["truncated_file_cap"] = len(to_write)
             return coverage
         path.parent.mkdir(parents=True, exist_ok=True)
+        # BUILD STAMP (`SYNDICATE_BUILD_STAMP`, default off): which code + env wrote the row, so a grade can be
+        # split at a load. Added to a COPY at write time; `_moved` never reads it. Lane fleet-ops-owner, 12-08.
+        from syndicate.features.shared import build_stamp
+
         with path.open("a", encoding="utf-8") as handle:
             for rec in to_write:
-                handle.write(json.dumps(rec, separators=(",", ":"), default=str) + "\n")
+                handle.write(json.dumps(build_stamp.apply(dict(rec)), separators=(",", ":"), default=str) + "\n")
         coverage["written"] = len(to_write)
         # Counted only AFTER the write returned, same as `written`, so the split
         # can never claim a row the file does not hold.

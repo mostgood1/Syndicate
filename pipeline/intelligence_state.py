@@ -8039,90 +8039,95 @@ class IntelligenceStateService:
                 # double-spend, so the harness that generates Stage C's evidence
                 # is safe here; going live has to move to its own service, and
                 # this call refuses rather than letting configuration decide.
+                from pipeline.execute_portfolio import paper_build_batch
                 from pipeline.execute_portfolio import run_execution
 
-                exec_result = run_execution(str(selected_date or ""), inline=True)
-                if exec_result.get("status") == "ok":
-                    print(
-                        f"[intelligence_state] PORTFOLIO_EXECUTED date={selected_date} "
-                        f"mode={exec_result.get('mode')} placed={exec_result.get('placed')} "
-                        f"duplicates={exec_result.get('duplicates')} "
-                        f"skipped={exec_result.get('skipped')}",
-                        flush=True,
-                    )
-                elif exec_result.get("reason") not in {"disabled", "no_plan"}:
-                    print(
-                        f"[intelligence_state] PORTFOLIO_EXECUTE_SKIPPED "
-                        f"status={exec_result.get('status')} reason={exec_result.get('reason')}",
-                        flush=True,
-                    )
-
-                # PAPER2 -- the same placer against the venue-restricted plan,
-                # booked under its own `venue` so the two books never merge.
-                # Placed SECOND and in its own try/except: the unrestricted
-                # portfolio is the one that matters, and a comparison must never
-                # be able to break the thing it is comparing against.
-                for venue_scope, venue_plan in (commit_result.get("venue_plans") or {}).items():
-                    if not (venue_plan or {}).get("positions"):
-                        # Nothing cleared the gates at this venue's prices. That
-                        # is an ANSWER (see VENUE_SCOPE / PAPER2_PLAN_WRITTEN),
-                        # not a failure, and it needs no order.
-                        continue
-                    try:
-                        paper2_result = run_execution(
-                            str(selected_date or ""), inline=True, venue_scope=venue_scope
-                        )
-                        if paper2_result.get("status") == "ok":
-                            print(
-                                f"[intelligence_state] PAPER2_EXECUTED date={selected_date} "
-                                f"venue={paper2_result.get('venue')} "
-                                f"placed={paper2_result.get('placed')} "
-                                f"duplicates={paper2_result.get('duplicates')} "
-                                f"skipped={paper2_result.get('skipped')}",
-                                flush=True,
-                            )
-                        elif paper2_result.get("reason") not in {"disabled", "no_plan"}:
-                            print(
-                                f"[intelligence_state] PAPER2_EXECUTE_SKIPPED "
-                                f"venue={venue_scope} status={paper2_result.get('status')} "
-                                f"reason={paper2_result.get('reason')}",
-                                flush=True,
-                            )
-                    except Exception as exc:
-                        # Per venue, so one venue's failure cannot cost the
-                        # others' orders.
+                # ONE PAPER-LEDGER WRITE FOR THE WHOLE BUILD (lane portfolio-monitor 2026-12-08,
+                # `SYNDICATE_PAPER_BUILD_BATCH`, default off = a no-op block): the unrestricted, paper2
+                # and ladder runs share one batch, written once at the block's exit -- including on a raise.
+                with paper_build_batch():
+                    exec_result = run_execution(str(selected_date or ""), inline=True)
+                    if exec_result.get("status") == "ok":
                         print(
-                            f"[intelligence_state] PAPER2_EXECUTE_FAILED "
-                            f"venue={venue_scope} error={exc}",
+                            f"[intelligence_state] PORTFOLIO_EXECUTED date={selected_date} "
+                            f"mode={exec_result.get('mode')} placed={exec_result.get('placed')} "
+                            f"duplicates={exec_result.get('duplicates')} "
+                            f"skipped={exec_result.get('skipped')}",
+                            flush=True,
+                        )
+                    elif exec_result.get("reason") not in {"disabled", "no_plan"}:
+                        print(
+                            f"[intelligence_state] PORTFOLIO_EXECUTE_SKIPPED "
+                            f"status={exec_result.get('status')} reason={exec_result.get('reason')}",
                             flush=True,
                         )
 
-                # THE PAPER LADDER -- paper only, after paper2 and in its own guard
-                # per venue (lane paper-alongside-live; `paper_ladder`). `book="ladder"`
-                # is refused in live mode inside `run_execution`, so this can only
-                # ever write `paper:<venue>:ladder` rows.
-                for venue_scope, ladder_plan in (commit_result.get("ladder_plans") or {}).items():
-                    if not (ladder_plan or {}).get("positions"):
-                        continue
-                    try:
-                        ladder_result = run_execution(
-                            str(selected_date or ""), inline=True, venue_scope=venue_scope, book="ladder"
-                        )
-                        print(
-                            f"[intelligence_state] PAPER_LADDER_EXECUTED date={selected_date} "
-                            f"venue={ladder_result.get('venue') or venue_scope} "
-                            f"status={ladder_result.get('status')} reason={ladder_result.get('reason')} "
-                            f"placed={ladder_result.get('placed')} "
-                            f"duplicates={ladder_result.get('duplicates')} "
-                            f"skipped={ladder_result.get('skipped')} refused={ladder_result.get('refused')}",
-                            flush=True,
-                        )
-                    except Exception as exc:
-                        print(
-                            f"[intelligence_state] PAPER_LADDER_EXECUTE_FAILED "
-                            f"venue={venue_scope} error={exc}",
-                            flush=True,
-                        )
+                    # PAPER2 -- the same placer against the venue-restricted plan,
+                    # booked under its own `venue` so the two books never merge.
+                    # Placed SECOND and in its own try/except: the unrestricted
+                    # portfolio is the one that matters, and a comparison must never
+                    # be able to break the thing it is comparing against.
+                    for venue_scope, venue_plan in (commit_result.get("venue_plans") or {}).items():
+                        if not (venue_plan or {}).get("positions"):
+                            # Nothing cleared the gates at this venue's prices. That
+                            # is an ANSWER (see VENUE_SCOPE / PAPER2_PLAN_WRITTEN),
+                            # not a failure, and it needs no order.
+                            continue
+                        try:
+                            paper2_result = run_execution(
+                                str(selected_date or ""), inline=True, venue_scope=venue_scope
+                            )
+                            if paper2_result.get("status") == "ok":
+                                print(
+                                    f"[intelligence_state] PAPER2_EXECUTED date={selected_date} "
+                                    f"venue={paper2_result.get('venue')} "
+                                    f"placed={paper2_result.get('placed')} "
+                                    f"duplicates={paper2_result.get('duplicates')} "
+                                    f"skipped={paper2_result.get('skipped')}",
+                                    flush=True,
+                                )
+                            elif paper2_result.get("reason") not in {"disabled", "no_plan"}:
+                                print(
+                                    f"[intelligence_state] PAPER2_EXECUTE_SKIPPED "
+                                    f"venue={venue_scope} status={paper2_result.get('status')} "
+                                    f"reason={paper2_result.get('reason')}",
+                                    flush=True,
+                                )
+                        except Exception as exc:
+                            # Per venue, so one venue's failure cannot cost the
+                            # others' orders.
+                            print(
+                                f"[intelligence_state] PAPER2_EXECUTE_FAILED "
+                                f"venue={venue_scope} error={exc}",
+                                flush=True,
+                            )
+
+                    # THE PAPER LADDER -- paper only, after paper2 and in its own guard
+                    # per venue (lane paper-alongside-live; `paper_ladder`). `book="ladder"`
+                    # is refused in live mode inside `run_execution`, so this can only
+                    # ever write `paper:<venue>:ladder` rows.
+                    for venue_scope, ladder_plan in (commit_result.get("ladder_plans") or {}).items():
+                        if not (ladder_plan or {}).get("positions"):
+                            continue
+                        try:
+                            ladder_result = run_execution(
+                                str(selected_date or ""), inline=True, venue_scope=venue_scope, book="ladder"
+                            )
+                            print(
+                                f"[intelligence_state] PAPER_LADDER_EXECUTED date={selected_date} "
+                                f"venue={ladder_result.get('venue') or venue_scope} "
+                                f"status={ladder_result.get('status')} reason={ladder_result.get('reason')} "
+                                f"placed={ladder_result.get('placed')} "
+                                f"duplicates={ladder_result.get('duplicates')} "
+                                f"skipped={ladder_result.get('skipped')} refused={ladder_result.get('refused')}",
+                                flush=True,
+                            )
+                        except Exception as exc:
+                            print(
+                                f"[intelligence_state] PAPER_LADDER_EXECUTE_FAILED "
+                                f"venue={venue_scope} error={exc}",
+                                flush=True,
+                            )
             # GRADE WHAT IS ALREADY DECIDED. Runs regardless of whether a commit
             # happened this cycle -- yesterday's bets settle long after
             # yesterday's plan stopped being written, and gating grading on a

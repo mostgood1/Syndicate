@@ -552,6 +552,8 @@ def build_sport(sport: str, rows: list[dict[str, Any]], *, selected_date: str, c
     # A day's sheet holds that day's games only (US Central), user 2026-10-14: "All cheat sheets should be for the
     # current day only". Sunday's NFL props wait for Sunday's sheet.
     rows = [r for r in rows if central_day(r.get("commence_time")) == selected_date]
+    # SYNDICATE_SHEETS_PRICE_BOOKS (absent = off): price every row at the best book the user can bet (`cs.restrict_books`).
+    rows = [cs.restrict_books(r) for r in rows]
     groups = group_rows(rows)
     ranked = sorted(groups.items(), key=lambda kv: priority(kv[1]), reverse=True)
     rank = {key: i + 1 for i, (key, _) in enumerate(ranked)}

@@ -203,14 +203,21 @@ def _key_order(rows: list[dict], *, sort_keys: bool) -> list[str] | None:
     row's own order (a precedence merge, ties broken by first appearance), or
     None when two rows disagree -- that list is then sent in full.
     """
+    if sort_keys:
+        # A set union runs in C; the order of first appearance only matters to the
+        # unsorted branch below (same result, measured in `encode_row_refs`).
+        union: set[Any] = set()
+        for row in rows:
+            union.update(row)
+        if any(not isinstance(key, str) for key in union):
+            return None
+        return sorted(union)
     seen: dict[Any, None] = {}
     for row in rows:
         for key in row:
             seen.setdefault(key, None)
     if any(not isinstance(key, str) for key in seen):
         return None
-    if sort_keys:
-        return sorted(seen)
     successors: dict[str, set[str]] = {key: set() for key in seen}
     indegree: dict[str, int] = {key: 0 for key in seen}
     for row in rows:
@@ -293,11 +300,36 @@ def encode_row_refs(response: Any, *, sort_keys: bool = True) -> Any:
                 continue
             base = source[i]
             patch = {}
+            base_get = base.get
+            # `_same_value` INLINED for its cheap cases: identity first (most fields of
+            # a normalised row are the base row's own objects), then a same-typed
+            # scalar. Only containers still recurse. Same answer as calling
+            # `_same_value(v, bv, 0)` for every field; on the fleet this loop was
+            # the row_refs stage (p50 257 ms on 12-08, lane board-memory-owner).
             for k, v in row.items():
-                bv = base.get(k, _MISSING)
-                if bv is _MISSING or not _same_value(v, bv, 0):
+                bv = base_get(k, _MISSING)
+                if v is bv:
+                    continue
+                if bv is _MISSING:
                     patch[k] = v
-            gone = [k for k in base if k in in_order and k not in row]
+                    continue
+                t = type(v)
+                if t is not type(bv):
+                    patch[k] = v
+                elif t is str or t is int or t is bool:
+                    if v != bv:
+                        patch[k] = v
+                elif t is float:
+                    if not _same_float(v, bv):
+                        patch[k] = v
+                elif not _same_on_wire(v, bv, 1):
+                    patch[k] = v
+            gone: list[str] = []
+            if len(base) > len(row) - len(patch):
+                # Only then can the base hold a key the row lacks.
+                missing = base.keys() - row.keys()
+                if missing:
+                    gone = [k for k in base if k in missing and k in in_order]
             index.append(i)
             patches.append(patch or None)
             if gone:

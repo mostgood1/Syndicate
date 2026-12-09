@@ -2692,6 +2692,21 @@ def _slim_embedded_board_payload(response: Any) -> Any:
     return _cap_embed_rows(_drop_embed_unread_row_fields(_drop_unconsumed_row_diagnostics(slim)))
 
 
+def _board_row_window() -> int:
+    """`SYNDICATE_BOARD_ROW_WINDOW`: how many blotter rows the board page draws before a "Show more" button.
+    Absent / 0 / junk = OFF (every row, as before). Display only; lane surface-consistency-oversight 2026-12-08."""
+    try:
+        return max(0, int(str(os.environ.get("SYNDICATE_BOARD_ROW_WINDOW") or "0").strip()))
+    except ValueError:
+        return 0
+
+
+def _board_render_coalesce() -> bool:
+    """`SYNDICATE_BOARD_RENDER_COALESCE`: chip / price-edge arrivals during a board query defer to the query's render.
+    Absent = OFF. Display only; lane surface-consistency-oversight 2026-12-08."""
+    return str(os.environ.get("SYNDICATE_BOARD_RENDER_COALESCE") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _home_embed_row_cap() -> int:
     """`SYNDICATE_HOME_EMBED_ROW_CAP`: how many `ranked_all` rows the HTML embed carries. Absent / 0 / junk = OFF."""
     try:
@@ -3094,6 +3109,9 @@ def intelligence_home():
             initial_intelligence_selected_date=selected_date if explicit_date else None,
             rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
             rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
+            rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
+            board_row_window=_board_row_window(),
+            board_render_coalesce=_board_render_coalesce(),
             initial_intelligence_today_iso=central_today_iso(),
         )
     payload = _intelligence_page_payload(selected_date, force_refresh=True)
@@ -3140,6 +3158,9 @@ def intelligence_home():
         initial_intelligence_selected_date=selected_date,
         rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
         rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
+        rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
+        board_row_window=_board_row_window(),
+        board_render_coalesce=_board_render_coalesce(),
         initial_intelligence_today_iso=selected_date,
     )
 
@@ -3245,7 +3266,10 @@ def intelligence_query_api():
             # saved nothing, and only a measurement of the SERVED payload caught it.
             _mirror_is_ours = "response" not in response_payload
             response_payload.setdefault("response", dict(response_payload))
-            _attach_intelligence_response_aliases(response_payload)
+            _drop_asked = _row_diagnostics_drop_requested(payload)
+            _attach_intelligence_response_aliases(
+                response_payload, skip_rationale=_drop_asked,
+                skip_rationale_nested=_drop_asked and _mirror_is_ours)   # the mirror is served only when not ours
             # `#632`: measure what this reassignment ALLOCATES and what it
             # REFUNDS. The old value -- a full copy of the previous query's
             # payload -- loses its last reference here and is freed by refcount,
@@ -3338,7 +3362,10 @@ def intelligence_query_api():
                 response_payload.setdefault("ok", True)
                 _mirror_is_ours = "response" not in response_payload   # `#632`, see above
                 response_payload.setdefault("response", dict(response_payload))
-                _attach_intelligence_response_aliases(response_payload)
+                _drop_asked = _row_diagnostics_drop_requested(payload)
+                _attach_intelligence_response_aliases(
+                    response_payload, skip_rationale=_drop_asked,
+                    skip_rationale_nested=_drop_asked and _mirror_is_ours)   # the mirror is served only when not ours
                 # global LAST_RESULT already declared at the top of this
                 # function -- a second nested declaration here is now a
                 # SyntaxError, since the new combined-board branch above
@@ -3406,7 +3433,10 @@ def intelligence_query_api():
             # saved nothing, and only a measurement of the SERVED payload caught it.
             _mirror_is_ours = "response" not in response_payload
             response_payload.setdefault("response", dict(response_payload))
-            _attach_intelligence_response_aliases(response_payload)
+            _drop_asked = _row_diagnostics_drop_requested(payload)
+            _attach_intelligence_response_aliases(
+                response_payload, skip_rationale=_drop_asked,
+                skip_rationale_nested=_drop_asked and _mirror_is_ours)   # the mirror is served only when not ours
             # `#632`: measure what this reassignment ALLOCATES and what it
             # REFUNDS. The old value -- a full copy of the previous query's
             # payload -- loses its last reference here and is freed by refcount,
@@ -4235,6 +4265,14 @@ def _rail_edge_tiers_enabled() -> bool:
     only); SYNDICATE_RAIL_EDGE_TIERS=0/false/no/off restores the single green model-vs-line outline."""
     raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_TIERS") or "").strip().lower()
     return raw not in {"0", "false", "no", "off"}
+
+
+def _rail_green_fresh_quote_mode() -> str:
+    """`live_green_fresh_quote.mode()` for the rail page (lane product-optimization-program, Amyn 12-08 "yes to both"):
+    "on" = a line whose price is older than the sim's game state is never green. Absent = off. Display only."""
+    from syndicate.features.shared.live_green_fresh_quote import mode
+
+    return mode()
 
 
 def _rail_edge_reasons_enabled() -> bool:

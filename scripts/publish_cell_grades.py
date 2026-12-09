@@ -142,6 +142,9 @@ def main(argv: list[str] | None = None) -> int:
                               "rows": len((strict or {}).get("cells") or {}) + len((strict or {}).get("rail_rules") or {})
                               if isinstance(strict, dict) else 0, **({} if isinstance(strict, dict) else
                                                                      {"missing": "no strict read yet"})}
+    if isinstance(strict, dict):
+        # The certified rail / Bet slip live rules, one row each, graded on the strict read itself.
+        rows += cg.rows_from_rail_rules(strict, str(strict_path))
     doc = cg.build(rows, sources, strict=strict if isinstance(strict, dict) else None)
     text = json.dumps(doc, indent=1, sort_keys=False, default=str)
     day = datetime.now(timezone.utc).strftime("%Y%m%d")

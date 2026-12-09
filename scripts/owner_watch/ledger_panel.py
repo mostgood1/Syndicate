@@ -56,6 +56,11 @@ def _run_check() -> None:
         doc.update(smc.check(smc.rail_games(), lo, hi))
     except Exception as exc:  # noqa: BLE001 - an unreadable source is the reading
         doc["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
+    try:  # every board game today and the next 2 days must carry a sim (12-08: 54 UEFA games had none)
+        lo = at.date().isoformat()
+        doc["sims"] = smc.sim_check(smc.chips(lo), lo, (at.date() + dt.timedelta(days=2)).isoformat())
+    except Exception as exc:  # noqa: BLE001
+        doc["sims"] = {"error": f"{type(exc).__name__}: {str(exc)[:200]}"}
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     tmp = CACHE.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc, default=list), encoding="utf-8")
@@ -100,6 +105,25 @@ def panel(now: dt.datetime | None = None) -> str:
     age = (now - at).total_seconds()
     when = f"read {E(_ct(at))}" + (" <span class='bad'>(stale: the check has not run for over an hour)</span>"
                                    if age > STALE_S else "")
+    return _sims(doc.get("sims") or {}, when) + _matchups(doc, head, when)
+
+
+def _sims(s: dict, when: str) -> str:
+    head = "<h4>Games with no sim <span class='mute'>board game chips, today and the next 2 days</span></h4>"
+    if s.get("error"):
+        return head + f"<p class='bad'>could not check: {E(s['error'])} ({when})</p>"
+    if not s:
+        return ""
+    if not s.get("no_sim"):
+        return head + f"<p><span class='good'>all {s.get('games', 0)} games carry a sim</span> ({when})</p>"
+    leagues = "; ".join(f"{E(r['sport'])} {E(r['league'] or '-')} {r['no_sim']} of {r['games']}"
+                        for r in s.get("by_league") or [])
+    return head + (f"<p><span class='bad'>{s['no_sim']} of {s.get('games', 0)} games have no sim, "
+                   f"{s.get('no_sim_with_plays', 0)} of them with plays</span> ({when})</p>"
+                   f"<ul class='feeds'><li class='bad'>{leagues}</li></ul>")
+
+
+def _matchups(doc: dict, head: str, when: str) -> str:
     if doc.get("error"):
         return head + f"<p class='bad'>could not check: {E(doc['error'])} ({when})</p>"
     if not doc.get("checked"):
