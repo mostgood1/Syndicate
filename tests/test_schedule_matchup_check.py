@@ -28,6 +28,13 @@ def test_flip_is_reported_with_the_espn_event():
     assert verdict == "flip" and name == "St. Joseph's at Villanova"
 
 
+def test_neutral_site_reversal_is_info_not_flip():
+    espn = [("Sam Houston Bearkats Sam Houston SHSU", "Denver Pioneers Denver DEN", "Sam Houston Bearkats at Denver Pioneers", True)]
+    assert smc.classify("Denver Pioneers", "Sam Houston St Bearkats", espn) == ("neutral", "Sam Houston Bearkats at Denver Pioneers")
+    espn_home = [(*espn[0][:3], False)]
+    assert smc.classify("Denver Pioneers", "Sam Houston St Bearkats", espn_home)[0] == "flip"
+
+
 def test_nomatch():
     assert smc.classify("NDSU Bison", "Gonzaga Bulldogs", ESPN) == ("nomatch", None)
 

@@ -112,15 +112,23 @@ def same_team(ours: str, espn_blob: str) -> bool:
     return sum(t in theirs for t in tokens) / len(tokens) >= MATCH_SHARE
 
 
-def classify(away: str, home: str, espn_games: Iterable[tuple[str, str, str]]) -> tuple[str, str | None]:
-    """Return ("ok"|"flip"|"nomatch", espn event name). espn_games: (away_blob, home_blob, name)."""
+def classify(away: str, home: str, espn_games: Iterable[tuple]) -> tuple[str, str | None]:
+    """Return ("ok"|"flip"|"neutral"|"nomatch", espn event name).
+
+    espn_games: (away_blob, home_blob, name[, neutral_site]). A reversed pairing at a
+    neutral site is "neutral", not "flip": home/away there is a listing convention, and
+    books and ESPN often disagree on it. It is counted but not flagged red.
+    """
     flipped = None
-    for e_away, e_home, name in espn_games:
+    for e in espn_games:
+        e_away, e_home, name = e[0], e[1], e[2]
         if same_team(away, e_away) and same_team(home, e_home):
             return "ok", name
         if flipped is None and same_team(away, e_home) and same_team(home, e_away):
-            flipped = name
-    return ("flip", flipped) if flipped else ("nomatch", None)
+            flipped = (name, bool(e[3]) if len(e) > 3 else False)
+    if flipped:
+        return ("neutral" if flipped[1] else "flip"), flipped[0]
+    return "nomatch", None
 
 
 def _get_json(url: str, headers: dict | None = None, timeout: int = 60):
@@ -129,7 +137,7 @@ def _get_json(url: str, headers: dict | None = None, timeout: int = 60):
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
-def espn_games(sport: str, dates: Iterable[str]) -> tuple[list[tuple[str, str, str]], int]:
+def espn_games(sport: str, dates: Iterable[str]) -> tuple[list[tuple[str, str, str, bool]], int]:
     out, errors = [], 0
     for path in ESPN_PATHS.get(sport, ()):
         base, _, query = path.partition("?")
@@ -152,7 +160,8 @@ def espn_games(sport: str, dates: Iterable[str]) -> tuple[list[tuple[str, str, s
                     )
                     for c in comps
                 }
-                out.append((blob.get("away", ""), blob.get("home", ""), str(ev.get("name") or "")))
+                neutral = bool((ev.get("competitions") or [{}])[0].get("neutralSite"))
+                out.append((blob.get("away", ""), blob.get("home", ""), str(ev.get("name") or ""), neutral))
     return out, errors
 
 
@@ -271,7 +280,7 @@ def check(games: list[dict], lo: str, hi: str) -> dict:
         by_sport[sport], e = espn_games(sport, want)
         errors += e
     results = collections.Counter()
-    flagged = []
+    flagged, neutral = [], []
     for g in games:
         away, home = g["matchup"].split(" @ ", 1)
         if g["sport"] not in ESPN_PATHS:
@@ -281,6 +290,8 @@ def check(games: list[dict], lo: str, hi: str) -> dict:
         results[verdict] += 1
         if verdict in ("flip", "nomatch"):
             flagged.append({**g, "verdict": verdict, "espn": name})
+        elif verdict == "neutral":
+            neutral.append({**g, "verdict": verdict, "espn": name})
     return {
         "window": [lo, hi],
         "checked": len(games),
@@ -288,6 +299,7 @@ def check(games: list[dict], lo: str, hi: str) -> dict:
         "espn_games": {k: len(v) for k, v in by_sport.items()},
         "espn_errors": errors,
         "flagged": sorted(flagged, key=lambda f: (f["verdict"], f["sport"], -f["n"])),
+        "neutral": sorted(neutral, key=lambda f: (f["sport"], -f["n"])),
     }
 
 
@@ -336,9 +348,12 @@ def main(argv: list[str] | None = None) -> int:
         c = report["counts"]
         print(f"window {lo}..{hi} source {a.games or a.source}: checked {report['checked']} "
               f"ok {c.get('ok', 0)} flip {c.get('flip', 0)} nomatch {c.get('nomatch', 0)} "
+              f"neutral-site reversed {c.get('neutral', 0)} "
               f"unchecked {c.get('unchecked', 0)} | espn {report['espn_games']} errors {report['espn_errors']}", flush=True)
         for f in report["flagged"]:
             print(f"{f['verdict'].upper()} {f['sport']} | {f['matchup']} | rows {f['n']} | espn {f['espn'] or '-'} | {f['ct'][:2]}", flush=True)
+        for f in report.get("neutral") or []:
+            print(f"NEUTRAL-SITE (info) {f['sport']} | {f['matchup']} | espn {f['espn']}", flush=True)
     if report["flagged"]:
         return 1
     if report["checked"] and report["espn_errors"] and not any(report["espn_games"].values()):
