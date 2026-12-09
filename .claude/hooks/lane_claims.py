@@ -481,7 +481,12 @@ def loan_is_honoured_among(loan_entries, holders, borrower, rel):
 # functions only; this lane's P2 ...)` are not scope declarations, and a contains
 # check would accept the second. Rejecting is the safe direction -- an unrecognised
 # qualifier leaves the file contested, which blocks.
-_SECTION_RE = re.compile(r"\(([^()]*\bonly)[\s.;]*\)", re.I)
+# One level of balanced `(...)` is allowed INSIDE the qualifier, so a section
+# that names a call -- `(FOOTBALL_WHOLE_LINES_ENV + football_whole_line_sports()
+# + ... ONLY)` -- is a section. `[^()]*` rejected it (measured 2026-12-09,
+# lane ncaaf-total-close-anchor on live_gameline_join.py), and the file read as
+# a whole-file claim.
+_SECTION_RE = re.compile(r"\(((?:[^()]|\([^()]*\))*\bonly)[\s.;]*\)", re.I)
 
 
 def _section_of(fragment):
