@@ -3337,6 +3337,9 @@
     const iv = chip && chip.intervals;
     if (!iv || !Array.isArray(iv.periods)) return "";
     const pace = iv.source === "pregame_pace";
+    // `uefa_display` (lane uefa-display-sims, 2026-12-09): the UEFA cups' display-only projection, never priced
+    // or graded as an edge, so it is tagged DISPLAY, not PROJ.
+    const uefaDisplay = iv.source === "uefa_display";
     const live = iv.source === "live_resim" || pace;
     const shown = iv.periods.filter((p) => p && p.away != null && p.home != null && (!live || p.state !== "settled"));
     const final = iv.final || {};
@@ -3353,7 +3356,7 @@
       }).join("");
       return `<span class="game-mini-card__box-team">${escapeHtml(abbr(side))}</span>${cells}<span class="game-mini-card__box-total">${escapeHtml(whole(final[side]))}</span>`;
     };
-    const head = label(pace ? "PACE" : "PROJ", " game-mini-card__proj-tag")
+    const head = label(pace ? "PACE" : (uefaDisplay ? "DISPLAY" : "PROJ"), " game-mini-card__proj-tag")
       + shown.map((p) => label(p.label + (p.state === "in_progress" ? "*" : ""))).join("") + label("T");
     const box = `<div class="game-mini-card__box game-mini-card__box--proj" style="--box-cols:${shown.length + 1}">${head}${row("away")}${row("home")}</div>`;
     const parts = [];
