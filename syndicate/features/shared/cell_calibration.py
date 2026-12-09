@@ -70,6 +70,21 @@ VERSION = "cell_calibration/1"
 K_FLOOR = 0.10
 K_CEILING = 1.0
 Z95 = 1.96
+
+#: WHICH END OF THE POOLED POSTERIOR IS SERVED (findings_2026-11-18_product_optimization_program.md §24, 12-09).
+#: Absent / anything else = "upper": clip(post_mean + 1.96 sd) -- today's rule, byte-identical. "post_mean":
+#: clip(post_mean) -- the fit's own centre, which beat the upper bound held out on two folds (paired d Brier/row
+#: -0.00064 [-0.00103, -0.00025] over 1,152 games; -0.00122 [-0.00197, -0.00047] over 789). Read where the table
+#: is FITTED (the model-scorecard cron), so it changes the served live probability: a BETTING CHANGE (window +
+#: LOAD YES).
+SERVED_K_ENV = "SYNDICATE_CELL_K_SERVE"
+SERVED_K_POST_MEAN = "post_mean"
+SERVED_K_UPPER = "upper"
+
+
+def served_k_mode(env: Mapping[str, str] | None = None) -> str:
+    raw = str((env if env is not None else os.environ).get(SERVED_K_ENV) or "").strip().lower()
+    return SERVED_K_POST_MEAN if raw == SERVED_K_POST_MEAN else SERVED_K_UPPER
 TTL_HOURS = 72
 MAX_ENTRIES = 400
 CHECK_INTERVAL_SECONDS = 600.0
@@ -549,14 +564,16 @@ def _cell_sums(games: Sequence[Mapping[str, Any]]) -> dict[str, tuple[float, flo
     return {cell: (s[0], s[1]) for cell, s in sums.items()}
 
 
-def served_k(entry: Mapping[str, Any], verdict: Any) -> float | None:
-    """The served k for a pooled entry: clip(post_mean + 1.96 post_sd, K_FLOOR, 1) on an overconfident verdict."""
+def served_k(entry: Mapping[str, Any], verdict: Any, mode: str = SERVED_K_UPPER) -> float | None:
+    """The served k for a pooled entry on an overconfident verdict: clip(post_mean + 1.96 post_sd, K_FLOOR, 1)
+    by default, or clip(post_mean, K_FLOOR, 1) when `mode` is "post_mean" (`SYNDICATE_CELL_K_SERVE`)."""
     if verdict != "overconfident":
         return None
     mean, sd = _num(entry.get("post_mean")), _num(entry.get("post_sd"))
     if mean is None or sd is None:
         return None
-    k = min(K_CEILING, max(K_FLOOR, mean + Z95 * sd))
+    centre = mean if mode == SERVED_K_POST_MEAN else mean + Z95 * sd
+    k = min(K_CEILING, max(K_FLOOR, centre))
     return k if k < K_CEILING else None
 
 
@@ -566,13 +583,14 @@ def fit_table(games: Sequence[Mapping[str, Any]], *, now: datetime, today: str,
     from syndicate.features.shared import daily_optimizer as opt
 
     floored = apply_floors(games)
+    mode = served_k_mode()
     calibration = opt.fit_calibration(floored, resamples=resamples or opt.RESAMPLES)
     pooled = pool(calibration, _cell_sums(floored))
     cells: dict[str, dict[str, Any]] = {}
     diagnostics: list[dict[str, Any]] = []
     for result in calibration:
         entry = pooled.get(result["cell"], {})
-        k = served_k(entry, result.get("verdict"))
+        k = served_k(entry, result.get("verdict"), mode)
         row = {"cell": result["cell"], "verdict": result.get("verdict"), "games": result["games"],
                "dates": result["dates"], "rows": result["rows"], "w": result.get("w"), "ci95": result.get("ci95"),
                "group": entry.get("group"), "group_w": opt._r(entry.get("group_w")), "tau2": opt._r(entry.get("tau2")),
@@ -593,7 +611,10 @@ def fit_table(games: Sequence[Mapping[str, Any]], *, now: datetime, today: str,
         "window": {"days": opt.WINDOW_DAYS, "first_date": dates[0] if dates else None,
                    "last_date": dates[-1] if dates else None, "games": len(floored), "dates": len(dates)},
         "rule": {"transform": "logit p' = logit fair + k (logit p_model - logit fair)",
-                 "k": "clip(pooled w* posterior mean + 1.96 sd, K_FLOOR, 1) on an overconfident verdict",
+                 "k": ("clip(pooled w* posterior mean, K_FLOOR, 1) on an overconfident verdict"
+                       if mode == SERVED_K_POST_MEAN else
+                       "clip(pooled w* posterior mean + 1.96 sd, K_FLOOR, 1) on an overconfident verdict"),
+                 **({"k_serve": mode} if mode == SERVED_K_POST_MEAN else {}),
                  "k_floor": K_FLOOR, "k_ceiling": K_CEILING, "pool_by": "sport|market",
                  "sport_fit_floors": dict(SPORT_FIT_FLOORS),
                  "market_fit_floors": [{"sports": list(s), "market_prefix": m, "from": d} for s, m, d in MARKET_FIT_FLOORS],
