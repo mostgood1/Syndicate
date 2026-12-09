@@ -257,8 +257,10 @@ def card_projection(league: str, kickoff: Any, event_id: str, *, source_root: Pa
 # is written to its own key, `uefa_live_projection`, that no pricer, board or execution reader opens
 # (`tests/test_uefa_live_projections.py` pins that). Display and the live-projection history only.
 #
-# SWITCH `SYNDICATE_SOCCER_UEFA_LIVE_PROJECTIONS` ("1"/"true"/"on"/"yes"), and it also needs
-# `SYNDICATE_SOCCER_UEFA_PROJECTIONS` on. Absent = off = the poller writes exactly what it did (no key at all).
+# SWITCH `SYNDICATE_SOCCER_UEFA_LIVE_PROJECTIONS` ("1"/"true"/"on"/"yes"). Absent = off = the poller writes exactly
+# what it did (no key at all). Deliberately NOT tied to `SYNDICATE_SOCCER_UEFA_PROJECTIONS`: the poller runs on
+# live-odds-worker, and turning that key on there would also add the `soccer_uefa_display_model` step to that role's
+# refresh runs. This one key on the one role is the whole load. It reads the files the refresh-worker job writes.
 
 UEFA_LIVE_ENV = "SYNDICATE_SOCCER_UEFA_LIVE_PROJECTIONS"
 LIVE_SOURCE_LABEL = "uefa_cross_league_poisson_live"
@@ -273,7 +275,7 @@ LIVE_DISPLAY_NOTE = ("Display-only live projection: the pregame UEFA model carri
 
 def uefa_live_projections_enabled() -> bool:
     raw = str(os.environ.get(UEFA_LIVE_ENV) or "").strip().lower()
-    return uefa_projections_enabled() and raw in {"1", "true", "on", "yes"}
+    return raw in {"1", "true", "on", "yes"}
 
 
 def remaining_goal_share(half: Any, clock_remaining: Any) -> float:

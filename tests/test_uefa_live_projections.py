@@ -1,7 +1,7 @@
 """UEFA live display projection (lane uefa-display-sims, 2026-12-09).
 
 The live poller gave UCL/UEL/UECL a scoreboard-only entry (`projection: None`), so every live number there was empty
-by construction. Behind SYNDICATE_SOCCER_UEFA_LIVE_PROJECTIONS (plus SYNDICATE_SOCCER_UEFA_PROJECTIONS) the poller now
+by construction. Behind SYNDICATE_SOCCER_UEFA_LIVE_PROJECTIONS (on its own: the poller's role, live-odds-worker, has no pregame key) the poller now
 adds a display-only live projection under its OWN key. These tests pin:
 
 * off: the poller entry is byte-identical (no key at all) and the history row unchanged;
@@ -69,13 +69,20 @@ def _poll(root: Path, league: str = "ucl"):
 
 # --------------------------------------------------------------------------- switch and reachability
 
-@pytest.mark.parametrize("base,live", [(False, False), (False, True), (True, False)])
+@pytest.mark.parametrize("base,live", [(False, False), (True, False)])
 def test_off_leaves_the_poller_entry_exactly_as_before(monkeypatch, tmp_path, base, live):
     _env(monkeypatch, base=base, live=live)
     _write_ratings(tmp_path)
     game = _poll(tmp_path)["games"]["e1"]
     assert up.LIVE_PAYLOAD_KEY not in game
     assert game["projection"] is None
+
+
+def test_the_live_key_alone_turns_it_on(monkeypatch, tmp_path):
+    # The poller runs on live-odds-worker, which does not carry the pregame key; the live key must suffice.
+    _env(monkeypatch, base=False, live=True)
+    _write_ratings(tmp_path)
+    assert up.LIVE_PAYLOAD_KEY in _poll(tmp_path)["games"]["e1"]
 
 
 def test_on_adds_the_display_projection_and_off_differs(monkeypatch, tmp_path):
