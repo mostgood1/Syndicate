@@ -247,6 +247,89 @@ _JSONL_ROWS_CACHE_MAX_ENTRIES = 32
 _JSONL_ROWS_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
 
 
+# INCREMENTAL READ (SYNDICATE_ODDS_JSONL_INCREMENTAL; absent = OFF; lane surface-consistency-oversight 2026-12-10).
+# Today's file is appended all day, so the mtime cache above misses on every read after an append and the whole
+# file is parsed again -- to keep its last 2,000 rows. Measured 2026-12-09 on the fleet: a cold `/ncaaf` page spent
+# 15.5 of 35 s here (7 files, 574k json.loads, today's file 44 MB), and `/ncaaf` / `/nfl` / `/nfl/props` paid
+# 1.6-4.7 s on 11 of 60 once-a-minute hits. With the switch on, a grown file is read from where the last read
+# ended: the same bounded deque, fed only the new complete lines, so the rows are the rows a full read returns.
+# Anything that is not a pure append (smaller, another inode, the bytes before the old end changed) reads it all.
+_JSONL_TAIL_STATE_MAX_ENTRIES = 32
+# path -> (inode, end offset of the last complete line read, the bytes just before that offset, the bounded rows)
+_JSONL_TAIL_STATE: dict[str, tuple[int, int, bytes, "deque[dict[str, Any]]"]] = {}
+_JSONL_TAIL_GUARD_BYTES = 64
+
+
+def _jsonl_incremental_enabled() -> bool:
+    return str(os.environ.get("SYNDICATE_ODDS_JSONL_INCREMENTAL") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _parse_jsonl_line(raw: bytes, bounded: "deque[dict[str, Any]]") -> None:
+    line = raw.decode("utf-8", errors="strict").strip() if raw else ""
+    if not line:
+        return
+    try:
+        payload = json.loads(line)
+    except Exception:
+        return
+    if isinstance(payload, dict):
+        bounded.append(payload)
+
+
+def _load_jsonl_rows_incremental(path: Path) -> list[dict[str, Any]] | None:
+    """The bounded rows of `path`, reading only what was appended since the last call. None = do a full read."""
+    try:
+        st = path.stat()
+    except Exception:
+        return None
+    key = str(path)
+    state = _JSONL_TAIL_STATE.get(key)
+    try:
+        with path.open("rb") as handle:
+            if state is not None and state[0] == st.st_ino and st.st_size >= state[1]:
+                inode, offset, guard, kept = state
+                if guard:
+                    handle.seek(offset - len(guard))
+                    if handle.read(len(guard)) != guard:
+                        state = None  # rewritten in place: not an append
+                if state is not None:
+                    bounded = deque(kept, maxlen=_MAX_JSONL_ROWS_PER_FILE)
+                    handle.seek(offset)
+                    data = handle.read()
+            else:
+                state = None
+            if state is None:
+                bounded = deque(maxlen=_MAX_JSONL_ROWS_PER_FILE)
+                offset = 0
+                data = handle.read()
+    except Exception:
+        return None
+    cut = data.rfind(b"\n") + 1  # complete lines only; a trailing partial line is re-read next time
+    try:
+        for raw in data[:cut].split(b"\n"):
+            _parse_jsonl_line(raw, bounded)
+        tail = data[cut:]
+        new_offset = offset + cut
+        if new_offset:
+            with path.open("rb") as handle:
+                start = max(0, new_offset - _JSONL_TAIL_GUARD_BYTES)
+                handle.seek(start)
+                guard = handle.read(new_offset - start)
+        else:
+            guard = b""
+    except Exception:
+        return None
+    if len(_JSONL_TAIL_STATE) >= _JSONL_TAIL_STATE_MAX_ENTRIES:
+        _JSONL_TAIL_STATE.clear()
+    _JSONL_TAIL_STATE[key] = (st.st_ino, new_offset, guard, bounded)
+    if tail.strip():
+        # A full read parses a last line that has no newline yet; so does this, without keeping it in the state.
+        view = deque(bounded, maxlen=_MAX_JSONL_ROWS_PER_FILE)
+        _parse_jsonl_line(tail, view)
+        return list(view)
+    return list(bounded)
+
+
 def _load_jsonl_rows(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
@@ -263,6 +346,14 @@ def _load_jsonl_rows(path: Path) -> list[dict[str, Any]]:
         size_bytes = path.stat().st_size
     except Exception:
         size_bytes = -1
+    if _jsonl_incremental_enabled():
+        rows_inc = _load_jsonl_rows_incremental(path)
+        if rows_inc is not None:
+            if mtime is not None:
+                if len(_JSONL_ROWS_CACHE) >= _JSONL_ROWS_CACHE_MAX_ENTRIES:
+                    _JSONL_ROWS_CACHE.clear()
+                _JSONL_ROWS_CACHE[cache_key] = (mtime, rows_inc)
+            return rows_inc
     if size_bytes > 8_000_000:
         print(f"ODDS_JSONL_LARGE path={path} bytes={size_bytes}", flush=True)
     # deque(maxlen=...) keeps the last N parsed rows with the same semantics as
@@ -598,6 +689,7 @@ def _compact_odds_lifecycle_file(path: Path) -> None:
     # the content -- but dropping the entry explicitly means a reader between
     # here and its next stat() cannot serve pre-compaction rows.
     _JSONL_ROWS_CACHE.pop(str(path), None)
+    _JSONL_TAIL_STATE.pop(str(path), None)
 
 
 # How often a process re-scans for oversized past-date logs. The scan is a

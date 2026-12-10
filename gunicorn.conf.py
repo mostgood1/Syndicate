@@ -471,6 +471,56 @@ def install_gc_pause_log(worker=None, *, now=time.perf_counter, thread_cpu=time.
     return "armed"
 
 
+# PAGE WARM AFTER A WORKER BOOTS (lane `surface-consistency-oversight`, 2026-12-10). Switch:
+# `SYNDICATE_WEB_WARM_PATHS` = comma-separated paths (absent / empty = OFF), `SYNDICATE_WEB_WARM_DELAY_S` (default 5).
+# A fresh worker has none of the per-process page caches, so the first reader of each sport page after a recycle
+# pays the whole build. Measured on the fleet 12-09 21:47-22:07Z: memory recycles at 21:47:01Z and 21:51:32Z, then
+# `/ncaaf` 4.0-4.7 s, `/nfl` 2.0-3.2 s and `/nfl/props` 1.6-3.9 s on the first hits of each new worker (else
+# 0.02-0.3 s); in-process, a cold `/ncaaf` is 2.1 s of odds-history reads plus 2.9 s of page build, then 0.02 s.
+# With the switch on, a daemon thread asks the worker's own WSGI app for each path once, after the delay, so a
+# reader is not the one who pays. Proof line: WEB_PAGE_WARM {pid, path, status, ms} per path.
+def page_warm_paths() -> list[str]:
+    raw = str(os.environ.get("SYNDICATE_WEB_WARM_PATHS") or "")
+    return [p.strip() for p in raw.split(",") if p.strip().startswith("/")]
+
+
+def page_warm_delay_seconds() -> float:
+    try:
+        return max(0.0, float(os.environ.get("SYNDICATE_WEB_WARM_DELAY_S") or 5))
+    except ValueError:
+        return 5.0
+
+
+def _warm_pages(app, paths: list[str], *, delay_s: float, sleep=time.sleep, clock=time.monotonic) -> list[dict]:
+    from werkzeug.test import Client
+
+    sleep(delay_s)
+    client = Client(app)
+    done = []
+    for path in paths:
+        started = clock()
+        try:
+            status = client.get(path, headers={"X-Syndicate-Warm": "1"}).status_code
+        except Exception as exc:  # a warm is a convenience, never a reason to lose a worker
+            status = f"{type(exc).__name__}"
+        entry = {"pid": os.getpid(), "path": path, "status": status, "ms": round((clock() - started) * 1000)}
+        _log("WEB_PAGE_WARM", entry)
+        done.append(entry)
+    return done
+
+
+def install_page_warm(worker) -> str:
+    paths = page_warm_paths()
+    if not paths:
+        return "disabled"
+    app = getattr(worker, "wsgi", None)
+    if app is None:
+        return "no_app"
+    threading.Thread(target=_warm_pages, args=(app, paths), kwargs={"delay_s": page_warm_delay_seconds()},
+                     name="syndicate-page-warm", daemon=True).start()
+    return "armed"
+
+
 def post_worker_init(worker) -> None:
     try:
         install_loop_stall_dump(worker)
@@ -489,6 +539,12 @@ def post_worker_init(worker) -> None:
                                         "interval_s": memory_watch_seconds(), "abort_mb": memory_abort_mb()})
     except Exception as exc:  # never take the worker down
         _log("WEB_MEMORY_GUARD_ERROR", {"hook": "memory_watch_install", "error": f"{type(exc).__name__}: {exc}"})
+    try:
+        state = install_page_warm(worker)
+        if state != "disabled":
+            _log("WEB_PAGE_WARM_ARMED", {"pid": os.getpid(), "state": state, "paths": page_warm_paths()})
+    except Exception as exc:  # never take the worker down
+        _log("WEB_PAGE_WARM_ERROR", {"error": f"{type(exc).__name__}: {exc}"})
 
 
 # EXIT WITHOUT CPYTHON'S SHUTDOWN (lane `web-silent-worker-kills`, 2026-11-21).
