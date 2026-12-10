@@ -3,6 +3,20 @@
 Moved out of `lanes.md` so the working file stays readable.
 Full bodies live here; `lanes.md` keeps a one-line pointer for each.
 
+### live-stake-step-up — CLOSED 2026-12-10 (GOAL MET: step 1 built default-off, loaded 12-08 as item S with LOAD YES, S_LOADED_MET) — opened 2026-11-29 — session bacfd697-4b5c-4990-8f7d-7df516f45c85
+- **GOAL VERDICT `[2026-12-10 ~1:15 PM CST]`: GOAL: MET** (closed by the execution owner portfolio-monitor to bring execution to its 4-child limit). Goal, verbatim: "Staged live bet-size step-up plan ... step 1 = default-off SYNDICATE_LIVE_STAKE_MULTIPLIER (2x ceiling) ... nothing loaded, nothing merged without the user": built, merged default-off, loaded only on the user's 12-07 LOAD YES (S_LOADED_MET 08:55Z 12-08). The owed after-load reading (first live Kalshi order at about 2x its compounded figure, then the plan's section 4 step-back triggers) moves to the portfolio-monitor block; live entries are paused under MAKER_ONLY from the 12-11 up, so it may wait until the pause lifts.
+- Area: execution
+- Cross-area: live-rail
+- Goal: Staged live bet-size step-up plan (user via coordinator 11-29: 'plan for the step up'); step 1 = default-off SYNDICATE_LIVE_STAKE_MULTIPLIER (2x ceiling) on PR branch claude/project-thread-tyafg0; nothing loaded, nothing merged without the user
+- Files: syndicate/features/shared/live_stake_multiplier.py, pipeline/portfolio_commit.py, tests/test_live_stake_multiplier.py, .syndicate/plan_2026-11-29_live_stake_step_up.md
+- Hypothesis: Live stakes are set by compounding (stake_fraction x venue capital, floored to one contract) plus fixed in-play order dollars; a post-compounding multiplier doubles the model-edge book without changing which rows are bet
+- Falsification test: A test showing the multiplier changes which positions exist, or that absent/invalid env changes the plan
+- Verification: 
+- Blocked by: none
+- QUEUED 2026-11-30 ~6:55 PM CST as 12-08 window batch item S (session 58f466f9), on the user's "add 2x step up" (6:34 PM CST, project thread). Two lines: `REFRESH_WORKER__SYNDICATE_LIVE_STAKE_MULTIPLIER=2` and in-play order dollars 3 -> 5. The plan's event-cap line ($30) is DROPPED: live-odds-worker already reads `SYNDICATE_LIVE_EVENT_MAX_DOLLARS=50` (read 6:40 PM CST), so it would lower the cap. Load still needs the user's 12-07 LOAD YES under `#### S` (`.syndicate/window_2026-12-08_batch.md` `### S`). Owed here after a load: `stakestep_after_up.py` MET on the first live slate, the first Kalshi live order at about 2x, then the section 4 step-back triggers. betting change no (nothing loads now).
+- LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); S (2x: multiplier 2 on refresh-worker, in-play $3 -> $5): S_LOADED_MET (Kalshi live plan 08:55:15Z multiplier 2.0, $0.80 -> $1.60). owed: the first live Kalshi order stake about twice its compounded figure; betting change: see the entry
+- LOAD YES 2026-12-07 5:05 PM CST (item S, 2x live stake + in-play $3 -> $5; counted verbatim in deploys.md 2026-12-08 08:39:54Z) -- recorded 2026-12-08 ~9:50 AM CST by the execution owner's round; the LOADED line above is the load.
+
 ### wnba-skill-backtest — CLOSED-VERIFIED — superseded header, kept for the file/line map
 - Goal: `#428`, first of six. Measure whether the WNBA game model predicts
   anything, and write the answer into a `MEASURED_SKILL`-shaped constant the
