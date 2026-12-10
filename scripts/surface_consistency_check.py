@@ -680,7 +680,12 @@ def check_venue_price_hidden(live: dict, l2: dict, verdict: dict | None = None) 
 IN_PLAY_STATES = frozenset({"live", "final"})
 
 
-def check_sport_card_bias(cards: dict, layer1: dict, *, limit_pp: float = 2.0) -> dict:
+def check_sport_card_bias(cards: dict, layer1: dict, *, limit_pp: float = 2.0, min_games: int = 5) -> dict:
+    """The NHL card's away win probability against the no-vig consensus, pregame games, mean over the slate.
+
+    A slate under `min_games` pregame games is reported (`thin`), not judged: 12-04 / 12-07 / 12-09 fired on 3-4 games,
+    where a +-2 pp mean is ordinary noise (3 of 3 same sign is a coin-flip 1 in 4).
+    """
     diffs = []
     skipped_in_play = 0
     for g in cards.get("games") or []:
@@ -708,7 +713,8 @@ def check_sport_card_bias(cards: dict, layer1: dict, *, limit_pp: float = 2.0) -
     return {
         "check": "sport_card_bias:nhl_away_ml",
         "n": len(diffs),
-        "bad": int(bool(diffs) and abs(mean) > limit_pp),
+        "bad": int(len(diffs) >= min_games and abs(mean) > limit_pp),
+        "thin": 0 < len(diffs) < min_games,
         "limit": 0,
         "mean_signed_pp": round(mean, 2) if mean is not None else None,
         "same_sign_games": same_sign,

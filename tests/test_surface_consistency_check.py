@@ -346,8 +346,15 @@ def test_sport_card_bias():
     on_fair = {"games": [{"away_name": "Away Club", "home_name": "Home Club", "betting": {"p_away_win": fair_away}}]}
     biased = {"games": [{"away_name": "Away Club", "home_name": "Home Club", "betting": {"p_away_win": fair_away + 0.05}}]}
     assert scc.check_sport_card_bias(on_fair, layer1)["bad"] == 0
-    out = scc.check_sport_card_bias(biased, layer1)
+    out = scc.check_sport_card_bias(biased, layer1, min_games=1)
     assert out["bad"] == 1 and abs(out["mean_signed_pp"] - 5.0) < 0.01
+    thin = scc.check_sport_card_bias(biased, layer1)  # 1 game < the default 5: reported, not judged
+    assert (thin["bad"], thin["thin"], round(thin["mean_signed_pp"], 2)) == (0, True, 5.0)
+    games = [dict(layer1["games"][0], away_team=f"{c}away", home_team=f"{c}home") for c in "abcde"]
+    cards5 = {"games": [{"away_name": f"{c}away", "home_name": f"{c}home", "betting": {"p_away_win": fair_away + 0.05}}
+                        for c in "abcde"]}
+    five = scc.check_sport_card_bias(cards5, {"games": games})
+    assert (five["n"], five["bad"], five["thin"]) == (5, 1, False)
 
 
 def test_sport_card_bias_skips_games_already_in_play():
@@ -361,7 +368,7 @@ def test_sport_card_bias_skips_games_already_in_play():
     # pregame, or no state at all: still compared
     for extra in ({"state": "pregame"}, {}):
         out = scc.check_sport_card_bias(cards, {"games": [{"away_team": "Away Club", "home_team": "Home Club",
-                                                           "rows": rows, **extra}]})
+                                                           "rows": rows, **extra}]}, min_games=1)
         assert (out["n"], out["bad"], out["skipped_in_play"]) == (1, 1, 0)
 
 
