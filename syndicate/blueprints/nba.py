@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from datetime import date, timedelta
 from urllib.parse import parse_qsl
 from urllib.parse import urlencode
@@ -16,6 +18,7 @@ from syndicate.features.nba.betting_card import source_betting_card_js
 from syndicate.features.nba.archive import build_archive_api_payload
 from syndicate.features.nba.archive import build_archive_page_context
 from syndicate.features.nba.cards import build_cards_page_context
+from syndicate.features.nba.cards import cards_context_read_only
 from syndicate.features.nba.cards import build_cards_api_payload
 from syndicate.features.nba.cards import build_nba_market_board
 from syndicate.features.nba.cards import build_cards_sim_detail_payload
@@ -135,11 +138,25 @@ def archive():
     return render_template("nba/archive.html", show_app_header=False, **context)
 
 
+def _cards_shell_read_only() -> bool:
+    """SYNDICATE_NBA_CARDS_SHELL_READ_ONLY (absent = OFF; lane surface-consistency-oversight 2026-12-10).
+
+    `/nba` renders a 7.8 KB shell (`nba/cards_source.html`; the cards come from `/nba/api/cards`), yet every hit
+    deep-copied the whole cached cards context first: measured on the fleet 12-10, 0.41 s of a warm 0.41 s request,
+    965,775 deepcopy calls. The shell template only reads the context, so with the switch on the source client
+    renders from the cached object itself. `?client=board` writes picks into the context and keeps its copy."""
+    return str(os.environ.get("SYNDICATE_NBA_CARDS_SHELL_READ_ONLY") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 @nba_bp.get("/cards")
 def cards():
     selected_date = _selected_date()
-    context = build_cards_page_context(selected_date, allow_stored_date_fallback=_allow_stored_date_fallback())
     client = (request.args.get("client") or "").strip().lower()
+    if client != "board" and _cards_shell_read_only():
+        with cards_context_read_only():
+            context = build_cards_page_context(selected_date, allow_stored_date_fallback=_allow_stored_date_fallback())
+            return render_template("nba/cards_source.html", asset_version=_cards_source_asset_version(), **context)
+    context = build_cards_page_context(selected_date, allow_stored_date_fallback=_allow_stored_date_fallback())
     if client == "board":
         board_game_picks.attach_board_picks(context, "nba")
         return render_template("shared/game_cards_board.html", **context)
