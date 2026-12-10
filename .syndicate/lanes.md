@@ -1106,11 +1106,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - MERGED 2026-12-09 23:26Z (5:26 PM CST): PR #261 squash 948d04302 on main, default-off (user "merge it" 23:25:51Z, answering "Merge PR 261 and set bowl sims to display at the 12-11 restart?"). The display load (REFRESH_WORKER__ + WEB__ SYNDICATE_NCAAF_POSTSEASON=display at the 12-11 up) is NOT yet approved: the user's words named the merge only. Display-only, betting change no. First bowl 12-15 22:30Z. After-load reading: POSTSEASON_CACHE_REFRESH status=refreshed rows>=40, week_state weeks['16'] games>=40, smartsim2_projections_2026_wk16.csv rows, NCAAF_POSTSEASON_DISPLAY_GUARD postseason_edges_withheld on a bowl date, 0 NCAAF postseason pregame bets.
 
-### closed-lane-archive-20261210-0640 — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session e3075c70-178a-454d-bd4e-73189c5284a1
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. owner_liveness --idle-min 240 at 12:41Z (06:41 CST) read 1 SAFE of 3 CLOSED; moved `closed-lane-archive-20261210-0040` to lanes_closed.md (pointer added). Deferred 20261210-0240 (owner idle 232m) and 20261210-0439 (111m). Readings in .syndicate/log/2026-12-10.md.
-
 ### closed-lane-archive-20261210-0839 — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session fbc602b5
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
@@ -1121,6 +1116,12 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Files: none (ledger-only)
 - Verdict: GOAL MET. 1 of 3 CLOSED blocks moved to `lanes_closed.md` with one pointer; 2 deferred on the 240m idle bar. Gate reading in `log/2026-12-10.md`.
 - Moved: closed-lane-archive-20261210-0439.
+
+### closed-lane-archive-20261210-1239 — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session 931dbe43-0f04-4f96-81bd-06bda39dac30
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. 1 of 3 CLOSED blocks moved to `lanes_closed.md` with one pointer; 2 deferred on the 240m idle bar. Gate reading in `log/2026-12-10.md`.
+- Moved: closed-lane-archive-20261210-0640.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1167,6 +1168,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261210-0040` — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session ea1f9948-489c-4992-bbfd-f3939b996097
 - `closed-lane-archive-20261210-0240` — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session 2c28fb6b-5582-4573-a942-6ebcf12942a8
 - `closed-lane-archive-20261210-0439` — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session 2186be75-5db7-4f62-9d06-89eb29f041ef
+- `closed-lane-archive-20261210-0640` — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session e3075c70-178a-454d-bd4e-73189c5284a1
 - `college-live-totals-without-anchor` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-polymarket-tokens` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-pregame-margin-width` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5

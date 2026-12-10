@@ -20624,3 +20624,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 at 10:41Z (04:41 CST) read 1 SAFE of 3 CLOSED; moved `closed-lane-archive-20261209-2240` to lanes_closed.md (pointer added). Deferred 20261210-0040 (owner idle 236m) and 20261210-0240 (112m). Readings in .syndicate/log/2026-12-10.md.
+
+### closed-lane-archive-20261210-0640 — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session e3075c70-178a-454d-bd4e-73189c5284a1
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 at 12:41Z (06:41 CST) read 1 SAFE of 3 CLOSED; moved `closed-lane-archive-20261210-0040` to lanes_closed.md (pointer added). Deferred 20261210-0240 (owner idle 232m) and 20261210-0439 (111m). Readings in .syndicate/log/2026-12-10.md.
