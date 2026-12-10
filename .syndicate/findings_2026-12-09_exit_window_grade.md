@@ -1,0 +1,72 @@
+# Findings 2026-12-09: were college live lines mispriced while a key starter sat? (live-rail owner round)
+
+Lane `layer2-rail-monitor` (area live-rail), owner round on the user's "go", 2026-12-09 ~9:25 PM CST.
+READ-ONLY study: nothing loaded, nothing changed on the fleet. Betting change: no.
+
+## Why this was asked
+
+The 9:03 PM CST rail reading was clean (17 live games, 8 flags, 0 false, 0 missed, 0 held). But 10 of 81
+completed NCAAB games on 12-07..12-09 lost their full-game ledger rows with 16 to 57 points still to play
+(SEMO @ SIU 12-09, Kent St @ CMU 12-09, IUPUI @ K-State 12-08, Bryant @ Kentucky 12-08, ...).
+
+- Not the books: CMU's full-game DK/FD spreads kept updating to 01:50:55Z in `book_quotes/2026-12-09.jsonl`;
+  the last full-game ledger row was 01:17:45Z.
+- Cause: the player-exit gate's `off_floor` rule. live-odds-worker.log: `PLAYER_OUT event=401911047 team=CMU
+  player='Brock Mendoza' reason=off_floor key=True` (from 01:20Z; he played 6 minutes), and
+  `event=401920956 ... 'Alonzo Clawson-Smith' reason=off_floor` from 02:26:45Z (8 minutes played).
+  `refused_games=1`, `refusals={'key_player_out': 1}` in the NCAAB_LIVE_RESIM tick. A refused game is not
+  re-simmed, so the ledger has NO rows for it until the player returns or the game ends.
+- The rule (`live_player_status._off_floor`, NCAAB): any STARTER subbed out in H1 (not in foul trouble,
+  margin <= 20 at the out) and not back by 8:00 into H2 refuses the game from H2 8:00 on. Loaded 11-24
+  08:30Z (CHANGE I). So the gate works as designed; the question is whether what it hides was mispriced.
+
+## Method
+
+- Population: PRE-gate flags, NCAAB + WNCAAB, 11-02..11-23 (fleet ledgers copied 12-09), graded by
+  `scripts/live_edge_accuracy.py` at origin/main 165e0d8a9 (first sighting per line, |edge| >= 3 pp, quote
+  <= 120 s, finals from ESPN). 24,924 NCAAB + 4,961 WNCAAB flags graded.
+- Exit windows: the gate's OWN `_off_floor` rule replayed step by step on each game's final ESPN pbp
+  (imports `live_player_status` from origin/main): window = [fire, the starter's return or the end].
+  Foul-outs not replayed (a separate rule, gated since 11-17).
+- A flag's game time = the last pbp play with wallclock <= its `live_state_as_of` (else `recorded_at`).
+- Control: flags at the same game time (H2 8:00 .. end of regulation) in games with NO window.
+- Intervals: 95% bootstrap over games (2,000 resamples).
+- Scripts and outputs: `C:\SyndicateProd\research\exit_window_1209\` (`exit_window_grade.py`,
+  `side_check.py`, `exit_window_grade.json`, `pre_gate_flags.jsonl`).
+
+## Result
+
+Replayed windows fire in **56 of 571 games (9.8%)**, matching the 10 of 81 seen live 12-07..12-09.
+
+hit minus no-vig fair, pp (positive = the model beat the line):
+
+| sport | scope | flags in window (games) | in window | control (same clock, no exit) |
+|---|---|---|---|---|
+| NCAAB | all flags | 549 (43) | **+6.8 [+1.4, +12.3]** | +5.6 [+3.7, +7.5] (4,942 / 360) |
+| NCAAB | priceable only | 325 (43) | **+9.3 [+2.3, +16.7]** | +5.9 [+3.5, +8.1] (3,089 / 356) |
+| NCAAB | spreads, all | 274 (42) | +4.6 [-1.6, +10.1] | +3.3 [+1.2, +5.4] |
+| NCAAB | totals, all | 265 (41) | +8.8 [-1.1, +19.2] | +8.0 [+4.8, +11.1] |
+| WNCAAB | all flags | 50 (9) | +10.6 [-7.8, +26.4] | +4.8 [+1.4, +8.2] |
+
+Side check (NCAAB ml + spreads inside windows): backing the team MISSING the starter **+14.6 [+4.2, +24.9]**
+(138 flags / 37 games); fading it -4.2 [-16.0, +8.6] (146 / 39). The "model doesn't know he's out, so it
+overrates the depleted team" story predicts the opposite sign.
+
+## Verdict
+
+**For NCAAB `off_floor`, the lines the gate hides were NOT mispriced against us in-sample.** The model beat
+the line inside the windows at least as well as at the same clock elsewhere; the CIs overlap, so this is
+"no harm shown", not "an edge". WNCAAB: 9 games, unmeasured.
+
+Caveats: in-sample (the whole late-game college rail is itself in-sample positive and under forward grade,
+B1/S1-S4 12-22); pbp-granularity fire times; the gate also refuses the player's props and holds entries,
+which this does not grade; foul-out and NCAAF/NFL rules are not covered (the 11-29 lead's NCAAF part stays open).
+
+## What would change things (not done; each is the user's call)
+
+- The gate costs ~10% of NCAAB games their last ~12 minutes of rail. A forward grade is impossible while a
+  refused game writes no rows. A default-off SHADOW (keep re-simming off_floor games and ledger them
+  `priceable=false, withheld_reason=key_player_out`) would let a pre-registered forward grade decide.
+  Record only; whether loading it counts as a betting change depends on whether the in-play entry loop reads those rows, which is not yet checked.
+- Narrowing `off_floor` for NCAAB (refuse only injury/ejection/foul-out) is a betting change: 12-22 window,
+  LOAD YES, and only after a forward grade.
