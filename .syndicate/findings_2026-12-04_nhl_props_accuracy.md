@@ -259,3 +259,29 @@ Commands:
 - FAIL: the ROI CI95 upper bound < 0, or Brier skill <= 0. INCONCLUSIVE: otherwise, or < 60 games. That extends once to 01-13
   with no other change.
 - Promotion on a clean PASS is a betting change (window + LOAD YES). Nothing changes on the rail or slips before then.
+
+## 2026-12-10 ~7:30 PM CST: SOG props, the sim IGNORES the opponent's shots allowed (mechanism gap; small price gain)
+
+Scripts:
+- `scripts/nhl_sog_opponent_read.py` runs on Windows. It reads `C:\tmp\nhl_sog\` (graded.jsonl, gamelog.json), built from fleet files with the extract/gamelog/grade copies in that folder.
+- `scripts/nhl_sog_team_elasticity.py` runs on the fleet.
+- Population: SOG pregame first sightings 11-05..12-09, graded with the scorecard's NHL settler, 10,284 graded rows (5,075 keys with 5+ prior games).
+- Opponent factor: the opponent's prior shots allowed per game, shrunk to league with 10 pseudo-games, divided by league.
+
+**The mechanism gap: the projection does not respond to the opponent's shots allowed.**
+- Team-level elasticity, measured on 106 team-games from the fleet `props_recommendations_all_markets` sums vs box scores:
+
+  | quantity | own shots-for | opponent shots-allowed |
+  |---|---|---|
+  | projected team SOG | +0.82 | **-0.06** |
+  | actual team SOG | +0.75 | **+0.71** |
+
+- The level is low too: projected 25.7 vs actual 27.5 per team-game.
+- At player level, the served/market lambda ratio falls as the opponent leaks more shots (slope -0.86). It is 1.10 vs the stingiest opponents and 0.89 vs the leakiest. The market's own lambda rises with the factor (+0.06..+0.46 by window), and realised over-minus-fair is flat across the bins. So the book prices the opponent and our sim does not.
+
+**What a fix buys: small.**
+- Fitted on dates before 11-21: lambda' = 1.04 x lambda x factor^0.6.
+- Held out (11-21..12-09, 2,870 rows, 140 games), Brier minus market goes from +0.00894 to +0.00845. On 12-04..12-09 it goes from +0.00959 to +0.00833.
+- The CIs overlap heavily, and the sim stays well behind the market (same conclusion as the 12-04 w* reading).
+- Not built as a price change.
+- The engine-level fix is the right home: feed opponent shot suppression into the event engine's shot generation, not a post-hoc multiplier. It is logged as a lead for the engine, with this table as its acceptance check: projected opponent elasticity should move from about 0 toward about +0.7.
