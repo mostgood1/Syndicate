@@ -1581,6 +1581,45 @@ def held_out_market(sport: Any, market: Any) -> bool:
     return bool(sports) and str(sport or "").strip().lower() in sports         and str(market or "").strip().lower().startswith("totals")
 
 
+# PICK LEAD TIME (default-off). A sport listed here ("nhl=12", comma-separated sport=hours) promotes no Syndicate pick
+# or price play more than that many hours before its game starts: a later build promotes it if the board still
+# suggests it then. Why (measured 2026-12-10, every pick and price play since 11-13 joined to the close the reconcile
+# measured): NHL picks promoted 12-24 h before puck drop -- the evening preview build -- saw the fair move -2.27 pts
+# [-2.70, -1.84] against them by the close, EV at the close -1.29% [-2.12, -0.39] (214 bets / 95 games, 95% by game);
+# promoted 6-12 h before, -0.71 pts and +1.57% [+0.46, +2.44]. Every other sport's evening picks kept a positive EV
+# at the close. Display only: the sheet's record counts what it promotes; nothing that places a bet reads it.
+PICK_MAX_LEAD_ENV = "SYNDICATE_SHEETS_PICK_MAX_LEAD_HOURS"
+
+
+def pick_max_lead_hours(sport: Any) -> float | None:
+    """The switch's hours for `sport`, or None (absent, unlisted, or unreadable = no limit)."""
+    want = str(sport or "").strip().lower()
+    for part in str(os.environ.get(PICK_MAX_LEAD_ENV) or "").split(","):
+        name, _, hours = part.partition("=")
+        if want and name.strip().lower() == want:
+            try:
+                value = float(hours)
+            except ValueError:
+                return None
+            return value if value > 0 else None
+    return None
+
+
+def pick_too_early(card: Mapping[str, Any], *, sport: Any, now: Any) -> bool:
+    """True when the switch limits `sport` and the card's game starts more than that many hours after `now`.
+    A card without a readable start time is never held back."""
+    from datetime import datetime as _dt
+
+    limit = pick_max_lead_hours(sport)
+    if limit is None or now is None:
+        return False
+    try:
+        start = _dt.fromisoformat(str(card.get("commence_time") or "").replace("Z", "+00:00"))
+        return (start - now).total_seconds() / 3600 > limit
+    except (TypeError, ValueError):
+        return False
+
+
 def hold_out_line(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
     """`check` (a `game_line_check`) with a would-be "value" total stamped `held_out` for a listed sport."""
     if check.get("verdict") == "value" and held_out_market(sport, market):

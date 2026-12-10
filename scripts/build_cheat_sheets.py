@@ -745,6 +745,8 @@ def build_picks(cards: list[dict[str, Any]], sheet: dict[str, Any], *, sport: st
     rows_by_key = {cs.prop_result_key(r): r for r in sheet.get("rows") or []}
     out = []
     for card in cs.select_picks(cards, sport=sport, day=day):
+        if cs.pick_too_early(card, sport=sport, now=now):   # SYNDICATE_SHEETS_PICK_MAX_LEAD_HOURS (absent = off)
+            continue
         pick = cs.pick_record(card, promoted_at=now.isoformat(timespec="seconds"))
         pick["home_logo"], pick["away_logo"] = logo_url(sport, pick.get("home_team")), logo_url(sport, pick.get("away_team"))
         if pick.get("kind") == "prop":
