@@ -1140,3 +1140,17 @@ loss a full loss.
   slip level rests on these ROIs today. The optimizer's ROI-validated stake/rank adjustments read the same pnl, so
   loading the switch is treated as a BETTING CHANGE (window + LOAD YES). `bet_slip.settle_game_line` has the same
   binary rule; no soccer slip rule exists (lead to bet-slip). Betting change no (built off).
+
+### §24a The middle options lose to the plain posterior mean `[2026-12-10 ~5:50 PM CST, session a9fdc75f]`
+
+Same state copy and folds as §24, paired against post_mean (game bootstrap 1000; + = worse than post_mean):
+
+| arm | fit before 11-24 | fit before 11-17 |
+|---|---|---|
+| served (upper bound) | +0.00064 [+0.00024, +0.00102] | +0.00122 [+0.00044, +0.00196] |
+| post_mean, floored at 0.2 | -0.00003 [-0.00016, +0.00011] | +0.00017 [-0.00010, +0.00042] |
+| post_mean, floored at 0.3 | +0.00008 [-0.00020, +0.00036] | +0.00059 [+0.00002, +0.00115] |
+| midpoint of the two | +0.00021 [+0.00001, +0.00040] | +0.00038 [-0.00000, +0.00076] |
+
+The plain posterior mean (K_FLOOR 0.1) is best or tied in both folds; a 0.2 floor ties, so it is a free safety margin if
+the owner wants one; 0.3 and the midpoint give accuracy back. The §24 lead stands as written. Read-only; betting change no.
