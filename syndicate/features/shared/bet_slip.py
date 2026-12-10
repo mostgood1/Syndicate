@@ -104,6 +104,23 @@ CELL_K_ENV = "SYNDICATE_BET_SLIP_CELL_K"
 # picks are guarded; shadow / paper readings are untouched. Off = byte-identical.
 PICK_GUARDS_ENV = "SYNDICATE_BET_SLIP_PICK_GUARDS"
 
+# KIND CAPTURE (`SYNDICATE_BET_SLIP_KIND_CAPTURE`, default off; decision-engine owner 2026-12-10, coordinator audit "which
+# graded-proof cells drop to no bet only because the book is missing"). The grid marks a book's quote stale when it is
+# more than 900 s older than THAT BOOK'S freshest quote on the same game (`book_grid._capture_index`, keyed book x event).
+# A book's game lines and its player props reach the grid through different captures on different clocks, so a game-line
+# capture that lands between two props captures flips every prop of that book on that game stale at once. Measured
+# 2026-12-10 on the fleet: 8 of 49 NHL slip builds read "no bet" (10:03, 12:08, 14:12Z, every ~2 h, plus 07:46-08:28Z);
+# the 14:12Z grid had all 308 DraftKings assists quotes stale with "not in draftkings's latest look at this game (22m
+# older)" while the 14:22Z build, prices unchanged, showed 24 picks. On the fresh build all 206 no-price candidates were
+# lines neither book carries (0 lost to our data). On: a quote the grid marked stale ONLY for that own-capture lag is
+# current again when it is within the same 900 s of the book's freshest quote of the SAME KIND (game / prop) on the game
+# -- the lag the grid meant, measured on the right clock. A quote gone from the book's latest props capture stays stale,
+# and the 1 h seen-age cap still applies. The slip only (display; not a betting change): the grid itself is untouched,
+# because portfolio_commit and the venue loop read it too.
+KIND_CAPTURE_ENV = "SYNDICATE_BET_SLIP_KIND_CAPTURE"
+KIND_CAPTURE_LAG_SECONDS = 900.0  # book_grid._STALE_BEST_LAG_SECONDS
+_OWN_CAPTURE_REASON_PREFIX = "not in "
+
 # Live: the pick must be acted on before the book catches up (the rail's G1 note: ~2 minutes).
 LIVE_PICK_TTL_SECONDS = 120
 LIVE_BOOK_MAX_SEEN_AGE_SECONDS = 90.0
@@ -1023,9 +1040,65 @@ def record_round(grid: Any, *, sport: str, date_str: str, now: datetime | None =
         return {"enabled": True, "error": f"{type(exc).__name__}: {exc}"[:300]}
 
 
+def restale_by_kind(rows: list[Mapping[str, Any]], books: Iterable[str],
+                    lag_seconds: float = KIND_CAPTURE_LAG_SECONDS) -> tuple[list[Mapping[str, Any]], int]:
+    """`rows` with each `books` quote that the grid marked stale ONLY for the own-capture lag made current again when it
+    is within `lag_seconds` of that book's freshest quote of the same kind on the same event. Returns (rows, cells
+    cleared). A changed row is a shallow copy with copied `cells` maps; every other row is passed through as is."""
+    books = tuple(books)
+    fresh: dict[tuple[str, str, str], float] = {}
+    for row in rows:
+        cells = row.get("cells") if isinstance(row.get("cells"), Mapping) else {}
+        kind = _norm(row.get("kind")) or "game"
+        event = str(row.get("event_id") or "")
+        for book in books:
+            by_side = cells.get(book) if isinstance(cells.get(book), Mapping) else {}
+            for cell in by_side.values():
+                seen = _num(cell.get("seen_age_seconds")) if isinstance(cell, Mapping) else None
+                if seen is None:
+                    continue
+                key = (book, event, kind)
+                if seen < fresh.get(key, float("inf")):
+                    fresh[key] = seen
+    out: list[Mapping[str, Any]] = []
+    cleared = 0
+    for row in rows:
+        cells = row.get("cells") if isinstance(row.get("cells"), Mapping) else None
+        if not cells:
+            out.append(row)
+            continue
+        kind = _norm(row.get("kind")) or "game"
+        event = str(row.get("event_id") or "")
+        new_cells: dict[str, Any] | None = None
+        for book in books:
+            by_side = cells.get(book) if isinstance(cells.get(book), Mapping) else None
+            if not by_side:
+                continue
+            for side, cell in by_side.items():
+                if not (isinstance(cell, Mapping) and cell.get("stale")
+                        and str(cell.get("reason") or "").startswith(_OWN_CAPTURE_REASON_PREFIX)):
+                    continue
+                seen = _num(cell.get("seen_age_seconds"))
+                book_fresh = fresh.get((book, event, kind))
+                if seen is None or book_fresh is None or seen - book_fresh > lag_seconds:
+                    continue
+                if new_cells is None:
+                    new_cells = dict(cells)
+                if new_cells[book] is by_side:
+                    new_cells[book] = dict(by_side)
+                new_cells[book][side] = {**cell, "stale": False, "stale_cleared": "kind_capture"}
+                cleared += 1
+        out.append(row if new_cells is None else {**row, "cells": new_cells})
+    return out, cleared
+
+
 def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
                   env: Mapping[str, str] | None) -> dict[str, Any]:
     rows = [r for r in (grid or []) if isinstance(r, Mapping)]
+    kind_cleared = None
+    if _switch_on(KIND_CAPTURE_ENV, env):
+        book_set = sorted({b for r in RULES if r.sport == sport for b in r.books})
+        rows, kind_cleared = restale_by_kind(rows, book_set)
     rules_now = active_rules(env)
     if not any(r.sport == sport for r in rules_now):
         return {"enabled": True, "sport": sport, "skipped": "no_rule_for_sport"}
@@ -1099,6 +1172,8 @@ def _record_round(grid: Any, *, sport: str, date_str: str, now: datetime,
     state["updated_at"] = stamp
     _write_json(state_path(sport, date_str), state)
     ck_counts = {k: counts.pop(k) for k in [k for k in counts if k.startswith("cell_k_")]}
+    if kind_cleared is not None:
+        counts["kind_capture_cells_cleared"] = kind_cleared
     _write_json(slip_path(sport, date_str), {
         "version": 1, "rules_version": RULES_VERSION, "sport": sport, "date": date_str, "generated_at": stamp,
         "picks": shown, "rows_checked": checked, "not_a_pick": counts, "shadow_picks": len(shadow),
