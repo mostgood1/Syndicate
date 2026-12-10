@@ -576,7 +576,16 @@ def write_postmortem(root: Path, path: Path, sheet: dict[str, Any], rec: dict[st
 #: sheets, and they would grade differently from the scorecard). A key already in this process's env wins; otherwise
 #: the value refresh-worker sees in `<data root>/../local_production.env` (global key, then `REFRESH_WORKER__KEY`).
 #: Absent there too = absent here = the code's own default (off). Read once at start; the line names what was taken.
-FLEET_ENV_SWITCHES = ("SYNDICATE_SOCCER_SETTLER_SURNAME_MATCH",)
+#: EVERY grading key the settlers this script wraps read (cheat-sheets, 2026-12-09): the soccer settler's surname,
+#: fuzzy-name and card switches and the #848 key `population_outcomes_soccer` and `_nhl` share. Only the surname key
+#: was here, so the 12-22 fuzzy-name load would have graded the scorecard and the sheets differently.
+#: `tests/test_reconcile_fleet_env_switches.py` fails when the soccer settler gains a key this tuple lacks.
+FLEET_ENV_SWITCHES = (
+    "SYNDICATE_SOCCER_SETTLER_SURNAME_MATCH",
+    "SYNDICATE_SOCCER_SETTLER_FUZZY_NAME",
+    "SYNDICATE_SOCCER_CARD_GRADING",
+    "SYNDICATE_SCORECARD_848_GRADING",
+)
 FLEET_ENV_ROLE = "refresh-worker"
 
 

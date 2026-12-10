@@ -55,3 +55,20 @@ def test_the_taken_switch_reaches_the_settler(tmp_path, monkeypatch):
         assert S.surname_match_on() is True
     finally:
         monkeypatch.delenv(KEY, raising=False)
+
+
+def test_every_settler_grading_key_is_inherited():
+    """A key the soccer settler reads but the reconcile does not inherit grades the sheets unlike the scorecard."""
+    from syndicate.features.shared import population_outcomes_soccer as S
+    keys = {v for k, v in vars(S).items() if k.endswith("_ENV") and isinstance(v, str) and v.startswith("SYNDICATE_")}
+    assert keys and keys <= set(R.FLEET_ENV_SWITCHES), sorted(keys - set(R.FLEET_ENV_SWITCHES))
+
+
+def test_fuzzy_name_switch_reaches_the_settler(tmp_path, monkeypatch):
+    from syndicate.features.shared import population_outcomes_soccer as S
+    monkeypatch.delenv(S.FUZZY_NAME_ENV, raising=False)
+    assert S.fuzzy_name_on() is False
+    env = {}
+    assert R.inherit_fleet_switches(_home(tmp_path, f"REFRESH_WORKER__{S.FUZZY_NAME_ENV}=on\n"), env) == {S.FUZZY_NAME_ENV: "on"}
+    monkeypatch.setenv(S.FUZZY_NAME_ENV, env[S.FUZZY_NAME_ENV])
+    assert S.fuzzy_name_on() is True
