@@ -20599,3 +20599,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 at 02:13Z SAFE for 1 slug; moved `ncaaf-total-close-anchor`. Table in .syndicate/log/2026-12-09.md. Betting change no.
+
+### closed-lane-archive-20261209-2039 — CLOSED 2026-12-09 (GOAL MET: 2 blocks archived) — opened 2026-12-09 — session 5d41bf42-82a7-475e-9a11-6c72023ce28f
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 at 02:41Z SAFE for 2 slugs; moved `sim-stake-earned-profile`, `closed-lane-archive-20261209-1608`. Table in .syndicate/log/2026-12-09.md. Betting change no.
