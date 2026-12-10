@@ -20589,3 +20589,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved `closed-lane-archive-20261209-1146` (owner 89288ff7 idle 244m, block 261m, SAFE at 240m); reading in `.syndicate/log/2026-12-09.md`.
+
+### ledger-budget-trim-20261209-1639 — CLOSED 2026-12-09 (GOAL MET: 5 blocks trimmed, 469,563 -> 433,414 B) — opened 2026-12-09 — session 9f3de0bd-f917-4ccb-b43a-a734ae4a70f8
+- Goal: keep lanes.md under its cap with scripts/ledger_budget_trim.py, verified, ledger-only
+- Files: none (ledger-only)
+- GOAL MET 2026-12-09 ~4:40 PM CST (22:40Z), scheduled archive-closed-lanes-0917 run: lanes.md 469,563 B was over 85% of the 550,000 B cap; trimmed nba-live-projection, portfolio-monitor, dashboard-audit, cheat-sheets, layer2-rail-monitor (history moved verbatim to lanes_history.md); claims 514 identical, OPEN 58 unchanged, invariants identical to baseline (5 pre-existing contested files). Betting change no.
