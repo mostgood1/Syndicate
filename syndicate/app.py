@@ -45,7 +45,7 @@ from syndicate.blueprints.portfolio_books import portfolio_books_bp
 from syndicate.blueprints.soccer import soccer_bp
 from syndicate.blueprints.sports import sports_bp
 from syndicate.blueprints.wnba import wnba_bp
-from syndicate.features.shared.json_safety import json_safe_value
+from syndicate.features.shared.json_safety import dumps_json_safe, json_safe_value
 from syndicate.features.shared.process_liveness import pid_is_alive
 from syndicate.features.shared.portfolio_auth import install_portfolio_auth
 from syndicate.features.shared.response_compression import install_response_compression
@@ -69,6 +69,15 @@ class _NaNSafeJSONProvider(DefaultJSONProvider):
     """
 
     def dumps(self, obj: object, **kwargs: object) -> str:
+        # SYNDICATE_JSON_PROVIDER_FASTPATH (default OFF; lead from surface-consistency-oversight 12-03, taken by
+        # fleet-ops-owner 12-09): dump first with allow_nan=False and walk only when a NaN/Infinity is present
+        # (json_safety.dumps_json_safe). The text is byte-identical; a 58.8 MB board poll measured walk+dump
+        # 12.3 s -> 4.5 s on the fleet. Off = the walk-every-time path below, unchanged.
+        if _env_bool("SYNDICATE_JSON_PROVIDER_FASTPATH"):
+            kwargs.setdefault("default", self.default)
+            kwargs.setdefault("ensure_ascii", self.ensure_ascii)
+            kwargs.setdefault("sort_keys", self.sort_keys)
+            return dumps_json_safe(obj, **kwargs)[0]
         return super().dumps(json_safe_value(obj), **kwargs)
 
 
