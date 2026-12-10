@@ -61,6 +61,7 @@ ESPN_PATHS: dict[str, tuple[str, ...]] = {
 
 # Our name -> ESPN's name, applied as whole-word replacements after accents are stripped.
 ALIAS = {
+    "kobenhavn": "copenhagen",
     "athletic bilbao": "athletic club",
     "atalanta bc": "atalanta",
     "twente enschede": "twente",
