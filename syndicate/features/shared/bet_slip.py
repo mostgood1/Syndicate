@@ -129,6 +129,14 @@ MARKOUT_SECONDS = 300
 
 # Promotion / removal on the rule's own record at these books (forward only, the tournament's confirmation bar).
 PROMOTE_MIN_PICKS = 100
+# CLV promotion for SHADOW rules (SYNDICATE_BET_SLIP_CLV_PROMOTE, OFF when absent; 2026-12-10 lead from cheat sheets:
+# sheet Value rows beat the close at the row's book, +2.45% [+2.0, +2.9] on 384 bets / 198 games, DK +1.61%
+# [+0.4, +3.0] on 36 / 32). ROI needs hundreds of picks to clear noise; the close at the same book clears it in tens.
+# On: a shadow rule whose CLV at its book has a game-clustered 95% lower bound > 0 over CLV_PROMOTE_MIN_GAMES games
+# earns `lean` (shown at half stake). The ROI drop still wins, and `bet` still needs ROI. Off = byte-identical.
+CLV_PROMOTE_FLAG = "SYNDICATE_BET_SLIP_CLV_PROMOTE"
+CLV_PROMOTE_MIN_PICKS = 30
+CLV_PROMOTE_MIN_GAMES = 30
 PROMOTE_MIN_GAMES = 30
 DROP_MIN_GAMES = 30
 
@@ -264,6 +272,25 @@ def bet_slip_enabled(env: Mapping[str, str] | None = None) -> bool:
 def sheet_value_enabled(env: Mapping[str, str] | None = None) -> bool:
     raw = str((env if env is not None else os.environ).get(SHEET_FLAG) or "").strip().lower()
     return raw in {"1", "on", "true", "yes"}
+
+
+def clv_promote_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(CLV_PROMOTE_FLAG) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def _clustered_mean_ci(by_game: Mapping[str, list[float]]) -> tuple[float | None, float | None]:
+    """95% CI on the pick-weighted mean, clustered by game (props on one game move together)."""
+    games = [v for v in by_game.values() if v]
+    g = len(games)
+    n = sum(len(v) for v in games)
+    if g < 2 or n == 0:
+        return None, None
+    mean = sum(sum(v) for v in games) / n
+    resid = [sum(x - mean for x in v) for v in games]
+    var = g / (g - 1) * sum(r * r for r in resid) / (n * n)
+    se = math.sqrt(var)
+    return mean - 1.96 * se, mean + 1.96 * se
 
 
 def placed_enabled(env: Mapping[str, str] | None = None) -> bool:
@@ -940,6 +967,12 @@ def effective_level(rule: Rule, record: Mapping[str, Any] | None) -> str:
     if graded >= PROMOTE_MIN_PICKS and games >= PROMOTE_MIN_GAMES and lo is not None and lo > 0:
         # A shadow rule earns `lean` (shown at half stake); `bet` then needs its record as a shown rule.
         return "lean" if rule.level == SHADOW else "bet"
+    if rule.level == SHADOW and clv_promote_enabled():
+        clv_lo = _num(rec.get("clv_lo95"))
+        if (int(rec.get("clv_n") or 0) >= CLV_PROMOTE_MIN_PICKS
+                and int(rec.get("clv_games") or 0) >= CLV_PROMOTE_MIN_GAMES
+                and clv_lo is not None and clv_lo > 0):
+            return "lean"
     return rule.level
 
 
@@ -951,7 +984,8 @@ def summarize(picks: Iterable[Mapping[str, Any]], results: Mapping[str, Mapping[
 
     def bucket(kind: str, key: str) -> dict[str, Any]:
         return groups[kind].setdefault(key, {"shown": 0, "graded": 0, "won": 0, "lost": 0, "push": 0, "open": 0,
-                                            "events": set(), "pnl": [], "clv": [], "markout": []})
+                                            "events": set(), "pnl": [], "clv": [], "markout": [],
+                                            "clv_by_game": {}})
 
     for p in picks:
         pid = str(p.get("pick_id") or "")
@@ -974,10 +1008,12 @@ def summarize(picks: Iterable[Mapping[str, Any]], results: Mapping[str, Mapping[
             clv = _num(trk.get("clv_pct"))
             if clv is not None:
                 b["clv"].append(clv)
+                b["clv_by_game"].setdefault(str(p.get("event_id")), []).append(clv)
             mo = _num(trk.get("markout_pct"))
             if mo is not None:
                 b["markout"].append(mo)
     out: dict[str, Any] = {}
+    clv_ci = clv_promote_enabled()
     for kind, items in groups.items():
         out[kind] = {}
         for key, b in items.items():
@@ -994,6 +1030,13 @@ def summarize(picks: Iterable[Mapping[str, Any]], results: Mapping[str, Mapping[
                 "markout_pct": round(sum(b["markout"]) / len(b["markout"]), 2) if b["markout"] else None,
                 "markout_n": len(b["markout"]),
             }
+            if clv_ci:
+                c_lo, c_hi = _clustered_mean_ci(b["clv_by_game"])
+                out[kind][key].update({
+                    "clv_games": len(b["clv_by_game"]),
+                    "clv_lo95": round(c_lo, 2) if c_lo is not None else None,
+                    "clv_hi95": round(c_hi, 2) if c_hi is not None else None,
+                })
     return out
 
 
