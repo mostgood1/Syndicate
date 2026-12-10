@@ -70,3 +70,28 @@ which this does not grade; foul-out and NCAAF/NFL rules are not covered (the 11-
   Record only; whether loading it counts as a betting change depends on whether the in-play entry loop reads those rows, which is not yet checked.
 - Narrowing `off_floor` for NCAAB (refuse only injury/ejection/foul-out) is a betting change: 12-22 window,
   LOAD YES, and only after a forward grade.
+
+## 2026-12-09 9:45 PM CST: no shadow built; FORWARD GRADE PRE-REGISTERED for the 12-22 key-exit load
+
+The coordinator relayed "build the shadow mode" (03:40Z). Not built: the code that keeps these games priced
+ALREADY EXISTS, default-off: `SYNDICATE_COLLEGE_LIVE_MODEL_KEY_EXITS=on` (closed lane `ncaab-model-key-exits`,
+on main, queued for the 12-22 window, owned by college-basketball-owner) pins the exited starter at the foul
+limit and keeps the game priced. A record-only shadow would duplicate it and delay the evidence. The study
+above graded the UNPINNED model (pre-gate); the pinned model is untested live, so the grade below is fixed now,
+before any of its data exists.
+
+PRE-REGISTRATION (registered 2026-12-10 03:45Z; nothing below may change after the load):
+- Population: NCAAB full-game live flags from the fleet ledgers (scripts/live_edge_accuracy.py at the load's
+  SHA: first sighting per line, |edge| >= 3 pp, quote <= 120 s), from the first live tick after
+  `SYNDICATE_COLLEGE_LIVE_MODEL_KEY_EXITS=on` loads through 21 days later.
+- Window flags (A): game time inside an `off_floor` window, found exactly as above (`exit_window_grade.py`
+  replaying `live_player_status._off_floor` on ESPN's final pbp), in a game the fleet log shows
+  `PLAYER_OUT ... reason=off_floor key=True` for. Control (C): flags at H2 8:00..end of regulation in games
+  with no window. Unit: the game; 95% bootstrap over games, 2,000 resamples, seed 7.
+- Size: needs >= 30 A-games; if short at day 21, extend to day 42 once, then report UNMEASURED.
+- Verdicts (on hit minus no-vig fair, pp):
+  - REVERT (propose refusal again): A's CI upper bound < 0.
+  - KEEP: A's point >= 0 and (A - C) point >= -5.
+  - Otherwise HOLD (keep on, re-read at day 42).
+- Secondary, reported, not deciding: the same for WNCAAB; A split by backing / fading the depleted team.
+- Pre-gate reference (11-02..11-23, unpinned): A +6.8 [+1.4, +12.3] on 43 games, C +5.6 [+3.7, +7.5].
