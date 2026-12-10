@@ -1118,3 +1118,25 @@ not just soccer, with the table's own grader (`scripts/fit_cell_calibration.py g
 - Owner: the #847 table is lane `cell-calibration-847d-fixes` (area live-rail). Changing `served_k` changes the
   served live probability, so it is a BETTING CHANGE: window + LOAD YES. Kit: `scratchpad kpair.py` (copied to the
   lead). Betting change no (read-only).
+
+## §25 Quarter (Asian) lines graded as binary bets `[2026-12-10 ~6:00 PM CST, session a9fdc75f]`
+
+Soccer owner's report via the coordinator: `layer2_live_scorecard.grade` (which `bucket_search.settle_from_score` and so
+the nightly scorecard use) settles a quarter line (n.25 / n.75) as ONE bet, so a half win books a full win and a half
+loss a full loss.
+
+- Built default-off: `SYNDICATE_SCORECARD_ASIAN_GRADING` (absent / anything but on|1|true|yes = off = today).
+  `grade_asian` settles the two half-stake legs (L-0.25, L+0.25) and returns half_win / half_loss; `result_pnl` books
+  them at half the stake; the Brier label keeps its direction (y=1 for half_win), the no-push definition the soccer
+  Asian-lines PRICING uses. Wired in `bucket_search.settle_from_score` / `grade_population` (rows gain `half: true`)
+  and in the scorecard's own `settle` / `summarize`. Tests `tests/test_scorecard_asian_grading.py` (off != on).
+- PR 232 (`SYNDICATE_LIVE_SOCCER_ASIAN_LINES`, live_gameline_join) is PRICING only: the model's no-push probability.
+  It does not touch grading, so it does not cover this.
+- Measured on the fleet (population 11-12..12-09, soccer game rows at a quarter line, 20 kickoff dates, read 12-10):
+  5,816 priced graded rows; 1,572 (27%) are half results; ROI -3.70% (binary) vs -3.08% (legs). Binary is slightly
+  HARSHER in aggregate, so nothing has been flattered overall.
+- Depends on it: no soccer spreads/totals cell is PROVEN_BEATS (cell_grades 12-10: live spreads and totals UNPROVEN on
+  Brier, ROI +28.6% / +23.7% include quarter rows; pregame INSUFFICIENT; registry PROVEN_LOSES), so no green or Bet
+  slip level rests on these ROIs today. The optimizer's ROI-validated stake/rank adjustments read the same pnl, so
+  loading the switch is treated as a BETTING CHANGE (window + LOAD YES). `bet_slip.settle_game_line` has the same
+  binary rule; no soccer slip rule exists (lead to bet-slip). Betting change no (built off).
