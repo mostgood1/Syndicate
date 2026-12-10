@@ -247,3 +247,17 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   - REFUTED: CI lower > -0.01. INCONCLUSIVE: anything else.
   - The P1/P3 draws are read alongside as controls, with an expected gap ~0.
   - Nothing bets on this before a clean pass plus a window with LOAD YES.
+
+## 2026-12-10 ~4:45 PM CST: period-draw estimator fix, HELD-OUT NULL (not built)
+
+- Test: `scripts/nhl_period_draw_fit.py`, run on the fleet.
+  - Data: 503 games from 10-01..12-09, re-simulated at production settings from the rescaled period lambdas, against landing period scoring.
+  - Fit: a per-period draw factor on the first half (251 games, 10-01..11-05), with the removed draw mass given back to home/away pro rata.
+  - Score: the second half (252 games, 11-05..12-09).
+- Train factors: P1 0.945, P2 0.838, P3 0.790 (model draw 0.341/0.309/0.287 vs train actual 0.323/0.259/0.227).
+- Held out, the second half tied MORE: actual 0.337/0.282/0.266 vs model 0.342/0.309/0.288.
+  - The correction does not improve period 3-way logloss in any period: P1 +0.0004, P2 -0.0005 (a hair better), P3 +0.0028 worse.
+  - Every CI95 straddles 0 (P2 [-0.014, +0.013]). Draw Brier is flat to worse.
+  - The same holds at tie weight 0.40.
+- Verdict: the first-half draw deficit did not persist. A fixed draw factor is NOT built, and no switch is added. The model's P2/P3 draws remain ~3 pp high on the pooled season, which is not significant for a factor fit on half of it. Re-test at ~1,000 games (around 01-25).
+- The P2 book-fade pre-registration (above) is unaffected. Second-half P2 actual 0.282 is still below the books' ~0.324 on the 12-08/12-09 sample.
