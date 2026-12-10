@@ -64,3 +64,30 @@ def test_the_shell_template_never_writes_into_its_context():
     jinja = " ".join(re.findall(r"{[{%].*?[%}]}", src, flags=re.S))
     for bad in ("{% do", ".update(", ".append(", ".pop(", ".setdefault(", ".extend(", ".clear("):
         assert bad not in jinja, bad
+
+
+def test_api_cards_on_never_writes_the_cached_games(monkeypatch, client):
+    import copy
+
+    cached = {"date": "2026-12-10", "games": [{"away_team": "A", "home_team": "B", "market_tiles": [{"label": "sim"}]}]}
+    before = copy.deepcopy(cached)
+    seen = []
+
+    def fake_payload(selected_date, **kw):
+        seen.append(nba_cards._CARDS_CONTEXT_READ_ONLY.get())
+        return {"date": cached["date"], "games": cached["games"]}  # shares the cached games, as the real builder does
+
+    def fake_attach(payload, sport):
+        for g in payload["games"]:
+            g["market_tiles"] = [{"label": "Board pick"}, *g["market_tiles"]]
+            g["board_picks"] = []
+        payload["board_view"] = {}
+        return payload
+
+    monkeypatch.setenv("SYNDICATE_NBA_CARDS_SHELL_READ_ONLY", "1")
+    monkeypatch.setattr(nba_bp, "build_cards_api_payload", fake_payload)
+    monkeypatch.setattr(nba_bp.board_game_picks, "attach_board_picks", fake_attach)
+    body = client.get("/nba/api/cards").get_json()
+    assert seen == [True]
+    assert body["games"][0]["market_tiles"][0] == {"label": "Board pick"}
+    assert cached == before

@@ -559,6 +559,14 @@ def game_detail(game_pk: str):
 @nba_bp.get("/api/cards")
 def api_cards():
     selected_date = _selected_date()
+    if _cards_shell_read_only():
+        # Same switch, second reader (12-10): the 6.2 MB payload paid the same whole-context deepcopy (2/3 of a warm
+        # 0.5 s request). attach_board_picks writes only top-level keys of each game and of the payload, so each game
+        # is copied one level deep -- the cached context underneath is never written.
+        with cards_context_read_only():
+            payload = build_cards_api_payload(selected_date, allow_stored_date_fallback=_allow_stored_date_fallback())
+        payload["games"] = [dict(g) if isinstance(g, dict) else g for g in (payload.get("games") or [])]
+        return jsonify(board_game_picks.attach_board_picks(payload, "nba"))
     payload = build_cards_api_payload(selected_date, allow_stored_date_fallback=_allow_stored_date_fallback())
     return jsonify(board_game_picks.attach_board_picks(payload, "nba"))
 
