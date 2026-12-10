@@ -95,3 +95,10 @@ PRE-REGISTRATION (registered 2026-12-10 03:45Z; nothing below may change after t
   - Otherwise HOLD (keep on, re-read at day 42).
 - Secondary, reported, not deciding: the same for WNCAAB; A split by backing / fading the depleted team.
 - Pre-gate reference (11-02..11-23, unpinned): A +6.8 [+1.4, +12.3] on 43 games, C +5.6 [+3.7, +7.5].
+
+## 2026-12-10 3:10 AM CST: owed reading MET -- the 12-09 nightly close, first real run of the fixed RailClose script
+
+`C:\SyndicateProd\railmon\close_auto.log`: start 08:40:02Z (2:40 AM CST, on schedule, catchup=False); 12-09
+finals 369 chips (167 final); graded 230 of 232 unique flags (2 no_prob); perf_build rc 0; render tick rc 0;
+exit rc 0 at 08:40:28Z. Green cell full gap>=10, 21 days: n 366 / 258 games, hit - fair CI90 [+3.7, +13.2] pp;
+since 12-01: n 90 / 74 games, CI90 [-5.7, +11.6] (still the decay worth watching). Betting change: no.
