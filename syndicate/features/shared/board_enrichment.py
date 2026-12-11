@@ -1434,21 +1434,44 @@ _NFL_PROP_MODEL_HOLD_GRADED = frozenset({
 
 
 def _nfl_prop_model_hold_markets() -> frozenset:
-    raw = str(os.environ.get(NFL_PROP_MODEL_HOLD_ENV) or "").strip().lower()
-    if raw in {"", "0", "off", "false", "no"}:
-        return frozenset()
-    if raw in {"1", "on", "true", "yes", "graded"}:
-        return _NFL_PROP_MODEL_HOLD_GRADED
-    return frozenset(part.strip() for part in raw.split(",") if part.strip())
+    return _hold_markets_from_env(NFL_PROP_MODEL_HOLD_ENV, _NFL_PROP_MODEL_HOLD_GRADED)
 
 
 def _hold_nfl_prop_model_cells(grid: list) -> dict:
+    return _hold_prop_model_cells(grid, sport="nfl", markets=_nfl_prop_model_hold_markets(),
+                                  evidence="graded below the de-vigged book (weeks 4-14)")
+
+
+# NHL sibling (lane board-memory-owner, 2026-12-11; NHL owner's graded evidence: the pregame prop model trails the
+# book on shots on goal, assists and points). Same shape, its own key so each loads on its own yes. Default OFF.
+NHL_PROP_MODEL_HOLD_ENV = "SYNDICATE_NHL_PROP_MODEL_HOLD"
+_NHL_PROP_MODEL_HOLD_GRADED = frozenset({"player_shots_on_goal", "player_assists", "player_points"})
+
+
+def _nhl_prop_model_hold_markets() -> frozenset:
+    return _hold_markets_from_env(NHL_PROP_MODEL_HOLD_ENV, _NHL_PROP_MODEL_HOLD_GRADED)
+
+
+def _hold_nhl_prop_model_cells(grid: list) -> dict:
+    return _hold_prop_model_cells(grid, sport="nhl", markets=_nhl_prop_model_hold_markets(),
+                                  evidence="graded below the book (NHL owner)")
+
+
+def _hold_markets_from_env(env: str, graded: frozenset) -> frozenset:
+    raw = str(os.environ.get(env) or "").strip().lower()
+    if raw in {"", "0", "off", "false", "no"}:
+        return frozenset()
+    if raw in {"1", "on", "true", "yes", "graded"}:
+        return graded
+    return frozenset(part.strip() for part in raw.split(",") if part.strip())
+
+
+def _hold_prop_model_cells(grid: list, *, sport: str, markets: frozenset, evidence: str) -> dict:
     from syndicate.features.shared.live_edge_policy import game_state_of
 
-    markets = _nfl_prop_model_hold_markets()
     held: dict[str, int] = {}
     for row in grid:
-        if not isinstance(row, dict) or str(row.get("sport") or "").strip().lower() != "nfl":
+        if not isinstance(row, dict) or str(row.get("sport") or "").strip().lower() != sport:
             continue
         market = str(row.get("market") or "").strip().lower()
         if market not in markets:
@@ -1458,8 +1481,7 @@ def _hold_nfl_prop_model_cells(grid: list) -> dict:
         projection = row.get("projection")
         if not isinstance(projection, dict):
             continue
-        reason = (f"nfl pregame {market} model graded below the de-vigged book (weeks 4-14): "
-                  "model probability and edge held")
+        reason = f"{sport} pregame {market} model {evidence}: model probability and edge held"
         touched = False
         if projection.get("edge_vs_market_pct") is not None or projection.get("edge_vs_line") is not None:
             projection["edge_vs_market_pct"] = None
@@ -1475,7 +1497,7 @@ def _hold_nfl_prop_model_cells(grid: list) -> dict:
         if touched:
             projection["model_cell_held"] = True
             held[market] = held.get(market, 0) + 1
-    return {"nfl_prop_model_hold_rows": sum(held.values()), "nfl_prop_model_hold_by_market": held}
+    return {f"{sport}_prop_model_hold_rows": sum(held.values()), f"{sport}_prop_model_hold_by_market": held}
 
 
 _OUT_PLAYER_FEED_ROOTS = {
@@ -1638,6 +1660,12 @@ def attach_projections(grid: list, *, sport: str, selected_date: str) -> dict:
         except Exception:
             _LOGGER.exception("NFL_PROP_MODEL_HOLD_FAILURE sport=%s", sport)
             coverage["nfl_prop_model_hold"] = "failed"
+    if sport == "nhl" and _nhl_prop_model_hold_markets():
+        try:
+            coverage.update(_hold_nhl_prop_model_cells(grid))
+        except Exception:
+            _LOGGER.exception("NHL_PROP_MODEL_HOLD_FAILURE sport=%s", sport)
+            coverage["nhl_prop_model_hold"] = "failed"
     if sport in _OUT_PLAYER_FEED_ROOTS:
         try:
             coverage.update(_flag_out_player_props(grid, sport=sport, selected_date=selected_date))
