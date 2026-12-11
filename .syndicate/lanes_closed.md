@@ -20708,3 +20708,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved closed-lane-archive-20261210-2115 (owner d7e3e7da idle 373m, block 379m); ncaaf-bowls waits (owner 443e058e idle 45m < 240m). Table in `.syndicate/log/2026-12-11.md`.
+
+### closed-lane-archive-20261211-0755 — CLOSED 2026-12-11 (GOAL MET: 1 blocks archived) — opened 2026-12-11 — session 890de5ec-a85a-4769-9012-2218747a7199
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261211-0335` (owner 0aa2fd8b idle 241m, block 257m). Deferred `ncaaf-bowls` (owner 443e058e idle 45m < 240m). Table and invariants in `.syndicate/log/2026-12-11.md`. Betting change no.
