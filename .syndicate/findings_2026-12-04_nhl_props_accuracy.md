@@ -285,3 +285,23 @@ Scripts:
 - The CIs overlap heavily, and the sim stays well behind the market (same conclusion as the 12-04 w* reading).
 - Not built as a price change.
 - The engine-level fix is the right home: feed opponent shot suppression into the event engine's shot generation, not a post-hoc multiplier. It is logged as a lead for the engine, with this table as its acceptance check: projected opponent elasticity should move from about 0 toward about +0.7.
+
+## 2026-12-10 ~8:30 PM CST: SOG opponent shots-allowed scaling BUILT default-off (`SYNDICATE_NHL_SOG_OPP_SUPPRESSION`)
+
+**Re-fit with the level held at 1.0** (`scripts/nhl_sog_opponent_read.py`, last section; fit on dates before 11-21, held out 11-21..12-09, 2,870 rows, 140 games). Paired game-bootstrap results:
+
+| base | fitted e | Brier minus market (held out) | paired difference |
+|---|---|---|---|
+| sim alone | 0.6 | +0.00894 -> +0.00813 | -0.00081 [-0.00155, -0.00009] |
+| sim + season blend (0.6 sim / 0.4 season average) | 0.5 | +0.00394 -> +0.00324 | -0.00070 [-0.00131, -0.00008] |
+
+Both CIs exclude 0. The model remains behind the market, but by less.
+
+**Built:** `syndicate/features/nhl/prop_opp_suppression.py`, hooked in `scripts/build_nhl_artifacts.build_props_for_date` after the season blend.
+- What it does: SOG lambda is multiplied by factor^0.5. The factor is the opponent's prior regular-season shots allowed per game (skater sog from the box-score cache), shrunk with 10 pseudo-games, divided by the league average.
+- Absent switch = off, with byte-identical output.
+- Tests: `tests/test_nhl_prop_opp_suppression.py` has 5 tests, including the producer off != on reachability test. The season-blend tests still pass (10 in total).
+- On the fleet's real cache (before 12-11): 32 teams, factors 0.865 (CAR) to 1.083 (VAN), applied multipliers 0.93..1.04.
+- Input: the same `ingestion_cache` the season blend already reads (disk-backed under the data root).
+- **Betting change** (it moves served SOG prices): load only in a window with LOAD YES, together with or after `SYNDICATE_NHL_PROP_SEASON_BLEND`. e = 0.5 was fitted on top of the blend.
+- After-load reading: on 14+ slates after the load, SOG Brier minus market vs the pre-load served number (the props blend Z reading). Also re-run `scripts/nhl_sog_team_elasticity.py` and expect the projected opponent elasticity to rise from ~0 to ~+0.5.

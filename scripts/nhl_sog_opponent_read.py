@@ -57,7 +57,7 @@ for l in open(r"C:\tmp\nhl_sog\graded.jsonl"):
     toi5 = sum(g["toi"] for g in prior[-5:]) / 5
     seas = sum(g["sog"] for g in prior) / len(prior)
     of = opp_factor(opp, gday)
-    obs[key] = dict(d=r["d"], ev=ev, y=y, fair=f, line=line, served=pm, lam=lam, lamf=lamf, of=of,
+    obs[key] = dict(d=r["d"], ev=ev, y=y, fair=f, line=line, served=pm, lam=lam, lamf=lamf, of=of, seas=seas,
                     trend=poisson_p_over(line, max(rate * toi5, 1e-3)),
                     trend_opp=poisson_p_over(line, max(rate * toi5 * of, 1e-3)),
                     season_opp=poisson_p_over(line, max(seas * of, 1e-3)),
@@ -106,3 +106,24 @@ for nm, sel in (("held-out", lambda o: o["d"] >= SPLIT), ("newest 12-04..", lamb
     v = [o for o in obs.values() if sel(o)]
     for fk in ("served", "lvl", "fx"):
         b = boot(v, fk); print(f"  {nm:14s} {fk:6s} Brier - market {b[0]:+.5f} [{b[1]:+.5f},{b[2]:+.5f}] games {b[3]}")
+
+print("== a fixed 1.0: fit e alone, on served and on the season blend (0.6 sim + 0.4 season avg)")
+for o in obs.values(): o["lamb"] = 0.6 * o["lam"] + 0.4 * o["seas"]
+def ll2(v, base, e):
+    s = 0.0
+    for o in v:
+        p = min(max(poisson_p_over(o["line"], max(o[base] * o["of"] ** e, 1e-3)), 1e-6), 1 - 1e-6)
+        s -= o["y"] * math.log(p) + (1 - o["y"]) * math.log(1 - p)
+    return s / len(v)
+for base in ("lam", "lamb"):
+    e = min((ll2(fit, base, e / 10), e / 10) for e in range(0, 21))[1]
+    for o in obs.values():
+        o["b0"] = poisson_p_over(o["line"], max(o[base], 1e-3)); o["b1"] = poisson_p_over(o["line"], max(o[base] * o["of"] ** e, 1e-3))
+    v = [o for o in obs.values() if o["d"] >= SPLIT]
+    b0, b1 = boot(v, "b0"), boot(v, "b1")
+    by = collections.defaultdict(list)
+    for x in v: by[x["ev"]].append(x)
+    gs = list(by); rng = random.Random(11)
+    f = lambda S: sum((x["b1"]-x["y"])**2-(x["b0"]-x["y"])**2 for x in S)/len(S)
+    vals = sorted(f([x for gm in rng.choices(gs, k=len(gs)) for x in by[gm]]) for _ in range(1000))
+    print(f"  base {base}: e={e} held-out Brier-mkt {b0[0]:+.5f} -> {b1[0]:+.5f}; paired diff {f(v):+.5f} [{vals[25]:+.5f},{vals[974]:+.5f}]")
