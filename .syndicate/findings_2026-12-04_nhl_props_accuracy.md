@@ -316,3 +316,26 @@ Both CIs exclude 0. The model remains behind the market, but by less.
   - Neither helps.
 - A market-plus-opponent tilt (market lambda x factor^0.5) beats the market on the fit window (-0.0010 [-0.0019, -0.0001]) and on 12-04..12-09 (-0.0020 [-0.0036, -0.0004]). It is flat on the larger held-out window (+0.00005 [-0.0008, +0.0009]), so it is unstable and not a cell.
 - Nothing built. Points stays under the pre-registered 12-31 forward grade.
+
+## 2026-12-10 ~10:15 PM CST: which NHL prop edges on the board were never graded against their venue (coordinator question)
+
+Board read (`/api/board/layer1?sport=nhl`, 12-11 ~02:35Z, 11 games, 2 pregame):
+- Pregame prop rows carrying `edge_vs_market_pct`: SOG 44, POINTS 49, ASSISTS 46, GOALS 33, SAVES 10, and the Polymarket player_assists 24 / player_points 28 / player_goals 1. Live prop rows carry none (pregame number, display only).
+- The book-side markets (SOG/POINTS/ASSISTS/GOALS/SAVES) are graded against the de-vigged book: the 12-04 table above, the 12-10 SOG and points reads, and evaluation's scorecard.
+- The board's `model_skill.status` still says "unmeasured" on every one except SAVES. That label is stale against the graded evidence, which says the model is behind the book on SOG, assists and points.
+- The Polymarket `player_*` rows had NOT been graded by the NHL owner. Graded now: 2,346 first sightings 12-04..12-09, 34 games, scorecard settler.
+
+| market | Brier model minus Polymarket fair | ROI betting the model side at the Polymarket price |
+|---|---|---|
+| player_assists | -0.019 [-0.035, -0.005] | -10.6% [-19.2, -0.0] |
+| player_points | -0.024 [-0.040, -0.008] | +14.9% [-3.8, +41.5] (edge > 0.06: +22.2% [-3.8, +55.0]) |
+| player_goals | +0.001 [-0.003, +0.005] | -27.3% (edge > 0.06: -20.2% [-32.3, -8.8]) |
+
+- Reading:
+  - The model "beats" the Polymarket fair on Brier because that fair is a poor price. Many quotes sit at -900 / +1000 asks, which makes the comparison weak, not tradable.
+  - At the actual prices, assists and goals lose. Points is positive but its CI spans 0.
+  - Points agrees with evaluation's book-side points cell (+20% on 31 games).
+- PRE-REGISTRATION ADDENDUM (frozen now, secondary to the 12-31 points grade above): the same rule on Polymarket `player_points` pregame first sightings.
+  - Window: games 12-10..12-30. Bet the model side at the quoted Polymarket price when model minus fair > 0.
+  - PASS needs >= 60 games and an ROI CI95 lower bound > 0. It is read on 12-31 beside the book-side grade.
+- Nothing changes on the rail before then.
