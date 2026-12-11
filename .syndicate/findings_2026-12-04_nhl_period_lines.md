@@ -160,3 +160,13 @@ the env load goes in a betting-change window with the user's LOAD YES. The code 
   - Window: slates 12-11..12-24, read on or after **12-25**. Same script, same flags, `STRICT=1`, dates as arguments.
   - PASS = CI95 upper < 0 on >= 60 games AND the worst leave-one-date-out mean < 0.
   - A pass makes a default-off build: ledger period rows carry state + fair, and a live period-remainder price. That is a betting change for a later window with LOAD YES. A fail closes it.
+
+## 2026-12-11 ~5:00 AM CST: period-level switch BUILT default-off (ready if the 12-23 shadow arm passes)
+
+- `SYNDICATE_NHL_PERIOD_LEVEL="p1,p2,p3"` (`hockeysim/adapters.py: period_level_factors`). Absent, malformed, or any factor outside 0.5-1.5 = OFF.
+- With `SYNDICATE_NHL_PERIOD_PMFS` on, it runs a second draw with the scaled period lambdas on the same seed, and that draw replaces ONLY `period_pmfs`. Every full-game number (ML, totals, puck line, team pmfs, F10) comes from the unscaled draw, unchanged.
+- `tests/test_nhl_period_level.py` covers three things:
+  - parsing;
+  - off != on (P1/P2 means +12% or more at factor 1.2), with every other row field identical;
+  - the switch is inert without period pmfs.
+- **Load rule.** Only if the 12-23 shadow arm PASSES, with the pre-registered factors `1.060,1.050,1.000`, in a betting-change window with LOAD YES. Period rows are display-only today, and Suggested can list them (see the load plan above), so this counts as a betting change. Its cost is one extra 20k-draw sim per game when on.
