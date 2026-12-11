@@ -102,3 +102,10 @@ PRE-REGISTRATION (registered 2026-12-10 03:45Z; nothing below may change after t
 finals 369 chips (167 final); graded 230 of 232 unique flags (2 no_prob); perf_build rc 0; render tick rc 0;
 exit rc 0 at 08:40:28Z. Green cell full gap>=10, 21 days: n 366 / 258 games, hit - fair CI90 [+3.7, +13.2] pp;
 since 12-01: n 90 / 74 games, CI90 [-5.7, +11.6] (still the decay worth watching). Betting change: no.
+
+## 2026-12-10 10:50 PM CST: rail after the 12-11 up (04:40:07Z, ff fb2f8719a, PR 272 kickoff fallback + PR 276)
+
+Rail monitor reading 10:43:04 PM CST (3 min after the up): every probed route 200 (layer2-shortlist,
+game-chips, intelligence/query, live-rail); 7 live cards, 1 flag, 0 false / 0 missed / 0 held. Pre-load
+baseline 9:43 PM: 14 live, 23 flags, 0 / 0 / 0 (the slate was ending, so the flag count is not comparable).
+No rail regression seen. Betting change: no (this reading).
