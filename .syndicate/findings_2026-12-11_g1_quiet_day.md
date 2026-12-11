@@ -76,3 +76,7 @@ Reading: the G1 value sits in the minute a gap opens. A 20-minute rail sample se
 - Otherwise HOLD and extend to 01-07.
 
 A PASS makes this a case for a latency-first surface ("a gap just opened" on the rail, and execution's own call). It does not make it a load by itself. Betting change: no.
+
+## Same decay read on other sports (12-11 ~14:30Z; `g1_decay.py <sport>`)
+- **WNCAAB** live full totals, 12-01..12-10: +0 n=559 / 75 games, hit 0.571 vs fair 0.504, CI90 [-0.006, +0.134]. +2 min n=160, [-0.049, +0.150]. No clear first-minute concentration. Still >= 10 pp holds at 30-44% out to +20 min, so the gaps there are long-lived rather than brief. The first-minute shape is NCAAB only, so far.
+- **NBA / NHL** main full totals: not graded. On 12-08 the NBA ledger had 1 main-totals row at |edge| >= 10 out of 612, and NHL had none, with edge_pp null on totals. The railmon chips also key those sports by abbreviation ("BOS @ ATL"), so this join does not apply. No cell to measure.
