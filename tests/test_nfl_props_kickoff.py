@@ -71,3 +71,21 @@ def test_off_odds_rows_have_no_commence_time(raw, monkeypatch):
     monkeypatch.delenv(P.DROP_STARTED_ENV, raising=False)
     odds_rows, _ = P.nfl_props_rows_for_week(2026, 14, use_artifact=False)
     assert odds_rows and all("commence_time" not in r for r in odds_rows)
+
+
+def test_backtest_quote_loader_drops_in_play_snapshots(tmp_path):
+    import json
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bt_nfl", "scripts/backtest_nfl_lines_props.py")
+    bt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bt)
+    d = tmp_path / "tracking" / "book_quotes"
+    d.mkdir(parents=True)
+    base = {"kind": "prop", "segment": "full", "home_team": "Philadelphia Eagles", "away_team": "Indianapolis Colts",
+            "commence_time": "2026-12-13T18:00:00Z", "bookmaker": "dk", "market": "Receiving Yards",
+            "player_name": "Later Guy", "line": 50.5, "selection": "Over", "price": -110}
+    rows = [dict(base, snapshot_ts="2026-12-13T17:50:00Z"), dict(base, snapshot_ts="2026-12-13T19:30:00Z", line=30.5)]
+    (d / "2026_wk14.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    quotes, src = bt.load_quotes(tmp_path, [2026])
+    assert [q["line"] for q in quotes] == [50.5]
+    assert src["dropped_after_kickoff"] == 1
