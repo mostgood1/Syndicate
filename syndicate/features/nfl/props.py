@@ -918,6 +918,30 @@ def _rate_basis_label(sim_source: Any) -> str:
     return "Unknown"
 
 
+# RATE-VIEW HOLD ON GRADED-LOSING MARKETS (lane surface-consistency-oversight, 2026-12-11; the page half of board PR 276).
+# The football owner graded the NFL pregame prop model against the de-vigged pregame book, weeks 4-14: it loses on
+# receiving, rushing and passing yards and on receptions (dBrier +0.014 to +0.055, CIs clear of zero), yet this page
+# ranked 2,739 cards by "Rate edge" (up to +43.8%). With the board's own switch, `SYNDICATE_NFL_PROP_MODEL_HOLD`
+# (`graded` / `1` = those four; or a comma list of OddsAPI keys), a held card keeps its line, price, market-implied and
+# season value, but shows no model probability or edge and sorts below every card that still has one. Absent = OFF.
+_NFL_RATE_HOLD_ODDSAPI_TO_STAT = {
+    "player_reception_yds": "receiving_yards",
+    "player_rush_yds": "rushing_yards",
+    "player_pass_yds": "passing_yards",
+    "player_receptions": "receptions",
+}
+
+
+def _rate_view_held_stats() -> frozenset:
+    raw = str(os.environ.get("SYNDICATE_NFL_PROP_MODEL_HOLD") or "").strip().lower()
+    if raw in {"", "0", "off", "false", "no"}:
+        return frozenset()
+    if raw in {"1", "on", "true", "yes", "graded"}:
+        return frozenset(_NFL_RATE_HOLD_ODDSAPI_TO_STAT.values())
+    parts = [part.strip() for part in raw.split(",") if part.strip()]
+    return frozenset(_NFL_RATE_HOLD_ODDSAPI_TO_STAT.get(part, part) for part in parts)
+
+
 def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
     """Ranked props ladder -- one card per real quoted prop with a
     resolved real-rate model probability, sorted by edge (model
@@ -928,6 +952,7 @@ def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
     odds_rows, sim_rows = nfl_props_rows_for_week(season, week)
     inventory = join_odds_to_sim(odds_rows, sim_rows)
 
+    held_stats = _rate_view_held_stats()
     cards: list[dict[str, Any]] = []
     for row in inventory:
         sim_projection = row.get("sim_projection")
@@ -999,6 +1024,17 @@ def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
             "list_items": [],
             "_edge": edge,
         })
+        if str(nfl_prop_display_stat(row.get("market")) or "").strip().lower() in held_stats:
+            card = cards[-1]
+            reason = ("Model held: this market's pregame model graded worse than the no-vig book over weeks 4-14, so "
+                      "its probability and edge are not shown.")
+            card["badge"] = "Rate edge held"
+            card["rate_edge_held"] = True
+            card["metrics"] = [m for m in card["metrics"] if m.get("label") != "Real rate model"]
+            card["summary"] = (f"{row.get('entity')}'s {stat_label.lower()} line at a market-implied {implied_prob:.1%}. "
+                               + reason)
+            card["list_items"] = [reason]
+            card["_edge"] = float("-inf")
     cards.sort(key=lambda card: card.pop("_edge"), reverse=True)
 
     return build_rank_page_context(

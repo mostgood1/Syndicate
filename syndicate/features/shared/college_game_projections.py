@@ -388,6 +388,24 @@ def margin_model_weight() -> float:
         return 0.0
 
 
+# COLLEGE PERIOD TOTALS SERVE THE MARKET (college-basketball owner, 2026-12-10, on evaluation's shared cell grades
+# 12-10 12:45Z). `ncaab|totals|h2|pregame` grades PROVEN_LOSES: model Brier 0.2631 vs market 0.2501, skill -0.0130
+# [-0.0195, -0.0065] over 726 games. Full-game totals already take the #816 calibration, which serves the market when
+# its walk-forward gate fails (it has failed every day since 12-05); period totals had no calibration at all and
+# were served RAW, so the board showed a sim edge on a cell measured to lose. With a league listed in
+# `SYNDICATE_COLLEGE_PERIOD_TOTALS_MARKET_LEAGUES` (comma list, e.g. "ncaab"; absent / empty = off = today), a
+# non-full-game total with a two-sided book price serves the de-vigged market probability (edge 0), the same
+# fallback #816 uses. The projected points are unchanged. Default-off: a board/betting change for a window.
+PERIOD_TOTALS_MARKET_ENV = "SYNDICATE_COLLEGE_PERIOD_TOTALS_MARKET_LEAGUES"
+
+
+def period_totals_market_leagues(env: Mapping[str, str] | None = None) -> frozenset[str]:
+    import os
+
+    raw = str((os.environ if env is None else env).get(PERIOD_TOTALS_MARKET_ENV) or "")
+    return frozenset(x.strip().lower() for x in raw.split(",") if x.strip())
+
+
 def _served(prob: float, row: Mapping[str, Any], market: str, *, league: str | None = None,
             game_date: str | None = None, segment: str = "full") -> tuple[float, dict[str, Any]]:
     """(served probability, stamp). Margin markets blend toward the de-vigged fair; a FULL-GAME total takes the
@@ -397,6 +415,11 @@ def _served(prob: float, row: Mapping[str, Any], market: str, *, league: str | N
     if market not in {"spreads", "h2h"}:
         if market == "totals" and segment == "full" and league and game_date:
             return _served_total(prob, row, league, game_date, meta)
+        if market == "totals" and segment != "full" and league and league in period_totals_market_leagues():
+            fair = _no_vig_over_probability(row)
+            if fair is not None and 0.0 < float(fair) < 1.0:
+                meta.update(book_blend="period_totals_market", p_book=round(float(fair), 4))
+                return float(fair), meta
         meta["book_blend"] = "not applied: totals served raw"
         return prob, meta
     fair = _no_vig_over_probability(row)

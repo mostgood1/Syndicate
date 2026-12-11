@@ -20688,3 +20688,13 @@ the full block, including any ORPHANED 'to resume' note.
 - Files: none (ledger-only)
 - Verdict: GOAL MET. 1 of 3 CLOSED blocks moved to `lanes_closed.md` with one pointer; 2 deferred on the 240m idle bar. Gate reading in `log/2026-12-10.md`.
 - Moved: closed-lane-archive-20261210-0640.
+
+### closed-lane-archive-20261210-1440 — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session a76b79d9-6fce-42ca-8f18-e3ff185d7170
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved closed-lane-archive-20261210-0839 to lanes_closed.md (owner_liveness SAFE at 240m). Waited: 4 slugs, reasons in log/2026-12-10.md.
+
+### closed-lane-archive-20261210-1640 — CLOSED 2026-12-10 (GOAL MET: 4 blocks archived) — opened 2026-12-10 — session d4abc664-e3a3-4e9c-ba1f-0aff4306d9df
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved soccer-live-lane-age-ceiling, mls-ratings-season-rollover, closed-lane-archive-20261210-1040, closed-lane-archive-20261210-1239 (owner_liveness SAFE at 240m). Waited: 1 slug, reason in log/2026-12-10.md.

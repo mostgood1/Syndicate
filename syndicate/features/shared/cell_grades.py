@@ -357,15 +357,40 @@ def rows_from_sheets(sc: Mapping[str, Any], artifact: str) -> list[dict[str, Any
 
 
 def rows_from_slip(record: Mapping[str, Any], artifact: str) -> list[dict[str, Any]]:
+    # `bet_slip.summarize` writes each rule as roi_pct / roi_lo95 / roi_hi95 (already PERCENT) and clv_pct, and no
+    # sport / market / phase: those come from the rule's own definition. Read as fractions under "roi" (the shape this
+    # reader was first written against), the 12-10 row was ROI None with a CI of [-1525, +3742] on key "*|*|full|*"
+    # (lane product-optimization-program, 2026-12-11). The old shape still reads as before.
+    try:
+        from syndicate.features.shared.bet_slip import RULES as _SLIP_RULES
+        rule_defs = {r.id: r for r in _SLIP_RULES}
+    except Exception:  # noqa: BLE001 - the grades still publish without the slip's definitions
+        rule_defs = {}
     out = []
     for rid, rec in ((record or {}).get("rules") or {}).items():
         if not isinstance(rec, Mapping):
             continue
-        mets = {"roi_pct": metric(_pct(rec.get("roi")), _pct_ci([rec.get("roi_lo95"), rec.get("roi_hi95")]))}
-        clv = rec.get("clv")
-        if isinstance(clv, Mapping):
-            mets["clv_pct"] = metric(clv.get("mean"), clv.get("ci95"), coverage=clv.get("coverage"))
-        out.append(_row(cell_key=_key(rec.get("sport"), rec.get("market"), None, rec.get("phase")),
+        if "roi_pct" in rec:
+            ci = _ci([rec.get("roi_lo95"), rec.get("roi_hi95")])
+            mets = {"roi_pct": metric(_f(rec.get("roi_pct")), list(ci) if ci else None, games=_int(rec.get("games")))}
+            if _f(rec.get("clv_pct")) is not None:
+                mets["clv_pct"] = metric(_f(rec.get("clv_pct")), None)
+        else:
+            mets = {"roi_pct": metric(_pct(rec.get("roi")), _pct_ci([rec.get("roi_lo95"), rec.get("roi_hi95")]))}
+            clv = rec.get("clv")
+            if isinstance(clv, Mapping):
+                mets["clv_pct"] = metric(clv.get("mean"), clv.get("ci95"), coverage=clv.get("coverage"))
+        grade_key = None
+        try:
+            from syndicate.features.shared.bet_slip import GRADE_KEYS as _SLIP_GRADE_KEYS
+            grade_key = (_SLIP_GRADE_KEYS.get(str(rid)) or (None,))[0]
+        except Exception:  # noqa: BLE001
+            pass
+        rd = rule_defs.get(str(rid))
+        sport = rec.get("sport") or (rd.sport if rd else None)
+        market = rec.get("market") or (rd.markets[0] if rd and len(rd.markets) == 1 else None)
+        phase = rec.get("phase") or (rd.phase if rd else None)
+        out.append(_row(cell_key=grade_key or _key(sport, market, None, phase),
                         rule=f"slip:{rid}", venue=str(rec.get("venue") or "slip_books"), window="forward",
                         bets=_int(rec.get("graded")), games=_int(rec.get("games")), dates=None, metrics=mets,
                         source="slip", artifact=artifact, as_of=record.get("generated_at"), family_pass=None))
@@ -623,7 +648,7 @@ def reason_line(row: Mapping[str, Any]) -> str:
              UNPROVEN: "Not proven", INSUFFICIENT: "Too few graded bets"}
     mets = row.get("metrics") or {}
     lead = next(((n, mets[k]) for n, k in (("CLV", "clv_pct"), ("ROI", "roi_pct"), ("Brier skill", "brier_skill"))
-                 if mets.get(k)), None)
+                 if isinstance(mets.get(k), Mapping) and isinstance(mets[k].get("value"), (int, float))), None)
     sample = row.get("sample") or {}
     bits = [words.get(str(row.get("status")), str(row.get("status")))]
     if lead:
@@ -670,6 +695,25 @@ def _price_evidence(row: Mapping[str, Any]) -> bool:
     return bool(m.get("roi_pct") or m.get("clv_pct"))
 
 
+# ONE CELL, ONE KEY (lane product-optimization-program, 2026-12-11; found checking board PR 278's keys). The sources
+# spell the same market differently: the scorecard writes NFL/NCAAF props with spaces ("passing yards"), the static
+# registry with underscores ("passing_yards"); NHL props reach the scorecard both as the model's code ("goals") and as
+# the OddsAPI key ("player_goals"). Matched by raw string, a reader of "nfl|passing yards|full|pregame" never saw the
+# registry's PROVEN_LOSES row, and the most-cautious merge could not see across them. `canonical_cell_key` is the
+# comparison form only: rows keep the key they were written with.
+_CANON_STRIP_PLAYER_PREFIX = frozenset({"nhl"})
+
+
+def canonical_cell_key(cell_key: Any) -> str:
+    parts = str(cell_key or "").strip().lower().split("|")
+    if len(parts) >= 2:
+        market = "_".join(parts[1].split())
+        if parts[0] in _CANON_STRIP_PLAYER_PREFIX and market.startswith("player_"):
+            market = market[len("player_"):]
+        parts[1] = market
+    return "|".join(parts)
+
+
 def grade_for(cell_key: str, rule: str | None = None, *, dims: Mapping[str, Any] | None = None,
               doc: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
     """The shared grade for one cell, or None when there is no current grade for it.
@@ -680,7 +724,8 @@ def grade_for(cell_key: str, rule: str | None = None, *, dims: Mapping[str, Any]
     doc = doc if doc is not None else load_latest()
     if not doc:
         return None
-    rows = [r for r in doc.get("rows") or [] if r.get("cell_key") == cell_key
+    want = canonical_cell_key(cell_key)
+    rows = [r for r in doc.get("rows") or [] if canonical_cell_key(r.get("cell_key")) == want
             and (dims is None or (r.get("dims") or {}) == dict(dims))]
     if rule is not None:
         if rule.endswith("@"):
@@ -697,6 +742,11 @@ def grade_for(cell_key: str, rule: str | None = None, *, dims: Mapping[str, Any]
     if not rows:
         return None
     rows = _static_rows_yield(rows)
+    # An INSUFFICIENT row carries no verdict, so it does not out-vote a decided one (2026-12-11, with the key
+    # canonicalisation above: NHL "points" PARITY on 200 games read INSUFFICIENT once a thin "player_points" row of
+    # the same stat joined it). It still stands when nothing is decided.
+    if any(str(r.get("status")) in _DECIDED for r in rows):
+        rows = [r for r in rows if str(r.get("status")) != INSUFFICIENT] or rows
     row = min(rows, key=lambda r: _STATUS_RANK.get(str(r.get("status")), 1))
     return {"cell_key": cell_key, "rule": row.get("rule"), "status": row.get("status"),
             "basis": row.get("status_basis"), "flags": row.get("flags") or [], "line": reason_line(row),
