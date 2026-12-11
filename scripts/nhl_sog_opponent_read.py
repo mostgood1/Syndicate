@@ -100,7 +100,7 @@ def ll(v, a, e):
 fit = [o for o in obs.values() if o["d"] < SPLIT]; test = [o for o in obs.values() if o["d"] >= SPLIT]
 best = min((ll(fit, a / 100, e / 10), a / 100, e / 10) for a in range(94, 121, 2) for e in range(0, 21, 2))
 print(" fit:", best)
-_, A, Eo = best
+_ll_ae, A, Eo = best
 for o in obs.values(): o["fx"] = poisson_p_over(o["line"], max(A * o["lam"] * o["of"] ** Eo, 1e-3)); o["lvl"] = poisson_p_over(o["line"], max(A * o["lam"], 1e-3))
 for nm, sel in (("held-out", lambda o: o["d"] >= SPLIT), ("newest 12-04..", lambda o: o["d"] >= "2026-12-04")):
     v = [o for o in obs.values() if sel(o)]
@@ -145,7 +145,7 @@ def ll3(v, a, k):
     return s / len(v)
 best = min((ll3(fit, a / 100, k), a / 100, k) for a in range(94, 115, 2) for k in (None, 50, 20, 10, 6, 4))
 print("  fit level/dispersion:", best)
-_, A, K = best
+_ll_ak, A, K = best
 for o in obs.values():
     lam = max(A * o["base"], 1e-3); o["ld"] = nb_p_over(o["line"], lam, K) if K else poisson_p_over(o["line"], lam)
 v = [o for o in obs.values() if o["d"] >= SPLIT]
