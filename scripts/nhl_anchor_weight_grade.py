@@ -135,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     day, end = Date.fromisoformat(args.start), Date.fromisoformat(args.end)
     while day <= end:
         d = day.isoformat()
-        starts = commence_times(_read_jsonl(root / "nhl_source" / "tracking" / "book_quotes" / f"{d}.jsonl"))
+        starts = commence_times(_read_jsonl(root / "nhl_source" / "tracking" / "book_quotes" / f"{d}.jsonl") or [])
         for row in load_rows(root / "nhl_source" / "data" / "processed" / f"predictions_{d}.period_freeze.csv"):
             commence = starts.get((_norm(row.get("home")), _norm(row.get("away"))))
             final = finals.final(row.get("home"), row.get("away"), commence) if commence else None
