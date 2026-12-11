@@ -1428,52 +1428,86 @@ def _withhold_pregame_probability(projection: dict, reason: str) -> int:
 # those pregame rows keep their projection and price, but their model probability and model edge are withheld with
 # a named reason, like a live row. Default OFF; it removes edges, so it is a betting change (risk reduction).
 NFL_PROP_MODEL_HOLD_ENV = "SYNDICATE_NFL_PROP_MODEL_HOLD"
-_NFL_PROP_MODEL_HOLD_GRADED = frozenset({
-    "player_reception_yds", "player_rush_yds", "player_pass_yds", "player_receptions",
-})
+# Cells are STATS, not market labels: the NFL book grid's `market` is the producer's DISPLAY label ("Receiving
+# Yards", `nfl/props._NFL_PROP_MARKET_TO_STAT`), while OddsAPI / exchange rows use keys ("player_reception_yds").
+# Both normalise to the stat through `_nfl_prop_cell`, so an env list may name either form.
+_NFL_PROP_MODEL_HOLD_GRADED = frozenset({"receiving_yards", "rushing_yards", "passing_yards", "receptions"})
+_NFL_ODDSAPI_PROP_STATS = {
+    "player_reception_yds": "receiving_yards", "player_rush_yds": "rushing_yards", "player_pass_yds": "passing_yards",
+    "player_receptions": "receptions", "player_rush_attempts": "rushing_attempts",
+    "player_pass_attempts": "passing_attempts", "player_pass_tds": "passing_tds",
+    "player_pass_interceptions": "interceptions", "player_anytime_td": "anytime_td",
+}
+
+
+def _nfl_prop_cell(market: Any) -> str:
+    raw = str(market or "").strip()
+    try:
+        from syndicate.features.nfl.props import _NFL_PROP_MARKET_TO_STAT
+    except Exception:  # pragma: no cover - deploy-skew guard; keys still map
+        _NFL_PROP_MARKET_TO_STAT = {}
+    by_label = {str(k).strip().casefold(): v for k, v in _NFL_PROP_MARKET_TO_STAT.items()}
+    key = raw.lower()
+    if key.endswith("_alternate"):
+        key = key[: -len("_alternate")]
+    return by_label.get(raw.casefold()) or _NFL_ODDSAPI_PROP_STATS.get(key) or key
 
 
 def _nfl_prop_model_hold_markets() -> frozenset:
-    return _hold_markets_from_env(NFL_PROP_MODEL_HOLD_ENV, _NFL_PROP_MODEL_HOLD_GRADED)
+    return _hold_markets_from_env(NFL_PROP_MODEL_HOLD_ENV, _NFL_PROP_MODEL_HOLD_GRADED, cell=_nfl_prop_cell)
 
 
 def _hold_nfl_prop_model_cells(grid: list) -> dict:
-    return _hold_prop_model_cells(grid, sport="nfl", markets=_nfl_prop_model_hold_markets(),
+    return _hold_prop_model_cells(grid, sport="nfl", markets=_nfl_prop_model_hold_markets(), cell=_nfl_prop_cell,
                                   evidence="graded below the de-vigged book (weeks 4-14)")
 
 
-# NHL sibling (lane board-memory-owner, 2026-12-11; NHL owner's graded evidence: the pregame prop model trails the
-# book on shots on goal, assists and points). Same shape, its own key so each loads on its own yes. Default OFF.
+# NHL sibling (lane board-memory-owner, 2026-12-11), its own key so each loads on its own yes. Default OFF.
+# NHL owner's grades (findings_2026-12-04_nhl_props_accuracy.md; Brier minus de-vigged book, first pregame
+# sightings, game-bootstrap CI95): SOG 11-21..12-09 n 2,870 / 140 games +0.00894 [+0.00375, +0.01371];
+# ASSISTS 11-21..12-03 n 1,859 / 101 games +0.0055 [+0.0015, +0.0097]; Polymarket player_assists ROI -10.6%
+# [-19.2, -0.0] over 34 games. NOT held: GOALS (Brier ties), SAVES (CI spans 0), and POINTS -- it also trails
+# (+0.00442 [+0.00087, +0.00791]) but stays live until its pre-registered 12-31 grade, which needs the recorder's
+# model probability. Cells are the NHL market CODES (`nhl/prop_projections.market_code`): the grid stores the code
+# ("SOG"), Polymarket rows the OddsAPI key ("player_assists"); both normalise.
 NHL_PROP_MODEL_HOLD_ENV = "SYNDICATE_NHL_PROP_MODEL_HOLD"
-_NHL_PROP_MODEL_HOLD_GRADED = frozenset({"player_shots_on_goal", "player_assists", "player_points"})
+_NHL_PROP_MODEL_HOLD_GRADED = frozenset({"SOG", "ASSISTS"})
+
+
+def _nhl_prop_cell(market: Any) -> str:
+    try:
+        from syndicate.features.nhl.prop_projections import market_code
+    except Exception:  # pragma: no cover - deploy-skew guard
+        return str(market or "").strip().upper()
+    return market_code(market) or str(market or "").strip().upper()
 
 
 def _nhl_prop_model_hold_markets() -> frozenset:
-    return _hold_markets_from_env(NHL_PROP_MODEL_HOLD_ENV, _NHL_PROP_MODEL_HOLD_GRADED)
+    return _hold_markets_from_env(NHL_PROP_MODEL_HOLD_ENV, _NHL_PROP_MODEL_HOLD_GRADED, cell=_nhl_prop_cell)
 
 
 def _hold_nhl_prop_model_cells(grid: list) -> dict:
-    return _hold_prop_model_cells(grid, sport="nhl", markets=_nhl_prop_model_hold_markets(),
-                                  evidence="graded below the book (NHL owner)")
+    return _hold_prop_model_cells(grid, sport="nhl", markets=_nhl_prop_model_hold_markets(), cell=_nhl_prop_cell,
+                                  evidence="graded below the de-vigged book (11-21..12-09)")
 
 
-def _hold_markets_from_env(env: str, graded: frozenset) -> frozenset:
-    raw = str(os.environ.get(env) or "").strip().lower()
-    if raw in {"", "0", "off", "false", "no"}:
+def _hold_markets_from_env(env: str, graded: frozenset, *, cell) -> frozenset:
+    raw = str(os.environ.get(env) or "").strip()
+    if raw.lower() in {"", "0", "off", "false", "no"}:
         return frozenset()
-    if raw in {"1", "on", "true", "yes", "graded"}:
+    if raw.lower() in {"1", "on", "true", "yes", "graded"}:
         return graded
-    return frozenset(part.strip() for part in raw.split(",") if part.strip())
+    return frozenset(cell(part.strip()) for part in raw.split(",") if part.strip())
 
 
-def _hold_prop_model_cells(grid: list, *, sport: str, markets: frozenset, evidence: str) -> dict:
+def _hold_prop_model_cells(grid: list, *, sport: str, markets: frozenset, cell, evidence: str) -> dict:
     from syndicate.features.shared.live_edge_policy import game_state_of
 
     held: dict[str, int] = {}
     for row in grid:
         if not isinstance(row, dict) or str(row.get("sport") or "").strip().lower() != sport:
             continue
-        market = str(row.get("market") or "").strip().lower()
+        market = cell(row.get("market"))
         if market not in markets:
             continue
         if game_state_of(row) in {"live", "in_progress", "final", "completed"}:

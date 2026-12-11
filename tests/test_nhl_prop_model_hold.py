@@ -17,13 +17,13 @@ def test_off_by_default(monkeypatch):
     assert be._nhl_prop_model_hold_markets() == frozenset()
 
 
-def test_graded_holds_sog_assists_points_only(monkeypatch):
+def test_graded_holds_sog_and_assists_only(monkeypatch):
     monkeypatch.setenv(ENV, "graded")
-    grid = [_row(m) for m in ("player_shots_on_goal", "player_assists", "player_points",
-                              "player_goals", "player_total_saves")]
+    # Grid rows carry codes; Polymarket rows carry OddsAPI keys. POINTS stays live until its 12-31 grade.
+    grid = [_row(m) for m in ("SOG", "ASSISTS", "player_assists", "POINTS", "player_points", "GOALS", "SAVES")]
     out = be._hold_nhl_prop_model_cells(grid)
     assert out["nhl_prop_model_hold_rows"] == 3
-    assert [r["projection"]["model_prob_over"] for r in grid] == [None, None, None, 0.57, 0.57]
+    assert [r["projection"]["model_prob_over"] for r in grid] == [None, None, None, 0.57, 0.57, 0.57, 0.57]
     assert grid[0]["projection"]["sim_model_prob_over"] == 0.57
 
 
@@ -31,12 +31,17 @@ def test_nfl_key_does_not_touch_nhl_and_vice_versa(monkeypatch):
     monkeypatch.setenv(be.NFL_PROP_MODEL_HOLD_ENV, "graded")
     monkeypatch.delenv(ENV, raising=False)
     monkeypatch.setattr(be, "_attach_projections_by_sport", lambda grid, **kw: {})
-    nhl = [_row("player_shots_on_goal")]
+    nhl = [_row("SOG")]
     be.attach_projections(nhl, sport="nhl", selected_date="2026-12-11")
     assert nhl[0]["projection"]["model_prob_over"] == 0.57
     monkeypatch.setenv(ENV, "graded")
-    nhl = [_row("player_shots_on_goal"), _row("player_points", state="live")]
+    nhl = [_row("SOG"), _row("ASSISTS", state="live")]
     cov = be.attach_projections(nhl, sport="nhl", selected_date="2026-12-11")
     assert nhl[0]["projection"]["model_prob_over"] is None
     assert nhl[1]["projection"]["model_prob_over"] == 0.57 or nhl[1]["projection"].get("sim_model_prob_over") == 0.57
     assert cov["nhl_prop_model_hold_rows"] == 1
+
+
+def test_explicit_list_accepts_codes_or_keys(monkeypatch):
+    monkeypatch.setenv(ENV, "player_goals,POINTS")
+    assert be._nhl_prop_model_hold_markets() == frozenset({"GOALS", "POINTS"})

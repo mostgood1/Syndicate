@@ -7,7 +7,7 @@ from syndicate.features.shared import board_enrichment as be
 ENV = be.NFL_PROP_MODEL_HOLD_ENV
 
 
-def _row(market="player_reception_yds", *, sport="nfl", state=None):
+def _row(market="Receiving Yards", *, sport="nfl", state=None):
     return {
         "sport": sport,
         "market": market,
@@ -23,9 +23,11 @@ def test_off_by_default(monkeypatch):
 
 def test_graded_holds_the_four_graded_pregame_cells(monkeypatch):
     monkeypatch.setenv(ENV, "graded")
-    grid = [_row(m) for m in ("player_reception_yds", "player_rush_yds", "player_pass_yds", "player_receptions")]
+    # The grid's own DISPLAY labels (measured on book_grid_2026-12-13) and OddsAPI keys both match.
+    grid = [_row(m) for m in ("Receiving Yards", "Rushing Yards", "Passing Yards", "Receptions",
+                              "player_reception_yds", "player_receptions_alternate")]
     out = be._hold_nfl_prop_model_cells(grid)
-    assert out["nfl_prop_model_hold_rows"] == 4
+    assert out["nfl_prop_model_hold_rows"] == 6
     for row in grid:
         p = row["projection"]
         assert p["model_prob_over"] is None and p["edge_vs_market_pct"] is None
@@ -35,7 +37,8 @@ def test_graded_holds_the_four_graded_pregame_cells(monkeypatch):
 
 def test_other_cells_sports_and_live_rows_untouched(monkeypatch):
     monkeypatch.setenv(ENV, "1")
-    grid = [_row("player_anytime_td"), _row("player_rush_attempts"), _row(sport="ncaaf"), _row(state="live")]
+    grid = [_row("Anytime TD"), _row("Rushing Attempts"), _row("player_rush_attempts"), _row(sport="ncaaf"),
+            _row(state="live")]
     out = be._hold_nfl_prop_model_cells(grid)
     assert out["nfl_prop_model_hold_rows"] == 0
     assert all(r["projection"]["model_prob_over"] == 0.58 for r in grid)
@@ -43,7 +46,7 @@ def test_other_cells_sports_and_live_rows_untouched(monkeypatch):
 
 def test_explicit_market_list(monkeypatch):
     monkeypatch.setenv(ENV, "player_rush_attempts")
-    grid = [_row("player_rush_attempts"), _row("player_reception_yds")]
+    grid = [_row("Rushing Attempts"), _row("Receiving Yards")]
     be._hold_nfl_prop_model_cells(grid)
     assert grid[0]["projection"]["model_prob_over"] is None
     assert grid[1]["projection"]["model_prob_over"] == 0.58
