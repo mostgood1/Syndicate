@@ -460,7 +460,10 @@ def sweep_slice(get: Callable[..., Any], series: str, lo: int, hi: int, *, budge
         stats["pages"] += 1
         markets = doc.get("markets") if isinstance(doc, dict) else None
         if not isinstance(markets, list):
-            raise SliceUnreadable(f"{series} [{lo},{hi}] page {stats['pages']}: {type(doc).__name__}")
+            why = dict(ms.LAST_FAILURE) if doc is None else {}
+            raise SliceUnreadable(f"{series} [{lo},{hi}] page {stats['pages']}: {type(doc).__name__}"
+                                  + (f" ({why.get('reason')} on {why.get('path')} after {why.get('attempts')} tries)"
+                                     if why else ""))
         for raw in markets:
             if not isinstance(raw, Mapping):
                 continue
@@ -860,7 +863,8 @@ def _run_locked(root: Path, *, get, now, lookback_s, max_pages, max_seconds, ser
         fh.write(json.dumps(summary, sort_keys=True) + "\n")
     print(f"[kalshi_combo_capture] {summary['status']} gets={summary['gets_total']} pages={summary['pages']} "
           f"kept={summary['kept_by_sport']} traded={summary['kept_traded_by_sport']} "
-          f"prints={summary['trades'].get('prints', 0)} errors={len(summary['errors'])} {summary['seconds']}s",
+          f"prints={summary['trades'].get('prints', 0)} errors={len(summary['errors'])} {summary['seconds']}s"
+          + (f" first_error={summary['errors'][0][:240]!r}" if summary['errors'] else ""),
           flush=True)
     return summary
 
