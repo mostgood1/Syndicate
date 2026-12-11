@@ -1154,3 +1154,25 @@ Same state copy and folds as §24, paired against post_mean (game bootstrap 1000
 
 The plain posterior mean (K_FLOOR 0.1) is best or tied in both folds; a 0.2 floor ties, so it is a free safety margin if
 the owner wants one; 0.3 and the midpoint give accuracy back. The §24 lead stands as written. Read-only; betting change no.
+
+## §26 Shared cell grade: one cell, one key; slip rows read; thin rows do not out-vote `[2026-12-11 ~9:30 PM CST 12-10, session a9fdc75f]`
+
+Found checking board PR 278's keys against the fleet's `cell_grades_latest.json` (12-10 12:45Z build, 761 rows):
+
+1. **Spellings.** The scorecard writes NFL props as "passing yards", the registry as "passing_yards"; NHL props reach
+   the scorecard as "goals" and "player_goals" (two cells of one stat). `grade_for` matched raw strings, so
+   `nfl|passing yards|full|pregame` read INSUFFICIENT and never saw the registry's PROVEN_LOSES. New
+   `canonical_cell_key` (lower, market spaces -> "_", NHL "player_" prefix dropped) is the comparison form; rows keep
+   their written key. Fleet effect: 6 NFL pregame prop cells INSUFFICIENT -> PROVEN_LOSES (the registry row);
+   4 NHL cells INSUFFICIENT -> PARITY / UNPROVEN.
+2. **Slip rows.** `rows_from_slip` read `roi` as a fraction and sport/market/phase from the record, but
+   `bet_slip.summarize` writes roi_pct / roi_lo95 / roi_hi95 (percent) and no keys: the 12-10 row was ROI None,
+   CI [-1525, +3742], key `*|*|full|*`. Now reads the record's shape and keys from `bet_slip.GRADE_KEYS`
+   (P_nhl_assists -> `nhl|assists|full|pregame`); the old shape still reads as before.
+3. **`reason_line` crashed** on a metric whose value is None (that slip row): `grade_for` raised. Readers wrap it
+   (the Bet slip in try/except), so the effect was a silently missing grade; it now skips such a metric.
+4. **INSUFFICIENT no longer out-votes a decided row** in the most-cautious merge (it carries no verdict). It still
+   stands when nothing is decided. Fleet effect: 24 cells INSUFFICIENT -> PARITY; none to PROVEN_BEATS, so no green.
+
+All readers are off / shadow (SYNDICATE_CELL_GRADE_READERS), so nothing live changes; board's PR 278 inherits the
+matching. Tests in tests/test_cell_grade_readers.py. Betting change no.
