@@ -1115,10 +1115,10 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: unit: off == today byte-for-byte; on drops rows with game_time <= now; every odds row carries commence_time
 - Blocked by: none
 
-### closed-lane-archive-20261211-0335 — CLOSED 2026-12-11 (GOAL MET: 1 blocks archived) — opened 2026-12-11 — session 0aa2fd8b-428a-4bf4-83f2-831be99901bd
+### closed-lane-archive-20261211-0755 — CLOSED 2026-12-11 (GOAL MET: 1 blocks archived) — opened 2026-12-11 — session 890de5ec-a85a-4769-9012-2218747a7199
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
-- Verdict: GOAL MET. Moved closed-lane-archive-20261210-2115 (owner d7e3e7da idle 373m, block 379m); ncaaf-bowls waits (owner 443e058e idle 45m < 240m). Table in `.syndicate/log/2026-12-11.md`.
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261211-0335` (owner 0aa2fd8b idle 241m, block 257m). Deferred `ncaaf-bowls` (owner 443e058e idle 45m < 240m). Table and invariants in `.syndicate/log/2026-12-11.md`. Betting change no.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1172,6 +1172,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261210-1440` — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session a76b79d9-6fce-42ca-8f18-e3ff185d7170
 - `closed-lane-archive-20261210-1640` — CLOSED 2026-12-10 (GOAL MET: 4 blocks archived) — opened 2026-12-10 — session d4abc664-e3a3-4e9c-ba1f-0aff4306d9df
 - `closed-lane-archive-20261210-2115` — CLOSED 2026-12-10 (GOAL MET: 2 blocks archived) — opened 2026-12-10 — session d7e3e7da-ae3c-4f8d-8cc1-7c10bc6e1a1e
+- `closed-lane-archive-20261211-0335` — CLOSED 2026-12-11 (GOAL MET: 1 blocks archived) — opened 2026-12-11 — session 0aa2fd8b-428a-4bf4-83f2-831be99901bd
 - `college-live-totals-without-anchor` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-polymarket-tokens` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-pregame-margin-width` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
