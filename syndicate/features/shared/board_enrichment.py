@@ -31,6 +31,7 @@ import inspect
 import json
 import os
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -1352,6 +1353,9 @@ def _enforce_live_edge_policy(grid: list) -> dict:
 
     cleared = 0
     withheld = 0
+    kickoff_hits = 0
+    kickoff_fallback = _kickoff_fallback_enabled()
+    now = datetime.now(timezone.utc)
     reasons: dict[str, int] = {}
     for row in grid:
         # `dict`, not `Mapping`: this module does not import `Mapping`, and the
@@ -1367,6 +1371,10 @@ def _enforce_live_edge_policy(grid: list) -> dict:
         if not has_edge and not in_scope:
             continue
         reason = live_edge_unavailable_reason(row)
+        if not reason and in_scope and kickoff_fallback:
+            reason = _kickoff_passed_reason(row, now=now)
+            if reason:
+                kickoff_hits += 1
         if not reason:
             continue
         if has_edge:
@@ -1382,11 +1390,52 @@ def _enforce_live_edge_policy(grid: list) -> dict:
             withheld += _withhold_pregame_probability(projection, reason)
     # Reported even when zero: a counter that only appears on failure cannot
     # confirm the sweep ran, which is the rule this repo keeps relearning.
-    return {
+    out = {
         "live_edge_enforced_rows": cleared,
         "live_edge_enforced_reasons": reasons,
         "live_probability_withheld_rows": withheld,
     }
+    if kickoff_fallback:
+        out["live_edge_kickoff_fallback_rows"] = kickoff_hits
+    return out
+
+
+# KICKOFF FALLBACK (lane board-memory-owner, 2026-12-11; football-owner lead, findings_2026-12-11_nfl_live_props.md).
+# `live_edge_unavailable_reason` keys on the row's joined `game.state` only and ALLOWS unknown state. The NFL props
+# fetcher keeps started games in scope for 4.5 h and rewrites the week CSV with in-play lines, so a prop row whose
+# chip join missed (or whose chip still reads pregame in the first minutes) kept the pregame sim's probability and
+# edge against an in-play line. With this switch on, a row in LIVE_PROBABILITY_WITHHELD_SPORTS whose own LATEST
+# `commence_time` is past by the grace, and whose projection is not live-aware, is treated as in-play. Default OFF:
+# it removes edges, so it is a betting change (risk reduction) and loads only with the user's yes.
+KICKOFF_FALLBACK_ENV = "SYNDICATE_LIVE_EDGE_KICKOFF_FALLBACK"
+_KICKOFF_FALLBACK_GRACE_SECONDS = 120
+
+
+def _kickoff_fallback_enabled() -> bool:
+    return str(os.environ.get(KICKOFF_FALLBACK_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _kickoff_passed_reason(row: dict, *, now: datetime) -> str | None:
+    from syndicate.features.shared.live_edge_policy import game_state_of, projection_is_live_aware
+
+    state = game_state_of(row)
+    if state in {"live", "in_progress", "final", "completed"} or projection_is_live_aware(row):
+        return None
+    game = row.get("game") if isinstance(row.get("game"), dict) else {}
+    starts = []
+    for raw in (row.get("commence_time"), game.get("start_time_utc")):
+        try:
+            start = datetime.fromisoformat(str(raw or "").replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        starts.append(start if start.tzinfo else start.replace(tzinfo=timezone.utc))
+    if not starts:
+        return None
+    latest = max(starts)
+    if (now - latest).total_seconds() < _KICKOFF_FALLBACK_GRACE_SECONDS:
+        return None
+    return (f"kickoff passed ({latest.strftime('%Y-%m-%dT%H:%MZ')}) while game state reads "
+            f"{state or 'unknown'}: a pregame projection cannot be priced against an in-play line")
 
 
 # THE LIVE WIN% IS WITHHELD TOO, NOT ONLY THE EDGE `[2026-10-15, lane live-winpct-blank]`. User decision in chat,
