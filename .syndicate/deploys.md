@@ -66269,3 +66269,12 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - measured 16:05Z: is-enabled=disabled, is-active=failed; 6379 held by the fleet's redis (pid 92249, started by the 14:46Z up), dbsize 20,792.
 - revert: `systemctl enable redis-server` as root -- but then reconcile which store is authoritative before any reboot.
 - verify: the next reboot's `up` line in logs/fleet_events.jsonl is followed by redis_start and the keyvalue dbsize is ~20k, not ~0.
+## 2026-12-11 04:40:07Z (10:40 PM CST 12-10) -- ff 013d3ce2d -> fb2f8719a + ENV (S/AN revert, live maker-only pause, 45-line append kit) drained full down/up -- lane down-kills-supervisor-jobs (fleet-ops-owner)
+- betting change: yes (BC-126, OUTSIDE WINDOW: revert S+AN; risk reductions = maker-only pause, PR 272 kickoff fallback, PR 276 NFL prop model hold). Loaded 04:40:50Z.
+- approvals: each kit line cites the user's own words (spec.txt comments); 272 'Merge and load all' 01:33:20Z, 276 card pick 03:45:25Z, S/AN + pause cards 12-08, verified by id.
+- locks: 3 claims (holder down-kills-supervisor-jobs), joint preflight CLEAR 04:39:16Z on fb2f8719a with --betting-change yes --outside-window; ran 21 min before the planned 05Z because the joint CLEAR came early.
+- kits: revert/pause/append applied 04:39:40Z (env_sha16 b46ddfae -> bb6ad501), append check 45 present / 0 conflicts; INPLAY_ENTRIES line gone; ARMED lines unchanged.
+- down 04:40:07Z rc 0 (killed kalshi-combo-capture started 04:30Z; reruns 20 min after up); Start-ScheduledTask 04:40:41Z.
+- measured 04:40:50Z: healthz 200; all 3 roles code=fb2f8719 restarts=0; drain cleared; redis dbsize 20,650 (baseline 20,644); 0 Tracebacks since the down on all roles.
+- env compare (before = run/env_before_1211.json): web +34 / -PORTFOLIO_MAX_POSITIONS; refresh-worker +31 / -LIVE_STAKE_MULTIPLIER, PORTFOLIO_MAX_POSITIONS changed (back to 25); live-odds-worker +23 / -INPLAY_ENTRIES -PORTFOLIO_MAX_POSITIONS, INPLAY_ENTRY_ORDER_DOLLARS changed (5 -> 3). Every added key is a kitted line; LIVE_MAKER_ONLY, KICKOFF_FALLBACK, NFL_PROP_MODEL_HOLD on all 3 roles.
+- verify: per-switch readings in C:\SyndicateProd\w1211_kits\after_up_readings_1211.txt (kickoff_fallback rows, nfl_prop_model_hold_rows, CHEAT_SHEET fleet_env_switches, clv_games, UEFA live projection, JSON fast path, warm paths); recorded in the fleet-ops-owner lane as taken.

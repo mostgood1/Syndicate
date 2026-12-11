@@ -426,6 +426,8 @@ def settle_from_score(record: Mapping[str, Any], away_score: int, home_score: in
         if side not in {"yes", "no"}:
             return None
         return "win" if (away_score > 0 and home_score > 0) == (side == "yes") else "loss"
+    if SCORECARD.asian_grading_on():  # quarter lines settle as two half-stake legs (default off)
+        return SCORECARD.grade_asian(record, away_score, home_score)
     return SCORECARD.grade(record, away_score, home_score)
 
 
@@ -558,7 +560,9 @@ def grade_population(
         if result == "push":
             skip(sport, "push")
             continue
-        outcome = 1.0 if result == "win" else 0.0
+        # A half win / half loss (a quarter line, SYNDICATE_SCORECARD_ASIAN_GRADING) keeps its direction's label:
+        # every leg that did not push won (lost). Its pnl below is half the stake.
+        outcome = 1.0 if result in ("win", "half_win") else 0.0
         fair = view["fair_probability"]
         edge = view["model_edge_pct"]
         p_model = None
@@ -567,7 +571,7 @@ def grade_population(
         price = SCORECARD._as_float(shaped["price"])
         pnl = None
         if price is not None and price != 0:
-            pnl = (SCORECARD.decimal_odds(price) - 1.0) if outcome else -1.0
+            pnl = SCORECARD.result_pnl(result, price)
         graded.append({
             "date": day,
             "sport": sport,
@@ -582,6 +586,7 @@ def grade_population(
             # against its fair (a loss is -1 at any price), so without this the price-shopping
             # edge -- the one that sizes live money -- cannot be graded at all.
             "price": price,
+            **({"half": True} if result in ("half_win", "half_loss") else {}),
         })
     if ungraded_by_sport is not None:
         ungraded_by_sport.update({name: dict(counts) for name, counts in sorted(by_sport.items())})

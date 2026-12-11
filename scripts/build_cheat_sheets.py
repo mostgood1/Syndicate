@@ -445,6 +445,45 @@ def align_data_root(data_root: Path) -> str | None:
     return None
 
 
+#: The sheets' own switches reach this builder from the fleet's env file (cheat-sheets, 2026-12-10). The builder runs
+#: from Windows tasks (`\SyndicateCheatSheets`, `...Picks`, `...Tomorrow`) that export only SYNDICATE_DATA_ROOT, so a
+#: `SYNDICATE_SHEETS_*` key loaded on the fleet -- the NCAAB held-out totals (PR 198), the exchange prices on Value rows,
+#: the NHL pick lead time (PR 267) -- never reached the code that reads it. A key already in this process's env wins;
+#: otherwise the value refresh-worker sees in `<data root>/../local_production.env` (global key, then
+#: `REFRESH_WORKER__KEY`). Absent there too = absent here = the code's own default (off). Same rule as
+#: `reconcile_cheat_sheets.inherit_fleet_switches`.
+SHEET_SWITCH_PREFIX = "SYNDICATE_SHEETS_"
+SHEET_SWITCH_ROLE = "refresh-worker"
+
+
+def inherit_sheet_switches(data_root: Path, env: dict | None = None) -> dict[str, str]:
+    """Copy every `SYNDICATE_SHEETS_*` key refresh-worker sees in the fleet's local env file into `env` (default
+    os.environ) when unset there. What was taken; {} when the file is absent or unreadable."""
+    import importlib.util
+
+    env = os.environ if env is None else env
+    taken: dict[str, str] = {}
+    try:
+        lp = sys.modules.get("local_production")
+        if lp is None:  # registered BEFORE exec: its dataclasses look their module up in sys.modules
+            spec = importlib.util.spec_from_file_location("local_production", REPO_ROOT / "scripts" / "local_production.py")
+            lp = importlib.util.module_from_spec(spec)
+            sys.modules["local_production"] = lp
+            spec.loader.exec_module(lp)
+        path = Path(data_root).parent / lp.ENV_FILE_NAME
+        if not path.exists():
+            return taken
+        view, _scoped = lp.role_local_view(lp.parse_env_file(path), SHEET_SWITCH_ROLE)
+    except Exception as exc:  # noqa: BLE001 - a sheet must still build on an unreadable env file
+        print(f"CHEAT_SHEET fleet_env_switches unreadable: {type(exc).__name__}", flush=True)
+        return taken
+    for key, value in view.items():
+        if key.startswith(SHEET_SWITCH_PREFIX) and key not in env:
+            env[key] = value
+            taken[key] = value
+    return taken
+
+
 _NAME_SUFFIX = frozenset({"jr", "sr", "ii", "iii", "iv", "v"})
 
 
@@ -1368,6 +1407,8 @@ def main(argv: list[str] | None = None) -> int:
     if refusal:
         print(f"REFUSING: {refusal}", flush=True)
         return 2
+    taken = inherit_sheet_switches(data_root)
+    print(f"CHEAT_SHEET fleet_env_switches taken={sorted(taken.items())}", flush=True)
     if args.picks_only:
         return main_picks_only(args, data_root)
     lock = acquire_build_lock(data_root, holder=f"full-build {args.date or 'today'}", wait_seconds=120)

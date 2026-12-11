@@ -1118,3 +1118,61 @@ not just soccer, with the table's own grader (`scripts/fit_cell_calibration.py g
 - Owner: the #847 table is lane `cell-calibration-847d-fixes` (area live-rail). Changing `served_k` changes the
   served live probability, so it is a BETTING CHANGE: window + LOAD YES. Kit: `scratchpad kpair.py` (copied to the
   lead). Betting change no (read-only).
+
+## §25 Quarter (Asian) lines graded as binary bets `[2026-12-10 ~6:00 PM CST, session a9fdc75f]`
+
+Soccer owner's report via the coordinator: `layer2_live_scorecard.grade` (which `bucket_search.settle_from_score` and so
+the nightly scorecard use) settles a quarter line (n.25 / n.75) as ONE bet, so a half win books a full win and a half
+loss a full loss.
+
+- Built default-off: `SYNDICATE_SCORECARD_ASIAN_GRADING` (absent / anything but on|1|true|yes = off = today).
+  `grade_asian` settles the two half-stake legs (L-0.25, L+0.25) and returns half_win / half_loss; `result_pnl` books
+  them at half the stake; the Brier label keeps its direction (y=1 for half_win), the no-push definition the soccer
+  Asian-lines PRICING uses. Wired in `bucket_search.settle_from_score` / `grade_population` (rows gain `half: true`)
+  and in the scorecard's own `settle` / `summarize`. Tests `tests/test_scorecard_asian_grading.py` (off != on).
+- PR 232 (`SYNDICATE_LIVE_SOCCER_ASIAN_LINES`, live_gameline_join) is PRICING only: the model's no-push probability.
+  It does not touch grading, so it does not cover this.
+- Measured on the fleet (population 11-12..12-09, soccer game rows at a quarter line, 20 kickoff dates, read 12-10):
+  5,816 priced graded rows; 1,572 (27%) are half results; ROI -3.70% (binary) vs -3.08% (legs). Binary is slightly
+  HARSHER in aggregate, so nothing has been flattered overall.
+- Depends on it: no soccer spreads/totals cell is PROVEN_BEATS (cell_grades 12-10: live spreads and totals UNPROVEN on
+  Brier, ROI +28.6% / +23.7% include quarter rows; pregame INSUFFICIENT; registry PROVEN_LOSES), so no green or Bet
+  slip level rests on these ROIs today. The optimizer's ROI-validated stake/rank adjustments read the same pnl, so
+  loading the switch is treated as a BETTING CHANGE (window + LOAD YES). `bet_slip.settle_game_line` has the same
+  binary rule; no soccer slip rule exists (lead to bet-slip). Betting change no (built off).
+
+### §24a The middle options lose to the plain posterior mean `[2026-12-10 ~5:50 PM CST, session a9fdc75f]`
+
+Same state copy and folds as §24, paired against post_mean (game bootstrap 1000; + = worse than post_mean):
+
+| arm | fit before 11-24 | fit before 11-17 |
+|---|---|---|
+| served (upper bound) | +0.00064 [+0.00024, +0.00102] | +0.00122 [+0.00044, +0.00196] |
+| post_mean, floored at 0.2 | -0.00003 [-0.00016, +0.00011] | +0.00017 [-0.00010, +0.00042] |
+| post_mean, floored at 0.3 | +0.00008 [-0.00020, +0.00036] | +0.00059 [+0.00002, +0.00115] |
+| midpoint of the two | +0.00021 [+0.00001, +0.00040] | +0.00038 [-0.00000, +0.00076] |
+
+The plain posterior mean (K_FLOOR 0.1) is best or tied in both folds; a 0.2 floor ties, so it is a free safety margin if
+the owner wants one; 0.3 and the midpoint give accuracy back. The §24 lead stands as written. Read-only; betting change no.
+
+## §26 Shared cell grade: one cell, one key; slip rows read; thin rows do not out-vote `[2026-12-11 ~9:30 PM CST 12-10, session a9fdc75f]`
+
+Found checking board PR 278's keys against the fleet's `cell_grades_latest.json` (12-10 12:45Z build, 761 rows):
+
+1. **Spellings.** The scorecard writes NFL props as "passing yards", the registry as "passing_yards"; NHL props reach
+   the scorecard as "goals" and "player_goals" (two cells of one stat). `grade_for` matched raw strings, so
+   `nfl|passing yards|full|pregame` read INSUFFICIENT and never saw the registry's PROVEN_LOSES. New
+   `canonical_cell_key` (lower, market spaces -> "_", NHL "player_" prefix dropped) is the comparison form; rows keep
+   their written key. Fleet effect: 6 NFL pregame prop cells INSUFFICIENT -> PROVEN_LOSES (the registry row);
+   4 NHL cells INSUFFICIENT -> PARITY / UNPROVEN.
+2. **Slip rows.** `rows_from_slip` read `roi` as a fraction and sport/market/phase from the record, but
+   `bet_slip.summarize` writes roi_pct / roi_lo95 / roi_hi95 (percent) and no keys: the 12-10 row was ROI None,
+   CI [-1525, +3742], key `*|*|full|*`. Now reads the record's shape and keys from `bet_slip.GRADE_KEYS`
+   (P_nhl_assists -> `nhl|assists|full|pregame`); the old shape still reads as before.
+3. **`reason_line` crashed** on a metric whose value is None (that slip row): `grade_for` raised. Readers wrap it
+   (the Bet slip in try/except), so the effect was a silently missing grade; it now skips such a metric.
+4. **INSUFFICIENT no longer out-votes a decided row** in the most-cautious merge (it carries no verdict). It still
+   stands when nothing is decided. Fleet effect: 24 cells INSUFFICIENT -> PARITY; none to PROVEN_BEATS, so no green.
+
+All readers are off / shadow (SYNDICATE_CELL_GRADE_READERS), so nothing live changes; board's PR 278 inherits the
+matching. Tests in tests/test_cell_grade_readers.py. Betting change no.

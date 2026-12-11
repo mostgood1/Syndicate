@@ -6110,6 +6110,13 @@
                       const calTitle = shown !== confidence
                         ? ` title="${escapeHtml(`Calibrated for this market from graded results (k ${numeric(item.cal_k)?.toFixed(2) ?? "?"}: the share of the sim's disagreement with the no-vig fair that has paid off). Raw sim ${Math.round(confidence * 100)}%.`)}"`
                         : "";
+                      // A DISPLAY-ONLY MODEL NUMBER (2026-12-10; `display_model_probability`, stamped only with
+                      // SYNDICATE_BOARD_DISPLAY_MODEL_PROB on): shown in the row's own side, marked unmeasured, with
+                      // no edge or EV -- `confidence` stays null, so sorting and every badge read it as before.
+                      const displayOnly = shown === null ? numeric(item.display_model_probability) : null;
+                      if (displayOnly !== null && displayOnly > 0 && displayOnly < 1) {
+                        return `<div class="board-blotter__sim-prob board-blotter__muted" title="${escapeHtml("Our simulation's number for this side. Not yet graded against results, so it is shown only: no edge, EV or ranking uses it.")}">${Math.round(displayOnly * 100)}% <span class="board-blotter__muted">unmeasured</span></div>`;
+                      }
                       return `<div class="board-blotter__sim-prob${offScaleGap !== null ? " board-blotter__muted" : ""}"${calTitle}>${shown !== null ? Math.round(shown * 100) + "%" + (shown !== confidence ? " cal." : "") + (offScaleGap !== null ? " (set aside)" : "") : "&mdash;"}</div>`;
                     })()}
                     ${projectedDisplay && !/%$/.test(projectedDisplay) ? `<div class="board-blotter__muted"${projectionIsPregameOnLive(item) ? ` title="${escapeHtml(PREGAME_ON_LIVE_TITLE)}"` : ""}>${projectionIsPregameOnLive(item) ? "pregame proj" : "proj"} ${escapeHtml(projectedDisplay)}</div>` : ""}

@@ -617,3 +617,26 @@ run_done=2026-12-08T00:40:17Z
 ```
 
 The one-retry rule applies only to a VALID PARTIAL run, so there was no `1207d` run. Coverage is no longer what blocks this reading; only the missing baseline is. No later task re-runs it. No recommendation.
+
+## 15. Re-read on the real gap, recovered 2026-12-10 (VALID: run 1207c scored against the 11-27 baseline; soccer owner, session 93ceb7ae)
+
+Section 14's run `1207c` scored all 225 played big-5 outage matches (11-01..12-07, each with a true close). It was not recorded only because `repro69.py` looked for the 11-18 baseline `C:\tmp\ustale_1118\stageA`, which is gone. The 11-27 interim run `C:\tmp\u845_reread\1127\stageA` had already reproduced that baseline exactly (section 11: SA and U0 identical on all 69, max difference 0). So I re-pointed the check at it (a copy of `repro69.py` with only the baseline path changed):
+
+```
+old 69 reproduced: 117 identical, 0 differ, max |dLL| 0.00e+00; new now rows 225
+```
+
+All 117 of the 11-27 rows are identical in 1207c (harness `f997482a4`, which adds the SH arm and changes nothing for SA/U0). The chain holds: 1118 = 1127 on the 69, and 1127 = 1207c on the 117. The 1207c numbers are therefore a reading. Readouts: `C:\tmp\u845_reread\1207c\sa_now_readout.txt` and `sh_now.py` on `1207c\stageA`, read 2026-12-11 03:40Z.
+
+Rounds in (the more-missing club's matches since 10-31): median 2, max 5, with {0: 36, 1: 49, 2: 49, 3: 48, 4: 37, 5: 6}.
+
+| per match, 225 matches | 1X2 re-fit | 1X2 fixed map | O/U 2.5 |
+|---|---|---|---|
+| SA (goals splice) − U0 (frozen, today) | −0.0004 [−0.0102, +0.0095] | −0.0006 [−0.0101, +0.0094] | −0.0024 [−0.0130, +0.0083] |
+| SH (shots splice, K-xg) − U0 | **−0.0049 [−0.0150, +0.0050]** | −0.0052 [−0.0153, +0.0048] | −0.0060 [−0.0183, +0.0053] |
+| SH − SA | −0.0045 [−0.0106, +0.0009] | −0.0046 [−0.0109, +0.0008] | −0.0037 [−0.0078, −0.0002] |
+
+- SA − U0 by rounds in: 0 +0.0026 (the link offset, section 11), 1 +0.0013, 2 −0.0070, 3 +0.0010, 4 +0.0003, 5 +0.0057 (n 6). On rounds in ≥ 1: −0.0010 [−0.0127, +0.0107], n 189.
+- By league (SA − U0): epl −0.0163 [−0.0378, +0.0023], la_liga +0.0062, bundesliga +0.0032, serie_a +0.0058, ligue_1 +0.0016.
+- **Reading:** on the real gap, neither splice is measurably better or worse than the frozen ratings yet. The shots splice's point estimate favours it over frozen and over goals in every column, and it beats the goals splice on O/U (CI excludes 0). At 225 matches, a ±0.005 effect is still inside the CI. Stage A (section 0) puts the frozen cost at +0.0067 [+0.0023, +0.0114] at 8 rounds and the splice's advantage at −0.0054 at 8. Most clubs reach 6-7 rounds by the 12-22 window. Understat was still down at 2026-12-11T03:43Z (`understat_state=down`, since 2026-11-18T19:22:04Z, `last_reason=non_json`).
+- **Recommendation (the user's decision, todo #845):** queue K with K-xg (`SYNDICATE_SOCCER_UNDERSTAT_SPLICE=1` + `SYNDICATE_SOCCER_UNDERSTAT_SPLICE_XG=shots`, both GLOBAL) for the 12-22 window, on the same condition: Understat still down at batch time. It is a betting change. The real-gap reading shows no harm, and the backtest's benefit grows with the gap. Without it, the big five go into January rated on rows that stop at 10-31.

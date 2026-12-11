@@ -21,7 +21,7 @@ import os
 
 import math
 import zlib
-from typing import Dict, Optional
+from typing import Dict, Optional, Tuple
 
 from .contracts import HockeyGameFeatures, HockeyGamePrediction, HockeyMarketLines
 from .game_market_sim import SimConfig as GameMarketSimConfig
@@ -153,6 +153,30 @@ def period_pmfs_enabled() -> bool:
     return str(os.environ.get(ENV_PERIOD_PMFS) or "").strip().lower() in {"1", "true", "on", "yes"}
 
 
+ENV_PERIOD_LEVEL = "SYNDICATE_NHL_PERIOD_LEVEL"
+
+
+def period_level_factors() -> Optional[Tuple[float, float, float]]:
+    """`SYNDICATE_NHL_PERIOD_LEVEL="p1,p2,p3"` -> per-period multipliers for the PERIOD pmfs only. Absent/invalid = OFF.
+
+    Lane `nhl-period-lines`, 2026-12-11. The period lambdas run ~0.2 goals/game LOW in P1/P2 against 477 actual games
+    and the books' implied period means; the full game hides it behind the market anchor, the period lines do not
+    (findings_2026-12-04_nhl_period_lines.md). On: a SECOND draw with the scaled lambdas, same seed, replaces only
+    `period_pmfs`; every full-game number comes from the unscaled draw, unchanged. Pre-registered factors 1.060,
+    1.050, 1.000 are graded as a shadow arm at the 12-23 read; this switch loads only if that passes, in a window.
+    """
+    raw = str(os.environ.get(ENV_PERIOD_LEVEL) or "").strip()
+    if not raw:
+        return None
+    try:
+        vals = tuple(float(x) for x in raw.split(","))
+    except ValueError:
+        return None
+    if len(vals) != 3 or any(not (0.5 <= v <= 1.5) for v in vals):
+        return None
+    return vals  # type: ignore[return-value]
+
+
 ENV_TEAM_GOAL_PMFS = "SYNDICATE_NHL_TEAM_GOAL_PMFS"
 
 
@@ -208,6 +232,14 @@ def build_game_prediction(
     probs = simulate_from_period_lambdas(
         home_periods=hp, away_periods=ap, total_line=total_line, puck_line=puck_line, cfg=cfg
     )
+    level = period_level_factors() if probs.get("period_pmfs") else None
+    if level is not None:
+        scaled = simulate_from_period_lambdas(
+            home_periods=[x * f for x, f in zip(hp, level)], away_periods=[x * f for x, f in zip(ap, level)],
+            total_line=total_line, puck_line=puck_line, cfg=cfg,
+        )
+        if scaled.get("period_pmfs"):
+            probs = {**probs, "period_pmfs": scaled["period_pmfs"]}
 
     if "expected_home_goals" in probs:
         # calibrated: projected goals are the SETTLED expectation (regulation + the OT/SO goal)

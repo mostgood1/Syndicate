@@ -2931,6 +2931,11 @@ def _calibrate_model_edge(
     return edge, stamps
 
 
+def display_model_prob_enabled() -> bool:
+    """`SYNDICATE_BOARD_DISPLAY_MODEL_PROB` (absent = OFF): publish a projection's display-only number for the page."""
+    return str(os.environ.get("SYNDICATE_BOARD_DISPLAY_MODEL_PROB") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _model_prob_for_side(row: Mapping[str, Any], side: Any = None) -> float | None:
     """The model's probability for THIS ROW'S OWN side.
 
@@ -5584,6 +5589,20 @@ def _layer2_board_columns(
             model_prob = one
     if model_prob is not None:
         columns["model_probability"] = model_prob
+    elif display_model_prob_enabled():
+        # A DISPLAY-ONLY MODEL NUMBER (lane surface-consistency-oversight, 2026-12-10, handoff from board-memory).
+        # `SYNDICATE_NHL_PERIOD_PMFS` (loaded 12-08) publishes the NHL P1-P3 rows' number as
+        # `projection["display_prob_over"]` and keeps `model_prob_over` None, so nothing ranks, prices or sizes on it --
+        # and the Sim cell, which reads only `model_probability` / `confidence`, showed a dash. With
+        # `SYNDICATE_BOARD_DISPLAY_MODEL_PROB` on (absent = OFF) it rides as `display_model_probability`, in the row's
+        # own side by the same `_model_prob_for_side`, under a name no edge, EV, gate or stake reads. The page marks
+        # it unmeasured.
+        shown = _as_float(projection.get("display_prob_over"))
+        if shown is not None:
+            side_prob = _model_prob_for_side({**row, "projection": {**projection, "model_prob_over": shown}})
+            if side_prob is not None and 0.0 < side_prob < 1.0:
+                columns["display_model_probability"] = round(side_prob, 4)
+                columns["display_model_basis"] = str(projection.get("basis") or "display_only")
 
     # `Win%` MUST BE A WIN PROBABILITY. It was the books-quoting multiplier.
     #

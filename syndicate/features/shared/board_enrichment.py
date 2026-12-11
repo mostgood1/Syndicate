@@ -31,6 +31,7 @@ import inspect
 import json
 import os
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -1352,6 +1353,9 @@ def _enforce_live_edge_policy(grid: list) -> dict:
 
     cleared = 0
     withheld = 0
+    kickoff_hits = 0
+    kickoff_fallback = _kickoff_fallback_enabled()
+    now = datetime.now(timezone.utc)
     reasons: dict[str, int] = {}
     for row in grid:
         # `dict`, not `Mapping`: this module does not import `Mapping`, and the
@@ -1367,6 +1371,10 @@ def _enforce_live_edge_policy(grid: list) -> dict:
         if not has_edge and not in_scope:
             continue
         reason = live_edge_unavailable_reason(row)
+        if not reason and in_scope and kickoff_fallback:
+            reason = _kickoff_passed_reason(row, now=now)
+            if reason:
+                kickoff_hits += 1
         if not reason:
             continue
         if has_edge:
@@ -1382,11 +1390,52 @@ def _enforce_live_edge_policy(grid: list) -> dict:
             withheld += _withhold_pregame_probability(projection, reason)
     # Reported even when zero: a counter that only appears on failure cannot
     # confirm the sweep ran, which is the rule this repo keeps relearning.
-    return {
+    out = {
         "live_edge_enforced_rows": cleared,
         "live_edge_enforced_reasons": reasons,
         "live_probability_withheld_rows": withheld,
     }
+    if kickoff_fallback:
+        out["live_edge_kickoff_fallback_rows"] = kickoff_hits
+    return out
+
+
+# KICKOFF FALLBACK (lane board-memory-owner, 2026-12-11; football-owner lead, findings_2026-12-11_nfl_live_props.md).
+# `live_edge_unavailable_reason` keys on the row's joined `game.state` only and ALLOWS unknown state. The NFL props
+# fetcher keeps started games in scope for 4.5 h and rewrites the week CSV with in-play lines, so a prop row whose
+# chip join missed (or whose chip still reads pregame in the first minutes) kept the pregame sim's probability and
+# edge against an in-play line. With this switch on, a row in LIVE_PROBABILITY_WITHHELD_SPORTS whose own LATEST
+# `commence_time` is past by the grace, and whose projection is not live-aware, is treated as in-play. Default OFF:
+# it removes edges, so it is a betting change (risk reduction) and loads only with the user's yes.
+KICKOFF_FALLBACK_ENV = "SYNDICATE_LIVE_EDGE_KICKOFF_FALLBACK"
+_KICKOFF_FALLBACK_GRACE_SECONDS = 120
+
+
+def _kickoff_fallback_enabled() -> bool:
+    return str(os.environ.get(KICKOFF_FALLBACK_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _kickoff_passed_reason(row: dict, *, now: datetime) -> str | None:
+    from syndicate.features.shared.live_edge_policy import game_state_of, projection_is_live_aware
+
+    state = game_state_of(row)
+    if state in {"live", "in_progress", "final", "completed"} or projection_is_live_aware(row):
+        return None
+    game = row.get("game") if isinstance(row.get("game"), dict) else {}
+    starts = []
+    for raw in (row.get("commence_time"), game.get("start_time_utc")):
+        try:
+            start = datetime.fromisoformat(str(raw or "").replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        starts.append(start if start.tzinfo else start.replace(tzinfo=timezone.utc))
+    if not starts:
+        return None
+    latest = max(starts)
+    if (now - latest).total_seconds() < _KICKOFF_FALLBACK_GRACE_SECONDS:
+        return None
+    return (f"kickoff passed ({latest.strftime('%Y-%m-%dT%H:%MZ')}) while game state reads "
+            f"{state or 'unknown'}: a pregame projection cannot be priced against an in-play line")
 
 
 # THE LIVE WIN% IS WITHHELD TOO, NOT ONLY THE EDGE `[2026-10-15, lane live-winpct-blank]`. User decision in chat,
@@ -1418,6 +1467,84 @@ def _withhold_pregame_probability(projection: dict, reason: str) -> int:
         f"pregame sim probability withheld on an in-play line ({reason}); kept as `sim_model_prob_over`",
     )
     return 1
+
+
+# NFL PREGAME PROP MODEL HOLD (lane board-memory-owner, 2026-12-11). The football owner graded the NFL pregame prop
+# model against the de-vigged pregame book, weeks 4-14, 145 games: it LOSES on every yard and count market it graded
+# (dBrier receiving yards +0.014, rushing yards +0.022, passing yards +0.055, receptions +0.014; all CIs clear of
+# zero). The board still served it: 850 of 1,230 NFL prop rows on the 12-11 01:57Z board carried a positive model
+# edge. Per CELL (sport x market x pregame), never the sport: with the switch set to a market list (or `graded`),
+# those pregame rows keep their projection and price, but their model probability and model edge are withheld with
+# a named reason, like a live row. Default OFF; it removes edges, so it is a betting change (risk reduction).
+NFL_PROP_MODEL_HOLD_ENV = "SYNDICATE_NFL_PROP_MODEL_HOLD"
+# Cells are STATS, not market labels: the NFL book grid's `market` is the producer's DISPLAY label ("Receiving
+# Yards", `nfl/props._NFL_PROP_MARKET_TO_STAT`), while OddsAPI / exchange rows use keys ("player_reception_yds").
+# Both normalise to the stat through `_nfl_prop_cell`, so an env list may name either form.
+_NFL_PROP_MODEL_HOLD_GRADED = frozenset({"receiving_yards", "rushing_yards", "passing_yards", "receptions"})
+_NFL_ODDSAPI_PROP_STATS = {
+    "player_reception_yds": "receiving_yards", "player_rush_yds": "rushing_yards", "player_pass_yds": "passing_yards",
+    "player_receptions": "receptions", "player_rush_attempts": "rushing_attempts",
+    "player_pass_attempts": "passing_attempts", "player_pass_tds": "passing_tds",
+    "player_pass_interceptions": "interceptions", "player_anytime_td": "anytime_td",
+}
+
+
+def _nfl_prop_cell(market: Any) -> str:
+    raw = str(market or "").strip()
+    try:
+        from syndicate.features.nfl.props import _NFL_PROP_MARKET_TO_STAT
+    except Exception:  # pragma: no cover - deploy-skew guard; keys still map
+        _NFL_PROP_MARKET_TO_STAT = {}
+    by_label = {str(k).strip().casefold(): v for k, v in _NFL_PROP_MARKET_TO_STAT.items()}
+    key = raw.lower()
+    if key.endswith("_alternate"):
+        key = key[: -len("_alternate")]
+    return by_label.get(raw.casefold()) or _NFL_ODDSAPI_PROP_STATS.get(key) or key
+
+
+def _nfl_prop_model_hold_markets() -> frozenset:
+    raw = str(os.environ.get(NFL_PROP_MODEL_HOLD_ENV) or "").strip().lower()
+    if raw in {"", "0", "off", "false", "no"}:
+        return frozenset()
+    if raw in {"1", "on", "true", "yes", "graded"}:
+        return _NFL_PROP_MODEL_HOLD_GRADED
+    return frozenset(_nfl_prop_cell(part) for part in raw.split(",") if part.strip())
+
+
+def _hold_nfl_prop_model_cells(grid: list) -> dict:
+    from syndicate.features.shared.live_edge_policy import game_state_of
+
+    markets = _nfl_prop_model_hold_markets()
+    held: dict[str, int] = {}
+    for row in grid:
+        if not isinstance(row, dict) or str(row.get("sport") or "").strip().lower() != "nfl":
+            continue
+        market = _nfl_prop_cell(row.get("market"))
+        if market not in markets:
+            continue
+        if game_state_of(row) in {"live", "in_progress", "final", "completed"}:
+            continue  # the live sweep owns these
+        projection = row.get("projection")
+        if not isinstance(projection, dict):
+            continue
+        reason = (f"nfl pregame {market} model graded below the de-vigged book (weeks 4-14): "
+                  "model probability and edge held")
+        touched = False
+        if projection.get("edge_vs_market_pct") is not None or projection.get("edge_vs_line") is not None:
+            projection["edge_vs_market_pct"] = None
+            projection["edge_vs_line"] = None
+            projection.setdefault("edge_unavailable_reason", reason)
+            touched = True
+        probability = projection.get("model_prob_over")
+        if probability is not None:
+            projection.setdefault("sim_model_prob_over", probability)
+            projection["model_prob_over"] = None
+            projection.setdefault("model_prob_over_unavailable_reason", reason)
+            touched = True
+        if touched:
+            projection["model_cell_held"] = True
+            held[market] = held.get(market, 0) + 1
+    return {"nfl_prop_model_hold_rows": sum(held.values()), "nfl_prop_model_hold_by_market": held}
 
 
 _OUT_PLAYER_FEED_ROOTS = {
@@ -1574,6 +1701,12 @@ def attach_projections(grid: list, *, sport: str, selected_date: str) -> dict:
         coverage["live_edge_enforcement"] = "failed"
     else:
         coverage.update(enforced)
+    if sport == "nfl" and _nfl_prop_model_hold_markets():
+        try:
+            coverage.update(_hold_nfl_prop_model_cells(grid))
+        except Exception:
+            _LOGGER.exception("NFL_PROP_MODEL_HOLD_FAILURE sport=%s", sport)
+            coverage["nfl_prop_model_hold"] = "failed"
     if sport in _OUT_PLAYER_FEED_ROOTS:
         try:
             coverage.update(_flag_out_player_props(grid, sport=sport, selected_date=selected_date))

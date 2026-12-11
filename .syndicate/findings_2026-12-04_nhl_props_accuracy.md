@@ -259,3 +259,114 @@ Commands:
 - FAIL: the ROI CI95 upper bound < 0, or Brier skill <= 0. INCONCLUSIVE: otherwise, or < 60 games. That extends once to 01-13
   with no other change.
 - Promotion on a clean PASS is a betting change (window + LOAD YES). Nothing changes on the rail or slips before then.
+
+## 2026-12-10 ~7:30 PM CST: SOG props, the sim IGNORES the opponent's shots allowed (mechanism gap; small price gain)
+
+Scripts:
+- `scripts/nhl_sog_opponent_read.py` runs on Windows. It reads `C:\tmp\nhl_sog\` (graded.jsonl, gamelog.json), built from fleet files with the extract/gamelog/grade copies in that folder.
+- `scripts/nhl_sog_team_elasticity.py` runs on the fleet.
+- Population: SOG pregame first sightings 11-05..12-09, graded with the scorecard's NHL settler, 10,284 graded rows (5,075 keys with 5+ prior games).
+- Opponent factor: the opponent's prior shots allowed per game, shrunk to league with 10 pseudo-games, divided by league.
+
+**The mechanism gap: the projection does not respond to the opponent's shots allowed.**
+- Team-level elasticity, measured on 106 team-games from the fleet `props_recommendations_all_markets` sums vs box scores:
+
+  | quantity | own shots-for | opponent shots-allowed |
+  |---|---|---|
+  | projected team SOG | +0.82 | **-0.06** |
+  | actual team SOG | +0.75 | **+0.71** |
+
+- The level is low too: projected 25.7 vs actual 27.5 per team-game.
+- At player level, the served/market lambda ratio falls as the opponent leaks more shots (slope -0.86). It is 1.10 vs the stingiest opponents and 0.89 vs the leakiest. The market's own lambda rises with the factor (+0.06..+0.46 by window), and realised over-minus-fair is flat across the bins. So the book prices the opponent and our sim does not.
+
+**What a fix buys: small.**
+- Fitted on dates before 11-21: lambda' = 1.04 x lambda x factor^0.6.
+- Held out (11-21..12-09, 2,870 rows, 140 games), Brier minus market goes from +0.00894 to +0.00845. On 12-04..12-09 it goes from +0.00959 to +0.00833.
+- The CIs overlap heavily, and the sim stays well behind the market (same conclusion as the 12-04 w* reading).
+- Not built as a price change.
+- The engine-level fix is the right home: feed opponent shot suppression into the event engine's shot generation, not a post-hoc multiplier. It is logged as a lead for the engine, with this table as its acceptance check: projected opponent elasticity should move from about 0 toward about +0.7.
+
+## 2026-12-10 ~8:30 PM CST: SOG opponent shots-allowed scaling BUILT default-off (`SYNDICATE_NHL_SOG_OPP_SUPPRESSION`)
+
+**Re-fit with the level held at 1.0** (`scripts/nhl_sog_opponent_read.py`, last section; fit on dates before 11-21, held out 11-21..12-09, 2,870 rows, 140 games). Paired game-bootstrap results:
+
+| base | fitted e | Brier minus market (held out) | paired difference |
+|---|---|---|---|
+| sim alone | 0.6 | +0.00894 -> +0.00813 | -0.00081 [-0.00155, -0.00009] |
+| sim + season blend (0.6 sim / 0.4 season average) | 0.5 | +0.00394 -> +0.00324 | -0.00070 [-0.00131, -0.00008] |
+
+Both CIs exclude 0. The model remains behind the market, but by less.
+
+**Built:** `syndicate/features/nhl/prop_opp_suppression.py`, hooked in `scripts/build_nhl_artifacts.build_props_for_date` after the season blend.
+- What it does: SOG lambda is multiplied by factor^0.5. The factor is the opponent's prior regular-season shots allowed per game (skater sog from the box-score cache), shrunk with 10 pseudo-games, divided by the league average.
+- Absent switch = off, with byte-identical output.
+- Tests: `tests/test_nhl_prop_opp_suppression.py` has 5 tests, including the producer off != on reachability test. The season-blend tests still pass (10 in total).
+- On the fleet's real cache (before 12-11): 32 teams, factors 0.865 (CAR) to 1.083 (VAN), applied multipliers 0.93..1.04.
+- Input: the same `ingestion_cache` the season blend already reads (disk-backed under the data root).
+- **Betting change** (it moves served SOG prices): load only in a window with LOAD YES, together with or after `SYNDICATE_NHL_PROP_SEASON_BLEND`. e = 0.5 was fitted on top of the blend.
+- After-load reading: on 14+ slates after the load, SOG Brier minus market vs the pre-load served number (the props blend Z reading). Also re-run `scripts/nhl_sog_team_elasticity.py` and expect the projected opponent elasticity to rise from ~0 to ~+0.5.
+
+## 2026-12-10 ~9:30 PM CST: POINTS props, opponent goals-allowed term: NULL (not built)
+
+- Method: `scripts/nhl_points_opponent_read.py`, the SOG read pointed at points. 10,378 graded points first sightings 11-05..12-09. The factor is the opponent's prior goals allowed per game, shrunk and divided by league.
+- Unlike SOG, the sim already responds to the opponent here: served elasticity is +0.19..+0.28, against the market's +0.37..+0.49, so the gap is small.
+- Fit on dates before 11-21 with the level fixed, then held out 11-21..12-09 (140 games):
+  - Sim alone: e 1.3, paired +0.00044 [-0.0017, +0.0026].
+  - On top of the season blend: e 1.4, paired +0.00024 [-0.0021, +0.0026].
+  - Neither helps.
+- A market-plus-opponent tilt (market lambda x factor^0.5) beats the market on the fit window (-0.0010 [-0.0019, -0.0001]) and on 12-04..12-09 (-0.0020 [-0.0036, -0.0004]). It is flat on the larger held-out window (+0.00005 [-0.0008, +0.0009]), so it is unstable and not a cell.
+- Nothing built. Points stays under the pre-registered 12-31 forward grade.
+
+## 2026-12-10 ~10:15 PM CST: which NHL prop edges on the board were never graded against their venue (coordinator question)
+
+Board read (`/api/board/layer1?sport=nhl`, 12-11 ~02:35Z, 11 games, 2 pregame):
+- Pregame prop rows carrying `edge_vs_market_pct`: SOG 44, POINTS 49, ASSISTS 46, GOALS 33, SAVES 10, and the Polymarket player_assists 24 / player_points 28 / player_goals 1. Live prop rows carry none (pregame number, display only).
+- The book-side markets (SOG/POINTS/ASSISTS/GOALS/SAVES) are graded against the de-vigged book: the 12-04 table above, the 12-10 SOG and points reads, and evaluation's scorecard.
+- The board's `model_skill.status` still says "unmeasured" on every one except SAVES. That label is stale against the graded evidence, which says the model is behind the book on SOG, assists and points.
+- The Polymarket `player_*` rows had NOT been graded by the NHL owner. Graded now: 2,346 first sightings 12-04..12-09, 34 games, scorecard settler.
+
+| market | Brier model minus Polymarket fair | ROI betting the model side at the Polymarket price |
+|---|---|---|
+| player_assists | -0.019 [-0.035, -0.005] | -10.6% [-19.2, -0.0] |
+| player_points | -0.024 [-0.040, -0.008] | +14.9% [-3.8, +41.5] (edge > 0.06: +22.2% [-3.8, +55.0]) |
+| player_goals | +0.001 [-0.003, +0.005] | -27.3% (edge > 0.06: -20.2% [-32.3, -8.8]) |
+
+- Reading:
+  - The model "beats" the Polymarket fair on Brier because that fair is a poor price. Many quotes sit at -900 / +1000 asks, which makes the comparison weak, not tradable.
+  - At the actual prices, assists and goals lose. Points is positive but its CI spans 0.
+  - Points agrees with evaluation's book-side points cell (+20% on 31 games).
+- PRE-REGISTRATION ADDENDUM (frozen now, secondary to the 12-31 points grade above): the same rule on Polymarket `player_points` pregame first sightings.
+  - Window: games 12-10..12-30. Bet the model side at the quoted Polymarket price when model minus fair > 0.
+  - PASS needs >= 60 games and an ROI CI95 lower bound > 0. It is read on 12-31 beside the book-side grade.
+- Nothing changes on the rail before then.
+
+## 2026-12-10 ~11:00 PM CST: SOG level and dispersion after the blend + opponent fix: no new build
+
+Base: the season blend (0.6 sim / 0.4 season) times opponent factor^0.5, i.e. what loads if both switches load. Held out 11-21..12-09, 140 games. `scripts/nhl_sog_opponent_read.py`, last sections.
+
+- **By line (held out), model / fair / hit:**
+  - 1.5: 0.504 / 0.524 / 0.523
+  - 2.5: 0.421 / 0.447 / 0.413
+  - 3.5: 0.415 / 0.451 / 0.348 (n 158)
+  - The model sits ~2-4 pp under the book's P(over) at every line. Realised hits land between them, or below both at 3.5.
+- **Level alone is NULL.** A Poisson level fit chooses 1.02; held-out paired +0.00016 [-0.0003, +0.0006].
+- **Dispersion "helps" but is not real dispersion.** NB k 4 x level 1.10 cuts held-out Brier minus market from +0.00324 to +0.00148 (paired -0.0018 [-0.0027, -0.0009]). But the unbounded fit runs to k 1.5 x 1.28, the degenerate flat-distribution case the 12-04 section already warned about.
+  - Measured per-player SOG dispersion is near-Poisson: pooled var/mean 1.07 over 240 skaters with 20+ games and mean > 1.5, median NB k ~48.
+  - So k 4 is not the outcome's spread. It mixes over the model's own lambda uncertainty, which is shrinkage toward the market by another route.
+  - That job belongs to the existing cell calibration (#847, `SYNDICATE_CELL_CALIBRATION_DISPLAY` / `_RANK_STAKE`, evaluation's switches) and to board's PR 277 SOG hold. It does not belong in the sim.
+- Not built. The remaining SOG gap needs per-player signal the sim lacks (line deployment changes, PP1 shifts within the game). That is a lead only.
+
+## 2026-12-11 ~3:30 AM CST: next-cell hunt -- SAVES and GOALS props: no cell (read-only)
+
+- **Recorder inventory, pregame first sightings 10-16..12-11.** goals 19.5k, points 17.2k, SOG 16.6k, assists 15.5k, saves 2.2k (largest model-vs-fair gap, 0.10), Polymarket player_* ~1.1k each; game h2h / totals / spreads ~0.7k each.
+- **SAVES** (scorecard settler, 681 over-side lines, 229 games):
+  - Model leans UNDER by 7 pp (lambda 23.2 vs fair-implied 24.1); the over hits at the fair rate.
+  - Brier minus market: <11-21 +0.0193 [+0.0018, +0.0360]; >=11-21 +0.0029 [-0.0126, +0.0185].
+  - A walk-forward level fix (x1.06, fit <11-21) is held-out paired +0.0007 [-0.0138, +0.0162]. NULL, not built.
+  - Same shots-level cause as the SOG section (model team shots 25.7 vs 27.5). If the SOG fixes load on 12-22, re-read saves after.
+- **GOALS** (11,160 graded): ROI betting the model side by edge bucket, both windows:
+  - The [0, 0.02) longshot-over bucket loses ~-48%.
+  - 0.02-0.05 is flat; 0.05-0.10 is -13..-15%.
+  - >= 0.10 is +9.9% on the fit window, but -24.8% [-45.8, -3.6] held out.
+  - No cell.
+- Nothing built; betting change no.
