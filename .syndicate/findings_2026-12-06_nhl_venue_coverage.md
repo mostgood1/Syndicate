@@ -289,3 +289,21 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   - At 0.40, every game sits within about 1 pp of Kalshi's mid, inside its spread on most of them.
 - **Reading.** This is a price-agreement check, not a graded result: one snapshot, no outcomes. It agrees with the 12-08 three-way read (books' regulation draw) and the season rate. Today the live model over-prices OT by ~3.5-4 pp.
 - The 12-21 tie-weight read remains the gate. This is supporting evidence for it. Nothing changed; betting change no.
+
+## 2026-12-11 ~8:10 AM CST: 12-22 readiness replay of SYNDICATE_NHL_TIE_WEIGHT=0.40 on production inputs
+
+- **Method.** Ran `build_nhl_artifacts.py --date 2026-12-11 --props` on a scratch copy of the fleet's `nhl_source/data`.
+  - The scratch `SYNDICATE_DATA_ROOT` had no store backend and the `PERIOD_PMFS=1` switch set. The fleet was untouched, and the scratch was deleted afterwards.
+  - Arms: off, then `TIE_WEIGHT=0.40`. The on arm also set `CLUB_SAVES_RELIEF=1`, but that has no effect in the producer: it lives in `prop_rungs.py` (board rows behind `PROP_RUNG_ROWS`), and its unit tests cover it.
+- **Result (4 games).** All four games moved:
+
+  | game | P(home ML) off -> on | P(total over) off -> on |
+  |---|---|---|
+  | NYR@DET | 0.5368 -> 0.5388 | 0.4310 -> 0.4262 |
+  | CGY@PHI | 0.5595 -> 0.5628 | 0.3798 -> 0.3745 |
+  | NYI@CAR | 0.7143 -> 0.7242 | 0.4629 -> 0.4600 |
+  | LAK@SJS | 0.4431 -> 0.4400 | 0.4771 -> 0.4716 |
+
+  - Fewer ties push the favourite's moneyline up. Fewer overtime goals push the total down.
+  - The props output had the same 732 rows.
+- **Verdict.** The tie-weight switch is reachable on real inputs, and its direction matches the design. It is ready for 12-22 with LOAD YES.
