@@ -46,3 +46,33 @@ New `C:\SyndicateProd\railmon\evcheck\g1_ledger_shadow.py` (read-only). It takes
 Per day (ledger): 12-01 134, 12-02 125, 12-03 33, 12-04 48, 12-05 186, 12-06 67, 12-07 34, 12-08 69, 12-09 46, 12-10 13. So 12-10 was not 0 in the ledger.
 
 Caveat: the two are different populations. The ledger's first sighting is the minute a gap opens. The rail sees it at the next 20-minute tick, by which time it is often gone or reduced. The ledger count includes gaps no rail reader would have seen. It is the better count for the MODEL; the rail sample stays the count for what a user is SHOWN. Both are now logged nightly: close_auto.py runs g1_ledger_shadow.py after green_cell (logged as `g1_ledger ...`, inside try, and does not affect rc; backup close_auto.py.bak-20261211). No cadence change, no fleet change, betting change no.
+
+## Follow-up 2026-12-11 ~13:20Z: the G1 edge lives in the first ~2 minutes
+`railmon/evcheck/g1_decay.py` (read-only) takes each ledger first sighting (n = 755 / 222 games, 12-01..12-10) and grades the same (game, line, side) again at +2, +5, +10 and +20 min. Each later grade uses the fair of the first ledger row at least that many minutes later, and within 120 s of it.
+
+| lag | n | games | hit | fair | hit-fair CI90 | still >= 10 pp |
+|---|---|---|---|---|---|---|
+| +0 | 755 | 222 | 0.629 | 0.510 | [+0.070, +0.168] | 755/755 |
+| +2 min | 253 | 135 | 0.538 | 0.512 | [-0.037, +0.090] | 95/253 |
+| +5 min | 184 | 105 | 0.587 | 0.515 | [+0.001, +0.147] | 50/184 |
+| +10 min | 124 | 77 | 0.581 | 0.532 | [-0.033, +0.131] | 23/124 |
+| +20 min | 45 | 31 | 0.533 | 0.565 | [-0.194, +0.129] | 7/45 |
+
+The later rows exist only while the book still quotes that line. That is survivorship: n falls fast as the main line moves off. Among the survivors, fair drifts toward our side (0.510 -> 0.565), so the book moves to the model.
+
+The first-sighting edge is not a stale-quote artefact. By quote age at the first sighting:
+
+| quote age | n | games | hit | fair | CI90 |
+|---|---|---|---|---|---|
+| 0-30 s | 297 | 158 | 0.663 | 0.513 | [+0.091, +0.207] |
+| 30-60 s | 292 | 152 | 0.586 | 0.508 | [+0.013, +0.146] |
+| 60-120 s | 166 | 112 | 0.645 | 0.506 | [+0.064, +0.222] |
+
+Reading: the G1 value sits in the minute a gap opens. A 20-minute rail sample sees what is left (+2.8 pp [-5.7, +11.6]). This is in-sample (10 days), so it is not yet a basis for anything that bets.
+
+**Pre-registration (forward, 12-11..12-24 slates; read on or after 12-25):** ledger G1 at +0 by `g1_ledger_shadow.py` (unchanged), restricted to days >= 12-11.
+- PASS if games >= 150 and the hit-fair CI90 lower bound is > 0.
+- FAIL if the CI90 upper bound is < +0.03.
+- Otherwise HOLD and extend to 01-07.
+
+A PASS makes this a case for a latency-first surface ("a gap just opened" on the rail, and execution's own call). It does not make it a load by itself. Betting change: no.
