@@ -45,3 +45,13 @@ def test_nfl_key_does_not_touch_nhl_and_vice_versa(monkeypatch):
 def test_explicit_list_accepts_codes_or_keys(monkeypatch):
     monkeypatch.setenv(ENV, "player_goals,POINTS")
     assert be._nhl_prop_model_hold_markets() == frozenset({"GOALS", "POINTS"})
+
+
+def test_recorder_keeps_writing_mp_on_held_sog_and_assists(monkeypatch):
+    from syndicate.features.shared import opportunity_population_ledger as ledger
+
+    monkeypatch.setenv(ENV, "graded")
+    grid = [dict(_row("SOG"), side="over"), dict(_row("player_assists"), side="over")]
+    be._hold_nhl_prop_model_cells(grid)
+    assert [r["projection"]["model_prob_over"] for r in grid] == [None, None]
+    assert [ledger._raw_model_probability(r) for r in grid] == [0.57, 0.57]
