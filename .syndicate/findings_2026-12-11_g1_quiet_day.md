@@ -31,3 +31,18 @@ Coordinator: "The G1 cell added no new flags on 12-10, so look into why."
 There is no defect. The cell is thin because it rests on the slate size and a 20-minute sample of a signal that lasts a few minutes. No action: G1 keeps grading. If the coordinator wants G1 to grow faster, the lever is reading cadence (more frequent railmon readings during the college window), not the model or the display.
 
 Scripts: `C:\SyndicateProd\research\exit_window_1209\g1_main.py`, `g1_join.py` (run in WSL).
+
+## Follow-up 2026-12-11 ~11:20Z: count G1 from the ledger instead of a faster rail cadence
+The coordinator suggested a faster railmon cadence. Instead of making the Windows renderer do more, I checked parity first: 217 of the 219 rail NCAAB full-totals flags from 12-08..12-10 match the ledger's newest row on the same line, with a median |gap - ledger edge| of 0.36 pp (p90 3.4). The ledger therefore already holds the rail's signal at about 1-minute cadence.
+
+New `C:\SyndicateProd\railmon\evcheck\g1_ledger_shadow.py` (read-only). It takes the main line (fair nearest 0.5 per batch) and the first sighting per (game, line, side) at |edge| >= 10, priceable, with quote <= 120 s. It grades on the railmon final chips with a game bootstrap.
+
+| G1 since 12-01 | n | games | hit | fair | hit-fair CI90 |
+|---|---|---|---|---|---|
+| rail sample (green_cell, 12-11 close) | 90 | 74 | 0.533 | 0.505 | [-0.057, +0.116] |
+| ledger, every sighting | 755 | 222 | 0.629 | 0.510 | [+0.070, +0.168] |
+| ledger, gap >= 20 | 42 | 34 | 0.714 | 0.499 | [+0.096, +0.336] |
+
+Per day (ledger): 12-01 134, 12-02 125, 12-03 33, 12-04 48, 12-05 186, 12-06 67, 12-07 34, 12-08 69, 12-09 46, 12-10 13. So 12-10 was not 0 in the ledger.
+
+Caveat: the two are different populations. The ledger's first sighting is the minute a gap opens. The rail sees it at the next 20-minute tick, by which time it is often gone or reduced. The ledger count includes gaps no rail reader would have seen. It is the better count for the MODEL; the rail sample stays the count for what a user is SHOWN. Both are now logged nightly: close_auto.py runs g1_ledger_shadow.py after green_cell (logged as `g1_ledger ...`, inside try, and does not affect rc; backup close_auto.py.bak-20261211). No cadence change, no fleet change, betting change no.
