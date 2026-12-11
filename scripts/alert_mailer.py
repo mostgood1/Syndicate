@@ -59,6 +59,27 @@ MAX_QUEUED_SECONDS = 24 * 3600
 MAX_OUTBOX = 200
 SMTP_TIMEOUT_SECONDS = 20
 SUBJECT_PREFIX = "[Syndicate]"
+# SYNDICATE_ALERT_DELAY_BANNER (absent = OFF; lane fleet-ops-owner, 2026-12-11). On 12-11 the host lost name
+# resolution 06:02-07:48Z: every send failed for 1 h 40 min and the first email after it (07:50Z) read like fresh
+# news. With the switch on, the outbox remembers when sending started failing, and the first email that gets out
+# says so: how long the fleet could not email, how many attempts failed, and the last error.
+DELAY_BANNER_ENV = "SYNDICATE_ALERT_DELAY_BANNER"
+
+
+def delay_banner_enabled(env: dict[str, str] | None = None) -> bool:
+    value = (env if env is not None else os.environ).get(DELAY_BANNER_ENV, "")
+    return str(value).strip().lower() in {"1", "on", "true", "yes"}
+
+
+def _delay_banner(out: dict[str, Any], now: dt.datetime) -> str:
+    since = out.get("failing_since")
+    if not since:
+        return ""
+    minutes = max(0, int((now - dt.datetime.fromisoformat(since)).total_seconds() // 60))
+    err = (out.get("last_error") or {}).get("error") or "unknown"
+    return (f"DELAYED: the fleet could not send email from {since} for {minutes} min "
+            f"({int(out.get('failed_attempts') or 0)} failed attempts; last error: {err}). "
+            "The alerts below were held during that time; check whether each is still current.")
 
 
 def config_path(home: Path) -> Path:
@@ -152,6 +173,7 @@ def flush(outbox: dict[str, Any], config: dict[str, Any], now: dt.datetime,
         (expired if age > MAX_QUEUED_SECONDS else queue).append(item)
     summary: dict[str, Any] = {"sent": [], "failed": [], "expired": len(expired), "held": 0,
                                "enabled": config["enabled"], "reason": config["reason"]}
+    banner_on = delay_banner_enabled()
     if config["enabled"]:
         for kind in sorted({i["kind"] for i in queue}, key=lambda k: (k != "alert", k)):
             if len(sent_at) >= MAX_SENDS_PER_HOUR:
@@ -159,6 +181,10 @@ def flush(outbox: dict[str, Any], config: dict[str, Any], now: dt.datetime,
                 break
             items = [i for i in queue if i["kind"] == kind]
             subject, body = _compose(kind, items)
+            banner = _delay_banner(out, now) if banner_on else ""
+            if banner:
+                subject, body = (subject.replace(SUBJECT_PREFIX, f"{SUBJECT_PREFIX} DELAYED", 1)[:240],
+                                 f"{banner}\n\n{body}")
             try:
                 sender(config, subject, body)
             except (smtplib.SMTPException, OSError, socket.timeout) as exc:
@@ -171,10 +197,15 @@ def flush(outbox: dict[str, Any], config: dict[str, Any], now: dt.datetime,
             summary["sent"].append({"kind": kind, "subject": subject, "items": len(items)})
     out["queue"] = queue
     out["sent_at"] = sent_at
-    if summary["sent"]:
-        out["last_sent_at"] = now.isoformat()
     if summary["failed"]:
         out["last_error"] = {"at": now.isoformat(), **summary["failed"][-1]}
+        out.setdefault("failing_since", now.isoformat())
+        out["failed_attempts"] = int(out.get("failed_attempts") or 0) + len(summary["failed"])
+    if summary["sent"]:
+        out["last_sent_at"] = now.isoformat()
+        if not summary["failed"]:  # a clean flush ends the streak
+            out.pop("failing_since", None)
+            out.pop("failed_attempts", None)
     summary["queued"] = len(queue)
     return out, summary
 
