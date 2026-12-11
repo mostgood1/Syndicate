@@ -20698,3 +20698,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved soccer-live-lane-age-ceiling, mls-ratings-season-rollover, closed-lane-archive-20261210-1040, closed-lane-archive-20261210-1239 (owner_liveness SAFE at 240m). Waited: 1 slug, reason in log/2026-12-10.md.
+
+### closed-lane-archive-20261210-2115 — CLOSED 2026-12-10 (GOAL MET: 2 blocks archived) — opened 2026-12-10 — session d7e3e7da-ae3c-4f8d-8cc1-7c10bc6e1a1e
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE for 2 of 3 CLOSED; moved closed-lane-archive-20261210-1440, closed-lane-archive-20261210-1640. ncaaf-bowls WAIT (owner idle 16m). Table in .syndicate/log/2026-12-10.md.
