@@ -1098,16 +1098,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - WORK 2026-12-08 ~4:55 PM CST: BUILT DEFAULT-OFF on PR 232 (branch claude/project-thread-fu4pic). (1) `SYNDICATE_LIVE_SOCCER_ASIAN_LINES`: price_distribution_market prices soccer whole/quarter lines as q = win/(win+lose) over the half-stake legs; half lines unchanged; display path shares it. Fleet ledger 12-05..12-08 replay (survival from neighbouring half lines, same tick): spreads whole -16.7 -> -2.0 pp (n 2,956), totals whole -19.4 -> -7.7 (n 1,907; half baseline -4.9), spreads quarter +7.2 -> +0.7 (n 990), totals quarter +2.1 -> -4.6 (n 478). Falsification (> 3 pp below half) NOT met: totals whole 2.9 pp under. BETTING change when set: window + Amyn's LOAD YES. (2) `SYNDICATE_SOCCER_LIVE_BTTS_HISTORY` (record only, betting change no): live BTTS prob + sims into projection_history for a forward grade vs in-play books (12-07: 454 in-play btts quotes incl. Pinnacle/Polymarket). Live corners stays unpriced (H36 2026-11-15: +0.0099 [-0.0053, +0.0268] vs book). Tests 18 + 3 new, 173 related pass. Lead: other sports' whole lines have the same push shape (NFL key numbers) -> coordinator.
 - MERGED 2026-12-08 ~4:47 PM CST (user Amyn 'ok to merge 232', CI pytest-baseline + test pass): PR 232 squash f1bd1e8bd on main. Both switches default-off, NOT LOADED. To load: SYNDICATE_LIVE_SOCCER_ASIAN_LINES=on on the roles running the live join (BETTING change: betting-change window + Amyn's LOAD YES); SYNDICATE_SOCCER_LIVE_BTTS_HISTORY=on on the soccer live poller's role (record only, betting change no; needs the user's load go + the fleet env recipe). Merge itself: betting change no.
 
-### ncaaf-bowls — CLOSED 2026-12-11 (GOAL MET: PR 261 merged 948d04302, display loads at the 12-11 up; owed readings moved to football-owner) — opened 2026-12-09 — session 443e058e-51b8-4f19-ab6d-55388dee9426
-- Area: football
-- Goal: Every FBS bowl and CFP game gets an NCAAF sim (projections, segment distributions, prop projections) behind a default-off switch SYNDICATE_NCAAF_POSTSEASON (off|display|on): display = sims served with betting withheld on postseason games, on = sims price like regular season; backtested on 2024+2025 bowls against the close before any 'on' load
-- Files: syndicate/features/ncaaf/postseason.py (NEW), tests/test_ncaaf_postseason.py (NEW), scripts/generate_smartsim2_ncaaf_projections.py (_postseason_games_for_week + its branch at the top of load_cfbd_games + the POSTSEASON CACHE block in main only; NOT build_projection or the anchor block), syndicate/features/ncaaf/week_state.py (build_week_state postseason bucket only), syndicate/features/football/sim_engine/smartsim2/historical_truth/ncaaf_historical_loader.py (load_games_season only: the with_postseason call), syndicate/features/shared/board_enrichment.py (the NCAAF branch's POSTSEASON DISPLAY GUARD block after the rungs block ONLY), .syndicate/findings_2026-12-09_ncaaf_bowls.md (NEW)
-- Hypothesis: Bowls are mispriced by the regular-season sim (opt-outs, layoffs, coaching changes): the sim's pregame margin error vs the close is larger on bowls than on regular-season neutral-site games, so 'on' needs its own backtest; 'display' is safe because betting is withheld at one choke point
-- Falsification test: On 2024+2025 bowls (92 games), the sim's pregame cover Brier at the close is no worse than on 2025 regular-season neutral-site games (CI includes 0) -> bowls need no special handling beyond the slate fix
-- Verification: Fleet: smartsim2_projections_2026_<postseason key>.csv carries all scheduled FBS bowls; with display, 0 NCAAF postseason recs/edges/live-rail orders; with off, artifacts byte-identical to today
-- Blocked by: none
-- MERGED 2026-12-09 23:26Z (5:26 PM CST): PR #261 squash 948d04302 on main, default-off (user "merge it" 23:25:51Z, answering "Merge PR 261 and set bowl sims to display at the 12-11 restart?"). The display load (REFRESH_WORKER__ + WEB__ SYNDICATE_NCAAF_POSTSEASON=display at the 12-11 up) is NOT yet approved: the user's words named the merge only. Display-only, betting change no. First bowl 12-15 22:30Z. After-load reading: POSTSEASON_CACHE_REFRESH status=refreshed rows>=40, week_state weeks['16'] games>=40, smartsim2_projections_2026_wk16.csv rows, NCAAF_POSTSEASON_DISPLAY_GUARD postseason_edges_withheld on a bowl date, 0 NCAAF postseason pregame bets.
-
 ### nfl-props-kickoff — OPEN — opened 2026-12-10 — session 443e058e-51b8-4f19-ab6d-55388dee9426
 - Area: football
 - Goal: NFL prop odds rows carry the real kickoff (commence_time from the CSV game_time) and, behind default-off SYNDICATE_NFL_PROPS_DROP_STARTED, rows of a game past kickoff are dropped from nfl_props_rows_for_week, so no pregame prop edge is computed on an in-play line (before PR 175 loads 12-22)
@@ -1121,6 +1111,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved `closed-lane-archive-20261211-0755` (owner 890de5ec idle 241m, block 244m) to lanes_closed.md; `ncaaf-bowls` waited (owner 178m < 240m). Table in log/2026-12-11.md. Betting change no.
+
+### closed-lane-archive-20261211-1305 — CLOSED 2026-12-11 (GOAL MET: 1 block archived) — opened 2026-12-11 — session 8ea0cda6-4e49-4883-a068-fb3933d3946e
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `ncaaf-bowls` (owner 443e058e idle 243m, block last modified 1049m) to lanes_closed.md; deferred `closed-lane-archive-20261211-1200` (owner idle 25m). Reading and bytes in `.syndicate/log/2026-12-11.md`.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1194,6 +1189,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `ncaab-model-key-exits` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `ncaab-resim-official-fallback` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `ncaab-segment-regrade-763` — CLOSED 2026-12-08 — opened 2026-12-08 — session 2bef2e05-c5a9-4afd-8174-283f8d298abc
+- `ncaaf-bowls` — CLOSED 2026-12-11 (GOAL MET: PR 261 merged 948d04302, display loads at the 12-11 up; owed readings moved to football-owner) — opened 2026-12-09 — session 443e058e-51b8-4f19-ab6d-55388dee9426
 - `ncaaf-end-of-half-heldout` — CLOSED 2026-12-03 (FIT FAIL: no ship; the NCAAF 2026 wk9-14 held-out stays UNREAD) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
 - `ncaaf-margin-aware-endgame` — CLOSED 2026-12-08 (GOAL MET for H) — opened 2026-11-20 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - `ncaaf-q4-leader-grind` — CLOSED 2026-12-08 (PARKED) — opened 2026-12-03 — session 537a24f9-dca4-434d-bcbc-1491a1427243
