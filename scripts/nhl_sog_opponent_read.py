@@ -127,3 +127,43 @@ for base in ("lam", "lamb"):
     f = lambda S: sum((x["b1"]-x["y"])**2-(x["b0"]-x["y"])**2 for x in S)/len(S)
     vals = sorted(f([x for gm in rng.choices(gs, k=len(gs)) for x in by[gm]]) for _ in range(1000))
     print(f"  base {base}: e={e} held-out Brier-mkt {b0[0]:+.5f} -> {b1[0]:+.5f}; paired diff {f(v):+.5f} [{vals[25]:+.5f},{vals[974]:+.5f}]")
+print("== SOG after blend + opp^0.5: level/dispersion by line")
+from syndicate.features.nhl.prop_projections import nb_p_over
+for o in obs.values(): o["base"] = o["lamb"] * o["of"] ** 0.5; o["pb"] = poisson_p_over(o["line"], max(o["base"], 1e-3))
+for nm, sel in (("fit", lambda o: o["d"] < SPLIT), ("held-out", lambda o: o["d"] >= SPLIT)):
+    v = [o for o in obs.values() if sel(o)]
+    for ln in sorted({o["line"] for o in v}):
+        b = [o for o in v if o["line"] == ln]
+        if len(b) < 80: continue
+        print(f"  {nm:8s} line {ln}: n {len(b)} model {sum(o['pb'] for o in b)/len(b):.3f} fair {sum(o['fair'] for o in b)/len(b):.3f} hit {sum(o['y'] for o in b)/len(b):.3f}")
+def ll3(v, a, k):
+    s = 0.0
+    for o in v:
+        lam = max(a * o["base"], 1e-3)
+        p = nb_p_over(o["line"], lam, k) if k else poisson_p_over(o["line"], lam)
+        p = min(max(p, 1e-6), 1 - 1e-6); s -= o["y"] * math.log(p) + (1 - o["y"]) * math.log(1 - p)
+    return s / len(v)
+best = min((ll3(fit, a / 100, k), a / 100, k) for a in range(94, 115, 2) for k in (None, 50, 20, 10, 6, 4))
+print("  fit level/dispersion:", best)
+_, A, K = best
+for o in obs.values():
+    lam = max(A * o["base"], 1e-3); o["ld"] = nb_p_over(o["line"], lam, K) if K else poisson_p_over(o["line"], lam)
+v = [o for o in obs.values() if o["d"] >= SPLIT]
+b0, b1 = boot(v, "pb"), boot(v, "ld")
+by = collections.defaultdict(list)
+for x in v: by[x["ev"]].append(x)
+gs = list(by); rng = random.Random(11)
+f = lambda S: sum((x["ld"]-x["y"])**2-(x["pb"]-x["y"])**2 for x in S)/len(S)
+vals = sorted(f([x for gm in rng.choices(gs, k=len(gs)) for x in by[gm]]) for _ in range(1000))
+print(f"  held-out Brier-mkt {b0[0]:+.5f} -> {b1[0]:+.5f}; paired {f(v):+.5f} [{vals[25]:+.5f},{vals[974]:+.5f}]")
+print("  wider k grid:", min((ll3(fit, a / 100, k), a / 100, k) for a in range(100, 131, 2) for k in (4, 3, 2, 1.5)))
+for k in (6, 4, 3):
+    for o in obs.values():
+        lam = max(1.10 * o["base"], 1e-3); o["lk"] = nb_p_over(o["line"], lam, k)
+    print(f"  a 1.10 k {k}: held-out Brier-mkt {boot(v, 'lk')[0]:+.5f}")
+bl = min((ll3(fit, a / 100, None), a / 100) for a in range(94, 125, 2))
+print("  level-only Poisson fit:", bl)
+for o in obs.values(): o["lv"] = poisson_p_over(o["line"], max(bl[1] * o["base"], 1e-3))
+f2 = lambda S: sum((x["lv"]-x["y"])**2-(x["pb"]-x["y"])**2 for x in S)/len(S)
+vals = sorted(f2([x for gm in rng.choices(gs, k=len(gs)) for x in by[gm]]) for _ in range(1000))
+print(f"  level-only held-out Brier-mkt {boot(v, 'lv')[0]:+.5f}; paired {f2(v):+.5f} [{vals[25]:+.5f},{vals[974]:+.5f}]")

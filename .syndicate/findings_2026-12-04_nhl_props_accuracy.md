@@ -339,3 +339,19 @@ Board read (`/api/board/layer1?sport=nhl`, 12-11 ~02:35Z, 11 games, 2 pregame):
   - Window: games 12-10..12-30. Bet the model side at the quoted Polymarket price when model minus fair > 0.
   - PASS needs >= 60 games and an ROI CI95 lower bound > 0. It is read on 12-31 beside the book-side grade.
 - Nothing changes on the rail before then.
+
+## 2026-12-10 ~11:00 PM CST: SOG level and dispersion after the blend + opponent fix: no new build
+
+Base: the season blend (0.6 sim / 0.4 season) times opponent factor^0.5, i.e. what loads if both switches load. Held out 11-21..12-09, 140 games. `scripts/nhl_sog_opponent_read.py`, last sections.
+
+- **By line (held out), model / fair / hit:**
+  - 1.5: 0.504 / 0.524 / 0.523
+  - 2.5: 0.421 / 0.447 / 0.413
+  - 3.5: 0.415 / 0.451 / 0.348 (n 158)
+  - The model sits ~2-4 pp under the book's P(over) at every line. Realised hits land between them, or below both at 3.5.
+- **Level alone is NULL.** A Poisson level fit chooses 1.02; held-out paired +0.00016 [-0.0003, +0.0006].
+- **Dispersion "helps" but is not real dispersion.** NB k 4 x level 1.10 cuts held-out Brier minus market from +0.00324 to +0.00148 (paired -0.0018 [-0.0027, -0.0009]). But the unbounded fit runs to k 1.5 x 1.28, the degenerate flat-distribution case the 12-04 section already warned about.
+  - Measured per-player SOG dispersion is near-Poisson: pooled var/mean 1.07 over 240 skaters with 20+ games and mean > 1.5, median NB k ~48.
+  - So k 4 is not the outcome's spread. It mixes over the model's own lambda uncertainty, which is shrinkage toward the market by another route.
+  - That job belongs to the existing cell calibration (#847, `SYNDICATE_CELL_CALIBRATION_DISPLAY` / `_RANK_STAKE`, evaluation's switches) and to board's PR 277 SOG hold. It does not belong in the sim.
+- Not built. The remaining SOG gap needs per-player signal the sim lacks (line deployment changes, PP1 shifts within the game). That is a lead only.
