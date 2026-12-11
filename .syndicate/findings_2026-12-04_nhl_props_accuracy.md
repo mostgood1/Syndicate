@@ -305,3 +305,14 @@ Both CIs exclude 0. The model remains behind the market, but by less.
 - Input: the same `ingestion_cache` the season blend already reads (disk-backed under the data root).
 - **Betting change** (it moves served SOG prices): load only in a window with LOAD YES, together with or after `SYNDICATE_NHL_PROP_SEASON_BLEND`. e = 0.5 was fitted on top of the blend.
 - After-load reading: on 14+ slates after the load, SOG Brier minus market vs the pre-load served number (the props blend Z reading). Also re-run `scripts/nhl_sog_team_elasticity.py` and expect the projected opponent elasticity to rise from ~0 to ~+0.5.
+
+## 2026-12-10 ~9:30 PM CST: POINTS props, opponent goals-allowed term: NULL (not built)
+
+- Method: `scripts/nhl_points_opponent_read.py`, the SOG read pointed at points. 10,378 graded points first sightings 11-05..12-09. The factor is the opponent's prior goals allowed per game, shrunk and divided by league.
+- Unlike SOG, the sim already responds to the opponent here: served elasticity is +0.19..+0.28, against the market's +0.37..+0.49, so the gap is small.
+- Fit on dates before 11-21 with the level fixed, then held out 11-21..12-09 (140 games):
+  - Sim alone: e 1.3, paired +0.00044 [-0.0017, +0.0026].
+  - On top of the season blend: e 1.4, paired +0.00024 [-0.0021, +0.0026].
+  - Neither helps.
+- A market-plus-opponent tilt (market lambda x factor^0.5) beats the market on the fit window (-0.0010 [-0.0019, -0.0001]) and on 12-04..12-09 (-0.0020 [-0.0036, -0.0004]). It is flat on the larger held-out window (+0.00005 [-0.0008, +0.0009]), so it is unstable and not a cell.
+- Nothing built. Points stays under the pre-registered 12-31 forward grade.
