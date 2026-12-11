@@ -472,6 +472,33 @@ def _no_background_loops_in_tests():
 
 
 @pytest.fixture(autouse=True)
+def _no_game_chip_publisher_thread_in_tests(request):
+    # The intelligence-state tick (pipeline/intelligence_state.py) and the board
+    # child bootstrap the game-chip publisher with ensure_publisher_thread(), a
+    # daemon thread on its own clock. A test that reaches either tick leaked
+    # that thread into every later test on the worker: its loop ran
+    # maybe_publish_game_chips -> wnba/cards -> refresh_state_store and made
+    # data/live, which tripped the data guard in some OTHER test's teardown on
+    # xdist workers (order-dependent, random). Same seam pattern as
+    # _no_background_loops_in_tests: the module attribute is patched, callers
+    # import it at call time, and a test that wants the real start patches over
+    # this. Tests marked real_chip_publisher (the publisher's own thread tests)
+    # get the real start. Teardown always stops and joins any thread.
+    from unittest.mock import patch as _patch
+
+    from syndicate.features.shared import game_chip_publisher as _chips
+
+    try:
+        if request.node.get_closest_marker("real_chip_publisher"):
+            yield
+        else:
+            with _patch.object(_chips, "ensure_publisher_thread", return_value=False):
+                yield
+    finally:
+        _chips.stop_publisher_thread(timeout=5.0)
+
+
+@pytest.fixture(autouse=True)
 def _reset_intelligence_state_snapshots():
     # _INTELLIGENCE_STATE_SERVICE is a module singleton whose snapshot cache
     # outlives any single test in the same process. A snapshot computed under
@@ -1154,6 +1181,11 @@ def pytest_configure(config):
         "markers",
         "writes_tracked_data: this test deliberately writes under the git-tracked "
         "data/ mirror; the conftest write guard is muted for it.",
+    )
+    config.addinivalue_line(
+        "markers",
+        "real_chip_publisher: the test starts the real game-chip publisher thread; "
+        "the conftest no-op patch of ensure_publisher_thread is skipped for it.",
     )
 
 
