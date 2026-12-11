@@ -274,3 +274,18 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
     - OT is the 3-way draw leg we already price.
     - Today a model-side OT bet would be the wrong side.
 - **Not built.** Neither is a cell. Adding F10G/OT to the catalogue would add match-only rows; that is execution's call and low value. If tie_weight 0.40 loads, re-check OT vs Kalshi for agreement.
+
+## 2026-12-11 ~3:45 AM CST: OT (regulation tie) vs Kalshi KXNHLOT -- independent support for tie_weight 0.40
+
+- **Script.** `scripts/nhl_ot_vs_kalshi_read.py`, read-only. It re-simulates each game in the 12-11 / 12-12 predictions from its period lambdas: same seed, 40k sims, production empty-net / settlement, tie_weight 0.7539 (live) vs 0.40 (the 12-22 item). The comparison is the Kalshi KXNHLOT mid at ~3:40 AM CST. 16 of 17 games matched; MTL-CBJ had no Kalshi market.
+
+  | | mean P(OT) | mean abs gap to Kalshi |
+  |---|---|---|
+  | live, tw 0.7539 | 0.254 | 0.035 |
+  | tw 0.40 | 0.214 | **0.007** |
+  | Kalshi mid | 0.218 | |
+  | season actual | 0.204 (509 games) | |
+
+  - At 0.40, every game sits within about 1 pp of Kalshi's mid, inside its spread on most of them.
+- **Reading.** This is a price-agreement check, not a graded result: one snapshot, no outcomes. It agrees with the 12-08 three-way read (books' regulation draw) and the season rate. Today the live model over-prices OT by ~3.5-4 pp.
+- The 12-21 tie-weight read remains the gate. This is supporting evidence for it. Nothing changed; betting change no.
