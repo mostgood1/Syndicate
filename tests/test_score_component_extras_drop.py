@@ -85,3 +85,78 @@ def test_the_page_reads_none_of_the_dropped_keys_and_all_of_the_kept_ones():
     assert "board_score_components).score" not in page and "parts.score" not in page and "scoreParts.score" not in page
     for name in READ_BY_PAGE:
         assert name in page
+
+
+# --- 2026-12-10: quote/gate extras and three more score keys (surfaces lead 3406009fa) ---
+
+QUOTE_KEPT = {"american": -110, "book": "dk", "fair_probability": 0.52, "quote_seen_age_seconds": 12}
+GATE_KEPT = {"passed": True, "reason": None}
+
+
+def _board_with_quote_gate():
+    quote = dict(QUOTE_KEPT)
+    quote.update({name: "x" for name in intel._UNCONSUMED_QUOTE_EXTRA_FIELDS})
+    quote["book_prices"] = {"dk": -110}  # an always-dropped key, unchanged by the switch
+    gate = dict(GATE_KEPT, fair_method="shin")
+    parts = dict(_parts(), optimizer_factor=1.0, skill_reliability=0.8, skill_source="season")
+    rows = [{"pick_id": f"p{i}", "quote": quote, "gate": gate, "board_score_components": parts} for i in range(2)]
+    return {"ranked_all": rows, "top_opportunities": [dict(r) for r in rows]}
+
+
+def test_off_keeps_quote_and_gate_extras(monkeypatch):
+    monkeypatch.delenv(ENV, raising=False)
+    out = intel._drop_unconsumed_row_diagnostics(_board_with_quote_gate())
+    row = out["ranked_all"][0]
+    assert set(intel._UNCONSUMED_QUOTE_EXTRA_FIELDS) <= set(row["quote"])
+    assert "book_prices" not in row["quote"]
+    assert row["gate"]["fair_method"] == "shin"
+    assert out["_dropped_quote_fields"] == list(intel._UNCONSUMED_QUOTE_FIELDS)
+    assert "_dropped_gate_fields" not in out
+
+
+def test_on_drops_quote_gate_and_new_score_extras_only(monkeypatch):
+    monkeypatch.setenv(ENV, "1")
+    out = intel._drop_unconsumed_row_diagnostics(_board_with_quote_gate())
+    for key in ("ranked_all", "top_opportunities"):
+        row = out[key][0]
+        assert row["quote"] == QUOTE_KEPT
+        assert row["gate"] == GATE_KEPT
+        assert set(row["board_score_components"]) == set(READ_BY_PAGE)
+    assert out["ranked_all"][0]["quote"] is out["top_opportunities"][0]["quote"]
+    assert out["ranked_all"][0]["gate"] is out["top_opportunities"][0]["gate"]
+    assert out["_dropped_quote_fields"] == list(intel._UNCONSUMED_QUOTE_FIELDS) + list(intel._UNCONSUMED_QUOTE_EXTRA_FIELDS)
+    assert out["_dropped_gate_fields"] == ["fair_method"]
+
+
+def test_quote_gate_reachability_off_differs_from_on(monkeypatch):
+    monkeypatch.delenv(ENV, raising=False)
+    off = _wire(intel._drop_unconsumed_row_diagnostics(_board_with_quote_gate()))
+    monkeypatch.setenv(ENV, "1")
+    on = _wire(intel._drop_unconsumed_row_diagnostics(_board_with_quote_gate()))
+    assert off != on
+
+
+def test_no_consumer_reads_the_quote_gate_or_new_score_extras():
+    import re
+
+    repo = Path(__file__).resolve().parents[1]
+    root = repo / "syndicate"
+    sources = [(root / "templates" / "intelligence.html").read_text(encoding="utf-8")]
+    sources += [p.read_text(encoding="utf-8", errors="ignore") for p in (root / "static").rglob("*.js")]
+    # Every other sender of drop_row_diagnostics, plus the clamp watcher.
+    for rel in ("scripts/build_cheat_sheets.py", "scripts/layer2_rail_monitor_probe.py",
+                "scripts/layer2_rail_monitor_run.mjs", "scripts/verify_layer2_row_parity.py",
+                "scripts/watch_clamp_trigger.py"):
+        path = repo / rel
+        if path.exists():
+            sources.append(path.read_text(encoding="utf-8", errors="ignore"))
+    rail = repo / "scripts" / "rail_monitor"
+    if rail.is_dir():
+        sources += [p.read_text(encoding="utf-8", errors="ignore") for p in rail.rglob("*") if p.is_file() and p.suffix in {".py", ".mjs", ".js"}]
+    names = list(intel._UNCONSUMED_QUOTE_EXTRA_FIELDS) + ["optimizer_factor", "skill_reliability", "skill_source"]
+    for name in names:
+        pat = re.compile(rf"\b{re.escape(name)}\b")
+        assert not any(pat.search(text) for text in sources), f"{name} is dropped but a consumer reads it"
+    # gate.fair_method: the page must not read it off a row's gate.
+    page_and_static = "".join(sources[: 1 + len(list((root / "static").rglob("*.js")))])
+    assert "fair_method" not in page_and_static
