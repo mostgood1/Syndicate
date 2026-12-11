@@ -1098,16 +1098,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - MERGED 2026-12-09 23:26Z (5:26 PM CST): PR #261 squash 948d04302 on main, default-off (user "merge it" 23:25:51Z, answering "Merge PR 261 and set bowl sims to display at the 12-11 restart?"). The display load (REFRESH_WORKER__ + WEB__ SYNDICATE_NCAAF_POSTSEASON=display at the 12-11 up) is NOT yet approved: the user's words named the merge only. Display-only, betting change no. First bowl 12-15 22:30Z. After-load reading: POSTSEASON_CACHE_REFRESH status=refreshed rows>=40, week_state weeks['16'] games>=40, smartsim2_projections_2026_wk16.csv rows, NCAAF_POSTSEASON_DISPLAY_GUARD postseason_edges_withheld on a bowl date, 0 NCAAF postseason pregame bets.
 
-### closed-lane-archive-20261210-1440 — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session a76b79d9-6fce-42ca-8f18-e3ff185d7170
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. Moved closed-lane-archive-20261210-0839 to lanes_closed.md (owner_liveness SAFE at 240m). Waited: 4 slugs, reasons in log/2026-12-10.md.
-
-### closed-lane-archive-20261210-1640 — CLOSED 2026-12-10 (GOAL MET: 4 blocks archived) — opened 2026-12-10 — session d4abc664-e3a3-4e9c-ba1f-0aff4306d9df
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. Moved soccer-live-lane-age-ceiling, mls-ratings-season-rollover, closed-lane-archive-20261210-1040, closed-lane-archive-20261210-1239 (owner_liveness SAFE at 240m). Waited: 1 slug, reason in log/2026-12-10.md.
-
 ### nfl-props-kickoff — OPEN — opened 2026-12-10 — session 443e058e-51b8-4f19-ab6d-55388dee9426
 - Area: football
 - Goal: NFL prop odds rows carry the real kickoff (commence_time from the CSV game_time) and, behind default-off SYNDICATE_NFL_PROPS_DROP_STARTED, rows of a game past kickoff are dropped from nfl_props_rows_for_week, so no pregame prop edge is computed on an in-play line (before PR 175 loads 12-22)
@@ -1116,6 +1106,11 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: n/a
 - Verification: unit: off == today byte-for-byte; on drops rows with game_time <= now; every odds row carries commence_time
 - Blocked by: none
+
+### closed-lane-archive-20261210-2115 — CLOSED 2026-12-10 (GOAL MET: 2 blocks archived) — opened 2026-12-10 — session d7e3e7da-ae3c-4f8d-8cc1-7c10bc6e1a1e
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE for 2 of 3 CLOSED; moved closed-lane-archive-20261210-1440, closed-lane-archive-20261210-1640. ncaaf-bowls WAIT (owner idle 16m). Table in .syndicate/log/2026-12-10.md.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1166,6 +1161,8 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261210-0839` — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session fbc602b5
 - `closed-lane-archive-20261210-1040` — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session c8332da9-508e-4bd4-8e70-829ed1b0043b
 - `closed-lane-archive-20261210-1239` — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session 931dbe43-0f04-4f96-81bd-06bda39dac30
+- `closed-lane-archive-20261210-1440` — CLOSED 2026-12-10 (GOAL MET: 1 block archived) — opened 2026-12-10 — session a76b79d9-6fce-42ca-8f18-e3ff185d7170
+- `closed-lane-archive-20261210-1640` — CLOSED 2026-12-10 (GOAL MET: 4 blocks archived) — opened 2026-12-10 — session d4abc664-e3a3-4e9c-ba1f-0aff4306d9df
 - `college-live-totals-without-anchor` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-polymarket-tokens` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-pregame-margin-width` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
