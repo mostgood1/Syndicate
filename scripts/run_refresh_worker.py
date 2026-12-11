@@ -4544,6 +4544,14 @@ def _write_worker_status(
     )
 
 
+DRAIN_GATES_JOB_LAUNCH_ENV = "SYNDICATE_DRAIN_GATES_JOB_LAUNCH"
+
+
+def _drain_gates_job_launch() -> bool:
+    """Whether a deploy drain also stops the job-launch chain (absent = off)."""
+    return str(os.environ.get(DRAIN_GATES_JOB_LAUNCH_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}
+
+
 def _spawn_pending_job(latest_manifest_path: Path) -> subprocess.Popen[Any]:
     command = _build_runner_command(latest_manifest_path)
     popen_kwargs: dict[str, Any] = {
@@ -8709,7 +8717,15 @@ def main() -> int:
         # at cap, nothing else in the cycle runs and control reaches the
         # poll sleep at the bottom.
         active_jobs, active_jobs_source = _resolve_active_job_count(latest_manifest_path)
-        if active_jobs >= max_active_jobs:
+        if _drain_gates_job_launch() and _drain_hold:
+            # Lead `ncaaf-grid-build-speed` (2026-11-17): a drain acked at 23:30:26Z, then this chain launched a
+            # NEW odds-refresh child ~30 s later, so preflight went HOLD and the drain never cleared. With the
+            # switch on, a drained cycle starts nothing here; running jobs finish and queued contracts stay
+            # queued for the next undrained cycle. Recovery above still runs. Default off (absent = off).
+            print(f"[refresh_worker] DRAIN_HOLD stage=job_launch reason={_drain_hold} active={active_jobs}", flush=True)
+            if args.run_once:
+                return 0
+        elif active_jobs >= max_active_jobs:
             refresh_cycle["skipped_due_to_cap"] = 1
             _mark_throttled_worker_status(
                 worker_status_path=worker_status_path,
