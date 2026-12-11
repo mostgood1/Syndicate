@@ -261,3 +261,16 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   - The same holds at tie weight 0.40.
 - Verdict: the first-half draw deficit did not persist. A fixed draw factor is NOT built, and no switch is added. The model's P2/P3 draws remain ~3 pp high on the pooled season, which is not significant for a factor fit on half of it. Re-test at ~1,000 games (around 01-25).
 - The P2 book-fade pre-registration (above) is unaffected. Second-half P2 actual 0.282 is still below the books' ~0.324 on the 12-08/12-09 sample.
+
+## 2026-12-11 ~6:15 AM CST: Kalshi NHL series the code never references (public series list, read-only)
+
+- **Census.** Kalshi lists 97 hockey series. Game-day NHL series absent from `syndicate/`: KXNHLF10G (goal in the first 10 minutes), KXNHLOT / KXNHLOVERTIME (goes to OT), KXNHL1P/2P/3PBTTS, KXNHLFIRSTGOAL, KXNHLSAVE.
+- **Open tonight** (12-11/12-12 slates, 17 games):
+  - Only **F10G** and **OT** have markets: 17 each, all two-sided. Size is thin: F10G ~900 contracts at the touch, OT 1-9.
+  - BTTS, first goal and SAVE: zero open markets.
+- **Model vs venue vs season:**
+  - **F10G.** Model `p_f10_yes` on tonight's 4 games was 0.557-0.594, against Kalshi mids 0.565-0.600 on the same games (all within ~1 pp). Season actual 0.597 (509 games). The model TIES the venue, so this would be a match-only row with no edge.
+  - **OT.** Kalshi mids ~0.20; season actual 0.204. The model's regulation tie (`team_goal_pmfs.reg.tie`) is 0.21-0.26 tonight: OVER-produced, the same defect `SYNDICATE_NHL_TIE_WEIGHT` targets (12-21 read).
+    - OT is the 3-way draw leg we already price.
+    - Today a model-side OT bet would be the wrong side.
+- **Not built.** Neither is a cell. Adding F10G/OT to the catalogue would add match-only rows; that is execution's call and low value. If tie_weight 0.40 loads, re-check OT vs Kalshi for agreement.
