@@ -64,3 +64,17 @@ def test_reachability_through_attach_projections_wrapper(monkeypatch):
     assert off[0]["projection"]["model_prob_over"] == 0.58
     assert on[0]["projection"]["model_prob_over"] is None
     assert cov["nfl_prop_model_hold_rows"] == 1
+
+
+def test_recorder_keeps_writing_the_model_number_on_held_rows(monkeypatch):
+    """The hold is display/stake only: the population recorder's `mp` still reads the model (post-load grades)."""
+    from syndicate.features.shared import opportunity_population_ledger as ledger
+
+    monkeypatch.setenv(ENV, "graded")
+    grid = [dict(_row(), side="over")]
+    be._hold_nfl_prop_model_cells(grid)
+    assert grid[0]["projection"]["model_prob_over"] is None
+    assert ledger._raw_model_probability(grid[0]) == 0.58
+    unheld = dict(_row(), side="over")
+    unheld["projection"]["model_prob_over"] = None  # a genuinely missing number stays missing
+    assert ledger._raw_model_probability(unheld) is None
