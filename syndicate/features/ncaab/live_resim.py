@@ -688,6 +688,45 @@ def _hist(values: Sequence[int]) -> dict[str, int]:
     return {str(k): int(v) for k, v in sorted(Counter(int(x) for x in values).items())}
 
 
+# WNCAAB LIVE TOTAL QUARTER OFFSET (college-basketball owner, 2026-12-11; read logged 9a576bed3). MEASURED on the
+# graded live-totals sightings 11-20..12-09, first sighting per game x quarter at near-even lines: the re-sim's
+# full-game total minus the book line is Q1 -0.02, Q2 -1.92 (se 0.39, 152 g), Q3 -2.18 (se 0.36, 141 g), Q4 +0.08,
+# and the served P(over) is 0.461 / 0.450 in Q2 / Q3 against an actual 0.493 / 0.504 (the #816 refit's level term
+# does not absorb it). NCAAB shows no such bias (+0.84 / -0.06 by half), so this is WNCAAB only.
+# `SYNDICATE_WNCAAB_LIVE_TOTAL_QUARTER_OFFSET` = "2:1.9,3:2.2" (quarter:points; absent / empty / unparsable = off =
+# today). With a quarter listed, every sim's FULL-GAME total is raised by that many points (the fraction by a
+# separate seeded draw, so the sims themselves are untouched) when the game is resumed in that quarter. Margins,
+# the win probability and the segment distributions do not move. Default-off; a betting change for a window.
+WNCAAB_TOTAL_QUARTER_OFFSET_ENV = "SYNDICATE_WNCAAB_LIVE_TOTAL_QUARTER_OFFSET"
+
+
+def wncaab_total_quarter_offsets(env: Optional[Mapping[str, str]] = None) -> dict[int, float]:
+    raw = str((os.environ if env is None else env).get(WNCAAB_TOTAL_QUARTER_OFFSET_ENV) or "").strip()
+    out: dict[int, float] = {}
+    for part in raw.split(","):
+        if not part.strip():
+            continue
+        try:
+            q, pts = part.split(":", 1)
+            quarter, points = int(q.strip()), float(pts.strip())
+        except ValueError:
+            return {}
+        if not 1 <= quarter <= 4 or not -10.0 <= points <= 10.0:
+            return {}
+        out[quarter] = points
+    return out
+
+
+def _quarter_offset_totals(totals: list[int], offset: float, seed: int) -> list[int]:
+    """Each total raised by `offset` points: the whole part to all, the fractional part as a seeded coin per sim."""
+    import numpy as np
+
+    whole = int(np.floor(offset))
+    frac = float(offset - whole)
+    coins = np.random.default_rng(seed).random(len(totals)) < frac if frac > 0 else [False] * len(totals)
+    return [int(t) + whole + (1 if c else 0) for t, c in zip(totals, coins)]
+
+
 def resim_live_game(inputs: Mapping[str, Any], game_state: Any, *, sims: int = DEFAULT_SIMS, base_seed: int = 0,
                     deadline: Optional[float] = None, simulate: Optional[Callable[..., Any]] = None,
                     clock: Callable[[], float] = time.monotonic, league: str = LEAGUE):
@@ -731,6 +770,10 @@ def resim_live_game(inputs: Mapping[str, Any], game_state: Any, *, sims: int = D
             periods.append((tuple(int(x) for x in hq[:regulation]), tuple(int(x) for x in aq[:regulation]),
                             _ot_points(hb), _ot_points(ab)))
     n = len(totals)
+    if league == "wncaab":
+        offset = wncaab_total_quarter_offsets().get(int(getattr(game_state, "period", 0) or 0))
+        if offset:
+            totals = _quarter_offset_totals(totals, offset, int(base_seed) ^ 0x5A17)
     segments: dict[str, Any] = {}
     for name, idx in segment_layout(league).items():
         # The second half settles on every point after halftime, overtime included (`segment_actuals`, the book
