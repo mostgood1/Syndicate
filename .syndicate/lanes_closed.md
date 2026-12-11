@@ -20723,3 +20723,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Verification: Fleet: smartsim2_projections_2026_<postseason key>.csv carries all scheduled FBS bowls; with display, 0 NCAAF postseason recs/edges/live-rail orders; with off, artifacts byte-identical to today
 - Blocked by: none
 - MERGED 2026-12-09 23:26Z (5:26 PM CST): PR #261 squash 948d04302 on main, default-off (user "merge it" 23:25:51Z, answering "Merge PR 261 and set bowl sims to display at the 12-11 restart?"). The display load (REFRESH_WORKER__ + WEB__ SYNDICATE_NCAAF_POSTSEASON=display at the 12-11 up) is NOT yet approved: the user's words named the merge only. Display-only, betting change no. First bowl 12-15 22:30Z. After-load reading: POSTSEASON_CACHE_REFRESH status=refreshed rows>=40, week_state weeks['16'] games>=40, smartsim2_projections_2026_wk16.csv rows, NCAAF_POSTSEASON_DISPLAY_GUARD postseason_edges_withheld on a bowl date, 0 NCAAF postseason pregame bets.
+
+### closed-lane-archive-20261211-1200 — CLOSED 2026-12-11 (GOAL MET: 1 blocks archived) — opened 2026-12-11 — session bc7df3d1-50df-4825-b3df-0d437daf54c2
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261211-0755` (owner 890de5ec idle 241m, block 244m) to lanes_closed.md; `ncaaf-bowls` waited (owner 178m < 240m). Table in log/2026-12-11.md. Betting change no.
