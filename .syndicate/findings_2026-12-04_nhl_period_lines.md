@@ -136,3 +136,27 @@ the env load goes in a betting-change window with the user's LOAD YES. The code 
   - The fix stays the period-only shadow arm pre-registered above (12-23 read).
   - The 12-21 tie-weight read still reports the model-minus-fair P(over) before and after.
   - Re-test the full-game level at ~600 graded games (~mid-January).
+
+## 2026-12-11 ~5:30 AM CST: LIVE period totals vs in-play books -- first look + a PRE-REGISTERED cell
+
+- **Prep for 12-14.** `nhl_live_cell_grade.py lines` runs as one command. The NHL live ledger starts 11-09 (the directory was created then; no retention rule touches it), so the 12-14 read's 11-05 start is effectively 11-09. Nothing is lost before the read.
+- **Gap.** The live game-line ledger records period rows with no state and no fair (`segment_is_not_full_game`), so no live period cell was gradable. But `book_quotes` captures in-play P1-P3 totals (12-10: ~1,100 in-play quotes, 8 books).
+- **Read.** `scripts/nhl_live_period_totals_read.py`, 12-08..12-10, 24 games.
+  - Model: goals so far in the period + Poisson(frozen pregame period lambda x clock left / 1200).
+  - State from the ledger's full-game rows (<= 90 s old). Market: per-book de-vig, median. Outcome: the landing file.
+
+  | cell | all quotes | STRICT (no goal in the 180 s before capture) |
+  |---|---|---|
+  | all | -0.0046 [-0.016, +0.007], 396 obs | -0.0003 [-0.013, +0.014], 279 |
+  | current period, <= half left | -0.0252 [-0.048, -0.004], 108 | **-0.0183 [-0.041, +0.003], 80 / 21 games** |
+  | current period, > half left | +0.0026 | +0.0101 |
+  | later period | +0.0037 | +0.0024 |
+
+  - Most of the non-strict "edge" is stale book quotes after goals, which a bettor cannot take.
+  - The late-in-period remainder holds a strict point estimate of -0.018, but on 80 obs with 8 cells looked at. A candidate, not a pass.
+  - 355 quotes had no ledger state within 90 s: a coverage gap in the join, not filtered on outcome.
+- **PRE-REGISTERED NOW (12-11 ~5:30 AM CST).**
+  - Cell: STRICT, current period, <= half the period left, P1-P3 totals.
+  - Window: slates 12-11..12-24, read on or after **12-25**. Same script, same flags, `STRICT=1`, dates as arguments.
+  - PASS = CI95 upper < 0 on >= 60 games AND the worst leave-one-date-out mean < 0.
+  - A pass makes a default-off build: ledger period rows carry state + fair, and a live period-remainder price. That is a betting change for a later window with LOAD YES. A fail closes it.
