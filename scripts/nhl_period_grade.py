@@ -136,7 +136,8 @@ def market_lines(quotes: Iterable[Mapping[str, Any]]) -> dict[tuple, dict[str, A
 
 # ----------------------------------------------------------------------------------------------- model side
 
-def load_freeze(path: Path) -> dict[tuple[str, str], dict[str, Any]]:
+def load_freeze(path: Path, period_scale: tuple[float, float, float] | None = None
+                ) -> dict[tuple[str, str], dict[str, Any]]:
     """{(home_norm, away_norm): {"frozen_at": dt, "period_pmfs": parsed}} from a freeze file."""
     from syndicate.features.nhl.game_projections import _parse_period_pmfs
 
@@ -148,9 +149,43 @@ def load_freeze(path: Path) -> dict[tuple[str, str], dict[str, Any]]:
             pmfs = _parse_period_pmfs(row.get("period_pmfs"))
             if pmfs is None:
                 continue
-            out[(_norm(row.get("home")), _norm(row.get("away")))] = {"frozen_at": _ts(row.get("frozen_at")),
-                                                                     "period_pmfs": pmfs}
+            entry = {"frozen_at": _ts(row.get("frozen_at")), "period_pmfs": pmfs}
+            if period_scale is not None:
+                arm = resim_period_pmfs(row, period_scale)
+                if arm is None:
+                    continue
+                entry["period_pmfs"] = arm
+            out[(_norm(row.get("home")), _norm(row.get("away")))] = entry
     return out
+
+
+def resim_period_pmfs(row: Mapping[str, Any], scale: tuple[float, float, float],
+                      *, n_sims: int = 20000) -> dict[str, Any] | None:
+    """SHADOW ARM (2026-12-11, pre-registered in findings_2026-12-04_nhl_period_lines.md): re-run the production
+    period sim from the frozen row's own period lambdas, each period multiplied by `scale`. The row's lambdas are
+    already post `regulation_scale`, so the re-run uses regulation_scale 1.0 and the production tie weight / empty-net
+    / settlement. The seed is fixed per (date, home, away), so scale (1, 1, 1) is the paired baseline: the
+    difference between two runs is the scale, not Monte Carlo noise. Read-only; the served file is untouched."""
+    import zlib
+
+    from syndicate.features.nhl.game_projections import _parse_period_pmfs
+    from syndicate.features.nhl.sim_engine.hockeysim.adapters import game_market_calibration
+    from syndicate.features.nhl.sim_engine.hockeysim.game_market_sim import (
+        SimConfig as GameMarketSimConfig, simulate_from_period_lambdas)
+
+    try:
+        hp = [float(row[f"period{i}_home_proj"]) * scale[i - 1] for i in (1, 2, 3)]
+        ap = [float(row[f"period{i}_away_proj"]) * scale[i - 1] for i in (1, 2, 3)]
+    except (KeyError, TypeError, ValueError):
+        return None
+    cal = game_market_calibration()
+    seed = zlib.crc32(f"{row.get('date')}|{_norm(row.get('home'))}|{_norm(row.get('away'))}".encode()) & 0x7FFFFFFF
+    cfg = GameMarketSimConfig(
+        n_sims=n_sims, random_state=seed, empty_net_p=cal.get("empty_net_p"),
+        tie_weight=float(cal.get("tie_weight") or 0.0), full_game_settlement=bool(cal.get("full_game_settlement")),
+        ot_home_win_prob=float(cal.get("ot_home_win_prob") or 0.5), emit_pmfs=True, emit_period_pmfs=True)
+    out = simulate_from_period_lambdas(home_periods=hp, away_periods=ap, total_line=None, cfg=cfg)
+    return _parse_period_pmfs(json.dumps(out.get("period_pmfs") or {}))
 
 
 def model_prob(pmfs: Mapping[str, Any], period: str, market: str, threshold: float | None,
@@ -326,7 +361,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--end", required=True)
     ap.add_argument("--cache-dir")
     ap.add_argument("--json-out")
+    ap.add_argument("--period-scale", help="SHADOW ARM: 'p1,p2,p3' multipliers; re-simulates each frozen game "
+                    "(1,1,1 = the paired re-sim baseline). Absent = grade the frozen served pmfs (the pre-registered read).")
     args = ap.parse_args(argv)
+    scale = tuple(float(x) for x in args.period_scale.split(",")) if args.period_scale else None
+    if scale is not None and len(scale) != 3:
+        ap.error("--period-scale needs three numbers")
     root = Path(args.data_root)
     finals = EspnPeriodFinals(cache_dir=args.cache_dir)
     rows: list[dict[str, Any]] = []
@@ -338,10 +378,11 @@ def main(argv: list[str] | None = None) -> int:
         if quotes is None:
             refusals["no_book_quotes_file"] = refusals.get("no_book_quotes_file", 0) + 1
             quotes = []
-        freeze = load_freeze(root / "nhl_source" / "data" / "processed" / f"predictions_{d}.period_freeze.csv")
+        freeze = load_freeze(root / "nhl_source" / "data" / "processed" / f"predictions_{d}.period_freeze.csv",
+                             period_scale=scale)
         rows.extend({**r, "date": d} for r in grade_date(quotes, freeze, finals, refusals))
         day += timedelta(days=1)
-    result = {"window": [args.start, args.end], "refusals": refusals, "report": report(rows)}
+    result = {"window": [args.start, args.end], "period_scale": scale, "refusals": refusals, "report": report(rows)}
     print(json.dumps(result, indent=2))
     if args.json_out:
         Path(args.json_out).write_text(json.dumps({**result, "rows": rows}, indent=2), encoding="utf-8")

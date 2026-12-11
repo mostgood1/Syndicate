@@ -90,3 +90,26 @@ the env load goes in a betting-change window with the user's LOAD YES. The code 
 - **Reading.** Already losing to the market, and w* < 0: where the model disagrees with the books, the books are
   right. This matches the 12-09 under-bias read (model P(over) 3-7 pp below books in every period).
 - Period lines stay display only. No betting proposal is in prospect unless the 12-23 read says NOT_LOSING.
+
+## 2026-12-11 ~12:30 AM CST: period level bias, diagnosed, + a SHADOW arm pre-registered
+
+- **Diagnosis** (`scripts/nhl_period_level_read.py`, fleet, regular season, landing files):
+
+  | | P1 | P2 | P3 | regulation | final |
+  |---|---|---|---|---|---|
+  | actual, 477 games, 10-01..12-07 | 1.839 | 2.168 | 2.134 | 6.140 | 6.350 |
+  | model period lambdas, same games | 1.735 | 2.064 | 2.136 | 5.935 | model_total 6.198 |
+
+  - The lambdas come from `predictions_<date>.csv`, which is rewritten post-game. That is acceptable for a mean only; nothing is graded off it.
+  - Frozen pmf means on 12-08..12-10 (P3 includes empty-net goals): 1.70 / 2.03 / 2.18. The books' implied Poisson means on the same games: 1.83 / 2.15 / 2.25, close to the actuals.
+  - So the period lambdas are ~0.2 goals per game LOW, all of it in P1 and P2. The likely cause: `regulation_scale` 0.9398 and `league_baseline_goals_per_60` 3.1269 were fit on 2025-26, and 2026-27 scores more (final 6.35 vs 6.25).
+  - This also explains the 12-09 "model P(over) below books in every period" read and part of the interim loss.
+- **Not built into the engine.** `regulation_scale` is fitted jointly with `tie_weight` and `empty_net_p` (model_engine_standard: a mechanism change requires a re-fit). The `SYNDICATE_NHL_TIE_WEIGHT=0.40` window item interacts with it.
+- **SHADOW ARM, PRE-REGISTERED NOW** (12-11 ~12:30 AM CST). Multipliers frozen from games through 12-07 only: actual/model = **P1 1.060, P2 1.050, P3 1.000**.
+  - The grader's new `--period-scale p1,p2,p3` re-simulates each frozen game from its own lambdas times the multipliers, using the production calibration and a fixed seed per game. `1,1,1` is the paired baseline.
+  - Smoke test on 12-08 only (outside the window, 10 games): frozen +0.0079, re-sim 1,1,1 +0.0075, arm +0.0058. The re-sim reproduces the frozen pmfs.
+  - No in-window day was looked at with the arm.
+  - Read on or after **12-23**, on the same window as the served read (slates 12-09..12-22), with three runs: default (served), `--period-scale 1,1,1` and `--period-scale 1.060,1.050,1.000`.
+  - Score: the paired per-observation Brier difference arm minus re-sim baseline, game-clustered bootstrap 2000 draws, seed 7, pooled "all" cell.
+  - **PASS** = CI95 upper < 0, AND the arm's own verdict vs the market is not LOSES_TO_MARKET.
+  - A pass makes a default-off engine change (a period-level factor fitted with tie_weight), a betting change for a later window with LOAD YES. A fail closes this.
