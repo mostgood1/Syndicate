@@ -113,3 +113,12 @@ the env load goes in a betting-change window with the user's LOAD YES. The code 
   - Score: the paired per-observation Brier difference arm minus re-sim baseline, game-clustered bootstrap 2000 draws, seed 7, pooled "all" cell.
   - **PASS** = CI95 upper < 0, AND the arm's own verdict vs the market is not LOSES_TO_MARKET.
   - A pass makes a default-off engine change (a period-level factor fitted with tie_weight), a betting change for a later window with LOAD YES. A fail closes this.
+
+## 2026-12-11 ~12:50 AM CST: the same level gap reaches full-game totals (note for the 12-21 tie-weight read)
+
+- **Season level gap.** Model `model_total` is 6.198 against an actual final of 6.350 (477 games through 12-07).
+- **Anchored full-game P(over) on the freeze rows** (12-08..12-10; only 10 rows had a market at the first write): model 0.448 vs the book's fair 0.497 at lines 5.5-6.5. The model leans UNDER by ~5 pp even after `anchor_weight` 0.35.
+- **Consequence for 12-21.** The tie-weight 0.40 item moves mass off low-scoring regulation ties, so it raises P(over). Part of what it "fixes" may be this level gap rather than tie frequency.
+  - The 12-21 read should report the mean model-minus-fair P(over) on full-game totals before and after, beside its Brier.
+  - A tie-weight pass that comes only from the level gap should be re-fitted jointly with `regulation_scale`, not loaded alone.
+- Read-only; nothing changed.
