@@ -450,7 +450,34 @@ _UNCONSUMED_SCORE_COMPONENT_FIELDS = (
     "movement_capped",
     "price_reliability",
     "reliability_applied",
+    # Surfaces lead 2026-12-10 (3406009fa): also unread by the template, static JS and
+    # every other sender of `drop_row_diagnostics`.
+    "optimizer_factor",
+    "skill_reliability",
+    "skill_source",
 )
+
+#: `quote` and `gate` sub-keys nothing reads, dropped under the SAME switch as the
+#: score extras (surfaces lead 2026-12-10, 3406009fa; lane board-memory-owner). Measured
+#: on the served board 12-10 ~00:00Z: ~178 KB of 267 KB of `quote` over 600 ranked_all
+#: rows, and `gate.fair_method` 17 KB. Zero hits for each name in the template, static
+#: JS, `watch_clamp_trigger.py` and the other `drop_row_diagnostics` senders
+#: (cheat sheets, rail monitor probe/runner, row parity); re-proved every run by
+#: `tests/test_score_component_extras_drop.py`.
+_UNCONSUMED_QUOTE_EXTRA_FIELDS = (
+    "fair_anchor_median_gap_pp",
+    "fair_unresolved_reason",
+    "fair_anchor_refusal",
+    "fair_anchor_hold_pct",
+    "fair_anchor_refusals",
+    "fair_devig_method",
+    "fair_anchor_book",
+    "assumed_hold_pct",
+    "suspect_stale",
+    "quote_source",
+    "book_age_source",
+)
+_UNCONSUMED_GATE_FIELDS = ("fair_method",)
 SCORE_EXTRAS_DROP_ENV = "SYNDICATE_QUERY_DROP_SCORE_EXTRAS"
 
 
@@ -544,9 +571,15 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
     _movements_done: dict[int, tuple[Any, Any]] = {}
     # Set forms of the tuples above: `isdisjoint` and `in` run in C.
     row_fields = frozenset(_UNCONSUMED_ROW_DIAGNOSTICS)
-    quote_fields = frozenset(_UNCONSUMED_QUOTE_FIELDS)
-    score_fields = frozenset(_UNCONSUMED_SCORE_COMPONENT_FIELDS) if _score_extras_drop_enabled() else frozenset()
+    extras_on = _score_extras_drop_enabled()
+    quote_fields = frozenset(_UNCONSUMED_QUOTE_FIELDS) | (
+        frozenset(_UNCONSUMED_QUOTE_EXTRA_FIELDS) if extras_on else frozenset()
+    )
+    score_fields = frozenset(_UNCONSUMED_SCORE_COMPONENT_FIELDS) if extras_on else frozenset()
+    gate_fields = frozenset(_UNCONSUMED_GATE_FIELDS) if extras_on else frozenset()
     _scores_done: dict[int, tuple[Any, Any]] = {}
+    _gates_done: dict[int, tuple[Any, Any]] = {}
+    gate_dropped = False
     score_dropped = False
 
     def _strip_score(parts: dict) -> dict:
@@ -555,6 +588,14 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
             return hit[1]
         out = {k: v for k, v in parts.items() if k not in score_fields}
         _scores_done[id(parts)] = (parts, out)
+        return out
+
+    def _strip_gate(gate: dict) -> dict:
+        hit = _gates_done.get(id(gate))
+        if hit is not None and hit[0] is gate:
+            return hit[1]
+        out = {k: v for k, v in gate.items() if k not in gate_fields}
+        _gates_done[id(gate)] = (gate, out)
         return out
 
     def _strip_quote(quote: dict) -> dict:
@@ -591,7 +632,7 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
         return stripped
 
     def _strip_row_once(row: dict) -> tuple[dict, bool, bool]:
-        nonlocal score_dropped
+        nonlocal score_dropped, gate_dropped
         dropped = aliased = False
         # The row is copied at most ONCE (2026-12-03; it used to be copied once per kind of
         # strip, up to four times a row on a ~6,200-row board). Same output: each step reads
@@ -622,6 +663,11 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
             if isinstance(parts, dict) and not score_fields.isdisjoint(parts):
                 _own()["board_score_components"] = _strip_score(parts)
                 score_dropped = True
+        if gate_fields:
+            gate = row.get("gate")
+            if isinstance(gate, dict) and not gate_fields.isdisjoint(gate):
+                _own()["gate"] = _strip_gate(gate)
+                gate_dropped = True
         for alias, canonical in _REBUILDABLE_ROW_ALIASES:
             if alias in row and canonical in row and row[alias] == row[canonical]:
                 _own().pop(alias, None)
@@ -647,8 +693,12 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
         slim["_dropped_row_fields"] = list(_UNCONSUMED_ROW_DIAGNOSTICS)
         slim["_dropped_quote_fields"] = list(_UNCONSUMED_QUOTE_FIELDS)
         slim["_dropped_movement_fields"] = list(_ALL_NULL_MOVEMENT_FIELDS)
+    if dropped and extras_on:
+        slim["_dropped_quote_fields"] = list(_UNCONSUMED_QUOTE_FIELDS) + list(_UNCONSUMED_QUOTE_EXTRA_FIELDS)
     if score_dropped:
         slim["_dropped_score_component_fields"] = list(_UNCONSUMED_SCORE_COMPONENT_FIELDS)
+    if gate_dropped:
+        slim["_dropped_gate_fields"] = list(_UNCONSUMED_GATE_FIELDS)
     if aliased:
         # REBUILDABLE, so it is declared as a map rather than a list: the client
         # restores `alias = row[canonical]`. Distinct key from the drops above
