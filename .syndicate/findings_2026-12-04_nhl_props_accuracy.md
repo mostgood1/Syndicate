@@ -355,3 +355,18 @@ Base: the season blend (0.6 sim / 0.4 season) times opponent factor^0.5, i.e. wh
   - So k 4 is not the outcome's spread. It mixes over the model's own lambda uncertainty, which is shrinkage toward the market by another route.
   - That job belongs to the existing cell calibration (#847, `SYNDICATE_CELL_CALIBRATION_DISPLAY` / `_RANK_STAKE`, evaluation's switches) and to board's PR 277 SOG hold. It does not belong in the sim.
 - Not built. The remaining SOG gap needs per-player signal the sim lacks (line deployment changes, PP1 shifts within the game). That is a lead only.
+
+## 2026-12-11 ~3:30 AM CST: next-cell hunt -- SAVES and GOALS props: no cell (read-only)
+
+- **Recorder inventory, pregame first sightings 10-16..12-11.** goals 19.5k, points 17.2k, SOG 16.6k, assists 15.5k, saves 2.2k (largest model-vs-fair gap, 0.10), Polymarket player_* ~1.1k each; game h2h / totals / spreads ~0.7k each.
+- **SAVES** (scorecard settler, 681 over-side lines, 229 games):
+  - Model leans UNDER by 7 pp (lambda 23.2 vs fair-implied 24.1); the over hits at the fair rate.
+  - Brier minus market: <11-21 +0.0193 [+0.0018, +0.0360]; >=11-21 +0.0029 [-0.0126, +0.0185].
+  - A walk-forward level fix (x1.06, fit <11-21) is held-out paired +0.0007 [-0.0138, +0.0162]. NULL, not built.
+  - Same shots-level cause as the SOG section (model team shots 25.7 vs 27.5). If the SOG fixes load on 12-22, re-read saves after.
+- **GOALS** (11,160 graded): ROI betting the model side by edge bucket, both windows:
+  - The [0, 0.02) longshot-over bucket loses ~-48%.
+  - 0.02-0.05 is flat; 0.05-0.10 is -13..-15%.
+  - >= 0.10 is +9.9% on the fit window, but -24.8% [-45.8, -3.6] held out.
+  - No cell.
+- Nothing built; betting change no.
