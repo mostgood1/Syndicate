@@ -1176,3 +1176,28 @@ Found checking board PR 278's keys against the fleet's `cell_grades_latest.json`
 
 All readers are off / shadow (SYNDICATE_CELL_GRADE_READERS), so nothing live changes; board's PR 278 inherits the
 matching. Tests in tests/test_cell_grade_readers.py. Betting change no.
+
+## §27 My default-off grading edit reset the scorecard's whole history `[2026-12-11 ~8:00 AM CST, session a9fdc75f]`
+
+- **Cause.** `publish_model_scorecard.grader_signature` hashes the SOURCE of `bucket_search.grade_population /
+  settle_from_score / scorecard_record` and `layer2_live_scorecard.grade / match_chip`. 5e332c01e (quarter-line
+  grading, default-off) edited `settle_from_score` and `grade`. The 12-11 up loaded it (fb2f8719a), and the 11:30Z run
+  logged `reset grader_signature_changed` (7fed663d478b -> 2723931c97eb). It was the only commit touching those files
+  in 013d3ce2d..fb2f8719a.
+- **Effect.**
+  - All four states reset: v1 3,466 -> 1,135 games, v2 2,677 -> 1,135, plus the optimizer and simgap states. The
+    7-day window now has 1 date.
+  - The cell grades moved: PROVEN_BEATS 9 -> 4 (the five soccer pregame prop model cells went to INSUFFICIENT) and
+    PARITY 183 -> 76.
+  - The live optimizer overlay (`SYNDICATE_OPTIMIZER_OVERLAY`, absent = on) went from NBA prop edge shrinks
+    (factor 0.5-0.8) to empty. That is a betting change outside a window, under the MAKER_ONLY pause.
+- **Recovery prepared.** `C:\SyndicateProd\research\onesided_fair\restore_scorecard_state.py` (dry run OK) restores
+  the four files from `~/syndicate-prod-backup/20261211T095111Z` re-signed to 2723931c97eb, keeping
+  `*.reset-20261211`. A model-scorecard + cell-grades rerun then follows. Asked Amyn via the coordinator; nothing has
+  been applied yet.
+- **Guard.** `reset_refusal` in both publishers, behind `SYNDICATE_SCORECARD_RESET_GUARD` (absent = today's
+  behaviour). With it on, a signature change over a state that holds games makes the job exit 5 without writing,
+  unless `SYNDICATE_SCORECARD_RESET_ACCEPT` names the new core hash. Tests: `tests/test_scorecard_reset_guard.py`.
+- **Rule for any edit to those five functions:** the grade may be identical with a switch off, but the history still
+  resets. Land such an edit with a plan for the reset (accept it on purpose, or carry the state forward) and not as
+  "betting change no".

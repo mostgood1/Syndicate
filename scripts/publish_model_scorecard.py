@@ -45,6 +45,7 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -305,6 +306,38 @@ def fetch_chips_repaired(bs: Any, espn: Any, day: str) -> list[Any]:
     return repair_chip_scores(fetch_chips_with_retry(bs, day), day, espn)[0]
 
 
+RESET_GUARD_ENV = "SYNDICATE_SCORECARD_RESET_GUARD"
+RESET_ACCEPT_ENV = "SYNDICATE_SCORECARD_RESET_ACCEPT"
+
+
+def reset_refusal(saved_state: Any, reset: str | None, signature: str,
+                  env: Mapping[str, str] | None = None) -> str | None:
+    """Why this run must NOT publish a whole-history reset, or None to go ahead.
+
+    2026-12-11 (lane product-optimization-program, findings §27): a DEFAULT-OFF edit to `settle_from_score` changed
+    the core hash and the 11:30Z run dropped 3,466 graded games to 1,135, which emptied the optimizer overlay the
+    live path ranks and stakes from. The hash cannot tell an edit that changes a grade from one that does not, so a
+    reset needs a person: with `SYNDICATE_SCORECARD_RESET_GUARD=on`, a signature change over a saved state that holds
+    games refuses (the job fails visibly and yesterday's artifacts stand, inside their 72 h expiry) unless
+    `SYNDICATE_SCORECARD_RESET_ACCEPT` names the new core hash. Absent / off: today's behaviour, exactly."""
+    env = os.environ if env is None else env
+    if str(env.get(RESET_GUARD_ENV) or "").strip().lower() not in ("on", "1", "true", "yes"):
+        return None
+    if reset != "grader_signature_changed" or not isinstance(saved_state, Mapping):
+        return None
+    games = len(saved_state.get("games") or {})
+    if not games:
+        return None
+    try:
+        core = str((json.loads(signature) or {}).get("core_code") or "")
+    except (TypeError, ValueError):
+        core = ""
+    if core and core in str(env.get(RESET_ACCEPT_ENV) or ""):
+        return None
+    return (f"the grader signature changed ({saved_state.get('grader_signature')} -> {signature}) and the saved "
+            f"state holds {games} graded games; set {RESET_ACCEPT_ENV}={core or '<core hash>'} to accept the reset")
+
+
 def grader_signature(bs: Any, settler: Any) -> tuple[str, dict[str, str], dict[str, Any]]:
     """(core signature, per-sport versions, report block).
 
@@ -440,6 +473,10 @@ def main(argv: list[str] | None = None) -> int:
         log(f"REFUSING: could not read the saved state ({exc}). Publishing a fresh state would erase history.")
         return 4
     state, reset = msc.load_state(saved_state, signature, now=now, sport_versions=sport_versions)
+    refusal = reset_refusal(saved_state, reset, signature)
+    if refusal:
+        log(f"REFUSING_RESET: {refusal}")
+        return 5
     log(f"STATE loaded={'yes' if saved_state is not None else 'no (first run)'} reset={reset} "
         f"games={len(state['games'])} pending={len(state['pending'])}")
 
