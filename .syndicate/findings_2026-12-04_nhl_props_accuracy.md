@@ -370,3 +370,23 @@ Base: the season blend (0.6 sim / 0.4 season) times opponent factor^0.5, i.e. wh
   - >= 0.10 is +9.9% on the fit window, but -24.8% [-45.8, -3.6] held out.
   - No cell.
 - Nothing built; betting change no.
+
+## 2026-12-11 ~6:55 AM CST: 12-22 load-readiness replay -- season blend + SOG opp suppression on PRODUCTION inputs
+
+- **Method.** `scripts/build_nhl_artifacts.py --date 2026-12-11 --props`, run twice: switches off, then `SYNDICATE_NHL_PROP_SEASON_BLEND=1` + `SYNDICATE_NHL_SOG_OPP_SUPPRESSION=1`.
+  - Fleet python, this branch's code (= main e5d4bc743).
+  - Run on a SCRATCH copy of the fleet's `nhl_source/data` (processed, ingestion_cache, props, odds), with `SYNDICATE_DATA_ROOT` pointed at the scratch and `SYNDICATE_NHL_CONFIRMED_GOALIES=off`. Nothing touched the fleet data root. Scratch deleted after.
+- **On-arm log lines:**
+  - `NHL_PROP_SEASON_BLEND players_with_history=823 blended=419 no_history=13`
+  - `NHL_SOG_OPP_SUPPRESSION teams_with_history=32 scaled=144 no_factor=0`
+- **Rows.** 732 = 732, the same keys.
+
+  | market | changed | on/off lambda ratio min / mean / max |
+  |---|---|---|
+  | SOG | 144 / 144 | 0.708 / 1.028 / 1.280 |
+  | ASSISTS | 139 / 144 | 0.700 / 0.987 / 1.436 |
+  | POINTS | 140 / 144 | 0.700 / 0.977 / 1.302 |
+  | GOALS / BLOCKS / SAVES | 0 changed | 1.000 |
+
+  - These match the design: only the blended markets move. SOG rises on average, consistent with the measured under-level.
+- **Verdict.** Both switches are reachable and inert where they should be on real inputs. They are ready for the 12-22 window with LOAD YES.
