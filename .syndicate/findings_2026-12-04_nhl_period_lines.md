@@ -122,3 +122,17 @@ the env load goes in a betting-change window with the user's LOAD YES. The code 
   - The 12-21 read should report the mean model-minus-fair P(over) on full-game totals before and after, beside its Brier.
   - A tie-weight pass that comes only from the level gap should be re-fitted jointly with `regulation_scale`, not loaded alone.
 - Read-only; nothing changed.
+
+## 2026-12-11 ~2:15 AM CST: joint level refit -- full-game totals do NOT support it (NULL, not built)
+
+- **Data.** The 2026-27 per-game lambdas carry no clean pregame copy: `predictions_<date>.csv` rewrites even the period lambdas post-game (12-02 MTL P1 0.839 -> 0.760), and freezes exist only from 12-08. So the walk-forward test used the one pregame-honest source: the opportunity-population recorder's first pregame sighting of each full-game total line (`scripts/nhl_totals_level_read.py`, fleet).
+  - 369 lines, 346 games, 10-17..12-10; outcome = final incl. OT/SO from the landing files.
+- **Served vs market, Brier minus fair:**
+  - Fit (<11-21): +0.0012 [-0.0061, +0.0086]. Model P(over) 0.469 vs fair 0.499, hit 0.531.
+  - Held out (11-21..12-10): -0.0038 [-0.0154, +0.0076]. 0.452 vs 0.501, hit 0.485.
+  - The served total leans UNDER by 3-5 pp but TIES the market. The anchor absorbs the level gap on the full game.
+- **Level shift.** Fit +0.40 goals on the pre-11-21 window; held-out paired shifted minus served -0.0001 [-0.0115, +0.0114]. NULL.
+- **Decision.** No joint refit of `regulation_scale` + `tie_weight` now. The level gap is real in the raw lambdas (period lines, which are NOT anchored, show it) but costs nothing measurable on the anchored full game.
+  - The fix stays the period-only shadow arm pre-registered above (12-23 read).
+  - The 12-21 tie-weight read still reports the model-minus-fair P(over) before and after.
+  - Re-test the full-game level at ~600 graded games (~mid-January).
