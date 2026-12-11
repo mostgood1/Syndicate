@@ -1428,9 +1428,29 @@ def _withhold_pregame_probability(projection: dict, reason: str) -> int:
 # those pregame rows keep their projection and price, but their model probability and model edge are withheld with
 # a named reason, like a live row. Default OFF; it removes edges, so it is a betting change (risk reduction).
 NFL_PROP_MODEL_HOLD_ENV = "SYNDICATE_NFL_PROP_MODEL_HOLD"
-_NFL_PROP_MODEL_HOLD_GRADED = frozenset({
-    "player_reception_yds", "player_rush_yds", "player_pass_yds", "player_receptions",
-})
+# Cells are STATS, not market labels: the NFL book grid's `market` is the producer's DISPLAY label ("Receiving
+# Yards", `nfl/props._NFL_PROP_MARKET_TO_STAT`), while OddsAPI / exchange rows use keys ("player_reception_yds").
+# Both normalise to the stat through `_nfl_prop_cell`, so an env list may name either form.
+_NFL_PROP_MODEL_HOLD_GRADED = frozenset({"receiving_yards", "rushing_yards", "passing_yards", "receptions"})
+_NFL_ODDSAPI_PROP_STATS = {
+    "player_reception_yds": "receiving_yards", "player_rush_yds": "rushing_yards", "player_pass_yds": "passing_yards",
+    "player_receptions": "receptions", "player_rush_attempts": "rushing_attempts",
+    "player_pass_attempts": "passing_attempts", "player_pass_tds": "passing_tds",
+    "player_pass_interceptions": "interceptions", "player_anytime_td": "anytime_td",
+}
+
+
+def _nfl_prop_cell(market: Any) -> str:
+    raw = str(market or "").strip()
+    try:
+        from syndicate.features.nfl.props import _NFL_PROP_MARKET_TO_STAT
+    except Exception:  # pragma: no cover - deploy-skew guard; keys still map
+        _NFL_PROP_MARKET_TO_STAT = {}
+    by_label = {str(k).strip().casefold(): v for k, v in _NFL_PROP_MARKET_TO_STAT.items()}
+    key = raw.lower()
+    if key.endswith("_alternate"):
+        key = key[: -len("_alternate")]
+    return by_label.get(raw.casefold()) or _NFL_ODDSAPI_PROP_STATS.get(key) or key
 
 
 def _nfl_prop_model_hold_markets() -> frozenset:
@@ -1439,7 +1459,7 @@ def _nfl_prop_model_hold_markets() -> frozenset:
         return frozenset()
     if raw in {"1", "on", "true", "yes", "graded"}:
         return _NFL_PROP_MODEL_HOLD_GRADED
-    return frozenset(part.strip() for part in raw.split(",") if part.strip())
+    return frozenset(_nfl_prop_cell(part) for part in raw.split(",") if part.strip())
 
 
 def _hold_nfl_prop_model_cells(grid: list) -> dict:
@@ -1450,7 +1470,7 @@ def _hold_nfl_prop_model_cells(grid: list) -> dict:
     for row in grid:
         if not isinstance(row, dict) or str(row.get("sport") or "").strip().lower() != "nfl":
             continue
-        market = str(row.get("market") or "").strip().lower()
+        market = _nfl_prop_cell(row.get("market"))
         if market not in markets:
             continue
         if game_state_of(row) in {"live", "in_progress", "final", "completed"}:
