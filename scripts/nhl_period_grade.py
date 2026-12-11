@@ -302,11 +302,21 @@ def report(rows: list[Mapping[str, Any]], **kw) -> dict[str, Any]:
     return out
 
 
-def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    if not path.exists():
-        return []
-    with path.open("r", encoding="utf-8") as fh:
-        return [json.loads(line) for line in fh if line.strip()]
+def _read_jsonl(path: Path) -> list[dict[str, Any]] | None:
+    """Rows of `<date>.jsonl`, or of `<date>.jsonl.gz` (the fleet gzips past days); None when neither exists.
+
+    Before 2026-12-11 this read only the plain file, so every gzipped (older) day was silently empty.
+    """
+    if path.exists():
+        with path.open("r", encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh if line.strip()]
+    gz = path.with_name(path.name + ".gz")
+    if gz.exists():
+        import gzip
+
+        with gzip.open(gz, "rt", encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh if line.strip()]
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -325,6 +335,9 @@ def main(argv: list[str] | None = None) -> int:
     while day <= end:
         d = day.isoformat()
         quotes = _read_jsonl(root / "nhl_source" / "tracking" / "book_quotes" / f"{d}.jsonl")
+        if quotes is None:
+            refusals["no_book_quotes_file"] = refusals.get("no_book_quotes_file", 0) + 1
+            quotes = []
         freeze = load_freeze(root / "nhl_source" / "data" / "processed" / f"predictions_{d}.period_freeze.csv")
         rows.extend({**r, "date": d} for r in grade_date(quotes, freeze, finals, refusals))
         day += timedelta(days=1)

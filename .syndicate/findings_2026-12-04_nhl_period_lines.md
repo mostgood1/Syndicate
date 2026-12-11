@@ -65,3 +65,28 @@ the env load goes in a betting-change window with the user's LOAD YES. The code 
   regex. Registering a venue for period lines IS a betting change (it makes them placeable).
 - board owner: render `display_prob_over` in the pregame model cell for display-only rows (today the cell reads
   `model_prob_over` only), clearly marked unmeasured.
+
+## 2026-12-10 ~11:45 PM CST: interim look (NOT the pre-registered read) + a grader fix
+
+- **Grader fix.** `nhl_period_grade.py` read only `book_quotes/<date>.jsonl`. The fleet gzips past days to
+  `.jsonl.gz`, so every older day graded as silently EMPTY. First run 12-08..12-10: 12-10 only (11 games). It now
+  reads `.jsonl.gz` too and counts a `no_book_quotes_file` refusal when neither file exists. The test is in
+  `tests/test_nhl_period_grade.py`. Scoring is unchanged. This IS the grader the pre-registered read uses; without
+  the fix, the 12-23 read would have graded only its last day.
+- **Load day.** L = 12-08 (LOAD YES 12-07, item Y). Pre-registered window: slates 12-09..12-22, read on or after
+  **12-23**. A read on 12-11 is not a valid look.
+- **Interim, descriptive only** (12-08..12-10, 24 games, 198 obs, fleet copy, frozen first writes):
+
+  | cell | dBrier vs market | CI95 | w* |
+  |---|---|---|---|
+  | all | +0.0064 | [+0.0014, +0.0113] | -1.7 |
+  | h2h | +0.0083 | [+0.0028, +0.0139] | |
+  | spreads | +0.0072 | [-0.0002, +0.0153] | |
+  | totals | +0.0041 | [-0.0063, +0.0138] | |
+  | p1 | +0.0084 | | |
+  | p2 | +0.0037 | | |
+  | p3 | +0.0072 | | |
+
+- **Reading.** Already losing to the market, and w* < 0: where the model disagrees with the books, the books are
+  right. This matches the 12-09 under-bias read (model P(over) 3-7 pp below books in every period).
+- Period lines stay display only. No betting proposal is in prospect unless the 12-23 read says NOT_LOSING.

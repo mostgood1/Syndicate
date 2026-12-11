@@ -103,3 +103,20 @@ def test_freeze_keeps_the_first_write_only(tmp_path):
     other = tmp_path / "predictions_2026-12-05.csv"
     assert freeze_period_predictions(other, [{"home": "a", "away": "b", "period_pmfs": ""}]) == 0
     assert not period_freeze_path(other).exists()
+
+
+def test_read_jsonl_reads_gzipped_day_and_flags_missing(tmp_path):
+    import gzip
+    import importlib.util
+    from pathlib import Path as _P
+
+    spec = importlib.util.spec_from_file_location(
+        "nhl_period_grade_gz", _P(__file__).resolve().parents[1] / "scripts" / "nhl_period_grade.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    plain = tmp_path / "2026-12-08.jsonl"
+    with gzip.open(tmp_path / "2026-12-08.jsonl.gz", "wt", encoding="utf-8") as fh:
+        fh.write('{"a": 1}\n{"a": 2}\n')
+    assert mod._read_jsonl(plain) == [{"a": 1}, {"a": 2}]
+    assert mod._read_jsonl(tmp_path / "2026-12-09.jsonl") is None
