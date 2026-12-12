@@ -96,3 +96,45 @@ def test_deliver_round_trips_through_disk(tmp_path):
     assert summary["sent"] and len(rec.sent) == 1
     log = (settings.logs_dir / am.LOG_NAME).read_text(encoding="utf-8")
     assert "EMAIL_SENT" in log and "abcd" not in log
+
+
+# SYNDICATE_ALERT_DELAY_BANNER (lane fleet-ops-owner, 2026-12-11): the first email after a failure streak says so.
+class DnsDown(Recorder):
+    def __call__(self, config, subject, body):
+        raise OSError(-3, "Temporary failure in name resolution")
+
+
+def _outage_then_recovery(monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv(am.DELAY_BANNER_ENV, raising=False)
+    else:
+        monkeypatch.setenv(am.DELAY_BANNER_ENV, value)
+    box = _queue(("alert", "heartbeat"))
+    for minutes in (0, 5, 10):
+        box, _ = am.flush(box, CONFIG, NOW + dt.timedelta(minutes=minutes), sender=DnsDown())
+    rec = Recorder()
+    box, summary = am.flush(box, CONFIG, NOW + dt.timedelta(minutes=100), sender=rec)
+    return box, rec
+
+
+def test_failure_streak_is_remembered_and_cleared_on_a_clean_send(monkeypatch):
+    box, rec = _outage_then_recovery(monkeypatch, "1")
+    assert len(rec.sent) == 1 and "failing_since" not in box and "failed_attempts" not in box
+
+
+def test_delay_banner_off_vs_on(monkeypatch):
+    _, off = _outage_then_recovery(monkeypatch, None)
+    _, on = _outage_then_recovery(monkeypatch, "1")
+    assert off.sent != on.sent  # reachability: the switch changes the email
+    subject, body = on.sent[0]
+    assert subject.startswith(f"{am.SUBJECT_PREFIX} DELAYED")
+    assert body.startswith("DELAYED: the fleet could not send email from") and "for 100 min" in body
+    assert "3 failed attempts" in body and "name resolution" in body and "body of heartbeat" in body
+    assert "DELAYED" not in off.sent[0][0] and "DELAYED" not in off.sent[0][1]
+
+
+def test_no_banner_without_a_streak(monkeypatch):
+    monkeypatch.setenv(am.DELAY_BANNER_ENV, "on")
+    rec = Recorder()
+    am.flush(_queue(("alert", "x")), CONFIG, NOW, sender=rec)
+    assert "DELAYED" not in rec.sent[0][0] and "DELAYED" not in rec.sent[0][1]
