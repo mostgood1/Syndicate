@@ -1503,23 +1503,60 @@ def _nfl_prop_cell(market: Any) -> str:
 
 
 def _nfl_prop_model_hold_markets() -> frozenset:
-    raw = str(os.environ.get(NFL_PROP_MODEL_HOLD_ENV) or "").strip().lower()
-    if raw in {"", "0", "off", "false", "no"}:
-        return frozenset()
-    if raw in {"1", "on", "true", "yes", "graded"}:
-        return _NFL_PROP_MODEL_HOLD_GRADED
-    return frozenset(_nfl_prop_cell(part) for part in raw.split(",") if part.strip())
+    return _hold_markets_from_env(NFL_PROP_MODEL_HOLD_ENV, _NFL_PROP_MODEL_HOLD_GRADED, cell=_nfl_prop_cell)
 
 
 def _hold_nfl_prop_model_cells(grid: list) -> dict:
+    return _hold_prop_model_cells(grid, sport="nfl", markets=_nfl_prop_model_hold_markets(), cell=_nfl_prop_cell,
+                                  evidence="graded below the de-vigged book (weeks 4-14)")
+
+
+# NHL sibling (lane board-memory-owner, 2026-12-11), its own key so each loads on its own yes. Default OFF.
+# NHL owner's grades (findings_2026-12-04_nhl_props_accuracy.md; Brier minus de-vigged book, first pregame
+# sightings, game-bootstrap CI95): SOG 11-21..12-09 n 2,870 / 140 games +0.00894 [+0.00375, +0.01371];
+# ASSISTS 11-21..12-03 n 1,859 / 101 games +0.0055 [+0.0015, +0.0097]; Polymarket player_assists ROI -10.6%
+# [-19.2, -0.0] over 34 games. NOT held: GOALS (Brier ties), SAVES (CI spans 0), and POINTS -- it also trails
+# (+0.00442 [+0.00087, +0.00791]) but stays live until its pre-registered 12-31 grade, which needs the recorder's
+# model probability. Cells are the NHL market CODES (`nhl/prop_projections.market_code`): the grid stores the code
+# ("SOG"), Polymarket rows the OddsAPI key ("player_assists"); both normalise.
+NHL_PROP_MODEL_HOLD_ENV = "SYNDICATE_NHL_PROP_MODEL_HOLD"
+_NHL_PROP_MODEL_HOLD_GRADED = frozenset({"SOG", "ASSISTS"})
+
+
+def _nhl_prop_cell(market: Any) -> str:
+    try:
+        from syndicate.features.nhl.prop_projections import market_code
+    except Exception:  # pragma: no cover - deploy-skew guard
+        return str(market or "").strip().upper()
+    return market_code(market) or str(market or "").strip().upper()
+
+
+def _nhl_prop_model_hold_markets() -> frozenset:
+    return _hold_markets_from_env(NHL_PROP_MODEL_HOLD_ENV, _NHL_PROP_MODEL_HOLD_GRADED, cell=_nhl_prop_cell)
+
+
+def _hold_nhl_prop_model_cells(grid: list) -> dict:
+    return _hold_prop_model_cells(grid, sport="nhl", markets=_nhl_prop_model_hold_markets(), cell=_nhl_prop_cell,
+                                  evidence="graded below the de-vigged book (11-21..12-09)")
+
+
+def _hold_markets_from_env(env: str, graded: frozenset, *, cell) -> frozenset:
+    raw = str(os.environ.get(env) or "").strip()
+    if raw.lower() in {"", "0", "off", "false", "no"}:
+        return frozenset()
+    if raw.lower() in {"1", "on", "true", "yes", "graded"}:
+        return graded
+    return frozenset(cell(part.strip()) for part in raw.split(",") if part.strip())
+
+
+def _hold_prop_model_cells(grid: list, *, sport: str, markets: frozenset, cell, evidence: str) -> dict:
     from syndicate.features.shared.live_edge_policy import game_state_of
 
-    markets = _nfl_prop_model_hold_markets()
     held: dict[str, int] = {}
     for row in grid:
-        if not isinstance(row, dict) or str(row.get("sport") or "").strip().lower() != "nfl":
+        if not isinstance(row, dict) or str(row.get("sport") or "").strip().lower() != sport:
             continue
-        market = _nfl_prop_cell(row.get("market"))
+        market = cell(row.get("market"))
         if market not in markets:
             continue
         if game_state_of(row) in {"live", "in_progress", "final", "completed"}:
@@ -1527,8 +1564,7 @@ def _hold_nfl_prop_model_cells(grid: list) -> dict:
         projection = row.get("projection")
         if not isinstance(projection, dict):
             continue
-        reason = (f"nfl pregame {market} model graded below the de-vigged book (weeks 4-14): "
-                  "model probability and edge held")
+        reason = f"{sport} pregame {market} model {evidence}: model probability and edge held"
         touched = False
         if projection.get("edge_vs_market_pct") is not None or projection.get("edge_vs_line") is not None:
             projection["edge_vs_market_pct"] = None
@@ -1544,7 +1580,7 @@ def _hold_nfl_prop_model_cells(grid: list) -> dict:
         if touched:
             projection["model_cell_held"] = True
             held[market] = held.get(market, 0) + 1
-    return {"nfl_prop_model_hold_rows": sum(held.values()), "nfl_prop_model_hold_by_market": held}
+    return {f"{sport}_prop_model_hold_rows": sum(held.values()), f"{sport}_prop_model_hold_by_market": held}
 
 
 _OUT_PLAYER_FEED_ROOTS = {
@@ -1707,6 +1743,12 @@ def attach_projections(grid: list, *, sport: str, selected_date: str) -> dict:
         except Exception:
             _LOGGER.exception("NFL_PROP_MODEL_HOLD_FAILURE sport=%s", sport)
             coverage["nfl_prop_model_hold"] = "failed"
+    if sport == "nhl" and _nhl_prop_model_hold_markets():
+        try:
+            coverage.update(_hold_nhl_prop_model_cells(grid))
+        except Exception:
+            _LOGGER.exception("NHL_PROP_MODEL_HOLD_FAILURE sport=%s", sport)
+            coverage["nhl_prop_model_hold"] = "failed"
     if sport in _OUT_PLAYER_FEED_ROOTS:
         try:
             coverage.update(_flag_out_player_props(grid, sport=sport, selected_date=selected_date))
