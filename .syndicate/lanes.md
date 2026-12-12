@@ -1107,15 +1107,10 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: unit: off == today byte-for-byte; on drops rows with game_time <= now; every odds row carries commence_time
 - Blocked by: none
 
-### closed-lane-archive-20261212-0055 — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session 41395bca-e532-4fae-8b0f-18573da1479a
+### closed-lane-archive-20261212-0906 — CLOSED 2026-12-12 (GOAL MET: 2 blocks archived) — opened 2026-12-12 — session 1543be82-cbc0-4e4b-95f2-c2c7f9046f62
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
-- Verdict: GOAL MET. Moved closed-lane-archive-20261211-1645 (owner idle 479m, block 243m, SAFE). Waited: closed-lane-archive-20261211-2050 (owner 233m < 240m). Table in .syndicate/log/2026-12-12.md.
-
-### closed-lane-archive-20261212-0500 — CLOSED 2026-12-12 (GOAL MET: 1 block archived) — opened 2026-12-12 — session 850c5ec7-6137-4035-b004-b8461ba143e6
-- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
-- Files: none (ledger-only)
-- Verdict: GOAL MET. Moved `closed-lane-archive-20261211-2050` to lanes_closed.md; `closed-lane-archive-20261212-0055` waited (owner idle 240m, at the bar). Reading and bytes in `.syndicate/log/2026-12-12.md`. Betting change no.
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 read SAFE for both CLOSED blocks at 15:05Z (9:05 AM CST); archived closed-lane-archive-20261212-0055 and closed-lane-archive-20261212-0500 (claims 514 and OPEN 55 unchanged; invariants: the same 4 contested files as the baseline). Table in `.syndicate/log/2026-12-12.md`.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1175,6 +1170,8 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261211-1305` — CLOSED 2026-12-11 (GOAL MET: 1 block archived) — opened 2026-12-11 — session 8ea0cda6-4e49-4883-a068-fb3933d3946e
 - `closed-lane-archive-20261211-1645` — CLOSED 2026-12-11 (GOAL MET: 1 blocks archived) — opened 2026-12-11 — session dda3afb0-c079-4f2c-8594-11ed6c0924b6
 - `closed-lane-archive-20261211-2050` — CLOSED 2026-12-11 (GOAL MET: 1 block archived) — opened 2026-12-11 — session 8edd3fdb-5b9b-40bb-8c19-3b933a224e1d
+- `closed-lane-archive-20261212-0055` — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session 41395bca-e532-4fae-8b0f-18573da1479a
+- `closed-lane-archive-20261212-0500` — CLOSED 2026-12-12 (GOAL MET: 1 block archived) — opened 2026-12-12 — session 850c5ec7-6137-4035-b004-b8461ba143e6
 - `college-live-totals-without-anchor` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-polymarket-tokens` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-pregame-margin-width` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
