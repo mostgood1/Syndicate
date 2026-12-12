@@ -306,14 +306,29 @@ def public_get_json(path: str, params: Mapping[str, Any] | None = None, *, timeo
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
+            if not isinstance(payload, dict):
+                _note_failure(path, f"non_object_{type(payload).__name__}", attempt + 1)
             return payload if isinstance(payload, dict) else None
         except urllib.error.HTTPError as exc:
+            _note_failure(path, f"http_{exc.code}", attempt + 1)
             if exc.code == 404:
                 return None
             time.sleep(min(2 ** attempt, 8))
-        except (urllib.error.URLError, ValueError, OSError):
+        except (urllib.error.URLError, ValueError, OSError) as exc:
+            _note_failure(path, f"{type(exc).__name__}: {str(exc)[:120]}", attempt + 1)
             time.sleep(min(2 ** attempt, 8))
     return None
+
+
+# Why the last unreadable GET was unreadable (2026-12-09, owner lane portfolio-monitor): `public_get_json` returns a
+# bare None after its retries, so a caller could log only `NoneType` (kalshi_combo_capture, two runs in a row).
+# Path only (never the query: cursors and timestamps), the reason of the LAST attempt, and how many were made.
+LAST_FAILURE: dict[str, Any] = {}
+
+
+def _note_failure(path: str, reason: str, attempts: int) -> None:
+    LAST_FAILURE.clear()
+    LAST_FAILURE.update({"path": path, "reason": reason, "attempts": attempts})
 
 
 def read_series_fee(series: str, get: Callable = public_get_json) -> dict[str, Any] | None:

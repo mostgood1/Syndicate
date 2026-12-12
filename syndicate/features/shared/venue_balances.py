@@ -36,6 +36,7 @@ therefore carries a NAMED status and no dollar figure at all:
     ok                  a number we read
     credentials_absent  no key configured on this process
     auth_error          the venue answered and refused (or the call failed)
+    network_error       the call never reached the venue (DNS, refused, timeout)
     path_unknown        Polymarket only -- no balance endpoint has answered yet
     shape_unrecognised  it answered, and nothing in it looks like a balance
 
@@ -216,6 +217,31 @@ def _extract_balance(payload: Any, *, _depth: int = 0) -> tuple[float | None, st
             return nested, f"{key}.{field}"
     return None, None
 
+def _failure_status(exc: BaseException) -> str:
+    """`network_error` when the call never reached the venue, else `auth_error`.
+
+    2026-12-09/11: during a 06:02-07:48Z host DNS outage the Kalshi alert read
+    `auth_error`, because `kalshi_auth.signed_request` wraps EVERY failure in
+    `KalshiAuthError` -- a name-resolution failure included. An HTTP answer
+    (401/403/5xx) is still `auth_error`, as before. Both are not `ok`, so every
+    consumer (`status == "ok"` gates, the watchdog's balance_status check) fails
+    closed exactly as it did; only the label is truer.
+    """
+    import socket
+    import urllib.error
+
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, urllib.error.HTTPError):
+            return "auth_error"
+        if isinstance(cur, (urllib.error.URLError, socket.gaierror, socket.timeout, TimeoutError,
+                            ConnectionError)):
+            return "network_error"
+        cur = cur.__cause__ or cur.__context__
+    return "auth_error"
+
 
 def fetch_kalshi_balance() -> dict[str, Any]:
     """One signed read of Kalshi's balance. Never raises."""
@@ -241,9 +267,10 @@ def fetch_kalshi_balance() -> dict[str, Any]:
     try:
         payload = signed_request("GET", url, credentials=creds)
     except KalshiAuthError as exc:
-        return {"venue": "kalshi", "status": "auth_error", "detail": str(exc)[:300], "path": KALSHI_BALANCE_PATH}
+        return {"venue": "kalshi", "status": _failure_status(exc), "detail": str(exc)[:300],
+                "path": KALSHI_BALANCE_PATH}
     except Exception as exc:
-        return {"venue": "kalshi", "status": "auth_error", "detail": f"{type(exc).__name__}: {exc}"}
+        return {"venue": "kalshi", "status": _failure_status(exc), "detail": f"{type(exc).__name__}: {exc}"}
 
     # THE DOCUMENTED SHAPE, parsed by name (docs.kalshi.com, read 2026-08-26):
     #
