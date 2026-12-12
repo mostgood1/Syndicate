@@ -1478,12 +1478,24 @@ def cmd_up(args: argparse.Namespace) -> int:
         stop_file = settings.run_dir / "stop"
         stop_file.unlink(missing_ok=True)
         last_rotation_check = 0.0
+        last_pressure: dict[str, Any] | None = None
+        last_pressure_at = 0.0
         while not stopping["flag"]:
             if stop_file.exists():
                 stop_file.unlink(missing_ok=True)
                 break
             if time.time() - last_rotation_check >= 60:
                 last_rotation_check = time.time()
+                try:
+                    pressure = read_host_pressure()
+                    line = host_pressure_line(last_pressure, pressure, time.time() - last_pressure_at,
+                                              _mem_available_note())
+                    if line:
+                        print(f"  [host] {line}", flush=True)
+                    if pressure:
+                        last_pressure, last_pressure_at = pressure, time.time()
+                except Exception as exc:  # noqa: BLE001 - an instrument must never stop the supervisor
+                    print(f"  [host] HOST_PRESSURE_FAILED {type(exc).__name__}", flush=True)
                 for item in items:
                     if rotate_running_log(item.log_path):
                         print(f"  [{item.name}] log rotated (copy+truncate) at 200 MB", flush=True)
@@ -1938,6 +1950,61 @@ def default_offdisk_staging_dir(local: dict[str, str], offdisk: Path) -> Path | 
         if part == "OneDrive" or part.startswith("OneDrive - "):
             return Path(*parts[:i]) / "SyndicateBackup-staging"
     return None
+
+
+_PSI_RE = re.compile(r"^(some|full)\s+avg10=([0-9.]+)\s+avg60=([0-9.]+)\s+avg300=([0-9.]+)\s+total=([0-9]+)\s*$")
+
+
+def read_host_pressure(path: Path = Path("/proc/pressure/memory")) -> dict[str, Any] | None:
+    """Host memory PSI (`some`/`full` avg10 and cumulative `total` us), or None if unreadable.
+
+    Lead (d), 2026-12-03: refresh-worker printed nothing for 520.8 s on 11-29
+    (20:44:28-20:53:09Z) while live-odds-worker ran far over its ceiling and web
+    timed out workers. The workers' own watchdog could not speak from inside the
+    freeze. The supervisor is a separate process, and PSI's `total` is a
+    cumulative stall counter, so even a reading taken after a gap says how long
+    the host's tasks stalled on memory during it."""
+    try:
+        text = path.read_text(encoding="ascii")
+    except OSError:
+        return None
+    out: dict[str, Any] = {}
+    for line in text.splitlines():
+        m = _PSI_RE.match(line.strip())
+        if m:
+            out[f"{m.group(1)}_avg10"] = float(m.group(2))
+            out[f"{m.group(1)}_total_us"] = int(m.group(5))
+    return out or None
+
+
+def host_pressure_line(previous: dict[str, Any] | None, current: dict[str, Any] | None,
+                       elapsed_s: float, mem_note: str, stall_ms_floor: float = 1000.0) -> str | None:
+    """The `HOST_PRESSURE` log line, or None when there is nothing to say.
+
+    It prints when the host's tasks were FULLY stalled on memory for at least
+    `stall_ms_floor` ms since the last reading (the event lead (d) needs), and
+    stays silent otherwise, so a calm host adds no log lines. An unknown delta
+    (first reading, unreadable file, counter reset) is never read as calm and
+    never printed as a stall: it just waits for the next pair."""
+    if not previous or not current:
+        return None
+    a, b = previous.get("full_total_us"), current.get("full_total_us")
+    if not isinstance(a, int) or not isinstance(b, int) or b < a:
+        return None
+    full_ms = (b - a) / 1000.0
+    if full_ms < stall_ms_floor:
+        return None
+    sa, sb = previous.get("some_total_us"), current.get("some_total_us")
+    some_ms = (sb - sa) / 1000.0 if isinstance(sa, int) and isinstance(sb, int) and sb >= sa else None
+    payload = {
+        "window_s": round(elapsed_s, 1),
+        "full_stall_ms": round(full_ms, 1),
+        "some_stall_ms": round(some_ms, 1) if some_ms is not None else None,
+        "full_avg10": current.get("full_avg10"),
+        "some_avg10": current.get("some_avg10"),
+        "mem": mem_note,
+    }
+    return f"HOST_PRESSURE {json.dumps(payload, sort_keys=True)}"
 
 
 def _mem_available_note() -> str:
