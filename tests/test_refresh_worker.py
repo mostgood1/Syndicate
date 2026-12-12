@@ -277,6 +277,42 @@ class RefreshWorkerTests(unittest.TestCase):
             latest_payload = json.loads(latest_manifest_path.read_text(encoding="utf-8"))
             self.assertEqual(latest_payload["state"], "claimed")
 
+    def _run_once_pending_under_drain(self, switch: str | None) -> tuple[int, int, str]:
+        repo_root = Path(__file__).resolve().parents[1]
+        module = self._load_module(repo_root)
+        with TemporaryDirectory() as tmp_dir:
+            latest_manifest_path = Path(tmp_dir) / "refresh_status_latest.json"
+            latest_manifest_path.write_text(
+                json.dumps({"state": "pending_external", "externalRunner": {"kind": "external_runner"}}),
+                encoding="utf-8",
+            )
+            fake_process = unittest.mock.MagicMock()
+            fake_process.pid = 4321
+            fake_process.poll.return_value = 0
+            env = {k: v for k, v in os.environ.items() if k != module.DRAIN_GATES_JOB_LAUNCH_ENV}
+            if switch is not None:
+                env[module.DRAIN_GATES_JOB_LAUNCH_ENV] = switch
+            out = io.StringIO()
+            with patch.dict(os.environ, env, clear=True), patch.object(
+                sys, "argv", ["run_refresh_worker.py", "--latest-manifest", str(latest_manifest_path), "--run-once"]
+            ), patch(
+                "syndicate.features.shared.deploy_drain.drain_hold_reason", return_value="deploy_drain_requested"
+            ), patch.object(module.subprocess, "Popen", return_value=fake_process) as mocked_popen, \
+                    contextlib.redirect_stdout(out):
+                exit_code = module.main()
+            return exit_code, mocked_popen.call_count, out.getvalue()
+
+    def test_drain_gate_off_by_default_still_launches_under_drain(self) -> None:
+        # Absent = off: today's behaviour (the 2026-11-17 incident) is kept until the switch is set.
+        exit_code, launches, out = self._run_once_pending_under_drain(None)
+        self.assertEqual((exit_code, launches), (0, 1))
+        self.assertNotIn("DRAIN_HOLD stage=job_launch", out)
+
+    def test_drain_gate_on_starts_nothing_while_drained(self) -> None:
+        exit_code, launches, out = self._run_once_pending_under_drain("1")
+        self.assertEqual((exit_code, launches), (0, 0))
+        self.assertIn("DRAIN_HOLD stage=job_launch reason=deploy_drain_requested", out)
+
     def test_main_starts_intelligence_state_background_loop(self) -> None:
         repo_root = Path(__file__).resolve().parents[1]
         module = self._load_module(repo_root)
