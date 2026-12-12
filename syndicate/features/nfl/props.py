@@ -131,7 +131,73 @@ def _nfl_raw_player_props(season: int, week: int) -> tuple[dict[str, Any], ...]:
     return rows
 
 
-def _best_price_player_props(season: int, week: int) -> list[dict[str, Any]]:
+# STARTED GAMES ARE NOT A PREGAME LINE (lane `nfl-props-kickoff`, 2026-12-11).
+#
+# The props fetcher keeps a game in scope for `ODDS_API_LIVE_LOOKBACK_HOURS`
+# (4.5 h) after kickoff and rewrites the week CSV every refresh, so once a game
+# starts its rows hold IN-PLAY lines. Nothing here knew that. A started game's
+# row joined the PREGAME sim to a live line. Measured: same game, CSV median vs
+# the quote log's last pregame quote, n=358, 20.7% are 5 yd or more apart
+# (`.syndicate/findings_2026-12-11_nfl_live_props.md`).
+#
+# With the switch on:
+# - a row whose kickoff has passed is dropped, and so is a row with no parseable
+#   kickoff (unknown is not "not started");
+# - every odds row carries `commence_time`, the real kickoff, because the venue
+#   pregame guards trust that field.
+# Both readers of the raw CSV (`_best_price_player_props` and the card build)
+# go through `_week_prop_rows`. ABSENT MEANS OFF, and off is today's behaviour
+# exactly. Turning it on changes which prop edges exist, so it is a betting
+# change and loads in a window.
+DROP_STARTED_ENV = "SYNDICATE_NFL_PROPS_DROP_STARTED"
+
+
+def drop_started_enabled(env: Any = None) -> bool:
+    raw = str((os.environ if env is None else env).get(DROP_STARTED_ENV) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def prop_kickoff_utc(row: Any) -> datetime | None:
+    """The row's kickoff from the CSV's `game_time` (OddsAPI commence_time), else None."""
+    raw = str(row.get("game_time") or "").strip() if isinstance(row, dict) else ""
+    if not raw:
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+
+
+def _pregame_rows(rows: Any, *, now: datetime | None = None) -> tuple[list[dict[str, Any]], int, int]:
+    """(rows not yet started, dropped as started, dropped with no kickoff)."""
+    current = now or datetime.now(timezone.utc)
+    kept: list[dict[str, Any]] = []
+    started = unknown = 0
+    for row in rows:
+        kickoff = prop_kickoff_utc(row)
+        if kickoff is None:
+            unknown += 1
+        elif kickoff <= current:
+            started += 1
+        else:
+            kept.append(row)
+    return kept, started, unknown
+
+
+def _week_prop_rows(season: int, week: int, *, now: datetime | None = None) -> Any:
+    """The week's raw quoted rows; with the switch on, only games not yet started."""
+    rows: Any = _nfl_raw_player_props(season, week)
+    if not drop_started_enabled():
+        return rows
+    kept, started, unknown = _pregame_rows(rows, now=now)
+    if started or unknown:
+        print(f"NFL_PROPS_DROP_STARTED season={season} week={week} kept={len(kept)} "
+              f"started={started} no_kickoff={unknown}", flush=True)
+    return kept
+
+
+def _best_price_player_props(season: int, week: int, *, now: datetime | None = None) -> list[dict[str, Any]]:
     """One row per selection, at the BEST price any book quoted.
 
     THE COMPATIBILITY SEAM for the multi-book capture. The CSV now carries every
@@ -151,7 +217,7 @@ def _best_price_player_props(season: int, week: int) -> list[dict[str, Any]]:
     `max` is correct without converting to decimal.
     """
     best: dict[tuple[str, str, str], dict[str, Any]] = {}
-    for row in _nfl_raw_player_props(season, week):
+    for row in _week_prop_rows(season, week, now=now):
         player = str(row.get("player") or "").strip()
         market = str(row.get("market") or "").strip()
         if not player or not market:
@@ -762,6 +828,7 @@ def nfl_props_rows_for_week(
         game_id = nfl_props_key(str(row.get("away_team") or ""), str(row.get("home_team") or ""))
         over_odds = _safe_float(row.get("over_price"))
         under_odds = _safe_float(row.get("under_price"))
+        _odds_count_before = len(odds_rows)
 
         if stat == "anytime_td":
             if over_odds is not None:
@@ -771,6 +838,11 @@ def nfl_props_rows_for_week(
                 odds_rows.append({"game_id": game_id, "market": join_market, "period": "full_game", "entity": player_name, "side": "over", "line": line, "odds": over_odds, "market_type": "prop"})
             if under_odds is not None:
                 odds_rows.append({"game_id": game_id, "market": join_market, "period": "full_game", "entity": player_name, "side": "under", "line": line, "odds": under_odds, "market_type": "prop"})
+        if drop_started_enabled():
+            _kickoff = prop_kickoff_utc(row)
+            if _kickoff is not None:
+                for _odds_row in odds_rows[_odds_count_before:]:
+                    _odds_row["commence_time"] = _kickoff.strftime("%Y-%m-%dT%H:%M:%SZ")
 
         # PRIOR-SEASON FALLBACK, because week 1 has no current-season plays.
         # `player_name_index(2026)` held 0 names on 2026-09-08 while 2025 held
@@ -1376,7 +1448,7 @@ def nfl_prop_recommendations_for_matchup(
     # several books for the same selection, and a card must show one row --
     # the BEST one, which is the whole point of keeping every book.
     best: dict[tuple[str, str, str], dict[str, Any]] = {}
-    for row in _nfl_raw_player_props(season, week):
+    for row in _week_prop_rows(season, week):
         if str(row.get("is_ladder") or "").strip().lower() == "true":
             continue
         market = str(row.get("market") or "").strip()
