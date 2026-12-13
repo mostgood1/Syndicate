@@ -706,6 +706,7 @@ death, never life — do not invert it.
 - 2026-12-10 ~7:10 PM CST QUEUE (own area): nfl/props.py nfl_props_rows_for_week serves started games' in-play CSV lines on the PREGAME path (no kickoff filter). Fix: rows past game_time carry no pregame model edge (default-off switch, since edges move bets = betting change -> 12-22 window). backtest_nfl_props.py on 2026 weeks reads the same CSV: re-key it to the quote-log close. Leads filed to cheat-sheets, evaluation and board (leads.md 2026-12-11). betting change no
 - 2026-12-10 ~7:15 PM CST QUEUE ADDENDUM (execution owner): the Poly/Kalshi NFL prop guards trust commence_time, so the fix must make the prop rows carry the REAL kickoff (game_time) and drop started games before PR 175's prop switch loads at 12-22. Execution measured nothing exposed today: neither series is armed. betting change no
 - CHILD 2026-12-10: lane nfl-props-kickoff opened in this area by session 443e058e-51b8-4f19-ab6d-55388dee9426 (scripts/lane_open.py --area football).
+- 2026-12-12 7:01 PM CST #835 POST-LOAD CHECK at Army-Navy (scheduled task ncaaf835-postload-armynavy-1212): MET -- calibration anchored on 101 of 101 live ticks, 0 damping lines, both GLOBAL lines on all three roles, k=1, 0 tick errors. (The ncaaf-margin-aware-endgame line was skipped: that lane is CLOSED and has no `### ` block to anchor on.) Read-only; betting change no.
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger

@@ -66278,3 +66278,11 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - measured 04:40:50Z: healthz 200; all 3 roles code=fb2f8719 restarts=0; drain cleared; redis dbsize 20,650 (baseline 20,644); 0 Tracebacks since the down on all roles.
 - env compare (before = run/env_before_1211.json): web +34 / -PORTFOLIO_MAX_POSITIONS; refresh-worker +31 / -LIVE_STAKE_MULTIPLIER, PORTFOLIO_MAX_POSITIONS changed (back to 25); live-odds-worker +23 / -INPLAY_ENTRIES -PORTFOLIO_MAX_POSITIONS, INPLAY_ENTRY_ORDER_DOLLARS changed (5 -> 3). Every added key is a kitted line; LIVE_MAKER_ONLY, KICKOFF_FALLBACK, NFL_PROP_MODEL_HOLD on all 3 roles.
 - verify: per-switch readings in C:\SyndicateProd\w1211_kits\after_up_readings_1211.txt (kickoff_fallback rows, nfl_prop_model_hold_rows, CHEAT_SHEET fleet_env_switches, clv_games, UEFA live projection, JSON fast path, warm paths); recorded in the fleet-ops-owner lane as taken.
+
+## 2026-12-13 01:01Z (7:01 PM CST 12-12) -- READING (no deploy): todo #835 post-load check at Army-Navy 12-12: MET
+- scheduled task ncaaf835-postload-armynavy-1212; checker C:\tmp\t835aw\check_835_postload.sh sha16 0323ed63fe38cdb7 (matches the pin); SINCE 2026-12-08T08:41 (H LOADED 08:41:18Z, BC-093).
+- role env (commit fb2f8719a on all): refresh-worker pid 703 up 7.4 h, live-odds-worker pid 329941 up 1.0 h, web pid 631 up 7.4 h -- each SYNDICATE_LIVE_TOTALS_PROB_SCALE_NCAAF=1, SYNDICATE_NCAAF_LIVE_TOTAL_CALIBRATION=on; no other NCAAF key.
+- ticks 2026-12-12 16:30Z..2026-12-13 02:00Z: 182, live 101 (max games 1, first 20:20:15Z, last 23:21:20Z); total_calibration present 101/101, anchored>0 101/101, max anchored 1, k [1.2, 1.6], kickoff_sims 1, widened/skipped none; refusals game_not_in_progress 1, game_final 1; tick errors 0.
+- damping announce lines since SINCE: 0; refresh-worker logs reach back to 2026-12-06T16:46:51Z (covers the whole load).
+- verify: total_calibration.anchored > 0 on 101 of 101 live Army-Navy ticks, 0 NCAAF_LIVE_BLOWOUT_DAMPING lines.
+- betting change: no (a reading)
