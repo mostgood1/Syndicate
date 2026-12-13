@@ -1108,10 +1108,10 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: unit: off == today byte-for-byte; on drops rows with game_time <= now; every odds row carries commence_time
 - Blocked by: none
 
-### closed-lane-archive-20261212-1736 — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session 8cc29dc1-ae3e-4e19-b20a-ce9d78470765
+### closed-lane-archive-20261212-2156 — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session a58d2bad-bff2-43e1-a1b3-e8e33d8f61c1
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
-- Verdict: GOAL MET. Moved `closed-lane-archive-20261212-1315` (owner 80d86ec5 idle 242m, block lastmod 259m; owner_liveness SAFE). Invariants: same 4 contested files as the origin/main baseline. Reading in `.syndicate/log/2026-12-12.md`.
+- Verdict: GOAL MET. owner_liveness (--idle-min 240) read SAFE for the only CLOSED block on origin/main; moved `closed-lane-archive-20261212-1736` to lanes_closed.md (lanes.md 455,463 -> 455,111 B before this block). Invariants unchanged vs baseline (same 4 contested files). Reading in `.syndicate/log/2026-12-12.md`.
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
@@ -1175,6 +1175,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `closed-lane-archive-20261212-0500` — CLOSED 2026-12-12 (GOAL MET: 1 block archived) — opened 2026-12-12 — session 850c5ec7-6137-4035-b004-b8461ba143e6
 - `closed-lane-archive-20261212-0906` — CLOSED 2026-12-12 (GOAL MET: 2 blocks archived) — opened 2026-12-12 — session 1543be82-cbc0-4e4b-95f2-c2c7f9046f62
 - `closed-lane-archive-20261212-1315` — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session 80d86ec5-486c-4664-838f-cd0da87aee52
+- `closed-lane-archive-20261212-1736` — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session 8cc29dc1-ae3e-4e19-b20a-ce9d78470765
 - `college-live-totals-without-anchor` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-polymarket-tokens` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5
 - `college-pregame-margin-width` — CLOSED 2026-12-07 (GOAL MET: built default-off, on main, queued 12-22; owed items moved to college-basketball-owner) — opened 2026-12-06 — session 4015c490-46c1-4912-89bd-898660d19aa5

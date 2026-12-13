@@ -20763,3 +20763,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved `closed-lane-archive-20261212-0906` (owner 1543be82 idle 244m, lastmod 249m, owner_liveness SAFE). Table and bytes in `.syndicate/log/2026-12-12.md`. Betting change no.
+
+### closed-lane-archive-20261212-1736 — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session 8cc29dc1-ae3e-4e19-b20a-ce9d78470765
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261212-1315` (owner 80d86ec5 idle 242m, block lastmod 259m; owner_liveness SAFE). Invariants: same 4 contested files as the origin/main baseline. Reading in `.syndicate/log/2026-12-12.md`.
