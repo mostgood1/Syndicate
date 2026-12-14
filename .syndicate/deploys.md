@@ -66286,3 +66286,17 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - damping announce lines since SINCE: 0; refresh-worker logs reach back to 2026-12-06T16:46:51Z (covers the whole load).
 - verify: total_calibration.anchored > 0 on 101 of 101 live Army-Navy ticks, 0 NCAAF_LIVE_BLOWOUT_DAMPING lines.
 - betting change: no (a reading)
+
+## 2026-12-14 02:30Z (8:30 PM CST 12-13) -- ACCOUNTING (no deploy): every refresh-worker restart 12-09..12-13, asked by the board-memory owner -- lane down-kills-supervisor-jobs (fleet-ops-owner)
+- source: ~/syndicate-prod/logs/fleet_events.jsonl (up / down / role_start / role_exit) joined to the Windows System log (1074 restart, 6005/6006, 2004 low virtual memory). All times UTC.
+- 12-09 06:57:05, 07:07:05, 08:01:01 `up` with no `down`: the WSL VM died and the watchdog relaunched the fleet, three times. Cause: host low virtual memory. Windows logged event 2004 at 06:34, 06:47, 06:58, 07:07, 07:34, 07:37, 07:44 and 07:49. Each time the top consumer was a Windows-side python.exe, pid 17868, growing from 37.5 to 52.1 GB. vmmemWSL shrank from 15.8 to 4.0 GB. This matches the 12-09 stray full `pytest tests/` run that held about 33 GB (memory feedback_targeted_test_runs). The process is gone, so its owner can't be confirmed from here. UNCONFIRMED owner; the cause is not the fleet.
+- 12-09 08:29 to 13:29:54: Windows Update reboot plus the ~5 h outage. Already logged (entry "2026-12-09 08:29Z-13:29:54Z").
+- 12-09 14:44:58 down, then 14:46:01 up: the drained ff 6d73b7cc2 -> 013d3ce2d. Already logged.
+- 12-09 19:04:42 `up`: the user restarted the PC. Event 1074 at 19:03:35 was initiated by StartMenuExperienceHost.exe (a Start-menu restart), and the logon task brought the fleet up.
+- 12-10 09:56:28 down, then 10:02:49 up: the weekly "WSL Compact - Weekly" task (user's DiskMaintenance, Thursdays 3:45 AM CST), drained. It's the expected weekly restart (memory project_wsl_compact_weekly).
+- 12-11 04:40:09 down, then 04:40:37 up: the drained ff 013d3ce2d -> fb2f8719a. Already logged.
+- 12-11 09:31:05 `up`: Windows Update rebooted the host undrained. Event 1074 at 09:29:08 shows MoUsoCoreWorker.exe. It killed the 09:15Z data-backup mid-tar; the supervisor reran it at 09:51Z and it landed at 10:29:56Z (22.63 GB). Code and env were unchanged (fb2f8719, bb6ad501). The question of disabling automatic Windows Update restarts is open with the user.
+- 12-12 17:30:33 `up`: the user restarted the PC. Event 1074 at 17:28:56 was StartMenuExperienceHost.exe, and the logon task ran at 17:31. Code and env were unchanged.
+- 12-13 09:15:57 role_exit code 0, `UNCLAIMED_RESTART` (restarts=1): a DESIGNED self-recycle, not a deploy. At 09:15:49 the log shows `BOARD_PROCESS_PARENT_RECYCLE pid=703 parent_rss_mb 1598.3 > threshold 1500, window_utc 09-12, uptime 56,708 s >= 21,600` and `RECYCLE_EXIT reason=board_parent_rss`. The supervisor restarted it in 5 s, and it re-armed at 09:16:04 with boot_head=disk_head=fb2f8719. "UNCLAIMED" only means no deploy claim, which a self-recycle never takes. Board-memory readings should treat these exits as recycles.
+- for board-memory readings: the clean windows on unchanged code+env are 12-11 09:31 -> 12-12 17:30 and 12-12 17:30 -> 12-13 09:15 (then a recycle). No code or env change since 12-11 04:40.
+- betting change: no
