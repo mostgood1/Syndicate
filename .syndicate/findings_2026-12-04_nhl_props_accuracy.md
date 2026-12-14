@@ -390,3 +390,23 @@ Base: the season blend (0.6 sim / 0.4 season) times opponent factor^0.5, i.e. wh
 
   - These match the design: only the blended markets move. SOG rises on average, consistent with the measured under-level.
 - **Verdict.** Both switches are reachable and inert where they should be on real inputs. They are ready for the 12-22 window with LOAD YES.
+
+## 2026-12-14 ~9:30 AM CST: REGISTERED READ, NHL live h2h >=10pp certification (END 12-13) -- NOT CERTIFIED
+
+Ran the registered commands unchanged: `nhl_live_cell_grade.py lines --start 2026-11-05 --end 2026-12-13`, once with `--strict` and once without. The rule is PASS in BOTH windows under the strict filter.
+
+| cell (h2h) | strict | games | dB model-market [95% CI] | LODO | verdict |
+|---|---|---|---|---|---|
+| >=10pp, 11-05..12-13 | yes | 158 | -0.0199 [-0.0388, +0.0004] | -0.0162 | not yet (knife-edge) |
+| >=10pp, 11-19..12-13 | yes | 126 | -0.0230 [-0.0437, -0.0022] | -0.0203 | PASS |
+| >=10pp first q<=120, 11-05.. | yes | 158 | -0.0061 [-0.0207, +0.0079] | -0.0014 | no |
+| >=10pp, 11-05.. | no | 145 | -0.0249 [-0.0457, -0.0027] | -0.0207 | PASS |
+| >=10pp, 11-19.. | no | 110 | -0.0208 [-0.0446, +0.0036] | -0.0174 | not yet |
+| **5-10pp, 11-19..** | **yes** | **149** | **+0.0081 [+0.0002, +0.0162]** | **+0.0098** | **LOSES to market** |
+| repeat per>=2, 11-05.. | yes | 46 | -0.0511 [-0.0911, -0.0119] | -0.0436 | in-sample only |
+
+- **Verdict: NOT CERTIFIED.** The strict filter passes only one of the two windows. The cell stays yellow, and nothing is promoted.
+  - The pre-registered any-sighting forward test (games 12-09..12-22, read 12-23) is the next look.
+  - The effect is stable at about -0.02, but the CI still touches 0 on the full window.
+- **New finding:** under the strict filter, the 5-10pp band LOSES to the market since 11-19. The money path's 2-sigma bar on a 200-sim number (SE ~3.5pp) admits gaps from about 7pp, which is inside this band. Lead filed to the live rail owner. Live is MAKER_ONLY paused from the 12-11 up, so no money flows meanwhile.
+- **Repeat sightings** (per>=2) look strong (-0.051), but they were chosen after seeing the data. Recorded as a hypothesis only.
