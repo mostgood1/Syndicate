@@ -910,6 +910,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - STATUS 2026-12-03 ~12:00 PM CST: BUILT and RUN, read-only. 11-17..12-02 (development): first bet per line +6.6 pp [+2.1, +11.3], 321 lines / 110 games; per game +4.1 [-4.4, +12.6]; over-confident (model 0.704 vs hit 0.623). Hypothesis held per game, falsified per line. PRE-REGISTERED forward grade: slates 12-03..12-16, graded on/after 12-17, unit first_bet_per_line, PASS = CI lower bound > 0 on >= 40 games (findings_2026-12-03_nhl_live_edge_first_grade.md Part 4). Stays OPEN for that grade. Betting change no.
 
+- STATUS 2026-12-14 ~12:35 PM CST (NHL owner): still OPEN for the pre-registered read on/after 12-17 (slates 12-03..12-16, default flags, `--ledger-root` = the fleet DATA ROOT, not the ledger dir). Interim look 12-11 (12-03..12-10, not the read): first_bet_per_line 191 bets / 62 g, hit-fair -5.8 [-13.6, +1.9], model over-confident by 22 pp (findings_2026-12-03_nhl_live_edge_first_grade.md). Close this lane at the 12-17 read.
 ### intelligence-owner — OPEN — opened 2026-12-03 — session 08a63e35-288b-45aa-ac31-ed0d337ab55f
 - Area: intelligence
 - Goal: Own the intelligence area (.syndicate/owners.md; user Amyn 'yes own it' 2026-12-03 18:19Z on the oversight project thread): one intelligence queue of readings and fleet events in this block; at most 4 open intelligence child lanes; open leads tagged area:intelligence are worked from here
