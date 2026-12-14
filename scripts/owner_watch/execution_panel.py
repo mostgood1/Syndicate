@@ -254,6 +254,79 @@ def _results(r: dict[str, Any]) -> str:
             f"<p class='small'>CLV {' &middot; '.join(clv) or 'not read'}</p>{gate_txt}{fail_txt}{sig_txt}")
 
 
+ROLLUP = r"C:\SyndicateProd\portfolio_watch\history\daily_rollup.json"
+PERFORMANCE = r"C:\SyndicateProd\portfolio_watch\page\performance.json"
+CENSUS = r"C:\SyndicateProd\venue_census\history.jsonl"
+TREND_DAYS = 14
+
+
+def _load_json(path: str) -> Any:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def _band(roi: Any, lo: Any, hi: Any) -> str:
+    """ROI with its 95% range; coloured only when the range excludes 0 (beyond noise)."""
+    if roi is None:
+        return "<td class='mute'>-</td>"
+    cls = "bad" if (hi is not None and hi < 0) else "good" if (lo is not None and lo > 0) else ""
+    rng = f" <span class='mute'>[{_pct(lo, 1)}, {_pct(hi, 1)}]</span>" if lo is not None and hi is not None else ""
+    return f"<td class='{cls}'>{_pct(roi, 1)}{rng}</td>"
+
+
+def _learning() -> str:
+    """What the daily learning review used to write by hand (lane portfolio-monitor; moved here in the 12-14 credit
+    cut): the day-by-day rollup with the rolling 7 d / 30 d ROI and their ranges, fees and net CLV, the 30-day slices
+    whose 95% range excludes 0, and the venue census's last verdicts. A weekly read reads THIS, not the raw files."""
+    out = ["<h4>Learning <span class='mute'>daily rollup, last 14 settled days; coloured = 95% range excludes 0</span></h4>"]
+    roll = _load_json(ROLLUP)
+    rows = [r for r in ((roll or {}).get("rows") or []) if isinstance(r, dict)][-TREND_DAYS:]
+    if not rows:
+        out.append(f"<p class='bad'>No daily rollup at {E(ROLLUP)}.</p>")
+    else:
+        body = []
+        for r in reversed(rows):
+            clv = r.get("r30_clv_net_pp")
+            body.append(
+                f"<tr><td>{E(str(r.get('date')))}{' <span class=mute>partial</span>' if r.get('partial') else ''}</td>"
+                f"<td>{r.get('bets') or 0} / {r.get('events') or 0}</td>{_band(r.get('roi_pct'), r.get('roi_lo95'), r.get('roi_hi95'))}"
+                f"{_band(r.get('r7_roi_pct'), r.get('r7_roi_lo95'), r.get('r7_roi_hi95'))}"
+                f"{_band(r.get('r30_roi_pct'), r.get('r30_roi_lo95'), r.get('r30_roi_hi95'))}"
+                f"<td>{_pct(r.get('r30_fee_pct'), 1)}</td><td>{_pp(clv) if clv is not None else '-'}</td>"
+                f"<td>{r.get('orders') if r.get('orders') is not None else '-'}</td>"
+                f"<td>{r.get('anomalies') if r.get('anomalies') is not None else '-'}</td></tr>")
+        out.append("<table class='narrow'><thead><tr><th>day</th><th>bets / events</th><th>day ROI</th><th>7 d</th>"
+                   "<th>30 d</th><th>30 d fees</th><th>30 d net CLV pp</th><th>orders</th><th>anomalies</th></tr></thead>"
+                   f"<tbody>{''.join(body)}</tbody></table>")
+    perf = _load_json(PERFORMANCE)
+    sig = []
+    for r in ((perf or {}).get("rows") or []):
+        lo, hi = r.get("roi_lo95_pct"), r.get("roi_hi95_pct")
+        if str(r.get("group", "")).startswith("30d") and lo is not None and hi is not None and (hi < 0 or lo > 0):
+            sig.append(f"{r.get('group')[4:]} {r.get('key')}: {_pct(r.get('roi_pct'), 1)} [{_pct(lo, 1)}, {_pct(hi, 1)}] "
+                       f"on {r.get('events')} events")
+    out.append("<p class='small'>30-day slices beyond noise: " + (E("; ".join(sig)) if sig else "none") + "</p>")
+    try:
+        with open(CENSUS, encoding="utf-8") as fh:
+            cen = [json.loads(x) for x in fh.read().splitlines()[-7:] if x.strip()]
+    except (OSError, ValueError):
+        cen = []
+    if cen:
+        last = cen[-1]
+        cls = "good" if last.get("verdict") in ("CLEAR", "PAUSED") else "bad"
+        out.append(f"<p class='small'>Venue order census (task SyndicateVenueCensus, 9 AM): <b class='{cls}'>"
+                   f"{E(str(last.get('verdict')))}</b> at {E(str(last.get('at')))} &middot; last {len(cen)}: "
+                   + E(" ".join(str(c.get("verdict", "?"))[:1] for c in cen))
+                   + " <span class='mute'>(PAUSED = both venues refused only by the live taker pause; full report "
+                   "C:\\SyndicateProd\\venue_census\\latest.txt)</span></p>")
+    else:
+        out.append("<p class='small mute'>Venue order census: no run recorded yet.</p>")
+    return "".join(out)
+
+
 def _owed(lanes_md: str, now_ct: dt.datetime) -> str:
     blocks = _lane_blocks(lanes_md)
     rows = []
@@ -300,6 +373,7 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str) -> str:  # noqa: ARG001 (
         at = _ts(r.get("at")) or now
         age = (now - at).total_seconds() / 60
         parts += [_money_path(r, age), _strip_24h(rows, now), _today(r), _results(r)]
+    parts.append(_learning())
     try:
         lanes_md = (Path(ctx.get("repo") or r"C:\Users\tempadmin\Coding\Syndicate") / ".syndicate" / "lanes.md"
                     ).read_text(encoding="utf-8", errors="replace")
