@@ -1,5 +1,8 @@
 """Dashboard-audit standing aged/stale scan (lane dashboard-audit, added 2026-12-14 after a miss).
 
+NOTE: Engine Watch header tiles (gates, M2, M3) are drawn by JS from data-draw placeholders, so
+this text read shows "\u2014" there by design; never report blank tiles from it.
+
 Read-only. Prints every aged, stale, OVERDUE or flagged callout on the four dashboard tabs
 (Owners, Engine Watch, Rail Watch, Portfolio Watch), not just reds.
 Usage: py -3 scripts/dashboard_aged_scan.py
@@ -48,7 +51,7 @@ for i, l in enumerate(ow):
 ew = open(os.path.join(D, "da_engine.txt"), encoding="utf-8").read().splitlines()
 print("== ENGINE")
 for l in ew:
-    if re.search(r"\bdue\b|need attention|Failed a look|Registered gates|: due|stale|missing", l): print("  ", l[:200])
+    if re.search(r"\bdue\b|[1-9][0-9]* of [0-9]+ engine feeds need attention|: due|stale|missing", l): print("  ", l[:200])
 t = open(pages["portfolio"], encoding="utf-8").read()
 print("== PORTFOLIO findings not RESOLVED/FIXED (first_seen)")
 m = re.search(r'"findings"\s*:\s*\[', t)
@@ -59,7 +62,9 @@ if m:
         if not re.match(r"(RESOLVED|FIXED|KILL|Falsified|DOWNGRADED|Props closed)", st):
             print(f"   {a.get('id')} first {a.get('first_seen')} owner {str(a.get('owner'))[:50]} | {st[:110]}")
 r = re.findall(r'\{"at":"[^"]+"[^}]*', t)
-if r: print("   last reading", " ".join(re.findall(r'"(?:at|anomalies|state_age_s|endpoints_ok)":[^,]*', r[-1])))
+if r:
+    newest = max(r, key=lambda x: re.search(r'"at":"([^"]+)"', x).group(1))
+    print("   newest reading", " ".join(re.findall(r'"(?:at|anomalies|state_age_s|endpoints_ok)":[^,]*', newest)))
 rw = open(os.path.join(D, "da_rail.txt"), encoding="utf-8").read().splitlines()
 print("== RAIL (newest day block)")
 for l in rw[:60]:
