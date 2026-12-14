@@ -28,14 +28,9 @@ from typing import Any
 
 NEEDS = ("Is the rail right now (false / missed / held flags, quote age, board wall, drift), how the last week ran, "
          "and which gap sizes the model can be trusted at per sport and market (the per-cell k).")
-# The rail serves every in-season sport, so every live ledger (the builder already lists Rail Watch + NBA/NCAAB).
-FEEDS = [("WNCAAB live ledger", "wncaab_source/data/live_gameline_ledger/*.jsonl", 30),
-         ("NHL live ledger", "nhl_source/data/live_gameline_ledger/*.jsonl", 30),
-         ("NFL live ledger", "nfl_source/data/live_gameline_ledger/*.jsonl", 24 * 8),
-         ("NCAAF live ledger", "ncaaf_source/data/live_gameline_ledger/*.jsonl", 24 * 8),
-         ("Soccer live ledger (paper)", "soccer_source/data/live_gameline_ledger/*.jsonl", 30),
-         ("edge accuracy (graded flags)", "{out_dir}/inputs/live_edge_accuracy_latest.json", 48),
-         ("per-cell gap k (research)", "{out_dir}/inputs/live_rail_cell_k_latest.json", None)]
+# The builder's AREA_FEEDS["live-rail"] already lists Rail Watch, every live ledger and the edge-accuracy input;
+# only add what it lacks (12-14: the panel repeated NCAAF and four more ledgers, so they showed twice).
+FEEDS = [("per-cell gap k (research)", "{out_dir}/inputs/live_rail_cell_k_latest.json", None)]
 
 RAILMON_ROWS = r"C:\SyndicateProd\railmon\dash\rows_*.jsonl"
 CELL_K_INPUT = r"{out_dir}\inputs\live_rail_cell_k_latest.json"
