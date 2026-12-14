@@ -20778,3 +20778,8 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: MET. owner_liveness --idle-min 240 read 1 CLOSED block SAFE; moved `closed-lane-archive-20261212-2156` (owner a58d2bad idle 1225m, lastmod 1242m) to lanes_closed.md. Invariants unchanged vs baseline (4 contested, pre-existing). Reading in `.syndicate/log/2026-12-13.md`.
+
+### closed-lane-archive-20261212-2305 — CLOSED 2026-12-13 (GOAL MET: 1 blocks archived) — opened 2026-12-13 — session ccb7c7b2-c86e-4648-b2a6-8910b249d89c
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE_SLUGS=closed-lane-archive-20261213-1840 (f3717aae 246m, lastmod cc4b3333 262m); moved 1 block to lanes_closed.md; invariants identical to the origin/main baseline (same 4 contested files). Table in .syndicate/log/2026-12-13.md.
