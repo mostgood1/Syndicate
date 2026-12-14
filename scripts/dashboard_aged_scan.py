@@ -21,7 +21,7 @@ def _h2t(src_path, out_path):
     open(out_path, "w", encoding="utf-8").write(t)
 
 pages = {"owners": r"C:\SyndicateProd\owner_watch\index.html", "engine": r"C:\tmp\elp\engine_watch\engine_watch.html",
-         "rail": r"C:\SyndicateProd\railmon\railwatch\index.html", "portfolio": r"C:\tmp\pfmon\page\dashboard.html"}
+         "rail": r"C:\SyndicateProd\railmon\railwatch\index.html", "portfolio": r"C:\SyndicateProd\portfolio_watch\page\dashboard.html"}
 for k, p in pages.items():
     if os.path.exists(p):
         _h2t(p, os.path.join(D, f"da_{k}.txt"))
@@ -59,7 +59,7 @@ if m:
     arr, _ = json.JSONDecoder().raw_decode(t, m.end() - 1)
     for a in arr:
         st = str(a.get("status", ""))
-        if not re.match(r"(RESOLVED|FIXED|KILL|Falsified|DOWNGRADED|Props closed)", st):
+        if not re.match(r"(RESOLVED|FIXED|KILL|Falsified|DOWNGRADED|Props closed|CLOSED|SUPERSEDED|WATCH|S8 PASS)", st):
             print(f"   {a.get('id')} first {a.get('first_seen')} owner {str(a.get('owner'))[:50]} | {st[:110]}")
 r = re.findall(r'\{"at":"[^"]+"[^}]*', t)
 if r:
