@@ -48,3 +48,19 @@ decision.
 
 1. Is Tailscale/LAN reach enough, or do you want a public URL (Cloudflare tunnel) too?
 2. Is one shared password fine, or do you want a username too?
+
+## Fleet ops conditions for the collector (12-14, before it is registered)
+
+1. Never wake WSL: check `wsl -l --running` first. If it is down, read Windows-side sources only, mark the fleet
+   "down/compacting", and skip the data-root write (Thursday's 3:45 AM compact needs WSL off).
+2. Read supervisor files directly (`run/*.json`, `run/scheduled_jobs.json`, tail of `fleet_events.jsonl`); never
+   `local_production.py status`.
+3. Role logs: seek-from-end tails only, about 2 MB.
+4. Redis: `PING`, `DBSIZE`, `INFO memory` only; never `KEYS` or `SCAN`.
+5. Write a temp file, then `os.replace` in the same directory.
+6. Missing-sims cached by artifact mtime.
+7. Never read secret values (`fleet_env/*.json`, `local_production.env`, the mailer config).
+8. Idle priority, IgnoreNew, a 4-minute limit; log any run over 60 s.
+9. Sets no `SYNDICATE_` service marker.
+
+Fleet ops runs the register script and verifies it.
