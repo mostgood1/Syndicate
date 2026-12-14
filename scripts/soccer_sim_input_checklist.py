@@ -142,6 +142,24 @@ DISABLED: dict[str, str] = {
         "an input to the model whose probability it would be). The market's opinion IS fed, as "
         "the two things a market actually quotes: `total.line` and `spread.home_line`. "
         "Re-open this only if a genuine pre-sim model probability exists to put here.",
+    "attacking_metrics.big_chances_per_match":
+        "NO SOURCE `[2026-12-10, soccer owner; lead 2026-09-10]`. 'Big chances' is an Opta "
+        "event tag. None of the feeds the builder reads carries it: football-data history "
+        "(goals/shots/corners/cards), ESPN boxes (shots, shots on target, possession, corners, "
+        "fouls, saves) and ASA (xG) have no such column, and `grep big_chance` over syndicate/ "
+        "and scripts/ finds only this engine read. `_attack_strength` reads it with a hand-set "
+        "0.04 weight around a 2.2 neutral, which was never fitted, so absent = 0 contribution. "
+        "Feeding a proxy (e.g. shots on target) would double-count the fitted `shots` term "
+        "(the 2026-08-18 collinearity notes in possession_priors.py). Re-open only with a real "
+        "big-chances feed AND a re-fit of the attack weights (CLAUDE.md mechanism vs estimator).",
+    "tempo_metrics.pace_seconds_per_event":
+        "NO SOURCE `[2026-12-10, soccer owner; lead 2026-09-10]`. Seconds per on-ball event "
+        "needs event/tracking data; the builder has none (football-data and ESPN are match "
+        "totals), and `SoccerMatchFeatures.tempo_features` is never written outside "
+        "adapters.py's pass-through. The engine's 12.0 s default sets the event clock for "
+        "every match, and the per-league goal/shot rates were calibrated on that constant, so "
+        "a fed per-team pace is a NEW MECHANISM that needs those rates re-fit before it can "
+        "help. Re-open only with an event-level feed and that re-fit.",
 }
 
 

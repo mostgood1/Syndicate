@@ -72,6 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     settler = build_extra_settler(cache_dir=cache / "settlers", fetch_export=reader.text)
     espn_scores = EspnPopulationSettler(cache_dir=cache / "chip_score_repair")
     signature, sport_versions, grader = pub.grader_signature(bs, settler)
+    pub_core_signature = signature
     signature = v2_signature(signature)
     grader = {**grader, "variant": v2.VARIANT, "signature": signature}
 
@@ -82,6 +83,10 @@ def main(argv: list[str] | None = None) -> int:
         pub.log(f"V2 REFUSING: unreadable v2 state ({type(exc).__name__}: {exc})")
         return 4
     state, reset = msc.load_state(saved, signature, now=now, sport_versions=sport_versions)
+    refusal = pub.reset_refusal(saved, reset, pub_core_signature)
+    if refusal:
+        pub.log(f"V2 REFUSING_RESET: {refusal}")
+        return 5
     pub.log(f"V2 START today={today} sports={','.join(sports)} games={len(state['games'])} "
             f"pending={len(state['pending'])} reset={reset}")
 

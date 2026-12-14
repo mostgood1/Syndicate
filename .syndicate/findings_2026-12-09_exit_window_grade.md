@@ -109,3 +109,10 @@ Rail monitor reading 10:43:04 PM CST (3 min after the up): every probed route 20
 game-chips, intelligence/query, live-rail); 7 live cards, 1 flag, 0 false / 0 missed / 0 held. Pre-load
 baseline 9:43 PM: 14 live, 23 flags, 0 / 0 / 0 (the slate was ending, so the flag count is not comparable).
 No rail regression seen. Betting change: no (this reading).
+
+## 2026-12-11 2:50 AM CST: 12-10 nightly RailClose MET despite the 06:02-07:48Z host DNS outage
+
+close_auto.log: start 08:40:02Z (after DNS came back at 07:48Z), finals 366 chips (168 final), graded 342 of 342
+unique flags (0 skipped), perf_build rc 0, render rc 0, exit rc 0 at 08:40:18Z. Green cell ALL n 2,077 / 858 games,
+hit - fair CI90 [+2.2, +6.6] pp. Note: the gap>=10 cell did not grow on 12-10 (366 -> 366; since-12-01 90 -> 90),
+so the slate added no first-sighting gap>=10 green flags; one night, not yet a finding. Betting change: no.

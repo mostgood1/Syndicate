@@ -98,3 +98,14 @@ def test_bet_slip_live_rule(monkeypatch):
     assert not bet_slip._live_rule_passes(_cand(...), first=True, counts=counts)  # unknown is not a pick
     assert bet_slip._live_rule_passes(_cand(-3.0), first=True, counts=counts)
     assert counts["live_price_older_than_state"] == 2
+
+
+def test_tally_counts_the_score_change_basis_beside_the_fetch_basis():
+    from syndicate.features.shared import live_green_fresh_quote as fq
+
+    cov = {}
+    fq.tally(cov, "ncaab", 12.0, -30.0)   # stale against the fetch, fresh against the last score change
+    fq.tally(cov, "ncaab", 12.0, 4.0)     # stale on both
+    fq.tally(cov, "nba", 12.0)            # no score-change time: fetch basis only
+    assert cov["fresh_quote"]["ncaab"] == {"judged": 2, "stale": 2, "unknown": 0, "score_judged": 2, "score_stale": 1}
+    assert cov["fresh_quote"]["nba"] == {"judged": 1, "stale": 1, "unknown": 0}
