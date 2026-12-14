@@ -41,6 +41,7 @@ DASHBOARDS: dict[str, tuple[str, str, str]] = {
     "portfolio": ("Portfolio Watch", "portfolio_watch", "at :04 and :34 by the SyndicatePortfolioWatch task"),
     "rail": ("Rail Watch", "rail_watch", "every 20 minutes, 10 AM to 2 AM CST, by the SyndicateRailWatch task"),
     "owners": ("Owner Watch", "owner_watch", "every 5 minutes by the SyndicateDashboardHub task"),
+    "status": ("Fleet Status", "ops_status", "every 5 minutes by the Syndicate ops status collect task"),
 }
 
 
