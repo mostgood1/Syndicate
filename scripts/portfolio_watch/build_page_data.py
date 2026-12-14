@@ -6,6 +6,7 @@
                  anomaly of the latest reading.
 Output: paths.PAGE / readings.json, performance.json, findings.json (each {rows, meta}).
 """
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -170,6 +171,18 @@ code = Path(__file__).read_text(encoding="utf-8")
 ]}, indent=1), encoding="utf-8")
 
 registry = json.loads(paths.REGISTRY.read_text(encoding="utf-8"))
+# The register is kept by hand (the weekly learning review re-reads it). An open row nobody has reviewed for 14 days
+# is flagged on the page instead of sitting frozen (12-14: 15 rows had not moved since 11-21).
+_CLOSED = ("RESOLVED", "CLOSED", "FIXED", "SUPERSEDED", "KILL")
+_today = dt.datetime.now(dt.timezone.utc).date()
+for _r in registry:
+    _st = str(_r.get("status", ""))
+    try:
+        _age = (_today - dt.date.fromisoformat(str(_r.get("reviewed", ""))[:10])).days
+    except ValueError:
+        _age = None
+    if not _st.upper().startswith(_CLOSED) and (_age is None or _age > 14):
+        _r["status"] = f"STALE (not reviewed {'ever' if _age is None else f'for {_age} d'}): {_st}"
 newest = readings[-1] if readings else {}
 latest = good[-1] if good else {}
 anoms = [{"id": f"A{i + 1}", "kind": "anomaly", "title": a, "status": "open (latest reading)",

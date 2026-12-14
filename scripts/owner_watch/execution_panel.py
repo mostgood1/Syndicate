@@ -37,47 +37,32 @@ E = html.escape
 # What the execution owner owes, by date (CST). `done` is a regex searched in the named lane's block of lanes.md:
 # once it matches (anchored at a line start, so prose that merely MENTIONS the marker does not count), or the lane
 # is CLOSED, the row shows DONE. Keep in step with the lanes' own blocks; the owner edits this list.
+# Rewritten 2026-12-14 (coordinator relay of the user's dashboard flags): the seven 12-05..12-08 rows were resolved
+# or overtaken by the 12-08 pause / paper-first decisions and are dropped -- busy-slate reading recorded 12-08 by
+# board-memory-owner (its 12-12 reading is that lane's); Polymarket fair-close share READ (goal missed); stale-cancel
+# LOAD YES 12-07 + LOADED 12-08; #856 12-07 GRADE recorded; live-stake-step-up CLOSED (GOAL MET) 12-10 with its 2x
+# reading folded in below; the 12-08 batch LOADED 12-08 08:41Z; college paper WOULD_ENTER seen (ncaab 2, wncaab 696
+# lines by 12-14); maker pilot re-judge PASS 12-05 / 12-08 (lanes_history.md).
 OWED: list[dict[str, str]] = [
-    {"when": "2026-12-07 14:00", "lane": "portfolio-monitor",
-     "what": "#830 C3 (NCAAB ride the run) and C4r (WNCAAB home live ML) HOLD: the user's decision (from closed lane live-bet-timing-forward)",
-     "done": r"(?m)^\s*-\s*\**(?:DECIDED|DECISION)[^\n]*(?:C3|C4r)"},
-    {"when": "2027-01-13", "lane": "portfolio-monitor",
-     "what": "#830 C4 NFL longer-window re-run (INSUFFICIENT at 27 games)",
-     "done": r"(?m)^\s*-\s*\**[^\n]*C4 NFL[^\n]*(?:HOLDS|FAILS|NOT CONFIRMED)"},
-    {"when": "2026-12-05", "lane": "past-date-chips-latency",
-     "what": "busy-slate reading (that lane owns it; execution only checks it landed)",
-     "done": r"(?m)^\s*-\s*\**[^\n]*(?:12-05|SATURDAY)[^\n]*READING"},
-    {"when": "2026-12-06", "lane": "clv-fair-close",
-     "what": "Polymarket fair-close share at n >= 10, bar >= 60% (py -3 C:\\tmp\\pfmon\\clvload\\marks_reading.py "
-             "<label> 2026-11-27T23:02:03Z)",
-     "done": r"(?m)^\s*-\s*\**(?:STATUS [^:]*: )?GOAL(?: VERDICT[^:]*)?:?\**:? \**MET",
-     "missed": r"(?m)^\s*-\s*\**READING 2026-12-[0-9]{2}[^\n]*BELOW the 60% bar"},
-    {"when": "2026-12-07 12:30", "lane": "hold-value-exits",
-     "what": "#856 shadow 12-07 GRADE (tasks hold-value-shadow-grade-1207 + backup 4:30 PM); gates 12-08 item L",
-     "done": r"(?m)^\s*-?\s*\**12-07 GRADE(?! SCHEDULED)"},
-    {"when": "2026-12-07", "lane": "polymarket-stale-cancel",
-     "what": "12-08 summary (the daily review writes it), then the user's 12-07 2 PM LOAD YES/NO for `on`",
-     "done": r"(?m)^\s*-\s*\**(?:12-07 )?LOAD (?:YES|NO)\b"},
-    {"when": "2026-12-07 14:00", "lane": "live-stake-step-up",
-     "what": "12-08 batch item S (2x live stake + in-play $3 -> $5): needs the user's 12-07 LOAD YES",
-     "done": r"(?m)^\s*-\s*\**(?:12-07 )?LOAD (?:YES|NO)\b"},
-    {"when": "2026-12-08 02:15", "lane": "portfolio-monitor",
-     "what": "12-08 betting-change window (task window-batch-load-1208): execution items L, S, the stale cancel and T (college C3/C4r PAPER)",
-     "done": r"(?m)^\s*-\s*\**(?:12-08 )?(?:WINDOW )?(?:BATCH )?LOADED 2026-12-08"},
-    {"when": "2026-12-08 22:00", "lane": "portfolio-monitor",
-     "what": "after the 12-08 load: first college WOULD_ENTER line (item T paper) and in-play Kalshi rows carry venue_quote_at_submit "
-             "(fix d7d622774; was 0 of 18)",
-     "done": r"(?m)^\s*-\s*\**(?:READING|READINGS) 2026-12-0[89][^\n]*(?:WOULD_ENTER|quote)"},
-    {"when": "2026-12-05", "lane": "portfolio-monitor",
-     "what": "Kalshi maker pilot re-judge at the 30th timed fill (30th filled 12-04, NCAAF SDSU-BSU, settles 12-04 night; "
-             "refresh pilot_rows.json, then C:\\tmp\\maker_rejudge2 paths6.py + summ6.py)",
-     "done": r"(?m)^\s*-\s*\**[^\n]*maker pilot re-judge[^\n]*VERDICT"},
-    {"when": "2026-12-21", "lane": "portfolio-monitor",
-     "what": "#830 C3/C4r PAPER falsification read (>= 30 games per rule, 300 s markout after fee, settled P&L) before any 12-22 live LOAD YES",
-     "done": r"(?m)^\s*-\s*\**[^\n]*C3[^\n]*PAPER[^\n]*(?:HOLDS|FAILS|PASS|FAIL)"},
+    {"when": "2026-12-15 03:00", "lane": "polymarket-stale-cancel",
+     "what": "stale cancel `on` +7 d reading, P1-P5 (loaded 12-08 08:41Z)",
+     "done": r"(?m)^\s*-\s*\**[^\n]*(?:\+7 ?d|7-day)[^\n]*(?:READING|P1)"},
     {"when": "2026-12-17", "lane": "clv-fair-close",
      "what": "forward falsification at n >= 100 covered same-book marks (quoted-minus-fair gap, overround range)",
      "done": r"(?m)^\s*-\s*\**[^\n]*FALSIFICATION[^\n]*(?:HOLDS|FAILS|PASS|FAIL)"},
+    {"when": "2026-12-21", "lane": "portfolio-monitor",
+     "what": "#830 C3/C4r PAPER falsification read (>= 30 games per rule, 300 s markout after fee, settled P&L) before any 12-22 live LOAD YES",
+     "done": r"(?m)^\s*-\s*\**[^\n]*C3[^\n]*PAPER[^\n]*(?:HOLDS|FAILS|PASS|FAIL)"},
+    {"when": "2026-12-23", "lane": "portfolio-monitor",
+     "what": "after the 12-22 window load: venue switch readings on each LOAD YES item",
+     "done": r"(?m)^\s*-\s*\**READING 2026-12-2[2-4][^\n]*(?:window|LOAD)"},
+    {"when": "2026-12-28", "lane": "portfolio-monitor",
+     "what": "once live taker entries resume (maker-only pause since 12-11): first in-game Kalshi row carries venue_quote_at_submit, "
+             "and the first Kalshi order at ~2x stake (from closed live-stake-step-up)",
+     "done": r"(?m)^\s*-\s*\**READING[^\n]*(?:in-game Kalshi|2x stake)"},
+    {"when": "2027-01-13", "lane": "portfolio-monitor",
+     "what": "#830 C4 NFL longer-window re-run (INSUFFICIENT at 27 games)",
+     "done": r"(?m)^\s*-\s*\**[^\n]*C4 NFL[^\n]*(?:HOLDS|FAILS|NOT CONFIRMED)"},
 ]
 
 
@@ -375,8 +360,10 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str) -> str:  # noqa: ARG001 (
         parts += [_money_path(r, age), _strip_24h(rows, now), _today(r), _results(r)]
     parts.append(_learning())
     try:
-        lanes_md = (Path(ctx.get("repo") or r"C:\Users\tempadmin\Coding\Syndicate") / ".syndicate" / "lanes.md"
-                    ).read_text(encoding="utf-8", errors="replace")
+        # The builder's own copy (origin/main when it can read it). The primary tree's file drifts hundreds of
+        # commits behind, which left resolved rows OVERDUE for a week (12-14).
+        lanes_md = ctx.get("lanes_md") or (Path(ctx.get("repo") or r"C:\Users\tempadmin\Coding\Syndicate")
+                                           / ".syndicate" / "lanes.md").read_text(encoding="utf-8", errors="replace")
         ct = now - dt.timedelta(hours=6)  # CST; the owed dates are written in CST (no DST in Dec-Mar)
         parts.append(_owed(lanes_md, ct))
     except OSError as exc:
