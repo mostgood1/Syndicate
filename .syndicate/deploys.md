@@ -66308,3 +66308,11 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - measured: down 18:19:19-18:19:39Z; healthz 200 at 18:20:15Z; 3 roles up, restarts 0, code f50bdfa6; env compare: web +ASK_LLM_ENABLED +OPS_STATUS, live-odds-worker +NBA_LOCAL_TOP_BY_GAME, refresh-worker none (only the 3 intended keys); redis dbsize 21508 -> 21539; 0 tracebacks in all 3 role logs; drain cleared.
 - verify: /ops/status and /ops/status.json 302 to sign-in (404 when off; /nope-xyz 404); /nba/api/props 12 cards + 12 sim-view, board picks 38 (17:43Z) -> 46 (18:21Z).
 - betting change: no
+
+## 2026-12-14 19:31Z (1:31 PM CST) -- DRAINED DOWN/UP: ff f50bdfa60 -> 070460eb3 + REFRESH_WORKER__SYNDICATE_NCAAF_GAME_STATE_SWAP=1 (bowl live lines, PR 289)
+- holder: down-kills-supervisor-jobs (fleet-ops-owner); claims x3; preflight CLEAR x3 with --betting-change yes --outside-window "broken money path: NCAAF neutral-site game-state join dark at Army-Navy; bowls all neutral" (refresh-worker --allow-mid-build: one board build discarded); Amyn 18:49:52Z "the bowl fix is needed ASAP" (LOAD YES, cited by the coordinator).
+- ride-along f50bdfa60..070460eb3: PR 289 (default-off switch), nba endgame tie (EventSimConfig.endgame_tie_p default 0.0, no env), dashboard_aged_scan + live_edge_accuracy scripts, test-only conftest; nothing else loads behaviour.
+- not loaded: KALSHI_LIP_PILOT=shadow (PR 249 still OPEN); PAST_DATE_CHIPS_OWN_WEEK (PR 290 5819714d3 not in 070460eb3) -- both kitted in C:\SyndicateProd\next_up_kit.txt.
+- measured: down 19:31:46-19:32:22Z; healthz 200 at 19:32:57Z; 3 roles restarts 0, code 070460eb; env compare: refresh-worker +SYNDICATE_NCAAF_GAME_STATE_SWAP only, web and live-odds-worker none; redis dbsize 21542; 0 tracebacks; drain cleared. Env backup local_production.env.bak-20261214-193142.
+- verify: ncaaf book_grid_2026-12-23.json written 19:35:19Z carries game_state.pairs_matched_swapped (=0 now; key absent when off) -> switch is live. Owed: first bowl 12-15 22:30Z shows live rows (football reads).
+- betting change: yes (BC-127, outside window: broken money path)
