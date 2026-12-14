@@ -4254,6 +4254,28 @@ def _newer_artifact_dates(selected_date: str, *, today: str | None = None) -> li
     return out[:14]
 
 
+PAST_DATE_CHIPS_OWN_WEEK_ENV = "SYNDICATE_PAST_DATE_CHIPS_OWN_WEEK"
+
+
+def _own_week_artifacts_enabled() -> bool:
+    return str(os.environ.get(PAST_DATE_CHIPS_OWN_WEEK_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}
+
+
+def _extend_with_following_days(order: list, selected_date: str, *, today: str | None = None, days: int = 8) -> list:
+    """`order` plus the `days` dates after `selected_date` (not after today), freshest first, each once."""
+    try:
+        day = datetime.fromisoformat(selected_date).date()
+        last = datetime.fromisoformat(str(today or "").strip() or central_today_iso()).date()
+    except ValueError:
+        return list(order)
+    out = list(order)
+    for n in range(days, 0, -1):
+        candidate = day + timedelta(days=n)
+        if candidate <= last and candidate.isoformat() not in out:
+            out.append(candidate.isoformat())
+    return out
+
+
 def _refresh_from_newer_artifacts(
     chips: list, selected_date: str, *, today: str | None = None, artifacts: _ChipArtifactIndex | None = None
 ) -> dict[str, Any]:
@@ -4274,6 +4296,14 @@ def _refresh_from_newer_artifacts(
     """
     artifacts = artifacts or _ChipArtifactIndex()
     order = _newer_artifact_dates(selected_date, today=today)
+    # THE 14-DATE WINDOW OUTAGES A PAST DATE'S OWN WEEK `[2026-12-14, lane board-memory-owner, lead 2026-12-01]`.
+    # `_newer_artifact_dates` stops at 14 entries counted from TODAY, so a date more than ~2 weeks old never reaches
+    # the artifacts written the week after it: 11-26/11-27's NFL week-12 chips are undated (start_time_utc null)
+    # and read `pregame` in their frozen copy, while the 11-30 artifact holds all 16 final. Measured 12-14 on the
+    # fleet: 10 of 16 still `pregame` on both dates. With the switch on, a stale chip also searches the 8 days
+    # after its date (freshest first, after the window). Display only; absent = off = the old window, byte-identical.
+    if _own_week_artifacts_enabled():
+        order = _extend_with_following_days(order, selected_date, today=today)
     spliced = stale = resolved = 0
     unresolved: set[str] = set()
     for position, chip in enumerate(chips):
