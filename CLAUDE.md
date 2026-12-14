@@ -319,6 +319,7 @@ contradicts `state.md`, say so before proceeding.
   owner, send it a lead (`/lead area:<slug> ...`) or open a child lane with
   `lane_open.py --area <slug>`. `scripts/check_area_owners.py` reports drift at
   session start (warn-only until 2026-12-07).
+  **Standing merge yes** `[2026-12-14, user Amyn, cmsg_01JycxHQqWUEqfm81EsgUmRTR6wbr7dotWMQ1sekVE9aDo; confirmed in cmsg_01JycxHQqWUEqfm81EsgUmRTLJeb757PbRtowB7XMb3Ruf]`: an owner merges its own test, ledger, display-only and default-off PRs once checks are green. Loading a betting change and every fleet event still need Amyn's yes; see `owners.md`.
 - Claim a lane: `/lane open <slug> "<goal>"`.
 - **Work in YOUR OWN worktree** `[2026-08-18, user decision]`:
 

@@ -48,6 +48,17 @@
 >   off), or ships with its own claimed ff and a `deploys.md` entry. Ledger, docs, tests and
 >   local-only tools are not runtime and need neither.
 >
+> - **Owners merge their own safe PRs once checks are green** `[2026-12-14 12:50 PM CT, user
+>   Amyn, message cmsg_01JycxHQqWUEqfm81EsgUmRTR6wbr7dotWMQ1sekVE9aDo: "standing yes on
+>   merges"; confirmed 12:57 PM CT in the ledger thread, message cmsg_01JycxHQqWUEqfm81EsgUmRTLJeb757PbRtowB7XMb3Ruf: "yes, record
+>   the standing merge rule in owners.md and CLAUDE.md"]`. Every owner (and a lane driving for one) may merge its OWN test, ledger,
+>   docs, display-only and default-off PRs when every required check on the PR's current
+>   head is green and it has no conflict, without asking again. Not covered: loading any
+>   betting change (still Amyn's LOAD YES, in a betting-change window), any fleet event
+>   (ff, `reload-web`, role TERM, `down`/`up`), and a PR the owner did not open or whose
+>   change is not display-only or default-off. A failure that is red on main gets one PR
+>   comment, then the merge follows the same rule. Recorded by `ledger-owner`.
+>
 > Checked by `scripts/check_area_owners.py` at session start (WARN-ONLY until
 > the date in its `ENFORCE_FROM`, then it flags the ledger INCOHERENT).
 > Columns are parsed: keep the table shape, separate globs/routes with `;`,
