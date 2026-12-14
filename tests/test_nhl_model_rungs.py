@@ -150,3 +150,85 @@ def test_team_rows_leave_book_lines_alone_and_skip_started_games():
             and r["team"] == "Pittsburgh Penguins"] == [book]
     late = [{**_main("totals", 6.5), "commence_time": "2026-12-06T17:00:00Z"}]
     assert R.add_nhl_team_rows(late, _team_index(), now=NOW)["refused"] == {"started": 1} and len(late) == 1
+
+
+def test_period_three_way_rows_from_period_pmfs_and_book_rows_win():
+    idx = _team_index()
+    entry = next(iter(idx.by_pair.values()))
+    entry.period_pmfs = {seg: {"total": {0: 0.3, 1: 0.4, 2: 0.3}, "margin": {-1: 0.3, 0: 0.4, 1: 0.3}}
+                         for seg in ("p1", "p2", "p3")}
+    entry.period_pmfs["p2"]["margin"] = {-1: 0.25, 0: 0.35, 1: 0.3, 2: 0.1}
+    book = {**_main("totals", 6.5), "market": "h2h_3_way", "segment": "p3", "line": None}
+    grid = [_main("totals", 6.5), book]
+    out = R.add_nhl_team_rows(grid, idx, now=NOW)
+    per = {r["segment"]: r for r in grid if r.get("market") == "h2h_3_way" and r.get("synthetic")}
+    assert set(per) == {"p1", "p2", "full"}  # p3 has a book row
+    assert per["p2"]["projection"]["model_prob"] == {"home": 0.4, "draw": 0.35, "away": 0.25}
+    assert per["p1"]["projection"]["edge_vs_market_pct"] is None
+    assert out["rows_added"]["h2h_3_way_period"] == 2 and out["refused"]["three_way_on_grid"] == 1
+
+
+def test_period_three_way_needs_no_team_goal_pmfs():
+    idx = _index()
+    entry = next(iter(idx.by_pair.values()))
+    entry.period_pmfs = {"p1": {"total": {0: 1.0}, "margin": {0: 0.5, 1: 0.25, -1: 0.25}}}
+    grid = [_main("totals", 6.5)]
+    out = R.add_nhl_team_rows(grid, idx, now=NOW)
+    assert out["rows_added"] == {"h2h_3_way_period": 1} and out["refused"] == {"no_team_goal_pmfs": 1}
+
+
+# --- period rungs (SYNDICATE_NHL_PERIOD_RUNG_ROWS, 12-08) -------------------------------------------------------------
+P_TOTAL = {0: 0.18, 1: 0.32, 2: 0.27, 3: 0.14, 4: 0.06, 5: 0.03}
+P_MARGIN = {-3: 0.03, -2: 0.08, -1: 0.2, 0: 0.34, 1: 0.22, 2: 0.09, 3: 0.04}
+
+
+def _period_index():
+    idx = _index()
+    entry = next(iter(idx.by_pair.values()))
+    entry.period_pmfs = {seg: {"total": dict(P_TOTAL), "margin": dict(P_MARGIN)} for seg in ("p1", "p2", "p3")}
+    return idx
+
+
+def _pmain(market, line, seg="p1", **kw):
+    return {**_main(market, line, **kw), "segment": seg, "books_quoting": 4}
+
+
+def test_period_rung_switch_absent_is_off(monkeypatch):
+    monkeypatch.delenv(R.PERIOD_RUNG_ROWS_ENV, raising=False)
+    monkeypatch.delenv(R.RUNG_ROWS_ENV, raising=False)
+    assert R._rung_segments() == set()
+    monkeypatch.setenv(R.RUNG_ROWS_ENV, "on")
+    assert R._rung_segments() == {"full"}  # the full-game switch alone never adds a period rung
+    monkeypatch.setenv(R.PERIOD_RUNG_ROWS_ENV, "on")
+    assert R._rung_segments() == {"full", "p1", "p2", "p3"}
+
+
+def test_default_segments_skip_period_mains():
+    grid = [_main("totals", 6.5), _pmain("totals", 1.5)]
+    R.add_nhl_rung_rows(grid, _period_index(), now=NOW)
+    assert {r["segment"] for r in grid if r.get("synthetic")} == {"full"}  # off == the pre-12-08 behaviour
+
+
+def test_period_totals_rungs_from_the_period_pmf():
+    grid = [_pmain("totals", 1.5)]
+    out = R.add_nhl_rung_rows(grid, _period_index(), now=NOW, segments={"p1"})
+    rungs = {r["line"]: r for r in grid if r.get("synthetic")}
+    assert out["rows_added"] == {"totals_alt_p1": len(rungs)}
+    assert {0.5, 2.5, 3.5} <= set(rungs) and 1.5 not in rungs
+    assert all(r["segment"] == "p1" and r["market"] == "totals_alt" for r in rungs.values())
+    assert rungs[0.5]["projection"]["model_prob_over"] > rungs[2.5]["projection"]["model_prob_over"]
+    assert all(r["projection"]["edge_vs_market_pct"] is None for r in rungs.values())
+
+
+def test_period_spread_rungs_follow_the_board_frame():
+    grid = [_pmain("spreads", 0.5, seg="p2", over_price=150, under_price=-180)]
+    R.add_nhl_rung_rows(grid, _period_index(), now=NOW, segments={"p2"})
+    p = {r["line"]: r["projection"]["model_prob_over"] for r in grid if r.get("synthetic")}
+    assert {-1.5, 1.5} <= set(p) and p[-1.5] > p[1.5]
+    assert all(abs(line - 0.5) <= R.PERIOD_SPAN for line in p)
+
+
+def test_period_rungs_refuse_without_period_pmfs():
+    grid = [_pmain("totals", 1.5)]
+    out = R.add_nhl_rung_rows(grid, _index(), now=NOW, segments={"p1"})
+    assert out["refused"] == {"no_sim_distribution": 1} and len(grid) == 1

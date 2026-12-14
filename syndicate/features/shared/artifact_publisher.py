@@ -1280,6 +1280,12 @@ HOT_ARTIFACT_PATTERNS: tuple[str, ...] = (
     # `refresh_odds_sources._soccer_rosters_step`. A sim input (the departed-player rescue)
     # and a web read (team roster pages); season-named like the players file above.
     "soccer_source/*/api/rosters/rosters_*.csv",
+    # Lane `uefa-display-sims` (2026-12-08): the display-only UEFA projections the cards read, and their weekly
+    # ratings and nightly grades. Written only when SYNDICATE_SOCCER_UEFA_PROJECTIONS is on. NOT the ~0.7 GB
+    # `uefa_model/raw/` pull cache, `domestic_rows.json` or `uefa_venues.json`: those are worker-side inputs only.
+    "soccer_source/*/api/projections/uefa_projections_*.json",
+    "soccer_source/uefa_model/ratings_*.json",
+    "soccer_source/uefa_model/grades/grades_*.json",
     # CORRECTED 2026-08-08. This note used to read: "reports/intelligence/
     # board_snapshot.json and intelligence_state.json are intentionally excluded
     # here. They're written through refresh_state_store's write_json_file, which

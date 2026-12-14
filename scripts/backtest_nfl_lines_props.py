@@ -69,6 +69,7 @@ import argparse
 import csv
 import functools
 import glob
+import gzip
 import json
 import math
 import os
@@ -698,6 +699,14 @@ def _patch_game_log_cache() -> None:
         player_stats.player_game_log = cached  # module global: player_rate / final_stat_value look it up here
 
 
+CLOSE_2026 = "book_quotes"  # or "csv" (--close-2026)
+
+
+def _utc(value: str) -> datetime:
+    t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
 def load_quotes(root: Path, seasons: List[int]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Normalised quote rows: one per (event, book, market, player, line, selection), latest snapshot."""
     from syndicate.features.nfl.props import _NFL_PROP_MARKET_TO_STAT
@@ -718,8 +727,42 @@ def load_quotes(root: Path, seasons: List[int]) -> Tuple[List[Dict[str, Any]], D
                             "snap": q.get("snapshot_ts") or "", "src": "book_quotes"})
         if files:
             src[str(s)] = {"source": "tracking/book_quotes/<season>_wk<N>.jsonl (OddsAPI historical, kickoff-10min)", "files": len(files)}
-    # 2026: the only surviving in-season capture (see findings; named wk1, holds week 2).
-    if 2026 in seasons:
+    # 2026 CLOSE SOURCE (lane product-optimization-program, 2026-12-11; football owner's lead, findings
+    # 2026-12-11_nfl_live_props.md "Pregame-only check"). The week CSV is rewritten for 4.5 h after kickoff
+    # (`fetch_nfl_oddsapi_props_local.py`, ODDS_API_LIVE_LOOKBACK_HOURS), so its "latest" line is partly IN-PLAY:
+    # same-game CSV vs quote-log close n=358, mean |diff| 3.18 yd, 20.7% >= 5 yd. `book_quotes` (the default) reads
+    # the per-date change logs and keeps, per key, the LAST quote captured before commence_time. `csv` is the old read.
+    if 2026 in seasons and CLOSE_2026 == "book_quotes":
+        files = sorted(glob.glob(str(root / "tracking" / "book_quotes" / "2026-*.jsonl"))
+                       + glob.glob(str(root / "tracking" / "book_quotes" / "2026-*.jsonl.gz")))
+        kept = dropped_inplay = 0
+        for f in files:
+            opener = gzip.open if f.endswith(".gz") else open
+            with opener(f, "rt", encoding="utf-8") as fh:
+                for line in fh:
+                    if not line.strip():
+                        continue
+                    try:
+                        q = json.loads(line)
+                    except ValueError:
+                        continue
+                    if q.get("kind") != "prop" or (q.get("segment") or "full") != "full":
+                        continue
+                    cap, kick = str(q.get("captured_at") or ""), str(q.get("commence_time") or "")
+                    if not cap or not kick or _utc(cap) >= _utc(kick):
+                        dropped_inplay += 1
+                        continue
+                    kept += 1
+                    raw.append({"season_hint": 2026, "home": q["home_team"], "away": q["away_team"],
+                                "commence": kick, "book": q["bookmaker"], "market": q["market"],
+                                "player": q["player_name"], "line": _f(q.get("line")),
+                                "sel": str(q.get("selection") or "").lower(), "price": _f(q.get("price")),
+                                "snap": _utc(cap).isoformat(), "src": "book_quotes_last_pregame"})
+        src["2026"] = {"source": "tracking/book_quotes/2026-*.jsonl[.gz] (last quote captured before commence_time)",
+                       "files": len(files), "pregame_quotes": kept, "in_play_quotes_dropped": dropped_inplay}
+    # 2026 from the week CSV (`--close-2026 csv`): the only surviving in-season capture before the quote log existed
+    # (see findings; named wk1, holds week 2). Partly in-play from 2026-12 on (above).
+    elif 2026 in seasons:
         for f in sorted(glob.glob(str(root / "odds_2026" / "*.csv"))):
             with open(f, encoding="utf-8", newline="") as fh:
                 for r in csv.DictReader(fh):
@@ -1145,6 +1188,8 @@ def main() -> int:
     ap.add_argument("--seasons", default="2023,2024,2025,2026")
     ap.add_argument("--current-season", type=int, default=2026)
     ap.add_argument("--parts", default="lines,props")
+    ap.add_argument("--close-2026", choices=("book_quotes", "csv"), default="book_quotes",
+                    help="2026 prop prices: the quote log's last pregame quote (default) or the week CSV (partly in-play)")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--seeds", type=int, default=300)
     ap.add_argument("--min-n", type=int, default=30)
@@ -1152,6 +1197,8 @@ def main() -> int:
     ap.add_argument("--selfcheck", default="", help="comma list of SEASON:WEEK for the props production-equivalence check")
     ap.add_argument("--analyze-only", action="store_true", help="score cached sims; simulate nothing")
     a = ap.parse_args()
+    global CLOSE_2026
+    CLOSE_2026 = a.close_2026
     root = a.root.resolve()
     a.out.mkdir(parents=True, exist_ok=True)
     env = configure_env(root)

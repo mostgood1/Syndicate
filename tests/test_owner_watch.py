@@ -333,3 +333,44 @@ def test_chip_finals_fetch_failure_hides_nothing(monkeypatch):
     ow.chip_final_matchups.cache_clear()
     assert ow.chip_final_matchups("2026-12-06") == frozenset()
     ow.chip_final_matchups.cache_clear()
+
+
+# ---- OWNER_WATCH_NO_GAME_DAY_CLOCK (default off) ----
+import datetime as _dt
+
+
+def _ngd_fixture(tmp_path, dates):
+    d = tmp_path / "nba_source" / "data" / "processed"
+    d.mkdir(parents=True)
+    (d / "schedule_2026_27.csv").write_text("date_est,home\n" + "".join(f"{x},A\n" for x in dates), encoding="utf-8")
+    ow._schedule_game_dates.cache_clear()
+    now = _dt.datetime(2026, 12, 10, 15, 0, tzinfo=_dt.timezone.utc).timestamp()
+    st = {"state": "stale", "age_h": 34.0, "file": "x", "clock": 30.0}
+    return str(tmp_path), now, st
+
+
+def test_no_game_day_off_is_unchanged(tmp_path, monkeypatch):
+    root, now, st = _ngd_fixture(tmp_path, ["2026-12-08", "2026-12-10"])
+    monkeypatch.delenv("OWNER_WATCH_NO_GAME_DAY_CLOCK", raising=False)
+    assert ow.no_game_day_credit(st, "NBA live ledger", root, now) is st
+
+
+def test_no_game_day_on_credits_empty_date(tmp_path, monkeypatch):
+    root, now, st = _ngd_fixture(tmp_path, ["2026-12-08", "2026-12-10"])
+    monkeypatch.setenv("OWNER_WATCH_NO_GAME_DAY_CLOCK", "1")
+    out = ow.no_game_day_credit(st, "NBA live ledger", root, now)
+    assert out["state"] == "ok" and out["no_game_days"] == 1
+
+
+def test_no_game_day_on_game_day_stays_stale(tmp_path, monkeypatch):
+    root, now, st = _ngd_fixture(tmp_path, ["2026-12-08", "2026-12-09", "2026-12-10"])
+    monkeypatch.setenv("OWNER_WATCH_NO_GAME_DAY_CLOCK", "1")
+    assert ow.no_game_day_credit(st, "NBA live ledger", root, now)["state"] == "stale"
+
+
+def test_no_game_day_missing_schedule_stays_stale(tmp_path, monkeypatch):
+    ow._schedule_game_dates.cache_clear()
+    now = _dt.datetime(2026, 12, 10, 15, 0, tzinfo=_dt.timezone.utc).timestamp()
+    st = {"state": "stale", "age_h": 34.0, "file": "x", "clock": 30.0}
+    monkeypatch.setenv("OWNER_WATCH_NO_GAME_DAY_CLOCK", "1")
+    assert ow.no_game_day_credit(st, "NBA live ledger", str(tmp_path), now)["state"] == "stale"

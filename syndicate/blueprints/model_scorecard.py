@@ -80,9 +80,36 @@ def rail_cells(payload: Any, window: str = "28d", phase: str = "live") -> dict[s
             key = f"{row.get('sport')}|{row.get('market')}|{row.get('segment') or 'full'}"
             out.setdefault(key, {})[source] = {f: row.get(f) for f in fields}
     meta = payload.get("sim_gap_ev") or {}
-    return {"ok": True, "generated_at": payload.get("generated_at"), "today_central": payload.get("today_central"),
-            "window": window, "phase": phase, "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {},
-            "cells": out}
+    result = {"ok": True, "generated_at": payload.get("generated_at"), "today_central": payload.get("today_central"),
+              "window": window, "phase": phase,
+              "window_dates": (meta.get("window") or {}) if isinstance(meta, dict) else {}, "cells": out}
+    result.update(_shared_grade_columns(out, phase))
+    return result
+
+
+def _shared_grade_columns(cells: dict[str, dict[str, Any]], phase: str) -> dict[str, Any]:
+    """THE SHARED CELL GRADE ON THE RAIL (lane product-optimization-program; Amyn 2026-12-08 "yes to both",
+    docs/ai_context/unify_greens_design.md Part 2). `SYNDICATE_CELL_GRADE_READERS` rail=off (absent): nothing added.
+    shadow / on: each cell carries `shared` {status, line} and the certified rules their strict-read status; the page
+    colours from them only when `shared_mode` is "on" (green = PROVEN_BEATS, yellow = PARITY, red otherwise)."""
+    from syndicate.features.shared import cell_grades
+
+    mode = cell_grades.reader_mode("rail")
+    if mode == "off":
+        return {}
+    doc = cell_grades.load_latest()
+    if not doc:
+        return {"shared_mode": mode, "shared_graded_at": None}
+    for key, cell in cells.items():
+        g = cell_grades.grade_for(f"{key}|{phase}", doc=doc)
+        cell["shared"] = {"status": g["status"], "line": g["line"]} if g else {"status": None,
+                                                                              "line": "No current shared grade"}
+    rules = {}
+    for row in doc.get("rows") or []:
+        rid = str(row.get("rule") or "")
+        if rid.startswith("rail:"):
+            rules[rid[5:]] = {"status": row.get("status"), "line": cell_grades.reason_line(row)}
+    return {"shared_mode": mode, "shared_graded_at": doc.get("generated_at"), "shared_rules": rules}
 
 
 @model_scorecard_bp.get("/api/model-scorecard/rail-cells")

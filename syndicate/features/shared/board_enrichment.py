@@ -31,6 +31,7 @@ import inspect
 import json
 import os
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -1352,6 +1353,9 @@ def _enforce_live_edge_policy(grid: list) -> dict:
 
     cleared = 0
     withheld = 0
+    kickoff_hits = 0
+    kickoff_fallback = _kickoff_fallback_enabled()
+    now = datetime.now(timezone.utc)
     reasons: dict[str, int] = {}
     for row in grid:
         # `dict`, not `Mapping`: this module does not import `Mapping`, and the
@@ -1367,6 +1371,10 @@ def _enforce_live_edge_policy(grid: list) -> dict:
         if not has_edge and not in_scope:
             continue
         reason = live_edge_unavailable_reason(row)
+        if not reason and in_scope and kickoff_fallback:
+            reason = _kickoff_passed_reason(row, now=now)
+            if reason:
+                kickoff_hits += 1
         if not reason:
             continue
         if has_edge:
@@ -1382,11 +1390,52 @@ def _enforce_live_edge_policy(grid: list) -> dict:
             withheld += _withhold_pregame_probability(projection, reason)
     # Reported even when zero: a counter that only appears on failure cannot
     # confirm the sweep ran, which is the rule this repo keeps relearning.
-    return {
+    out = {
         "live_edge_enforced_rows": cleared,
         "live_edge_enforced_reasons": reasons,
         "live_probability_withheld_rows": withheld,
     }
+    if kickoff_fallback:
+        out["live_edge_kickoff_fallback_rows"] = kickoff_hits
+    return out
+
+
+# KICKOFF FALLBACK (lane board-memory-owner, 2026-12-11; football-owner lead, findings_2026-12-11_nfl_live_props.md).
+# `live_edge_unavailable_reason` keys on the row's joined `game.state` only and ALLOWS unknown state. The NFL props
+# fetcher keeps started games in scope for 4.5 h and rewrites the week CSV with in-play lines, so a prop row whose
+# chip join missed (or whose chip still reads pregame in the first minutes) kept the pregame sim's probability and
+# edge against an in-play line. With this switch on, a row in LIVE_PROBABILITY_WITHHELD_SPORTS whose own LATEST
+# `commence_time` is past by the grace, and whose projection is not live-aware, is treated as in-play. Default OFF:
+# it removes edges, so it is a betting change (risk reduction) and loads only with the user's yes.
+KICKOFF_FALLBACK_ENV = "SYNDICATE_LIVE_EDGE_KICKOFF_FALLBACK"
+_KICKOFF_FALLBACK_GRACE_SECONDS = 120
+
+
+def _kickoff_fallback_enabled() -> bool:
+    return str(os.environ.get(KICKOFF_FALLBACK_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _kickoff_passed_reason(row: dict, *, now: datetime) -> str | None:
+    from syndicate.features.shared.live_edge_policy import game_state_of, projection_is_live_aware
+
+    state = game_state_of(row)
+    if state in {"live", "in_progress", "final", "completed"} or projection_is_live_aware(row):
+        return None
+    game = row.get("game") if isinstance(row.get("game"), dict) else {}
+    starts = []
+    for raw in (row.get("commence_time"), game.get("start_time_utc")):
+        try:
+            start = datetime.fromisoformat(str(raw or "").replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        starts.append(start if start.tzinfo else start.replace(tzinfo=timezone.utc))
+    if not starts:
+        return None
+    latest = max(starts)
+    if (now - latest).total_seconds() < _KICKOFF_FALLBACK_GRACE_SECONDS:
+        return None
+    return (f"kickoff passed ({latest.strftime('%Y-%m-%dT%H:%MZ')}) while game state reads "
+            f"{state or 'unknown'}: a pregame projection cannot be priced against an in-play line")
 
 
 # THE LIVE WIN% IS WITHHELD TOO, NOT ONLY THE EDGE `[2026-10-15, lane live-winpct-blank]`. User decision in chat,
@@ -1418,6 +1467,84 @@ def _withhold_pregame_probability(projection: dict, reason: str) -> int:
         f"pregame sim probability withheld on an in-play line ({reason}); kept as `sim_model_prob_over`",
     )
     return 1
+
+
+# NFL PREGAME PROP MODEL HOLD (lane board-memory-owner, 2026-12-11). The football owner graded the NFL pregame prop
+# model against the de-vigged pregame book, weeks 4-14, 145 games: it LOSES on every yard and count market it graded
+# (dBrier receiving yards +0.014, rushing yards +0.022, passing yards +0.055, receptions +0.014; all CIs clear of
+# zero). The board still served it: 850 of 1,230 NFL prop rows on the 12-11 01:57Z board carried a positive model
+# edge. Per CELL (sport x market x pregame), never the sport: with the switch set to a market list (or `graded`),
+# those pregame rows keep their projection and price, but their model probability and model edge are withheld with
+# a named reason, like a live row. Default OFF; it removes edges, so it is a betting change (risk reduction).
+NFL_PROP_MODEL_HOLD_ENV = "SYNDICATE_NFL_PROP_MODEL_HOLD"
+# Cells are STATS, not market labels: the NFL book grid's `market` is the producer's DISPLAY label ("Receiving
+# Yards", `nfl/props._NFL_PROP_MARKET_TO_STAT`), while OddsAPI / exchange rows use keys ("player_reception_yds").
+# Both normalise to the stat through `_nfl_prop_cell`, so an env list may name either form.
+_NFL_PROP_MODEL_HOLD_GRADED = frozenset({"receiving_yards", "rushing_yards", "passing_yards", "receptions"})
+_NFL_ODDSAPI_PROP_STATS = {
+    "player_reception_yds": "receiving_yards", "player_rush_yds": "rushing_yards", "player_pass_yds": "passing_yards",
+    "player_receptions": "receptions", "player_rush_attempts": "rushing_attempts",
+    "player_pass_attempts": "passing_attempts", "player_pass_tds": "passing_tds",
+    "player_pass_interceptions": "interceptions", "player_anytime_td": "anytime_td",
+}
+
+
+def _nfl_prop_cell(market: Any) -> str:
+    raw = str(market or "").strip()
+    try:
+        from syndicate.features.nfl.props import _NFL_PROP_MARKET_TO_STAT
+    except Exception:  # pragma: no cover - deploy-skew guard; keys still map
+        _NFL_PROP_MARKET_TO_STAT = {}
+    by_label = {str(k).strip().casefold(): v for k, v in _NFL_PROP_MARKET_TO_STAT.items()}
+    key = raw.lower()
+    if key.endswith("_alternate"):
+        key = key[: -len("_alternate")]
+    return by_label.get(raw.casefold()) or _NFL_ODDSAPI_PROP_STATS.get(key) or key
+
+
+def _nfl_prop_model_hold_markets() -> frozenset:
+    raw = str(os.environ.get(NFL_PROP_MODEL_HOLD_ENV) or "").strip().lower()
+    if raw in {"", "0", "off", "false", "no"}:
+        return frozenset()
+    if raw in {"1", "on", "true", "yes", "graded"}:
+        return _NFL_PROP_MODEL_HOLD_GRADED
+    return frozenset(_nfl_prop_cell(part) for part in raw.split(",") if part.strip())
+
+
+def _hold_nfl_prop_model_cells(grid: list) -> dict:
+    from syndicate.features.shared.live_edge_policy import game_state_of
+
+    markets = _nfl_prop_model_hold_markets()
+    held: dict[str, int] = {}
+    for row in grid:
+        if not isinstance(row, dict) or str(row.get("sport") or "").strip().lower() != "nfl":
+            continue
+        market = _nfl_prop_cell(row.get("market"))
+        if market not in markets:
+            continue
+        if game_state_of(row) in {"live", "in_progress", "final", "completed"}:
+            continue  # the live sweep owns these
+        projection = row.get("projection")
+        if not isinstance(projection, dict):
+            continue
+        reason = (f"nfl pregame {market} model graded below the de-vigged book (weeks 4-14): "
+                  "model probability and edge held")
+        touched = False
+        if projection.get("edge_vs_market_pct") is not None or projection.get("edge_vs_line") is not None:
+            projection["edge_vs_market_pct"] = None
+            projection["edge_vs_line"] = None
+            projection.setdefault("edge_unavailable_reason", reason)
+            touched = True
+        probability = projection.get("model_prob_over")
+        if probability is not None:
+            projection.setdefault("sim_model_prob_over", probability)
+            projection["model_prob_over"] = None
+            projection.setdefault("model_prob_over_unavailable_reason", reason)
+            touched = True
+        if touched:
+            projection["model_cell_held"] = True
+            held[market] = held.get(market, 0) + 1
+    return {"nfl_prop_model_hold_rows": sum(held.values()), "nfl_prop_model_hold_by_market": held}
 
 
 _OUT_PLAYER_FEED_ROOTS = {
@@ -1574,6 +1701,12 @@ def attach_projections(grid: list, *, sport: str, selected_date: str) -> dict:
         coverage["live_edge_enforcement"] = "failed"
     else:
         coverage.update(enforced)
+    if sport == "nfl" and _nfl_prop_model_hold_markets():
+        try:
+            coverage.update(_hold_nfl_prop_model_cells(grid))
+        except Exception:
+            _LOGGER.exception("NFL_PROP_MODEL_HOLD_FAILURE sport=%s", sport)
+            coverage["nfl_prop_model_hold"] = "failed"
     if sport in _OUT_PLAYER_FEED_ROOTS:
         try:
             coverage.update(_flag_out_player_props(grid, sport=sport, selected_date=selected_date))
@@ -1978,6 +2111,20 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
         except Exception:
             _LOGGER.exception("BOOK_GRID_SEGMENT_PROJECTION_FAILURE sport=nfl date=%s", selected_date)
 
+        # QB-CHANGE EDGE GUARD (lane nfl-qb-change-adj, board-memory-owner OK 2026-12-09). DEFAULT OFF:
+        # absent runs nothing and adds no coverage key. After BOTH game joins, so the full-game spread the
+        # segment join priced is covered too. A failure logs and leaves the grid as the joins left it
+        # (the guard decides the whole slate before it writes any row).
+        try:
+            from syndicate.features.nfl import qb_change_guard as _qb_guard
+
+            if _qb_guard.guard_enabled() and isinstance(grid, list):
+                qb_counts = _qb_guard.apply_qb_change_edge_guard(grid)
+                game_coverage = {**game_coverage, **qb_counts}
+                print(f"NFL_QB_CHANGE_EDGE_GUARD date={selected_date} {qb_counts}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_QB_CHANGE_GUARD_FAILURE sport=nfl date=%s", selected_date)
+
         prop_coverage: dict[str, Any] = {"supported": True, "rows_with_projection": 0}
         try:
             from syndicate.features.shared.nfl_prop_projections import (
@@ -2034,6 +2181,21 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
                         rung_cov["props"] = _rungs.add_nfl_prop_rung_rows(grid, _prop_index.inputs_for)
                 except Exception:
                     _LOGGER.exception("BOOK_GRID_PROP_RUNG_FAILURE sport=nfl date=%s", selected_date)
+                if _rungs.pass_completion_rungs_enabled():
+                    try:
+                        from syndicate.features.nfl.pass_completions import load_table as _cmp_table
+                        from syndicate.features.shared.nfl_prop_projections import load_nfl_prop_projections as _lpp
+
+                        _pidx = _lpp(selected_date)
+                        rung_cov["pass_completions"] = _rungs.add_nfl_pass_completion_rung_rows(
+                            grid, _pidx.inputs_for, _cmp_table(_pidx.season, _pidx.week) or _cmp_table())
+                    except Exception:
+                        _LOGGER.exception("BOOK_GRID_PASS_COMPLETION_RUNG_FAILURE sport=nfl date=%s", selected_date)
+                if _rungs.multi_td_rungs_enabled():
+                    try:
+                        rung_cov["multi_td"] = _rungs.add_nfl_multi_td_rung_rows(grid)
+                    except Exception:
+                        _LOGGER.exception("BOOK_GRID_MULTI_TD_RUNG_FAILURE sport=nfl date=%s", selected_date)
                 game_coverage = {**game_coverage, "football_rungs": rung_cov}
                 print(f"[board_enrichment] FOOTBALL_RUNGS sport=nfl date={selected_date} {rung_cov}", flush=True)
         except Exception:
@@ -2158,6 +2320,33 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
         except Exception:
             _LOGGER.exception("BOOK_GRID_RUNG_FAILURE sport=ncaaf date=%s", selected_date)
 
+        # POSTSEASON DISPLAY GUARD (lane ncaaf-bowls). DEFAULT OFF: absent or `on` runs nothing here.
+        # `display` serves the bowl sims and withholds their model edges on EVERY row of a postseason
+        # game (game, segment, prop), after all the joins above, so nothing prices off an unbacktested
+        # bowl sim. A failure logs and leaves the grid as the joins left it.
+        try:
+            from syndicate.features.ncaaf import postseason as _post
+
+            if _post.postseason_mode() == "display" and isinstance(grid, list):
+                from syndicate.features.football.sim_engine.smartsim2.historical_truth.ncaaf_historical_loader import (
+                    load_games_season as _load_season,
+                )
+                from syndicate.features.ncaaf.game_projections import _norm as _pnorm
+                from syndicate.features.ncaaf.game_projections import _season_for_date
+                from syndicate.features.ncaaf.oddsapi_lines import resolve_team as _presolve
+
+                _season = _season_for_date(str(selected_date or "")[:10])
+                _pairs = _post.postseason_pairs(_load_season(_season), _pnorm) if _season else set()
+                post_counts = _post.apply_postseason_display_guard(
+                    grid,
+                    _pairs,
+                    lambda row: frozenset((_pnorm(_presolve(row.get("home_team"))), _pnorm(_presolve(row.get("away_team"))))),
+                )
+                game_coverage = {**game_coverage, "postseason_display": post_counts}
+                print(f"NCAAF_POSTSEASON_DISPLAY_GUARD date={selected_date} {post_counts}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_POSTSEASON_GUARD_FAILURE sport=ncaaf date=%s", selected_date)
+
         return _merge_nfl_coverage(game_coverage, prop_coverage)
 
     if sport == "nhl":
@@ -2211,10 +2400,11 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
         try:
             from syndicate.features.nhl import model_rungs as _nhl_rungs
 
-            if _nhl_rungs.enabled() and isinstance(grid, list):
+            _rung_segs = _nhl_rungs._rung_segments()
+            if _rung_segs and isinstance(grid, list):
                 from syndicate.features.nhl.game_projections import load_nhl_game_projections as _load_nhl
 
-                rung_cov = _nhl_rungs.add_nhl_rung_rows(grid, _load_nhl(selected_date))
+                rung_cov = _nhl_rungs.add_nhl_rung_rows(grid, _load_nhl(selected_date), segments=_rung_segs)
                 game_coverage = {**game_coverage, "nhl_rungs": rung_cov}
                 print(f"[board_enrichment] NHL_RUNGS date={selected_date} {rung_cov}", flush=True)
         except Exception:
@@ -2321,6 +2511,26 @@ def _attach_projections_by_sport(grid: list, *, sport: str, selected_date: str) 
                       flush=True)
         except Exception:
             _LOGGER.exception("BOOK_GRID_TEAM_TOTAL_ROWS_FAILURE sport=nba date=%s", selected_date)
+        # NBA SECOND-HALF ROWS for Kalshi's KXNBA2H* (lane portfolio-monitor 2026-12-08). ABSENT = OFF. No edge.
+        try:
+            from syndicate.features.shared import nba_h2_rows as _h2_rows
+
+            if _h2_rows.enabled() and isinstance(grid, list):
+                merged["h2_rows"] = _h2_rows.add_h2_rows(grid)
+                print(f"[board_enrichment] NBA_H2_ROWS date={selected_date} {merged['h2_rows']}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_H2_ROWS_FAILURE sport=nba date=%s", selected_date)
+        # NBA WINNING-MARGIN BUCKET ROWS (basketball owner, module 146086238; hook added by nhl-period-lines on
+        # request 12-08). ABSENT = OFF (`SYNDICATE_NBA_WINNING_MARGIN_ROWS`); edge withheld on every row.
+        try:
+            from syndicate.features.shared import nba_winning_margin_rows as _wm_rows
+
+            if _wm_rows.enabled() and isinstance(grid, list):
+                merged["winning_margin_rows"] = _wm_rows.add_winning_margin_rows(grid)
+                print(f"[board_enrichment] NBA_WINNING_MARGIN_ROWS date={selected_date} "
+                      f"{merged['winning_margin_rows']}", flush=True)
+        except Exception:
+            _LOGGER.exception("BOOK_GRID_WINNING_MARGIN_ROWS_FAILURE sport=nba date=%s", selected_date)
         # NBA PROP LADDER ROWS (lane basketball-owner, 2026-12-06; hook added by nhl-period-lines on request). ABSENT = OFF.
         try:
             from syndicate.features.shared import nba_prop_rung_rows

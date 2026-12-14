@@ -163,6 +163,16 @@ def test_an_unread_books_rule_refuses_only_when_overtime_was_played(_isolated):
     assert refusal == "" and q4["current_value"] == 52.0
 
 
+@pytest.mark.parametrize("book", ["draftkings", "fanduel", "bovada", ""])
+def test_a_kalshi_order_follows_kalshis_contract_not_the_row_book(_isolated, book):
+    # Kalshi 2026-12-08: 2nd half includes overtime, 4th quarter excludes it -- whatever sportsbook the row named.
+    _write_linescores(_isolated, {"401909869": MIN_CLE_OT})
+    _v, q4, refusal = _verdict(_order(segment="q4", venue="kalshi", mode="live", book=book, line=0.5, **_MIN_CLE))
+    assert refusal == "" and q4["current_value"] == 54.0
+    _v, h2, refusal = _verdict(_order(segment="h2", venue="kalshi", mode="live", book=book, line=0.5, **_MIN_CLE))
+    assert refusal == "" and h2["current_value"] == 142.0 and h2["segment_periods"] == [3, 4, 5]
+
+
 # ---------------------------------------------------------------------------
 # Named refusals
 # ---------------------------------------------------------------------------

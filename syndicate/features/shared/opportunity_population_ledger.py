@@ -246,6 +246,13 @@ def _raw_model_probability(row: Mapping[str, Any]) -> float | None:
     try:
         from syndicate.features.shared.layer2_board import _model_prob_for_side
 
+        # A per-cell MODEL HOLD (`board_enrichment._hold_prop_model_cells`, SYNDICATE_NFL/NHL_PROP_MODEL_HOLD) is
+        # display/stake only: it withholds `model_prob_over` from the board but keeps it as `sim_model_prob_over`.
+        # The recorder keeps writing the model's number, because the post-load grades of those very cells (NHL SOG
+        # opponent fix, season blend; NFL refits) read `mp` against the book. Only held rows are restored.
+        projection = _mapping(row.get("projection"))
+        if projection.get("model_cell_held") and projection.get("sim_model_prob_over") is not None:
+            row = {**row, "projection": {**projection, "model_prob_over": projection.get("sim_model_prob_over")}}
         return _as_float(_model_prob_for_side(row))
     except Exception:  # the recorder must never fail a build over a diagnostic field
         return None

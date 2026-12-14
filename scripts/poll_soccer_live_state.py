@@ -62,6 +62,7 @@ from syndicate.features.soccer.ingestion.espn_live_state import build_live_state
 from syndicate.features.soccer.ingestion.espn_match_box import build_match_box
 from syndicate.features.soccer.sources import active_leagues_for_date
 from syndicate.features.soccer.sources import league_has_sim
+from syndicate.features.soccer import uefa_projections
 
 _GOAL_WINDOWS_SECONDS = {"next_10_min": 600.0, "next_5_min": 300.0}
 
@@ -400,6 +401,9 @@ def poll_league(league: str, iso_date: str, *, source_root: Path, out_root: Path
             # rewritten as matches go pre -> in -> post, so the freeze is what still holds a pregame number
             # for a match that has already started.
             pregame_payload = load_pregame_payload(source_root, league, iso_date)
+        # The UEFA live display projection's switch and ratings, read once per league tick (lane uefa-display-sims).
+        uefa_live_on = (not has_sim) and uefa_projections.uefa_live_projections_enabled()
+        uefa_table = uefa_projections.RatingsTable.load(source_root) if uefa_live_on else None
 
         for event in live_events:
             event_id = str(event.get("event_id") or "")
@@ -445,6 +449,19 @@ def poll_league(league: str, iso_date: str, *, source_root: Path, out_root: Path
 
             if not has_sim:
                 games[event_id] = _scoreboard_only_game(event_id, event, live_state, summary)
+                # UEFA DISPLAY-ONLY LIVE PROJECTION (lane uefa-display-sims, 2026-12-09). Off = no key at all, so
+                # the entry is exactly the scoreboard one. On, it goes under its OWN key, never `projection`: that
+                # key is priced by the live join, and this model lost to the close (`uefa_projections` says why).
+                if uefa_live_on:
+                    try:
+                        uefa_live = uefa_projections.live_projection_for_game(
+                            source_root, league, iso_date, live_state, event_id=event_id, table=uefa_table)
+                    except Exception as error:  # noqa: BLE001 -- a display number must never cost the tick
+                        uefa_live = None
+                        print(f"[soccer_live_state] UEFA_LIVE_PROJECTION_FAILED league={league} event={event_id} "
+                              f"{type(error).__name__}: {error}", flush=True)
+                    if uefa_live is not None:
+                        games[event_id][uefa_projections.LIVE_PAYLOAD_KEY] = uefa_live
                 continue
 
             home_rating = _rating_for(ratings, live_state["home_team"])

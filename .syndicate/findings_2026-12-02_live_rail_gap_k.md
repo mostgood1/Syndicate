@@ -86,3 +86,34 @@ This was written before any game dated 12-02 was graded. Nothing below has been 
 - Either way it needs the user's LOAD YES.
 
 **The code it needs:** a gap dimension on #847's cell key (`cell_calibration`), behind its own switch. Absent = today's behaviour, with an off != on test. It is a betting change only when switched on.
+
+## 3. GRADE of the pre-registered re-test (run 2026-12-08 07:21Z, 1:21 AM CST; coordinator's dated wake)
+
+Ran exactly as registered. Grader `C:/tmp/railown_k/grade_gap_k.py` sha256 a43fd5e00c535dee (matches), frozen table
+sha256 81bddeeff4f9c98f (matches), no refit. Data: PR #137's `live_edge_accuracy.py` (the `C:/tmp/railown_k` copy) at
+`--min-edge-pp 0`, read straight from the fleet's ledgers (`\wsl.localhost\...\syndicate-prod\data`) for game
+dates 2026-12-02..2026-12-07, nba/ncaab/wncaab/ncaaf: graded flags nba 10,594, ncaab 21,302, wncaab 4,369, ncaaf
+1,067. Outputs kept at `C:/SyndicateProd/research/railown_k_grade1208/` (grade.json, run.log).
+
+**PRIMARY: PASS.** Pooled over the 25 frozen cells, gain = Brier(raw) - Brier(served k) = **+0.00985, 95% CI
+[+0.00716, +0.01251]**, 15,269 rows / 374 games. Lower bound > 0.
+
+| sport | rows | games | gain | 95% CI | drop? |
+|---|---|---|---|---|---|
+| nba | 5,348 | 29 | +0.02156 | [+0.01573, +0.02767] | no |
+| ncaab | 8,217 | 265 | +0.00295 | [+0.00133, +0.00464] | no |
+| wncaab | 1,444 | 70 | +0.00764 | [+0.00356, +0.01216] | no |
+| ncaaf | 260 | 10 | -0.00091 | [-0.00587, +0.00437] | no (CI spans 0) |
+
+No sport is dropped. The gain is carried by NBA alt lines (total_alt 12pp+ +0.042, spread_alt 12pp+ +0.030) and
+basketball spreads at 8pp+ (ncaab spread 12pp+ +0.012, wncaab spread 12pp+ +0.022). The NCAAB totals cells and the
+NCAAF spread cells are each at zero within noise. NBA rests on 29 games.
+
+**Controls (not gating):** (a) NCAAF spread/total 12pp+ Brier(raw) - Brier(fair) = -0.0776 [-0.1108, -0.0517],
+10 games: below 0 as predicted (the model beats the line at big NCAAF gaps, so NCAAF must not be shrunk there).
+(b) NBA main totals 3pp+ raw - fair = +0.0015 [-0.0119, +0.0151], 29 games: at fair (no prediction).
+
+**Load path:** the code (`live_gap_calibration.py` + the `_cell_calibrate` hook, switch SYNDICATE_LIVE_GAP_CALIBRATION,
+absent = off) is on main default-off (7d4010769). The 12-08 window batch was already pinned, so this goes to the
+**12-22 window**, and only on the user's LOAD YES. Switching it on is a betting change (it moves live probabilities
+the in-play path prices on).

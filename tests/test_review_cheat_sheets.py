@@ -192,3 +192,23 @@ def test_each_section_reports_its_record_under_each_rules_version(tmp_path, monk
     text = m.render({"date": "2026-11-27", "scope": "official", "generated_ct": "x", "health": [], "trends": trend,
                      "against_price": {}, "flags": [], "price_flags": []})
     assert "by section rules: v1 (from 2026-11-10) 3-1" in text and "v3 (from 2026-11-20) 1-3" in text
+
+
+def test_soccer_warns_on_not_in_the_box_only_above_its_own_base_rate(tmp_path, monkeypatch):
+    m = _script()
+    monkeypatch.setattr(m, "central_today", lambda: DAY)
+    day = "2026-10-14"
+
+    def run(sport, n_void, n_props):
+        root = tmp_path / f"{sport}{n_void}"
+        rows = [_value_row(f"P{i}") for i in range(n_props)]
+        void = {cs.prop_result_key(r): "player_not_in_box" for r in rows[:n_void]}
+        _write(root, sport, day, rows, [None] * n_void + [1.0] * (n_props - n_void),
+               counts={"props": n_props, "props_graded": n_props - n_void, "props_valued": n_props - n_void}, void=void)
+        assert m.main(["--data-root", str(root), "--log", str(root / "none.log"), "--mirror", str(root / "mirror")]) == 0
+        review = json.loads((root / "mirror" / "latest.json").read_text(encoding="utf-8"))
+        return f"{sport} {day} not in the box score" in {c["check"] for c in review["health"]}
+
+    assert not run("soccer", 9, 182)      # 4.9%: the 12-07 sheet, inside soccer's base rate
+    assert run("soccer", 50, 361)         # 13.9%: above p90, worth a look
+    assert run("nfl", 3, 182)             # every other sport keeps the count

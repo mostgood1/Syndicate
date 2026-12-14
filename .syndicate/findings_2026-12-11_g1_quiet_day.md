@@ -1,0 +1,82 @@
+# G1 cell (NCAAB live full totals, shown gap >= 10 pp) added no flags on 12-10: a small slate, not a defect
+
+Lane `layer2-rail-monitor`, 2026-12-11 (read 09:55Z). Read only, nothing changed on the fleet. Betting change: no.
+
+## Ask
+Coordinator: "The G1 cell added no new flags on 12-10, so look into why."
+
+## Hypotheses checked
+1. **The display shrink (`LIVE_RAIL_EDGE_CAP_ON`, ncaab|totals|full k = 0.277 at the 12-10 11:30Z fit) collapsed the cell.** EXONERATED.
+   `layer2_rail_monitor_probe.py:423` writes `gap_pp = edge.edge` and `model = edge.model`, which are the raw values. The shrunk value lives in `edge.shown` and is never written to flags.jsonl. The check: at 12-11 03:03Z, Howard/Loyola u139.5 was flagged at 7.03 pp. With k = 0.277, that shown gap would need a raw gap of about 25 pp.
+2. **The model stopped producing big gaps.** EXONERATED.
+   The ledger's main-line share of |edge| >= 10 pp held steady. "Main line" is, per recorded_at batch, the row whose fair is closest to 0.5.
+
+   | slate | games | main-line rows | big rows (share) | games with a big row |
+   |---|---|---|---|---|
+   | 12-06 | 35 | 3,574 | 132 (3.69%) | 29 |
+   | 12-07 | 14 | 1,938 | 79 (4.08%) | 13 |
+   | 12-08 | 43 | 5,172 | 139 (2.69%) | 33 |
+   | 12-09 | 38 | 5,050 | 114 (2.26%) | 31 |
+   | 12-10 | 15 | 1,493 | 33 (2.21%) | 14 |
+
+3. **A small slate, sampled every 20 minutes.** SUPPORTED.
+   - 12-10 had 15 NCAAB games, the smallest slate since 12-07.
+   - Big rows are short-lived: in 14 games, the episodes spanned 7 to 99 minutes but held only 2 to 17 rows each, out of 246 to 370 rows per game.
+   - Across the 36 rail readings between 12-10T20:03Z and 12-11T07:43Z, only 5 game-readings had a newest ledger row at >= 10 pp. They came from 4 games: Fordham, Coppin St, McNeese and Howard ×2.
+   - In each of those 5, the newest row was on an off-main line, for example Fordham 136.5 against a rail main of u135.5 at 3.55 pp, and Howard 144.5 against u139.5 at 7.03 pp. So the rail correctly showed a smaller gap on the main line.
+   - Scaling 12-09's 5 shown flags by slate size (15/38) gives about 2 expected flags, and P(0 | 2) is about 0.14.
+   - Rail NCAAB full-totals flags in the window: 33, max 9.17 pp.
+
+## Verdict
+There is no defect. The cell is thin because it rests on the slate size and a 20-minute sample of a signal that lasts a few minutes. No action: G1 keeps grading. If the coordinator wants G1 to grow faster, the lever is reading cadence (more frequent railmon readings during the college window), not the model or the display.
+
+Scripts: `C:\SyndicateProd\research\exit_window_1209\g1_main.py`, `g1_join.py` (run in WSL).
+
+## Follow-up 2026-12-11 ~11:20Z: count G1 from the ledger instead of a faster rail cadence
+The coordinator suggested a faster railmon cadence. Instead of making the Windows renderer do more, I checked parity first: 217 of the 219 rail NCAAB full-totals flags from 12-08..12-10 match the ledger's newest row on the same line, with a median |gap - ledger edge| of 0.36 pp (p90 3.4). The ledger therefore already holds the rail's signal at about 1-minute cadence.
+
+New `C:\SyndicateProd\railmon\evcheck\g1_ledger_shadow.py` (read-only). It takes the main line (fair nearest 0.5 per batch) and the first sighting per (game, line, side) at |edge| >= 10, priceable, with quote <= 120 s. It grades on the railmon final chips with a game bootstrap.
+
+| G1 since 12-01 | n | games | hit | fair | hit-fair CI90 |
+|---|---|---|---|---|---|
+| rail sample (green_cell, 12-11 close) | 90 | 74 | 0.533 | 0.505 | [-0.057, +0.116] |
+| ledger, every sighting | 755 | 222 | 0.629 | 0.510 | [+0.070, +0.168] |
+| ledger, gap >= 20 | 42 | 34 | 0.714 | 0.499 | [+0.096, +0.336] |
+
+Per day (ledger): 12-01 134, 12-02 125, 12-03 33, 12-04 48, 12-05 186, 12-06 67, 12-07 34, 12-08 69, 12-09 46, 12-10 13. So 12-10 was not 0 in the ledger.
+
+Caveat: the two are different populations. The ledger's first sighting is the minute a gap opens. The rail sees it at the next 20-minute tick, by which time it is often gone or reduced. The ledger count includes gaps no rail reader would have seen. It is the better count for the MODEL; the rail sample stays the count for what a user is SHOWN. Both are now logged nightly: close_auto.py runs g1_ledger_shadow.py after green_cell (logged as `g1_ledger ...`, inside try, and does not affect rc; backup close_auto.py.bak-20261211). No cadence change, no fleet change, betting change no.
+
+## Follow-up 2026-12-11 ~13:20Z: the G1 edge lives in the first ~2 minutes
+`railmon/evcheck/g1_decay.py` (read-only) takes each ledger first sighting (n = 755 / 222 games, 12-01..12-10) and grades the same (game, line, side) again at +2, +5, +10 and +20 min. Each later grade uses the fair of the first ledger row at least that many minutes later, and within 120 s of it.
+
+| lag | n | games | hit | fair | hit-fair CI90 | still >= 10 pp |
+|---|---|---|---|---|---|---|
+| +0 | 755 | 222 | 0.629 | 0.510 | [+0.070, +0.168] | 755/755 |
+| +2 min | 253 | 135 | 0.538 | 0.512 | [-0.037, +0.090] | 95/253 |
+| +5 min | 184 | 105 | 0.587 | 0.515 | [+0.001, +0.147] | 50/184 |
+| +10 min | 124 | 77 | 0.581 | 0.532 | [-0.033, +0.131] | 23/124 |
+| +20 min | 45 | 31 | 0.533 | 0.565 | [-0.194, +0.129] | 7/45 |
+
+The later rows exist only while the book still quotes that line. That is survivorship: n falls fast as the main line moves off. Among the survivors, fair drifts toward our side (0.510 -> 0.565), so the book moves to the model.
+
+The first-sighting edge is not a stale-quote artefact. By quote age at the first sighting:
+
+| quote age | n | games | hit | fair | CI90 |
+|---|---|---|---|---|---|
+| 0-30 s | 297 | 158 | 0.663 | 0.513 | [+0.091, +0.207] |
+| 30-60 s | 292 | 152 | 0.586 | 0.508 | [+0.013, +0.146] |
+| 60-120 s | 166 | 112 | 0.645 | 0.506 | [+0.064, +0.222] |
+
+Reading: the G1 value sits in the minute a gap opens. A 20-minute rail sample sees what is left (+2.8 pp [-5.7, +11.6]). This is in-sample (10 days), so it is not yet a basis for anything that bets.
+
+**Pre-registration (forward, 12-11..12-24 slates; read on or after 12-25):** ledger G1 at +0 by `g1_ledger_shadow.py` (unchanged), restricted to days >= 12-11.
+- PASS if games >= 150 and the hit-fair CI90 lower bound is > 0.
+- FAIL if the CI90 upper bound is < +0.03.
+- Otherwise HOLD and extend to 01-07.
+
+A PASS makes this a case for a latency-first surface ("a gap just opened" on the rail, and execution's own call). It does not make it a load by itself. Betting change: no.
+
+## Same decay read on other sports (12-11 ~14:30Z; `g1_decay.py <sport>`)
+- **WNCAAB** live full totals, 12-01..12-10: +0 n=559 / 75 games, hit 0.571 vs fair 0.504, CI90 [-0.006, +0.134]. +2 min n=160, [-0.049, +0.150]. No clear first-minute concentration. Still >= 10 pp holds at 30-44% out to +20 min, so the gaps there are long-lived rather than brief. The first-minute shape is NCAAB only, so far.
+- **NBA / NHL** main full totals: not graded. On 12-08 the NBA ledger had 1 main-totals row at |edge| >= 10 out of 612, and NHL had none, with edge_pp null on totals. The railmon chips also key those sports by abbreviation ("BOS @ ATL"), so this join does not apply. No cell to measure.

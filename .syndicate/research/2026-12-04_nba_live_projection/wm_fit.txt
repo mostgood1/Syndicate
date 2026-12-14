@@ -1,0 +1,15 @@
+env from role refresh-worker keys 329 backend keyvalue
+[http_compression] HTTP_COMPRESSION pid=602048 gzip_responses=1 plain_responses=0 wire_bytes=8041 decoded_bytes=74890 saved_bytes=66849 ratio=9.31x refused_hosts=0 BILLED_saved_bytes=66849 BILLED_wire=8041 BILLED_responses=1 BILLED_ratio=9.31x
+espn finals 340
+games joined 318
+train 212 test 106
+resid mean -0.59 sd 13.75
+train base sd13.5 LL 2.1379
+test base sd13.5 LL 2.1622
+train best LL 2.1223 sd 14.0 f 0.25 -> test LL 2.1684 (base 2.1622)
+sd 13.5, train best f 0.25 -> test LL 2.1622
+plus g (16-20 -> 21+) train best 0.25 -> test LL 2.1688
+train f 0.00 (1, 5) real 0.101 model 0.137 (6, 10) real 0.144 model 0.112 (11, 15) real 0.099 model 0.090 (16, 20) real 0.050 model 0.066 (21, None) real 0.106 model 0.094
+train f 0.25 (1, 5) real 0.101 model 0.103 (6, 10) real 0.144 model 0.146 (11, 15) real 0.099 model 0.090 (16, 20) real 0.050 model 0.066 (21, None) real 0.106 model 0.094
+test f 0.00 (1, 5) real 0.146 model 0.139 (6, 10) real 0.156 model 0.113 (11, 15) real 0.090 model 0.091 (16, 20) real 0.047 model 0.066 (21, None) real 0.061 model 0.092
+test f 0.25 (1, 5) real 0.146 model 0.104 (6, 10) real 0.156 model 0.147 (11, 15) real 0.090 model 0.091 (16, 20) real 0.047 model 0.066 (21, None) real 0.061 model 0.092

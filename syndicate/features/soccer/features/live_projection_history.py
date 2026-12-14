@@ -57,12 +57,38 @@ def history_row(game: Mapping[str, Any], generated_at: str) -> dict[str, Any]:
     projection = game.get("projection") or {}
     audit = game.get("live_corners") or {}
     row: dict[str, Any] = {"generated_at": generated_at}
+    # THE UEFA DISPLAY PROJECTION (lane uefa-display-sims, 2026-12-09). A UEFA cup match has no `projection`; with
+    # the live display switch on it carries `uefa_live_projection` instead, and its row records that one, tagged
+    # with its source so a grader never pools it with the resumed sim. Absent key = the row exactly as before.
+    uefa_live = game.get("uefa_live_projection")
+    if not projection and isinstance(uefa_live, Mapping):
+        projection = uefa_live
+        row["projection_source"] = uefa_live.get("source")
     row.update({key: game.get(key) for key in _GAME_FIELDS})
     row.update({key: projection.get(key) for key in _PROJECTION_FIELDS})
     row["live_corners_state"] = audit.get("state")
     row["share_remaining"] = audit.get("share_remaining")
     row["pregame_total"] = audit.get("pregame_total")
+    if live_btts_history_on():
+        row.update({key: projection.get(key) for key in _BTTS_FIELDS})
     return row
+
+
+# THE LIVE BTTS ARM (lane soccer-asian-line-pricing, 2026-12-08; the live rail found that live BTTS rows carry no
+# model price). The resumed sim already publishes `both_teams_scored_probability` every tick, but nothing keeps it,
+# so it has never been graded against the in-play books (12-07: 454 in-play `btts` quotes, Pinnacle and Polymarket
+# among them). The join refuses an ungraded estimator (`analytic_estimator_never_backtested_for_this_market`), and
+# that refusal is right; this records the number so a forward grade can exist. Record only: nothing reads it.
+# Switch `SYNDICATE_SOCCER_LIVE_BTTS_HISTORY`: absent / anything but on|1|true|yes = off = rows exactly as before.
+LIVE_BTTS_HISTORY_ENV = "SYNDICATE_SOCCER_LIVE_BTTS_HISTORY"
+_BTTS_FIELDS = ("both_teams_scored_probability", "simulations")
+
+
+def live_btts_history_on(env: Mapping[str, str] | None = None) -> bool:
+    import os
+
+    raw = str((os.environ if env is None else env).get(LIVE_BTTS_HISTORY_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
 
 
 def merge_history(previous: Any, games: Mapping[str, Any], generated_at: str,

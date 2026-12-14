@@ -275,7 +275,7 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str: Any) -> str:
             running.append(f"{name} (since {ct_str(dt.datetime.fromisoformat(j['started_at']))})")
         elif j.get("last_rc") not in (0, None):
             bad.append(f"{name}: rc {j.get('last_rc')} on {j.get('last_run_date')}")
-    stale_jobs = [n for n, j in jobs.items() if isinstance(j, dict) and j.get("last_run_date", "") <
+    stale_jobs = [n for n, j in jobs.items() if isinstance(j, dict) and (j.get("last_run_date") or "") <
                   (dt.date.fromisoformat(today) - dt.timedelta(days=1)).isoformat()]
     parts.append("<h4>Supervisor jobs <span class='mute'>run/scheduled_jobs.json; a drained down/up kills a running "
                  "job and it does not rerun that UTC day</span></h4><ul class='feeds'>"

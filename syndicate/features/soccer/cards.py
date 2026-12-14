@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import os
 import threading
 import time
 from datetime import datetime
@@ -33,6 +34,7 @@ from syndicate.features.soccer.sources import soccer_read_scope
 from syndicate.features.shared.game_board_contract import apply_game_board_contract
 from syndicate.features.soccer.props import _normalize_player_name
 from syndicate.features.soccer.props import _prop_picks_by_player
+from syndicate.features.soccer import uefa_projections
 
 
 def _safe_float(value: Any) -> float | None:
@@ -510,6 +512,84 @@ def _placeholder_panels(*, away_team, home_team, league, date_str, status_state,
     ]
 
 
+def _projection_panel(projection: dict[str, Any], *, away_team: str, home_team: str, league: str) -> dict[str, Any]:
+    """The display-only UEFA projection (lane uefa-display-sims). Numbers only: no price, no edge, no pick."""
+    wp = projection.get("win_probability") or {}
+    xg = projection.get("expected_goals") or {}
+    totals = projection.get("totals") or {}
+    scores = ", ".join(f"{row.get('score')} ({_fmt_pct(row.get('probability'))})"
+                       for row in (projection.get("top_scores") or [])[:3])
+    return {
+        "eyebrow": "Model projection (display only)",
+        "title": f"{away_team} @ {home_team}",
+        "body": uefa_projections.DISPLAY_NOTE,
+        "items": [
+            f"Win: {home_team} {_fmt_pct(wp.get('home'))}, draw {_fmt_pct(wp.get('draw'))}, {away_team} {_fmt_pct(wp.get('away'))}",
+            f"Expected goals: {home_team} {_fmt_num(xg.get('home'), 2)}, {away_team} {_fmt_num(xg.get('away'), 2)}",
+            f"Over 2.5 goals {_fmt_pct(totals.get('over_2.5'))}, both teams score {_fmt_pct(projection.get('btts_yes'))}",
+            *([f"Most likely scores: {scores}"] if scores else []),
+        ],
+        "table_groups": [
+            {
+                "heading": "Projected goals",
+                "rows": [
+                    {"name": _abbr(away_team, league), "detail": away_team, "value": _fmt_num(xg.get("away"), 2)},
+                    {"name": _abbr(home_team, league), "detail": home_team, "value": _fmt_num(xg.get("home"), 2)},
+                ],
+            }
+        ],
+    }
+
+
+def _apply_uefa_projection(game: dict[str, Any], fixture: dict[str, Any], *, league: str) -> None:
+    """Show the display-only UEFA projection on an unsimulated UEFA card, when the switch is on and a file has it.
+
+    The card stays `is_unsimulated_placeholder: True` and its `market_tiles` stay empty ON PURPOSE: that marker is
+    what keeps the card off the Layer 2 board and every candidate path (`home.py`, `layer2_board.py`), so the
+    projection is shown without ever becoming a priced row. Off (the default) = this returns before reading."""
+    if league_has_sim(league) or not uefa_projections.uefa_projections_enabled():
+        return
+    projection = uefa_projections.card_projection(league, fixture.get("date"), str(fixture.get("event_id") or ""))
+    if not projection:
+        return
+    wp = projection.get("win_probability") or {}
+    xg = projection.get("expected_goals") or {}
+    totals = projection.get("totals") or {}
+    away_team, home_team = game["away"]["name"], game["home"]["name"]
+    game["metrics"] = [
+        {"label": "Home win", "value": _fmt_pct(wp.get("home"))},
+        {"label": "Draw", "value": _fmt_pct(wp.get("draw"))},
+        {"label": "Away win", "value": _fmt_pct(wp.get("away"))},
+        {"label": "Total goals", "value": _fmt_num(xg.get("total"), 2)},
+        {"label": "BTTS", "value": _fmt_pct(projection.get("btts_yes"))},
+        {"label": "Over 2.5", "value": _fmt_pct(totals.get("over_2.5"))},
+    ]
+    panel = _projection_panel(projection, away_team=away_team, home_team=home_team, league=league)
+    panels = [p for p in game.get("panels") or [] if p.get("eyebrow") != "No model for this competition"]
+    game["panels"] = [*panels, panel]
+    game["display_projection"] = {
+        "source": uefa_projections.SOURCE_LABEL,
+        "display_only": True,
+        "priced": False,
+        "edge": "withheld",
+        "win_probability": dict(wp),
+        "expected_goals": dict(xg),
+    }
+    if str(game.get("summary") or "").endswith("so this match shows market odds only."):
+        game["summary"] = (f"{away_team} at {home_team}. Display-only projection: {home_team} "
+                           f"{_fmt_pct(wp.get('home'))}, draw {_fmt_pct(wp.get('draw'))}, {away_team} "
+                           f"{_fmt_pct(wp.get('away'))}. Not priced or bet.")
+
+
+UNSIMULATED_MATCH_BOX_ENV = "SYNDICATE_SOCCER_UNSIMULATED_MATCH_BOX"
+
+
+def _unsimulated_match_box_enabled() -> bool:
+    """Off unless set. When on, a fixture with no recommendations (UCL/UEL/UECL) takes
+    its live/final state and score from the poller's `match_box`, as simulated ones do."""
+    return os.environ.get(UNSIMULATED_MATCH_BOX_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season: int) -> dict[str, Any]:
     home_team = str(fixture.get("home_team") or "Home").strip() or "Home"
     away_team = str(fixture.get("away_team") or "Away").strip() or "Away"
@@ -520,11 +600,27 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
     # (2026-09-17, postponed ATH @ LEV; `deploys.md` 01:25Z). `void` already maps
     # to not-final below; this also refuses a row that carries ESPN's unplayed
     # signals under `post`.
+    date_str = str(fixture.get("date") or "")[:10]
+    away_score, home_score = fixture.get("away_score"), fixture.get("home_score")
     if record_is_unplayed(fixture):
         status_state = UNPLAYED_STATE
+    elif _unsimulated_match_box_enabled():
+        # The SIMULATED path's state rule, on this path too (lane board-memory-owner,
+        # 2026-12-09). UCL fixtures have no recommendations, so they are carded here,
+        # and this used to read only the schedule artifact's `status_state`. On 12-09
+        # Como @ Betis and Shakhtar @ Benfica were 31' in on ESPN while every chip
+        # publish from 17:45Z to 18:15Z read `pregame` with no score: the poller's
+        # `match_box` for them was on disk and nothing here asked for it.
+        # `_effective_state_with_box` keeps every guard (unplayed, kickoff refusal,
+        # final is terminal), and the score follows the same gate.
+        match_box = _match_box_state(league, date_str, event_id)
+        status_state = _effective_state_with_box(fixture.get("status_state") or "pre", fixture.get("date"), match_box)
+        if status_state in {"in", "post"}:
+            box_home, box_away = _real_live_score(match_box, "home"), _real_live_score(match_box, "away")
+            if box_home is not None and box_away is not None:
+                home_score, away_score = box_home, box_away
     else:
         status_state = _effective_status_state(fixture.get("status_state") or "pre", fixture.get("date"))
-    date_str = str(fixture.get("date") or "")[:10]
     return {
         "gamePk": event_id or f"{league}_{date_str}_{home_team}_{away_team}".replace(" ", "_"),
         "event_id": event_id,
@@ -533,7 +629,7 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
         "away": {
             "abbr": _abbr(away_team, league),
             "name": away_team,
-            "score": fixture.get("away_score"),
+            "score": away_score,
             "href": _team_roster_href(away_team, league),
             "logo_url": _team_logo_url(away_team, league),
             "primary_color": _team_primary_color(away_team, league),
@@ -542,7 +638,7 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
         "home": {
             "abbr": _abbr(home_team, league),
             "name": home_team,
-            "score": fixture.get("home_score"),
+            "score": home_score,
             "href": _team_roster_href(home_team, league),
             "logo_url": _team_logo_url(home_team, league),
             "primary_color": _team_primary_color(home_team, league),
@@ -567,8 +663,8 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
             betting={},
             top_props=[],
             live_state_block=_live_state_block(status_state, fixture.get("date")),
-            away_score=fixture.get("away_score"),
-            home_score=fixture.get("home_score"),
+            away_score=away_score,
+            home_score=home_score,
         ),
         # THE PLACEHOLDER NEEDS THIS TOO, and it is the more dangerous of the
         # two producers to leave out. Its `summary` ends "...has not been
@@ -586,8 +682,8 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
             league=league,
             week=week,
             status_state=status_state,
-            away_score=fixture.get("away_score"),
-            home_score=fixture.get("home_score"),
+            away_score=away_score,
+            home_score=home_score,
         ),
         "compact_box_line": "",
         "href": f"/soccer/{league}/game/{event_id or 'unknown'}?week={week}&season={season}",
@@ -606,8 +702,8 @@ def _unsimulated_game(fixture: dict[str, Any], *, league: str, week: int, season
             league=league,
             date_str=date_str,
             status_state=status_state,
-            away_score=fixture.get("away_score"),
-            home_score=fixture.get("home_score"),
+            away_score=away_score,
+            home_score=home_score,
         ),
     }
 
@@ -2649,7 +2745,9 @@ def _week_games_inner(league: str, week: int, season: int) -> list[dict[str, Any
                 )
             )
         else:
-            games.append(_unsimulated_game(fixture, league=league, week=week, season=season))
+            game = _unsimulated_game(fixture, league=league, week=week, season=season)
+            _apply_uefa_projection(game, fixture, league=league)
+            games.append(game)
     try:
         _wg_total = time.monotonic() - _wg_t0
         if _wg_total >= _cards_phase_log_threshold_sec():

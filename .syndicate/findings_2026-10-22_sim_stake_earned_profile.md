@@ -419,3 +419,28 @@ the floor by then. Re-ask then only if a cell passes the beta > 0 gate.
 **Lead (not acted on, outside this lane):** live-odds-worker carries no `SYNDICATE_STAKED_PROBABILITY_UNFITTED`, so any model-edge order it sizes stakes the RAW sim, while refresh-worker stakes market fair. Whether live-odds-worker sizes model-view rows through this seam at all was not checked here.
 
 **Next refit.** Pace 11-12 -> 11-18 (6 days) on total cell rows: nba ~+22 rows/day per prop family, nhl points ~+18/day, nfl receptions +13 events in 6 days, ncaaf totals ~+13/day. Needed: nfl receptions +3 test events (~+10 total events: the 11-22/23 NFL weekend); nba player_rebounds +27 and player_assists +28 test rows (~4 days); nhl points +23 test rows (~4-5 days); ncaaf totals +10 test rows (the 11-21 slate). **Next refit: about 2026-11-25** (after the 11-21/22 NCAAF and 11-22/23 NFL slates settle). The diagnostic gives no sign a beta>0 cell is coming; NFL receptions (raw sim beats market on the hold-out, +0.0100) is the one to watch once it clears the event floor.
+
+## s14. REFIT 2026-12-09T22:22:37Z (4:22 PM CST): the VENUE-POOLED fit, fifth look -- still 0 beta>0; SEVEN cells market_only; no held-out win clears its CI `[decision-engine owner, session fdde2391 thread "Syndicate Oversight", owner round; overdue since the 11-25 target]`
+
+**Run.** Fleet `~/Syndicate` at `013d3ce2d` (writer `0f4363b9` present), fleet venv, `nice -n 19`, env keys copied from the refresh-worker's /proc environ (data root, reports root, refresh-state backend + URL; names only), keyvalue ledger read OK (first attempt without the URL key exited 4 as designed), 22:20:52Z..22:24:46Z. Outputs in `~/syndicate-prod/data/reports/staked_probability/`: `coverage_pooled_2026-12-09.json`, `fit_pooled_2026-12-09.json`, `candidate_pooled_2026-12-09.json`, `fit_pooled_diagnostic_2026-12-09.json`. `calibration/staked_probability_profile.json` NOT touched (mtime still 2026-10-22 17:16 CDT).
+
+**What it rests on.** 20,460 usable rows over 143 cells (11-18: 13,081 / 138). Dropped: not_portfolio_book 66,111, no_model_edge_pct 3,947, no_ev_pct 950, unsettled 715, push 247, no_price 131, model_out_of_range 6.
+
+**Verdicts, 143 cells:** market_only 7, refused_point_win_ci_includes_zero 3, refused_does_not_beat_beta0 2, refused_n_test_below_floor 113, refused_no_chronological_split 18. **beta>0 written: 0.**
+
+| cell | train / test rows / test events | dFit (Brier_b0 - Brier_fit) [95% CI] | dB1 | verdict |
+|---|---|---|---|---|
+| nba player_assists | 609 / 314 / 98 | +0.00117 [-0.00087, +0.00352] | -0.00123 | refused: point win, CI includes 0 |
+| nba player_points | 667 / 326 / 81 | +0.00041 [-0.00195, +0.00312] | -0.00695 | refused: point win, CI includes 0 |
+| nba spreads_alt | 1,077 / 491 / 117 | +0.00016 [-0.00281, +0.00330] | -0.00282 | refused: point win, CI includes 0 |
+| nba totals_alt | 949 / 413 / 94 | -0.00001 [-0.00091, +0.00093] | -0.00479 | refused: does not beat beta 0 |
+| nfl receptions | 726 / 333 / 42 | -0.00065 [-0.00430, +0.00303] | -0.01501 | refused: does not beat beta 0 |
+| nba player_rebounds | 538 / 237 / 73 | 0 | | market_only (NEW) |
+| ncaaf h2h / spreads / totals (NEW) | 637 / 273 / 116; 1,307 / 565 / 167; 557 / 250 / 111 | 0 | | market_only |
+| nhl assists / points (NEW) / sog (NEW) | 697 / 299 / 118; 546 / 242 / 112; 596 / 265 / 121 | 0 | | market_only |
+
+The 11-18 watch cell, NFL receptions, cleared the event floor (42) and its raw sim now LOSES to market on the hold-out (dB1 -0.0150, was +0.0100 at 27 events). Three NBA cells now show a point win for the fitted beta for the first time, but every CI is wide and centred near 0 (largest +0.0012). Diagnostic (floor waived, never written): soccer totals is the only cell whose dFit CI excludes 0 from above, +0.0099 [+0.0008, +0.0186], on 109 test rows / 82 events (below the 200-row floor).
+
+**Candidate vs live.** Live `staked_probability_pooled_v1@2026-10-22T21:45:48Z` (1 cell market_only). Candidate `...@2026-12-09T22:22:37Z`: 7 cells, all market_only, beta 0. **Shadow stake change $0.00 by construction** (s13: market_only and unfitted map to the same basis in every role). Recommendation: keep the live file; nothing a stake reads would change. Publishing is the user's call and only worth asking on a beta>0 cell.
+
+**Verdict.** H-EARN-POOLED FALSIFIED a fifth time (10-22, 11-01, 11-12, 11-18, 12-09) at 20,460 rows. **Lane closed** on this refit (goal met since 10-27; this is maintenance). Future refits: lead to the decision-engine owner, next about 2026-12-30, with soccer totals (needs ~+90 test rows) and the three NBA point-win cells as the ones to watch.

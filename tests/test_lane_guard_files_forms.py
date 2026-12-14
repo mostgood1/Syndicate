@@ -274,3 +274,34 @@ def test_a_claim_release_note_written_marker_first_is_not_a_counter_claim(guard)
 """
     got = {p for _, p in claims(guard, text)}
     assert "syndicate/features/shared/artifact_publisher.py" not in got
+
+
+def test_a_loan_is_honoured_for_a_session_worktree_path():
+    """Lead 2026-10-07 (intelligence-evidence-coverage): a borrower editing from a
+    `session_worktree.py` tree was blocked although `loan_is_honoured` named the
+    lender, because the path was matched as `../../tmp/syndicate-sessions/...`.
+    `tree_relative` (2026-11-14) makes the path tree-relative first; this pins the
+    whole chain the hook runs: tree_relative -> loan_is_honoured_among."""
+    sys.path.insert(0, str(REPO_ROOT / ".claude" / "hooks"))
+    import lane_claims as lc
+
+    text = (
+        "## OPEN\n\n"
+        "### lender — OPEN — opened 2026-10-01\n"
+        "- Files: pipeline/intelligence_state.py\n\n"
+        "### borrower — OPEN — opened 2026-10-02\n"
+        "- Files: pipeline/intelligence_state.py (LOAN from lender, one helper only)\n"
+    )
+    for path in ("C:/tmp/syndicate-sessions/borrower/pipeline/intelligence_state.py",
+                 "/home/u/Syndicate/.claude/worktrees/w1/pipeline/intelligence_state.py"):
+        rel = lc.tree_relative(path, ())
+        assert rel == "pipeline/intelligence_state.py", path
+        holders = [(s, f) for s, f in lc._claims(text)]
+        assert lc.loan_is_honoured_among(list(lc._loan_entries(text)), holders,
+                                         "borrower", rel) == "lender"
+    # the exact spelling the 10-07 lead quoted (relative to the primary tree)
+    # resolves to the same tree-relative path, so it is honoured too
+    old = "../../../../../tmp/syndicate-sessions/borrower/pipeline/intelligence_state.py"
+    assert lc.tree_relative(old, ()) == "pipeline/intelligence_state.py"
+    # control: a path in no tree at all is not invented into one
+    assert lc.tree_relative("../../elsewhere/pipeline/intelligence_state.py", ()) is None

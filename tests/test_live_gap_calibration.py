@@ -166,3 +166,32 @@ def test_hook_never_stacks_on_847d(_clean_env, monkeypatch):
     _, v = _priced()
     assert v[cc.LIVE_PROB_MARKER]["cell"] == cell
     assert v[cc.LIVE_PROB_MARKER].get("version") != gap.VERSION
+
+
+# ---- soccer live moneyline: its own switch, its own frozen table -------------------------------------------------
+
+SOCCER_ON = {gap.SOCCER_SWITCH: "on"}
+
+
+def test_soccer_off_by_default_and_independent_of_the_basketball_switch():
+    assert gap.live_probability("soccer", "h2h", "full", 0.70, 0.50, env={}) is None
+    assert gap.live_probability("soccer", "h2h", "full", 0.70, 0.50, env=ON) is None
+    assert gap.live_probability("ncaab", "spreads", "full", 0.70, 0.50, env=SOCCER_ON) is None
+
+
+def test_soccer_on_shrinks_big_gaps_only():
+    p, stamp = gap.live_probability("soccer", "h2h", "full", 0.70, 0.50, env=SOCCER_ON)
+    assert stamp["cell"] == "soccer|ml|12pp+" and stamp["k"] == gap.SOCCER_TABLE["soccer|ml|12pp+"]
+    assert stamp["version"] == gap.SOCCER_VERSION
+    assert math.isclose(p, cc.calibrate(0.70, 0.50, stamp["k"]), rel_tol=1e-12) and 0.50 < p < 0.70
+    p, stamp = gap.live_probability("Soccer", "h2h", "full", 0.60, 0.50, env=SOCCER_ON)
+    assert stamp["cell"] == "soccer|ml|8-12pp"
+    # Under 8 pp, totals, spreads and segments stay raw.
+    assert gap.live_probability("soccer", "h2h", "full", 0.55, 0.50, env=SOCCER_ON) is None
+    assert gap.live_probability("soccer", "totals", "full", 0.70, 0.50, env=SOCCER_ON) is None
+    assert gap.live_probability("soccer", "h2h", "h1", 0.70, 0.50, env=SOCCER_ON) is None
+
+
+def test_soccer_table_respects_the_rails():
+    assert all(0.10 <= k <= 1.0 for k in gap.SOCCER_TABLE.values())
+    assert not set(gap.SOCCER_TABLE) & set(gap.FROZEN_TABLE)

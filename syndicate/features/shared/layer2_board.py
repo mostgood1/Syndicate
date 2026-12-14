@@ -2931,6 +2931,11 @@ def _calibrate_model_edge(
     return edge, stamps
 
 
+def display_model_prob_enabled() -> bool:
+    """`SYNDICATE_BOARD_DISPLAY_MODEL_PROB` (absent = OFF): publish a projection's display-only number for the page."""
+    return str(os.environ.get("SYNDICATE_BOARD_DISPLAY_MODEL_PROB") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _model_prob_for_side(row: Mapping[str, Any], side: Any = None) -> float | None:
     """The model's probability for THIS ROW'S OWN side.
 
@@ -4183,7 +4188,18 @@ def _live_projection_columns(row: Mapping[str, Any]) -> dict[str, Any]:
     # function, the home and the away row of one spread line both read 0.7 -- the away row showed P(HOME covers),
     # the defect `_model_prob_for_side` fixed for the pregame column. Game rows only; a prop's Live cell is its
     # count, not this.
-    if live_prob is not None and is_game:
+    # THE SOCCER MONEYLINE IN THE ROW'S OWN SIDE (lane layer2-rail-monitor, 2026-12-08). A three-way market cannot be
+    # restated from P(home) (`_live_prob_for_side` answers the home row only), so the join's display block carries
+    # each side's own number (`live_gameline_join._display_side_probs`, behind `SYNDICATE_LIVE_H2H_SIDE_PROB`; absent
+    # there = no `side_probs` here = unchanged). h2h game rows only, never a published (priced) live number, never a
+    # total. Display only: the Live column and the rail's "ours".
+    side_probs = display.get("side_probs") if isinstance(display, Mapping) else None
+    side_token = str(row.get("side") or "").strip().lower()
+    if (is_game and isinstance(side_probs, Mapping) and str(row.get("market") or "").strip().lower() == "h2h"
+            and projection.get("live_model_prob_over") is None and projection.get("live_prob_over") is None
+            and _as_float(side_probs.get(side_token)) is not None):
+        live_prob = _as_float(side_probs.get(side_token))
+    elif live_prob is not None and is_game:
         live_prob = _live_prob_for_side(row, live_prob)
     if live_prob is not None:
         out["live_model_probability"] = live_prob
@@ -4195,6 +4211,10 @@ def _live_projection_columns(row: Mapping[str, Any]) -> dict[str, Any]:
             from syndicate.features.shared.cell_calibration import rail_columns as _cell_calibration_rail
 
             out.update(_cell_calibration_rail(row, live_prob))
+        # The rail's green needs a price that saw the game state (lane product-optimization-program, Amyn 12-08 "yes
+        # to both"; `live_green_fresh_quote`). Present only when the join stamped it (switch shadow / on).
+        if is_game and isinstance(row, Mapping) and "quote_state_lead_s" in row:
+            out["quote_state_lead_s"] = row.get("quote_state_lead_s")
 
     # `layer2-live-projection-actual`, 2026-08-20: the real box-score/current-
     # game-state value, under the name `displayLiveActual()` reads
@@ -5569,6 +5589,20 @@ def _layer2_board_columns(
             model_prob = one
     if model_prob is not None:
         columns["model_probability"] = model_prob
+    elif display_model_prob_enabled():
+        # A DISPLAY-ONLY MODEL NUMBER (lane surface-consistency-oversight, 2026-12-10, handoff from board-memory).
+        # `SYNDICATE_NHL_PERIOD_PMFS` (loaded 12-08) publishes the NHL P1-P3 rows' number as
+        # `projection["display_prob_over"]` and keeps `model_prob_over` None, so nothing ranks, prices or sizes on it --
+        # and the Sim cell, which reads only `model_probability` / `confidence`, showed a dash. With
+        # `SYNDICATE_BOARD_DISPLAY_MODEL_PROB` on (absent = OFF) it rides as `display_model_probability`, in the row's
+        # own side by the same `_model_prob_for_side`, under a name no edge, EV, gate or stake reads. The page marks
+        # it unmeasured.
+        shown = _as_float(projection.get("display_prob_over"))
+        if shown is not None:
+            side_prob = _model_prob_for_side({**row, "projection": {**projection, "model_prob_over": shown}})
+            if side_prob is not None and 0.0 < side_prob < 1.0:
+                columns["display_model_probability"] = round(side_prob, 4)
+                columns["display_model_basis"] = str(projection.get("basis") or "display_only")
 
     # `Win%` MUST BE A WIN PROBABILITY. It was the books-quoting multiplier.
     #

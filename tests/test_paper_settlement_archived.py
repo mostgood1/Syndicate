@@ -139,7 +139,7 @@ def test_the_worker_tick_calls_the_hook_after_settle_orders():
     """The call site, pinned: deleting it would leave a default-off pass that
     stays off even when enabled, which no other test here would notice."""
     source = (Path(__file__).resolve().parents[1] / "pipeline" / "intelligence_state.py").read_text(encoding="utf-8")
-    settle_at = source.index("settle_orders(_settle_date)")
+    settle_at = source.index("settle_orders(_settle_date, report_pnl=not _pnl_once)")
     hook_at = source.index("maybe_settle_archived(", settle_at)
     assert "ARCHIVED_SETTLEMENT_GUARD_SKIP" in source[hook_at : hook_at + 600]
 

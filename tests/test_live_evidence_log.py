@@ -273,3 +273,51 @@ def test_an_unreadable_sport_never_stops_the_others(tmp_path):
 
     c = lel.Collector(root=tmp_path, read=read, sports={"ncaaf": "f.json", "wncaab": "w.json"})
     assert c.collect_once() == {"wncaab": 1}
+
+
+# --- NFL closeAnchor (#879; SYNDICATE_LIVE_EVIDENCE_CLOSE_ANCHOR, absent = off) ---------------------------------
+
+_ANCHOR = {"mode": "shadow", "source": "close_anchor_v1", "engineHomeWinProb": 0.41, "insideUninformativeBand": True,
+           "remainingShare": 0.4375, "anchoredHomeWinProb": 0.552, "marketHomeMargin": 3.0, "books": 6,
+           "kickoffHomeMargin": 2.6, "yardsPerPlayDiff": 0.81, "offensivePlays": 92, "nested": {"x": 1}}
+
+
+def _anchor_game():
+    return {"event_id": "401", "home_code": "phi", "away_code": "chi", "home_name": "Philadelphia Eagles",
+            "away_name": "Chicago Bears", "closeAnchor": dict(_ANCHOR)}
+
+
+def _anchor_lane():
+    return {"key": "full", "source": "nfl_live_resim", "projection": {"homeMargin": 1.5, "total": 41.0}}
+
+
+def test_close_anchor_absent_switch_leaves_the_row_unchanged(monkeypatch):
+    monkeypatch.delenv(lel.CLOSE_ANCHOR_ENV, raising=False)
+    row = lel.lane_row("nfl", "2026-12-08", "t", "o", _anchor_game(), _anchor_lane())
+    assert "closeAnchor" not in row
+
+
+def test_close_anchor_on_keeps_the_scalar_fields_for_nfl(monkeypatch):
+    monkeypatch.setenv(lel.CLOSE_ANCHOR_ENV, "on")
+    row = lel.lane_row("nfl", "2026-12-08", "t", "o", _anchor_game(), _anchor_lane())
+    anchor = row["closeAnchor"]
+    for key in ("anchoredHomeWinProb", "marketHomeMargin", "kickoffHomeMargin", "yardsPerPlayDiff", "remainingShare"):
+        assert anchor[key] == _ANCHOR[key]
+    assert "nested" not in anchor
+
+
+def test_close_anchor_off_differs_from_on(monkeypatch):
+    # reachability: the switch must change the written row
+    monkeypatch.setenv(lel.CLOSE_ANCHOR_ENV, "off")
+    off = lel.lane_row("nfl", "d", "t", "o", _anchor_game(), _anchor_lane())
+    monkeypatch.setenv(lel.CLOSE_ANCHOR_ENV, "1")
+    on = lel.lane_row("nfl", "d", "t", "o", _anchor_game(), _anchor_lane())
+    assert off != on
+
+
+def test_close_anchor_is_nfl_only_and_needs_a_block(monkeypatch):
+    monkeypatch.setenv(lel.CLOSE_ANCHOR_ENV, "on")
+    assert "closeAnchor" not in lel.lane_row("ncaaf", "d", "t", "o", _anchor_game(), _anchor_lane())
+    game = _anchor_game()
+    game.pop("closeAnchor")
+    assert "closeAnchor" not in lel.lane_row("nfl", "d", "t", "o", game, _anchor_lane())

@@ -31,7 +31,7 @@ def test_sim_edge_is_the_projection_beyond_the_line_toward_the_side():
 def test_sheet_rules_reads_the_stamp_and_an_unstamped_sheet_is_v1():
     assert cs.sheet_rules({}) == 1 and cs.sheet_rules(None) == 1 and cs.sheet_rules({"section_rules": True}) == 1
     assert cs.sheet_rules({"section_rules": "2"}) == 1 and cs.sheet_rules({"section_rules": 2}) == 2
-    assert cs.SECTION_RULES == 9    # v9 (#862, 2026-11-30): Matchups becomes a trend display
+    assert cs.SECTION_RULES == 10    # v10 (#862, 2026-12-08): pvp picks need EV >= 0; v9 (#862, 2026-11-30): Matchups becomes a trend display
 
 
 def test_v2_takes_the_sims_side_of_the_main_line_v1_the_better_ev_side():

@@ -27,6 +27,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping
 
+from syndicate.features.shared.prop_grade_notes import prop_grade_note
+
 CACHE_SECONDS = 60.0
 _CACHE_MAX_DATES = 6
 _CACHE: dict[str, tuple[float, "_Snapshot"]] = {}
@@ -802,6 +804,9 @@ def board_pick_cards(board: SportBoardView, *, limit: int = 12) -> list[dict[str
         tag = live_tag(pick)
         live_metric = [{"label": "Live buyer", "value": tag["label"].split(": ", 1)[-1].capitalize()}] if tag else []
         live_items = [f"Live buyer: {tag['detail']}"] if tag else []
+        # 2026-12-08: the scorecard's graded pregame price return for this prop group, when it holds above 0 (off
+        # unless SYNDICATE_SPORT_PAGE_PRICE_EDGE is on). One read for every sport's prop page.
+        grade = prop_grade_note(pick.sport, pick.market, "pregame") if pick.kind == "prop" else ""
         cards.append(
             {
                 "title": pick.side_label,
@@ -818,9 +823,11 @@ def board_pick_cards(board: SportBoardView, *, limit: int = 12) -> list[dict[str
                 ],
                 "summary": f"The board suggests this bet: {pick.ev_label} at {pick.price_text}, against its fair price.",
                 "live_verdict": tag,
+                **({"price_edge_note": grade} if grade else {}),
                 "list_items": [
                     verdict_text(pick),
                     *live_items,
+                    *([grade] if grade else []),
                     f"Market: {pick.market_label}",
                     "Source type: Layer 2 board" + (f" (built {built})" if built else ""),
                 ],

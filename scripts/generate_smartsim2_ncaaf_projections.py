@@ -261,7 +261,31 @@ def _cached_games(season: int, week: int) -> list[dict] | None:
     return out or None
 
 
+def _postseason_games_for_week(season: int, week: int) -> list[dict] | None:
+    """The bowls/CFP rows when `week` is the postseason's VIRTUAL week; None otherwise (lane ncaaf-bowls).
+
+    DEFAULT OFF: without `SYNDICATE_NCAAF_POSTSEASON` this returns None before reading anything.
+    """
+    from syndicate.features.ncaaf.postseason import is_postseason_row, postseason_enabled
+
+    if not postseason_enabled():
+        return None
+    try:
+        from syndicate.features.football.sim_engine.smartsim2.historical_truth.ncaaf_historical_loader import (
+            load_games_season,
+        )
+
+        rows = [r for r in load_games_season(season) if is_postseason_row(r) and int(r.get("week") or 0) == int(week)]
+    except Exception:  # noqa: BLE001 - an unreadable schedule falls through to the regular path
+        return None
+    return rows or None
+
+
 def load_cfbd_games(season: int, week: int) -> dict[tuple[str, str], dict]:
+    postseason = _postseason_games_for_week(season, week)
+    if postseason is not None:
+        print(f"[games] season={season} week={week} source=postseason_cache rows={len(postseason)}", flush=True)
+        return {(norm(g.get("homeTeam", "")), norm(g.get("awayTeam", ""))): g for g in postseason}
     cached = _cached_games(season, week)
     if cached is not None:
         print(f"[games] season={season} week={week} source=cache rows={len(cached)}", flush=True)
@@ -522,6 +546,13 @@ SP_RATING_SCALE = 10.0
 # THE TOTAL-LEVEL SHRINK lives in ONE place, `syndicate/features/ncaaf/total_level.py`,
 # because the live re-sim applies the same lambda and two copies of a constant
 # drift. The names are re-exported here for this module's callers and tests.
+from syndicate.features.ncaaf.total_anchor import PILOT_SEEDS as _CLOSE_ANCHOR_PILOT_SEEDS  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import anchor_alpha as _close_anchor_alpha  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import apply_offense_shift as _apply_close_anchor  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import solve_offense_shift as _solve_close_anchor  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import apply_margin_shift as _apply_margin_anchor  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import margin_anchor_alpha as _margin_anchor_alpha  # noqa: E402
+from syndicate.features.ncaaf.total_anchor import solve_margin_shift as _solve_margin_anchor  # noqa: E402
 from syndicate.features.ncaaf.total_level import (  # noqa: E402
     NCAAF_TOTAL_LEVEL_SHRINK,
     shrink_rating_level,
@@ -1441,6 +1472,8 @@ def build_projection(
     sp_means: tuple[float, float] = (0.0, 0.0),
     segment_accumulator: FootballSegmentAccumulator | None = None,
     neutral_site: bool = False,
+    market_total: float | None = None,
+    market_margin: float | None = None,
 ) -> SmartSimNcaafProjection:
     # SP+ FIRST, PPA AS FALLBACK. SP+ is points-per-game and backtests better on
     # margin (r 0.506 vs 0.372, residual SD 17.63 vs 18.97 over 740 games); PPA
@@ -1496,6 +1529,104 @@ def build_projection(
         if symmetric and _ncaaf_drive_priors_enabled()
         else {}
     )
+    # CLOSE ANCHOR (`ncaaf-total-close-anchor`, default OFF): after the shrink, so
+    # it sets the level the engine actually plays. Off -> nothing below runs.
+    close_alpha = _close_anchor_alpha()
+    if close_alpha > 0.0:
+        def _pilot_mean_total(shift: float) -> float:
+            pilot_totals = []
+            for pilot_seed in range(1, _CLOSE_ANCHOR_PILOT_SEEDS + 1):
+                pilot = simulate_game(
+                    SmartSim2SimulationInput(
+                        feature_generation_payload=_ncaaf_feature_payload,
+                        home_team=home_team,
+                        away_team=away_team,
+                        seed=pilot_seed,
+                        home_offense_rating=home_off + shift,
+                        home_defense_rating=home_def,
+                        away_offense_rating=away_off + shift,
+                        away_defense_rating=away_def,
+                    ),
+                    profile=NCAAF_CALIBRATION_PROFILE,
+                )
+                pilot_totals.append(pilot.final_score["home"] + pilot.final_score["away"])
+            return statistics.fmean(pilot_totals)
+
+        anchor = _solve_close_anchor(_pilot_mean_total, market_total, close_alpha)
+        home_off, away_off = _apply_close_anchor(home_off, away_off, anchor.shift)
+        rating_source += f"+close_anchor_{close_alpha:g}"
+        print(
+            f"[ncaaf_close_anchor] game={game_id} alpha={close_alpha:g} reason={anchor.reason} "
+            f"market_total={anchor.market_total} pilot_total={anchor.pilot_total} "
+            f"target_total={anchor.target_total} shift={anchor.shift:+.4f}",
+            flush=True,
+        )
+
+    # MARGIN ANCHOR (same lane, default OFF): AFTER the total anchor, so its pilot
+    # plays the level the engine will play. Home offense +d, away offense -d.
+    margin_alpha = _margin_anchor_alpha()
+    if margin_alpha > 0.0:
+        def _pilot_mean_margin(shift: float) -> float:
+            pilot_margins = []
+            for pilot_seed in range(1, _CLOSE_ANCHOR_PILOT_SEEDS + 1):
+                # The SAME neutral-site swap as the real seeds below, so a neutral
+                # game's pilot carries no home-field edge the real run averages out.
+                if symmetric and pilot_seed % 2 == 0:
+                    pilot = simulate_game(
+                        SmartSim2SimulationInput(
+                            feature_generation_payload=_swapped_payload,
+                            home_team=away_team,
+                            away_team=home_team,
+                            seed=pilot_seed,
+                            home_offense_rating=away_off - shift,
+                            home_defense_rating=away_def,
+                            away_offense_rating=home_off + shift,
+                            away_defense_rating=home_def,
+                        ),
+                        profile=NCAAF_CALIBRATION_PROFILE,
+                    )
+                    pilot_margins.append(pilot.final_score["away"] - pilot.final_score["home"])
+                    continue
+                pilot = simulate_game(
+                    SmartSim2SimulationInput(
+                        feature_generation_payload=_ncaaf_feature_payload,
+                        home_team=home_team,
+                        away_team=away_team,
+                        seed=pilot_seed,
+                        home_offense_rating=home_off + shift,
+                        home_defense_rating=home_def,
+                        away_offense_rating=away_off - shift,
+                        away_defense_rating=away_def,
+                    ),
+                    profile=NCAAF_CALIBRATION_PROFILE,
+                )
+                pilot_margins.append(pilot.final_score["home"] - pilot.final_score["away"])
+            return statistics.fmean(pilot_margins)
+
+        margin_anchor = _solve_margin_anchor(_pilot_mean_margin, market_margin, margin_alpha)
+        home_off, away_off = _apply_margin_anchor(home_off, away_off, margin_anchor.shift)
+        rating_source += f"+margin_anchor_{margin_alpha:g}"
+        print(
+            f"[ncaaf_margin_anchor] game={game_id} alpha={margin_alpha:g} reason={margin_anchor.reason} "
+            f"market_margin={margin_anchor.market_margin} pilot_margin={margin_anchor.pilot_margin} "
+            f"target_margin={margin_anchor.target_margin} shift={margin_anchor.shift:+.4f}",
+            flush=True,
+        )
+        # RE-SOLVE THE TOTAL (v2). The engine is convex in each team's level, so home +d / away -d RAISES the
+        # total: measured on 644 L25 games, the margin-only pass moved the sim total off the close (|gap| 1.80 ->
+        # 3.15, +2.46 on games whose margin moved >= 7) and full total MAE worsened +0.43. One more total pass on the
+        # shifted ratings puts it back; its common shift moves the margin by a second-order amount only. The pilot
+        # closure reads home_off / away_off at call time, so it plays the margin-shifted ratings.
+        if close_alpha > 0.0 and margin_anchor.shift != 0.0:
+            retotal = _solve_close_anchor(_pilot_mean_total, market_total, close_alpha)
+            home_off, away_off = _apply_close_anchor(home_off, away_off, retotal.shift)
+            rating_source += "+close_anchor_resolved"
+            print(
+                f"[ncaaf_close_anchor_resolve] game={game_id} reason={retotal.reason} "
+                f"pilot_total={retotal.pilot_total} target_total={retotal.target_total} shift={retotal.shift:+.4f}",
+                flush=True,
+            )
+
     for seed in range(1, seeds + 1):
         swap = symmetric and seed % 2 == 0
         if swap:
@@ -1661,6 +1792,17 @@ def main() -> None:
     # appears because a stale cache is acted on rather than reported.
     log(f"GAMES_CACHE_REFRESH {' '.join(f'{k}={v}' for k, v in games_refresh.items())}")
 
+    # POSTSEASON CACHE (lane ncaaf-bowls). DEFAULT OFF; with the switch on, the bowls/CFP schedule is
+    # fetched through the quota latch beside the regular cache, BEFORE the week state below counts it.
+    try:
+        from syndicate.features.ncaaf.postseason import postseason_mode, refresh_postseason_cache
+
+        if postseason_mode() != "off":
+            post = refresh_postseason_cache(args.season)
+            log(f"POSTSEASON_CACHE_REFRESH mode={postseason_mode()} {' '.join(f'{k}={v}' for k, v in post.items())}")
+    except Exception as exc:  # noqa: BLE001 - a refresh must never fail generation
+        log(f"POSTSEASON_CACHE_REFRESH_ERROR {type(exc).__name__}: {exc}")
+
     # DERIVE AND PUBLISH THE WEEK STATE. The refresh above fixes THIS service's
     # copy of the games cache; web has its own disk and cannot receive that file
     # (a sub-4MB publish goes up as UTF-8 text, so a `.gz` returns
@@ -1762,6 +1904,28 @@ def main() -> None:
     skipped_no_cfbd_match: list[str] = []
     skipped_not_fbs_vs_fbs: list[str] = []
 
+    # CLOSE ANCHOR market totals: read ONLY when the anchor is on, from the SAME
+    # merged line index the NCAAF board joins on (OddsAPI quote log, CFBD fill),
+    # so the anchor and the board can never disagree about what the market said.
+    close_market_lines: dict = {}
+    close_key_fn = None
+    if _close_anchor_alpha() > 0.0 or _margin_anchor_alpha() > 0.0:
+        try:
+            from syndicate.features.ncaaf import cards as _ncaaf_cards
+
+            close_key_fn = _ncaaf_cards._normalize_text
+            close_market_lines = _ncaaf_cards._smartsim2_standalone_market_lines(
+                args.season,
+                args.week,
+                kickoff_dates=_ncaaf_cards._ncaaf_week_kickoff_dates(args.season, args.week),
+            ) or {}
+        except Exception as exc:  # a missing market is "no anchor", never a failed slate
+            log(f"CLOSE_ANCHOR_MARKET_READ_FAILED {type(exc).__name__}: {exc}")
+        log(
+            f"CLOSE_ANCHOR alpha={_close_anchor_alpha():g} margin_alpha={_margin_anchor_alpha():g} "
+            f"market_games={len(close_market_lines)}"
+        )
+
     for row in schedule_rows:
         home_team = str(row.get("home_team") or "").strip()
         away_team = str(row.get("away_team") or "").strip()
@@ -1789,6 +1953,16 @@ def main() -> None:
             seeds=args.seeds,
             segment_accumulator=segment_accumulator,
             neutral_site=bool(cfbd_game.get("neutralSite")),
+            market_total=(
+                (close_market_lines.get((close_key_fn(home_team), close_key_fn(away_team))) or {}).get("market_total")
+                if close_key_fn is not None
+                else None
+            ),
+            market_margin=(
+                (close_market_lines.get((close_key_fn(home_team), close_key_fn(away_team))) or {}).get("market_margin")
+                if close_key_fn is not None
+                else None
+            ),
         )
         projections.append(projection)
         if segment_accumulator is not None:

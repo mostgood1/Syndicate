@@ -1019,3 +1019,185 @@ already settles those from the box: 12-07 11:30Z, 28d, NHL ungraded 2.49% of 82,
 So there are no lost graded rows for the pass to recover; adding sheet-only lines would change the population the
 scorecard measures, not repair it. The losses that ARE large sit elsewhere: soccer 35.5% ungraded (cards not
 gradeable 13.6%, dnp_void 10.3%) and NCAAF player_absent_unverifiable 3.1%. Lead for those stays with the soccer owner.
+
+## §22 Shared cell grade: live needs the strict read `[2026-12-08 ~12:25 AM CST, session a9fdc75f]`
+
+Ask (coordinator 06:10Z, from the NHL owner): a live cell reaches PROVEN_BEATS only on a strict read (rows with
+`live_state_as_of` > `quote_updated_at` dropped), every sport; flag which rail greens fail it. Built in
+`cell_grades.apply_strict` (live PROVEN_BEATS -> UNPROVEN + `strict_unverified` / `strict_fails` unless a passing
+strict read is supplied in `evaluation/cell_grades/strict_live_cells.json`; none exists yet, so all are unverified).
+The scorecard's population records carry no state time (fields `ba`/`ca` are book/consensus ages only), so the
+scorecard cannot strict-grade; a strict producer is owed (step 2).
+
+Strict vs loose, read-only, `scripts/nhl_live_cell_grade.py lines --sport S --start 2026-11-19 --end 2026-12-07
+[--strict]` (Brier model minus market, game bootstrap, PASS = CI upper < 0, LODO < 0, >= 60 games, >= 5 dates):
+
+| rail rule | loose | strict |
+|---|---|---|
+| G1 ncaab totals >=10pp first q<=30 | -0.0445 [-0.0523,-0.0369] 383 g PASS | -0.0486 [-0.0557,-0.0414] 457 g PASS |
+| G1 ncaab totals repeat per>=2 (grader q<=120) | -0.0280 617 g PASS | -0.0489 [-0.0583,-0.0395] 467 g PASS |
+| G5 ncaaf totals >=10pp (grader q<=120) | -0.0475 75 g PASS | -0.0441 [-0.0742,-0.0107] 75 g / 6 d PASS |
+| Y wncaab totals >=10pp first q<=30 (probation) | -0.0446 99 g PASS | -0.0596 [-0.0761,-0.0441] 107 g PASS |
+| Y nhl h2h >=10pp first q<=120 (probation) | -0.0242 [-0.0528,+0.0012] - | -0.0155 [-0.0328,+0.0026] - |
+
+All three rail greens hold under strict (none fail). WNCAAB totals probation passes strict. NHL h2h stays
+probation. Not rail greens, for leads: ncaab spreads repeat per>=2 strict -0.0471 PASS (614 g); ncaab spreads first
+q<=30 LOSE +0.0161 loose -> -0.0028 strict (even). Scorecard live greens (nfl spreads q3, nhl goals props, soccer
+assists / anytime scorer props) are not gradable strict today: no ledger state time on props or period segments.
+Raw outputs C:/tmp/optprog_strict_<sport>_{loose,strict}.txt. Betting change: no.
+
+## §22a CORRECTION: spreads in §22 were mis-graded `[2026-12-08 ~12:50 AM CST, session a9fdc75f]`
+
+College basketball (via the coordinator 06:29Z) found `scripts/nhl_live_cell_grade.py` scored spreads as H - A + L > 0.
+The live_gameline_ledger's `line` is the AWAY-frame line (ledger v6 note), so home covers when H - A > L; the served
+model agrees with H - A > L on 80 of 81 decisive late NCAAB rows. Fixed: `spread_home_covers()` +
+`tests/test_nhl_live_cell_grade_spreads.py` (home-favourite and away-favourite known finals, push). §22's spreads
+lead (-0.0471) is VOID. Corrected, 11-19..12-07: NCAAB spreads repeat per>=2 strict -0.0321 [-0.0418,-0.0231] 614 g
+PASS (loose -0.0013, parity); first q<=30 strict -0.0218 [-0.0296,-0.0143] 534 g PASS (loose -0.0025). WNCAAB spreads
+>=10pp strict -0.0418 79 g PASS (loose +0.0175). NCAAF spreads >=10pp first q<=120 strict -0.0298 75 g / 6 d PASS.
+NHL: 0 spread rows in the ledger window (puck-line rows are display-only), so no NHL puck-line read went through the bug.
+The registered NHL reads (12-14 live ML, 12-21 totals-cells) do not use spreads. Totals and h2h in §22 are unaffected.
+The shared grade voids strict evidence on a spreads cell dated before 2026-12-08 (`cell_grades.SPREAD_GRADER_FIXED_ON`).
+
+## §23 Price-shopping EV calibration (unify #2 pivot) `[2026-12-08 ~11:30 AM CST, session a9fdc75f]`
+
+Why the pivot: the k-shrink of MODEL EV has no money path. Settled live orders in the 12-08 9:04 AM CST Portfolio Watch
+reading (2,702): `sim_share_of_stake` 0 on 1,599, > 0 on 19, unattributed (older / in-play) on 1,085; `side_picked_by`
+simulation on 1. (CORRECTION of my 12-08 9:30 AM message to the coordinator, which said 2,700 of 2,702 carry 0: the
+unattributed 1,085 were counted as 0.) The paper book's `p` is book-dispersion based (S2), not the sim.
+
+`scripts/evaluation_feeds/price_ev_calibration.py` (+ `tests/test_price_ev_calibration.py`, 3 pass), read-only, on
+the same reading, orders with a claimed `ev_pct` (futures with market none excluded): POOLED 1,618 orders / 830 games /
+50 dates: claimed +4.24% per order, realised fee-net -6.99% [-11.52, -2.49], gap -11.23 [-15.49, -6.59], worst LODO
+-10.49. Cells (>= 40 orders, >= 20 games; BH q 0.10 + gap CI upper < 0 + LODO < 0): OVERSTATED ncaab spreads kalshi
+(43 / 42 g, claimed +4.98, realised -21.76, gap -26.7 [-49.9, -2.0]) and nfl receptions kalshi (88 / 46 g, +4.62 ->
+-15.42, gap -20.0 [-36.5, -2.8]). Not separable yet: ncaab totals (both venues, gap ~ -19), nba totals_alt (both ~ -9.7),
+nhl assists kalshi -8.3. At or near claimed: nba spreads_alt polymarket (haircut 0.47), ncaaf totals kalshi (0.74),
+ncaaf spreads kalshi (1.0). Realised return is slow; the decision engine's same-book CLV is the faster instrument.
+Nothing applied. Output C:/tmp/optprog_price_ev_cal.json. Betting change: no.
+
+## §23a Gate-grain calibration for the paper-first live gate `[2026-12-08 ~11:10 AM CST, session a9fdc75f]`
+
+Ask (decision engine, via the coordinator): use §23 as a re-arm VETO, so publish it nightly on the fleet at the gate's grain. Code `3049c7186`.
+- **Source.** The fleet execution ledger, archive plus document, with `full_history_orders` semantics (last copy per identity, the document wins), STREAMED. The full read alone peaked at 1.76 GB (87,913 orders); the streamed job takes 150 MB and 40 s. It refuses to run when the keyvalue document is unreadable, so it never grades the archive alone (the archive is all paper).
+- **Two populations, never pooled.** `cell_of_order` strips `paper:`, so a mixed run grades paper as live. The first trial did exactly that. Live = venue kalshi/polymarket (the gate's `LIVE_VENUES`, asserted equal in the tests). The twin = `paper:<venue>` and `paper:<venue>:ladder`.
+- **Pooled.** Live: 1,618 orders / 830 games; claimed +4.24, realised −6.99, gap −11.23 [−15.69, −7.13]. This matches §23's Portfolio Watch read. Paper twin: 55,296 / 3,658; gap −7.60 [−8.96, −6.33].
+- **Live family cells.** 48 cells, 13 graded. OVERSTATED: kalshi nba prop pregame (−27.7, n 46 / 20 g), kalshi ncaab spread pregame (−26.7, 43 / 42), kalshi nfl prop pregame (−19.9, 102 / 52) and kalshi nhl prop pregame (−11.1, 192 / 104). The paper twin flags 24 of 65 graded cells.
+- **Live in-game cells can never be graded here, by construction.** `phase_of` calls a live order in_game exactly when it carries no `ev_pct`. Their paper twins do carry ev_pct and are graded.
+- **Kalshi NCAAF h2h: yes, it is the size floor.** Settled live pregame: 39 with a claimed EV (39 games) plus 1 with market None and no EV. In-game: 15, none with an EV. The gate's n 54 is about 40 + 15. 39 < MIN_ORDERS 40, so the cell is listed "below the size floor", never tested. Read-only numbers: claimed +3.64, realised −12.32 [−32.2, +5.4], gap −15.96 [−35.7, +1.6]. The CI crosses 0, so even at the floor it would not flag today. Its twin, kalshi ncaaf h2h pregame: 1,791 / 414, gap −4.12 [−10.2, +1.7], not overstated.
+- Output: `/home/amyn/syndicate-prod/data/evaluation/price_ev_calibration/price_ev_calibration_latest.json` plus a dated copy, from supervisor job `price-ev-calibration` 12:20Z (rides the next drained up, planned 12-11). Below-floor cells carry `overstated: null` and `why`. Betting change: no.
+
+## §22b CORRECTION: the strict read compared college times as TEXT `[2026-12-08 ~2:20 PM CST, session a9fdc75f]`
+
+`strict_ok` (mine, `scripts/evaluation_feeds/strict_live_cells.py`) and `_strict_ok` (`scripts/nhl_live_cell_grade.py`, CROSS-LANE) compared `live_state_as_of[:19] <= quote_updated_at[:19]` as strings. NCAAB / WNCAAB ledgers write the quote time with a SPACE ("2026-12-08 00:03:16+00:00") and the state with a 'T'. 'T' > ' ', so on any same-day pair the state looked newer and the row was dropped. Measured on 11-19..12-07, q <= 120 s: NCAAB called 396,886 of 517,763 rows stale; the true count is 99,960. WNCAAB called 45,398 of 52,413; the true count is 9,796. NBA, NCAAF, NFL and NHL write 'T' on both sides and were unaffected. Fixed: both now parse to aware UTC datetimes, with a mixed-format test. §22's college strict numbers are VOID. Re-graded with the fix (`strict_live_cells --end 2026-12-07 --days 19`):
+- G1 ncaab totals first -0.0453 [-0.0524, -0.0384] 429 g PASS; G1 repeat -0.0315 [-0.0418, -0.0208] 543 g PASS; Y ncaab totals q<=120 -0.0134 590 g PASS.
+- G5 ncaaf totals -0.0555 [-0.0798, -0.0287] 73 g / 6 d PASS (unaffected sport; window differs from §22).
+- **Y wncaab totals -0.0188 [-0.0414, +0.0034] 140 g: FAILS strict.** §22 said it passed; that rested on the few rows the bug happened to keep. It stays probation.
+- Y nhl h2h -0.0276 [-0.0494, -0.0041] 91 g / 16 d PASS (this rule's own definition, quote <= 120 s, any sighting).
+- Cells: ncaab totals -0.0020 PASS, ncaaf totals -0.0172 PASS; every other live cell fails strict.
+Stale-quote measurement for the rail filter design (flag-eligible live rows, quote <= 120 s, state newer than quote): NBA 25%, NCAAB 19%, WNCAAB 19%, NCAAF 24%, NFL 14%, NHL 28%; median state lead 13-31 s, p90 27-75 s. On those rows the model "beats" the stale fair, by more than on fresh rows in NCAAB totals (-0.039 vs -0.022) and WNCAAB totals (-0.037 vs -0.009). That is the expected artifact: the edge is against a price that had not seen the score. Raw: `C:/tmp/optprog_behind.json`, `C:/tmp/optprog_strict_fixed.json`. Betting change: no.
+
+## §24 #847 served k: the posterior mean beats the upper bound, held out `[2026-12-09 ~3:40 PM CST, session a9fdc75f]`
+
+Taking the soccer owner's 12-03 lead (soccer live cells served at the upper CI bound). Checked every served cell,
+not just soccer, with the table's own grader (`scripts/fit_cell_calibration.py grade`, which already lists a
+`post_mean` variant) on a copy of the fleet's optimizer state (read 12-09 3:24 PM CST). Read-only.
+
+- Fit on the 28 days before 11-24 (40 served cells), graded on 11-24..12-07 (1,152 games, 79,592 rows): served
+  (upper bound) d Brier/row -0.00476 [-0.00608, -0.00354], PASSES as before; posterior mean -0.00542 [-0.00687,
+  -0.00395]. Paired, post_mean minus served: **-0.00064 [-0.00103, -0.00025]** per row (game bootstrap 2000).
+- Second fold, fit before 11-17, graded 11-17..11-30 (789 games, overlaps the first by 7 days): **-0.00122
+  [-0.00197, -0.00047]**.
+- Where it comes from (row-weighted gain): ncaab spreads live (k 0.39 -> 0.16), soccer live totals (0.71 -> 0.41)
+  and spreads (0.75 -> 0.50), wncaab spreads live (0.93 -> 0.45), ncaaf receiving yards pregame (0.55 -> 0.29), nhl
+  sog pregame (0.36 -> 0.12). post_mean is better in 20 of 40 cells; where it is worse it is small and mostly a cell
+  floored at K_FLOOR 0.1 (nhl saves/points pregame, ncaab totals live, soccer btts pregame).
+- Reading: the upper bound was chosen as the cautious end (shrink the model LESS than the fit says). Held out it
+  costs accuracy: the fit's own centre is the better forecast. A middle option (post_mean but floor at, say, 0.2)
+  was not tested.
+- Owner: the #847 table is lane `cell-calibration-847d-fixes` (area live-rail). Changing `served_k` changes the
+  served live probability, so it is a BETTING CHANGE: window + LOAD YES. Kit: `scratchpad kpair.py` (copied to the
+  lead). Betting change no (read-only).
+
+## §25 Quarter (Asian) lines graded as binary bets `[2026-12-10 ~6:00 PM CST, session a9fdc75f]`
+
+Soccer owner's report via the coordinator: `layer2_live_scorecard.grade` (which `bucket_search.settle_from_score` and so
+the nightly scorecard use) settles a quarter line (n.25 / n.75) as ONE bet, so a half win books a full win and a half
+loss a full loss.
+
+- Built default-off: `SYNDICATE_SCORECARD_ASIAN_GRADING` (absent / anything but on|1|true|yes = off = today).
+  `grade_asian` settles the two half-stake legs (L-0.25, L+0.25) and returns half_win / half_loss; `result_pnl` books
+  them at half the stake; the Brier label keeps its direction (y=1 for half_win), the no-push definition the soccer
+  Asian-lines PRICING uses. Wired in `bucket_search.settle_from_score` / `grade_population` (rows gain `half: true`)
+  and in the scorecard's own `settle` / `summarize`. Tests `tests/test_scorecard_asian_grading.py` (off != on).
+- PR 232 (`SYNDICATE_LIVE_SOCCER_ASIAN_LINES`, live_gameline_join) is PRICING only: the model's no-push probability.
+  It does not touch grading, so it does not cover this.
+- Measured on the fleet (population 11-12..12-09, soccer game rows at a quarter line, 20 kickoff dates, read 12-10):
+  5,816 priced graded rows; 1,572 (27%) are half results; ROI -3.70% (binary) vs -3.08% (legs). Binary is slightly
+  HARSHER in aggregate, so nothing has been flattered overall.
+- Depends on it: no soccer spreads/totals cell is PROVEN_BEATS (cell_grades 12-10: live spreads and totals UNPROVEN on
+  Brier, ROI +28.6% / +23.7% include quarter rows; pregame INSUFFICIENT; registry PROVEN_LOSES), so no green or Bet
+  slip level rests on these ROIs today. The optimizer's ROI-validated stake/rank adjustments read the same pnl, so
+  loading the switch is treated as a BETTING CHANGE (window + LOAD YES). `bet_slip.settle_game_line` has the same
+  binary rule; no soccer slip rule exists (lead to bet-slip). Betting change no (built off).
+
+### §24a The middle options lose to the plain posterior mean `[2026-12-10 ~5:50 PM CST, session a9fdc75f]`
+
+Same state copy and folds as §24, paired against post_mean (game bootstrap 1000; + = worse than post_mean):
+
+| arm | fit before 11-24 | fit before 11-17 |
+|---|---|---|
+| served (upper bound) | +0.00064 [+0.00024, +0.00102] | +0.00122 [+0.00044, +0.00196] |
+| post_mean, floored at 0.2 | -0.00003 [-0.00016, +0.00011] | +0.00017 [-0.00010, +0.00042] |
+| post_mean, floored at 0.3 | +0.00008 [-0.00020, +0.00036] | +0.00059 [+0.00002, +0.00115] |
+| midpoint of the two | +0.00021 [+0.00001, +0.00040] | +0.00038 [-0.00000, +0.00076] |
+
+The plain posterior mean (K_FLOOR 0.1) is best or tied in both folds; a 0.2 floor ties, so it is a free safety margin if
+the owner wants one; 0.3 and the midpoint give accuracy back. The §24 lead stands as written. Read-only; betting change no.
+
+## §26 Shared cell grade: one cell, one key; slip rows read; thin rows do not out-vote `[2026-12-11 ~9:30 PM CST 12-10, session a9fdc75f]`
+
+Found checking board PR 278's keys against the fleet's `cell_grades_latest.json` (12-10 12:45Z build, 761 rows):
+
+1. **Spellings.** The scorecard writes NFL props as "passing yards", the registry as "passing_yards"; NHL props reach
+   the scorecard as "goals" and "player_goals" (two cells of one stat). `grade_for` matched raw strings, so
+   `nfl|passing yards|full|pregame` read INSUFFICIENT and never saw the registry's PROVEN_LOSES. New
+   `canonical_cell_key` (lower, market spaces -> "_", NHL "player_" prefix dropped) is the comparison form; rows keep
+   their written key. Fleet effect: 6 NFL pregame prop cells INSUFFICIENT -> PROVEN_LOSES (the registry row);
+   4 NHL cells INSUFFICIENT -> PARITY / UNPROVEN.
+2. **Slip rows.** `rows_from_slip` read `roi` as a fraction and sport/market/phase from the record, but
+   `bet_slip.summarize` writes roi_pct / roi_lo95 / roi_hi95 (percent) and no keys: the 12-10 row was ROI None,
+   CI [-1525, +3742], key `*|*|full|*`. Now reads the record's shape and keys from `bet_slip.GRADE_KEYS`
+   (P_nhl_assists -> `nhl|assists|full|pregame`); the old shape still reads as before.
+3. **`reason_line` crashed** on a metric whose value is None (that slip row): `grade_for` raised. Readers wrap it
+   (the Bet slip in try/except), so the effect was a silently missing grade; it now skips such a metric.
+4. **INSUFFICIENT no longer out-votes a decided row** in the most-cautious merge (it carries no verdict). It still
+   stands when nothing is decided. Fleet effect: 24 cells INSUFFICIENT -> PARITY; none to PROVEN_BEATS, so no green.
+
+All readers are off / shadow (SYNDICATE_CELL_GRADE_READERS), so nothing live changes; board's PR 278 inherits the
+matching. Tests in tests/test_cell_grade_readers.py. Betting change no.
+
+## §27 My default-off grading edit reset the scorecard's whole history `[2026-12-11 ~8:00 AM CST, session a9fdc75f]`
+
+- **Cause.** `publish_model_scorecard.grader_signature` hashes the SOURCE of `bucket_search.grade_population /
+  settle_from_score / scorecard_record` and `layer2_live_scorecard.grade / match_chip`. 5e332c01e (quarter-line
+  grading, default-off) edited `settle_from_score` and `grade`. The 12-11 up loaded it (fb2f8719a), and the 11:30Z run
+  logged `reset grader_signature_changed` (7fed663d478b -> 2723931c97eb). It was the only commit touching those files
+  in 013d3ce2d..fb2f8719a.
+- **Effect.**
+  - All four states reset: v1 3,466 -> 1,135 games, v2 2,677 -> 1,135, plus the optimizer and simgap states. The
+    7-day window now has 1 date.
+  - The cell grades moved: PROVEN_BEATS 9 -> 4 (the five soccer pregame prop model cells went to INSUFFICIENT) and
+    PARITY 183 -> 76.
+  - The live optimizer overlay (`SYNDICATE_OPTIMIZER_OVERLAY`, absent = on) went from NBA prop edge shrinks
+    (factor 0.5-0.8) to empty. That is a betting change outside a window, under the MAKER_ONLY pause.
+- **Recovery prepared.** `C:\SyndicateProd\research\onesided_fair\restore_scorecard_state.py` (dry run OK) restores
+  the four files from `~/syndicate-prod-backup/20261211T095111Z` re-signed to 2723931c97eb, keeping
+  `*.reset-20261211`. A model-scorecard + cell-grades rerun then follows. Asked Amyn via the coordinator; nothing has
+  been applied yet.
+- **Guard.** `reset_refusal` in both publishers, behind `SYNDICATE_SCORECARD_RESET_GUARD` (absent = today's
+  behaviour). With it on, a signature change over a state that holds games makes the job exit 5 without writing,
+  unless `SYNDICATE_SCORECARD_RESET_ACCEPT` names the new core hash. Tests: `tests/test_scorecard_reset_guard.py`.
+- **Rule for any edit to those five functions:** the grade may be identical with a switch off, but the history still
+  resets. Land such an edit with a plan for the reset (accept it on purpose, or carry the state forward) and not as
+  "betting change no".

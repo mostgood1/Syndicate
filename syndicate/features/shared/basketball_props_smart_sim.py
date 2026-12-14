@@ -4682,6 +4682,11 @@ def _call_source_simulate_smart_game_local(*, processed_root: Path, league_code:
         build_ladder=build_exact_ladder_payload,
         name_key=_norm_name_key,
     )
+    # NBA bench-only minutes re-share (basketball owner 2026-12-08): the sim gives role players too few minutes;
+    # scales bench minutes, means and ladders by the fitted k. NBA-only, OFF unless SYNDICATE_NBA_SIM_MINUTES_RESHARE.
+    from syndicate.features.shared.nba_sim_minutes_reshare import apply_nba_minutes_reshare
+
+    apply_nba_minutes_reshare(out, league_code=league_code, build_ladder=build_exact_ladder_payload)
     return out
 
 

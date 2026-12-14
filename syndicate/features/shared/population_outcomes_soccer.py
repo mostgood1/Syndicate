@@ -85,7 +85,72 @@ SURNAME_MATCH_ENV = "SYNDICATE_SOCCER_SETTLER_SURNAME_MATCH"
 
 
 def surname_match_on() -> bool:
-    return str(os.environ.get(SURNAME_MATCH_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+    return surname_match_mode() != "off"
+
+
+# `SYNDICATE_SOCCER_SETTLER_SURNAME_MATCH=strict` (soccer-owner, 2026-12-09), the tier-4 TIGHTEN. A unique surname
+# alone matched a DIFFERENT player when the feed's player was not in the matchday squad and a teammate with his
+# surname was: the cheat-sheets replay over every 11-13..12-08 soccer sheet found the tier's 9 matches held
+# `Braian Ojeda` -> `Martin Ojeda` (11-19), `Felipe de Andrade Vieira` -> `Ronaldo Vieira` (11-24) and
+# `Cristian Romero` -> `Zaid Romero` (11-22). Strict also requires the first names to agree: the same first letter
+# (`Niko`/`Nico`, `Konstantinos`/`Kostas`, `Carlos`/`Charly`), or a reviewed pair in `FIRST_NAME_ALIASES` for the
+# variants that do not share one. `on` keeps the 12-08 behaviour exactly; strict is on for `surname_match_on`, so
+# the reconcile (`reconcile_cheat_sheets.FLEET_ENV_SWITCHES`) carries the value as it is. Changing the fleet value
+# on -> strict is a betting change (scorecard grading): window + LOAD YES.
+SURNAME_MATCH_STRICT = "strict"
+
+# Reviewed first-name variants with different first letters, each seen settling the right player (folded, lower).
+# A pair goes in only from a box where the feed's name and ESPN's are checked to be one person.
+FIRST_NAME_ALIASES: frozenset[frozenset[str]] = frozenset({
+    frozenset({"heorhii", "giorgi"}),     # Tsitaishvili, 12-05 sheet (Ukrainian / Georgian transliteration)
+    frozenset({"ismaelo", "pierre"}),     # Ganiou, 12-05 sheet
+    frozenset({"kike", "enrique"}),       # 11-13..12-08 replay, 2 rows (Kike is the short form)
+    frozenset({"bote", "ridle"}),         # Baku (Ridle Bote Baku), 11-13..12-08 replay
+})
+
+
+def surname_match_mode() -> str:
+    """`off`, `on` (the 12-08 tier) or `strict` (also requires the first names to agree)."""
+    raw = str(os.environ.get(SURNAME_MATCH_ENV) or "").strip().lower()
+    if raw == SURNAME_MATCH_STRICT:
+        return SURNAME_MATCH_STRICT
+    return "on" if raw in {"1", "on", "true", "yes"} else "off"
+
+
+def first_names_agree(feed_first: str, espn_first: str) -> bool:
+    if not feed_first or not espn_first:
+        return False
+    if feed_first[0] == espn_first[0]:
+        return True
+    return frozenset({feed_first, espn_first}) in FIRST_NAME_ALIASES
+
+
+# TIER 5, A NEAR SPELLING OF ONE ROSTER PLAYER (soccer-owner, 2026-12-09), DEFAULT-OFF. Replaying the scorecard's soccer
+# grade over 12-02..12-08 (fleet records): 754 of 8,871 `player_not_in_box` rows (8.5%) were a near spelling of a
+# player in that match's matchday squad that no token tier reaches -- `emanuel`/`Emmanuel Emegha`, `joseph`/`Joe
+# Willock`, `carlos`/`Charly Alcaraz`, `bilal el khannous`/`khannouss`, `pedro dias`/`Pedro Diaz`. All 39 distinct
+# pairs were right by eye, each at a SequenceMatcher ratio >= 0.86 with the runner-up in the roster <= 0.69. On, the
+# last tier takes the roster's best match when it scores >= FUZZY_NAME_MIN and every other roster player scores
+# <= FUZZY_NAME_RUNNER_UP_MAX; anything closer refuses as ambiguous. 84% of the misses were a player in NO roster of
+# the match (not in the 23-man squad), which this cannot and must not reach: no roster player is near enough.
+# Loading it is a betting change (scorecard grading), like tier 4: window + LOAD YES.
+FUZZY_NAME_ENV = "SYNDICATE_SOCCER_SETTLER_FUZZY_NAME"
+FUZZY_NAME_MIN = 0.85
+FUZZY_NAME_RUNNER_UP_MAX = 0.75
+
+
+def fuzzy_name_on() -> bool:
+    return str(os.environ.get(FUZZY_NAME_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
+
+
+# PLAYER CARD GRADING (soccer-owner, 2026-12-08), DEFAULT-OFF: the same key as the box writer
+# (`espn_match_box.CARD_GRADING_ENV`). Newly graded rows reach the scorecard and the optimizer overlay's
+# soccer cells, so loading it is treated as a betting change, like the surname tier above.
+CARD_GRADING_ENV = "SYNDICATE_SOCCER_CARD_GRADING"
+
+
+def card_grading_on() -> bool:
+    return str(os.environ.get(CARD_GRADING_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}
 
 
 LIVE_STATE_PATH_TEMPLATE = "soccer_source/{league}/api/live_state/live_state_{date}.json"
@@ -120,6 +185,11 @@ _GOALSCORER_MARKETS = {
     "player_goal_scorer_anytime": "anytime",
     "player_first_goal_scorer": "first",
     "player_last_goal_scorer": "last",
+}
+# Player card markets, graded only with `SYNDICATE_SOCCER_CARD_GRADING` on (the box records the counts then).
+_PLAYER_CARD_MARKETS = {
+    "player_to_receive_card": "card",
+    "player_to_receive_red_card": "red",
 }
 _PLAYER_STAT_MARKETS = {
     "player_shots": "shots",
@@ -310,7 +380,8 @@ def find_player(box: Mapping[str, Any], player_name: Any) -> tuple[Mapping[str, 
          first names share their first three letters: `javier guerra` / `Javi Guerra`,
          `alex grimaldo` / `Alejandro Grimaldo`. Measured on the 2026-09-15/16 La Liga boxes.
       4. (`SURNAME_MATCH_ENV` on only) the feed's last token is the last token of exactly one roster
-         player: `niko oreilly` / `Nico O'Reilly`.
+         player: `niko oreilly` / `Nico O'Reilly`. With the value `strict`, the first names must also agree
+         (`first_names_agree`), so `braian ojeda` no longer settles on `Martin Ojeda`.
     """
     roster: list[Mapping[str, Any]] = []
     for side in (box.get("players") or {}).values():
@@ -354,12 +425,28 @@ def find_player(box: Mapping[str, Any], player_name: Any) -> tuple[Mapping[str, 
     found = _unique(surname)
     if found:
         return found
-    if surname_match_on() and len(tokens) >= 2 and len(tokens[-1]) >= 4:
+    mode = surname_match_mode()
+    if mode != "off" and len(tokens) >= 2 and len(tokens[-1]) >= 4:
         same_last = [player for player in roster
                      if len(forms(player)[0]) >= 2 and forms(player)[0][-1] == tokens[-1]]
+        if mode == SURNAME_MATCH_STRICT:
+            # Uniqueness is judged on the surname alone FIRST, so a strict refusal never turns an ambiguous
+            # surname into a single match; then the one candidate must agree on the first name.
+            if len({id(p) for p in same_last}) == 1 and not first_names_agree(tokens[0], forms(same_last[0])[0][0]):
+                same_last = []
         found = _unique(same_last)
         if found:
             return found
+    if fuzzy_name_on():
+        from difflib import SequenceMatcher
+
+        scored = sorted(((SequenceMatcher(None, key, " ".join(forms(player)[0])).ratio(), id(player), player)
+                         for player in roster), key=lambda item: -item[0])
+        if scored and scored[0][0] >= FUZZY_NAME_MIN:
+            others = [score for score, pid, _ in scored[1:] if pid != scored[0][1]]
+            if others and others[0] > FUZZY_NAME_RUNNER_UP_MAX:
+                return None, REASON_PLAYER_AMBIGUOUS
+            return scored[0][2], None
     return None, REASON_PLAYER_NOT_IN_BOX
 
 
@@ -511,7 +598,10 @@ class SoccerPopulationSettler:
             return None, REASON_NOT_HANDLED
         market, segment = _market(shaped, view), _segment(shaped, view)
         # Structural refusals first: they are permanent, and must not wait on a fetch.
-        if _is_card_market(market):
+        if _is_card_market(market) and not (
+            card_grading_on() and market in _PLAYER_CARD_MARKETS and segment == "full"
+            and _norm(shaped.get("player_name"))
+        ):
             return None, REASON_CARDS
         is_player = market in _GOALSCORER_MARKETS or market in _PLAYER_STAT_MARKETS
         if is_player and segment != "full":
@@ -539,7 +629,35 @@ class SoccerPopulationSettler:
             return self._settle_goalscorer(box, _GOALSCORER_MARKETS[market], shaped)
         if market in _PLAYER_STAT_MARKETS:
             return self._settle_player_stat(box, _PLAYER_STAT_MARKETS[market], shaped)
+        if market in _PLAYER_CARD_MARKETS:
+            return self._settle_player_card(box, _PLAYER_CARD_MARKETS[market], shaped)
         return self._settle_corners(box, market, shaped)
+
+    def _settle_player_card(self, box, kind, shaped):
+        """`card`: any yellow or red; `red`: a red (ESPN counts a second-yellow dismissal as a red).
+
+        Only reached with `SYNDICATE_SOCCER_CARD_GRADING` on, and only boxes recorded with it on carry
+        `yellow_cards` / `red_cards`; an older box refuses as `cards_not_gradeable`, never a loss. A player
+        who did not appear voids, as in every player market. `no` wins exactly when `yes` loses.
+        """
+        side = _norm(shaped.get("side"))
+        if side not in _GOALSCORER_SIDES:
+            return None, REASON_UNSETTLEABLE
+        player, why = find_player(box, shaped.get("player_name"))
+        if player is None:
+            return None, why
+        if not player.get("appeared"):
+            return None, REASON_DNP
+        if "yellow_cards" not in player or "red_cards" not in player:
+            return None, REASON_CARDS
+        yellow, red = _as_int(player.get("yellow_cards")), _as_int(player.get("red_cards"))
+        if red is None or (kind == "card" and yellow is None):
+            return None, REASON_STAT_MISSING
+        carded = red >= 1 if kind == "red" else (yellow >= 1 or red >= 1)
+        result = "win" if carded else "loss"
+        if side == "no":
+            result = "loss" if result == "win" else "win"
+        return result, None
 
     def _settle_goalscorer(self, box, kind, shaped):
         """The row's OWN side: a `no` selection wins exactly when `yes` loses (void and refusals alike).

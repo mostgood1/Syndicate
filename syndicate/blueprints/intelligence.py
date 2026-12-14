@@ -432,6 +432,59 @@ _UNCONSUMED_QUOTE_FIELDS = (
     "consensus_age_seconds",
 )
 
+#: `board_score_components` sub-keys the page never reads (lane board-memory-owner,
+#: 2026-12-09). Measured on the fleet's served board that afternoon: the dict is
+#: 1,928,537 B over 5,106 `ranked_all` rows, the third-largest row key. The page reads
+#: six of its 14 keys (`value_pct`, `ev_component`, `market_move_component`,
+#: `sim_component`, `book_confidence`, `freshness_factor`; intelligence.html, blotter
+#: score tooltip and movement tip) and ranks by the row's own `board_score`, never
+#: `components.score`. These eight appear nowhere in the template or static JS.
+#: Dropped only under `SYNDICATE_QUERY_DROP_SCORE_EXTRAS` (default OFF), and re-proved
+#: against the template on every run (`tests/test_score_component_extras_drop.py`).
+_UNCONSUMED_SCORE_COMPONENT_FIELDS = (
+    "score",
+    "sim_capped",
+    "movement_component",
+    "movement_kind",
+    "movement_term_enabled",
+    "movement_capped",
+    "price_reliability",
+    "reliability_applied",
+    # Surfaces lead 2026-12-10 (3406009fa): also unread by the template, static JS and
+    # every other sender of `drop_row_diagnostics`.
+    "optimizer_factor",
+    "skill_reliability",
+    "skill_source",
+)
+
+#: `quote` and `gate` sub-keys nothing reads, dropped under the SAME switch as the
+#: score extras (surfaces lead 2026-12-10, 3406009fa; lane board-memory-owner). Measured
+#: on the served board 12-10 ~00:00Z: ~178 KB of 267 KB of `quote` over 600 ranked_all
+#: rows, and `gate.fair_method` 17 KB. Zero hits for each name in the template, static
+#: JS, `watch_clamp_trigger.py` and the other `drop_row_diagnostics` senders
+#: (cheat sheets, rail monitor probe/runner, row parity); re-proved every run by
+#: `tests/test_score_component_extras_drop.py`.
+_UNCONSUMED_QUOTE_EXTRA_FIELDS = (
+    "fair_anchor_median_gap_pp",
+    "fair_unresolved_reason",
+    "fair_anchor_refusal",
+    "fair_anchor_hold_pct",
+    "fair_anchor_refusals",
+    "fair_devig_method",
+    "fair_anchor_book",
+    "assumed_hold_pct",
+    "suspect_stale",
+    "quote_source",
+    "book_age_source",
+)
+_UNCONSUMED_GATE_FIELDS = ("fair_method",)
+SCORE_EXTRAS_DROP_ENV = "SYNDICATE_QUERY_DROP_SCORE_EXTRAS"
+
+
+def _score_extras_drop_enabled() -> bool:
+    return str(os.environ.get(SCORE_EXTRAS_DROP_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 #: `movement` sub-keys that are `null` on EVERY row -- 1,497 of 1,497, measured
 #: 2026-09-06. Transmitting `"percent_change": null` costs ~22 B per row per
 #: key and carries no information the absence of the key does not.
@@ -506,17 +559,87 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
     dropped = False
 
     aliased = False
+    # ONE stripped copy per source object, for this call (lane board-memory-owner,
+    # 2026-12-08). The lists share `quote` / `movement` dicts (each normaliser copies
+    # its row shallowly), and the same row object can sit in two lists. Stripping each
+    # object once does less work, and the lists keep SHARING the stripped copy, so
+    # `encode_row_refs` (the next stage) proves those fields equal by identity instead
+    # of walking them. Same bytes on the wire: the copies are equal by construction.
+    # Keyed by id(), with the source object held alongside so the id stays its own.
+    _rows_done: dict[int, tuple[Any, Any]] = {}
+    _quotes_done: dict[int, tuple[Any, Any]] = {}
+    _movements_done: dict[int, tuple[Any, Any]] = {}
+    # Set forms of the tuples above: `isdisjoint` and `in` run in C.
+    row_fields = frozenset(_UNCONSUMED_ROW_DIAGNOSTICS)
+    extras_on = _score_extras_drop_enabled()
+    quote_fields = frozenset(_UNCONSUMED_QUOTE_FIELDS) | (
+        frozenset(_UNCONSUMED_QUOTE_EXTRA_FIELDS) if extras_on else frozenset()
+    )
+    score_fields = frozenset(_UNCONSUMED_SCORE_COMPONENT_FIELDS) if extras_on else frozenset()
+    gate_fields = frozenset(_UNCONSUMED_GATE_FIELDS) if extras_on else frozenset()
+    _scores_done: dict[int, tuple[Any, Any]] = {}
+    _gates_done: dict[int, tuple[Any, Any]] = {}
+    gate_dropped = False
+    score_dropped = False
+
+    def _strip_score(parts: dict) -> dict:
+        hit = _scores_done.get(id(parts))
+        if hit is not None and hit[0] is parts:
+            return hit[1]
+        out = {k: v for k, v in parts.items() if k not in score_fields}
+        _scores_done[id(parts)] = (parts, out)
+        return out
+
+    def _strip_gate(gate: dict) -> dict:
+        hit = _gates_done.get(id(gate))
+        if hit is not None and hit[0] is gate:
+            return hit[1]
+        out = {k: v for k, v in gate.items() if k not in gate_fields}
+        _gates_done[id(gate)] = (gate, out)
+        return out
+
+    def _strip_quote(quote: dict) -> dict:
+        hit = _quotes_done.get(id(quote))
+        if hit is not None and hit[0] is quote:
+            return hit[1]
+        out = {k: v for k, v in quote.items() if k not in quote_fields}
+        _quotes_done[id(quote)] = (quote, out)
+        return out
+
+    def _strip_movement(movement: dict) -> dict:
+        hit = _movements_done.get(id(movement))
+        if hit is not None and hit[0] is movement:
+            return hit[1]
+        out = {
+            k: v
+            for k, v in movement.items()
+            if not (k in _ALL_NULL_MOVEMENT_FIELDS and v is None)
+        }
+        _movements_done[id(movement)] = (movement, out)
+        return out
 
     def _strip_row(row: Any) -> Any:
         nonlocal dropped, aliased
         if not isinstance(row, dict):
             return row
+        hit = _rows_done.get(id(row))
+        if hit is not None and hit[0] is row:
+            return hit[1]
+        stripped, row_dropped, row_aliased = _strip_row_once(row)
+        dropped = dropped or row_dropped
+        aliased = aliased or row_aliased
+        _rows_done[id(row)] = (row, stripped)
+        return stripped
+
+    def _strip_row_once(row: dict) -> tuple[dict, bool, bool]:
+        nonlocal score_dropped, gate_dropped
+        dropped = aliased = False
         # The row is copied at most ONCE (2026-12-03; it used to be copied once per kind of
         # strip, up to four times a row on a ~6,200-row board). Same output: each step reads
         # the row as the previous steps left it.
         source = row
-        if any(k in row for k in _UNCONSUMED_ROW_DIAGNOSTICS):
-            row = {k: v for k, v in row.items() if k not in _UNCONSUMED_ROW_DIAGNOSTICS}
+        if not row_fields.isdisjoint(row):
+            row = {k: v for k, v in row.items() if k not in row_fields}
             dropped = True
 
         def _own() -> dict:
@@ -526,24 +649,30 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
             return row
 
         quote = row.get("quote")
-        if isinstance(quote, dict) and any(k in quote for k in _UNCONSUMED_QUOTE_FIELDS):
-            _own()["quote"] = {k: v for k, v in quote.items() if k not in _UNCONSUMED_QUOTE_FIELDS}
+        if isinstance(quote, dict) and not quote_fields.isdisjoint(quote):
+            _own()["quote"] = _strip_quote(quote)
             dropped = True
         movement = row.get("movement")
         if isinstance(movement, dict) and any(
             movement.get(k) is None for k in _ALL_NULL_MOVEMENT_FIELDS if k in movement
         ):
-            _own()["movement"] = {
-                k: v
-                for k, v in movement.items()
-                if not (k in _ALL_NULL_MOVEMENT_FIELDS and v is None)
-            }
+            _own()["movement"] = _strip_movement(movement)
             dropped = True
+        if score_fields:
+            parts = row.get("board_score_components")
+            if isinstance(parts, dict) and not score_fields.isdisjoint(parts):
+                _own()["board_score_components"] = _strip_score(parts)
+                score_dropped = True
+        if gate_fields:
+            gate = row.get("gate")
+            if isinstance(gate, dict) and not gate_fields.isdisjoint(gate):
+                _own()["gate"] = _strip_gate(gate)
+                gate_dropped = True
         for alias, canonical in _REBUILDABLE_ROW_ALIASES:
             if alias in row and canonical in row and row[alias] == row[canonical]:
                 _own().pop(alias, None)
                 aliased = True
-        return row
+        return row, dropped, aliased
 
     def _strip(rows: Any) -> Any:
         if not isinstance(rows, list):
@@ -564,6 +693,12 @@ def _drop_unconsumed_row_diagnostics(response: Any) -> Any:
         slim["_dropped_row_fields"] = list(_UNCONSUMED_ROW_DIAGNOSTICS)
         slim["_dropped_quote_fields"] = list(_UNCONSUMED_QUOTE_FIELDS)
         slim["_dropped_movement_fields"] = list(_ALL_NULL_MOVEMENT_FIELDS)
+    if dropped and extras_on:
+        slim["_dropped_quote_fields"] = list(_UNCONSUMED_QUOTE_FIELDS) + list(_UNCONSUMED_QUOTE_EXTRA_FIELDS)
+    if score_dropped:
+        slim["_dropped_score_component_fields"] = list(_UNCONSUMED_SCORE_COMPONENT_FIELDS)
+    if gate_dropped:
+        slim["_dropped_gate_fields"] = list(_UNCONSUMED_GATE_FIELDS)
     if aliased:
         # REBUILDABLE, so it is declared as a map rather than a list: the client
         # restores `alias = row[canonical]`. Distinct key from the drops above
@@ -2692,6 +2827,21 @@ def _slim_embedded_board_payload(response: Any) -> Any:
     return _cap_embed_rows(_drop_embed_unread_row_fields(_drop_unconsumed_row_diagnostics(slim)))
 
 
+def _board_row_window() -> int:
+    """`SYNDICATE_BOARD_ROW_WINDOW`: how many blotter rows the board page draws before a "Show more" button.
+    Absent / 0 / junk = OFF (every row, as before). Display only; lane surface-consistency-oversight 2026-12-08."""
+    try:
+        return max(0, int(str(os.environ.get("SYNDICATE_BOARD_ROW_WINDOW") or "0").strip()))
+    except ValueError:
+        return 0
+
+
+def _board_render_coalesce() -> bool:
+    """`SYNDICATE_BOARD_RENDER_COALESCE`: chip / price-edge arrivals during a board query defer to the query's render.
+    Absent = OFF. Display only; lane surface-consistency-oversight 2026-12-08."""
+    return str(os.environ.get("SYNDICATE_BOARD_RENDER_COALESCE") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _home_embed_row_cap() -> int:
     """`SYNDICATE_HOME_EMBED_ROW_CAP`: how many `ranked_all` rows the HTML embed carries. Absent / 0 / junk = OFF."""
     try:
@@ -3094,6 +3244,9 @@ def intelligence_home():
             initial_intelligence_selected_date=selected_date if explicit_date else None,
             rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
             rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
+            rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
+            board_row_window=_board_row_window(),
+            board_render_coalesce=_board_render_coalesce(),
             initial_intelligence_today_iso=central_today_iso(),
         )
     payload = _intelligence_page_payload(selected_date, force_refresh=True)
@@ -3140,6 +3293,9 @@ def intelligence_home():
         initial_intelligence_selected_date=selected_date,
         rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
         rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
+        rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
+        board_row_window=_board_row_window(),
+        board_render_coalesce=_board_render_coalesce(),
         initial_intelligence_today_iso=selected_date,
     )
 
@@ -3245,7 +3401,10 @@ def intelligence_query_api():
             # saved nothing, and only a measurement of the SERVED payload caught it.
             _mirror_is_ours = "response" not in response_payload
             response_payload.setdefault("response", dict(response_payload))
-            _attach_intelligence_response_aliases(response_payload)
+            _drop_asked = _row_diagnostics_drop_requested(payload)
+            _attach_intelligence_response_aliases(
+                response_payload, skip_rationale=_drop_asked,
+                skip_rationale_nested=_drop_asked and _mirror_is_ours)   # the mirror is served only when not ours
             # `#632`: measure what this reassignment ALLOCATES and what it
             # REFUNDS. The old value -- a full copy of the previous query's
             # payload -- loses its last reference here and is freed by refcount,
@@ -3338,7 +3497,10 @@ def intelligence_query_api():
                 response_payload.setdefault("ok", True)
                 _mirror_is_ours = "response" not in response_payload   # `#632`, see above
                 response_payload.setdefault("response", dict(response_payload))
-                _attach_intelligence_response_aliases(response_payload)
+                _drop_asked = _row_diagnostics_drop_requested(payload)
+                _attach_intelligence_response_aliases(
+                    response_payload, skip_rationale=_drop_asked,
+                    skip_rationale_nested=_drop_asked and _mirror_is_ours)   # the mirror is served only when not ours
                 # global LAST_RESULT already declared at the top of this
                 # function -- a second nested declaration here is now a
                 # SyntaxError, since the new combined-board branch above
@@ -3406,7 +3568,10 @@ def intelligence_query_api():
             # saved nothing, and only a measurement of the SERVED payload caught it.
             _mirror_is_ours = "response" not in response_payload
             response_payload.setdefault("response", dict(response_payload))
-            _attach_intelligence_response_aliases(response_payload)
+            _drop_asked = _row_diagnostics_drop_requested(payload)
+            _attach_intelligence_response_aliases(
+                response_payload, skip_rationale=_drop_asked,
+                skip_rationale_nested=_drop_asked and _mirror_is_ours)   # the mirror is served only when not ours
             # `#632`: measure what this reassignment ALLOCATES and what it
             # REFUNDS. The old value -- a full copy of the previous query's
             # payload -- loses its last reference here and is freed by refcount,
@@ -4235,6 +4400,14 @@ def _rail_edge_tiers_enabled() -> bool:
     only); SYNDICATE_RAIL_EDGE_TIERS=0/false/no/off restores the single green model-vs-line outline."""
     raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_TIERS") or "").strip().lower()
     return raw not in {"0", "false", "no", "off"}
+
+
+def _rail_green_fresh_quote_mode() -> str:
+    """`live_green_fresh_quote.mode()` for the rail page (lane product-optimization-program, Amyn 12-08 "yes to both"):
+    "on" = a line whose price is older than the sim's game state is never green. Absent = off. Display only."""
+    from syndicate.features.shared.live_green_fresh_quote import mode
+
+    return mode()
 
 
 def _rail_edge_reasons_enabled() -> bool:

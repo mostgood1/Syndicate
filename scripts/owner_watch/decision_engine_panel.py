@@ -5,7 +5,8 @@ Engine Watch's own JSON output (`C:\\SyndicateProd\\engine_watch\\out\\*.json`, 
 milliseconds and never touches the fleet. Read-only; betting change: no.
 
 Shows:
-  * paper track (#738) distance to the next registered look, per strategy (P1 -> L1 400/100, P2 -> L2 800/200);
+  * paper track (#738) distance to the next registered look, per strategy (L1 400/100, L2 800/200, L3 1200/300,
+    counted from the nightly's `look_taken` rows);
   * the newest day's suggested-set forks from the DecisionRecord shadow (D3): F3 = the board suggests a side its own
     sim opposes, F1 = suggested but negative net at that venue's own price;
   * any engine feed Engine Watch marks not ok.
@@ -20,7 +21,10 @@ import time
 ENGINE_OUT = r"C:\SyndicateProd\engine_watch\out"
 NEEDS = ("Engine Watch owner view: distance to the paper track's next look, DecisionRecord agreement and the "
          "F1/F3 suggested-set forks, engine feed ages; gates and the fix queue on the Engine tab.")
-LOOKS = {"P1": (400, 100, "L1"), "P2": (800, 200, "L2")}
+# The prereg's registered looks, in order (prereg 8d16ab07 section 7). The NEXT look is the one after the last
+# `look_taken` row in paper_nightly (2026-12-08 fix: P2 took L1 11-16 and L2 12-04, and the panel kept saying L2 due).
+LOOK_SEQ = ((400, 100, "L1"), (800, 200, "L2"), (1200, 300, "L3"))
+STRATEGIES = ("P1", "P2")
 
 
 def _rows(name: str) -> list[dict]:
@@ -43,14 +47,21 @@ def render(ctx, out_dir=None, ct_str=None) -> str:
         age_h = (time.time() - os.path.getmtime(path)) / 3600
         if age_h > 2.5:
             parts.append(f"<p class='bad'>Engine Watch output is {age_h:.1f} h old (hourly task SyndicateEngineWatch).</p>")
-    last = {}
+    last, taken = {}, {}
     for r in _rows("paper_nightly"):
         last[r.get("strategy")] = r
+        if r.get("look") == "look_taken":
+            taken[r.get("strategy")] = taken.get(r.get("strategy"), 0) + 1
     items = []
-    for s, (n_need, g_need, look) in LOOKS.items():
+    for s in STRATEGIES:
         r = last.get(s)
         if not r:
             continue
+        done = taken.get(s, 0)
+        if done >= len(LOOK_SEQ):
+            items.append(f"<li><b>{s}</b>: all {len(LOOK_SEQ)} registered looks taken</li>")
+            continue
+        n_need, g_need, look = LOOK_SEQ[done]
         short = max(0, n_need - int(r.get("graded") or 0))
         due = short == 0 and int(r.get("games") or 0) >= g_need
         items.append(f"<li><b>{s}</b> {E(str(r.get('date')))}: {r.get('graded')} graded / {r.get('games')} games, "

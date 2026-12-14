@@ -1,0 +1,19 @@
+dates ['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'] states 40857 games 17
+spreads      early  games= 17 n=   284 w=0.05 proj-served=-0.0538 proj-fair=+0.0031 CI[-0.0104,+0.0176] MISS
+spreads      mid    games= 17 n=   493 w=0.25 proj-served=-0.0414 proj-fair=+0.0084 CI[-0.0454,+0.0650] MISS
+spreads      late   games= 16 n=   341 w=0.20 proj-served=-0.0277 proj-fair=-0.0569 CI[-0.0870,-0.0193] ok
+spreads      close  games=13 (<15, not gated)
+spreads_alt  early  games= 15 n=  3707 w=0.05 proj-served=-0.0240 proj-fair=+0.0312 CI[-0.0183,+0.0942] MISS
+spreads_alt  mid    games= 15 n=  4211 w=0.25 proj-served=-0.0613 proj-fair=+0.0129 CI[-0.0136,+0.0492] MISS
+spreads_alt  late   games= 15 n=  1885 w=0.20 proj-served=-0.0598 proj-fair=-0.0302 CI[-0.0564,+0.0125] MISS
+spreads_alt  close  games=12 (<15, not gated)
+totals       early  games= 15 n=   415 w=0.00 proj-served=+0.0264 proj-fair=+0.0107 CI[-0.0092,+0.0355] MISS
+totals       mid    games= 15 n=   574 w=0.00 proj-served=+0.0044 proj-fair=+0.0024 CI[-0.0193,+0.0263] MISS
+totals       late   games= 15 n=   328 w=0.00 proj-served=-0.0258 proj-fair=-0.0352 CI[-0.0589,-0.0097] ok
+totals       close  games=12 (<15, not gated)
+totals_alt   early  games= 15 n=  6133 w=0.00 proj-served=-0.1061 proj-fair=-0.0025 CI[-0.0212,+0.0205] MISS
+totals_alt   mid    games= 15 n=  6367 w=0.00 proj-served=-0.0588 proj-fair=+0.0129 CI[-0.0237,+0.0657] MISS
+totals_alt   late   games= 15 n=  2877 w=0.00 proj-served=-0.1023 proj-fair=-0.0237 CI[-0.0509,+0.0015] ok
+totals_alt   close  games=12 (<15, not gated)
+cells graded 12 VERDICT FAIL
+rc=0

@@ -187,7 +187,38 @@ def lane_row(sport: str, date_str: str, t: str | None, observed_at: str, game: M
     extra = {k: v for k, v in lane.items() if k not in LANE_SKIP}
     if extra:
         row["extra"] = extra
+    anchor = close_anchor_fields(sport, game)
+    if anchor:
+        row["closeAnchor"] = anchor
     return _fit_row(row)
+
+
+# NFL close anchor (#879, lane `nfl-closegame-study`; asked of area live-rail 2026-12-08 05:49Z via the coordinator).
+# The re-sim publishes the game-level `closeAnchor` block (`nfl/live_close_anchor.resolve`, attached at
+# `nfl/live_resim.py` on the game entry) only in the snapshot, which each tick overwrites: 0 of 401 NFL evidence rows
+# 11-30..12-04 carried it, so no grader could score the anchored number. With the switch on, each NFL row keeps the
+# block's SCALAR fields (anchoredHomeWinProb, marketHomeMargin, kickoffHomeMargin, yardsPerPlayDiff, remainingShare,
+# engineHomeWinProb, mode, refusal...). Record-only: nothing reads it on any money path. Betting change: no.
+# `SYNDICATE_LIVE_EVIDENCE_CLOSE_ANCHOR` = on/1/true; ABSENT = OFF (rows byte-identical to today's).
+CLOSE_ANCHOR_ENV = "SYNDICATE_LIVE_EVIDENCE_CLOSE_ANCHOR"
+CLOSE_ANCHOR_SPORTS: frozenset[str] = frozenset({"nfl"})
+
+
+def close_anchor_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(CLOSE_ANCHOR_ENV) or "").strip().lower()
+    return raw in ("1", "true", "on", "yes")
+
+
+def close_anchor_fields(sport: str, game: Mapping[str, Any],
+                        env: Optional[Mapping[str, str]] = None) -> dict[str, Any] | None:
+    """The game's `closeAnchor` scalars for an NFL row, or None (switch off, other sport, or no block)."""
+    if str(sport).lower() not in CLOSE_ANCHOR_SPORTS or not close_anchor_enabled(env):
+        return None
+    block = game.get("closeAnchor")
+    if not isinstance(block, Mapping):
+        return None
+    fields = {str(k): v for k, v in block.items() if _scalar(v)}
+    return fields or None
 
 
 def _fit_row(row: dict[str, Any]) -> dict[str, Any]:

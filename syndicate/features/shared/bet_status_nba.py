@@ -187,6 +187,13 @@ _OVERTIME_RULES: dict[str, dict[str, bool]] = {
     "betmgm": {"q4": False, "h2": True},
     "pinnacle": {"q4": False, "h2": True},
 }
+# venue -> segment -> includes overtime. A venue order settles by the VENUE's contract, never by the board row's
+# sportsbook (which `book` may name). Kalshi, read 2026-12-08 from the live contracts' rules_primary/rules_secondary
+# (KXNBA2HTOTAL/KXNBA2HSPREAD: "2nd half markets are inclusive of overtime"; KXNBA4QTOTAL/KXNBA4QSPREAD: "4th quarter
+# markets do not include overtime").
+_VENUE_OVERTIME_RULES: dict[str, dict[str, bool]] = {
+    "kalshi": {"q4": False, "h2": True},
+}
 REASON_NO_LINESCORE = "no_nba_linescore_for_date"
 REASON_GAME_NOT_IN_LINESCORE = "game_not_in_nba_linescore"
 REASON_AMBIGUOUS_LINESCORE = "matchup_twice_in_nba_linescore"
@@ -422,8 +429,13 @@ def _segment_game_line(
 
     periods = list(_SEGMENT_PERIODS[segment])
     if played > _REGULATION_PERIODS and segment in ("q4", "h2"):
-        book = str(order.get("book") or "").strip().lower()
-        includes_overtime = _OVERTIME_RULES.get(book, {}).get(segment)
+        venue = str(order.get("venue") or "").strip().lower()
+        if venue in _VENUE_OVERTIME_RULES:
+            book = venue
+            includes_overtime = _VENUE_OVERTIME_RULES[venue].get(segment)
+        else:
+            book = str(order.get("book") or "").strip().lower()
+            includes_overtime = _OVERTIME_RULES.get(book, {}).get(segment)
         if includes_overtime is None:
             return {"unavailable_reason": f"{REASON_OVERTIME_RULE_UNREAD_PREFIX}{book or 'no_book'}"}
         if includes_overtime:

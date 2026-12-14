@@ -4944,6 +4944,7 @@
               <div class="p-meta-card"><span>Open / prev</span><strong>${escHtml(`L ${openLineTxt}/${prevLineTxt} | P ${openPriceTxt}/${prevPriceTxt}`)}</strong></div>
             </div>
             ${boardVerdict ? `<div class="p-note" data-source="board">${escHtml(boardVerdict)}</div>` : ''}
+            ${(c && c.price_edge_note) ? `<div class="p-note" data-source="price-edge">${escHtml(String(c.price_edge_note))}</div>` : ''}
             ${(reasonSummary || reasonList.length) ? `<div class="p-reasons">${reasonSummary ? `<div class="p-reason">${escHtml(reasonSummary)}</div>` : ''}${reasonList.map((text) => `<div class="p-reason">${escHtml(text)}</div>`).join('')}</div>` : ''}
             ${mvLine || mvLineSummary ? `<div class="p-move">Line ${escHtml(mvLine)}${mvLineSummary ? ` · ${escHtml(mvLineSummary)}` : ''}</div>` : ''}
             ${mvPrice || mvPriceSummary ? `<div class="p-move">Price ${escHtml(mvPrice)}${mvPriceSummary ? ` · ${escHtml(mvPriceSummary)}` : ''}</div>` : ''}

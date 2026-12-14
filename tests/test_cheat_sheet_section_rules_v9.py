@@ -50,7 +50,7 @@ def _script(name):
 
 
 def test_v9_is_the_current_version_and_keeps_every_earlier_retirement():
-    assert cs.SECTION_RULES == 9 and cs.RETIRED_IN_V9 == ("matchup_spots",)
+    assert cs.SECTION_RULES >= 9 and cs.RETIRED_IN_V9 == ("matchup_spots",)
     assert cs.TREND_SECTIONS["matchup_spots"] == "matchup_spots_trend" and cs.RETIRED_SECTIONS["matchup_spots"] == "2026-12-01"
     assert cs.RETIRED_IN_V7 == ("consistency", "hot_streaks") and cs.RETIRED_IN_V6 == ("sim_edge",)   # they stand
     assert cs.EV_SIDE_FROM == "2026-11-30"                                                         # v8's side rule stands

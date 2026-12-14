@@ -822,6 +822,78 @@ def _soccer_pregame_block(chip: Mapping[str, Any], date_value: str) -> dict[str,
                            final_total=total, final_margin=margin, home_win_prob=_f(win.get("home")),
                            draw_prob=_f(win.get("draw")), away_win_prob=_f(win.get("away")),
                            as_of=matches.get("_generated_at"), sims=match.get("simulations"))
+    return _uefa_display_block(chip, date_value, league)
+
+
+# -- soccer pregame, UEFA cups: the display-only projection (lane uefa-display-sims, 2026-12-09)
+#
+# The three UEFA cups have NO recommendations file (no priced model; #699 NO-GO), so their chips carried no
+# interval block, and the board's no-sim check (`schedule_matchup_check.py --sims`) flagged all 45 games of the
+# 12-09/10 slate. `SYNDICATE_SOCCER_UEFA_CHIP_PROJECTIONS` (absent / anything but on|1|true|yes = OFF = chips
+# byte-identical to before) shows the display-only projection the cards already show
+# (`<league>/api/projections/uefa_projections_<date>.json`, written only while SYNDICATE_SOCCER_UEFA_PROJECTIONS
+# is on). It is labelled as that, never as a graded or bettable sim: `source` is `uefa_display`, the block says
+# `display_only` / `priced: False`, and the chip renders it as DISPLAY, not PROJ. Board owner's conditions
+# (12-09): default-off, display-only, loads on the 12-11 05Z drained up. Nothing that prices reads chip
+# intervals (the only importer is game_chip_scoreboard._attach_intervals).
+SOURCE_UEFA_DISPLAY = "uefa_display"
+UEFA_CHIP_ENV = "SYNDICATE_SOCCER_UEFA_CHIP_PROJECTIONS"
+UEFA_LEAGUES: frozenset[str] = frozenset({"ucl", "uel", "uecl"})
+
+
+def uefa_chip_projections_on() -> bool:
+    import os
+
+    from syndicate.features.soccer.uefa_projections import uefa_projections_enabled
+
+    raw = str(os.environ.get(UEFA_CHIP_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"} and uefa_projections_enabled()
+
+
+def _uefa_display_matches(league: str, day: str) -> dict[str, Any] | None:
+    from syndicate.features.soccer.sources import _source_roots
+    from syndicate.features.soccer.uefa_projections import projection_path
+
+    for root in _source_roots():
+        payload = _read_json_unchanged(projection_path(root, league, day))
+        if isinstance(payload, Mapping):
+            out: dict[str, Any] = {"_generated_at": payload.get("generated_at")}
+            for match in payload.get("matches") or []:
+                if isinstance(match, Mapping) and str(match.get("event_id") or "").strip():
+                    out[str(match["event_id"]).strip()] = match
+            return out
+    return None
+
+
+def _uefa_display_block(chip: Mapping[str, Any], date_value: str, league: str) -> dict[str, Any] | None:
+    if league not in UEFA_LEAGUES or not uefa_chip_projections_on():
+        return None
+    key = str(chip.get("game_key") or "").strip()
+    for day in _chip_days(chip, date_value):
+        matches = _cached(("pregame", "uefa_display", league, day), _TTL_PREGAME_SECONDS,
+                          lambda lg=league, d=day: _uefa_display_matches(lg, d))
+        if not matches:
+            continue
+        match = matches.get(key) if key else None
+        if not isinstance(match, Mapping):
+            match = next((m for k, m in matches.items() if k != "_generated_at" and isinstance(m, Mapping)
+                          and _pair_matches("soccer", chip, m.get("away_team"), m.get("home_team")) == 1), None)
+        if not isinstance(match, Mapping):
+            continue
+        goals = match.get("expected_goals") or {}
+        home, away, total = _f(goals.get("home")), _f(goals.get("away")), _f(goals.get("total"))
+        if home is None or away is None:
+            continue
+        win = match.get("win_probability") or {}
+        block = build_block("soccer", source=SOURCE_UEFA_DISPLAY, segments={},
+                            final_total=total if total is not None else home + away, final_margin=home - away,
+                            home_win_prob=_f(win.get("home")), draw_prob=_f(win.get("draw")),
+                            away_win_prob=_f(win.get("away")), as_of=matches.get("_generated_at"), sims=None,
+                            final_only_ok=True)
+        if block is not None:
+            block["display_only"] = True
+            block["priced"] = False
+        return block
     return None
 
 

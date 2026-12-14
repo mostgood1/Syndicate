@@ -1,0 +1,56 @@
+"""SYNDICATE_NFL_PROP_MODEL_HOLD on /nfl/props (2026-12-11): graded-losing markets show no rate edge or model prob."""
+
+from __future__ import annotations
+
+import pytest
+
+import syndicate.features.nfl.props as nfl_props
+
+
+def _inventory():
+    return [
+        {"entity": "A Receiver", "market": "receiving_yards", "side": "over", "line": 55.5, "odds": -110,
+         "sim_projection": 0.80, "game_id": "Away|Home", "sim_source": "season", "projected_value": 70.0},
+        {"entity": "B Back", "market": "rushing_attempts", "side": "over", "line": 14.5, "odds": -110,
+         "sim_projection": 0.55, "game_id": "Away|Home", "sim_source": "season", "projected_value": 15.0},
+    ]
+
+
+@pytest.fixture()
+def page(monkeypatch):
+    monkeypatch.setattr(nfl_props, "nfl_props_rows_for_week", lambda season, week: ([], []))
+    monkeypatch.setattr(nfl_props, "join_odds_to_sim", lambda odds, sim: _inventory())
+    monkeypatch.setattr(nfl_props, "_rate_basis_label", lambda source: "season")
+    return lambda: nfl_props.build_nfl_props_page_context(2026, 15)
+
+
+def _cards(ctx):
+    return ctx.get("rank_cards") or []
+
+
+def test_off_is_unchanged(monkeypatch, page):
+    monkeypatch.delenv("SYNDICATE_NFL_PROP_MODEL_HOLD", raising=False)
+    cards = _cards(page())
+    assert [c["badge"].startswith("Rate edge +") for c in cards] == [True, True]
+    assert not any(c.get("rate_edge_held") for c in cards)
+
+
+@pytest.mark.parametrize("value", ["graded", "1", "player_reception_yds"])
+def test_on_holds_the_graded_market_and_sorts_it_last(monkeypatch, page, value):
+    monkeypatch.setenv("SYNDICATE_NFL_PROP_MODEL_HOLD", value)
+    cards = _cards(page())
+    held = [c for c in cards if c.get("rate_edge_held")]
+    assert len(held) == 1 and cards[-1] is held[0]
+    card = held[0]
+    assert card["badge"] == "Rate edge held"
+    assert "%" not in card["badge"]
+    assert all(m["label"] != "Real rate model" for m in card["metrics"])
+    assert any(m["label"] == "Market implied" for m in card["metrics"])
+    assert "80.0%" not in card["summary"]
+    # an ungraded market keeps its edge
+    assert cards[0]["badge"].startswith("Rate edge ") and not cards[0].get("rate_edge_held")
+
+
+def test_a_market_list_that_names_another_market_holds_nothing_here(monkeypatch, page):
+    monkeypatch.setenv("SYNDICATE_NFL_PROP_MODEL_HOLD", "player_pass_yds")
+    assert not any(c.get("rate_edge_held") for c in _cards(page()))

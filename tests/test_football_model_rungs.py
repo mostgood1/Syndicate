@@ -208,3 +208,97 @@ def test_REACHABILITY_board_enrichment_adds_rungs_only_when_on(sport, monkeypatc
     rungs = [r for r in on if r.get("synthetic") == M.BOARD_SOURCE]
     assert rungs, cov
     assert all(r["projection"]["edge_vs_market_pct"] is None for r in rungs)
+
+
+# ---------------------------------------------------------------- multi-TD rungs (2+ / 3+ TDs)
+
+def _td_row(consensus=None, *, books=6, line=None, player="Jaxon Smith-Njigba"):
+    return {"sport": "nfl", "kind": "prop", "event_id": "e1", "segment": "full", "market": "Anytime TD",
+            "player_name": player, "line": line, "home_team": "Seattle Seahawks", "away_team": "Atlanta Falcons",
+            "commence_time": "2026-12-06T18:00:00Z", "sides": ["no", "yes"], "books_quoting": books,
+            "consensus": consensus or {"no": 146, "yes": -175}}
+
+
+def test_multi_td_off_by_default():
+    assert M.multi_td_rungs_enabled({}) is False
+    assert M.multi_td_rungs_enabled({M.MULTI_TD_ENV: "on"}) is True
+
+
+def test_poisson_at_least():
+    import math
+    assert M.poisson_at_least(1.0, 1) == pytest.approx(1 - math.exp(-1))
+    assert M.poisson_at_least(1.0, 2) == pytest.approx(1 - 2 * math.exp(-1))
+    assert M.poisson_at_least(0.0, 2) == 0.0
+
+
+def test_multi_td_rows_anchor_on_the_anytime_fair_and_read_as_gte_lines():
+    import math
+    from syndicate.features.shared.polymarket_board_join import prop_row_line, prop_side_outcome
+    from syndicate.features.shared.prop_projections import _no_vig_over_probability
+
+    main = _td_row()
+    grid = [main, _td_row({"no": 120, "yes": -150}, books=2)]
+    cov = M.add_nfl_multi_td_rung_rows(grid, now=NOW)
+    rungs = {r["line"]: r for r in grid if r.get("synthetic") == M.BOARD_SOURCE}
+    assert set(rungs) == {1.5, 2.5} and cov["rows_added"] == {"multi_td": 2}
+    fair = _no_vig_over_probability(main)                 # the busiest row is the anchor
+    lam = -math.log(1 - fair)
+    assert rungs[1.5]["projection"]["model_prob_over"] == pytest.approx(M.poisson_at_least(lam, 2), abs=1e-4)
+    assert rungs[2.5]["projection"]["model_prob_over"] < rungs[1.5]["projection"]["model_prob_over"] < fair
+    r = rungs[1.5]
+    assert r["market"] == "Anytime TD" and r["player_name"] == "Jaxon Smith-Njigba"
+    assert r["projection"]["edge_vs_market_pct"] is None and r["books_quoting"] == 0
+    assert r["rung_anchor"]["basis"] == "nfl_td_poisson"
+    # The Polymarket join reads it as `gte2`, YES side.
+    assert prop_row_line(r["market"], r["line"]) == 1.5 and prop_side_outcome("yes") == "yes"
+
+
+def test_multi_td_refusals():
+    late = datetime(2026, 12, 6, 19, 0, tzinfo=timezone.utc)
+    assert M.add_nfl_multi_td_rung_rows([_td_row()], now=late)["refused"] == {"started": 1}
+    unpriced = _td_row()
+    unpriced["consensus"] = {}
+    assert M.add_nfl_multi_td_rung_rows([unpriced], now=NOW)["refused"] == {"no_fair": 1}
+    # A long shot's 3+ falls under the band floor.
+    cov = M.add_nfl_multi_td_rung_rows([_td_row({"no": -350, "yes": 250})], now=NOW)
+    assert cov["rows_added"] == {"multi_td": 1} and cov["refused"] == {"out_of_band": 1}
+    # A book-quoted line is never shadowed.
+    grid = [_td_row(), _td_row(line=1.5, books=3)]
+    M.add_nfl_multi_td_rung_rows(grid, now=NOW)
+    assert [r["line"] for r in grid if r.get("synthetic")] == [2.5]
+
+
+def test_REACHABILITY_multi_td_needs_both_switches(monkeypatch):
+    from syndicate.features.shared import board_enrichment as BE
+    from syndicate.features.shared import nfl_segment_projections as NSP
+
+    monkeypatch.setattr(NSP, "load_nfl_segment_blocks", lambda *a, **k: {})
+    monkeypatch.setattr(M, "_started", lambda row, now: False)
+
+    def run(env):
+        for key in (M.RUNG_ROWS_ENV, M.MULTI_TD_ENV):
+            monkeypatch.delenv(key, raising=False)
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+        grid = [_td_row()]
+        BE._attach_projections_by_sport(grid, sport="nfl", selected_date="2026-12-06")
+        return sorted(r["line"] for r in grid if r.get("synthetic") == M.BOARD_SOURCE)
+
+    assert run({}) == []
+    assert run({M.RUNG_ROWS_ENV: "on"}) == []
+    assert run({M.MULTI_TD_ENV: "on"}) == []
+    assert run({M.RUNG_ROWS_ENV: "on", M.MULTI_TD_ENV: "on"}) == [1.5, 2.5]
+
+
+def test_multi_td_one_sided_yes_row_is_devigged_by_the_margin():
+    import math
+    row = _td_row({"yes": -175})
+    row["sides"] = ["yes"]
+    grid = [row]
+    M.add_nfl_multi_td_rung_rows(grid, now=NOW)
+    rungs = {r["line"]: r for r in grid if r.get("synthetic")}
+    fair = (175 / 275) / M.ONE_SIDED_TD_MARGIN
+    assert rungs[1.5]["rung_anchor"]["basis"] == "nfl_td_poisson_one_sided"
+    assert rungs[1.5]["rung_anchor"]["main_fair"] == pytest.approx(fair, abs=1e-4)
+    assert rungs[1.5]["projection"]["model_prob_over"] == pytest.approx(
+        M.poisson_at_least(-math.log(1 - fair), 2), abs=1e-4)

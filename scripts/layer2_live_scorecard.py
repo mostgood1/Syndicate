@@ -332,6 +332,54 @@ def grade(record: Mapping[str, Any], away_score: int, home_score: int) -> str | 
     return None
 
 
+# ASIAN (QUARTER) LINE GRADING (lane product-optimization-program, 2026-12-10; soccer owner's report via the
+# coordinator). A quarter line (L = n.25 / n.75, soccer spreads and totals) is two half-stake bets at L - 0.25 and
+# L + 0.25. `grade` above settles it as ONE binary bet, so a half win (one leg wins, the other pushes) reads as a
+# full win and a half loss as a full loss: the units and ROI on quarter lines are not the money a book pays.
+# `grade_asian` settles each leg and returns 'half_win' / 'half_loss' when they split. Its callers book a half
+# result at half the stake (`result_pnl`); the side still WON (or lost) on every leg that did not push, so the
+# Brier label stays 1 (or 0), the no-push definition the soccer Asian-lines pricing uses (live_gameline_join).
+# Behind `SYNDICATE_SCORECARD_ASIAN_GRADING`: absent / anything but on|1|true|yes = off = today's binary grade.
+SCORECARD_ASIAN_GRADING_ENV = "SYNDICATE_SCORECARD_ASIAN_GRADING"
+HALF_RESULTS = frozenset({"half_win", "half_loss"})
+
+
+def asian_grading_on(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((os.environ if env is None else env).get(SCORECARD_ASIAN_GRADING_ENV) or "").strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def is_quarter_line(line: Any) -> bool:
+    value = _as_float(line)
+    if value is None:
+        return False
+    quarters = abs(value) * 4.0
+    return abs(quarters - round(quarters)) < 1e-9 and int(round(quarters)) % 2 == 1
+
+
+def grade_asian(record: Mapping[str, Any], away_score: int, home_score: int) -> str | None:
+    """`grade`, except a quarter-line spread / total settles as its two half-stake legs: 'win' | 'loss' | 'push' |
+    'half_win' | 'half_loss' | None."""
+    market = str(record.get("market") or "").strip().lower()
+    line = _as_float(record.get("line"))
+    if market not in {"spreads", "totals"} or line is None or not is_quarter_line(line):
+        return grade(record, away_score, home_score)
+    legs = [grade({**record, "line": line + step}, away_score, home_score) for step in (-0.25, 0.25)]
+    if None in legs:
+        return None
+    if legs[0] == legs[1]:
+        return legs[0]
+    if "push" in legs:
+        return "half_win" if "win" in legs else "half_loss"
+    return None  # a win and a loss on legs half a unit apart cannot happen on an integer score
+
+
+def result_pnl(result: str, price: float) -> float:
+    """Units won per unit staked at American `price`: a half result settles half the stake, the other half pushes."""
+    win = decimal_odds(price) - 1.0
+    return {"win": win, "loss": -1.0, "push": 0.0, "half_win": win / 2.0, "half_loss": -0.5}[result]
+
+
 def _team_key(sport: str, name: Any) -> str:
     """The alias registry's canonical key, or the lowercased name when it has none."""
     text = str(name or "").strip().lower()
@@ -498,13 +546,13 @@ def settle(
         if chip["scores"] is None:
             ungraded["final_score_unparseable"] += 1
             continue
-        result = grade(record, *chip["scores"])
+        result = (grade_asian if asian_grading_on() else grade)(record, *chip["scores"])
         if result is None:
             ungraded["unsettleable_side_or_line"] += 1
             continue
         base["game"] = chip["matchup"]
         base["result"] = result
-        base["pnl"] = {"win": decimal_odds(price) - 1.0, "loss": -1.0, "push": 0.0}[result]
+        base["pnl"] = result_pnl(result, price)
     return {"rows": settled, "ungraded": dict(ungraded), "skipped": dict(skipped)}
 
 
@@ -522,7 +570,8 @@ def summarize(rows: Sequence[Mapping[str, Any]], dims: Sequence[str]) -> list[di
             cell["look_gone"] += row["look10"] == "gone"
         cell["ev_sum"] += row.get("ev_pct") or 0.0
         if row.get("result"):
-            cell[row["result"]] += 1
+            # a half result counts in its direction's W-L; its units are already half (`result_pnl`)
+            cell[{"half_win": "win", "half_loss": "loss"}.get(row["result"], row["result"])] += 1
             cell["units"] += row.get("pnl") or 0.0
             cell["games"].add(row.get("game"))
     out = []

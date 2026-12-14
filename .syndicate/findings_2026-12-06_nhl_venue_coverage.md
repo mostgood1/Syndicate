@@ -124,3 +124,186 @@ Step 2 of "Not built yet". Two switches, both absent = off:
 Not a PASS yet: no fleet predictions file carries the column, so there is no venue agreement replay. Owed: run one
 date's hockeysim with the column on (nice 19), then pair it against Polymarket `tt-<club>` / `reg-*` and Kalshi
 KXNHLTEAMTOTAL. The joins do not admit NHL team totals or regulation yet (lead filed to execution).
+
+## 2026-12-08: three-way rows (regulation + P1-P3) and team totals, replayed on the 12-08 fleet (PASS on agreement)
+
+Execution's 12-08 census counted about 210 three-way markets a day with no board row: Kalshi KXNHL1P/2P/3P (90),
+Polymarket p1-p3 club/draw (90) and Polymarket regulation (30). `SYNDICATE_NHL_TEAM_ROWS` (still absent = off) now also
+adds a P1-P3 `h2h_3_way` row per game from the period's home-margin PMF (`period_pmfs`); a level period is the draw. A
+book's three-way row for that segment wins whenever one is on the grid. The rows need no team_goal_pmfs column.
+
+Item Y LOADED in the 12-08 window: env up at 08:42Z, and `predictions_2026-12-08.csv` plus its period freeze carry
+period_pmfs on 10 of 10 games. Item AR also loaded: team_goal_pmfs on 10 of 10. NO period book rows exist yet: the 11:20Z
+team-odds write and the book-quote log hold full-game rows only. That is expected. The segment fetch's pregame tier opens
+6 h before puck drop (`DEFAULT_PREGAME_WINDOW_SECONDS`), so tonight's ~00:00Z games first capture at ~18:00Z (noon CST).
+The NHL segment bases include `h2h_3_way`, so a book-quoted period three-way arrives then if the books carry it. Check
+the book-quote log for `segment` p1..p3 after 18:00Z.
+
+Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_venue/threeway.py`): 30 period three-way,
+10 regulation, 137 team totals. Polymarket hand pairing, de-vigged within each three-way (the yes prices sum to ~1.14):
+- regulation: 30 legs, median |gap| 0.021, p90 0.033, mean signed 0.000. Draw leg: +0.022, so the model's tie is a
+  little above the venue.
+- P1 / P2 / P3: 30 legs each, median 0.017 / 0.015 / 0.025, p90 0.035 / 0.032 / 0.042. P3 draw +0.028.
+- team totals (`tsc-...-tt-<club>-Npt5`, yes = over, normalised): 119 pairs, median 0.030, p90 0.080, mean signed +0.003.
+- **2026-12-08 PASS (NHL three-way and team-total rows: agreement with Polymarket, 10 games).** These are rows for
+  matching and display, with edge withheld. Execution's joins must still admit them (lead filed 12-07). The switch is a
+  betting change, so it needs a window plus LOAD YES.
+
+## 2026-12-08 ~9:30 AM CST: regulation draws are over-produced; default-off SYNDICATE_NHL_TIE_WEIGHT built
+
+- Trigger: on 12-08 the sim's regulation draw sat ~0.02 above Polymarket's de-vigged draw on every game (section above).
+- Kalshi OT rule (read from Kalshi's public market rules, 12-09 SJ@LA): KXNHLTEAMTOTAL counts OT goals, and a shootout win
+  credits the winner one goal. KXNHL1P..3P count only that period's goals. Both match hockeysim's settlement, so
+  execution's cc9422b34 joins are rule-consistent on the NHL side.
+- Actual 2026-27 regulation-tie rate: 0.2096 (100 of 477 graded regular-season games went to OT/SO; fleet
+  ingestion cache lastPeriodType). All 485 finals: 0.2103 [0.174, 0.247]. The 2025-26 fit targeted 0.2465.
+- Production's modelled regulation tie: ~0.26 mean (12-08 team_goal_pmfs reg.tie, 10 games: 0.232-0.268). A recompute
+  from the predictions CSV period projections reproduces production within ~0.008 (12-08 validation), giving a mean of 0.2615
+  across the 477 games.
+- Regulation three-way logloss by tie_weight (477 games): 0.7539 (prod) 0.95028 | 0.65 0.94747 | 0.55 0.94532 |
+  0.45 0.94380 | 0.30 0.94299 | 0.0 0.94882. Walk-forward half split (cut at the median date), first 238 / second 239:
+  0.30 0.94652 / 0.94081, 0.45 0.94635 / 0.94258, 0.7539 0.95112 / 0.95072. The lower weight wins in BOTH halves.
+- Side effects at 0.30 vs prod: full-game ML logloss 0.59894 vs 0.60421 (better); the settled total drops ~0.012 goals. The
+  recompute's total bias is -0.50 against production's model_total bias of -0.152 [-0.361, +0.057] (n 477, ~ the book line's
+  -0.176), so the CSV lambdas are not production's for totals. Only tie LEVELS are read from the recompute.
+- Built: `adapters.game_market_calibration` reads SYNDICATE_NHL_TIE_WEIGHT (absent, unparsable or outside [0, 2] gives
+  the fitted 0.7539, byte-identical; the legacy switch still wins). Tests: tests/test_nhl_tie_weight_override.py
+  (6 pass, incl. off != on reachability). Script: scripts/nhl_tie_weight_fit.py.
+- It IS a betting change: the value moves p_home_ml, the puck line and the OT goal in totals. Proposed value 0.40,
+  between the in-sample optimum (0.30) and a pool with 2025-26's 0.2465 rate. It is a 12-22 window item and needs LOAD YES.
+- Pre-registered re-read on or after 12-21: rerun the script on games 12-08..12-20 only (out of sample for this fit).
+  It PASSES if 3-way logloss at 0.40 < at 0.7539 on those games. Otherwise drop the item.
+
+### 2026-12-08 ~9:20 AM CST addendum: tie-weight re-check at PRODUCTION lambda levels (supersedes the logloss table above)
+
+- The CSV period columns are pre-anchor (their recompute's total ran 0.5 goals low). Rescaled per game so the settled total
+  matches production's model_total. Mean regulation tie at 0.7539: 0.2533 (production's 12-08 mean 0.259). At 0.40: 0.2131,
+  vs 0.2096 actual.
+- Walk-forward: the first half (238 g) picks 0.40 (0.94245 vs 0.94564 prod). Out of sample, on the second half (239 g),
+  0.40 scores 0.93905 vs 0.94632 prod (-0.0073 per game). 0.40 is confirmed; the script now applies the rescale.
+- Period draws at production levels, prod weight vs actual (485 g): P1 0.341 vs 0.334, P2 0.309 vs 0.278, P3 0.287 vs 0.250
+  (SE ~0.02). At 0.40: 0.338 / 0.305 / 0.283. So the tie weight barely moves period draws. The P2/P3 excess (P3 z~1.7) is a
+  separate mechanism, a candidate overdispersion or late-game score effect. Lead only; the 12-23 period grade reads it.
+
+### 2026-12-08 ~2:00 PM CST: first period-totals read vs de-vigged books (1 slate, a reading, not a test)
+
+- Model period_pmfs total P(over), minus each book's de-vigged P(over) averaged across books (latest quote per book), on the
+  8 of 9 captured games that match:
+  - P1: -0.029 (19 lines, 0.5-2.5).
+  - P2: -0.057 (28 lines).
+  - P3: -0.034 (21 lines).
+- The model is under the books in every period, most in P2. This agrees with the 477-game actuals (P1+P2 regulation goals
+  ~0.2 light, the model's total ~0.15 under the final). It does NOT agree with P3 being over-weighted relative to the market.
+- Script: C:\tmp\nhl_venue\psplit_2026-12-08.py (date arg). Re-read with >= 3 slates on or after 12-11. A period-level total
+  re-scale (P1/P2 up) is the candidate fix, default-off, only if the gap holds across slates.
+- 2026-12-08 ~3:05 PM CST add-on, same slate with the full game included (9 games): model minus book P(over) is
+  P1 -0.031, P2 -0.059, P3 -0.034, and FULL -0.043 (21 lines, 5.5-6.5). The periods inherit the full-game level gap.
+  Relative to it, only P2 is lower (about -0.016), so this slate shows no period-SPLIT error beyond noise. The fix question is the
+  full-game total level, which anchoring already owns. No build. The 12-11 re-read compares each period's gap against the
+  full-game gap, not against zero. Script: C:\tmp\nhl_venue\psplit_full_2026-12-08.py.
+
+## 2026-12-08 ~4:20 PM CST: NHL PERIOD alt rungs built default-off (SYNDICATE_NHL_PERIOD_RUNG_ROWS)
+
+- Ask: execution counts 75 unmatched Kalshi NHL period alt rungs (spreads "by over 1.5", totals 0.5 / 2.5) and ~104 Polymarket
+  P1-P3 totals and spreads.
+- Built: `model_rungs.add_nhl_rung_rows(..., segments=)` runs the same anchored ladder on each P1-P3 main book row (books now
+  quote p1-p3 totals/spreads on the grid: 10-13 rows per period market on 12-08), shaped by that period's `period_pmfs`
+  total / home-margin PMF, span +/-3 goals, band 0.02-0.98. Edge is withheld by name. Its own switch,
+  SYNDICATE_NHL_PERIOD_RUNG_ROWS, absent = off. With only SYNDICATE_NHL_RUNG_ROWS on, the segments stay {"full"}
+  (byte-identical; tested). The board_enrichment hook passes the switch's segments. Tests: 17 pass in
+  tests/test_nhl_model_rungs.py (5 new).
+- Replay on the 12-08 fleet grid (2,000 rows) + production projections (switch on in the replay only): 269 period rungs on 10 of 10
+  games, refused 0; per period, totals_alt 37-49 and spreads_alt 45-50, including totals 0.5 / 2.5 and spreads +/-1.5 on
+  every game. Script: C:\tmp\nhl_venue\prung_replay_2026-12-08.py.
+- Not a betting change while the edge is withheld. The venue joins must admit segment p1-p3 `*_alt` rows (execution's side).
+  Load with the other NHL row switches in a window.
+- 2026-12-08 ~4:05 PM CST, execution's replay with SYNDICATE_NHL_PERIOD_RUNG_ROWS on needed no join change. Kalshi NHL matched
+  went 1,428 to 1,503 of 1,520, with all 75 period lines matched. Polymarket went 1,533 to 1,647 of 1,789, with all P1-P3 totals and
+  spreads matched. Load it with the other NHL row switches in a window.
+
+## 2026-12-09 ~4:05 PM CST: next cell, the PERIOD 3-WAY DRAW (books overprice the P2 draw?) + PRE-REGISTRATION
+
+- Read (`scripts/nhl_period_draw_vs_book.py`, run on the fleet; 12-08 + 12-09 slates, 12 games, latest quote per book).
+  Mean de-vigged book draw vs the model's period_pmfs draw. Model values are pre-anchor; they are read here, never graded.
+
+  | period | book rows | book draw | model draw | model minus book | actual draw, 485 finals 09-29..12-07 |
+  |---|---|---|---|---|---|
+  | P1 | 72 | 0.321 | 0.343 | +0.023 | 0.334 |
+  | P2 | 57 | **0.324** | 0.310 | -0.014 | **0.278** |
+  | P3 | 52 | 0.254 | 0.287 | +0.033 | 0.250 |
+
+- Reading:
+  - The books price the P2 draw like the P1 draw, ~0.32. This season's P2 finals tie only 0.278 (SE ~0.020 on 485 games), about 2.3 SE below. P1 and P3 book draws sit within ~1 pp of the base rate.
+  - The model is no help here: its P2/P3 draws are also too high (the period-draw read above).
+  - So the candidate cell is a BASE-RATE fade of the P2 draw, not a sim edge. The sim-side fix is the period-draw estimator lead already recorded.
+  - Only 12 book games, so this is a lead, not a cell.
+- PRE-REGISTRATION (frozen now, before window data):
+  - Window: games 2026-12-10..2026-12-30. Read on 12-31 with the player-points grade.
+  - Book: every captured book's last pre-game h2h_3_way p2 quote. Average implied probability, de-vigged.
+  - Outcome: the P2 goal margin from the ingestion-cache landing summary.scoring.
+  - Primary metric: actual P2 draw minus mean book draw, with a game-clustered bootstrap CI95.
+  - CONFIRMED needs both: >= 100 games, and a CI upper bound < 0.
+  - Secondary: the flat dutch of P2 home + P2 away at each game's best captured prices, ROI with CI. This is the only way to bet "no draw" from 3-way prices. A promotable cell needs ROI CI lower > 0.
+  - REFUTED: CI lower > -0.01. INCONCLUSIVE: anything else.
+  - The P1/P3 draws are read alongside as controls, with an expected gap ~0.
+  - Nothing bets on this before a clean pass plus a window with LOAD YES.
+
+## 2026-12-10 ~4:45 PM CST: period-draw estimator fix, HELD-OUT NULL (not built)
+
+- Test: `scripts/nhl_period_draw_fit.py`, run on the fleet.
+  - Data: 503 games from 10-01..12-09, re-simulated at production settings from the rescaled period lambdas, against landing period scoring.
+  - Fit: a per-period draw factor on the first half (251 games, 10-01..11-05), with the removed draw mass given back to home/away pro rata.
+  - Score: the second half (252 games, 11-05..12-09).
+- Train factors: P1 0.945, P2 0.838, P3 0.790 (model draw 0.341/0.309/0.287 vs train actual 0.323/0.259/0.227).
+- Held out, the second half tied MORE: actual 0.337/0.282/0.266 vs model 0.342/0.309/0.288.
+  - The correction does not improve period 3-way logloss in any period: P1 +0.0004, P2 -0.0005 (a hair better), P3 +0.0028 worse.
+  - Every CI95 straddles 0 (P2 [-0.014, +0.013]). Draw Brier is flat to worse.
+  - The same holds at tie weight 0.40.
+- Verdict: the first-half draw deficit did not persist. A fixed draw factor is NOT built, and no switch is added. The model's P2/P3 draws remain ~3 pp high on the pooled season, which is not significant for a factor fit on half of it. Re-test at ~1,000 games (around 01-25).
+- The P2 book-fade pre-registration (above) is unaffected. Second-half P2 actual 0.282 is still below the books' ~0.324 on the 12-08/12-09 sample.
+
+## 2026-12-11 ~6:15 AM CST: Kalshi NHL series the code never references (public series list, read-only)
+
+- **Census.** Kalshi lists 97 hockey series. Game-day NHL series absent from `syndicate/`: KXNHLF10G (goal in the first 10 minutes), KXNHLOT / KXNHLOVERTIME (goes to OT), KXNHL1P/2P/3PBTTS, KXNHLFIRSTGOAL, KXNHLSAVE.
+- **Open tonight** (12-11/12-12 slates, 17 games):
+  - Only **F10G** and **OT** have markets: 17 each, all two-sided. Size is thin: F10G ~900 contracts at the touch, OT 1-9.
+  - BTTS, first goal and SAVE: zero open markets.
+- **Model vs venue vs season:**
+  - **F10G.** Model `p_f10_yes` on tonight's 4 games was 0.557-0.594, against Kalshi mids 0.565-0.600 on the same games (all within ~1 pp). Season actual 0.597 (509 games). The model TIES the venue, so this would be a match-only row with no edge.
+  - **OT.** Kalshi mids ~0.20; season actual 0.204. The model's regulation tie (`team_goal_pmfs.reg.tie`) is 0.21-0.26 tonight: OVER-produced, the same defect `SYNDICATE_NHL_TIE_WEIGHT` targets (12-21 read).
+    - OT is the 3-way draw leg we already price.
+    - Today a model-side OT bet would be the wrong side.
+- **Not built.** Neither is a cell. Adding F10G/OT to the catalogue would add match-only rows; that is execution's call and low value. If tie_weight 0.40 loads, re-check OT vs Kalshi for agreement.
+
+## 2026-12-11 ~3:45 AM CST: OT (regulation tie) vs Kalshi KXNHLOT -- independent support for tie_weight 0.40
+
+- **Script.** `scripts/nhl_ot_vs_kalshi_read.py`, read-only. It re-simulates each game in the 12-11 / 12-12 predictions from its period lambdas: same seed, 40k sims, production empty-net / settlement, tie_weight 0.7539 (live) vs 0.40 (the 12-22 item). The comparison is the Kalshi KXNHLOT mid at ~3:40 AM CST. 16 of 17 games matched; MTL-CBJ had no Kalshi market.
+
+  | | mean P(OT) | mean abs gap to Kalshi |
+  |---|---|---|
+  | live, tw 0.7539 | 0.254 | 0.035 |
+  | tw 0.40 | 0.214 | **0.007** |
+  | Kalshi mid | 0.218 | |
+  | season actual | 0.204 (509 games) | |
+
+  - At 0.40, every game sits within about 1 pp of Kalshi's mid, inside its spread on most of them.
+- **Reading.** This is a price-agreement check, not a graded result: one snapshot, no outcomes. It agrees with the 12-08 three-way read (books' regulation draw) and the season rate. Today the live model over-prices OT by ~3.5-4 pp.
+- The 12-21 tie-weight read remains the gate. This is supporting evidence for it. Nothing changed; betting change no.
+
+## 2026-12-11 ~8:10 AM CST: 12-22 readiness replay of SYNDICATE_NHL_TIE_WEIGHT=0.40 on production inputs
+
+- **Method.** Ran `build_nhl_artifacts.py --date 2026-12-11 --props` on a scratch copy of the fleet's `nhl_source/data`.
+  - The scratch `SYNDICATE_DATA_ROOT` had no store backend and the `PERIOD_PMFS=1` switch set. The fleet was untouched, and the scratch was deleted afterwards.
+  - Arms: off, then `TIE_WEIGHT=0.40`. The on arm also set `CLUB_SAVES_RELIEF=1`, but that has no effect in the producer: it lives in `prop_rungs.py` (board rows behind `PROP_RUNG_ROWS`), and its unit tests cover it.
+- **Result (4 games).** All four games moved:
+
+  | game | P(home ML) off -> on | P(total over) off -> on |
+  |---|---|---|
+  | NYR@DET | 0.5368 -> 0.5388 | 0.4310 -> 0.4262 |
+  | CGY@PHI | 0.5595 -> 0.5628 | 0.3798 -> 0.3745 |
+  | NYI@CAR | 0.7143 -> 0.7242 | 0.4629 -> 0.4600 |
+  | LAK@SJS | 0.4431 -> 0.4400 | 0.4771 -> 0.4716 |
+
+  - Fewer ties push the favourite's moneyline up. Fewer overtime goals push the total down.
+  - The props output had the same 732 rows.
+- **Verdict.** The tie-weight switch is reachable on real inputs, and its direction matches the design. It is ready for 12-22 with LOAD YES.

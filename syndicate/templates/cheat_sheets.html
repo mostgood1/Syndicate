@@ -92,6 +92,7 @@ section.sheet { background: linear-gradient(180deg, color-mix(in srgb, var(--bg2
 .dot.hit { background: var(--hit); }
 .ev { font: 500 13px var(--mono); }
 .ev.gain { color: var(--v-value); } .ev.neg { color: var(--price); }
+.vx { white-space: nowrap; } .vx b.gain { color: var(--v-value); }
 .why { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
 .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding-bottom: 10px; }
 .game { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; display: grid; gap: 6px; }
@@ -141,6 +142,7 @@ td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .chip.beta { color: var(--bg0); background: var(--accent2); vertical-align: 4px; }
 .chip.one_sided_fair { color: var(--viz-model); background: color-mix(in srgb, var(--viz-model) 14%, transparent); }
 .chip.suspect_price { color: var(--viz-price); background: color-mix(in srgb, var(--red) 14%, transparent); }
+.chip.held_out { color: var(--v-neutral); background: var(--v-neutral-bg); }
 table.every td { vertical-align: middle; }
 .vsr { font-weight: 700; white-space: nowrap; } .vsr.hit { color: var(--accent); } .vsr.miss { color: var(--price); }
 .tr { font-weight: 700; white-space: nowrap; } .tr.up { color: var(--accent); } .tr.down { color: var(--price); } .tr.flat { color: var(--muted); }
@@ -316,7 +318,7 @@ const MARKET_WORDS = {player_goal_scorer_anytime: "Anytime goalscorer", player_f
   player_assists: "Assists", player_to_receive_card: "To be carded", player_to_receive_red_card: "Red card"};
 const marketName = m => MARKET_WORDS[m] || String(m || "").replace(/^(player|batter|pitcher)_/, "").replace(/_/g, " ").replace(/\b\w/g, ch => ch.toUpperCase());
 const betText = r => `${marketName(r.market)}${r.side && r.side !== "yes" ? " " + r.side : ""}${r.line != null ? " " + r.line : ""}`;
-const VERDICT = {value: "Value", streak_with_room: "Hot streak", streak_priced_in: "Hot streak", neutral: "Neutral", one_sided_fair: "One-sided price", suspect_price: "Check price"};
+const VERDICT = {value: "Value", streak_with_room: "Hot streak", streak_priced_in: "Hot streak", neutral: "Neutral", one_sided_fair: "One-sided price", suspect_price: "Check price", held_out: "Held out"};
 // Every streak gets ONE colour and its count (user 2026-10-15: "explain the color differences for the hot streaks").
 // Blue "with room" leaned on the form-adjusted estimate, which our backtest says overrates streaks (they ran 2.6 points
 // below the fair price), and both chips read "Hot streak" -- a colour difference nothing explained. The verdict stays
@@ -348,6 +350,19 @@ function formDots(r) {
 }
 const ordinal = n => n + (["th", "st", "nd", "rd"][((n % 100) - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
 // A row that went out on an exported graphic (user 2026-10-17): it stays in its section, graded at the posted price.
+// Exchange prices on a Value row (`venue`, SYNDICATE_SHEETS_VENUE_PRICES, 2026-12-08): what Kalshi and Polymarket price
+// the same bet at, so a manual bet is shopped there first. Bold where the exchange pays more than the best book.
+const VENUE_NAME = {kalshi: "Kalshi", polymarket: "Polymarket"};
+const decOdds = a => a == null ? null : (a > 0 ? 1 + a / 100 : 1 + 100 / -a);
+function venueText(x, bookPrice) {
+  const v = x && x.venue;
+  if (!v) return "";
+  const parts = Object.keys(VENUE_NAME).filter(k => v[k] && v[k].american != null).map(k => {
+    const better = bookPrice != null && decOdds(v[k].american) > decOdds(bookPrice);
+    return `${VENUE_NAME[k]} ${better ? `<b class="gain">${odds(v[k].american)}</b>` : odds(v[k].american)}`;
+  });
+  return parts.length ? `<span class="vx" title="The exchanges' price for this same bet, before any exchange fee">Exchanges: ${parts.join(" · ")}</span>` : "";
+}
 const postedChip = r => r.posted ? `<span class="chip posted no-export" title="On a graphic exported at ${esc(ctTime(r.posted.at))}: ${esc(odds(r.posted.price))} ${esc(r.posted.book || "")}">Posted ${esc(ctTime(r.posted.at))}</span>` : "";
 function propRow(r, i) {
   const c = r.check, dvp = r.dvp ? ` · opp allows the ${ordinal(r.dvp.nth_most)} most ${esc(String(r.dvp.stat).replace("_", " "))} to ${esc(r.pos)}` : "";
@@ -359,7 +374,7 @@ function propRow(r, i) {
     <div class="who">${face(r)}
       <div class="line1">${verdictChip(c)}${live}<b>${esc(r.player)}</b>${r.pos ? `<span class="pos">${esc(r.pos)}</span>` : ""}${postedChip(r)}${card}</div>
       <div class="meta">${clubLine(r)}${r.kickoff_ct ? ` · <span class="kick">${esc(r.kickoff_ct)}</span>` : ""}${dvp}${r.injury ? " · " + esc(r.injury) : ""}</div>
-      <div class="bet">${esc(betText(r))} · ${odds(c.price)} ${esc(c.book || "")}</div></div>
+      <div class="bet">${esc(betText(r))} · ${odds(c.price)} ${esc(c.book || "")}${r.venue ? " · " + venueText(r, c.price) : ""}</div></div>
     <div>${strip(c)}<div class="nums"><span>price <b>${pct(implied(c.price))}</b></span><span>fair <b>${pct(c.p_market)}</b></span><span>model <b>${pct(c.p_model)}</b></span><span>form-adj <b>${pct(c.p_posterior)}</b></span></div></div>
     <div><div class="form" title="The last 10 games on this line, newest first: green cleared it, grey did not">${formDots(r)}</div><div class="nums"><span>L5 <b>${c.form5 ? c.form5.hits + "/" + c.form5.games : "–"}</b></span><span>L10 <b>${c.form10 ? c.form10.hits + "/" + c.form10.games : "–"}</b></span>
       <span class="ev ${ev == null ? "" : ev > 0 ? "gain" : "neg"}">${ev == null ? "no fair line" : "EV " + evs(ev)}</span></div></div>
@@ -671,7 +686,7 @@ function linesTable(d, ids, withGame) {
   const games = Object.fromEntries((d.games || []).map(g => [g.event_id, g]));
   return `<div class="tbl"><table class="every"><thead><tr>${withGame ? "<th>Game</th>" : ""}<th>Market</th><th>Bet</th><th>Best price</th><th>Implies</th><th>Fair</th><th>EV</th><th>Model</th><th>Sim</th><th>Read</th></tr></thead><tbody>${
     ids.map(i => { const g = d.game_lines[i], c = g.check || {}, gm = games[g.event_id] || {};
-      return `<tr data-li="${i}">${withGame ? `<td><span class="ep">${img(src(gm.away_logo_src, gm.away_logo), "mini")}${img(src(gm.home_logo_src, gm.home_logo), "mini")}<span class="pn"><span>${esc(gm.away_team || "")} @ ${esc(gm.home_team || "")}</span><span class="clubs"><span class="kick">${esc(gm.kickoff_ct || "")}</span>${gm.league ? " · " + esc(gm.league) : ""}</span></span></span></td>` : ""}<td>${LINE_MARKET[g.market] || esc(g.market)}</td><td><b>${lineBet(g)}</b></td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")} · ${g.books_quoting} bks</span></td><td class="n">${pct(implied(c.price))}</td><td class="n">${c.verdict === "one_sided_fair" ? "one-sided" : pct(c.p_market)}</td><td class="n"><span class="ev ${c.ev_market > 0 ? "gain" : "neg"}">${c.verdict === "one_sided_fair" ? "–" : evs(c.ev_market)}</span></td><td class="n">${pct(c.p_model)}</td><td class="n">${lineSim(g)}</td><td><span class="chip ${c.verdict}">${VERDICT[c.verdict] || esc(c.verdict)}</span></td></tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr data-li="${i}">${withGame ? `<td><span class="ep">${img(src(gm.away_logo_src, gm.away_logo), "mini")}${img(src(gm.home_logo_src, gm.home_logo), "mini")}<span class="pn"><span>${esc(gm.away_team || "")} @ ${esc(gm.home_team || "")}</span><span class="clubs"><span class="kick">${esc(gm.kickoff_ct || "")}</span>${gm.league ? " · " + esc(gm.league) : ""}</span></span></span></td>` : ""}<td>${LINE_MARKET[g.market] || esc(g.market)}</td><td><b>${lineBet(g)}</b></td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")} · ${g.books_quoting} bks</span>${g.venue ? `<br>${venueText(g, c.price)}` : ""}</td><td class="n">${pct(implied(c.price))}</td><td class="n">${c.verdict === "one_sided_fair" ? "one-sided" : pct(c.p_market)}</td><td class="n"><span class="ev ${c.ev_market > 0 ? "gain" : "neg"}">${c.verdict === "one_sided_fair" ? "–" : evs(c.ev_market)}</span></td><td class="n">${pct(c.p_model)}</td><td class="n">${lineSim(g)}</td><td><span class="chip ${c.verdict}">${VERDICT[c.verdict] || esc(c.verdict)}</span></td></tr>`; }).join("")}</tbody></table></div>`;
 }
 // "Every prop on the sheet" sorts on any column (user 2026-10-15: "ability to sort columns, esp the L5 and L10 so we
 // can see the highest hit rates across everything"). A hit rate needs its sample: a row with fewer than 5 (L5) / 8
@@ -863,7 +878,9 @@ function render() {
   // Rules v7: Consistency is a trend display, not a pick (`consistency_trend`, which the record does not count).
   if (rulesOf(d) >= 7 && (secs.consistency_trend || []).length) html += sectionShell("consistency_trend", "Consistency: recent hit rates, a trend, not a pick", "Every prop with a full 10-game sample that cleared its line 70% of the time or more, with the trend (last 5 against last 10). " + TREND_V7(d, "consistency", "2.6 points under it over 868 bets") + ONE_SIDED_V5 + RECORD("consistency"), `${secs.consistency_trend.length} props`, withAfter("consistency_trend", ids => consistencyTable(d, ids)));
   if ((secs.consistency || []).length) html += sectionShell("consistency", "Consistency: recent hit rates", "Every prop with a full 10-game sample that cleared its line 70% of the time or more, with the trend (last 5 against last 10). We tested consistency across NFL, NBA and MLB: the price already accounts for it, so read the EV column, not the streak." + ONE_SIDED_V5 + RECORD("consistency"), `${secs.consistency.length} props`, withAfter("consistency", ids => consistencyTable(d, ids)));
-  const PVP_V2 = rulesOf(d) >= 2 ? " Featured only when the history points to this bet's side -- on probation since Nov 13, judged by its record." : "";
+  const PVP_V2 = (rulesOf(d) >= 2 ? " Featured only when the history points to this bet's side -- on probation since Nov 13, judged by its record." : "")
+    // Rules v10: a player-vs-player pick also needs a price of 0% EV or better.
+    + (rulesOf(d) >= 10 ? " From rules v10, also only when the price is fair or better (EV 0% or more): since Nov 13 the negative-EV picks here lost value by the close." : "");
   // Rules v9: Matchups is a trend display, not a pick (`matchup_spots_trend`, which the record does not count).
   if (rulesOf(d) >= 9 && (secs.matchup_spots_trend || []).length) html += sectionShell("matchup_spots_trend", "Matchups: his record against this opponent, a trend, not a pick", "Players who have cleared this exact line in two-thirds or more of 3+ games against this opponent, best record first. " + TREND_V9(d) + ONE_SIDED_V5 + RECORD("matchup_spots"), `${secs.matchup_spots_trend.length} props`, withAfter("matchup_spots_trend", ids => matchupTable(d, ids)));
   if ((secs.matchup_spots || []).length) html += sectionShell("matchups", rulesOf(d) >= 2 ? "Matchups: his record against this opponent" : "Matchups: where the defense gives it up", (rulesOf(d) >= 2
@@ -1213,6 +1230,13 @@ const signClass = v => v == null || v === 0 ? "" : v > 0 ? "gain" : "neg";
 // EVERY category that applies to the scorecard's sport, with "No bets yet" where none was featured (user 2026-10-19:
 // "make sure ... the overall scorecards and scorecards by sports show all categories"). Same-game parlays are paper:
 // a won-lost count against what our probabilities said, never units, and never in "All featured picks".
+// THE SHARED CELL GRADE (Amyn 2026-12-08 "yes to both"; SYNDICATE_CELL_GRADE_READERS cheat_sheets=on): the one grade
+// every surface reads, under the section's name. Per sport only (the all-sports table has no single cell).
+function sharedGradeLine(sport, key) {
+  if (META.shared_mode !== "on" || !META.shared_grades || sport === "all") return "";
+  const g = META.shared_grades[`${sport}|${key}`];
+  return g ? `<div class="sub">${esc(g.line)}</div>` : "";
+}
 function recordTable(R, totals, sport) {
   const applies = R.applies;
   const shown = sec => !!totals[sec.key] || sec.key === "featured"
@@ -1224,7 +1248,7 @@ function recordTable(R, totals, sport) {
     keys.map(sec => { const t = totals[sec.key], cls = sec.key === "featured" ? "all" : sec.paper ? "paper" : "";
       if (!t || !t.n && !t.pending) return `<tr class="${cls} none"><td class="lab">${esc(sec.label)}</td><td class="n">0</td><td class="n" colspan="4">No bets yet</td></tr>`;
       if (t.paper) return `<tr class="${cls}"><td class="lab">${esc(sec.label)}</td><td class="n">${t.n}</td><td class="n">${t.w}-${t.l}</td><td class="n">${pctText(t.win_pct)}</td><td class="n" colspan="2">${t.n ? `our probabilities said ${t.expected.toFixed(1)}` : "none settled"}${t.pending ? ` · ${t.pending} pending` : ""} · paper, no units</td></tr>`;
-      return `<tr class="${cls}"><td class="lab">${esc(sec.label)}</td><td class="n">${t.n}</td><td class="n">${t.w}-${t.l}</td><td class="n">${pctText(t.win_pct)}</td><td class="n ${signClass(t.units)}">${unitsText(t.units)}</td><td class="n ${signClass(t.roi_pct)}">${roi(t)}</td></tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr class="${cls}"><td class="lab">${esc(sec.label)}${sharedGradeLine(sport, sec.key)}</td><td class="n">${t.n}</td><td class="n">${t.w}-${t.l}</td><td class="n">${pctText(t.win_pct)}</td><td class="n ${signClass(t.units)}">${unitsText(t.units)}</td><td class="n ${signClass(t.roi_pct)}">${roi(t)}</td></tr>`; }).join("")}</tbody></table></div>`;
 }
 function unitsChart(series) {
   if (series.length < 2) return `<div class="empty">The running line needs two graded days; it starts with the next one.</div>`;

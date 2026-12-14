@@ -317,14 +317,44 @@ def test_venue_price_hidden_counts_a_price_the_live_tag_names_as_shown():
     assert rejected["bad"] == 1
 
 
+def test_venue_price_hidden_matches_a_quarter_order_to_a_segmentless_tag_line():
+    # 12-08: two filled q2 alt orders counted hidden. The verdict document's lines carry no `segment`, and the
+    # check keyed every such line `full`. Now a segment-less line matches on the other five fields, once.
+    base = {"event_id": "e1", "market": "spreads_alt", "player_name": None, "side": "away", "line": -1.5}
+    order = {"orders": [dict(base, segment="q2", book="polymarket", requested_price=-117)]}
+    l2 = scc.layer2_records({"rows": [_l2_row(**base, segment="q2", quote={"fair_probability": 0.5, "bookmaker": "fanduel",
+                                                                          "price": -122, "book_prices": {"fanduel": -122}})]})
+    entry = {"state": "bought", "price": -117}
+
+    def doc(*lines):
+        return {"doc": {"lines": {f"l2_{i}": {**base, **extra, "state": "bought", "venues": {"polymarket": entry}}
+                                  for i, extra in enumerate(lines)}}}
+
+    one = scc.check_venue_price_hidden(order, l2, doc({}))
+    assert (one["bad"], one["shown_in_tag"], one["tag_ambiguous"]) == (0, 1, 0)
+    two = scc.check_venue_price_hidden(order, l2, doc({}, {}))  # the full line and the q2 line both fit: not judged
+    assert (two["bad"], two["shown_in_tag"], two["tag_ambiguous"]) == (0, 0, 1)
+    seg = scc.check_venue_price_hidden(order, l2, doc({"segment": "q2"}, {"segment": "full"}))  # exact key wins
+    assert (seg["bad"], seg["shown_in_tag"], seg["tag_ambiguous"]) == (0, 1, 0)
+    other = scc.check_venue_price_hidden(order, l2, doc({"segment": "q1"}))  # a different quarter never matches
+    assert (other["bad"], other["shown_in_tag"]) == (1, 0)
+
+
 def test_sport_card_bias():
     layer1 = {"games": [{"away_team": "Away Club", "home_team": "Home Club", "rows": [{"market": "h2h", "segment": "full", "consensus": {"away": 100, "home": -120}}]}]}
     fair_away = scc.american_to_prob(100) / (scc.american_to_prob(100) + scc.american_to_prob(-120))
     on_fair = {"games": [{"away_name": "Away Club", "home_name": "Home Club", "betting": {"p_away_win": fair_away}}]}
     biased = {"games": [{"away_name": "Away Club", "home_name": "Home Club", "betting": {"p_away_win": fair_away + 0.05}}]}
     assert scc.check_sport_card_bias(on_fair, layer1)["bad"] == 0
-    out = scc.check_sport_card_bias(biased, layer1)
+    out = scc.check_sport_card_bias(biased, layer1, min_games=1)
     assert out["bad"] == 1 and abs(out["mean_signed_pp"] - 5.0) < 0.01
+    thin = scc.check_sport_card_bias(biased, layer1)  # 1 game < the default 5: reported, not judged
+    assert (thin["bad"], thin["thin"], round(thin["mean_signed_pp"], 2)) == (0, True, 5.0)
+    games = [dict(layer1["games"][0], away_team=f"{c}away", home_team=f"{c}home") for c in "abcde"]
+    cards5 = {"games": [{"away_name": f"{c}away", "home_name": f"{c}home", "betting": {"p_away_win": fair_away + 0.05}}
+                        for c in "abcde"]}
+    five = scc.check_sport_card_bias(cards5, {"games": games})
+    assert (five["n"], five["bad"], five["thin"]) == (5, 1, False)
 
 
 def test_sport_card_bias_skips_games_already_in_play():
@@ -338,7 +368,7 @@ def test_sport_card_bias_skips_games_already_in_play():
     # pregame, or no state at all: still compared
     for extra in ({"state": "pregame"}, {}):
         out = scc.check_sport_card_bias(cards, {"games": [{"away_team": "Away Club", "home_team": "Home Club",
-                                                           "rows": rows, **extra}]})
+                                                           "rows": rows, **extra}]}, min_games=1)
         assert (out["n"], out["bad"], out["skipped_in_play"]) == (1, 1, 0)
 
 

@@ -343,6 +343,14 @@ def build_props_for_date(
     season_avgs = (prop_season_blend.season_averages(_processed_dir(root).parent / "ingestion_cache", date)
                    if blend_on else {})
     blend_counts: Dict[str, int] = {}
+    # Opponent shots-allowed scaling of SOG means (default OFF; a betting change to load):
+    # `syndicate/features/nhl/prop_opp_suppression.py`.
+    from syndicate.features.nhl import prop_opp_suppression
+
+    opp_on = prop_opp_suppression.enabled()
+    opp_table = (prop_opp_suppression.shots_allowed(_processed_dir(root).parent / "ingestion_cache", date)
+                 if opp_on else {})
+    opp_counts: Dict[str, int] = {}
     for g in games:
         line_pids = _match_lines_to_game(g, lines)
         if not line_pids:
@@ -355,6 +363,11 @@ def build_props_for_date(
         projs = build_prop_projections(g, lines=pid_market_line, n_sims=n_sims)
         if blend_on:
             projs = prop_season_blend.apply_season_blend(projs, season_avgs, blend_counts)
+        if opp_on:
+            projs = prop_opp_suppression.apply_opp_suppression(projs, {
+                g.home.name: prop_opp_suppression.opponent_factor(opp_table, g.away.abbrev),
+                g.away.name: prop_opp_suppression.opponent_factor(opp_table, g.home.abbrev),
+            }, opp_counts)
         proj_by_key = {(p.player_id, p.market): p for p in projs}
         game_type = _game_type(g.game_pk)
         starters = {_starter_goalie_id(tuple(g.home_players)), _starter_goalie_id(tuple(g.away_players))}
@@ -403,6 +416,9 @@ def build_props_for_date(
     if blend_on:
         print(f"[hockeysim] NHL_PROP_SEASON_BLEND date={date} players_with_history={len(season_avgs)} "
               f"blended={blend_counts.get('blended', 0)} no_history={blend_counts.get('no_history', 0)}", flush=True)
+    if opp_on:
+        print(f"[hockeysim] NHL_SOG_OPP_SUPPRESSION date={date} teams_with_history={len(opp_table)} "
+              f"scaled={opp_counts.get('scaled', 0)} no_factor={opp_counts.get('no_factor', 0)}", flush=True)
     out_path = (out_dir or _processed_dir(root)) / f"props_recommendations_{date}.csv"
     n = write_props_recommendations_csv(out_path, rows_out)
     write_prop_projections_csv(

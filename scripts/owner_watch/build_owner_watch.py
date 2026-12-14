@@ -143,6 +143,59 @@ LOCAL_EDGE_FEEDS: list[tuple[str, str, float | None]] = [
 ]
 
 # Fleet artifacts per area: (label, glob under the data root, stale after N hours or None = no clock).
+# OWNER_WATCH_NO_GAME_DAY_CLOCK (default off; basketball owner spec 2026-12-10, applied by fleet-ops-owner as the
+# owner-watch-dashboard lane's parent): a stale NBA feed gets 24 h of credit per Eastern date with no scheduled game.
+NO_GAME_DAY_CLOCK_ENV = "OWNER_WATCH_NO_GAME_DAY_CLOCK"
+FEED_SCHEDULES: dict[str, tuple[str, str]] = {
+    "NBA live ledger": ("nba_source/data/processed/schedule_*.csv", "date_est"),
+    "NBA live evidence": ("nba_source/data/processed/schedule_*.csv", "date_est"),
+    "NBA nightly accuracy": ("nba_source/data/processed/schedule_*.csv", "date_est"),
+}
+
+
+@functools.lru_cache(maxsize=8)
+def _schedule_game_dates(root: str, pattern: str, col: str) -> frozenset[str] | None:
+    import csv  # noqa: PLC0415
+    dates: set[str] = set()
+    files = glob.glob(f"{root}/{pattern}")
+    if not files:
+        return None
+    try:
+        for f in files:
+            with open(f, encoding="utf-8", newline="") as fh:
+                for row in csv.DictReader(fh):
+                    v = (row.get(col) or "")[:10]
+                    if v:
+                        dates.add(v)
+    except (OSError, csv.Error):
+        return None
+    return frozenset(dates) if dates else None
+
+
+def no_game_day_credit(st: dict[str, Any], label: str, root: str, now: float) -> dict[str, Any]:
+    """Re-judge a stale feed with 24 h per no-game Eastern date. Pure; returns st or a copy."""
+    if os.environ.get(NO_GAME_DAY_CLOCK_ENV, "").strip() != "1" or st.get("state") != "stale" or label not in FEED_SCHEDULES:
+        return st
+    clock, age_h = st.get("clock"), st.get("age_h")
+    if clock is None or age_h is None:
+        return st
+    games = _schedule_game_dates(root, *FEED_SCHEDULES[label])
+    if not games:
+        return st  # unreadable schedule: no credit, the red stays
+    from zoneinfo import ZoneInfo  # noqa: PLC0415
+    et = ZoneInfo("America/New_York")
+    d = dt.datetime.fromtimestamp(now - age_h * 3600.0, et).date()
+    today = dt.datetime.fromtimestamp(now, et).date()
+    empty = 0
+    while d < today:
+        if d.isoformat() not in games:
+            empty += 1
+        d += dt.timedelta(days=1)
+    if empty == 0 or age_h - 24.0 * empty > clock:
+        return st
+    return {**st, "state": "ok", "no_game_days": empty}
+
+
 AREA_FEEDS: dict[str, list[tuple[str, str, float | None]]] = {
     "mlb": [("live ledger", "mlb_source/data/live_gameline_ledger/*.jsonl", None)],
     "basketball": [("NBA live ledger", "nba_source/data/live_gameline_ledger/*.jsonl", 30),
@@ -1406,7 +1459,8 @@ def build(data_root: str, repo: Path, out_dir: Path) -> tuple[str, dict[str, Any
     feeds = {}
     for a in areas:
         extra = getattr(panels.get(a["area"]), "FEEDS", None) or []
-        feeds[a["area"]] = [dict(label=label, **feed_status(data_root, pat, st, now.timestamp(), str(out_dir)))
+        feeds[a["area"]] = [dict(label=label, **no_game_day_credit(feed_status(data_root, pat, st, now.timestamp(), str(out_dir)),
+                                                               label, data_root, now.timestamp()))
                             for label, pat, st in list(AREA_FEEDS.get(a["area"], [])) + list(extra)]
     stage["feeds"] = round(time.time() - t0, 2)
     scans, acc, timings = {}, {}, {}

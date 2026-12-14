@@ -77,6 +77,11 @@ def _rank_card(game: dict[str, Any], *, league: str, week: int, season: int) -> 
     away_team = str(game.get("away_team") or "Away").strip() or "Away"
     home_team = str(game.get("home_team") or "Home").strip() or "Home"
     projection = game.get("projection") if isinstance(game.get("projection"), dict) else {}
+    # UEFA cups: the display-only live projection when there is no sim (lane uefa-display-sims, 2026-12-09).
+    uefa_live = game.get("uefa_live_projection")
+    display_only = not projection and isinstance(uefa_live, dict)
+    if display_only:
+        projection = uefa_live
     goal_windows = game.get("goal_windows") if isinstance(game.get("goal_windows"), dict) else {}
     live_props = game.get("live_player_props") if isinstance(game.get("live_player_props"), list) else []
     event_id = str(game.get("event_id") or "").strip()
@@ -92,7 +97,8 @@ def _rank_card(game: dict[str, Any], *, league: str, week: int, season: int) -> 
         "title": f"{away_team} @ {home_team}",
         "eyebrow": _clock_label(game.get("half"), game.get("clock_remaining")),
         "badge": f"{game.get('score_away')}-{game.get('score_home')}",
-        "meta": league_display_name(league),
+        "meta": (f"{league_display_name(league)} | DISPLAY projection, not priced" if display_only
+                 else league_display_name(league)),
         "metrics": [
             {"label": "Home win", "value": _fmt_pct(projection.get("home_win_probability"))},
             {"label": "Proj total", "value": _fmt_num(projection.get("projected_final_total"), 2)},

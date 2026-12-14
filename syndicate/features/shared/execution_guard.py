@@ -546,6 +546,39 @@ def _budget_day_of(order: Mapping[str, Any], mode: str) -> str:
     return placed.isoformat() if placed is not None else slate
 
 
+PLACEMENT_DAY_CHECK_ENV = "SYNDICATE_EXECUTION_GUARD_PLACEMENT_DAY_CHECK"
+
+
+def placement_day_check_enabled() -> bool:
+    """ABSENT = OFF. On: a LIVE order's day caps are CHECKED against the day it will be CHARGED to.
+
+    WHY [2026-12-08, lane portfolio-monitor]. Since #707 D2 a live order is charged to its PLACEMENT day (the Central
+    date of `submitted_at`, `_budget_day_of`), but `check_order` and the executor's seed still read the budget of the
+    REQUEST's slate. The two agree only while the slate is Central today. A pass that starts on the old slate before
+    midnight CT and submits after it charges those orders to the new day, which the old-slate check never reads, so
+    the account-wide cap (re-read per order) does not see them for the rest of that pass. Measured 12-08: the live
+    worker switches slates at midnight (last 12-07 pass 05:58:01Z, first 12-08 pass 06:03:37Z), so the exposure is
+    one straddling pass; the same mismatch made three `test_execution_guard` tests fail in CI at ~06:00Z.
+    """
+    raw = str(os.environ.get(PLACEMENT_DAY_CHECK_ENV) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def budget_day_for_check(selected_date: str, mode: str | None = None) -> str:
+    """The day whose spend a NEW order is checked against: the day it will be charged to.
+
+    LIVE with the placement-day budget and `placement_day_check_enabled()`: Central today. Otherwise the slate, as
+    before (paper keeps its slate key; see `_budget_day_of`).
+    """
+    from syndicate.features.shared.execution_ledger import LIVE
+
+    if (mode or LIVE) == LIVE and placement_day_budget_enabled() and placement_day_check_enabled():
+        from syndicate.features.shared.timezone import central_today_iso
+
+        return central_today_iso()
+    return str(selected_date)
+
+
 def spent_today(
     selected_date: str, *, venue: str | None = None, mode: str | None = None
 ) -> dict[str, Any]:
@@ -922,7 +955,7 @@ def check_order(
             "limits": caps,
         }
 
-    selected_date = str(getattr(request, "selected_date", "") or "")
+    selected_date = budget_day_for_check(str(getattr(request, "selected_date", "") or ""), resolved_mode)
     used = (
         dict(already)
         if already is not None

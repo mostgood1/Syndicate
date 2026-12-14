@@ -82,9 +82,41 @@ def _final_for(fin, d, home, away):
     return None
 
 
+def spread_home_covers(home: float, away: float, line) -> float | None:
+    """1.0 / 0.0 if the HOME side covers, None on a push or no line.
+
+    The live_gameline_ledger's spreads `line` is the AWAY-frame line (`live_gameline_ledger.py` v6 note: "P(home
+    covers) at the row's away-frame line"), so home covers when H - A > L. Fixed 2026-12-08 (college basketball's
+    report via the coordinator): this grader scored H - A + L > 0, the home-frame rule, which flips every
+    non-zero-line outcome; the served model agrees with H - A > L on 80 of 81 decisive late NCAAB rows. Spread reads
+    through this grader before 2026-12-08 are void (findings_2026-11-18_product_optimization_program.md §22a).
+    """
+    if line is None:
+        return None
+    margin = float(home) - float(away)
+    if margin == float(line):
+        return None
+    return 1.0 if margin > float(line) else 0.0
+
+
+def _utc(value):
+    """An ISO time as an aware UTC datetime, or None. The ledgers mix "2026-12-08T00:02:56+00:00" (state) with
+    "2026-12-08 00:03:16+00:00" (college quotes): compared as STRINGS, 'T' > ' ' made every same-day college row look
+    stale (found 2026-12-08, lane product-optimization-program)."""
+    import datetime as _dt
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        moment = _dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=_dt.timezone.utc)
+
+
 def _strict_ok(r) -> bool:
-    sa, qu = str(r.get("live_state_as_of") or ""), str(r.get("quote_updated_at") or "")
-    return bool(sa and qu and sa[:19] <= qu[:19])
+    sa, qu = _utc(r.get("live_state_as_of")), _utc(r.get("quote_updated_at"))
+    return bool(sa is not None and qu is not None and sa <= qu)
 
 
 def _ledger_rows(sport, start, end):
@@ -175,9 +207,9 @@ def run_lines(a):
                 continue
             y = 1.0 if H + A > float(L) else 0.0
         elif mk == "spreads":
-            if L is None or H - A + float(L) == 0:
+            y = spread_home_covers(H, A, L)
+            if y is None:
                 continue
-            y = 1.0 if H - A + float(L) > 0 else 0.0
         else:
             if H == A:
                 continue

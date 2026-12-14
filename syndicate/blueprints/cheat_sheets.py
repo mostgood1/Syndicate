@@ -206,6 +206,40 @@ def cheat_sheets_record_api():
     return jsonify(doc), 200
 
 
+def _shared_sheet_grades() -> dict[str, Any]:
+    """THE SHARED CELL GRADE ON THE RECORD PAGE (lane product-optimization-program; Amyn 2026-12-08 "yes to both",
+    docs/ai_context/unify_greens_design.md Part 2). `SYNDICATE_CELL_GRADE_READERS` cheat_sheets=off (absent): nothing.
+    shadow / on: `shared_grades` "<sport>|<section>" -> {status, line} from each section's newest rules version
+    (`sheet:<section>@v<n>`); the page shows the line under the section only when `shared_mode` is "on"."""
+    try:
+        from syndicate.features.shared import cell_grades
+
+        mode = cell_grades.reader_mode("cheat_sheets")
+        if mode == "off":
+            return {}
+        doc = cell_grades.load_latest()
+        out: dict[str, Any] = {}
+        newest: dict[str, tuple[int, dict[str, Any]]] = {}
+        for row in (doc or {}).get("rows") or []:
+            rule = str(row.get("rule") or "")
+            if not rule.startswith("sheet:") or "@v" not in rule:
+                continue
+            section, _, ver = rule[6:].partition("@v")
+            sport = str(row.get("cell_key") or "").split("|")[0]
+            try:
+                v = int(ver)
+            except ValueError:
+                continue
+            key = f"{sport}|{section}"
+            if key not in newest or v > newest[key][0]:
+                newest[key] = (v, row)
+        for key, (_, row) in newest.items():
+            out[key] = {"status": row.get("status"), "line": cell_grades.reason_line(row)}
+        return {"shared_mode": mode, "shared_grades": out}
+    except Exception:  # noqa: BLE001 - the page renders without it
+        return {}
+
+
 @cheat_sheets_bp.get("/cheatsheets/record")
 def cheat_sheets_record_page():
     """The running season record (user 2026-10-15). `scripts/reconcile_cheat_sheets.py` writes `record.json` after
@@ -214,7 +248,7 @@ def cheat_sheets_record_page():
         template = TEMPLATE.read_text(encoding="utf-8")
     except OSError:
         return jsonify({"ok": False, "error": "template missing"}), 500
-    meta = {"mode": "app", "page": "record", "today": _today()}
+    meta = {"mode": "app", "page": "record", "today": _today(), **_shared_sheet_grades()}
     page = cs.render_record_page(template, _record(), logo_src=LOGO_SRC, meta=meta)
     page = page.replace("<!--__SITE_HEAD__-->", render_template_string(_SITE_HEAD), 1)
     page = page.replace("<!--__SITE_HEADER__-->", render_template_string(_SITE_HEADER, active_sport_slug="cheatsheets"), 1)

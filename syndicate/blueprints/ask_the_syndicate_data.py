@@ -3914,6 +3914,151 @@ def _fmt_line(value: float) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Cheat sheets as evidence (default-off)
+# ---------------------------------------------------------------------------
+# The cheat sheets publish each sport's featured bets for the day (`cheatsheets/<sport>/<date>.json`, built by the
+# refresh worker's `scripts/build_cheat_sheets.py`) and the nightly reconcile grades them (each sheet carries its
+# sections' official records in `section_records`; `cheatsheets/scorecard/latest.json` measures each section against
+# the closing price). Ask never read either, so a typed "best bets today" answered from the board alone while the
+# sheets' own picks and their record sat one directory over (user 2026-12-08, "we need to do a better job of unifying
+# the app"). With the switch on, a best-bets / picks / cheat-sheet question also gets today's featured sheet bets and
+# each section's record and close verdict. Plain file reads: no build, no grading on the request path.
+# Absent = off = today's answers, unchanged.
+_ASK_CHEAT_SHEET_EVIDENCE_ENV = "SYNDICATE_ASK_CHEAT_SHEET_EVIDENCE"
+_CHEAT_SHEET_INTENT_WORDS = {"cheat", "sheet", "sheets", "pick", "picks", "best", "bets", "plays", "value"}
+_CHEAT_SHEET_PICKS_PER_SPORT = 8
+_CHEAT_SHEET_VALUE_PER_SPORT = 5
+_CHEAT_SHEET_MAX_SPORTS = 4
+_CHEAT_SHEET_RECORD_SECTIONS = (("picks", "Syndicate picks"), ("price_plays", "Price plays"),
+                                ("value", "Value at the best price"))
+
+
+def _ask_cheat_sheet_evidence_enabled() -> bool:
+    return str(os.environ.get(_ASK_CHEAT_SHEET_EVIDENCE_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _cheat_sheet_root() -> str:
+    from syndicate.features.shared.refresh_state_store import data_root
+
+    return os.path.join(str(data_root()), "cheatsheets")
+
+
+def _cheat_sheet_read_json(path: str) -> dict[str, Any] | None:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            doc = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def _cheat_sheet_sports(root: str, sport: str, day: str) -> list[str]:
+    if sport:
+        return [sport] if os.path.isfile(os.path.join(root, sport, f"{day}.json")) else []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return []
+    return [n for n in names if re.fullmatch(r"[a-z]{2,8}", n) and os.path.isfile(os.path.join(root, n, f"{day}.json"))]
+
+
+def _cheat_sheet_bet_text(player: Any, market: Any, side: Any, line: Any) -> str:
+    line_text = _fmt_line(float(line)) if isinstance(line, (int, float)) else ""
+    return " ".join(str(x) for x in (player, str(side or "").title(), line_text, market) if x not in (None, ""))
+
+
+def _cheat_sheet_price_text(price: Any, book: Any) -> str:
+    from syndicate.features.shared import cheat_sheets as cs
+
+    if not isinstance(price, (int, float)):
+        return ""
+    book_name = cs.BOOK_NAMES.get(str(book or ""), str(book or ""))
+    return f"{int(price):+d}" + (f" ({book_name})" if book_name else "")
+
+
+def _cheat_sheet_close(scorecard: dict[str, Any] | None, sport: str, section: str) -> dict[str, Any] | None:
+    """The scorecard's close reading for one section and sport under the newest rules it holds."""
+    entries = [e for e in ((scorecard or {}).get("close_by_sport") or [])
+               if isinstance(e, dict) and e.get("sport") == sport and e.get("section") == section]
+    return max(entries, key=lambda e: int(e.get("rules") or 0)) if entries else None
+
+
+def _cheat_sheet_evidence(question: str, context: dict[str, Any]) -> dict[str, Any] | None:
+    if not _ask_cheat_sheet_evidence_enabled() or context.get("board_row"):
+        return None
+    words = _question_words(question)
+    if not (words & _CHEAT_SHEET_INTENT_WORDS or _is_ranking_intent_question(words)):
+        return None
+    from syndicate.features.shared import cheat_sheets as cs
+
+    sport = str(context.get("sport_slug") or context.get("sport") or "").strip().lower()
+    day = _prop_selected_date(context)
+    root = _cheat_sheet_root()
+    sports = _cheat_sheet_sports(root, sport, day)[:_CHEAT_SHEET_MAX_SPORTS]
+    if not sports:
+        return None
+    scorecard = _cheat_sheet_read_json(os.path.join(root, "scorecard", "latest.json"))
+    bet_rows: list[list[Any]] = []
+    record_rows: list[list[Any]] = []
+    facts: dict[str, Any] = {"source": "cheat_sheets", "date": day, "sports": {}}
+    newest = ""
+    for name in sports:
+        sheet = _cheat_sheet_read_json(os.path.join(root, name, f"{day}.json"))
+        if not sheet or sheet.get("sport") != name:
+            continue
+        newest = max(newest, str(sheet.get("picks_refreshed_at") or sheet.get("generated_at") or ""))
+        picks = [p for p in (sheet.get("picks") or []) if isinstance(p, dict)]
+        picks.sort(key=lambda p: -float(p.get("ev_pct") or 0.0))
+        for pick in picks[:_CHEAT_SHEET_PICKS_PER_SPORT]:
+            label = pick.get("label") or cs.pick_label(pick)
+            bet_rows.append([name.upper(), "Syndicate pick" if label == cs.PICK_LABEL else "Price play",
+                             _cheat_sheet_bet_text(pick.get("display_name") or pick.get("player_name")
+                                                   or pick.get("matchup"), pick.get("market"), pick.get("side"),
+                                                   pick.get("line")),
+                             _cheat_sheet_price_text(pick.get("price"), pick.get("book")),
+                             _num_text(pick.get("ev_pct"), 1)])
+        rows = sheet.get("rows") or []
+        value_ids = [i for i in ((sheet.get("sections") or {}).get("value") or [])
+                     if isinstance(i, int) and 0 <= i < len(rows)]
+        for i in value_ids[:_CHEAT_SHEET_VALUE_PER_SPORT]:
+            row, check = rows[i], rows[i].get("check") or {}
+            bet_rows.append([name.upper(), "Value at the best price",
+                             _cheat_sheet_bet_text(row.get("player"), row.get("market"), row.get("side"), row.get("line")),
+                             _cheat_sheet_price_text(check.get("price"), check.get("book")),
+                             _num_text(check.get("ev_market"), 1)])
+        records = sheet.get("section_records") or {}
+        sport_facts: dict[str, Any] = {"picks": len(picks), "value": len(value_ids), "records": {}}
+        for key, title in _CHEAT_SHEET_RECORD_SECTIONS:
+            since = records.get(key) if isinstance(records.get(key), dict) else None
+            close = _cheat_sheet_close(scorecard, name, key)
+            if not since and not close:
+                continue
+            recent = (since or {}).get("recent") or {}
+            record_rows.append([
+                name.upper(), title,
+                f"{since.get('w', 0)}-{since.get('l', 0)}" if since else "",
+                _num_text(since.get("roi_pct"), 1) if since else "",
+                _num_text(recent.get("roi_pct"), 1) if recent else "",
+                _num_text(close.get("ev_close_pct"), 2) if close else "",
+                str(close.get("verdict") or "") if close else "",
+            ])
+            sport_facts["records"][key] = {"record": since, "close": close}
+        facts["sports"][name] = sport_facts
+    if not bet_rows and not record_rows:
+        return None
+    tables: list[dict[str, Any]] = []
+    if bet_rows:
+        tables.append({"title": f"Cheat sheet — featured bets, {day}",
+                       "columns": ["Sport", "Section", "Bet", "Price", "EV %"], "rows": bet_rows,
+                       "layer": "market"})
+    if record_rows:
+        tables.append({"title": "Cheat sheet sections — official record and EV at the close",
+                       "columns": ["Sport", "Section", "W-L", "ROI %", "Last 14 d ROI %", "EV at close %", "Close verdict"],
+                       "rows": record_rows, "layer": "track_record"})
+    return {"evidence": facts, "tables": tables, "charts": [], "as_of": newest or day, "sport": sport or None}
+
+
+# ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 
@@ -3933,6 +4078,8 @@ def _fetchers_for_sport(sport: str, question: str) -> list:
     # is listed for every sport for the same reason; it goes before the entity
     # fetchers so `MAX_CHARTS` never cuts the two team charts.
     fetchers: list = [_board_candidates_evidence, _team_trend_evidence]
+    if _ask_cheat_sheet_evidence_enabled():   # self-gating like the two above; listed only when on, so off is today's list
+        fetchers.append(_cheat_sheet_evidence)
     return fetchers + _entity_fetchers_for_sport(sport, question)
 
 

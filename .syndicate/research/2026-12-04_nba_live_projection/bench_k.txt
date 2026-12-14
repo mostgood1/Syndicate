@@ -1,0 +1,10 @@
+env from role refresh-worker keys 329 backend keyvalue
+train map (sim band -> actual): {'0-2': 7.8, '2-4': 9.4, '4-6': 12.9, '6-8': 13.6, '8-10': 14.6, '10-12': 16.1, '12-14': 17.0, '14-16': 18.2, '16-18': 19.8, '18-20': 20.5, '20-22': 22.7, '22-24': 25.4, '24-26': 26.0, '26-28': 27.9, '28-30': 28.6, '30-32': 31.1, '32-34': 31.9, '34-36': 33.3, '36-38': 34.1}
+ALL    n  26892 hit 0.502 | mean p: unscaled 0.451 scaled 0.475 book 0.497 | LL unscaled 0.7031 scaled 0.6842 book 0.6648 | scaled-unscaled CI95 [-0.0306,-0.0102] games 105
+pts    n  10284 hit 0.489 | mean p: unscaled 0.440 scaled 0.468 book 0.489 | LL unscaled 0.6968 scaled 0.6766 book 0.6584 | scaled-unscaled CI95 [-0.0293,-0.0110] games 105
+reb    n   3972 hit 0.496 | mean p: unscaled 0.455 scaled 0.479 book 0.488 | LL unscaled 0.6903 scaled 0.6763 book 0.6586 | scaled-unscaled CI95 [-0.0280,-0.0009] games 105
+ast    n   2668 hit 0.527 | mean p: unscaled 0.442 scaled 0.451 book 0.488 | LL unscaled 0.7144 scaled 0.6984 book 0.6610 | scaled-unscaled CI95 [-0.0428,+0.0057] games 105
+threes n   1951 hit 0.468 | mean p: unscaled 0.455 scaled 0.459 book 0.481 | LL unscaled 0.6970 scaled 0.6867 book 0.6584 | scaled-unscaled CI95 [-0.0196,-0.0029] games 105
+stl    n    999 hit 0.486 | mean p: unscaled 0.498 scaled 0.498 book 0.522 | LL unscaled 0.6881 scaled 0.6886 book 0.6700 | scaled-unscaled CI95 [+0.0000,+0.0013] games 105
+pra    n   7018 hit 0.525 | mean p: unscaled 0.462 scaled 0.494 book 0.518 | LL unscaled 0.7191 scaled 0.6933 book 0.6802 | scaled-unscaled CI95 [-0.0416,-0.0118] games 105
+k>1    n  15903 hit 0.511 | mean p: unscaled 0.427 scaled 0.467 book 0.497 | LL unscaled 0.7241 scaled 0.6922 book 0.6663 | scaled-unscaled CI95 [-0.0512,-0.0166] games 105

@@ -15,8 +15,10 @@ problem.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import os
+import threading
 import time
 from collections.abc import Sequence
 from typing import Any, Mapping
@@ -433,6 +435,69 @@ def run_execution(
                 print(f"[execute_portfolio] PAPER_FLUSH_FAILED {type(exc).__name__}: {exc}", flush=True)
 
 
+PAPER_BUILD_BATCH_ENV = "SYNDICATE_PAPER_BUILD_BATCH"
+_BUILD_BATCH = threading.local()
+
+
+def paper_build_batch_enabled() -> bool:
+    """Default OFF. Lane `portfolio-monitor` `[2026-12-08]`."""
+    return str(os.environ.get(PAPER_BUILD_BATCH_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@contextlib.contextmanager
+def paper_build_batch():
+    """ONE paper-ledger load and ONE write for every paper run inside the block (one board build).
+
+    `PaperLedgerBatch` already made each `run_execution` one read and one write, but a build makes several
+    paper runs (the unrestricted book, each `paper:<venue>` book, each ladder), so it still rewrote the
+    whole ledger once per run that placed anything. Measured by the decision-engine owner 12-08: 3-5
+    rewrites of a 5.9 MB ledger, ~7.2 s a build; the fleet log shows 380 `_persist` writes from the paper
+    path against 19 from settlement. Inside this block the runs share one batch and the write happens at
+    the exit, through the unchanged `_persist` (same compare-and-swap, same three-way merge).
+
+    PAPER ONLY, like the batch itself: a live run never joins it (`PaperLedgerBatch` refuses live), and
+    `_paper_batch_for_run` only shares a batch of the SAME mode. Off (the default), this yields and does
+    nothing, so every run keeps its own batch and flush. Not a betting change: it moves when paper rows
+    are written, never which bets are placed.
+    """
+    if not paper_build_batch_enabled():
+        yield None
+        return
+    holder: dict[str, Any] = {"batch": None}
+    prior = getattr(_BUILD_BATCH, "holder", None)
+    _BUILD_BATCH.holder = holder
+    try:
+        yield holder
+    finally:
+        _BUILD_BATCH.holder = prior
+        batch = holder.get("batch")
+        if batch is not None:
+            try:
+                written = batch.flush()
+                print(f"[execute_portfolio] PAPER_BUILD_BATCH_FLUSHED rows={written}", flush=True)
+            except Exception as exc:  # noqa: BLE001 -- a flush failure must not mask the caller's raise
+                print(f"[execute_portfolio] PAPER_FLUSH_FAILED build_batch {type(exc).__name__}: {exc}", flush=True)
+
+
+def _paper_batch_for_run(mode: str, batches: list[PaperLedgerBatch]) -> tuple[PaperLedgerBatch | None, bool]:
+    """(batch, shared). Live: no batch. Inside `paper_build_batch`: the build's batch, opened by the
+    first paper run. Otherwise a batch of this run's own, flushed by the run as before."""
+    if mode == LIVE:
+        return None, False
+    holder = getattr(_BUILD_BATCH, "holder", None)
+    if holder is not None:
+        batch = holder.get("batch")
+        if batch is None or batch.mode != mode:
+            if batch is not None:
+                batch.flush()
+            batch = PaperLedgerBatch(mode)
+            holder["batch"] = batch
+        return batch, True
+    batch = PaperLedgerBatch(mode)
+    batches.append(batch)
+    return batch, False
+
+
 def _run_execution(
     selected_date: str,
     *,
@@ -764,7 +829,9 @@ def _run_execution(
     # day its budget back; incremented rather than re-read, because a re-read
     # between two placements in the same loop would still miss the one just
     # made if the store lags, and the local count cannot.
-    used = spent_today(normalized, venue=venue, mode=mode)
+    from syndicate.features.shared.execution_guard import budget_day_for_check
+
+    used = spent_today(budget_day_for_check(normalized, mode), venue=venue, mode=mode)
     print(
         f"[execute_portfolio] LIMITS date={normalized} mode={mode} venue={venue} "
         f"already={used} caps={caps}",
@@ -777,9 +844,7 @@ def _run_execution(
     # twice per new order. At 6.1 MB that held refresh-worker's board thread for
     # a median 189-304 s per build. Live keeps its per-order write-ahead through
     # `place_order`: a live row must exist before its send does.
-    batch = PaperLedgerBatch(mode) if mode != LIVE else None
-    if batch is not None:
-        batches.append(batch)
+    batch, shared_batch = _paper_batch_for_run(mode, batches)
     # Paper rows carry their approach tags; live rows keep their exact shape.
     selection = _paper_selection(plan, normalized, bool(scope)) if batch is not None else None
     # THE LADDER IS THE COMPLEMENT OF THE VENUE BOOK, across builds too: a bet the
@@ -1065,6 +1130,29 @@ def _run_execution(
 
                 # Pooled across live venues: the same game on Kalshi and Polymarket is one risk.
                 ec_held = _ec.held_live_orders(_ledger_load().get("orders") or [], event_id=request.event_id)
+                # MANUAL SPORTSBOOK BETS AS HELD LEGS [2026-12-08, lane portfolio-monitor]: Amyn's own DraftKings /
+                # Fanatics bets from the decision engine's "I placed this" log, so automation does not double the
+                # same game and outcome. Off unless SYNDICATE_EVENT_CONCENTRATION_MANUAL_EXPOSURE=shadow|on.
+                from syndicate.features.shared import manual_exposure as _mx
+
+                mx_mode = _mx.mode()
+                mx_legs = _mx.manual_held_legs(request.event_id) if mx_mode != "off" else []
+                if mx_mode == "shadow" and mx_legs:
+                    mx_would = _ec.verdict_for(
+                        request,
+                        list(ec_held) + mx_legs,
+                        cap=_ec.max_event_dollars(),
+                        placed_this_pass=ec_placed.get(request.event_id, ()),
+                    )
+                    print(
+                        f"[execute_portfolio] MANUAL_EXPOSURE_SHADOW event={request.event_id}"
+                        f" manual_legs={len(mx_legs)} manual_dollars={sum(l['requested_stake_dollars'] for l in mx_legs):.2f}"
+                        f" would={mx_would.action} reason={mx_would.reason} stake={mx_would.stake:.2f}"
+                        f" blocking_key={mx_would.blocking_key} -- shadow, order unchanged",
+                        flush=True,
+                    )
+                elif mx_mode == "on" and mx_legs:
+                    ec_held = list(ec_held) + mx_legs
                 ec = _ec.verdict_for(
                     request,
                     ec_held,
@@ -1156,6 +1244,27 @@ def _run_execution(
                 continue
             if routed is not None:
                 request, order_submit = routed.request, routed.submitter
+
+        # LIVE MAKER-ONLY PAUSE [2026-12-08, user decision "Pause now, then earn it", lane
+        # live-paper-first-gate, LOAN of this seam from polymarket-stale-cancel e57d2f616]. With
+        # SYNDICATE_LIVE_MAKER_ONLY=on, a LIVE order that the maker pilot did not route (every
+        # Polymarket order, every Kalshi order the pilot declined) is refused by name. The arm
+        # stays set, so the pilot and live exits keep running. The paper harness runs mode=paper
+        # and never reaches this. Off = byte-identical.
+        if mode == LIVE and batch is None and order_submit is submitter:
+            from syndicate.features.shared import live_maker_only as _maker_only
+
+            if _maker_only.enabled():
+                skipped += 1
+                refused[_maker_only.REFUSAL] = refused.get(_maker_only.REFUSAL, 0) + 1
+                print(
+                    f"[execute_portfolio] LIVE_TAKER_PAUSED venue={venue}"
+                    f" ticker={getattr(request, 'venue_ticker', None)!r} sport={request.sport}"
+                    f" market={request.market} side={request.side}"
+                    f" stake={float(request.requested_stake_dollars):.2f} -- nothing written",
+                    flush=True,
+                )
+                continue
 
         before = batch.status_of(request) if batch is not None else _status_of(request)
         # A REJECTED order never reached the venue, so a fresh attempt is a
@@ -1293,8 +1402,10 @@ def _run_execution(
                 "orders": int(used.get("orders") or 0) + 1,
             }
 
-    if batch is not None:
+    if batch is not None and not shared_batch:
         # Before the summary, so it counts this run's rows as it always has.
+        # A build-scoped batch flushes once at `paper_build_batch`'s exit; until then
+        # `_load` on this thread answers from it, so the summary still counts this run.
         batch.flush()
     summary = ledger_summary(normalized)
     print(
@@ -2325,8 +2436,35 @@ def _polymarket_resolve_market(request) -> tuple | None:
     # checked against the venue's `yesLegIndex` below.
     signed_spread_index = None
     prop = _polymarket_gte_prop(slug, market)
+    # AN NBA SEGMENT WINNER (`polymarket_board_join.NBA_SEGMENT_WINNERS_ENV`, absent = off): a three-way leg priced as
+    # one Yes/No binary per club or draw, so it takes the soccer three-way branch below -- but only while the switch
+    # is on, and only when the slug's ONE segment is this order's own (a first-half order never takes a quarter).
+    three_way_refusal = None
+    if market == "h2h_3_way":
+        from syndicate.features.shared.polymarket_board_join import (
+            parse_slug,
+            three_way_on,
+            venue_three_way_segment,
+        )
 
-    if market in _TOTAL_MARKETS:
+        # The slug's league picks the switch: NBA `SYNDICATE_POLYMARKET_NBA_SEGMENT_WINNERS`, NHL (regulation `reg`
+        # and periods p1-p3) `SYNDICATE_POLYMARKET_NHL_THREE_WAY`. Either absent = this refusal, as before.
+        _tw_parsed = parse_slug(slug) or {}
+        _tw_segment = venue_three_way_segment(_tw_parsed.get("league"), _tw_parsed.get("modifiers") or [])
+        if not three_way_on(_tw_parsed.get("league")):
+            three_way_refusal = "three_way_segment_orders_off"
+        elif _tw_segment is None:
+            three_way_refusal = "three_way_slug_segment_not_admitted"
+        elif str(getattr(request, "segment", None) or "full").strip().lower() != _tw_segment:
+            three_way_refusal = "three_way_slug_segment_is_not_ours"
+
+    if market == "winning_margin":
+        # A WINNING-MARGIN leg (`polymarket_board_join.NBA_WINNING_MARGIN_ENV`) is a Yes/No contract on ONE club's
+        # margin bucket, and an `OrderRequest` carries neither the club nor the bucket, so nothing here can check the
+        # slug describes the position. Refused by name, before the Yes/No branches below could buy it unchecked.
+        # The owner's rows withhold edge, so no order arises today.
+        refusal = "winning_margin_order_cannot_check_club_or_bucket"
+    elif market in _TOTAL_MARKETS:
         # UNAMBIGUOUS. `Over` and `Under` name the side directly, and our own
         # side is already `over`/`under`.
         for position, (name, raw_price) in enumerate(zip(outcomes, prices)):
@@ -2495,7 +2633,9 @@ def _polymarket_resolve_market(request) -> tuple | None:
             break
         if outcome_index is None:
             refusal = "yes_no_side_unpriced"
-    elif market not in _team_outcome_markets():
+    elif three_way_refusal is not None:
+        refusal = three_way_refusal
+    elif market not in _team_outcome_markets() and market != "h2h_3_way":
         # THE SAFETY NET, and the whole reason corners was silent for as long
         # as the join has produced corners matches.
         #

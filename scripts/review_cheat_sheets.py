@@ -56,6 +56,14 @@ MIN_BETS = 30          # below this a record is a reading, never a flag
 FLAG_Z = 2.0           # |ROI / SE| needed to flag
 STALE_HOURS = 26       # the record should be rebuilt every morning
 MIN_GRADED_SHARE = 0.8
+# SOCCER'S "NOT IN THE BOX SCORE" IS A BASE RATE, NOT A FAULT (2026-12-09, lane cheat-sheets). Soccer books price props
+# for whole squads and ESPN's box lists the matchday roster only, so a player who is not in the squad has no stat line.
+# Measured on the fleet's reconciled sheets 11-13..12-08: soccer p50 6.0% of props, p90 11.7%, max 13.9%; the >= 3 count
+# fired on 16 of 19 soccer days, and every other sport sat at 0% on every day (NBA 25, NHL 24, NFL 13, NCAAF 14 days).
+# On 12-05..12-07, 22 of 25 such soccer players were absent from a full matchday roster (real non-squad), 2 were spelling
+# misses. So soccer warns only above its own p90; the other sports keep the >= 3 count.
+NOT_IN_BOX_MIN = 3
+NOT_IN_BOX_SHARE = {"soccer": 0.12}
 RECENT_DAYS = 7
 LABELS = dict(csr.FEATURED)
 BOOT_RESAMPLES = 1000
@@ -316,7 +324,9 @@ def health(sheets_dir: Path, days: list[tuple[dict, dict]], record: Mapping[str,
         void = defaultdict(int)
         for reason in (reconciled[sport][1].get("void") or {}).values():
             void[cs.void_label(reason)] += 1
-        if void.get("Not in the box score", 0) >= 3:
+        not_in_box = void.get("Not in the box score", 0)
+        share_floor = NOT_IN_BOX_SHARE.get(sport)
+        if not_in_box >= NOT_IN_BOX_MIN and (share_floor is None or not_in_box > share_floor * (c.get("props") or 0)):
             # NOT "usually a nickname or spelling" (2026-10-21): on the NCAAF 10-20 sheet all 9 such bets (4 players) were
             # on their team's ESPN roster and absent from the box -- no stat line, so a DNP void cannot be told from a
             # zero. Check the spelling only when a player IS in the box under another name.
