@@ -43,6 +43,44 @@ _LOGGER = logging.getLogger(__name__)
 # one per distinct fixture date in a shard that may hold a month of futures.
 _MAX_GAME_STATE_DATES = 7
 
+# NCAAF NEUTRAL SITES: THE BOOK AND ESPN CAN NAME OPPOSITE HOME TEAMS. Army-Navy
+# 2026-12-12 (Baltimore, neutral) was "Army @ Navy" on OddsAPI and "Navy at Army"
+# on ESPN, so every row of the only game that day stayed unmatched
+# (`unmatched_teams: [Army Black Knights, Navy Midshipmen]`), carried no `game`
+# block, never reached `state=live`, and the live game-line join considered 0 rows:
+# the NCAAF live ledger and nightly accuracy went dark for the day. Bowls are all
+# neutral-site. With this switch on, an NCAAF row that matches no chip as listed is
+# retried with the chip's sides swapped, and the attached block is re-oriented to the
+# ROW (its home_score is the row's home team's score). Default OFF: a game block is
+# what lets live game lines attach, so turning it on can change live bets (a
+# betting change, window only).
+NCAAF_GAME_STATE_SWAP_ENV = "SYNDICATE_NCAAF_GAME_STATE_SWAP"
+
+
+def ncaaf_game_state_swap_enabled(env: Any = None) -> bool:
+    raw = str((os.environ if env is None else env).get(NCAAF_GAME_STATE_SWAP_ENV) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def _swapped_chip(chip: dict) -> dict:
+    """The chip seen from the other side: home/away, scores and line score swapped."""
+    out = dict(chip)
+    out["home"], out["away"] = chip.get("away"), chip.get("home")
+    box = chip.get("linescore")
+    if isinstance(box, dict):
+        box = dict(box)
+        box["home"], box["away"] = (chip.get("linescore") or {}).get("away"), (chip.get("linescore") or {}).get("home")
+        out["linescore"] = box
+    out["orientation"] = "swapped"
+    return out
+
+
+def _swapped_capture(game: dict) -> dict:
+    out = dict(game)
+    for a, b in (("home_team", "away_team"), ("home_abbr", "away_abbr"), ("home_score", "away_score")):
+        out[a], out[b] = game.get(b), game.get(a)
+    return out
+
 
 # A CAPTURED "LIVE" IS TRUSTED ONLY THIS FRESH. The fallback below reads the
 # NCAAF scoreboard capture the poller persists; a record written mid-game and
@@ -376,6 +414,8 @@ def attach_game_state(grid: list, *, sport: str, selected_date: str) -> dict:
     # shortlist (5,359 rows) 15+ minutes in this loop, `teams_match` per row x chip.
     # The per-row logic after the scan (start-time pick, counters) is unchanged.
     pair_scan_memo: dict[tuple[str, str], list] = {}
+    swap_on = sport == "ncaaf" and ncaaf_game_state_swap_enabled()
+    swapped_pairs = 0
     for row in grid:
         home = row.get("home_team")
         away = row.get("away_team")
@@ -395,6 +435,17 @@ def attach_game_state(grid: list, *, sport: str, selected_date: str) -> dict:
                         pair_hits.append(chip)
                 except Exception:
                     continue
+            if not pair_hits and swap_on:
+                for chip in chips:
+                    chip_home = (chip.get("home") or {}) if isinstance(chip.get("home"), dict) else {}
+                    chip_away = (chip.get("away") or {}) if isinstance(chip.get("away"), dict) else {}
+                    try:
+                        if _side_matches(home, chip_away) and _side_matches(away, chip_home):
+                            pair_hits.append(_swapped_chip(chip))
+                    except Exception:
+                        continue
+                if pair_hits:
+                    swapped_pairs += 1
             pair_scan_memo[pair_key] = list(pair_hits)
         if not pair_hits:
             for team in (home, away):
@@ -439,6 +490,9 @@ def attach_game_state(grid: list, *, sport: str, selected_date: str) -> dict:
             # tell a doubleheader's halves apart.
             "game_key": chip.get("game_key") or None,
         }
+        if chip.get("orientation") == "swapped":
+            row["game"]["matchup"] = chip.get("matchup")
+            row["game"]["orientation"] = "swapped"
         segment_score = _segment_score_for_row(sport, row, chip)
         if segment_score is not None:
             row["game"]["segment_score"] = segment_score
@@ -477,6 +531,15 @@ def attach_game_state(grid: list, *, sport: str, selected_date: str) -> dict:
                      and _side_matches(away, {"name": g.get("away_team"), "abbr": g.get("away_abbr")})),
                     None,
                 )
+                if hit is None and swap_on:
+                    hit = next(
+                        (_swapped_capture(g) for g in games
+                         if _side_matches(home, {"name": g.get("away_team"), "abbr": g.get("away_abbr")})
+                         and _side_matches(away, {"name": g.get("home_team"), "abbr": g.get("home_abbr")})),
+                        None,
+                    )
+                    if hit is not None:
+                        swapped_pairs += 1
                 if hit is None:
                     continue
                 block = _game_block_from_capture(hit, fetched_at=fetched_at, now=now_epoch)
@@ -501,6 +564,8 @@ def attach_game_state(grid: list, *, sport: str, selected_date: str) -> dict:
     coverage["rows_refused_other_day_game"] = other_day_game
     if capture_matched:
         coverage["rows_matched_by_capture"] = capture_matched
+    if swap_on:
+        coverage["pairs_matched_swapped"] = swapped_pairs
     # NO CHIPS IS NOT A JOIN FAILURE, and reporting it as one is the exact
     # confusion this field was added to remove. Measured 2026-08-08: NFL
     # returned `chips: 0, unmatched_teams: [20 clubs]`, which reads as a broken
