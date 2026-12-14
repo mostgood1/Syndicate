@@ -20788,3 +20788,9 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. Moved `closed-lane-archive-20261212-2305` (owner ccb7c7b2 245m idle, block 248m) to lanes_closed.md; reading and invariants in log/2026-12-14.md. Ledger only; betting change no.
+
+### closed-lane-archive-20261214-0719 — CLOSED 2026-12-14 (GOAL MET: 1 blocks archived) — opened 2026-12-14 — session 93b7edc6-f83c-4505-b21e-b52174ea9bc0
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 read SAFE for 1 of 1 CLOSED block; moved verbatim to lanes_closed.md with its pointer; invariants match the pre-apply baseline (same 4 contested files).
+- Moved: closed-lane-archive-20261214-0314. Table and Part B reading in .syndicate/log/2026-12-14.md. Scheduled task archive-closed-lanes-0917; betting change no.
