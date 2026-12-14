@@ -1105,6 +1105,12 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # INERT until SYNDICATE_NFL_QB_CHANGE_ADJ=shadow is in the env: absent = off, and off sends no request. ~5 ESPN
     # GETs + 2 per team on a game day; reads the 68 MB pbp once per run (~20 s).
     ScheduledJob("nfl-qb-status", 0, 0, ("scripts/capture_nfl_qb_status.py",), every_minutes=30),
+    # `kalshi-lip-pilot` (lane portfolio-monitor, F24; user 2026-12-14 "go on the portfolio S8"): the Kalshi
+    # liquidity-reward maker pilot, syndicate/features/shared/kalshi_lip_pilot.py. INERT unless
+    # SYNDICATE_KALSHI_LIP_PILOT is `shadow` (public GETs, places nothing) or `live` (post-only bids, $500 ceiling,
+    # only while live + armed + no kill switch). Each start loops a tick a minute for 58 min. `live` is a betting
+    # change: a betting-change window and the user's LOAD YES.
+    ScheduledJob("kalshi-lip-pilot", 0, 0, ("scripts/run_kalshi_lip_pilot.py",), every_minutes=60),
     # `cell-grades` (lane `product-optimization-program`, evaluation owner; user 2026-12-08 05:35Z "Yes do it" to the
     # shared per-cell grade, docs/ai_context/unified_cell_grade_design.md): SHADOW. Reads the scorecard, registry,
     # tournament, cheat-sheet scorecard and slip record already published and writes
