@@ -20703,3 +20703,94 @@ the full block, including any ORPHANED 'to resume' note.
 - Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE for 2 of 3 CLOSED; moved closed-lane-archive-20261210-1440, closed-lane-archive-20261210-1640. ncaaf-bowls WAIT (owner idle 16m). Table in .syndicate/log/2026-12-10.md.
+
+### closed-lane-archive-20261211-0335 — CLOSED 2026-12-11 (GOAL MET: 1 blocks archived) — opened 2026-12-11 — session 0aa2fd8b-428a-4bf4-83f2-831be99901bd
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved closed-lane-archive-20261210-2115 (owner d7e3e7da idle 373m, block 379m); ncaaf-bowls waits (owner 443e058e idle 45m < 240m). Table in `.syndicate/log/2026-12-11.md`.
+
+### closed-lane-archive-20261211-0755 — CLOSED 2026-12-11 (GOAL MET: 1 blocks archived) — opened 2026-12-11 — session 890de5ec-a85a-4769-9012-2218747a7199
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261211-0335` (owner 0aa2fd8b idle 241m, block 257m). Deferred `ncaaf-bowls` (owner 443e058e idle 45m < 240m). Table and invariants in `.syndicate/log/2026-12-11.md`. Betting change no.
+
+### ncaaf-bowls — CLOSED 2026-12-11 (GOAL MET: PR 261 merged 948d04302, display loads at the 12-11 up; owed readings moved to football-owner) — opened 2026-12-09 — session 443e058e-51b8-4f19-ab6d-55388dee9426
+- Area: football
+- Goal: Every FBS bowl and CFP game gets an NCAAF sim (projections, segment distributions, prop projections) behind a default-off switch SYNDICATE_NCAAF_POSTSEASON (off|display|on): display = sims served with betting withheld on postseason games, on = sims price like regular season; backtested on 2024+2025 bowls against the close before any 'on' load
+- Files: syndicate/features/ncaaf/postseason.py (NEW), tests/test_ncaaf_postseason.py (NEW), scripts/generate_smartsim2_ncaaf_projections.py (_postseason_games_for_week + its branch at the top of load_cfbd_games + the POSTSEASON CACHE block in main only; NOT build_projection or the anchor block), syndicate/features/ncaaf/week_state.py (build_week_state postseason bucket only), syndicate/features/football/sim_engine/smartsim2/historical_truth/ncaaf_historical_loader.py (load_games_season only: the with_postseason call), syndicate/features/shared/board_enrichment.py (the NCAAF branch's POSTSEASON DISPLAY GUARD block after the rungs block ONLY), .syndicate/findings_2026-12-09_ncaaf_bowls.md (NEW)
+- Hypothesis: Bowls are mispriced by the regular-season sim (opt-outs, layoffs, coaching changes): the sim's pregame margin error vs the close is larger on bowls than on regular-season neutral-site games, so 'on' needs its own backtest; 'display' is safe because betting is withheld at one choke point
+- Falsification test: On 2024+2025 bowls (92 games), the sim's pregame cover Brier at the close is no worse than on 2025 regular-season neutral-site games (CI includes 0) -> bowls need no special handling beyond the slate fix
+- Verification: Fleet: smartsim2_projections_2026_<postseason key>.csv carries all scheduled FBS bowls; with display, 0 NCAAF postseason recs/edges/live-rail orders; with off, artifacts byte-identical to today
+- Blocked by: none
+- MERGED 2026-12-09 23:26Z (5:26 PM CST): PR #261 squash 948d04302 on main, default-off (user "merge it" 23:25:51Z, answering "Merge PR 261 and set bowl sims to display at the 12-11 restart?"). The display load (REFRESH_WORKER__ + WEB__ SYNDICATE_NCAAF_POSTSEASON=display at the 12-11 up) is NOT yet approved: the user's words named the merge only. Display-only, betting change no. First bowl 12-15 22:30Z. After-load reading: POSTSEASON_CACHE_REFRESH status=refreshed rows>=40, week_state weeks['16'] games>=40, smartsim2_projections_2026_wk16.csv rows, NCAAF_POSTSEASON_DISPLAY_GUARD postseason_edges_withheld on a bowl date, 0 NCAAF postseason pregame bets.
+
+### closed-lane-archive-20261211-1200 — CLOSED 2026-12-11 (GOAL MET: 1 blocks archived) — opened 2026-12-11 — session bc7df3d1-50df-4825-b3df-0d437daf54c2
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261211-0755` (owner 890de5ec idle 241m, block 244m) to lanes_closed.md; `ncaaf-bowls` waited (owner 178m < 240m). Table in log/2026-12-11.md. Betting change no.
+
+### closed-lane-archive-20261211-1305 — CLOSED 2026-12-11 (GOAL MET: 1 block archived) — opened 2026-12-11 — session 8ea0cda6-4e49-4883-a068-fb3933d3946e
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `ncaaf-bowls` (owner 443e058e idle 243m, block last modified 1049m) to lanes_closed.md; deferred `closed-lane-archive-20261211-1200` (owner idle 25m). Reading and bytes in `.syndicate/log/2026-12-11.md`.
+
+### closed-lane-archive-20261211-1645 — CLOSED 2026-12-11 (GOAL MET: 1 blocks archived) — opened 2026-12-11 — session dda3afb0-c079-4f2c-8594-11ed6c0924b6
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved closed-lane-archive-20261211-1200 (owner bc7df3d1 idle 244m, lastmod 282m). Deferred closed-lane-archive-20261211-1305 (owner 8ea0cda6 idle 214m < 240m). Readings in .syndicate/log/2026-12-11.md.
+
+### closed-lane-archive-20261211-2050 — CLOSED 2026-12-11 (GOAL MET: 1 block archived) — opened 2026-12-11 — session 8edd3fdb-5b9b-40bb-8c19-3b933a224e1d
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved closed-lane-archive-20261211-1305 to lanes_closed.md; closed-lane-archive-20261211-1645 waited (owner idle < 240m). Detail in log/2026-12-11.md.
+
+### closed-lane-archive-20261212-0055 — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session 41395bca-e532-4fae-8b0f-18573da1479a
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved closed-lane-archive-20261211-1645 (owner idle 479m, block 243m, SAFE). Waited: closed-lane-archive-20261211-2050 (owner 233m < 240m). Table in .syndicate/log/2026-12-12.md.
+
+### closed-lane-archive-20261212-0500 — CLOSED 2026-12-12 (GOAL MET: 1 block archived) — opened 2026-12-12 — session 850c5ec7-6137-4035-b004-b8461ba143e6
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261211-2050` to lanes_closed.md; `closed-lane-archive-20261212-0055` waited (owner idle 240m, at the bar). Reading and bytes in `.syndicate/log/2026-12-12.md`. Betting change no.
+
+### closed-lane-archive-20261212-0906 — CLOSED 2026-12-12 (GOAL MET: 2 blocks archived) — opened 2026-12-12 — session 1543be82-cbc0-4e4b-95f2-c2c7f9046f62
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 read SAFE for both CLOSED blocks at 15:05Z (9:05 AM CST); archived closed-lane-archive-20261212-0055 and closed-lane-archive-20261212-0500 (claims 514 and OPEN 55 unchanged; invariants: the same 4 contested files as the baseline). Table in `.syndicate/log/2026-12-12.md`.
+
+### closed-lane-archive-20261212-1315 — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session 80d86ec5-486c-4664-838f-cd0da87aee52
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261212-0906` (owner 1543be82 idle 244m, lastmod 249m, owner_liveness SAFE). Table and bytes in `.syndicate/log/2026-12-12.md`. Betting change no.
+
+### closed-lane-archive-20261212-1736 — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session 8cc29dc1-ae3e-4e19-b20a-ce9d78470765
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261212-1315` (owner 80d86ec5 idle 242m, block lastmod 259m; owner_liveness SAFE). Invariants: same 4 contested files as the origin/main baseline. Reading in `.syndicate/log/2026-12-12.md`.
+
+### closed-lane-archive-20261212-2156 — CLOSED 2026-12-12 (GOAL MET: 1 blocks archived) — opened 2026-12-12 — session a58d2bad-bff2-43e1-a1b3-e8e33d8f61c1
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness (--idle-min 240) read SAFE for the only CLOSED block on origin/main; moved `closed-lane-archive-20261212-1736` to lanes_closed.md (lanes.md 455,463 -> 455,111 B before this block). Invariants unchanged vs baseline (same 4 contested files). Reading in `.syndicate/log/2026-12-12.md`.
+
+### closed-lane-archive-20261213-1840 — CLOSED 2026-12-13 (GOAL MET: 1 blocks archived) — opened 2026-12-13 — session f3717aae-f601-45ef-8755-782f80c316f4
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: MET. owner_liveness --idle-min 240 read 1 CLOSED block SAFE; moved `closed-lane-archive-20261212-2156` (owner a58d2bad idle 1225m, lastmod 1242m) to lanes_closed.md. Invariants unchanged vs baseline (4 contested, pre-existing). Reading in `.syndicate/log/2026-12-13.md`.
+
+### closed-lane-archive-20261212-2305 — CLOSED 2026-12-13 (GOAL MET: 1 blocks archived) — opened 2026-12-13 — session ccb7c7b2-c86e-4648-b2a6-8910b249d89c
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness --idle-min 240 SAFE_SLUGS=closed-lane-archive-20261213-1840 (f3717aae 246m, lastmod cc4b3333 262m); moved 1 block to lanes_closed.md; invariants identical to the origin/main baseline (same 4 contested files). Table in .syndicate/log/2026-12-13.md.
+
+### closed-lane-archive-20261214-0314 — CLOSED 2026-12-14 (GOAL MET: 1 blocks archived) — opened 2026-12-14 — session 9a1815ce-2dcb-4c36-98de-276c07e6f42a
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. Moved `closed-lane-archive-20261212-2305` (owner ccb7c7b2 245m idle, block 248m) to lanes_closed.md; reading and invariants in log/2026-12-14.md. Ledger only; betting change no.
+
+### closed-lane-archive-20261214-0719 — CLOSED 2026-12-14 (GOAL MET: 1 blocks archived) — opened 2026-12-14 — session 93b7edc6-f83c-4505-b21e-b52174ea9bc0
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness.py --idle-min 240 read SAFE for 1 of 1 CLOSED block; moved verbatim to lanes_closed.md with its pointer; invariants match the pre-apply baseline (same 4 contested files).
+- Moved: closed-lane-archive-20261214-0314. Table and Part B reading in .syndicate/log/2026-12-14.md. Scheduled task archive-closed-lanes-0917; betting change no.

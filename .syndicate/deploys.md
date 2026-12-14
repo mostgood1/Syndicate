@@ -66278,3 +66278,33 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - measured 04:40:50Z: healthz 200; all 3 roles code=fb2f8719 restarts=0; drain cleared; redis dbsize 20,650 (baseline 20,644); 0 Tracebacks since the down on all roles.
 - env compare (before = run/env_before_1211.json): web +34 / -PORTFOLIO_MAX_POSITIONS; refresh-worker +31 / -LIVE_STAKE_MULTIPLIER, PORTFOLIO_MAX_POSITIONS changed (back to 25); live-odds-worker +23 / -INPLAY_ENTRIES -PORTFOLIO_MAX_POSITIONS, INPLAY_ENTRY_ORDER_DOLLARS changed (5 -> 3). Every added key is a kitted line; LIVE_MAKER_ONLY, KICKOFF_FALLBACK, NFL_PROP_MODEL_HOLD on all 3 roles.
 - verify: per-switch readings in C:\SyndicateProd\w1211_kits\after_up_readings_1211.txt (kickoff_fallback rows, nfl_prop_model_hold_rows, CHEAT_SHEET fleet_env_switches, clv_games, UEFA live projection, JSON fast path, warm paths); recorded in the fleet-ops-owner lane as taken.
+
+## 2026-12-13 01:01Z (7:01 PM CST 12-12) -- READING (no deploy): todo #835 post-load check at Army-Navy 12-12: MET
+- scheduled task ncaaf835-postload-armynavy-1212; checker C:\tmp\t835aw\check_835_postload.sh sha16 0323ed63fe38cdb7 (matches the pin); SINCE 2026-12-08T08:41 (H LOADED 08:41:18Z, BC-093).
+- role env (commit fb2f8719a on all): refresh-worker pid 703 up 7.4 h, live-odds-worker pid 329941 up 1.0 h, web pid 631 up 7.4 h -- each SYNDICATE_LIVE_TOTALS_PROB_SCALE_NCAAF=1, SYNDICATE_NCAAF_LIVE_TOTAL_CALIBRATION=on; no other NCAAF key.
+- ticks 2026-12-12 16:30Z..2026-12-13 02:00Z: 182, live 101 (max games 1, first 20:20:15Z, last 23:21:20Z); total_calibration present 101/101, anchored>0 101/101, max anchored 1, k [1.2, 1.6], kickoff_sims 1, widened/skipped none; refusals game_not_in_progress 1, game_final 1; tick errors 0.
+- damping announce lines since SINCE: 0; refresh-worker logs reach back to 2026-12-06T16:46:51Z (covers the whole load).
+- verify: total_calibration.anchored > 0 on 101 of 101 live Army-Navy ticks, 0 NCAAF_LIVE_BLOWOUT_DAMPING lines.
+- betting change: no (a reading)
+
+## 2026-12-14 02:30Z (8:30 PM CST 12-13) -- ACCOUNTING (no deploy): every refresh-worker restart 12-09..12-13, asked by the board-memory owner -- lane down-kills-supervisor-jobs (fleet-ops-owner)
+- source: ~/syndicate-prod/logs/fleet_events.jsonl (up / down / role_start / role_exit) joined to the Windows System log (1074 restart, 6005/6006, 2004 low virtual memory). All times UTC.
+- 12-09 06:57:05, 07:07:05, 08:01:01 `up` with no `down`: the WSL VM died and the watchdog relaunched the fleet, three times. Cause: host low virtual memory. Windows logged event 2004 at 06:34, 06:47, 06:58, 07:07, 07:34, 07:37, 07:44 and 07:49. Each time the top consumer was a Windows-side python.exe, pid 17868, growing from 37.5 to 52.1 GB. vmmemWSL shrank from 15.8 to 4.0 GB. This matches the 12-09 stray full `pytest tests/` run that held about 33 GB (memory feedback_targeted_test_runs). The process is gone, so its owner can't be confirmed from here. UNCONFIRMED owner; the cause is not the fleet.
+- 12-09 08:29 to 13:29:54: Windows Update reboot plus the ~5 h outage. Already logged (entry "2026-12-09 08:29Z-13:29:54Z").
+- 12-09 14:44:58 down, then 14:46:01 up: the drained ff 6d73b7cc2 -> 013d3ce2d. Already logged.
+- 12-09 19:04:42 `up`: the user restarted the PC. Event 1074 at 19:03:35 was initiated by StartMenuExperienceHost.exe (a Start-menu restart), and the logon task brought the fleet up.
+- 12-10 09:56:28 down, then 10:02:49 up: the weekly "WSL Compact - Weekly" task (user's DiskMaintenance, Thursdays 3:45 AM CST), drained. It's the expected weekly restart (memory project_wsl_compact_weekly).
+- 12-11 04:40:09 down, then 04:40:37 up: the drained ff 013d3ce2d -> fb2f8719a. Already logged.
+- 12-11 09:31:05 `up`: Windows Update rebooted the host undrained. Event 1074 at 09:29:08 shows MoUsoCoreWorker.exe. It killed the 09:15Z data-backup mid-tar; the supervisor reran it at 09:51Z and it landed at 10:29:56Z (22.63 GB). Code and env were unchanged (fb2f8719, bb6ad501). The question of disabling automatic Windows Update restarts is open with the user.
+- 12-12 17:30:33 `up`: the user restarted the PC. Event 1074 at 17:28:56 was StartMenuExperienceHost.exe, and the logon task ran at 17:31. Code and env were unchanged.
+- 12-13 09:15:57 role_exit code 0, `UNCLAIMED_RESTART` (restarts=1): a DESIGNED self-recycle, not a deploy. At 09:15:49 the log shows `BOARD_PROCESS_PARENT_RECYCLE pid=703 parent_rss_mb 1598.3 > threshold 1500, window_utc 09-12, uptime 56,708 s >= 21,600` and `RECYCLE_EXIT reason=board_parent_rss`. The supervisor restarted it in 5 s, and it re-armed at 09:16:04 with boot_head=disk_head=fb2f8719. "UNCLAIMED" only means no deploy claim, which a self-recycle never takes. Board-memory readings should treat these exits as recycles.
+- for board-memory readings: the clean windows on unchanged code+env are 12-11 09:31 -> 12-12 17:30 and 12-12 17:30 -> 12-13 09:15 (then a recycle). No code or env change since 12-11 04:40.
+- betting change: no
+
+## 2026-12-14 18:19Z (12:19 PM CST) -- DRAINED DOWN/UP: ff fb2f8719a -> f50bdfa60 + 3 env lines (NBA props, Ask off switch, ops status page)
+- holder: down-kills-supervisor-jobs (fleet-ops-owner); claims x3; preflight CLEAR x3 at 18:18-18:19Z (refresh-worker with --allow-mid-build: back-to-back daytime board builds never left a gap in 11 min; one ~7 min board build discarded; no MLB sim, no backup, 0 child jobs)
+- why now: moved from the 12-15 08:17Z slot by Amyn 17:40:30Z ("should we do restart now to get it loaded and tested? no games are live"). NOTE: 1 NCAAB + 3 WNCAAB games were live (live-lens ticks paused ~1 min; taker live betting is paused anyway).
+- content: ff to f50bdfa60acf (ride-along fb2f8719a..f50bdfa60: PR 195 log-only counter, PR 284 cheat sheet alert script, surfaces alert script, PR 274 soccer checklist, f50bdfa60 ops status page default-off; all default-off / record-only / scripts). Env appended: LIVE_ODDS_WORKER__SYNDICATE_NBA_LOCAL_TOP_BY_GAME=on (Amyn 14:38:48Z), WEB__SYNDICATE_ASK_LLM_ENABLED=false (Amyn 17:04:01Z; key already absent, no behaviour change), WEB__SYNDICATE_OPS_STATUS=1 (Amyn 17:40:30Z). Backup local_production.env.bak-20261214-181914.
+- measured: down 18:19:19-18:19:39Z; healthz 200 at 18:20:15Z; 3 roles up, restarts 0, code f50bdfa6; env compare: web +ASK_LLM_ENABLED +OPS_STATUS, live-odds-worker +NBA_LOCAL_TOP_BY_GAME, refresh-worker none (only the 3 intended keys); redis dbsize 21508 -> 21539; 0 tracebacks in all 3 role logs; drain cleared.
+- verify: /ops/status and /ops/status.json 302 to sign-in (404 when off; /nope-xyz 404); /nba/api/props 12 cards + 12 sim-view, board picks 38 (17:43Z) -> 46 (18:21Z).
+- betting change: no
