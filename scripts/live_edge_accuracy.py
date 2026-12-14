@@ -247,8 +247,10 @@ def flag_key(flag: Mapping[str, Any]) -> tuple[Any, ...]:
 
 
 def line_key(flag: Mapping[str, Any]) -> tuple[Any, ...]:
-    """flag_key without the side: one priced line of one game."""
-    return flag_key(flag)[:-1]
+    """flag_key without the side: one priced line of one game. Tolerates flags that carry `family` but no
+    `market` (the prereg scripts' flags), and missing event fields."""
+    return (flag.get("sport"), flag.get("event_id") or (flag.get("home_team"), flag.get("away_team")),
+            flag.get("segment"), flag.get("market", flag.get("family")), flag.get("line"))
 
 
 def first_flag_per_line(flags: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
@@ -555,7 +557,7 @@ def summarise(flags: list[Mapping[str, Any]], *, min_games: int, boot: int, rng:
     # variance and understates the CI (lead 2026-12-03); report how much of the cell that is.
     sides: dict[tuple[Any, ...], set[Any]] = defaultdict(set)
     for f in flags:
-        sides[line_key(f)].add(f["side"])
+        sides[line_key(f)].add(f.get("side"))
     out["two_sided_share"] = round(sum(1 for v in sides.values() if len(v) > 1) / len(sides), 4)
     out.update({
         "hit_rate": round(point[0], 4),
