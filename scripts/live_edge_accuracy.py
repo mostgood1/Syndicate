@@ -246,6 +246,22 @@ def flag_key(flag: Mapping[str, Any]) -> tuple[Any, ...]:
             flag["segment"], flag["market"], flag["line"], flag["side"])
 
 
+def line_key(flag: Mapping[str, Any]) -> tuple[Any, ...]:
+    """flag_key without the side: one priced line of one game."""
+    return flag_key(flag)[:-1]
+
+
+def first_flag_per_line(flags: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Keep only the earliest flag on each line, so a line flagged on both sides counts once."""
+    first: dict[tuple[Any, ...], Mapping[str, Any]] = {}
+    for f in flags:
+        key = line_key(f)
+        prev = first.get(key)
+        if prev is None or str(f.get("recorded_at") or "") < str(prev.get("recorded_at") or ""):
+            first[key] = f
+    return list(first.values())
+
+
 def first_sightings(rows: Iterable[Mapping[str, Any]], *, min_edge_pp: float, max_quote_age: float,
                     refusals: dict[str, int]) -> list[dict[str, Any]]:
     """One flag per (event, segment, market, line, side): its earliest `recorded_at`."""
@@ -535,6 +551,12 @@ def summarise(flags: list[Mapping[str, Any]], *, min_games: int, boot: int, rng:
         return hit, fair, model, hit - fair, hit - model, bm - bf
 
     point = stats(list(games.values()))
+    # A line flagged on BOTH sides contributes paired hits that sum to 1, which shrinks the game-level
+    # variance and understates the CI (lead 2026-12-03); report how much of the cell that is.
+    sides: dict[tuple[Any, ...], set[Any]] = defaultdict(set)
+    for f in flags:
+        sides[line_key(f)].add(f["side"])
+    out["two_sided_share"] = round(sum(1 for v in sides.values() if len(v) > 1) / len(sides), 4)
     out.update({
         "hit_rate": round(point[0], 4),
         "mean_fair": round(point[1], 4),
@@ -589,10 +611,16 @@ def build_report(graded: list[dict[str, Any]], *, min_games: int, boot: int, see
         # older quotes is the market's lag, not the model's skill.
         "sport_market_phase_quote_age": lambda f: (f["sport"], f["family"], _scope(f), f["phase"], _age_bucket(f)),
     }
+    # The same market cuts on the first flag per line only (lead 2026-12-03: two-sided lines).
+    one_side = first_flag_per_line(graded)
+    sources: dict[str, list[Mapping[str, Any]]] = {name: graded for name in cuts}
+    for name in ("sport_market", "sport_market_phase"):
+        cuts[f"{name}_first_per_line"] = cuts[name]
+        sources[f"{name}_first_per_line"] = one_side
     report: dict[str, Any] = {}
     for name, keyfn in cuts.items():
         groups: dict[tuple[Any, ...], list[Mapping[str, Any]]] = defaultdict(list)
-        for f in graded:
+        for f in sources[name]:
             key = keyfn(f)
             if key is not None:
                 groups[key].append(f)

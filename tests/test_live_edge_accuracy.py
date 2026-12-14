@@ -191,3 +191,19 @@ def test_soccer_phase_comes_from_the_soccer_finals_clock():
     assert graded[0]["progress_source"] == "soccer_finals_key_events"
     nba = lea.grade_flags([_flag()], finals, {})  # nba: untouched (its finals path is ESPN; stubbed out here)
     assert nba == [] or nba[0]["phase"] == "mid"
+
+
+def test_two_sided_lines_are_counted_and_first_per_line_keeps_one_side():
+    over = dict(_flag(event_id="g1", edge_pp=10.0, recorded_at="2026-12-01T01:00:00+00:00"), hit=True)
+    under = dict(_flag(event_id="g1", edge_pp=-10.0, model_home_win_prob=0.40,
+                       recorded_at="2026-12-01T01:05:00+00:00"), hit=False)
+    lone = dict(_flag(event_id="g2", line=210.5), hit=True)
+    assert over["side"] != under["side"]
+    assert lea.line_key(over) == lea.line_key(under) != lea.line_key(lone)
+    s = lea.summarise([over, under, lone], min_games=20, boot=50, rng=random.Random(3))
+    assert s["two_sided_share"] == 0.5
+    kept = lea.first_flag_per_line([under, over, lone])
+    assert len(kept) == 2 and over in kept and under not in kept
+    report = lea.build_report([over, under, lone], min_games=20, boot=50, seed=1)
+    assert sum(c["n"] for c in report["sport_market_first_per_line"].values()) == 2
+    assert sum(c["n"] for c in report["sport_market"].values()) == 3
