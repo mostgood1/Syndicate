@@ -76,16 +76,6 @@ def main() -> int:
     html = TEMPLATE.replace("__DATA__", blob)
     for target in (OUT, paths.LOCAL_PAGE_COPY, paths.FLEET_PAGE):
         print(publish(html, target))
-    # The local copy's folder (C:\\tmp\\pfmon\\page) also holds findings/readings/performance.json from the retired
-    # artifact build; readers took those 11-20 files for the live register (12-14). Mirror the current ones beside it.
-    for name in ("findings", "readings", "performance"):
-        try:
-            src = paths.PAGE / f"{name}.json"
-            tmp = paths.LOCAL_PAGE_COPY.parent / f"{name}.json.tmp"
-            tmp.write_bytes(src.read_bytes())
-            tmp.replace(paths.LOCAL_PAGE_COPY.parent / f"{name}.json")
-        except OSError as exc:
-            print(f"mirror {name}.json failed: {type(exc).__name__}")
     print(f"{len(html) // 1024} KB, {len(data['readings'])} readings, {len(data['history'])} history days")
     return 0
 
