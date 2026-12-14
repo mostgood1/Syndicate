@@ -1216,3 +1216,27 @@ matching. Tests in tests/test_cell_grade_readers.py. Betting change no.
   - Season-average gap forward +0.24 [-0.75, +1.36].
   - Not proven. Kit `C:\SyndicateProd\research\nba_residual_forward_1213` (copies of the 11-29 extractor with the
     window extended to 12-12).
+
+## §29 Why the fresh-quote shadow reads ~75% stale: the state time is a FETCH time `[2026-12-14 ~9 AM CST, session a9fdc75f]`
+
+- **Two views of 12-12.** In the fleet ledger, 86% of NCAAB full-game rows and 59% of NBA rows pass at zero
+  (`live_state_as_of` minus `quote_updated_at` <= 0). The join's per-build shadow said 67% and 77% stale. Both are right
+  about different populations:
+  - The ledger keeps only rows that MOVED, and a moved row usually has a fresh quote.
+  - A build re-judges every unchanged quote. `liveStateAsOf` advances on every state fetch whether or not anything
+    happened, so an untouched quote turns "stale" a few seconds after each fetch.
+- **The college pricing gate already knew this.** `quote_behind_score_verdict` judges NCAAB against `liveScoreChangedAt`.
+  That was Amyn's decision on 11-06: no measured edge comes from a quote behind a fetch that saw no score change.
+- **Built, record-only.** `tally` now also counts `score_judged` / `score_stale` on the score-change basis, where the
+  lane publishes one (NCAAB today). It appears in the same `LIVE_GREEN_FRESH_QUOTE` line. The stamp and `green_ok` are
+  unchanged. The one-line call site is inside this lane's own fresh-quote block in `live_gameline_join.py` (3195-3201),
+  a file other lanes also claim; nothing else there changed. Tests: test_live_green_fresh_quote (6),
+  test_live_gameline_join (83).
+- **Next.**
+  1. Read the NCAAB score-basis share once this loads (next ff).
+  2. Before the rule can be "on" for other sports, their producers need a score-change time (NBA, NHL, WNCAAB, NCAAF):
+     a lead to each owner.
+  3. The rule's basis becomes the score change where one exists. The grade (`apply_strict`) should take the same basis,
+     re-graded.
+
+Betting change no (display rule is shadow; this is a count).
