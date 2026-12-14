@@ -1201,3 +1201,18 @@ matching. Tests in tests/test_cell_grade_readers.py. Betting change no.
 - **Rule for any edit to those five functions:** the grade may be identical with a switch off, but the history still
   resets. Land such an edit with a plan for the reset (accept it on purpose, or carry the state forward) and not as
   "betting change no".
+
+## §28 Two dated reads, 12-13 `[2026-12-13 ~9 PM CST, session a9fdc75f]`
+
+- **Fresh-quote stale share, 12-12 slate** (refresh-worker `LIVE_GREEN_FRESH_QUOTE`, 12-12 16Z..12-13 08Z):
+  NBA 77.4% (141,798 / 183,134), NCAAB 67.0% (212,706 / 317,693), WNCAAB 77.5% (20,202 / 26,058),
+  NHL 76.2% (8,713 / 11,438), soccer 44.3% (13,554 / 30,605); unknown 0. A zero tolerance strips most college greens:
+  NOT for "on" as written. The ledger carries no state time (`as_of` absent on full-game rows), so a tolerance cannot
+  be re-graded from history yet. Next: a record-only, default-off `quote_state_lead_s` in the ledger.
+- **NBA residual forward** (lead closed): sim residual (projected minus season average), excess per 10%, date bootstrap.
+  - Fit 10-29..11-12 reproduces +6.58 [+1.83, +10.85].
+  - Forward month 11-13..12-12: +1.09 [-1.59, +3.81] (4,241 rows / 28 dates).
+  - 11-29..12-12: +2.33 [-1.65, +5.96] (13 dates).
+  - Season-average gap forward +0.24 [-0.75, +1.36].
+  - Not proven. Kit `C:\SyndicateProd\research\nba_residual_forward_1213` (copies of the 11-29 extractor with the
+    window extended to 12-12).
