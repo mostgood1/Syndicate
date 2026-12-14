@@ -103,3 +103,44 @@ def test_freeze_keeps_the_first_write_only(tmp_path):
     other = tmp_path / "predictions_2026-12-05.csv"
     assert freeze_period_predictions(other, [{"home": "a", "away": "b", "period_pmfs": ""}]) == 0
     assert not period_freeze_path(other).exists()
+
+
+def test_read_jsonl_reads_gzipped_day_and_flags_missing(tmp_path):
+    import gzip
+    import importlib.util
+    from pathlib import Path as _P
+
+    spec = importlib.util.spec_from_file_location(
+        "nhl_period_grade_gz", _P(__file__).resolve().parents[1] / "scripts" / "nhl_period_grade.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    plain = tmp_path / "2026-12-08.jsonl"
+    with gzip.open(tmp_path / "2026-12-08.jsonl.gz", "wt", encoding="utf-8") as fh:
+        fh.write('{"a": 1}\n{"a": 2}\n')
+    assert mod._read_jsonl(plain) == [{"a": 1}, {"a": 2}]
+    assert mod._read_jsonl(tmp_path / "2026-12-09.jsonl") is None
+
+
+def test_period_scale_shadow_arm_is_reachable_and_paired():
+    import importlib.util
+    from pathlib import Path as _P
+
+    spec = importlib.util.spec_from_file_location(
+        "nhl_period_grade_arm", _P(__file__).resolve().parents[1] / "scripts" / "nhl_period_grade.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    row = {"date": "2026-12-08", "home": "A", "away": "B"}
+    for i, (h, a) in enumerate(((0.9, 0.8), (1.05, 1.0), (1.1, 1.0)), start=1):
+        row[f"period{i}_home_proj"], row[f"period{i}_away_proj"] = h, a
+
+    def p1_mean(pm):
+        return sum(k * v for k, v in pm["p1"]["total"].items())
+
+    base = mod.resim_period_pmfs(row, (1.0, 1.0, 1.0), n_sims=4000)
+    again = mod.resim_period_pmfs(row, (1.0, 1.0, 1.0), n_sims=4000)
+    up = mod.resim_period_pmfs(row, (1.2, 1.0, 1.0), n_sims=4000)
+    assert base == again  # fixed seed: the 1,1,1 run is a paired baseline
+    assert p1_mean(up) > p1_mean(base) + 0.15  # off != on
+    assert mod.resim_period_pmfs({"date": "x"}, (1.0, 1.0, 1.0)) is None

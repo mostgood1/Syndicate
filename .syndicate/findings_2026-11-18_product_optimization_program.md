@@ -1154,3 +1154,89 @@ Same state copy and folds as §24, paired against post_mean (game bootstrap 1000
 
 The plain posterior mean (K_FLOOR 0.1) is best or tied in both folds; a 0.2 floor ties, so it is a free safety margin if
 the owner wants one; 0.3 and the midpoint give accuracy back. The §24 lead stands as written. Read-only; betting change no.
+
+## §26 Shared cell grade: one cell, one key; slip rows read; thin rows do not out-vote `[2026-12-11 ~9:30 PM CST 12-10, session a9fdc75f]`
+
+Found checking board PR 278's keys against the fleet's `cell_grades_latest.json` (12-10 12:45Z build, 761 rows):
+
+1. **Spellings.** The scorecard writes NFL props as "passing yards", the registry as "passing_yards"; NHL props reach
+   the scorecard as "goals" and "player_goals" (two cells of one stat). `grade_for` matched raw strings, so
+   `nfl|passing yards|full|pregame` read INSUFFICIENT and never saw the registry's PROVEN_LOSES. New
+   `canonical_cell_key` (lower, market spaces -> "_", NHL "player_" prefix dropped) is the comparison form; rows keep
+   their written key. Fleet effect: 6 NFL pregame prop cells INSUFFICIENT -> PROVEN_LOSES (the registry row);
+   4 NHL cells INSUFFICIENT -> PARITY / UNPROVEN.
+2. **Slip rows.** `rows_from_slip` read `roi` as a fraction and sport/market/phase from the record, but
+   `bet_slip.summarize` writes roi_pct / roi_lo95 / roi_hi95 (percent) and no keys: the 12-10 row was ROI None,
+   CI [-1525, +3742], key `*|*|full|*`. Now reads the record's shape and keys from `bet_slip.GRADE_KEYS`
+   (P_nhl_assists -> `nhl|assists|full|pregame`); the old shape still reads as before.
+3. **`reason_line` crashed** on a metric whose value is None (that slip row): `grade_for` raised. Readers wrap it
+   (the Bet slip in try/except), so the effect was a silently missing grade; it now skips such a metric.
+4. **INSUFFICIENT no longer out-votes a decided row** in the most-cautious merge (it carries no verdict). It still
+   stands when nothing is decided. Fleet effect: 24 cells INSUFFICIENT -> PARITY; none to PROVEN_BEATS, so no green.
+
+All readers are off / shadow (SYNDICATE_CELL_GRADE_READERS), so nothing live changes; board's PR 278 inherits the
+matching. Tests in tests/test_cell_grade_readers.py. Betting change no.
+
+## §27 My default-off grading edit reset the scorecard's whole history `[2026-12-11 ~8:00 AM CST, session a9fdc75f]`
+
+- **Cause.** `publish_model_scorecard.grader_signature` hashes the SOURCE of `bucket_search.grade_population /
+  settle_from_score / scorecard_record` and `layer2_live_scorecard.grade / match_chip`. 5e332c01e (quarter-line
+  grading, default-off) edited `settle_from_score` and `grade`. The 12-11 up loaded it (fb2f8719a), and the 11:30Z run
+  logged `reset grader_signature_changed` (7fed663d478b -> 2723931c97eb). It was the only commit touching those files
+  in 013d3ce2d..fb2f8719a.
+- **Effect.**
+  - All four states reset: v1 3,466 -> 1,135 games, v2 2,677 -> 1,135, plus the optimizer and simgap states. The
+    7-day window now has 1 date.
+  - The cell grades moved: PROVEN_BEATS 9 -> 4 (the five soccer pregame prop model cells went to INSUFFICIENT) and
+    PARITY 183 -> 76.
+  - The live optimizer overlay (`SYNDICATE_OPTIMIZER_OVERLAY`, absent = on) went from NBA prop edge shrinks
+    (factor 0.5-0.8) to empty. That is a betting change outside a window, under the MAKER_ONLY pause.
+- **Recovery prepared.** `C:\SyndicateProd\research\onesided_fair\restore_scorecard_state.py` (dry run OK) restores
+  the four files from `~/syndicate-prod-backup/20261211T095111Z` re-signed to 2723931c97eb, keeping
+  `*.reset-20261211`. A model-scorecard + cell-grades rerun then follows. Asked Amyn via the coordinator; nothing has
+  been applied yet.
+- **Guard.** `reset_refusal` in both publishers, behind `SYNDICATE_SCORECARD_RESET_GUARD` (absent = today's
+  behaviour). With it on, a signature change over a state that holds games makes the job exit 5 without writing,
+  unless `SYNDICATE_SCORECARD_RESET_ACCEPT` names the new core hash. Tests: `tests/test_scorecard_reset_guard.py`.
+- **Rule for any edit to those five functions:** the grade may be identical with a switch off, but the history still
+  resets. Land such an edit with a plan for the reset (accept it on purpose, or carry the state forward) and not as
+  "betting change no".
+
+## §28 Two dated reads, 12-13 `[2026-12-13 ~9 PM CST, session a9fdc75f]`
+
+- **Fresh-quote stale share, 12-12 slate** (refresh-worker `LIVE_GREEN_FRESH_QUOTE`, 12-12 16Z..12-13 08Z):
+  NBA 77.4% (141,798 / 183,134), NCAAB 67.0% (212,706 / 317,693), WNCAAB 77.5% (20,202 / 26,058),
+  NHL 76.2% (8,713 / 11,438), soccer 44.3% (13,554 / 30,605); unknown 0. A zero tolerance strips most college greens:
+  NOT for "on" as written. The ledger carries no state time (`as_of` absent on full-game rows), so a tolerance cannot
+  be re-graded from history yet. Next: a record-only, default-off `quote_state_lead_s` in the ledger.
+- **NBA residual forward** (lead closed): sim residual (projected minus season average), excess per 10%, date bootstrap.
+  - Fit 10-29..11-12 reproduces +6.58 [+1.83, +10.85].
+  - Forward month 11-13..12-12: +1.09 [-1.59, +3.81] (4,241 rows / 28 dates).
+  - 11-29..12-12: +2.33 [-1.65, +5.96] (13 dates).
+  - Season-average gap forward +0.24 [-0.75, +1.36].
+  - Not proven. Kit `C:\SyndicateProd\research\nba_residual_forward_1213` (copies of the 11-29 extractor with the
+    window extended to 12-12).
+
+## §29 Why the fresh-quote shadow reads ~75% stale: the state time is a FETCH time `[2026-12-14 ~9 AM CST, session a9fdc75f]`
+
+- **Two views of 12-12.** In the fleet ledger, 86% of NCAAB full-game rows and 59% of NBA rows pass at zero
+  (`live_state_as_of` minus `quote_updated_at` <= 0). The join's per-build shadow said 67% and 77% stale. Both are right
+  about different populations:
+  - The ledger keeps only rows that MOVED, and a moved row usually has a fresh quote.
+  - A build re-judges every unchanged quote. `liveStateAsOf` advances on every state fetch whether or not anything
+    happened, so an untouched quote turns "stale" a few seconds after each fetch.
+- **The college pricing gate already knew this.** `quote_behind_score_verdict` judges NCAAB against `liveScoreChangedAt`.
+  That was Amyn's decision on 11-06: no measured edge comes from a quote behind a fetch that saw no score change.
+- **Built, record-only.** `tally` now also counts `score_judged` / `score_stale` on the score-change basis, where the
+  lane publishes one (NCAAB today). It appears in the same `LIVE_GREEN_FRESH_QUOTE` line. The stamp and `green_ok` are
+  unchanged. The one-line call site is inside this lane's own fresh-quote block in `live_gameline_join.py` (3195-3201),
+  a file other lanes also claim; nothing else there changed. Tests: test_live_green_fresh_quote (6),
+  test_live_gameline_join (83).
+- **Next.**
+  1. Read the NCAAB score-basis share once this loads (next ff).
+  2. Before the rule can be "on" for other sports, their producers need a score-change time (NBA, NHL, WNCAAB, NCAAF):
+     a lead to each owner.
+  3. The rule's basis becomes the score change where one exists. The grade (`apply_strict`) should take the same basis,
+     re-graded.
+
+Betting change no (display rule is shadow; this is a count).

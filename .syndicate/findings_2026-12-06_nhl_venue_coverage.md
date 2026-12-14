@@ -261,3 +261,49 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   - The same holds at tie weight 0.40.
 - Verdict: the first-half draw deficit did not persist. A fixed draw factor is NOT built, and no switch is added. The model's P2/P3 draws remain ~3 pp high on the pooled season, which is not significant for a factor fit on half of it. Re-test at ~1,000 games (around 01-25).
 - The P2 book-fade pre-registration (above) is unaffected. Second-half P2 actual 0.282 is still below the books' ~0.324 on the 12-08/12-09 sample.
+
+## 2026-12-11 ~6:15 AM CST: Kalshi NHL series the code never references (public series list, read-only)
+
+- **Census.** Kalshi lists 97 hockey series. Game-day NHL series absent from `syndicate/`: KXNHLF10G (goal in the first 10 minutes), KXNHLOT / KXNHLOVERTIME (goes to OT), KXNHL1P/2P/3PBTTS, KXNHLFIRSTGOAL, KXNHLSAVE.
+- **Open tonight** (12-11/12-12 slates, 17 games):
+  - Only **F10G** and **OT** have markets: 17 each, all two-sided. Size is thin: F10G ~900 contracts at the touch, OT 1-9.
+  - BTTS, first goal and SAVE: zero open markets.
+- **Model vs venue vs season:**
+  - **F10G.** Model `p_f10_yes` on tonight's 4 games was 0.557-0.594, against Kalshi mids 0.565-0.600 on the same games (all within ~1 pp). Season actual 0.597 (509 games). The model TIES the venue, so this would be a match-only row with no edge.
+  - **OT.** Kalshi mids ~0.20; season actual 0.204. The model's regulation tie (`team_goal_pmfs.reg.tie`) is 0.21-0.26 tonight: OVER-produced, the same defect `SYNDICATE_NHL_TIE_WEIGHT` targets (12-21 read).
+    - OT is the 3-way draw leg we already price.
+    - Today a model-side OT bet would be the wrong side.
+- **Not built.** Neither is a cell. Adding F10G/OT to the catalogue would add match-only rows; that is execution's call and low value. If tie_weight 0.40 loads, re-check OT vs Kalshi for agreement.
+
+## 2026-12-11 ~3:45 AM CST: OT (regulation tie) vs Kalshi KXNHLOT -- independent support for tie_weight 0.40
+
+- **Script.** `scripts/nhl_ot_vs_kalshi_read.py`, read-only. It re-simulates each game in the 12-11 / 12-12 predictions from its period lambdas: same seed, 40k sims, production empty-net / settlement, tie_weight 0.7539 (live) vs 0.40 (the 12-22 item). The comparison is the Kalshi KXNHLOT mid at ~3:40 AM CST. 16 of 17 games matched; MTL-CBJ had no Kalshi market.
+
+  | | mean P(OT) | mean abs gap to Kalshi |
+  |---|---|---|
+  | live, tw 0.7539 | 0.254 | 0.035 |
+  | tw 0.40 | 0.214 | **0.007** |
+  | Kalshi mid | 0.218 | |
+  | season actual | 0.204 (509 games) | |
+
+  - At 0.40, every game sits within about 1 pp of Kalshi's mid, inside its spread on most of them.
+- **Reading.** This is a price-agreement check, not a graded result: one snapshot, no outcomes. It agrees with the 12-08 three-way read (books' regulation draw) and the season rate. Today the live model over-prices OT by ~3.5-4 pp.
+- The 12-21 tie-weight read remains the gate. This is supporting evidence for it. Nothing changed; betting change no.
+
+## 2026-12-11 ~8:10 AM CST: 12-22 readiness replay of SYNDICATE_NHL_TIE_WEIGHT=0.40 on production inputs
+
+- **Method.** Ran `build_nhl_artifacts.py --date 2026-12-11 --props` on a scratch copy of the fleet's `nhl_source/data`.
+  - The scratch `SYNDICATE_DATA_ROOT` had no store backend and the `PERIOD_PMFS=1` switch set. The fleet was untouched, and the scratch was deleted afterwards.
+  - Arms: off, then `TIE_WEIGHT=0.40`. The on arm also set `CLUB_SAVES_RELIEF=1`, but that has no effect in the producer: it lives in `prop_rungs.py` (board rows behind `PROP_RUNG_ROWS`), and its unit tests cover it.
+- **Result (4 games).** All four games moved:
+
+  | game | P(home ML) off -> on | P(total over) off -> on |
+  |---|---|---|
+  | NYR@DET | 0.5368 -> 0.5388 | 0.4310 -> 0.4262 |
+  | CGY@PHI | 0.5595 -> 0.5628 | 0.3798 -> 0.3745 |
+  | NYI@CAR | 0.7143 -> 0.7242 | 0.4629 -> 0.4600 |
+  | LAK@SJS | 0.4431 -> 0.4400 | 0.4771 -> 0.4716 |
+
+  - Fewer ties push the favourite's moneyline up. Fewer overtime goals push the total down.
+  - The props output had the same 732 rows.
+- **Verdict.** The tie-weight switch is reachable on real inputs, and its direction matches the design. It is ready for 12-22 with LOAD YES.

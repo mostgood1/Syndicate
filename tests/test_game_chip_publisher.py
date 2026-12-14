@@ -16,6 +16,10 @@ import pytest
 
 from syndicate.features.shared import game_chip_publisher as pub
 
+# These tests start the real publisher thread; conftest no-ops it for every
+# other test so a leaked daemon cannot write data/live under later tests.
+pytestmark = pytest.mark.real_chip_publisher
+
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):

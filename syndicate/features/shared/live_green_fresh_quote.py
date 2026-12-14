@@ -74,8 +74,14 @@ def green_ok(lead: Any) -> bool:
     return value == value and value <= 0.0
 
 
-def tally(coverage: dict[str, Any], sport: Any, lead: float | None) -> None:
-    """Per-build counts for the shadow read: rows judged, rows a stale price would lose, rows with no times."""
+def tally(coverage: dict[str, Any], sport: Any, lead: float | None, score_lead: float | None = None) -> None:
+    """Per-build counts for the shadow read: rows judged, rows a stale price would lose, rows with no times.
+
+    `score_lead` (record-only, 2026-12-14): the quote against the last SCORE CHANGE the re-sim saw, where the lane
+    publishes one (`liveScoreChangedAt`, NCAAB today). `lead` is against the state FETCH time, which advances on every
+    fetch whether or not anything happened, so a build that re-shows an unchanged quote counts it stale: 67-82% of
+    judged rows a night on 12-11..12-13 against 14-28% of the deduplicated ledger rows. `score_judged` / `score_stale`
+    count the score basis beside it; nothing here changes the stamp or what `green_ok` decides."""
     key = str(sport or "").strip().lower() or "-"
     counts = coverage.setdefault("fresh_quote", {}).setdefault(key, {"judged": 0, "stale": 0, "unknown": 0})
     counts["judged"] += 1
@@ -83,3 +89,7 @@ def tally(coverage: dict[str, Any], sport: Any, lead: float | None) -> None:
         counts["unknown"] += 1
     elif lead > 0:
         counts["stale"] += 1
+    if score_lead is not None:
+        counts["score_judged"] = counts.get("score_judged", 0) + 1
+        if score_lead > 0:
+            counts["score_stale"] = counts.get("score_stale", 0) + 1

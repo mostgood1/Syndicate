@@ -339,3 +339,74 @@ Board read (`/api/board/layer1?sport=nhl`, 12-11 ~02:35Z, 11 games, 2 pregame):
   - Window: games 12-10..12-30. Bet the model side at the quoted Polymarket price when model minus fair > 0.
   - PASS needs >= 60 games and an ROI CI95 lower bound > 0. It is read on 12-31 beside the book-side grade.
 - Nothing changes on the rail before then.
+
+## 2026-12-10 ~11:00 PM CST: SOG level and dispersion after the blend + opponent fix: no new build
+
+Base: the season blend (0.6 sim / 0.4 season) times opponent factor^0.5, i.e. what loads if both switches load. Held out 11-21..12-09, 140 games. `scripts/nhl_sog_opponent_read.py`, last sections.
+
+- **By line (held out), model / fair / hit:**
+  - 1.5: 0.504 / 0.524 / 0.523
+  - 2.5: 0.421 / 0.447 / 0.413
+  - 3.5: 0.415 / 0.451 / 0.348 (n 158)
+  - The model sits ~2-4 pp under the book's P(over) at every line. Realised hits land between them, or below both at 3.5.
+- **Level alone is NULL.** A Poisson level fit chooses 1.02; held-out paired +0.00016 [-0.0003, +0.0006].
+- **Dispersion "helps" but is not real dispersion.** NB k 4 x level 1.10 cuts held-out Brier minus market from +0.00324 to +0.00148 (paired -0.0018 [-0.0027, -0.0009]). But the unbounded fit runs to k 1.5 x 1.28, the degenerate flat-distribution case the 12-04 section already warned about.
+  - Measured per-player SOG dispersion is near-Poisson: pooled var/mean 1.07 over 240 skaters with 20+ games and mean > 1.5, median NB k ~48.
+  - So k 4 is not the outcome's spread. It mixes over the model's own lambda uncertainty, which is shrinkage toward the market by another route.
+  - That job belongs to the existing cell calibration (#847, `SYNDICATE_CELL_CALIBRATION_DISPLAY` / `_RANK_STAKE`, evaluation's switches) and to board's PR 277 SOG hold. It does not belong in the sim.
+- Not built. The remaining SOG gap needs per-player signal the sim lacks (line deployment changes, PP1 shifts within the game). That is a lead only.
+
+## 2026-12-11 ~3:30 AM CST: next-cell hunt -- SAVES and GOALS props: no cell (read-only)
+
+- **Recorder inventory, pregame first sightings 10-16..12-11.** goals 19.5k, points 17.2k, SOG 16.6k, assists 15.5k, saves 2.2k (largest model-vs-fair gap, 0.10), Polymarket player_* ~1.1k each; game h2h / totals / spreads ~0.7k each.
+- **SAVES** (scorecard settler, 681 over-side lines, 229 games):
+  - Model leans UNDER by 7 pp (lambda 23.2 vs fair-implied 24.1); the over hits at the fair rate.
+  - Brier minus market: <11-21 +0.0193 [+0.0018, +0.0360]; >=11-21 +0.0029 [-0.0126, +0.0185].
+  - A walk-forward level fix (x1.06, fit <11-21) is held-out paired +0.0007 [-0.0138, +0.0162]. NULL, not built.
+  - Same shots-level cause as the SOG section (model team shots 25.7 vs 27.5). If the SOG fixes load on 12-22, re-read saves after.
+- **GOALS** (11,160 graded): ROI betting the model side by edge bucket, both windows:
+  - The [0, 0.02) longshot-over bucket loses ~-48%.
+  - 0.02-0.05 is flat; 0.05-0.10 is -13..-15%.
+  - >= 0.10 is +9.9% on the fit window, but -24.8% [-45.8, -3.6] held out.
+  - No cell.
+- Nothing built; betting change no.
+
+## 2026-12-11 ~6:55 AM CST: 12-22 load-readiness replay -- season blend + SOG opp suppression on PRODUCTION inputs
+
+- **Method.** `scripts/build_nhl_artifacts.py --date 2026-12-11 --props`, run twice: switches off, then `SYNDICATE_NHL_PROP_SEASON_BLEND=1` + `SYNDICATE_NHL_SOG_OPP_SUPPRESSION=1`.
+  - Fleet python, this branch's code (= main e5d4bc743).
+  - Run on a SCRATCH copy of the fleet's `nhl_source/data` (processed, ingestion_cache, props, odds), with `SYNDICATE_DATA_ROOT` pointed at the scratch and `SYNDICATE_NHL_CONFIRMED_GOALIES=off`. Nothing touched the fleet data root. Scratch deleted after.
+- **On-arm log lines:**
+  - `NHL_PROP_SEASON_BLEND players_with_history=823 blended=419 no_history=13`
+  - `NHL_SOG_OPP_SUPPRESSION teams_with_history=32 scaled=144 no_factor=0`
+- **Rows.** 732 = 732, the same keys.
+
+  | market | changed | on/off lambda ratio min / mean / max |
+  |---|---|---|
+  | SOG | 144 / 144 | 0.708 / 1.028 / 1.280 |
+  | ASSISTS | 139 / 144 | 0.700 / 0.987 / 1.436 |
+  | POINTS | 140 / 144 | 0.700 / 0.977 / 1.302 |
+  | GOALS / BLOCKS / SAVES | 0 changed | 1.000 |
+
+  - These match the design: only the blended markets move. SOG rises on average, consistent with the measured under-level.
+- **Verdict.** Both switches are reachable and inert where they should be on real inputs. They are ready for the 12-22 window with LOAD YES.
+
+## 2026-12-14 ~9:30 AM CST: REGISTERED READ, NHL live h2h >=10pp certification (END 12-13) -- NOT CERTIFIED
+
+Ran the registered commands unchanged: `nhl_live_cell_grade.py lines --start 2026-11-05 --end 2026-12-13`, once with `--strict` and once without. The rule is PASS in BOTH windows under the strict filter.
+
+| cell (h2h) | strict | games | dB model-market [95% CI] | LODO | verdict |
+|---|---|---|---|---|---|
+| >=10pp, 11-05..12-13 | yes | 158 | -0.0199 [-0.0388, +0.0004] | -0.0162 | not yet (knife-edge) |
+| >=10pp, 11-19..12-13 | yes | 126 | -0.0230 [-0.0437, -0.0022] | -0.0203 | PASS |
+| >=10pp first q<=120, 11-05.. | yes | 158 | -0.0061 [-0.0207, +0.0079] | -0.0014 | no |
+| >=10pp, 11-05.. | no | 145 | -0.0249 [-0.0457, -0.0027] | -0.0207 | PASS |
+| >=10pp, 11-19.. | no | 110 | -0.0208 [-0.0446, +0.0036] | -0.0174 | not yet |
+| **5-10pp, 11-19..** | **yes** | **149** | **+0.0081 [+0.0002, +0.0162]** | **+0.0098** | **LOSES to market** |
+| repeat per>=2, 11-05.. | yes | 46 | -0.0511 [-0.0911, -0.0119] | -0.0436 | in-sample only |
+
+- **Verdict: NOT CERTIFIED.** The strict filter passes only one of the two windows. The cell stays yellow, and nothing is promoted.
+  - The pre-registered any-sighting forward test (games 12-09..12-22, read 12-23) is the next look.
+  - The effect is stable at about -0.02, but the CI still touches 0 on the full window.
+- **New finding:** under the strict filter, the 5-10pp band LOSES to the market since 11-19. The money path's 2-sigma bar on a 200-sim number (SE ~3.5pp) admits gaps from about 7pp, which is inside this band. Lead filed to the live rail owner. Live is MAKER_ONLY paused from the 12-11 up, so no money flows meanwhile.
+- **Repeat sightings** (per>=2) look strong (-0.051), but they were chosen after seeing the data. Recorded as a hypothesis only.

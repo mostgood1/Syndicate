@@ -142,3 +142,10 @@ calibration cells (w* = 1 is the model as served; w* > 1 means the model is UNDE
   NHL live h2h rows than the ledger. Not chased here.
 - No NHL game-line cell has a served k in `model_cell_calibration.json` (only over-confident cells get one), so the
   live ML over-confidence of Part 1 (model 0.55-0.60 vs hit 0.52-0.56) is not being shrunk by `#847` (d).
+
+## 2026-12-11 ~9:10 AM CST: INTERIM look, puck-line shadow 12-03..12-10 (NOT the pre-registered read; that is 12-17 on 12-03..12-16)
+
+- Ran `nhl_puckline_shadow_grade.py --ledger-root <fleet data root> --start 2026-12-03 --end 2026-12-10`, default flags otherwise, read-only. It found 8 ledger files and graded all 252 would-be bets.
+- **first_bet_per_line (the pre-registered unit):** 191 bets on 62 games. hit 0.524 vs fair 0.582 vs model 0.744. hit-fair -5.8 [-13.6, +1.9], so it is heading to HOLD or FAIL, not PASS. The forward window is losing where the development window (11-17..12-02) won +6.6.
+- **Calibration:** hit-model is -22.1 [-30.0, -14.0]. The live puck-line number is badly OVER-confident, worse than in development (-8.1). Every slice is over-confident, from P1 to P3 and on both sides. Away side vs fair: -11.5 [-21.6, -0.2].
+- **Consequence:** no puck-line shadow -> on proposal is coming. The 12-17 read stays as registered, and nothing is acted on from an interim look. The over-confidence matters for display only: the row is display-only (#773), and no money path reads it.

@@ -200,3 +200,51 @@ def test_one_sided_baseline_cannot_make_proven_beats():
     assert "one_sided_baseline" in row["flags"] and row["status"] != cg.PROVEN_BEATS
     two = cg.rows_from_scorecard(_sc(_cell("nba", "player_points")), None, "x")[0]
     assert two["status"] == cg.PROVEN_BEATS and "one_sided_baseline" not in two["flags"]
+
+
+def test_grade_for_matches_across_market_spellings():
+    from syndicate.features.shared import cell_grades as cg
+
+    assert cg.canonical_cell_key("NFL|Passing Yards|full|pregame") == "nfl|passing_yards|full|pregame"
+    assert cg.canonical_cell_key("nhl|player_goals|full|live") == "nhl|goals|full|live"
+    assert cg.canonical_cell_key("nba|player_points|full|live") == "nba|player_points|full|live"  # NBA keeps it
+    doc = {"generated_at": "2026-12-10T12:45:01Z", "rows": [
+        {"cell_key": "nfl|passing yards|full|pregame", "rule": "model", "status": "PARITY", "status_basis": "roi CI spans 0",
+         "metrics": {}, "sample": {"games": 60}, "flags": [], "source": {"system": "scorecard", "as_of": "2026-12-10"}},
+        {"cell_key": "nfl|passing_yards|full|pregame", "rule": "registry", "status": "PROVEN_LOSES",
+         "status_basis": "registry", "metrics": {}, "sample": {"games": 200}, "flags": [],
+         "source": {"system": "registry", "as_of": "2026-12-10"}}]}
+    g = cg.grade_for("nfl|passing yards|full|pregame", doc=doc)
+    assert g["rows"] == 2
+
+
+def test_reason_line_skips_a_metric_with_no_value():
+    from syndicate.features.shared import cell_grades as cg
+
+    row = {"status": "INSUFFICIENT", "metrics": {"clv_pct": {"value": None, "ci95": None},
+                                                "roi_pct": {"value": 2.5, "ci95": [-1, 6]}}, "sample": {"games": 12}}
+    assert "ROI +2.5" in cg.reason_line(row)
+
+
+def test_slip_rows_read_the_record_shape_bet_slip_writes():
+    from syndicate.features.shared import cell_grades as cg
+
+    rec = {"generated_at": "2026-12-10T14:22:46Z", "rules": {"P_nhl_assists": {
+        "shown": 147, "graded": 99, "games": 13, "roi_pct": 8.68, "roi_lo95": -14.48, "roi_hi95": 31.85,
+        "clv_pct": 1.09, "clv_n": 147}}}
+    row = cg.rows_from_slip(rec, "record.json")[0]
+    assert row["cell_key"] == "nhl|assists|full|pregame" and row["rule"] == "slip:P_nhl_assists"
+    assert row["metrics"]["roi_pct"]["value"] == 8.68 and row["metrics"]["roi_pct"]["ci95"] == [-14.48, 31.85]
+    assert row["metrics"]["clv_pct"]["value"] == 1.09
+
+
+def test_insufficient_row_does_not_outvote_a_decided_one():
+    from syndicate.features.shared import cell_grades as cg
+
+    def r(key, status, games):
+        return {"cell_key": key, "rule": "model", "status": status, "status_basis": "", "metrics": {},
+                "sample": {"games": games}, "flags": [], "source": {"system": "scorecard", "as_of": "2026-12-10"}}
+    doc = {"rows": [r("nhl|points|full|pregame", "PARITY", 200), r("nhl|player_points|full|pregame", "INSUFFICIENT", 9)]}
+    assert cg.grade_for("nhl|points|full|pregame", doc=doc)["status"] == "PARITY"
+    doc = {"rows": [r("nhl|points|full|pregame", "INSUFFICIENT", 9)]}
+    assert cg.grade_for("nhl|points|full|pregame", doc=doc)["status"] == "INSUFFICIENT"

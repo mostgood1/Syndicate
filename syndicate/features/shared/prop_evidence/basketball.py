@@ -318,8 +318,10 @@ def _box_index(sport: str, sources: list[Path]) -> tuple[list[tuple], dict[str, 
     cache[key] = index
     # Once per index build (a cold read cache), both modes: the switch's reachability marker, and how many
     # parsed source rows the read cache now holds (0 for these sources when streaming).
-    held = sum(len(value) for cache_key, value in cache.items()
-               if isinstance(cache_key, tuple) and cache_key and cache_key[0] == "csv" and isinstance(value, list))
+    # Only THESE sources' parsed rows: other readers in the same build (team stats, props recommendations)
+    # share the read cache, and counting them read as rows the switch failed to drop (12-08 reading, 27% of
+    # builds "held" up to 379,728 rows with stream=on).
+    held = sum(len(cache.get(("csv", part)) or ()) for part in signature)
     print(
         f"[prop_evidence] BOX_INDEX_BUILT sport={sport} stream={'on' if stream else 'off'} sources={len(sources)} "
         f"rows={len(rows)} cache_csv_rows={held} seconds={time.perf_counter() - built_started:.2f}",

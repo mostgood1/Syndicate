@@ -65,3 +65,108 @@ the env load goes in a betting-change window with the user's LOAD YES. The code 
   regex. Registering a venue for period lines IS a betting change (it makes them placeable).
 - board owner: render `display_prob_over` in the pregame model cell for display-only rows (today the cell reads
   `model_prob_over` only), clearly marked unmeasured.
+
+## 2026-12-10 ~11:45 PM CST: interim look (NOT the pre-registered read) + a grader fix
+
+- **Grader fix.** `nhl_period_grade.py` read only `book_quotes/<date>.jsonl`. The fleet gzips past days to
+  `.jsonl.gz`, so every older day graded as silently EMPTY. First run 12-08..12-10: 12-10 only (11 games). It now
+  reads `.jsonl.gz` too and counts a `no_book_quotes_file` refusal when neither file exists. The test is in
+  `tests/test_nhl_period_grade.py`. Scoring is unchanged. This IS the grader the pre-registered read uses; without
+  the fix, the 12-23 read would have graded only its last day.
+- **Load day.** L = 12-08 (LOAD YES 12-07, item Y). Pre-registered window: slates 12-09..12-22, read on or after
+  **12-23**. A read on 12-11 is not a valid look.
+- **Interim, descriptive only** (12-08..12-10, 24 games, 198 obs, fleet copy, frozen first writes):
+
+  | cell | dBrier vs market | CI95 | w* |
+  |---|---|---|---|
+  | all | +0.0064 | [+0.0014, +0.0113] | -1.7 |
+  | h2h | +0.0083 | [+0.0028, +0.0139] | |
+  | spreads | +0.0072 | [-0.0002, +0.0153] | |
+  | totals | +0.0041 | [-0.0063, +0.0138] | |
+  | p1 | +0.0084 | | |
+  | p2 | +0.0037 | | |
+  | p3 | +0.0072 | | |
+
+- **Reading.** Already losing to the market, and w* < 0: where the model disagrees with the books, the books are
+  right. This matches the 12-09 under-bias read (model P(over) 3-7 pp below books in every period).
+- Period lines stay display only. No betting proposal is in prospect unless the 12-23 read says NOT_LOSING.
+
+## 2026-12-11 ~12:30 AM CST: period level bias, diagnosed, + a SHADOW arm pre-registered
+
+- **Diagnosis** (`scripts/nhl_period_level_read.py`, fleet, regular season, landing files):
+
+  | | P1 | P2 | P3 | regulation | final |
+  |---|---|---|---|---|---|
+  | actual, 477 games, 10-01..12-07 | 1.839 | 2.168 | 2.134 | 6.140 | 6.350 |
+  | model period lambdas, same games | 1.735 | 2.064 | 2.136 | 5.935 | model_total 6.198 |
+
+  - The lambdas come from `predictions_<date>.csv`, which is rewritten post-game. That is acceptable for a mean only; nothing is graded off it.
+  - Frozen pmf means on 12-08..12-10 (P3 includes empty-net goals): 1.70 / 2.03 / 2.18. The books' implied Poisson means on the same games: 1.83 / 2.15 / 2.25, close to the actuals.
+  - So the period lambdas are ~0.2 goals per game LOW, all of it in P1 and P2. The likely cause: `regulation_scale` 0.9398 and `league_baseline_goals_per_60` 3.1269 were fit on 2025-26, and 2026-27 scores more (final 6.35 vs 6.25).
+  - This also explains the 12-09 "model P(over) below books in every period" read and part of the interim loss.
+- **Not built into the engine.** `regulation_scale` is fitted jointly with `tie_weight` and `empty_net_p` (model_engine_standard: a mechanism change requires a re-fit). The `SYNDICATE_NHL_TIE_WEIGHT=0.40` window item interacts with it.
+- **SHADOW ARM, PRE-REGISTERED NOW** (12-11 ~12:30 AM CST). Multipliers frozen from games through 12-07 only: actual/model = **P1 1.060, P2 1.050, P3 1.000**.
+  - The grader's new `--period-scale p1,p2,p3` re-simulates each frozen game from its own lambdas times the multipliers, using the production calibration and a fixed seed per game. `1,1,1` is the paired baseline.
+  - Smoke test on 12-08 only (outside the window, 10 games): frozen +0.0079, re-sim 1,1,1 +0.0075, arm +0.0058. The re-sim reproduces the frozen pmfs.
+  - No in-window day was looked at with the arm.
+  - Read on or after **12-23**, on the same window as the served read (slates 12-09..12-22), with three runs: default (served), `--period-scale 1,1,1` and `--period-scale 1.060,1.050,1.000`.
+  - Score: the paired per-observation Brier difference arm minus re-sim baseline, game-clustered bootstrap 2000 draws, seed 7, pooled "all" cell.
+  - **PASS** = CI95 upper < 0, AND the arm's own verdict vs the market is not LOSES_TO_MARKET.
+  - A pass makes a default-off engine change (a period-level factor fitted with tie_weight), a betting change for a later window with LOAD YES. A fail closes this.
+
+## 2026-12-11 ~12:50 AM CST: the same level gap reaches full-game totals (note for the 12-21 tie-weight read)
+
+- **Season level gap.** Model `model_total` is 6.198 against an actual final of 6.350 (477 games through 12-07).
+- **Anchored full-game P(over) on the freeze rows** (12-08..12-10; only 10 rows had a market at the first write): model 0.448 vs the book's fair 0.497 at lines 5.5-6.5. The model leans UNDER by ~5 pp even after `anchor_weight` 0.35.
+- **Consequence for 12-21.** The tie-weight 0.40 item moves mass off low-scoring regulation ties, so it raises P(over). Part of what it "fixes" may be this level gap rather than tie frequency.
+  - The 12-21 read should report the mean model-minus-fair P(over) on full-game totals before and after, beside its Brier.
+  - A tie-weight pass that comes only from the level gap should be re-fitted jointly with `regulation_scale`, not loaded alone.
+- Read-only; nothing changed.
+
+## 2026-12-11 ~2:15 AM CST: joint level refit -- full-game totals do NOT support it (NULL, not built)
+
+- **Data.** The 2026-27 per-game lambdas carry no clean pregame copy: `predictions_<date>.csv` rewrites even the period lambdas post-game (12-02 MTL P1 0.839 -> 0.760), and freezes exist only from 12-08. So the walk-forward test used the one pregame-honest source: the opportunity-population recorder's first pregame sighting of each full-game total line (`scripts/nhl_totals_level_read.py`, fleet).
+  - 369 lines, 346 games, 10-17..12-10; outcome = final incl. OT/SO from the landing files.
+- **Served vs market, Brier minus fair:**
+  - Fit (<11-21): +0.0012 [-0.0061, +0.0086]. Model P(over) 0.469 vs fair 0.499, hit 0.531.
+  - Held out (11-21..12-10): -0.0038 [-0.0154, +0.0076]. 0.452 vs 0.501, hit 0.485.
+  - The served total leans UNDER by 3-5 pp but TIES the market. The anchor absorbs the level gap on the full game.
+- **Level shift.** Fit +0.40 goals on the pre-11-21 window; held-out paired shifted minus served -0.0001 [-0.0115, +0.0114]. NULL.
+- **Decision.** No joint refit of `regulation_scale` + `tie_weight` now. The level gap is real in the raw lambdas (period lines, which are NOT anchored, show it) but costs nothing measurable on the anchored full game.
+  - The fix stays the period-only shadow arm pre-registered above (12-23 read).
+  - The 12-21 tie-weight read still reports the model-minus-fair P(over) before and after.
+  - Re-test the full-game level at ~600 graded games (~mid-January).
+
+## 2026-12-11 ~5:30 AM CST: LIVE period totals vs in-play books -- first look + a PRE-REGISTERED cell
+
+- **Prep for 12-14.** `nhl_live_cell_grade.py lines` runs as one command. The NHL live ledger starts 11-09 (the directory was created then; no retention rule touches it), so the 12-14 read's 11-05 start is effectively 11-09. Nothing is lost before the read.
+- **Gap.** The live game-line ledger records period rows with no state and no fair (`segment_is_not_full_game`), so no live period cell was gradable. But `book_quotes` captures in-play P1-P3 totals (12-10: ~1,100 in-play quotes, 8 books).
+- **Read.** `scripts/nhl_live_period_totals_read.py`, 12-08..12-10, 24 games.
+  - Model: goals so far in the period + Poisson(frozen pregame period lambda x clock left / 1200).
+  - State from the ledger's full-game rows (<= 90 s old). Market: per-book de-vig, median. Outcome: the landing file.
+
+  | cell | all quotes | STRICT (no goal in the 180 s before capture) |
+  |---|---|---|
+  | all | -0.0046 [-0.016, +0.007], 396 obs | -0.0003 [-0.013, +0.014], 279 |
+  | current period, <= half left | -0.0252 [-0.048, -0.004], 108 | **-0.0183 [-0.041, +0.003], 80 / 21 games** |
+  | current period, > half left | +0.0026 | +0.0101 |
+  | later period | +0.0037 | +0.0024 |
+
+  - Most of the non-strict "edge" is stale book quotes after goals, which a bettor cannot take.
+  - The late-in-period remainder holds a strict point estimate of -0.018, but on 80 obs with 8 cells looked at. A candidate, not a pass.
+  - 355 quotes had no ledger state within 90 s: a coverage gap in the join, not filtered on outcome.
+- **PRE-REGISTERED NOW (12-11 ~5:30 AM CST).**
+  - Cell: STRICT, current period, <= half the period left, P1-P3 totals.
+  - Window: slates 12-11..12-24, read on or after **12-25**. Same script, same flags, `STRICT=1`, dates as arguments.
+  - PASS = CI95 upper < 0 on >= 60 games AND the worst leave-one-date-out mean < 0.
+  - A pass makes a default-off build: ledger period rows carry state + fair, and a live period-remainder price. That is a betting change for a later window with LOAD YES. A fail closes it.
+
+## 2026-12-11 ~5:00 AM CST: period-level switch BUILT default-off (ready if the 12-23 shadow arm passes)
+
+- `SYNDICATE_NHL_PERIOD_LEVEL="p1,p2,p3"` (`hockeysim/adapters.py: period_level_factors`). Absent, malformed, or any factor outside 0.5-1.5 = OFF.
+- With `SYNDICATE_NHL_PERIOD_PMFS` on, it runs a second draw with the scaled period lambdas on the same seed, and that draw replaces ONLY `period_pmfs`. Every full-game number (ML, totals, puck line, team pmfs, F10) comes from the unscaled draw, unchanged.
+- `tests/test_nhl_period_level.py` covers three things:
+  - parsing;
+  - off != on (P1/P2 means +12% or more at factor 1.2), with every other row field identical;
+  - the switch is inert without period pmfs.
+- **Load rule.** Only if the 12-23 shadow arm PASSES, with the pre-registered factors `1.060,1.050,1.000`, in a betting-change window with LOAD YES. Period rows are display-only today, and Suggested can list them (see the load plan above), so this counts as a betting change. Its cost is one extra 20k-draw sim per game when on.
