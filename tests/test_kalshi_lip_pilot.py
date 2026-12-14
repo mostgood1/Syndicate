@@ -170,3 +170,36 @@ def test_pilot_ids_are_not_read_as_lost_ledger_rows():
     from syndicate.features.shared.execution_ledger import _is_our_key
 
     assert not _is_our_key(lip.new_client_order_id())
+
+
+def test_venue_side_breach_kills_and_latches(monkeypatch):
+    monkeypatch.setenv(lip.SWITCH, "live")
+    v = _fake(1)
+    lip.run_tick(v.venue(), now=NOW)
+    # The venue shows a pilot order we do not track, big enough to cross the cap.
+    stray = {"order_id": "x1", "client_order_id": "lip-stray", "ticker": "M9", "side": "bid", "status": "resting",
+             "yes_price_dollars": "0.50", "remaining_count_fp": "2000", "fill_count_fp": "0"}
+    venue = v.venue()
+    venue.list_orders = lambda: {"status": "ok", "orders": [stray]}
+    out = lip.run_tick(venue, now=NOW + dt.timedelta(minutes=1))
+    assert str(out["killed"]).startswith("venue_over_cap")
+    assert "x1" in v.cancels
+    posted = len(v.posts)
+    again = lip.run_tick(v.venue(), now=NOW + dt.timedelta(minutes=2))
+    assert again["killed"] and len(v.posts) == posted
+    assert lip.reserved_dollars()[0] == 0.0
+
+
+def test_live_pilot_reserves_its_unused_cap_from_sports_balance_reads(monkeypatch):
+    from syndicate.features.shared import venue_balances as vb
+
+    stamp = {"recorded_at": "2026-12-22T15:00:00Z",
+             "venues": {"kalshi": {"status": "ok", "dollars": 900.0, "shards": {"0": 600.0, "3": 300.0}}}}
+    monkeypatch.setattr(vb, "read_json_file", lambda path: stamp)
+    assert vb.read_venue_balances()["venues"]["kalshi"]["dollars"] == 900.0  # off: unchanged
+    monkeypatch.setenv(lip.SWITCH, "live")
+    lip.save_state({"capital": {"in_use_after": 120.0}, "reserve_shard": "0"})
+    k = vb.read_venue_balances()["venues"]["kalshi"]
+    assert k["dollars"] == 520.0 and k["shards"] == {"0": 220.0, "3": 300.0} and k["lip_reserved_dollars"] == 380.0
+    monkeypatch.setenv(lip.SWITCH, "shadow")
+    assert vb.read_venue_balances()["venues"]["kalshi"]["dollars"] == 900.0

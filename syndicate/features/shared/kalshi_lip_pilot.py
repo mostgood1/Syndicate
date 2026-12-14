@@ -35,6 +35,16 @@ MODES (re-read every tick):
                           (ARMED=0 or the kill switch) -> every resting pilot order is cancelled and nothing posts.
                           A betting change: loads only in a betting-change window on the user's LOAD YES.
 
+KEPT APART FROM THE SPORTS BOOK (coordinator 2026-12-14: no subaccount; the code keeps them apart):
+  * `venue_balances.read_venue_balances` takes the unused part of the cap (cap - what the pilot holds) off the
+    Kalshi row and the pilot's shard while `live`, so sports sizing never counts money the pilot re-posts;
+  * KILL, latched: each live tick reads the VENUE's open `lip-` orders; resting + unsettled fills over the cap, or
+    our own tracked holdings over it, cancels everything and posts nothing until a person clears `killed` in
+    `<data root>/reports/intelligence/kalshi_lip_pilot/state.json`. Line: `LIP_PILOT KILLED reason=...`.
+
+REWARDS ARE TRADING CREDIT (user 2026-12-14, "i believe its just trading credit"): the +7 d read values them as
+credit, not cash, beside the fill P&L.
+
 Log lines are all `[kalshi_lip_pilot] LIP_PILOT <WHAT> ...`, one `TICK` summary a tick.
 """
 
@@ -207,6 +217,17 @@ def inventory_cost(orders: Sequence[Mapping[str, Any]]) -> float:
                      for o in orders if float(o.get("filled") or 0) > 0 and not o.get("settled")), 4)
 
 
+def reserved_dollars() -> tuple[float, str]:
+    """(dollars the sports book must not see, the shard to take them from): the cap less what the pilot holds now,
+    per its last tick. 0 while killed (everything is cancelled; inventory is already out of the venue balance)."""
+    st = load_state()
+    if st.get("killed"):
+        return 0.0, "0"
+    cap = capital_cap()
+    in_use = float((st.get("capital") or {}).get("in_use_after") or 0.0)
+    return max(0.0, round(cap - in_use, 4)), str(st.get("reserve_shard") or "0")
+
+
 def new_client_order_id() -> str:
     return CLIENT_PREFIX + secrets.token_hex(8)
 
@@ -271,6 +292,7 @@ class Venue:
     post: Callable[[dict[str, Any]], Mapping[str, Any]] | None = None
     cancel: Callable[[str, int | None, str], Mapping[str, Any]] | None = None
     read_order: Callable[[str], Mapping[str, Any]] | None = None
+    list_orders: Callable[[], Mapping[str, Any]] | None = None
 
 
 def default_venue(live: bool) -> Venue:
@@ -293,7 +315,10 @@ def default_venue(live: bool) -> Venue:
     def read_order(order_id):
         return ko.fetch_order(order_id)
 
-    return Venue(get=get, post=post, cancel=cancel, read_order=read_order)
+    def list_orders():
+        return ko.fetch_orders(limit=200)
+
+    return Venue(get=get, post=post, cancel=cancel, read_order=read_order, list_orders=list_orders)
 
 
 def _books(venue: Venue, tickers: Sequence[str]) -> dict[str, tuple[list, list]]:
@@ -393,8 +418,15 @@ def run_tick(venue: Venue, *, now: _dt.datetime | None = None, live: bool | None
         log("TICK", mode=m, armed=False, posts=0)
         return {"mode": m, "armed": False}
 
+    if state.get("killed"):
+        log("TICK", mode=m, killed=state["killed"], posts=0)
+        return {"mode": m, "killed": state["killed"]}
     if live:
         _refresh_orders(venue, orders, now)
+        breach = _venue_breach(venue, orders, cap)
+        if breach:
+            _kill(venue, state, orders, breach, now)
+            return {"mode": m, "killed": breach}
     if state.get("book_day") != day or not state.get("book"):
         programs = _programs(venue, now)
         books = _books(venue, [str(p.get("market_ticker")) for p in programs])
@@ -412,6 +444,11 @@ def run_tick(venue: Venue, *, now: _dt.datetime | None = None, live: bool | None
     resting = [o for o in orders if not o.get("closed") and float(o.get("remaining") or o.get("count") or 0) > 0]
     inv = inventory_cost(orders)
     posts, cancels, capital = plan_tick(desired, resting, inv, cap, now)
+    if inv + resting_cost(resting) > cap + 0.01 and live:
+        # Tracked holdings over the cap before this tick posts anything: never expected (every post is checked),
+        # so it is a defect -- stop, do not trade around it.
+        _kill(venue, state, orders, f"tracked_over_cap:{round(inv + resting_cost(resting), 2)}", now)
+        return {"mode": m, "killed": state["killed"]}
 
     for o in cancels:
         if live and venue.cancel is not None and o.get("order_id"):
@@ -440,6 +477,7 @@ def run_tick(venue: Venue, *, now: _dt.datetime | None = None, live: bool | None
                 continue
             order = (resp.get("order") or resp) if isinstance(resp, Mapping) else {}
             row.update(order_id=order.get("order_id") or order.get("id"), exchange_index=shard)
+            state["reserve_shard"] = str(shard)
             if not row["order_id"]:
                 log("POST_UNKNOWN", ticker=q.ticker, leg=q.leg, client_order_id=cid)
             log("POST", ticker=q.ticker, leg=q.leg, price=q.price, count=q.count, order_id=row["order_id"])
@@ -457,6 +495,63 @@ def run_tick(venue: Venue, *, now: _dt.datetime | None = None, live: bool | None
                **capital}
     log("TICK", **summary)
     return summary
+
+
+def _venue_breach(venue: Venue, orders: Sequence[Mapping[str, Any]], cap: float) -> str | None:
+    """The VENUE's view, not ours: every open order carrying a `lip-` id, at its own price and remaining size, plus
+    our unsettled fills. Over the cap = a breach. A failed list read is not a breach (the post check still holds)."""
+    if venue.list_orders is None:
+        return None
+    read = venue.list_orders()
+    if read.get("status") != "ok":
+        return None
+    resting = 0.0
+    for o in read.get("orders") or []:
+        if not str(o.get("client_order_id") or "").startswith(CLIENT_PREFIX):
+            continue
+        from syndicate.features.shared.kalshi_orders import venue_order_view
+
+        v = venue_order_view(o)
+        if not v.get("open_at_venue"):
+            continue
+        price = _order_cost_per_contract(o, v)
+        resting += price * float(v.get("remaining_count") or 0)
+    total = round(resting + inventory_cost(orders), 4)
+    return f"venue_over_cap:{total}" if total > cap + 0.01 else None
+
+
+def _order_cost_per_contract(raw: Mapping[str, Any], view: Mapping[str, Any]) -> float:
+    """What one resting contract ties up: a YES bid ties up its yes price; our NO-leg order (a YES `ask`, or a NO
+    buy) ties up 1 - yes price. Unreadable prices count as $1 (the most a contract can tie up)."""
+    yes = view.get("yes_price")
+    side, action = str(raw.get("side") or "").lower(), str(raw.get("action") or "").lower()
+    buys_yes = side == "bid" or (side == "yes" and action in ("", "buy"))
+    if yes is None:
+        no = view.get("no_price")
+        if no is None:
+            return 1.0
+        return 1.0 - float(no) if buys_yes else float(no)
+    return float(yes) if buys_yes else 1.0 - float(yes)
+
+
+def _kill(venue: Venue, state: dict[str, Any], orders: list[dict[str, Any]], reason: str,
+          now: _dt.datetime) -> None:
+    """LATCHED: cancel every pilot order we know of and post nothing until a person clears `killed` in the state
+    document (or deletes it). Logged as `LIP_PILOT KILLED`."""
+    for o in orders:
+        if not o.get("closed") and o.get("order_id") and venue.cancel is not None:
+            r = venue.cancel(str(o["order_id"]), o.get("exchange_index"), str(o["ticker"]))
+            if r.get("status") == "ok":
+                o["closed"] = True
+    if venue.list_orders is not None:
+        read = venue.list_orders()
+        for o in (read.get("orders") or []) if read.get("status") == "ok" else []:
+            if str(o.get("client_order_id") or "").startswith(CLIENT_PREFIX) and venue.cancel is not None \
+                    and str(o.get("status") or "").lower() == "resting":
+                venue.cancel(str(o.get("order_id")), None, str(o.get("ticker") or ""))
+    state.update(orders=orders, killed=reason, killed_at=now.isoformat(), last_tick=now.isoformat())
+    save_state(state)
+    log("KILLED", reason=reason)
 
 
 def _shard_for(venue: Venue, ticker: str) -> int | None:

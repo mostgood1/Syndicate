@@ -754,4 +754,44 @@ def read_venue_balances() -> dict[str, Any] | None:
         stamp = read_json_file(balances_path())
     except Exception:
         return None
-    return stamp if isinstance(stamp, dict) and stamp.get("recorded_at") else None
+    if not (isinstance(stamp, dict) and stamp.get("recorded_at")):
+        return None
+    return _reserve_lip_pilot(stamp)
+
+
+def _reserve_lip_pilot(stamp: dict[str, Any]) -> dict[str, Any]:
+    """Keep the Kalshi LIP pilot's capital out of every sports balance read (F24; coordinator 2026-12-14: no
+    subaccount, so the code keeps the two apart). With `SYNDICATE_KALSHI_LIP_PILOT=live`, the part of the pilot's
+    cap it is NOT using right now (cap - resting - unsettled fills; the venue's own balance already excludes what it
+    uses) is taken off the Kalshi row's `dollars` and off the pilot's shard, so sports sizing never sees money the
+    pilot will re-post a minute later. Any other mode: the stamp is returned unchanged."""
+    try:
+        from syndicate.features.shared import kalshi_lip_pilot as lip
+
+        if lip.mode() != "live":
+            return stamp
+        reserve, shard = lip.reserved_dollars()
+    except Exception:
+        return stamp
+    row = (stamp.get("venues") or {}).get("kalshi")
+    if not isinstance(row, Mapping) or reserve <= 0:
+        return stamp
+    out = dict(stamp)
+    venues = dict(out.get("venues") or {})
+    kalshi = dict(row)
+    try:
+        kalshi["dollars"] = max(0.0, round(float(kalshi.get("dollars")) - reserve, 4))
+    except (TypeError, ValueError):
+        return stamp
+    shards = kalshi.get("shards")
+    if isinstance(shards, Mapping) and str(shard) in shards:
+        shards = dict(shards)
+        try:
+            shards[str(shard)] = max(0.0, round(float(shards[str(shard)]) - reserve, 4))
+        except (TypeError, ValueError):
+            pass
+        kalshi["shards"] = shards
+    kalshi["lip_reserved_dollars"] = round(reserve, 4)
+    venues["kalshi"] = kalshi
+    out["venues"] = venues
+    return out
