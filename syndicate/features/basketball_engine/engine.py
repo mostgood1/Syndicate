@@ -83,6 +83,14 @@ class EventSimConfig:
     # Let the CLOCK, not the pace pre-count, end a fouling final period: possessions continue past `q_poss` while
     # time is left and the window/deficit still hold. Without it extra fouls only re-label possessions.
     endgame_extend_possessions: bool = False
+    # ENDGAME TIE (lead nba-ot-789-check1, default OFF). The possession pre-count ends regulation with no play for the
+    # tie, so the sim levels regulation 2.0% of the time against 4.3% real (370 games 10-20..12-13), while it puts
+    # too MUCH mass at a 1-2 point margin (8.1% vs 5.9% real). On: when regulation ends with the trailing team down
+    # 1..`endgame_tie_max_deficit`, with probability `endgame_tie_p` it scores exactly the deficit on a last
+    # possession (down 2: a made two; down 1: one of two free throws), and the game goes to overtime. 0.0 = off: no
+    # RNG draw is made, so output is byte-identical.
+    endgame_tie_p: float = 0.0
+    endgame_tie_max_deficit: int = 2
     # BONUS FREE THROWS (lane ncaab-native-live-tier, P4; user 2026-10-12 "build the bonus free throw mechanism").
     # Default OFF: no team-foul counter, no extra RNG draw, byte-identical. On: a NON-SHOOTING defensive foul is drawn
     # at the START of a possession with probability `bonus_nonshoot_foul_per_poss`. It counts toward the defense's
@@ -2256,6 +2264,45 @@ def simulate_pbp_game_boxscore(
 
         home_q_pts.append(int(home_score - h_start))
         away_q_pts.append(int(away_score - a_start))
+
+    # ENDGAME TIE (default off; see EventSimConfig.endgame_tie_p). Only when this run played regulation's end.
+    tie_p = float(getattr(cfg, "endgame_tie_p", 0.0) or 0.0)
+    if tie_p > 0.0 and int(start_period) <= N_PERIODS:
+        deficit = abs(int(home_score) - int(away_score))
+        tie_max = int(getattr(cfg, "endgame_tie_max_deficit", 2) or 2)
+        if 1 <= deficit <= min(tie_max, 2) and float(rng.random()) < tie_p:
+            trail_home = bool(home_score < away_score)
+            t_players = home_players if trail_home else away_players
+            t_box, t_q = (h, hq) if trail_home else (a, aq)
+            w_ = (h_scorer_scores if trail_home else a_scorer_scores) * ((h_mins if trail_home else a_mins) > 0)
+            w_ = np.asarray(w_, dtype=float).copy()
+            out_ = h_out_idx if trail_home else a_out_idx
+            if out_:
+                w_[out_] = 0.0
+            if float(w_.sum()) <= 0.0:
+                w_ = np.ones(len(t_players), dtype=float)
+            sh_ = int(_pick_weighted(rng, list(range(len(t_players))), w_) or 0)
+            if deficit == 2:
+                t_box["fga"][sh_] += 1
+                t_box["fgm"][sh_] += 1
+            else:
+                t_box["fta"][sh_] += 2
+                t_box["ftm"][sh_] += 1
+            t_box["pts"][sh_] += deficit
+            _add_q_stat(t_q["pts"], N_PERIODS, sh_, deficit)
+            if trail_home:
+                home_score += deficit
+                home_q_pts[-1] += deficit
+                _add_q_seg(home_q_seg_pts, N_PERIODS, n_segments - 1, deficit)
+                _add_q_min(home_q_min_pts, N_PERIODS, n_minutes - 1, deficit)
+            else:
+                away_score += deficit
+                away_q_pts[-1] += deficit
+                _add_q_seg(away_q_seg_pts, N_PERIODS, n_segments - 1, deficit)
+                _add_q_min(away_q_min_pts, N_PERIODS, n_minutes - 1, deficit)
+            if record_events:
+                events.append({"q": N_PERIODS, "type": "ENDGAME_TIE", "off": "H" if trail_home else "A", "sh": sh_,
+                               "pts": deficit})
 
     # Overtime: simulate 5-minute periods until a winner (up to a safety cap)
     try:
