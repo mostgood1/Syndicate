@@ -1173,7 +1173,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### nba-self-tune-anchor — OPEN — opened 2026-12-14 — session 499fc1e5-f3be-498c-aaf6-3514b95ec2a8
 - Area: basketball
 - Goal: Self-contained plan row 19 (basketball): confirm what the NBA/WNBA sim reads vs the survey; declare basketball tunables (scripts/self_tune/tunables/basketball.json) on engine parameters the code reads; NBA pregame anchor weights as scalar env keys, default-off
-- Files: syndicate/features/shared/basketball_props_smart_sim.py (the NBA anchor-weight env override ONLY), scripts/self_tune/nba_rows.py (NEW), scripts/self_tune/tunables/basketball.json (NEW), tests/test_nba_anchor_weight_env.py (NEW), tests/test_self_tune_nba_rows.py (NEW), scripts/owner_watch/basketball_panel.py (NEW)
+- Files: syndicate/features/shared/basketball_props_smart_sim.py (the _simulate_quarters_local anchor-weight reads ONLY), scripts/self_tune/nba_rows.py (NEW), scripts/self_tune/tunables/basketball.json (NEW), tests/test_nba_anchor_weight_env.py (NEW), tests/test_self_tune_nba_rows.py (NEW), scripts/owner_watch/basketball_panel.py (NEW; LOAN from owner-watch-dashboard 2026-12-15)
 - Hypothesis: H-AW1: the served NBA total anchor weight 0.7 is below its point-error optimum (probe: RMSE 18.17 at 0.7 vs 18.00 at 0.9 over 414 games); the self-tune holdout rule will say whether that survives held-out dates
 - Falsification test: self_tune run on basketball: candidate interval lower bound <= 0 -> no promotion, 0.7 stays
 - Verification: run.py list validates basketball.json; off != on reachability test; absent byte-identical test
