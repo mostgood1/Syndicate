@@ -1208,6 +1208,30 @@ def _simulate_quarters_local(*, processed_root: Path, inp: GameInputsLocal, leag
         w_total, w_margin = _blend_weights_local(processed_root=processed_root, inp=inp)
     else:
         w_total, w_margin = None, None
+    # NBA pregame anchor weights as SCALAR env keys (self-contained plan row 19, lane nba-self-tune-anchor,
+    # 2026-12-15), so the self-tune loop (scripts/self_tune/tunables/basketball.json) can declare them. NBA only and
+    # only on the default anchor state "on" (an explicit `weights:` / `off` flag still wins). ABSENT, blank, not a
+    # number or outside [0, 1] = today's weights, byte-identical output. A set value moves every NBA pregame mean: a
+    # BETTING change, loaded only in a window with Amyn's LOAD YES.
+    weight_env: dict[str, float] = {}
+    if anchor_policy.state == "on" and str(getattr(league, "code", "") or "").strip().lower() == "nba":
+        for _wname, _wkey in (("total_w", "SYNDICATE_NBA_SIM_TOTAL_ANCHOR_W"),
+                              ("margin_w", "SYNDICATE_NBA_SIM_MARGIN_ANCHOR_W")):
+            _wraw = str(os.environ.get(_wkey) or "").strip()
+            if not _wraw:
+                continue
+            try:
+                _wval = float(_wraw)
+            except ValueError:
+                _wval = float("nan")
+            if 0.0 <= _wval <= 1.0:
+                weight_env[_wname] = _wval
+            else:
+                print(f"[market_anchor] {_wkey} is not a number in [0, 1]; ignored", flush=True)
+    if "total_w" in weight_env:
+        w_total = weight_env["total_w"]
+    if "margin_w" in weight_env:
+        w_margin = weight_env["margin_w"]
     if anchor_policy.enabled:
         home_mu, away_mu = _apply_market_anchor_local(
             home_mu=home_mu,
@@ -1233,6 +1257,8 @@ def _simulate_quarters_local(*, processed_root: Path, inp: GameInputsLocal, leag
     }
     if total_switch:
         market_anchor_record["nba_total_inputs"] = dict(total_switch)
+    if weight_env:
+        market_anchor_record["weight_env"] = dict(weight_env)
     home_splits = _quarter_splits_for_team_local(processed_root=processed_root, team_tri=home.team, is_home=True, league=league)
     away_splits = _quarter_splits_for_team_local(processed_root=processed_root, team_tri=away.team, is_home=False, league=league)
     cur_total_mu = float(home_mu + away_mu)
