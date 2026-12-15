@@ -72,6 +72,9 @@ FEEDS: list[tuple[str, str, float | None]] = [
     ("NFL game sim", "nfl_source/smartsim2_projections_*_wk*.csv", 24 * 8),
     ("NFL prop sim", "nfl_source/nfl_prop_projections_*_wk*.json", 36),
     ("NFL prop odds snapshot", "nfl_source/oddsapi_player_props_*_wk*.csv", 6),
+    # The NFL game sim (team EPA) and prop sim (target share) read this; the refresh-worker refetches it daily
+    # (NFL_PBP_FETCH_ENABLE_REFRESH_WORKER_AUTORUN). Self-contained plan row 18. Ages out after the Super Bowl.
+    ("NFL play-by-play (EPA, targets)", "nfl_source/tracking/nflverse/pbp/pbp_*.csv", 36),
     ("NCAAF game sim", "ncaaf_source/data/smartsim2_projections_*_wk*.csv", 24 * 8),
     ("NCAAF prop odds snapshot", "ncaaf_source/data/processed/oddsapi_player_props_*_wk*.csv", 6),
     ("NCAAF nightly accuracy", "ncaaf_source/data/live_gameline_accuracy/*.jsonl", 24 * 8),

@@ -1,68 +1,75 @@
 {
-  "updated": "2026-12-02 1:15 PM CST by football-owner",
-  "items": [
-    {
-      "due": "2026-12-06T09:00:00-06:00",
-      "kind": "reading",
-      "item": "#780 fourth look",
-      "detail": "scheduled task; read its result the same morning",
-      "status": "open"
-    },
-    {
-      "due": "2026-12-07T09:00:00-06:00",
-      "kind": "reading",
-      "item": "#854 orientation re-check",
-      "detail": "scheduled task",
-      "status": "open"
-    },
-    {
-      "due": "2026-12-07T10:00:00-06:00",
-      "kind": "reading",
-      "item": "#805 NCAAF segment re-grade",
-      "detail": "scheduled task",
-      "status": "open"
-    },
-    {
-      "due": "2026-12-07T20:00:00-06:00",
-      "kind": "user decision",
-      "item": "#835 LOAD YES (12-08 item H)",
-      "detail": "NCAAF live total anchor + widen, alone; kit w1208_ncaaf835 (apply 835). Hold-outs passed 11-21 and 11-28. Edge replay 12-02 KEEPS the totals edge: +11.0 [+7.4, +14.6] on 3,543 flags vs production +10.9 on 2,955 (107 games). Recommend KEEP. No gap-k re-fit needed (rail owner 12-02: its k table has no NCAAF totals cell; #835 touches only NCAAF full-game live totals)",
-      "status": "open"
-    },
-    {
-      "due": "2026-12-08T02:00:00-06:00",
-      "kind": "window",
-      "item": "12-08 betting-change window",
-      "detail": "#835 loads only on the user's LOAD YES; #852, #859 and the market anchor are not in it",
-      "status": "open"
-    },
-    {
-      "due": "2026-12-08T10:00:00-06:00",
-      "kind": "reading",
-      "item": "#808 NFL segment re-grade",
-      "detail": "scheduled task",
-      "status": "open"
-    },
-    {
-      "due": "2026-12-12T23:00:00-06:00",
-      "kind": "reading",
-      "item": "Army-Navy #835 after-load check",
-      "detail": "total_calibration.anchored > 0 and no NCAAF_LIVE_BLOWOUT_DAMPING on line",
-      "status": "open"
-    },
-    {
-      "due": "",
-      "kind": "user decision",
-      "item": "#823 close with criterion (c) retired?",
-      "detail": "closed 12-02 on the user's yes; criterion (c) retired",
-      "status": "done"
-    },
-    {
-      "due": "",
-      "kind": "reading",
-      "item": "#879 NFL close-game Phase B",
-      "detail": "blind weeks 13+; lane nfl-closegame-study",
-      "status": "open"
-    }
-  ]
+ "updated": "2026-12-14T12:31:53-06:00",
+ "items": [
+  {
+   "due": "2026-12-06T09:00:00-06:00",
+   "kind": "reading",
+   "item": "#780 fourth look",
+   "detail": "read 12-06 9:01 AM CST: every tempering cell that could be judged HELPS, none HURTS",
+   "status": "done"
+  },
+  {
+   "due": "2026-12-07T09:00:00-06:00",
+   "kind": "reading",
+   "item": "#854 orientation re-check",
+   "detail": "read 12-07 9:07 AM CST: verdict A, 0 of 143 live NCAAF games (11-20..12-06) reversed or dark; all 10 championship-weekend games joined",
+   "status": "done"
+  },
+  {
+   "due": "2026-12-07T10:00:00-06:00",
+   "kind": "reading",
+   "item": "#805 NCAAF segment re-grade",
+   "detail": "read 12-07 10:10 AM CST (deploys.md): 145 g / 2,477 lines; totals LOSE, spreads PARITY, h2h LOSE; lane closed GOAL MET 12-08",
+   "status": "done"
+  },
+  {
+   "due": "2026-12-07T20:00:00-06:00",
+   "kind": "user decision",
+   "item": "#835 LOAD YES (12-08 item H)",
+   "detail": "LOAD YES given; loaded 12-08 2:41 AM CST in the window batch (#835 alone, no #852 damping)",
+   "status": "done"
+  },
+  {
+   "due": "2026-12-08T02:00:00-06:00",
+   "kind": "window",
+   "item": "12-08 betting-change window",
+   "detail": "ran 12-08 2:39 AM CST; #835 loaded alone",
+   "status": "done"
+  },
+  {
+   "due": "2026-12-08T10:00:00-06:00",
+   "kind": "reading",
+   "item": "#808 NFL segment re-grade",
+   "detail": "read 12-08 10:25 AM CST: week 11 only (wk12-13 excluded by the 11-24 t0.925 load); G2 not worse on any family, G1 parity at n 13; owed: user call on registry h2h entry",
+   "status": "done"
+  },
+  {
+   "due": "2026-12-12T23:00:00-06:00",
+   "kind": "reading",
+   "item": "Army-Navy #835 after-load check",
+   "detail": "read 12-12 7:01 PM CST: MET, anchored on 101 of 101 live ticks, 0 damping lines",
+   "status": "done"
+  },
+  {
+   "due": "",
+   "kind": "user decision",
+   "item": "#823 close with criterion (c) retired?",
+   "detail": "closed 12-02 on the user's yes; criterion (c) retired",
+   "status": "done"
+  },
+  {
+   "due": "",
+   "kind": "reading",
+   "item": "#879 NFL close-game Phase B",
+   "detail": "blind weeks 13+; lane nfl-closegame-study",
+   "status": "open"
+  },
+  {
+   "due": "2026-12-22T02:00:00-06:00",
+   "kind": "window",
+   "item": "NCAAF neutral-site game-state orientation fix (live ledger dark at Army-Navy)",
+   "detail": "default-off fix; load in the 12-22 window on LOAD YES",
+   "status": "open"
+  }
+ ]
 }
