@@ -184,6 +184,16 @@ PROP_BOOKMAKERS["soccer"] = (
 PROP_BOOKMAKERS_ENV_TEMPLATE = "SYNDICATE_{sport}_PROP_BOOKMAKERS"
 
 
+def _prop_bookmakers_default(sport: str, environ: "dict[str, str] | None" = None) -> "str | None":
+    """The per-sport default list: the in-code `PROP_BOOKMAKERS`, or `config/books.json` when SYNDICATE_CONFIG_BOOKS is
+    on (row 13b). tests/test_config_registry.py holds the two equal, so on changes nothing until the JSON is edited."""
+    from syndicate.features.shared import config_registry
+
+    if config_registry.config_enabled("books", environ):
+        return (config_registry.load("books", environ).get("prop_bookmakers") or {}).get(sport)
+    return PROP_BOOKMAKERS.get(sport)
+
+
 def prop_bookmakers(sport: str, *, env: "dict[str, str] | None" = None) -> "str | None":
     """The `bookmakers` value for one sport's PROP calls, or None (ask the region, as before).
 
@@ -195,7 +205,7 @@ def prop_bookmakers(sport: str, *, env: "dict[str, str] | None" = None) -> "str 
     if str(environ.get(prop_regions_env(key)) or "").strip():
         return None
     raw = environ.get(PROP_BOOKMAKERS_ENV_TEMPLATE.format(sport=key.upper()))
-    value = PROP_BOOKMAKERS.get(key) if raw is None else raw
+    value = _prop_bookmakers_default(key, environ) if raw is None else raw
     return str(value or "").strip() or None
 
 
