@@ -1270,3 +1270,26 @@ So nothing is broken in the roster join; the residual 9% is the artifact's own s
 - **MLB (reference) declares nothing yet:** `tunables/mlb.json` is empty with a note. MLB's engine reads few env tunables (`SYNDICATE_MLB_BATTED_BALL_WEIGHT`), and its ranking model lives in `mlb_source/data/tuning/live_prop_ranking/default.json` (read by cards.py). The MLB declaration is next (a file target for that json, or a row export for the engine weights), and reads INSUFFICIENT until the 2027 season.
 - **Owed next:** MLB declaration; a supervisor job (report-only nightly, `--apply` behind a default-off env key) once a sport declares; an evaluation-panel section reading `decisions/<date>.json`.
 
+## §32 #846 one-week grade of the 12-08 window candidates (#847 (c) rank/stake, (d) live probability) `[2026-12-15 ~9:30 AM CST, session a9fdc75f]`
+
+Both loaded 2026-12-08 08:41:18Z (BC-090 / BC-091). Read-only; betting change no. Script `C:\SyndicateProd\research\onesided_fair\grade_847d_1215.py` (fleet optimizer state copy-free read + live gameline ledgers 12-08..12-14).
+
+**P-d3 accuracy (the one-week reading): PASSES pooled.** Population: optimizer-state games dated 12-08..12-14 that carry `fit_mu` (the fit-fix copy fired, so the cell sums are on the number BEFORE (d)); each cell scored at the k (d) actually served that cell/date (median `cell_cal.k` stamped in the ledger). Served-vs-raw Brier per row = (k^2-1)Sd^2 - 2(k-1)Sdr. Gain = raw minus served (+ = (d) better), game-clustered bootstrap 2,000.
+
+| cell | games | rows | served k | gain / row [95% CI] |
+|---|---|---|---|---|
+| **POOLED** | **295** | **4,955** | | **+0.0073 [+0.0003, +0.0139]** |
+| nba totals_alt full live | 24 | 1,052 | 0.28 | +0.0307 [+0.0151, +0.0453] |
+| nba totals full live | 31 | 546 | 0.45 | +0.0190 [+0.0093, +0.0282] |
+| nba spreads full live | 23 | 314 | 0.86 | -0.0035 [-0.0069, +0.0019] |
+| nba spreads_alt full live | 19 | 674 | 0.36 | -0.0109 [-0.0587, +0.0221] |
+| ncaab spreads full live | 173 | 1,783 | 0.38 | -0.0003 [-0.0051, +0.0048] |
+| wncaab spreads full live | 59 | 403 | 0.43 | +0.0019 [-0.0046, +0.0082] |
+| soccer h2h / spreads / totals full live | 23 / 22 / 20 | 45 / 72 / 66 | 0.62 / 0.57 / 0.59 | +0.0001 / +0.0095 / +0.0136, all CIs span 0 |
+
+The gain is NBA live totals (both proven); no cell is proven worse. NCAAB spreads, the cell the program expected most from, is flat. Not read here: the rail-flag hit-vs-shown (+-3 pp) half of P-d3.
+
+**P-c3 / P-c4 / P-d4 (stake, money, live order count): NOT GRADED at one week, by their own terms** ("no detectable change in two weeks"); they read at 12-22. Confound to carry: the 12-11 drained up's MAKER_ONLY / paper-first change moved live order flow 3 days after the load, so the money halves must split at 12-11 per the §13 confound rule or read "confounded".
+
+**Verdict:** keep (c) and (d) loaded; nothing to revert. Owed 12-22: P-c3 per-cell paper order counts (a cell at 0 for 3 slates reverts (c)), P-c4 / P-d4 money split at the 12-11 load.
+
