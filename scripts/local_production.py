@@ -969,7 +969,10 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # `mlb-season-artifacts` crn-dafffnn40ujc73b349pg, `0 9 * * 1`. Without
     # `--publish` it builds straight into the data root, which is the disk
     # refresh-worker's `pull_season_artifacts` would have copied them to.
-    ScheduledJob("mlb-season-artifacts", 9, 0, ("scripts/publish_mlb_season_artifacts.py",), weekday=0),
+    # DAILY since 2026-12-14 (MLB caretaker, plan row 16): the script still REBUILDS only on Monday unless
+    # SYNDICATE_MLB_SEASON_ARTIFACTS_DAILY is on; every other in-season day it is a read-only `generated_at` age
+    # alarm (rc 5 when an artifact is over 8 days old). Off-season it exits 0 as before.
+    ScheduledJob("mlb-season-artifacts", 9, 0, ("scripts/publish_mlb_season_artifacts.py",)),
     # `model-scorecard` crn-dam0ao942hec73cge0rg, `30 11 * * *` (state_model.md).
     # Production ran `--publish --verify`; `--publish` is an HTTP self-publish
     # onto the disk `write()` already wrote to, so it is dropped here.

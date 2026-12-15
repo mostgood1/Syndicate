@@ -1240,3 +1240,20 @@ matching. Tests in tests/test_cell_grade_readers.py. Betting change no.
      re-graded.
 
 Betting change no (display rule is shadow; this is a count).
+
+## §30 MLB advanced data: age alarm + the per-pitcher multiplier reading reconciled `[2026-12-14 ~6:40 PM CST, MLB caretaker, plan row 16]`
+
+**Age alarm.** `mlb-season-artifacts` is now a DAILY supervisor job (was Monday only). `publish_mlb_season_artifacts.py` still REBUILDS only on Monday unless `SYNDICATE_MLB_SEASON_ARTIFACTS_DAILY` is truthy (absent = off = today's cadence; turning it on changes MLB sim inputs, so it is a betting change). Every other in-season day it reads each artifact's embedded `generated_at` (never mtime) and exits 5 when one is older than 8 days or missing, which the watchdog emails on. Off-season (Dec-Feb) it exits 0 as before. Verified on the fleet data root 12-15 00:5xZ: `--season 2026 --check-age` -> AGE OK (all 3 stamped 2026-12-07 09:00Z), plain run -> SKIP off-season rc 0. Tests `tests/test_mlb_season_artifacts_age.py` (3) + `test_local_production.py` / `test_deploy_locks_cron.py` (78 pass). Betting change: no.
+
+**Sim input checklist re-run** (fleet data root, `--games 60`): 7 pitcher fields FAIL at 0% (`conditional_arsenal(_source)`, `count_bucket_map`, `statcast_splits_*`). All seven come from the two builders the season job documents as NOT schedulable (`conditional_mix` needs the vendor raw-pitch tree; `pitch_splits` is superseded by the arsenal builder). Known, unchanged. BvP 5 fields unfed BY CONFIG (off by decision). `pitch_type_{whiff,inplay,hr}_mult` read 46.8%.
+
+**The 77% / 46.8% readings reconciled: both are window artifacts, the join is complete.** Rostered pitchers fed `pitch_type_*_mult`, by roster window:
+
+| roster window | pitchers | fed | note |
+|---|---|---|---|
+| newest 60 roster files (checklist default) | 941 | 440 (46.8%) | reaches back to 07-11/07-12 (379 pitchers, 0 fed: built before the arsenal artifact existed 08-20) |
+| 2026-08-20 on (= 09-30..10-28 on disk) | 562 | 440 (78.3%) | the ~77% reading; includes 09-30/10-01 (77 pitchers, 0 fed: first fleet rosters, before the fleet disk had the arsenal file) |
+| 2026-10-03 on | 485 | 440 (90.7%) | **every one of the 440 pitchers present in arsenal_2026.json is fed (440/440)**; the 45 unfed are absent from the artifact (under its `min_pa_per_pitch_type` = 10 floor) |
+
+So nothing is broken in the roster join; the residual 9% is the artifact's own sample floor (mostly relievers: RP 377/486 vs SP 63/76 over 09-30..). Added `sim_input_checklist.py --since YYYY-MM-DD` so the reading can be taken on one era (default unchanged). For 2027: read it with `--since <first 2027 roster date>` after the first spring-training rebuild.
+

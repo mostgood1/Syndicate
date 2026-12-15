@@ -334,7 +334,8 @@ def test_every_render_cron_is_a_scheduled_job_and_none_publishes():
     assert {"model-scorecard", "sim-input-reports", "ci-suite", "mlb-season-artifacts", "data-backup"} <= set(jobs)
     assert (jobs["sim-input-reports"].hour, jobs["sim-input-reports"].minute) == (7, 0)
     assert (jobs["ci-suite"].hour, jobs["ci-suite"].minute) == (8, 0)
-    assert (jobs["mlb-season-artifacts"].hour, jobs["mlb-season-artifacts"].weekday) == (9, 0)
+    # Daily since 2026-12-14: the script rebuilds on Monday and is an age alarm the other days.
+    assert (jobs["mlb-season-artifacts"].hour, jobs["mlb-season-artifacts"].weekday) == (9, None)
     assert "--no-pull" in jobs["sim-input-reports"].argv
     for job in lp.SCHEDULED_JOBS:
         assert "--publish" not in job.argv, job.name

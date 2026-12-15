@@ -554,6 +554,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--games", type=int, default=40)
     ap.add_argument("--json", type=Path, default=None)
+    ap.add_argument("--since", default=None,
+                    help="only rosters dated on/after YYYY-MM-DD. The newest-N sample walks back across eras when "
+                         "slates are small: on 2026-12-14 the newest 60 reached into July (before the arsenal "
+                         "artifact existed) and read pitch_type_* at 46.8%%, against 100%% of artifact pitchers fed "
+                         "from 10-03 on (findings 2026-12-14 sim-input reconciliation).")
     ap.add_argument("--warn-only", action="store_true",
                     help="report without failing, for exploratory runs")
     ap.add_argument("--simulate-rebuild", action="store_true",
@@ -625,7 +630,10 @@ def main() -> int:
     # order. Taking the newest also makes the sample the one anybody debugging
     # actually cares about.
     paths = sorted(glob.glob(str(_SIM_SNAPSHOTS / "*/roster_objs/roster_obj_*.json")),
-                   reverse=True)[:args.games]
+                   reverse=True)
+    if args.since:
+        paths = [p for p in paths if Path(p).parent.parent.name >= args.since]
+    paths = paths[:args.games]
     if not paths:
         # FALLING BACK IS ANNOUNCED, never silent. The legacy tree belongs to the
         # daily_pitcher_props pipeline and its rosters are NOT what the sim runs
