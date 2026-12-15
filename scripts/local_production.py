@@ -977,6 +977,10 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # Production ran `--publish --verify`; `--publish` is an HTTP self-publish
     # onto the disk `write()` already wrote to, so it is dropped here.
     ScheduledJob("model-scorecard", 11, 30, ("scripts/publish_model_scorecard.py", "--verify")),
+    # `self-tune-nightly` (plan row 13a, lane product-optimization-program, 2026-12-14): every sport's
+    # scripts/self_tune/*_rows.py export, then run.py, REPORT-ONLY (reports/self_tune/nightly/). It promotes only when
+    # SYNDICATE_SELF_TUNE_APPLY is on (absent = off), and a betting promotion is still only a kit line for LOAD YES.
+    ScheduledJob("self-tune-nightly", 13, 0, ("scripts/self_tune/nightly.py",)),
     # `movement-by-sport` (lane `layer2-freshness-1h`, 2026-10-02, user "go ahead
     # with 1"): per sport, does the MARKET's move since a price was first seen
     # predict the close beyond fair value? Read-only on the quote log; writes

@@ -121,3 +121,20 @@ def test_validate_and_the_repo_declarations_are_valid():
                         "current": {"source": "constant", "value": 1}, "target": {"env_key": "FOO"}})
     for decl in st.load_declarations():
         assert st.validate(decl) == [], decl.get("id")
+
+
+def test_nightly_finds_exporters_picks_their_root_flag_and_apply_defaults_off(tmp_path):
+    from scripts.self_tune import nightly
+    names = [p.name for p in nightly.exporters()]
+    assert "nhl_rows.py" in names and "nba_rows.py" in names
+    a = tmp_path / "x_rows.py"; a.write_text('p.add_argument("--data-root")', encoding="utf-8")
+    b = tmp_path / "y_rows.py"; b.write_text('p.add_argument("--root")', encoding="utf-8")
+    assert "--data-root" in nightly.export_argv(a, "R", "2026-12-14")
+    assert nightly.export_argv(b, "R", "2026-12-14")[3:] == ["--root", "R", "--end", "2026-12-14"]
+    assert nightly.apply_on({}) is False and nightly.apply_on({nightly.APPLY_ENV: "on"}) is True
+
+
+def test_self_tune_nightly_is_a_scheduled_job():
+    from scripts import local_production as lp
+    jobs = {j.name: j for j in lp.SCHEDULED_JOBS}
+    assert jobs["self-tune-nightly"].argv == ("scripts/self_tune/nightly.py",)
