@@ -336,6 +336,9 @@ def test_every_render_cron_is_a_scheduled_job_and_none_publishes():
     assert (jobs["ci-suite"].hour, jobs["ci-suite"].minute) == (8, 0)
     # Daily since 2026-12-14: the script rebuilds on Monday and is an age alarm the other days.
     assert (jobs["mlb-season-artifacts"].hour, jobs["mlb-season-artifacts"].weekday) == (9, None)
+    # NHL player data (plan row 17): daily age alarm, rebuild only behind SYNDICATE_NHL_PLAYER_DATA_DAILY.
+    assert (jobs["nhl-player-game-logs"].hour, jobs["nhl-player-game-logs"].minute) == (11, 12)
+    assert (jobs["nhl-boxscore-pbp-cache"].hour, jobs["nhl-boxscore-pbp-cache"].minute) == (11, 13)
     assert "--no-pull" in jobs["sim-input-reports"].argv
     for job in lp.SCHEDULED_JOBS:
         assert "--publish" not in job.argv, job.name

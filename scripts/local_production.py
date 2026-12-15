@@ -1020,6 +1020,12 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # NHL: what each team allows to opposing forwards / defensemen per game (this
     # season's cached box scores, no fetching); after nhl-season-to-date fills the cache.
     ScheduledJob("nhl-defense-vs-position", 11, 10, ("scripts/build_nhl_defense_vs_position.py",)),
+    # NHL player data (plan row 17, 2026-12-14). DEFAULT-OFF: unless SYNDICATE_NHL_PLAYER_DATA_DAILY is truthy each is
+    # a read-only file-mtime age alarm (rc 5 when player_game_stats and the current-season log > 3 d, closed prior-season logs only need to exist, rate CSVs > 7 d;
+    # July-September exits 0). Switch on = rebuild, which changes sim inputs (a betting change, window only).
+    # nhl-season-to-date above already fills the boxscore/PBP cache; these do not re-fetch it.
+    ScheduledJob("nhl-player-game-logs", 11, 12, ("scripts/nhl_player_data_job.py", "game-logs")),
+    ScheduledJob("nhl-boxscore-pbp-cache", 11, 13, ("scripts/nhl_player_data_job.py", "boxscore-pbp")),
     # Soccer per-match player log (ESPN summaries; incremental -- one request per new
     # final): what soccer prop recency / vs-opponent history reads before live boxes.
     ScheduledJob("soccer-player-match-log", 11, 15, ("scripts/build_soccer_player_match_log.py",)),
