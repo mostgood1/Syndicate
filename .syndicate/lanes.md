@@ -755,7 +755,7 @@ death, never life — do not invert it.
 - **TRIMMED 2026-12-07 by `scripts/trim_lane_narrative.py`. 29 lines / 11929 B of HISTORY moved VERBATIM to `lanes_history.md` under `## TRIMMED FROM lanes.md — 2026-12-07 (college-basketball-owner)`; nothing summarised, nothing deleted, fully reversible. KEPT: the header, the contract keys and their subtrees, the newest dated entry, every line still marking work OUTSTANDING, and every CLAIM-BEARING line — which lines those are was MEASURED by removal, not grepped. Block was 16142 B.
 
 - Goal: One owner for the college-basketball area (NCAAB + WNCAAB, the owners.md row 'college-basketball'): sequence the area's readings and fleet events, keep at most 4 open children, and bring each college-basketball window item and owed user decision to the user with its gates read first.
-- Files: scripts/self_tune/college_rows.py (NEW), scripts/self_tune/tunables/college_basketball.json (NEW), tests/test_self_tune_college_rows.py (NEW); otherwise ledger appends only
+- Files: scripts/owner_watch/college_basketball_panel.py (LOAN from owner-watch-dashboard 2026-12-15, NEW file only, ledger-owner OK line in that lane), scripts/self_tune/college_rows.py (NEW), scripts/self_tune/tunables/college_basketball.json (NEW), tests/test_self_tune_college_rows.py (NEW); otherwise ledger appends only
 - Hypothesis: n/a
 - Falsification test: A college-basketball reading is voided or confounded by another college-basketball lane's fleet event with no SEQUENCE line here naming it first.
 - Verification: check_area_owners.py shows no college-basketball finding; every open college-basketball child has a CHILD line here; each window item has a line here with its gate result before the window.
