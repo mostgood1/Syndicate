@@ -1,0 +1,31 @@
+{
+  "sport": "soccer",
+  "owner": "Soccer owner (lane soccer-owner)",
+  "note": "Engine parameters only: the own-rate blend weights of the player shots / shots-on-target props (H38). L is the weight on the model's per-appearance mean; 1 - L goes to the player's own current-season mean. Rows: scripts/self_tune/soccer_rows.py export (pre-kickoff freezes graded on the final ESPN box; refresh before each run). Grid points other than the served L are a Poisson-mean approximation of the ladder (exact at the served L). Setting either key is a betting change (window + LOAD YES); the loop never applies it. Not declared, and why: SYNDICATE_SOCCER_PROP_OWN_RATE_BLEND (on/off, already on), _OWN_RATE_PSEUDO_APPS and _MIN_APPS (constants with no env key yet).",
+  "tunables": [
+    {
+      "id": "soccer.own_rate_l_shots",
+      "impact": "betting",
+      "kind": "grid",
+      "data": {"adapter": "rows_jsonl", "path": "reports/self_tune/rows/soccer_own_rate_shots.jsonl",
+               "predict": "scripts.self_tune.soccer_rows:predict_shots"},
+      "current": {"source": "env", "key": "SYNDICATE_SOCCER_PROP_OWN_RATE_L_SHOTS", "role": "refresh-worker",
+                  "default": 0.48},
+      "grid": [0.2, 0.35, 0.48, 0.6, 0.8],
+      "min_step": 0.1,
+      "target": {"env_key": "SYNDICATE_SOCCER_PROP_OWN_RATE_L_SHOTS", "role": "refresh-worker"}
+    },
+    {
+      "id": "soccer.own_rate_l_sot",
+      "impact": "betting",
+      "kind": "grid",
+      "data": {"adapter": "rows_jsonl", "path": "reports/self_tune/rows/soccer_own_rate_sot.jsonl",
+               "predict": "scripts.self_tune.soccer_rows:predict_sot"},
+      "current": {"source": "env", "key": "SYNDICATE_SOCCER_PROP_OWN_RATE_L_SOT", "role": "refresh-worker",
+                  "default": 0.66},
+      "grid": [0.3, 0.5, 0.66, 0.8, 0.95],
+      "min_step": 0.1,
+      "target": {"env_key": "SYNDICATE_SOCCER_PROP_OWN_RATE_L_SOT", "role": "refresh-worker"}
+    }
+  ]
+}
