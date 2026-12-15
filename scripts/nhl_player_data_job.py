@@ -3,12 +3,12 @@
 Plan row 17 (2026-12-14). NHL player data was rebuilt only by hand. Two supervisor jobs now call this:
 
     nhl_player_data_job.py game-logs     # 11:12 UTC  player_game_stats.csv + prior-season player_game_log_<season>.csv
-    nhl_player_data_job.py boxscore-pbp  # 11:13 UTC  boxscore/play-by-play caches -> player/team/special-teams rate CSVs
+    nhl_player_data_job.py boxscore-pbp  # 11:13 UTC  alarm only: newest boxscore cache file + the in-season rate CSVs
 
 Default (SYNDICATE_NHL_PLAYER_DATA_DAILY unset/false): NOTHING is built. Each subcommand reads the artifacts' ages and
 exits AGE_STALE_RC (5) with one printed line per stale artifact -- the watchdog emails on a non-zero rc. Turning the
-switch on rebuilds the NHL player/team rate artifacts the sim reads, which changes sim inputs: a BETTING CHANGE, so it
-loads only in a betting-change window (`.syndicate/betting_change_windows.md`).
+switch on re-runs the game-log builder (boxscore-pbp has nothing to build). Not needed in production: the logs and
+the season rate files are already refreshed daily by other paths; this job's value is the alarm.
 
 AGE SOURCE: these artifacts are CSVs with NO embedded `generated_at`, so the alarm reads FILE MTIME. That is sound
 here because every builder rewrites its whole file on each run (an `os.replace` of a fresh temp file), so mtime is the
@@ -20,7 +20,7 @@ THRESHOLDS (in-season NHL plays most days):
   player_game_log_<season>.csv CLOSED prior seasons never change, so they only need to EXIST (missing = alarm,
                                            never age-checked: a 67-day-old closed season is correct). The CURRENT
                                            season's log, if present, gets the 3-day limit.
-  player/team/special-teams rate CSVs 7 days -- season-aggregate rates over hundreds of games: a week of staleness
+  <stem>_<season>.csv rate CSVs 7 days (the files the sim reads; the in-season refresh rewrites them daily) -- season-aggregate rates over hundreds of games: a week of staleness
                                            moves them by a few games' worth, a month by a trade deadline.
 OFF-SEASON: July-September exit 0 without a check. The calendar is used rather than "no games in N days" because the
 newest game date is itself read from the files being alarmed on (a dead feed would look like an off-season).
@@ -45,16 +45,18 @@ STATS_MAX_AGE_DAYS = 3.0
 RATES_MAX_AGE_DAYS = 7.0
 OFF_SEASON_MONTHS = frozenset({7, 8, 9})
 
-RATE_ARTIFACTS = ("player_rates_latest.csv", "team_rates_latest.csv", "team_special_teams_latest.csv")
+# The files the sim READS in-season: loaders prefer `<stem>_<season>.csv` over `<stem>_latest.csv`
+# (features/loaders.py), and the in-season refresh rewrites them. `_latest` is last season's frozen base and is
+# never age-checked (a 2026-12-15 alarm on `_latest` was a false alarm: the season files were hours old).
+RATE_STEMS = ("player_rates", "team_rates", "team_special_teams")
+CACHE_MAX_AGE_DAYS = 3.0
 BUILD_STEPS = {
     "game-logs": (("scripts/build_nhl_player_game_logs.py",),),
-    "boxscore-pbp": (
-        ("scripts/fetch_nhl_boxscore_cache.py",),
-        ("scripts/fetch_nhl_playbyplay_cache.py",),
-        ("scripts/build_nhl_player_rates_artifact.py",),
-        ("scripts/build_nhl_team_rates_artifact.py",),
-        ("scripts/build_nhl_special_teams_artifact.py",),
-    ),
+    # Nothing to build: `nhl-season-to-date` fills ingestion_cache/, and the in-season refresh
+    # (inseason_season_inputs.refresh_inseason_season_inputs, run by refresh_nhl_oddsapi.py) rewrites the season
+    # rate files. The old full-truth builders REFUSE on the fleet (no truth/raw) and would only rewrite `_latest`,
+    # last season's base, which is not what the sim reads. This subcommand is an age alarm only.
+    "boxscore-pbp": (),
 }
 
 
@@ -86,7 +88,13 @@ def expected_artifacts(root: Path, subcommand: str, today: dt.date) -> list[tupl
         if current.is_file():
             out.append((current, STATS_MAX_AGE_DAYS))
         return out
-    return [(root / "data" / "processed" / name, RATES_MAX_AGE_DAYS) for name in RATE_ARTIFACTS]
+    start = current_season_start(today)
+    season = f"{start}-{start + 1}"
+    out = [(root / "data" / "processed" / f"{stem}_{season}.csv", RATES_MAX_AGE_DAYS) for stem in RATE_STEMS]
+    cache = root / "data" / "ingestion_cache"
+    newest = max(cache.glob("boxscore_*.json"), key=lambda p: p.stat().st_mtime, default=None) if cache.is_dir() else None
+    out.append((newest or cache / "boxscore_MISSING.json", CACHE_MAX_AGE_DAYS))
+    return out
 
 
 def stale_artifacts(root: Path, subcommand: str, now: dt.datetime) -> list[tuple[Path, float | None, float | None]]:

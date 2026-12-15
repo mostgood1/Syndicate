@@ -71,8 +71,7 @@ def test_switch_on_calls_builders_then_checks_age(tmp_path, monkeypatch):
     monkeypatch.setattr(j, "run_script", fake)
     # builders are faked, so nothing refreshes the files: stale artifacts still alarm after the build
     assert j.main(["boxscore-pbp"], now=NOW, env=_env(tmp_path, **{j.DAILY_ENV: "1"})) == j.AGE_STALE_RC
-    assert calls == [s[0] for s in j.BUILD_STEPS["boxscore-pbp"]]
-    assert all(e["SYNDICATE_ARTIFACT_ROOT_NHL"] == str(tmp_path) for e in envs)
+    assert calls == []  # boxscore-pbp is an alarm only: nothing to build
     calls.clear()
     _fill(tmp_path, "game-logs", 1)
     assert j.main(["game-logs"], now=NOW, env=_env(tmp_path, **{j.DAILY_ENV: "true"})) == 0
@@ -95,3 +94,9 @@ def test_closed_season_logs_only_need_to_exist(tmp_path):
     _touch(raw / "player_game_log_20242025.csv", 67)
     _touch(raw / "player_game_log_20262027.csv", 5)  # current season, 3-day limit
     assert j.main(["game-logs"], now=NOW, env=_env(tmp_path)) == j.AGE_STALE_RC
+
+
+def test_boxscore_pbp_checks_the_season_files_the_sim_reads(tmp_path):
+    names = {p.name for p, _ in j.expected_artifacts(tmp_path, "boxscore-pbp", NOW.date())}
+    assert {"player_rates_2026-2027.csv", "team_rates_2026-2027.csv", "team_special_teams_2026-2027.csv"} <= names
+    assert not any(n.endswith("_latest.csv") for n in names)  # last season's frozen base is never age-checked
