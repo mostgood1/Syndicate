@@ -63,6 +63,11 @@
 > the date in its `ENFORCE_FROM`, then it flags the ledger INCOHERENT).
 > Columns are parsed: keep the table shape, separate globs/routes with `;`,
 > wrap each in backticks.
+> - **Most economical model that fits** `[2026-12-15, Amyn: "we should use the most economical model to build and
+>   execute the plan. - this should be a standard expectation moving forward - all work adapts to the best model fit"]`.
+>   Every build and every run, by every owner: Haiku is the default for lookups, readings, scripts and routine steps;
+>   Sonnet for coding; Opus only for hard modeling or debugging. Scheduled tasks run on Haiku. Keep subagent fan-out
+>   small, and prefer a plain script or Windows task (0 AI credits) for anything that repeats. Recorded by fleet ops.
 
 ## Areas
 
