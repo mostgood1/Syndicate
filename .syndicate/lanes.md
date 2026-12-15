@@ -338,6 +338,7 @@ death, never life — do not invert it.
 
 ### product-optimization-program — OPEN — opened 2026-11-18 — session 3bf4646c
 - Area: evaluation (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
+- **OWED for the row-13a nightly runner `[2026-12-14 ~10:10 PM CST, via the coordinator]`:** run each sport's row export before `run.py run`: `nhl_rows.py`, `ncaaf_rows.py` and `nba_rows.py export --root <R> --end <yesterday>` (basketball declared tunables/basketball.json in d0e3a474c; nothing schedules its export yet). Report-only by default; `--apply` behind a default-off key.
 - **SELF-CONTAINED PLAN ROWS 13a + 16 `[2026-12-14 ~6:40 PM CST, session a9fdc75f]`** (Amyn approved the plan 12-14 6:18 PM CT, via the coordinator): row 16 MLB age alarm built (findings §30); row 13a tuner framework `scripts/self_tune/` in progress, default-off. Betting change no.
 - **TRIMMED 2026-12-07 by `scripts/trim_lane_narrative.py`. 14 lines / 12857 B of HISTORY moved VERBATIM to `lanes_history.md` under `## TRIMMED FROM lanes.md — 2026-12-07 (product-optimization-program)`; nothing summarised, nothing deleted, fully reversible. KEPT: the header, the contract keys and their subtrees, the newest dated entry, every line still marking work OUTSTANDING, and every CLAIM-BEARING line — which lines those are was MEASURED by removal, not grepped. Block was 15162 B.
 
