@@ -1,0 +1,19 @@
+{
+  "sport": "college_basketball",
+  "owner": "college-basketball owner (lane college-basketball-owner)",
+  "note": "NCAAB + WNCAAB pregame margin model weight, read per spread/moneyline row by college_game_projections._served through SYNDICATE_COLLEGE_MARGIN_MODEL_WEIGHT (refresh-worker, which builds the book grid; absent = 0.0 = the de-vigged book). Rows: scripts/self_tune/college_rows.py export (sim home_win_prob from pregame_sim, closing book probability from book_quotes averaged across books, finals from the ESPN scoreboard; refresh before each run). The predict hook is EXACT (it is the served blend_with_book formula). First export 2026-12-14 (CST) over 11-03..12-14: 1,732 NCAAB + 384 WNCAAB games; Brier rises monotonically with w in both leagues (NCAAB 0.1591 at 0 -> 0.1594 at 0.1 -> 0.1704 at 1.0), so 0.0 stands. Not declared, and why: SYNDICATE_COLLEGE_PREGAME_MARGIN_SCALE (it reshapes a histogram; a candidate needs the sim's margin distribution per rung and a Kalshi rung grade, not a single row; s = 0.675 is queued on its own held-out evidence), SYNDICATE_WNCAAB_LIVE_TOTAL_QUARTER_OFFSET (a per-quarter string; outcome gate registered for after the 12-22 load), the prior calibration's beta/gamma and the #816 totals calibration (refitted daily by the pregame-sim job itself), live re-sim switches (on/off, not fitted rates).",
+  "tunables": [
+    {
+      "id": "college_basketball.margin_model_weight",
+      "impact": "betting",
+      "kind": "grid",
+      "data": {"adapter": "rows_jsonl", "path": "reports/self_tune/rows/college_margin_weight.jsonl",
+               "predict": "scripts.self_tune.college_rows:predict_weight"},
+      "current": {"source": "env", "key": "SYNDICATE_COLLEGE_MARGIN_MODEL_WEIGHT", "role": "refresh-worker",
+                  "default": 0.0},
+      "grid": [0.0, 0.1, 0.2, 0.3, 0.5],
+      "min_step": 0.1,
+      "target": {"env_key": "SYNDICATE_COLLEGE_MARGIN_MODEL_WEIGHT", "role": "refresh-worker"}
+    }
+  ]
+}

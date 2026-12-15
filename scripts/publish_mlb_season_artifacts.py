@@ -136,6 +136,41 @@ def _fetch_published(rel: str, token: str, *, attempts: int = 5) -> dict | None:
 
 OFF_SEASON_MONTHS = frozenset({12, 1, 2})
 
+# AGE ALARM (MLB caretaker, 2026-12-14, self-contained plan row 16). The supervisor job runs DAILY; it REBUILDS only
+# on Monday (the old weekly cadence) unless SYNDICATE_MLB_SEASON_ARTIFACTS_DAILY is truthy (default off: a daily
+# rebuild changes MLB sim inputs, so turning it on is a betting change). On every other in-season day it only READS
+# each artifact's embedded `generated_at` and exits AGE_STALE_RC when one is older than MAX_AGE_DAYS -- a non-zero rc is
+# what the watchdog emails on. Disk mtime is never read: it refreshed daily while the contents were three weeks old.
+DAILY_ENV = "SYNDICATE_MLB_SEASON_ARTIFACTS_DAILY"
+REBUILD_WEEKDAY = 0  # Monday
+MAX_AGE_DAYS = 8.0
+AGE_STALE_RC = 5
+
+
+def rebuild_today(now: datetime, env: dict[str, str] | None = None) -> bool:
+    env = os.environ if env is None else env
+    flag = str(env.get(DAILY_ENV) or "").strip().lower()
+    return flag in {"1", "true", "yes", "on"} or now.weekday() == REBUILD_WEEKDAY
+
+
+def stale_artifacts(root: Path, season: int, now: datetime,
+                    max_age_days: float = MAX_AGE_DAYS) -> list[tuple[str, str | None]]:
+    """(relative path, generated_at) for each built artifact that is missing, unstamped or older than max_age_days."""
+    out: list[tuple[str, str | None]] = []
+    for _script, tmpl in BUILDERS:
+        rel = tmpl.format(season=season)
+        target = root / rel
+        stamp = _generated_at(target) if target.exists() else None
+        try:
+            when = datetime.fromisoformat(str(stamp).replace("Z", "+00:00")) if stamp else None
+        except ValueError:
+            when = None
+        if when is not None and when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        if when is None or (now - when).total_seconds() > max_age_days * 86400:
+            out.append((rel, stamp))
+    return out
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
@@ -148,9 +183,12 @@ def main() -> int:
     ap.add_argument("--verify", action="store_true",
                     help="read each artifact BACK from production and compare "
                          "generated_at against what was just built")
+    ap.add_argument("--check-age", action="store_true",
+                    help="only read each artifact's generated_at; exit 5 when one is older than 8 days")
     args = ap.parse_args()
+    explicit = args.season is not None or args.force
+    now = datetime.now(timezone.utc)
     if args.season is None:
-        now = datetime.now(timezone.utc)
         # OFF-SEASON (MLB caretaker, 2026-12-06). From December to February no season is being played: the finished
         # season's inputs no longer change, and the current year's season has no Savant data yet (a January run would
         # build an empty <year> and fail). The weekly supervisor job exits 0 here instead of a standing watchdog fault.
@@ -161,6 +199,17 @@ def main() -> int:
         args.season = now.year
 
     root = _data_root()
+    if args.check_age or not (explicit or rebuild_today(now)):
+        stale = stale_artifacts(root, args.season, now)
+        for rel, stamp in stale:
+            print(f"STALE {rel}: generated_at {stamp} (older than {MAX_AGE_DAYS:g} days, or missing)", flush=True)
+        if stale:
+            print(f"AGE ALARM: {len(stale)} of {len(BUILDERS)} MLB season artifact(s) stale; the Monday rebuild "
+                  "did not land. Run with --force to rebuild now.", flush=True)
+            return AGE_STALE_RC
+        print(f"AGE OK ({now.date()}, not a rebuild day): all {len(BUILDERS)} MLB season artifacts are under "
+              f"{MAX_AGE_DAYS:g} days old", flush=True)
+        return 0
     print(f"season      {args.season}")
     print(f"data root   {root}")
     print(f"base url    {_base_url()}")

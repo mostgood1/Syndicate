@@ -1,0 +1,31 @@
+{
+  "sport": "football",
+  "owner": "football owner (lane football-owner)",
+  "note": "NCAAF pregame close anchors (syndicate/features/ncaaf/total_anchor.py; env read per game by the generator, refresh-worker, absent = 0 = off). Rows: scripts/self_tune/ncaaf_rows.py export (sim = last write before kickoff, close = consensus pre-kickoff line, finals from CFBD truth; refresh before each run). The predict hooks are an APPROXIMATION: anchored mean = (1-a)*sim mean + a*close with the sim stdev, exact only at a = 0 and a = 1; the real anchor solves a rating shift through a non-linear engine. Not declared, and why: NFL engine parameters (no env key is read per game; they are constants in the engine), any key that is not read per game by the generator, and the anchor's pilot constants (MAX_SHIFT, MIN_MOVE: safety clamps, not fitted rates).",
+  "tunables": [
+    {
+      "id": "football.ncaaf_total_close_anchor",
+      "impact": "betting",
+      "kind": "grid",
+      "data": {"adapter": "rows_jsonl", "path": "reports/self_tune/rows/ncaaf_total_anchor.jsonl",
+               "predict": "scripts.self_tune.ncaaf_rows:predict_anchor"},
+      "current": {"source": "env", "key": "SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR", "role": "refresh-worker",
+                  "default": 0.0},
+      "grid": [0.0, 0.25, 0.5, 0.75, 1.0],
+      "min_step": 0.25,
+      "target": {"env_key": "SYNDICATE_NCAAF_TOTAL_CLOSE_ANCHOR", "role": "refresh-worker"}
+    },
+    {
+      "id": "football.ncaaf_margin_close_anchor",
+      "impact": "betting",
+      "kind": "grid",
+      "data": {"adapter": "rows_jsonl", "path": "reports/self_tune/rows/ncaaf_margin_anchor.jsonl",
+               "predict": "scripts.self_tune.ncaaf_rows:predict_margin_anchor"},
+      "current": {"source": "env", "key": "SYNDICATE_NCAAF_MARGIN_CLOSE_ANCHOR", "role": "refresh-worker",
+                  "default": 0.0},
+      "grid": [0.0, 0.25, 0.5, 0.75, 1.0],
+      "min_step": 0.25,
+      "target": {"env_key": "SYNDICATE_NCAAF_MARGIN_CLOSE_ANCHOR", "role": "refresh-worker"}
+    }
+  ]
+}

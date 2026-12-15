@@ -3197,7 +3197,8 @@ def attach_live_gamelines(
             # those rows, and they must fail the same test.
             lead = fresh_quote.lead_seconds(hit.get("as_of"), row.get("updated_at"))
             row[fresh_quote.STAMP_KEY] = lead
-            fresh_quote.tally(coverage, hit.get("sport") or sport, lead)
+            fresh_quote.tally(coverage, hit.get("sport") or sport, lead,
+                              fresh_quote.lead_seconds(hit.get("score_changed_at"), row.get("updated_at")))
 
         # THE STALENESS GATE SITS HERE, ABOVE THE MARKET BRANCH, ON PURPOSE.
         # Below this line the code forks three ways (moneyline, distribution,

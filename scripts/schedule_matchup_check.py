@@ -92,7 +92,7 @@ ALIAS = {
 # Letters NFKD does not decompose, so a plain ascii fold would DROP them ("Bodø" -> "bod").
 TRANSLIT = str.maketrans({"ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "ı": "i", "ß": "ss", "æ": "ae", "/": " "})
 
-STOPWORDS = frozenset({"st", "state", "fc", "the", "afc", "cf", "jk", "fk", "tc", "sc", "nk", "sk", "kf", "bk"})
+STOPWORDS = frozenset({"st", "state", "fc", "the", "afc", "cf", "jk", "fk", "tc", "sc", "nk", "sk", "kf", "bk", "de", "club", "royal", "cs", "1"})
 
 MATCH_SHARE = 0.6  # share of our team's tokens that must appear in ESPN's names
 

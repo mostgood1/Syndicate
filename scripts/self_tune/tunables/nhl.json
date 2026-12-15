@@ -1,0 +1,19 @@
+{
+  "sport": "nhl",
+  "owner": "NHL owner (lane nhl-period-lines)",
+  "note": "Engine parameters only (per-cell shrink is already applied nightly by #847 and the optimizer overlay). Rows: scripts/self_tune/nhl_rows.py export (pregame freeze from 2026-12-08; refresh before each run). Grid points other than 0 and the served 0.35 are a linear approximation of the anchor (it acts on goal rates). Not declared, and why: SYNDICATE_NHL_TIE_WEIGHT (a candidate needs a full re-sim per game; 0.40 is queued for the 2026-12-22 window on its own evidence), SYNDICATE_NHL_PERIOD_LEVEL (a 3-value string; pre-registered read 2026-12-23), prop season-blend weights (constants in prop_season_blend.py; no key reads them).",
+  "tunables": [
+    {
+      "id": "nhl.market_anchor_weight",
+      "impact": "betting",
+      "kind": "grid",
+      "data": {"adapter": "rows_jsonl", "path": "reports/self_tune/rows/nhl_ml_anchor.jsonl",
+               "predict": "scripts.self_tune.nhl_rows:predict_anchor"},
+      "current": {"source": "env", "key": "SYNDICATE_NHL_MARKET_ANCHOR_WEIGHT", "role": "refresh-worker",
+                  "default": 0.35},
+      "grid": [0.0, 0.1, 0.2, 0.35, 0.5],
+      "min_step": 0.1,
+      "target": {"env_key": "SYNDICATE_NHL_MARKET_ANCHOR_WEIGHT", "role": "refresh-worker"}
+    }
+  ]
+}

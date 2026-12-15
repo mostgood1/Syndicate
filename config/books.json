@@ -1,0 +1,30 @@
+{
+  "_comment": "Books, moved out of code (row 13b, 2026-12-15). Each key mirrors a constant in code; tests/test_config_registry.py fails if they differ, so a config edit is the single place to change once the reader is switched on (SYNDICATE_CONFIG_BOOKS=on). Absent = off = the in-code constants.",
+  "version": 1,
+  "prop_bookmakers": {
+    "nfl": "draftkings,fanduel,betmgm,pinnacle,betrivers,fanatics,bovada,betonlineag,espnbet,hardrockbet",
+    "ncaaf": "draftkings,fanduel,betmgm,williamhill_us,betrivers,fanatics,bovada,betonlineag,espnbet,hardrockbet",
+    "mlb": "draftkings,fanduel,betmgm,williamhill_us,betrivers,fanatics,bovada,betonlineag,espnbet,hardrockbet",
+    "nba": "draftkings,fanduel,betmgm,williamhill_us,betrivers,fanatics,bovada,pinnacle,espnbet,hardrockbet",
+    "soccer": "betrivers,fanduel,draftkings,betmgm,mybookieag,bovada,fanatics,pinnacle,ballybet,betparx"
+  },
+  "default_books": [
+    "draftkings",
+    "fanduel",
+    "betmgm",
+    "williamhill_us",
+    "betrivers",
+    "fanatics",
+    "betonlineag",
+    "bovada",
+    "pinnacle",
+    "novig",
+    "prophetx",
+    "kalshi",
+    "polymarket"
+  ],
+  "direct_feed_books": [
+    "kalshi",
+    "polymarket"
+  ]
+}

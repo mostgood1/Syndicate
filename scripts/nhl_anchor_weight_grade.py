@@ -56,6 +56,24 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
         return list(csv.DictReader(fh))
 
 
+def pregame_rows(processed: Path, d: str, starts: Mapping[tuple[str, str], str]) -> list[dict[str, Any]]:
+    """Each game's pregame row for date d. Prefers `predictions_<d>.history.csv` (SYNDICATE_NHL_PREDICTIONS_HISTORY):
+    the LAST row written before that game's commence time, i.e. the anchored number the board served. Falls back to
+    the period freeze (the FIRST write, which since 12-09 is made ~2 days early with no odds: anchor_state=no_market)."""
+    hist = processed / f"predictions_{d}.history.csv"
+    if hist.exists():
+        best: dict[tuple[str, str], dict[str, Any]] = {}
+        for r in load_rows(hist):
+            key = (_norm(r.get("home")), _norm(r.get("away")))
+            w, c = _ts(r.get("written_at")), _ts(starts.get(key))
+            if w is None or c is None or w >= c:
+                continue
+            if key not in best or w > _ts(best[key]["frozen_at"]):
+                best[key] = {**r, "frozen_at": r.get("written_at")}
+        return list(best.values())
+    return load_rows(processed / f"predictions_{d}.period_freeze.csv")
+
+
 def observation(row: Mapping[str, Any], commence: str | None, final: tuple[float, float] | None,
                 refusals: dict[str, int]) -> dict[str, Any] | None:
     def refuse(reason: str) -> None:
@@ -135,8 +153,8 @@ def main(argv: list[str] | None = None) -> int:
     day, end = Date.fromisoformat(args.start), Date.fromisoformat(args.end)
     while day <= end:
         d = day.isoformat()
-        starts = commence_times(_read_jsonl(root / "nhl_source" / "tracking" / "book_quotes" / f"{d}.jsonl"))
-        for row in load_rows(root / "nhl_source" / "data" / "processed" / f"predictions_{d}.period_freeze.csv"):
+        starts = commence_times(_read_jsonl(root / "nhl_source" / "tracking" / "book_quotes" / f"{d}.jsonl") or [])
+        for row in pregame_rows(root / "nhl_source" / "data" / "processed", d, starts):
             commence = starts.get((_norm(row.get("home")), _norm(row.get("away"))))
             final = finals.final(row.get("home"), row.get("away"), commence) if commence else None
             o = observation(row, commence, final, refusals)

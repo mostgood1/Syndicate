@@ -969,11 +969,18 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # `mlb-season-artifacts` crn-dafffnn40ujc73b349pg, `0 9 * * 1`. Without
     # `--publish` it builds straight into the data root, which is the disk
     # refresh-worker's `pull_season_artifacts` would have copied them to.
-    ScheduledJob("mlb-season-artifacts", 9, 0, ("scripts/publish_mlb_season_artifacts.py",), weekday=0),
+    # DAILY since 2026-12-14 (MLB caretaker, plan row 16): the script still REBUILDS only on Monday unless
+    # SYNDICATE_MLB_SEASON_ARTIFACTS_DAILY is on; every other in-season day it is a read-only `generated_at` age
+    # alarm (rc 5 when an artifact is over 8 days old). Off-season it exits 0 as before.
+    ScheduledJob("mlb-season-artifacts", 9, 0, ("scripts/publish_mlb_season_artifacts.py",)),
     # `model-scorecard` crn-dam0ao942hec73cge0rg, `30 11 * * *` (state_model.md).
     # Production ran `--publish --verify`; `--publish` is an HTTP self-publish
     # onto the disk `write()` already wrote to, so it is dropped here.
     ScheduledJob("model-scorecard", 11, 30, ("scripts/publish_model_scorecard.py", "--verify")),
+    # `self-tune-nightly` (plan row 13a, lane product-optimization-program, 2026-12-14): every sport's
+    # scripts/self_tune/*_rows.py export, then run.py, REPORT-ONLY (reports/self_tune/nightly/). It promotes only when
+    # SYNDICATE_SELF_TUNE_APPLY is on (absent = off), and a betting promotion is still only a kit line for LOAD YES.
+    ScheduledJob("self-tune-nightly", 13, 0, ("scripts/self_tune/nightly.py",)),
     # `movement-by-sport` (lane `layer2-freshness-1h`, 2026-10-02, user "go ahead
     # with 1"): per sport, does the MARKET's move since a price was first seen
     # predict the close beyond fair value? Read-only on the quote log; writes
@@ -1017,6 +1024,13 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # NHL: what each team allows to opposing forwards / defensemen per game (this
     # season's cached box scores, no fetching); after nhl-season-to-date fills the cache.
     ScheduledJob("nhl-defense-vs-position", 11, 10, ("scripts/build_nhl_defense_vs_position.py",)),
+    # NHL player data (plan row 17, 2026-12-14). DEFAULT-OFF: unless SYNDICATE_NHL_PLAYER_DATA_DAILY is truthy each is
+    # a read-only file-mtime age alarm (rc 5 when player_game_stats / the current-season log / the newest boxscore cache file
+    # > 3 d, the in-season `<stem>_<season>.csv` rate files the sim reads > 7 d, a closed prior-season log missing;
+    # July-September exits 0). The switch only re-runs the game-log builder: the cache and the season rate files are
+    # refreshed by nhl-season-to-date and the in-season refresh, so production does not need it.
+    ScheduledJob("nhl-player-game-logs", 11, 12, ("scripts/nhl_player_data_job.py", "game-logs")),
+    ScheduledJob("nhl-boxscore-pbp-cache", 11, 13, ("scripts/nhl_player_data_job.py", "boxscore-pbp")),
     # Soccer per-match player log (ESPN summaries; incremental -- one request per new
     # final): what soccer prop recency / vs-opponent history reads before live boxes.
     ScheduledJob("soccer-player-match-log", 11, 15, ("scripts/build_soccer_player_match_log.py",)),
@@ -1105,6 +1119,12 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # INERT until SYNDICATE_NFL_QB_CHANGE_ADJ=shadow is in the env: absent = off, and off sends no request. ~5 ESPN
     # GETs + 2 per team on a game day; reads the 68 MB pbp once per run (~20 s).
     ScheduledJob("nfl-qb-status", 0, 0, ("scripts/capture_nfl_qb_status.py",), every_minutes=30),
+    # `kalshi-lip-pilot` (lane portfolio-monitor, F24; user 2026-12-14 "go on the portfolio S8"): the Kalshi
+    # liquidity-reward maker pilot, syndicate/features/shared/kalshi_lip_pilot.py. INERT unless
+    # SYNDICATE_KALSHI_LIP_PILOT is `shadow` (public GETs, places nothing) or `live` (post-only bids, $500 ceiling,
+    # only while live + armed + no kill switch). Each start loops a tick a minute for 58 min. `live` is a betting
+    # change: a betting-change window and the user's LOAD YES.
+    ScheduledJob("kalshi-lip-pilot", 0, 0, ("scripts/run_kalshi_lip_pilot.py",), every_minutes=60),
     # `cell-grades` (lane `product-optimization-program`, evaluation owner; user 2026-12-08 05:35Z "Yes do it" to the
     # shared per-cell grade, docs/ai_context/unified_cell_grade_design.md): SHADOW. Reads the scorecard, registry,
     # tournament, cheat-sheet scorecard and slip record already published and writes

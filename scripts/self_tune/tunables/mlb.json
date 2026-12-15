@@ -1,0 +1,6 @@
+{
+  "sport": "mlb",
+  "owner": "mlb caretaker (product-optimization-program)",
+  "note": "Reference sport. Declarations land one at a time, each with a consumed target (reachability: a kit line that sets a key nothing reads is a no-op). Until a declaration lands this file declares nothing and run.py reports nothing for MLB. MLB has no games until 2027-02-19, so every MLB tunable reads INSUFFICIENT until spring.",
+  "tunables": []
+}

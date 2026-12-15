@@ -1,0 +1,31 @@
+{
+  "sport": "basketball",
+  "owner": "basketball owner (lane basketball-owner; child lane nba-self-tune-anchor)",
+  "note": "NBA pregame market-anchor weights, read per game by basketball_props_smart_sim._simulate_quarters_local through SYNDICATE_NBA_SIM_TOTAL_ANCHOR_W / SYNDICATE_NBA_SIM_MARGIN_ANCHOR_W (refresh-worker; absent = 0.7 / 0.95). Rows: scripts/self_tune/nba_rows.py export (the pregame sim's own market_anchor record: pre-anchor mean and the line it used; ESPN finals from recon_games; refresh before each run). The predict hook is EXACT (the sim draws around exactly (1-w)*raw + w*market). Not declared, and why: EventSimConfig fields (score_effect_k, endgame_tie_p: each candidate needs a full re-sim per game, and they live in nba_engine_config.json, not an env key; score_effect_k 0.004 is queued for the 2026-12-22 window on its own held-out evidence), SYNDICATE_NBA_LIVE_MECHANISMS (a JSON string), the live margin/total anchors (on/off switches, not fitted rates), WNBA (out of season until May; no rows).",
+  "tunables": [
+    {
+      "id": "basketball.nba_total_anchor_w",
+      "impact": "betting",
+      "kind": "grid",
+      "data": {"adapter": "rows_jsonl", "path": "reports/self_tune/rows/nba_total_anchor.jsonl",
+               "predict": "scripts.self_tune.nba_rows:predict_anchor"},
+      "current": {"source": "env", "key": "SYNDICATE_NBA_SIM_TOTAL_ANCHOR_W", "role": "refresh-worker",
+                  "default": 0.7},
+      "grid": [0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+      "min_step": 0.1,
+      "target": {"env_key": "SYNDICATE_NBA_SIM_TOTAL_ANCHOR_W", "role": "refresh-worker"}
+    },
+    {
+      "id": "basketball.nba_margin_anchor_w",
+      "impact": "betting",
+      "kind": "grid",
+      "data": {"adapter": "rows_jsonl", "path": "reports/self_tune/rows/nba_margin_anchor.jsonl",
+               "predict": "scripts.self_tune.nba_rows:predict_anchor"},
+      "current": {"source": "env", "key": "SYNDICATE_NBA_SIM_MARGIN_ANCHOR_W", "role": "refresh-worker",
+                  "default": 0.95},
+      "grid": [0.8, 0.85, 0.9, 0.95, 1.0],
+      "min_step": 0.05,
+      "target": {"env_key": "SYNDICATE_NBA_SIM_MARGIN_ANCHOR_W", "role": "refresh-worker"}
+    }
+  ]
+}

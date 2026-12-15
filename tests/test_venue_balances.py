@@ -563,3 +563,28 @@ def test_a_malformed_detail_never_raises_in_the_history():
         row = vb._history_entry(stamp)["polymarket"]
         assert row["detail_numbers"] is None and row["detail_nested"] is None
 
+
+
+def test_a_dns_failure_reads_network_error_not_auth_error():
+    """2026-12-11: a host DNS outage made the Kalshi balance alert read auth_error."""
+    import socket
+    import urllib.error
+
+    from syndicate.features.shared.kalshi_auth import KalshiAuthError
+    from syndicate.features.shared.venue_balances import _failure_status
+
+    def wrapped(inner):
+        try:
+            try:
+                raise inner
+            except Exception as exc:
+                raise KalshiAuthError(f"{type(exc).__name__}: {exc}") from exc
+        except KalshiAuthError as outer:
+            return outer
+
+    dns = urllib.error.URLError(socket.gaierror(-3, "Temporary failure in name resolution"))
+    assert _failure_status(wrapped(dns)) == "network_error"
+    assert _failure_status(wrapped(TimeoutError("timed out"))) == "network_error"
+    http = urllib.error.HTTPError("https://x", 401, "Unauthorized", {}, None)
+    assert _failure_status(wrapped(http)) == "auth_error"
+    assert _failure_status(KalshiAuthError("payload_not_an_object: list")) == "auth_error"

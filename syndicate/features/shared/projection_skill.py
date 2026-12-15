@@ -161,4 +161,94 @@ def attach_projection_skill(grid: list, *, sport: str) -> dict[str, Any]:
     }
     if from_registry:
         coverage["rows_with_measured_skill_from_registry"] = from_registry
+    try:
+        graded = attach_cell_grades(grid, sport=sport)
+    except Exception:  # noqa: BLE001 -- a label read must never break the projection join
+        graded = {"cell_grade_read": "failed"}
+    coverage.update(graded)
     return coverage
+
+
+# THE SHARED CELL GRADE ON THE SKILL LABEL (lane board-memory-owner, 2026-12-11). The registry above is hand-kept, so
+# a cell the nightly scorecard has graded since (NHL SOG/assists/points; NFL yards) still read "never backtested".
+# `cell_grades.grade_for` is the one per-cell grade every surface reads (evaluation; cautious merge, PROVEN_LOSES
+# wins; None when there is no current grade). Gated like the slip, rail and sheets, on
+# `SYNDICATE_CELL_GRADE_READERS` with `board=`:
+#   off (absent)  nothing changes.
+#   shadow        each graded row's note carries `grade` {cell, status, line}; status, verdict and verdict_class are
+#                 untouched, so scoring and admission cannot move. Display/readback only.
+#   on            additionally, a row whose note is still `unmeasured` takes the grade as its measurement: status
+#                 `measured`, verdict = the grade's reason line, verdict_class from the grade. That feeds Layer 2's
+#                 admission and the decision record, so `on` is a BETTING change and needs the user's yes.
+# A producer's or the registry's own measurement is never overwritten; it only gains the `grade` block.
+_GRADE_TO_VERDICT_CLASS = {
+    "PROVEN_BEATS": measured_market_skill.VERDICT_BEATS,
+    "PARITY": measured_market_skill.VERDICT_PARITY,
+    "PROVEN_LOSES": measured_market_skill.VERDICT_LOSES,
+}
+
+
+def _cell_key_candidates(sport: str, row: dict, phase: str) -> list[str]:
+    """Scorecard cell keys are sport|market|segment|phase with the SCORECARD's market names, which differ by sport
+    (nfl "passing yards", nhl "sog", nba "player_assists"). Lowercased market, with `_alternate` stripped, covers all
+    three forms the board carries."""
+    market = str(row.get("market") or "").strip().lower()
+    if market.endswith("_alternate"):
+        market = market[: -len("_alternate")]
+    segment = str(row.get("segment") or "full").strip().lower() or "full"
+    if segment in {"full_game", "game"}:
+        segment = "full"
+    keys = [f"{sport}|{market}|{segment}|{phase}"]
+    if sport == "nhl":
+        try:
+            from syndicate.features.nhl.prop_projections import market_code
+
+            code = market_code(row.get("market"))
+        except Exception:  # pragma: no cover
+            code = None
+        if code and code.lower() != market:
+            keys.append(f"{sport}|{code.lower()}|{segment}|{phase}")
+    return keys
+
+
+def attach_cell_grades(grid: list, *, sport: str) -> dict[str, Any]:
+    from syndicate.features.shared import cell_grades
+
+    mode = cell_grades.reader_mode("board")
+    if mode == "off":
+        return {}
+    doc = cell_grades.load_latest()
+    if not doc:
+        return {"cell_grade_mode": mode, "cell_grade_rows": 0, "cell_grade_doc": "absent_or_expired"}
+    sport_k = str(sport or "").strip().lower()
+    memo: dict[str, Any] = {}
+    graded = relabelled = 0
+    for row in grid:
+        if not isinstance(row, dict):
+            continue
+        projection = row.get("projection")
+        note = projection.get("model_skill") if isinstance(projection, dict) else None
+        if not isinstance(note, dict):
+            continue
+        phase = measured_market_skill.projection_phase(projection)
+        grade = None
+        for key in _cell_key_candidates(sport_k, row, phase):
+            if key not in memo:
+                memo[key] = cell_grades.grade_for(key, doc=doc)
+            if memo[key]:
+                grade = memo[key]
+                break
+        if not grade:
+            continue
+        note = dict(note)
+        note["grade"] = {"cell": grade.get("cell_key"), "status": grade.get("status"), "line": grade.get("line")}
+        graded += 1
+        verdict_class = _GRADE_TO_VERDICT_CLASS.get(str(grade.get("status")))
+        if mode == "on" and note.get("status") == STATUS_UNMEASURED and verdict_class:
+            note["status"] = STATUS_MEASURED
+            note["verdict"] = grade.get("line")
+            note["verdict_class"] = verdict_class
+            note["basis"] = "cell_grades"
+            relabelled += 1
+        projection["model_skill"] = note
+    return {"cell_grade_mode": mode, "cell_grade_rows": graded, "cell_grade_relabelled_rows": relabelled}

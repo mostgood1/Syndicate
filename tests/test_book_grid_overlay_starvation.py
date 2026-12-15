@@ -510,3 +510,21 @@ def test_stream_absent_is_off(monkeypatch, raw, expected):
     else:
         monkeypatch.setenv("SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM", raw)
     assert bb._box_index_stream_enabled() is expected
+
+
+def test_the_held_counter_counts_only_the_box_sources(nba_root, monkeypatch, capsys):
+    """Another reader's CSV in the same read cache must not show up as box rows held (12-08 reading)."""
+    other = nba_root / "team_advanced_stats_x.csv"
+    other.write_text("team,x\nNYK,1\nBOS,2\n", encoding="utf-8")
+    monkeypatch.setenv("SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM", "1")
+    with C.build_read_cache({}):
+        list(C.iter_csv(other))
+        bb._box_index("nba", bb._box_sources("nba", "2026-11-12"))
+    assert "stream=on" in (out := capsys.readouterr().out) and "cache_csv_rows=0 " in out
+    monkeypatch.delenv("SYNDICATE_PROP_EVIDENCE_BOX_INDEX_STREAM")
+    with C.build_read_cache({}) as cache:
+        list(C.iter_csv(other))
+        sources = bb._box_sources("nba", "2026-11-12")
+        bb._box_index("nba", sources)
+        box_rows = sum(len(cache[("csv", C._cache_key(path))]) for path in sources)
+    assert f"cache_csv_rows={box_rows} " in capsys.readouterr().out  # the other file's 2 rows are not counted

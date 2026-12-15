@@ -1176,3 +1176,120 @@ Found checking board PR 278's keys against the fleet's `cell_grades_latest.json`
 
 All readers are off / shadow (SYNDICATE_CELL_GRADE_READERS), so nothing live changes; board's PR 278 inherits the
 matching. Tests in tests/test_cell_grade_readers.py. Betting change no.
+
+## §27 My default-off grading edit reset the scorecard's whole history `[2026-12-11 ~8:00 AM CST, session a9fdc75f]`
+
+- **Cause.** `publish_model_scorecard.grader_signature` hashes the SOURCE of `bucket_search.grade_population /
+  settle_from_score / scorecard_record` and `layer2_live_scorecard.grade / match_chip`. 5e332c01e (quarter-line
+  grading, default-off) edited `settle_from_score` and `grade`. The 12-11 up loaded it (fb2f8719a), and the 11:30Z run
+  logged `reset grader_signature_changed` (7fed663d478b -> 2723931c97eb). It was the only commit touching those files
+  in 013d3ce2d..fb2f8719a.
+- **Effect.**
+  - All four states reset: v1 3,466 -> 1,135 games, v2 2,677 -> 1,135, plus the optimizer and simgap states. The
+    7-day window now has 1 date.
+  - The cell grades moved: PROVEN_BEATS 9 -> 4 (the five soccer pregame prop model cells went to INSUFFICIENT) and
+    PARITY 183 -> 76.
+  - The live optimizer overlay (`SYNDICATE_OPTIMIZER_OVERLAY`, absent = on) went from NBA prop edge shrinks
+    (factor 0.5-0.8) to empty. That is a betting change outside a window, under the MAKER_ONLY pause.
+- **Recovery prepared.** `C:\SyndicateProd\research\onesided_fair\restore_scorecard_state.py` (dry run OK) restores
+  the four files from `~/syndicate-prod-backup/20261211T095111Z` re-signed to 2723931c97eb, keeping
+  `*.reset-20261211`. A model-scorecard + cell-grades rerun then follows. Asked Amyn via the coordinator; nothing has
+  been applied yet.
+- **Guard.** `reset_refusal` in both publishers, behind `SYNDICATE_SCORECARD_RESET_GUARD` (absent = today's
+  behaviour). With it on, a signature change over a state that holds games makes the job exit 5 without writing,
+  unless `SYNDICATE_SCORECARD_RESET_ACCEPT` names the new core hash. Tests: `tests/test_scorecard_reset_guard.py`.
+- **Rule for any edit to those five functions:** the grade may be identical with a switch off, but the history still
+  resets. Land such an edit with a plan for the reset (accept it on purpose, or carry the state forward) and not as
+  "betting change no".
+
+## §28 Two dated reads, 12-13 `[2026-12-13 ~9 PM CST, session a9fdc75f]`
+
+- **Fresh-quote stale share, 12-12 slate** (refresh-worker `LIVE_GREEN_FRESH_QUOTE`, 12-12 16Z..12-13 08Z):
+  NBA 77.4% (141,798 / 183,134), NCAAB 67.0% (212,706 / 317,693), WNCAAB 77.5% (20,202 / 26,058),
+  NHL 76.2% (8,713 / 11,438), soccer 44.3% (13,554 / 30,605); unknown 0. A zero tolerance strips most college greens:
+  NOT for "on" as written. The ledger carries no state time (`as_of` absent on full-game rows), so a tolerance cannot
+  be re-graded from history yet. Next: a record-only, default-off `quote_state_lead_s` in the ledger.
+- **NBA residual forward** (lead closed): sim residual (projected minus season average), excess per 10%, date bootstrap.
+  - Fit 10-29..11-12 reproduces +6.58 [+1.83, +10.85].
+  - Forward month 11-13..12-12: +1.09 [-1.59, +3.81] (4,241 rows / 28 dates).
+  - 11-29..12-12: +2.33 [-1.65, +5.96] (13 dates).
+  - Season-average gap forward +0.24 [-0.75, +1.36].
+  - Not proven. Kit `C:\SyndicateProd\research\nba_residual_forward_1213` (copies of the 11-29 extractor with the
+    window extended to 12-12).
+
+## §29 Why the fresh-quote shadow reads ~75% stale: the state time is a FETCH time `[2026-12-14 ~9 AM CST, session a9fdc75f]`
+
+- **Two views of 12-12.** In the fleet ledger, 86% of NCAAB full-game rows and 59% of NBA rows pass at zero
+  (`live_state_as_of` minus `quote_updated_at` <= 0). The join's per-build shadow said 67% and 77% stale. Both are right
+  about different populations:
+  - The ledger keeps only rows that MOVED, and a moved row usually has a fresh quote.
+  - A build re-judges every unchanged quote. `liveStateAsOf` advances on every state fetch whether or not anything
+    happened, so an untouched quote turns "stale" a few seconds after each fetch.
+- **The college pricing gate already knew this.** `quote_behind_score_verdict` judges NCAAB against `liveScoreChangedAt`.
+  That was Amyn's decision on 11-06: no measured edge comes from a quote behind a fetch that saw no score change.
+- **Built, record-only.** `tally` now also counts `score_judged` / `score_stale` on the score-change basis, where the
+  lane publishes one (NCAAB today). It appears in the same `LIVE_GREEN_FRESH_QUOTE` line. The stamp and `green_ok` are
+  unchanged. The one-line call site is inside this lane's own fresh-quote block in `live_gameline_join.py` (3195-3201),
+  a file other lanes also claim; nothing else there changed. Tests: test_live_green_fresh_quote (6),
+  test_live_gameline_join (83).
+- **Next.**
+  1. Read the NCAAB score-basis share once this loads (next ff).
+  2. Before the rule can be "on" for other sports, their producers need a score-change time (NBA, NHL, WNCAAB, NCAAF):
+     a lead to each owner.
+  3. The rule's basis becomes the score change where one exists. The grade (`apply_strict`) should take the same basis,
+     re-graded.
+
+Betting change no (display rule is shadow; this is a count).
+
+## §30 MLB advanced data: age alarm + the per-pitcher multiplier reading reconciled `[2026-12-14 ~6:40 PM CST, MLB caretaker, plan row 16]`
+
+**Age alarm.** `mlb-season-artifacts` is now a DAILY supervisor job (was Monday only). `publish_mlb_season_artifacts.py` still REBUILDS only on Monday unless `SYNDICATE_MLB_SEASON_ARTIFACTS_DAILY` is truthy (absent = off = today's cadence; turning it on changes MLB sim inputs, so it is a betting change). Every other in-season day it reads each artifact's embedded `generated_at` (never mtime) and exits 5 when one is older than 8 days or missing, which the watchdog emails on. Off-season (Dec-Feb) it exits 0 as before. Verified on the fleet data root 12-15 00:5xZ: `--season 2026 --check-age` -> AGE OK (all 3 stamped 2026-12-07 09:00Z), plain run -> SKIP off-season rc 0. Tests `tests/test_mlb_season_artifacts_age.py` (3) + `test_local_production.py` / `test_deploy_locks_cron.py` (78 pass). Betting change: no.
+
+**Sim input checklist re-run** (fleet data root, `--games 60`): 7 pitcher fields FAIL at 0% (`conditional_arsenal(_source)`, `count_bucket_map`, `statcast_splits_*`). All seven come from the two builders the season job documents as NOT schedulable (`conditional_mix` needs the vendor raw-pitch tree; `pitch_splits` is superseded by the arsenal builder). Known, unchanged. BvP 5 fields unfed BY CONFIG (off by decision). `pitch_type_{whiff,inplay,hr}_mult` read 46.8%.
+
+**The 77% / 46.8% readings reconciled: both are window artifacts, the join is complete.** Rostered pitchers fed `pitch_type_*_mult`, by roster window:
+
+| roster window | pitchers | fed | note |
+|---|---|---|---|
+| newest 60 roster files (checklist default) | 941 | 440 (46.8%) | reaches back to 07-11/07-12 (379 pitchers, 0 fed: built before the arsenal artifact existed 08-20) |
+| 2026-08-20 on (= 09-30..10-28 on disk) | 562 | 440 (78.3%) | the ~77% reading; includes 09-30/10-01 (77 pitchers, 0 fed: first fleet rosters, before the fleet disk had the arsenal file) |
+| 2026-10-03 on | 485 | 440 (90.7%) | **every one of the 440 pitchers present in arsenal_2026.json is fed (440/440)**; the 45 unfed are absent from the artifact (under its `min_pa_per_pitch_type` = 10 floor) |
+
+So nothing is broken in the roster join; the residual 9% is the artifact's own sample floor (mostly relievers: RP 377/486 vs SP 63/76 over 09-30..). Added `sim_input_checklist.py --since YYYY-MM-DD` so the reading can be taken on one era (default unchanged). For 2027: read it with `--since <first 2027 roster date>` after the first spring-training rebuild.
+
+## §31 Self-tuning loop framework (plan row 13a) built, default-off `[2026-12-14 ~7:30 PM CST, session a9fdc75f]`
+
+`scripts/self_tune/` (run.py, rule.py, adapters.py, tunables/<sport>.json) + `tests/test_self_tune.py` (8 pass). Nothing schedules it; without `--apply` it writes nothing. Betting change: no.
+
+- **Declarations** (`tunables/<sport>.json`, one per sport owner): id, impact display|betting, kind shrink|grid, data adapter, current-value source (constant / applied / one named `SYNDICATE_*` fleet env key, layered like the launcher), bounds or grid, min_step, target (display: overlay key; betting: role env key). `run.py list` validates (exit 3 on an invalid one).
+- **Registered rule `holdout_v1`** (rule.py, hash recorded on every decision; thresholds are code, never declaration or CLI): newest 7 dates held out, fit on the older ones; per-game gain = loss(current) - loss(candidate); game-clustered bootstrap 2000 / seed 20261214; PROMOTE iff >= 40 held-out games, >= 5 dates, >= 60 fit games, moved >= min_step, lo95 > 0.
+- **Adapters:** `optimizer_state` (the optimizer's per-game cell sums; a shrink k is scored exactly by (k^2-1)Sd^2 - 2(k-1)Sdr, k* = Sdr/Sd^2) and `rows_jsonl` (graded rows + a `module:function(rows, value)` predict hook, Brier).
+- **Promotion (--apply):** display writes `<data root>/reports/self_tune/overlays/<sport>.json` at once; betting writes ONLY a kit line to `reports/self_tune/kit_lines.jsonl` ("... betting change yes; needs Amyn's LOAD YES in a window") and waits as `pending_load` until the fleet env carries the value. **Auto-revert probe:** later runs score forward games (after the promotion, or after the load is seen) applied-vs-previous; REVERT iff >= 40 games and hi95 < 0 (display restores the previous value; betting writes a revert kit line), KEEP iff lo95 > 0 or 21 forward dates pass; 21-day cooldown after a revert. Every action goes to `history.jsonl`; each run's report to `decisions/<date>.json`.
+- **Smoke on the fleet's real optimizer state (copy, report-only, 12-15):** NBA live full totals k* = 0 (fit 180 g), held-out +0.0158 Brier/row [-0.0049, +0.0368] on 41 g / 7 d -> HOLD (consistent with "live totals ~0 everywhere"); NBA player points pregame and NHL h2h pregame k* = 1 -> HOLD.
+- **Reachability rule for declarations:** a target must be a key or file the code already reads; a kit line that sets an unread key is a no-op. Per-cell shrink is ALREADY self-applied nightly by #847 (`model_cell_calibration.json`) and the optimizer overlay, so sport declarations should be engine parameters (calibration rates, blend weights, k-shrinks the engine reads), not duplicate cell shrinks.
+- **MLB (reference) declares nothing yet:** `tunables/mlb.json` is empty with a note. MLB's engine reads few env tunables (`SYNDICATE_MLB_BATTED_BALL_WEIGHT`), and its ranking model lives in `mlb_source/data/tuning/live_prop_ranking/default.json` (read by cards.py). The MLB declaration is next (a file target for that json, or a row export for the engine weights), and reads INSUFFICIENT until the 2027 season.
+- **Owed next:** MLB declaration; a supervisor job (report-only nightly, `--apply` behind a default-off env key) once a sport declares; an evaluation-panel section reading `decisions/<date>.json`.
+
+## §32 #846 one-week grade of the 12-08 window candidates (#847 (c) rank/stake, (d) live probability) `[2026-12-15 ~9:30 AM CST, session a9fdc75f]`
+
+Both loaded 2026-12-08 08:41:18Z (BC-090 / BC-091). Read-only; betting change no. Script `C:\SyndicateProd\research\onesided_fair\grade_847d_1215.py` (fleet optimizer state copy-free read + live gameline ledgers 12-08..12-14).
+
+**P-d3 accuracy (the one-week reading): PASSES pooled.** Population: optimizer-state games dated 12-08..12-14 that carry `fit_mu` (the fit-fix copy fired, so the cell sums are on the number BEFORE (d)); each cell scored at the k (d) actually served that cell/date (median `cell_cal.k` stamped in the ledger). Served-vs-raw Brier per row = (k^2-1)Sd^2 - 2(k-1)Sdr. Gain = raw minus served (+ = (d) better), game-clustered bootstrap 2,000.
+
+| cell | games | rows | served k | gain / row [95% CI] |
+|---|---|---|---|---|
+| **POOLED** | **295** | **4,955** | | **+0.0073 [+0.0003, +0.0139]** |
+| nba totals_alt full live | 24 | 1,052 | 0.28 | +0.0307 [+0.0151, +0.0453] |
+| nba totals full live | 31 | 546 | 0.45 | +0.0190 [+0.0093, +0.0282] |
+| nba spreads full live | 23 | 314 | 0.86 | -0.0035 [-0.0069, +0.0019] |
+| nba spreads_alt full live | 19 | 674 | 0.36 | -0.0109 [-0.0587, +0.0221] |
+| ncaab spreads full live | 173 | 1,783 | 0.38 | -0.0003 [-0.0051, +0.0048] |
+| wncaab spreads full live | 59 | 403 | 0.43 | +0.0019 [-0.0046, +0.0082] |
+| soccer h2h / spreads / totals full live | 23 / 22 / 20 | 45 / 72 / 66 | 0.62 / 0.57 / 0.59 | +0.0001 / +0.0095 / +0.0136, all CIs span 0 |
+
+The gain is NBA live totals (both proven); no cell is proven worse. NCAAB spreads, the cell the program expected most from, is flat. Not read here: the rail-flag hit-vs-shown (+-3 pp) half of P-d3.
+
+**P-c3 / P-c4 / P-d4 (stake, money, live order count): NOT GRADED at one week, by their own terms** ("no detectable change in two weeks"); they read at 12-22. Confound to carry: the 12-11 drained up's MAKER_ONLY / paper-first change moved live order flow 3 days after the load, so the money halves must split at 12-11 per the §13 confound rule or read "confounded".
+
+**Verdict:** keep (c) and (d) loaded; nothing to revert. Owed 12-22: P-c3 per-cell paper order counts (a cell at 0 for 3 slates reverts (c)), P-c4 / P-d4 money split at the 12-11 load.
+
