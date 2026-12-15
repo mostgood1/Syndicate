@@ -20794,3 +20794,31 @@ the full block, including any ORPHANED 'to resume' note.
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness.py --idle-min 240 read SAFE for 1 of 1 CLOSED block; moved verbatim to lanes_closed.md with its pointer; invariants match the pre-apply baseline (same 4 contested files).
 - Moved: closed-lane-archive-20261214-0314. Table and Part B reading in .syndicate/log/2026-12-14.md. Scheduled task archive-closed-lanes-0917; betting change no.
+
+### live-edge-accuracy — CLOSED 2026-12-14 (GOAL MET: tracker built + first reading 12-01; files handed to parent layer2-rail-monitor) — opened 2026-12-01 — session e7596cd4-bd83-4695-9a0e-3cecb833d4bf
+- Area: live-rail
+- Goal: Read-only tracker of live MODEL != LINE edge accuracy, every sport with ESPN finals (basketball first), totals/spreads/ML, by edge size and game phase, game-clustered CIs; plus a proposal of optimization features. Betting change: no.
+- Files: scripts/live_edge_accuracy.py; tests/test_live_edge_accuracy.py; scripts/live_edge_context.py; tests/test_live_edge_context.py; scripts/live_edge_prereg_1202.py; tests/test_live_edge_prereg_1202.py; .syndicate/findings_2026-12-01_live_edge_accuracy.md; .syndicate/dashboard_data_sources.md; docs/ai_context/todo.md (#882 section only)
+- STATUS 2026-12-01 ~8 PM CST: BUILT + FIRST READING (11-17..11-30, 70,776 flags / 873 games): hypothesis FALSIFIED for college (NCAAB spread +2.2 [+1.2, +3.2], total < 20 pp +3.6 [+1.6, +5.6], WNCAAB total +7.1 [+3.5, +11.0] pp over fair) and HOLDS for NBA (no main-market cell clears 0; closing-phase spreads the exception); over-confident everywhere. #780 cell kept blind. Findings `.syndicate/findings_2026-12-01_live_edge_accuracy.md`, todo #882. On branch claude/project-thread-hj3o18 (PR), not on main.
+- Hypothesis: Flagged live edges (|model - fair| >= 3 pp on a <=120 s quote, the rail's own rule) win at about the book's fair, not the model's probability, in every sport x market cell (the rail monitor's 11-30 ALL read hit 0.440 vs fair 0.418 vs model 0.530).
+- Falsification test: A cell with >= 20 games whose hit-minus-fair 95% game-bootstrap CI lies entirely above 0 is a real edge; one entirely below is a losing cell.
+- Verification: Run over the fleet ledgers 11-17..11-30 for nba/ncaab/wncaab and report n flags, games and CIs per cell; reproduce the rail grader's ALL bucket direction on 11-30.
+
+- CLOSED 2026-12-14 ~1:00 PM CST by the live-rail owner (parent): verification ran 12-01 (70,776 flags / 873 games, STATUS above); no entry for 13 days and nothing owed here. Its files (scripts/live_edge_accuracy.py, tests/test_live_edge_accuracy.py, scripts/live_edge_context.py, tests/test_live_edge_context.py, scripts/live_edge_prereg_1202.py, tests/test_live_edge_prereg_1202.py) move to `layer2-rail-monitor`, which landed the 12-03 two-sided-CI lead on them the same day (two_sided_share per cell + *_first_per_line cuts). Betting change: no.
+
+### sim-accuracy-scorecard — CLOSED 2026-12-14 (GOAL MET: green list v1 published 12-04; the nightly pass/fail feed it asked for is the supervisor job strict-live-cells -> cell_grades rail rows, owned by product-optimization-program) — opened 2026-12-04 — session 32499280-cdeb-4c52-88f0-4a4e0dbf8163
+- **CLOSED `[2026-12-14 ~12:45 PM CST, evaluation owner / mlb caretaker, session a9fdc75f, PR 287 hygiene]`:** every deliverable lives on in the parent lane: `scripts/evaluation_feeds/strict_live_cells.py` (job strict-live-cells, daily rc 0), the rail rules graded in `cell_grades_latest.json` (`rail:G1_*`, `rail:G5_*`, `rail:Y_nhl_h2h`, 4 PROVEN_BEATS on 12-14). Nothing owed here.
+- Area: evaluation
+- Goal: Cross-sport sim accuracy program (Amyn 12-03: 'The point of our app is to actually create an edge via an accurate sim engine'; 'If nothing is green our app is a failure'): per-cell nightly pass/fail on the SERVED model probability vs the market (Brier gap, game-clustered CI, LODO), with |served - fair| pp bands and a first-sighting cut, published for the rail's green tiers; ranked gaps handed to sport owners. Plan doc https://claude.ai/artifact/2WMDiphezDwrsPGMJDQjhV. Betting change: no (publish-only; never feeds the optimizer overlay).
+- Files: .syndicate/findings_2026-12-03_sim_accuracy_program.md, scripts/sim_accuracy/ (NEW)
+- GREEN LIST v1 `[2026-12-04 00:45 CST]`: hypothesis HOLDS. 5 live cells pass on the SERVED probability (NCAAB totals; NCAAB/NBA/WNCAAB spreads period>=2 repeats; NCAAF totals), 2 on probation; spreads hold vs the market 45-180 s later, NCAAB totals is a speed edge. Specs sent to the live rail owner via the coordinator. Findings file. Betting change: no.
+- Hypothesis: On the SERVED probability (live gameline ledger), some live cells beat the market per gap band even though the model scorecard (earliest sighting, fp+me) says the whole cell loses.
+- Falsification test: No live cell passes (CI upper < 0, LODO < 0, >=60 g, >=5 dates) in both 11-05..12-02 and 11-19..12-02 on the served number.
+- Verification: Green list with records in the findings file; executability check; nightly pass/fail feed the rail reads.
+- Blocked by: none
+
+### closed-lane-archive-20261214-1125 — CLOSED 2026-12-14 (GOAL MET: 1 blocks archived) — opened 2026-12-14 — session 0e1ac121-f20a-47d9-9850-c1e940e903da
+- Goal: archive CLOSED lane blocks whose owners are idle, verified, ledger-only
+- Files: none (ledger-only)
+- Verdict: GOAL MET. owner_liveness SAFE at --idle-min 240; dry run, apply and check_lane_invariants all clean.
+- Moved: `closed-lane-archive-20261214-0719`. Reading in `.syndicate/log/2026-12-14.md`.
