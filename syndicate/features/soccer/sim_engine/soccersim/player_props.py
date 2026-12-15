@@ -120,6 +120,25 @@ def _mixture_over_probabilities(
 _OWN_RATE_BLEND_ENV = "SYNDICATE_SOCCER_PROP_OWN_RATE_BLEND"
 _OWN_RATE_L_SHOTS = 0.48
 _OWN_RATE_L_SOT = 0.66
+# The two blend weights are readable as env keys so the self-tune loop can declare them (scripts/self_tune/tunables/soccer.json).
+# ABSENT, empty, non-numeric or outside [0, 1] = the constant above, byte-identical to before. Setting either is a betting change.
+_OWN_RATE_L_SHOTS_ENV = "SYNDICATE_SOCCER_PROP_OWN_RATE_L_SHOTS"
+_OWN_RATE_L_SOT_ENV = "SYNDICATE_SOCCER_PROP_OWN_RATE_L_SOT"
+
+
+def _own_rate_weight(env_key: str, default: float) -> float:
+    import os
+
+    raw = str(os.environ.get(env_key) or "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return value if 0.0 <= value <= 1.0 else default
+
+
 _OWN_RATE_PSEUDO_APPS = 3.0
 _OWN_RATE_MIN_APPS = 3.0
 
@@ -465,8 +484,10 @@ def project_player_props(
                 if usage_profile.own_sot_per_appearance is not None
                 else own_shots * on_target_rate
             )
-            blend_shots = _OWN_RATE_L_SHOTS * model_shots + (1.0 - _OWN_RATE_L_SHOTS) * own_shots
-            blend_sot = _OWN_RATE_L_SOT * model_sot + (1.0 - _OWN_RATE_L_SOT) * own_sot
+            l_shots = _own_rate_weight(_OWN_RATE_L_SHOTS_ENV, _OWN_RATE_L_SHOTS)
+            l_sot = _own_rate_weight(_OWN_RATE_L_SOT_ENV, _OWN_RATE_L_SOT)
+            blend_shots = l_shots * model_shots + (1.0 - l_shots) * own_shots
+            blend_sot = l_sot * model_sot + (1.0 - l_sot) * own_sot
             # A ZERO model mean (no shot share) has no components to rescale. Rebuild them from the blended mean on
             # the same start/sub structure, so the served mean IS the blend -- before this, the note said
             # blend_shots > 0 while the ladder stayed 0 (deploys.md 2026-10-04 17:55Z: 34 of 409 championship rows).
@@ -490,7 +511,7 @@ def project_player_props(
                 "model_shots": round(model_shots, 4), "own_shots": round(own_shots, 4), "blend_shots": round(blend_shots, 4),
                 "model_sot": round(model_sot, 4), "own_sot": round(own_sot, 4), "blend_sot": round(blend_sot, 4),
                 "own_appearances": float(usage_profile.own_appearances or 0.0),
-                "L_shots": _OWN_RATE_L_SHOTS, "L_sot": _OWN_RATE_L_SOT,
+                "L_shots": l_shots, "L_sot": l_sot,
             }
         expected_shots_if_playing = sum(weight * mean for weight, mean in shot_components)
         expected_shots_on_target_if_playing = (
