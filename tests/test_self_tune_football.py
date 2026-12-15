@@ -21,14 +21,13 @@ def test_declarations_valid_and_target_the_read_keys():
     assert decls[1]["target"]["env_key"] == total_anchor.MARGIN_ENV
 
 
-def test_predict_exact_points():
+def test_predict_is_the_anchored_mean():
     rows = [{"total_mean": 50.0, "total_stdev": 14.0, "close_total": 58.0,
              "margin_mean": 3.0, "margin_stdev": 16.0, "close_margin": 10.0}]
-    assert ncaaf_rows.predict_anchor(rows, 1.0)[0] == 0.5
-    assert ncaaf_rows.predict_margin_anchor(rows, 1.0)[0] == 0.5
-    assert ncaaf_rows.predict_anchor(rows, 0.0)[0] < 0.5  # sim below the close -> under favoured
-    assert ncaaf_rows.predict_margin_anchor(rows, 0.0)[0] < 0.5
-    assert ncaaf_rows.predict_anchor(rows, 0.5)[0] > ncaaf_rows.predict_anchor(rows, 0.0)[0]
+    assert ncaaf_rows.predict_anchor(rows, 0.0) == [50.0]
+    assert ncaaf_rows.predict_anchor(rows, 1.0) == [58.0]
+    assert ncaaf_rows.predict_anchor(rows, 0.5) == [54.0]
+    assert ncaaf_rows.predict_margin_anchor(rows, 0.25) == [4.75]
 
 
 def test_export_on_fake_root(tmp_path: Path, monkeypatch):
@@ -62,6 +61,7 @@ def test_export_on_fake_root(tmp_path: Path, monkeypatch):
     assert res["total"]["rows"] == 1 and res["margin"]["rows"] == 1, res
     games_t = adapters.rows_jsonl_games(Path(res["total"]["path"]), {"predict": "scripts.self_tune.ncaaf_rows:predict_anchor"})
     assert len(games_t) == 1 and games_t[0]["date"] == "2026-10-03"
-    assert abs(games_t[0]["loss"](1.0) - 0.25) < 1e-12  # a = 1 -> p = 0.5; y = 1 (50 > 48.5)
+    assert games_t[0]["loss"](0.0) == (52.0 - 50.0) ** 2  # sim 52 vs final 50
+    assert games_t[0]["loss"](1.0) == (48.5 - 50.0) ** 2  # close 48.5 vs final 50
     row = json.loads(Path(res["margin"]["path"]).read_text().splitlines()[0])
-    assert row["close_margin"] == 7.5 and row["y"] == 1  # home won by 10 > 7.5
+    assert row["close_margin"] == 7.5 and row["y"] == 10  # final home margin

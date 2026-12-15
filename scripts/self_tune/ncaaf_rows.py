@@ -13,12 +13,13 @@ EXPORT (read-only on the data root, writes under it only when --out is not given
   * final    ncaaf_source/historical_truth/games_2026{,_postseason}.json.gz (CFBD ids join the sim's game_id).
   * close    consensus line over the books' LATEST pre-kickoff quote (scripts.backtest_ncaaf_lines_props
              load_quotes / oddsapi_game_books) from ncaaf_source/tracking/book_quotes/<date>.jsonl[.gz].
-  Pushes (final == close) are dropped. Refusals are counted by reason, never silently skipped.
-  y: total  1 if final total > close total.   margin  1 if home covers, i.e. final margin > market margin (= -home line).
+  Refusals are counted by reason, never silently skipped.
+  y: the FINAL total (total rows) or the FINAL home margin (margin rows), in points.
 
 PREDICT HOOKS (an APPROXIMATION, not a re-sim: the engine solves a rating shift whose effect on the mean is
-non-linear, and the real anchor leaves the stdev alone only roughly): anchored mean m_a = (1-a)*mean + a*close and
-P(y=1) = 1 - Phi((close - m_a)/stdev). Exact at a = 0 (the served, un-anchored sim) and at a = 1 (p = 0.5). A
+non-linear): the anchored mean m_a = (1-a)*mean + a*close. The adapter's loss sum (pred - y)^2 is then the squared
+POINT error of the mean against the final, i.e. which alpha puts the served mean closest to what happened. (Scoring
+P(over the close) instead is degenerate: at a = 1 every row is p = 0.5 and wins by construction.) A
 promotion is a betting kit line (Amyn's LOAD YES in a window), never applied by the loop. Betting change: no.
 """
 from __future__ import annotations
@@ -47,22 +48,18 @@ def _phi(x: float) -> float:
     return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
 
 
-def _anchored_over(mean: float, stdev: float, close: float, a: float) -> float:
-    m_a = (1.0 - a) * mean + a * close
-    sd = max(float(stdev), 1e-6)
-    return 1.0 - _phi((close - m_a) / sd)
+def _anchored_mean(mean: float, close: float, a: float) -> float:
+    return (1.0 - a) * mean + a * close
 
 
 def predict_anchor(rows: Sequence[Mapping[str, Any]], value: float) -> list[float]:
-    """Total: P(final total > close) at anchor alpha = value."""
-    return [_anchored_over(float(r["total_mean"]), float(r["total_stdev"]), float(r["close_total"]), float(value))
-            for r in rows]
+    """Total: the anchored mean total at alpha = value (scored against the FINAL total)."""
+    return [_anchored_mean(float(r["total_mean"]), float(r["close_total"]), float(value)) for r in rows]
 
 
 def predict_margin_anchor(rows: Sequence[Mapping[str, Any]], value: float) -> list[float]:
-    """Margin: P(home covers) = P(final margin > close margin) at anchor alpha = value."""
-    return [_anchored_over(float(r["margin_mean"]), float(r["margin_stdev"]), float(r["close_margin"]), float(value))
-            for r in rows]
+    """Margin: the anchored mean home margin at alpha = value (scored against the FINAL margin)."""
+    return [_anchored_mean(float(r["margin_mean"]), float(r["close_margin"]), float(value)) for r in rows]
 
 
 # -- readers --------------------------------------------------------------------------------------------------------
@@ -210,10 +207,8 @@ def export(root: Path, start: str, end: str, out: Path | None = None) -> dict[st
                 tm, ts_ = _f(sim.get("total_mean")), _f(sim.get("total_stdev"))
                 if tm is None or ts_ is None:
                     refusals["total_sim_missing"] += 1
-                elif hp + ap == c["total"]:
-                    refusals["total_push"] += 1
                 else:
-                    total_rows[gid] = dict(base, y=1 if hp + ap > c["total"] else 0, total_mean=tm, total_stdev=ts_,
+                    total_rows[gid] = dict(base, y=hp + ap, total_mean=tm, total_stdev=ts_,
                                            close_total=float(c["total"]))
             else:
                 refusals["no_close_total"] += 1
@@ -222,10 +217,8 @@ def export(root: Path, start: str, end: str, out: Path | None = None) -> dict[st
                 cm = -float(c["home_line"])
                 if mm is None or ms is None:
                     refusals["margin_sim_missing"] += 1
-                elif hp - ap == cm:
-                    refusals["margin_push"] += 1
                 else:
-                    margin_rows[gid] = dict(base, y=1 if hp - ap > cm else 0, margin_mean=mm, margin_stdev=ms,
+                    margin_rows[gid] = dict(base, y=hp - ap, margin_mean=mm, margin_stdev=ms,
                                             close_margin=cm)
             else:
                 refusals["no_close_spread"] += 1
