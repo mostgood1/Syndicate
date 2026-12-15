@@ -144,3 +144,22 @@ def test_period_scale_shadow_arm_is_reachable_and_paired():
     assert base == again  # fixed seed: the 1,1,1 run is a paired baseline
     assert p1_mean(up) > p1_mean(base) + 0.15  # off != on
     assert mod.resim_period_pmfs({"date": "x"}, (1.0, 1.0, 1.0)) is None
+
+
+def test_prediction_history_off_writes_nothing_and_on_records_changes(tmp_path, monkeypatch):
+    from syndicate.features.nhl.sim_engine.hockeysim import artifacts as A
+
+    path = tmp_path / "predictions_2026-12-20.csv"
+    row = {"home": "Boston Bruins", "away": "Detroit Red Wings", "p_home_ml": 0.55, "anchor_state": "no_market"}
+    monkeypatch.delenv(A.ENV_PREDICTIONS_HISTORY, raising=False)
+    assert A.record_prediction_history(path, [row]) == 0
+    assert not A.prediction_history_path(path).exists()
+    monkeypatch.setenv(A.ENV_PREDICTIONS_HISTORY, "1")
+    assert A.record_prediction_history(path, [row], now="2026-12-18T12:00:00+00:00") == 1
+    assert A.record_prediction_history(path, [dict(row)], now="2026-12-18T13:00:00+00:00") == 0  # unchanged
+    moved = {**row, "p_home_ml": 0.58, "anchor_state": "anchored"}
+    assert A.record_prediction_history(path, [moved], now="2026-12-20T20:00:00+00:00") == 1
+    import csv as _csv
+    rows = list(_csv.DictReader(A.prediction_history_path(path).open(encoding="utf-8")))
+    assert [r["anchor_state"] for r in rows] == ["no_market", "anchored"]
+    assert rows[-1]["written_at"] == "2026-12-20T20:00:00+00:00"

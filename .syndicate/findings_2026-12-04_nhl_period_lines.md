@@ -170,3 +170,28 @@ the env load goes in a betting-change window with the user's LOAD YES. The code 
   - off != on (P1/P2 means +12% or more at factor 1.2), with every other row field identical;
   - the switch is inert without period pmfs.
 - **Load rule.** Only if the 12-23 shadow arm PASSES, with the pre-registered factors `1.060,1.050,1.000`, in a betting-change window with LOAD YES. Period rows are display-only today, and Suggested can list them (see the load plan above), so this counts as a betting change. Its cost is one extra 20k-draw sim per game when on.
+
+## 2026-12-15 ~7:40 PM CST: the pregame FREEZE is written ~2 days early with NO odds -- re-scoping the reads that depend on it
+
+- **Measured on the fleet** (`predictions_<date>.period_freeze.csv`, the first write per game):
+
+  | slate | rows | anchor_state | frozen_at |
+  |---|---|---|---|
+  | 12-08 | 10 | anchored | 12-08 08:46Z |
+  | 12-09 | 3 | no_market | 12-08 08:47Z |
+  | 12-10..12-16 | 4-13 each | ALL no_market | 2 days before the slate (e.g. 12-10's at 12-08 09:08Z) |
+
+  - Every slate after 12-08 was first written about 2 days early, before any odds. Those rows are the UNANCHORED sim, written before goalies are confirmed.
+- **Effects:**
+  - **12-23 anchor-weight grade (`nhl_anchor_weight_grade.py`): VOID.** It needs anchored rows, and after 12-08 there are none (export 12-08..12-14: 10 rows, 40 refused not_anchored). Re-registered below.
+  - **12-23 period-lines read: still runs as registered**, but on the EARLY UNANCHORED number, not the served one. Read its result as "the sim's own period lambdas 2 days out". The P1/P2 level gap may be partly the anchor's absence. The level arm (1.06/1.05/1.00) is graded on the same rows, so the paired comparison stays fair.
+  - **The 12-11 closure of the "predictions rewrite" lead overstated the fix.** The freeze stops in-play leakage, but it does not hold the served pregame number.
+- **Built (default-off, record only, betting change no):** `SYNDICATE_NHL_PREDICTIONS_HISTORY`.
+  - `artifacts.record_prediction_history` appends each game's row whenever it CHANGES, stamped with `written_at`, to `predictions_<date>.history.csv`.
+  - Graders (`nhl_anchor_weight_grade.pregame_rows`, `self_tune/nhl_rows.py`) take each game's LAST row written before puck drop. They fall back to the freeze when there is no history.
+  - Tests: off writes nothing; on dedupes unchanged rows; the in-play rewrite is excluded.
+- **Load:** env `REFRESH_WORKER__SYNDICATE_NHL_PREDICTIONS_HISTORY=1` at the next drained up. It is record-only and NOT a betting change, so it needs no LOAD YES, but it rides the 12-22 window's up (owed item).
+- **RE-REGISTERED anchor-weight read:**
+  - L = the history load date.
+  - Run `nhl_anchor_weight_grade.py --start L+1 --end L+14 --fit-end L+7` on or after L+15.
+  - The rule is unchanged. The self-tune tunable `nhl.market_anchor_weight` reads the same rows and stays INSUFFICIENT until then.

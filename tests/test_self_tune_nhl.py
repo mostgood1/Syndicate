@@ -52,3 +52,23 @@ def test_export_rows_feed_the_adapter(tmp_path: Path):
     games = adapters.rows_jsonl_games(Path(res["path"]), {"predict": "scripts.self_tune.nhl_rows:predict_anchor"})
     assert len(games) == 1 and games[0]["date"] == d
     assert abs(games[0]["loss"](0.35) - (0.58 - 1) ** 2) < 1e-12
+
+
+def test_pregame_rows_prefers_history_last_write_before_puck_drop(tmp_path: Path):
+    from scripts.nhl_anchor_weight_grade import pregame_rows
+
+    d = "2026-12-20"
+    with (tmp_path / f"predictions_{d}.history.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=["home", "away", "anchor_state", "p_home_ml", "written_at"])
+        w.writeheader()
+        w.writerow({"home": "Boston Bruins", "away": "Detroit Red Wings", "anchor_state": "no_market",
+                    "p_home_ml": 0.60, "written_at": "2026-12-18T12:00:00Z"})
+        w.writerow({"home": "Boston Bruins", "away": "Detroit Red Wings", "anchor_state": "anchored",
+                    "p_home_ml": 0.57, "written_at": "2026-12-20T23:00:00Z"})
+        w.writerow({"home": "Boston Bruins", "away": "Detroit Red Wings", "anchor_state": "anchored",
+                    "p_home_ml": 0.80, "written_at": "2026-12-21T01:30:00Z"})  # in-play rewrite
+    from scripts.nhl_period_grade import _norm
+    starts = {(_norm("Boston Bruins"), _norm("Detroit Red Wings")): "2026-12-21T00:00:00Z"}
+    rows = pregame_rows(tmp_path, d, starts)
+    assert len(rows) == 1 and rows[0]["anchor_state"] == "anchored" and float(rows[0]["p_home_ml"]) == 0.57
+    assert rows[0]["frozen_at"] == "2026-12-20T23:00:00Z"

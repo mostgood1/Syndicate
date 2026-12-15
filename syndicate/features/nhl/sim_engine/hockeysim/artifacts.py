@@ -10,7 +10,9 @@ Mirrors soccer/football ``artifacts.py``: pure row-shaping + CSV writing, no sim
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
@@ -152,6 +154,7 @@ def write_predictions_csv(
         for row in rows:
             writer.writerow(row)
     freeze_period_predictions(path, rows)
+    record_prediction_history(path, rows)
     return len(rows)
 
 
@@ -196,6 +199,64 @@ def freeze_period_predictions(path: Path, rows: List[Dict[str, object]], *, now:
         return len(new)
     except Exception as exc:  # noqa: BLE001
         print(f"[hockeysim] NHL_PERIOD_FREEZE_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return 0
+
+
+ENV_PREDICTIONS_HISTORY = "SYNDICATE_NHL_PREDICTIONS_HISTORY"
+
+
+def prediction_history_path(path: Path) -> Path:
+    """`predictions_<date>.csv` -> `predictions_<date>.history.csv` (same directory)."""
+    return path.with_name(path.stem + ".history.csv")
+
+
+def _history_on() -> bool:
+    return str(os.environ.get(ENV_PREDICTIONS_HISTORY) or "").strip().lower() in ("1", "true", "on", "yes")
+
+
+def _row_digest(row: Dict[str, object]) -> str:
+    return hashlib.sha1("\x1f".join(str(row.get(c, "")) for c in PREDICTIONS_COLUMNS).encode("utf-8")).hexdigest()
+
+
+def record_prediction_history(path: Path, rows: List[Dict[str, object]], *, now: Optional[str] = None) -> int:
+    """Append each game's row whenever it CHANGES, with `written_at` (lane `nhl-period-lines`). Record only.
+
+    WHY. The period freeze keeps the FIRST write, and the producer first writes a slate about two days ahead,
+    before any odds (measured 2026-12-15 on the fleet: every freeze row from 12-09 to 12-16 is
+    `anchor_state=no_market`, frozen 2 days early). So the freeze holds neither the anchored number nor the
+    confirmed goalies, and an anchor-weight grade on it has 0 rows. The history keeps every distinct write, so a
+    grade can take each game's LAST row written before puck drop: the number the board actually served pregame.
+
+    DEFAULT OFF (SYNDICATE_NHL_PREDICTIONS_HISTORY). Read by graders only; no board or bet reads it. Never raises.
+    Returns the rows appended.
+    """
+    if not _history_on():
+        return 0
+    try:
+        hist = prediction_history_path(path)
+        last: Dict[tuple, str] = {}
+        if hist.exists():
+            with hist.open("r", encoding="utf-8", newline="") as fh:
+                for r in csv.DictReader(fh):
+                    last[(r.get("home"), r.get("away"))] = str(r.get("row_digest") or "")
+        stamp = now or datetime.now(timezone.utc).isoformat(timespec="seconds")
+        new = []
+        for row in rows:
+            digest = _row_digest(row)
+            if last.get((row.get("home"), row.get("away"))) != digest:
+                new.append({**row, "written_at": stamp, "row_digest": digest})
+        if not new:
+            return 0
+        write_header = not hist.exists()
+        with hist.open("a", encoding="utf-8", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=PREDICTIONS_COLUMNS + ["written_at", "row_digest"],
+                                    extrasaction="ignore")
+            if write_header:
+                writer.writeheader()
+            writer.writerows(new)
+        return len(new)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[hockeysim] NHL_PREDICTIONS_HISTORY_FAILED {type(exc).__name__}: {exc}", flush=True)
         return 0
 
 

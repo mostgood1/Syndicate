@@ -8,8 +8,8 @@ EXPORT (read-only on the freeze, writes ONE file under the data root):
     py -3 scripts/self_tune/nhl_rows.py export --data-root R --end D [--start 2026-12-08]
   -> <R>/reports/self_tune/rows/nhl_ml_anchor.jsonl, one row per graded game:
      {game, date, y (home won), raw (p_home_ml_raw, a = 0), served (p_home_ml), a0 (anchor_weight)}
-  Rows come from `predictions_<date>.period_freeze.csv` (the first write of the day, before puck drop), never from
-  `predictions_<date>.csv`, which is rewritten after the games. Same refusals as scripts/nhl_anchor_weight_grade.py.
+  Rows come from `predictions_<date>.history.csv` (the last write before puck drop; SYNDICATE_NHL_PREDICTIONS_HISTORY)
+  or else the period freeze, never from `predictions_<date>.csv`, which is rewritten after the games. Same refusals as scripts/nhl_anchor_weight_grade.py.
 
 PREDICT HOOK `scripts.self_tune.nhl_rows:predict_anchor`: p(a) = raw + (a / a0) (served - raw). Exact at a = 0 and
 a = a0 only; the anchor acts on goal rates, so other grid points are a linear APPROXIMATION. A promotion is a
@@ -29,7 +29,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from scripts.nhl_anchor_weight_grade import EspnFullFinals, commence_times, load_rows, observation, p_at  # noqa: E402
+from scripts.nhl_anchor_weight_grade import EspnFullFinals, commence_times, observation, p_at, pregame_rows  # noqa: E402
 from scripts.nhl_period_grade import _norm, _read_jsonl  # noqa: E402
 
 ROWS_REL = Path("reports/self_tune/rows/nhl_ml_anchor.jsonl")
@@ -46,7 +46,7 @@ def export(root: Path, start: str, end: str, finals: Any, out: Path | None = Non
     while day <= last:
         d = day.isoformat()
         starts = commence_times(_read_jsonl(root / "nhl_source" / "tracking" / "book_quotes" / f"{d}.jsonl") or [])
-        for row in load_rows(root / "nhl_source" / "data" / "processed" / f"predictions_{d}.period_freeze.csv"):
+        for row in pregame_rows(root / "nhl_source" / "data" / "processed", d, starts):
             commence = starts.get((_norm(row.get("home")), _norm(row.get("away"))))
             final = finals.final(row.get("home"), row.get("away"), commence) if commence else None
             o = observation(row, commence, final, refusals)
