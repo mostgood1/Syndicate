@@ -1267,6 +1267,7 @@ class PostBuildRecycler:
         self._seen = int(completed())
         self.pending = False
         self._held_logged: Optional[str] = None
+        self._census_done = 0
 
     def poll(self) -> bool:
         done = int(self._completed())
@@ -1274,6 +1275,7 @@ class PostBuildRecycler:
             self._seen = done
             self.pending = True
             self._held_logged = None
+            self._maybe_census(done)
         if not self.pending:
             return False
         recycle, reason, detail = self._decide(False)
@@ -1290,6 +1292,18 @@ class PostBuildRecycler:
             return True
         self._guard.release()
         return self._settle(reason, detail)
+
+    def _maybe_census(self, build: int) -> None:
+        """Log-only heap census after one of this child's first few builds. Default off (`board_child_census`)."""
+        try:
+            from pipeline import board_child_census as census
+
+            if not census.census_enabled() or self._census_done >= census.census_max():
+                return
+            self._census_done += 1
+            _log(census.census_line(build))
+        except Exception as exc:  # noqa: BLE001 - a census must never cost the child
+            _log(f"BOARD_CHILD_CENSUS_FAILED {type(exc).__name__}: {exc}")
 
     def _settle(self, reason: str, detail: dict[str, Any]) -> bool:
         if reason in _POST_BUILD_RETRY_REASONS:

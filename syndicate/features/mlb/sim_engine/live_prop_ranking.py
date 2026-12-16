@@ -234,7 +234,23 @@ def _resolve_side_prior(row: Mapping[str, Any], cfg: Optional[Mapping[str, Any]]
     return _clip_prob(probability), float(weight)
 
 
-def predict_live_prop_win_probability_from_features(feature_map: Mapping[str, Any], cfg: Optional[Mapping[str, Any]]) -> Optional[float]:
+# SIDE-PRIOR REACH FIX (MLB caretaker, 2026-12-16, self-tune MLB declaration). `_resolve_side_prior` reads `selection`,
+# but it was handed the FEATURE map, which has no `selection` key, so the configured over/under side priors (and
+# `prior_blend_k` / `prior_blend_cap`) never applied: the ranking has been the logistic model alone. With this switch on
+# the row's selection reaches the side prior. Absent = off = today's output byte-identical. Turning it on changes the
+# live-prop ranking probability (`estimated_win_prob` / `ranking_score`), so it is a BETTING change: window + LOAD YES.
+SIDE_PRIOR_ENV = "SYNDICATE_MLB_LIVE_PROP_SIDE_PRIOR"
+
+
+def side_prior_switch_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    import os
+
+    env = os.environ if env is None else env
+    return str(env.get(SIDE_PRIOR_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}
+
+
+def predict_live_prop_win_probability_from_features(feature_map: Mapping[str, Any], cfg: Optional[Mapping[str, Any]],
+                                                    *, selection: Optional[str] = None) -> Optional[float]:
     if not isinstance(cfg, Mapping):
         return None
     if str(cfg.get("enabled", "true")).lower() in {"0", "false", "off", "no"}:
@@ -269,7 +285,8 @@ def predict_live_prop_win_probability_from_features(feature_map: Mapping[str, An
             score += float(weight) * ((float(raw) - float(center)) / float(scale))
         model_probability = float(_sigmoid(score))
 
-    side_prior_probability, side_prior_weight = _resolve_side_prior(feature_map, cfg)
+    side_prior_probability, side_prior_weight = _resolve_side_prior(
+        feature_map if selection is None else {"selection": selection}, cfg)
     if model_probability is None:
         if side_prior_probability is None:
             return None
@@ -280,10 +297,14 @@ def predict_live_prop_win_probability_from_features(feature_map: Mapping[str, An
     return _bounded_probability(_clip_prob(blended), probability_floor, probability_ceiling)
 
 
-def predict_live_prop_win_probability(row: Mapping[str, Any], cfg: Optional[Dict[str, Any]], *, prop_key: Optional[str] = None) -> Optional[float]:
+def predict_live_prop_win_probability(row: Mapping[str, Any], cfg: Optional[Dict[str, Any]], *, prop_key: Optional[str] = None,
+                                      side_prior: Optional[bool] = None) -> Optional[float]:
     key = str(prop_key or row.get("prop") or "").strip().lower()
     market_key = str(row.get("market") or "").strip().lower()
     resolved = resolve_live_prop_ranking_cfg(cfg, key, market_key=market_key)
     if not isinstance(resolved, Mapping):
         return None
-    return predict_live_prop_win_probability_from_features(build_live_prop_feature_map(row), resolved)
+    use_prior = side_prior_switch_on() if side_prior is None else bool(side_prior)
+    selection = str(row.get("selection") or "").strip().lower() if use_prior else None
+    return predict_live_prop_win_probability_from_features(build_live_prop_feature_map(row), resolved,
+                                                           selection=selection or None)
