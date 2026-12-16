@@ -16,9 +16,11 @@ reference). One entry per tunable:
             {"adapter": "rows_jsonl", "path": "<under the data root>", "predict": "module:function"}
   current   {"source": "constant", "value": 1.0} | {"source": "applied", "default": 1.0}
             | {"source": "env", "key": "SYNDICATE_...", "role": "refresh-worker", "default": 1.0}
+            | {"source": "file", "path": "<under the data root>", "json_path": "a.b", "default": 1.0}
   bounds    [lo, hi]       grid  [values]      min_step  smallest move worth a promotion
   target    display: {"overlay_key": "..."} (written to reports/self_tune/overlays/<sport>.json, which the
             sport's display reader reads); betting: {"env_key": "SYNDICATE_...", "role": "refresh-worker"}
+            or {"file": "<under the data root>", "json_path": "a.b"} for a tuning file the code reads live
 
 PROMOTION, with --apply:
   display  the value is written to the sport overlay at once and recorded in applied.json.
@@ -76,13 +78,16 @@ def validate(decl: Mapping[str, Any]) -> list[str]:
     if decl.get("kind") not in ("shrink", "grid"):
         errs.append("kind must be shrink or grid")
     tgt = decl.get("target") or {}
-    if decl.get("impact") == "betting" and not str(tgt.get("env_key") or "").startswith("SYNDICATE_"):
-        errs.append("betting target needs env_key SYNDICATE_*")
+    if decl.get("impact") == "betting" and not (str(tgt.get("env_key") or "").startswith("SYNDICATE_")
+                                                or (tgt.get("file") and tgt.get("json_path"))):
+        errs.append("betting target needs env_key SYNDICATE_* or file + json_path")
     if decl.get("impact") == "display" and not tgt.get("overlay_key"):
         errs.append("display target needs overlay_key")
     cur = decl.get("current") or {}
     if cur.get("source") == "env" and not str(cur.get("key") or "").startswith("SYNDICATE_"):
         errs.append("current env key must be SYNDICATE_*")
+    if cur.get("source") == "file" and not (cur.get("path") and cur.get("json_path")):
+        errs.append("current file source needs path + json_path")
     return errs
 
 
@@ -110,7 +115,21 @@ def _fleet_env_value(home: Path, role: str, key: str) -> str | None:
     return value
 
 
-def current_value(decl: Mapping[str, Any], applied: Mapping[str, Any], home: Path | None) -> float:
+def _json_path_value(path: Path, json_path: str) -> Any:
+    """A dotted key path into a JSON file (e.g. `default.prior_blend_k`); None when absent or unreadable."""
+    try:
+        node: Any = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    for part in json_path.split("."):
+        if not isinstance(node, Mapping) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
+def current_value(decl: Mapping[str, Any], applied: Mapping[str, Any], home: Path | None,
+                  root: Path | None = None) -> float:
     cur = decl["current"]
     src = cur.get("source")
     if src == "constant":
@@ -127,6 +146,12 @@ def current_value(decl: Mapping[str, Any], applied: Mapping[str, Any], home: Pat
         try:
             return float(raw) if raw not in (None, "") else float(cur.get("default", 1.0))
         except ValueError:
+            return float(cur.get("default", 1.0))
+    if src == "file":
+        raw = _json_path_value(root / str(cur["path"]), str(cur["json_path"])) if root else None
+        try:
+            return float(raw) if raw not in (None, "") else float(cur.get("default", 1.0))
+        except (TypeError, ValueError):
             return float(cur.get("default", 1.0))
     raise ValueError(f"unknown current source {src!r}")
 
@@ -208,7 +233,8 @@ def kit_line(decl: Mapping[str, Any], value: float, was: float, evidence: Mappin
     role = str(tgt.get("role") or "refresh-worker").upper().replace("-", "_")
     s = evidence.get("score") or {}
     verb = "REVERT" if revert else "SELF-TUNE"
-    return (f"{verb} {decl['id']}: set {role}__{tgt['env_key']}={value:.4g} (was {was:.4g}); "
+    where = (f"<data root>/{tgt['file']} {tgt['json_path']}" if tgt.get("file") else f"{role}__{tgt['env_key']}")
+    return (f"{verb} {decl['id']}: set {where}={value:.4g} (was {was:.4g}); "
             f"{'forward' if revert else 'held-out'} gain {s.get('gain') or 0:+.5f} Brier/row "
             f"[{s.get('lo95') or 0:+.5f}, {s.get('hi95') or 0:+.5f}] on {s.get('games')} games, rule "
             f"{rule.RULE_ID}/{rule.RULE_HASH}; betting change yes"
@@ -289,7 +315,7 @@ def run(*, root: Path, home: Path | None, sport: str | None, today: str, apply: 
     for decl in decls:
         if decl.get("id") in bad:
             continue
-        cur = current_value(decl, applied, home)
+        cur = current_value(decl, applied, home, root)
         current_by_id[decl["id"]] = cur
         games = games_for(decl, root, cache)
         res = evaluate(decl, games, cur, today)

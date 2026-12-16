@@ -138,3 +138,18 @@ def test_self_tune_nightly_is_a_scheduled_job():
     from scripts import local_production as lp
     jobs = {j.name: j for j in lp.SCHEDULED_JOBS}
     assert jobs["self-tune-nightly"].argv == ("scripts/self_tune/nightly.py",)
+
+
+def test_file_target_reads_current_from_json_and_kit_line_names_the_file(tmp_path):
+    decl = dict(DECL, id="mlb.test.file", sport="mlb", impact="betting",
+                current={"source": "file", "path": "t/cfg.json", "json_path": "default.prior_blend_k", "default": 25},
+                target={"file": "t/cfg.json", "json_path": "default.prior_blend_k"})
+    assert st.validate(decl) == []
+    (tmp_path / "t").mkdir()
+    (tmp_path / "t" / "cfg.json").write_text(json.dumps({"default": {"prior_blend_k": 40}}), encoding="utf-8")
+    assert st.current_value(decl, {}, None, tmp_path) == 40.0
+    assert st.current_value(dict(decl, current=dict(decl["current"], json_path="default.missing")), {}, None,
+                            tmp_path) == 25.0
+    line = st.kit_line(decl, 30.0, 40.0, {"score": {"gain": 0.01, "lo95": 0.001, "hi95": 0.02, "games": 50}},
+                       revert=False)
+    assert "<data root>/t/cfg.json default.prior_blend_k=30" in line and "LOAD YES" in line
