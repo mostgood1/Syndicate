@@ -1,6 +1,21 @@
 {
   "sport": "mlb",
   "owner": "mlb caretaker (product-optimization-program)",
-  "note": "Reference sport. Declarations land one at a time, each with a consumed target (reachability: a kit line that sets a key nothing reads is a no-op). Until a declaration lands this file declares nothing and run.py reports nothing for MLB. MLB has no games until 2027-02-19, so every MLB tunable reads INSUFFICIENT until spring.",
-  "tunables": []
+  "note": "Reference sport. The live-prop ranking side-prior blend (mlb_source/data/tuning/live_prop_ranking/default.json, read live by cards.py) never applied before 2026-12-16: the predictor handed _resolve_side_prior a feature map with no selection. The reach fix is behind SYNDICATE_MLB_LIVE_PROP_SIDE_PRIOR (absent = off, betting change). These tunables are scored as they would serve with that switch on, so a kit line for them is only meaningful together with the switch. The json_path names the default entry; the same key also sits on every props[...] entry and is set on all of them. Rows: mlb_rows.py export (first sighting per prop, final box score). MLB has no games until 2027-02-19.",
+  "tunables": [
+    {"id": "mlb.live_prop_prior_blend_k", "impact": "betting", "kind": "grid",
+     "data": {"adapter": "rows_jsonl", "path": "reports/self_tune/rows/mlb_live_prop_ranking.jsonl",
+              "predict": "scripts.self_tune.mlb_rows:predict_blend_k"},
+     "current": {"source": "file", "path": "mlb_source/data/tuning/live_prop_ranking/default.json",
+                 "json_path": "default.prior_blend_k", "default": 25.0},
+     "grid": [5, 10, 25, 50, 100, 200, 400], "min_step": 5,
+     "target": {"file": "mlb_source/data/tuning/live_prop_ranking/default.json", "json_path": "default.prior_blend_k"}},
+    {"id": "mlb.live_prop_prior_blend_cap", "impact": "betting", "kind": "grid",
+     "data": {"adapter": "rows_jsonl", "path": "reports/self_tune/rows/mlb_live_prop_ranking.jsonl",
+              "predict": "scripts.self_tune.mlb_rows:predict_blend_cap"},
+     "current": {"source": "file", "path": "mlb_source/data/tuning/live_prop_ranking/default.json",
+                 "json_path": "default.prior_blend_cap", "default": 0.75},
+     "grid": [0.05, 0.1, 0.2, 0.3, 0.4, 0.5], "min_step": 0.05,
+     "target": {"file": "mlb_source/data/tuning/live_prop_ranking/default.json", "json_path": "default.prior_blend_cap"}}
+  ]
 }
