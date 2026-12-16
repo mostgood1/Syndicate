@@ -9605,3 +9605,920 @@ for what to do next surfaces the imperative and buries the correction.
   is not the world.
 - *(evidence: `57b67127` an ancestor of web `4f65f2b2`, refresh-worker `1175e0ef`, live-odds-worker `88df44cd`, read 2026-09-16 03:20Z; the
   contradicting verdict is in the same lane block, dated 2026-09-15 ~11:25 CDT)*
+
+## 2026-09-21 FORBIDDEN: diagnosing a failure from its most vivid example `[lane layer2-line-move-magnitude]`
+
+- **THE RULE.** Before a diagnosis enters the ledger, DECOMPOSE the whole failure population into its candidate causes and report the share of each. An example is evidence that a mechanism EXISTS, never that it DOMINATES. The most extreme row is selected for being extreme, which makes it the least representative row available.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 FORBIDDEN: verifying that a signal was COMPUTED as verifying that it is REAL `[lane layer2-line-move-magnitude]`
+
+- **THE RULE.** A verification must include one check that the population the feature acts on IS the population it claims to act on -- here, "is the opening line actually gone?" -- not only that the feature produced output. Coverage going up is equally what a feature firing on the WRONG rows looks like. Same family as `[feedback_presence_is_not_reachability]`, one level up: the code was reached, the output was produced, and neither proved it was about the right thing.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 FORBIDDEN: shipping a "by construction" guarantee without checking the property of the DATA it rests on `[lane layer2-line-move-magnitude]`
+
+- **It was checkable offline in one query** — within one build, is a side's fair monotone in its line? — and I skipped it because the construction "proved" it could not matter.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 FORBIDDEN: rolling back by redeploying an ANCESTOR SHA `[lane layer2-line-move-magnitude]`
+
+- **THE RULE.** A rollback is a NEW commit (`git revert <sha>`), pushed, then deployed like any other change and verified by the same measurement that caught the defect. Then CHECK WHAT SURVIVED: `git revert` of one commit leaves its neighbours, which is right, but confirm it — here `088f39fe` (the moneyline waiver) had to be read back off the served board to be sure the revert had not taken it too. Correct rollback: `f1fe4ee1`, conflicts **174 -> 0**.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-20 FORBIDDEN: reading a comment REPEATED across files as corroboration `[lane layer2-line-movement-scoring]`
+
+- **THE AGGRAVATING DETAIL: the contradicting line was in my own grep output.** I ran `grep -rn sweep_changed_hot_artifacts`, `:1490` printed, and I read past it because six agreeing lines had already settled the question. Repetition did not just fail to help -- it actively suppressed the one line that mattered.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-20 FORBIDDEN: quoting a RATIO next to an extreme value it was not computed from `[lane layer2-line-movement-scoring]`
+
+- **09-19's**, and its ratio is **345x**. A reader takes a multiplier as the multiplier OF THE NUMBER NEXT TO IT -- that is what adjacency means in prose -- so the sentence asserts something false while containing no false number.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — a detector that matches a FORMULA at published precision has a FALSE-POSITIVE RATE, and mine fired at about 1 row per 1,200 `[session abacd435, lane soccer-anytime-scorer]`
+
+- **The instrument.** `unconditional_ladder_share` decided whether a soccer shot row was priced on the OLD unconditional ladder by testing `ladder["0.5"] == round(1 - exp(-expected_shots), 4)`. It verified fix #2 on both workers.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — OVERTURNED: "the pre-registered criterion is the safe part, the risk is in the mechanism" — two hypotheses in one night died on the CRITERION `[session abacd435, fixes #4 and #5a; no lane]`
+
+- **H20 condition (c)** compared the model's favourite price to **the market's**. On TEST, favourites the market priced at 70.7% actually won **78.5%** (n=158), so the arm that best matched OUTCOMES (k=2.0, at 0.801) is the one the criterion penalised hardest. It silently assumed the benchmark was calibrated on that sample.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — FORBIDDEN: gating a backtest on a `matches_scored` baseline produced by a DIFFERENT code state. Pin a fresh reference at the commit the run uses `[session abacd435, fix #4]`
+
+- **The run was right and the baseline was stale.** `skipped_thin_ratings` rose 3-5x in exactly the five Understat leagues (epl 202 -> 699, la_liga 202 -> 873, bundesliga 180 -> 847, serie_a 200 -> 613, ligue_1 180 -> 528) and is byte-identical in the four goals-based ones. The harness was corrected after that baseline to read ratings the way production does, branch for branch: the big five use Understat xG+ppda with `window=45` where the baseline used goals-as-xG with `window=90`, and a 45-day window admits far fewer teams to the 20-prior-matches test.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 -- `lanes.md` ACCRUES IMPERATIVES THAT NOBODY RETIRES, and re-offering one costs the USER, not just me
+
+- **STANDING RULE: never offer an owed item without verifying it against the source that RETIRES it** -- deploy state from the service's live commit, env state from a single-key GET, a user decision from `deploys.md`. `lanes.md` proposes; it never confirms.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — FORBIDDEN: counting a log-search result without excluding the search tool's own echo of the pattern
+
+- **How to apply.** Filter to lines that ARE log lines — a `^\d{4}-\d{2}-\d{2}T` match — not merely lines containing the pattern. This generalises past this one tool: any wrapper that echoes its own query (grep with a banner, a paging tool that prints the window it covered) puts its parameters into the output stream it is filtering. Related: [[feedback_instrument_blindness]] — a healthy reading is evidence only once you know what makes it read unhealthy; here the unhealthy reading was unreachable, because the count could not go below 1.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 -- A "NATURAL EXPERIMENT" IN WORKER MEMORY MUST BE CHECKED AGAINST THE DEPLOY TIMELINE FIRST
+
+- **STANDING RULE: before reading any interval of a worker's memory as cause and effect, list that service's deploys AND events for the window** (`/v1/services/<id>/deploys`, `/events`) and discard every interval that contains one. A restart moves the cache and RSS together, which is precisely the signature of the effect being hunted.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — FORBIDDEN: treating a clean `land` or a silent lane-guard as proof that a SCRIPT write respected another lane's file claim
+
+- **How to apply.** Before any script write to a path outside `.syndicate/` — and `todo.md` counts, it is claimed often — run `py -3 scripts/check_lane_claims.py` or grep `lanes.md` on `origin/main` for the path and read the holder's status. If an OPEN lane claims it, stop and surface, as the protocol says; the absence of a refusal is not permission.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — FORBIDDEN: a duplicate detector whose grouping key is a field the defect writes. It reads 0 in both states. `[lane layer2-chip-rail-duplicate]`
+
+- **How to apply.** Before trusting a "0 duplicates" reading, name the field each detector groups on and check it is not produced by the code under test; then run it on the pre-change code and require it to read non-zero. The same session's two watchers failed the same way: one grepped `server_failed` and matched the tool's `# CLEAN no server_failed` footer, and one gated on a TOTAL row count and printed `RECOVERED` while soccer kept falling.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — FORBIDDEN (user decision): blocking a whole SPORT or MARKET FAMILY from staking
+
+- **Every play is its own entity.** The user, 2026-09-16 ~10:25 CT, verbatim: "we shouldnt block anything globally - that includes MLB player props.  every prop and game line is its own entity in the scheme of things - we optimize overall but there's ALWAYS a chance an individual play is viable based on EV, sim edge, etc".
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — FORBIDDEN: gating anything on a substring of `render_logs.py` output without `--width`
+
+- **How to apply.** Pass `--width 200000` whenever a decision depends on WHAT a line contains, and prove the watcher reads the unhealthy state on a sample known to be unhealthy before trusting its all-clear. `deploy_preflight.py` itself reads the Render logs API untruncated, so it remains the authority on in-flight jobs.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — FORBIDDEN: opening a source file for write before its new content is fully built. A raise between `open(p, 'wb')` and `write` leaves the file EMPTY, with no error pointing at the file. `[lane soccer-board-tomorrow-shortlist-collapse]`
+
+- **How to apply.** Build the bytes first, then open: `data = ...; with open(p, 'wb') as f: f.write(data)`. For code, prefer the Edit tool, which never truncates on failure. After any scripted write to a tracked file, read `git diff --numstat` before doing anything else, and treat a deletion count near the file's length as an emptied file.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — FORBIDDEN: attributing a portfolio plan's output change to a deploy without reading the plan's own `settings` block. Settings are written through an API with no deploy, and they bind before code does. `[lane soccer-board-tomorrow-shortlist-collapse]`
+
+- **How to apply.** Before attributing any plan change, read `settings` (values AND sources) and the binding refusal (`beyond_max_positions`, the exposure scale) on the plans either side. If a cap was the binding refusal before, a settings change is the first suspect, not the deploy.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — FORBIDDEN: changing a staking-policy env value without running the gating input checklist WITH that value
+
+- **How to apply.** (1) Before any env change that alters what the commit accepts, run the gating checklist in-process with that env set (`SYNDICATE_PORTFOLIO_MARKET_FAIR_SPORTS=<value> py -3 scripts/portfolio_commit_input_checklist.py`, or the pytest that drives it) and require exit 0. (2) Every portfolio deploy's verify must include a liveness leg: a commit after go-live that is NOT `PORTFOLIO_COMMIT_SKIPPED`. (3) A verifier waiting for a post-deploy artifact must also watch for the SKIP/FAIL line that means the artifact will never come; "no population yet" for 2x the usual cadence is itself a reading.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-16 — FORBIDDEN: pinning a PUBLISHED claim with a test that reads the configuration it depends on implicitly
+
+- **How to apply.** A test whose assertion depends on a setting must set that setting explicitly with `monkeypatch`, in every state production can hold, and assert the outcome in each. If a claim is true only under one configuration, it is not structural. Publish what holds in any configuration (here: "no model edge, so sized on market fair") instead of what holds in CI.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 - FORBIDDEN: predicting which DEPLOY will fix a served value before tracing which DATA COPY the serving service builds it from `[lane soccer-postponed-served-final]`
+
+- **What happened.** The postponed ATH @ LEV chip read `0-0 FINAL`. I recommended deploying refresh-worker "to fix the chip", then said the fix was waiting on a live-odds-worker rebuild. Both predictions were about code. Data decided it: a 21:37Z artifact built by old code and copied to refresh-worker. The chip cleared when the corrected artifact reached refresh-worker (23:00Z, still on OLD code), and it came BACK after refresh-worker restarted onto the FIXED code (00:05Z), while web on the same fixed code served it correctly. The rebuild-cadence prediction (4 h, so ~01:37Z) was also wrong: it ran at 22:43Z.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — FORBIDDEN: diagnosing from an AGGREGATE timestamp without naming which input set it — and correcting a claim on weaker evidence than the claim had `[lane heavy-build-memory-refusal]`
+
+- **What happened.** Asked why the combined Layer 2 board showed "last refresh an hour ago", I read `state_last_updated` (22:03:10Z, 61 min old) and traced it to memory-guard refusals -- without knowing that field is the OLDEST of several dated inputs. Later, finding that out, I pushed a correction saying today's staleness was UNKNOWN. A third read showed the oldest input was in fact TODAY's shortlist, and the 22:03Z stamp matched `LAYER2_SHORTLIST date=2026-09-16` exactly. The first diagnosis was right; the correction was wrong, and both were pushed to the ledger.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — FORBIDDEN: pre-registering a forward test without measuring that its qualifying population can exist, or a threshold without measuring its ceiling
+
+- **H24 (`#665`)** required "a production recommendations artifact built BEFORE kickoff". 43 of 43 matches sat in artifacts generated AFTER kickoff, because the builder rewrites one file per league-date through the match. The population was zero forever. Nobody could have found out before grading day (2026-10-15).
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — FORBIDDEN: running `git worktree prune` from a session
+
+- **How to apply.** Remove only your own worktree (`git worktree remove <path>`). If a directory is left behind, delete that directory and check `git worktree list` for your path alone. Never prune.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — A CACHE TTL READ FROM THE CODE IS NOT THE LIVE TTL, and the live one decides how long a served timestamp may lag. `[lane board-today-freshness]`
+
+- **The rule going forward:**
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 (session 1628e558, lane `web-memory-guard`) — OVERTURNED, my own hypothesis: "cap glibc arenas on web and per-worker anon comes down". THE LEVER MOVED ITS OWN INSTRUMENT AND NOT THE OUTCOME
+
+- **A fix that moves the instrument it targets has not thereby moved the thing you care about.** Name the outcome number before the deploy, or the instrument's improvement becomes the verdict by default.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 (session 1628e558, lane `web-memory-guard`) — FORBIDDEN: bounding a process's memory with a check that runs BETWEEN units of work, then sizing the limit at the target
+
+- **Size the limit for the largest single unit of work, not for the ceiling you want.** 2 x (650 + ~100) fits 2,048 MB with the master and two merge children; 2 x 700 plus a 72 MB overshoot does not leave that room.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 (session 1628e558, lanes model-scorecard-cron / web-memory-guard) — `session_worktree.py close` REFUSES A CHERRY-PICKED BRANCH FOREVER, AND ITS "N commit(s) not on origin/main" IS AN ANCESTRY CLAIM, NOT A CONTENT ONE
+
+- **`git cherry -v origin/main <branch>` is the check that settles it.** A `-` prefix means git found a patch-identical commit upstream; a `+` means it did not. All five printed `-`, so `--force` discarded nothing. The same relation is invisible to `merge-base --is-ancestor`, which is what the tool (and my instinct) reached for.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — OVERTURNED: "refresh-worker publishes NO soccer recommendations, so its pre-kickoff freeze is not observable from web" `[lane soccer-live-corners-stage2]`
+
+- **What was believed** (`deploys.md` 2026-09-17 05:42:11Z, my own verify): 0 `.refresh-worker.json` freeze files on web by 11:48:31Z and 0 publisher lines for `soccer_source/*/api/recommendations/*` in 169 log lines, therefore refresh-worker's freeze and its estimator corners are local-only and the forward grades merge over ONE visible service.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — FORBIDDEN: reading "which service runs the LOOP" as "which service runs the CODE" `[lane soccer-live-corners-stage2]`
+
+- **Measured:** `SYNDICATE_ENABLE_LIVE_LENS_LOOP` true on live-odds-worker, false on refresh-worker. I wrote from that: this change "needs live-odds-worker only".
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — FORBIDDEN: verifying a new ARTIFACT field on a served UI route `[lane soccer-live-corners-stage2]`
+
+- **What happened:** after the live-corners deploy, `/soccer/<lg>/api/game/<event>` carries none of `corners_basis`, `live_corners`, `sim_projected_total_corners`, nor even `projected_total_corners` (checked directly 21:19Z). A verification taken there scores the change a NO-OP.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — FORBIDDEN: verifying a change on a UI CONTRACT route. A served page selects fields; absence there is a fact about the contract, never about the writer. `[lanes soccer-shot-woodwork-undercount, soccer-live-corners-stage2]`
+
+- **The rule going forward:**
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — RECONCILE AT THE FINEST UNIT THE DATA OFFERS. A per-match residual hid a one-sided structure that per-team showed immediately. `[lane soccer-shot-on-target-definition]`
+
+- **The rule going forward:**
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — FORBIDDEN: counting a search tool's own ECHO of your query as a hit. It turns a zero into a one, and a one is a rate. `[lane soccer-shot-woodwork-undercount]`
+
+- **The rule going forward:**
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-17 — FORBIDDEN: reading an artifact FAMILY's retention as its CONTENTS' lifetime `[lane soccer-live-corners-stage2]`
+
+- **What I believed and registered:** H32's evidence lives in `soccer_source/<lg>/api/live_state/live_state_<date>.json`, whose retention rule is 8 days, so "a DAILY harvest into a cache" preserves it (written into H32's registration, `log/2026-09-17.md` ~15:05 CT).
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-18 — A LAUNCH'S REASON LABEL IS NOT ITS CAUSE, AND A REASON TOKEN IS NOT A LAUNCH COUNT. Both misread the MLB sim debounce the same night. `[lane mlb-sim-retrigger-churn]`
+
+- **The rule going forward:**
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-18 — FORBIDDEN: treating a named data file's PRESENCE as proof that it COVERS what a rule needs `[lane soccer-h24-grader]`
+
+- **What the plan said** (`todo.md #665`, written by this session on 2026-09-15): "The pre-registration names `reports/soccer_backtest/fotmob_2y.json.gz` for the base seasons; confirm it is present before relying on it."
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-18 — FORBIDDEN: storing a production env value BEFORE holding the service's deploy claim `[lane worker-disk-auto-retention]`
+
+- **What happened.** On 2026-09-17 I PUT `SYNDICATE_DISK_RETENTION_DRY_RUN=1` on refresh-worker at ~22:05Z so that my own same-commit re-inject could follow after the 22:12:49Z spacing. Another lane took refresh-worker's claim at ~22:12Z and deployed `7ef0431b` at 22:34:51Z; that deploy -- and two more -- injected my env. The change went live under another lane's deploy, with no receipt, no pre-registered baseline read at deploy time, and no one watching its first boot. I had warned other sessions about exactly this ride-along the same day (the next-day floor env) and then repeated it myself.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-18 — FORBIDDEN: certifying a cross-source NAME join as exact from one fixture `[lane soccer-live-corners-book-test]`
+
+- **What the code said** (`syndicate/features/shared/soccer_live_gameline_source.py`, `soccer_live_gameline_index` docstring): the live pricer keys matches on full team names with no alias table because "Gate 1 measured that this join is exact for soccer: the ESPN names in the live-state artifact matched the OddsAPI grid on 286 rows for the 2026-08-20 la_liga fixture."
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-18 — FORBIDDEN: attributing a web health-check failure to your change without the day's post-deploy baseline `[lane ncaaf-player-data, session 259d6003]`
+
+- **What happened.** Minutes after web went live on `1c5caea6`, my typed Ask question took 25.6 s and then 59.8 s (both 502), and web failed health checks at 18:14:20Z (with a restart) and 18:20:05Z -- each inside one of my calls. I pulled the new fetcher (`e67c8b8a`) and redeployed. On that build -- fetcher unregistered, and **no requests from this session** -- web failed again at 18:29:21Z, 18:31:43Z and 18:33:48Z. The events API showed the same shape after EVERY web deploy that day and the day before (1-4 `server_failed reason.unhealthy` within ~10 min, then quiet). The fetcher measured 0.152 s cold on production's own snapshot. It was restored 30 minutes after it was pulled, at the cost of two extra web deploys, each with its own cold window.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-18 — OVERTURNED: "a CLOSED block whose HEADER sessions are all idle is safe to archive" — a session the header never names had closed it 3 minutes earlier `[lane lane-archive-tool-checks, session 4991d2ec]`
+
+- **What was believed:** the 09-15 rule above made the archive tools read owner liveness, taking "owner" to be the session ids in the block's first 3 lines. `owner_liveness.py` printed SAFE for `fotmob-team-name-aliases` because da346015 had been idle 3,910m.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-18 — FORBIDDEN: sizing a time window from a DOCUMENTED cadence without measuring the cadence under load `[lane soccer-live-corners-book-test]`
+
+- **What the rule assumed:** H36 took the live projection in force within 180 s of each book update, sized on the "~60 s cadence" written in `live_projection_history.py`'s docstring.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-18 A revert justified by ONE quantity does not cover another, and its call-count premise can go stale. `[lane market-history-index-memo]`
+
+- **What I believed.** The `#75` note in `odds_lifecycle.py` said caching `build_recent_market_history_index` "was tried and reverted": it "bought nothing (identical peak)" and the index "runs once per game", ~15 rebuilds of ~14k events, "noise". I read that as settled, and the profile target went elsewhere at first.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-18 — RECURRENCE of 2026-09-17 "a cache TTL read from the code is not the live TTL": I told the user an autorun flag was OFF because the code's default is off; the service sets it `true` `[lane ncaaf-player-data, session 259d6003]`
+
+- **What happened.** A survey read `_..._autorun_enabled`'s absent-means-off default and I reported "the flag is off, a deploy alone won't run it". The refresh-worker env had the key set `true`; the autorun was already live. Corrected to the user in the same session.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-19 — FORBIDDEN: changing a shared helper's DEFAULT to fix one caller without a census of every caller that takes the default `[lane soccer-live-shared-paths]`
+
+- **What happened:** `live_lens.build_resume_state` gained `include_stoppage=True` as its DEFAULT, to fix `project_live_match`'s missing end-of-half minutes (its docstring measures the resulting bias). `goal_in_window_probability` also calls it, with a clock it has already TRUNCATED to the window, and takes the default. So every goal window has since simulated window + the half's stoppage base: measured 2026-09-19 on the live commit's own code, a second-half "next 5 min" simulated 600 s, "next 10 min" 900 s, and at 60' (neutral, 1-0) the published next-5-minute probability was 0.195 where the model implies 0.100. No test failed, because no test read the clock a window simulates.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-20 — FORBIDDEN: holding a shared deploy claim while polling for a gate that cannot open in that window `[lane soccer-live-shared-paths]`
+
+- **What I did:** a deployer loop took the `live-odds-worker` claim and retried the preflight every ~4 minutes, first for 1h35m (21:35-23:10Z) and then again overnight, waiting for a 0-job CLEAR. Every sample read HOLD with 3-7 jobs.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-20 — RELEASING A LANE CLAIM ON `origin/main` ALONE CAN *MANUFACTURE* THE SAME BLOCK, and the second block reads identically to the first `[lane daily-accuracy-suite]`
+
+- **The only tell is the `Claim source:` line**, which flipped from `origin/main@44e96867` to `primary tree lanes.md, added since fork point 1a280739`. Everything else in the BLOCKED message — file, lane, remedy text — is byte-identical, so a quick re-read looks like a no-op push.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 — FORBIDDEN: windowing a simulation by TRUNCATING the clock it is told is left, when the simulator's dynamics read that clock `[session abacd435, measured offline]`
+
+- **What is wrong:** `live_lens.goal_in_window_probability` answers "goal in the next W seconds" by resuming the match with `clock_remaining = W`. `soccersim.situation_model.classify_urgency` reads exactly that field: 2nd half and <= 480 s left while trailing by 1-2 is DESPERATION, <= 1500 s trailing is TRAILING_PUSH, <= 900 s leading is PROTECT_LEAD, 1st half <= 120 s is CLOSING_HALF. So the window is not "the next five minutes of this match"; it is "the last five minutes of a half", played by both sides accordingly.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 — A FILTER ON A MODEL METRIC GRADES THE MODEL, NOT THE FILTER'S OWN EDGE; and a seeded bootstrap is deterministic in ORDER, not in DATA `[lane inplay-skill-scoreboard, session a1e40980]`
+
+- **The belief:** "the scorecard's `fair_method=consensus` bucket tells us whether the price-shopping edge is real." I recommended building a slice on it, and the user said proceed.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 — A VERDICT OVER EVERYTHING THE BOARD PRICED IS NOT A VERDICT ON WHAT IT SHOWS; report both, and never replace one with the other `[lane inplay-skill-scoreboard, session a1e40980]`
+
+- **What I said:** "the price-shopping edge FAILS on soccer in-play player props, -39% to -76% per game". That was true of the recorded population. Read as exposure, it was wrong: 99.9% of those rows sit in the `dead` lane and are never served. Meanwhile NCAAF in-play moneyline, 154 of 182 rows unserved, puts its 28 SERVED rows at the very top of the live board.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 — FORBIDDEN: a guard that reads its credential through a DIFFERENT loader than the action it guards `[lane preflight-board-build-hold, session a1e40980]`
+
+- **The belief (mine, 09-20):** "no `RENDER_API_KEY` means this shell cannot deploy either, so the board-build HOLD may treat it as not applicable." It shipped with a test pinning exactly that.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 — FORBIDDEN: fixing a MISSING source before testing whether the consumer could use it when PRESENT; and grading a close for a game that has not kicked off `[lane clv-close-from-book-quotes, session 9e340058]`
+
+- **Measured:** CLV resolved 0 for NFL/NCAAF/WNBA because odds_history was never written for them (fast-mode lanes return before the step). The proposed fix was "make the fast lanes write it". WNBA HAD odds_history on 08-20/08-27/08-29 and resolved **0 of 1,165 / 2,449 / 2,723** anyway: 33- vs 32-char event ids, a prop key shape the join never builds, no alternates. The source the consumer needed (`book_quotes`, per book, keyed by the opening's own fields) already existed on web; 98.9% / 92.0% / 88.5-98.1% exact same-book coverage.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 — A MECHANISM THAT EXPLAINS AN ODD RANKING IS NOT EVIDENCE THE RANKING IS HARMFUL; grade the class before fixing it `[lane ncaaf-live-h2h-top-scores, session a1e40980]`
+
+- **What I was about to do:** served NCAAF in-play moneyline rows scored up to 86 (a typical #1 is ~6) and that slice lost -0.38/game. I traced the score to longshot EV passing a 1-probability-point guard, and was heading to recommend a longshot gate or a bigger in-play error floor.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 — FORBIDDEN: comparing two RANKINGS on raw closing-line value in probability points, gross of the venue fee; and adopting a correction fitted on the whole population without re-checking it on the subset you will act on `[lane layer2-score-outcome-calibration, session 236bd219]`
+
+- **What I believed, twice, and it was wrong both times:** (1) a candidate ranking that picked favourites "beat" today's score because its CLV was higher in probability points (+1.34 vs +0.96) -- in ROI-equivalent units (delta-p x decimal) it was LOWER (+2.66% vs +3.19%), because one point at +240 is worth ~1.8x one point at -127; (2) then today's score looked marginally better than the fee-aware candidate (-0.15 pts paired) -- until the fee actually paid was netted: 25% of today's top-10 are Kalshi/Polymarket, and net of fees the fee-aware ranking won by +0.79 [+0.27, +1.29] over 82 slates.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 — CODE ON MAIN SHIPS WITH ANYONE'S DEPLOY: a "deploy it after X" gate cannot hold once the commit has landed `[lane live-inplay-board-cadence, session a1e40980]`
+
+- **The belief:** the user approved lever 2b ("deploy b tomorrow after tonight's reading"), so I landed `3072ab01` on main and scheduled a GATED refresh-worker deploy for the next morning. I believed that controlled WHEN it shipped.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-21 — FORBIDDEN: deploying a fix whose test fixture SUPPLIES a field the production pipeline only attaches in a LATER stage; run the new code over the production payload with that field WITHHELD first `[lane layer2-score-outcome-calibration, session 236bd219]`
+
+- **What happened:** `569ebca1` read the Kalshi ticker from `side_best` so MLB rows would pay the x0.5 series fee. Its test put a ticker on `side_best`, passed, and failed with the fix reverted -- a textbook reachability test. Deployed (refresh-worker `b99143e2`), it moved **0 of 82** rows: at scoring time no Kalshi price has a ticker anywhere; `apply_venue_quotes` stamps `venue_ref` onto the rows AFTER `build_layer2_rows` scored them (`layer2_shortlist.py:1752` vs `:1611`). 45 of the 82 served rows carried a ticker -- visible on the served payload, so it looked available.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-22 — RULE: a catch-all refusal token says WHERE an order died, not WHY; read the module's own line just before it, and expect the next gate once the first one clears `[lane layer2-score-outcome-calibration, session 236bd219]`
+
+- **What happened:** with `commence_time` fixed, the Soroka strikeout prop refused `market_unresolved_for_position`. I read the token and filed a lead saying `resolve_market` "finds no market for the slug", with the fix pointing at slate truncation or storage. Wrong: the `POLYMARKET_SIDE_REFUSED ... reason=yes_no_market_subject_is_not_our_side outcomes=['Yes','No']` line 24 s earlier showed the market WAS in the slate. The resolver had no player-prop branch. `_polymarket_resolve_market` returns `None` for about ten distinct reasons, and the builder turns every one into the same token.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-22 — RULE: a preflight POLLER writes receipts; stopping the loop does not stop the child it already launched, and the newest receipt is the one the guard reads `[lane mlb-doubleheader-e2e, session 3692ff18]`
+
+- **What happened:** I polled `deploy_preflight.py` in a loop while refresh-worker was busy, retargeted mid-wait (the deploy target moved from `0731d3ae` to `f15ffb80` as more of the lane landed), and stopped the old loop with TaskStop. The new loop returned `CLEAR: only infrastructure processes running` at 16:28:52Z for `f15ffb80`; the deploy was then REFUSED — `the CLEAR preflight is for 0731d3ae but this deploys f15ffb80`. The stopped loop's in-flight preflight child had finished AFTER mine and overwritten the receipt with the old target's verdict. The guard was right and the loop was the liar.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-22 — RULE: fixing a PRODUCER does not fix a surface until you know WHICH service builds it and WHERE that file lives; a board surface for a FUTURE date can be built inline on web from the git checkout `[lane ncaaf-kickoff-cache-staleness, session 3692ff18]`
+
+- **The belief:** NCAAF compact cards showed "TBD" because the CFBD games cache went stale with no signal to refresh it. I fixed the staleness rule, deployed refresh-worker, and then -- when the user said not to wait for the daily run -- forced a regeneration with a temporary `SEASON_PROJECTION_REFRESH_INTERVAL_SECONDS=3600` plus a deploy. The generator relaunched (`interval_seconds=3600` in-process 19:52:18Z, NCAAF at ~19:54Z) and the board did not move: still 43 placeholder starts, 42 "TBD".
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-22 — RULE: a check built on an instrument INHERITS that instrument's divergence; before acting on "planned but never done", confirm the counter is produced by the path you are judging `[lane kalshi-spread-line-missing, session 236bd219]`
+
+- **The rule going forward:** when a derived check says "X is planned and never happens", name the EMITTER of the counter before naming a cause, and ask whether that emitter runs the same code as the thing it describes. For dry-run counters the first suspect is the dry run. State the limitation wherever the check's output is written up.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-22 - RULE: an identity field that is USUALLY ABSENT is not an identity; count how often a key's id slot is actually populated on production data before trusting the key `[lane dh-grading-ledger-joins, session 3692ff18]`
+
+- **What happened:** `live_gameline_ledger.record_key` began `(game_pk, ...)`, which reads as "the game is in the key". It is not: `game_pk` comes from the live-gameline projection and is never set on the segment-refusal path, so production 2026-09-22 had it on **25 of 132 records**. With the slot empty the key is `(None, segment, market, line, books_key)`, and `_moved` deduped ACROSS GAMES on it - 2026-09-20 had 13 keys spanning more than one game, ONE of them covering **14 games**. The doubleheader I was chasing was the small half of this: on 09-04 and 08-29 both halves even shared a real gamePk, because the index that produced it was keyed on the team pair.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-22 - RULE: "the published numbers did not move" is not evidence a data defect was harmless - a downstream dedupe can absorb it entirely, so go find the window where it was NOT absorbed `[lane dh-grading-ledger-joins, session 3692ff18]`
+
+- **What happened:** the live-gameline ledger wrote a doubleheader's second odds event under the FIRST game's gamePk, with the first game's live state. Replaying `bucket_realised_performance.py` on the production rows for the published window (09-01..09-07, 28,627 rows) with and without those rows produced **byte-identical JSON**: the analysis's own `(bucket, game_pk)` dedupe had discarded all 69. Had I stopped there I would have reported "no impact". The window one week earlier (08-26..09-01, two doubleheaders instead of one) told the opposite story: 359 contaminated rows - 0.77% of the window - moved h2h calibration from 0.501 to 0.492, past the script's 3pp gate, and the analysis **refused the entire window** with `UNMEASURED: no market passed its gate`.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-22 - RULE: a `**[RELEASED ...]**` note does not release a lane claim, and a hand-rolled probe over a guard's parser is not the guard `[lane live-gameline-game-identity, session 3692ff18]`
+
+- **What happened, twice in ten minutes.** (1) I told the user `live_gameline_join.py` belonged to lane `live-edge-basis`. It does not: that lane is CLOSED-VERIFIED since 2026-08-17 (`lanes.md:1367`), and the line I read (`lanes.md:52`) is a guarded-claims note ABOUT the closed lane. (2) I then "checked" with `lane_claims._claims(text)` and printed NONE. `_claims` returns a GENERATOR of `(lane, path)` pairs; I called `.items()` on it inside a comprehension, which yields nothing and raises nothing, so an empty result read as "unclaimed". The real holder was `accuracy-assessment-0914`, and only the lane-guard hook - the same parser, used correctly - said so. (3) After the user approved the take, I annotated the holder's `Files:` line `**[RELEASED ... ]**` and the guard blocked me AGAIN: the parser reads the literal PATH, so an annotation beside it changes nothing. The release needs the path REPLACED by prose, which is exactly what `lanes.md:711` had already done for the artifact publisher.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-22 - RULE: "Run now" on a scheduled task EXECUTES its side effects - a task whose prompt writes the ledger cannot be smoke-tested by running it, and the tool-approval it is usually run for may not exist `[no lane, session dc70079c]`
+
+- **What happened:** asked to run a newly created scheduled reading "now, to pre-approve its tools". Its stored prompt ends by writing a findings file, appending a verdict to `deploys.md`, rewriting a `state_layer2.md` subject and pushing to `main`. Run on 09-22 it would have done all of that against ONE slate - **discharging an owed verification with a non-result** - and worse, the existence of `findings_2026-09-29_layer2_fee_net_out_of_sample.md` is the exact signal a LATER scheduled task (`layer2-score-v2-promotion-decision-1006`) keys on to decide whether the 09-29 reading ran. A "harmless test run" would have poisoned the chain it was meant to protect.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-22 - RULE: a pass that rewrites a CONTENDED ledger file must be REBUILT against the tip at push time, never rebased onto it - and `archive_released_lanes.py` writes CRLF on Windows `[no lane, session dc70079c]`
+
+- **What happened, two traps in one pass** (archiving 21 CLOSED lane blocks out of `lanes.md`). **(1) Base drift.** The dry run and its verification ran against `origin/main` `875a9dbc`; by push time the tip was `eddcfb60` and the guard's claim count had moved **163 -> 165** because another session had appended. The commit was refused by an explicit base check, the whole pass was re-run against the new tip, and it landed first try. Pushing the pre-computed `lanes.md` would have silently reverted those two claims - the exact failure `archive_released_lanes.py`'s own docstring records happening before ("another session rewrote `lanes.md` between this session's two appends").
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 - RULE: a poller that pins `--baseline-read-at` stops meaning anything 15 minutes later, and a poller that only exits on CLEAR will then wait forever `[lane mlb-doubleheader-e2e, session 3692ff18]`
+
+- **What happened:** waiting for a deploy window, I backgrounded a loop running the real `deploy_preflight` every 75s with `--baseline-read-at 2026-09-23T00:26:37Z` pinned. Preflight refuses a baseline older than 15 minutes, so from 00:41:37Z every cycle would have returned **NO_EXPECTATION instead of HOLD or CLEAR** -- and the loop exited only on `CLEAR`. It would have polled all night, printing a verdict that no longer described the thing I was waiting for. Caught it before that point only because I re-read my own command while thinking about something else.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 - RULE: `check_deploy_safety.py --drain` CANNOT be run from a developer machine, and `deploy_preflight` recommends it anyway `[lane mlb-doubleheader-e2e, session 3692ff18]`
+
+- **What happened:** blocked by an in-flight job tree, I reached for the drain -- the mechanism `deploy_preflight`'s own HOLD text names as "the other way", and the right one, because it stops the worker starting NEW work and waits for the running job to finish instead of killing it. It cannot connect: `SYNDICATE_REFRESH_STATE_URL` is a Render-INTERNAL hostname (`redis.exceptions.ConnectionError: Error 11001 connecting to red-...:6379. getaddrinfo failed`), resolvable only inside Render's private network, and `ops.py` exposes no drain route, so there is no HTTP path either.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 - RULE: an artifact NAMED for a model's inputs is not evidence of its inputs until it reproduces that model's OWN output `[lane nfl-total-sum-direction-scale, session dae18452]`
+
+- **What happened:** diagnosing why NFL totals over-disperse, I reconstructed the sim's per-team ratings from `smartsim2_ratings_2025_wk10.json` -- the artifact the generator writes beside the projections, named for exactly those ratings -- and regressed the SAME run's `margin_mean` on them. Slope +0.141, r = 0.215. Recomputing the identical quantity with `_centred_per_game` instead gave +0.521, r = 0.989. Same process, same output CSV, same 14 games; only the reconstruction of the INPUTS differed. The engine is deterministic in its ratings, so r = 0.989 is what a faithful reconstruction looks like and 0.215 is proof the file is not one (`#685`).
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 — OVERTURNED: "a past-date snapshot that returns data re-ran the scorer" — the board served a 22-day-old RETAINED build, so a missing cut stayed missing `[scheduled task live-gameline-accuracy-snapshot]`
+
+- **What was believed:** that 2026-08-30/08-31 carry no `fresh_quotes_only` brier because the OBSERVER script predated the cut, and that re-requesting 08-30 would return exit 6 (`no data for date`) because the board no longer reaches back that far.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 — FORBIDDEN: writing a dated ledger file (`log/<date>.md`) with a whole-file write. READ IT FIRST AND APPEND -- another session's entry for today is already in it `[session 236bd219]`
+
+- **The rule going forward:** every dated ledger file is SHARED and append-only by convention -- `log/<date>.md`, `deploys.md`, `leads.md`, `learnings.md`. Read the existing bytes, append, and gate the commit on **0 deletions** for that path. A whole-file write is only ever correct for a file you just created in the same command, and even then the existence check has to be in the write itself, not in your memory of it.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 — A SHARED TEST FIXTURE THAT OMITS A FIELD PRODUCTION ALWAYS SUPPLIES CAN HIDE AN ENTIRE DISPATCH
+
+- **The rule going forward:** when a stub request/row fixture omits a field the production constructor REQUIRES, that is not a harmless default -- it is a different input class, and every test built on it is evidence about the wrong one. When adding a branch keyed on such a field, a sudden mass failure of old tests is the fixture confessing, not the change breaking. Check what the real constructor refuses before "fixing" the assertions.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 — RULE: a fix whose job is to EMIT a special character must not CONTAIN one — the first draft of the em-dash fix stored a literal U+2014 `[lane lane-open-emits-em-dash]`
+
+- **What happened.** `scripts/lane_open.py` was written to stop lanes being opened with ASCII hyphens instead of U+2014 (two lanes in nineteen hours; `lane_claims.LANE_RE` requires the em-dash, and the session-start digest will not list a hyphen-headed lane as OPEN, so an arriving session sees no claim on its paths). The source was authored as `EM = "—"`. The authoring tool takes JSON arguments and **decoded the escape**, so the file on disk held the raw bytes `E2 80 94`. Measured with `od -An -c`: `E M   =   " 342 200 224 "`.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 — RULE: when a number cannot be explained, look at what the upstream response ALREADY contains before adding a call, a model, or a hypothesis `[lane polymarket-balance-detail, session 236bd219]`
+
+- **The rule going forward:** before proposing a new call or a derived estimate for an unexplained number, print the FULL key set of the payload you already receive. Keep key names even when you do not keep values: a complete key list is what makes an ABSENCE provable, and it is the difference between "the venue does not tell us" and "we never looked".
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 — RULE: where a JOIN chose the row, the ORDER path must use the JOIN's own decoder. Four separate money-path defects this week were all "two implementations of one question, and the money side held the weaker one" `[lanes layer2-score-outcome-calibration / kalshi-spread-line-missing / polymarket-h2h-nickname-sides, session 236bd219]`
+
+- **The rule going forward:** when the board join has already matched a row to a venue contract, the order path may not re-derive that match with its own logic. Import the join's decoder, and where the join applies a UNIQUENESS rule, carry the uniqueness too -- it is the safety property, not a detail. If the join's helper is private (`_parse_player_prop`, `_greater_than_line`), import it anyway and say why; a second implementation that can disagree with the one that chose the row is the defect.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 - FORBIDDEN: shipping a change because every point estimate favours it, when not one of them clears its own standard error `[lane smartsim2-total-nonlinearity, session dae18452]`
+
+- **What happened:** `#686` removes a response the engine has and reality does not -- mechanism-correct, measured causally, defensible on first principles. The user's instruction was "ship it if both improve". Both DID improve on point estimate. Paired on 272 held-out games: the correction alone -0.076 +- 0.172 (t=-0.44), the re-fitted level -0.071 +- 0.072 (t=-0.99), both together -0.147 +- 0.185 (t=-0.79), better on **139 of 272 -- a coin flip**. And the bucket live in September, weeks 2-4, went the WRONG WAY at +0.531 +- 0.475. A literal reading of "both improve" said ship; the evidence said nothing had been shown.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 - RULE: build a ledger append from `git show HEAD:<file>`, not from the working copy, and gate it on `--numstat` `[lane smartsim2-total-nonlinearity, session dae18452]`
+
+- **What happened:** appending two lines to `lanes.md` produced a **1,524 / 1,522** diff -- the whole file rewritten. `.syndicate/*.md` is STORED as LF and CHECKED OUT as CRLF, and an earlier session had rewritten the file, so the separator I had used successfully hours before was now wrong. Two spliced separators landed as bare LF inside a CRLF body, and git saw every line as changed.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 OVERTURNED: “lanes.md is over cap, so archive its CLOSED lane blocks” `[scheduled task archive-closed-lanes-0917, session 8a815e5b, no lane]`
+
+- **RULE: size a cleanup job against the segment it can actually touch BEFORE scheduling it, and record that denominator in the job itself.** Four runs of 0 read as “the system is working” — and that reading was even true — while the file grew 4,366 B in 40 minutes from a segment the job was forbidden to touch. A repeatedly null job is evidence about its TARGET, not only about its subject.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 FORBIDDEN: calling a lane ABANDONED from its owner session's idleness alone `[same session]`
+
+- **RULE: dormancy needs BOTH clocks — owner transcript idle AND `git blame` committer-time on the block's own lines.** This is the same failure `owner_liveness.py`'s last-modifier check was added for on 2026-09-18 (`fotmob-team-name-aliases`, closed by a session it never named); it was fixed there for CLOSED blocks and re-appeared the moment a new reader looked at OPEN ones. A header names who OPENED a lane, never who is writing it.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 - RULE: a monitor must compute its metric the SAME WAY as the baseline it is judged against, and the estimator must be written down next to the number `[lane nfl-total-sum-direction-scale, session dae18452]`
+
+- **What happened:** a scheduled board check re-read a board whose artifact had NOT rebuilt -- byte-identical input, so the model column could not have moved -- and reported total SD **4.61** against a **4.47** baseline, margin 5.46 vs 5.29, and annotated the market as `2.59 (was 2.51)` as though the lines had moved. Nothing had. It used the SAMPLE standard deviation (ddof=1); the baseline used the POPULATION one. On n=16 that is exactly `sqrt(16/15)` = **3.28%**, and all four figures matched that factor to within 0.012.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-23 — A NOTATION THE LEDGER USES IS NOT A NOTATION THE PARSER HONOURS, AND ONLY THE PARSER DECIDES
+
+- **The rule going forward:** when a guard reads human-written notation, the notation and the predicate are two halves that must be TESTED AGAINST EACH OTHER, the way this repo already insists for two guards that must agree. The cheap version is a census: for every claim, does it match at least one real file? That question takes one pass over `git ls-tree` and would have found all three the day they were written.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 FORBIDDEN: stating a deploy expectation as a COUNT when the population it counts can change size between the baseline and the verify `[lane mlb-live-gameline-venue-freshness, session 4ab694ed]`
+
+- **The receipt would have recorded a success that is not one**, and it would have been believed, because a receipt is exactly the artefact a later session reads instead of re-deriving. `learnings.md` already carries "A rate, not a count" for findings; this extends it to the PREDICTION, which is worse, because a finding gets re-examined and a discharged expectation does not.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 FORBIDDEN: overriding your own local probe with a production number you have not tied to your change by TIME `[lane mlb-live-gameline-venue-freshness, session 4ab694ed]`
+
+- **The clock.** The jump is at 01:51:37Z. The deploy went live at 02:06:45Z -- FIFTEEN MINUTES LATER. "Shortly after" was never verified against the deploy's own `finishedAt`.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 -- A WORKTREE DIFF IS EVIDENCE ABOUT ITS BASELINE, NOT ABOUT ITS AUTHOR: a FRESH diff from a LIVE session attributed 310 of upstream's own lines to it `[scheduled task archive-closed-lanes-0917, session ac238d51, no lane]`
+
+- **The rule going forward, sharpened:** when a probe returns nothing, name the population it ran over BEFORE concluding anything -- and if that population is zero, the probe has measured nothing at all. A window has two sides; sampling one is not sampling the window.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 — A VENUE'S BALANCE STATE IS A SAMPLE, NOT A PROPERTY, AND I REPORTED ONE AS THE OTHER
+
+- **The rule going forward:** a venue's cash, buying power, rate-limit state or dormancy is a SAMPLE with a timestamp, never a property to reason from. Say "at 16:01Z polymarket refused 4 of 4 on balance", never "polymarket refuses on balance". The difference decides whether a reader treats a deploy as inert.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 — A NARROWING FILTER THAT RETURNS THE WRONG SHAPE DOES NOT NARROW ITS PREDICATE, IT VOIDS IT — and a voided guard looks like the fix working spectacularly well `[lane archive-diff-baseline-echo, session ac238d51, caught pre-merge]`
+
+- **What I was doing.** Inserting `drop_upstream_echoes()` into the lane-archive gate between `changed_lines_only()` and its consumer, to stop a stale-baseline worktree diff blocking CLOSED lanes. A pure narrowing change: drop some lines, keep the rest.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 - RULE: a hypothesis can be RIGHT about the defect and WRONG about it being the BOTTLENECK, and fixing a real-but-non-binding defect measures IDENTICALLY to shipping something broken `[lane mlb-live-gameline-venue-freshness, session 4ab694ed]`
+
+- **The rule going forward:** when a change moves a symbol that tests PATCH, the gate is not "tests in the area". It is mechanical and cheap -- `grep -rl "<the old symbol>" tests/` gives the exact blast radius, and every hit either patches a live seam, patches nothing, or must be run. On this change that was 26 files; the honest subset was knowable in one command and I did not run it.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 — A FIX DEFINED RELATIVE TO A MOVING REFERENCE DECAYS AGAINST A FROZEN TARGET — `drop_upstream_echoes` narrows less against the same worktree every day, and nothing announces it `[session ac238d51, lanes archive-diff-baseline-echo / closed-lane-archive-20260924-1219]`
+
+- **What I shipped and what I believed.** `173e42bc` added `drop_upstream_echoes()` to the lane-archive gate: discard a changed line whose text is already on `origin/main`, because a worktree that is BEHIND renders upstream's own lines as its own. Verified off != on, both directions, and it freed three blocks that had been stuck 19 h. I wrote it up as *the* answer to the stale-baseline mechanism.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 — `git checkout -- <path>` ON A STAGED CHANGE IS A SILENT NO-OP, AND A DESTRUCTIVE COMMAND THAT DOES NOTHING REPORTS EXACTLY LIKE ONE THAT WORKED `[session ac238d51]`
+
+- **What happened.** Authorised to discard a redundant `.syndicate/deploys.md` diff in another session's worktree, I ran `git -C <wt> checkout -- .syndicate/deploys.md`. No output, exit 0. The file was still `438 0` against HEAD.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 FORBIDDEN: recording that a path MOVED LANES by spelling the path, inside a Files or Tests block. Prose ABOUT a path is indistinguishable from a claim OF it `[lane lane-claim-truncation-visible, session 4ab694ed]`
+
+- "(`test_artifact_publisher.py` TAKEN 2026-09-24 by lane nhl-live-resim)" -- re-claimed the very file it was recording the release of, leaving it held by two lanes.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 - RULE: a guard's own recorded blast radius EXPIRES, and "fix the N it flags" is a hypothesis, not an instruction `[lane lane-claim-truncation-visible, session 4ab694ed]`
+
+- **18 Files lines lose a path and 17 of them are OPEN lanes** -- one keeping 0 of 3, one keeping 6 of 23.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-24 RULE: an instrument that reads ONE channel cannot testify about a system with TWO. A 403 from the disk-gated route is not evidence about the Redis crossing `[lane nhl-live-resim, session 4ab694ed]`
+
+- **What we believed:** that a trim of someone else's lane block was safe once the checks passed -- claim set identical as a set, zero orphaned indented lines, OPEN count unchanged, every moved line present verbatim in `lanes_history.md`, every kept line still present. Five blocks were trimmed on that basis.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 FORBIDDEN: a one-shot `replace(old, new, 1)` on a line that is not UNIQUE in the file. The edit lands on the first match, and the damage is the site you did NOT mean to touch `[lane nfl-live-resim-activation, session 4ab694ed]`
+
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 - RULE: an instrument that ALREADY FIRES before your change cannot verify it. Read its baseline, not its name `[lane nfl-live-resim-activation, session 4ab694ed]`
+
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 - RULE: a FETCH that failed must not be spelled like a RESULT that is empty, and a missing request header is a real cause `[lane nhl-live-resim, session 4ab694ed]`
+
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 - RULE: COUNT THE MATCHES BEFORE YOU WRITE. Four defects in one session, one shape `[lane nhl-live-resim, session 4ab694ed]`
+
+- `s.replace(old, new, 1)` on a snapshot-read line that appears twice in `board_enrichment.py` -- landed in `attach_live_game_state_from_lens`, not the game-line join. The fix never shipped AND a working reader was repointed at a file it cannot parse. **Deployed.**
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 - RULE: "deploy live" and "artifact rebuilt" are DIFFERENT EVENTS when producer and consumer are different services `[lane nhl-live-resim, session 4ab694ed]`
+
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 FORBIDDEN: gating a deploy's verification on a `print()` inside a step the orchestrator runs as a SUBPROCESS. Production cannot hear it `[lane nhl-board-rows-missing, session 4ab694ed]`
+
+- **What we believed:** that my borrow of `doubleheader.py` from an idle lane had moved the claim, because the script asserted on the claim set before pushing and the assertion passed.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 - RULE: a CADENCE MARKER records that a sport was LISTED, not that its producer ran. Never read one as evidence of work `[lane nhl-board-rows-missing, session 4ab694ed]`
+
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 - RULE: a SAMPLE or a DERIVED LIST is not the population, and "never" is a claim about the population `[lane nhl-board-rows-missing, session 4ab694ed]`
+
+- **What we believed:** that a re-check showing game 1 "LIVE (Top 1, 0-0)" had observed the pregame-to-live transition -- the one state the doubleheader join had never been tested in. A scheduled run reported exactly that, and it was the headline of its own log entry.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 RULE: a pairing that demands EQUAL COUNTS from two feeds breaks when either feed retires members on its own schedule. Test it across the lifecycle, not at one instant `[no lane, scheduled dh-rail-recheck-0925-live]`
+
+- **What was believed:** `42b9be30`'s ordinal pairing was verified at 18:07Z with both games pregame. At 19:51Z a PASS with game 1 "LIVE" was read as surviving the transition. That run was already withdrawn: warmup, not in-play.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 - a CONFIGURABLE default read out of the source is not a production value
+
+- FORBIDDEN: quoting a code default as the production setting for anything an env var can override, without reading the environment.
+
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-25 - a rate from ONE observation, in a window containing a restart
+
+- **What I believed:** that a board group's state (`hasLive`/`allFinal`, from its rows' `market_state`) tracks its game, so a timeless doubleheader group could be matched to the chip in the same state.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 — AN ALLOWLIST IS AN ELIGIBILITY CHECK, NOT A TRANSPORT. And a check that answers about the wrong object is worse than one that fails.
+
+- **FORBIDDEN: reporting a path "retrievable" because it is in `HOT_ARTIFACT_PATTERNS`.** The allowlist is read on THREE sides — the worker before it sends, web on ingest, web on stream/export — and **none of them moves a file.** An artifact written on refresh-worker (which serves no HTTP) is not reachable from web (which serves the stream route off WEB's disk) until something explicitly PUBLISHES it. Allowlisting alone turns the retrieval from **403 into 404**, which is the worse failure: 403 says "not permitted", 404 says "the capture never happened". Measured: a capture family was allowlisted, deployed, and one verification away from being reported as done. **Before calling an artifact retrievable, name the line of code that SENDS it.**
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 (session 249f998b, lane mlb-prop-grading-player-match) - a VOID count's size is not evidence of a join failure
+
+- **What was believed:** 9,728 MLB `prop_player_not_in_boxscore` rows against ~156k graded were "too large to be DNPs alone", so they had to be player-name match misses.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 (session f9c8d1b9, lane live-props-model-probability) - A producer test that asserts its OWN field proves nothing about the reader
+
+- **What happened.** `#539` (2026-08-23) priced soccer's one-sided live props and its eleven tests asserted `edge_vs_modelled_fair_pct` on the projection. The board reads that number through `layer2_board._modelled_fair_edge_for`, which ALSO requires `modelled_fair_side` -- a companion field only the pregame sweep wrote. Every test was green for five weeks while the path delivered 0 of 3,547 edges to the board and the scorecard.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 — an "unreproducible CI flake" was a production bug: never `print` inside a signal handler (session 2aff0397)
+
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 (session 273dc243, lane nfl-live-gameline-full-rows) - "VERIFIED" on a slate where nothing priced verified only the refusal path
+
+- **What happened.** `nfl-live-resim-activation` closed its goal on `sources_seen {pregame: 16}` -- every lane a refusal. That reading proves refusals are rejected; it cannot see the PRICED lane, which carried snake-case fields the join never reads, and named games by tri-code where the grid uses full names. On 09-27 the re-sim priced 1-4 games per tick for ten hours and the join indexed zero. The unit fixtures named games "Dallas Cowboys" -- the cheaper path production never takes. Same class as the entry above, second instance the same day.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 (session acb76ba7) - Two readers of one fact must read the SAME copy; fixing one reader's location can blind the other
+
+- **Rule:** before moving where a fact is WRITTEN, enumerate every READER and the root each one resolves (grep the marker name in `.claude/hooks/`). Make readers resolve through ONE shared lookup, or import the writer's map (`_LIVE_GAMELINE_SNAPSHOT_PATHS`), never a parallel copy. A test must cover the case where the copies DISAGREE, not only where one is missing.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 (session acb76ba7) - A half-removed session worktree is held open by the Bash tool's own cwd, not by a leftover process
+
+- **Rule:** before `close`, move EVERY shell that ever `cd`'d into the worktree back out: Bash, PowerShell, and the harness directory. Only a checked `--force` may clean up a half-removed tree: the folder is empty, `git worktree list` no longer shows it, and the branch has 0 commits beyond `origin/main`.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 (session f9c8d1b9, lane live-props-model-probability) - Interval coverage is not calibration; and sample on the clock the product prices on
+
+- **What happened.** I shipped per-market WNBA residual tables and widened rebounds/assists to a line grid on the strength of 90%-band coverage of 91.5-91.8% OUT OF SAMPLE. An hour later, line-level calibration -- predicted vs observed P(final >= line) over the exact ladder the lens publishes -- showed rebounds overstating overs by 18.5 pp and threes by 18.7 pp even in-season. Coverage was true and irrelevant: a band can hold 90% of finals while every over near the centre is mispriced, because the distribution is skewed and one sigma per bucket ignores player scale. Separately, the grader sampled each player right AFTER their own event, which inflates the pace the projection extrapolates; production prices on a clock tick.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 — A POPULATION IS PART OF A CONSTANT. Four findings reversed when the population changed, and three retractions came from measuring the wrong pair.
+
+- **FORBIDDEN: selecting a constant on one population and shipping it to another.** A spread-shrinkage `k=3` was selected on 132,136 rows with a genuine convex minimum and a -0.003479 held-out Brier gain. On the 16,967 rows the BOARD ACTUALLY QUOTES it was monotonically HARMFUL, and it made starters NARROWER -- the opposite of the defect. The league prior it shrank toward had a median `rushing_yards` sd of 10.2 computed across 564 "rushers" who are mostly marginal, against a workhorse's ~25. **State the population next to every fitted constant, and re-run the selection on the population that will consume it.**
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 (session 2aff0397, lane nfl-game-day-injuries) - A flag is set on the service whose LOOP reads it; a file is read on the service whose DISK holds it
+
+- The rule going forward: before telling anyone where to set a flag, grep for the function that reads it and name the SERVICE whose entrypoint reaches that function. Before calling an input "disk-backed", name the service that WRITES it and the service that READS it; if they differ, the file must be allowlisted in `HOT_ARTIFACT_PATTERNS` AND published by its producer, with a test that fnmatches the reader's pull pattern.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 — A LANE BLOCK AND THE DEPLOY LEDGER DISAGREED FOR A DAY, AND THE LEDGER WAS RIGHT. Plus: a verdict is a claim and ages like one.
+
+- **FORBIDDEN: trusting a lane block's status over `deploys.md` when they disagree.** `worker-memory-heartbeat` read "GOAL: NOT MET -- the code is LANDED and DELIBERATELY NOT DEPLOYED" for a full day while `deploys.md` recorded `87ce81d7` deployed and VERIFIED, with both halves of that lane's own Verification satisfied (181 samples, 0 of 180 over the preflight limit, CLEAR x3). **A lane saying "not deployed" about something deployed and verified is worse than a stale OPEN lane: it is a FALSE NEGATIVE sitting exactly where the next session looks first.** The deploy ledger is written at the moment of measurement; a lane block is written from memory afterwards. When they conflict, the ledger wins and the block gets corrected.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 (session f9c8d1b9, lane live-props-model-probability) - A variant chosen in-season can fail the playoff holdout for a reason outside the variant
+
+- **What happened.** Threes rate shrinkage toward pregame, selected on August, cut the worst line-level gap to 3.4 pp there and went to 13.3 pp on held-out September (playoffs) -- worse than the live model -- while Brier skill improved. The shrinkage was fine; the thing it shrank TOWARD, the pregame threes expectation, overshoots by 18% in the playoffs against 8% in-season. Every earlier count-model change today passed the same holdout; this one leaned harder on the pregame anchor and was the only one to fail.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 FORBIDDEN: telling the user a market is "not scored" off a PRINTED LABEL without reading the served payload's keys `[lane gameline-spread-total-scoring, session 3b474634]`
+
+- **What happened.** The nightly snapshot printed `spreads=399(refused) totals=372(refused)`, and I reported to the user that totals and spreads were not scored. They had been scored on every build since scorer contract 3 (2026-09-08), under `live_gameline_score.point_forecast`, and retained in history since 09-24. The label predated contract 3: it meant "not in the Brier", and nothing updated it when a second scoring rule shipped.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 FORBIDDEN: flagging a delegated lane's work as DRIFT without reading the consent and user-request lines first `[lane gameline-spread-total-scoring, session 3b474634]`
+
+- **What happened.** Polling lane `live-props-model-probability`, I reported to the user that it had drifted into four hours of WNBA model tuning. Every step was USER-REQUESTED in that session ("widen WNBA rebounds and assists too", "build the player-scaled spread model", ... "Ship it now"), and each cross-lane write was recorded with consent in `layer2-triad-alignment`'s block. I judged from the commit subjects against the lane's written Goal.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 FORBIDDEN: writing a test from the same mental model as the code, on a fixture you invented rather than one read from production `[lane nhl-board-row-date-mismatch, session 4ab694ed]`
+
+- **What happened.** `fae9aab8` compared a predictions row's `date` to the requested date with `str(...)[:10]`. I wrote `test_a_timestamp_shaped_date_compares_on_its_date_part` to cover timestamps — and it **asserted the bug**, pinning the truncation as correct behaviour. It passed while production dropped real games, and I shipped it to two services.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 FORBIDDEN: admitting a sport to a capability set without checking that its producer stamps the field the consumer gates on `[lane nfl-live-resim-activation, session 4ab694ed]`
+
+- **What happened.** `LIVE_GAME_STATE_JOIN sport=nfl supported=False reason="no live status source wired for nfl"` while PHI @ CHI was in Q2. The pieces looked present: `scripts/poll_nfl_live_state.py`, `syndicate/features/nfl/live_game_state.py`, and the ESPN fetcher already listing `nfl`. Adding `"nfl"` to `_LIVE_GAME_STATE_SPORTS` with a capture reader would have looked complete and done **nothing**.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-28 FORBIDDEN: using `deploy_preflight.py` as a status probe, and trusting its HOLD text's window figure `[lane nhl-board-row-date-mismatch, session 4ab694ed]`
+
+- **Two separate defects in the same tool, both measured.**
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-29 FORBIDDEN: attributing a CAUSE to a coverage pattern before reading the artifact's `generated_at` against the state of the world it describes `[lane layer2-triad-alignment, session 4ab694ed]`
+
+- **What happened.** `nfl_prop_projections_2026_wk3.json` held 276 rows where a known-healthy week-1 artifact had 966. The shape looked diagnostic: 7 of 32 teams absent, 6 games with exactly ONE side present, 1 game with NEITHER, seven more teams at a single player, and 41% of all rows on two teams. I reasoned that a truncated run leaves CONTIGUOUS games unfinished and this does not, therefore it must be a per-team data dependency failing — and named `rating_source=nflverse_pbp_epa_rolling` as the likely culprit. I wrote that into the ledger and proposed a row-count ratchet guard.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-29 FORBIDDEN: trusting a metric's NAME for what it compares against — "real market hit rate" never read a price, and its headline was the majority-class null `[lane nfl-live-resim-activation, session 4ab694ed]`
+
+- **What happened.** `scripts/backtest_nfl_props.py` has a section titled `SECTION 3 -- REAL MARKET HIT RATE (wherever a real quoted line exists)`, persisted as `section_3_real_market_hit_rate`. It reported `anytime_td: n=6583, hit_rate 0.774, brier 0.1674`. I read that as evidence the model performs against the market. It is neither of those things.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-29 FORBIDDEN: reading "production has this artifact" as "a publisher put it there" — feed_live is on production because it is GIT-TRACKED, and `is_hot()` is False for the very files that are already there `[lane mlb-live-prop-grader, session 4ab694ed]`
+
+- **What happened.** `/api/ops/artifacts/export?pattern=*feed_live*` returns `count=146` on production, so I planned to publish 472 more the same way. `/api/ops/artifacts/publish` returned **403 `relative_path is not an allowed hot artifact`**. feed_live matches none of the 200 `HOT_ARTIFACT_PATTERNS`.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-29 STANDING: claimed edge running ANTI-correlated with realised return is now measured in TWO sports — treat "ROI falls as the EV threshold rises" as the primary read, not any single threshold's CI `[lane mlb-live-prop-grader, session 4ab694ed]`
+
+- **What was measured.** MLB LIVE prop probabilities graded against the price they were served at (584 rows, 7 dates): ROI by nested EV threshold ran **EV>0.00 +0.0060, >0.05 -0.0044, >0.10 -0.0200, >0.20 -0.1224**. Not one of those CIs clears zero on its own — n is small and the odds average 1.94 — so read individually the honest verdict on each is "indistinguishable from zero", and the study would report NOTHING.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-29 FORBIDDEN: checking production for ONE property and then diagnosing a DIFFERENT property from the local checkout — I verified the file COUNT against production and still reported a 3.5-month silent regression that was a mirror gap `[lane mlb-live-prop-grader, session 4ab694ed]`
+
+- **What happened.** `live_lens_report_*.json` files on disk showed `liveProps` populated on 7 dates (2026-06-01..06-11) and **zero** on ~70 later dates, including dates carrying 10-14 live games. I reported that as a producer regression silent since 2026-06-11, and said so to the user before pulling anything.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-30: a task QUEUED with spawn_task can be landed by ANOTHER session while you are still building it, so re-fetch `main` before opening the PR
+
+- **What happened.** Session 157058fe queued "Fix Windows process-liveness checks" as a suggested-task card. The user started that card, which launched a separate session, and then asked session 157058fe to start the same task. Both sessions built the same fix in parallel. The other session's `67b5f471` reached `main` first and covered more ground: six sites, the two lane-held files (with cross-lane notes), and a zombie-parse fix. PR #119 then hit add/add conflicts on every file and was closed as superseded. This cost about 40 minutes of duplicated work and an extra lane block.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-09-30: an in-process test of a CLI function does not test the CLI, so run the entrypoint once
+
+- The rule going forward: in any branch that decides unknown vs zero, (1) do not coalesce before the check; (2) enumerate the sentinel matrix against the KEY, not the container: absent, `None`, `""`, `[]`, non-numeric, and a real `0`, which must still read as zero; (3) do not state coverage in a hand-off until that matrix has run.
+- *(evidence in `learnings_evidence.md`)*
+## 2026-10-01: "minutes 0" is not "did not play" in ESPN box scores, so read ESPN's `didNotPlay` flag
+- Belief overturned: a box-score row with MIN 0 is a DNP. My first cut of `did_not_play()` (lane `basketball-recon-dnp-exclusion`) dropped every MIN-0 row from recon_props. ESPN reports WHOLE minutes, so a few seconds on the floor reads MIN 0: Rayah Marshall (WNBA 2026-09-24, MIN 0, plus-minus -2) and Jeremy Sochan (NBA 2026-06-13, MIN 0.0, +1) both played. My own Finals backfill had already dropped Sochan by that rule, and was corrected.
+- Rule: use the source's explicit flag (`didNotPlay`, now saved as `DID_NOT_PLAY` by `_event_rows_from_summary`). Where it is absent, require MIN 0 AND plus-minus 0 AND every counting stat 0. Blank minutes are unknown, never DNP. Check a rule like this against real rows of the edge case before shipping it; the live producer (`build_wnba_recon`) already used the flag and was the reference I should have read first.
+- Cost: one data file rewritten (20 -> 21 rows); caught before any NBA in-season run.
+## 2026-10-01: a GRACEFUL gunicorn gthread exit still drops requests, so "graceful" is about the process, not the connections
+- Belief overturned: `post_request` setting `worker.alive = False` (web's memory guard, and gunicorn's own `--max-requests`) recycles a worker without dropping requests, which `state_worker.md` recorded as "5 recycles, all graceful". gunicorn 21.2.0's `gthread.run()` leaves its loop and `poller.close()`s connections it accepted but has not read yet; process exit resets them. Measured: isolated repro 101-106 of 4,000 failed per round; live web 2 resets across 2 recycles; the audit sweep's `/wnba/market-board` ConnectionResetError at 0.0 s.
+- Rule: when a component claims to exit gracefully, measure the CLIENT side across the exit (fresh connections, concurrent, spanning a forced recycle), not the server's log line. The fix (`DrainingThreadWorker`, `cd507a9b`) stops listening, drains accepted connections, then exits: 0 failures in the same tests, and `WEB_WORKER_DRAINED` is the proof line.
+## 2026-10-01: repointing a script's base URL does not repoint its LOG reads, so a fleet run can stay blind to Render
+- Belief overturned: after `scripts/_base_url.py` (`06f5fa7f`), my own checkpoint said "run check_deploy_safety.py to confirm it reaches the fleet" as if a reachable base URL meant a working script. It reached the fleet and authenticated, then reported `Board build state UNKNOWN (no BUILD_SPAN_ENTER in the lookback window)` on every run: the board-build check and the `--drain` TTL read Render's logs API (`api.render.com/v1/logs`, service id hard-coded), which sees nothing from the WSL fleet. The script could never return CLEAR there.
+- Rule: when moving a tool to another host, list EVERY data source it reads (HTTP base, logs API, Render API, keyvalue store, files), not just the base URL, and run it once to see each verdict leave UNKNOWN. A guard whose source silently became empty reads UNKNOWN/None, which looks like caution, not breakage. Fixed for check_deploy_safety in `d5a235ee` + `38f1f620` (fleet log by line order -- it has no timestamps). Still Render-bound: `deploy_preflight.py` (deliberately) and anything else calling `api.render.com` logs.
+## 2026-10-01: a drain that says CLEAR has not drained anything until the ACK is newer than the request
+- Belief overturned: `check_deploy_safety.py --drain` CLEAR meant "the worker is drained and idle". Measured on the local fleet: CLEAR came 1 s after DRAIN_REQUESTED, from a worker heartbeat published 43 s BEFORE the request (`acked_drain_at=None`); the worker actually acked ~60 s later. And `in_flight` only ever carries `mlb_sim`, so "idle" was also true in the middle of a board build. Fixed in `c829b2df` (`_drain_clear`: ack >= requested_at AND idle AND board build idle).
+- Rule: a state read used to confirm a REQUEST must carry proof it was written AFTER the request (an ack timestamp >= the request's), and "idle" only covers the work the publisher actually marks -- check which work that is before trusting it as a whole-worker idle.
+- Process: a watcher that `rm -f`s its target file before tailing it races the writer and can unlink the live output (the fixed drain's own CLEAR line and rc were lost that way; ordering had to come from a separate observer). Never delete a file a background job may already be writing; tail with `tail -F` or use a fresh path per run.
+## 2026-10-02: a process listing is not a list of work -- zombies, and names that contain other names
+- Belief overturned: when I shipped the refresh-worker child scan (`995c177f`) I treated "every descendant in `ps`" as live work a restart would kill, and matched the worker by substring. Sampling live-odds-worker next (03:27-03:30Z) showed finished children lingering as `[python] <defunct>` in 3 of 8 samples (state `Z`: nothing left to kill, but they block a "no children" gate), and `run_live_odds_refresh_worker.py` CONTAINS `refresh_worker.py`, so a substring match could pick the wrong worker. Both fixed in `9fc24936` (drop `Z`, exact argv basename under the supervisor).
+- Rule: before gating on a process scan, sample the real tree more than once and read the STATE column, not just the args; identify processes by exact basename plus parent, never by substring. A gate that counts zombies never clears and reads as caution, which is the same silence as a gate that never blocks.
+## 2026-10-02: a red suite with a recorded baseline is not "known red" until each entry fails on the runner you trust for the same reason
+- Belief overturned: `state_worker.md` [ci-suite-pytest-step] (2026-09-08) called the daily red "correct" and said not to regenerate the baseline. The local fleet's first full run (`869c4999`) failed 48; every one of the 36 recorded failures PASSED on Windows. They were Linux-only HOST LEAKS (`os.environ["TEMP"]`, the cgroup's `memory.stat`, real refresh-job processes, Windows `powershell`, 0600 dirs), stale fixtures (hard-coded "future" dates, EV from before a rule), and two real code defects -- one of which (`soccer_season_audit/outcomes.py` TEMP) silently dropped every soccer outcome on Linux. Fixed at cause; the suite is green on `d559535b` with an empty baseline.
+- Rule: before accepting a failure into a baseline, run it on a second OS or host. A test that passes on one and fails on the other is reading the HOST, and a baseline built from it records the leak as a fact about the code. A test that reads a real resource (env var, cgroup, process table, clock, shell binary) must stub it -- or it measures whichever machine runs it.
+- Process: the same run also proved a GREEN run is host-dependent: 13 refresh-worker tests passed in run 1 and failed in run 2 because the live fleet happened to be running jobs on the same host. One green run is a sample, not a verdict -- re-run before closing.
+## 2026-10-02: a determinism test inside ONE process cannot see per-process randomness
+- Belief overturned: `test_it_is_DETERMINISTIC_so_two_variants_compare_on_the_same_draws` passing meant the NFL live re-sim's rating perturbation was reproducible. It called the function twice in one interpreter; the seed was `random.Random(tuple.__hash__())`, and a tuple hashes its str member through the per-process PYTHONHASHSEED. Every new process drew different ratings (p 0.657..0.760 at rating_sd 0.75 over hash seeds 0..9), the daily ci-suite failed on it at random, and the rating_sd calibration numbers quoted in `live_resim.py` were drawn under random seeds. Fixed `92565cd5`.
+- Rule: a reproducibility claim needs two FRESH interpreters with different `PYTHONHASHSEED`s, not two calls. Never seed an RNG from `hash()` of anything containing a str; `random.Random(<str>)` seeds from a SHA-512 and is stable.
+- Also: a "held by OPEN lane X" pointer written in ANOTHER lane's block is a snapshot -- `nfl-live-resim-activation` had been CLOSED for three days. Check `lanes_closed.md` (or the census) before treating a cross-lane claim as live.
+## 2026-10-02: a clean reproduction of PART of a caught scope exonerates nothing -- reproduce exactly what the `except` wraps
+- Belief overturned: chasing WNBA odds run `20261002_135535`'s `IndexError`, I reproduced `sync_basketball_props_tracking_for_source_root` on a scratch copy, it ran clean (`ok: True`), and I read that as "the current inputs no longer trigger it". Wrong: the `except` that flattened the error to its message wrapped ALL of `sync_sport_post_refresh_tracking`, and the raise was in a LATER call (`refresh_impacted_recommendations_for_tracking` -> `build_recommendation_output` -> `[0]` on `[]`). Reproducing the full wrapped call on the same data raised at once.
+- Rule: when an error survives only as a message, first find the `try` that caught it and reproduce exactly that scope; a sub-call that runs clean says nothing about the steps after it. Also: when a message-only error hides the line, a scratch copy of the real inputs plus the real call beats reading code for candidate indexing ops (the static scan found nothing; the error was one module away).
+- Also corrected in the same session: I told the user both fixes "need a fleet restart". They did not -- the code runs in a per-run `refresh_odds_sources.py` subprocess that imports from disk. Check WHICH process imports a module before quoting a deploy cost.
+## 2026-10-02: a restart count and a `code=` stamp cannot tell a deliberate deploy from an accident
+- Belief overturned: reading the fleet at 15:40Z I told another lane's owner that refresh-worker had exited "on its own" (`exited code=0 after 1773s`, `restarts=1`), that web had NOT loaded its template (`code=927d1787`, `restarts=0`), and that a 15:10Z restart was unrecorded. All three wrong: the user had `kill -TERM`'d refresh-worker and HUP'd web in the same second to deploy `5c1b1bf2` (web workers started 15:40:24Z; the served page carried the new strings), and the 15:10Z restart was in deploys.md under a CT-only header my `HH:MMZ` grep could not match.
+- Rule: before calling a role change spontaneous or a deploy partial, read the WORKER start times and the SERVED artifact (not `status`'s stamp, which a HUP never updates), and search deploys.md by commit and text, not by one timestamp format. A hand-off to another session that states facts is a claim it will act on -- check them as hard as a deploy verify.
+## 2026-10-02: a test that passes against a swallowing parser can be vacuous -- prove the fixture reaches the code
+- Belief overturned: my first `test_nba_event_served_on_the_wnba_url_is_dropped` PASSED ("the NBA event yields no WNBA game") while proving nothing: the fake response lacked `r.ok`, `fetch_bovada_odds_current` keeps a payload only `if r.ok`, the `AttributeError` was swallowed into `continue`, and the fetcher returned `[]` with or without my filter. The sibling test (real WNBA slate parses) failing was the only signal.
+- Rule: for any "X is filtered out" test, assert the PRECONDITION in the same test -- the same input WITH the filter bypassed must produce X (here: MIA@TOR appears when `is_wnba_team` is patched to always-true). Code that catches `Exception` around I/O turns a broken mock into a green negative test.
+## 2026-10-02 -- A log COUNT can match its own watcher; a status LABEL can lag the code
+- Unanchored grep counted `EXECUTION=3` before any EXECUTION line existed: `ALL_PROCESS_MEMORY` lines embed every process's cmdline, including the watcher's own grep pattern. **Anchor log counts on `^<stamp>Z [tag] NAME`.**
+- `local_production.py status` `code=` is `RENDER_GIT_COMMIT` from the env built at `up`. live-odds-worker read `927d1787` while running `c1067485` (its split line exists only there). **Judge a role's code by its `==== start` time against the checkout's ff.**
+- A role-only SIGTERM "took 108 s" once and was believed to be the cost. The next took 895 s: it was the remainder of an uninterruptible `time.sleep`. A single timing was luck of phase, not a property; fixed in `5c205087`.
+## 2026-10-02: a scan of what a nested record MENTIONS is not what it is ABOUT -- read its subject fields before acting on it
+- Belief overturned twice in one task: 22 evaluation-ledger rows naming MIA@TOR were first called "WNBA predictions on the NBA game" (from a substring match), then "multi-sport records whose removal would hit every sport" (a scan for sport-ish keys found mlb..wnba in every row). Both were readings of what the row MENTIONED. Its subject fields (`record_type=recommendation`, `recommendation.game_id/event_id=MIA@TOR`, `recommendation.sport=WNBA`) said each row was ONE WNBA Moneyline pick on that game, with the other sports only in its board-state context.
+- Rule: before deleting/quarantining rows of a nested record type, identify the record's own subject fields and select on those; a substring or key-name scan only bounds where to look. The count also moved (22 -> 24) between reading and acting -- re-count at the moment of the write.
+## 2026-10-02 -- A role restart on the shared fleet is an event in someone else's data
+- Three role-only restarts of live-odds-worker, each to load a new build for MY lane, read in another lane as unexplained clean exits mid-sleep. It spent a trace on them while the supervisor's backoff climbed to 80 s (about 6 min of odds capture per cycle). Nothing in the log named the sender (now fixed: STOP_SIGNAL, aee8827b).
+- **Before a role restart, append a one-line deploys.md entry (time, role, reason) BEFORE sending the signal, not only in the after-the-fact write-up.** Prefer one restart that loads a finished build over one per iteration: here 3 dry-run reloads could have been 1 had the dry run's diagnostics (cost sample, repair-would-rewrite count) been in the first build.
+## 2026-10-02: a per-sport failure inside a big odds run is NOT in the run file -- read the sport's own log
+- Measured: the hourly all-sport odds runs store stdout/stderr cut to the first + last 32 KB (17 MB / 42 MB in the middle dropped), and the per-sport summary in the tail carries only `ok`, never the step error. NBA had failed in ~32 consecutive runs with no readable cause in any run artifact or in the keyvalue refresh manifest; the cause sat in `data/<sport>_source/logs/syndicate_refresh_oddsapi_props_<date>.log` (timestamped per run), plus `smart_sim_failures_<date>.csv`.
+- Also: a watcher that reads a field the file does not have prints nothing, which reads exactly like "no runs yet" -- v1 of the WNBA watcher was silent for 3.5 h over 8 runs. Prove a watcher sees one known-past run before trusting its silence.
+## 2026-10-02: a snapshot's row count is not its player-prop count, and a lane note naming a file IS a claim
+- Measured: the NBA props runner gated edges on `snapshot_rows > 0`, but the OddsAPI snapshot carries game lines (h2h/spreads/totals, empty player_name) too. Preseason MIA@TOR had 28 rows and 0 player props, so "no edges" failed every hourly NBA run once SmartSim worked. Count the field the consumer needs (`player_name` set), and make only a KNOWN zero skip -- an unreadable snapshot must still fail.
+- Measured: `check_lane_invariants.py` reported a contested file because a `Files:` note said "(ncaaf_historical_loader.py was BORROWED ... RETURNED)" -- a bare filename with an extension anywhere on a Files line parses as a claim. Describe returned/borrowed files in words, not by filename.
+## 2026-10-02: a date read off `commence_time[:10]` is a UTC date -- an evening slate is "tomorrow" in it, and so was my diagnosis
+- Measured (lane `layer2-freshness-1h`): I bucketed NHL board rows by `commence_time[:10]`, saw "10-03", concluded tomorrow's games were unprojected, and shipped a date-set fix (5c1b1bf2) that moved nothing. All 17 rows were TONIGHT: 7:10-9:10pm CT is 00:10-02:10Z the next day. The real defect was the same mistake in code -- `attach_nhl_game_projections` scoped rows by the UTC prefix and dropped every evening game (fixed 693de7a7, 17/17 projected). Bucket by `central_date_from_iso` before reasoning about slates, and check the weekday too: I also ran half a day calling Friday 2026-10-02 a Thursday, which inverted an NCAAF savings estimate.
+- Related, same day: a sim input checklist (`scripts/nhl_sim_input_checklist.py`) audits the CHECKOUT's `data/` mirror unless pointed at production (`SYNDICATE_ARTIFACT_ROOT_<SPORT>` / `SYNDICATE_DATA_ROOT`). Its "21 unfed fields on the fleet" was a reading of the mirror; it prints the substrate path on one line -- read that line before quoting the result.
+## 2026-10-02 OVERTURNED: "pull from production (/api/ops/artifacts/export)" as the route to MLB history -- since 2026-09-30 production is the local WSL fleet, and its pre-09-30 history IS the git mirror `[lane mlb-lines-props-backtest, session b98d59a1]`
+
+- What we believed: the CLAUDE.md rule "Render is the source of truth; pull from `/api/ops/artifacts/export`" still names a reachable substrate richer than git.
+- What was true: Render suspended all three services 2026-09-30 (`docs/ai_context/local_production_runbook.md`). Production is now `/home/amyn/syndicate-prod` in WSL (web on 127.0.0.1:10000). Its MLB data root was SEEDED from the git mirror at bootstrap, so every artifact dated before 09-30 there is byte-for-byte the checkout's: all 44 MLB sim dates (05-28..07-12) are git-tracked. MLB sims for 07-13..09-29 existed only on Render's disk and are unreachable until someone pays to unsuspend web.
+- Rule: before scoping any backtest, locate production FIRST (`wsl -l -v`, `ps` for `local_production.py up`) and print per-family coverage from THAT data root; label any pre-09-30 artifact on the fleet as `checkout`-provenance, not `render`. A "full season" request is a billing decision when its middle months were Render-only.
+## 2026-10-02 - RULE: a captured odds file with no capture timestamp is not a CLOSE; grade a model vs the book only on quotes that prove they were pregame `[lane nhl-lines-backtest, session 9ed26377]`
+
+- Every NHL `data/odds/team/date=*/oddsapi.csv`, on the fleet and in the local mirror, carries an empty `book_last_update` (0 of 5,343 rows), and the files are rewritten through the game. The fleet's 2026-10-02 file held in-play totals (VAN-EDM: 15 points, 6.0..16.5). Treated as a "close", an in-play price knows the score, so the book would look better than it was and the model worse.
+- **How to apply:** for any vs-book grade, take the close from `<sport>_source/tracking/book_quotes` (every row has `captured_at`). Use the last quote per (book, market, selection, line) with `captured_at` <= commence, or an OddsAPI historical snapshot taken before the start. Count and report the rows dropped as post-start.
+- The same median-of-everything shape is a live production defect: `market_lines.load_market_lines` sets the NHL totals line to the median of every captured point, so hockeysim prices lines no book quotes.
+- *(evidence: `.syndicate/findings_nhl_game_lines_backtest.md`; `scripts/backtest_nhl_game_lines.py::quote_log_close`)*
+## 2026-10-02: a cadence setting is only as fine as the loop that CHECKS it -- and a "10-minute run" can be a run that failed
+- Measured (lane `layer2-freshness-1h`, local fleet): I moved NFL/NCAAF from 1800s to 1500s and predicted ~45-min peaks. Nothing changed (58-59 min) because the idle loop slept 900s between checks, so every interval in 16-32 min fired at ~32 -- it launched 38 min apart at 1500s. Read the loop's tick spacing (`PREGAME_CADENCE_DETAIL` timestamps) before tuning any interval it gates; fixed in 963c2374.
+- Same night: I sized soccer's 45-min cadence on "runs take ~10 min". Those were FAILED runs (rc 1 at a schedule step until 5566d4ba); the real run is 24 min, 94% full-season schedule rebuilds. Check a run's `ok`/returnCode before using its duration as a baseline.
+- Same night, ops: env in `local_production.env` is read at SUPERVISOR start only (a child TERM re-uses the old env), and `down` immediately followed by `Start-ScheduledTask` can race -- the new supervisor sees the old one and exits 0, leaving production down (23:01-23:08Z). Confirm the old supervisor is gone (`pgrep -f "local_production.py.*up"`) before starting, and confirm a new one after.
+## 2026-10-02 -- Belief overturned: IDLE priority is the safe way to run a backtest beside the local fleet `[lane ncaaf-lines-props-backtest, session 7e94d2ff]`
+- Measured: 7 MC workers at IDLE_PRIORITY_CLASS got ~9 s CPU each in 25 min while the host was only 34% busy -- Windows 11 runs Idle-class processes in efficiency mode, so they starve even beside free cores. BELOW_NORMAL ran (10 games / 184 s) and still yields to the fleet's Normal-priority vmmemWSL.
+- The second limit was MEMORY, not CPU: with two peer backtests the host hit 96% RAM and the workers' working sets were trimmed to ~35 MB; they then thrashed (0.2 s CPU per 20 s) with 4.5 cores idle. A CPU-priority knob cannot protect the fleet from that -- check `psutil.virtual_memory().percent` before launching a pool, and pause (per-unit caches make it resumable) rather than add pressure to production.
+## 2026-10-02 -- Belief overturned: a benchmark is what its COLUMN says, and a registry verdict is a reading with a window `[lane soccer-lines-props-backtest, session 43e4d5fe]`
+- Measured: the 2025-26 soccer 1X2 result "loses to the de-vigged CLOSE" (08-15, n 1,112) was graded against football-data `Avg*` -- the market average at collection, i.e. PRE-close (`match_history.py:109-113`); the closing columns are `AvgC*`. Name a benchmark from the source column you joined, not from the docstring that describes it.
+- Same lane: `measured_market_skill.py` registers soccer pregame totals as PARITY (n 194, 08-31..09-13, CI [-0.004, +0.024]) and Layer 2 still ranks those edges at x1.0; on n 492 (to 09-20) the same market LOSES +0.0095 [+0.0032, +0.0157]. A verdict_class is a frozen reading: carry its window next to it and re-grade before a consumer relies on "parity".
+## 2026-10-02 FORBIDDEN: proposing a MARKET-WIDE withhold of a model's probability as the answer to "the model loses to the book" `[lanes mlb-lines-props-backtest / mlb-board-mean-only, session b98d59a1]`
+
+- What I did: copied the NHL template's gate (empty `MEASURED_MARKETS`), recommended "MLB mean-only on the board", and built it on the user's "make it" -- while a standing rule already said otherwise (user: "every line is its own decision"; no market-wide pauses/exclusions).
+- What was true: the user's directive is "MLB should still show everything - the prime directive of the app is that every line is its own decision. we should have a model that is accurate that then helps inform each decision". A backtest that the model loses to the book is a MODEL-ACCURACY finding, not a publication switch. The reversal came before shipping. The cost was a lane, two loans on main, and a cross-session interrupt.
+- Rule: a backtest verdict feeds (a) WHY -- decompose reliability vs resolution, bias, dispersion -- and (b) a ranked fix plan. Never a sport- or market-wide withhold. Before recommending ANY change to what the board shows, grep the standing rules for the board's directive and quote it in the recommendation. A template from another sport's lane carries that lane's decision, not this one's.
+## 2026-10-02 -- A task prompt's rule can contradict a standing user decision; check before building to it `[lane ncaaf-lines-props-backtest, session 7e94d2ff]`
+- The prompt said "a market earns a probability/edge only if it beats the baseline AND the book" and I delivered a gate list recommending withheld probabilities. The standing decision (memory `feedback_every_line_its_own_decision`; reaffirmed 2026-10-02 ~7:05 PM CT; `1ece602a`) forbids market-wide exclusions. A peer session caught it.
+- How to apply: before turning a prompt's decision RULE into a deliverable, grep memory/state/learnings for a decision on the same subject; when they conflict, say so up front and build the diagnosis (why it loses, what fixes it) rather than the exclusion.
+## 2026-10-03 — FORBIDDEN: reading a production-EQUIVALENCE check as proof the harness ran production's ENVIRONMENT. Both sides can share the same wrong input and agree perfectly `[lane nfl-lines-props-backtest, session 05b01a84]`
+
+- **What we believed:** the props harness was production. Its selfcheck fed one week's quotes through
+  `nfl_props_rows_for_week(use_artifact=False)` and matched every probability: **0 mismatches over
+  8,976 rows.**
+- **What was actually true:** the game-context multiplier was **exactly 1.0 on 100% of rows**, in both
+  the harness and the "production" call. The scratch data root had no `upcoming_recs_*.csv`, so
+  `default_nfl_source_root()` (the `#441` probe for an unrelated file) fell through to a non-existent
+  `source_artifacts/`, and `game_context()` read no schedule. On the fleet the multiplier is live
+  (non-1.0 on ~87% of rows). **An equivalence check proves the CODE matches; it is silent about any
+  input both sides read from the same place.**
+- **How we found out:** the report printed `ctx mean / share!=1` per market and every cell read
+  `1.0 / 0.0`, against non-zero coefficients in `_NFL_GAME_CONTEXT_PARAMS`. The summary column caught
+  it, not the check.
+- **The rule going forward:** next to any equivalence check, assert that every FED input is non-neutral
+  on the population (here: `game_context(season)` non-empty for each scored season; the harness now
+  refuses otherwise). A neutral default that both sides share cannot be found by comparing the sides.
+  Same family as `model_engine_standard.md` §4.2 (a neutral default makes an unfed field invisible).
+- **Cost:** one full props run discarded (~15 min).
+## 2026-10-03 — RULE: after `land`, read your lane's block for DETACHED lines, not only for duplicates. A rebase merge can re-home your additions under ANOTHER lane's header, and no header-level check sees it `[lane nfl-lines-props-backtest, session 05b01a84]`
+
+- **What happened:** I appended reading lines to my OPEN block across three lands. Meanwhile 5+ other
+  lanes were inserted at the end of `## OPEN`. After the merges, my header + Goal..Verification stayed
+  at line 1146, and my 19 reading lines (plus my `Blocked by`) sat at line 1217, under the CLOSED
+  `mlb-board-mean-only` block. My readings read as another lane's, and my block had no `Blocked by`.
+- **Why the existing checks missed it:** `check_lane_invariants` and `lane_identity_check` (the
+  2026-09-02 rule) count HEADERS. No header moved or duplicated; only body lines did.
+- **How to apply:** after every `land`, `grep -n` a distinctive string from your newest lane line and
+  confirm its nearest preceding `### ` header is YOURS. Keep lane-block additions few and short (the
+  narrative belongs in `log/<date>.md`), which also keeps the blast radius small.
+- **Cost:** fixed at checkpoint; no claim was mis-enforced (the lines carried no `Files:`).
+## 2026-10-03 OVERTURNED: "the WNBA moneyline sim is the best pregame asset (AUC 0.7631, Brier skill +16.5%)" -- the comparator was climatology; against the BOOK on the same rows the discrimination was the market's `[lane wnba-lines-props-backtest, session 39b666bb]`
+
+- **What we believed:** 08-31 graded the sim ML against climatology and called it the platform's best asset; the board was faulted for not betting it.
+- **What was true:** on the same games the de-vigged book's own AUC was higher (0.825 vs 0.790, n=119); today's code ties the book only because it anchors 95% to the spread; the raw model alone is worse than the book (dBrier +0.029, CI excludes 0).
+- **How found:** an OddsAPI historical backfill (tip-60min) gave a book probability for every game, so every model probability could be scored against the market on identical rows.
+- **Rule:** an accuracy number is evidence of an edge only against the price it would trade into. Report the BOOK's AUC/Brier on the same rows beside the model's, every time; a skill score against climatology or a constant answers a different question. Also: a pre-sim market anchor makes "model ~= market" true by construction -- score the raw pre-anchor output separately before calling the model accurate.
+## 2026-10-03 — "League X has had no recommendations since the cutover" is a claim about the PRODUCER only if League X had a fixture inside the sim horizon. Read the fixture calendar from two independent sources before calling it a gap `[lane soccer-projections-gap, session 6214bc11]`
+
+- **Overturned:** the brief and lead `fleet-soccer-recs-gap` read "EPL newest 08-21, Serie A 08-28, none since cutover" as a producer failure. Two independent sources say otherwise. The ESPN schedule and OddsAPI `game_odds_current.csv` both list **no EPL/Serie A fixture from 09-21 until 10-10** (international window). With `SYNDICATE_SOCCER_SIM_HORIZON_DAYS=7`, zero units is the correct output. The fleet disk holds no 09-xx files because Render's disk was lost, not because a producer stopped.
+- **The real zero was one league over:** MLS recommendation files EXISTED and held 0 matches. Units were keyed on the UTC `date[:10]`, while ESPN buckets by local day (`e26ba342`; same mistake as NHL `693de7a7` and learnings line "Bucket by `central_date_from_iso`"). "No recommendations for this date" means `index.matches == 0`. It does NOT mean "no file": open the file and count.
+- **How to apply:** per league, print schedule fixtures by CENTRAL date beside odds events and recs-file match counts before naming a stage as the first zero. A file count is not a match count.
+- **Instrument:** `deploy_preflight.py` reads the suspended Render services and returns UNKNOWN on the local fleet. It is not a fleet gate. The fleet gate is `deploy_claim` + `check_deploy_safety --base-url http://127.0.0.1:10000`.
+## 2026-10-03: a process that writes PRODUCTION by default must not run under the test runner -- my quota forwarder wrote 556 fake observations into the fleet
+- Measured (lane `layer2-freshness-1h`): the off-fleet quota forwarder enables itself whenever the state backend is not keyvalue -- which is TRUE of a pytest run on a dev machine, whose headers are fake. Running the quota suite once forwarded 556 fake observations into the live fleet document (fake buckets, inflated hour/family counters, and a used=0 observation that reset the burn baseline). Repaired by exact subtraction from a replay against a throwaway Redis; the old baseline was unrecoverable. Any default-on path to a production store needs a test-runner exclusion in the CODE (not only a conftest), and its first test run should point at a throwaway target -- check the production key after the first run, not after the commit.
+- Same day: a script that "already records" can still record nowhere -- `record_oddsapi_quota` off the fleet wrote to the dev machine's filesystem backend. Confirm WHERE an instrument writes from the process that calls it.
+## 2026-10-03 — OVERTURNED (mine): "the NFL prop loss is RELIABILITY, not resolution, so widening the spread fixes it". At a MAIN LINE a Murphy split compares two near-zero resolutions; the calibration SLOPE is the instrument that discriminates `[lanes nfl-lines-props-backtest -> nfl-prop-predictive-spread, session 05b01a84]`
+
+- **What I believed:**
+  - Murphy reliability was 10-300x the book's, and the model's resolution was "at or above" the book's.
+  - So I concluded the loss was calibration and fixable by reshaping (the 2026-09-08 rule: decompose
+    before prescribing).
+  - A widened spread then closed 56-74% of the Brier gap out of sample, and I ranked it fix #1.
+- **What was actually true:** the PRODUCTION model's calibration slope, logistic(y ~ a + b·logit(p)) at
+  the line, is ≈ 0 in all six continuous markets on 2025 (receptions 0.11, receiving yards −0.07,
+  rushing yards −0.01, passing yards −0.06). The book's slope is ≈ 1 (0.78-1.56), with its sd of
+  logit 10x smaller.
+  - **The model's probability at the line is noise.**
+  - The book's resolution is near zero BY CONSTRUCTION at a main line, which is priced near 50%. So
+    "model resolution ≥ book's" compared two near-zero numbers and discriminated nothing.
+  - Widening "worked" by flattening the noise toward 50%. The fitted parameters ran to the flattening
+    edge (shrinkage off, c = 3.0, log-normal weight 0).
+- **How it was caught:** I had PRE-REGISTERED a slope bar in the lane ("< 0.6 = shrinking toward the base
+  rate, NOT a repair"), on a peer's MLB caution. The Brier bar alone reported MET. The pre-registration
+  is the only reason "MET" was not shipped as a repair.
+- **The rule going forward:**
+  - Before calling a forecast's loss "reliability" (fixable by a transform), report the calibration
+    slope of the model AND of the comparator, plus each one's spread (sd of logit p).
+  - A slope near 0 with a large spread is noise, whatever the Murphy terms say. The fix then is
+    information, not shape.
+  - A Murphy split against a comparator that sits at 50% by construction (a main line) is not evidence
+    about resolution.
+  - Corollary of 2026-09-21 ("a filter on a model metric grades the model"): a Brier gain from
+    flattening grades the noise, not the mechanism.
+- **Cost:** one recommendation (#1 of `findings_2026-10-02_nfl_lines_props_backtest.md` §7) withdrawn, and one
+  lane's premise falsified; nothing deployed.
+## 2026-10-03 — A log watcher on the fleet can be triggered by ITS OWN grep: `ALL_PROCESS_MEMORY` lines print every process's command line, including the watcher's regex `[lane soccer-recs-empty-overwrite, session 6214bc11]`
+
+- **What happened:** my post-ff watcher grepped `refresh-worker.log`/`live-odds-worker.log` for soccer build lines, and its "refusals" grep searched for `SOCCER_RECS_EMPTY_OVERWRITE_REFUSED`. Both outputs came back full of `ALL_PROCESS_MEMORY` lines. Those lines list the command line of every live process, my own `grep` included, so the token appeared in the log because I was searching for it. I nearly read "watcher fired + census unchanged" as verification. A clean re-read showed no soccer build had run at all.
+- **How to apply:** anchor a fleet log match to the EMITTER, `^<ts>Z \[<role>\] TOKEN`, and exclude `ALL_PROCESS_MEMORY`. Before trusting a watcher's trigger, confirm the artifact changed (`find -newermt <deploy time>`). Same family as "Log watchers: match timestamped lines" and "Gate verify on artifact mtime".
+## 2026-10-03 -- Belief overturned: "the L25 workers thrashed on memory" -- they were FROZEN for outliving their tool call `[lane ncaaf-lines-props-backtest, session 7e94d2ff]`
+- Measured: a sim process got 0.0 CPU-s per 10 s at BELOW_NORMAL and then at NORMAL priority, with idle cores, light paging (190 pages/s, disk 2%) and a 73 MB working set; the identical game took 36 s in the foreground of a blocking tool call. Workers whose call passed its timeout and was moved to the background dropped to ~0.1 CPU-s per 10 s at once.
+- How to apply: run long local compute in the FOREGROUND of a blocking call sized under its timeout (batch the work), and prove progress by CPU-seconds per interval, not by a "running" status. Before calling a stall memory thrash, read the page-fault rate and disk time -- a frozen process and a paging one look the same in a game counter. My 10-02 entry's memory explanation is withdrawn as the primary cause.
+## 2026-10-03 — "Already up to date" answers a question about the FF, not about what HEAD is. Pin the deploy to the HEAD you enumerated, or a concurrent ff becomes your ride-along `[lane refresh-worker-soccer-loop-silent, session 6214bc11]`
+
+- **What happened:** I enumerated ride-alongs against fleet HEAD `eedfde5e` at ~19:19Z. Another session ff'd the checkout to `ca3c85cd` at 19:20:11Z. My gated script waited for CLEAR, ran `git merge --ff-only <my target>` (satisfied, "Already up to date") and restarted at 19:27. The restart loaded three other lanes' changes, one of them a peer's registry fix that peer meant to deploy and measure itself.
+- **How to apply:** a gated deploy script records the HEAD its ride-along read was taken against, and ABORTS if HEAD differs at fire time (`[ "$(git rev-parse HEAD)" = "$EXPECTED" ] || exit`). Re-enumerate, then re-arm. Afterwards derive loaded code from the role's start epoch against the reflog, never the env stamp (the supervisor reuses `item.env` on a respawn).
+- **Related, same session:** on the one-host fleet, any process scan over `/proc` sees ALL roles (`5602290f`). A guard that counted "its" jobs host-wide starved refresh-worker for hours. Scope by the job's inherited `RENDER_SERVICE_NAME`.
+## 2026-10-03 — RECURRENCE (mine, same day as the rule): an UNANCHORED one-shot replace in `lanes.md` edited ANOTHER lane, and my block's body lines were merged under a third lane's header `[lane nfl-prop-mean-inputs, session 05b01a84]`
+
+- **Two existing rules, both broken in one commit (`76cb25f7`):**
+  - 2026-09-25 FORBIDDEN, "a one-shot `replace(old, new, 1)` on a line that is not UNIQUE": I replaced
+    `- Blocked by: none` with `str.replace(..., 1)`. The first match in the FILE was lane
+    `accuracy-ledger-budget-raise`'s, not mine.
+  - This morning's RULE, "after `land`, read your block for DETACHED lines": my FIT RESULT / Blocked-by /
+    PREDICTION lines sat under `nhl-live-sweep-fast`.
+- **The mechanism of the detachment, now known.** Another session's `lane_open.py` and my edit both
+  INSERTED at the same anchor: the line after my block's last line, which was the end of `## OPEN`.
+  Git's rebase merged the two insertions in sequence with no conflict, the new lane's header first.
+  Everything I appended after that point now belongs, structurally, to the newer lane. No header-level
+  invariant check can see it.
+- **How to apply:**
+  - Every `lanes.md` edit is RANGE-ANCHORED: find my header, find the next `### `, and edit only inside
+    `[h, nxt)`, asserting exactly one match there.
+  - After every `land`, `git show origin/main:.syndicate/lanes.md` and check that the nearest `### `
+    above each line I added is mine.
+  - Prefer EDITING an existing line of my block over APPENDING after its last line. The last line is
+    exactly where `lane_open.py` inserts.
+- **Cost:** two repairs (`ac1717ee`), one other lane's line mis-edited for ~1 h; no claim was
+  mis-enforced.
+## 2026-10-03 - RULE: landing a behaviour change on main DEPLOYS it the moment any session fast-forwards the fleet. Baseline BEFORE you land, and land only when ready to measure `[lane nhl-game-lines-model, session 9ed26377]`
+
+- I landed the NHL game-market sim fixes (7865b26e) ~20:05Z and was holding a 10-minute coordination window before my own ff. Another session fast-forwarded the fleet to github/main at 20:11:45Z (ad85d3e2) and again at 20:18:14Z (f351eac5). Both carried 7865b26e live while I held no claim. My `merge-base --is-ancestor HEAD <target>` guard caught it, so no redundant ff fired.
+- It worked out only because the baseline had been taken at 20:10:30Z, 75 s before go-live, and the change had a crisp artifact signature (legacy model_total == sum of periods; calibrated = +0.25..0.30).
+- **How to apply:**
+  - Take the baseline before landing.
+  - Read the go-live time from the fleet reflog (`git reflog --date=iso`), not from your own ff.
+  - Hold a change that must not ship unmeasured off main; moving the files aside and landing only the ledger works.
+  - When a ride-along owner needs notice, the notice must say "live as of <reflog time>", not "I will ff at X".
+- *(evidence: `.syndicate/deploys.md` 2026-10-03 20:11:45Z and 20:54:04Z entries)*
+## 2026-10-03 -- Belief overturned: files written into a sparse worktree's excluded `data/` survive git operations `[session 43e4d5fe, lane soccer-1x2-ratings-xg-source]`
+- Measured twice: `data/soccer_source/*/history/*.csv` materialised byte-exact into a `session_worktree.py` worktree (data/ excluded by sparse checkout) were DELETED by a later `git rebase origin/main` -- and a backtest reading them per league died with "no committed history" for every league after the first. Two runs (the 2025-26 totals run and the H37 arm A) were lost before the cause was seen.
+- How to apply: never run a long job off files you placed in a sparse worktree; run it from a static snapshot outside git (`git archive HEAD syndicate scripts` + the data files written byte-exact) so no checkout, rebase or land can touch its inputs. And a long job's output must be written incrementally (`--append-dump`), or a guard stop discards hours.
+## 2026-10-03 — Clean up ONLY your own worktree. `git worktree prune` is repo-global and reaches other sessions' worktree records `[session 6214bc11, closing soccer-projections-gap]`
+
+- **What happened:** after a half-closed `session_worktree.py close` (dir empty, unregistered), I ran `git worktree prune` to tidy up. It tried to delete `.git/worktrees/lrl_ab`, which belongs to ANOTHER session, and failed only because Windows refused it (Permission denied). On a different permission state it would have removed a live peer's worktree record.
+- **How to apply:** finish a half-close by hand, scoped to your own path: `rmdir <your empty dir>`, `git branch -d session/<your slug>` (after confirming 0 unique commits). Never run `git worktree prune` / `git worktree remove` on paths you didn't create. Same family as "Never git stash in a worktree" (repo-global state reached from a local-looking command).
+## 2026-10-03 -- Belief overturned: "my new regression test catches the bug" -- it passed on the OLD code `[session 8de04a09, lane consensus-movement-implied-guard]`
+
+- **What I believed:** a test feeding a book that quotes 0 into `consensus_movement_by_sport.observations` and asserting the consensus is unchanged would fail on the old converter (which priced 0 as 0.0).
+- **What was actually true:** with three identical clean books the per-capture median of `[x, x, x, 1.0]` is still `x` -- the median absorbed the outlier, so the test passed on the buggy code. Found only by patching the old converter back in and re-running. Fixed by using ONE clean book (median of two = mean, which the bad pair moves).
+- **How to apply:** before landing a regression test, run it against the code it guards (patch the old function back in, or import the `origin/main` module from a temp copy) and see it FAIL. A robust statistic (median, trimmed mean, clip) in the path under test is the usual way a test goes inert.
+## 2026-10-03 — FORBIDDEN: `git checkout origin/main -- .syndicate/lanes.md` to "sync" the ledger while your own lane block is UNCOMMITTED. It erases the block silently `[lane nfl-kalshi-forward-clv, session 05b01a84]`
+
+- **What happened:** I opened `nfl-kalshi-forward-clv` with `lane_open.py`. That writes the block into the
+  worktree's `lanes.md` and does not commit it. I then built and dry-ran the script, and later ran the
+  sync recipe I had been using all day before each commit, `git checkout origin/main -- lanes.md
+  deploys.md`. The block was gone. Nothing reported it.
+- **How it was caught:** the next anchored edit asserted exactly one `### nfl-kalshi-forward-clv` header
+  and found none. The anchored-edit discipline from earlier the same day was what made the loss loud.
+- **The rule:**
+  - Land a `lane_open.py` block in the SAME step that writes it, before any other work.
+  - Sync ONLY `deploys.md` from upstream (the file the commit guard compares). Never `lanes.md` while it
+    holds anything of yours that is not on main.
+  - If a sync of lanes.md is needed, rebase the committed branch instead.
+- **Cost:** none in the end. The block was re-created verbatim (its prediction was still pre-data) and
+  landed in `f11e7b7e`. It would have silently dropped the lane's pre-registration if the assertion had
+  not existed.
+## 2026-10-04 — RULE: a callee's DEFAULT is dead code if every caller passes the argument; read the COMMAND LINE the producer actually ran, not the callee's default `[lane nba-layer2-projections, session ed75e56a]`
+
+- Belief: `fetch_basketball_oddsapi_props_local.py`'s `DEFAULT_MARKETS` lists the player props, so NBA props were "requested and simply not offered".
+- What was true: the orchestrator ALWAYS passed `--markets` for NBA (`_effective_markets` -> game + half lines). The default never applied, and no NBA prop was requested at all. The producer log's own `$ ... --markets h2h,spreads,...` line said so on every hourly run. Its "no player-prop lines offered" message read as a statement about the BOOKS when it was a statement about our REQUEST.
+- How to apply: when a producer reports "none offered", grep its logged command for the argument before believing it. Since the fix (06:02:17Z), the same message really is about the books (0 NBA preseason props), and only the logged `--markets` tells the two states apart.
+
+
+### 2026-10-04 — An automated restart is not done until the NEW process answers; on a failed start, retry and keep the lock -- never log and exit
+**FORBIDDEN:** an unattended script that stops production (`local_production.py down`, or any role kill) and then releases its claims / exits without a CONFIRMED healthy restart. Evidence: deploys.md 2026-10-04 08:39:03Z entry; `C:\tmp\soccer-lpb\flip_overnight.log`; `~/syndicate-prod/logs/supervisor.log`.
+- What we believed: that "confirm the old supervisor is gone, then `Start-ScheduledTask`" (the mitigation in this file's 2026-10-02 entry, "down immediately followed by Start-ScheduledTask can race") made the overnight restart safe, and that my script's comment "starting the task anyway so production is not left down" meant production could not be left down.
+- What was actually true: at 08:39:03Z the supervisor was confirmed GONE; `Start-ScheduledTask SyndicateLocalProduction` at 08:39:04Z returned, the task recorded LastTaskResult 0, and `up` NEVER RAN -- supervisor.log has no line between `stopped.` and the 13:53Z restore. Exit 0 meant the Task Scheduler's "restart every minute on failure" never fired. My script read `healthz after restart: False`, then RELEASED all three claims and exited. Production stayed down 5 h 14 min (08:39:03Z-13:53:23Z) until a human-driven check found it; one plain `Start-ScheduledTask` at 13:53:13Z brought it up in 10 s. Root cause of the silent start: UNPROVEN (leading suspect: the WSL service, which had returned WSAETIMEDOUT twice the previous afternoon).
+- How we found out: the next morning's routine "check on the H37 run" read the flip log; `/healthz` refused connections; task state Ready.
+- The rule going forward: a restart is (a) start, (b) poll `/healthz` for minutes, (c) on failure RETRY the start (fresh `wsl` invocation) N times with backoff, (d) if still down, keep the claims, raise the loudest alert available, and exit NON-ZERO so whatever scheduled it can see a failure. The postcondition (new process healthy) is the deliverable; the precondition (old process gone) is not. My design handled "the stop step failed" and never considered "the start step failed".
+- Also EPISTEMIC: the restart path was never exercised before running unattended on production at night -- only the read-only verify script was dry-run. A path you cannot test should not be the one running alone at 3 AM.
+- Cost: 5 h 14 min with no board builds, odds sweeps, live tracking or scheduled jobs on the fleet (paper money only); a ci-suite run killed mid-flight at `down`.
+- **EXONERATED (with evidence): the change being shipped.** The 13:53Z start carried the SAME commit (`6d2e46c3`) and the SAME env (`SYNDICATE_SOCCER_PROP_OWN_RATE_BLEND=1`) and was healthy in 10 s, so neither the flag nor the fast-forwarded code caused the outage. The safety gate also worked as designed (19 NOT CLEAR aborts 08:00-08:36Z, claims released each time, then one clear window).
+## 2026-10-04 — RULE: fixing a BIAS is not fixing the PROJECTION; gate an estimator change on paired per-player Brier, never on the totals it was fit to `[lane nhl-player-props-projection]`
+
+- Belief overturned (twice in one lane): "the refit matches the real total, so the prop gets better." NHL blocks: a shared scale took team bias -0.738 -> -0.001, then a positional term took D/F bias to +0.005/+0.002 -- and paired player blocks MAE got WORSE both times (+0.0083, +0.0069). Assists: real assist rates, a primary/secondary split and two line-quality mechanisms each moved the target aggregate and none improved ASSISTS@0.5 Brier.
+- Why: an unbiased mean spread over the wrong individuals adds variance; the error lived in WHO gets the event, which a level/position fit cannot touch. MAE also rises when a skewed count's mean is lifted toward truth.
+- How to apply: before shipping any calibration/attribution change, run the paired per-player comparison at the betting lines (Brier) against the current production engine on the same player-games; a matched total is a precondition, not evidence.
+## 2026-10-03 — RECURRENCE (mine): I reported a production flag as "default OFF" from the CODE default, without reading the env `[lane nfl-off-market-edge, session 05b01a84]`
+
+- The "absent != off" rule (CLAUDE.md, 2026-09-09 FORBIDDEN on reporting a stage OFF from an absent flag) cuts BOTH ways.
+  - I wrote "`SYNDICATE_SCORE_FEE_NET` default OFF" into a findings gap table from `opportunity_signals.py:1067`.
+  - The fleet refresh-worker had it `=1`, and the served board applied it on 212/212 venue rows.
+  - The user then asked me to "turn it on".
+- **How to apply:** a code default is a statement about the CODE. Before a findings line says a feature is on or off in production, read the running process env (only that key), and if possible the served payload's own evidence that the branch ran.
+## 2026-10-04 — RULE: an evaluation that calls the same helper as the engine cannot see that helper's defect; when an estimator writes integer ladders, test a SUB-HALF-UNIT change end to end `[lanes wnba-sim-rate-shrink / wnba-minutes-redistribution, session 39b666bb]`
+
+- The WNBA rate shrink shifted integer prop ladders by v' = round_half_up(v + delta). That is a NO-OP for |delta| < 0.5 -- most threes and assists deltas -- so the means moved and the board's probabilities did not.
+- Its fit script scored Brier with the SAME rounding, so the measured gains already contained the loss, and the engine-equivalence check compared MEANS (316/316 equal), which the defect never touches. Every check passed.
+- Caught only when a second module used the convention and a dry run printed a Brier delta of exactly [0.0, 0.0] for threes. Fixed with a mean-preserving shift (bfa92d5f); held out, assists Brier -0.0041 and threes -0.0014 on the same rows.
+- Same session, recurrence of the 2026-10-04 "fixing a BIAS is not fixing the PROJECTION" rule: a minutes re-share took the top-five minutes bias from -1.61 to -0.21 and made PRA Brier WORSE (+0.0073 / +0.0088). Removed minutes are low-usage minutes; holding the per-minute rate overstates the loss.
+- **How to apply:** an exactly-zero delta on any market is a finding, not a null. Before trusting an estimator that edits discrete distributions, feed it a change smaller than one unit and assert the published probability moves; and never let the fit's scorer reuse the engine helper under test without a test of that helper of its own.
+## 2026-10-05 — RULE: "the module applied" is not "production serves it"; read the artifact the CONSUMER reads, at the field it reads `[lane nba-prop-calibration, session e0a3e383]`
+
+- I enabled the NBA prop calibration and recorded reading 1 MET: the module, applied to an in-memory copy of a sim,
+  moved Embiid's mean 21.1 -> 25.0. Production served none of it, twice over:
+  - (1) The smart-sim run REUSES any existing sim, so the props file rebuilt 3 minutes after the enable carried the
+    raw values (21.08 / 6.91) until a stale-sim rule existed (468b8620).
+  - (2) Layer 2's NBA prop join reads the sim LADDER, not `<stat>_mean` / `<stat>_sd`. The calibration's integer
+    ladder shift is a no-op below half a unit, so the ladder lags the calibrated mean on 125/169 threes rows and
+    122/169 tov rows.
+- The out-of-sample evidence scored Normal(mean, sd). That is a different quantity from what Layer 2 serves, so
+  "beats the served sim" was measured on a path the board does not read.
+- **How to apply:** before calling an estimator live, find the CONSUMER (grep the field it reads, not the field you
+  wrote) and read THAT field from a production artifact written AFTER the change. An enable on a producer that
+  reuses artifacts needs a stale/version rule or a rebuild. Evaluate the served transform, ladder and all, not a
+  convenient proxy. Recurrence of the 2026-10-04 integer-ladder rule (WNBA bfa92d5f) and of the engine standard's
+  "publishing is not sufficient -- a new input requires a REBUILD".
+## 2026-10-04 — FORBIDDEN: a fleet restart gate whose DOWN and UP halves live in different processes. When the session ended, the half that runs `down` survived and the half that starts the fleet did not `[lane nba-day-of-sweep-ownership, session ed75e56a]`
+
+- What happened: a CLEAR-gated restart ran as a PowerShell wrapper (start task + verify) around a WSL bash loop (wait CLEAR, then `local_production.py down`). The Claude session ended mid-wait. The wrapper died; the WSL loop (pid 1090598) kept polling. Had it read CLEAR, it would have stopped all three roles with nothing left to start them. Found by `pgrep` on the next turn and killed before it acted.
+- Rule: before resuming after any session break, `pgrep -fa` for your own gate/watch scripts on the fleet and kill orphans first. Better, put both halves in ONE process, or make the WSL side refuse `down` unless a live parent is present.
+- Related, same session: `tail -f` in WSL on a `/mnt/c` file never saw appends written from Windows (a 30-min monitor delivered 0 events while the file grew). Poll by line count instead.
+## 2026-10-05 — RULE: before fixing a measured bias, check whether it is COMPENSATING another; measure both terms of the product first `[lane nhl-ev-rotation]`
+
+- Belief overturned: "the NHL SOG edges come from wrong line order, so fix the line order / ice time." Measured: line order was mostly right, and the engine's excess top-line ice time (+2.2 min) was offsetting a too-flat per-minute shot rate (0.110 vs 0.133). Correcting the ice time alone made SOG@1.5 and POINTS@0.5 Brier WORSE.
+- How to apply: when a projection is a product (minutes x rate, opportunities x conversion), decompose sim vs actual for EACH factor on the same population before changing one; a fix to one factor needs the other in the same backtest arm.
+## 2026-10-05 — RULE: a verification is only as good as the population it ran on; if no member of the reading carries the failing trait, MET is untested `[lane basketball-injury-exclusion-reinclusion, session 39b666bb]`
+
+- 2026-10-04 reading 2 for the injury-exclusion fix: "0 of 44 OUT-listed players in the pools" -- MET, recorded, and true.
+- None of that day's OUT players had an apostrophe or period in her name. Every such excluded player had ALWAYS been simulated: the exclusion keys keep punctuation (`_norm_name_key`), while the vendored pool filter compares `_norm_player_key`, which strips it.
+- Found the next day, only because a NEW exclusion source (availability) put two apostrophe names (Ny'Ceara Pryor, 22.9 min) into the set. Fixed 1111942f.
+- Also caught: my first watcher matched names without teams and reported 4 leaks, 2 of them traded players excluded only under their OLD team. A team-keyed rule needs a team-keyed check.
+- **How to apply:** when a check passes, ask what input would have made it fail and whether the population contained one. For anything that matches NAMES across two code bases, test with punctuated, accented and suffixed names explicitly, against the OTHER side's real normalizer -- never a copy of your own.
+## 2026-10-05 — RULE: a pre-registered "no cell worse" bar over many cells must state its false-fail rate under the null BEFORE the run `[lane nhl-season-inputs-in-season, session 9ed26377]`
+
+- What happened: I pre-registered "no line's 95% CI entirely > 0 in any of all / Oct / Nov+" over 33 cells (11 prop lines x 3 periods) for the NHL in-season props inputs. Two variants (H16, H17) each failed on ONE cell, at the boundary (+0.00012 [+0.00001, +0.00028]), in the same 6-game window (10-27..10-31) where the arms first differ. Under a TRUE null, P(at least one of 33 one-sided 2.5% exceedances) is ~0.57, so the bar fails a no-effect change about half the time. I wrote that down only after the second failure, and did not use it to pass anything.
+- Rule: for a multi-cell guard, compute 1 - (1 - alpha)^cells (or simulate it on a null arm) and print it next to the bar when you pre-register it. Then either budget the cells (e.g. pre-register a few primary cells; treat the rest as reported, not gating) or accept the stated false-fail rate.
+- Also confirmed the props lane's rule (2026-10-04): MAE improved in October while Brier at POINTS@0.5 got worse (+0.00144 [+0.00014, +0.00275]); gate props on Brier at the lines.
+## 2026-10-05 — RULE: an overnight ONE-TIME scheduled task is DEFERRED, not skipped. It fires hours late when the laptop wakes, or not at all, and it stays armed `[lane ncaaf-total-level-shrink, session 64f14d78]`
+
+- What happened (10-04/05): 3 overnight one-time tasks missed their slot. `ncaaf-total-level-shrink-fit` (fireAt 3:30 AM CT 10-04) started at 11:29 AM CT, **~8 h late**. `fleet-restart-fee-net-env-1004` (11:30 PM CT) and `ncaaf-live-shrink-03-post-restart-reading` (1:15 AM CT) both had **totalRuns 0** at 9:20 AM CT 10-05 and were still `enabled`, with nextRunAt in the past. The deploys.md entry said the shrink "loads at the 04:30Z guarded restart". It loaded through the supervisor's natural role restarts instead (06:19 / 09:06 / 09:18 CT).
+- Cause (BELIEVED, consistent with MEASURED precedent): Windows Modern Standby. state.md "Live-gameline collector (laptop cron)" measured one standby span covering a 23:34 CT fire, 6 of 10 nights. Wake timers do not help (AC=important-only, DC=disabled).
+- How to apply:
+  - Do not write "loads at the <overnight time> restart" as if it were a schedule. Name the READING that proves the load, and judge it by process start time vs checkout time.
+  - Judge a scheduled task by `list_task_runs` totalRuns plus its artifact, never by fireAt or lastRunAt.
+  - **A missed one-time task with side effects is a LIVE HAZARD.** Its late fire runs in daylight, outside the window the user approved. After a miss, disable it or re-scope it with the user. Never assume it expired. This is especially true of a restart task, which can kill an in-flight sim.
+  - Prefer a daytime or attended slot for anything with a production side effect. An overnight task should be read-only and idempotent.
+## 2026-10-05 — RULE: a paid fetch loop must probe one call first and stop on consecutive failures; env precedence can silently pick a dead key `[lane nhl-lines-backtest, session 9ed26377]`
+
+- What happened: the NHL 3-way backfill's key resolver reads `os.environ` before `.env`. The session shell exports an `ODDS_API_KEY` that is DEACTIVATED (401 `DEACTIVATED_KEY`); the `.env` key works. The first run only worked because a failed key extraction left the override empty and it fell through to `.env`. The restart used the exported key: every call 401'd, the loop (which skipped failures) cached nothing and printed nothing, and it read as a stall for minutes.
+- Rule: before spending, probe ONE call and print status + `x-requests-last` only; make the loop raise after N consecutive failures (be62ddad does 5); name which key source won (env vs `.env`) without printing it.
+## 2026-10-05 — RULE: an OFFLINE backtest replay silently runs the OLD engine once the engine reads a new endpoint; prove the new field is populated before scoring `[lane nhl-season-inputs-in-season, session 9ed26377]`
+
+- What happened: re-running the NHL props A/B "on the current engine" after c29e1271 / de074a80. Both read per-game PP/SH minutes from a NEW host (NHL stats API) through the harness's HTTP cache. Offline (`allow_net=False`), the cache misses, `special_teams_toi` swallows the miss as an "enrichment" and returns {}. Lineups then fall back to positional PP units with `proj_ev_toi = None`: the old engine path, with no error and plausible numbers.
+- Rule: before scoring a replay of a changed engine, count the new field in the replay's own artifacts (here proj_ev_toi on 833/833 skaters). Diff the projections against the previous run (here 97% of lambdas changed). Only then score. An engine change that adds an endpoint needs the harness online (or a pre-fetch) once.
+## 2026-10-05 — RULE: a scheduled task's newest run stuck at `running` blocks every later firing, and the only symptom is the backlog it was supposed to clear `[lane: none, user-requested lanes.md archive]`
+
+- What happened: the digest reported `LANE ARCHIVE OWED: 20 closed/orphaned lanes still in lanes.md`, which reads as a backlog for a human to clear. The job that clears it, `archive-closed-lanes-0917` (every 2 h, `enabled: true`), had not run since **2026-10-01T00:11:30Z** — 4.6 days. `list_task_runs` shows why: that run is still `status: running` with `last_activity_at` **15 seconds** after `started_at`, hung inside a Bash call. No run has started since.
+- **`enabled: true` and a future `nextRunAt` are not evidence the task is running**, and neither is `lastRunAt` — it is the DISPATCH of the wedged run ([[project-lastrunat-is-dispatch-not-execution]] says the same of a stalled call; this is the stronger case where the stall is permanent and silent).
+- Rule: when a digest counter that an automation owns is high, read `list_task_runs` for that task BEFORE treating the count as work to do by hand. A newest run in `running` with `last_activity_at` far behind `started_at` is wedged, and hand-clearing the backlog leaves the cause in place, so the count returns.
+- **Cleared 2026-10-05 18:13Z** by `stop_session` on the wedged run (user instruction; the auto-mode classifier had refused it unprompted). The run's status flipped `running` -> `succeeded` and nothing is in flight, so the 2-hourly cron can dispatch again. **What that measures is the BLOCKER clearing, not the task working** — the next natural tick was 19:37:40Z, and only a run appearing after it proves dispatch. The fix for a wedged run is therefore a one-line check, not a rebuild: stop the stuck turn.
+- **RETRACTED THE SAME DAY, 20:40Z — the wedge was REAL but is NOT the cause, and the stop did NOT restore dispatch.** Measured after clearing it: the 19:37:40Z slot produced nothing (watched to 20:36Z, 59 min past due and past the ≤760 s jitter; `totalRuns` still **58**). Wider reading: **0 of 8 enabled cron tasks have run in 3 h**, the newest cron dispatch of ANY task is `soccer-inplay-693-verify` at **72.3 h** ago — an HOURLY task — and the last dispatches of any kind were two one-time tasks ~25 h ago.
+- The frozen-run signature is real and widespread: 3 of 4 enabled cron tasks checked have a newest run stuck at `running` **11-15 seconds** after `started_at` (`archive-closed-lanes-0917` 15 s, `soccer-inplay-693-verify` 13 s, `live-gameline-accuracy-snapshot` 11 s) — all unattended runs, all frozen on an early tool call. **But `venue-order-family-census-daily` refutes it as the explanation:** its newest run `succeeded` (09-30, 41 min) and that daily cron has still not fired in 5 days. A per-task "skip while a run is in flight" cannot produce that.
+- **ROOT CAUSE OF THE FREEZE, reproduced on demand 20:43Z.** `run_scheduled_task` ("Run now") DID create a run (`totalRuns` 58 -> **59**), so run creation is not broken. That run froze at the identical mark: `started_at` 20:43:09Z, `last_activity_at` 20:43:24.9Z = **15.9 s**, and its transcript's last entry is a `tool_use` of **Bash** — `ls -la /c/tmp/lane-archive-tools/; date -u; TZ=America/Chicago date; wc -c ...` — with **no tool_result for ~90 s** until a `stop_session` produced the rejection row. An unattended run has nobody to answer a permission decision, so it waits forever. That is the 11-16 s signature on every task.
+- **Therefore a restart cannot fix the freeze**, whatever it does for the timer: cron firing again would produce frozen runs, not archived lanes. The fix belongs in the task's tool approvals (its first Bash call is a compound command over `C:\tmp` and the primary tree), not in the process.
+- Blocked here, for the user: `update_scheduled_task {enabled:false}` (a toggle to re-arm the timer without restarting anything) is refused by the auto-mode classifier, as is `stop_session` unprompted. An app restart is the user's call and is NOT cheap — measured at 20:41Z: **5 peer sessions had written transcripts within the last minute**, 10 within 30 min, and **14 worktrees held uncommitted paths** (one with 42). A restart also ends the session that would verify the result.
+- So the standing conclusion is **cron dispatch is broken HOST-side, not per task**, since ~2026-10-02T20:17Z. What survives of the rule above: read `list_task_runs` before trusting a digest counter, and never read `enabled: true` + a future `nextRunAt` as evidence — **`nextRunAt` advanced from 19:37:40Z to 21:37:40Z with no run created and `lastRunAt` unmoved**, so it is recomputed arithmetic, not a record that anything fired.
+- Also measured the same day: `owner_liveness.py` returning `SAFE_SLUGS=` (empty) for all 20 is the gate WORKING, not a failure. It decides whether a block is safe to archive *from outside its owning session*; every one of the 20 was closed within the day by a session still live. The one thing it cannot establish for itself is that YOU own the block — so an operator may archive their own CLOSED blocks and must leave the rest.
+- And: `git blame` over a CLOSED block's line range before archiving it is worth the call. One line inside this session's block was a peer's NHL full-season measurement, which archiving would have moved out of the lane that earned it. Three other peer attributions in the same pass were only boundary lines (`- Blocked by: none` plus a blank, rewritten when a peer inserted a block below), so blame needs reading PER LINE, not per commit.
+## 2026-10-05 PRIME DIRECTIVE: no market is withheld; accuracy ranks, it never hides `[user directive, lane stop-market-withholding]`
+- **Verbatim:** "WE HAVE TO STOP WITHHOLDING MARKETS! THIS IS A PRIME DIRECTIVE OF THE APP. All lines are judged individually - models are tested for accuracy but each bet is at the line level".
+- **Overrides (logged as an explicit user override):** the 2026-09-11 "Withhold, all sports" admission rule (incl. its 2026-09-14 `loses_to_market` clause) and the `#400` excluded-markets knob. Both REMOVED from `layer2_board.select_shortlist`, not defaulted off.
+- **FORBIDDEN:** any rule that removes a row, pick, edge or stake because of its MARKET, market family, or a (sport, market) model verdict. A gate must be a property of the LINE (its price/EV, quote age, an impossible book, game state, the per-game cap). A model's measured accuracy may only scale rank/stake (`skill_reliability`).
+- **Why it mattered, measured:** fleet build 2026-10-05 withheld 3,166 rows by the removed rule; 3,111 were soccer player props, while ~770 credits/h were still being spent fetching them.
+- **Same lane, same day, also removed (user: "go ahead with all three"):** `football/pick_gate.py` is now a LABEL (NCAAF model picks served with their measured record, never dropped); `live_gameline_join.publishing_disabled_for_sport` deleted (fleet refresh-worker still carried `SYNDICATE_LIVE_GAMELINE_PUBLISH_DISABLED_SPORTS=nfl` -- now inert); `portfolio_commit` sizes EVERY model edge x `skill_reliability` (floor 0.5) -- the 09-19 `measured_only` gate and the 09-18 NCAAF price-basis rule are deleted, their env keys inert.
+## 2026-10-05 -- A tier-mean bias fix is not a line-accuracy fix (lane nhl-elite-assists)
+
+- **Belief overturned:** raising the elite tier from 0.66x to 0.91x of real assists would improve the ASSISTS@0.5 line. It made it WORSE (+0.00095, CI excludes 0) while every tier mean got closer. Amplifying a noisy per-player signal fixes the bucket averages and spreads noise across the bulk of players; the line Brier is what pays for it. The milder weighting (0.78x) was flat on assists and better on points, and shipped.
+- **Rule:** gate an attribution change on paired per-player Brier at the lines, never on tier calibration alone; report both.
+- **Also measured:** sequential primary/secondary sampling from four teammates compresses weight ratios -- real-share weights at power 1 barely moved the elite (0.63x -> 0.65x). Decompose a count into rate x share against real data (shift charts) before changing the attribution.
+## 2026-10-05 — RULE: `nhl_sim_input_checklist.py` audits the git mirror unless `SYNDICATE_ARTIFACT_ROOT_NHL` points at the prod disk; read its `dates` line before trusting PASS or FAIL `[lane nhl-confirmed-goalies, session 9ed26377]`
+
+- What happened: run on the fleet with `SYNDICATE_DATA_ROOT` set (which it does not read), it fell back to `nhl_source_root()` = the repo's June mirror. It printed `dates 8 (2026-06-02..2026-06-14)` and a wall of FAILs, and I wrote it off as "not usable as this gate".
+- With `SYNDICATE_ARTIFACT_ROOT_NHL=/home/amyn/syndicate-prod/data/nhl_source` it audits the live dates (09-30..10-08) and PASSes, incl. is_starting_goalie exactly one per team per game. Corrected by the props lane's session.
+- Rule: the `dates` line is the substrate. If it is not the slate you mean, the verdict is about a different system.
+## 2026-10-05 — RULE: the scheduled-task freeze is an APPROVAL-list gap, and fixing it is the USER's action — `[Self-Modification]` blocks the agent `[lane: none, user-requested]`
+
+- Measured: `permissions.allow` holds **312 rules at user level (304 Bash) and 71 project-local (58 Bash), and they are nearly all hyper-specific literals** — a whole pytest invocation, a whole grep with its path — because each was created by clicking "allow this exact command". There are **ZERO** rules for `date`, `wc`, `stat`, `printf`, and exactly **one** for `ls` (a 150-character literal). The routine's first command is composed fresh at runtime (`ls -la /c/tmp/lane-archive-tools/; date -u; TZ=America/Chicago date; wc -c …`), a COMPOUND of four segments, and matches nothing — so it prompts, and an unattended run has nobody to answer.
+- **A literal allowlist cannot fix this class of failure.** Every run composes new commands; the next one hangs on a different line. The structural options are a few read-only PREFIX rules, or a permission mode for the routine that does not prompt — and `update_scheduled_task` exposes no permission-mode field, so the prompt mode cannot be changed through the MCP tool.
+- **The agent cannot apply either fix.** Writing `permissions.allow` is refused as `[Self-Modification]`, and `update_scheduled_task {enabled:false}` (the no-restart way to re-arm the timer) is refused too. Both refusals are correct and must not be routed around; record the exact rules and hand them to the user.
+- Rules handed over 2026-10-05, in BOTH syntaxes because this installation's 22 Bash glob rules use the space form (`Bash(git add *)`) while the documented form is the colon one: `ls`, `date`, `wc`, `stat`, `TZ=America/Chicago date`, each as `Bash(<cmd> *)` and `Bash(<cmd>:*)`. **Caveat stated to the user, not hidden:** a prefix rule also matches the same command with a shell redirection (`ls > file`), so it is not read-only in the strict sense.
+- Placement: `.claude/settings.local.json` in the PRIMARY tree, which is git-ignored (`~/.config/git/ignore` line 1) so it is local and not shared through git — and the primary tree is exactly where a scheduled run's cwd is, while worktree sessions have no copy of that file.
+## 2026-10-05 -- A paired comparison on common keys cannot see a coverage change (lane nhl-scratch-dilution)
+
+- **Measured:** the last-game dressing rule read as "Brier flat on every line" on 35,613 common player-games, but the two runs projected DIFFERENT players: 2,674 played player-games only under the new rule, 920 only under the old (36,533 -> 38,287 projected). The gain was coverage (lines that become priceable instead of refused), invisible to a key intersection.
+- **Rule:** when a change alters WHO is projected, report the covered population of each arm and the symmetric difference beside the paired metric; never let the intersection's silence stand for "no effect".
+- **Also (lane nhl-elite-assists):** normalising per-goal assist inclusion to the engine's assist count (1.615) PENALISES elites on strong lines (sum of linemate shares ~1.9) -- elite 0.73 -> 0.68. Single-player shares cannot express "linemates assist less beside him".
+## 2026-10-05 -- RULE: an unattended scheduled task must need ZERO permission decisions, and a re-armed fresh task proves the timer, not a stopped run `[lane daily-optimizer, session 5942cf5f]`
+- The freeze (every unattended run stuck ~11-16 s after start) is a permission prompt nobody can answer. It is fixable PER TASK: make the run's only shell call one fixed command (put any reader script in the task's own folder so the run needs no git / repo-lag workaround) and pre-approve exactly that command in `.claude/settings.local.json`. Measured: `daily-optimizer-review` run-now 21:30:45Z `succeeded` in 30 s with no prompt.
+- `list_task_runs.last_activity_at` LAGS the transcript: it read 16.4 s (the frozen signature) while the run had already received its tool result. Read the transcript (the session's .jsonl) before calling a run frozen.
+- The TIMER is separate and host-wide: a task re-armed as a one-time `fireAt` 2 min out did not fire (21:37Z, checked 21:39Z). A fresh, re-saved task is the discriminating test; "stop the wedged run" is not. Remedy is an app restart, which is the user's call.
+## 2026-10-05 — RULE: a gated fleet restart must re-check the checkout's HEAD at TERM time, not only at launch. The disk moves while the gate waits `[lane layer2-unmeasured-per-line, session f028352c]`
+- **What I believed:** my gated restart was safe because it refused unless `~/Syndicate` HEAD was an ancestor of the approved target and then fast-forwarded to it. That check ran ONCE, at launch.
+- **What was true:** `check_deploy_safety` stayed NOT CLEAR for 45-60 minutes per attempt (odds runs, an MLB sim), and in that window other sessions fast-forwarded the fleet FOUR times with no restart (`82e26761`, `340b04cd`, `bce1cb2a`, `cb1bb280`). Each is legitimate on its own -- a ff loads nothing into a running role. But the TERM loads whatever is on disk AT THE TERM. One of those moves carried part B UNSCALED (`fcd348cd`), which the user had rejected. The script would have loaded it on the next CLEAR. A peer's message caught it, not the script.
+- **The rule:** in any wait-then-restart script, re-read `git rev-parse HEAD` immediately before the TERM and refuse unless it equals the approved SHA (not merely descends from it). Name the SHA the role will load in the approval, and re-ask the user when it changes. Also: claims have a 45-min TTL and no renew, and a long gate outlives them, so re-acquire before expiry. The release needs `--token`.
+- **Cost:** one manual abort, three extra user decisions, ~2 h of restart latency.
+## 2026-10-05 — RESOLVED: the approvals were applied on user instruction and the routine now RUNS; the `git -C` shape was the real gap `[lane: none, user-requested]`
+
+- **The discriminating fact, measured:** the allowlist held **21 git rules and ZERO matching the `git -C <path> <sub>` shape** — they are all plain `Bash(git fetch *)`, `Bash(git diff *)`. The scheduled routine always writes `git -C <abs path>` (CLAUDE.md requires it, because parallel Bash calls share a cwd), so **every git call it makes misses every git rule**. That is why this routine froze where interactive sessions never do. A prefix rule cannot reach the subcommand when `-C <path>` sits in front of it, so the rules need a mid-pattern glob (`Bash(git -C * fetch *)`) plus literal primary-tree forms as a fallback.
+- Applied with the user's explicit go-ahead after a `[Self-Modification]` refusal: **71 -> 141 allow rules** in the git-ignored `.claude/settings.local.json` of the primary tree. 10 read-only utilities (`ls`/`date`/`wc`/`stat`/`TZ=… date`), 44 `git -C` rules over 11 READ-ONLY subcommands, 14 rules for the three script entrypoints. **User decision: read-only only** — nothing for add/commit/merge/rebase/reset/restore/checkout/stash or `session_worktree.py`, asserted in the writer so a destructive rule aborts the write.
+- **Verified end to end, not assumed.** Runs 59 and 60 froze at 15.9 s and 25.5 s with `tool_use=1, tool_result=0`. Run 61 after the change: the first compound RETURNED (`total 1084 drwxr-xr-x …`), the three tool files were read, and it reached `py -3 …/owner_liveness.py --worktree … --idle-min 240` — `tool_use=6, tool_result=5`, still advancing at 34 s+. **The measurement that distinguishes the states is `tool_result` count, not elapsed time.**
+- Carry-over: a run that DOES find SAFE slugs will stall at its commit/land step, by design. That is the safe failure — an unattended run stops rather than writing unsupervised in the shared primary tree.
+## 2026-10-05 — RULE: before logging "reading owed on the first slate with X", prove X can occur; check that the fetch even requests it `[lane nhl-confirmed-goalies, session 9ed26377]`
+
+- What happened: I logged "served-board SAVES coverage: owed on the first slate with SAVES book lines", and checkpointed it twice. `local_nhl_odds.collect_oddsapi_props` requested only points / assists / goals / SOG, so no SAVES line could ever arrive. The owed reading had no possible due date.
+- Rule: for any reading gated on a future event, check the event's precondition in the code or data path NOW (here: the market list, then a grep of `player_props_lines` and the quote log). A reading whose trigger cannot fire is not owed; it is a defect. Related: 2026-10-05 learning on a "no cell worse" bar's null rate; memory "Caveat = scheduled defect".
+## 2026-10-05 -- Windows open() without encoding silently halves a JSON dataset (lane nhl-elite-assists)
+
+- **Measured:** 1,340 of 2,792 NHL play-by-play files failed `json.load(open(f))` -- cp1252 default vs UTF-8 player names -- inside a `try/except: continue`, so the parse "succeeded" on 1,452 games and the first cross-validation ran on half the data with no error. Caught only because the game count (1,452) did not match the fetch count (2,792).
+- **Rule:** pass `encoding="utf-8"` on every `open()` of fetched data, and print the parsed count beside the expected count before using any result -- a swallowed exception in a loader is a denominator change, not a skip.
+## 2026-10-05 — RULE: the read-only grant was allowed and the WRITE grant is refused as `[Self-Modification]`; and the next blocker is unmatchable by ANY rule `[lane: none, user-requested]`
+
+- Same mechanism, same user authorisation, **opposite verdicts**: writing 58 READ-ONLY rules went through, and writing the 38 destructive ones (`git -C * add|commit|merge|rebase|reset|restore|checkout|stash|apply`, plus `session_worktree.py`) is refused as `[Self-Modification]`. Do not retry past that and do not reach it another way; hand the list to the user. It is saved at `C:\tmp\settings-backup-2026-10-05\write_rules_for_user.txt`.
+- **AND THE WRITE GRANT WOULD BUY NOTHING ON ITS OWN, which is the part worth knowing before anyone pastes it.** Run 61 does not fail at a git write — it fails EARLIER, at Phase A1, on `SP='…\<run-uuid>\scratchpad'; cat > "$SP/mk_wait.py" <<'EOF'`. The first segment is a VARIABLE ASSIGNMENT whose path carries that run's own uuid, so no prefix rule can reach it and no literal can be written in advance. The allowlist is the wrong instrument for this one.
+- The two fixes that would actually work: a **non-prompting permission mode** for the routine (not exposed by `update_scheduled_task`, whose fields are title/prompt/description/cron/fireAt/enabled/notify), or **editing the task PROMPT** so Phase A1 builds its private watcher copy with the `Write` tool instead of a shell heredoc. `prompt` IS settable, so the second is the cheap one — but it is a rewrite of a 12,508-byte task file and needs its own decision.
+## 2026-10-05 — RULE: a scheduled task stores the tool approvals granted DURING a run; the allowlist was never the right lever `[lane: none, user-requested]`
+
+- `update_scheduled_task` said it outright in its own result: *"Tool approvals granted during a run are stored on the task and auto-applied to future runs… recommend the user click 'Run now' first to pre-approve the tools it needs — this prevents future runs from pausing on permission prompts."* So the fix for a frozen routine is **one ATTENDED run in the app's UI where the user approves the prompts**, after which unattended runs inherit them. Nothing in `permissions.allow` was needed.
+- That also explains the FAILURE MODE this chased all day: the task ran fine for months on its stored approvals, then composed a command shape it had never been approved for (`SP='…'; cat > "$SP/mk_wait.py" <<'EOF'`), and an unattended run had nobody to approve it — so it froze, and a frozen run blocks every later firing. **A routine's approval set is a function of what it has ALREADY been asked to do, so a prompt that leaves the MECHANISM open is a latent freeze.** That is why A1 now names the Write tool instead of saying "write a copy ... by a short Python script".
+- Applied 2026-10-05 and verified byte-exact: the A1/A2 rewrite plus a standing `EVERY BASH CALL IS ONE COMMAND` constraint. 2 lines removed, 6 added, 2 hunks; the applied body matches the candidate at **0 differing lines and the same sha256**, frontmatter intact, and 9 structural checks pass (Phase B, Phase C, the NEVER list and the zero-move rule all unchanged).
+- Keep in proportion: the 58 read-only allow rules added earlier are not wrong, they are just not the mechanism. The `git -C` finding stands on its own — 21 git rules existed and **0** matched the `git -C <path> <sub>` shape the routine uses.
+## 2026-10-05 — RULE: fixing a mean-level bias is not evidence for the market; and a backtest must resolve names exactly as production does `[lane: soccer-xg-totals-bias]`
+
+- **The belief overturned:** that soccer's totals loss to the book was the model's goals-level bias (2025-26 xG leagues: 2.95 projected vs 2.77 actual). A season-tracking level correction took the 2025-26 mean bias from +0.071 to +0.005 and O/U 2.5 Brier did not move (+0.0004 [-0.0015, +0.0022], n 2,724). A threshold market's skill is not the mean's: grade the MARKET the correction is for, not the bias it removes.
+- **Cheap screen that held:** independent Poisson from the dumped as-of goal means reproduced the sim's own O/U 2.5 Brier within 0.0004-0.0013. A goal-mean intervention can be screened on existing dumps in seconds, with both arms through the same approximation, before paying ~37 CPU-s/match of re-simulation.
+- **Backtest name resolution:** the h2h harness's thin-ratings filter used a raw `ratings.get(name)` while the sim used `match_team_name`, so the five Understat leagues silently scored only identically-named teams (EPL 170 of 380). The same audit found production's fuzzy matcher pricing promoted Le Mans as Lens. A backtest that resolves names differently from production is testing a different sample, and a fuzzy matcher's failures are wrong-CLUB joins, not misses -- check `match_team_name(x) != x` across the served names before trusting either.
+## 2026-10-05 — all three frozen scheduled tasks hardened the same way: pin the MECHANISM in the prompt, then one attended run stores the approvals `[lane: none, user-requested]`
+
+- **Same disease in all three, each frozen on its FIRST composed tool call with `tool_use` one ahead of `tool_result`:** `archive-closed-lanes-0917` 15.9 s on `SP='…'; cat > "$SP/mk_wait.py" <<'EOF'`; `soccer-inplay-693-verify` 13 s on a multi-statement PowerShell one-liner (`$r = Invoke-RestMethod …; $lg = …; [pscustomobject]@{…} | ConvertTo-Json`); `live-gameline-accuracy-snapshot` 11 s on a three-segment Bash compound (`powershell -NoProfile -Command "…"; git -C "…" fetch -q origin; ls … && echo EXISTS || echo MISSING`). **None of the three prompts named the mechanism**, so each run improvised a shape its stored approval set had never seen.
+- Fix applied to all three: a standing **ONE STATEMENT PER TOOL CALL** rule (no `;`, no `&&`, no shell or PowerShell variable assignment, no heredoc; files via Write, reads via Read, multi-step work via a scratchpad Python script run as one command), plus the measured freeze cited in each so nobody relaxes it later. `archive-closed-lanes-0917` also got A1 pinned to the Write tool and A2 to one command.
+- **Verified byte-exact, not assumed:** archive body matched its candidate at 0 differing lines / same sha256; `live-gameline` likewise (body 24,116 -> 25,152 B, sha `b4465f9094fd3ab5`, 13/13 structural checks); soccer 5,475 -> 6,491 B with 18/18 checks, including that the self-grep warning, the unknown-is-not-zero rule and the Step 5 self-disable all survived.
+- **A direct write to a scheduled-task `SKILL.md` is refused as `[Auto-Mode Bypass]`** (confirming the earlier tripwire finding) while `update_scheduled_task` is the sanctioned path and works. It replaces the WHOLE prompt, so every edit is a full-file send — build the candidate on disk first and diff the applied result against it, which is the only thing that catches a transcription error in a 25 KB production routine.
+- All three frozen runs cleared (`running` -> `succeeded`), so nothing is in flight blocking dispatch. **What remains is the user's: ONE attended "Run now" per task**, approving the prompts, after which unattended runs inherit the stored approvals.
+## 2026-10-05 — RULE: a measured-skill registry change reaches the board only after a REFRESH-WORKER restart; and a ride-along's state must be re-read at TERM time, not at ff time `[lane nhl-saves-skill-registry, session 9ed26377]`
+
+- What happened, part 1: after registering NHL SAVES I did ff + web HUP and read the board. Still `unmeasured`. `/api/board/book-grid` serves a refresh-worker ARTIFACT (`enrichment_state: from_artifact`), and the post-ff rebuild (23:07:53Z) also read `unmeasured`: the long-lived refresh-worker process held the old module. Only the gated refresh-worker restart (23:46:37Z) moved it (10/10 measured at 23:47:15Z).
+- What happened, part 2: I wrote that a ride-along (NBA game-line blend) was "still gated by its switch file". I had read the file's absence at ~23:05Z; the user placed it at 23:31:48Z, 15 minutes before my TERM. The restart loaded it ACTIVE. Corrected in deploys.md 61355e97, after the watcher session asked.
+- Rule: verify a registry or skill change on the served artifact after a refresh-worker restart, not after a web HUP. Read every ride-along's switch/env state at the moment of the restart, because the gate can wait 40 minutes.
+## 2026-10-05 -- A sim-vs-real ratio on a definition-dependent count can flip sign (lane nhl-elite-pp-onice)
+
+- **Measured:** "elite PP on-ice goals-for" read 0.82x real on one definition of a power-play goal and 1.69x on another -- official PPG (landing pp_goals) 393 vs skater-count PPG from pbp situationCode 259 on the same 345 games. A lane was opened on the 0.82x. The quantity measured identically on both sides (PP ice time: sim shift seconds vs NHL stats ppTimeOnIce) showed the real defects (PP1 0.903 vs 0.632 of PP time; team PP time 1.47x).
+- **Rule:** before acting on a sim-vs-real ratio, confirm the numerator is counted the same way on both sides; when the definition is ambiguous, decompose on a quantity that is not (time, shots).
