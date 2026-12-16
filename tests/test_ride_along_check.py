@@ -71,7 +71,7 @@ def test_risk_requirements_and_supervisor(tmp_path):
     _commit(tmp_path, {"requirements.txt": "flask\n"})
     assert rac.analyse(base, "HEAD", cwd=str(tmp_path))["verdict"] == "RISK"
     mid = _git(tmp_path, "rev-parse", "HEAD")
-    _commit(tmp_path, {"scripts/local_production.py": "a=1\n"})
+    _commit(tmp_path, {"scripts/local_production.py": "def up(): pass\n"})
     res = rac.analyse(mid, "HEAD", cwd=str(tmp_path))
     assert res["verdict"] == "RISK"
 
@@ -80,3 +80,26 @@ def test_literal_first_arg_helper(tmp_path):
     recs = rac.scan_line('flag = _env_flag("SYNDICATE_Z", "true")')
     assert recs[0]["key"] == "SYNDICATE_Z" and recs[0]["default_on_risk"]
     assert rac.scan_line('os.environ["FOO"]')[0]["key"] == "FOO"
+
+
+def test_helper_read_reported(tmp_path):
+    recs = rac.scan_line('if _flag("SYNDICATE_FOO"):')
+    assert [r["key"] for r in recs] == ["SYNDICATE_FOO"]
+    assert [r["key"] for r in rac.scan_line('X_ENV = "SYNDICATE_BAR"')] == ["SYNDICATE_BAR"]
+    assert rac.scan_line('os.environ.get("SYNDICATE_DATA_ROOT")') == []
+    base = _repo(tmp_path)
+    _commit(tmp_path, {"syndicate/f.py": 'FLAG = "SYNDICATE_PILOT"\n'})
+    res = rac.analyse(base, "HEAD", cwd=str(tmp_path))
+    assert res["commits"][0]["env"][0]["key"] == "SYNDICATE_PILOT"
+
+
+def test_scheduled_job_supervisor_is_review(tmp_path):
+    base = _repo(tmp_path)
+    _commit(tmp_path, {"scripts/local_production.py": "x = 1\n"})
+    mid = _git(tmp_path, "rev-parse", "HEAD")
+    _commit(tmp_path, {"scripts/local_production.py": 'x = 1\nJOBS = [ScheduledJob("a")]\n'})
+    res = rac.analyse(mid, "HEAD", cwd=str(tmp_path))
+    assert res["verdict"] == "REVIEW"
+    assert "supervisor (scheduled job)" in res["commits"][0]["notes"]
+    _commit(tmp_path, {"scripts/local_production.py": 'x = 1\ndef up(): pass\n'})
+    assert rac.analyse(mid, "HEAD", cwd=str(tmp_path))["verdict"] == "RISK"

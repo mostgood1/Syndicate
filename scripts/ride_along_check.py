@@ -19,6 +19,11 @@ IGNORED_PREFIXES = (".syndicate/", "docs/", "reports/", "data/")
 RUNTIME_PREFIXES = ("syndicate/", "pipeline/")
 RUNTIME_FILES = ("app.py", "wsgi.py")
 SUPERVISOR_FILES = ("scripts/local_production.py", "scripts/fleet_role_spec.json")
+SUPERVISOR_RISK_MARKERS = ("derive_role_env", "fleet_env", "_build_env", "MEMORY_LIMIT",
+                           "def up", "def down", "subprocess.Popen", "fleet_role_spec")
+INFRA_KEYS = {"SYNDICATE_DATA_ROOT", "SYNDICATE_HOSTED", "SYNDICATE_SERVICE_NAME",
+              "SYNDICATE_INSTANCE_ID", "SYNDICATE_GIT_COMMIT"}
+LITERAL_RE = re.compile(r"""["'](SYNDICATE_[A-Z0-9_]+)["']""")
 TRUTHY = {"1", "on", "true", "yes", "live"}
 
 _STR = r"""(?:"[^"\n]*"|'[^'\n]*')"""
@@ -77,6 +82,10 @@ def scan_line(line: str) -> list[dict]:
             cur = found.get(key)
             if cur is None or (cur["default"] is None and default is not None):
                 found[key] = {"key": key, "default": default}
+    for m in LITERAL_RE.finditer(line):
+        found.setdefault(m.group(1), {"key": m.group(1), "default": None})
+    for k in INFRA_KEYS:
+        found.pop(k, None)
     for rec in found.values():
         rec["default_on_risk"] = default_on(rec["default"])
     return list(found.values())
@@ -111,7 +120,9 @@ def analyse(frm: str, to: str, cwd: str | None = None) -> dict:
             continue
         runtime = sorted(f for f, c in classes.items() if c == "runtime")
         env: list[dict] = []
-        for f in runtime:
+        notes: list[str] = []
+        scan_files = runtime + [f for f in classes if f == "scripts/local_production.py"]
+        for f in scan_files:
             if f.endswith(".py"):
                 diff = git("show", "--format=", "-U0", sha, "--", f, cwd=cwd)
                 for rec in scan_env_reads(diff):
@@ -121,8 +132,18 @@ def analyse(frm: str, to: str, cwd: str | None = None) -> dict:
         if any(re.fullmatch(r"requirements[^/]*\.txt", f) for f in runtime):
             flags.append("requirements")
         for f in classes:
-            if f in SUPERVISOR_FILES:
+            if f == "scripts/fleet_role_spec.json":
                 flags.append(f"supervisor:{f}")
+            elif f == "scripts/local_production.py":
+                added = "\n".join(
+                    ln[1:] for ln in git("show", "--format=", "-U0", sha, "--", f, cwd=cwd).splitlines()
+                    if ln.startswith("+") and not ln.startswith("+++"))
+                hits = [m for m in SUPERVISOR_RISK_MARKERS if m in added]
+                if hits:
+                    flags.append(f"supervisor:{f} ({', '.join(hits)})")
+                else:
+                    notes.append("supervisor (scheduled job)" if "ScheduledJob(" in added
+                                 else "supervisor (other)")
         for rec in env:
             if rec["default_on_risk"]:
                 flags.append(f"default_on_risk:{rec['key']}")
@@ -130,10 +151,10 @@ def analyse(frm: str, to: str, cwd: str | None = None) -> dict:
             "sha": sha, "short": sha[:9], "subject": subject,
             "classes": sorted(set(classes.values())),
             "files": classes, "runtime_files": runtime,
-            "env": env, "flags": flags,
+            "env": env, "flags": flags, "notes": notes,
         })
     risk = any(c["flags"] for c in commits)
-    review = any(c["runtime_files"] or c["env"] for c in commits)
+    review = any(c["runtime_files"] or c["env"] or c["notes"] for c in commits)
     verdict = "RISK" if risk else "REVIEW" if review else "CLEAN"
     return {"from": frm, "to": to, "verdict": verdict, "commits": commits}
 
@@ -158,13 +179,15 @@ def render(res: dict) -> str:
     else:
         lines.append(f"VERDICT: {v}")
         for c in res["commits"]:
-            if c["runtime_files"] or c["flags"]:
+            if c["runtime_files"] or c["flags"] or c["notes"]:
                 lines.append(f"  {c['short']} {c['subject'][:70]}")
                 for f in c["runtime_files"]:
                     lines.append(f"    file: {f}")
                 for e in c["env"]:
                     d = f" default={e['default']!r}" if e["default"] is not None else " (no literal default)"
                     lines.append(f"    env:  {e['key']}{d} in {e['file']}")
+                for n in c["notes"]:
+                    lines.append(f"    note: {n}")
                 for fl in c["flags"]:
                     lines.append(f"    FLAG: {fl}")
     return "\n".join(lines)
