@@ -333,3 +333,18 @@ The strongest bucket is flags going with a hot scoring pace, +14.2 [+8.7, +19.3]
 | total | +7.4 [+0.1, +14.3], 111 games | +4.3 [-0.2, +8.7] | +4.0 [-0.6, +8.7] |
 
   Closing (the last 10%) is thin. ML has no edge in any phase.
+
+## 2026-12-16 GRADE of the 12-02 pre-registration (R1-R5, games 12-02..12-15) `[2026-12-16 ~9:30 AM CST, evaluation owner, session a9fdc75f]`
+
+Run as registered, once: `live_edge_accuracy.py --ledger-root <fleet data root> --sports nba,ncaab,wncaab --start 2026-12-02 --end 2026-12-15 --flags-out F` (graded flags: NBA 18,805, NCAAB 31,101, WNCAAB 7,229; `--rail-flags` omitted, it only adds the shown split), then `live_edge_context.py --flags F --context-out C`, then `live_edge_prereg_1202.py --context C` (rc 0). Outputs `C:\SyndicateProd\research\prereg1202\` (grade.json). Betting change: no; a PASS changes nothing by itself.
+
+| rule | games | flags | hit - fair, pp [95% game CI] | verdict |
+|---|---|---|---|---|
+| R1 NCAAB totals, OVER, >= 1 team in the bonus | 413 | 1,613 | +10.5 [+6.2, +14.7] | **PASS** |
+| R2 WNCAAB totals, UNDER, >= 1 team in the bonus | 115 | 507 | -3.2 [-11.4, +5.3] | OPEN |
+| R3 NCAAB + WNCAAB totals, run_2min >= 1.5 | 690 | 5,975 | +9.3 [+7.5, +11.1] | **PASS** |
+| R4 NCAAB ML, team leading by 3+ | 329 | 363 | +3.1 [-0.4, +6.8] | OPEN |
+| R5 NBA spreads, team trailing or level | 72 | 827 | +4.2 [-2.9, +11.1] | OPEN |
+
+No FAIL (no upper bound below +2.4). R2 reversed sign from its training read (+18.8). Using R1 / R3 on the rail or in staking is a separate change, the user's call, window only.
+
