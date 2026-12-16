@@ -59,6 +59,23 @@ DEFAULT_BOOKS: tuple[str, ...] = (
     "polymarket",
 )
 
+
+
+def _books_from_config() -> "dict | None":
+    """Row 13b: `config/books.json` replaces the two constants only when
+    SYNDICATE_CONFIG_BOOKS=on (absent = off = the lists in this file, byte-identical).
+    Read once at import, so a config edit takes effect at the next process start."""
+    from syndicate.features.shared import config_registry
+
+    if not config_registry.config_enabled("books"):
+        return None
+    return config_registry.load("books")
+
+
+_BOOKS_CONFIG = _books_from_config()
+if _BOOKS_CONFIG is not None:
+    DEFAULT_BOOKS = tuple(str(b) for b in _BOOKS_CONFIG["default_books"])
+
 _DEFAULT_BOOK_SET = frozenset(DEFAULT_BOOKS)
 
 # BOOKS WE READ DIRECTLY FROM THE VENUE, so the AGGREGATOR'S copy of them must
@@ -91,6 +108,8 @@ _DEFAULT_BOOK_SET = frozenset(DEFAULT_BOOKS)
 # aggregator was supplying them at all is MEASURED rather than assumed: see the
 # drop counter at the call site.
 DIRECT_FEED_BOOKS: frozenset[str] = frozenset({"kalshi", "polymarket"})
+if _BOOKS_CONFIG is not None:
+    DIRECT_FEED_BOOKS = frozenset(str(b) for b in _BOOKS_CONFIG["direct_feed_books"])
 
 
 #: The field a quote row carries to say WHO observed it, and the value that means
