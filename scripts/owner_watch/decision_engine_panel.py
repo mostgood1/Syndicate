@@ -39,6 +39,31 @@ def _fmt(v, spec: str) -> str:
     return "n/a" if v is None else format(v, spec)
 
 
+def _weekly_section() -> str:
+    """The Monday read's numbers (scripts/decision_policy_weekly_read.py), only when its JSON exists."""
+    try:
+        with open(os.path.join(ENGINE_OUT, "paper_weekly.json"), encoding="utf-8") as fh:
+            w = json.load(fh)
+    except (OSError, ValueError):
+        return ""
+    E = html.escape
+    items = []
+    for r in (w.get("looks") or {}).get("new_look_rows") or []:
+        items.append(f"<li><b>NEW LOOK {E(str(r.get('strategy')))} {E(str(r.get('look')))} {E(str(r.get('date')))}: "
+                     f"n {E(str(r.get('n')))} / {E(str(r.get('games')))} games, z {E(str(r.get('z')))} vs "
+                     f"{E(str(r.get('boundary')))}, pass {E(str(r.get('pass')))}</b></li>")
+    for name, s in (w.get("strategies") or {}).items():
+        nl = s.get("next_look") or {}
+        proj = (nl.get("projection") or {}).get("date")
+        nxt = (f"next {E(str(nl.get('look')))} at {E(str(nl.get('need_n')))} / {E(str(nl.get('need_games')))}"
+               f", projection {E(str(proj))}" if nl.get("look") else E(str(nl.get("status") or "comparator")))
+        items.append(f"<li><b>{E(str(name))}</b>: {E(str(s.get('sharp_n')))} sharp-graded / "
+                     f"{E(str(s.get('sharp_games')))} games, CLV {_fmt(s.get('clv_mean_pct'), '+.2f')}% "
+                     f"(z {_fmt(s.get('z'), '.2f')}); {nxt}</li>")
+    return (f"<p>Weekly read {E(str(w.get('date')))} (generated {E(str(w.get('generated_at')))}):</p><ul>"
+            + "".join(items) + "</ul>")
+
+
 def render(ctx, out_dir=None, ct_str=None) -> str:
     E = html.escape
     parts = ["<div class='de-panel'><h4>Decision engine: check first</h4>"]
@@ -69,6 +94,7 @@ def render(ctx, out_dir=None, ct_str=None) -> str:
                      f"{look} at {n_need} / {g_need}: {'<b>due</b>' if due else f'{short} graded short'}</li>")
     parts.append("<p>Paper track (#738), next registered look:</p><ul>" + ("".join(items) or "<li>no nightly read</li>")
                  + "</ul>")
+    parts.append(_weekly_section())
     forks = _rows("decision_forks")
     if forks:
         f = forks[-1]
