@@ -410,3 +410,13 @@ Ran the registered commands unchanged: `nhl_live_cell_grade.py lines --start 202
   - The effect is stable at about -0.02, but the CI still touches 0 on the full window.
 - **New finding:** under the strict filter, the 5-10pp band LOSES to the market since 11-19. The money path's 2-sigma bar on a 200-sim number (SE ~3.5pp) admits gaps from about 7pp, which is inside this band. Lead filed to the live rail owner. Live is MAKER_ONLY paused from the 12-11 up, so no money flows meanwhile.
 - **Repeat sightings** (per>=2) look strong (-0.051), but they were chosen after seeing the data. Recorded as a hypothesis only.
+
+## 2026-12-15 ~10:10 PM CST: PRE-REGISTRATION, NHL live h2h >=10pp REPEAT sightings in P2+ (found in-sample on 12-14)
+
+- **In-sample (chosen after seeing the data, so a hypothesis only).** At the 12-14 read, strict, 11-05..12-13: the cell `h2h all >=10pp repeat per>=2` (a gap of 10pp or more, NOT the game's first sighting, period 2 or later) scored -0.0511 [-0.0911, -0.0119], LODO -0.0436, on 46 games / 21 dates. Since 11-19 alone: -0.0474 [-0.0868, -0.0036], 45 games.
+  - **Mechanism to test:** a gap that persists past the first sighting is less likely to be 200-sim noise (SE ~3.5pp) or a stale quote, so it carries more signal than the first flag.
+- **Rule (FROZEN now, before any window data).** Run `py -3 scripts/nhl_live_cell_grade.py lines --start 2026-12-16 --end 2027-01-25 --strict` and read the row `h2h all >=10pp repeat per>=2`. The script is used unchanged from main at this commit.
+- **Window:** games 2026-12-16..2027-01-25 ONLY, none of the 46 in-sample games. Read on or after **2027-01-26**. The window is long because the cell fires on about 1.2 games a day.
+- **PASS:** CI95 upper < 0 AND LODO < 0, on >= 40 games. **FAIL:** CI upper >= 0 on >= 40 games. **INCONCLUSIVE:** < 40 games, which extends once to 2027-02-08 with no other change.
+- **On PASS:** it goes to the live rail owner as a green-cell candidate. That is a betting change (window + LOAD YES). Nothing changes before then.
+- The registered 12-23 any-sighting test (games 12-09..12-22) stands unchanged. That rule includes first sightings and all periods, so the two tests do not grade the same population.
