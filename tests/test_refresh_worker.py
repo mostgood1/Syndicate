@@ -289,17 +289,18 @@ class RefreshWorkerTests(unittest.TestCase):
             fake_process = unittest.mock.MagicMock()
             fake_process.pid = 4321
             fake_process.poll.return_value = 0
-            env = {k: v for k, v in os.environ.items() if k != module.DRAIN_GATES_JOB_LAUNCH_ENV}
-            if switch is not None:
-                env[module.DRAIN_GATES_JOB_LAUNCH_ENV] = switch
+            env = {module.DRAIN_GATES_JOB_LAUNCH_ENV: switch} if switch is not None else {}
             out = io.StringIO()
-            with patch.dict(os.environ, env, clear=True), patch.object(
+            saved_switch = os.environ.pop(module.DRAIN_GATES_JOB_LAUNCH_ENV, None)
+            with patch.dict(os.environ, env), patch.object(
                 sys, "argv", ["run_refresh_worker.py", "--latest-manifest", str(latest_manifest_path), "--run-once"]
             ), patch(
                 "syndicate.features.shared.deploy_drain.drain_hold_reason", return_value="deploy_drain_requested"
             ), patch.object(module.subprocess, "Popen", return_value=fake_process) as mocked_popen, \
                     contextlib.redirect_stdout(out):
                 exit_code = module.main()
+            if saved_switch is not None:
+                os.environ[module.DRAIN_GATES_JOB_LAUNCH_ENV] = saved_switch
             return exit_code, mocked_popen.call_count, out.getvalue()
 
     def test_drain_gate_off_by_default_still_launches_under_drain(self) -> None:
