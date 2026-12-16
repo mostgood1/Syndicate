@@ -102,3 +102,24 @@ C5 FROZEN (k 1.25, w 6.0, no refit), so this tests it on states it was never fit
   `SYNDICATE_NFL_LIVE_CLOSE_ANCHOR_Q4=on`, because Phase B decides Q1-Q3 and Q4 as separate segments.
 - Phase B (blind, weeks 13+) now grades breaks plus in-quarter states, per segment. Scripts: `C:\tmp\nfl_closegame\`
   `build_states_F.py`, `market_F.py`, `replay_F.py` (18 min at nice 19), `score_F.py`; output `score_F.out`.
+
+## Phase B look 1 (blind, weeks 13-14), read 2026-12-16 ~9:30 AM CST -- NOT YET (no pass, no fail)
+
+- Population: 29 games and 261 in-quarter states (D4 replay, frozen k 1.25 / w 6.0, no refit). 18 states were
+  refused because their game was refused in R (2 games had degenerate kickoff ratings). 39 had no market.
+  204 states were scorable over 27 games, and 70 of them were in-band, over 22 games (the 20-game threshold is
+  met). The game count was taken before reading any outcome.
+- **C5, in band (all quarters):** dB vs market **-0.0155 +- 0.0173** (n 70 / 22 games), vs the raw engine
+  C0 -0.0293 +- 0.0205, slope 2.34 +- 0.92.
+  - Q1-Q3 in band: -0.0147 +- 0.0190 (62 / 22).
+  - Q4 in band: -0.0221 +- 0.0366 (8 / 5), too thin.
+- **D4's rule:**
+  - in-band dB + 2 SE < 0: +0.019, NOT met;
+  - out of band not worse than C0 by > 2 SE: C5 -0.0096 +- 0.0048 vs C0, met (better);
+  - slope + 2 SE >= 1: met.
+  The verdict is NOT YET. The point estimate beats the market (Phase A was parity, +0.0010), but it is under
+  1 SE.
+- C3 in band: -0.0039 +- 0.0107. The raw engine C0 in band trails the market by +0.0138, as in Phase A.
+- **Final read after week 18**, on or after 2027-01-12. That is the same rule, with roughly 2.5x the games, so the
+  SE should be about 0.011. Outputs: `C:/SyndicateProd/research/phase_b/f/score_F_look1_2026-12-16.out` and
+  `score_F.json`. Nothing changed on the fleet. Betting change: no.
