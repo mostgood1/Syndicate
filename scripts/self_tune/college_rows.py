@@ -40,6 +40,8 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from syndicate.features.shared.opportunity_signals import implied_probability  # noqa: E402  (the registered owner)
+
 ROWS_REL = Path("reports/self_tune/rows/college_margin_weight.jsonl")
 LEAGUES = ("ncaab", "wncaab")
 
@@ -48,18 +50,6 @@ def predict_weight(rows: Sequence[Mapping[str, Any]], value: float) -> list[floa
     from syndicate.features.shared.nba_prop_calibration import blend_with_book
 
     return [blend_with_book(float(r["raw"]), float(r["book"]), float(value)) for r in rows]
-
-
-def _implied(price: Any) -> float | None:
-    try:
-        p = float(price)
-    except (TypeError, ValueError):
-        return None
-    if p >= 100:
-        return 100.0 / (p + 100.0)
-    if p <= -100:
-        return -p / (-p + 100.0)
-    return None
 
 
 def _ts(value: Any) -> datetime | None:
@@ -95,7 +85,7 @@ def closing_book_probs(lines: Iterable[str]) -> dict[tuple[str, str], tuple[floa
         if q.get("market") != "h2h" or (q.get("segment") or "full") != "full" or q.get("selection") not in ("home", "away"):
             continue
         cap, start = _ts(q.get("captured_at")), _ts(q.get("commence_time"))
-        imp = _implied(q.get("price"))
+        imp = implied_probability(q.get("price"))
         if cap is None or start is None or imp is None or cap >= start:
             continue
         key = (str(q.get("home_team") or ""), str(q.get("away_team") or ""), str(q.get("bookmaker") or ""), q["selection"])
