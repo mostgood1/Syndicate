@@ -1374,6 +1374,68 @@ def _max_uptime_seconds() -> float | None:
     return max(300.0, value + jitter)
 
 
+def _memory_recycle_decision(
+    *,
+    rss_mb: float | None,
+    uptime_seconds: float,
+    children: list[int] | None,
+    env: dict[str, str] | None = None,
+) -> tuple[bool, str]:
+    """(recycle, reason) for the live-odds role's declared RSS ceiling. Pure; never raises.
+
+    `SYNDICATE_LOCAL_MEMORY_LIMIT_MB` is a declared Render-era budget that nothing enforced: the role ran
+    580-1,220 MB over it (2026-11-29). DEFAULT OFF: `SYNDICATE_LIVE_ODDS_MEMORY_RECYCLE_OVER_MB` unset or <= 0
+    means no behaviour change. When set, the loop restarts the role at the end of a tick (the uptime recycle's
+    safe point) only when the whole tree is over that many MB, the process has been up at least
+    `SYNDICATE_LIVE_ODDS_MEMORY_RECYCLE_MIN_UPTIME_SECONDS` (default 1800), and no child is alive. Unknown RSS
+    or unknown children refuse.
+    """
+    source = os.environ if env is None else env
+    try:
+        threshold = float(str(source.get("SYNDICATE_LIVE_ODDS_MEMORY_RECYCLE_OVER_MB") or "").strip() or 0)
+    except ValueError:
+        threshold = 0.0
+    if threshold <= 0:
+        return False, "disabled"
+    try:
+        min_uptime = float(str(source.get("SYNDICATE_LIVE_ODDS_MEMORY_RECYCLE_MIN_UPTIME_SECONDS") or "").strip() or 1800)
+    except ValueError:
+        min_uptime = 1800.0
+    if rss_mb is None:
+        return False, "rss_unknown"
+    if rss_mb < threshold:
+        return False, "below_threshold"
+    if uptime_seconds < min_uptime:
+        return False, "min_uptime"
+    if children is None:
+        return False, "children_unknown"
+    if children:
+        return False, "children_running"
+    return True, "recycle"
+
+
+def _memory_recycle_check(uptime_seconds: float) -> bool:
+    """Loop-side wrapper: reads the role's tree RSS and children, logs a held or fired decision. Never raises."""
+    try:
+        if not str(os.environ.get("SYNDICATE_LIVE_ODDS_MEMORY_RECYCLE_OVER_MB") or "").strip():
+            return False
+        from syndicate.features.shared.memory_observability import _local_process_tree_rss_bytes
+        from syndicate.features.shared.worker_recycle import child_process_pids
+
+        rss = _local_process_tree_rss_bytes()
+        rss_mb = None if rss is None else rss / (1024 * 1024)
+        recycle, reason = _memory_recycle_decision(
+            rss_mb=rss_mb, uptime_seconds=uptime_seconds, children=child_process_pids(os.getpid())
+        )
+        if reason not in {"disabled", "below_threshold"}:
+            tag = "MEMORY_RECYCLE_EXIT" if recycle else "MEMORY_RECYCLE_HELD"
+            print(f"[live_odds_worker] {tag} reason={reason} rss_mb={rss_mb} uptime_s={int(uptime_seconds)}", flush=True)
+        return recycle
+    except Exception as exc:
+        print(f"[live_odds_worker] MEMORY_RECYCLE_CHECK_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return False
+
+
 def _run_tick() -> dict[str, object] | None:
     # #148: independent of the shared adaptive tick below (same relationship
     # as run_refresh_worker.py's own MLB sim tick, called every cycle
@@ -3084,6 +3146,11 @@ def main() -> int:
                 recycled_for_uptime = True
                 _log_worker_memory("loop_recycle_for_uptime", uptime_seconds=uptime_seconds, max_uptime_seconds=max_uptime_seconds)
                 print(f"LIVE ODDS REFRESH WORKER RECYCLING after {uptime_seconds:.0f}s uptime to reset accumulated page cache", flush=True)
+                break
+            if _memory_recycle_check(uptime_seconds):
+                recycled_for_uptime = True
+                _log_worker_memory("loop_recycle_for_memory", uptime_seconds=uptime_seconds)
+                print("LIVE ODDS REFRESH WORKER RECYCLING over its declared RSS ceiling", flush=True)
                 break
             _log_worker_memory("loop_sleep", interval_seconds=sleep_seconds)
             # ON THE STOP EVENT, not time.sleep: `_handle_stop` sets it, and a
