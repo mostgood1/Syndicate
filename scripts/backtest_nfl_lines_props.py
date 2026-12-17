@@ -779,13 +779,30 @@ def load_quotes(root: Path, seasons: List[int]) -> Tuple[List[Dict[str, Any]], D
             src["2026"]["source"].append(Path(f).name)
             src["2026"]["files"] += 1
     latest: Dict[Tuple, Dict[str, Any]] = {}
+    # PREGAME ONLY (lane `nfl-props-kickoff`, 2026-12-11). The historical backfill files stop at kickoff - 10 min, but
+    # the fleet's IN-SEASON log keeps capturing after kickoff (the fetcher's 4.5 h live lookback), so "latest snapshot"
+    # there is an IN-PLAY line. A quote snapped at or after its commence_time is never a close.
+    after_kickoff = 0
     for q in raw:
         if q["price"] is None or q["market"] not in _NFL_PROP_MARKET_TO_STAT:
+            continue
+        if q["snap"] and q["commence"] and _iso_utc(q["snap"]) is not None and _iso_utc(q["commence"]) is not None \
+                and _iso_utc(q["snap"]) >= _iso_utc(q["commence"]):
+            after_kickoff += 1
             continue
         k = (q["home"], q["away"], q["commence"], q["book"], q["market"], q["player"], q["line"], q["sel"])
         if k not in latest or q["snap"] > latest[k]["snap"]:
             latest[k] = q
+    src["dropped_after_kickoff"] = after_kickoff
     return list(latest.values()), src
+
+
+def _iso_utc(text: str) -> Optional[datetime]:
+    try:
+        parsed = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
 
 
 def map_events(quotes: List[Dict[str, Any]], sched: Dict[str, Dict[str, Any]]) -> Tuple[Dict[Tuple, str], Counter]:
