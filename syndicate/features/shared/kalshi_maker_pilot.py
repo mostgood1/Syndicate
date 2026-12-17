@@ -85,8 +85,27 @@ def _dollars(env: str, default: float, ceiling: float) -> float:
     return min(value, ceiling)
 
 
+#: THE SCALE-UP, default off  [2026-12-04, lane portfolio-monitor]. The pilot's day ceiling (10) bound on 7 of
+#: the last 5 days' routes (11-29..12-03: 7 `pilot_day_cap` refusals beside 7 posts), so those positions went
+#: taker at 2.68% fees against the pilot's 0.58%. `SYNDICATE_KALSHI_MAKER_PILOT_SCALE=on` raises ONLY the day
+#: ceiling, to SCALED_DAY_DOLLARS_CEILING; the per-order $5, post-only, pregame-only, one post per position and
+#: the kickoff expiry are unchanged, and the day amount is still `..._DAY_DOLLARS` (default 10) capped by it.
+#: Absent = today, byte for byte. A betting change: it loads only in a window on the user's LOAD YES, and only
+#: after the 30-timed-fill re-judge (findings_2026-10-31_maker_pilot_review.md) passes.
+SCALE_ENV = "SYNDICATE_KALSHI_MAKER_PILOT_SCALE"
+SCALED_DAY_DOLLARS_CEILING = 50.0
+
+
+def scale_on() -> bool:
+    return str(os.environ.get(SCALE_ENV) or "").strip().lower() in _ON
+
+
+def day_ceiling_dollars() -> float:
+    return SCALED_DAY_DOLLARS_CEILING if scale_on() else DAY_DOLLARS_CEILING
+
+
 def day_budget_dollars() -> float:
-    return _dollars("SYNDICATE_KALSHI_MAKER_PILOT_DAY_DOLLARS", DAY_DOLLARS_DEFAULT, DAY_DOLLARS_CEILING)
+    return _dollars("SYNDICATE_KALSHI_MAKER_PILOT_DAY_DOLLARS", DAY_DOLLARS_DEFAULT, day_ceiling_dollars())
 
 
 def order_dollars() -> float:
