@@ -18,3 +18,12 @@ def test_fresh_stale_offseason_missing():
 def test_fresh():
     r = ff.judge({"a": [1, NOW.timestamp() - 600]}, NOW, FEEDS[:1])[0]
     assert r["status"] == "FRESH"
+
+
+def test_email_dedup(tmp_path):
+    st = tmp_path / "s.json"
+    bad = [{"sport": "nba", "feed": "q"}]
+    assert ff._should_email(bad, NOW, st) is True
+    assert ff._should_email(bad, NOW + dt.timedelta(hours=1), st) is False
+    assert ff._should_email(bad + [{"sport": "nhl", "feed": "q"}], NOW + dt.timedelta(hours=1), st) is True
+    assert ff._should_email(bad + [{"sport": "nhl", "feed": "q"}], NOW + dt.timedelta(hours=8), st) is True

@@ -113,6 +113,29 @@ def judge(found: dict[str, list[float]], now: dt.datetime, feeds=FEEDS) -> list[
     return rows
 
 
+STATE = Path(r"C:\SyndicateProd\ops_status\feed_freshness_state.json")
+REMAIL_HOURS = 6
+
+
+def _should_email(bad: list[dict[str, Any]], now: dt.datetime, state: Path = STATE) -> bool:
+    """Hourly task: email when the breached set changes, else at most every REMAIL_HOURS."""
+    key = sorted(f"{r['sport']}/{r['feed']}" for r in bad)
+    try:
+        prev = json.loads(state.read_text())
+    except Exception:
+        prev = {}
+    last = prev.get("at")
+    fresh_enough = bool(last) and (now - dt.datetime.fromisoformat(last)).total_seconds() < REMAIL_HOURS * 3600
+    if prev.get("key") == key and fresh_enough:
+        return False
+    try:
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps({"key": key, "at": now.isoformat()}))
+    except OSError:
+        pass
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--json", action="store_true")
@@ -134,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         for r in rows:
             age = "-" if r["age_h"] is None else f"{r['age_h']:.1f}h"
             print(f"{r['status']:9} {r['sport']:7} {r['feed']:22} age {age:>8}  max {r['max_h']}h  files {r['files']}")
-    if bad and a.email:
+    if bad and a.email and _should_email(bad, now):
         import alert_mailer
         import local_production as lp
 
