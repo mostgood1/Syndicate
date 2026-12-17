@@ -748,7 +748,7 @@ death, never life — do not invert it.
 
 - Area: fleet-ops
 - Goal: Own the fleet-ops area (.syndicate/owners.md; user 'Yes, as drawn' 2026-11-29; owner session started on the user's approval of new owner sessions, relayed by the project coordinator 2026-11-29): one fleet-ops queue of readings and fleet events in this block; at most 4 open fleet-ops child lanes, each with an Area: fleet-ops line and a pointer line here; no fleet event (ff, reload-web, role TERM, down/up) and no betting change without the user's own yes. EDITS NO CODE: each child keeps its own files and readings
-- Files: docs/ai_context/todo.md (#878 section only) (ledger-only otherwise: this block, plus one Area or pointer line per fleet-ops child lane)
+- Files: docs/ai_context/todo.md (#878 section only) (ledger-only otherwise: this block, plus one Area or pointer line per fleet-ops child lane), scripts/run_live_odds_refresh_worker.py (the default-off memory recycle block ONLY)
 - Cross-area child (2026-12-08, lane `bet-slip`, area decision-engine): one blueprint-registration line in `syndicate/app.py` for /bet-slip.
 - Hypothesis: n/a (an owner lane, not diagnostic)
 - Falsification test: n/a
