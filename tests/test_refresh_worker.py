@@ -301,7 +301,11 @@ class RefreshWorkerTests(unittest.TestCase):
                 exit_code = module.main()
             if saved_switch is not None:
                 os.environ[module.DRAIN_GATES_JOB_LAUNCH_ENV] = saved_switch
-            return exit_code, mocked_popen.call_count, out.getvalue()
+            launches = sum(
+                1 for c in mocked_popen.call_args_list
+                if c.args and "run_queued_refresh_job.py" in " ".join(str(a) for a in c.args[0])
+            )  # other Popen users in main() (e.g. a procfs/psutil fallback) must not count
+            return exit_code, launches, out.getvalue()
 
     def test_drain_gate_off_by_default_still_launches_under_drain(self) -> None:
         # Absent = off: today's behaviour (the 2026-11-17 incident) is kept until the switch is set.
