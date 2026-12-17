@@ -2641,6 +2641,76 @@ def _alias_candidates(index: Any, sport: Any, row_teams: Any) -> list[dict[str, 
 
 REASON_GAME_AMBIGUOUS = "team_pair_covers_more_than_one_game"
 
+# NCAAF REVERSED PAIR (football owner, 2026-12-16; default-off, a BETTING change: it prices rows). A neutral-site or
+# bowl game can be listed by the odds feed with the OTHER team at home from ESPN's listing, which is the one the live
+# re-sim publishes. Measured on the fleet: 12-12 Army-Navy (book Army@Navy, ESPN "Navy at Army") and 12-16 South
+# Alabama vs Fresno State. `board_enrichment`'s SYNDICATE_NCAAF_GAME_STATE_SWAP (PR 289) attaches the live game block
+# for such a row, but the projection join still missed: the re-sim lane is filed under ESPN's (away, home), so all
+# 17-18 full-game rows on 12-16 were withheld `no_live_gameline_projection` while the lane sat in the index.
+# With this switch on, an NCAAF row whose own pair (exact, then alias) has no candidate retries the REVERSED pair and
+# takes that lane FLIPPED into the row's orientation (`reversed_projection`): win probability 1-p, home margin and
+# every margin histogram negated, the state scores exchanged. Totals do not depend on orientation. Exact and alias
+# hits are never touched, so every row that joins today joins identically.
+NCAAF_REVERSED_PAIR_ENV = "SYNDICATE_NCAAF_LIVE_REVERSED_PAIR"
+REVERSED_PAIR_HIT = "reversed_pair"
+_REVERSED_PAIR_ON = frozenset({"1", "true", "yes", "on"})
+
+
+def ncaaf_reversed_pair_enabled(sport: Any, environ: Mapping[str, str] | None = None) -> bool:
+    """True only for NCAAF with `NCAAF_REVERSED_PAIR_ENV` on (absent = OFF)."""
+    if str(sport or "").strip().lower() != "ncaaf":
+        return False
+    env = os.environ if environ is None else environ
+    return str(env.get(NCAAF_REVERSED_PAIR_ENV) or "").strip().lower() in _REVERSED_PAIR_ON
+
+
+def _negate_hist(hist: Any) -> Any:
+    """A margin histogram with every key negated (`"-7"` -> `"7"`); anything unreadable is returned unchanged."""
+    if not isinstance(hist, Mapping) or not hist:
+        return hist
+    out: dict[str, Any] = {}
+    for k, v in hist.items():
+        try:
+            f = -float(k)
+        except (TypeError, ValueError):
+            return hist
+        key = str(int(f)) if f == int(f) else str(f)
+        out[key] = out.get(key, 0) + v if key in out else v
+    return out
+
+
+def _flip_prob(p: Any) -> Any:
+    try:
+        return None if p is None else 1.0 - float(p)
+    except (TypeError, ValueError):
+        return None
+
+
+def reversed_projection(hit: Mapping[str, Any]) -> dict[str, Any]:
+    """A live lane filed under (b, a), re-expressed for a row that lists the game as (a, b)."""
+    out = dict(hit)
+    out["home_win_prob"] = _flip_prob(hit.get("home_win_prob"))
+    out["pregame_home_win_prob"] = _flip_prob(hit.get("pregame_home_win_prob"))
+    if hit.get("home_margin") is not None:
+        try:
+            out["home_margin"] = -float(hit["home_margin"])
+        except (TypeError, ValueError):
+            out["home_margin"] = None
+    for key in ("margin_dist", "margin_dist_display", "margin_dist_raw"):
+        if key in hit:
+            out[key] = _negate_hist(hit.get(key))
+    out["state_home_score"], out["state_away_score"] = hit.get("state_away_score"), hit.get("state_home_score")
+    # The lens's line-specific probabilities are quoted at ITS home line; dropped rather than re-derived.
+    out["analytic_markets"] = {}
+    out["orientation"] = "reversed"
+    return out
+
+
+def _count_reversed_pair_hit(coverage: dict[str, Any], why: Any) -> None:
+    """`rows_joined_by_reversed_pair`: rows whose live lane was found only under the reversed pair."""
+    if why == REVERSED_PAIR_HIT:
+        coverage["rows_joined_by_reversed_pair"] = int(coverage.get("rows_joined_by_reversed_pair") or 0) + 1
+
 
 class LiveGamelineIndex(dict):
     """`(away, home)` -> one projection, PLUS every candidate for that pair.
@@ -2698,6 +2768,29 @@ def resolve_live_gameline(
     filed under the row's canonical pair (`alias_candidates`, NCAAF #791, NHL opt-in) are then separated by the same rules, and
     a hit returns `TEAM_ALIAS_HIT`.
     """
+    hit, why = _resolve_pair(index, key, target_start=target_start, game_pk=game_pk, sport=sport,
+                             row_teams=row_teams)
+    if why == NO_CANDIDATES and ncaaf_reversed_pair_enabled(sport) and isinstance(key, tuple) and len(key) == 2:
+        rev_teams = (row_teams[1], row_teams[0]) if isinstance(row_teams, (tuple, list)) and len(row_teams) == 2 else None
+        rev_hit, rev_why = _resolve_pair(index, (key[1], key[0]), target_start=target_start, game_pk=game_pk,
+                                         sport=sport, row_teams=rev_teams)
+        if rev_hit is not None:
+            return reversed_projection(rev_hit), REVERSED_PAIR_HIT
+        if rev_why != NO_CANDIDATES:
+            return None, rev_why
+    return hit, why
+
+
+def _resolve_pair(
+    index: Mapping[tuple[str, str], Mapping[str, Any]],
+    key: tuple[str, str],
+    *,
+    target_start: Any = None,
+    game_pk: Any = None,
+    sport: Any = None,
+    row_teams: tuple[Any, Any] | None = None,
+) -> tuple[Mapping[str, Any] | None, str]:
+    """`resolve_live_gameline` for ONE orientation of the pair: exact candidates, the plain mapping, then aliases."""
     pool = getattr(index, "candidates", None)
     rows = pool.get(key) if isinstance(pool, dict) else None
     if not rows:
@@ -3077,6 +3170,7 @@ def attach_live_gamelines(
                     row_teams=(row.get("away_team"), row.get("home_team")),
                 )
                 _count_team_alias_hit(coverage, _disp_why)
+                _count_reversed_pair_hit(coverage, _disp_why)
                 if (isinstance(disp_hit, Mapping) and not disp_hit.get("segment_settled")
                         and _display_lane_fresh(disp_hit, build_now, sport)):
                     block = live_display_block(disp_hit, row, sport=sport, basis=seg_reason)
@@ -3179,6 +3273,7 @@ def attach_live_gamelines(
             row_teams=(row.get("away_team"), row.get("home_team")),
         )
         _count_team_alias_hit(coverage, why)
+        _count_reversed_pair_hit(coverage, why)
         if hit is None:
             # AMBIGUOUS IS ITS OWN REASON. "we could not tell which of this
             # pair's two games you are" and "there is no live projection for
