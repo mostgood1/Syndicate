@@ -149,3 +149,21 @@ calibration cells (w* = 1 is the model as served; w* > 1 means the model is UNDE
 - **first_bet_per_line (the pre-registered unit):** 191 bets on 62 games. hit 0.524 vs fair 0.582 vs model 0.744. hit-fair -5.8 [-13.6, +1.9], so it is heading to HOLD or FAIL, not PASS. The forward window is losing where the development window (11-17..12-02) won +6.6.
 - **Calibration:** hit-model is -22.1 [-30.0, -14.0]. The live puck-line number is badly OVER-confident, worse than in development (-8.1). Every slice is over-confident, from P1 to P3 and on both sides. Away side vs fair: -11.5 [-21.6, -0.2].
 - **Consequence:** no puck-line shadow -> on proposal is coming. The 12-17 read stays as registered, and nothing is acted on from an interim look. The over-confidence matters for display only: the row is display-only (#773), and no money path reads it.
+
+## 2026-12-16/17: REGISTERED READ, NHL live puck-line shadow (slates 12-03..12-16) -- HOLD, nothing proposed
+
+Ran `nhl_puckline_shadow_grade.py --ledger-root <fleet data root> --start 2026-12-03 --end 2026-12-16`, default flags, unchanged from main. 14 ledger files, 414 would-be bets, all graded.
+
+| unit | bets | games | hit | fair | model | hit - fair [95% CI] | hit - model [95% CI] |
+|---|---|---|---|---|---|---|---|
+| **first_bet_per_line (registered)** | 312 | 103 | 0.571 | 0.580 | 0.738 | **-1.0 [-7.14, +5.39]** | -16.8 [-23.1, -10.1] |
+| first_bet_per_game | 103 | 103 | 0.553 | 0.546 | 0.660 | +0.7 [-8.84, +9.78] | -10.6 [-20.1, -1.85] |
+| all_bets | 414 | 103 | 0.611 | 0.560 | 0.720 | +5.1 [+1.63, +8.62] | -10.9 [-14.6, -7.04] |
+
+- **Verdict: HOLD.** The rule needs the CI lower bound above 0 for PASS or the upper bound below 0 for FAIL, on >= 40 games. The registered unit has 103 games and a CI of [-7.14, +5.39], so neither holds.
+  - No puck-line `shadow` -> `on` proposal and no shrink re-fit follow from this.
+  - **`all_bets` flags EDGE SHOWN (+5.1 [+1.63, +8.62]), but it is not the registered unit.** It counts repeat bets on one line, and those sit in the same games, so its CI is too tight. The 11-17..12-02 development window also showed the first-per-line effect fading forward (+6.6 -> -1.0), which is the typical shape of a selected-in-sample edge.
+- **Calibration:** the displayed model number is over-confident by 16.8 points (0.738 vs a 0.571 hit rate) on the registered unit and by 10.6 per game. It is worst on the lines other than +/-1.5: 0.791 model vs 0.541 hit (25.0 points), against 8.4 points on +/-1.5.
+- **Consequence:** the live puck-line number should not be read as probabilities. It is display-only (#773), and no money path reads it.
+- **Closes:** lane `nhl-puckline-shadow-grade` and lead 2026-10-15 (`nhl-puckline-orientation`).
+- **Next:** a forward re-read is not scheduled. If the live rail owner wants puck lines priced, the first step is a shrink of the displayed number toward the fair price, with k fitted on 11-17..12-16 and validated forward. That is its own pre-registration, and it is not started.
