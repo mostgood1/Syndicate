@@ -140,3 +140,18 @@ pattern as NBA, independently.
   in-play records carrying reason `priced_book_ahead_of_consensus` (the reason is recorded in the board, not
   the recorder; read via the decision records) -- simpler: grade with the switch OFF, so A rows stay `sg` true.
   **Therefore the forward test runs with the switch OFF**, and the switch is a load decision AFTER it reads.
+
+## FORWARD TEST RESULT `[2026-12-18 ~9:35 AM CST]` -- PASS
+
+Run: `scripts/inplay_consensus_lead_forward.py` on the fleet data root (`~/syndicate-prod/data`), slates 2026-12-04..2026-12-17, graded in-play Suggested rows (switch OFF), NBA + NCAAB, 2,000 game-bootstrap resamples. Read-only; nothing on the fleet changed.
+
+| cell | bets | games | ROI | CI95 |
+|---|---|---|---|---|
+| pooled A (`ca-ba` > 60, guard would refuse) | 9,767 | 573 | -7.05% | [-10.06, -3.91] |
+| pooled B (`abs(ca-ba)` <= 60) | 11,638 | 558 | -0.96% | [-3.53, +1.55] |
+| pooled C (book behind consensus) | 4,913 | 434 | +5.35% | [+1.70, +8.71] |
+| NBA A / B | 7,887 / 10,013 | 74 | -6.48% / -1.42% | A [-10.19, -2.49] |
+| NCAAB A / B | 1,880 / 1,625 | 499 / 484 | -9.43% / +1.84% | A [-13.77, -4.83] |
+
+PASS rule met: A below B and A's CI upper bound (-3.91) < 0; both pooled cells exceed the 200-game floor. Both sports agree in sign. 1,188 graded rows had no `ca`/`ba` clock (nba 1,131, ncaab 57) and are excluded. The switch-on (`SYNDICATE_SUGGESTED_CONSENSUS_LEAD_GUARD`) is a betting change: window + Amyn's LOAD YES only. Betting change: no.
+
