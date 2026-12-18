@@ -2134,6 +2134,32 @@ def _count_tree(root: Path) -> tuple[int, int]:
     return files, size
 
 
+# `backup` exit code when the Windows C: drive (the WSL disk file and the OneDrive staging live there) is under the floor.
+EXIT_BACKUP_C_LOW = 8
+
+
+def backup_c_free_refusal(env: dict[str, str] | None = None, mount: str = "/mnt/c") -> str | None:
+    """Refuse the backup when C: is nearly full. DEFAULT OFF: `SYNDICATE_BACKUP_MIN_C_FREE_GB` unset or 0 = no check.
+
+    The nightly snapshot plus its OneDrive staging copy writes ~25 GB through C:; on 2026-12-18 C: held 2.7 GB
+    free. Unknown (mount unreadable) is NOT a refusal: a backup that cannot see C: still beats none.
+    """
+    raw = (env if env is not None else os.environ).get("SYNDICATE_BACKUP_MIN_C_FREE_GB", "")
+    try:
+        floor = float(raw or 0)
+    except ValueError:
+        return None
+    if floor <= 0:
+        return None
+    try:
+        free_gb = shutil.disk_usage(mount).free / 1e9
+    except OSError:
+        return None
+    if free_gb < floor:
+        return f"REFUSING: C: has {free_gb:.0f} GB free, under the {floor:.0f} GB floor (SYNDICATE_BACKUP_MIN_C_FREE_GB)"
+    return None
+
+
 def cmd_backup(args: argparse.Namespace) -> int:
     """Snapshot the data root (rsync, hard-linked against the previous snapshot)
     and the Redis state, keep the newest `--keep`. A snapshot is only renamed
@@ -2149,6 +2175,10 @@ def cmd_backup(args: argparse.Namespace) -> int:
     if not rsync:
         print("REFUSING: rsync not found (the backup is implemented for the Linux/WSL host).")
         return 3
+    floor_refusal = backup_c_free_refusal()
+    if floor_refusal:
+        print(floor_refusal, flush=True)
+        return EXIT_BACKUP_C_LOW
     dest.mkdir(parents=True, exist_ok=True)
     for stale in dest.glob("*.partial"):
         shutil.rmtree(stale, ignore_errors=True)
