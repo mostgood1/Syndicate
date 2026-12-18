@@ -874,10 +874,9 @@ HOT_ARTIFACT_PATTERNS: tuple[str, ...] = (
     "reports/model_scorecard/state/scorecard_state.json.gz",
     "reports/model_scorecard/weekly/weekly_backtests_*",
     # The SHADOW shared cell grade (`scripts/publish_cell_grades.py`; display only, step 2): the latest JSON the
-    # `/api/evaluation/cell-grades` route serves and its short disagreement list. EXPLICIT names: the dated
-    # `cell_grades_YYYYMMDD.json` copies stay on the worker's disk (the publisher reads them there for hysteresis).
+    # `/api/evaluation/cell-grades` route serves. EXPLICIT name: the dated copies and the short disagreement list stay
+    # on the worker's disk (the publisher reads the dated copies there for hysteresis).
     "evaluation/cell_grades/cell_grades_latest.json",
-    "evaluation/cell_grades/cell_grades_latest.md",
     # Syndicate Fair v1 params (`#736` Phase 1, lane `syndicate-decision-engine`): the DecisionRecord reads them to
     # RECORD sigma_fair_v1 / p_fair_v1 in shadow (never for EV, pricing or staking). One file, explicit name.
     "reports/syndicate_fair/syndicate_fair_v1_params.json",
