@@ -20822,3 +20822,16 @@ the full block, including any ORPHANED 'to resume' note.
 - Files: none (ledger-only)
 - Verdict: GOAL MET. owner_liveness SAFE at --idle-min 240; dry run, apply and check_lane_invariants all clean.
 - Moved: `closed-lane-archive-20261214-0719`. Reading in `.syndicate/log/2026-12-14.md`.
+
+### nhl-puckline-shadow-grade — CLOSED 2026-12-17 — opened 2026-12-03 — session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b
+- Area: nhl
+- Goal: Shadow-grade the NHL live puck-line number (display-only today, #773): a read-only script that applies the pricer's own 2-sigma bar to every live puck-line row in the fleet ledger, lists the would-be bets, and grades them against ESPN finals and the market. Logs only, places nothing, no fleet change. Coordinator relay 2026-12-03 ('build the default-off puck-line shadow logger yourself (logs only, no bets)').
+- Files: scripts/nhl_puckline_shadow_grade.py (NEW); tests/test_nhl_puckline_shadow_grade.py (NEW); .syndicate/findings_2026-12-03_nhl_live_edge_first_grade.md
+- Hypothesis: Stated before the first graded run of the tool: at the 2-sigma bar the would-be puck-line bets show no edge yet (hit - fair CI spans 0), because the all-rows grade read no worse than the market but not better once quotes caught up.
+- Falsification test: The would-be bets' hit - fair CI excludes 0 on >= 20 games.
+- Verification: pytest tests/test_nhl_puckline_shadow_grade.py passes; a run on the fleet ledgers 11-17..12-02 prints would-be bets with a game-bootstrap CI, recorded in the findings file.
+- Blocked by: none
+- STATUS 2026-12-03 ~12:00 PM CST: BUILT and RUN, read-only. 11-17..12-02 (development): first bet per line +6.6 pp [+2.1, +11.3], 321 lines / 110 games; per game +4.1 [-4.4, +12.6]; over-confident (model 0.704 vs hit 0.623). Hypothesis held per game, falsified per line. PRE-REGISTERED forward grade: slates 12-03..12-16, graded on/after 12-17, unit first_bet_per_line, PASS = CI lower bound > 0 on >= 40 games (findings_2026-12-03_nhl_live_edge_first_grade.md Part 4). Stays OPEN for that grade. Betting change no.
+
+- STATUS 2026-12-14 ~12:35 PM CST (NHL owner): still OPEN for the pre-registered read on/after 12-17 (slates 12-03..12-16, default flags, `--ledger-root` = the fleet DATA ROOT, not the ledger dir). Interim look 12-11 (12-03..12-10, not the read): first_bet_per_line 191 bets / 62 g, hit-fair -5.8 [-13.6, +1.9], model over-confident by 22 pp (findings_2026-12-03_nhl_live_edge_first_grade.md). Close this lane at the 12-17 read.
+- CLOSED 2026-12-17 (NHL owner): the registered read ran: HOLD, first_bet_per_line -1.0 [-7.14, +5.39] on 103 games (findings_2026-12-03_nhl_live_edge_first_grade.md). No proposal. Files: none.

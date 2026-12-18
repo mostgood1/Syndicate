@@ -865,18 +865,6 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Blocked by: none
 - CLAIM RELEASED 2026-12-07 ~11:00 AM CST (fleet-ops-owner, ledger hygiene at the coordinator's request): this lane holds no file. Killed-job reruns landed in PR #142 (a475c6761) and loaded 12-04. The HOST_PRESSURE line and its test were never built; if that work starts, the lane re-claims `scripts/local_production.py (HOST_PRESSURE line only)`. Betting change: no.
 
-### nhl-puckline-shadow-grade — CLOSED 2026-12-17 — opened 2026-12-03 — session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b
-- Area: nhl
-- Goal: Shadow-grade the NHL live puck-line number (display-only today, #773): a read-only script that applies the pricer's own 2-sigma bar to every live puck-line row in the fleet ledger, lists the would-be bets, and grades them against ESPN finals and the market. Logs only, places nothing, no fleet change. Coordinator relay 2026-12-03 ('build the default-off puck-line shadow logger yourself (logs only, no bets)').
-- Files: scripts/nhl_puckline_shadow_grade.py (NEW); tests/test_nhl_puckline_shadow_grade.py (NEW); .syndicate/findings_2026-12-03_nhl_live_edge_first_grade.md
-- Hypothesis: Stated before the first graded run of the tool: at the 2-sigma bar the would-be puck-line bets show no edge yet (hit - fair CI spans 0), because the all-rows grade read no worse than the market but not better once quotes caught up.
-- Falsification test: The would-be bets' hit - fair CI excludes 0 on >= 20 games.
-- Verification: pytest tests/test_nhl_puckline_shadow_grade.py passes; a run on the fleet ledgers 11-17..12-02 prints would-be bets with a game-bootstrap CI, recorded in the findings file.
-- Blocked by: none
-- STATUS 2026-12-03 ~12:00 PM CST: BUILT and RUN, read-only. 11-17..12-02 (development): first bet per line +6.6 pp [+2.1, +11.3], 321 lines / 110 games; per game +4.1 [-4.4, +12.6]; over-confident (model 0.704 vs hit 0.623). Hypothesis held per game, falsified per line. PRE-REGISTERED forward grade: slates 12-03..12-16, graded on/after 12-17, unit first_bet_per_line, PASS = CI lower bound > 0 on >= 40 games (findings_2026-12-03_nhl_live_edge_first_grade.md Part 4). Stays OPEN for that grade. Betting change no.
-
-- STATUS 2026-12-14 ~12:35 PM CST (NHL owner): still OPEN for the pre-registered read on/after 12-17 (slates 12-03..12-16, default flags, `--ledger-root` = the fleet DATA ROOT, not the ledger dir). Interim look 12-11 (12-03..12-10, not the read): first_bet_per_line 191 bets / 62 g, hit-fair -5.8 [-13.6, +1.9], model over-confident by 22 pp (findings_2026-12-03_nhl_live_edge_first_grade.md). Close this lane at the 12-17 read.
-- CLOSED 2026-12-17 (NHL owner): the registered read ran: HOLD, first_bet_per_line -1.0 [-7.14, +5.39] on 103 games (findings_2026-12-03_nhl_live_edge_first_grade.md). No proposal. Files: none.
 ### intelligence-owner — OPEN — opened 2026-12-03 — session 08a63e35-288b-45aa-ac31-ed0d337ab55f
 - Area: intelligence
 - Goal: Own the intelligence area (.syndicate/owners.md; user Amyn 'yes own it' 2026-12-03 18:19Z on the oversight project thread): one intelligence queue of readings and fleet events in this block; at most 4 open intelligence child lanes; open leads tagged area:intelligence are worked from here
@@ -1216,6 +1204,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - `ncaaf-segment-regrade-805` — CLOSED 2026-12-08 (GOAL MET) — opened 2026-12-07 — session a2aedafc-00e2-4541-85c9-36c840e8dab8
 - `ncaaf-total-close-anchor` — CLOSED 2026-12-09 (GOAL MET: both anchors built default-off, on main (PR #210 total, PR #241 margin v2), queued 12-22; owed items moved to football-owner) — opened 2026-12-08 — session 617b553b-0e2f-4987-9bfc-2b4c6a617a73
 - `nfl-segment-regrade-808` — CLOSED 2026-12-08 — opened 2026-12-08 — session 71e38346-b330-4696-bda3-4ebffedd0b2d
+- `nhl-puckline-shadow-grade` — CLOSED 2026-12-17 — opened 2026-12-03 — session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b
 - `sim-accuracy-scorecard` — CLOSED 2026-12-14 (GOAL MET: green list v1 published 12-04; the nightly pass/fail feed it asked for is the supervisor job strict-live-cells -> cell_grades rail rows, owned by product-optimization-program) — opened 2026-12-04 — session 32499280-cdeb-4c52-88f0-4a4e0dbf8163
 - `sim-stake-earned-profile` — CLOSED 2026-12-09 (GOAL MET since 10-27; fifth refit 12-09 0 beta>0, 7 market_only, $0.00 stake change; future refits a decision-engine lead) — opened 2026-10-22 — session b98807bc-5652-4301-be8c-d5f7bf07b55f
 - `soccer-half-pricing` — CLOSED 2026-12-05 — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
