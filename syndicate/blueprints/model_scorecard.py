@@ -52,6 +52,30 @@ def model_scorecard_latest():
     return jsonify(payload), status
 
 
+@model_scorecard_bp.get("/api/evaluation/cell-grades")
+def cell_grades_latest():
+    """The shadow shared cell grade the publisher wrote (display only; nothing here reads it for money). `{"available":
+    false}` (200) when absent or past `expires_at`. `?sport=nba` keeps that sport's rows and disagreement entries."""
+    from syndicate.features.shared import cell_grades
+
+    doc = cell_grades.load_latest(path=_data_root() / "evaluation" / "cell_grades" / "cell_grades_latest.json")
+    if doc is None:
+        return jsonify({"available": False}), 200
+    sport = str(request.args.get("sport") or "").strip().lower()
+    if not sport:
+        return jsonify(doc), 200
+
+    def keep(item: Any) -> bool:
+        return isinstance(item, dict) and str(item.get("cell_key") or "").split("|")[0].lower() == sport
+
+    out = dict(doc)
+    out["rows"] = [r for r in doc.get("rows") or [] if keep(r)]
+    out["disagreements"] = {name: [r for r in (items or []) if keep(r)] if isinstance(items, list) else items
+                            for name, items in (doc.get("disagreements") or {}).items()}
+    out["sport"] = sport
+    return jsonify(out), 200
+
+
 RAIL_CELL_PHASES = frozenset({"live", "pregame"})
 RAIL_CELL_MARKETS = frozenset({"totals", "totals_alt", "spreads", "spreads_alt", "h2h"})
 _RAIL_SIM_FIELDS = ("verdict", "brier_diff", "ci95", "model_brier", "market_brier", "games", "dates")

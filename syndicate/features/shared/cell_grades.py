@@ -277,6 +277,8 @@ def rows_from_registry(table: Mapping[Any, Mapping[str, Any]]) -> list[dict[str,
 # `measured_market_skill.skill_reliability`'s curve (SKILL_GAIN 5.0, SKILL_FLOOR 0.5): 1.0 unless a loss is
 # ESTABLISHED by the CI, then 1 - 5 x the relative loss, floored at 0.5. Mirrored here so the shadow can say what the
 # stake multiplier WOULD be if it read the shared grade; a test pins the two together.
+# SHADOW rule (step 2, display only): the shared multiplier is the MINIMUM across sources (`shared_stake_multiplier`),
+# so a PROVEN_LOSES anywhere brakes and the shared value can never exceed today's registry multiplier.
 SKILL_GAIN = 5.0
 SKILL_FLOOR = 0.5
 
@@ -285,6 +287,19 @@ def stake_multiplier(established_loss_rel: float | None) -> float:
     if established_loss_rel is None or established_loss_rel <= 0:
         return 1.0
     return round(max(SKILL_FLOOR, 1.0 - SKILL_GAIN * established_loss_rel), 4)
+
+
+def shared_stake_multiplier(registry_row: Mapping[str, Any] | None, model_row: Mapping[str, Any] | None) -> float:
+    """Min across sources: the registry's `stake_multiplier` (default 1.0) against the scorecard-implied one
+    (`stake_multiplier(shared_loss_rel(row))` when the scorecard row is PROVEN_LOSES, else 1.0). An absent or
+    INSUFFICIENT scorecard row keeps today's registry value (a thin window must not erase a measured loss; unknown
+    must not default permissive). Never exceeds the registry's value."""
+    today = _f((registry_row or {}).get("stake_multiplier"))
+    today = 1.0 if today is None else today
+    if not model_row or model_row.get("status") == INSUFFICIENT:
+        return today
+    implied = stake_multiplier(shared_loss_rel(model_row)) if model_row.get("status") == PROVEN_LOSES else 1.0
+    return min(today, implied)
 
 
 def shared_loss_rel(row: Mapping[str, Any]) -> float | None:
@@ -448,6 +463,26 @@ def rail_tier_today(source_verdict: Mapping[str, Any] | None, roi: Mapping[str, 
     return "red"
 
 
+RAIL_STABLE_DAYS = 7
+
+
+def stable_rail_tier(today_tier: str, history: list[str | None], rail_today: str | None = None) -> tuple[str, int]:
+    """Rail colour hysteresis. `today_tier` is the shared (unified) tier today; `history` is the same cell's shared
+    tier on the previous daily files, newest first (None = missing day or cell, which breaks the run).
+
+    Returns `(tier, run)`. `run` counts consecutive days, today included, the shared tier has held. `tier` is
+    `today_tier` only when run >= RAIL_STABLE_DAYS (today plus the 6 previous files all agree); otherwise it is the
+    colour to keep, `rail_today` when given, else `today_tier`."""
+    run = 1
+    for t in history or []:
+        if t is None or t != today_tier:
+            break
+        run += 1
+    if run >= RAIL_STABLE_DAYS:
+        return today_tier, run
+    return (today_tier if rail_today is None else rail_today), run
+
+
 def unified_tier(row: Mapping[str, Any]) -> str:
     st = row.get("status")
     if st == PROVEN_BEATS:
@@ -490,19 +525,32 @@ def apply_strict(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None) -
         r["flags"] = sorted(set(r["flags"]) | {why})
 
 
-def disagreements(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None = None) -> dict[str, list[dict[str, Any]]]:
+def disagreements(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None = None,
+                  tier_history: Mapping[str, list[str | None]] | None = None) -> dict[str, list[dict[str, Any]]]:
+    """The shadow disagreement lists. `tier_history` maps cell_key to that cell's shared tier on the previous daily
+    files, newest first (see `stable_rail_tier`). `rail_tier_changes` lists only cells whose STABLE shared tier (held
+    RAIL_STABLE_DAYS days) differs from the rail's colour today; `rail_tier_pending` lists cells whose raw shared tier
+    differs but is not yet stable. WITHOUT history (None) nothing is stable yet: `rail_tier_changes` is empty and
+    every differing cell is pending.
+    The stake section uses `shared_stake_multiplier` (min across sources, never above today's)."""
     model = {r["cell_key"]: r for r in rows if r["rule"] == "model"}
     reg = {r["cell_key"]: r for r in rows if r["rule"] == "registry"}
     game_markets = {"totals", "totals_alt", "spreads", "spreads_alt", "h2h", "h2h_3_way"}
     rail = []
+    pending = []
     for k, r in sorted(model.items()):
         if k.split("|")[1] not in game_markets:  # the rail keeps only game lines
             continue
         today = rail_tier_today(r["source"].get("verdict"), r["metrics"].get("roi_pct"))
         shared = unified_tier(r)
         if today != shared:
-            rail.append({"cell_key": k, "rail_today": today, "shared": shared, "status": r["status"],
-                         "basis": r["status_basis"], "flags": r["flags"]})
+            stable, run = stable_rail_tier(shared, list((tier_history or {}).get(k) or []), today)
+            if tier_history is not None and stable != today:
+                rail.append({"cell_key": k, "rail_today": today, "shared": stable, "status": r["status"],
+                             "basis": r["status_basis"], "flags": r["flags"]})
+            else:
+                pending.append({"cell_key": k, "rail_today": today, "shared": shared, "days_stable": run,
+                                "needed": RAIL_STABLE_DAYS})
     badge = []
     for k, r in sorted(model.items()):
         sport, market, segment, phase = k.split("|")
@@ -534,7 +582,7 @@ def disagreements(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None =
         # (unknown must not default permissive).
         if m["status"] == INSUFFICIENT:
             continue
-        shared = stake_multiplier(shared_loss_rel(m)) if m["status"] == PROVEN_LOSES else 1.0
+        shared = shared_stake_multiplier(g, m)
         if abs(today - shared) >= 0.01:
             stake.append({"cell_key": k, "today": today, "shared": shared, "registry": g["status"],
                           "scorecard": m["status"], "scorecard_games": m["sample"]["games"]})
@@ -567,14 +615,15 @@ def disagreements(rows: list[dict[str, Any]], strict: Mapping[str, Any] | None =
             live_green.append({"cell_key": ev.get("cell_key"), "green_by": f"rail_rule:{rid}",
                                "strict": "pass" if ev.get("pass") is True else "fail" if ev.get("pass") is False
                                else "unverified", "strict_read": dict(ev)})
-    return {"rail_tier_changes": rail, "prop_badge_changes": badge, "registry_vs_scorecard": registry,
+    return {"rail_tier_changes": rail, "rail_tier_pending": pending, "prop_badge_changes": badge, "registry_vs_scorecard": registry,
             "conflicts": conflicts, "clv_roi_diverge": diverge, "overstated": overstated,
             "live_greens_vs_strict": live_green,
             "stake_multiplier_changes": stake}
 
 
 def build(rows: list[dict[str, Any]], sources: Mapping[str, Any], now: datetime | None = None,
-          strict: Mapping[str, Any] | None = None) -> dict[str, Any]:
+          strict: Mapping[str, Any] | None = None,
+          tier_history: Mapping[str, list[str | None]] | None = None) -> dict[str, Any]:
     now = now or datetime.now(timezone.utc)
     apply_strict(rows, strict)
     counts: dict[str, dict[str, int]] = {}
@@ -585,8 +634,8 @@ def build(rows: list[dict[str, Any]], sources: Mapping[str, Any], now: datetime 
             "expires_at": (now + timedelta(hours=EXPIRY_HOURS)).isoformat(timespec="seconds"),
             "rule": {"min_bets": MIN_BETS, "min_games": MIN_GAMES, "min_close_coverage": MIN_CLOSE_COVERAGE,
                      "metric_order": ["clv", "roi", "brier"],
-                     "live_requires_strict": True, "design": "unified_cell_grade_design"},
-            "sources": dict(sources), "counts": counts, "disagreements": disagreements(rows, strict), "rows": rows}
+                     "live_requires_strict": True, "rail_stable_days": RAIL_STABLE_DAYS, "design": "unified_cell_grade_design"},
+            "sources": dict(sources), "counts": counts, "disagreements": disagreements(rows, strict, tier_history), "rows": rows}
 
 
 # ---- readers (Amyn 2026-12-08 "yes to both", docs/ai_context/unify_greens_design.md Part 2) -------------------------

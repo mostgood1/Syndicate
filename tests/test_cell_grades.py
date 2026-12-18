@@ -52,7 +52,9 @@ def test_scorecard_conflict_and_price_only_rows():
     assert doc["mode"] == "shadow"
     assert any(r["cell_key"] == "ncaab|totals|full|live" for r in doc["disagreements"]["conflicts"])
     # rail today paints the Brier win green; the shared grade does not
-    rail = {r["cell_key"]: r for r in doc["disagreements"]["rail_tier_changes"]}
+    # no history: nothing is stable yet, so the differing cell is pending, not a change
+    assert doc["disagreements"]["rail_tier_changes"] == []
+    rail = {r["cell_key"]: r for r in doc["disagreements"]["rail_tier_pending"]}
     assert rail["ncaab|totals|full|live"]["rail_today"] == "green"
     assert rail["ncaab|totals|full|live"]["shared"] == "red"
 
@@ -118,3 +120,97 @@ def test_stake_multiplier_mirrors_registry_curve():
     for loss in (None, 0.0, 0.02, 0.05, 0.3):
         note = {"status": "measured", "established_loss_rel": loss}
         assert abs(cg.stake_multiplier(loss) - mms.skill_reliability(note)) < 1e-4
+
+
+# ---- step 2 (display only): min-across-sources stake, rail hysteresis, route --------------------------------------
+
+def _mrow(cell, status, roi=None, verdict=None, ci=None, games=100):
+    m = {}
+    if roi is not None:
+        m["roi_pct"] = cg.metric(roi, ci or [roi - 1, roi + 1])
+    return {"cell_key": cell, "rule": "model", "status": status, "status_basis": "t", "flags": [],
+            "metrics": m, "sample": {"bets": 200, "games": games, "dates": 10},
+            "source": {"system": "scorecard", "verdict": verdict or {}}}
+
+
+def _grow(cell, status, mult):
+    return {"cell_key": cell, "rule": "registry", "status": status, "stake_multiplier": mult,
+            "sample": {"bets": None, "games": 500, "dates": None}, "metrics": {}, "flags": [],
+            "source": {"system": "registry"}}
+
+
+def test_shared_stake_is_min_across_sources():
+    reg77 = _grow("nba|totals|full|pregame", cg.PROVEN_LOSES, 0.77)
+    parity = _mrow("nba|totals|full|pregame", cg.PARITY)
+    assert cg.shared_stake_multiplier(reg77, parity) == 0.77
+    assert cg.shared_stake_multiplier(reg77, _mrow("nba|totals|full|pregame", cg.INSUFFICIENT)) == 0.77
+    assert cg.shared_stake_multiplier(reg77, None) == 0.77
+    reg1 = _grow("nba|spreads|full|pregame", cg.PARITY, 1.0)
+    loses = _mrow("nba|spreads|full|pregame", cg.PROVEN_LOSES, roi=-10, ci=[-14, -6])
+    assert cg.shared_stake_multiplier(reg1, loses) == cg.stake_multiplier(0.06)
+    d = cg.disagreements([reg77, parity])
+    assert d["stake_multiplier_changes"] == []
+    d = cg.disagreements([reg1, loses])
+    assert [r["shared"] for r in d["stake_multiplier_changes"]] == [cg.stake_multiplier(0.06)]
+
+
+def test_stable_rail_tier():
+    assert cg.RAIL_STABLE_DAYS == 7
+    assert cg.stable_rail_tier("green", ["green"] * 5, "red") == ("red", 6)
+    assert cg.stable_rail_tier("green", ["green"] * 6, "red") == ("green", 7)
+    assert cg.stable_rail_tier("green", ["green"] * 2 + [None] + ["green"] * 3, "red") == ("red", 3)
+    assert cg.stable_rail_tier("green", ["yellow"] + ["green"] * 5, "red") == ("red", 1)
+    assert cg.stable_rail_tier("green", []) == ("green", 1)
+
+
+def test_rail_changes_need_history():
+    cell = "nba|totals|full|live"
+    row = _mrow(cell, cg.PROVEN_BEATS, verdict={"sim": "loses_market"})  # rail today red, shared green
+    none = cg.disagreements([row])
+    assert none["rail_tier_changes"] == []
+    assert none["rail_tier_pending"] == [{"cell_key": cell, "rail_today": "red", "shared": "green",
+                                          "days_stable": 1, "needed": 7}]
+    short = cg.disagreements([row], tier_history={cell: ["green"] * 5})
+    assert short["rail_tier_changes"] == [] and short["rail_tier_pending"][0]["days_stable"] == 6
+    full = cg.disagreements([row], tier_history={cell: ["green"] * 6})
+    assert [r["shared"] for r in full["rail_tier_changes"]] == ["green"] and full["rail_tier_pending"] == []
+    assert cg.build([row], {}, tier_history={cell: ["green"] * 6})["rule"]["rail_stable_days"] == 7
+
+
+def test_publisher_loads_tier_history(tmp_path):
+    import json
+    import sys
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "scripts"))
+    import publish_cell_grades as pub
+    row = _mrow("nba|totals|full|live", cg.PROVEN_BEATS)
+    for day in ("20261201", "20261202", "20261203", "20261204", "20261205", "20261206", "20261207", "20261210"):
+        (tmp_path / f"cell_grades_{day}.json").write_text(json.dumps({"rows": [row]}), encoding="utf-8")
+    (tmp_path / "cell_grades_20261208.json").write_text("{bad", encoding="utf-8")
+    h = pub.load_tier_history(tmp_path, "20261210")
+    assert h == {"nba|totals|full|live": ["green"] * 6}
+
+
+def test_cell_grades_route(tmp_path, monkeypatch):
+    import json
+    from datetime import datetime, timedelta, timezone
+    from flask import Flask
+    from syndicate.blueprints import model_scorecard as route
+    monkeypatch.setattr(route, "_data_root", lambda: tmp_path)
+    app = Flask(__name__)
+    app.register_blueprint(route.model_scorecard_bp)
+    http = app.test_client()
+    assert http.get("/api/evaluation/cell-grades").get_json() == {"available": False}
+    path = tmp_path / "evaluation" / "cell_grades" / "cell_grades_latest.json"
+    path.parent.mkdir(parents=True)
+    doc = {"expires_at": (datetime.now(timezone.utc) + timedelta(hours=5)).isoformat(),
+           "rows": [{"cell_key": "nba|totals|full|live"}, {"cell_key": "nhl|totals|full|live"}],
+           "disagreements": {"rail_tier_pending": [{"cell_key": "nhl|a|b|c"}, {"cell_key": "nba|a|b|c"}],
+                             "conflicts": []}}
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert len(http.get("/api/evaluation/cell-grades").get_json()["rows"]) == 2
+    f = http.get("/api/evaluation/cell-grades?sport=nba").get_json()
+    assert [r["cell_key"] for r in f["rows"]] == ["nba|totals|full|live"]
+    assert f["disagreements"]["rail_tier_pending"] == [{"cell_key": "nba|a|b|c"}]
+    doc["expires_at"] = "2000-01-01T00:00:00+00:00"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert http.get("/api/evaluation/cell-grades").get_json() == {"available": False}

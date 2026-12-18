@@ -87,6 +87,24 @@ def collect(root: Path) -> tuple[list[dict], dict]:
     return rows, sources
 
 
+def load_tier_history(out_dir: Path, today: str, days: int = cg.RAIL_STABLE_DAYS - 1) -> dict[str, list[str | None]]:
+    """Shared tier per cell on the previous `days` dated files strictly older than `today` (YYYYMMDD), newest first.
+    Unreadable files are skipped; a cell absent from a file reads None for that day."""
+    files = sorted((p for p in out_dir.glob("cell_grades_[0-9]*.json")
+                    if p.stem.rsplit("_", 1)[-1].isdigit() and p.stem.rsplit("_", 1)[-1] < today), reverse=True)
+    docs: list[dict[str, str]] = []
+    for p in files:
+        if len(docs) >= days:
+            break
+        doc = cg.load_json(p)
+        if not isinstance(doc, dict) or not isinstance(doc.get("rows"), list):
+            continue
+        docs.append({r["cell_key"]: cg.unified_tier(r) for r in doc["rows"]
+                     if isinstance(r, dict) and r.get("rule") == "model" and r.get("cell_key")})
+    keys = {k for d in docs for k in d}
+    return {k: [d.get(k) for d in docs] for k in keys}
+
+
 def render_md(doc: dict) -> str:
     d = doc["disagreements"]
     out = [f"# Shared cell grade (SHADOW) {doc['generated_at']}", "", "Sources:"]
@@ -98,6 +116,10 @@ def render_md(doc: dict) -> str:
     out += ["", f"## Rail colour would change on {len(d['rail_tier_changes'])} game cells"]
     out += [f"- {r['cell_key']}: {r['rail_today']} -> {r['shared']} ({r['status']}; {r['basis']})"
             for r in d["rail_tier_changes"]]
+    pend = d.get("rail_tier_pending", [])
+    out += ["", f"## Rail colour change pending (not yet stable {doc['rule'].get('rail_stable_days')} days): {len(pend)} game cells"]
+    out += [f"- {r['cell_key']}: {r['rail_today']} -> {r['shared']} ({r['days_stable']}/{r['needed']} days)"
+            for r in pend[:20]]
     out += ["", f"## Prop PRICE EDGE badge would change on {len(d['prop_badge_changes'])} cells"]
     out += [f"- {r['cell_key']}: badge {'on' if r['badge_today'] else 'off'} -> {r['shared']} ({r['basis']}; "
             f"{r['games']} games)" for r in d["prop_badge_changes"]]
@@ -145,16 +167,18 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(strict, dict):
         # The certified rail / Bet slip live rules, one row each, graded on the strict read itself.
         rows += cg.rows_from_rail_rules(strict, str(strict_path))
-    doc = cg.build(rows, sources, strict=strict if isinstance(strict, dict) else None)
-    text = json.dumps(doc, indent=1, sort_keys=False, default=str)
     day = datetime.now(timezone.utc).strftime("%Y%m%d")
+    history = load_tier_history(out_dir, day)
+    doc = cg.build(rows, sources, strict=strict if isinstance(strict, dict) else None, tier_history=history)
+    text = json.dumps(doc, indent=1, sort_keys=False, default=str)
     _atomic_write(out_dir / "cell_grades_latest.json", text)
     _atomic_write(out_dir / f"cell_grades_{day}.json", text)
     md = render_md(doc)
     _atomic_write(out_dir / "cell_grades_latest.md", md)
     d = doc["disagreements"]
     print(f"[cell_grades] rows={len(rows)} sources=" + ",".join(f"{k}:{v['rows']}" for k, v in sources.items())
-          + f" rail_changes={len(d['rail_tier_changes'])} badge_changes={len(d['prop_badge_changes'])}"
+          + f" rail_changes={len(d['rail_tier_changes'])} rail_pending={len(d['rail_tier_pending'])}"
+          f" stake_changes={len(d['stake_multiplier_changes'])} badge_changes={len(d['prop_badge_changes'])}"
           f" registry_vs_scorecard={len(d['registry_vs_scorecard'])} conflicts={len(d['conflicts'])}"
           f" -> {out_dir}", flush=True)
     return 0
