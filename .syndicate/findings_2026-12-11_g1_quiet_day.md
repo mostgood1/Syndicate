@@ -128,3 +128,23 @@ The three new cells are not the college total calibration. Their rows started ca
 | wncaab spreads | 193 / 398 (12-11) | 298 / 1,128 (12-12, k 0.909) -> 0 / 1,027 (12-18, k 0.446) |
 
 This is the same ceiling as the college totals: once k / k_sd drops to about 2 or below, the k-carried interval swamps every edge. I have not read which load put `cell_cal` on pricing rows from 12-12 (cell-calibration lanes, #847; PR 257's post_mean was queued for the 12-22 window), so that is the open question for evaluation. Live is MAKER_ONLY until the 12-22 START, so these cells cannot bet now. At the restart they will price nothing unless that is the intended outcome.
+
+## 2026-12-19 ~12:45 PM CST: evaluation's answer (session a9fdc75f)
+- **No new load put `cell_cal` on these rows.** It comes from #847 (d), `SYNDICATE_CELL_CALIBRATION_LIVE_PROB=on`, loaded 12-08 08:41:18Z (BC-091), and from 12-08 on it carried the k_sd term in `cell_calibration.live_std_err`.
+  - A cell gets a stamp only once the nightly table refit (model-scorecard cron, 11:30Z, `reports/model_scorecard/model_cell_calibration.json`) SERVES it: the verdict must be overconfident and the cell must pass the optimizer's games/dates floor.
+  - These three cells entered the served table as the window filled. That matches stamps starting 12-12..12-14, but it is not measured: the table keeps no dated history.
+  - PR 257 (`SYNDICATE_CELL_K_SERVE`) is NOT loaded. The fleet env has no such key, so the served k is "upper", the CI upper bound.
+- **The table on 12-19, per cell:**
+
+| cell | served k | w* (best shrink) | 95% CI | games | k_sd |
+|---|---|---|---|---|---|
+| nba totals_alt live | 0.10 (floor) | -0.29 | [-0.50, -0.07] | 121 | 0.107 |
+| nba totals live | 0.18 | -0.29 | [-0.76, +0.19] | 174 | 0.242 |
+| nba spreads_alt live | 0.62 | +0.17 | [-0.26, +0.63] | 109 | 0.229 |
+| wncaab spreads live | 0.42 | -0.08 | [-0.57, +0.43] | 253 | 0.256 |
+
+- **Reading:** in all four cells the best held-out blend puts about zero weight (or negative weight) on the model's move away from the market. In nba totals_alt it is proven negative. Pricing nothing there IS the design: "a k the data barely supports cannot by itself clear the gate".
+- **Under PR 257's post_mean, k would be LOWER.** totals_alt and wncaab spreads go to the floor and spreads_alt to 0.17, so loading PR 257 on 12-22 prices these cells even less, not more.
+- **ncaab|totals is NOT cell_cal.** (d) skips college basketball totals (`_LIVE_PROB_SKIP`); #816 owns them.
+- **Recommendation:** zero pricing in these cells is intended; keep it. Pricing a narrower rule inside such a cell (e.g. a big-gap first-sighting rule) needs that rule's OWN measured k (Bet slip per-rule k, e1d17e311, default-off), not a looser cell k. Betting change no.
+
