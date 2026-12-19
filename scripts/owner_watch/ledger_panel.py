@@ -100,12 +100,12 @@ def panel(now: dt.datetime | None = None) -> str:
     try:
         doc = json.loads(CACHE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return head + "<p class='mute small'>first check running; it shows at the next build</p>"
+        return _sweep(now) + head + "<p class='mute small'>first check running; it shows at the next build</p>"
     at = dt.datetime.fromisoformat(doc["at"])
     age = (now - at).total_seconds()
     when = f"read {E(_ct(at))}" + (" <span class='bad'>(stale: the check has not run for over an hour)</span>"
                                    if age > STALE_S else "")
-    return _sims(doc.get("sims") or {}, when) + _matchups(doc, head, when)
+    return _sweep(now) + _sims(doc.get("sims") or {}, when) + _matchups(doc, head, when)
 
 
 def _sims(s: dict, when: str) -> str:
@@ -138,6 +138,30 @@ def _matchups(doc: dict, head: str, when: str) -> str:
         f"<li class='bad'>{E(f['verdict'].upper())} {E(f['sport'])}: {E(f['matchup'])} ({f.get('n', 0)} rail rows)"
         f"{' &mdash; ESPN has ' + E(f['espn']) if f.get('espn') else ''}</li>" for f in flagged)
     return head + line + (f"<ul class='feeds'>{rows}</ul>" if rows else "")
+
+
+SWEEP = Path(r"C:\SyndicateProd\dashboard_audit\latest.json")
+
+
+def _sweep(now: dt.datetime) -> str:
+    """Zero-AI dashboard sweep (scripts/dashboard_sweep.py, task SyndicateDashboardSweep, every 3 h)."""
+    head = ("<h4>Dashboard sweep <span class='mute'>aged, stale, OVERDUE and flagged callouts on every tab; "
+            "scripts/dashboard_sweep.py every 3 h, no Claude</span></h4>")
+    try:
+        doc = json.loads(SWEEP.read_text(encoding="utf-8"))
+        at = dt.datetime.fromisoformat(doc["at"])
+    except (OSError, ValueError, KeyError):
+        return head + "<p class='bad small'>no sweep file yet (task SyndicateDashboardSweep)</p>"
+    age_h = (now - at).total_seconds() / 3600
+    stale = " <span class='bad'>(stale: over 4 h)</span>" if age_h > 4 else ""
+    n = int(doc.get("count") or 0)
+    out = [head, f"<p class='small {'bad' if n else 'good'}'>{n} item(s), read {E(_ct(at))}{stale}"
+                 f"{' &mdash; sweep error: ' + E(doc.get('error', '')) if doc.get('rc') else ''}</p><ul class='small'>"]
+    for sec, lines in (doc.get("sections") or {}).items():
+        for ln in lines:
+            out.append(f"<li><span class='mute'>{E(sec)}</span> {E(ln)}</li>")
+    out.append("</ul>")
+    return "".join(out)
 
 
 def render(ctx: Any = None, out_dir: Any = None, ct_str: Any = None) -> str:
