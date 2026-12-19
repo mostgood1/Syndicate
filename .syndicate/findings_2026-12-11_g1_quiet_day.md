@@ -115,3 +115,16 @@ The sims are unchanged (200) and the median se is unchanged. The one join commit
 **Possible link to the decay finding (a hypothesis, untested):** the c fit weights every row of a game. The first-minute sightings carry the information (+0: +7..+17 pp; +2 min: about 0). A fit dominated by later rows would show a falling c even if the first sighting stays informative, and the forward G1 interim before the collapse read [+9.6, +29.5] pp. Fitting c on first sightings, or by time since the gap opened, is the college-basketball owner's call. It is a betting change (it changes what prices).
 
 The forward G1 pre-registration (12-11..12-24) will starve: 116 sightings / 54 games so far, against the >= 150 games needed. It stays on the books. HOLD and extend per its rule.
+
+## 2026-12-19 ~1:30 PM CST: the same collapse in three more live cells, from the per-cell k (`cell_cal`)
+`railmon/evcheck/priceable_share.py` (new, no AI) is now in the nightly close as `priceable ...` lines. It compares each live cell's full-game priceable share for the day with the prior 7 days. On 12-18 it raised ALARM on ncaab|totals, wncaab|spreads, nba|spreads_alt and nba|totals_alt. nba|totals (main) also fell, from 7.8% to 0%.
+
+The three new cells are not the college total calibration. Their rows started carrying a live per-cell k stamp (`cell_cal`: cell, k, k_sd) on 12-12 to 12-14, and from then every withheld row is `prob_interval_swamps_edge`:
+
+| cell | before the stamp | with the stamp |
+|---|---|---|
+| nba totals_alt | 16,647 / 20,446 (12-12) | 0 every day 12-13..12-18; k 0.278 -> 0.110 -> 0.100 (the floor), k_sd 0.105-0.112 |
+| nba spreads_alt | 9,737 / 13,319 (12-13) | 2,037 / 23,531 (12-14) -> 7 / 11,753 (12-18); k 0.578 -> 0.419 |
+| wncaab spreads | 193 / 398 (12-11) | 298 / 1,128 (12-12, k 0.909) -> 0 / 1,027 (12-18, k 0.446) |
+
+This is the same ceiling as the college totals: once k / k_sd drops to about 2 or below, the k-carried interval swamps every edge. I have not read which load put `cell_cal` on pricing rows from 12-12 (cell-calibration lanes, #847; PR 257's post_mean was queued for the 12-22 window), so that is the open question for evaluation. Live is MAKER_ONLY until the 12-22 START, so these cells cannot bet now. At the restart they will price nothing unless that is the intended outcome.
