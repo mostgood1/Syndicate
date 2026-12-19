@@ -86,3 +86,32 @@ A PASS makes this a case for a latency-first surface ("a gap just opened" on the
 - Forward ledger G1 (days >= 12-11): n=114 over 52 games. Hit 0.702 vs fair 0.509, CI90 [+0.096, +0.295].
 - The look needs >= 150 games and is read on or after 12-25. At about 17 games a day, it reaches 150 around 12-20.
 - The rail sample since 12-01 keeps drifting down: n=116 / 90 games, hit-fair CI90 [-0.085, +0.078], realised at fair -1.0%. That is consistent with the decay finding. What the rail shows 0-20 min late has no edge.
+
+## 2026-12-19 ~12:30 PM CST: NCAAB live full totals stopped pricing after 12-13 (fleet ledger, read-only)
+Forward ledger G1 sightings were 79 on 12-12, 25 on 12-13, 1 on 12-14, 0 on 12-15, 1 on 12-16 and 0 on 12-17/12-18. The cause is not the slate size. 12-15 had 12,930 full-totals rows with an edge, 12-18 had 8,187.
+
+Every withheld row on those days carries `prob_interval_swamps_edge`.
+
+| slate | total_cal c (as_of) | priceable / rows with edge |
+|---|---|---|
+| 11-25 | 0.296 (fitted) | 4,591 / 20,462 (22%) |
+| 12-01 | 0.274 | 6,475 / 22,755 (28%) |
+| 12-08 | 0.280 (level zero) | 8,336 / 17,780 (47%) |
+| 12-11 | 0.262 | 2,240 / 5,422 (41%) |
+| 12-12 | 0.239 | 7,099 / 31,604 (22%) |
+| 12-13 | 0.221 | 770 / 8,435 (9%) |
+| 12-14 | 0.198 | 9 / 3,344 |
+| 12-15 | 0.200 | 40 / 12,867 |
+| 12-16 | 0.203 | 12 / 9,601 |
+| 12-17 | 0.167 | 0 / 4,374 |
+| 12-18 | 0.174 | 0 / 8,187 |
+
+The gate itself is unchanged and applied consistently: every row is withheld exactly when |edge| < sigma (2) * prob_std_err. What changed is the ceiling on |edge| / (2 se). Its p99 was 1.16 on 12-12, 0.95 on 12-14/16 and 0.80 on 12-18.
+
+That fits the calibration's own error model. `total_prob_calibration.std_err` scales the sim error by c and adds the fit's (a, c) uncertainty at the line's disagreement x. For a large x the ratio tends to roughly c / sd(c), so once the daily-refit c is no longer about 2 sd from 0, no NCAAB live total can clear. I did not read var_c directly: the WSL hop timed out, with the host under disk pressure. Treat the mechanism as a strong reading of the ratio ceiling, not a measured sd.
+
+The sims are unchanged (200) and the median se is unchanged. The one join commit in the 12-14 build range (0caf493c3) is record-only.
+
+**Possible link to the decay finding (a hypothesis, untested):** the c fit weights every row of a game. The first-minute sightings carry the information (+0: +7..+17 pp; +2 min: about 0). A fit dominated by later rows would show a falling c even if the first sighting stays informative, and the forward G1 interim before the collapse read [+9.6, +29.5] pp. Fitting c on first sightings, or by time since the gap opened, is the college-basketball owner's call. It is a betting change (it changes what prices).
+
+The forward G1 pre-registration (12-11..12-24) will starve: 116 sightings / 54 games so far, against the >= 150 games needed. It stays on the books. HOLD and extend per its rule.
