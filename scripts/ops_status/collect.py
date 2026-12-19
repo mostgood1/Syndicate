@@ -174,9 +174,10 @@ def redis_command(*parts: str, host: str = "127.0.0.1", port: int = 6379) -> byt
     if tuple(parts) not in allowed:
         raise ValueError(f"redis command not allowed: {parts}")
     payload = f"*{len(parts)}\r\n" + "".join(f"${len(p)}\r\n{p}\r\n" for p in parts)
-    with socket.create_connection((host, port), timeout=3) as sock:
+    # 10 s, not 3: 67 of ~1,312 runs 12-14..12-19 timed out at 3 s on a busy host (Redis answered on retry).
+    with socket.create_connection((host, port), timeout=10) as sock:
         sock.sendall(payload.encode())
-        sock.settimeout(3)
+        sock.settimeout(10)
         chunks, data = [], b""
         while True:
             chunk = sock.recv(65536)
@@ -225,14 +226,21 @@ def read_host() -> dict[str, Any]:
             "c_free_gb": round(disk.free / gb, 1)}
 
 
-def read_tasks() -> list[dict[str, Any]]:
-    script = ("Get-ScheduledTask | Where-Object { $_.TaskName -like 'Syndicate*' } | ForEach-Object { "
+TASKS_REFRESH_S = 15 * 60
+TASKS_TIMEOUT_S = 45
+
+
+def _query_tasks() -> list[dict[str, Any]]:
+    # `-TaskName 'Syndicate*'` filters inside the cmdlet (about 1 s here) instead of piping every task through
+    # Where-Object. The child inherits this run's Idle class and starved under host memory pressure: 261 of ~1,312
+    # runs 12-14..12-19 timed out at 60 s, the cause of nearly all SLOW_RUN lines.
+    script = ("Get-ScheduledTask -TaskName 'Syndicate*' | ForEach-Object { "
               "$i = Get-ScheduledTaskInfo -InputObject $_; [pscustomobject]@{ name=$_.TaskName; state=[string]$_.State; "
               "last_run=$i.LastRunTime.ToUniversalTime().ToString('s'); last_result=$i.LastTaskResult; "
               "next_run=if ($i.NextRunTime) { $i.NextRunTime.ToUniversalTime().ToString('s') } else { $null } } } "
               "| ConvertTo-Json -Compress")
     out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-                         capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW)
+                         capture_output=True, text=True, timeout=TASKS_TIMEOUT_S, creationflags=NO_WINDOW)
     rows = json.loads(out.stdout or "[]")
     rows = rows if isinstance(rows, list) else [rows]
     for row in rows:
@@ -240,6 +248,28 @@ def read_tasks() -> list[dict[str, Any]]:
         # 0 = success, 267009 = running, 267011 = not yet run; a task that is Running now is fine whatever its last code
         row["ok"] = result in (0, 267009, 267011) or row.get("state") == "Running"
     return sorted(rows, key=lambda r: (r.get("ok", False), r.get("name") or ""))
+
+
+def read_tasks(cache_path: Path, *, now: float | None = None,
+               query: Callable[[], list[dict[str, Any]]] = _query_tasks) -> dict[str, Any]:
+    """Windows tasks, re-queried at most every TASKS_REFRESH_S; a failed query serves the last good list as stale."""
+    now = time.time() if now is None else now
+    try:
+        cached = json.loads(cache_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cached = {}
+    if cached.get("rows") is not None and now - float(cached.get("at") or 0) < TASKS_REFRESH_S:
+        return {"rows": cached["rows"], "queried_at": cached.get("queried_at"), "stale": False}
+    try:
+        rows = query()
+    except Exception as exc:
+        if cached.get("rows") is None:
+            raise
+        return {"rows": cached["rows"], "queried_at": cached.get("queried_at"), "stale": True,
+                "stale_reason": f"{type(exc).__name__}"}
+    queried_at = _iso(_now())
+    write_atomic(cache_path, json.dumps({"at": now, "queried_at": queried_at, "rows": rows}))
+    return {"rows": rows, "queried_at": queried_at, "stale": False}
 
 
 _SIMS_CACHE: dict[str, Any] = {}
@@ -345,9 +375,10 @@ def render(status: dict[str, Any]) -> str:
         _table(["sport", "games", "not final", "no sim"], [[k, v["games"], v["not_final"], v["no_sim"]] for k, v in sorted(d["per_sport"].items())])
         + f"<p class=m>board published {_e(d.get('published_at'))}; {_e(d.get('missing_total'))} without a sim</p>"
         + _table(["sport", "game", "state", "start"], [[m["sport"], m["matchup"], m["state"], m["start"]] for m in d["missing"][:30]]))))
-    parts.append(_card("Windows tasks (Syndicate*)", s["tasks"], lambda d: _table(
-        ["task", "state", "last run (UTC)", "result", "next run (UTC)"],
-        [[("" if r.get("ok") else "FAIL ") + str(r.get("name")), r.get("state"), r.get("last_run"), r.get("last_result"), r.get("next_run")] for r in d])))
+    parts.append(_card("Windows tasks (Syndicate*)", s["tasks"], lambda d: (
+        f"<p class=m>queried {_e(d.get('queried_at'))}" + (" (STALE: the latest query failed)" if d.get("stale") else "") + "</p>"
+        + _table(["task", "state", "last run (UTC)", "result", "next run (UTC)"],
+                 [[("" if r.get("ok") else "FAIL ") + str(r.get("name")), r.get("state"), r.get("last_run"), r.get("last_result"), r.get("next_run")] for r in d["rows"]]))))
     parts.append(_card("Alerts (email)", s["alerts"], lambda d: (
         f"<p>Last sent {_e(d.get('last_sent_at'))}; queued {len(d['queued'])}.</p>"
         + _table(["queued kind", "subject", "at"], [[q["kind"], q["subject"], q["at"]] for q in d["queued"]])
@@ -382,7 +413,7 @@ def collect(home: Path, base_url: str, local_dir: Path) -> dict[str, Any]:
         "host": section(read_host),
         "builds": section(lambda: read_builds(home)),
         "missing_sims": section(lambda: read_missing_sims(base_url, local_dir / "missing_sims_cache.json")),
-        "tasks": section(read_tasks),
+        "tasks": section(lambda: read_tasks(local_dir / "tasks_cache.json")),
         "alerts": section(lambda: read_alerts(home)),
         "surfaces": section(read_surfaces),
     }

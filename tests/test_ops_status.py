@@ -116,7 +116,27 @@ def test_render_shows_errors_and_escapes(tmp_path):
         "fleet": {"read_at": "t", "error": "OSError: <boom>"},
         "roles": {"read_at": "t", "data": {}}, "redis": {"read_at": "t", "error": "x"},
         "host": {"read_at": "t", "error": "x"}, "builds": {"read_at": "t", "data": {"stages": []}},
-        "missing_sims": {"read_at": "t", "error": "x"}, "tasks": {"read_at": "t", "data": []},
+        "missing_sims": {"read_at": "t", "error": "x"}, "tasks": {"read_at": "t", "data": {"rows": [], "stale": True}},
         "alerts": {"read_at": "t", "error": "x"}, "surfaces": {"read_at": "t", "data": []}}}
     page = collect.render(status)
     assert "Unavailable: OSError: &lt;boom&gt;" in page and "<boom>" not in page
+
+
+def test_tasks_cached_between_refreshes_and_stale_on_failure(tmp_path):
+    cache = tmp_path / "tasks.json"
+    calls = {"n": 0}
+
+    def ok():
+        calls["n"] += 1
+        return [{"name": "Syndicate x", "ok": True}]
+
+    def boom():
+        raise TimeoutError("slow")
+
+    first = collect.read_tasks(cache, now=1000.0, query=ok)
+    assert first["rows"][0]["name"] == "Syndicate x" and not first["stale"] and calls["n"] == 1
+    assert collect.read_tasks(cache, now=1000.0 + 60, query=boom)["stale"] is False  # inside the refresh window
+    late = collect.read_tasks(cache, now=1000.0 + collect.TASKS_REFRESH_S + 1, query=boom)
+    assert late["stale"] is True and late["rows"][0]["name"] == "Syndicate x"
+    with pytest.raises(TimeoutError):
+        collect.read_tasks(tmp_path / "none.json", now=0.0, query=boom)
