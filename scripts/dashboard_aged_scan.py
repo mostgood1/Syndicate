@@ -23,8 +23,12 @@ def _h2t(src_path, out_path):
 pages = {"owners": r"C:\SyndicateProd\owner_watch\index.html", "engine": r"C:\tmp\elp\engine_watch\engine_watch.html",
          "rail": r"C:\SyndicateProd\railmon\railwatch\index.html", "portfolio": r"C:\SyndicateProd\portfolio_watch\page\dashboard.html"}
 for k, p in pages.items():
+    out = os.path.join(D, f"da_{k}.txt")
     if os.path.exists(p):
-        _h2t(p, os.path.join(D, f"da_{k}.txt"))
+        _h2t(p, out)
+    else:
+        print(f"!! {k} page MISSING: {p}")
+        open(out, "w", encoding="utf-8").write("")
 ow = open(os.path.join(D, "da_owners.txt"), encoding="utf-8").read().splitlines()
 print("== OWNERS needs attention")
 for i, l in enumerate(ow):
