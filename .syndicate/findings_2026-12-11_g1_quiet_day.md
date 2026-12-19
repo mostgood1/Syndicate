@@ -148,3 +148,8 @@ This is the same ceiling as the college totals: once k / k_sd drops to about 2 o
 - **ncaab|totals is NOT cell_cal.** (d) skips college basketball totals (`_LIVE_PROB_SKIP`); #816 owns them.
 - **Recommendation:** zero pricing in these cells is intended; keep it. Pricing a narrower rule inside such a cell (e.g. a big-gap first-sighting rule) needs that rule's OWN measured k (Bet slip per-rule k, e1d17e311, default-off), not a looser cell k. Betting change no.
 
+
+## 2026-12-19 ~1:30 PM CST: both owners answered — the zeros are intended
+- **college-basketball (de6a03fc3).** The first-half c fell to 0.00 for 12-12..12-18; the second half holds 0.20-0.43. Neither a per-half c nor a first-sighting c is worth serving today. My own lead covers serving the gap age honestly, gated on the G1 forward pass.
+- **evaluation (51a3d2027).** The #847(d) k-uncertainty term loaded on 12-08, and each cell got its stamp once its 25-day window filled. The held-out blend gives the model's move about 0 or negative weight in all four cells (nba totals_alt -0.29 [-0.50, -0.07]). Narrow rules price through the Bet slip per-rule k (e1d17e311).
+- `priceable_share.py` now prints those five cells as `known(<owner ref>)` rather than ALARM, so a new collapse elsewhere still stands out. Both leads are answered.
