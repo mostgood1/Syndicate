@@ -944,6 +944,9 @@ class ScheduledJob:
     # never relaunched. `last_run_date` is stamped on every start, so the watchdog's "has not run
     # today" check reads it like a daily job due at hour:minute.
     every_minutes: int | None = None
+    # Stagger (default OFF; SYNDICATE_JOB_STAGGER=on in the supervisor env): an interval job is only due once the
+    # minute-of-its-period is >= phase_minute, so the hourly jobs stop starting on the same tick after every restart.
+    phase_minute: int = 0
 
 
 # Render cron jobs that were created in the dashboard, not in render.yaml, plus
@@ -1070,7 +1073,7 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # Places NO order (no order module is importable from it; a test pins that). HOURLY because venue_odds keeps
     # only the last 48 points per ticker and game-day markets fill that in ~2h; hourly never exceeded 39.
     # The evaluation takes its pre-registered looks once a day, after the night's results settle.
-    ScheduledJob("kalshi-maker-shadow", 0, 0, ("scripts/run_kalshi_maker_shadow.py",), every_minutes=60),
+    ScheduledJob("kalshi-maker-shadow", 0, 0, ("scripts/run_kalshi_maker_shadow.py",), every_minutes=60, phase_minute=3),
     ScheduledJob("kalshi-maker-shadow-eval", 12, 30, ("scripts/evaluate_kalshi_maker_shadow.py",)),
     # `min-ev-tuner-readout` (lane `min-ev-tuner-readout-fleet`, 2026-10-22): the min_ev tuner's daily shadow
     # readout as a dated artifact, reports/intelligence/min_ev_tuner_readout/<date>.json, with no Claude session
@@ -1099,7 +1102,7 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # INERT until SYNDICATE_KALSHI_COMBO_CAPTURE=on is in the env: absent = off, and off sends no request. The user
     # approved enabling it (2026-10-27); a checkout older than 6872eb2c must never run with the key set.
     ScheduledJob("kalshi-combo-capture", 0, 0, ("scripts/kalshi_combo_capture.py", "run", "--invoker", "supervisor"),
-                 every_minutes=60),
+                 every_minutes=60, phase_minute=17),
     # `evaluation-fair-tier` (lane `product-optimization-program`, evaluation owner, 2026-12-04, findings §14; fleet
     # ops asked for a job instead of the Owner Watch panel launching it): live pregame game-line ROI split by the
     # fair tier the board used (Pinnacle anchor vs median consensus), every sport, joined from the decision records.
@@ -1118,7 +1121,7 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
     # nfl_source/qb_status_<date>.json with E0 and E0_adj = E0 + 2.86 x. RECORD-ONLY: nothing served or bet reads it.
     # INERT until SYNDICATE_NFL_QB_CHANGE_ADJ=shadow is in the env: absent = off, and off sends no request. ~5 ESPN
     # GETs + 2 per team on a game day; reads the 68 MB pbp once per run (~20 s).
-    ScheduledJob("nfl-qb-status", 0, 0, ("scripts/capture_nfl_qb_status.py",), every_minutes=30),
+    ScheduledJob("nfl-qb-status", 0, 0, ("scripts/capture_nfl_qb_status.py",), every_minutes=30, phase_minute=7),
     # `kalshi-lip-pilot` (lane portfolio-monitor, F24; user 2026-12-14 "go on the portfolio S8"): the Kalshi
     # liquidity-reward maker pilot, syndicate/features/shared/kalshi_lip_pilot.py. INERT unless
     # SYNDICATE_KALSHI_LIP_PILOT is `shadow` (public GETs, places nothing) or `live` (post-only bids, $500 ceiling,
@@ -1148,10 +1151,18 @@ SCHEDULED_JOBS: tuple[ScheduledJob, ...] = (
 )
 
 
+def job_stagger_on(env: dict[str, str] | None = None) -> bool:
+    """`SYNDICATE_JOB_STAGGER=on` in the supervisor env turns on `ScheduledJob.phase_minute`. Absent = off."""
+    return str((env if env is not None else os.environ).get("SYNDICATE_JOB_STAGGER") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def job_is_due(
-    job: ScheduledJob, now: dt.datetime, last_run_date: str | None, last_started_at: str | None = None
+    job: ScheduledJob, now: dt.datetime, last_run_date: str | None, last_started_at: str | None = None,
+    stagger: bool = False,
 ) -> bool:
     if job.every_minutes:
+        if stagger and job.phase_minute and (now.minute % job.every_minutes) < job.phase_minute:
+            return False
         try:
             started = dt.datetime.fromisoformat(str(last_started_at))
         except (TypeError, ValueError):
@@ -1252,7 +1263,7 @@ def run_due_jobs(
                         continue
                 except ValueError:
                     pass
-        if not job_is_due(job, now, row.get("last_run_date"), row.get("started_at")):
+        if not job_is_due(job, now, row.get("last_run_date"), row.get("started_at"), stagger=job_stagger_on({**os.environ, **parse_env_file(settings.env_file)})):
             continue
         argv = [part.replace("{home}", str(settings.home)) for part in job.argv]
         log_path = settings.logs_dir / f"job-{name}.log"
