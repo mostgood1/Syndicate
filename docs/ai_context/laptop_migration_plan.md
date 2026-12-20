@@ -27,31 +27,27 @@ Do this first; nothing from the laptop is needed afterwards, since Syndicate's d
 **Recommendation (laptop dedicated to Syndicate): Ubuntu Server 24.04 LTS on bare metal.** No Chrome, no Claude desktop, no Windows Update reboots, no WSL layer, about 30 of 32 GB usable. The cost is porting the 35+ Windows tasks to systemd timers (about 2-3 days); do it during the paper week while the old PC stays live. If the MSI battery charge limit cannot be set on Linux (see section 3), fall back to Windows 11 + WSL2 on the laptop, which keeps every task unchanged.
 
 ## 2. What Amyn does by hand
-1. Plug the laptop into AC and wired Ethernet (USB-C adapter if needed); give the router a fixed address for it.
-2. Windows: sign in to OneDrive (the data archive and encrypted secrets live there); install the password manager (the secrets passphrase is there).
-3. Give the session access: Tailscale login (free), and approve the Claude desktop/remote session on the laptop.
-4. Decide the cutover date and say "go" for each stage (restore drill, paper run, cutover).
-Everything else is scripted by fleet ops.
+1. Section 0 (wipe and install, about 1.5 hours), with the laptop on AC power and wired Ethernet (USB-C adapter if needed); give the router a fixed address for it.
+2. Approve the laptop in Tailscale (one click) and tell fleet ops its name.
+3. Have the secrets passphrase from the password manager ready when fleet ops asks for it (typed once into the laptop's terminal, never sent to chat).
+4. Say "go" at each stage: restore drill, paper run, cutover.
+Everything else is done remotely by fleet ops.
 
-## 3. Laptop 24/7 settings (Ubuntu; the Windows equivalents are in section 0 step 7's fallback)
-- Ubuntu: unattended-upgrades for security only, with `Automatic-Reboot "false"` (reboots are a drained, planned `down`/`up`); blacklist redis-server from auto-upgrade (12-08 apt restarted Redis under the fleet).
-- systemd units: one for the fleet supervisor (restart always, starts at boot with no login), one timer per Windows task being ported.
-- Then the Windows-specific bullets below apply only to the fallback.
-- MSI Center: battery charge limit ("Best for battery", about 60%); never leave it at 100% on AC for months.
-- Power plan: sleep Never on AC, hibernate off (`powercfg /h off`), lid close = do nothing, USB selective suspend off, PCIe link state off.
-- BIOS: "restore on AC power loss" = on, if the A13V BIOS has it; otherwise a small UPS is the answer.
-- Windows Update: active hours 6 AM-2 AM and "no auto-restart with logged-on users"; the fleet task set to run whether logged on or not, with auto-logon as the fallback (this is gap list #1 a/b, which the laptop gets right from day one).
-- Fan profile Balanced, hard flat surface or cooling pad, dGPU not needed.
-- Defender exclusions for the WSL disk and the data root (scanning 113 GB costs CPU and I/O).
-- `.wslconfig`: memory=26GB, swap=8GB, autoMemoryReclaim=gradual; zswap trial from the 12-22 measurements.
-- Windows tasks to install first: the janitor, feed freshness, board build watch, boot check, fleet watchdog, ops status.
+## 3. Laptop 24/7 settings (Ubuntu)
+- Security updates only (`unattended-upgrades`), with `Automatic-Reboot "false"`; reboots are planned, drained `down`/`up`. Blacklist redis-server from auto-upgrade (12-08: apt restarted Redis under the fleet).
+- One systemd service runs the fleet supervisor (restart always, starts at boot with no login); one systemd timer per Windows task being ported (janitor, feed freshness, board build watch, boot check, ops status, dashboards, cheat sheets, rail watch).
+- Lid, sleep and hibernate off (section 0 step 7); BIOS "power on after AC loss"; a small UPS is the answer if the BIOS has no such option.
+- Battery: charge limit per section 0 step 7. If it cannot be set on Linux, use the Windows 11 + WSL2 fallback on this laptop: MSI Center limit, sleep Never, hibernate off, active hours 6 AM-2 AM with no auto-restart, fleet task "run whether logged on or not", `.wslconfig` memory=26GB, swap=8GB, Defender exclusions for the WSL disk.
+- Fan profile Balanced, hard flat surface or a cooling pad; the NVIDIA GPU stays unused.
 
 ## 4. Data, Redis and the secrets restore (this is the restore drill, gap #4)
-1. Install WSL Ubuntu-24.04, clone the repo, rebuild the venv (amd64 wheels), install Redis.
-2. **Secrets:** download the newest `fleet-secrets-*.tar.gpg` from OneDrive, decrypt with the passphrase from the password manager, restore `local_production.env` and `fleet_env/*.json`. Time every step and write the real steps into the runbook.
-3. **Data:** copy the latest OneDrive `SyndicateBackup/<ts>.tar.gz` (about 25 GB) and untar into `~/syndicate-prod/data`. This tests that the off-disk archive is actually restorable. Then rsync the delta from the live fleet over Tailscale/LAN (hard-link style, like the nightly snapshot) so the first copy is not the final one.
+There is no OneDrive client for Ubuntu, so the backups come from the old PC, which already syncs them, over Tailscale (`scp`/`rsync`).
+1. On the laptop: clone the repo, build the venv (amd64 wheels), install Redis.
+2. **Secrets:** copy the newest `fleet-secrets-*.tar.gpg` from the old PC's OneDrive folder, decrypt with the passphrase, restore `local_production.env` and `fleet_env/*.json`. Time every step and write the real steps into the runbook.
+3. **Data:** copy the latest `SyndicateBackup/<ts>.tar.gz` (about 25 GB) and untar into `~/syndicate-prod/data`; this proves the off-disk archive is restorable. Then rsync the delta from the live fleet (hard-link style, like the nightly snapshot) so the first copy is not the final one.
 4. **Redis:** restore from the snapshot inside that archive for the drill; for the cutover use a fresh `.rdb` dumped after the drain.
-5. Pass criteria: healthz 200, board builds, Redis dbsize matches the source within the drain's own writes, a diff of artifact counts per sport, the fleet boot check green.
+5. Pass criteria: healthz 200, board builds, Redis dbsize matches the source within the drain's own writes, artifact counts per sport match, the fleet boot check is green.
+6. Backups going forward: the laptop's nightly backup must reach OneDrive or another off-box copy. Options: `rclone` to OneDrive, or push to the old PC until it is retired. Decide before cutover; a live box with no off-box backup is not allowed.
 
 ## 5. Side-by-side paper run, then cutover (live money on exactly one host at a time)
 - **Side by side (about 7 days):** the laptop runs the full fleet in paper mode (the live arm switch unset; check it with `grep` of the env, not memory). The old PC stays LIVE. Compare daily: board rows, sim win probabilities, recommendations and CLV.
@@ -63,7 +59,7 @@ Everything else is scripted by fleet ops.
 This PC is ARM64; the laptop is x86-64. Python code is portable, but numpy/scipy/BLAS differ, so sim outputs can shift in the last digits. During the paper week, compare per game: |delta win probability| median and 99th percentile, any recommendation that flips side, any CLV or calibration shift. Proposed tolerance (Amyn decides): median under 0.2 pp, 99th percentile under 1 pp, 0 side flips on live-eligible bets. Inside it the move is "betting change no"; outside it, the move counts as a betting change and the 800-event gate restarts, so it must be Amyn's call.
 
 ## 7. Remote access and the later public path
-- **Now:** Tailscale on both PCs and the phone. RDP or the hub dashboards reach the laptop from anywhere; no ports opened on the router.
+- **Now:** Tailscale on both PCs and the phone. SSH and the hub dashboards reach the laptop from anywhere; no ports opened on the router.
 - **Later, public:** Cloudflare Tunnel (no open port) in front of the read-only `/ops` and board pages, with an access policy (email one-time codes or Google SSO) and rate limits; no ops actions or order endpoints are exposed. That is gap list #12. Betting keys stay on the laptop; nothing public can reach them. A full cloud host (not just a tunnel) would still need the venue location checks and the secrets plan.
 
 ## 8. Timeline
