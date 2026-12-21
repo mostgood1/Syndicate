@@ -1035,6 +1035,16 @@ status now reads `rejected` for all 40.) 63 settled fills (36 won), $330.99 stak
 taker_cost=0.0`. The 12-08 RUTG fill predates the retained logs (oldest 12-10 03:47Z); the ledger covers it. 0 `FAIR_CANCEL`.
 Maker shadow 12-14: 1,316 counted, all `CONTINUE`; soccer:totals (778 settled) still has only its 11-23 look.
 
+## s18. Test B LOOK 8 (NOT RUN: join OOM) + 2026-W51 `[read 2026-12-21 15:04-15:40Z, fleet ledger, read-only; scheduled Monday read]`
+
+- **Test B LOOK 8: no arm table this week.** `pinnacle_edge_deciles.py quotes` was SIGKILLed (exit 137) twice. The first run overlapped my state reads. The second ran alone at ~5.4 GB RSS with ~1 GB free; the WSL VM is 15 GB and the fleet held ~11.8 GB. No `join_20261221.json`, so no testb. The LOOK 7 verdicts (2026-12-14) stand: P1 FUTILITY, P2 CONFIRMED. Chunking the join (as W50 did) needs a wrapper that does not exist in the script. Owed: a memory-safe LOOK 8 join; coordinator decision.
+- **Weekly P&L (ledger report, 2026-12-14..12-21, by submitted_at):** live settled bets 0 ($0). The ladder/paper headline is not live money: ladder polymarket pregame n 3,939 / 436 g / $3,939, -2.1% [-5,+1]; ladder kalshi pregame n 3,738 / 429 g / $3,738, -2.0% [-5,+1]; paper kalshi pregame n 68 / 43 g, -15.7% [-32,-0] LOSES.
+- **Gate:** 70 cells, 7 tripped, the same 7 as before (latest tripped_at 2026-11-29). 0 new trips.
+- **Maker pilot:** 0 posts this week; last submit 2026-12-13T13:35:07Z. All-time 104 posts / 63 filled / 40 rejected / 1 failed. Settled 63 (36 won / 27 lost). Held +$7.28 vs realised +$0.92 on $330.99 staked. 0 taker-like fills (proxy: no fill at or above the submit-time ask). Stop rule not triggered.
+- **Maker shadow:** counted_orders 1404 (12-21 12:30Z). soccer:totals one look at n 210 (threshold 200), CONTINUE.
+- **Nightly flags (2026-12-21, 13:32Z):** 212 flags, 184 LOSES / 28 EDGE; 22 new, 14 cleared. Live-book EDGE: live|kalshi|ncaaf|spread|40-55c|pregame n 100 +13.5% [+1.3,+25.5]; live|kalshi|nhl|h2h|55-75c|in_game n 17 +25.9% [+0.2,+48.6]. Both are single cells among ~70 tested: unconfirmed. ladder|polymarket|ncaab|h2h|75c+|in_game EDGE cleared.
+- Full report: `weekly_2026-W51.md` in the side-session-notes folder.
+
 ## s5. Running it
 
 **NIGHTLY JOB (built 2026-10-24, NOT LIVE until the coordinator's restart).**
