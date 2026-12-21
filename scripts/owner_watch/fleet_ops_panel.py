@@ -239,6 +239,19 @@ def render(ctx: dict[str, Any], out_dir: Path, ct_str: Any) -> str:
     hub_state = "ok" if hub_ok and hub_lag is not None and hub_lag <= 12 else "stale"
     hb.append(f"<tr><td>{_dot(hub_state)}dashboard hub rebuild{'' if hub_ok else ' (last run not ok)'}</td>"
               f"<td class='mute'>Windows task</td><td>{_age_min(hub_ts, now)}</td><td class='mute'>12 min</td></tr>")
+    # feed freshness alarm (Windows task `Syndicate feed freshness`, hourly): last run age + feeds in breach
+    ff_log = r"C:\SyndicateProd\ops_status\feed_freshness.log"
+    try:
+        ff_ts = os.path.getmtime(ff_log)
+        ff_lines = _tail(ff_log, 60)
+        ff_bad = sum(1 for l in ff_lines[-24:] if l.startswith(("STALE", "MISSING")))
+    except OSError:
+        ff_ts, ff_bad = None, -1
+    ff_lag = None if ff_ts is None else (now - ff_ts) / 60
+    ff_state = "ok" if ff_lag is not None and ff_lag <= 90 and ff_bad == 0 else "stale"
+    hb.append(f"<tr><td>{_dot(ff_state)}feed freshness alarm"
+              f"{'' if ff_bad == 0 else (' (no log)' if ff_bad < 0 else f' ({ff_bad} feeds stale)')}</td>"
+              f"<td class='mute'>Windows task</td><td>{_age_min(ff_ts, now)}</td><td class='mute'>90 min</td></tr>")
     parts.append("<h4>Loop heartbeats <span class='mute'>newest marker line in the log tail (~30-60 min); "
                  "game-driven loops go quiet with no games on</span></h4><table class='narrow'><thead><tr><th>loop</th>"
                  "<th>role</th><th>last</th><th>stale after</th></tr></thead><tbody>" + "".join(hb) + "</tbody></table>")
