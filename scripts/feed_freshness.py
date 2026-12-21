@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -86,9 +87,11 @@ def read_fleet(globs: list[str], retries: int = 4) -> dict[str, list[float]]:
     import time
 
     last = ""
+    # On the laptop (Linux) the data root is local: run the same reader directly, no wsl hop (2026-12-21 laptop move).
+    argv = ([sys.executable, "-c", _REMOTE, json.dumps(globs)] if os.name != "nt"
+            else ["wsl", "--", "python3", "-c", _REMOTE, json.dumps(globs)])
     for _ in range(retries):
-        r = subprocess.run(["wsl", "--", "python3", "-c", _REMOTE, json.dumps(globs)],
-                           capture_output=True, timeout=120)
+        r = subprocess.run(argv, capture_output=True, timeout=120)
         if r.returncode == 0:
             return json.loads(r.stdout.decode("utf-8", "replace"))
         last = (r.stdout + r.stderr).decode("utf-16-le", "ignore") + r.stderr.decode("utf-8", "ignore")
@@ -113,7 +116,8 @@ def judge(found: dict[str, list[float]], now: dt.datetime, feeds=FEEDS) -> list[
     return rows
 
 
-STATE = Path(r"C:\SyndicateProd\ops_status\feed_freshness_state.json")
+STATE = (Path(r"C:\SyndicateProd\ops_status\feed_freshness_state.json") if os.name == "nt"
+         else Path.home() / "syndicate-prod" / "run" / "feed_freshness_state.json")
 REMAIL_HOURS = 6
 
 
