@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -21,8 +22,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 
-LOG = Path(r"\\wsl.localhost\Ubuntu-24.04\home\amyn\syndicate-prod\logs\refresh-worker.log")
-STATE = Path(r"C:\SyndicateProd\ops_status\board_build_watch_state.json")
+if os.name == "nt":
+    LOG = Path(r"\\wsl.localhost\Ubuntu-24.04\home\amyn\syndicate-prod\logs\refresh-worker.log")
+    STATE = Path(r"C:\SyndicateProd\ops_status\board_build_watch_state.json")
+else:  # the laptop: local paths (2026-12-21 laptop move)
+    LOG = Path.home() / "syndicate-prod" / "logs" / "refresh-worker.log"
+    STATE = Path.home() / "syndicate-prod" / "run" / "board_build_watch_state.json"
 _LINE = re.compile(r"^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\s.*BOARD_BUILD_TIMING wall_s=([\d.]+).*?ok=(True|False)")
 
 
