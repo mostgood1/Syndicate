@@ -52735,3 +52735,15 @@ separate change with CLV consequences and was **not** made.
    With the rows gone the count is the only signal, so a bare total would read a
    second affected family as "a bigger number". Hence the `sport|market`
    breakdown.
+
+## `#884` — **FLEET EFFICIENCY AFTER THE LAPTOP MOVE: measure first, then consolidate** `[2026-12-21, lane fleet-ops-owner, user: "do it" after "do we need to make all of this more efficient first"]`
+
+STATUS: OPEN, **blocked on the 12-22 cutover** (todo/plan: `docs/ai_context/laptop_migration_plan.md`). User decision 12-21: do NOT make things more efficient
+before the move; the laptop is already ~6x faster (board builds 110-120 s on the laptop vs 625 / 1,059 s on the ARM host, 18 GB available).
+- **A. Port the 19 Windows tasks that write into the fleet's data** as they are
+  (`docs/ai_context/laptop_cutover_task_inventory.md`). Group A first for any task a live order reads (area owners confirm).
+- **B. Then measure what they cost on the laptop** (each starts Python and loads data separately) and consolidate the small ones. A rate, not a count.
+- **C. Memory ceiling** (`LIVE_ODDS_WORKER__SYNDICATE_LOCAL_MEMORY_LIMIT_MB=3072`; live-lens guard logs `low_headroom` whenever current memory > 3,072 MB; prod
+  readings 4.2-4.6 GB; 621 wnba + 610 mlb + 580 soccer refusals on 12-20..21). A raise to 3,500 would NOT fix it (readings exceed 3,500). Betting change: its own
+  LOAD YES, prepared for the 01-05 window; first prove whether a refused tick ever suppresses a bet. Leads owed to the soccer and live-rail owners.
+- **D. x86-vs-ARM numerics**: MLB (360/360), NHL, soccer bit-identical; NBA, NFL, college sims NOT run. Run them before relying on the laptop for those sports.
