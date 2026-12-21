@@ -59,6 +59,10 @@ DEFAULT_HOME = "~/syndicate-prod"
 DEFAULT_PASSPHRASE_FILE = "~/.syndicate-secrets-passphrase"
 ENV_FILE_NAME = "local_production.env"
 SNAPSHOT_DIR_NAME = "fleet_env"  # `render_env` before 2026-11-17
+#: Other secret files the fleet host needs and nothing else backs up (2026-12-21, laptop move): `secrets.env` (ODDS_API_KEY, ADMIN_TOKEN,
+#: CFBD_API_KEY: read by the alt-ladders and NBA-props tasks via --env-file) and `alerts.env` (SMTP login for the alert mailer). Included
+#: when present; their absence never refuses a backup.
+OPTIONAL_FILES = ("secrets.env", "alerts.env")
 MANIFEST_NAME = "MANIFEST.json"
 PREFIX, SUFFIX = "fleet-secrets-", ".tar.gpg"
 MIN_PASSPHRASE_CHARS = 16
@@ -95,7 +99,8 @@ def secret_files(home: Path) -> list[tuple[str, Path]]:
     snaps = sorted(p for p in snap_dir.iterdir() if p.is_file()) if snap_dir.is_dir() else []
     if not any(p.suffix == ".json" for p in snaps):
         raise Refused(EXIT_REFUSED, f"no {SNAPSHOT_DIR_NAME}/*.json under {home}")
-    return [(ENV_FILE_NAME, env_file)] + [(f"{SNAPSHOT_DIR_NAME}/{p.name}", p) for p in snaps]
+    extras = [(name, home / name) for name in OPTIONAL_FILES if (home / name).is_file()]
+    return [(ENV_FILE_NAME, env_file)] + extras + [(f"{SNAPSHOT_DIR_NAME}/{p.name}", p) for p in snaps]
 
 
 def check_passphrase_file(path: Path) -> Path:
