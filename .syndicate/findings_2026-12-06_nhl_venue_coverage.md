@@ -307,3 +307,26 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   - Fewer ties push the favourite's moneyline up. Fewer overtime goals push the total down.
   - The props output had the same 732 rows.
 - **Verdict.** The tie-weight switch is reachable on real inputs, and its direction matches the design. It is ready for 12-22 with LOAD YES.
+
+## 2026-12-21 ~10:30 AM CST: REGISTERED READ, tie weight 0.40 vs 0.7539 on 12-08..12-20 -- FAIL, 0.40 does NOT load
+
+- **Command.** `nice -n 19 ~/.venvs/syndicate/bin/python scripts/nhl_tie_weight_fit.py 2026-12-08 2026-12-20` on the fleet's data. The window argument is new and optional: it keeps only games in the window, and the default (all games) is unchanged. Rule as registered 12-08: rerun on games 12-08..12-20 only, which is out of sample for the fit. PASS if 0.40 beats 0.7539.
+- **Window:** 198 games. The actual regulation tie rate was **0.313** (it was 0.2096 on the 477 fit games). The model's mean tie is 0.255 at 0.7539 and about 0.21 at 0.40.
+- **3-way logloss on the window (lower is better):**
+
+  | tie_weight | logloss |
+  |---|---|
+  | 0.7539 (production) | **1.04109** |
+  | 0.65 | 1.04497 |
+  | 0.55 | 1.04966 |
+  | 0.45 | 1.05542 |
+  | 0.30 | 1.06650 |
+  | 0.00 | 1.10076 |
+
+  - **Production beats every lower weight in the window.** Monotone: the lower the weight, the worse the score.
+- **Walk-forward inside the window:** the first 90 games pick 0.40-0.50 (0.98258 vs 0.98531 at production), and the last 108 games (actual tie 0.389) go to production (1.08758 vs 1.12226 at 0.40).
+- **All-season check (675 games, 10-07..12-20):** actual tie 0.240. Production 0.97421, 0.65 0.97371, 0.55 0.97391, 0.45 0.97489. Production is within 0.0005 of the best, which is a flat optimum, not a mis-set weight.
+- **Verdict: FAIL.** The 0.40 fit was an artefact of a quiet stretch of regulation ties (0.21 over the first 477 games). Regulation ties then rose to 0.31 in the next 198. SYNDICATE_NHL_TIE_WEIGHT=0.40 is **withdrawn from the 12-22 window**. The switch stays on main, default-off, and unused.
+  - Caveat: the period lambdas come from `predictions_<date>.csv`, which is rewritten after games, and the 198 games are one window. Even so, the direction (production at or better than every lower weight) holds in all three cuts above.
+  - This also withdraws the OT-vs-Kalshi support (12-11): Kalshi's OT price (~0.20) and the model's tie ran together in a low-tie stretch, and that stretch is over.
+- **Betting change:** no.

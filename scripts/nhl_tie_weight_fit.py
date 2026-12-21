@@ -37,6 +37,9 @@ for p in sorted(glob.glob(D + "/processed/predictions_2026-1*.csv")):
         # the CSV period columns are pre-anchor; rescale so the settled total ~ production model_total (12-08 check)
         mt = float(r["model_total"]); k = (mt - 0.25) / (sum(hp) + sum(ap)) / CAL["regulation_scale"]; hp = [x*k for x in hp]; ap = [x*k for x in ap]
         games.append((dt, hp, ap, m[0][2], float(r.get("p_home_ml_raw") or r["p_home_ml"])))
+# Optional window (the registered 12-21 read: `... nhl_tie_weight_fit.py 2026-12-08 2026-12-20`): only games in it are scored.
+if len(sys.argv) == 3:
+    games = [g for g in games if sys.argv[1] <= g[0] <= sys.argv[2]]
 print("matched", len(games), "unmatched", unmatched, "e.g.", sample)
 def run(tw, check=False):
     ll = 0; ties = []; err = []
