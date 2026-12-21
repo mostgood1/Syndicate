@@ -13,7 +13,7 @@ Betting change: YES. Rehearsed: restore drill, smoke test (paper, 15+ h), x86-vs
     python scripts/deploy_claim.py acquire --service web --holder fleet-ops-owner      # then refresh-worker, live-odds-worker
     python scripts/deploy_preflight.py --service <svc> --holder fleet-ops-owner --target-commit <full sha of 062cc8562> \
         --betting-change yes --expect "<field>=<value>" --baseline "<field>=<value>" --baseline-read-at <UTC>
-Each service needs CLEAR within 15 min. (Fill `--expect`/`--baseline` from a fresh reading at the time; do not reuse one.)
+Each service needs CLEAR within 15 min. Field: `board_chips` from `python scripts/cutover_readings.py` on the OLD fleet (`--baseline board_chips=N --baseline-read-at <UTC>`), and `--expect board_chips=N` (a machine move changes nothing served; 405 = 405 measured 12-21). Fresh reading within 15 min each time; do not reuse one.
 
 ## 2. Drained stop of the old fleet (this PC)
     wsl -d Ubuntu-24.04 -- bash -lc 'cd ~/Syndicate && ~/.venvs/syndicate/bin/python scripts/local_production.py --home ~/syndicate-prod down'
