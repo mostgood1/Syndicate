@@ -238,3 +238,16 @@ def test_backup_subcommand_runs_the_secrets_step_after_the_data(tmp_path, monkey
     if ran:
         assert commands[0][1].endswith("fleet_secrets_backup.py")
         assert commands[0][-2:] == ["--out", str(tmp_path / "off" / "secrets")]
+
+
+def test_secrets_env_and_alerts_env_are_backed_up_when_present(home, passphrase, fake_gpg, tmp_path):
+    names = [n for n, _ in fsb.secret_files(home)]
+    assert "secrets.env" not in names and "alerts.env" not in names  # absent: never refused
+    (home / "secrets.env").write_text("ODDS_API_KEY=x\n", encoding="utf-8")
+    (home / "alerts.env").write_text("SYNDICATE_ALERT_SMTP_USER=a\n", encoding="utf-8")
+    names = [n for n, _ in fsb.secret_files(home)]
+    assert "secrets.env" in names and "alerts.env" in names
+    backup = Path(fsb.do_backup(home, tmp_path / "out", passphrase, keep=5)["path"])
+    target = tmp_path / "restored2"
+    fsb.do_restore(backup, target, passphrase, live_home=home)
+    assert (target / "secrets.env").read_bytes() == (home / "secrets.env").read_bytes()
