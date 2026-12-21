@@ -420,3 +420,13 @@ Ran the registered commands unchanged: `nhl_live_cell_grade.py lines --start 202
 - **PASS:** CI95 upper < 0 AND LODO < 0, on >= 40 games. **FAIL:** CI upper >= 0 on >= 40 games. **INCONCLUSIVE:** < 40 games, which extends once to 2027-02-08 with no other change.
 - **On PASS:** it goes to the live rail owner as a green-cell candidate. That is a betting change (window + LOAD YES). Nothing changes before then.
 - The registered 12-23 any-sighting test (games 12-09..12-22) stands unchanged. That rule includes first sightings and all periods, so the two tests do not grade the same population.
+
+## 2026-12-21 ~10:15 AM CST: REGISTERED READ, live totals over-lean cell (>= 25 pp, strict, 12-07..12-20) -- INCONCLUSIVE; live totals pricing stays off
+
+`nhl_live_cell_grade.py totals-cells --start 2026-12-07 --end 2026-12-20 --strict`: 583 rows, 103 games.
+
+- **Registered cell (over-lean gap 0.25-1):** **8 games**, fewer than the 30 the PASS rule needs, so INCONCLUSIVE. The pre-registered window had too few late-P3 over-lean events, and the in-sample 31-game cell (-0.181) does not replicate yet.
+- **Cell read above it:** over-lean 0.15-0.25: 15 games, 0.10-0.15: 18 games, first sighting per game: 32 games at +0.0062 [-0.0595, +0.0755], LODO +0.028. None passes.
+- **Whole live totals population loses to the market:** ALL +0.0110 [+0.0005, +0.0218], LODO +0.0131 (LOSE), 103 games. The model-under-by-10pp cell loses at +0.0422 [+0.0055, +0.0815], 64 games.
+- **Verdict:** `SYNDICATE_NHL_LIVE_TOTALS_PRICING` does NOT load at the 12-22 window. The rule stays one extension (window to 01-04 for the 25 pp cell, no other change) or a close. I extend the window once to 01-04, read on or after 01-05; if it is still under 30 games it closes.
+- **Betting change:** no.
