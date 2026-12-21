@@ -1,0 +1,47 @@
+# Laptop cutover runbook, 12-22 window (fleet-ops-owner, written 2026-12-21)
+
+Window: Tue 2026-12-22 08:00Z-13:00Z (2-7 AM CST). LOAD YES: Amyn 2026-12-21 03:06Z, commit `062cc8562` ONLY (message id in the lanes.md fleet-ops-owner block).
+Laptop: `mostgood@100.121.106.115` (Tailscale), key `~/.ssh/syndicate_box_ed25519`. Old fleet: WSL `Ubuntu-24.04` on this PC.
+Betting change: YES. Rehearsed: restore drill, smoke test (paper, 15+ h), x86-vs-ARM MLB/NHL/soccer bit-identical, rsync delta 6 min 16 s.
+
+## 0. Preconditions (check at 07:30Z; any red = stop, stay on the old fleet)
+- `python scripts/betting_change.py window` says OPEN (not before 08:00Z).
+- Laptop healthy: healthz 200, watchdog green, last nightly backup OK AND present on OneDrive `SyndicateBackupLaptop` (read it back).
+- Old fleet: `check_deploy_safety.py` CLEAR (no in-flight MLB sim, no board build).
+
+## 1. Claims + preflight (from a worktree at origin/main)
+    python scripts/deploy_claim.py acquire --service web --holder fleet-ops-owner      # then refresh-worker, live-odds-worker
+    python scripts/deploy_preflight.py --service <svc> --holder fleet-ops-owner --target-commit <full sha of 062cc8562> \
+        --betting-change yes --expect "<field>=<value>" --baseline "<field>=<value>" --baseline-read-at <UTC>
+Each service needs CLEAR within 15 min. (Fill `--expect`/`--baseline` from a fresh reading at the time; do not reuse one.)
+
+## 2. Drained stop of the old fleet (this PC)
+    wsl -d Ubuntu-24.04 -- bash -lc 'cd ~/Syndicate && ~/.venvs/syndicate/bin/python scripts/local_production.py --home ~/syndicate-prod down'
+Disable the supervisor launcher BEFORE it can restart: `Disable-ScheduledTask SyndicateLocalProduction`, `Disable-ScheduledTask SyndicateFleetWatchdog`.
+Confirm nothing is running (`ps`), Redis stopped (consistent dump written by `down`).
+
+## 3. Copy state to the laptop (old fleet is DOWN, so this is consistent)
+    # data delta (rehearsal: 6 min 16 s, 42k files / 9.8 GB), from WSL with ~/.ssh/laptop_cutover
+    rsync -a --delete-after ~/syndicate-prod/data/ mostgood@100.121.106.115:/home/mostgood/syndicate-prod/data/
+    # redis: the dump/AOF dir
+    rsync -a ~/syndicate-prod/redis/ mostgood@100.121.106.115:/home/mostgood/syndicate-prod/redis/
+Stop the laptop's paper supervisor first: `systemctl --user stop syndicate-prod` (it runs `down` itself). Redis must be stopped before its dir is replaced.
+
+## 4. Go live (laptop)
+    ~/cutover/go_live.sh        # installs the live drop-in (up --allow-live-execution), restarts under systemd, prints "money:"
+Expect `money: LIVE`. Then `~/syndicate-tasks/enable_all.sh` (13 ported tasks) and `systemctl --user enable --now syndicate-offsite-sync.timer` is already on.
+Undo / paper: `~/cutover/back_to_paper.sh`.
+
+## 5. Verify (read these, do not infer)
+healthz 200; first board build `ok=True`; live-odds log shows ticks; Kalshi lip pilot NOT `WOULD_POST` (it is live now); ledger writes land;
+watchdog green; web poll answering; `redis-cli dbsize` close to the copied dump.
+
+## 6. Record
+`betting_change.py add --kind yes --loaded-at <UTC the roles picked it up> --what "fleet moved to the laptop (062cc8562)" --lane fleet-ops-owner`,
+`.syndicate/deploys.md` entry (`- betting change: yes`, `verify:` = the readings above), release the three claims.
+Then, in this order, one restart each: the college-basketball env lines (kit `C:\SyndicateProd\research\cbb_owner\kit_1222_college.md`, 3 betting changes), and ONLY IF
+their owners confirm: PR #162 consensus guard, football PR 305, evaluation 064f18eed, board census, stagger, recycle, backup floor.
+
+## 7. This PC afterwards
+Starts the tunnel (`C:\SyndicateProd\laptop_tunnel\tunnel.ps1`, register the task) so Windows monitors read the laptop; stays up ONLY until the not-yet-ported
+monitors/recorders are ported (ledger list). Then shutdown, remove Syndicate, revoke the OneDrive token, remove the two SSH keys from the laptop's authorized_keys, remove `/etc/sudoers.d/90-fleetops`.
