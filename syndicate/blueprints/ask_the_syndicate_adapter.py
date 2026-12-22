@@ -1370,6 +1370,11 @@ _NOT_PICKED_REASON_TEXT = {
 # ---------------------------------------------------------------------------
 _ASK_GRADED_HEADLINE_ENV = "SYNDICATE_ASK_GRADED_HEADLINE"
 _ASK_HONEST_NO_MATCH_ENV = "SYNDICATE_ASK_HONEST_NO_MATCH"
+# SYNDICATE_ASK_HOLD_OUT_AGREES (default-off; a betting change: it removes picks Ask would show). Ask drops the same
+# pregame totals the cheat sheets hold out (`cheat_sheets.held_out_market`, keyed by SYNDICATE_SHEETS_HOLD_OUT_PREGAME_TOTALS
+# in the WEB env too), so "NCAAB sheet has 0 totals picks" and "Ask's NCAAB best bets" cannot disagree. Measured
+# 2026-12-22: the sheet had none; Ask's NCAAB headline led with under 165.5 North Dakota St @ CSU Northridge.
+_ASK_HOLD_OUT_AGREES_ENV = "SYNDICATE_ASK_HOLD_OUT_AGREES"
 
 
 def _switch_on(name: str) -> bool:
@@ -1528,6 +1533,7 @@ class _BoardExclusion:
     graded_leads: int = 0
     graded_considered: int = 0
     matchups: tuple[str, ...] = ()
+    held_out_totals: int = 0
 
 
 def _live_buyer_fields(row: Mapping[str, Any], board_date: str) -> dict[str, Any]:
@@ -1643,6 +1649,14 @@ def _board_top_opportunities(
     considered = len(rows)
     not_picked = [row for row in rows if not _is_board_pick(row)]
     rows = [row for row in rows if _is_board_pick(row)]
+    held_out_here = 0
+    if _switch_on(_ASK_HOLD_OUT_AGREES_ENV):
+        from syndicate.features.shared import cheat_sheets as _cs
+
+        kept = [r for r in rows if bool(r.get("is_live")) or str(r.get("game_state") or "").strip().lower() == "live"
+                or not _cs.held_out_market(r.get("sport"), r.get("market"))]
+        held_out_here = len(rows) - len(kept)
+        rows = kept
     reasons: Counter[str] = Counter()
     for row in not_picked:
         if row.get("suggested") is True:
@@ -1659,6 +1673,7 @@ def _board_top_opportunities(
         reasons=tuple(reasons.most_common(3)),
         in_play_left_out=reasons.get("in_play_market_price_only", 0),
         matchups=honest_matchups,
+        held_out_totals=held_out_here,
     )
 
     rows.sort(key=_board_pick_rank_key, reverse=True)

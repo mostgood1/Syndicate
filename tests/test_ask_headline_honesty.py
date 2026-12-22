@@ -159,3 +159,16 @@ def test_quiet_answer_is_in_the_summary_only_when_no_lead(monkeypatch):
     out = adapter._market_summary_schema({"recommendations": [{"selection": "x", "ev_pct": 1.0}]},
                                          question="best bets tonight", relevance_matched=None, routed_sport="nba")
     assert "quiet_alternatives" not in out
+
+
+def test_hold_out_agrees_drops_the_sheets_held_out_totals(monkeypatch):
+    rows = [_row(sport="ncaab", market="totals", ev_pct=5.0), _row(sport="ncaab", market="spreads", ev_pct=3.0)]
+    _setup(monkeypatch, rows, "PARITY")
+    monkeypatch.setenv("SYNDICATE_SHEETS_HOLD_OUT_PREGAME_TOTALS", "ncaab")
+    monkeypatch.delenv("SYNDICATE_ASK_HOLD_OUT_AGREES", raising=False)
+    off, _ = adapter._board_top_opportunities({}, None, routed_sport="ncaab")
+    assert len(off) == 2
+    monkeypatch.setenv("SYNDICATE_ASK_HOLD_OUT_AGREES", "on")
+    on, excl = adapter._board_top_opportunities({}, None, routed_sport="ncaab")
+    assert [t["market_label"] if "market_label" in t else t.get("selection") for t in on] != [] and len(on) == 1
+    assert excl.held_out_totals == 1
