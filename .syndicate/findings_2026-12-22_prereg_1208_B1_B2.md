@@ -14,3 +14,35 @@ Data: this PC's frozen fleet ledgers (12-21 ledgers present for both sports) plu
 **B2.** There were only 6 qualifying flags in 14 days. The reason is that the NBA totals cell has priced about 0 since the per-cell k stamp (evaluation 51a3d2027), so there were almost no rows at a gap >= 12 pp to grade. The rule cannot be judged, and under the current k the cell would not show greens anyway. Nothing to decide for NBA.
 
 **Proposal for Amyn's approval (nothing switched on).** The 12-04 rule "never green without a forward-graded cell" is now met for WNCAAB full totals with a gap >= 12 pp and a quote <= 30 s. I propose a green on the rail for exactly that cell, shown with the cap-shrunk gap (k from `/api/model-scorecard/live-cell-k`), not the raw gap, given the over-confidence above. This is display-only (no staking), and the same tier rules apply as for G1. Recommend leaving it off until Amyn says go; I would write it default-off in the intelligence.html tier table. Whether any bet should follow is execution's decision, not live rail's.
+
+## Exploratory (NOT pre-registered): B1 replayed with the WNCAAB quarter offset (12-22 ~10:30 AM CST)
+Asked by the coordinator: production loaded `SYNDICATE_WNCAAB_LIVE_TOTAL_QUARTER_OFFSET=2:1.9,3:2.2` at 09:39Z on 12-22 (live_resim.py, 42d2313ae). B1 was graded on the model without it. Scripts: `C:\SyndicateProd\research\b1b2_1222\offset_replay.py`, `split.py`.
+
+**Method (an approximation, not the served sim).** The ledger has no sim histogram, so for each WNCAAB full-totals row in Q2/Q3 I estimate the remaining-total sd from the row itself (median of (model_total_mean - line) / z(p_uncalibrated) per period and 2-minute clock bucket; median sd about 10 points). I then shift the raw probit by offset / sd, re-apply the row's served total_cal (a, c), scale the change by the cell-k stamp where one exists, and re-run the unchanged grading pipeline on the modified ledgers. Reconstructing the served probability from the stamp reproduces it exactly (median error 0.0000 on 17,829 rows), so only the sd step is approximated.
+
+| set | flags | games | hit - fair (pp) | 95% CI |
+|---|---|---|---|---|
+| ORIGINAL B1 (registered, no offset) | 382 | 145 | +9.48 | [+1.59, +17.08] |
+| REPLAY with the offset | 402 | 145 | +9.28 | [+2.14, +16.32] |
+| survivors (in both sets) | 292 | 120 | +9.43 | [+0.90, +17.77] |
+| dropped by the offset | 90 | 58 | +9.65 | [-3.68, +22.63] |
+| new in the replay | 110 | 72 | +8.88 | [-1.02, +19.19] |
+
+292 of the 382 original flags (76%) survive. The offset trades 90 flags for 110 new ones, and the edge is the same size in every piece, so it does not depend on the old model. The replay is still over-confident (hit - model -7.7).
+
+**By first-sighting quarter x side (hit - fair, pp; n flags / games).** Cells are small; only Q2 under reaches significance.
+
+| | original | replay |
+|---|---|---|
+| Q1 over | +14.9 (43/27) | same |
+| Q1 under | +9.1 (67/30) | same |
+| Q2 over | -2.3 (23/15) | -0.2 (52/32) |
+| Q2 under | **+20.2 [+3.3, +33.7]** (60/37) | **+35.7 [+19.3, +50.5]** (27/17) |
+| Q3 over | +8.7 (20/15) | +9.1 (67/43) |
+| Q3 under | +8.3 (79/40) | +17.3 (40/22) |
+| Q4 over | +7.0 (42/32) | +1.7 (37/28) |
+| Q4 under | +3.0 (47/37) | +3.1 (68/54) |
+
+The offset moves flags from unders to overs in Q2/Q3, as intended (it raises the model's total). The edge sits mostly in Q1 and in Q2/Q3 unders, and is thin in Q4 and in Q2 overs. Q4 counts also move because first sightings are re-assigned across quarters.
+
+**Recommendation.** Define the green's gap as the one production now serves (offset on), not the gap without it: the registered B1 pass and the replay agree within 0.2 pp, and a gap defined without the offset would no longer be what the rail shows. The replay is an approximation (normal sd, scaled cell k), so I would not call the offset-on cell certified. Keep the green default-off and start a forward read on flags first sighted on or after 12-22 (the true served numbers), graded on the same B1 rule on or after 01-05, then show the green. If Amyn wants it earlier, the registered B1 pass plus this replay is the evidence; a Q4 exclusion is not supported by anything pre-registered, so I would not add one.
