@@ -69,7 +69,7 @@ import os
 import re
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from collections.abc import Sequence
 from typing import Any, Callable, Mapping
@@ -1439,6 +1439,47 @@ _CAS_MAX_ATTEMPTS = 5
 _cas_announced = False
 
 
+# ---------------------------------------------------------------------------
+# ARCHIVING SETTLED LIVE ROWS  [2026-12-22, lane ledger-paper-dedup-archive, DEFAULT OFF]
+# Live rows are never trimmed, so 2,907 of the 3,000 slots are live and only ~93 are left for paper.
+# SYNDICATE_LEDGER_ARCHIVE_SETTLED_LIVE_DAYS=N (absent / 0 / unparseable = off) lets `_trim_to_cap`
+# move a live row to the archive once it is OLD (selected_date more than N days back), FILLED, graded
+# (outcome and pnl_dollars set), not resting at the venue and not an unresolved submit. Nothing else.
+# It only runs when the document is over the cap, after settled paper rows and before ungraded paper
+# rows. Every reader of the whole live book must read the document PLUS the archive
+# (`live_orders_full`) -- the `/api/portfolio/live` route does.
+# ---------------------------------------------------------------------------
+_ARCHIVE_LIVE_DAYS_ENV = "SYNDICATE_LEDGER_ARCHIVE_SETTLED_LIVE_DAYS"
+
+
+def archive_settled_live_days() -> int:
+    try:
+        days = int(str(os.environ.get(_ARCHIVE_LIVE_DAYS_ENV) or "0").strip())
+    except ValueError:
+        return 0
+    return days if days > 0 else 0
+
+
+def _live_row_archivable(order: Mapping[str, Any], cutoff: str) -> bool:
+    if str(order.get("mode") or "") != LIVE or str(order.get("status") or "") != STATUS_FILLED:
+        return False
+    if order.get("outcome") is None or order.get("pnl_dollars") is None:
+        return False
+    if order.get("venue_open") or order.get("venue_remaining_count"):
+        return False
+    day = str(order.get("selected_date") or "")
+    return bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", day)) and day < cutoff
+
+
+def _live_archive_cutoff(days: int) -> str:
+    return (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
+
+
+def live_orders_full() -> list[dict[str, Any]]:
+    """EVERY live order: the document plus archived live rows (the whole-book readers' source)."""
+    return [o for o in full_history_orders() if str(o.get("mode") or "") == LIVE]
+
+
 def _trim_to_cap(
     orders: list[dict[str, Any]], cap: int
 ) -> tuple[list[dict[str, Any]], int, dict[str, int], int, list[dict[str, Any]]]:
@@ -1469,13 +1510,24 @@ def _trim_to_cap(
     if over <= 0:
         return orders, 0, {}, 0, []
     drop: set[int] = set()
-    for settled_pass in (True, False):
+    live_days = archive_settled_live_days()
+    live_cutoff = _live_archive_cutoff(live_days) if live_days else ""
+    # passes: settled paper, then (only when switched on) old graded live rows, then ungraded paper
+    for pass_name in ("settled_paper", "old_live", "ungraded_paper"):
+        if pass_name == "old_live" and not live_days:
+            continue
         for index, order in enumerate(orders):
             if len(drop) >= over:
                 break
-            if index in drop or str(order.get("mode") or "") != PAPER:
+            if index in drop:
                 continue
-            if settled_pass and order.get("outcome") is None:
+            if pass_name == "old_live":
+                if _live_row_archivable(order, live_cutoff):
+                    drop.add(index)
+                continue
+            if str(order.get("mode") or "") != PAPER:
+                continue
+            if pass_name == "settled_paper" and order.get("outcome") is None:
                 continue
             drop.add(index)
     dropped_by_mode: dict[str, int] = {}
