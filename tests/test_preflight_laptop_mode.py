@@ -132,3 +132,39 @@ def test_log_tail_goes_over_ssh_stdin(monkeypatch):
     monkeypatch.setattr("subprocess.run", run)
     assert cds._fleet_log_tail() == ["a", "b"]
     assert seen["command"][-2:] == ["bash", "-ls"] and b"tail -c" in seen["input"] and b"refresh-worker.log" in seen["input"]
+
+
+def _jobs(*names):
+    return ([{"name": n, "pid": 1, "started_at": "2026-12-22T16:00:07Z"} for n in names], "")
+
+
+def test_lip_pilot_exempt_only_when_env_and_state_both_shadow(pf, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_FLEET_SSH", "mostgood@100.1.1.1")
+    import json as _json
+
+    def shell_for(env, state):
+        return lambda script, timeout=120: "noise\n" + _json.dumps({"env": env, "state": state})
+
+    monkeypatch.setattr(pf, "_fleet_shell", shell_for("shadow", "shadow"))
+    assert pf.laptop_jobs_verdict("refresh-worker", _jobs("kalshi-lip-pilot")) is None  # exempt
+    verdict = pf.laptop_jobs_verdict("refresh-worker", _jobs("kalshi-lip-pilot", "decision-policy-paper"))
+    assert verdict[0] == "HOLD" and "decision-policy-paper" in verdict[2] and "kalshi-lip-pilot" not in verdict[2]
+    for env, state in (("live", "shadow"), ("shadow", "live"), (None, "shadow"), ("shadow", None), ("paper", "paper")):
+        monkeypatch.setattr(pf, "_fleet_shell", shell_for(env, state))
+        assert pf.laptop_jobs_verdict("refresh-worker", _jobs("kalshi-lip-pilot"))[0] == "HOLD", (env, state)
+
+
+def test_lip_pilot_unreadable_mode_blocks(pf, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_FLEET_SSH", "mostgood@100.1.1.1")
+
+    def boom(script, timeout=120):
+        raise RuntimeError("fleet shell rc=255")
+
+    monkeypatch.setattr(pf, "_fleet_shell", boom)
+    assert pf.laptop_jobs_verdict("live-odds-worker", _jobs("kalshi-lip-pilot"))[0] == "HOLD"
+    monkeypatch.setattr(pf, "_fleet_shell", lambda s, timeout=120: "not json")
+    assert pf.laptop_jobs_verdict("live-odds-worker", _jobs("kalshi-lip-pilot"))[0] == "HOLD"
+    # no other job is ever exempt, and web stays exempt from the gate itself
+    monkeypatch.setattr(pf, "_fleet_shell", lambda s, timeout=120: '{"env": "shadow", "state": "shadow"}')
+    assert pf.laptop_jobs_verdict("refresh-worker", _jobs("kalshi-combo-capture"))[0] == "HOLD"
+    assert pf.laptop_jobs_verdict("web", _jobs("kalshi-combo-capture")) is None

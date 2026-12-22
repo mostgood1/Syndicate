@@ -440,6 +440,45 @@ def laptop_ssh_args() -> list[str]:
     return shlex.split(raw) if raw else []
 
 
+# NAMED EXEMPTION (12-22; execution owner's sign-off recorded in deploys.md). `kalshi-lip-pilot` runs about 58 minutes of
+# every hour, so without this no restart could ever pass the laptop job gate. It is exempt ONLY while BOTH the env
+# (`SYNDICATE_KALSHI_LIP_PILOT` in the refresh-worker's running environment) and its own `state.json` read exactly `shadow`;
+# live, any other value, or unreadable keeps it blocking. Nothing else is exempt.
+LAPTOP_RESTART_SAFE_JOBS = frozenset({"kalshi-lip-pilot"})
+_LIP_SHADOW_PY = r"""
+import json, os, sys
+home = os.path.expanduser(sys.argv[1])
+out = {"env": None, "state": None}
+try:
+    pid = [p for p in os.listdir("/proc") if p.isdigit() and b"run_refresh_worker.py" in open("/proc/%s/cmdline" % p, "rb").read()][0]
+    for item in open("/proc/%s/environ" % pid, "rb").read().split(b"\0"):
+        if item.startswith(b"SYNDICATE_KALSHI_LIP_PILOT="):
+            out["env"] = item.split(b"=", 1)[1].decode()
+except Exception as exc:
+    out["env_error"] = type(exc).__name__
+try:
+    for root, _dirs, files in os.walk(os.path.join(home, "data", "reports", "intelligence", "kalshi_lip_pilot")):
+        if "state.json" in files:
+            out["state"] = json.load(open(os.path.join(root, "state.json"))).get("mode")
+            break
+except Exception as exc:
+    out["state_error"] = type(exc).__name__
+print(json.dumps(out))
+"""
+
+
+def laptop_shadow_proven() -> bool:
+    """True only when the pilot's env AND state.json both read `shadow`. Any failure, mismatch or other value: False."""
+    home = os.environ.get("SYNDICATE_LOCAL_HOME") or FLEET_HOME_DEFAULT
+    python = os.environ.get("SYNDICATE_FLEET_PYTHON") or FLEET_PYTHON_DEFAULT
+    script = f"{python} - {home} <<'LIP_SHADOW_PY'\n{_LIP_SHADOW_PY}\nLIP_SHADOW_PY\n"
+    try:
+        doc = json.loads(_fleet_shell(script, timeout=60).strip().splitlines()[-1])
+    except Exception:  # noqa: BLE001 -- unreadable never exempts
+        return False
+    return isinstance(doc, dict) and doc.get("env") == "shadow" and doc.get("state") == "shadow"
+
+
 def laptop_jobs_verdict(service: str, jobs: tuple[list[dict] | None, str] | None) -> tuple[str, int, str] | None:
     """LAPTOP MODE ONLY. Running scheduled jobs HOLD, unreadable jobs are UNKNOWN, for every service but web.
 
@@ -455,6 +494,9 @@ def laptop_jobs_verdict(service: str, jobs: tuple[list[dict] | None, str] | None
         return ("UNKNOWN", EXIT_UNKNOWN,
                 f"cannot read the laptop's running scheduled jobs ({err or 'not read'}), so a restart's damage is unknown")
     running = jobs[0]
+    if any(str(j.get("name")) in LAPTOP_RESTART_SAFE_JOBS for j in running):
+        proven = laptop_shadow_proven()
+        running = [j for j in running if str(j.get("name")) not in LAPTOP_RESTART_SAFE_JOBS or not proven]
     if running:
         names = ", ".join(f"{j.get('name')} pid {j.get('pid')} since {j.get('started_at')}" for j in running)
         return ("HOLD", EXIT_HOLD, f"{len(running)} scheduled job(s) running on the laptop ({names}); a restart kills them")
