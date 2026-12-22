@@ -223,6 +223,11 @@ def main(argv: list[str] | None = None) -> int:
                              "results. Bounds peak memory, which a 2Gi box needs (`#647`): "
                              "one process holds the whole suite's accumulation, N hold ~1/N "
                              "each. Default 1 = today's behaviour, unchanged.")
+    parser.add_argument("--subset", action="store_true",
+                        help="a TARGETED run (a PR's related test files): gate only on NEW failures. "
+                             "A baselined failure that was not run reads as 'fixed' in a partial run, "
+                             "so the shrink gate is reported but not enforced; the daily full run "
+                             "on main still enforces it.")
     parser.add_argument("pytest_args", nargs="*", default=["tests/"], help="paths/args passed to pytest")
     args = parser.parse_args(argv)
 
@@ -325,6 +330,11 @@ def main(argv: list[str] | None = None) -> int:
             flush=True,
         )
         return EXIT_NEW_FAILURES
+
+    if fixed and args.subset:
+        print(f"[pytest_baseline] --subset: {len(fixed)} baselined test(s) not seen failing in this "
+              f"partial run (not enforced here; the full run enforces it).", flush=True)
+        fixed = []
 
     if fixed:
         print(f"\n[pytest_baseline] {len(fixed)} baselined test(s) now PASS (or were removed):", flush=True)
