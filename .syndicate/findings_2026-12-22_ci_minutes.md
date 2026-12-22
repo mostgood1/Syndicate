@@ -33,10 +33,28 @@ Targeted/full split for PRs is an estimate (35% of code PRs on betting paths); t
 - Other code: related tests still run before merge; a break in an unrelated test is caught by the next daily run, **up to 24 h after merge (average ~12 h)** instead of ~28 min after. Mitigation: the daily alert names the commits, and `workflow_dispatch` runs it on demand.
 - Ledger/docs: nothing lost (the ledger checks still run).
 
-## Self-hosted runner (cost only; AFTER the repo is private; never the laptop)
-- A public repo can run a stranger's PR code on a self-hosted runner, so no runner before it is private.
-- Hosted minutes then fall to ~0 for CI, but the suite peaks near 13-15 GB and 4 cores on this PC, which already runs the live fleet and the owner sessions (the 12-03 capacity limit: 32 GB committed at 63 GB). A full run would compete with live betting, so it should run only in a daily off-hours slot, in one runner process, nice 19, never during games. Cost: setup of one runner service (~1 hour), no AI, plus capacity risk.
-- Recommendation: do the change above first (hosted minutes fall to ~3,700 to 5,200 a month); decide the private move and the runner only after that number is real.
+## Added after the coordinator's review (12-22 23:44Z)
+**1. Production-load gate.** `deploy_preflight.py` now returns `NO_FULL_BASELINE` (exit 9) for a `--target-commit` with no green FULL baseline job (`full-baseline`, or `pytest-baseline` while push runs still carry it) on that exact SHA. A PR's own run does not count (squash merges make a new SHA). It fails closed (unreadable CI is a refusal); `--no-full-baseline "<reason>"` waives it for a revert and is recorded on the receipt. The on-demand run is `gh workflow run ci.yml --ref main` (it runs on main's head and always runs the full suite; only the 09:00Z schedule skips when main has not moved). Tests: `tests/test_ci_select_tests.py::test_full_baseline_gate_for_deploys`; the 3 existing preflight test files patch the new CI read.
+
+**2. Replay on history** (12-09 to 12-22; the newest 70 of 148 red runs). Because a red main fails every later run, only the run that INTRODUCED each failing test file counts: **11 introductions**.
+- 8 caught by the rule: 6 were `full` (betting/CI path, unmapped file, or non-Python file such as a template or shell script) and 2 `targeted` hit the failing test.
+- 1 real miss: PR changed `scripts/portfolio_monitor_probe.py`; the failing test was `test_surface_consistency_linux_port.py`, which tests a script that IMPORTS the probe and never names it. **Fixed:** the selector now takes one reverse-import hop (importers of the changed module, then their tests); it now selects that test.
+- 1 ledger-only push (a lanes trim) that failed `test_intelligence_state_persist_budget`: a ledger edit cannot break it, so it is a flaky/time-dependent test, not a selector gap.
+- 1 at the edge of the window (a ledger-only push failing `test_probability_differential`, already red before the window): inherited, not attributable.
+Result: **0 missed after the fix**, on a small sample (9 attributable code failures; 7 of them were `full` anyway, so the proof for the `targeted` rule is 2 cases). Honest limit: the baseline also has 6 known failures; a regression in one of those is invisible to both old and new CI.
+
+**3. Always-full paths added:** the shared grade (`cell_grade*`, `graded_outcomes`), the Bet slip and decision engine (`bet_slip*`, `decision_*`), the board and Suggested code (`game_chip_*`, `layer2_*`, `response_*`, `game_board_contract`, `rank_board`, `opportunity_board`, `rail_watch`, `grade_suggested_set`, `inplay_suggested`, `run_suggested_set`), and the odds feed (`shared/odds*`, `segment_odds_fetch`, `venue_daily_odds`, `refresh_odds_sources`, the `refresh_*_oddsapi` and `fetch_*` scripts). The selector's share of full runs will rise with these; the real mix shows after a week.
+
+## Private repo: minutes and cost
+Private standard Linux runners are 2-vCPU, so the same suite takes about 2x as long. After the change that is about **10,400 hosted minutes a month** (5,200 x 2), or ~7,400 if the push-to-main `test` job is dropped. A private repo includes 2,000 (Free) to 3,000 (Pro/Team) minutes. Going private therefore needs one of:
+- **Pay the overage:** ~7,400 minutes over at roughly $0.006 to $0.008 a minute = **~$45 to $60 a month** (price per GitHub's current Linux 2-core rate; check before deciding). Without the change it is ~82,000 minutes, **~$480 to $630 a month**, and the baseline could pass its 60-minute timeout.
+- **Self-hosted runner on this PC:** ~$0 in minutes (GitHub has announced a small per-minute platform fee for self-hosted runners; at ~5,000 minutes that is ~$10 a month if it applies).
+Both options leave the change above worth doing first.
+
+## Self-hosted runner (AFTER the repo is private; never the laptop)
+- Correction (coordinator, 12-22): the live fleet has left this PC, so a runner here shares memory only with the owner work sessions. The suite peaks near 13 to 15 GB and 4 cores, so run it in one runner process at low priority, outside the 09:00Z daily slot only if needed.
+- A public repo can run a stranger's PR code on a self-hosted runner, so no runner before it is private. After: a dedicated unprivileged account, one job at a time, no secrets on the machine, `fork` PR workflows set to require approval.
+- Cost: about an hour to set up as a service, no AI credits, plus the memory it takes from work sessions while a job runs.
 
 ## Open for Amyn
-1. Yes to the 4-piece change? 2. Keep or drop the push-to-main `test` job (1,500 min/month)? 3. Anything to add to the always-full list?
+1. Yes to the 4-piece change plus the deploy gate? 2. Keep or drop the push-to-main `test` job (about 1,500 minutes a month)? 3. Private repo: pay overage, run the self-hosted runner, or stay public?

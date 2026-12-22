@@ -72,6 +72,9 @@ Exit codes:  0 = CLEAR (only infrastructure running)
                  fresh outcome-scored receipt for that exact transition; todo #784)
              8 = OUTSIDE_WINDOW (--betting-change yes outside every betting-change window,
                  with no --outside-window exception; user 2026-11-18, lane betting-change-windows)
+             9 = NO_FULL_BASELINE (no green FULL pytest baseline on this exact commit; run it
+                 with `gh workflow run ci.yml --ref main`, or --no-full-baseline "<reason>"
+                 for a revert; CI-minutes proposal, PR 345)
 
 THE THREE PROPERTIES, because they are independent and each was learned
 separately -- a deploy needs all three and no two of them imply the third:
@@ -246,6 +249,53 @@ EXIT_OUTCOME_GATE = 7
 # refused outside a window unless --outside-window names the exception (revert, risk reduction, broken money path).
 # The declaration is the deployer's: an undeclared deploy is not checked, and the protocol (CLAUDE.md) requires it.
 EXIT_OUTSIDE_WINDOW = 8
+
+# A deploy ships ALL of main, and CI now runs the full pytest baseline once a day plus on demand
+# (not on every push). So a commit may only go to the fleet if a FULL baseline passed on that exact
+# SHA: a `full-baseline` job (daily or `workflow_dispatch`), or, while push runs still carry it, a
+# `pytest-baseline` job. A PR's own run is on a different SHA (squash merge), so it does not count.
+EXIT_NO_FULL_BASELINE = 9
+FULL_BASELINE_JOBS = ("full-baseline", "pytest-baseline")
+
+
+def full_baseline_problem(target_sha: str, waiver: str, fetch_runs=None) -> tuple[str | None, dict]:
+    """(problem or None, detail). `fetch_runs(sha)` returns the ci.yml jobs for that SHA as
+    [{"name", "conclusion", "run_id"}] or raises. Pure apart from that call; injected for tests.
+    FAIL CLOSED: unreadable evidence is a problem, not a pass."""
+    detail = {"target": target_sha, "waiver": waiver or None}
+    if waiver:
+        return None, detail
+    if not target_sha:
+        # Like OFF_MAIN, this gate speaks only about a named commit; deploy-guard requires one.
+        detail["skipped"] = "no --target-commit"
+        return None, detail
+    try:
+        jobs = (fetch_runs or _ci_jobs_for_sha)(target_sha)
+    except Exception as exc:  # noqa: BLE001
+        detail["error"] = f"{type(exc).__name__}: {exc}"
+        return f"could not read CI for {target_sha[:8]} ({detail['error']})", detail
+    green = [j for j in jobs if j.get("name") in FULL_BASELINE_JOBS and j.get("conclusion") == "success"]
+    detail["green_jobs"] = [{"name": j["name"], "run_id": j.get("run_id")} for j in green]
+    if green:
+        return None, detail
+    return (f"no green full baseline on {target_sha[:8]} (jobs seen: "
+            f"{sorted({j.get('name') for j in jobs}) or 'none'})"), detail
+
+
+def _ci_jobs_for_sha(sha: str) -> list[dict]:
+    import json as _json
+    import subprocess as _sp
+    repo = os.environ.get("GITHUB_REPOSITORY", "mostgood1/Syndicate")
+    runs = _json.loads(_sp.run(
+        ["gh", "api", f"repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&per_page=20"],
+        capture_output=True, text=True, check=True, timeout=60).stdout).get("workflow_runs", [])
+    out: list[dict] = []
+    for run in runs:
+        jobs = _json.loads(_sp.run(
+            ["gh", "api", f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=50"],
+            capture_output=True, text=True, check=True, timeout=60).stdout).get("jobs", [])
+        out += [{"name": j["name"], "conclusion": j.get("conclusion"), "run_id": run["id"]} for j in jobs]
+    return out
 
 
 def betting_window_problem(betting_change: str, outside_reason: str, now: datetime,
@@ -1114,6 +1164,9 @@ def main() -> int:
                              "window (.syndicate/betting_change_windows.md) unless --outside-window")
     parser.add_argument("--outside-window", default="", metavar="REASON",
                         help="a betting change outside a window: revert | risk reduction | broken money path, and why")
+    parser.add_argument("--no-full-baseline", default="", metavar="REASON",
+                        help="deploy a commit with no green FULL pytest baseline on it (a revert, or a "
+                             "CI outage). Recorded on the receipt.")
     parser.add_argument("--max-sample-age-seconds", type=int, default=DEFAULT_MAX_SAMPLE_AGE_SECONDS)
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
@@ -1365,6 +1418,8 @@ def main() -> int:
                         if args.betting_change == "yes" else None)
         window_detail = {"betting_change": args.betting_change or "undeclared", "error": str(exc)}
     report["betting_window"] = {**window_detail, "problem": window_issue}
+    baseline_issue, baseline_detail = full_baseline_problem(args.target_commit or "", args.no_full_baseline)
+    report["full_baseline"] = {**baseline_detail, "problem": baseline_issue}
 
     stale = True if is_cron else (age is None or age > args.max_sample_age_seconds)
     if off_main:
@@ -1449,6 +1504,11 @@ def main() -> int:
         reason = (window_issue + ". Betting changes load only in scheduled windows "
                   "(.syndicate/betting_change_windows.md; user 2026-11-18). Queue it: land it default-off or keep it "
                   "on its branch until the window.")
+    elif baseline_issue:
+        verdict, code = "NO_FULL_BASELINE", EXIT_NO_FULL_BASELINE
+        reason = (baseline_issue + ". A deploy ships ALL of main, so the full pytest baseline must have passed on "
+                  "this exact commit: `gh workflow run ci.yml --ref main` (runs on main's head; wait for green), "
+                  'or --no-full-baseline "<reason>" for a revert.')
     elif expectation_issue:
         # LAST BEFORE CLEAR, deliberately. Every verdict above means "do not deploy
         # now" for a reason the operator cannot write away; this one is fixed by

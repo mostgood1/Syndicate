@@ -89,6 +89,7 @@ class FleetVerdictTests(unittest.TestCase):
                 getattr(deploy_preflight, name)(*(("u", "k") if name == "_get" else ()))
         with mock.patch.object(deploy_preflight, "fleet_status", side_effect=fake_status), \
              mock.patch.object(deploy_preflight, "fleet_role_processes", side_effect=fake_processes), \
+             mock.patch.object(deploy_preflight, "_ci_jobs_for_sha", return_value=[{"name": "full-baseline", "conclusion": "success", "run_id": 1}]), \
              mock.patch.object(deploy_preflight, "read_board_build_state", return_value=board) as board_read, \
              mock.patch.object(deploy_preflight, "is_ancestor", return_value=True), \
              mock.patch.object(deploy_preflight, "_write_receipt", side_effect=fake_receipt), \

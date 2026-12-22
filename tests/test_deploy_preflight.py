@@ -213,6 +213,7 @@ def _fleet(*, jobs, last_deploy):
 
     with mock.patch.object(deploy_preflight, "fleet_status", return_value=("f" * 40, status)), \
          mock.patch.object(deploy_preflight, "fleet_role_processes", side_effect=processes), \
+         mock.patch.object(deploy_preflight, "_ci_jobs_for_sha", return_value=[{"name": "full-baseline", "conclusion": "success", "run_id": 1}]), \
          mock.patch.object(deploy_preflight, "read_board_build_state", return_value=(False, {})):
         yield
 

@@ -63,3 +63,34 @@ def test_subset_gate_ignores_unrun_baselined_failures(tmp_path):
     assert pb.main(args + ["--subset"]) == pb.EXIT_OK
     junit.write_text('<testsuites><testsuite><testcase classname="tests.test_y" name="test_new"><failure/></testcase></testsuite></testsuites>')
     assert pb.main(args + ["--subset"]) == pb.EXIT_NEW_FAILURES
+
+
+def test_manual_bet_pages_odds_feed_and_grade_are_full():
+    for f in ("syndicate/features/shared/bet_slip.py", "syndicate/features/shared/cell_grades.py",
+              "syndicate/features/shared/oddsapi_quota.py", "syndicate/features/shared/game_chip_scoreboard.py",
+              "scripts/grade_suggested_set.py", "syndicate/blueprints/opportunity_board.py",
+              "scripts/fetch_soccer_oddsapi_odds_local.py"):
+        assert _c([f])["mode"] == "full", f
+
+
+def test_full_baseline_gate_for_deploys():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+    import deploy_preflight as dp
+
+    sha = "a" * 40
+    ok = lambda s: [{"name": "full-baseline", "conclusion": "success", "run_id": 7}]
+    assert dp.full_baseline_problem(sha, "", ok)[0] is None
+    # a PR-time job, a red job, or no job is NOT a full baseline on this exact commit
+    for jobs in ([{"name": "pytest-targeted", "conclusion": "success"}],
+                 [{"name": "full-baseline", "conclusion": "failure"}], []):
+        assert dp.full_baseline_problem(sha, "", lambda s, j=jobs: j)[0]
+
+    def boom(s):
+        raise RuntimeError("no network")
+    assert "could not read CI" in dp.full_baseline_problem(sha, "", boom)[0]  # fails CLOSED
+    assert dp.full_baseline_problem(sha, "revert of abc", boom)[0] is None      # waiver
+    assert dp.full_baseline_problem("", "", boom)[0] is None                    # no target: not this gate's call
+
+
+def test_reverse_import_hop_finds_indirect_dependents():
+    assert "scripts/surface_consistency_check.py" in sel.importers("scripts/portfolio_monitor_probe.py", {})

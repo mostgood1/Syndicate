@@ -40,6 +40,33 @@ FULL_PREFIXES = (
     "syndicate/features/shared/clv_",
     "syndicate/features/shared/cell_calibration.py",
     "syndicate/features/shared/inplay_",
+    # Amyn bets by hand from these pages (12-22): the shared grade, the Bet slip and
+    # decision engine, the board and Suggested code, and the odds feed.
+    "syndicate/features/shared/cell_grade",
+    "syndicate/features/shared/graded_outcomes",
+    "syndicate/features/shared/bet_slip",
+    "syndicate/features/shared/decision_",
+    "syndicate/features/shared/game_chip_",
+    "syndicate/features/shared/layer2_",
+    "syndicate/features/shared/response_",
+    "syndicate/features/shared/odds",
+    "syndicate/features/shared/segment_odds_fetch",
+    "syndicate/features/shared/venue_daily_odds",
+    "syndicate/features/shared/game_board_contract",
+    "syndicate/features/shared/rank_board",
+    "syndicate/blueprints/bet_slip",
+    "syndicate/blueprints/opportunity_board",
+    "syndicate/blueprints/rail_watch",
+    "scripts/bet_slip",
+    "scripts/grade_suggested_set",
+    "scripts/inplay_suggested",
+    "scripts/run_suggested_set",
+    "scripts/refresh_odds_sources",
+    "scripts/refresh_mlb_oddsapi",
+    "scripts/refresh_nba_oddsapi",
+    "scripts/refresh_ncaaf_oddsapi",
+    "scripts/refresh_nfl_oddsapi",
+    "scripts/fetch_",
     "syndicate/features/portfolio_summary.py",
     "syndicate/features/bankroll_manager.py",
     "syndicate/features/simulation_engine.py",
@@ -106,6 +133,41 @@ def related_tests(path: str, tests: list[str], cache: dict) -> list[str]:
     return hits
 
 
+def importers(path: str, cache: dict) -> list[str]:
+    """Non-test .py files that import the changed module (ONE reverse hop).
+
+    Replay of 12-09..12-22 found the one real miss was an indirect dependent: a test of
+    `surface_consistency_check.py`, which imports the changed `portfolio_monitor_probe`
+    but never names it in the test. Name-matching alone cannot see that.
+    """
+    stem = os.path.splitext(os.path.basename(path))[0]
+    if not stem or stem == "__init__" or len(stem) <= 3:
+        return []
+    rx = re.compile(r"(?m)^\s*(?:from\s+[\w.]*\b" + re.escape(stem) + r"\b[\w.]*\s+import|import\s+[\w., ]*\b" + re.escape(stem) + r"\b|from\s+[\w.]+\s+import\s+[\w., ()]*\b" + re.escape(stem) + r"\b)")
+    if "py_files" not in cache:
+        found = []
+        for top in ("scripts", "syndicate", "pipeline"):
+            for dirpath, _dirs, names in os.walk(os.path.join(REPO, top)):
+                for n in names:
+                    if n.endswith(".py"):
+                        found.append(os.path.relpath(os.path.join(dirpath, n), REPO).replace(os.sep, "/"))
+        cache["py_files"] = found
+    out = []
+    for f in cache["py_files"]:
+        if f == path:
+            continue
+        key = "src:" + f
+        if key not in cache:
+            try:
+                with open(os.path.join(REPO, f), encoding="utf-8", errors="replace") as fh:
+                    cache[key] = fh.read()
+            except OSError:
+                cache[key] = ""
+        if rx.search(cache[key]):
+            out.append(f)
+    return out
+
+
 def classify(files: list[str], tests: list[str] | None = None) -> dict:
     if not files:
         return {"mode": "full", "tests": "", "reason": "no changed files read"}
@@ -129,6 +191,8 @@ def classify(files: list[str], tests: list[str] | None = None) -> dict:
         if not f.endswith(".py"):
             return {"mode": "full", "tests": "", "reason": f"non-python file {f}"}
         hits = related_tests(f, tests, cache)
+        for imp in importers(f, cache):  # one reverse-import hop
+            hits += [h for h in related_tests(imp, tests, cache) if h not in hits]
         if not hits:
             return {"mode": "full", "tests": "", "reason": f"no test names {f}"}
         for h in hits:
