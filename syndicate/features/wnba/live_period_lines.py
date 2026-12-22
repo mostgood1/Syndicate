@@ -201,6 +201,23 @@ def _espn_to_tri(abbr: str) -> str:
     return fix.get(s, s)
 
 
+def _record_quota(response: Any) -> None:
+    """Credit ledger for the live WNBA period-market pulls (lane odds-feed-owner, 2026-12-22).
+
+    These three direct calls never reached `oddsapi_quota`, so the spend of a live
+    WNBA slate was invisible in every per-sport counter. Never raises.
+    """
+    try:
+        from syndicate.features.shared.oddsapi_quota import record_oddsapi_quota
+
+        record_oddsapi_quota(
+            getattr(response, "headers", None), sport="wnba",
+            endpoint=str(getattr(response, "url", "") or ""), job="wnba_live_period_lines",
+        )
+    except Exception:
+        pass
+
+
 def _live_oddsapi_period_totals_for_game(date_str: str, home_tri: str, away_tri: str) -> dict[str, Any]:
         """Best-effort OddsAPI lines for a matchup (fast path).
 
@@ -243,6 +260,7 @@ def _live_oddsapi_period_totals_for_game(date_str: str, home_tri: str, away_tri:
         swapped = False
         try:
             r = requests.get(f"{base}/v4/sports/{sport}/events", params={"apiKey": api_key}, headers=headers, timeout=timeout_s)
+            _record_quota(r)
             evs = r.json() if r.ok else []
             events = evs if isinstance(evs, list) else []
         except Exception:
@@ -320,6 +338,7 @@ def _live_oddsapi_period_totals_for_game(date_str: str, home_tri: str, away_tri:
                 headers=headers,
                 timeout=timeout_s,
             )
+            _record_quota(r)
             discover_status = r.status_code
             jd = r.json() if r.ok else None
             if isinstance(jd, dict):
@@ -418,6 +437,7 @@ def _live_oddsapi_period_totals_for_game(date_str: str, home_tri: str, away_tri:
                 headers=headers,
                 timeout=timeout_s,
             )
+            _record_quota(r)
             odds_fetch_status = r.status_code
             obj = r.json() if r.ok else None
         except Exception:

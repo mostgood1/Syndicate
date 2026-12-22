@@ -601,3 +601,105 @@ class OffFleetAbsentDocumentTests(unittest.TestCase):
             self.quota_file.exists(),
             "a dev measuring their own spend in isolation can opt back in",
         )
+
+
+class PerDayPerJobTests(unittest.TestCase):
+    """`by_day`: which sport / job / family spent the credits on a UTC day (lane odds-feed-owner)."""
+
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory(ignore_cleanup_errors=True)
+        os.environ["SYNDICATE_REPORTS_ROOT"] = self._tmp.name
+        self.addCleanup(self._tmp.cleanup)
+        self.addCleanup(lambda: os.environ.pop("SYNDICATE_REPORTS_ROOT", None))
+
+    def _record(self, used: int, cost: int, sport: str, job: str | None, day: str = "2026-12-22", url: str = "") -> None:
+        with patch("syndicate.features.shared.oddsapi_quota._utc_now_iso", return_value=f"{day}T12:00:00.000+00:00"):
+            record_oddsapi_quota(
+                {"x-requests-used": str(used), "x-requests-remaining": str(5_000_000 - used), "x-requests-last": str(cost)},
+                sport=sport, endpoint=url or "https://api.the-odds-api.com/v4/sports/x/odds?markets=h2h,totals", job=job,
+            )
+
+    def test_day_sport_job_and_family_are_counted_separately(self) -> None:
+        self._record(100, 10, "mlb", "fetch_mlb")
+        self._record(130, 30, "nhl", "refresh_nhl")
+        self._record(140, 10, "mlb", "fetch_mlb")
+        day = read_oddsapi_quota()["by_day"]["2026-12-22"]
+        self.assertEqual(day["sport"]["mlb"], {"calls": 2, "credits": 20})
+        self.assertEqual(day["sport"]["nhl"], {"calls": 1, "credits": 30})
+        self.assertEqual(day["job"]["fetch_mlb"]["credits"], 20)
+        self.assertEqual(day["job"]["refresh_nhl"]["calls"], 1)
+        self.assertEqual(day["family"]["full_game"]["credits"], 50)
+        self.assertEqual(day["credits"], 50)
+
+    def test_days_stay_separate_and_the_window_is_pruned(self) -> None:
+        self._record(1000, 1, "mlb", "j", day="2026-12-21")
+        self._record(1001, 2, "mlb", "j", day="2026-12-22")
+        days = read_oddsapi_quota()["by_day"]
+        self.assertEqual(days["2026-12-21"]["credits"], 1)
+        self.assertEqual(days["2026-12-22"]["credits"], 2)
+        from syndicate.features.shared import oddsapi_quota as q
+
+        grown = {}
+        for i in range(45):
+            grown = q._apply_day_observation(
+                grown, f"2026-10-{(i % 28) + 1:02d}" if i < 28 else f"2026-11-{i - 27:02d}",
+                sport_key="mlb", job_key="j", families={}, last_cost=1,
+            )
+        self.assertEqual(len(grown), q._MAX_DAYS)
+        self.assertNotIn("2026-10-01", grown)
+
+    def test_job_defaults_to_the_entry_script_and_overflow_goes_to_other(self) -> None:
+        from syndicate.features.shared import oddsapi_quota as q
+
+        with patch("sys.argv", ["C:/x/scripts/Fetch_MLB_OddsAPI_Local.py"]):
+            self.assertEqual(q._default_job(), "fetch_mlb_oddsapi_local")
+        with patch.dict(os.environ, {"SYNDICATE_ODDSAPI_JOB": "Live Tick!"}):
+            self.assertEqual(q._default_job(), "live_tick")
+        grown = {}
+        for i in range(q._MAX_JOBS_PER_DAY + 5):
+            grown = q._apply_day_observation(grown, "2026-12-22", sport_key="mlb", job_key=f"j{i}", families={}, last_cost=2)
+        jobs = grown["2026-12-22"]["job"]
+        self.assertEqual(len(jobs), q._MAX_JOBS_PER_DAY + 1)
+        self.assertEqual(jobs["_other"], [5, 10.0])
+
+    def test_a_document_without_by_day_still_reads_and_fills(self) -> None:
+        path = Path(self._tmp.name) / "odds_control_plane" / "oddsapi_quota.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"by_sport": {"mlb": {"calls": 3, "credits": 9}}}), encoding="utf-8")
+        self.assertEqual(read_oddsapi_quota()["by_day"], {})
+        self._record(10, 4, "mlb", "j")
+        state = read_oddsapi_quota()
+        self.assertEqual(state["by_sport"]["mlb"]["credits"], 13)
+        self.assertEqual(state["by_day"]["2026-12-22"]["sport"]["mlb"]["credits"], 4)
+
+
+class LiveTickSeamsRecordTests(unittest.TestCase):
+    """The NBA/WNBA live-tick OddsAPI seams used to bypass the quota ledger entirely."""
+
+    def _fake_response(self):
+        class R:
+            headers = {"x-requests-used": "5", "x-requests-remaining": "9", "x-requests-last": "3"}
+            url = "https://api.the-odds-api.com/v4/sports/basketball_nba/events/e/odds?apiKey=SECRET&markets=h2h"
+
+            def raise_for_status(self):
+                return None
+
+        return R()
+
+    def test_nba_and_wnba_get_record_with_sport_and_without_the_key(self) -> None:
+        import importlib
+
+        for module_name, sport in (
+            ("syndicate.features.nba.live_tick.odds_api", "nba"),
+            ("syndicate.features.wnba.live_tick.odds_api", "wnba"),
+        ):
+            module = importlib.import_module(module_name)
+            seen: list[dict] = []
+            with patch.object(module.requests, "get", return_value=self._fake_response()), patch(
+                "syndicate.features.shared.oddsapi_quota.record_oddsapi_quota",
+                side_effect=lambda headers, **kw: seen.append(kw),
+            ):
+                module._get.__wrapped__("https://api.the-odds-api.com/x", {"apiKey": "SECRET"})
+            self.assertEqual(len(seen), 1, module_name)
+            self.assertEqual(seen[0]["sport"], sport)
+            self.assertEqual(seen[0]["job"], "live_tick")

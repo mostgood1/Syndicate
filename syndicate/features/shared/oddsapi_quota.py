@@ -204,7 +204,9 @@ def parse_quota_headers(headers: Any) -> dict[str, int] | None:
     return {key: value for key, value in parsed.items() if value is not None}
 
 
-def record_oddsapi_quota(headers: Any, *, sport: str | None = None, endpoint: str | None = None) -> dict[str, Any] | None:
+def record_oddsapi_quota(
+    headers: Any, *, sport: str | None = None, endpoint: str | None = None, job: str | None = None
+) -> dict[str, Any] | None:
     """Record one quota observation. Never raises.
 
     Called from fetchers' HTTP seams, including inside detached subprocesses,
@@ -236,6 +238,7 @@ def record_oddsapi_quota(headers: Any, *, sport: str | None = None, endpoint: st
         }
         last_cost = int(observation.get("last_cost") or 0)
         sport_key = observation.get("sport") or "unknown"
+        job_key = _clean_job(job) or _default_job()
         # Computed once, outside the swap: it depends only on this call.
         family_error = None
         try:
@@ -297,7 +300,7 @@ def record_oddsapi_quota(headers: Any, *, sport: str | None = None, endpoint: st
             return _apply_observation(
                 payload, observation, attempt,
                 sport_key=sport_key, last_cost=last_cost, families=families,
-                family_error=family_error, hour_key=hour_key,
+                family_error=family_error, hour_key=hour_key, job_key=job_key,
             )
 
         try:
@@ -321,7 +324,7 @@ def record_oddsapi_quota(headers: Any, *, sport: str | None = None, endpoint: st
             )
         _forward_to_fleet(
             observation, sport_key=sport_key, last_cost=last_cost, families=families,
-            family_error=family_error, hour_key=hour_key,
+            family_error=family_error, hour_key=hour_key, job_key=job_key,
         )
         return observation
     except Exception:
@@ -415,6 +418,7 @@ def _forward_to_fleet(
     families: dict[str, float],
     family_error: dict[str, Any] | None,
     hour_key: str,
+    job_key: str = "unknown",
 ) -> str:
     """Apply this observation to the fleet's quota document. Never raises."""
     status = "not_off_fleet"
@@ -446,7 +450,7 @@ def _forward_to_fleet(
                 new = _apply_observation(
                     payload, observation, attempt,
                     sport_key=offfleet_key, last_cost=last_cost, families=families,
-                    family_error=family_error, hour_key=hour_key,
+                    family_error=family_error, hour_key=hour_key, job_key=job_key,
                 )
                 pipe.multi()
                 pipe.set(key, _json.dumps(normalize_timestamped_payload(new), separators=(",", ":")), keepttl=True)
@@ -468,6 +472,103 @@ def _forward_to_fleet(
             print(f"[oddsapi_quota] FLEET_FORWARD status={status} key={_FLEET_FORWARD_STATE.get('key')}", flush=True)
 
 
+# PER-DAY, PER-JOB SPEND `[2026-12-22, lane odds-feed-owner]`. `by_sport`,
+# `by_market_family` and `by_hour_utc` above are CUMULATIVE since
+# `aggregates_started_at` (2026-10-01) and are never reset, so they cannot answer
+# "which sport/job spent the credits on a given day" -- the one question a budget
+# decision needs. They also span billing periods. `by_day` is the missing axis:
+# UTC day -> {sport, job, family} -> [calls, credits], pruned to the newest
+# _MAX_DAYS days and capped at _MAX_JOBS_PER_DAY labels a day (overflow lands in
+# "_other"), so the key stays small (compact lists, not dicts). Counted with the
+# same compare-and-swap as everything else, so no increment is lost.
+_MAX_DAYS = 40
+_MAX_JOBS_PER_DAY = 40
+_JOB_LABEL_MAX = 48
+
+
+def _clean_job(value: Any) -> str:
+    """A safe, short, lower-case job label, or '' when there is nothing usable."""
+    import re
+
+    text = re.sub(r"[^a-z0-9_.-]+", "_", str(value or "").strip().lower()).strip("_")
+    return text[:_JOB_LABEL_MAX]
+
+
+def _default_job() -> str:
+    """Which program made the call, when the caller did not say.
+
+    `SYNDICATE_ODDSAPI_JOB` wins (a launcher can name a job precisely). Otherwise
+    the entry script's stem: the fleet launches each OddsAPI pull as its own
+    detached script, so `fetch_mlb_oddsapi_local` or `refresh_nhl_oddsapi` names
+    the job. In-process callers inherit their host's name (worker, web), which is
+    coarse but never wrong.
+    """
+    import os
+    import sys
+
+    explicit = _clean_job(os.environ.get("SYNDICATE_ODDSAPI_JOB"))
+    if explicit:
+        return explicit
+    argv0 = (sys.argv[0] if getattr(sys, "argv", None) else "") or ""
+    stem = os.path.splitext(os.path.basename(argv0))[0]
+    return _clean_job(stem) or "unknown"
+
+
+def _bump(bucket: dict[str, Any], key: str, credits: float) -> None:
+    pair = bucket.get(key)
+    calls0, credits0 = (pair[0], pair[1]) if isinstance(pair, list) and len(pair) == 2 else (0, 0)
+    bucket[key] = [int(calls0) + 1, round(float(credits0) + float(credits), 2)]
+
+
+def _apply_day_observation(
+    existing: Any, day: str, *, sport_key: str, job_key: str, families: dict[str, float], last_cost: int
+) -> dict[str, Any]:
+    """`by_day` after one observation. Pure: no IO."""
+    by_day = dict(existing) if isinstance(existing, dict) else {}
+    if len(day) != 10:
+        return by_day
+    entry = by_day.get(day)
+    entry = {k: dict(v) if isinstance(v, dict) else {} for k, v in entry.items()} if isinstance(entry, dict) else {}
+    for axis in ("sport", "job", "family"):
+        entry.setdefault(axis, {})
+    _bump(entry["sport"], sport_key, last_cost)
+    if job_key not in entry["job"] and len(entry["job"]) >= _MAX_JOBS_PER_DAY:
+        job_key = "_other"
+    _bump(entry["job"], job_key, last_cost)
+    for family, credits in families.items():
+        # Calls for a family are counted per request that carried it, matching `by_market_family`.
+        _bump(entry["family"], family, credits)
+    by_day[day] = entry
+    if len(by_day) > _MAX_DAYS:
+        for stale in sorted(by_day)[: len(by_day) - _MAX_DAYS]:
+            by_day.pop(stale, None)
+    return by_day
+
+
+def _expand_by_day(raw: Any) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if not isinstance(raw, dict):
+        return out
+    for day, entry in sorted(raw.items()):
+        if not isinstance(entry, dict):
+            continue
+        day_out: dict[str, Any] = {}
+        total = 0.0
+        for axis, bucket in entry.items():
+            if not isinstance(bucket, dict):
+                continue
+            day_out[axis] = {
+                key: {"calls": int(pair[0]), "credits": pair[1]}
+                for key, pair in bucket.items()
+                if isinstance(pair, list) and len(pair) == 2
+            }
+            if axis == "sport":
+                total = sum(float(item["credits"]) for item in day_out[axis].values())
+        day_out["credits"] = round(total, 2)
+        out[str(day)] = day_out
+    return out
+
+
 def _apply_observation(
     payload: dict[str, Any],
     observation: dict[str, Any],
@@ -478,6 +579,7 @@ def _apply_observation(
     families: dict[str, float],
     family_error: dict[str, Any] | None,
     hour_key: str,
+    job_key: str = "unknown",
 ) -> dict[str, Any]:
     """The quota document after one observation. Pure: no IO.
 
@@ -515,12 +617,17 @@ def _apply_observation(
     hour_bucket["calls"] = int(hour_bucket.get("calls") or 0) + 1
     hour_bucket["credits"] = int(hour_bucket.get("credits") or 0) + last_cost
     by_hour[hour_key] = hour_bucket
+    by_day = _apply_day_observation(
+        payload.get("by_day"), str(observation.get("observedAt") or "")[:10],
+        sport_key=sport_key, job_key=job_key, families=families, last_cost=last_cost,
+    )
     return {
         "baseline": baseline,
         "latest": latest,
         "by_sport": by_sport,
         "by_market_family": by_family,
         "by_hour_utc": by_hour,
+        "by_day": by_day,
         "attribution_error_count": int(payload.get("attribution_error_count") or 0) + (1 if family_error else 0),
         "last_attribution_error": family_error or payload.get("last_attribution_error"),
         # Kept for continuity with the pre-CAS probe's history; no longer
@@ -650,6 +757,9 @@ def read_oddsapi_quota() -> dict[str, Any]:
         # the baseline rolls forward (rollover, 7-day cap) while these do not.
         "by_market_family": dict(by_family),
         "by_hour_utc": dict(by_hour),
+        # UTC day -> sport / job / family -> {calls, credits}, newest _MAX_DAYS days.
+        # Absent on a document written before 2026-12-22 (it fills from the first call).
+        "by_day": _expand_by_day(payload.get("by_day")),
         "aggregates_started_at": payload.get("aggregates_started_at"),
         "attribution_error_count": int(payload.get("attribution_error_count") or 0),
         "last_attribution_error": payload.get("last_attribution_error"),
