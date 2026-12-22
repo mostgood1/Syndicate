@@ -60,6 +60,7 @@ def test_on_archives_only_old_graded_filled_unresting_live_rows(monkeypatch):
         _live("submitted", 60, status=STATUS_SUBMITTED),      # unreconciled submit
         _live("resting", 60, venue_open=True),                # still resting at the venue
         _live("nopnl", 60, pnl=None),                         # graded outcome but no pnl
+        _live("void", 60, outcome="void", pnl=0.0),           # a void can be superseded later
     ]
     rows = [old_ok] + keep
     kept, n, by_mode, over, dropped = ledger._trim_to_cap(rows, 5)

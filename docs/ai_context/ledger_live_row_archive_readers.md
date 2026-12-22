@@ -43,3 +43,23 @@ assumptions before live rows enter the archive.
   document + archive equals the summary before archiving; the document alone does not.
 - STILL TO CHECK before any LOAD: the other `full_history_orders()` readers for paper-only assumptions (min_ev_tuner, live_cell_gate,
   execution_watchdog, publish_model_scorecard, fit_staked_probability*), venue_settlement / venue_ledger_rebuild / decision_record / live_verdict.
+
+## Reader review 2026-12-22 (item 2: DO NOT LOAD until the remaining rows below are cleared)
+Cleared (read the code):
+- `live_cell_gate._read_orders`, `min_ev_tuner` (orders_loader), `execution_watchdog`, `publish_model_scorecard`, `fit_staked_probability*`,
+  `live_cell_scorecard`, `price_ev_calibration`: all read `full_history_orders()` = document + archive, mode-aware (`order_mode`,
+  `mode == live` filters), so a live row moved to the archive is still counted exactly once. The min-EV tuner pairs live rows with paper
+  twins by (venue family, position_key, selected_date) over that whole set, unchanged.
+- `paper_settlement.settle_archived_orders`: filters `mode == paper`; archived live rows are ignored. `backfill_*_paper_grades`: paper only.
+- `ops.py` ~422: document + `archived_orders()` with no mode filter; archived live rows appear, which is what it wants.
+- `venue_ledger_rebuild.rebuild`: read the DOCUMENT only, so an archived row's venue fill would have been rebuilt as a duplicate.
+  FIXED in this change: existing rows = document + `live_orders_full()` (test added).
+- `live_verdict.read_live_orders`, `decision_record` (~1406), `execution_exits`, `kalshi_maker_pilot`, `inplay_entries_live`, `execute_portfolio`
+  held-order checks: operational reads of recent / open rows; an archived row is graded, filled and older than N days, so none of them needs it.
+- Archivable outcomes are now `won`, `lost`, `push` only: `venue_settlement` re-grades from the document, so an archived `void` could not be superseded.
+Not yet cleared:
+- `venue_settlement` paths that re-read old rows for exit-netting (`archived_exit_rows` exists for exits; check live ENTRY rows for a sold exit older than N days).
+- `scripts/*` one-offs using `el._load()` (exit_sell_once, kalshi_fractional_repair, operator_fill_from_venue, apply_segment_regrade, nba_price_shop_audit):
+  manual tools, each must be run knowing old rows may be archived.
+- The `/api/portfolio/live` route change is a cross-lane hunk in `syndicate/blueprints/intelligence.py`, claimed by lanes layer2-rail-monitor,
+  past-date-chips-latency and surface-consistency-oversight; their owners should read it before this merges.
