@@ -1,0 +1,10 @@
+[Unit]
+Description=Syndicate daily surface-consistency check, 5:15 PM Central
+
+[Timer]
+OnCalendar=*-*-* 17:15:00 America/Chicago
+Persistent=true
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

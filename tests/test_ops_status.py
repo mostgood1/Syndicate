@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -140,3 +141,43 @@ def test_tasks_cached_between_refreshes_and_stale_on_failure(tmp_path):
     assert late["stale"] is True and late["rows"][0]["name"] == "Syndicate x"
     with pytest.raises(TimeoutError):
         collect.read_tasks(tmp_path / "none.json", now=0.0, query=boom)
+
+
+def test_systemd_time_parsing():
+    assert collect._systemd_time("Tue 2026-12-22 17:20:00 UTC") == "2026-12-22T17:20:00"
+    assert collect._systemd_time("Tue 2026-12-22 11:20:00 CST") == "2026-12-22T11:20:00 CST"
+    assert collect._systemd_time("") is None and collect._systemd_time("n/a") is None
+
+
+def test_linux_task_rows_from_systemctl(monkeypatch):
+    timers = "syndicate-ops-status.timer enabled enabled\nsyndicate-surface-consistency.timer enabled enabled\n"
+    tshow = ("Id=syndicate-ops-status.timer\nActiveState=active\nNextElapseUSecRealtime=Tue 2026-12-22 17:25:00 UTC\n"
+             "LastTriggerUSec=Tue 2026-12-22 17:20:00 UTC\n\n"
+             "Id=syndicate-surface-consistency.timer\nActiveState=active\nNextElapseUSecRealtime=Tue 2026-12-22 23:15:00 UTC\n"
+             "LastTriggerUSec=n/a\n")
+    sshow = ("Id=syndicate-ops-status.service\nActiveState=inactive\nResult=success\nExecMainStatus=0\n\n"
+             "Id=syndicate-surface-consistency.service\nActiveState=failed\nResult=exit-code\nExecMainStatus=1\n")
+
+    def run(argv, **kwargs):
+        if "list-unit-files" in argv:
+            out = timers
+        elif any(a.endswith(".timer") for a in argv[4:]):
+            out = tshow
+        else:
+            out = sshow
+        return type("R", (), {"stdout": out})()
+
+    monkeypatch.setattr(collect.subprocess, "run", run)
+    rows = {r["name"]: r for r in collect._query_tasks_linux()}
+    assert rows["syndicate-ops-status"]["ok"] and rows["syndicate-ops-status"]["last_run"] == "2026-12-22T17:20:00"
+    assert rows["syndicate-ops-status"]["state"] == "Ready" and rows["syndicate-ops-status"]["next_run"] == "2026-12-22T17:25:00"
+    bad = rows["syndicate-surface-consistency"]
+    assert not bad["ok"] and bad["last_result"] == 1 and bad["last_run"] is None
+    assert [r["name"] for r in collect._query_tasks_linux()][0] == "syndicate-surface-consistency"  # failures sort first
+
+
+@pytest.mark.skipif(not os.path.exists("/proc/meminfo"), reason="Linux only")
+def test_linux_host_reading_shape():
+    host = collect._read_host_linux()
+    assert set(host) == {"memory_load_pct", "ram_free_gb", "ram_total_gb", "commit_free_gb", "commit_total_gb", "c_free_gb"}
+    assert host["ram_total_gb"] > 0

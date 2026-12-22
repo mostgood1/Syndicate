@@ -1,0 +1,12 @@
+[Unit]
+Description=Syndicate daily surface-consistency check (emails on any reading that is not clean)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Syndicate
+ExecStart=/usr/bin/bash %h/Syndicate/scripts/surface_consistency_daily.sh
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=660
+# rc 1 (a check is OVER) and rc 2 (incomplete) are readings, not crashes: the script has already emailed. They still
+# show as a failed row in Fleet Status, as the PC's task did (LastTaskResult 1/2); only a failure of the script itself is new.

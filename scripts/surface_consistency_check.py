@@ -69,6 +69,7 @@ import argparse
 import concurrent.futures as cf
 import datetime as dt
 import json
+import os
 import re
 import statistics
 import sys
@@ -775,12 +776,53 @@ def fetch_all(base_url: str, token: str, day: str, *, timeout: float = 150.0) ->
     return got, errors
 
 
+# LAPTOP (2026-12-22, `syndicate-box`): on Linux the fleet is this host, so the two fleet-side readers run `bash` directly
+# (no `wsl` hop, no /mnt/c path rewrite) and the reader's `cd` goes to $HOME/Syndicate instead of the WSL user's home.
+_LINUX = os.name != "nt"
+
+
+def _linux_align_sh() -> str:
+    """portfolio_monitor_probe.ALIGN_SH with its hard-coded WSL home made portable."""
+    from portfolio_monitor_probe import ALIGN_SH
+
+    return ALIGN_SH.replace("/home/amyn/Syndicate", '"$HOME/Syndicate"')
+
+
+def _linux_fleet_reader(reader: Path, day: str, *, require_doc: bool) -> tuple[dict[str, Any], str | None]:
+    """Run `reader` under refresh-worker's own interpreter at nice 19 (ALIGN_SH), on this host. Same parsing as the
+    WSL path: `require_doc` is the alignment reader's rule (an empty document is an error), the verdict reader's is not."""
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="scc_fleet_") as tmp:
+        sh = Path(tmp) / "reader.sh"
+        sh.write_bytes(_linux_align_sh().encode())  # LF only
+        try:
+            r = subprocess.run(["bash", str(sh), str(reader), day], capture_output=True, timeout=180)
+        except Exception as exc:  # noqa: BLE001
+            return {}, f"{type(exc).__name__}: {exc}"
+    text = r.stdout.decode("utf-8", "replace").strip()
+    tail = r.stderr.decode("utf-8", "replace").strip()[-200:]
+    try:
+        doc = json.loads(text) if text else {}
+    except ValueError:
+        return {}, f"reader output not JSON (rc {r.returncode}): {tail}"
+    if doc.get("error"):
+        return {}, str(doc["error"])
+    if r.returncode or (require_doc and not doc):
+        return {}, f"reader rc {r.returncode}: {tail}"
+    return doc, None
+
+
 def read_fleet_plans(day: str) -> tuple[dict[str, Any], str | None]:
     """The board and both live venue plans, read fleet-side in one pass (web serves neither whole).
 
     The portfolio monitor's own reader and runner (`portfolio_alignment_reader.py` under refresh-worker's interpreter,
     nice 19, through WSL): measured 2026-11-23 at 1.9 s and 205 MB peak on the fleet."""
     import tempfile
+
+    if _LINUX:
+        return _linux_fleet_reader(Path(__file__).resolve().parent / "portfolio_alignment_reader.py", day, require_doc=True)
 
     from portfolio_monitor_probe import fleet_alignment
 
@@ -795,9 +837,12 @@ def read_fleet_verdict(day: str) -> tuple[dict[str, Any], str | None]:
     import subprocess
     import tempfile
 
+    reader = Path(__file__).resolve().parent / "live_verdict_fleet_reader.py"
+    if _LINUX:
+        return _linux_fleet_reader(reader, day, require_doc=False)
+
     from portfolio_monitor_probe import ALIGN_SH, to_wsl_path
 
-    reader = Path(__file__).resolve().parent / "live_verdict_fleet_reader.py"
     with tempfile.TemporaryDirectory(prefix="scc_verdict_") as tmp:
         sh = Path(tmp).resolve() / "verdict.sh"
         sh.write_bytes(ALIGN_SH.encode())  # LF only: bash rejects CRLF

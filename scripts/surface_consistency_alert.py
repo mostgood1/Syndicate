@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -62,6 +63,13 @@ def _examples(latest: dict, name: str) -> list[str]:
         text = example if isinstance(example, str) else json.dumps(example, sort_keys=True, default=str)
         out.append(text[:200])
     return out
+
+
+def default_root(*, windows: bool | None = None, wsl_mount: bool | None = None) -> str:
+    """The PC ran this from WSL against the Windows root; the laptop (2026-12-22) keeps it under the home directory."""
+    windows = os.name == "nt" if windows is None else windows
+    wsl_mount = Path("/mnt/c").exists() if wsl_mount is None else wsl_mount
+    return "/mnt/c/SyndicateProd/surface_consistency" if windows or wsl_mount else str(Path.home() / "surface_consistency")
 
 
 def compose(rc: str, root: Path) -> tuple[str, str] | None:
@@ -108,7 +116,7 @@ def compose(rc: str, root: Path) -> tuple[str, str] | None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--rc", required=True, help="the check's exit code, or TIMEOUT")
-    parser.add_argument("--root", default="/mnt/c/SyndicateProd/surface_consistency")
+    parser.add_argument("--root", default=default_root())
     parser.add_argument("--home", help="local production home (default: as local_production.py)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
