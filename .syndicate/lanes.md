@@ -1130,6 +1130,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - FINDING 2026-12-15 (row 19, what the sim reads): basketball_engine_input_checklist.py --corpus over 27 production NBA calls (12-10/12/13 engine_inputs) -> every consumed DATA input fed (13 prior rates 91-100% non-zero, minutes/starters/names 100%, team_adj eff/foul/oreb/tov non-neutral 100%, quarter targets 100%, lineup pools 100%); its 34 alarms are EventSimConfig mechanism switches off by decision. basketball_sim_input_checklist.py: NBA team advanced UNMEASURED only because its config as_of is 2026-05-25 (fleet writes team_advanced_stats_2027_asof_<date> daily, 64 files to 12-14); the 4 Level-3 calibration files are optional and absent on both leagues; WNBA team_adv games 0% (off-season). Tracking/hustle/on-off: NO consumer in the engine, so no feed was scheduled (a dead input until a fitted mechanism reads it). #863 loaded 12-08.
 - BUILT 2026-12-15 on main d0e3a474c, default OFF: SYNDICATE_NBA_SIM_TOTAL_ANCHOR_W / _MARGIN_ANCHOR_W read in _simulate_quarters_local (NBA, anchor state on; absent/invalid = byte-identical; recorded as market_anchor.weight_env); scripts/self_tune/nba_rows.py + tunables/basketball.json (run.py list ok; dry run 12-15: total 0.7 -> cand 0.9 INSUFFICIENT, 38 held-out games < 40; margin 0.95 -> 1.0 INSUFFICIENT); rows written to <data root>/reports/self_tune/rows/nba_{total,margin}_anchor.jsonl (334 rows, 33 refused line_at_or_after_tip); Owner Watch basketball_panel.py (9 sim-input FEEDS with age alarms) installed to C:/SyndicateProd/owner_watch. Tests: test_nba_anchor_weight_env.py 4, test_self_tune_nba_rows.py 3, plus market_anchor_flag/quarter_sim/orchestrator_parity/owner_watch green. Betting change: no until a key is set (then window + LOAD YES).
 
+### mlb-owner — OPEN — opened 2026-12-22 — session e59b12a8-296d-4ca2-91ea-7e076f72cd98
+- Area: mlb
+- Goal: Own MLB end to end: sims, pregame/live projections, props, feeds, grades; be market-beating per cell by the 2027 opener
+- Files: .syndicate/lanes.md;.syndicate/owners.md
+- Hypothesis: Per-cell scorecard of frozen as-of sims will show a few cells with real information beyond the book; level errors (starter outs, HR, count shape) are refittable
+- Falsification test: Frozen as-of replay shows 0 cells with model weight > shrink floor after refit
+- Verification: per-cell scorecard script output + PR
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
