@@ -432,6 +432,35 @@ FLEET_BASE_URL = "http://127.0.0.1:10000"  # any local host routes check_deploy_
 WEB_RELOAD_NOTE = "fleet web loads code by reload-web (rolling gunicorn HUP); nothing in flight is killed"
 
 
+def laptop_ssh_args() -> list[str]:
+    """`SYNDICATE_FLEET_SSH` split into ssh arguments, [] when unset (the old fleet, read through WSL)."""
+    import shlex
+
+    raw = str(os.environ.get("SYNDICATE_FLEET_SSH") or "").strip()
+    return shlex.split(raw) if raw else []
+
+
+def laptop_jobs_verdict(service: str, jobs: tuple[list[dict] | None, str] | None) -> tuple[str, int, str] | None:
+    """LAPTOP MODE ONLY. Running scheduled jobs HOLD, unreadable jobs are UNKNOWN, for every service but web.
+
+    WHY: on the laptop the supervisor is ONE systemd unit, so any restart (`systemctl --user restart syndicate-prod`,
+    the only way env changes load) kills every scheduled job in flight, not just the role named. 12-22 16:20Z: a restart
+    cut `kalshi-lip-pilot` off mid-run, and preflight had no way to say so (it could not read the laptop at all). `web`
+    is exempt: `reload-web` is a rolling HUP that kills no job. Returns None outside laptop mode (behaviour unchanged).
+    """
+    if not laptop_ssh_args() or str(service or "").strip() == "web":
+        return None
+    if jobs is None or jobs[0] is None:
+        err = "" if jobs is None else jobs[1]
+        return ("UNKNOWN", EXIT_UNKNOWN,
+                f"cannot read the laptop's running scheduled jobs ({err or 'not read'}), so a restart's damage is unknown")
+    running = jobs[0]
+    if running:
+        names = ", ".join(f"{j.get('name')} pid {j.get('pid')} since {j.get('started_at')}" for j in running)
+        return ("HOLD", EXIT_HOLD, f"{len(running)} scheduled job(s) running on the laptop ({names}); a restart kills them")
+    return None
+
+
 def _fleet_shell(script: str, timeout: int = 120) -> str:
     """Run a bash snippet on the fleet host (through `wsl` from Windows).
 
@@ -441,7 +470,13 @@ def _fleet_shell(script: str, timeout: int = 120) -> str:
     HEAD empty) -- a status read of the wrong checkout that still looked valid.
     """
     command = ["bash", "-ls"]
-    if sys.platform.startswith("win"):
+    ssh_target = laptop_ssh_args()
+    if ssh_target:
+        # LAPTOP MODE (12-22): the fleet is a remote host (`SYNDICATE_FLEET_SSH="-i KEY user@host"`), not this
+        # machine's WSL. The script still goes on STDIN. Any failure -- unreachable host, auth, a nonzero rc --
+        # raises below, which every caller turns into UNKNOWN, never into "nothing is running".
+        command = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20"] + ssh_target + command
+    elif sys.platform.startswith("win"):
         command = ["wsl", "--"] + command
     done = subprocess.run(command, input=script.encode("utf-8"), capture_output=True, timeout=timeout)
     if done.returncode != 0:
@@ -474,7 +509,7 @@ def fleet_status() -> tuple[str, dict[str, dict]]:
     home = os.environ.get("SYNDICATE_LOCAL_HOME") or FLEET_HOME_DEFAULT
     python = os.environ.get("SYNDICATE_FLEET_PYTHON") or FLEET_PYTHON_DEFAULT
     text = _fleet_shell(
-        f"cd {checkout} && echo HEAD=$(git rev-parse HEAD) && "
+        f"cd {checkout} && echo HEAD=$(git rev-parse HEAD 2>/dev/null || cat .deployed_commit 2>/dev/null) && "
         f"{python} scripts/local_production.py --home {home} status --lines 0")
     head = ""
     for line in text.splitlines():
@@ -1178,7 +1213,7 @@ def main() -> int:
         "allow_mid_build": bool(getattr(args, "allow_mid_build", False)),
     }
     supervisor_jobs: tuple[list[dict] | None, str] | None = None
-    if args.service == SUPERVISOR_JOBS_SERVICE:
+    if args.service == SUPERVISOR_JOBS_SERVICE or (laptop_ssh_args() and args.service != "web"):
         supervisor_jobs = read_supervisor_jobs()
         report["supervisor_jobs_running"] = supervisor_jobs[0]
         if supervisor_jobs[1]:
@@ -1348,6 +1383,8 @@ def main() -> int:
                       + "), so whether a job is running is unknown")
     elif board_build_hold is not None:
         verdict, code, reason = board_build_hold
+    elif laptop_jobs_verdict(args.service, supervisor_jobs) is not None:
+        verdict, code, reason = laptop_jobs_verdict(args.service, supervisor_jobs)
     elif jobs:
         verdict, code = "HOLD", EXIT_HOLD
         reason = f"{len(jobs)} job(s) in flight; a deploy kills them"

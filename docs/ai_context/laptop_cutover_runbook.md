@@ -66,3 +66,10 @@ Route, no GitHub access on the laptop, from a worktree at the target `origin/mai
 1. `git archive --format=tar <sha> | ssh mostgood@100.121.106.115 'tar -x -C ~/Syndicate-incoming'` (tracked files only; `data/` is not in git, so the data root is untouched).
 2. On the laptop, under the deploy claims and CLEAR preflight as usual, drained down: `rsync -a --delete --exclude data --exclude .deployed_commit ~/Syndicate-incoming/ ~/Syndicate/`, then `echo <sha> > ~/Syndicate/.deployed_commit` and append `<UTC> <sha>` to `~/.deployed_commit_log`.
 3. Up. **Owed (queued, not done):** `git_commit()` in `scripts/local_production.py` must read `.deployed_commit` when git fails, or the roles keep starting with no commit marker. A tested patch is in this lane's scratch (`git_commit_fallback.patch`, 25 lines); the file is claimed by the decision-policy-paper, nfl-qb-change-adj and product-optimization-program lanes, so it goes to them as a lead rather than an edit from here.
+
+## Preflight reads the LAPTOP (laptop mode) [2026-12-22, fleet-ops-owner]
+`deploy_preflight.py` and `check_deploy_safety.py` used `wsl --` (this PC's old fleet), so every preflight said UNKNOWN once production moved. Set, in the shell that runs the preflight:
+    export SYNDICATE_FLEET_SSH="-i ~/.ssh/syndicate_box_ed25519 mostgood@100.121.106.115"   # fleet reads go over ssh, script on stdin
+    export SYNDICATE_FLEET_PYTHON="~/venv/bin/python"                                       # the laptop's interpreter
+Then run preflight as usual (`--allow-off-main` while the laptop has no `.git`; the fleet HEAD falls back to `~/Syndicate/.deployed_commit`).
+Fails closed: an unreachable host is UNKNOWN. In laptop mode, any RUNNING SCHEDULED JOB is a HOLD and an unreadable job table is UNKNOWN, for every service except `web` (`reload-web` is a rolling HUP and kills no job; a systemd restart kills every job). 12-22 16:20Z: a restart cut `kalshi-lip-pilot` off mid-run because nothing could see it. Board-build and worker-child checks read the laptop too.
