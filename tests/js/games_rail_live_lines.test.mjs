@@ -458,9 +458,10 @@ check('grade: sim worse and price negative -> red', G({ sim: { verdict: 'loses_t
 check('grade: no grade at all -> red', G(null).tier, 'red');
 api.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: { from: '2026-11-05', to: '2026-12-02' }, cells: {} });
 const why = api.liveRailCellReason({ price: { verdict: 'edge_holds', realised_roi: 0.11517, roi_ci95: [0.03178, 0.18613], games: 313 } }, { tier: 'green', basis: 'price' }, 'WNCAAB live full-game total');
-check('the price reason gives the record, games, dates, when graded, and says it is a price edge',
-  why, 'WNCAAB live full-game total: +11.5% at the shown price [+3%, +19%], 313 games, 11-05..12-02, graded 12-03 11:30Z -- a price edge (best book vs fair), not the sim\'s lean');
-check('the sim reason gives the Brier against the market', /sim beats the market \(Brier −0\.004\), 120 games, 11-05\.\.12-02/.test(api.liveRailCellReason({ sim: { verdict: 'beats_market', brier_diff: -0.0041, games: 120 } }, { tier: 'green', basis: 'sim' }, 'X')), true);
+check('the price reason is plain English: cents per dollar, games, dates, a price edge not the model, how sure',
+  why.split(' Details: ')[0], 'WNCAAB live full-game total: A bet at the best book\'s price made about 12 cents per dollar (anywhere from 3 to 19 cents) over 313 finished games (11-05 to 12-02). That is the book\'s price being generous, not our model\'s opinion, so shop for the best price. We are fairly sure that is real, not luck.');
+check('the price reason keeps the exact numbers under Details', why.split(' Details: ')[1], 'WNCAAB live full-game total: +11.5% at the shown price [+3%, +19%], 313 games, 11-05..12-02, graded 12-03 11:30Z -- a price edge (best book vs fair), not the sim\'s lean');
+check('the sim reason keeps the Brier against the market under Details', /Details: X: sim beats the market \(Brier −0\.004\), 120 games, 11-05\.\.12-02/.test(api.liveRailCellReason({ sim: { verdict: 'beats_market', brier_diff: -0.0041, games: 120 } }, { tier: 'green', basis: 'sim' }, 'X')), true);
 api.setLiveRailCells(null);
 const nbaChip = { ...chip, sport: 'nba' };
 const nbaSummary = api.liveRailSummary(fresh(), nbaChip, response, NOW);
@@ -487,7 +488,9 @@ const h1 = { ...chip, linescore: { away: [30], home: [28] } };
 const h2 = { ...chip, linescore: { away: [30, 10], home: [28, 12] } };
 const s1 = on.liveRailSummary([simRow(BUILT, 0.62)], h1, response, NOW);
 check('sim rule: first sighting of a 12-point NCAAB full-total gap is SIM EDGE green', `${s1.tier}|${s1.basis}`, 'green|sim');
-check('sim rule: the card carries the certified record', /SIM EDGE: Act now: the book catches up within about 2 minutes\. sim 12 points off a 12s quote\. NCAAB live totals, 10\+ points, quote 30 s or less, first sighting: sim beats market since 11-19 on 281 games/.test(text(on.renderLiveRailLines(s1))), true);
+check('sim rule: the card explains the record in plain English', /SIM EDGE: Act quickly: the book catches up within about 2 minutes\. Our model puts the chance 12 percentage points above what the book's price implies, on a price 12 seconds old\. Our win chances were closer to what really happened than the books' own chances were over 406 finished games \(11-05 to 12-02\)\. That is about accuracy, not wins: the error score was 0\.033 lower \(smaller is better\)\. We are fairly sure that is real, not luck\. The books move toward our number within about 2 minutes, so check that the price is still there before you bet\./.test(text(on.renderLiveRailLines(s1))), true);
+check('sim rule: the exact record sits behind a details toggle', /<details class="game-mini-card__live-details"><summary>details<\/summary>12 points off a 12s quote\. NCAAB live totals, 10\+ points, quote 30 s or less, first sighting: sim beats market since 11-19 on 281 games/.test(on.renderLiveRailLines(s1)), true);
+check('sim rule: a Brier record never claims wins', /won about/.test(text(on.renderLiveRailLines(s1))), false);
 const later = '2026-11-10T23:44:50Z';
 const LATER_NOW = Date.parse('2026-11-10T23:45:10Z');
 const s2 = on.liveRailSummary([simRow(later, 0.62)], h1, response, LATER_NOW);
@@ -618,11 +621,11 @@ on.setRailPregameCells({ ok: true, generated_at: '2026-12-06T11:30:00Z', window_
   'nfl|spreads|full': { sim: { verdict: 'parity', brier_diff: 0.012373, ci95: [-0.019883, 0.050937], games: 43 } },
 } });
 const nflPre = on.renderPregameGrades('NFL');
-check('pregame grades: NFL moneyline is red, "don\'t follow it"', /cell--red"[^>]*><b>ML<\/b> sim worse than market: don(&#39;|&#x27;|')t follow it/.test(nflPre), true);
-check('pregame grades: NFL spread is yellow (about even)', /cell--yellow"[^>]*><b>Spread<\/b> sim about even with market/.test(nflPre), true);
+check('pregame grades: NFL moneyline is red, "don\'t follow it"', /cell--red"[^>]*><b>ML<\/b> worse than the market: don(&#39;|&#x27;|')t follow it/.test(nflPre), true);
+check('pregame grades: NFL spread is yellow (about even)', /cell--yellow"[^>]*><b>Spread<\/b> about as good as the market, no edge/.test(nflPre), true);
 check('pregame grades: an ungraded market says so, uncoloured', /cell--none"[^>]*><b>Total<\/b> not graded/.test(nflPre), true);
-check('pregame grades: the tooltip gives the record', /Pregame ML: sim worse than the market \(Brier \+0\.053\), 58 games, 11-08\.\.12-05/.test(nflPre), true);
-check('pregame grades: a sim equal to the market reads "no own view"', on.railPregameGrade({ sim: { verdict: 'parity', brier_diff: 0, ci95: [0, 0] } }).text, 'no own view (sim = market)');
+check('pregame grades: the tooltip explains it in plain English and keeps the exact record', /Pregame ML: our win chances were less accurate than the books' own, over 58 finished games \(11-08 to 12-05\)\. Do not follow our number here\. Details: Pregame ML: sim worse than the market \(Brier \+0\.053\), 58 games, 11-08\.\.12-05/.test(nflPre), true);
+check('pregame grades: a sim equal to the market reads "no own view"', on.railPregameGrade({ sim: { verdict: 'parity', brier_diff: 0, ci95: [0, 0] } }).text, 'no view of our own (it just copies the market)');
 check('pregame grades: the box is ticked once on', /data-rail-pregame checked/.test(on.railColorKey()), true);
 on.setRailPregameOn(false);
 check('pregame grades: switched off again -> nothing', on.renderPregameGrades('nfl'), '');
@@ -680,6 +683,32 @@ check('S2: scores on the row play no part (a state mismatch is not a guard)', on
 check('S2: never touches WNCAAB or NBA spreads', ['wncaab', 'nba'].every((sp, i) => on.liveRailSummary([s2Row(BUILT, `s12${i}`)], { ...h1, sport: sp }, response, NOW).tier !== 'green'), true);
 on.setLiveRailS2Green(false);
 check('S2: switched off again -> not green', on.liveRailSummary([s2Row(BUILT, 's13')], h1, response, NOW).tier === 'green', false);
+
+// ---------------------------------------------------------------- PLAIN-ENGLISH TRACK RECORDS (12-22)
+on.setLiveRailB1Green(true); on.setLiveRailS2Green(true);
+const b1plain = text(on.renderLiveRailLines(on.liveRailSummary([b1Row(BUILT, 0.64, 'pl1')], wChip, response, NOW)));
+check('plain B1: wins per 100 over FAIR odds before the cut, what the cut leaves, the low end that does not clear it, games, early, single stretch, fade, 01-05, comes off', /Bets like this won about 9 more times per 100 than fair odds \(the price with the book's cut removed\) would predict over 145 finished games \(12-08 to 12-21, one two-week stretch\)\. The cut takes about 2 per 100 at a normal -110 price, leaving about 7 per 100\. The low end of our range does not clear the cut, so it may not beat the real price yet\. That looks real but the record is still short, so treat it as early\..*single stretch.*next check is 01-05.*this green comes off.*fades fast/.test(b1plain), true);
+const s2plain = text(on.renderLiveRailLines(on.liveRailSummary([s2Row(BUILT, 'pl2')], h1, response, NOW)));
+check('plain S2: 14 more per 100 over fair before the cut, about 12 left, the low end clears it, under-10-seconds warning', /won about 14 more times per 100 than fair odds.*over 175 finished games.*leaving about 12 per 100\. Even the low end of our range clears the cut\..*single stretch.*above fair odds at the next price.*prices under 10 seconds old showed almost no edge/.test(s2plain), true);
+check('plain: never says "than the price needed to break even" (that was the post-cut claim; the measure is vs fair)', /price needed to break even/.test(`${b1plain}${s2plain}`), false);
+check('plain: no jargon on the new greens (pre-registered, bracket ranges, rule ids, bare "points" of edge)', /pre-registered|\[\+|B1_|S2_ncaab|Brier/.test(`${b1plain.split('details')[0]}${s2plain.split('details')[0]}`), false);
+check('plain: the details toggle holds the exact numbers', /<summary>details<\/summary>[^<]*\+9\.5 points \[\+1\.6, \+17\.1\] over 145 games/.test(on.renderLiveRailLines(on.liveRailSummary([b1Row(BUILT, 0.64, 'pl3')], wChip, response, NOW))), true);
+on.setLiveRailB1Green(false); on.setLiveRailS2Green(false);
+check('plain: a record with a CI that crosses zero says it cannot be told from luck', /cannot yet tell that apart from luck/.test(api.liveRailCellReason({ sim: { verdict: 'beats_market', brier_diff: -0.004, ci95: [-0.01, 0.002], games: 60 } }, { tier: 'green', basis: 'sim' }, 'X')), true);
+check('plain: an edge-over-fair record says "won about N more times per 100", a Brier record does not', /won about/.test(api.liveRailCellReason({ sim: { verdict: 'beats_market', brier_diff: -0.02, ci95: [-0.03, -0.01], games: 150 } }, { tier: 'green', basis: 'sim' }, 'X')), false);
+check('plain: the colour key explains each colour without jargon', /Brier|Kelly|CI95|probation/.test(on.railColorKey()), false);
+
+// ---------------------------------------------------------------- B1 / S2 CARD TEXT: about 45 words, the rest under "details"
+on.setLiveRailB1Green(true); on.setLiveRailS2Green(true);
+const cardOf = (summary) => { const html = on.renderLiveRailLines(summary); const m = /live-reason[^>]*>(.*?)<details/s.exec(html); return m ? text(m[1]) : ''; };
+const b1card = cardOf(on.liveRailSummary([b1Row(BUILT, 0.64, 'cd1')], wChip, response, NOW));
+const s2card = cardOf(on.liveRailSummary([s2Row(BUILT, 'cd2')], h1, response, NOW));
+check('card B1: short, generated from the numbers, honest about the cut and the luck', b1card, "SIM EDGE: Bet small and act fast. Bets like this won about 7 more per 100 than needed after the book's cut, over 145 games in two weeks. That's early, and it could still be luck. The edge mostly fades within 2 minutes, so check the price is still there.");
+check('card S2: short, promising-but-early, the under-10-second warning', s2card, "SIM EDGE: Promising but early. Bets like this won about 12 more per 100 than needed after the book's cut, over 175 games in two weeks. One stretch, not yet confirmed on new games. Prices under 10 seconds old showed almost no edge (only 28 games), so don't rush those; check the price is still there.");
+check('card: both stay under 60 words', [b1card, s2card].every((c) => c.split(' ').length < 60), true);
+const b1html = on.renderLiveRailLines(on.liveRailSummary([b1Row(BUILT, 0.64, 'cd3')], wChip, response, NOW));
+check('card B1: the long version, the cut, the low end, 01-05 and "comes off" are under details', /<summary>details<\/summary>[^<]*than fair odds \(the price with the book's cut removed\)[^<]*does not clear the cut[^<]*next check is 01-05[^<]*this green comes off[^<]*Exact record: 14 points|<summary>details<\/summary>Our model puts the chance 14 percentage points[^<]*fair odds[^<]*does not clear the cut[^<]*this green comes off[^<]*Exact record:/.test(b1html), true);
+on.setLiveRailB1Green(false); on.setLiveRailS2Green(false);
 
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);
