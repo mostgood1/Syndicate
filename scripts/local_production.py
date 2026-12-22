@@ -336,9 +336,19 @@ def load_env_snapshot(settings: "Settings", role: str) -> dict[str, str]:
 
 
 def git_commit() -> str:
+    """HEAD of the checkout. A checkout with no `.git` (the laptop's, 2026-12-22: code arrives as an archive, not a
+    clone) falls back to `<REPO_ROOT>/.deployed_commit`, written by whoever lays the code down. Without that every role
+    started with NO `SYNDICATE_GIT_COMMIT` marker, so preflight could not read what was loaded."""
     try:
         out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=20)
-        return out.stdout.strip()
+        head = out.stdout.strip()
+        if head:
+            return head
+    except Exception:
+        pass
+    try:
+        text = (REPO_ROOT / ".deployed_commit").read_text(encoding="utf-8").strip().split()[0]
+        return text if len(text) == 40 and all(c in "0123456789abcdef" for c in text) else ""
     except Exception:
         return ""
 
