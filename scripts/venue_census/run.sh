@@ -21,12 +21,13 @@ CODE=$?
 mv -f "$OUT/latest.tmp" "$OUT/latest.txt"
 SECS=$(( $(date +%s) - START ))
 case $CODE in 0) V=CLEAR;; 1) V=ALERT;; 2) V=INCONCLUSIVE;; *) V=ERROR;; esac
-# While the live taker pause is on (SYNDICATE_LIVE_MAKER_ONLY, loaded 12-11), both venues "never place" by
-# design. An ALERT whose every per-row ALERT is a PLACEMENT never_places with live_taker_paused among its
-# refusals is the pause, not a defect: record it as PAUSED and send no email. A family that never builds,
-# or a never_places with no live_taker_paused refusal, still alerts.
+# While the live taker pause is on (SYNDICATE_LIVE_MAKER_ONLY, loaded 12-11) and the entry price band is on
+# (10-23), a venue can build and place nothing by design. The census marks such a row `[designed-pause]` itself
+# (every refusal is in its designed set AND `live_taker_paused` shows in the window); an ALERT whose every
+# ALERT line carries that mark is the pause, not a defect: recorded PAUSED, no email. A family that never builds,
+# any refusal outside the designed set, or a window with no `live_taker_paused` at all still alerts.
 if [ "$CODE" -eq 1 ]; then
-  REAL=$(grep -E '^ALERT ' "$OUT/latest.txt" | grep -v -E "PLACEMENT never_places: .*'live_taker_paused'" | wc -l)
+  REAL=$(grep -E '^ALERT ' "$OUT/latest.txt" | grep -v -F '[designed-pause]' | wc -l)
   [ "$REAL" -eq 0 ] && V=PAUSED
 fi
 log "VENUE_CENSUS verdict=$V exit=$CODE secs=$SECS commit=$COMMIT"

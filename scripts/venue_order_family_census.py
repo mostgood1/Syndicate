@@ -300,6 +300,7 @@ def census(
     # hidden -- and checked the other way too: a dormant venue that placed
     # means the decision changed and this command line is stale.
     placement_alerts: list[dict[str, Any]] = []
+    pause_seen = any(e["refusals"].get(PAUSE_TOKEN, 0) > 0 for e in placement.values())
     for venue, entry in placement.items():
         is_dormant = venue.lower() in dormant
         if entry["placed_total"] > 0:
@@ -313,7 +314,10 @@ def census(
         entry["status"] = status
         entry["declared_dormant"] = is_dormant
         if status in {"never_places", "placing_while_declared_dormant"}:
+            tokens = {t for t, c in entry["refusals"].items() if c}
             placement_alerts.append({
+                "designed_pause": bool(status == "never_places" and pause_seen and tokens
+                                       and tokens <= DESIGNED_PAUSE_REFUSALS),
                 "venue": venue,
                 "status": status,
                 "positions": entry["positions_total"],
@@ -418,6 +422,15 @@ def census(
 
 EXIT_CLEAR, EXIT_ALERT, EXIT_INCONCLUSIVE = 0, 1, 2
 
+# Refusals that are the designed outcome of the 12-11 live taker pause and the 10-23 entry price band
+# (user decisions). A never_places row whose refusals are ALL in this set, while the pause is demonstrably on
+# (`live_taker_paused` shows up in some venue's line in the same window), is the pause working, not a defect.
+# Any other refusal token (a balance, a stale quote, an unknown name) keeps the row an ALERT. If no venue
+# shows `live_taker_paused`, the pause cannot be confirmed from the logs and the row stays an ALERT too.
+PAUSE_TOKEN = "live_taker_paused"
+DESIGNED_PAUSE_REFUSALS = frozenset({PAUSE_TOKEN, "outside_price_band", "already_held_other_slate", "game_started"})
+DESIGNED_PAUSE_MARK = "[designed-pause]"
+
 
 def exit_code(report: Mapping[str, Any]) -> int:
     return {"CLEAR": EXIT_CLEAR, "ALERT": EXIT_ALERT}.get(
@@ -457,6 +470,7 @@ def render(report: Mapping[str, Any]) -> str:
         out.append(
             f"ALERT {row['venue']} PLACEMENT {row['status']}: {row['positions']} position(s) over"
             f" {row['passes']} pass(es), placed={row['placed']}, refusals={row['refusals']}"
+            + (f" {DESIGNED_PAUSE_MARK}" if row.get("designed_pause") else "")
         )
     for row in report.get("alerts") or ():
         out.append(
