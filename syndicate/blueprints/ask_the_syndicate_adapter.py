@@ -1447,6 +1447,69 @@ def _honest_no_match_note(question: str, matchups: tuple[str, ...]) -> str:
     return note
 
 
+def _quiet_alternatives(doc: Any = None) -> dict[str, Any]:
+    """What to show when no board pick leads: the rail rules and cheat-sheet sections that ARE proven right now.
+
+    Reads only grades the other pages already use (`cell_grades` rows: `rail:` rules from the strict live reads,
+    `sheet:` rows from the cheat sheets' scorecard) and keeps PROVEN_BEATS. No grade is made here. The live rail
+    decides which GAMES meet a rule, so this names the rules and sends the reader to the rail; it does not claim a
+    game is green. Today's sheet bets of a proven section are listed with the section's record."""
+    out: dict[str, Any] = {"live_rules": [], "sheet_sections": [], "sheet_bets": []}
+    try:
+        from syndicate.features.shared import cell_grades
+
+        doc = doc if doc is not None else cell_grades.load_latest()
+        for row in (doc or {}).get("rows") or []:
+            if str(row.get("status")) != cell_grades.PROVEN_BEATS:
+                continue
+            rule = str(row.get("rule") or "")
+            if rule.startswith("rail:"):
+                out["live_rules"].append({"rule": rule[5:], "line": cell_grades.reason_line(row)})
+            elif rule.startswith("sheet:"):
+                section = rule[6:].split("@", 1)[0]
+                sport = str(row.get("cell_key") or "").split("|", 1)[0]
+                out["sheet_sections"].append({"sport": sport, "section": section, "line": cell_grades.reason_line(row)})
+    except Exception:  # noqa: BLE001 - a display add-on never breaks an answer
+        return out
+    try:
+        from syndicate.blueprints import ask_the_syndicate_data as data
+        from syndicate.features.shared.timezone import central_today_iso
+
+        day = central_today_iso()
+        for item in out["sheet_sections"]:
+            sheet = data._cheat_sheet_read_json(f"{data._cheat_sheet_root()}/{item['sport']}/{day}.json")
+            if not sheet or item["section"] != "picks":
+                continue
+            for pick in sorted([p for p in (sheet.get("picks") or []) if isinstance(p, dict)],
+                               key=lambda p: -float(p.get("ev_pct") or 0.0))[:3]:
+                out["sheet_bets"].append({
+                    "sport": item["sport"], "section": "picks", "record": item["line"],
+                    "bet": f"{pick.get('display_name') or pick.get('player_name') or pick.get('matchup')} {pick.get('bet')}",
+                    "price": pick.get("price"), "book": pick.get("book")})
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _quiet_alternatives_sentence(alt: Mapping[str, Any]) -> str:
+    parts: list[str] = []
+    rules = alt.get("live_rules") or []
+    if rules:
+        parts.append("Live rail rules with a proven record right now (the rail shows which games meet them): "
+                     + "; ".join(f"{r['rule']} — {r['line']}" for r in rules[:4]) + ".")
+    bets = alt.get("sheet_bets") or []
+    if bets:
+        parts.append("Cheat-sheet picks from a section with a proven record: "
+                     + "; ".join(f"{b['sport'].upper()} {b['bet']} ({b['record']})" for b in bets[:3]) + ".")
+    elif alt.get("sheet_sections"):
+        parts.append("Cheat-sheet sections with a proven record: "
+                     + "; ".join(f"{x['sport'].upper()} {x['section']} — {x['line']}" for x in alt["sheet_sections"][:3]) + ".")
+    if not parts:
+        parts.append("The live rail has no rule with a proven record and no cheat-sheet section has one either, "
+                     "so there is no graded alternative to show.")
+    return " ".join(parts)
+
+
 @dataclass(frozen=True)
 class _BoardExclusion:
     """What the board-pick filter left out, kept beside the rows, never on them."""
@@ -1786,6 +1849,12 @@ def _market_summary_schema(
         # look tonight"), which is the case it was written for.
         note = f"No board opportunity matches “{question.strip()}” specifically — showing today's top opportunities instead."
         summary_text = f"{note} {summary_text}".strip() if summary_text else note
+    quiet: dict[str, Any] | None = None
+    if board_opportunities is not None and board_excluded.graded_headline and board_excluded.graded_leads == 0 \
+            and not declined:
+        quiet = _quiet_alternatives()
+        base = summary_text or _board_summary_sentence(top_opportunities, board_excluded)
+        summary_text = f"{base} {_quiet_alternatives_sentence(quiet)}".strip()
     if not summary_text:
         # The not-matched note used to be the only thing populating this
         # field, so suppressing it for general board questions left the
@@ -1802,6 +1871,7 @@ def _market_summary_schema(
         "schema_type": "market_summary",
         "top_opportunities": top_opportunities,
         "relevance_matched": relevance_matched,
+        **({"quiet_alternatives": quiet} if quiet is not None else {}),
         "rationale_summary": {
             "summary": summary_text,
             "analysis_brief": explanation.get("analysis_brief", {}),

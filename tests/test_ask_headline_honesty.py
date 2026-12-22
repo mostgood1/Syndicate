@@ -125,3 +125,37 @@ def test_team_with_no_game_lists_tonights_games(monkeypatch):
     out = adapter._market_summary_schema({"recommendations": [{"selection": "x", "ev_pct": 1.0}]}, question="Should I bet the Lakers tonight?", relevance_matched=False)
     text = out["rationale_summary"]["summary"]
     assert "Nothing on tonight's board matches" in text and "Dallas Mavericks @ Golden State Warriors" in text
+
+
+def _doc(rows):
+    return {"generated_at": "2026-12-22T21:00:00Z", "rows": rows}
+
+
+def test_quiet_alternatives_lists_only_proven_rules_and_sections():
+    doc = _doc([
+        {"cell_key": "ncaab|totals|full|live", "rule": "rail:G1_ncaab_totals_first", "status": "PROVEN_BEATS",
+         "metrics": {"brier_skill": {"value": 0.047, "ci95": [0.04, 0.05]}}, "sample": {"games": 532}},
+        {"cell_key": "nhl|h2h|full|live", "rule": "rail:Y_nhl_h2h", "status": "PARITY"},
+        {"cell_key": "nba|sheet|full|pregame", "rule": "sheet:value@v9", "status": "UNPROVEN"},
+    ])
+    alt = adapter._quiet_alternatives(doc)
+    assert [r["rule"] for r in alt["live_rules"]] == ["G1_ncaab_totals_first"] and alt["sheet_sections"] == []
+    sentence = adapter._quiet_alternatives_sentence(alt)
+    assert "G1_ncaab_totals_first" in sentence and "Y_nhl_h2h" not in sentence
+
+
+def test_quiet_alternatives_says_so_when_nothing_is_proven():
+    alt = adapter._quiet_alternatives(_doc([]))
+    assert "no graded alternative" in adapter._quiet_alternatives_sentence(alt)
+
+
+def test_quiet_answer_is_in_the_summary_only_when_no_lead(monkeypatch):
+    monkeypatch.setenv(GRADED, "on")
+    _setup(monkeypatch, [_row()], "PARITY")
+    out = adapter._market_summary_schema({"recommendations": [{"selection": "x", "ev_pct": 1.0}]},
+                                         question="best bets tonight", relevance_matched=None, routed_sport="nba")
+    assert "quiet_alternatives" in out and out["rationale_summary"]["summary"].startswith("No bet stands out")
+    _setup(monkeypatch, [_row()], "PROVEN_BEATS")
+    out = adapter._market_summary_schema({"recommendations": [{"selection": "x", "ev_pct": 1.0}]},
+                                         question="best bets tonight", relevance_matched=None, routed_sport="nba")
+    assert "quiet_alternatives" not in out
