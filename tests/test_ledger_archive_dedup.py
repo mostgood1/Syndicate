@@ -110,3 +110,18 @@ def test_spent_today_counts_archived_paper_rows_only_when_on(monkeypatch):
     got = guard.spent_today(SLATE, mode=PAPER)
     assert got["orders"] == 1 and got["dollars"] == 25.0
     assert guard.spent_today(SLATE, mode=LIVE)["orders"] == 0
+
+
+def test_alt_ladder_cap_held_orders_see_archived_rows_only_when_on(monkeypatch):
+    from pipeline import portfolio_commit as pc
+
+    req = _req(venue="paper"); _archive(req)
+    assert pc.archived_held_orders(SLATE, []) == []
+    monkeypatch.setenv(ledger._ARCHIVE_DEDUP_ENV, "shadow")
+    assert pc.archived_held_orders(SLATE, []) == []
+    monkeypatch.setenv(ledger._ARCHIVE_DEDUP_ENV, "on")
+    got = pc.archived_held_orders(SLATE, [])
+    assert [r["idempotency_key"] for r in got] == [ledger.idempotency_key(req)]
+    assert pc.archived_held_orders(SLATE, got) == []  # already held in the document
+    rej = _req(position_key="pk5"); _archive(rej, status=ledger.STATUS_REJECTED)
+    assert len(pc.archived_held_orders(SLATE, [])) == 1

@@ -2388,6 +2388,38 @@ def _held_ladder_stakes(held_orders: Any) -> dict[tuple, dict[str, float]]:
     return held
 
 
+def archived_held_orders(selected_date: str, held_orders: Any) -> list[dict[str, Any]]:
+    """Archived paper rows for the slate to add to the alt-ladder cap's held count.
+
+    PAPER ROWS THAT ROLLED OFF THE CAPPED DOCUMENT STILL HOLD THEIR RUNGS
+    [2026-12-22, lane ledger-paper-dedup-archive, SYNDICATE_LEDGER_ARCHIVE_DEDUP]. With live rows never
+    trimmed, only ~93 paper rows stay in the document, so this slate's earlier paper orders were missing from
+    the cap's held count. `on` returns the slate's archived paper rows; `shadow` only prints how many; `off`
+    returns nothing. An unreadable archive leaves the cap as it was.
+    """
+    try:
+        from syndicate.features.shared import execution_ledger as el
+
+        mode = el.archive_dedup_mode()
+        if mode == "off":
+            return []
+        present = {o.get("idempotency_key") for o in held_orders}
+        added = [
+            row
+            for key, row in el.archived_paper_rows_for_slate(selected_date).items()
+            if key not in present
+            and row.get("venue") == "paper"
+            and row.get("status") not in ("failed", "cancelled", "canceled", "rejected")
+        ]
+        if added:
+            print(f"[portfolio_commit] ALT_LADDER_CAP archived_held={len(added)} date={selected_date} mode={mode}",
+                  flush=True)
+        return added if mode == "on" else []
+    except Exception as exc:  # noqa: BLE001
+        print(f"[portfolio_commit] ALT_LADDER_CAP archive_read_failed {type(exc).__name__}", flush=True)
+        return []
+
+
 def cap_alt_ladder_stakes(plan: dict[str, Any], held_orders: Any = ()) -> dict[str, Any]:
     """Cap each alt ladder's total paper stake at its largest single rung.
 
@@ -2629,6 +2661,8 @@ def run_portfolio_commit(
         ]
     except Exception as exc:
         held_orders, held_source = [], f"unreadable:{type(exc).__name__}"
+    if held_source == "ledger":
+        held_orders = held_orders + archived_held_orders(normalized, held_orders)
     ladder_cap = cap_alt_ladder_stakes(plan, held_orders)
     ladder_cap["held_source"] = held_source
     print(
