@@ -292,7 +292,12 @@ def check_pick_flag(l2: dict, cheat: dict) -> dict:
     """Inside the sheet: its verdict is "value" exactly where the board's flag (copied at publish) is Suggested.
     A rebuilt game's rows were never judged by the board and keep the price rule, so they are not counted."""
     judged = [(k, b) for k, b in cheat.items() if not b.get("rebuilt")]
-    bad = [(k, b) for k, b in judged if b["suggested"] != (b.get("verdict") == "value")]
+    # `held_out` is a deliberate hold-out (PR 198, SYNDICATE_SHEETS_HOLD_OUT_PREGAME_TOTALS): the board still flags the total
+    # Suggested and the sheet withholds it on purpose, so it is not a mismatch. Counted apart so the board-side question stays
+    # visible. First seen 2026-12-22 on the laptop's first reading: 3 NCAAB full-game totals, `held_out` + board flag true.
+    held_out = [(k, b) for k, b in judged if b.get("verdict") == "held_out" and b["suggested"]]
+    held_keys = {k for k, _ in held_out}
+    bad = [(k, b) for k, b in judged if k not in held_keys and b["suggested"] != (b.get("verdict") == "value")]
     joined = [(k, l2[k], cheat[k]) for k in cheat if k in l2 and not l2[k].get("live")]
     changed = [(k, a, b) for k, a, b in joined if a["suggested"] != b["suggested"]]
     return {
@@ -301,6 +306,7 @@ def check_pick_flag(l2: dict, cheat: dict) -> dict:
         "bad": len(bad),
         "limit": 0,
         "cheat_flagged": sum(1 for _, b in judged if b["suggested"]),
+        "held_out_flagged": len(held_out),
         "on_board_now": len(joined),
         "changed_since_sheet": len(changed),
         "examples": [

@@ -470,3 +470,13 @@ def test_live_tag_non_picks_without_a_tag_are_not_counted_and_no_document_counts
     assert scc.check_live_tag_follows_verdict(verdict, got)["n"] == 0
     none = scc.check_live_tag_follows_verdict({"doc": None}, got)
     assert none["no_document"] is True and none["bad"] == 0
+
+
+def test_pick_flag_does_not_count_a_deliberate_held_out_total_but_still_reports_it():
+    l2 = scc.layer2_records({"rows": [_l2_row()]})
+    held = _cheat_row(check={"p_market": 0.5, "ev_market": 4.0, "book": "betmgm", "price": 110, "verdict": "held_out"})
+    out = scc.check_pick_flag(l2, scc.cheat_records({"rows": [held]}))
+    assert out["bad"] == 0 and out["held_out_flagged"] == 1
+    # a held_out row the board did not flag agrees already (not "value", not Suggested)
+    unflagged = _cheat_row(suggested=False, check={"p_market": 0.5, "ev_market": 4.0, "book": "betmgm", "price": 110, "verdict": "held_out"})
+    assert scc.check_pick_flag(l2, scc.cheat_records({"rows": [unflagged]}))["bad"] == 0
