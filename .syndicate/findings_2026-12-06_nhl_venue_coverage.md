@@ -348,3 +348,26 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   - **Book-anchored mean** (inverted from the market-fair P(over) at the same line, which is what `solve_nb_mean` gives the board where a book line exists; all 166 club-games had one): realised minus mean = **+0.49**. Fitted shifts 0.25 / 0.71. Fitted minus relief: -0.0017 [-0.009, +0.0054] and -0.0012 [-0.0046, +0.0025]. No difference.
 - **Verdict.** The sim mean is low by 1.84 saves, but the book anchor absorbs almost all of it: against the anchored mean the shipped +0.57 is within the fit's noise (0.25-0.71). So no mean fix is needed for anchored rows, and relief ships as is. A larger shift would only matter for a club with no book line (sim mean only); those rows are display-only anyway. No half-fix to wait for: relief is ready for 01-05 on this evidence.
 - Betting change: no (read only).
+
+## 2026-12-22 ~1:30 PM CST: prop rung SHAPE grade (calibration vs outcomes) and the club-saves venue-price forward rule
+
+- **Script.** `scripts/nhl_prop_rung_shape_grade.py` (read-only; rule in its docstring, written before the run). The anchored Poisson (mean re-solved so P(over) at the book's main line = market fair; main = most books, ties lower) prices every half point above the main line; scored against realised goals / assists / points from FINAL boxscores. Recorder first pregame over-rows, 11-01..12-21, game-clustered CI. Calibration only: not a comparison to a venue price.
+- **Result (residual = realised - predicted P(over)):**
+
+  | market | rung | rows | predicted | realised | residual [CI95] |
+  |---|---|---|---|---|---|
+  | goals | 1.5 | 2,122 | 0.0536 | 0.0542 | +0.0006 [-0.0088, +0.0106] |
+  | goals | 2.5 | 131 | 0.0265 | 0.0076 | -0.0188 [-0.0273, -0.0021] |
+  | assists | 1.5 | 6,437 | 0.0737 | 0.0648 | -0.0089 [-0.0158, -0.0018] |
+  | assists | 2.5 | 1,202 | 0.0373 | 0.0349 | -0.0024 [-0.0121, +0.0089] |
+  | assists | 3.5 | 34 | 0.0281 | 0.0 | -0.0281 [-0.0305, -0.0257] |
+  | points | 1.5 | 6,550 | 0.1371 | 0.1307 | -0.0064 [-0.0161, +0.0035] |
+  | points | 2.5 | 3,840 | 0.0569 | 0.0508 | -0.0061 [-0.0146, +0.0024] |
+  | points | 3.5 | 707 | 0.0346 | 0.0226 | -0.0120 [-0.0225, 0.0000] |
+  | points | 4.5 | 46 | 0.0282 | 0.0 | -0.0282 [-0.0305, -0.0260] |
+
+  Pooled verdicts under the rule: goals SHAPE-OK, points SHAPE-OK (residual -0.0068, CI [-0.0148, +0.0015]), **assists SHAPE-FAIL (over-priced -0.0079, CI upper -0.0011)**.
+- **Reading it.** The Poisson is a little fat-tailed everywhere and badly so at the deep rungs: every rung 2.5+ for goals and 3.5+ for assists / points sits below its prediction (goals 3+: 2.7% predicted vs 0.8% realised). The first rung above the main line is close for goals and points. So the shape does NOT justify an Under or Over bet at the deep rungs, and no rung has been compared with a venue price. Rung rows stay display-only; if ever opened for betting they should stop at the first rung above the main line, and assists need a shape fix first.
+- **Alt full-game ladder:** NOT gradable yet. The settled total / margin PMFs are not stored at pregame time (predictions are rewritten after games); `SYNDICATE_NHL_PREDICTIONS_HISTORY` (queued for the 12-22 window) will store them. Re-grade about 2 weeks after that load. Until then the 12-06 venue-agreement replay is the only evidence, and it is not outcome evidence.
+- **Club saves venue-price forward rule (set 12-22, coordinator: relief beating no relief does not show the model beats Polymarket).** After the 01-05 display-only load, grade the FIRST pregame sighting per Polymarket `saves-<club>-gte<N>` rung matched to a `team_total_saves` row: paired Brier(model P(over)) - Brier(venue mid, no-vig where two-sided), outcome from the club's realised saves, game-clustered CI95, leave-one-day-out. PASS (propose opening `SYNDICATE_POLYMARKET_NHL_CLUB_SAVES` for betting) only if >= 150 matched rows over >= 40 games AND the CI95 upper < 0 AND LODO < 0. Read on or after 2027-01-19 (14 days of data). Needs the venue mid captured pregame in the population recorder; if it is not, that is the first thing to fix. Until a PASS: display-only, no venue key for betting.
+- Betting change: no (read only; the 01-05 load is display-only).
