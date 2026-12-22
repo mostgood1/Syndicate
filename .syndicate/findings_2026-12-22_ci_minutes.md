@@ -22,11 +22,11 @@ Author: ledger-owner (tooling), 2026-12-22, for the coordinator. Not merged: it 
 ## Minutes, before and after (same 14-day traffic)
 | | before | after |
 |---|---|---|
-| PR runs (182) | 4,845 | ~1,330 (skip 104 x 1.5; targeted ~51 x 6; full ~27 x 27.5; plan 182 x 0.7) |
+| PR runs (182) | 4,845 | ~2,040 (skip 104 x 1.5; full 60 x 27.5; targeted 17 x 6; plan 182 x 0.7) |
 | push-to-main (472) | 13,335 | 708 (test job only) + 392 (14 daily full runs) |
-| **total** | **~19,200 (41k/mo)** | **~2,400 (~5,200/mo), -87%** |
-Dropping the push-to-main `test` job too gives ~1,700 (~3,700/mo). Other workflows are not counted: `daily-update` is `windows-latest` (billed at 2x) and `fotmob-join-coverage` runs daily (20 min cap).
-Targeted/full split for PRs is an estimate (35% of code PRs on betting paths); the real mix shows after a week.
+| **total** | **~19,200 (41k/mo)** | **~3,150 (~6,700/mo), -84%** |
+Dropping the push-to-main `test` job too gives ~2,430 (~5,200/mo). Other workflows are not counted: `daily-update` is `windows-latest` (billed at 2x) and `fotmob-join-coverage` runs daily (20 min cap).
+**Measured mix (replaying the selector on the 363 commits to main, 12-09 to 12-22): 208 skip (57%), 121 full (33%), 34 targeted (9%, median 2 test files).** So 78% of code changes still get the full baseline, because the always-full list (betting, money, board, shared grade, odds, CI) covers most of what changes. An earlier draft of this table assumed 35%; this is the measured number.
 
 ## How much later a break is caught
 - Betting/money paths and anything unmapped: **no change** (full baseline before merge).
@@ -46,8 +46,8 @@ Result: **0 missed after the fix**, on a small sample (9 attributable code failu
 **3. Always-full paths added:** the shared grade (`cell_grade*`, `graded_outcomes`), the Bet slip and decision engine (`bet_slip*`, `decision_*`), the board and Suggested code (`game_chip_*`, `layer2_*`, `response_*`, `game_board_contract`, `rank_board`, `opportunity_board`, `rail_watch`, `grade_suggested_set`, `inplay_suggested`, `run_suggested_set`), and the odds feed (`shared/odds*`, `segment_odds_fetch`, `venue_daily_odds`, `refresh_odds_sources`, the `refresh_*_oddsapi` and `fetch_*` scripts). The selector's share of full runs will rise with these; the real mix shows after a week.
 
 ## Private repo: minutes and cost
-Private standard Linux runners are 2-vCPU, so the same suite takes about 2x as long. After the change that is about **10,400 hosted minutes a month** (5,200 x 2), or ~7,400 if the push-to-main `test` job is dropped. A private repo includes 2,000 (Free) to 3,000 (Pro/Team) minutes. Going private therefore needs one of:
-- **Pay the overage:** ~7,400 minutes over at roughly $0.006 to $0.008 a minute = **~$45 to $60 a month** (price per GitHub's current Linux 2-core rate; check before deciding). Without the change it is ~82,000 minutes, **~$480 to $630 a month**, and the baseline could pass its 60-minute timeout.
+Private standard Linux runners are 2-vCPU, so the same suite takes about 2x as long. After the change that is about **13,400 hosted minutes a month** (6,700 x 2), or ~10,400 if the push-to-main `test` job is dropped. A private repo includes 2,000 (Free) to 3,000 (Pro/Team) minutes. Going private therefore needs one of:
+- **Pay the overage:** ~10,400 to ~7,400 minutes over (13,400 or 10,400 total less 3,000 included) at roughly $0.006 to $0.008 a minute = **~$45 to $85 a month** (price per GitHub's current Linux 2-core rate; check before deciding). Without the change it is ~82,000 minutes, **~$480 to $630 a month**, and the baseline could pass its 60-minute timeout.
 - **Self-hosted runner on this PC:** ~$0 in minutes (GitHub has announced a small per-minute platform fee for self-hosted runners; at ~5,000 minutes that is ~$10 a month if it applies).
 Both options leave the change above worth doing first.
 
