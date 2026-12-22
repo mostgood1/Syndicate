@@ -73,7 +73,7 @@
 
 | area | routes | paths | owner lane | caretaker | since |
 |---|---|---|---|---|---|
-| mlb | `/mlb`; `/api/mlb` | `syndicate/features/mlb/*`; `syndicate/blueprints/mlb.py`; `syndicate/features/shared/*mlb*` | - | evaluation | 2026-11-29 |
+| mlb | `/mlb`; `/api/mlb` | `syndicate/features/mlb/*`; `syndicate/blueprints/mlb.py`; `syndicate/features/shared/*mlb*` | mlb-owner | - | 2026-12-22 (user Amyn, project thread: "MLB should have one") |
 | basketball | `/nba`; `/api/nba`; `/wnba`; `/api/wnba` | `syndicate/features/basketball_engine/*`; `syndicate/features/nba/*`; `syndicate/features/wnba/*`; `syndicate/blueprints/nba.py`; `syndicate/blueprints/wnba.py`; `syndicate/features/shared/nba_*`; `syndicate/features/shared/wnba_*` | basketball-owner | - | 2026-11-29 |
 | college-basketball | `/ncaab`; `/api/ncaab`; `/wncaab`; `/api/wncaab` | `syndicate/features/ncaab/*`; `syndicate/features/college_basketball/*`; `syndicate/blueprints/ncaab.py`; `syndicate/blueprints/wncaab.py`; `syndicate/features/shared/ncaab_*`; `syndicate/features/shared/wncaab_*` | college-basketball-owner | - | 2026-11-29 |
 | football | `/nfl`; `/api/nfl`; `/ncaaf`; `/api/ncaaf` | `syndicate/features/football/*`; `syndicate/features/nfl/*`; `syndicate/features/ncaaf/*`; `syndicate/blueprints/nfl.py`; `syndicate/blueprints/ncaaf.py`; `syndicate/features/shared/nfl_*`; `syndicate/features/shared/ncaaf_*`; `syndicate/features/shared/football_*` | football-owner | - | 2026-11-29 |
