@@ -3559,7 +3559,18 @@
     } else {
       line = spec.text || "";
     }
-    return { plain: `${line}${spec.watch ? ` ${spec.watch}` : ""}`.trim(), details: spec.details || "" };
+    let brief = "";
+    if (spec.kind === "edge" && spec.briefWatch) {
+      // THE CARD TEXT: about 45 words, readable mid-game; the long version above goes under "details".
+      const net = spec.v - RAIL_VIG_PP;
+      const lowNet = lo === null ? null : lo - RAIL_VIG_PP;
+      const shaky = lowNet !== null && lowNet <= 0;
+      const pre = shaky ? "Bet small and act fast." : (spec.short ? "Promising but early." : "Solid record.");
+      const won = net > 0.5 ? `won about ${Math.round(net)} more per 100 than needed after the book's cut` : "won about as often as needed after the book's cut";
+      const tail = shaky ? " That's early, and it could still be luck." : (spec.short ? " One stretch, not yet confirmed on new games." : "");
+      brief = `${pre} Bets like this ${won}, over ${games} games in ${spec.spanShort || "this stretch"}.${tail} ${spec.briefWatch}`;
+    }
+    return { plain: `${line}${spec.watch ? ` ${spec.watch}` : ""}`.trim(), details: spec.details || "", brief };
   }
   // Escaped HTML for a plain explanation with the exact numbers behind a "details" toggle.
   function liveRailDetailsHtml(plain, details) {
@@ -3712,9 +3723,11 @@
     Y_ncaab_totals_q120: { kind: "text", text: "On a price 31 to 120 seconds old, our edge on college men's totals has been weaker than on fresher prices, and it is not proven. Small or skip.", details: "NCAAB live totals, 10+ points on a 31-120 s quote: first sighting -0.017 vs -0.041 on a 30 s quote, not certified" },
     Y_wncaab_totals: { kind: "text", text: "On women's college totals our numbers have been about even with the books' over 11-05 to 12-02 and a little better since 11-19, but it has not been proven. Small or skip.", details: "WNCAAB live totals, 10+ points, quote 30 s or less: beats the market since 11-19, even with it over 11-05..12-02 (probation)" },
     Y_nhl_h2h: { kind: "text", text: "Hockey live moneylines at a big gap are on trial: close, but not proven. Small or skip.", details: "NHL live moneyline, 10+ points, quote 120 s or less: on probation, not certified" },
-    B1_wncaab_totals_first: { kind: "edge", v: 9.48, lo: 1.59, hi: 17.08, games: 145, span: "12-08 to 12-21, one two-week stretch", short: true,
+    B1_wncaab_totals_first: { kind: "edge", v: 9.48, lo: 1.59, hi: 17.08, games: 145, span: "12-08 to 12-21, one two-week stretch", short: true, spanShort: "two weeks",
+      briefWatch: "The edge mostly fades within 2 minutes, so check the price is still there.",
       watch: "It comes from a single stretch and has not been confirmed on new games yet (the next check is 01-05); if it fails, this green comes off. The edge fades fast: it is mostly in the first 2 minutes, and our own number overstates it by about 8 points of chance, so check the price is still there and bet small." },
-    S2_ncaab_spreads_first: { kind: "edge", v: 14.42, lo: 8.93, hi: 19.87, games: 175, span: "12-08 to 12-21, one two-week stretch", short: true,
+    S2_ncaab_spreads_first: { kind: "edge", v: 14.42, lo: 8.93, hi: 19.87, games: 175, span: "12-08 to 12-21, one two-week stretch", short: true, spanShort: "two weeks",
+      briefWatch: "Prices under 10 seconds old showed almost no edge (only 28 games), so don't rush those; check the price is still there.",
       watch: "It comes from a single stretch and has not been confirmed on new games yet (the next check is 01-05); if it fails, this green comes off. It was still about 10 per 100 above fair odds at the next price a minute or so later, but it fades as the price ages; prices under 10 seconds old showed almost no edge, so do not rush a brand-new quote. Check the price is still there." },
   };
   LIVE_RAIL_RECORD_SPECS.L_ncaab_totals_first = LIVE_RAIL_RECORD_SPECS.G1_ncaab_totals_first;
@@ -3722,9 +3735,9 @@
   LIVE_RAIL_RECORD_SPECS.L_ncaaf_totals = LIVE_RAIL_RECORD_SPECS.G5_ncaaf_totals_any;
   function liveRailRulePlain(rule) {
     const spec = rule && LIVE_RAIL_RECORD_SPECS[rule.id];
-    if (!spec) return { plain: String((rule && rule.record) || ""), details: "" };
+    if (!spec) return { plain: String((rule && rule.record) || ""), details: "", brief: "" };
     const r = railPlainRecord(spec);
-    return { plain: r.plain, details: spec.details || String(rule.record || "") };
+    return { plain: r.plain, details: spec.details || String(rule.record || ""), brief: r.brief };
   }
   const LIVE_RAIL_FORWARD_RULES = [
     { id: "B1_wncaab_totals_first", sport: "wncaab", market: "totals", minGap: 12, maxQuoteAge: 30, sighting: "first",
@@ -4295,8 +4308,15 @@
             const shownSim = liveRailShownEdge(sport, liveRailKMarket(spec.key, best.row), segment, best.edge, best.model, best.fair, best.calibrated != null);
             const rp = liveRailRulePlain(simRule.rule);
             const gapWords = liveRailEdgeWords({ edge: best.edge, shown: shownSim }, 0);
-            reason = `${simRule.tier === "green" && simRule.rule.act ? `${simRule.rule.act} ` : ""}Our model puts the chance ${gapWords} percentage points above what the book's price implies, on a price ${Math.round(best.priced)} seconds old. ${rp.plain}`;
-            reasonDetails = `${gapWords} points off a ${Math.round(best.priced)}s quote. ${rp.details || simRule.rule.record}`;
+            const gapSentence = `Our model puts the chance ${gapWords} percentage points above what the book's price implies, on a price ${Math.round(best.priced)} seconds old.`;
+            if (rp.brief && simRule.tier === "green") {
+              // short card text; the full explanation and the exact record sit under "details"
+              reason = rp.brief;
+              reasonDetails = `${gapSentence} ${rp.plain} Exact record: ${rp.details || simRule.rule.record}`;
+            } else {
+              reason = `${simRule.tier === "green" && simRule.rule.act ? `${simRule.rule.act} ` : ""}${gapSentence} ${rp.plain}`;
+              reasonDetails = `${gapWords} points off a ${Math.round(best.priced)}s quote. ${rp.details || simRule.rule.record}`;
+            }
           } else if (liveRailReasonsOn() && liveRailCells && (tier === "green" || tier === "yellow" || tier === "red")) {
             const cell = liveRailCellFor(String(sport || "").toLowerCase(), r, segment);
             const grade = liveRailCellGrade(cell);

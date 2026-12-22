@@ -698,5 +698,17 @@ check('plain: a record with a CI that crosses zero says it cannot be told from l
 check('plain: an edge-over-fair record says "won about N more times per 100", a Brier record does not', /won about/.test(api.liveRailCellReason({ sim: { verdict: 'beats_market', brier_diff: -0.02, ci95: [-0.03, -0.01], games: 150 } }, { tier: 'green', basis: 'sim' }, 'X')), false);
 check('plain: the colour key explains each colour without jargon', /Brier|Kelly|CI95|probation/.test(on.railColorKey()), false);
 
+// ---------------------------------------------------------------- B1 / S2 CARD TEXT: about 45 words, the rest under "details"
+on.setLiveRailB1Green(true); on.setLiveRailS2Green(true);
+const cardOf = (summary) => { const html = on.renderLiveRailLines(summary); const m = /live-reason[^>]*>(.*?)<details/s.exec(html); return m ? text(m[1]) : ''; };
+const b1card = cardOf(on.liveRailSummary([b1Row(BUILT, 0.64, 'cd1')], wChip, response, NOW));
+const s2card = cardOf(on.liveRailSummary([s2Row(BUILT, 'cd2')], h1, response, NOW));
+check('card B1: short, generated from the numbers, honest about the cut and the luck', b1card, "SIM EDGE: Bet small and act fast. Bets like this won about 7 more per 100 than needed after the book's cut, over 145 games in two weeks. That's early, and it could still be luck. The edge mostly fades within 2 minutes, so check the price is still there.");
+check('card S2: short, promising-but-early, the under-10-second warning', s2card, "SIM EDGE: Promising but early. Bets like this won about 12 more per 100 than needed after the book's cut, over 175 games in two weeks. One stretch, not yet confirmed on new games. Prices under 10 seconds old showed almost no edge (only 28 games), so don't rush those; check the price is still there.");
+check('card: both stay under 60 words', [b1card, s2card].every((c) => c.split(' ').length < 60), true);
+const b1html = on.renderLiveRailLines(on.liveRailSummary([b1Row(BUILT, 0.64, 'cd3')], wChip, response, NOW));
+check('card B1: the long version, the cut, the low end, 01-05 and "comes off" are under details', /<summary>details<\/summary>[^<]*than fair odds \(the price with the book's cut removed\)[^<]*does not clear the cut[^<]*next check is 01-05[^<]*this green comes off[^<]*Exact record: 14 points|<summary>details<\/summary>Our model puts the chance 14 percentage points[^<]*fair odds[^<]*does not clear the cut[^<]*this green comes off[^<]*Exact record:/.test(b1html), true);
+on.setLiveRailB1Green(false); on.setLiveRailS2Green(false);
+
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);
