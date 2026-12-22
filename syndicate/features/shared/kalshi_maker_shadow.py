@@ -311,6 +311,10 @@ def public_get_json(path: str, params: Mapping[str, Any] | None = None, *, timeo
             return payload if isinstance(payload, dict) else None
         except urllib.error.HTTPError as exc:
             _note_failure(path, f"http_{exc.code}", attempt + 1)
+            try:  # a 429's own advice, for callers that pace themselves (kalshi_combo_capture)
+                LAST_FAILURE["retry_after_s"] = float(exc.headers.get("Retry-After")) if exc.headers else None
+            except (TypeError, ValueError):
+                LAST_FAILURE["retry_after_s"] = None
             if exc.code == 404:
                 return None
             time.sleep(min(2 ** attempt, 8))
