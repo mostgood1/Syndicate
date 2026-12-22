@@ -6491,11 +6491,12 @@ def _live_portfolio_payload(
     periods: dict[str, Any] = {}
     ledger_error = None
     try:
-        orders = [
-            order
-            for order in (_load().get("orders") or [])
-            if str(order.get("mode") or "") == LIVE
-        ]
+        # THE WHOLE LIVE BOOK = the document + archived live rows. With
+        # SYNDICATE_LEDGER_ARCHIVE_SETTLED_LIVE_DAYS on, old graded live rows leave the
+        # document; the page's totals, periods and the readout's windows must not shrink.
+        from syndicate.features.shared.execution_ledger import live_orders_full
+
+        orders = live_orders_full()
         orders.sort(key=lambda item: str(item.get("submitted_at") or ""), reverse=True)
         # FROM THE WHOLE BOOK, BEFORE THE VIEW FILTER. The pivots answer "how
         # has this done", which is a question about every live order ever
