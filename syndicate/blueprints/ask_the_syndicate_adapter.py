@@ -1427,6 +1427,9 @@ def _headline_tier(row: Mapping[str, Any], quote_age_seconds: float | None, doc:
 
 
 _DECLINES = (
+    (re.compile(r"last \d+ (games|matches)|recent form|how has .{2,40} (played|been playing)|game log", re.I),
+     "This is a question about recent form, not a bet. Whatever games Ask found for who you named are in the table "
+     "below; the board's top bets are not shown, because they are not an answer to it."),
     (re.compile(r"\bparlay|\bsgp\b|same[- ]game", re.I),
      "Ask doesn't build parlays. The cheat sheets page has a same-game-parlay section with an estimated price and EV for each."),
     (re.compile(r"\bstake\b|\bbankroll\b|\bkelly\b|how much (should|do|to) (i |you )?(bet|wager|risk|put)", re.I),

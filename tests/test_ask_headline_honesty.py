@@ -172,3 +172,12 @@ def test_hold_out_agrees_drops_the_sheets_held_out_totals(monkeypatch):
     on, excl = adapter._board_top_opportunities({}, None, routed_sport="ncaab")
     assert [t["market_label"] if "market_label" in t else t.get("selection") for t in on] != [] and len(on) == 1
     assert excl.held_out_totals == 1
+
+
+def test_form_question_is_not_answered_with_top_bets(monkeypatch):
+    monkeypatch.setenv(HONEST, "on")
+    _setup(monkeypatch, [_row()], "PARITY")
+    out = adapter._market_summary_schema({"recommendations": [{"selection": "x", "ev_pct": 1.0}]},
+                                         question="How has Shai Gilgeous-Alexander played in his last 10 games?",
+                                         relevance_matched=None)
+    assert out["top_opportunities"] == [] and "recent form" in out["rationale_summary"]["summary"]
