@@ -1,0 +1,10 @@
+[Unit]
+Description=Syndicate Fleet Status collector (the /ops console page; scripts/ops_status/collect.py)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Syndicate
+ExecStart=/usr/bin/python3 %h/Syndicate/scripts/ops_status/collect.py
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=240
