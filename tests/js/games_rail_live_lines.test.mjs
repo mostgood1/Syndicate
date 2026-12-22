@@ -478,7 +478,7 @@ const on = new Function('escapeHtml', 'trimClubAffixes', `
   ${formatAgeSrc[0]}
   ${buildSrc[0]}
   ${block[0]}
-  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter, setRailPregameOn, setRailPregameCells, railPregameGrade, renderPregameGrades, setLiveRailBookOff, setLiveRailEdgeCap, setLiveRailEdgeK };
+  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter, setRailPregameOn, setRailPregameCells, railPregameGrade, renderPregameGrades, setLiveRailBookOff, setLiveRailEdgeCap, setLiveRailEdgeK, setLiveRailB1Green };
 `)(escapeHtml, trimClubAffixes);
 on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: { 'ncaab|totals|full': { sim: { verdict: 'parity', brier_diff: 0.006, games: 876 } } } });
 const simRow = (build, model, extra = {}) => ({ ...base, event_id: 'e1', market: 'totals', line: 149.0, side: 'under', odds: -110, live_model_probability: model,
@@ -627,6 +627,27 @@ on.setRailPregameOn(false);
 check('pregame grades: switched off again -> nothing', on.renderPregameGrades('nfl'), '');
 check('pregame grades render only on pregame cards', /chip\.state === "pregame" \? renderPregameGrades\(/.test(html), true);
 check('pregame grades load only while switched on', /if \(!railPregameOn \|\| Date\.now\(\) - railPregameCellsFetchedAt < 600000\) return;/.test(html), true);
+
+// ---------------------------------------------------------------- B1 forward green (WNCAAB live totals, 12+ pts), DEFAULT OFF
+const wChip = { ...h1, sport: 'wncaab' };
+const b1Row = (build, model, id, extra = {}) => simRow(build, model, { event_id: id, ...extra });
+const b1off = on.liveRailSummary([b1Row(BUILT, 0.64, 'w1')], wChip, response, NOW);
+check('B1: off by default -> a 14-point WNCAAB total is yellow (probation), not green', b1off.tier, 'yellow');
+on.setLiveRailB1Green(true);
+const b1on = on.liveRailSummary([b1Row(BUILT, 0.64, 'w2')], wChip, response, NOW);
+check('B1: on -> a first-sighting 14-point WNCAAB total on a fresh quote is green (sim)', `${b1on.tier}|${b1on.basis}`, 'green|sim');
+check('B1: the card carries the pre-registered record', /\+9\.5 points \[\+1\.6, \+17\.1\] over 145 games/.test(text(on.renderLiveRailLines(b1on))), true);
+const b1ten = on.liveRailSummary([b1Row(BUILT, 0.61, 'w3')], wChip, response, NOW);
+check('B1: on, but an 11-point gap is below the 12-point bar -> still yellow', b1ten.tier, 'yellow');
+const b1stale = on.liveRailSummary([b1Row(BUILT, 0.64, 'w4', { book_age_seconds: 60, quote: { fair_probability: 0.5, books_quoting: 6, book_age_seconds: 60 } })], wChip, response, NOW);
+check('B1: on, but a 60 s quote is not green', b1stale.tier === 'green', false);
+on.liveRailSummary([b1Row(BUILT, 0.64, 'w5')], wChip, response, NOW);
+const b1repeat = on.liveRailSummary([b1Row(later, 0.64, 'w5')], wChip, response, LATER_NOW);
+check('B1: on, a later (non-first) sighting is not green', b1repeat.tier, 'yellow');
+const ncaabUnder = on.liveRailSummary([b1Row(BUILT, 0.64, 'n1')], h1, response, NOW);
+check('B1: never touches NCAAB (its own G1 rule decides)', `${ncaabUnder.tier}|${ncaabUnder.basis}`, 'green|sim');
+on.setLiveRailB1Green(false);
+check('B1: switched off again -> yellow', on.liveRailSummary([b1Row(BUILT, 0.64, 'w6')], wChip, response, NOW).tier, 'yellow');
 
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);

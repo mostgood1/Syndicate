@@ -3591,6 +3591,20 @@
     liveRailRulesSource = "bet_slip";
     return true;
   }
+  // FORWARD-READ GREEN, DEFAULT OFF (12-22, live-rail owner; coordinator + Amyn decide when). B1: WNCAAB live full
+  // TOTALS at a model-vs-fair gap of 12+ points on a quote of 30 s or less, first sighting. Pre-registered 12-08
+  // (scripts/live_edge_prereg_1208.py), graded 12-22: PASS +9.48 pp over fair [+1.59, +17.08], 382 flags / 145 games,
+  // and the model over-confident (hit - model -7.85), so the shown gap is the k-shrunk one (LIVE_RAIL_EDGE_CAP_ON),
+  // never the raw 12. The gap it reads is the served one with the WNCAAB Q2/Q3 offset on (replay +9.28 [+2.14, +16.32],
+  // exploratory). Its own forward read (flags first sighted after 09:39Z 12-22, scripts/live_edge_prereg_1222.py) is
+  // graded on or after 01-05; this stays OFF until the coordinator says to show it. Display only, stakes nothing.
+  let LIVE_RAIL_B1_GREEN_ON = false;
+  function setLiveRailB1Green(on) { LIVE_RAIL_B1_GREEN_ON = Boolean(on); return LIVE_RAIL_B1_GREEN_ON; }
+  const LIVE_RAIL_FORWARD_RULES = [
+    { id: "B1_wncaab_totals_first", sport: "wncaab", market: "totals", minGap: 12, maxQuoteAge: 30, sighting: "first",
+      act: "Act now: the book catches up within minutes.",
+      record: "WNCAAB live totals, 12+ points, quote 30 s or less, first sighting: beats the no-vig fair by +9.5 points [+1.6, +17.1] over 145 games, 12-08..12-21 (pre-registered; the model overstates the gap by about 8 points)" },
+  ];
   // Yellow on probation (GREEN LIST v1): close to passing, not yet green.
   const LIVE_RAIL_PROBATION_RULES = [
     { id: "Y_ncaab_totals_q120", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 120,
@@ -3736,6 +3750,11 @@
       if (rule.sighting === "any") return { rule, tier: "green" };
       if (rule.sighting === "first" && first) return { rule, tier: "green" };
       if (rule.sighting === "repeat" && !first && period !== null && period >= rule.fromPeriod) return { rule, tier: "green" };
+    }
+    if (LIVE_RAIL_B1_GREEN_ON && first) {
+      for (const rule of LIVE_RAIL_FORWARD_RULES) {
+        if (!revoked.includes(rule.id) && liveRailRuleMatches(rule, s, market, found)) return { rule, tier: "green" };
+      }
     }
     if (s === "nba") return null;
     for (const rule of LIVE_RAIL_PROBATION_RULES) {
