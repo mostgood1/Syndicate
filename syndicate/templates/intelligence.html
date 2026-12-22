@@ -3600,10 +3600,35 @@
   // graded on or after 01-05; this stays OFF until the coordinator says to show it. Display only, stakes nothing.
   let LIVE_RAIL_B1_GREEN_ON = false;
   function setLiveRailB1Green(on) { LIVE_RAIL_B1_GREEN_ON = Boolean(on); return LIVE_RAIL_B1_GREEN_ON; }
+  // S2 (NCAAB live full-game MAIN spreads, 12-22, DEFAULT OFF, its own switch): the college-basketball owner's
+  // pre-registered S1-S4 all PASSED on 12-08..12-21 (77f921354: S2 +14.42 pp over fair [+8.93, +19.87], 175 games /
+  // 359 flags; S4 strict +14.57) and evaluation reproduced it with its own grader (b74878b05: +14.9 [+10.8, +18.9],
+  // and +10.8 at the NEXT quote, so a stale quote explains about 1-2 pp). The rule is stated on the SERVED gap (the
+  // flags carried the gap-k shrink loaded 12-04). Quotes under 10 s old read only +0.7 pp over 28 games (a corner,
+  // watched in the forward read, not excluded: nothing registered excludes it).
+  // First sighting is keyed by TEAM (liveRailTeamFirst). Forward read: scripts/live_edge_prereg_1222_spread.py, graded on or after 01-05.
+  let LIVE_RAIL_S2_GREEN_ON = false;
+  function setLiveRailS2Green(on) { LIVE_RAIL_S2_GREEN_ON = Boolean(on); return LIVE_RAIL_S2_GREEN_ON; }
+  // First sighting for the forward rules is keyed by the flagged TEAM, not home/away: on some neutral-site games (7 of
+  // 529) the home/away labels flip within one event_id during the first period, and each row stays self-consistent, so a
+  // home/away key could count one flag twice. The line is stated for that team (home frame line, negated for the away side).
+  function liveRailTeamFirst(row, sport, market, chip, build) {
+    const side = String((row && row.side) || "").toLowerCase();
+    const team = chip && chip[side] ? String(chip[side].key || chip[side].abbr || chip[side].name || "").trim().toLowerCase() : "";
+    const line = liveRailNum(row && row.line);
+    const teamLine = line === null ? "" : String(side === "away" ? -line : line);
+    if (!team || !build) return false;
+    const key = `syndicate:rail-sim-first-team:${build.slice(0, 10)}:${sport}:${market}:${(row && (row.event_id || row.game_id || row.matchup)) || ""}:${team}:${teamLine}`;
+    return liveRailFirstSighting(key, build) === build;
+  }
   const LIVE_RAIL_FORWARD_RULES = [
     { id: "B1_wncaab_totals_first", sport: "wncaab", market: "totals", minGap: 12, maxQuoteAge: 30, sighting: "first",
+      on: () => LIVE_RAIL_B1_GREEN_ON,
       act: "Act now: the book catches up within minutes.",
       record: "WNCAAB live totals, 12+ points, quote 30 s or less, first sighting: beats the no-vig fair by +9.5 points [+1.6, +17.1] over 145 games, 12-08..12-21 (pre-registered; the model overstates the gap by about 8 points)" },
+    { id: "S2_ncaab_spreads_first", sport: "ncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "first",
+      on: () => LIVE_RAIL_S2_GREEN_ON, teamFirst: true, needsFreshQuote: true,
+      record: "NCAAB live main spreads, 10+ points, quote 30 s or less, first sighting: beats the no-vig fair by +14.4 points [+8.9, +19.9] over 175 games, 12-08..12-21 (pre-registered, reproduced independently; still +10 at the next quote; the book holds the line, it does not chase)" },
   ];
   // Yellow on probation (GREEN LIST v1): close to passing, not yet green.
   const LIVE_RAIL_PROBATION_RULES = [
@@ -3751,10 +3776,11 @@
       if (rule.sighting === "first" && first) return { rule, tier: "green" };
       if (rule.sighting === "repeat" && !first && period !== null && period >= rule.fromPeriod) return { rule, tier: "green" };
     }
-    if (LIVE_RAIL_B1_GREEN_ON && first) {
-      for (const rule of LIVE_RAIL_FORWARD_RULES) {
-        if (!revoked.includes(rule.id) && liveRailRuleMatches(rule, s, market, found)) return { rule, tier: "green" };
-      }
+    for (const rule of LIVE_RAIL_FORWARD_RULES) {
+      if (!rule.on() || revoked.includes(rule.id) || !liveRailRuleMatches(rule, s, market, found)) continue;
+      if (!(rule.teamFirst ? liveRailTeamFirst(row, s, market, chip, build) : first)) continue;
+      if (rule.needsFreshQuote && !liveRailFreshQuoteOk(row)) continue;
+      return { rule, tier: "green" };
     }
     if (s === "nba") return null;
     for (const rule of LIVE_RAIL_PROBATION_RULES) {

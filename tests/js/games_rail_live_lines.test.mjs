@@ -478,7 +478,7 @@ const on = new Function('escapeHtml', 'trimClubAffixes', `
   ${formatAgeSrc[0]}
   ${buildSrc[0]}
   ${block[0]}
-  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter, setRailPregameOn, setRailPregameCells, railPregameGrade, renderPregameGrades, setLiveRailBookOff, setLiveRailEdgeCap, setLiveRailEdgeK, setLiveRailB1Green };
+  return { liveRailSummary, renderLiveRailLines, setLiveRailCells, liveRailEdgeBadge, railColorKey, railColorOf, railColorMatches, toggleRailColor, railColorFilter, setRailPregameOn, setRailPregameCells, railPregameGrade, renderPregameGrades, setLiveRailBookOff, setLiveRailEdgeCap, setLiveRailEdgeK, setLiveRailB1Green, setLiveRailS2Green };
 `)(escapeHtml, trimClubAffixes);
 on.setLiveRailCells({ ok: true, generated_at: '2026-12-03T11:30:01Z', window_dates: {}, cells: { 'ncaab|totals|full': { sim: { verdict: 'parity', brier_diff: 0.006, games: 876 } } } });
 const simRow = (build, model, extra = {}) => ({ ...base, event_id: 'e1', market: 'totals', line: 149.0, side: 'under', odds: -110, live_model_probability: model,
@@ -648,6 +648,35 @@ const ncaabUnder = on.liveRailSummary([b1Row(BUILT, 0.64, 'n1')], h1, response, 
 check('B1: never touches NCAAB (its own G1 rule decides)', `${ncaabUnder.tier}|${ncaabUnder.basis}`, 'green|sim');
 on.setLiveRailB1Green(false);
 check('B1: switched off again -> yellow', on.liveRailSummary([b1Row(BUILT, 0.64, 'w6')], wChip, response, NOW).tier, 'yellow');
+
+// ---------------------------------------------------------------- S2 forward green (NCAAB live main spreads, 10+ pts), DEFAULT OFF
+const s2Row = (build, id, extra = {}) => simRow(build, 0.65, { event_id: id, market: 'spreads', line: -4.5, side: 'home', ...extra });
+const withScores = (hs, as, extra = {}) => ({ live_gameline: { state_home_score: hs, state_away_score: as, ...extra } });
+const scoreChip = (hs, as) => ({ ...h1, home: { ...(h1.home || {}), score: hs }, away: { ...(h1.away || {}), score: as } });
+const s2off = on.liveRailSummary([s2Row(BUILT, 's0')], h1, response, NOW);
+check('S2: off by default -> an NCAAB first-sighting spread is not green', s2off.tier === 'green', false);
+on.setLiveRailS2Green(true);
+const s2on = on.liveRailSummary([s2Row(BUILT, 's1')], h1, response, NOW);
+check('S2: on -> a first-sighting 15-point NCAAB main spread on a fresh quote is green (sim)', `${s2on.tier}|${s2on.basis}`, 'green|sim');
+check('S2: the card carries the registered record and no "act now" (spreads hold)', /\+14\.4 points \[\+8\.9, \+19\.9\] over 175 games/.test(text(on.renderLiveRailLines(s2on))) && !/Act now/.test(text(on.renderLiveRailLines(s2on))), true);
+check('S2: a 9-point gap is not green', on.liveRailSummary([simRow(BUILT, 0.59, { event_id: 's2', market: 'spreads', line: -4.5, side: 'home' })], h1, response, NOW).tier === 'green', false);
+check('S2: a 60 s quote is not green', on.liveRailSummary([s2Row(BUILT, 's3', { book_age_seconds: 60, quote: { fair_probability: 0.5, books_quoting: 6, book_age_seconds: 60 } })], h1, response, NOW).tier === 'green', false);
+on.liveRailSummary([s2Row(BUILT, 's4')], h1, response, NOW);
+check('S2: a later (non-first) sighting is not green', on.liveRailSummary([s2Row(later, 's4')], h1, response, LATER_NOW).tier === 'green', false);
+check('S2: an ALT spread is never green', on.liveRailSummary([s2Row(BUILT, 's5', { market: 'spreads_alt' })], h1, response, NOW).tier === 'green', false);
+check('S2: the first half and the second half both count (any period)', on.liveRailSummary([s2Row(BUILT, 's6')], h2, response, NOW).tier, 'green');
+const teamChip = (home, away) => ({ ...h1, home: { ...(h1.home || {}), key: home, abbr: home.toUpperCase() }, away: { ...(h1.away || {}), key: away, abbr: away.toUpperCase() } });
+const tf = (side, line, id) => s2Row(BUILT, id, { side, line });
+on.liveRailSummary([tf('home', -4.5, 'sw1')], teamChip('duke', 'unc'), response, NOW);
+const sameTeamFlipped = on.liveRailSummary([{ ...tf('away', 4.5, 'sw1'), price_grid_generated_at: later }], teamChip('unc', 'duke'), response, LATER_NOW);
+check('S2: a home/away label flip does NOT make a second first sighting for the same team and line', sameTeamFlipped.tier === 'green', false);
+on.liveRailSummary([tf('home', -4.5, 'sw2')], teamChip('duke', 'unc'), response, NOW);
+const otherTeam = on.liveRailSummary([{ ...tf('away', -4.5, 'sw2'), price_grid_generated_at: later }], teamChip('duke', 'unc'), response, LATER_NOW);
+check('S2: the other team in the game is its own first sighting (green)', otherTeam.tier, 'green');
+check('S2: scores on the row play no part (a state mismatch is not a guard)', on.liveRailSummary([s2Row(BUILT, 's11', { live_gameline: { state_home_score: 62, state_away_score: 48 } })], { ...h1, home: { ...(h1.home || {}), score: 48 }, away: { ...(h1.away || {}), score: 62 } }, response, NOW).tier, 'green');
+check('S2: never touches WNCAAB or NBA spreads', ['wncaab', 'nba'].every((sp, i) => on.liveRailSummary([s2Row(BUILT, `s12${i}`)], { ...h1, sport: sp }, response, NOW).tier !== 'green'), true);
+on.setLiveRailS2Green(false);
+check('S2: switched off again -> not green', on.liveRailSummary([s2Row(BUILT, 's13')], h1, response, NOW).tier === 'green', false);
 
 console.log(`\n${failures ? `${failures} assertion(s) failed` : 'all passed'}`);
 process.exit(failures ? 1 : 0);
