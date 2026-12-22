@@ -170,7 +170,9 @@ def grade(root: Path, start: str, end: str, boot: int = 2000, seed: int = 7) -> 
             x, gid = hit
             off = nb_logpmf(x, lam, K_OFF)
             on = nb_logpmf(x, lam + RELIEF, K_ON)
-            rows.append({"date": d, "game": gid, "club": abbr, "lam": lam, "x": x, "d": on - off})
+            rows.append({"date": d, "game": gid, "club": abbr, "lam": lam, "x": x, "d": on - off,
+                         "shift_only": nb_logpmf(x, lam + RELIEF, K_OFF) - off,
+                         "spread_only": nb_logpmf(x, lam, K_ON) - off})
     n = len(rows)
     out: dict[str, Any] = {"window": [start, end], "club_games": n, "refused": dict(refused), "min_required": MIN_CLUB_GAMES}
     if not n:
@@ -186,6 +188,17 @@ def grade(root: Path, start: str, end: str, boot: int = 2000, seed: int = 7) -> 
         return sum(sum(g) for g in pick) / sum(len(g) for g in pick)
 
     vals = sorted(stat() for _ in range(boot))
+    # Decomposition: the +0.57 mean shift alone, the k 23.6 spread alone, and a mean-bias-corrected arm (shift by the
+    # window's own mean residual x - lam, in-sample, an upper bound on what fixing the mean could give).
+    bias = sum(r["x"] - r["lam"] for r in rows) / n
+    out["decomposition_per_club_game"] = {
+        "both": round(mean_d, 5),
+        "shift_only_(+0.57, k 16.367)": round(sum(r["shift_only"] for r in rows) / n, 5),
+        "spread_only_(k 23.6, no shift)": round(sum(r["spread_only"] for r in rows) / n, 5),
+        "mean_residual_x_minus_lam": round(bias, 3),
+        "bias_corrected_mean_in_sample_(k 16.367)": round(sum(nb_logpmf(r["x"], r["lam"] + bias, K_OFF) - nb_logpmf(r["x"], r["lam"], K_OFF) for r in rows) / n, 5),
+        "bias_corrected_mean_and_k_23.6_in_sample": round(sum(nb_logpmf(r["x"], r["lam"] + bias, K_ON) - nb_logpmf(r["x"], r["lam"], K_OFF) for r in rows) / n, 5),
+    }
     out.update({
         "games": len(games),
         "mean_x": round(sum(r["x"] for r in rows) / n, 3),

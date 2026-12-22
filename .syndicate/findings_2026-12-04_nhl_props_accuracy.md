@@ -430,3 +430,18 @@ Ran the registered commands unchanged: `nhl_live_cell_grade.py lines --start 202
 - **Whole live totals population loses to the market:** ALL +0.0110 [+0.0005, +0.0218], LODO +0.0131 (LOSE), 103 games. The model-under-by-10pp cell loses at +0.0422 [+0.0055, +0.0815], 64 games.
 - **Verdict:** `SYNDICATE_NHL_LIVE_TOTALS_PRICING` does NOT load at the 12-22 window. The rule stays one extension (window to 01-04 for the 25 pp cell, no other change) or a close. I extend the window once to 01-04, read on or after 01-05; if it is still under 30 games it closes.
 - **Betting change:** no.
+
+## 2026-12-22 ~11:00 AM CST: item Z (props season blend, LOADED 12-08) forward grade, 12-08..12-21 -- REVERT by the rule, but not distinguishable from off; no change proposed on this alone
+
+- **Script.** `scripts/nhl_prop_blend_forward_grade.py` (read-only; rule written into its docstring BEFORE the first run). Served model P(over) (`mp`) vs market-fair P(over) (`fp`) from the opportunity-population recorder, first pregame over-row per (event, market, player, line), outcome from FINAL boxscores. Brier gap, model minus market, clustered by game.
+- **Rule (pre-registered 12-22 ~10:50 AM CST).** Bar = the 12-04 backtest's OFF gap to market: SOG +0.0087, assists +0.0057, points +0.0038. KEEP a market if the forward gap is below its bar; REVERT if at or above it.
+- **Result (101 games each):**
+
+  | market | rows | forward gap (blend ON, served) | CI95 | bar (off) | backtest ON | verdict |
+  |---|---|---|---|---|---|---|
+  | SOG | 2,129 | +0.00954 | [+0.00495, +0.01409] | +0.0087 | +0.0038 | REVERT |
+  | assists | 1,893 | +0.00254 | [-0.00111, +0.00619] | +0.0057 | +0.0030 | KEEP |
+  | points | 2,073 | +0.00485 | [+0.00154, +0.00843] | +0.0038 | +0.0012 | REVERT |
+
+- **Reading it honestly.** The forward gaps are worse than the backtest ON gaps on all three markets (the 11-21..12-03 fit window flattered the blend), and on SOG and points they are no better than the OFF bar. But both of those CIs contain the bar, so the data cannot tell blend ON from the old OFF. The bar also comes from a different population (backtest standard lines, all books) than this one (first pregame sighting, any book), so the comparison is loose. There is no forward OFF arm: only the ON arm was served.
+- **Decision.** Nothing proposed. A revert is a betting change (window + LOAD YES) and the evidence is "no demonstrable help", not "harm". The test that would settle it is a paired off/on replay of the same forward slates; the raw sim lambda is not stored, so it needs a scratch replay on the fleet inputs (the 12-11 readiness replay is the pattern). Betting change: no (read only).
