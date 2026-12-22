@@ -2,8 +2,9 @@
 
 Lane portfolio-monitor, 2026-12-22 (NHL owner's fillability question: the ask is on disk, the size at the touch is not).
 STANDALONE: stdlib only, no repo imports, no keys. It reads PUBLIC market data from `gateway.polymarket.us`:
-  * `GET /v1/sports/6/events?limit=N&active=true&closed=false`  -> NHL events with their markets (the saves rungs appear
-    in `markets` once listed, about an hour and a half before puck drop);
+  * `GET /v1/sports/6/events?limit=N&active=true&closed=false`  -> the NHL events (this list carries only the 33 game
+    markets per event, NOT the props);
+  * `GET /v1/events/slug/<event slug>` -> one event with ALL its markets (183 on 12-22, the saves rungs among them);
   * `GET /v1/markets/<slug>/book` -> `marketData.bids` / `offers` (YES side, `px.value`, `qty`) and `state`.
 The book is served from Cloudflare with `Cache-Control: max-age=30`, so a poll faster than 30 s reads the same copy.
 It places NO order, touches no ledger and nothing in the money path. Off unless run: `run` does one pass; schedule it
@@ -90,17 +91,27 @@ class Paced:
         return None
 
 
-def saves_markets(events_doc: Any, now: dt.datetime) -> list[dict[str, Any]]:
+def saves_markets(event_doc: Any, now: dt.datetime) -> list[dict[str, Any]]:
+    """Open, unstarted `-saves-` markets of one event document (`/v1/events/slug/<slug>`)."""
+    event = (event_doc or {}).get("event") or (event_doc or {})
     out = []
-    for event in (events_doc or {}).get("events") or []:
-        for m in event.get("markets") or []:
-            slug = str(m.get("slug") or "")
-            if "-saves-" not in slug or m.get("closed"):
-                continue
-            start = _parse(m.get("gameStartTime") or event.get("startTime") or event.get("startDate"))
-            if start is None or start <= now or (start - now).total_seconds() > LEAD_HOURS * 3600:
-                continue
-            out.append({"slug": slug, "game_start": start.isoformat().replace("+00:00", "Z")})
+    for m in event.get("markets") or []:
+        slug = str(m.get("slug") or "")
+        if "-saves-" not in slug or m.get("closed"):
+            continue
+        start = _parse(m.get("gameStartTime") or event.get("startTime") or event.get("startDate"))
+        if start is None or start <= now or (start - now).total_seconds() > LEAD_HOURS * 3600:
+            continue
+        out.append({"slug": slug, "game_start": start.isoformat().replace("+00:00", "Z")})
+    return out
+
+
+def upcoming_event_slugs(events_doc: Any, now: dt.datetime) -> list[str]:
+    out = []
+    for e in (events_doc or {}).get("events") or []:
+        start = _parse(e.get("startTime") or e.get("startDate"))
+        if e.get("slug") and start and now < start and (start - now).total_seconds() <= LEAD_HOURS * 3600:
+            out.append(str(e["slug"]))
     return out
 
 
@@ -142,7 +153,9 @@ def run_once(get: Paced, root: Path, now: dt.datetime) -> dict[str, Any]:
     events = get(f"/v1/sports/{NHL_SERIES}/events?limit={EVENTS_LIMIT}&active=true&closed=false")
     if events is None:
         return {"status": "events_unreadable", "rows": 0, "requests": get.requests}
-    markets = saves_markets(events, now)
+    markets = []
+    for slug in upcoming_event_slugs(events, now):
+        markets += saves_markets(get(f"/v1/events/slug/{slug}"), now)
     out_dir = root / "reports" / "intelligence" / "pm_saves_book"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{now.strftime('%Y-%m-%d')}.jsonl"

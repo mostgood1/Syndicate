@@ -12,18 +12,19 @@ spec.loader.exec_module(pmc)
 
 NOW = dt.datetime(2026, 12, 22, 23, 0, tzinfo=dt.timezone.utc)
 START = "2026-12-23T00:00:00Z"
-EVENTS = {"events": [{"slug": "nhl-a-b", "markets": [
+LIST = {"events": [{"slug": "nhl-a-b", "startTime": START}, {"slug": "nhl-c-d", "startTime": "2026-12-22T22:00:00Z"}]}
+EVENT = {"event": {"slug": "nhl-a-b", "startTime": START, "markets": [
     {"slug": "astatc-nhl-a-b-2026-12-22-saves-a-gte21", "gameStartTime": START, "closed": False},
     {"slug": "astatc-nhl-a-b-2026-12-22-saves-a-gte23", "gameStartTime": START, "closed": True},
     {"slug": "tsc-nhl-a-b-2026-12-22-2pt5", "gameStartTime": START, "closed": False},
-    {"slug": "astatc-nhl-c-d-2026-12-22-saves-c-gte21", "gameStartTime": "2026-12-22T22:00:00Z", "closed": False}]}]}
+    {"slug": "astatc-nhl-c-d-2026-12-22-saves-c-gte21", "gameStartTime": "2026-12-22T22:00:00Z", "closed": False}]}}
 BOOK = {"marketData": {"state": "MARKET_STATE_OPEN",
                        "bids": [{"px": {"value": "0.40"}, "qty": "120"}, {"px": {"value": "0.41"}, "qty": "30"}],
                        "offers": [{"px": {"value": "0.46"}, "qty": "55"}, {"px": {"value": "0.50"}, "qty": "9"}]}}
 
 
 def test_only_open_unstarted_saves_markets_are_selected():
-    got = pmc.saves_markets(EVENTS, NOW)
+    got = pmc.saves_markets(EVENT, NOW)
     assert [m["slug"] for m in got] == ["astatc-nhl-a-b-2026-12-22-saves-a-gte21"]
 
 
@@ -38,14 +39,15 @@ def test_a_pass_appends_rows_and_paces(tmp_path):
 
     def get(path):
         paths.append(path)
-        return 200, (EVENTS if "/events" in path else BOOK), {}
+        return 200, (EVENT if "/events/slug/" in path else LIST if "/events" in path else BOOK), {}
 
     out = pmc.run_once(pmc.Paced(get, sleep=sleeps.append), tmp_path, NOW)
-    assert out["status"] == "ok" and out["rows"] == 1 and out["requests"] == 2
+    assert out["status"] == "ok" and out["rows"] == 1 and out["requests"] == 3  # list, one upcoming event, one book
+    assert "/v1/events/slug/nhl-c-d" not in paths  # an already-started event is not read
     assert sleeps and all(s == pmc.PAUSE_S for s in sleeps)
     lines = (tmp_path / "reports" / "intelligence" / "pm_saves_book" / "2026-12-22.jsonl").read_text().splitlines()
     assert json.loads(lines[0])["slug"].endswith("saves-a-gte21")
-    assert all(p.startswith(("/v1/sports/", "/v1/markets/")) for p in paths)  # public GETs only
+    assert all(p.startswith(("/v1/sports/", "/v1/events/", "/v1/markets/")) for p in paths)  # public GETs only
 
 
 def test_a_429_backs_off_on_retry_after_then_succeeds():
