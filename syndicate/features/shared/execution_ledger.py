@@ -1463,7 +1463,9 @@ def archive_settled_live_days() -> int:
 def _live_row_archivable(order: Mapping[str, Any], cutoff: str) -> bool:
     if str(order.get("mode") or "") != LIVE or str(order.get("status") or "") != STATUS_FILLED:
         return False
-    if order.get("outcome") is None or order.get("pnl_dollars") is None:
+    # won / lost / push only: a void can be superseded later (`_void_superseded`), and a row in the archive is
+    # never re-graded by `venue_settlement`, which reads the document.
+    if str(order.get("outcome") or "") not in {"won", "lost", "push"} or order.get("pnl_dollars") is None:
         return False
     if order.get("venue_open") or order.get("venue_remaining_count"):
         return False

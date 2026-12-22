@@ -220,3 +220,13 @@ def test_request_file_runs_once_and_writes_a_result(tmp_path, ledger, monkeypatc
     assert json.loads((tmp_path / vr.RESULT_NAME).read_text(encoding="utf-8"))["request"] == {"mode": "dry_run"}
     assert not (tmp_path / vr.REQUEST_NAME).exists() and (tmp_path / (vr.REQUEST_NAME + ".done")).exists()
     assert vr.process_rebuild_request(tmp_path) is None  # nothing waiting: a no-op
+
+
+def test_a_row_archived_off_the_document_is_not_rebuilt_as_a_duplicate(ledger, monkeypatch, tmp_path):
+    # SYNDICATE_LEDGER_ARCHIVE_SETTLED_LIVE_DAYS moves old graded live rows to the archive; the rebuild must still see them.
+    monkeypatch.setenv("SYNDICATE_REPORTS_ROOT", str(tmp_path))
+    first = vr.build_rows([_k()], [_p()], [], now=NOW)["rows"]
+    led._archive_rows(first)
+    led._ARCHIVE_PARSE_CACHE.clear()
+    dry = vr.rebuild(dry_run=True, fetch=_fetch())
+    assert dry["summary"]["rows"] == 0

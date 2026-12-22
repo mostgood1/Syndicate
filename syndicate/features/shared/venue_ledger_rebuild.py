@@ -372,7 +372,14 @@ def rebuild(*, dry_run: bool, expect_rows: int | None = None, fetch=None) -> dic
         result["status"] = "refused_fetch_error"
         return result
     state = _load()
-    built = build_rows(fetched["kalshi"], fetched["polymarket"], state.get("orders") or [])
+    # EXISTING ROWS = the document plus archived live rows (SYNDICATE_LEDGER_ARCHIVE_SETTLED_LIVE_DAYS): a venue
+    # fill whose row was archived must not be rebuilt as a duplicate. Rows are only ever appended to the document.
+    from syndicate.features.shared.execution_ledger import live_orders_full
+
+    _doc_rows = list(state.get("orders") or [])
+    _have = {o.get("idempotency_key") for o in _doc_rows}
+    _existing = _doc_rows + [o for o in live_orders_full() if o.get("idempotency_key") not in _have]
+    built = build_rows(fetched["kalshi"], fetched["polymarket"], _existing)
     # Rows `repair_impossible_venue_pnl` would REWRITE on the next settlement
     # tick: a P&L the row's own stake cannot produce. Reported before apply so
     # the record written is the record that stays.
