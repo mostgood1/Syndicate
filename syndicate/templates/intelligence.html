@@ -3519,6 +3519,7 @@
   //   edge-over-fair record ("hit - fair") says "won about N more times per 100 than the price needed"; a price edge
   //   is about the money a bet at the best shown price returned.
   const railN = (v, d = 0) => Number(v).toFixed(d);
+  const RAIL_VIG_PP = 2.4; // a -110 bet breaks even at 52.38% vs a 50% fair price: the same +2.4 the registered PASS bar uses
   function railPlainSure(lo, hi, games, opts = {}) {
     // "better" is a positive number for hit-vs-fair and ROI, a negative number for the Brier difference.
     const better = opts.lowerIsBetter ? (hi !== null && hi < 0) : (lo !== null && lo > 0);
@@ -3539,8 +3540,14 @@
     const hi = spec.hi === undefined ? null : liveRailNum(spec.hi);
     let line = "";
     if (spec.kind === "edge") {
+      // hit - fair is measured against the book's NO-VIG fair odds, i.e. BEFORE the book's cut. At a normal -110 price the
+      // cut costs about RAIL_VIG_PP per 100 (break-even is 52.4%, fair is 50%), so the real-price margin is smaller; say so.
       const n = Math.round(spec.v);
-      line = `Bets like this won about ${n} more times per 100 than the price needed to break even${over}. ${railPlainSure(lo, hi, games, { short: spec.short })}`;
+      const net = spec.v - RAIL_VIG_PP;
+      const netWords = net > 0.5 ? `about ${Math.round(net)} per 100` : "roughly nothing";
+      const lowNet = lo === null ? null : lo - RAIL_VIG_PP;
+      const lowWords = lowNet === null ? "" : lowNet > 0 ? " Even the low end of our range clears the cut." : " The low end of our range does not clear the cut, so it may not beat the real price yet.";
+      line = `Bets like this won about ${n} more times per 100 than fair odds (the price with the book's cut removed) would predict${over}. The cut takes about 2 per 100 at a normal -110 price, leaving ${netWords}.${lowWords} ${railPlainSure(lo, hi, games, { short: spec.short })}`;
     } else if (spec.kind === "brier") {
       const d = Math.abs(spec.v);
       const dir = spec.v < 0 ? "closer to what really happened than the books' own chances were" : spec.v > 0 ? "further from what really happened than the books' own chances were" : "as close to what really happened as the books' own chances were";
@@ -3708,7 +3715,7 @@
     B1_wncaab_totals_first: { kind: "edge", v: 9.48, lo: 1.59, hi: 17.08, games: 145, span: "12-08 to 12-21, one two-week stretch", short: true,
       watch: "It comes from a single stretch and has not been confirmed on new games yet (the next check is 01-05); if it fails, this green comes off. The edge fades fast: it is mostly in the first 2 minutes, and our own number overstates it by about 8 points of chance, so check the price is still there and bet small." },
     S2_ncaab_spreads_first: { kind: "edge", v: 14.42, lo: 8.93, hi: 19.87, games: 175, span: "12-08 to 12-21, one two-week stretch", short: true,
-      watch: "It comes from a single stretch and has not been confirmed on new games yet (the next check is 01-05); if it fails, this green comes off. It was still about 10 per 100 at the next price a minute or so later, but it fades as the price ages; prices under 10 seconds old showed almost no edge, so do not rush a brand-new quote. Check the price is still there." },
+      watch: "It comes from a single stretch and has not been confirmed on new games yet (the next check is 01-05); if it fails, this green comes off. It was still about 10 per 100 above fair odds at the next price a minute or so later, but it fades as the price ages; prices under 10 seconds old showed almost no edge, so do not rush a brand-new quote. Check the price is still there." },
   };
   LIVE_RAIL_RECORD_SPECS.L_ncaab_totals_first = LIVE_RAIL_RECORD_SPECS.G1_ncaab_totals_first;
   LIVE_RAIL_RECORD_SPECS.L_ncaab_totals_2h = LIVE_RAIL_RECORD_SPECS.G1_ncaab_totals_repeat;
