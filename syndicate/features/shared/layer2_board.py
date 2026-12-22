@@ -1494,6 +1494,30 @@ def _consensus_lead_guard_enabled() -> bool:
     return str(os.environ.get(_CONSENSUS_LEAD_GUARD_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}
 
 
+# HELD-OUT PREGAME TOTALS ON THE BOARD (default-off, lane college-basketball-owner, 2026-12-22; coordinator relay of the
+# surface check: the cheat sheet holds NCAAB pregame totals out, `SYNDICATE_SHEETS_HOLD_OUT_PREGAME_TOTALS`, while this
+# board still stamped three of them Suggested on the 17:33Z / 17:35Z sheets, and Amyn bets by hand from Suggested).
+# Why they are held out (cheat_sheets.HELD_OUT_REASON): NCAAB pregame totals paper picks at EV 3-6% lost 11% over 2,587
+# picks and the #816 calibration serves the market there, so a pregame total's "edge" is the price alone. A sport listed
+# here ("ncaab", comma-separated) gets NO pregame total stamped Suggested (any segment, alt or not): the row stays on
+# the board with the reason `held_out_pregame_total`, nothing is removed. In-play rows are untouched. ABSENT = OFF.
+# THE PORTFOLIO BUYER READS `suggested` (`pipeline/portfolio_commit.py`), so ON removes these rows from what it can
+# buy: a BETTING change (risk reduction), loaded with the list set on the refresh-worker.
+_HOLD_OUT_PREGAME_TOTALS_ENV = "SYNDICATE_SUGGESTED_HOLD_OUT_PREGAME_TOTALS"
+
+
+def _held_out_pregame_total(row: Mapping[str, Any]) -> bool:
+    import os
+
+    raw = str(os.environ.get(_HOLD_OUT_PREGAME_TOTALS_ENV) or "")
+    sports = {part.strip().lower() for part in raw.split(",") if part.strip()}
+    if not sports or str(row.get("sport") or "").strip().lower() not in sports:
+        return False
+    if not str(row.get("market") or "").strip().lower().startswith("totals"):
+        return False
+    return not _row_is_live(row)
+
+
 def _priced_book_ahead_of_consensus(quote: Mapping[str, Any]) -> bool:
     consensus = _as_float(quote.get("consensus_age_seconds"))
     own = _as_float(quote.get("book_age_seconds"))
@@ -3827,6 +3851,8 @@ def _suggested_reasons(row: Mapping[str, Any], min_ev: float) -> list[str]:
         reasons.append("suspect_stale_quote")
     if _consensus_lead_guard_enabled() and _priced_book_ahead_of_consensus(quote):
         reasons.append("priced_book_ahead_of_consensus")
+    if _held_out_pregame_total(row):
+        reasons.append("held_out_pregame_total")
     # ONE VENUE'S OWN FAIR `[2026-10-16, user "Block them (Recommended)"]`: a line whose fair is that same
     # venue's two sides de-vigged is pricing the venue's hold asymmetry, not the market -- the book grid itself
     # refuses that consensus ("1 book quoting: a consensus needs at least 2"). Measured 10-16 4:25 PM CT: 23 of
