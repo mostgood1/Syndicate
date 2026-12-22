@@ -445,3 +445,18 @@ Ran the registered commands unchanged: `nhl_live_cell_grade.py lines --start 202
 
 - **Reading it honestly.** The forward gaps are worse than the backtest ON gaps on all three markets (the 11-21..12-03 fit window flattered the blend), and on SOG and points they are no better than the OFF bar. But both of those CIs contain the bar, so the data cannot tell blend ON from the old OFF. The bar also comes from a different population (backtest standard lines, all books) than this one (first pregame sighting, any book), so the comparison is loose. There is no forward OFF arm: only the ON arm was served.
 - **Decision.** Nothing proposed. A revert is a betting change (window + LOAD YES) and the evidence is "no demonstrable help", not "harm". The test that would settle it is a paired off/on replay of the same forward slates; the raw sim lambda is not stored, so it needs a scratch replay on the fleet inputs (the 12-11 readiness replay is the pattern). Betting change: no (read only).
+
+## 2026-12-22 ~11:50 AM CST: item Z PAIRED off/on replay, 12-08..12-21 -- blend ON beats OFF on all three markets; KEEP, no revert (supersedes the loose bar comparison above)
+
+- **Script.** `scripts/nhl_prop_blend_paired_replay.py` (read-only). The OFF arm is exact with no re-sim: served lam = (1-w) sim + w season_avg, so sim = (served - w avg)/(1-w), with avg from `prop_season_blend.season_averages(cache, date)` (strictly before the date) and the module's own weights (SOG 0.4, assists 0.3, points 0.3, >= 5 games). Both arms priced Poisson(lam, line), as production prices non-saves props. Served lam = the csv `proj_lambda` for 874 rows (only ~35 players a day are in the csv), else inverted from the recorder's served `mp` (5,221 rows). The pairing is therefore built on `mp`, so the arms inherit any histogram-vs-Poisson difference in `mp` equally. On the 874 csv rows, Poisson(csv lam) vs `mp`: median |diff| 0.0095, p90 0.059.
+- **Rule (pre-registered 12-22 ~11:20 AM CST, before the first run, coordinator's wording):** ON is better only if the CI95 upper of (Brier on - Brier off) is < 0; otherwise SOG and points go to Amyn as a revert for 01-05, assists stay.
+- **Result (101 games each, first pregame sighting per line, any book, outcome from FINAL boxscore):**
+
+  | market | rows | ON - OFF Brier | CI95 | verdict |
+  |---|---|---|---|---|
+  | SOG | 2,129 | -0.00776 | [-0.01015, -0.00550] | ON better |
+  | assists | 1,893 | -0.00479 | [-0.00656, -0.00307] | ON better |
+  | points | 2,073 | -0.00311 | [-0.00467, -0.00144] | ON better |
+
+- **Verdict: KEEP the blend on all three. No revert.** The blend's forward gain over off (-0.0078 / -0.0048 / -0.0031) matches the 12-04 backtest (-0.0049 / -0.0027 / -0.0026) and its CIs exclude 0. The earlier "REVERT" (forward gap to the market vs the backtest's off bar) compared different populations and is withdrawn: the model still sits +0.0095 / +0.0025 / +0.0049 behind the market, but the unblended model would sit at +0.017 / +0.0075 / +0.0082 on the same rows.
+- Loaded since 12-08; nothing to load or revert. Betting change: no (read only).
