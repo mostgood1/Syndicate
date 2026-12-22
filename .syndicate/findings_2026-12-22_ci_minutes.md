@@ -47,7 +47,7 @@ Result: **0 missed after the fix**, on a small sample (9 attributable code failu
 
 ## Private repo: minutes and cost
 Private standard Linux runners are 2-vCPU, so the same suite takes about 2x as long. After the change that is about **13,400 hosted minutes a month** (6,700 x 2), or ~10,400 if the push-to-main `test` job is dropped. A private repo includes 2,000 (Free) to 3,000 (Pro/Team) minutes. Going private therefore needs one of:
-- **Pay the overage:** ~10,400 to ~7,400 minutes over (13,400 or 10,400 total less 3,000 included) at roughly $0.006 to $0.008 a minute = **~$45 to $85 a month** (price per GitHub's current Linux 2-core rate; check before deciding). Without the change it is ~82,000 minutes, **~$480 to $630 a month**, and the baseline could pass its 60-minute timeout.
+- **Pay the overage:** ~10,400 or ~7,400 minutes over (13,400 or 10,400 total less 3,000 included) at roughly $0.006 to $0.008 a minute = **~$45 to $85 a month** (price per GitHub's current Linux 2-core rate; check before deciding). Without the change it is ~82,000 minutes, **~$480 to $630 a month**, and the baseline could pass its 60-minute timeout.
 - **Self-hosted runner on this PC:** ~$0 in minutes (GitHub has announced a small per-minute platform fee for self-hosted runners; at ~5,000 minutes that is ~$10 a month if it applies).
 Both options leave the change above worth doing first.
 
