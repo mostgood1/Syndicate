@@ -66325,3 +66325,12 @@ NFL864_W12_VERDICT verdict=NOT_MET reasons=archived_line_absent,probe_2026-11-26
 - verify: job-kalshi-lip-pilot.log `LIP_PILOT TICK mode=shadow markets=6 ... in_use_after=487.0 cap=500.0` at 05:22:48Z (WOULD_POST lines, nothing placed).
 - follow-up: SyndicateRssWatch (read-only, every 10 min, 7 days) samples role RSS to C:\SyndicateProd\rss_watch\samples.tsv for the live-odds-worker / refresh-worker growth (row 4).
 - betting change: no
+
+## 2026-12-22 08:47Z (2:47 AM CST) -- FLEET MOVED to the laptop (syndicate-box): same code 062cc8562, same env and data
+- holder: fleet-ops-owner; claims x3 (08:07Z); preflight CLEAR x3 (live-odds 08:24:46Z, web 08:25:03Z, refresh-worker 08:27:41Z) with --betting-change yes --reinject-env (a same-commit move reads as 'redundant' otherwise) and board_chips=410 expected and baseline; betting-change window 12-22 08:00-13:00Z (LOAD YES Amyn 2026-12-21 03:06Z).
+- steps: this PC's scheduler tasks disabled; drained `down` of the old fleet 08:38Z (rc 0; kalshi-lip-pilot killed, reruns on the new fleet); laptop paper supervisor stopped; redis dir (15 s) and data root (4 min 51 s) rsynced to the laptop 08:39-08:44Z; ~/cutover/go_live.sh at 08:46:58Z printed `money: LIVE -- real orders can be placed`; 15 ported tasks enabled.
+- measured: trading gap 08:38 -> 08:47Z (~9 min); healthz 200; 3 roles restarts 0; redis 20,285 keys, AOF on; tracebacks 0/0/0; board served 410 chips = 410 baseline; board builds 93 s and 90 s ok=True; live-lens ticks complete every 60 s; first exit tick 08:47:57Z positions=0 (portfolio plan not yet rebuilt), second 09:03:44Z positions=156 (kalshi 96, polymarket 60), EXECUTION ok mode=live placed=0 on both venues, 0 orders since 08:47Z; kalshi-lip-pilot mode=shadow (config REFRESH_WORKER__SYNDICATE_KALSHI_LIP_PILOT=shadow, same as the old fleet; the runbook's 'no longer WOULD_POST' line is wrong, shadow always logs WOULD_POST).
+- note: `local_production.py doctor` run inside go_live.sh after the restart printed 'money: PAPER' and 'port 10000 free FAIL' (it ran against the running service; the supervisor's own startup line is the reading to trust: `money: LIVE`).
+- verify: next nightly data-backup 09:15Z writes to /home/mostgood/syndicate-offdisk and the 10:30Z syndicate-offsite-sync timer pushes it to OneDrive SyndicateBackupLaptop; read it back.
+- old fleet (this PC): DOWN and its scheduled tasks disabled (SyndicateLocalProduction, SyndicateFleetWatchdog). Do not re-enable.
+- betting change: yes (machine move; restarts the scale-up gate count; loaded in window)

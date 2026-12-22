@@ -33,7 +33,7 @@ Expect `money: LIVE`. Then `~/syndicate-tasks/enable_all.sh` (13 ported tasks) a
 Undo / paper: `~/cutover/back_to_paper.sh`.
 
 ## 5. Verify (read these, do not infer)
-healthz 200; first board build `ok=True`; live-odds log shows ticks; Kalshi lip pilot NOT `WOULD_POST` (it is live now); ledger writes land;
+healthz 200; first board build `ok=True`; live-odds log shows ticks; Kalshi lip pilot unchanged (`mode=shadow`, WOULD_POST lines are normal; shadow by config on both machines); exit tick `positions=` back to the old fleet's order of magnitude (the first tick after boot reads 0 until the plan is rebuilt, next tick ~15 min later); ledger writes land;
 watchdog green; web poll answering; `redis-cli dbsize` close to the copied dump.
 
 ## 6. Record
@@ -45,3 +45,9 @@ their owners confirm: PR #162 consensus guard, football PR 305, evaluation 064f1
 ## 7. This PC afterwards
 Starts the tunnel (`C:\SyndicateProd\laptop_tunnel\tunnel.ps1`, register the task) so Windows monitors read the laptop; stays up ONLY until the not-yet-ported
 monitors/recorders are ported (ledger list). Then shutdown, remove Syndicate, revoke the OneDrive token, remove the two SSH keys from the laptop's authorized_keys, remove `/etc/sudoers.d/90-fleetops`.
+
+## Lessons from the 12-22 run
+- A same-commit machine move reads as 'redundant' to preflight: pass `--reinject-env`. Needed a lane marker `.syndicate/.current-lane.<session id>` containing `fleet-ops-owner` in the tree the guard reads, or the guard blocks `down` with `lane: <none>`.
+- WSL `wsl --` timed out intermittently (WSAETIMEDOUT): retry in a loop; `setsid` does not exist in Git Bash (use `nohup ... &`). The refresh-worker preflight HOLDs while a board build is in flight on the old fleet: loop it, it clears in a few minutes.
+- `go_live.sh` ends with a doctor line that runs against the already-running service and prints PAPER / port FAIL: trust the supervisor startup line `money: LIVE`.
+- Trading gap this run: 08:38 -> 08:47Z. Data copy 4 min 51 s, redis 15 s.
