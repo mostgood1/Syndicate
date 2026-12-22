@@ -330,3 +330,12 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   - Caveat: the period lambdas come from `predictions_<date>.csv`, which is rewritten after games, and the 198 games are one window. Even so, the direction (production at or better than every lower weight) holds in all three cuts above.
   - This also withdraws the OT-vs-Kalshi support (12-11): Kalshi's OT price (~0.20) and the model's tie ran together in a low-tie stretch, and that stretch is over.
 - **Betting change:** no.
+
+## 2026-12-22 ~10:40 AM CST: REGISTERED READ, club saves relief term off vs on -- ON better (166 club-games, 104 games); needs LOAD YES with PROP_RUNG_ROWS
+
+- **Script.** `scripts/nhl_club_saves_relief_grade.py --data-root ~/syndicate-prod/data --start 2026-12-07 --end 2026-12-21` (read-only). Club-games 12-07..12-21, regular season, FINAL boxscores; club saves = sum of its goalies' saves. The starter mean is the recorder's first pregame full-game saves `over` row per goalie, its model P(over) inverted through NB(k=16.367) to the sim mean (the club is the confirmed starter's team). Off: NB(mean, 16.367). On: NB(mean + 0.57, 23.6).
+- **Result: 166 club-games (rule needs >= 150), 104 games. On minus off, log pmf per club-game: +0.0346, game-clustered 95% CI [+0.0153, +0.0537]. ON is better.**
+- **Caveats.**
+  - The mean used is the SIM mean, not the book-anchored mean the board prices from (book-anchored rows exist for 1-3 goalies a night). The sim mean runs LOW here: mean realised club saves 24.94 vs mean starter lambda 23.10. So part of the gain is the +0.57 shifting the mean up, not the narrower spread.
+  - Still the registered unit and passes. A cleaner follow-up would grade on the book-anchored mean where one exists; not needed to decide.
+- **Verdict:** relief ON passes the rule as registered. `SYNDICATE_NHL_CLUB_SAVES_RELIEF` lives in `prop_rungs.py`, so it only acts when `PROP_RUNG_ROWS` is on (it is a board-row term; club-saves rows stay refused for betting). Load needs LOAD YES in a window. Betting change: yes if loaded with rows that are betable, no while the rows stay display-only.
