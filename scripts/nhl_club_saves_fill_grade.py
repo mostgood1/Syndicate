@@ -60,7 +60,7 @@ def boot_roi(bets, rng, boot=2000):
     return roi, v[int(0.025 * boot)], v[int(0.975 * boot) - 1], len(games)
 
 
-def grade(root: Path, start: str, end: str) -> dict:
+def grade(root: Path, start: str, end: str, dump_path: str | None = None) -> dict:
     cache = root / "nhl_source" / "data" / "ingestion_cache"
     fin, names, st = G.finals(cache), G.team_names(cache), V.starts(cache)
     rng = random.Random(7)
@@ -72,6 +72,7 @@ def grade(root: Path, start: str, end: str) -> dict:
                 abbr = names.get(club)
                 if abbr and anc:
                     anchored[(d, abbr.lower())] = anc
+    dump: list[dict] = []
     quotes = []  # (game, date, p_model, yes_ask, no_ask|None, age_s, y)
     for path in sorted(glob.glob(str(root / "reports/intelligence/venue_odds/polymarket__nhl__*.json"))):
         try:
@@ -100,6 +101,15 @@ def grade(root: Path, start: str, end: str) -> dict:
             age = max(0.0, (end_t - ts).total_seconds())
             p = nb_p_over(n - 0.5, anchored[key] + G.RELIEF, G.K_ON)
             quotes.append((fin[fkey][1], d, p, float(yes), None if no is None else float(no), age, 1.0 if fin[fkey][0] >= n else 0.0))
+            dump.append({'slug': slug, 'game_date': d, 'club': club, 'gte_n': n, 'game_id': fin[fkey][1], 'realised_club_saves': fin[fkey][0],
+                         'anchored_starter_mean': round(anchored[key], 4), 'model_p_yes': round(p, 4), 'yes_ask': yes, 'no_ask': no,
+                         'last_point_ts': ts.isoformat(), 'puck_drop': drop.isoformat(), 'price_age_s': int(age), 'yes_won': int(fin[fkey][0] >= n)})
+    if dump_path:
+        import csv
+        with open(dump_path, "w", encoding="utf-8", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(dump[0]))
+            w.writeheader()
+            w.writerows(sorted(dump, key=lambda r: (r['game_date'], r['slug'])))
     out = {"window": [start, end], "priced_rungs": len(quotes), "rungs_without_no_ask": sum(1 for q in quotes if q[4] is None), "by_threshold": {}}
     for thr in (0.0, 0.03, 0.05):
         bets = []  # (game, profit, cost, age)
@@ -135,8 +145,9 @@ def main(argv=None) -> int:
     ap.add_argument("--data-root", required=True)
     ap.add_argument("--start", default="2026-12-07")
     ap.add_argument("--end", required=True)
+    ap.add_argument("--dump", help="write every graded rung (slug, model p, asks, outcome) to this csv")
     a = ap.parse_args(argv)
-    print(json.dumps(grade(Path(os.path.expanduser(a.data_root)), a.start, a.end), indent=1))
+    print(json.dumps(grade(Path(os.path.expanduser(a.data_root)), a.start, a.end, a.dump), indent=1))
     return 0
 
 
