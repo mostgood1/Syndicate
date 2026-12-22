@@ -217,6 +217,8 @@ def main():
     ap.add_argument("--root", default=default_root())
     ap.add_argument("--repo", default=REPO)
     ap.add_argument("--regions", default="us,eu")  # user 2026-10-24 via coordinator 332cb014: "Yes, us,eu" (drop uk: 9 -> 6 credits/poll)
+    ap.add_argument("--kalshi-rate", type=float, default=None,
+                    help="pass through to the recorder (requests/s ceiling); the laptop copy runs low while the PC records too")
     ap.add_argument("--lead-minutes", type=float, default=30.0)
     ap.add_argument("--tail-minutes", type=float, default=30.0)
     ap.add_argument("--no-sync", action="store_true")
@@ -253,7 +255,8 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         run(root, [py, str(RUNNER / "scripts" / "inplay_recorder.py"), "--date", date, "--sports", ",".join(rec_sports),
                    "--out", str(out), "--until", until.strftime("%Y-%m-%dT%H:%M:%SZ"), "--regions", a.regions,
-                   "--stop-after-final-minutes", str(a.tail_minutes), "--env", env_file(root, a.repo)],
+                   "--stop-after-final-minutes", str(a.tail_minutes), "--env", env_file(root, a.repo),
+                   *(["--kalshi-rate", str(a.kalshi_rate)] if a.kalshi_rate else [])],
             out / "recorder.stdout")
     else:
         rec_sports = sports
