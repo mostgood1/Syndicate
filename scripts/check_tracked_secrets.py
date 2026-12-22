@@ -58,10 +58,18 @@ def scan_text(path: str, text: str) -> list[tuple[str, int, str]]:
         if doc is not None:
             lines = text.splitlines()
 
+            seen: dict[str, int] = {}
+
             def line_of(name: str) -> int:
+                # The Nth hit of a name maps to its Nth occurrence, so the same
+                # setting under three roles reports three lines, not one.
+                skip = seen.get(name, 0)
+                seen[name] = skip + 1
                 for i, raw in enumerate(lines, 1):
                     if name in raw:
-                        return i
+                        if skip == 0:
+                            return i
+                        skip -= 1
                 return 0
 
             def walk(node):
