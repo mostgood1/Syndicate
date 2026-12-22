@@ -602,6 +602,78 @@ def _parse_shard(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
+# ---------------------------------------------------------------------------
+# ARCHIVE-AWARE PAPER DEDUP  [2026-12-22, lane ledger-paper-dedup-archive]
+# `_record_into_state` and `execution_guard.spent_today` read the LIVE document
+# only. With live rows never trimmed, ~93 paper rows fit under `_MAX_RECORDS`, so
+# a paper row rolls off the document within hours; the duplicate check then no
+# longer sees it and the same bet is placed again (measured up to ~16 copies per
+# key, findings_2026-12-22_ledger_cap_paper_rolloff.md), and the paper day cap
+# stops binding because its rows are gone from the sum.
+#
+# SYNDICATE_LEDGER_ARCHIVE_DEDUP = off | shadow | on (absent or unknown = off).
+#   shadow: count and print what `on` WOULD refuse / add; behave as `off`.
+#   on:     a paper bet whose key is in the archive for its slate is a
+#           duplicate; `spent_today(mode=paper)` adds the slate's archived rows.
+# COST: one pass over the month shard per (shard, slate), then only the bytes
+# appended since (byte offset). Lines are filtered by a substring test before
+# any JSON parse. Live mode is never touched.
+# ---------------------------------------------------------------------------
+_ARCHIVE_DEDUP_ENV = "SYNDICATE_LEDGER_ARCHIVE_DEDUP"
+_SLATE_ROWS: dict[tuple[str, str], dict[str, Any]] = {}
+_SLATE_ROWS_LOCK = threading.Lock()
+_SHADOW_COUNTS: dict[str, int] = {"would_refuse": 0, "spent_gap_calls": 0}
+
+
+def archive_dedup_mode() -> str:
+    raw = str(os.environ.get(_ARCHIVE_DEDUP_ENV) or "").strip().lower()
+    return raw if raw in {"shadow", "on"} else "off"
+
+
+def archived_paper_rows_for_slate(slate: str) -> dict[str, dict[str, Any]]:
+    """{idempotency_key: last archived PAPER row} for one slate date. Incremental, read-only."""
+    slate = str(slate or "")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", slate):
+        return {}
+    path = _archive_dir() / f"orders_{slate[:7]}.jsonl"
+    if not path.is_file():
+        return {}
+    needle = f'"selected_date":"{slate}"'
+    with _SLATE_ROWS_LOCK:
+        entry = _SLATE_ROWS.get((str(path), slate))
+        size = path.stat().st_size
+        if entry is None or size < entry["offset"]:
+            entry = {"offset": 0, "rows": {}}
+            _SLATE_ROWS[(str(path), slate)] = entry
+        if size > entry["offset"]:
+            with open(path, "rb") as handle:
+                handle.seek(entry["offset"])
+                chunk = handle.read(size - entry["offset"])
+            end = chunk.rfind(b"\n")
+            if end >= 0:  # a torn tail is read again once its newline lands
+                entry["offset"] += end + 1
+                for raw in chunk[: end + 1].splitlines():
+                    if needle.encode() not in raw:
+                        continue
+                    try:
+                        row = json.loads(raw)
+                    except ValueError:
+                        continue
+                    if isinstance(row, dict) and row.get("mode") == PAPER and row.get("idempotency_key"):
+                        entry["rows"][str(row["idempotency_key"])] = row
+        return entry["rows"]
+
+
+def archived_duplicate_for(request: "OrderRequest", match_keys: set[str]) -> dict[str, Any] | None:
+    """The archived paper row that makes `request` a duplicate under `on`, else None."""
+    rows = archived_paper_rows_for_slate(request.selected_date)
+    for key in match_keys:
+        hit = rows.get(key)
+        if hit is not None and _blocks_a_new_attempt(hit):
+            return hit
+    return None
+
+
 def archived_orders(months: Sequence[str] | None = None) -> list[dict[str, Any]]:
     """Every archived row (or only `months`' shards, "YYYY-MM"), last copy per
     identity, oldest shard first. Rows are shared with the parse cache: copy
@@ -1805,6 +1877,25 @@ def _record_into_state(
         orders.pop(index)
         state["orders"] = orders
         break
+
+    if (mode or execution_mode()) == PAPER:
+        dedup = archive_dedup_mode()
+        if dedup != "off":
+            try:
+                archived_hit = archived_duplicate_for(request, match_keys)
+            except OSError as exc:  # an unreadable archive never blocks placement
+                archived_hit = None
+                print(f"[execution_ledger] ARCHIVE_DEDUP read_failed {type(exc).__name__}", flush=True)
+            if archived_hit is not None:
+                if dedup == "on":
+                    return archived_hit, False
+                _SHADOW_COUNTS["would_refuse"] += 1
+                if _SHADOW_COUNTS["would_refuse"] in (1, 10, 100) or _SHADOW_COUNTS["would_refuse"] % 1000 == 0:
+                    print(
+                        "[execution_ledger] ARCHIVE_DEDUP shadow would_refuse="
+                        f"{_SHADOW_COUNTS['would_refuse']} slate={request.selected_date}",
+                        flush=True,
+                    )
 
     record = {
         "idempotency_key": key,

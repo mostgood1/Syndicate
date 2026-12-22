@@ -595,12 +595,23 @@ def spent_today(
     other's. Defaults to LIVE, so a caller that forgets to say gets the
     strictest reading rather than a pooled one.
     """
+    from syndicate.features.shared import execution_ledger as _ledger
     from syndicate.features.shared.execution_ledger import LIVE, _load
 
     resolved_mode = mode or LIVE
     dollars = 0.0
     count = 0
-    for order in (_load().get("orders") or []):
+    orders = list(_load().get("orders") or [])
+    if resolved_mode == _ledger.PAPER and _ledger.archive_dedup_mode() != "off":
+        # Paper rows that rolled off the capped document still count toward the day's cap.
+        # shadow: measure the gap only; on: add them (live rows are never archived).
+        present = {o.get("idempotency_key") for o in orders}
+        extra = [r for k, r in _ledger.archived_paper_rows_for_slate(str(selected_date)).items() if k not in present]
+        if extra and _ledger.archive_dedup_mode() == "on":
+            orders = orders + extra
+        elif extra:
+            _ledger._SHADOW_COUNTS["spent_gap_calls"] += 1
+    for order in orders:
         if str(order.get("mode")) != resolved_mode:
             continue
         if _budget_day_of(order, resolved_mode) != str(selected_date):
