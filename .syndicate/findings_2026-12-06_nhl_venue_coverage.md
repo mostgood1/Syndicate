@@ -339,3 +339,12 @@ Replay, 12-08 fleet grid + predictions, rows built by the code (scratch `nhl_ven
   - The mean used is the SIM mean, not the book-anchored mean the board prices from (book-anchored rows exist for 1-3 goalies a night). The sim mean runs LOW here: mean realised club saves 24.94 vs mean starter lambda 23.10. So part of the gain is the +0.57 shifting the mean up, not the narrower spread.
   - Still the registered unit and passes. A cleaner follow-up would grade on the book-anchored mean where one exists; not needed to decide.
 - **Verdict:** relief ON passes the rule as registered. `SYNDICATE_NHL_CLUB_SAVES_RELIEF` lives in `prop_rungs.py`, so it only acts when `PROP_RUNG_ROWS` is on (it is a board-row term; club-saves rows stay refused for betting). Load needs LOAD YES in a window. Betting change: yes if loaded with rows that are betable, no while the rows stay display-only.
+
+## 2026-12-22 ~12:20 PM CST: club saves relief -- the +0.57 is right for BOOK-ANCHORED means; a bigger mean shift only helps the unanchored sim mean
+
+- **Decomposition** (`scripts/nhl_club_saves_relief_grade.py`, 166 club-games, per club-game log pmf vs starter-only): shift +0.57 alone +0.0182, spread (k 23.6) alone +0.0126, both +0.0346.
+- **Held-out mean fit** (`scripts/nhl_club_saves_mean_fit.py`, rule pre-registered 12:10 PM CST: a fitted shift must beat shipped relief on the held-out half, CI95 lower > 0, in BOTH date-half folds, for each mean source). Dates split at 12-14.
+  - **Sim mean** (inverted from the served model P(over)): realised minus mean = +1.84. Fitted shifts 1.78 / 1.90. Fitted minus relief: +0.0247 [-0.009, +0.0587] and +0.0189 [-0.0194, +0.0583]. Neither fold clears 0. NOT better than relief.
+  - **Book-anchored mean** (inverted from the market-fair P(over) at the same line, which is what `solve_nb_mean` gives the board where a book line exists; all 166 club-games had one): realised minus mean = **+0.49**. Fitted shifts 0.25 / 0.71. Fitted minus relief: -0.0017 [-0.009, +0.0054] and -0.0012 [-0.0046, +0.0025]. No difference.
+- **Verdict.** The sim mean is low by 1.84 saves, but the book anchor absorbs almost all of it: against the anchored mean the shipped +0.57 is within the fit's noise (0.25-0.71). So no mean fix is needed for anchored rows, and relief ships as is. A larger shift would only matter for a club with no book line (sim mean only); those rows are display-only anyway. No half-fix to wait for: relief is ready for 01-05 on this evidence.
+- Betting change: no (read only).
