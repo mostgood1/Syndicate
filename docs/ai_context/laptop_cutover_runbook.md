@@ -57,3 +57,12 @@ Shared state (ledger, spend, exits, pilot, ...) lives in Redis under `syndicate:
 **Fix before `go_live.sh`** (laptop supervisor stopped; `/tmp/keyfix.sh apply`, scripts kept in `C:\tmp\lt\keyfix.sh/.py`): back up `~/syndicate-prod/redis`, start a temp `redis-server --port 6391 --dir ~/syndicate-prod/redis --appendonly yes`, `COPY <old-prefix key> <new-prefix key> REPLACE` for every `syndicate:refresh-state:/home/amyn/*` key (TTLs are kept), `bgrewriteaof`, `shutdown save`. 20,132 keys, about 1 minute. Check: `GET` of the ledger key under the new path hashes the same as under the old path. Values that mention `/home/amyn` still resolve because `/home/amyn` is a symlink to `/home/mostgood`.
 **Rollback to THIS PC has the same fault in reverse:** a redis dir copied back carries the laptop's `/home/mostgood/...` keys, and this PC reads `/home/amyn/...`. Run the same copy with the prefixes swapped before `up`.
 
+## Getting a NEW commit onto the laptop (no `.git` there) [2026-12-22, fleet-ops-owner; the 01-05 window needs this]
+`~/Syndicate` on the laptop is a copy, not a clone. Measured 12-22 10:35Z: `git rev-parse HEAD` there fails, so `local_production.git_commit()`
+returns "" and **no role carries `SYNDICATE_GIT_COMMIT`** (preflight cannot read the loaded commit from the roles; read it from
+`~/.deployed_commit_log` below instead). `ci-suite` refuses for the same reason. The decision (coordinator, 12-22): keep CI and GitHub
+access OFF the laptop; remove `ci-suite` from its schedule at the next planned restart.
+Route, no GitHub access on the laptop, from a worktree at the target `origin/main` SHA on this PC:
+1. `git archive --format=tar <sha> | ssh mostgood@100.121.106.115 'tar -x -C ~/Syndicate-incoming'` (tracked files only; `data/` is not in git, so the data root is untouched).
+2. On the laptop, under the deploy claims and CLEAR preflight as usual, drained down: `rsync -a --delete --exclude data --exclude .deployed_commit ~/Syndicate-incoming/ ~/Syndicate/`, then `echo <sha> > ~/Syndicate/.deployed_commit` and append `<UTC> <sha>` to `~/.deployed_commit_log`.
+3. Up. **Owed (queued, not done):** `git_commit()` in `scripts/local_production.py` must read `.deployed_commit` when git fails, or the roles keep starting with no commit marker. A tested patch is in this lane's scratch (`git_commit_fallback.patch`, 25 lines); the file is claimed by the decision-policy-paper, nfl-qb-change-adj and product-optimization-program lanes, so it goes to them as a lead rather than an edit from here.
