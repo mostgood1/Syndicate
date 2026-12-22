@@ -42,3 +42,11 @@ def test_cli_exits_nonzero_without_printing_the_value(tmp_path: Path) -> None:
     )
     assert run.returncode == 1
     assert "ODDS_API_KEY" in run.stdout and FAKE not in run.stdout + run.stderr
+
+
+def test_every_occurrence_is_reported_not_just_the_first() -> None:
+    entry = {"key": "ODDS_API_KEY", "source": "value", "value": FAKE}
+    text = json.dumps({"roles": {"web": [entry], "refresh-worker": [entry], "live-odds-worker": [entry]}}, indent=2)
+    found = cts.scan_text("spec.json", text)
+    assert len(found) == 3
+    assert len({line for _, line, _ in found}) == 3
