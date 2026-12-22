@@ -3037,6 +3037,32 @@ def _model_prob_for_side(row: Mapping[str, Any], side: Any = None) -> float | No
     return None
 
 
+MODEL_ONLY_ROW_REFUSAL_ENV = "SYNDICATE_LAYER2_MODEL_ONLY_ROW_REFUSAL"
+
+
+def _model_only_edge_reasons() -> frozenset[str]:
+    """The edge-withheld reasons of the NHL display-only rows (skater rungs, club saves, game rungs, team totals,
+    period / 3-way rows). Each string is emitted only by those builders, so a bettable row never carries one."""
+    from syndicate.features.nhl import model_rungs as _mr
+    from syndicate.features.nhl import prop_rungs as _pr
+
+    return frozenset({_mr.RUNG_EDGE_REASON, _mr.TEAM_EDGE_REASON, _pr.RUNG_EDGE_REASON, _pr.CLUB_SAVES_EDGE_REASON})
+
+
+def _model_only_row_refused(row: Mapping[str, Any]) -> bool:
+    """A named refusal for a row whose edge was withheld because it is model-only (lane portfolio-monitor,
+    2026-12-22). Today such a row falls out at the value floor only because its edge and EV are empty; this makes
+    the reason explicit so a later edge or venue-derived EV cannot make it an order. Default OFF (absent = off)."""
+    import os as _os
+
+    if str(_os.environ.get(MODEL_ONLY_ROW_REFUSAL_ENV) or "").strip().lower() not in {"on", "1", "true", "yes"}:
+        return False
+    projection = row.get("projection")
+    if not isinstance(projection, Mapping):
+        return False
+    return str(projection.get("edge_unavailable_reason") or "") in _model_only_edge_reasons()
+
+
 def build_layer2_rows(
     grid: Iterable[Mapping[str, Any]],
     openings: Mapping[str, Mapping[str, Any]] | None = None,
@@ -3073,6 +3099,9 @@ def build_layer2_rows(
 
     for row in grid:
         rows_in += 1
+        if _model_only_row_refused(row):
+            dead_by_reason["model_only_rung_row"] = dead_by_reason.get("model_only_rung_row", 0) + 1
+            continue
         sides = [str(side) for side in (row.get("sides") or []) if side]
         if not sides:
             continue
