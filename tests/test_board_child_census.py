@@ -18,7 +18,10 @@ def test_off_by_default_and_on_values(monkeypatch):
 
 
 def test_census_names_the_planted_module_global():
-    doc = json.loads(census.census_line(3).split(" ", 1)[1])
+    # `top=500`, not the default 12: containers rank by LENGTH, and in a long-lived xdist worker
+    # other tests' larger globals can push the planted 30k-entry dict out of the top 12 (CI flake
+    # 2026-12-22). This still proves the census can NAME a planted module global.
+    doc = census.take_census(build=3, top=500)
     assert doc["build"] == 3 and doc["gc_objects"] > 0 and doc["types"]
     owners = [c["owner"] for c in doc["containers"]]
     assert f"{__name__}.PLANTED" in owners

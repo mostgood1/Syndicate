@@ -27,7 +27,21 @@ from syndicate.features.shared import memory_observability as mo
 
 
 @pytest.fixture(autouse=True)
-def _reset():
+def _reset(monkeypatch):
+    # A real `memory-watchdog` daemon thread can be alive in this xdist worker (an earlier test
+    # built the app). On a crowded CI runner the worker's real RSS is above the 2,600 MB dump
+    # threshold, so that thread bumped the process-global counter mid-test (n=2, expected n=1;
+    # CI flake 2026-12-22). Keep other threads out of the dump while a test drives it.
+    import threading
+
+    real = mo._watchdog_maybe_stack_dump
+
+    def _only_the_test_thread(payload):
+        if threading.current_thread().name == "memory-watchdog":
+            return None
+        return real(payload)
+
+    monkeypatch.setattr(mo, "_watchdog_maybe_stack_dump", _only_the_test_thread)
     saved = mo._STACK_DUMP_STATE["count"]
     mo._STACK_DUMP_STATE["count"] = 0
     yield
