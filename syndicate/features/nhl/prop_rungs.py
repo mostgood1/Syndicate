@@ -50,6 +50,18 @@ _MAX_LINE = 6.5
 # 24.2. DERIVED, not fitted on graded club saves (no club-saves history yet). SWITCH `SYNDICATE_NHL_CLUB_SAVES_RELIEF`
 # (ABSENT = OFF: club rows keep the starter-only price).
 RELIEF_ENV = "SYNDICATE_NHL_CLUB_SAVES_RELIEF"
+
+# RUNG LIMIT (2026-12-22, shape grade `scripts/nhl_prop_rung_shape_grade.py`, 11-01..12-21 outcomes: the anchored Poisson over-prices
+# the deep rungs -- goals 3+ 2.7% vs 0.8% realised, assists 3.5+ and points 4.5+ 0% realised -- and assists fail pooled).
+# SWITCH `SYNDICATE_NHL_PROP_RUNG_LIMIT` (ABSENT = OFF, byte-identical): skater rungs shrink to GOALS and POINTS, ANCHORED to a
+# book main line (no sim-only ladders), and only the FIRST half point above that main line. Club saves rows are NOT affected.
+RUNG_LIMIT_ENV = "SYNDICATE_NHL_PROP_RUNG_LIMIT"
+LIMITED_CODES = frozenset({"GOALS", "POINTS"})
+
+
+def rung_limit_enabled(env: Mapping[str, str] | None = None) -> bool:
+    raw = str((env if env is not None else os.environ).get(RUNG_LIMIT_ENV) or "").strip().lower()
+    return raw in {"on", "1", "true", "yes"}
 RELIEF_SAVES_MEAN = 0.57
 CLUB_SAVES_NB_K = 23.6
 
@@ -182,7 +194,19 @@ def add_nhl_prop_rung_rows(grid: list[Any], index: Any, *, now: Any = None,
                 mean, basis = solved, "sim_poisson_family_anchored_to_book_line"
         name = next((r.get("player_name") for r in quoted.values()), None) or player.title()
         line = 0.5
+        limit_lo = limit_hi = None
+        if rung_limit_enabled():
+            if code not in LIMITED_CODES:
+                bump(refused, "rung_limit_market")
+                continue
+            if basis != "sim_poisson_family_anchored_to_book_line":
+                bump(refused, "rung_limit_no_book_anchor")
+                continue
+            limit_lo, limit_hi = float(main["line"]), float(main["line"]) + 1.0
         while line <= _MAX_LINE:
+            if limit_lo is not None and not (limit_lo < line <= limit_hi):
+                line += 1.0
+                continue
             if line not in quoted:
                 p = poisson_p_over(line, mean)
                 if band[0] <= p <= band[1]:

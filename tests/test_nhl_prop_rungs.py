@@ -106,3 +106,25 @@ def test_relief_term_is_off_by_default_and_raises_club_saves_when_on(monkeypatch
     # Skater rows do not move.
     sk = lambda g: sorted((r["line"], r["projection"]["model_prob_over"]) for r in g if r.get("market") == "POINTS")
     assert sk(on) == sk(off)
+
+
+def test_rung_limit_is_off_by_default_and_keeps_only_first_rung_for_goals_and_points(monkeypatch):
+    monkeypatch.delenv(P.RUNG_LIMIT_ENV, raising=False)
+    idx = _index()
+    idx.by_key[("jack hughes", "ASSISTS")] = ("pittsburgh penguins", "san jose sharks", 0.6)
+    idx.context[("jack hughes", "ASSISTS")] = dict(CTX)
+    grid = [_game(), _book_prop("Bryan Rust", "POINTS", 0.5, -140, 110), _book_prop("Jack Hughes", "ASSISTS", 0.5, -130, 100)]
+    off = [dict(r) for r in grid]
+    P.add_nhl_prop_rung_rows(off, idx, now=NOW)
+    off_pts = sorted(r["line"] for r in off if r.get("synthetic") == P.BOARD_SOURCE and r["market"] == "POINTS")
+    off_ast = [r for r in off if r.get("synthetic") == P.BOARD_SOURCE and r["market"] == "ASSISTS"]
+    assert len(off_pts) >= 2 and off_ast  # reachability: the limit-off path emits deep points rungs and assists rungs
+    monkeypatch.setenv(P.RUNG_LIMIT_ENV, "on")
+    on = [dict(r) for r in grid]
+    out = P.add_nhl_prop_rung_rows(on, idx, now=NOW)
+    on_pts = sorted(r["line"] for r in on if r.get("synthetic") == P.BOARD_SOURCE and r["market"] == "POINTS")
+    assert on_pts == [1.5]
+    assert not [r for r in on if r.get("synthetic") == P.BOARD_SOURCE and r["market"] == "ASSISTS"]
+    assert out["refused"].get("rung_limit_market") == 1
+    # club saves are not affected by the limit
+    assert [r for r in on if r.get("market") == P.CLUB_SAVES_MARKET]
