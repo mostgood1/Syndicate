@@ -861,6 +861,10 @@ def run(args) -> dict:
     report = {"generated_at": datetime.now(timezone.utc).isoformat(), "args": vars(args),
               "coverage": coverage, "counters": dict(sorted(counters.items())),
               "statsapi_fetched": api.fetched, "arms": {}}
+    if getattr(args, "dump_rows", None):
+        with open(os.path.expanduser(args.dump_rows), "w", encoding="utf-8") as fh:
+            for r in g_rows + p_rows:
+                fh.write(json.dumps(r, default=str) + "\n")
     for arm, gtypes in (("regular", {"R"}), ("postseason", {"F", "D", "L", "W"})):
         res = {"game_lines": {}, "props": {}}
         gp = [p for p in g_points if p["gtype"] in gtypes]
@@ -986,6 +990,7 @@ def main(argv=None) -> int:
     ap.add_argument("--draws", type=int, default=1000)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--offline", action="store_true", help="StatsAPI from cache only")
+    ap.add_argument("--dump-rows", default=None, help="write every priced row as JSONL (input to mlb_cell_scorecard.py)")
     args = ap.parse_args(argv)
     rep = run(args)
     out = Path(os.path.expanduser(args.out))

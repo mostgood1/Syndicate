@@ -1133,7 +1133,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### mlb-owner — OPEN — opened 2026-12-22 — session e59b12a8-296d-4ca2-91ea-7e076f72cd98
 - Area: mlb
 - Goal: Own MLB end to end: sims, pregame/live projections, props, feeds, grades; be market-beating per cell by the 2027 opener
-- Files: .syndicate/lanes.md;.syndicate/owners.md
+- Files: .syndicate/lanes.md;.syndicate/owners.md;scripts/mlb_cell_scorecard.py (NEW);tests/test_mlb_cell_scorecard.py (NEW);scripts/backtest_mlb_lines_props.py (--dump-rows flag only)
 - Hypothesis: Per-cell scorecard of frozen as-of sims will show a few cells with real information beyond the book; level errors (starter outs, HR, count shape) are refittable
 - Falsification test: Frozen as-of replay shows 0 cells with model weight > shrink floor after refit
 - Verification: per-cell scorecard script output + PR
