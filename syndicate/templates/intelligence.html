@@ -3593,7 +3593,9 @@
     if (grade.basis === "sim") {
       const d = liveRailNum(g.brier_diff);
       const ci = Array.isArray(g.ci95) ? g.ci95.map(liveRailNum) : [];
-      const exact = `${label}: ${{ beats_market: "sim beats the market", parity: "sim even with the market", loses_to_market: "sim worse than the market" }[g.verdict] || "sim not graded enough"}${d === null ? "" : ` (Brier ${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(3)})`}${games === null ? "" : `, ${games} games`}, ${span.replace(" to ", "..")}${graded ? `, ${graded}` : ""}`;
+      // NOT an inline object literal straight after the dollar-brace: Jinja reads the doubled brace as its own tag and /intelligence returns 500 (12-22).
+      const verdictWords = { beats_market: "sim beats the market", parity: "sim even with the market", loses_to_market: "sim worse than the market" }[g.verdict];
+      const exact = `${label}: ${verdictWords || "sim not graded enough"}${d === null ? "" : ` (Brier ${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(3)})`}${games === null ? "" : `, ${games} games`}, ${span.replace(" to ", "..")}${graded ? `, ${graded}` : ""}`;
       if (g.verdict === "beats_market") {
         const r = railPlainRecord({ kind: "brier", v: d === null ? -0.001 : d, games, span, lo: ci[0], hi: ci[1] });
         return { plain: `${label}: ${r.plain}`, details: exact };
