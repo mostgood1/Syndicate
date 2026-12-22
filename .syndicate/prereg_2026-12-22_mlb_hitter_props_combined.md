@@ -18,7 +18,7 @@ Written BEFORE the 07-16..09-27 hitter-props rows are looked at. Nothing about t
 **Blocker.** The window has sims (WSL ``~/asof_out_statsapi``) and results but NO book quotes on this PC (see findings 12-22 coverage). Grading needs historical hitter-prop quotes re-bought, 4 markets over 74 dates; cost not yet estimated and spending needs the user's OK. Without it the test can only be graded forward on 2027 games.
 ## AMENDMENT 2026-12-22 ~23:25Z (still before any 07-16..09-27 price is seen): sampling rule and cost
 
-**Sampling rule (fixed now).** Sort the 74 as-of sim dates (2026-07-16..2026-09-27) and take every 3rd date starting with the first (index 0, 3, 6, ...): 25 dates, 327 games. 
+**Sampling rule (fixed now).** Sort the 74 as-of sim dates (2026-07-16..2026-09-27) and take every 3rd date starting with the first (index 0, 3, 6, ...): 25 dates, 327 games: 2026-07-16 2026-07-19 2026-07-22 2026-07-25 2026-07-28 2026-07-31 2026-08-03 2026-08-06 2026-08-09 2026-08-12 2026-08-15 2026-08-18 2026-08-21 2026-08-24 2026-08-27 2026-08-30 2026-09-02 2026-09-05 2026-09-08 2026-09-11 2026-09-14 2026-09-17 2026-09-20 2026-09-23 2026-09-26. 
 No date is added or dropped after prices are seen. The pass rule, window and exclusions above are unchanged; 327 games clears the 150-game minimum.
 
 **Cost, OddsAPI historical (published/measured billing: 10 credits per market per region per event, plus ~1 credit for each date's event list; the 10-09 buy of 19 markets x 985 games cost 186,984, i.e. 190 per game, which matches).** Not bought; no paid call was made.
