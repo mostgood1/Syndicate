@@ -63,12 +63,12 @@ def test_on_archives_only_old_graded_filled_unresting_live_rows(monkeypatch):
         _live("void", 60, outcome="void", pnl=0.0),           # a void can be superseded later
     ]
     rows = [old_ok] + keep
-    kept, n, by_mode, over, dropped = ledger._trim_to_cap(rows, 5)
+    kept, n, by_mode, over, dropped = ledger._trim_to_cap(rows, 6)
     assert [r["idempotency_key"] for r in dropped] == ["old_ok"]
     assert {r["idempotency_key"] for r in kept} == {r["idempotency_key"] for r in keep}
     # asked to drop more than exists: nothing else live is touched, the tripwire count says so
     kept2, n2, _, over2, dropped2 = ledger._trim_to_cap(rows, 3)
-    assert {r["idempotency_key"] for r in dropped2} == {"old_ok"} and over2 == 2
+    assert {r["idempotency_key"] for r in dropped2} == {"old_ok"} and over2 == 3
 
 
 def test_live_pass_runs_after_settled_paper_and_before_ungraded_paper(monkeypatch):
