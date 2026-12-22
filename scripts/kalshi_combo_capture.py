@@ -311,6 +311,58 @@ class CountingGet:
         return self.transport(path, params)
 
 
+PAGE_PAUSE_ENV = "SYNDICATE_KALSHI_COMBO_PAGE_PAUSE_S"
+RATE_LIMIT_RETRIES_ENV = "SYNDICATE_KALSHI_COMBO_429_RETRIES"
+DEFAULT_PAGE_PAUSE_S = 0.1
+DEFAULT_RATE_LIMIT_RETRIES = 3
+RATE_LIMIT_SLEEP_CAP_S = 60.0
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        value = float(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+    return value if value >= 0 else default
+
+
+class PacedGet:
+    """The public transport with a pause between requests and a patient answer to a 429.
+
+    `ms.public_get_json` retries a 429 after 1, 2, 4 and 8 s, ignores Retry-After and then returns None, which made
+    `sweep_slice` raise `SliceUnreadable` and the run exit 1 (51 hits at 07:40Z 12-22, KXMVECROSSCATEGORY0). Anonymous
+    reads sit on a tighter quota than signed ones (`kalshi_client._signed_headers_or_none`), and this job reads up to
+    900 pages a run with no pause. Here: PAGE_PAUSE_S between requests, and on a 429 up to RATE_LIMIT_RETRIES more
+    tries after max(Retry-After, 5 * 2^k) seconds (capped), counted in `rate_limited`."""
+
+    def __init__(self, transport: Callable[..., Any], *, sleep: Callable[[float], None] = time.sleep):
+        self.transport = transport
+        self.sleep = sleep
+        self.pause = _env_float(PAGE_PAUSE_ENV, DEFAULT_PAGE_PAUSE_S)
+        self.retries = int(_env_float(RATE_LIMIT_RETRIES_ENV, DEFAULT_RATE_LIMIT_RETRIES))
+        self.rate_limited = 0
+        self.last_rate_limited = False
+
+    def __call__(self, path: str, params: Mapping[str, Any] | None = None) -> Any:
+        if self.pause:
+            self.sleep(self.pause)
+        for attempt in range(self.retries + 1):
+            ms.LAST_RETRY_AFTER_S[0] = None
+            ms.LAST_FAILURE.clear()  # a stale failure from an earlier call must not label this one
+            doc = self.transport(path, params)
+            failure = dict(ms.LAST_FAILURE)
+            limited = doc is None and failure.get("reason") == "http_429" and failure.get("path") == path
+            self.last_rate_limited = limited
+            if not limited:
+                return doc
+            self.rate_limited += 1
+            if attempt >= self.retries:
+                return doc
+            advice = ms.LAST_RETRY_AFTER_S[0] or 0.0
+            self.sleep(min(RATE_LIMIT_SLEEP_CAP_S, max(float(advice), 5.0 * 2 ** attempt)))
+        return None
+
+
 class RunBudget:
     def __init__(self, max_pages: int, max_seconds: float, clock: Callable[[], float] = time.monotonic):
         self.max_pages = int(max_pages)
@@ -750,7 +802,8 @@ def _run_locked(root: Path, *, get, now, lookback_s, max_pages, max_seconds, ser
     if not isinstance(state, dict):
         state = {}
     state.setdefault("series", {})
-    counting = CountingGet(get)
+    paced = PacedGet(get) if get is ms.public_get_json else None
+    counting = CountingGet(paced or get)
     budget = RunBudget(max_pages, max_seconds)
     shaped_budget = RunBudget(max_shaped_reads, max_seconds)
     bytes_before = _http_bytes()
@@ -814,7 +867,12 @@ def _run_locked(root: Path, *, get, now, lookback_s, max_pages, max_seconds, ser
                     st["dense_pages_per_s"] = st["pages_per_s"]
                 break
             except (SliceUnreadable, SliceTooLarge) as exc:
-                summary["errors"].append(f"{type(exc).__name__}: {exc}")
+                if isinstance(exc, SliceUnreadable) and "http_429" in str(exc):
+                    # A rate limit is a delay, not a failure: the watermark did not move, so the next run
+                    # re-reads this slice. Kept apart from `errors` so rc stays 0 and a real fault still shows.
+                    summary.setdefault("rate_limited", []).append(f"{type(exc).__name__}: {exc}"[:240])
+                else:
+                    summary["errors"].append(f"{type(exc).__name__}: {exc}")
                 break
             trade_stats = attach_trades(counting, rows, pause=trade_pause, max_legs=trades_max_legs, budget=budget,
                                         shapes=trades_shapes, shaped_budget=shaped_budget)
@@ -856,7 +914,11 @@ def _run_locked(root: Path, *, get, now, lookback_s, max_pages, max_seconds, ser
     summary["shaped_budget_stopped"] = shaped_budget.stopped
     summary["seconds"] = round(time.monotonic() - started, 1)
     summary["finished_at"] = ms.iso(time.time())
-    summary["status"] = "errors" if summary["errors"] else ("budget_stopped" if budget.stopped else "ok")
+    if paced is not None:
+        summary["rate_limit_hits"] = paced.rate_limited
+    summary["status"] = ("errors" if summary["errors"] else
+                         "rate_limited" if summary.get("rate_limited") else
+                         "budget_stopped" if budget.stopped else "ok")
     for key in ("kept_by_sport", "kept_traded_by_sport", "kept_traded_by_legs", "kept_by_league", "trades", "written"):
         summary[key] = dict(sorted(summary[key].items()))
     with (store / "runs.jsonl").open("a", encoding="utf-8") as fh:
