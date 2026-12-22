@@ -195,16 +195,20 @@ def main():
     if "nba" in rec_sports:
         (out / "nba_live_gameline").mkdir(parents=True, exist_ok=True)
         dst = "/mnt/c/" + str(out / "nba_live_gameline").replace("\\", "/").split(":", 1)[1].lstrip("/") + "/"
+        # 2026-12-22: production moved to the laptop; this PC's WSL copy is frozen at 08:38Z, so there is NO fallback to it:
+        # a failed laptop copy leaves a loud gap (LEDGER_COPY_FAILED) that is filled later, never stale data recorded as real.
         key = os.path.expanduser(os.environ.get("SYNDICATE_FLEET_SSH_KEY", r"~\.ssh\syndicate_box_ed25519"))
         host = os.environ.get("SYNDICATE_FLEET_SSH_HOST", "mostgood@100.121.106.115")
         if os.path.exists(key):
-            # 2026-12-22: production moved to the laptop; this PC's WSL copy is frozen at 08:38Z. Read the laptop's ledger.
             r = subprocess.run(["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-i", key,
                                 f"{host}:{LEDGER.format(date=date)}", str(out / "nba_live_gameline") + os.sep],
                                capture_output=True, text=True, timeout=300, creationflags=NO_WINDOW)
         else:
-            r = subprocess.run(["wsl", "--", "cp", LEDGER.format(date=date), dst], capture_output=True, text=True,
-                               timeout=300, creationflags=NO_WINDOW)
+            r = subprocess.CompletedProcess([], 1, "", f"no ssh key at {key}")
+        if r.returncode != 0:
+            msg = f"LEDGER_COPY_FAILED rc={r.returncode} {r.stderr.strip()[:200]} -- gap; copy it from the laptop later"
+            log(root, msg)
+            print(msg, flush=True)
         log(root, f"LEDGER_COPY rc={r.returncode} {r.stderr.strip()[:200]}")
     run(root, [py, str(RUNNER / "scripts" / "inplay_edge_report.py"), "--dir", str(out), "--json-out", str(out / "edge_report.json")],
         out / "edge_report.txt", timeout=3600)
