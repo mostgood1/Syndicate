@@ -347,6 +347,7 @@ class PacedGet:
         if self.pause:
             self.sleep(self.pause)
         for attempt in range(self.retries + 1):
+            ms.LAST_RETRY_AFTER_S[0] = None
             ms.LAST_FAILURE.clear()  # a stale failure from an earlier call must not label this one
             doc = self.transport(path, params)
             failure = dict(ms.LAST_FAILURE)
@@ -357,7 +358,7 @@ class PacedGet:
             self.rate_limited += 1
             if attempt >= self.retries:
                 return doc
-            advice = failure.get("retry_after_s") or 0.0
+            advice = ms.LAST_RETRY_AFTER_S[0] or 0.0
             self.sleep(min(RATE_LIMIT_SLEEP_CAP_S, max(float(advice), 5.0 * 2 ** attempt)))
         return None
 

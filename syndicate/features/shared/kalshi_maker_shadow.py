@@ -311,10 +311,10 @@ def public_get_json(path: str, params: Mapping[str, Any] | None = None, *, timeo
             return payload if isinstance(payload, dict) else None
         except urllib.error.HTTPError as exc:
             _note_failure(path, f"http_{exc.code}", attempt + 1)
-            try:  # a 429's own advice, for callers that pace themselves (kalshi_combo_capture)
-                LAST_FAILURE["retry_after_s"] = float(exc.headers.get("Retry-After")) if exc.headers else None
+            try:  # a 429's own advice, for callers that pace themselves (kalshi_combo_capture); kept OUT of LAST_FAILURE
+                LAST_RETRY_AFTER_S[0] = float(exc.headers.get("Retry-After")) if exc.headers else None
             except (TypeError, ValueError):
-                LAST_FAILURE["retry_after_s"] = None
+                LAST_RETRY_AFTER_S[0] = None
             if exc.code == 404:
                 return None
             time.sleep(min(2 ** attempt, 8))
@@ -328,6 +328,7 @@ def public_get_json(path: str, params: Mapping[str, Any] | None = None, *, timeo
 # bare None after its retries, so a caller could log only `NoneType` (kalshi_combo_capture, two runs in a row).
 # Path only (never the query: cursors and timestamps), the reason of the LAST attempt, and how many were made.
 LAST_FAILURE: dict[str, Any] = {}
+LAST_RETRY_AFTER_S: list[float | None] = [None]
 
 
 def _note_failure(path: str, reason: str, attempts: int) -> None:

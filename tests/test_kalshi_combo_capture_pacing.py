@@ -30,7 +30,8 @@ def _transport(script):
         kind = script[min(len(calls) - 1, len(script) - 1)]
         if kind == "429":
             ms.LAST_FAILURE.clear()
-            ms.LAST_FAILURE.update({"path": path, "reason": "http_429", "attempts": 4, "retry_after_s": 7.0})
+            ms.LAST_FAILURE.update({"path": path, "reason": "http_429", "attempts": 4})
+            ms.LAST_RETRY_AFTER_S[0] = 7.0
             return None
         return {"markets": []}
 
