@@ -3511,23 +3511,91 @@
     if (roi !== null && roi > 0 && price && price.verdict !== "insufficient") return { tier: "yellow", basis: "price" };
     return { tier: "red", basis: sim ? "sim" : price ? "price" : null };
   }
-  function liveRailCellReason(cell, grade, label, source = liveRailCells) {
+  // PLAIN-ENGLISH TRACK RECORDS (12-22, Amyn: "a more english rooted explanation for track records in the rails").
+  // Every red / yellow / green explainer is generated from the numbers, so the wording moves with the grade:
+  //   what it means for a bet, how it did against what the price needed, over how many games, how sure we are, and
+  //   what to watch. The exact statistics stay behind a "details" toggle (liveRailDetailsHtml). Wording only claims
+  //   what was measured: a Brier record is about how close our chances were to what happened, NOT about wins; only an
+  //   edge-over-fair record ("hit - fair") says "won about N more times per 100 than the price needed"; a price edge
+  //   is about the money a bet at the best shown price returned.
+  const railN = (v, d = 0) => Number(v).toFixed(d);
+  function railPlainSure(lo, hi, games, opts = {}) {
+    // "better" is a positive number for hit-vs-fair and ROI, a negative number for the Brier difference.
+    const better = opts.lowerIsBetter ? (hi !== null && hi < 0) : (lo !== null && lo > 0);
+    const worse = opts.lowerIsBetter ? (lo !== null && lo > 0) : (hi !== null && hi < 0);
+    if (opts.passed && lo === null) return opts.short ? "It passed our test for beating the books, but the record is short, so treat it as early." : "It passed our test for beating the books.";
+    if (better) {
+      if (opts.short || games === null || games < 100) return "That looks real but the record is still short, so treat it as early.";
+      return "We are fairly sure that is real, not luck.";
+    }
+    if (worse) return "We are fairly sure that is real, not luck.";
+    return "We cannot yet tell that apart from luck.";
+  }
+  function railPlainRecord(spec) {
+    // spec: {kind, games, span, short, lo, hi, v, passed, watch}; returns {plain, details}
+    const games = liveRailNum(spec.games);
+    const over = games === null ? "" : ` over ${games} finished games${spec.span ? ` (${spec.span})` : ""}`;
+    const lo = spec.lo === undefined ? null : liveRailNum(spec.lo);
+    const hi = spec.hi === undefined ? null : liveRailNum(spec.hi);
+    let line = "";
+    if (spec.kind === "edge") {
+      const n = Math.round(spec.v);
+      line = `Bets like this won about ${n} more times per 100 than the price needed to break even${over}. ${railPlainSure(lo, hi, games, { short: spec.short })}`;
+    } else if (spec.kind === "brier") {
+      const d = Math.abs(spec.v);
+      const dir = spec.v < 0 ? "closer to what really happened than the books' own chances were" : spec.v > 0 ? "further from what really happened than the books' own chances were" : "as close to what really happened as the books' own chances were";
+      line = `Our win chances were ${dir}${over}. That is about accuracy, not wins: the error score was ${d.toFixed(3)} ${spec.v < 0 ? "lower" : spec.v > 0 ? "higher" : "the same"} (smaller is better). ${railPlainSure(lo, hi, games, { lowerIsBetter: true, passed: spec.passed, short: spec.short })}`;
+    } else if (spec.kind === "roi") {
+      const cents = Math.round(spec.v * 100);
+      const range = lo !== null && hi !== null ? ` (anywhere from ${Math.round(lo * 100)} to ${Math.round(hi * 100)} cents)` : "";
+      line = `A bet at the best book's price made about ${cents} cents per dollar${range}${over}. That is the book's price being generous, not our model's opinion, so shop for the best price. ${railPlainSure(lo, hi, games, { short: spec.short })}`;
+    } else {
+      line = spec.text || "";
+    }
+    return { plain: `${line}${spec.watch ? ` ${spec.watch}` : ""}`.trim(), details: spec.details || "" };
+  }
+  // Escaped HTML for a plain explanation with the exact numbers behind a "details" toggle.
+  function liveRailDetailsHtml(plain, details) {
+    const base = escapeHtml(plain);
+    if (!details) return base;
+    return `${base} <details class="game-mini-card__live-details"><summary>details</summary>${escapeHtml(details)}</details>`;
+  }
+  function liveRailCellReasonParts(cell, grade, label, source = liveRailCells) {
     const dates = source && source.window_dates ? source.window_dates : {};
-    const span = dates.from && dates.to ? `${String(dates.from).slice(5)}..${String(dates.to).slice(5)}` : "28 days";
+    const span = dates.from && dates.to ? `${String(dates.from).slice(5)} to ${String(dates.to).slice(5)}` : "the last 28 days";
     const graded = source && source.generated_at ? `graded ${String(source.generated_at).slice(5, 16).replace("T", " ")}Z` : "";
-    if (grade && grade.basis === "shared") return `${label}: ${cell && cell.shared ? cell.shared.line : "No current shared grade"}`;
-    if (!cell || !grade || !grade.basis) return `${label}: no graded record yet${graded ? ` (${graded})` : ""}`;
+    if (grade && grade.basis === "shared") {
+      const st = cell && cell.shared ? cell.shared.status : null;
+      const words = { PROVEN_BEATS: "On finished games this has been proven to beat the market.", PARITY: "On finished games this has been about even with the market: no edge, no harm.", PROVEN_LOSES: "On finished games this has been proven to do worse than the market. Do not follow it." }[st] || "There is not enough proof either way yet.";
+      return { plain: `${label}: ${words}`, details: cell && cell.shared ? String(cell.shared.line || "") : "No current shared grade" };
+    }
+    if (!cell || !grade || !grade.basis) return { plain: `${label}: no graded record yet, so there is nothing to lean on.`, details: graded };
     const g = grade.basis === "sim" ? cell.sim : cell.price;
     const games = liveRailNum(g.games);
     if (grade.basis === "sim") {
       const d = liveRailNum(g.brier_diff);
-      const verdict = { beats_market: "sim beats the market", parity: "sim even with the market", loses_to_market: "sim worse than the market" }[g.verdict] || "sim not graded enough";
-      return `${label}: ${verdict}${d === null ? "" : ` (Brier ${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(3)})`}${games === null ? "" : `, ${games} games`}, ${span}${graded ? `, ${graded}` : ""}`;
+      const ci = Array.isArray(g.ci95) ? g.ci95.map(liveRailNum) : [];
+      const exact = `${label}: ${{ beats_market: "sim beats the market", parity: "sim even with the market", loses_to_market: "sim worse than the market" }[g.verdict] || "sim not graded enough"}${d === null ? "" : ` (Brier ${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(3)})`}${games === null ? "" : `, ${games} games`}, ${span.replace(" to ", "..")}${graded ? `, ${graded}` : ""}`;
+      if (g.verdict === "beats_market") {
+        const r = railPlainRecord({ kind: "brier", v: d === null ? -0.001 : d, games, span, lo: ci[0], hi: ci[1] });
+        return { plain: `${label}: ${r.plain}`, details: exact };
+      }
+      if (g.verdict === "parity") return { plain: `${label}: our win chances were about as accurate as the books' own${games === null ? "" : `, over ${games} finished games (${span})`}. No edge either way, so bet small or skip.`, details: exact };
+      if (g.verdict === "loses_to_market") return { plain: `${label}: our win chances were less accurate than the books' own${games === null ? "" : `, over ${games} finished games (${span})`}. Do not follow our number here.`, details: exact };
+      return { plain: `${label}: not enough finished games to say how our number compares with the books'.`, details: exact };
     }
     const roi = liveRailNum(g.realised_roi);
     const ci = Array.isArray(g.roi_ci95) ? g.roi_ci95.map(liveRailNum) : [];
     const range = ci.length === 2 && ci[0] !== null && ci[1] !== null ? ` [${liveRailPct(ci[0], 0)}, ${liveRailPct(ci[1], 0)}]` : "";
-    return `${label}: ${roi === null ? "?" : liveRailPct(roi)} at the shown price${range}${games === null ? "" : `, ${games} games`}, ${span}${graded ? `, ${graded}` : ""} -- a price edge (best book vs fair), not the sim's lean`;
+    const exact = `${label}: ${roi === null ? "?" : liveRailPct(roi)} at the shown price${range}${games === null ? "" : `, ${games} games`}, ${span.replace(" to ", "..")}${graded ? `, ${graded}` : ""} -- a price edge (best book vs fair), not the sim's lean`;
+    if (roi === null) return { plain: `${label}: not enough finished games to say.`, details: exact };
+    const r = railPlainRecord({ kind: "roi", v: roi, games, span, lo: ci[0], hi: ci[1] });
+    return { plain: `${label}: ${r.plain}`, details: exact };
+  }
+  // The same explanation as one string (hover titles): plain English first, the exact numbers after "Details:".
+  function liveRailCellReason(cell, grade, label, source = liveRailCells) {
+    const parts = liveRailCellReasonParts(cell, grade, label, source);
+    return parts.details ? `${parts.plain} Details: ${parts.details}` : parts.plain;
   }
   // CERTIFIED SIM-EDGE RULES (GREEN LIST v1, accuracy thread lane sim-accuracy-scorecard, 2026-12-04 00:23 CST):
   // sub-groups the scorecard's per-group verdict cannot see (it grades only the earliest sighting). Graded on the
@@ -3551,10 +3619,10 @@
   // a corrected grade passes. G1 / G5 are totals and unaffected.
   const LIVE_RAIL_SIM_RULES = [
     { id: "G1_ncaab_totals_first", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "first",
-      act: "Act now: the book catches up within about 2 minutes.",
+      act: "Act quickly: the book catches up within about 2 minutes.",
       record: "NCAAB live totals, 10+ points, quote 30 s or less, first sighting: sim beats market since 11-19 on 281 games, Brier −0.041; 11-05..12-02 −0.033 [−0.042, −0.024], 406 games" },
     { id: "G1_ncaab_totals_repeat", sport: "ncaab", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "repeat", fromPeriod: 2,
-      act: "Act now: the book catches up within about 2 minutes.",
+      act: "Act quickly: the book catches up within about 2 minutes.",
       record: "NCAAB live totals, 10+ points, quote 30 s or less, second half: sim beats market since 11-19 on 404 games, Brier −0.030; 11-05..12-02 −0.029, 487 games" },
     { id: "G5_ncaaf_totals_any", sport: "ncaaf", market: "totals", minGap: 10, maxQuoteAge: 30, sighting: "any",
       record: "NCAAF live totals, 10+ points, quote 30 s or less: sim beats market since 11-19 on 69 games, Brier −0.059; 11-05..12-02 −0.040 [−0.065, −0.014], 112 games (short record: only 50 games matched later in the game)" },
@@ -3563,7 +3631,7 @@
   // /api/rail-watch/sim-rules serves the Bet slip's own live game rules (bet_slip.RULES) and they REPLACE the list
   // above, so a rail green is always a Bet slip pick and a new or revoked cell changes in one place. Off (absent) or
   // unreachable = the list above, unchanged. Display only.
-  const LIVE_RAIL_RULE_ACT = { "ncaab|totals": "Act now: the book catches up within about 2 minutes." };
+  const LIVE_RAIL_RULE_ACT = { "ncaab|totals": "Act quickly: the book catches up within about 2 minutes." };
   let liveRailRulesSource = "rail";
   function setLiveRailSimRules(payload) {
     const rules = payload && payload.ok && payload.enabled && Array.isArray(payload.rules) ? payload.rules : null;
@@ -3621,10 +3689,40 @@
     const key = `syndicate:rail-sim-first-team:${build.slice(0, 10)}:${sport}:${market}:${(row && (row.event_id || row.game_id || row.matchup)) || ""}:${team}:${teamLine}`;
     return liveRailFirstSighting(key, build) === build;
   }
+  // Structured track records by rule id (the local list's ids AND the bet slip's, which the server serves when
+  // SYNDICATE_RAIL_RULES_FROM_BET_SLIP is on). liveRailRulePlain turns one into the plain-English text; the rule's own
+  // `record` string is kept as the "details".
+  const LIVE_RAIL_RECORD_SPECS = {
+    G1_ncaab_totals_first: { kind: "brier", v: -0.033, lo: -0.042, hi: -0.024, games: 406, span: "11-05 to 12-02",
+      watch: "The books move toward our number within about 2 minutes, so check that the price is still there before you bet." },
+    L_ncaab_totals_first: null,
+    G1_ncaab_totals_repeat: { kind: "brier", v: -0.029, games: 487, span: "11-05 to 12-02, second half", passed: true,
+      watch: "The books move toward our number within about 2 minutes, so check that the price is still there before you bet." },
+    L_ncaab_totals_2h: null,
+    G5_ncaaf_totals_any: { kind: "brier", v: -0.040, lo: -0.065, hi: -0.014, games: 112, span: "11-05 to 12-02", short: true,
+      watch: "Only a short record so far, so bet small." },
+    L_ncaaf_totals: null,
+    Y_ncaab_totals_q120: { kind: "text", text: "On a price 31 to 120 seconds old, our edge on college men's totals has been weaker than on fresher prices, and it is not proven. Small or skip.", details: "NCAAB live totals, 10+ points on a 31-120 s quote: first sighting -0.017 vs -0.041 on a 30 s quote, not certified" },
+    Y_wncaab_totals: { kind: "text", text: "On women's college totals our numbers have been about even with the books' over 11-05 to 12-02 and a little better since 11-19, but it has not been proven. Small or skip.", details: "WNCAAB live totals, 10+ points, quote 30 s or less: beats the market since 11-19, even with it over 11-05..12-02 (probation)" },
+    Y_nhl_h2h: { kind: "text", text: "Hockey live moneylines at a big gap are on trial: close, but not proven. Small or skip.", details: "NHL live moneyline, 10+ points, quote 120 s or less: on probation, not certified" },
+    B1_wncaab_totals_first: { kind: "edge", v: 9.48, lo: 1.59, hi: 17.08, games: 145, span: "12-08 to 12-21, one two-week stretch", short: true,
+      watch: "It comes from a single stretch and has not been confirmed on new games yet (the next check is 01-05); if it fails, this green comes off. The edge fades fast: it is mostly in the first 2 minutes, and our own number overstates it by about 8 points of chance, so check the price is still there and bet small." },
+    S2_ncaab_spreads_first: { kind: "edge", v: 14.42, lo: 8.93, hi: 19.87, games: 175, span: "12-08 to 12-21, one two-week stretch", short: true,
+      watch: "It comes from a single stretch and has not been confirmed on new games yet (the next check is 01-05); if it fails, this green comes off. It was still about 10 per 100 at the next price a minute or so later, but it fades as the price ages; prices under 10 seconds old showed almost no edge, so do not rush a brand-new quote. Check the price is still there." },
+  };
+  LIVE_RAIL_RECORD_SPECS.L_ncaab_totals_first = LIVE_RAIL_RECORD_SPECS.G1_ncaab_totals_first;
+  LIVE_RAIL_RECORD_SPECS.L_ncaab_totals_2h = LIVE_RAIL_RECORD_SPECS.G1_ncaab_totals_repeat;
+  LIVE_RAIL_RECORD_SPECS.L_ncaaf_totals = LIVE_RAIL_RECORD_SPECS.G5_ncaaf_totals_any;
+  function liveRailRulePlain(rule) {
+    const spec = rule && LIVE_RAIL_RECORD_SPECS[rule.id];
+    if (!spec) return { plain: String((rule && rule.record) || ""), details: "" };
+    const r = railPlainRecord(spec);
+    return { plain: r.plain, details: spec.details || String(rule.record || "") };
+  }
   const LIVE_RAIL_FORWARD_RULES = [
     { id: "B1_wncaab_totals_first", sport: "wncaab", market: "totals", minGap: 12, maxQuoteAge: 30, sighting: "first",
       on: () => LIVE_RAIL_B1_GREEN_ON,
-      act: "Act now: the book catches up within minutes.",
+      act: "Act quickly: the book catches up within minutes.",
       record: "WNCAAB live totals, 12+ points, quote 30 s or less, first sighting: beat the no-vig fair by +9.5 points [+1.6, +17.1] over 145 games, 12-08..12-21 -- ONE two-week window, graded once (pre-registered); the model overstates its own gap by about 8 points, and the edge is mostly in the first 2 minutes, so it fades fast as the price ages. Forward read 01-05; if it fails, this green comes off" },
     { id: "S2_ncaab_spreads_first", sport: "ncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "first",
       on: () => LIVE_RAIL_S2_GREEN_ON, teamFirst: true, needsFreshQuote: true,
@@ -4180,6 +4278,7 @@
           const sport = (chip && chip.sport) || r.sport;
           let tier = liveRailEdgeTier(sport, spec.key, segment, r, best.edge);
           let reason = null;
+          let reasonDetails = "";
           let basis = null;
           const simRule = tier !== "legacy" ? liveRailSimRule(sport, r, segment, best, chip) : null;
           if (simRule && (simRule.tier === "green" || LIVE_RAIL_TIER_RANK[tier] < LIVE_RAIL_TIER_RANK.green)) {
@@ -4187,12 +4286,17 @@
             tier = simRule.tier === "green" ? "green" : (tier === "red" ? "yellow" : tier);
             basis = "sim";
             const shownSim = liveRailShownEdge(sport, liveRailKMarket(spec.key, best.row), segment, best.edge, best.model, best.fair, best.calibrated != null);
-            reason = `${simRule.tier === "green" && simRule.rule.act ? `${simRule.rule.act} ` : ""}sim ${liveRailEdgeWords({ edge: best.edge, shown: shownSim }, 0)} points off a ${Math.round(best.priced)}s quote. ${simRule.rule.record}`;
+            const rp = liveRailRulePlain(simRule.rule);
+            const gapWords = liveRailEdgeWords({ edge: best.edge, shown: shownSim }, 0);
+            reason = `${simRule.tier === "green" && simRule.rule.act ? `${simRule.rule.act} ` : ""}Our model puts the chance ${gapWords} percentage points above what the book's price implies, on a price ${Math.round(best.priced)} seconds old. ${rp.plain}`;
+            reasonDetails = `${gapWords} points off a ${Math.round(best.priced)}s quote. ${rp.details || simRule.rule.record}`;
           } else if (liveRailReasonsOn() && liveRailCells && (tier === "green" || tier === "yellow" || tier === "red")) {
             const cell = liveRailCellFor(String(sport || "").toLowerCase(), r, segment);
             const grade = liveRailCellGrade(cell);
             const groupLabel = `${String(sport || "").toUpperCase()} live ${prefix ? `${prefix} ` : "full-game "}${spec.label.toLowerCase()}${/_alt$/.test(String(r.market || "")) ? " (alt lines)" : ""}`;
-            reason = liveRailCellReason(cell, grade, groupLabel);
+            const rparts = liveRailCellReasonParts(cell, grade, groupLabel);
+            reason = rparts.plain;
+            reasonDetails = rparts.details;
             basis = grade.basis;
           }
           // A LIVE GREEN ONLY ON A PRICE THAT SAW THE GAME STATE (lane product-optimization-program; Amyn 2026-12-08
@@ -4202,9 +4306,9 @@
           if (tier === "green" && !liveRailFreshQuoteOk(r)) {
             tier = "yellow";
             const lead = liveRailNum(r.quote_state_lead_s);
-            reason = `Not green: the price is older than the game state the sim used${lead === null ? " (times unknown)" : ` (${Math.round(lead)}s)`}, so the edge may already be gone. ${reason || ""}`.trim();
+            reason = `Not green: the book's price is older than the game information our model used${lead === null ? " (times unknown)" : ` (by ${Math.round(lead)} seconds)`}, so the edge may already be gone. ${reason || ""}`.trim();
           }
-          edge = { side, edge: best.edge, shown: liveRailShownEdge(sport, liveRailKMarket(spec.key, best.row), segment, best.edge, best.model, best.fair, best.calibrated != null), model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow, tier, reason, basis };
+          edge = { side, edge: best.edge, shown: liveRailShownEdge(sport, liveRailKMarket(spec.key, best.row), segment, best.edge, best.model, best.fair, best.calibrated != null), model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow, tier, reason, reasonDetails, basis };
           out.freshEdges[spec.key] = true;
           out.hasFreshEdge = true;
           // Best tier wins; between two greens a SIM edge outranks a PRICE edge.
@@ -4462,8 +4566,8 @@
       const tierCls = m.edge.tier === "green" && m.edge.basis === "price" ? " game-mini-card__live-edge--green-price"
         : m.edge.tier && m.edge.tier !== "legacy" && m.edge.tier !== "green" ? ` game-mini-card__live-edge--${m.edge.tier}` : "";
       const why = m.edge.reason && (m.edge.tier === "green" || m.edge.tier === "yellow")
-        ? `<div class="game-mini-card__live-reason game-mini-card__live-reason--${m.edge.tier}${m.edge.basis === "price" ? "-price" : ""}">${m.edge.tier === "green" ? (m.edge.basis === "price" ? "PRICE EDGE" : "SIM EDGE") : "Why yellow"}: ${escapeHtml(m.edge.reason)}</div>` : "";
-      const tipWhy = m.edge.reason ? ` ${m.edge.tier === "red" ? "Why red" : `Why ${m.edge.tier}`}: ${m.edge.reason}.` : "";
+        ? `<div class="game-mini-card__live-reason game-mini-card__live-reason--${m.edge.tier}${m.edge.basis === "price" ? "-price" : ""}">${m.edge.tier === "green" ? (m.edge.basis === "price" ? "PRICE EDGE" : "SIM EDGE") : "Why yellow"}: ${liveRailDetailsHtml(m.edge.reason, m.edge.reasonDetails)}</div>` : "";
+      const tipWhy = m.edge.reason ? ` ${m.edge.tier === "red" ? "Why red" : `Why ${m.edge.tier}`}: ${m.edge.reason}${m.edge.reasonDetails ? ` Details: ${m.edge.reasonDetails}` : ""}` : "";
       return `<div class="game-mini-card__live-edge${tierCls}"${liveRailAgeAttrs(m)}${aged ? ` style="opacity:${LIVE_RAIL_AGED_OPACITY}"` : ""} title="${escapeHtml(tip + tipWhy)}">≠ ${escapeHtml(m.label)} ${escapeHtml(m.edge.side)}: ${escapeHtml(ours)}${escapeHtml(probs)} · <span class="game-mini-card__live-edge-age">${escapeHtml(formatAge(ageNow) || "?")} old</span></div>${why}`;
     }).join("");
     return `<div class="game-mini-card__live" title="${escapeHtml(title)}">${head}${body}</div>${edges}`;
@@ -4561,10 +4665,10 @@
     if (!liveRailTiersOn()) return "";
     const item = (cls, label, text) => `<span class="game-rail-key__item" title="${escapeHtml(text)}"><span class="game-rail-key__swatch ${cls}"></span><b>${escapeHtml(label)}</b> ${escapeHtml(text)}</span>`;
     return `<details class="game-rail-key"${railColorKeyOpen ? " open" : ""}><summary>Colour key</summary><div class="game-rail-key__items">`
-      + item("game-rail-key__swatch--sim", "SIM EDGE", "solid green: on graded past games our sim beat the books in this exact spot. Bet it; the card shows the record.")
-      + item("game-rail-key__swatch--price", "PRICE EDGE", "teal dashed: this market has paid at the price shown (best book). Shop the price; it is not the sim's lean. Board prop badges use the same teal.")
-      + item("game-rail-key__swatch--yellow", "BORDERLINE", "yellow: the sim is about even with the market here. Small or skip.")
-      + item("game-rail-key__swatch--red", "NO BET", "red: the sim does worse than the market in this spot.")
+      + item("game-rail-key__swatch--sim", "SIM EDGE", "solid green: on finished games, our model's chances beat the books' in this exact spot, or a rule we tested ahead of time passed. A bet is reasonable. The card says how it did, over how many games, how sure we are and how fast the edge fades, with the exact numbers under details.")
+      + item("game-rail-key__swatch--price", "PRICE EDGE", "teal dashed: bets in this market have made money at the best book's price. That is the book's price being generous, not our model's opinion, so shop for the best price. Board prop badges use the same teal.")
+      + item("game-rail-key__swatch--yellow", "BORDERLINE", "yellow: our model has been about as accurate as the market here, or the record is too short to trust. Small or skip.")
+      + item("game-rail-key__swatch--red", "NO BET", "red: our model has done worse than the market in this spot, or nothing has been proven. Do not lean on it.")
       + item("game-rail-key__swatch--none", "MODEL ≠ LINE", "no colour: not graded yet, or on hold (NBA, and every live spread since 12-04). Information only, not a bet signal.")
       + `<label class="game-rail-key__item game-rail-key__toggle"><input type="checkbox" data-rail-pregame${railPregameOn ? " checked" : ""}> <b>PREGAME GRADES</b> show each market's pregame record on pregame cards (sim vs market, last 28 days), and PREGAME EDGE on pregame prop rows whose group has returned above zero at the shown price</label>`
       + `</div></details>`;
@@ -4599,17 +4703,17 @@
   function railPregameGrade(cell) {
     const sim = cell && cell.sim;
     if (!cell) return { tier: "none", text: "not graded", grade: null };
-    if (sim && sim.verdict === "loses_to_market") return { tier: "red", text: "sim worse than market: don't follow it", grade: { tier: "red", basis: "sim" } };
+    if (sim && sim.verdict === "loses_to_market") return { tier: "red", text: "worse than the market: don't follow it", grade: { tier: "red", basis: "sim" } };
     const ci = sim && Array.isArray(sim.ci95) ? sim.ci95.map(liveRailNum) : [];
     if (sim && liveRailNum(sim.brier_diff) === 0 && ci.length === 2 && ci[0] === 0 && ci[1] === 0) {
-      return { tier: "none", text: "no own view (sim = market)", grade: { tier: "none", basis: "sim" } };
+      return { tier: "none", text: "no view of our own (it just copies the market)", grade: { tier: "none", basis: "sim" } };
     }
     const grade = liveRailCellGrade(cell);
     const text = grade.tier === "green"
-      ? (grade.basis === "sim" ? "sim beats market" : "price edge: shop the best book")
+      ? (grade.basis === "sim" ? "our numbers beat the market's" : "the best book's price has paid: shop around")
       : grade.tier === "yellow"
-        ? (grade.basis === "sim" ? "sim about even with market" : "price positive, unproven")
-        : "no proven edge";
+        ? (grade.basis === "sim" ? "about as good as the market, no edge" : "price has paid so far, not proven")
+        : "no proven edge: don't lean on it";
     return { tier: grade.tier, text, grade };
   }
   function renderPregameGrades(sport) {
