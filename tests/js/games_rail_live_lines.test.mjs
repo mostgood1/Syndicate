@@ -523,6 +523,7 @@ const g3ext = on.liveRailSummary([g3Spread(later, 'n9', { live_model_probability
 check('G3: never past sim P 0.90', g3ext.tier, 'none');
 on.liveRailSummary([g3Spread(BUILT, 'n10', { market: 'spreads_alt' })], g3Chip('Q3 6:10', 3), response, NOW);
 check('G3: never on an NBA alt spread', on.liveRailSummary([g3Spread(later, 'n10', { market: 'spreads_alt' })], g3Chip('Q3 6:10', 3), response, LATER_NOW).tier, 'none');
+on.setLiveRailS2Green(false); // the 12-04 G2 pull is pinned with the S2 green off; S2 has its own block below
 const spreadRow = (build, extra = {}) => simRow(build, 0.65, { event_id: 'sp1', market: 'spreads', line: -4.5, side: 'home', ...extra });
 const g2first = on.liveRailSummary([spreadRow(BUILT)], h2, response, NOW);
 check('G2: an NCAAB spread on its FIRST sighting is not green (first sightings lose)', g2first.tier === 'green', false);
@@ -631,12 +632,13 @@ check('pregame grades load only while switched on', /if \(!railPregameOn \|\| Da
 // ---------------------------------------------------------------- B1 forward green (WNCAAB live totals, 12+ pts), DEFAULT OFF
 const wChip = { ...h1, sport: 'wncaab' };
 const b1Row = (build, model, id, extra = {}) => simRow(build, model, { event_id: id, ...extra });
+on.setLiveRailB1Green(false);
 const b1off = on.liveRailSummary([b1Row(BUILT, 0.64, 'w1')], wChip, response, NOW);
 check('B1: off by default -> a 14-point WNCAAB total is yellow (probation), not green', b1off.tier, 'yellow');
 on.setLiveRailB1Green(true);
 const b1on = on.liveRailSummary([b1Row(BUILT, 0.64, 'w2')], wChip, response, NOW);
 check('B1: on -> a first-sighting 14-point WNCAAB total on a fresh quote is green (sim)', `${b1on.tier}|${b1on.basis}`, 'green|sim');
-check('B1: the card carries the pre-registered record', /\+9\.5 points \[\+1\.6, \+17\.1\] over 145 games/.test(text(on.renderLiveRailLines(b1on))), true);
+check('B1: the card carries the pre-registered record, the one-window caveat and the fade', /\+9\.5 points \[\+1\.6, \+17\.1\] over 145 games.*ONE two-week window.*fades fast/.test(text(on.renderLiveRailLines(b1on))), true);
 const b1ten = on.liveRailSummary([b1Row(BUILT, 0.61, 'w3')], wChip, response, NOW);
 check('B1: on, but an 11-point gap is below the 12-point bar -> still yellow', b1ten.tier, 'yellow');
 const b1stale = on.liveRailSummary([b1Row(BUILT, 0.64, 'w4', { book_age_seconds: 60, quote: { fair_probability: 0.5, books_quoting: 6, book_age_seconds: 60 } })], wChip, response, NOW);
@@ -653,12 +655,13 @@ check('B1: switched off again -> yellow', on.liveRailSummary([b1Row(BUILT, 0.64,
 const s2Row = (build, id, extra = {}) => simRow(build, 0.65, { event_id: id, market: 'spreads', line: -4.5, side: 'home', ...extra });
 const withScores = (hs, as, extra = {}) => ({ live_gameline: { state_home_score: hs, state_away_score: as, ...extra } });
 const scoreChip = (hs, as) => ({ ...h1, home: { ...(h1.home || {}), score: hs }, away: { ...(h1.away || {}), score: as } });
+on.setLiveRailS2Green(false);
 const s2off = on.liveRailSummary([s2Row(BUILT, 's0')], h1, response, NOW);
 check('S2: off by default -> an NCAAB first-sighting spread is not green', s2off.tier === 'green', false);
 on.setLiveRailS2Green(true);
 const s2on = on.liveRailSummary([s2Row(BUILT, 's1')], h1, response, NOW);
 check('S2: on -> a first-sighting 15-point NCAAB main spread on a fresh quote is green (sim)', `${s2on.tier}|${s2on.basis}`, 'green|sim');
-check('S2: the card carries the registered record and no "act now" (spreads hold)', /\+14\.4 points \[\+8\.9, \+19\.9\] over 175 games/.test(text(on.renderLiveRailLines(s2on))) && !/Act now/.test(text(on.renderLiveRailLines(s2on))), true);
+check('S2: the card carries the registered record, the one-window caveat, the under-10-s note and no "act now" (spreads hold)', /\+14\.4 points \[\+8\.9, \+19\.9\] over 175 games.*ONE two-week window.*under 10 s old showed almost no edge/.test(text(on.renderLiveRailLines(s2on))) && !/Act now/.test(text(on.renderLiveRailLines(s2on))), true);
 check('S2: a 9-point gap is not green', on.liveRailSummary([simRow(BUILT, 0.59, { event_id: 's2', market: 'spreads', line: -4.5, side: 'home' })], h1, response, NOW).tier === 'green', false);
 check('S2: a 60 s quote is not green', on.liveRailSummary([s2Row(BUILT, 's3', { book_age_seconds: 60, quote: { fair_probability: 0.5, books_quoting: 6, book_age_seconds: 60 } })], h1, response, NOW).tier === 'green', false);
 on.liveRailSummary([s2Row(BUILT, 's4')], h1, response, NOW);

@@ -3598,7 +3598,7 @@
   // never the raw 12. The gap it reads is the served one with the WNCAAB Q2/Q3 offset on (replay +9.28 [+2.14, +16.32],
   // exploratory). Its own forward read (flags first sighted after 09:39Z 12-22, scripts/live_edge_prereg_1222.py) is
   // graded on or after 01-05; this stays OFF until the coordinator says to show it. Display only, stakes nothing.
-  let LIVE_RAIL_B1_GREEN_ON = false;
+  let LIVE_RAIL_B1_GREEN_ON = true; // SHOWN 2026-12-22 (Amyn: "show new signals as green"); the 01-05 forward grade can take it off
   function setLiveRailB1Green(on) { LIVE_RAIL_B1_GREEN_ON = Boolean(on); return LIVE_RAIL_B1_GREEN_ON; }
   // S2 (NCAAB live full-game MAIN spreads, 12-22, DEFAULT OFF, its own switch): the college-basketball owner's
   // pre-registered S1-S4 all PASSED on 12-08..12-21 (77f921354: S2 +14.42 pp over fair [+8.93, +19.87], 175 games /
@@ -3607,7 +3607,7 @@
   // flags carried the gap-k shrink loaded 12-04). Quotes under 10 s old read only +0.7 pp over 28 games (a corner,
   // watched in the forward read, not excluded: nothing registered excludes it).
   // First sighting is keyed by TEAM (liveRailTeamFirst). Forward read: scripts/live_edge_prereg_1222_spread.py, graded on or after 01-05.
-  let LIVE_RAIL_S2_GREEN_ON = false;
+  let LIVE_RAIL_S2_GREEN_ON = true; // SHOWN 2026-12-22 (Amyn: "show new signals as green"); the 01-05 forward grade can take it off
   function setLiveRailS2Green(on) { LIVE_RAIL_S2_GREEN_ON = Boolean(on); return LIVE_RAIL_S2_GREEN_ON; }
   // First sighting for the forward rules is keyed by the flagged TEAM, not home/away: on some neutral-site games (7 of
   // 529) the home/away labels flip within one event_id during the first period, and each row stays self-consistent, so a
@@ -3625,10 +3625,10 @@
     { id: "B1_wncaab_totals_first", sport: "wncaab", market: "totals", minGap: 12, maxQuoteAge: 30, sighting: "first",
       on: () => LIVE_RAIL_B1_GREEN_ON,
       act: "Act now: the book catches up within minutes.",
-      record: "WNCAAB live totals, 12+ points, quote 30 s or less, first sighting: beats the no-vig fair by +9.5 points [+1.6, +17.1] over 145 games, 12-08..12-21 (pre-registered; the model overstates the gap by about 8 points)" },
+      record: "WNCAAB live totals, 12+ points, quote 30 s or less, first sighting: beat the no-vig fair by +9.5 points [+1.6, +17.1] over 145 games, 12-08..12-21 -- ONE two-week window, graded once (pre-registered); the model overstates its own gap by about 8 points, and the edge is mostly in the first 2 minutes, so it fades fast as the price ages. Forward read 01-05; if it fails, this green comes off" },
     { id: "S2_ncaab_spreads_first", sport: "ncaab", market: "spreads", minGap: 10, maxQuoteAge: 30, sighting: "first",
       on: () => LIVE_RAIL_S2_GREEN_ON, teamFirst: true, needsFreshQuote: true,
-      record: "NCAAB live main spreads, 10+ points, quote 30 s or less, first sighting: beats the no-vig fair by +14.4 points [+8.9, +19.9] over 175 games, 12-08..12-21 (pre-registered, reproduced independently; still +10 at the next quote; the book holds the line, it does not chase)" },
+      record: "NCAAB live main spreads, 10+ points, quote 30 s or less, first sighting: beat the no-vig fair by +14.4 points [+8.9, +19.9] over 175 games, 12-08..12-21 -- ONE two-week window (pre-registered, reproduced independently). Still about +10 at the next quote (about 80 s later) but it fades as the price ages. Quotes under 10 s old showed almost no edge (+0.7 over 28 games). Forward read 01-05; if it fails, this green comes off" },
   ];
   // Yellow on probation (GREEN LIST v1): close to passing, not yet green.
   const LIVE_RAIL_PROBATION_RULES = [
