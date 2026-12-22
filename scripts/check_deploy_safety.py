@@ -130,6 +130,18 @@ def _is_fleet_base_url(base_url: str | None) -> bool:
     return host in _FLEET_HOSTS or host.endswith(".localhost")
 
 
+def _fleet_ssh_args() -> list[str]:
+    """`SYNDICATE_FLEET_SSH` ("-i KEY user@host") as ssh arguments; [] = the fleet is this machine / its WSL.
+
+    LAPTOP MODE (12-22): production moved to a remote host with no WSL here. Every fleet read that used `wsl --` goes
+    over ssh instead. A failure raises, which callers turn into UNKNOWN (never "nothing running").
+    """
+    import shlex
+
+    raw = str(os.environ.get("SYNDICATE_FLEET_SSH") or "").strip()
+    return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20"] + shlex.split(raw) if raw else []
+
+
 def _fleet_log_tail(max_bytes: int = _FLEET_LOG_TAIL_BYTES) -> list[str]:
     """The last `max_bytes` of the fleet refresh-worker log, as lines.
 
@@ -143,7 +155,16 @@ def _fleet_log_tail(max_bytes: int = _FLEET_LOG_TAIL_BYTES) -> list[str]:
         home = str(os.environ.get("SYNDICATE_LOCAL_HOME") or "").strip() or "~/syndicate-prod"
         path = f"{home}/logs/refresh-worker.log"
     path = path or _FLEET_LOG_DEFAULT
-    if sys.platform.startswith("win") and path.startswith(("/", "~")):
+    ssh = _fleet_ssh_args()
+    if ssh and path.startswith(("/", "~")):
+        # The command goes on STDIN: ssh re-joins argv with spaces for the remote shell, so `bash -c "tail -c N path"`
+        # would reach it as `bash -c tail ...` (measured 12-22: no lines, so "no BUILD_SPAN_ENTER" -> UNKNOWN).
+        done = subprocess.run(ssh + ["bash", "-ls"], input=f"tail -c {int(max_bytes)} {path}\n".encode("utf-8"),
+                              capture_output=True, timeout=60)
+        if done.returncode != 0:
+            raise RuntimeError(f"ssh tail rc={done.returncode}: {done.stderr.decode('utf-8', 'replace').strip()[:200]}")
+        data = done.stdout
+    elif sys.platform.startswith("win") and path.startswith(("/", "~")):
         done = subprocess.run(
             ["wsl", "--", "bash", "-c", f'tail -c {int(max_bytes)} {path}'],
             capture_output=True, timeout=60,
@@ -351,7 +372,9 @@ def _fleet_process_table() -> list[tuple[int, int, int, str]]:
     import subprocess
 
     command = ["ps", "-eo", "pid=,ppid=,etimes=,stat=,args="]
-    if sys.platform.startswith("win"):
+    if _fleet_ssh_args():
+        command = _fleet_ssh_args() + command
+    elif sys.platform.startswith("win"):
         command = ["wsl", "--"] + command
     done = subprocess.run(command, capture_output=True, timeout=60)
     if done.returncode != 0:
