@@ -3548,7 +3548,7 @@ def _build_home_dashboard(overview: list[dict[str, Any]], *, selected_date: str,
     else:
         top_edges = sorted(
             [*game_bets, *prop_rows, *board_rows],
-            key=lambda row: _pct_number(row.get("edge")) or 0.0,
+            key=_top_edge_rank,
             reverse=True,
         )[:12]
     summary_cards = [
@@ -5779,6 +5779,18 @@ def _prop_rows_from_mlb_live_games(games: list[dict[str, Any]], *, limit: int = 
             candidates.append((rank, row))
     rows = [row for _, row in sorted(candidates, key=lambda item: item[0], reverse=True)[:limit]]
     return rows
+
+
+def _top_edge_rank(row: dict[str, Any]) -> float:
+    """Sort key for the home "top edges" list when the Layer 2 board has no rows: the row's edge number.
+
+    A row the NBA live-prop label marks "Not a bet" (`trust_note` set, edge text replaced; the live re-sim loses to the
+    books) has no edge to rank, so it sinks BELOW every real edge, including negative ones. That is deliberate, not a
+    side effect: before the label such a row ranked by its (false) live edge. Display order only; no bet changes.
+    """
+    if row.get("trust_note") and str(row.get("edge") or "").strip() == "Not a bet":
+        return float("-inf")
+    return _pct_number(row.get("edge")) or 0.0
 
 
 def _prop_rows_from_nba_live_lens(
