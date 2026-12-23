@@ -1004,38 +1004,14 @@ _NFL_RATE_HOLD_ODDSAPI_TO_STAT = {
 }
 
 
-# PAGE-ONLY GRADE LABEL (lane nfl-props-owner, 2026-12-23). `SYNDICATE_NFL_PROPS_PAGE_LABEL` (absent = OFF) is a
-# DISPLAY-ONLY switch read by the web role alone: it touches no board row, stake or order, so unlike
-# `SYNDICATE_NFL_PROP_MODEL_HOLD` (which also holds the board's rows) it is not a betting change. On, the page
-# (1) holds the six pregame markets the 2026 weeks 4-14 grade (.syndicate/findings_2026-12-11_nfl_pregame_props_2026.md,
-# 145 games) found WORSE than the de-vigged close, CIs clear of zero, and (2) tags the markets that showed no
-# difference with an "unproven" badge and a plain-English grade line. Every card, held or not, says which it is.
-_NFL_PAGE_LABEL_LOSES = frozenset({
-    "passing_yards", "rushing_yards", "receiving_yards", "receptions", "passing_attempts", "rushing_attempts",
-})
-_NFL_PAGE_LABEL_UNPROVEN = {
-    "passing_tds": "no better or worse than the book over 141 games (not enough to call).",
-    "interceptions": "no better or worse than the book over 141 games (not enough to call).",
-    "anytime_td": "leans slightly better than the book (736 prop lines, 100 games) but not yet proven; "
-                  "do not read the edge as a bet.",
-}
-_NFL_PAGE_LABEL_LOSES_TEXT = ("our model graded WORSE than the closing price on this market (2026 weeks 4-14, "
-                              "145 games), so no model probability or edge is shown.")
-
-
-def _page_label_on() -> bool:
-    return str(os.environ.get("SYNDICATE_NFL_PROPS_PAGE_LABEL") or "").strip().lower() in {"1", "on", "true", "yes"}
-
-
 def _rate_view_held_stats() -> frozenset:
-    held = _NFL_PAGE_LABEL_LOSES if _page_label_on() else frozenset()
     raw = str(os.environ.get("SYNDICATE_NFL_PROP_MODEL_HOLD") or "").strip().lower()
     if raw in {"", "0", "off", "false", "no"}:
-        return frozenset(held)
+        return frozenset()
     if raw in {"1", "on", "true", "yes", "graded"}:
-        return frozenset(held) | frozenset(_NFL_RATE_HOLD_ODDSAPI_TO_STAT.values())
+        return frozenset(_NFL_RATE_HOLD_ODDSAPI_TO_STAT.values())
     parts = [part.strip() for part in raw.split(",") if part.strip()]
-    return frozenset(held) | frozenset(_NFL_RATE_HOLD_ODDSAPI_TO_STAT.get(part, part) for part in parts)
+    return frozenset(_NFL_RATE_HOLD_ODDSAPI_TO_STAT.get(part, part) for part in parts)
 
 
 def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
@@ -1049,7 +1025,6 @@ def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
     inventory = join_odds_to_sim(odds_rows, sim_rows)
 
     held_stats = _rate_view_held_stats()
-    page_label = _page_label_on()
     cards: list[dict[str, Any]] = []
     for row in inventory:
         sim_projection = row.get("sim_projection")
@@ -1132,20 +1107,6 @@ def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
                                + reason)
             card["list_items"] = [reason]
             card["_edge"] = float("-inf")
-            if page_label:
-                card["grade_label"] = "model_loses"
-                card["metrics"].append({"label": "Our grade", "value": "Model loses to the close"})
-                card["list_items"] = ["Grade: " + _NFL_PAGE_LABEL_LOSES_TEXT]
-        elif page_label:
-            stat_key = str(nfl_prop_display_stat(row.get("market")) or "").strip().lower()
-            note = _NFL_PAGE_LABEL_UNPROVEN.get(stat_key)
-            card = cards[-1]
-            if note is None:
-                note = "not graded against the closing price yet."
-            card["grade_label"] = "unproven"
-            card["badge"] = card["badge"] + " · unproven"
-            card["metrics"].append({"label": "Our grade", "value": "Unproven - not a bet signal"})
-            card["list_items"] = ["Grade: " + note]
     cards.sort(key=lambda card: card.pop("_edge"), reverse=True)
 
     return build_rank_page_context(
