@@ -235,6 +235,7 @@ class PreflightReachabilityTests(unittest.TestCase):
              mock.patch.object(deploy_preflight, "_get", side_effect=no_render), \
              mock.patch.object(deploy_preflight, "fleet_status", return_value=("b2cdb6ed6" + "a" * 31, status)), \
              mock.patch.object(deploy_preflight, "fleet_role_processes", side_effect=fake_processes), \
+             mock.patch.object(deploy_preflight, "_ci_jobs_for_sha", return_value=[{"name": "full-baseline", "conclusion": "success", "run_id": 1}]), \
              mock.patch.object(deploy_preflight, "read_board_build_state", return_value=(False, {})), \
              mock.patch.object(deploy_preflight, "is_ancestor", return_value=True), \
              mock.patch.object(deploy_preflight, "_write_receipt", side_effect=fake_receipt), \
