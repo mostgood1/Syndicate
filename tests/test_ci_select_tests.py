@@ -94,3 +94,17 @@ def test_full_baseline_gate_for_deploys():
 
 def test_reverse_import_hop_finds_indirect_dependents():
     assert "scripts/surface_consistency_check.py" in sel.importers("scripts/portfolio_monitor_probe.py", {})
+
+
+def test_a_source_edit_also_runs_the_tests_that_scan_the_source_tree():
+    """PR 365 edited scripts/session_worktree.py; its targeted run missed tests/test_ledger_writers_byte_safe.py
+    (it parametrizes over every script on disk and imports none), and main went red."""
+    res = sel.classify(["scripts/session_worktree.py"])
+    assert res["mode"] == "targeted", res
+    assert "tests/test_ledger_writers_byte_safe.py" in res["tests"].split(), res
+    assert "tests/test_session_worktree_land.py" in res["tests"].split(), res
+
+
+def test_a_test_only_change_does_not_pull_in_the_scan_tests():
+    res = sel.classify(["tests/test_ci_select_tests.py"])
+    assert res["mode"] == "targeted" and res["tests"] == "tests/test_ci_select_tests.py", res
