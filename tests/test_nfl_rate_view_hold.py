@@ -78,8 +78,9 @@ def test_page_label_off_vs_on_on_the_built_page(monkeypatch, page):
     on = _cards(page())
     assert len(on) == 2 and all(c["grade_label"] == "model_loses" for c in on)  # both fixture markets lose
     for c in on:
-        assert c["badge"] == "Rate edge held" and "%" not in c["badge"]
-        assert any(m["label"] == "Our grade" and "loses" in m["value"] for m in c["metrics"])
+        assert c["badge"] == "Not a bet" and "%" not in c["badge"]
+        assert any(m["label"] == "Our grade" and m["value"] == "Not a bet" for m in c["metrics"])
+        assert "worse than the books" in c["list_items"][0]
 
 
 def test_page_label_tags_unproven_markets_and_keeps_their_edge(monkeypatch, page):
@@ -88,6 +89,28 @@ def test_page_label_tags_unproven_markets_and_keeps_their_edge(monkeypatch, page
         {"entity": "C Scorer", "market": "anytime_td", "side": "over", "line": None, "odds": 150,
          "sim_projection": 0.55, "game_id": "Away|Home", "sim_source": "season", "projected_value": 0.5}])
     card = _cards(nfl_props.build_nfl_props_page_context(2026, 15))[0]
-    assert card["grade_label"] == "unproven" and card["badge"].endswith("· unproven")
+    assert card["grade_label"] == "unproven" and card["badge"].endswith("· Not proven yet")
     assert card["badge"].startswith("Rate edge +")
-    assert "not yet proven" in card["list_items"][0]
+    assert "Don't bet this on our number alone" in card["list_items"][0] and "not yet proven" in card["list_items"][0]
+
+
+def test_nfl_props_route_renders_through_jinja_with_labels(monkeypatch):
+    """The real /nfl/props route and shared/rank_board.html template, off and on (a template error took a page down 12-23)."""
+    from syndicate.app import app
+
+    monkeypatch.setattr(nfl_props, "nfl_props_rows_for_week", lambda season, week: ([], []))
+    monkeypatch.setattr(nfl_props, "_rate_basis_label", lambda source: "season")
+    monkeypatch.setattr(nfl_props, "join_odds_to_sim", lambda odds, sim: _inventory() + [
+        {"entity": "C Scorer", "market": "anytime_td", "side": "over", "line": None, "odds": 150,
+         "sim_projection": 0.55, "game_id": "Away|Home", "sim_source": "season", "projected_value": 0.5}])
+    monkeypatch.delenv("SYNDICATE_NFL_PROP_MODEL_HOLD", raising=False)
+    client = app.test_client()
+    monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", raising=False)
+    off = client.get("/nfl/props?season=2026&week=15")
+    assert off.status_code == 200 and b"Not proven yet" not in off.data
+    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "on")
+    on = client.get("/nfl/props?season=2026&week=15")
+    assert on.status_code == 200, on.data[:400]
+    assert b"Not a bet" in on.data and b"Not proven yet" in on.data
+    api = client.get("/nfl/api/props?season=2026&week=15")
+    assert api.status_code == 200

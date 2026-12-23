@@ -1014,13 +1014,13 @@ _NFL_PAGE_LABEL_LOSES = frozenset({
     "passing_yards", "rushing_yards", "receiving_yards", "receptions", "passing_attempts", "rushing_attempts",
 })
 _NFL_PAGE_LABEL_UNPROVEN = {
-    "passing_tds": "no better or worse than the book over 141 games (not enough to call).",
-    "interceptions": "no better or worse than the book over 141 games (not enough to call).",
-    "anytime_td": "leans slightly better than the book (736 prop lines, 100 games) but not yet proven; "
-                  "do not read the edge as a bet.",
+    "passing_tds": "Over 141 games our numbers were no better or worse than the books'.",
+    "interceptions": "Over 141 games our numbers were no better or worse than the books'.",
+    "anytime_td": "Our numbers lean slightly better than the books' (736 lines, 100 games) but that is not yet proven.",
 }
-_NFL_PAGE_LABEL_LOSES_TEXT = ("our model graded WORSE than the closing price on this market (2026 weeks 4-14, "
-                              "145 games), so no model probability or edge is shown.")
+_NFL_PAGE_LABEL_LOSES_TEXT = ("Not a bet. Our numbers for this market have been worse than the books' this season "
+                              "(weeks 4-14, 145 games), so no model number or edge is shown.")
+_NFL_PAGE_LABEL_UNPROVEN_TEXT = "Not proven yet. Don't bet this on our number alone."
 
 
 def _page_label_on() -> bool:
@@ -1125,7 +1125,8 @@ def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
             card = cards[-1]
             reason = ("Model held: this market's pregame model graded worse than the no-vig book over weeks 4-14, so "
                       "its probability and edge are not shown.")
-            card["badge"] = "Rate edge held"
+            card["badge"] = "Not a bet" if page_label and str(
+                nfl_prop_display_stat(row.get("market")) or "").strip().lower() in _NFL_PAGE_LABEL_LOSES else "Rate edge held"
             card["rate_edge_held"] = True
             card["metrics"] = [m for m in card["metrics"] if m.get("label") != "Real rate model"]
             card["summary"] = (f"{row.get('entity')}'s {stat_label.lower()} line at a market-implied {implied_prob:.1%}. "
@@ -1134,18 +1135,18 @@ def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
             card["_edge"] = float("-inf")
             if page_label:
                 card["grade_label"] = "model_loses"
-                card["metrics"].append({"label": "Our grade", "value": "Model loses to the close"})
-                card["list_items"] = ["Grade: " + _NFL_PAGE_LABEL_LOSES_TEXT]
+                card["metrics"].append({"label": "Our grade", "value": "Not a bet"})
+                card["list_items"] = [_NFL_PAGE_LABEL_LOSES_TEXT]
         elif page_label:
             stat_key = str(nfl_prop_display_stat(row.get("market")) or "").strip().lower()
             note = _NFL_PAGE_LABEL_UNPROVEN.get(stat_key)
             card = cards[-1]
             if note is None:
-                note = "not graded against the closing price yet."
+                note = "We have not graded this market against the closing price yet."
             card["grade_label"] = "unproven"
-            card["badge"] = card["badge"] + " · unproven"
-            card["metrics"].append({"label": "Our grade", "value": "Unproven - not a bet signal"})
-            card["list_items"] = ["Grade: " + note]
+            card["badge"] = card["badge"] + " · Not proven yet"
+            card["metrics"].append({"label": "Our grade", "value": _NFL_PAGE_LABEL_UNPROVEN_TEXT})
+            card["list_items"] = [_NFL_PAGE_LABEL_UNPROVEN_TEXT + " " + note]
     cards.sort(key=lambda card: card.pop("_edge"), reverse=True)
 
     return build_rank_page_context(
