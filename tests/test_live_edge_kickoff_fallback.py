@@ -80,3 +80,39 @@ def test_reachability_off_differs_from_on(monkeypatch):
     on = [_row()]
     be._enforce_live_edge_policy(on)
     assert off[0]["projection"] != on[0]["projection"]
+
+
+# --- 2026-12-23: edge-only extension to other sports (SYNDICATE_LIVE_EDGE_KICKOFF_FALLBACK_SPORTS) -----------------
+SPORTS_ENV = be.KICKOFF_FALLBACK_SPORTS_ENV
+
+
+def test_extra_sports_absent_keeps_nba_untouched_even_with_the_fallback_on(monkeypatch):
+    monkeypatch.setenv(ENV, "1")
+    monkeypatch.delenv(SPORTS_ENV, raising=False)
+    grid = [_row(sport="nba", state="pregame")]
+    be._enforce_live_edge_policy(grid)
+    assert grid[0]["projection"]["edge_vs_market_pct"] == 5.0           # off != on: nothing changes without the list
+
+
+def test_extra_sports_listed_clears_the_edge_but_keeps_the_probability(monkeypatch):
+    monkeypatch.setenv(ENV, "1")
+    monkeypatch.setenv(SPORTS_ENV, "nba")
+    grid = [_row(sport="nba", state="pregame"), _row(sport="nba"), _row(sport="nba", minutes_ago=1),
+            _row(sport="nba", live_aware=True), _row(sport="nba", minutes_ago=-60), _row(sport="mlb")]
+    out = be._enforce_live_edge_policy(grid)
+    started = grid[:2]
+    for row in started:
+        p = row["projection"]
+        assert p["edge_vs_market_pct"] is None and p["edge_unavailable_reason"].startswith("kickoff passed")
+        assert p["model_prob_over"] == 0.7                                # edge only: the probability is not withheld
+    for row in grid[2:]:                                                  # grace, live-aware, future, other sport
+        assert row["projection"]["edge_vs_market_pct"] == 5.0
+    assert out["live_edge_kickoff_fallback_rows"] == 2
+
+
+def test_extra_sports_needs_the_main_switch(monkeypatch):
+    monkeypatch.delenv(ENV, raising=False)
+    monkeypatch.setenv(SPORTS_ENV, "nba")
+    grid = [_row(sport="nba", state="pregame")]
+    be._enforce_live_edge_policy(grid)
+    assert grid[0]["projection"]["edge_vs_market_pct"] == 5.0
