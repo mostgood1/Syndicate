@@ -151,18 +151,41 @@ def test_reachability_the_real_snapshot_puts_a_number_on_a_puck_line_row_and_the
 
 
 def test_the_number_is_p_home_covers_in_the_away_frame_line(gate_on, snapshot):
-    """`#262`: a spreads row's `line` is the AWAY point, and home covers when margin > line (no negation)."""
+    """`#262`: a spreads row's `line` is the AWAY point, and home covers when margin > line (no negation).
+
+    SEED-INDEPENDENT (2026-12-23): the histogram is 60 sims drawn from a per-process salted seed, so a far line (2.5)
+    can hold NO mass in some processes (3 of 20 PYTHONHASHSEEDs). A row whose histogram puts exactly 0 or 1 on the line is
+    a published certainty and carries no live number, by `refuse_published_certainty`'s rule; every other row carries
+    P(home covers). Both are asserted, so the test no longer depends on which draws the process got."""
     hist = _hist(snapshot)
     grid = [_row(line=1.5), _row(market="spreads_alt", line=-1.5), _row(market="spreads_alt", line=2.5)]
     _attach(grid, snapshot)
+    shown = []
     for row in grid:
-        expected = agresti_coull_point(_p_over(hist, row["line"]), SIMS)
+        raw = _p_over(hist, row["line"])
+        if not (0.0 < raw < 1.0):
+            assert LIVE_DISPLAY_KEY not in row, (row["line"], raw)   # a certainty is not shown
+            continue
+        expected = agresti_coull_point(raw, SIMS)
         block = row[LIVE_DISPLAY_KEY]
         assert block["prob_over"] == pytest.approx(expected, abs=1e-4)   # the pricer rounds P to 4 dp
         assert block["basis"] == REASON_MARGIN_DISPLAY_ONLY
         assert block["sims_run"] == SIMS and block["home_margin"] == _lane(snapshot)["projection"]["homeMargin"]
+        shown.append(row)
+    assert grid[1] in shown, "home +1.5 (line -1.5) always has mass on both sides"
     # Home -1.5 (line +1.5) can never be likelier than home +1.5 (line -1.5).
-    assert grid[0][LIVE_DISPLAY_KEY]["prob_over"] < grid[1][LIVE_DISPLAY_KEY]["prob_over"]
+    if grid[0] in shown:
+        assert grid[0][LIVE_DISPLAY_KEY]["prob_over"] < grid[1][LIVE_DISPLAY_KEY]["prob_over"]
+
+
+def test_the_game_seed_is_process_stable_only_behind_its_switch(monkeypatch):
+    import zlib
+
+    monkeypatch.delenv(LR.STABLE_SEED_ENV, raising=False)
+    assert LR.game_seed(GAME_PK) == abs(hash(GAME_PK)) % 1_000_003          # absent = the old salted seed, unchanged
+    monkeypatch.setenv(LR.STABLE_SEED_ENV, "on")
+    assert LR.game_seed(GAME_PK) == zlib.crc32(GAME_PK.encode()) % 1_000_003
+    assert LR.game_seed(GAME_PK) == LR.game_seed(GAME_PK)
 
 
 # ------------------------------------------------------------------------------------------------ nothing prices
