@@ -65,6 +65,18 @@
   gap: 12px;
 }
 
+/* "Not a bet" pill (NFL props page grade label, 2026-12-23): the BRAND red, `var(--red)` = syndicate_roi_brand.json
+   colors.red (#FF3B3B), injected in rank_board.html; the NCAAF cheat sheet's "Not a bet" chip uses the same token.
+   Kept on ONE line: at three-column desktop width the default pill shrank in the flex header and wrapped to three
+   lines. Display only. */
+.status-pill--not-a-bet {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+  border-color: var(--red);
+}
+
 /* THE CARD TITLE HAD NO COLOUR OF ITS OWN, so it inherited the DARK PAGE
    theme's #edf4fb and rendered near-white on this card's white background.
    Measured in the browser on /nfl/props 2026-09-08: contrast ratio **1.11**
