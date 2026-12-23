@@ -263,6 +263,23 @@ LIVE_INTERMISSION_RESUME_ENV = "SYNDICATE_NHL_LIVE_INTERMISSION_RESUME"
 # `budget_seconds` argument still wins. Also a betting change.
 LIVE_RESIM_BUDGET_ENV = "SYNDICATE_NHL_LIVE_RESIM_BUDGET_SECONDS"
 _MAX_BUDGET_SECONDS = 120.0
+# STABLE GAME SEED (2026-12-23, lane nhl-period-lines). `abs(hash(game_pk))` is SALTED PER PROCESS (PYTHONHASHSEED), so
+# the "fixed per game" seed was only fixed within one process: the same game's re-sim drew different margins after a
+# worker restart, and a test that read the 60-sim histogram's tail flaked on 3 of 20 hash seeds (CI 12-22 dbda5aff).
+# SWITCH `SYNDICATE_NHL_LIVE_RESIM_STABLE_SEED` (ABSENT = OFF = the salted hash, byte-identical to before): on = crc32 of
+# the game pk, the same draws in every process. Loading it changes the noise draws of the live NHL number (not its
+# distribution), so it is a betting change to load: window + LOAD YES.
+STABLE_SEED_ENV = "SYNDICATE_NHL_LIVE_RESIM_STABLE_SEED"
+
+
+def game_seed(game_pk: Any) -> int:
+    if str(os.environ.get(STABLE_SEED_ENV) or "").strip().lower() in {"1", "on", "true", "yes"}:
+        import zlib
+
+        return zlib.crc32(str(game_pk).encode("utf-8")) % 1_000_003
+    return abs(hash(game_pk)) % 1_000_003
+
+
 _INTERMISSION_MEMO_TTL_SECONDS = 30 * 60.0
 # (date, game_pk, resume period, home score, away score, sims, features signature) -> (monotonic time, result).
 _INTERMISSION_MEMO: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
@@ -742,7 +759,7 @@ def resim_live_game(
     st_home = dict(getattr(home_feat, "special_teams", {}) or {}) or None
     st_away = dict(getattr(away_feat, "special_teams", {}) or {}) or None
 
-    seed0 = int(base_seed if base_seed is not None else abs(hash(state.game_pk)) % 1_000_003)
+    seed0 = int(base_seed if base_seed is not None else game_seed(state.game_pk))
     calibration = dict(endgame if endgame is not None else live_endgame_calibration())
     in_regulation = state.period <= _REGULATION_PERIODS      # resumed in OT: no regulation left to end
     p_empty_net = endgame_empty_net_prob(calibration, seconds_left=float("inf")) if in_regulation else 0.0
