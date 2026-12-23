@@ -133,6 +133,30 @@ def related_tests(path: str, tests: list[str], cache: dict) -> list[str]:
     return hits
 
 
+_SCAN_RX = re.compile(r"r?glob\([^)\n]*\.py|os\.walk\(|ls-files")
+_SOURCE_TOPS = ("scripts/", "syndicate/", "pipeline/")
+
+
+def scan_tests(tests: list[str], cache: dict) -> list[str]:
+    """Test files that READ THE SOURCE TREE (glob *.py, os.walk, git ls-files) rather than import a module.
+
+    Name matching and the reverse-import hop cannot see these: `test_ledger_writers_byte_safe` scans every
+    ledger-touching script for translating IO, so PR 365 (an edit to session_worktree.py) passed its targeted
+    run and left main red (2026-12-23). They are added whenever a source `.py` changes.
+    """
+    out = []
+    for tst in tests:
+        if tst not in cache:
+            try:
+                with open(os.path.join(REPO, tst), encoding="utf-8", errors="replace") as fh:
+                    cache[tst] = fh.read()
+            except OSError:
+                cache[tst] = ""
+        if _SCAN_RX.search(cache[tst]):
+            out.append(tst)
+    return out
+
+
 def importers(path: str, cache: dict) -> list[str]:
     """Non-test .py files that import the changed module (ONE reverse hop).
 
@@ -202,8 +226,12 @@ def classify(files: list[str], tests: list[str] | None = None) -> dict:
         return {"mode": "skip", "tests": "", "reason": "no code or test change"}
     if len(selected) > 60:
         return {"mode": "full", "tests": "", "reason": f"{len(selected)} related test files"}
+    scans: list[str] = []
+    if any(f.endswith(".py") and f.startswith(_SOURCE_TOPS) for f in files):
+        scans = [s for s in scan_tests(tests, cache) if s not in selected]
+        selected = selected + scans
     return {"mode": "targeted", "tests": " ".join(sorted(selected)),
-            "reason": f"{len(selected)} related test file(s)"}
+            "reason": f"{len(selected) - len(scans)} related test file(s) + {len(scans)} source-scan test(s)"}
 
 
 def main(argv: list[str] | None = None) -> int:

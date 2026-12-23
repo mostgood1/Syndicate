@@ -484,13 +484,19 @@ def cmd_land(args) -> int:
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%MZ")
         log = path / ".syndicate" / "land_allow_code.md"
         log.parent.mkdir(parents=True, exist_ok=True)
-        if not log.exists():
-            log.write_text("# `session_worktree.py land --allow-code` -- code pushed straight to main\n\n"
-                           "One line per use: when, lane, the head commit the code was in, the stated reason, "
-                           "the code paths. Written by `land` itself.\n\n", encoding="utf-8")
-        with log.open("a", encoding="utf-8") as fh:
-            fh.write(f"- {stamp} lane `{slug}` head `{head}` reason: {reason} -- paths: "
-                     f"{', '.join(code[:8])}{' ...' if len(code) > 8 else ''}\n")
+        # The ledger's own byte-safe reader/writer (tests/test_ledger_writers_byte_safe.py): no platform newline
+        # translation, so a CRLF log stays CRLF on Windows.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from ledger_io import read_ledger, write_ledger
+        if log.exists():
+            text, eol = read_ledger(log)
+        else:
+            text, eol = ("# `session_worktree.py land --allow-code` -- code pushed straight to main\n\n"
+                         "One line per use: when, lane, the head commit the code was in, the stated reason, "
+                         "the code paths. Written by `land` itself.\n\n"), "\n"
+        text += (f"- {stamp} lane `{slug}` head `{head}` reason: {reason} -- paths: "
+                 f"{', '.join(code[:8])}{' ...' if len(code) > 8 else ''}\n")
+        write_ledger(log, text, eol)
         git("add", ".syndicate/land_allow_code.md", cwd=path)
         git("commit", "-q", "-m", f"ledger: land --allow-code by lane {slug} ({head}): {reason}"[:200], cwd=path)
 
