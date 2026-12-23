@@ -200,7 +200,10 @@ class PayloadTests(unittest.TestCase):
             for _ in range(6):
                 t = MOD.note_request_start()
                 MOD.note_request_end(t, "/x", emit_every=3)
-        self.assertEqual(len(emitted), 2, "6 solo requests at emit_every=3 -> 2 lines")
+        # Count only OUR line: `print` is patched process-wide, so a live `memory-watchdog` thread
+        # in the same xdist worker printed into the list on a crowded runner (4 != 2, CI flake 2026-12-22).
+        ours = [a for a in emitted if a and str(a[0]).startswith("REQUEST_MEMORY_ATTRIBUTION")]
+        self.assertEqual(len(ours), 2, "6 solo requests at emit_every=3 -> 2 lines")
 
 
 if __name__ == "__main__":
