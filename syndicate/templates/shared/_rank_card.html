@@ -28,7 +28,7 @@
       {% if card.eyebrow %}<div class="section-label">{{ card.eyebrow }}</div>{% endif %}
       <h3>{{ card.title }}</h3>
     </div>
-    {% if card.badge %}<span class="status-pill">{{ card.badge }}</span>{% endif %}
+    {% if card.badge %}<span class="status-pill{% if card.grade_label == 'model_loses' %} status-pill--not-a-bet{% endif %}">{{ card.badge }}</span>{% endif %}
   </div>
   {% if card.meta %}<div class="rank-card__meta">{{ card.meta }}</div>{% endif %}
   {% with metrics=card.metrics %}

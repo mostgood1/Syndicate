@@ -65,6 +65,17 @@
   gap: 12px;
 }
 
+/* "Not a bet" pill (NFL props page grade label, 2026-12-23): the app's brand red (#e5484d, as board_cards.css's red
+   edge badge and the NCAAF cheat sheet's "Not a bet" chip), kept on ONE line: at three-column desktop width the
+   default pill shrank in the flex header and wrapped to three lines. Display only. */
+.status-pill--not-a-bet {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  color: #e5484d;
+  background: rgba(229, 72, 77, 0.12);
+  border-color: #e5484d;
+}
+
 /* THE CARD TITLE HAD NO COLOUR OF ITS OWN, so it inherited the DARK PAGE
    theme's #edf4fb and rendered near-white on this card's white background.
    Measured in the browser on /nfl/props 2026-09-08: contrast ratio **1.11**

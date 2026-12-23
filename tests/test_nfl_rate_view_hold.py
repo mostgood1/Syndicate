@@ -138,3 +138,24 @@ def test_board_pick_cards_get_the_price_edge_line_without_touching_the_pick(monk
     assert ctx["card_sections"][0]["rank_cards"][0]["list_items"][1].startswith("Price edge only")
     props._label_board_pick_cards(ctx)  # idempotent
     assert pick["list_items"].count(props._BOARD_PRICE_EDGE_LINE) == 1
+
+
+def test_not_a_bet_pill_is_red_one_line_class_in_the_rendered_page(monkeypatch):
+    """Template + CSS: a held card's pill carries the red one-line modifier; other pills keep the plain class."""
+    from pathlib import Path
+
+    from syndicate.app import app
+
+    monkeypatch.setattr(nfl_props, "nfl_props_rows_for_week", lambda season, week: ([], []))
+    monkeypatch.setattr(nfl_props, "_rate_basis_label", lambda source: "season")
+    monkeypatch.setattr(nfl_props, "join_odds_to_sim", lambda odds, sim: _inventory() + [
+        {"entity": "C Scorer", "market": "anytime_td", "side": "over", "line": None, "odds": 150,
+         "sim_projection": 0.55, "game_id": "Away|Home", "sim_source": "season", "projected_value": 0.5}])
+    monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", raising=False)
+    monkeypatch.delenv("SYNDICATE_NFL_PROP_MODEL_HOLD", raising=False)
+    html = app.test_client().get("/nfl/props?season=2026&week=15").get_data(as_text=True)
+    assert 'class="status-pill status-pill--not-a-bet">Not a bet<' in html
+    assert 'class="status-pill">Rate edge +' in html and "Not proven yet</span>" in html
+    css = (Path(nfl_props.__file__).parents[2] / "static" / "shared" / "rank_board.css").read_text(encoding="utf-8")
+    block = css.split(".status-pill--not-a-bet {", 1)[1].split("}", 1)[0]
+    assert "white-space: nowrap" in block and "#e5484d" in block
