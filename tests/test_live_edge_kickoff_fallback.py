@@ -116,3 +116,20 @@ def test_extra_sports_needs_the_main_switch(monkeypatch):
     grid = [_row(sport="nba", state="pregame")]
     be._enforce_live_edge_policy(grid)
     assert grid[0]["projection"]["edge_vs_market_pct"] == 5.0
+
+
+def test_extra_sports_adds_to_the_four_and_never_replaces_them(monkeypatch):
+    monkeypatch.setenv(ENV, "1")
+    monkeypatch.setenv(SPORTS_ENV, "nba")
+    sports = ["nfl", "ncaaf", "ncaab", "wncaab", "nba"]
+    grid = [_row(sport=s, state="pregame") for s in sports]
+    out = be._enforce_live_edge_policy(grid)
+    for s, row in zip(sports, grid):
+        p = row["projection"]
+        assert p["edge_vs_market_pct"] is None, s                       # all five lose the edge
+        assert p["edge_unavailable_reason"].startswith("kickoff passed"), s
+    in_scope = grid[:4]
+    for row in in_scope:                                                 # the four still withhold the probability
+        assert row["projection"]["model_prob_over"] is None
+    assert grid[4]["projection"]["model_prob_over"] == 0.7              # nba: edge only
+    assert out["live_edge_kickoff_fallback_rows"] == 5
