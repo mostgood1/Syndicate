@@ -122,3 +122,19 @@ def test_nfl_props_route_renders_through_jinja_with_labels(monkeypatch):
     assert b"Not a bet" in on.data and b"Not proven yet" in on.data
     api = client.get("/nfl/api/props?season=2026&week=15")
     assert api.status_code == 200
+
+
+def test_board_pick_cards_get_the_price_edge_line_without_touching_the_pick(monkeypatch):
+    from syndicate.features.nfl import props
+
+    ctx = {"rank_cards": [{"source": "board", "badge": "EV +5.2%", "list_items": ["Board pick: EV +5.2% at x +128.", "Market: Receptions"]},
+                          {"source": "rate", "badge": "Rate edge +3.0%", "list_items": ["r"]}],
+           "card_sections": [{"rank_cards": [{"source": "board", "badge": "EV +4.6%", "list_items": ["Board pick"]}]}]}
+    props._label_board_pick_cards(ctx)
+    pick = ctx["rank_cards"][0]
+    assert pick["badge"] == "EV +5.2%" and pick["list_items"][0] == "Board pick: EV +5.2% at x +128."
+    assert pick["list_items"][1].startswith("Price edge only") and "not based on our own numbers" in pick["list_items"][1]
+    assert ctx["rank_cards"][1]["list_items"] == ["r"]
+    assert ctx["card_sections"][0]["rank_cards"][0]["list_items"][1].startswith("Price edge only")
+    props._label_board_pick_cards(ctx)  # idempotent
+    assert pick["list_items"].count(props._BOARD_PRICE_EDGE_LINE) == 1

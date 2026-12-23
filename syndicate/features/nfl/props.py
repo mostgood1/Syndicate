@@ -1183,6 +1183,32 @@ def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
     )
 
 
+# The board's own pick cards sit on the same page as the rate cards. Their EV is `fair x payout - 1` against the
+# market's de-vigged fair (`quote.fair_probability`); the model's number (the "Board win%" metric) is not in it. Checked
+# 2026-12-23 on all 9 live cards (EV recomputed from Fair and Price within 0.1 pt). Said in one line so a hand bettor
+# does not read "Not a bet" on a rate card and "EV +5%" on a pick as contradictions. Display only: the pick, EV and
+# stake are untouched. The scorecard's 28-day price return for pregame NFL props is unproven either way (no cell's
+# CI clears zero), so the line makes no profit claim.
+_BOARD_PRICE_EDGE_LINE = ("Price edge only: this book pays more than the market's fair price. It is not based on our own "
+                          "numbers, and it is not proven to make money yet.")
+
+
+def _label_board_pick_cards(context: dict[str, Any]) -> None:
+    groups: list[Any] = [context.get("rank_cards")]
+    for section in context.get("card_sections") or []:
+        if isinstance(section, dict):
+            groups.extend([section.get("rank_cards"), section.get("cards")])
+    seen: set[int] = set()
+    for group in groups:
+        for card in group if isinstance(group, list) else []:
+            if not isinstance(card, dict) or card.get("source") != "board" or id(card) in seen:
+                continue
+            seen.add(id(card))
+            items = [i for i in (card.get("list_items") or []) if i != _BOARD_PRICE_EDGE_LINE]
+            card["list_items"] = [*items[:1], _BOARD_PRICE_EDGE_LINE, *items[1:]]
+            card["price_edge_basis"] = "market_fair_price"
+
+
 def attach_board_verdicts(context: dict[str, Any], board: Any) -> dict[str, Any]:
     """#861 step 1f (web routes only): the board's NFL prop picks for this page's games lead the page, and every rate
     card carries the board's verdict on the same line of the same game (`board_verdict`, first in `list_items`).
@@ -1232,6 +1258,8 @@ def attach_board_verdicts(context: dict[str, Any], board: Any) -> dict[str, Any]
         "The board's NFL prop picks for this week's games lead this page. The season-rate ladder follows, labelled as "
         "the rate view, with the board's verdict on each line."
     )
+    if _page_label_on():
+        _label_board_pick_cards(context)
     return context
 
 
