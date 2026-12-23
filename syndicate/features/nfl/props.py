@@ -1004,14 +1004,41 @@ _NFL_RATE_HOLD_ODDSAPI_TO_STAT = {
 }
 
 
+# PAGE-ONLY GRADE LABEL (lane nfl-props-owner, 2026-12-23). `SYNDICATE_NFL_PROPS_PAGE_LABEL` (absent = ON; `off` turns it off) is a
+# DISPLAY-ONLY switch read by the web role alone: it touches no board row, stake or order, so unlike
+# `SYNDICATE_NFL_PROP_MODEL_HOLD` (which also holds the board's rows) it is not a betting change. On, the page
+# (1) holds the six pregame markets the 2026 weeks 4-14 grade (.syndicate/findings_2026-12-11_nfl_pregame_props_2026.md,
+# 145 games) found WORSE than the de-vigged close, CIs clear of zero, and (2) tags the markets that showed no
+# difference with an "unproven" badge and a plain-English grade line. Every card, held or not, says which it is.
+_NFL_PAGE_LABEL_LOSES = frozenset({
+    "passing_yards", "rushing_yards", "receiving_yards", "receptions", "passing_attempts", "rushing_attempts",
+})
+_NFL_PAGE_LABEL_UNPROVEN = {
+    "passing_tds": "Over 141 games our numbers were no better or worse than the books'.",
+    "interceptions": "Over 141 games our numbers were no better or worse than the books'.",
+    "anytime_td": "Our numbers lean slightly better than the books' (736 lines, 100 games) but that is not yet proven.",
+}
+_NFL_PAGE_LABEL_LOSES_TEXT = ("Not a bet. Our numbers for this market have been worse than the books' this season "
+                              "(weeks 4-14, 145 games), so no model number or edge is shown.")
+_NFL_PAGE_LABEL_UNPROVEN_TEXT = "Not proven yet. Don't bet this on our number alone."
+
+
+def _page_label_on() -> bool:
+    # DEPARTS FROM THE DEFAULT-OFF RULE ON PURPOSE (coordinator + fleet ops 2026-12-23): a web reload carries new
+    # code but not a new env key, so the label is ON when the key is absent and the key only turns it OFF.
+    # Safe because it is display only: no board row, stake or order reads it.
+    return str(os.environ.get("SYNDICATE_NFL_PROPS_PAGE_LABEL") or "").strip().lower() not in {"0", "off", "false", "no"}
+
+
 def _rate_view_held_stats() -> frozenset:
+    held = _NFL_PAGE_LABEL_LOSES if _page_label_on() else frozenset()
     raw = str(os.environ.get("SYNDICATE_NFL_PROP_MODEL_HOLD") or "").strip().lower()
     if raw in {"", "0", "off", "false", "no"}:
-        return frozenset()
+        return frozenset(held)
     if raw in {"1", "on", "true", "yes", "graded"}:
-        return frozenset(_NFL_RATE_HOLD_ODDSAPI_TO_STAT.values())
+        return frozenset(held) | frozenset(_NFL_RATE_HOLD_ODDSAPI_TO_STAT.values())
     parts = [part.strip() for part in raw.split(",") if part.strip()]
-    return frozenset(_NFL_RATE_HOLD_ODDSAPI_TO_STAT.get(part, part) for part in parts)
+    return frozenset(held) | frozenset(_NFL_RATE_HOLD_ODDSAPI_TO_STAT.get(part, part) for part in parts)
 
 
 def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
@@ -1025,6 +1052,7 @@ def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
     inventory = join_odds_to_sim(odds_rows, sim_rows)
 
     held_stats = _rate_view_held_stats()
+    page_label = _page_label_on()
     cards: list[dict[str, Any]] = []
     for row in inventory:
         sim_projection = row.get("sim_projection")
@@ -1100,13 +1128,28 @@ def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
             card = cards[-1]
             reason = ("Model held: this market's pregame model graded worse than the no-vig book over weeks 4-14, so "
                       "its probability and edge are not shown.")
-            card["badge"] = "Rate edge held"
+            card["badge"] = "Not a bet" if page_label and str(
+                nfl_prop_display_stat(row.get("market")) or "").strip().lower() in _NFL_PAGE_LABEL_LOSES else "Rate edge held"
             card["rate_edge_held"] = True
             card["metrics"] = [m for m in card["metrics"] if m.get("label") != "Real rate model"]
             card["summary"] = (f"{row.get('entity')}'s {stat_label.lower()} line at a market-implied {implied_prob:.1%}. "
                                + reason)
             card["list_items"] = [reason]
             card["_edge"] = float("-inf")
+            if page_label:
+                card["grade_label"] = "model_loses"
+                card["metrics"].append({"label": "Our grade", "value": "Not a bet"})
+                card["list_items"] = [_NFL_PAGE_LABEL_LOSES_TEXT]
+        elif page_label:
+            stat_key = str(nfl_prop_display_stat(row.get("market")) or "").strip().lower()
+            note = _NFL_PAGE_LABEL_UNPROVEN.get(stat_key)
+            card = cards[-1]
+            if note is None:
+                note = "We have not graded this market against the closing price yet."
+            card["grade_label"] = "unproven"
+            card["badge"] = card["badge"] + " · Not proven yet"
+            card["metrics"].append({"label": "Our grade", "value": _NFL_PAGE_LABEL_UNPROVEN_TEXT})
+            card["list_items"] = [_NFL_PAGE_LABEL_UNPROVEN_TEXT + " " + note]
     cards.sort(key=lambda card: card.pop("_edge"), reverse=True)
 
     return build_rank_page_context(
@@ -1138,6 +1181,32 @@ def build_nfl_props_page_context(season: int, week: int) -> dict[str, Any]:
             "list_items": [f"Season: {season}", f"Week: {week}"],
         },
     )
+
+
+# The board's own pick cards sit on the same page as the rate cards. Their EV is `fair x payout - 1` against the
+# market's de-vigged fair (`quote.fair_probability`); the model's number (the "Board win%" metric) is not in it. Checked
+# 2026-12-23 on all 9 live cards (EV recomputed from Fair and Price within 0.1 pt). Said in one line so a hand bettor
+# does not read "Not a bet" on a rate card and "EV +5%" on a pick as contradictions. Display only: the pick, EV and
+# stake are untouched. The scorecard's 28-day price return for pregame NFL props is unproven either way (no cell's
+# CI clears zero), so the line makes no profit claim.
+_BOARD_PRICE_EDGE_LINE = ("Price edge only: this book pays more than the market's fair price. It is not based on our own "
+                          "numbers, and it is not proven to make money yet.")
+
+
+def _label_board_pick_cards(context: dict[str, Any]) -> None:
+    groups: list[Any] = [context.get("rank_cards")]
+    for section in context.get("card_sections") or []:
+        if isinstance(section, dict):
+            groups.extend([section.get("rank_cards"), section.get("cards")])
+    seen: set[int] = set()
+    for group in groups:
+        for card in group if isinstance(group, list) else []:
+            if not isinstance(card, dict) or card.get("source") != "board" or id(card) in seen:
+                continue
+            seen.add(id(card))
+            items = [i for i in (card.get("list_items") or []) if i != _BOARD_PRICE_EDGE_LINE]
+            card["list_items"] = [*items[:1], _BOARD_PRICE_EDGE_LINE, *items[1:]]
+            card["price_edge_basis"] = "market_fair_price"
 
 
 def attach_board_verdicts(context: dict[str, Any], board: Any) -> dict[str, Any]:
@@ -1189,6 +1258,8 @@ def attach_board_verdicts(context: dict[str, Any], board: Any) -> dict[str, Any]
         "The board's NFL prop picks for this week's games lead this page. The season-rate ladder follows, labelled as "
         "the rate view, with the board's verdict on each line."
     )
+    if _page_label_on():
+        _label_board_pick_cards(context)
     return context
 
 
