@@ -902,6 +902,7 @@ def _target_services(cmd, shape):
     return tuple(found)
 
 
+_AMBIGUOUS_WHY = []   # why the last push could not be placed in a folder; read by main() for its message
 _SEGMENT_SPLIT = re.compile(r"&&|\|\||[;|\n]")
 _PUSH_CD = re.compile(r"^\s*(?:cd|pushd|chdir|set-location|sl)\s+(?:/d\s+)?(" + _GIT_ARG + r")\s*$", re.I)
 _DIR_OPT = re.compile(r"(?:^|\s)-C\s+(" + _GIT_ARG + r")", re.I)
@@ -913,6 +914,31 @@ def _unquote(s):
     if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
         s = s[1:-1]
     return s
+
+
+_GITBASH_DRIVE = re.compile(r"^/(?:mnt/)?([A-Za-z])(?=/|$)")
+_HOME_VARS = re.compile(r"\$\{?HOME\}?|%USERPROFILE%", re.I)
+
+
+def _to_native_path(arg, nt=None):
+    """A folder as this process's OS spells it. On Windows the shell can be Git Bash or WSL, whose `/c/x` and
+    `/mnt/c/x` are `C:\\x` to Python, and `~` / `$HOME` / `%USERPROFILE%` are the home folder; `os.path.isdir` of
+    the raw text is False there, which made a real, clean worktree read as "cannot tell"."""
+    nt = (os.name == "nt") if nt is None else nt
+    arg = _HOME_VARS.sub(os.path.expanduser("~").replace("\\", "/") if arg else "", arg)
+    arg = os.path.expanduser(arg)
+    if nt:
+        m = _GITBASH_DRIVE.match(arg)
+        if m:
+            arg = m.group(1).upper() + ":" + arg[m.end():]
+        arg = arg.replace("/", "\\")
+    return arg
+
+
+def _folder_is_unresolvable(arg):
+    """`$VAR`, backticks or `$(...)` the guard cannot expand. `$HOME`/`~`/`%USERPROFILE%` are expanded elsewhere."""
+    rest = _HOME_VARS.sub("", arg)
+    return bool(re.search(r"[$`]|\$\(", rest)) or "%" in rest
 
 
 def _push_target_dirs(cmd, cwd):
@@ -929,28 +955,33 @@ def _push_target_dirs(cmd, cwd):
         m = _PUSH_CD.match(seg)
         if m:
             arg = _unquote(m.group(1))
-            if re.search(r"[$`]|\$\(", arg):
+            if _folder_is_unresolvable(arg):
                 ambiguous = True
+                _AMBIGUOUS_WHY.append(f"`cd {arg}` names a folder built from a variable or command")
                 continue
-            arg = os.path.expanduser(arg)
+            arg = _to_native_path(arg)
             running = arg if os.path.isabs(arg) or not running else os.path.join(running, arg)
             continue
-        if not GIT_PUSH.search(seg):
+        gp = GIT_PUSH.search(seg)
+        if not gp:
             continue
         if _REPO_OVERRIDE.search(seg):
             ambiguous = True
+            _AMBIGUOUS_WHY.append("the command sets --git-dir, --work-tree or GIT_DIR")
             continue
         d = running
-        for c in _DIR_OPT.findall(seg.split("push", 1)[0]):
+        for c in _DIR_OPT.findall(seg[:gp.end() - len("push")]):   # NOT seg.split("push"): a folder name can contain "push"
             arg = _unquote(c)
-            if re.search(r"[$`]|\$\(", arg):
+            if _folder_is_unresolvable(arg):
                 ambiguous = True
+                _AMBIGUOUS_WHY.append(f"`git -C {arg}` names a folder built from a variable or command")
                 break
-            arg = os.path.expanduser(arg)
+            arg = _to_native_path(arg)
             d = arg if os.path.isabs(arg) or not d else os.path.join(d, arg)
         else:
             if d and not os.path.isdir(d):
                 ambiguous = True
+                _AMBIGUOUS_WHY.append(f"the folder `{d}` does not exist as this guard sees paths")
             elif d:
                 dirs.append(d)
     return dirs, ambiguous
@@ -1153,6 +1184,15 @@ def main():
     # THE OVERRIDE MUST SAY WHY: `SYNDICATE_ALLOW_RENDER_YAML_PUSH="<reason>"` in the
     # environment. A bare "1" / "true" is refused like no override. With a reason, the
     # push still needs the locks on all three services below.
+    if shape == "render.yaml" and _AMBIGUOUS_WHY:
+        # Could not tell WHICH folder this push runs in: still a block, but say so instead of claiming the push
+        # carries render.yaml (2026-12-23: a clean worktree pushed with `git -C <dir>` was told it did).
+        sys.stderr.write(
+            "BLOCKED: this guard cannot tell which folder this `git push` runs in, so it cannot check the push "
+            "for `render.yaml`.\n  Why: %s.\n"
+            "Run a plain `git push` from INSIDE the worktree (no `cd <dir> &&`, no `git -C <dir>`), or name the folder\n"
+            "with a plain absolute path (`C:\\...` on Windows).\n" % "; ".join(dict.fromkeys(_AMBIGUOUS_WHY)))
+        return 2
     if shape == "render.yaml":
         reason = _render_yaml_push_reason()
         if not reason:

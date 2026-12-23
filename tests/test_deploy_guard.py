@@ -721,3 +721,58 @@ def test_render_yaml_push_allowed_with_a_reason_and_all_three_locks(git_root):
     result = run_hook(git_root, "git push origin main", **RENDER_YAML_REASON)
     assert result.returncode == ALLOW
     assert b"a deliberate blueprint change" in result.stderr, "the reason must be echoed for the record"
+
+
+# ---- the guard's own path handling: Windows / Git Bash spellings, and an honest message when it cannot tell ----
+
+def _guard_namespace():
+    """The hook's functions without running main(): everything above the final `try: sys.exit(main())`."""
+    src = HOOK.read_text(encoding="utf-8").split("\ntry:\n    sys.exit(main())")[0]
+    ns = {"__name__": "deploy_guard_under_test"}
+    exec(compile(src, str(HOOK), "exec"), ns)
+    return ns
+
+
+@pytest.mark.parametrize("raw,expect", [
+    ("/c/Users/me/work", "C:\\Users\\me\\work"),
+    ("/mnt/d/proj dir/x", "D:\\proj dir\\x"),
+    ("C:\\Users\\me", "C:\\Users\\me"),
+    ("C:/Users/me", "C:\\Users\\me"),
+])
+def test_windows_and_git_bash_folders_resolve_to_the_native_spelling(raw, expect):
+    assert _guard_namespace()["_to_native_path"](raw, nt=True) == expect
+
+
+def test_home_spellings_expand(monkeypatch):
+    monkeypatch.setenv("HOME", "/home/me")
+    f = _guard_namespace()["_to_native_path"]
+    assert f("~/work", nt=False) == "/home/me/work"
+    assert f("$HOME/work", nt=False).endswith("/work") and "$" not in f("$HOME/work", nt=False)
+
+
+@pytest.mark.parametrize("arg", ["$WT", "$(pwd)/x", "`pwd`/x", "%WT%\\x"])
+def test_other_variables_stay_unresolvable(arg):
+    assert _guard_namespace()["_folder_is_unresolvable"](arg) is True
+
+
+def test_a_folder_name_that_contains_push_is_read_whole(git_root, tmp_path):
+    """`seg.split("push")` cut `-C /x/a_push_b` at the first `push`, so the folder looked missing and a real
+    render.yaml change was blocked for the wrong reason (and a clean one was too)."""
+    wt = tmp_path.parent / "a_push_b_wt"
+    subprocess.run(["git", "worktree", "add", "-q", "--detach", str(wt), "HEAD"], cwd=git_root, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "t@t"], cwd=wt, capture_output=True)
+    subprocess.run(["git", "config", "user.name", "t"], cwd=wt, capture_output=True)
+    (wt / "app.py").write_text("x = 5\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=wt, capture_output=True)
+    subprocess.run(["git", "commit", "-qm", "code only"], cwd=wt, capture_output=True)
+    assert run_hook(git_root, f"git -C {wt} push origin HEAD:refs/heads/b", cwd=git_root).returncode == ALLOW
+
+
+def test_an_unplaceable_push_is_blocked_with_an_honest_message(git_root):
+    """Blocked, but it says it cannot tell which folder, and suggests a plain push from inside the worktree,
+    instead of claiming the push carries render.yaml."""
+    result = run_hook(git_root, "cd /no/such/folder && git push origin HEAD:refs/heads/b", cwd=git_root)
+    assert result.returncode == BLOCK
+    err = result.stderr.decode()
+    assert "cannot tell which folder" in err and "plain `git push`" in err
+    assert "carries `render.yaml`" not in err
