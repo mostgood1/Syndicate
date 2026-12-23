@@ -64,7 +64,7 @@ const r = render ? render[0] : '';
 check('renderGameCards exists', Boolean(render), true);
 check('the rail is narrowed by the rail sport AND the live-edge filter, the picked game always kept',
   /games\.filter\(\(game\) => game\.key === state\.game \|\| \(railSportMatches\(game, railSport\) && edgeMatch\(game\)( && colorMatch\(game\))?\)\)/.test(r), true);
-check('the live-edge counts are taken under the rail sport', /const sportGames = games\.filter\(\(game\) => railSportMatches\(game, railSport\)\);/.test(r)
+check('the live-edge counts are taken under the rail sport', /const sportGames = games\.filter\(\(game\) => railSportMatches\(game, railSport\) && liveOnlyMatch\(game\)\);/.test(r)
   && /tab\.value === "all" \? sportGames\.length/.test(r), true);
 check('the sport counts are taken under the live-edge filter', /railSportOptions\(games\.filter\(edgeMatch\), railSport\)/.test(r), true);
 check('the sport row shows when the rail spans 2+ sports, or while one is picked', /railSports\.size >= 2 \|\| railSport !== "all"/.test(r), true);

@@ -203,6 +203,42 @@ def nhl_prop_trust_note(row: Mapping[str, Any]) -> str | None:
     return None
 
 
+#: NBA lined props, graded pregame against the books' de-vigged consensus (scripts/grade_nba_props_vs_market.py, sheet
+#: rows 2026-10-20..12-22, 11,736 settled rows; findings_2026-12-23_nba_props_vs_market.md). Brier(model) - Brier(book),
+#: CI clustered by date: no lined market is significantly worse than the book, and none is better. Every one spans zero
+#: (points -0.0004 [-0.0014, +0.0007], rebounds +0.0002, assists -0.0006, threes +0.0001, PRA -0.0011, PR -0.0004,
+#: PA +0.0003, RA -0.0006), so the honest line is "Not proven yet", not "Not a bet". Steals, blocks and the double/triple
+#: double have too few two-sided rows to say anything and stay unlabelled. Display only: no row, EV, stake or pick
+#: changes. Absent key = ON (the laptop's web reload cannot add a setting); `off` turns it off.
+NBA_PROP_LABEL_ENV = "SYNDICATE_CHEATSHEET_NBA_PROP_LABEL"
+NBA_UNTRUSTED_PROP_MARKETS: frozenset[str] = frozenset()  # none significantly worse than the book yet
+NBA_UNPROVEN_PROP_MARKETS = frozenset({
+    "points", "rebounds", "assists", "threes", "points rebounds", "points assists", "rebounds assists",
+    "points rebounds assists"})
+NBA_PROP_TRUST_NOTE = "Not a bet. Our numbers for this market have been worse than the sportsbooks' this season."
+NBA_PROP_UNPROVEN_NOTE = "Not proven yet. Don't bet this on our number alone."
+
+
+def _nba_market_key(market: Any) -> str:
+    text = str(market or "").strip().casefold().replace("player_", "")
+    return " ".join(text.replace("_", " ").replace("+", " ").split())
+
+
+def nba_prop_trust_note(row: Mapping[str, Any]) -> str | None:
+    import os
+
+    if str(os.environ.get(NBA_PROP_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return None
+    if str(row.get("sport") or "").lower() != "nba":
+        return None
+    market = _nba_market_key(row.get("market"))
+    if market in NBA_UNTRUSTED_PROP_MARKETS:
+        return NBA_PROP_TRUST_NOTE
+    if market in NBA_UNPROVEN_PROP_MARKETS:
+        return NBA_PROP_UNPROVEN_NOTE
+    return None
+
+
 def skill_note(model_skill: Mapping[str, Any] | None) -> str | None:
     """One plain line from `projection.model_skill`: does the model beat, tie or lose to the book in this market?"""
     if not isinstance(model_skill, Mapping):
@@ -369,7 +405,7 @@ def price_check(row: Mapping[str, Any], form_values: Sequence[float] | None) -> 
     if p_model is not None and p_market is not None and abs(p_model - p_market) * 100 >= MODEL_LEAN_PP:
         lean = "above" if p_model > p_market else "below"
         reasons.append(f"model {p_model:.0%} vs market {p_market:.0%} ({lean})")
-    trust = ncaaf_prop_trust_note(row) or nhl_prop_trust_note(row)
+    trust = ncaaf_prop_trust_note(row) or nhl_prop_trust_note(row) or nba_prop_trust_note(row)
     if trust:
         reasons.insert(0, trust)  # first, so it reads before any streak or model lean on the same row
     note = None if trust else skill_note(proj.get("model_skill"))
