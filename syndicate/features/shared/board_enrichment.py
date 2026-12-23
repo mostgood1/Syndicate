@@ -1420,6 +1420,7 @@ def _enforce_live_edge_policy(grid: list) -> dict:
     withheld = 0
     kickoff_hits = 0
     kickoff_fallback = _kickoff_fallback_enabled()
+    kickoff_extra_sports = _kickoff_fallback_extra_sports() if kickoff_fallback else frozenset()
     now = datetime.now(timezone.utc)
     reasons: dict[str, int] = {}
     for row in grid:
@@ -1432,11 +1433,15 @@ def _enforce_live_edge_policy(grid: list) -> dict:
         if not isinstance(projection, dict):
             continue
         has_edge = projection.get("edge_vs_market_pct") is not None or projection.get("edge_vs_line") is not None
-        in_scope = str(row.get("sport") or "").strip().lower() in LIVE_PROBABILITY_WITHHELD_SPORTS
+        sport_key = str(row.get("sport") or "").strip().lower()
+        in_scope = sport_key in LIVE_PROBABILITY_WITHHELD_SPORTS
+        # EDGE-ONLY kickoff fallback for sports listed in SYNDICATE_LIVE_EDGE_KICKOFF_FALLBACK_SPORTS (absent = none):
+        # same clock check, but the probability is NOT withheld (that stays NFL / NCAAF / NCAAB / WNCAAB's decision).
+        edge_only_kickoff = kickoff_fallback and sport_key in kickoff_extra_sports
         if not has_edge and not in_scope:
             continue
         reason = live_edge_unavailable_reason(row)
-        if not reason and in_scope and kickoff_fallback:
+        if not reason and kickoff_fallback and (in_scope or (edge_only_kickoff and has_edge)):
             reason = _kickoff_passed_reason(row, now=now)
             if reason:
                 kickoff_hits += 1
@@ -1478,6 +1483,20 @@ _KICKOFF_FALLBACK_GRACE_SECONDS = 120
 
 def _kickoff_fallback_enabled() -> bool:
     return str(os.environ.get(KICKOFF_FALLBACK_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+KICKOFF_FALLBACK_SPORTS_ENV = "SYNDICATE_LIVE_EDGE_KICKOFF_FALLBACK_SPORTS"
+
+
+def _kickoff_fallback_extra_sports() -> frozenset:
+    """Sports OUTSIDE `LIVE_PROBABILITY_WITHHELD_SPORTS` that also get the kickoff check on their EDGE (lane
+    board-memory-owner, 2026-12-23, coordinator ask after the NBA props tip-off read: 11 of 17,289 NBA prop sightings
+    on 12-21 read `pregame` after tip-off and kept their edge until the 2 h stale-kickoff backstop). Comma list,
+    e.g. `nba`; absent = empty = today's behaviour. Needs `SYNDICATE_LIVE_EDGE_KICKOFF_FALLBACK` on as well. Removes
+    edges, so loading it is a betting change (risk reduction). The probability is never withheld for these sports.
+    """
+    raw = str(os.environ.get(KICKOFF_FALLBACK_SPORTS_ENV) or "")
+    return frozenset(part.strip().lower() for part in raw.split(",") if part.strip())
 
 
 def _kickoff_passed_reason(row: dict, *, now: datetime) -> str | None:
