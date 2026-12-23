@@ -17,6 +17,7 @@ from syndicate.features.nba.sources import load_json
 from syndicate.features.nba.sources import market_label
 from syndicate.features.nba.sources import processed_path
 from syndicate.features.shared.basketball_market_board import basketball_game_state
+from syndicate.features.shared.cheat_sheets import nba_prop_trust_note
 from syndicate.features.shared.rank_board import build_rank_page_context
 from syndicate.features.shared.top_props_board import build_top_props_page_context
 
@@ -43,6 +44,17 @@ def _clear_player_filter(filters: dict[str, str]) -> dict[str, str]:
     cleared_filters = dict(filters)
     cleared_filters["player"] = ""
     return cleared_filters
+
+
+# The top-by-game artifact names a play's market by stat code; the cheat sheets' label table speaks in words.
+_STAT_WORDS = {"pts": "points", "reb": "rebounds", "ast": "assists", "threes": "threes", "pr": "points rebounds",
+               "pa": "points assists", "ra": "rebounds assists", "pra": "points rebounds assists"}
+
+
+def _page_grade_note(top_play: dict[str, Any]) -> str | None:
+    """Same label as the cheat sheet (display only; `SYNDICATE_CHEATSHEET_NBA_PROP_LABEL=off` turns both off)."""
+    word = _STAT_WORDS.get(str(top_play.get("market") or "").strip().casefold())
+    return nba_prop_trust_note({"sport": "nba", "market": word}) if word else None
 
 
 def _cards_from_summary(
@@ -90,6 +102,9 @@ def _cards_from_summary(
                 "href_label": "Player focus" if card_href else None,
             }
         )
+        grade_note = _page_grade_note(top_play)
+        if grade_note:
+            cards[-1]["metrics"].append({"label": "Our grade", "value": grade_note})
         if len(cards) >= limit:
             return cards
     return cards
