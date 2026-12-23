@@ -897,7 +897,7 @@ def _target_services(cmd, shape):
     return tuple(found)
 
 
-def _push_carries_render_yaml(root):
+def _push_carries_render_yaml(root, cwd=""):
     """True only when we can PROVE the push carries render.yaml. Unknown -> False.
 
     An unknown must NOT land on the blocking branch HERE: git can be slow,
@@ -905,15 +905,31 @@ def _push_carries_render_yaml(root):
     could not run `git` is a guard that gets removed the same afternoon. This is
     deliberately the one place the guard is permissive about its own ignorance --
     it is choosing which shape to guard, not deciding an outcome.
+
+    WHICH repo: the one the push runs in. `cwd` is the Bash tool's working
+    directory (a session worktree); `root` is CLAUDE_PROJECT_DIR, which can be the
+    PRIMARY tree, hundreds of commits behind, while the commits being pushed live in
+    the worktree. Asking only the primary tree compared the wrong HEAD (2026-12-23,
+    NCAAF games lane). `cwd` first, then `root`.
+
+    WHICH commits: THREE dots, the diff from the MERGE-BASE to HEAD, i.e. only what
+    this branch adds. Two dots diffed the two TIPS, so a render.yaml commit that
+    landed on origin/main after the branch was cut (PR 349) counted as part of the
+    push and blocked a lanes.md-only branch.
     """
-    for rev in ("@{upstream}..HEAD", "origin/main..HEAD"):
-        try:
-            out = subprocess.run(["git", "diff", "--name-only", rev],
-                                 cwd=root, capture_output=True, timeout=8)
-            if out.returncode == 0:
-                return "render.yaml" in out.stdout.decode("utf-8", "replace")
-        except Exception:
-            continue
+    dirs = []
+    for d in (cwd, root):
+        if d and d not in dirs and os.path.isdir(d):
+            dirs.append(d)
+    for d in dirs:
+        for rev in ("@{upstream}...HEAD", "origin/main...HEAD"):
+            try:
+                out = subprocess.run(["git", "diff", "--name-only", rev],
+                                     cwd=d, capture_output=True, timeout=8)
+                if out.returncode == 0:
+                    return "render.yaml" in out.stdout.decode("utf-8", "replace")
+            except Exception:
+                continue
     return False
 
 
@@ -1038,7 +1054,7 @@ def main():
         kind, shape = "a Render deploy (POST to the deploys endpoint)", "deploy"
     elif _python_post_to_deploys(cmd):
         kind, shape = "a Render deploy (a Python/JS POST to the deploys endpoint)", "deploy"
-    elif GIT_PUSH.search(cmd) and _push_carries_render_yaml(root):
+    elif GIT_PUSH.search(cmd) and _push_carries_render_yaml(root, str(payload.get("cwd") or "")):
         kind, shape = ("a push carrying `render.yaml`, which fires `blueprint_sync` and "
                        "APPLIES TO PRODUCTION even though autoDeploy is off"), "render.yaml"
     else:
