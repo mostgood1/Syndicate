@@ -1153,6 +1153,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: unit tests: per-day/per-job buckets, 40-day prune, NBA/WNBA seams record; no paid API call made
 - Blocked by: none
 
+### ncaaf-games — OPEN — opened 2026-12-22 — session ncaaf-games-owner
+- Area: ncaaf-games
+- Goal: Own NCAAF game markets (ML/spread/total/interval, pregame+live): sim, feeds, grades. First item: bowl/postseason totals bias fix, default-off, per-cell graded. Owed: bowl display guard check, R6 bowl prereg, #835 residuals, #808 refit.
+- Files: syndicate/features/ncaaf/postseason.py,syndicate/features/ncaaf/game_projections.py
+- Hypothesis: n/a
+- Falsification test: n/a
+- Verification: 
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
