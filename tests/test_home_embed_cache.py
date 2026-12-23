@@ -33,6 +33,14 @@ def _clean_cache(monkeypatch, tmp_path):
                         lambda key: str(tmp_path / f"embed_{key.replace(':', '_').replace('=', '_')}.json"),
                         raising=False)
     yield
+    # A background refresh a test spawned (`_spawn_home_embed_refresh`) holds its key's lock until it has stored
+    # its result. Without this wait it finished DURING THE NEXT TEST and stored into that test's fresh
+    # `_HOME_EMBED_CACHE`, so the next test's first call was a cache hit that wrote no file and its
+    # `os.utime(path)` raised FileNotFoundError (PR 359, 2026-12-23). Wait here, while this test's patches
+    # are still in place, so the thread stores into THIS test's cache and path.
+    for lock in list(intel._HOME_EMBED_LOCKS.values()):
+        if lock.acquire(timeout=10):
+            lock.release()
 
 
 def _payload(n=3, tag="a"):

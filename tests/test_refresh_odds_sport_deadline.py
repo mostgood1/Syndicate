@@ -391,7 +391,9 @@ def test_a_pregame_generation_past_its_deadline_keeps_the_run_and_cools_the_next
     })
     started = time.monotonic()
     summary = ros._build_summary(_args("nhl,after", phase="pregame"))
-    assert time.monotonic() - started < 30, "the generation deadline, not the 1,800 s run-wide one"
+    # 300 s, not 30 s: this bound only has to tell the generation deadline from the 1,800 s run-wide one, and a
+    # loaded CI runner (35-minute suite runs, 2026-12-23) overran 30 s on scheduling alone.
+    assert time.monotonic() - started < 300, "the generation deadline, not the 1,800 s run-wide one"
     by = _steps_by_sport(summary)
     assert by["after"]["ok"] is True and by["nhl"]["ok"] is False
     assert [s.get("timed_out", False) for s in by["nhl"]["refresh_steps"]] == [False, True]
