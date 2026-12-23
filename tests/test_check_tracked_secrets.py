@@ -50,3 +50,9 @@ def test_every_occurrence_is_reported_not_just_the_first() -> None:
     found = cts.scan_text("spec.json", text)
     assert len(found) == 3
     assert len({line for _, line, _ in found}) == 3
+
+
+def test_no_secret_value_is_tracked_in_this_repo() -> None:
+    """The gate itself: runs in the pytest-baseline CI job, prints names only."""
+    root = Path(cts.__file__).resolve().parent.parent
+    assert cts.main(["--root", str(root)]) == 0
