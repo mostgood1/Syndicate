@@ -35,7 +35,7 @@ services:
       - key: ADMIN_TOKEN
         generateValue: true
       - key: ODDS_API_KEY
-        value: 77ae1c35140c82da1675af85dde36a44
+        sync: false
       # Ask the Syndicate LLM briefings (Claude API). Set the value in the
       # Render dashboard; when absent the endpoint serves snapshot-only
       # responses (no error, no LLM call).
@@ -288,7 +288,7 @@ services:
           type: web
           envVarKey: ADMIN_TOKEN
       - key: ODDS_API_KEY
-        value: 77ae1c35140c82da1675af85dde36a44
+        sync: false
       - key: SYNDICATE_REFRESH_LAUNCH_MODE
         value: detached_subprocess
       - key: SYNDICATE_WEB_DYNO
@@ -761,7 +761,7 @@ services:
           type: web
           envVarKey: ADMIN_TOKEN
       - key: ODDS_API_KEY
-        value: 77ae1c35140c82da1675af85dde36a44
+        sync: false
       - key: SYNDICATE_REFRESH_LAUNCH_MODE
         value: detached_subprocess
       - key: SYNDICATE_WEB_DYNO

@@ -159,7 +159,7 @@ def test_warn_only_before_enforce_date_then_fails(tmp_path):
 def test_the_real_registry_is_well_formed():
     """Every row of the checked-in owners.md parses, and owner/caretaker resolve."""
     areas = cao.parse_owners((REPO / ".syndicate" / "owners.md").read_text(encoding="utf-8"))
-    assert len(areas) == 16
+    assert len(areas) == 30
     owners = [r["owner"] for r in areas.values() if r["owner"]]
     assert len(owners) == len(set(owners))
     for slug, row in areas.items():

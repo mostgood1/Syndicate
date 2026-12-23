@@ -151,6 +151,30 @@ def side_prob(p_over: float | None, side: str) -> float | None:
     return None
 
 
+#: NCAAF lined props the full-season grade (findings_2026-12-23_ncaaf_lined_props_vs_market.md, FIT weeks 1-8, TEST
+#: weeks 9-15, 200+ games each) found significantly WORSE than the de-vigged book. Display only: no row, EV, stake or
+#: pick changes. Passing yards / passing TDs had no verdict and are not held. Absent key = ON; `off` turns it off.
+NCAAF_PROP_LABEL_ENV = "SYNDICATE_CHEATSHEET_NCAAF_PROP_LABEL"
+NCAAF_UNTRUSTED_PROP_MARKETS = frozenset({"receiving yards", "rushing yards", "receptions"})
+#: Same words as the NFL props page label (PR 354), so one message reads the same everywhere.
+NCAAF_PROP_TRUST_NOTE = "Not a bet. Our numbers for this market have been worse than the books' this season."
+
+
+def ncaaf_prop_trust_note(row: Mapping[str, Any]) -> str | None:
+    import os
+
+    if str(os.environ.get(NCAAF_PROP_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return None
+    proj = row.get("projection") if isinstance(row.get("projection"), Mapping) else {}
+    is_ncaaf = (str(row.get("sport") or "").lower() == "ncaaf"
+                or str(proj.get("basis") or "").startswith("ncaaf_prop_"))
+    if not is_ncaaf:
+        return None
+    if str(row.get("market") or "").strip().casefold() not in NCAAF_UNTRUSTED_PROP_MARKETS:
+        return None
+    return NCAAF_PROP_TRUST_NOTE
+
+
 def skill_note(model_skill: Mapping[str, Any] | None) -> str | None:
     """One plain line from `projection.model_skill`: does the model beat, tie or lose to the book in this market?"""
     if not isinstance(model_skill, Mapping):
@@ -317,7 +341,10 @@ def price_check(row: Mapping[str, Any], form_values: Sequence[float] | None) -> 
     if p_model is not None and p_market is not None and abs(p_model - p_market) * 100 >= MODEL_LEAN_PP:
         lean = "above" if p_model > p_market else "below"
         reasons.append(f"model {p_model:.0%} vs market {p_market:.0%} ({lean})")
-    note = skill_note(proj.get("model_skill"))
+    trust = ncaaf_prop_trust_note(row)
+    if trust:
+        reasons.insert(0, trust)  # first, so it reads before any streak or model lean on the same row
+    note = None if trust else skill_note(proj.get("model_skill"))
     if note:
         reasons.append(note)
     return PriceCheck(p_market, p_model, p_post, price, quote.get("bookmaker"), ev_m, ev_mod, ev_post, form5, form10,

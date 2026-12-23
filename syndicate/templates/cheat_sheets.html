@@ -142,6 +142,8 @@ td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .chip.beta { color: var(--bg0); background: var(--accent2); vertical-align: 4px; }
 .chip.one_sided_fair { color: var(--viz-model); background: color-mix(in srgb, var(--viz-model) 14%, transparent); }
 .chip.suspect_price { color: var(--viz-price); background: color-mix(in srgb, var(--red) 14%, transparent); }
+.chip.heldmk { color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); border: 1px solid var(--red); }
+.chip.muted { opacity: .4; }
 .chip.held_out { color: var(--v-neutral); background: var(--v-neutral-bg); }
 table.every td { vertical-align: middle; }
 .vsr { font-weight: 700; white-space: nowrap; } .vsr.hit { color: var(--accent); } .vsr.miss { color: var(--price); }
@@ -325,8 +327,9 @@ const VERDICT = {value: "Value", streak_with_room: "Hot streak", streak_priced_i
 // in the data; the page says what was measured: the count, and the EV against the fair price.
 const STREAKS = new Set(["streak_with_room", "streak_priced_in"]);
 function verdictChip(c) {
-  if (STREAKS.has(c.verdict)) return `<span class="chip streak_priced_in">Hot streak${c.form5 && c.form5.games ? ` ${c.form5.hits}/${c.form5.games}` : ""}</span>`;
-  return `<span class="chip ${esc(c.verdict)}">${VERDICT[c.verdict] || esc(c.verdict)}</span>`;
+  const mute = isHeld(c) ? " muted" : "";   // a held market: one message, so the verdict chip is dimmed, not changed
+  if (STREAKS.has(c.verdict)) return `<span class="chip streak_priced_in${mute}">Hot streak${c.form5 && c.form5.games ? ` ${c.form5.hits}/${c.form5.games}` : ""}</span>`;
+  return `<span class="chip ${esc(c.verdict)}${mute}">${VERDICT[c.verdict] || esc(c.verdict)}</span>`;
 }
 const STATE = {sport: null, game: null, view: new URLSearchParams(location.search).get("view") === "reconciled" ? "reconciled" : "pregame"};
 
@@ -364,6 +367,10 @@ function venueText(x, bookPrice) {
   return parts.length ? `<span class="vx" title="The exchanges' price for this same bet, before any exchange fee">Exchanges: ${parts.join(" · ")}</span>` : "";
 }
 const postedChip = r => r.posted ? `<span class="chip posted no-export" title="On a graphic exported at ${esc(ctTime(r.posted.at))}: ${esc(odds(r.posted.price))} ${esc(r.posted.book || "")}">Posted ${esc(ctTime(r.posted.at))}</span>` : "";
+// A held market (the model has been worse than the books'): a plain chip on EVERY row of it, streak rows included.
+const trustChip = c => (c.reasons && c.reasons[0] && String(c.reasons[0]).indexOf("Not a bet.") === 0)
+  ? `<span class="chip heldmk" title="${esc(c.reasons[0])}">Not a bet</span>` : "";
+const isHeld = c => !!trustChip(c);
 function propRow(r, i) {
   const c = r.check, dvp = r.dvp ? ` · opp allows the ${ordinal(r.dvp.nth_most)} most ${esc(String(r.dvp.stat).replace("_", " "))} to ${esc(r.pos)}` : "";
   const ev = c.verdict === "one_sided_fair" ? null : c.ev_market;     // price vs fair -- never the streak-adjusted number
@@ -372,7 +379,7 @@ function propRow(r, i) {
   const live = started(r.commence_time) ? `<span class="chip started">Started</span>` : "";
   return `<div class="prop"${i != null ? ` data-ri="${i}"` : ""}>
     <div class="who">${face(r)}
-      <div class="line1">${verdictChip(c)}${live}<b>${esc(r.player)}</b>${r.pos ? `<span class="pos">${esc(r.pos)}</span>` : ""}${postedChip(r)}${card}</div>
+      <div class="line1">${verdictChip(c)}${trustChip(c)}${live}<b>${esc(r.player)}</b>${r.pos ? `<span class="pos">${esc(r.pos)}</span>` : ""}${postedChip(r)}${card}</div>
       <div class="meta">${clubLine(r)}${r.kickoff_ct ? ` · <span class="kick">${esc(r.kickoff_ct)}</span>` : ""}${dvp}${r.injury ? " · " + esc(r.injury) : ""}</div>
       <div class="bet">${esc(betText(r))} · ${odds(c.price)} ${esc(c.book || "")}${r.venue ? " · " + venueText(r, c.price) : ""}</div></div>
     <div>${strip(c)}<div class="nums"><span>price <b>${pct(implied(c.price))}</b></span><span>fair <b>${pct(c.p_market)}</b></span><span>model <b>${pct(c.p_model)}</b></span><span>form-adj <b>${pct(c.p_posterior)}</b></span></div></div>
@@ -742,7 +749,7 @@ function clubLine(r) {
 function playerCell(r, withPos) {
   const team = r.team_name || r.team;
   const clubs = [team ? `<b>${esc(team)}</b>` : "", r.opponent ? `vs ${esc(r.opponent)}` : "", r.league ? esc(r.league) : ""].filter(Boolean).join(" · ");
-  return `<span class="ep">${miniFace(r)}<span class="pn"><span>${esc(r.player)}${withPos && r.pos ? ` <span class="pos">${esc(r.pos)}</span>` : ""}${postedChip(r)}</span>${clubs ? `<span class="clubs">${clubs}</span>` : ""}</span></span>`;
+  return `<span class="ep">${miniFace(r)}<span class="pn"><span>${esc(r.player)}${withPos && r.pos ? ` <span class="pos">${esc(r.pos)}</span>` : ""}${postedChip(r)}${trustChip(r.check || {})}</span>${clubs ? `<span class="clubs">${clubs}</span>` : ""}</span></span>`;
 }
 const matchupLine = g => `${img(src(g.away_logo_src, g.away_logo))}${esc(g.away_team || "")} @ ${img(src(g.home_logo_src, g.home_logo))}${esc(g.home_team || g.matchup || "")}`;
 function gamesBlock(d, games) {

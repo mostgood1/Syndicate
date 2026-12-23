@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
@@ -591,6 +591,16 @@ def _board_summary_sentence(rows: Any, excluded_negative: int | _BoardExclusion 
             if label and label not in sports:
                 sports.append(label)
         n = len(items)
+        if exclusion.graded_headline:
+            leads = sum(1 for row in items if row.get("headline_tier") == "lead")
+            if leads == 0:
+                return (
+                    "No bet stands out right now: none of the board's picks has a proven record of beating the "
+                    "market together with a price checked in the last 45 minutes. The picks below are the board's "
+                    "own, shown for reference and labelled with why each is not a lead."
+                )
+            sentence = f"{leads} bet{'' if leads == 1 else 's'} stand out (proven record and a fresh price); the rest are below the line."
+            return sentence
         sentence = f"Showing the board's top {n} suggested bet{'' if n == 1 else 's'}"
         if sports:
             sentence += f" across {', '.join(sports[:4])}" if len(sports) > 1 else f" in {sports[0]}"
@@ -1345,6 +1355,169 @@ _NOT_PICKED_REASON_TEXT = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Ask headline honesty (two switches, both default-off; lane intelligence-owner, 2026-12-22, Amyn bets by hand
+# from these answers). Absent = off = today's answers, byte for byte.
+#
+#   SYNDICATE_ASK_GRADED_HEADLINE  Lead ONLY with board picks whose cell has a PROVEN_BEATS shared grade
+#       (`cell_grades.grade_for`, the one rule the rail, bet slip and scorecard read) AND a price checked within
+#       `_STALE_QUOTE_SECONDS` (Ask's existing stale-quote line; no new threshold). Everything else still shows,
+#       below the line and labelled with its own grade. None qualify -> "No bet stands out right now".
+#       Changes which picks the user is shown, so it is a BETTING CHANGE: load only with the user's LOAD YES.
+#   SYNDICATE_ASK_HONEST_NO_MATCH  A question the board cannot answer says so (no game for that team tonight, here
+#       are tonight's games) and the few it never answers (model accuracy, stake size, parlays) are declined
+#       plainly instead of being answered with the generic top 5. Display only.
+# ---------------------------------------------------------------------------
+_ASK_GRADED_HEADLINE_ENV = "SYNDICATE_ASK_GRADED_HEADLINE"
+_ASK_HONEST_NO_MATCH_ENV = "SYNDICATE_ASK_HONEST_NO_MATCH"
+# SYNDICATE_ASK_HOLD_OUT_AGREES (default-off; a betting change: it removes picks Ask would show). Ask drops the same
+# pregame totals the cheat sheets hold out (`cheat_sheets.held_out_market`, keyed by SYNDICATE_SHEETS_HOLD_OUT_PREGAME_TOTALS
+# in the WEB env too), so "NCAAB sheet has 0 totals picks" and "Ask's NCAAB best bets" cannot disagree. Measured
+# 2026-12-22: the sheet had none; Ask's NCAAB headline led with under 165.5 North Dakota St @ CSU Northridge.
+_ASK_HOLD_OUT_AGREES_ENV = "SYNDICATE_ASK_HOLD_OUT_AGREES"
+
+
+def _switch_on(name: str) -> bool:
+    import os
+
+    return str(os.environ.get(name) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _graded_headline_enabled() -> bool:
+    return _switch_on(_ASK_GRADED_HEADLINE_ENV)
+
+
+def _honest_no_match_enabled() -> bool:
+    return _switch_on(_ASK_HONEST_NO_MATCH_ENV)
+
+
+def _headline_cell_key(row: Mapping[str, Any]) -> str:
+    live = bool(row.get("is_live")) or str(row.get("game_state") or "").strip().lower() == "live"
+    segment = str(row.get("segment") or "").strip().lower() or "full"
+    return f"{str(row.get('sport') or '').strip().lower()}|{str(row.get('market') or '').strip().lower()}|{segment}|" + (
+        "live" if live else "pregame"
+    )
+
+
+def _headline_tier(row: Mapping[str, Any], quote_age_seconds: float | None, doc: Any) -> tuple[bool, str]:
+    """(leads, note). A lead needs a PROVEN_BEATS shared grade AND a price checked recently; the note says which
+    leg failed, in the words a bettor reads. Unknown fails closed: no grade doc, no cell, no age = not a lead."""
+    from syndicate.features.shared import cell_grades
+
+    grade = None
+    try:
+        grade = cell_grades.grade_for(_headline_cell_key(row), doc=doc) if doc else None
+    except Exception:  # noqa: BLE001 - a display tag never breaks an answer
+        grade = None
+    status = str((grade or {}).get("status") or "")
+    graded = status == cell_grades.PROVEN_BEATS
+    fresh = quote_age_seconds is not None and quote_age_seconds < _STALE_QUOTE_SECONDS
+    if graded and fresh:
+        return True, str((grade or {}).get("line") or "Graded as beating the market.")
+    reasons: list[str] = []
+    if not graded:
+        reasons.append(
+            f"no proven record: {(grade or {}).get('line')}" if grade else "no graded record for this kind of bet yet"
+        )
+    if not fresh:
+        reasons.append(
+            "price last checked " + (f"{int(quote_age_seconds // 60)} minutes ago" if quote_age_seconds is not None else "at an unknown time")
+        )
+    return False, "Not a lead — " + "; ".join(reasons) + "."
+
+
+_DECLINES = (
+    (re.compile(r"last \d+ (games|matches)|recent form|how has .{2,40} (played|been playing)|game log", re.I),
+     "This is a question about recent form, not a bet. Whatever games Ask found for who you named are in the table "
+     "below; the board's top bets are not shown, because they are not an answer to it."),
+    (re.compile(r"\bparlay|\bsgp\b|same[- ]game", re.I),
+     "Ask doesn't build parlays. The cheat sheets page has a same-game-parlay section with an estimated price and EV for each."),
+    (re.compile(r"\bstake\b|\bbankroll\b|\bkelly\b|how much (should|do|to) (i |you )?(bet|wager|risk|put)", re.I),
+     "Ask doesn't size bets. It shows the price, edge and EV of a pick, not a stake: set the amount from your own bankroll rule."),
+    (re.compile(r"\baccura|track record|scorecard|how (good|well) (is|are) the (model|sim)", re.I),
+     "Ask doesn't compute model accuracy. The Model Scorecard page grades each model by sport and market, and the cheat sheets page shows each section's record."),
+)
+
+
+def _decline_text(question: str) -> str | None:
+    for pattern, text in _DECLINES:
+        if pattern.search(question or ""):
+            return text
+    return None
+
+
+def _honest_no_match_note(question: str, matchups: tuple[str, ...]) -> str:
+    note = f"Nothing on tonight's board matches “{question.strip()}” — no game or bet for what you named."
+    if matchups:
+        shown = list(matchups[:8])
+        more = f" and {len(matchups) - len(shown)} more" if len(matchups) > len(shown) else ""
+        note += " Games on the board: " + "; ".join(shown) + more + "."
+    return note
+
+
+def _quiet_alternatives(doc: Any = None) -> dict[str, Any]:
+    """What to show when no board pick leads: the rail rules and cheat-sheet sections that ARE proven right now.
+
+    Reads only grades the other pages already use (`cell_grades` rows: `rail:` rules from the strict live reads,
+    `sheet:` rows from the cheat sheets' scorecard) and keeps PROVEN_BEATS. No grade is made here. The live rail
+    decides which GAMES meet a rule, so this names the rules and sends the reader to the rail; it does not claim a
+    game is green. Today's sheet bets of a proven section are listed with the section's record."""
+    out: dict[str, Any] = {"live_rules": [], "sheet_sections": [], "sheet_bets": []}
+    try:
+        from syndicate.features.shared import cell_grades
+
+        doc = doc if doc is not None else cell_grades.load_latest()
+        for row in (doc or {}).get("rows") or []:
+            if str(row.get("status")) != cell_grades.PROVEN_BEATS:
+                continue
+            rule = str(row.get("rule") or "")
+            if rule.startswith("rail:"):
+                out["live_rules"].append({"rule": rule[5:], "line": cell_grades.reason_line(row)})
+            elif rule.startswith("sheet:"):
+                section = rule[6:].split("@", 1)[0]
+                sport = str(row.get("cell_key") or "").split("|", 1)[0]
+                out["sheet_sections"].append({"sport": sport, "section": section, "line": cell_grades.reason_line(row)})
+    except Exception:  # noqa: BLE001 - a display add-on never breaks an answer
+        return out
+    try:
+        from syndicate.blueprints import ask_the_syndicate_data as data
+        from syndicate.features.shared.timezone import central_today_iso
+
+        day = central_today_iso()
+        for item in out["sheet_sections"]:
+            sheet = data._cheat_sheet_read_json(f"{data._cheat_sheet_root()}/{item['sport']}/{day}.json")
+            if not sheet or item["section"] != "picks":
+                continue
+            for pick in sorted([p for p in (sheet.get("picks") or []) if isinstance(p, dict)],
+                               key=lambda p: -float(p.get("ev_pct") or 0.0))[:3]:
+                out["sheet_bets"].append({
+                    "sport": item["sport"], "section": "picks", "record": item["line"],
+                    "bet": f"{pick.get('display_name') or pick.get('player_name') or pick.get('matchup')} {pick.get('bet')}",
+                    "price": pick.get("price"), "book": pick.get("book")})
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _quiet_alternatives_sentence(alt: Mapping[str, Any]) -> str:
+    parts: list[str] = []
+    rules = alt.get("live_rules") or []
+    if rules:
+        parts.append("Live rail rules with a proven record right now (the rail shows which games meet them): "
+                     + "; ".join(f"{r['rule']} — {r['line']}" for r in rules[:4]) + ".")
+    bets = alt.get("sheet_bets") or []
+    if bets:
+        parts.append("Cheat-sheet picks from a section with a proven record: "
+                     + "; ".join(f"{b['sport'].upper()} {b['bet']} ({b['record']})" for b in bets[:3]) + ".")
+    elif alt.get("sheet_sections"):
+        parts.append("Cheat-sheet sections with a proven record: "
+                     + "; ".join(f"{x['sport'].upper()} {x['section']} — {x['line']}" for x in alt["sheet_sections"][:3]) + ".")
+    if not parts:
+        parts.append("The live rail has no rule with a proven record and no cheat-sheet section has one either, "
+                     "so there is no graded alternative to show.")
+    return " ".join(parts)
+
+
 @dataclass(frozen=True)
 class _BoardExclusion:
     """What the board-pick filter left out, kept beside the rows, never on them."""
@@ -1358,6 +1531,12 @@ class _BoardExclusion:
     # because `reasons` keeps the top 3 and the board's own non-picks
     # (~1,950 of 2,000 rows) always crowd it out.
     in_play_left_out: int = 0
+    # Ask headline switches (both default-off; see `_graded_headline_enabled`, `_honest_no_match_enabled`).
+    graded_headline: bool = False
+    graded_leads: int = 0
+    graded_considered: int = 0
+    matchups: tuple[str, ...] = ()
+    held_out_totals: int = 0
 
 
 def _live_buyer_fields(row: Mapping[str, Any], board_date: str) -> dict[str, Any]:
@@ -1441,6 +1620,16 @@ def _board_top_opportunities(
         str(context.get("sport_slug") or context.get("sport") or "").strip().lower()
         or str(routed_sport or "").strip().lower()
     )
+    honest_matchups: tuple[str, ...] = ()
+    if _honest_no_match_enabled():
+        seen: list[str] = []
+        for row in rows:
+            if sport and str(row.get("sport") or "").strip().lower() != sport:
+                continue
+            label = str(row.get("matchup") or "").strip()
+            if label and label not in seen:
+                seen.append(label)
+        honest_matchups = tuple(seen)
     if sport:
         # EXACT match, not a substring test: `"nba" in "wnba"` is True and
         # would answer an NBA question with WNBA rows.
@@ -1463,6 +1652,14 @@ def _board_top_opportunities(
     considered = len(rows)
     not_picked = [row for row in rows if not _is_board_pick(row)]
     rows = [row for row in rows if _is_board_pick(row)]
+    held_out_here = 0
+    if _switch_on(_ASK_HOLD_OUT_AGREES_ENV):
+        from syndicate.features.shared import cheat_sheets as _cs
+
+        kept = [r for r in rows if bool(r.get("is_live")) or str(r.get("game_state") or "").strip().lower() == "live"
+                or not _cs.held_out_market(r.get("sport"), r.get("market"))]
+        held_out_here = len(rows) - len(kept)
+        rows = kept
     reasons: Counter[str] = Counter()
     for row in not_picked:
         if row.get("suggested") is True:
@@ -1478,9 +1675,27 @@ def _board_top_opportunities(
         sport=sport or None,
         reasons=tuple(reasons.most_common(3)),
         in_play_left_out=reasons.get("in_play_market_price_only", 0),
+        matchups=honest_matchups,
+        held_out_totals=held_out_here,
     )
 
     rows.sort(key=_board_pick_rank_key, reverse=True)
+    # GRADED HEADLINE (default-off, a betting change; see `_headline_tier`): leads first, in the board's order, then
+    # the rest below the line. Python's sort is stable, so the board's order holds inside each group.
+    tiers: dict[int, tuple[bool, str]] = {}
+    if _graded_headline_enabled() and rows:
+        try:
+            from syndicate.features.shared import cell_grades
+
+            grade_doc = cell_grades.load_latest()
+        except Exception:  # noqa: BLE001
+            grade_doc = None
+        for row in rows:
+            facts_for_tier = _bet_facts(row, artifact_as_of=payload.get("written_at"))
+            tiers[id(row)] = _headline_tier(row, _to_float(facts_for_tier.get("quote_age_seconds")), grade_doc)
+        rows.sort(key=lambda r: 0 if tiers[id(r)][0] else 1)
+        exclusion = replace(exclusion, graded_headline=True, graded_considered=len(rows),
+                            graded_leads=sum(1 for v in tiers.values() if v[0]))
     top: list[dict[str, Any]] = []
     for rank, row in enumerate(rows[:5], start=1):
         model_pct, market_pct = _board_row_probabilities(row)
@@ -1509,6 +1724,12 @@ def _board_top_opportunities(
                 "confidence": model_pct,
                 "adjusted_score": _to_float(score.get("score")),
                 "source": "layer2_shortlist",
+                **(
+                    {"headline_tier": "lead" if tiers[id(row)][0] else "below_the_line",
+                     "headline_note": tiers[id(row)][1]}
+                    if id(row) in tiers
+                    else {}
+                ),
                 # The board's own flag and this row's place among its picks, so
                 # a reader can match the headline to the board line for line.
                 "suggested": True,
@@ -1622,7 +1843,15 @@ def _market_summary_schema(
         # The snapshot's own summary describes the snapshot's rows, which are
         # not what this answer shows once the board answered.
         summary_text = None
-    if relevance_matched is False and not _is_general_board_question(question) and not sport_scoped_board:
+    declined = _decline_text(question) if _honest_no_match_enabled() else None
+    if declined:
+        # A question Ask never answers is declined in one plain sentence, not answered with the generic top 5.
+        top_opportunities = []
+        summary_text = declined
+    elif relevance_matched is False and not _is_general_board_question(question) and not sport_scoped_board \
+            and _honest_no_match_enabled():
+        summary_text = _honest_no_match_note(question, board_excluded.matchups)
+    elif relevance_matched is False and not _is_general_board_question(question) and not sport_scoped_board:
         # Unlike bet_analysis/matchup_analysis (a single framed "answer"),
         # a market summary is inherently a plural "here's today's board" --
         # less likely to be misread as being about the question's subject,
@@ -1638,6 +1867,12 @@ def _market_summary_schema(
         # look tonight"), which is the case it was written for.
         note = f"No board opportunity matches “{question.strip()}” specifically — showing today's top opportunities instead."
         summary_text = f"{note} {summary_text}".strip() if summary_text else note
+    quiet: dict[str, Any] | None = None
+    if board_opportunities is not None and board_excluded.graded_headline and board_excluded.graded_leads == 0 \
+            and not declined:
+        quiet = _quiet_alternatives()
+        base = summary_text or _board_summary_sentence(top_opportunities, board_excluded)
+        summary_text = f"{base} {_quiet_alternatives_sentence(quiet)}".strip()
     if not summary_text:
         # The not-matched note used to be the only thing populating this
         # field, so suppressing it for general board questions left the
@@ -1654,6 +1889,7 @@ def _market_summary_schema(
         "schema_type": "market_summary",
         "top_opportunities": top_opportunities,
         "relevance_matched": relevance_matched,
+        **({"quiet_alternatives": quiet} if quiet is not None else {}),
         "rationale_summary": {
             "summary": summary_text,
             "analysis_brief": explanation.get("analysis_brief", {}),

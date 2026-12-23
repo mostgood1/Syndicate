@@ -51,9 +51,11 @@ def hook_env(tmp_root: Path, **overrides: str) -> dict:
 
 
 def run_hook(tmp_root: Path, command: str, session_id: str = SESSION,
-             **env_overrides: str) -> subprocess.CompletedProcess:
+             cwd: "Path | None" = None, **env_overrides: str) -> subprocess.CompletedProcess:
     payload = {"tool_name": "Bash", "session_id": session_id,
                "tool_input": {"command": command}}
+    if cwd is not None:
+        payload["cwd"] = str(cwd)
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=json.dumps(payload).encode("utf-8"),
@@ -563,6 +565,102 @@ def _commit(root: Path, name: str, body: str) -> None:
 def test_push_of_code_only_is_allowed(git_root):
     _commit(git_root, "app.py", "x = 2\n")
     assert run_hook(git_root, "git push origin main").returncode == ALLOW
+
+
+def _move_origin_main_with_render_yaml(root: Path) -> None:
+    """origin/main gains a render.yaml commit AFTER this branch was cut (PR 349, 2026-12-23)."""
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=root, capture_output=True, text=True)
+    here = git("rev-parse", "HEAD").stdout.strip()
+    git("checkout", "-q", "--detach", here)
+    (root / "render.yaml").write_text("services:\n  - name: web\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "main moves: render.yaml")
+    moved = git("rev-parse", "HEAD").stdout.strip()
+    git("update-ref", "refs/remotes/origin/main", moved)
+    git("checkout", "-q", "--detach", here)
+
+
+def test_push_is_not_blocked_by_a_render_yaml_change_that_landed_on_main_after_the_branch_was_cut(git_root):
+    """The compare base is the merge-base, not the tip of origin/main. A two-dot diff against a moved
+    origin/main reported main's own render.yaml commit as part of the push and blocked a new branch
+    that touched only lanes.md (NCAAF games lane, 2026-12-23)."""
+    _move_origin_main_with_render_yaml(git_root)
+    (git_root / "app.py").write_text("x = 2\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=git_root, capture_output=True)
+    subprocess.run(["git", "commit", "-qm", "code only"], cwd=git_root, capture_output=True)
+    assert run_hook(git_root, "git push -u origin HEAD:refs/heads/new-branch").returncode == ALLOW
+
+
+def test_push_still_blocks_when_the_branch_itself_carries_render_yaml_and_main_moved(git_root):
+    _move_origin_main_with_render_yaml(git_root)
+    _commit(git_root, "render.yaml", "services:\n  - name: web\n  - name: worker\n")
+    result = run_hook(git_root, "git push -u origin HEAD:refs/heads/new-branch")
+    assert result.returncode == BLOCK
+    assert b"blueprint_sync" in result.stderr
+
+
+def _worktree_of(root: Path, tmp_path: Path) -> Path:
+    """A second checkout of `root`'s repo, the way a session worktree sits beside the primary tree."""
+    wt = tmp_path.parent / (tmp_path.name + "-wt")
+    subprocess.run(["git", "worktree", "add", "-q", "--detach", str(wt), "HEAD"], cwd=root, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "t@t"], cwd=wt, capture_output=True)
+    subprocess.run(["git", "config", "user.name", "t"], cwd=wt, capture_output=True)
+    return wt
+
+
+def test_guard_reads_the_pushing_worktree_not_the_primary_tree(git_root, tmp_path):
+    """CLAUDE_PROJECT_DIR is the primary tree (clean, behind); the render.yaml commit is in the worktree."""
+    wt = _worktree_of(git_root, tmp_path)
+    _commit(wt, "render.yaml", "services:\n  - name: web\n")
+    result = run_hook(git_root, "git push -u origin HEAD:refs/heads/new-branch", cwd=wt)
+    assert result.returncode == BLOCK
+    assert b"blueprint_sync" in result.stderr
+
+
+def test_clean_worktree_is_allowed_when_the_primary_tree_looks_dirty(git_root, tmp_path):
+    """The primary tree carries a render.yaml commit of its own; the pushing worktree does not."""
+    wt = _worktree_of(git_root, tmp_path)
+    _commit(git_root, "render.yaml", "services:\n  - name: web\n")
+    (wt / "app.py").write_text("x = 3\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=wt, capture_output=True)
+    subprocess.run(["git", "commit", "-qm", "code only"], cwd=wt, capture_output=True)
+    assert run_hook(git_root, "git push -u origin HEAD:refs/heads/new-branch", cwd=wt).returncode == ALLOW
+
+
+@pytest.mark.parametrize("form", ["cd {wt} && git push -u origin HEAD:refs/heads/b",
+                                  "git -C {wt} push -u origin HEAD:refs/heads/b",
+                                  "cd '{wt}' ; git push origin HEAD:refs/heads/b",
+                                  "git -C \"{wt}\" push origin HEAD:refs/heads/b"])
+def test_a_push_that_names_its_folder_is_read_in_that_folder(git_root, tmp_path, form):
+    """The shell starts in the (clean) primary tree; the command pushes the worktree that carries render.yaml."""
+    wt = _worktree_of(git_root, tmp_path)
+    _commit(wt, "render.yaml", "services:\n  - name: web\n")
+    result = run_hook(git_root, form.format(wt=wt), cwd=git_root)
+    assert result.returncode == BLOCK, form
+    assert b"blueprint_sync" in result.stderr
+
+
+@pytest.mark.parametrize("form", ["cd {wt} && git push origin HEAD:refs/heads/b",
+                                  "git -C {wt} push origin HEAD:refs/heads/b"])
+def test_a_named_clean_folder_is_allowed_even_when_the_shell_folder_carries_render_yaml(git_root, tmp_path, form):
+    wt = _worktree_of(git_root, tmp_path)
+    _commit(git_root, "render.yaml", "services:\n  - name: web\n")
+    (wt / "app.py").write_text("x = 4\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=wt, capture_output=True)
+    subprocess.run(["git", "commit", "-qm", "code only"], cwd=wt, capture_output=True)
+    assert run_hook(git_root, form.format(wt=wt), cwd=git_root).returncode == ALLOW
+
+
+@pytest.mark.parametrize("form", ["cd $WT && git push origin HEAD:refs/heads/b",
+                                  "git -C $(pwd)/../wt push origin HEAD:refs/heads/b",
+                                  "cd /no/such/folder && git push origin HEAD:refs/heads/b",
+                                  "git --git-dir=/x/.git push origin HEAD:refs/heads/b",
+                                  "GIT_DIR=/x/.git git push origin HEAD:refs/heads/b"])
+def test_a_push_whose_folder_cannot_be_resolved_is_blocked(git_root, form):
+    """Cannot tell which tree is pushed -> block (unlike a diff git cannot run in a KNOWN tree)."""
+    result = run_hook(git_root, form, cwd=git_root)
+    assert result.returncode == BLOCK, form
 
 
 def test_push_carrying_render_yaml_is_blocked(git_root):

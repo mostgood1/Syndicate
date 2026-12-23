@@ -207,6 +207,7 @@ def _inventory_row(player, stat, side, line, odds, p_over, away, home):
 def _props_context(monkeypatch, inventory):
     from syndicate.features.nfl import props
 
+    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "off")  # these tests pin the unlabelled rate view
     monkeypatch.setattr(props, "nfl_props_rows_for_week", lambda season, week, **kw: ([], []))
     monkeypatch.setattr(props, "join_odds_to_sim", lambda odds, sim: list(inventory))
     return props, props.build_nfl_props_page_context(2026, 12)

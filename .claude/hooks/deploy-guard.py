@@ -156,7 +156,12 @@ SCRIPT_RUN = re.compile(
 PS_FILE = re.compile(r"-File\s+['\"]?([^\s'\";|&<>]+\.ps1)['\"]?", re.I)
 DIRECT_SCRIPT = re.compile(r"(?:^|[|;&`(\s])(\.{1,2}[/\\][^\s'\";|&<>]+\.(?:sh|ps1))", re.I)
 _SCRIPT_MAX_BYTES = 512 * 1024
-GIT_PUSH = re.compile(r"\bgit\s+(?:-\S+\s+|--\S+\s+)*push\b", re.I)
+# A global option that TAKES AN ARGUMENT must be skipped WITH its argument: `git -C <dir> push` did not match
+# the old `(?:-\S+\s+)*push` (it stopped at `<dir>`), so such a push was never recognised as a push at all.
+_GIT_ARG = r"""(?:"[^"]*"|'[^']*'|\S+)"""
+GIT_PUSH = re.compile(
+    r"\bgit\s+(?:(?:-[CcO]|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env)"
+    r"(?:\s+|=)" + _GIT_ARG + r"\s+|-\S+\s+)*push\b", re.I)
 
 SERVICE_ARG = re.compile(r"--service[=\s]+['\"]?([A-Za-z0-9._-]+)", re.I)
 # `crn-` MATTERS AS MUCH AS `srv-`. `DEPLOYS_ENDPOINT` below already matched
@@ -897,23 +902,92 @@ def _target_services(cmd, shape):
     return tuple(found)
 
 
-def _push_carries_render_yaml(root):
-    """True only when we can PROVE the push carries render.yaml. Unknown -> False.
+_SEGMENT_SPLIT = re.compile(r"&&|\|\||[;|\n]")
+_PUSH_CD = re.compile(r"^\s*(?:cd|pushd|chdir|set-location|sl)\s+(?:/d\s+)?(" + _GIT_ARG + r")\s*$", re.I)
+_DIR_OPT = re.compile(r"(?:^|\s)-C\s+(" + _GIT_ARG + r")", re.I)
+_REPO_OVERRIDE = re.compile(r"--git-dir\b|--work-tree\b|\bGIT_(?:DIR|WORK_TREE)=", re.I)
 
-    An unknown must NOT land on the blocking branch HERE: git can be slow,
-    detached, or upstream-less, and a guard that blocks every push because it
-    could not run `git` is a guard that gets removed the same afternoon. This is
-    deliberately the one place the guard is permissive about its own ignorance --
-    it is choosing which shape to guard, not deciding an outcome.
+
+def _unquote(s):
+    s = s.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
+        s = s[1:-1]
+    return s
+
+
+def _push_target_dirs(cmd, cwd):
+    """(dirs, ambiguous): the directory each `git push` in `cmd` runs in.
+
+    Follows `cd <dir> &&` segments and `git -C <dir>` in order, from the shell's own cwd. AMBIGUOUS when it
+    cannot tell: a directory built from `$var`, a backtick or `$(...)`, a `--git-dir`/`--work-tree`/`GIT_DIR`
+    override, or a named directory that does not exist. The caller BLOCKS on ambiguous: a guard that reads
+    the wrong folder lets a real render.yaml change through (the one place that choice is NOT permissive).
     """
-    for rev in ("@{upstream}..HEAD", "origin/main..HEAD"):
-        try:
-            out = subprocess.run(["git", "diff", "--name-only", rev],
-                                 cwd=root, capture_output=True, timeout=8)
-            if out.returncode == 0:
-                return "render.yaml" in out.stdout.decode("utf-8", "replace")
-        except Exception:
+    dirs, ambiguous = [], False
+    running = cwd or ""
+    for seg in _SEGMENT_SPLIT.split(cmd):
+        m = _PUSH_CD.match(seg)
+        if m:
+            arg = _unquote(m.group(1))
+            if re.search(r"[$`]|\$\(", arg):
+                ambiguous = True
+                continue
+            arg = os.path.expanduser(arg)
+            running = arg if os.path.isabs(arg) or not running else os.path.join(running, arg)
             continue
+        if not GIT_PUSH.search(seg):
+            continue
+        if _REPO_OVERRIDE.search(seg):
+            ambiguous = True
+            continue
+        d = running
+        for c in _DIR_OPT.findall(seg.split("push", 1)[0]):
+            arg = _unquote(c)
+            if re.search(r"[$`]|\$\(", arg):
+                ambiguous = True
+                break
+            arg = os.path.expanduser(arg)
+            d = arg if os.path.isabs(arg) or not d else os.path.join(d, arg)
+        else:
+            if d and not os.path.isdir(d):
+                ambiguous = True
+            elif d:
+                dirs.append(d)
+    return dirs, ambiguous
+
+
+def _push_carries_render_yaml(root, cwd="", cmd=""):
+    """True when the push carries render.yaml, OR when we cannot tell which tree it pushes from.
+
+    WHICH repo: the one the push runs in. A `cd <dir> &&` or `git -C <dir>` in the command names it; else
+    `cwd` (the Bash tool's working directory, a session worktree), else `root` (CLAUDE_PROJECT_DIR, which can
+    be the PRIMARY tree, hundreds of commits behind, while the commits being pushed live in the worktree).
+    A command naming a directory we cannot resolve BLOCKS: reading the wrong folder would let a real change
+    through. A diff that git cannot run in a KNOWN tree (detached, upstream-less) still allows, as before:
+    git can be slow, and a guard that blocks every push because it could not run `git` gets removed.
+
+    WHICH commits: THREE dots, the diff from the MERGE-BASE to HEAD, i.e. only what this branch adds. Two dots
+    diffed the two TIPS, so a render.yaml commit that landed on origin/main after the branch was cut (PR 349)
+    counted as part of the push and blocked a lanes.md-only branch (2026-12-23, NCAAF games lane).
+    """
+    named, ambiguous = _push_target_dirs(cmd, cwd)
+    if ambiguous:
+        return True
+    dirs = []
+    for d in (named or [cwd, root]):
+        if d and d not in dirs and os.path.isdir(d):
+            dirs.append(d)
+    for d in dirs:
+        for rev in ("@{upstream}...HEAD", "origin/main...HEAD"):
+            try:
+                out = subprocess.run(["git", "diff", "--name-only", rev],
+                                     cwd=d, capture_output=True, timeout=8)
+                if out.returncode == 0:
+                    if "render.yaml" in out.stdout.decode("utf-8", "replace"):
+                        return True
+                    break
+            except Exception:
+                continue
     return False
 
 
@@ -1038,7 +1112,7 @@ def main():
         kind, shape = "a Render deploy (POST to the deploys endpoint)", "deploy"
     elif _python_post_to_deploys(cmd):
         kind, shape = "a Render deploy (a Python/JS POST to the deploys endpoint)", "deploy"
-    elif GIT_PUSH.search(cmd) and _push_carries_render_yaml(root):
+    elif GIT_PUSH.search(cmd) and _push_carries_render_yaml(root, str(payload.get("cwd") or ""), cmd):
         kind, shape = ("a push carrying `render.yaml`, which fires `blueprint_sync` and "
                        "APPLIES TO PRODUCTION even though autoDeploy is off"), "render.yaml"
     else:

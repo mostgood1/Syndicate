@@ -315,3 +315,43 @@ def test_a_venue_that_never_placed_says_so_rather_than_printing_nothing():
     assert report["placement"]["polymarket"]["last_placed"] is None
     assert "last_placed=never in this window" in render(report)
 
+
+
+# --------------------------------------------- the designed pause (12-11 taker pause + 10-23 price band)
+def _exec(venue, refused, positions=4):
+    return ("2026-12-22T16:01:24.5Z",
+            f"[execute_portfolio] EXECUTED date=2026-12-22 mode=live venue={venue} plan_source=live armed=True "
+            f"positions={positions} placed=0 filled=0 failed=0 duplicates=0 retried=0 skipped={positions} "
+            f"refused={refused} spent={{'dollars': 0.0, 'orders': 0}} summary={{'selected_date': '2026-12-22'}}")
+
+
+def _kalshi_build():
+    return ("2026-12-22T16:01:20.0Z",
+            "[live_odds_worker] ORDER_PATH venue=kalshi status=ok positions=4 "
+            "markets={'totals': {'would_build': 4}} examples={}")
+
+
+def _designed(report, venue):
+    return next(r for r in report["placement_alerts"] if r["venue"] == venue)["designed_pause"]
+
+
+def test_band_refusals_under_a_demonstrated_pause_are_marked_designed():
+    lines = [_exec("kalshi", {"outside_price_band": 3, "live_taker_paused": 1}),
+             _exec("polymarket", {"live_taker_paused": 4})]
+    rep = census([_kalshi_build()], exec_lines=lines, placement_checked=True)
+    assert rep["verdict"] == "ALERT" and exit_code(rep) == EXIT_ALERT  # exit code unchanged
+    assert _designed(rep, "kalshi") and _designed(rep, "polymarket")
+    assert "[designed-pause]" in render(rep)
+
+
+def test_band_refusals_when_the_pause_never_shows_stay_a_real_alert():
+    """Cannot read the pause (no live_taker_paused anywhere) -> keep alerting."""
+    rep = census([_kalshi_build()], exec_lines=[_exec("kalshi", {"outside_price_band": 4})], placement_checked=True)
+    assert not _designed(rep, "kalshi") and "[designed-pause]" not in render(rep)
+
+
+@pytest.mark.parametrize("other", ["insufficient_venue_balance", "some_new_refusal"])
+def test_a_refusal_outside_the_designed_set_still_alerts(other):
+    lines = [_exec("kalshi", {"outside_price_band": 3, other: 1}), _exec("polymarket", {"live_taker_paused": 4})]
+    rep = census([_kalshi_build()], exec_lines=lines, placement_checked=True)
+    assert not _designed(rep, "kalshi") and _designed(rep, "polymarket")
