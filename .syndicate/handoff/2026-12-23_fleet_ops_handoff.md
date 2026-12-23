@@ -1,0 +1,47 @@
+# Fleet-ops handoff, 2026-12-23 (written for a cloud session with NO access to the PC or the laptop)
+
+Author: fleet-ops-owner (PC session). Amyn: "i dont want any sessions on this PC anymore"; this session ends after tonight's 2:30 AM CT bowl-fix load is checked. Nothing below contains a secret; key LOCATIONS are named, values never.
+
+## 1. Where things run
+- Production = the laptop `syndicate-box` (Ubuntu 24.04, Tailscale 100.121.106.115, user `mostgood`, key `~/.ssh/syndicate_box_ed25519` on the PC only). The PC is a temporary host (tunnel to laptop :10000, old tasks disabled except backups/janitor/tunnel).
+- Laptop code is a COPY, not a git checkout: `~/Syndicate` = commit `062cc8562` plus overlays (labels 12-23 07:04Z; display batch 12-23 17:59Z, each file has a `.pre-*-1223` backup beside it). `~/ops_runner` = main-branch copy for ported jobs. `~/inplay_runner` = recorder.
+- Env is built only at `systemctl --user restart syndicate-prod`; `reload-web` loads new Python/templates and keeps the old env.
+
+## 2. Loaded today (see .syndicate/deploys.md)
+- 07:04Z labels (props.py, cheat_sheets.py, cheat_sheets.html). 17:59Z display batch (PRs 373, 362, 363, 367, 369), target 8c90865ae, CI full baseline run 51393426413.
+
+## 3. NOT yet loaded (web-only reload, betting change no)
+- PR 372 (c0072594d), PR 374 (90a674bc1); PR 376 (new python file, nba/props.py, home.py) still in checks. Method: build each file by applying the merged diff (`git diff <sha>^ <sha> -- syndicate`) to the laptop's CURRENT file (scp it down, `git apply`, scp back into `~/stage_*_1223/`), claim `web`, preflight, copy with backups, `reload-web`, curl the pages.
+- Held, default-off betting changes for the 2027-01-05 window (need Amyn's LOAD YES; window 08:00Z-13:00Z): PRs 375, 377, 378, 379 and the NHL/NBA list in docs/ai_context/laptop_cutover_runbook.md (branch claude/fleetops-handoff-0105 = PR 328). Role prefixes: 375 and 379 unprefixed (web and workers); 377 and 378 `REFRESH_WORKER__`.
+
+## 4. Tonight's bowl fix (BC-133), 2:30 AM CT = 08:30Z 12-24, needs `b63f679` green
+- Patch = PR 305 `live_gameline_join.py` + `REFRESH_WORKER__SYNDICATE_NCAAF_LIVE_REVERSED_PAIR=1`. Staged on laptop: `~/live_gameline_join.bowlfix.py` (hash d13c79719c38e9fa; the live file must still hash 9a5e26474c3bc90e) and `load_bowlfix.sh` (aborts on hash mismatch; backs up to `.pre-bowlfix-1223`, adds the env key, `systemctl --user restart syndicate-prod`). Needs claims on web, refresh-worker, live-odds-worker, preflight with `--allow-off-main --no-full-baseline "<names the local green run>"`, then `betting_change.py add --kind yes --outside-window "broken money path ... Amyn yes 12-23"`. Rollback: restore the `.pre-bowlfix-1223` file and restart. Avoid 08:55-09:40Z.
+- The local full test run is `C:\tmp\lt\run_chunks.py` (6 chunks, logs `C:\tmp\lt\chunk_*.log`, summary `chunks.log`); compare any failure with the control copy `C:\tmp\syndicate-sessions\load-new` (commit 4f21a05).
+
+## 5. Queued laptop jobs (nothing started yet; run from `~/ops_runner`, never from `~/Syndicate`)
+1. Goalie-saves recording (PR 371, commit addd3c519, through 02-15): ~11:00Z `nhl_club_saves_model_snapshot_append.py --data-root <root> --date <today UTC> --loop`; ~16:30Z `pm_saves_book_capture.py --data-root <root> --loop`. Needs 10 repo files at that commit in the runner copy (list in the coordinator note: the two scripts, 4 snapshot helper scripts, syndicate/__init__.py, nhl/prop_projections.py, shared/http_compression.py, probability_refusal.py, timezone.py). Dry run first (one pass each without --loop, plus `--as-of` a past date). First NHL games 12-27.
+2. After-tip audit, once, read-only: `scripts/nba_wnba_prop_after_tip_audit.py --since-submitted 2026-12-22T08:38:00Z --archive-dir <root>/reports/intelligence/execution_ledger_archive --ledger-json <dump>`; any live row after tip-off: tell the coordinator at once.
+3. College props price probe dry run: `ncaab_props_price_probe.py --date 2026-12-30` (PR 370, 080918691); live run 12-30. Never print the odds key.
+4. memwatch per-role breakdown before the 12-26 slate; OddsAPI daily credit-log script (12-22 reading 1,620,619 remaining; inferred reset 01-01); fix the carriage return in `~/inplay/.env`.
+
+## 6. Remaining ports from the PC (then the 7-day fallback clock starts)
+live edge daily, engine watch, dashboard hub, dashboard sweep; 12-22 backfills (the NBA live-gameline ledger copy for 12-22 is missing on the laptop; `inplay_rule_sweep` nhl/nba returned rc 1, not investigated). Done and verified: live-gameline-accuracy, rail-close, inplay recorder (timer enabled), memwatch email alerts. PC retirement deletes need Amyn's explicit go.
+
+## 7. Open PRs of this lane
+328 (01-05 runbook list), 329 (ledger BC-132), 337 (portfolio probe Linux), 364 (in-play scripts, plan) and the ledger branch claude/fleetops-ledger-1223.
+
+## 8. Standing rules
+Betting changes load only in a window with Amyn's LOAD YES (outside-window only for revert/risk reduction/broken money path, recorded). Deploys need a claim plus a CLEAR preflight on the exact SHA (`--no-full-baseline` only with a named green local run). Never run tests on the laptop, never `git worktree prune`, never bare `git stash`, never print secrets, never wipe anything on the PC without Amyn's go. Laptop disk 321G of 937G used; `~/syndicate-prod/redis_pre_keyfix_1222` kept until 01-05. Read-only login `syndicate-ro` has a 5-minute ACL-mask timer.
+
+## 9. PC sweep 2026-12-23 (what is NOT on GitHub otherwise)
+Pushed to their own branches today: `claude/nhl-findings-1223` (4a25fabc2), `claude/c3c4r-college-live-rules-1223` (9fb62ef1e), and `claude/pc-sweep-1223-<name>` for local-paper-after-tip, local-saves-capture, local-combo-pacing, local-live-archive, local-nhl-rung-trace, odds-feed-quota-record, odds-feed-secret, session-soccer-surname-strict, soccer-grading (each scanned for keys and personal details: only placeholders/test dummies).
+Left alone (not pushed): `claude/fleetops-ports` (my old merge-commit branch, superseded by PR 364); `pr374` (merge commit, PR 374 merged). Older local branches with commits on no remote, all before 12-02 (names with commit counts), NOT scanned or pushed: ncaaf-anchored-spreads-k (1), nhl-live-goalie-fix (1), nba-live-total-anchor (1), engine-experts-live-refusals (5), engine-experts-live-refusals-on-slice (9), engine-experts-state-instant (1), nba-overlay-once-per-build (1), engine-live-prior (3), grid-anchor-index-held (1), grid-anchor-index-rebase (1), props-atomic-held (1), claude/syndicate-ai-engine-762439 (2), lane/nhl-live-score-effects-knob (1), nlpg-registered-f3d30ac4d (1), keep/five-char-local-6db01c658 (1), worktree-agent-a6c5cd602022659fa (1), worktree-agent-a81914a15e849d6b1 (1), rescue/nba-lines-props-backtest/9ef6d7c125 (1), rescue/nba-lines-props-backtest/30157887c4 (1), rescue/nba-lines-props-backtest/727ebf24dd (1), rescue/nba-lines-props-backtest/e5277a450f (1), rescue/nba-lines-props-backtest/41e3ee65ef (1), session/soccer-espn-window-validation (1), session/mlb-lines-props-backtest (1), rescue/nba-lines-props-backtest/7292fd9c09 (1), rescue/nba-lines-props-backtest/ac0566397e (1), rescue/nba-lines-props-backtest/03fd74457f (1), rescue/nba-lines-props-backtest/b30d72a27e (1), rescue/nba-lines-props-backtest/bb0cff2c65 (1), rescue/nba-lines-props-backtest/ea196ad931 (1), rescue/nba-lines-props-backtest/4054fa257b (1), rescue/nba-lines-props-backtest/0d381065da (1), rescue/nba-lines-props-backtest/8d55398a88 (1), rescue/nba-lines-props-backtest/ba5ba41339 (1), session/ncaaf-l25-finish (1), session/accuracy-assessment-0914 (13), session/web-access-log-emitter-dead (2), wip/render-yaml-odds-sync-false (1), backup/primary-pre-sync-20260910 (5), session/measured-correlation-pays-off (1), rescue/local-main-2026-08-31 (40), session/gameline-snapshot-market-mix (1), verify-merge (6), verify3 (1), dep-rw (3), dep-tn-low (10), dep-tn-rw (5), dep2-low (9), dep2-rw (4), lane/deploy-web-455-456 (55), safety/pre-reconcile-2026-08-16 (2), safety/pre-reconcile-2026-08-16-v2 (2), hold/312-sync-false (1), backup/pre-cleanup (2), backup/pre_ladder_rollback_20260527_225513 (33).
+Uncommitted changes, left as they are (owners' files not committed):
+- `C:\Users\tempadmin\Coding\Syndicate` [main]: 4 tracked data/report files + 598 untracked (mirror output)
+- `C:\c\tmp\syndicate-sessions\intel-ledger` [detached]: 41,081 staged paths (a sparse/index state, not real edits; confirm before touching)
+- `C:\tmp\fleetops\wt_drain282` [claude/fleetops-drain-gates-child-*]: tests/test_refresh_worker.py
+- `C:\tmp\fleetops\wt_evalmirror and wt_owners` [claude/fleetops-eval-panel-mirror*]: scripts/owner_watch/evaluation_panel.py
+- `C:\tmp\nflprops_062b and C:\tmp\syndicate-sessions\labels-build` [detached]: syndicate/features/nfl/props.py (+2 files): scratch copies of the labels load, already on main as PRs 354/359
+- `C:\tmp\syndicate-sessions\portfolio-monitor` [claude/project-thread-hqb740]: .syndicate/findings_2026-12-06_venue_rung_replays.md (+3)
+Standalone copy with local-only commits: `C:\tmp\syndicate-sessions\load-new` (control 4f21a05 and new b63f679 = main-derived test copies; reproducible from PR 305 + tests).
+Still running on the PC from owner work: my chunked test run (python run_chunks.py), the tunnel (task SyndicateLaptopTunnel), `tools\app.py` and `tools\pcqueue.py` (not mine), backup/janitor tasks. I disabled SyndicateLiveGamelineAccuracy and SyndicateRailClose (ported). No other owner processes were stopped.
