@@ -175,6 +175,27 @@ def ncaaf_prop_trust_note(row: Mapping[str, Any]) -> str | None:
     return NCAAF_PROP_TRUST_NOTE
 
 
+#: NHL lined props the held-out pregame grade (findings_2026-12-04_nhl_props_accuracy.md, held-out 11-21..12-03, 9,724
+#: obs / 101 games; SAVES from the measured_market_skill registry, 881 lines / 435 games) found significantly WORSE than
+#: the de-vigged book: SOG Brier +0.0085 [+0.0023, +0.0146], ASSISTS +0.0055 [+0.0015, +0.0097], SAVES +0.0156
+#: [+0.0076, +0.0234]. POINTS (+0.0035 [-0.0006, +0.0079]) and GOALS (+0.0006) have no verdict and are NOT held.
+#: Display only: no row, EV, stake or pick changes. Absent key = OFF (a runtime change lands default-off); `on` enables it.
+NHL_PROP_LABEL_ENV = "SYNDICATE_CHEATSHEET_NHL_PROP_LABEL"
+NHL_UNTRUSTED_PROP_MARKETS = frozenset({"sog", "shots on goal", "assists", "saves"})
+
+
+def nhl_prop_trust_note(row: Mapping[str, Any]) -> str | None:
+    import os
+
+    if str(os.environ.get(NHL_PROP_LABEL_ENV, "")).strip().lower() not in {"on", "1", "true", "yes"}:
+        return None
+    if str(row.get("sport") or "").lower() != "nhl":
+        return None
+    if str(row.get("market") or "").strip().casefold() not in NHL_UNTRUSTED_PROP_MARKETS:
+        return None
+    return NCAAF_PROP_TRUST_NOTE
+
+
 def skill_note(model_skill: Mapping[str, Any] | None) -> str | None:
     """One plain line from `projection.model_skill`: does the model beat, tie or lose to the book in this market?"""
     if not isinstance(model_skill, Mapping):
@@ -341,7 +362,7 @@ def price_check(row: Mapping[str, Any], form_values: Sequence[float] | None) -> 
     if p_model is not None and p_market is not None and abs(p_model - p_market) * 100 >= MODEL_LEAN_PP:
         lean = "above" if p_model > p_market else "below"
         reasons.append(f"model {p_model:.0%} vs market {p_market:.0%} ({lean})")
-    trust = ncaaf_prop_trust_note(row)
+    trust = ncaaf_prop_trust_note(row) or nhl_prop_trust_note(row)
     if trust:
         reasons.insert(0, trust)  # first, so it reads before any streak or model lean on the same row
     note = None if trust else skill_note(proj.get("model_skill"))
