@@ -159,7 +159,9 @@ def test_a_deferred_step_past_its_deadline_fails_its_sport_and_writes_its_marker
     })
     started = time.monotonic()
     summary = ros._build_summary(_args("first,second"))
-    assert time.monotonic() - started < 30, "the step deadline, not the 1,800 s run-wide one"
+    # 300, not 30: three python subprocesses on a crowded xdist runner took 30.3 s (CI flake
+    # 2026-12-22). Any bound under the 1,800 s run-wide deadline still tells the two apart.
+    assert time.monotonic() - started < 300, "the step deadline, not the 1,800 s run-wide one"
     by = _steps_by_sport(summary)
     assert by["second"]["ok"] is True
     assert by["first"]["ok"] is False
