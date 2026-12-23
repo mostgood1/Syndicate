@@ -1144,6 +1144,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: per-cell scorecard script output + PR
 - Blocked by: none
 
+### odds-feed-owner — OPEN — opened 2026-12-22 — session odds-feed-owner
+- Area: odds-feed
+- Goal: Own the OddsAPI feed: credit budget, per-sport/per-job usage record, freshness of delivered prices; first deliverable is a usage record that answers 'which sport and job spent the credits, per day'
+- Files: syndicate/features/shared/oddsapi_quota.py, tests/test_oddsapi_quota.py, syndicate/features/nba/live_tick/odds_api.py, syndicate/features/wnba/live_tick/odds_api.py, syndicate/features/wnba/live_period_lines.py, .syndicate/owners.md
+- Hypothesis: by_sport/by_hour are cumulative since 2026-10-01 and never reset, so no per-day, per-job spend is readable; NBA/WNBA live-tick OddsAPI calls never call record_oddsapi_quota, so their spend is unattributed
+- Falsification test: A per-day, per-job bucket is already readable from the live document, or the NBA/WNBA live-tick calls already record
+- Verification: unit tests: per-day/per-job buckets, 40-day prune, NBA/WNBA seams record; no paid API call made
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the

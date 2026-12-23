@@ -85,6 +85,16 @@ def _headers() -> dict:
 @retry(retry=retry_if_exception_type(Exception), wait=wait_exponential_jitter(initial=1, max=30), stop=stop_after_attempt(4), reraise=True)
 def _get(url: str, params: dict) -> requests.Response:
     r = requests.get(url, params=params, headers=_headers(), timeout=45)
+    # Credit ledger: this call used to be invisible to `oddsapi_quota`, so live
+    # NBA ticks spent credits no per-sport counter could see (lane odds-feed-owner,
+    # 2026-12-22). Recorded before raise_for_status: a billed response that errors
+    # still carries the counter. Never raises.
+    try:
+        from syndicate.features.shared.oddsapi_quota import record_oddsapi_quota
+
+        record_oddsapi_quota(r.headers, sport="nba", endpoint=str(getattr(r, "url", "") or url), job="live_tick")
+    except Exception:
+        pass
     r.raise_for_status()
     return r
 
