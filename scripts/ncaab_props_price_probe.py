@@ -35,9 +35,12 @@ MARKETS = [
 
 
 def _events(key: str, date: str) -> list[dict]:
-    r = requests.get(f"{API}/sports/{SPORT}/events", params={
-        "apiKey": key, "dateFormat": "iso",
-        "commenceTimeFrom": f"{date}T10:00:00Z", "commenceTimeTo": f"{_next(date)}T09:59:59Z"}, timeout=45)
+    try:
+        r = requests.get(f"{API}/sports/{SPORT}/events", params={
+            "apiKey": key, "dateFormat": "iso",
+            "commenceTimeFrom": f"{date}T10:00:00Z", "commenceTimeTo": f"{_next(date)}T09:59:59Z"}, timeout=45)
+    except requests.RequestException as exc:  # exception text carries the URL (and the key): print the type only
+        raise SystemExit(f"ERROR: /events request failed ({type(exc).__name__})")
     if r.status_code != 200:  # never raise_for_status: the exception text carries the URL, and the URL carries the key
         raise SystemExit(f"ERROR: /events returned HTTP {r.status_code} (key rejected or quota)")
     return r.json()
@@ -71,14 +74,19 @@ def main() -> int:
         print("DRY RUN: no paid calls made."); return 0
     out = Path(args.out_dir or f"ncaab_props_probe_{args.date}"); out.mkdir(parents=True, exist_ok=True)
     spent = 0
+    last_remaining = None
     summary: dict[str, dict] = {}
     for ev in events:
         if spent + per_event > args.max_credits:
             print(f"STOP: next call worst case {per_event} would pass cap {args.max_credits} (spent {spent})"); break
-        r = requests.get(f"{API}/sports/{SPORT}/events/{ev['id']}/odds", params={
-            "apiKey": key, "regions": "us", "bookmakers": BOOKS, "markets": ",".join(MARKETS),
-            "oddsFormat": "american"}, timeout=45)
+        try:
+            r = requests.get(f"{API}/sports/{SPORT}/events/{ev['id']}/odds", params={
+                "apiKey": key, "regions": "us", "bookmakers": BOOKS, "markets": ",".join(MARKETS),
+                "oddsFormat": "american"}, timeout=45)
+        except requests.RequestException as exc:
+            print(f"{ev['id']} request failed ({type(exc).__name__})"); spent += per_event; continue
         last = r.headers.get("x-requests-last")
+        last_remaining = r.headers.get("x-requests-remaining")
         spent += int(last) if last and last.isdigit() else per_event
         if r.status_code != 200:
             print(f"{ev['id']} HTTP {r.status_code}"); continue
@@ -88,7 +96,7 @@ def main() -> int:
             for m in bm.get("markets", []):
                 s = summary.setdefault(f"{bm['key']}|{m['key']}", {"games": 0, "outcomes": 0})
                 s["games"] += 1; s["outcomes"] += len(m.get("outcomes", []))
-    print(f"spent_credits={spent} remaining={r.headers.get('x-requests-remaining') if events else None}")
+    print(f"spent_credits={spent} remaining={last_remaining}")
     for k, v in sorted(summary.items()):
         print(f"{k}: games={v['games']} outcomes={v['outcomes']}")
     (out / "summary.json").write_text(json.dumps({"spent": spent, "summary": summary}), encoding="utf-8")
