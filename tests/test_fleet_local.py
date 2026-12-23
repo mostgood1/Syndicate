@@ -432,7 +432,9 @@ def test_derive_env_forces_paper_and_drops_inherited_credentials(
     assert env["SYNDICATE_EXECUTION_LIVE_ARMED"] == "0"
     assert env["SYNDICATE_EXECUTION_ENABLED"] == "0"
     assert "ODDS_API_KEY" not in env and "KALSHI_PRIVATE_KEY" not in env
-    assert "ODDS_API_KEY" in diff["dropped"] and "KALSHI_PRIVATE_KEY" in diff["dropped"]
+    # ODDS_API_KEY is declared without a value (`sync_false`), so the launcher unsets it
+    # before the scrub runs and it never reaches `dropped`; it must still be absent above.
+    assert "KALSHI_PRIVATE_KEY" in diff["dropped"]
     # The fleet's RUN-MODE is passed through -- that is the point of the tool.
     assert env["SYNDICATE_REFRESH_LANE"] == "refresh-worker"
     # ...and the hosted-storage assertion is cleared for a file backend, or both

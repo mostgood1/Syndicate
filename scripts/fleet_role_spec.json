@@ -28,8 +28,7 @@
    },
    {
     "key": "ODDS_API_KEY",
-    "source": "value",
-    "value": "77ae1c35140c82da1675af85dde36a44"
+    "source": "sync_false"
    },
    {
     "key": "ANTHROPIC_API_KEY",
@@ -286,8 +285,7 @@
    },
    {
     "key": "ODDS_API_KEY",
-    "source": "value",
-    "value": "77ae1c35140c82da1675af85dde36a44"
+    "source": "sync_false"
    },
    {
     "key": "SYNDICATE_REFRESH_LAUNCH_MODE",
@@ -701,8 +699,7 @@
    },
    {
     "key": "ODDS_API_KEY",
-    "source": "value",
-    "value": "77ae1c35140c82da1675af85dde36a44"
+    "source": "sync_false"
    },
    {
     "key": "SYNDICATE_REFRESH_LAUNCH_MODE",
