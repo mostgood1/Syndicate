@@ -5,6 +5,8 @@
 
 {% block extra_head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='shared/rank_board.css') }}" />
+  {#- the brand red, from syndicate_roi_brand.json via the `brand_color` global (not a literal) -#}
+  <style>:root { --red: {{ brand_color('red') }}; }</style>
 {% endblock %}
 
 {% block content %}

@@ -508,6 +508,10 @@ def create_app() -> Flask:
     from syndicate.features.shared.timezone import central_clock, central_clock_from_epoch
 
     app.jinja_env.filters["central"] = central_clock
+    # Brand colours for page templates that have no token block of their own (rank_board.html's "Not a bet" pill).
+    from syndicate.features.shared import brand_kit as _brand_kit
+
+    app.jinja_env.globals["brand_color"] = _brand_kit.color
     app.jinja_env.filters["central_epoch"] = central_clock_from_epoch
     from syndicate.features.shared.status_label import status_label
 
