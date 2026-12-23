@@ -407,10 +407,12 @@ def _stat_archive_enabled() -> bool:
     return str(os.environ.get("SYNDICATE_NFL_STAT_BOX_ARCHIVE") or "").strip().lower() in {"1", "true", "on", "yes"}
 
 
-def persist_stat_archive(event_id: str, stat_rows: list[dict[str, Any]] | None) -> bool:
-    """Write one FINAL game's full-stat rows once. Never raises, never overwrites."""
+def persist_stat_archive(event_id: str, stat_rows: list[dict[str, Any]] | None, *, force: bool = False) -> bool:
+    """Write one FINAL game's full-stat rows once. Never raises, never overwrites.
+
+    `force` is for the offline backfill script, which is its own opt-in; the live path needs the switch."""
     event_id = str(event_id or "").strip()
-    if not event_id or not stat_rows or not _stat_archive_enabled():
+    if not event_id or not stat_rows or not (force or _stat_archive_enabled()):
         return False
     try:
         from syndicate.features.shared.refresh_state_store import _atomic_write_text
