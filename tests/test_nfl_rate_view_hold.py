@@ -158,4 +158,7 @@ def test_not_a_bet_pill_is_red_one_line_class_in_the_rendered_page(monkeypatch):
     assert 'class="status-pill">Rate edge +' in html and "Not proven yet</span>" in html
     css = (Path(nfl_props.__file__).parents[2] / "static" / "shared" / "rank_board.css").read_text(encoding="utf-8")
     block = css.split(".status-pill--not-a-bet {", 1)[1].split("}", 1)[0]
-    assert "white-space: nowrap" in block and "#e5484d" in block
+    assert "white-space: nowrap" in block and "var(--red)" in block and "#" not in block
+    from syndicate.features.shared import brand_kit
+
+    assert f"--red: {brand_kit.color('red')};" in html  # the token is the brand JSON's, injected into the page

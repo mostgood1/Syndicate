@@ -65,15 +65,16 @@
   gap: 12px;
 }
 
-/* "Not a bet" pill (NFL props page grade label, 2026-12-23): the app's brand red (#e5484d, as board_cards.css's red
-   edge badge and the NCAAF cheat sheet's "Not a bet" chip), kept on ONE line: at three-column desktop width the
-   default pill shrank in the flex header and wrapped to three lines. Display only. */
+/* "Not a bet" pill (NFL props page grade label, 2026-12-23): the BRAND red, `var(--red)` = syndicate_roi_brand.json
+   colors.red (#FF3B3B), injected in rank_board.html; the NCAAF cheat sheet's "Not a bet" chip uses the same token.
+   Kept on ONE line: at three-column desktop width the default pill shrank in the flex header and wrapped to three
+   lines. Display only. */
 .status-pill--not-a-bet {
   flex: 0 0 auto;
   white-space: nowrap;
-  color: #e5484d;
-  background: rgba(229, 72, 77, 0.12);
-  border-color: #e5484d;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+  border-color: var(--red);
 }
 
 /* THE CARD TITLE HAD NO COLOUR OF ITS OWN, so it inherited the DARK PAGE
