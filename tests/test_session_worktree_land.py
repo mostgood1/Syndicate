@@ -14,6 +14,7 @@ not have.
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 from argparse import Namespace
 from pathlib import Path
@@ -190,3 +191,48 @@ def test_a_code_refusal_holds_under_dry_run_too(repo, capsys):
     _commit_file(wt, "tests/test_new.py", "a test")
     assert _land(repo, "dry-lane", dry_run=True) == 1
     assert "REFUSING" in capsys.readouterr().out
+
+
+# ---- main is protected (2026-12-23): against a GitHub origin `land` opens a PR, waits for checks, merges ----
+
+def _fake_gh(monkeypatch, repo, conclusions):
+    calls = []
+
+    def gh(*args, stdin=None):
+        calls.append(args)
+        text = " ".join(args)
+        out = ""
+        if "-X POST" in text and "/pulls" in text:
+            out = "77"
+        elif "check-runs" in text:
+            out = json.dumps([[n, "completed", c] for n, c in conclusions])
+        return subprocess.CompletedProcess(args, 0, out, "")
+
+    monkeypatch.setattr(repo.mod, "_github_slug", lambda path: "owner/repo")
+    monkeypatch.setattr(repo.mod, "_gh", gh)
+    return calls
+
+
+def test_land_against_github_opens_a_pr_and_merges_on_green(repo, monkeypatch, capsys):
+    wt = _open(repo, "pr-lane")
+    _commit_file(wt, ".syndicate/findings_pr.md", "finding")
+    calls = _fake_gh(monkeypatch, repo, [("plan", "success"), ("test", "success"), ("pytest-baseline", "skipped")])
+    before = _git("rev-parse", "main", cwd=repo.origin)
+
+    rc = _land(repo, "pr-lane")
+
+    out = capsys.readouterr().out
+    assert rc == 0 and "through PR 77" in out, out
+    assert _git("rev-parse", "main", cwd=repo.origin) == before, "main moves only through the PR merge"
+    assert any("merge" in " ".join(c) and "merge_method=squash" in " ".join(c) for c in calls)
+
+
+def test_land_against_github_does_not_merge_on_a_red_check(repo, monkeypatch, capsys):
+    wt = _open(repo, "red-lane")
+    _commit_file(wt, ".syndicate/findings_red.md", "finding")
+    calls = _fake_gh(monkeypatch, repo, [("plan", "success"), ("test", "failure")])
+
+    rc = _land(repo, "red-lane")
+
+    assert rc == 1 and "CHECKS FAILED" in capsys.readouterr().out
+    assert not any("merge_method" in " ".join(c) for c in calls)
