@@ -6307,6 +6307,16 @@ class _NBADataProvider(_HomeSportDataProviderBase):
             "nba", context_label=context.context_label, fallback_href=f"/nba/cards?date={context.context_label}", home_games=home_games
         )
         if csv_rows:
+            from syndicate.features.nba.props_started_guard import STARTED_NOTE
+            from syndicate.features.nba.props_started_guard import started_teams
+
+            started = started_teams(context.context_label)
+            for row in csv_rows:
+                if str(row.get("team") or "").strip().upper() in started:
+                    # Page-only: the stored EV came from a quote that may be in-play (PR 375); show no number.
+                    row["value"] = "Game started"
+                    row["edge"] = ""
+                    row["detail"] = f"{row.get('pick')} {row.get('line')} {row.get('market')} | {STARTED_NOTE}"
             return _backfill_prop_row_game_id(csv_rows, home_games)
         return _compact_prop_rows(home_games)
 
