@@ -26,3 +26,9 @@ No opposing side exists, so the margin cannot be read off the quote. Rule: scale
 - If the CI straddles 0: model is no better than the market; do not rank on it; per-cell (price band) results are leads only.
 - If model is worse: recommend not loading; ATD stays unmodelled on the board.
 - No market-wide drop is made from this study; per-cell results stand on their own.
+
+## ADDENDUM A (written 2026-12-23 before any outcome was read): what the laptop lets me read
+- The weekly `oddsapi_player_props_2026_wkN.csv` files and every book-quote shard before 2026-12-06 are permission-denied to the read-only user (only files written after the laptop move are readable). Readable ATD shards: `book_quotes/2026-12-16, 18, 19, 21.jsonl.gz` (pre-existing 12-02..12-12 denied). These carry `captured_at`, so quotes can be restricted to PRE-KICKOFF captures.
+- So the interim population is the 9 bowl games 12-16..12-21 (Fresno St/South Alabama, UConn/FAU, Cincinnati/Alabama, Indiana/BYU, Iowa/Tennessee, Boise St/Texas, Texas Tech/Miami, App St/MTSU, W Michigan/Texas State). Underpowered by design: any CI straddling 0 reads "no verdict", not "no edge".
+- Changes to the rules above: (1) quote = each book's LAST capture with captured_at < commence_time; (2) as-of week = 16 for all bowls (stats snapshot weeks 1..15); (3) outcomes come from ESPN game summaries (rushing + receiving TDs, plus returns where listed; passing TDs excluded), because the snapshot ends at week 15; a player on a roster in the summary with no TD = 0, a player absent from the summary = void; (4) fit/test split is by kickoff order (first 4 games fit k, last 5 test) because there are no weeks; the scaling rule is otherwise unchanged.
+- The full-season version needs the pre-12-06 shards (`ncaaf_source/tracking/book_quotes/2026-10-01..2026-12-12*.jsonl.gz`) and the NCAAF reconcile parts, exported by fleet ops; the decision rule is the same.
