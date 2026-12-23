@@ -8,6 +8,8 @@ from urllib.parse import urlencode
 from syndicate.features.nba.cards import build_cards_page_context
 from syndicate.features.nba.cards import build_live_player_lens_payload
 from syndicate.features.nba.cards import cards_context_read_only
+from syndicate.features.nba.props_started_guard import STARTED_NOTE
+from syndicate.features.nba.props_started_guard import started_teams
 from syndicate.features.nba.sources import available_dates
 from syndicate.features.nba.sources import build_module_links
 from syndicate.features.nba.sources import central_today_iso
@@ -51,7 +53,10 @@ def _cards_from_summary(
     *,
     selected_date: str | None = None,
     filters: dict[str, str] | None = None,
+    started: frozenset[str] | None = None,
 ) -> list[dict[str, Any]]:
+    if started is None:
+        started = started_teams(selected_date) if selected_date else frozenset()
     rows = summary.get("data") if isinstance(summary.get("data"), list) else []
     cards: list[dict[str, Any]] = []
     for row in rows:
@@ -90,6 +95,12 @@ def _cards_from_summary(
                 "href_label": "Player focus" if card_href else None,
             }
         )
+        if _row_team_value(row) in started:
+            card = cards[-1]
+            card["badge"] = "Game started"
+            card["metrics"] = [m for m in card["metrics"] if m.get("label") not in ("EV", "Edge")]
+            card["metrics"].insert(0, {"label": "Pregame EV and edge", "value": STARTED_NOTE})
+            card["list_items"] = [i for i in card["list_items"] if not str(i).startswith("Score ")]
         if len(cards) >= limit:
             return cards
     return cards
