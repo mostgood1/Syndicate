@@ -51,6 +51,7 @@ given `--apply`.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import json
 import os
 import re
@@ -476,6 +477,22 @@ def cmd_land(args) -> int:
         print(f"\n--dry-run: would push {branch} -> main")
         print(git("log", "--oneline", f"origin/main..{branch}", cwd=path).stdout.rstrip())
         return 0
+
+    if code and reason:
+        # RECORD IT in the ledger, riding in the same push, so a code push straight to main cannot pass unnoticed.
+        head = git("rev-parse", "--short", "HEAD", cwd=path).stdout.strip()
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%MZ")
+        log = path / ".syndicate" / "land_allow_code.md"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        if not log.exists():
+            log.write_text("# `session_worktree.py land --allow-code` -- code pushed straight to main\n\n"
+                           "One line per use: when, lane, the head commit the code was in, the stated reason, "
+                           "the code paths. Written by `land` itself.\n\n", encoding="utf-8")
+        with log.open("a", encoding="utf-8") as fh:
+            fh.write(f"- {stamp} lane `{slug}` head `{head}` reason: {reason} -- paths: "
+                     f"{', '.join(code[:8])}{' ...' if len(code) > 8 else ''}\n")
+        git("add", ".syndicate/land_allow_code.md", cwd=path)
+        git("commit", "-q", "-m", f"ledger: land --allow-code by lane {slug} ({head}): {reason}"[:200], cwd=path)
 
     push = git("push", "origin", f"{branch}:main", cwd=path)
     if push.returncode != 0:

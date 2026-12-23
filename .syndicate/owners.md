@@ -59,6 +59,12 @@
 >   change is not display-only or default-off. A failure that is red on main gets one PR
 >   comment, then the merge follows the same rule. Recorded by `ledger-owner`.
 >
+> - **`session_worktree.py land` lands the ledger only** `[2026-12-23, coordinator after a land command put code on
+>   main with no checks]`: it pushes `.syndicate/`, `docs/` and `reports/` and REFUSES any other path, printing the
+>   branch-and-PR command. Code reaches main through a pull request and its checks. Break-glass for a revert, a risk
+>   reduction or a broken money path: `--allow-code "<reason>"`, which prints the reason and writes it with the head
+>   commit to `.syndicate/land_allow_code.md` in the same push. Recorded by `ledger-owner`.
+>
 > Checked by `scripts/check_area_owners.py` at session start (WARN-ONLY until
 > the date in its `ENFORCE_FROM`, then it flags the ledger INCOHERENT).
 > Columns are parsed: keep the table shape, separate globs/routes with `;`,

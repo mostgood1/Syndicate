@@ -181,6 +181,8 @@ def test_land_code_only_with_a_stated_reason(repo, capsys):
     out = capsys.readouterr().out
     assert rc == 0 and "ALLOW-CODE" in out and "revert: bad load" in out
     assert "revert" in _git("log", "--oneline", "main", cwd=repo.origin)
+    record = _git("show", "main:.syndicate/land_allow_code.md", cwd=repo.origin)
+    assert "revert-lane" in record and "revert: bad load" in record and "scripts/fix.py" in record
 
 
 def test_a_code_refusal_holds_under_dry_run_too(repo, capsys):
