@@ -126,12 +126,16 @@ Every league has a **games** area and a **props** area; the six league areas `ml
   `mlb`→`mlb-games`, `basketball`→`nba-games`, `college-basketball`→`ncaab-games`, `football`→`nfl-games`,
   `nhl`→`nhl-games`, `soccer`→`soccer-games`; route new leads to the new slug.
 - **Shared files, one holder each:**
-  - Cross-sport props infrastructure (not in any row's `paths`, so no lane needs a cross-area line for them: `shared/prop_evidence/*`, `prop_projections.py`, `prop_fair_side.py`,
-    `prop_grade_notes.py`, `top_props_board.py`, `live_prop_evidence.py`, `live_prop_grading.py`, used by NBA, WNBA,
-    NFL, NCAAF and others): **`nfl-props`**, the first props owner to start. Other props owners change these on a
-    lead to it; `live_prop_grading.py` carries NBA/WNBA league specs, so the NBA props owner reviews those hunks.
-  - `syndicate/features/football/*` and `shared/football_*`: `nfl-games` (shared by NFL and NCAAF; NCAAF changes
-    go on a lead to it). `syndicate/features/college_basketball/*`: `ncaab-games` (shared with `wncaab-*`).
+  - `shared/live_prop_grading.py`: **`evaluation`**, a grader that NBA, WNBA, NFL and NCAAF share. Each league's
+    props owner reviews the changes to its own league's part (`LeagueSpec` rows and thresholds).
+  - Other cross-sport props infrastructure (`shared/prop_projections.py`, `prop_fair_side.py`, `prop_grade_notes.py`,
+    `top_props_board.py`, `live_prop_evidence.py`, `shared/prop_evidence/common.py`, `contract.py`,
+    `track_record.py`): **`nfl-props`**, the first props owner to start. These are named here, not in any row's
+    `paths`, so no lane needs a cross-area line for them. Other props owners change them on a lead to it. Each
+    league's evidence file is held by that league's props owner: `prop_evidence/football.py` by `nfl-props`,
+    `basketball.py` by `nba-props`, `nhl.py` by `nhl-props`, `soccer.py` by `soccer-props`.
+  - `syndicate/features/football/*` (the directory, not `prop_evidence/football.py`) and `shared/football_*`:
+    `nfl-games` (shared by NFL and NCAAF; NCAAF changes go on a lead to it). `syndicate/features/college_basketball/*`: `ncaab-games` (shared with `wncaab-*`).
   - `shared/board_enrichment.py`: the NFL branch is `nfl-games`; the rest stays with `board`. The odds fetch and
     `oddsapi_lines.py`: `odds-feed`.
   - `.syndicate/state_football.md` and the football dashboard panel: `nfl-games` holds them, one section per
