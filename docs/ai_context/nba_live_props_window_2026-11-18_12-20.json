@@ -1,0 +1,2523 @@
+{
+ "dates": [
+  "2026-11-18",
+  "2026-12-20"
+ ],
+ "row_counts": {
+  "opined": 1942421,
+  "duplicate": 0,
+  "out_of_scope": 0,
+  "no_age": 0,
+  "not_a_window_game": 125864,
+  "no_team_side": 0,
+  "player_not_in_box": 156,
+  "decided_at_tick": 0,
+  "unscorable": 0,
+  "push": 0,
+  "kept": 1816401
+ },
+ "games": 214,
+ "rows_all_ticks": 1816401,
+ "rows_first_sighting": 139400,
+ "expert_stats": {
+  "days": {
+   "2026-11-17": {
+    "props_rows": 213,
+    "quote_rows_own": 415895,
+    "quote_rows_neighbour": 27729,
+    "prop_quote_rows": 174078,
+    "opinions": 140003,
+    "opined": 34791
+   },
+   "2026-11-18": {
+    "props_rows": 408,
+    "quote_rows_own": 928634,
+    "quote_rows_neighbour": 31928,
+    "prop_quote_rows": 340828,
+    "opinions": 272960,
+    "opined": 60490
+   },
+   "2026-11-19": {
+    "props_rows": 191,
+    "quote_rows_own": 293804,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 101706,
+    "opinions": 126114,
+    "opined": 31220
+   },
+   "2026-11-20": {
+    "props_rows": 422,
+    "quote_rows_own": 686226,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 240327,
+    "opinions": 287194,
+    "opined": 73083
+   },
+   "2026-11-21": {
+    "props_rows": 283,
+    "quote_rows_own": 446411,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 146797,
+    "opinions": 177300,
+    "opined": 44677
+   },
+   "2026-11-22": {
+    "props_rows": 338,
+    "quote_rows_own": 507613,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 168613,
+    "opinions": 215774,
+    "opined": 53249
+   },
+   "2026-11-23": {
+    "props_rows": 387,
+    "quote_rows_own": 727409,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 239017,
+    "opinions": 246620,
+    "opined": 60166
+   },
+   "2026-11-24": {
+    "props_rows": 168,
+    "quote_rows_own": 204531,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 63840,
+    "opinions": 105927,
+    "opined": 24151
+   },
+   "2026-11-25": {
+    "props_rows": 418,
+    "quote_rows_own": 698141,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 224220,
+    "opinions": 265899,
+    "opined": 66319
+   },
+   "2026-11-26": {
+    "props_rows": 0
+   },
+   "2026-11-27": {
+    "props_rows": 366,
+    "quote_rows_own": 814719,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 285945,
+    "opinions": 249772,
+    "opined": 63382
+   },
+   "2026-11-28": {
+    "props_rows": 237,
+    "quote_rows_own": 340386,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 116084,
+    "opinions": 157861,
+    "opined": 39438
+   },
+   "2026-11-29": {
+    "props_rows": 393,
+    "quote_rows_own": 705169,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 243711,
+    "opinions": 248670,
+    "opined": 65180
+   },
+   "2026-11-30": {
+    "props_rows": 402,
+    "quote_rows_own": 490213,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 162875,
+    "opinions": 249746,
+    "opined": 64888
+   },
+   "2026-12-01": {
+    "props_rows": 401,
+    "quote_rows_own": 582096,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 207268,
+    "opinions": 276837,
+    "opined": 75408
+   },
+   "2026-12-02": {
+    "props_rows": 620,
+    "quote_rows_own": 787168,
+    "quote_rows_neighbour": 33772,
+    "prop_quote_rows": 295639,
+    "opinions": 423896,
+    "opined": 112138
+   },
+   "2026-12-03": {
+    "props_rows": 182,
+    "quote_rows_own": 228453,
+    "quote_rows_neighbour": 28489,
+    "prop_quote_rows": 110401,
+    "opinions": 128214,
+    "opined": 34475
+   },
+   "2026-12-04": {
+    "props_rows": 132,
+    "quote_rows_own": 168321,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 65485,
+    "opinions": 95641,
+    "opined": 23245
+   },
+   "2026-12-05": {
+    "props_rows": 121,
+    "quote_rows_own": 159317,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 61122,
+    "opinions": 79026,
+    "opined": 21750
+   },
+   "2026-12-06": {
+    "props_rows": 415,
+    "quote_rows_own": 538123,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 189665,
+    "opinions": 269029,
+    "opined": 72250
+   },
+   "2026-12-07": {
+    "props_rows": 214,
+    "quote_rows_own": 331231,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 115263,
+    "opinions": 145793,
+    "opined": 36745
+   },
+   "2026-12-08": {
+    "props_rows": 81,
+    "quote_rows_own": 227272,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 91768,
+    "opinions": 62120,
+    "opined": 17228
+   },
+   "2026-12-09": {
+    "props_rows": 0
+   },
+   "2026-12-10": {
+    "props_rows": 733,
+    "quote_rows_own": 1246696,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 437963,
+    "opinions": 505580,
+    "opined": 135745
+   },
+   "2026-12-11": {
+    "props_rows": 44,
+    "quote_rows_own": 104277,
+    "quote_rows_neighbour": 35419,
+    "prop_quote_rows": 78046,
+    "opinions": 28293,
+    "opined": 8739
+   },
+   "2026-12-12": {
+    "props_rows": 452,
+    "quote_rows_own": 761418,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 266024,
+    "opinions": 313374,
+    "opined": 82389
+   },
+   "2026-12-13": {
+    "props_rows": 365,
+    "quote_rows_own": 546018,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 174534,
+    "opinions": 223537,
+    "opined": 58191
+   },
+   "2026-12-14": {
+    "props_rows": 594,
+    "quote_rows_own": 1047600,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 359454,
+    "opinions": 411191,
+    "opined": 107302
+   },
+   "2026-12-15": {
+    "props_rows": 116,
+    "quote_rows_own": 238784,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 89992,
+    "opinions": 86189,
+    "opined": 25544
+   },
+   "2026-12-16": {
+    "props_rows": 641,
+    "quote_rows_own": 1234774,
+    "quote_rows_neighbour": 47385,
+    "prop_quote_rows": 471652,
+    "opinions": 440997,
+    "opined": 122942
+   },
+   "2026-12-17": {
+    "props_rows": 125,
+    "quote_rows_own": 297346,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 113076,
+    "opinions": 87744,
+    "opined": 27832
+   },
+   "2026-12-18": {
+    "props_rows": 421,
+    "quote_rows_own": 1038017,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 357447,
+    "opinions": 281191,
+    "opined": 71870
+   },
+   "2026-12-19": {
+    "props_rows": 232,
+    "quote_rows_own": 383013,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 137730,
+    "opinions": 162677,
+    "opined": 44050
+   },
+   "2026-12-20": {
+    "props_rows": 529,
+    "quote_rows_own": 938327,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 336933,
+    "opinions": 352311,
+    "opined": 102560
+   },
+   "2026-12-21": {
+    "props_rows": 446,
+    "quote_rows_own": 886557,
+    "quote_rows_neighbour": 0,
+    "prop_quote_rows": 311153,
+    "opinions": 303381,
+    "opined": 80984
+   }
+  },
+  "refusals": {
+   "prior_stale": 1751456,
+   "no_quote_before_instant": 715210,
+   "certainty_refused": 505427,
+   "prior_one_sided": 26234,
+   "prior_unpaired": 7680,
+   "quote_pulled": 2399383,
+   "prior_implausible_hold": 71298,
+   "prior_no_consensus": 39,
+   "player_out": 83
+  },
+  "skipped": {
+   "line_not_quoted": 2637052,
+   "no_quotes_for_player_market": 129659
+  },
+  "duplicates_across_files": 1630,
+  "same_pair_neighbour_dates": [
+   {
+    "dates": [
+     "2026-11-17",
+     "2026-11-18"
+    ],
+    "pairs": [
+     [
+      "charlotte hornets",
+      "los angeles lakers"
+     ],
+     [
+      "los angeles lakers",
+      "charlotte hornets"
+     ]
+    ]
+   },
+   {
+    "dates": [
+     "2026-12-01",
+     "2026-12-02"
+    ],
+    "pairs": [
+     [
+      "minnesota timberwolves",
+      "portland trail blazers"
+     ],
+     [
+      "portland trail blazers",
+      "minnesota timberwolves"
+     ]
+    ]
+   },
+   {
+    "dates": [
+     "2026-12-02",
+     "2026-12-03"
+    ],
+    "pairs": [
+     [
+      "los angeles clippers",
+      "minnesota timberwolves"
+     ],
+     [
+      "minnesota timberwolves",
+      "los angeles clippers"
+     ]
+    ]
+   },
+   {
+    "dates": [
+     "2026-12-10",
+     "2026-12-11"
+    ],
+    "pairs": [
+     [
+      "houston rockets",
+      "los angeles clippers"
+     ],
+     [
+      "los angeles clippers",
+      "houston rockets"
+     ]
+    ]
+   },
+   {
+    "dates": [
+     "2026-12-15",
+     "2026-12-16"
+    ],
+    "pairs": [
+     [
+      "denver nuggets",
+      "portland trail blazers"
+     ],
+     [
+      "portland trail blazers",
+      "denver nuggets"
+     ]
+    ]
+   }
+  ],
+  "sims": {
+   "100.0": 1942421
+  },
+  "opined": 1942421
+ },
+ "first_sighting": {
+  "by_age": [
+   {
+    "group": "all",
+    "age": "<=30s",
+    "games": 205,
+    "rows": 7474,
+    "d": 0.0486,
+    "ci95": [
+     0.03937,
+     0.05809
+    ],
+    "brier_model": 0.29455,
+    "brier_books": 0.24595,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 59531,
+    "d": 0.03857,
+    "ci95": [
+     0.03327,
+     0.04394
+    ],
+    "brier_model": 0.28453,
+    "brier_books": 0.24596,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 72395,
+    "d": 0.03641,
+    "ci95": [
+     0.0305,
+     0.04239
+    ],
+    "brier_model": 0.27899,
+    "brier_books": 0.24258,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "age": "<=30s",
+    "games": 200,
+    "rows": 1495,
+    "d": 0.04643,
+    "ci95": [
+     0.03349,
+     0.05905
+    ],
+    "brier_model": 0.29441,
+    "brier_books": 0.24797,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 11370,
+    "d": 0.0351,
+    "ci95": [
+     0.02836,
+     0.04201
+    ],
+    "brier_model": 0.28312,
+    "brier_books": 0.24802,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 13742,
+    "d": 0.03367,
+    "ci95": [
+     0.02645,
+     0.04112
+    ],
+    "brier_model": 0.27827,
+    "brier_books": 0.2446,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "age": "<=30s",
+    "games": 185,
+    "rows": 820,
+    "d": 0.04053,
+    "ci95": [
+     0.02695,
+     0.05431
+    ],
+    "brier_model": 0.28474,
+    "brier_books": 0.24421,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 5325,
+    "d": 0.03924,
+    "ci95": [
+     0.032,
+     0.04661
+    ],
+    "brier_model": 0.28287,
+    "brier_books": 0.24363,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 5860,
+    "d": 0.03105,
+    "ci95": [
+     0.0239,
+     0.03798
+    ],
+    "brier_model": 0.26976,
+    "brier_books": 0.23871,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "age": "<=30s",
+    "games": 171,
+    "rows": 585,
+    "d": 0.03699,
+    "ci95": [
+     0.01989,
+     0.05379
+    ],
+    "brier_model": 0.27563,
+    "brier_books": 0.23864,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 3708,
+    "d": 0.03257,
+    "ci95": [
+     0.02427,
+     0.0404
+    ],
+    "brier_model": 0.27269,
+    "brier_books": 0.24013,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 4124,
+    "d": 0.02973,
+    "ci95": [
+     0.0223,
+     0.03694
+    ],
+    "brier_model": 0.26557,
+    "brier_books": 0.23585,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "age": "<=30s",
+    "games": 150,
+    "rows": 441,
+    "d": 0.0159,
+    "ci95": [
+     0.00222,
+     0.02977
+    ],
+    "brier_model": 0.25154,
+    "brier_books": 0.23563,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 2967,
+    "d": 0.0147,
+    "ci95": [
+     0.00925,
+     0.02031
+    ],
+    "brier_model": 0.24867,
+    "brier_books": 0.23397,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 3067,
+    "d": 0.01618,
+    "ci95": [
+     0.01036,
+     0.02187
+    ],
+    "brier_model": 0.24593,
+    "brier_books": 0.22975,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "age": "<=30s",
+    "games": 197,
+    "rows": 4062,
+    "d": 0.05665,
+    "ci95": [
+     0.04388,
+     0.0695
+    ],
+    "brier_model": 0.30576,
+    "brier_books": 0.24911,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 35204,
+    "d": 0.04252,
+    "ci95": [
+     0.03618,
+     0.04909
+    ],
+    "brier_model": 0.29155,
+    "brier_books": 0.24903,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 43589,
+    "d": 0.04103,
+    "ci95": [
+     0.03391,
+     0.04808
+    ],
+    "brier_model": 0.28828,
+    "brier_books": 0.24725,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "other",
+    "age": "<=30s",
+    "games": 34,
+    "rows": 71,
+    "d": 0.02574,
+    "ci95": [
+     -0.01261,
+     0.07746
+    ],
+    "brier_model": 0.19254,
+    "brier_books": 0.1668,
+    "verdict": "TIES"
+   },
+   {
+    "group": "other",
+    "age": "30-120s",
+    "games": 183,
+    "rows": 957,
+    "d": 0.02777,
+    "ci95": [
+     0.0174,
+     0.03823
+    ],
+    "brier_model": 0.20908,
+    "brier_books": 0.18131,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "other",
+    "age": "120-900s",
+    "games": 213,
+    "rows": 2013,
+    "d": 0.01504,
+    "ci95": [
+     0.00802,
+     0.02191
+    ],
+    "brier_model": 0.18724,
+    "brier_books": 0.17219,
+    "verdict": "LOSES"
+   }
+  ],
+  "by_clock": [
+   {
+    "group": "all",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 33940,
+    "d": 0.0435,
+    "ci95": [
+     0.03705,
+     0.04974
+    ],
+    "brier_model": 0.28874,
+    "brier_books": 0.24524,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 17359,
+    "d": 0.04144,
+    "ci95": [
+     0.03378,
+     0.04901
+    ],
+    "brier_model": 0.28893,
+    "brier_books": 0.24748,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 207,
+    "rows": 11216,
+    "d": 0.03456,
+    "ci95": [
+     0.02649,
+     0.04296
+    ],
+    "brier_model": 0.28125,
+    "brier_books": 0.24669,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 183,
+    "rows": 4208,
+    "d": 0.01723,
+    "ci95": [
+     0.00705,
+     0.02802
+    ],
+    "brier_model": 0.26143,
+    "brier_books": 0.2442,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 62,
+    "rows": 267,
+    "d": 0.01597,
+    "ci95": [
+     -0.02137,
+     0.05637
+    ],
+    "brier_model": 0.25167,
+    "brier_books": 0.2357,
+    "verdict": "TIES"
+   },
+   {
+    "group": "all",
+    "clock": "ot",
+    "age": "<=120s",
+    "games": 5,
+    "rows": 15,
+    "d": -0.06577,
+    "ci95": [
+     -0.13902,
+     0.02281
+    ],
+    "brier_model": 0.16921,
+    "brier_books": 0.23498,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "points",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 6225,
+    "d": 0.04057,
+    "ci95": [
+     0.03171,
+     0.04949
+    ],
+    "brier_model": 0.28913,
+    "brier_books": 0.24855,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 3381,
+    "d": 0.03951,
+    "ci95": [
+     0.02983,
+     0.04934
+    ],
+    "brier_model": 0.28768,
+    "brier_books": 0.24817,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 205,
+    "rows": 2294,
+    "d": 0.02925,
+    "ci95": [
+     0.0181,
+     0.04038
+    ],
+    "brier_model": 0.27668,
+    "brier_books": 0.24744,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 176,
+    "rows": 881,
+    "d": 0.01519,
+    "ci95": [
+     0.00232,
+     0.02831
+    ],
+    "brier_model": 0.26153,
+    "brier_books": 0.24634,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 46,
+    "rows": 75,
+    "d": 0.03348,
+    "ci95": [
+     -0.02364,
+     0.09111
+    ],
+    "brier_model": 0.27035,
+    "brier_books": 0.23687,
+    "verdict": "TIES"
+   },
+   {
+    "group": "points",
+    "clock": "ot",
+    "age": "<=120s",
+    "games": 5,
+    "rows": 9,
+    "d": -0.06191,
+    "ci95": [
+     -0.17005,
+     0.04624
+    ],
+    "brier_model": 0.15787,
+    "brier_books": 0.21978,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 3529,
+    "d": 0.04711,
+    "ci95": [
+     0.03778,
+     0.05661
+    ],
+    "brier_model": 0.29225,
+    "brier_books": 0.24514,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 209,
+    "rows": 1344,
+    "d": 0.03773,
+    "ci95": [
+     0.02666,
+     0.0491
+    ],
+    "brier_model": 0.2822,
+    "brier_books": 0.24447,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 199,
+    "rows": 934,
+    "d": 0.02163,
+    "ci95": [
+     0.00828,
+     0.03426
+    ],
+    "brier_model": 0.26399,
+    "brier_books": 0.24236,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 133,
+    "rows": 312,
+    "d": 0.01382,
+    "ci95": [
+     -0.00448,
+     0.03261
+    ],
+    "brier_model": 0.2433,
+    "brier_books": 0.22948,
+    "verdict": "TIES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 19,
+    "rows": 25,
+    "d": 0.03127,
+    "ci95": [
+     -0.0255,
+     0.0917
+    ],
+    "brier_model": 0.26454,
+    "brier_books": 0.23327,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "ot",
+    "age": "<=120s",
+    "games": 1,
+    "rows": 1,
+    "d": -0.08322,
+    "ci95": [
+     -0.08322,
+     -0.08322
+    ],
+    "brier_model": 0.03338,
+    "brier_books": 0.1166,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "assists",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 212,
+    "rows": 2554,
+    "d": 0.04084,
+    "ci95": [
+     0.03042,
+     0.05105
+    ],
+    "brier_model": 0.28367,
+    "brier_books": 0.24282,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 203,
+    "rows": 921,
+    "d": 0.0226,
+    "ci95": [
+     0.00969,
+     0.03615
+    ],
+    "brier_model": 0.26127,
+    "brier_books": 0.23867,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 186,
+    "rows": 632,
+    "d": 0.02618,
+    "ci95": [
+     0.01223,
+     0.04045
+    ],
+    "brier_model": 0.26356,
+    "brier_books": 0.23738,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 113,
+    "rows": 178,
+    "d": 0.00384,
+    "ci95": [
+     -0.01496,
+     0.02329
+    ],
+    "brier_model": 0.22096,
+    "brier_books": 0.21712,
+    "verdict": "TIES"
+   },
+   {
+    "group": "assists",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 6,
+    "rows": 8,
+    "d": 0.00562,
+    "ci95": [
+     -0.04801,
+     0.07693
+    ],
+    "brier_model": 0.17204,
+    "brier_books": 0.16642,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "threes",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 2251,
+    "d": 0.01779,
+    "ci95": [
+     0.01149,
+     0.02411
+    ],
+    "brier_model": 0.25497,
+    "brier_books": 0.23718,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 197,
+    "rows": 610,
+    "d": 0.008,
+    "ci95": [
+     -0.00311,
+     0.01893
+    ],
+    "brier_model": 0.24188,
+    "brier_books": 0.23388,
+    "verdict": "TIES"
+   },
+   {
+    "group": "threes",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 165,
+    "rows": 364,
+    "d": 0.0134,
+    "ci95": [
+     -0.0001,
+     0.02711
+    ],
+    "brier_model": 0.24439,
+    "brier_books": 0.23099,
+    "verdict": "TIES"
+   },
+   {
+    "group": "threes",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 106,
+    "rows": 176,
+    "d": 0.00544,
+    "ci95": [
+     -0.00667,
+     0.01876
+    ],
+    "brier_model": 0.21463,
+    "brier_books": 0.20919,
+    "verdict": "TIES"
+   },
+   {
+    "group": "threes",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 7,
+    "rows": 7,
+    "d": -0.01888,
+    "ci95": [
+     -0.03581,
+     -0.00507
+    ],
+    "brier_model": 0.07443,
+    "brier_books": 0.09331,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "combos",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 18476,
+    "d": 0.0483,
+    "ci95": [
+     0.0402,
+     0.05639
+    ],
+    "brier_model": 0.29722,
+    "brier_books": 0.24893,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 11010,
+    "d": 0.04562,
+    "ci95": [
+     0.03682,
+     0.05516
+    ],
+    "brier_model": 0.2948,
+    "brier_books": 0.24918,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 204,
+    "rows": 6975,
+    "d": 0.03993,
+    "ci95": [
+     0.02981,
+     0.05012
+    ],
+    "brier_model": 0.28869,
+    "brier_books": 0.24876,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 167,
+    "rows": 2648,
+    "d": 0.02008,
+    "ci95": [
+     0.0076,
+     0.03288
+    ],
+    "brier_model": 0.27017,
+    "brier_books": 0.25009,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 42,
+    "rows": 152,
+    "d": 0.00696,
+    "ci95": [
+     -0.03622,
+     0.05735
+    ],
+    "brier_model": 0.25268,
+    "brier_books": 0.24572,
+    "verdict": "TIES"
+   },
+   {
+    "group": "combos",
+    "clock": "ot",
+    "age": "<=120s",
+    "games": 2,
+    "rows": 5,
+    "d": -0.06924,
+    "ci95": [
+     -0.29894,
+     -0.01181
+    ],
+    "brier_model": 0.21679,
+    "brier_books": 0.28603,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "other",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 177,
+    "rows": 905,
+    "d": 0.02302,
+    "ci95": [
+     0.0132,
+     0.0331
+    ],
+    "brier_model": 0.19744,
+    "brier_books": 0.17441,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "other",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 66,
+    "rows": 93,
+    "d": 0.07675,
+    "ci95": [
+     0.02176,
+     0.13461
+    ],
+    "brier_model": 0.31923,
+    "brier_books": 0.24248,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "other",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 12,
+    "rows": 17,
+    "d": 0.02575,
+    "ci95": [
+     -0.02026,
+     0.07632
+    ],
+    "brier_model": 0.24315,
+    "brier_books": 0.2174,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "other",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 10,
+    "rows": 13,
+    "d": -0.00062,
+    "ci95": [
+     -0.03669,
+     0.03672
+    ],
+    "brier_model": 0.09669,
+    "brier_books": 0.09731,
+    "verdict": "TOO_FEW_GAMES"
+   }
+  ],
+  "edges": [
+   {
+    "group": "all",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 55791,
+    "claimed_pp": 20.41,
+    "realised_pp": 1.01,
+    "realised_ci95_pp": [
+     -0.12,
+     2.1
+    ]
+   },
+   {
+    "group": "all",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 116681,
+    "claimed_pp": 20.89,
+    "realised_pp": 2.02,
+    "realised_ci95_pp": [
+     0.98,
+     3.06
+    ]
+   },
+   {
+    "group": "points",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 10643,
+    "claimed_pp": 19.94,
+    "realised_pp": 1.05,
+    "realised_ci95_pp": [
+     -0.51,
+     2.6
+    ]
+   },
+   {
+    "group": "points",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 22160,
+    "claimed_pp": 20.43,
+    "realised_pp": 2.17,
+    "realised_ci95_pp": [
+     0.83,
+     3.54
+    ]
+   },
+   {
+    "group": "rebounds",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 5177,
+    "claimed_pp": 19.9,
+    "realised_pp": -0.11,
+    "realised_ci95_pp": [
+     -1.8,
+     1.6
+    ]
+   },
+   {
+    "group": "rebounds",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 10157,
+    "claimed_pp": 20.15,
+    "realised_pp": 1.47,
+    "realised_ci95_pp": [
+     0.16,
+     2.83
+    ]
+   },
+   {
+    "group": "assists",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 3446,
+    "claimed_pp": 19.04,
+    "realised_pp": 0.51,
+    "realised_ci95_pp": [
+     -1.53,
+     2.51
+    ]
+   },
+   {
+    "group": "assists",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 6828,
+    "claimed_pp": 19.3,
+    "realised_pp": 1.61,
+    "realised_ci95_pp": [
+     0.12,
+     3.13
+    ]
+   },
+   {
+    "group": "threes",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 2543,
+    "claimed_pp": 14.65,
+    "realised_pp": 2.71,
+    "realised_ci95_pp": [
+     0.66,
+     4.68
+    ]
+   },
+   {
+    "group": "threes",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 4849,
+    "claimed_pp": 15.11,
+    "realised_pp": 2.43,
+    "realised_ci95_pp": [
+     0.9,
+     3.9
+    ]
+   },
+   {
+    "group": "combos",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 33254,
+    "claimed_pp": 21.3,
+    "realised_pp": 1.14,
+    "realised_ci95_pp": [
+     -0.22,
+     2.47
+    ]
+   },
+   {
+    "group": "combos",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 70555,
+    "claimed_pp": 21.83,
+    "realised_pp": 2.04,
+    "realised_ci95_pp": [
+     0.79,
+     3.32
+    ]
+   },
+   {
+    "group": "other",
+    "ages": "<=120s",
+    "games": 174,
+    "rows": 728,
+    "claimed_pp": 16.75,
+    "realised_pp": -0.96,
+    "realised_ci95_pp": [
+     -4.14,
+     2.11
+    ]
+   },
+   {
+    "group": "other",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 2132,
+    "claimed_pp": 16.45,
+    "realised_pp": 2.93,
+    "realised_ci95_pp": [
+     1.08,
+     4.79
+    ]
+   }
+  ]
+ },
+ "all_ticks": {
+  "by_age": [
+   {
+    "group": "all",
+    "age": "<=30s",
+    "games": 211,
+    "rows": 46786,
+    "d": 0.03586,
+    "ci95": [
+     0.03095,
+     0.04076
+    ],
+    "brier_model": 0.27948,
+    "brier_books": 0.24361,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 373239,
+    "d": 0.03119,
+    "ci95": [
+     0.02692,
+     0.03557
+    ],
+    "brier_model": 0.27455,
+    "brier_books": 0.24335,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 1396376,
+    "d": 0.01566,
+    "ci95": [
+     0.01147,
+     0.02001
+    ],
+    "brier_model": 0.25713,
+    "brier_books": 0.24147,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "age": "<=30s",
+    "games": 211,
+    "rows": 9399,
+    "d": 0.03568,
+    "ci95": [
+     0.02815,
+     0.04301
+    ],
+    "brier_model": 0.28398,
+    "brier_books": 0.24829,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 71536,
+    "d": 0.03029,
+    "ci95": [
+     0.02465,
+     0.03616
+    ],
+    "brier_model": 0.27834,
+    "brier_books": 0.24804,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 272386,
+    "d": 0.01126,
+    "ci95": [
+     0.00646,
+     0.0163
+    ],
+    "brier_model": 0.25686,
+    "brier_books": 0.24559,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "age": "<=30s",
+    "games": 211,
+    "rows": 7384,
+    "d": 0.03692,
+    "ci95": [
+     0.02921,
+     0.04444
+    ],
+    "brier_model": 0.28148,
+    "brier_books": 0.24457,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 46480,
+    "d": 0.03164,
+    "ci95": [
+     0.02599,
+     0.03735
+    ],
+    "brier_model": 0.27555,
+    "brier_books": 0.2439,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 127183,
+    "d": 0.01275,
+    "ci95": [
+     0.00773,
+     0.01797
+    ],
+    "brier_model": 0.24818,
+    "brier_books": 0.23543,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "age": "<=30s",
+    "games": 211,
+    "rows": 5041,
+    "d": 0.02957,
+    "ci95": [
+     0.02193,
+     0.03756
+    ],
+    "brier_model": 0.26988,
+    "brier_books": 0.24031,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 33834,
+    "d": 0.02644,
+    "ci95": [
+     0.02097,
+     0.03181
+    ],
+    "brier_model": 0.2646,
+    "brier_books": 0.23815,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 88593,
+    "d": 0.00844,
+    "ci95": [
+     0.00378,
+     0.0132
+    ],
+    "brier_model": 0.23756,
+    "brier_books": 0.22913,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "age": "<=30s",
+    "games": 207,
+    "rows": 5953,
+    "d": 0.0166,
+    "ci95": [
+     0.01173,
+     0.0213
+    ],
+    "brier_model": 0.24484,
+    "brier_books": 0.22824,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 36632,
+    "d": 0.01364,
+    "ci95": [
+     0.00987,
+     0.01734
+    ],
+    "brier_model": 0.24123,
+    "brier_books": 0.22759,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 71432,
+    "d": 0.00748,
+    "ci95": [
+     0.00421,
+     0.01074
+    ],
+    "brier_model": 0.22305,
+    "brier_books": 0.21557,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "age": "<=30s",
+    "games": 201,
+    "rows": 18393,
+    "d": 0.04405,
+    "ci95": [
+     0.03637,
+     0.05153
+    ],
+    "brier_model": 0.29309,
+    "brier_books": 0.24903,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "age": "30-120s",
+    "games": 214,
+    "rows": 177262,
+    "d": 0.0363,
+    "ci95": [
+     0.03053,
+     0.04218
+    ],
+    "brier_model": 0.28484,
+    "brier_books": 0.24854,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 808882,
+    "d": 0.01915,
+    "ci95": [
+     0.01368,
+     0.02449
+    ],
+    "brier_model": 0.26641,
+    "brier_books": 0.24725,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "other",
+    "age": "<=30s",
+    "games": 132,
+    "rows": 616,
+    "d": 0.01893,
+    "ci95": [
+     0.00407,
+     0.03374
+    ],
+    "brier_model": 0.19358,
+    "brier_books": 0.17464,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "other",
+    "age": "30-120s",
+    "games": 205,
+    "rows": 7495,
+    "d": 0.02353,
+    "ci95": [
+     0.01601,
+     0.03109
+    ],
+    "brier_model": 0.19652,
+    "brier_books": 0.17299,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "other",
+    "age": "120-900s",
+    "games": 214,
+    "rows": 27900,
+    "d": 0.01451,
+    "ci95": [
+     0.00901,
+     0.01998
+    ],
+    "brier_model": 0.18108,
+    "brier_books": 0.16657,
+    "verdict": "LOSES"
+   }
+  ],
+  "by_clock": [
+   {
+    "group": "all",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 214,
+    "rows": 102053,
+    "d": 0.03893,
+    "ci95": [
+     0.03374,
+     0.04427
+    ],
+    "brier_model": 0.28321,
+    "brier_books": 0.24428,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 214,
+    "rows": 138071,
+    "d": 0.03544,
+    "ci95": [
+     0.03017,
+     0.04056
+    ],
+    "brier_model": 0.28009,
+    "brier_books": 0.24465,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 208,
+    "rows": 130823,
+    "d": 0.02841,
+    "ci95": [
+     0.02386,
+     0.03286
+    ],
+    "brier_model": 0.27335,
+    "brier_books": 0.24494,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 193,
+    "rows": 46812,
+    "d": 0.01558,
+    "ci95": [
+     0.01049,
+     0.02066
+    ],
+    "brier_model": 0.25047,
+    "brier_books": 0.23488,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "all",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 91,
+    "rows": 2178,
+    "d": 0.00429,
+    "ci95": [
+     -0.01146,
+     0.02122
+    ],
+    "brier_model": 0.21541,
+    "brier_books": 0.21112,
+    "verdict": "TIES"
+   },
+   {
+    "group": "all",
+    "clock": "ot",
+    "age": "<=120s",
+    "games": 5,
+    "rows": 88,
+    "d": -0.00338,
+    "ci95": [
+     -0.06883,
+     0.05318
+    ],
+    "brier_model": 0.22119,
+    "brier_books": 0.22457,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "points",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 214,
+    "rows": 18082,
+    "d": 0.03766,
+    "ci95": [
+     0.02945,
+     0.04625
+    ],
+    "brier_model": 0.28659,
+    "brier_books": 0.24893,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 25959,
+    "d": 0.03619,
+    "ci95": [
+     0.0291,
+     0.04332
+    ],
+    "brier_model": 0.28525,
+    "brier_books": 0.24907,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 208,
+    "rows": 26239,
+    "d": 0.02805,
+    "ci95": [
+     0.02175,
+     0.03437
+    ],
+    "brier_model": 0.27656,
+    "brier_books": 0.24851,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 193,
+    "rows": 10026,
+    "d": 0.01491,
+    "ci95": [
+     0.00846,
+     0.02166
+    ],
+    "brier_model": 0.25919,
+    "brier_books": 0.24428,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "points",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 81,
+    "rows": 599,
+    "d": -0.00337,
+    "ci95": [
+     -0.02328,
+     0.01721
+    ],
+    "brier_model": 0.2212,
+    "brier_books": 0.22457,
+    "verdict": "TIES"
+   },
+   {
+    "group": "points",
+    "clock": "ot",
+    "age": "<=120s",
+    "games": 5,
+    "rows": 30,
+    "d": -0.04916,
+    "ci95": [
+     -0.10144,
+     0.01731
+    ],
+    "brier_model": 0.17525,
+    "brier_books": 0.22441,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 214,
+    "rows": 12766,
+    "d": 0.04367,
+    "ci95": [
+     0.03535,
+     0.05262
+    ],
+    "brier_model": 0.2893,
+    "brier_books": 0.24563,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 17092,
+    "d": 0.03373,
+    "ci95": [
+     0.02671,
+     0.04066
+    ],
+    "brier_model": 0.27924,
+    "brier_books": 0.24551,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 207,
+    "rows": 18020,
+    "d": 0.02956,
+    "ci95": [
+     0.02338,
+     0.03579
+    ],
+    "brier_model": 0.27333,
+    "brier_books": 0.24377,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 187,
+    "rows": 5751,
+    "d": 0.01297,
+    "ci95": [
+     0.00662,
+     0.01968
+    ],
+    "brier_model": 0.25041,
+    "brier_books": 0.23744,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 66,
+    "rows": 222,
+    "d": 0.01074,
+    "ci95": [
+     -0.01074,
+     0.03386
+    ],
+    "brier_model": 0.23392,
+    "brier_books": 0.22318,
+    "verdict": "TIES"
+   },
+   {
+    "group": "rebounds",
+    "clock": "ot",
+    "age": "<=120s",
+    "games": 5,
+    "rows": 13,
+    "d": -0.0139,
+    "ci95": [
+     -0.0768,
+     0.13248
+    ],
+    "brier_model": 0.19039,
+    "brier_books": 0.2043,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "assists",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 214,
+    "rows": 9518,
+    "d": 0.03504,
+    "ci95": [
+     0.02713,
+     0.04328
+    ],
+    "brier_model": 0.27986,
+    "brier_books": 0.24483,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 12304,
+    "d": 0.03076,
+    "ci95": [
+     0.02355,
+     0.03792
+    ],
+    "brier_model": 0.27037,
+    "brier_books": 0.23961,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 207,
+    "rows": 12701,
+    "d": 0.02252,
+    "ci95": [
+     0.01656,
+     0.02859
+    ],
+    "brier_model": 0.2613,
+    "brier_books": 0.23878,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 188,
+    "rows": 4214,
+    "d": 0.01116,
+    "ci95": [
+     0.0057,
+     0.01639
+    ],
+    "brier_model": 0.23332,
+    "brier_books": 0.22216,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "assists",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 51,
+    "rows": 128,
+    "d": -0.01198,
+    "ci95": [
+     -0.03136,
+     0.00749
+    ],
+    "brier_model": 0.13584,
+    "brier_books": 0.14782,
+    "verdict": "TIES"
+   },
+   {
+    "group": "assists",
+    "clock": "ot",
+    "age": "<=120s",
+    "games": 4,
+    "rows": 10,
+    "d": 0.03577,
+    "ci95": [
+     -0.08275,
+     0.18329
+    ],
+    "brier_model": 0.31878,
+    "brier_books": 0.28301,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "threes",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 214,
+    "rows": 9545,
+    "d": 0.01927,
+    "ci95": [
+     0.0136,
+     0.02479
+    ],
+    "brier_model": 0.25912,
+    "brier_books": 0.23984,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 214,
+    "rows": 13278,
+    "d": 0.01524,
+    "ci95": [
+     0.01049,
+     0.02005
+    ],
+    "brier_model": 0.25303,
+    "brier_books": 0.23779,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 208,
+    "rows": 14035,
+    "d": 0.01261,
+    "ci95": [
+     0.00819,
+     0.01705
+    ],
+    "brier_model": 0.24296,
+    "brier_books": 0.23035,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 187,
+    "rows": 5486,
+    "d": 0.00677,
+    "ci95": [
+     0.00373,
+     0.0097
+    ],
+    "brier_model": 0.18823,
+    "brier_books": 0.18146,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "threes",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 64,
+    "rows": 235,
+    "d": -0.00828,
+    "ci95": [
+     -0.01601,
+     0.00043
+    ],
+    "brier_model": 0.07817,
+    "brier_books": 0.08644,
+    "verdict": "TIES"
+   },
+   {
+    "group": "threes",
+    "clock": "ot",
+    "age": "<=120s",
+    "games": 4,
+    "rows": 6,
+    "d": -0.0253,
+    "ci95": [
+     -0.03429,
+     -0.00733
+    ],
+    "brier_model": 0.00703,
+    "brier_books": 0.03233,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "combos",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 48357,
+    "d": 0.04441,
+    "ci95": [
+     0.03702,
+     0.05187
+    ],
+    "brier_model": 0.29341,
+    "brier_books": 0.249,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 213,
+    "rows": 65589,
+    "d": 0.041,
+    "ci95": [
+     0.03393,
+     0.04835
+    ],
+    "brier_model": 0.28998,
+    "brier_books": 0.24898,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 206,
+    "rows": 59530,
+    "d": 0.03317,
+    "ci95": [
+     0.0267,
+     0.03998
+    ],
+    "brier_model": 0.28174,
+    "brier_books": 0.24857,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 176,
+    "rows": 21172,
+    "d": 0.0198,
+    "ci95": [
+     0.01248,
+     0.02734
+    ],
+    "brier_model": 0.26662,
+    "brier_books": 0.24682,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "combos",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 57,
+    "rows": 978,
+    "d": 0.01302,
+    "ci95": [
+     -0.01282,
+     0.03993
+    ],
+    "brier_model": 0.2545,
+    "brier_books": 0.24148,
+    "verdict": "TIES"
+   },
+   {
+    "group": "combos",
+    "clock": "ot",
+    "age": "<=120s",
+    "games": 3,
+    "rows": 29,
+    "d": 0.03972,
+    "ci95": [
+     -0.27657,
+     0.11825
+    ],
+    "brier_model": 0.29318,
+    "brier_books": 0.25345,
+    "verdict": "TOO_FEW_GAMES"
+   },
+   {
+    "group": "other",
+    "clock": "0-25",
+    "age": "<=120s",
+    "games": 204,
+    "rows": 3785,
+    "d": 0.01826,
+    "ci95": [
+     0.01038,
+     0.02617
+    ],
+    "brier_model": 0.18525,
+    "brier_books": 0.16699,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "other",
+    "clock": "25-50",
+    "age": "<=120s",
+    "games": 196,
+    "rows": 3849,
+    "d": 0.02787,
+    "ci95": [
+     0.01918,
+     0.03716
+    ],
+    "brier_model": 0.2048,
+    "brier_books": 0.17693,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "other",
+    "clock": "50-75",
+    "age": "<=120s",
+    "games": 88,
+    "rows": 298,
+    "d": 0.0333,
+    "ci95": [
+     0.01186,
+     0.05534
+    ],
+    "brier_model": 0.25957,
+    "brier_books": 0.22627,
+    "verdict": "LOSES"
+   },
+   {
+    "group": "other",
+    "clock": "75-95",
+    "age": "<=120s",
+    "games": 35,
+    "rows": 163,
+    "d": 0.0123,
+    "ci95": [
+     -0.0068,
+     0.03234
+    ],
+    "brier_model": 0.15509,
+    "brier_books": 0.14279,
+    "verdict": "TIES"
+   },
+   {
+    "group": "other",
+    "clock": "95-100",
+    "age": "<=120s",
+    "games": 6,
+    "rows": 16,
+    "d": -0.01797,
+    "ci95": [
+     -0.03014,
+     -0.0057
+    ],
+    "brier_model": 0.00465,
+    "brier_books": 0.02262,
+    "verdict": "TOO_FEW_GAMES"
+   }
+  ],
+  "edges": [
+   {
+    "group": "all",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 339364,
+    "claimed_pp": 18.99,
+    "realised_pp": 1.44,
+    "realised_ci95_pp": [
+     0.4,
+     2.42
+    ]
+   },
+   {
+    "group": "all",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 1508532,
+    "claimed_pp": 20.68,
+    "realised_pp": 5.62,
+    "realised_ci95_pp": [
+     4.74,
+     6.52
+    ]
+   },
+   {
+    "group": "points",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 65640,
+    "claimed_pp": 19.03,
+    "realised_pp": 1.53,
+    "realised_ci95_pp": [
+     0.11,
+     2.9
+    ]
+   },
+   {
+    "group": "points",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 294058,
+    "claimed_pp": 20.53,
+    "realised_pp": 6.36,
+    "realised_ci95_pp": [
+     5.26,
+     7.45
+    ]
+   },
+   {
+    "group": "rebounds",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 44657,
+    "claimed_pp": 18.81,
+    "realised_pp": 0.67,
+    "realised_ci95_pp": [
+     -0.81,
+     2.21
+    ]
+   },
+   {
+    "group": "rebounds",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 151822,
+    "claimed_pp": 20.01,
+    "realised_pp": 4.82,
+    "realised_ci95_pp": [
+     3.59,
+     6.05
+    ]
+   },
+   {
+    "group": "assists",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 30493,
+    "claimed_pp": 17.28,
+    "realised_pp": 0.86,
+    "realised_ci95_pp": [
+     -0.73,
+     2.36
+    ]
+   },
+   {
+    "group": "assists",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 102411,
+    "claimed_pp": 18.45,
+    "realised_pp": 5.27,
+    "realised_ci95_pp": [
+     4.08,
+     6.51
+    ]
+   },
+   {
+    "group": "threes",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 29982,
+    "claimed_pp": 13.77,
+    "realised_pp": 1.56,
+    "realised_ci95_pp": [
+     -0.03,
+     3.11
+    ]
+   },
+   {
+    "group": "threes",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 81312,
+    "claimed_pp": 14.49,
+    "realised_pp": 3.26,
+    "realised_ci95_pp": [
+     1.99,
+     4.52
+    ]
+   },
+   {
+    "group": "combos",
+    "ages": "<=120s",
+    "games": 214,
+    "rows": 163006,
+    "claimed_pp": 20.42,
+    "realised_pp": 1.75,
+    "realised_ci95_pp": [
+     0.45,
+     3.05
+    ]
+   },
+   {
+    "group": "combos",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 854296,
+    "claimed_pp": 21.84,
+    "realised_pp": 5.87,
+    "realised_ci95_pp": [
+     4.79,
+     6.98
+    ]
+   },
+   {
+    "group": "other",
+    "ages": "<=120s",
+    "games": 208,
+    "rows": 5586,
+    "claimed_pp": 15.84,
+    "realised_pp": 0.05,
+    "realised_ci95_pp": [
+     -2.62,
+     2.56
+    ]
+   },
+   {
+    "group": "other",
+    "ages": "<=900s",
+    "games": 214,
+    "rows": 24633,
+    "claimed_pp": 15.77,
+    "realised_pp": 2.33,
+    "realised_ci95_pp": [
+     0.32,
+     4.29
+    ]
+   }
+  ]
+ }
+}
