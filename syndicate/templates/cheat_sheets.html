@@ -331,7 +331,7 @@ const VERDICT = {value: "Value", streak_with_room: "Hot streak", streak_priced_i
 // in the data; the page says what was measured: the count, and the EV against the fair price.
 const STREAKS = new Set(["streak_with_room", "streak_priced_in"]);
 function verdictChip(c) {
-  const mute = isHeld(c) ? " muted" : "";   // a held market: one message, so the verdict chip is dimmed, not changed
+  const mute = dimVerdict(c) ? " muted" : "";   // a held market: one message, so the verdict chip is dimmed, not changed
   if (STREAKS.has(c.verdict)) return `<span class="chip streak_priced_in${mute}">Hot streak${c.form5 && c.form5.games ? ` ${c.form5.hits}/${c.form5.games}` : ""}</span>`;
   return `<span class="chip ${esc(c.verdict)}${mute}">${VERDICT[c.verdict] || esc(c.verdict)}</span>`;
 }
@@ -378,6 +378,9 @@ const unprovenChip = c => (c.reasons && c.reasons[0] && String(c.reasons[0]).ind
   ? `<span class="chip unprovenmk" title="${esc(c.reasons[0])}">Not proven</span>` : "";
 const isHeld = c => !!trustChip(c) || !!unprovenChip(c);   // held = "Not a bet" or "Not proven yet": the verdict chip is dimmed; the EV cell is price vs consensus fair (ev_market, never our model), so it keeps its colour
 const heldMk = c => unprovenChip(c) || trustChip(c);
+// Dim the verdict chip on a held row, except "Value" on a "Not proven yet" row: a better price is a real reason to look.
+// On "Not a bet" rows it stays dimmed so a red warning never sits beside a bright positive verdict.
+const dimVerdict = c => isHeld(c) && !(c.verdict === "value" && !trustChip(c));
 function propRow(r, i) {
   const c = r.check, dvp = r.dvp ? ` · opp allows the ${ordinal(r.dvp.nth_most)} most ${esc(String(r.dvp.stat).replace("_", " "))} to ${esc(r.pos)}` : "";
   const ev = c.verdict === "one_sided_fair" ? null : c.ev_market;     // price vs fair -- never the streak-adjusted number
@@ -700,7 +703,7 @@ function linesTable(d, ids, withGame) {
   const games = Object.fromEntries((d.games || []).map(g => [g.event_id, g]));
   return `<div class="tbl"><table class="every"><thead><tr>${withGame ? "<th>Game</th>" : ""}<th>Market</th><th>Bet</th><th>Best price</th><th>Implies</th><th>Fair</th><th>EV</th><th>Model</th><th>Sim</th><th>Read</th></tr></thead><tbody>${
     ids.map(i => { const g = d.game_lines[i], c = g.check || {}, gm = games[g.event_id] || {};
-      return `<tr data-li="${i}">${withGame ? `<td><span class="ep">${img(src(gm.away_logo_src, gm.away_logo), "mini")}${img(src(gm.home_logo_src, gm.home_logo), "mini")}<span class="pn"><span>${esc(gm.away_team || "")} @ ${esc(gm.home_team || "")}</span><span class="clubs"><span class="kick">${esc(gm.kickoff_ct || "")}</span>${gm.league ? " · " + esc(gm.league) : ""}</span></span></span></td>` : ""}<td>${LINE_MARKET[g.market] || esc(g.market)}</td><td><b>${lineBet(g)}</b></td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")} · ${g.books_quoting} bks</span>${g.venue ? `<br>${venueText(g, c.price)}` : ""}</td><td class="n">${pct(implied(c.price))}</td><td class="n">${c.verdict === "one_sided_fair" ? "one-sided" : pct(c.p_market)}</td><td class="n"><span class="ev ${c.ev_market > 0 ? "gain" : "neg"}">${c.verdict === "one_sided_fair" ? "–" : evs(c.ev_market)}</span></td><td class="n">${pct(c.p_model)}</td><td class="n">${lineSim(g)}</td><td><span class="chip ${c.verdict}${isHeld(c) ? " muted" : ""}">${VERDICT[c.verdict] || esc(c.verdict)}</span></td></tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr data-li="${i}">${withGame ? `<td><span class="ep">${img(src(gm.away_logo_src, gm.away_logo), "mini")}${img(src(gm.home_logo_src, gm.home_logo), "mini")}<span class="pn"><span>${esc(gm.away_team || "")} @ ${esc(gm.home_team || "")}</span><span class="clubs"><span class="kick">${esc(gm.kickoff_ct || "")}</span>${gm.league ? " · " + esc(gm.league) : ""}</span></span></span></td>` : ""}<td>${LINE_MARKET[g.market] || esc(g.market)}</td><td><b>${lineBet(g)}</b></td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")} · ${g.books_quoting} bks</span>${g.venue ? `<br>${venueText(g, c.price)}` : ""}</td><td class="n">${pct(implied(c.price))}</td><td class="n">${c.verdict === "one_sided_fair" ? "one-sided" : pct(c.p_market)}</td><td class="n"><span class="ev ${c.ev_market > 0 ? "gain" : "neg"}">${c.verdict === "one_sided_fair" ? "–" : evs(c.ev_market)}</span></td><td class="n">${pct(c.p_model)}</td><td class="n">${lineSim(g)}</td><td><span class="chip ${c.verdict}${dimVerdict(c) ? " muted" : ""}">${VERDICT[c.verdict] || esc(c.verdict)}</span></td></tr>`; }).join("")}</tbody></table></div>`;
 }
 // "Every prop on the sheet" sorts on any column (user 2026-10-15: "ability to sort columns, esp the L5 and L10 so we
 // can see the highest hit rates across everything"). A hit rate needs its sample: a row with fewer than 5 (L5) / 8
@@ -742,7 +745,7 @@ function everyTable(d, ids) {
   }).join("");
   return `<div class="tbl"><table class="every"><thead><tr>${head}</tr></thead><tbody>${
     sortedIds(d, ids, sort).map(i => { const r = d.rows[i], c = r.check || {}, onesided = c.verdict === "one_sided_fair";
-      return `<tr data-ri="${i}"><td>${playerCell(r, true)}</td><td>${esc(betText(r))}</td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")}</span></td><td class="n">${pct(implied(c.price))}</td><td class="n">${onesided ? "one-sided" : pct(c.p_market)}</td><td class="n"><span class="ev ${!onesided && c.ev_market > 0 ? "gain" : "neg"}">${onesided || c.ev_market == null ? "–" : evs(c.ev_market)}</span></td><td class="n">${pct(c.p_model)}</td><td class="n">${simCell(r)}</td><td class="n">${f(c.form5)}</td><td class="n">${f(c.form10)}</td><td><span class="chip ${c.verdict}${isHeld(c) ? " muted" : ""}">${VERDICT[c.verdict] || esc(c.verdict)}</span></td></tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr data-ri="${i}"><td>${playerCell(r, true)}</td><td>${esc(betText(r))}</td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")}</span></td><td class="n">${pct(implied(c.price))}</td><td class="n">${onesided ? "one-sided" : pct(c.p_market)}</td><td class="n"><span class="ev ${!onesided && c.ev_market > 0 ? "gain" : "neg"}">${onesided || c.ev_market == null ? "–" : evs(c.ev_market)}</span></td><td class="n">${pct(c.p_model)}</td><td class="n">${simCell(r)}</td><td class="n">${f(c.form5)}</td><td class="n">${f(c.form10)}</td><td><span class="chip ${c.verdict}${dimVerdict(c) ? " muted" : ""}">${VERDICT[c.verdict] || esc(c.verdict)}</span></td></tr>`; }).join("")}</tbody></table></div>`;
 }
 // Whose player it is (user 2026-10-16): "[crest] CLUB vs [crest] Opponent · League". The club is spelled out --
 // a crest alone did not say which side a player was on.

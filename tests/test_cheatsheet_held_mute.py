@@ -16,3 +16,9 @@ def test_ev_cell_keeps_its_colour_on_held_rows():
     # row still shows a real price advantage in green. Only the verdict chip is dimmed.
     assert ".ev.held" not in HTML
     assert 'isHeld(c) ? "held"' not in HTML
+
+
+def test_value_chip_stays_bright_on_not_proven_but_dims_on_not_a_bet():
+    assert 'const dimVerdict = c => isHeld(c) && !(c.verdict === "value" && !trustChip(c));' in HTML
+    assert 'isHeld(c) ? " muted"' not in HTML      # every verdict chip goes through dimVerdict
+    assert HTML.count("dimVerdict(c)") >= 4        # definition use sites: card chip, streak chip, two tables
