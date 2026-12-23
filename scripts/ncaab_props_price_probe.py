@@ -38,7 +38,8 @@ def _events(key: str, date: str) -> list[dict]:
     r = requests.get(f"{API}/sports/{SPORT}/events", params={
         "apiKey": key, "dateFormat": "iso",
         "commenceTimeFrom": f"{date}T10:00:00Z", "commenceTimeTo": f"{_next(date)}T09:59:59Z"}, timeout=45)
-    r.raise_for_status()
+    if r.status_code != 200:  # never raise_for_status: the exception text carries the URL, and the URL carries the key
+        raise SystemExit(f"ERROR: /events returned HTTP {r.status_code} (key rejected or quota)")
     return r.json()
 
 
