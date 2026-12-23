@@ -4644,6 +4644,36 @@
     { value: "red", label: "No bet" },
     { value: "none", label: "No colour" },
   ];
+  // LIVE GAMES ONLY (Amyn 2026-12-23: 'a "live games" button on the rail to hide games that completed or haven't
+  // started yet'). Display only: it hides cards, nothing about a pick, grade or bet. Remembered per browser.
+  // A game is NOT live only when the scoreboard chip says so (final, pregame inside its start time, postponed or
+  // cancelled). Live includes halftime, intermissions and delays (the chip stays live) and a suspended game. A game
+  // whose status is missing or stale (no chip, or a pregame chip well past its start) stays on the rail as "unknown":
+  // a missing status must never make a live game vanish.
+  const RAIL_LIVE_ONLY_STORE = "syndicate:rail-live-only";
+  const RAIL_LIVE_STALE_START_MS = 10 * 60 * 1000;
+  let railLiveOnly = false;
+  try {
+    railLiveOnly = typeof localStorage !== "undefined" && localStorage.getItem(RAIL_LIVE_ONLY_STORE) === "1";
+  } catch (error) { /* private mode: stays off */ }
+  function setRailLiveOnly(on) {
+    railLiveOnly = Boolean(on);
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(RAIL_LIVE_ONLY_STORE, railLiveOnly ? "1" : "0"); } catch (error) { /* ignore */ }
+  }
+  function railLiveStatus(chip, game, nowMs) {
+    if (!chip || !chip.state) return game && game.hasLive ? "live" : "unknown";
+    const state = String(chip.state);
+    if (state === "live" || state === "suspended") return "live";
+    if (state === "final" || state === "postponed" || state === "cancelled") return "not_live";
+    if (state === "pregame") {
+      const at = chipStartMs(chip.start_time_utc);
+      return at !== null && at !== undefined && Number.isFinite(at) && nowMs > at + RAIL_LIVE_STALE_START_MS ? "unknown" : "not_live";
+    }
+    return "unknown";
+  }
+  function railLiveButton(liveCount) {
+    return `<div class="game-rail-filter game-rail-filter--livenow" role="group" aria-label="Live games only"><button type="button" class="game-rail-filter__tab game-rail-live${railLiveOnly ? " is-active" : ""}" aria-pressed="${railLiveOnly}" data-rail-live-only title="Show only games in progress (halftime, breaks and delays count). Games that are finished or not started are hidden; a game whose status is unknown stays.">Live games<span class="board-tab-count">${liveCount}</span></button></div>`;
+  }
   const RAIL_COLOR_STORE = "syndicate:rail-colors";
   const railColorSelection = new Set();
   try {
@@ -5482,7 +5512,10 @@
     liveRailHasLive = liveSummaries.size > 0;
     const liveFilter = state.liveEdge || "all";
     const railSport = state.railSport || "all";
-    const edgeMatch = (game) => liveEdgeFilterMatches(liveSummaries.get(game.key), liveFilter);
+    const liveStatusOf = new Map();
+    for (const game of games) liveStatusOf.set(game.key, railLiveStatus(chipForGame(game), game, nowMs));
+    const liveOnlyMatch = (game) => !railLiveOnly || liveStatusOf.get(game.key) !== "not_live";
+    const edgeMatch = (game) => liveOnlyMatch(game) && liveEdgeFilterMatches(liveSummaries.get(game.key), liveFilter);
     // The selected game always stays on the rail: hiding the card a reader just
     // picked would strand the board's one-game filter with nothing to un-click.
     const colorMatch = (game) => railColorMatches(liveSummaries.get(game.key));
@@ -5497,12 +5530,14 @@
     }
     const colorFilter = liveSummaries.size || railColorSelection.size ? railColorFilter(colorCounts) : "";
     // Each rail filter's counts are taken under the OTHER one (todo #806).
-    const sportGames = games.filter((game) => railSportMatches(game, railSport));
+    const sportGames = games.filter((game) => railSportMatches(game, railSport) && liveOnlyMatch(game));
     const edgeCounts = {};
     for (const tab of LIVE_EDGE_FILTER_TABS) {
       edgeCounts[tab.value] = tab.value === "all" ? sportGames.length
         : sportGames.filter((game) => liveEdgeFilterMatches(liveSummaries.get(game.key), tab.value)).length;
     }
+    const liveNowCount = games.filter((game) => liveStatusOf.get(game.key) === "live").length;
+    const liveButton = games.length ? railLiveButton(liveNowCount) : "";
     const railSports = new Set(games.map(railSportOf).filter(Boolean));
     const sportFilter = railSports.size >= 2 || railSport !== "all"
       ? `<div class="game-rail-filter game-rail-filter--sport" role="tablist" aria-label="Rail sport">${railSportOptions(games.filter(edgeMatch), railSport).map((option) => {
@@ -5521,13 +5556,15 @@
       }).join("")}</div>`
       : "";
     const emptyNote = !shownGames.length
-      ? (!sportGames.length
+      ? (railLiveOnly && !games.some((game) => railSportMatches(game, railSport) && liveOnlyMatch(game))
+        ? `<div class="game-rail-filter__empty">${railSport === "all" ? "No games are live right now" : `No ${escapeHtml(railSportLabel(railSport))} game is live right now`}. Turn off "Live games" to see the ${games.filter((game) => railSportMatches(game, railSport)).length} finished or not started.</div>`
+        : !sportGames.length
         ? `<div class="game-rail-filter__empty">No ${escapeHtml(railSportLabel(railSport))} game on the rail right now.</div>`
         : `<div class="game-rail-filter__empty">No live game has our model off a fresh ${liveFilter === "any" ? "" : `${escapeHtml(((LIVE_RAIL_MARKETS.find((m) => m.key === liveFilter) || {}).label || "").toLowerCase())} `}line (a quote ${LIVE_EDGE_FRESH_QUOTE_SECONDS}s old or less when priced) right now.</div>`)
       : "";
     container.innerHTML = `
       <h2 class="board-section-title">Games${renderChipFreshness()}</h2>
-      ${sportFilter}${edgeFilter}${colorFilter}${railColorKey()}${emptyNote}
+      ${liveButton}${sportFilter}${edgeFilter}${colorFilter}${railColorKey()}${emptyNote}
       <div class="game-card-strip">
         ${shownGames.map((game) => {
           const isSelected = state.game === game.key;
@@ -5602,6 +5639,12 @@
       button.addEventListener("click", () => {
         state.railSport = String(button.getAttribute("data-rail-sport") || "all").trim().toLowerCase() || "all";
         syncUrlState();
+        renderGameCards(items);
+      });
+    });
+    container.querySelectorAll("[data-rail-live-only]").forEach((button) => {
+      button.addEventListener("click", () => {
+        setRailLiveOnly(!railLiveOnly);
         renderGameCards(items);
       });
     });
