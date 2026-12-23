@@ -105,7 +105,6 @@ def _cards_from_summary(
         grade_note = _page_grade_note(top_play)
         if grade_note:
             cards[-1]["metrics"].append({"label": "Our grade", "value": grade_note})
-            cards[-1]["list_items"].insert(0, grade_note)
         if len(cards) >= limit:
             return cards
     return cards

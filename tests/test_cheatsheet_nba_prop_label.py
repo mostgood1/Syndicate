@@ -52,7 +52,6 @@ def test_props_page_card_carries_the_same_label(monkeypatch):
     summary = {"data": [{"player": "A B", "top_play": {"market": "pr", "side": "OVER", "line": 20.5, "ev_pct": 4.0}},
                         {"player": "C D", "top_play": {"market": "stl", "side": "OVER", "line": 1.5, "ev_pct": 4.0}}]}
     cards = page._cards_from_summary(summary)
-    assert cs.NBA_PROP_UNPROVEN_NOTE in cards[0]["list_items"]
     assert {"label": "Our grade", "value": cs.NBA_PROP_UNPROVEN_NOTE} in cards[0]["metrics"]
     assert all("Our grade" != m["label"] for m in cards[1]["metrics"])
     monkeypatch.setenv(cs.NBA_PROP_LABEL_ENV, "off")
