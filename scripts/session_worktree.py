@@ -40,8 +40,8 @@ with `--with-data` and thereby says so out loud.
     python scripts/session_worktree.py close --lane my-lane
     python scripts/session_worktree.py prune             # --apply to delete
 
-STATUS: PROTOTYPE. `land` pushes to `main` and is the one command here that
-changes anything shared. It lands LEDGER paths only (`.syndicate/`, `docs/`, `reports/`) and
+STATUS: PROTOTYPE. `land` changes what is shared: against a GitHub origin it pushes a branch, opens a PR, waits
+for its checks and merges it (main is protected, 2026-12-23); against any other origin it pushes `main`. It lands LEDGER paths only (`.syndicate/`, `docs/`, `reports/`) and
 refuses code, which goes through a PR (`--allow-code \"<reason>\"` is the break-glass); it refuses on a dirty tree and prints what it would do
 under `--dry-run`. It REPORTS the ledger checkers rather than gating on them --
 see `_run_checkers`. `close` deletes only its own worktree's record. `prune`
@@ -405,6 +405,73 @@ def _paths_outside_the_ledger(path: Path, branch: str) -> list[str]:
     return sorted(f for f in out if f and not f.startswith(LANDABLE_PREFIXES))
 
 
+# main is protected (ruleset "Protect Main", 2026-12-23): changes reach it through a pull request only, with no bypass.
+# So against a GitHub origin `land` pushes a branch, opens a PR, waits for its checks and merges it. A ledger-only PR
+# runs only the cheap `plan` + `test` jobs (scripts/ci_select_tests.py). Against any other origin (a local or test
+# remote, no ruleset) it still pushes `branch:main`.
+_OK_CONCLUSIONS = {"success", "skipped", "neutral"}
+
+
+def _github_slug(path: Path) -> str:
+    url = git("remote", "get-url", "origin", cwd=path).stdout.strip()
+    m = re.search(r"github\.com[:/]+([^/]+/[^/]+?)(?:\.git)?/?$", url)
+    return m.group(1) if m else ""
+
+
+def _gh(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(["gh", "api", *args], capture_output=True, text=True, input=stdin, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return subprocess.CompletedProcess(args, 127, "", str(exc))
+
+
+def _land_by_pull_request(path: Path, branch: str, slug: str, repo: str, wait_minutes: int) -> int:
+    import time
+    head = git("rev-parse", "HEAD", cwd=path).stdout.strip()
+    pr_branch = f"claude/land-{slug}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
+    push = git("push", "origin", f"{branch}:refs/heads/{pr_branch}", cwd=path)
+    if push.returncode != 0:
+        print("\nPUSH OF THE PR BRANCH FAILED")
+        print((push.stderr or push.stdout).strip()[:400])
+        return 1
+    subject = git("log", "-1", "--format=%s", cwd=path).stdout.strip()[:120]
+    body = (f"Ledger land from lane `{slug}` (session_worktree.py land). Opened and merged by the tool once its "
+            f"checks pass; main is protected, so this is the only way in.")
+    made = _gh("-X", "POST", f"repos/{repo}/pulls", "-f", f"title=land: {subject}", "-f", f"head={pr_branch}",
+               "-f", "base=main", "-f", f"body={body}", "--jq", ".number")
+    if made.returncode != 0 or not made.stdout.strip().isdigit():
+        print(f"\nCOULD NOT OPEN THE PR (is `gh` signed in?). The branch is pushed: {pr_branch}")
+        print((made.stderr or made.stdout).strip()[:300])
+        return 1
+    number = made.stdout.strip()
+    print(f"opened PR {number} from {pr_branch}; waiting up to {wait_minutes} min for its checks")
+    deadline = time.time() + wait_minutes * 60
+    while True:
+        runs = _gh(f"repos/{repo}/commits/{head}/check-runs", "--jq",
+                   '[.check_runs[]|[.name,.status,(.conclusion//"")]]')
+        rows = json.loads(runs.stdout) if runs.returncode == 0 and runs.stdout.strip() else []
+        if rows and all(r[1] == "completed" for r in rows):
+            bad = [r for r in rows if r[2] not in _OK_CONCLUSIONS]
+            if bad:
+                print(f"\nCHECKS FAILED on PR {number}: " + ", ".join(f"{r[0]}={r[2]}" for r in bad))
+                print("Not merged. Fix on the PR branch, or close the PR.")
+                return 1
+            break
+        if time.time() > deadline:
+            print(f"\nSTILL WAITING on PR {number}; not merged. Re-run `land` or merge it when its checks are green.")
+            return 1
+        time.sleep(20)
+    merged = _gh("-X", "PUT", f"repos/{repo}/pulls/{number}/merge", "-f", "merge_method=squash", "-f", f"sha={head}")
+    if merged.returncode != 0:
+        print(f"\nMERGE REFUSED on PR {number}: {(merged.stderr or merged.stdout).strip()[:300]}")
+        return 1
+    git("fetch", "origin", cwd=path)
+    git("reset", "--hard", "origin/main", cwd=path)       # the squash is on main; the tree was clean, so nothing is lost
+    git("push", "origin", "--delete", pr_branch, cwd=path)
+    print(f"\nlanded {branch} -> main through PR {number}")
+    return 0
+
+
 def cmd_land(args) -> int:
     slug = _slug(args.lane)
     path, branch = _land_target(slug, args.root)
@@ -499,6 +566,10 @@ def cmd_land(args) -> int:
         write_ledger(log, text, eol)
         git("add", ".syndicate/land_allow_code.md", cwd=path)
         git("commit", "-q", "-m", f"ledger: land --allow-code by lane {slug} ({head}): {reason}"[:200], cwd=path)
+
+    repo_slug = _github_slug(path)
+    if repo_slug:
+        return _land_by_pull_request(path, branch, slug, repo_slug, int(getattr(args, "wait_minutes", 30) or 30))
 
     push = git("push", "origin", f"{branch}:main", cwd=path)
     if push.returncode != 0:
@@ -885,6 +956,8 @@ def main() -> int:
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--allow-duplicate-ids", action="store_true",
                    help="push even though a todo id is declared twice")
+    p.add_argument("--wait-minutes", type=int, default=30,
+                   help="how long to wait for the PR's checks before giving up (GitHub origin only)")
     p.add_argument("--allow-code", default="", metavar="REASON",
                    help="break-glass: push code straight to main (revert, risk reduction or a broken "
                         "money path). Without it `land` refuses any path outside .syndicate/, docs/, reports/")
