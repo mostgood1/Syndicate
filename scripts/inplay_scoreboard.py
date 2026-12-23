@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import sys
 from collections import defaultdict
@@ -159,7 +160,7 @@ def watch_cell(dirs, rng):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", default="C:/tmp")
+    ap.add_argument("--root", default="C:/tmp" if os.name == "nt" else os.path.expanduser("~/inplay"))
     ap.add_argument("--nights", help="comma list of YYYY-MM-DD (default: every inplay_* dir with fair_rows.jsonl)")
     ap.add_argument("--out", help="markdown output path")
     ap.add_argument("--json-out")
