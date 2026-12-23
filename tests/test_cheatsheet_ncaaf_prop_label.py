@@ -62,3 +62,9 @@ def test_table_verdict_cells_dim_a_held_row_like_the_cards():
     cell = '<td><span class="chip ${c.verdict}${isHeld(c) ? " muted" : ""}">'
     assert html.count(cell) == 2          # the lines table and the Every prop table
     assert 'td .chip { white-space: nowrap; }' in html
+
+
+def test_table_chips_are_compact_so_the_widest_label_fits_at_1024():
+    from pathlib import Path
+    html = (Path(cs.__file__).resolve().parents[2] / "templates" / "cheat_sheets.html").read_text(encoding="utf-8")
+    assert ".tbl td .chip { font-size: 11px; letter-spacing: .03em; padding: 3px 5px; margin-right: 0; }" in html
