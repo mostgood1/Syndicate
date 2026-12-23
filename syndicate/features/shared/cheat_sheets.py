@@ -175,6 +175,34 @@ def ncaaf_prop_trust_note(row: Mapping[str, Any]) -> str | None:
     return NCAAF_PROP_TRUST_NOTE
 
 
+#: NHL lined props, graded against the sportsbooks' de-vigged close. Display only: no row, EV, stake or pick changes.
+#: Held (significantly worse, blend ON): SOG +0.0095 [+0.0050, +0.0141] and points +0.0049 [+0.0015, +0.0084]
+#: (forward, 12-08..12-21, 101 games, findings_2026-12-04_nhl_props_accuracy.md); SAVES +0.0156 [+0.0076, +0.0234]
+#: (measured_market_skill registry, 881 sportsbook lines / 435 games). Not proven (CI spans 0 or unmeasured): assists
+#: +0.0025 [-0.0011, +0.0062], goals (+0.0006 on 11-21..12-03). The Polymarket club-saves question is a different market.
+#: Absent key = ON (the laptop's web reload cannot add a setting); `off` turns it off.
+NHL_PROP_LABEL_ENV = "SYNDICATE_CHEATSHEET_NHL_PROP_LABEL"
+NHL_UNTRUSTED_PROP_MARKETS = frozenset({"sog", "shots on goal", "points", "saves"})
+NHL_UNPROVEN_PROP_MARKETS = frozenset({"assists", "goals"})
+NHL_PROP_TRUST_NOTE = "Not a bet. Our numbers for this market have been worse than the sportsbooks' this season."
+NHL_PROP_UNPROVEN_NOTE = "Not proven yet. Don't bet this on our number alone."
+
+
+def nhl_prop_trust_note(row: Mapping[str, Any]) -> str | None:
+    import os
+
+    if str(os.environ.get(NHL_PROP_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return None
+    if str(row.get("sport") or "").lower() != "nhl":
+        return None
+    market = str(row.get("market") or "").strip().casefold()
+    if market in NHL_UNTRUSTED_PROP_MARKETS:
+        return NHL_PROP_TRUST_NOTE
+    if market in NHL_UNPROVEN_PROP_MARKETS:
+        return NHL_PROP_UNPROVEN_NOTE
+    return None
+
+
 def skill_note(model_skill: Mapping[str, Any] | None) -> str | None:
     """One plain line from `projection.model_skill`: does the model beat, tie or lose to the book in this market?"""
     if not isinstance(model_skill, Mapping):
@@ -341,7 +369,7 @@ def price_check(row: Mapping[str, Any], form_values: Sequence[float] | None) -> 
     if p_model is not None and p_market is not None and abs(p_model - p_market) * 100 >= MODEL_LEAN_PP:
         lean = "above" if p_model > p_market else "below"
         reasons.append(f"model {p_model:.0%} vs market {p_market:.0%} ({lean})")
-    trust = ncaaf_prop_trust_note(row)
+    trust = ncaaf_prop_trust_note(row) or nhl_prop_trust_note(row)
     if trust:
         reasons.insert(0, trust)  # first, so it reads before any streak or model lean on the same row
     note = None if trust else skill_note(proj.get("model_skill"))
