@@ -172,12 +172,34 @@ def run_once(get: Paced, root: Path, now: dt.datetime) -> dict[str, Any]:
             "rate_limited": get.rate_limited, "failed": get.failed}
 
 
+def run_loop(make_get: Callable[[], Paced], root: Path, *, interval_s: float = 300.0,
+             clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc),
+             sleep: Callable[[float], None] = time.sleep, max_hours: float = 14.0) -> dict[str, Any]:
+    """One pass every `interval_s` until no NHL event is left to start (or `max_hours`). A no-game day exits at once."""
+    t0, passes, rows = clock(), 0, 0
+    while (clock() - t0).total_seconds() < max_hours * 3600:
+        now, get = clock(), make_get()
+        events = get(f"/v1/sports/{NHL_SERIES}/events?limit={EVENTS_LIMIT}&active=true&closed=false")
+        if events is not None and not upcoming_event_slugs(events, now):
+            break
+        out = run_once(get, root, now)
+        passes += 1
+        rows += out.get("rows", 0)
+        print("[pm_saves_book_capture] " + json.dumps(out, sort_keys=True), flush=True)
+        sleep(max(5.0, interval_s - (clock() - now).total_seconds()))
+    return {"status": "ok", "passes": passes, "rows": rows}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data-root", default=os.environ.get("SYNDICATE_DATA_ROOT") or "data")
+    ap.add_argument("--loop", action="store_true", help="repeat every 5 minutes until the last NHL game of the day starts")
     args = ap.parse_args(argv)
-    now = dt.datetime.now(dt.timezone.utc)
-    summary = run_once(Paced(http_get), Path(args.data_root), now)
+    root = Path(args.data_root)
+    if args.loop:
+        print("[pm_saves_book_capture] LOOP " + json.dumps(run_loop(lambda: Paced(http_get), root), sort_keys=True), flush=True)
+        return 0
+    summary = run_once(Paced(http_get), root, dt.datetime.now(dt.timezone.utc))
     print("[pm_saves_book_capture] " + json.dumps(summary, sort_keys=True), flush=True)
     return 1 if summary["status"] != "ok" else 0
 

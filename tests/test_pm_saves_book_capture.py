@@ -69,3 +69,26 @@ def test_request_budget_bounds_a_pass():
 def test_unreadable_events_is_a_named_failure(tmp_path):
     out = pmc.run_once(pmc.Paced(lambda p: (500, None, {}), sleep=lambda s: None), tmp_path, NOW)
     assert out["status"] == "events_unreadable"
+
+
+def test_loop_runs_until_the_last_game_starts_then_stops(tmp_path):
+    now = [dt.datetime(2026, 12, 22, 22, 0, tzinfo=dt.timezone.utc)]
+    sleeps = []
+
+    def sleep(s):
+        sleeps.append(s)
+        now[0] += dt.timedelta(seconds=300 if s > 100 else 0)
+
+    def get(path):
+        return 200, (EVENT if "/events/slug/" in path else LIST if "/events" in path else BOOK), {}
+
+    out = pmc.run_loop(lambda: pmc.Paced(get, sleep=lambda s: None), tmp_path, clock=lambda: now[0], sleep=sleep)
+    # EVENT starts 00:00Z: passes at 22:00, 22:05, ... 23:55 (24), then the event has started -> stop
+    assert out["passes"] == 24 and out["rows"] == 24
+
+
+def test_loop_on_a_day_with_no_game_exits_at_once(tmp_path):
+    now = dt.datetime(2026, 12, 22, 22, 0, tzinfo=dt.timezone.utc)
+    out = pmc.run_loop(lambda: pmc.Paced(lambda p: (200, {"events": []}, {}), sleep=lambda s: None), tmp_path,
+                       clock=lambda: now, sleep=lambda s: None)
+    assert out["passes"] == 0
