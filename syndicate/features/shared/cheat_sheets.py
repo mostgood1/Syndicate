@@ -232,6 +232,15 @@ def nba_prop_trust_note(row: Mapping[str, Any]) -> str | None:
     if str(row.get("sport") or "").lower() != "nba":
         return None
     market = _nba_market_key(row.get("market"))
+    # A row in a game that is in play carries the LIVE re-sim's number, which lost to the books in every market
+    # (11-18..12-20, 214 games; syndicate/features/nba/live_prop_label.py). Words only; threes reads "Not proven yet".
+    game = row.get("game") if isinstance(row.get("game"), Mapping) else {}
+    if str(game.get("state") or "").strip().lower() in {"live", "in_progress"}:
+        from syndicate.features.nba.live_prop_label import live_prop_label
+
+        label = live_prop_label(market)
+        if label:
+            return label[1]
     if market in NBA_UNTRUSTED_PROP_MARKETS:
         return NBA_PROP_TRUST_NOTE
     if market in NBA_UNPROVEN_PROP_MARKETS:

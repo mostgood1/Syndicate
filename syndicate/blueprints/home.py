@@ -5862,6 +5862,11 @@ def _prop_rows_from_nba_live_lens(
             if row.get("live_projection") is not None
             else (row.get("liveProjection") if row.get("liveProjection") is not None else row.get("sim_mu_adjusted") if row.get("sim_mu_adjusted") is not None else row.get("sim_mu"))
         )
+        live_label = None
+        if sport_slug == "nba" and row_is_live:
+            from syndicate.features.nba.live_prop_label import live_prop_label
+
+            live_label = live_prop_label(row.get("stat"))  # display only; None when off (SYNDICATE_NBA_LIVE_PROP_LABEL)
         rows.append(
             {
                 "matchup": str(row.get("__matchup") or "").strip() or _sport_matchup(game),
@@ -5913,6 +5918,13 @@ def _prop_rows_from_nba_live_lens(
                 "href": fallback_href or (str(game.get("href") or "").strip() or None),
             }
         )
+        if live_label:
+            badge, note = live_label
+            rows[-1]["trust_note"] = note
+            if badge == "Not a bet":  # no model edge or win% on a row we would not bet; line, odds and book stay
+                rows[-1].update({"edge": badge, "confidence": None, "value": badge})
+            else:
+                rows[-1]["edge"] = f"{rows[-1].get('edge') or ''} ({badge})".strip()
         if len(rows) >= limit:
             break
     return rows
