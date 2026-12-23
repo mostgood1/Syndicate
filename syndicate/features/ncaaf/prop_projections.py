@@ -1043,6 +1043,66 @@ def _row_date(row: Mapping[str, Any]) -> str:
     return str(central or str(row.get("commence_time") or "")[:10])
 
 
+#: DEFAULT OFF. Anytime TD rows had NO model probability on the layer-2 board
+#: (0 of 423 on the 2026-12-19 cheat-sheet read, `mp` null) because this join
+#: only knows the artifact's lined stats and the whole-season rate in
+#: `prop_model` was kept off the board for lookahead. This switch prices them
+#: with `prop_model.anytime_td_probability(as_of_week=<game week>)`, i.e. only
+#: games before the priced game's week. Betting change: YES when turned on
+#: (it adds a model probability the cheat sheets rank on); loads only in a window.
+ANYTIME_TD_ENV = "SYNDICATE_NCAAF_ATD_LAYER2"
+
+
+def anytime_td_enabled() -> bool:
+    import os
+
+    return str(os.environ.get(ANYTIME_TD_ENV, "")).strip().lower() in {"1", "true", "on", "yes"}
+
+
+def _attach_anytime_td(row, *, counts, week_cache, date_key, refuse, attach_edge) -> None:
+    """Price one Anytime TD row from the as-of rate. Counts every outcome."""
+    from syndicate.features.ncaaf import prop_model
+
+    counts["atd_rows_considered"] = counts.get("atd_rows_considered", 0) + 1
+
+    def _miss(name: str) -> None:
+        counts[name] = counts.get(name, 0) + 1
+
+    kickoff = str(row.get("commence_time") or "")
+    season = season_for_date(kickoff or date_key)
+    if season is None:
+        _miss("atd_no_week_rows")
+        return
+    if (season, kickoff) not in week_cache:
+        week_cache[(season, kickoff)] = week_for_kickoff(season, kickoff)
+    game_week, _basis = week_cache[(season, kickoff)]
+    if game_week is None:
+        _miss("atd_no_week_rows")
+        return
+    result = prop_model.anytime_td_probability(
+        str(row.get("player_name") or ""), int(season), as_of_week=int(game_week)
+    )
+    if result is None:
+        _miss("atd_no_history_rows")
+        return
+    prob = float(result["probability"])
+    projection: dict[str, Any] = {
+        "projected": prob,
+        "side": "yes",
+        "basis": "ncaaf_anytime_td_poisson",
+        "source": result["source"],
+        "sample_games": result["prior_games"],
+        "prior_tds": result["prior_tds"],
+        "league_rate": result["league_rate"],
+        "as_of_week": result.get("as_of_week"),
+        "game_week": game_week,
+    }
+    attach_edge(projection, row=row, model_prob=prob)
+    row["projection"] = refuse(projection)
+    counts["atd_rows_with_projection"] = counts.get("atd_rows_with_projection", 0) + 1
+    counts["rows_with_projection"] += 1
+
+
 def attach_ncaaf_prop_projections(grid: Iterable[dict[str, Any]], *, selected_date: str | None = None) -> dict[str, Any]:
     """Stamp `projection` onto NCAAF player-prop rows from the published
     artifact. Returns coverage, every refusal counted under its own name.
@@ -1110,6 +1170,12 @@ def attach_ncaaf_prop_projections(grid: Iterable[dict[str, Any]], *, selected_da
         counts["rows_considered"] += 1
         label = str(row.get("market") or "").strip()
         stat = MARKET_LABEL_TO_STAT.get(label.casefold())
+        if stat is None and label.casefold() == "anytime td" and anytime_td_enabled():
+            _attach_anytime_td(
+                row, counts=counts, week_cache=week_cache, date_key=date_key,
+                refuse=refuse_published_certainty, attach_edge=_attach_sim_probability_edge,
+            )
+            continue
         if stat is None:
             counts["unsupported_market_rows"] += 1
             unsupported[label] = unsupported.get(label, 0) + 1

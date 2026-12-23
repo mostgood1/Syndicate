@@ -124,8 +124,8 @@ def _f(value: Any) -> float:
         return 0.0
 
 
-@lru_cache(maxsize=4)
-def _rates(season: int) -> dict[str, Any]:
+@lru_cache(maxsize=8)
+def _rates(season: int, before_week: int | None = None) -> dict[str, Any]:
     """Per-player anytime-TD rate for `season`, plus the league rate.
 
     Keyed by NORMALISED PLAYER NAME, not `player_id`: the board's prop rows
@@ -138,6 +138,14 @@ def _rates(season: int) -> dict[str, Any]:
     for row in _read_rows():
         if str(row.get("season") or "") != str(int(season)):
             continue
+        if before_week is not None:
+            # As-of: only games BEFORE the requested week. A row whose week
+            # cannot be read is dropped, never assumed early.
+            try:
+                if int(float(str(row.get("week") or ""))) >= int(before_week):
+                    continue
+            except (TypeError, ValueError):
+                continue
         name = _norm(row.get("player_name"))
         if not name:
             continue
@@ -187,7 +195,9 @@ def available_seasons() -> tuple[int, ...]:
     return tuple(sorted(seasons))
 
 
-def anytime_td_probability(player_name: str, season: int) -> dict[str, Any] | None:
+def anytime_td_probability(
+    player_name: str, season: int, *, as_of_week: int | None = None
+) -> dict[str, Any] | None:
     """P(the player scores at least one TD), or None if not projectable.
 
     None rather than a default, deliberately. A neutral default is
@@ -202,7 +212,11 @@ def anytime_td_probability(player_name: str, season: int) -> dict[str, Any] | No
     history_season = resolve_history_season(int(season))
     if history_season is None:
         return None
-    table = _rates(history_season)
+    # AS-OF: when the rate is fitted on the requested season itself, only weeks
+    # before `as_of_week` count, so a replay or a mid-week build never sees the
+    # game being priced. A prior-season fallback is already entirely earlier.
+    use_week = as_of_week if (as_of_week is not None and history_season == int(season)) else None
+    table = _rates(history_season, use_week)
     key = _norm(player_name)
     g = table["games"].get(key, 0)
     if g < MIN_PRIOR_GAMES:
@@ -224,6 +238,7 @@ def anytime_td_probability(player_name: str, season: int) -> dict[str, Any] | No
         "source": (f"ncaaf_anytime_td_{history_season}" if history_season == int(season)
                    else f"ncaaf_anytime_td_{history_season}_for_{int(season)}"),
         "history_season": history_season,
+        "as_of_week": use_week,
     }
 
 
