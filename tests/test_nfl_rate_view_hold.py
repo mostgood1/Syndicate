@@ -54,3 +54,40 @@ def test_on_holds_the_graded_market_and_sorts_it_last(monkeypatch, page, value):
 def test_a_market_list_that_names_another_market_holds_nothing_here(monkeypatch, page):
     monkeypatch.setenv("SYNDICATE_NFL_PROP_MODEL_HOLD", "player_pass_yds")
     assert not any(c.get("rate_edge_held") for c in _cards(page()))
+
+
+# ---- page-only grade label (SYNDICATE_NFL_PROPS_PAGE_LABEL), lane nfl-props-owner 2026-12-23 ----
+def test_page_label_helper_off_by_default_and_page_only(monkeypatch):
+    from syndicate.features.nfl import props
+
+    monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", raising=False)
+    monkeypatch.delenv("SYNDICATE_NFL_PROP_MODEL_HOLD", raising=False)
+    assert props._rate_view_held_stats() == frozenset()
+    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "on")
+    held = props._rate_view_held_stats()
+    assert {"receptions", "receiving_yards", "passing_attempts", "rushing_attempts"} <= held
+    assert "anytime_td" not in held and "passing_tds" not in held
+
+
+def test_page_label_off_vs_on_on_the_built_page(monkeypatch, page):
+    monkeypatch.delenv("SYNDICATE_NFL_PROP_MODEL_HOLD", raising=False)
+    monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", raising=False)
+    off = _cards(page())
+    assert not any(c.get("grade_label") or c.get("rate_edge_held") for c in off)
+    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "on")
+    on = _cards(page())
+    assert len(on) == 2 and all(c["grade_label"] == "model_loses" for c in on)  # both fixture markets lose
+    for c in on:
+        assert c["badge"] == "Rate edge held" and "%" not in c["badge"]
+        assert any(m["label"] == "Our grade" and "loses" in m["value"] for m in c["metrics"])
+
+
+def test_page_label_tags_unproven_markets_and_keeps_their_edge(monkeypatch, page):
+    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "on")
+    monkeypatch.setattr(nfl_props, "join_odds_to_sim", lambda odds, sim: [
+        {"entity": "C Scorer", "market": "anytime_td", "side": "over", "line": None, "odds": 150,
+         "sim_projection": 0.55, "game_id": "Away|Home", "sim_source": "season", "projected_value": 0.5}])
+    card = _cards(nfl_props.build_nfl_props_page_context(2026, 15))[0]
+    assert card["grade_label"] == "unproven" and card["badge"].endswith("· unproven")
+    assert card["badge"].startswith("Rate edge +")
+    assert "not yet proven" in card["list_items"][0]
