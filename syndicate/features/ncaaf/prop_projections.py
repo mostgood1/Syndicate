@@ -1059,9 +1059,10 @@ def anytime_td_enabled() -> bool:
     return str(os.environ.get(ANYTIME_TD_ENV, "")).strip().lower() in {"1", "true", "on", "yes"}
 
 
-def _attach_anytime_td(row, *, counts, week_cache, date_key, refuse, attach_edge) -> None:
+def _attach_anytime_td(row, *, counts, week_cache, date_key, attach_edge) -> None:
     """Price one Anytime TD row from the as-of rate. Counts every outcome."""
     from syndicate.features.ncaaf import prop_model
+    from syndicate.features.shared.probability_refusal import refuse_published_certainty
 
     counts["atd_rows_considered"] = counts.get("atd_rows_considered", 0) + 1
 
@@ -1098,7 +1099,7 @@ def _attach_anytime_td(row, *, counts, week_cache, date_key, refuse, attach_edge
         "game_week": game_week,
     }
     attach_edge(projection, row=row, model_prob=prob)
-    row["projection"] = refuse(projection)
+    row["projection"] = refuse_published_certainty(projection)
     counts["atd_rows_with_projection"] = counts.get("atd_rows_with_projection", 0) + 1
     counts["rows_with_projection"] += 1
 
@@ -1173,7 +1174,7 @@ def attach_ncaaf_prop_projections(grid: Iterable[dict[str, Any]], *, selected_da
         if stat is None and label.casefold() == "anytime td" and anytime_td_enabled():
             _attach_anytime_td(
                 row, counts=counts, week_cache=week_cache, date_key=date_key,
-                refuse=refuse_published_certainty, attach_edge=_attach_sim_probability_edge,
+                attach_edge=_attach_sim_probability_edge,
             )
             continue
         if stat is None:
