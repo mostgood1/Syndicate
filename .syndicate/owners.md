@@ -87,8 +87,11 @@
 | ncaaf-props | - | `syndicate/features/ncaaf/prop_*`; `syndicate/features/ncaaf/props.py`; `syndicate/features/ncaaf/player_*`; `syndicate/features/shared/ncaaf_prop*`; `scripts/backtest_*ncaaf*prop*`; `scripts/fit_*ncaaf*prop*`; `scripts/build_*ncaaf*prop*`; `scripts/grade_*ncaaf*prop*`; `scripts/diagnose_*ncaaf*prop*` | - | nfl-games | 2026-12-23 (user Amyn, project thread: "Split games and props too") |
 | nhl-games | `/nhl`; `/api/nhl` | `syndicate/features/nhl/*`; `syndicate/blueprints/nhl.py`; `syndicate/local_nhl_odds.py`; `syndicate/features/shared/*_nhl.py` | nhl-owner | - | 2026-12-23 (user Amyn, project thread: "Split games and props too") |
 | nhl-props | - | `syndicate/features/nhl/prop_*`; `syndicate/features/nhl/props_lines.py`; `syndicate/features/nhl/player_props_reconciliation.py`; `syndicate/features/nhl/inplay_props_lane.py`; `syndicate/features/nhl/skater_vs_goalie.py`; `scripts/backtest_*nhl*prop*`; `scripts/fit_*nhl*prop*`; `scripts/build_*nhl*prop*`; `scripts/grade_*nhl*prop*`; `scripts/diagnose_*nhl*prop*` | - | nhl-games | 2026-12-23 (user Amyn, project thread: "Split games and props too") |
-| soccer-games | `/soccer`; `/api/soccer` | `syndicate/features/soccer/*`; `syndicate/blueprints/soccer.py`; `syndicate/features/shared/soccer_*` | soccer-owner | - | 2026-12-23 (user Amyn, project thread: "Split games and props too") |
-| soccer-props | - | `syndicate/features/soccer/props.py`; `syndicate/features/soccer/live_player_exits.py`; `scripts/backtest_*soccer*prop*`; `scripts/fit_*soccer*prop*`; `scripts/build_*soccer*prop*`; `scripts/grade_*soccer*prop*`; `scripts/diagnose_*soccer*prop*` | - | soccer-games | 2026-12-23 (user Amyn, project thread: "Split games and props too") |
+| soccer-engine | `/soccer`; `/api/soccer` | `syndicate/features/soccer/*`; `syndicate/blueprints/soccer.py`; `syndicate/features/shared/soccer_*`; `scripts/*soccer*` | soccer-owner | - | 2026-12-23 (user Amyn, decision card: four soccer groups) |
+| soccer-top5 | - | `data/soccer_source/epl/*`; `data/soccer_source/la_liga/*`; `data/soccer_source/bundesliga/*`; `data/soccer_source/serie_a/*`; `data/soccer_source/ligue_1/*` | - | soccer-engine | 2026-12-23 (user Amyn, decision card: four soccer groups) |
+| soccer-tier2 | - | `data/soccer_source/championship/*`; `data/soccer_source/eredivisie/*`; `data/soccer_source/primeira_liga/*`; `data/soccer_source/belgian_pro_league/*` | - | soccer-engine | 2026-12-23 (user Amyn, decision card: four soccer groups) |
+| soccer-cups | - | `syndicate/features/soccer/uefa_*`; `scripts/*uefa*`; `data/soccer_source/ucl/*`; `data/soccer_source/uel/*`; `data/soccer_source/uecl/*` | - | soccer-engine | 2026-12-23 (user Amyn, decision card: four soccer groups) |
+| soccer-mls | - | `data/soccer_source/mls/*` | - | soccer-engine | 2026-12-23 (user Amyn, decision card: four soccer groups) |
 | board | `/api/board` | `pipeline/board_build_process.py`; `pipeline/intelligence_state.py`; `pipeline/layer2_shortlist.py`; `syndicate/features/shared/layer2_*`; `syndicate/features/shared/game_chip_*`; `syndicate/features/shared/response_*`; `syndicate/features/shared/worker_recycle.py`; `syndicate/features/shared/memory_observability.py`; `syndicate/web_worker.py`; `syndicate/features/shared/game_board_contract.py`; `syndicate/features/shared/artifact_manifests.py`; `syndicate/features/shared/manifest.py`; `syndicate/features/shared/rank_board.py` | board-memory-owner | - | 2026-11-29 |
 | live-rail | `/rail-watch` | `syndicate/blueprints/rail_watch.py`; `syndicate/features/shared/live_*`; `syndicate/features/shared/cell_calibration.py`; `syndicate/features/shared/inplay_*` | layer2-rail-monitor | - | 2026-11-29 |
 | execution | `/portfolio`; `/api/portfolio` | `pipeline/execute_portfolio.py`; `pipeline/portfolio_commit.py`; `pipeline/kalshi_*`; `pipeline/polymarket_*`; `pipeline/novig_*`; `pipeline/venue_odds_loop.py`; `syndicate/blueprints/portfolio_books.py`; `syndicate/features/shared/execution_*`; `syndicate/features/shared/kalshi_*`; `syndicate/features/shared/polymarket_*`; `syndicate/features/shared/venue_*`; `syndicate/features/shared/portfolio_*`; `syndicate/features/shared/clv_*`; `syndicate/features/portfolio_summary.py`; `syndicate/features/bankroll_manager.py` | portfolio-monitor | - | 2026-11-29 |
@@ -106,8 +109,13 @@
 `[2026-12-23, user Amyn, decision card "How far should I split the owners?": "Split games and props too"]`.
 Every league has a **games** area and a **props** area; the six league areas `mlb`, `basketball`,
 `college-basketball`, `football`, `nhl` and `soccer` no longer exist. Slugs: `<league>-games` and
-`<league>-props` for `nfl`, `ncaaf`, `nba`, `nhl`, `ncaab`, `wncaab`, `soccer` and `mlb`. WNBA stays inside
-`nba-games` and `nba-props` until its owners start before its season.
+`<league>-props` for `nfl`, `ncaaf`, `nba`, `nhl`, `ncaab`, `wncaab` and `mlb`. **Soccer is split by league group instead** `[2026-12-23, user Amyn, decision card]`: `soccer-top5` (Premier League, La Liga, Bundesliga, Serie A, Ligue 1), `soccer-tier2`
+(Championship, Eredivisie, Primeira Liga, Belgian Pro League), `soccer-cups` (Champions, Europa and Conference
+League) and `soccer-mls`, each covering its leagues' games AND props. `soccer-engine` (owner lane `soccer-owner`) keeps the
+shared engine, live sims, settler and grading and covers any group whose owner has not started. Group paths are the
+league data dirs (`data/soccer_source/<league>/*`) plus the `uefa_*` code for cups: a group owner decides its
+leagues' rates, feeds and fixes and sends engine changes to `soccer-engine`.
+WNBA stays inside `nba-games` and `nba-props` until its owners start before its season.
 
 - **Games owner holds the league's sim engine.** The props owner holds props code, props grading and
   props feeds, and changes the sim only on a loan or a review from the games owner. A props row's globs are
@@ -117,14 +125,14 @@ Every league has a **games** area and a **props** area; the six league areas `ml
   it until the owner opens its lane, then the owner sends `area:ledger` a lead and the ledger owner fills in
   the `owner lane` cell. This is a bridge, not a standing caretaker: Amyn's rule is a dedicated owner per area.
 - **Which side an existing lane kept** (coordinator, 2026-12-23): `football-owner` holds `nfl-games` and covers
-  `ncaaf-games`/`ncaaf-props` until those start; `nhl-owner`, `soccer-owner`, `basketball-owner`, `mlb-owner`
+  `ncaaf-games`/`ncaaf-props` until those start; `nhl-owner`, `soccer-owner` (as `soccer-engine`), `basketball-owner`, `mlb-owner`
   and `college-basketball-owner` each keep the games row (`ncaab-games` for the last one) and cover their
   props rows. Both women's college rows (`wncaab-*`) are covered by `college-basketball-owner` until started.
 - **Open lanes and leads** keep working: every open lane's `- Area:` line was moved from the old league slug to
   the matching `<league>-games` slug (football lanes to `nfl-games`). Each new owner re-files the lanes and
   `area:` leads that are really its own, with the ledger owner, as it starts. Old lead tags map as
   `mlb`→`mlb-games`, `basketball`→`nba-games`, `college-basketball`→`ncaab-games`, `football`→`nfl-games`,
-  `nhl`→`nhl-games`, `soccer`→`soccer-games`; route new leads to the new slug.
+  `nhl`→`nhl-games`, `soccer`→`soccer-engine`; route new leads to the new slug.
 - **Shared files, one holder each:**
   - `shared/live_prop_grading.py`: **`evaluation`**, a grader that NBA, WNBA, NFL and NCAAF share. Each league's
     props owner reviews the changes to its own league's part (`LeagueSpec` rows and thresholds).
@@ -133,7 +141,7 @@ Every league has a **games** area and a **props** area; the six league areas `ml
     `track_record.py`): **`nfl-props`**, the first props owner to start. These are named here, not in any row's
     `paths`, so no lane needs a cross-area line for them. Other props owners change them on a lead to it. Each
     league's evidence file is held by that league's props owner: `prop_evidence/football.py` by `nfl-props`,
-    `basketball.py` by `nba-props`, `nhl.py` by `nhl-props`, `soccer.py` by `soccer-props`.
+    `basketball.py` by `nba-props`, `nhl.py` by `nhl-props`, `soccer.py` by `soccer-engine`.
   - `syndicate/features/football/*` (the directory, not `prop_evidence/football.py`) and `shared/football_*`:
     `nfl-games` (shared by NFL and NCAAF; NCAAF changes go on a lead to it). `syndicate/features/college_basketball/*`: `ncaab-games` (shared with `wncaab-*`).
   - `shared/board_enrichment.py`: the NFL branch is `nfl-games`; the rest stays with `board`. The odds fetch and
@@ -169,8 +177,11 @@ props area of one league read the same panel until `scripts/owner_watch/` splits
 | ncaaf-props | - | `syndicate/features/ncaaf/prop_*`; `syndicate/features/ncaaf/props.py`; `syndicate/features/ncaaf/player_*`; `syndicate/features/shared/ncaaf_prop*`; `scripts/backtest_*ncaaf*prop*`; `scripts/fit_*ncaaf*prop*`; `scripts/build_*ncaaf*prop*`; `scripts/grade_*ncaaf*prop*`; `scripts/diagnose_*ncaaf*prop*` | - | nfl-games | 2026-12-23 (user Amyn, project thread: "Split games and props too") |
 | nhl-games | `/nhl`; `/api/nhl` | `syndicate/features/nhl/*`; `syndicate/blueprints/nhl.py`; `syndicate/local_nhl_odds.py`; `syndicate/features/shared/*_nhl.py` | nhl-owner | - | 2026-12-23 (user Amyn, project thread: "Split games and props too") |
 | nhl-props | - | `syndicate/features/nhl/prop_*`; `syndicate/features/nhl/props_lines.py`; `syndicate/features/nhl/player_props_reconciliation.py`; `syndicate/features/nhl/inplay_props_lane.py`; `syndicate/features/nhl/skater_vs_goalie.py`; `scripts/backtest_*nhl*prop*`; `scripts/fit_*nhl*prop*`; `scripts/build_*nhl*prop*`; `scripts/grade_*nhl*prop*`; `scripts/diagnose_*nhl*prop*` | - | nhl-games | 2026-12-23 (user Amyn, project thread: "Split games and props too") |
-| soccer-games | `/soccer`; `/api/soccer` | `syndicate/features/soccer/*`; `syndicate/blueprints/soccer.py`; `syndicate/features/shared/soccer_*` | soccer-owner | - | 2026-12-23 (user Amyn, project thread: "Split games and props too") |
-| soccer-props | - | `syndicate/features/soccer/props.py`; `syndicate/features/soccer/live_player_exits.py`; `scripts/backtest_*soccer*prop*`; `scripts/fit_*soccer*prop*`; `scripts/build_*soccer*prop*`; `scripts/grade_*soccer*prop*`; `scripts/diagnose_*soccer*prop*` | - | soccer-games | 2026-12-23 (user Amyn, project thread: "Split games and props too") |
+| soccer-engine | `/soccer`; `/api/soccer` | `syndicate/features/soccer/*`; `syndicate/blueprints/soccer.py`; `syndicate/features/shared/soccer_*`; `scripts/*soccer*` | soccer-owner | - | 2026-12-23 (user Amyn, decision card: four soccer groups) |
+| soccer-top5 | - | `data/soccer_source/epl/*`; `data/soccer_source/la_liga/*`; `data/soccer_source/bundesliga/*`; `data/soccer_source/serie_a/*`; `data/soccer_source/ligue_1/*` | - | soccer-engine | 2026-12-23 (user Amyn, decision card: four soccer groups) |
+| soccer-tier2 | - | `data/soccer_source/championship/*`; `data/soccer_source/eredivisie/*`; `data/soccer_source/primeira_liga/*`; `data/soccer_source/belgian_pro_league/*` | - | soccer-engine | 2026-12-23 (user Amyn, decision card: four soccer groups) |
+| soccer-cups | - | `syndicate/features/soccer/uefa_*`; `scripts/*uefa*`; `data/soccer_source/ucl/*`; `data/soccer_source/uel/*`; `data/soccer_source/uecl/*` | - | soccer-engine | 2026-12-23 (user Amyn, decision card: four soccer groups) |
+| soccer-mls | - | `data/soccer_source/mls/*` | - | soccer-engine | 2026-12-23 (user Amyn, decision card: four soccer groups) |
 | board | `C:\SyndicateProd\dashboards\index.html#owners/board` |
 | live-rail | `C:\SyndicateProd\dashboards\index.html#owners/live-rail` |
 | execution | `C:\SyndicateProd\dashboards\index.html#owners/execution` |
