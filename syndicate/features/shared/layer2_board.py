@@ -2433,6 +2433,28 @@ def model_edge_basis(row: Mapping[str, Any], side: str, fair: Any = None) -> str
 _NO_THREE_WAY = "__no_three_way_vector__"
 
 
+_THREE_WAY_LIVE_HOLD_ENV = "SYNDICATE_THREE_WAY_LIVE_EDGE_HOLD"
+
+
+def _three_way_live_hold(projection: Mapping[str, Any]) -> bool:
+    """Default OFF. A soccer h2h row the live-edge policy already cleared must not be re-priced here.
+
+    The policy (`board_enrichment._enforce_live_edge_policy`) clears `edge_vs_market_pct` on an in-play,
+    non-live-aware row and stamps `edge_unavailable_reason`. For a three-way market that None is the
+    trigger for `_three_way_leg_edge`, which prices the PREGAME probability vector (model_prob_over,
+    draw_probability, away_probability) against the in-play fair, so the edge came back. Reproduced:
+    state live, mp .4525 vs fair .376 -> +7.70 pp; the production rows read +7.7 for that mp and fair.
+    """
+    import os
+
+    if str(os.environ.get(_THREE_WAY_LIVE_HOLD_ENV) or "").strip().lower() not in {"1", "true", "yes", "on"}:
+        return False
+    if projection.get("live_aware"):
+        return False
+    reason = str(projection.get("edge_unavailable_reason") or "")
+    return reason.startswith("game is live") or reason.startswith("game is in_progress") or reason.startswith("kickoff passed")
+
+
 def _three_way_leg_edge(projection: Mapping[str, Any], row_side: str, fair: Any) -> Any:
     """This row's own leg of a three-way market, priced against ITS OWN bar.
 
@@ -2720,6 +2742,9 @@ def _model_edge_for(row: Mapping[str, Any], side: str, fair: Any = None,
         # side-matched and returned None rather than an ungated number, so the
         # cost was COVERAGE. It is still worth fixing at the source rather than
         # leaving the board quietly narrower than the gate intends.
+        if _three_way_live_hold(projection):
+            _note_refusal(refusal, "three_way_pregame_vector_in_play")
+            return None
         gated = _three_way_leg_edge(projection, side, fair)
         if gated is not _NO_THREE_WAY:
             # A vector exists, so the MEASURED term exists for this leg -- either
