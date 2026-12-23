@@ -41,7 +41,8 @@ with `--with-data` and thereby says so out loud.
     python scripts/session_worktree.py prune             # --apply to delete
 
 STATUS: PROTOTYPE. `land` pushes to `main` and is the one command here that
-changes anything shared; it refuses on a dirty tree and prints what it would do
+changes anything shared. It lands LEDGER paths only (`.syndicate/`, `docs/`, `reports/`) and
+refuses code, which goes through a PR (`--allow-code \"<reason>\"` is the break-glass); it refuses on a dirty tree and prints what it would do
 under `--dry-run`. It REPORTS the ledger checkers rather than gating on them --
 see `_run_checkers`. `close` deletes only its own worktree's record. `prune`
 deletes other stale admin dirs under `.git/worktrees/` and is a dry run unless
@@ -392,6 +393,17 @@ def _land_target(slug: str, root: Path, cwd: Path | None = None) -> tuple[Path, 
                      f"that worktree's own lane name.")
 
 
+# What `land` may push straight to main: the ledger, findings and docs, and generated reports. Anything else is
+# CODE (or tests, scripts, templates, workflows, config) and reaches main through a PR and its checks.
+LANDABLE_PREFIXES = (".syndicate/", "docs/", "reports/")
+
+
+def _paths_outside_the_ledger(path: Path, branch: str) -> list[str]:
+    """Files the branch changes against origin/main that are not under LANDABLE_PREFIXES."""
+    out = git("diff", "--name-only", f"origin/main...{branch}", cwd=path).stdout.splitlines()
+    return sorted(f for f in out if f and not f.startswith(LANDABLE_PREFIXES))
+
+
 def cmd_land(args) -> int:
     slug = _slug(args.lane)
     path, branch = _land_target(slug, args.root)
@@ -438,6 +450,27 @@ def cmd_land(args) -> int:
         print("")
         print("  --allow-duplicate-ids   push anyway, if you are the one fixing it")
         return 1
+
+    code = _paths_outside_the_ledger(path, branch)
+    reason = str(getattr(args, "allow_code", "") or "").strip()
+    if code and not reason:
+        print("")
+        print(f"REFUSING: {len(code)} path(s) outside .syndicate/, docs/ and reports/ -- that is code, and `land`")
+        print("pushes straight to main with no checks (2026-12-23: a land command put runtime code and a")
+        print("test fix on main unseen). Code reaches main through a pull request:")
+        for f in code[:12]:
+            print(f"  {f}")
+        if len(code) > 12:
+            print(f"  ... and {len(code) - 12} more")
+        print("")
+        print(f"  git push -u origin {branch}:claude/{slug}-$(date +%s)   # then open a PR from that branch")
+        print("")
+        print("Land only the ledger part: move the code commits to a PR branch first. Break-glass for a")
+        print("revert, a risk reduction or a broken money path:")
+        print("  --allow-code \"<revert | risk reduction | broken money path: why>\"   (printed and recorded)")
+        return 1
+    if code:
+        print(f"ALLOW-CODE: pushing {len(code)} code path(s) straight to main on the stated reason: {reason}")
 
     if args.dry_run:
         print(f"\n--dry-run: would push {branch} -> main")
@@ -829,6 +862,9 @@ def main() -> int:
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--allow-duplicate-ids", action="store_true",
                    help="push even though a todo id is declared twice")
+    p.add_argument("--allow-code", default="", metavar="REASON",
+                   help="break-glass: push code straight to main (revert, risk reduction or a broken "
+                        "money path). Without it `land` refuses any path outside .syndicate/, docs/, reports/")
     p.set_defaults(func=cmd_land)
 
     p = sub.add_parser("close", help="remove the worktree and its branch")

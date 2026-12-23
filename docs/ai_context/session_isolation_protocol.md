@@ -53,9 +53,13 @@ staging a file in a session worktree leaves the primary tree's index empty.
 ```bash
 python scripts/session_worktree.py open  --lane <slug>    # your own tree + index
 python scripts/session_worktree.py list                   # who has what
-python scripts/session_worktree.py land  --lane <slug>    # rebase onto main, push
+python scripts/session_worktree.py land  --lane <slug>    # rebase onto main, push (LEDGER only: .syndicate/, docs/, reports/)
 python scripts/session_worktree.py close --lane <slug>    # clean up
 ```
+
+`land` pushes straight to main with no checks, so since 2026-12-23 it refuses any path outside `.syndicate/`,
+`docs/` and `reports/`: code goes through a pull request (`--allow-code "<reason>"` is the break-glass for a revert,
+a risk reduction or a broken money path).
 
 With this, `git add -A` is safe. Cross-session staging accidents become
 structurally impossible rather than caught by review. `commit-guard.py` becomes
