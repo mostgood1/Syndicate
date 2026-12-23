@@ -1004,7 +1004,7 @@ _NFL_RATE_HOLD_ODDSAPI_TO_STAT = {
 }
 
 
-# PAGE-ONLY GRADE LABEL (lane nfl-props-owner, 2026-12-23). `SYNDICATE_NFL_PROPS_PAGE_LABEL` (absent = OFF) is a
+# PAGE-ONLY GRADE LABEL (lane nfl-props-owner, 2026-12-23). `SYNDICATE_NFL_PROPS_PAGE_LABEL` (absent = ON; `off` turns it off) is a
 # DISPLAY-ONLY switch read by the web role alone: it touches no board row, stake or order, so unlike
 # `SYNDICATE_NFL_PROP_MODEL_HOLD` (which also holds the board's rows) it is not a betting change. On, the page
 # (1) holds the six pregame markets the 2026 weeks 4-14 grade (.syndicate/findings_2026-12-11_nfl_pregame_props_2026.md,
@@ -1024,7 +1024,10 @@ _NFL_PAGE_LABEL_UNPROVEN_TEXT = "Not proven yet. Don't bet this on our number al
 
 
 def _page_label_on() -> bool:
-    return str(os.environ.get("SYNDICATE_NFL_PROPS_PAGE_LABEL") or "").strip().lower() in {"1", "on", "true", "yes"}
+    # DEPARTS FROM THE DEFAULT-OFF RULE ON PURPOSE (coordinator + fleet ops 2026-12-23): a web reload carries new
+    # code but not a new env key, so the label is ON when the key is absent and the key only turns it OFF.
+    # Safe because it is display only: no board row, stake or order reads it.
+    return str(os.environ.get("SYNDICATE_NFL_PROPS_PAGE_LABEL") or "").strip().lower() not in {"0", "off", "false", "no"}
 
 
 def _rate_view_held_stats() -> frozenset:

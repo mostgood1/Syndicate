@@ -16,6 +16,13 @@ def _inventory():
     ]
 
 
+@pytest.fixture(autouse=True)
+def _label_off_for_the_hold_tests(monkeypatch):
+    # The page label is ON when its key is absent; the original hold tests pin the hold alone. The label tests below
+    # clear this key themselves.
+    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "off")
+
+
 @pytest.fixture()
 def page(monkeypatch):
     monkeypatch.setattr(nfl_props, "nfl_props_rows_for_week", lambda season, week: ([], []))
@@ -57,13 +64,14 @@ def test_a_market_list_that_names_another_market_holds_nothing_here(monkeypatch,
 
 
 # ---- page-only grade label (SYNDICATE_NFL_PROPS_PAGE_LABEL), lane nfl-props-owner 2026-12-23 ----
-def test_page_label_helper_off_by_default_and_page_only(monkeypatch):
+def test_page_label_helper_on_when_absent_off_with_key(monkeypatch):
     from syndicate.features.nfl import props
 
     monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", raising=False)
     monkeypatch.delenv("SYNDICATE_NFL_PROP_MODEL_HOLD", raising=False)
+    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "off")
     assert props._rate_view_held_stats() == frozenset()
-    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "on")
+    monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL")
     held = props._rate_view_held_stats()
     assert {"receptions", "receiving_yards", "passing_attempts", "rushing_attempts"} <= held
     assert "anytime_td" not in held and "passing_tds" not in held
@@ -71,10 +79,10 @@ def test_page_label_helper_off_by_default_and_page_only(monkeypatch):
 
 def test_page_label_off_vs_on_on_the_built_page(monkeypatch, page):
     monkeypatch.delenv("SYNDICATE_NFL_PROP_MODEL_HOLD", raising=False)
-    monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", raising=False)
+    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "off")
     off = _cards(page())
     assert not any(c.get("grade_label") or c.get("rate_edge_held") for c in off)
-    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "on")
+    monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL")
     on = _cards(page())
     assert len(on) == 2 and all(c["grade_label"] == "model_loses" for c in on)  # both fixture markets lose
     for c in on:
@@ -84,7 +92,7 @@ def test_page_label_off_vs_on_on_the_built_page(monkeypatch, page):
 
 
 def test_page_label_tags_unproven_markets_and_keeps_their_edge(monkeypatch, page):
-    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "on")
+    monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", raising=False)
     monkeypatch.setattr(nfl_props, "join_odds_to_sim", lambda odds, sim: [
         {"entity": "C Scorer", "market": "anytime_td", "side": "over", "line": None, "odds": 150,
          "sim_projection": 0.55, "game_id": "Away|Home", "sim_source": "season", "projected_value": 0.5}])
@@ -105,10 +113,10 @@ def test_nfl_props_route_renders_through_jinja_with_labels(monkeypatch):
          "sim_projection": 0.55, "game_id": "Away|Home", "sim_source": "season", "projected_value": 0.5}])
     monkeypatch.delenv("SYNDICATE_NFL_PROP_MODEL_HOLD", raising=False)
     client = app.test_client()
-    monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", raising=False)
+    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "off")
     off = client.get("/nfl/props?season=2026&week=15")
     assert off.status_code == 200 and b"Not proven yet" not in off.data
-    monkeypatch.setenv("SYNDICATE_NFL_PROPS_PAGE_LABEL", "on")
+    monkeypatch.delenv("SYNDICATE_NFL_PROPS_PAGE_LABEL")
     on = client.get("/nfl/props?season=2026&week=15")
     assert on.status_code == 200, on.data[:400]
     assert b"Not a bet" in on.data and b"Not proven yet" in on.data
