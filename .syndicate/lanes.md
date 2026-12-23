@@ -1156,6 +1156,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: unit tests: per-day/per-job buckets, 40-day prune, NBA/WNBA seams record; no paid API call made
 - Blocked by: none
 
+### ncaaf-props-owner — OPEN — opened 2026-12-23 — session 5bb66a80-a6cd-48dc-8b86-8cbb1bdb256b
+- Area: ncaaf-props
+- Goal: Own NCAAF player props: projections, prices, feeds, grades and displayed signals; a per-cell scorecard vs the de-vigged consensus and a pre-registered under-side read
+- Files: syndicate/features/ncaaf/prop_projections.py,syndicate/features/ncaaf/prop_model.py,tests/test_ncaaf_atd_layer2.py,tests/test_cheatsheet_ncaaf_prop_label.py,.syndicate/findings_2026-12-23_ncaaf_*
+- Hypothesis: NCAAF prop model underperforms the market in yards/receptions cells; over side loses to fair
+- Falsification test: under side beats best price after voids in the pre-registered window
+- Verification: paired Brier + ROI at best price, bowls and next season as the test
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
