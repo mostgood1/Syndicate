@@ -1153,6 +1153,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: unit tests: per-day/per-job buckets, 40-day prune, NBA/WNBA seams record; no paid API call made
 - Blocked by: none
 
+### nfl-props-owner — OPEN — opened 2026-12-22 — session nfl-props-owner
+- Area: nfl-props
+- Goal: Own NFL player props: projections, prices, feeds, grades and displayed signals; keep every displayed prop signal honest against the graded record, per cell.
+- Files: syndicate/features/nfl/live_player_box.py, scripts/backfill_nfl_stat_box_archives.py, tests/test_nfl_stat_box_archive.py, tests/test_backfill_nfl_stat_box_archives.py, .syndicate/findings_2026-12-23_nfl_live_receptions.md
+- Hypothesis: NFL prop yard/count markets lose to the close; anytime TD may beat it (re-read 12-29 after week 17).
+- Falsification test: Anytime TD CI stays across zero after weeks 15-18, or loses.
+- Verification: PR 354 loaded and visible on the live /nfl/props; PR 353 archive loaded; per-cell grades re-run.
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
