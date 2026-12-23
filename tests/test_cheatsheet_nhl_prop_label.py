@@ -11,32 +11,38 @@ def _reasons(**kw):
     return cs.price_check(_row(**kw), [1, 2, 3, 4, 5]).reasons
 
 
-def test_off_when_key_absent(monkeypatch):
-    monkeypatch.delenv(cs.NHL_PROP_LABEL_ENV, raising=False)
+def test_off_key_disables(monkeypatch):
+    monkeypatch.setenv(cs.NHL_PROP_LABEL_ENV, "off")
     r = _reasons()
-    assert cs.NCAAF_PROP_TRUST_NOTE not in r
+    assert cs.NHL_PROP_TRUST_NOTE not in r
     assert "model skill not yet measured in this market" in r
 
 
-def test_on_labels_the_three_losing_markets_first(monkeypatch):
-    monkeypatch.setenv(cs.NHL_PROP_LABEL_ENV, "on")
-    for m in ("SOG", "ASSISTS", "SAVES"):
+def test_on_by_default_held_markets_say_not_a_bet(monkeypatch):
+    monkeypatch.delenv(cs.NHL_PROP_LABEL_ENV, raising=False)
+    for m in ("SOG", "POINTS", "SAVES"):
         r = _reasons(market=m)
-        assert r[0] == cs.NCAAF_PROP_TRUST_NOTE
+        assert r[0] == cs.NHL_PROP_TRUST_NOTE and "sportsbooks" in r[0]
         assert "model skill not yet measured in this market" not in r
 
 
-def test_points_goals_other_sports_untouched(monkeypatch):
-    monkeypatch.setenv(cs.NHL_PROP_LABEL_ENV, "on")
-    assert cs.NCAAF_PROP_TRUST_NOTE not in _reasons(market="POINTS")
-    assert cs.NCAAF_PROP_TRUST_NOTE not in _reasons(market="GOALS")
-    assert cs.NCAAF_PROP_TRUST_NOTE not in _reasons(sport="nba", market="SOG")
+def test_assists_goals_say_not_proven_yet(monkeypatch):
+    monkeypatch.delenv(cs.NHL_PROP_LABEL_ENV, raising=False)
+    for m in ("ASSISTS", "GOALS"):
+        assert _reasons(market=m)[0] == cs.NHL_PROP_UNPROVEN_NOTE
+
+
+def test_other_sports_and_markets_untouched(monkeypatch):
+    monkeypatch.delenv(cs.NHL_PROP_LABEL_ENV, raising=False)
+    r = _reasons(sport="nba", market="SOG")
+    assert cs.NHL_PROP_TRUST_NOTE not in r and cs.NHL_PROP_UNPROVEN_NOTE not in r
+    assert cs.NHL_PROP_TRUST_NOTE not in _reasons(market="totals")
 
 
 def test_label_changes_no_number(monkeypatch):
-    monkeypatch.delenv(cs.NHL_PROP_LABEL_ENV, raising=False)
+    monkeypatch.setenv(cs.NHL_PROP_LABEL_ENV, "off")
     off = cs.price_check(_row(), [1, 2, 3, 4, 5])
-    monkeypatch.setenv(cs.NHL_PROP_LABEL_ENV, "on")
+    monkeypatch.delenv(cs.NHL_PROP_LABEL_ENV, raising=False)
     on = cs.price_check(_row(), [1, 2, 3, 4, 5])
     for f in ("p_model", "p_market", "ev_model", "ev_market", "verdict", "price"):
         assert getattr(on, f) == getattr(off, f)

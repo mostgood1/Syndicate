@@ -175,25 +175,32 @@ def ncaaf_prop_trust_note(row: Mapping[str, Any]) -> str | None:
     return NCAAF_PROP_TRUST_NOTE
 
 
-#: NHL lined props the held-out pregame grade (findings_2026-12-04_nhl_props_accuracy.md, held-out 11-21..12-03, 9,724
-#: obs / 101 games; SAVES from the measured_market_skill registry, 881 lines / 435 games) found significantly WORSE than
-#: the de-vigged book: SOG Brier +0.0085 [+0.0023, +0.0146], ASSISTS +0.0055 [+0.0015, +0.0097], SAVES +0.0156
-#: [+0.0076, +0.0234]. POINTS (+0.0035 [-0.0006, +0.0079]) and GOALS (+0.0006) have no verdict and are NOT held.
-#: Display only: no row, EV, stake or pick changes. Absent key = OFF (a runtime change lands default-off); `on` enables it.
+#: NHL lined props, graded against the sportsbooks' de-vigged close. Display only: no row, EV, stake or pick changes.
+#: Held (significantly worse, blend ON): SOG +0.0095 [+0.0050, +0.0141] and points +0.0049 [+0.0015, +0.0084]
+#: (forward, 12-08..12-21, 101 games, findings_2026-12-04_nhl_props_accuracy.md); SAVES +0.0156 [+0.0076, +0.0234]
+#: (measured_market_skill registry, 881 sportsbook lines / 435 games). Not proven (CI spans 0 or unmeasured): assists
+#: +0.0025 [-0.0011, +0.0062], goals (+0.0006 on 11-21..12-03). The Polymarket club-saves question is a different market.
+#: Absent key = ON (the laptop's web reload cannot add a setting); `off` turns it off.
 NHL_PROP_LABEL_ENV = "SYNDICATE_CHEATSHEET_NHL_PROP_LABEL"
-NHL_UNTRUSTED_PROP_MARKETS = frozenset({"sog", "shots on goal", "assists", "saves"})
+NHL_UNTRUSTED_PROP_MARKETS = frozenset({"sog", "shots on goal", "points", "saves"})
+NHL_UNPROVEN_PROP_MARKETS = frozenset({"assists", "goals"})
+NHL_PROP_TRUST_NOTE = "Not a bet. Our numbers for this market have been worse than the sportsbooks' this season."
+NHL_PROP_UNPROVEN_NOTE = "Not proven yet. Don't bet this on our number alone."
 
 
 def nhl_prop_trust_note(row: Mapping[str, Any]) -> str | None:
     import os
 
-    if str(os.environ.get(NHL_PROP_LABEL_ENV, "")).strip().lower() not in {"on", "1", "true", "yes"}:
+    if str(os.environ.get(NHL_PROP_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
         return None
     if str(row.get("sport") or "").lower() != "nhl":
         return None
-    if str(row.get("market") or "").strip().casefold() not in NHL_UNTRUSTED_PROP_MARKETS:
-        return None
-    return NCAAF_PROP_TRUST_NOTE
+    market = str(row.get("market") or "").strip().casefold()
+    if market in NHL_UNTRUSTED_PROP_MARKETS:
+        return NHL_PROP_TRUST_NOTE
+    if market in NHL_UNPROVEN_PROP_MARKETS:
+        return NHL_PROP_UNPROVEN_NOTE
+    return None
 
 
 def skill_note(model_skill: Mapping[str, Any] | None) -> str | None:
