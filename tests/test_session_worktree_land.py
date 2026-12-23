@@ -78,7 +78,7 @@ def _add_lane(tree: Path, slug: str) -> None:
     lanes.write_text(lanes.read_text(encoding="utf-8")
                      + f"### {slug} {EM} OPEN {EM} opened 2026-09-28 {EM} session s\n"
                      + "- Goal: g\n- Files: x.py\n\n", encoding="utf-8")
-    (tree / f"{slug}.txt").write_text("work\n")
+    (tree / ".syndicate" / f"{slug}.txt").write_text("work\n")
     _git("add", "-A", cwd=tree)
     _git("commit", "-q", "-m", f"work for {slug}", cwd=tree)
 
@@ -125,3 +125,68 @@ def test_unknown_lane_is_still_fatal(repo):
     _open(repo, "wt-a")
     with pytest.raises(SystemExit, match="no worktree at"):
         repo.mod._land_target("no-such-lane", repo.sessions, cwd=repo.main)
+
+
+# ---- `land` pushes straight to main, so it lands the ledger only; code goes through a PR (2026-12-23) ----
+
+def _commit_file(tree: Path, rel: str, msg: str) -> None:
+    f = tree / rel
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("x = 1\n", encoding="utf-8")
+    _git("add", "-A", cwd=tree)
+    _git("commit", "-q", "-m", msg, cwd=tree)
+
+
+def _land(repo, lane, **kw):
+    ns = dict(lane=lane, root=repo.sessions, dry_run=False, allow_duplicate_ids=False)
+    ns.update(kw)
+    return repo.mod.cmd_land(Namespace(**ns))
+
+
+def test_land_refuses_code_and_points_to_a_pull_request(repo, capsys):
+    wt = _open(repo, "code-lane")
+    _commit_file(wt, "docs/ai_context/note.md", "docs ok")
+    _commit_file(wt, "syndicate/features/nhl/live_resim.py", "runtime code")
+    before = _git("rev-parse", "main", cwd=repo.origin)
+
+    rc = _land(repo, "code-lane")
+
+    out = capsys.readouterr().out
+    assert rc == 1 and "REFUSING" in out and "syndicate/features/nhl/live_resim.py" in out
+    assert "docs/ai_context/note.md" not in out.split("REFUSING")[1].split("pull request:")[1].split("Land only")[0]
+    assert "pull request" in out and "claude/code-lane-" in out
+    assert _git("rev-parse", "main", cwd=repo.origin) == before, "nothing may reach main"
+
+
+def test_land_still_lands_ledger_docs_and_reports(repo, capsys):
+    wt = _open(repo, "ledger-lane")
+    _commit_file(wt, ".syndicate/findings_x.md", "finding")
+    _commit_file(wt, "docs/ai_context/todo.md", "todo")
+    _commit_file(wt, "reports/x/history.jsonl", "report")
+
+    rc = _land(repo, "ledger-lane")
+
+    assert rc == 0, capsys.readouterr().out
+    log = _git("log", "--oneline", "main", cwd=repo.origin)
+    assert "finding" in log and "todo" in log and "report" in log
+
+
+def test_land_code_only_with_a_stated_reason(repo, capsys):
+    wt = _open(repo, "revert-lane")
+    _commit_file(wt, "scripts/fix.py", "revert")
+
+    assert _land(repo, "revert-lane", allow_code="") == 1
+    rc = _land(repo, "revert-lane", allow_code="revert: bad load")
+
+    out = capsys.readouterr().out
+    assert rc == 0 and "ALLOW-CODE" in out and "revert: bad load" in out
+    assert "revert" in _git("log", "--oneline", "main", cwd=repo.origin)
+    record = _git("show", "main:.syndicate/land_allow_code.md", cwd=repo.origin)
+    assert "revert-lane" in record and "revert: bad load" in record and "scripts/fix.py" in record
+
+
+def test_a_code_refusal_holds_under_dry_run_too(repo, capsys):
+    wt = _open(repo, "dry-lane")
+    _commit_file(wt, "tests/test_new.py", "a test")
+    assert _land(repo, "dry-lane", dry_run=True) == 1
+    assert "REFUSING" in capsys.readouterr().out
