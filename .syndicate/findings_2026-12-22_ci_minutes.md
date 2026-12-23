@@ -45,16 +45,10 @@ Result: **0 missed after the fix**, on a small sample (9 attributable code failu
 
 **3. Always-full paths added:** the shared grade (`cell_grade*`, `graded_outcomes`), the Bet slip and decision engine (`bet_slip*`, `decision_*`), the board and Suggested code (`game_chip_*`, `layer2_*`, `response_*`, `game_board_contract`, `rank_board`, `opportunity_board`, `rail_watch`, `grade_suggested_set`, `inplay_suggested`, `run_suggested_set`), and the odds feed (`shared/odds*`, `segment_odds_fetch`, `venue_daily_odds`, `refresh_odds_sources`, the `refresh_*_oddsapi` and `fetch_*` scripts). The selector's share of full runs will rise with these; the real mix shows after a week.
 
-## Private repo: minutes and cost
-Private standard Linux runners are 2-vCPU, so the same suite takes about 2x as long. After the change that is about **13,400 hosted minutes a month** (6,700 x 2), or ~10,400 if the push-to-main `test` job is dropped. A private repo includes 2,000 (Free) to 3,000 (Pro/Team) minutes. Going private therefore needs one of:
-- **Pay the overage:** ~10,400 or ~7,400 minutes over (13,400 or 10,400 total less 3,000 included) at roughly $0.006 to $0.008 a minute = **~$45 to $85 a month** (price per GitHub's current Linux 2-core rate; check before deciding). Without the change it is ~82,000 minutes, **~$480 to $630 a month**, and the baseline could pass its 60-minute timeout.
-- **Self-hosted runner on this PC:** ~$0 in minutes (GitHub has announced a small per-minute platform fee for self-hosted runners; at ~5,000 minutes that is ~$10 a month if it applies).
-Both options leave the change above worth doing first.
-
-## Self-hosted runner (AFTER the repo is private; never the laptop)
-- Correction (coordinator, 12-22): the live fleet has left this PC, so a runner here shares memory only with the owner work sessions. The suite peaks near 13 to 15 GB and 4 cores, so run it in one runner process at low priority, outside the 09:00Z daily slot only if needed.
-- A public repo can run a stranger's PR code on a self-hosted runner, so no runner before it is private. After: a dedicated unprivileged account, one job at a time, no secrets on the machine, `fork` PR workflows set to require approval.
-- Cost: about an hour to set up as a service, no AI credits, plus the memory it takes from work sessions while a job runs.
-
-## Open for Amyn
-1. Yes to the 4-piece change plus the deploy gate? 2. Keep or drop the push-to-main `test` job (about 1,500 minutes a month)? 3. Private repo: pay overage, run the self-hosted runner, or stay public?
+## Decided 2026-12-23
+- **Repo stays public** `[2026-12-23 02:15Z, user Amyn, fleet ops thread: "keep repo public for now"]`: a public repo gets free
+  4-vCPU `ubuntu-latest` minutes, so there is no overage to pay and no self-hosted runner to run. The private-repo cost
+  and self-hosted-runner analysis that was here is dropped; the minutes numbers above are the public-repo numbers.
+- **Merge** `[2026-12-23 01:31Z, user Amyn in the ledger thread: "ok to merge"]`: the 4-piece change plus the deploy gate
+  (`NO_FULL_BASELINE`, exit 9). The push-to-main `test` job is KEPT (it is cheap, about 1,500 minutes a month, and the
+  change did not touch it); dropping it stays an option.
