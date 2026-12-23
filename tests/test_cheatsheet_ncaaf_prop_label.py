@@ -59,7 +59,7 @@ def test_ncaaf_receiving_yards_gets_the_note_but_passing_yards_and_nfl_do_not(mo
 def test_table_verdict_cells_dim_a_held_row_like_the_cards():
     from pathlib import Path
     html = (Path(cs.__file__).resolve().parents[2] / "templates" / "cheat_sheets.html").read_text(encoding="utf-8")
-    cell = '<td><span class="chip ${c.verdict}${isHeld(c) ? " muted" : ""}">'
+    cell = '<td><span class="chip ${c.verdict}${dimVerdict(c) ? " muted" : ""}">'
     assert html.count(cell) == 2          # the lines table and the Every prop table
     assert 'td .chip { white-space: nowrap; }' in html
 
