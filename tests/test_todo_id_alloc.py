@@ -247,7 +247,7 @@ def _run(tree: Path, *args) -> subprocess.CompletedProcess:
 
 
 def _origin_claims(origin: Path) -> set[str]:
-    listed = _git("--git-dir", str(origin), "ls-tree", "--name-only", "main", "--",
+    listed = _git("--git-dir", str(origin), "ls-tree", "--name-only", "todo-ids", "--",
                   ".syndicate/todo_ids/", cwd=origin)
     return {Path(line).name for line in listed.splitlines()}
 
@@ -342,9 +342,12 @@ def test_two_separate_clones_are_serialised_by_the_push(two_clones):
     assert a.returncode == 0 and b.returncode == 0, (a.stderr, b.stderr)
     assert (a.stdout.strip(), b.stdout.strip()) == ("101", "102")
     assert {"101.claim", "102.claim"} <= _origin_claims(two_clones.origin)
-    subjects = _git("--git-dir", str(two_clones.origin), "log", "-2", "--format=%s", "main",
+    subjects = _git("--git-dir", str(two_clones.origin), "log", "-2", "--format=%s", "todo-ids",
                     cwd=two_clones.origin).splitlines()
     assert len(subjects) == 2 and all("[skip ci]" in s for s in subjects), subjects
+    # main is protected: a claim never lands on it.
+    on_main = _git("--git-dir", str(two_clones.origin), "log", "--format=%s", "main", cwd=two_clones.origin)
+    assert "todo id: reserve" not in on_main
 
 
 def test_a_reservation_on_a_stale_base_is_rejected_by_the_remote(two_clones, monkeypatch):
