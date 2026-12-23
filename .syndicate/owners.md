@@ -9,6 +9,11 @@
 >   archived; the lane stays OPEN and the next session adopts it with a dated
 >   `adopted by <session>` line. (Why: the coordinator role died on 2026-08-18
 >   because ownership sat on one session.)
+> - **No sessions run on the PC or the laptop** `[2026-12-23, user Amyn: "i dont want any sessions on this PC anymore"]`.
+>   Owner sessions no longer run on ClarkAndAddison (the PC), and none runs on the laptop `syndicate-box`. An owner
+>   lane continues as a CLOUD thread when its work is due (a dated reading, a lead, a PR to finish). The lane stays
+>   OPEN and the next cloud session adopts it with a dated `adopted by <session>` line. Production (the laptop fleet)
+>   is still operated through fleet-ops runbooks; this line only says where owner SESSIONS live.
 > - Every other OPEN lane is a **child** of one area: it keeps its own files,
 >   hypothesis and readings, and its area's owner block carries one pointer line
 >   to it (`scripts/lane_open.py --area` writes that line). At most 4 open
