@@ -195,3 +195,16 @@ the env load goes in a betting-change window with the user's LOAD YES. The code 
   - L = the history load date.
   - Run `nhl_anchor_weight_grade.py --start L+1 --end L+14 --fit-end L+7` on or after L+15.
   - The rule is unchanged. The self-tune tunable `nhl.market_anchor_weight` reads the same rows and stays INSUFFICIENT until then.
+
+## 2026-12-24: the pre-registered strict live period-totals read (commit 09462751c), read once `[lane nhl-games-pregame-vs-close]`
+
+Window slates 12-11..12-22 (no NHL games 12-23/24, so the window is complete). Same script, `STRICT=1`, run on read-only fleet copies (ledger, book_quotes,
+freeze, landing files). 1,370 obs / 91 games; skipped: 853 no ledger state within 90 s, 323 strict (goal in the last 180 s), 72 period over.
+- **Registered cell (strict, current period, <= half left): sim - market Brier -0.0162 [-0.0285, -0.0047], 481 obs / 84 games.** Scaled arm -0.0158 [-0.0279, -0.0044].
+- Leave-one-date-out over the 12 dates: every drop stays negative, worst **-0.0134**. No date carries it.
+- Other cells: all -0.0067 [-0.0128, -0.0005]; current period -0.0091 [-0.0161, -0.0016]; > half left -0.0022 [-0.0083, +0.0044]; later period -0.0009 [-0.0076, +0.0061];
+  P1 -0.0121 [-0.0213, -0.0024], P2 -0.0023 [-0.0104, +0.0057], P3 -0.0071 [-0.0191, +0.0052].
+- **VERDICT under the written rule: PASS** (CI95 upper < 0, 84 >= 60 games, worst LODO < 0).
+- Caveats that stay: 853 quotes had no ledger state (join coverage, not outcome-filtered); the market is the median over books, not a price a bettor holds; one cell of 8
+  was pre-registered, the rest are descriptive. Per the pre-registration a pass makes a DEFAULT-OFF build (ledger period rows carry state + fair, plus a live period-remainder
+  price). That is a betting change for a later window with Amyn's LOAD YES. Nothing built or loaded here.
