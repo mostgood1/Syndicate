@@ -57,3 +57,12 @@ def test_loose_matching_is_off_by_default():
     fin = {"2026-11-28": [(s.norm("Utah"), s.norm("Iowa"), 24.0, 17.0)]}
     assert s.final_for(fin, "2026-11-28", "Utah Utes", "Iowa Hawkeyes") is None
     assert s.final_for(fin, "2026-11-28", "Utah Utes", "Iowa Hawkeyes", loose=True) == (24.0, 17.0)
+
+
+def test_unconfirmed_cells_cannot_pass_from_the_feed():
+    passing = {"pass": True, "brier_diff": -0.02, "games": 90}
+    held = s.hold_unconfirmed("ncaaf|totals|full|live", passing)
+    assert held["pass"] is False and held["pass_computed"] is True and "held" in held
+    assert s.hold_unconfirmed("G5_ncaaf_totals_any", passing)["pass"] is False
+    assert s.hold_unconfirmed("ncaab|totals|full|live", passing) == passing        # other cells untouched
+    assert s.hold_unconfirmed("ncaaf|totals|full|live", {"pass": False})["pass"] is False
