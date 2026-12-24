@@ -63,3 +63,39 @@ def test_listed_cell_is_refused_in_play(monkeypatch):
     monkeypatch.setenv(ENV, "nfl:totals")
     assert _refuses_in_play_market_fair(_row(is_live=True)) is True
     assert _refuses_in_play_market_fair(_row()) is False
+
+
+# --- ranking and the Bet slip read the same switch ---------------------------
+
+
+def test_board_score_drops_the_sim_term_for_a_listed_cell(monkeypatch):
+    from syndicate.features.shared.quote_enrichment import _attach_board_score
+
+    def score(row):
+        _attach_board_score(row, {"ev_pct": 3.0, "books_quoting": 6, "book_age_seconds": 5})
+        return row["board_score_components"]["sim_component"]
+
+    monkeypatch.delenv(ENV, raising=False)
+    assert score({"sport": "nfl", "market": "totals", "model_edge_pct": 8.0}) not in (None, 0.0)
+    monkeypatch.setenv(ENV, "nfl:totals")
+    assert score({"sport": "nfl", "market": "totals", "model_edge_pct": 8.0}) is None
+    assert score({"sport": "nfl", "market": "spreads", "model_edge_pct": 8.0}) not in (None, 0.0)  # other cell untouched
+
+
+def test_bet_slip_model_rule_shows_nothing_for_a_listed_cell(monkeypatch):
+    from datetime import datetime, timezone
+
+    from syndicate.features.shared import bet_slip
+
+    rule = next(r for r in bet_slip.RULES if r.rule_id == "P_ncaaf_ev5_8") if hasattr(bet_slip.RULES[0], "rule_id") \
+        else next(r for r in bet_slip.RULES if r.id == "P_ncaaf_ev5_8")
+    cand = bet_slip.Candidate(rule=rule, sport="ncaaf", event_id="e", market="totals", segment="full", side="under",
+                              line=46.5, p_model=0.56, p_fair=0.5, row={})
+    monkeypatch.setenv(ENV, "ncaaf:totals")
+    counts: dict = {}
+    out = bet_slip.evaluate(cand, date_str="2026-12-24", now=datetime.now(timezone.utc), unit=10.0, counts=counts)
+    assert out is None and counts.get("model_edge_off_cell") == 1
+    monkeypatch.delenv(ENV, raising=False)
+    counts = {}
+    bet_slip.evaluate(cand, date_str="2026-12-24", now=datetime.now(timezone.utc), unit=10.0, counts=counts)
+    assert "model_edge_off_cell" not in counts  # off != on

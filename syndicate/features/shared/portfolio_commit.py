@@ -497,36 +497,18 @@ def _fair_lean_ev_pct(row: Mapping[str, Any]) -> float:
     return _fair_lean_probability_shift(row, fair) * (profit + 1.0) * 100.0
 
 
-MODEL_EDGE_OFF_CELLS_ENV = "SYNDICATE_PORTFOLIO_MODEL_EDGE_OFF_CELLS"
+from syndicate.features.shared import model_edge_off_cells as _off_cells_mod  # noqa: E402
+
+MODEL_EDGE_OFF_CELLS_ENV = _off_cells_mod.ENV
 
 
 def _model_edge_off_cells() -> frozenset[tuple[str, str]]:
-    """(sport, family) cells whose model edge must not size or admit a stake.
-
-    **DEFAULT EMPTY: absent means OFF and every row is byte-identical to before.**
-    `[2026-12-24, lane decision-engine]` The 12-24 graded reads found our pregame number adds nothing
-    beyond the closing line for NFL, NHL, NBA and NCAAF game lines (PRs 389, 393, 397, 402). A cell
-    listed here sizes on MARKET FAIR (the price difference between books, which needs no model),
-    never on the model edge, and is refused in play. Cell by cell, never a whole sport:
-
-        SYNDICATE_PORTFOLIO_MODEL_EDGE_OFF_CELLS=nfl:totals,nfl:spreads,nfl:h2h,nhl:h2h,...
-
-    Families are `_MARKET_FAIR_FAMILIES`. An entry that does not parse is ignored (admits nothing new).
-    """
-    raw = str(os.environ.get(MODEL_EDGE_OFF_CELLS_ENV) or "").strip().lower()
-    cells = set()
-    for part in raw.split(","):
-        sport, _, family = part.strip().partition(":")
-        if sport and family in _MARKET_FAIR_FAMILIES:
-            cells.add((sport, family))
-    return frozenset(cells)
+    """See `model_edge_off_cells`: (sport, family) cells whose model edge must not size or admit a stake."""
+    return _off_cells_mod.off_cells()
 
 
 def _model_edge_off(row: Mapping[str, Any]) -> bool:
-    cells = _model_edge_off_cells()
-    if not cells:
-        return False
-    return (str(row.get("sport") or "").strip().lower(), _market_fair_family(row)) in cells
+    return _off_cells_mod.is_off(row)
 
 
 def _sizing_model_edge(row: Mapping[str, Any]) -> float | None:

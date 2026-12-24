@@ -84,6 +84,15 @@ def _implied_probability(price: Any) -> float | None:
     return (100.0 / (value + 100.0)) if value > 0 else (abs(value) / (abs(value) + 100.0))
 
 
+def _model_edge_off_row(row: Mapping[str, Any]) -> bool:
+    try:
+        from syndicate.features.shared.model_edge_off_cells import is_off
+
+        return is_off(row)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _attach_board_score(row: dict[str, Any], quote: Mapping[str, Any]) -> None:
     """Stamp the blended board score and its components on a row (#243).
 
@@ -99,7 +108,7 @@ def _attach_board_score(row: dict[str, Any], quote: Mapping[str, Any]) -> None:
 
         scored = blended_score(
             ev_pct=quote.get("ev_pct"),
-            model_edge=row.get("model_edge_pct"),
+            model_edge=None if _model_edge_off_row(row) else row.get("model_edge_pct"),
             books_quoting=quote.get("books_quoting"),
             book_age_seconds=quote.get("book_age_seconds"),
         )
