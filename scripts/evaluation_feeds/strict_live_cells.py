@@ -234,8 +234,8 @@ def observations(rows, fin, stats: dict | None = None) -> list[dict]:
 # "separate the matching fix from the green status"). Remove an entry only with the read that clears it.
 UNCONFIRMED = {
     "ncaaf|totals|full|live": "held-out read owed: passes by 0.0001 on the loose-matched games (2026-12-24 replay)",
-    "G5_ncaaf_totals_any": "reads on games dated 2026-12-24 on: interim 2027-01-05, final 2027-01-20 "
-                           "(.syndicate/findings_2026-12-24_ncaaf_g5_regrade.md)",
+    "G5_ncaaf_totals_any": "its green is the replaced prob-scale (k 2.48) record; reads on current-pricing games dated 2026-12-24 on: 2027-01-05, 2027-01-20 "
+                           "(.syndicate/findings_2026-12-24_g5_pricing_version.md)",
 }
 
 
