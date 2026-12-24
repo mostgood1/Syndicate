@@ -711,6 +711,7 @@ death, never life — do not invert it.
 - 2026-12-10 ~7:15 PM CST QUEUE ADDENDUM (execution owner): the Poly/Kalshi NFL prop guards trust commence_time, so the fix must make the prop rows carry the REAL kickoff (game_time) and drop started games before PR 175's prop switch loads at 12-22. Execution measured nothing exposed today: neither series is armed. betting change no
 - CHILD 2026-12-10: lane nfl-props-kickoff opened in this area by session 443e058e-51b8-4f19-ab6d-55388dee9426 (scripts/lane_open.py --area football).
 - 2026-12-12 7:01 PM CST #835 POST-LOAD CHECK at Army-Navy (scheduled task ncaaf835-postload-armynavy-1212): MET -- calibration anchored on 101 of 101 live ticks, 0 damping lines, both GLOBAL lines on all three roles, k=1, 0 tick errors. (The ncaaf-margin-aware-endgame line was skipped: that lane is CLOSED and has no `### ` block to anchor on.) Read-only; betting change no.
+- CHILD 2026-12-24: lane nfl-total-close-anchor opened in this area by session 3b2eecf0-e0f5-576d-98a5-3bebc78d6fa9 (scripts/lane_open.py --area nfl-games).
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -1165,6 +1166,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: NCAAF prop model underperforms the market in yards/receptions cells; over side loses to fair
 - Falsification test: under side beats best price after voids in the pre-registered window
 - Verification: paired Brier + ROI at best price, bowls and next season as the test
+- Blocked by: none
+
+### nfl-total-close-anchor — OPEN — opened 2026-12-24 — session 3b2eecf0-e0f5-576d-98a5-3bebc78d6fa9
+- Area: nfl-games
+- Goal: NFL pregame total vs the close: graded read of the 12-22 prereg, then a default-off pregame total anchor if it passes
+- Files: scripts/generate_smartsim2_nfl_projections.py, syndicate/features/nfl/total_anchor.py (NEW), tests/test_nfl_total_anchor.py (NEW), scripts/read_nfl_total_vs_close.py (NEW), .syndicate/findings_2026-12-24_nfl_total_vs_close.md (NEW)
+- Hypothesis: NFL sim total carries no information beyond the close (w* CI upper < 0.5, A-B > 0), per the prereg
+- Falsification test: w* CI lower > 0.2, or A-B CI lower <= 0
+- Verification: 
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
