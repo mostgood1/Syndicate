@@ -3246,6 +3246,7 @@ def intelligence_home():
             rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
             rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
             rail_held_rules=_rail_held_rules(),
+            board_honest_edge=_board_honest_edge(),
             board_row_window=_board_row_window(),
             board_render_coalesce=_board_render_coalesce(),
             initial_intelligence_today_iso=central_today_iso(),
@@ -3296,6 +3297,7 @@ def intelligence_home():
         rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
         rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
             rail_held_rules=_rail_held_rules(),
+        board_honest_edge=_board_honest_edge(),
         board_row_window=_board_row_window(),
         board_render_coalesce=_board_render_coalesce(),
         initial_intelligence_today_iso=selected_date,
@@ -4432,6 +4434,17 @@ def _rail_edge_tiers_enabled() -> bool:
     only); SYNDICATE_RAIL_EDGE_TIERS=0/false/no/off restores the single green model-vs-line outline."""
     raw = str(os.environ.get("SYNDICATE_RAIL_EDGE_TIERS") or "").strip().lower()
     return raw not in {"0", "false", "no", "off"}
+
+
+def _board_honest_edge() -> dict[str, float] | None:
+    """`{a, b}` of the honest-edge shift when `SYNDICATE_BOARD_HONEST_EDGE` is on, else None (the page shows nothing new).
+
+    Read in the WEB process and applied by the page to each pregame row's own price and fair: no worker load needed."""
+    from syndicate.features.shared import honest_edge
+
+    # LOAD COMMIT 2026-12-24: shown by default; `SYNDICATE_BOARD_HONEST_EDGE=off` hides it. Page part only (no row hiding, no worker code).
+    raw = str(os.environ.get(honest_edge.STAMP_ENV) or "").strip().lower()
+    return None if raw in {"0", "false", "no", "off"} else {"a": honest_edge.SHIFT_A, "b": honest_edge.SHIFT_B}
 
 
 def _rail_green_fresh_quote_mode() -> str:
