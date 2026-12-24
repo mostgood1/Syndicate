@@ -539,6 +539,7 @@ def resim_live_game(inputs: Mapping[str, Any], game_state: Any, *, sims: int = D
     partial draws are DISCARDED, never published as a thinner number."""
     import numpy as np
 
+    simulate_is_default = simulate is None
     if simulate is None:
         # THE SAME ENGINE OBJECT THE PREGAME SIM USES. `_engine_for_league_local("nba")` binds the league params AND
         # production's lineup sampler, and since #473 (a31ba2bf) the params carry `team_prior_stacks_on_target=False`
@@ -595,6 +596,15 @@ def resim_live_game(inputs: Mapping[str, Any], game_state: Any, *, sims: int = D
         # whether it priced that chance right could not be checked because nothing kept it.
         reg_ties += int(sum(hq)) == int(sum(aq))
     n = len(totals)
+    anchored = 0
+    if league == LEAGUE and simulate_is_default:
+        from syndicate.features.nba import live_anchor
+
+        if live_anchor.enabled():  # default OFF; a betting change when on (prereg_2026-12-24_nba_live_pred_anchor.md)
+            try:
+                anchored = live_anchor.scale_remainders(rem, live_anchor.ratios_for(inputs, engine))
+            except Exception as exc:  # noqa: BLE001 -- an anchor failure leaves today's numbers, never a refusal
+                print(f"nba_live_anchor_error {type(exc).__name__}: {exc}", flush=True)
     wins = sum(1 for m in margins if m > 0)
     out: dict[str, Any] = {
         "sims_run": n,
@@ -606,6 +616,7 @@ def resim_live_game(inputs: Mapping[str, Any], game_state: Any, *, sims: int = D
         "margin_dist": _hist(margins),
         "segments": _segments(periods_h, periods_a, ot_h, ot_a, period=getattr(game_state, "period", None)),
         "player_remainders": _player_remainder_hists(rem, n),
+        **({"liveAnchorApplied": anchored} if anchored else {}),
     }
     # (lane nba-no-history-admit) a no-history stand-in plays in the resumed game -- his teammates' minutes depend on
     # it -- but his own remainder is the posted line played back, so it is never published: no live prop row can
