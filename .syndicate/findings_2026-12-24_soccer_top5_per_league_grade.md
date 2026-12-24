@@ -75,3 +75,21 @@ only because `fp` (one-sided de-vig) is far above reality, the 12-07 finding aga
 1. Nowhere in the top five is there a graded cell where our probability beats the market with an interval that excludes zero, except Ligue 1 live h2h 45-70 min (8 games, a lead only).
 2. Worst: EPL live h2h (significant), La Liga totals pregame and live, and every pregame h2h (model +0.04 log loss behind first-sighting fair).
 3. Measurement gap: no pregame closing fair is stored for soccer, so "vs the close" cannot be graded for pregame. First improvement: capture a closing fair per game (display/ledger only, off by default) so the next grade is against the close.
+
+## 4. Follow-ups (same day)
+
+- **Pregame close cannot be rebuilt.** `odds_events` is written 2-4 times a day (04-05 and 14-15 UTC) as an unlabelled ladder of
+  book prices; the last one before a 15:00 kickoff is ~10 h old. No capture built. Proxy: the live ledger's first tick 5-9 min after
+  kickoff (`kick.py`): model - market Brier -0.010..-0.043 in all five leagues, but n = 5-10 games each, so nothing proven.
+- **Live game edges are already marked by the rail.** Shared cell grade for soccer live h2h is Brier skill -0.013 [-0.025, -0.003]
+  (140 games) and totals -0.019 [-0.048, +0.007] (117 games): not PROVEN_BEATS, so the rail shows red "NO BET". No label built.
+  Board live rows unchecked (no live soccer rows at the time). Soccer props: board suggested 1 of ~5,400 rows in 12-20..12-23; cheat
+  sheets 1 of 851 prop rows (12-14..12-21), almost all "one-sided market, EV not comparable".
+- **Anytime scorer** (`anytime.py`): the miss is a lineup effect. Starters realised 0.099-0.109 vs model 0.056-0.071 in
+  La Liga/Serie A/EPL; subs 0.033-0.048 vs 0.047-0.074. PR 192 (Understat rate shrink, default off, replayed) is the existing fix.
+- **Lineup-triggered re-price: not worth money.** December soccer prop orders (execution ledger archive, 12-01..12-24): 31, all PAPER, all
+  anytime scorer; 4 within 75 min of kickoff ($4.32), 27 earlier ($75), 0 live-money. Value is grading/display only.
+- **Spreads convention** (strict_live_cells.json): away-frame line, home covers when H - A > L. Not yet graded here.
+- **Goal level** (`totbias.py`, `tm.py`, tiny n): model over-probability below realised in La Liga (0.496 vs 0.576) and Serie A (0.443 vs 0.544),
+  above in EPL (0.542 vs 0.464); first-tick model total below actual goals in all five leagues (bias -0.1..-1.3, every CI but Bundesliga spans 0).
+  Lead only; needs more games (EPL 12-26..12-30, others from 01-02).
