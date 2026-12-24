@@ -144,6 +144,8 @@ death, never life — do not invert it.
 - BUILT 2026-12-10 ~4:30 PM CST (coordinator 'keep an active item'): PR #267 (draft, branch claude/sheets-nhl-pick-lead, 9302525bb) default-off SYNDICATE_SHEETS_PICK_MAX_LEAD_HOURS ("nhl=12"): a listed sport promotes no pick/price play more than its hours before the game (only in build_picks; select_picks' day-choice callers unchanged). Evidence (fleet read-only, `scratchpad/pick_timing.py`, picks+price plays since 11-13 by hours promoted_at -> commence_time, joined to the reconcile's close, 95% by game): NHL 12-24 h 214 bets / 95 g fair -2.27 pts [-2.70, -1.84], EV at the close -1.29% [-2.12, -0.39], hits vs close +3.8 [-3.2, +10.5]; NHL 6-12 h 46 / 18 +1.57% [+0.46, +2.44]; NHL 12-24 h SOG 86 bets -2.51% [-3.68, -1.11]; promotions 03-06Z (9 PM-midnight CST evening preview) carry the move. Every other sport's evening picks keep EV at the close > 0 (NBA 12-24 h +1.56% [+0.78, +2.36], NCAAB +2.5%, NFL 24h+ +1.37%, NCAAF +2.11%, soccer 24h+ +2.58%). Files: tests/test_cheat_sheet_pick_lead.py (NEW) + cheat_sheets.py + build_cheat_sheets.py; 67 tests pass. NEEDS Amyn: merge yes, then the key REFRESH_WORKER/global SYNDICATE_SHEETS_PICK_MAX_LEAD_HOURS=nhl=12 at a drained up (env-only). OWED after the load: the first NHL sheet has 0 picks promoted > 12 h before puck drop; forward-grade NHL picks' EV at the close on sheets built with it. LEAD to nhl owner + syndicate-decision-engine: the board's own NHL prop suggestions 12-24 h out trail the close by the same measure (the sheet mirrors the board's cards). Display only: betting change no.
 - MERGED 2026-12-10 ~5:05 PM CST (23:05Z; user Amyn 'merge it and load'): PR #267 squash c4dabcffe on main (its one pytest-baseline failure, test_request_memory_attribution::test_it_emits_only_every_nth_request, is outside the diff and passes locally). LOAD: fleet ops kitted global SYNDICATE_SHEETS_PICK_MAX_LEAD_HOURS=nhl=12 for the 12-11 drained up. FOUND while loading: the sheet builder runs from Windows tasks (\SyndicateCheatSheets, ...Picks, ...Tomorrow) that export only SYNDICATE_DATA_ROOT, so NO SYNDICATE_SHEETS_* fleet key ever reached it -- including PR 198's REFRESH_WORKER__SYNDICATE_SHEETS_HOLD_OUT_PREGAME_TOTALS=ncaab and SYNDICATE_SHEETS_VENUE_PRICES=on in the same kit. PR #269 (branch claude/sheets-builder-fleet-env, 8f51652ab; tests/test_build_cheat_sheets_fleet_env.py NEW, 68 pass; full CI green 33 min): build_cheat_sheets.main inherits every SYNDICATE_SHEETS_* key from refresh-worker's view of local_production.env (process env wins), logging `CHEAT_SHEET fleet_env_switches taken=[...]`; the file carries none today, so builds are byte-identical until one is set. NEEDS Amyn's own 'merge 269' by 04:30Z for the up's ff target. OWED after the up: the first build logs taken= with the three keys; the first NHL sheet has 0 picks promoted > 12 h before puck drop; the first NCAAB sheet has 0 totals picks. Triage for surfaces 23:4xZ: test_intelligence_steam_candidates (LG @ IM) and 3 test_intelligence_state teardown errors (guard caught Path.mkdir data/wnba_source/...) are worktree-without-data/ artifacts, not in pytest_baseline.json, green on CI; no code change. Betting change no.
 - CHILD 2026-12-14: lane cheat-sheet-review-alert opened in this area by session 061edd62-f6c9-462c-a04b-cb665d557f18 (scripts/lane_open.py --area cheat-sheets).
+- CHILD 2026-12-24: lane nhl-game-line-label opened in this area by session bf7d3cd9-8e03-57a4-9f3d-47e47b6d208a (scripts/lane_open.py --area cheat-sheets).
+
 ### result-cards — OPEN — opened 2026-10-16 — session 9e18a0e7-aec9-4825-91b6-88ef1589591d
 - **RETURNED `[2026-12-02 8:27 AM CST]`: the fix (`6d254d620`) is on the fleet (ff `5e865ad81`, 14:09:20Z), and the reconcile's own `write_postmortem` re-wrote 11-13..11-30 (user "Yes, re-run them"): +61 game-line value records, 61 with a close, 0 other records changed (deploys.md 2026-12-02 14:09:20Z). `play_card_results.py` is this lane's again.** **LOAN NOTE `[2026-12-01 7:06 PM CST]` -- LOAN OUT to lane `cheat-sheet-optimization` (session eda3ffd5, owner of area cheat-sheets), USER-APPROVED in that chat: the user answered "Yes, take it" to "May I take play_card_results.py from the result-cards lane to fix the game-line close gap?" (this lane's owner session is gone):** `syndicate/features/shared/play_card_results.py`, `sheet_postmortem`'s game-line branch ONLY. It reads `sheet["sections"]["lines_value"]`, which no stored sheet carries, so the engine ledger has never written a game-line record (fleet 11-13..11-30: 61 graded game-line value bets, 0 ledger records). The fix derives the section the way the record does (`cs.game_line_sections(lines)["value"]`). Returned when it lands.
 - Area: cheat-sheets (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
@@ -661,6 +663,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-03: lane nhl-puckline-shadow-grade opened in this area by session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b (scripts/lane_open.py --area nhl).
 - CHILD 2026-12-03: lane nhl-period-lines opened in this area by session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b (scripts/lane_open.py --area nhl).
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); P (#875) P_LOADED_MET. owed: the coverage prediction on the first >= 7-game slate; betting change: see the entry
+- CHILD 2026-12-24: lane nhl-games-pregame-vs-close opened in this area by session bf7d3cd9-8e03-57a4-9f3d-47e47b6d208a (scripts/lane_open.py --area nhl-games).
 
 ### soccer-owner — OPEN — opened 2026-11-29 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - **TRIMMED 2026-12-15 by `scripts/trim_lane_narrative.py`. 29 lines / 15197 B of HISTORY moved VERBATIM to `lanes_history.md` under `## TRIMMED FROM lanes.md — 2026-12-15 (soccer-owner)`; nothing summarised, nothing deleted, fully reversible. KEPT: the header, the contract keys and their subtrees, the newest dated entry, every line still marking work OUTSTANDING, and every CLAIM-BEARING line — which lines those are was MEASURED by removal, not grepped. Block was 18751 B. by scripts/ledger_budget_trim.py
@@ -1165,6 +1168,24 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: NCAAF prop model underperforms the market in yards/receptions cells; over side loses to fair
 - Falsification test: under side beats best price after voids in the pre-registered window
 - Verification: paired Brier + ROI at best price, bowls and next season as the test
+- Blocked by: none
+
+### nhl-games-pregame-vs-close — OPEN — opened 2026-12-24 — session bf7d3cd9-8e03-57a4-9f3d-47e47b6d208a
+- Area: nhl-games
+- Goal: Grade NHL pregame ML, total and puck line against the closing price per cell (held out, game-clustered) and measure what the sim adds beyond the close; then label any unproven NHL game edge on pages Amyn bets from.
+- Files: scripts/read_nhl_pregame_vs_close.py,.syndicate/findings_2026-12-24_nhl_pregame_vs_close.md
+- Hypothesis: Like NFL totals and NCAAF, the NHL pregame sim adds nothing beyond the close (w* CI includes 0).
+- Falsification test: w* CI95 lower bound > 0.2 in any cell.
+- Verification: Script output with n, dates and CIs written to the findings file.
+- Blocked by: none
+
+### nhl-game-line-label — OPEN — opened 2026-12-24 — session bf7d3cd9-8e03-57a4-9f3d-47e47b6d208a
+- Area: cheat-sheets
+- Goal: Display-only 'Not proven yet' label on NHL full-game ML/puck line/total rows of the cheat sheets (on by default, env key off). Child of cheat-sheets for the nhl-games owner; two small hunks, no row/EV/stake change.
+- Files: syndicate/features/shared/cheat_sheets.py,scripts/build_cheat_sheets.py,tests/test_cheatsheet_nhl_game_line_label.py
+- Hypothesis: NHL game-line model gaps are not evidence (sim adds nothing beyond close).
+- Falsification test: Label changes any number, row order or stake.
+- Verification: tests/test_cheatsheet_nhl_game_line_label.py plus cheat sheet suite green in CI.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)

@@ -203,6 +203,31 @@ def nhl_prop_trust_note(row: Mapping[str, Any]) -> str | None:
     return None
 
 
+#: NHL pregame GAME LINES (full-game moneyline, puck line, total), graded against the pregame close (the last quote at or
+#: before puck drop, consensus of de-vigged books; `.syndicate/findings_2026-12-24_nhl_pregame_vs_close.md`, 595 games,
+#: 82 dates, CI by game). The sim adds nothing the close lacks: moneyline Brier(sim - close) +0.0036 [+0.0001, +0.0073]
+#: with w* -0.20 [-0.90, +0.48]; total level MAE -0.007 [-0.034, +0.019]; the puck line has no edge. So a "model X% vs
+#: market Y%" gap on these rows is not evidence. Display only: no row, EV, stake or pick changes. Absent key = ON (the
+#: laptop's web reload cannot add a setting); `off` turns it off.
+NHL_GAME_LINE_LABEL_ENV = "SYNDICATE_CHEATSHEET_NHL_GAME_LINE_LABEL"
+NHL_GAME_LINE_UNPROVEN_NOTE = "Not proven yet. Don't bet this on our number alone."
+
+
+def nhl_game_line_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
+    """`check` with the "Not proven yet" note first for an NHL full-game line; anything else comes back unchanged.
+    Idempotent: the build and the read-time page payload both apply it."""
+    import os
+
+    if str(os.environ.get(NHL_GAME_LINE_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return check
+    if str(sport or "").strip().lower() != "nhl" or str(market or "").strip().lower() not in GAME_MARKETS:
+        return check
+    reasons = list(check.get("reasons") or [])
+    if reasons and reasons[0] == NHL_GAME_LINE_UNPROVEN_NOTE:
+        return check
+    return {**check, "reasons": [NHL_GAME_LINE_UNPROVEN_NOTE, *reasons]}
+
+
 #: NBA lined props, graded pregame against the books' de-vigged consensus (scripts/grade_nba_props_vs_market.py, sheet
 #: rows 2026-10-20..12-22, 11,736 settled rows; findings_2026-12-23_nba_props_vs_market.md). Brier(model) - Brier(book),
 #: CI clustered by date: no lined market is significantly worse than the book, and none is better. Every one spans zero
@@ -2573,6 +2598,9 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
             shown = dict(line)
             shown.update(lines_posted.get(cid) or {})
             shown["card_id"] = cid
+            if isinstance(shown.get("check"), Mapping):
+                # READ-TIME too, so a sheet built before the label shipped carries it (web-only load).
+                shown["check"] = nhl_game_line_label(sport, shown.get("market"), dict(shown["check"]))
             lines.append(shown)
         for line in lines:
             if line["card_id"] in posted_lines:
