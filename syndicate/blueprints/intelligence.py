@@ -4443,8 +4443,8 @@ def _rail_green_fresh_quote_mode() -> str:
 
 
 def _rail_held_rules() -> list[str]:
-    """Rule ids the rail page shows yellow as unproven under current pricing (`bet_slip.held_rule_ids`); [] = off."""
-    from syndicate.features.shared.bet_slip import held_rule_ids
+    """Rule ids the rail page shows yellow as unproven under current pricing (`rail_held_rules.held_rule_ids`); [] = off."""
+    from syndicate.features.shared.rail_held_rules import held_rule_ids
 
     return list(held_rule_ids())
 

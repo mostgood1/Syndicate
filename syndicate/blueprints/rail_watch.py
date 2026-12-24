@@ -103,12 +103,12 @@ def rail_watch_sim_rules():
     from flask import jsonify
 
     enabled = rail_rules_enabled()
-    from syndicate.features.shared import bet_slip
+    from syndicate.features.shared import rail_held_rules
 
     payload = {"ok": True, "enabled": enabled, "source": "bet_slip.RULES",
                "rules": rail_sim_rules() if enabled else [],
                # Rules the page shows YELLOW "unproven under current pricing" instead of green (its hand copy included); [] when off.
-               "held_rules": list(bet_slip.held_rule_ids())}
+               "held_rules": list(rail_held_rules.held_rule_ids())}
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response
