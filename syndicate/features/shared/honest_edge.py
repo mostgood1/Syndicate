@@ -40,17 +40,13 @@ def min_honest_ev_pct() -> float | None:
         return None
 
 
-def _decimal(american: float) -> float | None:
-    if american == 0:
-        return None
-    return 1.0 + american / 100.0 if american > 0 else 1.0 + 100.0 / abs(american)
-
-
 def honest_ev_pct(price: Any, fair: Any) -> float | None:
     """EV percent at `price` with the fair shifted by the fitted overstatement; None when an input is missing."""
     try:
         p = float(fair)
-        dec = _decimal(float(price))
+        from syndicate.features.shared.bet_slip import american_to_decimal  # the registered converter
+
+        dec = american_to_decimal(float(price))
     except (TypeError, ValueError):
         return None
     if dec is None or not (0.0 < p < 1.0):
