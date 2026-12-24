@@ -1285,6 +1285,12 @@ def _run_execution(
                 reason = str(verdict.get("reason"))
                 refused[reason] = refused.get(reason, 0) + 1
                 skipped += 1
+                # `ROUTE routed=1` prints BEFORE this guard; without a line here a refused pilot request
+                # (the order cap under its stake, 12-13..12-24) looked like activity and posted nothing.
+                if getattr(request, "execution_style", None) == "maker_pilot":
+                    from syndicate.features.shared.kalshi_maker_pilot import refused_line as _pilot_refused
+
+                    print(_pilot_refused(request, reason), flush=True)
                 continue
 
         record = (

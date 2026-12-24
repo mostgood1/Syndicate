@@ -2001,6 +2001,22 @@ def read_book_quotes_latest(sport: str, date_str: str) -> list[dict[str, Any]]:
     return rows
 
 
+CLOSING_BOOK_CLOCK_ENV = "SYNDICATE_CLOSING_QUOTES_BOOK_CLOCK"
+
+
+def _closing_clock_epoch(value: Any) -> float | None:
+    """A quote time as epoch seconds; `...Z`, `+00:00` and space-separated forms all read the same. None if unparseable."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        from datetime import datetime, timezone
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).timestamp()
+    except ValueError:
+        return None
+
+
 def closing_quotes(rows: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     """The last observation of each quote key strictly before its own
     commence_time -- the textbook closing line, as a lookup rather than the
@@ -2009,7 +2025,15 @@ def closing_quotes(rows: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
     Rows whose commence_time is missing or unparseable are skipped rather than
     guessed at: #82's rule, and the reason the existing stamp deliberately
     leaves closing_line unset instead of recording an in-play number.
+
+    DEFAULT behaviour compares `snapshot_ts` as TEXT. Measured 2026-12-24 (evaluation owner): on fleet
+    `closing_lines_<date>.csv` 12-15..12-22, 27.5% of NBA rows carry a `book_updated_at` after the scheduled start, so a
+    book's in-play re-price can ride in on a pregame `snapshot_ts`. With `SYNDICATE_CLOSING_QUOTES_BOOK_CLOCK=on` a row
+    is also refused when its parsed `book_updated_at` is at or after the start (`captured_at` is not checked, since
+    a pregame price may legitimately be re-captured after the start). Only the portfolio `avg_clv` display and the NBA /
+    WNBA tick fallback read the result, so this is DEFAULT OFF and listed for the 01-05 window.
     """
+    book_clock = str(os.environ.get(CLOSING_BOOK_CLOCK_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}
     best: dict[str, dict[str, Any]] = {}
     for row in rows or ():
         if not isinstance(row, Mapping):
@@ -2020,6 +2044,10 @@ def closing_quotes(rows: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
             continue
         if observed >= commence:
             continue
+        if book_clock:
+            start, booked = _closing_clock_epoch(commence), _closing_clock_epoch(row.get("book_updated_at"))
+            if start is not None and booked is not None and booked >= start:
+                continue
         key = _quote_key(row)
         previous = best.get(key)
         if previous is None or observed > str(previous.get("snapshot_ts") or previous.get("captured_at") or ""):

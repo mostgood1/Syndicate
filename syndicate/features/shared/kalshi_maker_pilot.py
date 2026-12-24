@@ -112,6 +112,44 @@ def order_dollars() -> float:
     return _dollars("SYNDICATE_KALSHI_MAKER_PILOT_ORDER_DOLLARS", ORDER_DOLLARS_DEFAULT, ORDER_DOLLARS_CEILING)
 
 
+#: STAKE TO CAP, default off  [2026-12-24, lane execution, coordinator request]. The pilot's fixed $5 is set AFTER
+#: the executor's order-cap trim and BEFORE `check_order`, so when the Kalshi per-order cap (a share of capital)
+#: falls under $5 the guard refuses every pilot request by name and nothing posts. `..._STAKE_TO_CAP=on` posts
+#: min($5, cap) instead, never below STAKE_TO_CAP_FLOOR (under it the request keeps $5 and the guard refuses, as
+#: before). Kalshi's own minimum is one contract, so a smaller stake still builds. Absent = byte-identical.
+#: A betting change: it loads only in a window on the user's LOAD YES.
+STAKE_TO_CAP_ENV = "SYNDICATE_KALSHI_MAKER_PILOT_STAKE_TO_CAP"
+STAKE_TO_CAP_FLOOR = 2.0
+
+
+def stake_to_cap_on() -> bool:
+    return str(os.environ.get(STAKE_TO_CAP_ENV) or "").strip().lower() in _ON
+
+
+def _kalshi_order_cap() -> float | None:
+    from syndicate.features.shared.execution_guard import limits
+
+    value = (limits("live", venue="kalshi") or {}).get("max_order_dollars")
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def stake_dollars(cap_fn: Callable[[], float | None] | None = None) -> float:
+    """The pilot's stake for this request: `order_dollars()`, or min(that, the order cap) when STAKE_TO_CAP is on."""
+    stake = order_dollars()
+    if not stake_to_cap_on():
+        return stake
+    try:
+        cap = (cap_fn or _kalshi_order_cap)()
+    except Exception:  # noqa: BLE001 -- an unreadable cap leaves the stake as it was; the guard decides
+        return stake
+    if cap is None or cap < STAKE_TO_CAP_FLOOR or cap >= stake:
+        return stake
+    return int(cap * 100 + 1e-6) / 100.0   # whole cents, never rounded up past the cap
+
+
 def pilot_enabled() -> bool:
     """Switch on AND the executor itself live and armed. Default False."""
     if not pilot_switch_on():
@@ -335,7 +373,8 @@ def refusal(request: Any, *, now: _dt.datetime | None = None,
 def route(request: Any, *, now: _dt.datetime | None = None,
           orders: Sequence[Mapping[str, Any]] | None = None,
           enabled_fn: Callable[[], bool] = pilot_enabled,
-          wrap: Callable[[Any], Any] | None = None) -> Routed | None:
+          wrap: Callable[[Any], Any] | None = None,
+          cap_fn: Callable[[], float | None] | None = None) -> Routed | None:
     """The maker form of `request` and its adapter, or None (the request stays a taker order)."""
     why = refusal(request, now=now, orders=orders, enabled_fn=enabled_fn)
     if why == HELD:
@@ -347,12 +386,20 @@ def route(request: Any, *, now: _dt.datetime | None = None,
         return None
     if wrap is None:
         from syndicate.features.shared.execution_guard import guarded_submit as wrap
-    routed = dataclasses.replace(request, requested_stake_dollars=order_dollars(),
+    stake = stake_dollars(cap_fn)
+    routed = dataclasses.replace(request, requested_stake_dollars=stake,
                                  execution_style=EXECUTION_STYLE)
     print(f"[kalshi_maker_pilot] MAKER_PILOT ROUTE routed=1 ticker={getattr(request, 'venue_ticker', None)}"
-          f" planned_stake={getattr(request, 'requested_stake_dollars', None)} stake={order_dollars():.2f}",
+          f" planned_stake={getattr(request, 'requested_stake_dollars', None)} stake={stake:.2f}",
           flush=True)
     return Routed(request=routed, submitter=wrap(maker_submitter()))
+
+
+def refused_line(request: Any, reason: str) -> str:
+    """The log line for a routed pilot request that `execution_guard.check_order` refused (nothing was sent)."""
+    return (f"[kalshi_maker_pilot] MAKER_PILOT REFUSED reason={reason}"
+            f" ticker={getattr(request, 'venue_ticker', None)}"
+            f" stake={getattr(request, 'requested_stake_dollars', None)}")
 
 
 def reconcile_line(row: Mapping[str, Any]) -> str | None:

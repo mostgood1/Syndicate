@@ -203,6 +203,53 @@ def nhl_prop_trust_note(row: Mapping[str, Any]) -> str | None:
     return None
 
 
+#: NHL pregame GAME LINES (full-game moneyline, puck line, total), graded against the pregame close (the last quote at or
+#: before puck drop, consensus of de-vigged books; `.syndicate/findings_2026-12-24_nhl_pregame_vs_close.md`, 595 games,
+#: 82 dates, CI by game). The sim adds nothing the close lacks: moneyline Brier(sim - close) +0.0036 [+0.0001, +0.0073]
+#: with w* -0.20 [-0.90, +0.48]; total level MAE -0.007 [-0.034, +0.019]; the puck line has no edge. So a "model X% vs
+#: market Y%" gap on these rows is not evidence. Display only: no row, EV, stake or pick changes. Absent key = ON (the
+#: laptop's web reload cannot add a setting); `off` turns it off.
+NHL_GAME_LINE_LABEL_ENV = "SYNDICATE_CHEATSHEET_NHL_GAME_LINE_LABEL"
+NHL_GAME_LINE_UNPROVEN_NOTE = "Not proven yet. Don't bet this on our number alone."
+
+
+def nhl_game_line_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
+    """`check` with the "Not proven yet" note first for an NHL full-game line; anything else comes back unchanged.
+    Idempotent: the build and the read-time page payload both apply it."""
+    import os
+
+    if str(os.environ.get(NHL_GAME_LINE_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return check
+    if str(sport or "").strip().lower() != "nhl" or str(market or "").strip().lower() not in GAME_MARKETS:
+        return check
+    reasons = list(check.get("reasons") or [])
+    if reasons and reasons[0] == NHL_GAME_LINE_UNPROVEN_NOTE:
+        return check
+    return {**check, "reasons": [NHL_GAME_LINE_UNPROVEN_NOTE, *reasons]}
+
+
+#: NBA pregame GAME LINES (moneyline, spread, total), 508 games 10-03..12-23 (`.syndicate/findings_2026-12-24_nba_win_prob_vs_market.md`).
+#: The win probability the pages serve (logistic of the smart-sim margin) has Brier .231 vs the de-vigged market .217 (diff +0.014
+#: [+0.004, +0.024], CI by game); the margin carries a blend weight of only 0.19 [-0.02, +0.39] beyond the line. So a "model X% vs
+#: market Y%" gap on these rows is not evidence. Display only: no row, EV, stake or pick changes. Absent key = ON; `off` turns it off.
+NBA_GAME_LINE_LABEL_ENV = "SYNDICATE_CHEATSHEET_NBA_GAME_LINE_LABEL"
+NBA_GAME_LINE_UNPROVEN_NOTE = "Not proven yet. Don't bet this on our number alone."
+
+
+def nba_game_line_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
+    """`check` with the "Not proven yet" note first for an NBA full-game line; anything else comes back unchanged. Idempotent."""
+    import os
+
+    if str(os.environ.get(NBA_GAME_LINE_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return check
+    if str(sport or "").strip().lower() != "nba" or str(market or "").strip().lower() not in GAME_MARKETS:
+        return check
+    reasons = list(check.get("reasons") or [])
+    if reasons and reasons[0] == NBA_GAME_LINE_UNPROVEN_NOTE:
+        return check
+    return {**check, "reasons": [NBA_GAME_LINE_UNPROVEN_NOTE, *reasons]}
+
+
 #: NBA lined props, graded pregame against the books' de-vigged consensus (scripts/grade_nba_props_vs_market.py, sheet
 #: rows 2026-10-20..12-22, 11,736 settled rows; findings_2026-12-23_nba_props_vs_market.md). Brier(model) - Brier(book),
 #: CI clustered by date: no lined market is significantly worse than the book, and none is better. Every one spans zero
@@ -1754,6 +1801,33 @@ def hold_out_line(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, A
     return check
 
 
+#: NCAAF full-game spreads, totals and moneylines, graded pregame against the close (DraftKings, Pinnacle checked the
+#: same), 2026 FBS vs FBS, weeks 1-15, n=578 (`scripts/read_ncaaf_pregame_vs_close.py`,
+#: `.syndicate/findings_2026-12-24_ncaaf_pregame_vs_close.md`): margin MAE sim minus close +0.90 [+0.49, +1.31], total
+#: +1.64 [+1.12, +2.13], home-win Brier +0.0118 [+0.0030, +0.0206]. The blend weight on our number beyond the close is
+#: indistinguishable from zero (margin +0.05 [-0.20, +0.28], total -0.10 [-0.25, +0.06], moneyline +0.07 [-0.24, +0.39]).
+#: Bowl games are only 18 of those, so the bowl read is the season's, not its own. Display only: no row, EV, stake or
+#: pick changes. Absent key = ON (the laptop's web reload cannot add a setting); `off` turns it off.
+NCAAF_GAME_LINE_LABEL_ENV = "SYNDICATE_CHEATSHEET_NCAAF_GAME_LINE_LABEL"
+NCAAF_GAME_LINE_TRUST_NOTE = "Not a bet. Our college football lines have been worse than the closing line this season."
+
+
+def ncaaf_game_line_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
+    """`check` with the "Not a bet" note first for an NCAAF full-game spread, total or moneyline; else unchanged.
+
+    Idempotent: the build and the read-time page payload both apply it."""
+    import os
+
+    if str(os.environ.get(NCAAF_GAME_LINE_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return check
+    if str(sport or "").strip().lower() != "ncaaf" or str(market or "").strip().lower() not in GAME_MARKETS:
+        return check
+    reasons = list(check.get("reasons") or [])
+    if reasons and reasons[0] == NCAAF_GAME_LINE_TRUST_NOTE:
+        return check
+    return {**check, "reasons": [NCAAF_GAME_LINE_TRUST_NOTE, *reasons]}
+
+
 # EXCHANGE PRICES ON THE VALUE ROWS (`SYNDICATE_SHEETS_VENUE_PRICES`, absent = off; cross-area unify item 3, 2026-12-08).
 # A manual Value bet is shopped against Kalshi and Polymarket first: each Value prop and game line carries what the
 # exchanges price it at, read from execution's per-line artifact (`venue_line_probs`, itself behind
@@ -2491,6 +2565,62 @@ def align_news(sheet: dict[str, Any]) -> dict[str, int]:
     return {"kept": len(kept), "dropped_off_sheet": dropped_off, "dropped_no_change": no_change}
 
 
+#: SYNDICATE PICKs (the picks SECTION only: `sections` == picks with a `pick_id`; the postmortem's `label` also tags
+#: props that sit in other sections, which mixed the first draft's cells), graded 11-13..12-23 against the fair price the pick was shown with (hit rate minus `p_market`, points;
+#: 95% interval resampled by game; `scripts/review_cheat_sheets.py` method, postmortem rows, 4,345 graded bets). The sim's
+#: own claim on those picks is +8 to +10 points over the market; the realized gap is below and its interval spans zero.
+#: NBA (9 picks) and NCAAF (17) are too few to print. Display only: no pick, EV, stake or section changes. Absent key = ON
+#: (the laptop's web reload cannot add a setting); `off` turns it off. A sport or market with no measured row prints nothing.
+PICK_MODEL_TRACK_ENV = "SYNDICATE_CHEATSHEET_PICK_MODEL_TRACK"
+PICK_MODEL_TRACK_SINCE = "11-13"
+#: (sport, market or None) -> (points over the fair, low, high, graded bets)
+PICK_MODEL_TRACK: dict[tuple[str, str | None], tuple[float, float, float, int]] = {
+    ("nfl", None): (-1.8, -13.7, 11.1, 62),
+    ("nhl", None): (3.8, -4.3, 11.4, 156),
+}
+
+
+def pick_model_track(pick: Mapping[str, Any]) -> dict[str, str] | None:
+    """The sim's claim on a SYNDICATE PICK beside what such picks have actually done against the market, or None.
+
+    Only a pick the sim backs carries one (a PRICE PLAY makes no sim claim). A sport or market without a measured row,
+    or a pick with no sim number, gets nothing. Tone `against` when the realized interval sits entirely below zero,
+    else `ctx`: it never calls a pick good or hides one.
+    """
+    import os
+
+    if str(os.environ.get(PICK_MODEL_TRACK_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return None
+    if str(pick.get("label") or "") != "SYNDICATE PICK":
+        return None
+    pm, pk = pick.get("p_model"), pick.get("p_market")
+    if not isinstance(pm, (int, float)) or not isinstance(pk, (int, float)):
+        return None
+    sport = str(pick.get("sport") or "").lower()
+    market = str(pick.get("market") or "").strip().lower().replace(" ", "_")
+    cell = PICK_MODEL_TRACK.get((sport, market)) or PICK_MODEL_TRACK.get((sport, None))
+    if cell is None:
+        return None
+    pts, lo, hi, n = cell
+    claim = round(100 * (float(pm) - float(pk)))
+    word = "points over the fair price" if pts >= 0 else "points under the fair price"
+    text = (f"The sim says {claim:+d} points over the market. Syndicate picks like this have hit {abs(pts):.0f} {word} "
+            f"since {PICK_MODEL_TRACK_SINCE} ({n} bets, {lo:+.0f} to {hi:+.0f}). "
+            + ("They have trailed the market." if hi < 0 else "Not proven yet. Don't bet this on our number alone."))
+    return {"text": text, "tone": "against" if hi < 0 else "ctx"}
+
+
+def _stamp_pick_model_track(picks: list[dict[str, Any]], sport: str) -> None:
+    """READ-TIME, so a sheet built before this shipped carries it. Display only; never raises into the page."""
+    try:
+        for p in picks:
+            note = pick_model_track({**p, "sport": p.get("sport") or sport})
+            if note is not None:
+                p["model_track"] = note
+    except Exception:  # noqa: BLE001
+        return
+
+
 def _stamp_live_verdict(picks: list[dict[str, Any]], day: str) -> None:
     """The LIVE BUYER's verdict on each pick (#861 step 3b, `live_verdict`), joined on the board's own `pick_id`.
 
@@ -2611,7 +2741,9 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
             shown["card_id"] = cid
             if isinstance(shown.get("check"), Mapping):
                 # READ-TIME too, so a sheet built before the label shipped carries it (web-only load).
-                shown["check"] = nfl_total_label(sport, shown.get("market"), dict(shown["check"]))
+                shown["check"] = ncaaf_game_line_label(sport, shown.get("market"), nba_game_line_label(
+                    sport, shown.get("market"), nhl_game_line_label(
+                        sport, shown.get("market"), nfl_total_label(sport, shown.get("market"), dict(shown["check"])))))
             lines.append(shown)
         for line in lines:
             if line["card_id"] in posted_lines:
@@ -2630,6 +2762,7 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
                 if p["result"] is None and pick_result_key(p) in pick_void:
                     p["result_note"] = void_label(pick_void[pick_result_key(p)])
         _stamp_live_verdict(picks, day)
+        _stamp_pick_model_track(picks, sport)
         doc["picks"] = picks
         tickets = with_posted_sgps(sheet.get("sgp") or [], posted)   # posted parlays stay and lead (2026-10-17)
         if rec is not None:                              # the parlays graded from this day's results (2026-10-17)
