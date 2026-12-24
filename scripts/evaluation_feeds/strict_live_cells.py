@@ -229,6 +229,22 @@ def observations(rows, fin, stats: dict | None = None) -> list[dict]:
     return out
 
 
+# A cell or rail rule listed here can NOT turn green from this feed until its held-out read is in, whatever the
+# matching switch says: `pass` is forced False and the computed verdict is kept beside it. Set 2026-12-24 (coordinator:
+# "separate the matching fix from the green status"). Remove an entry only with the read that clears it.
+UNCONFIRMED = {
+    "ncaaf|totals|full|live": "held-out read owed: passes by 0.0001 on the loose-matched games (2026-12-24 replay)",
+    "G5_ncaaf_totals_any": "its green is the replaced prob-scale (k 2.48) record; reads on current-pricing games dated 2026-12-24 on: 2027-01-05, 2027-01-20 "
+                           "(.syndicate/findings_2026-12-24_g5_pricing_version.md)",
+}
+
+
+def hold_unconfirmed(key: str, g: dict | None) -> dict | None:
+    if g and key in UNCONFIRMED and g.get("pass"):
+        return {**g, "pass": False, "pass_computed": True, "held": UNCONFIRMED[key]}
+    return g
+
+
 def grade(v: list[dict]) -> dict | None:
     by = collections.defaultdict(list)
     for x in v:
@@ -280,7 +296,7 @@ def main(argv=None) -> int:
         obs = observations(rows, fetch_finals(sport, start, end, token), stats)
         del rows
         for mk in MARKETS:
-            g = grade([o for o in obs if o["mk"] == mk])
+            g = hold_unconfirmed(f"{sport}|{mk}|full|live", grade([o for o in obs if o["mk"] == mk]))
             if g:
                 cells[f"{sport}|{mk}|full|live"] = {**g, "as_of": as_of, "source": "strict_live_cells",
                                                     "finals_unmatched": stats.get("unmatched", 0),
@@ -288,7 +304,7 @@ def main(argv=None) -> int:
                                                     "events_seen": stats.get("events", 0)}
         for rid, (rs, rm, pred) in RAIL_RULES.items():
             if rs == sport:
-                g = grade([o for o in obs if o["mk"] == rm and pred(o)])
+                g = hold_unconfirmed(rid, grade([o for o in obs if o["mk"] == rm and pred(o)]))
                 if g:
                     rails[rid] = {**g, "cell_key": f"{rs}|{rm}|full|live", "as_of": as_of,
                                   "source": "strict_live_cells"}

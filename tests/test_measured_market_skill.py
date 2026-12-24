@@ -345,3 +345,27 @@ def test_the_late_registered_numbers_match_the_backtest_table(market, roi, ci_up
     assert entry["roi_ci95"][1] == pytest.approx(ci_upper, abs=1e-9)
     assert entry["source"] is mms._SOCCER_PROPS_PRICE_SOURCE, (
         "must cite the same source as its SOT/anytime siblings")
+
+
+def test_ncaaf_live_remeasure_is_off_by_default_and_changes_the_multiplier_when_on(monkeypatch):
+    import importlib
+    from syndicate.features.shared import measured_market_skill as m
+
+    key_t, key_h = ("ncaaf", "totals", "full", m.PHASE_LIVE), ("ncaaf", "h2h", "full", m.PHASE_LIVE)
+    monkeypatch.delenv(m.NCAAF_LIVE_REMEASURE_ENV, raising=False)
+    off = importlib.reload(m)
+    try:
+        assert off.MEASURED_MARKET_SKILL[key_t]["verdict_class"] == off.VERDICT_LOSES      # today's row, untouched
+        assert abs(off.skill_reliability({"status": "measured", "established_loss_rel":
+                                          off.established_loss_rel(off.MEASURED_MARKET_SKILL[key_t])}) - 0.5298) < 1e-3
+        monkeypatch.setenv(m.NCAAF_LIVE_REMEASURE_ENV, "on")
+        on = importlib.reload(m)
+        assert on.MEASURED_MARKET_SKILL[key_t]["verdict_class"] == on.VERDICT_PARITY
+        assert on.skill_reliability({"status": "measured", "established_loss_rel":
+                                     on.established_loss_rel(on.MEASURED_MARKET_SKILL[key_t])}) == 1.0
+        h2h = on.skill_reliability({"status": "measured", "established_loss_rel":
+                                    on.established_loss_rel(on.MEASURED_MARKET_SKILL[key_h])})
+        assert 0.80 < h2h < 0.84
+    finally:
+        monkeypatch.delenv(m.NCAAF_LIVE_REMEASURE_ENV, raising=False)
+        importlib.reload(m)
