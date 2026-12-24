@@ -238,6 +238,18 @@ def root_cards():
     return cards()
 
 
+NHL_GAME_LINE_UNPROVEN_ENV = "SYNDICATE_NHL_GAME_LINE_UNPROVEN_LABEL"
+
+
+def nhl_game_line_unproven_enabled() -> bool:
+    """Display-only "Not proven yet" note on the cards' moneyline / total / puck line tiles. The pregame sim adds
+    nothing beyond the closing price on these (findings_2026-12-24_nhl_pregame_vs_close.md). Absent = ON (a web-only
+    reload cannot add a setting); `off` turns it off. Changes no number."""
+    import os
+
+    return str(os.environ.get(NHL_GAME_LINE_UNPROVEN_ENV, "")).strip().lower() not in {"off", "0", "false", "no"}
+
+
 @nhl_bp.get("/market-board")
 def market_board():
     """`#329`. This route did not exist: /nhl/market-board returned 404 on
@@ -255,7 +267,8 @@ def cards():
     if client == "board":
         board_game_picks.attach_board_picks(context, "nhl")
         return render_template("shared/game_cards_board.html", **context)
-    return render_template("nhl/cards_source.html", initial_date=context["date"], asset_version=_cards_source_asset_version())
+    return render_template("nhl/cards_source.html", initial_date=context["date"], asset_version=_cards_source_asset_version(),
+                           game_line_unproven=nhl_game_line_unproven_enabled())
 
 
 @nhl_bp.get("/api/cards")
