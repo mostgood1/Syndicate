@@ -17,14 +17,13 @@ TEMPLATE = Path(__file__).resolve().parents[1] / "syndicate" / "templates" / "in
 
 def test_off_by_default():
     assert bet_slip.held_rule_ids({}) == ()
-    assert {r.id for r in bet_slip.active_rules({})} == {r.id for r in bet_slip.RULES if r.switch is None}
 
 
 def test_named_rule_leaves_the_slip_under_either_spelling():
     env = {bet_slip.UNPROVEN_RULES_ENV: " L_ncaaf_totals , G5_ncaaf_totals_any,Y_nhl_h2h "}
     assert bet_slip.held_rule_ids(env) == ("L_ncaaf_totals", "G5_ncaaf_totals_any", "Y_nhl_h2h")
-    assert "L_ncaaf_totals" not in {r.id for r in bet_slip.active_rules(env)}
-    assert "L_ncaab_totals_first" in {r.id for r in bet_slip.active_rules(env)}  # unnamed rules untouched
+    # the worker still runs (logs, grades) a held rule: only what is SHOWN changes
+    assert {r.id for r in bet_slip.active_rules(env)} == {r.id for r in bet_slip.active_rules({})}
 
 
 def test_college_football_owners_switch_names_the_two_g5_ids():
@@ -71,3 +70,20 @@ def test_template_wires_the_hold_into_the_rule_lookup():
     assert "function liveRailSimRuleUnheld(" in html and "liveRailRuleHeld(hit.rule)" in html
     assert "setLiveRailHeldRules(body.held_rules)" in html
     assert "Unproven under current pricing" in html
+
+
+def test_slip_panel_hides_held_picks_and_counts_them(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(bet_slip, "slip_dir", lambda: tmp_path)
+    monkeypatch.setattr(bet_slip, "bet_slip_enabled", lambda env=None: True)
+    now = datetime(2026, 12, 24, 20, 0, tzinfo=timezone.utc)
+    doc = {"sport": "ncaaf", "generated_at": now.isoformat(), "rows_checked": 3, "picks": [
+        {"pick_id": "a", "rule_id": "L_ncaaf_totals", "expires_at": "2026-12-25T00:00:00+00:00"},
+        {"pick_id": "b", "rule_id": "L_ncaab_totals_first", "expires_at": "2026-12-25T00:00:00+00:00"}]}
+    (tmp_path / "slip_ncaaf_2026-12-24.json").write_text(json.dumps(doc), encoding="utf-8")
+    off = bet_slip.read_slip(["2026-12-24"], now=now, env={})
+    assert {p["pick_id"] for p in off["picks"]} == {"a", "b"}
+    on = bet_slip.read_slip(["2026-12-24"], now=now, env={bet_slip.UNPROVEN_RULES_ENV: "L_ncaaf_totals"})
+    assert {p["pick_id"] for p in on["picks"]} == {"b"}
+    assert on["not_a_pick"]["unproven_under_current_pricing"] == 1

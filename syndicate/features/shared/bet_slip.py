@@ -357,7 +357,7 @@ def _switch_on(name: str, env: Mapping[str, str] | None = None) -> bool:
 
 #: UNPROVEN-RULE HOLD, DEFAULT OFF (absent = today's behaviour, byte-identical; live-rail owner 2026-12-24, coordinator ask).
 #: `SYNDICATE_RAIL_UNPROVEN_RULES` = comma-separated rule ids (either spelling: the Bet slip's `L_ncaaf_totals` and the rail's own
-#: `G5_ncaaf_totals_any` are one rule, so name both). A named rule neither runs on the slip (never a pick) nor shows green on the rail:
+#: `G5_ncaaf_totals_any` are one rule, so name both). A named rule is hidden from the slip panel (never a pick; the worker still logs and grades it) and shows YELLOW, not green, on the rail:
 #: the rail shows it YELLOW with "unproven under current pricing". For a rule whose record was earned on a pricing version that has
 #: since been replaced (G5 NCAAF live totals; NHL live moneyline). Later rules need no new code, only an id in the list. Display and slip
 #: only; no stake, order or grade moves. `SYNDICATE_NCAAF_TOTALS_GREEN_HOLD` (the college football owner's switch) names the two G5 ids.
@@ -376,9 +376,12 @@ def held_rule_ids(env: Mapping[str, str] | None = None) -> tuple[str, ...]:
 
 
 def active_rules(env: Mapping[str, str] | None = None) -> tuple[Rule, ...]:
-    """The rules this build runs: every rule with no switch of its own, plus each switched rule whose switch is on, minus held ones."""
-    held = held_rule_ids(env)
-    return tuple(r for r in RULES if (r.switch is None or _switch_on(r.switch, env)) and r.id not in held)
+    """The rules this build runs: every rule with no switch of its own, plus each switched rule whose switch is on.
+
+    NOT filtered by `held_rule_ids`, on purpose: the worker's `_record_round` reads this, and a held rule keeps being LOGGED and
+    GRADED (its forward record is the evidence that can clear it), so a worker restart changes nothing. The hold is applied where a pick
+    is SHOWN: `read_slip` (web) and the rail page."""
+    return tuple(r for r in RULES if r.switch is None or _switch_on(r.switch, env))
 
 
 def cell_k_mode(env: Mapping[str, str] | None = None) -> str:
@@ -1581,9 +1584,13 @@ def read_slip(dates: Iterable[str], *, now: datetime | None = None, env: Mapping
                 not_a_pick[k] = not_a_pick.get(k, 0) + int(v or 0)
             built_at = _parse_iso(doc.get("generated_at"))
             board_age = round((now - built_at).total_seconds(), 1) if built_at is not None else None
+            held_ids = held_rule_ids(env)
             for p in doc.get("picks") or []:
                 exp = _parse_iso(p.get("expires_at"))
                 if exp is not None and exp <= now:
+                    continue
+                if held_ids and p.get("rule_id") in held_ids:
+                    not_a_pick["unproven_under_current_pricing"] = not_a_pick.get("unproven_under_current_pricing", 0) + 1
                     continue
                 if sla is not None and (board_age is None or board_age > sla):
                     not_a_pick["board_past_sla"] = not_a_pick.get("board_past_sla", 0) + 1
