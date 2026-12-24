@@ -138,6 +138,33 @@ _SCAN_RX = re.compile(r"r?glob\([^)\n]*\.py|os\.walk\(|ls-files")
 _SOURCE_TOPS = ("scripts/", "syndicate/", "pipeline/")
 
 
+def _scanning_script_stems() -> list[str]:
+    """Stems of `scripts/*.py` modules that themselves READ THE SOURCE TREE (glob *.py, os.walk, git ls-files).
+
+    A test that only imports one of these (test_probability_differential -> probability_differential.py's
+    converter walk) never mentions a glob itself, so the test-file check below cannot see it. PR 393 added a
+    `devig_pair` script and failed that test in the full run; PR 396's leaf rule would have let it through.
+    Modules already on the full path (FULL_PREFIXES) are skipped: any change to them runs everything anyway.
+    """
+    stems = []
+    root = os.path.join(REPO, "scripts")
+    for dirpath, _dirs, names in os.walk(root):
+        for n in names:
+            if not n.endswith(".py"):
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, n), REPO).replace(os.sep, "/")
+            stem = os.path.splitext(n)[0]
+            if rel.startswith(FULL_PREFIXES) or len(stem) <= 3:
+                continue
+            try:
+                with open(os.path.join(dirpath, n), encoding="utf-8", errors="replace") as fh:
+                    if _SCAN_RX.search(fh.read()):
+                        stems.append(stem)
+            except OSError:
+                continue
+    return sorted(stems)
+
+
 def scan_tests(tests: list[str], cache: dict) -> list[str]:
     """Test files that READ THE SOURCE TREE (glob *.py, os.walk, git ls-files) rather than import a module.
 
@@ -155,6 +182,17 @@ def scan_tests(tests: list[str], cache: dict) -> list[str]:
                 cache[tst] = ""
         if _SCAN_RX.search(cache[tst]):
             out.append(tst)
+    if "scan_stems" not in cache:
+        cache["scan_stems"] = _scanning_script_stems()
+    for tst in tests:
+        if tst in out:
+            continue
+        for stem in cache["scan_stems"]:
+            if re.search(r"(?m)^\s*(?:from\s+(?:scripts\.)?" + re.escape(stem) + r"\s+import|import\s+(?:scripts\.)?"
+                         + re.escape(stem) + r"\b|from\s+scripts\s+import\s+[\w., ()]*\b" + re.escape(stem) + r"\b)",
+                         cache[tst]):
+                out.append(tst)
+                break
     return out
 
 
