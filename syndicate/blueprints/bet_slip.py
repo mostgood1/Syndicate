@@ -27,7 +27,9 @@ def bet_slip_api():
     from syndicate.features.shared.bet_slip import read_slip
 
     try:
-        payload = read_slip(_slate_dates())
+        from syndicate.features.shared.rail_held_rules import hide_held_picks
+
+        payload = hide_held_picks(read_slip(_slate_dates()))  # held rules: hidden here only; the worker still logs and grades them
     except Exception as exc:  # never a 500 for a display: say what failed
         payload = {"enabled": True, "error": f"{type(exc).__name__}: {exc}"[:200], "picks": [], "no_bet": True}
     response = jsonify(payload)
