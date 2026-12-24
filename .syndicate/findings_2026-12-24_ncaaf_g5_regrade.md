@@ -3,10 +3,10 @@
 Question: G5 (NCAAF live totals, gap 10+, quote 30 s or less) shows green on the rail while the registry row `("ncaaf","totals","full","live")` says PROVEN_LOSES. Has the green earned its place?
 
 ## Method
-- Rows: fleet `ncaaf_source/data/live_gameline_ledger/*.jsonl`, totals, full game, `game_state=live`, 09-?? to 12-23 (159,931 live rows, 470 games). Finals: ESPN scoreboard (FBS), 462 of 470 matched, ties on the line dropped.
+- Rows: fleet `ncaaf_source/data/live_gameline_ledger/*.jsonl`, totals, full game, `game_state=live`, 10-01 to 12-23 (159,931 live rows, 470 games). Finals: ESPN scoreboard (FBS), 462 of 470 matched, ties on the line dropped.
 - STRICT = `live_state_as_of <= quote_updated_at` (the strict feed's rule). One row per (game, line, score). Brier gap = model minus market fair on P(over); `hit-fair` = side the model prefers hits minus the de-vigged fair for that side.
 - Intervals: bootstrap over GAMES (the cluster), 2,000 draws, seed 7. Scripts: `scripts/evaluation_feeds/ncaaf_live_totals_regrade/` (fetch via `ssh syndicate-ro "grep -r -h -F '\"market\":\"totals\"' .../ncaaf_source/data/live_gameline_ledger"`, finals via `fetch_finals.py`).
-- Coverage caveat: 20 of the 40 dates carry the games; the weekday dates have 1-6 games each. Post-11-09 the weight is on four Saturdays (11-14, 11-21, 11-28 and 11-27/12-04 smaller).
+- Coverage caveat: 40 dates, but the weekday dates have 1-6 games each. Post-11-09 the weight is on four Saturdays (11-14, 11-21, 11-28; 11-27 and 12-04 smaller).
 
 ## Where the PROVEN_LOSES row came from
 `measured_market_skill.py`, added 2026-09-14 in commit `17c8208e8` (accuracy-assessment-0914). It is a POINT-ESTIMATE test, not the rail's: total MAE of the model mean versus the live line, 75 games, "2026 weeks 1-2 live", all rows in every game phase: model 10.28, line 8.40, +1.88 [+0.79, +3.04]. It is hand-kept, never refreshed, and `as_of` is null.
