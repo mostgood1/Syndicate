@@ -27,3 +27,35 @@ Why `closing_quotes` lets them through: it compares `snapshot_ts` (a string comp
 ## Not checked
 - `predictions_<date>.csv` per-sport readers (the NHL owner is listing them for NHL; the others are `nba/features.py`, `wnba/cards.py`, `mlb/cards.py`, `ncaaf/cards.py`, `basketball_props_*`; the props edge path already drops in-play quotes, #375).
 - What fraction of tracked predictions' CLV moved because of the contaminated closes. That needs the prediction ledger.
+
+## Follow-up (coordinator, 16:06Z): which CLV feeds decisions, and is its close in-play?
+**Two different closes exist. Only one is contaminated, and no decision reads it.**
+
+| path | close comes from | timestamp the pregame test checks |
+|---|---|---|
+| Live-order and paper-order `closing_mark` (clv_join, quote-log path; feeds `live_book_edge_readout`, the scale-up gate, `cell_tournament`) | per-book quote log, last quote before the start | OUR `captured_at` of the quote against the scheduled `commence_time` (`close_captured_at`, source `book_quotes_last_pregame`) |
+| clv_join history path | history point | `captured_at` (else `snapshot_ts`) `>= commence` refused. The `observed_transition` stamp (`closing_price`) is used with NO check against the start, only the side check |
+| Paper book `clv_sharp_pct` (`decision_policy_paper.collect_closes`) | Pinnacle and consensus from the quote log | `captured_at` `> commence` skipped (equal allowed), commence = the event's latest quoted start |
+| `closing_lines_<date>.csv` (`closing_quotes`, `emit_settlement_inputs`) | quote log | `snapshot_ts` (the book feed's own `last_update`), string-compared, NOT `captured_at` or `book_updated_at` |
+
+The CSV is the contaminated one (27.5% of NBA rows have `book_updated_at` after the scheduled start). Its readers: `prediction_reconciliation` (portfolio `avg_clv`, display in `portfolio_summary`), the NBA/WNBA live ticks and the recent-form bars. No cell grade, scale-up gate, tournament, veto or stake reads it. I could not count settled predictions on it: the prediction ledger is not on the read-only disk (it lives in the key-value store).
+
+**Settled NBA bets that used an in-play close, on the path decisions DO read** (`scripts/evaluation_feeds/nba_close_vs_tip_probe.py`; execution ledger archive 10..12, 216,437 NBA orders):
+- There are NO live NBA orders. All 216,437 are paper (`paper_alongside_live`); 30,145 have a resolved close, all `book_quotes_last_pregame`; 15,994 had no close for the market; the rest are unmarked.
+- Close stamped at or after the SCHEDULED start: 2,189 of 30,145 (7.3%). Not in-play: NBA tips 3-10 minutes after the scheduled time and the quote log's own start can differ for a moved game.
+- Close stamped at or after ESTIMATED ACTUAL TIP-OFF (first live ledger row with the clock under 715 s, minus 60 s; available for 18,826 events' rows, 62%): **128 bets (0.7% of those with an estimate)**. Another 794 are at or after the scheduled start with no tip estimate, so they cannot be classed.
+- CLV (probability points, mean per bet, event-clustered SE), by market:
+
+| market | all | excl. at/after scheduled start | excl. at/after tip-60 s | n excluded (sched / tip) |
+|---|---|---|---|---|
+| ALL | +2.270 (0.047) | +2.255 (0.050) | +2.261 (0.047) | 2,189 / 128 |
+| spreads_alt | +2.469 (0.089) | +2.467 (0.094) | +2.469 (0.089) | 891 / 41 |
+| totals_alt | +2.601 (0.087) | +2.599 (0.093) | +2.580 (0.086) | 927 / 75 |
+| player_threes | +1.381 (0.085) | +1.362 (0.089) | +1.374 (0.086) | 72 / 2 |
+| player_rebounds | +1.535 (0.107) | +1.512 (0.109) | +1.526 (0.107) | 25 / 5 |
+| player_assists | +1.570 (0.109) | +1.547 (0.111) | +1.570 (0.109) | 42 / 0 |
+| player_points | +1.686 (0.118) | +1.687 (0.123) | +1.685 (0.118) | 50 / 2 |
+
+Dropping the questionable closes moves NBA paper CLV by at most 0.02 pp, far inside one standard error. **No cell's CLV status or sign changes. Nothing to restate for the cell grades, the size gate or the cell tournament.**
+Caveats: the tip-off estimate is a clock-moved time on the ledger's state feed (up to a minute late, only 62% coverage); NBA paper CLV here is mostly alternate lines (20,652 of 30,145), where "CLV" is against the close of that exact line; 10-01 to 10-23 NBA games may not be in the archive window I read (Oct file 6,919 rows).
+**Proposed fix, NOT made** (display and portfolio only, so low value): `closing_quotes` should compare the parsed `book_updated_at` (falling back to `captured_at`) with the start, not a string `snapshot_ts`. It changes the portfolio `avg_clv` display; if wanted, default-off and listed for 01-05.
