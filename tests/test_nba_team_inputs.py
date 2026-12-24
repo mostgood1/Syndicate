@@ -245,3 +245,25 @@ def test_starters_reach_the_native_orchestrator_hook_without_a_league_code(tmp_p
         _out, wdiag = hooks._merge_pregame_expected_minutes_for_team(
             team_df, "2026-10-09", "BOS", orch=OrchestratorEnv.for_processed_root(wroot, "wnba"))
     assert wdiag["reason"] == "missing_pregame_expected_minutes"
+
+
+def test_played_denominator_counts_starts_over_games_played(tmp_path):
+    """A star who missed 3 of the team's last 5 games but started both he played is 0.4 today, 1.0 with the key on."""
+    rows = []
+    for k in range(5):
+        date = f"2026-11-{10 + k:02d}"
+        starters = ["Guard A", "Guard B", "Wing C", "Big D"] + (["Star"] if k >= 3 else ["Backup E"])
+        rows += _check_rows(date, f"r{k}", 2027, "regular", "GSW", starters, ["Bench F"])
+    _write_checks(tmp_path, rows)
+
+    def star(flag):
+        with mock.patch.dict(os.environ, {nti.STARTER_PLAYED_DENOM_ENV: flag}):
+            out = nti.build_starters(processed_root=tmp_path, date_str="2026-11-20", slate_phase="regular").set_index("player_name")
+        return float(out.loc["Star", "starter_prob"]), bool(out.loc["Star", "is_starter"])
+
+    assert star("0") == (pytest.approx(0.4), False)  # off = today's behaviour, byte for byte
+    assert star("1") == (pytest.approx(1.0), True)
+    # reachability: unset key is off
+    with mock.patch.dict(os.environ, {}, clear=False):
+        os.environ.pop(nti.STARTER_PLAYED_DENOM_ENV, None)
+        assert not nti.starter_played_denom_enabled()
