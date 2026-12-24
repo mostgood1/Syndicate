@@ -33,8 +33,8 @@ index d4b3e50e6..4abd8523f 100644
 +    DEFAULT behaviour compares `snapshot_ts` as TEXT. Measured 2026-12-24 (evaluation owner): on fleet
 +    `closing_lines_<date>.csv` 12-15..12-22, 27.5% of NBA rows carry a `book_updated_at` after the scheduled start, so a
 +    book's in-play re-price can ride in on a pregame `snapshot_ts`. With `SYNDICATE_CLOSING_QUOTES_BOOK_CLOCK=on` a row
-+    is also refused when its parsed `book_updated_at` or `captured_at`... no: only `book_updated_at` is checked, since
-+    a pregame price may legitimately be re-captured after the start. Only the portfolio `avg_clv` display and the NBA /
++    is also refused when its parsed `book_updated_at` is at or after the start (`captured_at` is not checked, since
++    a pregame price may legitimately be re-captured after the start). Only the portfolio `avg_clv` display and the NBA /
 +    WNBA tick fallback read the result, so this is DEFAULT OFF and listed for the 01-05 window.
      """
 +    book_clock = str(os.environ.get(CLOSING_BOOK_CLOCK_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}
