@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # One-paste install of the 3-night NCAAB per-book probe (nights 2026-12-29, 12-30, 2027-01-02). Run as the laptop user `mostgood`.
 # Spends NO credits itself (the dry run uses an --until in the past). Never prints the odds key. Touches nothing under ~/Syndicate, ~/inplay_runner, ~/inplay.
-# Undo: bash ~/ncaab_probe/undo.sh
+# Output: $OUT_ROOT/<night>/ (world-readable, so the read-only login and the owners can read it). Key and runner stay private in ~/ncaab_probe.
+# Undo: bash ~/ncaab_probe/undo.sh  (removes timers, runner and key; KEEPS the recorded data)
 set -eu
 SHA="${SHA:?set SHA to the merged commit that contains --max-credits / --bookmakers}"
-HOME_DIR="$HOME/ncaab_probe"
+HOME_DIR="$HOME/ncaab_probe"          # runner, key, scripts: PRIVATE, no data
+OUT_ROOT="${OUT_ROOT:-$HOME/syndicate-prod/data/reports/intelligence/ncaab_perbook_probe}"   # recorded data, readable by the read-only login
 SRC_ENV="${SRC_ENV:-$HOME/inplay/.env}"          # UNCONFIRMED path (fleet ops' handoff names ~/inplay/.env)
-mkdir -p "$HOME_DIR/runner/scripts" "$HOME_DIR/out"
+mkdir -p "$HOME_DIR/runner/scripts"; umask 022; mkdir -p "$OUT_ROOT"; chmod 755 "$OUT_ROOT"; umask 077
 
 # 1. the recorder: one stdlib-only file, fetched at the merged commit into its OWN directory
 curl -fsSL "https://raw.githubusercontent.com/mostgood1/Syndicate/$SHA/scripts/inplay_recorder.py" -o "$HOME_DIR/runner/scripts/inplay_recorder.py"
@@ -23,23 +25,25 @@ chmod 600 "$HOME_DIR/odds.env"
 cat > "$HOME_DIR/run_night.sh" <<'RUN'
 #!/usr/bin/env bash
 set -eu
-NIGHT="$1"; UNTIL="$2"; D="$HOME/ncaab_probe"
-mkdir -p "$D/out/$NIGHT"
-exec python3 "$D/runner/scripts/inplay_recorder.py" --date "$NIGHT" --sports ncaab --out "$D/out/$NIGHT" --env "$D/odds.env" \
+NIGHT="$1"; UNTIL="$2"; D="$HOME/ncaab_probe"; OUT="__OUT_ROOT__/$NIGHT"
+umask 022; mkdir -p "$OUT"
+trap 'chmod -R a+rX "$OUT" 2>/dev/null || true' EXIT
+python3 "$D/runner/scripts/inplay_recorder.py" --date "$NIGHT" --sports ncaab --out "$OUT" --env "$D/odds.env" \
   --books-seconds 20 --bookmakers draftkings,fanatics,fanduel,betmgm,williamhill_us,betrivers,bovada,espnbet \
   --max-credits 6000 --no-discover --kalshi-seconds 86400 --fleet-seconds 86400 --until "$UNTIL"
 RUN
+sed -i "s#__OUT_ROOT__#$OUT_ROOT#" "$HOME_DIR/run_night.sh"
 chmod +x "$HOME_DIR/run_night.sh"
 
 # 4. dry run, ZERO credits: --until in the past, so the recorder starts, reads the key, writes empty files and exits
-bash "$HOME_DIR/run_night.sh" dryrun 2020-01-01T00:00:00+00:00 && echo "DRY RUN rc=0 (files: $(ls "$HOME_DIR/out/dryrun" | tr '\n' ' '))"
+bash "$HOME_DIR/run_night.sh" dryrun 2020-01-01T00:00:00+00:00 && echo "DRY RUN rc=0 (files in $OUT_ROOT/dryrun: $(ls "$OUT_ROOT/dryrun" | tr '\n' ' '))"
 
 # 5. undo script
 cat > "$HOME_DIR/undo.sh" <<'UNDO'
 #!/usr/bin/env bash
 systemctl --user stop 'ncaab-probe-*.timer' 'ncaab-probe-*.service' 2>/dev/null || true
 systemctl --user reset-failed 2>/dev/null || true
-rm -rf "$HOME/ncaab_probe" && echo "removed ~/ncaab_probe"
+rm -rf "$HOME/ncaab_probe" && echo "removed timers, runner and key; recorded data kept under reports/intelligence/ncaab_perbook_probe"
 UNDO
 chmod +x "$HOME_DIR/undo.sh"
 
