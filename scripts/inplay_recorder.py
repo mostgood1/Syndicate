@@ -70,6 +70,10 @@ SPORTS = {
     "nfl": {"odds": "americanfootball_nfl", "espn": "football/nfl"},
     # groups=80 = all FBS games, not ESPN's default featured/top-25 list.
     "ncaaf": {"odds": "americanfootball_ncaaf", "espn": "football/college-football", "espn_q": "&groups=80&limit=400"},
+    # OPT-IN ONLY (not in the default --sports): college basketball per-book in-play quotes, for the S2 / B1 "could the
+    # shown price be bet" probe (2026-12-24). groups=50 = all Division I games, not ESPN's featured list.
+    "ncaab": {"odds": "basketball_ncaab", "espn": "basketball/mens-college-basketball", "espn_q": "&groups=50&limit=400"},
+    "wncaab": {"odds": "basketball_wncaab", "espn": "basketball/womens-college-basketball", "espn_q": "&groups=50&limit=400"},
 }
 DONE_STATUS = {"STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_FORFEIT"}
 FULL_GAME = {"h2h", "spreads", "totals"}
@@ -295,6 +299,10 @@ def main() -> int:
     ap.add_argument("--fleet-seconds", type=float, default=60.0)
     ap.add_argument("--books-seconds", type=float, default=60.0)
     ap.add_argument("--regions", default="us,eu", help="OddsAPI regions; each adds 3 credits per call")
+    ap.add_argument("--bookmakers", default="",
+                    help="comma list of OddsAPI bookmaker keys (max 10 = one region's cost); replaces --regions when set")
+    ap.add_argument("--max-credits", type=int, default=0,
+                    help="stop polling OddsAPI books once this many credits (sum of x-requests-last) were spent this run; 0 = no cap")
     ap.add_argument("--until", required=True, help="UTC stop time, ISO")
     ap.add_argument("--extra-tickers", default="", help="comma list of Kalshi tickers to poll as well (held positions)")
     ap.add_argument("--books-when", choices=("in", "pre-or-in", "always"), default="in",
@@ -317,6 +325,7 @@ def main() -> int:
         files[name].write(json.dumps(row, separators=(",", ":")) + "\n")
         files[name].flush()
 
+    credits_spent = 0
     tickers, tick_at, last_k, last_f, last_b = [], -1e9, 0.0, 0.0, 0.0
     known: set[str] = set()  # every Kalshi ticker listed tonight by either source; never shrinks
     resume_at = ""  # where the next Kalshi cycle starts ("" = the top); set by a 429
@@ -405,10 +414,20 @@ def main() -> int:
                         or s not in espn_states)  # ESPN never read: do not go blind on the books
                 if not want:
                     continue
+                if a.max_credits and credits_spent >= a.max_credits:
+                    if credits_spent < a.max_credits + 10**9:  # log the stop once
+                        emit("log", {"ts": now(), "event": "max_credits_reached", "spent": credits_spent, "cap": a.max_credits})
+                        credits_spent += 10**9
+                    continue
                 try:
-                    q = urllib.parse.urlencode({"apiKey": key, "regions": a.regions, "markets": "h2h,spreads,totals",
-                                                "oddsFormat": "decimal", "dateFormat": "iso"})
+                    params = {"apiKey": key, "markets": "h2h,spreads,totals", "oddsFormat": "decimal", "dateFormat": "iso"}
+                    params["bookmakers" if a.bookmakers else "regions"] = a.bookmakers or a.regions
+                    q = urllib.parse.urlencode(params)
                     d, h = get_json(ODDSAPI.format(key=cfg["odds"]) + "?" + q)
+                    try:
+                        credits_spent += int(float(h.get("x-requests-last") or h.get("X-Requests-Last") or 0))
+                    except (TypeError, ValueError):
+                        pass
                     ts = now()
                     live = [e for e in d if e.get("commence_time", "") <= ts]
                     emit("books", {"ts": ts, "sport": s, "events": live, "n_all": len(d),
