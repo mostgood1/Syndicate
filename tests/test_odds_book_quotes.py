@@ -363,3 +363,16 @@ class MlbEndToEndQuoteLogTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_closing_quotes_book_clock_switch_refuses_a_close_the_book_updated_after_the_start(monkeypatch):
+    start = "2026-12-23T00:00:00Z"
+    row = {"commence_time": start, "snapshot_ts": "2026-12-22T23:50:00Z", "captured_at": "2026-12-23T00:12:00+00:00",
+           "book_updated_at": "2026-12-23T00:10:42Z", "bookmaker": "pinnacle", "market": "h2h", "selection": "home",
+           "event_id": "e1", "sport": "nba", "price": -150}
+    monkeypatch.delenv("SYNDICATE_CLOSING_QUOTES_BOOK_CLOCK", raising=False)
+    assert len(closing_quotes([row])) == 1                      # default: unchanged, the in-play re-price rides in
+    monkeypatch.setenv("SYNDICATE_CLOSING_QUOTES_BOOK_CLOCK", "on")
+    assert closing_quotes([row]) == {}                          # on: refused
+    ok = {**row, "book_updated_at": "2026-12-22T23:55:00Z"}
+    assert len(closing_quotes([ok])) == 1                       # a pregame book clock still closes, recaptured late or not

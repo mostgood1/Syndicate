@@ -384,7 +384,8 @@ death, never life — do not invert it.
 - STATUS 2026-12-02 ~4:00 PM CST (execution owner portfolio-monitor, read-only): the shadow is still running. local_production.env carries `LIVE_ODDS_WORKER__SYNDICATE_EXIT_HOLD_VALUE=shadow`, and the newest live-odds-worker EXIT_TICK (21:58:00Z) reads hold_value mode shadow, 119 assessed, 0 would_exit today. The 12-07 GRADE tasks hold-value-shadow-grade-1207 and its 4:30 PM backup are installed. Nothing changed; the 12-07 GRADE line stays owed. Betting change: no.
 - STATUS 2026-12-03 ~9:50 AM CST (execution owner portfolio-monitor, read-only; daily owner round): the shadow is still running. local_production.env carries `LIVE_ODDS_WORKER__SYNDICATE_EXIT_HOLD_VALUE=shadow`; the newest live-odds-worker EXIT_TICK (2026-12-03 15:47:16Z) reads hold_value mode shadow, 110 assessed, 0 would_exit today (12-02 21:58Z: 119 assessed, 0 would_exit). The 12-07 GRADE tasks hold-value-shadow-grade-1207 and its 4:30 PM backup are installed. Nothing changed; the 12-07 GRADE line stays owed and the lane stays OPEN for it. (CORRECTION: my 12-02 STATUS line for this lane landed in lane live-player-exit-gate by a mis-anchored edit; moved here.) Betting change: no.
 
-### polymarket-stale-cancel — OPEN — opened 2026-11-21 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+### polymarket-stale-cancel — CLOSED 2026-12-24 (GOAL NOT MET: the +7 d read was never taken) — opened 2026-11-21 — session 69d80317-f1a0-4173-94b5-6610ff3e014b
+- **CLOSED 2026-12-24 by the execution owner (coordinator: nothing live is left in it).** Code is on main and was switched on 12-08; no open PR carries it. The +7 d read (due ~12-15) was NOT taken: the logs for 12-09..12-22 were on the PC and are off limits, and the laptop's logs (12-23 on) hold 0 `[polymarket_stale_cancel]` lines, with live takers paused since mid-December (`SYNDICATE_LIVE_MAKER_ONLY=on`), so nothing was eligible to read. The `execute_portfolio.py` maker-only LOAN to live-paper-first-gate is unaffected (code on main).
 - Area: execution (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
 - **+24 h READING 2026-12-09 ~3:50 PM CST (execution owner portfolio-monitor; read-only): NULL, nothing eligible.** Since the 08:41Z load: 0 `[polymarket_stale_cancel]` lines of any kind (CANCEL_STALE / WOULD_CANCEL / SKIPPED_* / CANCEL_NOT_DONE / POLYMARKET_STALE_CANCEL_FAILED) across live-odds-worker.log.1 + .log (12-08 11:07Z on). Population: 19 live Polymarket orders submitted since the load, all filled, execution_style None (= taker, in `_TAKER_STYLES`); reconcile-observed fill lags 222-482 s, every one under the 900 s floor, so no order could qualify. P1 (route) UNTESTED; P2 scope / P3 rate (0/day) / P4 churn hold vacuously; P5 n/a. Caveat: the pass prints nothing when nothing qualifies, so a silent log cannot by itself prove the pass ran; the fill lags are the evidence. Next read +7 d (12-15) unchanged.
 - **ADOPTED 2026-12-02 ~11:40 AM CST by session fb98084b-eb02-453a-9807-80c22de2fdbf** (Owner: execution, project "Syndicate Oversight"), per the HANDED OVER line below (the user's "Yes, hand over", ~11:30 AM CST, session 69d80317). This session now drives this lane; the header still names the opening session. Betting change: no.
@@ -713,6 +714,7 @@ death, never life — do not invert it.
 - 2026-12-10 ~7:15 PM CST QUEUE ADDENDUM (execution owner): the Poly/Kalshi NFL prop guards trust commence_time, so the fix must make the prop rows carry the REAL kickoff (game_time) and drop started games before PR 175's prop switch loads at 12-22. Execution measured nothing exposed today: neither series is armed. betting change no
 - CHILD 2026-12-10: lane nfl-props-kickoff opened in this area by session 443e058e-51b8-4f19-ab6d-55388dee9426 (scripts/lane_open.py --area football).
 - 2026-12-12 7:01 PM CST #835 POST-LOAD CHECK at Army-Navy (scheduled task ncaaf835-postload-armynavy-1212): MET -- calibration anchored on 101 of 101 live ticks, 0 damping lines, both GLOBAL lines on all three roles, k=1, 0 tick errors. (The ncaaf-margin-aware-endgame line was skipped: that lane is CLOSED and has no `### ` block to anchor on.) Read-only; betting change no.
+- CHILD 2026-12-24: lane nfl-total-close-anchor opened in this area by session 3b2eecf0-e0f5-576d-98a5-3bebc78d6fa9 (scripts/lane_open.py --area nfl-games).
 
 ### ledger-owner — OPEN — opened 2026-11-29 — session session_016tfqQNKLBsEHPLZKHQxtM8
 - Area: ledger
@@ -1171,6 +1173,13 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: paired Brier + ROI at best price, bowls and next season as the test
 - Blocked by: none
 
+### nfl-total-close-anchor — OPEN — opened 2026-12-24 — session 3b2eecf0-e0f5-576d-98a5-3bebc78d6fa9
+- LOAN 2026-12-24 (from lane cheat-sheets, written by the borrower, coordinator request): `syndicate/features/shared/cheat_sheets.py` (new `nfl_total_label` only), `scripts/build_cheat_sheets.py` (the one game_lines `check` call), `syndicate/templates/cheat_sheets.html` (linesTable Model/Sim/Read cells only), `tests/test_cheatsheet_nfl_total_label.py` (NEW). Display only, same shape as #359/#369. Returned when the PR merges.
+- Area: nfl-games
+- Goal: NFL pregame total vs the close: graded read of the 12-22 prereg, then a default-off pregame total anchor if it passes
+- Files: scripts/generate_smartsim2_nfl_projections.py, syndicate/features/nfl/total_anchor.py (NEW), tests/test_nfl_total_anchor.py (NEW), scripts/read_nfl_total_vs_close.py (NEW), .syndicate/findings_2026-12-24_nfl_total_vs_close.md (NEW)
+- Hypothesis: NFL sim total carries no information beyond the close (w* CI upper < 0.5, A-B > 0), per the prereg
+- Falsification test: w* CI lower > 0.2, or A-B CI lower <= 0
 ### live-rail-state-age — OPEN — opened 2026-12-24 — session 80c87179-4760-5ad9-bd94-b6ad5a21eecb
 - Area: live-rail
 - Goal: Measure game-state age on live rail rows, test young-vs-old split per sport, build default-off state-age label/hold-back

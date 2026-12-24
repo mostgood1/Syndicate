@@ -760,6 +760,13 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
     rule = c.rule
     live = rule.phase == "live"
     max_seen = LIVE_BOOK_MAX_SEEN_AGE_SECONDS if live else PREGAME_BOOK_MAX_SEEN_AGE_SECONDS
+    if rule.phase == "pregame" and rule.source == "grid" and rule.raw_ev_band is not None:
+        # DEFAULT-OFF PER-CELL STOP (`model_edge_off_cells`): a model-based pregame rule shows nothing for a listed cell.
+        from syndicate.features.shared import model_edge_off_cells as _meoc
+
+        if _meoc.is_off({"sport": c.sport, "market": c.market, "player_name": c.player}):
+            counts["model_edge_off_cell"] = counts.get("model_edge_off_cell", 0) + 1
+            return None
     book, quotes = best_book(c.row, c.side, line=c.line, max_seen_age=max_seen, books=rule.books)
     if book is None:
         counts["no_current_dk_fanatics_price"] = counts.get("no_current_dk_fanatics_price", 0) + 1
