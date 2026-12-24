@@ -668,6 +668,15 @@ def normalize_polymarket_book(slug: str, book: Mapping[str, Any]) -> dict[str, A
     }
 
 
+def _book_recorder_on() -> bool:
+    try:
+        from syndicate.features.shared.venue_book_recorder import enabled
+
+        return enabled()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def fetch_polymarket_quotes(slugs: Sequence[str]) -> dict[str, Any]:
     """One SIGNED book read per slug, through the order module's own reader.
 
@@ -688,6 +697,14 @@ def fetch_polymarket_quotes(slugs: Sequence[str]) -> dict[str, Any]:
         book = data.get("marketData", data) if isinstance(data, Mapping) else {}
         if isinstance(book, Mapping):
             markets[slug] = normalize_polymarket_book(slug, book)
+            if _book_recorder_on():
+                # Data copy only, no I/O: `venue_book_recorder.record_tick` writes it after the exit work.
+                try:
+                    from syndicate.features.shared.venue_book_recorder import levels
+
+                    markets[slug]["book_levels"] = levels(book)
+                except Exception:  # noqa: BLE001
+                    pass
     return {
         "markets": markets,
         "errors": errors,
@@ -1657,6 +1674,13 @@ def _run_exit_tick_unlocked(
     state["updated_at"] = now_text
     if persist:
         _persist(state)
+    # After ALL exit work and the persist: record the books this tick read. Off by default; never raises.
+    try:
+        from syndicate.features.shared.venue_book_recorder import record_tick
+
+        record_tick(now_text, quoted, pm_quoted)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[execution_exits] BOOK_RECORDER_FAILED {type(exc).__name__}: {exc}"[:300], flush=True)
     return summary
 
 
