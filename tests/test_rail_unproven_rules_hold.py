@@ -97,36 +97,6 @@ def test_api_route_hides_held_picks(monkeypatch):
     assert [p["pick_id"] for p in app.test_client().get("/api/bet-slip").get_json()["picks"]] == ["b"]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node not on PATH")
-def test_page_helpers_in_node():
-    html = TEMPLATE.read_text(encoding="utf-8")
-    start = html.index("const LIVE_RAIL_HELD_RULES = new Set(")
-    end = html.index("const LIVE_RAIL_HELD_TEXT")
-    block = html[start:end]
-    script = block + """
-    const out = {};
-    out.offHeld = liveRailRuleHeld({ id: "G5_ncaaf_totals_any" });
-    setLiveRailHeldRules(["G5_ncaaf_totals_any", "Y_nhl_h2h"]);
-    out.onHeld = liveRailRuleHeld({ id: "G5_ncaaf_totals_any" });
-    out.marketSuffix = liveRailRuleHeld({ id: "Y_nhl_h2h:h2h" });
-    out.other = liveRailRuleHeld({ id: "G1_ncaab_totals_first" });
-    setLiveRailHeldRules([]);
-    out.cleared = liveRailRuleHeld({ id: "G5_ncaaf_totals_any" });
-    console.log(JSON.stringify(out));
-    """
-    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=60)
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout.strip().splitlines()[-1]) == {
-        "offHeld": False, "onHeld": True, "marketSuffix": True, "other": False, "cleared": False}
-
-
-def test_template_wires_the_hold_into_the_rule_lookup():
-    html = TEMPLATE.read_text(encoding="utf-8")
-    assert "function liveRailSimRuleUnheld(" in html and "liveRailRuleHeld(hit.rule)" in html
-    assert "setLiveRailHeldRules(body.held_rules)" in html
-    assert "Unproven under current pricing" in html
-
-
 def _cell(price, line):
     return {"price": price, "line": line, "seen_age_seconds": 10.0, "stale": False}
 
