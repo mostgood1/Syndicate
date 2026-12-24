@@ -239,6 +239,6 @@ the cell may be partly "low lambda meets a late-period lull in goals the books p
 - PASS = (a) sim-minus-market Brier CI95 upper < 0 AND (b) ROI at the best shown price with the line still quoted > 0 with CI95 lower > 0 AND (c) worst leave-one-date-out
   Brier < 0 AND (d) the under side alone passes (a)-(c). Overs are reported, never decisive.
 - A pass authorises only a default-off priced build and a proposal for a betting-change window with Amyn's LOAD YES. A fail closes the cell.
-- Until then: display only, off by default (`SYNDICATE_NHL_LIVE_PERIOD_REMAINDER`, `syndicate/features/nhl/live_period_remainder.py`: pure price + cell test, 4 tests). Wiring a
+- Until then: display only, off by default (`SYNDICATE_NHL_LIVE_PERIOD_REMAINDER`, `syndicate/features/nhl/live_period_totals_cell.py`: pure price + cell test, 4 tests). Wiring a
   row into the live rail is the live rail owner's: it needs the state the ledger already has (state_period, state_clock_seconds, goals this period from the score, time since
   the last score change, live_state_as_of <= 90 s old) and the frozen pregame period lambda for that game (`predictions_<date>.period_freeze.csv`, first write).
