@@ -1167,6 +1167,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: paired Brier + ROI at best price, bowls and next season as the test
 - Blocked by: none
 
+### ncaaf-games-owner — OPEN — opened 2026-12-24 — session 0f84086d-88f2-509b-a713-0023a5835a7c
+- Area: ncaaf-games
+- Goal: NCAAF games owner: bowl matchup check, pregame vs close grade + label, live bowl watch, G5 live-total regime cause
+- Files: scripts/read_ncaaf_pregame_vs_close.py,.syndicate/findings_2026-12-24_ncaaf_pregame_vs_close.md
+- Hypothesis: NCAAF pregame spread/total/moneyline carry no information beyond the close (w* CI includes 0), as for NFL
+- Falsification test: w* CI95 lower bound > 0.2 on any market
+- Verification: graded read on 2026 weeks with closes, n printed per family
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
@@ -1277,3 +1286,4 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - STATUS 2026-12-09 ~5:30 PM CST: built default-off SYNDICATE_NCAAF_POSTSEASON (off|display|on). Schedule hook in load_games_season (bowls at virtual week = last regular week + 1, so 2026 wk16), week_state counts them, generator reads them for that week and refreshes a latched games_<season>_postseason.json.gz, board NCAAF branch withholds every postseason row's edge in display. 11 new tests pass; NCAAF suites 134 pass, 20 fail in test_ncaaf_game_projections.py on the worktree's absent data/ (team registry snapshot), not this change. Board-enrichment block is a section claim (board-memory-owner told). Live re-sim is NOT touched: it reads ESPN + SP ratings, so live bowl pricing is today's behaviour either way. Betting change no.
 - RESULT 2026-12-09 ~6:15 PM CST (findings_2026-12-09_ncaaf_bowls.md): 44 2025 FBS bowls simmed at virtual wk16. Off arm: margin MAE gap to the close +1.13 [-0.58,+2.79] vs regular +0.92; bowls minus regular +0.22 [-1.53,+1.95] (no extra bowl penalty; falsification MET at n=44). m2 (12-22 anchors): +0.17 vs +0.04. No edge over the close on bowls in either arm. RECOMMEND display (PR #261 merge + SYNDICATE_NCAAF_POSTSEASON=display on refresh-worker and web at the 12-11 up; display-only, betting change no); `on` NOT recommended. Asked Amyn. Betting change no.
 
+- 2026-12-24 ncaaf-games-owner: label edits to `scripts/build_cheat_sheets.py` and `syndicate/features/shared/cheat_sheets.py` (one new function `ncaaf_game_line_label` + two call sites, display only), same pattern as NFL PR 389 / NHL PR 393 / NBA PR 397; the cheat-sheets lane is told by lead.
