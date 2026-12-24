@@ -1727,7 +1727,10 @@ def nfl_total_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str,
         return check
     if str(sport or "").strip().lower() != "nfl" or not str(market or "").strip().lower().startswith("totals"):
         return check
-    return {**check, "reasons": [NFL_TOTAL_TRUST_NOTE, *(check.get("reasons") or [])]}
+    reasons = list(check.get("reasons") or [])
+    if reasons and reasons[0] == NFL_TOTAL_TRUST_NOTE:   # idempotent: build time and read time both apply it
+        return check
+    return {**check, "reasons": [NFL_TOTAL_TRUST_NOTE, *reasons]}
 
 
 def hold_out_line(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
@@ -2592,6 +2595,9 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
             shown = dict(line)
             shown.update(lines_posted.get(cid) or {})
             shown["card_id"] = cid
+            if isinstance(shown.get("check"), Mapping):
+                # READ-TIME too, so a sheet built before the label shipped carries it (web-only load).
+                shown["check"] = nfl_total_label(sport, shown.get("market"), dict(shown["check"]))
             lines.append(shown)
         for line in lines:
             if line["card_id"] in posted_lines:

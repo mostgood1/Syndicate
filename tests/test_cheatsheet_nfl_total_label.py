@@ -28,3 +28,15 @@ def test_other_sports_and_markets_untouched(monkeypatch):
     monkeypatch.delenv(cs.NFL_TOTAL_LABEL_ENV, raising=False)
     for sport, m in (("ncaaf", "totals"), ("nfl", "spreads"), ("nfl", "h2h"), ("nba", "totals")):
         assert cs.nfl_total_label(sport, m, _check()) == _check()
+
+
+def test_idempotent_and_applied_at_read_time(monkeypatch):
+    monkeypatch.delenv(cs.NFL_TOTAL_LABEL_ENV, raising=False)
+    once = cs.nfl_total_label("nfl", "totals", _check())
+    assert cs.nfl_total_label("nfl", "totals", once)["reasons"].count(cs.NFL_TOTAL_TRUST_NOTE) == 1
+    sheet = {"sport": "nfl", "date": "2026-12-24", "rows": [], "games": [],
+             "game_lines": [{"event_id": "e", "market": "totals", "side": "over", "line": 36.5, "check": _check()},
+                            {"event_id": "e", "market": "spreads", "side": "home", "line": 7.0, "check": _check()}]}
+    lines = cs.page_payload([sheet])["nfl"]["game_lines"]
+    assert lines[0]["check"]["reasons"][0] == cs.NFL_TOTAL_TRUST_NOTE
+    assert lines[1]["check"]["reasons"] == _check()["reasons"]
