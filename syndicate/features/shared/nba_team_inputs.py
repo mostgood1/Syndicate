@@ -53,6 +53,8 @@ NO_PRIOR_GAMES_K = 10.0  # shrink toward the league mean when a team has no prio
 STARTER_WINDOW = 5
 STARTER_MIN_SAME_PHASE = 3
 STARTER_FLAG_MIN_PROB = 0.6  # started >= 3 of the last 5
+STARTER_PLAYED_DENOM_ENV = "SYNDICATE_NBA_STARTER_PLAYED_DENOM"  # off by default; "1" = count starts over games the player PLAYED
+STARTER_MIN_PLAYED = 1  # chosen from {1,2,3} on 11-18..12-20 (Brier .0723/.0741/.0762 vs .0814 old); one appearance is enough evidence
 STARTER_LOOKBACK_FILES = 400  # a full prior season (~235 game dates) plus the current one
 RATING_COLS = ("pace", "off_rtg", "def_rtg", "efg_pct", "tov_pct", "orb_pct", "ft_rate", "fg3a_rate", "fg3_pct")
 # nba_season_phase names -> the `season_type` values P2's stints producer writes
@@ -232,6 +234,10 @@ def _load_player_checks(processed_root: Path, before: str):
     return df[df["date"].astype(str) < before]
 
 
+def starter_played_denom_enabled() -> bool:
+    return str(os.environ.get(STARTER_PLAYED_DENOM_ENV, "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
 def build_starters(*, processed_root: Path, date_str: str, slate_phase: Optional[str] = None):
     """Rows (date, team_tri, player_name, starter_prob, is_starter, exp_min_source) for every team with history."""
     import pandas as pd
@@ -258,6 +264,13 @@ def build_starters(*, processed_root: Path, date_str: str, slate_phase: Optional
             ids, pop = list(prior["event_id"]), f"{season - 1}_regular_full"
         window = grp[grp["event_id"].isin(ids)].groupby(["event_id", "player_name"], as_index=False)["starter"].max()
         share = window.groupby("player_name")["starter"].sum() / float(len(ids))
+        if starter_played_denom_enabled():
+            # Games he missed are not non-starts: divide by games he played in the window (box rows exist only for
+            # players who appeared). Too few appearances -> keep the team-window share.
+            grouped = window.groupby("player_name")["starter"]
+            played = grouped.count()
+            alt = grouped.sum() / played.clip(lower=1)
+            share = alt.where(played >= STARTER_MIN_PLAYED, share)
         for name, prob in share.items():
             if not str(name).strip():
                 continue

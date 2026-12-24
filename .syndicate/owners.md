@@ -9,24 +9,12 @@
 >   archived; the lane stays OPEN and the next session adopts it with a dated
 >   `adopted by <session>` line. (Why: the coordinator role died on 2026-08-18
 >   because ownership sat on one session.)
-> - **No sessions run on the PC or the laptop** `[2026-12-23, user Amyn: "i dont want any sessions on this PC anymore"]`.
->   Owner sessions no longer run on ClarkAndAddison (the PC), and none runs on the laptop `syndicate-box`. An owner
->   lane continues as a CLOUD thread when its work is due (a dated reading, a lead, a PR to finish). The lane stays
->   OPEN and the next cloud session adopts it with a dated `adopted by <session>` line. Production (the laptop fleet)
->   is still operated through fleet-ops runbooks; this line only says where owner SESSIONS live.
-> - Every other OPEN lane is a **child** of one area: it keeps its own files,
->   hypothesis and readings, and its area's owner block carries one pointer line
->   to it (`scripts/lane_open.py --area` writes that line). At most 4 open
->   children per area; one session drives at most 2 owner lanes.
-> - Work outside your area goes to its owner as a lead
->   (`/lead area:<slug> ...`). A lane that edits another area's files carries
->   `- Cross-area: <slug>` and a pointer line in that owner's block.
-> - The owner sequences its area's readings and fleet events in its own block.
->   Deploy claims and preflight are unchanged; ownership adds no deploy path.
-> - A caretaker area has no owner lane yet (`-`): the caretaker area's owner
->   answers for it until work arrives, then opens the owner lane.
-> - A new area, a scope change or a change of owner needs the user's yes,
->   recorded on the row's `since` with the date.
+> - **Owner sessions run on the LAPTOP, as the separate `syndicate-dev` user** `[2026-12-23, user Amyn: "if anything they
+>   should be running off the laptop" and "the key is for sessions to never fall asleep"; this REPLACES the same-day
+>   "no sessions on the PC" line, which still holds for the PC (ClarkAndAddison)]`. Two or three sessions work at once.
+>   `syndicate-dev` has no access to the live app's files or keys; full test runs happen in CI only. The lane stays OPEN
+>   and the next session adopts it with a dated `adopted by <session>` line. Production is still operated through
+>   fleet-ops runbooks.
 >
 > - **Your area's dashboard panel is a primary input** `[2026-12-02, user: "that should be
 >   feeding all your work not just the rail work"]`. Read it before you plan or close
@@ -64,11 +52,11 @@
 >   change is not display-only or default-off. A failure that is red on main gets one PR
 >   comment, then the merge follows the same rule. Recorded by `ledger-owner`.
 >
-> - **`session_worktree.py land` lands the ledger only** `[2026-12-23, coordinator after a land command put code on
->   main with no checks]`: it pushes `.syndicate/`, `docs/` and `reports/` and REFUSES any other path, printing the
->   branch-and-PR command. Code reaches main through a pull request and its checks. Break-glass for a revert, a risk
->   reduction or a broken money path: `--allow-code "<reason>"`, which prints the reason and writes it with the head
->   commit to `.syndicate/land_allow_code.md` in the same push. Recorded by `ledger-owner`.
+> - **`session_worktree.py land` lands through a pull request** `[2026-12-23, main is protected by the ruleset "Protect
+>   Main": PR only, no force push, no bypass]`. Against a GitHub origin `land` pushes a branch, opens a PR, waits for its
+>   checks and squash-merges it; a ledger-only PR runs only the cheap `plan` + `test` jobs. It still REFUSES paths outside
+>   `.syndicate/`, `docs/` and `reports/` unless `--allow-code "<reason>"` (recorded in `.syndicate/land_allow_code.md`);
+>   code PRs run the full checks. Nothing pushes straight to main any more. Recorded by `ledger-owner`.
 >
 > Checked by `scripts/check_area_owners.py` at session start (WARN-ONLY until
 > the date in its `ENFORCE_FROM`, then it flags the ledger INCOHERENT).

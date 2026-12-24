@@ -55,7 +55,8 @@ serialise two SEPARATE clones (another machine, a cloud container): they share
 nothing but the remote. So by default the id is reserved ON THE REMOTE before
 anyone writes a word about it. A commit is built whose parent is `origin/main`
 as just fetched and whose only change is `.syndicate/todo_ids/<n>.claim`, and it
-is pushed to `main`. A push is a compare-and-swap -- it lands only if `main`
+is pushed to the `todo-ids` branch (`main` is protected since 2026-12-23, so not to
+main). A push is a compare-and-swap -- it lands only if that branch
 still points at that parent -- so of two clones racing for one number exactly
 one push succeeds; the other is rejected, re-fetches, sees the winner's claim,
 and takes the next number.
@@ -98,6 +99,11 @@ TODO = REPO / "docs" / "ai_context" / "todo.md"
 CLOSED = REPO / "docs" / "ai_context" / "todo_closed.md"
 CLAIM_DIR = REPO / ".syndicate" / "todo_ids"
 ORIGIN_REF = "origin/main"
+# `main` is protected (ruleset "Protect Main", 2026-12-23: PR only, no bypass), so a claim commit can no longer be
+# pushed to it. Claims live on their own branch instead: a chain of claim-only commits, each built on the previous tip,
+# so a push is still a compare-and-swap. The mark reads this branch as well as main's own claim files.
+CLAIMS_BRANCH = "todo-ids"
+CLAIMS_REF = "origin/todo-ids"
 _LEDGER_PATHS = ("docs/ai_context/todo.md", "docs/ai_context/todo_closed.md")
 _CLAIM_PATH = ".syndicate/todo_ids"
 
@@ -189,6 +195,7 @@ def _origin_ids(fetch: bool) -> set[int]:
         fetched = _git("fetch", "--quiet", "origin", "main", timeout=120)
         if fetched is None or fetched.returncode != 0:
             _warn(f"`git fetch origin main` failed -- the mark uses {ORIGIN_REF} as last fetched")
+        _git("fetch", "--quiet", "origin", CLAIMS_BRANCH, timeout=120)    # absent until the first claim: fine
     ids: set[int] = set()
     readable = False
     for rel in _LEDGER_PATHS:
@@ -196,11 +203,12 @@ def _origin_ids(fetch: bool) -> set[int]:
         if shown is not None and shown.returncode == 0:
             readable = True
             ids |= _ids_in_text(shown.stdout)
-    listing = _git("ls-tree", "--name-only", ORIGIN_REF, "--", _CLAIM_PATH + "/")
-    if listing is not None and listing.returncode == 0:
-        for name in listing.stdout.split():
-            if name.endswith(".claim") and Path(name).stem.isdigit():
-                ids.add(int(Path(name).stem))
+    for ref in (ORIGIN_REF, CLAIMS_REF):
+        listing = _git("ls-tree", "--name-only", ref, "--", _CLAIM_PATH + "/")
+        if listing is not None and listing.returncode == 0:
+            for name in listing.stdout.split():
+                if name.endswith(".claim") and Path(name).stem.isdigit():
+                    ids.add(int(Path(name).stem))
     if not readable:
         _warn(f"{ORIGIN_REF} is unreadable -- the mark covers this machine only")
     return ids
@@ -274,19 +282,28 @@ def _tree_with(tree: str | None, parts: list[str], files: dict[str, str]) -> str
     else:
         for name, blob in files.items():
             if name in entries:
-                raise RuntimeError(f"{_CLAIM_PATH}/{name} already exists on {ORIGIN_REF}")
+                raise RuntimeError(f"{_CLAIM_PATH}/{name} already exists on the claims branch")
             entries[name] = ("100644", "blob", blob)
     return _mktree(entries)
 
 
 def _origin_base() -> str | None:
-    """`origin/main`, freshly fetched: the parent a reservation must be built on.
-    None when it cannot be refreshed -- a compare-and-swap against a ref this
+    """The parent a reservation must be built on: the claims branch's tip, freshly fetched, or `origin/main` when
+    the branch does not exist yet. None when it cannot be refreshed -- a compare-and-swap against a ref this
     clone could not update can only lose."""
     fetched = _git("fetch", "--quiet", "origin", "main", timeout=120)
     if fetched is None or fetched.returncode != 0:
         return None
-    head = _git("rev-parse", "--verify", "--quiet", f"{ORIGIN_REF}^{{commit}}")
+    # The claims branch may not exist yet; a failed fetch of it is then expected, so look at what is really there.
+    exists = _git("ls-remote", "--exit-code", "--heads", "origin", CLAIMS_BRANCH, timeout=120)
+    if exists is not None and exists.returncode == 0:
+        got = _git("fetch", "--quiet", "origin", f"+refs/heads/{CLAIMS_BRANCH}:refs/remotes/{CLAIMS_REF}", timeout=120)
+        if got is None or got.returncode != 0:
+            return None
+        ref = CLAIMS_REF
+    else:
+        ref = ORIGIN_REF
+    head = _git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
     if head is None or head.returncode != 0 or not head.stdout.strip():
         return None
     return head.stdout.strip()
@@ -307,7 +324,7 @@ def _claim_commit(base: str, payloads: dict[int, dict], holder: str) -> str:
 def _push(commit: str) -> str:
     """"ok"; "moved" when `main` changed under us (retry); "error: <why>" otherwise."""
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}     # never hang on a credential prompt
-    pushed = _git("push", "--porcelain", "origin", f"{commit}:refs/heads/main", timeout=120, env=env)
+    pushed = _git("push", "--porcelain", "origin", f"{commit}:refs/heads/{CLAIMS_BRANCH}", timeout=120, env=env)
     if pushed is None:
         return "error: git push did not complete"
     if pushed.returncode == 0:
@@ -340,7 +357,7 @@ def _reserve_on_origin(holder: str, count: int) -> list[int] | None:
                 shared.mkdir(parents=True, exist_ok=True)
                 for value, payload in payloads.items():
                     _create_exclusive(shared / f"{value}.claim", payload)
-            sys.stderr.write(f"reserved on {ORIGIN_REF} by {commit[:10]} -- nothing to commit for it\n")
+            sys.stderr.write(f"reserved on {CLAIMS_REF} by {commit[:10]} -- nothing to commit for it\n")
             return list(payloads)
         if status != "moved":
             _warn(f"push failed ({status[len('error: '):]}) -- reserving on THIS machine only")

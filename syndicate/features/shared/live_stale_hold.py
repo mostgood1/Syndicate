@@ -166,18 +166,87 @@ def holds_by_game(sports: Any, now: Optional[datetime] = None, *,
     return out
 
 
+def state_ages_by_game(sports: Any, now: Optional[datetime] = None, *,
+                       snapshots: Optional[Mapping[str, Any]] = None) -> dict[tuple[str, str, str], float]:
+    """{(sport, away key, home key): state age now in s} for every live re-sim game in `sports` with a known state time."""
+    from syndicate.features.shared import live_endgame_freshness as endgame
+
+    moment = now or datetime.now(timezone.utc)
+    out: dict[tuple[str, str, str], float] = {}
+    for raw in sorted({str(s or "").strip().lower() for s in (sports or [])}):
+        spec = HOLD_SPORTS.get(raw)
+        if spec is None:
+            continue
+        payload = snapshots.get(raw) if snapshots is not None else _read_snapshot(spec[0])
+        if not isinstance(payload, Mapping):
+            continue
+        for game in payload.get("games") or []:
+            lane = _live_lane(game) if isinstance(game, Mapping) else None
+            if lane is None or str(lane.get("source") or "").strip().lower() != "live_resim":
+                continue
+            age = endgame.state_age_seconds(lane.get("liveStateAsOf"), moment)
+            if age is None:
+                continue
+            away, home = _game_names(game)
+            out[(raw, _join_key(raw, away), _join_key(raw, home))] = round(float(age), 1)
+    return out
+
+
+def apply_state_age(rows: list[dict[str, Any]], *, now: Optional[datetime] = None,
+                    env: Optional[Mapping[str, str]] = None,
+                    snapshots: Optional[Mapping[str, Any]] = None) -> dict[str, int]:
+    """Lane live-rail-state-age (2026-12-24). Stamp `live_state_age_s` on every row of a live re-sim game (and
+    `live_state_age_old` = True past the ceiling) so the rail can SAY how old the score data is. With
+    SYNDICATE_LIVE_GREEN_STATE_AGE absent / off: stamps nothing and returns {}. A game with no known state time gets
+    `live_state_age_unknown`, never a permissive default. Display only; the page decides what `on` removes."""
+    from syndicate.features.shared import live_green_state_age as state_age
+
+    if state_age.mode(env) == state_age.MODE_OFF or not rows:
+        return {}
+    sports = {str(row.get("sport") or row.get("sport_slug") or "").strip().lower() for row in rows}
+    ages = state_ages_by_game(sports, now, snapshots=snapshots)
+    ceiling = state_age.max_age_s(env)
+    counts: dict[str, int] = {}
+    for row in rows:
+        sport = str(row.get("sport") or row.get("sport_slug") or "").strip().lower()
+        if sport not in HOLD_SPORTS:
+            continue
+        away, home = _join_key(sport, row.get("away_team")), _join_key(sport, row.get("home_team"))
+        age = ages.get((sport, away, home))
+        if age is None:
+            age = ages.get((sport, home, away))
+        if age is None:
+            row["live_state_age_unknown"] = True
+            if state_age.mode(env) == state_age.MODE_ON:
+                row["live_state_age_hold"] = True  # unknown is not permissive
+            key = f"{sport}:state_age_unknown"
+        else:
+            row["live_state_age_s"] = age
+            row["live_state_age_old"] = not state_age.green_ok(age, ceiling)
+            if row["live_state_age_old"] and state_age.mode(env) == state_age.MODE_ON:
+                row["live_state_age_hold"] = True  # the page takes a green on this row down to yellow
+            key = f"{sport}:state_age_over_ceiling" if row["live_state_age_old"] else f"{sport}:state_age_ok"
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
 def apply_holds(rows: list[dict[str, Any]], *, now: Optional[datetime] = None,
                 env: Optional[Mapping[str, str]] = None,
                 snapshots: Optional[Mapping[str, Any]] = None) -> dict[str, int]:
     """Stamp `live_stale_hold` / `live_state_age_s` on every row of a held game, in place. Returns
     {"<sport>:<reason>": rows stamped}. With the switch off, stamps nothing and returns {}."""
+    counts: dict[str, int] = {}
+    try:
+        age_counts = apply_state_age(rows, now=now, env=env, snapshots=snapshots)
+    except Exception:  # noqa: BLE001 -- a display label never breaks the rail
+        age_counts = {}
+    counts.update(age_counts)
     if not stale_hold_enabled(env) or not rows:
-        return {}
+        return counts
     sports = {str(row.get("sport") or row.get("sport_slug") or "").strip().lower() for row in rows}
     holds = holds_by_game(sports, now, env=env, snapshots=snapshots)
     if not holds:
-        return {}
-    counts: dict[str, int] = {}
+        return counts
     for row in rows:
         sport = str(row.get("sport") or row.get("sport_slug") or "").strip().lower()
         away, home = _join_key(sport, row.get("away_team")), _join_key(sport, row.get("home_team"))
