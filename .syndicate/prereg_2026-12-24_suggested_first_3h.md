@@ -17,3 +17,8 @@ Origin: `findings_2026-12-24_suggested_claimed_vs_realized.md` (picks first seen
 **Use of the result.** Only a PASS can support showing a group's picks without the honest-edge note; NO EDGE SHOWN supports `SYNDICATE_SUGGESTED_HONEST_MIN_EV_PCT` for that group's rows. Neither changes a bet by itself; both need Amyn's yes.
 
 Script: `scripts/suggested_claim_vs_close/forward_read.py` (constants frozen above; do not edit after 12-25).
+
+## Addendum 2026-12-24 17:35Z (reported beside the frozen rule, never in place of it)
+
+For the exchange group the read also reports the edge NET of each row's own fee (Kalshi taker/maker, Polymarket, per the execution owner's fee table), split by price band (under .35, .35-.65, over .65). Execution's measure on past picks: claimed ~3.5, taker fee ~3.4, so ~+0.1 left; only favourites over .65 keep 0.7-0.9. The pass rule above is unchanged.
+The honest-edge page line now subtracts the fee (gross minus net EV the board carries) on fee-charged rows.

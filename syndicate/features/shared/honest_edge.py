@@ -63,4 +63,18 @@ def honest_ev_for_row(row: Mapping[str, Any], pregame: bool) -> float | None:
     if not pregame:
         return None
     quote = row.get("quote") if isinstance(row.get("quote"), Mapping) else {}
-    return honest_ev_pct(quote.get("price"), quote.get("fair_probability"))
+    value = honest_ev_pct(quote.get("price"), quote.get("fair_probability"))
+    if value is None:
+        return None
+    # An exchange row pays its fee on top: subtract the gap between gross and net EV the board carries.
+    v2 = row.get("score_v2") if isinstance(row.get("score_v2"), Mapping) else {}
+    try:
+        if str(v2.get("fee_basis") or "none") != "none" and v2.get("ev_net_pct") is not None:
+            gross = quote.get("ev_pct")
+            if gross is None:
+                gross = row.get("ev_vs_fair_pct")
+            if gross is not None:
+                value -= max(0.0, float(gross) - float(v2["ev_net_pct"]))
+    except (TypeError, ValueError):
+        pass
+    return value

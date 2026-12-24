@@ -67,6 +67,9 @@ def test_page_js_matches_python_and_shows_nothing_when_off():
     function itemQuote(i){return (i&&i.quote)||null;}
     function numeric(v){if(v===null||v===undefined||v==="")return null;const p=Number(v);return Number.isFinite(p)?p:null;}
     function firstNumeric(...vs){for(const v of vs){const p=numeric(v);if(p!==null)return p;}return null;}
+    function evVsFairValue(i){return firstNumeric(i&&i.ev_vs_fair_pct);}
+    function evNetValue(i){return numeric(i&&i.ev_net_pct);}
+    function evFeeCharged(i){return evNetValue(i)!==null&&String(i.fee_basis||"none")!=="none";}
     function itemIsLiveForPriceAge(i){return String(i.market_state||"")==="live";}
     function escapeHtml(s){return String(s);}
     let BOARD_HONEST_EDGE = null;
@@ -75,9 +78,18 @@ def test_page_js_matches_python_and_shows_nothing_when_off():
     const out = {off: honestEdgeValue(row), offHtml: renderBlotterHonestEdge(row)};
     BOARD_HONEST_EDGE = %s;
     out.on = honestEdgeValue(row); out.html = renderBlotterHonestEdge(row);
+    out.fee = honestEdgeValue({quote:{price:-110, fair_probability:0.5262}, ev_vs_fair_pct:3.5, ev_net_pct:0.1, fee_basis:"taker"});
     out.live = honestEdgeValue({quote:{price:-110, fair_probability:0.5262}, market_state:"live"});
     console.log(JSON.stringify(out));
     """ % json.dumps({"a": he.SHIFT_A, "b": he.SHIFT_B})
     res = json.loads(subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True).stdout)
     assert res["off"] is None and res["offHtml"] == "" and res["live"] is None
     assert abs(res["on"] - he.honest_ev_pct(-110, 0.5262)) < 1e-3 and "after normal closing drift" in res["html"]
+    assert abs((res["on"] - res["fee"]) - 3.4) < 1e-3  # the fee (gross minus net EV) comes off an exchange row
+
+
+def test_python_stamp_subtracts_fee():
+    row = {"quote": {"price": -110, "fair_probability": 0.5262, "ev_pct": 3.5},
+           "score_v2": {"fee_basis": "taker", "ev_net_pct": 0.1}}
+    plain = {"quote": {"price": -110, "fair_probability": 0.5262}}
+    assert abs(he.honest_ev_for_row(plain, True) - he.honest_ev_for_row(row, True) - 3.4) < 1e-9
