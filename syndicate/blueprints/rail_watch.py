@@ -103,8 +103,12 @@ def rail_watch_sim_rules():
     from flask import jsonify
 
     enabled = rail_rules_enabled()
+    from syndicate.features.shared import bet_slip
+
     payload = {"ok": True, "enabled": enabled, "source": "bet_slip.RULES",
-               "rules": rail_sim_rules() if enabled else []}
+               "rules": rail_sim_rules() if enabled else [],
+               # Rules the page must drop from whichever list it holds (its hand copy included); [] when the hold is off.
+               "held_rules": list(bet_slip.held_rule_ids())}
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response

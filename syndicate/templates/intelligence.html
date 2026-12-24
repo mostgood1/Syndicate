@@ -7493,7 +7493,13 @@
     liveRailSimRulesFetchedAt = Date.now();
     try {
       const res = await fetch("/api/rail-watch/sim-rules");
-      if (res.ok) setLiveRailSimRules(await res.json());
+      if (res.ok) {
+        const body = await res.json();
+        setLiveRailSimRules(body);
+        // A rule the server holds back (SYNDICATE_NCAAF_TOTALS_GREEN_HOLD, default off) leaves the list, the hand copy too.
+        const held = Array.isArray(body && body.held_rules) ? body.held_rules : [];
+        for (let i = LIVE_RAIL_SIM_RULES.length - 1; i >= 0; i--) if (held.includes(LIVE_RAIL_SIM_RULES[i].id)) LIVE_RAIL_SIM_RULES.splice(i, 1);
+      }
     } catch (error) { /* unreachable: the rail's own list stands */ }
   }
   async function loadLiveRail() {

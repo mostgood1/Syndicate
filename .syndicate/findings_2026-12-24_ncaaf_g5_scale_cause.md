@@ -23,3 +23,8 @@ Read: the break is on 11-14, the first scaled day (the evaluation owner's "11-07
 ## Not measured
 - #835's own 12-15+ rows: too few graded games (bowls only) for an interval; read on 01-05.
 - The fleet env was not read (secrets file); the 12-12 load comes from todo.md and the ledger's `prob_scale`.
+
+## Today's bowls: can G5 show green, and what does the new pricing score (added 2026-12-24 ~17:15Z)
+- G5 is a browser rule (`LIVE_RAIL_SIM_RULES`, copy of `bet_slip.RULES` `L_ncaaf_totals`): gap >= 10, quote <= 30 s. Nothing in the live path blocks bowls: `apply_postseason_display_guard` runs on the pregame book grid only. Bowl live rows were priced and qualifying on every bowl ledger day 12-15..12-23.
+- The #835 pricing (scale 1.0 + calibration, loaded 12-12) on its own games: ledger has 16 graded bowl games, 12-15..12-23 (no ledger file for 12-12..12-14). G5 rows, strict, quote <= 30 s, gap >= 10: **+0.0065 [-0.0271, +0.0383]**, 622 rows; non-strict +0.0033 [-0.0295, +0.0351]. All strict rows: +0.0039 [-0.0137, +0.0221]. A tie with the market, no proof.
+- Hold built, default off: `SYNDICATE_NCAAF_TOTALS_GREEN_HOLD=on` drops the rule from `bet_slip.active_rules()` and `/api/rail-watch/sim-rules` adds `held_rules`, which the page removes from its list (hand copy included). Test: `tests/test_ncaaf_totals_green_hold.py`. It is a betting-surface change only when turned on (display + slip; no order, stake or grade moves). Turning it on needs a web reload (env at `up` for a role; page picks it up within 10 min).

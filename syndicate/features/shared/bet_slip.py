@@ -355,9 +355,25 @@ def _switch_on(name: str, env: Mapping[str, str] | None = None) -> bool:
     return raw in {"1", "on", "true", "yes"}
 
 
+#: NCAAF live totals green (G5, `L_ncaaf_totals`) HOLD, DEFAULT OFF (absent = today's behaviour, byte-identical).
+#: G5's 112-game record (11-05..12-02) was earned by the #780 probability scale (k 2.48): on the same rows the engine's
+#: unscaled probability ties the market (-0.0017 [-0.043, +0.040], `.syndicate/findings_2026-12-24_ncaaf_g5_scale_cause.md`).
+#: That scale was replaced at the 12-12 load (#835), and the 16 bowl games since score +0.0065 [-0.027, +0.038] on G5's own
+#: rows: no proof for today's pricing. With this switch on the rule neither runs on the slip nor shows green on the
+#: rail until the 01-05 / 01-20 reads on the new pricing clear it. Display and slip only; no stake, order or grade moves.
+NCAAF_TOTALS_GREEN_HOLD_ENV = "SYNDICATE_NCAAF_TOTALS_GREEN_HOLD"
+NCAAF_TOTALS_GREEN_HELD_IDS = ("L_ncaaf_totals", "G5_ncaaf_totals_any")
+
+
+def held_rule_ids(env: Mapping[str, str] | None = None) -> tuple[str, ...]:
+    """Rule ids (slip and rail-copy spellings) held back by `SYNDICATE_NCAAF_TOTALS_GREEN_HOLD`; empty when off."""
+    return NCAAF_TOTALS_GREEN_HELD_IDS if _switch_on(NCAAF_TOTALS_GREEN_HOLD_ENV, env) else ()
+
+
 def active_rules(env: Mapping[str, str] | None = None) -> tuple[Rule, ...]:
     """The rules this build runs: every rule with no switch of its own, plus each switched rule whose switch is on."""
-    return tuple(r for r in RULES if r.switch is None or _switch_on(r.switch, env))
+    held = held_rule_ids(env)
+    return tuple(r for r in RULES if (r.switch is None or _switch_on(r.switch, env)) and r.id not in held)
 
 
 def cell_k_mode(env: Mapping[str, str] | None = None) -> str:
