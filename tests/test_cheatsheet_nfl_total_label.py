@@ -26,7 +26,7 @@ def test_changes_no_number_and_off_key_restores(monkeypatch):
 
 def test_other_sports_and_markets_untouched(monkeypatch):
     monkeypatch.delenv(cs.NFL_TOTAL_LABEL_ENV, raising=False)
-    for sport, m in (("ncaaf", "totals"), ("nfl", "spreads"), ("nfl", "h2h"), ("nba", "totals")):
+    for sport, m in (("ncaaf", "totals"), ("nfl", "spreads_h1"), ("nfl", "player_props"), ("nba", "totals"), ("nba", "spreads")):
         assert cs.nfl_total_label(sport, m, _check()) == _check()
 
 
@@ -39,4 +39,13 @@ def test_idempotent_and_applied_at_read_time(monkeypatch):
                             {"event_id": "e", "market": "spreads", "side": "home", "line": 7.0, "check": _check()}]}
     lines = cs.page_payload([sheet])["nfl"]["game_lines"]
     assert lines[0]["check"]["reasons"][0] == cs.NFL_TOTAL_TRUST_NOTE
-    assert lines[1]["check"]["reasons"] == _check()["reasons"]
+    assert lines[1]["check"]["reasons"][0] == cs.NFL_LINE_UNPROVEN_NOTE
+
+
+def test_spreads_and_moneylines_are_not_proven_yet(monkeypatch):
+    monkeypatch.delenv(cs.NFL_TOTAL_LABEL_ENV, raising=False)
+    for m in ("spreads", "h2h"):
+        out = cs.nfl_total_label("nfl", m, _check())
+        assert out["reasons"][0] == cs.NFL_LINE_UNPROVEN_NOTE and out["reasons"][0].startswith("Not proven yet.")
+        assert cs.nfl_total_label("nfl", m, out) == out
+        assert out["verdict"] == "neutral" and out["p_model"] == 0.71

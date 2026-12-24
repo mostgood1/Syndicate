@@ -1719,18 +1719,32 @@ NFL_TOTAL_LABEL_ENV = "SYNDICATE_CHEATSHEET_NFL_TOTAL_LABEL"
 NFL_TOTAL_TRUST_NOTE = "Not a bet. Our game totals have been worse than the closing line this season."
 
 
+NFL_LINE_UNPROVEN_NOTE = "Not proven yet. Don't bet this on our number alone."
+
+
 def nfl_total_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
-    """`check` with the "Not a bet" note first for an NFL total; any other line comes back unchanged."""
+    """`check` with a trust note first for an NFL game line; any other line comes back unchanged.
+
+    Totals: "Not a bet" (worse than the close, n=224). Full-game spreads and moneylines: "Not proven yet" (2026 wk1-15
+    n=224: margin A-B +0.25 [-0.20, +0.71], w* +0.07 [-0.36, +0.50]; home-win Brier +0.0057 [-0.0089, +0.0198] vs the
+    devigged moneyline -- a tie with the close, and no information beyond it)."""
     import os
 
     if str(os.environ.get(NFL_TOTAL_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
         return check
-    if str(sport or "").strip().lower() != "nfl" or not str(market or "").strip().lower().startswith("totals"):
+    if str(sport or "").strip().lower() != "nfl":
+        return check
+    mk = str(market or "").strip().lower()
+    if mk.startswith("totals"):
+        note = NFL_TOTAL_TRUST_NOTE
+    elif mk in ("spreads", "h2h"):
+        note = NFL_LINE_UNPROVEN_NOTE
+    else:
         return check
     reasons = list(check.get("reasons") or [])
-    if reasons and reasons[0] == NFL_TOTAL_TRUST_NOTE:   # idempotent: build time and read time both apply it
+    if reasons and reasons[0] in (NFL_TOTAL_TRUST_NOTE, NFL_LINE_UNPROVEN_NOTE):   # idempotent: build and read time
         return check
-    return {**check, "reasons": [NFL_TOTAL_TRUST_NOTE, *reasons]}
+    return {**check, "reasons": [note, *reasons]}
 
 
 def hold_out_line(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
