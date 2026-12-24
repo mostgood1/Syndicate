@@ -40,6 +40,33 @@ from datetime import date as _date
 console = Console()
 
 
+NBA_WIN_PROB_SHRINK_ENV = "SYNDICATE_NBA_WIN_PROB_SHRINK"
+
+
+def shrink_home_win_prob(res):
+    """Default OFF. Value k in (0, 1]: home_win_prob = sigmoid(k * logit(p)); the raw value is kept in `home_win_prob_raw`.
+
+    Why: predictions_<date>.csv home_win_prob scored Brier .2864 over 509 games 10-03..12-23 (coin .25, market .217); calibration slope 0.14.
+    Logit x0.1 scored .2485 (Dec held-out, slope fit on Oct-Nov: .2606 -> .2476). The fix removes overconfidence; it adds no skill.
+    A BETTING CHANGE when on: `edge_win` and the live-tick pregame prior read this column. `.syndicate/findings_2026-12-24_nba_win_prob_vs_market.md`."""
+    import os
+
+    raw = str(os.environ.get(NBA_WIN_PROB_SHRINK_ENV, "")).strip()
+    try:
+        k = float(raw)
+    except ValueError:
+        return res
+    if not (0.0 < k <= 1.0) or k == 1.0 or "home_win_prob" not in res.columns:
+        return res
+    import numpy as np
+
+    out = res.copy()
+    p = np.clip(out["home_win_prob"].astype(float).to_numpy(), 1e-6, 1 - 1e-6)
+    out["home_win_prob_raw"] = out["home_win_prob"]
+    out["home_win_prob"] = 1.0 / (1.0 + np.exp(-k * np.log(p / (1.0 - p))))
+    return out
+
+
 @click.group()
 def cli():
     """NBA Betting command-line interface."""
@@ -1256,6 +1283,7 @@ def predict_date_cmd(date_str: str | None, merge_odds_csv: str | None, out_path:
             if o < 0:
                 return (-o) / ((-o) + 100.0)
             return 100.0 / (o + 100.0)
+        res = shrink_home_win_prob(res)
         if 'home_ml' in res.columns:
             res['home_implied_prob'] = res['home_ml'].apply(implied_prob_american)
             res['edge_win'] = res['home_win_prob'] - res['home_implied_prob']
