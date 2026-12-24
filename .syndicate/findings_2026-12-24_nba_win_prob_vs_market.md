@@ -17,3 +17,12 @@ The SERVED sim margin: MAE 11.84 vs line 11.17, weight 0.187 [-0.022, +0.385]. S
 ## Verdict
 No evidence a pregame NBA game-line edge is real. Pages that show it: cheat sheets (spreads / moneyline / totals rows) and /nba/cards ML / ATS / total signals. Both labelled "Not proven yet" (display only, on by default, off keys SYNDICATE_CHEATSHEET_NBA_GAME_LINE_LABEL and SYNDICATE_NBA_GAME_LINE_UNPROVEN_LABEL).
 Fix off by default: `SYNDICATE_NBA_WIN_PROB_SHRINK` (see PR).
+
+## Live prior replay (live_resim_history ticks 10-20..12-23, 452 games, 22,192 ticks)
+The /nba/cards client builds its live ML signal as (1-w)*prior + w*scoreProb, w = elapsed/48 (cards_source.js ~1826), prior = predictions-file win prob (0.75 file + 0.25 logistic(margin/6) in tick.py).
+At tip the file prior is 100% of the number. Brier of that signal minus a same-blend signal whose prior is the pregame consensus (a STATIC proxy for the live market, not the logged live quote), by game minute, CI by game:
+ minute 0-12:  file +0.061 [+0.039,+0.081]; file shrunk x0.1 +0.035 [+0.022,+0.047]; served smart-sim +0.018 [+0.009,+0.027]
+ minute 12-24: file +0.037; shrunk +0.026; served +0.015. minute 24-36: file +0.019; shrunk +0.015; served +0.009. minute 36-48: +0.004 / +0.004 / +0.003.
+Check half (games >= 12-01, 149 games, nothing fitted for 'served'; k=0.1 fit on Oct-Nov): minute 0-12 file +0.026 [+0.001,+0.053], shrunk +0.017 [-0.004,+0.039], served +0.010 [-0.005,+0.024].
+Readers of the prior: only the client-side live-lens signals and the tick's pregame prior; `edge_win` (the file's edge column) has NO reader in the repo outside the file writer. Bet slip / picks / orders: no server reader of these signals traced.
+Fix (default off): SYNDICATE_NBA_LIVE_PRIOR_SERVED=1 uses the served margin/probability as the prior. It overlaps the 01-03 test only in that games from 12-24 on are not used here.

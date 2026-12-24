@@ -93,6 +93,7 @@
     };
   </script>
   <script>window.__NBA_GAME_LINE_UNPROVEN__ = {{ 'true' if nba_game_line_unproven is not defined or nba_game_line_unproven else 'false' }};</script>
+  <script>window.__NBA_LIVE_PRIOR_SERVED__ = {{ 'true' if nba_live_prior_served is defined and nba_live_prior_served else 'false' }};</script>
   <script src="{{ url_for('static', filename='nba/cards_source.js', v=asset_version) }}"></script>
 </body>
 </html>

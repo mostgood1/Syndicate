@@ -34,3 +34,12 @@ def test_cards_flag_default_on_and_off_key(monkeypatch):
     assert nba.nba_game_line_unproven_enabled()
     monkeypatch.setenv(nba.NBA_GAME_LINE_UNPROVEN_ENV, "off")
     assert not nba.nba_game_line_unproven_enabled()
+
+
+def test_live_prior_served_flag_default_off(monkeypatch):
+    from syndicate.blueprints import nba
+
+    monkeypatch.delenv(nba.NBA_LIVE_PRIOR_SERVED_ENV, raising=False)
+    assert not nba.nba_live_prior_served_enabled()
+    monkeypatch.setenv(nba.NBA_LIVE_PRIOR_SERVED_ENV, "1")
+    assert nba.nba_live_prior_served_enabled()

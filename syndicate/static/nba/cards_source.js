@@ -970,8 +970,13 @@
     const remainingMinutes = Number.isFinite(elapsedMinutes) ? Math.max(0, 48 - Math.min(48, elapsedMinutes)) : null;
     const pregamePrior = game?.sim?.context?.pregame_prior || {};
     const pregameTotal = finiteFirst(pregamePrior?.pred_total_adjusted, pregamePrior?.pred_total, score.total_mean);
-    const pregameMargin = finiteFirst(pregamePrior?.pred_margin_adjusted, pregamePrior?.pred_margin, score.margin_mean);
-    const pregameHomeWin = finiteFirst(pregamePrior?.home_win_prob_adjusted, pregamePrior?.home_win_prob, betting.p_home_win);
+    const priorServed = !!window.__NBA_LIVE_PRIOR_SERVED__;  // default OFF; see nba_live_prior_served_enabled
+    const pregameMargin = priorServed
+      ? finiteFirst(score.margin_mean, pregamePrior?.pred_margin_adjusted, pregamePrior?.pred_margin)
+      : finiteFirst(pregamePrior?.pred_margin_adjusted, pregamePrior?.pred_margin, score.margin_mean);
+    const pregameHomeWin = priorServed
+      ? finiteFirst(betting.p_home_win, pregamePrior?.home_win_prob_adjusted, pregamePrior?.home_win_prob)
+      : finiteFirst(pregamePrior?.home_win_prob_adjusted, pregamePrior?.home_win_prob, betting.p_home_win);
     const lineTotal = Number(liveLines?.lines?.total);
     const homeSpread = Number(liveLines?.lines?.home_spread);
     const homeMl = Number(liveLines?.lines?.home_ml);

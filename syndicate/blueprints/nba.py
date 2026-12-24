@@ -157,9 +157,19 @@ def nba_game_line_unproven_enabled() -> bool:
     return str(os.environ.get(NBA_GAME_LINE_UNPROVEN_ENV, "")).strip().lower() not in {"off", "0", "false", "no"}
 
 
+NBA_LIVE_PRIOR_SERVED_ENV = "SYNDICATE_NBA_LIVE_PRIOR_SERVED"
+
+
+def nba_live_prior_served_enabled() -> bool:
+    """Default OFF. On: the cards page's live ML / ATS signals take their pregame prior from the SERVED smart-sim numbers (`betting.p_home_win`,
+    `sim.score.margin_mean`) instead of the predictions file (`pregame_prior`). Replay: findings_2026-12-24_nba_win_prob_vs_market.md
+    (the file prior is 100% of the live ML/ATS signal at tip and fades with elapsed/48). Client-side display signals; no server reader traced."""
+    return str(os.environ.get(NBA_LIVE_PRIOR_SERVED_ENV, "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
 @nba_bp.context_processor
 def _nba_label_flags():
-    return {"nba_game_line_unproven": nba_game_line_unproven_enabled()}
+    return {"nba_game_line_unproven": nba_game_line_unproven_enabled(), "nba_live_prior_served": nba_live_prior_served_enabled()}
 
 
 @nba_bp.get("/cards")
