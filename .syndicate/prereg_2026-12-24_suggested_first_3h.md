@@ -1,4 +1,4 @@
-# Pre-registration: do Suggested picks first seen within 3 hours of kickoff beat the close? (written 2026-12-24 ~18:00Z, before any 12-25 game; betting change: no)
+# Pre-registration: do Suggested picks first seen within 3 hours of kickoff beat the close? (written 2026-12-24 17:25Z, before any 12-25 game; betting change: no)
 
 Origin: `findings_2026-12-24_suggested_claimed_vs_realized.md` (picks first seen within 3 h keep ~90% of their claimed edge to the close, in both halves). That finding says the CLAIM survives; it does not say the picks make money. This test asks the second question forward, on games not yet played.
 
