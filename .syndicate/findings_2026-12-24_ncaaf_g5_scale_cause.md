@@ -18,7 +18,7 @@ Read: the break is on 11-14, the first scaled day (the evaluation owner's "11-07
 ## What it means for G5
 1. G5's green rests on the scale. The scale was REPLACED at the 12-12 load (#835: `SYNDICATE_NCAAF_LIVE_TOTAL_CALIBRATION=on`, `SYNDICATE_LIVE_TOTALS_PROB_SCALE_NCAAF=1`, todo.md line 1076): ledger rows from 12-15 carry `prob_scale` 1.0 and a different probability. So the 204-game post-11-09 record is the OLD mechanism's, and the bowl games are priced by the new one. The pre-registered bowl read (PR 394, interim 01-05) is the first evidence for #835's numbers; it must not borrow the 11-09-on record.
 2. The scale was fitted on the very rows the pre-11-14 loss comes from, so 'lost before, wins after' is a fit then an out-of-sample hold, which is the good outcome for the scale, and says nothing about the raw engine (parity at best).
-3. The "weeks are all weekends, four Saturdays" fragility still stands: 11-14, 11-21, 11-28 and 12-04/05 carry 168 of 188 scaled games.
+3. The evaluation owner's fragility note still applies: the scaled rows rest on a handful of Saturdays (11-14, 11-21, 11-28), and I did not recount the date weights.
 
 ## Not measured
 - #835's own 12-15+ rows: too few graded games (bowls only) for an interval; read on 01-05.
