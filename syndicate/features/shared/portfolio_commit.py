@@ -497,13 +497,45 @@ def _fair_lean_ev_pct(row: Mapping[str, Any]) -> float:
     return _fair_lean_probability_shift(row, fair) * (profit + 1.0) * 100.0
 
 
+MODEL_EDGE_OFF_CELLS_ENV = "SYNDICATE_PORTFOLIO_MODEL_EDGE_OFF_CELLS"
+
+
+def _model_edge_off_cells() -> frozenset[tuple[str, str]]:
+    """(sport, family) cells whose model edge must not size or admit a stake.
+
+    **DEFAULT EMPTY: absent means OFF and every row is byte-identical to before.**
+    `[2026-12-24, lane decision-engine]` The 12-24 graded reads found our pregame number adds nothing
+    beyond the closing line for NFL, NHL, NBA and NCAAF game lines (PRs 389, 393, 397, 402). A cell
+    listed here sizes on MARKET FAIR (the price difference between books, which needs no model),
+    never on the model edge, and is refused in play. Cell by cell, never a whole sport:
+
+        SYNDICATE_PORTFOLIO_MODEL_EDGE_OFF_CELLS=nfl:totals,nfl:spreads,nfl:h2h,nhl:h2h,...
+
+    Families are `_MARKET_FAIR_FAMILIES`. An entry that does not parse is ignored (admits nothing new).
+    """
+    raw = str(os.environ.get(MODEL_EDGE_OFF_CELLS_ENV) or "").strip().lower()
+    cells = set()
+    for part in raw.split(","):
+        sport, _, family = part.strip().partition(":")
+        if sport and family in _MARKET_FAIR_FAMILIES:
+            cells.add((sport, family))
+    return frozenset(cells)
+
+
+def _model_edge_off(row: Mapping[str, Any]) -> bool:
+    cells = _model_edge_off_cells()
+    if not cells:
+        return False
+    return (str(row.get("sport") or "").strip().lower(), _market_fair_family(row)) in cells
+
+
 def _sizing_model_edge(row: Mapping[str, Any]) -> float | None:
     """The model edge the STAKE uses: the row's edge scaled by its measured record.
 
-    None only when the row carries no model edge at all.
+    None only when the row carries no model edge at all (or its cell is in `_model_edge_off_cells`).
     """
     edge = _as_float(row.get("model_edge_pct"))
-    if edge is None:
+    if edge is None or _model_edge_off(row):
         return None
     return edge * _sizing_skill_factor(row)
 
@@ -669,7 +701,7 @@ def _refuses_in_play_market_fair(row: Mapping[str, Any]) -> bool:
     """
     if _sizing_model_edge(row) is not None:
         return False
-    if str(row.get("sport") or "").strip().lower() not in _market_fair_sports():
+    if str(row.get("sport") or "").strip().lower() not in _market_fair_sports() and not _model_edge_off(row):
         return False
     if _in_play_market_fair_allowed():
         return False
@@ -887,7 +919,7 @@ def sizing_inputs_with_provenance(
         #
         # STILL REFUSED BY DEFAULT. A sport opts in by name, because enabling it
         # globally would start sizing 40% of the board in one unreviewed step.
-        if str(row.get("sport") or "").strip().lower() not in _market_fair_sports():
+        if str(row.get("sport") or "").strip().lower() not in _market_fair_sports() and not _model_edge_off(row):
             return None, "no_model_edge_pct", provenance
         # The Kelly probability of a market-only row is its fair LESS the fair's own noise
         # (`_fair_noise_penalty_pct`): a 1-2-book "edge" sizes to ~0 through Kelly <= 0.
