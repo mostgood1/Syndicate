@@ -212,6 +212,9 @@ def _halves_points(home: list[Any], away: list[Any], segment: str) -> tuple[floa
 R_NO_COMMENCE = "no_commence_time"
 R_NOT_STARTED = "not_started"
 R_NO_TEAMS = "no_team_names"
+# The NCAAF team registry CSV is absent (a checkout without data/): every name would read `team_unresolved`, which hides
+# that nothing was matched at all. Named separately 2026-12-24 (live-rail owner; the 12-24 time-of-game read lost an hour to it).
+R_NCAAF_REGISTRY_MISSING = "ncaaf_registry_missing"
 R_TEAM_UNRESOLVED = "team_unresolved"
 R_SCOREBOARD_UNAVAILABLE = "scoreboard_unavailable"
 R_GAME_NOT_FOUND = "game_not_found"
@@ -682,6 +685,12 @@ class EspnPopulationSettler:
         home_key = self._team_key(sport, [home_name])
         away_key = self._team_key(sport, [away_name])
         if not home_key or not away_key or home_key == away_key:
+            if sport == "ncaaf":
+                from syndicate.features.shared.ncaaf_team_registry import unambiguous_team_index
+
+                if not unambiguous_team_index():
+                    self.counters[f"ncaaf_registry_missing:{sport}"] += 1
+                    return None, R_NCAAF_REGISTRY_MISSING
             self.counters[f"team_unresolved:{sport}"] += 1
             return None, R_TEAM_UNRESOLVED
 
