@@ -51,3 +51,17 @@ Nothing run. The previous owner settled that the offset is applied in Q3; the re
     live_edge_context.py --flags flags.jsonl --cache-dir CACHE --sports ncaab,wncaab --context-out ctx.jsonl
     live_edge_prereg_1222.py --context ctx.jsonl            (B1F)
     live_edge_prereg_1222_spread.py --context ctx.jsonl --ledger-root ROOT   (S2F)
+
+## 5. The "state is older than the quote" oddity: explained, and it matters (12-24 ~10:30 AM CST)
+- **Not a stamp quirk.** `live_state_as_of` is the sim lane's ESPN fetch time (`ncaab/live_resim.py` `resume_from_summary`, as_of = `state.built_at`); the lane ticks
+  every 120 s (`SYNDICATE_NCAAB_LIVE_RESIM_INTERVAL_SECONDS`), so the state a row is priced on is a median 115 s old (p10 38, p90 256, all 117,305 priced
+  live spreads rows 12-08..12-21). Flags are no fresher (median 121 s). The lane-age gate (600 s) and the college end-game gate already refuse the worst.
+- **The S2 edge is concentrated in fresh states** (EXPLORATORY, post hoc, IN-SAMPLE: the same 359 flags / 175 games as the registered S2; outcomes of 12-08..12-21 only,
+  none forward): state age < 120 s: +21.9 pp hit-minus-fair [+15.1, +29.5] on 172 flags / 105 games; 120 s or older: +7.6 [+0.1, +15.4] on 187 / 104
+  (by 60 s bands: 0-60 +23.6, 60-120 +20.4, 120-180 +12.3, 180+ +3.2). The raw gap does NOT depend on state age (13.1-13.8 pp in every band): the model
+  is just right less often when its state is old.
+- **Registered before any forward outcome:** `scripts/live_edge_prereg_1224_spread_stateage.py` (2 tests): S2F flags split at 120 s, verdict on the fresh arm
+  (S2 bar, floor 60 games), stale arm and the contrast recorded. Graded once on or after 2027-01-05 with the other forward reads. Counts so far
+  (12-22 21Z..12-23): fresh 9 flags / 9 games, stale 5 / 5.
+- **Why it could matter:** if it holds, the cheap lever is a display ceiling on state age for the S2/B1 greens (no betting path), and the costlier one is a faster
+  ncaab re-sim tick, which costs CPU on a laptop with a 4 GB cap and is not proposed until the forward read.
