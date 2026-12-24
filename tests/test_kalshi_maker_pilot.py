@@ -348,3 +348,17 @@ def test_stake_to_cap_unreadable_cap_keeps_five(monkeypatch):
         raise RuntimeError("x")
 
     assert mp.stake_dollars(boom) == 5.0
+
+
+def test_a_guard_refusal_of_a_pilot_request_is_logged(monkeypatch, capsys):
+    from syndicate.features.shared import execution_guard
+
+    monkeypatch.setattr(execution_guard, "check_order",
+                        lambda *a, **k: {"allowed": False, "reason": "over_max_order_dollars"})
+    import pipeline.execute_portfolio as runner
+
+    monkeypatch.setattr(runner, "check_order", execution_guard.check_order, raising=False)
+    result, taker, maker = _run_live(monkeypatch, pilot=True)
+    out = capsys.readouterr().out
+    assert not taker and not maker
+    assert "MAKER_PILOT REFUSED reason=over_max_order_dollars" in out

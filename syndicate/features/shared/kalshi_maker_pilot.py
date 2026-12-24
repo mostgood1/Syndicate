@@ -395,6 +395,13 @@ def route(request: Any, *, now: _dt.datetime | None = None,
     return Routed(request=routed, submitter=wrap(maker_submitter()))
 
 
+def refused_line(request: Any, reason: str) -> str:
+    """The log line for a routed pilot request that `execution_guard.check_order` refused (nothing was sent)."""
+    return (f"[kalshi_maker_pilot] MAKER_PILOT REFUSED reason={reason}"
+            f" ticker={getattr(request, 'venue_ticker', None)}"
+            f" stake={getattr(request, 'requested_stake_dollars', None)}")
+
+
 def reconcile_line(row: Mapping[str, Any]) -> str | None:
     """`FILL` / `EXPIRE` for a pilot row whose status reconcile just changed, else None."""
     if row.get("execution_style") != EXECUTION_STYLE:
