@@ -148,6 +148,22 @@ def _cards_shell_read_only() -> bool:
     return str(os.environ.get("SYNDICATE_NBA_CARDS_SHELL_READ_ONLY") or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+NBA_CARDS_RESIM_NUMBERS_ENV = "SYNDICATE_NBA_CARDS_RESIM_NUMBERS"
+
+
+def nba_cards_resim_numbers_enabled() -> bool:
+    """Default OFF. On: the cards / live-lens page's full-game ML, ATS and total signals use the native re-sim lane's win probability,
+    margin and total (no number when the lane is missing, refused or older than 180 s) instead of the page formula, which scored about 0.03
+    Brier worse than the live market from the 3rd quarter on (findings_2026-12-24_nba_live_prior_ledger_and_served_margin.md).
+    Client-side display signals; no server reader of them traced."""
+    return str(os.environ.get(NBA_CARDS_RESIM_NUMBERS_ENV, "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+@nba_bp.context_processor
+def _nba_resim_flags():
+    return {"nba_cards_resim_numbers": nba_cards_resim_numbers_enabled()}
+
+
 @nba_bp.get("/cards")
 def cards():
     selected_date = _selected_date()

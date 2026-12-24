@@ -92,6 +92,7 @@
       date: {{ date|tojson }},
     };
   </script>
+  <script>window.__NBA_CARDS_RESIM_NUMBERS__ = {{ 'true' if nba_cards_resim_numbers is defined and nba_cards_resim_numbers else 'false' }};</script>
   <script src="{{ url_for('static', filename='nba/cards_source.js', v=asset_version) }}"></script>
 </body>
 </html>
