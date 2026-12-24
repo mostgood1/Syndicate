@@ -109,6 +109,11 @@ jobs:
       # x3). It was `continue-on-error` for exactly as long as it was red, and
       # no longer -- a permanently-tolerated failure is how a gate becomes
       # decoration.
+      # A committed merge-conflict marker pair in any tracked text file (2026-12-24: a PR branch briefly carried
+      # one in syndicate/blueprints/intelligence.py and nothing looked).
+      - name: No merge-conflict markers in tracked files
+        run: python scripts/check_conflict_markers.py
+
       - name: Ledger coherence (enforced -- lanes.md, todo.md, state.md)
         run: |
           python scripts/lane_identity_check.py
