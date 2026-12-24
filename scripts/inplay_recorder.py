@@ -70,6 +70,10 @@ SPORTS = {
     "nfl": {"odds": "americanfootball_nfl", "espn": "football/nfl"},
     # groups=80 = all FBS games, not ESPN's default featured/top-25 list.
     "ncaaf": {"odds": "americanfootball_ncaaf", "espn": "football/college-football", "espn_q": "&groups=80&limit=400"},
+    # OPT-IN ONLY (not in the default --sports): college basketball per-book in-play quotes, for the S2 / B1 "could the
+    # shown price be bet" probe (2026-12-24). groups=50 = all Division I games, not ESPN's featured list.
+    "ncaab": {"odds": "basketball_ncaab", "espn": "basketball/mens-college-basketball", "espn_q": "&groups=50&limit=400"},
+    "wncaab": {"odds": "basketball_wncaab", "espn": "basketball/womens-college-basketball", "espn_q": "&groups=50&limit=400"},
 }
 DONE_STATUS = {"STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_FORFEIT"}
 FULL_GAME = {"h2h", "spreads", "totals"}
