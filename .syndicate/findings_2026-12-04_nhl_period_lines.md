@@ -208,3 +208,37 @@ freeze, landing files). 1,370 obs / 91 games; skipped: 853 no ledger state withi
 - Caveats that stay: 853 quotes had no ledger state (join coverage, not outcome-filtered); the market is the median over books, not a price a bettor holds; one cell of 8
   was pre-registered, the rest are descriptive. Per the pre-registration a pass makes a DEFAULT-OFF build (ledger period rows carry state + fair, plus a live period-remainder
   price). That is a betting change for a later window with Amyn's LOAD YES. Nothing built or loaded here.
+
+## 2026-12-24 (later): could the passed cell be BET? EXPLORATORY second look at the SAME 84 games, plus the forward rule `[lane nhl-games-pregame-vs-close]`
+
+`scripts/nhl_live_period_totals_bet_read.py` (same strict obs; bet = the side the sim prefers; flat $1; game bootstrap CI95). `*` = that book still quotes the
+same line, both sides, at its next snapshot. Registered cell, 481 obs / 84 games: hit **0.790 against fair 0.677**.
+
+| | n | ROI best shown price | ROI DraftKings | DK, line still there |
+|---|---|---|---|---|
+| cell | 481 | +0.159 [+0.079, +0.245] | +0.106 [-0.004, +0.223] (n 252) | +0.221 [+0.058, +0.371] (n 107) |
+| best price, line still there | 143 | +0.191 [+0.063, +0.314] | | |
+| P1 / P2 / P3 (best) | 201 / 150 / 130 | +0.216 [+0.098, +0.323] / +0.052 [-0.073, +0.181] / +0.194 [+0.017, +0.382] | | |
+| gap < .03 / .03-.06 / > .06 (best) | 82 / 142 / 257 | +0.081 [-0.103, +0.269] / +0.158 / +0.185 | | |
+| under / over (best) | 430 / 51 | +0.148 [+0.065, +0.230] / +0.255 [-0.065, +0.575] | | |
+
+Fanatics quoted too rarely (n < 10). Reading: **90% of the bets are unders** and the edge lives there (hit 0.81 vs fair 0.70); the 51 overs are noise, and when the book's
+line is still there the overs LOSE (-0.56, n 19). P2 is flat. The "line still there" filter does not shrink the edge, so it is not mainly lines the book was about to pull.
+What it does not prove: one slate window (12 dates), correlated minutes inside a game (the bootstrap is by game), the best price is the max over books and can be a stale
+book, and DK is thin (252). Small gaps (< .03) carry nothing.
+
+**Reconciling "live period lines lose".** The loss Amyn was told about is the PRE-GAME served period pmfs (12-08..12-10 interim: dBrier +0.0064 [+0.0014, +0.0113], w* -1.7,
+period lambdas ~0.2 goals/game low, all in P1 and P2). This cell is a different object: the in-play REMAINDER, strict and late, where the goals so far are known and only
+<= 10 minutes of a low lambda are left. A low lambda costs the pregame price and HELPS an under on a late remainder, so the two readings do not contradict each other, but
+the cell may be partly "low lambda meets a late-period lull in goals the books price through". The shadow arm (scale 1.060/1.050/1.000) did not change the cell
+(-0.0158 vs -0.0162), so the lean is not the lambda level alone.
+
+**FORWARD RULE, registered 2026-12-24 for new games from 12-27 on (nothing from 12-11..12-22 counts).**
+- Cell: strict (no goal in the last 180 s), current period, at most half left, P1-P3 totals. Bet side = the sim's preferred side. Same script, same flags.
+- Read once on the first date with >= 60 games in the cell, or 2027-01-31, whichever is first.
+- PASS = (a) sim-minus-market Brier CI95 upper < 0 AND (b) ROI at the best shown price with the line still quoted > 0 with CI95 lower > 0 AND (c) worst leave-one-date-out
+  Brier < 0 AND (d) the under side alone passes (a)-(c). Overs are reported, never decisive.
+- A pass authorises only a default-off priced build and a proposal for a betting-change window with Amyn's LOAD YES. A fail closes the cell.
+- Until then: display only, off by default (`SYNDICATE_NHL_LIVE_PERIOD_REMAINDER`, `syndicate/features/nhl/live_period_remainder.py`: pure price + cell test, 4 tests). Wiring a
+  row into the live rail is the live rail owner's: it needs the state the ledger already has (state_period, state_clock_seconds, goals this period from the score, time since
+  the last score change, live_state_as_of <= 90 s old) and the frozen pregame period lambda for that game (`predictions_<date>.period_freeze.csv`, first write).
