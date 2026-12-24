@@ -26,3 +26,9 @@ def test_default_sports_unchanged():
     src = (pathlib.Path(rec.__file__)).read_text(encoding="utf-8")
     m = re.search(r'--sports", default="([^"]+)"', src)
     assert m and m.group(1) == "nba,nhl"
+
+
+def test_new_flags_exist_and_default_off():
+    src = pathlib.Path(rec.__file__).read_text(encoding="utf-8")
+    assert '"--max-credits", type=int, default=0' in src
+    assert '"--bookmakers", default=""' in src
