@@ -34,3 +34,17 @@ than the close. The 224 games are one season, so the dome split (-5.3 bias, an e
 `schedule_{season}.csv`. `tests/test_nfl_total_anchor.py` (off is byte-identical, on moves the total to the market, margin intact).
 Betting change if loaded: yes (pregame prices change). Load condition: Amyn's LOAD YES in a window, plus a forward grade of
 served anchored totals against the close on the first slate.
+
+## Follow-ups read the same day (same 224 games, same fleet files)
+
+**Dome total bias.** The engine has no roof term (grep of the sim and generator: none). Sim minus close: dome -3.24, outdoor +0.56;
+final minus close: dome +2.08, outdoor +1.04. So the market prices domes about 3.8 points above the sim. But the market itself
+under-prices domes: REG 2012-2026 (1,087 dome / 2,800 other games) final minus close is +1.28 higher in domes, CI95 [+0.38, +2.20],
+and decaying by season (2020 +3.9, 2021 +2.7, 2022 +2.6, 2023 +1.3, 2024 +0.05, 2025 +0.5, 2026 +1.0). Verdict: **no build.** A
+sim roof term would only restate what the close already carries, and the market anchor above removes the sim's dome miss. The
+residual dome edge is about a point and shrinking: a lead, not a bet.
+
+**Margin and moneyline vs the close** (2026 wk1-15, n=224): margin MAE sim 9.60 vs close 9.34, A-B +0.25 [-0.20, +0.71], w* +0.07
+[-0.36, +0.50]; home-win Brier sim 0.2182 vs devigged moneyline 0.2125, diff +0.0057 [-0.0089, +0.0198]. Not worse than the close
+at this n, and also no information beyond it (w* near 0). The cheat sheets' NFL spread rows still print "model 61-63% vs market 50-55%";
+that gap is probably as unreal as the totals' one. A "Not proven yet" label there is a lead for the cheat-sheets owner, not done here.
