@@ -1711,6 +1711,25 @@ def pick_too_early(card: Mapping[str, Any], *, sport: Any, now: Any) -> bool:
         return False
 
 
+#: NFL pregame totals (full game and segments), graded against the close: the sim's total is worse than the close and adds
+#: nothing to it (n=224, A-B +1.25 [+0.64, +1.82], w* -0.20 [-0.54, +0.16];
+#: `.syndicate/findings_2026-12-24_nfl_total_vs_close.md`). Its "model 71% vs market 50%" is a gap the sim invented.
+#: Display only: no row, EV, stake or pick changes. Absent key = ON; `off` turns it off.
+NFL_TOTAL_LABEL_ENV = "SYNDICATE_CHEATSHEET_NFL_TOTAL_LABEL"
+NFL_TOTAL_TRUST_NOTE = "Not a bet. Our game totals have been worse than the closing line this season."
+
+
+def nfl_total_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
+    """`check` with the "Not a bet" note first for an NFL total; any other line comes back unchanged."""
+    import os
+
+    if str(os.environ.get(NFL_TOTAL_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return check
+    if str(sport or "").strip().lower() != "nfl" or not str(market or "").strip().lower().startswith("totals"):
+        return check
+    return {**check, "reasons": [NFL_TOTAL_TRUST_NOTE, *(check.get("reasons") or [])]}
+
+
 def hold_out_line(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
     """`check` (a `game_line_check`) with a would-be "value" total stamped `held_out` for a listed sport."""
     if check.get("verdict") == "value" and held_out_market(sport, market):
