@@ -35,7 +35,7 @@ Fragility: of 19 post-11-09 dates, 4 carry 150 of 204 games. Leaving out 11-28 a
 Against the strict feed's bar (CI upper < 0, LODO < 0, >= 60 games, >= 5 dates) the post-11-09 population passes by my read; the fleet feed reports 41 games for 11-26..12-23 where I count 89-90 on ESPN finals, so its finals source looks to be missing about half the games. To check next, on the fleet side.
 
 ## Time in game (the user's question), same population, 11-09 on
-G5 (quote <= 30 s, gap >= 10), hit - fair by share of regulation elapsed: Q1 +11.7 pp [+1.6, +21.3] (119 games), Q2 +14.2 [+5.6, +22.7], Q3 +14.0 [+6.7, +21.4], Q4 +10.6 [+5.2, +15.9]. For NCAAF totals the edge is flat across the game; no quarter stands out. The pre-11-09 ledger rows carry no period or clock, so no time read exists for them. The same slice is owed for college basketball (halves and minutes left).
+G5 (quote <= 30 s, gap >= 10), hit - fair by share of regulation elapsed: Q1 +11.7 pp [+1.6, +21.3] (119 games), Q2 +14.2 [+5.6, +22.7], Q3 +14.0 [+6.7, +21.4], Q4 +10.6 [+5.2, +15.9]. For NCAAF totals the edge is flat across the game; no quarter stands out. CORRECTION: the ledger first carries `state_period`/`state_clock_seconds` on 11-17, so this slice covers 11-17 on only (the 11-14, 11-21 and 11-28 Saturdays are in the totals above but not in the quarter rows where the period is null), and no time read exists for earlier rows. The same slice is owed for college basketball (halves and minutes left).
 
 ## Verdict
 1. The registry PROVEN_LOSES row is stale, measured on 75 games of 09-14 with a different metric and no refresh. It does not describe the rows G5 selects.
@@ -47,3 +47,23 @@ G5 (quote <= 30 s, gap >= 10), hit - fair by share of regulation elapsed: Q1 +11
 `strict_live_cells.final_for` matched teams on the first 7 characters of the normalised name. The ledger carries the odds feed's full name ("Utah Utes"); a board chip with the school alone ("Utah", "Iowa", "Ohio", "Toledo", "Akron", "Tulsa") normalises to under 7 characters, so `utah` never equals `utahute`. Replaying the rule offline on 90 games from 11-26..12-23 with ESPN `location` names as the chip name: the old rule matches 43 (the feed read 41), the new rule 82. With ESPN short names (e.g. "Jax State") the new rule gets 69, the rest need an alias. I could not read the board chips themselves (read-only ssh has no HTTP), so the chip spelling is the inferred part; the match counts are measured.
 Fix in this PR: containment match (4+ chars on the shorter side), both teams required, the longest shared name wins, an ambiguous pair returns no final, and every cell now records `finals_unmatched` / `events_seen` and the log line prints them. It changes grades only by adding games the feed was dropping. Other sports: NCAAB/WNCAAB/NBA/NHL graded 988/351/183/201 games against 1,434/455/220/234 ledger events over a window a few days wider, so none looks as bad, but only the new counter will say; read it after the next fleet load.
 Bias note: games lost to a name mismatch are not random (short school names, mostly mid-major and Group of Five), and G5 itself is a mostly Group of Five rule.
+
+## What loaded around 11-08 (coordinator ask 3)
+The first bad Saturday is 11-07 (Brier +0.12), the first good one 11-14; the only NCAAF games between are 6 or fewer a day, so the cause cannot be isolated from the data. Candidates, none proven:
+- **Ledger schema v5 -> v6 (11-11) -> v7 (11-13):** v5 through 11-10, v6 on 11-11/12, v7 from 11-13. A schema bump means the writer changed; I did not diff them.
+- **Live lane-age gate ON** (BC-004, 11-08 00:43Z, refresh-worker TERM): it measured 0 NCAAF refusals on its first builds, so it is the weakest candidate.
+- **#791 NCAAF alias join** (`0fe6631d7`, loaded 11-12 15:25Z): before it, a game whose ESPN team name differed from the odds feed's got no live lane. That is the strongest mechanism I can name, and the only candidate that is NCAAF-specific. To test: re-read G5 pre-11-12 split by games the alias fix would have joined.
+- **#795 college team-name fix** (11-12 22:02Z), **#792 midnight pulls** (11-12 live-odds-worker), **quote ceiling 120 s** (`0f6e4a723`, 11-11; G5 already needs 30 s, so unlikely).
+- **Not a code change:** the model's in-season ratings sharpen as the season goes, so part of the break may be season phase.
+BC-005..BC-008 are NCAAB-only; there is no NCAAF betting-change entry in the window.
+
+## G5 on NEW games: pre-registered rule (written 2026-12-24 before any of these games are graded)
+- **Population:** NCAAF full-game live totals, ledger dates >= 2026-12-24, STRICT, quote <= 30 s, gap >= 10, deduped per (game, line, score). Finals: ESPN, matched by the fixed `final_for` (report `finals_unmatched`; more than 10% unmatched voids the read until fixed).
+- **Expected volume:** about 40-55 games to the 01-19 title game (bowls and the playoff). The 60-game bar will not be reached this season, so the rule is graded on what exists.
+- **Interim read: 2027-01-05** (with the other 01-05 evaluations), reported as numbers only, no status change.
+- **Final read: 2027-01-20**, the morning after the title game's ledger day closes.
+- **KEEP (probation continues, tier unchanged):** Brier gap CI upper < 0 (game bootstrap, 2,000, seed 7) AND hit - fair CI lower > 0, with >= 30 games, >= 8 dates and leave-one-date-out < 0 on both.
+- **REVOKE the rail green:** Brier gap CI lower > 0 OR hit - fair CI upper < 0, on >= 20 games.
+- **Otherwise:** green stays labelled "short record" and carries no stake credit; the 11-09-on games are NOT counted again.
+- Bowl games differ from the regular season (opt-outs, layoffs, neutral sites), so a pass supports only bowl-and-playoff use until next season's regular-season games arrive.
+- Whatever the verdict, the registry's static PROVEN_LOSES row is re-measured against the whole 11-09-on regime before the shared grade goes ON for this cell.
