@@ -2538,6 +2538,64 @@ def align_news(sheet: dict[str, Any]) -> dict[str, int]:
     return {"kept": len(kept), "dropped_off_sheet": dropped_off, "dropped_no_change": no_change}
 
 
+#: SYNDICATE PICKs, graded 11-13..12-23 against the fair price the pick was shown with (hit rate minus `p_market`, points;
+#: 95% interval resampled by game; `scripts/review_cheat_sheets.py` method, postmortem rows, 4,345 graded bets). The sim's
+#: own claim on those same picks is +3 to +15 points over the market; the realized gap is below, and no sport's interval
+#: separates it from zero except the two cells marked. Display only: no pick, EV, stake or section changes. Absent key = ON
+#: (the laptop's web reload cannot add a setting); `off` turns it off. A sport or market with no measured row prints nothing.
+PICK_MODEL_TRACK_ENV = "SYNDICATE_CHEATSHEET_PICK_MODEL_TRACK"
+PICK_MODEL_TRACK_SINCE = "11-13"
+#: (sport, market or None) -> (points over the fair, low, high, graded bets)
+PICK_MODEL_TRACK: dict[tuple[str, str | None], tuple[float, float, float, int]] = {
+    ("nba", None): (-5.9, -13.3, 2.3, 182),
+    ("nba", "player_rebounds"): (-16.9, -30.2, -2.7, 46),
+    ("ncaaf", None): (1.1, -5.6, 7.7, 301),
+    ("nfl", None): (0.5, -9.3, 12.3, 71),
+    ("nhl", None): (0.9, -3.7, 5.4, 518),
+}
+
+
+def pick_model_track(pick: Mapping[str, Any]) -> dict[str, str] | None:
+    """The sim's claim on a SYNDICATE PICK beside what such picks have actually done against the market, or None.
+
+    Only a pick the sim backs carries one (a PRICE PLAY makes no sim claim). A sport or market without a measured row,
+    or a pick with no sim number, gets nothing. Tone `against` when the realized interval sits entirely below zero,
+    else `ctx`: it never calls a pick good or hides one.
+    """
+    import os
+
+    if str(os.environ.get(PICK_MODEL_TRACK_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return None
+    if str(pick.get("label") or "") != "SYNDICATE PICK":
+        return None
+    pm, pk = pick.get("p_model"), pick.get("p_market")
+    if not isinstance(pm, (int, float)) or not isinstance(pk, (int, float)):
+        return None
+    sport = str(pick.get("sport") or "").lower()
+    market = str(pick.get("market") or "").strip().lower().replace(" ", "_")
+    cell = PICK_MODEL_TRACK.get((sport, market)) or PICK_MODEL_TRACK.get((sport, None))
+    if cell is None:
+        return None
+    pts, lo, hi, n = cell
+    claim = round(100 * (float(pm) - float(pk)))
+    word = "points over the fair price" if pts >= 0 else "points under the fair price"
+    text = (f"The sim says {claim:+d} points over the market. Syndicate picks like this have hit {abs(pts):.0f} {word} "
+            f"since {PICK_MODEL_TRACK_SINCE} ({n} bets, {lo:+.0f} to {hi:+.0f}). "
+            + ("They have trailed the market." if hi < 0 else "Not proven yet. Don't bet this on our number alone."))
+    return {"text": text, "tone": "against" if hi < 0 else "ctx"}
+
+
+def _stamp_pick_model_track(picks: list[dict[str, Any]], sport: str) -> None:
+    """READ-TIME, so a sheet built before this shipped carries it. Display only; never raises into the page."""
+    try:
+        for p in picks:
+            note = pick_model_track({**p, "sport": p.get("sport") or sport})
+            if note is not None:
+                p["model_track"] = note
+    except Exception:  # noqa: BLE001
+        return
+
+
 def _stamp_live_verdict(picks: list[dict[str, Any]], day: str) -> None:
     """The LIVE BUYER's verdict on each pick (#861 step 3b, `live_verdict`), joined on the board's own `pick_id`.
 
@@ -2678,6 +2736,7 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
                 if p["result"] is None and pick_result_key(p) in pick_void:
                     p["result_note"] = void_label(pick_void[pick_result_key(p)])
         _stamp_live_verdict(picks, day)
+        _stamp_pick_model_track(picks, sport)
         doc["picks"] = picks
         tickets = with_posted_sgps(sheet.get("sgp") or [], posted)   # posted parlays stay and lead (2026-10-17)
         if rec is not None:                              # the parlays graded from this day's results (2026-10-17)
