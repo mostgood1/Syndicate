@@ -51,3 +51,10 @@ for surface-consistency-oversight (its lane holds those files).
 Not traced (too wide for one read): `scripts/refresh_odds_sources.py`, `syndicate/features/intelligence_audit.py`, `layer2_shortlist.py`. Other sports that rewrite
 after the games (from existing notes, for their owners): NBA sims "rewritten after tip" (15 of 133 on 12-07), NCAAF/NFL week sim files rewritten after kickoff
 (each week's last write on its Saturday), MLB `daily_summary` post-first-pitch re-sims.
+
+## Live moneyline green re-grade by era (2026-12-24, scripts/nhl_live_ml_cell_regrade.py)
+Rule: full-game live h2h, |model-fair| >= 10 pp, quote <=120 s, strict producer, one row per (game,line,score), api-web finals. dBrier = model minus market fair (negative = model better).
+- All 388 rows: -0.0117 [-0.0292,+0.0069]. Before 12-08: -0.0248 [-0.0441,-0.0049] (225 rows/126 games, worst LODO -0.0201). From 12-08: +0.0065 [-0.0268,+0.0398] (163 rows/85 games, LODO +0.0133). 11-24..12-07: -0.0365 [-0.0568,-0.0141].
+- Post minus pre: +0.0313 [-0.0056,+0.0716] (game bootstrap). Gap size and rows per game unchanged, so the cell did not change shape.
+- Intermission-resume rows after 12-08: 3 (2% of cell). Item P is not the explanation. Not tested: rail shown-edge shrink / green fresh-quote switch (12-07/12-08), model coverage rise.
+- Reading: the edge was real-looking before 12-08 and is gone after, but the drop itself is not significant. Registered 12-23 FAIL stands.
