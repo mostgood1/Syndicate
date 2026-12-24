@@ -21,3 +21,10 @@ Two parts:
  b) usage flattening even at right minutes (SGA -6.2, Mitchell -4.9; Jokic +1.7): shot share is 0.8x(0.75 log1p(rate)+0.25 minutes)+0.2 log1p(pred_pts)
     (`engine._player_usage_weights`, `_loop_shot_share`). Removing log1p and going rate-only moved Giannis 13.7 -> 13.3 (no help), so the compression is not the whole story; cause of (b) NOT found.
 Not changed: mechanism changes need a refit (model_engine_standard).
+
+## 3. Anchor test (pre-registered, `prereg_2026-12-23_nba_sim_anchor.md`): FAILS part 1, so no pass
+Replay of all 215 games 11-18..12-20 (`scripts/replay_nba_sim_anchor.py`, scored by `scripts/score_nba_sim_anchor.py`). Held-out 12-04..12-20, 100 games.
+- Player points MAE vs actual: A 5.72, C-A -0.14 [-0.26, -0.04] (better).
+- Game lines vs the pregame consensus in game_odds (NOT a confirmed close): |total-line| A 3.60, C-A +4.78 [+3.80, +5.74]; |margin-line| C-A +0.20 [-0.44(approx), +0.97]. The anchor breaks the team total
+  (scaling per-player shot weights moves the sim's team total by up to 29-36 points on some games although the targets are unchanged), so part 1 fails.
+- Part 2 (live props vs books) and the starter-fix arm were NOT built. Result: not a pass; anchor stays off.
