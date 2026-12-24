@@ -1801,6 +1801,33 @@ def hold_out_line(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, A
     return check
 
 
+#: NCAAF full-game spreads, totals and moneylines, graded pregame against the close (DraftKings, Pinnacle checked the
+#: same), 2026 FBS vs FBS, weeks 1-15, n=578 (`scripts/read_ncaaf_pregame_vs_close.py`,
+#: `.syndicate/findings_2026-12-24_ncaaf_pregame_vs_close.md`): margin MAE sim minus close +0.90 [+0.49, +1.31], total
+#: +1.64 [+1.12, +2.13], home-win Brier +0.0118 [+0.0030, +0.0206]. The blend weight on our number beyond the close is
+#: indistinguishable from zero (margin +0.05 [-0.20, +0.28], total -0.10 [-0.25, +0.06], moneyline +0.07 [-0.24, +0.39]).
+#: Bowl games are only 18 of those, so the bowl read is the season's, not its own. Display only: no row, EV, stake or
+#: pick changes. Absent key = ON (the laptop's web reload cannot add a setting); `off` turns it off.
+NCAAF_GAME_LINE_LABEL_ENV = "SYNDICATE_CHEATSHEET_NCAAF_GAME_LINE_LABEL"
+NCAAF_GAME_LINE_TRUST_NOTE = "Not a bet. Our college football lines have been worse than the closing line this season."
+
+
+def ncaaf_game_line_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
+    """`check` with the "Not a bet" note first for an NCAAF full-game spread, total or moneyline; else unchanged.
+
+    Idempotent: the build and the read-time page payload both apply it."""
+    import os
+
+    if str(os.environ.get(NCAAF_GAME_LINE_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return check
+    if str(sport or "").strip().lower() != "ncaaf" or str(market or "").strip().lower() not in GAME_MARKETS:
+        return check
+    reasons = list(check.get("reasons") or [])
+    if reasons and reasons[0] == NCAAF_GAME_LINE_TRUST_NOTE:
+        return check
+    return {**check, "reasons": [NCAAF_GAME_LINE_TRUST_NOTE, *reasons]}
+
+
 # EXCHANGE PRICES ON THE VALUE ROWS (`SYNDICATE_SHEETS_VENUE_PRICES`, absent = off; cross-area unify item 3, 2026-12-08).
 # A manual Value bet is shopped against Kalshi and Polymarket first: each Value prop and game line carries what the
 # exchanges price it at, read from execution's per-line artifact (`venue_line_probs`, itself behind
@@ -2658,8 +2685,9 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
             shown["card_id"] = cid
             if isinstance(shown.get("check"), Mapping):
                 # READ-TIME too, so a sheet built before the label shipped carries it (web-only load).
-                shown["check"] = nba_game_line_label(sport, shown.get("market"), nhl_game_line_label(
-                    sport, shown.get("market"), nfl_total_label(sport, shown.get("market"), dict(shown["check"]))))
+                shown["check"] = ncaaf_game_line_label(sport, shown.get("market"), nba_game_line_label(
+                    sport, shown.get("market"), nhl_game_line_label(
+                        sport, shown.get("market"), nfl_total_label(sport, shown.get("market"), dict(shown["check"])))))
             lines.append(shown)
         for line in lines:
             if line["card_id"] in posted_lines:
