@@ -142,13 +142,25 @@ def name_match(a: str, b: str) -> bool:
     return len(short) >= 4 and long_.startswith(short)
 
 
-def final_for(fin, d, home, away):
+LOOSE_ENV = "SYNDICATE_STRICT_FINALS_LOOSE_MATCH"
+
+
+def loose_match_on() -> bool:
+    """DEFAULT OFF. Loose matching roughly doubles the NCAAF games the cells grade, which flips cells to a strict PASS
+    (replayed 2026-12-24: NCAAF G5 and NCAAF totals both pass with the full games). The cells feed the shared grade
+    (SHADOW today) that the rail tier and Bet slip read when a surface goes ON, so turning this on is a betting
+    change and waits for a window (todo list for 01-05)."""
+    return str(os.environ.get(LOOSE_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}
+
+
+def final_for(fin, d, home, away, loose: bool | None = None):
+    loose = loose_match_on() if loose is None else loose
     hn, an = norm(home), norm(away)
     day = dt.date.fromisoformat(d)
     best: dict = {}
     for dd in (d, str(day + dt.timedelta(days=1)), str(day - dt.timedelta(days=1))):
         for h, a, hs, as_ in fin.get(dd, []):
-            if name_match(h, hn) and name_match(a, an):
+            if (name_match(h, hn) and name_match(a, an)) if loose else (h[:7] == hn[:7] and a[:7] == an[:7]):
                 # the longer the shared name, the better the match: "miamioh" beats "miami" for "miamiohredhawks"
                 score = min(len(h), len(hn)) + min(len(a), len(an)) + (1000 if (h == hn and a == an) else 0)
                 best.setdefault(score, set()).add((hs, as_))
@@ -196,6 +208,8 @@ def observations(rows, fin, stats: dict | None = None) -> list[dict]:
             if stats is not None:
                 stats["events"] = stats.get("events", 0) + 1
                 stats["unmatched"] = stats.get("unmatched", 0) + (cache[ev] is None)
+                stats["unmatched_if_loose"] = stats.get("unmatched_if_loose", 0) + (
+                    final_for(fin, d, home, away, loose=True) is None)
         if cache[ev] is None:
             continue
         y = outcome(mk, cache[ev][0], cache[ev][1], L)
@@ -270,6 +284,7 @@ def main(argv=None) -> int:
             if g:
                 cells[f"{sport}|{mk}|full|live"] = {**g, "as_of": as_of, "source": "strict_live_cells",
                                                     "finals_unmatched": stats.get("unmatched", 0),
+                                                    "finals_unmatched_if_loose": stats.get("unmatched_if_loose", 0),
                                                     "events_seen": stats.get("events", 0)}
         for rid, (rs, rm, pred) in RAIL_RULES.items():
             if rs == sport:
@@ -278,7 +293,8 @@ def main(argv=None) -> int:
                     rails[rid] = {**g, "cell_key": f"{rs}|{rm}|full|live", "as_of": as_of,
                                   "source": "strict_live_cells"}
         print(f"[strict_live_cells] {sport}: {len(obs)} graded rows; finals unmatched for "
-              f"{stats.get('unmatched', 0)} of {stats.get('events', 0)} games", flush=True)
+              f"{stats.get('unmatched', 0)} of {stats.get('events', 0)} games "
+              f"({stats.get('unmatched_if_loose', 0)} with {LOOSE_ENV}=on)", flush=True)
     doc = {"version": 1, "generated_at": as_of, "window": {"start": str(start), "end": str(end)},
            "rule": {"strict": "live_state_as_of <= quote_updated_at", "max_quote_age_s": MAX_QUOTE_AGE,
                     "pass": f"CI upper < 0, LODO < 0, >= {PASS_MIN_GAMES} games, >= {PASS_MIN_DATES} dates",

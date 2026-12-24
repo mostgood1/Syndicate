@@ -40,7 +40,8 @@ def test_strict_ok_parses_mixed_time_formats():
 
 
 def test_final_for_matches_school_only_name_and_refuses_ambiguity():
-    from scripts.evaluation_feeds.strict_live_cells import final_for, norm
+    from scripts.evaluation_feeds.strict_live_cells import final_for as _ff, norm
+    final_for = lambda *a: _ff(*a, loose=True)
     fin = {"2026-11-28": [(norm("Utah"), norm("Iowa"), 24.0, 17.0),
                           (norm("Miami"), norm("Ohio"), 10.0, 3.0),
                           (norm("Miami (OH)"), norm("Ohio"), 31.0, 28.0)]}
@@ -50,3 +51,9 @@ def test_final_for_matches_school_only_name_and_refuses_ambiguity():
     assert final_for(fin, "2026-11-28", "Miami Hurricanes", "Ohio Bobcats") == (10.0, 3.0)
     fin["2026-11-28"].append((norm("Miami"), norm("Ohio"), 7.0, 6.0))  # two finals the names cannot tell apart
     assert final_for(fin, "2026-11-28", "Miami Hurricanes", "Ohio Bobcats") is None
+
+
+def test_loose_matching_is_off_by_default():
+    fin = {"2026-11-28": [(s.norm("Utah"), s.norm("Iowa"), 24.0, 17.0)]}
+    assert s.final_for(fin, "2026-11-28", "Utah Utes", "Iowa Hawkeyes") is None
+    assert s.final_for(fin, "2026-11-28", "Utah Utes", "Iowa Hawkeyes", loose=True) == (24.0, 17.0)
