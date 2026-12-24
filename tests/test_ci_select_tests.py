@@ -108,3 +108,37 @@ def test_a_source_edit_also_runs_the_tests_that_scan_the_source_tree():
 def test_a_test_only_change_does_not_pull_in_the_scan_tests():
     res = sel.classify(["tests/test_ci_select_tests.py"])
     assert res["mode"] == "targeted" and res["tests"] == "tests/test_ci_select_tests.py", res
+
+
+def _fake_repo(tmp_path, monkeypatch, files):
+    for rel, text in files.items():
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="")
+    monkeypatch.setattr(sel, "REPO", str(tmp_path))
+
+
+SCAN = "from pathlib import Path\ndef test_x():\n    list(Path('scripts').glob('*.py'))\n"
+
+
+def test_a_standalone_script_runs_only_the_scan_tests_not_the_full_suite(tmp_path, monkeypatch):
+    _fake_repo(tmp_path, monkeypatch, {"scripts/read_thing.py": "print(1)\n", "tests/test_scan.py": SCAN,
+                                       "tests/test_other.py": "def test_y():\n    pass\n"})
+    res = sel.classify(["scripts/read_thing.py"], tests=["tests/test_scan.py", "tests/test_other.py"])
+    assert res["mode"] == "targeted" and res["tests"] == "tests/test_scan.py", res
+
+
+def test_a_script_another_file_names_or_imports_stays_full(tmp_path, monkeypatch):
+    _fake_repo(tmp_path, monkeypatch, {"scripts/read_thing.py": "print(1)\n", "tests/test_scan.py": SCAN,
+                                       "syndicate/runner.py": "import subprocess\nsubprocess.run(['python', 'scripts/read_thing.py'])\n"})
+    assert sel.classify(["scripts/read_thing.py"], tests=["tests/test_scan.py"])["mode"] == "full"
+
+
+def test_a_script_with_a_syntax_error_stays_full(tmp_path, monkeypatch):
+    _fake_repo(tmp_path, monkeypatch, {"scripts/broken_thing.py": "def (:\n", "tests/test_scan.py": SCAN})
+    assert sel.classify(["scripts/broken_thing.py"], tests=["tests/test_scan.py"])["mode"] == "full"
+
+
+def test_an_unreferenced_module_outside_scripts_stays_full(tmp_path, monkeypatch):
+    _fake_repo(tmp_path, monkeypatch, {"syndicate/features/x/lonely_module.py": "x = 1\n", "tests/test_scan.py": SCAN})
+    assert sel.classify(["syndicate/features/x/lonely_module.py"], tests=["tests/test_scan.py"])["mode"] == "full"
