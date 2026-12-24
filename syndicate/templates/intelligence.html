@@ -536,6 +536,8 @@
   // Green by graded group + its reason (SYNDICATE_RAIL_EDGE_REASONS; absent = on): liveRailCellGrade in that block.
   const RAIL_EDGE_REASONS_ON = {{ 'false' if rail_edge_reasons_enabled is defined and not rail_edge_reasons_enabled else 'true' }};
   // Green only on a price that saw the game state (SYNDICATE_LIVE_GREEN_FRESH_QUOTE; absent = off): liveRailFreshQuoteOk.
+  // Honest pregame edge (SYNDICATE_BOARD_HONEST_EDGE; absent = null = nothing new is shown): {a, b} of honest_edge.py.
+  const BOARD_HONEST_EDGE = {{ (board_honest_edge if board_honest_edge is defined and board_honest_edge else none)|tojson }};
   const RAIL_GREEN_FRESH_QUOTE_ON = {{ 'true' if rail_green_fresh_quote_mode is defined and rail_green_fresh_quote_mode == 'on' else 'false' }};
   function isoDatePlusDays(isoDate, days) {
     if (!isoDate) return "";
@@ -6125,6 +6127,28 @@
     return `<div class="board-blotter__fair" title="No-vig fair price across the books quoting this market">${escapeHtml(formatAmerican(fair))}</div>${holdText}`;
   }
 
+  // HONEST EDGE (default off, web only, read time): the claimed EV after the no-vig fair's measured overstatement
+  // (honest_edge.py; 24,492 graded pregame Suggested picks: claimed +3.2%, closing price +2.2%, realized about 0).
+  function honestEdgeValue(item) {
+    if (!BOARD_HONEST_EDGE || itemIsLiveForPriceAge(item)) return null;
+    const quote = itemQuote(item);
+    const price = firstNumeric(quote?.price, item?.price);
+    const fair = firstNumeric(quote?.fair_probability, item?.fair_probability);
+    if (price === null || fair === null || !(fair > 0 && fair < 1) || price === 0) return null;
+    const dec = price > 0 ? 1 + price / 100 : 1 + 100 / Math.abs(price);
+    const adj = Math.min(0.995, Math.max(0.005, fair + BOARD_HONEST_EDGE.a + BOARD_HONEST_EDGE.b * fair));
+    return 100 * (adj * dec - 1);
+  }
+  function renderBlotterHonestEdge(item) {
+    const h = honestEdgeValue(item);
+    if (h === null) return "";
+    const whole = Math.round(h);
+    // At long odds the shift multiplies by a big payout and the fit is thin there: say "or worse" instead of a precise loss.
+    const words = whole <= -5 ? "-5% or worse" : (whole === 0 ? "about 0%" : `about ${whole > 0 ? "+" : ""}${whole}%`);
+    const range = whole <= -5 ? "" : " (&plusmn;2)";
+    const title = "Our price edge after normal closing drift and the market's usual bias toward long odds. Measured on 24,492 graded pregame Suggested picks: claimed +3.2%, the same price against the closing line +2.2%, realized about 0%. Treat it as roughly this number, give or take 2 points.";
+    return `<div><span class="board-blotter__field" title="${escapeHtml(title)}">after normal closing drift: ${escapeHtml(words)}${range}</span></div>`;
+  }
   function renderBlotterEv(item) {
     const ev = evShownValue(item);
     if (!Number.isFinite(ev)) return '<span class="board-blotter__muted">&mdash;</span>';
@@ -6133,7 +6157,7 @@
     // only with SYNDICATE_CELL_CALIBRATION_DISPLAY on). The cell's own number is unchanged.
     const calEv = numeric(item && item.model_ev_cal_pct);
     const calNote = calEv !== null ? ` · our calibrated sim's EV at this price: ${calEv > 0 ? "+" : ""}${calEv.toFixed(1)}%` : "";
-    return `<span class="board-blotter__ev board-blotter__ev--${tone}" title="Expected value against the no-vig fair price${escapeHtml(calNote)}">${ev > 0 ? "+" : ""}${ev.toFixed(1)}%</span>${renderBlotterEvFee(item)}`;
+    return `<span class="board-blotter__ev board-blotter__ev--${tone}" title="Expected value against the no-vig fair price${escapeHtml(calNote)}">${ev > 0 ? "+" : ""}${ev.toFixed(1)}%</span>${renderBlotterEvFee(item)}${renderBlotterHonestEdge(item)}`;
   }
 
   function renderBlotterAge(item) {
