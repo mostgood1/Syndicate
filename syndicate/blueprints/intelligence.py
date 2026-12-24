@@ -3246,7 +3246,7 @@ def intelligence_home():
             rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
             rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
             board_honest_edge=_board_honest_edge(),
-        rail_held_rules=_rail_held_rules(),
+            rail_held_rules=_rail_held_rules(),
             board_row_window=_board_row_window(),
             board_render_coalesce=_board_render_coalesce(),
             initial_intelligence_today_iso=central_today_iso(),
