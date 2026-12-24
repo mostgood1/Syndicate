@@ -200,7 +200,12 @@ def bettable_prices(book_prices: Mapping[str, Any] | None) -> dict[str, int]:
     return out
 
 
-def best_bettable(book_prices: Mapping[str, Any] | None) -> tuple[str, int] | None:
+def best_bettable(
+    book_prices: Mapping[str, Any] | None,
+    *,
+    effective_prob: Any = None,
+    runner_up: dict | None = None,
+) -> tuple[str, int] | None:
     """Best price among books we can bet, or None when none of them quote it.
 
     None is a REAL and load-bearing answer, not an error. 9 of the 27 offending
@@ -217,6 +222,27 @@ def best_bettable(book_prices: Mapping[str, Any] | None) -> tuple[str, int] | No
     priced = bettable_prices(book_prices)
     if not priced:
         return None
+    if effective_prob is not None:
+        # CHOOSE BY COST AFTER FEES (default off). `effective_prob(book, price)` is the implied probability plus the
+        # venue's fee per contract, so an exchange whose raw price is best but whose fee takes more than the gap
+        # loses to a slightly worse sportsbook price. Lower is better; ties keep DEFAULT_BOOKS order. The
+        # runner-up is written to `runner_up` so the effect of the choice can be measured.
+        scored: list[tuple[float, int, str, int]] = []
+        for order, book in enumerate(DEFAULT_BOOKS):
+            price = priced.get(book)
+            if price is None:
+                continue
+            try:
+                cost = float(effective_prob(book, price))
+            except Exception:  # noqa: BLE001 -- an unreadable fee falls back to the raw price below
+                scored = []
+                break
+            scored.append((cost, order, book, price))
+        if scored:
+            scored.sort()
+            if runner_up is not None and len(scored) > 1:
+                runner_up.update({"bookmaker": scored[1][2], "price": scored[1][3]})
+            return scored[0][2], scored[0][3]
     best_book: str | None = None
     best_price: int | None = None
     for book in DEFAULT_BOOKS:  # iterate the ORDER, so ties are deterministic
