@@ -203,6 +203,31 @@ def nhl_prop_trust_note(row: Mapping[str, Any]) -> str | None:
     return None
 
 
+#: NHL pregame GAME LINES (full-game moneyline, puck line, total), graded against the pregame close (the last quote at or
+#: before puck drop, consensus of de-vigged books; `.syndicate/findings_2026-12-24_nhl_pregame_vs_close.md`, 595 games,
+#: 82 dates, CI by game). The sim adds nothing the close lacks: moneyline Brier(sim - close) +0.0036 [+0.0001, +0.0073]
+#: with w* -0.20 [-0.90, +0.48]; total level MAE -0.007 [-0.034, +0.019]; the puck line has no edge. So a "model X% vs
+#: market Y%" gap on these rows is not evidence. Display only: no row, EV, stake or pick changes. Absent key = ON (the
+#: laptop's web reload cannot add a setting); `off` turns it off.
+NHL_GAME_LINE_LABEL_ENV = "SYNDICATE_CHEATSHEET_NHL_GAME_LINE_LABEL"
+NHL_GAME_LINE_UNPROVEN_NOTE = "Not proven yet. Don't bet this on our number alone."
+
+
+def nhl_game_line_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
+    """`check` with the "Not proven yet" note first for an NHL full-game line; anything else comes back unchanged.
+    Idempotent: the build and the read-time page payload both apply it."""
+    import os
+
+    if str(os.environ.get(NHL_GAME_LINE_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return check
+    if str(sport or "").strip().lower() != "nhl" or str(market or "").strip().lower() not in GAME_MARKETS:
+        return check
+    reasons = list(check.get("reasons") or [])
+    if reasons and reasons[0] == NHL_GAME_LINE_UNPROVEN_NOTE:
+        return check
+    return {**check, "reasons": [NHL_GAME_LINE_UNPROVEN_NOTE, *reasons]}
+
+
 #: NBA lined props, graded pregame against the books' de-vigged consensus (scripts/grade_nba_props_vs_market.py, sheet
 #: rows 2026-10-20..12-22, 11,736 settled rows; findings_2026-12-23_nba_props_vs_market.md). Brier(model) - Brier(book),
 #: CI clustered by date: no lined market is significantly worse than the book, and none is better. Every one spans zero
@@ -1711,6 +1736,42 @@ def pick_too_early(card: Mapping[str, Any], *, sport: Any, now: Any) -> bool:
         return False
 
 
+#: NFL pregame totals (full game and segments), graded against the close: the sim's total is worse than the close and adds
+#: nothing to it (n=224, A-B +1.25 [+0.64, +1.82], w* -0.20 [-0.54, +0.16];
+#: `.syndicate/findings_2026-12-24_nfl_total_vs_close.md`). Its "model 71% vs market 50%" is a gap the sim invented.
+#: Display only: no row, EV, stake or pick changes. Absent key = ON; `off` turns it off.
+NFL_TOTAL_LABEL_ENV = "SYNDICATE_CHEATSHEET_NFL_TOTAL_LABEL"
+NFL_TOTAL_TRUST_NOTE = "Not a bet. Our game totals have been worse than the closing line this season."
+
+
+NFL_LINE_UNPROVEN_NOTE = "Not proven yet. Don't bet this on our number alone."
+
+
+def nfl_total_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
+    """`check` with a trust note first for an NFL game line; any other line comes back unchanged.
+
+    Totals: "Not a bet" (worse than the close, n=224). Full-game spreads and moneylines: "Not proven yet" (2026 wk1-15
+    n=224: margin A-B +0.25 [-0.20, +0.71], w* +0.07 [-0.36, +0.50]; home-win Brier +0.0057 [-0.0089, +0.0198] vs the
+    devigged moneyline -- a tie with the close, and no information beyond it)."""
+    import os
+
+    if str(os.environ.get(NFL_TOTAL_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return check
+    if str(sport or "").strip().lower() != "nfl":
+        return check
+    mk = str(market or "").strip().lower()
+    if mk.startswith("totals"):
+        note = NFL_TOTAL_TRUST_NOTE
+    elif mk in ("spreads", "h2h"):
+        note = NFL_LINE_UNPROVEN_NOTE
+    else:
+        return check
+    reasons = list(check.get("reasons") or [])
+    if reasons and reasons[0] in (NFL_TOTAL_TRUST_NOTE, NFL_LINE_UNPROVEN_NOTE):   # idempotent: build and read time
+        return check
+    return {**check, "reasons": [note, *reasons]}
+
+
 def hold_out_line(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
     """`check` (a `game_line_check`) with a would-be "value" total stamped `held_out` for a listed sport."""
     if check.get("verdict") == "value" and held_out_market(sport, market):
@@ -2573,6 +2634,10 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
             shown = dict(line)
             shown.update(lines_posted.get(cid) or {})
             shown["card_id"] = cid
+            if isinstance(shown.get("check"), Mapping):
+                # READ-TIME too, so a sheet built before the label shipped carries it (web-only load).
+                shown["check"] = nhl_game_line_label(
+                    sport, shown.get("market"), nfl_total_label(sport, shown.get("market"), dict(shown["check"])))
             lines.append(shown)
         for line in lines:
             if line["card_id"] in posted_lines:
