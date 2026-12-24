@@ -87,3 +87,40 @@ def test_slip_panel_hides_held_picks_and_counts_them(tmp_path, monkeypatch):
     on = bet_slip.read_slip(["2026-12-24"], now=now, env={bet_slip.UNPROVEN_RULES_ENV: "L_ncaaf_totals"})
     assert {p["pick_id"] for p in on["picks"]} == {"b"}
     assert on["not_a_pick"]["unproven_under_current_pricing"] == 1
+
+
+def _cell(price, line):
+    return {"price": price, "line": line, "seen_age_seconds": 10.0, "stale": False}
+
+
+def _live_total_row():
+    return {
+        "sport": "ncaab", "kind": "game", "event_id": "e1", "market": "totals", "segment": "full", "line": 148.5,
+        "home_team": "UNC", "away_team": "Duke", "commence_time": "2026-12-08T00:00:00Z", "sides": ["over", "under"],
+        "game": {"state": "live", "home_score": 70, "away_score": 74},
+        "live_gameline": {"model_home_win_prob": 0.62, "market_fair_prob": 0.50, "priceable": True,
+                          "quote_age_seconds": 20.0, "state_period": 1, "model_total_mean": 152.8,
+                          "state_home_score": 40, "state_away_score": 38},
+        "cells": {"draftkings": {"over": _cell(-110, 148.5), "under": _cell(-110, 148.5)},
+                  "fanatics": {"over": _cell(-115, 148.5), "under": _cell(-105, 148.5)}},
+    }
+
+
+def test_held_rule_is_still_evaluated_logged_and_graded_but_never_shown(tmp_path, monkeypatch):
+    """The hold is DISPLAY ONLY: a held rule's picks still land in the day's logged picks file (so its forward record keeps
+    growing and the 01-05 / 01-20 reads are not starved), and the slip panel never shows them."""
+    from datetime import datetime, timezone
+
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    now = datetime(2026, 12, 8, 2, 0, tzinfo=timezone.utc)
+    env = {"SYNDICATE_BET_SLIP": "on", bet_slip.UNPROVEN_RULES_ENV: "L_ncaab_totals_first"}
+    out = bet_slip.record_round([_live_total_row()], sport="ncaab", date_str="2026-12-07", now=now, env=env)
+    assert out["picks"] == 1 and out["logged"] == 1
+    logged = json.loads(bet_slip.slip_path("ncaab", "2026-12-07").read_text())["picks"]
+    assert [p["rule_id"] for p in logged] == ["L_ncaab_totals_first"]
+    assert [p["rule_id"] for p in bet_slip.read_picks("ncaab", "2026-12-07")] == ["L_ncaab_totals_first"]  # graded from here
+    shown = bet_slip.read_slip(["2026-12-07"], now=now, env=env)
+    assert shown["picks"] == [] and shown["not_a_pick"]["unproven_under_current_pricing"] == 1
+    # and the same round with nothing held shows it
+    free = {"SYNDICATE_BET_SLIP": "on", bet_slip.UNPROVEN_RULES_ENV: "none"}
+    assert [p["rule_id"] for p in bet_slip.read_slip(["2026-12-07"], now=now, env=free)["picks"]] == ["L_ncaab_totals_first"]
