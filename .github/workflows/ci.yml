@@ -25,9 +25,12 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      checks: read
     outputs:
-      mode: ${{ steps.sel.outputs.mode }}
-      tests: ${{ steps.sel.outputs.tests }}
+      mode: ${{ steps.final.outputs.mode }}
+      tests: ${{ steps.final.outputs.tests }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,6 +39,29 @@ jobs:
         run: |
           git fetch --no-tags origin "${{ github.base_ref }}"
           python scripts/ci_select_tests.py --base "origin/${{ github.base_ref }}" | tee -a "$GITHUB_OUTPUT"
+      # A push that changed only ledger files since a GREEN run reuses that result (scripts/ci_reuse_green.py):
+      # merging main into a PR to resolve a lanes.md conflict must not restart a 30-minute run for no code change.
+      - id: reuse
+        if: github.event.action == 'synchronize'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/ci_reuse_green.py --before "${{ github.event.before }}" --head "${{ github.event.pull_request.head.sha }}" | tee -a "$GITHUB_OUTPUT"
+      - id: final
+        env:
+          SEL_MODE: ${{ steps.sel.outputs.mode }}
+          SEL_TESTS: ${{ steps.sel.outputs.tests }}
+          REUSE: ${{ steps.reuse.outputs.reuse }}
+          WHY: ${{ steps.reuse.outputs.why }}
+        run: |
+          if [ "$REUSE" = "yes" ] && [ "$SEL_MODE" != "skip" ]; then
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+            echo "tests=" >> "$GITHUB_OUTPUT"
+            echo "Reused the previous green test run: $WHY" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "mode=$SEL_MODE" >> "$GITHUB_OUTPUT"
+            echo "tests=$SEL_TESTS" >> "$GITHUB_OUTPUT"
+          fi
 
   test:
     runs-on: ubuntu-latest

@@ -497,13 +497,27 @@ def _fair_lean_ev_pct(row: Mapping[str, Any]) -> float:
     return _fair_lean_probability_shift(row, fair) * (profit + 1.0) * 100.0
 
 
+from syndicate.features.shared import model_edge_off_cells as _off_cells_mod  # noqa: E402
+
+MODEL_EDGE_OFF_CELLS_ENV = _off_cells_mod.ENV
+
+
+def _model_edge_off_cells() -> frozenset[tuple[str, str]]:
+    """See `model_edge_off_cells`: (sport, family) cells whose model edge must not size or admit a stake."""
+    return _off_cells_mod.off_cells()
+
+
+def _model_edge_off(row: Mapping[str, Any]) -> bool:
+    return _off_cells_mod.is_off(row)
+
+
 def _sizing_model_edge(row: Mapping[str, Any]) -> float | None:
     """The model edge the STAKE uses: the row's edge scaled by its measured record.
 
-    None only when the row carries no model edge at all.
+    None only when the row carries no model edge at all (or its cell is in `_model_edge_off_cells`).
     """
     edge = _as_float(row.get("model_edge_pct"))
-    if edge is None:
+    if edge is None or _model_edge_off(row):
         return None
     return edge * _sizing_skill_factor(row)
 
@@ -669,7 +683,7 @@ def _refuses_in_play_market_fair(row: Mapping[str, Any]) -> bool:
     """
     if _sizing_model_edge(row) is not None:
         return False
-    if str(row.get("sport") or "").strip().lower() not in _market_fair_sports():
+    if str(row.get("sport") or "").strip().lower() not in _market_fair_sports() and not _model_edge_off(row):
         return False
     if _in_play_market_fair_allowed():
         return False
@@ -887,7 +901,7 @@ def sizing_inputs_with_provenance(
         #
         # STILL REFUSED BY DEFAULT. A sport opts in by name, because enabling it
         # globally would start sizing 40% of the board in one unreviewed step.
-        if str(row.get("sport") or "").strip().lower() not in _market_fair_sports():
+        if str(row.get("sport") or "").strip().lower() not in _market_fair_sports() and not _model_edge_off(row):
             return None, "no_model_edge_pct", provenance
         # The Kelly probability of a market-only row is its fair LESS the fair's own noise
         # (`_fair_noise_penalty_pct`): a 1-2-book "edge" sizes to ~0 through Kelly <= 0.
@@ -1031,6 +1045,24 @@ def _min_ev_cut(
         return effective_min_ev_pct(row, base_min_ev_pct=base, selected_date=selected_date, state=state)
     except Exception:  # noqa: BLE001
         return float(base), "base"
+
+
+_FEE_VENUE_BOOKS = frozenset({"kalshi", "polymarket", "novig", "prophetx"})
+
+
+def _require_net_of_fee() -> bool:
+    import os
+
+    return str(os.environ.get("SYNDICATE_PORTFOLIO_REQUIRE_NET_OF_FEE") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _row_book(row: Any) -> str:
+    quote = row.get("quote") if isinstance(row, Mapping) and isinstance(row.get("quote"), Mapping) else {}
+    return str(quote.get("bookmaker") or (row.get("bookmaker") if isinstance(row, Mapping) else "") or "").strip().lower()
+
+
+def _is_fee_venue_row(row: Any) -> bool:
+    return _row_book(row) in _FEE_VENUE_BOOKS
 
 
 def _min_ev_net_of_fee_pct() -> float:
@@ -1355,6 +1387,14 @@ def commit_portfolio(
         ev_net = _as_float(row.get("ev_pct_net_of_fee"))
         if ev_net is not None and ev_net <= _min_ev_net_of_fee_pct():
             refuse("below_min_ev_pct_net_of_fee", row)
+            continue
+        # AN EXCHANGE ROW WITH NO AFTER-FEE VALUE IS REFUSED AND LOGGED (default off; `SYNDICATE_PORTFOLIO_REQUIRE_NET_OF_FEE`).
+        # 4 of 7,259 rows on the 12-25 build slipped through here because `ev_net` was missing, so the gate above never
+        # ran. Absent = off: the row passes exactly as before.
+        if ev_net is None and _require_net_of_fee() and _is_fee_venue_row(row):
+            refuse("missing_net_of_fee_ev", row)
+            print(f"PORTFOLIO_REFUSE missing_net_of_fee_ev sport={row.get('sport')} "
+                  f"book={_row_book(row)}", flush=True)
             continue
 
         sport = str(row.get("sport") or "").strip().lower()

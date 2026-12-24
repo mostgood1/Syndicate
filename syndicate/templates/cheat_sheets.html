@@ -247,6 +247,8 @@ td.rungs { white-space: normal; }
 .ptile span { font: 800 11px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); }
 .ptile b { font: 900 22px/1.1 var(--display); color: var(--green); text-shadow: 0 0 12px color-mix(in srgb, var(--green) 55%, transparent); }
 .ptile i { font-style: normal; font-size: 11.5px; color: var(--muted); }
+.mtrack { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); border-left: 3px solid var(--rule); padding: 2px 8px; }
+.mtrack.against { color: var(--red); border-left-color: currentColor; }
 .checks { grid-column: 1 / -1; list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 18px; }
 .checks li { font-size: 13px; padding-left: 20px; position: relative; }
 .checks li::before { content: "✓"; position: absolute; left: 2px; color: var(--accent); font-weight: 800; }
@@ -440,6 +442,7 @@ function pickRow(p, i) {
              : `<div class="ptile"><span>SmartSim</span><b>${pct(p.p_model)}</b><i>${esc(proj)}</i></div>`}
       <div class="ptile"><span>Edge</span><b class="${p.ev_pct > 0 ? "gain" : ""}">${evs(p.ev_pct)}</b><i>vs the fair price</i></div>
     </div>
+    ${p.model_track && p.model_track.text ? `<div class="mtrack ${p.model_track.tone === "against" ? "against" : ""}">${esc(p.model_track.text)}</div>` : ""}
     <ul class="checks">${why.slice(0, 8).join("")}</ul>
   </div>`;
 }
@@ -703,7 +706,7 @@ function linesTable(d, ids, withGame) {
   const games = Object.fromEntries((d.games || []).map(g => [g.event_id, g]));
   return `<div class="tbl"><table class="every"><thead><tr>${withGame ? "<th>Game</th>" : ""}<th>Market</th><th>Bet</th><th>Best price</th><th>Implies</th><th>Fair</th><th>EV</th><th>Model</th><th>Sim</th><th>Read</th></tr></thead><tbody>${
     ids.map(i => { const g = d.game_lines[i], c = g.check || {}, gm = games[g.event_id] || {};
-      return `<tr data-li="${i}">${withGame ? `<td><span class="ep">${img(src(gm.away_logo_src, gm.away_logo), "mini")}${img(src(gm.home_logo_src, gm.home_logo), "mini")}<span class="pn"><span>${esc(gm.away_team || "")} @ ${esc(gm.home_team || "")}</span><span class="clubs"><span class="kick">${esc(gm.kickoff_ct || "")}</span>${gm.league ? " · " + esc(gm.league) : ""}</span></span></span></td>` : ""}<td>${LINE_MARKET[g.market] || esc(g.market)}</td><td><b>${lineBet(g)}</b></td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")} · ${g.books_quoting} bks</span>${g.venue ? `<br>${venueText(g, c.price)}` : ""}</td><td class="n">${pct(implied(c.price))}</td><td class="n">${c.verdict === "one_sided_fair" ? "one-sided" : pct(c.p_market)}</td><td class="n"><span class="ev ${c.ev_market > 0 ? "gain" : "neg"}">${c.verdict === "one_sided_fair" ? "–" : evs(c.ev_market)}</span></td><td class="n">${pct(c.p_model)}</td><td class="n">${lineSim(g)}</td><td><span class="chip ${c.verdict}${dimVerdict(c) ? " muted" : ""}">${VERDICT[c.verdict] || esc(c.verdict)}</span></td></tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr data-li="${i}">${withGame ? `<td><span class="ep">${img(src(gm.away_logo_src, gm.away_logo), "mini")}${img(src(gm.home_logo_src, gm.home_logo), "mini")}<span class="pn"><span>${esc(gm.away_team || "")} @ ${esc(gm.home_team || "")}</span><span class="clubs"><span class="kick">${esc(gm.kickoff_ct || "")}</span>${gm.league ? " · " + esc(gm.league) : ""}</span></span></span></td>` : ""}<td>${LINE_MARKET[g.market] || esc(g.market)}</td><td><b>${lineBet(g)}</b></td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")} · ${g.books_quoting} bks</span>${g.venue ? `<br>${venueText(g, c.price)}` : ""}</td><td class="n">${pct(implied(c.price))}</td><td class="n">${c.verdict === "one_sided_fair" ? "one-sided" : pct(c.p_market)}</td><td class="n"><span class="ev ${c.ev_market > 0 ? "gain" : "neg"}">${c.verdict === "one_sided_fair" ? "–" : evs(c.ev_market)}</span></td><td class="n">${trustChip(c) ? "–" : pct(c.p_model)}</td><td class="n">${trustChip(c) ? "–" : lineSim(g)}</td><td><span class="chip ${c.verdict}${dimVerdict(c) ? " muted" : ""}">${VERDICT[c.verdict] || esc(c.verdict)}</span>${heldMk(c)}</td></tr>`; }).join("")}</tbody></table></div>`;
 }
 // "Every prop on the sheet" sorts on any column (user 2026-10-15: "ability to sort columns, esp the L5 and L10 so we
 // can see the highest hit rates across everything"). A hit rate needs its sample: a row with fewer than 5 (L5) / 8

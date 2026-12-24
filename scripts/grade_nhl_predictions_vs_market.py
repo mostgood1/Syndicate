@@ -140,13 +140,28 @@ def load_predictions(root: Path) -> List[Dict]:
     Excludes `predictions_sim_*.csv` (a per-sim-draw shape, not a per-game prediction row)."""
     proc = root / "data" / "processed"
     rows: List[Dict] = []
+    # VINTAGE (measured 2026-12-24, 595 games): the plain file is rewritten after the games and the odds in it see the
+    # result (Brier 0.162 vs 0.231 for the true pregame close), so a "market" scored from it is not a pregame market. For
+    # every date that has a first-write freeze (`.period_freeze.csv`, 12-08 on) read THAT and skip the plain file.
+    frozen = {p.name.split(".")[0] for p in proc.glob("predictions_*.period_freeze.csv")}
+    leaked = 0
     for path in sorted(proc.glob("predictions_*.csv")):
         if path.name.startswith("predictions_sim_"):
             continue
+        stem = path.name.split(".")[0]
+        if path.name.endswith(".period_freeze.csv"):
+            pass
+        elif stem in frozen:
+            continue
+        else:
+            leaked += 1
         with path.open(encoding="utf-8", newline="") as fh:
             for row in csv.DictReader(fh):
                 row["_source_file"] = path.name
                 rows.append(row)
+    if leaked:
+        print(f"WARNING: {leaked} date file(s) have NO pregame freeze: their stored odds were written after the games, "
+              f"so the market side of those rows is leaked (results there are not a pregame comparison).")
     return rows
 
 

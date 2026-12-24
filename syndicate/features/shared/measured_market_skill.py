@@ -1022,3 +1022,46 @@ def skill_note(
         # entry has no CI against the market, which scores as 1.0.
         "established_loss_rel": established_loss_rel(entry),
     }
+
+
+# ---- NCAAF LIVE full-game: RE-MEASURED 2026-12-24, DEFAULT OFF `[evaluation owner]` -----------------------------
+# The three `("ncaaf", <market>, "full", PHASE_LIVE)` rows above were measured on 75 games of weeks 1-2 (09-14). Re-read
+# from the raw live ledger (strict: state not newer than the quote, quote <= 120 s, one row per game x line x score,
+# ESPN finals, bootstrap over games): 10-01..12-23, 461 games for totals/spreads, 537 for h2h.
+#   totals   MAE model - line  +0.249 [-0.031, +0.542]  -> PARITY (was loses +1.88); early +0.64 [+0.27, +1.03], since 11-09 -0.09
+#   spreads  MAE model - line  -0.080 [-0.324, +0.165]  -> PARITY (unchanged class)
+#   h2h      Brier model - mkt +0.0119 [+0.0054, +0.0185] -> LOSES (was parity); the same in both halves of the season
+# Effect when ON: totals' stake / rank multiplier 0.53 -> 1.0 (a bigger stake on NCAAF live totals), h2h 1.0 -> ~0.82 (a
+# smaller one). Both move what `layer2_board._apply_skill_reliability` ranks and `portfolio_commit` sizes, so this is a
+# BETTING CHANGE and loads only in a window (`SYNDICATE_MMS_NCAAF_LIVE_REMEASURE=on`; listed for 01-05).
+# Source: .syndicate/findings_2026-12-24_ncaaf_registry_remeasure.md; scripts/evaluation_feeds/ncaaf_live_totals_regrade/.
+NCAAF_LIVE_REMEASURE_ENV = "SYNDICATE_MMS_NCAAF_LIVE_REMEASURE"
+_NCAAF_LIVE_REMEASURE_SOURCE = (
+    "evaluation owner 2026-12-24: fleet ncaaf live_gameline_ledger 10-01..12-23, strict, quote <= 120 s, ESPN finals, "
+    "bootstrap over games; .syndicate/findings_2026-12-24_ncaaf_registry_remeasure.md"
+)
+NCAAF_LIVE_REMEASURE: dict[tuple[str, str, str, str], dict[str, Any]] = {
+    ("ncaaf", "totals", "full", PHASE_LIVE): {
+        "sample_games": 461, "seasons": "2026 10-01..12-23 live (strict, quote <= 120 s)",
+        "mae_model": 9.679, "mae_market": 9.431, "diff": 0.249, "ci95": (-0.031, 0.542),
+        "verdict": "live: parity with the live line, total MAE +0.25 [-0.03, +0.54] pts over 461 games "
+                   "(early season +0.64 [+0.27, +1.03]; since 11-09 -0.09 [-0.52, +0.36])",
+        "verdict_class": VERDICT_PARITY, "source": _NCAAF_LIVE_REMEASURE_SOURCE,
+    },
+    ("ncaaf", "spreads", "full", PHASE_LIVE): {
+        "sample_games": 461, "seasons": "2026 10-01..12-23 live (strict, quote <= 120 s)",
+        "mae_model": 9.471, "mae_market": 9.552, "diff": -0.080, "ci95": (-0.324, 0.165),
+        "verdict": "live: parity with the live line, margin MAE -0.08 [-0.32, +0.16] pts over 461 games",
+        "verdict_class": VERDICT_PARITY, "source": _NCAAF_LIVE_REMEASURE_SOURCE,
+    },
+    ("ncaaf", "h2h", "full", PHASE_LIVE): {
+        "sample_games": 537, "seasons": "2026 10-01..12-23 live (strict, quote <= 120 s)",
+        "brier_model": 0.1609, "brier_market": 0.1490, "diff": 0.0119, "ci95": (0.0054, 0.0185),
+        "verdict": "live: loses to the market, Brier +0.0119 [+0.0054, +0.0185] over 537 games (both halves of the season)",
+        "verdict_class": VERDICT_LOSES, "source": _NCAAF_LIVE_REMEASURE_SOURCE,
+    },
+}
+import os as _os  # noqa: E402
+
+if str(_os.environ.get(NCAAF_LIVE_REMEASURE_ENV) or "").strip().lower() in {"1", "true", "on", "yes"}:
+    MEASURED_MARKET_SKILL.update(NCAAF_LIVE_REMEASURE)

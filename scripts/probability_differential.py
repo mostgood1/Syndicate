@@ -516,6 +516,8 @@ NOT_A_SCALAR_CONVERTER: dict[str, str] = {
     "scripts/soccer_season_audit/understat_staleness_backtest.py:_devig": "a list of decimal prices in, proportionally de-vigged probabilities out; not scalar",
     "syndicate/features/shared/board_game_picks.py:american_text": "display formatting ('+150'; '-' for no price)",
     "syndicate/features/shared/live_verdict.py:_american": "display formatting ('+150')",
+    # ADDED 2026-12-24 (lane `nhl-games-pregame-vs-close`): one-off read script, no betting use.
+    "scripts/read_nhl_pregame_vs_close.py:devig_pair": "two-way proportional de-vig of a pair of implied probabilities inside a one-off grading read; no betting use",
     # ADDED 2026-12-03 (lane `live-verdict-price-paid`): the price-paid helper from 8869f8bad.
     "syndicate/features/shared/live_verdict.py:_price_american": "input-unit guard (American passes through; |price| in [1, 100) -> None); its probability branch delegates to venue_quote_adapters.probability_to_american, which IS registered",
     # ADDED 2026-11-17 (lane `ci-suite-red-1116`): scripts/nfl_segment_skill.py (fee389971). Its scalar

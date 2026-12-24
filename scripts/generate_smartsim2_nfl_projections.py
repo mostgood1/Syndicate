@@ -44,6 +44,7 @@ if str(REPO_ROOT) not in sys.path:
 from syndicate.features.football.sim_engine.smartsim2.calibration_profile import NFL_CALIBRATION_PROFILE
 from syndicate.features.football.sim_engine.smartsim2.contracts import SmartSim2SimulationInput
 from syndicate.features.football.sim_engine.smartsim2.game_simulator import simulate_game
+from syndicate.features.nfl import total_anchor as _total_anchor
 from syndicate.features.nfl.injury_adjustment import adjust_team_rating_for_injuries
 from syndicate.features.nfl.smartsim2_projection import SmartSimNflProjection
 from syndicate.features.shared.football_segment_distributions import FootballSegmentAccumulator
@@ -1020,6 +1021,7 @@ def build_projection(
     seeds: int = SEEDS_PER_GAME,
     apply_injury_adjustment: bool = False,
     segment_accumulator: FootballSegmentAccumulator | None = None,
+    market_total: float | None = None,
 ) -> tuple[SmartSimNflProjection, list[dict]]:
     # Defaults OFF -- backtested against the real, completed 2025 season
     # (scripts/backtest_nfl_injury_adjustment.py,
@@ -1084,6 +1086,39 @@ def build_projection(
     sim_profile = nfl_calibration_profile()
     if getattr(sim_profile, "blowout_damping_strength", 0.0):
         rating_source += f"+blowout_damp_{sim_profile.blowout_damping_strength:g}"
+
+    # MARKET TOTAL ANCHOR (`nfl-total-close-anchor`, default OFF; `nfl/total_anchor.py`): after the level
+    # shrink and the profile, so it sets the level the engine actually plays. Off -> nothing below runs.
+    anchor_alpha = _total_anchor.anchor_alpha()
+    if anchor_alpha > 0.0:
+        def _pilot_mean_total(shift: float) -> float:
+            pilot_totals = []
+            for pilot_seed in range(1, _total_anchor.PILOT_SEEDS + 1):
+                pilot = simulate_game(
+                    SmartSim2SimulationInput(
+                        feature_generation_payload=feature_payload,
+                        home_team=home_team,
+                        away_team=away_team,
+                        seed=pilot_seed,
+                        home_offense_rating=home_off + shift,
+                        home_defense_rating=home_def,
+                        away_offense_rating=away_off + shift,
+                        away_defense_rating=away_def,
+                    ),
+                    profile=sim_profile,
+                )
+                pilot_totals.append(pilot.final_score["home"] + pilot.final_score["away"])
+            return statistics.fmean(pilot_totals)
+
+        anchor = _total_anchor.solve_offense_shift(_pilot_mean_total, market_total, anchor_alpha)
+        home_off, away_off = _total_anchor.apply_offense_shift(home_off, away_off, anchor.shift)
+        rating_source += f"+market_total_anchor_{anchor_alpha:g}"
+        print(
+            f"[nfl_total_anchor] game={game_id} alpha={anchor_alpha:g} reason={anchor.reason} "
+            f"market_total={anchor.market_total} pilot_total={anchor.pilot_total} "
+            f"target_total={anchor.target_total} shift={anchor.shift:+.4f}",
+            flush=True,
+        )
 
     home_scores: list[int] = []
     away_scores: list[int] = []
@@ -1188,6 +1223,11 @@ def main() -> None:
     # one this script wrote before segment capture existed.
     segments_enabled = segment_distributions_enabled()
     segment_blocks: dict[str, dict] = {}
+    anchor_totals = (
+        _total_anchor.market_totals_by_game(_real_schedule_path(args.season))
+        if _total_anchor.anchor_alpha() > 0.0
+        else {}
+    )
     for row in schedule_rows:
         segment_accumulator = FootballSegmentAccumulator() if segments_enabled else None
         projection, injury_diagnostics = build_projection(
@@ -1201,6 +1241,7 @@ def main() -> None:
             seeds=args.seeds,
             apply_injury_adjustment=args.injury_adjustment,
             segment_accumulator=segment_accumulator,
+            market_total=anchor_totals.get(str(row["game_id"])),
         )
         projections.append(projection)
         all_injury_diagnostics.extend(injury_diagnostics)
