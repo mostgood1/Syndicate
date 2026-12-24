@@ -3946,8 +3946,19 @@ def _stamp_suggested(rows: list[dict[str, Any]]) -> dict[str, int]:
     """
     min_ev = _suggested_min_ev_pct()
     best: dict[tuple, dict[str, Any]] = {}
+    from syndicate.features.shared import honest_edge as _honest
+
+    _honest_on = _honest.stamp_enabled()
+    _honest_min = _honest.min_honest_ev_pct()
     for row in rows:
         reasons = _suggested_reasons(row, min_ev)
+        if _honest_on:
+            # DEFAULT OFF (`honest_edge`): a pregame row carries the claimed edge after the fair's measured overstatement.
+            _h = _honest.honest_ev_for_row(row, opportunity_gate.game_state_of(row) != "live")
+            if _h is not None:
+                row["ev_pct_honest"] = _h
+                if _honest_min is not None and _h < _honest_min:
+                    reasons.append("honest_ev_below_min")
         row["suggested_reasons"] = reasons
         row["suggested"] = not reasons
         if row["suggested"]:
