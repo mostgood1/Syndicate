@@ -20,6 +20,7 @@ regression, so every ambiguity resolves to the slow, safe answer.
 from __future__ import annotations
 
 import argparse
+import ast
 import os
 import re
 import subprocess
@@ -157,6 +158,20 @@ def scan_tests(tests: list[str], cache: dict) -> list[str]:
     return out
 
 
+def mentioned_elsewhere(path: str, cache: dict) -> bool:
+    """True when another source `.py` file names this script (a subprocess call, a path string, an import).
+
+    `importers` sees only import statements; a script another module launches by name would otherwise look unused.
+    """
+    stem = os.path.splitext(os.path.basename(path))[0]
+    importers(path, cache)  # fills cache["py_files"] and the per-file text cache
+    rx = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(stem) + r"(?![A-Za-z0-9_])")
+    for f in cache.get("py_files", []):
+        if f != path and rx.search(cache.get("src:" + f, "")):
+            return True
+    return False
+
+
 def importers(path: str, cache: dict) -> list[str]:
     """Non-test .py files that import the changed module (ONE reverse hop).
 
@@ -192,6 +207,25 @@ def importers(path: str, cache: dict) -> list[str]:
     return out
 
 
+def _is_leaf_script(f: str, cache: dict) -> bool:
+    """A standalone `scripts/*.py` that no test names, no module imports and no other source file mentions.
+
+    Nothing but the source-scan tests can reach it, so a full run adds only time. It must still parse: a syntax
+    error keeps the file on the full path.
+    """
+    if not f.startswith("scripts/") or not f.endswith(".py"):
+        return False
+    path = os.path.join(REPO, f)
+    if not os.path.exists(path):          # deleted or renamed: unknown readers, stay safe
+        return False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            ast.parse(fh.read(), filename=f)
+    except SyntaxError:
+        return False
+    return not mentioned_elsewhere(f, cache)
+
+
 def classify(files: list[str], tests: list[str] | None = None) -> dict:
     if not files:
         return {"mode": "full", "tests": "", "reason": "no changed files read"}
@@ -202,6 +236,7 @@ def classify(files: list[str], tests: list[str] | None = None) -> dict:
             return {"mode": "full", "tests": "", "reason": f"full-baseline path {f}"}
     tests = tests if tests is not None else _test_files()
     selected: list[str] = []
+    leaves: list[str] = []
     cache: dict = {}
     for f in files:
         if _is_ledger(f):
@@ -218,11 +253,14 @@ def classify(files: list[str], tests: list[str] | None = None) -> dict:
         for imp in importers(f, cache):  # one reverse-import hop
             hits += [h for h in related_tests(imp, tests, cache) if h not in hits]
         if not hits:
+            if _is_leaf_script(f, cache):
+                leaves.append(f)   # no test, importer or caller: only the source-scan tests can see it
+                continue
             return {"mode": "full", "tests": "", "reason": f"no test names {f}"}
         for h in hits:
             if h not in selected:
                 selected.append(h)
-    if not selected:
+    if not selected and not leaves:
         return {"mode": "skip", "tests": "", "reason": "no code or test change"}
     if len(selected) > 60:
         return {"mode": "full", "tests": "", "reason": f"{len(selected)} related test files"}
@@ -230,8 +268,11 @@ def classify(files: list[str], tests: list[str] | None = None) -> dict:
     if any(f.endswith(".py") and f.startswith(_SOURCE_TOPS) for f in files):
         scans = [s for s in scan_tests(tests, cache) if s not in selected]
         selected = selected + scans
+    if not selected:   # nothing to run is never "targeted": an empty list would not select zero tests
+        return {"mode": "full", "tests": "", "reason": f"no test to run for {', '.join(leaves)}"}
+    extra = f" ({len(leaves)} standalone script(s) no test, import or caller reaches)" if leaves else ""
     return {"mode": "targeted", "tests": " ".join(sorted(selected)),
-            "reason": f"{len(selected) - len(scans)} related test file(s) + {len(scans)} source-scan test(s)"}
+            "reason": f"{len(selected) - len(scans)} related test file(s) + {len(scans)} source-scan test(s){extra}"}
 
 
 def main(argv: list[str] | None = None) -> int:
