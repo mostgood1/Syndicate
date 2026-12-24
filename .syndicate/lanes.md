@@ -661,6 +661,7 @@ death, never life — do not invert it.
 - CHILD 2026-12-03: lane nhl-puckline-shadow-grade opened in this area by session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b (scripts/lane_open.py --area nhl).
 - CHILD 2026-12-03: lane nhl-period-lines opened in this area by session 3521d192-6fdb-4ae0-aa2c-ef79cf3d7d0b (scripts/lane_open.py --area nhl).
 - LOADED 2026-12-08 08:41:18Z (2:41 AM CST) in the 12-08 window batch (deploys.md 2026-12-08 08:39:54Z (2:39 AM CST)); P (#875) P_LOADED_MET. owed: the coverage prediction on the first >= 7-game slate; betting change: see the entry
+- CHILD 2026-12-24: lane nhl-live-period-state opened in this area by session bf7d3cd9-8e03-57a4-9f3d-47e47b6d208a (scripts/lane_open.py --area nhl-games).
 
 ### soccer-owner — OPEN — opened 2026-11-29 — session d58574cb-c55a-4f1f-aa9a-ab530a5f63e0
 - **TRIMMED 2026-12-15 by `scripts/trim_lane_narrative.py`. 29 lines / 15197 B of HISTORY moved VERBATIM to `lanes_history.md` under `## TRIMMED FROM lanes.md — 2026-12-15 (soccer-owner)`; nothing summarised, nothing deleted, fully reversible. KEPT: the header, the contract keys and their subtrees, the newest dated entry, every line still marking work OUTSTANDING, and every CLAIM-BEARING line — which lines those are was MEASURED by removal, not grepped. Block was 18751 B. by scripts/ledger_budget_trim.py
@@ -1165,6 +1166,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: NCAAF prop model underperforms the market in yards/receptions cells; over side loses to fair
 - Falsification test: under side beats best price after voids in the pre-registered window
 - Verification: paired Brier + ROI at best price, bowls and next season as the test
+- Blocked by: none
+
+### nhl-live-period-state — OPEN — opened 2026-12-24 — session bf7d3cd9-8e03-57a4-9f3d-47e47b6d208a
+- Area: nhl-games
+- Goal: Publish livePeriodState (period, secondsLeft, goals this period, secondsSinceLastGoal) on the NHL live lane, default off (SYNDICATE_NHL_LIVE_PERIOD_STATE), for the rail's period-totals cell. Worker code: 01-05 list, not loaded earlier.
+- Files: syndicate/features/nhl/live_resim.py,tests/test_nhl_live_period_state.py
+- Hypothesis: The score row's goals list is enough to publish it with no extra request.
+- Falsification test: Off is not byte-identical, or on changes any priced field.
+- Verification: tests/test_nhl_live_period_state.py incl. off==baseline and a real 12-20 score row.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
