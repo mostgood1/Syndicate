@@ -128,14 +128,34 @@ def fetch_finals(sport: str, start: dt.date, end: dt.date, token: str) -> dict:
     return fin
 
 
+def name_match(a: str, b: str) -> bool:
+    """Same team under different spellings. The ledger carries the odds feed's full name ("Utah Utes"), the board
+    chip often the school alone ("Utah"): the old first-7-characters test failed whenever the shorter name was under
+    7 characters, so a name like "Utah" never matched "Utah Utes". Found 2026-12-24 (evaluation owner): the NCAAF
+    cell held 41 games where ESPN finals cover about 90. Containment needs 4+ characters on the shorter side, and
+    `final_for` still requires BOTH teams and refuses an ambiguous result."""
+    if not a or not b:
+        return False
+    if a == b or a[:7] == b[:7]:
+        return True
+    short, long_ = sorted((a, b), key=len)
+    return len(short) >= 4 and long_.startswith(short)
+
+
 def final_for(fin, d, home, away):
     hn, an = norm(home), norm(away)
     day = dt.date.fromisoformat(d)
+    best: dict = {}
     for dd in (d, str(day + dt.timedelta(days=1)), str(day - dt.timedelta(days=1))):
         for h, a, hs, as_ in fin.get(dd, []):
-            if h[:7] == hn[:7] and a[:7] == an[:7]:
-                return hs, as_
-    return None
+            if name_match(h, hn) and name_match(a, an):
+                # the longer the shared name, the better the match: "miamioh" beats "miami" for "miamiohredhawks"
+                score = min(len(h), len(hn)) + min(len(a), len(an)) + (1000 if (h == hn and a == an) else 0)
+                best.setdefault(score, set()).add((hs, as_))
+    if not best:
+        return None
+    top = best[max(best)]
+    return next(iter(top)) if len(top) == 1 else None
 
 
 def strict_rows(ledger_dir: Path, start: str, end: str):
@@ -167,12 +187,15 @@ def strict_rows(ledger_dir: Path, start: str, end: str):
                        r.get("away_team"))
 
 
-def observations(rows, fin) -> list[dict]:
+def observations(rows, fin, stats: dict | None = None) -> list[dict]:
     rows = sorted(rows, key=lambda t: (t[0], t[1], str(t[2]), t[3], str(t[4])))
     cache, out, seen, first = {}, [], set(), set()
     for _t, d, ev, mk, L, hsc, asc, p, f, qa, per, home, away in rows:
         if ev not in cache:
             cache[ev] = final_for(fin, d, home, away)
+            if stats is not None:
+                stats["events"] = stats.get("events", 0) + 1
+                stats["unmatched"] = stats.get("unmatched", 0) + (cache[ev] is None)
         if cache[ev] is None:
             continue
         y = outcome(mk, cache[ev][0], cache[ev][1], L)
@@ -239,19 +262,23 @@ def main(argv=None) -> int:
         rows = list(strict_rows(ldir, str(start), str(end)))
         if not rows:
             continue
-        obs = observations(rows, fetch_finals(sport, start, end, token))
+        stats: dict = {}
+        obs = observations(rows, fetch_finals(sport, start, end, token), stats)
         del rows
         for mk in MARKETS:
             g = grade([o for o in obs if o["mk"] == mk])
             if g:
-                cells[f"{sport}|{mk}|full|live"] = {**g, "as_of": as_of, "source": "strict_live_cells"}
+                cells[f"{sport}|{mk}|full|live"] = {**g, "as_of": as_of, "source": "strict_live_cells",
+                                                    "finals_unmatched": stats.get("unmatched", 0),
+                                                    "events_seen": stats.get("events", 0)}
         for rid, (rs, rm, pred) in RAIL_RULES.items():
             if rs == sport:
                 g = grade([o for o in obs if o["mk"] == rm and pred(o)])
                 if g:
                     rails[rid] = {**g, "cell_key": f"{rs}|{rm}|full|live", "as_of": as_of,
                                   "source": "strict_live_cells"}
-        print(f"[strict_live_cells] {sport}: {len(obs)} graded rows", flush=True)
+        print(f"[strict_live_cells] {sport}: {len(obs)} graded rows; finals unmatched for "
+              f"{stats.get('unmatched', 0)} of {stats.get('events', 0)} games", flush=True)
     doc = {"version": 1, "generated_at": as_of, "window": {"start": str(start), "end": str(end)},
            "rule": {"strict": "live_state_as_of <= quote_updated_at", "max_quote_age_s": MAX_QUOTE_AGE,
                     "pass": f"CI upper < 0, LODO < 0, >= {PASS_MIN_GAMES} games, >= {PASS_MIN_DATES} dates",
