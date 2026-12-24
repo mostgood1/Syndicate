@@ -12,3 +12,14 @@ offline from logged ticks with r computed from that day's persisted inputs:
  2. Against the book price at that moment: mean |projection - book median line| anchored minus today's. PASS = CI below 0 (gap to the books closes).
  3. Probability Brier vs books (shifted-remainder recompute) is NOT scored offline; needs the flag loaded -> "not yet".
 Result is a pass for the display claim only if 1 and 2 pass; "not yet" for the betting claim until 3. Together with the starter fix, read 2027-01-03.
+
+## Addendum 2026-12-24 (coordinator request, still before any fresh game is scored): probability vs the live book price is REQUIRED
+Score 3 is now scored, offline, by `scripts/score_nba_live_anchor.py` on the same first-sighting rows the window grader dumps (`--dump-rows`):
+anchored P(over at line L) = P_logged(over at L') with L' = banked + (L - banked) / r, linear interpolation along the tick's logged ladder of
+(line, liveModelProbOver); rows whose L' falls outside the ladder are dropped from BOTH arms. r from that game's persisted inputs
+(`live_anchor.compute_ratios`, player/stat; 1.0 where unavailable). Points, rebounds, assists only (the stats with r).
+d = Brier(model) - Brier(books' de-vigged median) as in the window grader, per arm; CI by game bootstrap on d_anchored - d_today.
+PASS 3 = CI of d_anchored - d_today entirely below 0 AND anchored d not above today's d in the <=30 s quote-age cell.
+Whole rule: parts 1, 2 and 3 all pass -> candidate for the LOAD YES list. Any part fails or is unscored -> not listed.
+Limit (stated now): the interpolation approximates re-drawing the remainder (ignores integer rounding), so a pass is evidence, and the load-time
+measure is the live grader after the flag is on.
