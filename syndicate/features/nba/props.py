@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 from syndicate.features.nba.cards import build_cards_page_context
 from syndicate.features.nba.cards import build_live_player_lens_payload
 from syndicate.features.nba.cards import cards_context_read_only
+from syndicate.features.nba.live_prop_label import live_prop_label
 from syndicate.features.nba.props_started_guard import STARTED_NOTE
 from syndicate.features.nba.props_started_guard import started_teams
 from syndicate.features.nba.sources import available_dates
@@ -378,6 +379,7 @@ def _live_prop_cards(selected_date: str, live_teams: dict[str, dict[str, Any]], 
             live_projection = row.get("live_projection")
             live_edge = row.get("live_edge")
             price = row.get("price_over") if ev_side == "OVER" else row.get("price_under")
+            label = live_prop_label(row.get("stat"))
             cards.append(
                 {
                     "title": f"{player} {ev_side.title()} {line} {stat}".strip(),
@@ -401,6 +403,16 @@ def _live_prop_cards(selected_date: str, live_teams: dict[str, dict[str, Any]], 
                     ],
                 }
             )
+            if label:
+                # Display only (SYNDICATE_NBA_LIVE_PROP_LABEL, on unless "off"): the live re-sim's number loses to the
+                # books, so a "not a bet" card shows no model edge; the line, price and book (the books' own prices) stay.
+                badge, note = label
+                card = cards[-1]
+                card["badge"] = badge
+                if badge == "Not a bet":
+                    card["metrics"] = [m for m in card["metrics"] if m.get("label") not in ("Live proj", "Live edge")]
+                    card["summary"] = f"{player} {stat.lower()}: no model number or edge is shown for live props."
+                card["metrics"].append({"label": "Our grade", "value": note})
             if len(cards) >= limit:
                 return cards
     return cards

@@ -3548,7 +3548,7 @@ def _build_home_dashboard(overview: list[dict[str, Any]], *, selected_date: str,
     else:
         top_edges = sorted(
             [*game_bets, *prop_rows, *board_rows],
-            key=lambda row: _pct_number(row.get("edge")) or 0.0,
+            key=_top_edge_rank,
             reverse=True,
         )[:12]
     summary_cards = [
@@ -5781,6 +5781,18 @@ def _prop_rows_from_mlb_live_games(games: list[dict[str, Any]], *, limit: int = 
     return rows
 
 
+def _top_edge_rank(row: dict[str, Any]) -> float:
+    """Sort key for the home "top edges" list when the Layer 2 board has no rows: the row's edge number.
+
+    A row the NBA live-prop label marks "Not a bet" (`trust_note` set, edge text replaced; the live re-sim loses to the
+    books) has no edge to rank, so it sinks BELOW every real edge, including negative ones. That is deliberate, not a
+    side effect: before the label such a row ranked by its (false) live edge. Display order only; no bet changes.
+    """
+    if row.get("trust_note") and str(row.get("edge") or "").strip() == "Not a bet":
+        return float("-inf")
+    return _pct_number(row.get("edge")) or 0.0
+
+
 def _prop_rows_from_nba_live_lens(
     games: list[dict[str, Any]],
     *,
@@ -5862,6 +5874,11 @@ def _prop_rows_from_nba_live_lens(
             if row.get("live_projection") is not None
             else (row.get("liveProjection") if row.get("liveProjection") is not None else row.get("sim_mu_adjusted") if row.get("sim_mu_adjusted") is not None else row.get("sim_mu"))
         )
+        live_label = None
+        if sport_slug == "nba" and row_is_live:
+            from syndicate.features.nba.live_prop_label import live_prop_label
+
+            live_label = live_prop_label(row.get("stat"))  # display only; None when off (SYNDICATE_NBA_LIVE_PROP_LABEL)
         rows.append(
             {
                 "matchup": str(row.get("__matchup") or "").strip() or _sport_matchup(game),
@@ -5913,6 +5930,13 @@ def _prop_rows_from_nba_live_lens(
                 "href": fallback_href or (str(game.get("href") or "").strip() or None),
             }
         )
+        if live_label:
+            badge, note = live_label
+            rows[-1]["trust_note"] = note
+            if badge == "Not a bet":  # no model edge or win% on a row we would not bet; line, odds and book stay
+                rows[-1].update({"edge": badge, "confidence": None, "value": badge})
+            else:
+                rows[-1]["edge"] = f"{rows[-1].get('edge') or ''} ({badge})".strip()
         if len(rows) >= limit:
             break
     return rows
