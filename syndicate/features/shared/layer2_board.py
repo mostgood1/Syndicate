@@ -3207,7 +3207,9 @@ def build_layer2_rows(
                 fallback_book = side_best.get("bookmaker")
                 if fallback_book is not None:
                     side_prices = {str(fallback_book): price}
-            bettable = book_shortlist.best_bettable(side_prices)
+            _fee_net_ru: dict[str, Any] = {}
+            _fee_eff = _best_price_fee_net_fn(row) if _best_price_fee_net_enabled() else None
+            bettable = book_shortlist.best_bettable(side_prices, effective_prob=_fee_eff, runner_up=_fee_net_ru)
             # A BOOK THAT STOPPED QUOTING MUST NOT WIN ON ITS LAST PRICE (lane
             # `layer2-stale-book-pick`, 2026-10-06). `best_bettable` picks on price
             # alone, and a book that has gone quiet keeps its last -- often the
@@ -3264,7 +3266,9 @@ def build_layer2_rows(
                         for book, book_price in side_prices.items()
                         if _cell_is_fresh(((cells_by_book.get(book) or {}).get(side)))
                     }
-                    fresh_pick = book_shortlist.best_bettable(fresh_prices) if fresh_prices else None
+                    fresh_pick = (
+                        book_shortlist.best_bettable(fresh_prices, effective_prob=_fee_eff, runner_up=_fee_net_ru)
+                        if fresh_prices else None)
                     if fresh_pick is not None:
                         bettable = fresh_pick
                         stale_book_skipped += 1
@@ -3307,6 +3311,7 @@ def build_layer2_rows(
                     "bookmaker": side_best.get("bookmaker"),
                     "price": side_best.get("price"),
                 },
+                **({"fee_net_runner_up": dict(_fee_net_ru)} if _fee_net_ru else {}),
                 "book_age_seconds": quote_age_cell.get("age_seconds"),
                 # Time since we last LOOKED, as opposed to `book_age_seconds`'
                 # time since the price last MOVED. None when the date's quote
@@ -4913,6 +4918,27 @@ def venue_fee_per_contract(
 
     return venue_fees.taker_fee_per_contract(
         bookmaker, price_prob, venue_ref=venue_ref, sport=sport, market=market, segment=segment)
+
+
+BEST_PRICE_FEE_NET_ENV = "SYNDICATE_BOARD_BEST_PRICE_FEE_NET"
+
+
+def _best_price_fee_net_enabled() -> bool:
+    """Pick the row's book by cost after the venue fee. Default OFF; absent = off (a betting change when on)."""
+    return str(os.environ.get(BEST_PRICE_FEE_NET_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _best_price_fee_net_fn(row: Mapping[str, Any]) -> Any:
+    sport, market, segment = row.get("sport"), row.get("market"), row.get("segment")
+
+    def _eff(book: str, price: int) -> float:
+        prob = implied_probability(price)
+        if prob is None:
+            raise ValueError("no implied probability")
+        fee, _basis, _bound = venue_fee_per_contract(book, prob, sport=sport, market=market, segment=segment)
+        return prob + float(fee or 0.0)
+
+    return _eff
 
 
 def _score_fee_net_enabled() -> bool:

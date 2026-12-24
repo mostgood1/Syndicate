@@ -1047,6 +1047,24 @@ def _min_ev_cut(
         return float(base), "base"
 
 
+_FEE_VENUE_BOOKS = frozenset({"kalshi", "polymarket", "novig", "prophetx"})
+
+
+def _require_net_of_fee() -> bool:
+    import os
+
+    return str(os.environ.get("SYNDICATE_PORTFOLIO_REQUIRE_NET_OF_FEE") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _row_book(row: Any) -> str:
+    quote = row.get("quote") if isinstance(row, Mapping) and isinstance(row.get("quote"), Mapping) else {}
+    return str(quote.get("bookmaker") or (row.get("bookmaker") if isinstance(row, Mapping) else "") or "").strip().lower()
+
+
+def _is_fee_venue_row(row: Any) -> bool:
+    return _row_book(row) in _FEE_VENUE_BOOKS
+
+
 def _min_ev_net_of_fee_pct() -> float:
     """A venue row must beat this EV AFTER the venue's fee. 0.0 = "positive after fees".
 
@@ -1369,6 +1387,14 @@ def commit_portfolio(
         ev_net = _as_float(row.get("ev_pct_net_of_fee"))
         if ev_net is not None and ev_net <= _min_ev_net_of_fee_pct():
             refuse("below_min_ev_pct_net_of_fee", row)
+            continue
+        # AN EXCHANGE ROW WITH NO AFTER-FEE VALUE IS REFUSED AND LOGGED (default off; `SYNDICATE_PORTFOLIO_REQUIRE_NET_OF_FEE`).
+        # 4 of 7,259 rows on the 12-25 build slipped through here because `ev_net` was missing, so the gate above never
+        # ran. Absent = off: the row passes exactly as before.
+        if ev_net is None and _require_net_of_fee() and _is_fee_venue_row(row):
+            refuse("missing_net_of_fee_ev", row)
+            print(f"PORTFOLIO_REFUSE missing_net_of_fee_ev sport={row.get('sport')} "
+                  f"book={_row_book(row)}", flush=True)
             continue
 
         sport = str(row.get("sport") or "").strip().lower()
