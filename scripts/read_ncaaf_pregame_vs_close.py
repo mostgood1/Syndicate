@@ -69,16 +69,10 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(s).lower())
 
 
-def _devig(h: float, a: float) -> float:
-    def imp(p):
-        return 100 / (p + 100) if p > 0 else -p / (-p + 100)
-    ih, ia = imp(h), imp(a)
-    return ih / (ih + ia)
-
-
 def grade(work: Path, season: int, boots: int = 2000) -> None:
     import numpy as np
     from syndicate.features.ncaaf.oddsapi_lines import resolve_team
+    from syndicate.features.shared.opportunity_signals import devig as fair_pair
 
     games = {}
     for f in ("games_2026.json.gz", "games_2026_postseason.json.gz"):
@@ -127,7 +121,7 @@ def grade(work: Path, season: int, boots: int = 2000) -> None:
             if ta and ta["line"] is not None:
                 rec[f"{book}_t"] = ta["line"]
             if mh and ma and mh["price"] is not None and ma["price"] is not None:
-                p = _devig(mh["price"], ma["price"])
+                p = fair_pair([mh["price"], ma["price"]])[0]   # shared proportional de-vig
                 rec[f"{book}_p"] = 1 - p if flipped else p
         rows.append(rec)
     # production pregame sims, by game id
