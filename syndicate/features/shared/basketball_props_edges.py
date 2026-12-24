@@ -133,6 +133,13 @@ def _load_props_odds_from_path(raw_path: Path):
 DROP_STARTED_ENV = "SYNDICATE_BASKETBALL_PROPS_DROP_STARTED"
 
 
+class AllQuotesStarted(ValueError):
+    """Every quote in the raw file was captured after its game's tip, so `DROP_STARTED` left nothing to price.
+
+    Not a failure: the day's last good (pregame-only) edges file is still the right answer. `export_props_edges_local`
+    catches it and leaves that file alone. A `ValueError` subclass, so any other caller still sees what it saw before."""
+
+
 def drop_started_enabled(env=None) -> bool:
     raw = str((os.environ if env is None else env).get(DROP_STARTED_ENV) or "").strip().lower()
     return raw in {"1", "true", "yes", "on"}
@@ -208,6 +215,8 @@ def _compute_props_edges_file_only_local(
         if in_play:
             print(f"BASKETBALL_PROPS_DROP_STARTED date={date_str} league={league or 'nba'} dropped={in_play} "
                   f"kept={0 if odds is None else len(odds)}", flush=True)
+            if odds is None or odds.empty:
+                raise AllQuotesStarted(f"every quote for {date_str} was captured after tip-off; nothing pregame to price")
     if preds is None or preds.empty or odds is None or odds.empty:
         raise ValueError(f"No edges computed for {date_str} (missing odds or predictions).")
 
@@ -722,14 +731,28 @@ def export_props_edges_local(
                 stack.enter_context(contextlib.redirect_stderr(out))
 
             os.chdir(source_root)
-            edges = _compute_props_edges_file_only_local(
-                source_root=source_root,
-                date_str=date_str,
-                raw_path=raw_path,
-                predictions_path=predictions_path,
-                calibrate_prob=True,
-                league=league,
-            )
+            try:
+                edges = _compute_props_edges_file_only_local(
+                    source_root=source_root,
+                    date_str=date_str,
+                    raw_path=raw_path,
+                    predictions_path=predictions_path,
+                    calibrate_prob=True,
+                    league=league,
+                )
+            except AllQuotesStarted as exc:
+                # Every game has tipped: keep the last good pregame file as it is (never raise, never write an empty
+                # one), so the export phase after this still runs on it. Only reachable with DROP_STARTED on.
+                kept = 0
+                if out_path.exists():
+                    try:
+                        import pandas as _pd
+
+                        kept = int(len(_pd.read_csv(out_path).index))
+                    except Exception:
+                        kept = 0
+                print(f"PROPS_EDGES_KEEP_LAST_GOOD date={date_str} reason={exc} kept_rows={kept} exists={out_path.exists()}", flush=True)
+                return kept, out_path
 
             edges = _filter_player_prop_bookmakers_df(edges, bookmakers)
             edges = _standardize_edge_columns(edges)
