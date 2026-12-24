@@ -1,7 +1,7 @@
 """Build a PREGAME closing-price table for NHL from tracking/book_quotes (read-only copies).
 
-settlement_inputs/closing_lines mixes in quotes captured after puck drop (23% of NHL h2h rows measured 2026-12-24) and
-hours-old quotes. Here the close per (event, book, market, selection, line) is the LAST quote with
+settlement_inputs/closing_lines is the BEST price across books at each book's last capture (not in-play: it is cut at
+commence), hours old for slow books, and its NHL totals mix period lines under `full`. Here the close per (event, book, market, selection, line) is the LAST quote with
 captured_at <= commence_time, and it must be no older than --max-age-min. Reads gz jsonl on stdin per day file:
     ssh host "cat .../2026-12-20.jsonl.gz" | python scripts/build_nhl_pregame_close_from_quotes.py --out part.csv
 """

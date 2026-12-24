@@ -4,8 +4,10 @@ Exploratory (no prereg; the NFL totals prereg rule applied by analogy). Script: 
 from `scripts/build_nhl_pregame_close_from_quotes.py`. Inputs are read-only copies of fleet artifacts plus api-web finals.
 
 **Close = the last book quote at or before puck drop, no older than 3 h** (tracking/book_quotes), de-vigged per book, median across books.
-`settlement_inputs/closing_lines` is NOT used: 23% of its NHL h2h rows were captured after puck drop (in-play prices), and its totals mix
-1.5-2.5 period lines under `full`. The main line per book is the one with over/under nearest even.
+`settlement_inputs/closing_lines` was checked and is NOT in-play contaminated (`closing_quotes` keeps only quotes strictly before commence; 0.8% of
+NHL rows sit after commence by captured_at). It is a different object, though: the BEST price across books at each book's last capture
+(median age 44 min, a quarter older than 5 h), not a consensus close, and its totals file mixes period lines under `full`. Fine for CLV, wrong
+for grading a model's level. (An earlier draft of this file said 23% were in-play; that came from comparing to api-web start times and was wrong.)
 
 **Vintage trap (re-measured, already known from `nhl_anchor_weight_grade.py`):** `predictions_<date>.csv` is rewritten ~05:00Z after the
 games and the odds stored in it see the result. The odds in those files score Brier 0.162 against 0.231 for the true close (n=595), so the
@@ -35,3 +37,17 @@ still does not beat the close. (2) Freeze sanity check is imperfect: freeze odds
 first on every NHL full-game ML / spread / total row (build and read time, idempotent). On by default, `SYNDICATE_CHEATSHEET_NHL_GAME_LINE_LABEL=off`
 turns it off. The bet slip already has no NHL pregame game-line rule, so nothing there. `/nhl/cards` still shows Sim EV with no caveat: lead filed
 for surface-consistency-oversight (its lane holds those files).
+
+## Leakage audit: who reads `predictions_<date>.csv` (12-24, by reading the code, not by re-running each)
+| reader | what it takes from the file | result changes? |
+|---|---|---|
+| `scripts/grade_nhl_predictions_vs_market.py` | raw model AND the file's own market odds, scored vs finals | YES: the market side was result-aware, so "market wins" was inflated. Fixed here: reads the first-write freeze for every date that has one and warns for the rest |
+| `scripts/self_tune/nhl_rows.py` | `.history.csv` or the freeze, never the plain file | no (already safe) |
+| `nhl_tie_weight_fit`, `nhl_period_draw_fit`, `nhl_period_level_read`, `nhl_period_draw_vs_book`, `nhl_ot_vs_kalshi_read` | period lambdas only, no probability or odds | no, except a same-day-rating leak that flatters the sim a little |
+| `nhl_anchor_weight_grade.py` | freeze only | no |
+| `syndicate/features/nhl/archive.py`, `cards.py` | display of past slates | shows post-game odds and EV on archived days; not a grade |
+| `prediction_reconciliation` / `emit_settlement_inputs` (`closing_lines`) | `closing_quotes` cuts at commence | no; it is the best price at each book's last capture, not a consensus close |
+| `measured_market_skill` NHL entry | goalie saves only | no |
+Not traced (too wide for one read): `scripts/refresh_odds_sources.py`, `syndicate/features/intelligence_audit.py`, `layer2_shortlist.py`. Other sports that rewrite
+after the games (from existing notes, for their owners): NBA sims "rewritten after tip" (15 of 133 on 12-07), NCAAF/NFL week sim files rewritten after kickoff
+(each week's last write on its Saturday), MLB `daily_summary` post-first-pitch re-sims.
