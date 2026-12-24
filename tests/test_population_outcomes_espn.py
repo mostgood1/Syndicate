@@ -371,3 +371,14 @@ def test_disk_cache_keeps_immutable_payloads_only(tmp_path, nfl, monkeypatch):
     monkeypatch.setattr(poe, "_utcnow", lambda: datetime(2026, 9, 18, 0, 0, tzinfo=timezone.utc))
     EspnPopulationSettler(fetch_json=FakeEspn(), cache_dir=tmp_path)(wnba["spreads||q1|home|-4.5"])
     assert len(list((tmp_path / "espn").glob("*.json"))) == 2  # the pregame scoreboard is not kept
+
+
+def test_ncaaf_empty_registry_is_named_not_unresolved(monkeypatch):
+    from syndicate.features.shared import ncaaf_team_registry as reg
+    from syndicate.features.shared import population_outcomes_espn as m
+
+    monkeypatch.setattr(reg, "unambiguous_team_index", lambda: {})
+    settler = m.EspnPopulationSettler(fetch_json=lambda url: {})
+    event, why = settler._locate("ncaaf", {"home_team": "Texas Longhorns", "away_team": "Boise State Broncos",
+                                           "commence_time": "2026-12-19"})
+    assert event is None and why == m.R_NCAAF_REGISTRY_MISSING
