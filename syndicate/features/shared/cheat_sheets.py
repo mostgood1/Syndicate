@@ -228,6 +228,28 @@ def nhl_game_line_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[
     return {**check, "reasons": [NHL_GAME_LINE_UNPROVEN_NOTE, *reasons]}
 
 
+#: NBA pregame GAME LINES (moneyline, spread, total), 508 games 10-03..12-23 (`.syndicate/findings_2026-12-24_nba_win_prob_vs_market.md`).
+#: The win probability the pages serve (logistic of the smart-sim margin) has Brier .231 vs the de-vigged market .217 (diff +0.014
+#: [+0.004, +0.024], CI by game); the margin carries a blend weight of only 0.19 [-0.02, +0.39] beyond the line. So a "model X% vs
+#: market Y%" gap on these rows is not evidence. Display only: no row, EV, stake or pick changes. Absent key = ON; `off` turns it off.
+NBA_GAME_LINE_LABEL_ENV = "SYNDICATE_CHEATSHEET_NBA_GAME_LINE_LABEL"
+NBA_GAME_LINE_UNPROVEN_NOTE = "Not proven yet. Don't bet this on our number alone."
+
+
+def nba_game_line_label(sport: Any, market: Any, check: dict[str, Any]) -> dict[str, Any]:
+    """`check` with the "Not proven yet" note first for an NBA full-game line; anything else comes back unchanged. Idempotent."""
+    import os
+
+    if str(os.environ.get(NBA_GAME_LINE_LABEL_ENV, "")).strip().lower() in {"off", "0", "false", "no"}:
+        return check
+    if str(sport or "").strip().lower() != "nba" or str(market or "").strip().lower() not in GAME_MARKETS:
+        return check
+    reasons = list(check.get("reasons") or [])
+    if reasons and reasons[0] == NBA_GAME_LINE_UNPROVEN_NOTE:
+        return check
+    return {**check, "reasons": [NBA_GAME_LINE_UNPROVEN_NOTE, *reasons]}
+
+
 #: NBA lined props, graded pregame against the books' de-vigged consensus (scripts/grade_nba_props_vs_market.py, sheet
 #: rows 2026-10-20..12-22, 11,736 settled rows; findings_2026-12-23_nba_props_vs_market.md). Brier(model) - Brier(book),
 #: CI clustered by date: no lined market is significantly worse than the book, and none is better. Every one spans zero
@@ -2636,8 +2658,8 @@ def page_payload(sheets: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any
             shown["card_id"] = cid
             if isinstance(shown.get("check"), Mapping):
                 # READ-TIME too, so a sheet built before the label shipped carries it (web-only load).
-                shown["check"] = nhl_game_line_label(
-                    sport, shown.get("market"), nfl_total_label(sport, shown.get("market"), dict(shown["check"])))
+                shown["check"] = nba_game_line_label(sport, shown.get("market"), nhl_game_line_label(
+                    sport, shown.get("market"), nfl_total_label(sport, shown.get("market"), dict(shown["check"]))))
             lines.append(shown)
         for line in lines:
             if line["card_id"] in posted_lines:

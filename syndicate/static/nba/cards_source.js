@@ -1254,6 +1254,9 @@
       if (extraDetail) {
         parts.push(extraDetail);
       }
+      if (window.__NBA_GAME_LINE_UNPROVEN__ && (key === 'ml' || key === 'ats' || key === 'total')) {
+        parts.push('Pregame number: Not proven yet');
+      }
       return {
         key,
         label,
