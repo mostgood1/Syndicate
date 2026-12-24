@@ -953,6 +953,23 @@
     return state.liveGameLens.get(gameMatchupKey(game)) || null;
   }
 
+  // The re-sim lane the live-lens payload merges onto each game (`live_lens._attach_native_resim`). Returns null unless it is a
+  // live_resim lane with finite numbers and a state at most RESIM_MAX_AGE_SECONDS old.
+  const RESIM_MAX_AGE_SECONDS = 180;
+  function resimLaneNumbers(game) {
+    const lane = Array.isArray(game?.gameLens) ? game.gameLens.find((x) => x && x.key === 'live') : null;
+    if (!lane || lane.source !== 'live_resim' || lane.liveResimRefusal) return null;
+    if (lane.modelHomeWinProb == null || lane.projection?.homeMargin == null || lane.projection?.total == null) return null;  // Number(null) is 0
+    const p = Number(lane.modelHomeWinProb);
+    const margin = Number(lane.projection.homeMargin);
+    const total = Number(lane.projection.total);
+    const asOf = Date.parse(lane.liveStateAsOf || '');
+    if (!Number.isFinite(p) || !Number.isFinite(margin) || !Number.isFinite(total) || !Number.isFinite(asOf)) return null;
+    const ageSeconds = Math.round((Date.now() - asOf) / 1000);
+    if (ageSeconds > RESIM_MAX_AGE_SECONDS || ageSeconds < -30) return null;
+    return { pHome: p, margin, total, ageSeconds: Math.max(0, ageSeconds), sims: Number(lane.simsRun) || 0 };
+  }
+
   function computeLiveGameLens(game, liveState, liveLines, pbpStats, tuning, oddsRefreshedAt) {
     if (!liveState) {
       return null;
@@ -1872,6 +1889,45 @@
       }
     }
 
+    // DEFAULT OFF (window.__NBA_CARDS_RESIM_NUMBERS__). Full-game ML / ATS / total come from the native live re-sim's own lane
+    // (`game.gameLens[0]`, source live_resim), not from the page formula that scored +0.03 Brier worse than the live market from the
+    // 3rd quarter on (findings_2026-12-24_nba_live_prior_ledger_and_served_margin.md). A missing, refused or stale lane = no number.
+    let resimNote = null;
+    if (window.__NBA_CARDS_RESIM_NUMBERS__ && liveState.in_progress) {
+      const rs = resimLaneNumbers(game);
+      totalSignal = null; atsSignal = null; mlSignal = null;
+      if (!rs) {
+        resimNote = 'No live number';
+      } else {
+        resimNote = `Re-sim state ${rs.ageSeconds}s old`;
+        const detail = `${resimNote} · ${rs.sims} sims`;
+        if (Number.isFinite(lineTotal)) {
+          const edge = rs.total - lineTotal;
+          const side = edge > 1 ? 'Over' : (edge < -1 ? 'Under' : 'No edge');
+          totalSignal = buildSignal('total', 'G', classifyLens(Math.abs(edge), thresholds.total.watch, thresholds.total.bet), side, edge, lineTotal, rs.total, detail);
+          totalSignal.score = signalScore(Math.abs(edge), thresholds.total.bet);
+        }
+        if (Number.isFinite(homeSpread)) {
+          const homeEdge = rs.margin + homeSpread;
+          const pickHome = Math.abs(homeEdge) >= Math.abs(-rs.margin - homeSpread);
+          const edge = pickHome ? homeEdge : -rs.margin - homeSpread;
+          const side = pickHome ? game?.home_tri : game?.away_tri;
+          atsSignal = buildSignal('ats', 'ATS', classifyLens(Math.abs(edge), thresholds.ats.watch, thresholds.ats.bet), side, edge, pickHome ? homeSpread : -homeSpread, pickHome ? rs.margin : -rs.margin, detail);
+          atsSignal.score = signalScore(Math.abs(edge), thresholds.ats.bet);
+        }
+        const pHomeImplied = impliedProbFromAmerican(homeMl);
+        const pAwayImplied = impliedProbFromAmerican(awayMl);
+        if (Number.isFinite(pHomeImplied) && Number.isFinite(pAwayImplied)) {
+          const homeEdge = rs.pHome - pHomeImplied;
+          const awayEdge = (1 - rs.pHome) - pAwayImplied;
+          const pickHome = Math.abs(homeEdge) >= Math.abs(awayEdge);
+          const edge = pickHome ? homeEdge : awayEdge;
+          mlSignal = buildSignal('ml', 'ML', classifyLens(Math.abs(edge), thresholds.ml.watch, thresholds.ml.bet), pickHome ? game?.home_tri : game?.away_tri, edge, pickHome ? homeMl : awayMl, pickHome ? rs.pHome : (1 - rs.pHome), `${detail} · Model ${fmtPercent(pickHome ? rs.pHome : (1 - rs.pHome), 0)}`);
+          mlSignal.score = signalScore(Math.abs(edge), thresholds.ml.bet);
+        }
+      }
+    }
+
     const signals = [quarterSignal, halfSignal, totalSignal, quarterAtsSignal, halfAtsSignal, atsSignal, quarterMlSignal, halfMlSignal, mlSignal].filter(Boolean);
     const rankedSignals = rankSignals(signals).filter((signal) => signal.klass === 'BET' || signal.klass === 'WATCH');
     const topSignals = featuredSignalSelection(signals);
@@ -1892,7 +1948,7 @@
     const homePossessions = possessionEstimateForTeam(game?.home_tri, 'home');
 
     return {
-      statusLabel,
+      statusLabel: resimNote ? `${statusLabel} · ${resimNote}` : statusLabel,
       scoreLabel,
       oddsRefreshedAt: oddsRefreshedAt || liveLines?.odds_refreshed_at || liveLines?.generated_at || null,
       currentTotal,
@@ -1918,6 +1974,7 @@
       compactSignals,
       topSignals,
       overallClass,
+      resimNote,
     };
   }
 
