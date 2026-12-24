@@ -355,9 +355,30 @@ def _switch_on(name: str, env: Mapping[str, str] | None = None) -> bool:
     return raw in {"1", "on", "true", "yes"}
 
 
+#: UNPROVEN-RULE HOLD, DEFAULT OFF (absent = today's behaviour, byte-identical; live-rail owner 2026-12-24, coordinator ask).
+#: `SYNDICATE_RAIL_UNPROVEN_RULES` = comma-separated rule ids (either spelling: the Bet slip's `L_ncaaf_totals` and the rail's own
+#: `G5_ncaaf_totals_any` are one rule, so name both). A named rule neither runs on the slip (never a pick) nor shows green on the rail:
+#: the rail shows it YELLOW with "unproven under current pricing". For a rule whose record was earned on a pricing version that has
+#: since been replaced (G5 NCAAF live totals; NHL live moneyline). Later rules need no new code, only an id in the list. Display and slip
+#: only; no stake, order or grade moves. `SYNDICATE_NCAAF_TOTALS_GREEN_HOLD` (the college football owner's switch) names the two G5 ids.
+UNPROVEN_RULES_ENV = "SYNDICATE_RAIL_UNPROVEN_RULES"
+NCAAF_TOTALS_GREEN_HOLD_ENV = "SYNDICATE_NCAAF_TOTALS_GREEN_HOLD"
+NCAAF_TOTALS_GREEN_HELD_IDS = ("L_ncaaf_totals", "G5_ncaaf_totals_any")
+
+
+def held_rule_ids(env: Mapping[str, str] | None = None) -> tuple[str, ...]:
+    """Rule ids held as unproven under current pricing; empty when both switches are absent."""
+    source = env if env is not None else os.environ
+    ids = [part.strip() for part in str(source.get(UNPROVEN_RULES_ENV) or "").split(",") if part.strip()]
+    if _switch_on(NCAAF_TOTALS_GREEN_HOLD_ENV, env):
+        ids.extend(NCAAF_TOTALS_GREEN_HELD_IDS)
+    return tuple(dict.fromkeys(ids))
+
+
 def active_rules(env: Mapping[str, str] | None = None) -> tuple[Rule, ...]:
-    """The rules this build runs: every rule with no switch of its own, plus each switched rule whose switch is on."""
-    return tuple(r for r in RULES if r.switch is None or _switch_on(r.switch, env))
+    """The rules this build runs: every rule with no switch of its own, plus each switched rule whose switch is on, minus held ones."""
+    held = held_rule_ids(env)
+    return tuple(r for r in RULES if (r.switch is None or _switch_on(r.switch, env)) and r.id not in held)
 
 
 def cell_k_mode(env: Mapping[str, str] | None = None) -> str:

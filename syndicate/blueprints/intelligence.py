@@ -3245,6 +3245,7 @@ def intelligence_home():
             rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
             rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
             rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
+            rail_held_rules=_rail_held_rules(),
             board_row_window=_board_row_window(),
             board_render_coalesce=_board_render_coalesce(),
             initial_intelligence_today_iso=central_today_iso(),
@@ -3294,6 +3295,7 @@ def intelligence_home():
         rail_edge_tiers_enabled=_rail_edge_tiers_enabled(),
         rail_edge_reasons_enabled=_rail_edge_reasons_enabled(),
         rail_green_fresh_quote_mode=_rail_green_fresh_quote_mode(),
+            rail_held_rules=_rail_held_rules(),
         board_row_window=_board_row_window(),
         board_render_coalesce=_board_render_coalesce(),
         initial_intelligence_today_iso=selected_date,
@@ -4438,6 +4440,13 @@ def _rail_green_fresh_quote_mode() -> str:
     from syndicate.features.shared.live_green_fresh_quote import mode
 
     return mode()
+
+
+def _rail_held_rules() -> list[str]:
+    """Rule ids the rail page shows yellow as unproven under current pricing (`bet_slip.held_rule_ids`); [] = off."""
+    from syndicate.features.shared.bet_slip import held_rule_ids
+
+    return list(held_rule_ids())
 
 
 def _rail_edge_reasons_enabled() -> bool:

@@ -536,6 +536,8 @@
   // Green by graded group + its reason (SYNDICATE_RAIL_EDGE_REASONS; absent = on): liveRailCellGrade in that block.
   const RAIL_EDGE_REASONS_ON = {{ 'false' if rail_edge_reasons_enabled is defined and not rail_edge_reasons_enabled else 'true' }};
   // Green only on a price that saw the game state (SYNDICATE_LIVE_GREEN_FRESH_QUOTE; absent = off): liveRailFreshQuoteOk.
+  // Rules shown yellow "unproven under current pricing" (SYNDICATE_RAIL_UNPROVEN_RULES; absent = []): LIVE_RAIL_HELD_RULES.
+  const RAIL_HELD_RULES_INITIAL = {{ (rail_held_rules if rail_held_rules is defined and rail_held_rules else [])|tojson }};
   const RAIL_GREEN_FRESH_QUOTE_ON = {{ 'true' if rail_green_fresh_quote_mode is defined and rail_green_fresh_quote_mode == 'on' else 'false' }};
   function isoDatePlusDays(isoDate, days) {
     if (!isoDate) return "";
@@ -3872,8 +3874,27 @@
     return rule.sport === s && rule.market === market && found.edge >= rule.minGap - 1e-6
       && found.priced !== null && found.priced !== undefined && found.priced <= rule.maxQuoteAge;
   }
-  // {rule, tier} this flagged FULL-GAME line meets (green rules first, then probation), or null.
+  // UNPROVEN-RULE HOLD (SYNDICATE_RAIL_UNPROVEN_RULES, absent = [] = off; live-rail owner 2026-12-24): a rule named here was
+  // earned on a pricing version that has since been replaced. It shows YELLOW "unproven under current pricing", never green, never
+  // a pick. Ids come from the server in both spellings (bet slip and rail copy); `id:market` entries match by their id part.
+  const LIVE_RAIL_HELD_RULES = new Set(typeof RAIL_HELD_RULES_INITIAL !== "undefined" && Array.isArray(RAIL_HELD_RULES_INITIAL) ? RAIL_HELD_RULES_INITIAL : []);
+  function setLiveRailHeldRules(ids) {
+    LIVE_RAIL_HELD_RULES.clear();
+    if (Array.isArray(ids)) for (const id of ids) if (id) LIVE_RAIL_HELD_RULES.add(String(id));
+    return LIVE_RAIL_HELD_RULES.size;
+  }
+  function liveRailRuleHeld(rule) {
+    if (!LIVE_RAIL_HELD_RULES.size || !rule) return false;
+    const id = String(rule.id || "");
+    return LIVE_RAIL_HELD_RULES.has(id) || LIVE_RAIL_HELD_RULES.has(id.split(":")[0]);
+  }
+  const LIVE_RAIL_HELD_TEXT = "Unproven under current pricing: this rule earned its record on an older version of our probabilities, and the current version has not been shown to beat the market yet. A lead, not a pick.";
   function liveRailSimRule(sport, row, segment, found, chip) {
+    const hit = liveRailSimRuleUnheld(sport, row, segment, found, chip);
+    return hit && liveRailRuleHeld(hit.rule) ? { rule: hit.rule, tier: "yellow", held: true } : hit;
+  }
+  // {rule, tier} this flagged FULL-GAME line meets (green rules first, then probation), or null.
+  function liveRailSimRuleUnheld(sport, row, segment, found, chip) {
     if (!liveRailReasonsOn() || !found || !row || segment !== "full") return null;
     const s = String(sport || "").trim().toLowerCase();
     const market = String(row.market || row.market_type || "").trim().toLowerCase();
@@ -4303,15 +4324,18 @@
           let reasonDetails = "";
           let basis = null;
           const simRule = tier !== "legacy" ? liveRailSimRule(sport, r, segment, best, chip) : null;
-          if (simRule && (simRule.tier === "green" || LIVE_RAIL_TIER_RANK[tier] < LIVE_RAIL_TIER_RANK.green)) {
+          if (simRule && (simRule.held || simRule.tier === "green" || LIVE_RAIL_TIER_RANK[tier] < LIVE_RAIL_TIER_RANK.green)) {
             // A certified sim rule outranks the group grade; a probation (yellow) rule only replaces a red.
-            tier = simRule.tier === "green" ? "green" : (tier === "red" ? "yellow" : tier);
+            tier = simRule.held ? "yellow" : simRule.tier === "green" ? "green" : (tier === "red" ? "yellow" : tier);
             basis = "sim";
             const shownSim = liveRailShownEdge(sport, liveRailKMarket(spec.key, best.row), segment, best.edge, best.model, best.fair, best.calibrated != null);
             const rp = liveRailRulePlain(simRule.rule);
             const gapWords = liveRailEdgeWords({ edge: best.edge, shown: shownSim }, 0);
             const gapSentence = `Our model puts the chance ${gapWords} percentage points above what the book's price implies, on a price ${Math.round(best.priced)} seconds old.`;
-            if (rp.brief && simRule.tier === "green") {
+            if (simRule.held) {
+              reason = `${LIVE_RAIL_HELD_TEXT} ${gapSentence}`;
+              reasonDetails = `${gapWords} points off a ${Math.round(best.priced)}s quote. Held by SYNDICATE_RAIL_UNPROVEN_RULES (${simRule.rule.id}). ${rp.details || simRule.rule.record}`;
+            } else if (rp.brief && simRule.tier === "green") {
               // short card text; the full explanation and the exact record sit under "details"
               reason = rp.brief;
               reasonDetails = `${gapSentence} ${rp.plain} Exact record: ${rp.details || simRule.rule.record}`;
@@ -7505,7 +7529,11 @@
     liveRailSimRulesFetchedAt = Date.now();
     try {
       const res = await fetch("/api/rail-watch/sim-rules");
-      if (res.ok) setLiveRailSimRules(await res.json());
+      if (res.ok) {
+        const body = await res.json();
+        setLiveRailSimRules(body);
+        if (body && Array.isArray(body.held_rules)) setLiveRailHeldRules(body.held_rules);
+      }
     } catch (error) { /* unreachable: the rail's own list stands */ }
   }
   async function loadLiveRail() {
