@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='shared/standalone_shell.css', v=asset_version) }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='nhl/cards_source_base.css', v=asset_version) }}" />
   <script src="{{ url_for('static', filename='shared/polling.js', v=asset_version) }}"></script>
+  <script>window.__GAME_LINE_UNPROVEN__ = {{ 'true' if game_line_unproven else 'false' }};</script>
   <style>
     html.light {
       --cards-bg: #eef3f8;
@@ -4039,9 +4040,10 @@
         : `${awayAbbr} ${fmt(pred.proj_away_goals, 2)} - ${homeAbbr} ${fmt(pred.proj_home_goals, 2)}`;
       const gamePickLines = [];
       if (hasLiveScore) gamePickLines.push(`Score ${awayAbbr} ${liveGame.score.away} - ${homeAbbr} ${liveGame.score.home}`);
-      if (mlRec) gamePickLines.push(`Sim ML ${String(mlRec.side || '').toUpperCase()} ${fmtAmerican(mlRec.price)}${isFinite(Number(mlRec.ev)) ? ` | sim EV ${(100 * Number(mlRec.ev)).toFixed(1)}%` : ''}`);
-      if (totalRec) gamePickLines.push(`Sim total ${String(totalRec.side || '').toUpperCase()} ${fmt(totalRec.line, 1)} ${fmtAmerican(totalRec.price)}`);
-      if (puckRec) gamePickLines.push(`Sim puck line ${String(puckRec.side || '').toUpperCase()} ${fmt(puckRec.line, 1)} ${fmtAmerican(puckRec.price)}`);
+      const unprovenTag = window.__GAME_LINE_UNPROVEN__ ? ' · Not proven yet' : '';
+      if (mlRec) gamePickLines.push(`Sim ML ${String(mlRec.side || '').toUpperCase()} ${fmtAmerican(mlRec.price)}${isFinite(Number(mlRec.ev)) ? ` | sim EV ${(100 * Number(mlRec.ev)).toFixed(1)}%` : ''}${unprovenTag}`);
+      if (totalRec) gamePickLines.push(`Sim total ${String(totalRec.side || '').toUpperCase()} ${fmt(totalRec.line, 1)} ${fmtAmerican(totalRec.price)}${unprovenTag}`);
+      if (puckRec) gamePickLines.push(`Sim puck line ${String(puckRec.side || '').toUpperCase()} ${fmt(puckRec.line, 1)} ${fmtAmerican(puckRec.price)}${unprovenTag}`);
 
       const cards = [
         renderGameLensCard(
