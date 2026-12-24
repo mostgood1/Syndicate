@@ -2565,20 +2565,18 @@ def align_news(sheet: dict[str, Any]) -> dict[str, int]:
     return {"kept": len(kept), "dropped_off_sheet": dropped_off, "dropped_no_change": no_change}
 
 
-#: SYNDICATE PICKs, graded 11-13..12-23 against the fair price the pick was shown with (hit rate minus `p_market`, points;
+#: SYNDICATE PICKs (the picks SECTION only: `sections` == picks with a `pick_id`; the postmortem's `label` also tags
+#: props that sit in other sections, which mixed the first draft's cells), graded 11-13..12-23 against the fair price the pick was shown with (hit rate minus `p_market`, points;
 #: 95% interval resampled by game; `scripts/review_cheat_sheets.py` method, postmortem rows, 4,345 graded bets). The sim's
-#: own claim on those same picks is +3 to +15 points over the market; the realized gap is below, and no sport's interval
-#: separates it from zero except the two cells marked. Display only: no pick, EV, stake or section changes. Absent key = ON
+#: own claim on those picks is +8 to +10 points over the market; the realized gap is below and its interval spans zero.
+#: NBA (9 picks) and NCAAF (17) are too few to print. Display only: no pick, EV, stake or section changes. Absent key = ON
 #: (the laptop's web reload cannot add a setting); `off` turns it off. A sport or market with no measured row prints nothing.
 PICK_MODEL_TRACK_ENV = "SYNDICATE_CHEATSHEET_PICK_MODEL_TRACK"
 PICK_MODEL_TRACK_SINCE = "11-13"
 #: (sport, market or None) -> (points over the fair, low, high, graded bets)
 PICK_MODEL_TRACK: dict[tuple[str, str | None], tuple[float, float, float, int]] = {
-    ("nba", None): (-5.9, -13.3, 2.3, 182),
-    ("nba", "player_rebounds"): (-16.9, -30.2, -2.7, 46),
-    ("ncaaf", None): (1.1, -5.6, 7.7, 301),
-    ("nfl", None): (0.5, -9.3, 12.3, 71),
-    ("nhl", None): (0.9, -3.7, 5.4, 518),
+    ("nfl", None): (-1.8, -13.7, 11.1, 62),
+    ("nhl", None): (3.8, -4.3, 11.4, 156),
 }
 
 

@@ -11,16 +11,16 @@ def test_nfl_pick_shows_claim_beside_realized(monkeypatch):
     monkeypatch.delenv(cs.PICK_MODEL_TRACK_ENV, raising=False)
     note = cs.pick_model_track(_pick())
     assert note["tone"] == "ctx"
-    assert "+16 points over the market" in note["text"] and "71 bets" in note["text"]
+    assert "+16 points over the market" in note["text"] and "62 bets" in note["text"]
     assert "Not proven yet" in note["text"]
 
 
-def test_nba_rebounds_cell_is_marked_trailing(monkeypatch):
+def test_nhl_cell_and_thin_sports(monkeypatch):
     monkeypatch.delenv(cs.PICK_MODEL_TRACK_ENV, raising=False)
-    note = cs.pick_model_track(_pick(sport="nba", market="player_rebounds", p_model=0.56, p_market=0.52))
-    assert note["tone"] == "against" and "under the fair price" in note["text"] and "trailed" in note["text"]
-    other = cs.pick_model_track(_pick(sport="nba", market="player_points"))
-    assert other["tone"] == "ctx" and "182 bets" in other["text"]
+    note = cs.pick_model_track(_pick(sport="nhl", market="POINTS"))
+    assert note["tone"] == "ctx" and "156 bets" in note["text"]
+    assert cs.pick_model_track(_pick(sport="nba", market="player_rebounds")) is None
+    assert cs.pick_model_track(_pick(sport="ncaaf")) is None
 
 
 def test_price_play_unmeasured_sport_and_missing_numbers_get_nothing(monkeypatch):
