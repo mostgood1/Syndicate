@@ -8,7 +8,7 @@ import argparse, glob, json, statistics as st
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--flags", required=True); ap.add_argument("--ledger-dir", required=True)
-ap.add_argument("--start", required=True); ap.add_argument("--end", required=True)
+ap.add_argument("--periods", type=int, default=4, help="regulation periods: 4 women, 2 men"); ap.add_argument("--start", required=True); ap.add_argument("--end", required=True)
 a = ap.parse_args()
 fin = {}
 for l in open(a.flags):
@@ -25,12 +25,12 @@ for fn in sorted(glob.glob(a.ledger_dir + "/*.jsonl")):
         p, fair = r.get("state_period"), r.get("market_fair_prob")
         if p is None or fair is None:
             continue
-        if p > 4:
+        if p > a.periods:
             ot.add(r["event_id"]); continue
         if .45 <= fair <= .55:
             first.setdefault((r["event_id"], int(p)), (r["model_total_mean"], r["line"], fin[r["event_id"]]))
 se = lambda x: st.pstdev(x) / len(x) ** .5
-for q in (1, 2, 3, 4):
+for q in range(1, a.periods + 1):
     v = [x for (e, p), x in first.items() if p == q and e not in ot]
     if len(v) < 5:
         print(f"Q{q}: n {len(v)}"); continue

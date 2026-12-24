@@ -22,3 +22,11 @@ Script `scripts/wncaab_total_quarter_bias_read.py`. Points; se over games.
   B1F grade on 01-05 must be read first on the config it ran under (12-22 09:39Z: `2:1.9,3:2.2`).
 - **Pre-registered check on 01-05 (before any B1F outcome is read for this):** run the script on flags first seen 12-22 09:39Z..01-04. PASS for keeping 2.2 / adding nothing:
   Q3 residual model-line within +-1.0. Expected from the table if nothing changed: about -1.0 in Q3, about -1.0 in Q4, about -1.7 + 1.9 = +0.2 in Q2. If so, load the refit.
+
+## Men's totals: nothing to fix (same read, `--periods 2`, 12-08..12-21)
+Half 1: model - line +0.23 (se 0.21, n 469); half 2: +0.09 (se 0.14, n 460); line - final +0.7 in both (se 0.5-0.8). No bias against the book.
+
+## Not measurable today: re-sim capacity on a big slate
+The ticks (`NCAAB_LIVE_RESIM_TICK`, every 120 s, 240 s budget) are in `live-odds-worker.log`, which rotates in about 6 hours (oldest kept starts 12-23 morning; 12-22 is gone). 12-23 had 9 men's
+games, too few to show a budget problem. The 11-07 read found every tick exhausting its budget on 35-40 live games. The state-age split (section 5 of the other findings file) makes this worth
+reading on **12-29 (78 games) and 01-02 (144)**: copy that evening's `NCAAB_LIVE_RESIM_TICK` lines (grep, read-only) before the rotation drops them; fields not_reached, carried_forward, resimmed, elapsed_s.
