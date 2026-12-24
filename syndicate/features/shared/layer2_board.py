@@ -3565,6 +3565,17 @@ def build_layer2_rows(
             # unless `SYNDICATE_PRICING_CALIBRATION` is on -- see
             # `_calibrate_model_edge`.
             model_edge, calibration_stamps = _calibrate_model_edge(row, side, fair, model_edge)
+            # DEFAULT-OFF PER-CELL STOP (`model_edge_off_cells`): a listed cell ranks on price EV alone.
+            _model_edge_cell_off = False
+            try:
+                from syndicate.features.shared import model_edge_off_cells as _meoc
+
+                _model_edge_cell_off = _meoc.is_off(row)
+            except Exception:  # noqa: BLE001 -- never costs a board build
+                _model_edge_cell_off = False
+            if _model_edge_cell_off:
+                model_edge = None
+                candidate["model_edge_off_cell"] = True
             # THE VALUE TERM THE SCORE ACTUALLY RANKS AND ADMITS ON.
             #
             # `ev_pct` below is left EXACTLY as computed -- `portfolio_commit`
@@ -3576,6 +3587,8 @@ def build_layer2_rows(
             # substitution happens HERE, on the term that feeds the score, and
             # nowhere else.
             model_ev = _model_value_ev(row, side, price, fair_method)
+            if _model_edge_cell_off:
+                model_ev = None
             if (
                 model_ev is not None
                 and model_edge is not None
