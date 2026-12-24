@@ -34,6 +34,9 @@ def test_page_js_matches_python_and_shows_nothing_when_off():
     function itemQuote(i){return (i&&i.quote)||null;}
     function numeric(v){if(v===null||v===undefined||v==="")return null;const p=Number(v);return Number.isFinite(p)?p:null;}
     function firstNumeric(...vs){for(const v of vs){const p=numeric(v);if(p!==null)return p;}return null;}
+    function evVsFairValue(i){return firstNumeric(i&&i.ev_vs_fair_pct, itemQuote(i)&&itemQuote(i).ev_pct);}
+    function evNetValue(i){return numeric(i&&i.ev_net_pct);}
+    function evFeeCharged(i){return evNetValue(i)!==null && String((i&&i.fee_basis)||"none")!=="none";}
     function itemIsLiveForPriceAge(i){return String(i.market_state||"")==="live";}
     function escapeHtml(s){return String(s);}
     let BOARD_HONEST_EDGE = null;
@@ -42,9 +45,13 @@ def test_page_js_matches_python_and_shows_nothing_when_off():
     const out = {off: honestEdgeValue(row), offHtml: renderBlotterHonestEdge(row)};
     BOARD_HONEST_EDGE = %s;
     out.on = honestEdgeValue(row); out.html = renderBlotterHonestEdge(row);
+    const ex = {quote:{price:-110, fair_probability:0.5262}, ev_vs_fair_pct:2.0, ev_net_pct:0.5, fee_basis:"kalshi"};
+    out.fee = honestEdgeValue(ex);
+    out.feeNoNet = honestEdgeValue({quote:{price:-110, fair_probability:0.5262}, ev_vs_fair_pct:2.0, fee_basis:"kalshi"});
     out.live = honestEdgeValue({quote:{price:-110, fair_probability:0.5262}, market_state:"live"});
     console.log(JSON.stringify(out));
     """ % json.dumps({"a": he.SHIFT_A, "b": he.SHIFT_B})
     res = json.loads(subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True).stdout)
     assert res["off"] is None and res["offHtml"] == "" and res["live"] is None
     assert abs(res["on"] - he.honest_ev_pct(-110, 0.5262)) < 1e-3 and "after normal closing drift" in res["html"]
+    assert abs(res["fee"] - (res["on"] - 1.5)) < 1e-6 and abs(res["feeNoNet"] - res["on"]) < 1e-6
