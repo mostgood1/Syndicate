@@ -4337,6 +4337,18 @@
             const lead = liveRailNum(r.quote_state_lead_s);
             reason = `Not green: the book's price is older than the game information our model used${lead === null ? " (times unknown)" : ` (by ${Math.round(lead)} seconds)`}, so the edge may already be gone. ${reason || ""}`.trim();
           }
+          // HOW OLD THE SCORE DATA IS (lane live-rail-state-age, 2026-12-24; SYNDICATE_LIVE_GREEN_STATE_AGE, absent = off,
+          // so these row fields are absent and nothing below runs). shadow: a green SAYS how old the score data is.
+          // on: a green whose score data is older than the ceiling (or of unknown age) drops to yellow and says why.
+          // The 12-08..12-21 split behind this is an exploratory lead; the forward read is on or after 01-05.
+          if (tier === "green" && r && r.live_state_age_hold) {
+            tier = "yellow";
+            const ageNow = liveRailNum(r.live_state_age_s);
+            reason = `Not green: the score data our model used is ${ageNow === null ? "of unknown age" : `${Math.round(ageNow)} seconds old`}, and edges on older score data have been weaker, so this one may not be real. ${reason || ""}`.trim();
+          } else if (tier === "green" && r && liveRailNum(r.live_state_age_s) !== null) {
+            const ageNow = Math.round(liveRailNum(r.live_state_age_s));
+            reason = `${reason ? `${reason} ` : ""}The score data our model used is ${ageNow} seconds old.`;
+          }
           edge = { side, edge: best.edge, shown: liveRailShownEdge(sport, liveRailKMarket(spec.key, best.row), segment, best.edge, best.model, best.fair, best.calibrated != null), model: best.model, fair: best.fair, ours: oursScore, oursTip, priced: best.priced, ageNow: best.ageNow, tier, reason, reasonDetails, basis };
           out.freshEdges[spec.key] = true;
           out.hasFreshEdge = true;
@@ -7493,13 +7505,7 @@
     liveRailSimRulesFetchedAt = Date.now();
     try {
       const res = await fetch("/api/rail-watch/sim-rules");
-      if (res.ok) {
-        const body = await res.json();
-        setLiveRailSimRules(body);
-        // A rule the server holds back (SYNDICATE_NCAAF_TOTALS_GREEN_HOLD, default off) leaves the list, the hand copy too.
-        const held = Array.isArray(body && body.held_rules) ? body.held_rules : [];
-        for (let i = LIVE_RAIL_SIM_RULES.length - 1; i >= 0; i--) if (held.includes(LIVE_RAIL_SIM_RULES[i].id)) LIVE_RAIL_SIM_RULES.splice(i, 1);
-      }
+      if (res.ok) setLiveRailSimRules(await res.json());
     } catch (error) { /* unreachable: the rail's own list stands */ }
   }
   async function loadLiveRail() {
