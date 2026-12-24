@@ -10,6 +10,9 @@ from pathlib import Path
 import numpy as np
 
 ITERS, N_CAL, GAIN, N_EVAL = 4, 30, 0.8, 100
+import os
+NORM = os.environ.get('ANCHOR_NORM','1')=='1'
+V2 = os.environ.get('ANCHOR_V2','0')=='1'  # v2 = team total held fixed (pre-registered 2026-12-24)
 
 
 def _means(eng, inputs, n, seed):
@@ -27,8 +30,12 @@ def anchor(eng, inputs):
     inp = dict(inputs)
     for key in ("home_players", "away_players"):
         inp[key] = inp[key].copy()
+    orig = (float(inputs["target_home_points"]), float(inputs["target_away_points"]))
     for _ in range(ITERS):
         m, _t = _means(eng, inp, N_CAL, 11)
+        if V2:  # hold the team total: rescale the engine target by original / simulated team points
+            inp["target_home_points"] = float(inp["target_home_points"]) * orig[0] / max(float(_t[0]), 1.0)
+            inp["target_away_points"] = float(inp["target_away_points"]) * orig[1] / max(float(_t[1]), 1.0)
         for side, key, tk in (("h", "home_players", "target_home_points"), ("a", "away_players", "target_away_points")):
             df = inp[key]; pred = df["pred_pts"].to_numpy(float)
             tgt = pred * float(inp[tk]) / max(pred.sum(), 1e-9)
@@ -37,6 +44,8 @@ def anchor(eng, inputs):
                 sp, mn = m.get((side, n), (0.0, 0.0))
                 if mn >= 8 and sp > 0.5:
                     f[i] = np.clip((tgt[i] / sp) ** GAIN, 0.5, 2.0)
+            if NORM:  # keep the minutes-weighted mean multiplier at 1 so team shot volume is not inflated or cut
+                w = df["_sim_min"].to_numpy(float); f = f / max(float((f * w).sum() / max(w.sum(), 1e-9)), 1e-9)
             for col in ("_prior_fga_pm", "_prior_threes_att_pm"):
                 df[col] = df[col].to_numpy(float) * f
     return inp

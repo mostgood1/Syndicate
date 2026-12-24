@@ -28,3 +28,9 @@ Replay of all 215 games 11-18..12-20 (`scripts/replay_nba_sim_anchor.py`, scored
 - Game lines vs the pregame consensus in game_odds (NOT a confirmed close): |total-line| A 3.60, C-A +4.78 [+3.80, +5.74]; |margin-line| A 2.07, C-A +2.27 [+1.56, +3.03]. The anchor breaks the team total (mean -7.2 points, 80% of games move more than 5)
   (scaling per-player shot weights moves the sim's team total by up to 29-36 points on some games although the targets are unchanged), so part 1 fails.
 - Part 2 (live props vs books) and the starter-fix arm were NOT built. Result: not a pass; anchor stays off.
+
+## 4. Anchor v2 development, 2026-12-24 (dev dates < 12-04 only; 3 games of 11-20)
+Two attempts to hold the team total: (a) rescale the engine's team target each iteration (ANCHOR_V2=1); (b) normalise the per-player multipliers to a minutes-weighted mean of 1 (ANCHOR_NORM=1).
+Both still leave the team total ~10-14 points below the original target (e.g. ATL_CHA 116.7/108.1 -> 105.6/90.7 with (b)), and stars do not converge (Davis 17.7 -> 14.3 vs pred 22.7).
+Conclusion: reweighting shot volume inside the engine fights its exact-target solver; shot weights also feed the make-rate and efficiency solve. v2 as pre-registered would fail rule B.1 on current evidence; not run on the fresh window.
+Proposed alternative (not built): leave the engine alone and rescale each player's projected REMAINDER at read time by (pregame prop projection / engine pregame mean), team-total preserving; it changes live display only.
