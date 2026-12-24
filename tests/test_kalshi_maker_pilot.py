@@ -321,3 +321,30 @@ def test_the_resting_row_carries_the_style_from_the_ledger():
     src = inspect.getsource(mod.reconcile_live_orders)
     block = src[src.index("resting.append("):src.index("after = STATUS_SUBMITTED", src.index("resting.append("))]
     assert '"execution_style": order.get("execution_style")' in block
+
+
+# --------------------------------------------------------------------- STAKE_TO_CAP (default off)
+
+def _stake_at(cap):
+    return mp.route(_req(), now=NOW, orders=[], enabled_fn=_on, wrap=lambda s: s,
+                    cap_fn=lambda: cap).request.requested_stake_dollars
+
+
+def test_stake_to_cap_absent_is_the_fixed_stake_even_under_a_small_cap():
+    assert _stake_at(4.0) == 5.0
+
+
+def test_stake_to_cap_posts_the_smaller_of_five_and_the_cap(monkeypatch):
+    monkeypatch.setenv(mp.STAKE_TO_CAP_ENV, "on")
+    assert _stake_at(4.78) == 4.78 and _stake_at(4.789) == 4.78   # cents floor, never past the cap
+    assert _stake_at(9.0) == 5.0                                    # a large cap never raises it
+    assert _stake_at(1.5) == 5.0 and _stake_at(0.0) == 5.0 and _stake_at(None) == 5.0   # under floor: guard refuses
+
+
+def test_stake_to_cap_unreadable_cap_keeps_five(monkeypatch):
+    monkeypatch.setenv(mp.STAKE_TO_CAP_ENV, "on")
+
+    def boom():
+        raise RuntimeError("x")
+
+    assert mp.stake_dollars(boom) == 5.0
