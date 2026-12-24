@@ -261,6 +261,8 @@ death, never life — do not invert it.
 - STATUS 1:24 AM CST 12-04: the 12-03 close is written (`.syndicate/findings_2026-12-03_layer2_rail_monitor.md`). 238 flags / 48 games, 0.481 vs fair 0.488 (CI [-0.074, +0.056]); P1, P2, P6, P8 MET; P3 NOT MET upward (first sightings 0.594 vs 0.475, CI [+0.009, +0.224], one night); P4 NOT MET on the point within noise. The live buyer's tag fixes (8869f8bad) were loaded 11:29 AM by lane live-verdict-price-paid on the user's "proceed"; read 1:19 AM 12-04: MET ("bought at Kalshi +117 ...", 8 "Not in the live buyer's last build", 0 "Picked after"). Owed at the 12-04 close: the three rail-colour loads recorded under this lane's name (11:52 PM, 12:03 AM, 12:43 AM) on a live slate, and the chipless NCAAF North Dakota State @ New Mexico.
 - CROSS-AREA POINTER 2026-12-10 (soccer owner): lane soccer-asian-line-pricing claims syndicate/features/shared/live_gameline_join.py (the soccer whole/quarter-line pricing behind its default-off switch only).
 - 2026-12-22 HEADS-UP (ledger-owner, coordinator relay for the execution owner): execution is preparing ONE default-off hunk in `intelligence.py` (the `/api/portfolio/live` route reads the ledger document plus its archive). Expect that edit; it is a draft PR after PR 325 merges, and nothing loads before the 01-05 window. Not a betting change. Claims here are unchanged.
+- CHILD 2026-12-24: lane live-rail-state-age opened in this area by session 80c87179-4760-5ad9-bd94-b6ad5a21eecb (scripts/lane_open.py --area live-rail).
+
 ### engine-learner — OPEN — opened 2026-11-16 — session e32fef1a-01e8-4afe-a284-01acd3728545
 - Area: decision-engine (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
 - **TRIMMED 2026-12-07 by `scripts/trim_lane_narrative.py`. 34 lines / 24050 B of HISTORY moved VERBATIM to `lanes_history.md` under `## TRIMMED FROM lanes.md — 2026-12-07 (engine-learner)`; nothing summarised, nothing deleted, fully reversible. KEPT: the header, the contract keys and their subtrees, the newest dated entry, every line still marking work OUTSTANDING, and every CLAIM-BEARING line — which lines those are was MEASURED by removal, not grepped. Block was 25925 B.
@@ -820,6 +822,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Falsification test: If, on a replay of the fleet's current overlay, off and on produce the same flags, the guard is inert.
 - Verification: off byte-identical; on: no green box on a row carrying a hold; served page reading after load.
 - Blocked by: none
+- POINTER 2026-12-24 (live-rail-state-age, live-rail owner role): that lane adds `apply_state_age` (default-off, `SYNDICATE_LIVE_GREEN_STATE_AGE`) to live_stale_hold.py and calls it from `apply_holds`; the existing hold rules are untouched.
 - LOAN OUT 2026-12-07 22:51Z (user Amyn "merge", coordinator OK): game_chip_intervals.py lent to layer2-rail-monitor for PR 189 (NHL pregame P1-P3 projections from hockeysim period_pmfs; _nhl_pregame_block, build_block period_names, LABELS only). Display only, betting change no.
 - LOAN OUT 2026-12-09 15:13Z (board owner yes, relayed by the coordinator): game_chip_intervals.py lent to uefa-display-sims for the default-off UEFA display-only chip fallback (_uefa_display_block + its call at the end of _soccer_pregame_block + its constants ONLY). Display only.
 
@@ -1165,6 +1168,16 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: NCAAF prop model underperforms the market in yards/receptions cells; over side loses to fair
 - Falsification test: under side beats best price after voids in the pre-registered window
 - Verification: paired Brier + ROI at best price, bowls and next season as the test
+- Blocked by: none
+
+### live-rail-state-age — OPEN — opened 2026-12-24 — session 80c87179-4760-5ad9-bd94-b6ad5a21eecb
+- Area: live-rail
+- Goal: Measure game-state age on live rail rows, test young-vs-old split per sport, build default-off state-age label/hold-back
+- Files: scripts/live_edge_state_age_split.py,syndicate/features/shared/live_green_state_age.py,.syndicate/findings_2026-12-24_live_rail_state_age.md
+- Cross-area 2026-12-24 (live-rail owner role, coordinator relay 15:33Z): also claims syndicate/features/shared/live_stale_hold.py (an added apply_state_age + its call from apply_holds ONLY, default-off) and syndicate/templates/intelligence.html (the green-to-yellow state-age block near the quote_state_lead_s demotion ONLY), both in area live-rail; lane live-state-freshness-guard keeps its claim.
+- Hypothesis: Young state (<120s) beats old state in college live cells
+- Falsification test: Contrast CI includes 0 in every sport/market
+- Verification: 
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
