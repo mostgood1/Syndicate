@@ -32,7 +32,7 @@ RUN
 chmod +x "$HOME_DIR/run_night.sh"
 
 # 4. dry run, ZERO credits: --until in the past, so the recorder starts, reads the key, writes empty files and exits
-bash "$HOME_DIR/run_night.sh" dryrun 2020-01-01T00:00:00 && echo "DRY RUN rc=0 (files: $(ls "$HOME_DIR/out/dryrun" | tr '\n' ' '))"
+bash "$HOME_DIR/run_night.sh" dryrun 2020-01-01T00:00:00+00:00 && echo "DRY RUN rc=0 (files: $(ls "$HOME_DIR/out/dryrun" | tr '\n' ' '))"
 
 # 5. undo script
 cat > "$HOME_DIR/undo.sh" <<'UNDO'
@@ -43,8 +43,11 @@ rm -rf "$HOME/ncaab_probe" && echo "removed ~/ncaab_probe"
 UNDO
 chmod +x "$HOME_DIR/undo.sh"
 
+# 5b. refuse to schedule if this user manager cannot apply the limits (tested on nothing but the real thing, so check here)
+systemd-run --user --collect --wait -q -p MemoryMax=300M -p CPUQuota=25% -p Nice=15 -p RuntimeMaxSec=60 /bin/true || { echo 'systemd --user cannot apply the limits: NOT scheduling'; exit 1; }
+
 # 6. schedule the three nights: transient user timers, 16:00Z start, auto stop at --until and at 15 h (RuntimeMaxSec), 300 MB / 25% CPU / nice 15
-for spec in "2026-12-29 2026-12-30T07:00:00" "2026-12-30 2026-12-31T07:00:00" "2027-01-02 2027-01-03T07:00:00"; do
+for spec in "2026-12-29 2026-12-30T07:00:00+00:00" "2026-12-30 2026-12-31T07:00:00+00:00" "2027-01-02 2027-01-03T07:00:00+00:00"; do
   set -- $spec; N="$1"; U="$2"; T="$(echo "$N" | tr -d -)"
   systemd-run --user --unit="ncaab-probe-$T" --on-calendar="$N 16:00:00 UTC" \
     -p MemoryMax=300M -p CPUQuota=25% -p Nice=15 -p RuntimeMaxSec=54000 \
