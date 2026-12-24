@@ -1186,6 +1186,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: NHL game-line model gaps are not evidence (sim adds nothing beyond close).
 - Falsification test: Label changes any number, row order or stake.
 - Verification: tests/test_cheatsheet_nhl_game_line_label.py plus cheat sheet suite green in CI.
+- LOAN 2026-12-24 (coordinator: owner of surface-consistency-oversight has no session running): one display-only note on /nhl/cards, files syndicate/blueprints/nhl.py and syndicate/templates/nhl/cards_source.html (flag SYNDICATE_NHL_GAME_LINE_UNPROVEN_LABEL, absent = on). Nothing else in those files touched.
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
