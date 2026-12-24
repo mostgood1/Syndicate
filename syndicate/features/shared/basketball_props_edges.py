@@ -123,6 +123,40 @@ def _load_props_odds_from_path(raw_path: Path):
     return pd.read_csv(raw_path, usecols=lambda column: column in usecols_set)
 
 
+#: Drop quotes captured AFTER their game's tip-off before any edge is computed. Measured 2026-12-23 on the fleet's frozen
+#: files: 6,702 of 10,389 `props_edges` rows (64%) were in-play snapshots (`snapshot_ts` >= `commence_time`), priced against
+#: a PREGAME projection, and 8 of 11 / 19 of 25 of the `/nba/props` top plays on 12-20 / 12-21 came from them (e.g. a
+#: 11.5-point line on a player the model has at 24, "EV 39.8%"). A quote whose snapshot or tip time is missing is kept, since
+#: it cannot be shown to be in play. ABSENT MEANS OFF and off is today's behaviour exactly; turning it on changes which
+#: edges, recommendations and top plays exist, so it is a betting change and loads in a window. NFL's twin:
+#: `SYNDICATE_NFL_PROPS_DROP_STARTED`.
+DROP_STARTED_ENV = "SYNDICATE_BASKETBALL_PROPS_DROP_STARTED"
+
+
+class AllQuotesStarted(ValueError):
+    """Every quote in the raw file was captured after its game's tip, so `DROP_STARTED` left nothing to price.
+
+    Not a failure: the day's last good (pregame-only) edges file is still the right answer. `export_props_edges_local`
+    catches it and leaves that file alone. A `ValueError` subclass, so any other caller still sees what it saw before."""
+
+
+def drop_started_enabled(env=None) -> bool:
+    raw = str((os.environ if env is None else env).get(DROP_STARTED_ENV) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def _drop_started_quotes(odds):
+    """(pregame rows, number dropped as in-play). Compares each row's own snapshot time with its own tip time."""
+    import pandas as pd
+
+    if odds is None or odds.empty or "snapshot_ts" not in odds.columns or "commence_time" not in odds.columns:
+        return odds, 0
+    snap = pd.to_datetime(odds["snapshot_ts"], utc=True, errors="coerce")
+    tip = pd.to_datetime(odds["commence_time"], utc=True, errors="coerce")
+    started = (snap >= tip).fillna(False)
+    return odds.loc[~started].copy(), int(started.sum())
+
+
 def _load_props_prob_calibration(processed_root: Path) -> dict[str, object] | None:
     candidates = [
         processed_root / "props_prob_calibration_by_stat.json",
@@ -176,6 +210,13 @@ def _compute_props_edges_file_only_local(
 
     preds = pd.read_csv(predictions_path)
     odds = _load_props_odds_from_path(raw_path)
+    if drop_started_enabled():
+        odds, in_play = _drop_started_quotes(odds)
+        if in_play:
+            print(f"BASKETBALL_PROPS_DROP_STARTED date={date_str} league={league or 'nba'} dropped={in_play} "
+                  f"kept={0 if odds is None else len(odds)}", flush=True)
+            if odds is None or odds.empty:
+                raise AllQuotesStarted(f"every quote for {date_str} was captured after tip-off; nothing pregame to price")
     if preds is None or preds.empty or odds is None or odds.empty:
         raise ValueError(f"No edges computed for {date_str} (missing odds or predictions).")
 
@@ -690,14 +731,28 @@ def export_props_edges_local(
                 stack.enter_context(contextlib.redirect_stderr(out))
 
             os.chdir(source_root)
-            edges = _compute_props_edges_file_only_local(
-                source_root=source_root,
-                date_str=date_str,
-                raw_path=raw_path,
-                predictions_path=predictions_path,
-                calibrate_prob=True,
-                league=league,
-            )
+            try:
+                edges = _compute_props_edges_file_only_local(
+                    source_root=source_root,
+                    date_str=date_str,
+                    raw_path=raw_path,
+                    predictions_path=predictions_path,
+                    calibrate_prob=True,
+                    league=league,
+                )
+            except AllQuotesStarted as exc:
+                # Every game has tipped: keep the last good pregame file as it is (never raise, never write an empty
+                # one), so the export phase after this still runs on it. Only reachable with DROP_STARTED on.
+                kept = 0
+                if out_path.exists():
+                    try:
+                        import pandas as _pd
+
+                        kept = int(len(_pd.read_csv(out_path).index))
+                    except Exception:
+                        kept = 0
+                print(f"PROPS_EDGES_KEEP_LAST_GOOD date={date_str} reason={exc} kept_rows={kept} exists={out_path.exists()}", flush=True)
+                return kept, out_path
 
             edges = _filter_player_prop_bookmakers_df(edges, bookmakers)
             edges = _standardize_edge_columns(edges)
