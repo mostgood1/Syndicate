@@ -54,3 +54,13 @@ Data, in order of quality: (1) the recorder `scripts/record_live_nfl.py` (every 
 `live_prop_capture` stores only ~3 box checkpoints per game WITHOUT a wall-clock stamp, so past games can only be aligned approximately (clock estimated from wall time since kickoff, clipped to the score timeline, error a few game-minutes).
 Verdict rules: a live edge is claimed only if (A) ours beats price with the interval excluding 0 on at least 300 legs in at least 15 games, or (B) the liked side beats its price by >= 3 pts with the interval excluding 0 on >= 300 legs. Otherwise: no live edge.
 Until then every live ticket is shown as price-based with the verdict line (pays vs fair payout) and tracked, not placed.
+
+## NBA CLOSED FINAL TEST: result (run once, 2026-12-25 ~03:00Z; legs 2026-12-11..24)
+18,544 legs (all priced main lines, both sides, 2+ books), 1,313 player-games, 13 days. Mean model trained on box scores before 12-11; "inj" variant adds pregame injury inputs (2025-26 reports; 2026-27
+daily snapshots, checked: 0 of 5,992 players listed OUT on a date then played that date, so the join is pregame-valid).
+- Brier: price .2484; ours clean .2593; ours + injuries .2561; 25% blend into price .2489 (clean) / .2484 (inj). Injury inputs help our model a little and it still loses to the price.
+- Claim A (back the side our data likes, z >= 0.5, one leg per player-game): clean n=277 hit .563 vs price .554, gap +0.9 pts CI [-3.7, +6.4], ROI at best recorded price -3.0%; inj n=247 gap +2.8 [-2.3, +8.2], ROI +0.6%. NOT confirmed (interval spans 0).
+- Claim B (overs ~1 pt under price): overs n=9,272 hit .483 vs .497, gap -1.4 [-3.0, +0.5], ROI -5.6%; unders +1.4 [-0.5, +3.0], ROI -0.3%. Direction as expected, NOT significant.
+- Calibration: where we say 70%+ (827 legs) they hit 52.1% (price 52.6%): our confidence carries no information at the top.
+- Exploratory (not claims): disliked side z <= -0.5 gap -2.1 [-6.2, +3.1]; teams with a regular OUT: gap 0.0.
+Conclusion: no data edge over the no-vig price on NBA main lines, on a test that was closed, fixed in writing, and run once. The builder keeps using the price as the chance.
