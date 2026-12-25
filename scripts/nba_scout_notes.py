@@ -30,8 +30,8 @@ SHIFT = 4.0
 FEATS = ["l10", "l5", "season_avg", "last_start", "start_share", "out_min", "out_n", "back_min", "back_n", "b2b", "in34", "home", "l10_x_out", "start_x_out"]
 
 
-def load_box() -> pd.DataFrame:
-    parts = [pd.read_csv(f, usecols=["date", "game_id", "team", "home", "player_name", "starter", "min", "pts", "reb", "ast", "dnp"]) for f in sorted(glob.glob(BOX + "/box_*.csv"))]
+def load_box(since: str = "") -> pd.DataFrame:
+    parts = [pd.read_csv(f, usecols=["date", "game_id", "team", "home", "player_name", "starter", "min", "pts", "reb", "ast", "dnp"]) for f in sorted(glob.glob(BOX + "/box_*.csv")) if os.path.basename(f)[4:14] >= since]
     b = pd.concat(parts, ignore_index=True)
     b = b[(b.dnp == 0) & (b["min"] > 0)].copy()
     b["key"] = b.player_name.map(m.nk)
