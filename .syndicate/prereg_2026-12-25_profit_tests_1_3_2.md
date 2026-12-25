@@ -29,3 +29,12 @@ Requested by Amyn ("find ways to do the same but pregame and live"); test plan f
 
 ## Not changed after seeing results
 Thresholds, windows, the next-quote lead, and the pass rules above. Any later variation is reported as exploratory and named as such.
+
+## Addendum 2026-12-25 (before any result was read; coordinator, from the plan `strategy/profitable_strategies_research_and_test_plan_2026-12-25.md` v2)
+### Test 3 replaced as written above: MAIN question = buying the favourite side as a MAKER
+- Main: contracts with p >= 0.70 (last recorded quote before start; the recorded price stands in for a resting maker bid at that price). Measure: realized win rate minus p ("gap") and net return after the MAKER fee, intervals clustered by game, plus realized minus the same-line book consensus fair where >= 3 books quote it. PASS: gap after maker fee >= +1.0 point AND 95% lower bound > 0 AND >= 2,000 contracts over >= 300 games AND the same sign in both date halves.
+- Secondary tables, no pass rule: 0.50-0.70, and p < 0.25 (longshots; expected negative, a filter only). Each band shown with MAKER and TAKER fee separately, by sport.
+- STATED LIMIT: a paper ledger cannot show whether a maker order at that price would have been filled, or filled before the price moved. Maker results here are the return IF filled at the recorded price, not a fill-adjusted return. Adverse selection (fills happen when the market moves against the maker) would lower it.
+- Reference (not a result of ours): the Kalshi makers-and-takers study found makers -10 to -12% and takers about -31% on average, with only makers buying at 50 cents or more positive (about +2%).
+### Test 4 (after 1, 3, 2): our correlation model against Kalshi's public combo prices, pregame only
+- Data: the #742 combo capture we already hold. Only combos whose LAST print is before kickoff. Legs priced with the measured copula (not the player sims). Edge = copula joint probability minus the Kalshi combo price after the combo fee. PASS: edge >= +2.0 points AND lower 95% bound (clustered by game) > 0 AND >= 300 combos over >= 60 games. If the capture cannot support it, say what is missing; no scraping, no purchases.
