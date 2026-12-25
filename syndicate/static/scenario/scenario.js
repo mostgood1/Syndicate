@@ -64,12 +64,22 @@
     if (r.similar) {
       var sm = card("Similar games");
       sm.appendChild(el("div", null, Math.round(r.similar.effective_games) + " effective games (of " + r.similar.n_games + "): " + pct(r.similar.p_over) + " went over this line, vs " + pct(r.similar.plain_p_over) + " for an average game at the same clock."));
-      sm.appendChild(el("div", "muted", "They added " + r.similar.mean_more_points + " points on average (middle 80%: " + r.similar.q10 + " to " + r.similar.q90 + "). Already in the window: " + r.similar.points_already_in_window + "."));
+      sm.appendChild(el("div", "muted", "They added " + (r.similar.mean_more_points != null ? r.similar.mean_more_points + " points" : r.similar.mean_more) + " on average (middle 80%: " + r.similar.q10 + " to " + r.similar.q90 + ")."));
       var t2 = el("table"); var h2 = el("tr"); ["Line", "Over", "Under"].forEach(function (h) { h2.appendChild(el("th", null, h)); }); t2.appendChild(h2);
-      r.similar.nearby.forEach(function (n) { var tr = el("tr", n.line === r.parsed.line ? "hit" : null); [n.line, pct(n.p_over), pct(1 - n.p_over)].forEach(function (x) { tr.appendChild(el("td", null, x)); }); t2.appendChild(tr); });
+      r.similar.nearby.forEach(function (n) { var tr = el("tr", n.line === (r.parsed.line != null ? r.parsed.line : (r.prop && r.prop.line)) ? "hit" : null); [n.line, pct(n.p_over), pct(1 - n.p_over)].forEach(function (x) { tr.appendChild(el("td", null, x)); }); t2.appendChild(tr); });
       sm.appendChild(t2);
     }
-    if (r.what_changes && r.what_changes.length) {
+    if (r.prop) {
+      var pp = card("Player: " + r.prop.player + " (" + r.prop.stat_label + ")");
+      pp.appendChild(el("div", null, "So far " + r.prop.so_far + " (" + r.prop.so_far_source + "). Expected for the game: " + r.prop.expectation + " (" + r.prop.expectation_source + "); on pace by now: " + r.prop.pace_expected_by_now + ". Line " + r.prop.line + "."));
+      if (r.market_middle && r.market_middle.middle) pp.appendChild(el("div", "muted", "Market's middle number " + r.market_middle.middle + " (lines " + r.market_middle.lo + " to " + r.market_middle.hi + "); ours " + r.market_middle.our_middle + "."));
+    }
+    if (r.script_effect) {
+      var se = card("Game script matters"); var ts = el("table"); var hh = el("tr"); ["If", "Over", "More expected"].forEach(function (h) { hh.appendChild(el("th", null, h)); }); ts.appendChild(hh);
+      r.script_effect.forEach(function (x) { var tr = el("tr"); [x.scenario, pct(x.p_over), x.mean_more].forEach(function (v) { tr.appendChild(el("td", null, v)); }); ts.appendChild(tr); });
+      se.appendChild(ts);
+    }
+    if (r.what_changes && r.what_changes.length && !r.prop) {
       var w = card("What would change it"); var ul = el("ul");
       r.what_changes.forEach(function (x) { ul.appendChild(el("li", null, x.event + ": over " + pct(x.p_over) + " (" + (x.move_pp >= 0 ? "+" : "") + x.move_pp + " pts)")); });
       w.appendChild(ul);
@@ -85,6 +95,8 @@
     var m = readMoment(), choice = {};
     if (m.price != null) choice.price = m.price;
     if (m.pre_total != null) choice.pre_total = m.pre_total;
+    if ($("scSoFar").value.trim()) choice.so_far = parseFloat($("scSoFar").value);
+    if ($("scExpect").value.trim()) choice.expect = parseFloat($("scExpect").value);
     if (m.state) { choice.state = {}; if (m.state.period) { choice.state.period = m.state.period; choice.state.clock = m.state.clock; } if (m.state._home != null) choice.state.score_pair = [m.state._away, m.state._home]; }
     ask(q, choice);
   });

@@ -46,6 +46,26 @@ def _index(sport: str) -> Index | None:
     return load_index(str(here), here.stat().st_mtime)
 
 
+def _props_index():
+    from syndicate.features.scenario import props
+    here = Path(__file__).parent / "data"
+    npz, tot = here / "nfl_player_index.npz", here / "nfl_similar_index.json"
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        alt = Path(data_root()) / "scenario" / "nfl_player_index.npz"
+        if alt.exists():
+            npz = alt
+    except Exception:  # noqa: BLE001
+        pass
+    if not npz.exists() or not tot.exists():
+        return None
+    return props.cached(str(npz), npz.stat().st_mtime, str(tot), tot.stat().st_mtime)
+
+
+def _load_totals(path: str, mtime: float):
+    return load_index(path, mtime)
+
+
 def american_to_prob(price: float) -> float:
     return 100.0 / (price + 100.0) if price > 0 else -price / (-price + 100.0)
 
@@ -220,9 +240,16 @@ def answer(question: str, *, sport: str = "nfl", choice: dict | None = None, now
     # ---- what market
     if parsed.market in (None, "prop"):
         if parsed.market == "prop":
-            res["ok"] = False
-            res["notes"].append("Player props aren't part of the scenario engine yet. Use the prop rows on the board.")
-            return _finish(res, t0)
+            if sport != "nfl":
+                res["ok"] = False
+                res["notes"].append("Player props are NFL-only in this version.")
+                return _finish(res, t0)
+            from syndicate.features.scenario.props_answer import answer_prop
+            res["_t0"] = t0
+            out = answer_prop(res, parsed, sport=sport, game=game, grid=grid, used=used, home=home, away=away, t=t,
+                              home_pts=home_pts, away_pts=away_pts, live=live, choice=choice, finish=_finish, idx_loader=_props_index)
+            out.pop("_t0", None)
+            return out
         parsed.market = "total" if parsed.line is not None and parsed.line > 3 else parsed.market
     if parsed.market == "total" and parsed.period is None and parsed.line is not None:
         segs = [s for s in mk.segments_with_line(grid, game["event_id"], "totals", parsed.line) if s in PERIOD_WINDOW_NFL]

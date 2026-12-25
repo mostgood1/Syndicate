@@ -147,3 +147,35 @@ def test_endpoint_logs_and_never_calls_out(tmp_path, monkeypatch):
     assert r.status_code == 200 and r.get_json()["id"]
     logs = list((tmp_path / "scenario").glob("scenario_log_*.jsonl"))
     assert logs and json.loads(logs[0].read_text().splitlines()[0])["question"] == "PHI HOU o/u 14.5"
+
+
+def test_prop_answer_uses_state_expectation_and_never_beyond_lean(tmp_path, monkeypatch):
+    import json as _j
+    (tmp_path / "nfl_source").mkdir()
+    (tmp_path / "nfl_source" / "nfl_prop_projections_2026_wk16.json").write_text(_j.dumps({"sim_rows": [
+        {"market": "passing_yards::c.j. stroud::200.5", "entity": "C.J. Stroud", "projected_value": 240.0, "projected_sd": 80, "player_team": "HOU", "sample_games": 14}]}))
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    grid = _grid()
+    for side, price in (("over", -115), ("under", -115)):
+        grid["cards"].append({"event_id": "E1", "kind": "prop", "market": "Passing Yards", "player_name": "C.J. Stroud", "side": side,
+                              "line": 215.5, "odds": price, "home_team": "Philadelphia Eagles", "away_team": "Houston Texans",
+                              "quote": {"bookmaker": "bk", "book_age_seconds": 20, "fair_probability": 0.5}})
+    from syndicate.features.scenario import props as P
+    tot = Index.from_json({"games": [{"id": f"g{i}", "season": 2024, "spread": 0, "total": 45, "h": list(_index().h[i]), "a": list(_index().a[i])} for i in range(60)]})
+    rng = np.random.default_rng(3)
+    n = 400
+    cum = np.cumsum(rng.poisson(4.0, (n, 61)), axis=1).astype(np.int16)
+    pidx = P.PropIndex(np.zeros(n, dtype=np.int8), np.zeros(n, dtype=np.int8), np.full(n, 2024), np.full(n, 240.0, dtype=np.float32), cum,
+                       rng.normal(0, 7, (n, 61)).astype(np.float32), np.array(["x"] * n), np.array(["p"] * n))
+    with mock.patch.object(mk, "latest_inplay_grid", return_value=(grid, {})), mock.patch.object(A.st, "nfl_game_state", return_value=None), \
+         mock.patch.object(A, "_props_index", return_value=pidx):
+        r = A.answer("CJ Stroud passing yards over 215.5 Q2 10:00 HOU 14 PHI 3", choice={"so_far": 140, "price": -115})
+    assert r["ok"], r
+    assert r["prop"]["player"] == "C.J. Stroud" and r["prop"]["so_far"] == 140 and r["prop"]["expectation"] == 240.0
+    assert r["recommendation"]["action"].split(" (")[0] in ("NO BET", "LEAN OVER", "LEAN UNDER")
+    assert len(r["script_effect"]) == 3 and "untested" in r["recommendation"]["label"].lower()
+    # asked for his stat so far with nothing typed and no live box: it asks rather than guessing
+    with mock.patch.object(mk, "latest_inplay_grid", return_value=(grid, {})), mock.patch.object(A.st, "nfl_game_state", return_value=None), \
+         mock.patch.object(A, "_props_index", return_value=pidx):
+        r2 = A.answer("CJ Stroud passing yards over 215.5 Q2 10:00 HOU 14 PHI 3")
+    assert not r2["ok"] and r2.get("needs_input") == "so_far"

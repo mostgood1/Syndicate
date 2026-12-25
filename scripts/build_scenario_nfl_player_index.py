@@ -1,0 +1,137 @@
+"""Build the NFL player-game index for scenario props (offline; the web never parses pbp).
+
+One series per (game, player, stat): the player's cumulative stat at every 60-second checkpoint of
+regulation, the team side, the final, and the mean of the player's PRIOR games for that stat (the stand-in
+for a pregame expectation in history; >=3 prior games required). Stats: pass_yds, pass_att, pass_td,
+rush_yds, rush_att, rec_yds, rec.
+
+    ~/venv/bin/python scripts/build_scenario_nfl_player_index.py --pbp-dir DIR --out nfl_player_index.npz
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import os
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+STEP = 60
+GRID = np.arange(0, 3601, STEP)
+STATS = ["pass_yds", "pass_att", "pass_td", "rush_yds", "rush_att", "rec_yds", "rec"]
+MIN_FINAL = {"pass_att": 8, "rush_att": 3, "rec": 1}  # role gate, applied via the stat that defines the role
+ROLE_STAT = {"pass_yds": "pass_att", "pass_att": "pass_att", "pass_td": "pass_att",
+             "rush_yds": "rush_att", "rush_att": "rush_att", "rec_yds": "rec", "rec": "rec"}
+COLS = ["game_id", "season", "week", "season_type", "home_team", "away_team", "posteam", "qtr", "game_seconds_remaining",
+        "passer_player_id", "passer_player_name", "passing_yards", "pass_attempt", "pass_touchdown", "sack",
+        "rusher_player_id", "rusher_player_name", "rushing_yards", "rush_attempt",
+        "receiver_player_id", "receiver_player_name", "receiving_yards", "complete_pass", "play_type"]
+
+
+def _series(play_t, vals, ids, names):
+    """-> {pid: (name, cumulative at GRID)} for the plays where id is not null."""
+    out = {}
+    m = pd.notna(ids)
+    if not m.any():
+        return out
+    df = pd.DataFrame({"t": play_t[m], "v": vals[m], "id": ids[m], "name": names[m]})
+    for pid, g in df.groupby("id", sort=False):
+        order = np.argsort(g["t"].to_numpy(), kind="stable")
+        t = g["t"].to_numpy()[order]
+        v = np.nan_to_num(g["v"].to_numpy(dtype=float)[order])
+        cum = np.cumsum(v)
+        pos = np.searchsorted(t, GRID, side="right")
+        arr = np.where(pos > 0, cum[np.maximum(pos - 1, 0)], 0.0)
+        out[str(pid)] = (str(g["name"].iloc[0]), arr)
+    return out
+
+
+def build_game(g: pd.DataFrame):
+    g = g[(g["qtr"] <= 4) & g["game_seconds_remaining"].notna()]
+    if len(g) < 80:
+        return []
+    t = 3600.0 - g["game_seconds_remaining"].to_numpy(dtype=float)
+    home = str(g["home_team"].iloc[0])
+    side_of = lambda team: 0 if str(team) == home else 1
+    pa = g["pass_attempt"].fillna(0).to_numpy() == 1
+    sk = g["sack"].fillna(0).to_numpy() == 1
+    ra = g["rush_attempt"].fillna(0).to_numpy() == 1
+    cp = g["complete_pass"].fillna(0).to_numpy() == 1
+    team = g["posteam"].to_numpy()
+    pid_pass = np.where(pa | sk, g["passer_player_id"].to_numpy(), None)
+    # attempts: a sack is not an attempt
+    out = []
+
+    def add(stat, ids, names, vals, mask):
+        ids = np.where(mask, ids, None)
+        for pid, (name, arr) in _series(t, vals, ids, names).items():
+            # team of the player: most common posteam on his plays
+            sel = (ids == pid)
+            tm = pd.Series(team[sel]).mode()
+            out.append((stat, pid, name, side_of(tm.iloc[0]) if len(tm) else 0, arr))
+    pids = g["passer_player_id"].to_numpy(); pn = g["passer_player_name"].to_numpy()
+    add("pass_yds", pids, pn, g["passing_yards"].to_numpy(dtype=float), pa)
+    add("pass_att", pids, pn, np.ones(len(g)), pa & ~sk)
+    add("pass_td", pids, pn, g["pass_touchdown"].fillna(0).to_numpy(dtype=float), pa)
+    rids = g["rusher_player_id"].to_numpy(); rn = g["rusher_player_name"].to_numpy()
+    add("rush_yds", rids, rn, g["rushing_yards"].to_numpy(dtype=float), ra)
+    add("rush_att", rids, rn, np.ones(len(g)), ra)
+    vids = g["receiver_player_id"].to_numpy(); vn = g["receiver_player_name"].to_numpy()
+    add("rec_yds", vids, vn, g["receiving_yards"].to_numpy(dtype=float), pa & cp)
+    add("rec", vids, vn, np.ones(len(g)), pa & cp)
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pbp-dir", required=True)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args(argv)
+    rows = []  # (game_id, season, week, stat, pid, name, side, arr)
+    for path in sorted(glob.glob(os.path.join(args.pbp_dir, "pbp_*.csv"))):
+        df = pd.read_csv(path, usecols=COLS, low_memory=False)
+        df = df[df["season_type"] == "REG"]
+        for gid, g in df.groupby("game_id", sort=False):
+            for stat, pid, name, side, arr in build_game(g):
+                rows.append((str(gid), int(g["season"].iloc[0]), int(g["week"].iloc[0]), stat, pid, name, side, arr))
+        print(f"{Path(path).name}: {len(rows)} series so far", flush=True)
+        del df
+    # role gate on finals + chronological prior means
+    keep = [r for r in rows if r[7][-1] > 0 or r[3] in ("pass_td",)]
+    by_role: dict = defaultdict(dict)
+    for r in rows:
+        by_role[(r[4], ROLE_STAT[r[3]])][(r[0], r[3])] = r[7][-1]
+    final_role = {}
+    for (pid, role), d in by_role.items():
+        pass
+    sel = []
+    for r in rows:
+        gid, season, week, stat, pid, name, side, arr = r
+        role_final = by_role[(pid, ROLE_STAT[stat])].get((gid, ROLE_STAT[stat]))
+        if role_final is None or role_final < MIN_FINAL[ROLE_STAT[stat]]:
+            continue
+        sel.append(r)
+    sel.sort(key=lambda r: (r[1], r[2]))
+    hist: dict = defaultdict(list)
+    prior = np.full(len(sel), np.nan); prior_n = np.zeros(len(sel), dtype=np.int16)
+    for i, (gid, season, week, stat, pid, name, side, arr) in enumerate(sel):
+        h = hist[(pid, stat)]
+        # prior games strictly before this (season, week)
+        prev = [v for (s, w, v) in h if (s, w) < (season, week)]
+        if len(prev) >= 3:
+            prior[i] = float(np.mean(prev)); prior_n[i] = len(prev)
+        h.append((season, week, arr[-1]))
+    cum = np.array([r[7] for r in sel], dtype=np.int16)
+    np.savez_compressed(args.out, game_id=np.array([r[0] for r in sel]), season=np.array([r[1] for r in sel], dtype=np.int16),
+                        week=np.array([r[2] for r in sel], dtype=np.int8), stat=np.array([STATS.index(r[3]) for r in sel], dtype=np.int8),
+                        pid=np.array([r[4] for r in sel]), name=np.array([r[5] for r in sel]), side=np.array([r[6] for r in sel], dtype=np.int8),
+                        prior=prior.astype(np.float32), prior_n=prior_n, cum=cum, step=np.array(STEP))
+    print(f"wrote {args.out}: {len(sel)} series, {Path(args.out).stat().st_size / 1e6:.1f} MB")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

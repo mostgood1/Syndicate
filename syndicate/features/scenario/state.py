@@ -59,7 +59,7 @@ def summarize(state: dict | None) -> dict:
             return None
     sit = state.get("situation") or {}
     return {
-        "period": state.get("period"), "clock_seconds": clock_to_seconds(state.get("clock")),
+        "event_id": state.get("event_id"), "period": state.get("period"), "clock_seconds": clock_to_seconds(state.get("clock")),
         "home_pts": state.get("home_pts"), "away_pts": state.get("away_pts"),
         "home_by_period": [_pts(x) for x in ls_h], "away_by_period": [_pts(x) for x in ls_a],
         "in_progress": bool(state.get("in_progress")), "final": bool(state.get("final")),
