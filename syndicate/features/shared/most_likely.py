@@ -438,7 +438,7 @@ def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None
                 continue
             out.append({
                 "our_p": None, "our_status": "not enough proof yet",
-                "sport": sport, "family": "prop", "market": lad.get("market"), "player": lad.get("player"),
+                "sport": sport, "family": "prop", "market": lad.get("market"), "player": lad.get("player"), "team": lad.get("team"),
                 "pick": f"{lad.get('player')} {rung.get('label')} {str(lad.get('market') or '').replace('player_', '').replace('_', ' ')}",
                 "side": "over", "line": rung.get("rung"), "event_id": lad.get("event_id"),
                 "matchup": matchup_of.get(ev) or f"{lad.get('team')} vs {lad.get('opponent')}", "commence_time": ct, "p": round(p_market, 4),
@@ -629,7 +629,14 @@ def _conflicts(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
 
 # NFL stacks measured on games the file was not fitted on (findings_2026-12-25_sgp_file_on_unseen_games.md): a quarterback's passing
 # yards with a teammate's receiving yards (rho +0.33) and passing attempts with receptions (+0.31). Everything else reads independent.
-QB_STACKS = {("player_pass_yds", "player_reception_yds"): 0.33, ("player_pass_attempts", "player_receptions"): 0.31}
+QB_STACKS = {("pass_yds", "reception_yds"): 0.33, ("pass_attempts", "receptions"): 0.31}
+_MARKET_NAMES = {"passing yards": "pass_yds", "player_pass_yds": "pass_yds", "receiving yards": "reception_yds", "player_reception_yds": "reception_yds",
+                 "player_rec_yds": "reception_yds", "passing attempts": "pass_attempts", "player_pass_attempts": "pass_attempts",
+                 "receptions": "receptions", "player_receptions": "receptions"}
+
+
+def _stack_market(c: Mapping[str, Any]) -> str:
+    return _MARKET_NAMES.get(str(c.get("market") or "").strip().lower(), "")
 
 
 def _phi(x: float) -> float:
@@ -669,7 +676,7 @@ def qb_stacks(legs: list[Mapping[str, Any]]) -> list[tuple[Mapping[str, Any], Ma
             if a.get("side") != "over" or b.get("side") != "over" or not a.get("team") or a.get("team") != b.get("team"):
                 continue
             for x, y in ((a, b), (b, a)):
-                rho = QB_STACKS.get((str(x.get("market")), str(y.get("market"))))
+                rho = QB_STACKS.get((_stack_market(x), _stack_market(y)))
                 if rho:
                     out.append((x, y, rho))
     return out

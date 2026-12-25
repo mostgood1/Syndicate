@@ -465,8 +465,8 @@ def test_qb_stack_raises_joint_and_nba_stays_independent():
     def leg(sport, market, player, p, team="KC", ev="1"):
         return {"sport": sport, "event_id": ev, "market": market, "player": player, "side": "over", "line": 1, "team": team,
                 "our_p": p, "p": p, "pick": f"{player} over", "dk_fanatics": None}
-    qb = leg("nfl", "player_pass_yds", "QB", 0.55)
-    wr = leg("nfl", "player_reception_yds", "WR", 0.55)
+    qb = leg("nfl", "Passing Yards", "QB", 0.55)
+    wr = leg("nfl", "Receiving Yards", "WR", 0.55)
     c = ml.combined([qb, wr])
     assert c["stacks"] and c["chance"] > 0.55 * 0.55 + 0.03
     assert abs(ml.joint_two(0.5, 0.5, 0.0) - 0.25) < 1e-3
