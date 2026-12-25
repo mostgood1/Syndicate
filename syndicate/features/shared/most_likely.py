@@ -50,7 +50,7 @@ BLEND_WEIGHT: dict[str, float] = {}
 # Defaults the page lets the reader change. The reader builds parlays and same-game parlays and judges legs on ACCURACY, not value,
 # so the range is the likely-leg range, 70% to 95%. Below 70% a leg is nearer a coin flip; above 95% almost nothing is left to choose
 # between, and four 95% legs still only hit 81% of the time.
-DEFAULT_MIN_PROB = 0.70
+DEFAULT_MIN_PROB = 0.50
 DEFAULT_MAX_PROB = 0.95
 MIN_BOOKS_GAME = 4
 MIN_BOOKS_PROP = 3
@@ -76,6 +76,43 @@ def history() -> dict[str, Any]:
         except Exception:
             _history = {}
     return _history
+
+
+OUR_CHANCE_PATH = Path(__file__).with_name("our_chance_model.json")
+_our: dict[str, Any] | None = None
+
+
+def our_model() -> dict[str, Any]:
+    global _our
+    if _our is None:
+        try:
+            _our = json.loads(OUR_CHANCE_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            _our = {}
+    return _our
+
+
+def our_chance_nba_prop(row: Mapping[str, Any], side: str, line: float) -> float | None:
+    """OUR-DATA chance, no price in it: last-10 hit rate against this line, the sim's projection against it, and the record against this
+    opponent (`scripts/fit_our_chance.py`, fitted on older games, read on newer ones). None when the inputs are too thin."""
+    import math
+
+    m = our_model()
+    chk = row.get("check") or {}
+    vals = (chk.get("form10") or {}).get("values") or []
+    if not m or len(vals) < 5 or row.get("projected") is None:
+        return None
+    sgn = 1.0 if side == "over" else -1.0
+    feats = {"form10": sgn * (sum(1 for v in vals if v > line) / len(vals) - 0.5),
+             "projection": sgn * (float(row["projected"]) - line) / max(1.0, math.sqrt(abs(line)))}
+    vo = row.get("vs_opponent") or {}
+    if (vo.get("games") or 0) >= 2 and vo.get("same_line"):
+        feats["vs_opponent"] = (vo["hits"] - 0.5 * vo["games"]) / vo["games"]
+    z = m["coef"][0]
+    for i, name in enumerate(m["features"]):
+        if name in feats:
+            z += m["coef"][1 + i] * (feats[name] - m["mu"][i]) / m["sd"][i]
+    return round(1 / (1 + math.exp(-z)), 4)
 
 
 def family_of(row: Mapping[str, Any]) -> str:
@@ -210,6 +247,7 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
             weight = BLEND_WEIGHT.get(f"{sport}|{family}", 0.0)
             p = (1 - weight) * p_market + weight * sim if sim is not None and weight else p_market
             out.append({
+                "our_p": None, "our_status": "not enough proof yet",
                 "sport": sport, "family": family, "market": row.get("market"), "player": row.get("player_name"),
                 "pick": _pick_label(row, side), "side": side, "line": row.get("line"),
                 "event_id": row.get("event_id"), "matchup": game.get("matchup") or
@@ -220,7 +258,8 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
                              else "higher" if sim >= p_market + SIM_GAP else "agrees"),
                 "sim_note": _sim_note(row),
                 "dk_fanatics": ({"book": quote["book"], "label": BOOK_LABELS.get(quote["book"], quote["book"]),
-                                 "price": quote["price"], "break_even": round(1 / quote["decimal"], 4)} if quote else None),
+                                 "price": quote["price"], "break_even": round(1 / quote["decimal"], 4),
+                                 "age_seconds": quote.get("seen_age_seconds")} if quote else None),
                 "best_any": ({"book": anywhere.get("bookmaker"), "price": anywhere.get("price")}
                              if isinstance(anywhere, Mapping) and anywhere.get("price") is not None else None),
             })
@@ -268,6 +307,10 @@ def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None
     book prices; a quote older than the sheet build is not re-checked here (the sheet's `generated_at` is returned as `as_of`)."""
     now = now or datetime.now(timezone.utc)
     as_of = doc.get("generated_at")
+    try:
+        sheet_age = max(0.0, (now - datetime.fromisoformat(str(as_of).replace("Z", "+00:00"))).total_seconds())
+    except ValueError:
+        sheet_age = None
     commence_of: dict[str, str] = {}
     matchup_of: dict[str, str] = {}
     out: list[dict[str, Any]] = []
@@ -287,7 +330,8 @@ def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None
                     best = (book, american_to_decimal(px) or 0, int(px))
         if not best or not best[1]:
             return None
-        return {"book": best[0], "label": BOOK_LABELS.get(best[0], best[0]), "price": best[2], "break_even": round(1 / best[1], 4)}
+        return {"book": best[0], "label": BOOK_LABELS.get(best[0], best[0]), "price": best[2], "break_even": round(1 / best[1], 4),
+                "age_seconds": sheet_age, "age_basis": "cheat sheet build"}
 
     for g in doc.get("games") or []:
         matchup_of[str(g.get("event_id"))] = g.get("matchup") or ""
@@ -307,8 +351,9 @@ def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None
         book = chk.get("book")
         dkf = None
         if book in BOOKS and price is not None and american_to_decimal(price):
-            dkf = {"book": book, "label": BOOK_LABELS.get(book, book), "price": int(price), "break_even": round(1 / american_to_decimal(price), 4)}
-        out.append({"sport": sport, "family": "game_main", "market": market, "player": None, "pick": label,
+            dkf = {"book": book, "label": BOOK_LABELS.get(book, book), "price": int(price), "break_even": round(1 / american_to_decimal(price), 4),
+                   "age_seconds": sheet_age, "age_basis": "cheat sheet build"}
+        out.append({"our_p": None, "our_status": "not enough proof yet", "sport": sport, "family": "game_main", "market": market, "player": None, "pick": label,
                     "side": str(gl.get("side")), "line": line, "event_id": gl.get("event_id"),
                     "matchup": matchup_of.get(str(gl.get("event_id")), ""), "commence_time": ct, "p": round(p_market, 4),
                     "p_market": round(p_market, 4), "books": int(gl.get("books_quoting") or 0), "p_sim": None, "sim_view": None,
@@ -323,7 +368,9 @@ def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None
         if side not in ("over", "under") or p_market is None or not _future(ct) or row.get("line") is None:
             continue
         sim = _num(chk.get("p_model"))
+        our_p = our_chance_nba_prop(row, side, float(row["line"])) if sport == "nba" else None
         out.append({
+            "our_p": our_p, "our_status": "calibrated, flat (rarely above 60%)" if our_p is not None else "not enough proof yet",
             "sport": sport, "family": "prop", "market": row.get("market"), "player": row.get("player"),
             "pick": f"{row.get('player')} {side} {float(row['line']):g} {str(row.get('market') or '').replace('player_', '').replace('_', ' ')}",
             "side": side, "line": row.get("line"), "event_id": row.get("event_id"),
@@ -342,6 +389,7 @@ def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None
             if p_market is None or rung.get("main") or int(rung.get("books") or 0) < 2:
                 continue
             out.append({
+                "our_p": None, "our_status": "not enough proof yet",
                 "sport": sport, "family": "prop", "market": lad.get("market"), "player": lad.get("player"),
                 "pick": f"{lad.get('player')} {rung.get('label')} {str(lad.get('market') or '').replace('player_', '').replace('_', ' ')}",
                 "side": "over", "line": rung.get("rung"), "event_id": lad.get("event_id"),
@@ -402,52 +450,72 @@ def _load_sport(sport: str, dates: list[str]) -> list[dict[str, Any]]:
 
 
 def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: float = DEFAULT_MIN_PROB,
-                max_prob: float = DEFAULT_MAX_PROB, kind: str = "all", books: str = "dk_fanatics",
+                max_prob: float = DEFAULT_MAX_PROB, kind: str = "all", books: str = "any",
                 limit: int = 150, games: list[str] | None = None, legs: int | None = None, phase: str = "pregame") -> dict[str, Any]:
-    """The ranked list. `books`: dk_fanatics (a price you can bet there) or any (no price filter)."""
+    """The ranked list. `books`: any (default: every leg shows, and one with no fresh DraftKings/Fanatics price says so) or dk_fanatics (only legs
+    with a fresh price there)."""
     if phase != "pregame":
         return {"enabled": True, "phase": phase, "available": False, "picks": [], "games": [], "recommendations": [],
                 "note": "Live legs need their own accuracy record and fresh-quote rules and are not built yet."}
     picked: list[dict[str, Any]] = []
     for sport in (sports or SPORTS):
         picked.extend(_load_sport(sport, dates))
-    keep = []
+    # SELECTION AND RANKING USE OUR-DATA CHANCE (`our_p`, no price in it). The market's chance `p` is a cross-check only. A leg whose sport and
+    # market have no proven our-data chance is listed separately as "not enough proof yet"; a missing or old price never removes a leg.
+    keep, unproven = [], []
     for c in picked:
-        if not (min_prob <= c["p"] <= max_prob):
-            continue
         if kind == "game" and c["family"] == "prop":
             continue
         if kind == "prop" and c["family"] != "prop":
             continue
         if books == "dk_fanatics" and not c["dk_fanatics"]:
             continue
-        keep.append(c)
-    # One rung per ladder: the most likely line of each (game, player, market, side), so one player's ladder cannot fill the list.
+        if c.get("our_p") is None:
+            unproven.append(c)
+        elif min_prob <= c["our_p"] <= max_prob:
+            keep.append(c)
     best: dict[tuple, dict[str, Any]] = {}
     rungs: dict[tuple, int] = {}
     for c in keep:
         k = (c["sport"], c["event_id"], c["player"], str(c["market"]).replace("_alt", ""), c["side"])
         rungs[k] = rungs.get(k, 0) + 1
-        if k not in best or c["p"] > best[k]["p"]:
+        if k not in best or c["our_p"] > best[k]["our_p"]:
             best[k] = c
-    all_games = games_of(list(best.values()))
+    all_games = games_of(picked)
     if games:
         wanted = set(games)
         best = {k: c for k, c in best.items() if c["event_id"] in wanted}
-    ranked = sorted(best.items(), key=lambda kv: (-kv[1]["p"], -kv[1]["books"]))
+        unproven = [c for c in unproven if c["event_id"] in wanted]
+    ranked = sorted(best.items(), key=lambda kv: (-kv[1]["our_p"], str(kv[1]["commence_time"])))
     items = []
     for k, c in ranked[: max(1, min(limit, 500))]:
         c = dict(c)
         c["rungs_in_ladder"] = rungs[k]
         c["history"] = history_for(c["family"], c["p"], c["sport"])
-        price = c["dk_fanatics"]
-        c["gap_pts"] = round(100 * (c["p"] - price["break_even"]), 1) if price else None
+        c["gap_vs_books_pts"] = round(100 * (c["our_p"] - c["p"]), 1)
+        c["disagree"] = (f"books say {round(c['p'] * 100)}%, we say {round(c['our_p'] * 100)}%" if abs(c["our_p"] - c["p"]) >= 0.08 else None)
         items.append(c)
     pool = [dict(c, history=history_for(c["family"], c["p"], c["sport"])) for c in best.values()]
     n_games = len({(c["sport"], c["event_id"]) for c in pool})
-    return {"enabled": True, "phase": "pregame", "available": True, "games": all_games, "recommendations": recommend(pool, n_games=n_games, legs_wanted=legs),
+    seen_u, unproven_items = set(), []
+    for c in sorted(unproven, key=lambda c: (str(c["commence_time"]), c["matchup"], -c["p"])):
+        k = leg_key(c)
+        if k in seen_u:
+            continue
+        seen_u.add(k)
+        unproven_items.append(dict(c, history=history_for(c["family"], c["p"], c["sport"])))
+    om = our_model()
+    recs_out = recommend(pool, n_games=n_games, legs_wanted=legs)
+    log_tickets(recs_out)
+    return {"enabled": True, "phase": "pregame", "available": True, "games": all_games,
+            "recommendations": recs_out,
             "dates": dates, "min_prob": min_prob, "max_prob": max_prob, "kind": kind, "books": books,
             "count": len(items), "candidates_before_filter": len(picked), "picks": items,
+            "unproven": unproven_items[:120], "unproven_count": len(unproven_items),
+            "our_chance_record": {k: om.get(k) for k in ("sport_market", "features", "train_rows", "test_rows", "train_before", "dates",
+                                                         "test_brier_ours", "test_brier_market", "test_brier_coin", "ours_minus_market_brier",
+                                                         "ours_minus_market_ci95", "bands_ours", "bands_market", "same_rows_when_ours_is_high",
+                                                         "spread_of_ours", "backtest")} if om else None,
             "history_dates": history().get("dates"), "history_caveat": history().get("caveat"),
             "reliability": [b for b in history().get("legs", []) if b["n"] >= 100],
             "pair_notes": pair_notes()}
@@ -471,8 +539,10 @@ def combined(legs: list[Mapping[str, Any]]) -> dict[str, Any]:
     """Combined chance of a parlay. Legs in different games multiply. Legs in one game are multiplied too and labelled an ESTIMATE:
     the only pair measured to move together is the same player, same direction (not built here: one leg per player)."""
     p = 1.0
+    pm = 1.0
     for leg in legs:
-        p *= float(leg["p"])
+        p *= float(leg["our_p"])
+        pm *= float(leg["p"])
     games: dict[tuple, int] = {}
     for leg in legs:
         games[(leg["sport"], leg["event_id"])] = games.get((leg["sport"], leg["event_id"]), 0) + 1
@@ -486,7 +556,7 @@ def combined(legs: list[Mapping[str, Any]]) -> dict[str, Any]:
         price = {"book": books.pop(), "decimal": round(dec, 3), "american": decimal_to_american_str(dec), "break_even": round(1 / dec, 4),
                  "note": "Legs multiplied at one book. A sportsbook's own same-game parlay price will differ." if same_game else
                          "Legs multiplied at one book; the book's own parlay price may differ."}
-    return {"n_legs": len(legs), "chance": round(p, 4), "same_game_groups": same_game, "estimate": bool(same_game), "price": price}
+    return {"n_legs": len(legs), "chance": round(p, 4), "market_chance": round(pm, 4), "same_game_groups": same_game, "estimate": bool(same_game), "price": price}
 
 
 def decimal_to_american_str(dec: float) -> str:
@@ -500,7 +570,7 @@ def recommend(picks: list[dict[str, Any]], *, n_games: int, legs_wanted: int | N
     No two legs repeat or fight each other. With more than one game chosen, a game supplies at most one leg."""
     def build(n: int) -> list[dict[str, Any]]:
         chosen: list[dict[str, Any]] = []
-        for c in sorted(picks, key=lambda x: (-x["p"], -x["books"])):
+        for c in sorted(picks, key=lambda x: (-x["our_p"], str(x["commence_time"]))):
             if any(_conflicts(c, x) for x in chosen):
                 continue
             if n_games > 1 and any(c["event_id"] == x["event_id"] and c["sport"] == x["sport"] for x in chosen):
@@ -547,3 +617,57 @@ def pair_notes() -> list[dict[str, Any]]:
                         "reading": ("move together" if a["ci95"][0] > 0 else "fight each other" if a["ci95"][1] < 0
                                     else "cannot be told from independent")})
     return out
+
+
+# ------------------------------------------------------------------------------------------------------------- ticket log
+TICKET_LOG_ENV = "SYNDICATE_MOST_LIKELY_TICKET_LOG"
+
+
+def ticket_log_enabled() -> bool:
+    import os
+
+    return os.environ.get(TICKET_LOG_ENV, "on").strip().lower() not in ("off", "0", "false", "no")
+
+
+def ticket_log_path(day: str) -> Path:
+    from syndicate.features.shared.refresh_state_store import data_root
+
+    return data_root() / MOST_LIKELY_SUBDIR / f"tickets_{day}.jsonl"
+
+
+def log_tickets(recs: list[Mapping[str, Any]], *, now: datetime | None = None) -> int:
+    """Append each recommended ticket ONCE (first sighting wins, so the price and chance are those when it was first shown) to a small JSONL the
+    nightly grader (`scripts/grade_tickets.py`) reads. Best-effort: never raises. Returns tickets newly written."""
+    if not ticket_log_enabled() or not recs:
+        return 0
+    import hashlib
+
+    now = now or datetime.now(timezone.utc)
+    day = now.strftime("%Y-%m-%d")
+    try:
+        path = ticket_log_path(day)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        seen = set()
+        if path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                try:
+                    seen.add(json.loads(line)["id"])
+                except Exception:
+                    continue
+        new = []
+        for rec in recs:
+            legs = [{k: leg.get(k) for k in ("sport", "event_id", "player", "market", "side", "line", "pick", "our_p", "p", "commence_time", "matchup")}
+                    | {"price": (leg.get("dk_fanatics") or {}).get("price"), "book": (leg.get("dk_fanatics") or {}).get("book")} for leg in rec["legs"]]
+            tid = hashlib.sha1("|".join(sorted(leg_key(leg) for leg in rec["legs"])).encode()).hexdigest()[:16]
+            if tid in seen:
+                continue
+            seen.add(tid)
+            new.append({"id": tid, "logged_at": now.isoformat(), "label": rec.get("label"), "n_legs": rec.get("n_legs"), "our_chance": rec.get("chance"),
+                        "market_chance": rec.get("market_chance"), "same_game": bool(rec.get("same_game_groups")), "price": rec.get("price"), "legs": legs})
+        if new:
+            with path.open("a", encoding="utf-8") as fh:
+                for t in new:
+                    fh.write(json.dumps(t, separators=(",", ":")) + "\n")
+        return len(new)
+    except Exception:
+        return 0

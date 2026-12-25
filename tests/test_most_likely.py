@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import json
+
 import pytest
 
 from syndicate.features.shared import most_likely as ml
@@ -29,14 +31,21 @@ def _row(player="Caleb Williams", market="Passing TDs", line=1.5, over=-190, und
 
 
 @pytest.fixture(autouse=True)
-def _clear():
+def _clear(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path / "root"))  # the ticket log must never write into the tracked data/ mirror
     ml._cache.clear()
     yield
     ml._cache.clear()
 
 
+def _with_our(cands):
+    for c in cands:
+        c["our_p"] = c["p"]  # tests stand in a proven our-data chance equal to the market's
+    return cands
+
+
 def _run(rows, **kw):
-    ml._cache[("nfl", "D")] = (1e18, ml.build_candidates(rows, "nfl", now=NOW))
+    ml._cache[("nfl", "D")] = (1e18, _with_our(ml.build_candidates(rows, "nfl", now=NOW)))
     kw.setdefault("min_prob", 0.55)
     return ml.most_likely(sports=["nfl"], dates=["D"], **kw)
 
@@ -48,7 +57,7 @@ def test_ranked_by_chance_with_break_even_and_gap():
     assert picks[0]["p"] > picks[1]["p"]
     top = picks[0]
     assert top["dk_fanatics"]["break_even"] == pytest.approx(260 / 360, abs=1e-3)
-    assert top["gap_pts"] < 0  # the books' margin: the chance is below what the price needs
+    assert top["p"] < top["dk_fanatics"]["break_even"]  # the books' margin: the chance is below what the price needs
 
 
 def test_sim_is_a_cross_check_not_the_ranking():
@@ -84,9 +93,9 @@ def test_needs_a_fresh_two_sided_price_and_enough_books_and_pregame():
 
 def test_dk_fanatics_filter_and_any_book():
     row = _row(books=("betmgm", "fanduel", "bovada", "betrivers"))
-    assert _run([row])["picks"] == []
+    assert _run([row], books="dk_fanatics")["picks"] == []
     ml._cache.clear()
-    assert _run([row], books="any")["picks"]
+    assert _run([row], books="any")["picks"]  # a leg with no DraftKings/Fanatics price is kept, flagged on the page
 
 
 def test_history_band_attached():
@@ -107,7 +116,7 @@ def test_page_and_api_and_off_switch(monkeypatch):
 
 
 def test_defaults_are_the_leg_range_and_payload_carries_the_accuracy_table():
-    assert (ml.DEFAULT_MIN_PROB, ml.DEFAULT_MAX_PROB) == (0.70, 0.95)
+    assert (ml.DEFAULT_MIN_PROB, ml.DEFAULT_MAX_PROB) == (0.50, 0.95)
     out = _run([_row()])
     assert out["reliability"] and all(b["n"] >= 100 for b in out["reliability"])
     assert {n["reading"] for n in out["pair_notes"]} <= {"move together", "fight each other", "cannot be told from independent"}
@@ -143,7 +152,7 @@ def test_sheet_source_gives_main_rows_and_estimated_alt_rungs():
 
 
 def _leg(event, player, p, book="draftkings", market="m", side="over", line=1.5, sport="nfl"):
-    return {"sport": sport, "event_id": event, "player": player, "market": market, "side": side, "line": line, "p": p, "books": 5,
+    return {"sport": sport, "event_id": event, "player": player, "market": market, "side": side, "line": line, "p": p, "our_p": p, "books": 5,
             "matchup": event, "commence_time": KICK, "dk_fanatics": {"book": book, "price": -300, "break_even": 0.75}}
 
 
@@ -173,7 +182,7 @@ def test_live_phase_is_not_built_and_returns_nothing():
 
 
 def test_games_filter_and_game_list():
-    ml._cache[("nfl", "D")] = (1e18, ml.build_candidates([_row(event="e1"), _row(event="e2", player="Z")], "nfl", now=NOW))
+    ml._cache[("nfl", "D")] = (1e18, _with_our(ml.build_candidates([_row(event="e1"), _row(event="e2", player="Z")], "nfl", now=NOW)))
     out = ml.most_likely(sports=["nfl"], dates=["D"], min_prob=0.55, games=["e2"])
     assert {g["event_id"] for g in out["games"]} == {"e1", "e2"} and {p["event_id"] for p in out["picks"]} == {"e2"}
 
@@ -213,3 +222,123 @@ def test_spread_label_uses_the_cell_line_not_the_convention():
     rows[1]["line"] = None
     cands = ml.build_candidates(rows, "nfl", now=NOW)
     assert any(c["pick"] == "Houston Texans -6.5" for c in cands)
+
+
+def test_a_game_line_is_never_suggested_on_both_sides_and_no_player_twice():
+    rows = _game("away", -6.5)
+    cands = _with_our(ml.build_candidates(rows, "nfl", now=NOW))
+    for c in cands:
+        c["history"] = None
+    out = ml.recommend(cands, n_games=1)
+    for rec in out:
+        lines = [leg for leg in rec["legs"] if leg["market"] in ("h2h", "spreads")]
+        assert len(lines) <= 1  # a spread and a moneyline in one game largely repeat; both sides never
+    both = [c for c in cands if c["market"] == "spreads"]
+    assert len(both) == 2 and ml._conflicts(both[0], both[1])  # the two sides of one line conflict
+
+
+def test_every_leg_shows_book_and_price_age_or_says_it_has_none():
+    rows = [_row(books=("betmgm", "fanduel", "bovada", "betrivers"))]
+    out = _run(rows, books="any")
+    assert out["picks"] and all(p["dk_fanatics"] is None for p in out["picks"])  # kept, flagged by the page, not dropped
+    ml._cache.clear()
+    leg = _run([_row()], books="any")["picks"][0]
+    assert leg["dk_fanatics"]["age_seconds"] == 30.0
+
+
+def _real_rows_invariant(rows, sport):
+    """On real grid rows: each labelled spread leg carries the sign of its own quote line, and per game the moneyline favourite (higher
+    chance) is the team laying points on the main spread."""
+    cands = ml.build_candidates(rows, sport, now=datetime(2000, 1, 1, tzinfo=timezone.utc))
+    by = {}
+    for c in cands:
+        if c["family"] == "game_main" and c["market"] in ("h2h", "spreads"):
+            by.setdefault(c["event_id"], {"h2h": [], "spreads": []})[c["market"]].append(c)
+    checked = 0
+    for ev, d in by.items():
+        if len(d["h2h"]) != 2 or not d["spreads"]:
+            continue
+        fav = max(d["h2h"], key=lambda c: c["p"])["pick"].replace(" to win", "")
+        mains = [c for c in d["spreads"] if c["pick"].split()[-1][0] in "+-"]
+        # the spread leg with the smallest |line| nearest a pick'em can flip; use the most negative (the favourite laying most)
+        laid = [c for c in mains if c["pick"].rsplit(" ", 1)[1].startswith("-") and abs(float(c["pick"].rsplit(" ", 1)[1])) >= 3]
+        if not laid:
+            continue
+        checked += 1
+        assert any(c["pick"].startswith(fav) for c in laid), (ev, fav, [c["pick"] for c in laid][:4])
+    return checked
+
+
+def test_real_rows_if_present():
+    import json
+    import os
+
+    base = os.environ.get("MOST_LIKELY_REAL_GRIDS")  # directory of fleet grids, optional (not in CI)
+    if not base:
+        pytest.skip("no real grids")
+    n = 0
+    for sport in ("nfl", "ncaaf", "nba", "nhl"):
+        path = os.path.join(base, f"{sport}.json")
+        if os.path.exists(path):
+            n += _real_rows_invariant(json.load(open(path))["rows"], sport)
+    assert n > 0
+
+
+def _nba_sheet(values, projected=24.0, p_market=0.52):
+    return {"generated_at": "2026-12-24T19:00:00Z", "games": [{"event_id": "e1", "matchup": "A @ B", "commence_time": "2026-12-26T01:00:00Z"}], "rows": [
+        {"event_id": "e1", "player": "A B", "team": "X", "opponent": "Y", "market": "player_points", "line": 20.5, "side": "over",
+         "commence_time": "2026-12-26T01:00:00Z", "books_quoting": 3, "book_prices": {}, "projected": projected,
+         "vs_opponent": {"games": 4, "hits": 3, "same_line": True}, "check": {"p_market": p_market, "p_model": 0.5, "form10": {"values": values}}}]}
+
+
+def test_our_chance_is_price_free_and_ranks_the_leg():
+    strong = ml.sheet_candidates(_nba_sheet([25, 30, 22, 28, 24, 26, 21, 23, 27, 29]), "nba", now=NOW)[0]
+    weak = ml.sheet_candidates(_nba_sheet([10, 12, 15, 9, 14, 11, 16, 13, 10, 12], projected=15.0), "nba", now=NOW)[0]
+    assert strong["our_p"] > weak["our_p"]
+    cheap = ml.sheet_candidates(_nba_sheet([25, 30, 22, 28, 24, 26, 21, 23, 27, 29], p_market=0.30), "nba", now=NOW)[0]
+    assert cheap["our_p"] == strong["our_p"]  # the price does not enter our chance
+
+
+def test_sports_without_a_proven_chance_are_listed_not_ranked_and_never_dropped():
+    ml._cache[("nfl", "D")] = (1e18, ml.build_candidates([_row(books=("betmgm", "fanduel", "bovada", "betrivers"))], "nfl", now=NOW))
+    out = ml.most_likely(sports=["nfl"], dates=["D"], min_prob=0.5)
+    assert out["picks"] == [] and out["unproven_count"] >= 1  # kept, and said so
+    assert out["unproven"][0]["our_status"] == "not enough proof yet"
+    assert out["recommendations"] == []
+
+
+def test_ticket_log_writes_each_ticket_once_and_off_stops_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("SYNDICATE_MOST_LIKELY_TICKET_LOG", raising=False)
+    recs = ml.recommend([_leg("g1", "A", .8), _leg("g2", "B", .7), _leg("g3", "C", .6)], n_games=3)
+    assert ml.log_tickets(recs, now=NOW) >= 1
+    assert ml.log_tickets(recs, now=NOW) == 0  # the same ticket is not written twice
+    lines = ml.ticket_log_path("2026-12-25").read_text().splitlines()
+    assert json.loads(lines[0])["legs"][0]["our_p"] is not None
+    monkeypatch.setenv("SYNDICATE_MOST_LIKELY_TICKET_LOG", "off")
+    assert ml.log_tickets(recs, now=NOW) == 0
+
+
+def test_grader_drops_dnp_and_push_legs_and_grades_the_rest(tmp_path):
+    import csv
+    import sys
+
+    sys.path.insert(0, "scripts")
+    import grade_tickets
+
+    d = tmp_path / "nba_source" / "data" / "processed"
+    d.mkdir(parents=True)
+    with open(d / "recon_props_2026-12-25.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["date", "game_id", "gameId", "player_id", "player_name", "team_abbr", "pts", "reb", "ast", "threes", "stl", "blk", "tov", "pra", "pr", "pa", "ra", "min", "source"])
+        w.writerow(["2026-12-25", "g", "g", 1, "Ann One", "X", 25, 5, 5, 2, 0, 0, 0, 35, 30, 30, 10, 30, "espn"])
+        w.writerow(["2026-12-25", "g", "g", 2, "Bob Two", "X", 20, 5, 5, 2, 0, 0, 0, 30, 25, 25, 10, 30, "espn"])
+        w.writerow(["2026-12-25", "g", "g", 3, "Cy Three", "Y", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "espn"])
+    mdir = tmp_path / "most_likely"
+    mdir.mkdir()
+    leg = lambda who, line, price=-110: {"sport": "nba", "player": who, "market": "player_points", "side": "over", "line": line, "price": price,
+                                         "commence_time": "2026-12-26T01:00:00Z"}
+    t = {"id": "t1", "n_legs": 3, "same_game": True, "our_chance": .4, "market_chance": .3, "legs": [leg("Ann One", 20.5), leg("Bob Two", 20.0), leg("Cy Three", 10.5)]}
+    (mdir / "tickets_2026-12-25.jsonl").write_text(json.dumps(t) + "\n")
+    out = grade_tickets.grade(str(tmp_path))
+    assert out["graded"] == 1 and out["tickets"][0]["hit"] is True and out["tickets"][0]["legs_graded"] == 1  # push and DNP legs dropped

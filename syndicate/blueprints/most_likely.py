@@ -49,7 +49,7 @@ def most_likely_api():
     except ValueError:
         legs = None
     kind = request.args.get("kind", "all") if request.args.get("kind") in ("game", "prop") else "all"
-    books = "any" if request.args.get("books") == "any" else "dk_fanatics"
+    books = "dk_fanatics" if request.args.get("books") == "dk_fanatics" else "any"
     try:
         limit = int(request.args.get("limit", 150))
     except ValueError:

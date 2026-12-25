@@ -51,7 +51,7 @@
 <body>
 <header>
   <h1>Parlay builder</h1>
-  <div class="sub">Ranked by how likely each leg is to hit, for building parlays. Not ranked by value. Pregame, price you can take at DraftKings or Fanatics. Display only.</div>
+  <div class="sub">Legs are picked and ranked by OUR data (form, the sim, opponent record), not by the odds. The books' number is a cross-check; prices shape the final ticket. Pregame. Display only.</div>
 </header>
 {% if not enabled %}
 <main><div class="nobet"><h2>This page is switched off</h2><div class="sub">SYNDICATE_MOST_LIKELY=off.</div></div></main>
@@ -60,16 +60,18 @@
 <div class="controls">
   <label>Legs<select id="legs"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>8</option></select></label>
   <label>Type<select id="kind"><option value="all">Lines and props</option><option value="game">Game lines</option><option value="prop">Props</option></select></label>
-  <label>Chance at least %<input id="min" type="number" min="50" max="99" value="{{ default_min }}"></label>
+  <label>Our chance at least %<input id="min" type="number" min="40" max="99" value="{{ default_min }}"></label>
   <label>and at most %<input id="max" type="number" min="50" max="99.5" step="0.5" value="{{ default_max }}"></label>
-  <label>Books<select id="books"><option value="dk_fanatics">DraftKings / Fanatics</option><option value="any">Any book</option></select></label>
+  <label>Books<select id="books"><option value="any">Any book (flag legs with no DK/Fanatics price)</option><option value="dk_fanatics">Only with a DraftKings / Fanatics price</option></select></label>
 </div>
 <div class="sub" style="padding:0 20px">Sports</div><div class="chips" id="sports">{% for sp in sports %}<label><input type="checkbox" value="{{ sp }}"> {{ sp|upper }}</label>{% endfor %}</div>
 <div class="sub" style="padding:0 20px">Games <button type="button" id="allg">all</button> <button type="button" id="nog">none</button></div><div class="chips" id="games"></div>
 <main id="live"></main>
 <main id="recs"></main>
+<main id="ourrec"></main>
 <main id="acc"></main>
 <main id="list"></main>
+<main id="unproven"></main>
 <main><div class="tray" id="tray"></div></main>
 <footer id="foot"></footer>
 <script>
@@ -84,9 +86,10 @@
   let phase = "pregame", picks = [], recs = [], games = [], pairNotes = [], chosen = new Map(), gameSel = null, first = true;
   const key = (p) => [p.sport, p.event_id, p.player, p.market, p.side, p.line].join("|");
   const sportsSel = () => [...document.querySelectorAll("#sports input:checked")].map((x) => x.value);
-  const legLine = (p) => `<b>${Math.round(p.p * 100)}%</b> ${esc(p.pick)} <span class="price">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)}</span>`;
+  const legLine = (p) => `<b>${Math.round(p.our_p * 100)}%</b> ${esc(p.pick)} <span class="price">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)}</span>`;
   function combine(legs) {
-    const prod = legs.reduce((a, p) => a * p.p, 1);
+    const prod = legs.reduce((a, p) => a * p.our_p, 1);
+    const mprod = legs.reduce((a, p) => a * p.p, 1);
     const g = {}; legs.forEach((p) => { const k = p.sport + p.event_id; g[k] = (g[k] || 0) + 1; });
     const same = Object.values(g).some((n) => n > 1);
     const books = new Set(legs.map((p) => p.dk_fanatics && p.dk_fanatics.book));
@@ -95,14 +98,14 @@
       const dec = legs.reduce((a, p) => a / p.dk_fanatics.break_even, 1);
       price = `At ${esc(legs[0].dk_fanatics.label)}, legs multiplied: about ${dec >= 2 ? "+" + Math.round((dec - 1) * 100) : Math.round(-100 / (dec - 1))} (needs ${pc(1 / dec)}). ${same ? "A sportsbook's own same-game parlay price will differ." : "The book's own parlay price may differ."}`;
     } else if (legs.length) price = "Legs are not all at one book, so no combined price is shown.";
-    return { prod, same, price };
+    return { prod, mprod, same, price };
   }
   function tray() {
     const legs = [...chosen.values()], t = $("tray");
     if (!legs.length) { t.className = "tray"; return; }
     const c = combine(legs);
     t.className = "tray on";
-    t.innerHTML = `<div class="big">${legs.length} leg${legs.length > 1 ? "s" : ""}: all hit about ${pc(c.prod)}${c.same ? " (estimate)" : ""}</div>
+    t.innerHTML = `<div class="big">${legs.length} leg${legs.length > 1 ? "s" : ""}: all hit about ${pc(c.prod)} by our data${c.same ? " (estimate)" : ""}; the books' numbers multiply to ${pc(c.mprod)}</div>
       <ul style="margin:6px 0;padding-left:18px;font-size:13px">${legs.map((p) => `<li>${legLine(p)} <button type="button" data-rm="${esc(key(p))}">remove</button></li>`).join("")}</ul>
       ${c.same ? `<div class="meta">Some legs share a game. They are multiplied as if independent, which is an estimate: only the same player on the same side is measured to move together (about +7 points, overlapping stats, not an edge), so one leg per player is used. Teammates and opponents could not be told from independent.</div>` : ""}
       <div class="meta">${esc(c.price)}</div><div class="meta">Four 80% legs hit about 41% of the time. <button id="clr" type="button">Clear</button></div>`;
@@ -111,7 +114,7 @@
   }
   function recsHtml() {
     if (!recs.length) { $("recs").innerHTML = ""; return; }
-    $("recs").innerHTML = `<h2 style="margin:6px 0 0;font-size:17px">Suggested parlays</h2>` + recs.map((r, i) => `<div class="rec"><h3>${esc(r.label)}: all hit about ${pc(r.chance)}${r.estimate ? " (estimate)" : ""}</h3>
+    $("recs").innerHTML = `<h2 style="margin:6px 0 0;font-size:17px">Suggested parlays</h2>` + recs.map((r, i) => `<div class="rec"><h3>${esc(r.label)}: our data says all hit about ${pc(r.chance)}${r.estimate ? " (estimate)" : ""}; books' numbers multiply to ${pc(r.market_chance)}</h3>
       <ul>${r.legs.map((p) => `<li>${legLine(p)}${p.sim_view ? ` <span class="flag ${p.sim_view}">${SIM[p.sim_view]}</span>` : ""}${p.history ? ` <span class="price ${p.history.losing ? "low" : ""}">past ${esc(FAM[p.family])} here hit ${pc(p.history.hit)} (${p.history.n})</span>` : ""}${p.estimated ? ` <span class="price">estimated chance</span>` : ""}</li>`).join("")}</ul>
       <div class="meta">${r.price ? esc(r.price.note) + ` About ${esc(r.price.american)} at ${esc(r.price.book)}.` : "No single-book price."}</div>
       <button type="button" data-use="${i}">Use these legs</button></div>`).join("");
@@ -125,21 +128,40 @@
       <div class="meta">Past pregame picks the board suggested. Gap = hit rate minus stated chance, with a 95% interval by game; a range spanning 0 cannot be told from the stated chance. Chosen for price edge, so a guide.</div>
       <table class="tbl"><tr><th>Sport</th><th>Type</th><th>Stated</th><th>Picks / games</th><th>Hit</th><th>Gap</th><th>95%</th></tr>` + sel.map((r) => `<tr><td>${esc(r.sport.toUpperCase())}</td><td>${FAM[r.family] || r.family}</td><td>${Math.round(r.lo * 100)}-${Math.round(r.hi * 100)}%</td><td>${r.n} / ${r.games}</td><td>${pc(r.hit)}</td><td class="${r.ci95[1] < 0 ? "low" : r.ci95[0] > 0 ? "ok" : ""}">${r.diff > 0 ? "+" : ""}${(r.diff * 100).toFixed(1)}</td><td>${(r.ci95[0] * 100).toFixed(1)} to ${(r.ci95[1] * 100).toFixed(1)}</td></tr>`).join("") + `</table></details>`;
   }
+  function ourRec(data) {
+    const r = data.our_chance_record;
+    if (!r) { $("ourrec").innerHTML = ""; return; }
+    const rowsO = r.bands_ours || [], rowsM = r.bands_market || [];
+    const line = (b) => `${Math.round(b.lo * 100)}-${Math.round(b.hi * 100)}%: said ${pc(b.stated)}, hit ${pc(b.hit)} (${b.n})`;
+    $("ourrec").innerHTML = `<details class="acc" open><summary>Our data vs the books, on games neither had seen (NBA props, ${r.test_rows} legs after ${esc(r.train_before)})</summary>
+      <div class="meta">Score (lower is better, 0.25 is a coin): our data ${r.test_brier_ours}, books ${r.test_brier_market}. The books are more accurate by ${(r.ours_minus_market_brier).toFixed(4)} (interval ${r.ours_minus_market_ci95[0].toFixed(4)} to ${r.ours_minus_market_ci95[1].toFixed(4)}). Our chance is calibrated but flat: only ${(r.spread_of_ours.share_above_60 * 100).toFixed(1)}% of legs reach 60%, none reach 71%.</div>
+      <table class="tbl"><tr><th>Our chance said</th><th>Books said (same games)</th></tr><tr><td>${rowsO.map((b) => esc(line(b))).join("<br>")}</td><td>${rowsM.map((b) => esc(line(b))).join("<br>")}</td></tr></table>
+      ${(r.same_rows_when_ours_is_high || []).map((x) => `<div class="meta low">When our data said ${Math.round(x.ours_band[0] * 100)}-${Math.round(x.ours_band[1] * 100)}% (${x.n} legs, avg ${pc(x.our_stated)}) the books said ${pc(x.market_said_same_rows)} and the legs hit ${pc(x.hit)}.</div>`).join("")}
+      <div class="meta">Other sports and markets have no tested chance of ours yet.</div></details>`;
+  }
   function draw() {
     recsHtml();
     $("list").innerHTML = picks.map((p) => {
       const d = p.dk_fanatics, h = p.history;
-      const price = d ? `${esc(d.label)} ${am(d.price)} (needs ${pc(d.break_even)})` : `No DraftKings or Fanatics price. Best anywhere: ${p.best_any ? esc(p.best_any.book) + " " + am(p.best_any.price) : "n/a"}`;
+      const age = (x) => x === null || x === undefined ? "age unknown" : x < 90 ? `${Math.round(x)} s old` : x < 5400 ? `${Math.round(x / 60)} min old` : `${(x / 3600).toFixed(1)} h old`;
+      const price = d ? `${esc(d.label)} ${am(d.price)} (quote ${age(d.age_seconds)}${d.age_basis ? ", " + esc(d.age_basis) : ""}; needs ${pc(d.break_even)})` : `<span class="low">No fresh DraftKings or Fanatics price.</span> Best anywhere: ${p.best_any ? esc(p.best_any.book) + " " + am(p.best_any.price) : "none shown"}`;
       const hist = h ? `<span class="${h.losing ? "low" : ""}">Past ${esc(h.source)} at ${Math.round(h.lo * 100)}-${Math.round(h.hi * 100)}%: hit ${pc(h.hit)} (${h.n}${h.thin ? ", thin" : ""}).</span>` : "";
       const sim = p.sim_view ? `<span class="flag ${p.sim_view}">${SIM[p.sim_view]} (${pc(p.p_sim)})</span>` : "";
-      return `<div class="pick"><div class="pct">${Math.round(p.p * 100)}%<small>${p.books} books${p.estimated ? "<br>estimate" : ""}</small></div>
+      return `<div class="pick"><div class="pct">${Math.round(p.p * 100)}%<small>our data</small></div>
         <div><div class="what">${esc(p.pick)}${sim}</div>
         <div class="meta">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · ${esc(when(p.commence_time))} · ${FAM[p.family]}${p.rungs_in_ladder > 1 ? ` · most likely of ${p.rungs_in_ladder} lines` : ""}${p.sim_note ? " · " + esc(p.sim_note) : ""}</div>
+        <div class="meta">${p.disagree ? `<b>${esc(p.disagree)}.</b> ` : `Books say ${pc(p.p)} (${p.books} books).`} Our chance uses form, the sim's projection and the opponent record, not the price.</div>
         <div class="price">${price}. ${hist}</div>
         <label class="leg"><input type="checkbox" data-k="${esc(key(p))}"${chosen.has(key(p)) ? " checked" : ""}> Add to parlay</label></div></div>`;
     }).join("") || `<div class="nobet"><h2>Nothing in this range right now</h2><div class="sub">Lower the minimum chance, pick more sports or games, or choose any book.</div></div>`;
     document.querySelectorAll("#list input[data-k]").forEach((c) => c.addEventListener("change", () => {
-      const p = picks.find((x) => key(x) === c.dataset.k); c.checked ? chosen.set(c.dataset.k, p) : chosen.delete(c.dataset.k); tray(); }));
+      const p = picks.find((x) => key(x) === c.dataset.k);
+      if (c.checked) {
+        const clash = [...chosen.values()].find((x) => x.sport === p.sport && x.event_id === p.event_id && (x.player || p.player ? x.player === p.player : true));
+        if (clash) { c.checked = false; alert("That leg repeats or fights a leg you already added (" + clash.pick + "). Remove it first."); return; }
+        chosen.set(c.dataset.k, p);
+      } else chosen.delete(c.dataset.k);
+      tray(); }));
     tray();
   }
   function gamesChips() {
@@ -158,7 +180,8 @@
     picks = data.picks || []; recs = data.recommendations || []; pairNotes = data.pair_notes || [];
     if (refreshGames || first) { games = data.games || []; gameSel = first ? null : gameSel; gamesChips(); }
     first = false;
-    acc(data); draw();
+    acc(data); ourRec(data); draw();
+    const unp = data.unproven || []; $("unproven").innerHTML = unp.length ? `<details class="acc"><summary>Not enough proof yet (${data.unproven_count} legs)</summary><div class="meta">We have no tested chance of our own for these sports or markets yet, so they are not ranked or put in suggested parlays. Shown with the books' number as the only guide, and never removed for a missing price.</div>` + unp.map((p) => `<div class="meta" style="margin:6px 0">${esc(p.pick)} · ${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · books say ${pc(p.p)} · ${p.dk_fanatics ? esc(p.dk_fanatics.label) + " " + am(p.dk_fanatics.price) : "no current DraftKings or Fanatics price"}</div>`).join("") + `</details>` : "";
     $("foot").innerHTML = `<p>The chance is the books' consensus with the margin taken out, the most accurate number we have measured. Our sim, recent form, matchup, minutes and rest did not beat it on games they had not seen (NBA props, 14,000 graded), so they are not in the chance; the sim shows as a cross-check flag. "Estimate" marks a chance worked out from alternate-line prices.</p>
       <p>Legs in different games multiply. Legs in one game are multiplied too and labelled an estimate. Legs that repeat or fight each other (two legs on one player, two game lines in one game) are never suggested together. Games that have started never show here.</p>`;
   }
