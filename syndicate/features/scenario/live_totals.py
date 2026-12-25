@@ -61,8 +61,29 @@ def p_at_most(kind: str, allowed: float, T: float, total: float | None = None) -
     return (1 - w) * p0 + w * p1
 
 
-def p_under(kind: str, line: float, score_now: float, T: float, total: float | None = None) -> float | None:
-    return p_at_most(kind, line - score_now - 0.5, T, total)
+def centre_shift(kind: str, score_now: float, T: float, total: float | None, mkt: dict | None) -> float:
+    """Points to add to every past rest-of-period count so that, at the market's own live line, the chance of the under equals the book's no-vig chance.
+    The counts then say only how each next-drive result MOVES the chance; the level comes from the live line (the swings study found the counts alone, centred on
+    the pregame total, were less accurate than the live line: log loss .712 vs .685 over 149 games, and too high on overs)."""
+    if not mkt or mkt.get("line") is None or mkt.get("p_under") is None:
+        return 0.0
+    base = float(mkt["line"]) - score_now - 0.5
+    target = min(max(float(mkt["p_under"]), 0.02), 0.98)
+    lo, hi = -12.0, 12.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        p = p_at_most(kind, base - mid, T, total)
+        if p is None:
+            return 0.0
+        if p > target:      # too likely under: the rest has to be larger, so shift the counts UP
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def p_under(kind: str, line: float, score_now: float, T: float, total: float | None = None, shift: float = 0.0) -> float | None:
+    return p_at_most(kind, line - score_now - 0.5 - shift, T, total)
 
 
 def fair_line(p: float | None) -> str:
@@ -80,17 +101,18 @@ def drive_row(yards_to_goal: float | None) -> tuple[float, float, float, float]:
     return float(r[1]), float(r[2]), float(r[3]), float(r[4])
 
 
-def next_drive(kind: str, line: float, score_now: float, T: float, total: float | None, yards_to_goal: float | None) -> dict | None:
+def next_drive(kind: str, line: float, score_now: float, T: float, total: float | None, yards_to_goal: float | None, mkt: dict | None = None) -> dict | None:
     """Chance under `line` now, and after the next drive ends empty / in a field goal / in a touchdown (clock used by drives from that field position)."""
-    now = p_under(kind, line, score_now, T, total)
+    shift = centre_shift(kind, score_now, T, total, mkt)
+    now = p_under(kind, line, score_now, T, total, shift)
     if now is None:
         return None
     ptd, pfg, pe, secs = drive_row(yards_to_goal)
-    out = {"now": now, "branches": {}}
+    out = {"now": now, "branches": {}, "shift": shift}
     exp = 0.0
     for key, pts, pr in (("empty", 0, pe), ("fg", 3, pfg), ("td", 7, ptd)):
         T2 = max(T - secs, 0.0)
-        p = p_under(kind, line, score_now + pts, T2, total)
+        p = p_under(kind, line, score_now + pts, T2, total, shift)
         out["branches"][key] = {"prob": pr, "p": p, "left": T2, "score": score_now + pts}
         exp += pr * (p if p is not None else 0.0)
     out["after_expected"] = exp
