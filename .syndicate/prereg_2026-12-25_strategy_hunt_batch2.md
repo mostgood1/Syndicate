@@ -37,3 +37,10 @@ Prices: DraftKings, fresh (<= 20 s) at the first poll >= 30 s after the snapshot
 5-6. Men's full-game spread and total where neither team is in ACC, Big 12, Big Ten, SEC or Big East.
 7-8. No model: DraftKings' own full-game line minus the first-half score, against its second-half line (x = difference / sd).
 9. NHL live full-game total, our model mean, sd 2.3 x sqrt(minutes left / 60), train before 11-22, test 11-22..12-21.
+
+## Batch 5: does a book's second-half line lag its own full-game line? (written after an exploratory look, before the runs below)
+Already seen, so NOT evidence: batch 4 tests 7-8 at the 4-minute snapshots with no delay (totals |x| >= 0.2: 112 bets, .652; spreads 133 bets, .617). They prompted this.
+Rule H2L: once the first half is over, at any poll where the same book's full-game line and second-half line are both fresh (<= 20 s), gap = (full line - first-half score) - second-half line, in points. If |gap| >= 1.5, take the second-half side the full-game line points to, at the first LATER poll >= 30 s after, at the line then shown, only if that line is fresh. First signal per game, market and side. Overtime counted (assumed book rule); also shown without overtime games.
+Runs: men's college at DraftKings (the same games as the look, but delayed); at BetMGM, Caesars, BetRivers, FanDuel, Bovada (same games, other prices); NBA at DraftKings (new games, slates 10-20..12-10).
+Controls: the opposite side; and the full-game line bet the other way (if that wins instead, the full line is the slow one). Gaps of 1.0, 2.0, 3.0 shown as a dose check.
+Real only if DraftKings men's delayed return > 0 in both halves of the dates AND the NBA or the other-book runs agree in sign. It is not called proven without the forward read (slates 12-22 on, graded 01-05, same rule, PASS = lower 95% bound > 0 on >= 60 games).
