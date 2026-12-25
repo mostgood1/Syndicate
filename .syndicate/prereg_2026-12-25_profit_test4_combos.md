@@ -22,3 +22,9 @@ Scores: log loss and Brier of the combo outcome for (a),(b),(c); game-clustered 
 Money: buying the combo side the copula favours at the print, return net of the combo fee (upper bound m=1.0, as in E4), same clustering.
 PASS (model beats price): copula log loss better than the combo price's, lower 95% bound > 0, AND the money read lower bound > 0 after fees,
 >= 300 combos over >= 60 games, same sign in both date halves. "Copula beats independence" is reported as a separate descriptive result.
+
+## Amendment A1 (written before any price or outcome comparison; the log was found to be change-only)
+Rule 3's "quote no older than 10 minutes" cannot be tested: a change-only log is silent while a price holds, so an old row may still be current.
+Replacement: each leg's most recent Kalshi row at or before the print must exist, AND the recorder must have been alive for that game, meaning at
+least one Kalshi row for the same game within 5 minutes before or after the print. The leg rows' ages are reported (median, p90, share over 60 min)
+but do not exclude. Soccer legs are matched to the log by game date and team-code against team names (reported as a match rate).
