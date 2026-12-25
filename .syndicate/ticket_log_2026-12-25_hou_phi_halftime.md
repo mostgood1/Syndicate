@@ -12,3 +12,8 @@ Ticket A (joint 34% copula on residual correlations, product 34%, market-product
 Ticket B swaps Marks for Dalton Schultz (HOU) under 1.5 receptions (0 at half, our 0.729, market 0.601, -170 draftkings, 127 s); joint 0.337.
 Grade after the game from final box score: leg hits if Marks final rec <= 3, Collins <= 5, McKee INT == 0, Schultz rec <= 1.
 Caveat: our props have not beaten the market; the model disagrees with the market by 10-40 pts on many yardage/attempt lines (no game-script input).
+
+## Ticket SHOWN to Amyn (coordinator, 02:40Z): swap ticket B, minimum payout +300
+Legs: Dalton Schultz (HOU) under 1.5 receptions (0 at half) -170 DK, Nico Collins (HOU) under 5.5 receptions (3 at half) -170 DK, Tanner McKee (PHI) under 0.5 interceptions (0 at half) -150 DK.
+Coordinator's tightened worst leg prices: -200, -185, -155; minimum ticket payout +300 (half-blend chance ~27%, so +220 would lose). Grade with ticket A after the final.
+Presence at 02:40Z (ESPN box, halftime): Schultz has NO target, reception or other box-score line in the first half; he is not on the injury list; the feed carries no play text, so whether he was on the field is unconfirmed.
