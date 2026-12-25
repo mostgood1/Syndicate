@@ -1,0 +1,284 @@
+{
+ "group": "matchups",
+ "title": "Matchups, history, coaches, trends",
+ "types": [
+  {
+   "id": "MAT-001",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Matchup: offense vs defense",
+   "phrasings": [
+    "how does {team}'s offense match up with {opp}'s defense",
+    "{opp} defense vs the run",
+    "how bad is {opp} against the pass",
+    "{team} pass rush vs their line",
+    "who wins the line play",
+    "red zone offense vs defense",
+    "defense vs position {player}",
+    "what does {opp} give up to wrs"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "opp"
+   ],
+   "answers_from": "unit matchup tables; DvP",
+   "good_answer": "Unit numbers with rank; honest tag (unit matchups add little beyond the closing line).",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "MAT-002",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Head to head / history",
+   "phrasings": [
+    "head to head {team} {opp}",
+    "last time they played",
+    "how did {team} do against {opp}",
+    "series history",
+    "{team} vs {opp} last 5",
+    "do they always go over when they play"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "opp"
+   ],
+   "answers_from": "h2h with same-coach/QB filter",
+   "good_answer": "Last meetings with caveat on roster/coach changes.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "MAT-003",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Coach / play caller tendencies",
+   "phrasings": [
+    "how does the coach act when behind",
+    "fourth down tendencies",
+    "does the coach go for two",
+    "coach record against the spread",
+    "aggressive coach",
+    "how do they play with a lead",
+    "timeout usage"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "coach tendencies from pbp",
+   "good_answer": "Tendency number with sample; head coach only (no play-caller source).",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 3,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "MAT-004",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Team form / trends / ATS-OU records",
+   "phrasings": [
+    "how's {team} been lately",
+    "{team} ats record",
+    "{team} over under record",
+    "last 5 for {team}",
+    "is {team} hot",
+    "trends for {team}",
+    "{opp} road record",
+    "how do they do as favorites"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "team form; ats/ou tables",
+   "good_answer": "Record with count; marks 'trends are mostly noise' unless tested.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "MAT-005",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Team strength / ratings / rankings",
+   "phrasings": [
+    "power rating for {team}",
+    "who's better {team} or {opp}",
+    "how good is {team}",
+    "offense and defense rank",
+    "net rating",
+    "efficiency ratings",
+    "elo for {team}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "model ratings",
+   "good_answer": "Ratings with scale.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "MAT-006",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Player vs player / key matchups",
+   "phrasings": [
+    "who guards {player}",
+    "{player} vs their corner",
+    "{player} against {opp} defense",
+    "best matchup tonight",
+    "who has the best matchup",
+    "mismatch to target",
+    "shadow coverage"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "opp"
+   ],
+   "answers_from": "matchup data (partial)",
+   "good_answer": "Matchup facts and honesty on effect.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "L",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "MAT-007",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Style: pace, tempo, shot profile, pass/run mix",
+   "phrasings": [
+    "how fast does {team} play",
+    "pace of play",
+    "pass heavy team?",
+    "three point rate",
+    "team that runs a lot",
+    "how do they score",
+    "play style {team}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "team form tables",
+   "good_answer": "Numbers vs league average.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  }
+ ]
+}

@@ -1,0 +1,216 @@
+{
+ "group": "alternates",
+ "title": "Alternates, specials, futures",
+ "types": [
+  {
+   "id": "ALT-001",
+   "group": "alternates",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Alt line ladder for a player",
+   "phrasings": [
+    "alt lines for {player}",
+    "ladder for {player} {stat}",
+    "what's {player} to get {line}+",
+    "what are the rungs on {player}",
+    "give me {player} 2+ 3+ 4+ and prices",
+    "alt yards ladder {player}",
+    "what's the best rung"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat"
+   ],
+   "answers_from": "ladder(): chance and price per rung",
+   "good_answer": "Rung table: line, our chance, price per book, best value rung.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nfl_live": [
+     "ask_legs",
+     "build"
+    ],
+    "ticket": [
+     "legs",
+     "set_line"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "ALT-002",
+   "group": "alternates",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Alt spread / alt total pick the best rung",
+   "phrasings": [
+    "which alt spread is best",
+    "is -10.5 worth it",
+    "alt total i like",
+    "what's the sweet spot for the alt",
+    "buy a half point?",
+    "key numbers for this spread"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "margin distribution with key numbers",
+   "good_answer": "Rung with biggest value; key numbers 3/7 explained.",
+   "follow_ups": [
+    "GM-006"
+   ],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "ALT-003",
+   "group": "alternates",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Buy / sell a point, moving the line",
+   "phrasings": [
+    "is it worth buying the half point",
+    "should i move to -2.5",
+    "pay extra for +3.5",
+    "what's a half point worth",
+    "price of moving the total"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "line"
+   ],
+   "answers_from": "value of a half point by number",
+   "good_answer": "Value in chance and price terms.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 3,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "ALT-004",
+   "group": "alternates",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Special markets: team to score first, drive results, longest play",
+   "phrasings": [
+    "longest reception over {line}",
+    "longest field goal",
+    "first score is a td",
+    "will there be a safety",
+    "kickoff touchback",
+    "coin toss",
+    "exact score first half",
+    "will there be overtime",
+    "will any team score 30"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "no model for most",
+   "good_answer": "Honest 'not modelled' or a base-rate with sample.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 2,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "ALT-005",
+   "group": "alternates",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Futures / season long (win totals, MVP, division)",
+   "phrasings": [
+    "{team} win total",
+    "who wins the division",
+    "mvp odds",
+    "super bowl odds {team}",
+    "make the playoffs",
+    "season props for {player}",
+    "rookie of the year"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "season sims (partial)",
+   "good_answer": "Chance from season sim vs market, tagged.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 2,
+   "effort": "L",
+   "expect": null,
+   "note": ""
+  }
+ ]
+}

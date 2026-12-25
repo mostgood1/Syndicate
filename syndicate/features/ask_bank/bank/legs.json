@@ -1,0 +1,522 @@
+{
+ "group": "legs",
+ "title": "Legs",
+ "types": [
+  {
+   "id": "LEG-001",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "State my legs",
+   "phrasings": [
+    "I played {player} over {line}, {player2} {line}+",
+    "{player} {line}+ {stat}, {player2} {line}+ {stat}",
+    "i have {team} ml, {player} anytime td, under {line}",
+    "my ticket is {player} o{line} {stat} and {team} -3.5",
+    "I took {player} 20+, KAT u18.5, Hart 14+",
+    "{player} over, {player2} under",
+    "got {player} 2+ catches and {player2} 5+ catches"
+   ],
+   "verbatim": [
+    "I played Brunson 20+, KAT u18.5, Hart 14+",
+    "Odunze 3+, Watson 3+, under 57 is -135"
+   ],
+   "pulls": [
+    "player",
+    "player2",
+    "team",
+    "line",
+    "stat",
+    "side"
+   ],
+   "answers_from": "parse_legs (nicknames, loose typing)",
+   "good_answer": "Repeats back each leg as understood, with side/line, then prices them.",
+   "follow_ups": [
+    "PRC-001",
+    "FOL-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "legs",
+     "ticket"
+    ],
+    "nba_live": [
+     "placed",
+     "set_legs"
+    ],
+    "nfl_live": [
+     "placed",
+     "set_legs"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LEG-002",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Ask about one leg's chance",
+   "phrasings": [
+    "what's the chance {player} gets {line}+ {stat}",
+    "will {player} go over {line} {stat}",
+    "how likely is {team} to cover",
+    "odds {player} scores",
+    "is {player} over {line} live",
+    "any chance {player} gets there"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "leg_chance / leg_status",
+   "good_answer": "Chance with how it is computed, what it needs from here, tested or not.",
+   "follow_ups": [
+    "WHY-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "ask_legs"
+    ],
+    "nfl_live": [
+     "ask_legs"
+    ],
+    "ticket": [
+     "legs",
+     "price",
+     "why"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LEG-003",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Swap a leg",
+   "phrasings": [
+    "swap {player} for something else",
+    "replace the {player} leg",
+    "instead of {player} what else",
+    "find a better 3rd leg",
+    "something different than {player2}",
+    "take out {player} and add another",
+    "worse leg on my ticket is {player}, replace it"
+   ],
+   "verbatim": [
+    "find me a better 3rd leg"
+   ],
+   "pulls": [
+    "player",
+    "ticket"
+   ],
+   "answers_from": "replacements()",
+   "good_answer": "Ranked replacements with chance, correlation with kept legs, price.",
+   "follow_ups": [
+    "LEG-004"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "swap"
+    ],
+    "nfl_live": [
+     "swap"
+    ],
+    "ticket": [
+     "better"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LEG-004",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Keep these legs, change the rest",
+   "phrasings": [
+    "keep {player} and {player2}, redo the rest",
+    "keep the first two",
+    "lock in {team} ml and find another",
+    "only change the last leg",
+    "leave {team} ml alone and redo the props"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "ticket"
+   ],
+   "answers_from": "keep_from + replacements",
+   "good_answer": "Keeps named legs, shows best fits.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "better"
+    ],
+    "nba_live": [
+     "swap",
+     "build"
+    ],
+    "nfl_live": [
+     "swap",
+     "build"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LEG-005",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Line not offered / not available",
+   "phrasings": [
+    "{line}+ isn't offered",
+    "the book doesn't show {player} over {line}",
+    "i don't see the under on {player}",
+    "lowest they have is {line}",
+    "not offered at fanatics",
+    "only goes down to {line}",
+    "can't find that leg"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "line",
+    "book"
+   ],
+   "answers_from": "set_line / not_offered",
+   "good_answer": "Takes the number actually offered, re-prices, notes which book has it.",
+   "follow_ups": [
+    "PRC-001"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "set_line"
+    ],
+    "nba_live": [
+     "not_offered"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LEG-006",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Remove / undo a leg",
+   "phrasings": [
+    "drop {player}",
+    "remove the {team} leg",
+    "take off the last leg",
+    "undo that",
+    "start over",
+    "new ticket",
+    "clear it"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "state ops",
+   "good_answer": "Ticket re-shown without that leg and re-priced.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "reset"
+    ],
+    "ticket": [
+     "legs"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LEG-007",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Change the line on a leg",
+   "phrasings": [
+    "make it {player} {line}+ instead",
+    "bump {player} to {line}",
+    "lower {player} to {line}",
+    "what about {player} over {line}",
+    "try alternate {line}",
+    "move the total to {line}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "line"
+   ],
+   "answers_from": "alt-line ladder",
+   "good_answer": "Same leg at the new number, chance and price, vs original.",
+   "follow_ups": [
+    "ALT-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "set_line",
+     "legs"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LEG-008",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Over/under flip",
+   "phrasings": [
+    "what about the under",
+    "flip it to under",
+    "same leg but the {opp} under",
+    "do the unders instead",
+    "{player} under {line}",
+    "fade {player}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "side"
+   ],
+   "answers_from": "side flip",
+   "good_answer": "Under chance and price, and whether it fits the rest of the ticket (correlation).",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "LEG-009",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Which leg is the weakest / strongest",
+   "phrasings": [
+    "which leg is the weakest",
+    "what's the strongest leg on this",
+    "which one is dragging it down",
+    "what's the riskiest part",
+    "which leg do i drop",
+    "best leg on my ticket"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "per-leg chance and marginal effect",
+   "good_answer": "Ranks legs by marginal effect on joint chance, with the reason.",
+   "follow_ups": [
+    "LEG-003"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "strength",
+     "why"
+    ],
+    "nba_live": [
+     "status",
+     "why"
+    ],
+    "nfl_live": [
+     "status",
+     "why"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LEG-010",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Add a leg",
+   "phrasings": [
+    "add {player} over {line}",
+    "also {team} ml",
+    "add the under",
+    "add a td scorer",
+    "throw in {player2}",
+    "can i add one more"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "line"
+   ],
+   "answers_from": "merge_named",
+   "good_answer": "Adds, re-prices, says what the new leg does to the joint chance.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "legs",
+     "add"
+    ],
+    "nba_live": [
+     "set_legs",
+     "build"
+    ],
+    "nfl_live": [
+     "set_legs",
+     "build"
+    ]
+   },
+   "note": ""
+  }
+ ]
+}

@@ -1,0 +1,235 @@
+{
+ "group": "sport_specific",
+ "title": "Sport specific",
+ "types": [
+  {
+   "id": "SPT-001",
+   "group": "sport_specific",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NHL: goalie, special teams, back-to-back, puck line, period totals",
+   "phrasings": [
+    "who's in net",
+    "power play rate",
+    "penalty kill vs power play",
+    "goalie save percentage lately",
+    "puck line {team} -1.5",
+    "first period total",
+    "regulation vs overtime",
+    "empty net goals",
+    "shots on goal total",
+    "back to back goalie"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "nhl cards, goalie model",
+   "good_answer": "Numbers with the starter and special teams effect.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "SPT-002",
+   "group": "sport_specific",
+   "sports": [
+    "mlb"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "MLB: starter, bullpen, lineup, park, F5, NRFI, run line",
+   "phrasings": [
+    "first five innings {team}",
+    "nrfi",
+    "yrfi",
+    "bullpen usage last 3 days",
+    "run line {team} -1.5",
+    "is the bullpen rested",
+    "park factor tonight",
+    "lefty righty splits",
+    "who's batting leadoff",
+    "over 8.5 runs",
+    "team total runs",
+    "umpire zone",
+    "wind blowing out"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "mlb sim; bullpen workload",
+   "good_answer": "Starters, bullpen state, lineup, park/wind and the number.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "SPT-003",
+   "group": "sport_specific",
+   "sports": [
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Soccer: 1X2, double chance, BTTS, corners, cards, xG",
+   "phrasings": [
+    "both teams to score",
+    "over 2.5 goals",
+    "corners over {line}",
+    "cards total",
+    "draw no bet",
+    "1x2 {team}",
+    "who has the better xg",
+    "btts and over",
+    "clean sheet {team}",
+    "anytime scorer",
+    "asian handicap {team}",
+    "half time result",
+    "next goal",
+    "red card chance"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "soccer sim; xG",
+   "good_answer": "Probabilities with xG basis, lineup and referee for cards.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "SPT-004",
+   "group": "sport_specific",
+   "sports": [
+    "ncaaf",
+    "ncaab"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "College: opt-outs, portal, tempo, travel, motivation, bowls",
+   "phrasings": [
+    "who's opting out",
+    "transfer portal losses",
+    "does {team} have a bowl opt out issue",
+    "tempo of {team}",
+    "tournament seeding",
+    "conference tournament motivation",
+    "ranked vs unranked",
+    "ncaab pace",
+    "freshman starting",
+    "does coach sit starters"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "college boards; roster feeds (partial)",
+   "good_answer": "What is known; flags what is judgment.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "SPT-005",
+   "group": "sport_specific",
+   "sports": [
+    "nba",
+    "wnba",
+    "ncaab"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Basketball: rotation, foul trouble, garbage time, 4th quarter, bonus",
+   "phrasings": [
+    "is it garbage time",
+    "who closes games",
+    "starters resting in the 4th",
+    "how many minutes does {player} play when up 20",
+    "quarter totals",
+    "in the bonus",
+    "third quarter scoring",
+    "fourth quarter props",
+    "clutch",
+    "play in minutes"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "rotation/minute models; blowout factor",
+   "good_answer": "Minutes at risk by margin; foul risk.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "SPT-006",
+   "group": "sport_specific",
+   "sports": [
+    "nfl",
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Football: 4th downs, red zone, pace, run/pass, penalties, kicking",
+   "phrasings": [
+    "fourth down go for it",
+    "red zone efficiency",
+    "kicker field goals over {line}",
+    "punts",
+    "two point conversion",
+    "special teams td",
+    "pass rate over expected",
+    "will they run out the clock",
+    "goal line carries",
+    "sacks",
+    "turnovers",
+    "pick six"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "pbp aggregates; football scenario engine",
+   "good_answer": "Rates and the script effect.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  }
+ ]
+}

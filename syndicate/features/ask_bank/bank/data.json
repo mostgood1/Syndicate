@@ -1,0 +1,91 @@
+{
+ "group": "data",
+ "title": "Data and coverage",
+ "types": [
+  {
+   "id": "DAT-001",
+   "group": "data",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "Do you have the data for X / what is missing",
+   "phrasings": [
+    "do you have {player}'s stats",
+    "is {team} covered",
+    "do you cover {sport}",
+    "can you do live hockey",
+    "why can't you answer that",
+    "what data are you missing",
+    "is that in the model",
+    "do you have lineups",
+    "what sports do you cover"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "coverage"
+   ],
+   "answers_from": "coverage map built from this bank",
+   "good_answer": "Says exactly what is and isn't covered and why.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "DAT-002",
+   "group": "data",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "Show me the numbers behind it",
+   "phrasings": [
+    "show me the data",
+    "give me the stats",
+    "show the table",
+    "raw numbers",
+    "what's the sample",
+    "show me the games",
+    "source for that",
+    "where does that number come from"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "leg"
+   ],
+   "answers_from": "detail blocks; data lineage",
+   "good_answer": "Numbers, sample size and source file, no hand-waving.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  }
+ ]
+}

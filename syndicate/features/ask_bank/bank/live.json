@@ -1,0 +1,457 @@
+{
+ "group": "live",
+ "title": "Live game state",
+ "types": [
+  {
+   "id": "LV-001",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Game script so far / projected script",
+   "phrasings": [
+    "what's the game script so far",
+    "how has this game gone",
+    "tell me the game script",
+    "what's happened in {team} {opp}",
+    "give me a recap of the game",
+    "summarize {team} {opp} so far",
+    "how is {team} playing",
+    "who is dominating",
+    "projected script from here"
+   ],
+   "verbatim": [
+    "tell me the game script so far, projected game script"
+   ],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "scenario state + drive/box data; similar games",
+   "good_answer": "Score, clock, drives/possessions, efficiency, pace, what typically follows (count).",
+   "follow_ups": [
+    "GM-003",
+    "WIF-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "nfl_live": [
+     "flow",
+     "status"
+    ],
+    "nba_live": [
+     "status",
+     "why"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LV-002",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Score, clock, status now",
+   "phrasings": [
+    "what's the score",
+    "how much time is left",
+    "where are we in the game",
+    "who has the ball",
+    "what quarter is it",
+    "is it halftime",
+    "how's my ticket looking now",
+    "any update",
+    "where do we stand",
+    "status"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "live box feed (ESPN public), fresh stamp",
+   "good_answer": "Score, clock, possession, and how old the reading is.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "status"
+    ],
+    "nfl_live": [
+     "status"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LV-003",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Is the data fresh / feed health",
+   "phrasings": [
+    "is this live",
+    "how old is that number",
+    "are you seeing the live score",
+    "is the price stale",
+    "when did this update",
+    "are these prices current",
+    "is the feed down"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "feed"
+   ],
+   "answers_from": "stamps on box/price files",
+   "good_answer": "Age in seconds of score, price, and box; plain warning if stale.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "LV-004",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Momentum / run / who's hot",
+   "phrasings": [
+    "who has the momentum",
+    "is there a run going",
+    "any momentum shift",
+    "who's hot",
+    "did {team} change something",
+    "is {opp} coming back",
+    "how's the pace",
+    "is the game slowing down"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "momentum/segment artifacts; pace",
+   "good_answer": "Run/pace numbers and whether the market has already moved.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "LV-005",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Pace / tempo / drive efficiency",
+   "phrasings": [
+    "what's the pace",
+    "how many possessions so far",
+    "yards per play so far",
+    "third down rate",
+    "red zone trips so far",
+    "time of possession",
+    "pass rate so far",
+    "who's running more than expected"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "play-by-play aggregates",
+   "good_answer": "The number, its normal, and what it implies.",
+   "follow_ups": [
+    "LV-001"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "LV-006",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Fouls / penalties / timeouts / challenge state",
+   "phrasings": [
+    "who's in foul trouble",
+    "how many fouls does {player} have",
+    "are we in the bonus",
+    "timeouts left",
+    "did they challenge",
+    "penalties so far",
+    "who has the technical"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "box feed fouls, bonus",
+   "good_answer": "Fouls and what they do to minutes.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 3,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "player_news",
+     "status"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LV-007",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Which games are live now / what to watch",
+   "phrasings": [
+    "what's live right now",
+    "which games are on",
+    "what games are about to start",
+    "what's worth watching right now",
+    "best live spot now",
+    "any live bets right now",
+    "what changed in the last few minutes"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "slate"
+   ],
+   "answers_from": "live games list + movers",
+   "good_answer": "List by start time/state; the live moments where a tested lean appears.",
+   "follow_ups": [
+    "DSC-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "open",
+     "which_game"
+    ],
+    "nfl_live": [
+     "build",
+     "status"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "LV-008",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Live win probability / how likely is a comeback",
+   "phrasings": [
+    "what's {team} win probability now",
+    "chance {opp} comes back",
+    "how often do teams down {n} come back",
+    "win prob at this score and time",
+    "who's favored now"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "similar-games win probability; sim",
+   "good_answer": "Win chance with similar-game count and the live market's.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "LV-009",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Live line vs pregame line / what the market thinks now",
+   "phrasings": [
+    "what's the live total now",
+    "where did the line open and where is it now",
+    "what's the live spread",
+    "what's the market saying",
+    "live line for {team}",
+    "how did the number move since kickoff"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "price"
+   ],
+   "answers_from": "in-play grid; ledger",
+   "good_answer": "Pregame vs live numbers with ages.",
+   "follow_ups": [
+    "MKT-002"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "LV-010",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Highlight: injury or ejection in-game",
+   "phrasings": [
+    "did {player} get hurt",
+    "why is {player} not in",
+    "{player} left the game",
+    "is {player} coming back",
+    "{player} in the locker room",
+    "{player} limping",
+    "{player} ejected"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "box feed (on/off court), injury reports",
+   "good_answer": "What the feed shows; never states an injury from one source; what it does to the ticket.",
+   "follow_ups": [
+    "INJ-001"
+   ],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "nba_live": [
+     "player_news"
+    ],
+    "nfl_live": [
+     "status"
+    ]
+   },
+   "note": ""
+  }
+ ]
+}

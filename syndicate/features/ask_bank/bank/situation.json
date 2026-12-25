@@ -1,0 +1,247 @@
+{
+ "group": "situation",
+ "title": "Setting: weather, rest, venue, officials",
+ "types": [
+  {
+   "id": "SIT-001",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Weather and wind",
+   "phrasings": [
+    "how's the weather for {team} {opp}",
+    "will wind matter",
+    "is it going to rain",
+    "how windy is it",
+    "cold game?",
+    "does weather hurt the over",
+    "dome or outdoors",
+    "forecast at kickoff"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "forecast at game time (not actuals) + wind/temperature effect tables",
+   "good_answer": "Forecast with source/time, effect on passing/kicking/totals with sample.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "Game-context file stores actuals; a forecast feed is needed."
+  },
+  {
+   "id": "SIT-002",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Rest, schedule spot, travel",
+   "phrasings": [
+    "is {team} on a back to back",
+    "how many days rest",
+    "short week",
+    "travel for {team}",
+    "is this a letdown spot",
+    "thursday night game effect",
+    "west coast to east coast early game",
+    "third game in four nights",
+    "long road trip"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "game"
+   ],
+   "answers_from": "rest/travel tables",
+   "good_answer": "Days rest each side, travel miles, historical effect with sample (tagged small/matters).",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "SIT-003",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Home/away, venue, surface, altitude, park",
+   "phrasings": [
+    "home field advantage here",
+    "turf or grass",
+    "does {team} do better at home",
+    "how does the park play",
+    "coors",
+    "altitude effect",
+    "loud stadium",
+    "neutral site"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "venue tables; park factors",
+   "good_answer": "Venue effect with count.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "SIT-004",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Referees / umpires / officials",
+   "phrasings": [
+    "who's reffing",
+    "does this ref call a lot of fouls",
+    "how do the refs affect the total",
+    "umpire strike zone",
+    "is the ump tight",
+    "ref tendency over under",
+    "penalty rate for this crew"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "officials/umpire data (partial)",
+   "good_answer": "Crew with measured tendency and sample size, or 'we don't store it'.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 3,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "SIT-005",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Motivation / stakes / playoff implications",
+   "phrasings": [
+    "does {team} have anything to play for",
+    "are they resting starters",
+    "is this a must win",
+    "seed locked",
+    "playoff scenario",
+    "bowl opt outs",
+    "rivalry game",
+    "clinched"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "standings; opt-out/rest lists",
+   "good_answer": "What each team needs and the risk of rest/opt-outs; honest 'judgment'.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "SIT-006",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Primetime / holiday / national TV",
+   "phrasings": [
+    "prime time effect",
+    "does the holiday matter",
+    "christmas game trends",
+    "monday night under",
+    "sunday night over",
+    "holiday slot totals"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "scenario angles",
+   "good_answer": "Effect size with count; usually 'small'.",
+   "follow_ups": [
+    "WHY-004"
+   ],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  }
+ ]
+}

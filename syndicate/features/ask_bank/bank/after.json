@@ -1,0 +1,168 @@
+{
+ "group": "after",
+ "title": "After the game",
+ "types": [
+  {
+   "id": "AFT-001",
+   "group": "after",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "after"
+   ],
+   "title": "How did it turn out / grade it",
+   "phrasings": [
+    "how did that go",
+    "did it hit",
+    "who won",
+    "final score",
+    "did {player} get there",
+    "what was the final total",
+    "grade that ticket",
+    "did my leg hit",
+    "what happened to {player}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket",
+    "game"
+   ],
+   "answers_from": "final box; grader",
+   "good_answer": "Result per leg with the actual number, close misses marked.",
+   "follow_ups": [
+    "AFT-002"
+   ],
+   "data": "partial",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "AFT-002",
+   "group": "after",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "after"
+   ],
+   "title": "What did we get wrong / post-mortem",
+   "phrasings": [
+    "what did we miss",
+    "why did that lose",
+    "what went wrong",
+    "which factor was wrong",
+    "was it bad luck or a bad bet",
+    "what would have saved it",
+    "review that bet",
+    "autopsy"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket",
+    "game"
+   ],
+   "answers_from": "projected script vs actual; per-factor error",
+   "good_answer": "What was projected, what happened, which factor/assumption was off, luck vs process.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "AFT-003",
+   "group": "after",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "after"
+   ],
+   "title": "Was the number beaten (CLV) after the game",
+   "phrasings": [
+    "did i beat the close",
+    "closing line vs mine",
+    "what did the line close at",
+    "how did the line move after i bet",
+    "was my number better than where it closed"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "bet"
+   ],
+   "answers_from": "closing quotes",
+   "good_answer": "Mine vs close.",
+   "follow_ups": [
+    "MKT-004"
+   ],
+   "data": "partial",
+   "freq": 3,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "AFT-004",
+   "group": "after",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "after"
+   ],
+   "title": "Season-to-date stats after the game / updates to the model",
+   "phrasings": [
+    "how did the model update",
+    "did your numbers change",
+    "what did you learn",
+    "recalibrated?",
+    "did it fix itself",
+    "self correct"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "model"
+   ],
+   "answers_from": "refit logs",
+   "good_answer": "What was refit and the effect.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 3,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  }
+ ]
+}

@@ -1,0 +1,175 @@
+{
+ "group": "discovery",
+ "title": "Discovery",
+ "types": [
+  {
+   "id": "DSC-001",
+   "group": "discovery",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Best bets today / what should I bet",
+   "phrasings": [
+    "what are the best bets today",
+    "what should i bet",
+    "best bets on the nfl slate",
+    "top plays tonight",
+    "any value today",
+    "what's the best spot",
+    "what are the best options for {team} {opp}",
+    "best edges now",
+    "anything good live",
+    "give me your top 3"
+   ],
+   "verbatim": [
+    "There's an NFL game about to start can you look at that game for best options. It's important we use all our available data."
+   ],
+   "pulls": [
+    "slate"
+   ],
+   "answers_from": "board picks with tags; reason first",
+   "good_answer": "Short list: reason, chance, price, tested/untested; 'nothing' when nothing.",
+   "follow_ups": [
+    "WHY-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "open"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "DSC-002",
+   "group": "discovery",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "What's different today / what changed",
+   "phrasings": [
+    "what changed since this morning",
+    "what's new",
+    "anything move",
+    "updates",
+    "what changed in {team}'s numbers",
+    "news on {team}",
+    "what did i miss"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "slate"
+   ],
+   "answers_from": "diff of board between reads",
+   "good_answer": "The few changes that matter (price, injury, lineup, weather).",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "DSC-003",
+   "group": "discovery",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Games to avoid / traps",
+   "phrasings": [
+    "any trap games",
+    "games to stay away from",
+    "where is the market sharp",
+    "avoid tonight",
+    "which games have no edge",
+    "what's a bad bet today"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "slate"
+   ],
+   "answers_from": "no-edge list",
+   "good_answer": "Games with no edge, and why.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "DSC-004",
+   "group": "discovery",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Ideas / angles I haven't thought of",
+   "phrasings": [
+    "what am i not seeing",
+    "give me an idea",
+    "is there a weird angle",
+    "what would a sharp look at",
+    "anything unusual about this game",
+    "what else should i check",
+    "surprise me"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "angle library; outlier detector",
+   "good_answer": "Two or three non-obvious, tested angles with counts, or 'nothing unusual'.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "L",
+   "expect": null,
+   "note": ""
+  }
+ ]
+}

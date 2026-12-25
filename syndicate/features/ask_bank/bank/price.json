@@ -1,0 +1,372 @@
+{
+ "group": "price",
+ "title": "Price, boosts, value",
+ "types": [
+  {
+   "id": "PRC-001",
+   "group": "price",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Is this price good? (my slip price)",
+   "phrasings": [
+    "i got +675 with the boost",
+    "this is +138 WITH the boost",
+    "it shows -135",
+    "the slip says +450",
+    "fanatics has it at +187",
+    "draftkings shows +320 before the boost",
+    "this is +150 w/o the boost, +188 with the boost",
+    "my price is {price}",
+    "paying +1200"
+   ],
+   "verbatim": [
+    "I got +675 with the boost",
+    "this is +150 w/o the boost, +188 with the boost. We feel this strong about a Bears win?"
+   ],
+   "pulls": [
+    "price",
+    "boost",
+    "book"
+   ],
+   "answers_from": "price_verdict / break-even; a price Amyn types always wins over ours",
+   "good_answer": "Break-even chance, our chance, edge or no edge, worst price worth taking, boosted vs unboosted.",
+   "follow_ups": [
+    "PRC-002",
+    "PRC-003"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "price",
+     "legs"
+    ],
+    "nba_live": [
+     "price"
+    ],
+    "nfl_live": [
+     "price"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "PRC-002",
+   "group": "price",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "What price do I need / worst price worth taking",
+   "phrasings": [
+    "what's the worst price i should take",
+    "what odds make this worth it",
+    "how much would it need to pay",
+    "at what price does this become a bet",
+    "break even on this",
+    "minimum odds for this ticket",
+    "what price do you want"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "break-even from joint chance",
+   "good_answer": "The price below which it stops being worth it, in American odds.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "price",
+     "strength"
+    ],
+    "nba_live": [
+     "price",
+     "status"
+    ],
+    "nfl_live": [
+     "price",
+     "status"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "PRC-003",
+   "group": "price",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Is the boost worth using",
+   "phrasings": [
+    "is the boost worth it",
+    "should i use the boost on this",
+    "what's it worth without the boost",
+    "does the boost make this positive",
+    "boost 25% on +300 is what",
+    "30% boost is how much on this"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "boost",
+    "price"
+   ],
+   "answers_from": "unboosted <-> boosted conversions (boost assumed 25% unless told)",
+   "good_answer": "Unboosted price, boosted price, edge each way.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "PRC-004",
+   "group": "price",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Compare books for the same ticket",
+   "phrasings": [
+    "which book has the best price on this",
+    "draftkings or fanatics",
+    "is this cheaper at fanduel",
+    "where should i place this",
+    "who pays more on {player} over",
+    "best price for {team} ml"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket",
+    "books"
+   ],
+   "answers_from": "per-leg best price across DK/FANATICS (and others we hold)",
+   "good_answer": "Per leg best book and the SGP caveat (SGP price is the book's own).",
+   "follow_ups": [
+    "MKT-001"
+   ],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "We hold per-leg quotes; no feed for any book's SGP price, so the slip price is typed."
+  },
+  {
+   "id": "PRC-005",
+   "group": "price",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "What is the implied/fair chance of a price",
+   "phrasings": [
+    "what does -135 mean",
+    "implied probability of +450",
+    "convert +187 to percent",
+    "what's -110 break even",
+    "how much vig is on this",
+    "what's the no vig price",
+    "fair price on {team} ml"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "price"
+   ],
+   "answers_from": "arithmetic + no-vig from both sides",
+   "good_answer": "Plain conversion, vig removed when both sides are known.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "PRC-006",
+   "group": "price",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Expected value of my bet",
+   "phrasings": [
+    "what's the ev on this",
+    "how much edge do we have",
+    "am i getting value",
+    "is this +ev",
+    "expected return on this ticket",
+    "what do i make long run per dollar"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket",
+    "price"
+   ],
+   "answers_from": "EV = p*payout - (1-p)",
+   "good_answer": "EV per unit, how much of it is the model vs price, uncertainty about our chance.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "PRC-007",
+   "group": "price",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Price changed / reacting to a new price",
+   "phrasings": [
+    "it moved to {price}",
+    "now it shows {price}",
+    "price dropped",
+    "it's +200 now, still good",
+    "line moved to {line}",
+    "it went up, take it now?"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "price",
+    "line"
+   ],
+   "answers_from": "re-run verdict at new price",
+   "good_answer": "Verdict at the new number and what moved (our chance vs their price).",
+   "follow_ups": [
+    "MKT-002"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "price"
+    ],
+    "nba_live": [
+     "price"
+    ],
+    "nfl_live": [
+     "price"
+    ]
+   },
+   "note": ""
+  },
+  {
+   "id": "PRC-008",
+   "group": "price",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Stake math on a price",
+   "phrasings": [
+    "what does $10 win",
+    "how much to win 500",
+    "payout on {price}",
+    "how much do i win with a 25% boost on +300",
+    "what is my profit if it hits"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "price",
+    "stake"
+   ],
+   "answers_from": "arithmetic",
+   "good_answer": "Payout and profit; boost-adjusted.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  }
+ ]
+}

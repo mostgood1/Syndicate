@@ -1,0 +1,88 @@
+{
+ "group": "execution",
+ "title": "Execution and tracking",
+ "types": [
+  {
+   "id": "EXE-001",
+   "group": "execution",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Place / track the bet in the app",
+   "phrasings": [
+    "place this bet",
+    "log this ticket",
+    "save this ticket",
+    "add it to my tracker",
+    "record that i played this",
+    "mark it placed",
+    "did that bet get placed"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "ticket log (typing the question is the only manual step)",
+   "good_answer": "Saves the ticket with price/book/time so it can be followed and graded.",
+   "follow_ups": [
+    "FOL-001"
+   ],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": ""
+  },
+  {
+   "id": "EXE-002",
+   "group": "execution",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "What is the system doing / auto bets",
+   "phrasings": [
+    "what is the system betting",
+    "what did the bot bet",
+    "what's the live rail doing",
+    "did it place anything today",
+    "what are the open positions",
+    "how is the portfolio doing",
+    "what's my exposure on the exchange"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ops"
+   ],
+   "answers_from": "portfolio/live rail summaries",
+   "good_answer": "Positions, sizes (as % only on shared surfaces), P&L.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": ""
+  }
+ ]
+}
