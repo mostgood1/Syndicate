@@ -1,0 +1,82 @@
+season 2016: team-games 512, fourth-down situations 3739
+season 2017: team-games 512, fourth-down situations 3866
+season 2018: team-games 512, fourth-down situations 3611
+season 2019: team-games 512, fourth-down situations 3656
+season 2020: team-games 512, fourth-down situations 3421
+season 2021: team-games 544, fourth-down situations 3799
+season 2022: team-games 542, fourth-down situations 3903
+season 2023: team-games 544, fourth-down situations 4047
+season 2024: team-games 544, fourth-down situations 3826
+season 2025: team-games 544, fourth-down situations 3793
+season 2026: team-games 450, fourth-down situations 3216
+N1 1. pass rate: fit MAE by k {1: 0.0837, 2: 0.0835, 4: 0.0833, 8: 0.083, 16: 0.0829, 32: 0.083, 64: 0.0833}; top3 [16, 8, 32]; 2021 MAE {16: 0.0821, 8: 0.0817, 32: 0.0827}; chosen k=8
+N1 2. offensive plays: fit MAE by k {1: 6.5354, 2: 6.5241, 4: 6.5075, 8: 6.4888, 16: 6.4711, 32: 6.4645, 64: 6.4719}; top3 [32, 16, 64]; 2021 MAE {32: 6.7365, 16: 6.7298, 64: 6.7484}; chosen k=16
+N1 4. plays per minute leading by 8+: fit MAE by k {1: 0.1991, 2: 0.198, 4: 0.1968, 8: 0.1957, 16: 0.195, 32: 0.1946, 64: 0.1947}; top3 [32, 64, 16]; 2021 MAE {32: 0.186, 64: 0.1846, 16: 0.1881}; chosen k=64
+N1 3. fourth-down go: fit log loss by k {1: 0.36, 2: 0.3519, 4: 0.3442, 8: 0.3384, 16: 0.3348, 32: 0.3332, 64: 0.3327}; top3 [64, 32, 16]; 2021 {64: 0.382, 32: 0.3826, 16: 0.3846}; chosen k=64
+Grade B constants (fit 2016-2020): points per play 0.369 (pre-registered 0.37), slope of points/play on pass rate -0.550
+player-games 2016: 9351
+player-games 2017: 9427
+player-games 2018: 9439
+player-games 2019: 9360
+player-games 2020: 9626
+player-games 2021: 10160
+player-games 2022: 10074
+player-games 2023: 10137
+player-games 2024: 10077
+player-games 2025: 10030
+N2 target: rows fit 160, choose 54, test 86; fit MAE by k {25: 0.0163, 50: 0.0167, 100: 0.0173, 200: 0.018, 400: 0.0188, 800: 0.0193, 1600: 0.0198}; 2021 {25: 0.0145, 50: 0.0141, 100: 0.0141}; chosen k=100
+N2 carry: rows fit 181, choose 91, test 160; fit MAE by k {25: 0.0078, 50: 0.0085, 100: 0.0097, 200: 0.011, 400: 0.012, 800: 0.0127, 1600: 0.0131}; 2021 {25: 0.0145, 50: 0.0146, 100: 0.0146}; chosen k=25
+N2 table (PRE-REGISTERED thresholds: 3+ games and 100+ plays without, 100 pass plays or 60 rush plays on each side):
+     kind            split    n  games  mae_claim  mae_last4  mae_season  rel_vs_last4  lo_vs_last4  p_vs_last4  rel_vs_season  lo_vs_season  p_vs_season
+0  target   test 2022-2025   86     15     0.0210     0.0195      0.0227       -0.0765      -0.0040       0.871         0.0767       -0.0006        0.069
+1  target    2021 (choose)   54     10     0.0141     0.0134      0.0144       -0.0559      -0.0050       0.641         0.0209       -0.0012        0.357
+2  target  2016-2020 (fit)  160     28     0.0173     0.0169      0.0181       -0.0230      -0.0021       0.674         0.0440       -0.0011        0.188
+3   carry   test 2022-2025  160     27     0.0177     0.0222      0.0176        0.2027      -0.0008       0.058        -0.0082       -0.0035        0.537
+4   carry    2021 (choose)   91     13     0.0145     0.0098      0.0160       -0.4693      -0.0117       0.969         0.0974       -0.0048        0.280
+5   carry  2016-2020 (fit)  181     31     0.0078     0.0085      0.0088        0.0835      -0.0017       0.268         0.1113       -0.0003        0.079
+N2 target: rows fit 670, choose 227, test 599; fit MAE by k {25: 0.0231, 50: 0.0232, 100: 0.0238, 200: 0.0246, 400: 0.0255, 800: 0.0262, 1600: 0.0267}; 2021 {25: 0.0251, 50: 0.025, 100: 0.0252}; chosen k=50
+N2 carry: rows fit 824, choose 198, test 545; fit MAE by k {25: 0.0174, 50: 0.0179, 100: 0.0188, 200: 0.0198, 400: 0.0206, 800: 0.0211, 1600: 0.0214}; 2021 {25: 0.0215, 50: 0.0235, 100: 0.0257}; chosen k=25
+N2 table, RELAXED thresholds (1+ game and 30+ plays without, 40 pass plays or 25 rush plays each side). EXPLORATORY, NOT A GRADE, shown so the thin result can be read:
+     kind            split    n  games  mae_claim  mae_last4  mae_season  rel_vs_last4  lo_vs_last4  p_vs_last4  rel_vs_season  lo_vs_season  p_vs_season
+0  target   test 2022-2025  599     76     0.0245     0.0257      0.0257        0.0473      -0.0001       0.045         0.0476       -0.0001        0.038
+1  target    2021 (choose)  227     25     0.0250     0.0239      0.0240       -0.0464      -0.0030       0.844        -0.0408       -0.0027        0.850
+2  target  2016-2020 (fit)  670     78     0.0232     0.0229      0.0237       -0.0128      -0.0015       0.709         0.0193       -0.0007        0.206
+3   carry   test 2022-2025  545     61     0.0187     0.0216      0.0206        0.1340       0.0006       0.004         0.0917       -0.0001        0.036
+4   carry    2021 (choose)  198     20     0.0215     0.0204      0.0242       -0.0543      -0.0065       0.664         0.1120       -0.0017        0.126
+5   carry  2016-2020 (fit)  824     90     0.0174     0.0184      0.0175        0.0541      -0.0011       0.195         0.0056       -0.0013        0.461
+N1 verdict rows (stat, n, rel vs league, rel vs last8, lo vs league, lo vs last8, max p, grade A):
+  ('1. pass rate', 1979, 0.0236, 0.0043, 0.0006, -0.0014, 0.336, 'FAIL')
+  ('2. offensive plays', 1979, -0.0091, 0.0326, -0.1262, 0.0986, 0.965, 'FAIL')
+  ('4. plays per minute leading by 8+', 470, 0.0058, 0.0941, -0.0007, 0.0105, 0.096, 'THIN')
+  ('3. fourth-down go (log loss)', 14068, -0.0204, 0.0032, -0.01, 0.0001, 1.0, 'FAIL')
+N1 cuts:
+                                 stat                   split      n  mae_claim  mae_league  mae_last8  rel_vs_league  lo_vs_league  p_vs_league  rel_vs_last8  lo_vs_last8  p_vs_last8  games
+0                        1. pass rate          test 2022-2025   1979     0.0827      0.0847     0.0830         0.0236        0.0006        0.002        0.0043      -0.0014       0.336   1072
+1                        1. pass rate  2026 wk1-16 (separate)    402     0.0821      0.0823     0.0852         0.0024       -0.0026        0.467        0.0359      -0.0004       0.042    221
+2                        1. pass rate           2021 (choose)    477     0.0817      0.0859     0.0881         0.0493        0.0017        0.000        0.0731       0.0030       0.000    267
+3                        1. pass rate         2016-2020 (fit)   2083     0.0830      0.0841     0.0831         0.0130        0.0001        0.021        0.0011      -0.0013       0.432   1144
+4                  2. offensive plays          test 2022-2025   1979     6.7201      6.6594     6.9464        -0.0091       -0.1262        0.965        0.0326       0.0986       0.000   1072
+5                  2. offensive plays  2026 wk1-16 (separate)    402     6.3900      6.3425     6.6847        -0.0075       -0.1847        0.749        0.0441       0.0328       0.015    221
+6                  2. offensive plays           2021 (choose)    477     6.7298      6.8101     7.0262         0.0118       -0.0184        0.051        0.0422       0.0387       0.011    267
+7                  2. offensive plays         2016-2020 (fit)   2083     6.4711      6.5079     6.6828         0.0057       -0.0237        0.111        0.0317       0.1028       0.000   1144
+8   4. plays per minute leading by 8+          test 2022-2025    470     0.2069      0.2081     0.2284         0.0058       -0.0007        0.096        0.0941       0.0105       0.000    467
+9   4. plays per minute leading by 8+  2026 wk1-16 (separate)    101     0.2189      0.2225     0.2343         0.0161       -0.0050        0.192        0.0657      -0.0052       0.080    101
+10  4. plays per minute leading by 8+           2021 (choose)    141     0.1846      0.1843     0.2021        -0.0016       -0.0027        0.578        0.0865      -0.0029       0.040    141
+11  4. plays per minute leading by 8+         2016-2020 (fit)    570     0.1947      0.1969     0.2190         0.0115        0.0006        0.003        0.1110       0.0151       0.000    566
+12       3. fourth-down go (log loss)          test 2022-2025  14068     0.3678      0.3604     0.3690        -0.0204       -0.0100        1.000        0.0032       0.0001       0.018   1072
+13       3. fourth-down go (log loss)  2026 wk1-16 (separate)   2872     0.3582      0.3542     0.3612        -0.0111       -0.0085        0.939        0.0083       0.0004       0.010    221
+14       3. fourth-down go (log loss)           2021 (choose)   3330     0.3820      0.3717     0.3838        -0.0278       -0.0174        0.998        0.0047      -0.0006       0.073    266
+15       3. fourth-down go (log loss)         2016-2020 (fit)  14830     0.3327      0.3274     0.3334        -0.0161       -0.0072        1.000        0.0022      -0.0000       0.033   1144
+N1 grade B by season:
+    season  games  games_with_claim    coef  mse_close  mse_close_plus_shift  improve
+0     2016    256               131  0.0332   154.4609              154.4805  -0.0196
+1     2017    256               251 -0.0112   200.3760              200.3838  -0.0078
+2     2018    256               254  0.1416   181.2988              181.9026  -0.6038
+3     2019    256               253  0.0368   180.3281              180.3313  -0.0032
+4     2020    256               255  0.0254   165.1123              165.0902   0.0221
+5     2021    272               267  0.0423   176.3998              176.4343  -0.0345
+6     2022    271               262  0.0448   174.9779              175.0058  -0.0279
+7     2023    272               271 -0.1066   172.4007              172.9610  -0.5602
+8     2024    272               270  0.0494   157.5414              157.5386   0.0028
+9     2025    272               269 -0.0091   173.8824              173.8999  -0.0175
+10    2026    224               220  0.0247   175.7857              175.7641   0.0216
