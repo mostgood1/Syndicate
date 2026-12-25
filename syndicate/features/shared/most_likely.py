@@ -151,6 +151,19 @@ def _sim_note(row: Mapping[str, Any]) -> str | None:
     return note + (f" ({games} games)" if games else "")
 
 
+def _side_line(row: Mapping[str, Any], side: str) -> float | None:
+    """The line THIS side carries. The grid's row `line` is the AWAY side's number (the home side carries the opposite sign), measured on
+    NFL, NCAAF, NBA and NHL grids; the quotes' own cell line is used when one exists so a label can never rest on that convention alone."""
+    for book in row.get("books") or []:
+        cell = ((row.get("cells") or {}).get(book) or {}).get(side)
+        if isinstance(cell, Mapping) and _num(cell.get("line")) is not None and not cell.get("stale"):
+            return _num(cell["line"])
+    line = _num(row.get("line"))
+    if line is None:
+        return None
+    return -line if side == "home" else line
+
+
 def _pick_label(row: Mapping[str, Any], side: str) -> str:
     line = _num(row.get("line"))
     market = str(row.get("market") or "")
@@ -160,9 +173,9 @@ def _pick_label(row: Mapping[str, Any], side: str) -> str:
     if side in ("over", "under"):
         return f"{side.title()} {line:g} total" if line is not None else side.title()
     team = row.get("home_team") if side == "home" else row.get("away_team") if side == "away" else side
-    if "spread" in low and line is not None:
-        # the grid's line is the home side's number
-        return f"{team} {line:+g}" if side == "home" else f"{team} {-line:+g}"
+    own = _side_line(row, side) if "spread" in low else None
+    if own is not None:
+        return f"{team} {own:+g}"
     return f"{team} to win"
 
 
@@ -226,10 +239,10 @@ def candidates_path(sport: str, date_str: str) -> Path:
 
 def record_candidates(grid: Any, *, sport: str, date_str: str) -> dict[str, Any]:
     """WORKER side, called from the book-grid build with the rows it already holds. Writes the small candidate file web reads.
-    Default on (a few hundred KB, no effect on any bet); `SYNDICATE_MOST_LIKELY=off` stops it. Never raises."""
+    DEFAULT OFF until its build cost is read (`SYNDICATE_MOST_LIKELY_WORKER=on` turns it on). Never raises."""
     import os
 
-    if os.environ.get("SYNDICATE_MOST_LIKELY", "on").strip().lower() in ("off", "0", "false", "no"):
+    if os.environ.get("SYNDICATE_MOST_LIKELY_WORKER", "off").strip().lower() not in ("on", "1", "true", "yes"):
         return {"enabled": False}
     try:
         cands = build_candidates([r for r in grid if isinstance(r, Mapping)], sport)
@@ -242,6 +255,103 @@ def record_candidates(grid: Any, *, sport: str, date_str: str) -> dict[str, Any]
         return {"enabled": True, "sport": sport, "date": date_str, "candidates": len(cands)}
     except Exception as exc:  # a display feed must never break the grid build
         return {"enabled": True, "error": f"{type(exc).__name__}: {exc}"[:160]}
+
+
+SHEET_SPORTS = ("nba", "nhl", "nfl", "ncaaf", "ncaab", "wnba", "mlb")
+
+
+def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None = None) -> list[dict[str, Any]]:
+    """WEB-ONLY SOURCE: the cheat sheet's own small file (`cheatsheets/<sport>/<date>.json`, about 1 MB), used when no worker candidate
+    file exists and the grid is too big for web. Two kinds of leg: (1) the sheet's main-line prop rows, whose `check.p_market` is the
+    books' de-vigged consensus for the side taken; (2) its alternate-rung ladders, whose chance is an ESTIMATE (one-sided alternate
+    prices divided by the sheet's typical margin), flagged `estimated`. Prices at DraftKings / Fanatics come from the sheet's own
+    book prices; a quote older than the sheet build is not re-checked here (the sheet's `generated_at` is returned as `as_of`)."""
+    now = now or datetime.now(timezone.utc)
+    as_of = doc.get("generated_at")
+    commence_of: dict[str, str] = {}
+    matchup_of: dict[str, str] = {}
+    out: list[dict[str, Any]] = []
+
+    def _future(ct: Any) -> bool:
+        try:
+            return bool(ct) and datetime.fromisoformat(str(ct).replace("Z", "+00:00")) > now
+        except ValueError:
+            return False
+
+    def _dkf(prices: Any, line_note: float | None = None) -> dict[str, Any] | None:
+        best = None
+        if isinstance(prices, Mapping):
+            for book in BOOKS:
+                px = _num(prices.get(book))
+                if px is not None and (best is None or (american_to_decimal(px) or 0) > best[1]):
+                    best = (book, american_to_decimal(px) or 0, int(px))
+        if not best or not best[1]:
+            return None
+        return {"book": best[0], "label": BOOK_LABELS.get(best[0], best[0]), "price": best[2], "break_even": round(1 / best[1], 4)}
+
+    for g in doc.get("games") or []:
+        matchup_of[str(g.get("event_id"))] = g.get("matchup") or ""
+        commence_of.setdefault(str(g.get("event_id")), g.get("commence_time"))
+    for gl in doc.get("game_lines") or []:
+        chk = gl.get("check") or {}
+        p_market = _num(chk.get("p_market"))
+        ct = gl.get("commence_time") or commence_of.get(str(gl.get("event_id")))
+        if p_market is None or not _future(ct):
+            continue
+        market = str(gl.get("market") or "")
+        name = gl.get("side_name") or gl.get("side")
+        line = _num(gl.get("line"))
+        label = (f"{str(name).title()} {line:g} total" if market == "totals" and line is not None
+                 else f"{name} {line:+g}" if market == "spreads" and line is not None else f"{name} to win")
+        price = _num(chk.get("price"))
+        book = chk.get("book")
+        dkf = None
+        if book in BOOKS and price is not None and american_to_decimal(price):
+            dkf = {"book": book, "label": BOOK_LABELS.get(book, book), "price": int(price), "break_even": round(1 / american_to_decimal(price), 4)}
+        out.append({"sport": sport, "family": "game_main", "market": market, "player": None, "pick": label,
+                    "side": str(gl.get("side")), "line": line, "event_id": gl.get("event_id"),
+                    "matchup": matchup_of.get(str(gl.get("event_id")), ""), "commence_time": ct, "p": round(p_market, 4),
+                    "p_market": round(p_market, 4), "books": int(gl.get("books_quoting") or 0), "p_sim": None, "sim_view": None,
+                    "sim_note": None, "dk_fanatics": dkf, "best_any": None, "estimated": False, "source": "cheat sheet", "as_of": as_of})
+    for row in doc.get("rows") or []:
+        ct = row.get("commence_time")
+        commence_of[str(row.get("event_id"))] = ct
+        matchup_of[str(row.get("event_id"))] = f"{row.get('opponent') or ''} vs {row.get('team') or ''}".strip()
+        chk = row.get("check") or {}
+        side = str(row.get("side") or "").lower()
+        p_market = _num(chk.get("p_market"))
+        if side not in ("over", "under") or p_market is None or not _future(ct) or row.get("line") is None:
+            continue
+        sim = _num(chk.get("p_model"))
+        out.append({
+            "sport": sport, "family": "prop", "market": row.get("market"), "player": row.get("player"),
+            "pick": f"{row.get('player')} {side} {float(row['line']):g} {str(row.get('market') or '').replace('player_', '').replace('_', ' ')}",
+            "side": side, "line": row.get("line"), "event_id": row.get("event_id"),
+            "matchup": matchup_of.get(str(row.get("event_id"))) or f"{row.get('team')} vs {row.get('opponent')}", "commence_time": ct, "p": round(p_market, 4),
+            "p_market": round(p_market, 4), "books": int(row.get("books_quoting") or 0), "p_sim": round(sim, 4) if sim is not None else None,
+            "sim_view": (None if sim is None else "lower" if sim <= p_market - SIM_GAP else "higher" if sim >= p_market + SIM_GAP else "agrees"),
+            "sim_note": (f"sim projects {row['projected']:g} vs line {float(row['line']):g}" if row.get("projected") is not None else None),
+            "dk_fanatics": _dkf(row.get("book_prices")), "best_any": None, "estimated": False, "source": "cheat sheet", "as_of": as_of})
+    for lad in doc.get("ladders") or []:
+        ev = str(lad.get("event_id"))
+        ct = commence_of.get(ev)
+        if not _future(ct):
+            continue
+        for rung in lad.get("rungs") or []:
+            p_market = _num(rung.get("p_market"))
+            if p_market is None or rung.get("main") or int(rung.get("books") or 0) < 2:
+                continue
+            out.append({
+                "sport": sport, "family": "prop", "market": lad.get("market"), "player": lad.get("player"),
+                "pick": f"{lad.get('player')} {rung.get('label')} {str(lad.get('market') or '').replace('player_', '').replace('_', ' ')}",
+                "side": "over", "line": rung.get("rung"), "event_id": lad.get("event_id"),
+                "matchup": matchup_of.get(ev) or f"{lad.get('team')} vs {lad.get('opponent')}", "commence_time": ct, "p": round(p_market, 4),
+                "p_market": round(p_market, 4), "books": int(rung.get("books") or 0), "p_sim": None, "sim_view": None,
+                "sim_note": (f"hit {rung['hits']} of last {rung['games']}" if rung.get("games") else None),
+                "dk_fanatics": _dkf(rung.get("prices")), "best_any": ({"book": rung.get("best_book"), "price": rung.get("best_price")}
+                                                                       if rung.get("best_price") is not None else None),
+                "estimated": True, "source": "cheat sheet alternate rung", "as_of": as_of})
+    return out
 
 
 def _read_candidates(sport: str, date_str: str) -> list[dict[str, Any]] | None:
@@ -265,13 +375,27 @@ def _load_sport(sport: str, dates: list[str]) -> list[dict[str, Any]]:
             continue
         rows = _read_candidates(sport, date_str)
         if rows is None:
+            rows = []
+            # Web never parses a book grid inside a request (the web/worker rule). The default web source is the cheat sheet's own small file;
+            # the grid is read only with SYNDICATE_MOST_LIKELY_WEB_GRID=on, and never above MAX_WEB_GRID_BYTES.
             try:
+                import os
+
+                grid_ok = os.environ.get("SYNDICATE_MOST_LIKELY_WEB_GRID", "off").strip().lower() in ("on", "1", "true", "yes")
                 too_big = book_grid_artifact_path(sport, date_str).stat().st_size > MAX_WEB_GRID_BYTES
             except OSError:
                 too_big = False
-            grid = None if too_big else read_book_grid_artifact(sport, date_str)
+            grid = None if (too_big or not grid_ok) else read_book_grid_artifact(sport, date_str)
             rows = build_candidates(list(grid.get("rows") or []), sport) if grid else []
             del grid
+            if not rows and sport in SHEET_SPORTS:
+                try:
+                    from syndicate.features.shared.refresh_state_store import data_root
+
+                    doc = json.loads((data_root() / "cheatsheets" / sport / f"{date_str}.json").read_text(encoding="utf-8"))
+                    rows = sheet_candidates(doc, sport)
+                except Exception:
+                    rows = []
         _cache[key] = (now, rows)
         out.extend(rows)
     return out
@@ -279,8 +403,11 @@ def _load_sport(sport: str, dates: list[str]) -> list[dict[str, Any]]:
 
 def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: float = DEFAULT_MIN_PROB,
                 max_prob: float = DEFAULT_MAX_PROB, kind: str = "all", books: str = "dk_fanatics",
-                limit: int = 150) -> dict[str, Any]:
+                limit: int = 150, games: list[str] | None = None, legs: int | None = None, phase: str = "pregame") -> dict[str, Any]:
     """The ranked list. `books`: dk_fanatics (a price you can bet there) or any (no price filter)."""
+    if phase != "pregame":
+        return {"enabled": True, "phase": phase, "available": False, "picks": [], "games": [], "recommendations": [],
+                "note": "Live legs need their own accuracy record and fresh-quote rules and are not built yet."}
     picked: list[dict[str, Any]] = []
     for sport in (sports or SPORTS):
         picked.extend(_load_sport(sport, dates))
@@ -303,6 +430,10 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
         rungs[k] = rungs.get(k, 0) + 1
         if k not in best or c["p"] > best[k]["p"]:
             best[k] = c
+    all_games = games_of(list(best.values()))
+    if games:
+        wanted = set(games)
+        best = {k: c for k, c in best.items() if c["event_id"] in wanted}
     ranked = sorted(best.items(), key=lambda kv: (-kv[1]["p"], -kv[1]["books"]))
     items = []
     for k, c in ranked[: max(1, min(limit, 500))]:
@@ -312,11 +443,92 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
         price = c["dk_fanatics"]
         c["gap_pts"] = round(100 * (c["p"] - price["break_even"]), 1) if price else None
         items.append(c)
-    return {"enabled": True, "dates": dates, "min_prob": min_prob, "max_prob": max_prob, "kind": kind, "books": books,
+    pool = [dict(c, history=history_for(c["family"], c["p"], c["sport"])) for c in best.values()]
+    n_games = len({(c["sport"], c["event_id"]) for c in pool})
+    return {"enabled": True, "phase": "pregame", "available": True, "games": all_games, "recommendations": recommend(pool, n_games=n_games, legs_wanted=legs),
+            "dates": dates, "min_prob": min_prob, "max_prob": max_prob, "kind": kind, "books": books,
             "count": len(items), "candidates_before_filter": len(picked), "picks": items,
             "history_dates": history().get("dates"), "history_caveat": history().get("caveat"),
             "reliability": [b for b in history().get("legs", []) if b["n"] >= 100],
             "pair_notes": pair_notes()}
+
+
+def leg_key(c: Mapping[str, Any]) -> str:
+    return "|".join(str(c.get(k)) for k in ("sport", "event_id", "player", "market", "side", "line"))
+
+
+def _conflicts(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    """Two legs that repeat or fight each other. One leg per player; one game-line leg per game (a spread, a moneyline and an alternate
+    on the same game largely repeat each other); opposite sides of the same market never."""
+    if a["event_id"] != b["event_id"] or a["sport"] != b["sport"]:
+        return False
+    if a.get("player") or b.get("player"):
+        return a.get("player") == b.get("player")
+    return True  # two game-line legs in one game
+
+
+def combined(legs: list[Mapping[str, Any]]) -> dict[str, Any]:
+    """Combined chance of a parlay. Legs in different games multiply. Legs in one game are multiplied too and labelled an ESTIMATE:
+    the only pair measured to move together is the same player, same direction (not built here: one leg per player)."""
+    p = 1.0
+    for leg in legs:
+        p *= float(leg["p"])
+    games: dict[tuple, int] = {}
+    for leg in legs:
+        games[(leg["sport"], leg["event_id"])] = games.get((leg["sport"], leg["event_id"]), 0) + 1
+    same_game = sum(1 for n in games.values() if n > 1)
+    books = {(leg.get("dk_fanatics") or {}).get("book") for leg in legs}
+    price = None
+    if legs and len(books) == 1 and None not in books:
+        dec = 1.0
+        for leg in legs:
+            dec *= 1.0 / leg["dk_fanatics"]["break_even"]
+        price = {"book": books.pop(), "decimal": round(dec, 3), "american": decimal_to_american_str(dec), "break_even": round(1 / dec, 4),
+                 "note": "Legs multiplied at one book. A sportsbook's own same-game parlay price will differ." if same_game else
+                         "Legs multiplied at one book; the book's own parlay price may differ."}
+    return {"n_legs": len(legs), "chance": round(p, 4), "same_game_groups": same_game, "estimate": bool(same_game), "price": price}
+
+
+def decimal_to_american_str(dec: float) -> str:
+    if dec >= 2:
+        return f"+{round((dec - 1) * 100)}"
+    return f"{round(-100 / (dec - 1))}"
+
+
+def recommend(picks: list[dict[str, Any]], *, n_games: int, legs_wanted: int | None = None) -> list[dict[str, Any]]:
+    """A few ready-made parlays from the most likely legs: a safer 3-leg one, a longer 5-leg one and one at the reader's leg count.
+    No two legs repeat or fight each other. With more than one game chosen, a game supplies at most one leg."""
+    def build(n: int) -> list[dict[str, Any]]:
+        chosen: list[dict[str, Any]] = []
+        for c in sorted(picks, key=lambda x: (-x["p"], -x["books"])):
+            if any(_conflicts(c, x) for x in chosen):
+                continue
+            if n_games > 1 and any(c["event_id"] == x["event_id"] and c["sport"] == x["sport"] for x in chosen):
+                continue
+            chosen.append(c)
+            if len(chosen) == n:
+                break
+        return chosen
+    out = []
+    seen = set()
+    for label, n in (("Safer", 3), ("Longer", 5), ("Your length", legs_wanted)):
+        if not n or n in seen:
+            continue
+        seen.add(n)
+        legs = build(int(n))
+        if len(legs) >= 2:
+            out.append({"label": f"{label} ({len(legs)} legs)", "legs": legs, **combined(legs)})
+    return out
+
+
+def games_of(picks: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    by: dict[tuple, dict[str, Any]] = {}
+    for c in picks:
+        k = (c["sport"], c["event_id"])
+        g = by.setdefault(k, {"sport": c["sport"], "event_id": c["event_id"], "matchup": c["matchup"],
+                              "commence_time": c["commence_time"], "legs": 0})
+        g["legs"] += 1
+    return sorted(by.values(), key=lambda g: (str(g["commence_time"]), g["matchup"]))
 
 
 def pair_notes() -> list[dict[str, Any]]:

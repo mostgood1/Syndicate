@@ -40,8 +40,14 @@ def most_likely_api():
         return jsonify({"enabled": False, "picks": []})
     from syndicate.features.shared import most_likely as ml
 
-    sport = (request.args.get("sport") or "all").strip().lower()
-    sports = None if sport == "all" else [sport] if sport in ml.SPORTS else []
+    raw = (request.args.get("sports") or request.args.get("sport") or "all").strip().lower()
+    sports = None if raw in ("all", "") else [x for x in raw.split(",") if x in ml.SPORTS]
+    games = [g for g in (request.args.get("games") or "").split(",") if g] or None
+    phase = "live" if request.args.get("phase") == "live" else "pregame"
+    try:
+        legs = int(request.args.get("legs")) if request.args.get("legs") else None
+    except ValueError:
+        legs = None
     kind = request.args.get("kind", "all") if request.args.get("kind") in ("game", "prop") else "all"
     books = "any" if request.args.get("books") == "any" else "dk_fanatics"
     try:
@@ -49,7 +55,7 @@ def most_likely_api():
     except ValueError:
         limit = 150
     try:
-        payload = ml.most_likely(sports=sports, dates=_dates(), min_prob=_prob("min_prob", ml.DEFAULT_MIN_PROB),
+        payload = ml.most_likely(sports=sports, dates=_dates(), min_prob=_prob("min_prob", ml.DEFAULT_MIN_PROB), games=games, legs=legs, phase=phase,
                                  max_prob=_prob("max_prob", ml.DEFAULT_MAX_PROB), kind=kind, books=books, limit=limit)
     except Exception as exc:  # a display never 500s: say what failed
         payload = {"enabled": True, "error": f"{type(exc).__name__}: {exc}"[:200], "picks": []}
@@ -58,6 +64,7 @@ def most_likely_api():
     return response
 
 
+@most_likely_bp.get("/parlay-builder")
 @most_likely_bp.get("/most-likely")
 def most_likely_page():
     from syndicate.features.shared import most_likely as ml
