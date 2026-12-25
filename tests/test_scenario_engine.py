@@ -345,3 +345,15 @@ def test_tonight_lines_from_a_recorded_espn_summary():
     lines = tonight.lines(c, "PHI", "HOU", "Philadelphia Eagles", "Houston Texans")
     assert any("Houston Texans: 25 plays, 100 yards" in l for l in lines) and any(l.startswith("Drives:") for l in lines)
     assert tonight.compact({}) is None
+
+
+def test_grader_scores_logged_total_views_against_final_linescores():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("grader", str(Path(__file__).resolve().parents[1] / "scripts" / "grade_scenario_views.py"))
+    g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
+    final = {"home_linescores": [3, 7, 0, 7], "away_linescores": [7, 0, 3, 0]}      # h1 total 17, full 27
+    views = [{"kind": "total", "period": "h1", "line": 14.5, "side": "over", "p": 0.6, "market_p": 0.5, "market": "total_h1", "event_id": "e"},
+             {"kind": "total", "period": "full", "line": 27.0, "side": "under", "p": 0.55, "market_p": 0.5, "market": "total_full", "event_id": "e"},   # push: dropped
+             {"kind": "total", "period": "full", "line": 30.5, "side": "over", "p": 0.55, "market_p": 0.5, "market": "total_full", "event_id": "e"}]
+    r = g.grade(views, final)
+    assert [x["won"] for x in r] == [True, False] and len(r) == 2
