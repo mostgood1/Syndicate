@@ -1206,7 +1206,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### missing-sports-data — OPEN — opened 2026-12-25 — session bdb7ab2d-d719-55d5-9792-aa418aa42f35
 - Area: cheat-sheets
 - Goal: Find and add missing sports data: fill display fields the cheat sheets show empty (injury field first), from data we already hold or can read. Display text only, no bet.
-- Files: scripts/collect_nflverse_history_pack.py (NEW, PR 423), syndicate/features/shared/prop_evidence/basketball.py (LOAN 2026-12-25 from lanes cheat-sheets and layer2-board-slate-cost: the injury-field helper ONLY, about 40 lines; no open PR touches the file), syndicate/features/shared/prop_evidence/nhl.py (LOAN 2026-12-25 from lane cheat-sheets: the same injury-field fix ONLY; no open PR touches the file), tests for those (NEW)
+- Files: scripts/collect_nflverse_history_pack.py (NEW, PR 423), scripts/build_nba_rest_travel.py (NEW, PR 424), syndicate/features/shared/play_cards.py (LOAN 2026-12-25 from the lane that claims it: the ORDER of a card's risk bullets ONLY, Out/Doubtful players first; display text, no pick changes; no open PR touches it), syndicate/features/shared/prop_evidence/basketball.py (LOAN 2026-12-25 from lanes cheat-sheets and layer2-board-slate-cost: the injury-field helper ONLY, about 40 lines; no open PR touches the file), syndicate/features/shared/prop_evidence/nhl.py (LOAN 2026-12-25 from lane cheat-sheets: the same injury-field fix ONLY; no open PR touches the file), tests for those (NEW)
 - Hypothesis: n/a
 - Falsification test: n/a
 - Verification: off != on for any switch; injury text appears on /cheatsheets for a real past date; no change to any stake, pick or hold
