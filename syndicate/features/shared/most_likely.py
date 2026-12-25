@@ -826,8 +826,3 @@ def log_placed(ticket: Mapping[str, Any], *, now: datetime | None = None) -> dic
         return {"ok": False, "error": type(exc).__name__}
 
 
-def _num(x: Any) -> float | None:
-    try:
-        return float(x)
-    except (TypeError, ValueError):
-        return None

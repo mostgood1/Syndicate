@@ -508,6 +508,8 @@ NOT_REACHABLE: list[tuple[str, str]] = []
 # Converter-SHAPED names that are not scalar prob<->odds converters. Each needs
 # a reason, so that "it isn't one" is a claim someone made and not an omission.
 NOT_A_SCALAR_CONVERTER: dict[str, str] = {
+    # ADDED 2026-12-25 (lane most-likely): display only, formats a decimal price as text for the page.
+    "syndicate/features/shared/most_likely.py:decimal_to_american_str": "display text only (decimal price in, American price as a string out); no probability is derived from it",
     # ADDED 2026-11-29 (lane `ci-full-suite-green`): five the tripwire caught on main.
     "scripts/grade_suggested_set.py:_decimal": "one-line alias; delegates to daily_optimizer._decimal_odds, which IS registered",
     # ADDED 2026-12-02 (lane `cheat-sheets`): the close-grading helper from 09eed5677 (12-01).
