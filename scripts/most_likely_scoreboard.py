@@ -83,7 +83,8 @@ def game_rows(snaps: Path, box: Path, teams: dict[str, str]) -> list[dict]:
                 win, push = (t > line if s == "over" else t < line), t == line
             if push:
                 continue
-            out.append({"sport": "nba", "group": FAMILY[mk], "event": ev, "date": day, "p": float(np.mean(ps)), "y": float(win), "price": max(quotes[key], key=dec)})
+            out.append({"sport": "nba", "group": FAMILY[mk], "event": ev, "date": day, "p": float(np.mean(ps)), "y": float(win), "price": max(quotes[key], key=dec),
+                        "mk": mk, "s": s, "line": line, "tip": meta[ev][2], "home": meta[ev][0]})
     return out
 
 
