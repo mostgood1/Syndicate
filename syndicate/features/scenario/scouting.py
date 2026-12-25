@@ -87,10 +87,35 @@ def live_notes(tonight: dict | None, home: str, away: str) -> list[dict]:
     return notes
 
 
+NBA_FILE = "scenario/scouting_nba.json"      # written by scripts/build_scenario_scouting_nba.py (today's games only, well under 1 MB)
+_NBA_CACHE: dict = {}
+
+
+def nba_notes(view: dict) -> list[dict]:
+    """The prepared notes for this NBA game, or [] when there is no file for today (a stale file is never shown)."""
+    try:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        from syndicate.features.shared.refresh_state_store import data_root
+        path = Path(data_root()) / NBA_FILE
+        mt = path.stat().st_mtime
+        if _NBA_CACHE.get("p") != (str(path), mt):
+            _NBA_CACHE["d"] = json.loads(path.read_text(encoding="utf-8")); _NBA_CACHE["p"] = (str(path), mt)
+        data = _NBA_CACHE["d"]
+        if data.get("date") != datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d"):
+            return []
+        return list((data.get("games") or {}).get(str(view.get("event_id")), {}).get("notes") or [])[:5]
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def build(view: dict) -> dict | None:
     """The 'What's different tonight' block for one game view, or None when the switch is off."""
     if not enabled():
         return None
-    notes = pregame_notes(view.get("angles")) + live_notes(view.get("tonight"), view.get("home", ""), view.get("away", ""))
+    if view.get("sport") == "nba":
+        notes = nba_notes(view)
+    else:
+        notes = pregame_notes(view.get("angles")) + live_notes(view.get("tonight"), view.get("home", ""), view.get("away", ""))
     return {"title": "What's different tonight", "notes": notes,
             "footer": "Each note is a claim with a number. None has a track record yet; a note earns one only after it is graded on games it did not see."}
