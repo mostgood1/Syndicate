@@ -26,6 +26,8 @@ _GAME_ASK = re.compile(
     r"\b(over|under|o/u|total|spread|cover|covers|moneyline|ml|line|first half|1st half|second half|halftime|"
     r"quarter|prop|props|passing|rushing|receiving|rebounds?|assists?|points|yards|touchdowns?|win|wins|"
     r"score|script|so far|live|right now)\b", re.I)
+# only a LIVE-moment question is declared "no game" here; a pregame question about a team not found still goes to Ask
+_LIVE_ASK = re.compile(r"\b(live|right now|so far|halftime|first half|1st half|second half|quarter|in[- ]game|in play)\b", re.I)
 _SPORT_WORD = {"nfl": re.compile(r"\bnfl\b|\bfootball\b", re.I), "nba": re.compile(r"\bnba\b|\bbasketball\b", re.I)}
 
 
@@ -63,4 +65,6 @@ def classify(question: str, context: dict | None = None,
         return {"route": "engine", "sport": sport, "teams": found[sport], "reason": "game on the board + a game market"}
     if sport and not found and _GAME_ASK.search(q) and parse(q, [], find_teams, sport).market == "prop":
         return {"route": "engine", "sport": sport, "teams": [], "reason": "prop question"}
+    if sport and not found and _LIVE_ASK.search(q) and not _BOARD.search(q):
+        return {"route": "nomatch", "sport": sport, "teams": [], "reason": "names a sport and a game market but no game on the board"}
     return {"route": "ask", "sport": sport, "teams": found.get(sport or "", []), "reason": "not a game question we cover"}

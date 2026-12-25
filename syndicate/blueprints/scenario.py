@@ -210,12 +210,17 @@ def front_answer(question: str, context: dict | None = None, choice: dict | None
     if r["route"] == "ask":
         return None
     sport = r["sport"] or "nfl"
+    if r["route"] == "nomatch":
+        return {"ok": True, "route": "nomatch", "sport": sport,
+                "text": f"No {sport.upper()} game matching that is on the board right now, so nothing was looked up. Pick a game below, or name the teams."}
     if r["route"] == "parlay":
         names = r["teams"]
         game = next((g for g in _board_games(sport) if g.get("home") in names or g.get("away") in names), None)
-        link = PARLAY_PAGE + (f"?sport={sport}&event_id={game['event_id']}" if game else "")
+        if game is None or not _parlay_page_loaded():
+            return None      # today's Ask answers; ask_route adds the builder link beside it only when the page exists
+        link = PARLAY_PAGE + f"?sport={sport}&event_id={game['event_id']}"
         return {"ok": True, "route": "parlay", "sport": sport, "link": link,
-                "text": "Parlays are built on the parlay page" + (f"; opening it with {game['away']} @ {game['home']} selected." if game else ".")}
+                "text": f"Parlays are built on the parlay page; opening it with {game['away']} @ {game['home']} selected."}
     qid = uuid.uuid4().hex[:12]
     try:
         res = answer(question, sport=sport, choice=choice or {})
@@ -225,6 +230,15 @@ def front_answer(question: str, context: dict | None = None, choice: dict | None
     res.update(id=qid, route="engine", sport=sport)
     _log(_log_entry(qid, question, choice or {}, res))
     return res
+
+
+def _parlay_page_loaded() -> bool:
+    """True only when this app really serves the parlay page, so a link is never dead."""
+    try:
+        from flask import current_app
+        return any(r.rule == PARLAY_PAGE for r in current_app.url_map.iter_rules())
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def live_note_for(question: str, context: dict | None) -> dict | None:
@@ -254,4 +268,10 @@ def ask_route():
     ctx = body.get("context") if isinstance(body.get("context"), dict) else {}
     choice = body.get("choice") if isinstance(body.get("choice"), dict) else {}
     res = front_answer(question, ctx, choice)
-    return jsonify(res if res is not None else {"ok": True, "route": "ask"})
+    if res is not None:
+        return jsonify(res)
+    out = {"ok": True, "route": "ask"}
+    from syndicate.features.scenario.front_router import classify
+    if classify(question, ctx, _front_names)["route"] == "parlay" and _parlay_page_loaded():
+        out["parlay_link"] = PARLAY_PAGE
+    return jsonify(out)

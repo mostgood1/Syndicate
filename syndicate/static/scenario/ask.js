@@ -58,7 +58,11 @@
       out.textContent = "";
       if (r.route === "engine") return paintEngine(out, r);
       if (r.route === "parlay") return paintParlay(out, r);
-      return post("/api/syndicate/query", { question: q, context: {} }).then(function (p) { out.textContent = ""; paintAsk(out, p); });
+      if (r.route === "nomatch") { var nc = el("div", "card"); nc.appendChild(el("div", "head", r.text)); closeBtn(out, nc); return out.appendChild(nc); }
+      return post("/api/syndicate/query", { question: q, context: {} }).then(function (p) {
+        out.textContent = ""; paintAsk(out, p);
+        if (r.parlay_link) { var a = el("a", "back", "Build a parlay"); a.href = r.parlay_link; out.appendChild(a); }
+      });
     }).catch(function () { out.textContent = "Couldn't reach the app."; });
   }
   $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q) ask(q, {}); });

@@ -33,6 +33,10 @@ def test_board_wide_and_unknown_questions_stay_with_ask():
     assert route("Compare the Texans and the Eagles") in ("ask", "engine")
 
 
+def _skip_nomatch(r):
+    return r["route"] == "nomatch"
+
+
 def test_regression_questions_never_route_away_with_no_games_on_the_board():
     # with no engine games loaded, none of Ask's 52 regression questions may leave Ask except a plain parlay question
     for c in CASES:
@@ -58,8 +62,16 @@ def test_ask_page_and_route_endpoint(monkeypatch):
     assert c.get("/ask").status_code == 200
     r = c.post("/api/ask/route", json={"question": "what are the best bets tonight"}).get_json()
     assert r == {"ok": True, "route": "ask"}
+    monkeypatch.setattr(sc, "_parlay_page_loaded", lambda: False)
+    r = c.post("/api/ask/route", json={"question": "parlay for Texans Eagles"}).get_json()
+    assert r["route"] == "ask" and "parlay_link" not in r         # /most-likely is not in this app yet: no link, today's Ask answers
+    monkeypatch.setattr(sc, "_parlay_page_loaded", lambda: True)
     r = c.post("/api/ask/route", json={"question": "parlay for Texans Eagles"}).get_json()
     assert r["route"] == "parlay" and "E1" in r["link"]
+    r = c.post("/api/ask/route", json={"question": "should I parlay the top three edges"}).get_json()
+    assert r["route"] == "ask" and r["parlay_link"] == "/most-likely"
+    r = c.post("/api/ask/route", json={"question": "NFL Packers over 45.5 live"}).get_json()
+    assert r["route"] == "nomatch" and "No NFL game" in r["text"]
     assert sc.live_note_for("case for Texans over", {"selection": "Texans over 44.5"})["link"].endswith("#/g/E1")
     assert sc.live_note_for("anything", {"selection": "Knicks"}) is None
 
