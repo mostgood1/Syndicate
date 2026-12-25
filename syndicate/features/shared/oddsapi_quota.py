@@ -385,6 +385,37 @@ def _fleet_forward_enabled() -> bool:
         return False
 
 
+# A COPIED key is not a second fleet. The 2026-12-22 laptop key fix COPIED every `/home/amyn/...` key onto the
+# `/home/mostgood/...` prefix and left the originals, so the pattern below matched 2 keys and every off-fleet call
+# (the alternate-ladder job, 17 lines in `alt_ladders.log`) logged `FLEET_FORWARD status=skipped:ambiguous:2_keys` and
+# was never counted. The live document is rewritten on every observation, so its `updatedAt` keeps moving; a copy is
+# frozen at the copy. With several matches, the one whose `updatedAt` is newest by more than this margin over every
+# other is the live one. Anything closer (two writers, or unreadable documents) stays ambiguous: a wrong choice would
+# add spend to a dead document, and no choice only loses the observation.
+_LIVE_KEY_MARGIN_SECONDS = 3600.0
+
+
+def _live_quota_keys(client: Any, keys: list[str]) -> list[str]:
+    """`keys` narrowed to the one live document when exactly one is clearly newer; else `keys` unchanged."""
+    import json as _json
+
+    stamps: dict[str, float] = {}
+    for key in keys:
+        try:
+            doc = _json.loads(client.get(key) or b"{}")
+            raw = str(doc.get("updatedAt") or "") if isinstance(doc, dict) else ""
+            stamps[key] = datetime.fromisoformat(raw.replace("Z", "+00:00")).timestamp() if raw else float("nan")
+        except Exception:  # noqa: BLE001 -- an unreadable document just cannot win
+            stamps[key] = float("nan")
+    dated = {k: v for k, v in stamps.items() if v == v}
+    if len(dated) != len(keys):
+        return keys
+    newest = max(dated, key=dated.__getitem__)
+    if all(dated[newest] - v > _LIVE_KEY_MARGIN_SECONDS for k, v in dated.items() if k != newest):
+        return [newest]
+    return keys
+
+
 def _fleet_forward_target() -> tuple[Any, str] | None:
     """(client, key) for the fleet's quota document, discovered once per process."""
     import os
@@ -403,6 +434,8 @@ def _fleet_forward_target() -> tuple[Any, str] | None:
     except Exception as exc:
         state["failed"] = f"unreachable:{type(exc).__name__}"
         return None
+    if len(keys) > 1:
+        keys = _live_quota_keys(client, keys)
     if len(keys) != 1:
         state["failed"] = "no_quota_key" if not keys else f"ambiguous:{len(keys)}_keys"
         return None

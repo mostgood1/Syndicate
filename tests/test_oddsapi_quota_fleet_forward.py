@@ -132,3 +132,21 @@ def test_an_empty_fleet_document_is_never_rebuilt(fleet):
 def test_off_switch(monkeypatch):
     monkeypatch.setenv("SYNDICATE_ODDSAPI_QUOTA_FORWARD", "0")
     assert q._fleet_forward_enabled() is False
+
+
+def _doc(updated_at):
+    return json.dumps({"latest": {"used": 1000}, "by_sport": {}, "updatedAt": updated_at})
+
+
+def test_a_frozen_copy_next_to_the_live_document_is_not_ambiguous(fleet):
+    """The 12-22 key fix copied `/home/amyn/...` onto `/home/mostgood/...`: two keys, one live."""
+    old = KEY.replace("/fleet/", "/home/amyn/")
+    fleet.data = {KEY: _doc("2026-12-25T01:00:00Z"), old: _doc("2026-12-22T09:12:00Z")}
+    assert _forward(_obs()) == "ok:nhl:offfleet"
+    assert q._FLEET_FORWARD_STATE["key"] == KEY
+    assert json.loads(fleet.data[old])["updatedAt"] == "2026-12-22T09:12:00Z", "the copy is never written"
+
+
+def test_two_recent_documents_stay_ambiguous(fleet):
+    fleet.data = {KEY: _doc("2026-12-25T01:00:00Z"), KEY.replace("/fleet/", "/other/"): _doc("2026-12-25T00:40:00Z")}
+    assert _forward(_obs()) == "skipped:ambiguous:2_keys"
