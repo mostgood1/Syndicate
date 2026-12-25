@@ -1,0 +1,31 @@
+{
+  "name": "rail-real-prices-1225b",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {},
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/features/shared/rail_held_rules.py",
+      "new_sha256": "7f3a33d232c921cbc914299e73758b0ec3ba2db639dd26924e9773035ed55b98",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "warnings-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the blueprints that use this file (bet_slip, rail_watch, intelligence). The change adds one constant and two default rule ids; no worker-side code reads it, and the proof test checks that, imports the file in a fresh interpreter under worker settings, and checks it writes nothing and stays pure.",
+      "worker_test": "tests/test_load_rail_real_price_worker_safety.py::test_no_worker_code_outside_the_one_file_mentions_a_changed_name"
+    },
+    {
+      "path": "syndicate/templates/intelligence.html",
+      "new_sha256": "5252c019e5b40dbae866890dc794d2877fee140a06dfac55a66eb3942245422a",
+      "live_sha256": "19052eb466b371e4e16ea39886561cb41151d065de56f95edf2c3744cc8c4124",
+      "after_bundles": [
+        "warnings-1225"
+      ]
+    }
+  ]
+}
