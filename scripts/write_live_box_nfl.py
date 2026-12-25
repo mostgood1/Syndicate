@@ -36,7 +36,7 @@ def _clock_seconds(text) -> float | None:
         return None
 
 
-def game_from_summary(d: dict) -> dict | None:
+def game_from_summary(d: dict, situation: dict | None = None) -> dict | None:
     """One game's record from an ESPN football summary (pure function: tested on a small stored fixture)."""
     try:
         comp = d["header"]["competitions"][0]
@@ -62,7 +62,11 @@ def game_from_summary(d: dict) -> dict | None:
                         p.update(car=num("rushingAttempts"), rush_yds=num("rushingYards"), rush_td=num("rushingTouchdowns"))
                     else:
                         p.update(rec=num("receptions"), rec_yds=num("receivingYards"), tgt=num("receivingTargets"), rec_td=num("receivingTouchdowns"))
-        return {"home": side["home"]["team"]["displayName"], "away": side["away"]["team"]["displayName"], "period": st.get("period"),
+        sit = None
+        if situation and situation.get("possession") is not None and situation.get("yardLine") is not None:
+            sit = {"poss": by_team.get(str(situation["possession"])), "yards_to_goal": situation.get("yardLine"), "down": situation.get("down"), "distance": situation.get("distance"),
+                   "text": situation.get("possessionText"), "last_drive": ((situation.get("lastPlay") or {}).get("drive") or {}).get("result")}
+        return {"situation": sit, "home": side["home"]["team"]["displayName"], "away": side["away"]["team"]["displayName"], "period": st.get("period"),
                 "clock_seconds": _clock_seconds(st.get("displayClock")), "home_pts": int(float(side["home"]["score"])), "away_pts": int(float(side["away"]["score"])),
                 "final": bool(st["type"].get("completed")), "state": st["type"].get("state"), "players": list(players.values())}
     except (KeyError, TypeError, ValueError, IndexError):
@@ -74,7 +78,7 @@ def one_pass(out: Path) -> int:
     for e in (_get(SB).get("events") or []):
         if (e.get("status") or {}).get("type", {}).get("state") not in ("in", "post"):
             continue
-        g = game_from_summary(_get(SUM + e["id"]))
+        g = game_from_summary(_get(SUM + e["id"]), ((e.get("competitions") or [{}])[0]).get("situation"))
         if g:
             games[e["id"]] = {**g, "updated": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     doc = {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": "ESPN public summary", "games": games}
