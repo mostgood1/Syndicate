@@ -18,6 +18,7 @@ from statistics import NormalDist
 from typing import Any, Callable
 
 import numpy as np
+from syndicate.features.scenario import ask_phrases as AP
 
 DATA = Path(__file__).resolve().parent / "data"
 ND = NormalDist()
@@ -734,33 +735,23 @@ def merge_named(st: dict, newl: list[dict]) -> None:
         st["legs"] = [x for x in st["legs"] if x["id"] != l["id"] and not (x["kind"] == "player" and l["kind"] == "player" and x.get("player") == l.get("player") and x["stat"] == l["stat"])] + [l]
 
 
-BUILD_WORDS = r"\b(?:need|needs|build|make|create|give|get|find|want|wanna|put together|show|set up|set me up|cook up)\b"
-BUILD_THINGS = r"\b(?:parlays?|sgps?|same game parlays?|tickets?|legs?|slips?|bets?|something|anything|one)\b"
-WORD_N = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
-
-
 def is_build_request(tl: str, named: list[dict]) -> bool:
     """'build me a parlay for Bears Packers', 'need a Bears Packers SGP', 'need something pregame that uses the boost'."""
-    if named or tl.startswith(("ticket ", "keep ")) or re.search(r"\b(better|3rd|third|replace|swap|instead|keep|why|not offered|lowest|minimum)\b", tl):
+    if named or tl.startswith(("ticket ", "keep ")) or re.search(r"\b(better|3rd|third|replace|swap|instead|keep|lock in|why|not offered|lowest|minimum)\b", tl):
         return False
-    return bool(re.search(BUILD_WORDS, tl) and re.search(BUILD_THINGS, tl)) or bool(re.search(r"^(?:a |an )?(?:parlay|sgp|same game parlay)\b", tl))
+    return AP.wants_ticket(tl)
 
 
 def build_asks(tl: str) -> dict:
     """What a build request asks for: number of legs and a target price. A price in a build request is the payout wanted, not one seen on a book."""
-    out: dict[str, Any] = {}
-    m = re.search(r"\b(\d|two|three|four|five|six)\s*[- ]?\s*(?:legs?|leg|picks)\b", tl)
-    if m:
-        out["n_legs"] = WORD_N.get(m.group(1)) or int(m.group(1))
-    pm = re.search(r"(?<![\w.])([+-]\s?\d{3,4})(?![\d.])", tl)
-    if pm:
-        out["target"] = int(pm.group(1).replace(" ", ""))
-    return out
+    return AP.asks_of(tl)
 
 
 def intent_of(tl: str, named: list[dict], pp: dict) -> str:
-    if tl.startswith("ticket "):
+    if tl.startswith("ticket ") and re.fullmatch(r"ticket(?: [a-z]+:[^ ]*)+", tl):
         return "ticket"
+    if re.search(r"\b(lock in|keep|leave)\b.*\b(find|another|redo|change)\b|\bonly change\b", tl):
+        return "better"
     if is_build_request(tl, named):
         return "open"
     if tl.startswith("keep "):

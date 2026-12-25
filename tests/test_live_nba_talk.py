@@ -151,3 +151,11 @@ def test_switch_file_turns_the_conversation_on_and_off_without_a_restart(tmp_pat
     (tmp_path / "scenario" / "ask_talk.json").write_text(json.dumps({"on": False}))
     monkeypatch.setenv("SYNDICATE_ASK_TALK", "on")
     assert sc.talk_enabled() is False                                                         # the file wins over the environment
+
+
+def test_phrases_that_carry_a_price_are_read_for_what_they_ask():
+    from syndicate.features.scenario import ask_phrases as AP
+    assert AP.first("they offered +300 to cash out") == "cashout" and AP.first("let me know if watson gets hurt") == "watch"
+    assert AP.first("what does it need now") == "needs" and AP.first("one leg left") == "needs"
+    assert AP.first("get me a +500 ticket") == "build" and AP.asks_of("i need 3 legs, +300") == {"n_legs": 3, "target": 300}
+    assert AP.first("i got +300 with the boost") is None

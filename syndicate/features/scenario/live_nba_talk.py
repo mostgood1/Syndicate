@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from syndicate.features.scenario.live_nba_sources import nk
+from syndicate.features.scenario import ask_phrases as AP
 
 STATS = {"pts": ("points", "pts"), "reb": ("rebounds", "reb"), "ast": ("assists", "ast"), "threes": ("threes", "threes"), "pra": ("points + rebounds + assists", "PRA"),
          "pr": ("points + rebounds", "P+R"), "pa": ("points + assists", "P+A"), "ra": ("rebounds + assists", "R+A")}
@@ -330,6 +331,14 @@ def understand(text: str, state: dict, w: dict | None, events: list[dict]) -> di
             return {"intent": "which_game", "text": t}
         return {"intent": "unknown", "text": t}
     legs, unclear = parse_legs(t, w)
+    special = AP.first(tl) if not legs else None
+    if special in ("cashout", "watch", "needs"):
+        return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch"}
+    if special == "replace":
+        return {"intent": "swap", "keys": resolve_player(t, w), "text": t}
+    if special == "build" and not legs:
+        asks = AP.asks_of(tl)
+        return {"intent": "build", "n": asks.get("n_legs"), "target": asks.get("target"), "text": t}
     placed_words = re.search(r"\b(i played|i placed|i bet|i took|i have|i got|played|placed|i'm on|im on)\b", tl)
     if re.search(r"\b(not seeing|don'?t see|can'?t find|not offered|isn'?t offered|no under|not available|doesn'?t show|only shows?)\b", tl):
         return {"intent": "not_offered", "text": t, "keys": resolve_player(t, w), "under": bool(re.search(r"under|\bu\d", tl)), "legs": legs}
@@ -700,10 +709,17 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
                 fair = tn["joint"] * pl["dec"]
                 msg += f" Fair cash-out about ${fair:.2f} per $1 staked" + (f" (${fair * pl['stake']:.2f} on ${pl['stake']:g})" if pl.get("stake") else "") + "."
             out.append({"type": "text", "text": msg})
+        if intent.get("cashout") and not (st.get("placed") or {}).get("dec"):
+            out.append({"type": "text", "text": "Tell me the price you played and the stake (for example 'I got +675, $20') and I'll put a fair cash-out next to the offer. A cash-out offer below that is a bad sell."})
+        if intent.get("watch"):
+            out.append({"type": "text", "text": WATCH_NOTE})
         return out, st, True
     if it == "ack":
         return [{"type": "text", "text": "OK."}], st, True
     return [{"type": "text", "text": MISS}], st, False
+
+
+WATCH_NOTE = "I follow it on this page while it is open: I say when a leg is made or lost, and when a player on it picks up fouls or leaves. I can't send a message when the page is closed."
 
 
 def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
