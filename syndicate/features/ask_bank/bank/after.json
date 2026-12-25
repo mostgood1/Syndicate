@@ -24,8 +24,6 @@
     "did it hit",
     "who won",
     "final score",
-    "did {player} get there",
-    "what was the final total",
     "grade that ticket",
     "did my leg hit",
     "what happened to {player}"
@@ -44,7 +42,16 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/prediction_reconciliation.py",
+    "syndicate/features/prediction_ledger.py"
+   ],
+   "blind": [
+    "did {player} get there",
+    "what was the final total"
+   ]
   },
   {
    "id": "AFT-002",
@@ -67,11 +74,9 @@
     "what did we miss",
     "why did that lose",
     "what went wrong",
-    "which factor was wrong",
     "was it bad luck or a bad bet",
     "what would have saved it",
-    "review that bet",
-    "autopsy"
+    "review that bet"
    ],
    "verbatim": [],
    "pulls": [
@@ -85,7 +90,16 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/prediction_reconciliation.py",
+    "syndicate/features/prediction_ledger.py"
+   ],
+   "blind": [
+    "which factor was wrong",
+    "autopsy"
+   ]
   },
   {
    "id": "AFT-003",
@@ -108,8 +122,7 @@
     "did i beat the close",
     "closing line vs mine",
     "what did the line close at",
-    "how did the line move after i bet",
-    "was my number better than where it closed"
+    "how did the line move after i bet"
    ],
    "verbatim": [],
    "pulls": [
@@ -124,7 +137,15 @@
    "freq": 3,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/prediction_reconciliation.py",
+    "syndicate/features/prediction_ledger.py"
+   ],
+   "blind": [
+    "was my number better than where it closed"
+   ]
   },
   {
    "id": "AFT-004",
@@ -162,7 +183,60 @@
    "freq": 3,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/prediction_reconciliation.py",
+    "syndicate/features/prediction_ledger.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "ALL-003",
+   "group": "after",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "after"
+   ],
+   "title": "After the game for any sport: result, box, props, what happened",
+   "phrasings": [
+    "final score {team} {opp}",
+    "how did {player} do",
+    "box score",
+    "did the over hit",
+    "did {team} cover",
+    "who was the mvp",
+    "yesterday's results"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "final box feeds; prediction_reconciliation",
+   "good_answer": "Final numbers per leg and per our logged views.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/prediction_reconciliation.py",
+    "syndicate/features/prediction_ledger.py"
+   ],
+   "blind": [
+    "did the unders win last night"
+   ]
   }
  ]
 }

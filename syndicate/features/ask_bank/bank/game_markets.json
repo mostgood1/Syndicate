@@ -24,8 +24,6 @@
     "who wins {team} {opp}",
     "who do you like in {team} {opp}",
     "is {team} ml worth it",
-    "pick the winner of {team} vs {opp}",
-    "will {team} win",
     "{team} to win straight up",
     "chance {opp} wins outright"
    ],
@@ -42,7 +40,17 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "pick the winner of {team} vs {opp}",
+    "will {team} win"
+   ]
   },
   {
    "id": "GM-002",
@@ -63,12 +71,9 @@
    ],
    "title": "Spread / cover",
    "phrasings": [
-    "will {team} cover",
     "{team} -3.5 or {opp} +3.5",
-    "how do you like the spread",
     "who covers {team} {opp}",
     "is {opp} +7 live worth it",
-    "cover chance for {team}",
     "margin distribution for {team} {opp}"
    ],
    "verbatim": [],
@@ -85,7 +90,18 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "will {team} cover",
+    "how do you like the spread",
+    "cover chance for {team}"
+   ]
   },
   {
    "id": "GM-003",
@@ -110,9 +126,7 @@
     "how do you like the total",
     "is the total too high",
     "will {team} {opp} go over {line}",
-    "o/u {line} live - which way",
-    "lean on the total",
-    "what's the projected total"
+    "o/u {line} live - which way"
    ],
    "verbatim": [
     "I'm looking at o/u 14.5 live - tell me the game script so far, projected game script and recommend which way to bet it based on all the live data, sim engine, advanced analytic data, and similar game shapes"
@@ -132,7 +146,17 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "lean on the total",
+    "what's the projected total"
+   ]
   },
   {
    "id": "GM-004",
@@ -156,13 +180,10 @@
     "first half over {line}",
     "1h total {team} {opp}",
     "second half spread",
-    "who wins the 2nd half",
     "1st quarter over {line}",
     "q1 total",
     "halftime lean",
-    "first period under 1.5",
-    "who wins the first quarter",
-    "1st 5 innings {team}"
+    "who wins the first quarter"
    ],
    "verbatim": [],
    "pulls": [
@@ -177,7 +198,18 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "who wins the 2nd half",
+    "first period under 1.5",
+    "1st 5 innings {team}"
+   ]
   },
   {
    "id": "GM-005",
@@ -217,7 +249,14 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": []
   },
   {
    "id": "GM-006",
@@ -238,10 +277,8 @@
    "title": "Alternate spread / total ladders",
    "phrasings": [
     "alt spread for {team}",
-    "alternate total ladder",
     "{team} -10.5 alt",
     "what's the alt line that makes sense",
-    "buy points on {team}",
     "give me the alt totals with prices"
    ],
    "verbatim": [],
@@ -257,7 +294,17 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "alternate total ladder",
+    "buy points on {team}"
+   ]
   },
   {
    "id": "GM-007",
@@ -281,8 +328,6 @@
     "is this going to be a blowout",
     "chance of a one score game",
     "how likely is a close finish",
-    "probability {team} wins by 14+",
-    "will it go to overtime",
     "chance of ot",
     "comeback chance down {n}"
    ],
@@ -299,7 +344,17 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "probability {team} wins by 14+",
+    "will it go to overtime"
+   ]
   },
   {
    "id": "GM-008",
@@ -320,10 +375,8 @@
    ],
    "title": "Winning margin / exact result",
    "phrasings": [
-    "winning margin for {team}",
     "{team} by 1-6",
     "exact score",
-    "team to win and total over",
     "double chance {team}",
     "draw no bet {team}"
    ],
@@ -338,7 +391,17 @@
    "freq": 2,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "winning margin for {team}",
+    "team to win and total over"
+   ]
   },
   {
    "id": "GM-009",
@@ -358,7 +421,6 @@
    ],
    "title": "Next score / next possession / next goal",
    "phrasings": [
-    "who scores next",
     "next score is a td or fg",
     "next basket",
     "next goal",
@@ -383,7 +445,16 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "who scores next"
+   ]
   },
   {
    "id": "GM-010",
@@ -404,7 +475,6 @@
    ],
    "title": "First/last/ race-to markets",
    "phrasings": [
-    "first team to score",
     "first to 10 points",
     "race to 20",
     "last team to score",
@@ -423,7 +493,16 @@
    "freq": 2,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "first team to score"
+   ]
   },
   {
    "id": "GM-011",
@@ -447,8 +526,7 @@
     "{team} to win and over {line}",
     "favorite wins and under",
     "moneyline plus total combo",
-    "win and cover both",
-    "team to win either half"
+    "win and cover both"
    ],
    "verbatim": [],
    "pulls": [
@@ -461,7 +539,16 @@
    "freq": 3,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "team to win either half"
+   ]
   }
  ]
 }

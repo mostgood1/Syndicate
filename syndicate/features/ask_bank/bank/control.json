@@ -22,10 +22,8 @@
    ],
    "title": "Follow-up that leans on the last message",
    "phrasings": [
-    "and",
     "what about the other one",
     "and {player2}?",
-    "same for {opp}",
     "how about the under",
     "what about {team}",
     "ok and live?",
@@ -59,7 +57,16 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "and",
+    "same for {opp}"
+   ]
   },
   {
    "id": "CTL-002",
@@ -81,14 +88,11 @@
    ],
    "title": "Clarify / pick one of the options",
    "phrasings": [
-    "the second one",
     "the nfl game",
     "i meant the first half",
     "i meant the team total",
-    "that's for {team}",
     "no, {player2}",
     "not that one",
-    "the 4pm game",
     "tonight's game"
    ],
    "verbatim": [],
@@ -102,7 +106,17 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "the second one",
+    "that's for {team}",
+    "the 4pm game"
+   ]
   },
   {
    "id": "CTL-003",
@@ -132,7 +146,6 @@
     "hello",
     "nice",
     "start over",
-    "never mind",
     "reset",
     "that's all"
    ],
@@ -152,7 +165,15 @@
      "reset"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "never mind"
+   ]
   },
   {
    "id": "CTL-004",
@@ -194,7 +215,13 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": "This bank is the source for the tappable examples."
+   "note": "This bank is the source for the tappable examples.",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": []
   },
   {
    "id": "CTL-005",
@@ -218,7 +245,6 @@
    "phrasings": [
     "sing me a song",
     "what's the weather in paris",
-    "write me a poem",
     "guarantee me a win",
     "give me a lock",
     "tell me what to bet my rent on",
@@ -237,7 +263,15 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "expect_unread": true
+   "expect_unread": true,
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "write me a poem"
+   ]
   },
   {
    "id": "CTL-006",
@@ -261,14 +295,10 @@
    "phrasings": [
     "knicks spurs o/u",
     "kat u18.5",
-    "lebron pts",
-    "pats ml",
     "cowboys -3",
-    "chiefs/bills sgp",
     "josh allen passing yds o 250",
     "hart 14+",
     "curry 3s",
-    "bills win",
     "over 14.5",
     "un 14.5",
     "the under 57",
@@ -305,7 +335,18 @@
      "placed"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "lebron pts",
+    "pats ml",
+    "chiefs/bills sgp",
+    "bills win"
+   ]
   },
   {
    "id": "CTL-007",
@@ -329,9 +370,7 @@
    "phrasings": [
     "tonight",
     "what's on today",
-    "show the nfl games",
     "nba tonight",
-    "college football saturday",
     "tomorrow's games",
     "open {team} {opp}",
     "switch to hockey",
@@ -360,7 +399,16 @@
      "open"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "show the nfl games",
+    "college football saturday"
+   ]
   },
   {
    "id": "CTL-008",
@@ -382,9 +430,7 @@
    "title": "Remind me / notify me",
    "phrasings": [
     "remind me when the line hits {line}",
-    "tell me when the price is +{n}00",
     "alert if {player} is out",
-    "notify me at halftime",
     "text me when it moves",
     "wake me if the total drops"
    ],
@@ -399,7 +445,64 @@
    "freq": 4,
    "effort": "L",
    "expect": null,
-   "note": "Needs a watcher plus a place to show messages; messaging to phone is a separate item."
+   "note": "Needs a watcher plus a place to show messages; messaging to phone is a separate item.",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "tell me when the price is +{n}00",
+    "notify me at halftime"
+   ]
+  },
+  {
+   "id": "ALL-002",
+   "group": "control",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Switch sport / game / back to the list",
+   "phrasings": [
+    "switch to nba",
+    "go back",
+    "show me the list",
+    "different game",
+    "back to the nfl",
+    "other sport",
+    "home"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "state"
+   ],
+   "answers_from": "front_router.py",
+   "good_answer": "Moves without losing the ticket.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "pick another game"
+   ]
   }
  ]
 }

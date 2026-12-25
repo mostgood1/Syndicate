@@ -22,7 +22,6 @@
    "title": "State my legs",
    "phrasings": [
     "I played {player} over {line}, {player2} {line}+",
-    "{player} {line}+ {stat}, {player2} {line}+ {stat}",
     "i have {team} ml, {player} anytime td, under {line}",
     "my ticket is {player} o{line} {stat} and {team} -3.5",
     "I took {player} 20+, KAT u18.5, Hart 14+",
@@ -64,7 +63,15 @@
      "set_legs"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": [
+    "{player} {line}+ {stat}, {player2} {line}+ {stat}"
+   ]
   },
   {
    "id": "LEG-002",
@@ -87,8 +94,6 @@
    "phrasings": [
     "what's the chance {player} gets {line}+ {stat}",
     "will {player} go over {line} {stat}",
-    "how likely is {team} to cover",
-    "odds {player} scores",
     "is {player} over {line} live",
     "any chance {player} gets there"
    ],
@@ -119,7 +124,16 @@
      "why"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": [
+    "how likely is {team} to cover",
+    "odds {player} scores"
+   ]
   },
   {
    "id": "LEG-003",
@@ -142,10 +156,8 @@
    "phrasings": [
     "swap {player} for something else",
     "replace the {player} leg",
-    "instead of {player} what else",
     "find a better 3rd leg",
     "something different than {player2}",
-    "take out {player} and add another",
     "worse leg on my ticket is {player}, replace it"
    ],
    "verbatim": [
@@ -174,7 +186,16 @@
      "better"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": [
+    "instead of {player} what else",
+    "take out {player} and add another"
+   ]
   },
   {
    "id": "LEG-004",
@@ -195,7 +216,6 @@
    ],
    "title": "Keep these legs, change the rest",
    "phrasings": [
-    "keep {player} and {player2}, redo the rest",
     "keep the first two",
     "lock in {team} ml and find another",
     "only change the last leg",
@@ -225,7 +245,15 @@
      "build"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": [
+    "keep {player} and {player2}, redo the rest"
+   ]
   },
   {
    "id": "LEG-005",
@@ -249,7 +277,6 @@
     "{line}+ isn't offered",
     "the book doesn't show {player} over {line}",
     "i don't see the under on {player}",
-    "lowest they have is {line}",
     "not offered at fanatics",
     "only goes down to {line}",
     "can't find that leg"
@@ -276,7 +303,15 @@
      "not_offered"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": [
+    "lowest they have is {line}"
+   ]
   },
   {
    "id": "LEG-006",
@@ -302,7 +337,6 @@
     "take off the last leg",
     "undo that",
     "start over",
-    "new ticket",
     "clear it"
    ],
    "verbatim": [],
@@ -323,7 +357,15 @@
      "legs"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": [
+    "new ticket"
+   ]
   },
   {
    "id": "LEG-007",
@@ -369,7 +411,13 @@
      "legs"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": []
   },
   {
    "id": "LEG-008",
@@ -394,8 +442,7 @@
     "flip it to under",
     "same leg but the {opp} under",
     "do the unders instead",
-    "{player} under {line}",
-    "fade {player}"
+    "{player} under {line}"
    ],
    "verbatim": [],
    "pulls": [
@@ -409,7 +456,15 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": [
+    "fade {player}"
+   ]
   },
   {
    "id": "LEG-009",
@@ -430,7 +485,6 @@
    ],
    "title": "Which leg is the weakest / strongest",
    "phrasings": [
-    "which leg is the weakest",
     "what's the strongest leg on this",
     "which one is dragging it down",
     "what's the riskiest part",
@@ -463,7 +517,15 @@
      "why"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": [
+    "which leg is the weakest"
+   ]
   },
   {
    "id": "LEG-010",
@@ -484,9 +546,7 @@
    ],
    "title": "Add a leg",
    "phrasings": [
-    "add {player} over {line}",
     "also {team} ml",
-    "add the under",
     "add a td scorer",
     "throw in {player2}",
     "can i add one more"
@@ -516,7 +576,63 @@
      "build"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": [
+    "add {player} over {line}",
+    "add the under"
+   ]
+  },
+  {
+   "id": "ALL-006",
+   "group": "legs",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Parlay math and settlement of a typed ticket",
+   "phrasings": [
+    "what does a 3 leg parlay at -110 pay",
+    "if one leg is a push what happens",
+    "does the boost apply to the whole parlay",
+    "how do i combine +150 and -120"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket",
+    "price"
+   ],
+   "answers_from": "arithmetic",
+   "good_answer": "Exact numbers; says what the book decides.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py"
+   ],
+   "blind": [
+    "how is my payout calculated",
+    "what's my odds on 4 legs"
+   ]
   }
  ]
 }

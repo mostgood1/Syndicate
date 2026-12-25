@@ -16,12 +16,17 @@ SLOTS = {
     "nba_live": {"player": "Brunson", "player2": "Hart", "team": "Knicks", "opp": "Spurs", "stat": "points", "line": "19.5", "price": "+300", "n": "7", "sport": "basketball"},
     "nfl_live": {"player": "Watson", "player2": "Golden", "team": "Packers", "opp": "Bears", "stat": "receptions", "line": "2.5", "price": "+300", "n": "7", "sport": "football"},
 }
+SUSPECT = {"placed", "reset"}   # these change the ticket: reaching them from a question is a wrong parse
 UNREAD = {"unknown", "fallthrough", None, ""}
 
 
 def fill(text: str, ctx: str) -> str:
     s = SLOTS[ctx]
     return re.sub(r"\{(\w+)\}", lambda m: s.get(m.group(1), m.group(0)), text)
+
+
+def fill_all(types: list[dict]) -> None:
+    return None
 
 
 def contexts_for(t: dict) -> list[str]:
@@ -118,7 +123,8 @@ RUNNERS = {"nfl_pre": _nfl_pre, "nba_live": _nba_live, "nfl_live": _nfl_live}
 ENGINE_KEY = {"nfl_pre": "ticket", "nba_live": "nba_live", "nfl_live": "nfl_live"}
 
 
-def evaluate(types: list[dict]) -> dict:
+def evaluate(types: list[dict], which: str = "dev") -> dict:
+    """which: dev (phrasings the parser author may tune on) or blind (held-out fifth, picked by a hash rule). WRONG = understood but sent to a handler the type does not expect."""
     runs = {c: f() for c, f in RUNNERS.items()}
     rows = []
     for t in types:
@@ -126,9 +132,10 @@ def evaluate(types: list[dict]) -> dict:
         res = {}
         for c in ctxs:
             exp = (t.get("expect") or {}).get(ENGINE_KEY[c])
-            n = u = e = errs = 0
+            n = u = e = errs = wrong = 0
             misses = []
-            for ph in t["phrasings"]:
+            wrongs = []
+            for ph in (t["phrasings"] if which == "dev" else t.get("blind", [])):
                 text = fill(ph, c)
                 try:
                     intent, ok = runs[c](text)
@@ -139,9 +146,15 @@ def evaluate(types: list[dict]) -> dict:
                 errs += str(intent).startswith("ERROR")
                 good = (not ok) if t.get("expect_unread") else (bool(ok) and (exp is None or intent in exp))
                 e += good
+                is_wrong = bool(ok) and not good and not t.get("expect_unread") and exp is not None
+                if bool(ok) and exp is None and intent in SUSPECT and t["group"] not in ("legs", "control"):
+                    is_wrong = True
+                if is_wrong:
+                    wrong += 1
+                    wrongs.append((text, intent))
                 if not good:
                     misses.append((text, intent))
-            res[c] = {"n": n, "understood": u, "expected": e, "errors": errs, "misses": misses[:6], "has_expect": exp is not None}
+            res[c] = {"n": n, "understood": u, "expected": e, "errors": errs, "wrong": wrong, "wrongs": wrongs, "misses": misses[:6], "has_expect": exp is not None}
         rows.append({"id": t["id"], "group": t["group"], "title": t["title"], "freq": t["freq"], "effort": t["effort"], "data": t["data"], "sports": t["sports"], "phases": t["phases"], "ctx": res})
     return {"rows": rows}
 
@@ -150,7 +163,9 @@ def verdict(row: dict) -> str:
     """engine = no engine reaches this sport/phase; parsed = >=70% of phrasings reach an expected handler; weak = some; none = zero."""
     if not row["ctx"]:
         return "no engine"
-    best = max((c["expected"] / c["n"] for c in row["ctx"].values()), default=0)
+    best = max((c["expected"] / c["n"] for c in row["ctx"].values() if c["n"]), default=0)
+    if not any(c["n"] for c in row["ctx"].values()):
+        return "no engine" if not row["ctx"] else "untested"
     if best >= 0.7:
         return "parsed"
     return "weak" if best > 0 else "none"

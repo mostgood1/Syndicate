@@ -5,7 +5,7 @@ and a test can say which ones it reaches. Written 2026-12-25 from Amyn's own mes
 guides (prop menus, SGP and cash-out guides, line-movement, injury-timing, CLV and Kelly write-ups).
 
 ## Where it lives
-- `syndicate/features/ask_bank/bank/<group>.json` — 24 groups, 158 question types, 1,151 phrasings (stakes and account details are deliberately absent).
+- `syndicate/features/ask_bank/bank/<group>.json` — 24 groups, 184 question types, 1,351 phrasings (1,088 dev + 263 blind) (stakes and account details are deliberately absent).
 - `syndicate/features/ask_bank/loader.py` — load and validate. `tests/test_ask_bank.py` keeps it valid.
 - `syndicate/features/ask_bank/coverage.py` + `scripts/ask_bank_coverage.py` — run every phrasing through the current engines offline.
 
@@ -18,13 +18,15 @@ guides (prop menus, SGP and cash-out guides, line-movement, injury-timing, CLV a
 Add a type by editing the group file; ids are never reused.
 
 ## Coverage today (offline, fixtures; 2026-12-25)
-Only three engines exist: NFL pregame ticket talk, NBA live ticket talk, NFL live ticket talk. That is 3 of 24 sport-by-phase cells
-(8 sports x pregame/live/after). Of 158 types: **18 parsed** (70%+ of phrasings reach an expected handler), **89 weak**, **37 none**,
-**14 have no engine at all** for their sport/phase. Of 2,458 phrasing runs, 584 were understood and 519 reached an expected handler.
+Three engines exist: NFL pregame ticket talk, NBA live ticket talk, NFL live ticket talk: 3 of 24 sport-by-phase cells. Of 184 types, **20 parsed**
+(70%+ of phrasings reach an expected handler), **83 weak**, **50 none**, **31 have no engine** (all of NHL, MLB, soccer, college, WNBA).
+- **Dev set** (1,088 phrasings the parser author may tune on): 2,087 engine runs, 493 understood (24%).
+- **Blind set** (263 phrasings picked by a hash rule, a fifth of each type; run `--set blind`; do not tune on it): 509 runs, 116 understood (23%), 32 parsed / 22 weak / 67 none. Same rate as dev, so the numbers are not flattered by the author's own wording. The holdout is a rule inside the repo, not a secret: keep the parser author on `--set dev`.
+- **Wrong parses** (understood, but sent to a handler the type does not expect, or a question that records a bet): **73 dev, 14 blind**. They are printed first by the script. Examples: `i need 3 legs, +300` and `get me a +500 ticket` read as a typed price (NFL pregame); `follow my ticket` and `what does it need now` start a build; `they offered +300 to cash out` read as a ticket price. A few are judgment (`we lost Brunson, replace it` -> swap is arguably right); the expect lists are mine.
+Read honestly: the talk engines are ticket conversations; the scenario page and older Ask path answer some game-level questions and are NOT measured. "Parsed" says the parser reaches the right handler, not that the answer is correct.
 
-Read this honestly: the talk engines are ticket conversations, so game-level questions (who wins, total, matchups) are not in their
-scope by design; the scenario page and the older Ask path answer some of those and are NOT measured here. "Parsed" says the
-parser reaches the right handler, not that the answer is correct.
+## Provenance and build tasks
+Each type says `provenance`: **12** use Amyn's words, **53** appear in public guides and market menus (general knowledge of the DraftKings/Fanatics-style menus, not checked line by line against either book), **119 are invented by me** from how bettors talk. `build_with` names the repo files that could answer it, so a gap becomes a build task; the loader test fails if a path disappears.
 
 ## Ten gaps that matter most (frequency x data on hand / work)
 1. **Plain-words build before a game** (BLD-001): `build me a parlay for Bears Packers` falls through in NFL pregame; only `open ...` works.
@@ -41,4 +43,4 @@ Biggest by volume, not in the ten because of size: NHL, MLB, soccer, college and
 
 ## Data that does not exist (do not promise)
 Public-vs-sharp betting splits (MKT-003), any book's SGP price or promo feed (PRC-004, MKT-005), per-venue settlement rules (RUL-001/002),
-a glossary (WHY-007), weather forecast at game time (SIT-001, only actuals are stored), play-caller and article-level injury news.
+a glossary (WHY-007), play-caller and article-level injury news. Correction: forecast collectors DO exist (`scripts/collect_nfl_weather_forecast.py`, `collect_cfb_weather_forecast.py`, `fetch_mlb_weather.py`); SIT-001 is `partial`, not missing, and no engine reads them yet.

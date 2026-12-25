@@ -22,10 +22,8 @@
    "title": "Is this price good? (my slip price)",
    "phrasings": [
     "i got +675 with the boost",
-    "this is +138 WITH the boost",
     "it shows -135",
     "the slip says +450",
-    "fanatics has it at +187",
     "draftkings shows +320 before the boost",
     "this is +150 w/o the boost, +188 with the boost",
     "my price is {price}",
@@ -61,7 +59,16 @@
      "price"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": [
+    "this is +138 WITH the boost",
+    "fanatics has it at +187"
+   ]
   },
   {
    "id": "PRC-002",
@@ -114,7 +121,13 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": []
   },
   {
    "id": "PRC-003",
@@ -136,8 +149,6 @@
    "title": "Is the boost worth using",
    "phrasings": [
     "is the boost worth it",
-    "should i use the boost on this",
-    "what's it worth without the boost",
     "does the boost make this positive",
     "boost 25% on +300 is what",
     "30% boost is how much on this"
@@ -154,7 +165,16 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": [
+    "should i use the boost on this",
+    "what's it worth without the boost"
+   ]
   },
   {
    "id": "PRC-004",
@@ -178,7 +198,6 @@
     "draftkings or fanatics",
     "is this cheaper at fanduel",
     "where should i place this",
-    "who pays more on {player} over",
     "best price for {team} ml"
    ],
    "verbatim": [],
@@ -195,7 +214,15 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": "We hold per-leg quotes; no feed for any book's SGP price, so the slip price is typed."
+   "note": "We hold per-leg quotes; no feed for any book's SGP price, so the slip price is typed.",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": [
+    "who pays more on {player} over"
+   ]
   },
   {
    "id": "PRC-005",
@@ -216,13 +243,11 @@
    ],
    "title": "What is the implied/fair chance of a price",
    "phrasings": [
-    "what does -135 mean",
     "implied probability of +450",
     "convert +187 to percent",
     "what's -110 break even",
     "how much vig is on this",
-    "what's the no vig price",
-    "fair price on {team} ml"
+    "what's the no vig price"
    ],
    "verbatim": [],
    "pulls": [
@@ -235,7 +260,16 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": [
+    "what does -135 mean",
+    "fair price on {team} ml"
+   ]
   },
   {
    "id": "PRC-006",
@@ -259,8 +293,6 @@
     "what's the ev on this",
     "how much edge do we have",
     "am i getting value",
-    "is this +ev",
-    "expected return on this ticket",
     "what do i make long run per dollar"
    ],
    "verbatim": [],
@@ -275,7 +307,16 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": [
+    "is this +ev",
+    "expected return on this ticket"
+   ]
   },
   {
    "id": "PRC-007",
@@ -327,7 +368,13 @@
      "price"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": []
   },
   {
    "id": "PRC-008",
@@ -366,7 +413,13 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": []
   }
  ]
 }

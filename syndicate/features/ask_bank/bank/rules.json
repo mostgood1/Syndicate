@@ -23,10 +23,6 @@
    "title": "Settlement rules: push, void, OT, dead heat, did-not-play",
    "phrasings": [
     "does overtime count",
-    "what happens if {player} doesn't play",
-    "is it a push at {line}",
-    "what if the game gets suspended",
-    "does a void leg change the price",
     "what if he plays 1 snap",
     "does it count in regulation",
     "what's the rule on overs in ot"
@@ -42,7 +38,17 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": "Needs a per-venue rules table; hedge by pointing to the slip."
+   "note": "Needs a per-venue rules table; hedge by pointing to the slip.",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "what happens if {player} doesn't play",
+    "is it a push at {line}",
+    "what if the game gets suspended",
+    "does a void leg change the price"
+   ]
   },
   {
    "id": "RUL-002",
@@ -62,7 +68,6 @@
    ],
    "title": "Which legs can be combined (SGP restrictions)",
    "phrasings": [
-    "can i parlay these",
     "why won't it let me combine",
     "correlated leg not allowed",
     "can i put the ml and spread together",
@@ -80,7 +85,14 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "can i parlay these"
+   ]
   },
   {
    "id": "RUL-003",
@@ -101,9 +113,6 @@
    ],
    "title": "Book / venue questions: where to place, availability, state",
    "phrasings": [
-    "where can i bet this",
-    "is this on fanatics",
-    "which book offers {player} alt lines",
     "is cash out available on sgps",
     "can i bet this live at draftkings",
     "does fanatics have this prop",
@@ -122,7 +131,16 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "where can i bet this",
+    "is this on fanatics",
+    "which book offers {player} alt lines"
+   ]
   }
  ]
 }

@@ -20,14 +20,11 @@
    ],
    "title": "Build me a ticket for a game",
    "phrasings": [
-    "build me a parlay for {team} {opp}",
     "i need a sgp for {team} vs {opp}",
-    "give me a same game parlay on {team} {opp}",
     "what's a good ticket for the {team} game",
     "put together a 3 leg parlay for tonight's {team} game",
     "find me a parlay for {opp} at {team}",
-    "can you build something for {team}/{opp}",
-    "need a ticket for {team} {opp}, 4 legs"
+    "can you build something for {team}/{opp}"
    ],
    "verbatim": [
     "I need a live SGP for Knicks Spurs",
@@ -62,7 +59,18 @@
      "open"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "build me a parlay for {team} {opp}",
+    "give me a same game parlay on {team} {opp}",
+    "need a ticket for {team} {opp}, 4 legs"
+   ]
   },
   {
    "id": "BLD-002",
@@ -88,8 +96,7 @@
     "something that pays around +250",
     "build a +400 sgp",
     "i want a longshot ticket around +1000 on {team}",
-    "can you get this to +200 or better",
-    "3 legs near +350"
+    "can you get this to +200 or better"
    ],
    "verbatim": [
     "i need 3 legs, +300"
@@ -118,7 +125,16 @@
      "legs"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "3 legs near +350"
+   ]
   },
   {
    "id": "BLD-003",
@@ -141,11 +157,9 @@
    "phrasings": [
     "build around {player}",
     "ticket with {player} over and {team} to win",
-    "i like {player} and {player2}, build the rest",
     "use {player} as the anchor leg",
     "three pass catchers, {player}, {player2} and a third",
-    "make it all {team} players",
-    "stack {team} offense for me"
+    "make it all {team} players"
    ],
    "verbatim": [],
    "pulls": [
@@ -175,7 +189,17 @@
      "open"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "i like {player} and {player2}, build the rest",
+    "stack {team} offense for me"
+   ]
   },
   {
    "id": "BLD-004",
@@ -198,9 +222,7 @@
    "phrasings": [
     "what's the safest parlay on {team} {opp}",
     "give me the highest percentage ticket",
-    "something close to a lock for tonight",
     "most likely 3 leg combo",
-    "what hits most often",
     "build the safest 2 leg"
    ],
    "verbatim": [],
@@ -217,7 +239,17 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "something close to a lock for tonight",
+    "what hits most often"
+   ]
   },
   {
    "id": "BLD-005",
@@ -241,7 +273,6 @@
     "give me a lottery ticket",
     "what's a +2000 parlay worth a shot",
     "build a swing for the fences ticket",
-    "longshot sgp that actually has a story",
     "cheap flyer on {team} {opp}"
    ],
    "verbatim": [],
@@ -258,7 +289,16 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "longshot sgp that actually has a story"
+   ]
   },
   {
    "id": "BLD-006",
@@ -280,7 +320,6 @@
    "title": "Ticket for a specific script / story",
    "phrasings": [
     "ticket if {team} blows them out",
-    "parlay for a shootout",
     "build me an under script ticket",
     "what if it's a close low scoring game, build legs for that",
     "game script where {opp} controls the clock",
@@ -300,7 +339,16 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "parlay for a shootout"
+   ]
   },
   {
    "id": "BLD-007",
@@ -340,7 +388,14 @@
    "freq": 3,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": []
   },
   {
    "id": "BLD-008",
@@ -364,9 +419,7 @@
     "give me anytime touchdown scorers for {team} {opp}",
     "who scores a td tonight",
     "anytime scorer parlay",
-    "first td scorer pick",
-    "2+ td longshot",
-    "who's most likely to score in {team}"
+    "2+ td longshot"
    ],
    "verbatim": [],
    "pulls": [
@@ -387,7 +440,17 @@
      "open"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "first td scorer pick",
+    "who's most likely to score in {team}"
+   ]
   },
   {
    "id": "BLD-009",
@@ -407,8 +470,6 @@
    ],
    "title": "Build only from what's still alive",
    "phrasings": [
-    "only legs that can still hit",
-    "what's still live on {team} {opp}",
     "exclude anyone who's already out",
     "what can i add now",
     "anything left worth adding to my ticket",
@@ -439,7 +500,17 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "only legs that can still hit",
+    "what's still live on {team} {opp}"
+   ]
   },
   {
    "id": "BLD-010",
@@ -462,7 +533,6 @@
    "phrasings": [
     "i have a 25% boost what should i use it on",
     "best leg for my boost",
-    "boost on a 2 leg for {team}",
     "which ticket gets the most out of a 30% profit boost",
     "use my boost on {team} {opp}"
    ],
@@ -480,7 +550,66 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "boost on a 2 leg for {team}"
+   ]
+  },
+  {
+   "id": "ALL-005",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Same game parlay from a prop menu (what correlations exist)",
+   "phrasings": [
+    "what goes well with {player} over",
+    "what props pair with the over",
+    "which legs are positively correlated",
+    "what legs fight each other here",
+    "stack the qb and his wr",
+    "does the under pair with the ml dog",
+    "anything negatively correlated I should avoid"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "leg",
+    "game"
+   ],
+   "answers_from": "correlation tables (ticket_tables_nfl.json, basketball sgp correlations)",
+   "good_answer": "Measured correlations with sample, and which pairs the books reprice.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "correlated legs for {team} ml"
+   ]
   }
  ]
 }

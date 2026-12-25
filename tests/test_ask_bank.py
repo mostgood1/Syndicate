@@ -8,7 +8,7 @@ from syndicate.features.ask_bank import loader
 def test_bank_is_valid_and_wide():
     types = loader.load()
     assert loader.problems(types) == []
-    assert len(types) >= 150
+    assert len(types) >= 180
     assert sum(len(t["phrasings"]) for t in types) >= 1000
     sports = Counter(s for t in types for s in t["sports"])
     assert set(sports) == loader.SPORTS
@@ -26,4 +26,4 @@ def test_harness_runs_offline_on_a_slice():
     rows = C.evaluate(types)["rows"]
     assert len(rows) == 4 and all(r["ctx"] for r in rows)
     assert not any(c["errors"] for r in rows for c in r["ctx"].values())
-    assert all(C.verdict(r) in {"parsed", "weak", "none", "no engine"} for r in rows)
+    assert all(C.verdict(r) in {"parsed", "weak", "none", "no engine", "untested"} for r in rows)

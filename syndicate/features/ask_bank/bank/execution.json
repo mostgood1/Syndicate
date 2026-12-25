@@ -21,8 +21,6 @@
    ],
    "title": "Place / track the bet in the app",
    "phrasings": [
-    "place this bet",
-    "log this ticket",
     "save this ticket",
     "add it to my tracker",
     "record that i played this",
@@ -42,7 +40,15 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "place this bet",
+    "log this ticket"
+   ]
   },
   {
    "id": "EXE-002",
@@ -64,9 +70,7 @@
    "title": "What is the system doing / auto bets",
    "phrasings": [
     "what is the system betting",
-    "what did the bot bet",
     "what's the live rail doing",
-    "did it place anything today",
     "what are the open positions",
     "how is the portfolio doing",
     "what's my exposure on the exchange"
@@ -82,7 +86,15 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "what did the bot bet",
+    "did it place anything today"
+   ]
   }
  ]
 }

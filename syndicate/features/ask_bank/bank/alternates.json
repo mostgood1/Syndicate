@@ -25,9 +25,7 @@
     "ladder for {player} {stat}",
     "what's {player} to get {line}+",
     "what are the rungs on {player}",
-    "give me {player} 2+ 3+ 4+ and prices",
-    "alt yards ladder {player}",
-    "what's the best rung"
+    "alt yards ladder {player}"
    ],
    "verbatim": [],
    "pulls": [
@@ -50,7 +48,16 @@
      "set_line"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/live_nfl_talk.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "give me {player} 2+ 3+ 4+ and prices",
+    "what's the best rung"
+   ]
   },
   {
    "id": "ALT-002",
@@ -73,8 +80,6 @@
    "phrasings": [
     "which alt spread is best",
     "is -10.5 worth it",
-    "alt total i like",
-    "what's the sweet spot for the alt",
     "buy a half point?",
     "key numbers for this spread"
    ],
@@ -91,7 +96,16 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/live_nfl_talk.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "alt total i like",
+    "what's the sweet spot for the alt"
+   ]
   },
   {
    "id": "ALT-003",
@@ -113,7 +127,6 @@
    "title": "Buy / sell a point, moving the line",
    "phrasings": [
     "is it worth buying the half point",
-    "should i move to -2.5",
     "pay extra for +3.5",
     "what's a half point worth",
     "price of moving the total"
@@ -130,7 +143,15 @@
    "freq": 3,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/live_nfl_talk.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "should i move to -2.5"
+   ]
   },
   {
    "id": "ALT-004",
@@ -153,8 +174,6 @@
     "longest reception over {line}",
     "longest field goal",
     "first score is a td",
-    "will there be a safety",
-    "kickoff touchback",
     "coin toss",
     "exact score first half",
     "will there be overtime",
@@ -171,7 +190,16 @@
    "freq": 2,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/live_nfl_talk.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "will there be a safety",
+    "kickoff touchback"
+   ]
   },
   {
    "id": "ALT-005",
@@ -191,7 +219,6 @@
    ],
    "title": "Futures / season long (win totals, MVP, division)",
    "phrasings": [
-    "{team} win total",
     "who wins the division",
     "mvp odds",
     "super bowl odds {team}",
@@ -210,7 +237,15 @@
    "freq": 2,
    "effort": "L",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/live_nfl_talk.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "{team} win total"
+   ]
   }
  ]
 }

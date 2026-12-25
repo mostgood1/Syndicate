@@ -20,13 +20,9 @@
    ],
    "title": "Matchup: offense vs defense",
    "phrasings": [
-    "how does {team}'s offense match up with {opp}'s defense",
     "{opp} defense vs the run",
-    "how bad is {opp} against the pass",
     "{team} pass rush vs their line",
     "who wins the line play",
-    "red zone offense vs defense",
-    "defense vs position {player}",
     "what does {opp} give up to wrs"
    ],
    "verbatim": [],
@@ -41,7 +37,19 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": [
+    "how does {team}'s offense match up with {opp}'s defense",
+    "how bad is {opp} against the pass",
+    "red zone offense vs defense",
+    "defense vs position {player}"
+   ]
   },
   {
    "id": "MAT-002",
@@ -80,7 +88,14 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": []
   },
   {
    "id": "MAT-003",
@@ -105,7 +120,6 @@
     "does the coach go for two",
     "coach record against the spread",
     "aggressive coach",
-    "how do they play with a lead",
     "timeout usage"
    ],
    "verbatim": [],
@@ -119,7 +133,16 @@
    "freq": 3,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": [
+    "how do they play with a lead"
+   ]
   },
   {
    "id": "MAT-004",
@@ -139,9 +162,7 @@
    ],
    "title": "Team form / trends / ATS-OU records",
    "phrasings": [
-    "how's {team} been lately",
     "{team} ats record",
-    "{team} over under record",
     "last 5 for {team}",
     "is {team} hot",
     "trends for {team}",
@@ -159,7 +180,17 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": [
+    "how's {team} been lately",
+    "{team} over under record"
+   ]
   },
   {
    "id": "MAT-005",
@@ -185,7 +216,6 @@
     "how good is {team}",
     "offense and defense rank",
     "net rating",
-    "efficiency ratings",
     "elo for {team}"
    ],
    "verbatim": [],
@@ -199,7 +229,16 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": [
+    "efficiency ratings"
+   ]
   },
   {
    "id": "MAT-006",
@@ -222,9 +261,7 @@
     "who guards {player}",
     "{player} vs their corner",
     "{player} against {opp} defense",
-    "best matchup tonight",
     "who has the best matchup",
-    "mismatch to target",
     "shadow coverage"
    ],
    "verbatim": [],
@@ -239,7 +276,17 @@
    "freq": 4,
    "effort": "L",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": [
+    "best matchup tonight",
+    "mismatch to target"
+   ]
   },
   {
    "id": "MAT-007",
@@ -278,7 +325,14 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": []
   }
  ]
 }

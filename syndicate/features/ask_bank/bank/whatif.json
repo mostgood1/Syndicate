@@ -21,8 +21,6 @@
    ],
    "title": "What if X happens",
    "phrasings": [
-    "what if {team} scores next",
-    "what if {player} gets hurt",
     "what if it goes to overtime",
     "what happens if they score a td here",
     "if {opp} gets a turnover",
@@ -50,7 +48,16 @@
      "why"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/state.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "what if {team} scores next",
+    "what if {player} gets hurt"
+   ]
   },
   {
    "id": "WIF-002",
@@ -70,7 +77,6 @@
    ],
    "title": "What if the line were different",
    "phrasings": [
-    "what if the line was {line}",
     "what if i had taken the under",
     "at {line} would you bet it",
     "what about {line} instead",
@@ -89,7 +95,15 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/state.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "what if the line was {line}"
+   ]
   },
   {
    "id": "WIF-003",
@@ -127,7 +141,13 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/state.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": []
   },
   {
    "id": "WIF-004",
@@ -151,7 +171,6 @@
     "if they score here what's the total",
     "what happens if they kick a fg",
     "what if {team} gets a first down",
-    "what does a td here do to my ticket",
     "if {team} gets a stop here what does it do to the total"
    ],
    "verbatim": [],
@@ -169,7 +188,15 @@
      "flow"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/state.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "what does a td here do to my ticket"
+   ]
   }
  ]
 }

@@ -24,7 +24,6 @@
     "will wind matter",
     "is it going to rain",
     "how windy is it",
-    "cold game?",
     "does weather hurt the over",
     "dome or outdoors",
     "forecast at kickoff"
@@ -40,7 +39,17 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": "Game-context file stores actuals; a forecast feed is needed."
+   "note": "Game-context file stores actuals; a forecast feed is needed.",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": [
+    "cold game?"
+   ]
   },
   {
    "id": "SIT-002",
@@ -63,12 +72,10 @@
     "is {team} on a back to back",
     "how many days rest",
     "short week",
-    "travel for {team}",
     "is this a letdown spot",
     "thursday night game effect",
     "west coast to east coast early game",
-    "third game in four nights",
-    "long road trip"
+    "third game in four nights"
    ],
    "verbatim": [],
    "pulls": [
@@ -82,7 +89,18 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": [
+    "travel for {team}",
+    "long road trip"
+   ]
   },
   {
    "id": "SIT-003",
@@ -102,14 +120,11 @@
    ],
    "title": "Home/away, venue, surface, altitude, park",
    "phrasings": [
-    "home field advantage here",
     "turf or grass",
     "does {team} do better at home",
     "how does the park play",
     "coors",
-    "altitude effect",
-    "loud stadium",
-    "neutral site"
+    "altitude effect"
    ],
    "verbatim": [],
    "pulls": [
@@ -122,7 +137,19 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": [
+    "home field advantage here",
+    "loud stadium",
+    "neutral site"
+   ]
   },
   {
    "id": "SIT-004",
@@ -147,7 +174,6 @@
     "how do the refs affect the total",
     "umpire strike zone",
     "is the ump tight",
-    "ref tendency over under",
     "penalty rate for this crew"
    ],
    "verbatim": [],
@@ -161,7 +187,17 @@
    "freq": 3,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": [
+    "ref tendency over under"
+   ]
   },
   {
    "id": "SIT-005",
@@ -185,7 +221,6 @@
     "are they resting starters",
     "is this a must win",
     "seed locked",
-    "playoff scenario",
     "bowl opt outs",
     "rivalry game",
     "clinched"
@@ -201,7 +236,17 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": [
+    "playoff scenario"
+   ]
   },
   {
    "id": "SIT-006",
@@ -223,7 +268,6 @@
    "phrasings": [
     "prime time effect",
     "does the holiday matter",
-    "christmas game trends",
     "monday night under",
     "sunday night over",
     "holiday slot totals"
@@ -241,7 +285,17 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": [
+    "christmas game trends"
+   ]
   }
  ]
 }

@@ -22,11 +22,9 @@
    ],
    "title": "Do you have the data for X / what is missing",
    "phrasings": [
-    "do you have {player}'s stats",
     "is {team} covered",
     "do you cover {sport}",
     "can you do live hockey",
-    "why can't you answer that",
     "what data are you missing",
     "is that in the model",
     "do you have lineups",
@@ -43,7 +41,15 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/ask_bank/loader.py"
+   ],
+   "blind": [
+    "do you have {player}'s stats",
+    "why can't you answer that"
+   ]
   },
   {
    "id": "DAT-002",
@@ -85,7 +91,12 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/ask_bank/loader.py"
+   ],
+   "blind": []
   }
  ]
 }

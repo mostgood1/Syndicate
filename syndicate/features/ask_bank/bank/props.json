@@ -17,12 +17,9 @@
    "phrasings": [
     "{player} passing yards over {line}",
     "how many yards will {player} throw",
-    "{player} pass attempts",
     "{player} completions",
-    "{player} passing tds",
     "will {player} throw an interception",
-    "{player} 2+ pass tds",
-    "qb {player} 250+ yards"
+    "{player} 2+ pass tds"
    ],
    "verbatim": [
     "Stroud passing yards (test case)"
@@ -41,7 +38,19 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} pass attempts",
+    "{player} passing tds",
+    "qb {player} 250+ yards"
+   ]
   },
   {
    "id": "PP-002",
@@ -56,7 +65,6 @@
    ],
    "title": "Rushing yards / carries / rush TD",
    "phrasings": [
-    "{player} rushing yards over {line}",
     "how many carries for {player}",
     "{player} 80+ rushing",
     "{player} to score a td",
@@ -88,7 +96,17 @@
      "placed"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} rushing yards over {line}"
+   ]
   },
   {
    "id": "PP-003",
@@ -107,7 +125,6 @@
     "{player} receiving yards",
     "does {player} get {line}+ catches",
     "targets for {player}",
-    "{player} 5+ rec",
     "how many catches will {player} have",
     "{player} longest reception"
    ],
@@ -133,7 +150,17 @@
      "placed"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} 5+ rec"
+   ]
   },
   {
    "id": "PP-004",
@@ -168,7 +195,15 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": []
   },
   {
    "id": "PP-005",
@@ -188,7 +223,6 @@
     "{player} rebounds",
     "{player} assists {line}+",
     "will {player} get a double double",
-    "{player} 30+",
     "{player} triple double",
     "{player} pts reb ast over {line}",
     "{player} pra"
@@ -214,7 +248,17 @@
      "placed"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} 30+"
+   ]
   },
   {
    "id": "PP-006",
@@ -251,7 +295,15 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": []
   },
   {
    "id": "PP-007",
@@ -270,8 +322,7 @@
     "{player} anytime goal",
     "{player} 2+ points",
     "{player} assists",
-    "how many shots will {player} take",
-    "{player} to record a point"
+    "how many shots will {player} take"
    ],
    "verbatim": [],
    "pulls": [
@@ -286,7 +337,17 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} to record a point"
+   ]
   },
   {
    "id": "PP-008",
@@ -302,7 +363,6 @@
    "phrasings": [
     "{player} saves over {line}",
     "will the goalie get a shutout",
-    "goalie saves {line}+ tonight",
     "who's starting in net",
     "{team} goalie saves total"
    ],
@@ -319,7 +379,17 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "goalie saves {line}+ tonight"
+   ]
   },
   {
    "id": "PP-009",
@@ -335,7 +405,6 @@
    "title": "Live prop: will {player} get there from here",
    "phrasings": [
     "can {player} still get {line}",
-    "what does {player} need",
     "is {player} on pace",
     "is {player} in foul trouble",
     "will {player} play in the 4th",
@@ -368,7 +437,17 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "what does {player} need"
+   ]
   },
   {
    "id": "PP-010",
@@ -382,8 +461,6 @@
    ],
    "title": "Pitcher strikeouts / outs / hits allowed / earned runs",
    "phrasings": [
-    "{player} strikeouts over {line}",
-    "how many ks for {player}",
     "{player} outs recorded",
     "{player} hits allowed",
     "{player} earned runs under {line}",
@@ -403,7 +480,18 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} strikeouts over {line}",
+    "how many ks for {player}"
+   ]
   },
   {
    "id": "PP-011",
@@ -422,7 +510,6 @@
     "{player} hits",
     "will {player} homer",
     "{player} rbi",
-    "{player} 2+ hits",
     "{player} runs scored",
     "{player} stolen base",
     "anytime hr parlay"
@@ -440,7 +527,17 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} 2+ hits"
+   ]
   },
   {
    "id": "PP-012",
@@ -476,7 +573,15 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": []
   },
   {
    "id": "PP-013",
@@ -497,8 +602,6 @@
    ],
    "title": "Best prop right now / props for this game",
    "phrasings": [
-    "best props for {team} {opp}",
-    "what are the best player props tonight",
     "top prop edges",
     "which props do you like",
     "any props worth a bet",
@@ -521,7 +624,18 @@
      "legs"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "best props for {team} {opp}",
+    "what are the best player props tonight"
+   ]
   },
   {
    "id": "PP-014",
@@ -543,7 +657,6 @@
    "phrasings": [
     "{player} line at draftkings vs fanatics",
     "which book has the better number on {player}",
-    "is {player} {line} the same everywhere",
     "{player} line shopping",
     "who has {player} at the best number"
    ],
@@ -560,7 +673,17 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "is {player} {line} the same everywhere"
+   ]
   },
   {
    "id": "PP-015",
@@ -583,9 +706,7 @@
    "phrasings": [
     "why would {player} go under",
     "fade {player} tonight",
-    "who should i go under on",
     "best unders tonight",
-    "is {player} a trap",
     "overrated prop tonight"
    ],
    "verbatim": [],
@@ -599,7 +720,18 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "who should i go under on",
+    "is {player} a trap"
+   ]
   },
   {
    "id": "PP-016",
@@ -642,7 +774,15 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": []
   },
   {
    "id": "PP-017",
@@ -665,11 +805,8 @@
    "phrasings": [
     "what's {player}'s role",
     "how many snaps does {player} play",
-    "{player} target share",
     "{player} minutes expected",
-    "is {player} the starter",
-    "does {player} get goal line carries",
-    "who gets the carries if {player} sits"
+    "does {player} get goal line carries"
    ],
    "verbatim": [],
    "pulls": [
@@ -684,7 +821,19 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} target share",
+    "is {player} the starter",
+    "who gets the carries if {player} sits"
+   ]
   },
   {
    "id": "PP-018",
@@ -705,7 +854,6 @@
    ],
    "title": "Milestones: double-double, 100 yards, 300 yards, hat trick",
    "phrasings": [
-    "{player} 100 rushing yards",
     "will {player} go for 300",
     "triple double tonight",
     "hat trick",
@@ -723,7 +871,17 @@
    "freq": 3,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} 100 rushing yards"
+   ]
   }
  ]
 }

@@ -21,13 +21,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json")
     ap.add_argument("--misses", action="store_true")
+    ap.add_argument("--set", default="dev", choices=["dev", "blind"])
     a = ap.parse_args()
     types = loader.load()
     bad = loader.problems(types)
     if bad:
         print("BANK PROBLEMS:\n" + "\n".join(bad))
         return 2
-    out = C.evaluate(types)
+    out = C.evaluate(types, a.set)
     rows = out["rows"]
     for r in rows:
         r["verdict"] = C.verdict(r)
@@ -35,7 +36,15 @@ def main() -> int:
     for r in rows:
         byg[r["group"]][r["verdict"]] += 1
         byg[r["group"]]["types"] += 1
-    print(f"{len(rows)} types, {sum(len(t['phrasings']) for t in types)} phrasings\n")
+    key = "phrasings" if a.set == "dev" else "blind"
+    print(f"set={a.set}: {len(rows)} types, {sum(len(t[key]) for t in types)} phrasings")
+    wr = [(r["id"], c, x) for r in rows for c, v in r["ctx"].items() for x in v["wrongs"]]
+    runs = sum(v["n"] for r in rows for v in r["ctx"].values())
+    und = sum(v["understood"] for r in rows for v in r["ctx"].values())
+    print(f"engine runs {runs}, understood {und}, WRONG parses {len(wr)}")
+    for i, c, (text, intent) in wr[:40]:
+        print(f"  WRONG {i} [{c}] {text!r} -> {intent}")
+    print()
     print(f"{'group':16}{'types':>6}{'parsed':>8}{'weak':>6}{'none':>6}{'no engine':>10}")
     tot = defaultdict(int)
     for g, d in byg.items():

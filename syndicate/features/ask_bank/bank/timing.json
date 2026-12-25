@@ -24,7 +24,6 @@
     "will the price get better",
     "bet now or wait",
     "when does this get cheaper",
-    "is it better to bet at halftime",
     "wait for a timeout?",
     "buy low after a run"
    ],
@@ -42,7 +41,15 @@
    "freq": 5,
    "effort": "L",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/inplay_edge_report.py",
+    "syndicate/features/shared/odds_lifecycle.py"
+   ],
+   "blind": [
+    "is it better to bet at halftime"
+   ]
   },
   {
    "id": "TIM-002",
@@ -65,9 +72,7 @@
     "should i bet now or later",
     "will the line move",
     "bet it early or wait for news",
-    "does the number usually move toward {team}",
     "when do lines move",
-    "when do props come out",
     "bet before the injury report"
    ],
    "verbatim": [],
@@ -83,7 +88,16 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/inplay_edge_report.py",
+    "syndicate/features/shared/odds_lifecycle.py"
+   ],
+   "blind": [
+    "does the number usually move toward {team}",
+    "when do props come out"
+   ]
   }
  ]
 }

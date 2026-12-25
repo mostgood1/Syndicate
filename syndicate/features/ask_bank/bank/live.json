@@ -22,11 +22,8 @@
    "phrasings": [
     "what's the game script so far",
     "how has this game gone",
-    "tell me the game script",
-    "what's happened in {team} {opp}",
     "give me a recap of the game",
     "summarize {team} {opp} so far",
-    "how is {team} playing",
     "who is dominating",
     "projected script from here"
    ],
@@ -56,7 +53,19 @@
      "why"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "tell me the game script",
+    "what's happened in {team} {opp}",
+    "how is {team} playing"
+   ]
   },
   {
    "id": "LV-002",
@@ -77,14 +86,10 @@
    "title": "Score, clock, status now",
    "phrasings": [
     "what's the score",
-    "how much time is left",
-    "where are we in the game",
     "who has the ball",
-    "what quarter is it",
     "is it halftime",
     "how's my ticket looking now",
     "any update",
-    "where do we stand",
     "status"
    ],
    "verbatim": [],
@@ -106,7 +111,20 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "how much time is left",
+    "where are we in the game",
+    "what quarter is it",
+    "where do we stand"
+   ]
   },
   {
    "id": "LV-003",
@@ -126,10 +144,8 @@
    ],
    "title": "Is the data fresh / feed health",
    "phrasings": [
-    "is this live",
     "how old is that number",
     "are you seeing the live score",
-    "is the price stale",
     "when did this update",
     "are these prices current",
     "is the feed down"
@@ -145,7 +161,18 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "is this live",
+    "is the price stale"
+   ]
   },
   {
    "id": "LV-004",
@@ -168,11 +195,9 @@
     "who has the momentum",
     "is there a run going",
     "any momentum shift",
-    "who's hot",
     "did {team} change something",
     "is {opp} coming back",
-    "how's the pace",
-    "is the game slowing down"
+    "how's the pace"
    ],
    "verbatim": [],
    "pulls": [
@@ -186,7 +211,18 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "who's hot",
+    "is the game slowing down"
+   ]
   },
   {
    "id": "LV-005",
@@ -206,7 +242,6 @@
    ],
    "title": "Pace / tempo / drive efficiency",
    "phrasings": [
-    "what's the pace",
     "how many possessions so far",
     "yards per play so far",
     "third down rate",
@@ -229,7 +264,17 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "what's the pace"
+   ]
   },
   {
    "id": "LV-006",
@@ -251,9 +296,6 @@
    "phrasings": [
     "who's in foul trouble",
     "how many fouls does {player} have",
-    "are we in the bonus",
-    "timeouts left",
-    "did they challenge",
     "penalties so far",
     "who has the technical"
    ],
@@ -274,7 +316,19 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "are we in the bonus",
+    "timeouts left",
+    "did they challenge"
+   ]
   },
   {
    "id": "LV-007",
@@ -324,7 +378,15 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": []
   },
   {
    "id": "LV-008",
@@ -344,7 +406,6 @@
    ],
    "title": "Live win probability / how likely is a comeback",
    "phrasings": [
-    "what's {team} win probability now",
     "chance {opp} comes back",
     "how often do teams down {n} come back",
     "win prob at this score and time",
@@ -362,7 +423,17 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "what's {team} win probability now"
+   ]
   },
   {
    "id": "LV-009",
@@ -403,7 +474,15 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": []
   },
   {
    "id": "LV-010",
@@ -451,7 +530,15 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": []
   }
  ]
 }

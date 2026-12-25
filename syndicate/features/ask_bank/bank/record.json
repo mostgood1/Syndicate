@@ -24,7 +24,6 @@
    "phrasings": [
     "how have you done on totals",
     "what's your record on nfl props",
-    "how accurate is the live nba model",
     "what's the hit rate on these",
     "how are the sims doing",
     "is the model any good",
@@ -43,7 +42,17 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": [
+    "how accurate is the live nba model"
+   ]
   },
   {
    "id": "REC-002",
@@ -87,7 +96,15 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": []
   },
   {
    "id": "REC-003",
@@ -134,7 +151,15 @@
    "freq": 5,
    "effort": "L",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": []
   },
   {
    "id": "REC-004",
@@ -157,7 +182,6 @@
    "phrasings": [
     "what strategies win",
     "what's profitable",
-    "where's the edge",
     "which markets beat the close",
     "what's working",
     "what should i be betting",
@@ -174,7 +198,17 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": [
+    "where's the edge"
+   ]
   },
   {
    "id": "REC-005",
@@ -195,9 +229,7 @@
    ],
    "title": "Model vs market log loss / calibration",
    "phrasings": [
-    "is the model calibrated",
     "are you overconfident",
-    "how does it do vs the market",
     "calibration of the nfl totals",
     "brier score",
     "does 70% hit 70%"
@@ -214,7 +246,18 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": [
+    "is the model calibrated",
+    "how does it do vs the market"
+   ]
   },
   {
    "id": "REC-006",
@@ -238,9 +281,7 @@
     "what do the experts say",
     "consensus pick",
     "other models",
-    "what does vegas say",
-    "do you agree with the analysts",
-    "public pick vs yours"
+    "what does vegas say"
    ],
    "verbatim": [],
    "pulls": [
@@ -253,7 +294,68 @@
    "freq": 2,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": [
+    "do you agree with the analysts",
+    "public pick vs yours"
+   ]
+  },
+  {
+   "id": "ALL-004",
+   "group": "record",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Season stats and leaders (for the user's curiosity)",
+   "phrasings": [
+    "who leads the league in {stat}",
+    "{player} season average",
+    "{team} record",
+    "standings",
+    "division leaders",
+    "how many tds does {player} have",
+    "season high for {player}",
+    "career vs {opp}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "team"
+   ],
+   "answers_from": "per-sport game logs and standings",
+   "good_answer": "Plain stat lookup with the date it was last updated.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": []
   }
  ]
 }

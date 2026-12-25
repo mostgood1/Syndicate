@@ -22,7 +22,6 @@
    "title": "Why this pick",
    "phrasings": [
     "why",
-    "why that leg",
     "explain",
     "what's the reason",
     "why do you like {player}",
@@ -57,7 +56,16 @@
      "why"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": [
+    "why that leg"
+   ]
   },
   {
    "id": "WHY-002",
@@ -78,13 +86,10 @@
    ],
    "title": "How sure are you / is this tested",
    "phrasings": [
-    "how sure are you",
     "how confident",
-    "is that tested",
     "is this a real edge",
     "how strong is this",
     "how reliable is that number",
-    "does this actually work",
     "what's your track record on this",
     "sample size?",
     "is it just a guess"
@@ -115,7 +120,18 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": [
+    "how sure are you",
+    "is that tested",
+    "does this actually work"
+   ]
   },
   {
    "id": "WHY-003",
@@ -158,7 +174,14 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": []
   },
   {
    "id": "WHY-004",
@@ -180,12 +203,10 @@
    "phrasings": [
     "what angles do you have",
     "show me the angles",
-    "what matters most here",
     "which factors moved this",
     "does rest matter here",
     "does prime time matter",
-    "what does the data say about this setup",
-    "what are the key factors"
+    "what does the data say about this setup"
    ],
    "verbatim": [],
    "pulls": [
@@ -198,7 +219,17 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": [
+    "what matters most here",
+    "what are the key factors"
+   ]
   },
   {
    "id": "WHY-005",
@@ -240,7 +271,14 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": []
   },
   {
    "id": "WHY-006",
@@ -261,10 +299,7 @@
    ],
    "title": "Similar games / historical examples",
    "phrasings": [
-    "what happened in similar games",
-    "how have games like this gone",
     "similar spots",
-    "has this happened before",
     "what do past games say",
     "give me comps",
     "how many times has that hit"
@@ -280,7 +315,18 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": [
+    "what happened in similar games",
+    "how have games like this gone",
+    "has this happened before"
+   ]
   },
   {
    "id": "WHY-007",
@@ -308,7 +354,6 @@
     "what's clv",
     "what is a push",
     "what's a teaser",
-    "what does juice mean",
     "what is a middle",
     "what does sgp mean",
     "what's a boost"
@@ -324,7 +369,16 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": "Needs a small static glossary; no data dependency."
+   "note": "Needs a small static glossary; no data dependency.",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": [
+    "what does juice mean"
+   ]
   }
  ]
 }

@@ -10,7 +10,8 @@ SPORTS = {"nfl", "nba", "nhl", "mlb", "ncaaf", "ncaab", "wnba", "soccer"}
 PHASES = {"pregame", "live", "after"}
 DATA = {"have", "partial", "missing"}
 EFFORT = {"S", "M", "L"}
-REQUIRED = ("id", "group", "sports", "phases", "title", "phrasings", "pulls", "answers_from", "good_answer", "follow_ups", "data", "freq", "effort")
+REPO = Path(__file__).resolve().parents[3]
+REQUIRED = ("id", "group", "sports", "phases", "title", "phrasings", "pulls", "answers_from", "good_answer", "follow_ups", "data", "freq", "effort", "provenance", "build_with", "blind")
 
 
 def load() -> list[dict]:
@@ -38,15 +39,20 @@ def problems(types: list[dict]) -> list[str]:
             errs.append(f"{i}: bad sports")
         if not set(t.get("phases", [])) <= PHASES or not t.get("phases"):
             errs.append(f"{i}: bad phases")
-        if len(t.get("phrasings", [])) < 5:
-            errs.append(f"{i}: needs at least 5 phrasings")
+        if len(t.get("phrasings", [])) < 4:
+            errs.append(f"{i}: needs at least 4 dev phrasings")
+        for b in t.get("build_with", []):
+            if not (REPO / b).exists():
+                errs.append(f"{i}: build_with path missing {b}")
+        if set(t.get("blind", [])) & set(t.get("phrasings", [])):
+            errs.append(f"{i}: blind phrasing also in dev set")
         if len(set(t.get("phrasings", []))) != len(t.get("phrasings", [])):
             errs.append(f"{i}: duplicate phrasings")
     slots = {"player", "player2", "team", "opp", "stat", "line", "price", "n", "sport"}
     for t in types:
-        for ph in t.get("phrasings", []) + t.get("verbatim", []):
+        for ph in t.get("phrasings", []) + t.get("blind", []):
             for m in re.findall(r"\{(\w+)\}", ph):
-                if m not in slots and ph in t.get("phrasings", []):
+                if m not in slots:
                     errs.append(f"{t['id']}: unknown slot {{{m}}}")
     if len(ids) != len(set(ids)):
         errs.append("duplicate ids")

@@ -22,13 +22,11 @@
    "phrasings": [
     "follow my ticket",
     "keep track of this",
-    "tell me when {player} scores",
     "let me know if {player} gets hurt",
     "ping me after each quarter",
     "alert me when it changes",
     "watch this for me",
-    "update me when something happens",
-    "how's it looking"
+    "update me when something happens"
    ],
    "verbatim": [],
    "pulls": [
@@ -50,7 +48,16 @@
      "status"
     ]
    },
-   "note": "State travels in the browser; there is no background push to a phone yet."
+   "note": "State travels in the browser; there is no background push to a phone yet.",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "tell me when {player} scores",
+    "how's it looking"
+   ]
   },
   {
    "id": "FOL-002",
@@ -98,7 +105,13 @@
      "status"
     ]
    },
-   "note": "Only 3 files mention cashout; judging an offer is built as a status line, not a full evaluator."
+   "note": "Only 3 files mention cashout; judging an offer is built as a status line, not a full evaluator.",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": []
   },
   {
    "id": "FOL-003",
@@ -118,7 +131,6 @@
    ],
    "title": "Hedge",
    "phrasings": [
-    "how do i hedge this",
     "hedge {team} ml",
     "what's the hedge on my parlay",
     "guarantee a profit",
@@ -138,7 +150,15 @@
    "freq": 5,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "how do i hedge this"
+   ]
   },
   {
    "id": "FOL-004",
@@ -188,7 +208,13 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": []
   },
   {
    "id": "FOL-005",
@@ -210,11 +236,8 @@
    "phrasings": [
     "what does it need now",
     "what has to happen",
-    "what are we waiting on",
     "how far are we from {line}",
-    "what's left on the ticket",
-    "what needs to happen for this to hit",
-    "where do we stand on each leg"
+    "what's left on the ticket"
    ],
    "verbatim": [],
    "pulls": [
@@ -234,7 +257,17 @@
      "status"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "what are we waiting on",
+    "what needs to happen for this to hit",
+    "where do we stand on each leg"
+   ]
   },
   {
    "id": "FOL-006",
@@ -282,7 +315,13 @@
      "build"
     ]
    },
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": []
   }
  ]
 }

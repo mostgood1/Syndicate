@@ -41,7 +41,13 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": "Answer in % of bankroll; amounts stay private to Amyn."
+   "note": "Answer in % of bankroll; amounts stay private to Amyn.",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/bankroll_manager.py",
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": []
   },
   {
    "id": "BNK-002",
@@ -65,7 +71,6 @@
     "am i double exposed on {team}",
     "how correlated are my tickets",
     "what if {team} loses",
-    "what's my total exposure tonight",
     "are all my bets on the same game",
     "how many tickets on {player}",
     "diversify me"
@@ -81,7 +86,15 @@
    "freq": 4,
    "effort": "M",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/bankroll_manager.py",
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "what's my total exposure tonight"
+   ]
   },
   {
    "id": "BNK-003",
@@ -104,7 +117,6 @@
    "phrasings": [
     "how often does a 4 leg hit",
     "what's the chance this loses",
-    "how many in 10 will win",
     "how bad can a losing streak get",
     "expected losing streak",
     "risk of ruin"
@@ -120,7 +132,15 @@
    "freq": 3,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/bankroll_manager.py",
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "how many in 10 will win"
+   ]
   },
   {
    "id": "BNK-004",
@@ -143,7 +163,6 @@
    "phrasings": [
     "is a parlay or straights better",
     "should i bet these separately",
-    "parlay or individual legs",
     "does combining help",
     "what's the cost of making it a parlay"
    ],
@@ -158,7 +177,15 @@
    "freq": 4,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/bankroll_manager.py",
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "parlay or individual legs"
+   ]
   },
   {
    "id": "BNK-005",
@@ -179,7 +206,6 @@
    ],
    "title": "Should I bet at all / pass",
    "phrasings": [
-    "should i pass",
     "is it better to skip this",
     "no bet?",
     "am i forcing it",
@@ -199,7 +225,15 @@
    "freq": 5,
    "effort": "S",
    "expect": null,
-   "note": ""
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/bankroll_manager.py",
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "should i pass"
+   ]
   }
  ]
 }
