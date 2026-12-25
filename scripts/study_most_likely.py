@@ -98,8 +98,36 @@ def study(state: dict) -> dict:
                         "hit": round(sum(r["y"] for r in v) / n, 4),
                         "roi_pct": round(100 * sum((_dec(r["px"]) - 1) if r["y"] == 1 else -1 for r in v) / n, 2)})
         bands[fam] = out
+    # Accuracy table for choosing legs: hit rate minus stated chance, by sport x line type x band, game-clustered 95% interval.
+    legs = []
+    cells2 = collections.defaultdict(list)
+    for r in rows:
+        if r["p_market"] >= 0.5:
+            cells2[(r["sport"], r["family"])].append(r)
+    for (sport, fam), v in sorted(cells2.items()):
+        for lo, hi in BANDS[1:]:
+            b = [r for r in v if lo <= r["p_market"] < hi]
+            if len(b) < 40:
+                continue
+            by = collections.defaultdict(list)
+            for r in b:
+                by[r["game"]].append(r["y"] - r["p_market"])
+            ks = list(by)
+            rng = random.Random(7)
+            means = []
+            for _ in range(1000):
+                t = c = 0
+                for k in rng.choices(ks, k=len(ks)):
+                    t += sum(by[k]); c += len(by[k])
+                means.append(t / c)
+            means.sort()
+            legs.append({"sport": sport, "family": fam, "lo": lo, "hi": min(hi, 1.0), "n": len(b), "games": len(ks),
+                         "stated": round(sum(r["p_market"] for r in b) / len(b), 4),
+                         "hit": round(sum(r["y"] for r in b) / len(b), 4),
+                         "diff": round(sum(r["y"] - r["p_market"] for r in b) / len(b), 4),
+                         "ci95": [round(means[25], 4), round(means[975], 4)]})
     dates = sorted({r["date"] for r in rows})
-    return {"built_from": "suggested_set_state.json pregame graded rows", "rows": len(rows),
+    return {"legs": legs, "built_from": "suggested_set_state.json pregame graded rows", "rows": len(rows),
             "dates": [dates[0], dates[-1]] if dates else [], "bands": bands, "blend": blend,
             "caveat": "These rows were picked for price edge; they are not a random sample of all lines."}
 

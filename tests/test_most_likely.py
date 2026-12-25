@@ -37,6 +37,7 @@ def _clear():
 
 def _run(rows, **kw):
     ml._cache[("nfl", "D")] = (1e18, ml.build_candidates(rows, "nfl", now=NOW))
+    kw.setdefault("min_prob", 0.55)
     return ml.most_likely(sports=["nfl"], dates=["D"], **kw)
 
 
@@ -103,3 +104,20 @@ def test_page_and_api_and_off_switch(monkeypatch):
     assert api.status_code == 200 and "picks" in api.get_json()
     monkeypatch.setenv("SYNDICATE_MOST_LIKELY", "off")
     assert client.get("/api/most-likely").get_json() == {"enabled": False, "picks": []}
+
+
+def test_defaults_are_the_leg_range_and_payload_carries_the_accuracy_table():
+    assert (ml.DEFAULT_MIN_PROB, ml.DEFAULT_MAX_PROB) == (0.70, 0.95)
+    out = _run([_row()])
+    assert out["reliability"] and all(b["n"] >= 100 for b in out["reliability"])
+    assert {n["reading"] for n in out["pair_notes"]} <= {"move together", "fight each other", "cannot be told from independent"}
+
+
+def test_worker_candidate_file_roundtrip_and_off(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    res = ml.record_candidates([_row()], sport="nfl", date_str="2026-12-25")
+    assert res["enabled"] and res["candidates"] >= 1
+    assert ml._read_candidates("nfl", "2026-12-25")
+    monkeypatch.setenv("SYNDICATE_MOST_LIKELY", "off")
+    assert ml.record_candidates([_row()], sport="nfl", date_str="2026-12-26") == {"enabled": False}
+    assert ml._read_candidates("nfl", "2026-12-26") is None

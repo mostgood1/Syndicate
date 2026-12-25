@@ -25,6 +25,17 @@
     .flag { display:inline-block; font-size:12px; font-weight:650; padding:1px 8px; border-radius:10px; margin-left:6px; color:#111; }
     .flag.lower { background:var(--bad); } .flag.higher, .flag.agrees { background:var(--good); }
     .nobet { background:var(--panel); border:1px dashed var(--line); border-radius:8px; padding:18px; }
+    .tbl { border-collapse:collapse; font-size:13px; width:100%; }
+    .tbl th, .tbl td { text-align:left; padding:3px 8px; border-bottom:1px solid var(--line); }
+    .tbl th { color:var(--muted); font-weight:500; }
+    .low { color:var(--bad); } .ok { color:var(--good); }
+    details.acc { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 14px; }
+    details.acc summary { cursor:pointer; font-weight:600; }
+    .pick label.leg { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); margin-top:6px; }
+    .tray { position:sticky; bottom:0; background:var(--panel); border:1px solid var(--text); border-radius:8px; padding:10px 14px; display:none; }
+    .tray.on { display:block; }
+    .tray .big { font-size:22px; font-weight:700; }
+    .price { color:var(--muted); font-size:12px; }
     footer { padding:0 20px 24px; max-width:900px; color:var(--muted); font-size:13px; }
     footer p { margin:6px 0; }
   </style>
@@ -32,7 +43,7 @@
 <body>
 <header>
   <h1>Most likely to hit</h1>
-  <div class="sub">Ranked by chance, not by EV. Pregame lines with a price you can take at DraftKings or Fanatics. Display only.</div>
+  <div class="sub">Ranked by how likely each leg is to hit, for building parlays. Not ranked by value. Pregame, price you can take at DraftKings or Fanatics. Display only.</div>
 </header>
 {% if not enabled %}
 <main><div class="nobet"><h2>This page is switched off</h2><div class="sub">SYNDICATE_MOST_LIKELY=off.</div></div></main>
@@ -41,10 +52,12 @@
   <label>Sport<select id="sport"><option value="all">All</option>{% for s in sports %}<option value="{{ s }}">{{ s|upper }}</option>{% endfor %}</select></label>
   <label>Type<select id="kind"><option value="all">Lines and props</option><option value="game">Game lines</option><option value="prop">Props</option></select></label>
   <label>Chance at least %<input id="min" type="number" min="50" max="99" value="{{ default_min }}"></label>
-  <label>and at most %<input id="max" type="number" min="50" max="99" value="{{ default_max }}"></label>
+  <label>and at most %<input id="max" type="number" min="50" max="99.5" step="0.5" value="{{ default_max }}"></label>
   <label>Books<select id="books"><option value="dk_fanatics">DraftKings / Fanatics</option><option value="any">Any book</option></select></label>
 </div>
+<main id="acc"></main>
 <main id="list"></main>
+<main><div class="tray" id="tray"></div></main>
 <footer id="foot"></footer>
 <script>
 (() => {
@@ -54,30 +67,67 @@
   const pc = (x) => (x * 100).toFixed(1) + "%";
   const when = (t) => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); };
   const SIM = { lower: "Sim sees it lower", higher: "Sim sees it higher", agrees: "Sim agrees" };
+  const FAM = { prop: "props", game_alt: "alternate lines", game_main: "main game lines" };
+  let picks = [], chosen = new Set(), pairNotes = [];
+  const key = (p) => [p.sport, p.event_id, p.player, p.market, p.side, p.line].join("|");
+  function tray() {
+    const legs = picks.filter((p) => chosen.has(key(p)));
+    const t = $("tray");
+    if (!legs.length) { t.className = "tray"; return; }
+    const by = {};
+    legs.forEach((p) => { (by[p.event_id] = by[p.event_id] || []).push(p); });
+    const all = legs.reduce((a, p) => a * p.p, 1);
+    const same = Object.values(by).filter((g) => g.length > 1);
+    const note = same.length
+      ? `<div class="meta">Some legs share a game. The ${pc(all)} multiplies them as if they were independent. Measured on past NBA props: ` +
+        pairNotes.map((n) => `${esc(n.label)}: ${esc(n.reading)} (${n.diff > 0 ? "+" : ""}${(n.diff * 100).toFixed(1)} pts, ${n.pairs} pairs)`).join("; ") + `. Same-player legs on the same stat family overlap, so treat them as one leg.</div>`
+      : "";
+    t.className = "tray on";
+    t.innerHTML = `<div class="big">${legs.length} leg${legs.length > 1 ? "s" : ""}: all hit about ${pc(all)}</div>
+      <div class="meta">${legs.map((p) => `${Math.round(p.p * 100)}%`).join(" × ")} = ${pc(all)}. Each added 80% leg multiplies by 0.8: four 80% legs hit about 41% of the time.</div>${note}
+      <div class="meta"><button id="clr" type="button">Clear</button></div>`;
+    $("clr").onclick = () => { chosen.clear(); render(); };
+  }
+  function acc(data) {
+    const rows = (data.reliability || []);
+    if (!rows.length) { $("acc").innerHTML = ""; return; }
+    const sport = $("sport").value;
+    const sel = rows.filter((r) => sport === "all" || r.sport === sport);
+    $("acc").innerHTML = `<details class="acc" open><summary>Which kinds of legs hit as often as stated</summary>
+      <div class="meta">Past pregame picks the board suggested, by sport, line type and stated chance. "Gap" = hit rate minus stated chance; the range is a 95% interval by game. A range that spans 0 means we cannot tell it from the stated chance. These picks were chosen for price edge, so they are a guide.</div>
+      <table class="tbl"><tr><th>Sport</th><th>Type</th><th>Stated</th><th>Picks / games</th><th>Hit</th><th>Gap</th><th>95%</th></tr>` +
+      sel.map((r) => `<tr><td>${esc(r.sport.toUpperCase())}</td><td>${FAM[r.family] || r.family}</td><td>${Math.round(r.lo * 100)}-${Math.round(r.hi * 100)}% (avg ${pc(r.stated)})</td><td>${r.n} / ${r.games}</td><td>${pc(r.hit)}</td>
+        <td class="${r.ci95[1] < 0 ? "low" : r.ci95[0] > 0 ? "ok" : ""}">${r.diff > 0 ? "+" : ""}${(r.diff * 100).toFixed(1)}</td><td>${(r.ci95[0] * 100).toFixed(1)} to ${(r.ci95[1] * 100).toFixed(1)}</td></tr>`).join("") + `</table></details>`;
+  }
+  function render() {
+    const list = $("list");
+    if (!picks.length) return;
+    list.innerHTML = picks.map((p) => {
+      const d = p.dk_fanatics, h = p.history;
+      const price = d ? `${esc(d.label)} ${am(d.price)} (needs ${pc(d.break_even)} to break even)` : `No DraftKings or Fanatics price. Best anywhere: ${p.best_any ? esc(p.best_any.book) + " " + am(p.best_any.price) : "n/a"}`;
+      const hist = h ? `<span class="${h.losing ? "low" : ""}">Past ${esc(h.source)} at ${Math.round(h.lo * 100)}-${Math.round(h.hi * 100)}%: hit ${pc(h.hit)} (${h.n}${h.thin ? ", thin" : ""})${h.roi_pct === null || h.roi_pct === undefined ? "" : `, return ${h.roi_pct > 0 ? "+" : ""}${h.roi_pct}%`}.</span>` : "";
+      const sim = p.sim_view ? `<span class="flag ${p.sim_view}">${SIM[p.sim_view]} (${pc(p.p_sim)})</span>` : "";
+      return `<div class="pick"><div class="pct">${Math.round(p.p * 100)}%<small>${p.books} books</small></div>
+        <div><div class="what">${esc(p.pick)}${sim}</div>
+        <div class="meta">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · ${esc(when(p.commence_time))} · ${FAM[p.family]}${p.rungs_in_ladder > 1 ? ` · most likely of ${p.rungs_in_ladder} lines` : ""}${p.sim_note ? " · " + esc(p.sim_note) : ""}</div>
+        <div class="price">${price}. ${hist}</div>
+        <label class="leg"><input type="checkbox" data-k="${esc(key(p))}"${chosen.has(key(p)) ? " checked" : ""}> Add to parlay</label></div></div>`;
+    }).join("");
+    list.querySelectorAll("input[data-k]").forEach((c) => c.addEventListener("change", () => { c.checked ? chosen.add(c.dataset.k) : chosen.delete(c.dataset.k); tray(); }));
+    tray();
+  }
   async function load() {
     const q = new URLSearchParams({ sport: $("sport").value, kind: $("kind").value, min_prob: $("min").value, max_prob: $("max").value, books: $("books").value });
     let data;
     try { data = await (await fetch("/api/most-likely?" + q, { cache: "no-store" })).json(); }
     catch (e) { data = { error: String(e), picks: [] }; }
-    const list = $("list");
-    if (data.error) { list.innerHTML = `<div class="nobet"><h2>Could not read the board</h2><div class="sub">${esc(data.error)}</div></div>`; return; }
-    if (!data.picks.length) {
-      list.innerHTML = `<div class="nobet"><h2>Nothing in this range right now</h2><div class="sub">Checked ${data.candidates_before_filter || 0} sides. Lower the minimum chance, or choose any book.</div></div>`;
-    } else {
-      list.innerHTML = data.picks.map((p) => {
-        const d = p.dk_fanatics, h = p.history;
-        const price = d ? `${esc(d.label)} ${am(d.price)} needs ${pc(d.break_even)} to break even. Chance ${pc(p.p)}: ${p.gap_pts > 0 ? "+" : ""}${p.gap_pts} pts vs the price.`
-          : `No DraftKings or Fanatics price. Best anywhere: ${p.best_any ? esc(p.best_any.book) + " " + am(p.best_any.price) : "n/a"}.`;
-        const hist = h ? `Past Suggested ${p.family === "prop" ? "props" : p.family === "game_alt" ? "alternate lines" : "game lines"} at ${Math.round(h.lo * 100)}-${Math.round(h.hi * 100)}%: hit ${pc(h.hit)} (${h.n}${h.thin ? ", thin" : ""}), return ${h.roi_pct > 0 ? "+" : ""}${h.roi_pct}% at the price.` : "";
-        const sim = p.sim_view ? `<span class="flag ${p.sim_view}">${SIM[p.sim_view]} (${pc(p.p_sim)})</span>` : "";
-        return `<div class="pick"><div class="pct">${Math.round(p.p * 100)}%<small>${p.books} books</small></div>
-          <div><div class="what">${esc(p.pick)}${sim}</div>
-          <div class="meta">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · ${esc(when(p.commence_time))}${p.rungs_in_ladder > 1 ? ` · most likely of ${p.rungs_in_ladder} lines` : ""}${p.sim_note ? " · " + esc(p.sim_note) : ""}</div>
-          <div class="price">${price}</div><div class="meta">${esc(hist)}</div></div></div>`;
-      }).join("");
-    }
-    $("foot").innerHTML = `<p>The chance is the books' consensus with the margin taken out, the most accurate number we have measured. Blending in our sim did not beat it on games it had not seen, so the sim is a cross-check here and not the ranking.</p>
-      <p>A likely pick usually has a short price, so a high hit rate can still lose money: compare the chance with what the price needs. History is from picks the board suggested (${esc((data.history_dates || []).join(" to "))}), which were chosen for price edge, so treat it as a guide.</p>
+    if (data.error) { $("list").innerHTML = `<div class="nobet"><h2>Could not read the board</h2><div class="sub">${esc(data.error)}</div></div>`; return; }
+    picks = data.picks || []; pairNotes = data.pair_notes || [];
+    acc(data);
+    if (!picks.length) $("list").innerHTML = `<div class="nobet"><h2>Nothing in this range right now</h2><div class="sub">Checked ${data.candidates_before_filter || 0} sides. Lower the minimum chance, or choose any book.</div></div>`;
+    else render();
+    $("foot").innerHTML = `<p>The chance is the books' consensus with the margin taken out, the most accurate number we have measured. Blending in our sim, recent form, matchup, minutes and rest did not beat it on games it had not seen (NBA props, 14,000 graded), so they are not in the chance. The sim shows as a cross-check flag.</p>
+      <p>Legs in different games are independent, so their chances multiply. Legs in the same game move together in some cases (see the note under the parlay); we multiply them anyway and say so.</p>
       <p>Not shown: three-way markets and one-sided props like anytime scorer. Each ladder shows only its most likely line.</p>`;
   }
   ["sport", "kind", "min", "max", "books"].forEach((id) => $(id).addEventListener("change", load));

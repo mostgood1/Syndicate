@@ -268,5 +268,774 @@
   "2026-10-14",
   "2026-12-23"
  ],
+ "legs": [
+  {
+   "ci95": [
+    -0.0327,
+    0.0343
+   ],
+   "diff": -0.0002,
+   "family": "game_alt",
+   "games": 252,
+   "hi": 0.6,
+   "hit": 0.5534,
+   "lo": 0.5,
+   "n": 1854,
+   "sport": "nba",
+   "stated": 0.5536
+  },
+  {
+   "ci95": [
+    -0.0753,
+    0.0303
+   ],
+   "diff": -0.0245,
+   "family": "game_alt",
+   "games": 198,
+   "hi": 0.7,
+   "hit": 0.6097,
+   "lo": 0.6,
+   "n": 556,
+   "sport": "nba",
+   "stated": 0.6342
+  },
+  {
+   "ci95": [
+    -0.0489,
+    0.0633
+   ],
+   "diff": 0.0093,
+   "family": "game_alt",
+   "games": 148,
+   "hi": 0.8,
+   "hit": 0.7548,
+   "lo": 0.7,
+   "n": 469,
+   "sport": "nba",
+   "stated": 0.7455
+  },
+  {
+   "ci95": [
+    -0.0148,
+    0.0948
+   ],
+   "diff": 0.0394,
+   "family": "game_alt",
+   "games": 128,
+   "hi": 0.9,
+   "hit": 0.8742,
+   "lo": 0.8,
+   "n": 302,
+   "sport": "nba",
+   "stated": 0.8348
+  },
+  {
+   "ci95": [
+    -0.1261,
+    0.0399
+   ],
+   "diff": -0.0474,
+   "family": "game_main",
+   "games": 117,
+   "hi": 0.6,
+   "hit": 0.4807,
+   "lo": 0.5,
+   "n": 181,
+   "sport": "nba",
+   "stated": 0.5281
+  },
+  {
+   "ci95": [
+    -0.2358,
+    0.0174
+   ],
+   "diff": -0.1088,
+   "family": "game_main",
+   "games": 51,
+   "hi": 0.7,
+   "hit": 0.5345,
+   "lo": 0.6,
+   "n": 58,
+   "sport": "nba",
+   "stated": 0.6433
+  },
+  {
+   "ci95": [
+    -0.0309,
+    0.0086
+   ],
+   "diff": -0.011,
+   "family": "prop",
+   "games": 351,
+   "hi": 0.6,
+   "hit": 0.5184,
+   "lo": 0.5,
+   "n": 3075,
+   "sport": "nba",
+   "stated": 0.5293
+  },
+  {
+   "ci95": [
+    -0.0323,
+    0.0658
+   ],
+   "diff": 0.0152,
+   "family": "prop",
+   "games": 169,
+   "hi": 0.7,
+   "hit": 0.6537,
+   "lo": 0.6,
+   "n": 309,
+   "sport": "nba",
+   "stated": 0.6385
+  },
+  {
+   "ci95": [
+    -0.0742,
+    0.1185
+   ],
+   "diff": 0.0275,
+   "family": "prop",
+   "games": 38,
+   "hi": 0.8,
+   "hit": 0.7333,
+   "lo": 0.7,
+   "n": 75,
+   "sport": "nba",
+   "stated": 0.7058
+  },
+  {
+   "ci95": [
+    -0.077,
+    0.0102
+   ],
+   "diff": -0.0311,
+   "family": "game_main",
+   "games": 364,
+   "hi": 0.6,
+   "hit": 0.4875,
+   "lo": 0.5,
+   "n": 439,
+   "sport": "ncaab",
+   "stated": 0.5186
+  },
+  {
+   "ci95": [
+    -0.197,
+    0.0854
+   ],
+   "diff": -0.0486,
+   "family": "game_main",
+   "games": 47,
+   "hi": 0.7,
+   "hit": 0.5957,
+   "lo": 0.6,
+   "n": 47,
+   "sport": "ncaab",
+   "stated": 0.6443
+  },
+  {
+   "ci95": [
+    -0.0638,
+    0.04
+   ],
+   "diff": -0.0125,
+   "family": "game_main",
+   "games": 197,
+   "hi": 0.6,
+   "hit": 0.4972,
+   "lo": 0.5,
+   "n": 352,
+   "sport": "ncaaf",
+   "stated": 0.5096
+  },
+  {
+   "ci95": [
+    -0.1392,
+    0.1047
+   ],
+   "diff": -0.0151,
+   "family": "prop",
+   "games": 37,
+   "hi": 0.6,
+   "hit": 0.5283,
+   "lo": 0.5,
+   "n": 53,
+   "sport": "ncaaf",
+   "stated": 0.5434
+  },
+  {
+   "ci95": [
+    -0.0553,
+    0.1315
+   ],
+   "diff": 0.0354,
+   "family": "game_main",
+   "games": 62,
+   "hi": 0.6,
+   "hit": 0.567,
+   "lo": 0.5,
+   "n": 97,
+   "sport": "nfl",
+   "stated": 0.5316
+  },
+  {
+   "ci95": [
+    -0.0347,
+    0.0381
+   ],
+   "diff": 0.0016,
+   "family": "prop",
+   "games": 113,
+   "hi": 0.6,
+   "hit": 0.5315,
+   "lo": 0.5,
+   "n": 873,
+   "sport": "nfl",
+   "stated": 0.5299
+  },
+  {
+   "ci95": [
+    -0.0732,
+    0.1023
+   ],
+   "diff": 0.0212,
+   "family": "prop",
+   "games": 65,
+   "hi": 0.7,
+   "hit": 0.6609,
+   "lo": 0.6,
+   "n": 115,
+   "sport": "nfl",
+   "stated": 0.6397
+  },
+  {
+   "ci95": [
+    -0.0208,
+    0.0417
+   ],
+   "diff": 0.0104,
+   "family": "prop",
+   "games": 379,
+   "hi": 0.6,
+   "hit": 0.5553,
+   "lo": 0.5,
+   "n": 1039,
+   "sport": "nhl",
+   "stated": 0.545
+  },
+  {
+   "ci95": [
+    -0.0335,
+    0.0492
+   ],
+   "diff": 0.0082,
+   "family": "prop",
+   "games": 276,
+   "hi": 0.7,
+   "hit": 0.6455,
+   "lo": 0.6,
+   "n": 488,
+   "sport": "nhl",
+   "stated": 0.6373
+  },
+  {
+   "ci95": [
+    -0.0408,
+    0.0672
+   ],
+   "diff": 0.0158,
+   "family": "prop",
+   "games": 169,
+   "hi": 0.8,
+   "hit": 0.7604,
+   "lo": 0.7,
+   "n": 217,
+   "sport": "nhl",
+   "stated": 0.7445
+  },
+  {
+   "ci95": [
+    -0.0083,
+    0.1699
+   ],
+   "diff": 0.077,
+   "family": "game_alt",
+   "games": 107,
+   "hi": 0.6,
+   "hit": 0.6239,
+   "lo": 0.5,
+   "n": 117,
+   "sport": "soccer",
+   "stated": 0.5469
+  },
+  {
+   "ci95": [
+    -0.1671,
+    0.0306
+   ],
+   "diff": -0.0675,
+   "family": "game_alt",
+   "games": 91,
+   "hi": 0.7,
+   "hit": 0.5789,
+   "lo": 0.6,
+   "n": 95,
+   "sport": "soccer",
+   "stated": 0.6465
+  },
+  {
+   "ci95": [
+    -0.145,
+    0.0053
+   ],
+   "diff": -0.0664,
+   "family": "game_main",
+   "games": 139,
+   "hi": 0.6,
+   "hit": 0.4731,
+   "lo": 0.5,
+   "n": 167,
+   "sport": "soccer",
+   "stated": 0.5395
+  },
+  {
+   "ci95": [
+    -0.232,
+    0.0405
+   ],
+   "diff": -0.0936,
+   "family": "game_main",
+   "games": 46,
+   "hi": 0.6,
+   "hit": 0.4375,
+   "lo": 0.5,
+   "n": 48,
+   "sport": "wncaab",
+   "stated": 0.5311
+  }
+ ],
+ "pairs_suggested": {
+  "player_and_game_line|all": {
+   "ci95": [
+    -0.0643,
+    0.0544
+   ],
+   "diff": -0.0011,
+   "games": 156,
+   "independent": 0.4647,
+   "joint": 0.4636,
+   "pairs": 1348
+  },
+  "player_and_game_line|test": {
+   "ci95": [
+    -0.0997,
+    0.0655
+   ],
+   "diff": -0.0183,
+   "games": 60,
+   "independent": 0.4569,
+   "joint": 0.4386,
+   "pairs": 456
+  },
+  "players_both|all": {
+   "ci95": [
+    -0.0216,
+    0.092
+   ],
+   "diff": 0.0358,
+   "games": 293,
+   "independent": 0.4453,
+   "joint": 0.4811,
+   "pairs": 1166
+  },
+  "players_both|test": {
+   "ci95": [
+    -0.0186,
+    0.1656
+   ],
+   "diff": 0.0743,
+   "games": 113,
+   "independent": 0.447,
+   "joint": 0.5213,
+   "pairs": 470
+  },
+  "same_player|all": {
+   "ci95": [
+    0.0336,
+    0.2837
+   ],
+   "diff": 0.1567,
+   "games": 61,
+   "independent": 0.4489,
+   "joint": 0.6056,
+   "pairs": 71
+  },
+  "same_player|test": {
+   "ci95": [
+    -0.0655,
+    0.3423
+   ],
+   "diff": 0.1458,
+   "games": 18,
+   "independent": 0.4542,
+   "joint": 0.6,
+   "pairs": 25
+  },
+  "two_game_lines|all": {
+   "ci95": [
+    -0.0622,
+    0.0709
+   ],
+   "diff": 0.0044,
+   "games": 145,
+   "independent": 0.5146,
+   "joint": 0.519,
+   "pairs": 1499
+  },
+  "two_game_lines|test": {
+   "ci95": [
+    -0.0649,
+    0.1353
+   ],
+   "diff": 0.038,
+   "games": 52,
+   "independent": 0.5233,
+   "joint": 0.5612,
+   "pairs": 547
+  }
+ },
+ "pool_bands": {
+  "nba|prop": {
+   "bands": [
+    {
+     "hi": 0.5,
+     "hit": 0.4417,
+     "lo": 0.0,
+     "n": 7023,
+     "roi_n": 6887,
+     "roi_pct": -4.8,
+     "stated": 0.4622
+    },
+    {
+     "hi": 0.6,
+     "hit": 0.5301,
+     "lo": 0.5,
+     "n": 6121,
+     "roi_n": 6053,
+     "roi_pct": -0.43,
+     "stated": 0.5312
+    },
+    {
+     "hi": 0.7,
+     "hit": 0.6426,
+     "lo": 0.6,
+     "n": 775,
+     "roi_n": 710,
+     "roi_pct": 1.69,
+     "stated": 0.6371
+    },
+    {
+     "hi": 0.8,
+     "hit": 0.7576,
+     "lo": 0.7,
+     "n": 66,
+     "roi_n": 51,
+     "roi_pct": 11.71,
+     "stated": 0.708
+    },
+    {
+     "hi": 1.0,
+     "hit": 0.6667,
+     "lo": 0.8,
+     "n": 3,
+     "roi_n": 3,
+     "roi_pct": -19.12,
+     "stated": 0.8459
+    }
+   ],
+   "dates": [
+    "2026-10-20",
+    "2026-12-23"
+   ],
+   "rows": 13988,
+   "source": "all graded NBA props on the daily sheets (not only Suggested)"
+  }
+ },
+ "prop_inputs": {
+  "nba|prop": {
+   "agreement": {
+    ">= 2 of 5 favour the side": {
+     "ci95": [
+      -0.0341,
+      0.0023
+     ],
+     "hit": 0.5037,
+     "hit_minus_priced": -0.0157,
+     "n": 3784,
+     "priced": 0.5194
+    },
+    ">= 3 of 5 favour the side": {
+     "ci95": [
+      -0.0334,
+      0.0224
+     ],
+     "hit": 0.5255,
+     "hit_minus_priced": -0.0057,
+     "n": 2394,
+     "priced": 0.5312
+    },
+    ">= 4 of 5 favour the side": {
+     "ci95": [
+      -0.0135,
+      0.0552
+     ],
+     "hit": 0.5628,
+     "hit_minus_priced": 0.0192,
+     "n": 1082,
+     "priced": 0.5436
+    }
+   },
+   "all_together": {
+    "ci95": [
+     -0.00881,
+     -0.00105
+    ],
+    "gain": -0.00458,
+    "rows": 3900,
+    "test": 2781
+   },
+   "dates": [
+    "2026-10-20",
+    "2026-12-23"
+   ],
+   "features": {
+    "form10": {
+     "ci_bonferroni": [
+      -0.0011,
+      0.00064
+     ],
+     "coef": 0.065,
+     "gain": -0.00023,
+     "rows": 13845,
+     "test": 4097,
+     "verdict": "NO GAIN (interval spans 0)"
+    },
+    "minutes_trend": {
+     "ci_bonferroni": [
+      -0.00134,
+      0.00136
+     ],
+     "coef": -0.078,
+     "gain": 5e-05,
+     "rows": 10912,
+     "test": 4048,
+     "verdict": "NO GAIN (interval spans 0)"
+    },
+    "opp_allows": {
+     "ci_bonferroni": [
+      -0.00081,
+      0.00102
+     ],
+     "coef": 0.042,
+     "gain": 0.00016,
+     "rows": 6472,
+     "test": 4097,
+     "verdict": "NO GAIN (interval spans 0)"
+    },
+    "projection": {
+     "ci_bonferroni": [
+      -0.0014,
+      0.00099
+     ],
+     "coef": 0.105,
+     "gain": -0.00011,
+     "rows": 12393,
+     "test": 4037,
+     "verdict": "NO GAIN (interval spans 0)"
+    },
+    "rest_days": {
+     "ci_bonferroni": [
+      -0.00063,
+      0.001
+     ],
+     "coef": -0.043,
+     "gain": 0.00019,
+     "rows": 10912,
+     "test": 4048,
+     "verdict": "NO GAIN (interval spans 0)"
+    },
+    "season_level": {
+     "ci_bonferroni": [
+      -0.00216,
+      0.00113
+     ],
+     "coef": 0.121,
+     "gain": -0.00053,
+     "rows": 10912,
+     "test": 4048,
+     "verdict": "NO GAIN (interval spans 0)"
+    },
+    "sim_vs_price": {
+     "ci_bonferroni": [
+      -0.00036,
+      0.00151
+     ],
+     "coef": 0.062,
+     "gain": 0.00059,
+     "rows": 12393,
+     "test": 4037,
+     "verdict": "NO GAIN (interval spans 0)"
+    },
+    "vs_opponent": {
+     "ci_bonferroni": [
+      -0.00239,
+      0.00053
+     ],
+     "coef": 0.074,
+     "gain": -0.00085,
+     "rows": 4862,
+     "test": 2856,
+     "verdict": "NO GAIN (interval spans 0)"
+    }
+   },
+   "pairs": {
+    "opponents|opposite_direction|all": {
+     "ci95": [
+      -0.0164,
+      0.0762
+     ],
+     "diff": 0.0286,
+     "games": 237,
+     "if_independent": 0.387,
+     "joint": 0.4156,
+     "pairs": 6141
+    },
+    "opponents|opposite_direction|later_30pct": {
+     "ci95": [
+      -0.0668,
+      0.0083
+     ],
+     "diff": -0.0254,
+     "games": 63,
+     "if_independent": 0.3852,
+     "joint": 0.3599,
+     "pairs": 1570
+    },
+    "opponents|same_direction|all": {
+     "ci95": [
+      -0.0127,
+      0.0711
+     ],
+     "diff": 0.0287,
+     "games": 242,
+     "if_independent": 0.3877,
+     "joint": 0.4164,
+     "pairs": 6025
+    },
+    "opponents|same_direction|later_30pct": {
+     "ci95": [
+      -0.0438,
+      0.0331
+     ],
+     "diff": -0.0141,
+     "games": 70,
+     "if_independent": 0.3862,
+     "joint": 0.3721,
+     "pairs": 1521
+    },
+    "same_player|opposite_direction|all": {
+     "ci95": [
+      -0.0617,
+      0.039
+     ],
+     "diff": -0.0207,
+     "games": 123,
+     "if_independent": 0.3864,
+     "joint": 0.3657,
+     "pairs": 711
+    },
+    "same_player|opposite_direction|later_30pct": {
+     "ci95": [
+      -0.1305,
+      0.0717
+     ],
+     "diff": -0.0685,
+     "games": 36,
+     "if_independent": 0.3867,
+     "joint": 0.3182,
+     "pairs": 176
+    },
+    "same_player|same_direction|all": {
+     "ci95": [
+      0.0119,
+      0.1297
+     ],
+     "diff": 0.071,
+     "games": 141,
+     "if_independent": 0.381,
+     "joint": 0.452,
+     "pairs": 750
+    },
+    "same_player|same_direction|later_30pct": {
+     "ci95": [
+      -0.0229,
+      0.1093
+     ],
+     "diff": 0.0362,
+     "games": 38,
+     "if_independent": 0.3804,
+     "joint": 0.4167,
+     "pairs": 168
+    },
+    "teammates|opposite_direction|all": {
+     "ci95": [
+      -0.0462,
+      0.0829
+     ],
+     "diff": 0.0291,
+     "games": 223,
+     "if_independent": 0.387,
+     "joint": 0.4162,
+     "pairs": 4294
+    },
+    "teammates|opposite_direction|later_30pct": {
+     "ci95": [
+      -0.0433,
+      0.0231
+     ],
+     "diff": -0.006,
+     "games": 63,
+     "if_independent": 0.3859,
+     "joint": 0.3799,
+     "pairs": 1274
+    },
+    "teammates|same_direction|all": {
+     "ci95": [
+      -0.0167,
+      0.0617
+     ],
+     "diff": 0.0251,
+     "games": 241,
+     "if_independent": 0.3858,
+     "joint": 0.4109,
+     "pairs": 4393
+    },
+    "teammates|same_direction|later_30pct": {
+     "ci95": [
+      -0.0658,
+      0.0163
+     ],
+     "diff": -0.0326,
+     "games": 69,
+     "if_independent": 0.386,
+     "joint": 0.3534,
+     "pairs": 1313
+    }
+   },
+   "rows": 13988,
+   "train_before": "2026-12-04"
+  }
+ },
  "rows": 24668
 }

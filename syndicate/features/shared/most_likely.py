@@ -12,7 +12,7 @@ where it helps, change `BLEND_WEIGHT` below for that cell only. Weather and rece
 rows this reads (the NFL engine has no roof or weather term at all, `findings_2026-12-24_nfl_total_vs_close.md`); they reach the
 sim's projection only through its rates, so they are covered by the sim cross-check and cannot be ranked on their own here.
 
-HONEST PRICES. A likely pick usually carries a short price. Each row shows the price at DraftKings / Fanatics, the hit rate that
+PRICE IS SECONDARY (the reader judges legs on accuracy for parlays). A likely pick usually carries a short price. Each row shows the price at DraftKings / Fanatics, the hit rate that
 price needs to break even, the consensus chance, the gap between them (usually negative: the books' margin), and how often past
 Suggested picks in the same price band really hit and returned (`most_likely_history.json`; those rows were picked for price
 edge, so they are not a random sample).
@@ -47,10 +47,11 @@ HISTORY_PATH = Path(__file__).with_name("most_likely_history.json")
 # gave a gain interval spanning 0, so none is set. Change one cell only with a new held-out result in `most_likely_history.json`.
 BLEND_WEIGHT: dict[str, float] = {}
 
-# Defaults the page lets the reader change. 60% floor: below it the line is closer to a coin flip than a likely hit. 88% cap:
-# above it the list fills with heavy alternate rungs at -700 that pay almost nothing and lose the whole stake on one miss.
-DEFAULT_MIN_PROB = 0.60
-DEFAULT_MAX_PROB = 0.88
+# Defaults the page lets the reader change. The reader builds parlays and same-game parlays and judges legs on ACCURACY, not value,
+# so the range is the likely-leg range, 70% to 95%. Below 70% a leg is nearer a coin flip; above 95% almost nothing is left to choose
+# between, and four 95% legs still only hit 81% of the time.
+DEFAULT_MIN_PROB = 0.70
+DEFAULT_MAX_PROB = 0.95
 MIN_BOOKS_GAME = 4
 MIN_BOOKS_PROP = 3
 SIM_GAP = 0.05  # sim and market differ by at least this much -> flagged
@@ -86,11 +87,22 @@ def family_of(row: Mapping[str, Any]) -> str:
     return "game_main"
 
 
-def history_for(family: str, p: float) -> dict[str, Any] | None:
-    """How past Suggested picks in the same family and probability band hit and returned."""
+def _in_band(band: Mapping[str, Any], p: float) -> bool:
+    return band["lo"] <= p < band["hi"] or (band["hi"] >= 1.0 and p >= band["lo"])
+
+
+def history_for(family: str, p: float, sport: str | None = None) -> dict[str, Any] | None:
+    """How past picks in the same probability band hit and returned. Prefers ALL graded props of the sport (`pool_bands`) over the
+    Suggested-only record, which was picked for price edge. `source` says which. `losing` flags a band with 100+ picks that returned < 0."""
+    pool = (history().get("pool_bands") or {}).get(f"{sport}|{family}")
+    pools = pool["bands"] if pool else []
+    for band in pools:
+        if _in_band(band, p):
+            return {**band, "thin": band["n"] < 100, "source": pool["source"], "losing": band["n"] >= 100 and (band.get("roi_pct") or 0) < 0}
     for band in (history().get("bands") or {}).get(family, []):
-        if band["lo"] <= p < band["hi"] or (band["hi"] >= 1.0 and p >= band["lo"]):
-            return {**band, "thin": band["n"] < 100}
+        if _in_band(band, p):
+            return {**band, "thin": band["n"] < 100, "source": "past Suggested picks (chosen for price edge)",
+                    "losing": band["n"] >= 100 and (band.get("roi_pct") or 0) < 0}
     return None
 
 
@@ -202,8 +214,46 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
     return out
 
 
+MOST_LIKELY_SUBDIR = "most_likely"
+MAX_WEB_GRID_BYTES = 20 * 1024 * 1024  # a bigger grid is never parsed on web (NBA's reached 44 MB); the worker's small file is read instead
+
+
+def candidates_path(sport: str, date_str: str) -> Path:
+    from syndicate.features.shared.refresh_state_store import data_root
+
+    return data_root() / MOST_LIKELY_SUBDIR / f"{sport}_{date_str}.json"
+
+
+def record_candidates(grid: Any, *, sport: str, date_str: str) -> dict[str, Any]:
+    """WORKER side, called from the book-grid build with the rows it already holds. Writes the small candidate file web reads.
+    Default on (a few hundred KB, no effect on any bet); `SYNDICATE_MOST_LIKELY=off` stops it. Never raises."""
+    import os
+
+    if os.environ.get("SYNDICATE_MOST_LIKELY", "on").strip().lower() in ("off", "0", "false", "no"):
+        return {"enabled": False}
+    try:
+        cands = build_candidates([r for r in grid if isinstance(r, Mapping)], sport)
+        path = candidates_path(sport, date_str)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"sport": sport, "date": date_str, "built_at": datetime.now(timezone.utc).isoformat(),
+                                   "candidates": cands}, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(path)
+        return {"enabled": True, "sport": sport, "date": date_str, "candidates": len(cands)}
+    except Exception as exc:  # a display feed must never break the grid build
+        return {"enabled": True, "error": f"{type(exc).__name__}: {exc}"[:160]}
+
+
+def _read_candidates(sport: str, date_str: str) -> list[dict[str, Any]] | None:
+    try:
+        doc = json.loads(candidates_path(sport, date_str).read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    return doc.get("candidates") if isinstance(doc, dict) else None
+
+
 def _load_sport(sport: str, dates: list[str]) -> list[dict[str, Any]]:
-    from syndicate.features.shared.book_grid_artifact import read_book_grid_artifact
+    from syndicate.features.shared.book_grid_artifact import book_grid_artifact_path, read_book_grid_artifact
 
     now = time.time()
     out: list[dict[str, Any]] = []
@@ -213,9 +263,15 @@ def _load_sport(sport: str, dates: list[str]) -> list[dict[str, Any]]:
         if hit and now - hit[0] < CACHE_SECONDS:
             out.extend(hit[1])
             continue
-        grid = read_book_grid_artifact(sport, date_str)
-        rows = build_candidates(list(grid.get("rows") or []), sport) if grid else []
-        del grid
+        rows = _read_candidates(sport, date_str)
+        if rows is None:
+            try:
+                too_big = book_grid_artifact_path(sport, date_str).stat().st_size > MAX_WEB_GRID_BYTES
+            except OSError:
+                too_big = False
+            grid = None if too_big else read_book_grid_artifact(sport, date_str)
+            rows = build_candidates(list(grid.get("rows") or []), sport) if grid else []
+            del grid
         _cache[key] = (now, rows)
         out.extend(rows)
     return out
@@ -252,10 +308,30 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
     for k, c in ranked[: max(1, min(limit, 500))]:
         c = dict(c)
         c["rungs_in_ladder"] = rungs[k]
-        c["history"] = history_for(c["family"], c["p"])
+        c["history"] = history_for(c["family"], c["p"], c["sport"])
         price = c["dk_fanatics"]
         c["gap_pts"] = round(100 * (c["p"] - price["break_even"]), 1) if price else None
         items.append(c)
     return {"enabled": True, "dates": dates, "min_prob": min_prob, "max_prob": max_prob, "kind": kind, "books": books,
             "count": len(items), "candidates_before_filter": len(picked), "picks": items,
-            "history_dates": history().get("dates"), "history_caveat": history().get("caveat")}
+            "history_dates": history().get("dates"), "history_caveat": history().get("caveat"),
+            "reliability": [b for b in history().get("legs", []) if b["n"] >= 100],
+            "pair_notes": pair_notes()}
+
+
+def pair_notes() -> list[dict[str, Any]]:
+    """Measured same-game pair readings (NBA props, graded sheet pool, both legs >= 55%): joint hit rate vs the product of the chances."""
+    out = []
+    pairs = ((history().get("prop_inputs") or {}).get("nba|prop") or {}).get("pairs") or {}
+    labels = {"same_player|same_direction": "Same player, both over (or both under)", "same_player|opposite_direction": "Same player, one over one under",
+              "teammates|same_direction": "Teammates, same direction", "teammates|opposite_direction": "Teammates, opposite direction",
+              "opponents|same_direction": "Opposing players, same direction", "opponents|opposite_direction": "Opposing players, opposite direction"}
+    for key, label in labels.items():
+        a, b = pairs.get(f"{key}|all"), pairs.get(f"{key}|later_30pct")
+        if a:
+            out.append({"label": label, "pairs": a["pairs"], "games": a["games"], "joint": a["joint"], "if_independent": a["if_independent"],
+                        "diff": a["diff"], "ci95": a["ci95"], "later_diff": b["diff"] if b else None,
+                        "later_ci95": b["ci95"] if b else None,
+                        "reading": ("move together" if a["ci95"][0] > 0 else "fight each other" if a["ci95"][1] < 0
+                                    else "cannot be told from independent")})
+    return out
