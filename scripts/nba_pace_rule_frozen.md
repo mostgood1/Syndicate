@@ -14,3 +14,8 @@ Graded on games that start on or after 2026-12-26 only (first tip that day). The
 - **Settlement:** the quarter's points from ESPN (overtime does not touch q1-q4).
 - **Pass bar for the forward test (read mid-January 2027):** at least 150 bets in at least 60 games, return after the vig above zero, and the lower end of the 95% range (bootstrap by game, 2,000 draws) above zero. Anything less: record-only, no stake.
 - **Return:** flat 1 unit per bet, American price as quoted; no vig removal; no line shopping.
+
+## Addendum 2026-12-25 (a fact, not a rule change)
+Fanatics has no NBA quarter-total quotes in our log (quarter books present: fanduel, draftkings, hardrockbet, betrivers, bovada, espnbet, betmgm, pinnacle), so "DraftKings, else Fanatics" means DraftKings only.
+In-sample price check at DraftKings (scripts/nba_pace_rule_grade_results_2026-12-25.txt): the frozen rule loses to the vig (115 bets, 84 games, return -11.8% per unit, 95% range -30.0% to +6.3%);
+taking the first quote after the signal instead of the second: 662 bets, 265 games, win 48.9% vs 53.3% break-even, return -8.4% [-15.0%, -2.0%]. The forward test therefore stays RECORD-ONLY (no stake) unless it clears the pass bar above.
