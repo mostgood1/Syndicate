@@ -69,3 +69,66 @@ def scenario_ask():
     res["id"] = qid
     _log(_log_entry(qid, question, choice, res))
     return jsonify(res)
+
+
+_SNAP: dict = {}
+
+
+def _snapshot(sport: str = "nfl") -> tuple[dict | None, float | None]:
+    """The worker's snapshot (small file), cached on mtime. Returns (board, age_seconds)."""
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        p = Path(data_root()) / "scenario" / f"snapshot_{sport}.json"
+        st = p.stat()
+        if st.st_size > 8_000_000:
+            return None, None
+        hit = _SNAP.get(str(p))
+        if hit and hit[0] == st.st_mtime:
+            return hit[1], max(0.0, time.time() - st.st_mtime)
+        board = json.loads(p.read_text(encoding="utf-8"))
+        _SNAP.clear(); _SNAP[str(p)] = (st.st_mtime, board)
+        return board, max(0.0, time.time() - st.st_mtime)
+    except FileNotFoundError:
+        return None, None
+    except Exception as exc:  # noqa: BLE001
+        print(f"SCENARIO_SNAPSHOT_READ_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return None, None
+
+
+_NO_SNAPSHOT = ("No scenario snapshot is available: the snapshot worker has not written one. "
+                "Nothing is guessed or estimated in its place.")
+
+
+def _summary(g: dict) -> dict:
+    ok = [m for m in g.get("markets", []) if m.get("status") == "ok"]
+    leans = [m for m in ok if str((m.get("recommendation") or {}).get("action", "")).startswith("LEAN")]
+    top = ok[0] if ok else None
+    u = g.get("state_used") or {}
+    return {"event_id": g["event_id"], "home": g["home"], "away": g["away"], "status": g["status"], "commence": g.get("commence"),
+            "home_pts": u.get("home_pts"), "away_pts": u.get("away_pts"), "clock": u.get("clock") if g["status"] == "live" else None,
+            "possession": u.get("possession"), "down_distance": u.get("down_distance"),
+            "markets": len(ok), "leans": len(leans), "top": top.get("headline") if top else None,
+            "top_label": top.get("label") if top else None, "missing": g.get("missing"), "final": g.get("final")}
+
+
+@scenario_bp.route("/api/scenario/board")
+def scenario_board():
+    sport = str(request.args.get("sport") or "nfl").lower()
+    board, age = _snapshot(sport)
+    if board is None:
+        return jsonify({"ok": False, "missing": _NO_SNAPSHOT})
+    return jsonify({"ok": True, "sport": sport, "age_seconds": round(age or 0, 1), "source": board.get("source"),
+                    "built_at": board.get("built_at"), "stale": (age or 0) > 180,
+                    "games": [_summary(g) for g in board.get("games", [])]})
+
+
+@scenario_bp.route("/api/scenario/game/<event_id>")
+def scenario_game(event_id: str):
+    sport = str(request.args.get("sport") or "nfl").lower()
+    board, age = _snapshot(sport)
+    if board is None:
+        return jsonify({"ok": False, "missing": _NO_SNAPSHOT})
+    g = next((x for x in board.get("games", []) if x.get("event_id") == event_id), None)
+    if g is None:
+        return jsonify({"ok": False, "missing": "That game is not in the latest snapshot."}), 404
+    return jsonify({"ok": True, "age_seconds": round(age or 0, 1), "stale": (age or 0) > 180, "source": board.get("source"), "game": g})

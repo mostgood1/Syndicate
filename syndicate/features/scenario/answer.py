@@ -254,28 +254,29 @@ def answer(question: str, *, sport: str = "nfl", choice: dict | None = None, now
     if parsed.market == "total" and parsed.period is None and parsed.line is not None:
         segs = [s for s in mk.segments_with_line(grid, game["event_id"], "totals", parsed.line) if s in PERIOD_WINDOW_NFL]
         plausible = [s for s in ("full", "h1", "h2", "q1", "q2", "q3", "q4") if s in PERIOD_WINDOW_NFL and _plausible(s, parsed.line, t, home_pts + away_pts)]
-        pick = segs[0] if len(segs) == 1 else None
-        if pick:
-            parsed.period = pick
-            res["notes"].append(f"I read {parsed.line:g} as the {PERIOD_LABEL[pick]} total because that is the only total on the board at that number.")
-        else:
-            opts = [s for s in (segs or plausible)]
-            res["ok"] = False
-            res["clarify"].append({"field": "period", "question": f"Which total is {parsed.line:g}?",
-                                   "options": [{"label": PERIOD_LABEL[s].title() + " total", "value": s} for s in opts]})
-            return _finish(res, t0)
+        order = [x for x in ("full", "h1", "h2", "q1", "q2", "q3", "q4")]
+        cand = [x for x in order if x in (segs or plausible)] or ["full"]
+        pick = cand[0]
+        parsed.period = pick
+        res["alternatives"] = [{"label": PERIOD_LABEL[x].title() + " total", "value": x, "field": "period"} for x in cand[1:]]
+        res["notes"].append(f"I read {parsed.line:g} as the {PERIOD_LABEL[pick]} total" + (
+            " because it is the only total on the board at that number." if len(segs) == 1 else
+            ", the likeliest match. Tap another reading below if that's wrong."))
     if parsed.market == "team_total" and parsed.period is None:
         parsed.period = "full"
     if parsed.market in ("spread", "moneyline"):
         return _margin_answer(res, parsed, home, away, t, home_pts, away_pts, sport, grid, game, t0)
+    if parsed.market in ("total", "team_total") and parsed.line is None:
+        from syndicate.features.scenario.board import main_line
+        row = main_line(mk.ladder(grid, game["event_id"], "totals", parsed.period or "full"))
+        if row:
+            parsed.line = float(row["line"])
+            parsed.period = parsed.period or "full"
+            res["notes"].append(f"No line given, so I used the board's middle {PERIOD_LABEL[parsed.period]} total, {parsed.line:g}.")
     if parsed.market not in ("total", "team_total") or parsed.line is None:
         res["ok"] = False
-        if parsed.line is None and parsed.market in ("total", "team_total"):
-            res["clarify"].append({"field": "line", "question": "What line? Type it (for example 14.5) or pick from the live ladder.",
-                                   "options": _ladder_options(grid, game["event_id"], parsed.period or "full")})
-        else:
-            res["clarify"].append({"field": "market", "question": "What kind of bet is this?",
-                                   "options": [{"label": "A total (over/under)", "value": "total"}, {"label": "A spread", "value": "spread"}, {"label": "Who wins", "value": "moneyline"}]})
+        res["clarify"].append({"field": "market", "question": "I couldn't find a market for that on the board. Pick one:",
+                               "options": [{"label": "Game total", "value": "total"}, {"label": "A spread", "value": "spread"}, {"label": "Who wins", "value": "moneyline"}]})
         return _finish(res, t0)
     period_key = parsed.period or "full"
     ws, we = PERIOD_WINDOW_NFL[period_key]

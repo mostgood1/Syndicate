@@ -125,10 +125,11 @@ def test_pregame_total_read_from_schedule_file(tmp_path, monkeypatch):
     assert pregame.lookup("Kansas City Chiefs", "Houston Texans", "2026-12-25T01:15:54Z") is None
 
 
-def test_unclear_period_asks_back():
+def test_unclear_period_picks_likeliest_and_offers_the_others():
     r = _ask("PHI HOU over 20.5")
-    assert not r["ok"] and r["clarify"][0]["field"] == "period"
-    assert all("value" in o for o in r["clarify"][0]["options"])
+    assert r["ok"] and not r["clarify"]
+    assert r["parsed"]["period"] in ("full", "h1", "h2", "q1", "q2", "q3", "q4")
+    assert any("likeliest" in n or "only total" in n for n in r["notes"])
 
 
 def test_line_outside_fresh_ladder_warns_it_predates_the_score():
@@ -179,3 +180,78 @@ def test_prop_answer_uses_state_expectation_and_never_beyond_lean(tmp_path, monk
          mock.patch.object(A, "_props_index", return_value=pidx):
         r2 = A.answer("CJ Stroud passing yards over 215.5 Q2 10:00 HOU 14 PHI 3")
     assert not r2["ok"] and r2.get("needs_input") == "so_far"
+
+
+# ---- automatic board: nothing may need to be typed -------------------------------------------------
+
+FIXTURE = Path(__file__).parent / "fixtures" / "scenario_replay" / "hou_phi_2026-12-25T0141Z.json"
+
+
+def _replay_board():
+    from syndicate.features.scenario.board import build_board
+    from syndicate.features.scenario.sources import replay_sources
+    src = replay_sources(str(FIXTURE))
+    return build_board(src)
+
+
+def test_board_fills_every_field_from_recorded_sources_with_nothing_typed():
+    board = _replay_board()
+    assert len(board["games"]) == 1
+    g = board["games"][0]
+    assert g["status"] == "live" and not g.get("missing"), g.get("missing")
+    u = g["state_used"]
+    # game, score, clock, possession, pregame total all present without any input
+    for k in ("home_pts", "away_pts", "clock", "pregame_total", "pregame_total_source", "possession", "down_distance"):
+        assert u.get(k) not in (None, ""), f"{k} had to be typed"
+    assert (u["away_pts"], u["home_pts"], u["clock"]) == (7, 0, "Q1 2:45")
+    assert u["pregame_total"] == 35.5 and "nflverse" in u["pregame_total_source"]
+    assert g["script"] and g["projected_script"]
+    ok = [m for m in g["markets"] if m["status"] == "ok"]
+    assert len(ok) >= 6
+    for m in ok:
+        assert m["recommendation"]["action"], m
+        if m["kind"] == "total":
+            # line, price and the price's age are all read, never asked for
+            assert m["line"] is not None and m["price_age_seconds"] is not None
+            assert any(o["price"] is not None for o in m["recommendation"]["options"])
+            assert m["similar"]["effective_games"] > 0
+    assert not any("clarify" in m for m in ok)
+    # the already-decided Q1 5.5 line (7 points in) is not offered as a bet
+    assert any("1st quarter" in d["label"].lower() for d in g["decided"])
+    # ranking: leans, if any, come first
+    acts = [str(m["recommendation"]["action"]).startswith("LEAN") for m in ok]
+    assert acts == sorted(acts, reverse=True)
+
+
+def test_board_says_plainly_when_live_data_is_missing():
+    from syndicate.features.scenario.board import Sources, build_game
+    from syndicate.features.scenario.sources import replay_sources
+    src = replay_sources(str(FIXTURE))
+    bare = Sources(grid=src.grid, state_for=lambda g: {"in_progress": True, "final": False, "period": 1, "clock_seconds": None,
+                                                        "home_pts": None, "away_pts": None},
+                   pregame_for=src.pregame_for, index=src.index)
+    g = build_game(src.grid["cards"][0] and {"event_id": "3f226ec5402c6ec4d84a59be80c2fa67", "home": "Philadelphia Eagles",
+                                             "away": "Houston Texans", "commence": None}, bare)
+    assert g["missing"] and "can't price" in g["missing"][0] and not g["markets"]
+    nogrid = Sources(grid={"cards": []}, state_for=src.state_for, pregame_for=src.pregame_for, index=src.index)
+    g2 = build_game({"event_id": "x", "home": "Philadelphia Eagles", "away": "Houston Texans"}, nogrid)
+    assert g2["status"] == "live" or g2["status"] == "soon"
+
+
+def test_board_endpoints_read_the_snapshot_and_report_a_missing_one(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    from syndicate.app import app
+    from syndicate.blueprints import scenario as sb
+    sb._SNAP.clear()
+    c = app.test_client()
+    r = c.get("/api/scenario/board").get_json()
+    assert r["ok"] is False and "Nothing is guessed" in r["missing"]
+    board = _replay_board(); board["source"] = "replay"
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "snapshot_nfl.json").write_text(json.dumps(board, default=str))
+    sb._SNAP.clear()
+    r = c.get("/api/scenario/board").get_json()
+    assert r["ok"] and r["games"][0]["status"] == "live" and r["games"][0]["away_pts"] == 7 and r["games"][0]["leans"] >= 0
+    g = c.get("/api/scenario/game/3f226ec5402c6ec4d84a59be80c2fa67").get_json()
+    assert g["ok"] and g["game"]["markets"] and not g["stale"]
+    assert c.get("/api/scenario/game/nope").status_code == 404

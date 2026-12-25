@@ -1,0 +1,36 @@
+"""Where a board's inputs come from: the live readers (worker) or a recorded fixture (replay)."""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+from syndicate.features.scenario import answer as A
+from syndicate.features.scenario import market as mk
+from syndicate.features.scenario import state as st
+from syndicate.features.scenario.board import Sources
+
+
+def live_sources(sport: str = "nfl") -> Sources:
+    """Worker-side: the in-play grid, ESPN game state through the app's own reader, nflverse pregame line."""
+    from syndicate.features.scenario.pregame import lookup
+    grid, meta = mk.latest_inplay_grid(sport)
+
+    def state_for(game):
+        raw = st.nfl_game_state(game["home"], game["away"])
+        return st.summarize(raw) if raw else None
+
+    def pregame_for(game):
+        return lookup(game["home"], game["away"], game.get("commence"))
+    return Sources(grid=grid, state_for=state_for, pregame_for=pregame_for, index=A._index(sport), now=time.time())
+
+
+def replay_sources(fixture_path: str, sport: str = "nfl") -> Sources:
+    fx = json.loads(Path(fixture_path).read_text())
+
+    def state_for(game):
+        return fx["states"].get(game["event_id"])
+
+    def pregame_for(game):
+        return fx["pregame"].get(game["event_id"])
+    return Sources(grid=fx["grid"], state_for=state_for, pregame_for=pregame_for, index=A._index(sport), now=time.time())
