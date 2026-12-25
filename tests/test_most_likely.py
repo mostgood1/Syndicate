@@ -458,3 +458,20 @@ def test_data_sources_report_stale_and_missing():
     ml._sources[("nba", "2026-12-26")] = {"source": "candidate file", "as_of": "2000-01-01T00:00:00+00:00"}
     assert ml.data_sources(["nba"], ["2026-12-26"])[0]["stale"]
     ml._sources.clear()
+
+
+def test_qb_stack_raises_joint_and_nba_stays_independent():
+    from syndicate.features.shared import most_likely as ml
+    def leg(sport, market, player, p, team="KC", ev="1"):
+        return {"sport": sport, "event_id": ev, "market": market, "player": player, "side": "over", "line": 1, "team": team,
+                "our_p": p, "p": p, "pick": f"{player} over", "dk_fanatics": None}
+    qb = leg("nfl", "player_pass_yds", "QB", 0.55)
+    wr = leg("nfl", "player_reception_yds", "WR", 0.55)
+    c = ml.combined([qb, wr])
+    assert c["stacks"] and c["chance"] > 0.55 * 0.55 + 0.03
+    assert abs(ml.joint_two(0.5, 0.5, 0.0) - 0.25) < 1e-3
+    other = dict(wr, team="BUF")
+    assert not ml.combined([qb, other])["stacks"]
+    a, b = leg("nba", "player_points", "A", 0.55), leg("nba", "player_assists", "B", 0.55)
+    c2 = ml.combined([a, b])
+    assert not c2["stacks"] and abs(c2["chance"] - 0.3025) < 1e-3

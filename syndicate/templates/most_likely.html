@@ -135,6 +135,7 @@
   function recsHtml() {
     if (!recs.length) { $("recs").innerHTML = ""; return; }
     $("recs").innerHTML = `<h2 style="margin:6px 0 0;font-size:17px">Suggested parlays</h2>` + recs.map((r, i) => `<div class="rec"><h3>${esc(r.label)}: all hit about ${pc(r.chance)}${r.estimate ? " (estimate)" : ""}</h3>
+      ${(r.stacks || []).map((k) => `<div class="price">Stack: ${esc(k.legs.join(" with "))}. ${esc(k.note)} Our joint chance ${pc(k.joint)} (${pc(k.if_independent)} if independent). Fair price ${esc(r.fair_price || "")}. No proven edge.</div>`).join("")}
       <ul>${r.legs.map((p) => `<li>${legLine(p)}${p.sim_view ? ` <span class="flag ${p.sim_view}">${SIM[p.sim_view]}</span>` : ""}${p.history ? ` <span class="price ${p.history.losing ? "low" : ""}">past ${esc(FAM[p.family])} here hit ${pc(p.history.hit)} (${p.history.n})</span>` : ""}${p.estimated ? ` <span class="price">estimated chance</span>` : ""}</li>`).join("")}</ul>
       <div class="meta">Each leg you add: ${(r.cost_per_leg || []).map((s) => `${s.legs} ${s.legs === 1 ? "leg" : "legs"} ${pc(s.chance)}`).join(" → ")}. Weakest leg: ${esc(r.weakest)} (${pc(r.weakest_chance)}).${r.swap ? ` Swap idea: ${esc(r.swap.pick)} (${pc(r.swap.chance)}, ${esc(r.swap.matchup)}) lifts the ticket to ${pc(r.swap.new_ticket_chance)}.` : ""}</div>
       <div class="meta">${r.price ? esc(r.price.note) + ` About ${esc(r.price.american)} at ${esc(r.price.book)}.` : "No single-book price."}</div>

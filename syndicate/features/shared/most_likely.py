@@ -22,6 +22,7 @@ keeps only the small candidate list, and caches it for CACHE_SECONDS. No simulat
 """
 from __future__ import annotations
 
+import math
 import json
 import time
 from collections.abc import Mapping
@@ -287,6 +288,7 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
             out.append({
                 "our_p": None, "our_status": "not enough proof yet",
                 "sport": sport, "family": family, "market": row.get("market"), "player": row.get("player_name"),
+                "team": row.get("team") or row.get("team_abbr"),
                 "pick": _pick_label(row, side), "side": side, "line": row.get("line"),
                 "event_id": row.get("event_id"), "matchup": game.get("matchup") or
                 f"{row.get('away_team')} @ {row.get('home_team')}", "commence_time": commence,
@@ -417,6 +419,7 @@ def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None
         out.append({
             "our_p": our_p, "our_status": "calibrated, flat (rarely above 60%)" if our_p is not None else "not enough proof yet",
             "sport": sport, "family": "prop", "market": row.get("market"), "player": row.get("player"),
+            "team": row.get("team"),
             "pick": f"{row.get('player')} {side} {float(row['line']):g} {str(row.get('market') or '').replace('player_', '').replace('_', ' ')}",
             "side": side, "line": row.get("line"), "event_id": row.get("event_id"),
             "matchup": matchup_of.get(str(row.get("event_id"))) or f"{row.get('team')} vs {row.get('opponent')}", "commence_time": ct, "p": round(p_market, 4),
@@ -624,6 +627,54 @@ def _conflicts(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
     return True  # two game-line legs in one game
 
 
+# NFL stacks measured on games the file was not fitted on (findings_2026-12-25_sgp_file_on_unseen_games.md): a quarterback's passing
+# yards with a teammate's receiving yards (rho +0.33) and passing attempts with receptions (+0.31). Everything else reads independent.
+QB_STACKS = {("player_pass_yds", "player_reception_yds"): 0.33, ("player_pass_attempts", "player_receptions"): 0.31}
+
+
+def _phi(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def _norm_ppf(p: float) -> float:
+    lo, hi = -8.0, 8.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if _phi(mid) < p else (lo, mid)
+    return (lo + hi) / 2
+
+
+def joint_two(pa: float, pb: float, rho: float) -> float:
+    """P(both) for two yes/no legs whose underlying amounts move together with correlation rho (normal link, Owen-style numeric sum)."""
+    a, b = _norm_ppf(1 - pa), _norm_ppf(1 - pb)
+    n, lo, hi = 800, a, 8.0
+    h = (hi - lo) / n
+    sd = math.sqrt(1 - rho * rho)
+    tot = 0.0
+    for i in range(n + 1):
+        x = lo + i * h
+        w = 0.5 if i in (0, n) else 1.0
+        tot += w * math.exp(-x * x / 2) / math.sqrt(2 * math.pi) * (1 - _phi((b - rho * x) / sd))
+    return tot * h
+
+
+def qb_stacks(legs: list[Mapping[str, Any]]) -> list[tuple[Mapping[str, Any], Mapping[str, Any], float]]:
+    """NFL pairs in one game that the unseen-games check showed really move together: both over, the quarterback's passing leg with a
+    teammate's receiving leg. Needs both teams known; if not, the pair is left independent."""
+    out = []
+    for i, a in enumerate(legs):
+        for b in legs[i + 1:]:
+            if a.get("sport") != "nfl" or a["sport"] != b.get("sport") or a["event_id"] != b["event_id"]:
+                continue
+            if a.get("side") != "over" or b.get("side") != "over" or not a.get("team") or a.get("team") != b.get("team"):
+                continue
+            for x, y in ((a, b), (b, a)):
+                rho = QB_STACKS.get((str(x.get("market")), str(y.get("market"))))
+                if rho:
+                    out.append((x, y, rho))
+    return out
+
+
 def combined(legs: list[Mapping[str, Any]]) -> dict[str, Any]:
     """Combined chance of a parlay. Legs in different games multiply. Legs in one game are multiplied too and labelled an ESTIMATE:
     the only pair measured to move together is the same player, same direction (not built here: one leg per player)."""
@@ -636,6 +687,20 @@ def combined(legs: list[Mapping[str, Any]]) -> dict[str, Any]:
     for leg in legs:
         games[(leg["sport"], leg["event_id"])] = games.get((leg["sport"], leg["event_id"]), 0) + 1
     same_game = sum(1 for n in games.values() if n > 1)
+    stacks = []
+    used: set[str] = set()
+    for qb, rx, rho in qb_stacks(legs):
+        if leg_key(qb) in used or leg_key(rx) in used:
+            continue
+        used |= {leg_key(qb), leg_key(rx)}
+        pa, pb = float(qb["our_p"]), float(rx["our_p"])
+        j = joint_two(pa, pb, rho)
+        p *= j / (pa * pb)
+        pma, pmb = float(qb["p"]), float(rx["p"])
+        pm *= joint_two(pma, pmb, rho) / (pma * pmb)
+        stacks.append({"legs": [qb.get("pick"), rx.get("pick")], "rho": rho, "joint": round(j, 4), "if_independent": round(pa * pb, 4),
+                       "note": "Quarterback and his receiver: measured to help each other on games the file was not fitted on. "
+                               "The book usually shaves its same-game price for this, so compare its price with the fair price shown."})
     books = {(leg.get("dk_fanatics") or {}).get("book") for leg in legs}
     price = None
     if legs and len(books) == 1 and None not in books:
@@ -645,7 +710,8 @@ def combined(legs: list[Mapping[str, Any]]) -> dict[str, Any]:
         price = {"book": books.pop(), "decimal": round(dec, 3), "american": decimal_to_american_str(dec), "break_even": round(1 / dec, 4),
                  "note": "Legs multiplied at one book. A sportsbook's own same-game parlay price will differ." if same_game else
                          "Legs multiplied at one book; the book's own parlay price may differ."}
-    return {"n_legs": len(legs), "chance": round(p, 4), "market_chance": round(pm, 4), "same_game_groups": same_game, "estimate": bool(same_game), "price": price}
+    return {"n_legs": len(legs), "chance": round(p, 4), "market_chance": round(pm, 4), "same_game_groups": same_game, "estimate": bool(same_game), "price": price, "stacks": stacks,
+            "fair_price": (decimal_to_american_str(1 / p) if 0 < p < 1 else None)}
 
 
 def decimal_to_american_str(dec: float) -> str:
