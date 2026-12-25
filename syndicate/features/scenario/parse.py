@@ -23,6 +23,13 @@ PERIOD_LABEL = {"full": "full game", "h1": "1st half", "h2": "2nd half",
                 "q1": "1st quarter", "q2": "2nd quarter", "q3": "3rd quarter", "q4": "4th quarter"}
 PERIOD_WINDOW_NFL = {"full": (0, 3600), "h1": (0, 1800), "h2": (1800, 3600),
                      "q1": (0, 900), "q2": (900, 1800), "q3": (1800, 2700), "q4": (2700, 3600)}
+PERIOD_WINDOW_NBA = {"full": (0, 2880), "h1": (0, 1440), "h2": (1440, 2880),
+                     "q1": (0, 720), "q2": (720, 1440), "q3": (1440, 2160), "q4": (2160, 2880)}
+
+
+def windows(length: int) -> dict:
+    """Period windows in elapsed regulation seconds for a game of `length` seconds (3600 football, 2880 basketball)."""
+    return PERIOD_WINDOW_NBA if int(length) == 2880 else PERIOD_WINDOW_NFL
 
 
 @dataclass

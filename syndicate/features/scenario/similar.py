@@ -22,6 +22,7 @@ import numpy as np
 STEP = 30
 BANDWIDTH = {"pace": 5.0, "margin": 7.0, "total": 4.0}
 SHRINK_M = 30.0  # pseudo-games of unconditional distribution mixed in
+BANDWIDTH_NBA = {"pace": 10.0, "margin": 10.0, "total": 10.0}  # first guess; tuned in scripts/backtest_scenario_similar.py --sport nba
 SCALE_BETA = 1.0  # remaining points are rescaled by (pregame total / that game's pregame total) ** beta (fitted; see backtest)
 
 
@@ -33,17 +34,18 @@ class Index:
     total: np.ndarray
     h: np.ndarray  # (games, checkpoints)
     a: np.ndarray
+    length: int = 3600     # regulation seconds: 3600 football, 2880 basketball
 
     @classmethod
     def from_json(cls, blob: dict) -> "Index":
         g = blob["games"]
         return cls([x["id"] for x in g], np.array([x["season"] for x in g]),
                    np.array([x["spread"] for x in g], float), np.array([x["total"] for x in g], float),
-                   np.array([x["h"] for x in g], float), np.array([x["a"] for x in g], float))
+                   np.array([x["h"] for x in g], float), np.array([x["a"] for x in g], float), int(blob.get("length", 3600)))
 
     def subset(self, mask: np.ndarray) -> "Index":
         return Index([i for i, m in zip(self.ids, mask) if m], self.season[mask], self.spread[mask],
-                     self.total[mask], self.h[mask], self.a[mask])
+                     self.total[mask], self.h[mask], self.a[mask], self.length)
 
 
 @lru_cache(maxsize=4)
@@ -51,13 +53,13 @@ def load_index(path: str, mtime: float = 0.0) -> Index:
     return Index.from_json(json.loads(Path(path).read_text()))
 
 
-def _col(t: float) -> int:
-    return int(min(3600, max(0, round(t / STEP) * STEP)) // STEP)
+def _col(t: float, length: int = 3600) -> int:
+    return int(min(length, max(0, round(t / STEP) * STEP)) // STEP)
 
 
 def window_target(idx: Index, t: float, we: float, side: str) -> np.ndarray:
     """Points scored by `side` ('total'|'home'|'away'|'margin') between t and we, per game."""
-    c0, c1 = _col(t), _col(we)
+    c0, c1 = _col(t, idx.length), _col(we, idx.length)
     dh = idx.h[:, c1] - idx.h[:, c0]
     da = idx.a[:, c1] - idx.a[:, c0]
     return {"total": dh + da, "home": dh, "away": da, "margin": dh - da}[side]
@@ -87,8 +89,8 @@ def similar(idx: Index, *, t: float, we: float, home_pts: float, away_pts: float
             side: str = "total", shrink: float = SHRINK_M, bandwidth: dict | None = None,
             ws: float | None = None, beta: float | None = None) -> Dist:
     """Distribution of `side` points in [max(t, ws), we] given the state at clock `t`."""
-    bw = bandwidth or BANDWIDTH
-    c0 = _col(t)
+    bw = bandwidth or (BANDWIDTH if idx.length == 3600 else BANDWIDTH_NBA)
+    c0 = _col(t, idx.length)
     y = window_target(idx, max(t, ws if ws is not None else t), we, side)
     b = SCALE_BETA if beta is None else beta
     if b and side != "margin":
@@ -96,8 +98,8 @@ def similar(idx: Index, *, t: float, we: float, home_pts: float, away_pts: float
     tot = idx.h[:, c0] + idx.a[:, c0]
     mar = idx.h[:, c0] - idx.a[:, c0]
     # pace deviation: points scored beyond what the game's own pregame total implied by this clock
-    pace_c = tot - idx.total * (c0 * STEP / 3600.0)
-    pace_q = (home_pts + away_pts) - pre_total * (c0 * STEP / 3600.0)
+    pace_c = tot - idx.total * (c0 * STEP / float(idx.length))
+    pace_q = (home_pts + away_pts) - pre_total * (c0 * STEP / float(idx.length))
     d2 = ((pace_c - pace_q) / bw["pace"]) ** 2 + ((np.abs(mar) - abs(home_pts - away_pts)) / bw["margin"]) ** 2 \
         + ((idx.total - pre_total) / bw["total"]) ** 2
     w = np.exp(-0.5 * d2)

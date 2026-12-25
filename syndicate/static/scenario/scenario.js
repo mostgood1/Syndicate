@@ -8,7 +8,9 @@
   function ago(s) { return s < 90 ? Math.round(s) + "s ago" : (s / 60).toFixed(1) + " min ago"; }
   var view = $("scView"), openMarket = null, timer = null;
 
-  function get(url) { return fetch(url).then(function (r) { return r.json(); }); }
+  var SPORT = (new URLSearchParams(location.search).get("sport") || "nfl").toLowerCase();
+  if (SPORT !== "nfl" && $("scForm")) $("scForm").hidden = true;     // the typed shortcut understands NFL teams only for now
+  function get(url) { return fetch(url + (url.indexOf("?") < 0 ? "?" : "&") + "sport=" + SPORT).then(function (r) { return r.json(); }); }
   function banner(text) { var b = $("scBanner"); b.textContent = ""; if (text) b.appendChild(el("div", "banner", text)); }
 
   function kickoff(iso) { if (!iso) return ""; var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); }
@@ -16,6 +18,9 @@
   function renderHome(r) {
     view.textContent = "";
     $("scHome").hidden = true; $("scTitle").textContent = "Games";
+    var tabs = el("div", "chips");
+    [["nfl", "NFL"], ["nba", "NBA"]].forEach(function (sp) { var a = el("a", null, sp[1]); a.href = "/scenario?sport=" + sp[0]; a.style.fontWeight = sp[0] === SPORT ? "700" : "400"; a.style.marginRight = "16px"; tabs.appendChild(a); });
+    view.appendChild(tabs);
     if (!r.ok) { banner(r.missing); return; }
     $("scAge").textContent = "Updated " + ago(r.age_seconds) + (r.source === "replay" ? " - REPLAY of recorded data" : "");
     banner(r.stale ? "This snapshot is " + ageText(r.age_seconds) + ", older than 3 minutes. Live numbers may be behind; check your book." : (r.source === "replay" ? "Replay mode: recorded prices and scores, not live." : ""));

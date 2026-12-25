@@ -17,7 +17,7 @@ import numpy as np
 from syndicate.features.scenario import answer as A
 from syndicate.features.scenario import market as mk
 from syndicate.features.scenario import state as st
-from syndicate.features.scenario.parse import PERIOD_LABEL, PERIOD_WINDOW_NFL
+from syndicate.features.scenario.parse import PERIOD_LABEL, windows
 from syndicate.features.scenario.similar import similar, window_target
 
 SEGMENTS = ("full", "h1", "h2", "q1", "q2", "q3", "q4")
@@ -64,7 +64,7 @@ def main_line(ladder: list[dict]) -> dict | None:
 
 def _market_total(period: str, row: dict, ctx: dict) -> dict:
     t, h, a = ctx["t"], ctx["home_pts"], ctx["away_pts"]
-    ws, we = PERIOD_WINDOW_NFL[period]
+    ws, we = windows(ctx["length"])[period]
     out = {"id": f"total_{period}", "kind": "total", "tier": 1, "label": f"{PERIOD_LABEL[period][0].upper()}{PERIOD_LABEL[period][1:]} total", "period": period}
     if t >= we:
         out.update(status="closed", note="over"); return out
@@ -86,7 +86,7 @@ def _market_total(period: str, row: dict, ctx: dict) -> dict:
     from syndicate.features.scenario.parse import Parsed
     pz = Parsed(question="", market="total", period=period, line=line)
     quote = A._quote_for(ctx["ladders"][period], line, pz)
-    rec = A._recommend(p_over, quote, sim, pz, period, "total", known, line, "nfl")
+    rec = A._recommend(p_over, quote, sim, pz, period, "total", known, line, ctx["sport"])
     def dist_for(hh, aa, tt):
         return similar(ctx["idx"], t=tt, we=we, home_pts=hh, away_pts=aa, pre_total=ctx["pre_total"], side="total", ws=ws)
     changes = A._what_changes(ctx["idx"], dist_for, ctx["home"], ctx["away"], t, we, h, a, known, line, "total", ctx["period"], ctx["clock_s"], p_over)
@@ -111,7 +111,7 @@ def _headline(rec, sim, line, period) -> str:
 
 def _market_margin(kind: str, row: dict | None, ctx: dict) -> dict | None:
     t, h, a = ctx["t"], ctx["home_pts"], ctx["away_pts"]
-    d = similar(ctx["idx"], t=t, we=3600, home_pts=h, away_pts=a, pre_total=ctx["pre_total"], side="margin")
+    d = similar(ctx["idx"], t=t, we=ctx["length"], home_pts=h, away_pts=a, pre_total=ctx["pre_total"], side="margin")
     cur = h - a
     w = d.weights
     p_win = float((w[(d.values + cur) > 0].sum() + 0.5 * w[(d.values + cur) == 0].sum()) / w.sum())
@@ -140,7 +140,8 @@ def _projected_script(ctx: dict) -> list[str]:
     idx, pre = ctx["idx"], ctx["pre_total"]
     out = []
     period = ctx["period"]
-    nxt = [("the rest of this quarter", period * 900), ("the rest of the half", 1800 if t < 1800 else 3600), ("the rest of the game", 3600)]
+    L = ctx["length"]
+    nxt = [("the rest of this quarter", period * (L // 4)), ("the rest of the half", L // 2 if t < L // 2 else L), ("the rest of the game", L)]
     seen = set()
     for lab, we in nxt:
         if we <= t or we in seen:
@@ -148,8 +149,8 @@ def _projected_script(ctx: dict) -> list[str]:
         seen.add(we)
         d = similar(idx, t=t, we=we, home_pts=h, away_pts=a, pre_total=pre, side="total")
         out.append(f"{lab[0].upper() + lab[1:]}: about {d.mean():.0f} more points (middle 80%: {d.quantile(0.1):.0f} to {d.quantile(0.9):.0f}) from {d.ess:.0f} similar games.")
-    dm = similar(idx, t=t, we=3600, home_pts=h, away_pts=a, pre_total=pre, side="margin")
-    dt = similar(idx, t=t, we=3600, home_pts=h, away_pts=a, pre_total=pre, side="total")
+    dm = similar(idx, t=t, we=L, home_pts=h, away_pts=a, pre_total=pre, side="margin")
+    dt = similar(idx, t=t, we=L, home_pts=h, away_pts=a, pre_total=pre, side="total")
     fin_total = h + a + dt.mean()
     fin_margin = (h - a) + dm.mean()
     lead = ctx["home"] if fin_margin > 0 else ctx["away"]
@@ -169,7 +170,9 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
         view["final"] = {"home_pts": live.get("home_pts"), "away_pts": live.get("away_pts")}
         return view
     period = live.get("period") if status == "live" else 1
-    clock_s = live.get("clock_seconds") if status == "live" else 900
+    L = 3600 if sport == "nfl" else 2880
+    PL = L // 4
+    clock_s = live.get("clock_seconds") if status == "live" else PL
     h, a = (live.get("home_pts"), live.get("away_pts")) if status == "live" else (0, 0)
     if status == "live" and (period is None or clock_s is None or h is None or a is None):
         view["missing"] = ["The live feed has this game in progress but did not give a score or clock, so I can't price it."]
@@ -177,18 +180,19 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
     if period and period > 4:
         view["missing"] = ["Overtime: the similar-games index covers regulation only, so I won't price this."]
         return view
-    t = st.nfl_elapsed(period, clock_s)
+    t = min(L, (int(period) - 1) * PL + (PL - int(clock_s)))
     used = {"source": "live record" if status == "live" else "pregame (kickoff)", "period": period, "clock_seconds": clock_s,
-            "clock": A._fmt_clock(period, clock_s) if status == "live" else "kickoff", "home_pts": h, "away_pts": a, "elapsed": t,
+            "clock": A._fmt_clock(period, clock_s) if status == "live" else "kickoff", "home_pts": h, "away_pts": a, "elapsed": t, "length": L,
             "down_distance": live.get("down_distance"), "possession": live.get("possession_text")}
     pre_total = pg.get("total")
     pre_src = f'nflverse schedule line ({pg.get("gameday")})' if pre_total else None
     ladders = {p: mk.ladder(src.grid, eid, "totals", p) for p in SEGMENTS}
     if not pre_total:
         mid = [r["line"] for r in ladders["full"] if r["line"] is not None]
-        if mid and 0 < t < 3300:
+        if mid and 0 < t < L - 300:
             ll_ = sorted(mid)[len(mid) // 2]
-            pre_total, pre_src = round(max(30.0, min(60.0, (ll_ - h - a) * 3600.0 / (3600 - t))), 1), "inferred from the live full-game total"
+            lo_hi = (30.0, 60.0) if sport == "nfl" else (180.0, 270.0)
+            pre_total, pre_src = round(max(lo_hi[0], min(lo_hi[1], (ll_ - h - a) * float(L) / (L - t))), 1), "inferred from the live full-game total"
         else:
             pre_total, pre_src = A.LEAGUE_PRE_TOTAL["nfl"], "league average (no schedule line found)"
             view["warnings"].append("No pregame total found for this game; used the league average.")
@@ -196,7 +200,7 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
     view["state_used"] = used
     ctx = {"t": t, "home_pts": h, "away_pts": a, "period": period, "clock_s": clock_s, "used": used, "home": home, "away": away,
            "by_h": live.get("home_by_period") or [], "by_a": live.get("away_by_period") or [], "idx": src.index,
-           "pre_total": pre_total, "ladders": ladders}
+           "pre_total": pre_total, "ladders": ladders, "length": L, "sport": sport}
     view["script"] = A._script(used, home, away, ctx["by_h"], ctx["by_a"], pre_total, t, h, a, live)
     view["projected_script"] = _projected_script(ctx)
     if pg.get("spread") is not None:
@@ -225,7 +229,7 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
     if mk.ladder(src.grid, eid, "h2h", "full"):
         markets.append(_market_margin("moneyline", None, ctx))
     markets = [m for m in markets if m]
-    if status == "live" and getattr(src, "box_for", None) is not None:
+    if sport == "nfl" and status == "live" and getattr(src, "box_for", None) is not None:
         try:
             from syndicate.features.scenario.props_answer import prop_markets
             pm, why = prop_markets(game, src.grid, t=t, home_pts=h, away_pts=a, home=home, away=away, box_rows=src.box_for(game),

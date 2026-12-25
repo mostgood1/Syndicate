@@ -354,9 +354,37 @@ def test_grader_scores_logged_total_views_against_final_linescores():
     import importlib.util
     spec = importlib.util.spec_from_file_location("grader", str(Path(__file__).resolve().parents[1] / "scripts" / "grade_scenario_views.py"))
     g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)
-    final = {"home_linescores": [3, 7, 0, 7], "away_linescores": [7, 0, 3, 0]}      # h1 total 17, full 27
+    final = {"home_linescores": [3, 7, 0, 7], "away_linescores": [7, 0, 3, 0], "status": "Final"}      # h1 total 17, full 27
     views = [{"kind": "total", "period": "h1", "line": 14.5, "side": "over", "p": 0.6, "market_p": 0.5, "market": "total_h1", "event_id": "e"},
              {"kind": "total", "period": "full", "line": 27.0, "side": "under", "p": 0.55, "market_p": 0.5, "market": "total_full", "event_id": "e"},   # push: dropped
              {"kind": "total", "period": "full", "line": 30.5, "side": "over", "p": 0.55, "market_p": 0.5, "market": "total_full", "event_id": "e"}]
     r = g.grade(views, final)
     assert [x["won"] for x in r] == [True, False] and len(r) == 2
+
+
+def test_nba_board_builds_with_48_minute_windows_and_never_leans(monkeypatch):
+    """Synthetic NBA state on the recorded grid's shape (lines scaled to NBA size): proves length-2880 windows, no lean, numbers only."""
+    import copy
+    import numpy as np
+    from syndicate.features.scenario.board import Sources, build_game
+    from syndicate.features.scenario.similar import Index
+    fx = json.loads(FIXTURE.read_text())
+    grid = copy.deepcopy(fx["grid"])
+    for c in grid["cards"]:
+        if c.get("market") == "totals" and c.get("line") is not None:
+            c["line"] = round(float(c["line"]) * 5.5 - 0.5, 1) + 0.5
+    rng = np.random.default_rng(7)
+    n, L = 400, 97
+    inc = rng.poisson(1.9, size=(n, L - 1)); inc2 = rng.poisson(1.9, size=(n, L - 1))
+    h = np.concatenate([np.zeros((n, 1)), np.cumsum(inc, 1)], 1); a = np.concatenate([np.zeros((n, 1)), np.cumsum(inc2, 1)], 1)
+    idx = Index([str(i) for i in range(n)], np.full(n, 2025), np.zeros(n), np.full(n, 224.0) + rng.normal(0, 8, n), h, a, 2880)
+    state = {"event_id": "x", "period": 2, "clock_seconds": 300, "home_pts": 55, "away_pts": 52, "home_by_period": [28, 27], "away_by_period": [25, 27],
+             "in_progress": True, "final": False, "status": "In Progress"}
+    src = Sources(grid=grid, state_for=lambda g: state, pregame_for=lambda g: {"total": 224.5, "spread": 3.0, "gameday": "2026-12-25"}, index=idx, now=1.0)
+    g = build_game({"event_id": "3f226ec5402c6ec4d84a59be80c2fa67", "home": "Boston Celtics", "away": "Miami Heat", "commence": None}, src, "nba")
+    assert g["state_used"]["length"] == 2880 and g["state_used"]["elapsed"] == 1140
+    ms = [m for m in g["markets"] if m["kind"] == "total"]
+    assert ms and not any(str((m["recommendation"] or {}).get("action", "")).startswith("LEAN") for m in g["markets"] if m.get("recommendation"))
+    q3 = [m for m in ms if m["id"] == "total_q3"]
+    assert not q3 or q3[0]["similar"]["points_already_in_window"] == 0
+    assert "angles" in g and g["angles"] is None            # NFL-only angles are not shown for NBA

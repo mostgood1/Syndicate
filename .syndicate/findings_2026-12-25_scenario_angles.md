@@ -30,3 +30,19 @@ players who do not play. Zero-final rate: receptions 12.4% (was 0.0%), pass yard
 Pregame vs 2,002 recorded 2025 lines: log loss market 0.6858, model 0.7357 (old index 0.7879 on 1,926 lines). By stat (new): receptions
 0.705 vs market 0.679; receiving yards 0.730 vs 0.693; rushing yards 0.825 vs 0.689 (held off page); passing yards 0.774 vs 0.690.
 Props still never lean. Not redone: the in-game calibration map (props_calibration.json) was fitted on the old index.
+
+## Unit matchups (2026-12-25, follow-up PR)
+`scripts/build_scenario_matchup_table.py` + `scripts/fit_scenario_matchup_angles.py`: per team-game epa per pass / rush / red zone and
+pressure rate (sack or QB hit per dropback), 2016-2026, rolling last 8 games as-of kickoff (shrunk, league-centred), each offense
+joined with the defense it faces. 6 angles (pass, rush, red zone, pass protection vs pass rush, pass defenses alone, pass offenses
+alone), 2,559 games 2017-2025, leave-one-season-out, 11 models. Held-out error 175.767 market alone vs 175.743 with all six:
+nothing beyond the closing total (pressure_matchup the only one that helped in 7 of 10 seasons, +0.04). Not tested: participation-based
+on-field combinations, individual receiver-vs-corner matchups (needs coverage assignments the free data does not have).
+
+## Prop angles vs recorded 2025 lines (2026-12-25; rule in `scripts/test_prop_angles_vs_market.py` docstring, written before the run)
+2,022 (player, stat, week) rows. Extension of the market chance by (a) how much the opposing defense has allowed of that stat over its last
+8 games, league-centred, and (b) a top-2 teammate / QB1 listed Out or Doubtful on the pregame injury report (flag fires on 17% of rows;
+a first version using "no stats that week" fired on 60% and was discarded as unreadable). Leave-one-week-out held-out log loss gain, 10 fits:
+defense-allowed: pooled -0.0013, by stat -0.0012 / -0.0009 / -0.0013 / +0.0023 (rec yds, rec, rush yds, pass yds); teammate-out: pooled -0.0001,
+by stat +0.0002 / -0.0007 / -0.0018 / -0.0105. None passes the bar (>= +0.001 and better in >= 60% of weeks). Neither moves prop chances
+beyond the market. Not tested: live props (no recorded live prop outcomes to grade against), position-specific allowed (WR vs CB assignments).

@@ -18,12 +18,19 @@ WINDOW = {"full": (1, 2, 3, 4), "h1": (1, 2), "h2": (3, 4), "q1": (1,), "q2": (2
 
 
 def final_scores(states_path):
-    last = None
-    for line in Path(states_path).read_text().splitlines():
-        r = json.loads(line)
-        if r.get("status") == "Final" or "Final" in str(r.get("status")):
-            last = r
-    return last
+    """Latest recorded state; a window is graded only once its last quarter is over (see grade())."""
+    lines = [json.loads(x) for x in Path(states_path).read_text().splitlines() if x.strip()]
+    return lines[-1] if lines else None
+
+
+def periods_done(rec):
+    st = str(rec.get("status"))
+    if "Final" in st:
+        return 4
+    if "Halftime" in st:
+        return 2
+    p = rec.get("period") or 0
+    return max(0, p - 1)
 
 
 def grade(views, final):
@@ -32,6 +39,8 @@ def grade(views, final):
         if v.get("kind") != "total" or v.get("period") not in WINDOW or v.get("line") is None:
             continue
         qs = WINDOW[v["period"]]
+        if periods_done(final) < max(qs):
+            continue
         h, a = final["home_linescores"], final["away_linescores"]
         if len(h) < max(qs):
             continue
@@ -56,7 +65,7 @@ def main():
     a = ap.parse_args()
     final = final_scores(a.states)
     if not final:
-        print("no final score recorded yet"); return 1
+        print("no state recorded yet"); return 1
     views = [json.loads(x) for x in Path(a.views).read_text().splitlines() if x.strip()]
     if a.event_id:
         views = [v for v in views if v["event_id"] == a.event_id]
