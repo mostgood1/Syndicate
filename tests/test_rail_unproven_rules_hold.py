@@ -15,8 +15,9 @@ from syndicate.features.shared import bet_slip, rail_held_rules
 TEMPLATE = Path(__file__).resolve().parents[1] / "syndicate" / "templates" / "intelligence.html"
 
 
-def test_off_by_default():
-    assert rail_held_rules.held_rule_ids({}) == ()
+def test_default_holds_g5_both_names_and_the_ncaaf_lean_and_none_turns_it_off():
+    assert rail_held_rules.held_rule_ids({}) == ("L_ncaaf_totals", "G5_ncaaf_totals_any", "P_ncaaf_ev5_8")
+    assert rail_held_rules.held_rule_ids({rail_held_rules.UNPROVEN_RULES_ENV: "none"}) == ()
 
 
 def test_named_rule_leaves_the_slip_under_either_spelling():
@@ -27,7 +28,7 @@ def test_named_rule_leaves_the_slip_under_either_spelling():
 
 
 def test_college_football_owners_switch_names_the_two_g5_ids():
-    env = {rail_held_rules.NCAAF_TOTALS_GREEN_HOLD_ENV: "on"}
+    env = {rail_held_rules.NCAAF_TOTALS_GREEN_HOLD_ENV: "on", rail_held_rules.UNPROVEN_RULES_ENV: "none"}
     assert set(rail_held_rules.held_rule_ids(env)) == {"L_ncaaf_totals", "G5_ncaaf_totals_any"}
 
 
@@ -36,7 +37,7 @@ def test_route_serves_held_rules(monkeypatch):
 
     app = Flask(__name__)
     app.register_blueprint(rw.rail_watch_bp)
-    monkeypatch.delenv(rail_held_rules.UNPROVEN_RULES_ENV, raising=False)
+    monkeypatch.setenv(rail_held_rules.UNPROVEN_RULES_ENV, "none")
     assert app.test_client().get("/api/rail-watch/sim-rules").get_json()["held_rules"] == []
     monkeypatch.setenv(rail_held_rules.UNPROVEN_RULES_ENV, "L_ncaaf_totals,G5_ncaaf_totals_any")
     assert app.test_client().get("/api/rail-watch/sim-rules").get_json()["held_rules"] == ["L_ncaaf_totals", "G5_ncaaf_totals_any"]
@@ -75,7 +76,7 @@ def test_template_wires_the_hold_into_the_rule_lookup():
 def test_slip_payload_hides_held_picks_and_counts_them():
     payload = {"enabled": True, "picks": [{"pick_id": "a", "rule_id": "L_ncaaf_totals"}, {"pick_id": "b", "rule_id": "L_ncaab_totals_first"}],
                "not_a_pick": {"x": 1}}
-    assert rail_held_rules.hide_held_picks(payload, {}) is payload  # off: the same object
+    assert rail_held_rules.hide_held_picks(payload, {rail_held_rules.UNPROVEN_RULES_ENV: "none"}) is payload  # off: the same object
     out = rail_held_rules.hide_held_picks(payload, {rail_held_rules.UNPROVEN_RULES_ENV: "L_ncaaf_totals"})
     assert [p["pick_id"] for p in out["picks"]] == ["b"] and out["not_a_pick"] == {"x": 1, "unproven_under_current_pricing": 1}
     assert len(payload["picks"]) == 2  # the input is not mutated

@@ -51,5 +51,5 @@ def test_held_rule_is_hidden_on_the_panel_but_still_logged_and_graded(monkeypatc
 
 
 def test_not_held_shows_the_same_pick(monkeypatch):
-    out, logged, panel = _round_and_panel(monkeypatch, None)
+    out, logged, panel = _round_and_panel(monkeypatch, "none")  # held by default now; "none" is the off switch
     assert out["logged"] == 1 and [p["rule_id"] for p in panel["picks"]] == [RULE]  # off != on on the panel

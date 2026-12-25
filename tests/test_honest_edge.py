@@ -44,9 +44,9 @@ def test_blueprint_helper_is_none_off_and_carries_the_shift_on(monkeypatch):
     from syndicate.blueprints import intelligence as bp
 
     monkeypatch.delenv(he.STAMP_ENV, raising=False)
+    assert bp._board_honest_edge() == {"a": he.SHIFT_A, "b": he.SHIFT_B}  # shown by default from 2026-12-25
+    monkeypatch.setenv(he.STAMP_ENV, "off")
     assert bp._board_honest_edge() is None
-    monkeypatch.setenv(he.STAMP_ENV, "on")
-    assert bp._board_honest_edge() == {"a": he.SHIFT_A, "b": he.SHIFT_B}
 
 
 def test_page_js_matches_python_and_shows_nothing_when_off():

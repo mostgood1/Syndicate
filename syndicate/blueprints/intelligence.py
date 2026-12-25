@@ -4442,7 +4442,10 @@ def _board_honest_edge() -> dict[str, float] | None:
     Read in the WEB process and applied by the page to each pregame row's own price and fair: no worker load needed."""
     from syndicate.features.shared import honest_edge
 
-    return {"a": honest_edge.SHIFT_A, "b": honest_edge.SHIFT_B} if honest_edge.stamp_enabled() else None
+    # SHOWN BY DEFAULT from 2026-12-25 (page part only: no row hiding, no worker stamping, which keep their own switches);
+    # `SYNDICATE_BOARD_HONEST_EDGE=off` hides the line.
+    raw = str(os.environ.get(honest_edge.STAMP_ENV) or "").strip().lower()
+    return None if raw in {"0", "false", "no", "off"} else {"a": honest_edge.SHIFT_A, "b": honest_edge.SHIFT_B}
 
 
 def _rail_green_fresh_quote_mode() -> str:

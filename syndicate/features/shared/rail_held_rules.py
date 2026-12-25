@@ -15,8 +15,10 @@ from typing import Any, Mapping
 UNPROVEN_RULES_ENV = "SYNDICATE_RAIL_UNPROVEN_RULES"
 NCAAF_TOTALS_GREEN_HOLD_ENV = "SYNDICATE_NCAAF_TOTALS_GREEN_HOLD"
 NCAAF_TOTALS_GREEN_HELD_IDS = ("L_ncaaf_totals", "G5_ncaaf_totals_any")
-#: Held when the variable is ABSENT. Empty = the mechanism is off by default.
-DEFAULT_HELD_IDS: tuple[str, ...] = ()
+#: Held when the variable is ABSENT (ON by default from 2026-12-25, Amyn: "Yes to warning on GitHub"). G5's record was earned on the replaced
+#: 2.48 probability scale (PR 405 findings); `P_ncaaf_ev5_8`'s forward record is flat (+0.02 CLV over 15 games). Undo with no deploy:
+#: SYNDICATE_RAIL_UNPROVEN_RULES=none. The worker still evaluates, logs and grades held rules; only the display hides them.
+DEFAULT_HELD_IDS: tuple[str, ...] = NCAAF_TOTALS_GREEN_HELD_IDS + ("P_ncaaf_ev5_8",)
 OFF_VALUES = {"none", "off", "0", "false", "no"}
 NOT_A_PICK_KEY = "unproven_under_current_pricing"
 
