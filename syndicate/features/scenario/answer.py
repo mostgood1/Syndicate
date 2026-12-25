@@ -335,6 +335,14 @@ def _ladder_options(grid, eid, period):
 def _pregame_total(choice, parsed, grid, game, sport, t, pts, res):
     if choice.get("pre_total"):
         return float(choice["pre_total"]), "typed by you"
+    if sport == "nfl":
+        try:
+            from syndicate.features.scenario.pregame import lookup
+            pg = lookup(game["home"], game["away"], game.get("commence"))
+        except Exception:  # noqa: BLE001
+            pg = None
+        if pg:
+            return pg["total"], f'nflverse schedule line ({pg["gameday"]})'
     full = mk.ladder(grid, game["event_id"], "totals", "full")
     mid = [r["line"] for r in full if r["line"] is not None]
     if mid and 0 < t < 3300:
@@ -379,7 +387,7 @@ def _stale_line_warning(res, ladder, line, period, used):
 
 def _recommend(p_over, quote, sim, parsed, period, scope, known, line, sport):
     sides = {"over": p_over, "under": 1 - p_over}
-    out: dict[str, Any] = {"action": "NO BET", "side": None, "reasons": [], "label": "model-only lean, not market-tested"}
+    out: dict[str, Any] = {"action": "NO BET", "side": None, "reasons": [], "label": "Untested against live prices: the similar-games read beats an average game on past games, but we have not yet compared it with recorded live quotes."}
     if sport not in SUPPORTED_SIM:
         out["reasons"].append("simulation not supported for this sport yet")
         return out
@@ -418,7 +426,7 @@ def _recommend(p_over, quote, sim, parsed, period, scope, known, line, sport):
     if reasons:
         out["reasons"] = reasons
         return out
-    out["action"] = "LEAN " + best["side"].upper()
+    out["action"] = "LEAN " + best["side"].upper() + " (untested against live prices)"
     out["reasons"] = [f'{best["p"] * 100:.0f}% vs {american_to_prob(best["price"]) * 100:.0f}% break-even at {_fmt_price(best["price"])}']
     return out
 
@@ -451,7 +459,7 @@ def _script(used, home, away, by_h, by_a, pre_total, t, h, a, live):
     if t > 0:
         exp = pre_total * t / 3600.0
         diff = h + a - exp
-        lines.append(f"Scoring pace: {h + a} points vs about {exp:.1f} expected by now from a {pre_total:g} pregame total ({'ahead' if diff > 1 else 'behind' if diff < -1 else 'on'} pace by {abs(diff):.1f}).")
+        lines.append(f"Scoring pace: {h + a} points vs about {exp:.1f} expected by now from a {pre_total:g} pregame total ({'ahead of pace by ' + format(abs(diff), '.1f') if diff > 1 else 'behind pace by ' + format(abs(diff), '.1f') if diff < -1 else 'right on pace'}).")
     if used.get("down_distance"):
         lines.append(f'Current situation: {used["down_distance"]}' + (f' ({used["possession"]})' if used.get("possession") else "") + ".")
     return lines
@@ -495,7 +503,7 @@ def compose(res, home, away) -> str:
         best = max(rec["options"], key=lambda c: c["p"])
         head = f'NO BET at this price. Leaning {best["side"]} on history, worth taking at {_fmt_price(best["worst_price"])} or better.'
     elif rec["action"].startswith("LEAN"):
-        head = f'{rec["action"]} {res["parsed"]["line"]:g} at {_fmt_price(rec["price"])}; the worst price worth taking is {_fmt_price(next(o for o in rec["options"] if o["side"] == rec["side"])["worst_price"])}.'
+        head = f'Best side: {rec["side"]} {res["parsed"]["line"]:g} at {_fmt_price(rec["price"])}; the worst price worth taking is {_fmt_price(next(o for o in rec["options"] if o["side"] == rec["side"])["worst_price"])}.'
     bits.append(head)
     bits.append(f'So far: {away} {u["away_pts"]}, {home} {u["home_pts"]} at {u["clock"]}. Over {p["line"]:g} needs {int(s["points_needed_to_go_over"])} more point{"s" if s["points_needed_to_go_over"] != 1 else ""} ({PERIOD_LABEL[p["period"] or "full"]}).')
     bits.append(f'Similar games: {s["effective_games"]:.0f} effective of {s["n_games"]}; {s["p_over"] * 100:.0f}% went over, vs {s["plain_p_over"] * 100:.0f}% for an average game at this clock. They averaged {s["mean_more_points"]} more points.')

@@ -63,7 +63,7 @@
     if (r.script && r.script.length) { var sc = card("Script so far"); r.script.forEach(function (l) { sc.appendChild(el("div", null, l)); }); }
     if (r.similar) {
       var sm = card("Similar games");
-      sm.appendChild(el("div", null, r.similar.effective_games + " effective games (of " + r.similar.n_games + "): " + pct(r.similar.p_over) + " went over this line, vs " + pct(r.similar.plain_p_over) + " for an average game at the same clock."));
+      sm.appendChild(el("div", null, Math.round(r.similar.effective_games) + " effective games (of " + r.similar.n_games + "): " + pct(r.similar.p_over) + " went over this line, vs " + pct(r.similar.plain_p_over) + " for an average game at the same clock."));
       sm.appendChild(el("div", "muted", "They added " + r.similar.mean_more_points + " points on average (middle 80%: " + r.similar.q10 + " to " + r.similar.q90 + "). Already in the window: " + r.similar.points_already_in_window + "."));
       var t2 = el("table"); var h2 = el("tr"); ["Line", "Over", "Under"].forEach(function (h) { h2.appendChild(el("th", null, h)); }); t2.appendChild(h2);
       r.similar.nearby.forEach(function (n) { var tr = el("tr", n.line === r.parsed.line ? "hit" : null); [n.line, pct(n.p_over), pct(1 - n.p_over)].forEach(function (x) { tr.appendChild(el("td", null, x)); }); t2.appendChild(tr); });

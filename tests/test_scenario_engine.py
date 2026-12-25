@@ -113,6 +113,18 @@ def test_answer_states_the_score_and_clock_it_used_and_supports_replay():
     assert r["similar"]["points_already_in_window"] == 0 or r["similar"]["points_already_in_window"] == 7
 
 
+def test_pregame_total_read_from_schedule_file(tmp_path, monkeypatch):
+    d = tmp_path / "nfl_source" / "tracking" / "nflverse"
+    d.mkdir(parents=True)
+    (d / "schedules_games.csv").write_text("game_id,season,game_type,week,gameday,weekday,gametime,away_team,away_score,home_team,spread_line,total_line\n"
+                                           "2026_16_HOU_PHI,2026,REG,16,2026-12-24,Thursday,20:15,HOU,,PHI,-7,35.5\n")
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    from syndicate.features.scenario import pregame
+    pg = pregame.lookup("Philadelphia Eagles", "Houston Texans", "2026-12-25T01:15:54Z")
+    assert pg == {"total": 35.5, "spread": -7.0, "gameday": "2026-12-24"}
+    assert pregame.lookup("Kansas City Chiefs", "Houston Texans", "2026-12-25T01:15:54Z") is None
+
+
 def test_unclear_period_asks_back():
     r = _ask("PHI HOU over 20.5")
     assert not r["ok"] and r["clarify"][0]["field"] == "period"
