@@ -420,3 +420,15 @@ def test_missing_files_show_empty_and_never_read_a_grid(monkeypatch, tmp_path):
     monkeypatch.setattr(bga, "read_book_grid_artifact", lambda *a, **k: called.append(a) or {"rows": []})
     out = ml.most_likely(sports=["nba"], dates=["2026-12-25"], min_prob=0.5)
     assert out["picks"] == [] and out["recommendations"] == [] and not called
+
+
+def test_reasons_use_shared_tags_and_open_link_param():
+    from syndicate.features.shared import most_likely as ml
+    from syndicate.features.shared.factor_lines import TAGS
+    g = ml.reasons_of({"sport": "nba", "data_p": 0.6, "injury": {"status": "Out"}})
+    tags = {x["tag"] for grp in g for x in grp["lines"]}
+    assert tags and tags <= set(TAGS) and tags == {"no effect beyond the line"}
+    assert any(x["angle"] == "injuries" and x["on"] for grp in g for x in grp["lines"])
+    assert not any(x["angle"] == "injuries" and x["on"] for grp in ml.reasons_of({"sport": "nba"}) for x in grp["lines"])
+    html = open(ml.__file__.replace("features/shared/most_likely.py", "templates/most_likely.html")).read()
+    assert "event_id" in html and "/scenario?sport=" in html

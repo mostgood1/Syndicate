@@ -118,6 +118,28 @@ def our_chance_nba_prop(row: Mapping[str, Any], side: str, line: float) -> float
 SUPPORT_GAP = 0.05
 
 
+# Held-out results (plan file 2026-12-25, NBA prop legs, price vs price + factor, Brier gain, seasons helped of 3+current): none beat the
+# no-vig price, so tag_for(<=0, ...) says "no effect beyond the line" for each. Injury inputs help OUR model (.2593 -> .2561) but not the price.
+REASON_FACTORS = (
+    ("form", "Recent form (last 5 / 10 games)", "player"), ("minutes", "Minutes and role", "player"),
+    ("projection", "Our projection vs the line", "player"), ("opponent", "Opponent defence against this stat", "matchup"),
+    ("pace", "Game pace", "matchup"), ("rest", "Rest days / back to back", "situation"), ("officials", "Officiating crew", "situation"),
+    ("sim", "Our game sim (totals, spread)", "matchup"), ("injuries", "Injury report", "situation"),
+)
+REASON_TITLES = {"player": "The player", "matchup": "The matchup", "situation": "The situation"}
+
+
+def reasons_of(c: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Why lines for one leg, on the shared factor_lines shape. Display only; tags come from our held-out tests, not from this leg."""
+    from syndicate.features.shared.factor_lines import factor_line, group_lines, tag_for
+    games_on = 1313 if c.get("sport") == "nba" else 688
+    lines = []
+    for key, label, group in REASON_FACTORS:
+        on = bool(c.get("injury")) if key == "injuries" else (c.get("data_p") is not None if key in ("projection", "form", "minutes") else True)
+        lines.append(factor_line(key, label, group, on=on, tag=tag_for(0.0, 0, 4, games_on), games_on=games_on))
+    return group_lines(lines, REASON_TITLES, ["player", "matchup", "situation"])
+
+
 def support_of(c: Mapping[str, Any]) -> tuple[str, str]:
     """Does our own data back the leg the price likes? `data_p` is our price-free chance where one is proven (NBA props today)."""
     d = c.get("data_p")
@@ -488,6 +510,7 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
         c["data_p"] = c.get("our_p")
         c["our_p"] = c["p"]
         c["support"], c["support_note"] = support_of(c)
+        c["reasons"] = reasons_of(c)
     keep, unproven = [], []
     for c in picked:
         # MAIN LINES ONLY unless `alt` is on (Amyn 2026-12-25: "we may want to avoid alt lines"): no alternate rungs, no synthetic alt game lines.
