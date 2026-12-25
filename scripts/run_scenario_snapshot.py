@@ -22,6 +22,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
+_LAST_LOGGED: dict = {}
+
+
 def tick(sport: str, replay: str | None) -> dict:
     from syndicate.features.scenario.board import build_board
     from syndicate.features.scenario.sources import live_sources, replay_sources
@@ -36,6 +39,13 @@ def tick(sport: str, replay: str | None) -> dict:
     tmp = out / f"snapshot_{sport}.json.tmp"
     tmp.write_text(json.dumps(board, separators=(",", ":"), default=str))
     os.replace(tmp, out / f"snapshot_{sport}.json")
+    from syndicate.features.scenario.board import view_rows
+    rows = view_rows(board, _LAST_LOGGED)
+    if rows:
+        day = time.strftime("%Y-%m-%d", time.gmtime(board["built_at"]))
+        with open(out / f"views_{sport}_{day}.jsonl", "a", encoding="utf-8") as fh:
+            for r in rows:
+                fh.write(json.dumps(r, separators=(",", ":"), default=str) + "\n")
     size = (out / f"snapshot_{sport}.json").stat().st_size
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
     print(f"SCENARIO_SNAPSHOT sport={sport} games={len(board['games'])} build_s={board['build_seconds']} bytes={size} peak_rss_mb={rss:.0f}", flush=True)

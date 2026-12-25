@@ -28,6 +28,8 @@ LEAGUE_PRE_TOTAL = {"nfl": 45.0}
 # beat the market's own de-vigged chance (lean subset hit 46% / 50% vs 50% implied), so LEANS ARE OFF. The model's view is
 # still shown; it is never called a recommendation. Flip only after the same test passes on more recorded games.
 LEANS_ENABLED = False
+# the only record any "view" has against live prices (scripts/backtest_scenario_vs_live_market.py, 88 recorded games, 2026-12-25)
+VIEW_RECORD = {"bets": 44, "won_pct": 48, "text": "Unproven: 44 past views at 5-12 points from the market, 48% won (50% needed)."}
 RECOMMENDATION_RULES = (
     "Lean only if: the market is a total; the quote is at most 2 minutes old (or typed by you); at least "
     "25 effective similar games; our chance beats the price's break-even by 5+ points; and we are within 12 "
@@ -444,6 +446,8 @@ def _recommend(p_over, quote, sim, parsed, period, scope, known, line, sport):
         c["edge"] = c["p"] - american_to_prob(c["price"])
     best = max(priced, key=lambda c: c["edge"])
     out["side"] = best["side"]
+    out["our_view"] = {"side": best["side"], "p": round(best["p"], 3), "market_p": None if best["fair"] is None else round(best["fair"], 3),
+                       "price": best["price"], "worst_price": worst_price(best["p"]), "confidence": VIEW_RECORD["text"]}
     out["edge_pp"] = round(best["edge"] * 100, 1)
     out["price"] = best["price"]
     reasons = []

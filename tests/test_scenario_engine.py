@@ -312,3 +312,15 @@ def test_angles_lines_are_shown_for_a_scheduled_game():
     assert tags <= {"matters", "small effect", "too few games to tell", "no effect beyond the line"}
     assert len([x for grp in g["groups"] for x in grp["lines"]]) == 21     # every angle is shown, even when it moves nothing
     assert angles.for_game("PHI", "HOU", "1999-01-01", "a", "b") is None
+
+
+def test_views_are_logged_once_per_five_minutes_with_state_for_grading():
+    from syndicate.features.scenario.board import view_rows
+    board = _replay_board()
+    memory = {}
+    first = view_rows(board, memory)
+    assert first and all(r["side"] in ("over", "under", "home", "away") or r["side"] for r in first)
+    assert all(r["state"]["clock_seconds"] is not None and r["p"] > 0 for r in first)
+    assert view_rows(board, memory) == []                      # same minute: nothing new
+    board["built_at"] = board["built_at"] + 301
+    assert len(view_rows(board, memory)) == len(first)

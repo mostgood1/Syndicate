@@ -100,9 +100,10 @@ def _headline(rec, sim, line, period) -> str:
     over = f'over {line:g}: {sim["p_over"] * 100:.0f}%'
     if rec["action"].startswith("LEAN"):
         return f'{rec["action"].split(" (")[0].title()} {line:g} at {A._fmt_price(rec["price"])}; {over}'
-    mv = rec.get("model_view")
-    if mv:
-        return f'Model favours {mv["side"]} {line:g} ({mv["p"] * 100:.0f}%), but no recommendation: leans are off after the live-price test.'
+    ov = rec.get("our_view")
+    if ov:
+        mk_ = f', market {ov["market_p"] * 100:.0f}%' if ov.get("market_p") is not None else ""
+        return f'Our view: {ov["side"]} {line:g}, {ov["p"] * 100:.0f}%{mk_}. Worst price worth taking {A._fmt_price(ov["worst_price"])}. {ov["confidence"]}' + ("" if rec.get("model_view") or not rec.get("reasons") else f' Not a bet: {rec["reasons"][0]}.')
     why = (rec.get("reasons") or [""])[0]
     return f'No bet: {why}. History says {over}.' if why else f'No bet. {over} ({sim["effective_games"]:.0f} similar games)'
 
@@ -263,3 +264,31 @@ def build_board(src: Sources, sport: str = "nfl") -> dict:
     order = {"live": 0, "soon": 1, "final": 2}
     games.sort(key=lambda v: (order.get(v["status"], 3), v.get("commence") or ""))
     return {"sport": sport, "built_at": src.now or time.time(), "games": games}
+
+
+LOG_EVERY_SECONDS = 300
+
+
+def view_rows(board: dict, last_logged: dict) -> list[dict]:
+    """One row per (game, market, line) at most every LOG_EVERY_SECONDS: what the page showed, to be graded after the game.
+    Mutates last_logged (the caller's memory). Rows carry everything a grader needs: the state, the view and the line."""
+    now = board.get("built_at") or time.time()
+    rows = []
+    for g in board.get("games", []):
+        if g.get("status") != "live":
+            continue
+        su = g.get("state_used") or {}
+        for m in g.get("markets", []):
+            ov = (m.get("recommendation") or {}).get("our_view")
+            if not ov or m.get("status") != "ok":
+                continue
+            key = (g["event_id"], m["id"], m.get("line"))
+            if now - last_logged.get(key, 0) < LOG_EVERY_SECONDS:
+                continue
+            last_logged[key] = now
+            rows.append({"ts": now, "event_id": g["event_id"], "home": g["home"], "away": g["away"], "market": m["id"], "label": m["label"],
+                         "kind": m.get("kind"), "period": m.get("period"), "line": m.get("line"), "side": ov["side"], "p": ov["p"],
+                         "market_p": ov.get("market_p"), "price": ov.get("price"), "price_age_seconds": m.get("price_age_seconds"),
+                         "state": {"period": su.get("period"), "clock_seconds": su.get("clock_seconds"), "home_pts": su.get("home_pts"),
+                                   "away_pts": su.get("away_pts"), "pregame_total": su.get("pregame_total")}})
+    return rows
