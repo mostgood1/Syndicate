@@ -1,0 +1,23 @@
+player-game rows 153670 games with line + result 7017 {'2020_21': 1068, '2021_22': 1218, '2022_23': 1224, '2023_24': 1155, '2024_25': 1132, '2025_26': 1220}
+early-pull cutoff from fit seasons (seconds): 2216.8
+                                                          combo       outcome  primary  n_fit  n_fresh  games_fresh  improvement_fresh  improvement_seen        lo  p_holm                 verdict
+0                             1 two or more top-4 teammates out       minutes    False  10617     4162          482           0.000010         -0.000058 -0.000072     NaN  secondary (not graded)
+1                             1 two or more top-4 teammates out        points     True  10592     4159          482           0.000087          0.000115  0.000052     0.0                    FAIL
+2                             1 two or more top-4 teammates out           reb    False  10592     4159          482           0.000249          0.000328  0.000128     NaN  secondary (not graded)
+3                             1 two or more top-4 teammates out           ast    False  10592        0            0                NaN               NaN       NaN     NaN  secondary (not graded)
+4                           2 top-2 teammate out x back-to-back       minutes     True   3750     1322          169          -0.000727         -0.000127 -0.003746     1.0                    FAIL
+5                           2 top-2 teammate out x back-to-back        points    False   3743     1320          169          -0.001986         -0.003327 -0.003949     NaN  secondary (not graded)
+6                           2 top-2 teammate out x back-to-back           reb    False   3743     1320          169          -0.001538         -0.001615 -0.002663     NaN  secondary (not graded)
+7                           2 top-2 teammate out x back-to-back           ast    False   3743        0            0                NaN               NaN       NaN     NaN  secondary (not graded)
+8                     3 big favourite x back-to-back (starters)       minutes     True    253      143           42          -0.000368          0.001367 -0.004409     1.0                    THIN
+9                     3 big favourite x back-to-back (starters)        points    False    253      143           42          -0.001470         -0.000746 -0.004741     NaN  secondary (not graded)
+10                    3 big favourite x back-to-back (starters)           reb    False    253      143           42          -0.001753         -0.000885 -0.005405     NaN  secondary (not graded)
+11                    3 big favourite x back-to-back (starters)           ast    False    253        0            0                NaN               NaN       NaN     NaN  secondary (not graded)
+12                4 early-pull coach x big favourite (starters)       minutes     True    493      108           38          -0.001456         -0.000589 -0.002723     1.0                    THIN
+13                4 early-pull coach x big favourite (starters)        points    False    493      108           38           0.000306          0.000385 -0.000091     NaN  secondary (not graded)
+14                4 early-pull coach x big favourite (starters)           reb    False    493      108           38           0.000132          0.002238 -0.005459     NaN  secondary (not graded)
+15                4 early-pull coach x big favourite (starters)           ast    False    493        0            0                NaN               NaN       NaN     NaN  secondary (not graded)
+16  5 both teams missing a top-2 player: total vs closing total   total_resid     True    608      176          176          -0.074227          0.116142 -0.245885     1.0                    FAIL
+17     6 home missing top-2, away not: margin vs closing margin  margin_resid     True    898      248          248          -0.050011         -0.068797 -0.133445     1.0                    FAIL
+18                           5 both missing: margin (secondary)  margin_resid    False    608      176          176          -0.034519         -0.040980 -0.089738     NaN  secondary (not graded)
+19                            6 home missing: total (secondary)   total_resid    False    898      248          248          -0.424114          0.063278 -0.639209     NaN  secondary (not graded)
