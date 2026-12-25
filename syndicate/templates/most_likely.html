@@ -74,6 +74,7 @@
 <main id="live"></main>
 <main id="recs"></main>
 <main id="ourrec"></main>
+<div id="fresh"></div>
 <main id="acc"></main>
 <main id="list"></main>
 <main id="unproven"></main>
@@ -88,10 +89,15 @@
   const when = (t) => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); };
   const SIM = { lower: "Sim sees it lower", higher: "Sim sees it higher", agrees: "Sim agrees" };
   const FAM = { prop: "props", game_alt: "alternate lines", game_main: "main game lines" };
+  const URLQ = new URLSearchParams(location.search);
+  let wantEvent = URLQ.get("event_id") || null;   // /most-likely?sport=nba&event_id=... opens with that game selected
+  const wantSport = (URLQ.get("sport") || "").toLowerCase();
+  if (wantSport) document.querySelectorAll("#sports input").forEach((x) => { x.checked = x.value === wantSport; });
   let phase = "pregame", picks = [], recs = [], games = [], pairNotes = [], chosen = new Map(), gameSel = null, first = true;
   const key = (p) => [p.sport, p.event_id, p.player, p.market, p.side, p.line].join("|");
   const sportsSel = () => [...document.querySelectorAll("#sports input:checked")].map((x) => x.value);
   const injTag = (p) => p.injury ? ` <span class="${p.injury.status === "Out" || p.injury.status === "Doubtful" ? "low" : ""}"><b>${esc(p.injury.status)}${p.injury.newly ? " (new)" : ""}</b></span>` : "";
+  const reasonsHtml = (p) => !(p.reasons || []).length ? "" : `<details class="acc"><summary>Reasons (what we checked)</summary>` + p.reasons.map((g) => `<div class="sub"><b>${esc(g.title)}</b></div>` + g.lines.filter((x) => x.on).map((x) => `<div class="meta">${esc(x.label)}: <b>${esc(x.tag)}</b></div>`).join("")).join("") + `</details>`;
   const legLine = (p) => `<b>${Math.round(p.our_p * 100)}%</b> ${esc(p.pick)}${injTag(p)} <span class="price">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)}</span>`;
   function combine(legs) {
     const prod = legs.reduce((a, p) => a * p.our_p, 1);
@@ -165,6 +171,7 @@
       return `<div class="pick"><div class="pct">${Math.round(p.p * 100)}%<small>chance</small></div>
         <div><div class="what">${esc(p.pick)}${sim}</div>${p.injury ? `<div class="meta low"><b>Injury report: ${esc(p.injury.status)}${p.injury.newly ? " (new today)" : ""}</b> ${esc(p.injury.injury || "")}. Check before you bet.</div>` : ""}
         <div class="meta">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · ${esc(when(p.commence_time))} · ${FAM[p.family]}${p.rungs_in_ladder > 1 ? ` · most likely of ${p.rungs_in_ladder} lines` : ""}${p.sim_note ? " · " + esc(p.sim_note) : ""}</div>
+        ${reasonsHtml(p)}
         <div class="meta">Chance = books' no-vig price (${p.books} books). <span class="${p.support === "against" ? "low" : ""}">${p.support === "against" ? "<b>Note.</b> " : ""}${esc(p.support_note || "")}</span></div>
         <div class="price">${price}. ${hist}</div>
         <label class="leg"><input type="checkbox" data-k="${esc(key(p))}"${chosen.has(key(p)) ? " checked" : ""}> Add to parlay</label></div></div>`;
@@ -181,8 +188,14 @@
   }
   function gamesChips() {
     if (gameSel === null) gameSel = new Set(games.map((g) => g.event_id));
-    $("games").innerHTML = games.map((g) => `<label><input type="checkbox" value="${esc(g.event_id)}"${gameSel.has(g.event_id) ? " checked" : ""}> ${esc(String(g.sport).toUpperCase())} ${esc(g.matchup)} <span class="price">${esc(when(g.commence_time))} · ${g.legs}</span></label>`).join("") || `<span class="sub">No pregame games in range.</span>`;
+    $("games").innerHTML = games.map((g) => `<label><input type="checkbox" value="${esc(g.event_id)}"${gameSel.has(g.event_id) ? " checked" : ""}> ${esc(String(g.sport).toUpperCase())} ${esc(g.matchup)} <span class="price">${esc(when(g.commence_time))} · ${g.legs}</span></label> <a class="price" href="/scenario?sport=${encodeURIComponent(g.sport)}&event_id=${encodeURIComponent(g.event_id)}">analysis</a>`).join("") || `<span class="sub">No pregame games in range.</span>`;
     $("games").querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { c.checked ? gameSel.add(c.value) : gameSel.delete(c.value); load(false); }));
+  }
+  function freshness(data) {
+    const ds = (data.data_sources || []).filter((d) => !sportsSel().length || sportsSel().includes(d.sport));
+    const ago = (s) => s == null ? "unknown age" : s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min old" : (s / 3600).toFixed(1) + " h old";
+    const bad = ds.filter((d) => d.stale);
+    $("fresh").innerHTML = ds.length ? `<div class="sub" style="padding:0 20px">Data: ` + ds.map((d) => d.source === "none" ? `<b class="low">${esc(d.sport.toUpperCase())} missing</b>` : `<span class="${d.stale ? "low" : ""}">${esc(d.sport.toUpperCase())} ${esc(ago(d.age_seconds))}${d.stale ? " (stale)" : ""}</span>`).join(" · ") + (bad.length ? " — prices may have moved; check the book before you place anything." : "") + `</div>` : "";
   }
   async function load(refreshGames = true) {
     if (phase === "live") { $("live").innerHTML = `<div class="nobet"><h2>Live parlays are next</h2><div class="sub">Live legs get their own accuracy record by time left in the game, use only fresh quotes (each shows its age), and drop when a price goes stale or the market suspends. Pregame is on the other tab. Games that have started never show in Pregame.</div></div>`; ["recs", "acc", "list", "games"].forEach((i) => $(i).innerHTML = ""); $("tray").className = "tray"; return; }
@@ -195,7 +208,11 @@
     picks = data.picks || []; recs = data.recommendations || []; pairNotes = data.pair_notes || [];
     if (refreshGames || first) { games = data.games || []; gameSel = first ? null : gameSel; gamesChips(); }
     first = false;
-    acc(data); ourRec(data); draw();
+    if (wantEvent && phase === "pregame") {
+      const ev = wantEvent; wantEvent = null;
+      if (games.some((g) => String(g.event_id) === ev)) { gameSel = new Set([games.find((g) => String(g.event_id) === ev).event_id]); gamesChips(); return load(false); }
+    }
+    freshness(data); acc(data); ourRec(data); draw();
     const unp = data.unproven || []; $("unproven").innerHTML = unp.length ? `<details class="acc"><summary>Not enough proof yet (${data.unproven_count} legs)</summary><div class="meta">We have no tested chance of our own for these sports or markets yet, so they are not ranked or put in suggested parlays. Shown with the books' number as the only guide, and never removed for a missing price.</div>` + unp.map((p) => `<div class="meta" style="margin:6px 0">${esc(p.pick)} · ${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · books say ${pc(p.p)} · ${p.dk_fanatics ? esc(p.dk_fanatics.label) + " " + am(p.dk_fanatics.price) : "no current DraftKings or Fanatics price"}</div>`).join("") + `</details>` : "";
     $("foot").innerHTML = `<p>The chance is the books' consensus with the margin taken out, the most accurate number we have measured. Our sim, recent form, matchup, minutes and rest did not beat it on games they had not seen (NBA props, 14,000 graded), so they are not in the chance; the sim shows as a cross-check flag. "Estimate" marks a chance worked out from alternate-line prices.</p>
       <p>Legs in different games multiply. Legs in one game are multiplied too and labelled an estimate. Legs that repeat or fight each other (two legs on one player, two game lines in one game) are never suggested together. Games that have started never show here.</p>`;
