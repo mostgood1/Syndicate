@@ -70,3 +70,89 @@ Conclusion: no data edge over the no-vig price on NBA main lines, on a test that
 Liked side (z >= 0.5, n=284): hit .588 vs price .527, gap +6.1 pts, game-clustered CI [-0.8, +12.5]: suggestive, NOT confirmed (and was +1.3 in the pre-test blocks).
 Overs +2.9 [+0.4, +5.3] (the pre-test said -1.8): the sign flipped, so no claim. No NFL claim was registered beyond "no edge", so this is exploratory.
 FORWARD CLAIM registered now for NFL games after 2026-12-25 (not yet played): the liked side (z >= 0.5) beats its no-vig price by >= 3 pts with a game-clustered interval excluding 0 on >= 400 legs. Until that is met the builder stays price-based.
+
+
+## Addendum 2026-12-25 (06:30Z): scout test, "notes" before bets (WRITTEN BEFORE ANY RESULT IS READ)
+
+Asked by the strategy thread (Amyn's idea: data as scout first, bet second). NBA, dates as stored (2026-10-21 .. 2026-12-24).
+
+**Avoid-flag answer (descriptive; 12-11..24 is a used window).** On the 18,544 closed-test legs, z<=-0.5 (ours, no injuries): n 593 legs, 89 games, hit 44.7% vs price 46.8%, gap -2.1 pts, game-clustered 95% [-8.5, +4.0]. With injury inputs (z_inj): n 479, 42.8% vs 46.4%, gap -3.6 [-9.8, +2.8]. The earlier 34.5% vs 46.4% on 206 legs (a cheat-sheet pool) did NOT hold. The file holds both sides of every line, so "avoid" is the mirror of "liked".
+
+**Notes (what a note claims), all from facts known before tip:**
+1. Minutes shift: projected minutes differ from the player's last-10 average by >=4, cause tagged (teammate out / teammate back / rest / starter change).
+2. Role change: the player's last-game starter status differs from his last-10 starter share, or the team's top-minute starter is OUT and he is the next bench player by last-10 minutes; claim = projected minutes and projected points/rebounds/assists = projected minutes x his last-10 per-minute rate.
+3. Back-to-back or 3 games in 4 nights (nba_rest_travel), claim = starter minutes lower than last-10 average.
+
+**Knowable rule.** Injury rows only if `tip_utc` minus report time >= 30 minutes (use `report_et`, `tip_utc`, `knowable_when`; a report after that is not used). Starting fives are NOT known pre-tip in the stored data, so the box-score "starter" flag of the game being predicted is never used; only prior games' starter flags. Last-10 = the player's previous 10 games he played, before the date. Season average = prior games this season.
+
+**Projection.** Ridge regression on pre-tip features (last-10 min, last-5 min, season min, last-game starter, starter share last-10, teammates OUT count and their summed last-10 minutes, teammates back vs last game, b2b, 3-in-4, home), fit on all box dates before the test date (2023-24 on, refit weekly, walk-forward). No test row ever in its own fit.
+
+**Windows.** Walk-forward development 2026-11-01..11-30 (fit through 11-30, thresholds fixed from this text); CHECK 12-01..12-10 run once; 12-11..12-24 shown labelled "already used"; 12-26 onward untouched.
+
+**Grade A (did it come true).** Per note: error = |actual - claim| for minutes (and for the implied stat). Compare mean absolute error with (a) the player's season average, (b) his last-10 average (the fair one). PASS = MAE at least 10% lower than last-10, game-clustered bootstrap 95% interval of the difference excludes 0, and at least 300 notes over at least 100 games. A window with fewer notes/games is "not enough to tell", not a pass.
+
+**Grade B (room for a bet).** Needs the prop line history (local quotes cover only to 12-10, so B is read on dev and CHECK only). Claimed stat shift = (projected minutes - last-10 minutes) x last-10 per-minute rate. Primary: moved share = (consensus line of the day's last capture before tip - player's last-10 average of that stat) / claimed shift, using points, rebounds, assists lines with both sides present. Secondary: first-to-last capture move on the day. Room exists only if the primary share is under 0.70 (median over notes, with game-clustered interval) AND the note passed Grade A. Notes with |claimed shift| < 0.5 of the stat are left out of B (division noise); the count dropped is reported.
+
+**Verdict wording fixed:** "scout works" only if A passes and B shows room; "scout is right but the line already knows" if A passes and B does not; otherwise "no".
+
+### Scout test results (07:50Z) — script `scripts/nba_scout_notes.py`; outputs `~/scout_A_2025-26_run2.txt`, `~/scout_2026-27.txt`
+
+Deviations, stated plainly: (1) the stored prop lines (`quotes_*.csv`) begin 2026-10-25, so Grade B can only be read on SEASON 2026-27 (dev 11-01..11-30, check 12-01..10); Grade A was read on both 2025-26 (injury reports with report times, >=30 min before tip) and 2026-27 (the fleet's daily snapshot, which has a date but no report time). (2) The first run of 2025-26 joined the rest file by team name and got zeros (the rest file uses full names, the box uses codes), so there were no rest notes and the model had no rest inputs; the check window was read once like that (all-notes 7.5% less error than last-10, minutes-shift 28.5%), then I switched to the box's own schedule and re-ran; the second run is the one reported, and the check window was therefore read twice. No threshold was changed.
+
+Grade A (MAE of minutes, note vs the player's last-10 mean; PASS needs >=10% less, interval above 0, >=300 notes over >=100 games):
+- Minutes shift (|projection - last-10| >= 4): 2025-26 dev 398 notes/170 games, 20.1% less error, PASS; check 66 notes/40 games, 27.2% less, interval above 0 but too few notes to pass the count rule. 2026-27 dev 456/168, 27.6% less, PASS; check 62/32, 14.4% less, interval includes 0 (too few).
+- Role change: 3-6% less error, interval above 0 on dev, not near 10%. Rest load (back-to-back / 3 in 4): no better than last-10 (-1.7%, -3.7%).
+- Points that follow from the minutes: only slightly better (shift notes: 5.06 vs 5.31 in 2025-26 dev; 4.62 vs 5.01 in 2026-27 dev).
+
+Grade B (2026-27; share of the claimed stat shift already in the consensus line, relative to the player's last-10 average; room only if the upper end is under 0.70):
+- Minutes shift: dev 0.73 [0.64, 0.84], check 0.81 [0.53, 1.11]. All notes: dev 0.64 [0.56, 0.73], check 0.75. Role change dev 0.57 [0.43, 0.71], check 0.84. The line moves only 0.04-0.14 of the claim during the day, so the news is in the line before the first capture.
+- Verdict: **the scout is right about minutes shifts, and the line already knows**. No kind of note has shown room for a bet.
+
+
+## Addendum 2026-12-25 (07:20Z): live notes tested on past games (WRITTEN BEFORE ANY RESULT IS READ)
+
+Data: `~/nba_history/events/nba_events_<season>.csv.gz` (play-by-play: kind, sec_elapsed, players, score; fouls carry `(P<n>.T<m>)` = the player's own foul count), `stints_bulk/stints_<season>.csv.gz` (lineup of five per team stint with start/end second), `coaching/nba_coaching_team_game.csv.gz` (prior_* columns only). Regular season only (`phase == reg`); regulation seconds only (0..2880; overtime minutes are not part of any claim). Fit seasons 2019-20..2022-23; TEST 2023-24 and 2024-25 with no refit; 2025-26 reported as a labelled extra; 2026-27 untouched.
+
+**Expected minutes** = the player's average over his previous 10 games (stint minutes, any season, at least 5 games). No expected-minutes feed exists in the history, so this is both "expected minutes" and the fallback.
+
+**Baselines** at trigger second t, for the minutes a player has left in regulation: (A) expected minutes x (2880 - t) / 2880; (B) pace so far = minutes so far x (2880 - t) / t.
+
+**Triggers (first time per game, team or player):**
+- F foul trouble, per starter (in the first stint of the game): his 2nd foul if it falls in Q1 (second <= 720); his 3rd foul if before halftime (second < 1440); his 4th foul if before the end of Q3 (second < 2160). Trigger second = that foul. If a player meets more than one, the earliest. Claim: his remaining regulation minutes = baseline A x ratio fitted per foul count on the fit seasons (ratio = sum actual / sum baseline A). Foul 2, 3, 4 are also shown separately (labelled extra).
+- R short rotation, per team at second 1440: 8 or fewer players with 4+ minutes so far. Claim: the sum of the starters' second-half minutes = baseline A x fitted ratio.
+- I early injury proxy, per player: expected minutes >= 15, leaves the floor before second 2160, has been out 300 seconds without returning (trigger second = exit + 300), has fewer than 4 fouls, and the lead is under 20. (Injury exits are not marked in the play-by-play; this is the stated proxy and it also catches ordinary long rests, which is part of what is being tested.) Claim: each teammate with expected >= 15 gets baseline A + alpha x (the exited player's baseline A left) x (teammate's expected / sum of eligible teammates' expected), alpha fitted on the fit seasons by least squares. The on/off file (`nba_teammate_onoff.csv.gz`) holds rates, not minutes, so it is NOT used for the minutes claim.
+- B blowout, per team: lead of 20 or more (either side) with 9:00 or less left in Q4 (second >= 2340), first time. Claim: the sum of the starters' remaining minutes = baseline A x fitted ratio.
+
+**Error and pass rule.** Per trigger: absolute error of the claim, of baseline A, of baseline B (for F per player; for R and B on the starters' summed minutes; for I the mean absolute error over the eligible teammates). A claim PASSES only if its MAE is at least 10% below BOTH baselines, the game-clustered bootstrap interval of each difference (corrected for 4 tests: 98.75% interval) is above 0, and there are at least 300 triggers over at least 100 games in the test seasons. Fewer triggers/games = "not enough to tell". Every cut tried is reported (seasons, foul counts, extras).
+
+**Labelled extra (not the main test):** does the team's own prior habit (`prior_f2_bench_rate`, `prior_f3_bench_rate`, only where `n_prior_games` >= 10) improve the foul note over the league ratio? A least-squares ratio = a + b x rate fitted on the fit seasons for foul 2 and 3, compared on the same test triggers.
+
+
+## Addendum 2026-12-25 (07:05Z): how fast do props react to injury news (WRITTEN BEFORE ANY RESULT IS READ)
+
+**Events.** ESPN's injury snapshot (`~/injury_snapshots/nba/espn_injuries_2026-12-25.csv`, the only snapshot there is; each player carries only his LATEST status and `espn_status_date`) rows with status Out and `espn_status_date` from 2026-10-25 to 2026-12-24 (74 rows). Players who came back are not listed, so "back" news cannot be tested; this is stated. An event is kept when the player's last-10 minutes were >= 15 (stored box scores) and his team has a game whose tip is within 48 h after the news time T in which he did not play, and a pre-news quote exists. T = ESPN's own status time.
+**Teammates the note names.** The scout test's minutes-shift notes (|projection - last-10| >= 4, same ridge model, injuries from the fleet snapshot) in that game whose cause is "teammate out", positive shift only, for points, rebounds and assists.
+**Reads.** From the fleet's change-only quote log (`tracking/book_quotes/<date>.jsonl.gz`, read one day at a time, streamed, rows kept only for those players): the book's main line (the line whose no-vig over chance is nearest 0.5) as of the last quote before T and as of T + 5, 15, 30, 60, 120 minutes (by our capture time), by book, DraftKings and Fanatics separately and all books pooled.
+**Main measures.** (1) Share of the claimed stat shift in the line at each lag = (line - player's last-10 average of the stat) / claimed shift, claim = (projected minutes - last-10 minutes) x his last-10 per-minute rate; leave out |claim| < 0.5. (2) Settled bet: the first quote we captured after T, on the side of the claim, at its own price, settled with the box score; edge = hit rate minus the price's break-even chance (vig included), pushes dropped, game-clustered 95% interval.
+**Pass.** Edge >= +1.5 points with lower 95% bound above 0, at least 300 bets over at least 100 games. Fewer = "thin" (reported as such, not as a pass or fail). Reported separately: DraftKings, Fanatics, all books.
+**Timing.** For each event, the first time any book's main line for a named teammate moved >= 0.5 points toward the claim relative to the last quote before T-6h (by the book's own `book_updated_at`), minus T. If lines usually move before ESPN's time, the idea is dead for us; the share of events with a move before T is reported.
+Memory cap 1.2 GB (ulimit), one day file at a time.
+
+### News-reaction results (07:30Z) — `scripts/nba_news_reaction.py`, output `~/news_reaction.txt`
+Events kept: 22 of 67 Out rows with 15+ expected minutes (named teammate lines: 22, from 30 notes); 6 games for the settled bets. Share of the claimed shift already in the line: before the news 0.79 (all books; DraftKings 0.76, Fanatics 0.89), 0.79 at +5 and +15 min, 0.81 at +30 and +60, 1.04 at +120 (intervals very wide, 0.3 to 1.6). First move of 0.5 or more in the claimed direction came a median 104 minutes after ESPN's time; 37% of lines had moved BEFORE ESPN's time. Settled bet on the first quote after the news (claim side, its own price): all books 22 bets, 6 games, edge +1.7 [-15.7, +13.0]; DraftKings 22 bets, -9.3 [-24.0, +8.7]; Fanatics 18 bets, -4.5 [-29.5, +29.5]. All "thin" (needs 300 bets over 100 games); the snapshot holds only each player's latest status, so there are few events and no "back" news. Sorting audit: every sort in the NBA scripts is by date first (then game id); nothing sorts by game id alone.
+
+### News-reaction SECOND READ (08:10Z), the app's injury change log (`news/nba/injuries/`, 10-25..12-24), output `~/news_reaction_log.txt`; the first read (snapshot, 22 lines) stays above
+Same rules, but the clock is OUR capture time (the soonest we could act); ESPN's own time is reported for OUT rows. Flaps/re-announcements within 12 h dropped; BACK news = a cleared row for a player Out more than 24 h and not Out again within 12 h (it has no ESPN time). Events: 1,010 changes, 407 with 15+ expected minutes and a named teammate note (381 out, 26 back); unique teammate lines 335 (325 out, 10 back) in 85 games.
+Share of the claimed shift in the line (all books, mean [95%]): before the news 0.43 [0.31, 0.56]; +5 min 0.43; +15 min 0.46; +30 min 0.50; +60 min 0.59 [0.46, 0.72]; +120 min 0.57. DraftKings 0.45 before, 0.65 at +120; Fanatics 0.61 before, 0.50 at +120 (n 39-64).
+First move of >= 0.5 toward the claim: median 102 minutes after our capture; before our capture in 15% of lines; within 15 minutes after in 5%.
+Settled bet on the first quote after our capture, claim side: DraftKings 306 bets / 80 games: hit 52.3% vs break-even 52.5%, edge -0.2 pts [-7.5, +6.9]; Fanatics 46 bets / 25 games: -4.7 [-20.8, +12.5]; "any book (best price of the first 20 quotes)" 322 bets: +1.9 [-4.4, +7.9] (not comparable: picking the best price among quotes can pick a different line). None passes (needs +1.5 with lower bound above 0, 300 bets over 100 games); DraftKings is just under the game count: **thin**. Verdict: props react slowly (about half the claim is in the line at the news, 0.6 an hour later), which leaves room in principle, but the first-quote bet shows no edge yet, so leave it to collect forward.
+
+### Live notes on past games: results (08:50Z), `scripts/nba_live_notes_test.py`, output `~/livenotes_result.txt`
+Fit 2019-20..2022-23 (ratios and alpha), test 2023-24 and 2024-25, no refit. Order by date (rest-file dates; 5 games of 2024-25 had no date and were dropped); expected minutes = last-10 average. Claims vs A (expected minutes x time left) and B (pace so far); 98.75% game-clustered intervals (4 tests).
+- **F foul trouble:** 3,347 triggers / 1,862 games: MAE 4.30 vs A 5.04 (+14.7% better) and B 12.33 (+65%): PASS in both seasons separately (+15.5%, +13.7%). Foul 2: +13.0% vs A, PASS; foul 3: +11.2%, PASS; foul 4: +23.6%, PASS (labelled extras).
+- **B blowout:** 1,723 triggers / 863 games: MAE 7.06 vs A 12.49 (+43.5%) and B 12.90 (+45.3%): PASS in both seasons.
+- **R short rotation:** 878 / 787: +2.6% vs A, -2.2% vs B: no.
+- **I early injury proxy:** 28,633 teammate rows over 2,443 games; alpha fitted -0.20 (teammates do NOT gain the leaver's minutes, because the proxy mostly catches ordinary rests): -0.5% vs A: no.
+- **Extra, team's own prior foul habit** (prior_f2/f3_bench_rate, n_prior_games >= 10): no gain over the league ratio (foul 2: +0.003 [-0.063, +0.072]; foul 3: +0.017 [-0.049, +0.082], MAE points).
+- **2025-26 extra NOT done:** the events and stints for 2025-26 carry ESPN ids that do not match the stored box ids (and phase is named "regular"), so the games cannot be dated; reported as not done rather than guessed.
+What passing means: the notes predict MINUTES better than the pre-game expectation. Whether a live prop line already prices the foul or the blowout is a separate test (the recorder's data).
