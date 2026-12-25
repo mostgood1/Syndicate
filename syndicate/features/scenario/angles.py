@@ -68,9 +68,16 @@ def for_game(home_abbr: str | None, away_abbr: str | None, gameday: str | None, 
             groups.append({"key": gk, "title": GROUP_TITLE[gk], "lines": ls, "moves": round(sum(abs(x["shift_points"]) for x in ls), 2)})
     groups.sort(key=lambda x: -x["moves"])
     s = g["setting"]
+    live = ""
+    try:
+        lf = json.loads((Path(__file__).parent / "data" / "nfl_angles_live_fit.json").read_text())
+        live = (f' Live version (points still to come, given score and clock, {lf["games"]} games, {lf["models_fitted"]} models): error {lf["baseline_mse"]} '
+                f'without the angles vs {lf["with_angles_mse"]} with them, so they add nothing once the game is moving either.')
+    except (OSError, ValueError, KeyError):
+        pass
     return {"groups": groups, "total_shift": g["total_shift"], "team_text": team_text,
             "setting_text": f'{s.get("weekday")} {s.get("kickoff")} ET, {s.get("roof")}, {s.get("surface")}; coaches {s.get("home_coach")} (home) and {s.get("away_coach")}.',
             "tried": f'{model.get("features_tried")} angles tried, {model.get("models_fitted")} models fitted, {model.get("n_games")} games, {len(model.get("seasons") or [])} seasons tested one at a time.',
             "verdict": (f'Together these move the total {g["total_shift"]:+.1f} points beyond the market line. Past seasons say that is within noise: '
-                        f'held-out error {model.get("market_only_mse")} (market alone) vs {model.get("full_model_mse")} (market plus every angle).'),
+                        f'held-out error {model.get("market_only_mse")} (market alone) vs {model.get("full_model_mse")} (market plus every angle).' + live),
             "missing": ["Tonight's drive, pass-rate and pressure data are not part of this fit yet.", "Players on the field together and unit matchups need play-level participation data (being collected)."]}
