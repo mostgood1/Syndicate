@@ -1,0 +1,15 @@
+rows 52250 injury name match rate 0.7
+fixed cutoffs from 2023-24: early-pull third <= 2242.3 s; foul-prone top quintile pf36 >= 3.67
+short-rotation cutoff as pre-registered: <= 8 minutes-players; 2023-24 bottom-quintile cutoff (amendment 2, exploratory) <= 8.67
+                                                                            combo  n_fit  n_choose  n_test  games_test  improvement        lo      p  choose_improvement  mae_single  mae_combo  mae_base verdict  p_holm
+0                                                   1 teammate out x back-to-back   1021       505     790         111     0.000187 -0.001176  0.398            0.000705    5.504858   5.503829  5.610140    THIN   0.796
+1                                                     2 teammate out x close game   2023      1055    1182         129     0.000091  0.000021  0.004           -0.000058    5.688155   5.687639  5.660156    THIN   0.016
+2                                                   3 short rotation x close game      0       101      89          13          NaN       NaN    NaN                 NaN         NaN        NaN       NaN    THIN     NaN
+3                                                 4 short rotation x back-to-back      0        38      60           9          NaN       NaN    NaN                 NaN         NaN        NaN       NaN    THIN     NaN
+4                                   5 early-pull coach x big favourite (starters)    177       108     163          50     0.003099 -0.005020  0.246           -0.000937    4.573774   4.559601  4.708037    THIN   0.738
+5                                    6 early-pull coach x big underdog (starters)    420       277     211          91     0.000996  0.000211  0.002           -0.000018    4.608742   4.604150  4.505190    THIN   0.010
+6                                                   7 foul-prone x short rotation      0        33       8           7          NaN       NaN    NaN                 NaN         NaN        NaN       NaN    THIN     NaN
+7                                                         8 travel x back-to-back    610       227     292          36    -0.000222 -0.001305  0.655           -0.000437    5.253488   5.254655  5.258605    THIN   0.796
+8     X3 short rotation (bottom quintile) x close game [amendment 2, exploratory]   1630       952     693          79    -0.000155 -0.000638  0.727           -0.000175    5.957579   5.958504  5.956429    THIN   1.000
+9   X4 short rotation (bottom quintile) x back-to-back [amendment 2, exploratory]    561       384     373          55     0.000375 -0.000985  0.286           -0.000615    5.618341   5.616233  5.617441    THIN   0.858
+10    X7 foul-prone x short rotation (bottom quintile) [amendment 2, exploratory]    424       269     254         161    -0.003228 -0.007074  0.942           -0.002151    5.946208   5.965400  5.942153    THIN   1.000
