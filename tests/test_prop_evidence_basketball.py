@@ -184,3 +184,19 @@ def test_names_join_through_accents_and_suffixes():
     assert C.names_match("Kenneth Walker III", "Kenneth Walker")
     assert C.names_match("Nneka Ogwumike", "nneka  ogwumike")
     assert not C.names_match("Chennedy Carter", "Chennedy Cartier")
+
+
+def test_own_injury_status_reads_the_newest_snapshot_on_or_before_the_game(tmp_path, monkeypatch):
+    feed = tmp_path / "injuries.csv"
+    feed.write_text(
+        "team,player,status,injury,date,source\n"
+        "BOS,Jayson Tatum,OUT,Achilles,2026-12-23,\n"
+        "BOS,Jayson Tatum,DAY-TO-DAY,Day-To-Day,2026-12-24,\n"
+        "BOS,Jaylen Brown,OUT,Knee,2026-12-26,\n", encoding="utf-8")
+    monkeypatch.setattr(C, "first_existing", lambda *a, **k: feed)
+    # newest snapshot <= game date wins; a snapshot after the game is never read
+    assert basketball._own_injury_status("nba", "Jayson Tatum", "2026-12-25") == "DAY-TO-DAY"
+    assert basketball._own_injury_status("nba", "Jayson Tatum", "2026-12-23") == "OUT (Achilles)"
+    assert basketball._own_injury_status("nba", "Jaylen Brown", "2026-12-25") is None
+    monkeypatch.setattr(C, "first_existing", lambda *a, **k: None)
+    assert basketball._own_injury_status("nba", "Jayson Tatum", "2026-12-25") is None
