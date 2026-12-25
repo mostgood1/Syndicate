@@ -58,11 +58,11 @@ def main():
     ap.add_argument("--to", dest="hi", required=True); ap.add_argument("--sport", default="nba")
     a = ap.parse_args()
     rows = load(a.sheets, a.sport, a.lo, a.hi)
-    below = [r for r in rows if r.get("p_model") is not None and r["p_market"] - r["p_model"] >= 0.02]
-    rest = [r for r in rows if r.get("p_model") is not None and r["p_market"] - r["p_model"] < 0.02]
+    below = [r for r in rows if r.get("p_model") is not None and r["p_model"] < r["p_market"]]
+    rest = [r for r in rows if r.get("p_model") is not None and r["p_model"] >= r["p_market"]]
     print(a.sport, a.lo, a.hi, "all", stat(rows))
-    print("sim >=2 pts BELOW the price", stat(below))
-    print("sim within 2 pts or above ", stat(rest))
+    print("sim BELOW the price (p_model < p_market)", stat(below))
+    print("sim AT or ABOVE the price         ", stat(rest))
     if below and rest:
         print("below minus rest 95%:", diff_ci(below, rest))
 
