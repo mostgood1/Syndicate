@@ -305,6 +305,7 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
 
 
 MOST_LIKELY_SUBDIR = "most_likely"
+STALE_SECONDS = 3 * 3600  # data older than this is called stale on the page
 MAX_WEB_GRID_BYTES = 20 * 1024 * 1024  # a bigger grid is never parsed on web (NBA's reached 44 MB); the worker's small file is read instead
 
 
@@ -312,6 +313,17 @@ def candidates_path(sport: str, date_str: str) -> Path:
     from syndicate.features.shared.refresh_state_store import data_root
 
     return data_root() / MOST_LIKELY_SUBDIR / f"{sport}_{date_str}.json"
+
+
+def write_candidates(cands: list[dict[str, Any]], sport: str, date_str: str) -> Path:
+    """The ONLY writer of a candidate file: a temp file in the same folder, then a rename (a reader never sees half a file)."""
+    path = candidates_path(sport, date_str)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"sport": sport, "date": date_str, "built_at": datetime.now(timezone.utc).isoformat(),
+                               "candidates": cands}, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(path)
+    return path
 
 
 def record_candidates(grid: Any, *, sport: str, date_str: str) -> dict[str, Any]:
@@ -323,12 +335,7 @@ def record_candidates(grid: Any, *, sport: str, date_str: str) -> dict[str, Any]
         return {"enabled": False}
     try:
         cands = build_candidates([r for r in grid if isinstance(r, Mapping)], sport)
-        path = candidates_path(sport, date_str)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"sport": sport, "date": date_str, "built_at": datetime.now(timezone.utc).isoformat(),
-                                   "candidates": cands}, separators=(",", ":")), encoding="utf-8")
-        tmp.replace(path)
+        write_candidates(cands, sport, date_str)
         return {"enabled": True, "sport": sport, "date": date_str, "candidates": len(cands)}
     except Exception as exc:  # a display feed must never break the grid build
         return {"enabled": True, "error": f"{type(exc).__name__}: {exc}"[:160]}
@@ -440,11 +447,16 @@ def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None
     return out
 
 
+_sources: dict[tuple[str, str], dict[str, Any]] = {}
+
+
 def _read_candidates(sport: str, date_str: str) -> list[dict[str, Any]] | None:
     try:
         doc = json.loads(candidates_path(sport, date_str).read_text(encoding="utf-8"))
     except Exception:
         return None
+    if isinstance(doc, dict):
+        _sources[(sport, date_str)] = {"source": "candidate file", "as_of": doc.get("built_at")}
     return doc.get("candidates") if isinstance(doc, dict) else None
 
 
@@ -459,6 +471,7 @@ def _load_sport(sport: str, dates: list[str]) -> list[dict[str, Any]]:
         if hit and now - hit[0] < CACHE_SECONDS:
             out.extend(hit[1])
             continue
+        _sources.pop(key, None)
         rows = _read_candidates(sport, date_str)
         if rows is None:
             rows = []
@@ -480,10 +493,33 @@ def _load_sport(sport: str, dates: list[str]) -> list[dict[str, Any]]:
 
                     doc = json.loads((data_root() / "cheatsheets" / sport / f"{date_str}.json").read_text(encoding="utf-8"))
                     rows = sheet_candidates(doc, sport)
+                    _sources[key] = {"source": "cheat sheet", "as_of": doc.get("generated_at")}
                 except Exception:
                     rows = []
         _cache[key] = (now, rows)
         out.extend(rows)
+    return out
+
+
+def data_sources(sports: list[str] | None, dates: list[str]) -> list[dict[str, Any]]:
+    """Where each sport's legs came from and how old that is, so the page can say so plainly (stale or missing)."""
+    now = datetime.now(timezone.utc)
+    out = []
+    for sp in (sports or list(SHEET_SPORTS)):
+        best = None
+        for d in dates:
+            info = _sources.get((sp, d))
+            if info:
+                best = info
+                break
+        age = None
+        if best and best.get("as_of"):
+            try:
+                age = max(0, int((now - datetime.fromisoformat(str(best["as_of"]).replace("Z", "+00:00"))).total_seconds()))
+            except ValueError:
+                age = None
+        out.append({"sport": sp, "source": best["source"] if best else "none", "as_of": best.get("as_of") if best else None, "age_seconds": age,
+                    "stale": best is None or age is None or age > STALE_SECONDS})
     return out
 
 
@@ -568,6 +604,7 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
                                                          "test_brier_ours", "test_brier_market", "test_brier_coin", "ours_minus_market_brier",
                                                          "ours_minus_market_ci95", "bands_ours", "bands_market", "same_rows_when_ours_is_high",
                                                          "spread_of_ours", "backtest")} if om else None,
+            "data_sources": data_sources(sports, dates),
             "history_dates": history().get("dates"), "history_caveat": history().get("caveat"),
             "reliability": [b for b in history().get("legs", []) if b["n"] >= 100],
             "pair_notes": pair_notes()}

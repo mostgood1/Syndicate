@@ -432,3 +432,29 @@ def test_reasons_use_shared_tags_and_open_link_param():
     assert not any(x["angle"] == "injuries" and x["on"] for grp in ml.reasons_of({"sport": "nba"}) for x in grp["lines"])
     html = open(ml.__file__.replace("features/shared/most_likely.py", "templates/most_likely.html")).read()
     assert "event_id" in html and "/scenario?sport=" in html
+
+
+def test_refresh_script_writes_candidates_skips_when_fresh_or_low_memory(tmp_path, monkeypatch):
+    import importlib.util, json, pathlib
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    spec = importlib.util.spec_from_file_location("rmc", pathlib.Path(__file__).resolve().parents[1] / "scripts" / "refresh_most_likely_candidates.py")
+    rmc = importlib.util.module_from_spec(spec); spec.loader.exec_module(rmc)
+    from syndicate.features.shared import most_likely as ml
+    assert rmc.run_one("nba", "2026-12-26")["skipped"] == "no grid"
+    gp = tmp_path / "nba_source" / "data" / "book_grid"; gp.mkdir(parents=True)
+    (gp / "book_grid_2026-12-26.json").write_text(json.dumps({"rows": []}))
+    assert "low memory" in rmc.run_one("nba", "2026-12-26", min_free_mb=1e12)["skipped"]
+    out = rmc.run_one("nba", "2026-12-26", min_free_mb=0)
+    assert out["candidates"] == 0 and "peak_mb" in out
+    assert ml.candidates_path("nba", "2026-12-26").exists() and not list((tmp_path / "most_likely").glob("*.tmp"))
+    assert "newer" in rmc.run_one("nba", "2026-12-26", min_free_mb=0)["skipped"]
+
+
+def test_data_sources_report_stale_and_missing():
+    from syndicate.features.shared import most_likely as ml
+    ml._sources.clear()
+    r = ml.data_sources(["nba"], ["2026-12-26"])
+    assert r[0]["source"] == "none" and r[0]["stale"]
+    ml._sources[("nba", "2026-12-26")] = {"source": "candidate file", "as_of": "2000-01-01T00:00:00+00:00"}
+    assert ml.data_sources(["nba"], ["2026-12-26"])[0]["stale"]
+    ml._sources.clear()

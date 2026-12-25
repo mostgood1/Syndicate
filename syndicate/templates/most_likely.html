@@ -74,6 +74,7 @@
 <main id="live"></main>
 <main id="recs"></main>
 <main id="ourrec"></main>
+<div id="fresh"></div>
 <main id="acc"></main>
 <main id="list"></main>
 <main id="unproven"></main>
@@ -190,6 +191,12 @@
     $("games").innerHTML = games.map((g) => `<label><input type="checkbox" value="${esc(g.event_id)}"${gameSel.has(g.event_id) ? " checked" : ""}> ${esc(String(g.sport).toUpperCase())} ${esc(g.matchup)} <span class="price">${esc(when(g.commence_time))} · ${g.legs}</span></label> <a class="price" href="/scenario?sport=${encodeURIComponent(g.sport)}&event_id=${encodeURIComponent(g.event_id)}">analysis</a>`).join("") || `<span class="sub">No pregame games in range.</span>`;
     $("games").querySelectorAll("input").forEach((c) => c.addEventListener("change", () => { c.checked ? gameSel.add(c.value) : gameSel.delete(c.value); load(false); }));
   }
+  function freshness(data) {
+    const ds = (data.data_sources || []).filter((d) => !sportsSel().length || sportsSel().includes(d.sport));
+    const ago = (s) => s == null ? "unknown age" : s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min old" : (s / 3600).toFixed(1) + " h old";
+    const bad = ds.filter((d) => d.stale);
+    $("fresh").innerHTML = ds.length ? `<div class="sub" style="padding:0 20px">Data: ` + ds.map((d) => d.source === "none" ? `<b class="low">${esc(d.sport.toUpperCase())} missing</b>` : `<span class="${d.stale ? "low" : ""}">${esc(d.sport.toUpperCase())} ${esc(ago(d.age_seconds))}${d.stale ? " (stale)" : ""}</span>`).join(" · ") + (bad.length ? " — prices may have moved; check the book before you place anything." : "") + `</div>` : "";
+  }
   async function load(refreshGames = true) {
     if (phase === "live") { $("live").innerHTML = `<div class="nobet"><h2>Live parlays are next</h2><div class="sub">Live legs get their own accuracy record by time left in the game, use only fresh quotes (each shows its age), and drop when a price goes stale or the market suspends. Pregame is on the other tab. Games that have started never show in Pregame.</div></div>`; ["recs", "acc", "list", "games"].forEach((i) => $(i).innerHTML = ""); $("tray").className = "tray"; return; }
     $("live").innerHTML = "";
@@ -205,7 +212,7 @@
       const ev = wantEvent; wantEvent = null;
       if (games.some((g) => String(g.event_id) === ev)) { gameSel = new Set([games.find((g) => String(g.event_id) === ev).event_id]); gamesChips(); return load(false); }
     }
-    acc(data); ourRec(data); draw();
+    freshness(data); acc(data); ourRec(data); draw();
     const unp = data.unproven || []; $("unproven").innerHTML = unp.length ? `<details class="acc"><summary>Not enough proof yet (${data.unproven_count} legs)</summary><div class="meta">We have no tested chance of our own for these sports or markets yet, so they are not ranked or put in suggested parlays. Shown with the books' number as the only guide, and never removed for a missing price.</div>` + unp.map((p) => `<div class="meta" style="margin:6px 0">${esc(p.pick)} · ${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · books say ${pc(p.p)} · ${p.dk_fanatics ? esc(p.dk_fanatics.label) + " " + am(p.dk_fanatics.price) : "no current DraftKings or Fanatics price"}</div>`).join("") + `</details>` : "";
     $("foot").innerHTML = `<p>The chance is the books' consensus with the margin taken out, the most accurate number we have measured. Our sim, recent form, matchup, minutes and rest did not beat it on games they had not seen (NBA props, 14,000 graded), so they are not in the chance; the sim shows as a cross-check flag. "Estimate" marks a chance worked out from alternate-line prices.</p>
       <p>Legs in different games multiply. Legs in one game are multiplied too and labelled an estimate. Legs that repeat or fight each other (two legs on one player, two game lines in one game) are never suggested together. Games that have started never show here.</p>`;
