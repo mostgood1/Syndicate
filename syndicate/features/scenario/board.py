@@ -234,7 +234,7 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
             if why:
                 view["props_note"] = why[0]
             else:
-                view["props_note"] = "Receiving and rushing props are held off the page: their history is missing games where the player caught or carried nothing."
+                view["props_note"] = "Rushing yards props are held off the page: our history does not beat the market on them."
         except Exception as exc:  # noqa: BLE001
             view["props_note"] = f"Props unavailable ({type(exc).__name__})."
     view["decided"] = [{"label": m["label"], "note": m["note"]} for m in markets if m.get("status") == "decided"]

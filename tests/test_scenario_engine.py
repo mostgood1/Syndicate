@@ -326,17 +326,20 @@ def test_views_are_logged_once_per_five_minutes_with_state_for_grading():
     assert len(view_rows(board, memory)) == len(first)
 
 
-def test_count_props_are_held_off_until_the_history_has_zero_games():
-    """Parlay-thread bug: Moore over 0.5 receptions read 99% against 47% at the books. Two causes: counts were rescaled as if
-    continuous (fixed: whole numbers stay whole) and the history has no row for a receiver who caught nothing (not fixable here:
-    the stat is held off the page)."""
+def test_count_props_include_zero_games_and_stay_whole_numbers():
+    """Parlay-thread bug: Moore over 0.5 receptions read 99% against 47% at the books. Counts were rescaled as if continuous, and the
+    history had no row for a receiver who caught nothing. Now: whole numbers, zero games present, levels outside the history refused."""
+    import numpy as np
     from syndicate.features.scenario import answer as A, props_answer as PA
-    from syndicate.features.scenario.props import similar_spot
-    assert "rec" in PA.HELD_PROP_STATS and "rec" not in PA.LIVE_PROP_STATS and "rec_yds" not in PA.LIVE_PROP_STATS
+    from syndicate.features.scenario.props import similar_spot, STATS
+    assert "rec" in PA.LIVE_PROP_STATS and "rush_yds" in PA.HELD_PROP_STATS
     pi = A._props_index()
+    rec_final = pi.cum[pi.stat == STATS.index("rec")][:, -1]
+    assert 0.05 < float((rec_final == 0).mean()) < 0.25          # zero-catch games exist (about 12%)
     d = similar_spot(pi, stat="rec", t=0, so_far=0, margin=0, expect=2.0)
-    assert d is not None and all(float(x).is_integer() for x in d.values)          # counts stay counts
-    assert similar_spot(pi, stat="rec", t=0, so_far=0, margin=0, expect=0.6) is None  # a level the history never saw: no answer
+    assert d is not None and all(float(x).is_integer() for x in d.values)
+    assert 0.75 < d.p_over(0.5) < 0.95                            # a 2-catch player catches at least one most games, not 99%+
+    assert similar_spot(pi, stat="rec", t=0, so_far=0, margin=0, expect=0.1) is None   # a level the history never saw: no answer
 
 
 def test_tonight_lines_from_a_recorded_espn_summary():

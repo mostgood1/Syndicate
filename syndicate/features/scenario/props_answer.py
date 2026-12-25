@@ -330,11 +330,11 @@ def answer_prop(res: dict, parsed, *, sport: str, game: dict, grid, used: dict, 
     return finish(res, t0)
 
 
-# Held off the page: the player history only has a row for a receiver who caught a pass and a rusher with >= 3 carries, so
-# zero-catch and few-carry games are missing and "over 0.5 receptions" reads ~100% (parlay thread, 2026-12-25: 99% vs 47% at books).
-# Back on when the history is rebuilt with zero games and a gate that uses only information from before the game.
-HELD_PROP_STATS = ("rec", "rec_yds", "rush_yds")
-LIVE_PROP_STATS = ("pass_yds",)
+# History rebuilt 2026-12-25 with zero games and a gate that uses only information from before kickoff (the old one kept only games
+# where the player reached the role minimum, so "over 0.5 receptions" read ~100%; parlay thread: 99% vs 47% at the books).
+# Rushing yards stay held: against 318 recorded 2025 lines the model's log loss is 0.82 vs the market's 0.69.
+HELD_PROP_STATS = ("rush_yds",)
+LIVE_PROP_STATS = ("pass_yds", "rec_yds", "rec")
 
 
 def prop_markets(game: dict, grid, *, t: int, home_pts: int, away_pts: int, home: str, away: str, box_rows: list[dict] | None,

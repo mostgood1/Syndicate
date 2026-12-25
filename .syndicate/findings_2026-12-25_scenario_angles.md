@@ -20,3 +20,13 @@ Not tested: play-caller/coach behaviour when ahead or behind (needs per-coach dr
 Caveat: game_context temp/wind are actuals not forecasts; the schedule file's wind/temp are also actuals, so the wind angle
 at fit time used the weather that happened. Its tonight value needs a forecast.
 Angles tried in total: 21 pregame x 2 targets, 55 models fitted.
+
+## Player history rebuilt (2026-12-25)
+Old gate kept a player-game only if his FINAL reached the role minimum, and the receiving series existed only for completions, so
+zero-catch games were absent ("over 0.5 receptions" read ~100%, parlay thread saw 99% vs 47% at the books). New gate
+(`scripts/build_scenario_nfl_player_index.py`): in the sample for a team game if he reached the role minimum in 2+ of the team's
+previous 4 games; the game is kept as a zero series if he touched a play (passer, rusher, intended receiver) in it, since books void
+players who do not play. Zero-final rate: receptions 12.4% (was 0.0%), pass yards 1.1%, rush yards 3.2%.
+Pregame vs 2,002 recorded 2025 lines: log loss market 0.6858, model 0.7357 (old index 0.7879 on 1,926 lines). By stat (new): receptions
+0.705 vs market 0.679; receiving yards 0.730 vs 0.693; rushing yards 0.825 vs 0.689 (held off page); passing yards 0.774 vs 0.690.
+Props still never lean. Not redone: the in-game calibration map (props_calibration.json) was fitted on the old index.

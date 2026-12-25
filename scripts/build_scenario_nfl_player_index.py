@@ -52,7 +52,7 @@ def _series(play_t, vals, ids, names):
 def build_game(g: pd.DataFrame):
     g = g[(g["qtr"] <= 4) & g["game_seconds_remaining"].notna()]
     if len(g) < 80:
-        return []
+        return [], set()
     t = 3600.0 - g["game_seconds_remaining"].to_numpy(dtype=float)
     home = str(g["home_team"].iloc[0])
     side_of = lambda team: 0 if str(team) == home else 1
@@ -82,7 +82,9 @@ def build_game(g: pd.DataFrame):
     vids = g["receiver_player_id"].to_numpy(); vn = g["receiver_player_name"].to_numpy()
     add("rec_yds", vids, vn, g["receiving_yards"].to_numpy(dtype=float), pa & cp)
     add("rec", vids, vn, np.ones(len(g)), pa & cp)
-    return out
+    # everyone who touched a play in any way (passer, rusher, intended receiver): "played", as books void players who do not
+    inv = {str(x) for arr in (pids, rids, vids) for x in arr if isinstance(x, str)}
+    return out, inv
 
 
 def main(argv=None) -> int:
@@ -90,30 +92,63 @@ def main(argv=None) -> int:
     ap.add_argument("--pbp-dir", required=True)
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
+    involved: dict = {}
     rows = []  # (game_id, season, week, stat, pid, name, side, arr)
     for path in sorted(glob.glob(os.path.join(args.pbp_dir, "pbp_*.csv"))):
         df = pd.read_csv(path, usecols=COLS, low_memory=False)
         df = df[df["season_type"] == "REG"]
         for gid, g in df.groupby("game_id", sort=False):
-            for stat, pid, name, side, arr in build_game(g):
+            series, inv = build_game(g)
+            involved[str(gid)] = inv
+            for stat, pid, name, side, arr in series:
                 rows.append((str(gid), int(g["season"].iloc[0]), int(g["week"].iloc[0]), stat, pid, name, side, arr))
         print(f"{Path(path).name}: {len(rows)} series so far", flush=True)
         del df
-    # role gate on finals + chronological prior means
-    keep = [r for r in rows if r[7][-1] > 0 or r[3] in ("pass_td",)]
-    by_role: dict = defaultdict(dict)
-    for r in rows:
-        by_role[(r[4], ROLE_STAT[r[3]])][(r[0], r[3])] = r[7][-1]
-    final_role = {}
-    for (pid, role), d in by_role.items():
-        pass
-    sel = []
+    # Role gate from information known BEFORE kickoff (2026-12-25 rebuild): a player is in the sample for a team game when, in 2+ of
+    # that team's previous 4 games, he reached the role minimum (attempts / carries / catches). The game's own final is never used,
+    # and a game where he did nothing is kept as a zero series. (The old gate kept only games with final >= minimum, so "over 0.5
+    # receptions" read ~100%.)
+    by_pid_stat: dict = defaultdict(dict)       # (pid, stat) -> {gid: row}
+    names: dict = {}
+    team_games: dict = defaultdict(dict)        # team -> {gid: (season, week)}
+    side_team: dict = {}
     for r in rows:
         gid, season, week, stat, pid, name, side, arr = r
-        role_final = by_role[(pid, ROLE_STAT[stat])].get((gid, ROLE_STAT[stat]))
-        if role_final is None or role_final < MIN_FINAL[ROLE_STAT[stat]]:
+        parts = gid.split("_")
+        team = parts[3] if side == 0 else parts[2]
+        by_pid_stat[(pid, stat)][gid] = r
+        names[pid] = name
+        team_games[parts[3]][gid] = (season, week)
+        team_games[parts[2]][gid] = (season, week)
+        side_team[(pid, gid)] = (team, side)
+    sel = []
+    zero = np.zeros(len(GRID), dtype=float)
+    seen_roles = set()
+    for (pid, stat0), games in list(by_pid_stat.items()):
+        role = ROLE_STAT[stat0]
+        if (pid, role) in seen_roles:
             continue
-        sel.append(r)
+        seen_roles.add((pid, role))
+        stats = [x for x in STATS if ROLE_STAT[x] == role]
+        teams = {side_team[(pid, g)][0] for g in games}
+        role_rows = by_pid_stat.get((pid, role), {})
+        for team in teams:
+            order = sorted(team_games[team], key=lambda g: team_games[team][g])
+            for i, gid in enumerate(order):
+                prev = order[max(0, i - 4):i]
+                hits = sum(1 for g in prev if g in role_rows and role_rows[g][7][-1] >= MIN_FINAL[role])
+                if len(prev) < 4 or hits < 2:
+                    continue
+                season, week = team_games[team][gid]
+                parts = gid.split("_")
+                side = 0 if team == parts[3] else 1
+                if gid not in role_rows and pid not in involved.get(gid, ()):
+                    continue                    # did not play (books void him): not a zero game
+                for st_ in stats:
+                    r = by_pid_stat.get((pid, st_), {}).get(gid)
+                    if r is not None and side_team[(pid, gid)][0] != team:
+                        continue
+                    sel.append(r if r is not None else (gid, season, week, st_, pid, names[pid], side, zero))
     sel.sort(key=lambda r: (r[1], r[2]))
     hist: dict = defaultdict(list)
     prior = np.full(len(sel), np.nan); prior_n = np.zeros(len(sel), dtype=np.int16)
