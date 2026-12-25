@@ -512,6 +512,10 @@ def build_records(
                 "state_away_score": lg.get("state_away_score"),
                 "state_period": lg.get("state_period"),
                 "state_clock_seconds": lg.get("state_clock_seconds"),
+                # Logged only (12-25, still v7): period and game clock from the same state read as the score, every lane that has
+                # them (NFL's `live_state` included). Nothing reads these in a hold, price or tier.
+                "game_period": lg.get("game_period"),
+                "game_clock_seconds": lg.get("game_clock_seconds"),
                 "sims_run": lg.get("sims_run"),
                 "live_state_as_of": lg.get("as_of"),
                 "carried_forward": bool(lg.get("carried_forward")),

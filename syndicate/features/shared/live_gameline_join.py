@@ -1226,6 +1226,25 @@ def _analytic_markets_from_lens(lens: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _lens_live_state(lens: Any) -> Mapping[str, Any]:
+    state = lens.get("live_state") if isinstance(lens, Mapping) else None
+    return state if isinstance(state, Mapping) else {}
+
+
+def _first_state_value(*values: Any) -> float | int | None:
+    """The first value that is a finite number (a period or a clock), else None. Never a string, never a bool."""
+    for value in values:
+        if isinstance(value, bool) or value is None:
+            continue
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            continue
+        if number == number and abs(number) != float("inf"):
+            return number
+    return None
+
+
 def live_gameline_from_lens(
     lens_rows: Any, *, sources: tuple[str, ...] | None = None, segment: str | None = None
 ) -> dict[str, Any] | None:
@@ -1297,6 +1316,13 @@ def live_gameline_from_lens(
             "state_away_score": projection.get("awayScore"),
             "state_period": projection.get("period"),
             "state_clock_seconds": projection.get("clockSeconds"),
+            # LOGGED ONLY (lane live-rail-state-age, coordinator 12-25): the period and game clock from the SAME game-state read as
+            # the score, for every lane that has them. `state_period` / `state_clock_seconds` above come from the projection only and
+            # feed the endgame holds, so NFL (which publishes them on the lane's `live_state`) was None there. These two feed
+            # NOTHING: no hold, price or tier reads them.
+            "game_period": _first_state_value(projection.get("period"), _lens_live_state(lens).get("period")),
+            "game_clock_seconds": _first_state_value(projection.get("clockSeconds"), _lens_live_state(lens).get("clock_seconds"),
+                                                     _lens_live_state(lens).get("clockSeconds")),
             "carried_forward": bool(lens.get("liveStateCarriedForward")),
             "lane": lens.get("key"),
             # LINE-SPECIFIC ANALYTIC PROBABILITIES, where the producer publishes
@@ -3611,7 +3637,8 @@ def _apply_verdict(
         block["progress"] = hit.get("progress")
         block["pregame_home_win_prob"] = hit.get("pregame_home_win_prob")
         # #824: the score / period / clock the re-sim started from, for the ledger (None where a lane omits them).
-        for state_key in ("state_home_score", "state_away_score", "state_period", "state_clock_seconds"):
+        for state_key in ("state_home_score", "state_away_score", "state_period", "state_clock_seconds",
+                          "game_period", "game_clock_seconds"):
             block[state_key] = hit.get(state_key)
         row["live_gameline"] = block
         updated = dict(projection)
