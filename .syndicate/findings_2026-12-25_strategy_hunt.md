@@ -30,7 +30,7 @@ b = how far to move from the book's number toward ours (0 = ignore ours, about 1
 | men's PREGAME spreads (full) | -0.31 (-2.1) | -0.38 (-1.6) | our side LOSES: win .461 and .456 when we differ |
 | men's pregame totals, first half; women's pregame | about 0 | about 0 or worse | no |
 - Women's live totals, model side when |x| >= 0.5: DraftKings line confirmed open: 369 bets, +10.7% [-3.5, +24.2]; fresh only 336 bets, .580, +8.3% [-6.6, +23.4]; one bet per game +4.4% [-10.2, +18.6] on 201 games (stale prices not removed). DraftKings only; Fanatics lists none. **Best lead; forward rule W1 registered.**
-- Men's pregame: the site should show the book's chance, not our sim's, for college games. Fading the sim is not claimed (see output).
+- Men's pregame: the site should show the book's chance, not our sim's, for college games. Fading the sim (|x| >= 0.25, both windows): 891 bets, +3.4% [-4.0, +10.3]; exploratory, not claimed.
 - NFL live is untestable: the NFL ledger stores no score, quarter or clock.
 
 ## 3. Where are picks most often right?
