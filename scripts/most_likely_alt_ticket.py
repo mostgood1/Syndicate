@@ -71,36 +71,40 @@ def main(state_path: str, sheet_path: str, after: str, out_path: str) -> None:
                 why = "no sim line" if gap is None else f"our sim has {team} winning by {(sm['margin'] if s == 'home' else -sm['margin']):+.1f}, {abs(gap):.1f} {'better' if gap > 0 else 'worse'} than this line needs"
             legs.append({"event_id": ev, "market": mk, "side": s, "line": line, "chance": round(p, 4), "books_for_chance": len(ps), "pick": pick, "reason": why, "sim_gap": gap,
                          "tip": g["commence_time"], "quotes": {b: {"price": q[0], "age_min": round((now - datetime.fromisoformat(q[1].replace("Z", "+00:00"))).total_seconds() / 60)} for b, q in quote[(mk, s, line)].items()}})
-    best: dict[str, dict] = {}
-    for l in sorted(legs, key=lambda x: (-x["chance"], x["tip"])):
-        best.setdefault(l["event_id"], l)
-    ordered = sorted(best.values(), key=lambda x: (-x["chance"], x["tip"]))
+    for l in legs:
+        l["vig"] = round(1 / max(dec(q["price"]) for q in l["quotes"].values()) - l["chance"], 4)
     out = []
-    for n in (2, 3):
-        pick = ordered[:n]
-        if len(pick) < n:
-            continue
-        chance = 1.0
-        for l in pick:
-            chance *= l["chance"]
-        tick = {"kind": "alt_ticket", "n_legs": n, "legs": pick, "ticket_chance": round(chance, 4), "fair_american": m.decimal_to_american_str(1 / chance), "logged_at": now.isoformat(), "unproven": True, "by_book": {}}
-        for b in ("draftkings", "fanatics"):
-            if all(b in l["quotes"] for l in pick):
-                d = 1.0
-                for l in pick:
-                    d *= dec(l["quotes"][b]["price"])
-                need = (1 / chance - 1) / (d - 1) - 1
-                tick["by_book"][b] = {"decimal": round(d, 3), "american": m.decimal_to_american_str(d), "min_boost_pct": round(max(0.0, need) * 100, 1), "pays_less_than_fair": d < 1 / chance}
-        d = 1.0
-        for l in pick:
-            d *= max(dec(q["price"]) for q in l["quotes"].values())
-        tick["best_of_each"] = {"decimal": round(d, 3), "american": m.decimal_to_american_str(d), "min_boost_pct": round(max(0.0, (1 / chance - 1) / (d - 1) - 1) * 100, 1)}
-        out.append(tick)
+    for rule, keyf in (("highest called chance", lambda x: (-x["chance"], x["tip"])), ("smallest vig (forward test, new rule)", lambda x: (x["vig"], x["tip"]))):
+        best: dict[str, dict] = {}
+        for l in sorted(legs, key=keyf):
+            best.setdefault(l["event_id"], l)
+        ordered = sorted(best.values(), key=keyf)
+        for n in (2, 3):
+            pick = ordered[:n]
+            if len(pick) < n:
+                continue
+            chance = 1.0
+            for l in pick:
+                chance *= l["chance"]
+            tick = {"kind": "alt_ticket", "rule": rule, "n_legs": n, "legs": pick, "ticket_chance": round(chance, 4), "fair_american": m.decimal_to_american_str(1 / chance), "logged_at": now.isoformat(), "unproven": True, "by_book": {}}
+            for b in ("draftkings", "fanatics"):
+                if all(b in l["quotes"] for l in pick):
+                    d = 1.0
+                    for l in pick:
+                        d *= dec(l["quotes"][b]["price"])
+                    tick["by_book"][b] = {"decimal": round(d, 3), "american": m.decimal_to_american_str(d), "min_boost_pct": round(max(0.0, (1 / chance - 1) / (d - 1) - 1) * 100, 1), "pays_less_than_fair": d < 1 / chance,
+                                          "return_at_called_chance_pct": {str(bst): round((chance * (1 + (d - 1) * (1 + bst)) - 1) * 100, 1) for bst in (0, 0.25, 0.5)}}
+            d = 1.0
+            for l in pick:
+                d *= max(dec(q["price"]) for q in l["quotes"].values())
+            tick["best_of_each"] = {"decimal": round(d, 3), "american": m.decimal_to_american_str(d), "min_boost_pct": round(max(0.0, (1 / chance - 1) / (d - 1) - 1) * 100, 1),
+                                    "return_at_called_chance_pct": {str(bst): round((chance * (1 + (d - 1) * (1 + bst)) - 1) * 100, 1) for bst in (0, 0.25, 0.5)}}
+            out.append(tick)
     Path(out_path).write_text("".join(json.dumps(t, separators=(",", ":")) + "\n" for t in out))
     for t in out:
-        print(f"\n{t['n_legs']}-LEG ticket: chance {t['ticket_chance']:.1%}, fair {t['fair_american']}")
+        print(f"\n[{t['rule']}] {t['n_legs']}-LEG ticket: chance {t['ticket_chance']:.1%}, fair {t['fair_american']}")
         for l in t["legs"]:
-            print(f"  {l['pick']} chance {l['chance']:.0%} ({l['books_for_chance']} books) tip {l['tip']} quotes {l['quotes']} | {l['reason']}")
+            print(f"  {l['pick']} chance {l['chance']:.0%} vig {l['vig']:.1%} ({l['books_for_chance']} books) tip {l['tip']} quotes {l['quotes']} | {l['reason']}")
         print("  by book:", t["by_book"], "best of each:", t["best_of_each"])
 
 

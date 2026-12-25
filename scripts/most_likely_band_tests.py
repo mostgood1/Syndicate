@@ -106,6 +106,28 @@ def main(snaps, sdir, box, teams_csv, out_path=None) -> None:
                    "longest_losing_run": int(best), "worst_drawdown_units": round(dd, 2)}
             res.setdefault("parlay", []).append(row)
             print(json.dumps(row))
+    # called-chance check and smallest-vig rule (rules in the findings file, "Parlay check at the called chance")
+    band["vig"] = 1 / band.dec - band.p
+    for label, order in (("highest called chance", ["date", "p", "tip"]), ("smallest vig", ["date", "vig", "tip"])):
+        asc = [True, False, True] if label.startswith("highest") else [True, True, True]
+        b2 = band.sort_values(order, ascending=asc)
+        for k in (2, 3):
+            recs = []
+            for day, g in b2.groupby("date", sort=True):
+                g = g.drop_duplicates("event")
+                if len(g) < k:
+                    continue
+                legs = g.iloc[:k]
+                recs.append({"win": bool(legs.y.all()), "dec": float(np.prod(legs.dec.values)), "chance": float(np.prod(legs.p.values)), "vig": float(legs.vig.mean())})
+            r = pd.DataFrame(recs)
+            for boost in (0.0, 0.25, 0.5):
+                ev_called = (r.chance * (1 + (r.dec - 1) * (1 + boost)) - 1).mean()
+                prof = np.where(r.win, (r.dec - 1) * (1 + boost), -1.0)
+                rng = np.random.default_rng(1)
+                bs = [prof[rng.integers(0, len(prof), len(prof))].mean() for _ in range(300)]
+                print(json.dumps({"rule": label, "legs": k, "boost": boost, "tickets": len(r), "avg_decimal": round(float(r.dec.mean()), 3), "avg_called_chance": round(float(r.chance.mean()), 4),
+                                  "hit": round(float(r.win.mean()), 4), "return_at_called": round(float(ev_called), 4), "realised_return": round(float(prof.mean()), 4),
+                                  "realised_ci95": [round(float(np.percentile(bs, 2.5)), 4), round(float(np.percentile(bs, 97.5)), 4)], "avg_leg_vig": round(float(r.vig.mean()), 4)}))
     if out_path:
         Path(out_path).write_text(json.dumps(res))
 
