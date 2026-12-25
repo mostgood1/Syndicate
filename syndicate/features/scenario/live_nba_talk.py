@@ -332,8 +332,8 @@ def understand(text: str, state: dict, w: dict | None, events: list[dict]) -> di
         return {"intent": "unknown", "text": t}
     legs, unclear = parse_legs(t, w)
     special = AP.first(tl) if not legs else None
-    if special in ("cashout", "watch", "needs"):
-        return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch"}
+    if special in ("cashout", "watch", "needs", "rank"):
+        return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch", "rank": special == "rank", "ask": tl}
     if special == "replace":
         return {"intent": "swap", "keys": resolve_player(t, w), "text": t}
     if special == "build" and not legs:
@@ -711,6 +711,10 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
             out.append({"type": "text", "text": msg})
         if intent.get("cashout") and not (st.get("placed") or {}).get("dec"):
             out.append({"type": "text", "text": "Tell me the price you played and the stake (for example 'I got +675, $20') and I'll put a fair cash-out next to the offer. A cash-out offer below that is a bad sell."})
+        if intent.get("rank"):
+            rt = rank_text(legs, tn["statuses"], intent.get("ask") or "")
+            if rt:
+                out.append({"type": "text", "text": rt})
         if intent.get("watch"):
             out.append({"type": "text", "text": WATCH_NOTE})
         return out, st, True
@@ -720,6 +724,17 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
 
 
 WATCH_NOTE = "I follow it on this page while it is open: I say when a leg is made or lost, and when a player on it picks up fouls or leaves. I can't send a message when the page is closed."
+
+
+def rank_text(legs: list[dict], statuses: list[dict], ask: str) -> str | None:
+    """Which leg is strongest and which weakest, by the chance each shows now; a leg already made counts as done, not as strong."""
+    live = [(l, s["p"]) for l, s in zip(legs, statuses) if s.get("state") == "live" and s.get("p") is not None]
+    if len(live) < 2:
+        return None
+    lo, hi = min(live, key=lambda x: x[1]), max(live, key=lambda x: x[1])
+    worst = bool(re.search(r"weak|worst|risk|drop|cut|ditch|worry", ask))
+    a, b = (lo, hi) if worst else (hi, lo)
+    return f"{'Weakest' if worst else 'Strongest'} still open: {leg_text(a[0])} at {pct(a[1])}; {'strongest' if worst else 'weakest'} is {leg_text(b[0])} at {pct(b[1])}. Dropping a leg raises the ticket's chance but lowers the payout, and I haven't tested that trade."
 
 
 def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):

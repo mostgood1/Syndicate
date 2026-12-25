@@ -14,6 +14,9 @@ REPLACE = re.compile(r"\b(swap|replace|better (?:\w+ )?leg|(?:3rd|third) leg|fin
 BUILD_WORDS = re.compile(r"\b(need|needs|build|make|create|give|get|find|want|wanna|put together|show|set up|cook up|can you)\b")
 BUILD_THINGS = re.compile(r"\b(parlays?|sgps?|same game parlays?|tickets?|legs?|slips?|bets?|something|anything|longshot|long shot)\b")
 TARGET = re.compile(r"\b(pays? (?:around|about|at least)|get (?:this|it|me)(?: a)?|longshot|long shot|or better|around [+-]\d{3,4}|build a [+-]\d{3,4})\b")
+LOOKING = re.compile(r"\bhow.?s (?:my|the|our|this) (?:ticket|parlay|sgp|slip)|\b(?:ticket|parlay|sgp) looking|\bhow (?:are|r) we\b|\bhow we looking")
+RANK = re.compile(r"\b(best|strongest|safest|weakest|worst|riskiest)\b.*\bleg\b|\bwhich leg\b|\bleg\b.*\b(drop|cut|ditch|worry)\b|dragging it down|riskiest part|weakest part")
+SCORE = re.compile(r"\bwhat.?s the score\b|\bscore now\b|\bis it (?:half ?time|over)\b|\bwhat quarter\b|\bhow much time\b|\bwhat.?s the clock\b|\bwho has the ball\b")
 SEEN_WORDS = re.compile(r"\b(got|paid|shows?|showing|seeing|saw|stake|staked|placed|played|i bet|i took)\b")
 WORD_N = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 
@@ -42,7 +45,9 @@ def first(tl: str) -> str | None:
         return "cashout"
     if WATCH.search(tl):
         return "watch"
-    if NEEDS.search(tl):
+    if RANK.search(tl):
+        return "rank"
+    if NEEDS.search(tl) or LOOKING.search(tl) or SCORE.search(tl):
         return "needs"
     if REPLACE.search(tl) and not wants_ticket(tl):
         return "replace"

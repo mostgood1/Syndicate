@@ -12,7 +12,7 @@ from typing import Any
 
 from syndicate.features.scenario import ticket_talk as TT
 from syndicate.features.scenario import ask_phrases as AP
-from syndicate.features.scenario.live_nba_talk import american_of, chips, dec_of, fmt_price, parse_price, pct
+from syndicate.features.scenario.live_nba_talk import american_of, chips, rank_text, dec_of, fmt_price, parse_price, pct
 
 LIVE_STATS = {"rec": "rec", "rec_yds": "rec_yds", "car": "rush_att", "rush_yds": "rush_yds", "att": "pass_att", "pass_yds": "pass_yds", "pass_td": "pass_td"}
 LABEL = TT.STAT_LABEL
@@ -225,8 +225,8 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     legs = [l for l in TT.parse_legs(t, team_abbrs, game) if l["kind"] == "player"]
     placed = re.search(r"\b(i played|i placed|i bet|i took|i got|played|placed)\b", tl)
     special = AP.first(tl) if not legs else None
-    if special in ("cashout", "watch", "needs"):
-        return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch"}
+    if special in ("cashout", "watch", "needs", "rank"):
+        return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch", "rank": special == "rank", "ask": tl}
     if special == "replace":
         return {"intent": "swap", "keys": keys, "text": t}
     if special == "build":
@@ -422,6 +422,10 @@ def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dic
                 out.append({"type": "text", "text": f"Fair cash-out about ${fair:.2f} per $1 staked" + (f" (${fair * pl['stake']:.2f} on ${pl['stake']:g})" if pl.get("stake") else "") + ". An offer below that is a bad sell."})
             else:
                 out.append({"type": "text", "text": "Tell me the price you played and the stake (for example 'I got +150, $20') and I'll put a fair cash-out next to the offer."})
+        if intent.get("rank"):
+            rt = rank_text(st["legs"], tn["statuses"], intent.get("ask") or "")
+            if rt:
+                out.append({"type": "text", "text": rt})
         if intent.get("watch"):
             out.append({"type": "text", "text": "I follow it on this page while it is open: I say when a leg is made or lost, and when the score moves what the passing looks like. I can't send a message when the page is closed, and this feed has no injury news."})
         return out, st, True
