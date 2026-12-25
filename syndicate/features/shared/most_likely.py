@@ -688,7 +688,7 @@ def qb_stacks(legs: list[Mapping[str, Any]]) -> list[tuple[Mapping[str, Any], Ma
         for b in legs[i + 1:]:
             if a.get("sport") != "nfl" or a["sport"] != b.get("sport") or a["event_id"] != b["event_id"]:
                 continue
-            if a.get("side") != "over" or b.get("side") != "over" or not a.get("team") or a.get("team") != b.get("team"):
+            if a.get("side") not in ("over", "under") or a.get("side") != b.get("side") or not a.get("team") or a.get("team") != b.get("team"):  # both over was tested on unseen games; both under uses the same correlation by symmetry (NOT separately tested)
                 continue
             for x, y in ((a, b), (b, a)):
                 rho = QB_STACKS.get((_stack_market(x), _stack_market(y)))
