@@ -193,8 +193,10 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
             ll_ = sorted(mid)[len(mid) // 2]
             lo_hi = (30.0, 60.0) if sport == "nfl" else (180.0, 270.0)
             pre_total, pre_src = round(max(lo_hi[0], min(lo_hi[1], (ll_ - h - a) * float(L) / (L - t))), 1), "inferred from the live full-game total"
+        elif mid and t == 0:
+            pre_total, pre_src = float(sorted(mid)[len(mid) // 2]), "the market's full-game total before the game"
         else:
-            pre_total, pre_src = A.LEAGUE_PRE_TOTAL["nfl"], "league average (no schedule line found)"
+            pre_total, pre_src = A.LEAGUE_PRE_TOTAL[sport], "league average (no schedule line found)"
             view["warnings"].append("No pregame total found for this game; used the league average.")
     used.update(pregame_total=pre_total, pregame_total_source=pre_src)
     view["state_used"] = used

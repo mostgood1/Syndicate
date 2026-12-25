@@ -89,3 +89,42 @@ def pregame_for(game: dict) -> dict | None:
         return None
     d = _get(SUMMARY.format(eid=eid), 300.0)
     return pregame_from_summary(d, (game.get("commence") or "")[:10]) if d else None
+
+
+# ---- web-safe: the live state the app's own NBA cards already read (written by the live-odds worker into the keyvalue store) ----
+_TRI = {"Atlanta Hawks": "ATL", "Brooklyn Nets": "BKN", "Boston Celtics": "BOS", "Charlotte Hornets": "CHA", "Chicago Bulls": "CHI", "Cleveland Cavaliers": "CLE",
+        "Dallas Mavericks": "DAL", "Denver Nuggets": "DEN", "Detroit Pistons": "DET", "Golden State Warriors": "GSW", "Houston Rockets": "HOU", "Indiana Pacers": "IND",
+        "LA Clippers": "LAC", "Los Angeles Clippers": "LAC", "Los Angeles Lakers": "LAL", "Memphis Grizzlies": "MEM", "Miami Heat": "MIA", "Milwaukee Bucks": "MIL",
+        "Minnesota Timberwolves": "MIN", "New Orleans Pelicans": "NOP", "New York Knicks": "NYK", "Oklahoma City Thunder": "OKC", "Orlando Magic": "ORL",
+        "Philadelphia 76ers": "PHI", "Phoenix Suns": "PHX", "Portland Trail Blazers": "POR", "Sacramento Kings": "SAC", "San Antonio Spurs": "SAS", "Toronto Raptors": "TOR",
+        "Utah Jazz": "UTA", "Washington Wizards": "WAS"}
+
+
+def stored_state_for(game: dict) -> dict | None:
+    """The state.summarize() shape from `live_state_<date>.jsonl` (what the NBA cards show), or None. NO network: a keyvalue read,
+    cached by the cards module. Quarter-by-quarter points are not in that record, so quarter windows past the first say so."""
+    from datetime import datetime, timedelta, timezone
+    from syndicate.features.scenario.state import summarize
+    try:
+        from syndicate.features.nba.cards import _canonical_nba_tri, _local_live_state_payload
+    except Exception:  # noqa: BLE001
+        return None
+    home, away = _TRI.get(game["home"]), _TRI.get(game["away"])
+    if not home or not away:
+        return None
+    now = datetime.now(timezone.utc) - timedelta(hours=5)
+    for day in (now.strftime("%Y-%m-%d"), (now - timedelta(days=1)).strftime("%Y-%m-%d")):
+        try:
+            payload = _local_live_state_payload(day)
+        except Exception:  # noqa: BLE001
+            payload = None
+        for row in (payload or {}).get("games") or []:
+            if _canonical_nba_tri(str(row.get("home") or "")) == home and _canonical_nba_tri(str(row.get("away") or "")) == away:
+                try:
+                    return summarize({"event_id": row.get("event_id"), "period": row.get("period"), "clock": row.get("clock"),
+                                      "home_pts": int(float(row["home_pts"])), "away_pts": int(float(row["away_pts"])),
+                                      "home_linescores": [], "away_linescores": [], "in_progress": bool(row.get("in_progress")),
+                                      "final": bool(row.get("final")), "status": row.get("status"), "situation": {}})
+                except (KeyError, TypeError, ValueError):
+                    return None
+    return None

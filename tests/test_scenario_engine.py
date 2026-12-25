@@ -388,3 +388,19 @@ def test_nba_board_builds_with_48_minute_windows_and_never_leans(monkeypatch):
     q3 = [m for m in ms if m["id"] == "total_q3"]
     assert not q3 or q3[0]["similar"]["points_already_in_window"] == 0
     assert "angles" in g and g["angles"] is None            # NFL-only angles are not shown for NBA
+
+
+def test_nba_web_state_comes_from_the_apps_stored_live_state_with_no_network(monkeypatch):
+    import urllib.request
+    from syndicate.features.nba import cards
+    from syndicate.features.scenario import nba_live
+    payload = {"games": [{"home": "BOS", "away": "MIA", "home_pts": 51, "away_pts": 48, "period": 2, "clock": "3:30", "in_progress": True, "final": False, "event_id": "401909098"},
+                         {"home": "GS", "away": "DEN", "home_pts": 0, "away_pts": 0, "period": None, "clock": "", "in_progress": False, "final": False}]}
+    monkeypatch.setattr(cards, "_local_live_state_payload", lambda day: payload)
+    def boom(*a, **k):
+        raise AssertionError("web path made a network call")
+    monkeypatch.setattr(urllib.request, "urlopen", boom)
+    s = nba_live.stored_state_for({"home": "Boston Celtics", "away": "Miami Heat"})
+    assert s["period"] == 2 and s["clock_seconds"] == 210 and s["home_pts"] == 51 and s["in_progress"] is True
+    assert nba_live.stored_state_for({"home": "Golden State Warriors", "away": "Denver Nuggets"})["in_progress"] is False   # GS -> GSW canonical join
+    assert nba_live.stored_state_for({"home": "Utah Jazz", "away": "Miami Heat"}) is None
