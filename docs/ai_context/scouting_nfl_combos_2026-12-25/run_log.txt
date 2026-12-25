@@ -1,0 +1,13 @@
+player-weeks 189705 games with lines+results+flags 2785 {2016: 226, 2017: 240, 2018: 240, 2019: 240, 2020: 256, 2021: 272, 2022: 271, 2023: 272, 2024: 272, 2025: 272, 2026: 224}
+team-weeks with an Out row matched share (rb1_out/n_out_top5 > 0): 0.164
+                                                           combo          outcome  primary  n_fit  n_seen  n_fresh  games_fresh  improvement_fresh  improvement_seen        lo  p_holm                 verdict
+0                              1 two or more top-5 receivers out  receiving_yards     True    113      66       24            9           0.002394          0.000521 -0.002283   0.471                    THIN
+1                              1 two or more top-5 receivers out          targets    False    113      66       24            9          -0.028149         -0.000858 -0.048264     NaN  secondary (not graded)
+2                                 2 top RB out x favourite by 7+    rushing_yards     True     20       7        6            4                NaN               NaN       NaN     NaN                    THIN
+3                                 2 top RB out x favourite by 7+          carries    False     20       7        6            4                NaN               NaN       NaN     NaN  secondary (not graded)
+4                             3 top-2 WR/TE out x underdog by 7+         pass_att     True     22      10        5            5          -0.024895         -0.021187 -0.033946   1.000                    THIN
+5                                           6 two or more OL out   sacks_suffered     True     89      51       23           22           0.000494          0.001217 -0.003844   0.776                    THIN
+6  4 both teams missing a top-2 receiver: total vs closing total      total_resid     True      9       5        3            3                NaN         -0.181020       NaN     NaN                    THIN
+7             5 home QB1 out, away not: margin vs closing spread     margin_resid     True     42      27       12           12           0.059589          0.003160 -0.044917   0.344                    THIN
+8                             4 both missing: margin (secondary)     margin_resid    False      9       5        3            3                NaN          0.026935       NaN     NaN  secondary (not graded)
+9                              5 home QB1 out: total (secondary)      total_resid    False     42      27       12           12           0.038267         -0.062417 -0.163049     NaN  secondary (not graded)
