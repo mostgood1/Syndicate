@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask a Scenario | Syndicate</title>
+<link rel="stylesheet" href="/static/scenario/scenario.css">
+</head><body>
+<main class="sc">
+  <h1>Ask a scenario</h1>
+  <p class="sub">Type a bet the way you would say it. Answers come from code and past games, not an AI, and every question is logged and graded.</p>
+  <form id="scForm" autocomplete="off">
+    <textarea id="scQ" rows="2" placeholder="PHI HOU 1st half over 14.5 live" aria-label="Your scenario"></textarea>
+    <details id="scMoment"><summary>Set the moment the line was quoted, or a price</summary>
+      <div class="grid">
+        <label>Quarter <select id="scPeriod"><option value="">live</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+        <label>Clock left <input id="scClock" placeholder="5:00" inputmode="numeric"></label>
+        <label>Away pts <input id="scAway" inputmode="numeric"></label>
+        <label>Home pts <input id="scHome" inputmode="numeric"></label>
+        <label>Price I see <input id="scPrice" placeholder="-115" inputmode="numeric"></label>
+        <label>Pregame total <input id="scPre" placeholder="35.5" inputmode="decimal"></label>
+      </div>
+    </details>
+    <button type="submit" id="scGo">Analyze</button>
+  </form>
+  <div id="scChips" class="chips" aria-label="Examples"></div>
+  <div id="scOut" aria-live="polite"></div>
+</main>
+<script src="/static/scenario/scenario.js"></script>
+</body></html>

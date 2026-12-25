@@ -1,0 +1,137 @@
+"""Scenario engine: parser, similar-games core, answer, endpoint. No network, no live data."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+import pytest
+
+from syndicate.features.scenario import answer as A
+from syndicate.features.scenario import market as mk
+from syndicate.features.scenario.parse import parse
+from syndicate.features.scenario.similar import Index, similar, window_target
+from syndicate.features.scenario.teams import find_teams
+
+NAMES = ["Houston Texans", "Philadelphia Eagles", "Kansas City Chiefs", "Los Angeles Rams", "Los Angeles Chargers"]
+
+
+def _p(q):
+    return parse(q, NAMES, find_teams, "nfl")
+
+
+def test_parse_o_u_is_not_a_side():
+    p = _p("PHI HOU o/u 14.5 live - what's the script")
+    assert p.teams == ["Philadelphia Eagles", "Houston Texans"] and p.line == 14.5
+    assert p.side is None and p.market == "total" and p.live is True
+
+
+def test_parse_period_side_price_and_state():
+    p = _p("Texans @ Eagles 1st half under 17.5 at -115")
+    assert (p.period, p.side, p.line, p.price) == ("h1", "under", 17.5, -115)
+    q = _p("Chiefs team total over 24.5 Q3 4:30 KC 17 LAC 10")
+    assert q.market == "team_total" and q.stated["period"] == 3 and q.stated["clock"] == 270
+    assert q.stated["scores"] == {"Kansas City Chiefs": 17, "Los Angeles Chargers": 10}
+
+
+def test_parse_spread_and_la_ambiguity():
+    assert _p("Eagles -10.5 live").market == "spread"
+    assert [t for t in _p("Rams game over 40.5").teams] == ["Los Angeles Rams"]
+    assert _p("who is going to win tonight").teams == []
+
+
+def _index(n=300, seed=1):
+    rng = np.random.default_rng(seed)
+    grid = 121
+    h = np.zeros((n, grid)); a = np.zeros((n, grid))
+    for g in range(n):
+        for side in (h, a):
+            pts = np.cumsum(rng.poisson(0.18, grid - 1) * 3 + (rng.random(grid - 1) < 0.02) * 4)
+            side[g, 1:] = pts
+    return Index([str(i) for i in range(n)], np.full(n, 2024), np.zeros(n), np.full(n, 45.0), h, a)
+
+
+def test_similar_counts_each_game_once_and_shrinks():
+    idx = _index()
+    d = similar(idx, t=1800, we=3600, home_pts=10, away_pts=7, pre_total=45.0)
+    assert d.n_games == 300 and len(d.values) == 300  # one sample per game
+    assert 0 < d.ess <= 300
+    assert 0.0 <= d.p_over(10.5) <= 1.0
+    # with absurdly high shrink the answer is the plain average
+    plain = similar(idx, t=1800, we=3600, home_pts=30, away_pts=30, pre_total=45.0, shrink=1e9)
+    assert abs(plain.mean() - plain.unconditional_mean) < 0.05
+
+
+def test_window_target_future_window_uses_ws():
+    idx = _index()
+    d = similar(idx, t=300, we=1800, home_pts=0, away_pts=0, pre_total=45.0, ws=900)
+    direct = window_target(idx, 900, 1800, "total")
+    assert abs(d.unconditional_mean - direct.mean()) < 1e-9
+
+
+def test_price_math():
+    assert A.american_to_prob(-110) == pytest.approx(0.5238, abs=1e-3)
+    assert A.american_to_prob(+120) == pytest.approx(0.4545, abs=1e-3)
+    # worst price: EV >= 3% means p*(1+b) >= 1.03
+    w = A.worst_price(0.6)
+    b = (-100 / w) if w < 0 else w / 100
+    assert 0.6 * (1 + b) == pytest.approx(1.03, abs=0.02)
+    assert A.prob_to_american(0.6) == -150
+
+
+def _grid():
+    def card(seg, side, line, price, age, fair=None):
+        return {"event_id": "E1", "kind": "game", "market": "totals", "segment": seg, "side": side, "line": line,
+                "odds": price, "home_team": "Philadelphia Eagles", "away_team": "Houston Texans",
+                "quote": {"bookmaker": "bk", "book_age_seconds": age, "fair_probability": fair}}
+    return {"cards": [card("h1", "over", 14.5, -115, 600), card("h1", "over", 17.5, 120, 20, 0.45),
+                      card("h1", "under", 17.5, -134, 20, 0.55), card("full", "over", 34.5, -105, 30)]}
+
+
+def _ask(q, choice=None):
+    idx = A.Index.from_json({"games": [{"id": str(i), "season": 2024, "spread": 0, "total": 45,
+                                        "h": list(_index().h[i]), "a": list(_index().a[i])} for i in range(60)]})
+    with mock.patch.object(mk, "latest_inplay_grid", return_value=(_grid(), {"age_seconds": 3})), \
+         mock.patch.object(A.st, "nfl_game_state", return_value=None), \
+         mock.patch.object(A, "_index", return_value=idx):
+        return A.answer(q, choice=choice)
+
+
+def test_answer_reads_unique_segment_and_never_recommends_on_a_stale_price():
+    r = _ask("PHI HOU o/u 14.5 live")
+    assert r["ok"] and r["parsed"]["period"] == "h1"
+    assert r["recommendation"]["action"] == "NO BET"
+    assert any("min old" in w for w in r["warnings"])
+
+
+def test_answer_states_the_score_and_clock_it_used_and_supports_replay():
+    r = _ask("PHI HOU 1st half over 14.5 Q1 2:45 HOU 7 PHI 0")
+    u = r["state_used"]
+    assert (u["clock"], u["home_pts"], u["away_pts"], u["source"]) == ("Q1 2:45", 0, 7, "typed by you")
+    assert r["similar"]["points_needed_to_go_over"] == 8
+    assert r["similar"]["points_already_in_window"] == 0 or r["similar"]["points_already_in_window"] == 7
+
+
+def test_unclear_period_asks_back():
+    r = _ask("PHI HOU over 20.5")
+    assert not r["ok"] and r["clarify"][0]["field"] == "period"
+    assert all("value" in o for o in r["clarify"][0]["options"])
+
+
+def test_line_outside_fresh_ladder_warns_it_predates_the_score():
+    r = _ask("PHI HOU 1st half over 14.5 Q2 5:00 HOU 7 PHI 7")
+    assert any("outside it" in w or "earlier score" in w for w in r["warnings"])
+
+
+def test_endpoint_logs_and_never_calls_out(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    from syndicate.app import app
+    c = app.test_client()
+    assert c.get("/scenario").status_code == 200
+    assert c.post("/api/scenario/ask", json={}).status_code == 400
+    with mock.patch.object(mk, "latest_inplay_grid", return_value=(_grid(), {})), mock.patch.object(A.st, "nfl_game_state", return_value=None):
+        r = c.post("/api/scenario/ask", json={"question": "PHI HOU o/u 14.5"})
+    assert r.status_code == 200 and r.get_json()["id"]
+    logs = list((tmp_path / "scenario").glob("scenario_log_*.jsonl"))
+    assert logs and json.loads(logs[0].read_text().splitlines()[0])["question"] == "PHI HOU o/u 14.5"
