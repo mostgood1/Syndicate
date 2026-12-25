@@ -31,6 +31,7 @@ NICKS = {"hawks": "atlanta", "celtics": "boston", "nets": "brooklyn", "hornets":
          "pels": "new orleans", "knicks": "new york", "thunder": "oklahoma", "okc": "oklahoma", "magic": "orlando", "76ers": "philadelphia", "sixers": "philadelphia", "suns": "phoenix",
          "blazers": "portland", "trail blazers": "portland", "kings": "sacramento", "spurs": "san antonio", "raptors": "toronto", "jazz": "utah", "wizards": "washington"}
 SEC_Q = 720
+CLOSE_Q4_BUMP = 1.12       # one-game check on 2026-12-25 (SA-NY): hit rates ran above called in every band, so minutes were too low; kept modest until more games are recorded
 MULT = ((0.72, 0.25), (1.0, 0.5), (1.28, 0.25))             # minutes uncertainty around the expected minutes left, mean 1.0
 INC = {"pts": {1: 0.17, 2: 0.62, 3: 0.21}, "threes": {1: 1.0}, "reb": {1: 1.0}, "ast": {1: 1.0}, "stl": {1: 1.0}, "blk": {1: 1.0}}
 INC_COMBO = {1: 0.45, 2: 0.40, 3: 0.15}
@@ -161,6 +162,8 @@ def leg_status(leg: dict, w: dict, override: dict | None = None) -> dict:
         out["why"].append(f"{int(round(float(mp)))} min so far" + (f", {int(pf)} foul{'s' if pf != 1 else ''}" if pf is not None else ""))
     else:
         share = 0.7
+    if period >= 4 and abs(margin) <= 8 and mp is not None and float(mp) >= 20:
+        share = min(0.97, share * CLOSE_Q4_BUMP)             # in a close fourth quarter the regulars play more than their game average
     M = share * R * foul_factor(pf, period, R) * blowout_factor(margin, R)
     if (override or {}).get("fouls"):
         M *= 0.8
