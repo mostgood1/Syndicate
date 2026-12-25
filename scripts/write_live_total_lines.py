@@ -19,12 +19,13 @@ import json
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PREFER = ("fanatics", "draftkings")
 SEG = {"h1": "h1", "full": "g"}
-TAIL_BYTES = 6_000_000
+TAIL_BYTES = 6_000_000      # about 45 minutes of a 3-game night; a book that has not updated inside the window cannot be live anyway
+FIRST_SIGHT_S = 180.0
 
 
 def _ts(s) -> float:
@@ -55,7 +56,8 @@ def lines_from_quotes(records: list[dict], box_games: dict, prev_seen: dict, now
     for eid, g in box_games.items():
         sig = f"{g.get('home_pts')}-{g.get('away_pts')}-{(g.get('situation') or {}).get('poss')}"
         old = (prev_seen or {}).get(eid) or {}
-        seen[eid] = {"sig": sig, "since": old.get("since") if old.get("sig") == sig and old.get("since") else now}
+        # first sight of a game: the writer cannot know when the score or possession last changed, so a line updated within the last FIRST_SIGHT_S seconds counts as live
+        seen[eid] = {"sig": sig, "since": old.get("since") if old.get("sig") == sig and old.get("since") else (now if old else now - FIRST_SIGHT_S)}
     by_home = {abbr_of(g.get("home")): eid for eid, g in box_games.items()}
     # latest quote per (event, segment, book, selection)
     last: dict = {}
@@ -103,6 +105,14 @@ def lines_from_quotes(records: list[dict], box_games: dict, prev_seen: dict, now
     return out, seen
 
 
+def quote_files(qdir: Path, now: datetime) -> list[Path]:
+    """The log is named by GAME date (US Eastern), not by when it was written. Today's file, and the day before for games that started late or run past midnight."""
+    from zoneinfo import ZoneInfo
+    et = now.astimezone(ZoneInfo("America/New_York"))
+    names = [(et.date() - timedelta(days=k)).isoformat() for k in (1, 0)]
+    return [qdir / f"{n}.jsonl" for n in names if (qdir / f"{n}.jsonl").exists()]
+
+
 def one_pass(root: Path) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from syndicate.features.scenario.teams import nfl_abbr_for
@@ -119,7 +129,7 @@ def one_pass(root: Path) -> int:
     except (OSError, ValueError):
         pass
     qdir = root / "nfl_source" / "tracking" / "book_quotes"
-    files = sorted((f for f in qdir.glob("*.jsonl") if not f.name.startswith(".")), key=lambda f: f.stat().st_mtime)[-2:] if qdir.exists() else []
+    files = quote_files(qdir, datetime.now(timezone.utc))
     recs: list[dict] = []
     for f in files:
         recs += tail_records(f)

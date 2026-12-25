@@ -36,3 +36,19 @@ def test_a_score_resets_the_clock_and_makes_the_old_line_stale():
     box = {"E1": dict(BOX["E1"], away_pts=10)}
     games, seen = W.lines_from_quotes(recs, box, {"E1": {"sig": "3-3-away", "since": T0}}, T0 + 200, ABBR)
     assert seen["E1"]["since"] == T0 + 200 and games["E1"]["h1"]["fresh"] is False and "since the score" in games["E1"]["h1"]["why"]
+
+
+def test_files_are_picked_by_game_date_not_by_write_time(tmp_path):
+    from datetime import datetime, timezone
+    for n in ("2026-12-24", "2026-12-25", "2027-01-03"):
+        (tmp_path / f"{n}.jsonl").write_text("")
+    got = [f.name for f in W.quote_files(tmp_path, datetime(2026, 12, 26, 3, 30, tzinfo=timezone.utc))]   # 10:30 pm ET on the 25th
+    assert got == ["2026-12-24.jsonl", "2026-12-25.jsonl"]
+
+
+def test_first_sight_counts_a_line_updated_in_the_last_three_minutes_as_live():
+    recs = [q("fanatics", "h1", "over", 18.5, 115, T0 - 60), q("fanatics", "h1", "under", 18.5, -170, T0 - 60),
+            q("draftkings", "h1", "over", 15.5, -277, T0 - 600), q("draftkings", "h1", "under", 15.5, 200, T0 - 600)]
+    games, seen = W.lines_from_quotes(recs, BOX, {}, T0, ABBR)
+    e = games["E1"]["h1"]
+    assert e["fresh"] and e["book"] == "fanatics" and e["line"] == 18.5 and {b["book"]: b["live"] for b in e["books"]} == {"fanatics": True, "draftkings": False}
