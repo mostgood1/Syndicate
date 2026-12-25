@@ -513,6 +513,8 @@ NOT_A_SCALAR_CONVERTER: dict[str, str] = {
     "syndicate/features/scenario/ticket_talk.py:implied": "price in, implied chance out for the Ask page ticket answer (default-off page); the book cut removal is stated in the text and tested in tests/test_ticket_talk.py",
     # ADDED 2026-12-25 (lane most-likely): display only, formats a decimal price as text for the page.
     "syndicate/features/shared/most_likely.py:decimal_to_american_str": "display text only (decimal price in, American price as a string out); no probability is derived from it",
+    "syndicate/features/shared/most_likely.py:boosted_decimal": "profit-boost arithmetic on a decimal price (display and planning only); no probability is derived from it",
+    "syndicate/features/shared/most_likely.py:boost_break_even_decimal": "price a boosted ticket needs to break even at a chance already chosen (display and planning only); it takes a chance in and returns a price, it derives no probability",
     # ADDED 2026-11-29 (lane `ci-full-suite-green`): five the tripwire caught on main.
     "scripts/grade_suggested_set.py:_decimal": "one-line alias; delegates to daily_optimizer._decimal_odds, which IS registered",
     # ADDED 2026-12-02 (lane `cheat-sheets`): the close-grading helper from 09eed5677 (12-01).

@@ -463,3 +463,53 @@ def test_data_sources_report_stale_and_missing():
     ml._sources[("nba", "2026-12-26")] = {"source": "candidate file", "as_of": "2000-01-01T00:00:00+00:00"}
     assert ml.data_sources(["nba"], ["2026-12-26"])[0]["stale"]
     ml._sources.clear()
+
+
+def test_qb_stack_raises_joint_and_nba_stays_independent():
+    from syndicate.features.shared import most_likely as ml
+    def leg(sport, market, player, p, team="KC", ev="1"):
+        return {"sport": sport, "event_id": ev, "market": market, "player": player, "side": "over", "line": 1, "team": team,
+                "our_p": p, "p": p, "pick": f"{player} over", "dk_fanatics": None}
+    qb = leg("nfl", "Passing Yards", "QB", 0.55)
+    wr = leg("nfl", "Receiving Yards", "WR", 0.55)
+    c = ml.combined([qb, wr])
+    assert c["stacks"] and c["chance"] > 0.55 * 0.55 + 0.03
+    assert abs(ml.joint_two(0.5, 0.5, 0.0) - 0.25) < 1e-3
+    other = dict(wr, team="BUF")
+    assert not ml.combined([qb, other])["stacks"]
+    a, b = leg("nba", "player_points", "A", 0.55), leg("nba", "player_assists", "B", 0.55)
+    c2 = ml.combined([a, b])
+    assert not c2["stacks"] and abs(c2["chance"] - 0.3025) < 1e-3
+
+
+def test_scoreboard_is_read_only_and_optional(monkeypatch, tmp_path):
+    from syndicate.features.shared import most_likely as ml
+    monkeypatch.setattr(ml, "SCOREBOARD_PATH", tmp_path / "none.json")
+    monkeypatch.setattr(ml, "_scoreboard", None)
+    assert ml.scoreboard() == {}
+    (tmp_path / "sb.json").write_text('{"rows": [], "legs": 0}')
+    monkeypatch.setattr(ml, "SCOREBOARD_PATH", tmp_path / "sb.json")
+    monkeypatch.setattr(ml, "_scoreboard", None)
+    assert ml.scoreboard()["legs"] == 0
+
+
+def test_boost_break_even_price_is_before_the_boost():
+    # chance 31.8%, 25% boost: fair +214; the lowest price worth taking BEFORE the boost is fair profit / 1.25 = +172, not +272
+    d = ml.boost_break_even_decimal(0.318, 0.25)
+    assert ml.decimal_to_american_str(d) == "+172"
+    # boosted at that price the ticket pays exactly 1/chance
+    assert abs(ml.boosted_decimal(d, 0.25) - 1 / 0.318) < 1e-9
+    # worked cases: (b) 28.6% -> +200, (c) 23.4% -> +262, (d) 26.7% -> +220
+    assert ml.decimal_to_american_str(ml.boost_break_even_decimal(0.286, 0.25)) == "+200"
+    assert ml.decimal_to_american_str(ml.boost_break_even_decimal(0.234, 0.25)) == "+262"
+    assert ml.decimal_to_american_str(ml.boost_break_even_decimal(0.267, 0.25)) == "+220"
+    # a +110 ticket boosted 25% shows +138
+    assert ml.decimal_to_american_str(ml.boosted_decimal(2.10, 0.25)) == "+138"
+
+
+def test_out_needs_two_sources_and_ignores_core_roster_flag():
+    r = ml.resolve_out({"espn_injuries": {"Kaleb Johnson", "Jager Burton"}, "packers_report": {"Kaleb Johnson"},
+                        "espn_core_roster_didNotPlay": {"Colston Loveland", "Kaleb Johnson"}})
+    assert r[ml._player_key("Kaleb Johnson")] == "out"
+    assert r[ml._player_key("Jager Burton")] == "unconfirmed"
+    assert ml._player_key("Colston Loveland") not in r

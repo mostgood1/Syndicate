@@ -22,6 +22,7 @@ keeps only the small candidate list, and caches it for CACHE_SECONDS. No simulat
 """
 from __future__ import annotations
 
+import math
 import json
 import time
 from collections.abc import Mapping
@@ -42,6 +43,7 @@ from syndicate.features.shared.bet_slip import (
 SPORTS = ("nfl", "nba", "nhl", "ncaaf", "ncaab", "wncaab", "wnba", "mlb", "soccer")
 CACHE_SECONDS = 120
 HISTORY_PATH = Path(__file__).with_name("most_likely_history.json")
+SCOREBOARD_PATH = Path(__file__).with_name("most_likely_scoreboard.json")
 
 # Weight on the sim in the headline probability, per "sport|family". Absent = 0 = market only. Every cell tested out of sample
 # gave a gain interval spanning 0, so none is set. Change one cell only with a new held-out result in `most_likely_history.json`.
@@ -76,6 +78,20 @@ def history() -> dict[str, Any]:
         except Exception:
             _history = {}
     return _history
+
+
+_scoreboard: dict[str, Any] | None = None
+
+
+def scoreboard() -> dict[str, Any]:
+    """Built offline by `scripts/most_likely_scoreboard.py`: hit rate and flat-bet return by chance band and market. Read only here."""
+    global _scoreboard
+    if _scoreboard is None:
+        try:
+            _scoreboard = json.loads(SCOREBOARD_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            _scoreboard = {}
+    return _scoreboard
 
 
 OUR_CHANCE_PATH = Path(__file__).with_name("our_chance_model.json")
@@ -287,6 +303,7 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
             out.append({
                 "our_p": None, "our_status": "not enough proof yet",
                 "sport": sport, "family": family, "market": row.get("market"), "player": row.get("player_name"),
+                "team": row.get("team") or row.get("team_abbr"),
                 "pick": _pick_label(row, side), "side": side, "line": row.get("line"),
                 "event_id": row.get("event_id"), "matchup": game.get("matchup") or
                 f"{row.get('away_team')} @ {row.get('home_team')}", "commence_time": commence,
@@ -417,6 +434,7 @@ def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None
         out.append({
             "our_p": our_p, "our_status": "calibrated, flat (rarely above 60%)" if our_p is not None else "not enough proof yet",
             "sport": sport, "family": "prop", "market": row.get("market"), "player": row.get("player"),
+            "team": row.get("team"),
             "pick": f"{row.get('player')} {side} {float(row['line']):g} {str(row.get('market') or '').replace('player_', '').replace('_', ' ')}",
             "side": side, "line": row.get("line"), "event_id": row.get("event_id"),
             "matchup": matchup_of.get(str(row.get("event_id"))) or f"{row.get('team')} vs {row.get('opponent')}", "commence_time": ct, "p": round(p_market, 4),
@@ -435,7 +453,7 @@ def sheet_candidates(doc: Mapping[str, Any], sport: str, *, now: datetime | None
                 continue
             out.append({
                 "our_p": None, "our_status": "not enough proof yet",
-                "sport": sport, "family": "prop", "market": lad.get("market"), "player": lad.get("player"),
+                "sport": sport, "family": "prop", "market": lad.get("market"), "player": lad.get("player"), "team": lad.get("team"),
                 "pick": f"{lad.get('player')} {rung.get('label')} {str(lad.get('market') or '').replace('player_', '').replace('_', ' ')}",
                 "side": "over", "line": rung.get("rung"), "event_id": lad.get("event_id"),
                 "matchup": matchup_of.get(ev) or f"{lad.get('team')} vs {lad.get('opponent')}", "commence_time": ct, "p": round(p_market, 4),
@@ -607,7 +625,7 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
             "data_sources": data_sources(sports, dates),
             "history_dates": history().get("dates"), "history_caveat": history().get("caveat"),
             "reliability": [b for b in history().get("legs", []) if b["n"] >= 100],
-            "pair_notes": pair_notes()}
+            "pair_notes": pair_notes(), "scoreboard": scoreboard() or None}
 
 
 def leg_key(c: Mapping[str, Any]) -> str:
@@ -624,6 +642,61 @@ def _conflicts(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
     return True  # two game-line legs in one game
 
 
+# NFL stacks measured on games the file was not fitted on (findings_2026-12-25_sgp_file_on_unseen_games.md): a quarterback's passing
+# yards with a teammate's receiving yards (rho +0.33) and passing attempts with receptions (+0.31). Everything else reads independent.
+QB_STACKS = {("pass_yds", "reception_yds"): 0.33, ("pass_attempts", "receptions"): 0.31}
+_MARKET_NAMES = {"passing yards": "pass_yds", "player_pass_yds": "pass_yds", "receiving yards": "reception_yds", "player_reception_yds": "reception_yds",
+                 "player_rec_yds": "reception_yds", "passing attempts": "pass_attempts", "player_pass_attempts": "pass_attempts",
+                 "receptions": "receptions", "player_receptions": "receptions"}
+
+
+def _stack_market(c: Mapping[str, Any]) -> str:
+    return _MARKET_NAMES.get(str(c.get("market") or "").strip().lower(), "")
+
+
+def _phi(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def _norm_ppf(p: float) -> float:
+    lo, hi = -8.0, 8.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if _phi(mid) < p else (lo, mid)
+    return (lo + hi) / 2
+
+
+def joint_two(pa: float, pb: float, rho: float) -> float:
+    """P(both) for two yes/no legs whose underlying amounts move together with correlation rho (normal link, Owen-style numeric sum)."""
+    a, b = _norm_ppf(1 - pa), _norm_ppf(1 - pb)
+    n, lo, hi = 800, a, 8.0
+    h = (hi - lo) / n
+    sd = math.sqrt(1 - rho * rho)
+    tot = 0.0
+    for i in range(n + 1):
+        x = lo + i * h
+        w = 0.5 if i in (0, n) else 1.0
+        tot += w * math.exp(-x * x / 2) / math.sqrt(2 * math.pi) * (1 - _phi((b - rho * x) / sd))
+    return tot * h
+
+
+def qb_stacks(legs: list[Mapping[str, Any]]) -> list[tuple[Mapping[str, Any], Mapping[str, Any], float]]:
+    """NFL pairs in one game that the unseen-games check showed really move together: both over, the quarterback's passing leg with a
+    teammate's receiving leg. Needs both teams known; if not, the pair is left independent."""
+    out = []
+    for i, a in enumerate(legs):
+        for b in legs[i + 1:]:
+            if a.get("sport") != "nfl" or a["sport"] != b.get("sport") or a["event_id"] != b["event_id"]:
+                continue
+            if a.get("side") not in ("over", "under") or a.get("side") != b.get("side") or not a.get("team") or a.get("team") != b.get("team"):  # both over was tested on unseen games; both under uses the same correlation by symmetry (NOT separately tested)
+                continue
+            for x, y in ((a, b), (b, a)):
+                rho = QB_STACKS.get((_stack_market(x), _stack_market(y)))
+                if rho:
+                    out.append((x, y, rho))
+    return out
+
+
 def combined(legs: list[Mapping[str, Any]]) -> dict[str, Any]:
     """Combined chance of a parlay. Legs in different games multiply. Legs in one game are multiplied too and labelled an ESTIMATE:
     the only pair measured to move together is the same player, same direction (not built here: one leg per player)."""
@@ -636,6 +709,20 @@ def combined(legs: list[Mapping[str, Any]]) -> dict[str, Any]:
     for leg in legs:
         games[(leg["sport"], leg["event_id"])] = games.get((leg["sport"], leg["event_id"]), 0) + 1
     same_game = sum(1 for n in games.values() if n > 1)
+    stacks = []
+    used: set[str] = set()
+    for qb, rx, rho in qb_stacks(legs):
+        if leg_key(qb) in used or leg_key(rx) in used:
+            continue
+        used |= {leg_key(qb), leg_key(rx)}
+        pa, pb = float(qb["our_p"]), float(rx["our_p"])
+        j = joint_two(pa, pb, rho)
+        p *= j / (pa * pb)
+        pma, pmb = float(qb["p"]), float(rx["p"])
+        pm *= joint_two(pma, pmb, rho) / (pma * pmb)
+        stacks.append({"legs": [qb.get("pick"), rx.get("pick")], "rho": rho, "joint": round(j, 4), "if_independent": round(pa * pb, 4),
+                       "note": "Quarterback and his receiver: measured to help each other on games the file was not fitted on. "
+                               "The book usually shaves its same-game price for this, so compare its price with the fair price shown."})
     books = {(leg.get("dk_fanatics") or {}).get("book") for leg in legs}
     price = None
     if legs and len(books) == 1 and None not in books:
@@ -645,13 +732,41 @@ def combined(legs: list[Mapping[str, Any]]) -> dict[str, Any]:
         price = {"book": books.pop(), "decimal": round(dec, 3), "american": decimal_to_american_str(dec), "break_even": round(1 / dec, 4),
                  "note": "Legs multiplied at one book. A sportsbook's own same-game parlay price will differ." if same_game else
                          "Legs multiplied at one book; the book's own parlay price may differ."}
-    return {"n_legs": len(legs), "chance": round(p, 4), "market_chance": round(pm, 4), "same_game_groups": same_game, "estimate": bool(same_game), "price": price}
+    return {"n_legs": len(legs), "chance": round(p, 4), "market_chance": round(pm, 4), "same_game_groups": same_game, "estimate": bool(same_game), "price": price, "stacks": stacks,
+            "fair_price": (decimal_to_american_str(1 / p) if 0 < p < 1 else None)}
 
 
 def decimal_to_american_str(dec: float) -> str:
     if dec >= 2:
         return f"+{round((dec - 1) * 100)}"
     return f"{round(-100 / (dec - 1))}"
+
+
+# Sources that say "inactive/out" in a pre-game feed. ESPN's core roster `didNotPlay` flag is NOT one of them: on 2026-12-25 it marked Loveland, Gordon, Phillips
+# and Banks inactive for Packers-Bears when the injury feed and the broadcast did not. Use team or league reports and ESPN's injury feed.
+OUT_SOURCES_NOT_ALLOWED = frozenset({"espn_core_roster_didNotPlay"})
+
+
+def resolve_out(reports: dict[str, set[str]]) -> dict[str, str]:
+    """A player counts as OUT only when two allowed sources both list him; one source gives "unconfirmed". `reports` maps source name -> player keys."""
+    seen: dict[str, set[str]] = {}
+    for source, names in reports.items():
+        if source in OUT_SOURCES_NOT_ALLOWED:
+            continue
+        for n in names:
+            seen.setdefault(_player_key(n), set()).add(source)
+    return {n: ("out" if len(src) >= 2 else "unconfirmed") for n, src in seen.items()}
+
+
+def boosted_decimal(dec: float, boost: float) -> float:
+    """A profit boost multiplies the PROFIT: (dec - 1) * (1 + boost) + 1."""
+    return 1 + (dec - 1) * (1 + boost)
+
+
+def boost_break_even_decimal(chance: float, boost: float) -> float:
+    """Lowest decimal price BEFORE the boost at which the boosted ticket breaks even at this chance: 1 + (1/chance - 1) / (1 + boost).
+    Compare it with the price shown before the boost; the price shown after the boost breaks even at 1/chance."""
+    return 1 + (1 / chance - 1) / (1 + boost)
 
 
 def recommend(picks: list[dict[str, Any]], *, n_games: int, legs_wanted: int | None = None) -> list[dict[str, Any]]:
