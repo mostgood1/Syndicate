@@ -19,3 +19,9 @@ Pregame validation against the other books' consensus (leg within 6 pts of media
 Verdict: the count rule (>=20 a week) is met on paper, but the locks are about 1%, nearly all sit on exchange-style books Amyn does not bet,
 and a change-only log cannot prove a price was takeable. Only 5 pregame sets use DK+FD alone. Live arbs are stale quotes around score changes
 (e.g. a 14.6% "lock" with quotes 231 s apart), not profit. Middles are not locked profit and are not reported as a pass.
+
+## Change-only log caveat (added 2026-12-25 after the strategy-hunt thread's finding)
+The quote log records price changes, not removals, so a market a book has closed still looks open until its next change. This only inflates results. Effect on these tables:
+live arbs (14,845 sets, median lock 4.17%) are the clearest case and were already read as stale or suspended quotes; test 1 live (+11.0% at the flagged price, -5.5% at the next recorded quote) is likewise biased upward;
+pregame arbs could be a closed pregame market near kickoff, which is why they are called "not proven takeable". None of the verdicts is "edge", so none can flip. No re-run is needed.
+A fresh-quote check (re-recorded within 20 s, or named in `books_key`) would be required before any live number here is used as evidence of an edge.

@@ -6,7 +6,7 @@ W,sp,F=sys.argv[1:4]
 cells=json.load(open(F))['cells']['market']
 def nm(s): return re.sub('[^a-z]','',s.lower())
 def ts(d): return dt.datetime.fromisoformat(d.replace('Z','+00:00')).timestamp()
-box=json.load(open(f'{W}/sgp/{sp}_box.json')); box={k:v for k,v in box.items() if v}
+box={k:v for k,v in json.load(open(f'{W}/sgp/{sp}_box.json')).items() if v}
 if sp=='nba':
     CODE={'player_points':'PTS','player_rebounds':'REB','player_assists':'AST','player_threes':'FG3M','player_steals':'STL','player_blocks':'BLK','player_points_rebounds_assists':'PRA','player_points_rebounds':'PR','player_points_assists':'PA','player_rebounds_assists':'RA'}
     def num(s,k):

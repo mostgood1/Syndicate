@@ -12,3 +12,6 @@ Rules: `.syndicate/prereg_2026-12-25_profit_tests_1_3_2.md` (committed e9fd5c31e
 - 3,809 flags. Edge vs the consensus 5 min after the flag, at the next recorded quote: +43.75 [31.87, 64.35] (consensus moves with the score). Real result at the flagged price +11.0% [+2.6, +20.0] over 2,308 bets, but at the next recorded quote **-5.5% [-12.4, +2.0]** over 2,163. The flagged live price is gone by the next quote, so there is no live edge shown.
 ## What the 20-flag read found (before the fix)
 The largest flags were early college football moneylines (Navy +2500 vs Notre Dame, six days out) with a "close" identical to the flag-time consensus, which is how the bug showed.
+
+## Change-only log caveat (added 2026-12-25)
+A closed market still looks open in the change-only log, which biases every price-at-flag number upward. The live variant's +11.0% at the flagged price is exposed to this; the verdict (no live edge: -5.5% at the next recorded quote) cannot flip. The pregame test is exposed less (priced at the book's next recorded quote).
