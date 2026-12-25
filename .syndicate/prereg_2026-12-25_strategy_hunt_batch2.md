@@ -21,3 +21,10 @@ A price counts only if re-recorded within 20 s of the poll ("fresh"): batch 1 sh
 ### Forward rule W1 (women's live totals, start-from-the-price), graded 01-05 and weekly to 02-01
 wncaab full totals; first ledger row per 4-minute block with state age <= 120 s; |x| >= 0.5 (definition in A); bet the model's side at DraftKings at the first poll >= 30 s later, only if DraftKings' line is
 fresh (<= 20 s) or named for that line in `books_key` of a ledger row 20 s before to 75 s after the poll. Slates from 12-22. PASS: return > 0 with 95% lower bound > 0 on >= 100 games; FAIL: upper bound < +2%; OPEN otherwise.
+
+## Batch 3 (written before any result below; A2 is read: nba no, ncaaf no pass)
+### A3. Pregame college sim against the book's pregame price
+ncaab, wncaab; full and first half; spreads and totals = 8 tests. x = (sim mean - book line) / sd (full 11/15, first half 8/10), clipped +-3; price = last DraftKings/Fanatics quote after the sim's `computed_at` and before start. Train slates before 12-01, test 12-01..12-21. Same fit and pass rule as A, Holm over 8.
+### D. NBA alternate player lines: which rungs are most right, and do they pay?
+DraftKings and Fanatics alternate OVER rungs, last quote before tip, slates 10-23..12-10 only (12-11..12-24 stays closed as another thread's final test). Bands of the raw price chance (1/decimal): under 20, 20-40, 40-60, 60-75, 75-85, 85-92, 92+. One row per player, market, line at the better of the two prices; player who did not play = void. Result from ESPN box scores.
+Report hit rate, price chance and return per band; interval clustered by game. "Pays" = return lower bound > 0 (Holm over 7). Also by market for the 75+ bands, descriptive.
