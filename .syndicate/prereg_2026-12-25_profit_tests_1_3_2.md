@@ -1,0 +1,31 @@
+# Pre-registration: three profit tests on data we already hold (written 2026-12-25, evaluation owner; betting change: no, read-only, nothing loaded)
+
+Requested by Amyn ("find ways to do the same but pregame and live"); test plan from the cloud thread, tightened here BEFORE any result was read. What I had looked at before writing this: the quote-log schema, the recording cadence of NBA 12-20 (below), and which markets/books exist. No flag, edge, win rate or arbitrage was computed.
+
+## Data and what it cannot show
+- Source: per-sport quote log `<sport>_source/tracking/book_quotes/<kickoff date>.jsonl[.gz]` (change-only: one row per new (event, book, market, selection, line, price)); fields `captured_at` (our clock), `book_updated_at` (the book's own clock, null for exchanges), `commence_time`.
+- Cadence measured on NBA 12-20 (not a result): a recording cycle every 66 s median (p90 311 s, max 3,072 s); per book 392-454 cycles/day, median gap 67-69 s; our capture lags the book's own stamp by a median 24-69 s (p90 62-134 s). The log is CHANGE-ONLY, so an unchanged price is silence: it cannot tell "the book held the price" from "we did not look". Consequences, stated now: (a) any persistence shorter than about 70 s is unobservable, and 60 s persistence can only be read as "the next recorded change came 60 s or more after the first recording"; (b) a price recorded late looks like a slow price, so every test 1 flag is priced at the book's NEXT recorded quote as well, and the next-quote number leads.
+- Scope: kickoff dates 2026-10-13..2026-12-23. Full-game markets h2h, spreads, totals (two-way, same line) for nba, nhl, nfl, ncaab, ncaaf, wncaab. Soccer (3-way) is out. Realized results use ESPN finals (not NHL: shootout scoring differs).
+
+## Test 1: slow books, pregame (live as a separate labelled read)
+- Slow books: draftkings, fanatics. Per (event, market, line, side), at each recording time t before start - 5 min.
+- State = each book's LATEST recorded quote per selection. Consensus = mean over OTHER books (never the slow book) quoting the SAME line of the no-vig probability (two-sided, proportional), needing >= 3 other books.
+- FLAG when: consensus fair for a side rose >= 0.010 (1.0 point) against the same-line consensus as known at t - 30 min (>= 3 books then too), AND the slow book's quote for that line has not been re-recorded in the last 30 min, AND the slow book's price on that side beats the current consensus fair (EV > 0). One flag per (event, market, line, side, slow book): the first time.
+- Measures per flag: price A = slow book's price at flag; price B = slow book's NEXT recorded quote for that selection after t (if it still quotes that line and side; if its next row is another line, the flag has no B; if none before start, B = A and the flag is marked "no next quote"). Closing fair = same-line consensus of the others at the last recording before start (>= 3 books; flags without it are dropped and counted). Edge = EV% = 100 * (closing fair * decimal price - 1). Lead number: B. Also report A, and the real result at A and at B (flat 1 unit, push = 0, no push counts in n).
+- PASS: mean edge at B >= +1.5 EV points AND its 95% lower bound (bootstrap clustered by game, 1,000 draws, seed 7) > 0 AND >= 300 flags over >= 150 games AND the same sign in both date halves (split at the median kickoff date). Anything else is NO EDGE SHOWN, or UNREADABLE if flags < 300 or games < 150.
+- LIVE (labelled, exploratory, no pass rule): same logic on rows recorded after commence_time, with a 5-min window instead of 30 and consensus move >= 0.010 within 5 min; edge = EV against the same-line consensus fair 5 min AFTER the flag (>= 3 books), priced at A and at B; plus real result at the quoted price. Reported with its count and interval, never combined with the pregame verdict.
+
+## Test 3: longshots on exchanges
+- Contracts: kalshi and polymarket rows in the quote log, each side a contract at its recorded American price converted to a probability p; LAST recorded quote before start (first quote as a sensitivity). Props and game lines where I can settle: game lines from ESPN finals (all sports), NBA player props from ESPN box scores; unsettleable contracts counted and dropped.
+- Fee: the venue's taker fee per `syndicate/features/shared/venue_fees.py` as the code applies it (Kalshi general 0.07 * p * (1 - p) per contract rounded up to the cent where no series multiplier is found). After fee: net return = win / (p + fee) - 1.
+- Bands: p < 0.25 (longshots), p > 0.75 (favourites), by sport. Measure: win rate minus p (gap) and net return after fee, intervals clustered by game.
+- PASS (longshots): mean gap <= -2.0 points AND its 95% upper bound < 0 AND >= 2,000 contracts over >= 300 games AND the same sign in both date halves; fee-adjusted net return is reported beside it and decides whether it is bettable (net return > 0 with lower bound > 0). UNREADABLE if fewer than 2,000 contracts or 300 games.
+
+## Test 2: arbitrage and middles
+- Two-way sets at the same line (h2h home/away, totals over/under, spreads home L vs away -L, player props over/under), best price per side across all books and exchanges in the as-of state, exchange legs net of taker fee. ARB when 1/dec_a + 1/dec_b <= 1/1.005 (locks >= 0.5%). Recorded legs must each have `book_updated_at` (exchanges: `captured_at`) within 300 s before the arb's first appearance.
+- Start = recording time when the condition first holds. End = min(first recorded change that breaks it, kickoff, last row recorded on either leg + 300 s). Persistence is reported as the quantiles of end - start and the share >= 60 s, with the cadence caveat above.
+- PASS: >= 20 per week lasting >= 60 s (counted per distinct (event, market, line)).
+- MIDDLES separately (not locked profit): totals/spreads where over at the lower line and under at the higher line (or the spread equivalent) are both held, gap >= 1.0 point; report weekly count, worst-case locked loss, and, where ESPN finals exist, how often the middle landed and the realised result.
+
+## Not changed after seeing results
+Thresholds, windows, the next-quote lead, and the pass rules above. Any later variation is reported as exploratory and named as such.
