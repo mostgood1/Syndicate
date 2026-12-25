@@ -442,6 +442,8 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     source = "stated" if bet.get("game_total") else "odds" if from_odds else "assumed"
     sit = s.get("situation") or {}
     y2g = sit.get("yards_to_goal") if sit.get("poss") else None
+    if T < LT.MIN_SECONDS:
+        return [{"type": "text", "text": head + f" Inside the last {int(LT.MIN_SECONDS // 60)}:{int(LT.MIN_SECONDS % 60):02d} of a {'half' if kind == 'h1' else 'game'} the points still to come depend on who has the ball, where, and the clock, and the average over all past games at this clock is too blunt to price (about a quarter of games add a field goal or more in the last 5 seconds of a half, mostly from kicks snapped as time runs out). I give no number here; ask me again before it, or use the live line."}]
     nd = LT.next_drive(kind, line, score, T, total, y2g, mkt)
     if nd is None:
         return [{"type": "text", "text": head + " I don't have enough past games at this clock to price that."}]

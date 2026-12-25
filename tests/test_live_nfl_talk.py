@@ -135,3 +135,9 @@ def test_total_is_centred_on_the_live_line_and_says_when_there_is_none():
     assert "Centred on the live line: 17.5" in t1 and "unproven" not in t1 and "untested" in t1
     chance1 = float(t1.split("Chance now: ")[1].split("%")[0])
     assert chance1 > 50 - 0.01 and chance1 > chance0          # a live line of 17.5 with the under favoured puts the 18.5 under well above the pre-total count
+
+
+def test_no_number_inside_the_last_two_and_a_half_minutes_of_a_half():
+    g = dict(GAME, period=2, clock_seconds=47, home_pts=3, away_pts=3)
+    it, t, st, ok = say("1H under 18.5", N.new_state(), N.world_from_box(g))
+    assert "too blunt" in t and "Chance now" not in t

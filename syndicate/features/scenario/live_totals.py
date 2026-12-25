@@ -16,6 +16,7 @@ import numpy as np
 DATA = Path(__file__).resolve().parent / "data" / "nfl_rest_points.json"
 DEFAULT_TOTAL = 47.5
 BAND = 6.0
+MIN_SECONDS = 150.0       # the out-of-sample test only covers 2:00 and more left; below that the all-games count is too blunt (end-of-half kicks)
 
 
 @lru_cache(maxsize=1)
