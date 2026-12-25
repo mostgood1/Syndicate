@@ -664,6 +664,32 @@ class _AskStages:
             pass
 
 
+def _front_router_on() -> bool:
+    from syndicate.blueprints.scenario import front_enabled
+    return front_enabled()
+
+
+def _front_router_answer(question: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+    """Default off (SYNDICATE_ASK_FRONT_ROUTER): a clear live/upcoming game or prop question is answered by the scenario engine."""
+    from syndicate.blueprints.scenario import front_answer
+    ctx = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+    return front_answer(question, ctx)
+
+
+def _attach_live_note(response: dict[str, Any], question: str, payload: dict[str, Any]) -> None:
+    """A per-card answer for a game that has started is from before kickoff: say so and link the live page."""
+    if not _front_router_on():
+        return
+    try:
+        from syndicate.blueprints.scenario import live_note_for
+        ctx = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+        note = live_note_for(question, ctx)
+        if note:
+            response["live_note"] = note
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_LIVE_NOTE_FAILED {type(exc).__name__}: {exc}", flush=True)
+
+
 @ask_the_syndicate_bp.route("/api/syndicate/query", methods=["POST", "OPTIONS"])
 def ask_the_syndicate_query_api():
     if request.method == "OPTIONS":
@@ -676,6 +702,11 @@ def ask_the_syndicate_query_api():
     question = str(payload.get("question") or "").strip()
     if not question:
         return _with_cors_headers(jsonify({"ok": False, "error": "question is required."})), 400
+
+    if _front_router_on():
+        _front = _front_router_answer(question, payload)
+        if _front is not None:
+            return _with_cors_headers(jsonify(_front))
 
     stages = _AskStages()
     shaped_payload = _smart_route_payload(payload)
@@ -839,4 +870,5 @@ def ask_the_syndicate_query_api():
     stages.mark("briefing")
     stages.emit(decision, answer_source=response.get("answer_source"), has_snapshot=has_snapshot,
                 board_row=board_row is not None)
+    _attach_live_note(response, question, payload)
     return _with_cors_headers(jsonify(response))

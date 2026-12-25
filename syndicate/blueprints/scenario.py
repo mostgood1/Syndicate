@@ -176,3 +176,82 @@ def scenario_game(event_id: str):
     if g is None:
         return jsonify({"ok": False, "missing": "That game is not in the latest snapshot."}), 404
     return jsonify({"ok": True, "age_seconds": round(age or 0, 1), "stale": (age or 0) > 180, "source": board.get("source"), "game": g})
+
+
+# ---- Ask the Syndicate front: one question box. Game/prop questions to the engine, parlay questions to the builder,
+# everything else to today's Ask (the page then calls /api/syndicate/query). See features/scenario/front_router.py.
+PARLAY_PAGE = "/most-likely"
+
+
+def _board_games(sport: str) -> list[dict]:
+    try:
+        board, _age = _snapshot(sport)
+        return list((board or {}).get("games") or [])
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_FRONT_BOARD_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return []
+
+
+def _front_names(sport: str) -> list[str]:
+    return sorted({n for g in _board_games(sport) for n in (g.get("home"), g.get("away")) if n})
+
+
+def front_enabled() -> bool:
+    """The old Ask bar uses the front router only when this is on (default off). The /ask page always does."""
+    return str(os.environ.get("SYNDICATE_ASK_FRONT_ROUTER", "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def front_answer(question: str, context: dict | None = None, choice: dict | None = None) -> dict | None:
+    """The engine's or the parlay link's answer, or None when today's Ask should answer."""
+    from syndicate.features.scenario.answer import answer
+    from syndicate.features.scenario.front_router import classify
+    from syndicate.features.scenario.teams import find_teams
+    r = classify(question, context, _front_names)
+    if r["route"] == "ask":
+        return None
+    sport = r["sport"] or "nfl"
+    if r["route"] == "parlay":
+        names = r["teams"]
+        game = next((g for g in _board_games(sport) if g.get("home") in names or g.get("away") in names), None)
+        link = PARLAY_PAGE + (f"?sport={sport}&event_id={game['event_id']}" if game else "")
+        return {"ok": True, "route": "parlay", "sport": sport, "link": link,
+                "text": "Parlays are built on the parlay page" + (f"; opening it with {game['away']} @ {game['home']} selected." if game else ".")}
+    qid = uuid.uuid4().hex[:12]
+    try:
+        res = answer(question, sport=sport, choice=choice or {})
+    except Exception as exc:  # noqa: BLE001
+        print(f"SCENARIO_ANSWER_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return {"ok": False, "route": "engine", "error": "The scenario engine hit an error; nothing was priced."}
+    res.update(id=qid, route="engine", sport=sport)
+    _log(_log_entry(qid, question, choice or {}, res))
+    return res
+
+
+def live_note_for(question: str, context: dict | None) -> dict | None:
+    """A per-card Ask answer is from before kickoff. If that game has started, say so and point at the live page."""
+    from syndicate.features.scenario.teams import find_teams
+    text = " ".join(str((context or {}).get(k) or "") for k in ("matchup", "selection", "name")) + " " + str(question or "")
+    for sport in ("nfl", "nba"):
+        names = _front_names(sport)
+        hit = {h[0] for h in find_teams(text, names, sport)} if names else set()
+        for g in _board_games(sport):
+            if g.get("status") == "live" and (g.get("home") in hit or g.get("away") in hit):
+                return {"text": "This answer is from before kickoff; the game has started.", "link": f"/ask?sport={sport}#/g/{g['event_id']}"}
+    return None
+
+
+@scenario_bp.route("/ask")
+def ask_page():
+    return render_template("scenario/ask.html")
+
+
+@scenario_bp.route("/api/ask/route", methods=["POST"])
+def ask_route():
+    body = request.get_json(silent=True) or {}
+    question = str(body.get("question") or "").strip()[:500]
+    if not question:
+        return jsonify({"ok": False, "error": "question is required"}), 400
+    ctx = body.get("context") if isinstance(body.get("context"), dict) else {}
+    choice = body.get("choice") if isinstance(body.get("choice"), dict) else {}
+    res = front_answer(question, ctx, choice)
+    return jsonify(res if res is not None else {"ok": True, "route": "ask"})

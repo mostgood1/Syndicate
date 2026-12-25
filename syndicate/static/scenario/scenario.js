@@ -162,7 +162,7 @@
         out.appendChild(c);
       }).catch(function () { out.textContent = "Couldn't reach the engine."; });
   }
-  $("scForm").addEventListener("submit", function (ev) {
+  if ($("scForm")) $("scForm").addEventListener("submit", function (ev) {
     ev.preventDefault(); var q = $("scQ").value.trim(); if (!q) return;
     var ch = {}; if ($("scPrice").value.trim()) ch.price = parseInt($("scPrice").value, 10); if ($("scLine").value.trim()) ch.line = parseFloat($("scLine").value);
     ask(q, ch);

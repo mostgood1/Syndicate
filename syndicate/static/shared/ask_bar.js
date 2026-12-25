@@ -506,6 +506,24 @@ window.SyndicateAskBar = (function () {
     return `<div class="ask-bar__answer-narrative ask-bar__answer-narrative--empty">No structured answer came back for this question -- try rephrasing it.</div>`;
   }
 
+  // Ask the Syndicate front (default off on the server: SYNDICATE_ASK_FRONT_ROUTER). A game or prop question comes back from
+  // the scenario engine as {route: "engine", text}; a parlay question as {route: "parlay", link}. Anything else is today's answer.
+  function renderFrontAnswer(response) {
+    if (!response || (response.route !== "engine" && response.route !== "parlay")) return "";
+    const text = safeText(response.text || response.error, "");
+    const link = response.route === "parlay" && response.link
+      ? `<a href="${escapeHtml(response.link)}">Open the parlay builder</a>`
+      : `<a href="/ask">Open this on the Ask page</a>`;
+    return `<div class="ask-bar__answer-narrative">${escapeHtml(text).replace(/\n+/g, "<br><br>")}</div><div>${link}</div>`;
+  }
+
+  // A per-card answer for a game that has started comes from before kickoff; the server says so and names the live page.
+  function renderLiveNote(response) {
+    const note = response && response.live_note;
+    if (!note || !note.link) return "";
+    return `<div class="ask-bar__answer-verdict">${escapeHtml(safeText(note.text, ""))} <a href="${escapeHtml(note.link)}">Open the live game</a></div>`;
+  }
+
   function renderEntry(entry) {
     const contextBits = [entry.context && entry.context.selection, entry.context && entry.context.matchup].filter(Boolean);
     const response = entry.response || {};
@@ -515,7 +533,7 @@ window.SyndicateAskBar = (function () {
         <div class="ask-bar__answer">
           ${entry.error
             ? `<div class="ask-bar__answer-error">${escapeHtml(entry.error)}</div>`
-            : renderBriefingCompact(response) + renderEvidence(response, safeText(entry.askedAt, entry.question))}
+            : renderFrontAnswer(response) || (renderLiveNote(response) + renderBriefingCompact(response) + renderEvidence(response, safeText(entry.askedAt, entry.question)))}
         </div>
       </div>
     `;
@@ -595,6 +613,7 @@ window.SyndicateAskBar = (function () {
         </form>
         <div class="ask-bar__actions">
           <button type="button" class="ask-bar__briefing-btn" data-ask-briefing="1">📋 Today's briefing</button>
+          <a class="ask-bar__briefing-btn" href="/ask">Games &amp; props</a>
           ${transcript.length ? `<button type="button" class="ask-bar__clear-btn" data-ask-clear="1" title="Clear conversation history">🗑️ Clear</button>` : ""}
           <span id="ask-bar-status" class="ask-bar__status" role="status" aria-live="polite">${escapeHtml(statusText)}</span>
         </div>
