@@ -254,7 +254,7 @@ def _make_git_checkout(dest: Path) -> None:
     is an error, `provenance` is recorded, a contract file is read from HEAD); in a bare folder they misfire, and 77 tests failed that way."""
     env = {**os.environ, "GIT_AUTHOR_NAME": "load-tree", "GIT_AUTHOR_EMAIL": "load-tree@invalid",
            "GIT_COMMITTER_NAME": "load-tree", "GIT_COMMITTER_EMAIL": "load-tree@invalid"}
-    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "assembled tree"]):
+    for args in (["init", "-q", "-b", "main"], ["add", "-A", "-f"], ["commit", "-q", "-m", "assembled tree"]):
         subprocess.run(["git", "-C", str(dest), *args], check=True, capture_output=True, env=env)
 
 
