@@ -378,19 +378,19 @@ def _nfl_live_game(text: str, state: dict | None) -> dict | None:
 
 
 def _live_total_lines(event_id: str) -> dict:
-    """Live first-half / game total lines for this event from the small file a worker writes (<data root>/scenario/live_total_lines.json:
-    {event_id: {"h1": {"line", "over", "under", "at"}, "g": {...}}}); each entry gets its age in seconds. Missing file = no live line."""
+    """Live first-half / game total lines for this event from the small file scripts/write_live_total_lines.py writes
+    (<data root>/scenario/live_total_lines.json). Only entries marked fresh (a preferred book updated AFTER the last score or change of possession) are
+    returned, each with its age in seconds; a stale or missing entry means no live line."""
     try:
         import json as _json
         from pathlib import Path as _P
         from syndicate.features.shared.refresh_state_store import data_root
         doc = _json.loads((_P(data_root()) / "scenario" / "live_total_lines.json").read_text(encoding="utf-8"))
         out = {}
-        for k, v in (doc.get(str(event_id)) or {}).items():
-            at = v.get("at")
-            age = (datetime.now(timezone.utc) - datetime.fromisoformat(str(at).replace("Z", "+00:00"))).total_seconds() if at else None
-            if age is not None and age > 900:
-                continue            # a quote older than 15 minutes is not a live line
+        for k, v in ((doc.get("games") or {}).get(str(event_id)) or {}).items():
+            if not v.get("fresh") or v.get("line") is None:
+                continue
+            age = (datetime.now(timezone.utc) - datetime.fromisoformat(str(v["at"]).replace("Z", "+00:00"))).total_seconds() if v.get("at") else None
             out[k] = {**v, "age_s": age}
         return out
     except Exception:  # noqa: BLE001

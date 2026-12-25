@@ -425,7 +425,7 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     mkt = bet.get("mkt") if (bet.get("mkt") or {}).get("source") == "typed" else None
     if lt and lt.get("line") is not None and not mkt:
         a, b = lt.get("over"), lt.get("under")
-        mkt = {"line": lt["line"], "p_under": (implied_of(b) / (implied_of(a) + implied_of(b))) if a is not None and b is not None else 0.5, "source": "feed", "age_s": lt.get("age_s")}
+        mkt = {"line": lt["line"], "p_under": (implied_of(b) / (implied_of(a) + implied_of(b))) if a is not None and b is not None else 0.5, "source": "feed", "age_s": lt.get("age_s"), "book": lt.get("book")}
     st["tbet"] = bet
     if not LT.available():
         return [{"type": "text", "text": "The totals tables are not loaded here, so I can't price a total."}]
@@ -465,7 +465,7 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
         msg += f" At {fmt_price(bet['price'])} you need {pct(1 / dec)}, so it is {'worth betting' if edge >= 0.03 else 'about fair' if edge > -0.03 else 'a bad price'} ({edge * 100:+.0f}% edge)."
     out.append({"type": "text", "text": msg})
     if mkt:
-        age = f", {int(mkt['age_s'])} seconds old" if mkt.get("age_s") is not None else ""
+        age = (f", {mkt['book']}" if mkt.get("book") else "") + (f", updated {int(mkt['age_s'])} seconds ago" if mkt.get("age_s") is not None else "")
         out.append({"type": "text", "text": f"Centred on the live line: {mkt['line']:g} at about {pct(mkt['p_under'])} under{' (no prices given, so I took it as even)' if mkt.get('assumed_even') else ''}{age}. The past games only say how each next drive moves it."})
     else:
         out.append({"type": "text", "text": "No live line for this total in our quotes and none typed, so this is a rough count from past games at the same clock. Counts like this were less accurate than the live line and run high on overs. Tell me the live line ('live line 17.5 over -115 under -105') and I will centre on it."})
