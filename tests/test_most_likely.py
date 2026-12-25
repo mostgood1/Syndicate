@@ -299,12 +299,28 @@ def test_our_chance_is_price_free_and_ranks_the_leg():
     assert cheap["our_p"] == strong["our_p"]  # the price does not enter our chance
 
 
-def test_sports_without_a_proven_chance_are_listed_not_ranked_and_never_dropped():
+def test_chance_is_the_books_no_vig_price_and_our_data_is_support_only():
     ml._cache[("nfl", "D")] = (1e18, ml.build_candidates([_row(books=("betmgm", "fanduel", "bovada", "betrivers"))], "nfl", now=NOW))
     out = ml.most_likely(sports=["nfl"], dates=["D"], min_prob=0.5)
-    assert out["picks"] == [] and out["unproven_count"] >= 1  # kept, and said so
-    assert out["unproven"][0]["our_status"] == "not enough proof yet"
-    assert out["recommendations"] == []
+    pick = out["picks"][0]
+    assert pick["our_p"] == pick["p"] and pick["support"] == "none" and "no proven read" in pick["support_note"]
+
+
+def test_support_labels_and_against_legs_stay_out_of_tickets():
+    base = {"p": 0.7}
+    assert ml.support_of(dict(base, data_p=0.6))[0] == "against"
+    assert ml.support_of(dict(base, data_p=0.76))[0] == "supports"
+    assert ml.support_of(dict(base, data_p=0.71))[0] == "neutral"
+    assert ml.support_of(dict(base, data_p=None))[0] == "none"
+
+
+def test_ticket_help_cost_per_leg_weakest_and_swap():
+    legs = [_leg("g1", "A", .8), _leg("g2", "B", .7), _leg("g3", "C", .55)]
+    spare = _leg("g4", "D", .75)
+    h = ml.ticket_help(legs, legs + [spare], n_games=3)
+    assert [round(s["chance"], 3) for s in h["cost_per_leg"]] == [0.8, 0.56, 0.308]
+    assert h["swap"] and h["swap"]["chance"] == 0.75 and h["swap"]["new_ticket_chance"] == round(.8 * .7 * .75, 4)
+    assert h["weakest_chance"] == 0.55
 
 
 def test_ticket_log_writes_each_ticket_once_and_off_stops_it(tmp_path, monkeypatch):

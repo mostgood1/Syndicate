@@ -115,6 +115,22 @@ def our_chance_nba_prop(row: Mapping[str, Any], side: str, line: float) -> float
     return round(1 / (1 + math.exp(-z)), 4)
 
 
+SUPPORT_GAP = 0.05
+
+
+def support_of(c: Mapping[str, Any]) -> tuple[str, str]:
+    """Does our own data back the leg the price likes? `data_p` is our price-free chance where one is proven (NBA props today)."""
+    d = c.get("data_p")
+    if d is None:
+        return "none", "Our data has no proven read on this kind of leg yet; the chance is the books' price."
+    gap = d - c["p"]
+    if gap <= -SUPPORT_GAP:
+        return "against", f"Our data is less sure ({round(d * 100)}% vs the books' {round(c['p'] * 100)}%). Legs like this have hit less than the price."
+    if gap >= SUPPORT_GAP:
+        return "supports", f"Our data agrees and is a bit more sure ({round(d * 100)}% vs {round(c['p'] * 100)}%). Not shown to beat the price."
+    return "neutral", f"Our data agrees with the books ({round(d * 100)}% vs {round(c['p'] * 100)}%)."
+
+
 def family_of(row: Mapping[str, Any]) -> str:
     if str(row.get("kind") or "game").lower() == "prop":
         return "prop"
@@ -463,6 +479,13 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
         picked.extend(_load_sport(sport, dates))
     # SELECTION AND RANKING USE OUR-DATA CHANCE (`our_p`, no price in it). The market's chance `p` is a cross-check only. A leg whose sport and
     # market have no proven our-data chance is listed separately as "not enough proof yet"; a missing or old price never removes a leg.
+    # DESIGN 2026-12-25 (coordinator, after the NBA tests): no tested model beats the no-vig price, so the CHANCE a leg is ranked and combined on
+    # is the books' no-vig consensus (`p`, shown to be calibrated). Our data is shown as SUPPORT or a WARNING (`support`), and legs our data leans
+    # against are held out of the suggested tickets (hypothesis H1, to be confirmed on the closed test window).
+    for c in picked:
+        c["data_p"] = c.get("our_p")
+        c["our_p"] = c["p"]
+        c["support"], c["support_note"] = support_of(c)
     keep, unproven = [], []
     for c in picked:
         # MAIN LINES ONLY unless `alt` is on (Amyn 2026-12-25: "we may want to avoid alt lines"): no alternate rungs, no synthetic alt game lines.
@@ -497,9 +520,9 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
         c["rungs_in_ladder"] = rungs[k]
         c["history"] = history_for(c["family"], c["p"], c["sport"])
         c["gap_vs_books_pts"] = round(100 * (c["our_p"] - c["p"]), 1)
-        c["disagree"] = (f"books say {round(c['p'] * 100)}%, we say {round(c['our_p'] * 100)}%" if abs(c["our_p"] - c["p"]) >= 0.08 else None)
+        c["disagree"] = None
         items.append(c)
-    pool = [dict(c, history=history_for(c["family"], c["p"], c["sport"])) for c in best.values()]
+    pool = [dict(c, history=history_for(c["family"], c["p"], c["sport"])) for c in best.values() if c.get("support") != "against"]
     n_games = len({(c["sport"], c["event_id"]) for c in pool})
     seen_u, unproven_items = set(), []
     for c in sorted(unproven, key=lambda c: (str(c["commence_time"]), c["matchup"], -c["p"])):
@@ -591,8 +614,40 @@ def recommend(picks: list[dict[str, Any]], *, n_games: int, legs_wanted: int | N
         seen.add(n)
         legs = build(int(n))
         if len(legs) >= 2:
-            out.append({"label": f"{label} ({len(legs)} legs)", "legs": legs, **combined(legs)})
+            out.append({"label": f"{label} ({len(legs)} legs)", "legs": legs, **combined(legs), **ticket_help(legs, picks, n_games)})
     return out
+
+
+def ticket_help(legs: list[Mapping[str, Any]], picks: list[Mapping[str, Any]], n_games: int) -> dict[str, Any]:
+    """What each extra leg costs, the weakest leg, and a swap for it (a higher-chance leg that fits with the rest)."""
+    ordered = sorted(legs, key=lambda x: -x["p"])
+    run, steps = 1.0, []
+    for i, leg in enumerate(ordered, 1):
+        run *= float(leg["p"])
+        steps.append({"legs": i, "chance": round(run, 4), "added": leg.get("pick")})
+    weakest = min(legs, key=lambda x: x["p"])
+    rest = [x for x in legs if x is not weakest]
+    swap = None
+    keys = {leg_key(x) for x in legs}
+    for c in sorted(picks, key=lambda x: -x["p"]):
+        if leg_key(c) in keys or c["p"] <= weakest["p"] or c.get("support") == "against":
+            continue
+        if any(_conflicts(c, x) for x in rest):
+            continue
+        if n_games > 1 and any(c["event_id"] == x["event_id"] and c["sport"] == x["sport"] for x in rest):
+            continue
+        swap = c
+        break
+    return {"cost_per_leg": steps, "weakest": weakest.get("pick"), "weakest_chance": round(weakest["p"], 4),
+            "swap": ({"pick": swap.get("pick"), "chance": round(swap["p"], 4), "matchup": swap.get("matchup"),
+                      "new_ticket_chance": round(float(np_prod([x["p"] for x in rest])) * swap["p"], 4)} if swap else None)}
+
+
+def np_prod(xs) -> float:
+    r = 1.0
+    for x in xs:
+        r *= float(x)
+    return r
 
 
 def games_of(picks: list[Mapping[str, Any]]) -> list[dict[str, Any]]:

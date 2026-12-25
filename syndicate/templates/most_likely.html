@@ -51,7 +51,7 @@
 <body>
 <header>
   <h1>Parlay builder</h1>
-  <div class="sub">Legs are picked and ranked by OUR data (form, the sim, opponent record), not by the odds. The books' number is a cross-check; prices shape the final ticket. Pregame. Display only.</div>
+  <div class="sub">Main lines only. A leg's chance is the books' no-vig price, the one number tested as honest. Our own data (form, minutes, matchup, sim) is shown as support or a warning, and legs it leans against are kept out of the suggested parlays. Pregame. Display only.</div>
 </header>
 {% if not enabled %}
 <main><div class="nobet"><h2>This page is switched off</h2><div class="sub">SYNDICATE_MOST_LIKELY=off.</div></div></main>
@@ -60,7 +60,7 @@
 <div class="controls">
   <label>Legs<select id="legs"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>8</option></select></label>
   <label>Type<select id="kind"><option value="all">Lines and props</option><option value="game">Game lines</option><option value="prop">Props</option></select></label>
-  <label>Our chance at least %<input id="min" type="number" min="40" max="99" value="{{ default_min }}"></label>
+  <label>Chance at least %<input id="min" type="number" min="40" max="99" value="{{ default_min }}"></label>
   <label>and at most %<input id="max" type="number" min="50" max="99.5" step="0.5" value="{{ default_max }}"></label>
   <label>Books<select id="books"><option value="any">Any book (flag legs with no DK/Fanatics price)</option><option value="dk_fanatics">Only with a DraftKings / Fanatics price</option></select></label>
 </div>
@@ -100,12 +100,19 @@
     } else if (legs.length) price = "Legs are not all at one book, so no combined price is shown.";
     return { prod, mprod, same, price };
   }
+  function weakHtml(legs) {
+    if (legs.length < 2) return "";
+    const w = legs.reduce((a, p) => (p.p < a.p ? p : a), legs[0]);
+    const alt = picks.filter((p) => p.p > w.p && !chosen.has(key(p)) && !legs.some((x) => x !== w && x.sport === p.sport && x.event_id === p.event_id && (x.player || p.player ? x.player === p.player : true)) && p.support !== "against")[0];
+    let run = 1; const steps = [...legs].sort((a, b) => b.p - a.p).map((p, i) => { run *= p.p; return `${i + 1} ${i ? "legs" : "leg"} ${pc(run)}`; });
+    return `<div class="meta">Each leg you add: ${steps.join(" → ")}. Weakest: ${esc(w.pick)} (${pc(w.p)}).${alt ? ` Swap idea: ${esc(alt.pick)} (${pc(alt.p)}).` : ""}</div>`;
+  }
   function tray() {
     const legs = [...chosen.values()], t = $("tray");
     if (!legs.length) { t.className = "tray"; return; }
     const c = combine(legs);
     t.className = "tray on";
-    t.innerHTML = `<div class="big">${legs.length} leg${legs.length > 1 ? "s" : ""}: all hit about ${pc(c.prod)} by our data${c.same ? " (estimate)" : ""}; the books' numbers multiply to ${pc(c.mprod)}</div>
+    t.innerHTML = `<div class="big">${legs.length} leg${legs.length > 1 ? "s" : ""}: all hit about ${pc(c.mprod)} (the books' no-vig numbers multiplied)${c.same ? " (estimate)" : ""}</div>${weakHtml(legs)}
       <ul style="margin:6px 0;padding-left:18px;font-size:13px">${legs.map((p) => `<li>${legLine(p)} <button type="button" data-rm="${esc(key(p))}">remove</button></li>`).join("")}</ul>
       ${c.same ? `<div class="meta">Some legs share a game. They are multiplied as if independent, which is an estimate: only the same player on the same side is measured to move together (about +7 points, overlapping stats, not an edge), so one leg per player is used. Teammates and opponents could not be told from independent.</div>` : ""}
       <div class="meta">${esc(c.price)}</div><div class="meta">Four 80% legs hit about 41% of the time. <button id="clr" type="button">Clear</button></div>`;
@@ -114,8 +121,9 @@
   }
   function recsHtml() {
     if (!recs.length) { $("recs").innerHTML = ""; return; }
-    $("recs").innerHTML = `<h2 style="margin:6px 0 0;font-size:17px">Suggested parlays</h2>` + recs.map((r, i) => `<div class="rec"><h3>${esc(r.label)}: our data says all hit about ${pc(r.chance)}${r.estimate ? " (estimate)" : ""}; books' numbers multiply to ${pc(r.market_chance)}</h3>
+    $("recs").innerHTML = `<h2 style="margin:6px 0 0;font-size:17px">Suggested parlays</h2>` + recs.map((r, i) => `<div class="rec"><h3>${esc(r.label)}: all hit about ${pc(r.chance)}${r.estimate ? " (estimate)" : ""}</h3>
       <ul>${r.legs.map((p) => `<li>${legLine(p)}${p.sim_view ? ` <span class="flag ${p.sim_view}">${SIM[p.sim_view]}</span>` : ""}${p.history ? ` <span class="price ${p.history.losing ? "low" : ""}">past ${esc(FAM[p.family])} here hit ${pc(p.history.hit)} (${p.history.n})</span>` : ""}${p.estimated ? ` <span class="price">estimated chance</span>` : ""}</li>`).join("")}</ul>
+      <div class="meta">Each leg you add: ${(r.cost_per_leg || []).map((s) => `${s.legs} ${s.legs === 1 ? "leg" : "legs"} ${pc(s.chance)}`).join(" → ")}. Weakest leg: ${esc(r.weakest)} (${pc(r.weakest_chance)}).${r.swap ? ` Swap idea: ${esc(r.swap.pick)} (${pc(r.swap.chance)}, ${esc(r.swap.matchup)}) lifts the ticket to ${pc(r.swap.new_ticket_chance)}.` : ""}</div>
       <div class="meta">${r.price ? esc(r.price.note) + ` About ${esc(r.price.american)} at ${esc(r.price.book)}.` : "No single-book price."}</div>
       <button type="button" data-use="${i}">Use these legs</button></div>`).join("");
     $("recs").querySelectorAll("[data-use]").forEach((b) => b.addEventListener("click", () => { chosen.clear(); recs[b.dataset.use].legs.forEach((p) => chosen.set(key(p), p)); draw(); }));
@@ -145,12 +153,12 @@
       const d = p.dk_fanatics, h = p.history;
       const age = (x) => x === null || x === undefined ? "age unknown" : x < 90 ? `${Math.round(x)} s old` : x < 5400 ? `${Math.round(x / 60)} min old` : `${(x / 3600).toFixed(1)} h old`;
       const price = d ? `${esc(d.label)} ${am(d.price)} (quote ${age(d.age_seconds)}${d.age_basis ? ", " + esc(d.age_basis) : ""}; needs ${pc(d.break_even)})` : `<span class="low">No fresh DraftKings or Fanatics price.</span> Best anywhere: ${p.best_any ? esc(p.best_any.book) + " " + am(p.best_any.price) : "none shown"}`;
-      const hist = h ? `<span class="${h.losing ? "low" : ""}">Past ${esc(h.source)} at ${Math.round(h.lo * 100)}-${Math.round(h.hi * 100)}%: hit ${pc(h.hit)} (${h.n}${h.thin ? ", thin" : ""}).</span>` : "";
+      const hist = h ? `<span class="${h.losing ? "low" : ""}">${esc(h.source[0].toUpperCase() + h.source.slice(1))} at ${Math.round(h.lo * 100)}-${Math.round(h.hi * 100)}%: hit ${pc(h.hit)} (${h.n}${h.thin ? ", thin" : ""}).</span>` : "";
       const sim = p.sim_view ? `<span class="flag ${p.sim_view}">${SIM[p.sim_view]} (${pc(p.p_sim)})</span>` : "";
-      return `<div class="pick"><div class="pct">${Math.round(p.p * 100)}%<small>our data</small></div>
+      return `<div class="pick"><div class="pct">${Math.round(p.p * 100)}%<small>chance</small></div>
         <div><div class="what">${esc(p.pick)}${sim}</div>
         <div class="meta">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · ${esc(when(p.commence_time))} · ${FAM[p.family]}${p.rungs_in_ladder > 1 ? ` · most likely of ${p.rungs_in_ladder} lines` : ""}${p.sim_note ? " · " + esc(p.sim_note) : ""}</div>
-        <div class="meta">${p.disagree ? `<b>${esc(p.disagree)}.</b> ` : `Books say ${pc(p.p)} (${p.books} books).`} Our chance uses form, the sim's projection and the opponent record, not the price.</div>
+        <div class="meta">Chance = books' no-vig price (${p.books} books). <span class="${p.support === "against" ? "low" : ""}">${p.support === "against" ? "<b>Warning.</b> " : ""}${esc(p.support_note || "")}</span></div>
         <div class="price">${price}. ${hist}</div>
         <label class="leg"><input type="checkbox" data-k="${esc(key(p))}"${chosen.has(key(p)) ? " checked" : ""}> Add to parlay</label></div></div>`;
     }).join("") || `<div class="nobet"><h2>Nothing in this range right now</h2><div class="sub">Lower the minimum chance, pick more sports or games, or choose any book.</div></div>`;
