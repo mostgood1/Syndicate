@@ -183,3 +183,7 @@ Record per event: our capture time, player, claim (out = under, back = over on p
 Bet rule: under (Out) or over (Back) at the first quote after capture, one unit per player-market-book, DraftKings and Fanatics reported separately, ANY as a labelled extra.
 Sample: stop at 300 bets across 100 games. Grade once, at that point, game-clustered bootstrap 95% interval, no re-cutting. Also report edge vs own closing no-vig price. Pass = interval above 0 for DraftKings or Fanatics; otherwise closed.
 Betting change: no (research only).
+
+## NFL receptions/yards fallback chance, calibration on past sheets (2026-12-25 ~15:50Z)
+Fallback = normal chance from the sheet's projection and the spread of the last 10 games. Checked on 9,971 past NFL sheet rows (33 dates, graded by production's reconciler). Weight on (ours - market): all -0.06 [-0.21,+0.10]; receptions -0.08 [-0.31,+0.15]; receiving yards +0.15 [-0.07,+0.37]; rushing yards -0.17 [-0.47,+0.17]. Brier ours 0.271 vs market 0.245. Where it said 80%+ (470 rows) legs hit 53.6% against a market 57.3%; where it said 15+ points above the market (1,885) legs hit 48.2% against 51.1%. No skill: weight 0.
+Effect: the 15:35Z data-led set is revised (file `..._rev1_fallback_weight0.jsonl`, original kept). LAR @ SEA no longer clears: needs +365, legs multiply to +349. All data-led tickets dropped.

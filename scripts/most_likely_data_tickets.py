@@ -90,6 +90,7 @@ def main(day: str, inj_dir: str, qdir: str, out_path: str) -> None:
                 if not quote or row is None:
                     continue
                 ours = m.our_chance_nba_prop(row, side, line) if sport == "nba" else (row.get("check") or {}).get("p_model")
+                fallback = ours is None
                 if ours is None and sport == "nfl" and row.get("projected") is not None:
                     # fallback (untested number, same small weight): normal chance from our projection and the spread of his last 10
                     vals = ((row.get("check") or {}).get("form10") or {}).get("values") or []
@@ -100,7 +101,8 @@ def main(day: str, inj_dir: str, qdir: str, out_path: str) -> None:
                         ours = m._phi(z) if side == "over" else 1 - m._phi(z)
                 if ours is None:
                     continue
-                plan = pm + W[sport] * (ours - pm)
+                # Fallback checked on 9,971 past NFL sheet rows (33 dates): weight -0.06 [-0.21,+0.10], says 80%+ -> hit 53.6% vs market 57%. Weight 0.
+                plan = pm if (fallback and sport == "nfl") else pm + W[sport] * (ours - pm)
                 b, (price, ts) = max(quote, key=lambda q: dec(q[1][0]))
                 age = (now - datetime.fromisoformat(ts)).total_seconds() / 60
                 if not (0.50 <= plan <= 0.88) or ours - pm < GAP or age > 90:
