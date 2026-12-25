@@ -45,7 +45,7 @@ def ts(s: str) -> float:
 
 def load_pbp(path: str):
     cols = ["game_id", "game_date", "home_team", "away_team", "play_id", "game_half", "game_seconds_remaining", "time_of_day", "fixed_drive", "fixed_drive_result",
-            "posteam", "play_type", "total_home_score", "total_away_score", "total_line", "season_type", "yardline_100"]
+            "posteam", "play_type", "total_home_score", "total_away_score", "total_line", "season_type", "yardline_100", "yards_gained"]
     d = pd.read_csv(path, usecols=cols, low_memory=False)
     d = d[(d.season_type == "REG") & d.time_of_day.notna() & d.game_half.isin(["Half1", "Half2"])].copy()
     d["t"] = d.time_of_day.map(ts)
@@ -62,7 +62,8 @@ def load_pbp(path: str):
             if l.fixed_drive_result == "End of half":
                 continue
             cls = 2 if l.fixed_drive_result == "Touchdown" else 1 if l.fixed_drive_result == "Field goal" else 0
-            drives.append({"ts": float(f0.t), "t": float(l.t), "cls": cls, "half": 1 if l.game_half == "Half1" else 2, "team": l.posteam, "gsr": float(l.game_seconds_remaining)})
+            mk = x.play_type.isin(["pass", "run"])
+            drives.append({"nplay": int(mk.sum()), "yds": float(x.yards_gained.fillna(0)[mk].sum()), "ts": float(f0.t), "t": float(l.t), "cls": cls, "half": 1 if l.game_half == "Half1" else 2, "team": l.posteam, "gsr": float(l.game_seconds_remaining)})
         games[gid] = {"home": g.home_team.iloc[0], "away": g.away_team.iloc[0], "date": str(g.game_date.iloc[0]), "total": float(g.total_line.dropna().iloc[0]) if g.total_line.notna().any() else None,
                       "t": g.t.values, "gsr": g.game_seconds_remaining.values, "score": sc, "final": float(sc[-1]),
                       "h1final": float((h1.total_home_score + h1.total_away_score).iloc[-1]) if len(h1) else None, "drives": drives}

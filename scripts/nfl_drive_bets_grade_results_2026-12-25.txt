@@ -1,0 +1,47 @@
+######## A. OVER after a touchdown
+full draftkings quote#0                    bets   713 games 149  win 0.520 [0.458,0.580]  break-even 0.525  return -0.0140 [-0.1337,+0.1001] median lag 67s
+full draftkings quote#1                    bets   542 games 146  win 0.500 [0.434,0.563]  break-even 0.518  return -0.0368 [-0.1654,+0.0858] median lag 198s
+full fanatics quote#0                      bets   642 games 145  win 0.528 [0.462,0.589]  break-even 0.526  return +0.0031 [-0.1206,+0.1220] median lag 78s
+full fanatics quote#1                      bets   393 games 132  win 0.517 [0.447,0.586]  break-even 0.516  return -0.0012 [-0.1342,+0.1401] median lag 189s
+h1 draftkings quote#0                      bets   215 games 108  win 0.595 [0.510,0.674]  break-even 0.541  return +0.1032 [-0.0563,+0.2517] median lag 89s
+h1 draftkings quote#1                      bets    89 games  50  win 0.573 [0.448,0.690]  break-even 0.538  return +0.0577 [-0.1707,+0.2803] median lag 200s
+h1 fanatics quote#0                        bets    72 games  35  win 0.514 [0.348,0.667]  break-even 0.550  return -0.0618 [-0.3628,+0.2209] median lag 128s
+h1 fanatics quote#1                        bets    20 games  16  win 0.550 [0.250,0.773]  break-even 0.563  return -0.0253 [-0.5459,+0.3726] median lag 251s
+
+######## B. UNDER at the drive's start price (before the drive ends)
+full draftkings stalled previous drive     bets   756 games 146  win 0.462 [0.398,0.523]  break-even 0.538  return -0.1372 [-0.2550,-0.0208] 
+                                           line one drive later minus line bought: +0.25 [+0.06,+0.43] (negative = moved the under's way);  WAIT and buy the under then: return -0.1224 [-0.2352,-0.0052]
+full draftkings other drives               bets  1173 games 149  win 0.480 [0.423,0.538]  break-even 0.540  return -0.1107 [-0.2172,-0.0032] 
+                                           line one drive later minus line bought: -0.08 [-0.25,+0.10] (negative = moved the under's way);  WAIT and buy the under then: return -0.0893 [-0.1940,+0.0157]
+full draftkings previous drive empty (any) bets  1208 games 149  win 0.468 [0.407,0.530]  break-even 0.538  return -0.1269 [-0.2409,-0.0119] 
+                                           line one drive later minus line bought: +0.00 [-0.15,+0.16] (negative = moved the under's way);  WAIT and buy the under then: return -0.1321 [-0.2430,-0.0185]
+full draftkings previous drive scored      bets   721 games 149  win 0.481 [0.418,0.544]  break-even 0.542  return -0.1114 [-0.2294,+0.0054] 
+                                           line one drive later minus line bought: +0.12 [-0.12,+0.36] (negative = moved the under's way);  WAIT and buy the under then: return -0.0522 [-0.1651,+0.0626]
+full fanatics stalled previous drive       bets   537 games 134  win 0.466 [0.396,0.537]  break-even 0.543  return -0.1400 [-0.2685,-0.0066] 
+                                           line one drive later minus line bought: +0.08 [-0.13,+0.30] (negative = moved the under's way);  WAIT and buy the under then: return -0.1408 [-0.2633,-0.0088]
+full fanatics other drives                 bets   847 games 148  win 0.463 [0.400,0.531]  break-even 0.543  return -0.1504 [-0.2684,-0.0243] 
+                                           line one drive later minus line bought: -0.03 [-0.23,+0.16] (negative = moved the under's way);  WAIT and buy the under then: return -0.1043 [-0.2181,+0.0156]
+full fanatics previous drive empty (any)   bets   871 games 143  win 0.470 [0.398,0.543]  break-even 0.543  return -0.1329 [-0.2610,+0.0024] 
+                                           line one drive later minus line bought: -0.10 [-0.28,+0.08] (negative = moved the under's way);  WAIT and buy the under then: return -0.1305 [-0.2498,-0.0019]
+full fanatics previous drive scored        bets   513 games 142  win 0.454 [0.390,0.527]  break-even 0.543  return -0.1693 [-0.2894,-0.0346] 
+                                           line one drive later minus line bought: +0.19 [-0.07,+0.45] (negative = moved the under's way);  WAIT and buy the under then: return -0.0980 [-0.2184,+0.0357]
+h1 draftkings stalled previous drive       bets   152 games  72  win 0.401 [0.289,0.537]  break-even 0.546  return -0.2537 [-0.4609,+0.0010] 
+                                           line one drive later minus line bought: +0.43 [-0.08,+0.97] (negative = moved the under's way);  WAIT and buy the under then: return -0.2732 [-0.4963,-0.0084]
+h1 draftkings other drives                 bets   202 games  70  win 0.381 [0.284,0.497]  break-even 0.543  return -0.2986 [-0.4778,-0.0867] 
+                                           line one drive later minus line bought: -0.01 [-0.40,+0.35] (negative = moved the under's way);  WAIT and buy the under then: return -0.2878 [-0.4673,-0.0838]
+h1 draftkings previous drive empty (any)   bets   231 games  80  win 0.411 [0.303,0.524]  break-even 0.545  return -0.2388 [-0.4379,-0.0289] 
+                                           line one drive later minus line bought: +0.06 [-0.34,+0.49] (negative = moved the under's way);  WAIT and buy the under then: return -0.2876 [-0.4817,-0.0732]
+h1 draftkings previous drive scored        bets   123 games  54  win 0.350 [0.246,0.464]  break-even 0.543  return -0.3553 [-0.5487,-0.1449] 
+                                           line one drive later minus line bought: +0.38 [-0.13,+0.85] (negative = moved the under's way);  WAIT and buy the under then: return -0.2701 [-0.4820,-0.0462]
+h1 fanatics stalled previous drive         bets    66 games  31  win 0.530 [0.381,0.675]  break-even 0.551  return -0.0317 [-0.3015,+0.2293] 
+                                           line one drive later minus line bought: +0.12 [-0.58,+0.82] (negative = moved the under's way);  WAIT and buy the under then: return -0.0001 [-0.3123,+0.2981]
+h1 fanatics other drives                   bets   101 games  34  win 0.505 [0.356,0.654]  break-even 0.547  return -0.0785 [-0.3452,+0.1923] 
+                                           line one drive later minus line bought: -0.14 [-0.80,+0.50] (negative = moved the under's way);  WAIT and buy the under then: return -0.1477 [-0.4127,+0.1274]
+h1 fanatics previous drive empty (any)     bets    99 games  33  win 0.525 [0.372,0.677]  break-even 0.550  return -0.0468 [-0.3264,+0.2303] 
+                                           line one drive later minus line bought: -0.16 [-0.68,+0.37] (negative = moved the under's way);  WAIT and buy the under then: return -0.0764 [-0.3674,+0.2229]
+h1 fanatics previous drive scored          bets    68 games  31  win 0.500 [0.343,0.682]  break-even 0.548  return -0.0791 [-0.3713,+0.2609] 
+                                           line one drive later minus line bought: +0.15 [-0.76,+0.93] (negative = moved the under's way);  WAIT and buy the under then: return -0.1082 [-0.3967,+0.2271]
+
+real	0m33.151s
+user	0m32.782s
+sys	0m0.617s
