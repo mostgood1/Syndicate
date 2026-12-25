@@ -2,7 +2,9 @@
   "name": "nba-props-live-teams-1225",
   "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
   "overlays": {
-    "syndicate/features/nba/props.py": "d816333b340dc8c4996f23c75ea902407236a689"
+    "syndicate/blueprints/home.py": "d816333b340dc8c4996f23c75ea902407236a689",
+    "syndicate/features/nba/props.py": "d816333b340dc8c4996f23c75ea902407236a689",
+    "syndicate/features/nba/live_prop_label.py": "d816333b340dc8c4996f23c75ea902407236a689"
   },
   "betting_change": false,
   "files": [
