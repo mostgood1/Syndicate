@@ -66,6 +66,55 @@ def last10_minutes(ids_names):
     return {n: round(sum(v[-10:]) / len(v[-10:]), 1) for n, v in hist.items() if n in ids_names}
 
 
+def game_sec(period, clock):
+    """Game seconds elapsed from ESPN's period and displayClock (time left in the period)."""
+    try:
+        c = str(clock)
+        left = float(c) if ":" not in c else int(c.split(":")[0]) * 60 + float(c.split(":")[1])
+    except (ValueError, AttributeError):
+        return None
+    return (period - 1) * 720 + (720 - left) if period <= 4 else 2880 + (period - 5) * 300 + (300 - left)
+
+
+class Derived:
+    """Fouls, minutes and the five on the floor rebuilt from the plays (starters from the box, then substitutions), so a note is gradable
+    even when ESPN's own box lags or has no live minutes/fouls."""
+    NOT_PERSONAL = ("Technical Foul", "Double Technical Foul", "Free Throw - Technical")
+
+    def __init__(self, starters):  # {team_id: [player ids]}
+        self.on = {t: set(ids) for t, ids in starters.items()}
+        self.since = {i: 0.0 for ids in starters.values() for i in ids}
+        self.secs: dict[str, float] = {}
+        self.pf: dict[str, int] = {}
+        self.t = 0.0
+        self.applied: set[str] = set()
+
+    def apply(self, play):
+        if play.get("id") in self.applied:
+            return
+        self.applied.add(play.get("id"))
+        t = game_sec((play.get("period") or {}).get("number") or 1, (play.get("clock") or {}).get("displayValue"))
+        if t is None:
+            return
+        self.t = max(self.t, t)
+        ty = (play.get("type") or {}).get("text") or ""
+        ids = [(x.get("athlete") or {}).get("id") for x in play.get("participants") or []]
+        team = (play.get("team") or {}).get("id")
+        if ty == "Substitution" and len(ids) >= 2 and ids[0] and ids[1]:
+            enter, leave = ids[0], ids[1]
+            if leave in self.since:
+                self.secs[leave] = self.secs.get(leave, 0.0) + max(0.0, t - self.since.pop(leave))
+            self.since[enter] = t
+            if team in self.on:
+                self.on[team].discard(leave); self.on[team].add(enter)
+        elif "Foul" in ty and ty not in self.NOT_PERSONAL and ids and ids[0]:
+            self.pf[ids[0]] = self.pf.get(ids[0], 0) + 1
+
+    def minutes(self, pid, t=None):
+        t = self.t if t is None else t
+        return round((self.secs.get(pid, 0.0) + (max(0.0, t - self.since[pid]) if pid in self.since else 0.0)) / 60, 2)
+
+
 class Recorder:
     def __init__(self, out, fetch_sb=None, fetch_sum=None, fetch_grid=None, fetch_sheet=None):
         self.out = out
@@ -77,18 +126,71 @@ class Recorder:
         self.seen_cards: dict[str, str] = {}
         self.frozen: set[str] = set()
         self.finished: set[str] = set()
+        self.derived: dict[str, Derived] = {}
+        self.grid_mtime: dict[str, int] = {}
+        self.grid_cache: dict[str, dict] = {}
+        self.grid_cost: list[float] = []
+        self.interval_mult = 1.0
+        self.resume()
 
     def _grid(self):
+        """Read the in-play grid only when its modified time changed (one cheap `stat` per poll, then one `cat`). Cost of each read is kept in grid_cost."""
         grids = {}
         for d in {(now() + timedelta(days=k)).strftime("%Y-%m-%d") for k in (-1, 0)}:
-            t = ssh_cat(GRID.format(d=d))
-            if t:
-                grids[d] = json.loads(t)
-        return grids
+            path = GRID.format(d=d)
+            r = subprocess.run(["ssh", "syndicate-ro", f"stat -c %Y {path}"], capture_output=True, text=True, timeout=20)
+            mt = r.stdout.strip() if r.returncode == 0 else None
+            if mt is None:
+                continue
+            if self.grid_mtime.get(d) != mt:
+                t0 = time.time(); t = ssh_cat(path)
+                if t:
+                    self.grid_cache[d] = json.loads(t); self.grid_mtime[d] = mt; self.grid_cost.append(round(time.time() - t0, 2))
+                    self.write({"k": "grid_read", "date": d, "bytes": len(t), "seconds": self.grid_cost[-1], "mtime": mt})
+                    grids[d] = self.grid_cache[d]
+        return grids  # only grids that CHANGED; unchanged ones were already recorded
+
+    def health(self):
+        """The app's own health check (same machine). If it slows, back off by itself: double the poll interval up to 8x; recover when it is quick again."""
+        try:
+            t0 = time.time(); urllib.request.urlopen("http://127.0.0.1:10000/healthz", timeout=5).read(); dt = time.time() - t0
+        except Exception:
+            dt = None
+        if dt is None or dt > 1.0:
+            self.interval_mult = min(8.0, self.interval_mult * 2)
+        else:
+            self.interval_mult = max(1.0, self.interval_mult / 2)
+        return dt
 
     def _sheet(self):
         t = ssh_cat(SHEET.format(d=(now() - timedelta(hours=6)).strftime("%Y-%m-%d")), 90)
         return json.loads(t) if t else None
+
+    def resume(self):
+        """After a restart: continue the same day file, rebuild what was already seen from it, and write a marker with the gap."""
+        last = None
+        for day in sorted({(now() + timedelta(days=k)).strftime("%Y-%m-%d") for k in (-1, 0)}):
+            f = f"{self.out}/live_nba_{day}.jsonl.gz"
+            if not os.path.exists(f):
+                continue
+            try:
+                for line in gzip.open(f, "rt"):
+                    try:
+                        r = json.loads(line)
+                    except ValueError:
+                        continue
+                    last = r.get("recv", last); g = r.get("game")
+                    if r.get("k") == "plays":
+                        self.seen_plays.setdefault(g, set()).update(p["id"] for p in r["plays"])
+                    elif r.get("k") == "freeze":
+                        self.frozen.add(g)
+                    elif r.get("k") == "final":
+                        self.finished.add(g)
+            except (OSError, EOFError):
+                pass  # a half-written last gzip member from a kill: keep what was read
+        if last:
+            self.write({"k": "resume", "last_recv_before_restart": last, "gap_s": round((now() - datetime.fromisoformat(last)).total_seconds(), 1),
+                        "games_with_plays": sorted(self.seen_plays), "note": "derived minutes/fouls for games already under way restart from the plays recorded so far"})
 
     def write(self, rec):
         rec["recv"] = now().isoformat()
@@ -96,6 +198,8 @@ class Recorder:
             f.write((json.dumps(rec, separators=(",", ":")) + "\n").encode())
 
     def poll(self):
+        if self.fetch_grid == self._grid:
+            self.health()
         try:
             sb = self.fetch_sb()
         except Exception as exc:
@@ -118,7 +222,7 @@ class Recorder:
                 self.state_and_plays(e)
             except Exception as exc:
                 self.write({"k": "error", "where": "game " + e["id"], "msg": f"{type(exc).__name__}: {exc}"[:160]})
-        if live:
+        if live or self.seen_plays.keys() - self.finished:
             try:
                 self.quotes(live)
             except Exception as exc:
@@ -128,15 +232,31 @@ class Recorder:
     def state_and_plays(self, e):
         eid = e["id"]; s = self.fetch_sum(eid)
         comp = e["competitions"][0]; recv = now()
-        self.write({"k": "state", "game": eid, "name": e["shortName"], "period": e["status"]["period"], "clock": e["status"]["displayClock"],
-                    "score": {c["homeAway"]: c["score"] for c in comp["competitors"]}, "players": player_rows(s)})
+        rows = player_rows(s)
+        tid = {t["team"]["abbreviation"]: t["team"]["id"] for t in (s.get("boxscore") or {}).get("players") or []}
+        if eid not in self.derived:  # rebuild from ALL plays so far (also after a restart)
+            starters = {}
+            for r in rows:
+                if r["starter"]:
+                    starters.setdefault(tid.get(r["team"]), []).append(r["id"])
+            self.derived[eid] = Derived(starters)
+            for p in s.get("plays") or []:
+                self.derived[eid].apply(p)
+        dv = self.derived[eid]
         seen = self.seen_plays.setdefault(eid, set()); new = []
         for p in s.get("plays") or []:
+            dv.apply(p)
             if p["id"] not in seen:
                 seen.add(p["id"])
                 new.append({"id": p["id"], "type": (p.get("type") or {}).get("text"), "text": p.get("text"), "period": (p.get("period") or {}).get("number"),
                             "clock": (p.get("clock") or {}).get("displayValue"), "team": (p.get("team") or {}).get("id"), "wallclock": p.get("wallclock"),
                             "athletes": [(x.get("athlete") or {}).get("id") for x in p.get("participants") or []], "score": [p.get("awayScore"), p.get("homeScore")]})
+        t_now = game_sec(e["status"]["period"], e["status"]["displayClock"])
+        for r in rows:
+            r["d_min"] = dv.minutes(r["id"], t_now); r["d_pf"] = dv.pf.get(r["id"], 0); r["d_on"] = r["id"] in dv.since
+        self.write({"k": "state", "game": eid, "name": e["shortName"], "period": e["status"]["period"], "clock": e["status"]["displayClock"], "game_sec": t_now,
+                    "score": {c["homeAway"]: c["score"] for c in comp["competitors"]}, "players": rows,
+                    "on_floor": {t: sorted(v) for t, v in dv.on.items()}})
         if new:
             wcs = [datetime.fromisoformat(p["wallclock"].replace("Z", "+00:00")) for p in new if p.get("wallclock")]
             delay = round((recv - max(wcs)).total_seconds(), 1) if wcs else "unmeasured"
@@ -216,7 +336,7 @@ def main():
     rec = Recorder(out)
     while stop is None or now() < stop:
         t0 = time.time(); rec.poll()
-        time.sleep(max(1, iv - (time.time() - t0)))
+        time.sleep(max(1, iv * rec.interval_mult - (time.time() - t0)))
 
 
 if __name__ == "__main__":
