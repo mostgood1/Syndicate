@@ -1,0 +1,607 @@
+"""Ask the Syndicate as a ticket conversation (NFL pregame first). Pure code, no model call, no network; web-safe (small files only).
+
+One turn = (text or tap, state) -> (state, short blocks with detail one tap away). The state travels with the browser:
+  {sport, game{event_id,home,away}, legs[{id,kind,player,team,pos,stat,side,line,price,book,source}], boost, book, price_seen}
+Chances of player legs come from MATCHED PLAYERS in history (scripts/build_ticket_tables.py: players with a similar pre-game average,
+same position; held-out 2025 calibration shown). Game legs (total, side) have no chance of our own that beats the price: they use the
+books' de-vigged consensus and say so. The joint chance joins legs with the measured correlations (Gaussian copula, fixed seed).
+A price the user says he SEES always wins over ours; a strong disagreement between our chance and the price is said and rechecked.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+from functools import lru_cache
+from pathlib import Path
+from statistics import NormalDist
+from typing import Any, Callable
+
+import numpy as np
+
+DATA = Path(__file__).resolve().parent / "data"
+ND = NormalDist()
+STAT_LABEL = {"rec": "catches", "rec_yds": "receiving yards", "car": "carries", "rush_yds": "rushing yards", "att": "pass attempts",
+              "pass_yds": "passing yards", "pass_td": "passing TDs"}
+STAT_WORDS = [("rec_yds", r"receiving yards?|rec(?:eiving)? yds?|rec yards"), ("rush_yds", r"rushing yards?|rush yds?"),
+              ("pass_yds", r"passing yards?|pass yds?"), ("pass_td", r"passing (?:td|touchdown)s?|pass tds?"),
+              ("car", r"carries|rush(?:ing)? attempts?|rushes"), ("att", r"pass(?:ing)? attempts?|attempts"),
+              ("rec", r"catches|receptions?|rec\b")]
+MARKET_STAT = {"receptions": "rec", "reception_yds": "rec_yds", "receiving_yds": "rec_yds", "rush_attempts": "car", "rushing_attempts": "car",
+               "rush_yds": "rush_yds", "rushing_yds": "rush_yds", "pass_attempts": "att", "pass_yds": "pass_yds", "passing_yds": "pass_yds", "pass_tds": "pass_td"}
+CUSHION = 0.02          # our chance must clear break-even by this much before a plain "yes" (the model's own error)
+DISAGREE = 0.10         # our chance vs the price's chance: more than this is said out loud and rechecked
+BOOKS = ("draftkings", "fanatics")
+NO_BETTER = "no better than the price (our tests found nothing beyond the books' consensus for this kind of leg)"
+
+
+# ---------------------------------------------------------------- data
+@lru_cache(maxsize=1)
+def tables() -> dict:
+    return json.loads((DATA / "ticket_tables_nfl.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def form() -> dict:
+    return json.loads((DATA / "nfl_player_form.json").read_text(encoding="utf-8"))
+
+
+def nk(name: str) -> str:
+    import unicodedata
+    s = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().lower().replace(".", "")
+    return re.sub(r"\s+(jr|sr|ii|iii|iv)$", "", re.sub(r"[^a-z ]", "", s)).strip()
+
+
+def find_player(text: str, team_hint: set[str] | None = None) -> dict | None:
+    """The one active player whose full name or distinctive surname is in the text (restricted to the game's teams when given)."""
+    t = " " + re.sub(r"[^a-z ]", " ", text.lower()) + " "
+    hits = []
+    for key, p in form()["players"].items():
+        if team_hint and p["team"] not in team_hint:
+            continue
+        last = key.split()[-1]
+        if f" {key} " in t or (len(last) >= 4 and f" {last} " in t):
+            hits.append(p)
+    if len(hits) > 1:
+        full = [p for p in hits if f" {nk(p['name'])} " in t]
+        hits = full or sorted(hits, key=lambda p: -p["games"])[:1]
+    return hits[0] if hits else None
+
+
+# ---------------------------------------------------------------- prices
+def dec_of(american: float) -> float:
+    return 1 + american / 100 if american > 0 else 1 + 100 / -american
+
+
+def american_of(dec: float) -> int:
+    return int(round((dec - 1) * 100)) if dec >= 2 else int(round(-100 / (dec - 1)))
+
+
+def fmt_price(a: float | int | None) -> str:
+    return "n/a" if a is None else (f"+{int(a)}" if a > 0 else f"{int(a)}")
+
+
+def boosted(dec: float, boost: float) -> float:
+    return 1 + (dec - 1) * (1 + boost)
+
+
+def unboosted(dec_seen_with_boost: float, boost: float) -> float:
+    return 1 + (dec_seen_with_boost - 1) / (1 + boost)
+
+
+# ---------------------------------------------------------------- chances of legs
+def matched_chance(player: dict, stat: str, side: str, line: float, window: str = "last6") -> dict | None:
+    """P(over/under) for a player's stat at a line from matched players; `window` rechecks with a different pre-game average."""
+    tab = tables()["tables"].get(stat, {}).get(player["pos"])
+    if not tab or not tab["bins"]:
+        return None
+    pre = player["pre"].get(stat)
+    if window == "last3":
+        v = player["last"].get(stat, [])[-3:]
+        pre = float(np.mean(v)) if v else pre
+    if pre is None:
+        return None
+    b = min(tab["bins"], key=lambda b: 0 if b["lo"] <= pre <= b["hi"] else min(abs(pre - b["lo"]), abs(pre - b["hi"])))
+    s = np.array(b["sample"])
+    p_over = float((s >= line).mean())
+    ho = tables()["held_out_2025"].get(stat) or {}
+    last = player["last"].get(stat, [])
+    hit = sum(1 for x in last if x >= line)
+    return {"p": p_over if side == "over" else 1 - p_over, "pre": pre, "matched_n": b["n"], "recent_hit": hit, "recent_n": len(last),
+            "held_out_n": ho.get("n"), "held_out_gap": ho.get("max_gap")}
+
+
+def leg_chance(leg: dict, offers: list[dict]) -> dict:
+    """Our chance for one leg, the price's consensus chance when there is one, and the strength label."""
+    out = {"p_ours": None, "p_market": None, "strength": None, "why": None}
+    mk = market_for(leg, offers)
+    if mk:
+        out["p_market"] = mk.get("p_market")
+    if leg["kind"] == "player":
+        pl = form()["players"].get(nk(leg["player"]))
+        if pl and leg["line"] is not None:
+            m = matched_chance(pl, leg["stat"], leg["side"], leg["line"])
+            if m:
+                out.update(p_ours=m["p"], detail=m)
+                out["strength"] = f"tested: players with a similar average, 2025 check on {m['held_out_n']:,} lines, off by at most {round((m['held_out_gap'] or 0) * 100)} points"
+                return out
+    out["p_ours"] = out["p_market"]
+    out["strength"] = NO_BETTER if out["p_market"] is not None else "judgment: no price and no history for this leg"
+    return out
+
+
+def market_for(leg: dict, offers: list[dict]) -> dict | None:
+    for o in offers:
+        if o["kind"] != leg["kind"] or o.get("side") != leg.get("side"):
+            continue
+        if leg["kind"] == "player" and (nk(o.get("player")) != nk(leg["player"]) or o.get("stat") != leg["stat"]):
+            continue
+        if leg["kind"] == "side" and o.get("team") != leg.get("team"):
+            continue
+        if leg.get("line") is not None and o.get("line") is not None and abs(o["line"] - leg["line"]) > 0.01 and leg["kind"] != "side":
+            continue
+        return o
+    return None
+
+
+# ---------------------------------------------------------------- joint chance
+def corr_of(a: dict, b: dict) -> float:
+    c = tables()["correlations"]
+    kinds = {a["kind"] + ":" + str(a.get("stat")), b["kind"] + ":" + str(b.get("stat"))}
+    same_team = a.get("team") and a.get("team") == b.get("team")
+    def pair(x, y):
+        return {x, y} == kinds
+    if a["kind"] == b["kind"] == "player" and same_team:
+        if pair("player:att", "player:rec"):
+            return c.get("qb_att__rec") or 0
+        if pair("player:pass_yds", "player:rec_yds"):
+            return c.get("qb_yds__rec_yds") or 0
+        if pair("player:att", "player:car"):
+            return c.get("qb_att__car") or 0
+        if pair("player:car", "player:rec"):
+            return c.get("car__rec") or 0
+        if a["stat"] == b["stat"] == "rec":
+            return c.get("rec__rec_same_team") or 0
+    for x, y in ((a, b), (b, a)):
+        if x["kind"] == "total" and y["kind"] == "player":
+            return {"rec": c.get("game_total__rec"), "att": c.get("game_total__att"), "car": c.get("game_total__car")}.get(y["stat"]) or 0
+    return 0.0
+
+
+def joint(legs: list[dict], ps: list[float], draws: int = 40000) -> float | None:
+    if not legs or any(p is None for p in ps):
+        return None
+    n = len(legs)
+    if n == 1:
+        return ps[0]
+    C = np.eye(n)
+    for i in range(n):
+        for j in range(i + 1, n):
+            C[i, j] = C[j, i] = corr_of(legs[i], legs[j])
+    w, v = np.linalg.eigh(C)
+    C = (v * np.clip(w, 1e-3, None)) @ v.T
+    d = np.sqrt(np.diag(C)); C = C / np.outer(d, d)
+    z = np.random.default_rng(7).multivariate_normal(np.zeros(n), C, size=draws)
+    # leg i occurs when sign_i * z_i >= cut_i with P = ps[i]; the latent z is the STAT's own residual, so an under leg flips the sign
+    hit = np.ones(draws, dtype=bool)
+    for i, leg in enumerate(legs):
+        sgn = 1.0 if leg.get("side") in ("over", "win", "cover") else -1.0
+        cut = ND.inv_cdf(1 - min(max(ps[i], 1e-4), 1 - 1e-4))
+        hit &= (sgn * z[:, i] >= cut)
+    return float(hit.mean())
+
+
+# ---------------------------------------------------------------- parsing a turn
+NUM = r"(\d{1,3}(?:\.\d)?)"
+
+
+def parse_price(text: str) -> dict:
+    t = text.lower()
+    out: dict[str, Any] = {}
+    m = re.search(r"(?<![\w.])([+-]\s?\d{3,4})(?![\d.])", t)
+    if m:
+        out["price"] = int(m.group(1).replace(" ", ""))
+    if re.search(r"w/?o\b.*boost|without (?:the )?boost|no boost|before (?:the )?boost|unboosted", t):
+        out["with_boost"] = False
+    elif re.search(r"with (?:the )?boost|\bboosted\b|w/ ?(?:the )?boost|after (?:the )?boost", t):
+        out["with_boost"] = True
+    b = re.search(r"(\d{2})\s?%\s*boost|boost\s*(?:of\s*)?(\d{2})\s?%?", t)
+    if b:
+        out["boost"] = int(b.group(1) or b.group(2)) / 100
+    for bk in BOOKS:
+        if bk in t or (bk == "fanatics" and "fanatic" in t) or (bk == "draftkings" and re.search(r"\bdk\b", t)):
+            out["book"] = bk
+    return out
+
+
+def parse_legs(text: str, game_teams: set[str], game: dict | None = None) -> list[dict]:
+    """Legs named in a message: 'Jacobs 16+ carries', 'Odunze 3+', 'Love 28+ attempts', 'under 57', 'Bears win'."""
+    t = text
+    legs: list[dict] = []
+    for m in re.finditer(r"([A-Za-z.'-]+(?:\s[A-Za-z.'-]+)?)\s+" + NUM + r"\s?\+\s*(" + "|".join(w for _, w in STAT_WORDS) + r")?", t, flags=re.I):
+        name, num, word = m.group(1), float(m.group(2)), (m.group(3) or "").lower()
+        pl = find_player(name, game_teams)
+        if not pl:
+            pl = find_player(name.split()[-1], game_teams)
+        if not pl:
+            continue
+        stat = None
+        for k, pat in STAT_WORDS:
+            if word and re.fullmatch(pat, word):
+                stat = k
+        if stat is None:
+            stat = default_stat(pl["pos"], num)
+        legs.append({"kind": "player", "player": pl["name"], "team": pl["team"], "pos": pl["pos"], "stat": stat, "side": "over", "line": num - 0.5 if num == int(num) else num,
+                     "plus": num, "price": None, "book": None, "source": "named"})
+    m = re.search(r"\b(under|over)\s+" + NUM + r"\b", t, flags=re.I)
+    if m and float(m.group(2)) >= 30 and not re.search(r"yards|yds|attempts|carries|catches", t[m.end():m.end() + 12], flags=re.I):
+        legs.append({"kind": "total", "player": None, "team": None, "stat": "total", "side": m.group(1).lower(), "line": float(m.group(2)), "price": None, "book": None, "source": "named"})
+    if game:
+        for abbr, name in ((game["home_abbr"], game["home"]), (game["away_abbr"], game["away"])):
+            nick = name.split()[-1]
+            if re.search(r"\b" + re.escape(nick) + r"s?\s+(?:to\s+)?(?:win|wins|ml|moneyline)\b", t, flags=re.I) or re.search(r"\b(?:win|wins) (?:for )?(?:the )?" + re.escape(nick), t, flags=re.I):
+                legs.append({"kind": "side", "player": None, "team": abbr, "stat": "win", "side": "win", "line": None, "price": None, "book": None, "source": "named", "team_name": name})
+    return legs
+
+
+def default_stat(pos: str, n: float) -> str:
+    if pos == "QB":
+        return "att" if n >= 15 and n < 70 else "pass_yds"
+    if pos == "RB":
+        return "car" if n <= 35 else "rush_yds"
+    return "rec" if n <= 12 else "rec_yds"
+
+
+def leg_text(leg: dict) -> str:
+    if leg["kind"] == "player":
+        n = leg.get("plus")
+        line = f"{int(n)}+" if leg["side"] == "over" and n else f"{'over' if leg['side']=='over' else 'under'} {leg['line']:g}"
+        return f"{leg['player']} {line} {STAT_LABEL[leg['stat']]}"
+    if leg["kind"] == "total":
+        return f"game total {leg['side']} {leg['line']:g}"
+    return f"{leg.get('team_name') or leg.get('team')} to win"
+
+
+# ---------------------------------------------------------------- the conversation
+def new_state(game: dict | None = None) -> dict:
+    return {"sport": "nfl", "game": game, "legs": [], "boost": 0.25, "book": "draftkings", "price_seen": None, "price_boosted": None, "last_leg": None, "n": 0}
+
+
+def pct(p: float | None) -> str:
+    return "n/a" if p is None else f"{round(p * 100)}%"
+
+
+def best_price(offer: dict, book: str) -> tuple[int | None, str | None]:
+    pr = offer.get("prices") or {}
+    if pr.get(book) is not None:
+        return pr[book], book
+    other = [b for b in BOOKS if pr.get(b) is not None]
+    return (pr[other[0]], other[0]) if other else (None, None)
+
+
+def with_offer(leg: dict, offers: list[dict], book: str) -> dict:
+    leg = dict(leg)
+    if "id" not in leg:
+        leg["id"] = f"{leg['kind']}:{nk(leg.get('player') or leg.get('team') or '')}:{leg.get('stat')}:{leg['side']}".replace(" ", "_")
+    o = market_for(leg, offers)
+    if o and leg.get("price") is None:
+        leg["price"], leg["book"] = best_price(o, book)
+    return leg
+
+
+def leg_line(leg: dict, offers: list[dict]) -> dict:
+    c = leg_chance(leg, offers)
+    return {"leg": leg, **c}
+
+
+def reason_for(leg: dict, c: dict, story: dict) -> list[str]:
+    """Short football reason with its number, sample size and what would beat it."""
+    if leg["kind"] == "player" and c.get("detail"):
+        d = c["detail"]
+        lines = [f"{leg['player']} averages {d['pre']:.1f} {STAT_LABEL[leg['stat']]} over his last {d['recent_n']} games and cleared {leg.get('plus') or leg['line']:g} in {d['recent_hit']} of {d['recent_n']}.",
+                 f"Players with a similar average and position hit this {pct(c['p_ours'])} of the time (n={d['matched_n']:,})."]
+        if story.get("game_total") and leg["stat"] in ("rec", "att", "rec_yds", "pass_yds"):
+            lines.append(f"Game total {story['game_total']:g}: " + ("a lower-scoring game trims passing volume a little." if leg["side"] == "over" else "a higher total would work against this."))
+        lines.append("What would beat it: he is limited or out (the chance assumes he plays), or the game script shifts volume away from him.")
+        return lines
+    if leg["kind"] == "total":
+        return [f"The books' consensus puts {leg['side']} {leg['line']:g} at {pct(c['p_market'])}. We have no test showing our own number beats it, so we use theirs.",
+                "What would beat it: weather, pace or an injury the books have not priced yet."]
+    return [f"The books' consensus chance is {pct(c['p_market'])}; our tests found nothing that beats it for a side/spread leg."]
+
+
+def story_lines(game: dict, story: dict) -> list[str]:
+    out = []
+    if story.get("spread") is not None and story.get("total") is not None:
+        fav = game["home"] if story["spread"] < 0 else game["away"]
+        out.append(f"The market has {fav} by {abs(story['spread']):g} with a total of {story['total']:g}.")
+    for note in story.get("notes", [])[:3]:
+        out.append(note)
+    return out
+
+
+def opening_legs(game: dict, offers: list[dict], book: str, n: int = 3) -> list[dict]:
+    """Legs that follow from the game's usage story: players on the two teams whose matched-player chance is strong and agrees with the price."""
+    teams = {game["home_abbr"], game["away_abbr"]}
+    cands = []
+    for o in offers:
+        if o["kind"] != "player" or o.get("side") != "over" or o.get("team") not in teams:
+            continue
+        leg = with_offer({"kind": "player", "player": o["player"], "team": o["team"], "pos": o.get("pos"), "stat": o["stat"], "side": "over", "line": o["line"], "plus": math.ceil(o["line"]),
+                          "price": None, "book": None, "source": "ours"}, offers, book)
+        c = leg_chance(leg, offers)
+        if c["p_ours"] is None or c["p_ours"] < 0.58:
+            continue
+        if c["p_market"] is not None and abs(c["p_ours"] - c["p_market"]) > DISAGREE:
+            continue
+        cands.append((c["p_ours"], leg))
+    cands.sort(key=lambda x: -x[0])
+    chosen: list[dict] = []
+    for p, leg in cands:
+        if any(l["player"] == leg["player"] for l in chosen):
+            continue
+        chosen.append(leg)
+        if len(chosen) == n:
+            break
+    return chosen
+
+
+def replacements(state: dict, keep: list[dict], offers: list[dict], story: dict, k: int = 3) -> list[dict]:
+    """Rank legs that fit the story with the kept ones: not the same player/stat, with their joint chance together with the kept legs."""
+    game = state["game"]
+    teams = {game["home_abbr"], game["away_abbr"]}
+    rows = []
+    for o in offers:
+        if o["kind"] != "player" or o.get("team") not in teams:
+            continue
+        leg = with_offer({"kind": "player", "player": o["player"], "team": o["team"], "pos": o.get("pos"), "stat": o["stat"], "side": o["side"], "line": o["line"],
+                          "plus": math.ceil(o["line"]) if o["side"] == "over" else None, "price": None, "book": None, "source": "ours"}, offers, state["book"])
+        if any(l["kind"] == "player" and l["player"] == leg["player"] for l in keep):
+            continue
+        c = leg_chance(leg, offers)
+        if c["p_ours"] is None or c["p_ours"] < 0.55:
+            continue
+        if c["p_market"] is not None and abs(c["p_ours"] - c["p_market"]) > DISAGREE:
+            continue
+        if leg["price"] is not None and dec_of(leg["price"]) < 1.3:
+            continue
+        legs = keep + [leg]
+        ps = [leg_chance(l, offers)["p_ours"] for l in legs]
+        j = joint(legs, ps, draws=15000)
+        rows.append({"leg": leg, "p_leg": c["p_ours"], "p_joint": j, "strength": c["strength"], "corr_with_kept": [round(corr_of(l, leg), 2) for l in keep]})
+    rows.sort(key=lambda r: -(r["p_joint"] or 0))
+    return rows[:k]
+
+
+def used_p(x: dict) -> float | None:
+    """The chance a leg carries into the ticket: ours, unless the price disagrees strongly, then the lower of the two."""
+    if x["p_ours"] is not None and x["p_market"] is not None and abs(x["p_ours"] - x["p_market"]) > DISAGREE:
+        return min(x["p_ours"], x["p_market"])
+    return x["p_ours"]
+
+
+def ticket_summary(state: dict, offers: list[dict]) -> dict:
+    lines = [leg_line(l, offers) for l in state["legs"]]
+    ps = [used_p(x) for x in lines]
+    j = joint(state["legs"], ps) if lines else None
+    return {"lines": lines, "p_joint": j}
+
+
+def price_verdict(state: dict, j: float | None) -> dict | None:
+    """Plain yes/no for the price Amyn sees. The boosted price is what pays; the unboosted one is shown beside it."""
+    seen = state.get("price_seen")
+    if seen is None or j is None:
+        return None
+    dec = dec_of(seen)
+    boost = state["boost"] if state.get("price_boosted") else 0.0
+    dec_boosted = dec if state.get("price_boosted") else boosted(dec, state["boost"])
+    dec_plain = unboosted(dec, boost) if state.get("price_boosted") else dec
+    out = {"seen": seen, "boosted": bool(state.get("price_boosted")), "dec_boosted": dec_boosted, "dec_plain": dec_plain,
+           "break_even_boosted": 1 / dec_boosted, "break_even_plain": 1 / dec_plain, "p": j}
+    out["yes"] = j >= out["break_even_boosted"] + CUSHION
+    out["need_dec"] = 1 / max(j - CUSHION, 0.01)
+    out["need_american_boosted"] = american_of(out["need_dec"])
+    out["need_american_plain"] = american_of(1 + (out["need_dec"] - 1) / (1 + state["boost"]))
+    return out
+
+
+def talk(text: str, state: dict | None, offers: list[dict], story: dict, games: list[dict] | None = None, tap: str | None = None, leg: dict | None = None) -> dict:
+    """One turn. Returns {state, blocks}. `games` = [{event_id, home, away, home_abbr, away_abbr}] on the board."""
+    st = json.loads(json.dumps(state)) if state else new_state()
+    st["n"] = st.get("n", 0) + 1
+    t = (text or "").strip()
+    tl = t.lower()
+    blocks: list[dict] = []
+    teams = {st["game"]["home_abbr"], st["game"]["away_abbr"]} if st.get("game") else set()
+    pp = parse_price(t) if t else {}
+    if "boost" in pp:
+        st["boost"] = pp["boost"]
+    if "book" in pp:
+        st["book"] = pp["book"]
+    seen_this_turn = False
+    if "price" in pp:
+        st["price_seen"] = pp["price"]
+        st["price_boosted"] = bool(pp.get("with_boost", st.get("price_boosted", False)))
+        seen_this_turn = True
+    named = parse_legs(t, teams, st.get("game")) if t and st.get("game") else []
+    intent = tap or intent_of(tl, named, pp)
+
+    if named and intent not in ("open", "better", "legs"):
+        merge_named(st, [with_offer(l, offers, st["book"]) for l in named])
+    if tap == "add" and leg:
+        merge_named(st, [with_offer(leg, offers, st["book"])])
+        summ = ticket_summary(st, offers)
+        return {"state": st, "blocks": [{"type": "legs", "items": [leg_row(x) for x in summ["lines"]]}] + verdict_blocks(st, summ["p_joint"], offers) + [buttons(st)]}
+    if intent == "open":
+        game = pick_game(t, games or [], st.get("game"))
+        if game is None:
+            return {"state": st, "blocks": [{"type": "text", "text": "Which game? Tap one."}] + [{"type": "buttons", "items": [{"label": f"{g['away']} @ {g['home']}", "turn": f"open {g['event_id']}"} for g in (games or [])]}]}
+        st["game"] = game; st["legs"] = opening_legs(game, offers, st["book"])
+        sl = story_lines(game, story)
+        summ = ticket_summary(st, offers)
+        blocks += [{"type": "text", "text": " ".join(sl[:2]) or f"{game['away']} at {game['home']}."},
+                   {"type": "legs", "items": [leg_row(x) for x in summ["lines"]]},
+                   {"type": "text", "text": f"All {len(st['legs'])} together: {pct(summ['p_joint'])} by our count (single legs tested; the combination is judgment)."}]
+        blocks.append(buttons(st))
+        return {"state": st, "blocks": blocks}
+
+    if intent in ("legs", "set_line"):
+        newl = [with_offer(l, offers, st["book"]) for l in named]
+        if intent == "set_line":
+            m = re.search(r"(?:lowest|minimum|min|only)\D{0,12}" + NUM + r"\s?\+?", tl) or re.search(NUM + r"\s?\+", tl)
+            target = st["legs"][-1] if st["legs"] else None
+            for p in st["legs"]:
+                if p["kind"] == "player" and nk(p["player"]).split()[-1] in tl:
+                    target = p
+            if m and target is not None:
+                num = float(m.group(1)); i = st["legs"].index(target)
+                nl = dict(target, line=num - 0.5 if num == int(num) else num, plus=num, price=None, book=None, source="named")
+                st["legs"][i] = with_offer(nl, offers, st["book"])
+                newl = []
+        merge_named(st, newl)
+        summ = ticket_summary(st, offers)
+        blocks += [{"type": "legs", "items": [leg_row(x) for x in summ["lines"]]}]
+        blocks += verdict_blocks(st, summ["p_joint"], offers)
+        blocks.append(buttons(st))
+        return {"state": st, "blocks": blocks}
+
+    if intent in ("price", "show"):
+        summ = ticket_summary(st, offers)
+        blocks += [{"type": "legs", "items": [leg_row(x) for x in summ["lines"]]}] if intent == "show" else []
+        blocks += verdict_blocks(st, summ["p_joint"], offers, force=True)
+        blocks.append(buttons(st))
+        return {"state": st, "blocks": blocks}
+
+    if intent == "why":
+        summ = ticket_summary(st, offers)
+        blocks.append({"type": "text", "text": "Why each leg:"})
+        for x in summ["lines"]:
+            blocks.append({"type": "detail", "title": leg_text(x["leg"]) + f" ({pct(x['p_ours'])})", "lines": reason_for(x["leg"], x, story)})
+        blocks.append(buttons(st))
+        return {"state": st, "blocks": blocks}
+
+    if intent == "better":
+        keep = keep_from(tl, st["legs"], named)
+        if not keep:
+            return {"state": st, "blocks": [{"type": "text", "text": "Which legs do you want to keep? Tap them."}, {"type": "buttons", "items": [{"label": leg_text(l), "turn": f"keep {l['id']}"} for l in st["legs"]]}]}
+        st["legs"] = keep
+        rows = replacements(st, keep, offers, story)
+        if not rows:
+            blocks.append({"type": "text", "text": "Nothing else on this game fits those legs with a chance we can stand behind."})
+        else:
+            blocks.append({"type": "text", "text": f"Keeping {', '.join(leg_text(l) for l in keep)}. Best fits for a third leg:"})
+            for r in rows:
+                price = f", {fmt_price(r['leg']['price'])} at {r['leg']['book']}" if r["leg"]["price"] is not None else ""
+                blocks.append({"type": "pick", "text": f"{leg_text(r['leg'])}{price}: {pct(r['p_leg'])} alone, {pct(r['p_joint'])} with your {len(keep)}", "add": r["leg"],
+                               "detail": [f"Correlation with your legs: {r['corr_with_kept']}.", r["strength"]]})
+        blocks.append(buttons(st))
+        return {"state": st, "blocks": blocks}
+
+    if intent == "strength":
+        summ = ticket_summary(st, offers)
+        tested = [x for x in summ["lines"] if str(x["strength"]).startswith("tested")]
+        blocks.append({"type": "text", "text": f"{len(tested)} of {len(summ['lines'])} legs are tested single legs; the combination is judgment (we have not tested whole tickets)."})
+        for x in summ["lines"]:
+            blocks.append({"type": "detail", "title": leg_text(x["leg"]), "lines": [x["strength"]]})
+        if seen_this_turn:
+            blocks = verdict_blocks(st, summ["p_joint"], offers) + blocks
+        blocks.append(buttons(st))
+        return {"state": st, "blocks": blocks}
+
+    if intent == "add":
+        add = next((l for l in st.get("pending", []) if l["id"] == tap), None)
+    return {"state": st, "blocks": [{"type": "fallthrough"}]}
+
+
+def merge_named(st: dict, newl: list[dict]) -> None:
+    """A message that names two or more legs states the whole ticket (it replaces the current one); one leg is added or replaces the same player/stat."""
+    if len(newl) >= 2:
+        st["legs"] = list(newl)
+        return
+    for l in newl:
+        st["legs"] = [x for x in st["legs"] if x["id"] != l["id"] and not (x["kind"] == "player" and l["kind"] == "player" and x.get("player") == l.get("player") and x["stat"] == l["stat"])] + [l]
+
+
+def intent_of(tl: str, named: list[dict], pp: dict) -> str:
+    if tl.startswith("keep "):
+        return "better"
+    if tl in ("why", "strength"):
+        return tl
+    if "book" in pp and not named and "price" not in pp and len(tl) < 40:
+        return "show"
+    if re.search(r"^open\b|^game\b|\bpick(?:ed)? (?:a )?game\b", tl) and not named:
+        return "open"
+    if re.search(r"\b(better|other|replace|swap|instead)\b.*\b(3rd|third|leg)|\b(3rd|third) leg|find (?:me )?a better", tl):
+        return "better"
+    if re.search(r"\b(not offered|isn.t offered|no(?:t)? offered|lowest|minimum|only goes|don.t (?:see|have))\b", tl) and not named:
+        return "set_line"
+    if re.search(r"\b(why|reason|case for|explain)\b", tl):
+        return "why"
+    if re.search(r"strong|how sure|confiden|feel (?:this|about)|tested|judgment", tl):
+        return "strength"
+    if named or re.search(r"\b(not offered|isn.t offered|lowest|minimum)\b", tl):
+        return "legs" if named else "set_line"
+    if "price" in pp or re.search(r"\b(shows|i see|it.s)\b", tl):
+        return "price"
+    return "fallthrough"
+
+
+def pick_game(text: str, games: list[dict], current: dict | None) -> dict | None:
+    tl = text.lower()
+    for g in games:
+        if g["event_id"] in tl or g["home"].split()[-1].lower() in tl or g["away"].split()[-1].lower() in tl:
+            return g
+    return current or (games[0] if len(games) == 1 else None)
+
+
+def keep_from(tl: str, legs: list[dict], named: list[dict]) -> list[dict]:
+    keep = []
+    for l in legs:
+        key = nk(l.get("player") or "").split()[-1] if l["kind"] == "player" else ("under" if l.get("side") == "under" else "over")
+        if (key and re.search(r"\b" + re.escape(key) + r"\b", tl)) or (l["kind"] == "total" and re.search(r"\b(under|over|total)\b", tl)):
+            keep.append(l)
+    for l in named:
+        if not any(k["id"] == l["id"] for k in keep):
+            keep.append(l)
+    m = re.search(r"keep (\S+)", tl)
+    if m:
+        keep += [l for l in legs if l["id"] == m.group(1) and l not in keep]
+    return keep
+
+
+def leg_row(x: dict) -> dict:
+    l = x["leg"]
+    return {"id": l["id"], "text": leg_text(l), "p_ours": x["p_ours"], "p_market": x["p_market"], "price": l.get("price"), "book": l.get("book"),
+            "strength": x["strength"], "disagree": (x["p_market"] is not None and x["p_ours"] is not None and abs(x["p_ours"] - x["p_market"]) > DISAGREE)}
+
+
+def verdict_blocks(state: dict, j: float | None, offers: list[dict], force: bool = False) -> list[dict]:
+    out = []
+    v = price_verdict(state, j)
+    n = len(state["legs"])
+    if v:
+        before = f" ({fmt_price(american_of(v['dec_plain']))} before the boost)" if v["boosted"] else ""
+        head = f"At {fmt_price(v['seen'])}{' boosted' if v['boosted'] else ''}{before} you need {pct(v['break_even_boosted'])}" + ("" if v["boosted"] else f" with the {round(state['boost']*100)}% boost ({pct(v['break_even_plain'])} without)")
+        tail = (f"We have {pct(j)} for all {n}: that clears it by {round((j - v['break_even_boosted']) * 100)} points." if v["yes"]
+                else f"We have {pct(j)} for all {n}. Lowest price worth taking: {fmt_price(v['need_american_boosted'])} boosted ({fmt_price(v['need_american_plain'])} before the boost).")
+        out.append({"type": "verdict", "yes": v["yes"], "text": ("Yes. " if v["yes"] else "No. ") + head + ". " + tail})
+    elif force:
+        out.append({"type": "text", "text": "Tell me the price you see (for example +150) and whether it includes the boost."})
+    for x in ticket_summary(state, offers)["lines"]:
+        if x["p_market"] is not None and x["p_ours"] is not None and abs(x["p_ours"] - x["p_market"]) > DISAGREE:
+            l = x["leg"]; extra = ""
+            pl = form()["players"].get(nk(l.get("player") or "")) if l["kind"] == "player" else None
+            if pl:
+                m3 = matched_chance(pl, l["stat"], l["side"], l["line"], "last3")
+                if m3:
+                    extra = f" Rechecked on his last 3 games: {pct(m3['p'])}."
+            out.append({"type": "text", "text": f"Check: {leg_text(l)}: we say {pct(x['p_ours'])}, the books say {pct(x['p_market'])}.{extra} We used {pct(min(x['p_ours'], x['p_market']))}; a gap this size usually means the price knows something (injury, role)."})
+    return out
+
+
+def buttons(st: dict) -> dict:
+    other = "fanatics" if st.get("book") == "draftkings" else "draftkings"
+    items = [{"label": "Why?", "turn": "why"}, {"label": "How sure?", "turn": "strength"}, {"label": ("Fanatics" if other == "fanatics" else "DraftKings") + " prices", "turn": "use " + other}]
+    if len(st["legs"]) >= 2:
+        items.append({"label": "Find a better third", "turn": "better third leg"})
+    return {"type": "buttons", "items": items}
