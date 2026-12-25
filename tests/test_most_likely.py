@@ -486,3 +486,17 @@ def test_scoreboard_is_read_only_and_optional(monkeypatch, tmp_path):
     monkeypatch.setattr(ml, "SCOREBOARD_PATH", tmp_path / "sb.json")
     monkeypatch.setattr(ml, "_scoreboard", None)
     assert ml.scoreboard()["legs"] == 0
+
+
+def test_boost_break_even_price_is_before_the_boost():
+    # chance 31.8%, 25% boost: fair +214; the lowest price worth taking BEFORE the boost is fair profit / 1.25 = +172, not +272
+    d = ml.boost_break_even_decimal(0.318, 0.25)
+    assert ml.decimal_to_american_str(d) == "+172"
+    # boosted at that price the ticket pays exactly 1/chance
+    assert abs(ml.boosted_decimal(d, 0.25) - 1 / 0.318) < 1e-9
+    # worked cases: (b) 28.6% -> +200, (c) 23.4% -> +262, (d) 26.7% -> +220
+    assert ml.decimal_to_american_str(ml.boost_break_even_decimal(0.286, 0.25)) == "+200"
+    assert ml.decimal_to_american_str(ml.boost_break_even_decimal(0.234, 0.25)) == "+262"
+    assert ml.decimal_to_american_str(ml.boost_break_even_decimal(0.267, 0.25)) == "+220"
+    # a +110 ticket boosted 25% shows +138
+    assert ml.decimal_to_american_str(ml.boosted_decimal(2.10, 0.25)) == "+138"

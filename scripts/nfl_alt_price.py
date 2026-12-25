@@ -63,9 +63,9 @@ def main() -> None:
     am = m.decimal_to_american_str
 
     def need(x):
-        return 1 + (1 / x - 1) / (1 + a.boost)
+        return m.boost_break_even_decimal(x, a.boost)
     print("legs:", ", ".join(f"{l} {c:.0%}" for l, c in zip(a.legs, chances)))
-    print(f"joint {q:.1%} (independent {ind:.1%}); fair before boost {am(1/q)}; LOWEST price worth taking {am(need(q))}; with 2-pt margin {am(need(q-0.02))}; with 4-pt margin {am(need(q-0.04))}")
+    print(f"joint {q:.1%} (independent {ind:.1%}); fair before boost {am(1/q)}; LOWEST price worth taking BEFORE the boost {am(need(q))} (shown after the boost: {am(m.boosted_decimal(need(q), a.boost))}); with 2-pt margin {am(need(q-0.02))}; with 4-pt margin {am(need(q-0.04))}")
 
 
 if __name__ == "__main__":

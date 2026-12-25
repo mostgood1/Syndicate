@@ -742,6 +742,17 @@ def decimal_to_american_str(dec: float) -> str:
     return f"{round(-100 / (dec - 1))}"
 
 
+def boosted_decimal(dec: float, boost: float) -> float:
+    """A profit boost multiplies the PROFIT: (dec - 1) * (1 + boost) + 1."""
+    return 1 + (dec - 1) * (1 + boost)
+
+
+def boost_break_even_decimal(chance: float, boost: float) -> float:
+    """Lowest decimal price BEFORE the boost at which the boosted ticket breaks even at this chance: 1 + (1/chance - 1) / (1 + boost).
+    Compare it with the price shown before the boost; the price shown after the boost breaks even at 1/chance."""
+    return 1 + (1 / chance - 1) / (1 + boost)
+
+
 def recommend(picks: list[dict[str, Any]], *, n_games: int, legs_wanted: int | None = None) -> list[dict[str, Any]]:
     """A few ready-made parlays from the most likely legs: a safer 3-leg one, a longer 5-leg one and one at the reader's leg count.
     No two legs repeat or fight each other. With more than one game chosen, a game supplies at most one leg."""
