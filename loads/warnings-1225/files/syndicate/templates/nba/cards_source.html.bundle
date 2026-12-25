@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ page_title or 'NBA Game Cards' }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='shared/standalone_shell.css', v=asset_version) }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='nba/cards_source.css', v=asset_version) }}" />
+  {% if embed_mode %}
+  <style>
+    .cards-app-shell--embed {
+      background: transparent;
+    }
+
+    .cards-app-shell--embed .site-chrome,
+    .cards-app-shell--embed .site-main,
+    .cards-app-shell--embed .cards-shell {
+      padding: 0;
+      margin: 0;
+      max-width: none;
+    }
+
+    .cards-app-shell--embed .cards-header,
+    .cards-app-shell--embed .cards-control-card {
+      display: none;
+    }
+  </style>
+  {% endif %}
+</head>
+<body data-cards-base-path="{{ cards_base_path or '/nba/cards' }}" data-cards-api-base-path="{{ cards_api_base_path or '/nba/api' }}" data-cards-payload-path="{{ cards_payload_path or ((cards_api_base_path or '/nba/api') ~ '/cards') }}" data-cards-query-suffix="{{ cards_query_suffix or '' }}" data-cards-season-betting-profile="{{ season_betting_profile or 'retuned' }}" class="cards-body cards-app-shell{% if embed_mode %} cards-app-shell--embed{% endif %}">
+  {% if not embed_mode %}
+  {% with active_sport_slug='nba', active_sport_name='NBA' %}
+    {% include 'shared/_standalone_app_header.html' %}
+  {% endwith %}
+  {% endif %}
+  <div class="site-chrome">
+    <main class="site-main">
+      <div class="cards-shell cards-page-shell">
+        {% if not embed_mode %}
+        <header class="cards-header">
+          <div class="cards-title-row">
+            <h1>{{ page_heading or 'NBA Game Cards' }}</h1>
+            <div class="cards-header-meta" id="cardsHeaderMeta">Loading slate...</div>
+          </div>
+        </header>
+
+        <section class="cards-control-card" aria-label="Slate controls">
+          <form id="controls" class="cards-date-form" onsubmit="return false;">
+            <a class="cards-nav-pill" id="cardsPrevDateLink" href="{{ cards_base_path or '/nba/cards' }}?date={{ prev_date or date }}{{ cards_query_suffix or '' }}" rel="prev">Prev</a>
+            <span class="cards-nav-pill cards-form-pill" aria-hidden="true">Date</span>
+            <input type="date" id="datePicker" aria-label="Select slate date" title="Select slate date" />
+            <button type="button" id="applyBtn">Load</button>
+            <a class="cards-nav-pill" id="cardsNextDateLink" href="{{ cards_base_path or '/nba/cards' }}?date={{ next_date or date }}{{ cards_query_suffix or '' }}" rel="next">Next</a>
+            {% for field in query_hidden_fields or [] %}
+              <input type="hidden" name="{{ field.name }}" value="{{ field.value }}" />
+            {% endfor %}
+            <a class="cards-nav-pill" id="cardsSeasonBettingCardLink" href="{{ '/nba/season/' ~ date[:4] ~ '/betting-card?profile=' ~ (season_betting_profile or 'retuned') ~ '&date=' ~ date }}">Betting Card</a>
+            <a class="cards-nav-pill" id="cardsPicksLink" href="/nba/picks?date={{ date }}">Picks</a>
+            <a class="cards-nav-pill" id="cardsPropsLink" href="/nba/prop-ladders?date={{ date }}">Prop Ladders</a>
+            <a class="cards-nav-pill" id="cardsLiveAuditLink" href="{{ cards_live_audit_href or ('/nba/season/' ~ date[:4] ~ '/live-lens?date=' ~ date ~ '&profile=retuned') }}">{{ cards_live_audit_label or 'Live Prop Audit' }}</a>
+            <a class="cards-nav-pill" id="cardsArchiveLink" href="/nba/archive?date={{ date }}">Daily Archive</a>
+            <a class="cards-nav-pill" id="cardsHubLink" href="/nba/hub">NBA Hub</a>
+          </form>
+
+          <div class="cards-toolbar-rail">
+            <div class="cards-source-meta" id="cardsSourceMeta">Loading slate...</div>
+            <div class="cards-filters" id="cardsFilters" aria-label="Slate filters"></div>
+          </div>
+        </section>
+        {% endif %}
+
+        <div id="note" class="alert hidden"></div>
+
+        <section class="cards-props-strip-shell hidden" id="cardsPropsStrip" aria-label="Live player props"></section>
+
+        <section class="cards-scoreboard" id="cardsScoreboard" aria-label="Games">
+          <div class="cards-loading-strip">Loading scoreboard...</div>
+        </section>
+
+        <main class="cards-grid" id="cardsGrid" aria-live="polite">
+          <div class="cards-loading-state">Loading cards...</div>
+        </main>
+      </div>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='shared/polling.js', v=asset_version) }}"></script>
+  <script src="{{ url_for('static', filename='shared/sport_cards_utils.js', v=asset_version) }}"></script>
+  <script>
+    window.NBACardsBootstrap = {
+      refreshPolicy: {{ refresh_policy|default({})|tojson }},
+      date: {{ date|tojson }},
+    };
+  </script>
+  <script>window.__NBA_GAME_LINE_UNPROVEN__ = {{ 'true' if nba_game_line_unproven is not defined or nba_game_line_unproven else 'false' }};</script>
+  <script src="{{ url_for('static', filename='nba/cards_source.js', v=asset_version) }}"></script>
+</body>
+</html>

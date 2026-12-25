@@ -63,7 +63,7 @@ def make_bundle(w, *, py_worker_note=None, binary=b"\x00\xff\x10new", name="b1")
                 if py_worker_note is not None:
                     entry.update(py_worker_note)
         manifest["files"].append(entry)
-        write(f"loads/{name}/files/{path}", data)
+        write(f"loads/{name}/files/{path}.bundle", data)
     write(f"loads/{name}/manifest.json", json.dumps(manifest))
     sh(repo, "git", "add", "-A")
     sh(repo, "git", "commit", "-qm", "bundle")
@@ -218,7 +218,7 @@ def test_a_manifest_that_hides_a_worker_import_is_refused(world):
     manifest["name"] = "b2"
     world["write"]("loads/b2/manifest.json", json.dumps(manifest))
     for entry in manifest["files"]:
-        world["write"](f"loads/b2/files/{entry['path']}", llm.blob(world["repo"], commit, f"loads/b1/files/{entry['path']}"))
+        world["write"](f"loads/b2/files/{entry['path']}.bundle", llm.blob(world["repo"], commit, f"loads/b1/files/{entry['path']}.bundle"))
     sh(world["repo"], "git", "add", "-A")
     sh(world["repo"], "git", "commit", "-qm", "bundle b2")
     sh(world["repo"], "git", "push", "-q", "origin", "HEAD:main")
@@ -263,3 +263,11 @@ def test_a_run_that_is_not_finished_says_so_plainly(world):
 
     with pytest.raises(llm.LoadRefused, match="still running.*Wait for it to finish"):
         run_load(world, commit, fetch_json=fetch_json)
+
+
+def test_the_assembled_tree_is_a_git_checkout_and_bundle_copies_do_not_look_like_code(world, tmp_path):
+    commit, manifest = make_bundle(world)
+    dest = tmp_path / "tree2"
+    llm.assemble(world["repo"], commit, manifest, dest)
+    assert sh(dest, "git", "log", "--format=%s") == "assembled tree" and sh(dest, "git", "status", "--porcelain") == ""
+    assert not any(p.suffix == ".py" for p in (world["repo"] / "loads").rglob("*") if p.is_file())   # a repo-wide scan sees no extra .py
