@@ -51,7 +51,61 @@
     closeBtn(out, c); out.appendChild(c);
   }
 
+  // ---- ticket conversation (shown only when the server has it on): state lives here and in localStorage, blocks have tap buttons
+  var KEY = "ask_talk_state_v1", talkOn = false, tstate = null;
+  try { tstate = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { tstate = null; }
+  function saveState() { try { localStorage.setItem(KEY, JSON.stringify(tstate)); } catch (e) { /* storage off: still works for this visit */ } }
+  function pc(x) { return x == null ? "n/a" : Math.round(x * 100) + "%"; }
+  function money(v) { return v == null ? "" : (v > 0 ? "+" + v : String(v)); }
+  function paintBlocks(out, r) {
+    r.blocks.forEach(function (b) {
+      if (b.type === "text") out.appendChild(el("div", "card", b.text));
+      else if (b.type === "verdict") { var v = el("div", "card head", b.text); v.style.borderColor = b.yes ? "green" : "crimson"; out.appendChild(v); }
+      else if (b.type === "legs") {
+        var c = el("div", "card");
+        b.items.forEach(function (i) {
+          var row = el("div", null, i.text + ": " + pc(i.p_ours) + (i.p_market != null ? " (books " + pc(i.p_market) + ")" : "") + (i.price != null ? "  " + money(i.price) + " " + (i.book || "") : "") + (i.disagree ? "  check" : ""));
+          if (i.lead) row.appendChild(el("div", "muted", i.lead));
+          var why = el("div", "muted", i.strength); row.appendChild(why); c.appendChild(row);
+        });
+        out.appendChild(c);
+      } else if (b.type === "detail") { var d = el("details", "card"); d.appendChild(el("summary", null, b.title)); b.lines.forEach(function (l) { d.appendChild(el("div", "muted", l)); }); out.appendChild(d); }
+      else if (b.type === "pick") {
+        var p = el("div", "card"); p.appendChild(el("div", null, b.text));
+        var add = el("button", null, "Add this leg"); add.type = "button"; add.onclick = function () { talk("", "add", b.add); }; p.appendChild(add);
+        var dd = el("details"); dd.appendChild(el("summary", "muted", "Why this one")); (b.detail || []).forEach(function (l) { dd.appendChild(el("div", "muted", l)); }); p.appendChild(dd);
+        out.appendChild(p);
+      } else if (b.type === "buttons") {
+        var box = el("div", "chips");
+        b.items.forEach(function (i) { var bt = el("button", null, i.label); bt.type = "button"; bt.onclick = function () { talk(i.turn); }; box.appendChild(bt); });
+        out.appendChild(box);
+      }
+    });
+  }
+  function talk(text, tap, leg) {
+    var out = $("aqOut"); out.textContent = "Working it out...";
+    return post("/api/ask/talk", { text: text, tap: tap || null, leg: leg || null, state: tstate }).then(function (r) {
+      out.textContent = "";
+      if (!r.ok || !r.enabled) { talkOn = false; return null; }
+      talkOn = true;
+      var fall = r.blocks.length === 1 && r.blocks[0].type === "fallthrough";
+      if (fall) return null;
+      tstate = r.state; saveState();
+      var q = el("div", "muted", text || (tap === "add" ? "Add that leg" : "")); if (q.textContent) out.appendChild(q);
+      paintBlocks(out, r);
+      var reset = el("button", null, "Start over"); reset.type = "button"; reset.onclick = function () { tstate = null; saveState(); out.textContent = ""; }; out.appendChild(reset);
+      return true;
+    }).catch(function () { out.textContent = ""; return null; });
+  }
+  post("/api/ask/talk", { text: "", tap: "ping", state: null }).then(function (r) {
+    if (r && r.enabled) { talkOn = true; var b = el("button", null, "Build a ticket"); b.type = "button"; b.onclick = function () { talk("open"); }; $("aqForm").appendChild(b); }
+  }).catch(function () { /* off */ });
+
   function ask(q, choice) {
+    if (talkOn) { talk(q).then(function (done) { if (!done) askOld(q, choice); }); return; }
+    askOld(q, choice);
+  }
+  function askOld(q, choice) {
     lastQ = q; lastChoice = choice || {};
     var out = $("aqOut"); out.textContent = "Reading the board...";
     post("/api/ask/route", { question: q, choice: lastChoice, context: { sport: SPORT } }).then(function (r) {

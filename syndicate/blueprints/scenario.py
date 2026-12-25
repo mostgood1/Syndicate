@@ -275,3 +275,47 @@ def ask_route():
     if classify(question, ctx, _front_names)["route"] == "parlay" and _parlay_page_loaded():
         out["parlay_link"] = PARLAY_PAGE
     return jsonify(out)
+
+
+# ---- ticket conversation (default off: SYNDICATE_ASK_TALK=on). NFL pregame first. State travels with the browser.
+def talk_enabled() -> bool:
+    return str(os.environ.get("SYNDICATE_ASK_TALK", "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _candidates(sport: str) -> list[dict]:
+    try:
+        from syndicate.features.shared import most_likely as ml
+        today = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
+        for d in (today, (datetime.now(timezone.utc)).strftime("%Y-%m-%d")):
+            c = ml._read_candidates(sport, d)
+            if c:
+                return c
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_TALK_CANDIDATES_FAILED {type(exc).__name__}: {exc}", flush=True)
+    return []
+
+
+@scenario_bp.route("/api/ask/talk", methods=["POST"])
+def ask_talk():
+    if not talk_enabled():
+        return jsonify({"ok": True, "enabled": False, "blocks": [{"type": "fallthrough"}]})
+    from syndicate.features.scenario import ticket_sources as S
+    from syndicate.features.scenario import ticket_talk as T
+    body = request.get_json(silent=True) or {}
+    text = str(body.get("text") or "").strip()[:400]
+    tap = body.get("tap") if isinstance(body.get("tap"), str) else None
+    state = body.get("state") if isinstance(body.get("state"), dict) else None
+    games = S.games_from_board(_board_games("nfl"))
+    game = (state or {}).get("game") or next((g for g in games if g["event_id"] in text), None)
+    offers = S.offers_for(game, _candidates("nfl")) if game else []
+    if not game and text:
+        game = T.pick_game(text, games, None)
+        offers = S.offers_for(game, _candidates("nfl")) if game else []
+    try:
+        res = T.talk(text, state, offers, S.story_for(game, offers) if game else {}, games, tap=tap, leg=body.get("leg") if isinstance(body.get("leg"), dict) else None)
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_TALK_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": False, "error": "The ticket conversation hit an error; nothing was priced."}), 500
+    _log({"v": 1, "kind": "ask_talk", "at": datetime.now(timezone.utc).isoformat(), "text": text, "tap": tap, "legs": [l.get("id") for l in (res["state"].get("legs") or [])],
+          "price_seen": res["state"].get("price_seen"), "game": (res["state"].get("game") or {}).get("event_id")})
+    return jsonify({"ok": True, "enabled": True, **res})
