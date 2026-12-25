@@ -73,7 +73,7 @@ def _load_totals(path: str, mtime: float):
 
 
 # the repo's one American-price converter (probability_differential registers it); prices here come from the grid, never |p| < 100
-from syndicate.features.shared.decision_record import american_to_prob  # noqa: E402,F401
+from syndicate.features.shared.prophetx_client import american_to_probability as american_to_prob  # noqa: E402,F401
 
 
 def us_price_for_chance(p: float) -> int:
