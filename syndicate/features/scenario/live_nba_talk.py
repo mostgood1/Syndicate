@@ -31,7 +31,7 @@ NICKS = {"hawks": "atlanta", "celtics": "boston", "nets": "brooklyn", "hornets":
          "pels": "new orleans", "knicks": "new york", "thunder": "oklahoma", "okc": "oklahoma", "magic": "orlando", "76ers": "philadelphia", "sixers": "philadelphia", "suns": "phoenix",
          "blazers": "portland", "trail blazers": "portland", "kings": "sacramento", "spurs": "san antonio", "raptors": "toronto", "jazz": "utah", "wizards": "washington"}
 SEC_Q = 720
-CLOSE_Q4_BUMP = 1.12       # one-game check on 2026-12-25 (SA-NY): hit rates ran above called in every band, so minutes were too low; kept modest until more games are recorded
+CLOSE_Q4_BUMP = 1.0        # OFF: a 1.12 bump improved a one-game check (SA-NY, 2026-12-25) but was fitted on that same game; turn it on only if it holds on games it was not fitted on
 MULT = ((0.72, 0.25), (1.0, 0.5), (1.28, 0.25))             # minutes uncertainty around the expected minutes left, mean 1.0
 INC = {"pts": {1: 0.17, 2: 0.62, 3: 0.21}, "threes": {1: 1.0}, "reb": {1: 1.0}, "ast": {1: 1.0}, "stl": {1: 1.0}, "blk": {1: 1.0}}
 INC_COMBO = {1: 0.45, 2: 0.40, 3: 0.15}
