@@ -40,6 +40,8 @@
     .modes button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:16px; padding:6px 14px; font-size:14px; }
     .modes button[aria-pressed=true] { border-color:var(--text); font-weight:650; }
     .chips { display:flex; flex-wrap:wrap; gap:6px; padding:0 20px 6px; }
+    .chips.scroll { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    .chips.scroll label, .chips.scroll > * { flex:0 0 auto; white-space:nowrap; }
     .chips label { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:4px 10px; font-size:13px; display:flex; gap:6px; align-items:center; }
     .rec { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--good); border-radius:8px; padding:10px 14px; }
     .rec h3 { margin:0 0 4px; font-size:16px; } .rec ul { margin:4px 0; padding-left:18px; font-size:13px; }
@@ -51,21 +53,24 @@
 <body>
 <header>
   <h1>Parlay builder</h1>
-  <div class="sub">Main lines only. A leg's chance is the books' no-vig price, the one number tested as honest. Our own data (form, minutes, matchup, sim) is shown as support or a warning, and where it is less sure than the price the leg is flagged. Pregame. Display only.</div>
+  <div class="sub">Main lines only. A leg's chance is the books' no-vig price, the one number tested as honest. Our own data (form, minutes, matchup, sim) is shown beside each leg and flagged where it is less sure than the price. Pregame. Display only.</div>
 </header>
 {% if not enabled %}
 <main><div class="nobet"><h2>This page is switched off</h2><div class="sub">SYNDICATE_MOST_LIKELY=off.</div></div></main>
 {% else %}
 <div class="modes"><button id="m-pre" aria-pressed="true" type="button">Pregame</button><button id="m-live" aria-pressed="false" type="button">Live</button></div>
+<div class="modes" id="legbtns" aria-label="Number of legs"><span class="sub" style="align-self:center">Legs</span>
+  {% for n in (2, 3, 4, 5, 6) %}<button type="button" data-legs="{{ n }}" aria-pressed="{{ 'true' if n == 3 else 'false' }}">{{ n }}</button>{% endfor %}</div>
+<div class="sub" style="padding:6px 20px 0">Sports (tap to pick; none picked = all)</div><div class="chips scroll" id="sports">{% for sp in sports %}<label><input type="checkbox" value="{{ sp }}"> {{ sp|upper }}</label>{% endfor %}</div>
+<div class="sub" style="padding:0 20px">Games <button type="button" id="allg">all</button> <button type="button" id="nog">none</button></div><div class="chips scroll" id="games"></div>
+<details class="acc" style="margin:0 20px 8px"><summary>More options (nothing here is needed)</summary>
 <div class="controls">
-  <label>Legs<select id="legs"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>8</option></select></label>
+  <label style="display:none">Legs<select id="legs"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>8</option></select></label>
   <label>Type<select id="kind"><option value="all">Lines and props</option><option value="game">Game lines</option><option value="prop">Props</option></select></label>
   <label>Chance at least %<input id="min" type="number" min="40" max="99" value="{{ default_min }}"></label>
   <label>and at most %<input id="max" type="number" min="50" max="99.5" step="0.5" value="{{ default_max }}"></label>
   <label>Books<select id="books"><option value="any">Any book (flag legs with no DK/Fanatics price)</option><option value="dk_fanatics">Only with a DraftKings / Fanatics price</option></select></label>
-</div>
-<div class="sub" style="padding:0 20px">Sports</div><div class="chips" id="sports">{% for sp in sports %}<label><input type="checkbox" value="{{ sp }}"> {{ sp|upper }}</label>{% endfor %}</div>
-<div class="sub" style="padding:0 20px">Games <button type="button" id="allg">all</button> <button type="button" id="nog">none</button></div><div class="chips" id="games"></div>
+</div></details>
 <main id="live"></main>
 <main id="recs"></main>
 <main id="ourrec"></main>
@@ -195,6 +200,9 @@
   }
   document.querySelectorAll("#sports input").forEach((c) => { c.checked = false; c.addEventListener("change", () => { gameSel = null; first = true; load(); }); });
   ["kind", "min", "max", "books", "legs"].forEach((id) => $(id).addEventListener("change", () => load()));
+  document.querySelectorAll("#legbtns [data-legs]").forEach((b) => b.addEventListener("click", () => {
+    $("legs").value = b.dataset.legs; document.querySelectorAll("#legbtns [data-legs]").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false")); load();
+  }));
   $("allg").onclick = () => { gameSel = new Set(games.map((g) => g.event_id)); gamesChips(); load(false); };
   $("nog").onclick = () => { gameSel = new Set(); gamesChips(); picks = []; recs = []; draw(); };
   $("m-pre").onclick = () => { phase = "pregame"; $("m-pre").setAttribute("aria-pressed", "true"); $("m-live").setAttribute("aria-pressed", "false"); first = true; load(); };
