@@ -439,6 +439,7 @@ death, never life — do not invert it.
 - CROSS-AREA POINTER 2026-12-10 (soccer owner): lane uefa-display-sims claims syndicate/templates/intelligence.html (the uefa_display DISPLAY tag in chipIntervals only; loads with SYNDICATE_SOCCER_UEFA_CHIP_PROJECTIONS at the 12-11 05Z up). Display only; betting change no.
 - 2026-12-22 HEADS-UP (ledger-owner, coordinator relay for the execution owner): execution is preparing ONE default-off hunk in `intelligence.py` (the `/api/portfolio/live` route reads the ledger document plus its archive). Expect that edit; it is a draft PR after PR 325 merges, and nothing loads before the 01-05 window. Not a betting change. Claims here are unchanged.
 - NOTE 2026-12-22 from intelligence-owner (Ask area owner, .syndicate/owners.md): PR 341 touches syndicate/blueprints/ask_the_syndicate_adapter.py ADDITIVELY (new section above _BoardExclusion, three small hooks in _board_top_opportunities/_board_summary_sentence/_market_summary_schema) behind SYNDICATE_ASK_GRADED_HEADLINE (betting change, needs LOAD YES) and SYNDICATE_ASK_HONEST_NO_MATCH; both off by default; betting change no until loaded.
+- CHILD 2026-12-25: lane most-likely-page opened in this area by session bdb7ab2d-d719-55d5-9792-aa418aa42f35 (scripts/lane_open.py --area surfaces).
 
 ### cheat-sheet-optimization — OPEN — opened 2026-11-27 — session eda3ffd5-0d27-44c4-9c85-2b653a3fccfe
 - Area: cheat-sheets (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
@@ -1189,6 +1190,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: Young state (<120s) beats old state in college live cells
 - Falsification test: Contrast CI includes 0 in every sport/market
 - Verification: 
+- Blocked by: none
+
+### most-likely-page — OPEN — opened 2026-12-25 — session bdb7ab2d-d719-55d5-9792-aa418aa42f35
+- Area: surfaces
+- Goal: Most-likely picks page (/most-likely): ranked pregame parlay-leg candidates read from a small worker-written file. Display only, no bet.
+- Files: syndicate/features/shared/most_likely.py (NEW), syndicate/features/shared/most_likely_history.json (NEW), syndicate/blueprints/most_likely.py (NEW), syndicate/templates/most_likely.html (NEW), tests/test_most_likely.py (NEW), scripts/study_most_likely.py (NEW), scripts/study_prop_inputs.py (NEW), .syndicate/findings_2026-12-25_most_likely.md (NEW), syndicate/app.py (the most_likely_bp import + register lines ONLY; LOAN 2026-12-25 from lanes cheat-sheets, bet-slip, surface-consistency-oversight, none holds a live edit there), syndicate/features/shared/book_grid_artifact.py (ONE hook line after bet_slip's record_round, calling most_likely.record_candidates; LOAN 2026-12-25 from lane bet-slip, no open PR touches the file)
+- Hypothesis: n/a
+- Falsification test: n/a
+- Verification: PR 419; off/on: SYNDICATE_MOST_LIKELY=off writes no file; record_candidates never raises; grid build time unchanged
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
