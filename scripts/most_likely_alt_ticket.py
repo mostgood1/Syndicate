@@ -32,12 +32,29 @@ def main(state_path: str, sheet_path: str, after: str, out_path: str) -> None:
             e["total"] = float(g["projected"])
         elif g["market"] in ("spreads", "h2h") and g.get("side") in ("home", "away"):
             e["margin"] = float(g["projected"]) if g["side"] == "home" else -float(g["projected"])
+    # only prices CONFIRMED by the newest sportsbook pull count (the change log writes changes only, so a closed or moved line can look open)
+    conf: dict[tuple, str] = {}
+    newest = ""
+    hb = Path(state_path).with_name("nba_heartbeat.jsonl")
+    if hb.exists():
+        for line in hb.read_text().splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if "draftkings" in r.get("books", []):
+                newest = max(newest, r["captured_at"])
+            for b in r.get("books", []):
+                for e in r.get("events", []):
+                    conf[(b, e)] = max(conf.get((b, e), ""), r["captured_at"])
     by: dict[tuple, dict] = {}
     for k, v in st.items():
         p = k.split("|")
         if len(p) < 9 or p[1] != "game" or p[4] != "full" or p[5] not in ("spreads_alt", "totals_alt") or p[2] not in games or p[3] not in BOOKS or v[1] is None:
             continue
         line = v[0] if v[0] is not None and v[0] == v[0] else float(p[8])
+        if newest and (conf.get((p[3], p[2])) or "") < newest[:19]:
+            continue
         by.setdefault((p[2], p[5], p[3]), {})[(p[6], line)] = (float(v[1]), v[2])
     legs = []
     for ev in games:
@@ -59,6 +76,8 @@ def main(state_path: str, sheet_path: str, after: str, out_path: str) -> None:
             p = sum(ps) / len(ps)
             if len(ps) < 2 or not (0.70 <= p < 0.80) or (mk, s, line) not in quote:
                 continue
+            if mk == "totals_alt" and s == "over":
+                continue  # overs lose in two independent measurements (side-split findings); unders and underdog spreads only
             sm = sim.get(ev, {})
             if mk == "totals_alt":
                 gap = None if "total" not in sm else (sm["total"] - line if s == "over" else line - sm["total"])

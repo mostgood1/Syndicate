@@ -53,6 +53,7 @@ def load_legs(a, now: datetime) -> list[dict]:
                 for b in r.get("books", []):
                     for e in r.get("events", []):
                         conf[(b, e)] = max(conf.get((b, e), ""), r["captured_at"])
+        newest_batch = max((c for (b, _e), c in conf.items() if b == a.book), default="")
         by: dict[tuple, dict] = {}
         for k, v in st.items():
             p = k.split("|")
@@ -96,6 +97,8 @@ def load_legs(a, now: datetime) -> list[dict]:
         for key, ps in agg.items():
             if len(ps) < 2 or key not in quote:
                 continue
+            if a.exclude_overs and key[2].startswith("totals") and key[4] == "over" and key[1] == "game":
+                continue
             ev, kind, mk, player, s, line = key
             price, ts = quote[key]
             if dec(price) < dec(a.min_leg):
@@ -115,6 +118,8 @@ def load_legs(a, now: datetime) -> list[dict]:
                 label = f"{team} {line:+g}"
             changed = (now - datetime.fromisoformat(ts.replace("Z", "+00:00"))).total_seconds() / 60
             seen = conf.get((a.book, ev))
+            if a.confirmed_only and conf and (not seen or seen[:19] < newest_batch[:19]):
+                continue
             age = (now - datetime.fromisoformat(seen.replace("Z", "+00:00"))).total_seconds() / 60 if seen else changed
             d = dec(price)
             vig = 1 / d - chance
@@ -177,8 +182,8 @@ def main() -> None:
     ap.add_argument("--sports", default="nba,nfl"); ap.add_argument("--events", default=""); ap.add_argument("--after", default=""); ap.add_argument("--before", default="")
     ap.add_argument("--min-leg", type=float, default=-1000.0); ap.add_argument("--min-total", type=float, default=None)
     ap.add_argument("--legs", default="2-3"); ap.add_argument("--same-game", default="forbid"); ap.add_argument("--max-bet", type=float, default=0.0)
-    ap.add_argument("--markets", default="spreads,totals,h2h"); ap.add_argument("--max-pool", type=int, default=40); ap.add_argument("--skip-stale", action="store_true")
-    ap.add_argument("--expiry", default=""); ap.add_argument("--out", default="")
+    ap.add_argument("--markets", default="spreads,totals,h2h"); ap.add_argument("--max-pool", type=int, default=40); ap.add_argument("--skip-stale", action="store_true"); ap.add_argument("--confirmed-only", action="store_true", help="only prices confirmed by the newest pull of this book")
+    ap.add_argument("--exclude-overs", action="store_true", help="leave out game-total overs (they lose in two measurements)"); ap.add_argument("--expiry", default=""); ap.add_argument("--out", default="")
     a = ap.parse_args()
     a.events = {e for e in a.events.split(",") if e}
     a.markets = set(a.markets.split(","))
