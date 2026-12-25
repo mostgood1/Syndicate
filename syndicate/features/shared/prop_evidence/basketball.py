@@ -714,6 +714,36 @@ def _game_sim(subject: PropSubject, found, smart) -> LayerEvidence:
                          source=f"{subject.sport}:smart_sim", as_of=C.mtime_iso(path))
 
 
+def _own_injury_status(sport: str, player_name: str, iso: str) -> str | None:
+    """The player's line on the newest `raw/injuries.csv` snapshot dated on or before the game date, else None.
+
+    Display only: the sheet shows it and the card lists it as a risk. Nothing sizes, ranks or suggests from it
+    (the OUT-player refusal reads the same feed separately in `basketball_props_availability`).
+    The file stamps a DATE per snapshot, not a time, so a same-day snapshot may postdate the tip.
+    """
+    import csv
+
+    path = C.first_existing(_local_dir(sport), "raw/injuries.csv")
+    if path is None:
+        return None
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            rows = [r for r in csv.DictReader(handle) if str(r.get("date") or "")[:10] <= str(iso)[:10]]
+    except (OSError, csv.Error):
+        return None
+    if not rows:
+        return None
+    newest = max(str(r.get("date") or "")[:10] for r in rows)
+    for row in rows:
+        if str(row.get("date") or "")[:10] == newest and C.names_match(str(row.get("player") or ""), player_name):
+            status = str(row.get("status") or "").strip()
+            detail = str(row.get("injury") or "").strip()
+            if not status:
+                return None
+            return f"{status} ({detail})" if detail and detail.lower() != status.lower() else status
+    return None
+
+
 def _environment(subject: PropSubject, found, smart) -> LayerEvidence:
     if found is None:
         return absent(Layer.ENVIRONMENT, f"{ABSENT_NO_MATCH}:game unknown without the player's sim row")
@@ -738,6 +768,11 @@ def _environment(subject: PropSubject, found, smart) -> LayerEvidence:
         names = [str(i.get("player_name") if isinstance(i, dict) else i) for i in (injuries.get(key) or [])]
         if names:
             rows.append([label, ", ".join(names[:6]) + (f" +{len(names) - 6}" if len(names) > 6 else "")])
+    own_status = _own_injury_status(subject.sport, subject.player_name, iso)
+    if own_status:
+        rows.append(["Injury report (this player)", own_status])
+    # Always set (None = not on the report), so the cheat sheet's `injury` field is filled by this reader, not by chance.
+    facts["player_injury_status"] = own_status
     anchor = sim.get("market_anchor") if isinstance(sim.get("market_anchor"), dict) else {}
     if anchor.get("state") == "on":
         rows.append(["Sim anchored to market", f"total weight {anchor.get('total_w')}, margin weight {anchor.get('margin_w')} (raw total {C.fmt_num(anchor.get('model_total_raw'))} → {C.fmt_num(anchor.get('anchored_total'))})"])
