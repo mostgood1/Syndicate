@@ -869,6 +869,14 @@ def _build_book_grid_artifact(sport: str, date_str: str, *, max_rows: int) -> di
     if bet_slip_result.get("enabled"):
         print(bet_slip_build_line(bet_slip_result), flush=True)
 
+    # MOST LIKELY (display only, `SYNDICATE_MOST_LIKELY=off` stops it): the small candidate file the /most-likely page reads. Never raises.
+    try:
+        from syndicate.features.shared.most_likely import record_candidates
+
+        record_candidates(grid, sport=sport, date_str=date_str)
+    except Exception as exc:  # an import or write error here must never break a board build
+        print(f"[most_likely] RECORD_FAILED {type(exc).__name__}: {exc}"[:200], flush=True)
+
     # Summary BEFORE the bound: coverage must describe the real surface, not the
     # slice that happened to fit.
     summary = book_grid_summary(grid)

@@ -28,6 +28,7 @@ from syndicate.blueprints.scenario import scenario_bp
 from syndicate.blueprints.cheat_sheets import cheat_sheets_bp
 from syndicate.blueprints.rail_watch import rail_watch_bp
 from syndicate.blueprints.bet_slip import bet_slip_bp
+from syndicate.blueprints.most_likely import most_likely_bp
 from syndicate.blueprints.ops_dashboards import ops_dashboards_bp
 from syndicate.blueprints.ops_status import ops_status_bp
 from syndicate.blueprints.home import home_bp
@@ -540,6 +541,7 @@ def create_app() -> Flask:
     app.register_blueprint(cheat_sheets_bp)
     app.register_blueprint(rail_watch_bp)
     app.register_blueprint(bet_slip_bp)
+    app.register_blueprint(most_likely_bp)
     app.register_blueprint(ops_dashboards_bp)
     app.register_blueprint(ops_status_bp)
 
