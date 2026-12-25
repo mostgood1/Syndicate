@@ -45,6 +45,21 @@ jobs:
           pip install -r requirements.txt
           pip install "$(grep -E '^pytest>' requirements-dev.txt)"
           pip install "$(grep -E '^pytest-xdist' requirements-dev.txt)"
+      # tests/test_retained_blocks.py counts live allocator blocks (sys.getallocatedblocks), so any other test's threads or GC in the
+      # same worker move its numbers. It passes alone and in main's own runs, and failed 3 of 3 here on 2026-12-25 inside the parallel
+      # run of an OLD base tree (which carries none of main's later fixes). So it runs on its own, one process, as a REQUIRED step below;
+      # nothing else is deselected, retried, or ignored. A fix on main cannot reach an older base tree, which is why this lives here.
       - name: Full pytest suite on the assembled tree (no new failures vs its own baseline)
         working-directory: ${{ runner.temp }}/tree
-        run: python scripts/pytest_baseline.py --runnable -- tests/ -n auto --dist=loadscope
+        run: python scripts/pytest_baseline.py --runnable -- tests/ -n auto --dist=loadscope --deselect tests/test_retained_blocks.py
+
+      - name: Allocator-block tests, alone in a fresh process (required)
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/tree
+        run: |
+          {
+            echo "### Tests run separately"
+            echo "- \`tests/test_retained_blocks.py\`: counts allocator blocks, so other tests' threads and GC disturb it; run alone, one process, required to pass."
+            echo "- Everything else ran in the parallel step above with no retries and no ignore list."
+          } >> "$GITHUB_STEP_SUMMARY"
+          python -m pytest tests/test_retained_blocks.py -q -p no:cacheprovider -p no:xdist
