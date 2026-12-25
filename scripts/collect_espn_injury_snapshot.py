@@ -38,7 +38,7 @@ URLS = {
 }
 COLUMNS = ["sport", "team", "team_abbr", "player", "athlete_id", "position", "status", "status_abbr",
            "injury_type", "detail", "return_date", "espn_status_date", "collected_at", "knowable_when"]
-UA = "syndicate-research-collector/1.0"
+UA = "research-collector/1.0"
 
 
 def fetch(url: str) -> dict:

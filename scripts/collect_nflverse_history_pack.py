@@ -10,6 +10,7 @@ Output (under ``--out-dir``, default ``<SYNDICATE_DATA_ROOT>/nfl_source/tracking
     <feed>/<feed>_<season>.csv.gz      one file per feed and season
     officials/officials.csv.gz          all seasons in one release file
     schedules/schedules_games.csv.gz    all seasons, with roof / temp / wind
+    lines/initial_lines.csv.gz, lines/closing_lines.csv.gz   opening (2021+) and closing lines, nfldata
     manifest.json                       what was collected, when, rows, bytes
 
 Every row gets two extra leading columns, so a backtest can be honest about timing:
@@ -41,7 +42,7 @@ from pathlib import Path
 
 BASE = "https://github.com/nflverse/nflverse-data/releases/download"
 GAMES_URL = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
-UA = "syndicate-research-collector/1.0"
+UA = "research-collector/1.0"
 
 # feed -> (release tag, filename template, per-season?, knowable_when code)
 FEEDS: dict[str, tuple[str, str, bool, str]] = {
@@ -55,7 +56,19 @@ FEEDS: dict[str, tuple[str, str, bool, str]] = {
     "officials": ("officials", "officials.csv", False, "assigned_days_before_stored_after"),
 }
 
+# nfldata (not release) files, one file for all seasons: feed -> (url, knowable_when)
+NFLDATA_BASE = "https://raw.githubusercontent.com/nflverse/nfldata/master/data"
+NFLDATA_FILES = {
+    # COVERAGE (measured 2026-12-25): initial_lines holds ONLY season 2021 (1,088 rows, one book "WSGT");
+    # closing_lines holds games 2006-2018 only. Neither reaches the current season: for 2019+ closing numbers use
+    # the schedule file's spread_line / total_line / moneylines.
+    "initial_lines": ("initial_lines.csv", "pregame_opening_sample"),
+    "closing_lines": ("closing_lines.csv", "pregame_close"),
+}
+
 KNOWABLE = {
+    "pregame_opening_sample": "early-week opening lines (spread/total/moneyline) as sampled by nfldata, from 2021; the sample time within the week is not recorded",
+    "pregame_close": "closing lines, final at kickoff; use as the market benchmark, never as an input for the same game",
     "after_game": "final box-score-type values; usable only for games AFTER this one",
     "pregame_report": "practice/game-status report published before kickoff; the file keeps the last one per player-week, so the Friday status may overwrite earlier days",
     "pregame_weekly": "weekly depth chart; nflverse stores the version as of the file build, not each day",
@@ -121,7 +134,7 @@ def _parse_seasons(text: str) -> list[int]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seasons", default="2018-2025")
-    ap.add_argument("--feeds", default=",".join([*FEEDS, "schedule"]))
+    ap.add_argument("--feeds", default=",".join([*FEEDS, "schedule", *NFLDATA_FILES]))
     ap.add_argument("--out-dir", default=None)
     ap.add_argument("--pause", type=float, default=2.0, help="seconds between downloads")
     ap.add_argument("--force", action="store_true", help="re-download files that already exist")
@@ -160,6 +173,20 @@ def main() -> int:
             rows = _schedule_knowable(body, target, collected_at)
             record("schedule", target, rows, "mixed_see_manifest")
             print(f"[fetched] schedule rows={rows}", flush=True)
+            time.sleep(args.pause)
+            continue
+        if feed in NFLDATA_FILES:
+            name, knowable = NFLDATA_FILES[feed]
+            target = out / "lines" / (name + ".gz")
+            if target.is_file() and not args.force:
+                print(f"[kept] {feed}", flush=True)
+                continue
+            body = _download(f"{NFLDATA_BASE}/{name}")
+            if body is None:
+                print(f"[failed] {feed}", flush=True); failures += 1; continue
+            rows = _write_stamped(body, target, knowable, collected_at)
+            record(feed, target, rows, knowable)
+            print(f"[fetched] {feed} rows={rows}", flush=True)
             time.sleep(args.pause)
             continue
         if feed not in FEEDS:
