@@ -63,7 +63,7 @@ def for_game(home_abbr: str | None, away_abbr: str | None, gameday: str | None, 
                      f'(last {t["games_used"]} games).')
     groups = []
     for gk in GROUP_ORDER:
-        ls = sorted([x for x in lines if x["group"] == gk], key=lambda x: (0 if x["tag"] == "matters" else 1, -abs(x["shift_points"])))
+        ls = sorted([x for x in lines if x["group"] == gk], key=lambda x: (0 if abs(x["value"]) > 1e-9 else 1, 0 if x["tag"] == "matters" else 1, -abs(x["shift_points"])))
         if ls:
             groups.append({"key": gk, "title": GROUP_TITLE[gk], "lines": ls, "moves": round(sum(abs(x["shift_points"]) for x in ls), 2)})
     groups.sort(key=lambda x: -x["moves"])

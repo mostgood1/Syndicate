@@ -98,6 +98,26 @@
     view.appendChild(el("h2", null, "Projected script")); var s2 = el("div", "card"); (g.projected_script || []).forEach(function (l) { s2.appendChild(el("div", null, l)); }); view.appendChild(s2);
     view.appendChild(el("h2", null, "Markets, best supported first"));
     (g.markets || []).forEach(function (m) { view.appendChild(marketCard(m, g.event_id)); });
+    if (g.angles) {
+      var A = g.angles;
+      view.appendChild(el("h2", null, "Angles"));
+      view.appendChild(el("div", "muted", A.verdict));
+      if (A.team_text) view.appendChild(el("div", null, A.team_text));
+      view.appendChild(el("div", "muted", A.setting_text));
+      A.groups.forEach(function (grp, i) {
+        var d = el("details", "book"); if (i < 2) d.open = true;
+        d.appendChild(el("summary", null, grp.title + " (" + grp.lines.filter(function (x) { return x.on; }).length + " on, moves the total " + grp.moves.toFixed(1) + " pts)"));
+        grp.lines.forEach(function (x) {
+          var row = el("div", "card");
+          row.appendChild(el("div", null, x.label + ": " + (x.on ? "applies tonight" : "not in play tonight") + " | " + x.tag + (x.on ? " | " + (x.shift_points >= 0 ? "+" : "") + x.shift_points + " pts" : "")));
+          row.appendChild(el("div", "muted", (x.record ? x.record + ". " : "") + "Helped in " + x.seasons_helped + "."));
+          d.appendChild(row);
+        });
+        view.appendChild(d);
+      });
+      view.appendChild(el("div", "muted", A.tried));
+      (A.missing || []).forEach(function (t) { view.appendChild(el("div", "muted", "Not included: " + t)); });
+    }
     if (g.decided && g.decided.length) view.appendChild(el("div", "muted", "Decided: " + g.decided.map(function (d) { return d.label + " (" + d.note + ")"; }).join("; ")));
     view.appendChild(el("div", "muted", "Player props are added once the live box score is in the snapshot."));
   }
