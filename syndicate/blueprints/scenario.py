@@ -377,12 +377,27 @@ def _nfl_live_game(text: str, state: dict | None) -> dict | None:
     return None
 
 
+def _nfl_game_total(game: dict) -> float | None:
+    """The game's total from our own odds data (the board's candidates), or None when it is not there."""
+    try:
+        from syndicate.features.scenario import ticket_sources as S
+        names = {str(game.get("home") or "").split()[-1].lower(), str(game.get("away") or "").split()[-1].lower()}
+        g = next((x for x in S.games_from_board(_board_games("nfl")) if {x["home"].split()[-1].lower(), x["away"].split()[-1].lower()} == names), None)
+        if not g:
+            return None
+        t = S.story_for(g, S.offers_for(g, _candidates("nfl"))).get("game_total")
+        return float(t) if t else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _nfl_live_talk(game: dict, text: str, tap: str | None, state: dict | None):
     from syndicate.features.scenario import live_nfl_talk as NL
     st = state if (state or {}).get("sport") == "nfl_live" else None
     w = NL.world_from_box(game)
     ev = {"event_id": game["event_id"], "home": game["home"], "away": game["away"]}
     w["event"]["event_id"] = game["event_id"]
+    w["event"]["game_total"] = _nfl_game_total(game)
     if tap == "follow":
         blocks, st2 = NL.follow(st or {}, w)
         return {"state": st2 or st, "blocks": blocks, "quiet": not blocks}, True
