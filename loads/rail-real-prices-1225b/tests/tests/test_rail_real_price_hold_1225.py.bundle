@@ -1,0 +1,29 @@
+"""Live college-basketball greens held at real prices (12-25 replay at the DraftKings / Fanatics prices showing 30+ seconds after each flag).
+Display only: men's live spreads (S2) -> "not proven at real prices", women's live totals (B1) -> "promising, not proven". The worker still logs and grades both."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from syndicate.features.shared import rail_held_rules
+
+ROOT = Path(__file__).resolve().parents[1]
+TEMPLATE = ROOT / "syndicate" / "templates" / "intelligence.html"
+
+
+def test_both_rules_are_held_by_default_and_the_switch_still_turns_them_off():
+    held = rail_held_rules.held_rule_ids({})
+    assert "S2_ncaab_spreads_first" in held and "B1_wncaab_totals_first" in held
+    assert "L_ncaaf_totals" in held and "P_ncaaf_ev5_8" in held            # the earlier holds are unchanged
+    assert rail_held_rules.held_rule_ids({rail_held_rules.UNPROVEN_RULES_ENV: "none"}) == ()
+    assert rail_held_rules.held_rule_ids({rail_held_rules.UNPROVEN_RULES_ENV: "S2_ncaab_spreads_first"}) == ("S2_ncaab_spreads_first",)
+
+
+def test_the_rail_shows_each_rule_its_own_plain_wording_with_the_record():
+    html = TEMPLATE.read_text(encoding="utf-8")
+    assert "const LIVE_RAIL_HELD_TEXT_BY_RULE = {" in html
+    assert html.index("const LIVE_RAIL_HELD_TEXT_BY_RULE") < html.index("LIVE_RAIL_HELD_TEXT_BY_RULE[simRule.rule.id]")
+    s2 = html.split("S2_ncaab_spreads_first: \"Not proven at real prices:", 1)[1].split("\",\n", 1)[0]
+    assert "54%" in s2 and "52%" in s2 and "53 to 54%" in s2 and "more than 3 points better" in s2
+    b1 = html.split("B1_wncaab_totals_first: \"Promising, not proven:", 1)[1].split("\"\n", 1)[0]
+    assert "about 59%" in b1 and "about 190 games" in b1 and "$4 loss" in b1 and "$24 gain" in b1 and "January 5" in b1
+    assert "Earlier record, measured against prices you could not always get" in html
