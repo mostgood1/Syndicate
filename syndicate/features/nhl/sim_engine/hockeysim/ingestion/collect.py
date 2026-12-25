@@ -20,6 +20,7 @@ from syndicate.local_nhl_odds import _alias_team_abbr, _team_abbr
 from ..features.loaders import _load_scoreboard_games, _processed_dir
 from ..features.props_lines import initial_surname_key, load_props_lines, normalize_name
 from .lineups import ASSIST_SHARE_PRIOR_SEASON_WEIGHT, attach_assist_share, build_team_usage, infer_lines, project_lineup
+from . import nhl_html_toi
 from .nhl_web import NhlWebIngestClient, season_code_for_date
 
 _LINEUP_COLUMNS = ["player_id", "full_name", "position", "line_slot", "pp_unit", "pk_unit", "proj_toi", "confidence", "team",
@@ -98,6 +99,7 @@ def collect_slate_inputs(
     out_dir = out_dir or _processed_dir(root)
     stats_before = Counter(getattr(client, "stats_report_counts", None) or {})
     stats_seconds_before = float(getattr(client, "stats_fetch_seconds", 0.0) or 0.0)
+    pp_before = Counter(getattr(client, "pp_toi_counts", None) or {})
     t_start = time.monotonic()
 
     lineup_rows: List[Dict] = []
@@ -179,6 +181,16 @@ def collect_slate_inputs(
           f"teams={len(teams)} fetched={sum(v for k, v in stats.items() if k.startswith('fetch:'))} "
           f"served={sum(v for k, v in stats.items() if not k.startswith('fetch:'))} "
           f"fetch_s={stats_fetch_s:.1f} collect_s={time.monotonic() - t_start:.1f} detail={stats}", flush=True)
+    # The PP/SH-minutes alarm `[2026-12-25, lane nhl-html-toi]`: of the usage-window games read for this date, how
+    # many had special-teams rows. The stats-REST report died on ~12-17 and nothing said so; every lineup after it
+    # fell back to the positional PP shape. Printed, so it is in the role log; ALARM when any window game lacks rows.
+    pp = Counter(getattr(client, "pp_toi_counts", None) or {})
+    pp.subtract(pp_before)
+    if pp.get("window"):
+        missing = pp["window"] - pp["covered"]
+        print(f"{'NHL_PP_TOI_ALARM' if missing > 0 else 'NHL_PP_TOI'} date={date} window_games={pp['window']} "
+              f"covered={pp['covered']} missing={missing} from_html={pp['html']} html_failed={pp['html_fail']} "
+              f"html={'on' if nhl_html_toi.html_toi_enabled() else 'off'}", flush=True)
     summary: Dict[str, object] = {
         "date": date, "teams": len(teams),
         "lineup_rows": len(lineup_rows), "roster_rows": len(roster_rows), "goalies": len(goalie_rows),

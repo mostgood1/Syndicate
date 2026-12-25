@@ -23,6 +23,10 @@ happened yet. ``after_game`` rows may only feed LATER games (rolling priors).
 
     python scripts/collect_nflverse_history_pack.py --seasons 2018-2025
     python scripts/collect_nflverse_history_pack.py --feeds snap_counts --seasons 2024
+    python scripts/collect_nflverse_history_pack.py --feeds participation,pbp --seasons 2016-2025   # heavy, opt in
+
+Licence: nflverse-data is CC-BY-4.0 (attribute nflverse). FTN charting data carries its own terms (nflverse documents
+it as CC-BY-SA 4.0; check before redistributing). Participation is published after a season (2026 not out yet).
 """
 
 from __future__ import annotations
@@ -54,7 +58,26 @@ FEEDS: dict[str, tuple[str, str, bool, str]] = {
     "pfr_rush": ("pfr_advstats", "advstats_week_rush_{season}.csv", True, "after_game"),
     "pfr_rec": ("pfr_advstats", "advstats_week_rec_{season}.csv", True, "after_game"),
     "officials": ("officials", "officials.csv", False, "assigned_days_before_stored_after"),
+    "pfr_def": ("pfr_advstats", "advstats_week_def_{season}.csv", True, "after_game"),  # pressures, coverage by defender
+    "ftn_charting": ("ftn_charting", "ftn_charting_{season}.csv", True, "after_game"),  # 2022+, play action/motion/RPO...
+    "ngs_passing": ("nextgen_stats", "ngs_passing.csv.gz", False, "after_game"),  # all seasons, weekly + season rows
+    "ngs_receiving": ("nextgen_stats", "ngs_receiving.csv.gz", False, "after_game"),
+    "ngs_rushing": ("nextgen_stats", "ngs_rushing.csv.gz", False, "after_game"),
+    # who was on the field and the defence's coverage/pressure read, per play, 2016+. Trimmed to the columns below
+    # (names and jersey numbers dropped: ids and positions carry the same information at a fraction of the size).
+    "participation": ("pbp_participation", "pbp_participation_{season}.csv", True, "after_game"),
 }
+
+PARTICIPATION_KEEP = ["nflverse_game_id", "play_id", "possession_team", "offense_formation", "offense_personnel",
+                      "defenders_in_box", "defense_personnel", "number_of_pass_rushers", "offense_players",
+                      "defense_players", "ngs_air_yards", "time_to_throw", "was_pressure", "route",
+                      "defense_man_zone_type", "defense_coverage_type"]
+KEEP_COLUMNS = {"participation": PARTICIPATION_KEEP}
+#: Left out of the default run because they are large (about 13-20 MB per pbp season, 6-10 MB per participation
+#: season after trimming). Ask for them with --feeds pbp,participation.
+HEAVY = {"pbp", "participation"}
+#: Play-by-play is stored byte for byte as nflverse publishes it (no stamp columns; the manifest carries the time).
+PBP_URL = BASE + "/pbp/play_by_play_{season}.csv.gz"
 
 # nfldata (not release) files, one file for all seasons: feed -> (url, knowable_when)
 NFLDATA_BASE = "https://raw.githubusercontent.com/nflverse/nfldata/master/data"
@@ -100,20 +123,33 @@ def _download(url: str) -> bytes | None:
     return body
 
 
-def _write_stamped(body: bytes, target: Path, knowable: str, collected_at: str) -> int:
+def _download_raw(url: str) -> bytes | None:
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=600) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
+
+
+def _write_stamped(body: bytes, target: Path, knowable: str, collected_at: str, keep: list[str] | None = None) -> int:
     """Re-write a CSV as gzip with collected_at and knowable_when prepended. Returns rows."""
     target.parent.mkdir(parents=True, exist_ok=True)
     reader = csv.reader(io.StringIO(body.decode("utf-8", errors="replace")))
     header = next(reader, None)
     if not header:
         return 0
+    idx = [header.index(c) for c in keep if c in header] if keep else list(range(len(header)))
+    header = [header[i] for i in idx]
     rows = 0
     tmp = target.with_suffix(target.suffix + ".part")
     with gzip.open(tmp, "wt", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         writer.writerow(["collected_at", "knowable_when", *header])
         for row in reader:
-            writer.writerow([collected_at, knowable, *row])
+            writer.writerow([collected_at, knowable, *[row[i] for i in idx]])
             rows += 1
     tmp.replace(target)
     return rows
@@ -134,7 +170,7 @@ def _parse_seasons(text: str) -> list[int]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seasons", default="2018-2025")
-    ap.add_argument("--feeds", default=",".join([*FEEDS, "schedule", *NFLDATA_FILES]))
+    ap.add_argument("--feeds", default=",".join([*(f for f in FEEDS if f not in HEAVY), "schedule", *NFLDATA_FILES]))
     ap.add_argument("--out-dir", default=None)
     ap.add_argument("--pause", type=float, default=2.0, help="seconds between downloads")
     ap.add_argument("--force", action="store_true", help="re-download files that already exist")
@@ -189,6 +225,25 @@ def main() -> int:
             print(f"[fetched] {feed} rows={rows}", flush=True)
             time.sleep(args.pause)
             continue
+        if feed == "pbp":
+            for season in seasons:
+                target = out / "pbp" / f"play_by_play_{season}.csv.gz"
+                if target.is_file() and not args.force:
+                    print(f"[kept] pbp/{season}", flush=True); continue
+                try:
+                    raw = _download_raw(PBP_URL.format(season=season))
+                except Exception as exc:
+                    print(f"[failed] pbp/{season}: {exc}", flush=True); failures += 1; continue
+                if raw is None:
+                    print(f"[missing] pbp/{season} (404)", flush=True); continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(raw)
+                manifest["files"][f"pbp/{season}"] = {"path": str(target.relative_to(out)), "rows": None,
+                    "bytes": target.stat().st_size, "collected_at": collected_at, "knowable_when": "after_game"}
+                print(f"[fetched] pbp/{season} bytes={target.stat().st_size}", flush=True)
+                del raw
+                time.sleep(args.pause)
+            continue
         if feed not in FEEDS:
             print(f"unknown feed {feed}; known: {sorted(FEEDS)}", flush=True); failures += 1; continue
         tag, template, per_season, knowable = FEEDS[feed]
@@ -204,7 +259,7 @@ def main() -> int:
                 print(f"[failed] {key}: {exc}", flush=True); failures += 1; continue
             if body is None:
                 print(f"[missing] {key} (404)", flush=True); continue
-            rows = _write_stamped(body, target, knowable, collected_at)
+            rows = _write_stamped(body, target, knowable, collected_at, KEEP_COLUMNS.get(feed))
             record(key, target, rows, knowable)
             print(f"[fetched] {key} rows={rows} bytes={target.stat().st_size}", flush=True)
             del body

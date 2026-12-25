@@ -146,6 +146,9 @@ class NhlWebIngestClient:
         self._schedules: Dict[Tuple[str, str], List[Dict]] = {}
         # outcome -> count, for the per-date line collect.py prints: fetch:<reason> / hit / skip_empty
         self.stats_report_counts: Counter = Counter()
+        # window-game coverage of the special-teams (PP/SH) minutes, for the per-date alarm line in collect.py:
+        # window / covered / html / html_fail. `[2026-12-25, lane nhl-html-toi]`
+        self.pp_toi_counts: Counter = Counter()
         self.stats_fetch_seconds = 0.0
 
     def _throttle(self) -> None:
@@ -163,6 +166,41 @@ class NhlWebIngestClient:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Syndicate hockeysim ingest)"})
         with urllib.request.urlopen(req, timeout=self._timeout) as resp:  # noqa: S310 (trusted public host)
             return json.loads(resp.read().decode("utf-8"))
+
+    def _get_text(self, url: str) -> Optional[str]:
+        if self._offline:
+            return None
+        self._throttle()
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Syndicate hockeysim ingest)"})
+        with urllib.request.urlopen(req, timeout=self._timeout) as resp:  # noqa: S310 (trusted public host)
+            return resp.read().decode("latin-1")
+
+    def special_teams_toi_html(self, game_id: str) -> Dict[int, Tuple[float, float]]:
+        """``{player_id: (pp_seconds, sh_seconds)}`` for one FINISHED game from the league's Time On Ice
+        HTML reports (see `nhl_html_toi`). A finished game's report does not change, so it is cached per
+        game on disk; an unreachable report returns ``{}`` and is not cached."""
+        from . import nhl_html_toi as _h
+        gid = str(game_id)
+        path = self.stats_cache_dir / f"html_toi_{gid}.json"
+        if path.exists():
+            try:
+                cached = json.loads(path.read_text(encoding="utf-8"))
+                return {int(k): (float(v[0]), float(v[1])) for k, v in cached.items()}
+            except (OSError, json.JSONDecodeError, TypeError, ValueError, IndexError):
+                pass
+        box = self.boxscore(gid)
+        if not box:
+            return {}
+        texts = []
+        for side in ("home", "away"):
+            url = _h.report_url(gid, side)
+            texts.append(self._get_text(url) if url else None)
+        if not all(texts):
+            return {}
+        out = _h.special_teams_from_reports(box, texts[0], texts[1])
+        if out:
+            self._write_json(path, {str(k): list(v) for k, v in out.items()})
+        return out
 
     def boxscore(self, game_id: str, *, use_cache: bool = True) -> Optional[Dict]:
         gid = str(game_id)

@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as _dt
 from typing import Dict, List, Optional, Tuple
 
+from . import nhl_html_toi
 from .nhl_web import NhlWebIngestClient, season_code_for_date
 
 
@@ -120,6 +121,27 @@ def build_team_usage(
             st_by_game.update(client.special_teams_toi(team_abbr.upper(), season_code, before_date=date))
         except Exception:  # noqa: BLE001 - enrichment; infer_lines falls back to the positional shape
             continue
+    # The stats-REST report started answering 400 on ~2026-12-17 and `special_teams_toi` then returns {}.
+    # With `SYNDICATE_NHL_HTML_TOI` on, a window game with no rows is read from the league's per-game Time On
+    # Ice HTML report instead (same PP/SH seconds, proved exact on 271 stored rows). `[lane nhl-html-toi]`
+    counts = getattr(client, "pp_toi_counts", None)
+    use_html = nhl_html_toi.html_toi_enabled() and hasattr(client, "special_teams_toi_html")
+    for gid in game_ids:
+        if counts is not None:
+            counts["window"] += 1
+        if not st_by_game.get(str(gid)) and use_html:
+            try:
+                rows = client.special_teams_toi_html(str(gid))
+            except Exception:  # noqa: BLE001 - enrichment; the positional shape is the fallback
+                rows = {}
+            if rows:
+                st_by_game[str(gid)] = rows
+                if counts is not None:
+                    counts["html"] += 1
+            elif counts is not None:
+                counts["html_fail"] += 1
+        if counts is not None and st_by_game.get(str(gid)):
+            counts["covered"] += 1
     for gid in game_ids:
         for pid, (pp_sec, sh_sec) in (st_by_game.get(str(gid)) or {}).items():
             row = acc.get(int(pid))
