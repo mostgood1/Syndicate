@@ -1,0 +1,22 @@
+{
+  "name": "nba-props-live-teams-1225",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {
+    "syndicate/features/nba/props.py": "d816333b340dc8c4996f23c75ea902407236a689"
+  },
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/features/nba/props.py",
+      "new_sha256": "54428ae2513b83eb45587f3690e58a30da15ae41c62c77733e1a03fd3042e90b",
+      "live_sha256": "b533cf37abb29ace8e157853b27e0cdf89aca183086d587d999d46ffd46e7a6a",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the nba blueprint that uses this file. The change adds two helpers and one env-key read inside _live_team_context, which only the /nba/props page calls; no worker code reads the new names, and a fresh interpreter under worker settings imports it and writes nothing.",
+      "worker_test": "tests/test_load_nba_props_live_teams_worker_safety.py::test_no_worker_code_outside_props_mentions_the_new_names"
+    }
+  ]
+}
