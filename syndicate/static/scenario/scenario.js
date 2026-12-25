@@ -118,7 +118,7 @@
         grp.lines.forEach(function (x) {
           var row = el("div", "card");
           row.appendChild(el("div", null, x.label + ": " + (x.on ? "applies tonight" : "not in play tonight") + " | " + x.tag + (x.on ? " | " + (x.shift_points >= 0 ? "+" : "") + x.shift_points + " pts" : "")));
-          row.appendChild(el("div", "muted", (x.record ? x.record + ". " : "") + "Helped in " + x.seasons_helped + "."));
+          row.appendChild(el("div", "muted", (x.record ? x.record + ". " : "") + (x.seasons_helped ? "Helped in " + x.seasons_helped + "." : "")));
           d.appendChild(row);
         });
         view.appendChild(d);

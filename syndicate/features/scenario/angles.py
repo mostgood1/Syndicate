@@ -7,6 +7,8 @@ import json
 import threading
 from pathlib import Path
 
+from syndicate.features.shared.factor_lines import factor_line, group_lines
+
 _LOCK = threading.Lock()
 _CACHE: dict = {}
 _TO_NFLVERSE = {"LAR": "LA", "WSH": "WAS"}
@@ -37,13 +39,10 @@ def _data() -> dict:
 
 def _line(a: dict) -> dict:
     rec = a.get("record")
-    text = LABEL.get(a["angle"], a["angle"])
-    if rec and a["value"] > 0 and a["angle"] not in ("referee_tendency", "coach_tendency", "teams_vs_line", "team_over_tendency", "line_level"):
-        record = f'{rec["games"]} past games: {rec["over"]} over, {rec["under"]} under the closing total'
-    else:
-        record = None
-    return {"angle": a["angle"], "label": text, "on": bool(abs(a["value"]) > 1e-9), "tag": a["tag"], "shift_points": a["shift_points"],
-            "record": record, "seasons_helped": f'{a["seasons_helped"]} of {a["seasons"]} seasons', "group": a["group"]}
+    cont = a["angle"] in ("referee_tendency", "coach_tendency", "teams_vs_line", "team_over_tendency", "line_level")
+    record = f'{rec["games"]} past games: {rec["over"]} over, {rec["under"]} under the closing total' if rec and a["value"] > 0 and not cont else None
+    return factor_line(a["angle"], LABEL.get(a["angle"], a["angle"]), a["group"], on=abs(a["value"]) > 1e-9, tag=a["tag"], shift=a["shift_points"], record=record,
+                       seasons_helped=a["seasons_helped"], seasons=a["seasons"], games_on=(rec or {}).get("games"))
 
 
 def for_game(home_abbr: str | None, away_abbr: str | None, gameday: str | None, home: str, away: str) -> dict | None:
@@ -61,12 +60,7 @@ def for_game(home_abbr: str | None, away_abbr: str | None, gameday: str | None, 
     if t.get("games_used"):
         team_text = (f'{home} score {t["home_for"]} and allow {t["home_against"]} a game; {away} score {t["away_for"]} and allow {t["away_against"]} '
                      f'(last {t["games_used"]} games).')
-    groups = []
-    for gk in GROUP_ORDER:
-        ls = sorted([x for x in lines if x["group"] == gk], key=lambda x: (0 if x["on"] else 1, 0 if x["tag"] == "matters" else 1, -abs(x["shift_points"])))
-        if ls:
-            groups.append({"key": gk, "title": GROUP_TITLE[gk], "lines": ls, "moves": round(sum(abs(x["shift_points"]) for x in ls), 2)})
-    groups.sort(key=lambda x: -x["moves"])
+    groups = group_lines(lines, GROUP_TITLE, GROUP_ORDER)
     s = g["setting"]
     live = ""
     try:

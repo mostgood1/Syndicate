@@ -404,3 +404,15 @@ def test_nba_web_state_comes_from_the_apps_stored_live_state_with_no_network(mon
     assert s["period"] == 2 and s["clock_seconds"] == 210 and s["home_pts"] == 51 and s["in_progress"] is True
     assert nba_live.stored_state_for({"home": "Golden State Warriors", "away": "Denver Nuggets"})["in_progress"] is False   # GS -> GSW canonical join
     assert nba_live.stored_state_for({"home": "Utah Jazz", "away": "Miami Heat"}) is None
+
+
+def test_shared_factor_lines_tags_and_grouping():
+    from syndicate.features.shared import factor_lines as F
+    assert F.tag_for(0.2, 14, 21, 2000) == "matters"
+    assert F.tag_for(0.003, 13, 21, 1051) == "small effect"
+    assert F.tag_for(-0.01, 5, 21, 100) == "too few games to tell"
+    assert F.tag_for(-0.04, 4, 21, 5000) == "no effect beyond the line"
+    a = F.factor_line("x", "X", "g1", on=False, tag="matters", shift=0.1)
+    b = F.factor_line("y", "Y", "g1", on=True, tag="small effect", shift=-0.2)
+    grp = F.group_lines([a, b], {"g1": "One"}, ["g1"])
+    assert grp[0]["lines"][0]["angle"] == "y" and grp[0]["moves"] == 0.3        # lines that apply come first
