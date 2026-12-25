@@ -190,10 +190,17 @@ class GuardReleaseTests(unittest.TestCase):
                     with patch.object(intelligence_state, "write_latest_intelligence_state", side_effect=lambda state: dict(state)):
                         # Kill the thread INSIDE the post-compute install
                         # stretch -- exactly where the production death lived.
-                        with patch.object(service, "_trim_ordered_dict", side_effect=RuntimeError("install stretch dies")):
+                        #
+                        # The loop's top-of-tick side work is real I/O unrelated to the guard (the chip publisher thread and
+                        # today's layer-2 refresh read the data root). Under the full suite on a loaded runner it outran a 10 s
+                        # join and failed the run twice on 2026-12-24/25 ("thread should have died"), a timing flake and not a
+                        # missing release. They are stubbed here; the install stretch and the finally are what this checks.
+                        with patch.object(service, "_refresh_today_layer2_on_cadence"), \
+                                patch("syndicate.features.shared.game_chip_publisher.ensure_publisher_thread"), \
+                                patch.object(service, "_trim_ordered_dict", side_effect=RuntimeError("install stretch dies")):
                             thread = threading.Thread(target=service._background_loop, daemon=True)
                             thread.start()
-                            thread.join(timeout=10.0)
+                            thread.join(timeout=60.0)  # returns the moment the thread dies; the limit only bounds a real hang
 
         self.assertFalse(thread.is_alive(), "thread should have died from the injected error")
         self.assertFalse(
