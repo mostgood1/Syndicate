@@ -73,3 +73,17 @@ def test_box_file_writer_reads_an_espn_football_summary():
     assert g["clock_seconds"] == 697 and g["home_pts"] == 7 and g["state"] == "in"
     love = next(p for p in g["players"] if p["name"] == "Jordan Love"); golden = next(p for p in g["players"] if p["name"] == "Matthew Golden")
     assert love["att"] == 22 and love["pass_yds"] == 150 and golden["rec"] == 3 and golden["tgt"] == 4 and golden["side"] == "away"
+
+
+def test_game_flow_is_said_with_the_measured_numbers_and_on_a_score():
+    w = N.world_from_box(GAME)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith", st, w)
+    assert "Game flow: Packers ahead by 3" in t and "If the other side scores a touchdown" in t
+    it, t2, st, ok = say("bears are driving, does that help us?", st, w)
+    assert it["intent"] == "flow" and "pass about" in t2 and "not the touchdown itself" in t2
+    it, t3, st, ok = say("I got +150", st, w)
+    g2 = dict(GAME, home_pts=14)                                  # the Bears score a touchdown: Green Bay goes from ahead 3 to behind 4
+    blocks, st2 = N.follow(st, N.world_from_box(g2))
+    msg = " ".join(b["text"] for b in blocks)
+    assert "Bears scored 7" in msg and "behind by 4" in msg and "more attempts" in msg

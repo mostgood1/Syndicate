@@ -235,6 +235,8 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     tg = re.search(r"[+]\s?(\d{3,4})\b", t)
     if wants or re.search(r"\b(live|in.?play|right now)\b", tl):
         return {"intent": "build", "keys": keys, "target": int(tg.group(1)) if tg else None, "text": t}
+    if re.search(r"\b(driving|drive|touchdown|score[sd]?|scoring|lead|leading|trail|trailing|behind|help|hurt|run.?heavy|blow ?out|garbage)\b", tl):
+        return {"intent": "flow", "text": t}
     if re.search(r"\b(swap|instead|replace|different|another|worse)\b", tl):
         return {"intent": "swap", "keys": keys, "text": t}
     if re.search(r"\b(status|where|how (is|are|'?s)|looking|update|refresh|latest|now|cash ?out)\b", tl):
@@ -242,6 +244,79 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     if re.search(r"\b(why)\b", tl):
         return {"intent": "why", "text": t}
     return {"intent": "unknown", "text": t}
+
+
+# ---------------------------------------------------------------- game flow: how a score changes who throws (measured, see the findings note)
+def _flow_table() -> dict:
+    return TT._json("nfl_flow_pass_rate.json").get("rates") or {}
+
+
+def margin_bucket(m: int) -> str:
+    return "behind 9+" if m <= -9 else "behind 1-8" if m < 0 else "tied" if m == 0 else "ahead 1-8" if m <= 8 else "ahead 9+"
+
+
+def pass_rate_at(period: int, margin: int) -> float | None:
+    row = _flow_table().get(str(min(max(int(period), 1), 4)), {}).get(margin_bucket(margin))
+    return row[0] if row else None
+
+
+def team_margin(st: dict, side: str) -> int:
+    return (st["home_pts"] - st["away_pts"]) if side == "home" else (st["away_pts"] - st["home_pts"])
+
+
+def margin_words(m: int) -> str:
+    return "tied" if m == 0 else f"{'ahead' if m > 0 else 'behind'} by {abs(m)}"
+
+
+def flow_lines(w: dict, legs: list[dict], what_if: bool = True) -> list[str]:
+    """For each team with a leg on the ticket: where the game stands, how often teams in that spot pass the rest of the game, and what an opponent score would do to it."""
+    st, out, seen = w["state"], [], set()
+    per = int(st.get("period") or 1)
+    for l in legs:
+        pl = w["players"].get(nk(l["player"]))
+        if not pl or pl["side"] in seen or l["stat"] not in ("rec", "rec_yds", "att", "pass_yds", "car", "rush_yds"):
+            continue
+        seen.add(pl["side"])
+        m = team_margin(st, pl["side"])
+        r = pass_rate_at(per, m)
+        if r is None:
+            continue
+        name = (w["event"]["home"] if pl["side"] == "home" else w["event"]["away"]).split()[-1]
+        line = f"{name} {margin_words(m)}: teams in that spot pass about {round(r * 100)}% of the time the rest of the game."
+        if what_if:
+            td, fg = pass_rate_at(per, m - 7), pass_rate_at(per, m - 3)
+            if td is not None and fg is not None and (round(td * 100) != round(r * 100) or round(fg * 100) != round(r * 100)):
+                line += f" If the other side scores a touchdown that goes to about {round(td * 100)}%, a field goal about {round(fg * 100)}%."
+        out.append(line)
+    return out
+
+
+def score_change_note(prev: dict | None, w: dict, legs: list[dict]) -> str | None:
+    """Said once when the score moves: who scored and what it does to the passing of the teams on the ticket."""
+    st = w["state"]
+    if not prev or (prev.get("home_pts"), prev.get("away_pts")) == (st["home_pts"], st["away_pts"]):
+        return None
+    per = int(st.get("period") or 1)
+    scorer = "home" if st["home_pts"] > prev["home_pts"] else "away" if st["away_pts"] > prev["away_pts"] else None
+    if scorer is None:
+        return None
+    name = (w["event"]["home"] if scorer == "home" else w["event"]["away"]).split()[-1]
+    gained = (st["home_pts"] - prev["home_pts"]) if scorer == "home" else (st["away_pts"] - prev["away_pts"])
+    bits = [f"{name} scored {gained} ({game_line(w).rstrip('.')})."]
+    seen = set()
+    for l in legs:
+        pl = w["players"].get(nk(l["player"]))
+        if not pl or pl["side"] in seen:
+            continue
+        seen.add(pl["side"])
+        m1, m0 = team_margin(st, pl["side"]), team_margin(prev, pl["side"])
+        r1, r0 = pass_rate_at(per, m1), pass_rate_at(per, m0)
+        if r1 is None or r0 is None:
+            continue
+        tname = (w["event"]["home"] if pl["side"] == "home" else w["event"]["away"]).split()[-1]
+        if abs(r1 - r0) >= 0.01:
+            bits.append(f"{tname} now {margin_words(m1)} (was {margin_words(m0)}): teams in that spot pass {round(r1 * 100)}% of the time, from {round(r0 * 100)}%, so {'more' if r1 > r0 else 'fewer'} attempts for his catches.")
+    return " ".join(bits)
 
 
 MISS = ("I didn't follow that. You can ask for a live ticket (for example three pass catchers, Watson, Golden and Smith, at +300), "
@@ -275,6 +350,9 @@ def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dic
         if tn["joint"] is not None:
             same = "linked by the measured same-team relationships" if tn["indep"] and abs(tn["joint"] - tn["indep"]) > 0.003 else "treated as independent (no measured link between these)"
             out.append({"type": "text", "text": f"All {len(legs)} together: about {pct(tn['joint'])} ({same}). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else ".")})
+        fl = flow_lines(w, legs)
+        if fl:
+            out.append({"type": "text", "text": "Game flow: " + " ".join(fl)})
         out.append({"type": "text", "text": "Untested live: matched on past games at this clock and margin. I log each one so it can be graded."})
         out.append(chips(("Swap a leg", "swap a leg"), ("Why these", "why these legs"), ("Status", "status")))
         return out
@@ -313,7 +391,8 @@ def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dic
         dec = dec_of(pr["price"])
         plain = 1 + (dec - 1) / (1 + boost) if boosted else dec
         st.update(price_seen=pr["price"], price_boosted=boosted, boost=boost)
-        st["placed"] = {"legs": legs, "price": pr["price"], "boosted": boosted, "dec": dec, "last": [s["state"] for s in tn["statuses"]], "stake": pr.get("stake")}
+        st["placed"] = {"legs": legs, "price": pr["price"], "boosted": boosted, "dec": dec, "last": [s["state"] for s in tn["statuses"]], "stake": pr.get("stake"),
+                        "score": {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"]}}
         j = tn["joint"]
         bl, _ = legs_blocks(legs, w, idx)
         msg = f"Logged at {fmt_price(pr['price'])}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."
@@ -327,6 +406,13 @@ def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dic
         bl, tn = legs_blocks(st["legs"], w, idx)
         extra = f" Ticket: about {pct(tn['joint'])}." if tn["joint"] is not None else ""
         return [{"type": "text", "text": head}] + bl + [{"type": "text", "text": extra.strip() or "-"}], st, True
+    if it == "flow":
+        legs = st.get("legs") or []
+        fl = flow_lines(w, legs) if legs else []
+        if not fl:
+            return [{"type": "text", "text": head + " Put a ticket together first and I'll tell you how the game flow affects it."}], st, True
+        return [{"type": "text", "text": head}, {"type": "text", "text": " ".join(fl)},
+                {"type": "text", "text": "That is the measured effect of the score and quarter on passing, across 32,000 drives. The score matters, not the touchdown itself. A long drive also burns snaps, which this does not separate out."}], st, True
     if it == "swap":
         legs = st.get("legs") or []
         if not legs:
@@ -355,6 +441,10 @@ def follow(state: dict, w: dict | None, idx=None) -> tuple[list[dict], dict]:
         return [], st
     tn = numbers(pl["legs"], w, idx)
     news = []
+    note = score_change_note(pl.get("score"), w, pl["legs"])
+    if note:
+        news.append(note)
+    pl["score"] = {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"]}
     prev = pl.get("last") or []
     for i, (l, s) in enumerate(zip(pl["legs"], tn["statuses"])):
         if i < len(prev) and prev[i] != s["state"] and s["state"] in ("done", "dead"):
