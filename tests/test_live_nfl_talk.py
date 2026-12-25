@@ -1,0 +1,75 @@
+"""Live NFL conversation: legs from the live box-score file, chances from the similar-spot player model, same-team legs linked."""
+import json
+
+from syndicate.features.scenario import live_nfl_talk as N
+
+GAME = {"event_id": "G1", "home": "Chicago Bears", "away": "Green Bay Packers", "period": 3, "clock_seconds": 657, "home_pts": 7, "away_pts": 10, "final": False, "state": "in",
+        "players": [
+            {"name": "Jordan Love", "side": "away", "team": "GB", "att": 22, "comp": 12, "pass_yds": 150, "pass_td": 1},
+            {"name": "Matthew Golden", "side": "away", "team": "GB", "rec": 3, "rec_yds": 48, "tgt": 4},
+            {"name": "Christian Watson", "side": "away", "team": "GB", "rec": 2, "rec_yds": 38, "tgt": 4},
+            {"name": "Jonnu Smith", "side": "away", "team": "GB", "rec": 5, "rec_yds": 35, "tgt": 5},
+            {"name": "Kyle Monangai", "side": "home", "team": "CHI", "car": 8, "rush_yds": 36}]}
+
+
+def say(text, st, w):
+    it = N.understand(text, st, w)
+    b, st2, ok = N.reply(it, st, w)
+    return it, " ".join(x["text"] for x in b if x["type"] == "text"), st2, ok
+
+
+def test_three_pass_catchers_with_what_each_needs():
+    w = N.world_from_box(GAME)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith", st, w)
+    assert it["intent"] == "build" and ok and len(st["legs"]) == 3
+    assert "needs" in t and "targets" in t and "breaks even at" in t and "Untested" in t
+    assert {l["player"] for l in st["legs"]} == {"Matthew Golden", "Christian Watson", "Jonnu Smith"}
+
+
+def test_legs_are_linked_not_independent_for_same_team_receivers():
+    w = N.world_from_box(GAME)
+    legs = [N.make_leg(w["players"]["christian watson"], "rec", 2.5), N.make_leg(w["players"]["matthew golden"], "rec", 3.5)]
+    tn = N.numbers(legs, w)
+    assert tn["joint"] is not None and tn["indep"] is not None and tn["joint"] != tn["indep"]
+
+
+def test_done_leg_and_price_verdict():
+    w = N.world_from_box(GAME)
+    st = N.new_state()
+    it, t, st, ok = say("I played Watson 2+ catches, Smith 5+ catches", st, w)
+    assert it["intent"] == "placed" and "made" in t
+    it, t, st, ok = say("I got +300 with the boost", st, w)
+    assert st["price_seen"] == 300 and st["price_boosted"] is True and "before the boost" in t
+
+
+def test_unread_message_is_flagged():
+    w = N.world_from_box(GAME)
+    it, t, st, ok = say("sing me a song", N.new_state(), w)
+    assert not ok and len(t) < 300
+
+
+def test_endpoint_picks_a_live_game_from_the_box_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("SYNDICATE_ASK_TALK", "on")
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "live_box_nfl.json").write_text(json.dumps({"games": {"G1": GAME}}))
+    from syndicate.app import app
+    r = app.test_client().post("/api/ask/talk", json={"text": "live ticket packers bears, three pass catchers Watson Golden Smith", "state": None}).get_json()
+    assert r["ok"] and r["state"]["sport"] == "nfl_live" and len(r["state"]["legs"]) == 3
+
+
+def test_box_file_writer_reads_an_espn_football_summary():
+    import importlib.util, pathlib
+    spec = importlib.util.spec_from_file_location("wlbn", pathlib.Path(__file__).resolve().parents[1] / "scripts" / "write_live_box_nfl.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    d = {"header": {"competitions": [{"status": {"period": 3, "displayClock": "11:37", "type": {"completed": False, "state": "in"}},
+                                      "competitors": [{"homeAway": "home", "score": "7", "team": {"id": "3", "displayName": "Chicago Bears", "abbreviation": "CHI"}},
+                                                      {"homeAway": "away", "score": "10", "team": {"id": "9", "displayName": "Green Bay Packers", "abbreviation": "GB"}}]}]},
+         "boxscore": {"players": [{"team": {"id": "9"}, "statistics": [
+             {"name": "passing", "keys": ["completions/passingAttempts", "passingYards", "passingTouchdowns", "interceptions"], "athletes": [{"athlete": {"displayName": "Jordan Love"}, "stats": ["12/22", "150", "1", "2"]}]},
+             {"name": "receiving", "keys": ["receptions", "receivingYards", "receivingTouchdowns", "receivingTargets"], "athletes": [{"athlete": {"displayName": "Matthew Golden"}, "stats": ["3", "48", "1", "4"]}]}]}]}}
+    g = m.game_from_summary(d)
+    assert g["clock_seconds"] == 697 and g["home_pts"] == 7 and g["state"] == "in"
+    love = next(p for p in g["players"] if p["name"] == "Jordan Love"); golden = next(p for p in g["players"] if p["name"] == "Matthew Golden")
+    assert love["att"] == 22 and love["pass_yds"] == 150 and golden["rec"] == 3 and golden["tgt"] == 4 and golden["side"] == "away"

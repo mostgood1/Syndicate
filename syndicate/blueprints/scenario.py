@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import os
 import threading
 import time
@@ -351,6 +352,54 @@ def _nba_talk(body: dict, text: str, tap: str | None, state: dict | None):
     return {"state": st2, "blocks": blocks}, ok
 
 
+def _nfl_box_games() -> list[dict]:
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        doc = json.loads((Path(data_root()) / "scenario" / "live_box_nfl.json").read_text(encoding="utf-8"))
+        out = []
+        for eid, g in (doc.get("games") or {}).items():
+            out.append({**g, "event_id": eid})
+        return out
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _nfl_live_game(text: str, state: dict | None) -> dict | None:
+    """A game on the live NFL box-score file that is in progress and named in the text (or already in the conversation)."""
+    games = [g for g in _nfl_box_games() if not g.get("final") and g.get("state") == "in"]
+    if (state or {}).get("sport") == "nfl_live":
+        eid = ((state or {}).get("game") or {}).get("event_id")
+        return next((g for g in _nfl_box_games() if g["event_id"] == eid), None)
+    t = " " + re.sub(r"[^a-z ]", " ", (text or "").lower()) + " "
+    for g in games:
+        if all(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"])) or (re.search(r"\b(live|in.?play|right now|pass catchers?)\b", t) and any(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"]))):
+            return g
+    return None
+
+
+def _nfl_live_talk(game: dict, text: str, tap: str | None, state: dict | None):
+    from syndicate.features.scenario import live_nfl_talk as NL
+    st = state if (state or {}).get("sport") == "nfl_live" else None
+    w = NL.world_from_box(game)
+    ev = {"event_id": game["event_id"], "home": game["home"], "away": game["away"]}
+    w["event"]["event_id"] = game["event_id"]
+    if tap == "follow":
+        blocks, st2 = NL.follow(st or {}, w)
+        return {"state": st2 or st, "blocks": blocks, "quiet": not blocks}, True
+    base = st or NL.new_state(ev)
+    base["game"] = ev
+    intent = NL.understand(text, base, w)
+    blocks, st2, ok = NL.reply(intent, base, w)
+    if not ok:
+        _log_miss("ask_talk_miss", text, st, {"intent": intent.get("intent"), "sport": "nfl_live"})
+    if st2.get("legs") and intent["intent"] in ("build", "open", "set_legs", "swap", "placed", "price"):
+        tn = NL.numbers(st2["legs"], w)
+        _log({"v": 1, "kind": "ask_talk_nfl_live", "at": datetime.now(timezone.utc).isoformat(), "text": text, "event": ev["event_id"], "state": w["state"],
+              "legs": [{"player": l["player"], "stat": l["stat"], "side": l["side"], "line": l["line"], "p": s["p"]} for l, s in zip(st2["legs"], tn["statuses"])],
+              "joint": tn["joint"], "indep": tn["indep"], "price": st2.get("price_seen"), "boosted": st2.get("price_boosted")})
+    return {"state": st2, "blocks": blocks}, ok
+
+
 def _is_nba_message(text: str, state: dict | None) -> bool:
     if (state or {}).get("sport") == "nba":
         return True
@@ -374,6 +423,16 @@ def ask_talk():
     state = body.get("state") if isinstance(body.get("state"), dict) else None
     if tap == "ping":
         return jsonify({"ok": True, "enabled": True, "state": state, "blocks": [{"type": "fallthrough"}]})
+    if (state or {}).get("sport") == "nfl_live" or (text and (state or {}).get("sport") != "nba" and not _is_nba_message(text, state) and _nfl_live_game(text, state)):
+        g = _nfl_live_game(text, state)
+        if g:
+            try:
+                res, ok = _nfl_live_talk(g, text, tap, state)
+            except Exception as exc:  # noqa: BLE001
+                print(f"ASK_TALK_NFL_LIVE_FAILED {type(exc).__name__}: {exc}", flush=True)
+                _log_miss("ask_talk_error", text, state, {"error": f"{type(exc).__name__}: {exc}", "sport": "nfl_live"})
+                return jsonify({"ok": False, "error": "The live conversation hit an error; nothing was priced."}), 500
+            return jsonify({"ok": True, "enabled": True, **res})
     if _is_nba_message(text, state) or (state or {}).get("sport") == "nba":
         try:
             res, ok = _nba_talk(body, text, tap, state)
