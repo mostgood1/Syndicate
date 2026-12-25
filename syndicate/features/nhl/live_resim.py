@@ -910,11 +910,71 @@ def _histogram(values: Sequence[int]) -> dict[str, int]:
     return out
 
 
+# LIVE PERIOD STATE, DEFAULT OFF (lane nhl-live-period-state, 2026-12-24; the cell the 12-24 strict read passed, see
+# `.syndicate/findings_2026-12-04_nhl_period_lines.md`). ABSENT = OFF: off, the lane carries no `livePeriodState` and every
+# byte served is as before. Display data for the live rail's period-totals cell; nothing here prices or ranks anything.
+# Read from the score row this tick already fetched (`goals`: one entry per goal with `period` and `timeInPeriod`), so no
+# extra request. Field names agreed with the live rail owner:
+#   period                 current period, 1..3 (regulation only; otherwise the key is absent)
+#   secondsLeft            seconds left in the period (the state's clock)
+#   goalsThisPeriod        goals scored so far in this period, both clubs
+#   goalsThisPeriodHome / goalsThisPeriodAway
+#   secondsSinceLastGoal   GAME-clock seconds since the last goal (since puck drop if there is none). A game clock stops for
+#                          whistles, so this is never LARGER than the wall-clock gap: a rule "at least 180" is conservative.
+#   asOf                   the state's as_of
+LIVE_PERIOD_STATE_ENV = "SYNDICATE_NHL_LIVE_PERIOD_STATE"
+
+
+def live_period_state_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    raw = str((os.environ if env is None else env).get(LIVE_PERIOD_STATE_ENV, "")).strip().lower()
+    return raw in {"1", "on", "true", "yes"}
+
+
+def _goal_elapsed_seconds(goal: Mapping[str, Any]) -> Optional[int]:
+    period = _as_int(goal.get("period"))
+    if period is None:
+        pd = goal.get("periodDescriptor")
+        period = _as_int(pd.get("number")) if isinstance(pd, Mapping) else None
+    within = _parse_clock_seconds(goal.get("timeInPeriod"))   # elapsed in the period, "05:18" -> 318
+    if period is None or period < 1 or within is None:
+        return None
+    return (period - 1) * _PERIOD_SECONDS + within
+
+
+def live_period_state(row: Mapping[str, Any], state: NhlLiveGameState) -> Optional[dict[str, Any]]:
+    """The `livePeriodState` dict for a game in play in regulation, or None (off, intermission, overtime, unreadable)."""
+    if not live_period_state_enabled() or state.intermission_after_period or not 1 <= int(state.period) <= _REGULATION_PERIODS:
+        return None
+    goals = row.get("goals") if isinstance(row, Mapping) else None
+    if not isinstance(goals, (list, tuple)):
+        return None
+    home = row.get("homeTeam") if isinstance(row.get("homeTeam"), Mapping) else {}
+    home_abbrev = str(home.get("abbrev") or "").strip().upper()
+    period = int(state.period)
+    in_period = [g for g in goals if isinstance(g, Mapping) and (_as_int(g.get("period")) == period)]
+    elapsed_all = [e for e in (_goal_elapsed_seconds(g) for g in goals if isinstance(g, Mapping)) if e is not None]
+    if len(elapsed_all) != len([g for g in goals if isinstance(g, Mapping)]):
+        return None          # a goal we cannot place in time: say nothing rather than guess
+    now_elapsed = (period - 1) * _PERIOD_SECONDS + (_PERIOD_SECONDS - int(state.clock_seconds))
+    last = max(elapsed_all) if elapsed_all else 0
+    home_n = sum(1 for g in in_period if home_abbrev and str(g.get("teamAbbrev") or "").strip().upper() == home_abbrev)
+    return {
+        "period": period,
+        "secondsLeft": int(state.clock_seconds),
+        "goalsThisPeriod": len(in_period),
+        "goalsThisPeriodHome": home_n,
+        "goalsThisPeriodAway": len(in_period) - home_n,
+        "secondsSinceLastGoal": max(0, now_elapsed - last),
+        "asOf": state.as_of,
+    }
+
+
 def build_game_lens(
     state: Optional[NhlLiveGameState],
     result: dict[str, Any] | NhlResimRefusal,
     *,
     live_state_as_of: str = "",
+    period_state: Optional[Mapping[str, Any]] = None,
 ) -> list[dict[str, Any]]:
     """The `gameLens` list for one game: exactly one lane, honestly stamped.
 
@@ -938,6 +998,8 @@ def build_game_lens(
 
     assert state is not None  # a result implies a state
     lane = _live_lane(state, result, live_state_as_of=live_state_as_of)
+    if period_state:
+        lane["livePeriodState"] = dict(period_state)    # default off: `live_period_state` returns None unless the env key is on
     if state.intermission_after_period:
         # INTERMISSION RESUME (switch on only, so `off` publishes no such key): the scoreboard is between periods and
         # this number is the start of the next one. Lane-level, so no pricer reads it; `reused` = from the memo.
@@ -1335,7 +1397,8 @@ def build_live_lens_snapshot(
         slots[idx] = {
             "away_name": pub_away,
             "home_name": pub_home,
-            "gameLens": build_game_lens(state, result, live_state_as_of=state.as_of),
+            "gameLens": build_game_lens(state, result, live_state_as_of=state.as_of,
+                                        period_state=live_period_state(row, state)),
         }
     out_games: list[dict[str, Any]] = [game for game in slots if game is not None]
 
