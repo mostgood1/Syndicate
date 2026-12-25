@@ -145,3 +145,26 @@ def test_alternate_spread_leg_and_shared_table_rules():
     assert m3["method"] == "blend" and "never saw" in m3["record"]
     q = T.matched_chance(T.form()["players"][T.nk("Caleb Williams")], "att", "over", 27.5)
     assert q["method"] == "role"
+
+
+def test_build_phrases_open_the_game_like_the_word_open_does():
+    for msg in ("build me a parlay for Bears Packers", "need a Bears Packers SGP", "I want a ticket for the Bears game",
+                "need something pregame that uses the boost", "give me a same game parlay"):
+        r = turn(msg, None)
+        assert r["state"]["game"]["event_id"] == "E1", msg
+        assert any(b["type"] == "legs" for b in r["blocks"]), msg
+
+
+def test_leg_count_target_and_boost_are_read_and_the_price_is_not_a_seen_price():
+    r = turn("need Bears Packers +100 3 legs, 25% boost", None)
+    st = r["state"]
+    assert st["asks"] == {"n_legs": 3, "target": 100} and st["boost"] == 0.25
+    assert st.get("price_seen") is None and len(st["legs"]) <= 3
+    r2 = turn("need a Bears Packers parlay, two legs", None)
+    assert len(r2["state"]["legs"]) <= 2 and r2["state"]["asks"]["n_legs"] == 2
+
+
+def test_a_named_ticket_is_not_taken_for_a_build_request():
+    r = turn("open Bears Packers", None)
+    r = turn("Odunze 3+, Watson 3+, under 57 is -135", r["state"])
+    assert [l["kind"] for l in r["state"]["legs"]].count("player") == 2 and r["state"]["price_seen"] == -135

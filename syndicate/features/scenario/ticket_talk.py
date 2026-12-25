@@ -18,6 +18,7 @@ from statistics import NormalDist
 from typing import Any, Callable
 
 import numpy as np
+from syndicate.features.scenario import ask_phrases as AP
 
 DATA = Path(__file__).resolve().parent / "data"
 ND = NormalDist()
@@ -612,6 +613,10 @@ def talk(text: str, state: dict | None, offers: list[dict], story: dict, games: 
     if "book" in pp:
         st["book"] = pp["book"]
     seen_this_turn = False
+    asks = build_asks(tl) if t and is_build_request(tl, parse_legs(t, teams, st.get("game")) if st.get("game") else []) else {}
+    if asks:
+        st["asks"] = asks
+        pp.pop("price", None); pp.pop("price_pair", None); pp.pop("with_boost", None)
     if "price" in pp:
         st["price_seen"] = pp["price"]
         st["price_boosted"] = bool(pp.get("with_boost", st.get("price_boosted", False)))
@@ -642,7 +647,7 @@ def talk(text: str, state: dict | None, offers: list[dict], story: dict, games: 
         game = pick_game(t, games or [], st.get("game"))
         if game is None:
             return {"state": st, "blocks": [{"type": "text", "text": "Which game? Tap one."}] + [{"type": "buttons", "items": [{"label": f"{g['away']} @ {g['home']}", "turn": f"open {g['event_id']}"} for g in (games or [])]}]}
-        st["game"] = game; st["legs"] = opening_legs(game, offers, st["book"])
+        st["game"] = game; st["legs"] = opening_legs(game, offers, st["book"], int((st.get("asks") or {}).get("n_legs") or 3))
         sl = story_lines(game, story)
         summ = ticket_summary(st, offers)
         blocks += [{"type": "text", "text": " ".join(story_text(game, story)) or " ".join(sl[:2]) or f"{game['away']} at {game['home']}."},
@@ -730,9 +735,25 @@ def merge_named(st: dict, newl: list[dict]) -> None:
         st["legs"] = [x for x in st["legs"] if x["id"] != l["id"] and not (x["kind"] == "player" and l["kind"] == "player" and x.get("player") == l.get("player") and x["stat"] == l["stat"])] + [l]
 
 
+def is_build_request(tl: str, named: list[dict]) -> bool:
+    """'build me a parlay for Bears Packers', 'need a Bears Packers SGP', 'need something pregame that uses the boost'."""
+    if named or tl.startswith(("ticket ", "keep ")) or re.search(r"\b(better|3rd|third|replace|swap|instead|keep|lock in|why|not offered|lowest|minimum)\b", tl):
+        return False
+    return AP.wants_ticket(tl)
+
+
+def build_asks(tl: str) -> dict:
+    """What a build request asks for: number of legs and a target price. A price in a build request is the payout wanted, not one seen on a book."""
+    return AP.asks_of(tl)
+
+
 def intent_of(tl: str, named: list[dict], pp: dict) -> str:
-    if tl.startswith("ticket "):
+    if tl.startswith("ticket ") and re.fullmatch(r"ticket(?: [a-z]+:[^ ]*)+", tl):
         return "ticket"
+    if re.search(r"\b(lock in|keep|leave)\b.*\b(find|another|redo|change)\b|\bonly change\b", tl):
+        return "better"
+    if is_build_request(tl, named):
+        return "open"
     if tl.startswith("keep "):
         return "better"
     if tl in ("why", "strength"):

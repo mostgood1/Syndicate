@@ -1,0 +1,601 @@
+{
+  "name": "ask-talk-1225",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {
+    "syndicate/blueprints/home.py": "d816333b340dc8c4996f23c75ea902407236a689",
+    "syndicate/features/nba/props.py": "d816333b340dc8c4996f23c75ea902407236a689",
+    "syndicate/features/nba/live_prop_label.py": "d816333b340dc8c4996f23c75ea902407236a689"
+  },
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/app.py",
+      "new_sha256": "0dcd5ddc449a38dba4e8d794578daa64c245028d59e08d4d71b734ec7a68c3d2",
+      "live_sha256": "a3ea65a5077f467bd3b4df2068cc8417fe0110369190659915fbfea4654d37eb",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/blueprints/ask_the_syndicate.py",
+      "new_sha256": "0237a1707d95ec4e2c6ddf2034151bdb1863450cb5592e6aa4a6e2d95293cfde",
+      "live_sha256": "eb46d793bc4ca5834a9f10c04a34f83608ab7e91c5d5985d2b88189af97121dc",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/blueprints/most_likely.py",
+      "new_sha256": "32899131e1c31b29c4b8fe1c42fa3f8f092f10529a480825b49e7a08487c5e4a",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/blueprints/scenario.py",
+      "new_sha256": "3216064a59fbf2559f1cf73a6dda902cbc79a81319b8f5553dea7364fab4c2f5",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/__init__.py",
+      "new_sha256": "93013f9cc834a89839fb725a8caa4cde80abb2fc930bd4d477c1934df728f792",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/angle_features.py",
+      "new_sha256": "fc53cb48f5a2c72478ec59c2264d56b3c428dab9a640e5401d9c3cf1f20a9372",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": false
+    },
+    {
+      "path": "syndicate/features/scenario/angles.py",
+      "new_sha256": "1263642b6047f298368d9841538a03261ce21871b920fdca9fb00355d19081cc",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/answer.py",
+      "new_sha256": "e5a9274cdb9da42d2c2c0dc9a0bbe460aa63d465a8063657ec9bc8dfd76af57f",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/board.py",
+      "new_sha256": "f686660f56718330c4b2f25e9ed3e03361f304dd934b0706f407c09c4c946232",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/data/nba_similar_index.json",
+      "new_sha256": "f280fbc4cd66f895babbc26b336ce557b772e68ca3f02197def55cc8d29744c8",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/features/scenario/data/nfl_angles_current.json",
+      "new_sha256": "a8e590b34467a200c89483d97800597db58ee0522cd15ad0550a6144ee31e363",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/features/scenario/data/nfl_angles_live_fit.json",
+      "new_sha256": "96e03a21cd00964029ec58400f50df18afae5ac78721c1eca0863c360650946c",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/features/scenario/data/nfl_player_index.npz",
+      "new_sha256": "5aee6c75c4401838c84f2703ce5c2d7307f4470a1db6d5f185fb1baf0ffae598",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/features/scenario/data/nfl_similar_index.json",
+      "new_sha256": "aa003163786c7e92c83d256338728d31cc522981ea8817b084cca28f94e3525d",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/features/scenario/data/props_calibration.json",
+      "new_sha256": "d2cae946c2904c9245b140022e6544ae40df1e29691f703d6b16bb4abd7404e8",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/features/scenario/front_router.py",
+      "new_sha256": "a6af9b5f91ea5f1f2cd85bc1af9a6a0475f8c3080421df9f1b1392113abc3e96",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/market.py",
+      "new_sha256": "f05919c66054062fcb5cc2b99c319ce7cf057577f57f857040d0abf48d7c7eaf",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/nba_live.py",
+      "new_sha256": "0c79f73a63f9b9e67b76ba7eeea1e46f081c8acbdf28ac20f8b87f8d112309b6",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/parse.py",
+      "new_sha256": "3e175f46e08bb53d37a6c24af5faba46efefb68be7d683f2f1d3d9ba5ff547dc",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/pregame.py",
+      "new_sha256": "0f0f403521b74c9f983457ca84baf848ce48f7c186c04f899b39ab86d4b909eb",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/props.py",
+      "new_sha256": "f47f48cf24b4588ca4ed68b45cb2e00bf1ab70763621b9c5e8e497371954117f",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/props_answer.py",
+      "new_sha256": "220077b6b2f68ef00ec067669c6c20b19a2b6d940358b6942531d6de51b919a0",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/scouting.py",
+      "new_sha256": "3c9e527763107e969f5139be95cdc0e63cf5be508791cdc97e1d21e68d607bbc",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/similar.py",
+      "new_sha256": "a8c0708f581c8e4b3d63eab6280d8143051c67f32700e90aa66cb0a79d0002b7",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/sources.py",
+      "new_sha256": "e2ff535fc9a73fdee476b3fa6a77b331deeaafed12fe048049bf133898fcf619",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/state.py",
+      "new_sha256": "91ec2c79b57975e82582f0c79f3fb1a58e448df9734c67974206c42e985d78ee",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/teams.py",
+      "new_sha256": "efc438e98e3d2764a0928ad4ed3fd3e41d859ab7d25232ccbfa71f55a66e5cd7",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/tonight.py",
+      "new_sha256": "becb4b2d088d64b58f0236113cc6f72f58f65a843b7793c61f73e1a75a5f165c",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/shared/factor_lines.py",
+      "new_sha256": "ebf9fb179d6cac6103ca98e4343f4668f5c8fcb983bdb3a195f41d04b4006905",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/shared/most_likely.py",
+      "new_sha256": "cf63086151908aec9862dc948e26d6ef0231c06f9e66c413a2f4679fea487af6",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ],
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. New, read-only code: the proof test imports the three blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import adds under 80 MB. The question-box front router stays off (SYNDICATE_ASK_FRONT_ROUTER absent).",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/shared/most_likely_history.json",
+      "new_sha256": "263aae0913f0b0ca31034f574a0ecd711d8644943674f5be8babb96dd26c470d",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/features/shared/our_chance_model.json",
+      "new_sha256": "225f6c70b350c08d33c3cfa5d79c4ff782a9470b6fe9e0f855f7f8e758478125",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/static/scenario/ask.js",
+      "new_sha256": "5870ba70134265db683bbfb23fcafc71af91f8e84bad7961fcf4dda5a6c63bbe",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/static/scenario/scenario.css",
+      "new_sha256": "55883e13f0ee6e2fcdc8d63b82b518cb42f49d12ac9dec10bdca1d5f41977067",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/static/scenario/scenario.js",
+      "new_sha256": "f52dea7516323418877802a10d9d11400bc5431f25f96ee2036d858726337fca",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/static/shared/ask_bar.js",
+      "new_sha256": "2d741e3d935c9e391ab107580f79641f6d91fe807097656feecf0fa3d519ae9f",
+      "live_sha256": "64b838bfb7008f71cbb7adbccc8d007dd9a362093d69e9bf6cebc70963dc68f7",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/templates/most_likely.html",
+      "new_sha256": "32467e26f22185623c9fe9bba3ddb819ac8121835e51fa83066de2c7c84ccd73",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/templates/scenario/ask.html",
+      "new_sha256": "a16eb84d901f370f27c90f96ece19e37fd675387616a2ab25f5d26fe6bb14ffd",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/templates/scenario/scenario.html",
+      "new_sha256": "69a053ecab737f0de5438e83a547e36eb7280f52690316c145b8c49f6d460e14",
+      "live_sha256": "absent",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/templates/shared/_home_dashboard.html",
+      "new_sha256": "f341837f9157870784cdab7f8e83383d1f633fbc2badb4904fe2c1e5781ec0c2",
+      "live_sha256": "3e38e82abd2d96bab1c9fbadb9db08a07bde4b73f8b71b083c3bf36c5e0c39ec",
+      "after_bundles": [
+        "pages-1225"
+      ]
+    },
+    {
+      "path": "syndicate/features/scenario/ticket_talk.py",
+      "new_sha256": "f19c2297a8dd810f0c4bc29d7be770f49083f37f69f054755d74b844d6e2556b",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Read-only code: nothing is opened or written at import, and the talk route is off unless the data-root switch file or SYNDICATE_ASK_TALK is on.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/ticket_sources.py",
+      "new_sha256": "ce53bead905d69a046322d53f101d27a68ebfd05f1cae286d25f90b887af0d2e",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Read-only code: nothing is opened or written at import, and the talk route is off unless the data-root switch file or SYNDICATE_ASK_TALK is on.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/live_nba_talk.py",
+      "new_sha256": "6f534822b19d9b8adb5bd8cf027cc5faae3efb9bb1afde803433f6a7d9e77441",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Read-only code: nothing is opened or written at import, and the talk route is off unless the data-root switch file or SYNDICATE_ASK_TALK is on.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/live_nba_sources.py",
+      "new_sha256": "21cccdda473b0b7b9f8c96970730f4cfc7adb18a6565bbe33c4bbc9838aa80da",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Read-only code: nothing is opened or written at import, and the talk route is off unless the data-root switch file or SYNDICATE_ASK_TALK is on.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/live_nfl_talk.py",
+      "new_sha256": "4ffe353d717efe5b35e6ff3dde9572a6cc6ac539ae5dd453653cb5501fdf9142",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Read-only code: nothing is opened or written at import, and the talk route is off unless the data-root switch file or SYNDICATE_ASK_TALK is on.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/ask_phrases.py",
+      "new_sha256": "35883fa66eaf10ec5b5536f7c0a0ca5d4c3e4ae63194e71ec847db54d6841bcc",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Read-only code: nothing is opened or written at import, and the talk route is off unless the data-root switch file or SYNDICATE_ASK_TALK is on.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/data/nfl_flow_pass_rate.json",
+      "new_sha256": "d1d2752b5ed42000117e05612706e8663de7c97e2cb7f1a6e5248f50e8520176",
+      "live_sha256": "absent"
+    },
+    {
+      "path": "syndicate/features/scenario/data/nfl_margin_resid.json",
+      "new_sha256": "664f5f89c211245d321cdd4d0a7491b40da034e973800e979cf442fec6a32636",
+      "live_sha256": "absent"
+    },
+    {
+      "path": "syndicate/features/scenario/data/nfl_method_test.json",
+      "new_sha256": "9c7f84e26815913923bfdeb88031237e13cebb5fb6575408b96d32bd809802fe",
+      "live_sha256": "absent"
+    },
+    {
+      "path": "syndicate/features/scenario/data/nfl_player_form.json",
+      "new_sha256": "977256a2d08926d81222cc4ec3b954dbf18cfd19fa23405c01fa2c46a4e862b7",
+      "live_sha256": "absent"
+    },
+    {
+      "path": "syndicate/features/scenario/data/nfl_role_matches.json",
+      "new_sha256": "2bec600213764569bb4f249fd1d9394e8bb89d2beaa27df041ceafd882af45c2",
+      "live_sha256": "absent"
+    },
+    {
+      "path": "syndicate/features/scenario/data/nfl_team_form.json",
+      "new_sha256": "e3d3d80829e1bd5acd96dff7f69cc73a1e27210e9821e2b63cb91a93269cc05f",
+      "live_sha256": "absent"
+    },
+    {
+      "path": "syndicate/features/scenario/data/ticket_tables_nfl.json",
+      "new_sha256": "ae5199b8e0886f9b67617e8dd7b86ede02f3fcebf4b7a51141c738f0cf35e4a9",
+      "live_sha256": "absent"
+    }
+  ]
+}
