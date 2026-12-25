@@ -409,3 +409,14 @@ def test_placed_endpoint_posts(tmp_path, monkeypatch):
     app.register_blueprint(most_likely_bp)
     r = app.test_client().post("/api/most-likely/placed", json={"legs": [{"sport": "nba", "pick": "x", "p": 0.5}]})
     assert r.status_code == 200 and r.get_json()["ok"]
+
+
+def test_missing_files_show_empty_and_never_read_a_grid(monkeypatch, tmp_path):
+    from syndicate.features.shared import book_grid_artifact as bga
+
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path / "root"))
+    monkeypatch.setenv("SYNDICATE_MOST_LIKELY_WEB_GRID", "on")  # even with the grid read switched on, a missing file must not be read
+    called = []
+    monkeypatch.setattr(bga, "read_book_grid_artifact", lambda *a, **k: called.append(a) or {"rows": []})
+    out = ml.most_likely(sports=["nba"], dates=["2026-12-25"], min_prob=0.5)
+    assert out["picks"] == [] and out["recommendations"] == [] and not called

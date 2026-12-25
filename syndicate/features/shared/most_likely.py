@@ -448,7 +448,7 @@ def _load_sport(sport: str, dates: list[str]) -> list[dict[str, Any]]:
                 grid_ok = os.environ.get("SYNDICATE_MOST_LIKELY_WEB_GRID", "off").strip().lower() in ("on", "1", "true", "yes")
                 too_big = book_grid_artifact_path(sport, date_str).stat().st_size > MAX_WEB_GRID_BYTES
             except OSError:
-                too_big = False
+                too_big, grid_ok = False, False  # no grid file: show EMPTY (or the sheet below), never a read attempt
             grid = None if (too_big or not grid_ok) else read_book_grid_artifact(sport, date_str)
             rows = build_candidates(list(grid.get("rows") or []), sport) if grid else []
             del grid
