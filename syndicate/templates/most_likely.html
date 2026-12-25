@@ -51,7 +51,7 @@
 <body>
 <header>
   <h1>Parlay builder</h1>
-  <div class="sub">Main lines only. A leg's chance is the books' no-vig price, the one number tested as honest. Our own data (form, minutes, matchup, sim) is shown as support or a warning, and legs it leans against are kept out of the suggested parlays. Pregame. Display only.</div>
+  <div class="sub">Main lines only. A leg's chance is the books' no-vig price, the one number tested as honest. Our own data (form, minutes, matchup, sim) is shown as support or a warning, and where it is less sure than the price the leg is flagged. Pregame. Display only.</div>
 </header>
 {% if not enabled %}
 <main><div class="nobet"><h2>This page is switched off</h2><div class="sub">SYNDICATE_MOST_LIKELY=off.</div></div></main>
@@ -103,7 +103,7 @@
   function weakHtml(legs) {
     if (legs.length < 2) return "";
     const w = legs.reduce((a, p) => (p.p < a.p ? p : a), legs[0]);
-    const alt = picks.filter((p) => p.p > w.p && !chosen.has(key(p)) && !legs.some((x) => x !== w && x.sport === p.sport && x.event_id === p.event_id && (x.player || p.player ? x.player === p.player : true)) && p.support !== "against")[0];
+    const alt = picks.filter((p) => p.p > w.p && !chosen.has(key(p)) && !legs.some((x) => x !== w && x.sport === p.sport && x.event_id === p.event_id && (x.player || p.player ? x.player === p.player : true)))[0];
     let run = 1; const steps = [...legs].sort((a, b) => b.p - a.p).map((p, i) => { run *= p.p; return `${i + 1} ${i ? "legs" : "leg"} ${pc(run)}`; });
     return `<div class="meta">Each leg you add: ${steps.join(" → ")}. Weakest: ${esc(w.pick)} (${pc(w.p)}).${alt ? ` Swap idea: ${esc(alt.pick)} (${pc(alt.p)}).` : ""}</div>`;
   }
@@ -158,7 +158,7 @@
       return `<div class="pick"><div class="pct">${Math.round(p.p * 100)}%<small>chance</small></div>
         <div><div class="what">${esc(p.pick)}${sim}</div>
         <div class="meta">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · ${esc(when(p.commence_time))} · ${FAM[p.family]}${p.rungs_in_ladder > 1 ? ` · most likely of ${p.rungs_in_ladder} lines` : ""}${p.sim_note ? " · " + esc(p.sim_note) : ""}</div>
-        <div class="meta">Chance = books' no-vig price (${p.books} books). <span class="${p.support === "against" ? "low" : ""}">${p.support === "against" ? "<b>Warning.</b> " : ""}${esc(p.support_note || "")}</span></div>
+        <div class="meta">Chance = books' no-vig price (${p.books} books). <span class="${p.support === "against" ? "low" : ""}">${p.support === "against" ? "<b>Note.</b> " : ""}${esc(p.support_note || "")}</span></div>
         <div class="price">${price}. ${hist}</div>
         <label class="leg"><input type="checkbox" data-k="${esc(key(p))}"${chosen.has(key(p)) ? " checked" : ""}> Add to parlay</label></div></div>`;
     }).join("") || `<div class="nobet"><h2>Nothing in this range right now</h2><div class="sub">Lower the minimum chance, pick more sports or games, or choose any book.</div></div>`;

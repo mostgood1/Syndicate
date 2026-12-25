@@ -125,7 +125,7 @@ def support_of(c: Mapping[str, Any]) -> tuple[str, str]:
         return "none", "Our data has no proven read on this kind of leg yet; the chance is the books' price."
     gap = d - c["p"]
     if gap <= -SUPPORT_GAP:
-        return "against", f"Our data is less sure ({round(d * 100)}% vs the books' {round(c['p'] * 100)}%). Legs like this have hit less than the price."
+        return "against", f"Our data is less sure ({round(d * 100)}% vs the books' {round(c['p'] * 100)}%). Worth a second look; on all priced NBA lines this has not been shown to change how often a leg hits."
     if gap >= SUPPORT_GAP:
         return "supports", f"Our data agrees and is a bit more sure ({round(d * 100)}% vs {round(c['p'] * 100)}%). Not shown to beat the price."
     return "neutral", f"Our data agrees with the books ({round(d * 100)}% vs {round(c['p'] * 100)}%)."
@@ -481,7 +481,8 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
     # market have no proven our-data chance is listed separately as "not enough proof yet"; a missing or old price never removes a leg.
     # DESIGN 2026-12-25 (coordinator, after the NBA tests): no tested model beats the no-vig price, so the CHANCE a leg is ranked and combined on
     # is the books' no-vig consensus (`p`, shown to be calibrated). Our data is shown as SUPPORT or a WARNING (`support`), and legs our data leans
-    # against are held out of the suggested tickets (hypothesis H1, to be confirmed on the closed test window).
+    # against are only flagged: the first signal (legs hit 12 points under their price) came from the cheat sheet's own picks and vanished on all
+    # priced lines (-1.4 pts, CI -6.3..+3.3), so nothing is held out on it.
     for c in picked:
         c["data_p"] = c.get("our_p")
         c["our_p"] = c["p"]
@@ -522,7 +523,7 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
         c["gap_vs_books_pts"] = round(100 * (c["our_p"] - c["p"]), 1)
         c["disagree"] = None
         items.append(c)
-    pool = [dict(c, history=history_for(c["family"], c["p"], c["sport"])) for c in best.values() if c.get("support") != "against"]
+    pool = [dict(c, history=history_for(c["family"], c["p"], c["sport"])) for c in best.values()]
     n_games = len({(c["sport"], c["event_id"]) for c in pool})
     seen_u, unproven_items = set(), []
     for c in sorted(unproven, key=lambda c: (str(c["commence_time"]), c["matchup"], -c["p"])):
@@ -630,7 +631,7 @@ def ticket_help(legs: list[Mapping[str, Any]], picks: list[Mapping[str, Any]], n
     swap = None
     keys = {leg_key(x) for x in legs}
     for c in sorted(picks, key=lambda x: -x["p"]):
-        if leg_key(c) in keys or c["p"] <= weakest["p"] or c.get("support") == "against":
+        if leg_key(c) in keys or c["p"] <= weakest["p"]:
             continue
         if any(_conflicts(c, x) for x in rest):
             continue

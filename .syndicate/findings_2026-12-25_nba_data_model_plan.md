@@ -22,3 +22,17 @@ Hypotheses fixed for the FINAL test (2026-12-11..24, closed):
 - H2 (over tax): over legs hit about 3 points below the no-vig price, unders at the price. Pre-test: overs .474 vs .504 (n=3,526); unders .503 vs .500.
 - H3: no positive situation is claimed. Weakest: overs with key teammate out last game (-4.4, CI [-9.3,-0.3] before 16-test correction), overs after 4+ days rest (-5.7). Corrected for 16 tests, none passes; they stay as a watch list, not rules.
 - Not claimed: any edge to the OVER or any leg our model likes more than the price (z > 0.2 buckets: hit .553 vs price .539, n=1,176 = nothing).
+
+## Addendum 2 (before the final window): the "-12 points" signal does NOT survive on all priced lines
+
+The 206 flagged legs were rows of the cheat sheet's own pool (the sheet picks a side per player; only 1,004 of 5,842 lines had both sides in it), so they were
+"sheet picks our model dislikes", not an unselected population. Re-run on EVERY priced NBA main line (`pull_nba_prop_quotes.py` + `nba_universe.py`: both sides,
+median de-vigged over 2+ books, one pregame quote >= 5 min before tip, 39,964 legs, 2,910 player-games, 31 days, same walk-forward model):
+- z <= -0.5 (side we dislike): n=984, hit .449 vs price .463, gap -1.4 pts, date-bootstrap CI [-6.3, +3.3]; one leg per player-game n=531: gap -1.0 [-4.9, +3.1].
+- z >= +0.5 (side we like = the opposite side): n=984, hit .551 vs .537, gap +1.4 [-3.5, +6.3]; ROI at the best recorded price -0.9%. Dedup n=531: +1.0 [-3.2, +4.8], ROI -1.7%.
+- z <= -0.7 / >= +0.7: +3.1 / -3.1 pts, intervals +-9 to 14 pts, signs flip between the two tails: noise.
+- Overs hit .489 vs priced .498 (n=19,982), unders .511 vs .502; ROI at best price: overs -4.8%, unders -1.5%. A small over tax (-0.9 pts, about 2.6 SE), not the -3 pts of the sheet pool.
+Cuts tried in this step: z thresholds -0.3/-0.5/-0.7 (and mirrors) x 3 time blocks x dedup; plus the 4 thresholds and 8 situations earlier = about 40 looks in all.
+Verdict: H1 (warning) is WITHDRAWN as a general rule; it was a property of the sheet's own picks. The page now only flags and no longer drops legs on it.
+Claims left for the closed final window (2026-12-11..24, all priced lines, one leg per player-game): (A) back the side our data likes: expect no gap (null); (B) overs about 1 point under price.
+Anything else found there is reported as exploratory.

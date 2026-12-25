@@ -306,7 +306,7 @@ def test_chance_is_the_books_no_vig_price_and_our_data_is_support_only():
     assert pick["our_p"] == pick["p"] and pick["support"] == "none" and "no proven read" in pick["support_note"]
 
 
-def test_support_labels_and_against_legs_stay_out_of_tickets():
+def test_support_labels():
     base = {"p": 0.7}
     assert ml.support_of(dict(base, data_p=0.6))[0] == "against"
     assert ml.support_of(dict(base, data_p=0.76))[0] == "supports"
