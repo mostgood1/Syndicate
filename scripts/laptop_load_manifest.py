@@ -118,6 +118,9 @@ def validate(manifest: Mapping[str, Any]) -> list[str]:
         live = str(entry.get("live_sha256") or "")
         if live != ABSENT and not SHA256.match(live):
             errors.append(f"{path}: live_sha256 must be 64 hex or 'absent'")
+        after = entry.get("after_bundles") or []
+        if not isinstance(after, list) or any(not re.fullmatch(r"[A-Za-z0-9._-]+", str(a)) for a in after):
+            errors.append(f"{path}: after_bundles must be a list of bundle names")
         if path.endswith(".py") and not isinstance(entry.get("worker_imported"), bool):
             errors.append(f"{path}: a .py needs worker_imported true/false")
         if entry.get("worker_imported"):
@@ -258,6 +261,22 @@ def _make_git_checkout(dest: Path) -> None:
         subprocess.run(["git", "-C", str(dest), *args], check=True, capture_output=True, env=env)
 
 
+def after_bundle_hashes(repo: Path, commit: str, entry: Mapping[str, Any]) -> set[str]:
+    """The bytes this file has once an EARLIER bundle (named in `after_bundles`) is loaded: that bundle's own new_sha256 for the path, read from
+    the same commit. A file may therefore be loaded either before or after that bundle, and any other live state is still refused."""
+    out: set[str] = set()
+    for name in entry.get("after_bundles") or []:
+        raw = blob(repo, commit, f"{bundle_dir(str(name))}/manifest.json")
+        if raw is None:
+            continue
+        try:
+            other = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            continue
+        out |= {str(f["new_sha256"]) for f in other.get("files", []) if f.get("path") == entry.get("path")}
+    return out
+
+
 def plan(repo: Path, commit: str, manifest: Mapping[str, Any], live_root: Path) -> dict[str, Any]:
     """What a load would do and every reason it could not. Reads only."""
     problems: list[str] = []
@@ -277,13 +296,14 @@ def plan(repo: Path, commit: str, manifest: Mapping[str, Any], live_root: Path) 
         live_file = live_root / path
         live = live_file.read_bytes() if live_file.is_file() else None
         live_hash = sha256(live) if live is not None else ABSENT
+        accepted_live = {str(entry["live_sha256"]), *after_bundle_hashes(repo, commit, entry)}
         if live_hash == entry["new_sha256"]:
             state = "already_loaded"
-        elif live_hash == entry["live_sha256"]:
+        elif live_hash in accepted_live:
             state = "will_change" if live is not None else "will_add"
         else:
             problems.append(f"{path}: live file is neither the expected live version nor the new one: live {live_hash}, "
-                            f"expected live {entry['live_sha256']}, new {entry['new_sha256']}. Someone loaded something else; nothing changed")
+                            f"expected live {' or '.join(sorted(accepted_live))}, new {entry['new_sha256']}. Someone loaded something else; nothing changed")
             continue
         steps.append({"path": path, "state": state, "new": new, "py": path.endswith(".py"), "entry": entry})
     return {"steps": steps, "problems": problems}
@@ -393,7 +413,7 @@ def preflight(repo: Path, commit_arg: str, fetch_json: Callable[[str], Any] = gi
 # ---------------------------------------------------------------------------------------------- author side
 
 def build_manifest(repo: Path, commit: str, name: str, paths: list[str], base_commit: str, overlays: Mapping[str, str],
-                   betting_change: bool, worker_notes: Mapping[str, Mapping[str, str]]) -> dict[str, Any]:
+                   betting_change: bool, worker_notes: Mapping[str, Mapping[str, str]], after_bundle: str = "") -> dict[str, Any]:
     """Hashes come from git. `commit` is where the new bytes are taken from (a branch tip is fine: the bytes are then COMMITTED into the
     bundle, so what is reviewed is the bundle). A worker-imported .py needs worker_notes[path] = {reason, test}."""
     files: list[dict[str, Any]] = []
@@ -412,6 +432,10 @@ def build_manifest(repo: Path, commit: str, name: str, paths: list[str], base_co
             raise LoadRefused(f"{path} is not at {commit[:8]}")
         old = blob(repo, overlays.get(path, base_commit), path)
         entry: dict[str, Any] = {"path": path, "new_sha256": sha256(new), "live_sha256": sha256(old) if old is not None else ABSENT}
+        if after_bundle:
+            other = json.loads((blob(repo, commit, f"{bundle_dir(after_bundle)}/manifest.json") or b"{}").decode("utf-8") or "{}")
+            if any(f.get("path") == path for f in other.get("files", [])):
+                entry["after_bundles"] = [after_bundle]
         if path.endswith(".py"):
             entry["worker_imported"] = path in closure
             if path in closure:
@@ -548,6 +572,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     b.add_argument("--worker-note", action="append", default=[], metavar="PATH=REASON|TEST")
     b.add_argument("--test", action="append", default=[], help="a tests/ path to carry for the assembled-tree CI")
     b.add_argument("--betting-change", action="store_true")
+    b.add_argument("--after-bundle", default="", help="an earlier bundle whose bytes may already be live for the files both change")
     b.add_argument("--out", required=True, help="repo root to write loads/<name>/ into")
     b.add_argument("paths", nargs="+")
     a = sub.add_parser("assemble")
@@ -566,7 +591,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             repo = Path(args.repo)
             notes = {k: dict(zip(("reason", "test"), v.split("|", 1))) for k, v in (i.split("=", 1) for i in args.worker_note)}
             manifest = build_manifest(repo, args.commit, args.name, args.paths, args.base_commit,
-                                      dict(i.split("=", 1) for i in args.overlay), args.betting_change, notes)
+                                      dict(i.split("=", 1) for i in args.overlay), args.betting_change, notes, args.after_bundle)
             write_bundle(repo, args.commit, manifest, Path(args.out), args.test)
             print(json.dumps(manifest, indent=2))
         elif args.cmd == "assemble":
