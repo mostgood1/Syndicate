@@ -49,7 +49,7 @@
     ]
    },
    "note": "State travels in the browser; there is no background push to a phone yet.",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/live_nba_talk.py",
     "syndicate/features/scenario/live_nfl_talk.py"
@@ -106,7 +106,7 @@
     ]
    },
    "note": "Only 3 files mention cashout; judging an offer is built as a status line, not a full evaluator.",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/live_nba_talk.py",
     "syndicate/features/scenario/live_nfl_talk.py"
@@ -151,7 +151,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/live_nba_talk.py",
     "syndicate/features/scenario/live_nfl_talk.py"
@@ -209,7 +209,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/live_nba_talk.py",
     "syndicate/features/scenario/live_nfl_talk.py"
@@ -258,7 +258,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/live_nba_talk.py",
     "syndicate/features/scenario/live_nfl_talk.py"
@@ -316,7 +316,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/live_nba_talk.py",
     "syndicate/features/scenario/live_nfl_talk.py"
@@ -359,7 +359,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/live_nba_talk.py",
     "syndicate/features/scenario/live_nfl_talk.py"

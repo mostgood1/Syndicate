@@ -98,53 +98,6 @@
    "blind": []
   },
   {
-   "id": "MAT-003",
-   "group": "matchups",
-   "sports": [
-    "nfl",
-    "nba",
-    "nhl",
-    "mlb",
-    "ncaaf",
-    "ncaab",
-    "wnba",
-    "soccer"
-   ],
-   "phases": [
-    "pregame"
-   ],
-   "title": "Coach / play caller tendencies",
-   "phrasings": [
-    "how does the coach act when behind",
-    "fourth down tendencies",
-    "does the coach go for two",
-    "coach record against the spread",
-    "aggressive coach",
-    "timeout usage"
-   ],
-   "verbatim": [],
-   "pulls": [
-    "team"
-   ],
-   "answers_from": "coach tendencies from pbp",
-   "good_answer": "Tendency number with sample; head coach only (no play-caller source).",
-   "follow_ups": [],
-   "data": "partial",
-   "freq": 3,
-   "effort": "M",
-   "expect": null,
-   "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
-   "build_with": [
-    "syndicate/features/scenario/scouting.py",
-    "syndicate/features/scenario/data/nfl_team_form.json",
-    "syndicate/features/scenario/data/nfl_angles_current.json"
-   ],
-   "blind": [
-    "how do they play with a lead"
-   ]
-  },
-  {
    "id": "MAT-004",
    "group": "matchups",
    "sports": [
@@ -287,52 +240,6 @@
     "best matchup tonight",
     "mismatch to target"
    ]
-  },
-  {
-   "id": "MAT-007",
-   "group": "matchups",
-   "sports": [
-    "nfl",
-    "nba",
-    "nhl",
-    "mlb",
-    "ncaaf",
-    "ncaab",
-    "wnba",
-    "soccer"
-   ],
-   "phases": [
-    "pregame"
-   ],
-   "title": "Style: pace, tempo, shot profile, pass/run mix",
-   "phrasings": [
-    "how fast does {team} play",
-    "pace of play",
-    "pass heavy team?",
-    "three point rate",
-    "team that runs a lot",
-    "how do they score",
-    "play style {team}"
-   ],
-   "verbatim": [],
-   "pulls": [
-    "team"
-   ],
-   "answers_from": "team form tables",
-   "good_answer": "Numbers vs league average.",
-   "follow_ups": [],
-   "data": "have",
-   "freq": 3,
-   "effort": "S",
-   "expect": null,
-   "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
-   "build_with": [
-    "syndicate/features/scenario/scouting.py",
-    "syndicate/features/scenario/data/nfl_team_form.json",
-    "syndicate/features/scenario/data/nfl_angles_current.json"
-   ],
-   "blind": []
   }
  ]
 }

@@ -91,7 +91,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/answer.py",
     "syndicate/features/scenario/board.py",
@@ -223,7 +223,7 @@
      "turnovers (code lists it; not confirmed in feed)"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/answer.py",
     "syndicate/features/scenario/board.py",
@@ -274,7 +274,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/answer.py",
     "syndicate/features/scenario/board.py",
@@ -319,7 +319,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/answer.py",
     "syndicate/features/scenario/board.py",
@@ -416,7 +416,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/answer.py",
     "syndicate/features/scenario/board.py",
@@ -518,7 +518,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/answer.py",
     "syndicate/features/scenario/board.py",
@@ -526,52 +526,6 @@
    ],
    "blind": [
     "first team to score"
-   ]
-  },
-  {
-   "id": "GM-011",
-   "group": "game_markets",
-   "sports": [
-    "nfl",
-    "nba",
-    "nhl",
-    "mlb",
-    "ncaaf",
-    "ncaab",
-    "wnba",
-    "soccer"
-   ],
-   "phases": [
-    "pregame",
-    "live"
-   ],
-   "title": "Alternate period/half correlation (win + total)",
-   "phrasings": [
-    "{team} to win and over {line}",
-    "favorite wins and under",
-    "moneyline plus total combo",
-    "win and cover both"
-   ],
-   "verbatim": [],
-   "pulls": [
-    "game"
-   ],
-   "answers_from": "joint of margin and total (correlation)",
-   "good_answer": "Joint chance, correlation reason, the book's SGP price typed if available.",
-   "follow_ups": [],
-   "data": "partial",
-   "freq": 3,
-   "effort": "M",
-   "expect": null,
-   "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
-   "build_with": [
-    "syndicate/features/scenario/answer.py",
-    "syndicate/features/scenario/board.py",
-    "syndicate/features/scenario/data/ticket_tables_nfl.json"
-   ],
-   "blind": [
-    "team to win either half"
    ]
   }
  ]

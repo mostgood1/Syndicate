@@ -41,7 +41,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/portfolio_summary.py"
    ],
@@ -87,7 +87,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/portfolio_summary.py"
    ],

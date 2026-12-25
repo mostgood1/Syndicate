@@ -98,58 +98,13 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/shared/board_game_picks.py",
     "syndicate/features/scenario/tonight.py"
    ],
    "blind": [
     "updates"
-   ]
-  },
-  {
-   "id": "DSC-003",
-   "group": "discovery",
-   "sports": [
-    "nfl",
-    "nba",
-    "nhl",
-    "mlb",
-    "ncaaf",
-    "ncaab",
-    "wnba",
-    "soccer"
-   ],
-   "phases": [
-    "pregame"
-   ],
-   "title": "Games to avoid / traps",
-   "phrasings": [
-    "any trap games",
-    "games to stay away from",
-    "where is the market sharp",
-    "which games have no edge",
-    "what's a bad bet today"
-   ],
-   "verbatim": [],
-   "pulls": [
-    "slate"
-   ],
-   "answers_from": "no-edge list",
-   "good_answer": "Games with no edge, and why.",
-   "follow_ups": [],
-   "data": "partial",
-   "freq": 3,
-   "effort": "S",
-   "expect": null,
-   "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
-   "build_with": [
-    "syndicate/features/shared/board_game_picks.py",
-    "syndicate/features/scenario/tonight.py"
-   ],
-   "blind": [
-    "avoid tonight"
    ]
   },
   {
@@ -190,7 +145,7 @@
    "effort": "L",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/shared/board_game_picks.py",
     "syndicate/features/scenario/tonight.py"
@@ -236,7 +191,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/shared/board_game_picks.py",
     "syndicate/features/scenario/tonight.py"

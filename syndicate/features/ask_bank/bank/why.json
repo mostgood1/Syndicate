@@ -57,7 +57,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/angles.py",
     "syndicate/features/scenario/angle_features.py",
@@ -121,7 +121,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/angles.py",
     "syndicate/features/scenario/angle_features.py",
@@ -175,7 +175,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/angles.py",
     "syndicate/features/scenario/angle_features.py",
@@ -220,7 +220,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/angles.py",
     "syndicate/features/scenario/angle_features.py",
@@ -272,7 +272,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/angles.py",
     "syndicate/features/scenario/angle_features.py",
@@ -316,7 +316,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/angles.py",
     "syndicate/features/scenario/angle_features.py",
@@ -370,7 +370,7 @@
    "effort": "S",
    "expect": null,
    "note": "Needs a small static glossary; no data dependency.",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/angles.py",
     "syndicate/features/scenario/angle_features.py",

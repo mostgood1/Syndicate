@@ -190,7 +190,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/live_nba_talk.py",
@@ -232,15 +232,13 @@
    ],
    "answers_from": "rank legs by chance, cap correlation",
    "good_answer": "Highest joint chance ticket, price, and an honest 'nothing is a lock' line.",
-   "follow_ups": [
-    "BLD-005"
-   ],
+   "follow_ups": [],
    "data": "have",
    "freq": 4,
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/live_nba_talk.py",
@@ -249,55 +247,6 @@
    "blind": [
     "something close to a lock for tonight",
     "what hits most often"
-   ]
-  },
-  {
-   "id": "BLD-005",
-   "group": "build",
-   "sports": [
-    "nfl",
-    "nba",
-    "nhl",
-    "mlb",
-    "ncaaf",
-    "ncaab",
-    "wnba",
-    "soccer"
-   ],
-   "phases": [
-    "pregame",
-    "live"
-   ],
-   "title": "Longshot / lottery ticket",
-   "phrasings": [
-    "give me a lottery ticket",
-    "what's a +2000 parlay worth a shot",
-    "build a swing for the fences ticket",
-    "cheap flyer on {team} {opp}"
-   ],
-   "verbatim": [],
-   "pulls": [
-    "game",
-    "target_price"
-   ],
-   "answers_from": "longshot builder with game-script story",
-   "good_answer": "A long price where the legs share one script, joint chance vs break-even.",
-   "follow_ups": [
-    "PRC-001"
-   ],
-   "data": "partial",
-   "freq": 3,
-   "effort": "S",
-   "expect": null,
-   "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
-   "build_with": [
-    "syndicate/features/scenario/ticket_talk.py",
-    "syndicate/features/scenario/live_nba_talk.py",
-    "syndicate/features/scenario/live_nfl_talk.py"
-   ],
-   "blind": [
-    "longshot sgp that actually has a story"
    ]
   },
   {
@@ -340,7 +289,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/live_nba_talk.py",
@@ -389,7 +338,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/live_nba_talk.py",
@@ -463,7 +412,7 @@
      "1H/quarter props"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/live_nba_talk.py",
@@ -523,7 +472,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/live_nba_talk.py",
@@ -573,7 +522,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/live_nba_talk.py",
@@ -623,7 +572,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/live_nba_talk.py",

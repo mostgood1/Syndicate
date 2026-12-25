@@ -41,7 +41,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/shared/odds_lifecycle.py",
     "syndicate/features/scenario/market.py"
@@ -89,7 +89,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/shared/odds_lifecycle.py",
     "syndicate/features/scenario/market.py"
@@ -137,7 +137,7 @@
    "effort": "S",
    "expect": null,
    "note": "No public_betting data in repo.",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/shared/odds_lifecycle.py",
     "syndicate/features/scenario/market.py"
@@ -182,7 +182,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/shared/odds_lifecycle.py",
     "syndicate/features/scenario/market.py"
@@ -321,7 +321,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/shared/odds_lifecycle.py",
     "syndicate/features/scenario/market.py"
@@ -369,7 +369,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/shared/odds_lifecycle.py",
     "syndicate/features/scenario/market.py"

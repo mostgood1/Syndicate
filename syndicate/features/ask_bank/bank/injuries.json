@@ -41,7 +41,7 @@
    "effort": "M",
    "expect": null,
    "note": "Official lists and feeds exist; no article reading.",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "scripts/fetch_nfl_injuries.py",
     "scripts/fetch_mlb_injuries.py",
@@ -94,7 +94,7 @@
    "effort": "L",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "scripts/fetch_nfl_injuries.py",
     "scripts/fetch_mlb_injuries.py",
@@ -142,7 +142,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "scripts/fetch_nfl_injuries.py",
     "scripts/fetch_mlb_injuries.py",
@@ -188,7 +188,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "scripts/fetch_nfl_injuries.py",
     "scripts/fetch_mlb_injuries.py",
@@ -237,7 +237,7 @@
    "effort": "L",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "scripts/fetch_nfl_injuries.py",
     "scripts/fetch_mlb_injuries.py",

@@ -5,7 +5,7 @@ and a test can say which ones it reaches. Written 2026-12-25 from Amyn's own mes
 guides (prop menus, SGP and cash-out guides, line-movement, injury-timing, CLV and Kelly write-ups).
 
 ## Where it lives
-- `syndicate/features/ask_bank/bank/<group>.json` — 24 groups, 186 question types, 1,367 phrasings (1,102 dev + 265 blind) (stakes and account details are deliberately absent).
+- `syndicate/features/ask_bank/bank/<group>.json` — 24 groups, 205 question types, 1,541 phrasings (1,240 dev + 301 blind) (stakes and account details are deliberately absent).
 - `syndicate/features/ask_bank/loader.py` — load and validate. `tests/test_ask_bank.py` keeps it valid.
 - `syndicate/features/ask_bank/coverage.py` + `scripts/ask_bank_coverage.py` — run every phrasing through the current engines offline.
 
@@ -18,15 +18,15 @@ guides (prop menus, SGP and cash-out guides, line-movement, injury-timing, CLV a
 Add a type by editing the group file; ids are never reused.
 
 ## Coverage today (offline, fixtures; 2026-12-25)
-Three engines exist: NFL pregame ticket talk, NBA live ticket talk, NFL live ticket talk: 3 of 24 sport-by-phase cells. Of 186 types, **20 parsed**
-(70%+ of phrasings reach an expected handler), **84 weak**, **50 none**, **32 have no engine** (all of NHL, MLB, soccer, college, WNBA).
-- **Dev set** (1,088 phrasings the parser author may tune on): 2,096 engine runs, 496 understood (24%).
-- **Blind set** (263 phrasings picked by a hash rule, a fifth of each type; run `--set blind`; do not tune on it): 509 runs, 116 understood (23%), 32 parsed / 22 weak / 67 none. Same rate as dev, so the numbers are not flattered by the author's own wording. The holdout is a rule inside the repo, not a secret: keep the parser author on `--set dev`.
+Three engines exist: NFL pregame ticket talk, NBA live ticket talk, NFL live ticket talk: 3 of 24 sport-by-phase cells. Of 205 types, **19 parsed**
+(70%+ of phrasings reach an expected handler), **85 weak**, **52 none**, **49 have no engine** (all of NHL, MLB, soccer, college, WNBA).
+- **Dev set** (1,088 phrasings the parser author may tune on): 2,081 engine runs, 484 understood (23%).
+- **Blind set** (263 phrasings picked by a hash rule, a fifth of each type; run `--set blind`; do not tune on it): 507 runs, 113 understood (22%), 30 parsed / 22 weak / 70 none. Same rate as dev, so the numbers are not flattered by the author's own wording. The holdout is a rule inside the repo, not a secret: keep the parser author on `--set dev`.
 - **Wrong parses** (understood, but sent to a handler the type does not expect, or a question that records a bet): **73 dev, 14 blind**. They are printed first by the script. Examples: `i need 3 legs, +300` and `get me a +500 ticket` read as a typed price (NFL pregame); `follow my ticket` and `what does it need now` start a build; `they offered +300 to cash out` read as a ticket price. A few are judgment (`we lost Brunson, replace it` -> swap is arguably right); the expect lists are mine.
 Read honestly: the talk engines are ticket conversations; the scenario page and older Ask path answer some game-level questions and are NOT measured. "Parsed" says the parser reaches the right handler, not that the answer is correct.
 
 ## Provenance and build tasks
-Each type says `provenance`: **12** use Amyn's words, **68** are backed by public guides (prop, SGP, cash-out, hedge, wind, rest/travel, soccer-market pages) or by our own odds feed, **106 are invented by me** (two invented, rarely asked types were dropped) from how bettors talk. `build_with` names the repo files that could answer it, so a gap becomes a build task; the loader test fails if a path disappears.
+Each type says `provenance`: **12** use Amyn's words; **91** are backed by public guides (prop, SGP, cash-out, hedge, live-betting, wind, rest/travel, NBA minutes/blowouts, NHL goalies, bowl opt-outs, college tempo, NFL key numbers, soccer markets); **9** by our own odds feed (the market exists there); **54** are invented and are about how this assistant is used (follow-ups, "why", legs, status: public betting guides do not cover them); **39** are invented betting topics with no source found. 14 invented, rarely asked types were dropped (by my frequency estimate). `build_with` names the repo files that could answer each type, so a gap becomes a build task; the loader test fails if a path disappears. Sport depth (types per sport in `sport_specific`): NFL 14, NBA 10, NHL 10, college football 9, college basketball 9, MLB 5, soccer 5, WNBA 2. The search tool could not reach forums, so no real forum threads back anything: "public" here means published guides.
 
 ## Ten gaps that matter most (frequency x data on hand / work)
 1. **Plain-words build before a game** (BLD-001): `build me a parlay for Bears Packers` falls through in NFL pregame; only `open ...` works.

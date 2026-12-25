@@ -217,7 +217,7 @@
      "1H/quarter props"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -284,7 +284,7 @@
      "1H/quarter props"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -361,7 +361,7 @@
      "turnovers (code lists it; not confirmed in feed)"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -432,7 +432,7 @@
      "turnovers (code lists it; not confirmed in feed)"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -493,7 +493,7 @@
      "regulation 3-way"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -554,7 +554,7 @@
      "regulation 3-way"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -680,7 +680,7 @@
      "stolen bases"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -752,7 +752,7 @@
      "stolen bases"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -820,7 +820,7 @@
      "correct score"
     ]
    },
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -967,7 +967,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -1021,7 +1021,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -1068,7 +1068,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/props_answer.py",
     "syndicate/features/scenario/props.py",
@@ -1079,54 +1079,6 @@
     "{player} target share",
     "is {player} the starter",
     "who gets the carries if {player} sits"
-   ]
-  },
-  {
-   "id": "PP-018",
-   "group": "props",
-   "sports": [
-    "nfl",
-    "nba",
-    "nhl",
-    "mlb",
-    "ncaaf",
-    "ncaab",
-    "wnba",
-    "soccer"
-   ],
-   "phases": [
-    "pregame",
-    "live"
-   ],
-   "title": "Milestones: double-double, 100 yards, 300 yards, hat trick",
-   "phrasings": [
-    "will {player} go for 300",
-    "triple double tonight",
-    "hat trick",
-    "{player} 40 points",
-    "{player} 2 td game"
-   ],
-   "verbatim": [],
-   "pulls": [
-    "player"
-   ],
-   "answers_from": "milestone distributions",
-   "good_answer": "Chance of the milestone vs price.",
-   "follow_ups": [],
-   "data": "partial",
-   "freq": 3,
-   "effort": "M",
-   "expect": null,
-   "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
-   "build_with": [
-    "syndicate/features/scenario/props_answer.py",
-    "syndicate/features/scenario/props.py",
-    "syndicate/features/nfl/props.py",
-    "syndicate/features/nba/props.py"
-   ],
-   "blind": [
-    "{player} 100 rushing yards"
    ]
   }
  ]

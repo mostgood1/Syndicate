@@ -49,7 +49,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/state.py",
     "syndicate/features/scenario/live_nfl_talk.py"
@@ -96,7 +96,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/state.py",
     "syndicate/features/scenario/live_nfl_talk.py"
@@ -142,7 +142,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/state.py",
     "syndicate/features/scenario/live_nfl_talk.py"
@@ -189,7 +189,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/state.py",
     "syndicate/features/scenario/live_nfl_talk.py"

@@ -43,7 +43,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/prediction_reconciliation.py",
     "syndicate/features/prediction_ledger.py"
@@ -91,7 +91,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/prediction_reconciliation.py",
     "syndicate/features/prediction_ledger.py"
@@ -138,7 +138,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/prediction_reconciliation.py",
     "syndicate/features/prediction_ledger.py"
@@ -146,50 +146,6 @@
    "blind": [
     "was my number better than where it closed"
    ]
-  },
-  {
-   "id": "AFT-004",
-   "group": "after",
-   "sports": [
-    "nfl",
-    "nba",
-    "nhl",
-    "mlb",
-    "ncaaf",
-    "ncaab",
-    "wnba",
-    "soccer"
-   ],
-   "phases": [
-    "after"
-   ],
-   "title": "Season-to-date stats after the game / updates to the model",
-   "phrasings": [
-    "how did the model update",
-    "did your numbers change",
-    "what did you learn",
-    "recalibrated?",
-    "did it fix itself",
-    "self correct"
-   ],
-   "verbatim": [],
-   "pulls": [
-    "model"
-   ],
-   "answers_from": "refit logs",
-   "good_answer": "What was refit and the effect.",
-   "follow_ups": [],
-   "data": "partial",
-   "freq": 3,
-   "effort": "M",
-   "expect": null,
-   "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
-   "build_with": [
-    "syndicate/features/prediction_reconciliation.py",
-    "syndicate/features/prediction_ledger.py"
-   ],
-   "blind": []
   },
   {
    "id": "ALL-003",
@@ -229,7 +185,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/prediction_reconciliation.py",
     "syndicate/features/prediction_ledger.py"

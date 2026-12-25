@@ -49,7 +49,7 @@
     ]
    },
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/live_nfl_talk.py",
     "syndicate/features/scenario/data/ticket_tables_nfl.json"
@@ -97,7 +97,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/live_nfl_talk.py",
     "syndicate/features/scenario/data/ticket_tables_nfl.json"
@@ -144,7 +144,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/live_nfl_talk.py",
     "syndicate/features/scenario/data/ticket_tables_nfl.json"
@@ -191,7 +191,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/live_nfl_talk.py",
     "syndicate/features/scenario/data/ticket_tables_nfl.json"

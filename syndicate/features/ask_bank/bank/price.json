@@ -122,7 +122,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/market.py"
@@ -166,7 +166,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/market.py"
@@ -215,7 +215,7 @@
    "effort": "M",
    "expect": null,
    "note": "We hold per-leg quotes; no feed for any book's SGP price, so the slip price is typed.",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/market.py"
@@ -261,7 +261,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/market.py"
@@ -308,7 +308,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "provenance": "found in public guides (2026-12-25 searches)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/market.py"
@@ -369,52 +369,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
-   "build_with": [
-    "syndicate/features/scenario/ticket_talk.py",
-    "syndicate/features/scenario/market.py"
-   ],
-   "blind": []
-  },
-  {
-   "id": "PRC-008",
-   "group": "price",
-   "sports": [
-    "nfl",
-    "nba",
-    "nhl",
-    "mlb",
-    "ncaaf",
-    "ncaab",
-    "wnba",
-    "soccer"
-   ],
-   "phases": [
-    "pregame",
-    "live"
-   ],
-   "title": "Stake math on a price",
-   "phrasings": [
-    "what does $10 win",
-    "how much to win 500",
-    "payout on {price}",
-    "how much do i win with a 25% boost on +300",
-    "what is my profit if it hits"
-   ],
-   "verbatim": [],
-   "pulls": [
-    "price",
-    "stake"
-   ],
-   "answers_from": "arithmetic",
-   "good_answer": "Payout and profit; boost-adjusted.",
-   "follow_ups": [],
-   "data": "have",
-   "freq": 3,
-   "effort": "S",
-   "expect": null,
-   "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/market.py"

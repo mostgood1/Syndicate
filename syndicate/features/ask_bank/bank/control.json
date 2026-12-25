@@ -58,7 +58,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/front_router.py",
     "syndicate/features/scenario/ticket_talk.py"
@@ -107,7 +107,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/front_router.py",
     "syndicate/features/scenario/ticket_talk.py"
@@ -166,7 +166,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/front_router.py",
     "syndicate/features/scenario/ticket_talk.py"
@@ -216,7 +216,7 @@
    "effort": "S",
    "expect": null,
    "note": "This bank is the source for the tappable examples.",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/front_router.py",
     "syndicate/features/scenario/ticket_talk.py"
@@ -264,7 +264,7 @@
    "expect": null,
    "note": "",
    "expect_unread": true,
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/front_router.py",
     "syndicate/features/scenario/ticket_talk.py"
@@ -400,7 +400,7 @@
     ]
    },
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/front_router.py",
     "syndicate/features/scenario/ticket_talk.py"
@@ -446,7 +446,7 @@
    "effort": "L",
    "expect": null,
    "note": "Needs a watcher plus a place to show messages; messaging to phone is a separate item.",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/front_router.py",
     "syndicate/features/scenario/ticket_talk.py"
@@ -495,7 +495,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
    "build_with": [
     "syndicate/features/scenario/front_router.py",
     "syndicate/features/scenario/ticket_talk.py"
