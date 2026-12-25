@@ -121,8 +121,13 @@ def market_middle(ladder: list[dict]) -> dict | None:
         return None
     pts.sort()
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    if max(ys) - min(ys) < 0.03:
+        # every quote is its own book's even-money main line (no price curve): the middle is the median of those lines
+        return {"lo": xs[0], "hi": xs[-1], "middle": float(np.median(xs)), "books_median": True}
     if not (min(ys) <= 0.5 <= max(ys)):
-        return {"lo": xs[0], "hi": xs[-1], "middle": None}
+        # the ladder never crosses 50%: use the quoted line nearest to even, and say so
+        i = int(np.argmin([abs(y - 0.5) for y in ys]))
+        return {"lo": xs[0], "hi": xs[-1], "middle": xs[i], "nearest": True}
     # ys falls as the line rises
     mid = float(np.interp(0.5, ys[::-1], xs[::-1])) if ys[0] > ys[-1] else None
     return {"lo": xs[0], "hi": xs[-1], "middle": round(mid, 1) if mid is not None else None}
@@ -323,3 +328,60 @@ def answer_prop(res: dict, parsed, *, sport: str, game: dict, grid, used: dict, 
                    f'Game script matters: with his team up 10 it is {script[0]["p_over"] * 100:.0f}%, trailing by 10 it is {script[2]["p_over"] * 100:.0f}%.')
     res["parsed"] = parsed.to_dict()
     return finish(res, t0)
+
+
+def prop_markets(game: dict, grid, *, t: int, home_pts: int, away_pts: int, home: str, away: str, box_rows: list[dict] | None,
+                 pidx, limit: int = 12) -> tuple[list[dict], list[str]]:
+    """Prop rows for the board: numbers only, never a lean (props lose to the market before kickoff, 2025 test).
+    Needs the live box score; without it returns ([], [why])."""
+    from syndicate.features.scenario.answer import american_to_prob, worst_price
+    from syndicate.features.scenario.teams import nfl_abbr_for
+    if not box_rows:
+        return [], ["Player props need the live box score, which isn't in the snapshot for this game yet."]
+    if pidx is None:
+        return [], ["The player similar-spots index is not available."]
+    from syndicate.features.shared.refresh_state_store import data_root
+    out = []
+    eid = game["event_id"]
+    wanted = [r for r in STAT_WORDS if r[0] in ("pass_yds", "rush_yds", "rec_yds", "rec")]
+    boxn = {_norm(r.get("player_name")): r for r in box_rows}
+    for player in sorted(prop_players(grid, eid).values()):
+        row = boxn.get(_norm(player))
+        if row is None:
+            continue
+        for stat, _rx, label, pkey, boxf in wanted:
+            ladder = prop_ladder(grid, eid, player, label)
+            mm = market_middle(ladder)
+            if not ladder or not mm or not mm.get("middle"):
+                continue
+            proj = _projections(Path(data_root()), None).get((pkey, _norm(player)))
+            if not proj or not proj.get("value"):
+                continue
+            expect = float(proj["value"])
+            tm = proj.get("team")
+            home_abbr = {"WSH": "WAS", "LAR": "LA"}.get(nfl_abbr_for(home) or "", nfl_abbr_for(home))
+            side = "home" if tm == home_abbr else "away"
+            margin = (home_pts - away_pts) if side == "home" else (away_pts - home_pts)
+            so_far = float(row.get(boxf) or 0)
+            line = mm["middle"]
+            line = np.floor(line) + 0.5
+            d = similar_spot(pidx, stat=stat, t=t, so_far=so_far, margin=margin, expect=expect)
+            if d is None:
+                continue
+            p = calibrate(d.p_over(line - so_far))
+            our_mid = so_far + d.quantile(0.5)
+            out.append({"id": f"prop_{_norm(player).replace(' ', '_')}_{stat}", "kind": "prop", "tier": 2, "status": "ok", "period": "full",
+                        "label": f"{player} {STAT_LABEL[stat]}", "line": float(line), "so_far": so_far,
+                        "headline": f"{so_far:g} so far; market {'line nearest to even' if mm.get('nearest') else 'middle'} {mm['middle']:g}, ours {our_mid:.0f}. Over {line:g}: {p * 100:.0f}% (numbers only, props never lean).",
+                        "price_age_seconds": None,
+                        "similar": {"effective_games": round(d.ess, 1), "n_games": d.n, "p_over": round(p, 3), "plain_p_over": round(float((d.values > line - so_far).mean()), 3),
+                                    "mean_more_points": round(d.mean(), 1), "q10": round(d.quantile(0.1), 1), "q90": round(d.quantile(0.9), 1),
+                                    "points_needed_to_go_over": round(max(0.0, line - so_far), 1), "nearby": [], "plain_average_more_points": round(d.plain_mean, 1)},
+                        "recommendation": {"action": "NO BET", "reasons": ["props never lean: our pregame model lost to the market on 2,022 recorded 2025 lines"],
+                                           "label": "Numbers only", "options": [
+                                               {"side": "over", "p": round(p, 3), "price": None, "worst_price": worst_price(p)},
+                                               {"side": "under", "p": round(1 - p, 3), "price": None, "worst_price": worst_price(1 - p)}]},
+                        "what_changes": [{"event": lab, "p_over": round(calibrate(similar_spot(pidx, stat=stat, t=t, so_far=so_far, margin=mg, expect=expect).p_over(line - so_far)), 3), "move_pp": 0}
+                                         for lab, mg in (("his team leads by 10", 10), ("his team trails by 10", -10))]})
+    out.sort(key=lambda m: -m["similar"]["effective_games"])
+    return out[:limit], []

@@ -22,7 +22,14 @@ def live_sources(sport: str = "nfl") -> Sources:
 
     def pregame_for(game):
         return lookup(game["home"], game["away"], game.get("commence"))
-    return Sources(grid=grid, state_for=state_for, pregame_for=pregame_for, index=A._index(sport), now=time.time())
+    def box_for(game):
+        raw = st.nfl_game_state(game["home"], game["away"])
+        eid = (raw or {}).get("event_id")
+        if not eid:
+            return None
+        from syndicate.features.nfl.live_player_box import nfl_player_box_index
+        return (nfl_player_box_index([(str(eid), False)]) or {}).get(str(eid))
+    return Sources(grid=grid, state_for=state_for, pregame_for=pregame_for, index=A._index(sport), now=time.time(), box_for=box_for)
 
 
 def replay_sources(fixture_path: str, sport: str = "nfl") -> Sources:
@@ -33,4 +40,6 @@ def replay_sources(fixture_path: str, sport: str = "nfl") -> Sources:
 
     def pregame_for(game):
         return fx["pregame"].get(game["event_id"])
-    return Sources(grid=fx["grid"], state_for=state_for, pregame_for=pregame_for, index=A._index(sport), now=time.time())
+    def box_for(game):
+        return fx.get("box", {}).get(game["event_id"])
+    return Sources(grid=fx["grid"], state_for=state_for, pregame_for=pregame_for, index=A._index(sport), now=time.time(), box_for=box_for)

@@ -266,3 +266,49 @@ def test_board_endpoints_read_the_snapshot_and_report_a_missing_one(tmp_path, mo
     g = c.get("/api/scenario/game/3f226ec5402c6ec4d84a59be80c2fa67").get_json()
     assert g["ok"] and g["game"]["markets"] and not g["stale"]
     assert c.get("/api/scenario/game/nope").status_code == 404
+
+
+def test_board_props_are_numbers_only_and_need_the_live_box(tmp_path, monkeypatch):
+    (tmp_path / "nfl_source").mkdir()
+    (tmp_path / "nfl_source" / "nfl_prop_projections_2026_wk16.json").write_text(json.dumps({"sim_rows": [
+        {"market": "passing_yards::c.j. stroud::200.5", "entity": "C.J. Stroud", "projected_value": 240.0, "projected_sd": 80,
+         "player_team": "HOU", "sample_games": 14}]}))
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    from syndicate.features.scenario.board import Sources, build_game
+    from syndicate.features.scenario.sources import replay_sources
+    src = replay_sources(str(FIXTURE))
+    game = {"event_id": "3f226ec5402c6ec4d84a59be80c2fa67", "home": "Philadelphia Eagles", "away": "Houston Texans", "commence": None}
+    # synthetic box (NOT recorded): proves the wiring; the fixture itself carries no box
+    box = [{"player_name": "C.J. Stroud", "pass_yards": 69.0, "pass_attempts": 9.0}]
+    with_box = Sources(grid=src.grid, state_for=src.state_for, pregame_for=src.pregame_for, index=src.index, box_for=lambda g: box)
+    g = build_game(game, with_box)
+    props = [m for m in g["markets"] if m["kind"] == "prop"]
+    assert props, g.get("props_note")
+    assert all(str(m["recommendation"]["action"]) == "NO BET" and "never lean" in m["recommendation"]["reasons"][0] for m in props)
+    no_box = Sources(grid=src.grid, state_for=src.state_for, pregame_for=src.pregame_for, index=src.index, box_for=lambda g: None)
+    g2 = build_game(game, no_box)
+    assert not [m for m in g2["markets"] if m["kind"] == "prop"] and "live box score" in g2["props_note"]
+
+
+def test_page_builds_the_board_itself_when_no_worker_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    from syndicate.app import app
+    from syndicate.blueprints import scenario as sb
+    from syndicate.features.scenario import sources
+    sb._SNAP.clear(); sb._WEB_BUILT.clear()
+    with mock.patch.object(sources, "live_sources", side_effect=lambda sport="nfl": sources.replay_sources(str(FIXTURE), sport)):
+        r = app.test_client().get("/api/scenario/board").get_json()
+        assert r["ok"] and r["games"][0]["status"] == "live" and "built by the page" in r["source"]
+        monkeypatch.setenv("SYNDICATE_SCENARIO_WEB_BUILD", "off")
+        sb._WEB_BUILT.clear()
+        assert app.test_client().get("/api/scenario/board").get_json()["ok"] is False
+
+
+def test_angles_lines_are_shown_for_a_scheduled_game():
+    from syndicate.features.scenario import angles
+    g = angles.for_game("PHI", "HOU", "2026-12-24", "Philadelphia Eagles", "Houston Texans")
+    assert g and g["groups"] and g["tried"]
+    tags = {x["tag"] for grp in g["groups"] for x in grp["lines"]}
+    assert tags <= {"matters", "small effect", "too few games to tell", "no effect beyond the line"}
+    assert len([x for grp in g["groups"] for x in grp["lines"]]) == 21     # every angle is shown, even when it moves nothing
+    assert angles.for_game("PHI", "HOU", "1999-01-01", "a", "b") is None

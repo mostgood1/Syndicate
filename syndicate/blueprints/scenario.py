@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -74,7 +76,49 @@ def scenario_ask():
 _SNAP: dict = {}
 
 
+_BUILD_LOCK = threading.Lock()
+_WEB_BUILT: dict = {}
+WEB_BUILD_TTL = 15.0
+
+
+def _web_build(sport: str) -> tuple[dict | None, float | None]:
+    """No fresh worker snapshot: build the board here from the files the live app already writes (price grid, game-state
+    record, schedule). ~30 ms and ~50 MB; one build per WEB_BUILD_TTL seconds however much traffic. Off: SYNDICATE_SCENARIO_WEB_BUILD=off."""
+    if str(os.environ.get("SYNDICATE_SCENARIO_WEB_BUILD", "on")).strip().lower() in {"off", "0", "false", "no"}:
+        return None, None
+    hit = _WEB_BUILT.get(sport)
+    if hit and time.time() - hit[0] < WEB_BUILD_TTL:
+        return hit[1], time.time() - hit[0]
+    if not _BUILD_LOCK.acquire(blocking=False):
+        return (hit[1], time.time() - hit[0]) if hit else (None, None)
+    try:
+        from syndicate.features.scenario.board import build_board
+        from syndicate.features.scenario.sources import live_sources
+        board = build_board(live_sources(sport), sport)
+        board["source"] = "live (built by the page)"
+        if not board["games"]:
+            return None, None
+        _WEB_BUILT[sport] = (time.time(), board)
+        return board, 0.0
+    except Exception as exc:  # noqa: BLE001
+        print(f"SCENARIO_WEB_BUILD_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return None, None
+    finally:
+        _BUILD_LOCK.release()
+
+
 def _snapshot(sport: str = "nfl") -> tuple[dict | None, float | None]:
+    """The worker's snapshot if it is fresh (<90 s), else a page-side build. Returns (board, age_seconds)."""
+    board, age = _worker_snapshot(sport)
+    if board is not None and age is not None and age < 90:
+        return board, age
+    built, bage = _web_build(sport)
+    if built is not None:
+        return built, bage
+    return board, age
+
+
+def _worker_snapshot(sport: str = "nfl") -> tuple[dict | None, float | None]:
     """The worker's snapshot (small file), cached on mtime. Returns (board, age_seconds)."""
     try:
         from syndicate.features.shared.refresh_state_store import data_root

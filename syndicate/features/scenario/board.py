@@ -31,6 +31,7 @@ class Sources:
     pregame_for: Callable[[dict], dict | None]     # game -> {"total","spread","gameday"} or None
     index: Any                                     # similar-games Index
     now: float = 0.0
+    box_for: Any = None                            # game -> list of live player box rows, or None
 
 
 def classify(game: dict, state: dict | None, now_iso: str | None = None) -> str:
@@ -222,6 +223,16 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
     if mk.ladder(src.grid, eid, "h2h", "full"):
         markets.append(_market_margin("moneyline", None, ctx))
     markets = [m for m in markets if m]
+    if status == "live" and getattr(src, "box_for", None) is not None:
+        try:
+            from syndicate.features.scenario.props_answer import prop_markets
+            pm, why = prop_markets(game, src.grid, t=t, home_pts=h, away_pts=a, home=home, away=away, box_rows=src.box_for(game),
+                                   pidx=A._props_index())
+            markets.extend(pm)
+            if why:
+                view["props_note"] = why[0]
+        except Exception as exc:  # noqa: BLE001
+            view["props_note"] = f"Props unavailable ({type(exc).__name__})."
     view["decided"] = [{"label": m["label"], "note": m["note"]} for m in markets if m.get("status") == "decided"]
     markets = [m for m in markets if m.get("status") != "decided"]
 
@@ -231,6 +242,12 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
         return (0 if lean else 1, -(rec.get("edge_pp") or 0) if lean else 0, m.get("tier", 9), -(m.get("similar") or {}).get("effective_games", 0))
     markets.sort(key=rank)
     view["markets"] = markets
+    try:
+        from syndicate.features.scenario import angles as _ang
+        from syndicate.features.scenario.teams import nfl_abbr_for
+        view["angles"] = _ang.for_game(nfl_abbr_for(home), nfl_abbr_for(away), pg.get("gameday"), home, away) if sport == "nfl" else None
+    except Exception:  # noqa: BLE001
+        view["angles"] = None
     if not any(m.get("status") == "ok" for m in markets):
         view["missing"] = ["No live prices for this game's markets in the price grid right now."]
     view["built_ms"] = round((time.time() - t0) * 1000, 1)
