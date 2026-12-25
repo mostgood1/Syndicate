@@ -342,3 +342,14 @@ def test_grader_drops_dnp_and_push_legs_and_grades_the_rest(tmp_path):
     (mdir / "tickets_2026-12-25.jsonl").write_text(json.dumps(t) + "\n")
     out = grade_tickets.grade(str(tmp_path))
     assert out["graded"] == 1 and out["tickets"][0]["hit"] is True and out["tickets"][0]["legs_graded"] == 1  # push and DNP legs dropped
+
+
+def test_alternate_lines_are_off_unless_switched_on(monkeypatch):
+    alt = {"sport": "nba", "family": "prop", "estimated": True, "our_p": 0.9, "p": 0.9, "event_id": "e", "player": "A", "market": "player_points",
+           "side": "over", "line": 14.5, "dk_fanatics": None, "state": "pregame", "commence_time": KICK, "matchup": "A @ B"}
+    main = dict(alt, estimated=False, line=22.5, our_p=0.55, p=0.52)
+    monkeypatch.setattr(ml, "_load_sport", lambda sport, dates: [dict(alt), dict(main)])
+    off = ml.most_likely(sports=["nba"], dates=["2026-12-25"], min_prob=0.5)
+    on = ml.most_likely(sports=["nba"], dates=["2026-12-25"], min_prob=0.5, alt=True)
+    assert [c["line"] for c in off["picks"]] == [22.5] and off["alt"] is False
+    assert 14.5 in [c["line"] for c in on["picks"]]

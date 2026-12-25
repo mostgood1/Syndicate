@@ -451,7 +451,8 @@ def _load_sport(sport: str, dates: list[str]) -> list[dict[str, Any]]:
 
 def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: float = DEFAULT_MIN_PROB,
                 max_prob: float = DEFAULT_MAX_PROB, kind: str = "all", books: str = "any",
-                limit: int = 150, games: list[str] | None = None, legs: int | None = None, phase: str = "pregame") -> dict[str, Any]:
+                limit: int = 150, games: list[str] | None = None, legs: int | None = None, phase: str = "pregame",
+                alt: bool = False) -> dict[str, Any]:
     """The ranked list. `books`: any (default: every leg shows, and one with no fresh DraftKings/Fanatics price says so) or dk_fanatics (only legs
     with a fresh price there)."""
     if phase != "pregame":
@@ -464,6 +465,9 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
     # market have no proven our-data chance is listed separately as "not enough proof yet"; a missing or old price never removes a leg.
     keep, unproven = [], []
     for c in picked:
+        # MAIN LINES ONLY unless `alt` is on (Amyn 2026-12-25: "we may want to avoid alt lines"): no alternate rungs, no synthetic alt game lines.
+        if not alt and (c.get("estimated") or c["family"] == "game_alt"):
+            continue
         if kind == "game" and c["family"] == "prop":
             continue
         if kind == "prop" and c["family"] != "prop":
@@ -509,7 +513,7 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
     log_tickets(recs_out)
     return {"enabled": True, "phase": "pregame", "available": True, "games": all_games,
             "recommendations": recs_out,
-            "dates": dates, "min_prob": min_prob, "max_prob": max_prob, "kind": kind, "books": books,
+            "dates": dates, "min_prob": min_prob, "max_prob": max_prob, "kind": kind, "books": books, "alt": alt,
             "count": len(items), "candidates_before_filter": len(picked), "picks": items,
             "unproven": unproven_items[:120], "unproven_count": len(unproven_items),
             "our_chance_record": {k: om.get(k) for k in ("sport_market", "features", "train_rows", "test_rows", "train_before", "dates",
@@ -664,6 +668,11 @@ def log_tickets(recs: list[Mapping[str, Any]], *, now: datetime | None = None) -
             seen.add(tid)
             new.append({"id": tid, "logged_at": now.isoformat(), "label": rec.get("label"), "n_legs": rec.get("n_legs"), "our_chance": rec.get("chance"),
                         "market_chance": rec.get("market_chance"), "same_game": bool(rec.get("same_game_groups")), "price": rec.get("price"), "legs": legs})
+        # Hard cap: a day's file stops at 500 tickets or ~1 MB, whatever the page views do. It lives in its own `most_likely/` folder only.
+        room = max(0, 500 - len(seen) + len(new))
+        if path.exists() and path.stat().st_size > 1_000_000:
+            room = 0
+        new = new[:room]
         if new:
             with path.open("a", encoding="utf-8") as fh:
                 for t in new:

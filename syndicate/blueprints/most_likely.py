@@ -56,7 +56,8 @@ def most_likely_api():
         limit = 150
     try:
         payload = ml.most_likely(sports=sports, dates=_dates(), min_prob=_prob("min_prob", ml.DEFAULT_MIN_PROB), games=games, legs=legs, phase=phase,
-                                 max_prob=_prob("max_prob", ml.DEFAULT_MAX_PROB), kind=kind, books=books, limit=limit)
+                                 max_prob=_prob("max_prob", ml.DEFAULT_MAX_PROB), kind=kind, books=books, limit=limit,
+                                 alt=request.args.get("alt") in ("1", "on", "true"))
     except Exception as exc:  # a display never 500s: say what failed
         payload = {"enabled": True, "error": f"{type(exc).__name__}: {exc}"[:200], "picks": []}
     response = jsonify(payload)
