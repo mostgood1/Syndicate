@@ -243,8 +243,33 @@ jobs:
 
   # The whole suite, once a day on main, and only if main moved since the last green
   # full run. A failure opens (or comments on) an issue that names the PRs since.
+  # A merge to main that ADDS a file under loads/ (a laptop load bundle) starts the full run on that exact commit, so the load
+  # tool finds a green `full-baseline` there without anyone remembering to dispatch one. Detected here, in a cheap job, so a push
+  # that adds nothing under loads/ leaves `full-baseline` SKIPPED (never a green check that ran no tests).
+  loads-changed:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Did this commit add a file under loads/?
+        id: diff
+        run: |
+          if git diff-tree --no-commit-id --name-only --diff-filter=A -r -m --first-parent HEAD | grep -q '^loads/'; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=no" >> "$GITHUB_OUTPUT"
+          fi
+
   full-baseline:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: loads-changed
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.loads-changed.outputs.run == 'yes') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

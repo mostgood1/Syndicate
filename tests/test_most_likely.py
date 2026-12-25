@@ -1,7 +1,7 @@
 """Most Likely (display only): ranking by chance, honest price columns, ladder dedupe, sim as cross-check only, off switch."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import json
 
@@ -122,16 +122,21 @@ def test_defaults_are_the_leg_range_and_payload_carries_the_accuracy_table():
     assert {n["reading"] for n in out["pair_notes"]} <= {"move together", "fight each other", "cannot be told from independent"}
 
 
+def _soon() -> str:
+    """A kickoff that has not happened yet on the REAL clock (record_candidates drops started games using it); a fixed date went stale at its own kickoff."""
+    return (datetime.now(timezone.utc) + timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def test_worker_candidate_file_roundtrip_and_off(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
     monkeypatch.delenv("SYNDICATE_MOST_LIKELY_WORKER", raising=False)
-    assert ml.record_candidates([_row()], sport="nfl", date_str="2026-12-25") == {"enabled": False}  # default off
+    assert ml.record_candidates([_row(commence=_soon())], sport="nfl", date_str="2026-12-25") == {"enabled": False}  # default off
     monkeypatch.setenv("SYNDICATE_MOST_LIKELY_WORKER", "on")
-    res = ml.record_candidates([_row()], sport="nfl", date_str="2026-12-25")
+    res = ml.record_candidates([_row(commence=_soon())], sport="nfl", date_str="2026-12-25")
     assert res["enabled"] and res["candidates"] >= 1
     assert ml._read_candidates("nfl", "2026-12-25")
     monkeypatch.setenv("SYNDICATE_MOST_LIKELY_WORKER", "off")
-    assert ml.record_candidates([_row()], sport="nfl", date_str="2026-12-26") == {"enabled": False}
+    assert ml.record_candidates([_row(commence=_soon())], sport="nfl", date_str="2026-12-26") == {"enabled": False}
     assert ml._read_candidates("nfl", "2026-12-26") is None
 
 

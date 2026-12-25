@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask the Syndicate</title>
+<link rel="stylesheet" href="/static/scenario/scenario.css">
+</head><body>
+<main class="sc">
+  <h1>Ask the Syndicate</h1>
+  <form id="aqForm" autocomplete="off" class="ask">
+    <input id="aqQ" type="search" placeholder="Ask about a game, a prop, a parlay or the board" aria-label="Ask the Syndicate">
+    <button type="submit">Ask</button>
+  </form>
+  <div id="aqOut" aria-live="polite"></div>
+  <header class="top"><a id="scHome" class="back" href="#/" hidden>&larr; Games</a><h2 id="scTitle">Games</h2><div id="scAge" class="muted"></div></header>
+  <div id="scBanner"></div>
+  <div id="scAsk"></div>
+  <div id="scView" aria-live="polite"></div>
+</main>
+<script src="/static/scenario/ask.js"></script>
+<script src="/static/scenario/scenario.js"></script>
+</body></html>

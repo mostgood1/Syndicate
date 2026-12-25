@@ -271,3 +271,31 @@ def test_the_assembled_tree_is_a_git_checkout_and_bundle_copies_do_not_look_like
     llm.assemble(world["repo"], commit, manifest, dest)
     assert sh(dest, "git", "log", "--format=%s") == "assembled tree" and sh(dest, "git", "status", "--porcelain") == ""
     assert not any(p.suffix == ".py" for p in (world["repo"] / "loads").rglob("*") if p.is_file())   # a repo-wide scan sees no extra .py
+
+
+def test_a_later_bundle_loads_whether_or_not_the_earlier_one_is_live_and_refuses_any_other_state(world):
+    repo, live, write = world["repo"], world["live"], world["write"]
+    first_commit, first = make_bundle(world, name="b1")
+    path = "syndicate/blueprints/web_only.py"
+    new = b"WEB = 3\n"
+    entry = {"path": path, "new_sha256": llm.sha256(new), "live_sha256": llm.sha256(llm.blob(repo, world["base"], path)),
+             "worker_imported": False, "after_bundles": ["b1"]}
+    second = {"name": "b2", "base_commit": world["base"], "overlays": {}, "betting_change": False, "files": [entry]}
+    write("loads/b2/files/" + path + ".bundle", new)
+    write("loads/b2/manifest.json", json.dumps(second))
+    sh(repo, "git", "add", "-A")
+    sh(repo, "git", "commit", "-qm", "bundle 2")
+    commit = sh(repo, "git", "rev-parse", "HEAD")
+    assert llm.validate(second) == []
+
+    result = llm.plan(repo, commit, second, live)                       # earlier bundle NOT loaded: today's file is the base
+    assert result["problems"] == [] and result["steps"][0]["state"] == "will_change"
+
+    (live / path).write_bytes(b"WEB = 2\n")                              # earlier bundle loaded: its exact bytes
+    result = llm.plan(repo, commit, second, live)
+    assert result["problems"] == [] and result["steps"][0]["state"] == "will_change"
+
+    (live / path).write_bytes(b"WEB = 99\n")                             # anything else is refused, and names both acceptable hashes
+    result = llm.plan(repo, commit, second, live)
+    assert result["steps"] == [] and "neither the expected live version nor the new one" in result["problems"][0]
+    assert llm.sha256(b"WEB = 2\n") in result["problems"][0]
