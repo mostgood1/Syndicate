@@ -72,11 +72,11 @@ def _load_totals(path: str, mtime: float):
     return load_index(path, mtime)
 
 
-def american_to_prob(price: float) -> float:
-    return 100.0 / (price + 100.0) if price > 0 else -price / (-price + 100.0)
+# the repo's one American-price converter (probability_differential registers it); prices here come from the grid, never |p| < 100
+from syndicate.features.shared.decision_record import american_to_prob  # noqa: E402,F401
 
 
-def prob_to_american(p: float) -> int:
+def us_price_for_chance(p: float) -> int:
     p = min(max(p, 0.01), 0.99)
     return int(round(-100 * p / (1 - p))) if p >= 0.5 else int(round(100 * (1 - p) / p))
 
@@ -434,7 +434,7 @@ def _recommend(p_over, quote, sim, parsed, period, scope, known, line, sport):
             b = quote["board"][s]
             price, age, src, fair = b.get("price"), b.get("age_seconds"), f'board ({b.get("book")})', b.get("fair_probability")
         cands.append({"side": s, "p": p, "price": price, "age": age, "src": src, "fair": fair,
-                      "worst_price": worst_price(p), "break_even_price": prob_to_american(p)})
+                      "worst_price": worst_price(p), "break_even_price": us_price_for_chance(p)})
     out["options"] = [{**c, "p": round(c["p"], 3)} for c in cands]
     priced = [c for c in cands if c["price"] is not None]
     if not priced:

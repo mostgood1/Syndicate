@@ -149,7 +149,7 @@ def prop_ladder(grid, event_id: str, player: str, label: str) -> list[dict]:
 
 def answer_prop(res: dict, parsed, *, sport: str, game: dict, grid, used: dict, home: str, away: str, t: int,
                 home_pts: int, away_pts: int, live: dict, choice: dict, finish, idx_loader) -> dict:
-    from syndicate.features.scenario.answer import american_to_prob, prob_to_american, worst_price, _fmt_price
+    from syndicate.features.scenario.answer import american_to_prob, us_price_for_chance, worst_price, _fmt_price
     t0 = res.get("_t0")
     stat_row = detect_stat(parsed.question)
     if choice.get("stat"):
@@ -270,7 +270,7 @@ def answer_prop(res: dict, parsed, *, sport: str, game: dict, grid, used: dict, 
             b = row["sides"][s_]
             price, age, src_p, fair = b.get("price"), b.get("age_seconds"), f'board ({b.get("book")})', b.get("fair_probability")
         options.append({"side": s_, "p": round(p, 3), "price": price, "age": age, "src": src_p, "fair": fair,
-                        "worst_price": worst_price(p), "break_even_price": prob_to_american(p)})
+                        "worst_price": worst_price(p), "break_even_price": us_price_for_chance(p)})
     rec = {"action": "NO BET", "side": None, "reasons": [], "options": options,
            "label": "Untested against the market: no NFL player-prop market has beaten its closing line in our grading, and this similar-spot read has only been tested for calibration on past games, not against prop prices."}
     priced = [o for o in options if o["price"] is not None]

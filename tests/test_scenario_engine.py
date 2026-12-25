@@ -77,7 +77,7 @@ def test_price_math():
     w = A.worst_price(0.6)
     b = (-100 / w) if w < 0 else w / 100
     assert 0.6 * (1 + b) == pytest.approx(1.03, abs=0.02)
-    assert A.prob_to_american(0.6) == -150
+    assert A.us_price_for_chance(0.6) == -150
 
 
 def _grid():
