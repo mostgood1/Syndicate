@@ -70,7 +70,7 @@ for fn in sorted(glob.glob(f'{WD}/part/{sp}/*.tsv')):
                         if ref is None: stats['no_ref']+=1; continue
                         # extra reading for the audit: did S record ANYTHING for this event after the flag?
                         later=[t for k,v in ev.h.items() if k[0]==S for t in v[0][-1:]]
-                        rec={'sp':sp,'mode':mode,'eid':eid,'home':home,'away':away,'ct':commence,'t':tt,'mk':mk,'L':L,'sel':sel,'S':S,'pxA':price,'f_now':fnow,'f_old':fold,'fref':ref if si==0 else 1-ref,'nb':nn,'nxt':nxt[0] if nxt else 'none','pxB':nxt[1] if nxt else None,'tB':nxt[2] if nxt else None,'S_last_any_so_far':max(later) if later else None}
+                        rec={'sp':sp,'mode':mode,'eid':eid,'home':home,'away':away,'ct':commence,'t':tt,'mk':mk,'L':L,'sel':sel,'S':S,'pxA':price,'f_now':fnow,'f_old':fold,'fref':ref if si==0 else 1-ref,'nb':nn,'nxt':nxt[0] if nxt else 'none','pxB':nxt[1] if nxt else None,'tB':nxt[2] if nxt else None,'S_last_any_so_far':max(later) if later else None,'tbA':(a[3] if si==0 else b[3]),'tcapA':(a[2] if si==0 else b[2])}
                         out.write(json.dumps(rec)+'\n')
         bucket={}; cur=None; Slast=collections.defaultdict(float)
         for t,tb,c,h_,a_,book,mk,sel,line,price in rows:
