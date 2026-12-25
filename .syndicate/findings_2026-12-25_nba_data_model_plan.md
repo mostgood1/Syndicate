@@ -64,3 +64,9 @@ daily snapshots, checked: 0 of 5,992 players listed OUT on a date then played th
 - Calibration: where we say 70%+ (827 legs) they hit 52.1% (price 52.6%): our confidence carries no information at the top.
 - Exploratory (not claims): disliked side z <= -0.5 gap -2.1 [-6.2, +3.1]; teams with a regular OUT: gap 0.0.
 Conclusion: no data edge over the no-vig price on NBA main lines, on a test that was closed, fixed in writing, and run once. The builder keeps using the price as the chance.
+
+## NFL CLOSED FINAL TEST: result (run once; games 2026-12-04..24; model trained on games before 12-04)
+3,784 legs, 688 player-games, 9 game days. Brier: price .2449, ours .2606 (still worse). Where we say 70%+ (262 legs): hit 59.5% vs price 53.0%.
+Liked side (z >= 0.5, n=284): hit .588 vs price .527, gap +6.1 pts, game-clustered CI [-0.8, +12.5]: suggestive, NOT confirmed (and was +1.3 in the pre-test blocks).
+Overs +2.9 [+0.4, +5.3] (the pre-test said -1.8): the sign flipped, so no claim. No NFL claim was registered beyond "no edge", so this is exploratory.
+FORWARD CLAIM registered now for NFL games after 2026-12-25 (not yet played): the liked side (z >= 0.5) beats its no-vig price by >= 3 pts with a game-clustered interval excluding 0 on >= 400 legs. Until that is met the builder stays price-based.
