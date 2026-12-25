@@ -44,7 +44,7 @@ for p in (str(ROOT), str(ROOT / "scripts")):
 import nba_injury_history_build as b  # noqa: E402
 
 SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={d}&limit=100"
-UA = "syndicate-research-collector/1.0"
+UA = "research-collector/1.0"
 
 
 class Refused(RuntimeError):
