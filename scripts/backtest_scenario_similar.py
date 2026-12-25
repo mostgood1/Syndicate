@@ -25,7 +25,9 @@ def ll(p, y):
     return -(y * np.log(p) + (1 - y) * np.log(1 - p))
 
 
-def run(idx: Index, shrink: float):
+def run(idx: Index, shrink: float, beta: float = 0.0, bw_total: float = 4.0):
+    from syndicate.features.scenario import similar as SIM
+    SIM.BANDWIDTH = {**SIM.BANDWIDTH, "total": bw_total}
     res = {k: [] for k in ("plain", "pace", "knn")}
     cal = []
     seasons = sorted(set(idx.season.tolist()))
@@ -42,7 +44,7 @@ def run(idx: Index, shrink: float):
                     c = _col(t)
                     hp, ap = test.h[gi, c], test.a[gi, c]
                     y_true = window_target(test, t, end, "total")[gi]
-                    d = similar(train, t=t, we=end, home_pts=hp, away_pts=ap, pre_total=test.total[gi], shrink=shrink)
+                    d = similar(train, t=t, we=end, home_pts=hp, away_pts=ap, pre_total=test.total[gi], shrink=shrink, beta=beta)
                     mu_pace = test.total[gi] * (end - t) / 3600.0
                     sd = float(np.std(ytr))
                     for off in (-6, -3, 0, 3, 6):
@@ -62,17 +64,19 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--index", required=True)
     ap.add_argument("--shrink", type=float, default=30.0)
+    ap.add_argument("--beta", type=float, default=0.0)
+    ap.add_argument("--bw-total", type=float, default=4.0)
     ap.add_argument("--out")
     a = ap.parse_args(argv)
     idx = Index.from_json(json.loads(Path(a.index).read_text()))
-    scores, cal, n = run(idx, a.shrink)
+    scores, cal, n = run(idx, a.shrink, a.beta, a.bw_total)
     cal = np.array(cal)
     bins = []
     for lo in np.arange(0, 1, 0.1):
         m = (cal[:, 0] >= lo) & (cal[:, 0] < lo + 0.1)
         if m.sum():
             bins.append({"p_lo": round(float(lo), 1), "n": int(m.sum()), "mean_pred": round(float(cal[m, 0].mean()), 3), "hit": round(float(cal[m, 1].mean()), 3)})
-    out = {"n_probs": n, "log_loss": scores, "calibration": bins, "shrink": a.shrink}
+    out = {"n_probs": n, "log_loss": scores, "calibration": bins, "shrink": a.shrink, "beta": a.beta, "bw_total": a.bw_total}
     print(json.dumps(out, indent=1))
     if a.out:
         Path(a.out).write_text(json.dumps(out, indent=1))

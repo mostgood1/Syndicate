@@ -22,6 +22,7 @@ import numpy as np
 STEP = 30
 BANDWIDTH = {"pace": 5.0, "margin": 7.0, "total": 4.0}
 SHRINK_M = 30.0  # pseudo-games of unconditional distribution mixed in
+SCALE_BETA = 1.0  # remaining points are rescaled by (pregame total / that game's pregame total) ** beta (fitted; see backtest)
 
 
 @dataclass
@@ -84,11 +85,14 @@ class Dist:
 
 def similar(idx: Index, *, t: float, we: float, home_pts: float, away_pts: float, pre_total: float,
             side: str = "total", shrink: float = SHRINK_M, bandwidth: dict | None = None,
-            ws: float | None = None) -> Dist:
+            ws: float | None = None, beta: float | None = None) -> Dist:
     """Distribution of `side` points in [max(t, ws), we] given the state at clock `t`."""
     bw = bandwidth or BANDWIDTH
     c0 = _col(t)
     y = window_target(idx, max(t, ws if ws is not None else t), we, side)
+    b = SCALE_BETA if beta is None else beta
+    if b and side != "margin":
+        y = y * (pre_total / idx.total) ** b
     tot = idx.h[:, c0] + idx.a[:, c0]
     mar = idx.h[:, c0] - idx.a[:, c0]
     # pace deviation: points scored beyond what the game's own pregame total implied by this clock
