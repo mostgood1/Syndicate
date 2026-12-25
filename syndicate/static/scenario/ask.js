@@ -51,58 +51,87 @@
     closeBtn(out, c); out.appendChild(c);
   }
 
-  // ---- ticket conversation (shown only when the server has it on): state lives here and in localStorage, blocks have tap buttons
-  var KEY = "ask_talk_state_v1", talkOn = false, tstate = null;
-  try { tstate = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { tstate = null; }
-  function saveState() { try { localStorage.setItem(KEY, JSON.stringify(tstate)); } catch (e) { /* storage off: still works for this visit */ } }
+  // ---- ticket conversation (shown only when the server has it on): a chat. State and the message history live here (localStorage); every reply is a few short bubbles with tap buttons.
+  var KEY = "ask_talk_state_v2", CHATKEY = "ask_talk_chat_v2", talkOn = false, tstate = null, chat = [], follower = null;
+  try { tstate = JSON.parse(localStorage.getItem(KEY) || "null"); chat = JSON.parse(localStorage.getItem(CHATKEY) || "[]") || []; } catch (e) { tstate = null; chat = []; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(tstate)); localStorage.setItem(CHATKEY, JSON.stringify(chat.slice(-60))); } catch (e) { /* storage off: still works for this visit */ } }
   function pc(x) { return x == null ? "n/a" : Math.round(x * 100) + "%"; }
   function money(v) { return v == null ? "" : (v > 0 ? "+" + v : String(v)); }
-  function paintBlocks(out, r) {
-    r.blocks.forEach(function (b) {
-      if (b.type === "text") out.appendChild(el("div", "card", b.text));
-      else if (b.type === "verdict") { var v = el("div", "card head", b.text); v.style.borderColor = b.yes ? "green" : "crimson"; out.appendChild(v); }
-      else if (b.type === "legs") {
-        var c = el("div", "card");
-        b.items.forEach(function (i) {
-          var row = el("div", null, i.text + ": " + pc(i.p_ours) + (i.p_market != null ? " (books " + pc(i.p_market) + ")" : "") + (i.price != null ? "  " + money(i.price) + " " + (i.book || "") : "") + (i.disagree ? "  check" : ""));
-          if (i.lead) row.appendChild(el("div", "muted", i.lead));
-          var why = el("div", "muted", i.strength); row.appendChild(why); c.appendChild(row);
-        });
-        out.appendChild(c);
-      } else if (b.type === "detail") { var d = el("details", "card"); d.appendChild(el("summary", null, b.title)); b.lines.forEach(function (l) { d.appendChild(el("div", "muted", l)); }); out.appendChild(d); }
-      else if (b.type === "pick") {
-        var p = el("div", "card"); p.appendChild(el("div", null, b.text));
-        var add = el("button", null, "Add this leg"); add.type = "button"; add.onclick = function () { talk("", "add", b.add); }; p.appendChild(add);
-        var dd = el("details"); dd.appendChild(el("summary", "muted", "Why this one")); (b.detail || []).forEach(function (l) { dd.appendChild(el("div", "muted", l)); }); p.appendChild(dd);
-        out.appendChild(p);
-      } else if (b.type === "buttons") {
-        var box = el("div", "chips");
-        b.items.forEach(function (i) { var bt = el("button", null, i.label); bt.type = "button"; bt.onclick = function () { talk(i.turn); }; box.appendChild(bt); });
-        out.appendChild(box);
-      }
+  function box() {
+    var c = $("aqChat");
+    if (!c) { c = el("div", "chat"); c.id = "aqChat"; c.setAttribute("aria-live", "polite"); $("aqForm").insertAdjacentElement("afterend", c); }
+    return c;
+  }
+  function bubbleOf(m) {
+    if (m.k === "chips") {
+      var row = el("div", "chips");
+      m.items.forEach(function (i) { var bt = el("button", null, i.label); bt.type = "button"; bt.onclick = function () { talk(i.turn, null, null, i.label); }; row.appendChild(bt); });
+      return row;
+    }
+    if (m.k === "detail") { var d = el("details", "bub"); d.appendChild(el("summary", null, m.title)); m.lines.forEach(function (l) { d.appendChild(el("div", "muted", l)); }); return d; }
+    var b = el("div", "bub " + (m.who === "me" ? "me" : "bot"));
+    String(m.text || "").split("\n").forEach(function (ln) { b.appendChild(el("div", null, ln)); });
+    if (m.add) { var add = el("button", null, "Add this leg"); add.type = "button"; add.onclick = function () { talk("", "add", m.add); }; b.appendChild(add); }
+    return b;
+  }
+  function paint() {
+    var c = box(); c.textContent = "";
+    chat.forEach(function (m) { c.appendChild(bubbleOf(m)); });
+    if (chat.length) {
+      var reset = el("button", "muted", "Start over"); reset.type = "button";
+      reset.onclick = function () { tstate = null; chat = []; save(); stopFollow(); paint(); }; c.appendChild(reset);
+    }
+    c.scrollIntoView && chat.length && c.lastChild.scrollIntoView({ block: "nearest" });
+  }
+  function addBlocks(blocks) {
+    blocks.forEach(function (b) {
+      if (b.type === "text") chat.push({ who: "bot", text: b.text });
+      else if (b.type === "verdict") chat.push({ who: "bot", text: b.text });
+      else if (b.type === "legs") b.items.forEach(function (i) {
+        chat.push({ who: "bot", text: (i.lead ? i.lead + "\n" : "") + i.text + ": " + pc(i.p_ours) + (i.p_market != null ? " (books " + pc(i.p_market) + ")" : "") + (i.price != null ? "  " + money(i.price) + " " + (i.book || "") : "") + (i.disagree ? "  (check)" : "") });
+      });
+      else if (b.type === "detail") chat.push({ k: "detail", title: b.title, lines: b.lines });
+      else if (b.type === "pick") { chat.push({ who: "bot", text: b.text, add: b.add }); }
+      else if (b.type === "buttons") chat.push({ k: "chips", items: b.items });
     });
   }
-  function talk(text, tap, leg) {
-    var out = $("aqOut"); out.textContent = "Working it out...";
+  function stopFollow() { if (follower) { clearInterval(follower); follower = null; } }
+  function startFollow() {
+    stopFollow();
+    if (!tstate || !tstate.placed) return;
+    follower = setInterval(function () {
+      post("/api/ask/talk", { text: "", tap: "follow", state: tstate }).then(function (r) {
+        if (!r || !r.ok) return;
+        if (r.state) tstate = r.state;
+        if (r.blocks && r.blocks.length) { addBlocks(r.blocks); paint(); }
+        save();
+      }).catch(function () { /* a missed poll is fine: the next one catches up */ });
+    }, 30000);
+  }
+  function talk(text, tap, leg, shown) {
+    var c = box();
+    if (text || shown) { chat.push({ who: "me", text: shown || text }); paint(); }
+    var wait = el("div", "bub bot muted", "..."); c.appendChild(wait);
     return post("/api/ask/talk", { text: text, tap: tap || null, leg: leg || null, state: tstate }).then(function (r) {
-      out.textContent = "";
-      if (!r.ok || !r.enabled) { talkOn = false; return null; }
+      if (!r.ok || !r.enabled) { talkOn = false; wait.remove(); return null; }
       talkOn = true;
       var fall = r.blocks.length === 1 && r.blocks[0].type === "fallthrough";
-      if (fall) return null;
-      tstate = r.state; saveState();
-      var q = el("div", "muted", text || (tap === "add" ? "Add that leg" : "")); if (q.textContent) out.appendChild(q);
-      paintBlocks(out, r);
-      var reset = el("button", null, "Start over"); reset.type = "button"; reset.onclick = function () { tstate = null; saveState(); out.textContent = ""; }; out.appendChild(reset);
+      if (fall) { if (chat.length && chat[chat.length - 1].who === "me") chat.pop(); paint(); return null; }
+      tstate = r.state; addBlocks(r.blocks); save(); paint();
+      if (tstate && tstate.placed) startFollow();
       return true;
-    }).catch(function () { out.textContent = ""; return null; });
+    }).catch(function () { wait.remove(); return null; });
   }
   post("/api/ask/talk", { text: "", tap: "ping", state: null }).then(function (r) {
-    if (r && r.enabled) { talkOn = true; var b = el("button", null, "Build a ticket"); b.type = "button"; b.onclick = function () { talk("open"); }; $("aqForm").appendChild(b); }
+    if (r && r.enabled) {
+      talkOn = true; paint();
+      var b = el("button", null, "Build a ticket"); b.type = "button"; b.onclick = function () { talk("open", null, null, "Build a ticket"); }; $("aqForm").appendChild(b);
+      if (tstate && tstate.placed) startFollow();
+    }
   }).catch(function () { /* off */ });
 
   function ask(q, choice) {
-    if (talkOn) { talk(q).then(function (done) { if (!done) askOld(q, choice); }); return; }
+    if (talkOn) { $("aqQ").value = ""; talk(q).then(function (done) { if (!done) askOld(q, choice); }); return; }
     askOld(q, choice);
   }
   function askOld(q, choice) {

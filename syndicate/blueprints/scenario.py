@@ -295,6 +295,65 @@ def _candidates(sport: str) -> list[dict]:
     return []
 
 
+def _log_miss(kind: str, text: str, state: dict | None, extra: dict | None = None) -> None:
+    """Every message the conversation could not read, word for word, so we can see what is missing (and whether a model is ever worth adding)."""
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        d = Path(data_root()) / "scenario"
+        d.mkdir(parents=True, exist_ok=True)
+        rec = {"at": datetime.now(timezone.utc).isoformat(), "kind": kind, "text": text, "sport": (state or {}).get("sport"),
+               "game": ((state or {}).get("game") or {}).get("event_id"), "legs": [l.get("player") or l.get("id") for l in ((state or {}).get("legs") or [])], **(extra or {})}
+        with open(d / "ask_misses.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec, default=str, separators=(",", ":")) + "\n")
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_MISS_LOG_FAILED {type(exc).__name__}: {exc}", flush=True)
+
+
+def _nba_talk(body: dict, text: str, tap: str | None, state: dict | None):
+    from syndicate.features.scenario import live_nba_sources as NS
+    from syndicate.features.scenario import live_nba_talk as NT
+    events = NS.live_events()
+    ev = (state or {}).get("game") if (state or {}).get("sport") == "nba" else None
+    if ev:
+        live = next((e for e in events if e["event_id"] == ev.get("event_id")), None)
+        ev = live or ev
+    w = NS.world_for(ev) if ev else None
+    st = state if (state or {}).get("sport") == "nba" else None
+    if tap == "follow":
+        blocks, st2 = NT.follow(st or {}, w)
+        return {"state": st2 or st, "blocks": blocks, "quiet": not blocks}, True
+    intent = NT.understand(text, st or NT.new_state(), w, events)
+    blocks, st2, ok = NT.reply(intent, st or NT.new_state(), w, events)
+    if st2.get("game") is not None and w is None and st2.get("pending"):
+        # a game was just chosen: answer the original message with its live numbers
+        pend = st2.pop("pending")
+        w2 = NS.world_for(st2["game"])
+        intent2 = NT.understand(pend, st2, w2, events)
+        if intent2["intent"] in ("open", "which_game", "unknown"):
+            intent2 = {"intent": "build", "n": None, "target": None, "text": pend}
+        blocks, st2, ok = NT.reply(intent2, st2, w2, events)
+        w = w2
+    if not ok:
+        _log_miss("ask_talk_miss", text, st, {"intent": intent.get("intent")})
+    if w is not None and st2.get("legs") and intent["intent"] in ("open", "build", "set_legs", "swap", "not_offered", "placed", "price"):
+        tn = NT.ticket_numbers(st2["legs"], w, st2)
+        _log({"v": 1, "kind": "ask_talk_nba", "at": datetime.now(timezone.utc).isoformat(), "text": text, "event": (st2.get("game") or {}).get("event_id"), "state": w["state"],
+              "legs": [{"player": l["player"], "stat": l["stat"], "side": l["side"], "line": l["line"], "p": s["p"], "need": s["need"]} for l, s in zip(st2["legs"], tn["statuses"])],
+              "joint": tn["joint"], "price": st2.get("price_seen"), "boosted": st2.get("price_boosted"), "box": w["has_box"]})
+    return {"state": st2, "blocks": blocks}, ok
+
+
+def _is_nba_message(text: str, state: dict | None) -> bool:
+    if (state or {}).get("sport") == "nba":
+        return True
+    try:
+        from syndicate.features.scenario import live_nba_sources as NS
+        from syndicate.features.scenario import live_nba_talk as NT
+        return bool(text) and bool(NT.find_game(text, NS.live_events()))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 @scenario_bp.route("/api/ask/talk", methods=["POST"])
 def ask_talk():
     if not talk_enabled():
@@ -305,6 +364,16 @@ def ask_talk():
     text = str(body.get("text") or "").strip()[:400]
     tap = body.get("tap") if isinstance(body.get("tap"), str) else None
     state = body.get("state") if isinstance(body.get("state"), dict) else None
+    if tap == "ping":
+        return jsonify({"ok": True, "enabled": True, "state": state, "blocks": [{"type": "fallthrough"}]})
+    if _is_nba_message(text, state) or (state or {}).get("sport") == "nba":
+        try:
+            res, ok = _nba_talk(body, text, tap, state)
+        except Exception as exc:  # noqa: BLE001
+            print(f"ASK_TALK_NBA_FAILED {type(exc).__name__}: {exc}", flush=True)
+            _log_miss("ask_talk_error", text, state, {"error": f"{type(exc).__name__}: {exc}"})
+            return jsonify({"ok": False, "error": "The live conversation hit an error; nothing was priced."}), 500
+        return jsonify({"ok": True, "enabled": True, **res})
     games = S.games_from_board(_board_games("nfl"))
     game = (state or {}).get("game") or next((g for g in games if g["event_id"] in text), None)
     offers = S.offers_for(game, _candidates("nfl")) if game else []
@@ -316,6 +385,8 @@ def ask_talk():
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_TALK_FAILED {type(exc).__name__}: {exc}", flush=True)
         return jsonify({"ok": False, "error": "The ticket conversation hit an error; nothing was priced."}), 500
+    if res["blocks"] and res["blocks"][0].get("type") == "fallthrough" and text:
+        _log_miss("ask_talk_fallthrough", text, state)
     _log({"v": 1, "kind": "ask_talk", "at": datetime.now(timezone.utc).isoformat(), "text": text, "tap": tap, "legs": [l.get("id") for l in (res["state"].get("legs") or [])],
           "price_seen": res["state"].get("price_seen"), "game": (res["state"].get("game") or {}).get("event_id")})
     return jsonify({"ok": True, "enabled": True, **res})
