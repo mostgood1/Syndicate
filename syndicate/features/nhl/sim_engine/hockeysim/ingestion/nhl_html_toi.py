@@ -6,7 +6,8 @@ WHY `[2026-12-25, lane nhl-html-toi]`: the stats-REST `skater/timeonice` report 
 Time On Ice reports (`.../scores/htmlreports/<season>/TH<gg>.HTM` home, `TV<gg>.HTM` visitor) carry the
 same PP and SH totals per player. They name a player by jersey number, so ids come from the boxscore.
 
-Off unless `SYNDICATE_NHL_HTML_TOI` is on (absent = off): it changes sim inputs.
+LOAD BRANCH: ON unless `SYNDICATE_NHL_HTML_TOI` is off/0/false/no (absent = ON), so a code-only load needs no env change.
+On `main` (PR 432) the default is off.
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ _BASE = "https://www.nhl.com/scores/htmlreports"
 
 
 def html_toi_enabled() -> bool:
-    return str(os.getenv(HTML_TOI_ENV, "") or "").strip().lower() in {"1", "on", "true", "yes"}
+    return str(os.getenv(HTML_TOI_ENV, "") or "").strip().lower() not in {"0", "off", "false", "no"}
 
 
 def report_url(game_id: str, side: str) -> Optional[str]:

@@ -33,11 +33,11 @@ def test_report_url():
     assert h.report_url("bad", "home") is None
 
 
-def test_off_unless_env(monkeypatch):
+def test_on_unless_env_off(monkeypatch):
     monkeypatch.delenv(h.HTML_TOI_ENV, raising=False)
-    assert not h.html_toi_enabled()
-    monkeypatch.setenv(h.HTML_TOI_ENV, "on")
     assert h.html_toi_enabled()
+    monkeypatch.setenv(h.HTML_TOI_ENV, "off")
+    assert not h.html_toi_enabled()
 
 
 def _client(tmp_path, monkeypatch, texts):
@@ -75,11 +75,11 @@ def test_usage_reachability_off_differs_from_on(tmp_path, monkeypatch):
         monkeypatch.setattr(c, "_get_text", lambda url: HTML if "TH" in url else "<html></html>")
         return c
 
-    monkeypatch.delenv(h.HTML_TOI_ENV, raising=False)
+    monkeypatch.setenv(h.HTML_TOI_ENV, "off")
     off_c = make()
     off = {r["player_id"]: r for r in lu.build_team_usage(off_c, "MTL", date="2026-12-20")}
     assert "pp_toi_total" not in off[101] and off_c.pp_toi_counts["covered"] == 0
-    monkeypatch.setenv(h.HTML_TOI_ENV, "on")
+    monkeypatch.delenv(h.HTML_TOI_ENV, raising=False)
     on_c = make()
     on = {r["player_id"]: r for r in lu.build_team_usage(on_c, "MTL", date="2026-12-20")}
     assert on[101]["pp_toi_total"] == 212 / 60.0 and on[101]["sh_toi_total"] == 91 / 60.0
