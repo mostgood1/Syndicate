@@ -118,6 +118,9 @@ def validate(manifest: Mapping[str, Any]) -> list[str]:
         live = str(entry.get("live_sha256") or "")
         if live != ABSENT and not SHA256.match(live):
             errors.append(f"{path}: live_sha256 must be 64 hex or 'absent'")
+        also = entry.get("also_live_sha256") or []
+        if not isinstance(also, list) or any(not SHA256.match(str(a)) for a in also):
+            errors.append(f"{path}: also_live_sha256 must be a list of 64-hex hashes")
         after = entry.get("after_bundles") or []
         if not isinstance(after, list) or any(not re.fullmatch(r"[A-Za-z0-9._-]+", str(a)) for a in after):
             errors.append(f"{path}: after_bundles must be a list of bundle names")
@@ -296,7 +299,8 @@ def plan(repo: Path, commit: str, manifest: Mapping[str, Any], live_root: Path) 
         live_file = live_root / path
         live = live_file.read_bytes() if live_file.is_file() else None
         live_hash = sha256(live) if live is not None else ABSENT
-        accepted_live = {str(entry["live_sha256"]), *after_bundle_hashes(repo, commit, entry)}
+        # also_live_sha256: other live versions the file is KNOWN to be in (measured on the machine), e.g. a hand patch that no commit holds
+        accepted_live = {str(entry["live_sha256"]), *map(str, entry.get("also_live_sha256") or []), *after_bundle_hashes(repo, commit, entry)}
         if live_hash == entry["new_sha256"]:
             state = "already_loaded"
         elif live_hash in accepted_live:
