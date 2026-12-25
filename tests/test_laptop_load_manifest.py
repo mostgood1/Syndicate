@@ -299,3 +299,26 @@ def test_a_later_bundle_loads_whether_or_not_the_earlier_one_is_live_and_refuses
     result = llm.plan(repo, commit, second, live)
     assert result["steps"] == [] and "neither the expected live version nor the new one" in result["problems"][0]
     assert llm.sha256(b"WEB = 2\n") in result["problems"][0]
+
+
+def test_a_measured_extra_live_version_is_accepted_and_any_other_is_still_refused(world):
+    repo, live, write = world["repo"], world["live"], world["write"]
+    path = "syndicate/blueprints/web_only.py"
+    hand_patched = b"WEB = 1  # patched by hand on the machine\n"
+    new = b"WEB = 3\n"
+    entry = {"path": path, "new_sha256": llm.sha256(new), "live_sha256": llm.sha256(llm.blob(repo, world["base"], path)),
+             "worker_imported": False, "also_live_sha256": [llm.sha256(hand_patched)]}
+    manifest = {"name": "b3", "base_commit": world["base"], "overlays": {}, "betting_change": False, "files": [entry]}
+    write("loads/b3/files/" + path + ".bundle", new)
+    write("loads/b3/manifest.json", json.dumps(manifest))
+    sh(repo, "git", "add", "-A")
+    sh(repo, "git", "commit", "-qm", "bundle 3")
+    commit = sh(repo, "git", "rev-parse", "HEAD")
+    assert llm.validate(manifest) == []
+    (live / path).write_bytes(hand_patched)
+    result = llm.plan(repo, commit, manifest, live)
+    assert result["problems"] == [] and result["steps"][0]["state"] == "will_change"
+    (live / path).write_bytes(b"WEB = 99\n")
+    assert "neither the expected live version" in llm.plan(repo, commit, manifest, live)["problems"][0]
+    bad = {**manifest, "files": [{**entry, "also_live_sha256": ["nothex"]}]}
+    assert any("also_live_sha256" in e for e in llm.validate(bad))
