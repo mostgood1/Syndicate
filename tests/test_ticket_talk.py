@@ -10,9 +10,9 @@ def P(player, team, pos, stat, line, side="over", mkt=0.5, dk=None, fan=None):
 
 OFFERS = [
     P("Josh Jacobs", "GB", "RB", "car", 15.5, mkt=0.50, dk=-130, fan=-125), P("Josh Jacobs", "GB", "RB", "car", 17.5, mkt=0.40, dk=+150),
-    P("Christian Watson", "GB", "WR", "rec", 2.5, mkt=0.90, fan=-1100), P("Christian Watson", "GB", "WR", "rec", 3.5, mkt=0.62, fan=+105),
+    P("Christian Watson", "GB", "WR", "rec", 2.5, mkt=None, fan=-1100), P("Christian Watson", "GB", "WR", "rec", 3.5, mkt=0.62, fan=+105),
     P("Rome Odunze", "CHI", "WR", "rec", 2.5, mkt=0.72, dk=-250, fan=-260),
-    P("Jordan Love", "GB", "QB", "att", 27.5, mkt=0.90, fan=-1100), P("Jordan Love", "GB", "QB", "att", 29.5, mkt=0.45, dk=+110),
+    P("Jordan Love", "GB", "QB", "att", 27.5, mkt=None, fan=-1100), P("Jordan Love", "GB", "QB", "att", 29.5, mkt=0.45, dk=+110),
     P("Caleb Williams", "CHI", "QB", "att", 30.5, mkt=0.60, dk=-110),
     P("Kyle Monangai", "CHI", "RB", "rush_yds", 29.5, mkt=0.78, fan=-300),
     {"kind": "total", "side": "under", "line": 57.0, "p_market": 0.73, "prices": {"draftkings": -250, "fanatics": -270}},
@@ -44,8 +44,8 @@ def test_whole_exchange():
     r = turn("Odunze 3+, Watson 3+, under 57 is -135", r["state"]); st = r["state"]
     assert sorted(l["kind"] for l in st["legs"]) == ["player", "player", "total"] and st["price_seen"] == -135
     v = [b for b in r["blocks"] if b["type"] == "verdict"][0]["text"]
-    assert v.startswith("Football first:") and "Odunze 6 of 6" in v                      # the football reason leads, not a percentage
-    assert "the book is more confident (90%)" in text_of(r)                              # Watson 3+ at -1100: say the book may know better
+    assert v.startswith("Football first:") and "Bears by 3.2" in v and "Odunze 6 of 6" not in v                      # the football reason leads, not a percentage
+    assert "92%" not in text_of(r)                              # the -1100 price has its cut removed (87%), so no raw 92% shows
     # two prices in one message = before and after the boost; "+138 boosted" alone = 2.38 decimal, +110 before a 25% boost
     r = turn("Odunze 3+, Watson 4+, under 57 at +110 (+138 boosted)", st); st = r["state"]
     assert st["price_seen"] == 110 and st["price_boosted"] is False and st["boost"] == 0.25
@@ -123,3 +123,8 @@ def test_endpoint_default_off_then_on(monkeypatch, tmp_path):
     assert any(b["type"] == "verdict" for b in r2["blocks"]) and r2["state"]["price_seen"] == 150
     r3 = c.post("/api/ask/talk", json={"text": "what is the capital of France", "state": r2["state"]}).get_json()
     assert r3["blocks"] == [{"type": "fallthrough"}]                      # not a ticket turn: today's Ask answers
+
+
+def test_one_sided_price_has_its_cut_removed():
+    assert round(T.implied(-1100), 3) == 0.917 and round(T.fair_from(-1100), 3) == 0.873
+    assert round(T.fair_from(-1100, +650), 3) == 0.873                      # both sides shown: the exact de-vig
