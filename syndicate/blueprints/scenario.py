@@ -1,0 +1,178 @@
+"""/scenario page and /api/scenario/ask. Reads only precomputed artifacts; no model call, no book call."""
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from flask import Blueprint, jsonify, render_template, request
+
+scenario_bp = Blueprint("scenario", __name__)
+
+
+def _log(entry: dict) -> None:
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        d = Path(data_root()) / "scenario"
+        d.mkdir(parents=True, exist_ok=True)
+        day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        with open(d / f"scenario_log_{day}.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, default=str, separators=(",", ":")) + "\n")
+    except Exception as exc:  # noqa: BLE001 -- logging must never break an answer
+        print(f"SCENARIO_LOG_FAILED {type(exc).__name__}: {exc}", flush=True)
+
+
+def _log_entry(qid: str, question: str, choice: dict, res: dict) -> dict:
+    rec = res.get("recommendation") or {}
+    sim = res.get("similar") or {}
+    parsed = res.get("parsed") or {}
+    return {
+        "v": 1, "id": qid, "at": datetime.now(timezone.utc).isoformat(), "question": question, "choice": choice,
+        "sport": res.get("sport"), "ok": res.get("ok"), "event_id": (res.get("game") or {}).get("event_id"),
+        "home": (res.get("game") or {}).get("home"), "away": (res.get("game") or {}).get("away"),
+        "market": parsed.get("market"), "period": parsed.get("period"), "line": parsed.get("line"),
+        "side": rec.get("side"), "action": rec.get("action"), "price": rec.get("price"),
+        "state": res.get("state_used"), "p_over": sim.get("p_over"), "n_eff": sim.get("effective_games"),
+        "plain_p_over": sim.get("plain_p_over"), "points_in_window": sim.get("points_already_in_window"),
+        "clarify": [c.get("field") for c in res.get("clarify") or []], "warnings": res.get("warnings"),
+    }
+
+
+@scenario_bp.route("/scenario")
+def scenario_page():
+    return render_template("scenario/scenario.html")
+
+
+@scenario_bp.route("/api/scenario/examples")
+def scenario_examples():
+    from syndicate.features.scenario.answer import sample_questions
+    return jsonify({"examples": sample_questions()})
+
+
+@scenario_bp.route("/api/scenario/ask", methods=["POST"])
+def scenario_ask():
+    from syndicate.features.scenario.answer import answer
+    body = request.get_json(silent=True) or {}
+    question = str(body.get("question") or "").strip()[:500]
+    if not question:
+        return jsonify({"ok": False, "error": "question is required"}), 400
+    choice = body.get("choice") if isinstance(body.get("choice"), dict) else {}
+    sport = str(body.get("sport") or "nfl").lower()
+    qid = uuid.uuid4().hex[:12]
+    try:
+        res = answer(question, sport=sport, choice=choice)
+    except Exception as exc:  # noqa: BLE001
+        print(f"SCENARIO_ANSWER_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": False, "error": "The scenario engine hit an error; nothing was priced."}), 500
+    res["id"] = qid
+    _log(_log_entry(qid, question, choice, res))
+    return jsonify(res)
+
+
+_SNAP: dict = {}
+
+
+_BUILD_LOCK = threading.Lock()
+_WEB_BUILT: dict = {}
+WEB_BUILD_TTL = 15.0
+
+
+def _web_build(sport: str) -> tuple[dict | None, float | None]:
+    """No fresh worker snapshot: build the board here from the files the live app already writes (price grid, game-state
+    record, schedule). ~30 ms and ~50 MB; one build per WEB_BUILD_TTL seconds however much traffic. Off: SYNDICATE_SCENARIO_WEB_BUILD=off."""
+    if str(os.environ.get("SYNDICATE_SCENARIO_WEB_BUILD", "on")).strip().lower() in {"off", "0", "false", "no"}:
+        return None, None
+    hit = _WEB_BUILT.get(sport)
+    if hit and time.time() - hit[0] < WEB_BUILD_TTL:
+        return hit[1], time.time() - hit[0]
+    if not _BUILD_LOCK.acquire(blocking=False):
+        return (hit[1], time.time() - hit[0]) if hit else (None, None)
+    try:
+        from syndicate.features.scenario.board import build_board
+        from syndicate.features.scenario.sources import live_sources
+        board = build_board(live_sources(sport), sport)
+        board["source"] = "live (built by the page)"
+        if not board["games"]:
+            return None, None
+        _WEB_BUILT[sport] = (time.time(), board)
+        return board, 0.0
+    except Exception as exc:  # noqa: BLE001
+        print(f"SCENARIO_WEB_BUILD_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return None, None
+    finally:
+        _BUILD_LOCK.release()
+
+
+def _snapshot(sport: str = "nfl") -> tuple[dict | None, float | None]:
+    """The worker's snapshot if it is fresh (<90 s), else a page-side build. Returns (board, age_seconds)."""
+    board, age = _worker_snapshot(sport)
+    if board is not None and age is not None and age < 90:
+        return board, age
+    built, bage = _web_build(sport)
+    if built is not None:
+        return built, bage
+    return board, age
+
+
+def _worker_snapshot(sport: str = "nfl") -> tuple[dict | None, float | None]:
+    """The worker's snapshot (small file), cached on mtime. Returns (board, age_seconds)."""
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        p = Path(data_root()) / "scenario" / f"snapshot_{sport}.json"
+        st = p.stat()
+        if st.st_size > 8_000_000:
+            return None, None
+        hit = _SNAP.get(str(p))
+        if hit and hit[0] == st.st_mtime:
+            return hit[1], max(0.0, time.time() - st.st_mtime)
+        board = json.loads(p.read_text(encoding="utf-8"))
+        _SNAP.clear(); _SNAP[str(p)] = (st.st_mtime, board)
+        return board, max(0.0, time.time() - st.st_mtime)
+    except FileNotFoundError:
+        return None, None
+    except Exception as exc:  # noqa: BLE001
+        print(f"SCENARIO_SNAPSHOT_READ_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return None, None
+
+
+_NO_SNAPSHOT = ("No scenario snapshot is available: the snapshot worker has not written one. "
+                "Nothing is guessed or estimated in its place.")
+
+
+def _summary(g: dict) -> dict:
+    ok = [m for m in g.get("markets", []) if m.get("status") == "ok"]
+    leans = [m for m in ok if str((m.get("recommendation") or {}).get("action", "")).startswith("LEAN")]
+    top = ok[0] if ok else None
+    u = g.get("state_used") or {}
+    return {"event_id": g["event_id"], "home": g["home"], "away": g["away"], "status": g["status"], "commence": g.get("commence"),
+            "home_pts": u.get("home_pts"), "away_pts": u.get("away_pts"), "clock": u.get("clock") if g["status"] == "live" else None,
+            "possession": u.get("possession"), "down_distance": u.get("down_distance"),
+            "markets": len(ok), "leans": len(leans), "top": top.get("headline") if top else None,
+            "top_label": top.get("label") if top else None, "missing": g.get("missing"), "final": g.get("final")}
+
+
+@scenario_bp.route("/api/scenario/board")
+def scenario_board():
+    sport = str(request.args.get("sport") or "nfl").lower()
+    board, age = _snapshot(sport)
+    if board is None:
+        return jsonify({"ok": False, "missing": _NO_SNAPSHOT})
+    return jsonify({"ok": True, "sport": sport, "age_seconds": round(age or 0, 1), "source": board.get("source"),
+                    "built_at": board.get("built_at"), "stale": (age or 0) > 180,
+                    "games": [_summary(g) for g in board.get("games", [])]})
+
+
+@scenario_bp.route("/api/scenario/game/<event_id>")
+def scenario_game(event_id: str):
+    sport = str(request.args.get("sport") or "nfl").lower()
+    board, age = _snapshot(sport)
+    if board is None:
+        return jsonify({"ok": False, "missing": _NO_SNAPSHOT})
+    g = next((x for x in board.get("games", []) if x.get("event_id") == event_id), None)
+    if g is None:
+        return jsonify({"ok": False, "missing": "That game is not in the latest snapshot."}), 404
+    return jsonify({"ok": True, "age_seconds": round(age or 0, 1), "stale": (age or 0) > 180, "source": board.get("source"), "game": g})

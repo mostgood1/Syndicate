@@ -24,6 +24,7 @@ from flask import request
 from flask.json.provider import DefaultJSONProvider
 from syndicate.features.shared import memory_observability
 from syndicate.blueprints.ask_the_syndicate import ask_the_syndicate_bp
+from syndicate.blueprints.scenario import scenario_bp
 from syndicate.blueprints.cheat_sheets import cheat_sheets_bp
 from syndicate.blueprints.rail_watch import rail_watch_bp
 from syndicate.blueprints.bet_slip import bet_slip_bp
@@ -522,6 +523,7 @@ def create_app() -> Flask:
     app.register_blueprint(portfolio_books_bp)
     app.register_blueprint(opportunity_board_bp)
     app.register_blueprint(ask_the_syndicate_bp)
+    app.register_blueprint(scenario_bp)
     app.register_blueprint(ops_bp)
     app.register_blueprint(ops_steam_bp)
     app.register_blueprint(mlb_bp)
