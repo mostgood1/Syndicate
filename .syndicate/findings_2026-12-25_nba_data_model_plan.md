@@ -70,3 +70,27 @@ Conclusion: no data edge over the no-vig price on NBA main lines, on a test that
 Liked side (z >= 0.5, n=284): hit .588 vs price .527, gap +6.1 pts, game-clustered CI [-0.8, +12.5]: suggestive, NOT confirmed (and was +1.3 in the pre-test blocks).
 Overs +2.9 [+0.4, +5.3] (the pre-test said -1.8): the sign flipped, so no claim. No NFL claim was registered beyond "no edge", so this is exploratory.
 FORWARD CLAIM registered now for NFL games after 2026-12-25 (not yet played): the liked side (z >= 0.5) beats its no-vig price by >= 3 pts with a game-clustered interval excluding 0 on >= 400 legs. Until that is met the builder stays price-based.
+
+
+## Addendum 2026-12-25 (06:30Z): scout test, "notes" before bets (WRITTEN BEFORE ANY RESULT IS READ)
+
+Asked by the strategy thread (Amyn's idea: data as scout first, bet second). NBA, dates as stored (2026-10-21 .. 2026-12-24).
+
+**Avoid-flag answer (descriptive; 12-11..24 is a used window).** On the 18,544 closed-test legs, z<=-0.5 (ours, no injuries): n 593 legs, 89 games, hit 44.7% vs price 46.8%, gap -2.1 pts, game-clustered 95% [-8.5, +4.0]. With injury inputs (z_inj): n 479, 42.8% vs 46.4%, gap -3.6 [-9.8, +2.8]. The earlier 34.5% vs 46.4% on 206 legs (a cheat-sheet pool) did NOT hold. The file holds both sides of every line, so "avoid" is the mirror of "liked".
+
+**Notes (what a note claims), all from facts known before tip:**
+1. Minutes shift: projected minutes differ from the player's last-10 average by >=4, cause tagged (teammate out / teammate back / rest / starter change).
+2. Role change: the player's last-game starter status differs from his last-10 starter share, or the team's top-minute starter is OUT and he is the next bench player by last-10 minutes; claim = projected minutes and projected points/rebounds/assists = projected minutes x his last-10 per-minute rate.
+3. Back-to-back or 3 games in 4 nights (nba_rest_travel), claim = starter minutes lower than last-10 average.
+
+**Knowable rule.** Injury rows only if `tip_utc` minus report time >= 30 minutes (use `report_et`, `tip_utc`, `knowable_when`; a report after that is not used). Starting fives are NOT known pre-tip in the stored data, so the box-score "starter" flag of the game being predicted is never used; only prior games' starter flags. Last-10 = the player's previous 10 games he played, before the date. Season average = prior games this season.
+
+**Projection.** Ridge regression on pre-tip features (last-10 min, last-5 min, season min, last-game starter, starter share last-10, teammates OUT count and their summed last-10 minutes, teammates back vs last game, b2b, 3-in-4, home), fit on all box dates before the test date (2023-24 on, refit weekly, walk-forward). No test row ever in its own fit.
+
+**Windows.** Walk-forward development 2026-11-01..11-30 (fit through 11-30, thresholds fixed from this text); CHECK 12-01..12-10 run once; 12-11..12-24 shown labelled "already used"; 12-26 onward untouched.
+
+**Grade A (did it come true).** Per note: error = |actual - claim| for minutes (and for the implied stat). Compare mean absolute error with (a) the player's season average, (b) his last-10 average (the fair one). PASS = MAE at least 10% lower than last-10, game-clustered bootstrap 95% interval of the difference excludes 0, and at least 300 notes over at least 100 games. A window with fewer notes/games is "not enough to tell", not a pass.
+
+**Grade B (room for a bet).** Needs the prop line history (local quotes cover only to 12-10, so B is read on dev and CHECK only). Claimed stat shift = (projected minutes - last-10 minutes) x last-10 per-minute rate. Primary: moved share = (consensus line of the day's last capture before tip - player's last-10 average of that stat) / claimed shift, using points, rebounds, assists lines with both sides present. Secondary: first-to-last capture move on the day. Room exists only if the primary share is under 0.70 (median over notes, with game-clustered interval) AND the note passed Grade A. Notes with |claimed shift| < 0.5 of the stat are left out of B (division noise); the count dropped is reported.
+
+**Verdict wording fixed:** "scout works" only if A passes and B shows room; "scout is right but the line already knows" if A passes and B does not; otherwise "no".
