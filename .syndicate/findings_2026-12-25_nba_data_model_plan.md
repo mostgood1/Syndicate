@@ -44,3 +44,13 @@ temp/wind are actual weather and only exist as `leak_` columns, unused), 2018-20
 CLOSED FINAL WINDOW: games on or after 2026-12-04. Not scored.
 Pre-test result: Brier ours .2616 vs price .2468 (blend 25%: .2477, no gain). Where we say 70%+ (727 legs) they hit 53.9% (price 52.1%). z <= -0.5 side: gap -1.3 pts CI [-5.7, +2.9]; z >= +0.5: +1.3 [-2.7, +5.5];
 z tails at 0.8 flip sign across blocks. Overs hit .478 vs priced .496. Same conclusion as NBA: nothing beats the price.
+
+## Live props (NFL): rule written BEFORE any live result is looked at (2026-12-25 ~02:35Z)
+Question: are LIVE main-line player props on fresh quotes easier to beat than pregame ones? "Beat" means the same two tests as pregame: (A) our chance vs the books' de-vigged
+consensus on the same legs, Brier, game-clustered; (B) hit rate of the side we like (|ours - books| >= 10 pts) vs its price, with a game-clustered interval. Fresh = quote age <= 120 s.
+Decision points: one per game at each of three checkpoints (about end of Q1, about halftime, about end of Q3), main line only (nearest 50/50 over 2+ books), both sides, one leg per player-market.
+Our live chance = Gamma-Poisson (prior worth 2 games of the player's last-6 average, plus what he has done this game) for counts; the scenario engine's similar-spot distribution, calibrated, for yardage. No price in it.
+Data, in order of quality: (1) the recorder `scripts/record_live_nfl.py` (every 60 s from 2026-12-25: grid cards with quote ages + ESPN box + state; exact clock). (2) Past games: `book_quotes` holds ~20k player-prop quotes per game day captured after kickoff, but
+`live_prop_capture` stores only ~3 box checkpoints per game WITHOUT a wall-clock stamp, so past games can only be aligned approximately (clock estimated from wall time since kickoff, clipped to the score timeline, error a few game-minutes).
+Verdict rules: a live edge is claimed only if (A) ours beats price with the interval excluding 0 on at least 300 legs in at least 15 games, or (B) the liked side beats its price by >= 3 pts with the interval excluding 0 on >= 300 legs. Otherwise: no live edge.
+Until then every live ticket is shown as price-based with the verdict line (pays vs fair payout) and tracked, not placed.
