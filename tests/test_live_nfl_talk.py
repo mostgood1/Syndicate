@@ -87,3 +87,27 @@ def test_game_flow_is_said_with_the_measured_numbers_and_on_a_score():
     blocks, st2 = N.follow(st, N.world_from_box(g2))
     msg = " ".join(b["text"] for b in blocks)
     assert "Bears scored 7" in msg and "behind by 4" in msg and "more attempts" in msg
+
+
+def test_first_half_total_one_drive_ahead():
+    g = dict(GAME, period=2, clock_seconds=831, home_pts=3, away_pts=3,
+             situation={"poss": "away", "yards_to_goal": 87, "down": 1, "distance": 10, "text": "CHI 13", "last_drive": "PUNT"})
+    w = N.world_from_box(g)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("1H under 18.5, u18.5 is now -105", st, w)
+    assert it["intent"] == "total" and it["line"] == 18.5 and it["side"] == "under" and it["kind"] == "h1"
+    assert "On the field" in t and "Chance now" in t and "nothing (" in t and "a touchdown (" in t and "cash-out" in t and "Tested on seasons" in t
+    chance = float(t.split("Chance now: ")[1].split("%")[0])
+    assert 30 < chance < 70
+    g2 = dict(g, away_pts=10)                              # a touchdown: the under gets worse
+    it, t2, st, ok = say("check now they scored", st, N.world_from_box(g2))
+    assert it["intent"] == "total" and float(t2.split("Chance now: ")[1].split("%")[0]) < chance
+
+
+def test_total_after_the_half_is_settled_and_player_lines_are_not_totals():
+    g = dict(GAME, period=3, clock_seconds=800, home_pts=7, away_pts=10)
+    w = N.world_from_box(g)
+    st = N.new_state()
+    it, t, st, ok = say("first half under 18.5", st, w)
+    assert "first half is over" in t.lower() and "17" in t and "won" in t
+    assert N.understand("Watson over 2.5 catches", N.new_state(), w)["intent"] != "total"
