@@ -7,8 +7,9 @@ a way to say "exactly these files, and nothing else".
 
 How. A LOAD BUNDLE is a reviewed PR that adds ONE folder to main:
     loads/<name>/manifest.json        what to change and what must be live now
-    loads/<name>/files/<path>         the exact new bytes of each file (binary included), reviewed on main like any change
-    loads/<name>/tests/<path>         optional: test files the assembled-tree CI runs (never copied to the laptop)
+    loads/<name>/files/<path>.bundle  the exact new bytes of each file (binary included), reviewed on main like any change
+    loads/<name>/tests/<path>.bundle  optional: test/script files the assembled-tree CI lays down (never copied to the laptop)
+The `.bundle` suffix keeps the copies out of every repo-wide scan (a test that lists a function's callers, a linter, an import check).
 The manifest names: `base_commit` (what the live files are: e.g. 6f175d3c0), `overlays` (path -> commit, for files live from a later
 commit: the four PR 384 files), and per file `path`, `new_sha256`, `live_sha256` (the blob at the overlay or base commit, or "absent"
 for a new file). Every .py a worker can import must also say `worker_roles`, `worker_reason` and `worker_test`: the new file must behave
@@ -48,6 +49,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
 
 MANIFEST_DIR = "loads"
+BUNDLE_SUFFIX = ".bundle"
 ALLOWED_PREFIX = "syndicate/"
 FULL_JOBS = ("full-baseline", "pytest-baseline")
 TREE_JOB = "load-tree"
@@ -220,10 +222,11 @@ def worker_declaration_errors(manifest: Mapping[str, Any], closure: Mapping[str,
 
 # ---------------------------------------------------------------------------------------------- assemble, plan, apply
 
-def assemble(repo: Path, commit: str, manifest: Mapping[str, Any], dest: Path) -> None:
+def assemble(repo: Path, commit: str, manifest: Mapping[str, Any], dest: Path, without_data: bool = False) -> None:
     """The tree that will run after the load: base_commit + overlays + the bundle's files, plus the bundle's tests. NOT main."""
     dest.mkdir(parents=True, exist_ok=True)
-    archive = subprocess.run(["git", "-C", str(repo), "archive", str(manifest["base_commit"])], capture_output=True, check=True)
+    pathspec = [":(exclude)data", ":(exclude)reports", ":(exclude)vendor"] if without_data else []   # LOCAL checks only: data/ is thousands of files
+    archive = subprocess.run(["git", "-C", str(repo), "archive", str(manifest["base_commit"]), "--", ".", *pathspec], capture_output=True, check=True)
     subprocess.run(["tar", "-x", "-C", str(dest)], input=archive.stdout, check=True)
     for path, at in (manifest.get("overlays") or {}).items():
         data = blob(repo, str(at), path)
@@ -232,16 +235,27 @@ def assemble(repo: Path, commit: str, manifest: Mapping[str, Any], dest: Path) -
             (dest / path).write_bytes(data)
     root = bundle_dir(str(manifest["name"]))
     for entry in manifest["files"]:
-        data = blob(repo, commit, f"{root}/files/{entry['path']}")
+        data = blob(repo, commit, f"{root}/files/{entry['path']}{BUNDLE_SUFFIX}")
         if data is None or sha256(data) != entry["new_sha256"]:
             raise LoadRefused(f"{entry['path']}: the bundle's bytes are missing or do not match new_sha256")
         (dest / entry["path"]).parent.mkdir(parents=True, exist_ok=True)
         (dest / entry["path"]).write_bytes(data)
     listing = git(repo, "ls-tree", "-r", "--name-only", commit, f"{root}/tests").decode().split()
     for rel in listing:
-        target = dest / rel[len(f"{root}/tests/"):]
+        name = rel[len(f"{root}/tests/"):]
+        target = dest / (name[: -len(BUNDLE_SUFFIX)] if name.endswith(BUNDLE_SUFFIX) else name)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(blob(repo, commit, rel) or b"")
+    _make_git_checkout(dest)
+
+
+def _make_git_checkout(dest: Path) -> None:
+    """Make the assembled tree a git checkout with one commit. The suite's guards read `git` (a test that wrote into a tracked data/ mirror
+    is an error, `provenance` is recorded, a contract file is read from HEAD); in a bare folder they misfire, and 77 tests failed that way."""
+    env = {**os.environ, "GIT_AUTHOR_NAME": "load-tree", "GIT_AUTHOR_EMAIL": "load-tree@invalid",
+           "GIT_COMMITTER_NAME": "load-tree", "GIT_COMMITTER_EMAIL": "load-tree@invalid"}
+    for args in (["init", "-q", "-b", "main"], ["add", "-A", "-f"], ["commit", "-q", "-m", "assembled tree"]):
+        subprocess.run(["git", "-C", str(dest), *args], check=True, capture_output=True, env=env)
 
 
 def plan(repo: Path, commit: str, manifest: Mapping[str, Any], live_root: Path) -> dict[str, Any]:
@@ -251,7 +265,7 @@ def plan(repo: Path, commit: str, manifest: Mapping[str, Any], live_root: Path) 
     root = bundle_dir(str(manifest["name"]))
     for entry in manifest["files"]:
         path = str(entry["path"])
-        new = blob(repo, commit, f"{root}/files/{path}")
+        new = blob(repo, commit, f"{root}/files/{path}{BUNDLE_SUFFIX}")
         if new is None or sha256(new) != entry["new_sha256"]:
             problems.append(f"{path}: the bundle's bytes are missing or do not match new_sha256")
             continue
@@ -410,11 +424,11 @@ def build_manifest(repo: Path, commit: str, name: str, paths: list[str], base_co
 def write_bundle(repo: Path, commit: str, manifest: Mapping[str, Any], out_root: Path, test_paths: Iterable[str] = ()) -> None:
     root = out_root / bundle_dir(str(manifest["name"]))
     for entry in manifest["files"]:
-        target = root / "files" / entry["path"]
+        target = root / "files" / (entry["path"] + BUNDLE_SUFFIX)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(blob(repo, commit, entry["path"]) or b"")
     for path in test_paths:
-        target = root / "tests" / path
+        target = root / "tests" / (path + BUNDLE_SUFFIX)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(blob(repo, commit, path) or b"")
     (root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -538,6 +552,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     b.add_argument("paths", nargs="+")
     a = sub.add_parser("assemble")
     a.add_argument("--repo", default=".")
+    a.add_argument("--without-data", action="store_true", help="leave out data/, reports/, vendor/ (a quick local check only; CI assembles everything)")
     a.add_argument("commit")
     a.add_argument("dest")
     args = parser.parse_args(argv)
@@ -557,7 +572,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         elif args.cmd == "assemble":
             repo = Path(args.repo)
             commit = git(repo, "rev-parse", f"{args.commit}^{{commit}}").decode().strip()
-            assemble(repo, commit, read_manifest(repo, commit), Path(args.dest))
+            assemble(repo, commit, read_manifest(repo, commit), Path(args.dest), args.without_data)
             print(f"assembled tree in {args.dest}")
     except LoadRefused as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
