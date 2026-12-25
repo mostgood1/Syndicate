@@ -87,3 +87,57 @@ def test_game_flow_is_said_with_the_measured_numbers_and_on_a_score():
     blocks, st2 = N.follow(st, N.world_from_box(g2))
     msg = " ".join(b["text"] for b in blocks)
     assert "Bears scored 7" in msg and "behind by 4" in msg and "more attempts" in msg
+
+
+def test_first_half_total_one_drive_ahead():
+    g = dict(GAME, period=2, clock_seconds=831, home_pts=3, away_pts=3,
+             situation={"poss": "away", "yards_to_goal": 87, "down": 1, "distance": 10, "text": "CHI 13", "last_drive": "PUNT"})
+    w = N.world_from_box(g)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("1H under 18.5, u18.5 is now -105", st, w)
+    assert it["intent"] == "total" and it["line"] == 18.5 and it["side"] == "under" and it["kind"] == "h1"
+    assert "On the field" in t and "Chance now" in t and "nothing (" in t and "a touchdown (" in t and "cash-out" in t and "Tested on seasons" in t
+    chance = float(t.split("Chance now: ")[1].split("%")[0])
+    assert 30 < chance < 70
+    g2 = dict(g, away_pts=10)                              # a touchdown: the under gets worse
+    it, t2, st, ok = say("check now they scored", st, N.world_from_box(g2))
+    assert it["intent"] == "total" and float(t2.split("Chance now: ")[1].split("%")[0]) < chance
+
+
+def test_total_after_the_half_is_settled_and_player_lines_are_not_totals():
+    g = dict(GAME, period=3, clock_seconds=800, home_pts=7, away_pts=10)
+    w = N.world_from_box(g)
+    st = N.new_state()
+    it, t, st, ok = say("first half under 18.5", st, w)
+    assert "first half is over" in t.lower() and "17" in t and "won" in t
+    assert N.understand("Watson over 2.5 catches", N.new_state(), w)["intent"] != "total"
+
+
+def test_game_total_comes_from_odds_data_and_is_said_when_missing():
+    g = dict(GAME, period=2, clock_seconds=831, home_pts=3, away_pts=3)
+    w = N.world_from_box(g)
+    st = N.new_state()
+    it, t, st, ok = say("1H under 18.5", st, w)
+    assert "no total for this game, so I assumed 47.5" in t
+    w["event"]["game_total"] = 41.5
+    it, t, st, ok = say("check now they punted", st, w)
+    assert "The game total is 41.5 (from our odds data)" in t
+
+
+def test_total_is_centred_on_the_live_line_and_says_when_there_is_none():
+    g = dict(GAME, period=2, clock_seconds=831, home_pts=3, away_pts=3)
+    w = N.world_from_box(g)
+    st = N.new_state()
+    it, t0, st, ok = say("1H under 18.5", st, w)
+    assert "rough count" in t0 and "run high on overs" in t0
+    chance0 = float(t0.split("Chance now: ")[1].split("%")[0])
+    it, t1, st, ok = say("1H under 18.5, live line 17.5 over -115 under -105", N.new_state(), w)
+    assert "Centred on the live line: 17.5" in t1 and "unproven" not in t1 and "untested" in t1
+    chance1 = float(t1.split("Chance now: ")[1].split("%")[0])
+    assert chance1 > 50 - 0.01 and chance1 > chance0          # a live line of 17.5 with the under favoured puts the 18.5 under well above the pre-total count
+
+
+def test_no_number_inside_the_last_two_and_a_half_minutes_of_a_half():
+    g = dict(GAME, period=2, clock_seconds=47, home_pts=3, away_pts=3)
+    it, t, st, ok = say("1H under 18.5", N.new_state(), N.world_from_box(g))
+    assert "too blunt" in t and "Chance now" not in t
