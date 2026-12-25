@@ -267,6 +267,11 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
         view["angles"] = _ang.for_game(nfl_abbr_for(home), nfl_abbr_for(away), pg.get("gameday"), home, away) if sport == "nfl" else None
     except Exception:  # noqa: BLE001
         view["angles"] = None
+    try:
+        from syndicate.features.scenario import scouting as _sc
+        view["scouting"] = _sc.build(view)
+    except Exception:  # noqa: BLE001
+        view["scouting"] = None
     if not any(m.get("status") == "ok" for m in markets):
         view["missing"] = ["No live prices for this game's markets in the price grid right now."]
     view["built_ms"] = round((time.time() - t0) * 1000, 1)
