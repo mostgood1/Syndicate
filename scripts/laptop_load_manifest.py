@@ -331,14 +331,28 @@ def rollback(touched: list[tuple[str, bool]], live_root: Path, backup_dir: Path)
 
 # ---------------------------------------------------------------------------------------------- CI and preflight
 
-def green_jobs(commit: str, fetch_json: Callable[[str], Any]) -> set[str]:
-    """Names of the jobs that concluded `success` on exactly `commit`."""
-    names: set[str] = set()
+def job_states(commit: str, fetch_json: Callable[[str], Any]) -> dict[str, str]:
+    """{job name: 'success' | 'running' | other conclusion} for the jobs GitHub has on exactly `commit`. 'success' wins over an older failure."""
+    states: dict[str, str] = {}
     for run in fetch_json(f"actions/runs?head_sha={commit}").get("workflow_runs", []):
         for job in fetch_json(f"actions/runs/{run['id']}/jobs").get("jobs", []):
-            if job.get("conclusion") == "success":
-                names.add(str(job.get("name")))
-    return names
+            state = "success" if job.get("conclusion") == "success" else (str(job.get("conclusion")) if job.get("conclusion") else "running")
+            if states.get(str(job.get("name"))) != "success":
+                states[str(job.get("name"))] = state
+    return states
+
+
+def green_jobs(commit: str, fetch_json: Callable[[str], Any]) -> set[str]:
+    return {name for name, state in job_states(commit, fetch_json).items() if state == "success"}
+
+
+def _need(states: Mapping[str, str], names: tuple[str, ...], commit: str, what: str) -> None:
+    if any(states.get(n) == "success" for n in names):
+        return
+    running = [n for n in names if states.get(n) == "running"]
+    if running:
+        raise LoadRefused(f"{what} is still running on {commit[:9]} ({', '.join(running)}). Wait for it to finish (25-35 minutes after the merge); nothing was changed")
+    raise LoadRefused(f"no green {' or '.join(names)} job on {commit[:9]} ({what}); found: {dict(states) or 'no CI jobs at all'}")
 
 
 def github_json(url_path: str, repo_slug: str = "mostgood1/Syndicate") -> Any:
@@ -353,11 +367,9 @@ def preflight(repo: Path, commit_arg: str, fetch_json: Callable[[str], Any] = gi
     if not is_ancestor(repo, commit, "origin/main"):
         raise LoadRefused(f"{commit[:9]} is not on origin/main")
     manifest = read_manifest(repo, commit)
-    green = green_jobs(commit, fetch_json)
-    if not green & set(FULL_JOBS):
-        raise LoadRefused(f"no green {' or '.join(FULL_JOBS)} job on {commit[:9]} (start full-baseline by hand on main's tip, ~30 min)")
-    if TREE_JOB not in green:
-        raise LoadRefused(f"no green '{TREE_JOB}' job on {commit[:9]}: the full suite has not passed on the tree this load would produce")
+    states = job_states(commit, fetch_json)
+    _need(states, FULL_JOBS, commit, "the full suite on main's tree")
+    _need(states, (TREE_JOB,), commit, "the full suite on the assembled tree")
     for base in {str(manifest["base_commit"]), *map(str, (manifest.get("overlays") or {}).values())}:
         if not is_ancestor(repo, base, "origin/main"):
             raise LoadRefused(f"live-state commit {base[:9]} is not on origin/main")

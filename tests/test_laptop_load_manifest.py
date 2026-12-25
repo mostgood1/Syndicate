@@ -114,7 +114,7 @@ def test_refuses_a_commit_not_on_main(world):
         run_load(world, sh(world["repo"], "git", "rev-parse", "HEAD"))
 
 
-@pytest.mark.parametrize("green,message", [({"load-tree"}, "no green full-baseline"), ({"full-baseline"}, "no green 'load-tree'")])
+@pytest.mark.parametrize("green,message", [({"load-tree"}, "no green full-baseline"), ({"full-baseline"}, "no green load-tree")])
 def test_refuses_without_both_green_checks(world, green, message):
     commit, _ = make_bundle(world)
     with pytest.raises(llm.LoadRefused, match=message):
@@ -251,3 +251,15 @@ def test_assemble_is_base_plus_overlays_plus_the_listed_files_not_main(world, tm
     assert not (dest / "syndicate/main_only.py").exists()
     assert (dest / "syndicate/blueprints/web_only.py").read_text() == "WEB = 2\n"
     assert (dest / "syndicate/data/index.npz").read_bytes() == b"\x00\xff\x10new" and (dest / "syndicate/page.py").read_text() == "VALUE = 1\n"
+
+
+def test_a_run_that_is_not_finished_says_so_plainly(world):
+    commit, _ = make_bundle(world)
+
+    def fetch_json(path):
+        if path.startswith("actions/runs?"):
+            return {"workflow_runs": [{"id": 1}]}
+        return {"jobs": [{"name": "full-baseline", "conclusion": "success"}, {"name": "load-tree", "conclusion": None, "status": "in_progress"}]}
+
+    with pytest.raises(llm.LoadRefused, match="still running.*Wait for it to finish"):
+        run_load(world, commit, fetch_json=fetch_json)
