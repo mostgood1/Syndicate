@@ -62,4 +62,8 @@ jobs:
             echo "- \`tests/test_retained_blocks.py\`: counts allocator blocks, so other tests' threads and GC disturb it; run alone, one process, required to pass."
             echo "- Everything else ran in the parallel step above with no retries and no ignore list."
           } >> "$GITHUB_STEP_SUMMARY"
-          python -m pytest tests/test_retained_blocks.py -q -p no:cacheprovider -p no:xdist
+          # Automatic GC is off for this one process: these tests assert whether a generation-2 collection happened during a
+          # 5,000-dict request (`gc.get_stats()[2]["collections"]`), which a real automatic collection can flip by chance on the
+          # runner (observed 2026-12-25: `no_gc2_n 0 == 1` alone in a fresh process). Their own "gen 2 happened" case simulates the
+          # collection with a counter, so nothing they check needs a real one. The explicit gc.collect() calls still run.
+          python -c "import gc, sys, pytest; gc.disable(); sys.exit(pytest.main(['tests/test_retained_blocks.py', '-q', '-p', 'no:cacheprovider', '-p', 'no:xdist']))"
