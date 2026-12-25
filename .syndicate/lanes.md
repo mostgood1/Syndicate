@@ -919,6 +919,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - APPROVED 2026-12-08 13:50Z (user Amyn 'Yes turn on all', project chat, cmsg_01JycxHQqWUEqfm81EsgUmRT78nc7Kfdfw7j5NjLvjKrfT): PR 198's two switches load at fleet ops' post-12-11 drained up (web SYNDICATE_ASK_CHEAT_SHEET_EVIDENCE=on; refresh-worker SYNDICATE_SHEETS_HOLD_OUT_PREGAME_TOTALS=ncaab). OWED after the load: (1) a typed 'best bets today' Ask carries the 'Cheat sheet — featured bets' table; (2) the first NCAAB sheet built after the up has 0 totals picks and every would-be Value total stamped held_out. Betting change no.
 - HANDOFF 2026-12-22 (cheat-sheets owner, via coordinator at user Amyn's request: Ask Syndicate gets its own dedicated owner; this lane passes to the new 'Owner: Ask Syndicate' thread). I stop driving this lane. OPEN WORK: none in flight from me. Verified 12-22: PR 198 (2d69447fc) is in the fleet checkout and both keys are in local_production.env (WEB__SYNDICATE_ASK_CHEAT_SHEET_EVIDENCE=on, REFRESH_WORKER__SYNDICATE_SHEETS_HOLD_OUT_PREGAME_TOTALS=ncaab). PENDING READINGS (not confirmed discharged in this block): (1) a typed 'best bets today' Ask carries the cheat-sheet featured-bets table; (2) the first NCAAB sheet after the load has 0 totals picks and every would-be Value total stamped held_out. KNOWN GAPS: Ask latency p90 about 13 s (9 of 45 over 10 s on 12-04); the ask_bar.js routing lead and ASK_STAGE_MS note are in the 12-04/12-05 rounds above; NCAAB Ask says why, MLB/WNBA give correct empty boards. UNMERGED BRANCHES: none known (claude/project-thread-ubn0m3 is PR 198, merged). Betting change no.
 - ADOPTED 2026-12-22 23:00Z by the dedicated Ask/intelligence owner thread (oversight project; Amyn 12-22 22:57Z: 'if something needs an owner give it a dedicated owner'). AUDIT 12-22 (17 real questions, LLM off, prod via tunnel): 1-5 s each; gaps = off-topic questions answered with the generic top 5, a zero-edge stale -455 alt spread as #1, Ask vs sheets share no picks (different filters: sheet picks are props flagged on_board False), Ask led NCAAB with a pregame total the sheet holds out. BUILT PR 341 (all default-off): SYNDICATE_ASK_GRADED_HEADLINE (betting change; leads only PROVEN_BEATS cell + fresh price; quiet answer lists proven rail rules/sheet sections), SYNDICATE_ASK_HONEST_NO_MATCH (display), SYNDICATE_ASK_HOLD_OUT_AGREES (betting change). 01-05 rows + undo on PR 328. Readings: #198 featured-bets table MET 12-22; NCAAB sheet 0 totals picks MET. OWED: LOAD YES for the two betting switches; re-measure Ask latency after load. Betting change no.
+- CHILD 2026-12-25: lane scenario-engine opened in this area by session bdb7ab2d-d719-55d5-9792-aa418aa42f35 (scripts/lane_open.py --area intelligence).
 
 ### soccer-live-final-pass — OPEN — opened 2026-12-03 — session 965e2b26-0b81-44a2-b75f-ecff00e82b37
 - Area: soccer-engine
@@ -1210,6 +1211,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: n/a
 - Falsification test: n/a
 - Verification: off != on for any switch; injury text appears on /cheatsheets for a real past date; no change to any stake, pick or hold
+- Blocked by: none
+
+### scenario-engine — OPEN — opened 2026-12-25 — session bdb7ab2d-d719-55d5-9792-aa418aa42f35
+- Area: intelligence
+- Goal: Live game question engine: ask a scenario in plain words (e.g. PHI HOU live, over/under 14.5) and get the game script so far, the projected script, and a lean from live data, the sim, advanced stats and similar game shapes. Read-only; no bet placed.
+- Files: syndicate/features/scenario/ (NEW: parse, state, similar, answer, log), syndicate/templates/scenario.html (NEW), syndicate/static/scenario/ (NEW), syndicate/blueprints/scenario.py (NEW), tests/test_scenario_*.py (NEW), syndicate/blueprints/ask_the_syndicate_router.py (LOAN 2026-12-25: one small hook ONLY; no open PR touches it), syndicate/app.py (the scenario blueprint import + register lines ONLY)
+- Hypothesis: n/a
+- Falsification test: n/a
+- Verification: answer for a live game cites its inputs; off != on for any switch; nothing writes a bet
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
