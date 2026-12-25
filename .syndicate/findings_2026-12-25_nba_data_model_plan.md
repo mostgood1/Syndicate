@@ -36,3 +36,11 @@ Cuts tried in this step: z thresholds -0.3/-0.5/-0.7 (and mirrors) x 3 time bloc
 Verdict: H1 (warning) is WITHDRAWN as a general rule; it was a property of the sheet's own picks. The page now only flags and no longer drops legs on it.
 Claims left for the closed final window (2026-12-11..24, all priced lines, one leg per player-game): (A) back the side our data likes: expect no gap (null); (B) overs about 1 point under price.
 Anything else found there is reported as exploratory.
+
+## NFL (same method; written before opening the NFL closed window)
+Data: nflverse weekly player stats, snap counts, injury reports (pregame status), schedules (roof/surface/rest; the file's spread/total are CLOSING lines and are not used;
+temp/wind are actual weather and only exist as `leak_` columns, unused), 2018-2026. Prices: fleet book quotes, one pregame quote >= 5 min before kickoff per book/line/side, both sides,
+2+ books, half-point main lines (8 markets; Anytime TD not yet). 9,766 legs, 1,770 player-games, 26 game days (2026-10-11 .. 2026-12-03), walk-forward cuts 10-11 / 11-01 / 11-22.
+CLOSED FINAL WINDOW: games on or after 2026-12-04. Not scored.
+Pre-test result: Brier ours .2616 vs price .2468 (blend 25%: .2477, no gain). Where we say 70%+ (727 legs) they hit 53.9% (price 52.1%). z <= -0.5 side: gap -1.3 pts CI [-5.7, +2.9]; z >= +0.5: +1.3 [-2.7, +5.5];
+z tails at 0.8 flip sign across blocks. Overs hit .478 vs priced .496. Same conclusion as NBA: nothing beats the price.
