@@ -1,0 +1,131 @@
+{
+  "name": "warnings-1225",
+  "base_commit": "6f175d3c0faa420c650e856b63274653b9b7aa3f",
+  "overlays": {
+    "syndicate/blueprints/home.py": "d816333b340dc8c4996f23c75ea902407236a689"
+  },
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/blueprints/bet_slip.py",
+      "new_sha256": "e273e553882126f8f52abb21d25892038fec68cedf91a5eb1acfaf09d7cadfc1",
+      "live_sha256": "bcaaf7a4bc58a69b93ef837191af5e2a1712356b2dd6b745042a0ec89d06567c",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached only because workers import syndicate.app, which registers the blueprints. The changed names are route/helper functions called only while serving a request, and no worker-reachable code outside the blueprints mentions them, so a worker running the new copy behaves exactly as before.",
+      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name"
+    },
+    {
+      "path": "syndicate/blueprints/intelligence.py",
+      "new_sha256": "54bd70f0796432d53037d3a0398adee05f61c35a84ec2348b5276f995409a0fc",
+      "live_sha256": "7df046aa698d8011683f0c703aa364cc3b99d35958189e9cad8c8771098ea176",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached only because workers import syndicate.app, which registers the blueprints. The changed names are route/helper functions called only while serving a request, and no worker-reachable code outside the blueprints mentions them, so a worker running the new copy behaves exactly as before.",
+      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name"
+    },
+    {
+      "path": "syndicate/blueprints/nba.py",
+      "new_sha256": "7741497c76f004a3d50bc121b22c07bf3fb2658c0a89a68499a17b5a97766bf9",
+      "live_sha256": "88549e2dd7dafc1b2835069b92fb28c431557b10b1c6e9a0ddfb2932e75b22e5",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached only because workers import syndicate.app, which registers the blueprints. The changed names are route/helper functions called only while serving a request, and no worker-reachable code outside the blueprints mentions them, so a worker running the new copy behaves exactly as before.",
+      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name"
+    },
+    {
+      "path": "syndicate/blueprints/nhl.py",
+      "new_sha256": "edce908272e1e9f0097e57deaf89864f68899006ef6b0150d9c367181b063148",
+      "live_sha256": "17517439e1199deda34c408b70b2fb96b670a1727797ac1c4f09489c70221c5a",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached only because workers import syndicate.app, which registers the blueprints. The changed names are route/helper functions called only while serving a request, and no worker-reachable code outside the blueprints mentions them, so a worker running the new copy behaves exactly as before.",
+      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name"
+    },
+    {
+      "path": "syndicate/blueprints/rail_watch.py",
+      "new_sha256": "af7ea40c8dea5d204a54c2064d46a9c778d0fbb8fbad24af541fefbdddbf2f4a",
+      "live_sha256": "f1015de7c0e4dd403351102204015282c7856a2867af4607e2b11fa07b0af8c6",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached only because workers import syndicate.app, which registers the blueprints. The changed names are route/helper functions called only while serving a request, and no worker-reachable code outside the blueprints mentions them, so a worker running the new copy behaves exactly as before.",
+      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name"
+    },
+    {
+      "path": "syndicate/features/shared/cheat_sheets.py",
+      "new_sha256": "c38a49d27923b2925284ce3a4cdf6a432383c2f90d0aa070229c137daff72d04",
+      "live_sha256": "235eab74dbbf9d45f31db3a9074aee3f32ad6ce0d4c2a026ae468d44c327b4bc",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Imported directly by scheduled scripts outside the web app (build_cheat_sheets, build_play_cards, reconcile_cheat_sheets, reprice_cheat_sheets, render_cheat_sheets, grade_play_cards, cheat_sheet_scorecard, probability_differential and others). The diff ONLY adds three label functions (nba/nhl/nfl_game_line_label) and one call in page_payload that puts a note first in a displayed row's check.reasons; no pick, stake, EV, grade or order code changes. The live builder scripts do not call the new functions, so sheets they build are byte-identical; only page_payload (the cheat-sheet page and scripts/render_cheat_sheets.py) shows the note. Rolling back leaves nothing behind: no built file holds the note, and a page rendered with it is just text.",
+      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name"
+    },
+    {
+      "path": "syndicate/features/shared/honest_edge.py",
+      "new_sha256": "46384e2e44f07fc0fe3b1a013c59f803fc12454ceb85085539f4593af156b79f",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "A new file in the live tree. Nothing a worker imports in the live tree references it (the live layer2_board does not), so a worker never loads it; the web blueprint reads two constants from it.",
+      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name"
+    },
+    {
+      "path": "syndicate/features/shared/rail_held_rules.py",
+      "new_sha256": "c7fd708e84a5ac73fb6c279383190293a1a7e4159b4b01bd6d7610ac9a91fcf5",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "A new file in the live tree. Only blueprints bet_slip, rail_watch and intelligence import it; no worker-side code does, and it is pure (same input, same output).",
+      "worker_test": "tests/test_load_warnings_1225_worker_safety.py::test_no_worker_code_outside_the_eight_files_mentions_a_changed_name"
+    },
+    {
+      "path": "syndicate/static/nba/cards_source.js",
+      "new_sha256": "9e95a24af23a94d65c68a6d7cd2ef7c36b4e1e41d1da8d527480e887bfec28ef",
+      "live_sha256": "eba23bc55d6af1ce34cb0e5954a69363b9da206e8c5e8886edc2ecb13e8a723f"
+    },
+    {
+      "path": "syndicate/templates/cheat_sheets.html",
+      "new_sha256": "3476ca0fe7009d709afd3e9dcfa5a0f5cdcb42fbbb62ab9be325967f4e84478c",
+      "live_sha256": "d79410c563b0511959490ff035f46b0b8d8e4b9a57e103160b40054623f67455"
+    },
+    {
+      "path": "syndicate/templates/intelligence.html",
+      "new_sha256": "be2819576331fa66a8fa1144d894291e5c9783cb98abc08cfab7699c378928f9",
+      "live_sha256": "19052eb466b371e4e16ea39886561cb41151d065de56f95edf2c3744cc8c4124"
+    },
+    {
+      "path": "syndicate/templates/nba/cards_source.html",
+      "new_sha256": "b1c58f54cc3825e6d418c8b0887c959a60402bedc406f963d394fd813c108f9a",
+      "live_sha256": "f0e8ae49c082e64427446adac31a037010699e85e40ca97b30012ddb3eaf6710"
+    },
+    {
+      "path": "syndicate/templates/nhl/cards_source.html",
+      "new_sha256": "4b9de784210ff4c936ef86ce2330fa29a9e220002a580d122ebd0adb0f1b2931",
+      "live_sha256": "b228af6ee4916f71dda550da3874ce16f5d3dd6e33355eca4a02c4b5603aa391"
+    }
+  ]
+}
