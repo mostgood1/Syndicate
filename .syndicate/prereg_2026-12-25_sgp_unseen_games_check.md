@@ -23,3 +23,10 @@ model vs independence, and pair count / game count. Holm correction over all typ
 - REAL: b lower 95% bound > 0 and Holm-adjusted p < 0.05. The size is the file's rho times b.
 - INDEPENDENT: b CI includes 0 and (|rho| <= 0.05 or b upper bound * |rho| < 0.03). The page should treat the legs as independent.
 - UNDERPOWERED: anything else. Same-player nested cells (e.g. PTS and PRA of one player) are flagged: those legs overlap and are not independent bets in any sense.
+
+## Amendment A1 (written after a first NBA read that is DISCARDED, before the amended read)
+The first NBA read used the registered statistic on raw book probabilities. It showed nearly every teammate/opponent cell as "REAL" with slopes of +2 to +9 on rho of about -0.03.
+Cause: the books' no-vig over probability is biased high on these markets (actual both-over rate was about 0.02 below the independence product in almost every cell),
+so y = 1[AB] - pA*pB is negative everywhere and says nothing about dependence. The file's own fit removes this with within-cell marginal recalibration. Same here:
+- Each leg's p gets a logit shift per market, estimated on the EARLIER half of the unseen games (by kickoff) so that mean(p) = actual over rate.
+- Pairs are scored on the LATER half only (no outcome from a scored pair is used to calibrate it). Everything else in the rule is unchanged.
