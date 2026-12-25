@@ -330,6 +330,13 @@ def answer_prop(res: dict, parsed, *, sport: str, game: dict, grid, used: dict, 
     return finish(res, t0)
 
 
+# Held off the page: the player history only has a row for a receiver who caught a pass and a rusher with >= 3 carries, so
+# zero-catch and few-carry games are missing and "over 0.5 receptions" reads ~100% (parlay thread, 2026-12-25: 99% vs 47% at books).
+# Back on when the history is rebuilt with zero games and a gate that uses only information from before the game.
+HELD_PROP_STATS = ("rec", "rec_yds", "rush_yds")
+LIVE_PROP_STATS = ("pass_yds",)
+
+
 def prop_markets(game: dict, grid, *, t: int, home_pts: int, away_pts: int, home: str, away: str, box_rows: list[dict] | None,
                  pidx, limit: int = 12) -> tuple[list[dict], list[str]]:
     """Prop rows for the board: numbers only, never a lean (props lose to the market before kickoff, 2025 test).
@@ -343,7 +350,7 @@ def prop_markets(game: dict, grid, *, t: int, home_pts: int, away_pts: int, home
     from syndicate.features.shared.refresh_state_store import data_root
     out = []
     eid = game["event_id"]
-    wanted = [r for r in STAT_WORDS if r[0] in ("pass_yds", "rush_yds", "rec_yds", "rec")]
+    wanted = [r for r in STAT_WORDS if r[0] in LIVE_PROP_STATS]
     boxn = {_norm(r.get("player_name")): r for r in box_rows}
     for player in sorted(prop_players(grid, eid).values()):
         row = boxn.get(_norm(player))

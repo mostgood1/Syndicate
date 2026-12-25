@@ -32,6 +32,7 @@ class Sources:
     index: Any                                     # similar-games Index
     now: float = 0.0
     box_for: Any = None                            # game -> list of live player box rows, or None
+    tonight_for: Any = None                        # game -> tonight.compact() dict (worker-side fetch only), or None
 
 
 def classify(game: dict, state: dict | None, now_iso: str | None = None) -> str:
@@ -232,6 +233,8 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
             markets.extend(pm)
             if why:
                 view["props_note"] = why[0]
+            else:
+                view["props_note"] = "Receiving and rushing props are held off the page: their history is missing games where the player caught or carried nothing."
         except Exception as exc:  # noqa: BLE001
             view["props_note"] = f"Props unavailable ({type(exc).__name__})."
     view["decided"] = [{"label": m["label"], "note": m["note"]} for m in markets if m.get("status") == "decided"]
@@ -243,6 +246,15 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
         return (0 if lean else 1, -(rec.get("edge_pp") or 0) if lean else 0, m.get("tier", 9), -(m.get("similar") or {}).get("effective_games", 0))
     markets.sort(key=rank)
     view["markets"] = markets
+    if status == "live" and getattr(src, "tonight_for", None) is not None:
+        try:
+            from syndicate.features.scenario import tonight as _tn
+            from syndicate.features.scenario.teams import nfl_abbr_for as _ab
+            c = src.tonight_for(game)
+            if c:
+                view["tonight"] = {"lines": _tn.lines(c, _ab(home), _ab(away), home, away), "raw": c}
+        except Exception:  # noqa: BLE001
+            view["tonight"] = None
     try:
         from syndicate.features.scenario import angles as _ang
         from syndicate.features.scenario.teams import nfl_abbr_for

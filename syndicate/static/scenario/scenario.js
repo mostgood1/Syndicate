@@ -98,6 +98,9 @@
     view.appendChild(el("h2", null, "Projected script")); var s2 = el("div", "card"); (g.projected_script || []).forEach(function (l) { s2.appendChild(el("div", null, l)); }); view.appendChild(s2);
     view.appendChild(el("h2", null, "Markets, best supported first"));
     (g.markets || []).forEach(function (m) { view.appendChild(marketCard(m, g.event_id)); });
+    if (g.tonight && g.tonight.lines && g.tonight.lines.length) {
+      view.appendChild(el("h2", null, "Tonight so far")); var tn = el("div", "card"); g.tonight.lines.forEach(function (l) { tn.appendChild(el("div", null, l)); }); view.appendChild(tn);
+    }
     if (g.angles) {
       var A = g.angles;
       view.appendChild(el("h2", null, "Angles"));

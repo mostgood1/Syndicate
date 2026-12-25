@@ -11,7 +11,7 @@ from syndicate.features.scenario import state as st
 from syndicate.features.scenario.board import Sources
 
 
-def live_sources(sport: str = "nfl") -> Sources:
+def live_sources(sport: str = "nfl", fetch_tonight: bool = False) -> Sources:
     """Worker-side: the in-play grid, ESPN game state through the app's own reader, nflverse pregame line."""
     from syndicate.features.scenario.pregame import lookup
     grid, meta = mk.latest_inplay_grid(sport)
@@ -29,7 +29,15 @@ def live_sources(sport: str = "nfl") -> Sources:
             return None
         from syndicate.features.nfl.live_player_box import nfl_player_box_index
         return (nfl_player_box_index([(str(eid), False)]) or {}).get(str(eid))
-    return Sources(grid=grid, state_for=state_for, pregame_for=pregame_for, index=A._index(sport), now=time.time(), box_for=box_for)
+    def tonight_for(game):
+        raw = st.nfl_game_state(game["home"], game["away"])
+        eid = (raw or {}).get("event_id")
+        if not eid:
+            return None
+        from syndicate.features.scenario import tonight as tn
+        return tn.fetch(str(eid))
+    return Sources(grid=grid, state_for=state_for, pregame_for=pregame_for, index=A._index(sport), now=time.time(), box_for=box_for,
+                   tonight_for=tonight_for if fetch_tonight else None)
 
 
 def replay_sources(fixture_path: str, sport: str = "nfl") -> Sources:
@@ -42,4 +50,6 @@ def replay_sources(fixture_path: str, sport: str = "nfl") -> Sources:
         return fx["pregame"].get(game["event_id"])
     def box_for(game):
         return fx.get("box", {}).get(game["event_id"])
-    return Sources(grid=fx["grid"], state_for=state_for, pregame_for=pregame_for, index=A._index(sport), now=time.time(), box_for=box_for)
+    def tonight_for(game):
+        return fx.get("tonight", {}).get(game["event_id"])
+    return Sources(grid=fx["grid"], state_for=state_for, pregame_for=pregame_for, index=A._index(sport), now=time.time(), box_for=box_for, tonight_for=tonight_for)

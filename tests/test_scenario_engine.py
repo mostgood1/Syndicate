@@ -324,3 +324,24 @@ def test_views_are_logged_once_per_five_minutes_with_state_for_grading():
     assert view_rows(board, memory) == []                      # same minute: nothing new
     board["built_at"] = board["built_at"] + 301
     assert len(view_rows(board, memory)) == len(first)
+
+
+def test_count_props_are_held_off_until_the_history_has_zero_games():
+    """Parlay-thread bug: Moore over 0.5 receptions read 99% against 47% at the books. Two causes: counts were rescaled as if
+    continuous (fixed: whole numbers stay whole) and the history has no row for a receiver who caught nothing (not fixable here:
+    the stat is held off the page)."""
+    from syndicate.features.scenario import answer as A, props_answer as PA
+    from syndicate.features.scenario.props import similar_spot
+    assert "rec" in PA.HELD_PROP_STATS and "rec" not in PA.LIVE_PROP_STATS and "rec_yds" not in PA.LIVE_PROP_STATS
+    pi = A._props_index()
+    d = similar_spot(pi, stat="rec", t=0, so_far=0, margin=0, expect=2.0)
+    assert d is not None and all(float(x).is_integer() for x in d.values)          # counts stay counts
+    assert similar_spot(pi, stat="rec", t=0, so_far=0, margin=0, expect=0.6) is None  # a level the history never saw: no answer
+
+
+def test_tonight_lines_from_a_recorded_espn_summary():
+    from syndicate.features.scenario import tonight
+    c = json.loads((FIXTURE.parent / "tonight_hou_phi_2026-12-25T0219Z.json").read_text())
+    lines = tonight.lines(c, "PHI", "HOU", "Philadelphia Eagles", "Houston Texans")
+    assert any("Houston Texans: 25 plays, 100 yards" in l for l in lines) and any(l.startswith("Drives:") for l in lines)
+    assert tonight.compact({}) is None

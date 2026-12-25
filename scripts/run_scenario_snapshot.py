@@ -30,7 +30,7 @@ def tick(sport: str, replay: str | None) -> dict:
     from syndicate.features.scenario.sources import live_sources, replay_sources
     from syndicate.features.shared.refresh_state_store import data_root
     t0 = time.time()
-    src = replay_sources(replay, sport) if replay else live_sources(sport)
+    src = replay_sources(replay, sport) if replay else live_sources(sport, fetch_tonight=True)
     board = build_board(src, sport)
     board["source"] = "replay" if replay else "live"
     board["build_seconds"] = round(time.time() - t0, 3)
@@ -40,6 +40,11 @@ def tick(sport: str, replay: str | None) -> dict:
     tmp.write_text(json.dumps(board, separators=(",", ":"), default=str))
     os.replace(tmp, out / f"snapshot_{sport}.json")
     from syndicate.features.scenario.board import view_rows
+    for g in board.get("games", []):
+        raw = (g.get("tonight") or {}).get("raw")
+        if raw:
+            with open(out / f"tonight_{g['event_id']}.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(raw, separators=(",", ":")) + "\n")
     rows = view_rows(board, _LAST_LOGGED)
     if rows:
         day = time.strftime("%Y-%m-%d", time.gmtime(board["built_at"]))

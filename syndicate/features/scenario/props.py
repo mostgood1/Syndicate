@@ -17,6 +17,8 @@ STATS = ["pass_yds", "pass_att", "pass_td", "rush_yds", "rush_att", "rec_yds", "
 STAT_LABEL = {"pass_yds": "passing yards", "pass_att": "pass attempts", "pass_td": "passing TDs", "rush_yds": "rushing yards",
               "rush_att": "rushing attempts", "rec_yds": "receiving yards", "rec": "receptions"}
 STEP = 60
+SMALL_COUNTS = {"rec", "pass_td"}               # receptions, touchdown passes: a rescaled count is not a count
+COUNTS = {"pass_att", "rush_att"}
 BW = {"progress": 0.12, "margin": 8.0, "level": 0.30}
 SHRINK = 40.0
 
@@ -89,7 +91,13 @@ def similar_spot(idx: PropIndex, *, stat: str, t: float, so_far: float, margin: 
     e_c = idx.prior[m].astype(float)
     x_c = idx.cum[m][:, c].astype(float)
     fin = idx.cum[m][:, -1].astype(float)
-    rem = (fin - x_c) * (expect / e_c)
+    rem = fin - x_c
+    if stat in SMALL_COUNTS:
+        pass                                   # whole numbers stay whole: neighbours are chosen by level, never rescaled
+    elif stat in COUNTS:
+        rem = np.rint(rem * (expect / e_c))
+    else:
+        rem = rem * (expect / e_c)
     prog_c = x_c / e_c
     prog_q = so_far / max(expect, 1e-6)
     bwp = BW["progress"] * (0.35 + 0.65 * (c / 60.0)) + 0.02
@@ -98,5 +106,8 @@ def similar_spot(idx: PropIndex, *, stat: str, t: float, so_far: float, margin: 
     w = np.exp(-0.5 * d2)
     ess = float(w.sum() ** 2 / max((w ** 2).sum(), 1e-12))
     n = len(rem)
+    wm = float((w * e_c).sum() / max(w.sum(), 1e-12))
+    if not (0.7 * expect <= wm <= 1.43 * expect):
+        return None                            # nobody in the history looks like this player's level: say nothing rather than rescale
     mixed = w / max(w.sum(), 1e-12) * ess + np.full(n, 1.0 / n) * shrink
     return PropDist(rem, mixed, n, ess, float(rem.mean()))
