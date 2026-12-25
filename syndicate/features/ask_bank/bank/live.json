@@ -1,0 +1,594 @@
+{
+ "group": "live",
+ "title": "Live game state",
+ "types": [
+  {
+   "id": "LV-001",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Game script so far / projected script",
+   "phrasings": [
+    "what's the game script so far",
+    "how has this game gone",
+    "give me a recap of the game",
+    "summarize {team} {opp} so far",
+    "who is dominating",
+    "projected script from here"
+   ],
+   "verbatim": [
+    "tell me the game script so far, projected game script"
+   ],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "scenario state + drive/box data; similar games",
+   "good_answer": "Score, clock, drives/possessions, efficiency, pace, what typically follows (count).",
+   "follow_ups": [
+    "GM-003",
+    "WIF-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "nfl_live": [
+     "flow",
+     "status"
+    ],
+    "nba_live": [
+     "status",
+     "why"
+    ]
+   },
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "tell me the game script",
+    "what's happened in {team} {opp}",
+    "how is {team} playing"
+   ]
+  },
+  {
+   "id": "LV-002",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Score, clock, status now",
+   "phrasings": [
+    "what's the score",
+    "who has the ball",
+    "is it halftime",
+    "how's my ticket looking now",
+    "any update",
+    "status"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "live box feed (ESPN public), fresh stamp",
+   "good_answer": "Score, clock, possession, and how old the reading is.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "status"
+    ],
+    "nfl_live": [
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "how much time is left",
+    "where are we in the game",
+    "what quarter is it",
+    "where do we stand"
+   ]
+  },
+  {
+   "id": "LV-003",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Is the data fresh / feed health",
+   "phrasings": [
+    "how old is that number",
+    "are you seeing the live score",
+    "when did this update",
+    "are these prices current",
+    "is the feed down"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "feed"
+   ],
+   "answers_from": "stamps on box/price files",
+   "good_answer": "Age in seconds of score, price, and box; plain warning if stale.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "is this live",
+    "is the price stale"
+   ]
+  },
+  {
+   "id": "LV-004",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Momentum / run / who's hot",
+   "phrasings": [
+    "who has the momentum",
+    "is there a run going",
+    "any momentum shift",
+    "did {team} change something",
+    "is {opp} coming back",
+    "how's the pace"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "momentum/segment artifacts; pace",
+   "good_answer": "Run/pace numbers and whether the market has already moved.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "who's hot",
+    "is the game slowing down"
+   ]
+  },
+  {
+   "id": "LV-005",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Pace / tempo / drive efficiency",
+   "phrasings": [
+    "how many possessions so far",
+    "yards per play so far",
+    "third down rate",
+    "red zone trips so far",
+    "time of possession",
+    "pass rate so far",
+    "who's running more than expected"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "play-by-play aggregates",
+   "good_answer": "The number, its normal, and what it implies.",
+   "follow_ups": [
+    "LV-001"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "what's the pace"
+   ]
+  },
+  {
+   "id": "LV-006",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Fouls / penalties / timeouts / challenge state",
+   "phrasings": [
+    "who's in foul trouble",
+    "how many fouls does {player} have",
+    "penalties so far",
+    "who has the technical"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "box feed fouls, bonus",
+   "good_answer": "Fouls and what they do to minutes.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 3,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "player_news",
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "are we in the bonus",
+    "timeouts left",
+    "did they challenge"
+   ]
+  },
+  {
+   "id": "LV-007",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Which games are live now / what to watch",
+   "phrasings": [
+    "what's live right now",
+    "which games are on",
+    "what games are about to start",
+    "what's worth watching right now",
+    "best live spot now",
+    "any live bets right now",
+    "what changed in the last few minutes"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "slate"
+   ],
+   "answers_from": "live games list + movers",
+   "good_answer": "List by start time/state; the live moments where a tested lean appears.",
+   "follow_ups": [
+    "DSC-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "open",
+     "which_game"
+    ],
+    "nfl_live": [
+     "build",
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "LV-008",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Live win probability / how likely is a comeback",
+   "phrasings": [
+    "chance {opp} comes back",
+    "how often do teams down {n} come back",
+    "win prob at this score and time",
+    "who's favored now"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "similar-games win probability; sim",
+   "good_answer": "Win chance with similar-game count and the live market's.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "what's {team} win probability now"
+   ]
+  },
+  {
+   "id": "LV-009",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Live line vs pregame line / what the market thinks now",
+   "phrasings": [
+    "what's the live total now",
+    "where did the line open and where is it now",
+    "what's the live spread",
+    "what's the market saying",
+    "live line for {team}",
+    "how did the number move since kickoff"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "price"
+   ],
+   "answers_from": "in-play grid; ledger",
+   "good_answer": "Pregame vs live numbers with ages.",
+   "follow_ups": [
+    "MKT-002"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "LV-010",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Highlight: injury or ejection in-game",
+   "phrasings": [
+    "did {player} get hurt",
+    "why is {player} not in",
+    "{player} left the game",
+    "is {player} coming back",
+    "{player} in the locker room",
+    "{player} limping",
+    "{player} ejected"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "box feed (on/off court), injury reports",
+   "good_answer": "What the feed shows; never states an injury from one source; what it does to the ticket.",
+   "follow_ups": [
+    "INJ-001"
+   ],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "nba_live": [
+     "player_news"
+    ],
+    "nfl_live": [
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "LV-011",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Is the live price overreacting to a run or hot shooting",
+   "phrasings": [
+    "is the live line overreacting",
+    "is this price too far after that run",
+    "did the public push this too far",
+    "is it an overreaction to the turnover",
+    "value on the other side after that run",
+    "did the live total jump too much"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state",
+    "price"
+   ],
+   "answers_from": "in-play recorder; scripts/inplay_dip_study.py",
+   "good_answer": "Move size vs our similar-state chance, record of such moves, tested/untested.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "will the hot shooting cool off"
+   ]
+  }
+ ]
+}

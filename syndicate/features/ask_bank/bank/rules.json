@@ -1,0 +1,146 @@
+{
+ "group": "rules",
+ "title": "Rules and venues",
+ "types": [
+  {
+   "id": "RUL-001",
+   "group": "rules",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "Settlement rules: push, void, OT, dead heat, did-not-play",
+   "phrasings": [
+    "does overtime count",
+    "what if he plays 1 snap",
+    "does it count in regulation",
+    "what's the rule on overs in ot"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "rule"
+   ],
+   "answers_from": "static rules by book (partial)",
+   "good_answer": "Plain rule with the caveat to check the book's own rules.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "Needs a per-venue rules table; hedge by pointing to the slip.",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "what happens if {player} doesn't play",
+    "is it a push at {line}",
+    "what if the game gets suspended",
+    "does a void leg change the price"
+   ]
+  },
+  {
+   "id": "RUL-002",
+   "group": "rules",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Which legs can be combined (SGP restrictions)",
+   "phrasings": [
+    "why won't it let me combine",
+    "correlated leg not allowed",
+    "can i put the ml and spread together",
+    "are same game parlays allowed here",
+    "which props can't be combined"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "book rules (not available)",
+   "good_answer": "Says the book decides and what we know.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "can i parlay these"
+   ]
+  },
+  {
+   "id": "RUL-003",
+   "group": "rules",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Book / venue questions: where to place, availability, state",
+   "phrasings": [
+    "is cash out available on sgps",
+    "can i bet this live at draftkings",
+    "does fanatics have this prop",
+    "which app has the best sgp"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "venue"
+   ],
+   "answers_from": "venue menus we hold (DK, Fanatics)",
+   "good_answer": "What each book lists (from our quotes); no scraping.",
+   "follow_ups": [
+    "PRC-004"
+   ],
+   "data": "partial",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "where can i bet this",
+    "is this on fanatics",
+    "which book offers {player} alt lines"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,302 @@
+{
+ "group": "injuries",
+ "title": "Injuries, lineups, roles",
+ "types": [
+  {
+   "id": "INJ-001",
+   "group": "injuries",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Injury status of a player / team",
+   "phrasings": [
+    "who's out for {team}",
+    "injury report {team} {opp}",
+    "is {player} questionable",
+    "{player} status"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "team"
+   ],
+   "answers_from": "official injury lists/feeds (never state from a single source)",
+   "good_answer": "Status with source and age; 'only one source says' when so; what it does to the ticket.",
+   "follow_ups": [
+    "INJ-002"
+   ],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "Official lists and feeds exist; no article reading.",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "scripts/fetch_nfl_injuries.py",
+    "scripts/fetch_mlb_injuries.py",
+    "scripts/collect_espn_injury_snapshot.py",
+    "scripts/fetch_nhl_confirmed_goalies.py",
+    "scripts/fetch_nfl_game_injuries.py"
+   ],
+   "blind": [
+    "is {player} playing",
+    "is {player} hurt",
+    "any injuries for {team}",
+    "who's missing tonight"
+   ]
+  },
+  {
+   "id": "INJ-002",
+   "group": "injuries",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "What happens to the others if a player is out",
+   "phrasings": [
+    "who benefits if {player} is out",
+    "if {player} sits who steps up",
+    "who gets the targets without {player}",
+    "usage without {player}",
+    "how does {team} do without {player}",
+    "who's the backup",
+    "with and without splits for {player}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "with/without splits (participation data); depth charts",
+   "good_answer": "Teammates' change in role and chance, sample size.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "scripts/fetch_nfl_injuries.py",
+    "scripts/fetch_mlb_injuries.py",
+    "scripts/collect_espn_injury_snapshot.py",
+    "scripts/fetch_nhl_confirmed_goalies.py",
+    "scripts/fetch_nfl_game_injuries.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "INJ-003",
+   "group": "injuries",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Late scratch / news breaks right before the game",
+   "phrasings": [
+    "any late news",
+    "did anything change before tip",
+    "lineup news",
+    "who's confirmed",
+    "are the lineups out",
+    "starting five tonight",
+    "batting order today"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "lineup feeds; confirmation time",
+   "good_answer": "Confirmed/unconfirmed with time; ticket impact.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "scripts/fetch_nfl_injuries.py",
+    "scripts/fetch_mlb_injuries.py",
+    "scripts/collect_espn_injury_snapshot.py",
+    "scripts/fetch_nhl_confirmed_goalies.py",
+    "scripts/fetch_nfl_game_injuries.py"
+   ],
+   "blind": [
+    "is {player} in the starting lineup"
+   ]
+  },
+  {
+   "id": "INJ-004",
+   "group": "injuries",
+   "sports": [
+    "nhl",
+    "mlb"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Confirmed starter: goalie / starting pitcher",
+   "phrasings": [
+    "who's the starting goalie",
+    "who's pitching",
+    "probable pitchers",
+    "is {player} confirmed",
+    "backup goalie tonight",
+    "who starts in net for {team}",
+    "opener or starter"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "starters feed",
+   "good_answer": "Confirmed or probable with source/time; what a backup does to the number.",
+   "follow_ups": [
+    "PP-008"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "scripts/fetch_nfl_injuries.py",
+    "scripts/fetch_mlb_injuries.py",
+    "scripts/collect_espn_injury_snapshot.py",
+    "scripts/fetch_nhl_confirmed_goalies.py",
+    "scripts/fetch_nfl_game_injuries.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "INJ-005",
+   "group": "injuries",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Does the injury move the line / is the market already priced in",
+   "phrasings": [
+    "did the line move on the injury",
+    "how much is {player} worth to the spread",
+    "what's {player} worth in points",
+    "did the total drop"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "price"
+   ],
+   "answers_from": "line movement around injury timestamps",
+   "good_answer": "Move size vs our value of the player.",
+   "follow_ups": [
+    "MKT-002"
+   ],
+   "data": "partial",
+   "freq": 4,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "scripts/fetch_nfl_injuries.py",
+    "scripts/fetch_mlb_injuries.py",
+    "scripts/collect_espn_injury_snapshot.py",
+    "scripts/fetch_nhl_confirmed_goalies.py",
+    "scripts/fetch_nfl_game_injuries.py"
+   ],
+   "blind": [
+    "is the injury priced in"
+   ]
+  },
+  {
+   "id": "INJ-006",
+   "group": "injuries",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Return from injury / minutes limit / rest",
+   "phrasings": [
+    "is {player} on a minutes limit",
+    "first game back",
+    "load management tonight",
+    "snap count limit",
+    "coming off injury how does he do"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "history of returns; minutes",
+   "good_answer": "Expected minutes/snaps and the risk of an early exit.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/fetch_nfl_injuries.py",
+    "scripts/fetch_mlb_injuries.py",
+    "scripts/collect_espn_injury_snapshot.py",
+    "scripts/fetch_nhl_confirmed_goalies.py",
+    "scripts/fetch_nfl_game_injuries.py"
+   ],
+   "blind": [
+    "is {player} resting"
+   ]
+  }
+ ]
+}

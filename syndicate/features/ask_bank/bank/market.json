@@ -1,0 +1,380 @@
+{
+ "group": "market",
+ "title": "Market, line movement, books",
+ "types": [
+  {
+   "id": "MKT-001",
+   "group": "market",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Line shopping / best number/ best price",
+   "phrasings": [
+    "where is the best number",
+    "who has {team} -2.5",
+    "which book has the lowest juice",
+    "best price for the over",
+    "any book with +3"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "books"
+   ],
+   "answers_from": "multi-book odds grid (DK, Fanatics, others held)",
+   "good_answer": "Best number and price per book with age.",
+   "follow_ups": [
+    "PRC-004"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/shared/odds_lifecycle.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": [
+    "best line on {team}",
+    "shop this for me"
+   ]
+  },
+  {
+   "id": "MKT-002",
+   "group": "market",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Line movement",
+   "phrasings": [
+    "where did it open",
+    "reverse line movement",
+    "which way is the money going",
+    "steam",
+    "who are the sharps on",
+    "is the number moving"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "odds ledger history",
+   "good_answer": "Open, now, direction, size, time of moves; says when movement is explained by news.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/shared/odds_lifecycle.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": [
+    "how has the line moved",
+    "did the line move",
+    "line history for {team}"
+   ]
+  },
+  {
+   "id": "MKT-003",
+   "group": "market",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Public vs sharp / betting splits",
+   "phrasings": [
+    "what's the public on",
+    "betting percentages",
+    "where's the sharp money",
+    "public side",
+    "ticket count vs money",
+    "who is everyone betting"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "no split feed",
+   "good_answer": "Honest: we have no betting-split feed; line movement is the proxy.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": "No public_betting data in repo.",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/shared/odds_lifecycle.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "MKT-004",
+   "group": "market",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Closing line value / did I beat the close",
+   "phrasings": [
+    "did i get closing line value",
+    "what did it close at",
+    "beat the close?",
+    "how does my price compare to closing"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "bet"
+   ],
+   "answers_from": "closing quotes in ledger",
+   "good_answer": "Price taken vs close with sign.",
+   "follow_ups": [
+    "REC-002"
+   ],
+   "data": "partial",
+   "freq": 3,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/shared/odds_lifecycle.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": [
+    "clv on my bet",
+    "was my number better than the close"
+   ]
+  },
+  {
+   "id": "MKT-005",
+   "group": "market",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Promos / boosts available",
+   "phrasings": [
+    "what boosts are available",
+    "any boosts today",
+    "best boost on tonight",
+    "profit boost on {team}",
+    "odds boost for {player}",
+    "promo for this game",
+    "free bet use"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "book"
+   ],
+   "answers_from": "promo feed (not available automatically)",
+   "good_answer": "What we know about boost size (default 25%) and a 'type the one you see' fallback.",
+   "follow_ups": [
+    "PRC-003"
+   ],
+   "data": "missing",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "No promo feed; manual by design Amyn dislikes, so research a feed or screen-free capture.",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/shared/odds_lifecycle.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "MKT-006",
+   "group": "market",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Prediction markets / exchanges as price",
+   "phrasings": [
+    "what does polymarket say",
+    "kalshi price on {team}",
+    "exchange price for this game",
+    "what's the market chance on kalshi"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "venue"
+   ],
+   "answers_from": "polymarket/kalshi readers",
+   "good_answer": "Exchange implied chance with fees and spread.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/shared/odds_lifecycle.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": [
+    "is polymarket better than the book"
+   ]
+  },
+  {
+   "id": "MKT-007",
+   "group": "market",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Limits / hold / vig of this market",
+   "phrasings": [
+    "how much vig is on this",
+    "what's the hold",
+    "juice on the total",
+    "is -115 normal",
+    "which market has the lowest hold"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "market"
+   ],
+   "answers_from": "no-vig math across sides",
+   "good_answer": "Hold in percent; SGP hold flagged as large.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/shared/odds_lifecycle.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": [
+    "what's the vig on sgps"
+   ]
+  },
+  {
+   "id": "MKT-008",
+   "group": "market",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Stale price / price older than the score",
+   "phrasings": [
+    "is this price old",
+    "did the number change since",
+    "is the live line stale",
+    "that price was before the score",
+    "price age"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "price"
+   ],
+   "answers_from": "age stamps; warning when older than the score",
+   "good_answer": "Age and a warning.",
+   "follow_ups": [
+    "LV-003"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/shared/odds_lifecycle.py",
+    "syndicate/features/scenario/market.py"
+   ],
+   "blind": []
+  }
+ ]
+}

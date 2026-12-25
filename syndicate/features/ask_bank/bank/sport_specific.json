@@ -1,0 +1,2805 @@
+{
+ "group": "sport_specific",
+ "title": "Sport specific",
+ "types": [
+  {
+   "id": "SPT-001",
+   "group": "sport_specific",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NHL: goalie, special teams, back-to-back, puck line, period totals",
+   "phrasings": [
+    "who's in net",
+    "penalty kill vs power play",
+    "goalie save percentage lately",
+    "puck line {team} -1.5",
+    "first period total",
+    "regulation vs overtime",
+    "empty net goals",
+    "back to back goalie"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "nhl cards, goalie model",
+   "good_answer": "Numbers with the starter and special teams effect.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "power play rate",
+    "shots on goal total"
+   ]
+  },
+  {
+   "id": "SPT-002",
+   "group": "sport_specific",
+   "sports": [
+    "mlb"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "MLB: starter, bullpen, lineup, park, F5, NRFI, run line",
+   "phrasings": [
+    "first five innings {team}",
+    "nrfi",
+    "bullpen usage last 3 days",
+    "run line {team} -1.5",
+    "is the bullpen rested",
+    "park factor tonight",
+    "lefty righty splits",
+    "team total runs",
+    "wind blowing out"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "mlb sim; bullpen workload",
+   "good_answer": "Starters, bullpen state, lineup, park/wind and the number.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "yrfi",
+    "who's batting leadoff",
+    "over 8.5 runs",
+    "umpire zone"
+   ]
+  },
+  {
+   "id": "SPT-003",
+   "group": "sport_specific",
+   "sports": [
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Soccer: 1X2, double chance, BTTS, corners, cards, xG",
+   "phrasings": [
+    "both teams to score",
+    "over 2.5 goals",
+    "corners over {line}",
+    "cards total",
+    "draw no bet",
+    "1x2 {team}",
+    "who has the better xg",
+    "anytime scorer",
+    "asian handicap {team}",
+    "half time result",
+    "red card chance"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "soccer sim; xG",
+   "good_answer": "Probabilities with xG basis, lineup and referee for cards.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "btts and over",
+    "clean sheet {team}",
+    "next goal"
+   ]
+  },
+  {
+   "id": "SPT-004",
+   "group": "sport_specific",
+   "sports": [
+    "ncaaf",
+    "ncaab"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "College: opt-outs, portal, tempo, travel, motivation, bowls",
+   "phrasings": [
+    "transfer portal losses",
+    "does {team} have a bowl opt out issue",
+    "tempo of {team}",
+    "tournament seeding",
+    "conference tournament motivation",
+    "ranked vs unranked",
+    "ncaab pace",
+    "freshman starting"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "college boards; roster feeds (partial)",
+   "good_answer": "What is known; flags what is judgment.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "who's opting out",
+    "does coach sit starters"
+   ]
+  },
+  {
+   "id": "SPT-005",
+   "group": "sport_specific",
+   "sports": [
+    "nba",
+    "wnba",
+    "ncaab"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Basketball: rotation, foul trouble, garbage time, 4th quarter, bonus",
+   "phrasings": [
+    "is it garbage time",
+    "who closes games",
+    "starters resting in the 4th",
+    "how many minutes does {player} play when up 20",
+    "quarter totals",
+    "in the bonus",
+    "third quarter scoring",
+    "fourth quarter props",
+    "clutch",
+    "play in minutes"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "rotation/minute models; blowout factor",
+   "good_answer": "Minutes at risk by margin; foul risk.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": []
+  },
+  {
+   "id": "SPT-006",
+   "group": "sport_specific",
+   "sports": [
+    "nfl",
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Football: 4th downs, red zone, pace, run/pass, penalties, kicking",
+   "phrasings": [
+    "fourth down go for it",
+    "kicker field goals over {line}",
+    "punts",
+    "special teams td",
+    "will they run out the clock",
+    "goal line carries",
+    "sacks",
+    "turnovers",
+    "pick six"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "pbp aggregates; football scenario engine",
+   "good_answer": "Rates and the script effect.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "red zone efficiency",
+    "two point conversion",
+    "pass rate over expected"
+   ]
+  },
+  {
+   "id": "NHL-001",
+   "group": "sport_specific",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NHL: moneyline, puck line, total, regulation result, period lines",
+   "phrasings": [
+    "puck line {team} -1.5 or +1.5",
+    "over 5.5 in {team} {opp}",
+    "3 way result {team}",
+    "first period winner",
+    "second period total over 1.5",
+    "{team} to win in overtime or shootout"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "line"
+   ],
+   "answers_from": "nhl cards/sim; ncaa n/a",
+   "good_answer": "Chances by regulation vs OT, with goalie effect.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "moneyline",
+     "spread",
+     "total",
+     "goals",
+     "assists",
+     "points",
+     "shots on goal",
+     "saves",
+     "scoreboard"
+    ],
+    "out": [
+     "period lines",
+     "first goal",
+     "power play points",
+     "regulation 3-way"
+    ]
+   },
+   "provenance": "backed by our own odds feed (the market exists there)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "{team} ml in regulation",
+    "will it go to ot"
+   ]
+  },
+  {
+   "id": "NHL-002",
+   "group": "sport_specific",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NHL props: goals, assists, points, shots, saves, blocked shots, power play points",
+   "phrasings": [
+    "{player} anytime goal scorer",
+    "{player} to score 2+ goals",
+    "{player} power play point",
+    "{player} blocked shots",
+    "{player} first goal",
+    "{player} points under 0.5"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "nhl prop models; syndicate/features/nhl/picks.py",
+   "good_answer": "Chance with ice time and power play role.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "moneyline",
+     "spread",
+     "total",
+     "goals",
+     "assists",
+     "points",
+     "shots on goal",
+     "saves",
+     "scoreboard"
+    ],
+    "out": [
+     "period lines",
+     "first goal",
+     "power play points",
+     "regulation 3-way"
+    ]
+   },
+   "provenance": "backed by our own odds feed (the market exists there)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "{player} over 2.5 shots",
+    "goalie {player} saves over 26.5"
+   ]
+  },
+  {
+   "id": "NHL-003",
+   "group": "sport_specific",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NHL situational: goalie confirmed, back-to-back, travel, rest",
+   "phrasings": [
+    "is the goalie confirmed",
+    "did {team} play last night",
+    "{team} second of a back to back",
+    "travel for {team}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "scripts/fetch_nhl_confirmed_goalies.py",
+   "good_answer": "Confirmed starter, rest, back-to-back history.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "who's in net for {opp}",
+    "goalie rest days"
+   ]
+  },
+  {
+   "id": "MLB-001",
+   "group": "sport_specific",
+   "sports": [
+    "mlb"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "MLB game lines: moneyline, run line, total, first 5, alt run lines",
+   "phrasings": [
+    "{team} ml",
+    "over 8.5 {team} {opp}",
+    "first 5 innings total",
+    "f5 moneyline {team}",
+    "alt run line {team} -2.5",
+    "team total {team} over 4.5",
+    "will it go over in the first 3 innings"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "line"
+   ],
+   "answers_from": "syndicate/features/mlb/cards.py; mlb sim",
+   "good_answer": "Win/total chances from the game sim with starters and bullpens.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "h2h",
+     "spreads",
+     "totals",
+     "batter hits",
+     "H+R+RBI",
+     "home runs",
+     "RBIs",
+     "runs scored",
+     "total bases",
+     "batter strikeouts",
+     "pitcher strikeouts",
+     "outs",
+     "earned runs",
+     "hits allowed",
+     "walks allowed"
+    ],
+    "out": [
+     "first 5 innings",
+     "NRFI/YRFI",
+     "run line alts",
+     "stolen bases"
+    ]
+   },
+   "provenance": "backed by our own odds feed (the market exists there)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "run line {team} -1.5"
+   ]
+  },
+  {
+   "id": "MLB-002",
+   "group": "sport_specific",
+   "sports": [
+    "mlb"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "MLB inning markets: NRFI/YRFI, first inning runs, extra innings",
+   "phrasings": [
+    "nrfi {team} {opp}",
+    "will there be extra innings",
+    "1st inning {team} scores",
+    "will {team} score in the 1st"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "mlb sim by inning",
+   "good_answer": "Chance of a first-inning run from the two starters and top of order.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "h2h",
+     "spreads",
+     "totals",
+     "batter hits",
+     "H+R+RBI",
+     "home runs",
+     "RBIs",
+     "runs scored",
+     "total bases",
+     "batter strikeouts",
+     "pitcher strikeouts",
+     "outs",
+     "earned runs",
+     "hits allowed",
+     "walks allowed"
+    ],
+    "out": [
+     "first 5 innings",
+     "NRFI/YRFI",
+     "run line alts",
+     "stolen bases"
+    ]
+   },
+   "provenance": "backed by our own odds feed (the market exists there)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "yrfi tonight",
+    "runs in the first inning over 0.5"
+   ]
+  },
+  {
+   "id": "MLB-003",
+   "group": "sport_specific",
+   "sports": [
+    "mlb"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "MLB starter/bullpen/lineup status and park/weather",
+   "phrasings": [
+    "who's starting for {team}",
+    "wind out at the park",
+    "temperature at first pitch",
+    "platoon lineup against a lefty",
+    "who's closing for {team}",
+    "is the umpire known"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "scripts/fetch_mlb_weather.py; scripts/fetch_mlb_injuries.py; mlb lineups",
+   "good_answer": "Starters, bullpen workload, park/weather factors.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "is the lineup out",
+    "bullpen rested for {team}"
+   ]
+  },
+  {
+   "id": "MLB-004",
+   "group": "sport_specific",
+   "sports": [
+    "mlb"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "MLB live: pitcher pitch count, next batter, inning runs, live total",
+   "phrasings": [
+    "how many pitches has {player} thrown",
+    "is {player} getting pulled",
+    "live total {team} {opp}",
+    "will {team} score this inning",
+    "who's due up",
+    "how many runs left in the game",
+    "pitcher leash",
+    "bullpen warming up"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "state"
+   ],
+   "answers_from": "mlb live lens; syndicate/features/mlb/",
+   "good_answer": "Pitch count vs leash, leverage, remaining-run chance.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": []
+  },
+  {
+   "id": "SOC-001",
+   "group": "sport_specific",
+   "sports": [
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Soccer 1X2, double chance, draw no bet, handicap, totals",
+   "phrasings": [
+    "{team} to win 90 minutes",
+    "draw no bet {team}",
+    "{team} or draw",
+    "asian handicap {team} -0.5",
+    "correct score {team} {opp}",
+    "half time full time {team}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "line"
+   ],
+   "answers_from": "syndicate/features/soccer/",
+   "good_answer": "Win/draw/loss and goal-total probabilities with xG basis.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "h2h",
+     "spreads",
+     "totals",
+     "shots",
+     "shots on target",
+     "anytime goalscorer",
+     "first goalscorer",
+     "last goalscorer",
+     "assists",
+     "to receive card",
+     "to receive red card"
+    ],
+    "out": [
+     "BTTS",
+     "corners",
+     "team cards total",
+     "double chance",
+     "correct score"
+    ]
+   },
+   "provenance": "backed by our own odds feed (the market exists there)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "over 2.5 goals {team} {opp}",
+    "under 3.5"
+   ]
+  },
+  {
+   "id": "SOC-002",
+   "group": "sport_specific",
+   "sports": [
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Soccer BTTS, clean sheet, corners, cards, shots, offsides",
+   "phrasings": [
+    "both teams to score {team} {opp}",
+    "clean sheet {team}",
+    "corners over 9.5",
+    "total cards over 4.5",
+    "who gets more corners",
+    "team shots over 12.5",
+    "booking points"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "line"
+   ],
+   "answers_from": "syndicate/features/soccer/ (corner/card data partial)",
+   "good_answer": "Chance with xG, style, referee for cards.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "h2h",
+     "spreads",
+     "totals",
+     "shots",
+     "shots on target",
+     "anytime goalscorer",
+     "first goalscorer",
+     "last goalscorer",
+     "assists",
+     "to receive card",
+     "to receive red card"
+    ],
+    "out": [
+     "BTTS",
+     "corners",
+     "team cards total",
+     "double chance",
+     "correct score"
+    ]
+   },
+   "provenance": "backed by our own odds feed (the market exists there)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "penalty in the match"
+   ]
+  },
+  {
+   "id": "SOC-003",
+   "group": "sport_specific",
+   "sports": [
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Soccer lineup, rotation, competition context, live minute-by-minute",
+   "phrasings": [
+    "expected lineup {team}",
+    "are they rotating for the cup",
+    "red card changes what",
+    "next goal {team}",
+    "live over 1.5 goals",
+    "who's winning the shots",
+    "how long is stoppage"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "player"
+   ],
+   "answers_from": "soccer feeds; scripts/backtest_soccer_starter_awareness.py",
+   "good_answer": "Lineups with confirmation time, live script.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "is {player} starting"
+   ]
+  },
+  {
+   "id": "CFB-001",
+   "group": "sport_specific",
+   "sports": [
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "College football game and player markets",
+   "phrasings": [
+    "{team} spread {opp}",
+    "over {line} in the bowl",
+    "{player} passing yards",
+    "first half spread {team}",
+    "{team} team total",
+    "who covers the cfp game",
+    "{player} rushing yards live"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "player",
+    "line"
+   ],
+   "answers_from": "syndicate/features/ncaaf/",
+   "good_answer": "Chances with tempo, opt-outs, weather.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "{player} anytime td"
+   ]
+  },
+  {
+   "id": "CFB-002",
+   "group": "sport_specific",
+   "sports": [
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "College football context: opt-outs, portal, weather, coach, motivation",
+   "phrasings": [
+    "weather at the game",
+    "coach change effect",
+    "does {team} care about this bowl",
+    "conference championship stakes"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "scripts/collect_cfb_weather_forecast.py; ncaaf rosters",
+   "good_answer": "What is confirmed and what is judgment.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "who's opted out of the bowl",
+    "is the starting qb playing"
+   ]
+  },
+  {
+   "id": "CBB-001",
+   "group": "sport_specific",
+   "sports": [
+    "ncaab"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "College basketball lines, props, tempo, tournament",
+   "phrasings": [
+    "{team} spread {opp}",
+    "over {line} total",
+    "1h spread {team}",
+    "{player} points over"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "player",
+    "line"
+   ],
+   "answers_from": "syndicate/features/ncaab/; college_basketball/",
+   "good_answer": "Chances with tempo and home court.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "h2h",
+     "spreads",
+     "totals"
+    ],
+    "out": [
+     "player props",
+     "halves"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "ncaab pace {team}",
+    "upset chance for {team}",
+    "{team} ml dog",
+    "how does {team} do on the road"
+   ]
+  },
+  {
+   "id": "CBB-002",
+   "group": "sport_specific",
+   "sports": [
+    "ncaab"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "College basketball live: time of game accuracy, foul trouble, runs",
+   "phrasings": [
+    "live total {team} {opp}",
+    "how much time is left in the half",
+    "is {team} on a run",
+    "bonus situation",
+    "live spread {team}",
+    "second half total"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "state"
+   ],
+   "answers_from": "inplay recorder; ncaab live",
+   "good_answer": "State-aware chance; the time-in-game accuracy table.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "who's in foul trouble",
+    "12 minutes left what's the edge"
+   ]
+  },
+  {
+   "id": "WNB-001",
+   "group": "sport_specific",
+   "sports": [
+    "wnba"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "WNBA lines and props",
+   "phrasings": [
+    "over {line} in the wnba game",
+    "{player} points over",
+    "{player} rebounds",
+    "double double {player}",
+    "who wins the wnba game"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "player",
+    "line"
+   ],
+   "answers_from": "syndicate/features/wnba/; basketball_engine",
+   "good_answer": "Chances from the shared basketball engine.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "h2h?",
+     "spreads?",
+     "totals?"
+    ],
+    "out": [
+     "player props (not seen in the days checked; wncaab seen)"
+    ]
+   },
+   "provenance": "backed by our own odds feed (the market exists there)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "{team} spread {opp}",
+    "{player} assists",
+    "{player} threes"
+   ]
+  },
+  {
+   "id": "NBA-001",
+   "group": "sport_specific",
+   "sports": [
+    "nba"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NBA lines and quarter/half markets",
+   "phrasings": [
+    "{team} -5.5",
+    "over 228.5 {team} {opp}",
+    "1h total {team}",
+    "first quarter spread",
+    "who wins the 3rd quarter",
+    "race to 20",
+    "{team} team total"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "line"
+   ],
+   "answers_from": "basketball_engine sims",
+   "good_answer": "Period chances from the sim.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "points",
+     "rebounds",
+     "assists",
+     "threes",
+     "steals",
+     "blocks",
+     "PRA",
+     "PR",
+     "PA",
+     "RA",
+     "double double",
+     "triple double",
+     "h2h",
+     "spreads",
+     "totals"
+    ],
+    "out": [
+     "quarter/half lines",
+     "first basket",
+     "turnovers (code lists it; not confirmed in feed)"
+    ]
+   },
+   "provenance": "backed by our own odds feed (the market exists there)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "largest lead over 15.5"
+   ]
+  },
+  {
+   "id": "NBA-002",
+   "group": "sport_specific",
+   "sports": [
+    "nba"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NBA lineup, rest, load management, back-to-back",
+   "phrasings": [
+    "is {player} resting",
+    "who's on a back to back",
+    "who's out for {team}",
+    "load management tonight",
+    "did {team} travel",
+    "rotation without {player}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "player"
+   ],
+   "answers_from": "~/nba_history injury reports and rest/travel (data); nba lineups",
+   "good_answer": "Status with source and age; rest effect.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "starting five for {team}",
+    "minutes restriction for {player}"
+   ]
+  },
+  {
+   "id": "NFL-001",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NFL lines, halves, quarters, team totals, teasers",
+   "phrasings": [
+    "{team} -3 or +3",
+    "over 47.5 {team} {opp}",
+    "1h spread {team}",
+    "1st quarter under",
+    "6 point teaser {team} {opp}",
+    "how do you like {team} in a teaser"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "line"
+   ],
+   "answers_from": "scenario totals engine; ticket_tables_nfl.json",
+   "good_answer": "Margin/total chances with key numbers.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "Anytime TD",
+     "Receiving Yards",
+     "Receptions",
+     "Rushing Yards",
+     "Rushing Attempts",
+     "Passing Yards",
+     "Passing TDs",
+     "Passing Attempts",
+     "Interceptions"
+    ],
+    "books": "draftkings fanatics fanduel betmgm espnbet hardrockbet betrivers bovada betonlineag pinnacle",
+    "out": [
+     "completions",
+     "longest reception/rush",
+     "first TD scorer",
+     "2+ TDs",
+     "rushing+receiving yards",
+     "1H/quarter props"
+    ]
+   },
+   "provenance": "backed by our own odds feed (the market exists there)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "{team} team total over 23.5",
+    "alt spread {team}"
+   ]
+  },
+  {
+   "id": "NFL-002",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NFL situational: weather, rest, injuries, QB status, coaching",
+   "phrasings": [
+    "weather for {team} {opp}",
+    "who's the starting qb",
+    "is {player} active",
+    "wind at kickoff",
+    "how many days rest",
+    "key injuries for {team}",
+    "inactive list",
+    "is it a dome"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "player"
+   ],
+   "answers_from": "scripts/collect_nfl_weather_forecast.py; scripts/fetch_nfl_injuries.py; ~/nfl_game_context",
+   "good_answer": "Forecast and officials' status with source and age.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": []
+  },
+  {
+   "id": "NFL-003",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "NFL live: drives, possession, red zone, next score",
+   "phrasings": [
+    "who has the ball",
+    "are they in field goal range",
+    "2 minute drill",
+    "how many timeouts do they have",
+    "red zone trip",
+    "will they kick or go"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "state"
+   ],
+   "answers_from": "ESPN public game feed in scenario/live_nfl; nfl pbp",
+   "good_answer": "Drive and field position with a state-based chance.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "what's the drive so far",
+    "did they go for it on 4th"
+   ]
+  },
+  {
+   "id": "SOC-004",
+   "group": "sport_specific",
+   "sports": [
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Soccer combos and half markets: BTTS and total, HT/FT, first half",
+   "phrasings": [
+    "btts and over 2.5",
+    "both teams to score and {team} win",
+    "half time full time {team}",
+    "btts first half",
+    "win to nil {team}",
+    "result and total goals combo",
+    "which half has more goals"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "line"
+   ],
+   "answers_from": "soccer sim; our feed has 1X2/totals/spreads/scorers/shots/cards only",
+   "good_answer": "Joint chance of the combo from goal-distribution; book's combo price typed if offered.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 3,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "h2h",
+     "spreads",
+     "totals",
+     "shots",
+     "shots on target",
+     "anytime goalscorer",
+     "first goalscorer",
+     "last goalscorer",
+     "assists",
+     "to receive card",
+     "to receive red card"
+    ],
+    "out": [
+     "BTTS",
+     "corners",
+     "team cards total",
+     "double chance",
+     "correct score"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "first half over 0.5 goals"
+   ]
+  },
+  {
+   "id": "NFL-004",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NFL key numbers: 3, 7, 6, 10, 14 and the half point",
+   "phrasings": [
+    "is {team} -2.5 or -3 better",
+    "is the hook worth paying for",
+    "what's a half point worth on {team}",
+    "does 3 matter here",
+    "should i buy to -3 on {team}",
+    "is the total on a key number",
+    "over 47 or 47.5"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "line"
+   ],
+   "answers_from": "ticket_tables_nfl.json margin residuals",
+   "good_answer": "Chance of landing on each key number, and what a half point is worth in chance and price.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "key numbers for {team} {opp}"
+   ]
+  },
+  {
+   "id": "NFL-005",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NFL quarterback change: backup QB, line move, props",
+   "phrasings": [
+    "starter out, what happens to the line",
+    "how much is the quarterback worth to the spread",
+    "did the line move on the qb news",
+    "who's the qb2 and how does he play",
+    "how do the receivers do with the backup",
+    "is the total lower with the backup"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "player"
+   ],
+   "answers_from": "line-move ledger; nfl_player_form.json; depth charts",
+   "good_answer": "Move size vs our QB value, receivers' with/without split, sample size.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "backup qb for {team}",
+    "should i bet before the qb news"
+   ]
+  },
+  {
+   "id": "NFL-006",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "NFL second half: halftime total, second half spread, adjustments",
+   "phrasings": [
+    "second half total for {team} {opp}",
+    "halftime adjustments {team}",
+    "second half over after a low first half",
+    "does the team that trails at half cover",
+    "live total at halftime",
+    "first half was slow, bet the 2nd half over",
+    "second half spread {team}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "scenario similar games (halftime state); halftime kickoff tables",
+   "good_answer": "Chance from the halftime state, similar-game count, tested flag.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "who wins the second half"
+   ]
+  },
+  {
+   "id": "NFL-007",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NFL teasers, pleasers and alt spreads in parlays",
+   "phrasings": [
+    "6 point teaser {team} {opp}",
+    "does a teaser make sense here",
+    "cross 3 and 7 in a teaser",
+    "pleaser for {team}",
+    "teaser vs parlay",
+    "wong teaser",
+    "teaser with the total"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "games"
+   ],
+   "answers_from": "margin tables",
+   "good_answer": "Teaser value by crossing numbers; honest on the book's teaser price.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 3,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "best teaser legs tonight"
+   ]
+  },
+  {
+   "id": "NFL-009",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "NFL coaching decisions live: 4th down, 2 point, clock",
+   "phrasings": [
+    "will they go for it on 4th",
+    "coach going for two",
+    "will they run the clock",
+    "are they kneeling",
+    "challenge flag odds",
+    "timeouts at the half",
+    "will they kick the field goal",
+    "how aggressive is the coach in this spot"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "football scenario engine 4th-down tables",
+   "good_answer": "Tendency in this spot with sample.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": []
+  },
+  {
+   "id": "NFL-010",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NFL inactives and late news near kickoff (90 minutes)",
+   "phrasings": [
+    "is {player} active",
+    "90 minutes before kickoff news",
+    "who's out for the game",
+    "did the inactive list change anything",
+    "should i wait for the inactives",
+    "who is the backup rb"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "team"
+   ],
+   "answers_from": "scripts/fetch_nfl_game_injuries.py; official inactives",
+   "good_answer": "Active/inactive with time and source; what to wait for.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "inactives for {team}",
+    "late scratch {player}"
+   ]
+  },
+  {
+   "id": "NFL-011",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NFL late-season: resting starters, locked seeds, must-win",
+   "phrasings": [
+    "will {team} rest starters",
+    "is the seed locked",
+    "does {team} need this game",
+    "clinched so who plays",
+    "last week of the season trends",
+    "will {player} sit",
+    "playoff implications for {team} {opp}",
+    "do they play the starters for a half"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "standings; seed math; coach history",
+   "good_answer": "Stakes, rest risk and what is judgment.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": []
+  },
+  {
+   "id": "NFL-012",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NFL pace and play calling: pass rate, run heavy when ahead",
+   "phrasings": [
+    "will {team} run it a lot with a lead",
+    "pass rate when behind",
+    "neutral pass rate",
+    "pace of {team}",
+    "does the pass rate change in the second half",
+    "run heavy script",
+    "how many plays will there be"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "nfl_flow_pass_rate.json; nfl_team_form.json",
+   "good_answer": "Pass/run rates by score state with sample; drives prop chances.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "how does {team} play when ahead"
+   ]
+  },
+  {
+   "id": "NFL-013",
+   "group": "sport_specific",
+   "sports": [
+    "nfl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NFL red zone, goal line and touchdown share",
+   "phrasings": [
+    "who gets the goal line carries",
+    "red zone targets for {team}",
+    "who scores the touchdowns",
+    "td share for {player}",
+    "goal line back for {team}",
+    "who is the red zone target",
+    "tds from inside the 10",
+    "td regression for {player}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "team"
+   ],
+   "answers_from": "pbp red zone shares",
+   "good_answer": "Shares and touchdown regression with sample.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": []
+  },
+  {
+   "id": "NBA-003",
+   "group": "sport_specific",
+   "sports": [
+    "nba"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NBA minutes and blowout risk for props",
+   "phrasings": [
+    "will {player} play in the fourth",
+    "big spread so minutes risk",
+    "blowout risk for {player}",
+    "will the starters sit if it's a blowout",
+    "minutes if {team} is up 20",
+    "spread is big, is the over safe",
+    "garbage time for {player}",
+    "how many minutes does {player} play in blowouts"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "game"
+   ],
+   "answers_from": "basketball_engine minutes + blowout_factor",
+   "good_answer": "Expected minutes by margin and the chance of a blowout, then the prop chance.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": []
+  },
+  {
+   "id": "NBA-004",
+   "group": "sport_specific",
+   "sports": [
+    "nba"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NBA teammate out: usage and minutes shift",
+   "phrasings": [
+    "who steps up with {player2} out",
+    "does {player} get more shots without him",
+    "with and without splits",
+    "who absorbs the minutes",
+    "is the line already adjusted for {player2} being out",
+    "who takes the shots",
+    "backup minutes if starter is out"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "player2"
+   ],
+   "answers_from": "~/nba_history injury reports; props_models",
+   "good_answer": "With/without sample, how the market already moved, tested flag.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "usage with {player2} out"
+   ]
+  },
+  {
+   "id": "NBA-005",
+   "group": "sport_specific",
+   "sports": [
+    "nba"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NBA schedule spots: back-to-back, rest, travel, 3-in-4",
+   "phrasings": [
+    "is {team} on the second night of a back to back",
+    "travel spot for {team}",
+    "3 games in 4 nights",
+    "how does {team} do on short rest",
+    "road back to back",
+    "altitude and a back to back",
+    "rest advantage in the spread"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "nba_rest_travel.csv.gz",
+   "good_answer": "Rest/travel split with sample and 'is it priced in'.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "rest edge for {team}"
+   ]
+  },
+  {
+   "id": "NBA-006",
+   "group": "sport_specific",
+   "sports": [
+    "nba"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "NBA live quarter and half lines, third-quarter scoring, run",
+   "phrasings": [
+    "third quarter over",
+    "who wins the 4th",
+    "live spread at halftime",
+    "quarter total {team} {opp}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "basketball live artifacts; interval projection",
+   "good_answer": "Projection from state with the sample of similar states, tested flag.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "second half total live",
+    "is the pace changing after half",
+    "live line after the run",
+    "points left in the game"
+   ]
+  },
+  {
+   "id": "NBA-007",
+   "group": "sport_specific",
+   "sports": [
+    "nba"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "NBA fouls: foul trouble, bonus, ejection and minutes",
+   "phrasings": [
+    "is {player} in foul trouble",
+    "how many fouls can he have",
+    "will {player} sit with 4 fouls",
+    "who's fouled out",
+    "foul rate for the {team} bigs",
+    "does foul trouble cap his points",
+    "technical foul"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "state"
+   ],
+   "answers_from": "live box feed (fouls); foul_factor",
+   "good_answer": "Foul count, expected minutes lost, prop effect.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "bonus free throws"
+   ]
+  },
+  {
+   "id": "NBA-008",
+   "group": "sport_specific",
+   "sports": [
+    "nba"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NBA matchup and defense vs position for props",
+   "phrasings": [
+    "how does {opp} defend point guards",
+    "{player} vs {opp} defense",
+    "who guards {player}",
+    "defense vs position for centers",
+    "is {player} in a good spot",
+    "pace of {opp}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "opp"
+   ],
+   "answers_from": "scripts build_basketball_defense_vs_position; props models",
+   "good_answer": "DvP rank with sample; honest 'small effect'.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "{opp} gives up the most rebounds to who",
+    "matchup for {player} tonight"
+   ]
+  },
+  {
+   "id": "NBA-009",
+   "group": "sport_specific",
+   "sports": [
+    "nba"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NBA totals: pace, injuries, rest, shooting regression",
+   "phrasings": [
+    "pace of {team} {opp}",
+    "do injuries drop the total",
+    "three point variance tonight",
+    "is the total inflated",
+    "fast pace matchup",
+    "under with two slow teams"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "line"
+   ],
+   "answers_from": "basketball_engine sim totals",
+   "good_answer": "Total chance from the sim with injury/pace inputs vs line.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "will the total go over",
+    "both teams on short rest total"
+   ]
+  },
+  {
+   "id": "NHL-004",
+   "group": "sport_specific",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "NHL goalie: confirmed vs probable, backup on back-to-back, timing",
+   "phrasings": [
+    "probable vs confirmed goalie",
+    "backup goalie on the second night",
+    "when do goalies get confirmed",
+    "goalie change late",
+    "what does the backup do to the total"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "scripts/fetch_nhl_confirmed_goalies.py",
+   "good_answer": "Status with source/time; effect on totals and ML.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "is the goalie confirmed yet",
+    "will the backup start tonight",
+    "should i wait for the confirmed goalie"
+   ]
+  },
+  {
+   "id": "NHL-005",
+   "group": "sport_specific",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NHL shots on goal props: volume, matchup, line mates, power play",
+   "phrasings": [
+    "{player} shots over 2.5",
+    "how many shots does {player} average",
+    "shot volume against {opp}",
+    "does {player} play on the power play",
+    "line mates for {player}",
+    "shots on goal when {team} trails",
+    "{player} sog home vs away"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "line"
+   ],
+   "answers_from": "nhl SOG models",
+   "good_answer": "Chance with TOI, PP time, opponent shot suppression, sample.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "shots against {opp} goalie"
+   ]
+  },
+  {
+   "id": "NHL-006",
+   "group": "sport_specific",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NHL puck line vs moneyline, empty net, regulation vs OT",
+   "phrasings": [
+    "puck line or ml for {team}",
+    "{team} -1.5 worth it",
+    "how often does {team} win by 2+",
+    "does overtime count",
+    "regulation winner {team}",
+    "ot probability"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "line"
+   ],
+   "answers_from": "nhl sim margin distribution",
+   "good_answer": "Win by 1 vs 2+ chances including empty-net effect.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "empty net goals and the puck line",
+    "moneyline in 60 minutes"
+   ]
+  },
+  {
+   "id": "NHL-007",
+   "group": "sport_specific",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "NHL period and live markets: first period, next goal, goalie pulled",
+   "phrasings": [
+    "first period over 1.5",
+    "who scores first",
+    "next goal {team}",
+    "goalie pulled chance",
+    "will {team} score in the third",
+    "shots so far"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "nhl live lens",
+   "good_answer": "Live chances from state.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "live total second period",
+    "power play now"
+   ]
+  },
+  {
+   "id": "NHL-009",
+   "group": "sport_specific",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "NHL goal scorer markets: anytime, first, 2+ goals",
+   "phrasings": [
+    "who scores first in {team} {opp}",
+    "{player} to score 2+",
+    "best anytime goal scorer tonight",
+    "is {player} due",
+    "goal scorer stack",
+    "empty net goals",
+    "{player} goals vs this goalie"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "goals model; shooting talent vs luck",
+   "good_answer": "Chance and the finishing-vs-shot-volume reason.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "{player} anytime goal"
+   ]
+  },
+  {
+   "id": "CFB-003",
+   "group": "sport_specific",
+   "sports": [
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "College football opt-outs: real status vs rumor, portal is not absence",
+   "phrasings": [
+    "is {player} opting out",
+    "portal entry means he's out right",
+    "confirmed opt outs for {team}",
+    "who's sitting out the bowl",
+    "did the starting qb opt out",
+    "how much is the opt out worth in points"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "player"
+   ],
+   "answers_from": "opt-out trackers (external); line-move ledger",
+   "good_answer": "Confirmed vs rumored with source count; spread effect.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "declared vs potential opt outs",
+    "did the line move on the opt out"
+   ]
+  },
+  {
+   "id": "CFB-004",
+   "group": "sport_specific",
+   "sports": [
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "College football bowl motivation and coaching changes",
+   "phrasings": [
+    "does {team} want to be in this bowl",
+    "new head coach in the bowl game",
+    "interim coach",
+    "did {team} get snubbed from the playoff",
+    "do the backups play well in bowls",
+    "bowl game trends"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "trackers (external); judgment",
+   "good_answer": "Honest 'judgment, not tested'.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "coach left for another job",
+    "motivation edge in the bowl"
+   ]
+  },
+  {
+   "id": "CFB-005",
+   "group": "sport_specific",
+   "sports": [
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "College football totals and big spreads",
+   "phrasings": [
+    "how does a big spread do in the second half",
+    "pace of {team}",
+    "how many plays will {team} run",
+    "backdoor cover chance",
+    "favorite -14 cover",
+    "college total after opt outs"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "line"
+   ],
+   "answers_from": "ncaaf cards; margin tables",
+   "good_answer": "Total and cover chances with the roster inputs.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "bowl total too high",
+    "over with two good offenses"
+   ]
+  },
+  {
+   "id": "CFB-006",
+   "group": "sport_specific",
+   "sports": [
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "College football playoff / championship and neutral sites",
+   "phrasings": [
+    "neutral site advantage",
+    "who wins the national championship",
+    "rest before the playoff",
+    "cfp rematch",
+    "playoff total",
+    "dome or outdoors for the game"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "ncaaf ratings; futures not modelled",
+   "good_answer": "Game chance; futures flagged not modelled.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "playoff game spread {team}",
+    "bracket path for {team}"
+   ]
+  },
+  {
+   "id": "CFB-007",
+   "group": "sport_specific",
+   "sports": [
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "College football player props and live",
+   "phrasings": [
+    "{player} passing yards bowl",
+    "{player} rushing yards",
+    "{player} anytime touchdown",
+    "backup qb props",
+    "live passing yards {player}",
+    "who leads in yards so far",
+    "{player} receptions live"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "line"
+   ],
+   "answers_from": "ncaaf props (partial); live box",
+   "good_answer": "Chance with role and game script; coverage caveats.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "game script so far"
+   ]
+  },
+  {
+   "id": "CBB-003",
+   "group": "sport_specific",
+   "sports": [
+    "ncaab"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "College basketball tempo and totals: pace matchups, KenPom-style ratings",
+   "phrasings": [
+    "tempo of {team}",
+    "kenpom projection for the total",
+    "fast team vs slow team total",
+    "adjusted efficiency {team}",
+    "over with two fast teams",
+    "slow teams under",
+    "how many possessions will it have"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "line"
+   ],
+   "answers_from": "ncaab ratings; pace tables",
+   "good_answer": "Projected possessions and total vs line.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "pace mismatch {team} {opp}"
+   ]
+  },
+  {
+   "id": "CBB-004",
+   "group": "sport_specific",
+   "sports": [
+    "ncaab"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "College basketball home court, neutral site, travel, rest",
+   "phrasings": [
+    "home court edge for {team}",
+    "road team in a hostile gym",
+    "neutral site tournament",
+    "rest between games",
+    "travel in conference play",
+    "does {team} play worse on the road",
+    "back to back in a holiday tournament",
+    "exam break rust"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "ncaab home-court tables",
+   "good_answer": "Home/neutral effect with sample.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": []
+  },
+  {
+   "id": "CBB-005",
+   "group": "sport_specific",
+   "sports": [
+    "ncaab"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "College basketball first half and second half lines",
+   "phrasings": [
+    "second half over",
+    "which team starts fast",
+    "1h under with a slow team",
+    "first half lean",
+    "team that wins first half and the game"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "line"
+   ],
+   "answers_from": "ncaab sim by half",
+   "good_answer": "Half chance and how it ties to the full game.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "first half spread {team}",
+    "1h total {team} {opp}",
+    "halftime adjustments college"
+   ]
+  },
+  {
+   "id": "CBB-006",
+   "group": "sport_specific",
+   "sports": [
+    "ncaab"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "College basketball conference play and schedule strength",
+   "phrasings": [
+    "strength of schedule for {team}",
+    "conference opener",
+    "non conference vs conference",
+    "ranked vs unranked",
+    "rating for {team} vs {opp}",
+    "upset alert"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "ncaab ratings",
+   "good_answer": "Rating with sample/uncertainty early in the season.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "is {team} better than their record",
+    "early season overreaction"
+   ]
+  },
+  {
+   "id": "CBB-007",
+   "group": "sport_specific",
+   "sports": [
+    "ncaab"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "College basketball live: time-bucket accuracy, fouls, bonus, runs, comebacks",
+   "phrasings": [
+    "12 minutes left, what's the edge",
+    "is the model better late in the game",
+    "comeback chance down 10",
+    "which half is better to bet live",
+    "live spread with 8 minutes left",
+    "are live favorites worth it"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "inplay recorder; accuracy by game time",
+   "good_answer": "Accuracy and ROI by time bucket vs market, sample size.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/nhl/picks.py",
+    "syndicate/features/mlb/cards.py",
+    "syndicate/features/soccer",
+    "syndicate/features/ncaab",
+    "syndicate/features/wnba"
+   ],
+   "blind": [
+    "second half total live",
+    "team in the bonus"
+   ]
+  }
+ ]
+}

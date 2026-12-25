@@ -1,0 +1,586 @@
+{
+ "group": "build",
+ "title": "Building tickets",
+ "types": [
+  {
+   "id": "BLD-001",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Build me a ticket for a game",
+   "phrasings": [
+    "i need a sgp for {team} vs {opp}",
+    "what's a good ticket for the {team} game",
+    "put together a 3 leg parlay for tonight's {team} game",
+    "find me a parlay for {opp} at {team}",
+    "can you build something for {team}/{opp}"
+   ],
+   "verbatim": [
+    "I need a live SGP for Knicks Spurs",
+    "I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith"
+   ],
+   "pulls": [
+    "game",
+    "sport",
+    "legs_n"
+   ],
+   "answers_from": "ticket_talk opening_legs; props/sims; correlation tables",
+   "good_answer": "Legs chosen from the football/basketball reason first, each with its reason, price per book, joint chance (with correlation), what is tested vs judgment.",
+   "follow_ups": [
+    "BLD-002",
+    "PRC-001",
+    "WHY-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "open",
+     "legs"
+    ],
+    "nba_live": [
+     "build",
+     "open"
+    ],
+    "nfl_live": [
+     "build",
+     "open"
+    ]
+   },
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "build me a parlay for {team} {opp}",
+    "give me a same game parlay on {team} {opp}",
+    "need a ticket for {team} {opp}, 4 legs"
+   ]
+  },
+  {
+   "id": "BLD-002",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Build to a target payout/odds",
+   "phrasings": [
+    "i need 3 legs, +300",
+    "get me a +500 ticket on {team} {opp}",
+    "something that pays around +250",
+    "build a +400 sgp",
+    "i want a longshot ticket around +1000 on {team}",
+    "can you get this to +200 or better"
+   ],
+   "verbatim": [
+    "i need 3 legs, +300"
+   ],
+   "pulls": [
+    "legs_n",
+    "target_price"
+   ],
+   "answers_from": "target-price solver over candidate legs",
+   "good_answer": "Ticket whose boosted/unboosted price lands near the target, saying what each leg costs in chance.",
+   "follow_ups": [
+    "PRC-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "build"
+    ],
+    "nfl_live": [
+     "build"
+    ],
+    "ticket": [
+     "open",
+     "legs"
+    ]
+   },
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "3 legs near +350"
+   ]
+  },
+  {
+   "id": "BLD-003",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Build with named players/teams I like",
+   "phrasings": [
+    "build around {player}",
+    "ticket with {player} over and {team} to win",
+    "use {player} as the anchor leg",
+    "three pass catchers, {player}, {player2} and a third",
+    "make it all {team} players"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "player2",
+    "team"
+   ],
+   "answers_from": "keep named legs, fill remaining by correlation and reason",
+   "good_answer": "Keeps the named legs, adds fits, shows correlation each way.",
+   "follow_ups": [
+    "LEG-001"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "build",
+     "set_legs"
+    ],
+    "nfl_live": [
+     "build",
+     "set_legs"
+    ],
+    "ticket": [
+     "legs",
+     "open"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "i like {player} and {player2}, build the rest",
+    "stack {team} offense for me"
+   ]
+  },
+  {
+   "id": "BLD-004",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Safest / highest-chance ticket",
+   "phrasings": [
+    "what's the safest parlay on {team} {opp}",
+    "give me the highest percentage ticket",
+    "most likely 3 leg combo",
+    "build the safest 2 leg"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "risk"
+   ],
+   "answers_from": "rank legs by chance, cap correlation",
+   "good_answer": "Highest joint chance ticket, price, and an honest 'nothing is a lock' line.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "something close to a lock for tonight",
+    "what hits most often"
+   ]
+  },
+  {
+   "id": "BLD-006",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Ticket for a specific script / story",
+   "phrasings": [
+    "ticket if {team} blows them out",
+    "build me an under script ticket",
+    "what if it's a close low scoring game, build legs for that",
+    "game script where {opp} controls the clock",
+    "ticket for a comeback game"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "script"
+   ],
+   "answers_from": "scenario engine script -> consistent legs",
+   "good_answer": "Legs that all follow from one stated script, and what breaks it.",
+   "follow_ups": [
+    "WIF-001"
+   ],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "parlay for a shootout"
+   ]
+  },
+  {
+   "id": "BLD-007",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Multi-game parlay / cross-game",
+   "phrasings": [
+    "parlay {team} ml with the other game's over",
+    "combine these two games",
+    "build a 2 game parlay for tonight",
+    "best legs across tonight's slate",
+    "round robin from these picks",
+    "teaser with {team} and one more"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "games",
+    "legs"
+   ],
+   "answers_from": "board-wide candidate legs + independence",
+   "good_answer": "Legs from different games treated independent, the hold stated, teaser/RR math if asked.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 3,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "BLD-008",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Anytime TD / goal / scorer ticket",
+   "phrasings": [
+    "give me anytime touchdown scorers for {team} {opp}",
+    "who scores a td tonight",
+    "anytime scorer parlay",
+    "2+ td longshot"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "stat=td"
+   ],
+   "answers_from": "TD model + red-zone share",
+   "good_answer": "Top scorers with chance, price, role reason (red zone share, goal line carries).",
+   "follow_ups": [
+    "PP-010"
+   ],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "ticket": [
+     "legs",
+     "open"
+    ]
+   },
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "Anytime TD",
+     "Receiving Yards",
+     "Receptions",
+     "Rushing Yards",
+     "Rushing Attempts",
+     "Passing Yards",
+     "Passing TDs",
+     "Passing Attempts",
+     "Interceptions"
+    ],
+    "books": "draftkings fanatics fanduel betmgm espnbet hardrockbet betrivers bovada betonlineag pinnacle",
+    "out": [
+     "completions",
+     "longest reception/rush",
+     "first TD scorer",
+     "2+ TDs",
+     "rushing+receiving yards",
+     "1H/quarter props"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "first td scorer pick",
+    "who's most likely to score in {team}"
+   ]
+  },
+  {
+   "id": "BLD-009",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Build only from what's still alive",
+   "phrasings": [
+    "exclude anyone who's already out",
+    "what can i add now",
+    "anything left worth adding to my ticket",
+    "add one more leg"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket",
+    "live_state"
+   ],
+   "answers_from": "live leg_status + candidates",
+   "good_answer": "Only legs not dead, each with what it needs and time left.",
+   "follow_ups": [
+    "FOL-001"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "build",
+     "swap",
+     "status"
+    ],
+    "nfl_live": [
+     "build",
+     "swap",
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "only legs that can still hit",
+    "what's still live on {team} {opp}"
+   ]
+  },
+  {
+   "id": "BLD-010",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Build with a boost in mind",
+   "phrasings": [
+    "i have a 25% boost what should i use it on",
+    "best leg for my boost",
+    "which ticket gets the most out of a 30% profit boost",
+    "use my boost on {team} {opp}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "boost",
+    "game"
+   ],
+   "answers_from": "boost math over candidates",
+   "good_answer": "Which ticket keeps positive value after the boost, and why a boost does not fix a bad ticket.",
+   "follow_ups": [
+    "PRC-003"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "boost on a 2 leg for {team}"
+   ]
+  },
+  {
+   "id": "ALL-005",
+   "group": "build",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Same game parlay from a prop menu (what correlations exist)",
+   "phrasings": [
+    "what goes well with {player} over",
+    "what props pair with the over",
+    "which legs are positively correlated",
+    "what legs fight each other here",
+    "stack the qb and his wr",
+    "does the under pair with the ml dog",
+    "anything negatively correlated I should avoid"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "leg",
+    "game"
+   ],
+   "answers_from": "correlation tables (ticket_tables_nfl.json, basketball sgp correlations)",
+   "good_answer": "Measured correlations with sample, and which pairs the books reprice.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/ticket_talk.py",
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "correlated legs for {team} ml"
+   ]
+  }
+ ]
+}

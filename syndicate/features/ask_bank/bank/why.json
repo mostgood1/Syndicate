@@ -1,0 +1,384 @@
+{
+ "group": "why",
+ "title": "Why and how sure",
+ "types": [
+  {
+   "id": "WHY-001",
+   "group": "why",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Why this pick",
+   "phrasings": [
+    "why",
+    "explain",
+    "what's the reason",
+    "why do you like {player}",
+    "give me the case for this",
+    "how did you get that",
+    "what's behind that number",
+    "walk me through it",
+    "reasoning please",
+    "why {team}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "leg",
+    "ticket"
+   ],
+   "answers_from": "reason_for / story_text / angle lines",
+   "good_answer": "The football or basketball reason first, then the numbers, then tested vs judgment.",
+   "follow_ups": [
+    "WHY-002"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "why"
+    ],
+    "nba_live": [
+     "why"
+    ],
+    "nfl_live": [
+     "why"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": [
+    "why that leg"
+   ]
+  },
+  {
+   "id": "WHY-002",
+   "group": "why",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "How sure are you / is this tested",
+   "phrasings": [
+    "how confident",
+    "is this a real edge",
+    "how strong is this",
+    "how reliable is that number",
+    "what's your track record on this",
+    "sample size?",
+    "is it just a guess"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "leg",
+    "ticket"
+   ],
+   "answers_from": "strength lines; method_test; record by kind",
+   "good_answer": "Plain tag: tested / untested / judgment, with sample and record.",
+   "follow_ups": [
+    "REC-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "strength"
+    ],
+    "nba_live": [
+     "why",
+     "status"
+    ],
+    "nfl_live": [
+     "why",
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": [
+    "how sure are you",
+    "is that tested",
+    "does this actually work"
+   ]
+  },
+  {
+   "id": "WHY-003",
+   "group": "why",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "What would change the answer",
+   "phrasings": [
+    "what would change your mind",
+    "what flips this",
+    "what could go wrong",
+    "what breaks this ticket",
+    "what do i watch for",
+    "what's the risk",
+    "if they score first does it change",
+    "biggest threat to this ticket"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "what-would-change lines",
+   "good_answer": "One or two events with the size of the change (ten scoreless minutes, a turnover, an injury).",
+   "follow_ups": [
+    "WIF-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "WHY-004",
+   "group": "why",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Which angles matter (the factors)",
+   "phrasings": [
+    "what angles do you have",
+    "show me the angles",
+    "which factors moved this",
+    "does rest matter here",
+    "does prime time matter",
+    "what does the data say about this setup"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "scenario angles with tags (matters / small / too few)",
+   "good_answer": "Angles with record, count, effect size, grouped; honest 'no effect beyond the line'.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": [
+    "what matters most here",
+    "what are the key factors"
+   ]
+  },
+  {
+   "id": "WHY-005",
+   "group": "why",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Compare to the market / are we disagreeing with the book",
+   "phrasings": [
+    "are we different from the market",
+    "where do we disagree with the book",
+    "do you agree with the line",
+    "is the market wrong here",
+    "what does the market think",
+    "are we ahead of the line"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "price"
+   ],
+   "answers_from": "model vs no-vig market",
+   "good_answer": "Our chance vs market, record of past disagreements of this size.",
+   "follow_ups": [
+    "REC-002"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "WHY-006",
+   "group": "why",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Similar games / historical examples",
+   "phrasings": [
+    "similar spots",
+    "what do past games say",
+    "give me comps",
+    "how many times has that hit"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "state"
+   ],
+   "answers_from": "similar-games index with counts",
+   "good_answer": "Count of similar spots, how they ended, one game per team-game, versus plain average.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": [
+    "what happened in similar games",
+    "how have games like this gone",
+    "has this happened before"
+   ]
+  },
+  {
+   "id": "WHY-007",
+   "group": "why",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Explain a term",
+   "phrasings": [
+    "what is correlation in a parlay",
+    "what does break even mean",
+    "what's an alt line",
+    "what does no vig mean",
+    "what's clv",
+    "what is a push",
+    "what's a teaser",
+    "what is a middle",
+    "what does sgp mean",
+    "what's a boost"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "term"
+   ],
+   "answers_from": "glossary (static)",
+   "good_answer": "One plain sentence with an example from the current game when possible.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": "Needs a small static glossary; no data dependency.",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/angles.py",
+    "syndicate/features/scenario/angle_features.py",
+    "syndicate/features/scenario/similar.py"
+   ],
+   "blind": [
+    "what does juice mean"
+   ]
+  }
+ ]
+}

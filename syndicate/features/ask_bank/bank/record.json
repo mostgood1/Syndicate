@@ -1,0 +1,214 @@
+{
+ "group": "record",
+ "title": "Record and trust",
+ "types": [
+  {
+   "id": "REC-001",
+   "group": "record",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "Model track record for this kind of bet",
+   "phrasings": [
+    "how have you done on totals",
+    "what's your record on nfl props",
+    "what's the hit rate on these",
+    "how are the sims doing",
+    "is the model any good",
+    "record on first half totals",
+    "how do unders do for you"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "market",
+    "sport"
+   ],
+   "answers_from": "daily accuracy scorecard; ledger of graded views",
+   "good_answer": "Record by market with sample, log loss vs market, plainly if no better than the market.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": [
+    "how accurate is the live nba model"
+   ]
+  },
+  {
+   "id": "REC-002",
+   "group": "record",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "How my past bets / our logged views did",
+   "phrasings": [
+    "how did your views do tonight",
+    "how did my tickets do",
+    "what's the record this week",
+    "did we win",
+    "how did the lean do",
+    "grade my bets",
+    "how am i doing this month",
+    "roi so far"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "user"
+   ],
+   "answers_from": "view log grader; ticket log",
+   "good_answer": "Graded counts, hit rate, ROI, with sample size and the 'unproven' tag.",
+   "follow_ups": [
+    "AFT-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "REC-003",
+   "group": "record",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Is the model better at certain times/situations (the time dimension)",
+   "phrasings": [
+    "is the model more accurate with 12 minutes left",
+    "does the model do better late in games",
+    "where are we most accurate vs the market",
+    "which part of the game has the best win rate",
+    "is the edge bigger early or late",
+    "accuracy by quarter",
+    "best time to bet live",
+    "does live accuracy improve as the game goes on"
+   ],
+   "verbatim": [
+    "Generally speaking I think there's a time dimension to live betting. IE for college basketball is there a time in the game where accuracy of our model vs the market number is better. So not just the edge is better but the fact it's 12 mins left in the game had a higher win rate"
+   ],
+   "pulls": [
+    "sport",
+    "market",
+    "time"
+   ],
+   "answers_from": "in-play recorder graded by game time",
+   "good_answer": "Accuracy and ROI by game-time bucket vs market with samples; says 'too few' when thin.",
+   "follow_ups": [
+    "TIM-001"
+   ],
+   "data": "partial",
+   "freq": 5,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "REC-004",
+   "group": "record",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Which strategies actually win",
+   "phrasings": [
+    "what strategies win",
+    "what's profitable",
+    "which markets beat the close",
+    "what's working",
+    "what should i be betting",
+    "which leans survived at real prices"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "portfolio"
+   ],
+   "answers_from": "strategy-hunt findings; scorecards",
+   "good_answer": "The few that survived with sample; honest that most do not.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "scripts/build_accuracy_summary.py",
+    "scripts/cheat_sheet_scorecard.py",
+    "syndicate/features/prediction_ledger.py",
+    "syndicate/features/shared/intelligence_evaluation.py"
+   ],
+   "blind": [
+    "where's the edge"
+   ]
+  }
+ ]
+}

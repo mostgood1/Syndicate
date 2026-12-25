@@ -1,0 +1,239 @@
+{
+ "group": "bankroll",
+ "title": "Bankroll and risk",
+ "types": [
+  {
+   "id": "BNK-001",
+   "group": "bankroll",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "How much to bet / stake size",
+   "phrasings": [
+    "how much should i bet",
+    "what's a good stake",
+    "kelly on this",
+    "how many units",
+    "how much of my bankroll",
+    "size this for me",
+    "stake for +300 at 30%"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "price",
+    "chance"
+   ],
+   "answers_from": "kelly (fractional) with uncertainty haircut",
+   "good_answer": "Fraction of bankroll as a % and the reason for fractional Kelly; never needs the bankroll typed (uses a saved setting).",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "Answer in % of bankroll; amounts stay private to Amyn.",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/bankroll_manager.py",
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "BNK-002",
+   "group": "bankroll",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Correlation and exposure across my tickets",
+   "phrasings": [
+    "am i double exposed on {team}",
+    "how correlated are my tickets",
+    "what if {team} loses",
+    "are all my bets on the same game",
+    "how many tickets on {player}",
+    "diversify me"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "portfolio"
+   ],
+   "answers_from": "portfolio summary",
+   "good_answer": "Exposure by game/team/player and the shared-outcome risk.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/bankroll_manager.py",
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "what's my total exposure tonight"
+   ]
+  },
+  {
+   "id": "BNK-003",
+   "group": "bankroll",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Variance / how often will it hit",
+   "phrasings": [
+    "how often does a 4 leg hit",
+    "what's the chance this loses",
+    "how bad can a losing streak get",
+    "expected losing streak",
+    "risk of ruin"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "binomial from chance",
+   "good_answer": "Plain frequencies (1 in N) and a streak table.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/bankroll_manager.py",
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "how many in 10 will win"
+   ]
+  },
+  {
+   "id": "BNK-004",
+   "group": "bankroll",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Parlay vs straight bets",
+   "phrasings": [
+    "is a parlay or straights better",
+    "should i bet these separately",
+    "does combining help",
+    "what's the cost of making it a parlay"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "compare EV and variance; sgp hold",
+   "good_answer": "Straights vs parlay EV with the hold difference.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/bankroll_manager.py",
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "parlay or individual legs"
+   ]
+  },
+  {
+   "id": "BNK-005",
+   "group": "bankroll",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Should I bet at all / pass",
+   "phrasings": [
+    "is it better to skip this",
+    "no bet?",
+    "am i forcing it",
+    "not worth it right?",
+    "is there anything worth a bet tonight"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "no-bet logic; returns 'no bet' when no tested edge",
+   "good_answer": "A straight 'no bet' with the reason and what price/line would change it.",
+   "follow_ups": [
+    "PRC-002"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/bankroll_manager.py",
+    "syndicate/features/portfolio_summary.py"
+   ],
+   "blind": [
+    "should i pass"
+   ]
+  }
+ ]
+}

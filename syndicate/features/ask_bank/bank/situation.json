@@ -1,0 +1,247 @@
+{
+ "group": "situation",
+ "title": "Setting: weather, rest, venue, officials",
+ "types": [
+  {
+   "id": "SIT-001",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Weather and wind",
+   "phrasings": [
+    "how's the weather for {team} {opp}",
+    "will wind matter",
+    "is it going to rain",
+    "how windy is it",
+    "does weather hurt the over",
+    "dome or outdoors",
+    "forecast at kickoff"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "forecast at game time (not actuals) + wind/temperature effect tables",
+   "good_answer": "Forecast with source/time, effect on passing/kicking/totals with sample.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "Game-context file stores actuals; a forecast feed is needed.",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": [
+    "cold game?"
+   ]
+  },
+  {
+   "id": "SIT-002",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Rest, schedule spot, travel",
+   "phrasings": [
+    "is {team} on a back to back",
+    "how many days rest",
+    "short week",
+    "is this a letdown spot",
+    "thursday night game effect",
+    "west coast to east coast early game",
+    "third game in four nights"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "game"
+   ],
+   "answers_from": "rest/travel tables",
+   "good_answer": "Days rest each side, travel miles, historical effect with sample (tagged small/matters).",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": [
+    "travel for {team}",
+    "long road trip"
+   ]
+  },
+  {
+   "id": "SIT-003",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Home/away, venue, surface, altitude, park",
+   "phrasings": [
+    "turf or grass",
+    "does {team} do better at home",
+    "how does the park play",
+    "coors",
+    "altitude effect"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "venue tables; park factors",
+   "good_answer": "Venue effect with count.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": [
+    "home field advantage here",
+    "loud stadium",
+    "neutral site"
+   ]
+  },
+  {
+   "id": "SIT-005",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Motivation / stakes / playoff implications",
+   "phrasings": [
+    "does {team} have anything to play for",
+    "are they resting starters",
+    "is this a must win",
+    "seed locked",
+    "bowl opt outs",
+    "rivalry game",
+    "clinched"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "standings; opt-out/rest lists",
+   "good_answer": "What each team needs and the risk of rest/opt-outs; honest 'judgment'.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": [
+    "playoff scenario"
+   ]
+  },
+  {
+   "id": "SIT-007",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "mlb",
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Is the weather / rest / travel already priced into the line",
+   "phrasings": [
+    "is the wind already in the total",
+    "is the weather priced in",
+    "has the market adjusted for the back to back",
+    "did the total drop because of wind",
+    "is there still value on the under with this wind",
+    "does the rest advantage show up in the spread",
+    "is the travel spot already in the number"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "scenario angles (beyond-the-line test); line movement ledger",
+   "good_answer": "Whether our tested effect is bigger than the line move after the news, with sample.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": []
+  }
+ ]
+}

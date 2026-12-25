@@ -1,0 +1,1085 @@
+{
+ "group": "props",
+ "title": "Player props",
+ "types": [
+  {
+   "id": "PP-001",
+   "group": "props",
+   "sports": [
+    "nfl",
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Passing yards / attempts / completions / TDs / INTs",
+   "phrasings": [
+    "{player} passing yards over {line}",
+    "how many yards will {player} throw",
+    "{player} completions",
+    "will {player} throw an interception",
+    "{player} 2+ pass tds"
+   ],
+   "verbatim": [
+    "Stroud passing yards (test case)"
+   ],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "props.py similar-spot player model; box score live",
+   "good_answer": "Chance, yards so far/needed, expected plays left, pass rate given score, similar-spot count, untested flag (NFL props lose to market pregame).",
+   "follow_ups": [
+    "PP-011"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "Anytime TD",
+     "Receiving Yards",
+     "Receptions",
+     "Rushing Yards",
+     "Rushing Attempts",
+     "Passing Yards",
+     "Passing TDs",
+     "Passing Attempts",
+     "Interceptions"
+    ],
+    "books": "draftkings fanatics fanduel betmgm espnbet hardrockbet betrivers bovada betonlineag pinnacle",
+    "out": [
+     "completions",
+     "longest reception/rush",
+     "first TD scorer",
+     "2+ TDs",
+     "rushing+receiving yards",
+     "1H/quarter props"
+    ]
+   },
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} pass attempts",
+    "{player} passing tds",
+    "qb {player} 250+ yards"
+   ]
+  },
+  {
+   "id": "PP-002",
+   "group": "props",
+   "sports": [
+    "nfl",
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Rushing yards / carries / rush TD",
+   "phrasings": [
+    "how many carries for {player}",
+    "{player} 80+ rushing",
+    "{player} to score a td",
+    "{player} longest rush",
+    "does {player} run for 100",
+    "{player} carries {line}"
+   ],
+   "verbatim": [
+    "Cook 80+ yards, Cook touchdown"
+   ],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "rush share model; game script (leading team runs more)",
+   "good_answer": "Carry share, script effect, chance, tested flag.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "ticket": [
+     "legs"
+    ],
+    "nfl_live": [
+     "ask_legs",
+     "set_legs",
+     "placed"
+    ]
+   },
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "Anytime TD",
+     "Receiving Yards",
+     "Receptions",
+     "Rushing Yards",
+     "Rushing Attempts",
+     "Passing Yards",
+     "Passing TDs",
+     "Passing Attempts",
+     "Interceptions"
+    ],
+    "books": "draftkings fanatics fanduel betmgm espnbet hardrockbet betrivers bovada betonlineag pinnacle",
+    "out": [
+     "completions",
+     "longest reception/rush",
+     "first TD scorer",
+     "2+ TDs",
+     "rushing+receiving yards",
+     "1H/quarter props"
+    ]
+   },
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} rushing yards over {line}"
+   ]
+  },
+  {
+   "id": "PP-003",
+   "group": "props",
+   "sports": [
+    "nfl",
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Receptions / receiving yards / targets",
+   "phrasings": [
+    "{player} receptions over {line}",
+    "{player} receiving yards",
+    "does {player} get {line}+ catches",
+    "targets for {player}",
+    "how many catches will {player} have",
+    "{player} longest reception"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "target share; count distribution (not continuous)",
+   "good_answer": "Count-aware chance (receptions are counts), role reason, tested flag.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "ticket": [
+     "legs"
+    ],
+    "nfl_live": [
+     "ask_legs",
+     "set_legs",
+     "placed"
+    ]
+   },
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "Anytime TD",
+     "Receiving Yards",
+     "Receptions",
+     "Rushing Yards",
+     "Rushing Attempts",
+     "Passing Yards",
+     "Passing TDs",
+     "Passing Attempts",
+     "Interceptions"
+    ],
+    "books": "draftkings fanatics fanduel betmgm espnbet hardrockbet betrivers bovada betonlineag pinnacle",
+    "out": [
+     "completions",
+     "longest reception/rush",
+     "first TD scorer",
+     "2+ TDs",
+     "rushing+receiving yards",
+     "1H/quarter props"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} 5+ rec"
+   ]
+  },
+  {
+   "id": "PP-004",
+   "group": "props",
+   "sports": [
+    "nfl",
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Touchdown scorer markets (anytime/first/2+)",
+   "phrasings": [
+    "{player} anytime td",
+    "will {player} score a touchdown",
+    "first td scorer {team}",
+    "{player} 2+ tds",
+    "who's the best anytime td bet",
+    "{player} to score in the red zone"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "red-zone share + goal-line usage",
+   "good_answer": "Chance, red zone role, price vs fair.",
+   "follow_ups": [
+    "BLD-008"
+   ],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "Anytime TD",
+     "Receiving Yards",
+     "Receptions",
+     "Rushing Yards",
+     "Rushing Attempts",
+     "Passing Yards",
+     "Passing TDs",
+     "Passing Attempts",
+     "Interceptions"
+    ],
+    "books": "draftkings fanatics fanduel betmgm espnbet hardrockbet betrivers bovada betonlineag pinnacle",
+    "out": [
+     "completions",
+     "longest reception/rush",
+     "first TD scorer",
+     "2+ TDs",
+     "rushing+receiving yards",
+     "1H/quarter props"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "PP-005",
+   "group": "props",
+   "sports": [
+    "nba",
+    "wnba",
+    "ncaab"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Points / rebounds / assists",
+   "phrasings": [
+    "{player} over {line} points",
+    "{player} rebounds",
+    "{player} assists {line}+",
+    "will {player} get a double double",
+    "{player} triple double",
+    "{player} pts reb ast over {line}",
+    "{player} pra"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "basketball props models; live rate-based (untested)",
+   "good_answer": "Chance, minutes expectation, usage, foul/blowout risk, source; live version flagged untested.",
+   "follow_ups": [
+    "PP-009"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "nba_live": [
+     "ask_legs",
+     "set_legs",
+     "placed"
+    ]
+   },
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "points",
+     "rebounds",
+     "assists",
+     "threes",
+     "steals",
+     "blocks",
+     "PRA",
+     "PR",
+     "PA",
+     "RA",
+     "double double",
+     "triple double",
+     "h2h",
+     "spreads",
+     "totals"
+    ],
+    "out": [
+     "quarter/half lines",
+     "first basket",
+     "turnovers (code lists it; not confirmed in feed)"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} 30+"
+   ]
+  },
+  {
+   "id": "PP-006",
+   "group": "props",
+   "sports": [
+    "nba",
+    "wnba",
+    "ncaab"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Threes / steals / blocks / turnovers / combos",
+   "phrasings": [
+    "{player} threes over {line}",
+    "{player} 3 pointers made",
+    "steals {line}+",
+    "{player} blocks",
+    "{player} turnovers over {line}",
+    "points plus rebounds {line}",
+    "{player} 4+ threes"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "props models",
+   "good_answer": "Chance and the minutes/usage reason.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "points",
+     "rebounds",
+     "assists",
+     "threes",
+     "steals",
+     "blocks",
+     "PRA",
+     "PR",
+     "PA",
+     "RA",
+     "double double",
+     "triple double",
+     "h2h",
+     "spreads",
+     "totals"
+    ],
+    "out": [
+     "quarter/half lines",
+     "first basket",
+     "turnovers (code lists it; not confirmed in feed)"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "PP-007",
+   "group": "props",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Shots on goal / points / goals / assists",
+   "phrasings": [
+    "{player} shots on goal over {line}",
+    "will {player} score",
+    "{player} anytime goal",
+    "{player} 2+ points",
+    "{player} assists",
+    "how many shots will {player} take"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "nhl props models (SOG, points)",
+   "good_answer": "Chance, ice time, power-play role, line mates.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "moneyline",
+     "spread",
+     "total",
+     "goals",
+     "assists",
+     "points",
+     "shots on goal",
+     "saves",
+     "scoreboard"
+    ],
+    "out": [
+     "period lines",
+     "first goal",
+     "power play points",
+     "regulation 3-way"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} to record a point"
+   ]
+  },
+  {
+   "id": "PP-008",
+   "group": "props",
+   "sports": [
+    "nhl"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Goalie saves / shutout",
+   "phrasings": [
+    "{player} saves over {line}",
+    "will the goalie get a shutout",
+    "who's starting in net",
+    "{team} goalie saves total"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "goalie"
+   ],
+   "answers_from": "goalie model; starter confirmation",
+   "good_answer": "Confirmed starter, shots against expectation, chance.",
+   "follow_ups": [
+    "INJ-004"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "moneyline",
+     "spread",
+     "total",
+     "goals",
+     "assists",
+     "points",
+     "shots on goal",
+     "saves",
+     "scoreboard"
+    ],
+    "out": [
+     "period lines",
+     "first goal",
+     "power play points",
+     "regulation 3-way"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "goalie saves {line}+ tonight"
+   ]
+  },
+  {
+   "id": "PP-009",
+   "group": "props",
+   "sports": [
+    "nba",
+    "wnba",
+    "ncaab"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Live prop: will {player} get there from here",
+   "phrasings": [
+    "can {player} still get {line}",
+    "is {player} on pace",
+    "is {player} in foul trouble",
+    "will {player} play in the 4th",
+    "{player} minutes left",
+    "still live?"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat",
+    "line",
+    "state"
+   ],
+   "answers_from": "live leg_status (needs, pace, fouls, blowout risk)",
+   "good_answer": "What is needed, time left, pace needed, foul/blowout risk, chance.",
+   "follow_ups": [
+    "FOL-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "ask_legs",
+     "status",
+     "player_news"
+    ],
+    "nfl_live": [
+     "ask_legs",
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "what does {player} need"
+   ]
+  },
+  {
+   "id": "PP-010",
+   "group": "props",
+   "sports": [
+    "mlb"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Pitcher strikeouts / outs / hits allowed / earned runs",
+   "phrasings": [
+    "{player} outs recorded",
+    "{player} hits allowed",
+    "{player} earned runs under {line}",
+    "will {player} go 6 innings",
+    "{player} win"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "mlb sim pitcher props",
+   "good_answer": "Chance, pitch count/leash, opponent K rate, ump, weather.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "h2h",
+     "spreads",
+     "totals",
+     "batter hits",
+     "H+R+RBI",
+     "home runs",
+     "RBIs",
+     "runs scored",
+     "total bases",
+     "batter strikeouts",
+     "pitcher strikeouts",
+     "outs",
+     "earned runs",
+     "hits allowed",
+     "walks allowed"
+    ],
+    "out": [
+     "first 5 innings",
+     "NRFI/YRFI",
+     "run line alts",
+     "stolen bases"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} strikeouts over {line}",
+    "how many ks for {player}"
+   ]
+  },
+  {
+   "id": "PP-011",
+   "group": "props",
+   "sports": [
+    "mlb"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Batter props: hits / total bases / HR / RBI / runs / steals",
+   "phrasings": [
+    "{player} home run",
+    "{player} total bases over {line}",
+    "{player} hits",
+    "will {player} homer",
+    "{player} rbi",
+    "{player} runs scored",
+    "{player} stolen base",
+    "anytime hr parlay"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "mlb hitter props; lineup spot; platoon",
+   "good_answer": "Chance, lineup spot and platoon, park and weather.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "h2h",
+     "spreads",
+     "totals",
+     "batter hits",
+     "H+R+RBI",
+     "home runs",
+     "RBIs",
+     "runs scored",
+     "total bases",
+     "batter strikeouts",
+     "pitcher strikeouts",
+     "outs",
+     "earned runs",
+     "hits allowed",
+     "walks allowed"
+    ],
+    "out": [
+     "first 5 innings",
+     "NRFI/YRFI",
+     "run line alts",
+     "stolen bases"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} 2+ hits"
+   ]
+  },
+  {
+   "id": "PP-012",
+   "group": "props",
+   "sports": [
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Soccer player props",
+   "phrasings": [
+    "{player} anytime goalscorer",
+    "{player} shots on target",
+    "{player} to score or assist",
+    "{player} to be carded",
+    "{player} 2+ shots",
+    "first goalscorer",
+    "{player} assist",
+    "goalkeeper saves {line}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "stat",
+    "line"
+   ],
+   "answers_from": "soccer props models",
+   "good_answer": "Chance, starter status, set-piece role, price.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "h2h",
+     "spreads",
+     "totals",
+     "shots",
+     "shots on target",
+     "anytime goalscorer",
+     "first goalscorer",
+     "last goalscorer",
+     "assists",
+     "to receive card",
+     "to receive red card"
+    ],
+    "out": [
+     "BTTS",
+     "corners",
+     "team cards total",
+     "double chance",
+     "correct score"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "PP-013",
+   "group": "props",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Best prop right now / props for this game",
+   "phrasings": [
+    "top prop edges",
+    "which props do you like",
+    "any props worth a bet",
+    "show me all props for {player}",
+    "what props are there for {player}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "board prop edges; per-prop honesty tags",
+   "good_answer": "Props ranked by reason first then price, each with tested/untested.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "open",
+     "legs"
+    ]
+   },
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "best props for {team} {opp}",
+    "what are the best player props tonight"
+   ]
+  },
+  {
+   "id": "PP-014",
+   "group": "props",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Compare props across books/lines (the same player)",
+   "phrasings": [
+    "{player} line at draftkings vs fanatics",
+    "which book has the better number on {player}",
+    "{player} line shopping",
+    "who has {player} at the best number"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "per-book prop table",
+   "good_answer": "Table by book with line and price.",
+   "follow_ups": [
+    "MKT-001"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "is {player} {line} the same everywhere"
+   ]
+  },
+  {
+   "id": "PP-015",
+   "group": "props",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Under / fade a player",
+   "phrasings": [
+    "why would {player} go under",
+    "fade {player} tonight",
+    "best unders tonight",
+    "overrated prop tonight"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "under candidates; role/minutes risk",
+   "good_answer": "Unders with a reason (role, matchup, blowout risk), tested flag.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "who should i go under on",
+    "is {player} a trap"
+   ]
+  },
+  {
+   "id": "PP-016",
+   "group": "props",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "How has the player done recently / vs this team",
+   "phrasings": [
+    "how has {player} been playing",
+    "{player} last 5 games",
+    "{player} vs {opp} history",
+    "{player} at home vs away",
+    "{player} game log",
+    "{player} hit rate on this line",
+    "how often does {player} clear {line}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "line"
+   ],
+   "answers_from": "player game logs; hit rates",
+   "good_answer": "Last N, split by home/away/opponent, hit rate on this line, sample size shown.",
+   "follow_ups": [
+    "MAT-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "PP-017",
+   "group": "props",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Role: minutes, usage, snaps, targets",
+   "phrasings": [
+    "what's {player}'s role",
+    "how many snaps does {player} play",
+    "{player} minutes expected",
+    "does {player} get goal line carries"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player"
+   ],
+   "answers_from": "snap counts, depth charts, minutes models",
+   "good_answer": "Role numbers with the recent trend.",
+   "follow_ups": [
+    "INJ-001"
+   ],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/props_answer.py",
+    "syndicate/features/scenario/props.py",
+    "syndicate/features/nfl/props.py",
+    "syndicate/features/nba/props.py"
+   ],
+   "blind": [
+    "{player} target share",
+    "is {player} the starter",
+    "who gets the carries if {player} sits"
+   ]
+  }
+ ]
+}

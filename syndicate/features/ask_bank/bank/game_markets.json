@@ -1,0 +1,532 @@
+{
+ "group": "game_markets",
+ "title": "Game markets",
+ "types": [
+  {
+   "id": "GM-001",
+   "group": "game_markets",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Who wins / moneyline",
+   "phrasings": [
+    "who wins {team} {opp}",
+    "who do you like in {team} {opp}",
+    "is {team} ml worth it",
+    "{team} to win straight up",
+    "chance {opp} wins outright"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "game sim win prob vs market",
+   "good_answer": "Win chance vs market no-vig chance, reason (team strengths), tested or untested record.",
+   "follow_ups": [
+    "WHY-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "pick the winner of {team} vs {opp}",
+    "will {team} win"
+   ]
+  },
+  {
+   "id": "GM-002",
+   "group": "game_markets",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Spread / cover",
+   "phrasings": [
+    "{team} -3.5 or {opp} +3.5",
+    "who covers {team} {opp}",
+    "is {opp} +7 live worth it",
+    "margin distribution for {team} {opp}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "spread"
+   ],
+   "answers_from": "margin model (ticket_tables margin residuals)",
+   "good_answer": "Cover chance by margin, the number that matters (key numbers in football), vs price.",
+   "follow_ups": [
+    "ALT-002"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "will {team} cover",
+    "how do you like the spread",
+    "cover chance for {team}"
+   ]
+  },
+  {
+   "id": "GM-003",
+   "group": "game_markets",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Game total over/under",
+   "phrasings": [
+    "over or under {line} in {team} {opp}",
+    "how do you like the total",
+    "is the total too high",
+    "will {team} {opp} go over {line}",
+    "o/u {line} live - which way"
+   ],
+   "verbatim": [
+    "I'm looking at o/u 14.5 live - tell me the game script so far, projected game script and recommend which way to bet it based on all the live data, sim engine, advanced analytic data, and similar game shapes"
+   ],
+   "pulls": [
+    "game",
+    "total",
+    "line"
+   ],
+   "answers_from": "scenario totals engine (similar games), sim totals",
+   "good_answer": "Over/under chance from the current state, projected script, nearby lines, worst price, tested status.",
+   "follow_ups": [
+    "LV-001",
+    "WHY-001"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "lean on the total",
+    "what's the projected total"
+   ]
+  },
+  {
+   "id": "GM-004",
+   "group": "game_markets",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Halves and quarters/periods",
+   "phrasings": [
+    "first half over {line}",
+    "1h total {team} {opp}",
+    "second half spread",
+    "1st quarter over {line}",
+    "q1 total",
+    "halftime lean",
+    "who wins the first quarter"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "period",
+    "line"
+   ],
+   "answers_from": "period models / similar games by period",
+   "good_answer": "Period chance, what has happened so far in that period, the clock, price age.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "our_odds_feed": {
+    "in": [
+     "points",
+     "rebounds",
+     "assists",
+     "threes",
+     "steals",
+     "blocks",
+     "PRA",
+     "PR",
+     "PA",
+     "RA",
+     "double double",
+     "triple double",
+     "h2h",
+     "spreads",
+     "totals"
+    ],
+    "out": [
+     "quarter/half lines",
+     "first basket",
+     "turnovers (code lists it; not confirmed in feed)"
+    ]
+   },
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "who wins the 2nd half",
+    "first period under 1.5",
+    "1st 5 innings {team}"
+   ]
+  },
+  {
+   "id": "GM-005",
+   "group": "game_markets",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Team totals",
+   "phrasings": [
+    "{team} team total over {line}",
+    "how many points will {team} score",
+    "{opp} under {line} team total",
+    "will {team} score 24+",
+    "{team} to score first",
+    "{team} 30+"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "line"
+   ],
+   "answers_from": "team scoring distribution",
+   "good_answer": "Team total chance, pace and matchup reason.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": []
+  },
+  {
+   "id": "GM-006",
+   "group": "game_markets",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Alternate spread / total ladders",
+   "phrasings": [
+    "alt spread for {team}",
+    "{team} -10.5 alt",
+    "what's the alt line that makes sense",
+    "give me the alt totals with prices"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "margin/total distribution -> price per rung",
+   "good_answer": "Table: line, our chance, market chance, price.",
+   "follow_ups": [
+    "ALT-001"
+   ],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "alternate total ladder",
+    "buy points on {team}"
+   ]
+  },
+  {
+   "id": "GM-007",
+   "group": "game_markets",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Will it be a blowout / close game",
+   "phrasings": [
+    "is this going to be a blowout",
+    "chance of a one score game",
+    "how likely is a close finish",
+    "chance of ot",
+    "comeback chance down {n}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "margin distribution; OT probability",
+   "good_answer": "Probabilities with the game state if live.",
+   "follow_ups": [
+    "WIF-001"
+   ],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "probability {team} wins by 14+",
+    "will it go to overtime"
+   ]
+  },
+  {
+   "id": "GM-008",
+   "group": "game_markets",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Winning margin / exact result",
+   "phrasings": [
+    "{team} by 1-6",
+    "exact score",
+    "double chance {team}",
+    "draw no bet {team}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "margin buckets; soccer 1X2",
+   "good_answer": "Bucket chances vs price.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 2,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "winning margin for {team}",
+    "team to win and total over"
+   ]
+  },
+  {
+   "id": "GM-009",
+   "group": "game_markets",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Next score / next possession / next goal",
+   "phrasings": [
+    "next score is a td or fg",
+    "next basket",
+    "next goal",
+    "will the next drive end in points",
+    "chance of a score this drive",
+    "next team to score"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state"
+   ],
+   "answers_from": "live possession/score models",
+   "good_answer": "Chance next score by team/type from state.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": {
+    "nfl_live": [
+     "flow",
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "who scores next"
+   ]
+  },
+  {
+   "id": "GM-010",
+   "group": "game_markets",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "First/last/ race-to markets",
+   "phrasings": [
+    "first to 10 points",
+    "race to 20",
+    "last team to score",
+    "team to score first and win",
+    "first basket",
+    "first goalscorer"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "scoring-order models",
+   "good_answer": "Chance with first-score win correlation.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 2,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/answer.py",
+    "syndicate/features/scenario/board.py",
+    "syndicate/features/scenario/data/ticket_tables_nfl.json"
+   ],
+   "blind": [
+    "first team to score"
+   ]
+  }
+ ]
+}

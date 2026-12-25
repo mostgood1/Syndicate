@@ -1,0 +1,508 @@
+{
+ "group": "control",
+ "title": "Conversation control",
+ "types": [
+  {
+   "id": "CTL-001",
+   "group": "control",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "Follow-up that leans on the last message",
+   "phrasings": [
+    "what about the other one",
+    "and {player2}?",
+    "how about the under",
+    "what about {team}",
+    "ok and live?",
+    "now at +200",
+    "same thing but 4 legs",
+    "what else",
+    "go on",
+    "more",
+    "next one",
+    "that one",
+    "the first one"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "context"
+   ],
+   "answers_from": "state carries ticket and game",
+   "good_answer": "Interprets against the last answer, says which reading it chose.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "ticket": [
+     "legs"
+    ],
+    "nba_live": [
+     "status"
+    ],
+    "nfl_live": [
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "and",
+    "same for {opp}"
+   ]
+  },
+  {
+   "id": "CTL-002",
+   "group": "control",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "Clarify / pick one of the options",
+   "phrasings": [
+    "the nfl game",
+    "i meant the first half",
+    "i meant the team total",
+    "no, {player2}",
+    "not that one",
+    "tonight's game"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "context"
+   ],
+   "answers_from": "button choices; one-tap options",
+   "good_answer": "Offers 2-3 one-tap readings instead of asking first; picks the likeliest.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "the second one",
+    "that's for {team}",
+    "the 4pm game"
+   ]
+  },
+  {
+   "id": "CTL-003",
+   "group": "control",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "Greeting / thanks / ack / reset",
+   "phrasings": [
+    "thanks",
+    "ok",
+    "cool",
+    "got it",
+    "hi",
+    "hello",
+    "nice",
+    "start over",
+    "reset",
+    "that's all"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "none"
+   ],
+   "answers_from": "ack handler",
+   "good_answer": "Short reply; no number made up.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "ack",
+     "reset"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "never mind"
+   ]
+  },
+  {
+   "id": "CTL-004",
+   "group": "control",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "What can you do / help / examples",
+   "phrasings": [
+    "what can you do",
+    "help",
+    "what can i ask",
+    "examples",
+    "how does this work",
+    "what questions can i ask",
+    "show me what you can answer",
+    "commands"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "none"
+   ],
+   "answers_from": "static help with examples per sport/phase",
+   "good_answer": "Examples to tap, built from this question bank.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "This bank is the source for the tappable examples.",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "CTL-005",
+   "group": "control",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "Nonsense / out of scope / unsafe asks",
+   "phrasings": [
+    "sing me a song",
+    "what's the weather in paris",
+    "guarantee me a win",
+    "give me a lock",
+    "tell me what to bet my rent on",
+    "how do i beat the book for sure",
+    "tell me who will win for sure"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "none"
+   ],
+   "answers_from": "decline cleanly",
+   "good_answer": "Short honest decline; 'nothing is a lock'.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 3,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "expect_unread": true,
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "write me a poem"
+   ]
+  },
+  {
+   "id": "CTL-006",
+   "group": "control",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "Typos, slang, nicknames, half sentences",
+   "phrasings": [
+    "knicks spurs o/u",
+    "kat u18.5",
+    "cowboys -3",
+    "josh allen passing yds o 250",
+    "hart 14+",
+    "curry 3s",
+    "over 14.5",
+    "un 14.5",
+    "the under 57",
+    "sga pra",
+    "mahomes tds"
+   ],
+   "verbatim": [
+    "KAT u18.5",
+    "Hart 14+",
+    "Odunze 3+, Watson 3+, under 57 is -135"
+   ],
+   "pulls": [
+    "parse"
+   ],
+   "answers_from": "nickname map; compact legs",
+   "good_answer": "Parses compact bettor shorthand without asking.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "ticket": [
+     "legs",
+     "open"
+    ],
+    "nba_live": [
+     "set_legs",
+     "placed",
+     "ask_legs"
+    ],
+    "nfl_live": [
+     "set_legs",
+     "ask_legs",
+     "placed"
+    ]
+   },
+   "note": "",
+   "provenance": "amyn words + my reading",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "lebron pts",
+    "pats ml",
+    "chiefs/bills sgp",
+    "bills win"
+   ]
+  },
+  {
+   "id": "CTL-007",
+   "group": "control",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live",
+    "after"
+   ],
+   "title": "Choose game / sport / date",
+   "phrasings": [
+    "tonight",
+    "what's on today",
+    "nba tonight",
+    "tomorrow's games",
+    "open {team} {opp}",
+    "switch to hockey",
+    "games at 8pm",
+    "what's on sunday"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "slate"
+   ],
+   "answers_from": "slate lists",
+   "good_answer": "Games list with times; tap to open.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "ticket": [
+     "open"
+    ],
+    "nba_live": [
+     "open",
+     "which_game"
+    ],
+    "nfl_live": [
+     "open"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "show the nfl games",
+    "college football saturday"
+   ]
+  },
+  {
+   "id": "CTL-008",
+   "group": "control",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Remind me / notify me",
+   "phrasings": [
+    "remind me when the line hits {line}",
+    "alert if {player} is out",
+    "text me when it moves",
+    "wake me if the total drops"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "watch"
+   ],
+   "answers_from": "watch rules on the page (no phone push yet)",
+   "good_answer": "Confirms the rule and where the message will appear.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 4,
+   "effort": "L",
+   "expect": null,
+   "note": "Needs a watcher plus a place to show messages; messaging to phone is a separate item.",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "tell me when the price is +{n}00",
+    "notify me at halftime"
+   ]
+  },
+  {
+   "id": "ALL-002",
+   "group": "control",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Switch sport / game / back to the list",
+   "phrasings": [
+    "switch to nba",
+    "go back",
+    "show me the list",
+    "different game",
+    "back to the nfl",
+    "other sport",
+    "home"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "state"
+   ],
+   "answers_from": "front_router.py",
+   "good_answer": "Moves without losing the ticket.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/front_router.py",
+    "syndicate/features/scenario/ticket_talk.py"
+   ],
+   "blind": [
+    "pick another game"
+   ]
+  }
+ ]
+}

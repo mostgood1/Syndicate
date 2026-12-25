@@ -1,0 +1,374 @@
+{
+ "group": "follow",
+ "title": "Following, cash out, hedge",
+ "types": [
+  {
+   "id": "FOL-001",
+   "group": "follow",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Track my ticket",
+   "phrasings": [
+    "follow my ticket",
+    "keep track of this",
+    "let me know if {player} gets hurt",
+    "ping me after each quarter",
+    "alert me when it changes",
+    "watch this for me",
+    "update me when something happens"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "follow()/status; log; message on the page",
+   "good_answer": "Persistent follow with a message on the page when a leg finishes, an injury shows, or each quarter ends.",
+   "follow_ups": [
+    "FOL-002"
+   ],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "nba_live": [
+     "status"
+    ],
+    "nfl_live": [
+     "status"
+    ]
+   },
+   "note": "State travels in the browser; there is no background push to a phone yet.",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "tell me when {player} scores",
+    "how's it looking"
+   ]
+  },
+  {
+   "id": "FOL-002",
+   "group": "follow",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Cash out or hold",
+   "phrasings": [
+    "should i cash out",
+    "they offered {price} to cash out",
+    "cash out offer is $80, take it",
+    "hold or cash out",
+    "is cashing out worth it",
+    "what's fair to cash out at now",
+    "should i take the cash out on {team} {player}",
+    "cashout value vs my chance"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket",
+    "offer"
+   ],
+   "answers_from": "ticket chance now vs offer ('cash_out' evaluator: cash-out fair value = chance x payout)",
+   "good_answer": "Fair value now vs offer, the book's margin in the offer, what would change it; honest that cash outs carry hold.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "nba_live": [
+     "status"
+    ],
+    "nfl_live": [
+     "status"
+    ]
+   },
+   "note": "Only 3 files mention cashout; judging an offer is built as a status line, not a full evaluator.",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "FOL-003",
+   "group": "follow",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Hedge",
+   "phrasings": [
+    "hedge {team} ml",
+    "what's the hedge on my parlay",
+    "guarantee a profit",
+    "what do i bet on the other side",
+    "hedge the last leg",
+    "middle this",
+    "is hedging worth it"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "hedge math: payout vs stake on the other side",
+   "good_answer": "Exact hedge stake and locked profit/loss; compare with holding by EV; says when hedging gives away EV.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "how do i hedge this"
+   ]
+  },
+  {
+   "id": "FOL-004",
+   "group": "follow",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "A leg just hit / just died: what now",
+   "phrasings": [
+    "{player} just hit",
+    "{player} is out, what now",
+    "one leg left",
+    "leg 2 lost, anything to do",
+    "we lost {player}, replace it",
+    "{player} got his, add something",
+    "he fouled out",
+    "{player} went over"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket",
+    "state"
+   ],
+   "answers_from": "leg_status transitions",
+   "good_answer": "What changed, the new chance and price, options (hold, hedge, add).",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "player_news",
+     "status",
+     "placed"
+    ],
+    "nfl_live": [
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "FOL-005",
+   "group": "follow",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "What do I need from here",
+   "phrasings": [
+    "what does it need now",
+    "what has to happen",
+    "how far are we from {line}",
+    "what's left on the ticket"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "need_text per leg",
+   "good_answer": "Each leg's remaining need, time left, pace.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "status"
+    ],
+    "nfl_live": [
+     "status"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "what are we waiting on",
+    "what needs to happen for this to hit",
+    "where do we stand on each leg"
+   ]
+  },
+  {
+   "id": "FOL-006",
+   "group": "follow",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Add to a ticket in play / live SGP now",
+   "phrasings": [
+    "can i still build a live sgp",
+    "what live legs are there now",
+    "add a live leg",
+    "live parlay for the second half",
+    "build a second half ticket",
+    "what's good live for {team} {opp}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "live candidates",
+   "good_answer": "Live legs with chance vs live price.",
+   "follow_ups": [
+    "BLD-009"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": {
+    "nba_live": [
+     "build",
+     "open"
+    ],
+    "nfl_live": [
+     "build"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "FOL-007",
+   "group": "follow",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Is hedging at halftime worth it / when not to hedge",
+   "phrasings": [
+    "should i hedge at halftime",
+    "what's the cost of hedging this",
+    "should i leave it alone at the half",
+    "hedge calculator for this ticket"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket",
+    "state"
+   ],
+   "answers_from": "hedge math; ticket state",
+   "good_answer": "Locked profit vs expected value of holding, and the rule 'do not hedge a bet you still like'.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in public guides (2026-12-25 searches)",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "winning at half should i bet the other side",
+    "hedge unless it's going wrong right",
+    "does hedging lock in profit here"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,202 @@
+{
+ "group": "whatif",
+ "title": "What if",
+ "types": [
+  {
+   "id": "WIF-001",
+   "group": "whatif",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "What if X happens",
+   "phrasings": [
+    "what if it goes to overtime",
+    "what happens if they score a td here",
+    "if {opp} gets a turnover",
+    "what if the game turns into a blowout",
+    "what if {player} sits the 4th",
+    "if it stays low scoring"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "event"
+   ],
+   "answers_from": "scenario engine conditional chance",
+   "good_answer": "Ticket chance before vs after the event.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": {
+    "nfl_live": [
+     "flow"
+    ],
+    "nba_live": [
+     "status",
+     "why"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/state.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "what if {team} scores next",
+    "what if {player} gets hurt"
+   ]
+  },
+  {
+   "id": "WIF-002",
+   "group": "whatif",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "What if the line were different",
+   "phrasings": [
+    "what if i had taken the under",
+    "at {line} would you bet it",
+    "what about {line} instead",
+    "what number would you bet this at"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "line"
+   ],
+   "answers_from": "recompute at another number",
+   "good_answer": "Chance and edge at the other number.",
+   "follow_ups": [
+    "GM-006"
+   ],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/state.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "what if the line was {line}"
+   ]
+  },
+  {
+   "id": "WIF-003",
+   "group": "whatif",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Counterfactual: leave a leg out / swap book",
+   "phrasings": [
+    "what if i drop {player}",
+    "how does it change without {team} ml",
+    "what if i use fanatics instead",
+    "price without the boost",
+    "without the td leg"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket"
+   ],
+   "answers_from": "recompute ticket",
+   "good_answer": "New joint chance and price.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/state.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": []
+  },
+  {
+   "id": "WIF-004",
+   "group": "whatif",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Game state projections: if scored now / this drive",
+   "phrasings": [
+    "if they score here what's the total",
+    "what happens if they kick a fg",
+    "what if {team} gets a first down",
+    "if {team} gets a stop here what does it do to the total"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "state"
+   ],
+   "answers_from": "state transitions",
+   "good_answer": "Updated chance.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "M",
+   "expect": {
+    "nfl_live": [
+     "flow"
+    ]
+   },
+   "note": "",
+   "provenance": "invented: how this assistant itself is used (public betting guides do not cover it)",
+   "build_with": [
+    "syndicate/features/scenario/state.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "what does a td here do to my ticket"
+   ]
+  }
+ ]
+}

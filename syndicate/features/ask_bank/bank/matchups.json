@@ -1,0 +1,245 @@
+{
+ "group": "matchups",
+ "title": "Matchups, history, coaches, trends",
+ "types": [
+  {
+   "id": "MAT-001",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Matchup: offense vs defense",
+   "phrasings": [
+    "{opp} defense vs the run",
+    "{team} pass rush vs their line",
+    "who wins the line play",
+    "what does {opp} give up to wrs"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "opp"
+   ],
+   "answers_from": "unit matchup tables; DvP",
+   "good_answer": "Unit numbers with rank; honest tag (unit matchups add little beyond the closing line).",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": [
+    "how does {team}'s offense match up with {opp}'s defense",
+    "how bad is {opp} against the pass",
+    "red zone offense vs defense",
+    "defense vs position {player}"
+   ]
+  },
+  {
+   "id": "MAT-002",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Head to head / history",
+   "phrasings": [
+    "head to head {team} {opp}",
+    "last time they played",
+    "how did {team} do against {opp}",
+    "series history",
+    "{team} vs {opp} last 5",
+    "do they always go over when they play"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team",
+    "opp"
+   ],
+   "answers_from": "h2h with same-coach/QB filter",
+   "good_answer": "Last meetings with caveat on roster/coach changes.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": []
+  },
+  {
+   "id": "MAT-004",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Team form / trends / ATS-OU records",
+   "phrasings": [
+    "{team} ats record",
+    "last 5 for {team}",
+    "is {team} hot",
+    "trends for {team}",
+    "{opp} road record",
+    "how do they do as favorites"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "team form; ats/ou tables",
+   "good_answer": "Record with count; marks 'trends are mostly noise' unless tested.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 5,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": [
+    "how's {team} been lately",
+    "{team} over under record"
+   ]
+  },
+  {
+   "id": "MAT-005",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame",
+    "live"
+   ],
+   "title": "Team strength / ratings / rankings",
+   "phrasings": [
+    "power rating for {team}",
+    "who's better {team} or {opp}",
+    "how good is {team}",
+    "offense and defense rank",
+    "net rating",
+    "elo for {team}"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "team"
+   ],
+   "answers_from": "model ratings",
+   "good_answer": "Ratings with scale.",
+   "follow_ups": [],
+   "data": "have",
+   "freq": 4,
+   "effort": "S",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": [
+    "efficiency ratings"
+   ]
+  },
+  {
+   "id": "MAT-006",
+   "group": "matchups",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Player vs player / key matchups",
+   "phrasings": [
+    "who guards {player}",
+    "{player} vs their corner",
+    "{player} against {opp} defense",
+    "who has the best matchup",
+    "shadow coverage"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "player",
+    "opp"
+   ],
+   "answers_from": "matchup data (partial)",
+   "good_answer": "Matchup facts and honesty on effect.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 4,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "invented by me from how bettors talk; not found in a source",
+   "build_with": [
+    "syndicate/features/scenario/scouting.py",
+    "syndicate/features/scenario/data/nfl_team_form.json",
+    "syndicate/features/scenario/data/nfl_angles_current.json"
+   ],
+   "blind": [
+    "best matchup tonight",
+    "mismatch to target"
+   ]
+  }
+ ]
+}
