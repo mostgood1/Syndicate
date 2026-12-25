@@ -91,7 +91,8 @@
   let phase = "pregame", picks = [], recs = [], games = [], pairNotes = [], chosen = new Map(), gameSel = null, first = true;
   const key = (p) => [p.sport, p.event_id, p.player, p.market, p.side, p.line].join("|");
   const sportsSel = () => [...document.querySelectorAll("#sports input:checked")].map((x) => x.value);
-  const legLine = (p) => `<b>${Math.round(p.our_p * 100)}%</b> ${esc(p.pick)} <span class="price">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)}</span>`;
+  const injTag = (p) => p.injury ? ` <span class="${p.injury.status === "Out" || p.injury.status === "Doubtful" ? "low" : ""}"><b>${esc(p.injury.status)}${p.injury.newly ? " (new)" : ""}</b></span>` : "";
+  const legLine = (p) => `<b>${Math.round(p.our_p * 100)}%</b> ${esc(p.pick)}${injTag(p)} <span class="price">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)}</span>`;
   function combine(legs) {
     const prod = legs.reduce((a, p) => a * p.our_p, 1);
     const mprod = legs.reduce((a, p) => a * p.p, 1);
@@ -120,7 +121,8 @@
     t.innerHTML = `<div class="big">${legs.length} leg${legs.length > 1 ? "s" : ""}: all hit about ${pc(c.mprod)} (the books' no-vig numbers multiplied)${c.same ? " (estimate)" : ""}</div>${weakHtml(legs)}
       <ul style="margin:6px 0;padding-left:18px;font-size:13px">${legs.map((p) => `<li>${legLine(p)} <button type="button" data-rm="${esc(key(p))}">remove</button></li>`).join("")}</ul>
       ${c.same ? `<div class="meta">Some legs share a game. They are multiplied as if independent, which is an estimate: only the same player on the same side is measured to move together (about +7 points, overlapping stats, not an edge), so one leg per player is used. Teammates and opponents could not be told from independent.</div>` : ""}
-      <div class="meta">${esc(c.price)}</div><div class="meta">Four 80% legs hit about 41% of the time. <button id="clr" type="button">Clear</button></div>`;
+      <div class="meta">${esc(c.price)}</div><div class="meta">Four 80% legs hit about 41% of the time. <button id="placed" type="button">I placed this</button> <button id="clr" type="button">Clear</button></div><div class="meta" id="placedmsg"></div>`;
+    $("placed").onclick = async () => { const price = prompt("Price you got (American, e.g. +450), or leave blank:"); const stake = prompt("Stake, or leave blank:"); const r = await fetch("/api/most-likely/placed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legs, american_price: price, stake }) }).then((x) => x.json()).catch(() => ({ ok: false })); $("placedmsg").textContent = r.ok ? "Saved. Its result will count in the record." : "Could not save (" + (r.error || "error") + ")."; };
     $("clr").onclick = () => { chosen.clear(); draw(); };
     t.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => { chosen.delete(b.dataset.rm); draw(); }));
   }
@@ -161,7 +163,7 @@
       const hist = h ? `<span class="${h.losing ? "low" : ""}">${esc(h.source[0].toUpperCase() + h.source.slice(1))} at ${Math.round(h.lo * 100)}-${Math.round(h.hi * 100)}%: hit ${pc(h.hit)} (${h.n}${h.thin ? ", thin" : ""}).</span>` : "";
       const sim = p.sim_view ? `<span class="flag ${p.sim_view}">${SIM[p.sim_view]} (${pc(p.p_sim)})</span>` : "";
       return `<div class="pick"><div class="pct">${Math.round(p.p * 100)}%<small>chance</small></div>
-        <div><div class="what">${esc(p.pick)}${sim}</div>
+        <div><div class="what">${esc(p.pick)}${sim}</div>${p.injury ? `<div class="meta low"><b>Injury report: ${esc(p.injury.status)}${p.injury.newly ? " (new today)" : ""}</b> ${esc(p.injury.injury || "")}. Check before you bet.</div>` : ""}
         <div class="meta">${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · ${esc(when(p.commence_time))} · ${FAM[p.family]}${p.rungs_in_ladder > 1 ? ` · most likely of ${p.rungs_in_ladder} lines` : ""}${p.sim_note ? " · " + esc(p.sim_note) : ""}</div>
         <div class="meta">Chance = books' no-vig price (${p.books} books). <span class="${p.support === "against" ? "low" : ""}">${p.support === "against" ? "<b>Note.</b> " : ""}${esc(p.support_note || "")}</span></div>
         <div class="price">${price}. ${hist}</div>

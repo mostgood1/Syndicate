@@ -369,3 +369,43 @@ def test_alternate_lines_are_off_unless_switched_on(monkeypatch):
     on = ml.most_likely(sports=["nba"], dates=["2026-12-25"], min_prob=0.5, alt=True)
     assert [c["line"] for c in off["picks"]] == [22.5] and off["alt"] is False
     assert 14.5 in [c["line"] for c in on["picks"]]
+
+
+def test_injury_flags_from_latest_snapshot_and_newly_listed(tmp_path, monkeypatch):
+    root = tmp_path / "root"
+    f = root / "nba_source" / "data" / "raw"
+    f.mkdir(parents=True)
+    (f / "injuries.csv").write_text("team,player,status,injury,date,source\n"
+                                    "NYK,Miles McBride,QUESTIONABLE,Knee,2026-12-23,x\nNYK,Miles McBride,OUT,Knee,2026-12-24,x\n"
+                                    "BOS,Jayson Tatum,OUT,Foot,2026-12-23,x\nBOS,Al Horford,DAY-TO-DAY,Rest,2026-12-24,x\n")
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(root))
+    ml._INJ_CACHE.update({"t": 0.0, "map": {}})
+    got = ml.nba_injury_map()
+    assert got["miles mcbride"]["status"] == "Out" and got["miles mcbride"]["newly"] is True
+    assert "jayson tatum" not in got  # not in the newest snapshot: no longer listed
+    c = [{"sport": "nba", "player": "Miles McBride"}, {"sport": "nfl", "player": "Miles McBride"}]
+    ml.attach_injuries(c)
+    assert c[0]["injury"]["status"] == "Out" and "injury" not in c[1]
+    ml._INJ_CACHE.update({"t": 0.0, "map": {}})
+
+
+def test_placed_ticket_log_is_capped_and_isolated(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path / "root"))
+    monkeypatch.setattr(ml, "PLACED_MAX_PER_DAY", 2)
+    t = {"legs": [{"sport": "nba", "player": "A", "market": "m", "side": "over", "line": 1.5, "pick": "A over 1.5", "p": 0.6}], "american_price": "+450", "stake": "10"}
+    assert ml.log_placed(t, now=NOW)["ok"] and ml.log_placed(t, now=NOW)["ok"]
+    assert ml.log_placed(t, now=NOW)["error"] == "daily limit reached"
+    assert ml.log_placed({"legs": []}, now=NOW)["ok"] is False
+    files = list((tmp_path / "root").rglob("*"))
+    assert all("most_likely" in str(f) for f in files if f.is_file())
+
+
+def test_placed_endpoint_posts(tmp_path, monkeypatch):
+    from flask import Flask
+    from syndicate.blueprints.most_likely import most_likely_bp
+
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path / "root"))
+    app = Flask(__name__)
+    app.register_blueprint(most_likely_bp)
+    r = app.test_client().post("/api/most-likely/placed", json={"legs": [{"sport": "nba", "pick": "x", "p": 0.5}]})
+    assert r.status_code == 200 and r.get_json()["ok"]

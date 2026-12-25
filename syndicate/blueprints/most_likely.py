@@ -73,3 +73,15 @@ def most_likely_page():
     html = render_template("most_likely.html", enabled=_enabled(), sports=ml.SPORTS,
                            default_min=int(ml.DEFAULT_MIN_PROB * 100), default_max=int(ml.DEFAULT_MAX_PROB * 100))
     return html, 200, {"Cache-Control": "no-store"}
+
+
+@most_likely_bp.post("/api/most-likely/placed")
+def most_likely_placed():
+    """"I placed this": records the ticket in its own folder so the result counts in the record. Display-side logging only."""
+    if not _enabled():
+        return jsonify({"ok": False, "error": "off"}), 404
+    from syndicate.features.shared import most_likely as ml
+
+    body = request.get_json(silent=True) or {}
+    res = ml.log_placed(body if isinstance(body, dict) else {})
+    return jsonify(res), (200 if res.get("ok") else 400)

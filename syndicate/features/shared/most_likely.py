@@ -477,6 +477,7 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
     picked: list[dict[str, Any]] = []
     for sport in (sports or SPORTS):
         picked.extend(_load_sport(sport, dates))
+    attach_injuries(picked)
     # SELECTION AND RANKING USE OUR-DATA CHANCE (`our_p`, no price in it). The market's chance `p` is a cross-check only. A leg whose sport and
     # market have no proven our-data chance is listed separately as "not enough proof yet"; a missing or old price never removes a leg.
     # DESIGN 2026-12-25 (coordinator, after the NBA tests): no tested model beats the no-vig price, so the CHANCE a leg is ranked and combined on
@@ -736,3 +737,97 @@ def log_tickets(recs: list[Mapping[str, Any]], *, now: datetime | None = None) -
         return len(new)
     except Exception:
         return 0
+
+
+# ---- injury warnings (NBA today) and tickets the reader placed -------------------------------------------------------------------------------
+_INJ_CACHE: dict[str, Any] = {"t": 0.0, "map": {}}
+INJ_FLAG = {"OUT": "Out", "DOUBTFUL": "Doubtful", "QUESTIONABLE": "Questionable", "DAY-TO-DAY": "Day-to-day", "PROBABLE": "Probable"}
+
+
+def _player_key(name: str) -> str:
+    import re
+    import unicodedata
+
+    s = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().lower().replace(".", "")
+    return re.sub(r"\s+(jr|sr|ii|iii|iv)$", "", re.sub(r"[^a-z ]", "", s)).strip()
+
+
+def nba_injury_map(now: datetime | None = None) -> dict[str, dict[str, Any]]:
+    """player key -> {status, injury, date, newly} from the latest daily snapshot in `nba_source/data/raw/injuries.csv`. `newly` = the status differs
+    from the snapshot before it. Cached 10 minutes; a missing file means no flags (never an error)."""
+    import csv
+    import time
+
+    if time.time() - _INJ_CACHE["t"] < 600 and _INJ_CACHE["map"]:
+        return _INJ_CACHE["map"]
+    out: dict[str, dict[str, Any]] = {}
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        path = data_root() / "nba_source" / "data" / "raw" / "injuries.csv"
+        if path.exists():
+            by: dict[str, dict[str, dict[str, str]]] = {}
+            with path.open(encoding="utf-8", newline="") as fh:
+                for r in csv.DictReader(fh):
+                    by.setdefault(_player_key(r.get("player")), {})[r.get("date") or ""] = r
+            newest = max((d for v in by.values() for d in v), default="")
+            for k, snaps in by.items():
+                days = sorted(snaps)
+                last = snaps[days[-1]]
+                if days[-1] < newest or str(last.get("status", "")).upper() not in INJ_FLAG:
+                    continue
+                prev = snaps[days[-2]] if len(days) > 1 else None
+                out[k] = {"status": INJ_FLAG[str(last["status"]).upper()], "injury": last.get("injury"), "date": days[-1],
+                          "newly": prev is None or str(prev.get("status", "")).upper() != str(last["status"]).upper(), "team": last.get("team")}
+    except Exception:
+        out = {}
+    _INJ_CACHE.update({"t": time.time(), "map": out})
+    return out
+
+
+def attach_injuries(cands: list[dict[str, Any]]) -> None:
+    inj = nba_injury_map()
+    if not inj:
+        return
+    for c in cands:
+        if c.get("sport") == "nba" and c.get("player"):
+            f = inj.get(_player_key(c["player"]))
+            if f:
+                c["injury"] = f
+
+
+PLACED_MAX_PER_DAY = 200
+
+
+def log_placed(ticket: Mapping[str, Any], *, now: datetime | None = None) -> dict[str, Any]:
+    """The reader says "I placed this": the legs (as shown), stake and price they got. Appended to `<data_root>/most_likely/placed_<day>.jsonl` (capped at
+    200 a day and 20 KB a ticket) so the result is graded into the record. Never touches anything but that folder."""
+    now = now or datetime.now(timezone.utc)
+    legs = [{k: l.get(k) for k in ("sport", "event_id", "player", "market", "side", "line", "pick", "p", "commence_time", "matchup")} for l in (ticket.get("legs") or [])[:12]]
+    if len(legs) < 1:
+        return {"ok": False, "error": "no legs"}
+    rec = {"placed_at": now.isoformat(), "legs": legs, "stake": _num(ticket.get("stake")), "american_price": _num(ticket.get("american_price")),
+           "book": str(ticket.get("book") or "")[:40], "note": str(ticket.get("note") or "")[:200]}
+    line = json.dumps(rec, separators=(",", ":"))
+    if len(line) > 20000:
+        return {"ok": False, "error": "too large"}
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        path = data_root() / MOST_LIKELY_SUBDIR / f"placed_{now.strftime('%Y-%m-%d')}.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        n = len(path.read_text(encoding="utf-8").splitlines()) if path.exists() else 0
+        if n >= PLACED_MAX_PER_DAY:
+            return {"ok": False, "error": "daily limit reached"}
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+        return {"ok": True, "count_today": n + 1}
+    except Exception as exc:
+        return {"ok": False, "error": type(exc).__name__}
+
+
+def _num(x: Any) -> float | None:
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
