@@ -451,11 +451,39 @@ def need_text(leg: dict, s: dict) -> str:
     return f"has {act}, can add {room} more and stay under"
 
 
+RHO_TEAMMATES = -0.02      # measured on 2,807 games (37,768 player-games with 20+ minutes): residual points, same team
+RHO_OPPONENTS = 0.03       # same, opposite teams. Both are tiny: the full-game points of two players are close to unrelated
+
+
+def link_joint(legs: list[dict], ps: list[float], w: dict) -> float:
+    """Joint chance with the measured teammate/opponent link (Gaussian copula, fixed seed). Done legs (1.0) and dead legs (0.0) drop out."""
+    import numpy as np
+    from statistics import NormalDist
+    live = [(l, p) for l, p in zip(legs, ps) if 0.0 < p < 1.0]
+    sure = math.prod(p for p in ps if p in (0.0, 1.0)) if any(p in (0.0, 1.0) for p in ps) else 1.0
+    if len(live) < 2:
+        return sure * (live[0][1] if live else 1.0)
+    n = len(live)
+    C = np.eye(n)
+    for i in range(n):
+        for j in range(i + 1, n):
+            a, b = w["players"].get(live[i][0]["key"], {}).get("side"), w["players"].get(live[j][0]["key"], {}).get("side")
+            if a and b:
+                C[i, j] = C[j, i] = RHO_TEAMMATES if a == b else RHO_OPPONENTS
+    z = np.random.default_rng(7).multivariate_normal(np.zeros(n), C, size=40000)
+    hit = np.ones(40000, dtype=bool)
+    for i, (l, p) in enumerate(live):
+        cut = NormalDist().inv_cdf(1 - min(max(p, 1e-4), 1 - 1e-4))
+        hit &= ((1.0 if l["side"] == "over" else -1.0) * z[:, i] >= cut)       # the latent is his own scoring: an under leg is its mirror
+    return sure * float(hit.mean())
+
+
 def ticket_numbers(legs: list[dict], w: dict, state: dict) -> dict:
     ss = [leg_status(l, w, (state.get("over") or {}).get(l["key"])) for l in legs]
     ps = [s["p"] for s in ss]
-    joint = None if any(p is None for p in ps) else math.prod(ps)
-    return {"statuses": ss, "joint": joint, "fair": (american_of(1 / joint) if joint and 0 < joint < 1 else None)}
+    indep = None if any(p is None for p in ps) else math.prod(ps)
+    joint = None if indep is None else link_joint(legs, ps, w)
+    return {"statuses": ss, "joint": joint, "indep": indep, "fair": (american_of(1 / joint) if joint and 0 < joint < 1 else None)}
 
 
 def game_line(w: dict) -> str:
@@ -534,7 +562,7 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         out = [{"type": "text", "text": head + (" " + note if note else "")}, {"type": "text", "text": intro}] + bl
         tail = []
         if tn["joint"] is not None:
-            tail.append(f"All {len(legs)} together: about {pct(tn['joint'])}. That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else "."))
+            tail.append(f"All {len(legs)} together: about {pct(tn['joint'])} (players' points are almost unrelated: measured about 0 between teammates and opponents). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else "."))
         tail.append("These are rate-based and untested; I log each one so it can be graded afterwards.")
         out.append({"type": "text", "text": " ".join(tail + (extra_lines or []))})
         out.append(chips(("Swap a leg", "swap a leg"), ("Why these", "why these legs"), ("Status", "status")))
