@@ -5,7 +5,7 @@ and a test can say which ones it reaches. Written 2026-12-25 from Amyn's own mes
 guides (prop menus, SGP and cash-out guides, line-movement, injury-timing, CLV and Kelly write-ups).
 
 ## Where it lives
-- `syndicate/features/ask_bank/bank/<group>.json` — 24 groups, 184 question types, 1,351 phrasings (1,088 dev + 263 blind) (stakes and account details are deliberately absent).
+- `syndicate/features/ask_bank/bank/<group>.json` — 24 groups, 186 question types, 1,367 phrasings (1,102 dev + 265 blind) (stakes and account details are deliberately absent).
 - `syndicate/features/ask_bank/loader.py` — load and validate. `tests/test_ask_bank.py` keeps it valid.
 - `syndicate/features/ask_bank/coverage.py` + `scripts/ask_bank_coverage.py` — run every phrasing through the current engines offline.
 
@@ -18,15 +18,15 @@ guides (prop menus, SGP and cash-out guides, line-movement, injury-timing, CLV a
 Add a type by editing the group file; ids are never reused.
 
 ## Coverage today (offline, fixtures; 2026-12-25)
-Three engines exist: NFL pregame ticket talk, NBA live ticket talk, NFL live ticket talk: 3 of 24 sport-by-phase cells. Of 184 types, **20 parsed**
-(70%+ of phrasings reach an expected handler), **83 weak**, **50 none**, **31 have no engine** (all of NHL, MLB, soccer, college, WNBA).
-- **Dev set** (1,088 phrasings the parser author may tune on): 2,087 engine runs, 493 understood (24%).
+Three engines exist: NFL pregame ticket talk, NBA live ticket talk, NFL live ticket talk: 3 of 24 sport-by-phase cells. Of 186 types, **20 parsed**
+(70%+ of phrasings reach an expected handler), **84 weak**, **50 none**, **32 have no engine** (all of NHL, MLB, soccer, college, WNBA).
+- **Dev set** (1,088 phrasings the parser author may tune on): 2,096 engine runs, 496 understood (24%).
 - **Blind set** (263 phrasings picked by a hash rule, a fifth of each type; run `--set blind`; do not tune on it): 509 runs, 116 understood (23%), 32 parsed / 22 weak / 67 none. Same rate as dev, so the numbers are not flattered by the author's own wording. The holdout is a rule inside the repo, not a secret: keep the parser author on `--set dev`.
 - **Wrong parses** (understood, but sent to a handler the type does not expect, or a question that records a bet): **73 dev, 14 blind**. They are printed first by the script. Examples: `i need 3 legs, +300` and `get me a +500 ticket` read as a typed price (NFL pregame); `follow my ticket` and `what does it need now` start a build; `they offered +300 to cash out` read as a ticket price. A few are judgment (`we lost Brunson, replace it` -> swap is arguably right); the expect lists are mine.
 Read honestly: the talk engines are ticket conversations; the scenario page and older Ask path answer some game-level questions and are NOT measured. "Parsed" says the parser reaches the right handler, not that the answer is correct.
 
 ## Provenance and build tasks
-Each type says `provenance`: **12** use Amyn's words, **53** appear in public guides and market menus (general knowledge of the DraftKings/Fanatics-style menus, not checked line by line against either book), **119 are invented by me** from how bettors talk. `build_with` names the repo files that could answer it, so a gap becomes a build task; the loader test fails if a path disappears.
+Each type says `provenance`: **12** use Amyn's words, **68** are backed by public guides (prop, SGP, cash-out, hedge, wind, rest/travel, soccer-market pages) or by our own odds feed, **106 are invented by me** (two invented, rarely asked types were dropped) from how bettors talk. `build_with` names the repo files that could answer it, so a gap becomes a build task; the loader test fails if a path disappears.
 
 ## Ten gaps that matter most (frequency x data on hand / work)
 1. **Plain-words build before a game** (BLD-001): `build me a parlay for Bears Packers` falls through in NFL pregame; only `open ...` works.
@@ -44,3 +44,11 @@ Biggest by volume, not in the ten because of size: NHL, MLB, soccer, college and
 ## Data that does not exist (do not promise)
 Public-vs-sharp betting splits (MKT-003), any book's SGP price or promo feed (PRC-004, MKT-005), per-venue settlement rules (RUL-001/002),
 a glossary (WHY-007), play-caller and article-level injury news. Correction: forecast collectors DO exist (`scripts/collect_nfl_weather_forecast.py`, `collect_cfb_weather_forecast.py`, `fetch_mlb_weather.py`); SIT-001 is `partial`, not missing, and no engine reads them yet.
+
+## Menu check from our own odds data (no scraping)
+Read-only counts of market keys in `odds_events/` (6 sampled days, Oct-Dec 2026) and `nfl_source/oddsapi_player_props_2026_wk16.csv`. Types that map to a sport's menu carry `our_odds_feed` (markets we do and do not collect).
+- **NFL props collected:** Anytime TD, receiving yards, receptions, rushing yards, rushing attempts, passing yards/TDs/attempts, interceptions. Not collected: completions, longest play, first TD, 2+ TDs, combos, half/quarter props. Books seen include DraftKings and Fanatics.
+- **Soccer:** H2H, spreads, totals, shots, shots on target, anytime/first/last scorer, assists, to-receive card and red card. Not collected: BTTS, corners, team cards total, double chance, correct score.
+- **NHL:** moneyline, spread, total, goals, assists, points, SOG, saves. No period lines or first goal.
+- **MLB (Oct sample):** game lines, batter hits/HR/RBI/runs/TB/H+R+RBI, pitcher Ks/outs/earned runs/hits/walks. No first-5, NRFI.
+- **NBA:** game lines in the sample plus points/rebounds/assists/threes/steals/blocks/combos in the code. **NCAAB, WNCAAB:** game lines only. A question about a market we do not collect cannot be priced; the answer must say so.

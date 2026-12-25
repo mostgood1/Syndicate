@@ -322,6 +322,53 @@
     "syndicate/features/scenario/live_nfl_talk.py"
    ],
    "blind": []
+  },
+  {
+   "id": "FOL-007",
+   "group": "follow",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Is hedging at halftime worth it / when not to hedge",
+   "phrasings": [
+    "should i hedge at halftime",
+    "what's the cost of hedging this",
+    "should i leave it alone at the half",
+    "hedge calculator for this ticket"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "ticket",
+    "state"
+   ],
+   "answers_from": "hedge math; ticket state",
+   "good_answer": "Locked profit vs expected value of holding, and the rule 'do not hedge a bet you still like'.",
+   "follow_ups": [],
+   "data": "missing",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/live_nba_talk.py",
+    "syndicate/features/scenario/live_nfl_talk.py"
+   ],
+   "blind": [
+    "winning at half should i bet the other side",
+    "hedge unless it's going wrong right",
+    "does hedging lock in profit here"
+   ]
   }
  ]
 }

@@ -200,52 +200,6 @@
     "will there be a safety",
     "kickoff touchback"
    ]
-  },
-  {
-   "id": "ALT-005",
-   "group": "alternates",
-   "sports": [
-    "nfl",
-    "nba",
-    "nhl",
-    "mlb",
-    "ncaaf",
-    "ncaab",
-    "wnba",
-    "soccer"
-   ],
-   "phases": [
-    "pregame"
-   ],
-   "title": "Futures / season long (win totals, MVP, division)",
-   "phrasings": [
-    "who wins the division",
-    "mvp odds",
-    "super bowl odds {team}",
-    "make the playoffs",
-    "season props for {player}",
-    "rookie of the year"
-   ],
-   "verbatim": [],
-   "pulls": [
-    "team"
-   ],
-   "answers_from": "season sims (partial)",
-   "good_answer": "Chance from season sim vs market, tagged.",
-   "follow_ups": [],
-   "data": "missing",
-   "freq": 2,
-   "effort": "L",
-   "expect": null,
-   "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
-   "build_with": [
-    "syndicate/features/scenario/live_nfl_talk.py",
-    "syndicate/features/scenario/data/ticket_tables_nfl.json"
-   ],
-   "blind": [
-    "{team} win total"
-   ]
   }
  ]
 }

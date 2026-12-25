@@ -87,7 +87,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
    "build_with": [
     "syndicate/features/bankroll_manager.py",
     "syndicate/features/portfolio_summary.py"

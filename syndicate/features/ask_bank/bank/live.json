@@ -212,7 +212,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
    "build_with": [
     "syndicate/features/scenario/nba_live.py",
     "scripts/write_live_box_nba.py",
@@ -539,6 +539,56 @@
     "syndicate/features/shared/live_lens_contract.py"
    ],
    "blind": []
+  },
+  {
+   "id": "LV-011",
+   "group": "live",
+   "sports": [
+    "nfl",
+    "nba",
+    "nhl",
+    "mlb",
+    "ncaaf",
+    "ncaab",
+    "wnba",
+    "soccer"
+   ],
+   "phases": [
+    "live"
+   ],
+   "title": "Is the live price overreacting to a run or hot shooting",
+   "phrasings": [
+    "is the live line overreacting",
+    "is this price too far after that run",
+    "did the public push this too far",
+    "is it an overreaction to the turnover",
+    "value on the other side after that run",
+    "did the live total jump too much"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game",
+    "state",
+    "price"
+   ],
+   "answers_from": "in-play recorder; scripts/inplay_dip_study.py",
+   "good_answer": "Move size vs our similar-state chance, record of such moves, tested/untested.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "L",
+   "expect": null,
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "syndicate/features/scenario/nba_live.py",
+    "scripts/write_live_box_nba.py",
+    "scripts/write_live_box_nfl.py",
+    "syndicate/features/shared/live_lens_contract.py"
+   ],
+   "blind": [
+    "will the hot shooting cool off"
+   ]
   }
  ]
 }

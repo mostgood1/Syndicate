@@ -40,7 +40,7 @@
    "effort": "M",
    "expect": null,
    "note": "Game-context file stores actuals; a forecast feed is needed.",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
    "build_with": [
     "scripts/collect_nfl_weather_forecast.py",
     "scripts/collect_cfb_weather_forecast.py",
@@ -90,7 +90,7 @@
    "effort": "S",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
    "build_with": [
     "scripts/collect_nfl_weather_forecast.py",
     "scripts/collect_cfb_weather_forecast.py",
@@ -296,6 +296,49 @@
    "blind": [
     "christmas game trends"
    ]
+  },
+  {
+   "id": "SIT-007",
+   "group": "situation",
+   "sports": [
+    "nfl",
+    "nba",
+    "mlb",
+    "ncaaf"
+   ],
+   "phases": [
+    "pregame"
+   ],
+   "title": "Is the weather / rest / travel already priced into the line",
+   "phrasings": [
+    "is the wind already in the total",
+    "is the weather priced in",
+    "has the market adjusted for the back to back",
+    "did the total drop because of wind",
+    "is there still value on the under with this wind",
+    "does the rest advantage show up in the spread",
+    "is the travel spot already in the number"
+   ],
+   "verbatim": [],
+   "pulls": [
+    "game"
+   ],
+   "answers_from": "scenario angles (beyond-the-line test); line movement ledger",
+   "good_answer": "Whether our tested effect is bigger than the line move after the news, with sample.",
+   "follow_ups": [],
+   "data": "partial",
+   "freq": 5,
+   "effort": "M",
+   "expect": null,
+   "note": "",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
+   "build_with": [
+    "scripts/collect_nfl_weather_forecast.py",
+    "scripts/collect_cfb_weather_forecast.py",
+    "scripts/fetch_mlb_weather.py",
+    "scripts/build_nfl_game_context.py"
+   ],
+   "blind": []
   }
  ]
 }

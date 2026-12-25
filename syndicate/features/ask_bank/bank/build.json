@@ -441,6 +441,28 @@
     ]
    },
    "note": "",
+   "our_odds_feed": {
+    "in": [
+     "Anytime TD",
+     "Receiving Yards",
+     "Receptions",
+     "Rushing Yards",
+     "Rushing Attempts",
+     "Passing Yards",
+     "Passing TDs",
+     "Passing Attempts",
+     "Interceptions"
+    ],
+    "books": "draftkings fanatics fanduel betmgm espnbet hardrockbet betrivers bovada betonlineag pinnacle",
+    "out": [
+     "completions",
+     "longest reception/rush",
+     "first TD scorer",
+     "2+ TDs",
+     "rushing+receiving yards",
+     "1H/quarter props"
+    ]
+   },
    "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
@@ -601,7 +623,7 @@
    "effort": "M",
    "expect": null,
    "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
+   "provenance": "found in guides and market menus (general, not checked line by line against DK/Fanatics)",
    "build_with": [
     "syndicate/features/scenario/ticket_talk.py",
     "syndicate/features/scenario/live_nba_talk.py",

@@ -260,54 +260,6 @@
    ]
   },
   {
-   "id": "REC-006",
-   "group": "record",
-   "sports": [
-    "nfl",
-    "nba",
-    "nhl",
-    "mlb",
-    "ncaaf",
-    "ncaab",
-    "wnba",
-    "soccer"
-   ],
-   "phases": [
-    "pregame",
-    "live"
-   ],
-   "title": "Expert/consensus comparison",
-   "phrasings": [
-    "what do the experts say",
-    "consensus pick",
-    "other models",
-    "what does vegas say"
-   ],
-   "verbatim": [],
-   "pulls": [
-    "game"
-   ],
-   "answers_from": "no external pundit feed",
-   "good_answer": "Honest: no pundit feed; market is the consensus.",
-   "follow_ups": [],
-   "data": "missing",
-   "freq": 2,
-   "effort": "S",
-   "expect": null,
-   "note": "",
-   "provenance": "invented by me from how bettors talk; not found in a source",
-   "build_with": [
-    "scripts/build_accuracy_summary.py",
-    "scripts/cheat_sheet_scorecard.py",
-    "syndicate/features/prediction_ledger.py",
-    "syndicate/features/shared/intelligence_evaluation.py"
-   ],
-   "blind": [
-    "do you agree with the analysts",
-    "public pick vs yours"
-   ]
-  },
-  {
    "id": "ALL-004",
    "group": "record",
    "sports": [
