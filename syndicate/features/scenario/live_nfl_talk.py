@@ -413,7 +413,9 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     score = float((s.get("home_pts") or 0) + (s.get("away_pts") or 0))
     if T is None:
         return [{"type": "text", "text": head + (" The first half is over." if kind == "h1" else " The game is over.") + f" It finished {score:g} in that span, so {label} " + ("won." if (score < line) == (side == "under") else "lost.")}]
-    total = float(bet.get("game_total") or LT.DEFAULT_TOTAL)
+    from_odds = (w.get("event") or {}).get("game_total")
+    total = float(bet.get("game_total") or from_odds or LT.DEFAULT_TOTAL)
+    source = "stated" if bet.get("game_total") else "odds" if from_odds else "assumed"
     sit = s.get("situation") or {}
     y2g = sit.get("yards_to_goal") if sit.get("poss") else None
     nd = LT.next_drive(kind, line, score, T, total, y2g)
@@ -452,7 +454,7 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     b_empty, b_td = flip(nd["branches"]["empty"]["p"]), flip(nd["branches"]["td"]["p"])
     other = 'over' if side == 'under' else 'under'
     out.append({"type": "text", "text": f"After it: if nothing happens, keep it ({pct(b_empty)}). If it scores a touchdown it falls to {pct(b_td)}: that is when a cash-out above about {pct(b_td)} of the payout is worth taking, or you add the {other} at the new line."})
-    out.append({"type": "text", "text": "The number uses past games at this clock and total only (field position changes how the drive ends, not the overall chance, which I measured and found adds almost nothing). " + LT.check_text() + (" The game total is an assumption of %g: tell me the real one ('total 44.5')." % total if not bet.get("game_total") else "")})
+    out.append({"type": "text", "text": "The number uses past games at this clock and total only (field position changes how the drive ends, not the overall chance, which I measured and found adds almost nothing). " + LT.check_text() + (f" The game total is {total:g}" + (" (from our odds data)." if source == "odds" else " as you said." if source == "stated" else f": our odds data has no total for this game, so I assumed {total:g}. Tell me the real one ('total 44.5').") if True else "")})
     return out
 
 

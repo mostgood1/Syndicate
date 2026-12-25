@@ -111,3 +111,14 @@ def test_total_after_the_half_is_settled_and_player_lines_are_not_totals():
     it, t, st, ok = say("first half under 18.5", st, w)
     assert "first half is over" in t.lower() and "17" in t and "won" in t
     assert N.understand("Watson over 2.5 catches", N.new_state(), w)["intent"] != "total"
+
+
+def test_game_total_comes_from_odds_data_and_is_said_when_missing():
+    g = dict(GAME, period=2, clock_seconds=831, home_pts=3, away_pts=3)
+    w = N.world_from_box(g)
+    st = N.new_state()
+    it, t, st, ok = say("1H under 18.5", st, w)
+    assert "no total for this game, so I assumed 47.5" in t
+    w["event"]["game_total"] = 41.5
+    it, t, st, ok = say("check now they punted", st, w)
+    assert "The game total is 41.5 (from our odds data)" in t
