@@ -75,7 +75,7 @@
       d.appendChild(t2);
     }
     if (m.what_changes && m.what_changes.length) { d.appendChild(el("div", "muted", "What would change it")); var ul = el("ul"); m.what_changes.forEach(function (x) { ul.appendChild(el("li", null, x.event + ": over " + pct(x.p_over) + " (" + (x.move_pp >= 0 ? "+" : "") + x.move_pp + " pts)")); }); d.appendChild(ul); }
-    d.appendChild(el("div", "muted", "Leans need a price under 2 minutes old, 25+ similar games and a 5-point edge. Not yet compared with recorded live prices."));
+    d.appendChild(el("div", "muted", "Leans are switched off: on 88 recorded live games the model beat the market late in games but its disagreements did not win more than the market implied."));
     return d;
   }
 

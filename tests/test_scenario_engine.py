@@ -105,6 +105,16 @@ def test_answer_reads_unique_segment_and_never_recommends_on_a_stale_price():
     assert any("min old" in w for w in r["warnings"])
 
 
+def test_leans_are_off_but_the_model_view_is_kept(monkeypatch):
+    monkeypatch.setattr(A, "MIN_ESS", 1.0)
+    monkeypatch.setattr(A, "MIN_EDGE", -1.0)
+    r = _ask("PHI HOU 1st half over 17.5 Q1 2:45 HOU 7 PHI 0 at +120")
+    rec = r["recommendation"]
+    assert rec["action"] == "NO BET" and rec.get("model_view") and "switched off" in " ".join(rec["reasons"])
+    monkeypatch.setattr(A, "LEANS_ENABLED", True)
+    assert _ask("PHI HOU 1st half over 17.5 Q1 2:45 HOU 7 PHI 0 at +120")["recommendation"]["action"].startswith("LEAN")
+
+
 def test_answer_states_the_score_and_clock_it_used_and_supports_replay():
     r = _ask("PHI HOU 1st half over 14.5 Q1 2:45 HOU 7 PHI 0")
     u = r["state_used"]
@@ -219,8 +229,9 @@ def test_board_fills_every_field_from_recorded_sources_with_nothing_typed():
     # the already-decided Q1 5.5 line (7 points in) is not offered as a bet
     assert any("1st quarter" in d["label"].lower() for d in g["decided"])
     # ranking: leans, if any, come first
-    acts = [str(m["recommendation"]["action"]).startswith("LEAN") for m in ok]
-    assert acts == sorted(acts, reverse=True)
+    # leans are switched off after the live-price test: nothing on the board may say LEAN
+    assert not any(str(m["recommendation"]["action"]).startswith("LEAN") for m in ok)
+    assert A.LEANS_ENABLED is False
 
 
 def test_board_says_plainly_when_live_data_is_missing():

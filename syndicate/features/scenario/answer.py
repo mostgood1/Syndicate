@@ -24,6 +24,10 @@ MIN_ESS = 25.0
 MIN_EDGE = 0.05
 MAX_MODEL_VS_MARKET = 0.12
 LEAGUE_PRE_TOTAL = {"nfl": 45.0}
+# Pre-registered test (scripts/backtest_scenario_vs_live_market.py, 88 recorded NFL games, 2026-12-25): the lean rule did not
+# beat the market's own de-vigged chance (lean subset hit 46% / 50% vs 50% implied), so LEANS ARE OFF. The model's view is
+# still shown; it is never called a recommendation. Flip only after the same test passes on more recorded games.
+LEANS_ENABLED = False
 RECOMMENDATION_RULES = (
     "Lean only if: the market is a total; the quote is at most 2 minutes old (or typed by you); at least "
     "25 effective similar games; our chance beats the price's break-even by 5+ points; and we are within 12 "
@@ -339,7 +343,7 @@ def answer(question: str, *, sport: str = "nfl", choice: dict | None = None, now
     res["what_changes"] = _what_changes(idx, dist_for, home, away, t, we, home_pts, away_pts, known, line, side_scope, period, clock_s, p_over)
     res["script"] = _script(used, home, away, by_h, by_a, pre_total, t, home_pts, away_pts, live)
     res["evidence"] = {
-        "tested": "Similar-games distribution beat the plain average and a pregame-pace model on held-out seasons (log loss 0.599 vs 0.611 / 0.609, 91,770 line checks, leave-one-season-out 2022-2026) and was calibrated. NOT tested against live market prices: our grading says live NFL totals only tie the market.",
+        "tested": "Past games (leave-one-season-out 2022-2026, 91,770 line checks): the similar-games chance beats the plain average (log loss 0.596 vs 0.611) and is calibrated. Against 88 recorded live full-game quotes, one decision per game, the model alone scored 0.688 vs the market's 0.678 at about 20 minutes in and 0.632 vs 0.684 at about 40 minutes; its disagreements with the market did not win more than the market implied, so leans are off.",
         "rules": RECOMMENDATION_RULES, "sample": "NFL regular-season games 2022-2026 (1,311), read at the same clock, weighted by pace vs pregame total, margin and pregame total.",
     }
     res["parsed"] = parsed.to_dict()
@@ -415,7 +419,7 @@ def _stale_line_warning(res, ladder, line, period, used):
 
 def _recommend(p_over, quote, sim, parsed, period, scope, known, line, sport):
     sides = {"over": p_over, "under": 1 - p_over}
-    out: dict[str, Any] = {"action": "NO BET", "side": None, "reasons": [], "label": "Untested against live prices: the similar-games read beats an average game on past games, but we have not yet compared it with recorded live quotes."}
+    out: dict[str, Any] = {"action": "NO BET", "side": None, "reasons": [], "label": "Not a recommendation: the similar-games read beats an average game on past games, but on 88 recorded live games its disagreements with the market did not beat the market."}
     if sport not in SUPPORTED_SIM:
         out["reasons"].append("simulation not supported for this sport yet")
         return out
@@ -453,6 +457,11 @@ def _recommend(p_over, quote, sim, parsed, period, scope, known, line, sport):
         reasons.append(f'we are {abs(best["p"] - best["fair"]) * 100:.0f} points from the market\'s de-vigged chance, which is more disagreement than I trust')
     if reasons:
         out["reasons"] = reasons
+        return out
+    if not LEANS_ENABLED:
+        out["model_view"] = {"side": best["side"], "p": round(best["p"], 3), "price": best["price"], "edge_pp": round(best["edge"] * 100, 1)}
+        out["reasons"] = [f'the model favours {best["side"]} ({best["p"] * 100:.0f}% vs {american_to_prob(best["price"]) * 100:.0f}% break-even at {_fmt_price(best["price"])}), '
+                          "but leans are switched off: on 88 recorded live games its 5-12 point disagreements with the market won 46% of the time against 50% implied"]
         return out
     out["action"] = "LEAN " + best["side"].upper() + " (untested against live prices)"
     out["reasons"] = [f'{best["p"] * 100:.0f}% vs {american_to_prob(best["price"]) * 100:.0f}% break-even at {_fmt_price(best["price"])}']

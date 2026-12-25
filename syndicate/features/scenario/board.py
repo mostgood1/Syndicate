@@ -99,6 +99,9 @@ def _headline(rec, sim, line, period) -> str:
     over = f'over {line:g}: {sim["p_over"] * 100:.0f}%'
     if rec["action"].startswith("LEAN"):
         return f'{rec["action"].split(" (")[0].title()} {line:g} at {A._fmt_price(rec["price"])}; {over}'
+    mv = rec.get("model_view")
+    if mv:
+        return f'Model favours {mv["side"]} {line:g} ({mv["p"] * 100:.0f}%), but no recommendation: leans are off after the live-price test.'
     why = (rec.get("reasons") or [""])[0]
     return f'No bet: {why}. History says {over}.' if why else f'No bet. {over} ({sim["effective_games"]:.0f} similar games)'
 
