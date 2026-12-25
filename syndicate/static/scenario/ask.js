@@ -65,6 +65,7 @@
         var c = el("div", "card");
         b.items.forEach(function (i) {
           var row = el("div", null, i.text + ": " + pc(i.p_ours) + (i.p_market != null ? " (books " + pc(i.p_market) + ")" : "") + (i.price != null ? "  " + money(i.price) + " " + (i.book || "") : "") + (i.disagree ? "  check" : ""));
+          if (i.lead) row.appendChild(el("div", "muted", i.lead));
           var why = el("div", "muted", i.strength); row.appendChild(why); c.appendChild(row);
         });
         out.appendChild(c);
