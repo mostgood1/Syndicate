@@ -31,7 +31,7 @@ b = how far to move from the book's number toward ours (0 = ignore ours, about 1
 | men's pregame totals, first half; women's pregame | about 0 | about 0 or worse | no |
 - Women's live totals, model side when |x| >= 0.5: DraftKings line confirmed open: 369 bets, +10.7% [-3.5, +24.2]; fresh only 336 bets, .580, +8.3% [-6.6, +23.4]; one bet per game +4.4% [-10.2, +18.6] on 201 games (stale prices not removed). DraftKings only; Fanatics lists none. **Best lead; forward rule W1 registered.**
 - Men's pregame: the site should show the book's chance, not our sim's, for college games. Fading the sim (|x| >= 0.25, both windows): 891 bets, +3.4% [-4.0, +10.3]; exploratory, not claimed.
-- NFL live is untestable: the NFL ledger stores no score, quarter or clock.
+- NFL live could not be tested: the NFL ledger rows carry no quarter or clock (the score is there; see 8b).
 
 ## 3. Where are picks most often right?
 - **Pregame moneyline favourites** (3,511 games, 5 sports): 90%+ favourites stated 95.9%, won 98.1% (771 games), return +0.1% [-1.2, +1.1]. 80-90%: 86.3% vs 85.0%, -2.3%. 50-60%: 51.9% vs 54.8%, -9.1%. 70-80%: -6.3%. The 90%+ band is mostly men's college (640).
@@ -56,7 +56,33 @@ With standard -110 legs (book keeps 4.5% a leg) and independent legs, a boost on
 Missing, ranked by the lead it unlocks:
 1. **An "is this price still open?" mark on every live poll.** Free, a recorder change. Without it every live test is too rosy. Unlocks W1.
 2. **Women's college history before 2025-26** (free, ESPN play-by-play). More games to fit the live totals model on. Unlocks W1.
-3. **Score, quarter and clock in the NFL live ledger.** Free. Makes NFL live testable at all.
+3. **Quarter and clock in the NFL live ledger.** Free; already written, needs loading (8b). Makes NFL live testable at all.
 4. **Same-game parlay prices and boost terms.** Only from Amyn's screen; about 30 quarterback + receiver quotes would show whether the book already charges for the link.
 5. NBA referee assignments and shot quality (free). Accuracy inputs; low odds of beating the price.
 6. College closing-line history (paid, not priced). Only if W1 passes.
+
+## 7. What else behaves like women's live totals? (batches 4 and 5) Nothing so far
+Women's in-play prices exist for the full game only, at DraftKings, so women's halves, quarters and team totals are untestable. No team totals are recorded for men in play either.
+| market (DraftKings, fresh prices) | train b (z) | test b (z) | verdict |
+|---|---|---|---|
+| men's 2nd half spreads / totals | +0.21 (1.1) / +0.13 (0.7) | +0.39 (1.7) / +0.14 (0.5) | no (needs z > 2 in both) |
+| men's 1st half spreads / totals | -0.18 / +0.15 | +0.02 / -0.07 | no |
+| small-conference men's full spreads / totals | +0.25 (1.9) / +0.13 (1.2) | +0.11 (0.6) / -0.15 | no |
+| NHL live totals | +0.31 (0.6) | +0.03 (0.1) | no |
+**A false lead, caught.** At one snapshot per 4 minutes, DraftKings' second-half line looked behind its own full-game line (totals 112 bets, .652). Written as a rule with a 30 s delay and every poll used (H2L), it lost: 2,068 bets, .494, -8.2% [-12.2, -4.2], negative in both halves of the dates; BetMGM totals -12.0% [-18.4, -6.1]. The other books and the NBA were not run, because the DraftKings condition had already failed. Dropped; the forward read registered for it is cancelled.
+Total ideas scored today: 2 flag rules, 18 model-against-price tests, 5 favourite bands, 7 alternate-line bands, 4 off-consensus cells, 2 no-model tests and H2L. With that many looks, one result at z about 2 is expected by luck; women's totals is z 4.7 pooled, which is why it is the one kept.
+
+## 8. What to record (for the 01-05 load; logged only, default off, betting change: no)
+### 8a. "Was this market open?" on every poll
+- **Why:** `append_book_quotes` writes a row only when a price changes, and the heartbeat lists events and books separately, so a book that has pulled ONE market still looks open at its old price. Women's totals bets on such prices "won" .68 to .78.
+- **Where:** `syndicate/features/shared/odds_book_quotes.py`: `_heartbeat_note` (called for every normalized row in the payload, before the change filter, so it already sees unchanged prices) and `_append_heartbeat`.
+- **What:** add one key to the heartbeat line, `"open": {event_id: {bookmaker: ["totals.full", "spreads.full", "totals.h2", ...]}}`, the `market.segment` pairs with a priced row in this payload. Game markets only (`kind == "game"`), and only events past `commence_time`. Props: a count per event and book, not names.
+- **Reading it:** present = open at `captured_at`; book listed in `books` but pair absent = closed or withdrawn; no heartbeat line = unknown, never closed. A payload that did not ask for a market must not read as closed, so also write `"asked": [...]`, the market keys requested, if the caller can supply them; otherwise leave it out and treat absence as unknown for markets the caller never fetches.
+- **Switch:** `SYNDICATE_QUOTE_HEARTBEAT_OPEN` (absent = off, line byte-identical to today). Existing readers (`read_fetch_heartbeats`, `scripts/momentum_lag_study.py`, `scripts/owner_watch/football_panel.py`) ignore unknown keys; check the first one's callers in the PR.
+- **Size:** a guess of about 10 MB on the busiest men's college day, against 1.9 MB now; measure on the first night.
+- **Proof it works:** on one live slate, for each (event, DraftKings, totals) the share of polls marked open is between 50% and 99%, and a halftime or timeout gap is visible in at least one game.
+### 8b. NFL score, quarter and clock in the live ledger
+- **State now (12-20 slate, 2,214 rows with a model mean):** `home_score` / `away_score` ARE filled; `state_home_score`, `state_period`, `state_clock_seconds` are empty. So the score is there and only the quarter and clock are missing. My earlier note said the score was missing too; that was wrong.
+- **Already written:** commit 2b03c39e6 (PR 438, on main since 12-24) adds `game_period` and `game_clock_seconds` from the same read as the score. The live checkout does not have it. Nothing new to build: it needs loading, and it is logged only.
+- **Still worth adding:** `state_home_score` / `state_away_score` for NFL, the score the model itself started from, so a model that is behind the board can be told apart from one that disagrees with it. Same place, `live_gameline_from_lens` in `live_gameline_join.py`, from the lane's `live_state`; check that lane carries it first.
+- **Proof it works:** on the first NFL slate after the load, at least 95% of in-play full-game rows have both fields, and the clock falls between consecutive rows of the same quarter.
