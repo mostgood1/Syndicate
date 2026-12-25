@@ -331,6 +331,8 @@ def understand(text: str, state: dict, w: dict | None, events: list[dict]) -> di
             return {"intent": "which_game", "text": t}
         return {"intent": "unknown", "text": t}
     legs, unclear = parse_legs(t, w)
+    if AP.unpriced(tl):
+        return {"intent": "no_price", "market": AP.unpriced(tl), "text": t}
     special = AP.first(tl) if not legs else None
     if special in ("cashout", "watch", "needs", "rank"):
         return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch", "rank": special == "rank", "ask": tl}
@@ -718,6 +720,8 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         if intent.get("watch"):
             out.append({"type": "text", "text": WATCH_NOTE})
         return out, st, True
+    if it == "no_price":
+        return [{"type": "text", "text": AP.NO_PRICE_TEXT.format(m=intent["market"])}], st, True
     if it == "ack":
         return [{"type": "text", "text": "OK."}], st, True
     return [{"type": "text", "text": MISS}], st, False

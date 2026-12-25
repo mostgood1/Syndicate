@@ -632,6 +632,8 @@ def talk(text: str, state: dict | None, offers: list[dict], story: dict, games: 
         items = [{"label": " + ".join(leg_text(l) for l in (new, *c)), "turn": "ticket " + " ".join(l["id"] for l in (new, *c))} for c in combos]
         items.append({"label": f"All {len(st['legs']) + 1} legs", "turn": "ticket " + " ".join([l["id"] for l in st["legs"]] + [new["id"]])})
         return {"state": st, "blocks": [{"type": "text", "text": f"That price came with {leg_text(new)}, which is not on the ticket. Which ticket is it? (Or type the legs.)"}, {"type": "buttons", "items": items}]}
+    if intent == "no_price":
+        return {"state": st, "blocks": [{"type": "text", "text": AP.NO_PRICE_TEXT.format(m=AP.unpriced(tl))}]}
     if intent == "ticket":
         pool = {l["id"]: l for l in st["legs"] + st.get("pending", [])}
         st["legs"] = [pool[i] for i in tl.split()[1:] if i in pool]; st["pending"] = []
@@ -748,6 +750,8 @@ def build_asks(tl: str) -> dict:
 
 
 def intent_of(tl: str, named: list[dict], pp: dict) -> str:
+    if AP.unpriced(tl) and not named:
+        return "no_price"
     if tl.startswith("ticket ") and re.fullmatch(r"ticket(?: [a-z]+:[^ ]*)+", tl):
         return "ticket"
     if re.search(r"\b(lock in|keep|leave)\b.*\b(find|another|redo|change)\b|\bonly change\b", tl):

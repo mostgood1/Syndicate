@@ -17,6 +17,29 @@ TARGET = re.compile(r"\b(pays? (?:around|about|at least)|get (?:this|it|me)(?: a
 LOOKING = re.compile(r"\bhow.?s (?:my|the|our|this) (?:ticket|parlay|sgp|slip)|\b(?:ticket|parlay|sgp) looking|\bhow (?:are|r) we\b|\bhow we looking")
 RANK = re.compile(r"\b(best|strongest|safest|weakest|worst|riskiest)\b.*\bleg\b|\bwhich leg\b|\bleg\b.*\b(drop|cut|ditch|worry)\b|dragging it down|riskiest part|weakest part")
 SCORE = re.compile(r"\bwhat.?s the score\b|\bscore now\b|\bis it (?:half ?time|over)\b|\bwhat quarter\b|\bhow much time\b|\bwhat.?s the clock\b|\bwho has the ball\b")
+# Markets our odds feed does not collect (measured on odds_events and the NFL player-props file, Oct-Dec 2026; docs/ai_context/ask_question_bank.md): say so, never price them.
+UNPRICED = [
+    (r"\bcompletions?\b", "NFL completions"), (r"\blongest (?:reception|rush|completion|play|td|touchdown)\b", "longest-play props"),
+    (r"\bfirst (?:td|touchdown)(?: scorer)?\b(?!.*soccer)", "first touchdown scorer"), (r"\b(?:2\+|two or more) (?:td|touchdowns)\b", "2+ touchdowns"),
+    (r"\b(?:1st|first|2nd|second) (?:half|quarter) (?:receiving|rushing|passing|yards|receptions|catches|props?)\b", "half and quarter player props"),
+    (r"\b(?:btts|both teams to score)\b", "both teams to score"), (r"\bcorners?\b", "corners"), (r"\bdouble chance\b", "double chance"), (r"\bcorrect score\b", "correct score"),
+    (r"\b(?:first 5|f5|first five)\b", "first five innings"), (r"\b(?:nrfi|yrfi)\b", "no-run-first-inning"),
+    (r"\b(?:first period|1st period|period total|first goal)\b", "NHL period and first-goal lines"),
+    (r"\b(?:sgp|same game parlay) (?:price|odds|boost|promo)s?\b", "a book's same-game-parlay price"),
+]
+
+
+def unpriced(tl: str) -> str | None:
+    for pat, label in UNPRICED:
+        if re.search(pat, tl):
+            return label
+    return None
+
+
+NO_PRICE_TEXT = ("We don't collect prices for {m}, so I can't say whether a price on it is good, and I won't make one up. "
+                 "If you type the price you see I'll compare it with our chance where we have one; otherwise I can build the rest of the ticket from markets we do price.")
+
+
 SEEN_WORDS = re.compile(r"\b(got|paid|shows?|showing|seeing|saw|stake|staked|placed|played|i bet|i took)\b")
 WORD_N = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 
@@ -41,6 +64,8 @@ def asks_of(tl: str) -> dict:
 
 def first(tl: str) -> str | None:
     """The most specific reading of a message among: cashout, watch, needs, replace, build. None when none fits."""
+    if unpriced(tl):
+        return "noprice"
     if CASHOUT.search(tl):
         return "cashout"
     if WATCH.search(tl):

@@ -228,6 +228,8 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     tot = parse_total(tl, state)
     if tot and not legs:
         return {"intent": "total", "text": t, "price": price, **tot}
+    if AP.unpriced(tl):
+        return {"intent": "no_price", "market": AP.unpriced(tl), "text": t}
     special = AP.first(tl) if not legs else None
     if special in ("cashout", "watch", "needs", "rank"):
         return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch", "rank": special == "rank", "ask": tl}
@@ -499,6 +501,8 @@ def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dic
     head = game_line(w)
     if it == "total":
         return total_reply(intent, st, w), st, True
+    if it == "no_price":
+        return [{"type": "text", "text": AP.NO_PRICE_TEXT.format(m=intent["market"])}], st, True
 
     def ticket(legs, intro):
         bl, tn = legs_blocks(legs, w, idx)
