@@ -264,6 +264,7 @@ death, never life — do not invert it.
 - CROSS-AREA POINTER 2026-12-10 (soccer owner): lane soccer-asian-line-pricing claims syndicate/features/shared/live_gameline_join.py (the soccer whole/quarter-line pricing behind its default-off switch only).
 - 2026-12-22 HEADS-UP (ledger-owner, coordinator relay for the execution owner): execution is preparing ONE default-off hunk in `intelligence.py` (the `/api/portfolio/live` route reads the ledger document plus its archive). Expect that edit; it is a draft PR after PR 325 merges, and nothing loads before the 01-05 window. Not a betting change. Claims here are unchanged.
 - CHILD 2026-12-24: lane live-rail-state-age opened in this area by session 80c87179-4760-5ad9-bd94-b6ad5a21eecb (scripts/lane_open.py --area live-rail).
+- CHILD 2026-12-25: lane live-game-reader opened in this area by session 0d750a2c-2847-5202-8f88-7defefac1127 (scripts/lane_open.py --area live-rail).
 
 ### engine-learner — OPEN — opened 2026-11-16 — session e32fef1a-01e8-4afe-a284-01acd3728545
 - Area: decision-engine (`.syndicate/owners.md`, user "Yes, as drawn" 2026-11-29)
@@ -1220,6 +1221,15 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Hypothesis: n/a
 - Falsification test: n/a
 - Verification: answer for a live game cites its inputs; off != on for any switch; nothing writes a bet
+- Blocked by: none
+
+### live-game-reader — OPEN — opened 2026-12-25 — session 0d750a2c-2847-5202-8f88-7defefac1127
+- Area: live-rail
+- Goal: NFL/NBA live game reader: next-drive forecast, line impact, act-now logic (default off); module handed to scenario-engine, not edited into it
+- Files: syndicate/features/live_reader/**,scripts/build_nfl_drive_model.py,scripts/nfl_drive_study/**,tests/test_live_reader.py
+- Hypothesis: How teams are playing tonight predicts the next drive beyond pregame numbers
+- Falsification test: Held-out 2025-26 log loss no better with in-game form features
+- Verification: scripts/nfl_drive_study/model.py
 - Blocked by: none
 
 ## Archived lanes (full bodies in `lanes_closed.md`)
