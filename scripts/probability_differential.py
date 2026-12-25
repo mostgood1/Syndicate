@@ -509,6 +509,7 @@ NOT_REACHABLE: list[tuple[str, str]] = []
 # a reason, so that "it isn't one" is a claim someone made and not an omission.
 NOT_A_SCALAR_CONVERTER: dict[str, str] = {
     # ADDED 2026-12-25 (lane scenario-engine): ticket conversation, display and a stateless what-if only.
+    "syndicate/features/scenario/live_nba_talk.py:american_of": "decimal price in, American price out for display text in the live NBA ticket conversation; no probability is derived from it",
     "syndicate/features/scenario/ticket_talk.py:american_of": "decimal price in, American price out for display text on the Ask page ticket answer; no probability is derived from it",
     "syndicate/features/scenario/ticket_talk.py:implied": "price in, implied chance out for the Ask page ticket answer (default-off page); the book cut removal is stated in the text and tested in tests/test_ticket_talk.py",
     # ADDED 2026-12-25 (lane most-likely): display only, formats a decimal price as text for the page.
