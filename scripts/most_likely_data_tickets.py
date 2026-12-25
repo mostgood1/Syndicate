@@ -30,7 +30,7 @@ def dec(price: float) -> float:
     return 1 + price / 100 if price > 0 else 1 + 100 / -price
 
 
-def novig(over: float, under: float) -> float:
+def over_share(over: float, under: float) -> float:
     a, b = 1 / dec(over), 1 / dec(under)
     return a / (a + b)
 
@@ -84,7 +84,7 @@ def main(day: str, inj_dir: str, qdir: str, out_path: str) -> None:
             if len(two) < 2:
                 continue
             for side in ("over", "under"):
-                pm = sum(novig(x["over"][0], x["under"][0]) if side == "over" else 1 - novig(x["over"][0], x["under"][0]) for x in two.values()) / len(two)
+                pm = sum(over_share(x["over"][0], x["under"][0]) if side == "over" else 1 - over_share(x["over"][0], x["under"][0]) for x in two.values()) / len(two)
                 quote = [(b, books[b][side]) for b in DK_FAN if b in books and side in books[b]]
                 row = rows.get((ev, pk, market, line, side))
                 if not quote or row is None:
