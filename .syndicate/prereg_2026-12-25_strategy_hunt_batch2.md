@@ -28,3 +28,12 @@ ncaab, wncaab; full and first half; spreads and totals = 8 tests. x = (sim mean 
 ### D. NBA alternate player lines: which rungs are most right, and do they pay?
 DraftKings and Fanatics alternate OVER rungs, last quote before tip, slates 10-23..12-10 only (12-11..12-24 stays closed as another thread's final test). Bands of the raw price chance (1/decimal): under 20, 20-40, 40-60, 60-75, 75-85, 85-92, 92+. One row per player, market, line at the better of the two prices; player who did not play = void. Result from ESPN box scores.
 Report hit rate, price chance and return per band; interval clustered by game. "Pays" = return lower bound > 0 (Holm over 7). Also by market for the 75+ bands, descriptive.
+
+## Batch 4: "what else behaves like women's live totals?" (written before any result below)
+Seen first (counts only): women's in-play prices exist for full game only (DraftKings), so women's halves, quarters and team totals CANNOT be tested; no team totals are recorded for men either. DraftKings men's first and second half: 2,135+ games each.
+Prices: DraftKings, fresh (<= 20 s) at the first poll >= 30 s after the snapshot. Snapshots, clip, fit, windows (11-08..12-07 / 12-08..12-21) as in A. Holm over the 9 tests. A market is "like women's totals" only if b > 0 with z > 2 in BOTH windows; it pays only if the return's lower bound > 0.
+1-2. Men's second half spread and total, in period 2: our number = full-game mean minus the first-half score. sd 11 / 13 x sqrt(minutes left / 40). Overtime counts in the second half (assumed book rule).
+3-4. Men's first half spread and total, in period 1: our number = score now + (full mean - score now) x (minutes left in half / minutes left in game). Same sd form on minutes left in the half.
+5-6. Men's full-game spread and total where neither team is in ACC, Big 12, Big Ten, SEC or Big East.
+7-8. No model: DraftKings' own full-game line minus the first-half score, against its second-half line (x = difference / sd).
+9. NHL live full-game total, our model mean, sd 2.3 x sqrt(minutes left / 60), train before 11-22, test 11-22..12-21.
