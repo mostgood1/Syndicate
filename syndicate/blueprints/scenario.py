@@ -279,6 +279,14 @@ def ask_route():
 
 # ---- ticket conversation (default off: SYNDICATE_ASK_TALK=on). NFL pregame first. State travels with the browser.
 def talk_enabled() -> bool:
+    """A data-root file `scenario/ask_talk.json` {"on": true} wins when present (no restart needed, off again by editing it); otherwise SYNDICATE_ASK_TALK=on. Default off."""
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        f = json.loads((Path(data_root()) / "scenario" / "ask_talk.json").read_text(encoding="utf-8"))
+        if isinstance(f, dict) and "on" in f:
+            return bool(f["on"])
+    except Exception:  # noqa: BLE001
+        pass
     return str(os.environ.get("SYNDICATE_ASK_TALK", "")).strip().lower() in {"1", "true", "yes", "on"}
 
 

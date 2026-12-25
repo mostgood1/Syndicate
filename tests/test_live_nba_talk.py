@@ -137,3 +137,17 @@ def test_a_question_about_one_leg_does_not_replace_the_ticket_and_one_typo_is_fo
     assert it["intent"] == "ask_legs" and len(st2["legs"]) == 3 and "unchanged" in txt(b)
     it, b, st2, ok = say("brunsen 22+ pts", T.new_state(EV), world())
     assert it["intent"] == "set_legs" and st2["legs"][0]["key"] == "jalen brunson"
+
+
+def test_switch_file_turns_the_conversation_on_and_off_without_a_restart(tmp_path, monkeypatch):
+    import json
+    import syndicate.blueprints.scenario as sc
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("SYNDICATE_ASK_TALK", raising=False)
+    assert sc.talk_enabled() is False
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "ask_talk.json").write_text(json.dumps({"on": True}))
+    assert sc.talk_enabled() is True
+    (tmp_path / "scenario" / "ask_talk.json").write_text(json.dumps({"on": False}))
+    monkeypatch.setenv("SYNDICATE_ASK_TALK", "on")
+    assert sc.talk_enabled() is False                                                         # the file wins over the environment
