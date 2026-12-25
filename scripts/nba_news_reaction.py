@@ -98,6 +98,8 @@ def main() -> None:
     out = sc.load_out_snapshot(f"{HOME}/nba_universe_legs/injuries_2627_snapshot.csv")
     f = sc.features(box, out, None)
     t = sc.walk_forward(f, START, END)
+    SD = {mk: float((f[f.l10 >= 15][st] - f[f.l10 >= 15][a10]).std()) for mk, (st, a10, _p) in MK.items()}
+    print("sd of stat around last-10 average (players 15+ min):", {k: round(v, 2) for k, v in SD.items()}, flush=True)
     notes_all = sc.tag_notes(t)
     notes_all = notes_all[notes_all.note == "minutes_shift"]
     LOG = len(sys.argv) > 1 and sys.argv[1] == "log"
@@ -176,12 +178,19 @@ def main() -> None:
                     after = qq[(qq.cap > T) & (qq.cap < qq.tip)].sort_values("cap")
                     side = "over" if claim > 0 else "under"
                     act = {"pts": n.pts, "reb": None, "ast": None}[st] if st == "pts" else None
-                    results.append(rec | {"after_q": after[after.selection == side][["bookmaker", "line", "price", "cap"]].to_dict("records")[:200], "st": st})
+                    tip = qq.tip.min(); info = {}
+                    for book in ("draftkings", "fanatics"):
+                        cl = main_lines(qq[qq.bookmaker == book], tip)
+                        fa = [a for a in after[after.selection == side].to_dict("records") if a["bookmaker"] == book]
+                        if len(cl) and fa:
+                            info[book] = {"bet_line": fa[0]["line"], "bet_price": fa[0]["price"], "close_line": float(cl.line.iloc[0]), "close_nv_over": float(cl.nv.iloc[0])}
+                    results.append(rec | {"clv": info, "claim_side": side, "mk": mk, "after_q": after[after.selection == side][["bookmaker", "line", "price", "cap"]].to_dict("records")[:200], "st": st})
         print(day, "rows", len(rows), "records so far", len(results), flush=True)
     if not results:
         print("no records"); return
     # actuals for settlement
     bx = box.set_index(["date", "key"])[["pts", "reb", "ast"]]; bx = bx[~bx.index.duplicated()]
+    pd.DataFrame(results).to_json(f"{HOME}/nba_universe_legs/news_cases_{'log' if LOG else 'snap'}.json", orient="records", default_handler=str)
     R = pd.DataFrame(results).sort_values("T").drop_duplicates(["date", "key", "market"], keep="first").reset_index(drop=True)
     print(f"unique teammate lines {len(R)}; out {int((R.kind == 'out').sum())}, back {int((R.kind == 'back').sum())}; games {R.game_id.nunique()}")
     for book in ("draftkings", "fanatics", "ALL"):
@@ -208,6 +217,22 @@ def main() -> None:
             over = r.claim > 0
             hit = (act > a["line"]) if over else (act < a["line"])
             bets.append({"book": book, "game_id": r.game_id, "hit": float(hit), "be": imp(a["price"]), "price": a["price"]})
+    from math import erf, sqrt
+    Phi = lambda z: 0.5 * (1 + erf(z / sqrt(2)))
+    from statistics import NormalDist
+    inv = NormalDist().inv_cdf
+    clv = []
+    for r in R.itertuples():
+        for book, i in (r.clv or {}).items():
+            sd = SD[r.mk]; p1 = min(max(i["close_nv_over"], 0.02), 0.98)
+            mu = i["close_line"] - sd * inv(1 - p1)           # closing market's implied mean (normal around the stat)
+            p_over_at_bet = 1 - Phi((i["bet_line"] - mu) / sd)
+            p_side = p_over_at_bet if r.claim_side == "over" else 1 - p_over_at_bet
+            clv.append({"book": book, "game_id": r.game_id, "edge": p_side - imp(i["bet_price"]), "line_move": (i["close_line"] - i["bet_line"]) * (1 if r.claim_side == "over" else -1)})
+    C = pd.DataFrame(clv)
+    for book, g in C.groupby("book"):
+        lo, hi = sc.boot(g.edge.to_numpy(), g.game_id.to_numpy())
+        print(f"AFTER THE FACT: edge vs the book's own closing no-vig price (line moves converted with a normal of the stat's spread)  {book:<11} bets {len(g):>4} games {g.game_id.nunique():>3}  mean {100 * g.edge.mean():+.1f} pts [{100 * lo:+.1f},{100 * hi:+.1f}]; line moved toward the claim by {g.line_move.mean():+.2f} on average")
     B = pd.DataFrame(bets)
     for book, g in B.groupby("book"):
         d = (g.hit - g.be).to_numpy(); lo, hi = sc.boot(d, g.game_id.to_numpy())
