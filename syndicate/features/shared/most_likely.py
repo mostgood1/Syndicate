@@ -43,6 +43,7 @@ from syndicate.features.shared.bet_slip import (
 SPORTS = ("nfl", "nba", "nhl", "ncaaf", "ncaab", "wncaab", "wnba", "mlb", "soccer")
 CACHE_SECONDS = 120
 HISTORY_PATH = Path(__file__).with_name("most_likely_history.json")
+SCOREBOARD_PATH = Path(__file__).with_name("most_likely_scoreboard.json")
 
 # Weight on the sim in the headline probability, per "sport|family". Absent = 0 = market only. Every cell tested out of sample
 # gave a gain interval spanning 0, so none is set. Change one cell only with a new held-out result in `most_likely_history.json`.
@@ -77,6 +78,20 @@ def history() -> dict[str, Any]:
         except Exception:
             _history = {}
     return _history
+
+
+_scoreboard: dict[str, Any] | None = None
+
+
+def scoreboard() -> dict[str, Any]:
+    """Built offline by `scripts/most_likely_scoreboard.py`: hit rate and flat-bet return by chance band and market. Read only here."""
+    global _scoreboard
+    if _scoreboard is None:
+        try:
+            _scoreboard = json.loads(SCOREBOARD_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            _scoreboard = {}
+    return _scoreboard
 
 
 OUR_CHANCE_PATH = Path(__file__).with_name("our_chance_model.json")
@@ -610,7 +625,7 @@ def most_likely(*, sports: list[str] | None = None, dates: list[str], min_prob: 
             "data_sources": data_sources(sports, dates),
             "history_dates": history().get("dates"), "history_caveat": history().get("caveat"),
             "reliability": [b for b in history().get("legs", []) if b["n"] >= 100],
-            "pair_notes": pair_notes()}
+            "pair_notes": pair_notes(), "scoreboard": scoreboard() or None}
 
 
 def leg_key(c: Mapping[str, Any]) -> str:

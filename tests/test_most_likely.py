@@ -475,3 +475,14 @@ def test_qb_stack_raises_joint_and_nba_stays_independent():
     a, b = leg("nba", "player_points", "A", 0.55), leg("nba", "player_assists", "B", 0.55)
     c2 = ml.combined([a, b])
     assert not c2["stacks"] and abs(c2["chance"] - 0.3025) < 1e-3
+
+
+def test_scoreboard_is_read_only_and_optional(monkeypatch, tmp_path):
+    from syndicate.features.shared import most_likely as ml
+    monkeypatch.setattr(ml, "SCOREBOARD_PATH", tmp_path / "none.json")
+    monkeypatch.setattr(ml, "_scoreboard", None)
+    assert ml.scoreboard() == {}
+    (tmp_path / "sb.json").write_text('{"rows": [], "legs": 0}')
+    monkeypatch.setattr(ml, "SCOREBOARD_PATH", tmp_path / "sb.json")
+    monkeypatch.setattr(ml, "_scoreboard", None)
+    assert ml.scoreboard()["legs"] == 0

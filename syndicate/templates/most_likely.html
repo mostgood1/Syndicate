@@ -76,6 +76,7 @@
 <main id="ourrec"></main>
 <div id="fresh"></div>
 <main id="acc"></main>
+<main id="board"></main>
 <main id="list"></main>
 <main id="unproven"></main>
 <main><div class="tray" id="tray"></div></main>
@@ -150,6 +151,16 @@
       <div class="meta">Past pregame picks the board suggested. Gap = hit rate minus stated chance, with a 95% interval by game; a range spanning 0 cannot be told from the stated chance. Chosen for price edge, so a guide.</div>
       <table class="tbl"><tr><th>Sport</th><th>Type</th><th>Stated</th><th>Picks / games</th><th>Hit</th><th>Gap</th><th>95%</th></tr>` + sel.map((r) => `<tr><td>${esc(r.sport.toUpperCase())}</td><td>${FAM[r.family] || r.family}</td><td>${Math.round(r.lo * 100)}-${Math.round(r.hi * 100)}%</td><td>${r.n} / ${r.games}</td><td>${pc(r.hit)}</td><td class="${r.ci95[1] < 0 ? "low" : r.ci95[0] > 0 ? "ok" : ""}">${r.diff > 0 ? "+" : ""}${(r.diff * 100).toFixed(1)}</td><td>${(r.ci95[0] * 100).toFixed(1)} to ${(r.ci95[1] * 100).toFixed(1)}</td></tr>`).join("") + `</table></details>`;
   }
+  function board(data) {
+    const b = data.scoreboard;
+    if (!b || !(b.rows || []).length) { $("board").innerHTML = ""; return; }
+    const groups = [...new Set(b.rows.map((r) => r.group))];
+    const ci = (a) => (a ? `${(a[0] * 100).toFixed(1)} to ${(a[1] * 100).toFixed(1)}` : "");
+    $("board").innerHTML = `<details class="acc"><summary>Scoreboard: how often "called X%" hit, and what a flat bet returned (${b.legs} past legs, ${esc(b.dates[0])} to ${esc(b.dates[1])})</summary>
+      <div class="meta">Called = the books' consensus chance with the margin taken out. Return = profit per 1 unit staked at the listed price (pushes dropped); a return near 0 means being right cost almost nothing in vig. 95% ranges by game. Thin = under 100 legs. ${(b.caveats || []).map(esc).join(" ")} Going forward: ${b.forward ? b.forward.graded : 0} logged picks graded so far.</div>
+      <table class="tbl"><tr><th>Market</th><th>Called</th><th>Legs / games</th><th>Said</th><th>Hit</th><th>Hit 95%</th><th>Flat return</th><th>Return 95%</th></tr>` +
+      groups.map((g) => b.rows.filter((r) => r.group === g).map((r) => `<tr><td>${esc(r.group)}</td><td>${Math.round(r.band[0] * 100)}-${Math.round(r.band[1] * 100)}%</td><td>${r.n} / ${r.games}${r.thin ? " (thin)" : ""}</td><td>${pc(r.called)}</td><td>${pc(r.hit)}</td><td>${ci(r.hit_ci95)}</td><td class="${r.flat_return_ci95 && r.flat_return_ci95[1] < 0 ? "low" : r.flat_return_ci95 && r.flat_return_ci95[0] > 0 ? "ok" : ""}">${r.flat_return > 0 ? "+" : ""}${(r.flat_return * 100).toFixed(1)}%</td><td>${ci(r.flat_return_ci95)}</td></tr>`).join("")).join("") + `</table></details>`;
+  }
   function ourRec(data) {
     const r = data.our_chance_record;
     if (!r) { $("ourrec").innerHTML = ""; return; }
@@ -213,7 +224,7 @@
       const ev = wantEvent; wantEvent = null;
       if (games.some((g) => String(g.event_id) === ev)) { gameSel = new Set([games.find((g) => String(g.event_id) === ev).event_id]); gamesChips(); return load(false); }
     }
-    freshness(data); acc(data); ourRec(data); draw();
+    freshness(data); acc(data); board(data); ourRec(data); draw();
     const unp = data.unproven || []; $("unproven").innerHTML = unp.length ? `<details class="acc"><summary>Not enough proof yet (${data.unproven_count} legs)</summary><div class="meta">We have no tested chance of our own for these sports or markets yet, so they are not ranked or put in suggested parlays. Shown with the books' number as the only guide, and never removed for a missing price.</div>` + unp.map((p) => `<div class="meta" style="margin:6px 0">${esc(p.pick)} · ${esc(String(p.sport).toUpperCase())} · ${esc(p.matchup)} · books say ${pc(p.p)} · ${p.dk_fanatics ? esc(p.dk_fanatics.label) + " " + am(p.dk_fanatics.price) : "no current DraftKings or Fanatics price"}</div>`).join("") + `</details>` : "";
     $("foot").innerHTML = `<p>The chance is the books' consensus with the margin taken out, the most accurate number we have measured. Our sim, recent form, matchup, minutes and rest did not beat it on games they had not seen (NBA props, 14,000 graded), so they are not in the chance; the sim shows as a cross-check flag. "Estimate" marks a chance worked out from alternate-line prices.</p>
       <p>Legs in different games multiply. Legs in one game are multiplied too and labelled an estimate. Legs that repeat or fight each other (two legs on one player, two game lines in one game) are never suggested together. Games that have started never show here.</p>`;
