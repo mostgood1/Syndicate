@@ -15,6 +15,12 @@ def live_sources(sport: str = "nfl", fetch_tonight: bool = False) -> Sources:
     """Worker-side: the in-play grid, ESPN game state through the app's own reader, nflverse pregame line."""
     from syndicate.features.scenario.pregame import lookup
     grid, meta = mk.latest_inplay_grid(sport)
+    if sport == "nba":
+        if not fetch_tonight:       # web path: the app's own stored NBA live state, no network
+            from syndicate.features.scenario import nba_live
+            return Sources(grid=grid, state_for=nba_live.stored_state_for, pregame_for=lambda g: None, index=A._index(sport), now=time.time())
+        from syndicate.features.scenario import nba_live
+        return Sources(grid=grid, state_for=nba_live.state_for, pregame_for=nba_live.pregame_for, index=A._index(sport), now=time.time())
 
     def state_for(game):
         raw = st.nfl_game_state(game["home"], game["away"])

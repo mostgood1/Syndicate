@@ -14,22 +14,23 @@ from typing import Any
 
 from syndicate.features.scenario import market as mk
 from syndicate.features.scenario import state as st
-from syndicate.features.scenario.parse import PERIOD_LABEL, PERIOD_WINDOW_NFL, Parsed, parse
+from syndicate.features.scenario.parse import PERIOD_LABEL, PERIOD_WINDOW_NFL, Parsed, parse, windows
 from syndicate.features.scenario.similar import Index, load_index, similar, window_target
 from syndicate.features.scenario.teams import find_teams
 
-SUPPORTED_SIM = {"nfl"}
+SUPPORTED_SIM = {"nfl", "nba"}
 FRESH_SECONDS = 120.0
 MIN_ESS = 25.0
 MIN_EDGE = 0.05
 MAX_MODEL_VS_MARKET = 0.12
-LEAGUE_PRE_TOTAL = {"nfl": 45.0}
+LEAGUE_PRE_TOTAL = {"nfl": 45.0, "nba": 225.0}
 # Pre-registered test (scripts/backtest_scenario_vs_live_market.py, 88 recorded NFL games, 2026-12-25): the lean rule did not
 # beat the market's own de-vigged chance (lean subset hit 46% / 50% vs 50% implied), so LEANS ARE OFF. The model's view is
 # still shown; it is never called a recommendation. Flip only after the same test passes on more recorded games.
 LEANS_ENABLED = False
 # the only record any "view" has against live prices (scripts/backtest_scenario_vs_live_market.py, 88 recorded games, 2026-12-25)
-VIEW_RECORD = {"bets": 44, "won_pct": 48, "text": "Unproven: 44 past views at 5-12 points from the market, 48% won (50% needed)."}
+VIEW_RECORD = {"nfl": {"text": "Unproven: 44 past views at 5-12 points from the market, 48% won (50% needed)."},
+               "nba": {"text": "Unproven: 179 past views at 5-12 points from the market, 50% won (50% needed)."}}
 RECOMMENDATION_RULES = (
     "Lean only if: the market is a total; the quote is at most 2 minutes old (or typed by you); at least "
     "25 effective similar games; our chance beats the price's break-even by 5+ points; and we are within 12 "
@@ -133,7 +134,8 @@ def _pick_game(parsed: Parsed, evs: list[dict]) -> tuple[dict | None, list[dict]
 def _window_known(period: str, side: str, summary: dict, t: int, home_pts: int, away_pts: int,
                   by_h: list, by_a: list) -> tuple[int | None, str | None]:
     """Points `side` already scored inside the window, or (None, why)."""
-    ws, we = PERIOD_WINDOW_NFL[period]
+    length = int(summary.get("length") or 3600)
+    ws, we = windows(length)[period]
     if t <= ws:
         return 0, None
 
@@ -147,7 +149,7 @@ def _window_known(period: str, side: str, summary: dict, t: int, home_pts: int, 
         if period == "full":
             return tot
         if period == "h1":
-            return tot if t <= 1800 else n(by[:2]) if len(by) >= 2 else None
+            return tot if t <= length // 2 else n(by[:2]) if len(by) >= 2 else None
         if period == "h2":
             if len(by) >= 2:
                 return tot - n(by[:2])
@@ -447,7 +449,7 @@ def _recommend(p_over, quote, sim, parsed, period, scope, known, line, sport):
     best = max(priced, key=lambda c: c["edge"])
     out["side"] = best["side"]
     out["our_view"] = {"side": best["side"], "p": round(best["p"], 3), "market_p": None if best["fair"] is None else round(best["fair"], 3),
-                       "price": best["price"], "worst_price": worst_price(best["p"]), "confidence": VIEW_RECORD["text"]}
+                       "price": best["price"], "worst_price": worst_price(best["p"]), "confidence": VIEW_RECORD.get(sport, VIEW_RECORD["nfl"])["text"]}
     out["edge_pp"] = round(best["edge"] * 100, 1)
     out["price"] = best["price"]
     reasons = []
@@ -465,7 +467,7 @@ def _recommend(p_over, quote, sim, parsed, period, scope, known, line, sport):
     if not LEANS_ENABLED:
         out["model_view"] = {"side": best["side"], "p": round(best["p"], 3), "price": best["price"], "edge_pp": round(best["edge"] * 100, 1)}
         out["reasons"] = [f'the model favours {best["side"]} ({best["p"] * 100:.0f}% vs {american_to_prob(best["price"]) * 100:.0f}% break-even at {_fmt_price(best["price"])}), '
-                          "but leans are switched off: on 88 recorded live games its 5-12 point disagreements with the market won 46% of the time against 50% implied"]
+                          "but leans are switched off: " + VIEW_RECORD.get(sport, VIEW_RECORD["nfl"])["text"].replace("Unproven: ", "its record against recorded live prices is ")]
         return out
     out["action"] = "LEAN " + best["side"].upper() + " (untested against live prices)"
     out["reasons"] = [f'{best["p"] * 100:.0f}% vs {american_to_prob(best["price"]) * 100:.0f}% break-even at {_fmt_price(best["price"])}']
@@ -474,15 +476,16 @@ def _recommend(p_over, quote, sim, parsed, period, scope, known, line, sport):
 
 def _what_changes(idx, dist_for, home, away, t, we, h, a, known, line, scope, period, clock_s, p_now):
     out = []
+    swing, swing_name = (7, "a touchdown") if idx.length == 3600 else (8, "an 8-0 run")
 
     def p_for(hh, aa, tt, extra_known=0):
         d = dist_for(hh, aa, tt)
         return d.p_over(line - known - extra_known)
     # next score swings (touchdown ~7)
     if scope in ("total", "home"):
-        out.append({"event": f"{home} score a touchdown next", "p_over": round(p_for(h + 7, a, t, 7 if scope in ("total", "home") else 0), 3)})
+        out.append({"event": f"{home} score {swing_name} next", "p_over": round(p_for(h + swing, a, t, swing if scope in ("total", "home") else 0), 3)})
     if scope in ("total", "away"):
-        out.append({"event": f"{away} score a touchdown next", "p_over": round(p_for(h, a + 7, t, 7), 3)})
+        out.append({"event": f"{away} score {swing_name} next", "p_over": round(p_for(h, a + swing, t, swing), 3)})
     dt = min(600, max(60, we - t - 60))
     if t + dt < we:
         tt = t + dt
@@ -498,7 +501,7 @@ def _script(used, home, away, by_h, by_a, pre_total, t, h, a, live):
         qs = " ".join(f'Q{i + 1} {(by_a[i] if i < len(by_a) else "-")}-{(by_h[i] if i < len(by_h) else "-")}' for i in range(max(len(by_h), len(by_a))))
         lines.append(f"By quarter ({away}-{home}): {qs}.")
     if t > 0:
-        exp = pre_total * t / 3600.0
+        exp = pre_total * t / float(used.get("length") or 3600)
         diff = h + a - exp
         lines.append(f"Scoring pace: {h + a} points vs about {exp:.1f} expected by now from a {pre_total:g} pregame total ({'ahead of pace by ' + format(abs(diff), '.1f') if diff > 1 else 'behind pace by ' + format(abs(diff), '.1f') if diff < -1 else 'right on pace'}).")
     if used.get("down_distance"):
