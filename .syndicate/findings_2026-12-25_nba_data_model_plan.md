@@ -107,3 +107,22 @@ Grade A (MAE of minutes, note vs the player's last-10 mean; PASS needs >=10% les
 Grade B (2026-27; share of the claimed stat shift already in the consensus line, relative to the player's last-10 average; room only if the upper end is under 0.70):
 - Minutes shift: dev 0.73 [0.64, 0.84], check 0.81 [0.53, 1.11]. All notes: dev 0.64 [0.56, 0.73], check 0.75. Role change dev 0.57 [0.43, 0.71], check 0.84. The line moves only 0.04-0.14 of the claim during the day, so the news is in the line before the first capture.
 - Verdict: **the scout is right about minutes shifts, and the line already knows**. No kind of note has shown room for a bet.
+
+
+## Addendum 2026-12-25 (07:20Z): live notes tested on past games (WRITTEN BEFORE ANY RESULT IS READ)
+
+Data: `~/nba_history/events/nba_events_<season>.csv.gz` (play-by-play: kind, sec_elapsed, players, score; fouls carry `(P<n>.T<m>)` = the player's own foul count), `stints_bulk/stints_<season>.csv.gz` (lineup of five per team stint with start/end second), `coaching/nba_coaching_team_game.csv.gz` (prior_* columns only). Regular season only (`phase == reg`); regulation seconds only (0..2880; overtime minutes are not part of any claim). Fit seasons 2019-20..2022-23; TEST 2023-24 and 2024-25 with no refit; 2025-26 reported as a labelled extra; 2026-27 untouched.
+
+**Expected minutes** = the player's average over his previous 10 games (stint minutes, any season, at least 5 games). No expected-minutes feed exists in the history, so this is both "expected minutes" and the fallback.
+
+**Baselines** at trigger second t, for the minutes a player has left in regulation: (A) expected minutes x (2880 - t) / 2880; (B) pace so far = minutes so far x (2880 - t) / t.
+
+**Triggers (first time per game, team or player):**
+- F foul trouble, per starter (in the first stint of the game): his 2nd foul if it falls in Q1 (second <= 720); his 3rd foul if before halftime (second < 1440); his 4th foul if before the end of Q3 (second < 2160). Trigger second = that foul. If a player meets more than one, the earliest. Claim: his remaining regulation minutes = baseline A x ratio fitted per foul count on the fit seasons (ratio = sum actual / sum baseline A). Foul 2, 3, 4 are also shown separately (labelled extra).
+- R short rotation, per team at second 1440: 8 or fewer players with 4+ minutes so far. Claim: the sum of the starters' second-half minutes = baseline A x fitted ratio.
+- I early injury proxy, per player: expected minutes >= 15, leaves the floor before second 2160, has been out 300 seconds without returning (trigger second = exit + 300), has fewer than 4 fouls, and the lead is under 20. (Injury exits are not marked in the play-by-play; this is the stated proxy and it also catches ordinary long rests, which is part of what is being tested.) Claim: each teammate with expected >= 15 gets baseline A + alpha x (the exited player's baseline A left) x (teammate's expected / sum of eligible teammates' expected), alpha fitted on the fit seasons by least squares. The on/off file (`nba_teammate_onoff.csv.gz`) holds rates, not minutes, so it is NOT used for the minutes claim.
+- B blowout, per team: lead of 20 or more (either side) with 9:00 or less left in Q4 (second >= 2340), first time. Claim: the sum of the starters' remaining minutes = baseline A x fitted ratio.
+
+**Error and pass rule.** Per trigger: absolute error of the claim, of baseline A, of baseline B (for F per player; for R and B on the starters' summed minutes; for I the mean absolute error over the eligible teammates). A claim PASSES only if its MAE is at least 10% below BOTH baselines, the game-clustered bootstrap interval of each difference (corrected for 4 tests: 98.75% interval) is above 0, and there are at least 300 triggers over at least 100 games in the test seasons. Fewer triggers/games = "not enough to tell". Every cut tried is reported (seasons, foul counts, extras).
+
+**Labelled extra (not the main test):** does the team's own prior habit (`prior_f2_bench_rate`, `prior_f3_bench_rate`, only where `n_prior_games` >= 10) improve the foul note over the league ratio? A least-squares ratio = a + b x rate fitted on the fit seasons for foul 2 and 3, compared on the same test triggers.
