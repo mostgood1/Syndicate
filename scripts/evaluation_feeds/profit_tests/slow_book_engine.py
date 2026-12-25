@@ -28,6 +28,13 @@ def pair(ev,book,mk,t,L):
         a=ev.asof(book,mk,'home',t); b=ev.asof(book,mk,'away',t)
         if not a or not b or a[0]!=L or b[0]!=-L: return None
     x,y=imp(a[1]),imp(b[1]); return x/(x+y)
+def members(ev,books,mk,t,L,excl):
+    out=[]
+    for b in books:
+        if b==excl or b in EXCH: continue
+        if pair(ev,b,mk,t,L) is not None:
+            a=ev.asof(b,mk,SIDES[mk][0],t); bb=ev.asof(b,mk,SIDES[mk][1],t); out.append((b,max(a[2],bb[2])))
+    return out
 def consensus(ev,books,mk,t,L,excl):
     ps=[p for b in books if b!=excl and b not in EXCH for p in [pair(ev,b,mk,t,L)] if p is not None]
     return (sum(ps)/len(ps),len(ps)) if len(ps)>=3 else (None,len(ps))
@@ -70,11 +77,17 @@ for fn in sorted(glob.glob(f'{WD}/part/{sp}/*.tsv')):
                         if ref is None: stats['no_ref']+=1; continue
                         # extra reading for the audit: did S record ANYTHING for this event after the flag?
                         later=[t for k,v in ev.h.items() if k[0]==S for t in v[0][-1:]]
-                        rec={'sp':sp,'mode':mode,'eid':eid,'home':home,'away':away,'ct':commence,'t':tt,'mk':mk,'L':L,'sel':sel,'S':S,'pxA':price,'f_now':fnow,'f_old':fold,'fref':ref if si==0 else 1-ref,'nb':nn,'nxt':nxt[0] if nxt else 'none','pxB':nxt[1] if nxt else None,'tB':nxt[2] if nxt else None,'S_last_any_so_far':max(later) if later else None,'tbA':(a[3] if si==0 else b[3]),'tcapA':(a[2] if si==0 else b[2])}
+                        mnow=members(ev,books,mk,tt,L,S); mold=members(ev,books,mk,tt-W,L,S); mref=members(ev,books,mk,commence if mode=='pre' else tt+300,L,S)
+                        extra={'now_books':sorted(b for b,_ in mnow),'old_books':sorted(b for b,_ in mold),'ref_n':len(mref),'ref_newest_t':max(t for _,t in mref),'ref_oldest_t':min(t for _,t in mref),'now_newest_t':max(t for _,t in mnow)}
+                        rec={**extra,'sp':sp,'mode':mode,'eid':eid,'home':home,'away':away,'ct':commence,'t':tt,'mk':mk,'L':L,'sel':sel,'S':S,'pxA':price,'f_now':fnow,'f_old':fold,'fref':ref if si==0 else 1-ref,'nb':nn,'nxt':nxt[0] if nxt else 'none','pxB':nxt[1] if nxt else None,'tB':nxt[2] if nxt else None,'S_last_any_so_far':max(later) if later else None,'tbA':(a[3] if si==0 else b[3]),'tcapA':(a[2] if si==0 else b[2])}
                         out.write(json.dumps(rec)+'\n')
         bucket={}; cur=None; Slast=collections.defaultdict(float)
+        # BUG FIX 2026-12-25 (found by reading flags by hand): the first version added rows to `ev` while replaying, so the
+        # "next quote" and the "closing consensus" could only see rows up to the flag time. Load the whole event first;
+        # every lookup below is as-of a time, so the replay order does not change what a flag can see at its own time.
         for t,tb,c,h_,a_,book,mk,sel,line,price in rows:
             ev.add(t,tb,book,mk,sel,line,price); Slast[book]=t
+        for t,tb,c,h_,a_,book,mk,sel,line,price in rows:
             if (mode=='pre' and t>=commence-300) or (mode=='live' and t<commence) or mk not in SIDES: continue
             if mk=='totals' and sel not in('over','under'): continue
             L=None if mk=='h2h' else (-line if (mk=='spreads' and sel=='away' and line is not None) else line)
