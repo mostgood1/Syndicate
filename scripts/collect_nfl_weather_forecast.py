@@ -33,7 +33,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 GAMES = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
-UA = "syndicate-research-collector/1.0"
+UA = "research-collector/1.0"
 ET = ZoneInfo("America/New_York")
 # home team -> (lat, lon), current home stadium (city-level accuracy is enough for a forecast grid)
 STADIUMS = {
@@ -54,6 +54,14 @@ def get(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/geo+json, text/csv, */*"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         return resp.read()
+
+
+def nws_hourly(lat: float, lon: float, pause: float) -> dict:
+    """The NWS hourly forecast properties for a point (two requests, each preceded by ``pause`` seconds)."""
+    time.sleep(pause)
+    point = json.loads(get(f"https://api.weather.gov/points/{lat},{lon}"))["properties"]["forecastHourly"]
+    time.sleep(pause)
+    return json.loads(get(point))["properties"]
 
 
 def main() -> int:
@@ -80,10 +88,7 @@ def main() -> int:
             continue  # indoors, unknown, or a neutral/foreign site (location Neutral)
         lat, lon = STADIUMS[home]
         try:
-            time.sleep(args.pause)
-            point = json.loads(get(f"https://api.weather.gov/points/{lat},{lon}"))["properties"]["forecastHourly"]
-            time.sleep(args.pause)
-            fc = json.loads(get(point))["properties"]
+            fc = nws_hourly(lat, lon, args.pause)
             fails = 0
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as exc:
             fails += 1
