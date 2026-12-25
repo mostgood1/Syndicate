@@ -21,6 +21,7 @@ Presence at 02:40Z (ESPN box, halftime): Schultz has NO target, reception or oth
 ## GRADES, final HOU 17 PHI 13 (ESPN Final, graded 04:20Z)
 - Ticket SHOWN (swap B, min +300): Schultz u1.5 rec = 0 (1 target) WIN; Collins u5.5 rec = 3 WIN; McKee u0.5 INT = 0 WIN. **TICKET WON.** Schultz played: 1 target, 0 catches.
 - Ticket A: Marks u3.5 rec = 2 WIN; Collins WIN; McKee WIN. **WON.**
-- 02:16Z hand-made: Stroud u0.5 INT = 0 WIN; McKee u0.5 pass TD = 0 WIN; Marks u1.5 rec = 2 LOSS. **LOST** on Marks (his 2 catches came by halftime; the leg was already dead at the 02:16Z quote only if 2 rec were counted: he had 0 at the first read and 2 at 02:15Z).
-- Parlay thread's: McKee u0.5 pass TD = 0 WIN; Stroud u5.5 rush att = 5 WIN; Dillon u6.5 rush att = 14 LOSS. **LOST** on Dillon (14 carries).
-Leg record: 11 of 12 legs listed won except 2 losses (Marks u1.5 rec, Dillon u6.5 rush att). Small sample, one game; says nothing about edge over the market.
+- 02:16Z hand-made: Stroud u0.5 INT = 0 WIN; McKee u0.5 pass TD = 0 WIN; Marks u1.5 rec = 2 LOSS (0 catches at the 02:15Z read, 2 by halftime). **LOST.**
+- Parlay thread's: McKee u0.5 pass TD = 0 WIN; Stroud u5.5 rush att = 5 WIN; Dillon u6.5 rush att = 14 LOSS (14 carries). **LOST.**
+- Swap leg not on a ticket: Hutchinson u2.5 rec = 3 (6 targets) would have LOST.
+Nine distinct legs: 7 won, 2 lost (Marks u1.5 rec, Dillon u6.5 rush att). Two of four tickets won. One game says nothing about edge over the market.
