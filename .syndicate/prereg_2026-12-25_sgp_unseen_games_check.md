@@ -30,3 +30,10 @@ Cause: the books' no-vig over probability is biased high on these markets (actua
 so y = 1[AB] - pA*pB is negative everywhere and says nothing about dependence. The file's own fit removes this with within-cell marginal recalibration. Same here:
 - Each leg's p gets a logit shift per market, estimated on the EARLIER half of the unseen games (by kickoff) so that mean(p) = actual over rate.
 - Pairs are scored on the LATER half only (no outcome from a scored pair is used to calibrate it). Everything else in the rule is unchanged.
+
+## Amendment A2 (written after the A1 NBA read; the A1 read is superseded)
+A1's marginal check on the later half showed the over rates DRIFTED from the earlier half: assists +3.1 pts above the calibrated p, PA +2.4, PR +2.4, PRA +2.5, others under 1.
+That drift alone predicts a lift of about +0.026 in the both-over rate of AST~PR pairs (observed +0.027), so A1's "REAL" teammate/opponent assist cells are artifacts of drift, not dependence.
+Fix: the per-market logit shift is fitted on ALL unseen games' legs of that market (marginals only, one parameter per market, as the file's own fit does within-cell) and every unseen game
+is scored. A pair's joint outcome never enters the shift. The leakage this allows (a market's overall over rate, not any pair's dependence) is stated here. The slope statistic,
+bootstrap, Holm and reading rules are unchanged.

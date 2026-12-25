@@ -69,7 +69,7 @@ games.sort(key=lambda x:x[0]); half=len(games)//2
 def logit(p): return np.log(p/(1-p))
 shift={}
 early=collections.defaultdict(list)
-for c,e,gl in games[:half]:
+for c,e,gl in games:
     for r,t,o in gl: early[CODE[r['m']]].append((r['p'],o))
 for m,v in early.items():
     p=np.array([x[0] for x in v]); o=np.mean([x[1] for x in v]); lo,hi=-3.0,3.0
@@ -78,9 +78,11 @@ for m,v in early.items():
         if (1/(1+np.exp(-(logit(p)+mid)))).mean()>o: hi=mid
         else: lo=mid
     shift[m]=(lo+hi)/2
-print('logit shift per market (earlier half, %d games):'%half,{k:round(v,3) for k,v in shift.items()},'| scored games:',len(games)-half)
-for c,e,gl in games[half:]:
+print('logit shift per market (ALL unseen games, A2; %d games):'%len(games),{k:round(v,3) for k,v in shift.items()},'| scored games:',len(games))
+late=collections.defaultdict(list)
+for c,e,gl in games:
     pl=[(r,t,o,1/(1+np.exp(-(logit(r['p'])+shift.get(CODE[r['m']],0.0))))) for r,t,o in gl]
+    for r,t,o,pc in pl: late[CODE[r['m']]].append((pc,o))
     for (r1,t1,o1,pa),(r2,t2,o2,pb) in itertools.combinations(pl,2):
         if nm(r1['pl'])==nm(r2['pl']): rel='same_player'
         else: rel='teammate' if t1==t2 else 'opponent'
@@ -90,6 +92,7 @@ for c,e,gl in games[half:]:
         if cell is None: cnt['pair with no file cell']+=1; continue
         p11=phi2(pa,pb,cell['rho']); ind=pa*pb; y=o1*o2-ind; d=p11-ind
         x=pairs[key][e]; x[0]+=1; x[1]+=d*y; x[2]+=d*d; x[3]+=o1*o2; x[4]+=p11; x[5]+=ind
+print('LATE-HALF marginal check (mean calibrated p vs actual over rate):',{k:(round(float(np.mean([x[0] for x in v])),3),round(float(np.mean([x[1] for x in v])),3)) for k,v in late.items()})
 print(dict(cnt))
 rng=np.random.default_rng(7); rows=[]
 for key,G in pairs.items():
