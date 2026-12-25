@@ -13,3 +13,11 @@ Consensus = mean of >= 3 OTHER books' last quotes before start. Signal: DraftKin
 PASS: return lower bound > 0 with >= 100 bets. Split small-conference (neither team in ACC, Big 12, Big Ten, SEC, Big East) reported beside it. Same rule on full-game lines as the comparison.
 ## Forward rule registered from batch 1 (graded once with the 01-05 grade)
 S2X: an S2 flag (raw gap >= 10, quote <= 30 s, first sighting) where DraftKings or Fanatics, at the first poll >= 30 s later, shows the flagged line or better for the flagged team. Bet at that price. Slates 12-22..01-04. PASS: return > 0 with 95% lower bound > 0 on >= 60 games; FAIL: upper bound < +2%; otherwise OPEN, repeat weekly to 02-01. B1X: the same for B1.
+
+## Added after batch 2 results, before the results below
+### A2. Same price-anchor test on the other live models (written before any was run)
+nba, nfl, ncaaf; full spreads and totals = 6 tests. Same snapshot, price and fit rules as A; sd (margin/total) nba 12/18 over 48 min, nfl 13/13 and ncaaf 16/16 over 60 min. Train = slates before 2026-11-22, test = 11-22..12-21. Same pass rule, Holm over 6.
+A price counts only if re-recorded within 20 s of the poll ("fresh"): batch 1 showed that a price the log leaves standing can be a closed market, and those look falsely good.
+### Forward rule W1 (women's live totals, start-from-the-price), graded 01-05 and weekly to 02-01
+wncaab full totals; first ledger row per 4-minute block with state age <= 120 s; |x| >= 0.5 (definition in A); bet the model's side at DraftKings at the first poll >= 30 s later, only if DraftKings' line is
+fresh (<= 20 s) or named for that line in `books_key` of a ledger row 20 s before to 75 s after the poll. Slates from 12-22. PASS: return > 0 with 95% lower bound > 0 on >= 100 games; FAIL: upper bound < +2%; OPEN otherwise.
