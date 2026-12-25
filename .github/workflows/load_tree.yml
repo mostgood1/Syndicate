@@ -1,0 +1,50 @@
+# The full suite on the tree a laptop load would PRODUCE (the live base + the bundle's files), not on main.
+# `scripts/laptop_load_manifest.py` refuses a bundle unless the job `load-tree` is green on the exact commit it loads.
+# Triggers ONLY when loads/** changes (a PR adding a bundle, or that merge on main) or by hand, so an ordinary PR pays nothing.
+# Safety (public repo): `pull_request` (never pull_request_target), read-only token, no secrets, no checkout credentials kept.
+# Reviewed and adapted from the live rail owner's scripts/ci_proposed/load_tree.yml.txt (PR 443) by the ledger/CI owner 2026-12-25:
+# added permissions, persist-credentials, concurrency, workflow_dispatch; dropped the script and workflow paths from the PR trigger
+# (an edit to the script alone adds no manifest, so `assemble` would fail the job red for nothing).
+name: load-tree
+on:
+  pull_request:
+    branches: [main]
+    paths: ['loads/**']
+  push:
+    branches: [main]
+    paths: ['loads/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-tree-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  load-tree:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Assemble the tree that would run after the load
+        run: |
+          python scripts/laptop_load_manifest.py assemble HEAD "$RUNNER_TEMP/tree" || {
+            echo "this commit adds no loads/<name>/manifest.json, it is malformed, or a bundle file does not match its new_sha256"; exit 1; }
+      - name: Install dependencies (from the assembled tree's own pins)
+        working-directory: ${{ runner.temp }}/tree
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install "$(grep -E '^pytest>' requirements-dev.txt)"
+          pip install "$(grep -E '^pytest-xdist' requirements-dev.txt)"
+      - name: Full pytest suite on the assembled tree (no new failures vs its own baseline)
+        working-directory: ${{ runner.temp }}/tree
+        run: python scripts/pytest_baseline.py --runnable -- tests/ -n auto --dist=loadscope
