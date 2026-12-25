@@ -46,6 +46,41 @@ def form() -> dict:
     return json.loads((DATA / "nfl_player_form.json").read_text(encoding="utf-8"))
 
 
+def _json(name: str) -> dict:
+    try:
+        return json.loads((DATA / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+@lru_cache(maxsize=1)
+def role_matches() -> dict:
+    return _json("nfl_role_matches.json").get("players") or {}
+
+
+@lru_cache(maxsize=1)
+def method_test() -> dict:
+    return _json("nfl_method_test.json").get("results") or {}
+
+
+SHARED_KEY = {"rec": "WR:receptions>=", "att": "QB:attempts>=", "car": "RB:carries>=", "rush_yds": "RB:rushing_yards>="}
+SHAVE_AT = 0.70
+
+
+def test_record(stat: str, line: float) -> str | None:
+    """The shared table's test record for this stat, at the tested line nearest the leg (2025 and 2026 weeks 1-15, never fitted on)."""
+    pre = SHARED_KEY.get(stat)
+    rows = [(abs(float(k[len(pre):]) - math.ceil(line)), v) for k, v in method_test().items() if pre and k.startswith(pre)]
+    if not rows:
+        return None
+    _, r = min(rows, key=lambda x: x[0])
+    use = "mine" if stat in ("att", "car") else "theirs"
+    n, called, hit = r.get(f"{use}_pred>=70_n"), r.get(f"{use}_pred>=70_called"), r.get(f"{use}_pred>=70_hit")
+    if not n:
+        return None
+    return f"tested on {r['test_rows']:,} games of 2025-26 weeks 1-15 it never saw: when it called 70% or more it said {round(called * 100)}% and hit {round(hit * 100)}% ({n} calls)"
+
+
 @lru_cache(maxsize=1)
 def team_form() -> dict:
     try:
@@ -175,16 +210,58 @@ def matched_chance(player: dict, stat: str, side: str, line: float, window: str 
     b = min(tab["bins"], key=lambda b: 0 if b["lo"] <= pre <= b["hi"] else min(abs(pre - b["lo"]), abs(pre - b["hi"])))
     s = np.array(b["sample"])
     p_over = float((s >= line).mean())
+    method = "bins"
+    rm = role_matches().get(nk(player["name"]), {}).get(stat) if window == "last6" else None
+    if rm:
+        p2 = float((np.array(rm["v"]) >= line).mean())
+        if stat in ("att", "car"):                      # the parlay thread's method won on volume stats (matches recent role)
+            p_over, method = p2, "role"
+        else:                                           # catches and rushing yards: the average of the two methods
+            p_over, method = (p_over + p2) / 2, "blend"
+            if stat == "rec" and p_over >= SHAVE_AT:    # both over-called catches at 70%+ on the unseen weeks
+                p_over -= 0.05 if line >= 3 else 0.03
     ho = tables()["held_out_2025"].get(stat) or {}
     last = player["last"].get(stat, [])
     hit = sum(1 for x in last if x >= line)
     return {"p": p_over if side == "over" else 1 - p_over, "pre": pre, "matched_n": b["n"], "recent_hit": hit, "recent_n": len(last),
-            "held_out_n": ho.get("n"), "held_out_gap": ho.get("max_gap")}
+            "held_out_n": ho.get("n"), "held_out_gap": ho.get("max_gap"), "method": method,
+            "record": test_record(stat, line) if method != "bins" else None}
+
+
+@lru_cache(maxsize=1)
+def margin_resid() -> list:
+    return _json("nfl_margin_resid.json").get("q") or []
+
+
+def spread_chance(leg: dict, offers: list[dict], out: dict) -> dict:
+    """A team at an alternate spread: the market's expected margin (the home spread nearest 50%) plus how far real margins landed from it, 2018-2026."""
+    q = margin_resid()
+    sp = [o for o in offers if o["kind"] == "spread" and o["side"] == "home" and o.get("line") is not None and o.get("p_market") is not None]
+    if not sp or not q:
+        out["strength"] = "judgment: no spread price on the board for this game"
+        return out
+    exact = [o for o in sp if abs(o["line"] - (leg["line"] if leg["home"] else -leg["line"])) < 0.01]
+    if exact:                                          # the book's own price at this exact line: use it, no better than the price
+        out["p_market"] = out["p_ours"] = exact[0]["p_market"] if leg["home"] else 1 - exact[0]["p_market"]
+        out["strength"] = NO_BETTER
+        return out
+    home_line = min(sp, key=lambda o: abs(o["p_market"] - 0.5))["line"]
+    exp_margin = (-home_line) if leg["home"] else home_line
+    res = np.array(q) if leg["home"] else -np.array(q)
+    out["p_ours"] = float((res + exp_margin + leg["line"] > 0).mean())
+    out["strength"] = f"history: {margin_n()} NFL games since 2018, how far the final margin landed from the market's expected margin; no better than the book's own price at this line"
+    return out
+
+
+def margin_n() -> str:
+    return f"{_json('nfl_margin_resid.json').get('n', 0):,}"
 
 
 def leg_chance(leg: dict, offers: list[dict]) -> dict:
     """Our chance for one leg, the price's consensus chance when there is one, and the strength label."""
     out = {"p_ours": None, "p_market": None, "strength": None, "why": None}
+    if leg["kind"] == "spread":
+        return spread_chance(leg, offers, out)
     mk = market_for(leg, offers)
     if mk:
         out["p_market"] = offer_p(mk, leg.get("book"))
@@ -194,7 +271,7 @@ def leg_chance(leg: dict, offers: list[dict]) -> dict:
             m = matched_chance(pl, leg["stat"], leg["side"], leg["line"])
             if m:
                 out.update(p_ours=m["p"], detail=m)
-                out["strength"] = f"tested: players with a similar average, 2025 check on {m['held_out_n']:,} lines, off by at most {round((m['held_out_gap'] or 0) * 100)} points"
+                out["strength"] = (f"tested: {m['record']}" if m.get("record") else f"tested: players with a similar average, 2025 check on {m['held_out_n']:,} lines, off by at most {round((m['held_out_gap'] or 0) * 100)} points")
                 return out
     out["p_ours"] = out["p_market"]
     out["strength"] = NO_BETTER if out["p_market"] is not None else "judgment: no price and no history for this leg"
@@ -346,6 +423,10 @@ def parse_legs(text: str, game_teams: set[str], game: dict | None = None) -> lis
     if game:
         for abbr, name in ((game["home_abbr"], game["home"]), (game["away_abbr"], game["away"])):
             nick = name.split()[-1]
+            sm = re.search(r"\b" + re.escape(nick) + r"s?\s+([+-])\s?(\d{1,2}(?:\.\d)?)\b", t, flags=re.I)
+            if sm and not re.search(r"\d{3}", sm.group(2)):
+                legs.append({"kind": "spread", "player": None, "team": abbr, "stat": "spread", "side": "cover", "line": float(sm.group(1) + sm.group(2)), "home": abbr == game["home_abbr"],
+                             "price": None, "book": None, "source": "named", "team_name": name})
             if re.search(r"\b" + re.escape(nick) + r"s?\s+(?:to\s+)?(?:win|wins|ml|moneyline)\b", t, flags=re.I) or re.search(r"\b(?:win|wins) (?:for )?(?:the )?" + re.escape(nick), t, flags=re.I):
                 legs.append({"kind": "side", "player": None, "team": abbr, "stat": "win", "side": "win", "line": None, "price": None, "book": None, "source": "named", "team_name": name})
     return legs
@@ -366,6 +447,8 @@ def leg_text(leg: dict) -> str:
         return f"{leg['player']} {line} {STAT_LABEL[leg['stat']]}"
     if leg["kind"] == "total":
         return f"game total {leg['side']} {leg['line']:g}"
+    if leg["kind"] == "spread":
+        return f"{leg.get('team_name') or leg.get('team')} {leg['line']:+g}"
     return f"{leg.get('team_name') or leg.get('team')} to win"
 
 

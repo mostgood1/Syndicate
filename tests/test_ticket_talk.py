@@ -128,3 +128,20 @@ def test_endpoint_default_off_then_on(monkeypatch, tmp_path):
 def test_one_sided_price_has_its_cut_removed():
     assert round(T.implied(-1100), 3) == 0.917 and round(T.fair_from(-1100), 3) == 0.873
     assert round(T.fair_from(-1100, +650), 3) == 0.873                      # both sides shown: the exact de-vig
+
+
+def test_alternate_spread_leg_and_shared_table_rules():
+    spread_offer = {"kind": "spread", "side": "home", "line": -3.5, "p_market": 0.50, "prices": {}}
+    offers = OFFERS + [spread_offer]
+    r = T.talk("Watson 3+, under 57, Bears +3.5", T.new_state(GAME), offers, STORY, GAMES)
+    kinds = sorted(l["kind"] for l in r["state"]["legs"])
+    assert kinds == ["player", "spread", "total"]
+    sp = [l for l in r["state"]["legs"] if l["kind"] == "spread"][0]
+    x = T.leg_chance(sp, offers)
+    assert 0.66 < x["p_ours"] < 0.76 and "NFL games since 2018" in x["strength"]
+    # shared table: catches are the average of two methods, minus 3 points at 70%+ for 3+, and carries/attempts use the role method
+    w = T.form()["players"][T.nk("Christian Watson")]
+    m3 = T.matched_chance(w, "rec", "over", 2.5)
+    assert m3["method"] == "blend" and "never saw" in m3["record"]
+    q = T.matched_chance(T.form()["players"][T.nk("Caleb Williams")], "att", "over", 27.5)
+    assert q["method"] == "role"
