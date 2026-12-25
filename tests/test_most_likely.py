@@ -500,3 +500,11 @@ def test_boost_break_even_price_is_before_the_boost():
     assert ml.decimal_to_american_str(ml.boost_break_even_decimal(0.267, 0.25)) == "+220"
     # a +110 ticket boosted 25% shows +138
     assert ml.decimal_to_american_str(ml.boosted_decimal(2.10, 0.25)) == "+138"
+
+
+def test_out_needs_two_sources_and_ignores_core_roster_flag():
+    r = ml.resolve_out({"espn_injuries": {"Kaleb Johnson", "Jager Burton"}, "packers_report": {"Kaleb Johnson"},
+                        "espn_core_roster_didNotPlay": {"Colston Loveland", "Kaleb Johnson"}})
+    assert r[ml._player_key("Kaleb Johnson")] == "out"
+    assert r[ml._player_key("Jager Burton")] == "unconfirmed"
+    assert ml._player_key("Colston Loveland") not in r

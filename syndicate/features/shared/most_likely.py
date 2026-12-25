@@ -742,6 +742,22 @@ def decimal_to_american_str(dec: float) -> str:
     return f"{round(-100 / (dec - 1))}"
 
 
+# Sources that say "inactive/out" in a pre-game feed. ESPN's core roster `didNotPlay` flag is NOT one of them: on 2026-12-25 it marked Loveland, Gordon, Phillips
+# and Banks inactive for Packers-Bears when the injury feed and the broadcast did not. Use team or league reports and ESPN's injury feed.
+OUT_SOURCES_NOT_ALLOWED = frozenset({"espn_core_roster_didNotPlay"})
+
+
+def resolve_out(reports: dict[str, set[str]]) -> dict[str, str]:
+    """A player counts as OUT only when two allowed sources both list him; one source gives "unconfirmed". `reports` maps source name -> player keys."""
+    seen: dict[str, set[str]] = {}
+    for source, names in reports.items():
+        if source in OUT_SOURCES_NOT_ALLOWED:
+            continue
+        for n in names:
+            seen.setdefault(_player_key(n), set()).add(source)
+    return {n: ("out" if len(src) >= 2 else "unconfirmed") for n, src in seen.items()}
+
+
 def boosted_decimal(dec: float, boost: float) -> float:
     """A profit boost multiplies the PROFIT: (dec - 1) * (1 + boost) + 1."""
     return 1 + (dec - 1) * (1 + boost)
