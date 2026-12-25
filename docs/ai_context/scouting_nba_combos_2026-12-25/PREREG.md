@@ -35,3 +35,10 @@ Question 2: does it beat the closing line where a line exists? (Minutes are not 
 One simple model that finds combinations itself (gradient-boosted trees with depth 2, same features), judged on the same unseen 2025-26 games against the singles model. If nothing passes, it is not run, because there would be nothing for it to be compared against and the search itself costs a multiple-comparison penalty.
 
 Memory: single process, under 1 GB, one job at a time (NBA recorder runs from 16:50Z).
+
+## Amendment 1 (written 2026-12-25 before any model was run)
+Reason: the 2025-26 and 2026-27 lineup files use ESPN player ids and there is no id-to-name table for them, so the injury-report names cannot be joined; the rest and coaching files also key differently. Rather than guess a mapping:
+- Fit 2023-24 (all regular-season dates). Choose: 2024-25 games dated before 2025-02-01. Test: 2024-25 games dated 2025-02-01 or later, no refit. 2025-26 and 2026-27 are NOT RUN in this note.
+- The error is measured only on the player-games where BOTH flags of the combination are on (the only rows where a product term can change anything). "Affected player-games" and games are counted on that same set. Minimums for PASS become 600 affected player-games and 150 games in the test split (the period is half a season).
+- Combinations 5 and 6 apply to starters only (prior-10 mean >= 28 minutes). Combination 7's "top quintile" and 3's "short rotation <= 8" use fixed cutoffs from the 2023-24 distribution (reported in the results), not the season's own.
+- Injury names are matched to player ids by exact lowercase name after removing punctuation and suffixes; the match rate is reported. Where a team has no report row for a date, nobody on it counts as out.
