@@ -172,3 +172,14 @@ Foul trouble (942 triggers): share of claimed change already in line 60 s later 
 Blowouts: share 0.70 [0.58,0.82]; ANY +2.7 [-0.2,+5.5]; DK 293 bets thin. Watch list only: grade on recorder games under the same rule, no re-cutting old data.
 Caveats: in-play log cadence is minutes, so the 15 s "gone" test is uninformative; hand check showed some first quotes up to 47 min after trigger. D=0 / D=60 checks pending.
 Notes stay usable on the live parlay page to choose/warn on legs, marked "no proven edge".
+
+### D=0 and D=60 checks (15:30Z): same answer as D=30
+Foul trouble share 0.62/0.63; DraftKings -3.2 [-5.4,-1.1] (D0), -3.2 [-5.5,-1.1] (D60); Fanatics -4.4/-4.6; controls -2.8/-2.6 DK. Blowouts thin (DK +2.9 / +1.1, intervals include 0). Foul trouble closed as a betting idea; blowouts watch list only.
+
+## Forward log, injury news (rule written 2026-12-25 15:35Z, before any forward result)
+Why: the past read was thin (335 lines/85 games, DK edge -0.2 [-7.5,+6.9]); a forward test removes any chance that the past cuts were tuned.
+Events: each new Out or Back in the app injury change log (`news/nba/injuries/<date>.jsonl`, events new/changed/cleared) captured from 2026-12-25 15:35Z on, for a player with 15+ minutes a game, game not yet tipped. No other filter.
+Record per event: our capture time, player, claim (out = under, back = over on points/rebounds/assists), each book's first quote after capture, at +60 min and at the last pre-tip quote, and the settled result. Joined from the fleet quote log and box scores, read-only; no new pulls.
+Bet rule: under (Out) or over (Back) at the first quote after capture, one unit per player-market-book, DraftKings and Fanatics reported separately, ANY as a labelled extra.
+Sample: stop at 300 bets across 100 games. Grade once, at that point, game-clustered bootstrap 95% interval, no re-cutting. Also report edge vs own closing no-vig price. Pass = interval above 0 for DraftKings or Fanatics; otherwise closed.
+Betting change: no (research only).
