@@ -10,6 +10,8 @@ row for the two teams, with the report's own stamp, so a backtest can see exactl
     ~/venv/bin/python scripts/collect_nba_injury_report_history.py --start 2025-10-21 --end 2026-04-13 \
         --processed-dir DIR_WITH_rosters_and_player_logs --pdf-dir SCRATCH_DIR --out OUT.csv.gz
 
+Status values include AVAILABLE (a player on the report who is cleared); the production parser drops those, this keeps them.
+
 Output columns: date (game day), team, player, status, injury, source, report (filename), report_et (ET stamp of
 that report, parsed from the filename), tip_utc, knowable_when (=pregame_report), collected_at.
 
@@ -47,6 +49,29 @@ UA = "syndicate-research-collector/1.0"
 
 class Refused(RuntimeError):
     pass
+
+
+_AVAILABLE_LINE = 'df = df[df["status"] != "AVAILABLE"].copy()'
+
+
+def keep_available_rows() -> None:
+    """Make the production parser KEEP "Available" rows for this run (it drops them to keep its own file free of
+    non-injuries). In history, a player listed Questionable and later cleared must differ from one never listed.
+
+    Done by re-compiling the parser's own source with that one filter line removed, and failing loudly if the line
+    is not found, so a refactor of the parser cannot silently turn this into a no-op."""
+    import inspect
+    import textwrap
+
+    import syndicate.features.nba.source_cli.scrapers.injuries as m
+
+    cls = m.NBAOfficialInjuryReportScraper
+    src = textwrap.dedent(inspect.getsource(cls._parse_pdf_rows))
+    if _AVAILABLE_LINE not in src:
+        raise SystemExit("parser no longer has the AVAILABLE filter line; update keep_available_rows()")
+    namespace: dict = {}
+    exec(compile(src.replace(_AVAILABLE_LINE, "pass"), "<parse_pdf_rows_keep_available>", "exec"), vars(m), namespace)
+    cls._parse_pdf_rows = namespace["_parse_pdf_rows"]
 
 
 def games_on(day: date, pause: float) -> list[dict]:
@@ -109,6 +134,7 @@ def main() -> int:
     args = ap.parse_args()
 
     b.MAX_BACK = timedelta(minutes=args.max_back_min)
+    keep_available_rows()
     from syndicate.features.shared.basketball_props_smart_sim import _norm_name_key as norm
 
     parse, names = b.production_parser(args.processed_dir, args.out.parent / "injury_asof_rosters")
