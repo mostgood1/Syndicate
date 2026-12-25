@@ -1,0 +1,67 @@
+"""Most Likely page and API: the props and game lines most likely to hit, ranked by chance and not by EV.
+
+WEB-SAFE and display only (betting change: no). Reads the bounded book-grid artifacts the worker already writes, one sport at a time,
+through `syndicate.features.shared.most_likely`; no simulation. On by default; `SYNDICATE_MOST_LIKELY=off` switches it off.
+"""
+from __future__ import annotations
+
+import os
+from datetime import date, timedelta
+
+from flask import Blueprint, jsonify, render_template, request
+
+most_likely_bp = Blueprint("most_likely", __name__)
+
+
+def _enabled() -> bool:
+    return os.environ.get("SYNDICATE_MOST_LIKELY", "on").strip().lower() not in ("off", "0", "false", "no")
+
+
+def _dates() -> list[str]:
+    from syndicate.features.shared.timezone import central_today_iso
+
+    today = central_today_iso()
+    d = date.fromisoformat(today)
+    return [today, (d + timedelta(days=1)).isoformat()]
+
+
+def _prob(name: str, default: float) -> float:
+    try:
+        value = float(request.args.get(name, default))
+    except (TypeError, ValueError):
+        return default
+    value = value / 100 if value > 1 else value  # 65 and 0.65 both mean 65%
+    return min(max(value, 0.0), 1.0)
+
+
+@most_likely_bp.get("/api/most-likely")
+def most_likely_api():
+    if not _enabled():
+        return jsonify({"enabled": False, "picks": []})
+    from syndicate.features.shared import most_likely as ml
+
+    sport = (request.args.get("sport") or "all").strip().lower()
+    sports = None if sport == "all" else [sport] if sport in ml.SPORTS else []
+    kind = request.args.get("kind", "all") if request.args.get("kind") in ("game", "prop") else "all"
+    books = "any" if request.args.get("books") == "any" else "dk_fanatics"
+    try:
+        limit = int(request.args.get("limit", 150))
+    except ValueError:
+        limit = 150
+    try:
+        payload = ml.most_likely(sports=sports, dates=_dates(), min_prob=_prob("min_prob", ml.DEFAULT_MIN_PROB),
+                                 max_prob=_prob("max_prob", ml.DEFAULT_MAX_PROB), kind=kind, books=books, limit=limit)
+    except Exception as exc:  # a display never 500s: say what failed
+        payload = {"enabled": True, "error": f"{type(exc).__name__}: {exc}"[:200], "picks": []}
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@most_likely_bp.get("/most-likely")
+def most_likely_page():
+    from syndicate.features.shared import most_likely as ml
+
+    html = render_template("most_likely.html", enabled=_enabled(), sports=ml.SPORTS,
+                           default_min=int(ml.DEFAULT_MIN_PROB * 100), default_max=int(ml.DEFAULT_MAX_PROB * 100))
+    return html, 200, {"Cache-Control": "no-store"}

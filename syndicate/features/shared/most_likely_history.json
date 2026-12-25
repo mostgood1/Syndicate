@@ -1,0 +1,272 @@
+{
+ "bands": {
+  "game_alt": [
+   {
+    "hi": 0.5,
+    "hit": 0.2758,
+    "lo": 0.0,
+    "n": 4714,
+    "roi_pct": -5.73,
+    "stated": 0.2952
+   },
+   {
+    "hi": 0.6,
+    "hit": 0.557,
+    "lo": 0.5,
+    "n": 1973,
+    "roi_pct": 3.87,
+    "stated": 0.5531
+   },
+   {
+    "hi": 0.7,
+    "hit": 0.6043,
+    "lo": 0.6,
+    "n": 652,
+    "roi_pct": -2.01,
+    "stated": 0.636
+   },
+   {
+    "hi": 0.8,
+    "hit": 0.748,
+    "lo": 0.7,
+    "n": 504,
+    "roi_pct": 3.29,
+    "stated": 0.745
+   },
+   {
+    "hi": 0.9,
+    "hit": 0.8734,
+    "lo": 0.8,
+    "n": 308,
+    "roi_pct": 7.71,
+    "stated": 0.8346
+   },
+   {
+    "hi": 1.0,
+    "hit": 0.9706,
+    "lo": 0.9,
+    "n": 34,
+    "roi_pct": 7.43,
+    "stated": 0.928
+   }
+  ],
+  "game_main": [
+   {
+    "hi": 0.5,
+    "hit": 0.3515,
+    "lo": 0.0,
+    "n": 1630,
+    "roi_pct": -4.33,
+    "stated": 0.3776
+   },
+   {
+    "hi": 0.6,
+    "hit": 0.4931,
+    "lo": 0.5,
+    "n": 1308,
+    "roi_pct": -2.37,
+    "stated": 0.5219
+   },
+   {
+    "hi": 0.7,
+    "hit": 0.5795,
+    "lo": 0.6,
+    "n": 176,
+    "roi_pct": -7.37,
+    "stated": 0.6452
+   },
+   {
+    "hi": 0.8,
+    "hit": 0.748,
+    "lo": 0.7,
+    "n": 127,
+    "roi_pct": 3.86,
+    "stated": 0.7427
+   },
+   {
+    "hi": 0.9,
+    "hit": 0.7778,
+    "lo": 0.8,
+    "n": 63,
+    "roi_pct": -5.9,
+    "stated": 0.8498
+   },
+   {
+    "hi": 1.0,
+    "hit": 0.9091,
+    "lo": 0.9,
+    "n": 22,
+    "roi_pct": 0.69,
+    "stated": 0.9314
+   }
+  ],
+  "prop": [
+   {
+    "hi": 0.5,
+    "hit": 0.4122,
+    "lo": 0.0,
+    "n": 6820,
+    "roi_pct": -1.07,
+    "stated": 0.428
+   },
+   {
+    "hi": 0.6,
+    "hit": 0.5289,
+    "lo": 0.5,
+    "n": 5048,
+    "roi_pct": 2.37,
+    "stated": 0.5328
+   },
+   {
+    "hi": 0.7,
+    "hit": 0.6489,
+    "lo": 0.6,
+    "n": 917,
+    "roi_pct": 5.09,
+    "stated": 0.6381
+   },
+   {
+    "hi": 0.8,
+    "hit": 0.7541,
+    "lo": 0.7,
+    "n": 305,
+    "roi_pct": 6.3,
+    "stated": 0.7342
+   },
+   {
+    "hi": 0.9,
+    "hit": 0.8571,
+    "lo": 0.8,
+    "n": 7,
+    "roi_pct": 9.34,
+    "stated": 0.8113
+   }
+  ]
+ },
+ "blend": {
+  "nba|game_alt": {
+   "brier_blend": 0.2019,
+   "brier_market": 0.2019,
+   "brier_sim": 0.2019,
+   "gain": 0.0,
+   "gain_ci95": [
+    0.0,
+    0.0
+   ],
+   "n": 6137,
+   "test": 2147,
+   "w": 0.0
+  },
+  "nba|game_main": {
+   "brier_blend": 0.2379,
+   "brier_market": 0.2379,
+   "brier_sim": 0.2379,
+   "gain": 0.0,
+   "gain_ci95": [
+    0.0,
+    0.0
+   ],
+   "n": 314,
+   "test": 97,
+   "w": 0.0
+  },
+  "nba|prop": {
+   "brier_blend": 0.2463,
+   "brier_market": 0.2463,
+   "brier_sim": 0.2461,
+   "gain": 0.0,
+   "gain_ci95": [
+    0.0,
+    0.0
+   ],
+   "n": 7409,
+   "test": 2324,
+   "w": 0.0
+  },
+  "ncaab|game_main": {
+   "brier_blend": 0.2148,
+   "brier_market": 0.2147,
+   "brier_sim": 0.2149,
+   "gain": -0.0001,
+   "gain_ci95": [
+    -0.001,
+    0.0005
+   ],
+   "n": 944,
+   "test": 290,
+   "w": 0.65
+  },
+  "ncaaf|game_main": {
+   "brier_blend": 0.2443,
+   "brier_market": 0.2443,
+   "brier_sim": 0.2534,
+   "gain": 0.0,
+   "gain_ci95": [
+    0.0,
+    0.0
+   ],
+   "n": 727,
+   "test": 251,
+   "w": 0.0
+  },
+  "nfl|game_main": {
+   "brier_blend": 0.2257,
+   "brier_market": 0.2302,
+   "brier_sim": 0.2231,
+   "gain": 0.0045,
+   "gain_ci95": [
+    -0.0025,
+    0.0102
+   ],
+   "n": 208,
+   "test": 71,
+   "w": 0.2
+  },
+  "nfl|prop": {
+   "brier_blend": 0.2491,
+   "brier_market": 0.2484,
+   "brier_sim": 0.2688,
+   "gain": -0.0006,
+   "gain_ci95": [
+    -0.002,
+    0.0007
+   ],
+   "n": 1070,
+   "test": 438,
+   "w": 0.1
+  },
+  "nhl|prop": {
+   "brier_blend": 0.2342,
+   "brier_market": 0.2341,
+   "brier_sim": 0.2427,
+   "gain": -0.0001,
+   "gain_ci95": [
+    -0.0003,
+    0.0002
+   ],
+   "n": 3055,
+   "test": 930,
+   "w": 0.05
+  },
+  "soccer|game_main": {
+   "brier_blend": 0.2256,
+   "brier_market": 0.2204,
+   "brier_sim": 0.2356,
+   "gain": -0.0052,
+   "gain_ci95": [
+    -0.0171,
+    0.0074
+   ],
+   "n": 323,
+   "test": 99,
+   "w": 0.55
+  }
+ },
+ "built_from": "suggested_set_state.json pregame graded rows",
+ "caveat": "These rows were picked for price edge; they are not a random sample of all lines.",
+ "dates": [
+  "2026-10-14",
+  "2026-12-23"
+ ],
+ "rows": 24668
+}
