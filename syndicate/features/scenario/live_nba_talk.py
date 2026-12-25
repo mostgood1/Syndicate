@@ -210,6 +210,13 @@ def resolve_player(text: str, w: dict) -> list[str]:
                 if key.endswith(tgt) or f" {tgt}" in f" {key}":
                     if key not in hits:
                         hits.append(key)
+    if not hits:                                         # one typo ("brunsen") still finds a player
+        import difflib
+        lasts = {k.split()[-1]: k for k in w["players"] if len(k.split()[-1]) >= 5}
+        for tok in re.findall(r"[a-z]{5,}", raw):
+            m = difflib.get_close_matches(tok, list(lasts), n=1, cutoff=0.84)
+            if m and lasts[m[0]] not in hits:
+                hits.append(lasts[m[0]])
     if len(hits) > 1:                                    # a full name beats a shared last name
         full = [k for k in hits if f" {k} " in t]
         hits = full or hits
@@ -325,6 +332,8 @@ def understand(text: str, state: dict, w: dict | None, events: list[dict]) -> di
         return {"intent": "not_offered", "text": t, "keys": resolve_player(t, w), "under": bool(re.search(r"under|\bu\d", tl)), "legs": legs}
     if re.search(r"\b(fouled out|foul(?:s|ed)? out|fouling out|foul trouble|fouls?|benched?|sitting|injured|hurt|ejected|left the game)\b", tl) and resolve_player(t, w) and not (legs and placed_words):
         return {"intent": "player_news", "text": t, "keys": resolve_player(t, w), "fouled_out": bool(re.search(r"foul(?:ed|s)? out|fouling out|ejected", tl))}
+    if legs and re.search(r"^(what|how|will|can|does|is|chance|odds|any chance)\b|\?\s*$", tl) and not placed_words:
+        return {"intent": "ask_legs", "legs": legs, "text": t}
     if legs and (placed_words or price.get("price") and not re.search(r"\blegs?\b", tl)):
         return {"intent": "placed", "legs": legs, "price": price, "text": t}
     if legs and not re.search(r"\b(swap|instead|replace|change)\b", tl):
@@ -635,6 +644,9 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         if not st.get("legs"):
             return [{"type": "text", "text": "Which legs is that price for?"}], st, True
         return placed_reply(st, w, intent["price"], head, note, ticket_reply, st["legs"], new=False)
+    if it == "ask_legs":
+        bl, tn = legs_blocks(intent["legs"], w, st)
+        return [{"type": "text", "text": head}] + bl + [{"type": "text", "text": "That's a look only; your ticket is unchanged. Say \"use these\" to build on them."}], st, True
     if it == "why":
         legs = st.get("legs") or []
         if not legs:

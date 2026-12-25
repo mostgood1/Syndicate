@@ -128,3 +128,12 @@ def test_box_file_writer_reads_an_espn_summary():
     assert g["home"] == "New York Knicks" and g["clock_seconds"] == 24 and len(g["players"]) == 1
     p = g["players"][0]
     assert p["pf"] == 6 and p["out"] is True and p["pts"] == 15 and p["side"] == "home"
+
+
+def test_a_question_about_one_leg_does_not_replace_the_ticket_and_one_typo_is_forgiven():
+    st = T.new_state(EV)
+    _, _, st, _ = say("I played Brunson 20+, KAT u18.5, Hart 14+", st, world())
+    it, b, st2, ok = say("what are the chances Hart gets 16+?", st, world())
+    assert it["intent"] == "ask_legs" and len(st2["legs"]) == 3 and "unchanged" in txt(b)
+    it, b, st2, ok = say("brunsen 22+ pts", T.new_state(EV), world())
+    assert it["intent"] == "set_legs" and st2["legs"][0]["key"] == "jalen brunson"
