@@ -94,3 +94,16 @@ Asked by the strategy thread (Amyn's idea: data as scout first, bet second). NBA
 **Grade B (room for a bet).** Needs the prop line history (local quotes cover only to 12-10, so B is read on dev and CHECK only). Claimed stat shift = (projected minutes - last-10 minutes) x last-10 per-minute rate. Primary: moved share = (consensus line of the day's last capture before tip - player's last-10 average of that stat) / claimed shift, using points, rebounds, assists lines with both sides present. Secondary: first-to-last capture move on the day. Room exists only if the primary share is under 0.70 (median over notes, with game-clustered interval) AND the note passed Grade A. Notes with |claimed shift| < 0.5 of the stat are left out of B (division noise); the count dropped is reported.
 
 **Verdict wording fixed:** "scout works" only if A passes and B shows room; "scout is right but the line already knows" if A passes and B does not; otherwise "no".
+
+### Scout test results (07:50Z) — script `scripts/nba_scout_notes.py`; outputs `~/scout_A_2025-26_run2.txt`, `~/scout_2026-27.txt`
+
+Deviations, stated plainly: (1) the stored prop lines (`quotes_*.csv`) begin 2026-10-25, so Grade B can only be read on SEASON 2026-27 (dev 11-01..11-30, check 12-01..10); Grade A was read on both 2025-26 (injury reports with report times, >=30 min before tip) and 2026-27 (the fleet's daily snapshot, which has a date but no report time). (2) The first run of 2025-26 joined the rest file by team name and got zeros (the rest file uses full names, the box uses codes), so there were no rest notes and the model had no rest inputs; the check window was read once like that (all-notes 7.5% less error than last-10, minutes-shift 28.5%), then I switched to the box's own schedule and re-ran; the second run is the one reported, and the check window was therefore read twice. No threshold was changed.
+
+Grade A (MAE of minutes, note vs the player's last-10 mean; PASS needs >=10% less, interval above 0, >=300 notes over >=100 games):
+- Minutes shift (|projection - last-10| >= 4): 2025-26 dev 398 notes/170 games, 20.1% less error, PASS; check 66 notes/40 games, 27.2% less, interval above 0 but too few notes to pass the count rule. 2026-27 dev 456/168, 27.6% less, PASS; check 62/32, 14.4% less, interval includes 0 (too few).
+- Role change: 3-6% less error, interval above 0 on dev, not near 10%. Rest load (back-to-back / 3 in 4): no better than last-10 (-1.7%, -3.7%).
+- Points that follow from the minutes: only slightly better (shift notes: 5.06 vs 5.31 in 2025-26 dev; 4.62 vs 5.01 in 2026-27 dev).
+
+Grade B (2026-27; share of the claimed stat shift already in the consensus line, relative to the player's last-10 average; room only if the upper end is under 0.70):
+- Minutes shift: dev 0.73 [0.64, 0.84], check 0.81 [0.53, 1.11]. All notes: dev 0.64 [0.56, 0.73], check 0.75. Role change dev 0.57 [0.43, 0.71], check 0.84. The line moves only 0.04-0.14 of the claim during the day, so the news is in the line before the first capture.
+- Verdict: **the scout is right about minutes shifts, and the line already knows**. No kind of note has shown room for a bet.
