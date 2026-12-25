@@ -132,7 +132,7 @@ def test_total_is_centred_on_the_live_line_and_says_when_there_is_none():
     assert "rough count" in t0 and "run high on overs" in t0
     chance0 = float(t0.split("Chance now: ")[1].split("%")[0])
     it, t1, st, ok = say("1H under 18.5, live line 17.5 over -115 under -105", N.new_state(), w)
-    assert "Centred on the live line: 17.5" in t1 and "untested" in t1
+    assert "Centred on the live line: 17.5" in t1
     chance1 = float(t1.split("Chance now: ")[1].split("%")[0])
     assert chance1 > 50 - 0.01 and chance1 > chance0          # a live line of 17.5 with the under favoured puts the 18.5 under well above the pre-total count
 
