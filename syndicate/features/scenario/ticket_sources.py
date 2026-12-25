@@ -55,6 +55,9 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
         elif "total" in mk and side in ("over", "under") and not c.get("player"):
             key = ("total", side, c.get("line"))
             o = merged.setdefault(key, {"kind": "total", "side": side, "line": c.get("line"), "p_market": c.get("p_market"), "prices": {}})
+        elif "spread" in mk and not c.get("player") and side in ("home", "away") and c.get("line") is not None:
+            key = ("spread", side, c.get("line"))
+            o = merged.setdefault(key, {"kind": "spread", "side": side, "line": c.get("line"), "p_market": c.get("p_market"), "prices": {}})
         elif mk in ("h2h", "moneyline") and not c.get("player"):
             team = game["home_abbr"] if side == "home" else game["away_abbr"] if side == "away" else None
             if not team:
@@ -72,4 +75,6 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
 def story_for(game: dict, offers: list[dict]) -> dict:
     tot = [o for o in offers if o["kind"] == "total" and o.get("line")]
     total = sorted(o["line"] for o in tot)[len(tot) // 2] if tot else None
-    return {"spread": None, "total": total, "game_total": total, "notes": []}
+    sp = [o for o in offers if o["kind"] == "spread" and o["side"] == "home" and o.get("line") is not None and o.get("p_market") is not None]
+    spread = min(sp, key=lambda o: abs(o["p_market"] - 0.5))["line"] if sp else None      # home line: negative = home favoured
+    return {"spread": spread, "total": total, "game_total": total, "notes": []}

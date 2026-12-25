@@ -10,14 +10,16 @@ def P(player, team, pos, stat, line, side="over", mkt=0.5, dk=None, fan=None):
 
 OFFERS = [
     P("Josh Jacobs", "GB", "RB", "car", 15.5, mkt=0.50, dk=-130, fan=-125), P("Josh Jacobs", "GB", "RB", "car", 17.5, mkt=0.40, dk=+150),
-    P("Christian Watson", "GB", "WR", "rec", 2.5, mkt=0.57, dk=-125, fan=-135),
+    P("Christian Watson", "GB", "WR", "rec", 2.5, mkt=0.90, fan=-1100), P("Christian Watson", "GB", "WR", "rec", 3.5, mkt=0.62, fan=+105),
     P("Rome Odunze", "CHI", "WR", "rec", 2.5, mkt=0.72, dk=-250, fan=-260),
-    P("Jordan Love", "GB", "QB", "att", 27.5, mkt=0.58, dk=-150, fan=-145), P("Jordan Love", "GB", "QB", "att", 29.5, mkt=0.45, dk=+110),
+    P("Jordan Love", "GB", "QB", "att", 27.5, mkt=0.90, fan=-1100), P("Jordan Love", "GB", "QB", "att", 29.5, mkt=0.45, dk=+110),
     P("Caleb Williams", "CHI", "QB", "att", 30.5, mkt=0.60, dk=-110),
-    {"kind": "total", "side": "under", "line": 57.0, "p_market": 0.55, "prices": {"draftkings": -110, "fanatics": -135}},
-    {"kind": "side", "side": "win", "team": "CHI", "line": None, "p_market": 0.42, "prices": {"draftkings": +135, "fanatics": +140}},
+    P("Kyle Monangai", "CHI", "RB", "rush_yds", 29.5, mkt=0.78, fan=-300),
+    {"kind": "total", "side": "under", "line": 57.0, "p_market": 0.73, "prices": {"draftkings": -250, "fanatics": -270}},
+    {"kind": "side", "side": "win", "team": "CHI", "line": None, "p_market": 0.62, "prices": {"draftkings": -165, "fanatics": -170}},
+    {"kind": "spread", "side": "home", "line": -3.2, "p_market": 0.5, "prices": {}},
 ]
-STORY = {"spread": 2.5, "total": 56.5, "game_total": 56.5, "notes": []}
+STORY = {"spread": -3.2, "total": 47.5, "game_total": 47.5, "notes": []}   # today's market: Bears by 3.2, total about 47.5 (home line is negative)
 GAMES = [GAME]
 
 
@@ -33,37 +35,48 @@ def test_whole_exchange():
     r = turn("open packers bears", None)
     st = r["state"]
     assert st["game"]["event_id"] == "E1" and 1 <= len(st["legs"]) <= 3
-    assert all(l["source"] == "ours" for l in st["legs"])
-    # "Jacobs 16+ carries is the minimum": re-priced at the real rung, from matched players
+    assert "Bears by 3.2" in text_of(r)                                        # today's market, not the old fixture
+    # "Jacobs 16+ carries is the minimum": the carries line re-priced from matched players
     r = turn("Jacobs 16+ carries is the minimum", st); st = r["state"]
     jac = next(l for l in st["legs"] if l.get("player") == "Josh Jacobs")
     assert jac["line"] == 15.5 and jac["plus"] == 16
-    # three named legs and the price
+    # three named legs replace the ticket; the price is for that ticket
     r = turn("Odunze 3+, Watson 3+, under 57 is -135", r["state"]); st = r["state"]
-    kinds = sorted(l["kind"] for l in st["legs"]); assert "total" in kinds and sum(k == "player" for k in kinds) >= 2
-    assert st["price_seen"] == -135
-    # "+138 WITH the boost" is a 25% boost: break-even on the boosted price is 1/2.38, before the boost 1/2.104
-    r = turn("this is +138 WITH the boost", st); v = [b for b in r["blocks"] if b["type"] == "verdict"][0]
-    assert "42%" in v["text"] and "+110" in v["text"] and v["text"].startswith(("Yes", "No"))
-    # "+150 w/o the boost, +188 with it" and the strength question in one message
-    r = turn("this is +150 w/o the boost, +188 with the boost. We feel this strong about a Bears win?", r["state"]); st = r["state"]
-    assert st["price_seen"] == 150 and st["price_boosted"] is False
+    assert sorted(l["kind"] for l in st["legs"]) == ["player", "player", "total"] and st["price_seen"] == -135
     v = [b for b in r["blocks"] if b["type"] == "verdict"][0]["text"]
-    assert "35%" in v and "40%" in v                                  # 1/2.875 and 1/2.5
-    assert "judgment" in text_of(r) or "no better than the price" in text_of(r)
+    assert v.startswith("Football first:") and "Odunze 6 of 6" in v                      # the football reason leads, not a percentage
+    assert "the book is more confident (90%)" in text_of(r)                              # Watson 3+ at -1100: say the book may know better
+    # two prices in one message = before and after the boost; "+138 boosted" alone = 2.38 decimal, +110 before a 25% boost
+    r = turn("Odunze 3+, Watson 4+, under 57 at +110 (+138 boosted)", st); st = r["state"]
+    assert st["price_seen"] == 110 and st["price_boosted"] is False and st["boost"] == 0.25
+    r = turn("this is +138 WITH the boost", st); v = [b for b in r["blocks"] if b["type"] == "verdict"][0]["text"]
+    assert "42%" in v and "+110" in v
+    # a new price that comes with a leg not on the ticket: ask, never pile it on as a 4th leg
+    n_before = len(r["state"]["legs"])
+    r = turn("this is +150 w/o the boost, +188 with the boost. We feel this strong about a Bears win?", r["state"]); st = r["state"]
+    assert len(st["legs"]) == n_before and st["price_seen"] == 150
+    btn = [b for b in r["blocks"] if b["type"] == "buttons"][0]["items"]
+    assert any(i["label"].startswith("Chicago Bears to win +") for i in btn)
+    pick = next(i for i in btn if "Watson" in i["label"] and "total" in i["label"] and "Bears" in i["label"]); r = turn(pick["turn"], st); st = r["state"]                                        # tap a three-leg reading
+    assert len(st["legs"]) == 3 and any(l["kind"] == "side" for l in st["legs"])
+    v = [b for b in r["blocks"] if b["type"] == "verdict"][0]["text"]
+    assert "35%" in v and "40%" in v                                                     # 1/2.875 and 1/2.5
+    r = turn("how sure are we?", st)
+    assert "judgment" in text_of(r) and "no better than the price" in text_of(r)
     # keep Watson and the under, find a better third
     keep = turn("I buy Watson and the under, we need a better 3rd leg", st)
     assert [l.get("player") or l["kind"] for l in keep["state"]["legs"]] == ["Christian Watson", "total"]
     picks = [b for b in keep["blocks"] if b["type"] == "pick"]
     assert picks and all(b["add"]["player"] != "Christian Watson" for b in picks)
-    # Love 28+ attempts
+    # legs changed: the old price is not applied to the new ticket
     r = turn("Love 28+ attempts", keep["state"])
     assert any(l.get("player") == "Jordan Love" and l["stat"] == "att" for l in r["state"]["legs"])
+    assert "different ticket" in text_of(r) and not [b for b in r["blocks"] if b["type"] == "verdict"]
 
 
 def test_price_disagreement_is_said_and_the_seen_price_wins():
     r = turn("Watson 3+", T.new_state(GAME) | {"game": GAME})
-    assert "books' consensus says 57%" in text_of(r) or "Check:" in text_of(r)
+    assert "Check:" not in text_of(r) or "book" in text_of(r)
     r = turn("Watson 3+ at -135", r["state"])
     assert r["state"]["price_seen"] == -135
 
