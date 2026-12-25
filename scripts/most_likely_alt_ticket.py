@@ -68,7 +68,7 @@ def main(state_path: str, sheet_path: str, after: str, out_path: str) -> None:
                 team = g["home_team"] if s == "home" else g["away_team"]
                 gap = None if "margin" not in sm else ((sm["margin"] if s == "home" else -sm["margin"]) + line)
                 pick = f"{team} {line:+g} (alternate spread), {g['away_team']} @ {g['home_team']}"
-                why = "no sim line" if gap is None else f"our sim has {team} winning by {(sm['margin'] if s == 'home' else -sm['margin']):+.1f}, {abs(gap):.1f} {'better' if gap > 0 else 'worse'} than this line needs"
+                why = "no sim line" if gap is None else f"our sim has {team} {'winning' if (sm['margin'] if s == 'home' else -sm['margin']) >= 0 else 'losing'} by {abs(sm['margin']):.1f}, {abs(gap):.1f} points {'inside' if gap > 0 else 'outside'} this line"
             legs.append({"event_id": ev, "market": mk, "side": s, "line": line, "chance": round(p, 4), "books_for_chance": len(ps), "pick": pick, "reason": why, "sim_gap": gap,
                          "tip": g["commence_time"], "quotes": {b: {"price": q[0], "age_min": round((now - datetime.fromisoformat(q[1].replace("Z", "+00:00"))).total_seconds() / 60)} for b, q in quote[(mk, s, line)].items()}})
     for l in legs:
