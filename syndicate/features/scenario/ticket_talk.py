@@ -646,12 +646,21 @@ def talk(text: str, state: dict | None, offers: list[dict], story: dict, games: 
         summ = ticket_summary(st, offers)
         return {"state": st, "blocks": [{"type": "legs", "items": [leg_row(x, story, st.get("game")) for x in summ["lines"]]}] + verdict_blocks(st, summ["p_joint"], offers, story=story, fresh=seen_this_turn) + [buttons(st)]}
     if intent == "open":
+        other = unlisted_team(t, games or [])
+        if other and not (st.get("game") and other in (st["game"]["home"], st["game"]["away"])):
+            have = "; ".join(f"{g['away']} at {g['home']}" for g in (games or [])) or "no games"
+            return {"state": st, "blocks": [{"type": "text", "text": f"I don't have {other}'s game on the board yet (on it now: {have}). A game shows up once it is live; ask again then, or name a game that is listed."}]}
         game = pick_game(t, games or [], st.get("game"))
         if game is None:
             return {"state": st, "blocks": [{"type": "text", "text": "Which game? Tap one."}] + [{"type": "buttons", "items": [{"label": f"{g['away']} @ {g['home']}", "turn": f"open {g['event_id']}"} for g in (games or [])]}]}
         st["game"] = game; st["legs"] = opening_legs(game, offers, st["book"], int((st.get("asks") or {}).get("n_legs") or 3))
         sl = story_lines(game, story)
         summ = ticket_summary(st, offers)
+        if not st["legs"]:
+            blocks.append({"type": "text", "text": " ".join(story_text(game, story)) or f"{game['away']} at {game['home']}."})
+            blocks.append({"type": "text", "text": "I have no priced legs for this game right now, so there is no ticket to build. Name the legs you want (for example 'Watson 3+, under 47') and I'll price them against our numbers."})
+            blocks.append(buttons(st))
+            return {"state": st, "blocks": blocks}
         blocks += [{"type": "text", "text": " ".join(story_text(game, story)) or " ".join(sl[:2]) or f"{game['away']} at {game['home']}."},
                    {"type": "legs", "items": [leg_row(x, story, st.get("game")) for x in summ["lines"]]},
                    {"type": "text", "text": f"All {len(st['legs'])} together: {pct(summ['p_joint'])} by our count (single legs tested; the combination is judgment)."}]
@@ -779,6 +788,18 @@ def intent_of(tl: str, named: list[dict], pp: dict) -> str:
     if "price" in pp or re.search(r"\b(shows|i see|it.s)\b", tl):
         return "price"
     return "fallthrough"
+
+
+def unlisted_team(text: str, games: list[dict]) -> str | None:
+    """An NFL team the message names that is in none of the listed games ('Rams Seahawks' when only Bills-Broncos is on the board)."""
+    from syndicate.features.scenario.ticket_sources import ABBR
+    tl = text.lower()
+    listed = {g["home"] for g in games} | {g["away"] for g in games}
+    for full in ABBR:
+        nick = full.split()[-1].lower()
+        if full not in listed and re.search(r"\b" + re.escape(nick) + r"\b", tl):
+            return full
+    return None
 
 
 def pick_game(text: str, games: list[dict], current: dict | None) -> dict | None:

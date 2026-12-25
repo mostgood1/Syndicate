@@ -97,8 +97,18 @@ def leg_status(leg: dict, w: dict, idx=None) -> dict:
     return out
 
 
+SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"}
+
+
+def last_name(name: str) -> str:
+    parts = name.split()
+    while len(parts) > 1 and parts[-1].lower() in SUFFIXES:
+        parts.pop()
+    return parts[-1]
+
+
 def leg_text(leg: dict) -> str:
-    last = leg["player"].split()[-1]
+    last = last_name(leg["player"])
     if leg["side"] == "over":
         return f"{last} {int(math.floor(leg['line'])) + 1}+ {LABEL[leg['stat']]}"
     return f"{last} under {leg['line']:g} {LABEL[leg['stat']]}"

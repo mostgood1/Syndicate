@@ -444,7 +444,7 @@ def build_ticket(w: dict, n: int, target: int | None, unders_ok: bool, exclude: 
 
 def leg_text(leg: dict) -> str:
     stat = STATS[leg["stat"]][1]
-    last = leg["player"].split()[-1] if " " in leg["player"] else leg["player"]
+    last = (" ".join(p for p in leg["player"].split() if p.lower() not in {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv"}).split() or [leg["player"]])[-1]
     if leg["side"] == "over":
         n = int(math.floor(leg["line"])) + 1
         return f"{last} {n}+ {stat}"
