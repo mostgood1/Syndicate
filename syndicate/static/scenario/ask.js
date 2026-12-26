@@ -65,7 +65,14 @@
   function bubbleOf(m) {
     if (m.k === "chips") {
       var row = el("div", "chips");
-      m.items.forEach(function (i) { var bt = el("button", null, i.label); bt.type = "button"; bt.onclick = function () { talk(i.turn, null, null, i.label); }; row.appendChild(bt); });
+      m.items.forEach(function (i) {
+        var bt = el("button", null, i.label); bt.type = "button";
+        bt.onclick = function () {
+          if (i.fun) { chat.push({ who: "me", text: i.label }); paint(); fetch("/api/ask/funnel/bet?why=place&key=" + encodeURIComponent(i.fun.key) + "&game_key=" + encodeURIComponent(i.fun.game_key || "")).then(function (r) { return r.json(); }).then(function (r) { if (r.blocks) { addBlocks(r.blocks); save(); paint(); } }); return; }
+          talk(i.turn, null, null, i.label);
+        };
+        row.appendChild(bt);
+      });
       return row;
     }
     if (m.k === "detail") { var d = el("details", "bub"); d.appendChild(el("summary", null, m.title)); m.lines.forEach(function (l) { d.appendChild(el("div", "muted", l)); }); return d; }
@@ -160,6 +167,57 @@
       });
     }).catch(function () { out.textContent = "Couldn't reach the app."; });
   }
+
+  // ---- the betting funnel at the front: ALL POSSIBLE BETS -> OPPORTUNITY -> PLACE THIS BET, from the shared scored list (shown only when the server has it on).
+  var fSel = { stage: "all", sport: "", phase: "", type: "" }, fTimer = null;
+  function fQuery() { var q = []; ["sport", "phase", "type"].forEach(function (k) { if (fSel[k]) q.push(k + "=" + encodeURIComponent(fSel[k])); }); return q.length ? "?" + q.join("&") : ""; }
+  function ageShort(s) { if (s == null) return ""; return s < 90 ? Math.round(s) + " s old" : s < 5400 ? Math.round(s / 60) + " min old" : s < 129600 ? Math.round(s / 3600) + " h old" : Math.round(s / 86400) + " days old"; }
+  function fChips(row, key, opts) {
+    var d = el("div", "chips");
+    opts.forEach(function (o) { var b = el("button", fSel[key] === o[0] ? "on" : null, o[1]); b.type = "button"; b.onclick = function () { fSel[key] = o[0]; loadFunnel(); }; d.appendChild(b); });
+    row.appendChild(d);
+  }
+  function openBet(b) {
+    chat.push({ who: "me", text: b.label }); paint();
+    fetch("/api/ask/funnel/bet?key=" + encodeURIComponent(b.key) + "&game_key=" + encodeURIComponent(b.game_key || "")).then(function (r) { return r.json(); }).then(function (r) {
+      if (r.blocks) { addBlocks(r.blocks.map(function (x) { if (x.type === "buttons") { x.items = x.items.map(function (i) { return { label: i.label, turn: i.turn, fun: { key: b.key, game_key: b.game_key } }; }); } return x; })); save(); paint(); }
+    });
+  }
+  function paintFunnel(r) {
+    var box = $("aqFunnel"); if (!box) { box = el("div", "funnel"); box.id = "aqFunnel"; $("aqForm").insertAdjacentElement("beforebegin", box); }
+    box.textContent = "";
+    if (!r || !r.enabled || !r.available) { return; }
+    if (r.unproven) box.appendChild(el("div", "banner", "Unproven: no signal has been proven yet, so every chance here is the market's own. " + (r.sample ? "(Sample data.)" : "")));
+    if (r.stale) box.appendChild(el("div", "banner", "Not current: the list was written " + ageShort(r.age_s) + "."));
+    r.funnel.forEach(function (f) {
+      var max = Math.max(1, r.funnel[0].n), w = Math.max(f.n ? 8 : 4, Math.round(100 * f.n / max));
+      var bar = el("button", "fbar" + (fSel.stage === f.stage ? " on" : "")); bar.type = "button";
+      var fill = el("span", "fill"); fill.style.width = w + "%"; bar.appendChild(fill);
+      bar.appendChild(el("span", "fl", f.label)); bar.appendChild(el("span", "fn", String(f.n)));
+      bar.onclick = function () { fSel.stage = f.stage; paintFunnel(r); };
+      box.appendChild(bar);
+    });
+    var filt = el("div", "ffilt");
+    fChips(filt, "sport", [["", "All sports"]].concat((r.sports || []).map(function (s) { return [s, s.toUpperCase()]; })));
+    fChips(filt, "phase", [["", "Pregame + live"], ["pregame", "Pregame"], ["live", "Live"]]);
+    fChips(filt, "type", [["", "Games + props"], ["game", "Games"], ["prop", "Props"]]);
+    box.appendChild(filt);
+    var list = r.lists[fSel.stage] || [];
+    if (!list.length) box.appendChild(el("div", "muted", (r.why_empty && r.why_empty[fSel.stage]) || "Nothing here for this filter."));
+    list.forEach(function (b) {
+      var row = el("button", "fbet"); row.type = "button";
+      row.appendChild(el("span", "fb1", b.label));
+      row.appendChild(el("span", "fb2", (b.p != null ? Math.round(b.p * 100) + "% market" : "") + (b.price != null ? " | " + (b.price > 0 ? "+" : "") + b.price + " " + (b.book || "") + (b.age_s != null ? " (" + ageShort(b.age_s) + ")" : "") : "")));
+      row.onclick = function () { openBet(b); };
+      box.appendChild(row);
+    });
+    box.appendChild(el("div", "muted", "Updated " + ageShort(r.age_s) + ". Tap a bet to talk about it."));
+  }
+  function loadFunnel() {
+    fetch("/api/ask/funnel" + fQuery()).then(function (r) { return r.json(); }).then(function (r) { paintFunnel(r); if (r && r.enabled && !fTimer) fTimer = setInterval(function () { if (!document.hidden) loadFunnel(); }, 15000); }).catch(function () { /* off */ });
+  }
+  loadFunnel();
+
   // a game tapped in the list under the chat starts a chat about that game (the old game page opens only when the chat is off)
   document.addEventListener("click", function (ev) {
     if (!talkOn || !ev.target || !ev.target.closest) return;
