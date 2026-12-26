@@ -147,6 +147,15 @@ def get_json(url: str, timeout: float = 15.0):
 ENV_CANDIDATES = (r"C:\Users\tempadmin\Coding\Syndicate\.env", r"C:\Users\tempadmin\OneDrive\Coding\Syndicate\.env")
 
 
+def default_fleet_root() -> str:
+    """Where the fleet writes venue_odds. Windows: the old WSL fleet over UNC (frozen 12-22). Laptop: its own data root
+    (SYNDICATE_HOME or ~/syndicate-prod)."""
+    if os.name != "nt":
+        home = os.path.expanduser(os.environ.get("SYNDICATE_HOME", "~/syndicate-prod"))
+        return os.path.join(home, "data", "reports", "intelligence", "venue_odds")
+    return r"\\wsl.localhost\Ubuntu-24.04\home\amyn\syndicate-prod\data\reports\intelligence\venue_odds"
+
+
 def default_env_file() -> str:
     override = os.environ.get("SYNDICATE_ENV_FILE", "").strip()
     if override:
@@ -154,6 +163,8 @@ def default_env_file() -> str:
     for cand in ENV_CANDIDATES:
         if Path(cand).is_file():
             return cand
+    if os.name != "nt":
+        return os.path.expanduser("~/inplay/.env")  # laptop: written once (mode 600) from local_production.env, never in git
     return ENV_CANDIDATES[0]
 
 
@@ -286,7 +297,7 @@ def main() -> int:
     ap.add_argument("--date", required=True)
     ap.add_argument("--sports", default="nba,nhl")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--fleet-root", default=r"\\wsl.localhost\Ubuntu-24.04\home\amyn\syndicate-prod\data\reports\intelligence\venue_odds")
+    ap.add_argument("--fleet-root", default=default_fleet_root())
     ap.add_argument("--env", default=default_env_file())
     ap.add_argument("--kalshi-seconds", type=float, default=10.0)
     ap.add_argument("--kalshi-rate", type=float, default=1.25,
