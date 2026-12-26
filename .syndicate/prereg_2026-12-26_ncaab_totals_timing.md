@@ -53,3 +53,9 @@ AMENDMENT 1 (2026-12-26 ~12:20 PM CST, before any outcome was read): Amyn's two 
       after the vig of the price actually quoted; and the same at 7:00, 6:00, 4:00 and 3:00 left and at larger margins, to see whether an earlier minute or bigger margin gets ahead of the line.
       Quote cadence is coarse (median gap 92 s full, 225 s first half, p90 5-6 min), so "next real price" can be minutes after the spot; it is reported with its gap, and the 15-45 s version waits for the probe nights.
   The 37 hypotheses become 39 (B1, B2 added to the count); Benjamini-Hochberg q = 0.10 is run over 39.
+
+AMENDMENT 2 (2026-12-26 ~12:25 PM CST, coordinator request, before any price outcome was read): two more spots tried, both EXPLORATORY.
+  B3  margin 6-14 AT THE 5:00 SPOT, over side (the floor read scored it highest: +4.7 to +5.0 over the clock alone).
+  B4  margin 20+ AT THE 5:00 SPOT, under side (about 2.5 points below the average game on the floor; it missed the 15% bar of B1, so it is exploratory, not B1).
+  "Margin" everywhere in these rules and in the floor read is the margin AT THE SPOT, never the final margin (the final is unknown when betting).
+  Hypothesis count: 39 + 2 = 41 for the Benjamini-Hochberg run. B3 and B4 can never reach a "Bet" word on this read alone; they only earn a phase-2 check.
