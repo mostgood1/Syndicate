@@ -113,7 +113,10 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
 
 def story_for(game: dict, offers: list[dict]) -> dict:
     tot = [o for o in offers if o["kind"] == "total" and o.get("line")]
-    total = sorted(o["line"] for o in tot)[len(tot) // 2] if tot else None
+    # the candidate rows carry no segment, so a half or quarter line looks like a game line: a full NFL game total is 30 or more,
+    # and the main line is the one nearest an even chance (the alternates sit far from it)
+    full = [o for o in tot if o["line"] >= 30 and o.get("p_market") is not None]
+    total = min(full, key=lambda o: abs(o["p_market"] - 0.5))["line"] if full else None
     sp = [o for o in offers if o["kind"] == "spread" and o["side"] == "home" and o.get("line") is not None and o.get("p_market") is not None]
     spread = min(sp, key=lambda o: abs(o["p_market"] - 0.5))["line"] if sp else None      # home line: negative = home favoured
     return {"spread": spread, "total": total, "game_total": total, "notes": []}
