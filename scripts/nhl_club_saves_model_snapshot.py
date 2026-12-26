@@ -38,11 +38,46 @@ FIELDS = ["slug", "game_date", "club", "gte_n", "anchored_starter_mean", "sim_st
           "puck_drop", "captured_at"]
 
 
+def schedule_starts(date: str, fetch=None) -> dict[tuple[str, str], str]:
+    """{(date, club abbrev lower): startTimeUTC} for ONE date from the public api-web schedule.
+
+    `[2026-12-26, lane nhl-owner]` the boxscore cache (`V.starts`) only holds games already fetched, so on a game day at 11:00Z
+    it knew none of today's games: the 12-26 run logged `DONE last_drop=None` and recorded nothing. Boxscore wins where it has the game.
+    An unreachable schedule returns {} (the old behaviour), never raises."""
+    import urllib.request
+
+    def _get(url: str):
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Syndicate saves recorder)"})
+        with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 (public api-web)
+            return json.loads(resp.read().decode("utf-8"))
+
+    out: dict[tuple[str, str], str] = {}
+    try:
+        doc = (fetch or _get)(f"https://api-web.nhle.com/v1/schedule/{date}")
+    except Exception:  # noqa: BLE001 - record-only; fall back to the boxscore cache alone
+        return out
+    for day in (doc or {}).get("gameWeek") or []:
+        if str(day.get("date")) != date:
+            continue
+        for g in day.get("games") or []:
+            start = g.get("startTimeUTC")
+            for side in ("homeTeam", "awayTeam"):
+                abbr = (g.get(side) or {}).get("abbrev")
+                if abbr and start:
+                    out[(date, str(abbr).lower())] = str(start)
+    return out
+
+
+def starts_for(cache: Path, date: str, fetch=None) -> dict[tuple[str, str], str]:
+    """Boxscore-cache starts, plus the schedule's for `date` where the cache lacks the game."""
+    return {**schedule_starts(date, fetch), **V.starts(cache)}
+
+
 def snapshot(root: Path, date: str, now: datetime | None = None) -> tuple[list[dict], dict]:
     now = now or datetime.now(timezone.utc)
     cache = root / "nhl_source" / "data" / "ingestion_cache"
     names = G.team_names(cache)
-    st = V.starts(cache)
+    st = starts_for(cache, date)
     means = {}
     for club, (sim, anc) in F.means(root, date).items():
         abbr = names.get(club)

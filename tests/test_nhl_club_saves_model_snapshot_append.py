@@ -43,3 +43,26 @@ def test_a_second_identical_pass_is_a_noop(tmp_path):
     before = out.read_bytes()
     assert A.run_once(tmp_path, "2026-12-27", out, NOW, snap=snap)["appended"] == 0
     assert out.read_bytes() == before
+
+
+# --- 2026-12-26: start times for a game day come from the schedule, not only the boxscore cache ---------------------------
+
+SCHED = {"gameWeek": [{"date": "2026-12-26", "games": [
+    {"startTimeUTC": "2026-12-26T23:00:00Z", "homeTeam": {"abbrev": "FLA"}, "awayTeam": {"abbrev": "TBL"}},
+    {"startTimeUTC": "2026-12-27T00:00:00Z", "homeTeam": {"abbrev": "BOS"}, "awayTeam": {"abbrev": "NYI"}}]},
+    {"date": "2026-12-27", "games": [{"startTimeUTC": "2026-12-27T20:00:00Z", "homeTeam": {"abbrev": "CHI"}, "awayTeam": {"abbrev": "PHI"}}]}]}
+
+
+def test_last_drop_with_no_boxscores_comes_from_the_schedule(tmp_path):
+    """The 12-26 11:00Z run found no boxscore for any of that day's games and logged last_drop=None."""
+    (tmp_path / "nhl_source" / "data" / "ingestion_cache").mkdir(parents=True)
+    S = A.S
+    st = S.starts_for(tmp_path / "nhl_source" / "data" / "ingestion_cache", "2026-12-26", fetch=lambda url: SCHED)
+    assert st[("2026-12-26", "tbl")] == "2026-12-26T23:00:00Z" and st[("2026-12-26", "bos")] == "2026-12-27T00:00:00Z"
+    assert ("2026-12-27", "chi") not in st          # only the asked date
+
+
+def test_unreachable_schedule_falls_back_to_the_old_behaviour(tmp_path):
+    def boom(url):
+        raise OSError("down")
+    assert A.S.schedule_starts("2026-12-26", fetch=boom) == {}
