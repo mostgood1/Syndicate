@@ -902,17 +902,28 @@ def total_chance(bet: dict, w: dict) -> dict | None:
     return {"p": now, "p_book": p_book, "use": HG.usable_chance(now, p_book), "label": ("first-half" if kind == "h1" else "full-game") + f" {side} {line:g}"}
 
 
-def alert_blocks(st: dict, w: dict, alerts: list[dict]) -> list[dict]:
+ALERT_MAX_AGE_S = 120.0
+
+
+def alert_blocks(st: dict, w: dict, alerts: list[dict], now: float | None = None) -> list[dict]:
     """Banner bubbles for alerts (from <data root>/scenario/live_alerts.json) on THIS game that the chat has not shown yet: the time, what probably happened, and what it
     means for the logged total bet (chance now, hedge or cash-out in dollars). Each alert id is shown once."""
     seen = int(st.get("alert_seen") or 0)
     ev = w.get("event") or {}
-    mine = [a for a in alerts or [] if int(a.get("id") or 0) > seen and _alert_is_here(a, ev)]
+    from datetime import datetime, timezone
+    t_now = now if now is not None else time.time()
+
+    def fresh(a):
+        try:
+            return 0 <= t_now - datetime.fromisoformat(str(a["at"]).replace("Z", "+00:00")).timestamp() <= ALERT_MAX_AGE_S
+        except (KeyError, ValueError):
+            return False
+    # an alert older than about two minutes is not news: a reopened page must not show it as new
+    mine = [a for a in alerts or [] if int(a.get("id") or 0) > seen and _alert_is_here(a, ev) and fresh(a)]
     out = []
     for a in sorted(mine, key=lambda x: int(x["id"])):
         st["alert_seen"] = max(int(st.get("alert_seen") or 0), int(a["id"]))
-        when = str(a.get("at") or "")[11:19]
-        lines = [f"Heads up ({when} UTC): {a.get('text') or 'the odds just moved sharply'}"]
+        lines = [f"Heads up ({{{{t:{a.get('at')}}}}}): {a.get('text') or 'the odds just moved sharply'}"]
         bet = st.get("tbet") or {}
         tc = total_chance(bet, w) if bet.get("price") is not None else None
         if tc:
@@ -939,7 +950,7 @@ def _alert_is_here(a: dict, ev: dict) -> bool:
     return bool(a.get("home") and a.get("away") and nick(a["home"]) == nick(ev.get("home")) and nick(a["away"]) == nick(ev.get("away")))
 
 
-def follow(state: dict, w: dict | None, idx=None, alerts: list[dict] | None = None) -> tuple[list[dict], dict]:
+def follow(state: dict, w: dict | None, idx=None, alerts: list[dict] | None = None, now: float | None = None) -> tuple[list[dict], dict]:
     st = dict(state or {})
     if w is None:
         return [], st
@@ -964,7 +975,7 @@ def follow(state: dict, w: dict | None, idx=None, alerts: list[dict] | None = No
             blocks.append({"type": "text", "text": f"Final {game_line(w).rstrip('.')}. Your {'first-half' if bet.get('kind') == 'h1' else 'full-game'} {bet.get('side') or 'under'} {bet.get('line'):g}: " + ("see the half score" if bet.get("kind") == "h1" else ("won." if (T < bet["line"]) == ((bet.get("side") or "under") == "under") else "lost."))})
             bet["final_said"] = True
         st["tbet"] = bet
-    blocks += alert_blocks(st, w, alerts or [])
+    blocks += alert_blocks(st, w, alerts or [], now)
     pl = st.get("placed")
     if not pl:
         return blocks, st

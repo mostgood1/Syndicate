@@ -285,12 +285,15 @@ def test_alert_banner_shows_once_for_this_game_with_what_it_means_for_the_logged
     st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
     _, _, st, _ = say("i took under 37.5 at -125", st, w)
     _, _, st, _ = say("i have $125 on it", st, w)
-    blocks, st2 = N.follow(st, w, None, SAMPLE_ALERTS)
+    t0 = 1798252870.0                                                                          # 2026-12-26T02:41:10Z
+    blocks, st2 = N.follow(st, w, None, SAMPLE_ALERTS, now=t0 + 30)
     t = " ".join(b["text"] for b in blocks)
-    assert "Heads up (02:41:10 UTC)" in t and "jumped from 37.5 to 40.5" in t and "chance now" in t and "Fair cash-out about $" in t and "not this game" not in t
+    assert "Heads up ({{t:2026-12-26T02:41:10Z}})" in t and "jumped from 37.5 to 40.5" in t and "chance now" in t and "Fair cash-out about $" in t and "not this game" not in t
     assert st2["alert_seen"] == 7
-    blocks2, st3 = N.follow(st2, w, None, SAMPLE_ALERTS)
+    blocks2, st3 = N.follow(st2, w, None, SAMPLE_ALERTS, now=t0 + 40)
     assert not any("Heads up" in b["text"] for b in blocks2)                                 # each alert once
+    _, st4 = N.follow({**st, "alert_seen": 0}, w, None, SAMPLE_ALERTS, now=t0 + 600)
+    assert st4.get("alert_seen", 0) == 0                                                     # ten minutes later it is not news: not shown, not marked
 
 
 def test_follow_speaks_on_a_score_change_for_a_logged_total_bet():
