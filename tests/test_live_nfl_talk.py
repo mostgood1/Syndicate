@@ -23,7 +23,7 @@ def test_three_pass_catchers_with_what_each_needs():
     st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
     it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith", st, w)
     assert it["intent"] == "build" and ok and len(st["legs"]) == 3
-    assert "needs" in t and "targets" in t and "breaks even at" in t and "Untested" in t
+    assert "needs" in t and "pass attempts have gone to him" in t and "breaks even at" in t and "not proven live yet" in t
     assert {l["player"] for l in st["legs"]} == {"Matthew Golden", "Christian Watson", "Jonnu Smith"}
 
 
@@ -79,7 +79,7 @@ def test_game_flow_is_said_with_the_measured_numbers_and_on_a_score():
     w = N.world_from_box(GAME)
     st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
     it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith", st, w)
-    assert "Game flow: Packers ahead by 3" in t and "If the other side scores a touchdown" in t
+    assert "Game script: Packers ahead by 3" in t and "If the other side scores a touchdown" in t
     it, t2, st, ok = say("bears are driving, does that help us?", st, w)
     assert it["intent"] == "flow" and "pass about" in t2 and "not the touchdown itself" in t2
     it, t3, st, ok = say("I got +150", st, w)
@@ -141,3 +141,79 @@ def test_no_number_inside_the_last_two_and_a_half_minutes_of_a_half():
     g = dict(GAME, period=2, clock_seconds=47, home_pts=3, away_pts=3)
     it, t, st, ok = say("1H under 18.5", N.new_state(), N.world_from_box(g))
     assert "too blunt" in t and "Chance now" not in t
+
+
+def test_a_ticket_goes_stale_when_the_score_moves_and_says_so():
+    w = N.world_from_box(GAME)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith", st, w)
+    assert "built on" not in t
+    g2 = {**GAME, "home_pts": GAME["home_pts"] + 7}
+    w2 = N.world_from_box(g2)
+    it, t2, st, ok = say("how's my ticket looking now", st, w2)
+    assert "This ticket was built on" in t2 and "The game has moved" in t2 and "rebuild" in t2
+
+
+def test_total_is_a_live_line_statement_and_is_answered():
+    w = N.world_from_box(GAME)
+    it = N.understand("total is 37.5", N.new_state(), w)
+    assert it["intent"] == "total" and it["line"] == 37.5 and it["kind"] == "g"
+
+
+def test_live_props_list_and_a_single_prop_with_a_typed_price():
+    w = N.world_from_box(GAME)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("best live props right now", st, w)
+    assert it["intent"] == "props" and ok and "price to beat" in t and "Game script:" in t
+    it, t, st, ok = say("is Watson 3+ good at +120", st, w)
+    assert it["intent"] == "ask_legs" and "Price to beat" in t and "At +120 you need 45%" in t
+
+
+def test_a_ticket_that_cannot_reach_the_payout_says_so_or_uses_fewer_legs():
+    w = N.world_from_box(GAME)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith, +900", st, w)
+    assert ok and ("cannot reach" in t or "reaches" in t or "aimed at about +900" in t)
+
+
+def _total_world(h=10, a=17, clock=263):
+    g = {**GAME, "period": 4, "clock_seconds": clock, "home_pts": h, "away_pts": a}
+    w = N.world_from_box(g)
+    w["event"]["game_total"] = 41.5
+    return w
+
+
+def test_tonights_under_replay_stake_hedge_and_cash_out_in_dollars():
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    w = _total_world()
+    it, t, st, ok = say("i took under 37.5 at -125", st, w)
+    assert it["intent"] == "total" and "How much did you stake" in t and "Exit plan" not in t.split("How much")[0]
+    it, t, st, ok = say("i have $125 bet on the under right now", st, w)
+    assert it["intent"] == "total" and st["tbet"]["stake"] == 125 and "Exit plan for full-game under 37.5 at -125, $125" in t and "past midfield" in t and "+125" in t
+    it, t, st, ok = say("hedge or cash out? the over is +130", st, w)
+    assert it["intent"] == "hedge" and "Fair cash-out" in t
+    assert "Full hedge, $98" in t and "+$2" in t and "Half hedge, $49" in t and "+$51" in t and "-$61" in t
+    it, t, st, ok = say("over 37.5 is +140 now, hedge?", st, _total_world(clock=263))
+    assert "Full hedge, $94" in t and "+$6" in t and "Hedge:" in t
+    rec = st["tbet"]["rec"]["text"]
+    it, t2, st, ok = say("hedge?", st, _total_world(clock=224))                      # a drive later: same score and price, same advice
+    assert st["tbet"]["rec"]["text"] == rec
+
+
+def test_best_price_across_books_comes_first_with_its_age():
+    lt = {"line": 37.5, "over": 130, "under": -150, "age_s": 20, "book": "fanatics",
+          "books": [{"book": "fanduel", "line": 37.5, "over": 122, "under": -140, "age_s": 40}, {"book": "fanatics", "line": 37.5, "over": 105, "under": -125, "age_s": 20},
+                    {"book": "old", "line": 37.5, "over": 300, "under": -400, "age_s": 900}, {"book": "other", "line": 38.5, "over": 140, "under": -160, "age_s": 10}]}
+    t = N.best_price_text(lt, "over", 37.5)
+    assert "+122 at fanduel (40 seconds old)" in t and "old" not in t.split("Others:")[-1] and "other" not in t
+    assert N.best_price_text(None, "under", 37.5) is None
+
+
+def test_total_is_updates_a_logged_bet_and_a_different_total_starts_a_new_one():
+    w = _total_world(clock=600)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    _, _, st, _ = say("i took under 37.5 at -125", st, w)
+    it, t, st, ok = say("total is 37.5", st, w)
+    assert it["intent"] == "total" and st["tbet"]["kind"] == "g" and st["tbet"]["mkt"]["line"] == 37.5 and ok
+    it, t, st, ok = say("thoughts on 1H total", st, w)
+    assert "Which total" in t and st["tbet"].get("line") is None and st["tbet"].get("stake") is None

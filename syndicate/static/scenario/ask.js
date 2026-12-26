@@ -148,5 +148,17 @@
       });
     }).catch(function () { out.textContent = "Couldn't reach the app."; });
   }
+  // a game tapped in the list under the chat starts a chat about that game (the old game page opens only when the chat is off)
+  document.addEventListener("click", function (ev) {
+    if (!talkOn || !ev.target || !ev.target.closest) return;
+    var a = ev.target.closest('a.card[href^="#/g/"]');
+    if (!a) return;
+    var t = a.querySelector(".teams");
+    if (!t) return;
+    ev.preventDefault();
+    var q = "tell me about " + t.textContent.replace("@", "and");
+    talk(q, null, null, t.textContent).then(function (done) { if (!done) { location.hash = a.getAttribute("href"); } });
+    var c = $("aqChat"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" });
+  }, true);
   $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q) ask(q, {}); });
 })();

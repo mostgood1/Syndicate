@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from typing import Any
 
 from syndicate.features.scenario import ticket_talk as TT
 from syndicate.features.scenario import ask_phrases as AP
 from syndicate.features.scenario import live_totals as LT
+from syndicate.features.scenario import hedge as HG
 from syndicate.features.scenario.live_nba_talk import american_of, chips, rank_text, dec_of, fmt_price, parse_price, pct
 
 LIVE_STATS = {"rec": "rec", "rec_yds": "rec_yds", "car": "rush_att", "rush_yds": "rush_yds", "att": "pass_att", "pass_yds": "pass_yds", "pass_td": "pass_td"}
@@ -133,7 +135,7 @@ def usage_note(leg: dict, w: dict) -> str | None:
         return None
     if leg["stat"] in ("rec", "rec_yds") and pl.get("tgt") is not None:
         tot = w["team_att"].get(pl["side"]) or 0
-        return f"{int(pl['tgt'])} targets" + (f" of {int(tot)} {pl['team']} pass attempts" if tot else "")
+        return (f"{int(pl['tgt'])} of {pl['team']}'s {int(tot)} pass attempts have gone to him" if tot else f"{int(pl['tgt'])} targets")
     if leg["stat"] in ("car", "rush_yds"):
         c = pl["actual"].get("car")
         return f"{int(c)} carries" if c is not None else None
@@ -176,10 +178,8 @@ def make_leg(pl: dict, stat: str, line: float) -> dict:
     return {"kind": "player", "player": pl["name"], "team": pl["team"], "pos": "", "stat": stat, "side": "over", "line": line, "plus": math.floor(line) + 1, "source": "live"}
 
 
-def build_for_players(w: dict, keys: list[str], stat_by_key: dict | None, target: int | None, idx=None) -> list[dict] | None:
-    """One 'X or more' leg per named player, the lines chosen so the ticket clears the payout the user wants (default about +300) with the sturdiest legs."""
-    D = dec_of(target or 300)
-    options: list[list[dict]] = []
+def _leg_options(w: dict, keys: list[str], stat_by_key: dict | None, idx=None) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
     for k in keys:
         pl = w["players"].get(k)
         if not pl:
@@ -192,24 +192,69 @@ def build_for_players(w: dict, keys: list[str], stat_by_key: dict | None, target
             if s["state"] == "live" and 0.2 <= s["p"] <= 0.95:
                 opts.append({**leg, "_p": s["p"]})
         if opts:
-            options.append(opts)
-    if not options:
-        return None
+            out[k] = opts
+    return out
+
+
+def _clean(combo) -> list[dict]:
+    return [{k: v for k, v in c.items() if k != "_p"} for c in combo]
+
+
+def choose_ticket(w: dict, keys: list[str], stat_by_key: dict | None, target: int | None, idx=None, pool: bool = False) -> tuple[list[dict] | None, str]:
+    """Legs for a live ticket and a plain note when it is not what was asked.
+    Named players: one leg each, the lines picked so the ticket clears the wanted payout with the sturdiest legs.
+    A pool (nobody named): the sturdiest two or three legs from it; with a target, the combination that reaches it, else fewer legs, else a plain 'no such ticket'."""
     import itertools
-    best, best_score = None, None
-    for combo in itertools.product(*options):
-        j = TT.joint([{k: v for k, v in c.items() if k != "_p"} for c in combo], [c["_p"] for c in combo])
-        if j is None:
-            continue
-        edge = j * D
-        if edge < 1.0:
-            continue
-        score = (abs(edge - 1.12), -min(c["_p"] for c in combo))
-        if best_score is None or score < best_score:
-            best, best_score = combo, score
-    if best is None:                                            # nothing clears that price: the closest from below
-        best = min(itertools.product(*options), key=lambda cb: abs(TT.joint([{k: v for k, v in c.items() if k != "_p"} for c in cb], [c["_p"] for c in cb]) * D - 1.0))
-    return [{k: v for k, v in c.items() if k != "_p"} for c in best]
+    options = _leg_options(w, keys, stat_by_key, idx)
+    if not options:
+        return None, ""
+    names = list(options)
+    D = dec_of(target) if target else None
+    sizes = ([len(names)] if not pool else [n for n in (3, 2) if n <= len(names)] or [len(names)])
+    if not pool and len(names) > 1:
+        sizes = [len(names)] + [n for n in range(len(names) - 1, 1, -1)]
+
+    def scan(size: int):
+        reach, closest = None, None
+        for sub in itertools.combinations(names, size):
+            for combo in itertools.product(*(options[k] for k in sub)):
+                j = TT.joint(_clean(combo), [c["_p"] for c in combo])
+                if j is None:
+                    continue
+                sides = {w["players"][k]["side"] for k in sub}
+                minp = min(c["_p"] for c in combo)
+                if D is not None:
+                    edge = j * D
+                    if edge >= 1.0:
+                        sc = (abs(edge - 1.12), -minp, len(sides))
+                        if reach is None or sc < reach[0]:
+                            reach = (sc, combo, j)
+                    cl = (abs(edge - 1.0), -minp)
+                    if closest is None or cl < closest[0]:
+                        closest = (cl, combo, j)
+                else:
+                    sc = (-round(minp, 2), len(sides), -j)
+                    if reach is None or sc < reach[0]:
+                        reach = (sc, combo, j)
+        return reach, closest
+    first_closest = None
+    for i, size in enumerate(sizes):
+        reach, closest = scan(size)
+        if reach:
+            note = ""
+            if D is None:
+                note = "You gave no payout to aim for, so these are the most likely legs I could find, not the biggest payout."
+            elif i > 0:
+                note = f"{sizes[0]} legs cannot reach {fmt_price(target)} at a fair price right now, so this is {size} legs that can."
+            return _clean(reach[1]), note
+        if first_closest is None:
+            first_closest = closest
+    combo = first_closest[1]
+    return _clean(combo), f"No ticket from these players reaches {fmt_price(target)} at a fair price right now. This is the closest one."
+
+
+def build_for_players(w: dict, keys: list[str], stat_by_key: dict | None, target: int | None, idx=None) -> list[dict] | None:
+    return choose_ticket(w, keys, stat_by_key, target or 300, idx)[0]
 
 
 def resolve_players(text: str, w: dict) -> list[str]:
@@ -235,14 +280,23 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     game = {"home": w["event"]["home"], "away": w["event"]["away"], "home_abbr": nfl_abbr_for(w["event"]["home"]), "away_abbr": nfl_abbr_for(w["event"]["away"])}
     legs = [l for l in TT.parse_legs(t, team_abbrs, game) if l["kind"] == "player"]
     placed = re.search(r"\b(i played|i placed|i bet|i took|i got|played|placed)\b", tl)
+    if (state or {}).get("tbet") and not (state or {}).get("legs") and not legs and re.search(r"\b(hedge|hedging|hedged|cash ?out|cashout|middle|get out|exit)\b", tl):
+        om = re.search(r"\b(over|under|o|u)\s?(\d{2}(?:\.\d)?)\b", tl)
+        return {"intent": "hedge", "price": price, "opp_line": float(om.group(2)) if om else None, "text": t}
     tot = parse_total(tl, state)
     if tot and not legs:
         return {"intent": "total", "text": t, "price": price, **tot}
     if AP.unpriced(tl):
         return {"intent": "no_price", "market": AP.unpriced(tl), "text": t}
+    if re.match(r"^(tell me about|talk about|about)\b", tl) and not legs:
+        return {"intent": "about", "keys": keys, "text": t}
+    if re.search(r"\b(rebuild|redo (?:the|my|it)|build (?:it )?again|pick (?:the )?legs again)\b", tl) and not legs:
+        return {"intent": "build", "keys": keys, "target": None, "rebuild": True, "text": t}
     special = AP.first(tl) if not legs else None
     if special in ("cashout", "watch", "needs", "rank"):
         return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch", "rank": special == "rank", "ask": tl}
+    if not legs and re.search(r"\b(?:live )?props?\b", tl) and not re.search(r"\b(parlay|sgp|ticket|legs?)\b", tl):
+        return {"intent": "props", "keys": keys, "text": t}
     if special == "replace":
         return {"intent": "swap", "keys": keys, "text": t}
     if special == "build":
@@ -251,7 +305,7 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     if legs and placed:
         return {"intent": "placed", "legs": legs, "price": price, "text": t}
     if legs and re.search(r"^(what|how|will|can|does|is|chance|odds)\b|\?\s*$", tl):
-        return {"intent": "ask_legs", "legs": legs, "text": t}
+        return {"intent": "ask_legs", "legs": legs, "price": price, "text": t}
     if legs:
         return {"intent": "set_legs", "legs": legs, "price": price, "text": t}
     wants = bool(re.search(r"\blegs?\b|\bsgp\b|\bticket\b|\bparlay\b|\bbuild\b|\bcatchers?\b|\bwhat does\b|\bneeds?\b", tl)) and not re.search(r"\b(got|paid|shows?|boost)\b", tl)
@@ -357,7 +411,7 @@ def legs_blocks(legs: list[dict], w: dict, idx=None):
     lines = []
     for l, s in zip(legs, tn["statuses"]):
         u = usage_note(l, w)
-        lines.append(f"{leg_text(l)}: {need_text(l, s)}" + (f" ({u})" if u else "") + (f". {pct(s['p'])}." if s["state"] == "live" else "."))
+        lines.append(f"{leg_text(l)}: {need_text(l, s)}" + (f"; {u}" if u else "") + (f". About {pct(s['p'])}." if s["state"] == "live" else "."))
     return [{"type": "text", "text": "\n".join(lines)}], tn
 
 
@@ -380,6 +434,11 @@ def parse_total(tl: str, state: dict | None) -> dict | None:
         line = float(line)
         if line < 5 and kind is None:
             line = None
+    sm = re.search(r"\$\s?(\d+(?:\.\d+)?)", tl)
+    if had and sm and line is None and kind is None and re.search(r"\b(bet|on the|have|put|staked?|riding)\b", tl):
+        return {"kind": had.get("kind"), "side": had.get("side"), "line": had.get("line"), "stake": float(sm.group(1))}
+    if line is None and kind is None and re.search(r"\b(?:total|line) (?:is|at|now)\s*(?:2[89]|[3-6]\d)(?:\.\d)?\b", tl):
+        kind = had.get("kind") or "g"   # 'total is 37.5': the live game line stated, no side given
     if line is None and kind is None and not (had and re.search(AFTER_WORDS, tl) and re.search(r"\b(check|now|again|update|recheck|thoughts|what about)\b", tl)):
         return None
     if line is not None and kind is None and not had and re.search(r"\b(yards?|yds|attempts?|catches|receptions?|carries|touchdowns?)\b", tl):
@@ -390,6 +449,8 @@ def parse_total(tl: str, state: dict | None) -> dict | None:
         kind = "h1" if line <= 27 else "g"
     lm = re.search(r"\b(?:live|current|book|books?|now)\s+(?:line|total)?\s*(?:is|at|:)?\s*(\d{1,2}(?:\.\d)?)\b(.{0,40})", tl) or re.search(r"\b(?:line|total) (?:is|at|now)\s*(\d{1,2}(?:\.\d)?)\b(.{0,40})", tl)
     gt = re.search(r"\btotal (?:is |of |was )?(\d{2}(?:\.\d)?)\b(?!\s?(?:under|over))", tl) if not (lm and kind == "g") else None
+    if kind and had.get("kind") and kind != had["kind"] and line is None:
+        had = {}                    # a different total than the one logged: nothing of the old bet carries over
     out = {"kind": kind or had.get("kind"), "side": side or had.get("side"), "line": line if line is not None else had.get("line")}
     if gt and 35 <= float(gt.group(1)) <= 65 and not (m and m.group(0) in gt.group(0)) and kind != "h1":
         out["game_total"] = float(gt.group(1))
@@ -419,22 +480,96 @@ def half_time_left(st: dict, kind: str) -> float | None:
     return None if p > 4 else (4 - p) * 900.0 + c
 
 
+def best_price_text(lt: dict | None, side: str, line: float) -> str | None:
+    """The best price across the books we record for this side at this line, with how old each quote is. Said before the opinion."""
+    rows = [b for b in (lt or {}).get("books") or [] if b.get("line") == line and b.get(side) is not None and (b.get("age_s") is None or b["age_s"] <= 300)]
+    if not rows:
+        return None
+    rows.sort(key=lambda b: -dec_of(b[side]))
+    top = rows[0]
+    age = f"{int(top['age_s'])} seconds old" if top.get("age_s") is not None else "age unknown"
+    rest = ", ".join(f"{r['book']} {fmt_price(r[side])}" for r in rows[1:4])
+    return f"Best price for the {side} {line:g} across the books we record: {fmt_price(top[side])} at {top['book']} ({age})." + (f" Others: {rest}." if rest else "") + " Quotes reach us up to about a minute after the book posts them."
+
+
+def hedge_blocks(bet: dict, intent: dict, st: dict, w: dict, now: float | None, mkt: dict | None, lt: dict | None, newly: bool, label: str, line: float, side: str) -> list[dict]:
+    """Dollars for hold, hedge and cash-out on a logged live total, and the exit plan the first time it is logged. Arithmetic plus the live line."""
+    asked = intent.get("intent") == "hedge"
+    if not (asked or newly) or bet.get("price") is None:
+        return []
+    if not bet.get("stake"):
+        return [{"type": "text", "text": "How much did you stake? Say it like 'I have $125 on it' and I'll put hold, hedge and cash-out in dollars."}]
+    stake, bp = float(bet["stake"]), bet["price"]
+    out = []
+    if newly and not asked:
+        be = HG.even_out_price(bp)
+        other = "over" if side == "under" else "under"
+        mid = f"the {other} at a line 2 or more points {'below' if side == 'under' else 'above'} yours ({line:g}), so both bets can win" if True else ""
+        out.append({"type": "text", "text": (f"Exit plan for {label} at {fmt_price(bp)}, ${stake:g}: act when the ball is past midfield, not in the red zone, because this feed runs a few minutes behind. "
+                                              f"The {other} at {fmt_price(be)} or better gets you out even. For a both-win middle, look for {mid}. Ask 'hedge' or 'cash out' any time for the dollars.")})
+    p_book = None if not mkt else (mkt["p_under"] if side == "under" else 1 - mkt["p_under"])
+    ch = HG.usable_chance(now, p_book)
+    if ch is None:
+        return out
+    capped = p_book is not None and now is not None and now > p_book + 0.005
+    opp_price = intent.get("price", {}).get("price") if asked else None
+    opp_line = intent.get("opp_line") if asked else None
+    if opp_price is None and lt and lt.get("line") is not None:
+        opp_price = lt.get("over" if side == "under" else "under")
+        opp_line = opp_line or lt.get("line")
+    opp_line = opp_line or line
+    fair = HG.cash_out_fair(stake, bp, ch)
+    msg = f"Your ${stake:g} on {label} at {fmt_price(bp)}: " + (f"I use the books' number, {pct(ch)}, not ours ({pct(now)}). " if capped else f"chance {pct(ch)}. ") + f"Fair cash-out about ${fair:,.0f}; an offer well under that is a bad sell."
+    out.append({"type": "text", "text": msg})
+    if opp_price is None:
+        out.append({"type": "text", "text": f"Tell me the other side's price ('{'over' if side == 'under' else 'under'} {opp_line:g} +130') and I'll work out the hedge. At {fmt_price(HG.even_out_price(bp))} or better you are out even."})
+        return out
+    key = ((w["state"].get("home_pts"), w["state"].get("away_pts")), opp_price, opp_line)
+    bad_gap = (side == "under" and opp_line > line) or (side == "over" and opp_line < line)
+    if bad_gap:
+        out.append({"type": "text", "text": f"The other side at {opp_line:g} is a worse line than yours ({line:g}): a total between them loses both bets, so that is not a hedge. Look for the other side at {line:g} or a lower/higher line the other way."})
+        return out
+    full, half = HG.hedge_numbers(stake, bp, opp_price), HG.hedge_numbers(stake, bp, opp_price, 0.5)
+    rows = [f"Hold: {HG.money(stake * (HG.dec_of(bp) - 1))} if it lands, {HG.money(-stake)} if not.",
+            f"Full hedge, ${full['hedge_stake']:,.0f} on the other side at {HG.money_price(opp_price)} ({opp_line:g}): {HG.money(full['if_bet_wins'])} if yours wins, {HG.money(full['if_hedge_wins'])} if theirs does.",
+            f"Half hedge, ${half['hedge_stake']:,.0f}: {HG.money(half['if_bet_wins'])} or {HG.money(half['if_hedge_wins'])}."]
+    if opp_line != line:
+        m = HG.middle_numbers(stake, bp, opp_price)
+        rows.append(f"Middle: if the total lands between {min(line, opp_line):g} and {max(line, opp_line):g}, both bets win: {HG.money(m['both_win'])}.")
+    out.append({"type": "text", "text": "\n".join(rows)})
+    adv = HG.advise(stake, bp, ch, opp_price, bet.get("rec"), key)
+    bet["rec"] = adv
+    out.append({"type": "text", "text": adv["text"]})
+    return out
+
+
 def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     head = game_line(w)
     s = w["state"]
     bet = dict(st.get("tbet") or {})
+    if intent.get("kind") and bet.get("kind") and intent["kind"] != bet["kind"] and intent.get("line") is None:
+        bet = {}                    # 'thoughts on 1H total' while holding a game total: a different bet, so its line, price and stake do not carry over
     for k in ("kind", "side", "line"):
         if intent.get(k) is not None:
             bet[k] = intent[k]
     pr = intent.get("price") or {}
-    if pr.get("price") is not None:
+    newly = False
+    if pr.get("price") is not None and intent.get("intent") != "hedge":
+        newly = newly or bet.get("price") is None or bet.get("stake") is None
         bet["price"] = pr["price"]
+    if intent.get("stake") or pr.get("stake"):
+        newly = newly or bet.get("stake") is None
+        bet["stake"] = intent.get("stake") or pr.get("stake")
+    if intent.get("intent") != "hedge" and (intent.get("stake") or pr.get("stake") or pr.get("price") is not None):
+        bet.pop("rec", None) if newly else None
     if intent.get("game_total"):
         bet["game_total"] = intent["game_total"]
     if intent.get("mkt"):
         bet["mkt"] = intent["mkt"]
     lt = ((w.get("event") or {}).get("live_totals") or {}).get(bet.get("kind") or "")
     mkt = bet.get("mkt") if (bet.get("mkt") or {}).get("source") == "typed" else None
+    if mkt and mkt.get("assumed_even") and lt and lt.get("line") == mkt.get("line") and lt.get("over") is not None and lt.get("under") is not None:
+        mkt = None                  # a line typed without prices, and the feed has that same line with prices: use the feed
     if lt and lt.get("line") is not None and not mkt:
         a, b = lt.get("over"), lt.get("under")
         mkt = {"line": lt["line"], "p_under": (implied_of(b) / (implied_of(a) + implied_of(b))) if a is not None and b is not None else 0.5, "source": "feed", "age_s": lt.get("age_s"), "book": lt.get("book")}
@@ -462,6 +597,9 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     flip = (lambda p: p) if side == "under" else (lambda p: None if p is None else 1 - p)
     mins = f"{int(T // 60)}:{int(T % 60):02d}"
     out = [{"type": "text", "text": head}]
+    best = best_price_text(lt, side, line)
+    if best:
+        out.append({"type": "text", "text": best})
     if sit.get("poss"):
         team = (w["event"]["home"] if sit["poss"] == "home" else w["event"]["away"]).split()[-1]
         extra = f" Their last drive ended in a {str(sit['last_drive']).lower()}." if sit.get("last_drive") else ""
@@ -490,60 +628,106 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
         pb = flip(b["p"])
         lines.append(f"{names[k]} ({round(b['prob'] * 100)}%): {pct(pb)}, fair {LT.fair_line(pb)}")
     out.append({"type": "text", "text": "Next drive ends in " + "; ".join(lines) + "."})
-    if bet.get("price") is not None:
-        out.append({"type": "text", "text": ("What the drive does to the line: the bet is worth the most if it ends in nothing and the least if it scores, and the book reposts to about those fair lines. "
-                    f"Whether your {fmt_price(bet['price'])} is a good price is the 'worth betting / about fair / bad price' line above. Betting just before a drive is not an edge by itself: past games show no gain from timing it, and the vig takes it.")})
     b_empty, b_td = flip(nd["branches"]["empty"]["p"]), flip(nd["branches"]["td"]["p"])
     other = 'over' if side == 'under' else 'under'
     out.append({"type": "text", "text": f"After it: if nothing happens, keep it ({pct(b_empty)}). If it scores a touchdown it falls to {pct(b_td)}: that is when a cash-out above about {pct(b_td)} of the payout is worth taking, or you add the {other} at the new line."})
+    out += hedge_blocks(bet, intent, st, w, now, mkt, lt, newly, label, line, side)
     out.append({"type": "text", "text": "The number uses past games at this clock and total only (field position changes how the drive ends, not the overall chance, which I measured and found adds almost nothing). " + LT.check_text() + (f" The game total is {total:g}" + (" (from our odds data)." if source == "odds" else " as you said." if source == "stated" else f": our odds data has no total for this game, so I assumed {total:g}. Tell me the real one ('total 44.5').") if True else "")})
     return out
 
 
-def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dict], dict, bool]:
+def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dict], dict, bool]:
     st = dict(state or new_state())
     st["n"] = int(st.get("n") or 0) + 1
     it = intent["intent"]
     if w is None:
         return [{"type": "text", "text": "I don't have that game live right now."}], st, True
     head = game_line(w)
-    if it == "total":
+    if it in ("total", "hedge"):
         return total_reply(intent, st, w), st, True
     if it == "no_price":
         return [{"type": "text", "text": AP.NO_PRICE_TEXT.format(m=intent["market"])}], st, True
 
-    def ticket(legs, intro):
+    def built_stamp():
+        return {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"], "period": w["state"].get("period"),
+                "clock_seconds": w["state"].get("clock_seconds"), "line": head, "at": time.time()}
+
+    def ticket(legs, intro, note=""):
         bl, tn = legs_blocks(legs, w, idx)
-        out = [{"type": "text", "text": head}, {"type": "text", "text": intro}] + bl
-        if tn["joint"] is not None:
-            same = "linked by the measured same-team relationships" if tn["indep"] and abs(tn["joint"] - tn["indep"]) > 0.003 else "treated as independent (no measured link between these)"
-            out.append({"type": "text", "text": f"All {len(legs)} together: about {pct(tn['joint'])} ({same}). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else ".")})
+        st["built"] = built_stamp()
+        out = [{"type": "text", "text": head}]
         fl = flow_lines(w, legs)
         if fl:
-            out.append({"type": "text", "text": "Game flow: " + " ".join(fl)})
-        out.append({"type": "text", "text": "Untested live: matched on past games at this clock and margin. I log each one so it can be graded."})
+            out.append({"type": "text", "text": "Game script: " + " ".join(fl)})
+        out.append({"type": "text", "text": intro})
+        if note:
+            out.append({"type": "text", "text": note})
+        out += bl
+        if tn["joint"] is not None:
+            sides = {(w["players"].get(nk(l["player"])) or {}).get("side") for l in legs} - {None}
+            linked = tn["indep"] and abs(tn["joint"] - tn["indep"]) > 0.003
+            if linked:
+                same = "legs on the same team move together, so I used past games for how often they hit together"
+            elif len(sides) > 1:
+                same = "I multiplied the chances; these are on both teams, so a run-heavy game helps one side's legs and hurts the other's, and they can pull against each other"
+            else:
+                same = "I multiplied the chances because I have no measured link between these players"
+            out.append({"type": "text", "text": f"All {len(legs)} together: about {pct(tn['joint'])} ({same}). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else ".")})
+        out.append({"type": "text", "text": "These chances are from past games in the same spot and are not proven live yet. Each ticket is logged so it can be graded."})
         out.append(chips(("Swap a leg", "swap a leg"), ("Why these", "why these legs"), ("Status", "status")))
         return out
 
     if it in ("open", "build"):
         keys = intent.get("keys") or []
-        if not keys:
-            # no names: the pass catchers and runners with the most usage so far
-            cand = sorted(w["players"].items(), key=lambda kv: -(kv[1].get("tgt") or 0))
-            keys = [k for k, p in cand if (p.get("tgt") or 0) >= 3][:3]
+        pool = not keys
+        if intent.get("rebuild") and not keys:
+            keys = [nk(l["player"]) for l in st.get("legs") or []]
+            pool = not keys
+        if pool:
+            # nobody named: the pass catchers and runners with the most usage so far
+            cand = sorted(w["players"].items(), key=lambda kv: -((kv[1].get("tgt") or 0) + (kv[1]["actual"].get("car") or 0)))
+            keys = [k for k, p in cand if (p.get("tgt") or 0) >= 3 or (p["actual"].get("car") or 0) >= 5][:6]
+            if len(keys) < 2:
+                return [{"type": "text", "text": head + " It is too early for a live ticket: nobody has enough catches or carries yet to price. Ask me again after a few drives, or I can build one before the game next time."}], st, True
         if intent.get("target"):
             st["target"] = intent["target"]
-        legs = build_for_players(w, keys, None, st.get("target") or 300, idx)
+        legs, note = choose_ticket(w, keys, None, st.get("target"), idx, pool=pool)
         if not legs:
-            return [{"type": "text", "text": head + " I can't price those players from here."}], st, True
+            who = ", ".join(k.title() for k in keys) if intent.get("keys") else "those players"
+            return [{"type": "text", "text": head + f" I can't price {who}: no stats for them in this game yet."}], st, True
         st["legs"] = legs
-        return ticket(legs, f"{len(legs)} legs aimed at about {fmt_price(st.get('target') or 300)}:"), st, True
+        aim = (f"{len(legs)} legs aimed at about {fmt_price(st['target'])}:" if st.get("target") and not note.startswith("No ticket") else
+               f"The closest I can do, {len(legs)} legs:" if st.get("target") else f"{len(legs)} legs:")
+        return ticket(legs, aim, note), st, True
     if it == "set_legs":
         st["legs"] = intent["legs"]
         return ticket(st["legs"], "Using these legs:"), st, True
+    if it == "about":
+        fl = flow_lines(w, [{"player": p["name"], "stat": "rec"} for p in list(w["players"].values())[:0]])
+        out = [{"type": "text", "text": head}]
+        sit = w["state"].get("situation") or {}
+        if sit.get("text"):
+            out.append({"type": "text", "text": f"On the field: {sit['text']}."})
+        out.append({"type": "text", "text": "What do you want on this game? I can build a live ticket, list the best live props, or check a first-half or game total."})
+        out.append(chips(("Build a live ticket", f"build me a live parlay for {w['event']['away'].split()[-1]} {w['event']['home'].split()[-1]}"), ("Best live props", "best live props right now"), ("Game total", "total is ")))
+        return out, st, True
+    if it == "props":
+        return props_reply(intent.get("keys") or [], w, idx), st, True
     if it == "ask_legs":
-        bl, _ = legs_blocks(intent["legs"], w, idx)
-        return [{"type": "text", "text": head}] + bl + [{"type": "text", "text": "A look only; your ticket is unchanged."}], st, True
+        legs = intent["legs"]
+        bl, tn = legs_blocks(legs, w, idx)
+        out = [{"type": "text", "text": head}]
+        fl = flow_lines(w, legs)
+        if fl:
+            out.append({"type": "text", "text": "Game script: " + " ".join(fl)})
+        out += bl
+        pr = (intent.get("price") or {}).get("price")
+        if len(legs) == 1 and tn["statuses"][0]["p"] is not None:
+            p1 = tn["statuses"][0]["p"]
+            out.append({"type": "text", "text": f"Price to beat: {fmt_price(american_of(1 / p1))} (our chance {pct(p1)})." + (
+                f" At {fmt_price(pr)} you need {pct(1 / dec_of(pr))}, so it is {'a good price' if p1 * dec_of(pr) - 1 >= 0.05 else 'about fair' if p1 * dec_of(pr) - 1 > -0.05 else 'too expensive'} ({(p1 * dec_of(pr) - 1) * 100:+.0f}% edge)." if pr is not None else " Tell me the price you see and I'll say if it beats that.")})
+        out.append({"type": "text", "text": "A look only; your ticket is unchanged."})
+        return out, st, True
     if it in ("placed", "price"):
         legs = intent.get("legs") or st.get("legs")
         if not legs:
@@ -614,6 +798,51 @@ def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dic
         tn = numbers(legs, w, idx)
         return [{"type": "text", "text": "\n".join(f"{leg_text(l)}: {s.get('basis') or '; '.join(s['why'])}" for l, s in zip(legs, tn["statuses"]))}], st, True
     return [{"type": "text", "text": MISS}], st, False
+
+
+def props_reply(keys: list[str], w: dict, idx=None, n: int = 5) -> list[dict]:
+    """Single live props: for the players with the most usage (or the ones named), the line nearest a 60% chance, with has/needs, why, and the price to beat."""
+    head = game_line(w)
+    pool = keys or [k for k, p in sorted(w["players"].items(), key=lambda kv: -((kv[1].get("tgt") or 0) + (kv[1]["actual"].get("car") or 0))) if (p.get("tgt") or 0) >= 3 or (p["actual"].get("car") or 0) >= 5][:n]
+    if not pool:
+        return [{"type": "text", "text": head + " It is too early for live props: nobody has enough catches or carries yet to price. Ask again after a few drives."}]
+    out = [{"type": "text", "text": head}]
+    fl = flow_lines(w, [{"player": w["players"][k]["name"], "stat": "rec"} for k in pool if k in w["players"]][:2], what_if=True)
+    if fl:
+        out.append({"type": "text", "text": "Game script: " + " ".join(fl)})
+    rows = []
+    for k, opts in _leg_options(w, pool, None, idx).items():
+        best = min(opts, key=lambda o: abs(o["_p"] - 0.6))
+        leg = {k2: v for k2, v in best.items() if k2 != "_p"}
+        s = leg_status(leg, w, idx)
+        u = usage_note(leg, w)
+        rows.append(f"{leg_text(leg)}: {need_text(leg, s)}" + (f"; {u}" if u else "") + f". About {pct(best['_p'])}; price to beat {fmt_price(american_of(1 / best['_p']))}.")
+    if not rows:
+        return [{"type": "text", "text": head + " I can't price those players: no stats for them in this game yet."}]
+    out.append({"type": "text", "text": "\n".join(rows)})
+    out.append({"type": "text", "text": "I don't have live book prices for these props, so 'price to beat' is our fair price: take a prop only at that price or better. Tell me the price you see ('Kincaid 7+ at +120') and I'll say if it clears it. Chances are from past games in the same spot and are not proven live yet."})
+    return out
+
+
+def stale_note(st: dict, w: dict, now: float | None = None) -> str | None:
+    """Said when the game has moved since a ticket was built: what it was built on, how long ago, and what changed."""
+    b = (st or {}).get("built")
+    if not b or not st.get("legs"):
+        return None
+    s = w["state"]
+    if (b.get("home_pts"), b.get("away_pts")) == (s["home_pts"], s["away_pts"]) and b.get("period") == s.get("period"):
+        return None
+    mins = max(0, int(((now if now is not None else time.time()) - float(b.get("at") or 0)) // 60))
+    age = "just now" if mins < 1 else f"{mins} minute{'s' if mins != 1 else ''} ago"
+    return f"This ticket was built on {b.get('line', '').rstrip('.')} ({age}). The game has moved: it is now {game_line(w).rstrip('.')}. The chances below use the game now; say 'rebuild' to pick the legs again on it."
+
+
+def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dict], dict, bool]:
+    note = stale_note(state, w) if w is not None and intent.get("intent") in ("status", "ask_legs", "placed", "price", "why", "flow") else None
+    blocks, st, ok = _reply(intent, state, w, idx)
+    if note:
+        blocks = [{"type": "text", "text": note}] + blocks
+    return blocks, st, ok
 
 
 def follow(state: dict, w: dict | None, idx=None) -> tuple[list[dict], dict]:

@@ -177,3 +177,19 @@ def test_a_team_that_is_not_on_the_board_is_said_not_swapped_for_another_game():
     assert r["state"].get("game") is None
     r2 = turn("build me a parlay for Bears Packers", None)
     assert r2["state"]["game"]["event_id"] == "E1"
+
+
+def test_games_are_listed_before_kickoff_from_the_candidate_rows():
+    from syndicate.features.scenario import ticket_sources as S
+    cands = [{"event_id": "E9", "matchup": "LAR @ SEA"}, {"event_id": "E9", "matchup": "LAR @ SEA"}, {"event_id": "E1", "matchup": "Green Bay Packers @ Chicago Bears"}, {"event_id": "E5", "matchup": "Bad @ Name"}]
+    games = S.games_from_candidates(cands)
+    assert [(g["away"], g["home"], g["away_abbr"], g["home_abbr"]) for g in games] == [("Los Angeles Rams", "Seattle Seahawks", "LA", "SEA"), ("Green Bay Packers", "Chicago Bears", "GB", "CHI")]
+    merged = S.merge_games([{"event_id": "B", "home": "Seattle Seahawks", "away": "Los Angeles Rams", "home_abbr": "SEA", "away_abbr": "LA"}], games)
+    assert len(merged) == 2 and merged[0]["event_id"] == "B"
+
+
+def test_story_total_is_the_full_game_line_not_a_half_or_alternate():
+    from syndicate.features.scenario import ticket_sources as S
+    offers = [{"kind": "total", "side": "over", "line": ln, "p_market": pm, "prices": {}}
+              for ln, pm in ((19.0, 0.50), (19.5, 0.45), (38.5, 0.49), (41.5, 0.40), (35.5, 0.60), (7.5, 0.5), (7.0, 0.5))]
+    assert S.story_for({}, offers)["total"] == 38.5

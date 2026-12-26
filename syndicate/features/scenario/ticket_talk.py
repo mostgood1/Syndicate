@@ -765,6 +765,8 @@ def intent_of(tl: str, named: list[dict], pp: dict) -> str:
         return "ticket"
     if re.search(r"\b(lock in|keep|leave)\b.*\b(find|another|redo|change)\b|\bonly change\b", tl):
         return "better"
+    if re.match(r"^(tell me about|talk about|about)\b", tl) and not named:
+        return "open"                     # a game tapped in the list: open the conversation on it
     if is_build_request(tl, named):
         return "open"
     if tl.startswith("keep "):
