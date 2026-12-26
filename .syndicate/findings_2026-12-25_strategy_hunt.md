@@ -86,3 +86,16 @@ Total ideas scored today: 2 flag rules, 18 model-against-price tests, 5 favourit
 - **Already written:** commit 2b03c39e6 (PR 438, on main since 12-24) adds `game_period` and `game_clock_seconds` from the same read as the score. The live checkout does not have it. Nothing new to build: it needs loading, and it is logged only.
 - **Still worth adding:** `state_home_score` / `state_away_score` for NFL, the score the model itself started from, so a model that is behind the board can be told apart from one that disagrees with it. Same place, `live_gameline_from_lens` in `live_gameline_join.py`, from the lane's `live_state`; check that lane carries it first.
 - **Proof it works:** on the first NFL slate after the load, at least 95% of in-play full-game rows have both fields, and the clock falls between consecutive rows of the same quarter.
+
+## 9. G1, men's live totals, at DraftKings/Fanatics prices: HOLD to 01-07, leaning no (run 12-26 03:40Z)
+Rule: `prereg_2026-12-25_g1_real_price.md`; script `g1_real_price.py`, run once, unchanged. Real-price version, NOT the registered grade. 90% intervals, by game.
+| measure, slates 12-11..12-24 | flags / games | result |
+|---|---|---|
+| hit minus the ledger's fair at the flag (closest to the registered measure) | 207 / 87 | +11.6 points [+3.0, +20.9] |
+| **hit minus the price's own chance, fresh price 30+ s later (verdict)** | 85 / 42 | **-3.4 [-16.0, +9.5]** (won .471, price .504, model .624) |
+| return at that price | 85 / 42 | -12.8% [-36.3, +11.1] |
+| looser price rule (any row within 180 s) | 145 / 69 | -0.1 points [-9.9, +9.7]; return -6.1% [-24.5, +12.1] |
+- **Verdict HOLD:** 42 games against a floor of 150, and the upper bound is above +0.03. The gap at the flag again does not survive to a price that can be bet, as with S2.
+- **Waiting will not settle it.** 213 of 217 flags are from 12-11..12-13; 4 from 12-14..12-16; none from 12-17 on. The model still opens 10+ point gaps (20 on 12-18, 61 on 12-22) but the ledger marks them not priceable, so the rule cannot fire. The cause was not traced; it is not the cell k stamp, which is absent on these rows. At this rate 01-07 will also read HOLD.
+- **How the rebuilt flags differ from the PC ledger:** 12-01..12-10 rebuilds to 1,175 flags / 347 games against the published 755 / 222; by day 99, 85, 26 against 69, 46, 13 on 12-08..12-10. The published count may hold only flags with a final on the PC; that cannot be checked without the PC. So this is a wider set, not the same one.
+- 10 of the 217 flags had no safe match to a final. Both date halves could not be compared (no later flags).
