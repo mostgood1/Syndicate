@@ -5,7 +5,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
 exec(open('model.py').read().split("def fit")[0].split("D=pd.read_pickle")[0])
-D=pd.read_pickle('feat.pkl'); D=D[D.season>=2021]
+D=pd.read_pickle('feat.pkl')[lambda x: x.season>=2021]
 tr=D[D.season<=2024]; te=D[D.season>=2025]
 exec("SIT="+open('model.py').read().split("SIT=")[1].split("def fit")[0])
 def rm(y,p): return np.sqrt(((y-p)**2).mean())
@@ -19,7 +19,7 @@ def rest(d):
     d=d[d.half1==1].copy()
     g=d.groupby('game_id');d['h1_end']=g.apply(lambda x:(x.hs2.fillna(x.hs)+x.as2.fillna(x.as_)).iloc[-1]).reindex(d.game_id).values
     d['cur']=d.hs+d.as_; d['rest']=d.h1_end-d.cur; return d
-a=rest(tr);b=rest(te);a=a[a.hsr<1700];b=b[b.hsr<1700]
+a=rest(tr)[lambda x: x.hsr<1700];b=rest(te)[lambda x: x.hsr<1700]
 print('rest-of-half points, rows',len(b),'sd',b.rest.std().round(2))
 for lab,cols in (('situation',SIT),('+pregame',PRE),('+in-game',IG)):
     m=R(max_iter=150,learning_rate=0.04,max_depth=3,min_samples_leaf=80,l2_regularization=5,random_state=0).fit(a[cols],a.rest);print(f' {lab:10s} rmse {rm(b.rest,m.predict(b[cols])):.3f}')

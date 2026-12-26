@@ -5,7 +5,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import log_loss
-D=pd.read_pickle('feat.pkl'); D=D[D.season>=2021]
+D=pd.read_pickle('feat.pkl')[lambda x: x.season>=2021]
 tr=D[D.season<=2024]; te=D[D.season>=2025]
 SIT=['yl','score_diff','hsr','half1','to_pos','to_def','home','drive_idx']
 PRE=SIT+['ptotal','pspread','team_implied','dome','wind_f','temp_f','oe_pri','de_pri','op_pri','dp_pri','o_oe_pri','o_de_pri']
