@@ -477,12 +477,13 @@ def ask_talk():
             _log_miss("ask_talk_error", text, state, {"error": f"{type(exc).__name__}: {exc}"})
             return jsonify({"ok": False, "error": "The live conversation hit an error; nothing was priced."}), 500
         return jsonify({"ok": True, "enabled": True, **res})
-    games = S.games_from_board(_board_games("nfl"))
+    cands = _candidates("nfl")
+    games = S.merge_games(S.games_from_board(_board_games("nfl")), S.games_from_candidates(cands))
     game = (state or {}).get("game") or next((g for g in games if g["event_id"] in text), None)
-    offers = S.offers_for(game, _candidates("nfl")) if game else []
+    offers = S.offers_for(game, cands) if game else []
     if not game and text:
         game = T.pick_game(text, games, None)
-        offers = S.offers_for(game, _candidates("nfl")) if game else []
+        offers = S.offers_for(game, cands) if game else []
     try:
         res = T.talk(text, state, offers, S.story_for(game, offers) if game else {}, games, tap=tap, leg=body.get("leg") if isinstance(body.get("leg"), dict) else None)
     except Exception as exc:  # noqa: BLE001
