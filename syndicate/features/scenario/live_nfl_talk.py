@@ -474,6 +474,8 @@ def implied_of(american: float) -> float:
 
 
 def half_time_left(st: dict, kind: str) -> float | None:
+    if st.get("final"):
+        return None
     p, c = int(st.get("period") or 1), float(st.get("clock_seconds") or 0.0)
     if kind == "h1":
         return None if p > 2 else (900.0 if p == 1 else 0.0) + c
@@ -643,6 +645,8 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
     if w is None:
         return [{"type": "text", "text": "I don't have that game live right now."}], st, True
     head = game_line(w)
+    if w["state"].get("final") and it in ("open", "build", "about", "props", "set_legs", "swap", "rebuild"):
+        return [{"type": "text", "text": game_line(w) + " That game is over, so there is nothing to build on. Ask about a game that is on, or say 'status' to see how a ticket you logged finished."}], st, True
     if it in ("total", "hedge"):
         return total_reply(intent, st, w), st, True
     if it == "no_price":

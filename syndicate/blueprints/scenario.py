@@ -385,6 +385,10 @@ def _nfl_live_game(text: str, state: dict | None) -> dict | None:
     for g in games:
         if all(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"])) or (re.search(r"\b(live|in.?play|right now|pass catchers?)\b", t) and any(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"]))):
             return g
+    # a game that has just finished: answer "that game is final" and grade what was logged, not "not on the board"
+    for g in (x for x in _nfl_box_games() if x.get("final") or x.get("state") == "post"):
+        if all(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"])):
+            return g
     return None
 
 

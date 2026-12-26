@@ -217,3 +217,18 @@ def test_total_is_updates_a_logged_bet_and_a_different_total_starts_a_new_one():
     assert it["intent"] == "total" and st["tbet"]["kind"] == "g" and st["tbet"]["mkt"]["line"] == 37.5 and ok
     it, t, st, ok = say("thoughts on 1H total", st, w)
     assert "Which total" in t and st["tbet"].get("line") is None and st["tbet"].get("stake") is None
+
+
+def test_a_finished_game_says_it_is_final_and_grades_the_logged_ticket_and_total():
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    w = N.world_from_box(GAME)
+    _, _, st, _ = say("I played Watson 3+, Golden 4+ at +300", st, w)
+    _, _, st, _ = say("i took under 37.5 at -125", st, w)
+    fin = {**GAME, "final": True, "state": "post", "period": None, "clock_seconds": None, "home_pts": 21, "away_pts": 19}
+    wf = N.world_from_box(fin)
+    it, t, st2, ok = say("build me a live parlay for Packers Bears", st, wf)
+    assert "Final: Packers 19, Bears 21" in t and "game is over" in t
+    it, t, st2, ok = say("how's my ticket looking now", st, wf)
+    assert "made (" in t or "lost (" in t
+    it, t, st2, ok = say("thoughts on the total", st, wf)
+    assert "The game is over" in t and "full-game under 37.5 lost" in t
