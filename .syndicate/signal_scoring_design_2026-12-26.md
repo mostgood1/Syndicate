@@ -62,3 +62,28 @@ Most matchup signals tested so far are not supported, Suggested realizes about 0
 2. **Show few.** Opportunity is ranked by chance score minus its own uncertainty; the page shows the best 3 per game and the best 10 per sport and live/pregame, the rest one tap away. Never promoted on score alone: a stage needs its rule, and Place This Bet can be zero.
 3. **Baseline reported both ways.** Every score is reported without price inputs and beside the market's own chance (market only; signals only; market + signals), as in the first test. The market chance is the yardstick to beat, not a source of points.
 4. **First test result (NBA pregame props, registered, run):** simple as-of signals do not improve the chance beyond the market, and the price-free score is worse than the market. See `findings_2026-12-26_signal_score_nba_props.md`.
+
+## v3 changes (2026-12-26, after the first three tests and Amyn's "unify with Ask")
+**1. The chance is anchored on the market's chance.** Both first tests (pregame props: market only 0.6864, market + signals 0.6877; live props 0.6832 vs 0.6826) say the market's own chance is the best single number, and a price-free score built from state is clearly worse (live props -0.0074 log loss). So: `p_use = market no-vig chance + adjustments from PROVEN signals only`. A signal is proven when it improves log loss on unseen games with its game-clustered lower bound above 0 in its cell. **Today the proven set is empty, so `p_use` equals the market's chance everywhere and no bet can be promoted on a signal.** Nothing is promoted on a price gap: price, consensus gap, book, fee and time to start still earn no points toward a stage; they live only in the second score (honest edge, worst price to take). The "reason" shown comes from the game (state, role, availability, matchup), and says "no proven signal" when there is none. `p_signals_only` is stored for audit, never used.
+**2. No separate funnel page: Ask is the front.** The question engine thread builds Ask's front on one shared scored list. A worker writes it; Ask, the Bet slip, the parlay page and the rail only read it (the web process computes nothing).
+**3. Files (49,000 lines a day is too many for one file).** `signal_score/counts.json` (counts by sport, phase, type, stage; stage record; model version; proven flag with sample size; updated time); `signal_score/top.json` (ranked best N per sport x phase x type, and the best 3 per game); `signal_score/games/<game key>.json` (every line of one game, capped at 200 by rank, loaded when a game is opened); `signal_score/graded.json` (stage records on graded results). Written atomically by the refresh-worker (pregame) and live-odds-worker (live), default OFF, shadow first.
+**4. Bets Amyn logs in Ask count in the graded results.** The question engine writes a `logged_bets` record (line key, book, real price, real stake, time, stage and score at log time). My grader grades it with the same method as Suggested and reports it as "logged" beside "recommended", at the real price (so it counts toward the stage's realized ROI, with a note that picked-by-hand bets are a different population).
+**5. The question engine's field list: what I can supply.**
+| Group | Field | Supply? |
+|---|---|---|
+| Identity | key, home/away, type, phase, stat, line, side, same-game group (event id) | yes |
+| Identity | box game id | NBA only today (box id mapped by date + teams); other sports not mapped: **cannot supply** until the missing-data thread maps them |
+| Identity | quote-log id | yes (odds event id) |
+| Identity | display text | a short label yes; the wording belongs to Ask |
+| Identity | graded-result id | yes for recommended bets (`sport|key|phase`); a new id for logged bets |
+| Scores | stage, score and thresholds | yes, but today stage 1 only (no proven signal) |
+| Scores | our chance without prices | stored as `p_signals_only`, not used |
+| Scores | the books' no-vig chance, the chance to use | yes (`p_market`, `p_use`; equal today) |
+| Price | best price, book, book_updated_at, all books' prices | yes |
+| Price | worst price to take | yes (price where honest edge after fee reaches 0) |
+| Why | one-sentence reason | reason code + numbers yes; the football/basketball sentence is Ask's template: **cannot write sports prose here** |
+| Why | signals [name, points, direction, reason] | yes, points 0 until proven; context signals listed with "no points" |
+| Why | missing [what, effect], drop_if [condition with a number] | yes: quote older than the limit, price past the worst price to take, injury status change, line move past X |
+| Live | score, clock, as-of time | NBA from the scoreboard feed; **NFL and others need the clock stamp (PR 477, off)**; **possession is not recorded: cannot supply** |
+| Live | exit plan: trigger, even-out price | the even-out price (price of the other side now) yes; **the trigger rule does not exist for bets placed outside the rail**: a decision for the execution owner |
+| File | updated time, model version, proven flag with n, counts | yes |

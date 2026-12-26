@@ -67,6 +67,9 @@ def mean_last(tg, team, date, idx, n=10):
     return statistics.fmean(g[idx] for g in games) if len(games) >= 5 else None
 
 
+INJ = {}
+
+
 def load_refs(home):
     import csv, gzip, re
     crew = {}
@@ -75,6 +78,7 @@ def load_refs(home):
             names = [re.sub(r"\s*\(#\d+\)", "", r[k]).strip() for k in ("ref_crew_chief", "ref_referee", "ref_umpire") if r.get(k)]
             if names:
                 crew[r["event_id"]] = names
+            INJ[r["event_id"]] = {r["home"]: r.get("inj_home_out_at_tip"), r["away"]: r.get("inj_away_out_at_tip")}
     per = defaultdict(list); fta_all = []; pts_all = []; outs = {}
     with gzip.open(home + "/funnel_tables/nba_referee_games_2023_24_to_now.csv.gz", "rt", newline="") as fh:
         for r in csv.DictReader(fh):
@@ -132,8 +136,10 @@ def main():
         own = status_at(tl, ab, r["pl"], cutoff_iso)
         if own in OUT:
             continue
-        mates = 0.0
+        mates = 0.0; n_out = 0
         for (t, nm), evs in tl.items():
+            if t == ab and status_at(tl, t, nm, cutoff_iso) in OUT:
+                n_out += 1
             if t == ab and nm != r["pl"] and status_at(tl, t, nm, cutoff_iso) in OUT:
                 hist = [h for h in box.get(nm, []) if h["date"] < r["date"]][-10:]
                 if len(hist) >= 3:
@@ -145,8 +151,13 @@ def main():
         if rf is None:
             continue
         new = [logit(p_over) - logit(r["fair"]), 1.0 if own in QUES else 0.0, mates / 48.0, (oa - league_pf) / 10.0, ((tf + ta + of + oa) / 2.0 - 2 * league_pf) / 10.0] + rf
-        r2 = dict(r); r2["x1"] = r["x"]; r2["x2"] = r["x"] + new; keep.append(r2)
+        r2 = dict(r); r2["n_out"] = n_out; r2["x1"] = r["x"]; r2["x2"] = r["x"] + new; keep.append(r2)
     res = {"a1_lines": base, "with_sim_and_context": len(keep), "tries": {"predictors": 4, "groups": 5}}
+    seen = {}; 
+    for r in keep:
+        if r["date"] >= SPLIT and r["gid"] in INJ and r["team"] in INJ[r["gid"]] and INJ[r["gid"]][r["team"]] not in (None, ""):
+            seen[(r["gid"], r["team"])] = (r["n_out"], int(float(INJ[r["gid"]][r["team"]])))
+    res["injury_crosscheck_test_team_games"] = {"n": len(seen), "agree_exact": (sum(1 for a_, b_ in seen.values() if a_ == b_) / len(seen)) if seen else None}
     fit = [r for r in keep if r["date"] < SPLIT]; test = [r for r in keep if r["date"] >= SPLIT]
     res.update({"fit": len(fit), "test": len(test), "games_test": len({r["ev"] for r in test})})
     if len(fit) < 500 or len(test) < 500:
