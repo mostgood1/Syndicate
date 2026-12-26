@@ -48,6 +48,7 @@
       c.appendChild(el("div", null, s || "No answer came back for that question."));
     }
     if (p && p.as_of) c.appendChild(el("div", "muted", "Data as of " + p.as_of));
+    var cl = el("a", "back", "Charts and full edge list"); cl.href = "/syndicate?view=classic"; c.appendChild(cl);   // the old page, until its charts and edge list move into /ask
     closeBtn(out, c); out.appendChild(c);
   }
 

@@ -23,7 +23,7 @@ from urllib.request import urlopen
 
 import json
 
-from flask import Blueprint, current_app, has_app_context, has_request_context, jsonify, render_template, request
+from flask import Blueprint, current_app, has_app_context, has_request_context, jsonify, redirect, render_template, request
 
 from syndicate.features.mlb.game_state import mlb_feed_live_is_refreshable
 from syndicate.features.mlb.game_state import mlb_feed_payload_is_final
@@ -8663,6 +8663,11 @@ def market_board_hub():
 
 @home_bp.get("/syndicate")
 def syndicate():
+    """One page, one question box: with the chat on, /syndicate is /ask (query string kept). The old page stays as the fallback while the chat is off."""
+    from syndicate.blueprints.scenario import talk_enabled
+    if talk_enabled() and request.args.get("view") != "classic":
+        qs = request.query_string.decode("utf-8", "ignore")
+        return redirect("/ask" + (("?" + qs) if qs else ""), code=302)
     return render_template("syndicate.html")
 
 
