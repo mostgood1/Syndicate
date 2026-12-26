@@ -501,6 +501,41 @@ def _is_nba_message(text: str, state: dict | None) -> bool:
         return False
 
 
+def _funnel_root():
+    from syndicate.features.shared.refresh_state_store import data_root
+    return Path(data_root())
+
+
+@scenario_bp.route("/api/ask/funnel")
+def ask_funnel():
+    """The betting funnel at the front of Ask, read from the shared scored list's small files. Display only; off unless scenario/ask_funnel.json {"on": true}."""
+    from syndicate.features.scenario import funnel as F
+    root = _funnel_root()
+    if not F.enabled(root):
+        return jsonify({"ok": True, "enabled": False})
+    a = request.args
+    res = F.overview(root, a.get("sport") or None, a.get("phase") or None, a.get("type") or None)
+    resp = jsonify({**res, "enabled": True})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@scenario_bp.route("/api/ask/funnel/bet")
+def ask_funnel_bet():
+    """One bet from the list as chat bubbles: reason, signals, what is missing, what would drop it, best price with its age, exit plan."""
+    from syndicate.features.scenario import funnel as F
+    root = _funnel_root()
+    if not F.enabled(root):
+        return jsonify({"ok": True, "enabled": False})
+    line = F.find_line(root, str(request.args.get("key") or "")[:300], str(request.args.get("game_key") or "")[:200] or None)
+    if line is None:
+        return jsonify({"ok": True, "enabled": True, "blocks": [{"type": "text", "text": "That bet is no longer on the scored list."}]})
+    if request.args.get("why") == "place":
+        return jsonify({"ok": True, "enabled": True, "blocks": F.why_not_place(line)})
+    ov = F.overview(root)
+    return jsonify({"ok": True, "enabled": True, "blocks": F.bet_blocks(line, unproven=bool(ov.get("unproven", True)))})
+
+
 @scenario_bp.route("/api/ask/talk", methods=["POST"])
 def ask_talk():
     if not talk_enabled():
