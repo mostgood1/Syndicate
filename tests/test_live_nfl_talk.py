@@ -23,7 +23,7 @@ def test_three_pass_catchers_with_what_each_needs():
     st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
     it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith", st, w)
     assert it["intent"] == "build" and ok and len(st["legs"]) == 3
-    assert "needs" in t and "targets" in t and "breaks even at" in t and "Untested" in t
+    assert "needs" in t and "pass attempts have gone to him" in t and "breaks even at" in t and "not proven live yet" in t
     assert {l["player"] for l in st["legs"]} == {"Matthew Golden", "Christian Watson", "Jonnu Smith"}
 
 
@@ -79,7 +79,7 @@ def test_game_flow_is_said_with_the_measured_numbers_and_on_a_score():
     w = N.world_from_box(GAME)
     st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
     it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith", st, w)
-    assert "Game flow: Packers ahead by 3" in t and "If the other side scores a touchdown" in t
+    assert "Game script: Packers ahead by 3" in t and "If the other side scores a touchdown" in t
     it, t2, st, ok = say("bears are driving, does that help us?", st, w)
     assert it["intent"] == "flow" and "pass about" in t2 and "not the touchdown itself" in t2
     it, t3, st, ok = say("I got +150", st, w)
@@ -141,3 +141,20 @@ def test_no_number_inside_the_last_two_and_a_half_minutes_of_a_half():
     g = dict(GAME, period=2, clock_seconds=47, home_pts=3, away_pts=3)
     it, t, st, ok = say("1H under 18.5", N.new_state(), N.world_from_box(g))
     assert "too blunt" in t and "Chance now" not in t
+
+
+def test_a_ticket_goes_stale_when_the_score_moves_and_says_so():
+    w = N.world_from_box(GAME)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith", st, w)
+    assert "built on" not in t
+    g2 = {**GAME, "home_pts": GAME["home_pts"] + 7}
+    w2 = N.world_from_box(g2)
+    it, t2, st, ok = say("how's my ticket looking now", st, w2)
+    assert "This ticket was built on" in t2 and "The game has moved" in t2 and "rebuild" in t2
+
+
+def test_total_is_a_live_line_statement_and_is_answered():
+    w = N.world_from_box(GAME)
+    it = N.understand("total is 37.5", N.new_state(), w)
+    assert it["intent"] == "total" and it["line"] == 37.5 and it["kind"] == "g"
