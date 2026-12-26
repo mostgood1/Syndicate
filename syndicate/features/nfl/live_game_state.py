@@ -369,6 +369,12 @@ def persist_week(season: int, seasontype: int, week: int, index: Mapping[str, Ma
         "fetched_at": time.time(),
     }
     if not archive_only:
+        try:  # record-only game clock for the quote log (default off, no fetch); the states are already in hand
+            from syndicate.features.shared.quote_game_clock import record_states
+
+            record_states("nfl", states)
+        except Exception:  # noqa: BLE001
+            pass
         try:
             from syndicate.features.shared.refresh_state_store import write_json_file
 
