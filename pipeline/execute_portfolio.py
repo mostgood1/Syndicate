@@ -21,6 +21,7 @@ import os
 import threading
 import time
 from collections.abc import Sequence
+from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from syndicate.features.shared.execution_ledger import (
@@ -1089,6 +1090,19 @@ def _run_execution(
                 )
                 continue
 
+        # NO PAPER ENTRY AFTER TIP-OFF ON A PREGAME VIEW  [2026-12-23, lane portfolio-monitor; coordinator, NBA props
+        # owner]. Measured on this ledger, NBA/WNBA player props since 10-20: 9,139 of 51,830 paper orders were
+        # written 0-176 min AFTER tip-off. 8,608 carry a LIVE `sim_view` (the live lens priced them from in-game
+        # data) and are left alone; 531 carry a pregame view (neutral/agrees/disagrees/none), whose model number is
+        # a pregame projection set against a post-tip quote -- a false edge that skews every paper read. Refused by
+        # name, nothing written. PAPER only, entries only. `SYNDICATE_PAPER_AFTER_TIP_GUARD=on`; absent = off.
+        if mode == PAPER:
+            reason = paper_after_tip_refusal(request, position)
+            if reason:
+                skipped += 1
+                refused[reason] = refused.get(reason, 0) + 1
+                continue
+
         # ENTRY PRICE BAND  [user 2026-10-23, "Band: 40c-75c only", lane
         # live-min-stake-five]. price_bucket_audit (dbbf3ebe), 11,713 graded
         # paper orders 10-02..22: under 40c lost ~36% EVERY week, 75-90c lost
@@ -1701,6 +1715,35 @@ def _artifact_price(ticker: str, key: str) -> float | None:
             return dollars_to_probability(market.get(key))
     return None
 
+
+REFUSAL_PAPER_AFTER_TIP = "paper_after_tip_pregame_view"
+_PAPER_AFTER_TIP_ENV = "SYNDICATE_PAPER_AFTER_TIP_GUARD"
+
+
+def paper_after_tip_enabled() -> bool:
+    return str(os.environ.get(_PAPER_AFTER_TIP_ENV) or "").strip().lower() == "on"
+
+
+def paper_after_tip_refusal(request: Any, position: Mapping[str, Any], *, now: datetime | None = None) -> str | None:
+    """REFUSAL_PAPER_AFTER_TIP when a paper NBA/WNBA player-prop entry is written at or after tip-off on a PREGAME
+    `sim_view`; else None. Off (absent) = None. An in-game fair, or any `live_*` view, is the in-play lens and passes;
+    an unreadable or missing commence_time passes too (this guard only stops what it can see is late)."""
+    if not paper_after_tip_enabled():
+        return None
+    if str(getattr(request, "sport", "") or "").strip().lower() not in {"nba", "wnba"}:
+        return None
+    if not str(getattr(request, "market", "") or "").startswith("player_"):
+        return None
+    if _in_game_fair(position) or str(position.get("sim_view") or "").startswith("live_"):
+        return None
+    text = str(getattr(request, "commence_time", None) or "").strip()
+    try:
+        starts = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if starts.tzinfo is None:
+        starts = starts.replace(tzinfo=timezone.utc)
+    return REFUSAL_PAPER_AFTER_TIP if (now or datetime.now(timezone.utc)) >= starts else None
 
 REFUSAL_PRICE_BAND = "outside_price_band"
 _PRICE_BAND_ENV = "SYNDICATE_LIVE_PRICE_BAND"
