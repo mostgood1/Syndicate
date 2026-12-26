@@ -1,0 +1,14 @@
+PRE-REGISTERED 2026-12-26 (~2:45 PM CST), before any NBA late-game total outcome was read. Basketball owner. Read only, betting change no. Prompted by Amyn's loss on Portland-Washington (under 229.5 with 8:17 left and an 18-point lead; the game is today, 12-26, and is EXCLUDED from every window below).
+QUESTION (Amyn): is a blowout under worth betting in the NBA, and from what lead and time? Two separate answers, as for college: (Q1) on the floor, (Q2) at real DraftKings prices after the vig.
+
+DATA. NBA live ledger (state_period, state_clock_seconds, state_home/away_score per ~1 minute tick; ledger name `live_gameline_ledger_<date>.jsonl` under nba_source), DraftKings full-game total quotes (`tracking/book_quotes`, with capture time, line, American price),
+finals including OT from `raw/games_nba_api.csv`. No NBA play-by-play is on disk, so the floor uses the ledger ticks (about one a minute): "lead at that moment" and "lead later" are read from ticks, not every play.
+Windows: DEV 10-20..11-30, CONFIRM 12-01..12-25. 12-26 on is not opened (forward, graded once after the 01-05 list is settled).
+
+SPOTS (one per game per time T; T in {9:00, 7:00, 5:00, 3:00} left in period 4): the first tick in period 4 with clock <= T, state age <= 120 s. LEAD = |home - away| at that tick, bins 10-14, 15-19, 20-24, 25+.
+Q1 FLOOR, per T and bin: points scored from the spot to the end of the game (incl. OT) vs the clock-alone expectation (points per second so far x seconds left); games; game-clustered bootstrap interval (2,000, seed 20270112).
+   SHRINK: the share of games in the bin whose lead falls to 10 or less at some later tick with more than 60 s left (tick-sampled, so a lower bound on how often it happens), and points per minute from the spot for games that did vs did not.
+Q2 PRICE, under side only (the question is the blowout under): at the spot, the first DraftKings full-game over/under pair (same line) captured after the tick; the under bought at its own American price; settles on the final total incl. OT; pushes dropped; ROI after the vig; one bet per game per cell; bootstrap by game.
+   Cells: 4 times x 4 lead bins = 16, plus pooled lead >= 15 at each time = 4. 20 hypotheses, Benjamini-Hochberg q = 0.10 on DEV picks which go to CONFIRM; PASS = CONFIRM lower bound > 0 AND >= 60 games AND same sign in DEV. Under 60 games is THIN; under 30 is not read.
+   A PASS only earns a phase-2 check on faster book polling and a forward read. Nothing here is called a bet; Ask says "Not proven yet".
+LIMITS written down now: quote cadence (median gap to the next DraftKings pair can be a minute or more, reported per cell); today's live line moves fastest late in blowouts, so a stale quote flatters the under (the quote moves toward the lower total as the clock runs) and the gap is reported so that bias can be seen.
