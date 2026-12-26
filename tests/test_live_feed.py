@@ -102,24 +102,36 @@ def test_rate_cap_and_403_stop(tmp_path):
     assert not any("kalshi" in c for c in http.calls[n:])
 
 
-def test_repeated_429_stops_asking(tmp_path):
+def test_repeated_429_cools_down_then_probes_and_recovers(tmp_path):
     t = [0.0]
-    http = FakeHttp({"/milestones?": MS, "/live_data/milestone/m1": urllib.error.HTTPError("u", 429, "slow", {}, None), "scoreboard": SB})
+    err = urllib.error.HTTPError("u", 429, "slow", {"Retry-After": "7"}, None)
+    http = FakeHttp({"/milestones?": MS, "/live_data/milestone/m1": err, "scoreboard": SB})
     w = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0])
-    for _ in range(300):
+    for _ in range(200):
         w.step(t[0]); t[0] += 1.0
-    assert w.kalshi_blocked
-    assert len([c for c in http.calls if "/live_data/" in c]) <= F.STOP_AFTER
+    n_before = len([c for c in http.calls if "/live_data/" in c])
+    assert n_before <= F.STOP_AFTER + 1 and w.cool == F.COOL_MIN_S
     assert F.read_feed("nba", tmp_path)["games"]["DEN@GS"]["source"] == "espn"   # the page still gets a score
+    for _ in range(int(F.COOL_MIN_S)):                    # first probe fails: wait doubles
+        w.step(t[0]); t[0] += 1.0
+    assert w.cool == 2 * F.COOL_MIN_S
+    assert len([c for c in http.calls if "/live_data/" in c]) == n_before + 1
+    http.routes["/live_data/milestone/m1"] = LIVE         # recovery
+    for _ in range(int(2 * F.COOL_MIN_S) + 5):
+        w.step(t[0]); t[0] += 1.0
+    assert w.cool == 0.0 and not w.probing
+    assert F.read_feed("nba", tmp_path)["games"]["DEN@GS"]["source"] == "kalshi"
 
 
-def test_repeated_espn_errors_stop(tmp_path):
+def test_repeated_espn_errors_cool_down(tmp_path):
     t = [0.0]
     http = FakeHttp({"/milestones?": MS, "/live_data/milestone/m1": LIVE, "scoreboard": urllib.error.HTTPError("u", 500, "x", {}, None)})
     w = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0])
     for _ in range(600):
         w.step(t[0]); t[0] += 1.0
-    assert w.espn_stopped and len([c for c in http.calls if "scoreboard" in c]) == F.STOP_AFTER
+    calls = len([c for c in http.calls if "scoreboard" in c])
+    assert w.espn_cool >= F.COOL_MIN_S and calls <= F.STOP_AFTER + 2
+    assert F.read_feed("nba", tmp_path)["games"]["DEN@GS"]["source"] == "kalshi"
 
 
 def test_off_by_default(monkeypatch):

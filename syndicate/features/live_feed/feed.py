@@ -12,7 +12,7 @@ MERGE RULE, per game. Use Kalshi when its last successful read is under KALSHI_S
 (ahead = ESPN's total points greater than Kalshi's, or ESPN says final while Kalshi does not; one read is not enough, because scores are corrected downward).
 Otherwise use ESPN and say so in "source". Every disagreement (ESPN ahead, ESPN behind by more than 3 reads, a stale Kalshi) is printed once per change with
 LIVE_FEED disagree. ESPN is read every 5 s; Kalshi every POLL_S per live game, round-robin so the TOTAL
-stays under MAX_RPS requests a second. Any 429/5xx doubles the wait (max 60 s, honouring Retry-After); a 403 stops Kalshi use until the process restarts.
+stays under MAX_RPS requests a second. Any 429/5xx doubles the wait (max 60 s, honouring Retry-After); a 403 stops Kalshi use until the process restarts. After 5 errors in a row the source cools down (5 min, then one probe request; each failed probe doubles the wait, max 1 h) and the feed runs from ESPN. Every 429 is logged with its headers.
 
 Nothing here runs unless the caller starts it (scripts/run_live_feed_writer.py) AND SYNDICATE_LIVE_FEED_WRITER=1.
 """
@@ -39,7 +39,9 @@ KALSHI_STALE_S = 20.0
 POLL_S = 1.5          # per live game
 MAX_RPS = 1.0         # all Kalshi requests together
 ESPN_EVERY_S = 5.0
-STOP_AFTER = 5          # consecutive errors of any kind before a source is left alone until restart
+STOP_AFTER = 5          # consecutive errors of any kind before a source goes into cool-down
+COOL_MIN_S = 300.0      # first cool-down; one probe request after it, and the wait doubles each time the probe fails
+COOL_MAX_S = 3600.0
 AHEAD_READS = 2     # consecutive ESPN reads with ESPN ahead before it replaces Kalshi (10 s)
 LIST_EVERY_S = 60.0
 
@@ -167,17 +169,26 @@ class Writer:
         self.backoff = 0.0
         self.kalshi_blocked = False
         self.errors = 0          # consecutive Kalshi errors of any kind
+        self.cool = 0.0          # current Kalshi cool-down (0 = none)
+        self.probing = False     # the next Kalshi request after a cool-down is a single probe
         self.espn_errors = 0
-        self.espn_stopped = False
+        self.espn_cool = 0.0
         self.ahead: dict[str, int] = {}
         self.seen_disagree: dict[str, tuple] = {}
 
     def _bad(self, exc: Exception) -> None:
         self.errors += 1
-        if self.errors >= STOP_AFTER and not self.kalshi_blocked:   # repeated errors of any kind: stop asking, until restart
-            self.kalshi_blocked = True
-            print(f"LIVE_FEED kalshi_stopped sport={self.sport} after={self.errors} consecutive errors, last={type(exc).__name__} {getattr(exc, 'code', '')}", flush=True)
-            return
+        if isinstance(exc, urllib.error.HTTPError) and exc.code == 429:   # keep the evidence: status and every header
+            print(f"LIVE_FEED kalshi_429 sport={self.sport} t={self.clock():.0f} headers={dict(exc.headers or {})}", flush=True)
+        if self.errors >= STOP_AFTER or self.probing:
+            if isinstance(exc, urllib.error.HTTPError) and exc.code == 403:
+                pass                                             # handled below: 403 stops for good
+            else:
+                self.cool = COOL_MIN_S if not self.cool else min(COOL_MAX_S, self.cool * 2)
+                self.wait_until = self.clock() + self.cool
+                self.probing, self.errors = True, 0
+                print(f"LIVE_FEED kalshi_cooldown sport={self.sport} wait={self.cool:.0f}s last={type(exc).__name__} {getattr(exc, 'code', '')}", flush=True)
+                return
         if isinstance(exc, urllib.error.HTTPError):
             if exc.code == 403:
                 self.kalshi_blocked = True
@@ -236,10 +247,10 @@ class Writer:
                         self.kalshi[f"{away}@{home}"] = st
                     self.next_kalshi = now + max(1.0 / MAX_RPS, POLL_S / len(ids))
                     self.backoff = 0.0
-                self.errors = 0
+                    self.errors, self.cool, self.probing = 0, 0.0, False    # only a live-data success clears the count
             except Exception as exc:  # noqa: BLE001
                 self._bad(exc)
-        if now >= self.next_espn and not self.espn_stopped:
+        if now >= self.next_espn:
             try:
                 self.espn = _espn_states(self.sport, self.http.get(ESPN.format(path=PATH[self.sport])), now)
                 for key, e in self.espn.items():   # count consecutive ESPN reads with ESPN ahead
@@ -250,14 +261,15 @@ class Writer:
                         if self.seen_disagree.get(key) != sig:
                             self.seen_disagree[key] = sig
                             print(f"LIVE_FEED disagree sport={self.sport} game={key} kalshi={sig[0]}-{sig[1]} espn={sig[2]}-{sig[3]} espn_ahead_reads={self.ahead[key]}", flush=True)
-                self.espn_errors = 0
+                self.espn_errors, self.espn_cool = 0, 0.0
             except Exception as exc:  # noqa: BLE001
                 self.espn_errors += 1
                 print(f"LIVE_FEED espn_failed sport={self.sport} {type(exc).__name__} {getattr(exc, 'code', '')} n={self.espn_errors}", flush=True)
                 if self.espn_errors >= STOP_AFTER:
-                    self.espn_stopped = True
-                    print(f"LIVE_FEED espn_stopped sport={self.sport} after={self.espn_errors} consecutive errors", flush=True)
-            self.next_espn = now + ESPN_EVERY_S * (2 ** min(self.espn_errors, 4))
+                    self.espn_cool = COOL_MIN_S if not self.espn_cool else min(COOL_MAX_S, self.espn_cool * 2)
+                    self.espn_errors = STOP_AFTER - 1          # one probe after the cool-down; a failure doubles it
+                    print(f"LIVE_FEED espn_cooldown sport={self.sport} wait={self.espn_cool:.0f}s", flush=True)
+            self.next_espn = now + (self.espn_cool or ESPN_EVERY_S * (2 ** min(self.espn_errors, 4)))
         games = {}
         for key in set(self.kalshi) | set(self.espn):
             g = merge(self.kalshi.get(key), self.espn.get(key), now, self.ahead.get(key, 0))
