@@ -68,6 +68,7 @@
       m.items.forEach(function (i) {
         var bt = el("button", null, i.label); bt.type = "button";
         bt.onclick = function () {
+          if (i.fun && i.turn === "funnel:watch") { watchBet(i.fun); return; }
           if (i.fun) { chat.push({ who: "me", text: i.label }); paint(); fetch("/api/ask/funnel/bet?why=place&key=" + encodeURIComponent(i.fun.key) + "&game_key=" + encodeURIComponent(i.fun.game_key || "")).then(function (r) { return r.json(); }).then(function (r) { if (r.blocks) { addBlocks(r.blocks); save(); paint(); } }); return; }
           talk(i.turn, null, null, i.label);
         };
@@ -177,10 +178,43 @@
     opts.forEach(function (o) { var b = el("button", fSel[key] === o[0] ? "on" : null, o[1]); b.type = "button"; b.onclick = function () { fSel[key] = o[0]; loadFunnel(); }; d.appendChild(b); });
     row.appendChild(d);
   }
+  var fOpen = null, WKEY = "ask_funnel_watch_v1", watching = {};
+  try { watching = JSON.parse(localStorage.getItem(WKEY) || "{}") || {}; } catch (e) { watching = {}; }
+  function saveWatch() { try { localStorage.setItem(WKEY, JSON.stringify(watching)); } catch (e) { /* storage off */ } }
+  function stageName(s) { return s === "place" ? "Place this bet" : s === "opportunity" ? "Opportunity for betting" : "All possible bets"; }
+  function watchBet(f) {
+    watching[f.key] = { game_key: f.game_key, stage: f.stage || null, label: f.label }; saveWatch();
+    chat.push({ who: "me", text: "Tell me if it moves" }); chat.push({ who: "bot", text: "OK. I'll tell you here if " + f.label + " moves to another list. This page has to be open to see it." }); save(); paint(); checkWatched();
+  }
+  function checkWatched() {
+    var keys = Object.keys(watching); if (!keys.length) return;
+    fetch("/api/ask/funnel/stages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ watch: keys.map(function (k) { return { key: k, game_key: watching[k].game_key }; }) }) })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.stages) return;
+        keys.forEach(function (k) {
+          var now = r.stages[k]; if (!now) return;
+          var w = watching[k];
+          if (w.stage == null) { w.stage = now.stage; return; }
+          if (now.stage !== w.stage) { chat.push({ who: "bot", text: w.label + " moved from " + stageName(w.stage) + " to " + stageName(now.stage) + "." }); w.stage = now.stage; save(); paint(); }
+        });
+        saveWatch();
+      }).catch(function () { /* off */ });
+  }
+  var LOGRE = /\b(?:i |we )?(?:bet|took|placed|played|got)\b.*?([+-]\s?\d{3,4}).*?\$\s?(\d+(?:\.\d+)?)|\b(?:i |we )?(?:bet|took|placed|played)\b.*?\$\s?(\d+(?:\.\d+)?).*?([+-]\s?\d{3,4})/i;
+  function funnelLog(q) {
+    if (!fOpen) return false;
+    var m = LOGRE.exec(q); if (!m) return false;
+    var price = (m[1] || m[4] || "").replace(/\s/g, ""), stake = m[2] || m[3];
+    chat.push({ who: "me", text: q }); paint();
+    fetch("/api/ask/funnel/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: fOpen.key, game_key: fOpen.game_key, price: price, stake: stake, ref: fOpen.ref }) })
+      .then(function (r) { return r.json(); }).then(function (r) { if (r.blocks) { addBlocks(r.blocks); if (fOpen && !watching[fOpen.key]) watching[fOpen.key] = { game_key: fOpen.game_key, stage: fOpen.stage || null, label: fOpen.label }; saveWatch(); save(); paint(); } });
+    return true;
+  }
   function openBet(b) {
+    fOpen = { key: b.key, game_key: b.game_key, label: b.label, stage: b.stage, ref: Math.random().toString(36).slice(2, 12) + Date.now().toString(36) };
     chat.push({ who: "me", text: b.label }); paint();
     fetch("/api/ask/funnel/bet?key=" + encodeURIComponent(b.key) + "&game_key=" + encodeURIComponent(b.game_key || "")).then(function (r) { return r.json(); }).then(function (r) {
-      if (r.blocks) { addBlocks(r.blocks.map(function (x) { if (x.type === "buttons") { x.items = x.items.map(function (i) { return { label: i.label, turn: i.turn, fun: { key: b.key, game_key: b.game_key } }; }); } return x; })); save(); paint(); }
+      if (r.blocks) { addBlocks(r.blocks.map(function (x) { if (x.type === "buttons") { x.items = x.items.map(function (i) { return { label: i.label, turn: i.turn, fun: { key: b.key, game_key: b.game_key, label: b.label, stage: b.stage } }; }); } return x; })); save(); paint(); }
     });
   }
   function paintFunnel(r) {
@@ -217,6 +251,7 @@
     fetch("/api/ask/funnel" + fQuery()).then(function (r) { return r.json(); }).then(function (r) { paintFunnel(r); if (r && r.enabled && !fTimer) fTimer = setInterval(function () { if (!document.hidden) loadFunnel(); }, 15000); }).catch(function () { /* off */ });
   }
   loadFunnel();
+  setInterval(function () { if (!document.hidden) checkWatched(); }, 15000);
 
   // a game tapped in the list under the chat starts a chat about that game (the old game page opens only when the chat is off)
   document.addEventListener("click", function (ev) {
@@ -230,5 +265,5 @@
     talk(q, null, null, t.textContent).then(function (done) { if (!done) { location.hash = a.getAttribute("href"); } });
     var c = $("aqChat"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" });
   }, true);
-  $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q) ask(q, {}); });
+  $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q && funnelLog(q)) { $("aqQ").value = ""; return; } if (q) ask(q, {}); });
 })();

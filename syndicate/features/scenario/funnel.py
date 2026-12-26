@@ -189,7 +189,8 @@ def bet_blocks(line: dict, now: float | None = None, unproven: bool = True) -> l
     lv = line.get("live") or {}
     if lv.get("source") not in (None, "none") and lv.get("as_of"):
         out.append(T(f"Live feed: {lv.get('score_away')}-{lv.get('score_home')}, period {lv.get('period')}, {lv.get('clock')} (source {lv.get('source')}, {int(lv.get('age_s') or 0)} seconds old). The TV may be ahead of this."))
-    out.append({"type": "buttons", "items": [{"label": "Why isn't this a Place this bet?", "turn": "funnel:why_not_place"}]})
+    out.append({"type": "text", "text": "If you bet it, tell me like this: I bet it at -110, $20."})
+    out.append({"type": "buttons", "items": [{"label": "Why isn't this a Place this bet?", "turn": "funnel:why_not_place"}, {"label": "Tell me if it moves", "turn": "funnel:watch"}]})
     return out
 
 
