@@ -59,3 +59,14 @@ AMENDMENT 2 (2026-12-26 ~12:25 PM CST, coordinator request, before any price out
   B4  margin 20+ AT THE 5:00 SPOT, under side (about 2.5 points below the average game on the floor; it missed the 15% bar of B1, so it is exploratory, not B1).
   "Margin" everywhere in these rules and in the floor read is the margin AT THE SPOT, never the final margin (the final is unknown when betting).
   Hypothesis count: 39 + 2 = 41 for the Benjamini-Hochberg run. B3 and B4 can never reach a "Bet" word on this read alone; they only earn a phase-2 check.
+
+AMENDMENT 3 (2026-12-26 ~12:30 PM CST, coordinator request, before any first-half price outcome was read): spot A at REAL DraftKings first-half total prices.
+  Spot: first ledger tick in period 1 with clock <= 10:00 left, state age <= 120 s, quote age <= 60 s. Price: first DraftKings h1 over/under pair (same line) captured after that tick. Settles on the first-half score (home + away period-1 points).
+  DEV 12-08..12-14, CONFIRM 12-15..12-21; bootstrap by game, 2,000 draws, seed 20270112; ROI at the actual American prices.
+  Rules (fixed now; "hot/cold" = points so far at the spot minus the h1 line x (seconds elapsed / 1200); hot if >= +4, cold if <= -4, else neutral):
+    A1 first-half over, all games.      A2 first-half under, all games.
+    A3 hot over.   A4 hot under.   A5 cold over.   A6 cold under.
+  Hypothesis count 41 + 6 = 47. PASS rule as before (CONFIRM lower bound > 0, >= 60 games, same sign in DEV); no cell reaches a "Bet" word on this read alone.
+  NOT testable on disk: shooting luck (field-goal % vs pace) and bonus/foul splits, because the ledger holds neither and the 2025-26 corpus ends in April. Fouls for 12-08..12-21 would need ESPN
+  play-by-play for about 600 games (scripts/build_ncaab_pbp_corpus.py, ~4 minutes at 3 requests/s, idle priority): NOT run until the laptop is quiet and the coordinator agrees.
+  NBA late-game spots: not registered here (needs NBA ledger/quote and play-by-play inventory first).
