@@ -1,4 +1,4 @@
-# Shared scored list: file contract (draft 1, 2026-12-26)
+# Shared scored list: file contract (draft 2, 2026-12-26)
 
 Owner of the writer: decision-engine lane. Readers: Ask front, Bet slip, parlay page, rail. Web never computes a score; it reads these files. Betting change: no (display and record only). Default OFF; shadow first (written, not shown).
 
@@ -63,3 +63,14 @@ While `proven.any` is false: `stages[].place` and `opportunity` are 0 and `block
 
 ## Versioning
 Add fields freely; never rename or change a field's meaning without bumping `schema`. Readers ignore unknown fields.
+
+## Draft 2 changes (answers to the question engine thread's nine asks)
+1. **Prose.** Per line: `reason_code` and `reason_numbers` from me; Ask owns the sentence templates. In `counts.json` I still supply one plain fallback sentence per code (`reason_text`), because the empty-stage message must not depend on Ask.
+2. **box_game_id.** NBA now. NFL (ESPN id): supplied only when the missing-data thread's pregame table maps the odds event id to it; null until then. `event_id` stays the quote-log id.
+3. **Stat values (one list, lower case).** NBA: `pts`, `reb`, `ast`, `threes`, `pra`. NFL: `rec`, `rec_yds`, `rush_yds`, `car`, `pass_yds`, `att`, `pass_td`, `comp`. Side is `over`|`under` for props and `home`|`away`|`over`|`under` for games. Other sports use the recorder's stat code; the first additions are listed in `counts.json` as `stats_seen`.
+4. **Stage history.** `prev_stage` and `stage_changed_at` (UTC) on every line, kept in `signal_score/stage_state.json` (writer-owned, small).
+5. **Game file.** `game_script` is supplied as numbers (market total, spread, sim margin and total, pace) plus `game_script_codes`; Ask writes the two lines. `correlation_group` on every line: `<team or game>:<stat family>` (e.g. `LAL:scoring`, `LAL:rebounding`, `game:total`).
+6. **p_use** is null (never 0) with fewer than two books, as `p_market`.
+7. **Live** block carries `age_s` and `source` from the swings feed file, as in draft 1.
+8. **Price times.** Each price carries `updated_at` and `updated_at_basis` (`book` = the book's own clock, `capture` = our capture time). `book_updated_at` on the line is the best book's, with its basis.
+9. **Logged bets.** A web append is acceptable for a tiny line (one `write` under 4 KB, open for append, so lines never interleave). But one log should serve both: the app already stores "I placed this" in the manual-portfolio ledger (`bet_slip.record_placed`, read by `decision_manual_bets.all_manual_bets`) and in `most_likely/placed_<day>.jsonl`. Proposal: Ask writes to those, adding `source: "ask"`, `game_key`, `stage`, `score`, `label`, `boosted` and parlay `legs` with `joint_p`, so a bet is counted once. My grader reads both ledgers and de-duplicates on the bet id. Stakes stay on the laptop's data disk, never in the repo or a PR. A separate `logged_bets.jsonl` is dropped unless the question engine says the existing ledgers cannot hold the extra fields.
