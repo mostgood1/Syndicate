@@ -1,0 +1,179 @@
+{
+ "xp_train_shots": 236296,
+ "xp_test_shots": 79610,
+ "xp_calibration_2026_27": {
+  "mean_xp": 1.0894,
+  "mean_actual": 1.0687
+ },
+ "dropped": {
+  "no shots/plays/quotes": 3882
+ },
+ "game_breaks": 816,
+ "games": 272,
+ "fit_games": 153,
+ "test_games": 119,
+ "tau": {
+  "totals_b1": 7.852,
+  "totals_b2": 12.577,
+  "totals_b3": 15.098,
+  "spreads_b1": 9.325,
+  "spreads_b2": 11.795,
+  "spreads_b3": 14.256
+ },
+ "primary_totals": {
+  "bets": 65,
+  "games": 65,
+  "roi": -0.1031,
+  "lo97.5": -0.3345,
+  "hi": 0.1285,
+  "placebo_p95": 0.1035,
+  "placebo_median": -0.0425,
+  "roi_first_half": -0.0931,
+  "roi_second_half": -0.1102,
+  "half_placebo_median": [
+   -0.0416,
+   -0.0427
+  ],
+  "verdict": "UNREADABLE (fewer than 100 bets or 30 games)"
+ },
+ "slope_totals": {
+  "test": {
+   "all": {
+    "n": 351,
+    "games": 119,
+    "slope": 0.0388,
+    "lo": -0.0977,
+    "hi": 0.1776
+   },
+   "b1": {
+    "n": 118,
+    "games": 118,
+    "slope": 0.0816,
+    "lo": -0.1766,
+    "hi": 0.3257
+   },
+   "b2": {
+    "n": 117,
+    "games": 117,
+    "slope": 0.0786,
+    "lo": -0.1013,
+    "hi": 0.2827
+   },
+   "b3": {
+    "n": 116,
+    "games": 116,
+    "slope": 0.0021,
+    "lo": -0.1164,
+    "hi": 0.1212
+   }
+  },
+  "fit": {
+   "all": {
+    "n": 403,
+    "games": 151,
+    "slope": -0.0413,
+    "lo": -0.1728,
+    "hi": 0.0737
+   },
+   "b1": {
+    "n": 139,
+    "games": 139,
+    "slope": -0.1809,
+    "lo": -0.5745,
+    "hi": 0.1752
+   },
+   "b2": {
+    "n": 129,
+    "games": 129,
+    "slope": -0.021,
+    "lo": -0.1986,
+    "hi": 0.1454
+   },
+   "b3": {
+    "n": 135,
+    "games": 135,
+    "slope": -0.0153,
+    "lo": -0.1106,
+    "hi": 0.0846
+   }
+  }
+ },
+ "primary_spreads": {
+  "bets": 61,
+  "games": 61,
+  "roi": -0.1736,
+  "lo97.5": -0.3914,
+  "hi": 0.0472,
+  "placebo_p95": 0.1215,
+  "placebo_median": -0.0621,
+  "roi_first_half": 0.0905,
+  "roi_second_half": -0.345,
+  "half_placebo_median": [
+   -0.0626,
+   -0.0701
+  ],
+  "verdict": "UNREADABLE (fewer than 100 bets or 30 games)"
+ },
+ "slope_spreads": {
+  "test": {
+   "all": {
+    "n": 351,
+    "games": 119,
+    "slope": 0.0426,
+    "lo": -0.1243,
+    "hi": 0.1969
+   },
+   "b1": {
+    "n": 118,
+    "games": 118,
+    "slope": -0.0754,
+    "lo": -0.3867,
+    "hi": 0.2743
+   },
+   "b2": {
+    "n": 117,
+    "games": 117,
+    "slope": 0.1226,
+    "lo": -0.0989,
+    "hi": 0.3633
+   },
+   "b3": {
+    "n": 116,
+    "games": 116,
+    "slope": 0.0437,
+    "lo": -0.0752,
+    "hi": 0.1557
+   }
+  },
+  "fit": {
+   "all": {
+    "n": 403,
+    "games": 151,
+    "slope": 0.0277,
+    "lo": -0.0877,
+    "hi": 0.1274
+   },
+   "b1": {
+    "n": 139,
+    "games": 139,
+    "slope": 0.1308,
+    "lo": -0.0905,
+    "hi": 0.3819
+   },
+   "b2": {
+    "n": 129,
+    "games": 129,
+    "slope": 0.0197,
+    "lo": -0.1254,
+    "hi": 0.1762
+   },
+   "b3": {
+    "n": 135,
+    "games": 135,
+    "slope": -0.0142,
+    "lo": -0.1113,
+    "hi": 0.0724
+   }
+  }
+ }
+}
