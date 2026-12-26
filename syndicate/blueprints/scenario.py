@@ -548,6 +548,15 @@ def ask_talk():
     state = body.get("state") if isinstance(body.get("state"), dict) else None
     if tap == "ping":
         return jsonify({"ok": True, "enabled": True, "state": state, "blocks": [{"type": "fallthrough"}]})
+    if text and not tap and not (state or {}).get("legs") and not (state or {}).get("placed"):
+        try:
+            from syndicate.features.scenario import funnel as FN
+            fb = FN.answer(_funnel_root(), text)
+        except Exception as exc:  # noqa: BLE001
+            print(f"ASK_FUNNEL_ANSWER_FAILED {type(exc).__name__}: {exc}", flush=True)
+            fb = None
+        if fb:
+            return jsonify({"ok": True, "enabled": True, "state": state, "blocks": fb})
     if (state or {}).get("sport") == "nfl_live" or (text and (state or {}).get("sport") != "nba" and not _is_nba_message(text, state) and _nfl_live_game(text, state)):
         g = _nfl_live_game(text, state)
         if g:

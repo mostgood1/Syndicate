@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -218,3 +219,145 @@ def why_not_place(line: dict) -> list[dict]:
         codes = [line.get("reason_code")] + codes if line.get("reason_code") else codes
     sent = [FALLBACK_REASON.get(c, str(c)) for c in codes if c] or ["It has not passed the gates for the Place stage."]
     return [{"type": "text", "text": f"{plain_label(line)}: " + " ".join(sent)}]
+
+
+# ---------------------------------------------------------------- step 2: chat answers that read the scored list
+SPORTS = {"nfl": "nfl", "nba": "nba", "nhl": "nhl", "ncaab": "ncaab", "ncaaf": "ncaaf", "wnba": "wnba", "wncaab": "wncaab", "soccer": "soccer", "mlb": "mlb"}
+RE_BEST = re.compile(r"\b(?:best|top|strongest)\b.*\b(?:bets?|props?|opportunit\w+|plays?|lines?)\b|\bwhat should i bet\b|\bwhat.?s (?:the )?best\b|\bshow me (?:the )?(?:opportunit\w+|funnel)\b")
+RE_GOOD = re.compile(r"\bis (.{3,60}?) (?:a )?good(?: bet)? (?:at|for|@) ([+-]?\s?\d{3,4})\b")
+RE_PARLAY = re.compile(r"\b(?:parlay|ticket|sgp|combo)\b.*\b(?:best|top|highest)[- ]?(?:scored|ranked|rated)?\b.*\b(?:legs?|list|funnel|scored)\b|\b(?:best|top)[- ]?(?:scored|ranked)\b.*\b(?:parlay|legs?|ticket)\b|\bfrom the (?:list|funnel)\b")
+NUM_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "2": 2, "3": 3, "4": 4, "5": 5}
+
+
+def _filters(tl: str):
+    sport = next((v for k, v in SPORTS.items() if re.search(rf"\b{k}\b", tl)), None)
+    phase = "live" if re.search(r"\b(live|in.?play|right now|now)\b", tl) else "pregame" if re.search(r"\b(pregame|tonight|today|tomorrow|before)\b", tl) else None
+    typ = "prop" if re.search(r"\bprops?\b", tl) else "game" if re.search(r"\b(game lines?|spreads?|totals?|moneylines?)\b", tl) else None
+    return sport, phase, typ
+
+
+def _pick_stage(ov: dict) -> str:
+    n = {f["stage"]: f["n"] for f in ov["funnel"]}
+    return "place" if n.get("place") else "opportunity" if n.get("opportunity") else "all"
+
+
+def _line_text(b: dict) -> str:
+    return f"{b['label']}: {pct(b['p'])} by the market" + (f", best price {price_text(b['price'])} at {b.get('book')} ({age_phrase(b['age_s']) if b.get('age_s') is not None else 'age unknown'})" if b.get("price") is not None else "") + "."
+
+
+def _unproven_note(ov: dict) -> str:
+    return "These are ranked by the market's own chance, not by an edge, and none of this is a recommendation to bet." if ov.get("unproven") else ""
+
+
+MIN_PAYOUT_PRICE = -1500
+
+
+def _worth_a_look(items: list[dict]) -> tuple[list[dict], bool]:
+    """Drop lines priced so short there is nothing to win (worse than -1500); fall back to all of them when that leaves none. -> (items, dropped)"""
+    keep = [b for b in items if b.get("price") is None or b["price"] > MIN_PAYOUT_PRICE]
+    return (keep, True) if keep and len(keep) < len(items) else ((keep, False) if keep else (items, False))
+
+
+def _search_lines(root: Path, words: list[str]) -> list[dict]:
+    d = root / "signal_score"
+    seen, out = set(), []
+    words = [w for w in words if len(w) >= 3]
+    docs = [(read(d / "top.json") or {})]
+    gdir = d / "games"
+    if gdir.is_dir():
+        for f in list(gdir.glob("*.json"))[:400]:
+            if any(w in f.name.lower() for w in words):
+                docs.append(read(f) or {})
+    for doc in docs:
+        items = list(doc.get("lines") or []) + [i for L in doc.get("lists") or [] for i in L.get("items") or []]
+        for ln in items:
+            if ln.get("key") in seen:
+                continue
+            lab = plain_label(ln).lower() + " " + str(ln.get("game_key") or "").lower()
+            if words and all(w in lab for w in words):
+                seen.add(ln.get("key")); out.append(ln)
+    return out
+
+
+def answer(root: Path, text: str, now: float | None = None) -> list[dict] | None:
+    """Blocks for a question the scored list can answer, or None to let the other engines read it. Reads only the small files; makes no number of its own beyond arithmetic on the list's."""
+    now = now or time.time()
+    tl = text.lower().strip()
+    if not tl or not enabled(root):
+        return None
+    m = RE_GOOD.search(tl)
+    if m:
+        words = [w for w in re.findall(r"[a-z0-9.]+", m.group(1)) if w not in ("the", "a", "to", "win", "wins", "over", "under", "this", "that")]
+        raw = m.group(2).replace(" ", "")
+        price = int(raw) if raw.startswith("-") else abs(int(raw))
+        found = _search_lines(root, words)
+        if not found:
+            return [{"type": "text", "text": "I can't find that on the scored list, so I won't price it. Tell me the game and the market and I'll look again."}]
+        ln = max(found, key=lambda x: x.get("p_market") or 0)
+        p = ln.get("p_use") if ln.get("p_use") is not None else ln.get("p_market")
+        dec = 1 + price / 100 if price > 0 else 1 + 100 / -price
+        ov = overview(root, now=now)
+        out = [{"type": "text", "text": reason_sentences(ln)[0] if reason_sentences(ln) else plain_label(ln)}]
+        if p is None:
+            return out + [{"type": "text", "text": "The list has no chance for it."}]
+        edge = p * dec - 1
+        best = ln.get("best_price")
+        if best is not None and dec > (1 + best / 100 if best > 0 else 1 + 100 / -best) * 1.05:
+            return out + [{"type": "text", "text": f"{price_text(price)} is a better price than any book on the list has for {plain_label(ln)} (best is {price_text(best)} at {ln.get('best_book')}), so check the line and the side before betting it."}]
+        out.append({"type": "text", "text": f"{plain_label(ln)} at {price_text(price)} needs {pct(1 / dec)} to break even. The list has it at {pct(p)}" + (" (the market's own number: no edge is proven)" if ov.get("unproven") else "") + f", so that price is {'ahead of' if edge > 0.02 else 'behind' if edge < -0.02 else 'about even with'} it ({edge * 100:+.1f}% on a dollar)."})
+        if ln.get("best_price") is not None:
+            out.append({"type": "text", "text": f"Best price on the list: {price_text(ln['best_price'])} at {ln.get('best_book')}" + (f" ({age_phrase(a)})" if (a := _age_s(ln.get("book_updated_at"), now)) is not None else "") + "."})
+        if ln.get("stage") != "place":
+            out.append({"type": "text", "text": "It is not on Place this bet: " + " ".join(why_not_place(ln)[0]["text"].split(": ", 1)[1:])})
+        return out
+    if RE_PARLAY.search(tl):
+        n = next((v for k, v in NUM_WORDS.items() if re.search(rf"\b{k}\b", tl)), 3)
+        sport, phase, typ = _filters(tl)
+        ov = overview(root, sport, phase, typ, now)
+        if not ov.get("available"):
+            return None
+        stage = _pick_stage(ov)
+        picks, games = [], set()
+        pool, _ = _worth_a_look(ov["lists"].get(stage, []))
+        for b in pool:
+            if b.get("game_key") in games:
+                continue
+            picks.append(b); games.add(b.get("game_key"))
+            if len(picks) >= n:
+                break
+        if not picks:
+            return [{"type": "text", "text": "The scored list has nothing for that filter right now."}]
+        joint = 1.0
+        for b in picks:
+            joint *= b["p"] or 0
+        out = []
+        top_line = find_line(root, picks[0]["key"], picks[0].get("game_key"))
+        if top_line:
+            out.append({"type": "text", "text": reason_sentences(top_line)[0]})
+        out.append({"type": "text", "text": ("Closest I can build from the best-scored legs:\n" if stage != "place" else "From Place this bet:\n") + "\n".join(f"{i + 1}. {_line_text(b)}" for i, b in enumerate(picks))})
+        out.append({"type": "text", "text": f"If the legs were independent they land together about {pct(joint)} of the time (the list does not model how they move together)."})
+        if stage != "place":
+            out.append({"type": "text", "text": f"None of these reached {'Place this bet' if stage == 'opportunity' else 'Opportunity'}: " + ov["why_empty"].get("place" if stage == "opportunity" else "opportunity", "") + " So this is the closest, not a recommendation. " + _unproven_note(ov).replace("These are ranked", "The legs are ranked").replace(", and none of this is a recommendation to bet.", ".")})
+        return out
+    if RE_BEST.search(tl):
+        sport, phase, typ = _filters(tl)
+        ov = overview(root, sport, phase, typ, now)
+        if not ov.get("available"):
+            return None
+        stage = _pick_stage(ov)
+        items, dropped = _worth_a_look(ov["lists"].get(stage, []))
+        n = {f["stage"]: f["n"] for f in ov["funnel"]}
+        head = f"{n['all']:,} possible bets, {n['opportunity']} reached Opportunity, {n['place']} reached Place this bet."
+        out = [{"type": "text", "text": head}]
+        if stage != "place":
+            out.append({"type": "text", "text": ov["why_empty"].get("place" if stage == "opportunity" else "opportunity", "")})
+        if not items:
+            return out + [{"type": "text", "text": "Nothing on the list for that filter."}]
+        out.append({"type": "text", "text": ("Best by the market's chance:\n" if stage == "all" else "Best of that stage:\n") + "\n".join(f"{i + 1}. {_line_text(b)}" for i, b in enumerate(items[:5]))})
+        note = _unproven_note(ov) + (" I left out lines priced worse than -1500: there is nothing to win." if dropped else "")
+        if note.strip():
+            out.append({"type": "text", "text": note.strip()})
+        if ov.get("stale"):
+            out.append({"type": "text", "text": f"Not current: the list is {age_phrase(ov['age_s'])}."})
+        return out
+    return None
