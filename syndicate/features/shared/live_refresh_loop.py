@@ -6724,6 +6724,11 @@ def _live_refresh_background_loop() -> None:
 		from syndicate.features.shared.memory_observability import background_work
 		with background_work():
 			meta = _run_live_refresh_tick()
+		try:  # default off (SYNDICATE_GAME_ID_MAP); starts its own daemon thread when the file is old, never blocks the loop
+			from syndicate.features.shared.game_id_map import maybe_refresh as _game_id_map_refresh
+			_game_id_map_refresh()
+		except Exception as exc:
+			print(f"[live_refresh_loop] game_id_map hook failed: {exc!r}", flush=True)
 		interval_seconds = _live_refresh_loop_interval_for_meta(meta)
 		write_json_file(
 			status_path,
