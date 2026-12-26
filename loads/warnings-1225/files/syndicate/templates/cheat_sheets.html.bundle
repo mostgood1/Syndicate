@@ -1,0 +1,1377 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syndicate ROI Cheat Sheets</title>
+<!--__SITE_HEAD__-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: sport tabs, then stacked sheet sections; each row pairs the bet with a probability strip (price vs fair vs model vs form).
+   BRAND (user 2026-10-16): the page mirrors the play cards -- every colour is a token from
+   syndicate/static/brand/syndicate_roi_brand.json, injected below by render_page, or a mix of one. No literals:
+   tests/test_brand_kit.py checks it. */
+/*__BRAND_TOKENS__*/
+:root {
+  color-scheme: dark;
+  --bg: var(--bg0); --card: var(--bg1); --rule: color-mix(in srgb, var(--blue) 22%, var(--bg1)); --track: color-mix(in srgb, var(--blue) 14%, var(--bg1));
+  --edge: color-mix(in srgb, var(--blue) 45%, var(--bg1));
+  --accent: var(--green); --accent2: var(--blue); --accent-soft: color-mix(in srgb, var(--green) 12%, transparent);
+  --price: var(--viz-price); --fair: var(--ink); --model: var(--viz-model); --form: var(--blue);
+  --v-value: var(--green); --v-value-bg: color-mix(in srgb, var(--green) 14%, transparent);
+  --v-priced: var(--amber); --v-priced-bg: color-mix(in srgb, var(--amber) 13%, transparent); --v-neutral: var(--muted); --v-neutral-bg: color-mix(in srgb, var(--muted) 14%, transparent);
+  --hit: var(--green); --miss: color-mix(in srgb, var(--blue) 20%, var(--bg2));
+  --mono: var(--body);
+}
+body { background: radial-gradient(700px 360px at 6% -8%, color-mix(in srgb, var(--blue) 26%, transparent), transparent 62%),
+  radial-gradient(600px 320px at 96% -6%, color-mix(in srgb, var(--cyan) 14%, transparent), transparent 60%),
+  radial-gradient(900px 420px at 100% 12%, color-mix(in srgb, var(--green) 10%, transparent), transparent 60%), var(--bg); color: var(--ink); font: 15px/1.55 var(--body); font-variant-numeric: tabular-nums; }
+.slant { display: inline-block; transform: skewX(-8deg); }
+.brand { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.brand img { width: 88px; height: 88px; border-radius: 12px;
+  box-shadow: 0 0 0 3px var(--green), 0 0 26px color-mix(in srgb, var(--green) 50%, transparent), 0 0 50px color-mix(in srgb, var(--blue) 40%, transparent); }
+.chrome, .wordmark .w1, .xhead .w1 { text-transform: uppercase;
+  background: linear-gradient(180deg, var(--chrome-hi) 0%, var(--chrome-mid) 36%, var(--chrome-lo) 50%, var(--chrome-hi) 63%, var(--chrome-mid) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 1px rgba(0,0,0,.6);
+  filter: drop-shadow(0 3px 0 rgba(0,0,0,.95)) drop-shadow(0 0 16px color-mix(in srgb, var(--blue) 55%, transparent)); }
+.brush { display: inline-block; justify-self: start; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--green) 60%, transparent)); }
+.brush > span { display: inline-block; padding: .28em 1.1em .34em; color: var(--bg0);
+  background: linear-gradient(180deg, var(--chrome-hi) -70%, var(--green) 40%, var(--green-deep));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 664 138' preserveAspectRatio='none'%3E%3Cfilter id='r' x='-5%25' y='-25%25' width='110%25' height='150%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.022 .11' numOctaves='3' seed='7' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='22' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3Cg filter='url(%23r)' fill='black'%3E%3Cpath d='M30 22 L650 8 L632 96 L10 112 Z'/%3E%3Crect x='96' y='96' width='11' height='26' rx='5.5'/%3E%3Ccircle cx='101.5' cy='122' r='7'/%3E%3Crect x='398' y='94' width='12' height='32' rx='6'/%3E%3Ccircle cx='404' cy='127' r='7.5'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 664 138' preserveAspectRatio='none'%3E%3Cfilter id='r' x='-5%25' y='-25%25' width='110%25' height='150%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.022 .11' numOctaves='3' seed='7' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='22' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3Cg filter='url(%23r)' fill='black'%3E%3Cpath d='M30 22 L650 8 L632 96 L10 112 Z'/%3E%3Crect x='96' y='96' width='11' height='26' rx='5.5'/%3E%3Ccircle cx='101.5' cy='122' r='7'/%3E%3Crect x='398' y='94' width='12' height='32' rx='6'/%3E%3Ccircle cx='404' cy='127' r='7.5'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.wordmark { display: grid; gap: 2px; }
+.wordmark .w1 { font: 900 clamp(38px, 6.6vw, 64px)/.9 var(--display); letter-spacing: .02em; }
+.wordmark .w2 { font: 900 clamp(20px, 3.4vw, 28px)/1 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.foot { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: space-between; align-items: center; border-top: 2px solid var(--accent); padding-top: 12px;
+  font: 800 15px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.foot b { color: var(--ink); } .foot .x { color: var(--accent2); }
+.honest { font: 800 16px/1.2 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: 18px; padding-block: 22px 60px; display: grid; gap: 22px; }
+h1 { font: 700 clamp(30px, 5vw, 44px)/1 var(--display); letter-spacing: .01em; margin: 0; text-transform: uppercase; }
+h2 { display: inline-block; font: 900 22px/1.05 var(--display); text-transform: uppercase; letter-spacing: .07em; margin: 0; color: var(--bg0);
+  padding: 6px 18px 5px; transform: skewX(-10deg); border-radius: 4px; background: linear-gradient(90deg, var(--green-deep), var(--green));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--green) 55%, transparent); }
+.sub { color: var(--muted); font-size: 13.5px; max-width: 75ch; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab { font: 800 18px/1 var(--display); letter-spacing: .05em; text-transform: uppercase; padding: 9px 16px; border-radius: 6px;
+  border: 1px solid var(--rule); background: var(--card); color: var(--ink); cursor: pointer; }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--bg0); border-color: var(--accent); box-shadow: 0 0 16px color-mix(in srgb, var(--green) 45%, transparent); }
+.tab:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); align-items: center; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend .tick { width: 3px; height: 12px; border-radius: 1px; }
+section.sheet { background: linear-gradient(180deg, color-mix(in srgb, var(--bg2) 94%, transparent), color-mix(in srgb, var(--bg0) 96%, transparent)),
+  repeating-linear-gradient(135deg, rgba(255,255,255,.022) 0 2px, transparent 2px 7px);
+  border: 2px solid color-mix(in srgb, var(--blue) 60%, transparent); border-radius: 12px; padding: 16px 16px 6px; display: grid; gap: 10px;
+  box-shadow: 0 0 20px color-mix(in srgb, var(--blue) 24%, transparent), inset 0 0 26px color-mix(in srgb, var(--blue) 8%, transparent); }
+.sheet header { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: space-between; }
+.sheet header p { margin: 0; color: var(--muted); font-size: 13px; max-width: 70ch; }
+.count { font: 500 12.5px var(--mono); color: var(--muted); }
+.rowlist { display: grid; }
+.after-post { display: grid; gap: 6px; margin-top: 4px; }
+.after-post .divider { font: 700 12px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+  border-top: 2px dashed var(--edge); padding-top: 10px; }
+.prop { display: grid; grid-template-columns: minmax(180px, 1.35fr) minmax(220px, 1.25fr) minmax(150px, .8fr); gap: 6px 18px;
+  padding: 11px 0; border-top: 1px solid var(--rule); align-items: center; }
+.prop > div { min-width: 0; }
+.who b { font-weight: 600; } .who .meta { color: var(--muted); font-size: 12.5px; }
+.bet { font: 500 13px var(--mono); margin-top: 2px; }
+td .chip { white-space: nowrap; }
+.tbl td .chip { font-size: 11px; letter-spacing: .03em; padding: 3px 5px; margin-right: 0; }
+.tbl td { padding-left: 8px; padding-right: 8px; }   /* the widest chip ("One-sided price") fits the Every prop table at 1024 px */
+.chip { display: inline-block; font: 800 12px/1 var(--display); letter-spacing: .07em; text-transform: uppercase; padding: 4px 7px; border-radius: 4px; margin-right: 6px; }
+.chip.value { color: var(--v-value); background: var(--v-value-bg); }
+.chip.playchip { color: var(--accent2); background: color-mix(in srgb, var(--blue) 14%, transparent); }
+.chip.streak_priced_in { color: var(--v-priced); background: var(--v-priced-bg); } .chip.neutral { color: var(--v-neutral); background: var(--v-neutral-bg); }
+.strip { position: relative; height: 26px; }
+.strip .track { position: absolute; left: 0; right: 0; top: 11px; height: 4px; background: var(--track); border-radius: 2px; }
+.strip .mk { position: absolute; top: 6px; transform: translateX(-50%); }
+.mk.price { width: 3px; height: 14px; background: var(--price); top: 6px; border-radius: 1px; }
+.mk.fair { width: 3px; height: 14px; background: var(--fair); border-radius: 1px; }
+.mk.model { width: 11px; height: 11px; border: 2px solid var(--model); border-radius: 50%; top: 7.5px; background: var(--bg); }
+.mk.form { width: 11px; height: 11px; background: var(--form); border-radius: 50%; top: 7.5px; }
+.nums { display: flex; gap: 10px; font: 12px var(--mono); color: var(--muted); flex-wrap: wrap; }
+.nums b { color: var(--ink); font-weight: 500; }
+.form { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--miss); }
+.dot.hit { background: var(--hit); }
+.ev { font: 500 13px var(--mono); }
+.ev.gain { color: var(--v-value); } .ev.neg { color: var(--price); }
+.vx { white-space: nowrap; } .vx b.gain { color: var(--v-value); }
+.why { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+.games { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding-bottom: 10px; }
+.game { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; display: grid; gap: 6px; }
+.game .m { font-weight: 600; } .game .read { font-size: 13px; }
+.game ul { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--muted); }
+.tbl { overflow-x: auto; padding-bottom: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 13px; }
+th, td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--rule); }
+th { font: 700 12px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.empty { color: var(--muted); font-size: 13px; padding: 8px 0 12px; }
+.note { font-size: 13px; color: var(--muted); border-left: 3px solid var(--accent2); padding-left: 10px; }
+.who { display: grid; grid-template-columns: 52px 1fr; gap: 4px 12px; align-items: center; }
+.who .face { width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--blue) 10%, var(--bg1)) center/cover no-repeat; border: 2px solid var(--edge); overflow: hidden; display: grid; place-items: center; grid-row: span 3; }
+/* Fill the circle exactly and anchor near the top: MLB headshots are portrait (64x96), and as a grid item the image
+   sized to 52x78 and was clipped at its middle -- the top of the head cut off (user 2026-10-15). */
+.who .face { position: relative; }
+.who .face:not(.crest) img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.who .face.crest img { width: 70%; height: 70%; object-fit: contain; }
+.who .face .ini { font: 800 18px/1 var(--display); color: var(--muted); }
+.who .line1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.tm { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--ink); }
+.tm img { width: 18px; height: 18px; object-fit: contain; }
+.pos { font: 800 11px/1 var(--display); letter-spacing: .08em; color: var(--bg0); background: var(--accent2); padding: 3px 6px; border-radius: 3px; }
+.kick { color: var(--accent2); font-weight: 600; }
+.slate { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; padding-bottom: 10px; }
+.sg { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; background: color-mix(in srgb, var(--bg1) 60%, transparent); }
+.sg .teams { display: grid; gap: 4px; }
+.sg .t { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.sg .t img { width: 26px; height: 26px; object-fit: contain; }
+.sg .when { font: 700 13px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent2); }
+.sg .n { font-size: 12px; color: var(--muted); }
+.game .m { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.game .m img { width: 20px; height: 20px; object-fit: contain; }
+.dayline { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+.dayline .day { font: 800 24px/1.1 var(--display); letter-spacing: .05em; text-transform: uppercase; color: var(--ink); }
+.dayline .asof { color: var(--accent2); font-weight: 600; font-size: 14px; }
+.days { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; font: 800 13px/1 var(--display); letter-spacing: .07em; text-transform: uppercase;
+  padding: 7px 11px; border-radius: 5px; border: 1px solid var(--rule); background: var(--card); color: var(--ink); cursor: pointer; text-decoration: none; }
+.btn:hover { border-color: var(--accent2); } .btn.on { background: var(--accent); color: var(--bg0); border-color: var(--accent); }
+.btn[disabled] { opacity: .6; cursor: progress; }
+.sheet header .btn { margin-left: auto; }
+.line1 .btn { padding: 4px 8px; font-size: 11.5px; color: var(--accent); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
+.chip.started { color: var(--amber); background: color-mix(in srgb, var(--amber) 13%, transparent); }
+.chip.posted { color: var(--accent2); background: color-mix(in srgb, var(--accent2) 14%, transparent); margin-left: 6px; }
+.chip.beta { color: var(--bg0); background: var(--accent2); vertical-align: 4px; }
+.chip.one_sided_fair { color: var(--viz-model); background: color-mix(in srgb, var(--viz-model) 14%, transparent); }
+.chip.suspect_price { color: var(--viz-price); background: color-mix(in srgb, var(--red) 14%, transparent); }
+.chip.heldmk { color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); border: 1px solid var(--red); }
+.chip.muted { opacity: .4; }
+.chip.unprovenmk { color: var(--muted); border: 1px dashed currentColor; background: transparent; }
+.chip.held_out { color: var(--v-neutral); background: var(--v-neutral-bg); }
+table.every td { vertical-align: middle; }
+.vsr { font-weight: 700; white-space: nowrap; } .vsr.hit { color: var(--accent); } .vsr.miss { color: var(--price); }
+.tr { font-weight: 700; white-space: nowrap; } .tr.up { color: var(--accent); } .tr.down { color: var(--price); } .tr.flat { color: var(--muted); }
+th.sortable { cursor: pointer; user-select: none; white-space: nowrap; } th.sortable:hover, th.sortable.on { color: var(--accent); } .ep { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+/* Whose player it is, in words (user 2026-10-16: "logos are good, but not good enough"): the club bold with its crest,
+   "vs" the opponent, the competition -- in the featured rows and under every name in the tables. */
+.club { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; color: var(--ink);
+  border-bottom: 2px solid color-mix(in srgb, var(--green) 70%, transparent); padding-bottom: 1px; }
+.club img { width: 18px; height: 18px; object-fit: contain; }
+.vsl { color: var(--muted); font-size: .85em; margin: 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+.lg { font: 800 11px/1 var(--display); letter-spacing: .07em; text-transform: uppercase; color: var(--cyan);
+  border: 1px solid color-mix(in srgb, var(--cyan) 45%, transparent); border-radius: 3px; padding: 2px 5px; margin-left: 6px; }
+.pn { display: inline-flex; flex-direction: column; gap: 1px; line-height: 1.2; }
+.pn .clubs { font-weight: 500; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.pn .clubs b { color: var(--ink); font-weight: 700; }
+img.mini.crest { object-fit: contain; background: none; border-radius: 0; }
+img.mini { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; background: color-mix(in srgb, var(--blue) 10%, var(--bg1)); } .bk { color: var(--muted); font-size: 12px; }
+.chip.phase { color: var(--accent2); background: color-mix(in srgb, var(--blue) 14%, transparent); }
+a.sg { color: inherit; text-decoration: none; cursor: pointer; transition: border-color .15s, transform .15s; }
+a.sg:hover { border-color: var(--accent); transform: translateY(-1px); }
+.gamebar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--bg2); }
+.gamebar .gm { display: flex; align-items: center; gap: 8px; font: 800 24px/1.1 var(--display); text-transform: uppercase; letter-spacing: .03em; }
+.gamebar .gm img { width: 30px; height: 30px; object-fit: contain; }
+.xframe { box-sizing: border-box; position: fixed; left: -30000px; top: 0; width: 1080px; padding: 36px 40px 30px; display: grid; gap: 20px; color: var(--ink); font: 16px/1.5 var(--body);
+  background: radial-gradient(900px 480px at 10% -8%, color-mix(in srgb, var(--blue) 25%, transparent), transparent 62%), radial-gradient(800px 460px at 100% 6%, color-mix(in srgb, var(--green) 14%, transparent), transparent 60%), var(--bg); }
+.xhead { display: grid; grid-template-columns: 110px 1fr; gap: 16px 22px; align-items: center; }
+.xhead > img { width: 110px; height: 110px; border-radius: 14px; box-shadow: 0 0 0 3px var(--green), 0 0 28px color-mix(in srgb, var(--blue) 40%, transparent); }
+.xhead .w1 { font: 900 72px/.9 var(--display); letter-spacing: .02em; }
+.xhead .w2 { margin-top: 6px; font: 900 34px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--bg0); background: var(--accent); padding: 3px 18px 1px; }
+.xday { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px;
+  padding: 10px 16px; border: 2px solid var(--edge); border-radius: 10px; background: color-mix(in srgb, var(--bg1) 85%, transparent);
+  font: 800 28px/1.1 var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.xday .xgame { display: flex; gap: 8px; align-items: center; color: var(--accent2); font-size: 26px; }
+.xday .xgame img { width: 32px; height: 32px; object-fit: contain; }
+.xframe h2 { font-size: 34px; } .xframe .sheet header p { font-size: 16px; max-width: 60ch; } .xframe .count { font-size: 15px; }
+.xframe .prop { padding: 14px 0; gap: 8px 22px; }
+.xframe .who { grid-template-columns: 64px 1fr; } .xframe .who .face { width: 64px; height: 64px; }
+.xframe .who b { font-size: 21px; } .xframe .meta { font-size: 15px; } .xframe .bet { font-size: 17px; }
+.xframe .chip { font-size: 14px; } .xframe .pos { font-size: 13px; } .xframe .nums { font-size: 15px; gap: 12px; }
+.xframe .why { font-size: 14.5px; } .xframe .dot { width: 12px; height: 12px; } .xframe .ev { font-size: 15px; }
+.xframe table { font-size: 17px; } .xframe th { font-size: 14px; }
+.xframe .sg .t { font-size: 18px; } .xframe .sg .when { font-size: 15px; } .xframe .game .read, .xframe .game ul { font-size: 16px; }
+.xframe section.sheet { box-shadow: none; }
+.xframe .prop { grid-template-columns: minmax(300px, 1.4fr) minmax(260px, 1.2fr) minmax(170px, .8fr); }
+.xframe .slate { grid-template-columns: repeat(4, 1fr); }
+.xfoot { display: flex; justify-content: space-between; gap: 16px; border-top: 3px solid var(--accent); padding-top: 12px;
+  font: 800 17px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.xfoot .x { color: var(--accent2); }
+/* Reconciled view (user 2026-10-15): the sheet as published, with each bet's result and each section's record. */
+.viewbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+/* Jump to a section (user 2026-10-17: "the cheat sheets need to allow for jumping to each section"): one chip per
+   section on the page, sticky while scrolling; never in an exported image. */
+.jump { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; background: var(--bg0); border-bottom: 1px solid var(--edge); scrollbar-width: thin; }
+.jump:empty { display: none; }
+.jump a { flex: none; white-space: nowrap; font: 700 12.5px/1 var(--display); text-transform: uppercase; letter-spacing: .05em; padding: 7px 10px; border: 1px solid var(--edge); border-radius: 999px; color: var(--ink); text-decoration: none; background: var(--bg2); }
+.jump a:hover, .jump a:focus-visible { border-color: var(--accent); color: var(--accent); }
+.jump a b { color: var(--muted); font-weight: 600; margin-left: 5px; }
+#sheet section.sheet { scroll-margin-top: 56px; }
+details.dropped { margin-top: 10px; border-top: 1px dashed var(--edge); padding-top: 8px; }
+details.dropped > summary { cursor: pointer; color: var(--muted); font: 700 13px var(--display); text-transform: uppercase; letter-spacing: .05em; }
+details.dropped .rowlist { opacity: .72; margin-top: 8px; }
+.viewbar .vnote { color: var(--muted); font-size: 13px; }
+.viewbar .sep { width: 1px; height: 22px; background: var(--edge); }
+.res { font: 700 13px var(--mono); white-space: nowrap; } td.act, .res.act { font-weight: 700; color: var(--ink); } .res.w { color: var(--accent); } .res.l { color: var(--price); } .res.p { color: var(--muted); }
+tr.rw td:first-child { box-shadow: inset 3px 0 0 var(--accent); } tr.rl td:first-child { box-shadow: inset 3px 0 0 var(--price); }
+.prop.rw { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; } .prop.rl { box-shadow: inset 3px 0 0 var(--price); padding-left: 10px; }
+.rec { font: 800 13px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 4px; white-space: nowrap; color: var(--accent); background: var(--v-value-bg); }
+.rec.neg { color: var(--price); background: color-mix(in srgb, var(--viz-price) 14%, transparent); } .rec.none { color: var(--muted); background: var(--v-neutral-bg); }
+.recbar { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--edge); border-radius: 10px; background: linear-gradient(180deg, var(--bg2), var(--card)); }
+.recbar .items { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.recbar .it { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; }
+.recbar p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.xframe .res { font-size: 17px; } .xframe .rec { font-size: 16px; }
+.recap { font-size: 13.5px; line-height: 1.5; border-left: 3px solid var(--accent); padding: 2px 0 2px 10px; color: var(--ink); }
+.recap b { color: var(--accent); font-weight: 700; } .recap .sep { color: var(--muted); margin: 0 6px; }
+.final { font: 700 13px var(--mono); color: var(--ink); } .final b { color: var(--accent); }
+.xframe .recap { font-size: 16px; } .xframe .final { font-size: 15px; }
+/* A Syndicate pick reads like the X.com sheets (user 2026-10-15): SmartSim tiles and a "why we like it" checklist,
+   not a paragraph. */
+.prop.pick { border-left: 3px solid var(--accent); padding-left: 12px; grid-template-columns: minmax(200px, 1.1fr) minmax(320px, 2fr); }
+.ptiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sgpfaces { display: flex; gap: 4px; margin-bottom: 4px; }
+td.rungs { white-space: normal; }
+.rung { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 7px; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); font-size: 12.5px; }
+.rung b { margin-left: 2px; }
+.rung i { font-style: normal; color: var(--muted); margin-left: 4px; font-size: 11.5px; }
+.rung.main { border-color: var(--blue); }
+.rung.hit b { color: var(--green); }
+.rung.miss b { color: var(--red); }
+/* A pick's who-block has four text lines (chips, name, bet, game) beside a face that spans three: every text line
+   stays in the text column, or the game line drops under the face one word per line. */
+.prop.pick .who > :not(.face) { grid-column: 2; }
+.ptile { border: 2px solid var(--blue); border-radius: 9px; padding: 6px 6px 5px; display: grid; gap: 1px; text-align: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg2) 92%, transparent), color-mix(in srgb, var(--bg0) 94%, transparent));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--blue) 40%, transparent), inset 0 0 14px color-mix(in srgb, var(--blue) 14%, transparent); }
+.ptile span { font: 800 11px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); }
+.ptile b { font: 900 22px/1.1 var(--display); color: var(--green); text-shadow: 0 0 12px color-mix(in srgb, var(--green) 55%, transparent); }
+.ptile i { font-style: normal; font-size: 11.5px; color: var(--muted); }
+.checks { grid-column: 1 / -1; list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 18px; }
+.checks li { font-size: 13px; padding-left: 20px; position: relative; }
+.checks li::before { content: "✓"; position: absolute; left: 2px; color: var(--accent); font-weight: 800; }
+/* A point's tone: a record that backs the side is ticked, one that argues against it is flagged, the rest is context
+   (user 2026-10-15: a 0-in-3 record vs this team is shown, never ticked). */
+.checks li.ctx::before { color: color-mix(in srgb, var(--green) 55%, transparent); }
+/* A reconciled parlay leg: the bullet is the leg's result, never the list's default tick. */
+.checks li.leg-l::before { content: "✗"; color: var(--price); } .checks li.leg-v::before, .checks li.leg-p::before { content: "–"; color: var(--muted); }
+.checks li.against::before { content: ""; left: 1px; top: .2em; width: 14px; height: 14px; background: var(--red);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' fill='black' d='M12 1.8 23.4 22H.6zM10.7 8.5h2.6l-.4 7.2h-1.8zM12 17.4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z'/%3E%3C/svg%3E") center / 14px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' fill='black' d='M12 1.8 23.4 22H.6zM10.7 8.5h2.6l-.4 7.2h-1.8zM12 17.4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.checks li.against b { color: var(--red); }
+.checks li b { color: var(--accent2); font: 800 11.5px var(--display); letter-spacing: .06em; text-transform: uppercase; margin-right: 5px; }
+.xframe .ptile b { font-size: 26px; } .xframe .ptile span { font-size: 13px; } .xframe .checks li { font-size: 16px; }
+@media (max-width: 760px) { .prop.pick { grid-template-columns: 1fr; } .ptiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rtab td.lab { font-weight: 600; } .rtab tr.all td { border-top: 2px solid var(--accent); font-weight: 700; }
+.rtab tr.none td { color: var(--muted); } .rtab tr.paper td { font-style: italic; }
+.rtab td.n.gain { color: var(--accent); } .rtab td.n.neg { color: var(--price); }
+.chart svg { width: 100%; height: auto; display: block; } .chart .key { display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); }
+.chart .key i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: 3px; }
+@media (max-width: 760px) { .prop { grid-template-columns: 1fr; } }
+</style></head><body>
+<!--__SITE_HEADER__-->
+
+<div class="wrap">
+  <header style="display:grid;gap:12px">
+    <div class="brand"><img id="brandLogo" alt="Syndicate ROI" src="__LOGO_SRC__">
+      <div class="wordmark"><span class="w1 slant">Syndicate ROI</span><span class="brush slant"><span class="w2">Cheat Sheets</span></span></div></div>
+    <div class="dayline"><span class="day" id="dayLabel"></span><span class="asof" id="asOf"></span></div>
+    <div class="viewbar" id="viewbar"></div>
+    <nav class="days" id="days" aria-label="Sheet date"></nav>
+    <p class="sub">Every row puts the bet next to what the price already says. A streak or a matchup only counts when the best available price leaves room for it.</p>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="legend">
+      <span><i class="tick" style="background:var(--price)"></i>Price implies</span>
+      <span><i class="tick" style="background:var(--fair)"></i>Market fair (no vig)</span>
+      <span><i style="border:2px solid var(--model);background:transparent"></i>Syndicate model</span>
+      <span><i style="background:var(--form)"></i>Form-adjusted estimate</span>
+      <span><i style="background:var(--hit)"></i>Hit</span><span><i style="background:var(--miss)"></i>Miss</span>
+    </div>
+  </header>
+  <div id="gamebar"></div>
+  <nav class="jump no-export" id="jump" aria-label="Jump to a section"></nav>
+  <main id="sheet" style="display:grid;gap:18px"></main>
+  <footer class="foot"><span><b>Data driven</b> · <b>Discipline</b> · <b>Long-term edge</b></span><span class="honest">We post the wins. We post the losses.</span><span class="x">@SyndicateROI</span></footer>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const META = /*__META__*/null || {mode: "static"};
+const LOGO_SRC = "__LOGO_SRC__";
+// The badge holds the sport's ball (user 2026-10-15); the season record, across sports, keeps the plain one.
+const logoFor = sport => (META.logos || {})[sport] || LOGO_SRC;
+const SPORT_NAMES = {nfl: "NFL", ncaaf: "NCAAF", nhl: "NHL", soccer: "Soccer", nba: "NBA", wnba: "WNBA", ncaab: "NCAAB", mlb: "MLB"};
+const TZ = "America/Chicago";
+const pct = p => (p == null ? "–" : (100 * p).toFixed(0) + "%");
+const odds = p => (p == null ? "–" : (p > 0 ? "+" : "") + p);
+const evs = v => (v == null ? "–" : (v > 0 ? "+" : "") + v.toFixed(1) + "%");
+const implied = a => (a == null ? null : (a > 0 ? 100 / (a + 100) : -a / (-a + 100)));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const src = (local, remote) => local || remote || null;
+const img = (s, cls) => s ? `<img src="${esc(s)}" alt="" ${cls ? `class="${cls}"` : ""} onerror="this.remove()">` : "";
+// A table's small picture: the player's face, else the team logo (college rows carry no face -- user 2026-10-16).
+const miniFace = r => src(r.headshot_src, r.headshot_url) ? img(src(r.headshot_src, r.headshot_url), "mini")
+  : img(src(r.team_logo_src, r.team_logo), "mini crest");
+const initials = n => esc(String(n || "").split(/\s+/).map(w => (w[0] || "").replace(/[^A-Za-z]/g, "")).slice(0, 2).join("").toUpperCase());
+// Every date and time a viewer sees is US Central (user 2026-10-14).
+const ctTime = iso => { const t = Date.parse(iso || ""); return isNaN(t) ? "" : new Date(t).toLocaleTimeString("en-US", {timeZone: TZ, hour: "numeric", minute: "2-digit"}) + " CT"; };
+const ctDateTime = iso => { const t = Date.parse(iso || ""); return isNaN(t) ? "" : new Date(t).toLocaleString("en-US", {timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) + " CT"; };
+const dayName = day => new Date(day + "T17:00:00Z").toLocaleDateString("en-US", {timeZone: TZ, weekday: "long", month: "long", day: "numeric"});
+const dayShort = day => new Date(day + "T17:00:00Z").toLocaleDateString("en-US", {timeZone: TZ, weekday: "short", month: "short", day: "numeric"});
+const started = iso => { const t = Date.parse(iso || ""); return !isNaN(t) && t <= Date.now(); };
+// Board market keys read as words: "player_goal_scorer_anytime" -> "Anytime goalscorer".
+const MARKET_WORDS = {player_goal_scorer_anytime: "Anytime goalscorer", player_first_goal_scorer: "First goalscorer",
+  player_last_goal_scorer: "Last goalscorer", player_shots_on_target: "Shots on target", player_shots: "Shots",
+  player_assists: "Assists", player_to_receive_card: "To be carded", player_to_receive_red_card: "Red card"};
+const marketName = m => MARKET_WORDS[m] || String(m || "").replace(/^(player|batter|pitcher)_/, "").replace(/_/g, " ").replace(/\b\w/g, ch => ch.toUpperCase());
+const betText = r => `${marketName(r.market)}${r.side && r.side !== "yes" ? " " + r.side : ""}${r.line != null ? " " + r.line : ""}`;
+const VERDICT = {value: "Value", streak_with_room: "Hot streak", streak_priced_in: "Hot streak", neutral: "Neutral", one_sided_fair: "One-sided price", suspect_price: "Check price", held_out: "Held out"};
+// Every streak gets ONE colour and its count (user 2026-10-15: "explain the color differences for the hot streaks").
+// Blue "with room" leaned on the form-adjusted estimate, which our backtest says overrates streaks (they ran 2.6 points
+// below the fair price), and both chips read "Hot streak" -- a colour difference nothing explained. The verdict stays
+// in the data; the page says what was measured: the count, and the EV against the fair price.
+const STREAKS = new Set(["streak_with_room", "streak_priced_in"]);
+function verdictChip(c) {
+  const mute = dimVerdict(c) ? " muted" : "";   // a held market: one message, so the verdict chip is dimmed, not changed
+  if (STREAKS.has(c.verdict)) return `<span class="chip streak_priced_in${mute}">Hot streak${c.form5 && c.form5.games ? ` ${c.form5.hits}/${c.form5.games}` : ""}</span>`;
+  return `<span class="chip ${esc(c.verdict)}${mute}">${VERDICT[c.verdict] || esc(c.verdict)}</span>`;
+}
+const STATE = {sport: null, game: null, view: new URLSearchParams(location.search).get("view") === "reconciled" ? "reconciled" : "pregame"};
+
+function face(r) {
+  const head = src(r.headshot_src, r.headshot_url), crest = src(r.team_logo_src, r.team_logo);
+  if (head) return `<div class="face"><img src="${esc(head)}" alt="" onerror="this.parentNode.innerHTML='<span class=&quot;ini&quot;>${initials(r.player)}</span>'"></div>`;
+  if (crest) return `<div class="face crest">${img(crest)}</div>`;
+  return `<div class="face"><span class="ini">${initials(r.player)}</span></div>`;
+}
+function strip(c) {
+  const m = (cls, p, label) => p == null ? "" : `<span class="mk ${cls}" style="left:${(100 * p).toFixed(1)}%" title="${label} ${pct(p)}"></span>`;
+  return `<div class="strip" aria-label="price ${pct(implied(c.price))}, fair ${pct(c.p_market)}, model ${pct(c.p_model)}, form ${pct(c.p_posterior)}">
+    <span class="track"></span>${m("price", implied(c.price), "Price implies")}${m("fair", c.p_market, "Market fair")}${m("model", c.p_model, "Model")}${m("form", c.p_posterior, "Form-adjusted")}</div>`;
+}
+function formDots(r) {
+  const c = r.check, vals = (c.form10 && c.form10.values) || [], line = r.line == null ? 0.5 : r.line, side = r.side;
+  return vals.map((v, i) => {
+    const hit = v === line ? null : (side === "under" ? v < line : v > line);
+    return `<span class="dot ${hit ? "hit" : ""}" title="${esc((r.form_labels || [])[i] || "")} ${v}"></span>`;
+  }).join("");
+}
+const ordinal = n => n + (["th", "st", "nd", "rd"][((n % 100) - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+// A row that went out on an exported graphic (user 2026-10-17): it stays in its section, graded at the posted price.
+// Exchange prices on a Value row (`venue`, SYNDICATE_SHEETS_VENUE_PRICES, 2026-12-08): what Kalshi and Polymarket price
+// the same bet at, so a manual bet is shopped there first. Bold where the exchange pays more than the best book.
+const VENUE_NAME = {kalshi: "Kalshi", polymarket: "Polymarket"};
+const decOdds = a => a == null ? null : (a > 0 ? 1 + a / 100 : 1 + 100 / -a);
+function venueText(x, bookPrice) {
+  const v = x && x.venue;
+  if (!v) return "";
+  const parts = Object.keys(VENUE_NAME).filter(k => v[k] && v[k].american != null).map(k => {
+    const better = bookPrice != null && decOdds(v[k].american) > decOdds(bookPrice);
+    return `${VENUE_NAME[k]} ${better ? `<b class="gain">${odds(v[k].american)}</b>` : odds(v[k].american)}`;
+  });
+  return parts.length ? `<span class="vx" title="The exchanges' price for this same bet, before any exchange fee">Exchanges: ${parts.join(" · ")}</span>` : "";
+}
+const postedChip = r => r.posted ? `<span class="chip posted no-export" title="On a graphic exported at ${esc(ctTime(r.posted.at))}: ${esc(odds(r.posted.price))} ${esc(r.posted.book || "")}">Posted ${esc(ctTime(r.posted.at))}</span>` : "";
+// A held market (the model has been worse than the books'): a plain chip on EVERY row of it, streak rows included.
+const trustChip = c => (c.reasons && c.reasons[0] && String(c.reasons[0]).indexOf("Not a bet.") === 0)
+  ? `<span class="chip heldmk" title="${esc(c.reasons[0])}">Not a bet</span>` : "";
+const unprovenChip = c => (c.reasons && c.reasons[0] && String(c.reasons[0]).indexOf("Not proven yet.") === 0)
+  ? `<span class="chip unprovenmk" title="${esc(c.reasons[0])}">Not proven</span>` : "";
+const isHeld = c => !!trustChip(c) || !!unprovenChip(c);   // held = "Not a bet" or "Not proven yet": the verdict chip is dimmed; the EV cell is price vs consensus fair (ev_market, never our model), so it keeps its colour
+const heldMk = c => unprovenChip(c) || trustChip(c);
+// Dim the verdict chip on a held row, except "Value" on a "Not proven yet" row: a better price is a real reason to look.
+// On "Not a bet" rows it stays dimmed so a red warning never sits beside a bright positive verdict.
+const dimVerdict = c => isHeld(c) && !(c.verdict === "value" && !trustChip(c));
+function propRow(r, i) {
+  const c = r.check, dvp = r.dvp ? ` · opp allows the ${ordinal(r.dvp.nth_most)} most ${esc(String(r.dvp.stat).replace("_", " "))} to ${esc(r.pos)}` : "";
+  const ev = c.verdict === "one_sided_fair" ? null : c.ev_market;     // price vs fair -- never the streak-adjusted number
+  const card = r.card_ok && META.mode === "app"
+    ? `<a class="btn no-export" href="/cheatsheets/card/${esc(STATE.sport)}/${esc(META.date)}/${esc(r.card_id)}" target="_blank" rel="noopener">Pick graphic</a>` : "";
+  const live = started(r.commence_time) ? `<span class="chip started">Started</span>` : "";
+  return `<div class="prop"${i != null ? ` data-ri="${i}"` : ""}>
+    <div class="who">${face(r)}
+      <div class="line1">${verdictChip(c)}${heldMk(c)}${live}<b>${esc(r.player)}</b>${r.pos ? `<span class="pos">${esc(r.pos)}</span>` : ""}${postedChip(r)}${card}</div>
+      <div class="meta">${clubLine(r)}${r.kickoff_ct ? ` · <span class="kick">${esc(r.kickoff_ct)}</span>` : ""}${dvp}${r.injury ? " · " + esc(r.injury) : ""}</div>
+      <div class="bet">${esc(betText(r))} · ${odds(c.price)} ${esc(c.book || "")}${r.venue ? " · " + venueText(r, c.price) : ""}</div></div>
+    <div>${strip(c)}<div class="nums"><span>price <b>${pct(implied(c.price))}</b></span><span>fair <b>${pct(c.p_market)}</b></span><span>model <b>${pct(c.p_model)}</b></span><span>form-adj <b>${pct(c.p_posterior)}</b></span></div></div>
+    <div><div class="form" title="The last 10 games on this line, newest first: green cleared it, grey did not">${formDots(r)}</div><div class="nums"><span>L5 <b>${c.form5 ? c.form5.hits + "/" + c.form5.games : "–"}</b></span><span>L10 <b>${c.form10 ? c.form10.hits + "/" + c.form10.games : "–"}</b></span>
+      <span class="ev ${ev == null ? "" : ev > 0 ? "gain" : "neg"}">${ev == null ? "no fair line" : "EV " + evs(ev)}</span></div></div>
+    ${c.reasons && c.reasons.length ? `<div class="why">${c.reasons.map(esc).join(" · ")}</div>` : ""}
+  </div>`;
+}
+// ---- Syndicate picks (user 2026-10-15: "add the suggested opps as a picks section with pick graphics"): the Layer 2
+// board's suggested opps for this day's games, promoted at the price shown and kept on the record at that price.
+// SYNDICATE PICK = a price edge the sim backs; PRICE PLAY = the same price edge without it (user 2026-10-15: touting
+// the sim beside "SmartSim 12%" devalues the work). The builder stamps `label`; an older pick is read by the same rule.
+const SIM_BACKS = ["agrees", "live_agrees"], SIM_AGAINST = ["disagrees", "live_disagrees", "contradicts", "live_contradicts", "neutral"];
+function isPricePlay(p) {
+  if (p.label) return p.label === "PRICE PLAY";
+  const v = String(p.sim_view || "").toLowerCase();
+  if (SIM_BACKS.includes(v)) return false;
+  if (SIM_AGAINST.includes(v)) return true;
+  return !(typeof p.p_model === "number" && typeof p.p_market === "number" && p.p_model > p.p_market);
+}
+function pickRow(p, i) {
+  const play = isPricePlay(p);
+  const sim = !play && SIM_BACKS.includes(String(p.sim_view || "")) ? `<span class="chip value">Sim agrees</span>` : "";
+  const card = META.mode === "app" && p.pick_id
+    ? `<a class="btn no-export" href="/cheatsheets/card/${esc(STATE.sport)}/${esc(META.date)}/${esc(p.pick_id)}" target="_blank" rel="noopener">Pick graphic</a>` : "";
+  const live = started(p.commence_time) ? `<span class="chip started">Started</span>` : "";
+  // The board's suggested set moves with prices; a pick it no longer backs keeps its record price and says so.
+  const off = p.on_board === false && !started(p.commence_time) ? `<span class="chip neutral" title="Picks move with prices: at today's price this no longer qualifies. It stays on the record at the price shown.">No longer a pick at this price</span>` : "";
+  // The live buyer's verdict (todo 861 step 3b, `cs._stamp_live_verdict`): bought / passed and why, at the exchanges it
+  // places at. The app only: `no-export` keeps it off every graphic.
+  const lv = p.live_verdict && p.live_verdict.label ? p.live_verdict : null;
+  const buyer = lv ? `<span class="chip ${["bought", "ordered"].includes(lv.state) ? "value" : lv.state === "buying" ? "playchip" : "neutral"} no-export" title="${esc(lv.detail || "")}">${esc(lv.label)}</span>` : "";
+  const proj = p.kind === "prop" && typeof p.projected === "number" ? `proj ${p.projected.toFixed(1)} vs ${p.line}` : "sim win rate";
+  const why = [play
+    ? `<li><b>Price</b>The edge is the price: ${p.books > 1 ? `${p.books} books put it at ` : p.books === 1 ? "its one book's no-vig price is " : "the market puts it at "}${pct(p.p_market)} (fair ${odds(p.fair_price)}); ${esc(p.book_name || p.book || "the best book")} pays ${odds(p.price)}, ${evs(p.ev_pct)}</li>`
+    : `<li><b>Price</b>${odds(p.price)} beats the no-vig fair ${odds(p.fair_price)} by ${evs(p.ev_pct)}</li>`]
+    .concat((p.points || []).map(pt => `<li class="${pt.tone === "for" ? "for" : pt.tone === "against" ? "against" : "ctx"}">${pt.label ? `<b>${esc(pt.label)}</b>` : ""}${esc(pt.text)}</li>`));
+  return `<div class="prop pick" data-pk="${i}">
+    <div class="who">${face({...p, player: p.display_name})}
+      <div class="line1">${play ? `<span class="chip playchip">Price play</span>` : `<span class="chip value">Syndicate pick</span>`}${sim}${off}${buyer}${live}${card}</div>
+      <div class="line1"><b>${esc(p.display_name || "")}</b>${p.pos ? `<span class="pos">${esc(p.pos)}</span>` : ""}</div>
+      <div class="bet">${esc(p.bet || "")}</div>
+      <div class="meta">${[p.display_name === p.matchup ? "" : esc(p.matchup || ""), p.kickoff_ct ? `<span class="kick">${esc(p.kickoff_ct)}</span>` : ""].filter(Boolean).join(" · ")}</div></div>
+    <div class="ptiles">
+      <div class="ptile"><span>Best price</span><b>${odds(p.price)}</b><i>${esc(p.book || "")}${p.books ? ` · ${p.books} bks` : ""}</i></div>
+      <div class="ptile"><span>Fair line</span><b>${odds(p.fair_price)}</b><i>no-vig ${pct(p.p_market)}</i></div>
+      ${play ? `<div class="ptile"><span>Books</span><b>${p.books || "–"}</b><i>consensus ${pct(p.p_market)}</i></div>`
+             : `<div class="ptile"><span>SmartSim</span><b>${pct(p.p_model)}</b><i>${esc(proj)}</i></div>`}
+      <div class="ptile"><span>Edge</span><b class="${p.ev_pct > 0 ? "gain" : ""}">${evs(p.ev_pct)}</b><i>vs the fair price</i></div>
+    </div>
+    <ul class="checks">${why.slice(0, 8).join("")}</ul>
+  </div>`;
+}
+// A pick the board stopped backing BEFORE its game started (user 2026-10-17: "Hold, cap, fold"): folded away under
+// the list, still graded -- it was published. One it backed to the start stays in the list.
+const droppedEarly = p => !!p.dropped_at && (!p.commence_time || Date.parse(p.dropped_at) < Date.parse(p.commence_time));
+// A section's own official record (2026-11-28, `section_records_text`): label, never hide.
+function sectionRecord(d, key) { const t = (d.section_records_text || {})[key]; return t ? " " + esc(t) : ""; }
+function picksBlock(d, game) {
+  const all = (d.picks || []).map((p, i) => [p, i]).filter(([p]) => !game || p.event_id === game.event_id);
+  if (!all.length) return "";
+  const picks = all.filter(([p]) => !droppedEarly(p)), dropped = all.filter(([p]) => droppedEarly(p));
+  const plays = picks.filter(([p]) => isPricePlay(p)).length, sims = picks.length - plays;
+  const fold = dropped.length ? `<details class="dropped no-export"><summary>${dropped.length} pick${dropped.length === 1 ? "" : "s"} dropped before the game -- still graded</summary><div class="rowlist">${dropped.map(([p, i]) => pickRow(p, i)).join("")}</div></details>` : "";
+  return sectionShell("picks", "Syndicate picks", "Our featured plays for these games: the best price beats the no-vig fair by 2% or more, net of any exchange fee, on a fresh quote. A SYNDICATE PICK is one our sim backs too; a PRICE PLAY is the same price edge without the sim's backing. Each is promoted at the price shown and stays on the record at that price." + sectionRecord(d, "picks") + sectionRecord(d, "price_plays"),
+    [sims ? `${sims} pick${sims === 1 ? "" : "s"}` : "", plays ? `${plays} price play${plays === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "0 picks",
+    (picks.length ? `<div class="rowlist">${picks.map(([p, i]) => pickRow(p, i)).join("")}</div>` : `<div class="empty">None of today's picks is backed right now.</div>`) + fold);
+}
+// The consistency ladder (user 2026-10-16: "has hit 30 yds 10/10 40 yds 8/10 etc"): how often each player cleared every
+// rung around his line in his last 10 games; where the books' alternate lines were captured, the best price sits on the
+// rung. Context only -- the 10-14 backtest measured consistency at alt rungs as already priced.
+function ladderCell(c) {
+  const tone = c.rate == null ? "" : c.rate >= 0.8 ? "hit" : c.rate <= 0.3 ? "miss" : "";
+  const price = c.best_price != null ? `<i>${odds(c.best_price)}${c.p_market != null ? ` · ${pct(c.p_market)}` : ""}</i>` : "";
+  return `<span class="rung ${tone}${c.main ? " main" : ""}" title="${c.main ? "the main line" : ""}">${esc(c.label)} <b>${c.hits}/${c.games}</b>${price}</span>`;
+}
+function ladderBlock(d, game) {
+  const lads = (d.ladders || []).filter(l => !game || l.event_id === game.event_id);
+  if (!lads.length) return "";
+  const priced = lads.filter(l => l.alt_captured).length;
+  return sectionShell("ladder", "Consistency ladder", `How often each player cleared every rung around his line in his last 10 games (newest first on the row's form). Where the books' alternate lines were captured, the best price and the market's estimated probability sit on the rung${priced ? ` (${priced} of ${lads.length} have them)` : ""}. Context, not picks: we tested consistency at alternate lines and the price already accounts for it.`,
+    `${lads.length} props`,
+    `<div class="tbl"><table class="every ladder"><thead><tr><th>Player</th><th>Stat</th><th>Line</th><th>Last 10 at each rung</th></tr></thead><tbody>${
+      lads.map(l => `<tr><td>${playerCell(l, true)}</td><td>${esc(marketName(l.market))}</td><td class="n">${l.line}</td><td class="rungs">${l.rungs.map(ladderCell).join("")}</td></tr>`).join("")}</tbody></table></div>`);
+}
+// Same-game parlays (NFL first, user 2026-10-16): two legs we would take on their own whose results move together --
+// correlations measured on three seasons of closing lines. Books publish no SGP price, so OUR probability, its fair
+// odds and "worth it at" lead; the book-price estimate (leg prices multiplied, less an ASSUMED discount) is second and
+// says it is an estimate. A same-player pair is flagged: books know that correlation best and price it tightest.
+const SGP_WHY = {
+  same_player: "Same player: these two rise and fall together, and books price this pairing tightest -- check the SGP price against the worth-it number before anything else.",
+  teammate: "Teammates: when one clears, the other clears more often than not, measured over past seasons.",
+  opponent: "Opponents: the game script ties these together, measured over past seasons.",
+  hit_rate: "Built for hit rate: every leg is a line the player cleared in at least 8 of his last 10 games, that the market prices at 75% or better and that our sim agrees with -- usually a lower alternate line. The chance of the whole ticket uses how these legs have moved together. Lower lines pay less: our tests found consistency already in the price, so take it only at the worth-it price.",
+  mixed: "Every pair of legs on this ticket was measured together -- teammates, a player's own stats and the other side -- and the ticket wins together more often than its legs would apart.",
+};
+// A parlay on the reconciled sheet (user 2026-10-17: "why arent SGPs reconciled for NHL on the live site"): the ticket's
+// result and each leg's actual, graded server-side by `cheat_sheets.sgp_results` -- the paper ledger's own rule.
+const SGP_STATUS = {won: `<span class="res w">✓ Won</span>`, lost: `<span class="res l">✗ Lost</span>`,
+  void: `<span class="res p" title="A leg was void or pushed: books' same-game-parlay void rules vary, so it counts neither way">Void</span>`,
+  pending: `<span class="res p" title="A leg has no final yet">Pending</span>`};
+function sgpLegResult(r) {
+  if (!r) return "";
+  const act = typeof r.actual === "number" ? `actual ${Number.isInteger(r.actual) ? r.actual : r.actual.toFixed(1)}` : "";
+  return r.result === "won" ? ` <span class="res w">✓ ${act}</span>` : r.result === "lost" ? ` <span class="res l">✗ ${act}</span>`
+    : r.result === "void" ? ` <span class="res p">void${act ? " · " + act : ""}</span>` : ` <span class="res p">no final yet</span>`;
+}
+function sgpRow(s) {
+  const res = s.result, rl = res && res.legs || [];
+  // A pool leg shows the three reads that let it in (2026-10-17): the market, its record, our sim.
+  const reads = l => l.p_sim != null
+    ? `market ${pct(l.p_market)} · cleared ${l.hits}/${l.games} · our sim ${pct(l.p_sim)}`
+    : `${pct(l.p_side)} on its own${l.games ? ` · cleared ${l.hits}/${l.games} recently` : ""}`;
+  const legs = (s.legs || []).map((l, i) => `<li class="ctx${rl[i] ? ({lost: " leg-l", void: " leg-v", pending: " leg-p"}[rl[i].result] || "") : ""}"><b>${esc(l.bet || "")}</b>${reads(l)}${l.alt ? " · alt line" : ""}${sgpLegResult(rl[i])}</li>`).join("");
+  const together = s.together && s.together.games ? `<li class="ctx"><b>Together</b>all ${s.size} cleared in ${s.together.hits} of the team's last ${s.together.games} games they all played</li>` : "";
+  return `<div class="prop pick sgp${res && res.status === "won" ? " rw" : res && res.status === "lost" ? " rl" : ""}" data-sg="${esc(s.sgp_id || "")}">
+    <div class="who"><div class="sgpfaces">${(s.legs || []).map(miniFace).join("")}</div>
+      <div class="line1">${s.family === "hit_rate" ? `<span class="chip value">Built for hit rate</span>` : ""}<span class="chip value">${(s.size || 2) > 2 ? `${s.size}-leg parlay` : "Same-game parlay"}</span>${s.same_player ? `<span class="chip neutral">Same player</span>` : ""}${postedChip(s)}${res ? SGP_STATUS[res.status] || "" : started(s.commence_time) ? `<span class="chip started">Started</span>` : ""}</div>
+      <div class="bet">${(s.legs || []).map(l => esc(l.bet || "")).join(" + ")}</div>
+      <div class="meta">${esc(s.matchup || "")}${s.kickoff_ct ? ` · <span class="kick">${esc(s.kickoff_ct)}</span>` : ""}</div></div>
+    <div class="ptiles">
+      <div class="ptile"><span>${(s.size || 2) > 2 ? `All ${s.size} win` : "Both win"}</span><b>${pct(s.p_joint)}</b><i>${pct(s.p_independent)} if unrelated</i></div>
+      <div class="ptile"><span>Fair odds</span><b>${odds(s.fair_odds)}</b><i>our probability, no vig</i></div>
+      <div class="ptile"><span>Worth it at</span><b class="gain">${odds(s.worth_it_odds)}</b><i>or better at your book</i></div>
+      ${s.show_estimate === false
+        ? `<div class="ptile"><span>Legs multiplied</span><b>${odds(s.legs_product_odds)}</b><i>${esc(s.book || "")} -- books pay less on correlated legs; no estimate for ${s.size} legs</i></div>`
+        : `<div class="ptile"><span>Est. book price</span><b>${odds(s.est_book_odds)}</b><i>estimate: ${esc(s.book || "")} legs ${odds(s.legs_product_odds)} less ${Math.round(100 * (s.assumed_discount || 0))}%</i></div>`}
+    </div>
+    <ul class="checks">${legs}${together || `<li class="ctx"><b>Together</b>${esc(SGP_WHY[s.family === "hit_rate" ? "hit_rate" : s.relation] || SGP_WHY[s.relation] || "")}</li>`}</ul>
+  </div>`;
+}
+// Cross-game parlays (user 2026-10-20: "what about cross slate SGPS?" -> "can we do both?"): one leg per game, any
+// sport on the day's sheets, +100 or better at ONE book. A book pays the full product on a parlay across games, so the
+// price shown is the price paid. Two kinds: legs built for hit rate, and legs that each beat their own price.
+const XG_NOTE = {hit_rate: "Each leg is one the market, the player's last 10 and our sim all make likely. Across games nothing ties the legs together, so every leg carries the books' margin: read 'worth it at'.",
+  value: "Each leg beats the no-vig fair by 2% or more at this book, so the edges multiply. A lower hit rate, priced to win over time."};
+function xgRow(t) {
+  const res = t.result, rl = res && res.legs || [];
+  const legs = (t.legs || []).map((l, i) => `<li class="ctx${rl[i] ? ({lost: " leg-l", void: " leg-v", pending: " leg-p"}[rl[i].result] || "") : ""}"><b>${esc(l.bet || "")}</b>${esc((SPORT_NAMES[l.sport] || l.sport || "").toUpperCase())} · ${esc(l.matchup || "")} · ${odds(l.price)} · ${pct(l.p)} on its own${sgpLegResult(rl[i])}</li>`).join("");
+  const status = res && res.status;
+  return `<div class="prop pick sgp${status === "won" ? " rw" : status === "lost" ? " rl" : ""}" data-xg="${esc(t.xg_id || "")}">
+    <div class="who"><div class="line1"><span class="chip value">${t.kind === "value" ? "Built for value" : "Built for hit rate"}</span><span class="chip neutral">${t.size}-leg, ${t.size} games</span>${status ? `<span class="chip ${status === "won" ? "value" : "neutral"}">${status === "won" ? `Won ${unitsText(res.units)}` : status === "lost" ? "Lost -1.00u" : status}</span>` : ""}</div>
+      <div class="bet">${(t.legs || []).map(l => esc(l.bet || "")).join(" + ")}</div></div>
+    <div class="ptiles">
+      <div class="ptile"><span>All ${t.size} win</span><b>${pct(t.p_joint)}</b><i>legs taken as independent</i></div>
+      <div class="ptile"><span>Pays</span><b>${odds(t.price)}</b><i>${esc(t.book || "")} -- the legs multiplied, as a parlay pays</i></div>
+      <div class="ptile"><span>Worth it at</span><b class="gain">${odds(t.worth_it_odds)}</b><i>our probability, no vig</i></div>
+      <div class="ptile"><span>Value at that price</span><b class="${t.ev_pct > 0 ? "gain" : ""}">${t.ev_pct > 0 ? "+" : ""}${Number(t.ev_pct).toFixed(1)}%</b><i>per unit staked</i></div>
+    </div>
+    <ul class="checks">${legs}</ul>
+  </div>`;
+}
+function crossBlock(d, game) {
+  const kinds = (d.cross && d.cross.kinds) || {}, single = (d.cross && d.cross.single) || {};
+  const pick = ts => (ts || []).filter(t => !game || (t.legs || []).some(l => l.event_id === game.event_id));
+  const name = SPORT_NAMES[d.sport] || (d.sport || "").toUpperCase();
+  const groups = [[`${name} across games: built for hit rate`, "hit_rate", pick(single.hit_rate)],
+                  [`${name} across games: built for value`, "value", pick(single.value)],
+                  ["Across sports: built for hit rate", "hit_rate", pick(kinds.hit_rate)],
+                  ["Across sports: built for value", "value", pick(kinds.value)]];
+  const n = groups.reduce((a, g) => a + g[2].length, 0);
+  if (!n) return "";
+  const part = (title, kind, ts) => ts.length ? `<h3 class="sub">${esc(title)}</h3><p class="note">${esc(XG_NOTE[kind])}</p><div class="cards">${ts.map(xgRow).join("")}</div>` : "";
+  return sectionShell("cross", "Cross-game parlays", `One leg from each game, +100 or better at one book: ${esc(name)} on its own, and across every sport on today's sheets. Paid at the full price of the legs multiplied -- unlike a same-game parlay, which books discount.`,
+    `${n} parlay${n === 1 ? "" : "s"}`, groups.map(g => part(...g)).join(""));
+}
+function sgpBlock(d, game) {
+  // Frozen once posted, like every section (2026-10-23): the parlays on a graphic ARE the section in every view (each
+  // carries `posted`, cheat_sheets.with_posted_sgps); the rest sit below the divider. `sh.sgp_ids` is the alias a
+  // payload from before then carries in the reconciled view.
+  const sh = sharedOf(d);
+  const scope = (d.sgp || []).filter(s => !game || s.event_id === game.event_id);
+  const isPosted = s => !!s.posted || !!(sh && sh.sgp_ids && sh.sgp_ids.includes(s.sgp_id));
+  const frozen = scope.some(isPosted);
+  const sgps = frozen ? scope.filter(isPosted) : scope, later = frozen ? scope.filter(s => !isPosted(s)) : [];
+  if (!sgps.length) return "";
+  return sectionShell("sgp", "Same-game parlays", `Built for the chance the whole ticket wins: every leg is a line the market prices as likely, the player has cleared in at least 8 of his last 10, and our sim agrees -- with how the legs move together measured on ${esc(d.sgp_basis || "past seasons")}. Heavy favourites carry vig, so the legs multiplied often pay LESS than the ticket is worth: the number to use is <b>worth it at</b> -- take it only if your book's same-game-parlay price is that or better. A book price shown on a pair is an estimate -- the legs multiplied, less an assumed discount -- not a quote. Tracked on paper; no edge is claimed yet.`,
+    `${sgps.length} parlay${sgps.length === 1 ? "" : "s"}`, (() => {
+      const safer = sgps.filter(s => s.tier === "safer"), payout = sgps.filter(s => s.tier === "payout");
+      const hr = sgps.filter(s => s.family === "hit_rate" && !s.tier), corr = sgps.filter(s => s.family !== "hit_rate");
+      const head = t => `<div class="note" style="margin:6px 0 2px"><b>${t}</b></div>`;
+      return sgpRecap(d, sgps)
+        + (safer.length ? head(safer[0].tier_note || "Higher hit rate -- 2 or 3 legs, each one the market, the player's last 10 and our sim all make likely") + `<div class="rowlist">${safer.map(sgpRow).join("")}</div>` : "")
+        + (payout.length ? head(payout[0].tier_note || "Bigger payout -- 4 or 5 of those legs, about half win, near even money") + `<div class="rowlist">${payout.map(sgpRow).join("")}</div>` : "")
+        + (hr.length ? head("Built for hit rate -- lines they have been clearing, the chance the whole ticket wins first") + `<div class="rowlist">${hr.map(sgpRow).join("")}</div>` : "")
+        + (corr.length ? head("Built on correlation -- legs that win together more often than apart") + `<div class="rowlist">${corr.map(sgpRow).join("")}</div>` : "")
+        + afterPost(later, ts => `<div class="rowlist">${ts.map(sgpRow).join("")}</div>`);
+    })());
+}
+// The reconciled parlays against what our probabilities said: paper only, so wins and losses, never units.
+function sgpRecap(d, sgps) {
+  if (!reconciledView(d)) return "";
+  const by = st => sgps.filter(s => s.result && s.result.status === st);
+  const won = by("won"), lost = by("lost"), settled = won.concat(lost);
+  const open = sgps.length - settled.length, voids = by("void").length;
+  if (!settled.length) return `<div class="recap"><span class="res p">No parlay settled yet${open ? ` -- ${open} waiting on a final` : ""}.</span></div>`;
+  const expected = settled.reduce((a, s) => a + (s.p_joint || 0), 0);
+  return `<div class="recap">${sepJoin([`<b>${won.length} of ${settled.length} won</b>`, `our probabilities said ${expected.toFixed(1)} would`,
+    voids ? `${voids} void` : "", open - voids > 0 ? `${open - voids} pending` : "", "paper only: no SGP prices are published, so no units"])}</div>`;
+}
+// Section rules are versioned per sheet (`section_rules`, 2026-11-13): a past sheet reads under the rules it was built with.
+const rulesOf = d => (d && d.section_rules) || 1;
+const VALUE_V2 = "The best available price beats the no-vig fair price by 2% or more AND SmartSim projects this side at least 5% beyond the line. Measured Oct 15 - Nov 12, a price edge alone hit 4 points below its own fair over 871 bets, so Value now needs the sim to agree.";
+// Rules v4 (todo 861 step 1c, 2026-11-24): "value" is the board's own Suggested pick, so the sheet never features a line
+// the board refused (a stale quote, a fair price from one book).
+const VALUE_V4 = "We suggest this bet: its best price beats the no-vig fair price by 2% or more after any exchange fee, the quote is fresh and the fair price comes from at least two books. SmartSim must also project this side at least 5% beyond the line. Measured Oct 15 - Nov 12, a price edge alone hit 4 points below its own fair over 871 bets, so Value needs the sim to agree.";
+const LINES_VALUE_V4 = "Spreads, moneylines and totals we suggest: the best price beats the no-vig fair by 2% or more after any exchange fee, on a fresh quote with a fair price from at least two books. Pick a game for its full line card.";
+// Rules v7 (todo 862, 2026-11-29; findings section 12): the form sections stopped counting as picks. The reason, said
+// where the rows still show: they did not beat their price or matched props since Nov 13, and recent form stopped
+// predicting results beyond the price. `d.retired_on` carries the day (cheat_sheets.RETIRED_SECTIONS).
+const TREND_V7 = (d, key, short) => `Shown for the trend, not as a pick: from ${esc((d.retired_on || {})[key] || "Nov 30")} these rows no longer count in the record. Since Nov 13, across every sport, they did not beat their price (${short}) or other props at the same sport, market, side and price, and a player's recent hit rate on the line stopped predicting results beyond the price.`;
+// Rules v9 (todo 862, 2026-11-30; findings section 14): Matchups stopped counting as picks. Its own reason: before Nov
+// 13 a record of two-thirds or better against the opponent beat the price, and since then it has not.
+const TREND_V9 = d => `Shown for the trend, not as a pick: from ${esc((d.retired_on || {}).matchup_spots || "Dec 1")} these rows no longer count in the record. Before Nov 13 a record like this beat its price, mostly in the NBA and WNBA. Since Nov 13, across every sport, these rows did not beat their price (1.7 points under it over 413 bets) or other props at the same sport, market, side and price.`;
+const SECTIONS = [
+  ["value", "Value at the best price", "The best available price beats the no-vig fair price by 2% or more."],
+  ["hot_streaks", "Hot streaks: already in the price", "Cleared this line in at least 4 of the last 5. We tested streaks like these across NFL, NBA and MLB: they hit about 2.6 points less often than the no-vig price says. A streak alone is not a bet; the EV shown is the price against the fair. Dots: the last 10 games on this line, newest first -- green cleared it, grey did not."],
+  ["hot_form", "Hot form, one-sided prices", "Strong recent form where only one side is quoted, so there is no fair price to measure it against. Form and model, not a price edge."],
+];
+// Consistency: the recent hit-rate trend (L5 vs L10) with the price beside it.
+function trend(c) {
+  const a = c.form5 && c.form5.games ? c.form5.hits / c.form5.games : null, b = c.form10 && c.form10.games ? c.form10.hits / c.form10.games : null;
+  if (a == null || b == null) return "–";
+  const d = a - b;
+  return d >= 0.1 ? `<span class="tr up">▲ heating up</span>` : d <= -0.1 ? `<span class="tr down">▼ cooling</span>` : `<span class="tr flat">► steady</span>`;
+}
+function consistencyTable(d, ids) {
+  if (!ids.length) return `<div class="empty">No prop with a full 10-game sample hits 70% or more here.</div>`;
+  const f = x => x && x.games ? `${x.hits}/${x.games}` : "–";
+  return `<div class="tbl"><table class="every"><thead><tr><th>Player</th><th>Bet</th><th>L5</th><th>L10</th><th>Trend</th><th>Best price</th><th>Implies</th><th>Fair</th><th>EV</th></tr></thead><tbody>${
+    ids.map(i => { const r = d.rows[i], c = r.check || {}, onesided = c.verdict === "one_sided_fair";
+      return `<tr data-ri="${i}"><td>${playerCell(r, true)}</td><td>${esc(betText(r))}</td><td class="n"><b>${f(c.form5)}</b></td><td class="n"><b>${f(c.form10)}</b></td><td>${trend(c)}</td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")}</span></td><td class="n">${pct(implied(c.price))}</td><td class="n">${onesided ? "one-sided" : pct(c.p_market)}</td><td class="n">${onesided || c.ev_market == null ? "–" : evs(c.ev_market)}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+// Against this opponent: the actual previous results on THIS line, newest first ("1 game is fine but give something
+// helpful, like previous result"), and the record once there are a few meetings.
+const meetLabel = x => { const m = /^(\d{2})-W(\d+)$/.exec(String(x || "")); return m ? `Wk ${m[2]} '${m[1]}` : String(x || ""); };
+const vsText = r => {
+  const v = r.vs_opponent;
+  if (!v || !v.same_line) return "–";
+  const res = (v.results || []).map(x => `<span class="vsr ${x.hit === 1 ? "hit" : x.hit === 0 ? "miss" : ""}">${x.value == null ? "–" : Number(x.value).toFixed(Number.isInteger(x.value) ? 0 : 1)} ${x.hit === 1 ? "✓" : x.hit === 0 ? "✗" : "·"}</span> <span class="bk">${esc(meetLabel(x.label))}</span>`).join("<br>");
+  const rec = v.games >= 2 && v.hits != null ? `<b>${v.hits}/${v.games}</b> on this line<br>` : "";
+  return rec + (res || "–");
+};
+// Player vs player: MLB batter vs the probable starter, pitcher vs the opposing roster's hitters.
+const shortName = n => { const [f, ...rest] = String(n || "").split(" "); return rest.length ? `${f[0]}. ${rest.join(" ")}` : f; };
+function pvpTable(d, ids, heads) {
+  if (!ids.length) return `<div class="empty">No player here has a matchup line against today's opponent.</div>`;
+  const [lineHead, rateHead] = heads || ["Career line", "AVG / OPS"];
+  return `<div class="tbl"><table class="every"><thead><tr><th>Player</th><th>Bet</th><th>Against</th><th>${esc(lineHead)}</th><th>${esc(rateHead)}</th><th>L10</th><th>Best price</th><th>Fair</th><th>EV</th></tr></thead><tbody>${
+    ids.map(i => { const r = d.rows[i], c = r.check || {}, p = r.pvp || {}, ln = p.line || {}, onesided = c.verdict === "one_sided_fair";
+      const rate = p.kind === "pitcher_vs_lineup" ? `${ln.avg || "–"} · ${Math.round(100 * (ln.k_rate || 0))}% K`
+        : p.kind === "skater_vs_goalie" ? `${(ln.goals / ln.games).toFixed(2)} G/g · ${(ln.sog / ln.games).toFixed(1)} SOG/g`
+        : p.kind === "goalie_vs_team" ? `${ln.sv_pct != null ? ln.sv_pct.toFixed(3).replace(/^0/, "") : "–"} SV%`
+        : p.kind === "scorer_vs_defenders" ? `${ln.pts_per_100 != null ? ln.pts_per_100.toFixed(1) : "–"} vs ${ln.overall_pts_per_100 != null ? ln.overall_pts_per_100.toFixed(1) : "–"}`
+        : p.kind === "receiver_vs_defenders" ? `${ln.plays} plays: ${ln.catches} rec, ${ln.yards} yds · ${ln.pbu} PBU · ${ln.int} INT`
+        : p.kind === "qb_vs_defenders" ? ((ln.hawks || []).map(h => `${shortName(h.name)} ${h.int} INT ${h.pbu} PBU`).join(" · ") || "–")
+        : `${ln.avg || "–"} / ${ln.ops || "–"}`;
+      return `<tr data-ri="${i}"><td>${playerCell(r, false)}</td><td>${esc(betText(r))}</td><td>${esc(p.opponent || "")}</td><td>${esc(p.summary || "")}</td><td class="n">${esc(rate)}</td><td class="n">${c.form10 && c.form10.games ? c.form10.hits + "/" + c.form10.games : "–"}</td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")}</span></td><td class="n">${onesided ? "one-sided" : pct(c.p_market)}</td><td class="n">${onesided || c.ev_market == null ? "–" : evs(c.ev_market)}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+// Sim vs the line (rules v2): SmartSim's projection against the main line, on the side it projects.
+// How far the sim's projection sits beyond the line toward this row's side, as a share of the line (`cs.sim_edge`).
+function simEdgeOf(r) {
+  const side = r.side === "under" || r.side === "no" ? -1 : 1, line = Math.max(r.line || 0, 1);
+  return typeof r.projected === "number" && typeof r.line === "number" && r.line > 0 ? side * (r.projected - r.line) / line : null;
+}
+const simNum = v => typeof v === "number" ? (Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)) : "–";
+// Every prop's "Sim projects" cell (rules v6 retired the section, not the number): the projection and its gap.
+function simCell(r) {
+  const e = simEdgeOf(r);
+  return typeof r.projected === "number" ? `${simNum(r.projected)}${e == null ? "" : ` <span class="bk">${e >= 0 ? "+" : ""}${(100 * e).toFixed(0)}%</span>`}` : "–";
+}
+function simTable(d, ids) {
+  if (!ids.length) return `<div class="empty">No main line here where SmartSim projects 5% or more beyond it.</div>`;
+  const num = simNum, edgeOf = simEdgeOf;
+  return `<div class="tbl"><table class="every"><thead><tr><th>Player</th><th>Bet</th><th>Sim projects</th><th>Beyond the line</th><th>L10</th><th>Best price</th><th>Fair</th><th>EV</th></tr></thead><tbody>${
+    ids.map(i => { const r = d.rows[i], c = r.check || {}, e = edgeOf(r);
+      return `<tr data-ri="${i}"><td>${playerCell(r, true)}</td><td>${esc(betText(r))}</td><td class="n"><b>${num(r.projected)}</b></td><td class="n">${e == null ? "–" : (100 * e).toFixed(0) + "%"}</td><td class="n">${c.form10 && c.form10.games ? c.form10.hits + "/" + c.form10.games : "–"}</td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")}</span></td><td class="n">${pct(c.p_market)}</td><td class="n">${c.ev_market == null ? "–" : evs(c.ev_market)}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+// Matchups: the opponent's rank at allowing this stat, 1 = allows the most; and the player's record vs this opponent.
+function matchupTable(d, ids) {
+  if (!ids.length) return `<div class="empty">No prop here faces a defense in the softest (or, for an under, toughest) fifth for its stat.</div>`;
+  return `<div class="tbl"><table class="every"><thead><tr><th>Player</th><th>Bet</th><th>Opponent</th><th>Allows</th><th>Per game</th><th>Vs this opponent</th><th>L10</th><th>Best price</th><th>Fair</th><th>EV</th></tr></thead><tbody>${
+    ids.map(i => { const r = d.rows[i], c = r.check || {}, mu = r.matchup || {}, onesided = c.verdict === "one_sided_fair";
+      return `<tr data-ri="${i}"><td>${playerCell(r, true)}</td><td>${esc(betText(r))}</td><td><span class="tm">${img(src(r.opponent_logo_src, r.opponent_logo))}${esc(mu.opponent || r.opponent || "")}</span></td><td class="n">${mu.nth_most ? `<b>${ordinal(mu.nth_most)}</b> most of ${mu.of}` : "–"}</td><td class="n">${typeof mu.per_game === "number" ? mu.per_game.toFixed(1) : "–"}</td><td class="n">${vsText(r)}</td><td class="n">${c.form10 && c.form10.games ? c.form10.hits + "/" + c.form10.games : "–"}</td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")}</span></td><td class="n">${onesided ? "one-sided" : pct(c.p_market)}</td><td class="n">${onesided || c.ev_market == null ? "–" : evs(c.ev_market)}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+const exportBtn = name => `<button type="button" class="btn no-export" data-export="${esc(name)}">Export image</button>`;
+// "1 rows" -> "1 row", "1 games" -> "1 game": a count of one reads singular, on the sheet and in an export.
+const singular = text => String(text).replace(/^1 ([A-Za-z]+?)s\b/, "1 $1");
+function sectionShell(key, title, blurb, count, inner) {
+  return `<section class="sheet" data-section="${esc(key)}" data-title="${esc(title)}"><header><h2>${title}</h2><p>${blurb}</p><span class="count">${singular(count)}</span>${exportBtn(key)}</header>${inner}</section>`;
+}
+function shopTable(d, ids) {
+  if (!ids.length) return `<div class="empty">No line with three or more books and a gap of 2 points or more.</div>`;
+  return `<div class="tbl"><table><thead><tr><th>Player</th><th>Bet</th><th>Best book</th><th>Books</th><th>Best implied</th><th>Median implied</th><th>Given away</th></tr></thead><tbody>${
+    ids.map(i => { const r = d.rows[i], s = r.shop; return `<tr data-ri="${i}"><td>${esc(r.player)}</td><td>${esc(betText(r))}</td><td>${esc(s.best_book)}</td><td class="n">${s.books}</td><td class="n">${pct(s.best_implied)}</td><td class="n">${pct(s.median_implied)}</td><td class="n">${s.gap_pp.toFixed(1)} pts</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+const LINE_MARKET = {spreads: "Spread", h2h: "Moneyline", totals: "Total"};
+function lineBet(g) {
+  if (g.market === "totals") return `${g.side === "under" ? "Under" : "Over"} ${g.line ?? ""}`;
+  if (g.market === "spreads") return `${esc(g.side_name)} ${g.line > 0 ? "+" : ""}${g.line ?? ""}`;
+  return `${esc(g.side_name)} ML`;
+}
+function lineSim(g) {
+  if (typeof g.projected !== "number") return "–";
+  if (g.market === "totals") return `total ${g.projected.toFixed(1)}`;
+  if (g.market === "spreads") return `${esc(g.projection_side || "")} ${g.projected >= 0 ? "+" : ""}${g.projected.toFixed(1)}`;
+  return "–";
+}
+function linesTable(d, ids, withGame) {
+  if (!ids.length) return `<div class="empty">No game line qualifies here.</div>`;
+  const games = Object.fromEntries((d.games || []).map(g => [g.event_id, g]));
+  return `<div class="tbl"><table class="every"><thead><tr>${withGame ? "<th>Game</th>" : ""}<th>Market</th><th>Bet</th><th>Best price</th><th>Implies</th><th>Fair</th><th>EV</th><th>Model</th><th>Sim</th><th>Read</th></tr></thead><tbody>${
+    ids.map(i => { const g = d.game_lines[i], c = g.check || {}, gm = games[g.event_id] || {};
+      return `<tr data-li="${i}">${withGame ? `<td><span class="ep">${img(src(gm.away_logo_src, gm.away_logo), "mini")}${img(src(gm.home_logo_src, gm.home_logo), "mini")}<span class="pn"><span>${esc(gm.away_team || "")} @ ${esc(gm.home_team || "")}</span><span class="clubs"><span class="kick">${esc(gm.kickoff_ct || "")}</span>${gm.league ? " · " + esc(gm.league) : ""}</span></span></span></td>` : ""}<td>${LINE_MARKET[g.market] || esc(g.market)}</td><td><b>${lineBet(g)}</b></td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")} · ${g.books_quoting} bks</span>${g.venue ? `<br>${venueText(g, c.price)}` : ""}</td><td class="n">${pct(implied(c.price))}</td><td class="n">${c.verdict === "one_sided_fair" ? "one-sided" : pct(c.p_market)}</td><td class="n"><span class="ev ${c.ev_market > 0 ? "gain" : "neg"}">${c.verdict === "one_sided_fair" ? "–" : evs(c.ev_market)}</span></td><td class="n">${trustChip(c) ? "–" : pct(c.p_model)}</td><td class="n">${trustChip(c) ? "–" : lineSim(g)}</td><td><span class="chip ${c.verdict}${dimVerdict(c) ? " muted" : ""}">${VERDICT[c.verdict] || esc(c.verdict)}</span>${heldMk(c)}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+// "Every prop on the sheet" sorts on any column (user 2026-10-15: "ability to sort columns, esp the L5 and L10 so we
+// can see the highest hit rates across everything"). A hit rate needs its sample: a row with fewer than 5 (L5) / 8
+// (L10) games sorts BELOW every full sample, so 1-for-1 never outranks 9 of 10.
+const EVERY_COLS = [
+  ["player", "Player"], ["bet", "Bet"], ["price", "Best price"], ["implies", "Implies"], ["fair", "Fair"],
+  ["ev", "EV"], ["model", "Model"], ["sim", "Sim projects"], ["l5", "L5"], ["l10", "L10"], ["read", "Read"]];
+const SORT = {every: null};
+function everySortKey(r, col) {
+  const c = r.check || {};
+  const rate = (f, min) => f && f.games ? [f.games >= min ? 1 : 0, f.hits / f.games, f.games] : [-1, -1, -1];
+  switch (col) {
+    case "player": return [String(r.player || "").toLowerCase()];
+    case "bet": return [betText(r).toLowerCase()];
+    case "price": return [c.price == null ? -1e9 : (c.price > 0 ? c.price : -10000 / c.price)];     // longer odds = higher
+    case "implies": return [implied(c.price) ?? -1];
+    case "fair": return [c.verdict === "one_sided_fair" ? -1 : (c.p_market ?? -1)];
+    case "ev": return [c.verdict === "one_sided_fair" || c.ev_market == null ? -1e9 : c.ev_market];
+    case "model": return [c.p_model ?? -1];
+    case "sim": { const e = simEdgeOf(r); return [e == null ? -1e9 : e]; }
+    case "l5": return rate(c.form5, 5);
+    case "l10": return rate(c.form10, 8);
+    case "read": return [String(VERDICT[c.verdict] || c.verdict || "")];
+  }
+  return [0];
+}
+function sortedIds(d, ids, sort) {
+  if (!sort) return ids;
+  const cmp = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; };
+  return ids.slice().sort((x, y) => (sort.dir === "asc" ? 1 : -1) * cmp(everySortKey(d.rows[x], sort.col), everySortKey(d.rows[y], sort.col)));
+}
+function everyTable(d, ids) {
+  if (!ids.length) return `<div class="empty">No props priced here.</div>`;
+  const sort = SORT.every;
+  const f = x => x && x.games ? `${x.hits}/${x.games}` : "–";
+  const head = EVERY_COLS.map(([key, label]) => {
+    const on = sort && sort.col === key;
+    return `<th class="sortable${on ? " on" : ""}" data-sort="${key}" role="button" tabindex="0" aria-sort="${on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}">${label}${on ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}</th>`;
+  }).join("");
+  return `<div class="tbl"><table class="every"><thead><tr>${head}</tr></thead><tbody>${
+    sortedIds(d, ids, sort).map(i => { const r = d.rows[i], c = r.check || {}, onesided = c.verdict === "one_sided_fair";
+      return `<tr data-ri="${i}"><td>${playerCell(r, true)}</td><td>${esc(betText(r))}</td><td class="n">${odds(c.price)} <span class="bk">${esc(c.book || "")}</span></td><td class="n">${pct(implied(c.price))}</td><td class="n">${onesided ? "one-sided" : pct(c.p_market)}</td><td class="n"><span class="ev ${!onesided && c.ev_market > 0 ? "gain" : "neg"}">${onesided || c.ev_market == null ? "–" : evs(c.ev_market)}</span></td><td class="n">${pct(c.p_model)}</td><td class="n">${simCell(r)}</td><td class="n">${f(c.form5)}</td><td class="n">${f(c.form10)}</td><td><span class="chip ${c.verdict}${dimVerdict(c) ? " muted" : ""}">${VERDICT[c.verdict] || esc(c.verdict)}</span></td></tr>`; }).join("")}</tbody></table></div>`;
+}
+// Whose player it is (user 2026-10-16): "[crest] CLUB vs [crest] Opponent · League". The club is spelled out --
+// a crest alone did not say which side a player was on.
+function clubLine(r) {
+  const team = r.team_name || r.team;
+  const club = team ? `<span class="club">${img(src(r.team_logo_src, r.team_logo))}${esc(team)}</span>` : "";
+  const opp = r.opponent ? `<span class="vsl">vs</span><span class="tm">${img(src(r.opponent_logo_src, r.opponent_logo))}${esc(r.opponent)}</span>` : "";
+  return club + opp + (r.league ? `<span class="lg">${esc(r.league)}</span>` : "");
+}
+// A table's player cell: the face, the name, and under it the club and the opponent in words.
+function playerCell(r, withPos) {
+  const team = r.team_name || r.team;
+  const clubs = [team ? `<b>${esc(team)}</b>` : "", r.opponent ? `vs ${esc(r.opponent)}` : "", r.league ? esc(r.league) : ""].filter(Boolean).join(" · ");
+  return `<span class="ep">${miniFace(r)}<span class="pn"><span>${esc(r.player)}${withPos && r.pos ? ` <span class="pos">${esc(r.pos)}</span>` : ""}${postedChip(r)}${heldMk(r.check || {})}</span>${clubs ? `<span class="clubs">${clubs}</span>` : ""}</span></span>`;
+}
+const matchupLine = g => `${img(src(g.away_logo_src, g.away_logo))}${esc(g.away_team || "")} @ ${img(src(g.home_logo_src, g.home_logo))}${esc(g.home_team || g.matchup || "")}`;
+function gamesBlock(d, games) {
+  games = games.filter(g => g.script || g.defense_allows_most);
+  if (!games.length) return "";
+  const rec = reconciledView(d), checked = games.filter(g => g.final && g.script && typeof g.script.margin_mean === "number");
+  const called = checked.filter(g => Math.sign(g.script.margin_mean) === Math.sign(g.final.home - g.final.away)).length;
+  const avgMiss = checked.length ? checked.reduce((t, g) => t + Math.abs(g.script.margin_mean - (g.final.home - g.final.away)), 0) / checked.length : null;
+  const scriptRecap = rec ? `<div class="recap">Recap: ${checked.length ? `the sim's leader won <b>${called} of ${checked.length}</b><span class="sep">·</span>its margin was off by <b>${avgMiss.toFixed(1)}</b> points on average` : "no game here is final yet"}</div>` : "";
+  return sectionShell("script", "Game script and matchups", "Expected game script from Syndicate's simulations, and where each defense allows the most. Context, not picks.", `${games.length} game${games.length === 1 ? "" : "s"}`,
+    scriptRecap + `<div class="games">${games.map(g => `<div class="game"><div class="m">${matchupLine(g)}${g.kickoff_ct ? ` · <span class="kick">${esc(g.kickoff_ct)}</span>` : ""}</div>${rec ? finalLine(g) + scriptCheck(g) : ""}${g.script ? `<div class="read">${esc(g.script.read)}${g.script.total_mean ? ` · total ${Number(g.script.total_mean).toFixed(1)}` : ""}</div>${g.script.helped ? `<ul><li>Helped: ${g.script.helped.map(esc).join(", ")}</li><li>Hurt: ${g.script.hurt.map(esc).join(", ")}</li></ul>` : ""}` : ""}${
+      g.defense_allows_most ? Object.entries(g.defense_allows_most).map(([def, cells]) => `<ul>${cells.map(c => `<li>${esc(def)} allow the ${ordinal(c.nth_most)} most ${esc(String(c.stat).replace("_", " "))} to ${esc(c.pos)} (${c.per_game}/g)</li>`).join("")}</ul>`).join("") : ""}</div>`).join("")}</div>`);
+}
+function slateBlock(d) {
+  const games = (d.games || []).slice().sort((a, b) => String(a.commence_time).localeCompare(String(b.commence_time)));
+  if (!games.length) return "";
+  return sectionShell("slate", "The slate", "Every game on this sheet in kickoff order. Pick a game for its own sheet.", `${games.length} game${games.length === 1 ? "" : "s"}`,
+    `<div class="slate">${games.map(g => `<a class="sg" href="${gameHref(g.event_id)}" data-game="${esc(g.event_id)}"><div class="when">${esc(g.kickoff_ct || "")}${started(g.commence_time) ? ` <span class="chip started">Started</span>` : ""}</div><div class="teams"><div class="t">${img(src(g.away_logo_src, g.away_logo))}${esc(g.away_team || "")}</div><div class="t">${img(src(g.home_logo_src, g.home_logo))}${esc(g.home_team || "")}</div></div><div class="n">${reconciledView(d) && g.final ? finalLine(g) : `${g.props || 0} props on this sheet`}</div></a>`).join("")}</div>`
+    + (reconciledView(d) ? `<div class="recap">Recap: <b>${games.filter(g => g.final).length} of ${games.length}</b> games final${games.some(g => !g.final) ? " · the rest are not settled yet" : ""}</div>` : ""));
+}
+// One row per player: the NET change from the earliest status in the window to the latest, at the latest capture.
+// A player who flapped back to where he started (Out -> Questionable -> Out) is no news and drops out
+// (user 2026-10-15: "news impact needs some dedup work").
+function dedupNews(items) {
+  const by = new Map();
+  for (const n of items) {
+    const key = `${String(n.player || "").toLowerCase()}|${String(n.team || "").toLowerCase()}`;
+    const t = Date.parse(n.captured_at || "") || 0;
+    const cur = by.get(key);
+    if (!cur) { by.set(key, {...n, _first: t, _last: t, _from: n.previous_status || null, _changes: 1}); continue; }
+    cur._changes += 1;
+    if (t < cur._first) { cur._first = t; cur._from = n.previous_status || null; }
+    if (t >= cur._last) { Object.assign(cur, n, {_first: cur._first, _from: cur._from, _changes: cur._changes, _last: t}); }
+  }
+  return [...by.values()]
+    .filter(n => String(n._from || "").toLowerCase() !== String(n.status || "").toLowerCase())
+    .map(n => ({...n, previous_status: n._from}))
+    .sort((a, b) => b._last - a._last);
+}
+// News tied to ITS game on this sheet (user 2026-10-16: "make sure its aligned with the correct game on the schedule"):
+// the build drops a team with no game here and keeps the game on each item; a game's own sheet shows its news only.
+function newsBlock(d) {
+  const news = dedupNews(d.news || []).filter(n => !STATE.game || n.event_id === STATE.game);
+  if (!news.length) return "";
+  const gameCell = n => n.event_id
+    ? `<a href="${gameHref(n.event_id)}" data-game="${esc(n.event_id)}">${esc(n.matchup || "")}</a><span class="clubs" style="display:block">${esc(n.kickoff_ct || "")}${n.after_start ? " · after the start" : ""}</span>`
+    : `<span class="bk">not on this sheet</span>`;
+  return sectionShell("news", "News impact", "Status changes from Syndicate's news collector for the teams playing on this sheet, each tied to its game, with that game's props here.", `${news.length}`,
+    `<div class="tbl"><table><thead><tr><th>Player</th><th>Team</th><th>Game</th><th>Change</th><th>Captured</th><th>Props this game</th></tr></thead><tbody>${
+      news.slice(0, 20).map(n => `<tr><td>${esc(n.player)}</td><td>${esc(n.team_name || n.team)}</td><td>${gameCell(n)}</td><td>${esc(n.previous_status || "not listed")} → ${esc(n.status || "cleared")}</td><td class="n">${esc(ctDateTime(n.captured_at))}</td><td class="n">${n.props_this_game != null ? `${n.props_this_game}${n.team_props_this_game != null ? ` <span class="bk">(${n.team_props_this_game} his team)</span>` : ""}` : (n.game_props_on_board ?? "–")}</td></tr>`).join("")}</tbody></table></div>`);
+}
+function gameHref(id) {
+  const q = new URLSearchParams();
+  if (META.date && META.date !== META.today) q.set("date", META.date);
+  q.set("sport", STATE.sport); if (id) q.set("game", id);
+  if (STATE.view === "reconciled") q.set("view", "reconciled");
+  return "?" + q.toString();
+}
+// RECONCILED = WHAT WAS SHARED (user 2026-10-22: "after reconciling I need the exported image to only reflect what was
+// shared ... consistency with what I'm promoting on X"). `d.shared` (cheat_sheets.page_payload) holds the sections as
+// posted -- a posted section is exactly its posted rows; the pregame view keeps the full sections.
+// From 2026-10-23 every view's sections are that copy (user: "Freeze + separate block"); `d.shared` stays as an alias
+// for a payload from before then, which this template may meet until the web reloads.
+const sharedOf = d => (reconciledView(d) && d.shared) ? d.shared : null;
+function sectionsFor(d) {
+  const s = sharedOf(d) || d;
+  return STATE.game ? ((s.game_sections || {})[STATE.game] || {}) : (s.sections || {});
+}
+// FROZEN ONCE POSTED (user 2026-10-23): a posted section shows exactly what went out on its graphic, in every view.
+// What qualifies after the graphic (cheat_sheets.sections_after_post) sits below a divider that never reaches an image
+// (`no-export`: buildExport strips it before the capture, so recordPosted never records its rows).
+function afterFor(d) {
+  return STATE.game ? ((d.game_sections_after_post || {})[STATE.game] || {}) : (d.sections_after_post || {});
+}
+function linesAfterFor(d) {
+  return STATE.game ? ((d.game_line_sections_by_game_after_post || {})[STATE.game] || {}) : (d.game_line_sections_after_post || {});
+}
+const afterPost = (ids, draw) => (ids || []).length
+  ? `<div class="after-post no-export"><div class="divider">Qualified after the graphic -- not on it · ${ids.length}</div>${draw(ids)}</div>` : "";
+function render() {
+  const sport = STATE.sport, d = DATA[sport];
+  document.getElementById("brandLogo").src = logoFor(sport);
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.sport === sport ? "true" : "false"));
+  const record = META.today && META.date !== META.today;
+  document.getElementById("asOf").innerHTML = (d.phase === "postseason" ? `<span class="chip phase">Postseason</span> ` : "") + esc(d.generated_at
+    ? (record && META.date < META.today ? `Final sheet · prices as of ${ctTime(d.generated_at)}`
+       : META.date > META.today ? `Early look · prices as of ${ctTime(d.generated_at)} · these lines will move`
+       : `Prices as of ${ctTime(d.generated_at)} · lines move, check before betting`) : "");
+  const game = STATE.game ? (d.games || []).find(g => g.event_id === STATE.game) : null;
+  if (STATE.game && !game) STATE.game = null;
+  const secs = sectionsFor(d), after = afterFor(d);
+  // A section's own rows, then -- when it went out on a graphic -- what qualified after it, below the divider.
+  const withAfter = (key, draw) => draw(secs[key] || []) + afterPost(after[key], draw);
+  document.getElementById("gamebar").innerHTML = game
+    ? `<div class="gamebar"><a class="btn" href="${gameHref(null)}" data-game="">← Full ${esc(SPORT_NAMES[sport] || sport)} slate</a><div class="gm">${matchupLine(game)}</div><div class="kick">${esc(game.kickoff_ct || "")}${game.frozen_at ? ` · prices frozen at ${esc(ctTime(game.frozen_at))}` : ""}</div></div>` : "";
+  if (d.picks_only) {
+    document.getElementById("viewbar").innerHTML = viewbar(d);
+    document.getElementById("sheet").innerHTML = (reconciledView(d) ? recordBar(d, {}, {}, null) : "") + picksBlock(d, null)
+      + `<section class="sheet"><div class="note">${d.phase && d.phase !== "preseason"
+        ? "Today's full sheet is built at 8:30 AM, 12:30 PM and 4:30 PM CT; until then it carries the Syndicate picks only."
+        : `${esc(SPORT_NAMES[STATE.sport] || STATE.sport)} cheat sheets start with the regular season; until then this sheet carries the Syndicate picks only.`}</div></section>`;
+    if (reconciledView(d)) applyResults();
+    return;
+  }
+  let html = picksBlock(d, game) + sgpBlock(d, game) + crossBlock(d, game) + (game ? "" : slateBlock(d));
+  const RECORD = key => sectionRecord(d, key);
+  // Rules v6 (todo 862, 2026-11-29): Sim vs the line stopped featuring; the sheet says so where it used to be, with its
+  // record, and every prop keeps the sim's projection ("Sim projects" in Every prop).
+  if (rulesOf(d) >= 6) html += `<section class="sheet"><div class="note">Sim vs the line is no longer a featured section (from Nov 30). Since its Nov 13 launch its picks did not beat their price (2.1 points under the fair price over 1,101 bets) or other props at the same sport, market, side and price, and the sim's projection stopped predicting results beyond the price. ${esc(d.sim_edge_measured || "")} The sim's projection still shows on every prop ("Sim projects" in Every prop).</div></section>`;
+  // Rules v8 (todo 862, 2026-11-29; findings section 13): each line's side is chosen by price again, not by the sim.
+  if (rulesOf(d) >= 8) html += `<section class="sheet"><div class="note">From ${esc(d.ev_side_from || "Nov 30")} each player's line shows the side whose best price beats its no-vig fair by more, not the side SmartSim projects. Since Nov 13, on the 504 lines where the two disagreed, the sim's side lost to the better-priced side (-11.7% against +7.6%), after beating it before Nov 13. The sim's projection still shows on every prop ("Sim projects" in Every prop), and Value still needs the sim to agree.</div></section>`;
+  if (rulesOf(d) >= 2 && rulesOf(d) < 6) html += sectionShell("sim_edge", "Sim vs the line", `The main line, on the side SmartSim projects at least 5% beyond it, the biggest gap first${rulesOf(d) >= 3 ? ", at most two per player (one player's props move together)" : ""}. ${esc(d.sim_edge_measured || "")} The sim's projection is the reason here; the price and its fair sit beside it.`, `${(secs.sim_edge || []).length} props`, withAfter("sim_edge", ids => simTable(d, ids)));
+  html += SECTIONS.map(([key, title, blurb]) => {
+    const recordKey = key;
+    // Rules v7 (todo 862, 2026-11-29): Hot streaks is a trend display, not a pick -- its rows sit under a key the
+    // record does not count (`hot_streaks_trend`), with the reason and its record in the header.
+    if (key === "hot_streaks" && rulesOf(d) >= 7) {
+      key = "hot_streaks_trend";
+      title = "Hot streaks: a trend, not a pick";
+      blurb = `Cleared this line in at least 4 of the last 5. ${TREND_V7(d, "hot_streaks", "1.3 points under it over 735 bets")} The EV shown is the price against the fair. Dots: the last 10 games on this line, newest first -- green cleared it, grey did not.`;
+    }
+    const ids = secs[key] || [];
+    if (key === "value" && rulesOf(d) >= 2) blurb = VALUE_V2;
+    if (key === "value" && rulesOf(d) >= 4) blurb = VALUE_V4;
+    blurb += RECORD(recordKey);                             // Value and Hot streaks (hot_form carries none)
+    if (!ids.length && key !== "value") return "";
+    return sectionShell(key, title, blurb, `${ids.length} rows`, `<div class="rowlist">${ids.length ? ids.map(i => propRow(d.rows[i], i)).join("") : `<div class="empty">Nothing qualifies on this ${game ? "game" : "slate"}.</div>`}</div>`
+      + afterPost(after[key], later => `<div class="rowlist">${later.map(i => propRow(d.rows[i], i)).join("")}</div>`));
+  }).join("");
+  html += ladderBlock(d, game);
+  // Rules v5 (todo 862, 2026-11-27): a bet section never features a one-sided fair (findings_2026-11-27).
+  const ONE_SIDED_V5 = rulesOf(d) >= 5 ? " One-sided markets are left out: their fair price assumes a hold, and they lost 26% and 33% in the two periods measured (Oct 15 - Nov 26). They stay on Every prop." : "";
+  // Rules v7: Consistency is a trend display, not a pick (`consistency_trend`, which the record does not count).
+  if (rulesOf(d) >= 7 && (secs.consistency_trend || []).length) html += sectionShell("consistency_trend", "Consistency: recent hit rates, a trend, not a pick", "Every prop with a full 10-game sample that cleared its line 70% of the time or more, with the trend (last 5 against last 10). " + TREND_V7(d, "consistency", "2.6 points under it over 868 bets") + ONE_SIDED_V5 + RECORD("consistency"), `${secs.consistency_trend.length} props`, withAfter("consistency_trend", ids => consistencyTable(d, ids)));
+  if ((secs.consistency || []).length) html += sectionShell("consistency", "Consistency: recent hit rates", "Every prop with a full 10-game sample that cleared its line 70% of the time or more, with the trend (last 5 against last 10). We tested consistency across NFL, NBA and MLB: the price already accounts for it, so read the EV column, not the streak." + ONE_SIDED_V5 + RECORD("consistency"), `${secs.consistency.length} props`, withAfter("consistency", ids => consistencyTable(d, ids)));
+  const PVP_V2 = (rulesOf(d) >= 2 ? " Featured only when the history points to this bet's side -- on probation since Nov 13, judged by its record." : "")
+    // Rules v10: a player-vs-player pick also needs a price of 0% EV or better.
+    + (rulesOf(d) >= 10 ? " From rules v10, also only when the price is fair or better (EV 0% or more): since Nov 13 the negative-EV picks here lost value by the close." : "");
+  // Rules v9: Matchups is a trend display, not a pick (`matchup_spots_trend`, which the record does not count).
+  if (rulesOf(d) >= 9 && (secs.matchup_spots_trend || []).length) html += sectionShell("matchup_spots_trend", "Matchups: his record against this opponent, a trend, not a pick", "Players who have cleared this exact line in two-thirds or more of 3+ games against this opponent, best record first. " + TREND_V9(d) + ONE_SIDED_V5 + RECORD("matchup_spots"), `${secs.matchup_spots_trend.length} props`, withAfter("matchup_spots_trend", ids => matchupTable(d, ids)));
+  if ((secs.matchup_spots || []).length) html += sectionShell("matchups", rulesOf(d) >= 2 ? "Matchups: his record against this opponent" : "Matchups: where the defense gives it up", (rulesOf(d) >= 2
+    ? "Players who have cleared this exact line in two-thirds or more of 3+ games against this opponent, best record first. Measured Oct 15 - Nov 12, this record beat the price in the NBA and WNBA (+19.7% over 253 bets); a defense's rank alone did not (NFL overs -33%), so the rank is shown, not used to pick."
+    : "Overs facing a defense in the softest fifth at allowing that stat, unders facing the toughest fifth, and players who have cleared this exact line in two-thirds or more of their games against this opponent. Matchups are mostly priced in too -- context next to the price, not a pick.") + ONE_SIDED_V5 + RECORD("matchup_spots"), `${secs.matchup_spots.length} props`, withAfter("matchup_spots", ids => matchupTable(d, ids)));
+  if ((secs.pvp_batters || []).length) html += sectionShell("pvp_batters", "Batter vs pitcher", "Each hitter's career line against today's probable starter (3+ plate appearances), from MLB, shown with his best-priced prop. Small samples the price already knows: context next to the price, not a pick." + PVP_V2 + ONE_SIDED_V5, `${secs.pvp_batters.length} props`, withAfter("pvp_batters", ids => pvpTable(d, ids)));
+  if ((secs.pvp_skaters || []).length) html += sectionShell("pvp_skaters", "Skater vs goalie", "Each skater's shots on goal and goals against the opposing likely starter (unconfirmed until warmups), over every game they have met in the last four seasons -- counted shot by shot from the NHL's play-by-play. Small samples the price already knows: context, not a pick." + PVP_V2 + ONE_SIDED_V5, `${secs.pvp_skaters.length} skaters`, withAfter("pvp_skaters", ids => pvpTable(d, ids, ["Vs this goalie", "Per game"])));
+  if ((secs.pvp_goalies || []).length) html += sectionShell("pvp_goalies", "Goalie vs this team", "Each goalie's record against today's opponent over the last four seasons: saves per game and save percentage." + PVP_V2 + ONE_SIDED_V5, `${secs.pvp_goalies.length} goalies`, withAfter("pvp_goalies", ids => pvpTable(d, ids, ["Vs this team", "Save %"])));
+  if ((secs.pvp_pitchers || []).length) html += sectionShell("pvp_pitchers", "Pitcher vs lineup", "Each starter against the opposing roster's hitters combined -- career lines from MLB -- shown with his strikeout line." + PVP_V2 + ONE_SIDED_V5, `${secs.pvp_pitchers.length} pitchers`, withAfter("pvp_pitchers", ids => pvpTable(d, ids, ["Vs these hitters", "AVG · K%"])));
+  if ((secs.pvp_scorers || []).length) html += sectionShell("pvp_scorers", "Defender matchups", "Who guarded him: NBA.com tracking credits every stretch of a possession to the defender on the ball. His points and shooting against today's opponent's current defenders over the last three regular seasons -- the two who guarded him most -- and his points per 100 of those possessions against them vs against everyone. Small samples the price already knows: context, not a pick." + PVP_V2 + ONE_SIDED_V5, `${secs.pvp_scorers.length} players`, withAfter("pvp_scorers", ids => pvpTable(d, ids, ["Guarded most by", "Pts / 100 poss: them vs all"])));
+  if ((secs.pvp_receivers || []).length) html += sectionShell("pvp_receivers", "Defenders on his targets", "Plays today's opposing defenders made on this receiver's targets over the last three seasons -- breakups, interceptions and tackles after the catch -- from nflverse play-by-play. NOT coverage: no free source charts who covered whom, and a catch that scores or goes out of bounds credits no defender, so this undercounts what they gave up." + PVP_V2 + ONE_SIDED_V5, `${secs.pvp_receivers.length} receivers`, withAfter("pvp_receivers", ids => pvpTable(d, ids, ["Plays they made on his targets", "All of today's defenders"])));
+  if ((secs.pvp_qbs || []).length) html += sectionShell("pvp_qbs", "QB vs this secondary", "Interceptions and breakups by today's opposing defenders on his throws over the last three seasons, and that defense's leading ball hawks this season (interceptions and pass breakups, nflverse play-by-play)." + PVP_V2 + ONE_SIDED_V5, `${secs.pvp_qbs.length} quarterbacks`, withAfter("pvp_qbs", ids => pvpTable(d, ids, ["On his throws", "Their ball hawks this season"])));
+  // Rules v5: two player-vs-player sections stopped featuring; the sheet says so where they used to be.
+  const RETIRED_V5 = {nhl: ["Skater vs goalie", "-7.0% over 564 bets, then -7.4% over 69"], nfl: ["Defenders on his targets", "-9.9% over 128 bets, then -13.6% over 85"]};
+  if (rulesOf(d) >= 5 && RETIRED_V5[STATE.sport]) html += `<section class="sheet"><div class="note">${RETIRED_V5[STATE.sport][0]} is no longer a featured section (from Nov 28): it trailed its fair price in both periods measured (${RETIRED_V5[STATE.sport][1]}). The history still shows in a pick's evidence.</div></section>`;
+  const ls = sharedOf(d) || d;
+  const lineSecs = game ? ((ls.game_line_sections_by_game || {})[STATE.game] || {}) : (ls.game_line_sections || {});
+  const lineAfter = linesAfterFor(d), linesWithAfter = (key, slate) => linesTable(d, lineSecs[key] || [], slate) + afterPost(lineAfter[key], ids => linesTable(d, ids, slate));
+  if (game) {
+    if ((lineSecs.all || []).length) html += sectionShell("lines", "Game lines", "Spread, moneyline and total for this game: the best price against the no-vig fair, net of any exchange fee, with the model and the sim's projection as context.", `${lineSecs.all.length} lines`, linesWithAfter("all", false));
+  } else {
+    if ((d.game_lines || []).length) html += sectionShell("lines_value", "Game lines: value at the best price", (rulesOf(d) >= 4 ? LINES_VALUE_V4 : "Spreads, moneylines and totals where the best price beats the no-vig fair by 2% or more, net of exchange fees. Pick a game for its full line card."), `${(lineSecs.value || []).length} lines`, linesWithAfter("value", true));
+    if ((lineSecs.shop || []).length) html += sectionShell("lines_shop", "Game lines: shop the number", "Same game line, same side: the books disagree by 2 points or more of implied probability.", `${lineSecs.shop.length} lines`, linesWithAfter("shop", true));
+  }
+  if (!game) html += sectionShell("every", "Every prop on the sheet", "Every prop priced on this sheet. Click any column to sort -- L5 / L10 rank by hit rate, and a short sample sorts below a full one.", `${(secs.every_prop || []).length} props`, withAfter("every_prop", ids => everyTable(d, ids)));
+  if (game) html += sectionShell("every", "Every prop on the sheet", "Everything priced for this game: the best price, what it implies, the no-vig fair where both sides are quoted, the model, and recent form.", `${(secs.every_prop || []).length} props`, withAfter("every_prop", ids => everyTable(d, ids)));
+  if ((secs.shop_gaps || []).length) html += sectionShell("shop", "Price shopping", "Same line, same side: what betting the median book gives away against the best one.", "", withAfter("shop_gaps", ids => shopTable(d, ids)));
+  html += gamesBlock(d, game ? [game] : (d.games || []));
+  if (!game) html += newsBlock(d);
+  const rec = reconciledView(d);
+  document.getElementById("viewbar").innerHTML = viewbar(d);
+  document.getElementById("sheet").innerHTML = (rec ? recordBar(d, secs, lineSecs, game) : "") + html;
+  if (rec) applyResults();
+  buildJump();
+}
+// One chip per section the page drew, in page order, with the section's own count (user 2026-10-17). Titles that
+// share a first half ("Game lines: value ...", "Game lines: shop ...") get a name of their own.
+const JUMP_LABEL = {cross: "Cross-game parlays", lines_value: "Game-line value", lines_shop: "Game-line shopping", shop: "Prop price shopping"};
+function buildJump() {
+  const bar = document.getElementById("jump");
+  if (!bar) return;
+  const secs = [...document.querySelectorAll("#sheet section.sheet[data-section]")].filter(sec => sec.dataset.title);
+  bar.innerHTML = secs.length < 3 ? "" : secs.map(sec => {
+    sec.id = "sec-" + sec.dataset.section;
+    const n = ((sec.querySelector("header .count") || {}).textContent || "").match(/^\s*(\d+)/);
+    const title = JUMP_LABEL[sec.dataset.section] || sec.dataset.title.split(":")[0];
+    return `<a href="#${sec.id}">${esc(title)}${n ? `<b>${n[1]}</b>` : ""}</a>`;
+  }).join("");
+}
+// ---- Reconciled view (user 2026-10-15: "toggles between pregame sheets and reconciled sheets"). The sheet is never
+// changed: `<sport>/<date>.reconciled.json` (scripts/reconcile_cheat_sheets.py, production's grader) puts a result on
+// each bet, and this pass adds a Result column, a won/lost edge and a record to each section. 1 unit a bet at the
+// sheet's best price.
+const reconciledView = d => STATE.view === "reconciled" && !!(d && d.reconciled);
+const unitsText = u => u == null ? "" : (u > 0 ? "+" : "") + u.toFixed(2) + "u";
+// The number the grader settled on: the player's stat, or a total's combined score (user 2026-10-15: "add the actual
+// stat line too"). Absent for a spread / moneyline (graded on a margin) and soccer's scorer markets.
+const actualText = res => res && typeof res.v === "number" ? (Number.isInteger(res.v) ? String(res.v) : res.v.toFixed(1)) : "–";
+function resCell(res, note) {
+  if (!res) return note ? `<span class="res p">${esc(note)}</span>` : `<span class="res p" title="No result yet: the grader has not settled this one">–</span>`;
+  return res.y === 1 ? `<span class="res w">✓ Won ${unitsText(res.units)}</span>` : res.y === 0 ? `<span class="res l">✗ Lost ${unitsText(res.units)}</span>` : `<span class="res p">Push</span>`;
+}
+function recordOf(results) {
+  let w = 0, l = 0, u = 0;
+  for (const r of results) { if (!r) continue; if (r.y === 1) { w++; u += r.units || 0; } else if (r.y === 0) { l++; u -= 1; } }
+  return {w, l, u};
+}
+function recChip(rec) {
+  if (!rec.w && !rec.l) return `<span class="rec none">No results yet</span>`;
+  return `<span class="rec ${rec.u < 0 ? "neg" : ""}">${rec.w}-${rec.l} · ${unitsText(rec.u)}</span>`;
+}
+// Both-sided lists (every prop, price shopping) hold the over AND the under: a record there is the vig, not a read.
+const NO_RECORD = new Set(["every", "shop"]);
+function applyResults() {
+  const d = DATA[STATE.sport];
+  if (!reconciledView(d)) return;
+  document.querySelectorAll("#sheet section.sheet").forEach(sec => {
+    const items = [...sec.querySelectorAll("[data-ri],[data-li],[data-pk]")];
+    if (!items.length) return;
+    sec.querySelectorAll("table thead tr").forEach(hr => { if (!hr.querySelector(".resh")) hr.insertAdjacentHTML("beforeend", `<th class="resh">Actual</th><th class="resh">Result</th>`); });
+    const seen = new Set(), results = [], recapItems = [];
+    items.forEach(el => {
+      const isPick = el.dataset.pk != null, isLine = el.dataset.li != null;
+      const idx = +(isPick ? el.dataset.pk : isLine ? el.dataset.li : el.dataset.ri);
+      const row = (isPick ? (d.picks || []) : isLine ? d.game_lines : d.rows)[idx] || {}, res = row.result;
+      const key = (isPick ? "k" : isLine ? "l" : "r") + idx;
+      if (!seen.has(key)) { seen.add(key); results.push(res); recapItems.push({row, res, isLine, isPick}); }
+      el.classList.toggle("rw", !!res && res.y === 1); el.classList.toggle("rl", !!res && res.y === 0);
+      if (el.tagName === "TR") { if (!el.querySelector("td.resd")) el.insertAdjacentHTML("beforeend", `<td class="n resd act">${actualText(res)}</td><td class="n resd">${resCell(res, row.result_note)}</td>`); }
+      else { const l1 = el.querySelector(".line1"); if (l1 && !l1.querySelector(".res")) l1.insertAdjacentHTML("beforeend", (res && typeof res.v === "number" ? `<span class="res act">Actual ${actualText(res)}</span>` : "") + resCell(res, row.result_note)); }
+    });
+    const head = sec.querySelector("header");
+    if (head && !sec.querySelector(".recap")) head.insertAdjacentHTML("afterend", sectionRecap(sec.dataset.section, recapItems));
+    if (head && !NO_RECORD.has(sec.dataset.section) && !head.querySelector(".rec")) {
+      const cnt = head.querySelector(".count");
+      (cnt || head.querySelector("p") || head).insertAdjacentHTML("afterend", recChip(recordOf(results)));
+    }
+  });
+}
+// ---- Recaps (user 2026-10-15: "the reconcile should have a recap for each section"): what the section's bets did,
+// the biggest hit, the worst miss (how far the actual landed on the wrong side of the line), and why any bet has no
+// result. The every-prop list holds both sides of a line, so its recap is how often the over hit; price shopping's is
+// what the best book paid over the median one on the winners.
+const sepJoin = parts => parts.filter(Boolean).join(`<span class="sep">·</span>`);
+function betName(x) {
+  if (x.isPick) return `${esc(x.row.bet || "")}`;
+  if (x.isLine) return `${lineBet(x.row)} ${esc(LINE_MARKET[x.row.market] || x.row.market || "")}`;
+  return `${esc(x.row.player || "")} ${esc(betText(x.row))}`;
+}
+function missBy(x) {
+  const v = x.res && x.res.v, l = x.row.line;
+  if (typeof v !== "number" || l == null) return -Infinity;
+  return x.row.side === "under" ? v - l : l - v;
+}
+function voidText(items) {
+  const counts = {};
+  items.filter(x => !x.res).forEach(x => { const k = x.row.result_note || "Not settled yet"; counts[k] = (counts[k] || 0) + 1; });
+  return Object.entries(counts).map(([k, n]) => `${n} ${esc(k.toLowerCase())}`).join(", ");
+}
+function sectionRecap(key, items) {
+  const graded = items.filter(x => x.res && (x.res.y === 1 || x.res.y === 0));
+  const voids = voidText(items);
+  let body;
+  if (key === "every") {
+    const ou = side => { const xs = graded.filter(x => x.row.side === side), hit = xs.filter(x => x.res.y === 1).length; return xs.length ? `${side === "over" ? "Overs" : "Unders"} hit <b>${hit} of ${xs.length}</b> (${Math.round(100 * hit / xs.length)}%)` : ""; };
+    // The win that cleared its line by the most: the most negative "miss" (missBy is how far it landed on the WRONG side).
+    const beat = graded.filter(x => x.res.y === 1 && missBy(x) !== -Infinity).sort((a, b) => missBy(a) - missBy(b))[0];
+    body = sepJoin([ou("over"), ou("under"), beat ? `Biggest clear: ${betName(beat)} → ${actualText(beat.res)}` : ""]);
+  } else if (key === "shop") {
+    const dec = p => p ? 1 / p : null;
+    const wins = graded.filter(x => x.res.y === 1 && x.row.shop && x.row.shop.best_implied && x.row.shop.median_implied);
+    const extra = wins.reduce((t, x) => t + (dec(x.row.shop.best_implied) - dec(x.row.shop.median_implied)), 0);
+    body = wins.length ? `On the <b>${wins.length}</b> winners, the best book paid <b>${unitsText(extra)}</b> more than the median book` : "No graded winners here yet";
+  } else {
+    const rec = recordOf(graded.map(x => x.res));
+    const hit = graded.filter(x => x.res.y === 1).sort((a, b) => (b.res.units || 0) - (a.res.units || 0))[0];
+    const miss = graded.filter(x => x.res.y === 0).sort((a, b) => missBy(b) - missBy(a))[0];
+    body = graded.length ? sepJoin([`<b>${rec.w}-${rec.l}</b> (${Math.round(100 * rec.w / graded.length)}%) ${unitsText(rec.u)}`,
+      hit ? `Biggest hit: ${betName(hit)} ${odds((hit.row.check || {}).price)}${typeof hit.res.v === "number" ? " → " + actualText(hit.res) : ""}` : "",
+      miss ? `Worst miss: ${betName(miss)}${typeof miss.res.v === "number" ? " → " + actualText(miss.res) : ""}` : ""]) : "Nothing settled here yet";
+  }
+  return `<div class="recap">Recap: ${body}${voids ? `<span class="sep">·</span>No result: ${voids}` : ""}</div>`;
+}
+// The slate's finals, and the sim's script against what happened.
+const finalLine = g => g.final ? `<span class="final">Final ${esc(g.away_team || "Away")} <b>${g.final.away}</b> – ${esc(g.home_team || "Home")} <b>${g.final.home}</b></span>` : "";
+function scriptCheck(g) {
+  if (!g.final || !g.script || typeof g.script.margin_mean !== "number") return "";
+  const sim = g.script.margin_mean, actual = g.final.home - g.final.away;
+  const team = m => m > 0 ? (g.home_team || "Home") : (g.away_team || "Away");
+  const simText = Math.abs(sim) < 0.5 ? "a toss-up" : `${esc(team(sim))} by ${Math.abs(sim).toFixed(1)}`;
+  const actText = actual === 0 ? "a tie" : `${esc(team(actual))} by ${Math.abs(actual)}`;
+  const total = typeof g.script.total_mean === "number" ? ` · total ${g.final.home + g.final.away} vs sim ${Number(g.script.total_mean).toFixed(1)}` : "";
+  return `<div class="read final">Sim had ${simText}; finished ${actText} (off by ${Math.abs(sim - actual).toFixed(1)})${total}</div>`;
+}
+function recordBar(d, secs, lineSecs, game) {
+  const rows = ids => (ids || []).map(i => (d.rows[i] || {}).result), lines = ids => (ids || []).map(i => (d.game_lines[i] || {}).result);
+  const mine = (d.picks || []).filter(p => !game || p.event_id === game.event_id);
+  const picks = mine.filter(p => !isPricePlay(p)).map(p => p.result), plays = mine.filter(p => isPricePlay(p)).map(p => p.result);
+  const items = [["Syndicate picks", picks], ["Price plays", plays], ["Sim vs the line", rows(secs.sim_edge)], ["Value", rows(secs.value)], ["Hot streaks", rows(secs.hot_streaks)], ["Hot form", rows(secs.hot_form)],
+    ["Consistency", rows(secs.consistency)], ["Matchups", rows(secs.matchup_spots)],
+    ["Game lines: value", lines(game ? null : lineSecs.value)]].filter(([, r]) => r.length);
+  const c = d.reconciled.counts || {};
+  return `<section class="sheet recbar" data-section="record" data-title="Reconciled"><header><h2>Reconciled: how the ${game ? "game's" : "sheet's"} picks did</h2>${exportBtn("record")}</header>
+    <div class="items">${items.map(([label, r]) => `<span class="it">${esc(label)} ${recChip(recordOf(r))}</span>`).join("") || `<span class="vnote">No featured picks on this ${game ? "game" : "sheet"}.</span>`}</div>
+    <p>Graded ${c.props_graded ?? 0} of ${c.props ?? 0} props${c.lines ? ` and ${c.lines_graded ?? 0} of ${c.lines} game lines` : ""} by Syndicate's settlement from final box scores, ${esc(ctDateTime(d.reconciled.reconciled_at))}. 1 unit a bet at the sheet's best price. A push, a void (did not play) or a game not yet final shows "–".</p></section>`;
+}
+function viewbar(d) {
+  if (!d || !d.reconciled) return META.date && META.today && META.date < META.today ? `<span class="vnote">Results not reconciled yet.</span>` : "";
+  const on = STATE.view === "reconciled";
+  return `<button type="button" class="btn ${on ? "" : "on"}" data-view="pregame" aria-pressed="${!on}">Pregame sheet</button><button type="button" class="btn ${on ? "on" : ""}" data-view="reconciled" aria-pressed="${on}">Reconciled</button>`;
+}
+function go(sport, game, push) {
+  STATE.sport = sport; STATE.game = game || null;
+  SORT.every = game ? null : {col: "l10", dir: "desc"};
+  if (push && META.mode === "app") { try { history.pushState({sport, game}, "", gameHref(STATE.game)); } catch (e) {} }
+  render();
+  if (push) window.scrollTo({top: 0});
+}
+function sortBy(th) {
+  const col = th.dataset.sort, cur = SORT.every;
+  SORT.every = {col, dir: cur && cur.col === col && cur.dir === "desc" ? "asc" : "desc"};
+  const section = th.closest("section.sheet"), d = DATA[STATE.sport];
+  const ids = sectionsFor(d).every_prop || [];
+  section.querySelector(".tbl").outerHTML = everyTable(d, ids);
+  applyResults();
+}
+document.addEventListener("keydown", ev => { const th = ev.target.closest && ev.target.closest("th[data-sort]"); if (th && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); sortBy(th); } });
+document.addEventListener("click", ev => {
+  const th = ev.target.closest("th[data-sort]");
+  if (th) { sortBy(th); return; }
+  const g = ev.target.closest("[data-game]");
+  if (g && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); go(STATE.sport, g.dataset.game, true); return; }
+  const v = ev.target.closest("[data-view]");
+  if (v) { STATE.view = v.dataset.view; if (META.mode === "app") { try { history.replaceState({sport: STATE.sport, game: STATE.game}, "", gameHref(STATE.game)); } catch (e) {} } daysNav(); render(); return; }
+  const x = ev.target.closest("[data-export]");
+  if (x) { ev.preventDefault(); exportSection(x); }
+});
+window.addEventListener("popstate", () => { const q = new URLSearchParams(location.search); if (DATA[q.get("sport")]) go(q.get("sport"), q.get("game"), false); });
+
+// ---- Export: one branded image per section (for X). Images are same-origin (the generator caches them) or inlined,
+// so the canvas is never tainted. html-to-image loads on the first export only.
+let h2i = null;
+function loadH2I() {
+  if (window.htmlToImage) return Promise.resolve();
+  h2i = h2i || new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js";
+    s.onload = resolve; s.onerror = () => reject(new Error("export library did not load"));
+    document.head.appendChild(s);
+  });
+  return h2i;
+}
+// html-to-image cannot read the cross-origin Google Fonts sheet, so the export would fall back to a wider face and
+// overlap (measured 10-14). Embed the latin subsets ourselves, once per page.
+let fontCssPromise = null;
+function fontEmbedCSS() {
+  fontCssPromise = fontCssPromise || (async () => {
+    const link = [...document.querySelectorAll('link[rel="stylesheet"]')].find(l => l.href.includes("fonts.googleapis.com"));
+    if (!link) return "";
+    let css = (await (await fetch(link.href)).text()).split("/* ").filter(b => b.startsWith("latin */")).map(b => b.slice(8)).join("\n");
+    for (const u of [...new Set((css.match(/url\((https:[^)]+)\)/g) || []).map(x => x.slice(4, -1)))]) {
+      const blob = await (await fetch(u)).blob();
+      const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+      css = css.split(u).join(data);
+    }
+    return css;
+  })().catch(() => "");
+  return fontCssPromise;
+}
+const settle = el => Promise.all([...el.querySelectorAll("img")].map(i => i.complete ? null : new Promise(r => { i.onload = i.onerror = r; })));
+async function buildExport(section) {
+  const record = META.page === "record";
+  const d = record ? {} : DATA[STATE.sport], game = !record && STATE.game ? (d.games || []).find(g => g.event_id === STATE.game) : null;
+  const lastDay = record ? ((DATA[REC.scope] || {}).series || []).slice(-1).map(x => x.date)[0] : null;
+  const frame = document.createElement("div");
+  frame.className = "xframe";
+  frame.innerHTML = `<div class="xhead"><img src="${esc(record ? LOGO_SRC : logoFor(STATE.sport))}" alt=""><div><div class="w1 slant">Syndicate ROI</div><div class="w2 slant">${record ? "Season record" : esc(SPORT_NAMES[STATE.sport] || STATE.sport) + " cheat sheet"}</div></div>
+      <div class="xday"><b>${record ? esc((REC.scope === "beta" ? "Beta" : "Official") + " · " + (REC.sport === "all" ? "All sports" : SPORT_NAMES[REC.sport] || REC.sport) + (lastDay ? " · through " + dayShort(lastDay) : "")) : esc(dayName(META.date || d.date))}</b>${game ? `<span class="xgame">${matchupLine(game)}</span>` : ""}</div></div>
+    <div class="xbody"></div>
+    <div class="xfoot"><span>${record ? "1 unit a bet at the sheet's best price · graded from final box scores" : reconciledView(d) ? `Reconciled · results from final box scores · prices as of ${esc(ctTime(d.generated_at))}` : `Prices as of ${esc(ctTime(d.generated_at))} · lines move`}</span><span class="x">@SyndicateROI</span><span>21+ · Bet responsibly</span></div>`;
+  const body = section.cloneNode(true);
+  body.querySelectorAll(".no-export").forEach(n => n.remove());
+  body.querySelectorAll(".rowlist").forEach(list => [...list.children].slice(10).forEach(n => n.remove()));
+  body.querySelectorAll("tbody").forEach(tb => [...tb.children].slice(12).forEach(n => n.remove()));
+  body.querySelectorAll(".slate").forEach(s => [...s.children].slice(16).forEach(n => n.remove()));
+  recountExport(body, d);
+  frame.querySelector(".xbody").appendChild(body);
+  document.body.appendChild(frame);
+  await settle(frame);
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  return frame;
+}
+// The exported image's numbers describe the EXPORTED rows (user 2026-10-15: "when we export these to use as social
+// graphics, we need to make sure the counts match what is exported"). The export keeps the first 10 rows of a list,
+// 12 of a table and 16 of the slate, but the header still said the whole section's count ("20 props" over 12 rows)
+// and a reconciled recap / record chip still added up rows the image no longer shows. All three are re-read here from
+// what is left -- the rows kept are the section's own order (set before any result), never chosen by outcome.
+function recountExport(sec, d) {
+  const items = [], seen = new Set();
+  sec.querySelectorAll("[data-ri],[data-li],[data-pk]").forEach(el => {
+    const isPick = el.dataset.pk != null, isLine = el.dataset.li != null;
+    const idx = +(isPick ? el.dataset.pk : isLine ? el.dataset.li : el.dataset.ri);
+    const key = (isPick ? "k" : isLine ? "l" : "r") + idx;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const row = ((isPick ? d.picks : isLine ? d.game_lines : d.rows) || [])[idx] || {};
+    items.push({row, res: row.result, isLine, isPick});
+  });
+  const cnt = sec.querySelector("header .count");
+  if (cnt) {
+    const text = cnt.textContent.trim(), slate = sec.querySelector(".slate"), body = sec.querySelector("tbody");
+    if (sec.dataset.section === "picks" && items.length) {
+      const plays = items.filter(x => isPricePlay(x.row)).length, sims = items.length - plays;
+      cnt.textContent = [sims ? `${sims} pick${sims === 1 ? "" : "s"}` : "", plays ? `${plays} price play${plays === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+    } else if (slate && /^\d+/.test(text)) {
+      cnt.textContent = text.replace(/^\d+/, String(slate.children.length));
+    } else if (items.length && /^\d+/.test(text)) {
+      cnt.textContent = text.replace(/^\d+/, String(items.length));
+    } else if (body && /^\d+/.test(text)) {
+      cnt.textContent = text.replace(/^\d+/, String(body.children.length));
+    }
+    cnt.textContent = singular(cnt.textContent);
+  }
+  if (d && reconciledView(d) && items.length) {
+    const recap = sec.querySelector(".recap");
+    if (recap) recap.outerHTML = sectionRecap(sec.dataset.section, items);
+    const chip = sec.querySelector("header .rec");
+    if (chip) chip.outerHTML = recChip(recordOf(items.map(x => x.res)));
+  }
+}
+// An exported section is recorded as POSTED (user 2026-10-17: "Trying to promote these on twitter and the changes dont
+// help for reconciling"): the rows in the image -- the frame's own, after the export trims it -- go to the server, which
+// re-reads them from the sheet by card id. Later builds keep them, they lead the section, and the record grades them
+// at the price the image showed. A results graphic (reconciled view, season record) is not a post.
+const UNPOSTED = new Set(["picks", "ladder", "slate", "script", "news", "record"]);
+async function recordPosted(frame, key) {
+  const d = DATA[STATE.sport];
+  if (META.page === "record" || !d || reconciledView(d) || UNPOSTED.has(key)) return null;
+  const rows = new Set(), lines = new Set();
+  frame.querySelectorAll("[data-ri]").forEach(el => { const r = (d.rows || [])[+el.dataset.ri]; if (r && r.card_id) rows.add(r.card_id); });
+  frame.querySelectorAll("[data-li]").forEach(el => { const g = (d.game_lines || [])[+el.dataset.li]; if (g && g.card_id) lines.add(g.card_id); });
+  const sgps = new Set([...frame.querySelectorAll("[data-sg]")].map(el => el.dataset.sg).filter(Boolean));
+  if (!rows.size && !lines.size && !sgps.size) return null;
+  const res = await fetch("/api/cheatsheets/posted", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({sport: STATE.sport, date: META.date || d.date, section: key, game: STATE.game || null,
+                          card_ids: [...rows], line_ids: [...lines], sgp_ids: [...sgps]})});
+  return res.json();
+}
+async function exportSection(btn) {
+  const section = btn.closest("section.sheet");
+  const label = btn.textContent;
+  btn.textContent = "Rendering…"; btn.disabled = true;
+  let frame = null, posted = null;
+  try {
+    await loadH2I();
+    frame = await buildExport(section);
+    // The frame sits off-screen while it lays out; the capture puts it back at the origin (else the PNG is blank).
+    const url = await window.htmlToImage.toPng(frame, {pixelRatio: 2, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue("--bg0").trim() || "black",
+      style: {position: "static", left: "0", top: "0"}, fontEmbedCSS: await fontEmbedCSS()});
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = META.page === "record" ? `syndicate-season-record-${REC.scope}-${REC.sport}-${section.dataset.section}.png`
+      : `syndicate-${STATE.sport}-${META.date || DATA[STATE.sport].date}${STATE.game ? "-game" : ""}-${section.dataset.section}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    window.__lastExport = url;
+    posted = await recordPosted(frame, section.dataset.section).catch(() => ({ok: false}));
+  } catch (e) {
+    alert("Export failed: " + e.message);
+  } finally {
+    if (frame) frame.remove();
+    btn.textContent = label; btn.disabled = false;
+  }
+  if (posted) {
+    btn.textContent = posted.ok ? (posted.missing ? `Recorded ${posted.rows + posted.lines + (posted.sgps || 0)} -- ${posted.missing} changed, reload` : "Recorded as posted")
+      : "Not recorded -- reload and export again";
+    setTimeout(() => { btn.textContent = label; }, 4000);
+  }
+}
+
+// ---- Season record (user 2026-10-15: "add a running season record page for the cheat sheets"). DATA is
+// `cheatsheets/record.json` (syndicate/features/shared/cheat_sheet_record.py), rebuilt by every reconcile run.
+// basis: "all" = every featured bet; "shared" = only what went out on an exported graphic, at the posted price
+// (user 2026-10-22: "we should create a new value for shared record vs all"; cheat_sheet_record.shared_day).
+const REC = {scope: "official", sport: "all", basis: "all"};
+const pctText = v => v == null ? "–" : v.toFixed(1) + "%";
+const signClass = v => v == null || v === 0 ? "" : v > 0 ? "gain" : "neg";
+// EVERY category that applies to the scorecard's sport, with "No bets yet" where none was featured (user 2026-10-19:
+// "make sure ... the overall scorecards and scorecards by sports show all categories"). Same-game parlays are paper:
+// a won-lost count against what our probabilities said, never units, and never in "All featured picks".
+// THE SHARED CELL GRADE (Amyn 2026-12-08 "yes to both"; SYNDICATE_CELL_GRADE_READERS cheat_sheets=on): the one grade
+// every surface reads, under the section's name. Per sport only (the all-sports table has no single cell).
+function sharedGradeLine(sport, key) {
+  if (META.shared_mode !== "on" || !META.shared_grades || sport === "all") return "";
+  const g = META.shared_grades[`${sport}|${key}`];
+  return g ? `<div class="sub">${esc(g.line)}</div>` : "";
+}
+function recordTable(R, totals, sport) {
+  const applies = R.applies;
+  const shown = sec => !!totals[sec.key] || sec.key === "featured"
+    || (applies ? (sport === "all" ? !!applies[sec.key] : (applies[sec.key] || []).includes(sport)) : false);
+  const keys = R.sections.filter(shown);
+  if (!keys.some(sec => totals[sec.key])) return `<div class="empty">No graded featured picks here yet.</div>`;
+  const roi = t => t.roi_pct == null ? "–" : (t.roi_pct > 0 ? "+" : "") + t.roi_pct.toFixed(1) + "%";
+  return `<div class="tbl"><table class="every rtab"><thead><tr><th>Section</th><th>Bets</th><th>W-L</th><th>Win %</th><th>Units</th><th>ROI</th></tr></thead><tbody>${
+    keys.map(sec => { const t = totals[sec.key], cls = sec.key === "featured" ? "all" : sec.paper ? "paper" : "";
+      if (!t || !t.n && !t.pending) return `<tr class="${cls} none"><td class="lab">${esc(sec.label)}</td><td class="n">0</td><td class="n" colspan="4">No bets yet</td></tr>`;
+      if (t.paper) return `<tr class="${cls}"><td class="lab">${esc(sec.label)}</td><td class="n">${t.n}</td><td class="n">${t.w}-${t.l}</td><td class="n">${pctText(t.win_pct)}</td><td class="n" colspan="2">${t.n ? `our probabilities said ${t.expected.toFixed(1)}` : "none settled"}${t.pending ? ` · ${t.pending} pending` : ""} · paper, no units</td></tr>`;
+      return `<tr class="${cls}"><td class="lab">${esc(sec.label)}${sharedGradeLine(sport, sec.key)}</td><td class="n">${t.n}</td><td class="n">${t.w}-${t.l}</td><td class="n">${pctText(t.win_pct)}</td><td class="n ${signClass(t.units)}">${unitsText(t.units)}</td><td class="n ${signClass(t.roi_pct)}">${roi(t)}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+function unitsChart(series) {
+  if (series.length < 2) return `<div class="empty">The running line needs two graded days; it starts with the next one.</div>`;
+  const W = 1000, H = 260, pad = 36, vals = series.flatMap(x => [x.cum_units, x.cum_value_units, 0]);
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const X = i => pad + (W - 2 * pad) * i / (series.length - 1), Y = v => H - pad - (H - 2 * pad) * (v - lo) / span;
+  const line = (key, color) => `<polyline fill="none" style="stroke:${color}" stroke-width="3" points="${series.map((x, i) => `${X(i).toFixed(1)},${Y(x[key]).toFixed(1)}`).join(" ")}"/>`;
+  const last = series[series.length - 1];
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Running units: all featured ${unitsText(last.cum_units)}, value ${unitsText(last.cum_value_units)}">
+    <line x1="${pad}" x2="${W - pad}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--edge)" stroke-dasharray="4 4"/>
+    <text x="${pad}" y="${Y(0) - 6}" style="fill:var(--muted)" font-size="13">0u</text>
+    ${line("cum_units", "var(--green)")}${line("cum_value_units", "var(--blue)")}
+    <text x="${pad}" y="${H - 8}" style="fill:var(--muted)" font-size="13">${esc(dayShort(series[0].date))}</text>
+    <text x="${W - pad}" y="${H - 8}" style="fill:var(--muted)" font-size="13" text-anchor="end">${esc(dayShort(last.date))}</text></svg>
+    <div class="key"><span><i style="background:var(--green)"></i>All featured picks ${unitsText(last.cum_units)}</span><span><i style="background:var(--blue)"></i>Value at the best price ${unitsText(last.cum_value_units)}</span></div></div>`;
+}
+function dayTable(R, days) {
+  if (!days.length) return `<div class="empty">No graded day here yet.</div>`;
+  const chip = t => t && t.n ? `<span class="rec ${t.units < 0 ? "neg" : ""}">${t.w}-${t.l} · ${unitsText(t.units)}</span>` : "–";
+  return `<div class="tbl"><table class="every"><thead><tr><th>Day</th><th>Sport</th><th>All featured</th><th>Value</th><th>Graded</th><th></th></tr></thead><tbody>${
+    days.map(x => `<tr><td>${esc(dayShort(x.date))}</td><td>${esc(SPORT_NAMES[x.sport] || x.sport)}</td><td class="n">${chip(x.featured)}</td><td class="n">${chip((x.sections || {}).value)}</td><td class="n">${x.graded} of ${x.bets}</td>
+      <td><a class="btn no-export" href="/cheatsheets?date=${esc(x.date)}&sport=${esc(x.sport)}&view=reconciled">Reconciled sheet</a></td></tr>`).join("")}</tbody></table></div>`;
+}
+function renderRecordPage() {
+  const R = DATA;
+  document.title = "Syndicate ROI Season Record";
+  document.querySelector(".wordmark .w2").textContent = "Season record";
+  document.querySelector(".legend").style.display = "none";
+  document.querySelector("p.sub").textContent = "Every pick the cheat sheets featured, graded from the final box scores: 1 unit a bet at the sheet's best price. The losses count the same as the wins.";
+  document.getElementById("days").innerHTML = `<a class="btn" href="/cheatsheets">← Today's sheets</a><a class="btn on" href="/cheatsheets/record">Season record</a>`;
+  if (!R) {
+    document.getElementById("sheet").innerHTML = `<section class="sheet"><div class="empty">The record publishes after the first graded day.</div></section>`;
+    return;
+  }
+  const empty = {totals: {}, by_sport: {}, series: [], days: 0};
+  const base = R[REC.scope] || empty;
+  const shared = REC.basis === "shared";
+  const scope = shared ? (base.shared || empty) : base;
+  const lastDay = (scope.series[scope.series.length - 1] || {}).date;
+  document.getElementById("dayLabel").innerHTML = esc(REC.scope === "beta" ? `Beta record · before ${dayShort(R.official_start)}` : `Official record · since ${dayShort(R.official_start)}`);
+  document.getElementById("asOf").textContent = lastDay ? `Through ${dayName(lastDay)} · updated ${ctDateTime(R.generated_at)}` : "";
+  document.getElementById("viewbar").innerHTML = ["official", "beta"].map(k =>
+    `<button type="button" class="btn ${REC.scope === k ? "on" : ""}" data-scope="${k}" aria-pressed="${REC.scope === k}">${k === "official" ? "Official" : "Beta (before " + esc(dayShort(R.official_start)) + ")"}</button>`).join("")
+    + `<span class="sep"></span>` + [["all", "All featured"], ["shared", "Shared"]].map(([k, lab]) =>
+    `<button type="button" class="btn ${REC.basis === k ? "on" : ""}" data-basis="${k}" aria-pressed="${REC.basis === k}" title="${k === "shared" ? "Only the bets that went out on an exported graphic, graded at the price the graphic showed" : "Every bet the cheat sheets featured"}">${lab}</button>`).join("");
+  // Every sport gets a scorecard, a sport with no graded day yet included (its categories read "No bets yet").
+  const sports = [...new Set([...(R.sports || []), ...Object.keys(scope.by_sport || {})])];
+  if (REC.sport !== "all" && !sports.includes(REC.sport)) REC.sport = "all";
+  document.getElementById("tabs").innerHTML = ["all", ...sports].map(x =>
+    `<button class="tab" role="tab" data-rsport="${x}" aria-selected="${REC.sport === x}">${x === "all" ? "All sports" : esc(SPORT_NAMES[x] || x)}</button>`).join("");
+  const days = (R.days || []).filter(x => (REC.scope === "beta") === !!x.beta && (REC.sport === "all" || x.sport === REC.sport))
+    .filter(x => !shared || x.shared).map(x => shared ? {...x, featured: x.shared.featured, sections: x.shared.sections} : x);
+  if (shared && !scope.days) {
+    document.getElementById("sheet").innerHTML = `<section class="sheet"><div class="empty">Nothing shared yet here: the shared record counts the bets on graphics exported from the sheets, once they are graded.</div></section>`;
+    return;
+  }
+  if (!scope.days) {
+    document.getElementById("sheet").innerHTML = `<section class="sheet"><div class="empty">${REC.scope === "official"
+      ? `The official record starts with the ${esc(dayName(R.official_start))} sheets. Results post after the games are final (graded 7:45 AM and 11:50 PM CT).`
+      : "No beta days."}</div></section>`;
+    return;
+  }
+  const totals = REC.sport === "all" ? scope.totals : (scope.by_sport[REC.sport] || {});
+  const label = REC.sport === "all" ? "all sports" : (SPORT_NAMES[REC.sport] || REC.sport);
+  let html = sectionShell("record_totals", shared ? "Shared record" : "Season record", shared
+    ? `Only the bets that went out on an exported graphic, ${esc(label)}, ${scope.days} day${scope.days === 1 ? "" : "s"} with a graphic -- each graded at the price the graphic showed. "All featured picks" counts a shared bet once a day.`
+    : `Every featured section on the cheat sheets, ${esc(label)}, ${scope.days} graded day${scope.days === 1 ? "" : "s"}. "All featured picks" counts a bet once a day even when two sections featured it. The every-prop list and price shopping hold both sides of a line, so they are not in the record.`, "", recordTable(R, totals, REC.sport));
+  if (REC.sport === "all") html += sectionShell("record_chart", "Running units", "Cumulative units, 1 unit a bet at the sheet's best price, day by day.", "", unitsChart(scope.series));
+  html += sectionShell("record_days", "Day by day", "Each sheet's featured picks and its value section. Open a day to see every bet with its actual stat.", `${days.length} sheets`, dayTable(R, days));
+  html += `<section class="sheet"><div class="note">Graded by Syndicate's settlement from final box scores, the same grading the platform's scorecard uses. A push, a void (did not play) or a bet still pending is not counted. ROI is units per bet. Small samples swing: read the bets column before the win rate.</div></section>`;
+  document.getElementById("sheet").innerHTML = html;
+}
+document.addEventListener("click", ev => {
+  if (META.page !== "record") return;
+  const sc = ev.target.closest("[data-scope]"), sp = ev.target.closest("[data-rsport]");
+  const ba = ev.target.closest("[data-basis]");
+  if (ba) { REC.basis = ba.dataset.basis; renderRecordPage(); }
+  if (sc) { REC.scope = sc.dataset.scope; renderRecordPage(); }
+  if (sp) { REC.sport = sp.dataset.rsport; renderRecordPage(); }
+});
+// The date links carry the view, so they are rebuilt whenever it changes.
+function daysNav() {
+  if (!(META.mode === "app" && (META.dates || []).length)) return;
+  // Today first, then tomorrow, then the records newest first (user 2026-10-15: "today should be first, then tomorrow").
+  const order = [META.today, ...META.dates.filter(x => x > META.today).sort(), ...META.dates.filter(x => x < META.today)];
+  const view = STATE.view === "reconciled" ? "view=reconciled" : "";
+  document.getElementById("days").innerHTML = order.slice(0, 8).map(day =>
+    `<a class="btn ${day === META.date ? "on" : ""}" href="${day === META.today ? "?" + view : "?date=" + day + (view ? "&" + view : "")}">${day === META.today ? "Today" : day > META.today ? "Tomorrow" : esc(dayShort(day))}</a>`).join("")
+    + `<a class="btn" href="/cheatsheets/record">Season record</a>`;
+}
+(function init() {
+  if (META.page === "record") { renderRecordPage(); return; }
+  const sports = Object.keys(DATA || {});
+  const ahead = META.today && META.date > META.today;
+  if (META.date) document.getElementById("dayLabel").innerHTML = esc((META.date === META.today ? "Today · " : ahead ? "Tomorrow · " : "") + dayName(META.date))
+    + (META.beta ? ` <span class="chip beta">Beta</span>` : "") + (ahead ? ` <span class="chip phase">Early look</span>` : "");
+  daysNav();
+  document.getElementById("tabs").innerHTML = sports.map(s => `<button class="tab" role="tab" data-sport="${s}">${SPORT_NAMES[s] || s}</button>`).join("");
+  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => go(t.dataset.sport, null, true)));
+  if (!sports.length) {
+    document.getElementById("sheet").innerHTML = `<section class="sheet"><div class="empty">${META.date && META.date === META.today
+      ? "Today's sheets publish at 8:30 AM CT and refresh at 12:30 and 4:30 PM CT." : "No cheat sheet was published for this date."}</div></section>`;
+    return;
+  }
+  const q = new URLSearchParams(location.search);
+  go(sports.includes(q.get("sport")) ? q.get("sport") : sports[0], q.get("game"), false);
+})();
+</script>
+</body></html>

@@ -17,7 +17,7 @@
 
   function renderHome(r) {
     view.textContent = "";
-    $("scHome").hidden = true; $("scTitle").textContent = "Games";
+    $("scHome").hidden = true; $("scTitle").textContent = "Games"; if ($("scScout")) $("scScout").textContent = "";
     var tabs = el("div", "chips");
     [["nfl", "NFL"], ["nba", "NBA"]].forEach(function (sp) { var a = el("a", null, sp[1]); a.href = "/scenario?sport=" + sp[0]; a.style.fontWeight = sp[0] === SPORT ? "700" : "400"; a.style.marginRight = "16px"; tabs.appendChild(a); });
     view.appendChild(tabs);
@@ -99,16 +99,18 @@
     var top = el("div", "card"); var tr = el("div", "row"); tr.appendChild(el("div", "score", g.away + " " + u.away_pts + "  -  " + u.home_pts + " " + g.home)); tr.appendChild(el("span", "pill live", u.clock)); top.appendChild(tr);
     if (g.pregame) top.appendChild(el("div", "muted", g.pregame.text));
     view.appendChild(top);
+    var scout = $("scScout") || view;                      // on /ask the block sits above the question box
+    if (scout !== view) scout.textContent = "";
     if (g.scouting && g.scouting.notes && g.scouting.notes.length) {
-      view.appendChild(el("h2", null, g.scouting.title));
+      scout.appendChild(el("h2", null, g.scouting.title));
       g.scouting.notes.forEach(function (n) {
         var c = el("div", "card");
         var cl = n.claim ? (n.claim.shift != null ? ": " + (n.claim.shift >= 0 ? "+" : "") + n.claim.shift + " " + n.claim.unit : (n.claim.value != null ? ": " + n.claim.value : "")) : "";
         c.appendChild(el("div", null, n.headline + cl));
         c.appendChild(el("div", "muted", n.why + " Record: " + n.record + "."));
-        view.appendChild(c);
+        scout.appendChild(c);
       });
-      view.appendChild(el("div", "muted", g.scouting.footer));
+      scout.appendChild(el("div", "muted", g.scouting.footer));
     }
     view.appendChild(el("h2", null, "Script so far")); var s1 = el("div", "card"); (g.script || []).forEach(function (l) { s1.appendChild(el("div", null, l)); }); view.appendChild(s1);
     view.appendChild(el("h2", null, "Projected script")); var s2 = el("div", "card"); (g.projected_script || []).forEach(function (l) { s2.appendChild(el("div", null, l)); }); view.appendChild(s2);

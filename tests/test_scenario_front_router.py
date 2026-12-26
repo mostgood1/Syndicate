@@ -86,3 +86,9 @@ def test_old_ask_route_untouched_when_flag_off(monkeypatch):
     monkeypatch.setattr("syndicate.blueprints.scenario.live_note_for", lambda q, c: {"text": "t", "link": "/ask"})
     a._attach_live_note(resp, "q", {"context": {}})
     assert resp["live_note"]["link"] == "/ask"
+
+
+def test_ask_page_has_a_scouting_container_above_the_question_box():
+    from syndicate.app import app
+    html = app.test_client().get("/ask").get_data(as_text=True)
+    assert html.index('id="scScout"') < html.index('id="aqForm"')

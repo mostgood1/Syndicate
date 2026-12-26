@@ -1,0 +1,21 @@
+
+=== full: 11586 samples, 274 games, 36 dates. mean(final - line) +0.42
+out-of-sample RMSE (test dates from 2026-12-11): constant 11.922  with form 11.946  gain -0.21%
+  pace_excess  +0.091 points of final-vs-line per unit  [+0.019, +0.161]
+  run          -0.012 points of final-vs-line per unit  [-0.103, +0.077]
+  margin       -0.007 points of final-vs-line per unit  [-0.113, +0.097]
+  fouls5       +0.395 points of final-vs-line per unit  [+0.230, +0.568]
+
+=== h1: 3121 samples, 274 games, 36 dates. mean(final - line) +0.15
+out-of-sample RMSE (test dates from 2026-12-11): constant 8.173  with form 8.161  gain +0.15%
+  pace_excess  +0.103 points of final-vs-line per unit  [+0.033, +0.169]
+  run          -0.042 points of final-vs-line per unit  [-0.125, +0.044]
+  margin       +0.017 points of final-vs-line per unit  [-0.079, +0.118]
+  fouls5       +0.339 points of final-vs-line per unit  [+0.115, +0.567]
+
+=== q: 4421 samples, 274 games, 36 dates. mean(final - line) +0.14
+out-of-sample RMSE (test dates from 2026-12-11): constant 6.248  with form 6.160  gain +1.41%
+  pace_excess  +0.127 points of final-vs-line per unit  [+0.089, +0.166]
+  run          -0.020 points of final-vs-line per unit  [-0.074, +0.035]
+  margin       -0.002 points of final-vs-line per unit  [-0.046, +0.039]
+  fouls5       +0.387 points of final-vs-line per unit  [+0.248, +0.533]

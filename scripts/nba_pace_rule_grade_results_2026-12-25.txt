@@ -1,0 +1,20 @@
+== quote #0 after the sample (0 = first, 1 = second = the frozen rule)
+
+draftkings: 662 bets in 265 games (IN-SAMPLE)
+  win rate 0.489 [0.454, 0.525]  break-even 0.533  return -0.0839 per unit [-0.1498, -0.0196]  median lag 166s
+  by side {'over': {'n': 211, 'win': 0.488, 'roi': -0.086}, 'under': {'n': 451, 'win': 0.49, 'roi': -0.083}}
+fanatics: only 0 bets
+
+rule (DraftKings, else Fanatics): 662 bets in 265 games (IN-SAMPLE)
+  win rate 0.489 [0.452, 0.525]  break-even 0.533  return -0.0839 per unit [-0.1526, -0.0198]  median lag 166s
+  by side {'over': {'n': 211, 'win': 0.488, 'roi': -0.086}, 'under': {'n': 451, 'win': 0.49, 'roi': -0.083}}
+== quote #1 after the sample (0 = first, 1 = second = the frozen rule)
+
+draftkings: 115 bets in 84 games (IN-SAMPLE)
+  win rate 0.470 [0.371, 0.563]  break-even 0.534  return -0.1175 per unit [-0.2999, +0.0625]  median lag 256s
+  by side {'over': {'n': 27, 'win': 0.444, 'roi': -0.17}, 'under': {'n': 88, 'win': 0.477, 'roi': -0.101}}
+fanatics: only 0 bets
+
+rule (DraftKings, else Fanatics): 115 bets in 84 games (IN-SAMPLE)
+  win rate 0.470 [0.378, 0.560]  break-even 0.534  return -0.1175 per unit [-0.2906, +0.0539]  median lag 256s
+  by side {'over': {'n': 27, 'win': 0.444, 'roi': -0.17}, 'under': {'n': 88, 'win': 0.477, 'roi': -0.101}}

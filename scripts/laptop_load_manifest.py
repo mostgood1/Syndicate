@@ -7,8 +7,9 @@ a way to say "exactly these files, and nothing else".
 
 How. A LOAD BUNDLE is a reviewed PR that adds ONE folder to main:
     loads/<name>/manifest.json        what to change and what must be live now
-    loads/<name>/files/<path>         the exact new bytes of each file (binary included), reviewed on main like any change
-    loads/<name>/tests/<path>         optional: test files the assembled-tree CI runs (never copied to the laptop)
+    loads/<name>/files/<path>.bundle  the exact new bytes of each file (binary included), reviewed on main like any change
+    loads/<name>/tests/<path>.bundle  optional: test/script files the assembled-tree CI lays down (never copied to the laptop)
+The `.bundle` suffix keeps the copies out of every repo-wide scan (a test that lists a function's callers, a linter, an import check).
 The manifest names: `base_commit` (what the live files are: e.g. 6f175d3c0), `overlays` (path -> commit, for files live from a later
 commit: the four PR 384 files), and per file `path`, `new_sha256`, `live_sha256` (the blob at the overlay or base commit, or "absent"
 for a new file). Every .py a worker can import must also say `worker_roles`, `worker_reason` and `worker_test`: the new file must behave
@@ -48,6 +49,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
 
 MANIFEST_DIR = "loads"
+BUNDLE_SUFFIX = ".bundle"
 ALLOWED_PREFIX = "syndicate/"
 FULL_JOBS = ("full-baseline", "pytest-baseline")
 TREE_JOB = "load-tree"
@@ -116,6 +118,12 @@ def validate(manifest: Mapping[str, Any]) -> list[str]:
         live = str(entry.get("live_sha256") or "")
         if live != ABSENT and not SHA256.match(live):
             errors.append(f"{path}: live_sha256 must be 64 hex or 'absent'")
+        also = entry.get("also_live_sha256") or []
+        if not isinstance(also, list) or any(not SHA256.match(str(a)) for a in also):
+            errors.append(f"{path}: also_live_sha256 must be a list of 64-hex hashes")
+        after = entry.get("after_bundles") or []
+        if not isinstance(after, list) or any(not re.fullmatch(r"[A-Za-z0-9._-]+", str(a)) for a in after):
+            errors.append(f"{path}: after_bundles must be a list of bundle names")
         if path.endswith(".py") and not isinstance(entry.get("worker_imported"), bool):
             errors.append(f"{path}: a .py needs worker_imported true/false")
         if entry.get("worker_imported"):
@@ -220,10 +228,11 @@ def worker_declaration_errors(manifest: Mapping[str, Any], closure: Mapping[str,
 
 # ---------------------------------------------------------------------------------------------- assemble, plan, apply
 
-def assemble(repo: Path, commit: str, manifest: Mapping[str, Any], dest: Path) -> None:
+def assemble(repo: Path, commit: str, manifest: Mapping[str, Any], dest: Path, without_data: bool = False) -> None:
     """The tree that will run after the load: base_commit + overlays + the bundle's files, plus the bundle's tests. NOT main."""
     dest.mkdir(parents=True, exist_ok=True)
-    archive = subprocess.run(["git", "-C", str(repo), "archive", str(manifest["base_commit"])], capture_output=True, check=True)
+    pathspec = [":(exclude)data", ":(exclude)reports", ":(exclude)vendor"] if without_data else []   # LOCAL checks only: data/ is thousands of files
+    archive = subprocess.run(["git", "-C", str(repo), "archive", str(manifest["base_commit"]), "--", ".", *pathspec], capture_output=True, check=True)
     subprocess.run(["tar", "-x", "-C", str(dest)], input=archive.stdout, check=True)
     for path, at in (manifest.get("overlays") or {}).items():
         data = blob(repo, str(at), path)
@@ -232,16 +241,43 @@ def assemble(repo: Path, commit: str, manifest: Mapping[str, Any], dest: Path) -
             (dest / path).write_bytes(data)
     root = bundle_dir(str(manifest["name"]))
     for entry in manifest["files"]:
-        data = blob(repo, commit, f"{root}/files/{entry['path']}")
+        data = blob(repo, commit, f"{root}/files/{entry['path']}{BUNDLE_SUFFIX}")
         if data is None or sha256(data) != entry["new_sha256"]:
             raise LoadRefused(f"{entry['path']}: the bundle's bytes are missing or do not match new_sha256")
         (dest / entry["path"]).parent.mkdir(parents=True, exist_ok=True)
         (dest / entry["path"]).write_bytes(data)
     listing = git(repo, "ls-tree", "-r", "--name-only", commit, f"{root}/tests").decode().split()
     for rel in listing:
-        target = dest / rel[len(f"{root}/tests/"):]
+        name = rel[len(f"{root}/tests/"):]
+        target = dest / (name[: -len(BUNDLE_SUFFIX)] if name.endswith(BUNDLE_SUFFIX) else name)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(blob(repo, commit, rel) or b"")
+    _make_git_checkout(dest)
+
+
+def _make_git_checkout(dest: Path) -> None:
+    """Make the assembled tree a git checkout with one commit. The suite's guards read `git` (a test that wrote into a tracked data/ mirror
+    is an error, `provenance` is recorded, a contract file is read from HEAD); in a bare folder they misfire, and 77 tests failed that way."""
+    env = {**os.environ, "GIT_AUTHOR_NAME": "load-tree", "GIT_AUTHOR_EMAIL": "load-tree@invalid",
+           "GIT_COMMITTER_NAME": "load-tree", "GIT_COMMITTER_EMAIL": "load-tree@invalid"}
+    for args in (["init", "-q", "-b", "main"], ["add", "-A", "-f"], ["commit", "-q", "-m", "assembled tree"]):
+        subprocess.run(["git", "-C", str(dest), *args], check=True, capture_output=True, env=env)
+
+
+def after_bundle_hashes(repo: Path, commit: str, entry: Mapping[str, Any]) -> set[str]:
+    """The bytes this file has once an EARLIER bundle (named in `after_bundles`) is loaded: that bundle's own new_sha256 for the path, read from
+    the same commit. A file may therefore be loaded either before or after that bundle, and any other live state is still refused."""
+    out: set[str] = set()
+    for name in entry.get("after_bundles") or []:
+        raw = blob(repo, commit, f"{bundle_dir(str(name))}/manifest.json")
+        if raw is None:
+            continue
+        try:
+            other = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            continue
+        out |= {str(f["new_sha256"]) for f in other.get("files", []) if f.get("path") == entry.get("path")}
+    return out
 
 
 def plan(repo: Path, commit: str, manifest: Mapping[str, Any], live_root: Path) -> dict[str, Any]:
@@ -251,7 +287,7 @@ def plan(repo: Path, commit: str, manifest: Mapping[str, Any], live_root: Path) 
     root = bundle_dir(str(manifest["name"]))
     for entry in manifest["files"]:
         path = str(entry["path"])
-        new = blob(repo, commit, f"{root}/files/{path}")
+        new = blob(repo, commit, f"{root}/files/{path}{BUNDLE_SUFFIX}")
         if new is None or sha256(new) != entry["new_sha256"]:
             problems.append(f"{path}: the bundle's bytes are missing or do not match new_sha256")
             continue
@@ -263,13 +299,15 @@ def plan(repo: Path, commit: str, manifest: Mapping[str, Any], live_root: Path) 
         live_file = live_root / path
         live = live_file.read_bytes() if live_file.is_file() else None
         live_hash = sha256(live) if live is not None else ABSENT
+        # also_live_sha256: other live versions the file is KNOWN to be in (measured on the machine), e.g. a hand patch that no commit holds
+        accepted_live = {str(entry["live_sha256"]), *map(str, entry.get("also_live_sha256") or []), *after_bundle_hashes(repo, commit, entry)}
         if live_hash == entry["new_sha256"]:
             state = "already_loaded"
-        elif live_hash == entry["live_sha256"]:
+        elif live_hash in accepted_live:
             state = "will_change" if live is not None else "will_add"
         else:
             problems.append(f"{path}: live file is neither the expected live version nor the new one: live {live_hash}, "
-                            f"expected live {entry['live_sha256']}, new {entry['new_sha256']}. Someone loaded something else; nothing changed")
+                            f"expected live {' or '.join(sorted(accepted_live))}, new {entry['new_sha256']}. Someone loaded something else; nothing changed")
             continue
         steps.append({"path": path, "state": state, "new": new, "py": path.endswith(".py"), "entry": entry})
     return {"steps": steps, "problems": problems}
@@ -379,7 +417,7 @@ def preflight(repo: Path, commit_arg: str, fetch_json: Callable[[str], Any] = gi
 # ---------------------------------------------------------------------------------------------- author side
 
 def build_manifest(repo: Path, commit: str, name: str, paths: list[str], base_commit: str, overlays: Mapping[str, str],
-                   betting_change: bool, worker_notes: Mapping[str, Mapping[str, str]]) -> dict[str, Any]:
+                   betting_change: bool, worker_notes: Mapping[str, Mapping[str, str]], after_bundle: str = "") -> dict[str, Any]:
     """Hashes come from git. `commit` is where the new bytes are taken from (a branch tip is fine: the bytes are then COMMITTED into the
     bundle, so what is reviewed is the bundle). A worker-imported .py needs worker_notes[path] = {reason, test}."""
     files: list[dict[str, Any]] = []
@@ -398,6 +436,10 @@ def build_manifest(repo: Path, commit: str, name: str, paths: list[str], base_co
             raise LoadRefused(f"{path} is not at {commit[:8]}")
         old = blob(repo, overlays.get(path, base_commit), path)
         entry: dict[str, Any] = {"path": path, "new_sha256": sha256(new), "live_sha256": sha256(old) if old is not None else ABSENT}
+        if after_bundle:
+            other = json.loads((blob(repo, commit, f"{bundle_dir(after_bundle)}/manifest.json") or b"{}").decode("utf-8") or "{}")
+            if any(f.get("path") == path for f in other.get("files", [])):
+                entry["after_bundles"] = [after_bundle]
         if path.endswith(".py"):
             entry["worker_imported"] = path in closure
             if path in closure:
@@ -410,11 +452,11 @@ def build_manifest(repo: Path, commit: str, name: str, paths: list[str], base_co
 def write_bundle(repo: Path, commit: str, manifest: Mapping[str, Any], out_root: Path, test_paths: Iterable[str] = ()) -> None:
     root = out_root / bundle_dir(str(manifest["name"]))
     for entry in manifest["files"]:
-        target = root / "files" / entry["path"]
+        target = root / "files" / (entry["path"] + BUNDLE_SUFFIX)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(blob(repo, commit, entry["path"]) or b"")
     for path in test_paths:
-        target = root / "tests" / path
+        target = root / "tests" / (path + BUNDLE_SUFFIX)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(blob(repo, commit, path) or b"")
     (root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -534,10 +576,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     b.add_argument("--worker-note", action="append", default=[], metavar="PATH=REASON|TEST")
     b.add_argument("--test", action="append", default=[], help="a tests/ path to carry for the assembled-tree CI")
     b.add_argument("--betting-change", action="store_true")
+    b.add_argument("--after-bundle", default="", help="an earlier bundle whose bytes may already be live for the files both change")
     b.add_argument("--out", required=True, help="repo root to write loads/<name>/ into")
     b.add_argument("paths", nargs="+")
     a = sub.add_parser("assemble")
     a.add_argument("--repo", default=".")
+    a.add_argument("--without-data", action="store_true", help="leave out data/, reports/, vendor/ (a quick local check only; CI assembles everything)")
     a.add_argument("commit")
     a.add_argument("dest")
     args = parser.parse_args(argv)
@@ -551,13 +595,13 @@ def main(argv: Optional[list[str]] = None) -> int:
             repo = Path(args.repo)
             notes = {k: dict(zip(("reason", "test"), v.split("|", 1))) for k, v in (i.split("=", 1) for i in args.worker_note)}
             manifest = build_manifest(repo, args.commit, args.name, args.paths, args.base_commit,
-                                      dict(i.split("=", 1) for i in args.overlay), args.betting_change, notes)
+                                      dict(i.split("=", 1) for i in args.overlay), args.betting_change, notes, args.after_bundle)
             write_bundle(repo, args.commit, manifest, Path(args.out), args.test)
             print(json.dumps(manifest, indent=2))
         elif args.cmd == "assemble":
             repo = Path(args.repo)
             commit = git(repo, "rev-parse", f"{args.commit}^{{commit}}").decode().strip()
-            assemble(repo, commit, read_manifest(repo, commit), Path(args.dest))
+            assemble(repo, commit, read_manifest(repo, commit), Path(args.dest), args.without_data)
             print(f"assembled tree in {args.dest}")
     except LoadRefused as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)

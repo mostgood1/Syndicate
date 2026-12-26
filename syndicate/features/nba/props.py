@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import date
 from datetime import timedelta
 from typing import Any
@@ -8,6 +9,7 @@ from urllib.parse import urlencode
 from syndicate.features.nba.cards import build_cards_page_context
 from syndicate.features.nba.cards import build_live_player_lens_payload
 from syndicate.features.nba.cards import cards_context_read_only
+from syndicate.features.nba.live_lens import read_latest_live_lens_api_payload
 from syndicate.features.nba.live_prop_label import live_prop_label
 from syndicate.features.nba.props_started_guard import STARTED_NOTE
 from syndicate.features.nba.props_started_guard import started_teams
@@ -307,6 +309,45 @@ def _focus_panel(rows: list[dict[str, Any]], selected_date: str, filters: dict[s
     }
 
 
+LIVE_TEAMS_FALLBACK_ENV = "SYNDICATE_NBA_PROPS_LIVE_TEAMS_FALLBACK"
+
+
+def _live_teams_fallback_enabled() -> bool:
+    # Display only (it decides which cards the page shows, nothing a bet reads). A web reload carries code, not a new env
+    # key, so absent = ON; `off` turns it off.
+    return str(os.environ.get(LIVE_TEAMS_FALLBACK_ENV) or "").strip().lower() not in {"0", "off", "false", "no"}
+
+
+def _live_teams_from_live_lens(selected_date: str) -> dict[str, dict[str, Any]]:
+    """Same shape as `_live_team_context`, read from the worker-built live-lens snapshot.
+
+    WHY. On the web role `build_cards_page_context` never merges live state (`_is_web_role()` in cards.py: web does no
+    ESPN read), so its games keep the status of `game_cards_<D>.csv`, built before tip. Measured 2026-12-25 17:58Z, SAS at
+    NYK an hour in: `/nba/api/cards` said "Scheduled" with no event id while `/nba/api/live-lens` (the snapshot the live
+    worker writes) said "Live", event 401909097. `_live_team_context` therefore found no live game and /nba/props never drew
+    a live prop card (it showed the pregame card with "Game started" instead). Only a snapshot for THIS date counts."""
+    try:
+        payload = read_latest_live_lens_api_payload(selected_date)
+    except Exception:
+        return {}
+    if not isinstance(payload, dict) or str(payload.get("date") or payload.get("requested_date") or "") != selected_date:
+        return {}
+    live_teams: dict[str, dict[str, Any]] = {}
+    for game in payload.get("games") if isinstance(payload.get("games"), list) else []:
+        if not isinstance(game, dict) or basketball_game_state(game) != "live":
+            continue
+        event_id = str(game.get("event_id") or "").strip()
+        away = game.get("away") if isinstance(game.get("away"), dict) else {}
+        home = game.get("home") if isinstance(game.get("home"), dict) else {}
+        away_tri = str(away.get("abbr") or game.get("away_tri") or "").strip().upper()
+        home_tri = str(home.get("abbr") or game.get("home_tri") or "").strip().upper()
+        if not event_id or not away_tri or not home_tri:
+            continue
+        live_teams[away_tri] = {"event_id": event_id, "opponent_tri": home_tri}
+        live_teams[home_tri] = {"event_id": event_id, "opponent_tri": away_tri}
+    return live_teams
+
+
 def _live_team_context(selected_date: str) -> dict[str, dict[str, Any]]:
     """Team abbr (upper) -> {event_id, opponent_tri} for every NBA game
     currently live on this date. Empty for a pregame-only or historical
@@ -319,7 +360,7 @@ def _live_team_context(selected_date: str) -> dict[str, dict[str, Any]]:
         with cards_context_read_only():
             cards_context = build_cards_page_context(selected_date, allow_stored_date_fallback=False)
     except Exception:
-        return {}
+        return _live_teams_from_live_lens(selected_date) if _live_teams_fallback_enabled() else {}
     games = cards_context.get("games") if isinstance(cards_context.get("games"), list) else []
     live_teams: dict[str, dict[str, Any]] = {}
     for game in games:
@@ -336,6 +377,8 @@ def _live_team_context(selected_date: str) -> dict[str, dict[str, Any]]:
             live_teams[away_tri] = {"event_id": event_id, "opponent_tri": home_tri}
         if home_tri:
             live_teams[home_tri] = {"event_id": event_id, "opponent_tri": away_tri}
+    if not live_teams and _live_teams_fallback_enabled():
+        live_teams = _live_teams_from_live_lens(selected_date)
     return live_teams
 
 

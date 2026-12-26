@@ -1,0 +1,9 @@
+NBA: does in-game form add to the points still to come? (scripts/nba_live_form_study.py, train 2023-24 + 2024-25, test 2025-26 first 539 games with a pregame line)
+Target = points from the checkpoint to the end of regulation, minus OU * (minutes left / 48). RMSE on the test season:
+ minutes played   line+clock only   + pace ahead of line, margin   + last 5 min, run, fouls, FTA, turnovers, players with 4+ fouls
+ 12               15.222            15.189                          15.207
+ 18               13.706            13.702                          13.727
+ 24               12.113            12.167                          12.168
+ 30               10.714            10.712                          10.724
+ 36                8.780             8.838                           8.873
+Form adds nothing (within +-0.5%). Test games ran about 2-3 points under their pregame total. Not tested: bench units / who is on the floor, live prices (the NBA quote log has q1-q4, h1, h2 per book every ~60 s; line-move study not run yet).

@@ -508,8 +508,16 @@ NOT_REACHABLE: list[tuple[str, str]] = []
 # Converter-SHAPED names that are not scalar prob<->odds converters. Each needs
 # a reason, so that "it isn't one" is a claim someone made and not an omission.
 NOT_A_SCALAR_CONVERTER: dict[str, str] = {
+    # ADDED 2026-12-25 (lane scenario-engine): ticket conversation, display and a stateless what-if only.
+    "syndicate/features/scenario/hedge.py:american_of_dec": "decimal price in, American price out, for the hedge and cash-out arithmetic shown in the Ask conversation; no probability is derived from it",
+    "syndicate/features/scenario/live_nba_talk.py:american_of": "decimal price in, American price out for display text in the live NBA ticket conversation; no probability is derived from it",
+    "syndicate/features/scenario/live_nfl_talk.py:implied_of": "American price to implied chance, used only to remove the vig from a typed or quoted live total line and centre the totals answer; display only, never a bet decision",
+    "syndicate/features/scenario/ticket_talk.py:american_of": "decimal price in, American price out for display text on the Ask page ticket answer; no probability is derived from it",
+    "syndicate/features/scenario/ticket_talk.py:implied": "price in, implied chance out for the Ask page ticket answer (default-off page); the book cut removal is stated in the text and tested in tests/test_ticket_talk.py",
     # ADDED 2026-12-25 (lane most-likely): display only, formats a decimal price as text for the page.
     "syndicate/features/shared/most_likely.py:decimal_to_american_str": "display text only (decimal price in, American price as a string out); no probability is derived from it",
+    "syndicate/features/shared/most_likely.py:boosted_decimal": "profit-boost arithmetic on a decimal price (display and planning only); no probability is derived from it",
+    "syndicate/features/shared/most_likely.py:boost_break_even_decimal": "price a boosted ticket needs to break even at a chance already chosen (display and planning only); it takes a chance in and returns a price, it derives no probability",
     # ADDED 2026-11-29 (lane `ci-full-suite-green`): five the tripwire caught on main.
     "scripts/grade_suggested_set.py:_decimal": "one-line alias; delegates to daily_optimizer._decimal_odds, which IS registered",
     # ADDED 2026-12-02 (lane `cheat-sheets`): the close-grading helper from 09eed5677 (12-01).

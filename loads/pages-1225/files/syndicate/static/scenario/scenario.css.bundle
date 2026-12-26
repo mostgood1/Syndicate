@@ -1,0 +1,36 @@
+:root { color-scheme: dark light; --line: color-mix(in srgb, CanvasText 16%, transparent); --soft: color-mix(in srgb, CanvasText 6%, Canvas); }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.45 system-ui, sans-serif; background: Canvas; color: CanvasText; }
+.sc { max-width: 720px; margin: 0 auto; padding: 12px 12px 70px; }
+.top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+h1 { font-size: 1.35rem; margin: 4px 0; }
+h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: GrayText; margin: 18px 0 6px; }
+.back { color: LinkText; text-decoration: none; font-weight: 600; }
+.muted { color: GrayText; font-size: .85rem; }
+.ask { display: flex; gap: 8px; margin: 8px 0; }
+.ask input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: Canvas; color: CanvasText; }
+button { font: inherit; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: CanvasText; padding: 10px 14px; min-height: 44px; cursor: pointer; }
+.ask button { background: AccentColor; color: AccentColorText; border: 0; font-weight: 600; }
+.card { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 10px 0; background: var(--soft); }
+a.card { display: block; color: inherit; text-decoration: none; }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.teams { font-weight: 700; }
+.score { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.15rem; }
+.pill { font-size: .72rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.pill.live { background: color-mix(in srgb, Mark 55%, Canvas); }
+.pill.lean { background: color-mix(in srgb, AccentColor 30%, Canvas); font-weight: 700; }
+.pill.warn { background: color-mix(in srgb, Mark 45%, Canvas); }
+.banner { border-left: 4px solid color-mix(in srgb, Mark 80%, CanvasText); background: color-mix(in srgb, Mark 25%, Canvas); padding: 8px 10px; border-radius: 8px; margin: 8px 0; font-size: .92rem; }
+.bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 6px; }
+.bar > i { display: block; height: 100%; background: AccentColor; }
+.mk { cursor: pointer; }
+.mk .head { font-weight: 600; }
+.detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: .92rem; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: 6px 0; }
+td, th { padding: 5px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+td:first-child, th:first-child { text-align: left; }
+tr.hit td { font-weight: 700; }
+ul { padding-left: 18px; margin: 6px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.grid label { font-size: .8rem; color: GrayText; } .grid input { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: Canvas; color: CanvasText; }

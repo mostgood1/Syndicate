@@ -1,0 +1,92 @@
+"""Proof for load bundle rail-real-prices-1225 that a WORKER sees no behaviour change from the one worker-reachable .py it replaces.
+
+`syndicate/features/shared/rail_held_rules.py` is reachable by workers only because `syndicate.app` registers the blueprints that import it. The change
+adds one constant and puts two rule ids in the default list; the only callers are blueprints (`bet_slip`, `rail_watch`, `intelligence`). Checked on the
+assembled tree: no worker-reachable module outside that file, the blueprints and `syndicate/app.py` mentions a changed name; the file imports cleanly in a
+fresh interpreter with the worker's environment and writes nothing; the helpers are pure.
+"""
+from __future__ import annotations
+
+import ast
+import copy
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKERS = ("scripts/run_refresh_worker.py", "scripts/run_live_odds_refresh_worker.py")
+CHANGED = {
+    "syndicate/features/shared/rail_held_rules.py": ["held_rule_ids", "hide_held_picks", "UNPROVEN_RULES_ENV", "NOT_A_PICK_KEY", "REAL_PRICE_HELD_IDS", "DEFAULT_HELD_IDS"],
+}
+SKIP_MODULES = set(CHANGED) | {"syndicate/app.py"}
+
+
+def _worker_reachable() -> set[str]:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import laptop_load_manifest as llm  # the bundle's tool is not on the tree: fall back to a local copy below
+    except ImportError:
+        llm = None
+    finally:
+        sys.path.pop(0)
+    if llm is not None:
+        return set(llm.worker_closure(ROOT))
+    return _closure_local()
+
+
+def _closure_local() -> set[str]:
+    seen: set[str] = set()
+    todo = [w for w in WORKERS if (ROOT / w).is_file()]
+    while todo:
+        rel = todo.pop()
+        if rel in seen:
+            continue
+        seen.add(rel)
+        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else (
+                [node.module or ""] + [f"{node.module}.{a.name}" for a in node.names] if isinstance(node, ast.ImportFrom) and node.level == 0 else [])
+            for name in names:
+                for candidate in (name, name.rsplit(".", 1)[0]):
+                    p = Path(*candidate.split("."))
+                    for target in (p.with_suffix(".py"), p / "__init__.py"):
+                        if candidate and (ROOT / target).is_file():
+                            todo.append(target.as_posix())
+    return seen
+
+
+def test_no_worker_code_outside_the_one_file_mentions_a_changed_name():
+    changed = {name for names in CHANGED.values() for name in names}
+    hits = []
+    for rel in sorted(_worker_reachable() - SKIP_MODULES):
+        if rel.startswith("syndicate/blueprints/"):
+            continue  # a blueprint serves requests; it is web
+        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
+            if name in changed:
+                hits.append(f"{rel}:{node.lineno} {name}")
+    assert not hits, "worker-reachable code uses a name this load changes:\n" + "\n".join(hits)
+
+
+@pytest.mark.parametrize("rel", sorted(CHANGED))
+def test_each_file_imports_cleanly_in_a_fresh_interpreter_and_writes_nothing(rel, tmp_path):
+    module = rel[:-3].replace("/", ".")
+    code = f"import importlib, os; os.chdir({str(tmp_path)!r}); importlib.import_module({module!r}); print(sorted(os.listdir('.')))"
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True,
+                         env={"PYTHONPATH": str(ROOT), "PATH": "/usr/bin:/bin", "SYNDICATE_HOSTED": "true", "SYNDICATE_SERVICE_NAME": "local-refresh-worker",
+                              "SYNDICATE_DATA_ROOT": str(tmp_path)})
+    assert out.returncode == 0, out.stderr[-800:]
+    assert out.stdout.strip().endswith("[]"), out.stdout
+
+
+def test_the_new_helpers_are_pure():
+    from syndicate.features.shared import rail_held_rules
+
+    payload = {"enabled": True, "picks": [{"pick_id": "a", "rule_id": "L_ncaaf_totals"}, {"pick_id": "b", "rule_id": "L_ncaab_totals_first"}]}
+    before = copy.deepcopy(payload)
+    one = rail_held_rules.hide_held_picks(payload, {})
+    two = rail_held_rules.hide_held_picks(payload, {})
+    assert one == two and payload == before

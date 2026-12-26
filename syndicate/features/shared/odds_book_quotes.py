@@ -1005,6 +1005,12 @@ def append_book_quotes(
                     # the 2026-09-15 repair are that shape, all captured during
                     # refresh-worker's 09-13 ENOSPC outage. [lane book-quotes-splice-repair]
                     torn = _ends_without_newline(path)
+                    try:  # record-only game clock on live rows (default off; NFL/NBA; no fetch, no credit)
+                        from syndicate.features.shared.quote_game_clock import stamp_rows as _stamp_game_clock
+
+                        _stamp_game_clock(str(sport or "").strip().lower(), appended)
+                    except Exception:  # noqa: BLE001
+                        pass
                     with path.open("a", encoding="utf-8") as handle:
                         if torn:
                             handle.write("\n")

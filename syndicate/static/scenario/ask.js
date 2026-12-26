@@ -51,7 +51,110 @@
     closeBtn(out, c); out.appendChild(c);
   }
 
+  // ---- ticket conversation (shown only when the server has it on): a chat. State and the message history live here (localStorage); every reply is a few short bubbles with tap buttons.
+  var KEY = "ask_talk_state_v2", CHATKEY = "ask_talk_chat_v2", talkOn = false, tstate = null, chat = [], follower = null;
+  try { tstate = JSON.parse(localStorage.getItem(KEY) || "null"); chat = JSON.parse(localStorage.getItem(CHATKEY) || "[]") || []; } catch (e) { tstate = null; chat = []; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(tstate)); localStorage.setItem(CHATKEY, JSON.stringify(chat.slice(-60))); } catch (e) { /* storage off: still works for this visit */ } }
+  function pc(x) { return x == null ? "n/a" : Math.round(x * 100) + "%"; }
+  function money(v) { return v == null ? "" : (v > 0 ? "+" + v : String(v)); }
+  function box() {
+    var c = $("aqChat");
+    if (!c) { c = el("div", "chat"); c.id = "aqChat"; c.setAttribute("aria-live", "polite"); $("aqForm").insertAdjacentElement("afterend", c); }
+    return c;
+  }
+  function bubbleOf(m) {
+    if (m.k === "chips") {
+      var row = el("div", "chips");
+      m.items.forEach(function (i) {
+        var bt = el("button", null, i.label); bt.type = "button";
+        bt.onclick = function () {
+          if (i.fun && i.turn === "funnel:watch") { watchBet(i.fun); return; }
+          if (i.fun) { chat.push({ who: "me", text: i.label }); paint(); fetch("/api/ask/funnel/bet?why=place&key=" + encodeURIComponent(i.fun.key) + "&game_key=" + encodeURIComponent(i.fun.game_key || "")).then(function (r) { return r.json(); }).then(function (r) { if (r.blocks) { addBlocks(r.blocks); save(); paint(); } }); return; }
+          talk(i.turn, null, null, i.label);
+        };
+        row.appendChild(bt);
+      });
+      return row;
+    }
+    if (m.k === "detail") { var d = el("details", "bub"); d.appendChild(el("summary", null, m.title)); m.lines.forEach(function (l) { d.appendChild(el("div", "muted", l)); }); return d; }
+    var b = el("div", "bub " + (m.who === "me" ? "me" : "bot"));
+    String(m.text || "").split("\n").forEach(function (ln) { b.appendChild(el("div", null, ln)); });
+    if (m.add) { var add = el("button", null, "Add this leg"); add.type = "button"; add.onclick = function () { talk("", "add", m.add); }; b.appendChild(add); }
+    return b;
+  }
+  function paint() {
+    var c = box(); c.textContent = "";
+    chat.forEach(function (m) { c.appendChild(bubbleOf(m)); });
+    if (chat.length) {
+      var reset = el("button", "muted", "Start over"); reset.type = "button";
+      reset.onclick = function () { tstate = null; chat = []; save(); stopFollow(); paint(); }; c.appendChild(reset);
+    }
+    c.scrollIntoView && chat.length && c.lastChild.scrollIntoView({ block: "nearest" });
+  }
+  function addBlocks(blocks) {
+    blocks.forEach(function (b) {
+      if (b.type === "text") chat.push({ who: "bot", text: localTimes(b.text) });
+      else if (b.type === "verdict") chat.push({ who: "bot", text: b.text });
+      else if (b.type === "legs") b.items.forEach(function (i) {
+        chat.push({ who: "bot", text: (i.lead ? i.lead + "\n" : "") + i.text + ": " + pc(i.p_ours) + (i.p_market != null ? " (books " + pc(i.p_market) + ")" : "") + (i.price != null ? "  " + money(i.price) + " " + (i.book || "") : "") + (i.disagree ? "  (check)" : "") });
+      });
+      else if (b.type === "detail") chat.push({ k: "detail", title: b.title, lines: b.lines });
+      else if (b.type === "pick") { chat.push({ who: "bot", text: b.text, add: b.add }); }
+      else if (b.type === "buttons") chat.push({ k: "chips", items: b.items });
+    });
+  }
+  // the server writes a time as {{t:2026-12-26T03:59:58Z}}; it is shown in the viewer's own time zone
+  function localTimes(t) {
+    return String(t).replace(/\{\{t:([^}]+)\}\}/g, function (m, iso) { var d = new Date(iso); return isNaN(d) ? "just now" : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }); });
+  }
+  function stopFollow() { if (follower) { clearInterval(follower); follower = null; } }
+  // follow: every 10 s while the page is open and visible and a live game has a logged ticket or total bet; a hidden tab checks once a minute. Each check reads two small files
+  // on the server and does arithmetic: no model, no network.
+  var FAST = 10000, SLOW = 60000, lastFollow = 0;
+  function followable() { return !!(tstate && (tstate.placed || (tstate.tbet && tstate.tbet.price != null))); }
+  function startFollow() {
+    stopFollow();
+    if (!followable()) return;
+    follower = setInterval(function () {
+      if (!followable()) { stopFollow(); return; }
+      var now = Date.now();
+      if (document.hidden && now - lastFollow < SLOW) return;
+      lastFollow = now;
+      post("/api/ask/talk", { text: "", tap: "follow", state: tstate }).then(function (r) {
+        if (!r || !r.ok) return;
+        if (r.state) tstate = r.state;
+        if (r.blocks && r.blocks.length) { addBlocks(r.blocks); paint(); }
+        save();
+      }).catch(function () { /* a missed poll is fine: the next one catches up */ });
+    }, FAST);
+  }
+  function talk(text, tap, leg, shown) {
+    var c = box();
+    if (text || shown) { chat.push({ who: "me", text: shown || text }); paint(); }
+    var wait = el("div", "bub bot muted", "..."); c.appendChild(wait);
+    return post("/api/ask/talk", { text: text, tap: tap || null, leg: leg || null, state: tstate }).then(function (r) {
+      if (!r.ok || !r.enabled) { talkOn = false; wait.remove(); return null; }
+      talkOn = true;
+      var fall = r.blocks.length === 1 && r.blocks[0].type === "fallthrough";
+      if (fall) { if (chat.length && chat[chat.length - 1].who === "me") chat.pop(); paint(); return null; }
+      tstate = r.state; addBlocks(r.blocks); save(); paint();
+      if (followable() && !follower) startFollow();
+      return true;
+    }).catch(function () { wait.remove(); return null; });
+  }
+  post("/api/ask/talk", { text: "", tap: "ping", state: null }).then(function (r) {
+    if (r && r.enabled) {
+      talkOn = true; paint();
+      var b = el("button", null, "Build a ticket"); b.type = "button"; b.onclick = function () { talk("open", null, null, "Build a ticket"); }; $("aqForm").appendChild(b);
+      if (followable()) startFollow();
+    }
+  }).catch(function () { /* off */ });
+
   function ask(q, choice) {
+    if (talkOn) { $("aqQ").value = ""; talk(q).then(function (done) { if (!done) askOld(q, choice); }); return; }
+    askOld(q, choice);
+  }
+  function askOld(q, choice) {
     lastQ = q; lastChoice = choice || {};
     var out = $("aqOut"); out.textContent = "Reading the board...";
     post("/api/ask/route", { question: q, choice: lastChoice, context: { sport: SPORT } }).then(function (r) {
@@ -65,5 +168,102 @@
       });
     }).catch(function () { out.textContent = "Couldn't reach the app."; });
   }
-  $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q) ask(q, {}); });
+
+  // ---- the betting funnel at the front: ALL POSSIBLE BETS -> OPPORTUNITY -> PLACE THIS BET, from the shared scored list (shown only when the server has it on).
+  var fSel = { stage: "all", sport: "", phase: "", type: "" }, fTimer = null;
+  function fQuery() { var q = []; ["sport", "phase", "type"].forEach(function (k) { if (fSel[k]) q.push(k + "=" + encodeURIComponent(fSel[k])); }); return q.length ? "?" + q.join("&") : ""; }
+  function ageShort(s) { if (s == null) return ""; return s < 90 ? Math.round(s) + " s old" : s < 5400 ? Math.round(s / 60) + " min old" : s < 129600 ? Math.round(s / 3600) + " h old" : Math.round(s / 86400) + " days old"; }
+  function fChips(row, key, opts) {
+    var d = el("div", "chips");
+    opts.forEach(function (o) { var b = el("button", fSel[key] === o[0] ? "on" : null, o[1]); b.type = "button"; b.onclick = function () { fSel[key] = o[0]; loadFunnel(); }; d.appendChild(b); });
+    row.appendChild(d);
+  }
+  var fOpen = null, WKEY = "ask_funnel_watch_v1", watching = {};
+  try { watching = JSON.parse(localStorage.getItem(WKEY) || "{}") || {}; } catch (e) { watching = {}; }
+  function saveWatch() { try { localStorage.setItem(WKEY, JSON.stringify(watching)); } catch (e) { /* storage off */ } }
+  function stageName(s) { return s === "place" ? "Place this bet" : s === "opportunity" ? "Opportunity for betting" : "All possible bets"; }
+  function watchBet(f) {
+    watching[f.key] = { game_key: f.game_key, stage: f.stage || null, label: f.label }; saveWatch();
+    chat.push({ who: "me", text: "Tell me if it moves" }); chat.push({ who: "bot", text: "OK. I'll tell you here if " + f.label + " moves to another list. This page has to be open to see it." }); save(); paint(); checkWatched();
+  }
+  function checkWatched() {
+    var keys = Object.keys(watching); if (!keys.length) return;
+    fetch("/api/ask/funnel/stages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ watch: keys.map(function (k) { return { key: k, game_key: watching[k].game_key }; }) }) })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.stages) return;
+        keys.forEach(function (k) {
+          var now = r.stages[k]; if (!now) return;
+          var w = watching[k];
+          if (w.stage == null) { w.stage = now.stage; return; }
+          if (now.stage !== w.stage) { chat.push({ who: "bot", text: w.label + " moved from " + stageName(w.stage) + " to " + stageName(now.stage) + "." }); w.stage = now.stage; save(); paint(); }
+        });
+        saveWatch();
+      }).catch(function () { /* off */ });
+  }
+  var LOGRE = /\b(?:i |we )?(?:bet|took|placed|played|got)\b.*?([+-]\s?\d{3,4}).*?\$\s?(\d+(?:\.\d+)?)|\b(?:i |we )?(?:bet|took|placed|played)\b.*?\$\s?(\d+(?:\.\d+)?).*?([+-]\s?\d{3,4})/i;
+  function funnelLog(q) {
+    if (!fOpen) return false;
+    var m = LOGRE.exec(q); if (!m) return false;
+    var price = (m[1] || m[4] || "").replace(/\s/g, ""), stake = m[2] || m[3];
+    chat.push({ who: "me", text: q }); paint();
+    fetch("/api/ask/funnel/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: fOpen.key, game_key: fOpen.game_key, price: price, stake: stake, ref: fOpen.ref }) })
+      .then(function (r) { return r.json(); }).then(function (r) { if (r.blocks) { addBlocks(r.blocks); if (fOpen && !watching[fOpen.key]) watching[fOpen.key] = { game_key: fOpen.game_key, stage: fOpen.stage || null, label: fOpen.label }; saveWatch(); save(); paint(); } });
+    return true;
+  }
+  function openBet(b) {
+    fOpen = { key: b.key, game_key: b.game_key, label: b.label, stage: b.stage, ref: Math.random().toString(36).slice(2, 12) + Date.now().toString(36) };
+    chat.push({ who: "me", text: b.label }); paint();
+    fetch("/api/ask/funnel/bet?key=" + encodeURIComponent(b.key) + "&game_key=" + encodeURIComponent(b.game_key || "")).then(function (r) { return r.json(); }).then(function (r) {
+      if (r.blocks) { addBlocks(r.blocks.map(function (x) { if (x.type === "buttons") { x.items = x.items.map(function (i) { return { label: i.label, turn: i.turn, fun: { key: b.key, game_key: b.game_key, label: b.label, stage: b.stage } }; }); } return x; })); save(); paint(); }
+    });
+  }
+  function paintFunnel(r) {
+    var box = $("aqFunnel"); if (!box) { box = el("div", "funnel"); box.id = "aqFunnel"; $("aqForm").insertAdjacentElement("beforebegin", box); }
+    box.textContent = "";
+    if (!r || !r.enabled || !r.available) { return; }
+    if (r.unproven) box.appendChild(el("div", "banner", "Unproven: no signal has been proven yet, so every chance here is the market's own. " + (r.sample ? "(Sample data.)" : "")));
+    if (r.stale) box.appendChild(el("div", "banner", "Not current: the list was written " + ageShort(r.age_s) + "."));
+    r.funnel.forEach(function (f) {
+      var max = Math.max(1, r.funnel[0].n), w = Math.max(f.n ? 8 : 4, Math.round(100 * f.n / max));
+      var bar = el("button", "fbar" + (fSel.stage === f.stage ? " on" : "")); bar.type = "button";
+      var fill = el("span", "fill"); fill.style.width = w + "%"; bar.appendChild(fill);
+      bar.appendChild(el("span", "fl", f.label)); bar.appendChild(el("span", "fn", String(f.n)));
+      bar.onclick = function () { fSel.stage = f.stage; paintFunnel(r); };
+      box.appendChild(bar);
+    });
+    var filt = el("div", "ffilt");
+    fChips(filt, "sport", [["", "All sports"]].concat((r.sports || []).map(function (s) { return [s, s.toUpperCase()]; })));
+    fChips(filt, "phase", [["", "Pregame + live"], ["pregame", "Pregame"], ["live", "Live"]]);
+    fChips(filt, "type", [["", "Games + props"], ["game", "Games"], ["prop", "Props"]]);
+    box.appendChild(filt);
+    var list = r.lists[fSel.stage] || [];
+    if (!list.length) box.appendChild(el("div", "muted", (r.why_empty && r.why_empty[fSel.stage]) || "Nothing here for this filter."));
+    list.forEach(function (b) {
+      var row = el("button", "fbet"); row.type = "button";
+      row.appendChild(el("span", "fb1", b.label));
+      row.appendChild(el("span", "fb2", (b.p != null ? Math.round(b.p * 100) + "% market" : "") + (b.price != null ? " | " + (b.price > 0 ? "+" : "") + b.price + " " + (b.book || "") + (b.age_s != null ? " (" + ageShort(b.age_s) + ")" : "") : "")));
+      row.onclick = function () { openBet(b); };
+      box.appendChild(row);
+    });
+    box.appendChild(el("div", "muted", "Updated " + ageShort(r.age_s) + ". Tap a bet to talk about it."));
+  }
+  function loadFunnel() {
+    fetch("/api/ask/funnel" + fQuery()).then(function (r) { return r.json(); }).then(function (r) { paintFunnel(r); if (r && r.enabled && !fTimer) fTimer = setInterval(function () { if (!document.hidden) loadFunnel(); }, 15000); }).catch(function () { /* off */ });
+  }
+  loadFunnel();
+  setInterval(function () { if (!document.hidden) checkWatched(); }, 15000);
+
+  // a game tapped in the list under the chat starts a chat about that game (the old game page opens only when the chat is off)
+  document.addEventListener("click", function (ev) {
+    if (!talkOn || !ev.target || !ev.target.closest) return;
+    var a = ev.target.closest('a.card[href^="#/g/"]');
+    if (!a) return;
+    var t = a.querySelector(".teams");
+    if (!t) return;
+    ev.preventDefault();
+    var q = "tell me about " + t.textContent.replace("@", "and");
+    talk(q, null, null, t.textContent).then(function (done) { if (!done) { location.hash = a.getAttribute("href"); } });
+    var c = $("aqChat"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" });
+  }, true);
+  $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q && funnelLog(q)) { $("aqQ").value = ""; return; } if (q) ask(q, {}); });
 })();

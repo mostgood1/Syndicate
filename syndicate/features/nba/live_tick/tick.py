@@ -2652,6 +2652,18 @@ def _live_player_prop_lens_weights(is_postseason: Any) -> tuple[float, float, st
 
 
 def _live_build_scoreboard_games(date_str: str) -> tuple[str, list[dict[str, Any]]]:
+    """Scoreboard game list (see _live_build_scoreboard_games_impl). Also hands the state it already holds to the quote game-clock stamp (default off, record-only, no fetch)."""
+    source, games = _live_build_scoreboard_games_impl(date_str)
+    try:
+        from syndicate.features.shared.quote_game_clock import record_states
+
+        record_states("nba", games)
+    except Exception:  # noqa: BLE001 -- never cost the board its scoreboard
+        pass
+    return source, games
+
+
+def _live_build_scoreboard_games_impl(date_str: str) -> tuple[str, list[dict[str, Any]]]:
     """Build the live scoreboard game list.
 
     Prefers ESPN for status/clock, but keeps NBA game_id stable by matching ESPN
