@@ -1,0 +1,65 @@
+# Shared scored list: file contract (draft 1, 2026-12-26)
+
+Owner of the writer: decision-engine lane. Readers: Ask front, Bet slip, parlay page, rail. Web never computes a score; it reads these files. Betting change: no (display and record only). Default OFF; shadow first (written, not shown).
+
+## Where and how written
+- Directory: `<SYNDICATE_DATA_ROOT>/signal_score/` (add to `HOT_ARTIFACT_PATTERNS`).
+- Writers: refresh-worker writes `phase: pregame`; live-odds-worker writes `phase: live`. Each file is written to a temp name in the same folder, fsynced, then renamed (atomic). A reader never sees half a file.
+- Cadence: pregame every refresh tick; live every live-odds tick (about 30 s). Every file carries `updated_at` (UTC ISO); a reader treats a file older than `stale_after_s` (in the file, default 180 live / 1800 pregame) as stale and shows "not current".
+- Switch: `SYNDICATE_SIGNAL_SCORE_WRITE` (absent = off). Reader switch belongs to the question engine.
+- Missing file = no score shown, never a computed fallback.
+
+## Files
+1. `counts.json` (small, always loaded)
+2. `top.json` (best N, loaded by Ask's front)
+3. `games/<game_key>.json` (every line of one game, loaded when opened)
+4. `graded.json` (stage records on graded results)
+
+`game_key` = `<sport>|<YYYY-MM-DD>|<away>@<home>` lower case, ASCII, `|` replaced by `_` in the filename.
+
+## counts.json
+```
+{ "schema": 1, "updated_at": "...", "stale_after_s": {"pregame":1800,"live":180},
+  "model_version": "ss-0",
+  "proven": { "any": false, "signals": [],            // each proven signal: {name, cell, n_games, gain_lb}
+              "why_empty": "No signal has improved log loss on unseen games with its lower bound above 0 (4 tests, 2026-12-26). The chance used equals the market's chance, so nothing is promoted on a signal." },
+  "stages": [   // one row per sport x phase x type
+    { "sport":"nba","phase":"live","type":"prop",
+      "all_lines":15938, "opportunity":0, "place":0,
+      "blocked": {"opportunity": "no_proven_signal", "place": "no_opportunity"} } ],
+  "record": { "opportunity": {"n":0,"roi_pct":null,"ci":null}, "place": {"n":0,"roi_pct":null,"ci":null} } }
+```
+`blocked.<stage>` is a code from this list so the page can say plainly why a stage is empty: `no_proven_signal`, `no_opportunity`, `fewer_than_3_families`, `price_gate`, `cell_tripped`, `stale_data`, `unclear_injury`, `same_game_contradiction`, `model_off`. Each code has a fixed sentence in `reason_text` (below); Ask may reword.
+`reason_text`: object mapping every code used to one plain English sentence.
+
+## top.json
+```
+{ "schema":1, "updated_at":"...", "model_version":"ss-0",
+  "lists": [ { "sport":"nba","phase":"live","type":"prop","stage":"opportunity",   // stage 1 "all" lists are sorted by chance score minus its own uncertainty
+              "items":[ <line> ... up to 10 ] } ],
+  "per_game": { "<game_key>": [ <line> ... up to 3 ] } }
+```
+`stage` is one of `all`, `opportunity`, `place`. While the proven set is empty, `opportunity` and `place` lists are present and have `items: []` plus `"empty_because": "<code>"` and the sentence.
+
+## <line> object
+Identity: `key` (sport|date|away@home|type|stat|player-or-side|line|side), `event_id` (odds event id, doubles as quote-log id), `game_key`, `box_game_id` (NBA only, else null), `sport`, `phase`, `type` (`game`|`prop`), `market`, `stat`, `player`, `team`, `line`, `side`, `label` (short), `graded_id` (recommended bets `sport|key|phase`; logged bets `logged:<id>`).
+Scores: `stage` (`all`|`opportunity`|`place`), `score` (0-100, of `p_use`), `uncertainty`, `p_market` (no-vig chance, null when under 2 two-sided books), `p_use` (chance used = `p_market` + proven adjustments; equal while none), `p_signals_only` (audit only, never used), `thresholds` {opportunity, place}.
+Price (second score, never earns points): `best_price`, `best_book`, `book_updated_at`, `prices` [{book, price, updated_at}], `fee_net_ev_pct`, `honest_edge_pct`, `worst_price_to_take`, `price_gate` (`ok`|`gone`|`unknown`).
+Why: `reason_code`, `reason_numbers` {}, `signals` [{name, family, points, direction, reason_code, age_s}] (points 0 until proven; context signals listed with `points:0`), `missing` [{what, effect}], `drop_if` [{condition, value}] (quote older than limit, price past worst price to take, injury status change, line move past X), `disqualifiers` [code].
+Live (null for pregame): `live` {score_home, score_away, period, clock, possession, as_of, source}. `source` is `kalshi` | `espn` | `none`; the writer takes Kalshi when its feed is fresh (fresh = as_of within 60 s) and ESPN otherwise, and says which. `possession` is null until a feed carries it (not recorded today). Each of score, clock, possession is null on its own when absent; readers must not infer.
+Exit plan: `exit` {even_out_price: number|null, trigger: null}. `trigger` stays null until the execution owner decides a rule for bets placed outside the rail.
+
+## games/<game_key>.json
+`{schema, updated_at, game_key, live: {...}|null, lines: [<line>, ...up to 200 by rank], truncated: bool, total_lines: n}`.
+
+## graded.json
+`{schema, updated_at, stages: [{stage, population:"recommended"|"logged", n, wins, losses, roi_pct, ci_95, n_games}], logged_bets: [{id, line_key, book, price, stake, logged_at, stage_at_log, score_at_log, result, pnl}] }`. Logged bets graded at the real price and stake with the same method as Suggested; reported separately from recommended (different population).
+
+## Plainly empty last stage
+While `proven.any` is false: `stages[].place` and `opportunity` are 0 and `blocked` says why; `top.json` lists carry `empty_because`; the page must show the sentence from `reason_text`, not hide the stage.
+
+## Ask side (question engine writes, I only read)
+`logged_bets` records, one JSON per line, in `<DATA_ROOT>/signal_score/logged_bets.jsonl` (append-only): `{id, line_key, book, price, stake, logged_at, stage, score}`.
+
+## Versioning
+Add fields freely; never rename or change a field's meaning without bumping `schema`. Readers ignore unknown fields.
