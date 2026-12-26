@@ -70,3 +70,9 @@ AMENDMENT 3 (2026-12-26 ~12:30 PM CST, coordinator request, before any first-hal
   NOT testable on disk: shooting luck (field-goal % vs pace) and bonus/foul splits, because the ledger holds neither and the 2025-26 corpus ends in April. Fouls for 12-08..12-21 would need ESPN
   play-by-play for about 600 games (scripts/build_ncaab_pbp_corpus.py, ~4 minutes at 3 requests/s, idle priority): NOT run until the laptop is quiet and the coordinator agrees.
   NBA late-game spots: not registered here (needs NBA ledger/quote and play-by-play inventory first).
+
+AMENDMENT 4 (2026-12-26 ~12:35 PM CST, coordinator go-ahead, before any fouls for 12-08..12-21 were read): the bonus split at the 5:00 spot.
+  Source: ESPN play-by-play for 12-08..12-21 men's games from the existing collector (scripts/build_ncaab_pbp_corpus.py --season 2027 --start 2026-12-08 --end 2026-12-21 --rate 2), written to the owner's scratch folder, not the live data root.
+  Bonus at the spot = team fouls IN THE SECOND HALF up to the ledger tick (type 519 plays by that team before the tick): bonus at 7+, double at 10+ (same as the floor read).
+  New cells, price test at the 5:00 spot, DEV/CONFIRM as before:  B2a close over, neither team in bonus;  B2b close over, one team in bonus;  B2c close over, both teams in bonus;
+  B3a margin 6-14 over, both in bonus;  B3b margin 6-14 over, not both.   +5 cells: hypothesis count 47 + 5 = 52. Same pass rule. The join is by (date, home name, away name) between ledger/quotes and the ESPN game; unjoined games are dropped and counted.
