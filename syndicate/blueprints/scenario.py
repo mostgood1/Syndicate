@@ -536,6 +536,44 @@ def ask_funnel_bet():
     return jsonify({"ok": True, "enabled": True, "blocks": F.bet_blocks(line, unproven=bool(ov.get("unproven", True)))})
 
 
+@scenario_bp.route("/api/ask/funnel/stages", methods=["POST"])
+def ask_funnel_stages():
+    """The current stage of each bet the page is watching: [{key, game_key}] -> {key: {stage, stage_changed_at}}. Reads the same small files."""
+    from syndicate.features.scenario import funnel as F
+    root = _funnel_root()
+    if not F.enabled(root):
+        return jsonify({"ok": True, "enabled": False})
+    out = {}
+    for it in (request.get_json(silent=True) or {}).get("watch", [])[:20]:
+        ln = F.find_line(root, str(it.get("key") or "")[:300], str(it.get("game_key") or "")[:200] or None)
+        if ln:
+            out[it["key"]] = {"stage": ln.get("stage"), "stage_changed_at": ln.get("stage_changed_at"), "label": F.plain_label(ln)}
+    return jsonify({"ok": True, "enabled": True, "stages": out})
+
+
+@scenario_bp.route("/api/ask/funnel/log", methods=["POST"])
+def ask_funnel_log():
+    """The person says they placed this bet: write it to the one manual ledger (id ask:<ref>) with its line key. Record only; off unless scenario/ask_log_bets.json."""
+    from syndicate.features.scenario import funnel as F
+    from syndicate.features.shared import ask_bets as AB
+    root = _funnel_root()
+    if not (F.enabled(root) and AB.enabled(root)):
+        return jsonify({"ok": True, "enabled": False})
+    b = request.get_json(silent=True) or {}
+    ln = F.find_line(root, str(b.get("key") or "")[:300], str(b.get("game_key") or "")[:200] or None)
+    if ln is None:
+        return jsonify({"ok": True, "enabled": True, "blocks": [{"type": "text", "text": "That bet is no longer on the scored list, so I can't log it against a line."}]})
+    gk = str(ln.get("game_key") or "")
+    try:
+        AB.record_placed_ask(sport=ln.get("sport") or "", market=ln.get("market") or "", selection=F.plain_label(ln), price=b.get("price"), stake=b.get("stake"),
+                             book=b.get("book") or ln.get("best_book") or "other", ref=str(b.get("ref") or "")[:40] or None, line_key=ln.get("key"), game_key=gk or None,
+                             game_date=gk.split("|")[1] if gk.count("|") >= 1 else None, stage=ln.get("stage"), score=ln.get("score"),
+                             p_use=ln.get("p_use") if ln.get("p_use") is not None else ln.get("p_market"))
+    except ValueError as exc:
+        return jsonify({"ok": True, "enabled": True, "blocks": [{"type": "text", "text": f"I did not log it: {exc}."}]})
+    return jsonify({"ok": True, "enabled": True, "blocks": [{"type": "text", "text": f"Logged: {F.plain_label(ln)} at {F.price_text(int(float(b.get('price'))))}, ${float(b['stake']):g}. It is on the {F.STAGE_NAME.get(ln.get('stage'), ln.get('stage'))} list now, and I will tell you here if that changes. Logging does not change what the app bets."}]})
+
+
 @scenario_bp.route("/api/ask/talk", methods=["POST"])
 def ask_talk():
     if not talk_enabled():

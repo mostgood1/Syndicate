@@ -135,3 +135,52 @@ def test_unrelated_questions_fall_through_and_off_means_off(root, monkeypatch):
     (r / "scenario" / "ask_funnel.json").write_text('{"on": false}')
     monkeypatch.delenv("SYNDICATE_ASK_FUNNEL", raising=False)
     assert F.answer(r, "what are the best bets") is None
+
+
+def test_record_placed_ask_writes_one_row_with_an_ask_id_and_refuses_bad_input(tmp_path):
+    from syndicate.features import prediction_ledger as pl
+    from syndicate.features.shared import ask_bets as AB
+    path = tmp_path / "ledger.json"
+    AB.record_placed_ask(sport="nba", market="h2h", selection="Boston Celtics to win", price=-110, stake=20, book="DraftKings", ref="r1", line_key="k1", game_key="g",
+                         stage="all", p_use=0.6, ledger_path=path)
+    AB.record_placed_ask(sport="nba", market="h2h", selection="Boston Celtics to win", price=-105, stake=20, book="draftkings", ref="r1", line_key="k1", ledger_path=path)   # same ref: replaces
+    rows = pl.load_all_predictions(ledger_path=path)
+    assert len(rows) == 1 and rows[0]["id"] == "ask:r1" and rows[0]["features_snapshot"]["source"] == "ask" and rows[0]["features_snapshot"]["line_key"] == "k1"
+    assert rows[0]["stake"] == 20 and rows[0]["odds"] == -105 and rows[0]["bet_type"] == "straight"
+    for bad in ({"price": 50, "stake": 20}, {"price": -110, "stake": 0}, {"price": -110, "stake": 20000}, {"price": -110, "stake": 20, "book": "nowhere"}):
+        with pytest.raises(ValueError):
+            AB.record_placed_ask(**{"sport": "nba", "market": "h2h", "selection": "x", "ledger_path": path, **bad})
+    AB.record_placed_ask(sport="nfl", market="parlay", selection="3-leg", price=450, stake=10, ref="t1", boosted=True, joint_p=0.2, ledger_path=path,
+                         legs=[{"pick_id": "p1", "sport": "nfl", "game_date": "2026-12-27", "american_price": -120}, {"pick_id": "p2", "sport": "nfl", "game_date": "2026-12-27"}])
+    t = [r for r in pl.load_all_predictions(ledger_path=path) if r["id"] == "ask:t1"][0]
+    assert t["bet_type"] == "parlay" and len(t["legs"]) == 2 and t["features_snapshot"]["boosted"] is True
+
+
+def test_the_signal_scoring_grader_reads_what_ask_writes(tmp_path):
+    from syndicate.features.shared import ask_bets as AB
+    from syndicate.features.shared import ask_parlay_grade as G
+    path = tmp_path / "ledger.json"
+    AB.record_placed_ask(sport="nfl", market="parlay", selection="2-leg", price=300, stake=10, ref="t1", joint_p=0.3, ledger_path=path,
+                         legs=[{"pick_id": "a", "sport": "nfl", "game_date": "2026-12-27", "american_price": -120, "result": "won"}, {"pick_id": "b", "sport": "nfl", "game_date": "2026-12-27", "result": "lost"}])
+    g = G.grade_parlay(G.ask_records(ledger_path=path)[0])
+    assert g["legs"] == 2 and g["legs_won"] == 1 and g["legs_lost"] == 1
+
+
+def test_log_and_stage_routes(root, monkeypatch):
+    from syndicate.app import app
+    from syndicate.features import prediction_ledger as pl
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(root))
+    monkeypatch.delenv("SYNDICATE_ASK_LOG_BETS", raising=False)
+    (root / "scenario" / "ask_funnel.json").write_text('{"on": true}')
+    c = app.test_client()
+    body = {"key": "k1", "game_key": "g", "price": "-110", "stake": "20", "ref": "abc"}
+    assert c.post("/api/ask/funnel/log", json=body).get_json()["enabled"] is False          # logging has its own switch
+    (root / "scenario" / "ask_log_bets.json").write_text('{"on": true}')
+    r = c.post("/api/ask/funnel/log", json=body).get_json()
+    assert "Logged:" in r["blocks"][0]["text"] and "does not change what the app bets" in r["blocks"][0]["text"]
+    rows = pl.load_all_predictions()
+    assert [x["id"] for x in rows] == ["ask:abc"] and rows[0]["features_snapshot"]["line_key"] == "k1" and rows[0]["stake"] == 20
+    bad = c.post("/api/ask/funnel/log", json={**body, "price": "-50"}).get_json()
+    assert "did not log it" in bad["blocks"][0]["text"]
+    st = c.post("/api/ask/funnel/stages", json={"watch": [{"key": "k1", "game_key": "g"}, {"key": "nope", "game_key": "g"}]}).get_json()
+    assert st["stages"]["k1"]["stage"] == "all" and "nope" not in st["stages"]
