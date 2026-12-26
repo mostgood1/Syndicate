@@ -85,3 +85,27 @@ def test_web_request_never_writes(root, monkeypatch):
     with Flask(__name__).test_request_context("/"):
         assert q.record_states("nfl", NFL) == 0
     assert not (root / "live").exists()
+
+
+def _game_row(price):
+    return {"kind": "game", "event_id": "e1", "bookmaker": "draftkings", "market": "totals", "segment": "h1", "selection": "under",
+            "home_team": "Denver Broncos", "away_team": "Buffalo Bills", "line": 18.5, "price": price}
+
+
+def test_through_the_real_writer_on_vs_off(root, monkeypatch):
+    from unittest.mock import patch
+    from syndicate.features.shared import odds_book_quotes as oq
+
+    monkeypatch.setattr(oq, "data_root", lambda: root)
+    with patch("syndicate.features.shared.artifact_publisher.publish_hot_artifact", return_value="OK"):
+        monkeypatch.delenv("SYNDICATE_QUOTE_GAME_CLOCK", raising=False)
+        oq.append_book_quotes(sport="nfl", date_str="2026-12-26", rows=[_game_row(-105)], captured_at="2026-12-26T01:00:00+00:00")
+        off = oq.read_book_quotes("nfl", "2026-12-26")
+        monkeypatch.setenv("SYNDICATE_QUOTE_GAME_CLOCK", "1")
+        q.record_states("nfl", NFL)
+        oq.append_book_quotes(sport="nfl", date_str="2026-12-26", rows=[_game_row(-110)], captured_at="2026-12-26T01:01:00+00:00")
+        on = oq.read_book_quotes("nfl", "2026-12-26")
+    assert len(off) == 1 and "game_state" not in off[0]
+    assert len(on) == 2 and on[0] == off[0]            # the earlier row is untouched
+    assert on[1]["game_state"]["p"] == 2 and on[1]["price"] == -110 and on[1]["line"] == 18.5
+    assert {k: v for k, v in on[1].items() if k != "game_state"}.keys() == off[0].keys()
