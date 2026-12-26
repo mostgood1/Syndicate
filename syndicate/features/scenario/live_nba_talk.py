@@ -144,6 +144,14 @@ def q4_minutes_factor(period: int, mins_left: float, margin: int) -> float:
     return 1.0 - portion * weight * (1.0 - f)
 
 
+# Points calibration, fitted on the earlier 70% of 1,913 recorded games (starters, end of the third quarter) and checked on the later 30% (5,869 starter-games):
+# a starter's points per minute so far is pulled toward the starters' average (0.532 a minute) with the weight of 45 minutes, and fourth-quarter scoring runs below the
+# first three quarters' pace (x0.825 within 8 points, x0.936 otherwise). Out of sample, Brier for 3+ points 0.245 -> 0.226; 2+ 0.248 -> 0.229; 4+ 0.225 -> 0.211; 5+ 0.200 -> 0.189.
+PTS_RATE_STARTER = 0.532
+PTS_SHRINK_MIN = 45.0
+PTS_Q4_SCALE = (0.825, 0.936)
+
+
 def leg_status(leg: dict, w: dict, override: dict | None = None) -> dict:
     """Where one leg stands and its chance of landing from here. {state: done|dead|live|unknown, actual, need, p, mu, why[], basis}"""
     st, pl = w["state"], w["players"].get(leg["key"])
@@ -202,8 +210,12 @@ def leg_status(leg: dict, w: dict, override: dict | None = None) -> dict:
         recent = pl["recent"].get(stat)
         prior = (recent / 30.0) if recent else None
         k = 12.0
+        if prior is None and stat == "pts" and pl.get("starter"):
+            prior, k = PTS_RATE_STARTER, PTS_SHRINK_MIN          # no history on the card: a starter's points rate is pulled toward the starters' average
         rate = (act + (prior * k if prior is not None else 0.0)) / (float(mp) + (k if prior is not None else 0.0))
         mu_rate = rate * M
+        if stat == "pts" and period >= 3:
+            mu_rate *= PTS_Q4_SCALE[0 if abs(margin) <= 8 else 1]
     mu_card = None
     if pl["proj"].get(stat) is not None:
         mu_card = max(pl["proj"][stat] - act, 0.0)

@@ -228,3 +228,13 @@ def test_hedge_lines_leave_no_gap():
     assert H.same_line_hedge("over", 17.5) == {"side": "under", "line": 17.5}
     t = H.lock_in_table(20, 7.75, 0.2, (-110,))
     assert abs(t["rows"][0]["hedge"] - 20 * 7.75 / (1 + 100 / 110)) < 1e-6
+
+
+def test_close_game_points_chance_matches_the_recorded_table():
+    # recorded: starters with 14-18 points and 22-28 minutes after three quarters, trailing 4-8: 62% to get 3+ in the fourth (n=307); within 3: 62%
+    w = world(period=3, clock=1, home=60, away=68, towns_pf=2, towns_pts=16)
+    w["players"]["karl anthony towns"]["min"] = 25
+    leg = {"key": "karl anthony towns", "stat": "pts", "side": "over", "line": 18.5, "player": "Towns"}
+    p = T.leg_status(leg, w)["p"]
+    assert 0.57 < p < 0.67
+    assert T.PTS_Q4_SCALE[0] < T.PTS_Q4_SCALE[1] < 1.0

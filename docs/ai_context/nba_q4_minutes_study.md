@@ -49,3 +49,14 @@ A starter who has been on the bench at the fourth-quarter tip and trails by 15+ 
 
 - `Q4_LEAD_FACTOR`: remaining fourth-quarter minutes scale by the size of the lead, either side (1.0 up to 8, 0.91 at 11.5, 0.62 at 15, 0.55 at 22+); in the third quarter the lead counts half. A starter on the bench with 6+ minutes left gets x0.92 (6.6 vs 7.2 average minutes).
 - Check on the 18,852 rows (assumed share .75, rate = Q1-3 points / 26 minutes): mean chance of 3+ against what happened: trail 15+ 53% before, 34% after, 35% actual; lead 15+ 63% before, 42% after, 34% actual; within 3 58% vs 50% actual (the rate-based chance is still about 8 points optimistic in close games). Brier 0.271 before, 0.247 after.
+
+## Calibration of the points chance (fit on the earlier 70% of games, checked on the later 30%)
+
+Rows: starters with 6+ minutes in the first three quarters (12,951 fit, 5,869 test; games in file order, which is season order). Rate this game alone was too sure of itself for high scorers and too low for low scorers (regression to the mean), and the fourth quarter runs below the first three quarters' pace.
+
+- Points per minute is pulled toward the starters' average (0.532 a minute) with the weight of 45 minutes (used only when the card has no history of his own).
+- Fourth-quarter pace multiplier fitted at 0.825 within 8 points and 0.936 otherwise.
+
+Out of sample (later 30%), Brier before to after: 3+ points 0.245 to 0.226; 2+ 0.248 to 0.229; 4+ 0.225 to 0.211; 5+ 0.200 to 0.189. Mean chance of 3+ by lead after the fix, against actual: trail 15+ 32% vs 31%, trail 9-14 50% vs 46%, trail 4-8 51% vs 50%, within 3 51% vs 50%, lead 4-8 52% vs 53%, lead 9-14 51% vs 49%, lead 15+ 35% vs 36%.
+
+Tonight's case restated at the end of the third (down 8, 16 points, 25 minutes, 2 fouls, needs 3): 75.5% with the old minutes and raw rate, 61.5% now. Recorded starters with 14-18 points and 22-28 minutes, trailing 4-8: 61.9% got 3+ (n=307); within 3: 62.2%.

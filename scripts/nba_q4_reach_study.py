@@ -41,6 +41,8 @@ def rows_for(evts):
     start |= {p for p, v in first.items() if v == "seen"}
     side_of, pts3, pts4, ptsq = {}, {}, {}, {}
     on = set(start)
+    t13 = {p: 0.0 for p in start}
+    sec13 = {}
     t_on = {}
     sec4 = {}
     last_t = {}
@@ -51,17 +53,24 @@ def rows_for(evts):
         el = e.get("elapsed") or 0.0
         if per >= 4 and not q4_open:
             q4_open = True
+            for p, t in list(t13.items()):
+                sec13[p] = sec13.get(p, 0.0) + max(0.0, 36 * 60.0 - t)
+            t13.clear()
             q4_start = 36 * 60.0
             t_on = {p: q4_start for p in on}
             q3_end = on.copy()
             q3_lead = None
         if e.get("kind") == "substitution":
             for p in e.get("sub_out") or []:
+                if per <= 3 and p in t13:
+                    sec13[p] = sec13.get(p, 0.0) + max(0.0, el - t13.pop(p))
                 if q4_open and per == 4 and p in t_on:
                     sec4[p] = sec4.get(p, 0.0) + max(0.0, el - t_on.pop(p))
                 on.discard(p)
             for p in e.get("sub_in") or []:
                 on.add(p)
+                if per <= 3:
+                    t13[p] = el
                 if q4_open and per == 4:
                     t_on[p] = el
         pts = e.get("points") or 0
@@ -91,7 +100,7 @@ def rows_for(evts):
             continue
         lead = lead_h if s == "home" else -lead_h
         out.append({"player": p, "side": s, "lead_q3": lead, "pts_q3": pts3.get(p, 0), "pts_q4": pts4.get(p, 0), "q4_min": round(sec4.get(p, 0.0) / 60, 2),
-                    "starter": int(p in start), "on_q4_start": int(p in (q3_end or ()))})
+                    "q13_min": round(sec13.get(p, 0.0) / 60, 2), "starter": int(p in start), "on_q4_start": int(p in (q3_end or ()))})
     return out
 
 
@@ -101,7 +110,7 @@ def main():
     a = ap.parse_args()
     n = 0
     with open(a.out, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["game", "player", "side", "lead_q3", "pts_q3", "pts_q4", "q4_min", "starter", "on_q4_start"], extrasaction="ignore")
+        w = csv.DictWriter(f, fieldnames=["game", "player", "side", "lead_q3", "pts_q3", "pts_q4", "q4_min", "q13_min", "starter", "on_q4_start"], extrasaction="ignore")
         w.writeheader()
         for g, evts in enumerate(games(sys.stdin)):
             for r in rows_for(evts):
