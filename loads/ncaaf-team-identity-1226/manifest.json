@@ -1,0 +1,20 @@
+{
+  "name": "ncaaf-team-identity-1226",
+  "base_commit": "03025d2643013bc00716d0f56a5f64a2f26310c2",
+  "overlays": {},
+  "betting_change": false,
+  "files": [
+    {
+      "path": "syndicate/features/ncaaf/cards.py",
+      "new_sha256": "36aa19a7030df11981a8165bace2ae025b5b0e487d9c0136ac504dc926fcae12",
+      "live_sha256": "4f752318cb300eb787b11896faacaedb92be722d8a8a20e277d2e4cf857f8f36",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "The refresh-worker publishes the rail chips through this file, which is the point of the change: it reads the team registry and team branding from the data root (checkout as fallback) so a card gets its ESPN team id and the live-state join can match. It writes nothing, changes no model input (roster, transfers, returning production and coach files are untouched) and prints one named line if a file is missing.",
+      "worker_test": "tests/test_load_ncaaf_identity_worker_safety.py::test_the_new_path_helper_only_reads_and_only_serves_the_two_identity_snapshots"
+    }
+  ]
+}
