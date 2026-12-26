@@ -7,6 +7,16 @@
 > 2026-11-24 08:30:37Z (`python scripts/betting_change.py clock`); every betting change loaded in a window restarts it.
 > After 12-08, betting changes are FROZEN until the gate reads (see 1). Re-read this block against `betting_change.py window` and the item's own STATUS line before acting on it.
 
+### 0. Football dated reads `[2026-12-26, owner: football, no item id yet]`
+
+- **12-29** NFL rushing legs prereg `006bd36ae`: `cs_cross_rush.py` on the fleet cheatsheets_cross copy; 4 graded legs so far, expect "no build".
+- **12-29** NCAAF midweek over-lean (H-mid), `findings_2026-12-23_ncaaf_midweek_over_lean_preregistration.md`; college props lane `ncaaf-props-owner`.
+- **01-05** `scripts/read_ncaaf_pregame_vs_close.py` (extract, then grade; needs the NCAAF team registry copied from the fleet). Grading owns the college totals reads 01-05 and 01-20.
+- **01-05** LOAD YES list: `SYNDICATE_NFL_TOTAL_MARKET_ANCHOR` (default off; betting change).
+- **01-12 or after** NFL close-game Phase B (#879) final read; scripts not on the laptop (see the closegame study findings).
+- **01-15, 01-16** re-check home and away on playoff games (PR 305 reversed-pair fix has never run on a live game).
+- After each NFL slate: re-run `scripts/replay_nfl_live_spread_total.py`; watch the spread 5-15 min cell.
+
 ### 1. The 12-08 window batch (`.syndicate/window_2026-12-08_batch.md`, lane `window-1208-batch`)
 
 - The ask task `window-ask-1207` (Mon 12-07 2:00 PM CST, backup 6:00 PM) collects the user's `LOAD YES` lines.
