@@ -97,8 +97,18 @@ def leg_status(leg: dict, w: dict, idx=None) -> dict:
     return out
 
 
+SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"}
+
+
+def last_name(name: str) -> str:
+    parts = name.split()
+    while len(parts) > 1 and parts[-1].lower() in SUFFIXES:
+        parts.pop()
+    return parts[-1]
+
+
 def leg_text(leg: dict) -> str:
-    last = leg["player"].split()[-1]
+    last = last_name(leg["player"])
     if leg["side"] == "over":
         return f"{last} {int(math.floor(leg['line'])) + 1}+ {LABEL[leg['stat']]}"
     return f"{last} under {leg['line']:g} {LABEL[leg['stat']]}"
@@ -228,6 +238,8 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     tot = parse_total(tl, state)
     if tot and not legs:
         return {"intent": "total", "text": t, "price": price, **tot}
+    if AP.unpriced(tl):
+        return {"intent": "no_price", "market": AP.unpriced(tl), "text": t}
     special = AP.first(tl) if not legs else None
     if special in ("cashout", "watch", "needs", "rank"):
         return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch", "rank": special == "rank", "ask": tl}
@@ -479,12 +491,10 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
         lines.append(f"{names[k]} ({round(b['prob'] * 100)}%): {pct(pb)}, fair {LT.fair_line(pb)}")
     out.append({"type": "text", "text": "Next drive ends in " + "; ".join(lines) + "."})
     if bet.get("price") is not None:
-        exp = flip(nd["after_expected"])
-        out.append({"type": "text", "text": ("Before or after: the bet is worth the most if the drive ends in nothing and the least if it scores, and the book moves the line to about the fair lines above once it does. "
-                    f"Bet now only if your {fmt_price(bet['price'])} is better than the average of those lines; on these numbers it is {'better' if now * dec_of(bet['price']) - 1 >= 0.03 else 'not clearly better'}. Waiting costs you the early price if the drive is empty and saves you if it scores.")})
+        out.append({"type": "text", "text": ("What the drive does to the line: the bet is worth the most if it ends in nothing and the least if it scores, and the book reposts to about those fair lines. "
+                    f"Whether your {fmt_price(bet['price'])} is a good price is the 'worth betting / about fair / bad price' line above. Betting just before a drive is not an edge by itself: past games show no gain from timing it, and the vig takes it.")})
     b_empty, b_td = flip(nd["branches"]["empty"]["p"]), flip(nd["branches"]["td"]["p"])
     other = 'over' if side == 'under' else 'under'
-    out.append({"type": "text", "text": "After nothing or a field goal the book's new line has been fair in past games. After a touchdown the first reposted line has been about 1.4 points low and closes within minutes; whether that can be bet is untested."})
     out.append({"type": "text", "text": f"After it: if nothing happens, keep it ({pct(b_empty)}). If it scores a touchdown it falls to {pct(b_td)}: that is when a cash-out above about {pct(b_td)} of the payout is worth taking, or you add the {other} at the new line."})
     out.append({"type": "text", "text": "The number uses past games at this clock and total only (field position changes how the drive ends, not the overall chance, which I measured and found adds almost nothing). " + LT.check_text() + (f" The game total is {total:g}" + (" (from our odds data)." if source == "odds" else " as you said." if source == "stated" else f": our odds data has no total for this game, so I assumed {total:g}. Tell me the real one ('total 44.5').") if True else "")})
     return out
@@ -499,6 +509,8 @@ def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dic
     head = game_line(w)
     if it == "total":
         return total_reply(intent, st, w), st, True
+    if it == "no_price":
+        return [{"type": "text", "text": AP.NO_PRICE_TEXT.format(m=intent["market"])}], st, True
 
     def ticket(legs, intro):
         bl, tn = legs_blocks(legs, w, idx)

@@ -159,3 +159,14 @@ def test_phrases_that_carry_a_price_are_read_for_what_they_ask():
     assert AP.first("what does it need now") == "needs" and AP.first("one leg left") == "needs"
     assert AP.first("get me a +500 ticket") == "build" and AP.asks_of("i need 3 legs, +300") == {"n_legs": 3, "target": 300}
     assert AP.first("i got +300 with the boost") is None
+
+
+def test_unpriced_markets_are_said_plainly():
+    from syndicate.features.scenario import ask_phrases as AP
+    assert AP.first("is there value on Love 20+ completions") == "noprice" and AP.unpriced("both teams to score and corners") == "both teams to score"
+    assert AP.unpriced("first half receiving yards for Watson") == "half and quarter player props" and AP.unpriced("Watson 3+ catches") is None
+    from syndicate.features.scenario import live_nfl_talk as N
+    it = N.understand("price on Love 25+ completions?", N.new_state(), {"event": {"home": "Chicago Bears", "away": "Green Bay Packers"}, "state": {"period": 1, "clock_seconds": 600, "home_pts": 0, "away_pts": 0}, "players": {}})
+    assert it["intent"] == "no_price"
+    b, _, ok = N.reply(it, N.new_state(), {"event": {"home": "Chicago Bears", "away": "Green Bay Packers"}, "state": {"period": 1, "clock_seconds": 600, "home_pts": 0, "away_pts": 0}, "players": {}})
+    assert ok and "don't collect prices for NFL completions" in b[0]["text"]
