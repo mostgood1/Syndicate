@@ -322,3 +322,13 @@ def test_the_age_of_the_feed_is_on_the_answer():
     from datetime import datetime
     t0 = datetime.fromisoformat("2026-12-26T03:00:00+00:00").timestamp()
     assert N.feed_age(e, now=t0 + 12) == " Feed 12 s old." and "min old" in N.feed_age(e, now=t0 + 300)
+
+
+def test_hedge_after_a_ticket_and_a_total_bet_still_reads_as_a_hedge_on_the_total():
+    w = _total_world(clock=600)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    _, _, st, _ = say("build me a live parlay for Packers Bears", st, w)
+    _, _, st, _ = say("i took under 37.5 at -125", st, w)
+    _, _, st, _ = say("i have $125 on it", st, w)
+    it, t, st, ok = say("hedge? the over is +130", st, w)
+    assert it["intent"] == "hedge" and "Full hedge, $98" in t

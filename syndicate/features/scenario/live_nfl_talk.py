@@ -160,7 +160,7 @@ def feed_age(e: dict, now: float | None = None) -> str:
         return ""
     if age < 0:
         return ""
-    return f" Feed {int(age)} s old." if age < 90 else f" Feed {age / 60:.0f} min old: check it is still updating."
+    return f" Feed {int(age)} s old." if age < 90 else f" Feed {age / 60:.0f} min old: the game may have moved since, so check it is still updating."
 
 
 def numbers(legs: list[dict], w: dict, idx=None) -> dict:
@@ -292,7 +292,7 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     game = {"home": w["event"]["home"], "away": w["event"]["away"], "home_abbr": nfl_abbr_for(w["event"]["home"]), "away_abbr": nfl_abbr_for(w["event"]["away"])}
     legs = [l for l in TT.parse_legs(t, team_abbrs, game) if l["kind"] == "player"]
     placed = re.search(r"\b(i played|i placed|i bet|i took|i got|played|placed)\b", tl)
-    if (state or {}).get("tbet") and not (state or {}).get("legs") and not legs and re.search(r"\b(hedge|hedging|hedged|cash ?out|cashout|middle|get out|exit)\b", tl):
+    if (state or {}).get("tbet") and (not (state or {}).get("legs") or re.search(r"\b(over|under|total|other side|opposite)\b", tl)) and not legs and re.search(r"\b(hedge|hedging|hedged|cash ?out|cashout|middle|get out|exit)\b", tl):
         om = re.search(r"\b(over|under|o|u)\s?(\d{2}(?:\.\d)?)\b", tl)
         return {"intent": "hedge", "price": price, "opp_line": float(om.group(2)) if om else None, "text": t}
     tot = parse_total(tl, state)
