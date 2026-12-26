@@ -1457,6 +1457,10 @@ HOT_ARTIFACT_PATTERNS: tuple[str, ...] = (
     # these DO go to disk, and then the allowlist is what publishes them.
     # Inert on Render, load-bearing off it.
     "live/nhl_live_lens.json",
+    # Game id map (ESPN id / odds event id / Kalshi milestone id per game), written by the refresh worker when
+    # SYNDICATE_GAME_ID_MAP=1 (default off); web only reads it.
+    "live/game_id_map.csv",
+    "live/game_id_map.meta.json",
     # `soccer`, `nfl` and `ncaaf` publish a live-lens snapshot and are absent
     # from this list. THAT IS NOT A CROSSING GAP, and the 2026-09-23 note here
     # that implied it was has been corrected: by the routing above they cross
