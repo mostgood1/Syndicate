@@ -52,7 +52,7 @@ def _row(**overrides):
         "side": "over",
         "quote": {"price": 105, "bookmaker": "prophetx"},
         "ev_pct": 4.7,
-        "model_edge_pct": None,
+        "model_edge_pct": 3.2,
         "score": {"score": 4.28, "price_reliability": 1.0},
         "game_state": "scheduled",
         "is_live": False,
@@ -97,19 +97,45 @@ def test_a_delayed_or_warmup_game_is_not_refused_on_the_clock(monkeypatch, state
     assert _plan(_row(game_state=state))["totals"]["positions"] == 1
 
 
-def test_a_row_that_reads_live_is_left_to_the_in_play_gates(monkeypatch):
+LIVE_PROJECTION = {"basis": "live_resim", "live_prob_over": 0.6}
+
+
+def test_a_live_model_view_is_left_to_the_in_play_gates(monkeypatch):
     monkeypatch.setenv("SYNDICATE_PORTFOLIO_REFUSE_STARTED_GAME", "on")
-    plan = _plan(_row(game_state="live", is_live=True, market_state="live", model_edge_pct=3.2))
-    assert "game_started" not in plan["refusals"]
+    row = _row(game_state="live", is_live=True, market_state="live", projection=LIVE_PROJECTION)
+    assert pc._sim_view_of(row)["sim_view"].startswith("live_")
+    assert "game_started" not in _plan(row)["refusals"]
 
 
-def test_a_grid_live_flag_over_a_stuck_state_text_is_not_pregame(monkeypatch):
+def test_a_pregame_model_view_on_a_game_the_grid_reads_live_is_refused(monkeypatch):
+    # The Virginia-Northwestern shape: the grid says live, the model view is the pregame one.
     monkeypatch.setenv("SYNDICATE_PORTFOLIO_REFUSE_STARTED_GAME", "on")
-    plan = _plan(_row(game_state="scheduled", is_live=False, market_state="live"))
-    assert "game_started" not in plan["refusals"]
+    monkeypatch.setattr(pc, "_utcnow", lambda: BEFORE)  # the clock alone would not refuse it
+    row = _row(game_state="live", is_live=True, market_state="live")
+    assert not pc._sim_view_of(row)["sim_view"].startswith("live_")
+    assert _plan(row)["refusals"] == {"game_started": 1}
 
 
-def test_an_unreadable_kickoff_is_not_treated_as_started(monkeypatch):
+def test_a_grid_live_flag_over_a_stuck_state_text_is_refused_with_a_pregame_view(monkeypatch):
+    monkeypatch.setenv("SYNDICATE_PORTFOLIO_REFUSE_STARTED_GAME", "on")
+    monkeypatch.setattr(pc, "_utcnow", lambda: BEFORE)
+    assert _plan(_row(game_state="scheduled", market_state="live"))["refusals"] == {"game_started": 1}
+
+
+def test_a_delayed_game_the_grid_reads_live_is_still_refused(monkeypatch):
+    monkeypatch.setenv("SYNDICATE_PORTFOLIO_REFUSE_STARTED_GAME", "on")
+    assert _plan(_row(game_state="Delayed", market_state="live"))["refusals"] == {"game_started": 1}
+
+
+@pytest.mark.parametrize("edge", [None])
+def test_a_row_with_no_model_view_is_not_this_rules_business(monkeypatch, edge):
+    monkeypatch.setenv("SYNDICATE_PORTFOLIO_REFUSE_STARTED_GAME", "on")
+    row = _row(model_edge_pct=edge)
+    assert pc._sim_view_of(row)["sim_view"] in ("none", "unpriced")
+    assert pc._refuses_started_game(row, now=AFTER) is False
+
+
+def test_an_unreadable_kickoff_with_no_grid_signal_is_not_treated_as_started(monkeypatch):
     monkeypatch.setenv("SYNDICATE_PORTFOLIO_REFUSE_STARTED_GAME", "on")
     for value in (None, "", "not a time"):
         assert _plan(_row(commence_time=value))["totals"]["positions"] == 1

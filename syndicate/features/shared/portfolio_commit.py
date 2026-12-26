@@ -720,30 +720,44 @@ def _utcnow() -> datetime:
 
 
 def _refuses_started_game(row: Mapping[str, Any], *, now: datetime | None = None) -> bool:
-    """True for a row priced as PREGAME whose own kickoff time has already passed.
+    """True for a row carrying a PREGAME MODEL VIEW on a game that has started by ANY signal.
 
-    The live Kalshi and Polymarket order builders refuse on this same clock (`_refuse_after_commence`); the plan
-    did not, so a PAPER position, and a row on the board, could be written against a game under way whenever the
-    row's state text said pregame. Measured 2026-12-23 (after-tip audit): no live order after tip-off, 5 paper
-    rows after it. A card stuck on "scheduled" while the grid reads live is the way in.
+    Started means the grid says so (`market_state == "live"`, `is_live`, or a live game state) OR the row's own
+    kickoff has passed. Pregame model view means the board's `sim_view` is not a `live_*` verdict: the sim that
+    produced the edge priced the game as it stood before kickoff, so the edge describes a state of the game that no
+    longer exists. The grid saying live does NOT excuse it: a pregame verdict on a live game is the case to stop
+    (the 12-26 Virginia-Northwestern shape), and `in_play_market_fair` never sees it because it only judges rows with
+    no model edge.
+
+    The live Kalshi and Polymarket order builders refuse on the kickoff clock (`_refuse_after_commence`); the plan
+    did not. Measured 2026-12-26 over 10-03..now, ledger de-duplicated: 14,949 paper orders carried a pregame sim
+    verdict after kickoff.
 
     What this does NOT refuse, on purpose:
-      * a row that reads live by ANY signal (`market_state`, `is_live`, or the game state), because live betting is
-        a feature with its own gates (`in_play_market_fair`, `key_player_out`);
-      * a delayed or warm-up game, whose kickoff time passes before it starts and whose pregame price still holds;
-      * a row with no readable `commence_time`: an unreadable clock is not evidence a game began (the live order
-        builder is stricter and refuses `commence_unknown`).
-    Every sport: nothing here is sport-specific.
+      * a row whose model view is LIVE (`live_agrees` / `live_disagrees` / `live_contradicts`): real live betting,
+        left to its own gates (`in_play_market_fair`, `key_player_out`);
+      * a row with NO model view (`unpriced` / `none`): not a pregame verdict, and the market-fair in-play cells are
+        deliberate; `in_play_market_fair` owns them;
+      * a delayed or warm-up game on the CLOCK signal alone: its kickoff time passes before it starts and its pregame
+        price still holds (a grid-live signal still counts);
+      * a row with no readable `commence_time` and no grid signal.
+    Every sport: nothing here is sport-specific. A game rescheduled later that still carries its old
+    `commence_time` is refused, the safe direction.
     """
     from syndicate.features.shared.opportunity_gate import _kickoff_has_passed, game_state_of
 
     market_state = str(row.get("market_state") or "").strip().lower()
-    if market_state == "live" or row.get("is_live") is True or game_state_of(row) == "live":
+    grid_live = market_state == "live" or row.get("is_live") is True or game_state_of(row) == "live"
+    if not grid_live:
+        state_text = str(row.get("game_state") or row.get("status_display") or row.get("status_context") or "").lower()
+        if any(word in state_text for word in _NOT_YET_STARTED_WORDS):
+            return False
+        if not _kickoff_has_passed(row, now=now or _utcnow()):
+            return False
+    view = str(_sim_view_of(row).get("sim_view") or "")
+    if not view or view in ("unpriced", "none") or view.startswith("live_"):
         return False
-    state_text = str(row.get("game_state") or row.get("status_display") or row.get("status_context") or "").lower()
-    if any(word in state_text for word in _NOT_YET_STARTED_WORDS):
-        return False
-    return _kickoff_has_passed(row, now=now or _utcnow())
+    return True
 
 
 def sizing_basis_of(row: Mapping[str, Any]) -> str:
