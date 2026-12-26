@@ -198,3 +198,22 @@ def test_tonights_under_replay_stake_hedge_and_cash_out_in_dollars():
     rec = st["tbet"]["rec"]["text"]
     it, t2, st, ok = say("hedge?", st, _total_world(clock=224))                      # a drive later: same score and price, same advice
     assert st["tbet"]["rec"]["text"] == rec
+
+
+def test_best_price_across_books_comes_first_with_its_age():
+    lt = {"line": 37.5, "over": 130, "under": -150, "age_s": 20, "book": "fanatics",
+          "books": [{"book": "fanduel", "line": 37.5, "over": 122, "under": -140, "age_s": 40}, {"book": "fanatics", "line": 37.5, "over": 105, "under": -125, "age_s": 20},
+                    {"book": "old", "line": 37.5, "over": 300, "under": -400, "age_s": 900}, {"book": "other", "line": 38.5, "over": 140, "under": -160, "age_s": 10}]}
+    t = N.best_price_text(lt, "over", 37.5)
+    assert "+122 at fanduel (40 seconds old)" in t and "old" not in t.split("Others:")[-1] and "other" not in t
+    assert N.best_price_text(None, "under", 37.5) is None
+
+
+def test_total_is_updates_a_logged_bet_and_a_different_total_starts_a_new_one():
+    w = _total_world(clock=600)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    _, _, st, _ = say("i took under 37.5 at -125", st, w)
+    it, t, st, ok = say("total is 37.5", st, w)
+    assert it["intent"] == "total" and st["tbet"]["kind"] == "g" and st["tbet"]["mkt"]["line"] == 37.5 and ok
+    it, t, st, ok = say("thoughts on 1H total", st, w)
+    assert "Which total" in t and st["tbet"].get("line") is None and st["tbet"].get("stake") is None

@@ -402,7 +402,14 @@ def _live_total_lines(event_id: str) -> dict:
             if not v.get("fresh") or v.get("line") is None:
                 continue
             age = (datetime.now(timezone.utc) - datetime.fromisoformat(str(v["at"]).replace("Z", "+00:00"))).total_seconds() if v.get("at") else None
-            out[k] = {**v, "age_s": age}
+            now = datetime.now(timezone.utc)
+            bks = []
+            for b in v.get("books") or []:
+                try:
+                    bks.append({**b, "age_s": (now - datetime.fromisoformat(str(b["at"]).replace("Z", "+00:00"))).total_seconds()})
+                except Exception:  # noqa: BLE001
+                    continue
+            out[k] = {**v, "age_s": age, "books": bks}
         return out
     except Exception:  # noqa: BLE001
         return {}
