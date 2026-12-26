@@ -16,6 +16,7 @@ from typing import Any
 
 from syndicate.features.scenario.live_nba_sources import nk
 from syndicate.features.scenario import ask_phrases as AP
+from syndicate.features.scenario import hedge as HG
 
 STATS = {"pts": ("points", "pts"), "reb": ("rebounds", "reb"), "ast": ("assists", "ast"), "threes": ("threes", "threes"), "pra": ("points + rebounds + assists", "PRA"),
          "pr": ("points + rebounds", "P+R"), "pa": ("points + assists", "P+A"), "ra": ("rebounds + assists", "R+A")}
@@ -118,6 +119,31 @@ def blowout_factor(margin: int, mins_left: float) -> float:
     return 1.0
 
 
+# Fourth-quarter minutes by the team's lead after three quarters. Measured on 1,913 recorded games (18,852 starter-games), average fourth-quarter minutes:
+# within 3: 7.2, lead/trail 4-8: 7.1, 9-14: 6.5, 15+: 4.3-4.4 (the leading AND the trailing side sit their starters). Ratio to a close game below.
+Q4_LEAD_FACTOR = ((8.0, 1.0), (11.5, 0.91), (15.0, 0.62), (22.0, 0.55))
+
+
+def q4_lead_factor(margin_abs: float) -> float:
+    pts = Q4_LEAD_FACTOR
+    if margin_abs <= pts[0][0]:
+        return 1.0
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if margin_abs <= x1:
+            return y0 + (y1 - y0) * (margin_abs - x0) / (x1 - x0)
+    return pts[-1][1]
+
+
+def q4_minutes_factor(period: int, mins_left: float, margin: int) -> float:
+    """Share of his normal remaining minutes he keeps, given the lead and how much of what is left is the fourth quarter. Late in the third the lead counts half."""
+    if period < 3 or mins_left <= 0:
+        return 1.0
+    f = q4_lead_factor(abs(margin))
+    portion = min(mins_left, 12.0) / mins_left
+    weight = 1.0 if period >= 4 else 0.5
+    return 1.0 - portion * weight * (1.0 - f)
+
+
 def leg_status(leg: dict, w: dict, override: dict | None = None) -> dict:
     """Where one leg stands and its chance of landing from here. {state: done|dead|live|unknown, actual, need, p, mu, why[], basis}"""
     st, pl = w["state"], w["players"].get(leg["key"])
@@ -165,7 +191,9 @@ def leg_status(leg: dict, w: dict, override: dict | None = None) -> dict:
         share = 0.7
     if period >= 4 and abs(margin) <= 8 and mp is not None and float(mp) >= 20:
         share = min(0.97, share * CLOSE_Q4_BUMP)             # in a close fourth quarter the regulars play more than their game average
-    M = share * R * foul_factor(pf, period, R) * blowout_factor(margin, R)
+    M = share * R * foul_factor(pf, period, R) * min(blowout_factor(margin, R), q4_minutes_factor(period, R, margin))
+    if period >= 4 and R >= 6 and pl.get("on") is False:
+        M *= 0.92                    # measured: a starter on the bench with 6+ minutes left gets 6.6 fourth-quarter minutes against 7.2 for all (1,913 games)
     if (override or {}).get("fouls"):
         M *= 0.8
     # his rate
@@ -703,7 +731,9 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         if not legs:
             return [{"type": "text", "text": head + " No ticket yet. Ask for legs, for example 3 legs at +300."}], st, True
         bl, tn = legs_blocks(legs, w, st)
-        out = [{"type": "text", "text": head + (" " + note if note else "")}] + bl
+        opp = parse_price(intent.get("text") or "").get("price") if re.search(r"hedg|under|over|other side|opposite", (intent.get("text") or "").lower()) else None
+        lock = lock_in_blocks(st, tn, w, legs, opp)
+        out = [{"type": "text", "text": head + (" " + note if note else "")}] + lock + bl
         if tn["joint"] is not None:
             msg = f"Ticket: about {pct(tn['joint'])}."
             pl = st.get("placed")
@@ -739,6 +769,28 @@ def rank_text(legs: list[dict], statuses: list[dict], ask: str) -> str | None:
     worst = bool(re.search(r"weak|worst|risk|drop|cut|ditch|worry", ask))
     a, b = (lo, hi) if worst else (hi, lo)
     return f"{'Weakest' if worst else 'Strongest'} still open: {leg_text(a[0])} at {pct(a[1])}; {'strongest' if worst else 'weakest'} is {leg_text(b[0])} at {pct(b[1])}. Dropping a leg raises the ticket's chance but lowers the payout, and I haven't tested that trade."
+
+
+def lock_in_blocks(st: dict, tn: dict, w: dict, legs: list[dict], opp_price: int | None = None) -> list[dict]:
+    """One leg left on a ticket the person has priced and staked: lead with locking in profit (fair cash-out, exact hedge stake) before riding. Same line only."""
+    pl = st.get("placed") or {}
+    if not pl.get("dec") or not pl.get("stake") or tn.get("joint") is None:
+        return []
+    live = [(l, s) for l, s in zip(legs, tn["statuses"]) if s["state"] == "live"]
+    others = [s for s in tn["statuses"] if s["state"] != "live"]
+    if len(live) != 1 or any(s["state"] != "done" for s in others) or not others:
+        return []
+    l, s = live[0]
+    stake, dec = float(pl["stake"]), float(pl["dec"])
+    chance = HG.usable_chance(tn["joint"], None)
+    prices = (opp_price,) if opp_price else (-110, -130, -150)
+    t = HG.lock_in_table(stake, dec, chance, prices)
+    hl = HG.same_line_hedge(l["side"], l["line"])
+    out = [f"One leg left ({leg_text(l)}), so lock in profit first: the ticket pays ${t['payout']:,.0f} on ${stake:g}, and my fair cash-out is about ${t['fair']:,.0f} ({pct(chance)} to land). A cash-out offer below that is a bad sell."]
+    rows = "; ".join(f"{HG.money_price(r['opp'])}: ${r['hedge']:,.0f} locks {HG.money(r['locks'])}" for r in t["rows"])
+    out.append(f"Exact hedge, the {hl['side']} {l['line']:g} on {l['player']} (same line, so there is no result where both bets lose): {rows}." + ("" if opp_price else " Tell me the price you see and I'll use it."))
+    out.append("Taking at least half the hedge is worth it when it locks a profit; riding the last leg is the choice that keeps the whole payout.")
+    return [{"type": "text", "text": x} for x in out]
 
 
 def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
@@ -799,4 +851,4 @@ def follow(state: dict, w: dict | None) -> tuple[list[dict], dict]:
         return [], st
     live = [s for s in tn["statuses"] if s["state"] == "live"]
     extra = f" Ticket now about {pct(tn['joint'])}." if tn["joint"] is not None and live else ""
-    return [{"type": "text", "text": " ".join(news) + extra}], st
+    return [{"type": "text", "text": " ".join(news) + extra}] + lock_in_blocks(st, tn, w, legs), st
