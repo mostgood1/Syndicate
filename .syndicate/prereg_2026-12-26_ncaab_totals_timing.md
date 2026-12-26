@@ -36,3 +36,20 @@ A cell that PASSes goes to phase 2 on the probe-night book prices; only a pass T
 
 FRESHNESS PRIOR (written before looking): the existing exploratory read says the men's spread edge sits at state age < 120 s (+21.9 pp) vs older (+7.6 pp). For totals the time-block read showed
 no stable pattern except the last 4 minutes of the game (+16.8 pp, 122 flags, 81 games, discovery-only). I expect B to show the only sign; I expect A to show nothing.
+
+AMENDMENT 1 (2026-12-26 ~12:20 PM CST, before any outcome was read): Amyn's two 5:00-left reads, registered word for word as rules B1 and B2 (first two rules for spot B).
+  B1  "5 mins left in the game, in blowouts, tend to be best unders plays."
+  B2  "5 mins left in the game, close games, tend to be best overs plays - esp with teams in the bonus."
+  CUT-OFFS fixed now, from the FLOOR only (never from bet results):
+   * Close = margin <= 5 at the spot (fixed, not fitted). 
+   * Blowout margin M = the smallest margin in {12, 15, 18, 20} at which points scored in the next 5:00 per game minute is at least 15% below the all-margin average,
+     measured on the 2025-26 ESPN play-by-play corpus (final 5:00 of regulation, all games with a margin at the 5:00 mark). If none qualifies, B1 is REPORTED AS NOT SUPPORTED on the floor and goes no further.
+   * Bonus: a team is in the bonus at 7+ team fouls in the half, double bonus at 10+ (ESPN men's rule); B2 is reported with both teams out, one team in, both teams in.
+   * B2 also reports both teams' free-throw % (season to date, split at the median), and the trailing team's fouls in the last 3:00 before the spot (split 0-1 / 2+).
+  TWO QUESTIONS, ANSWERED SEPARATELY for each of B1 and B2:
+   Q1 ON THE FLOOR (needs only play-by-play, answered first, on the 2025-26 corpus): do those games score less (B1) / more (B2) in the remaining 5:00 than the clock alone says, by how many points,
+      over how many games? "The clock alone" = the game's own points per minute from tip to the spot, times the minutes left, adjusted for nothing else. Interval by game.
+   Q2 IN THE PRICE: over/under results against the real next DraftKings (full-game totals) price from `tracking/book_quotes` (this is real per-book data: DraftKings full, first-half and second-half totals, Fanatics full only, 12-08..12-21),
+      after the vig of the price actually quoted; and the same at 7:00, 6:00, 4:00 and 3:00 left and at larger margins, to see whether an earlier minute or bigger margin gets ahead of the line.
+      Quote cadence is coarse (median gap 92 s full, 225 s first half, p90 5-6 min), so "next real price" can be minutes after the spot; it is reported with its gap, and the 15-45 s version waits for the probe nights.
+  The 37 hypotheses become 39 (B1, B2 added to the count); Benjamini-Hochberg q = 0.10 is run over 39.
