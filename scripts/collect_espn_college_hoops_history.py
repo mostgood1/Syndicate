@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import http.client
 import json
 import os
 import sys
@@ -65,8 +66,8 @@ def fetch(url: str, pause: float) -> dict | None:
             if exc.code in (403, 429):
                 raise Refused(f"HTTP {exc.code} for {url}") from exc
             last = f"HTTP {exc.code}"
-        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-            last = str(exc)
+        except (urllib.error.URLError, TimeoutError, ValueError, OSError, http.client.HTTPException) as exc:
+            last = f"{type(exc).__name__}: {exc}"
     print(f"[giving up on] {url}: {last}", flush=True)
     time.sleep(pause)
     return None
