@@ -89,6 +89,13 @@ def record_states(sport: str, states: Iterable[Mapping[str, Any]], read_at: floa
     if not enabled():
         return 0
     try:
+        from flask import has_request_context
+
+        if has_request_context():  # a web request never writes; only the workers keep the state
+            return 0
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         games: dict[str, dict] = {}
         for s in states or ():
             if not isinstance(s, Mapping):

@@ -76,3 +76,12 @@ def test_never_raises(root, monkeypatch):
     (root / "live").mkdir(exist_ok=True)
     (root / "live" / "game_clock_nfl.json").write_text("not json")
     assert q.stamp_rows("nfl", _rows()) == 0
+
+
+def test_web_request_never_writes(root, monkeypatch):
+    from flask import Flask
+
+    monkeypatch.setenv("SYNDICATE_QUOTE_GAME_CLOCK", "1")
+    with Flask(__name__).test_request_context("/"):
+        assert q.record_states("nfl", NFL) == 0
+    assert not (root / "live").exists()
