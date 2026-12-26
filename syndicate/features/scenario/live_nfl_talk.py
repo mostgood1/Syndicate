@@ -289,6 +289,8 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     special = AP.first(tl) if not legs else None
     if special in ("cashout", "watch", "needs", "rank"):
         return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch", "rank": special == "rank", "ask": tl}
+    if not legs and re.search(r"\b(?:live )?props?\b", tl) and not re.search(r"\b(parlay|sgp|ticket|legs?)\b", tl):
+        return {"intent": "props", "keys": keys, "text": t}
     if special == "replace":
         return {"intent": "swap", "keys": keys, "text": t}
     if special == "build":
@@ -297,7 +299,7 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     if legs and placed:
         return {"intent": "placed", "legs": legs, "price": price, "text": t}
     if legs and re.search(r"^(what|how|will|can|does|is|chance|odds)\b|\?\s*$", tl):
-        return {"intent": "ask_legs", "legs": legs, "text": t}
+        return {"intent": "ask_legs", "legs": legs, "price": price, "text": t}
     if legs:
         return {"intent": "set_legs", "legs": legs, "price": price, "text": t}
     wants = bool(re.search(r"\blegs?\b|\bsgp\b|\bticket\b|\bparlay\b|\bbuild\b|\bcatchers?\b|\bwhat does\b|\bneeds?\b", tl)) and not re.search(r"\b(got|paid|shows?|boost)\b", tl)
@@ -613,9 +615,23 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
     if it == "set_legs":
         st["legs"] = intent["legs"]
         return ticket(st["legs"], "Using these legs:"), st, True
+    if it == "props":
+        return props_reply(intent.get("keys") or [], w, idx), st, True
     if it == "ask_legs":
-        bl, _ = legs_blocks(intent["legs"], w, idx)
-        return [{"type": "text", "text": head}] + bl + [{"type": "text", "text": "A look only; your ticket is unchanged."}], st, True
+        legs = intent["legs"]
+        bl, tn = legs_blocks(legs, w, idx)
+        out = [{"type": "text", "text": head}]
+        fl = flow_lines(w, legs)
+        if fl:
+            out.append({"type": "text", "text": "Game script: " + " ".join(fl)})
+        out += bl
+        pr = (intent.get("price") or {}).get("price")
+        if len(legs) == 1 and tn["statuses"][0]["p"] is not None:
+            p1 = tn["statuses"][0]["p"]
+            out.append({"type": "text", "text": f"Price to beat: {fmt_price(american_of(1 / p1))} (our chance {pct(p1)})." + (
+                f" At {fmt_price(pr)} you need {pct(1 / dec_of(pr))}, so it is {'a good price' if p1 * dec_of(pr) - 1 >= 0.05 else 'about fair' if p1 * dec_of(pr) - 1 > -0.05 else 'too expensive'} ({(p1 * dec_of(pr) - 1) * 100:+.0f}% edge)." if pr is not None else " Tell me the price you see and I'll say if it beats that.")})
+        out.append({"type": "text", "text": "A look only; your ticket is unchanged."})
+        return out, st, True
     if it in ("placed", "price"):
         legs = intent.get("legs") or st.get("legs")
         if not legs:
@@ -686,6 +702,30 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
         tn = numbers(legs, w, idx)
         return [{"type": "text", "text": "\n".join(f"{leg_text(l)}: {s.get('basis') or '; '.join(s['why'])}" for l, s in zip(legs, tn["statuses"]))}], st, True
     return [{"type": "text", "text": MISS}], st, False
+
+
+def props_reply(keys: list[str], w: dict, idx=None, n: int = 5) -> list[dict]:
+    """Single live props: for the players with the most usage (or the ones named), the line nearest a 60% chance, with has/needs, why, and the price to beat."""
+    head = game_line(w)
+    pool = keys or [k for k, p in sorted(w["players"].items(), key=lambda kv: -((kv[1].get("tgt") or 0) + (kv[1]["actual"].get("car") or 0))) if (p.get("tgt") or 0) >= 3 or (p["actual"].get("car") or 0) >= 5][:n]
+    if not pool:
+        return [{"type": "text", "text": head + " It is too early for live props: nobody has enough catches or carries yet to price. Ask again after a few drives."}]
+    out = [{"type": "text", "text": head}]
+    fl = flow_lines(w, [{"player": w["players"][k]["name"], "stat": "rec"} for k in pool if k in w["players"]][:2], what_if=True)
+    if fl:
+        out.append({"type": "text", "text": "Game script: " + " ".join(fl)})
+    rows = []
+    for k, opts in _leg_options(w, pool, None, idx).items():
+        best = min(opts, key=lambda o: abs(o["_p"] - 0.6))
+        leg = {k2: v for k2, v in best.items() if k2 != "_p"}
+        s = leg_status(leg, w, idx)
+        u = usage_note(leg, w)
+        rows.append(f"{leg_text(leg)}: {need_text(leg, s)}" + (f"; {u}" if u else "") + f". About {pct(best['_p'])}; price to beat {fmt_price(american_of(1 / best['_p']))}.")
+    if not rows:
+        return [{"type": "text", "text": head + " I can't price those players: no stats for them in this game yet."}]
+    out.append({"type": "text", "text": "\n".join(rows)})
+    out.append({"type": "text", "text": "I don't have live book prices for these props, so 'price to beat' is our fair price: take a prop only at that price or better. Tell me the price you see ('Kincaid 7+ at +120') and I'll say if it clears it. Chances are from past games in the same spot and are not proven live yet."})
+    return out
 
 
 def stale_note(st: dict, w: dict, now: float | None = None) -> str | None:

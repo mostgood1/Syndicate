@@ -158,3 +158,19 @@ def test_total_is_a_live_line_statement_and_is_answered():
     w = N.world_from_box(GAME)
     it = N.understand("total is 37.5", N.new_state(), w)
     assert it["intent"] == "total" and it["line"] == 37.5 and it["kind"] == "g"
+
+
+def test_live_props_list_and_a_single_prop_with_a_typed_price():
+    w = N.world_from_box(GAME)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("best live props right now", st, w)
+    assert it["intent"] == "props" and ok and "price to beat" in t and "Game script:" in t
+    it, t, st, ok = say("is Watson 3+ good at +120", st, w)
+    assert it["intent"] == "ask_legs" and "Price to beat" in t and "At +120 you need 45%" in t
+
+
+def test_a_ticket_that_cannot_reach_the_payout_says_so_or_uses_fewer_legs():
+    w = N.world_from_box(GAME)
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith, +900", st, w)
+    assert ok and ("cannot reach" in t or "reaches" in t or "aimed at about +900" in t)

@@ -371,6 +371,13 @@ def _nfl_live_game(text: str, state: dict | None) -> dict | None:
         eid = ((state or {}).get("game") or {}).get("event_id")
         return next((g for g in _nfl_box_games() if g["event_id"] == eid), None)
     t = " " + re.sub(r"[^a-z ]", " ", (text or "").lower()) + " "
+    wants_props = bool(re.search(r"\b(live|in.?play|right now)\b", t)) and bool(re.search(r"\bprops?\b", t))
+    for g in games:
+        named = any((len(k.split()[-1]) >= 4 and f" {k.split()[-1]} " in t) for k in [re.sub(r"[^a-z ]", " ", str((p or {}).get("name") or "").lower()).strip() for p in (g.get("players") or [])] if k)
+        if named and not any(f" {n.split()[-1].lower()} " in t for gg in games for n in (gg["home"], gg["away"]) if gg is not g):
+            return g
+    if wants_props and games and not any(f" {n.split()[-1].lower()} " in t for g in games for n in (g["home"], g["away"])):
+        return games[0]
     for g in games:
         if all(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"])) or (re.search(r"\b(live|in.?play|right now|pass catchers?)\b", t) and any(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"]))):
             return g
