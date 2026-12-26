@@ -50,3 +50,25 @@ Coordinator relay 04:28Z: the missing-data thread's dated tables (`~/funnel_tabl
 - **Added input, saved before tip:** referee crew (`nba_pregame_info_2026_27.csv`, columns `ref_*` captured before tip) with each referee's past tendencies from `nba_referee_games_2023_24_to_now.csv.gz` as of the game date (games before that date only; >= 10 prior games per referee; crew mean of total free-throw attempts and total points, minus the league mean, /10). Two new features: `ref_fta`, `ref_pts`, in a new family `officials`. Games without a crew are dropped and the coverage is reported.
 - **Injury cross-check, not a feature:** my minute-weighted teammates-out and own-status values come from the collector's event log (`news/nba/injuries`). The coordinator's table gives the team-level out/doubtful counts at tip. I report how often the two agree on the out count per team-game on the test dates; I do NOT swap the source after seeing results. If they disagree on more than 20% of team-games, the write-up says the injury input is unreliable.
 - **Not used:** the table's closing total and spread. They are the market's own numbers (price) and so cannot earn points in the price-free score; the market's chance already contains them.
+
+## A4 (registered 2026-12-26, before any minutes file is read): do projected minutes add to the market for NBA pregame props?
+Source of the idea: the missing-data thread found `cards_sim_detail` files for 77 dates (10-03..12-25); 75 were last written before 12:00Z on game day (exclude 11-10 and 11-30). The stamp is the last write, so nothing later can be in the file. Each holds `min_mean` for about 120 players.
+
+**Inputs.** Only `min_mean` per player-date, from files whose last write is before 12:00Z on game day. One derived feature, fixed now: `dmin = min_mean - mean(player's minutes in his last 10 games before the date, from the box scores)`, and the same divided by that mean (`rmin`). Players with fewer than 5 prior games are dropped. Nothing else is added or tuned. The A1/A3 market-logit offset and first-test signals stay as in A3.
+
+**Population and split.** Same NBA pregame prop lines as A3, restricted to the 75 dates. Fit before 2026-12-01, test from 2026-12-01 (unchanged). Prices are used only as the market offset, never as points.
+
+**Models, all ridge logistic with the A3 penalty (not tuned):** market only; market + first-test signals (A3); that plus `dmin`, `rmin`.
+
+**Measure.** Log-loss gain of the third model over the second on test games, game-clustered bootstrap, 2,000 draws. Same table of tercile hit-rate gap. Tier ROI is only read if at least 300 picks on 75 games, else UNREADABLE.
+
+**Guard against a lucky pass (this is the fourth try on the same games).**
+1. One feature pair, fixed before reading the data; no variants.
+2. Raised bar: the lower bound of a 98.75% interval (5% split across the four tries, A1, A2, A3, A4) must be above 0, not 95%.
+3. Placebo: repeat the test 200 times with `min_mean` shuffled among players within the same date. The real gain must beat the 95th percentile of the placebo gains.
+4. Result is split into fit-half and test-half dates and the gain must have the same sign in each half of the test period (first and second half by date).
+5. Coefficient must have the expected sign (more projected minutes than recently played raises the over chance for counting stats, lowers the under).
+6. A pass is only a CANDIDATE. It gets frozen (model file plus rule, as for the live-props tier) and registered as a forward test on games after 12-26. It is not used for any stage until the forward test passes.
+7. A fail is reported as final for this feature; no second variant on these games.
+
+Betting change: no (analysis only).
