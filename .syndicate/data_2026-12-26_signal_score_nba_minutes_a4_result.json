@@ -1,0 +1,51 @@
+{
+ "a1_lines": 45792,
+ "with_minutes": 42181,
+ "dates": 29,
+ "fit": 22493,
+ "test": 19688,
+ "games_test": 124,
+ "logloss": {
+  "market": 0.6864298523899512,
+  "market_plus_first_signals": 0.687760114810057,
+  "plus_minutes": 0.6880331625493873
+ },
+ "gain_minutes_over_first_signals": {
+  "point": -0.00027304773933024525,
+  "ci_9875": [
+   -0.002477265593250966,
+   0.0017673185758810732
+  ],
+  "ci_95": [
+   -0.0020078425433902136,
+   0.0013304532940704955
+  ]
+ },
+ "gain_vs_market_with_minutes": [
+  -0.001603310159436041,
+  -0.00426651518022115,
+  0.0009710720771462083
+ ],
+ "halves": {
+  "first": 0.00048489646906168496,
+  "second": -0.0008006312338001622,
+  "split_date": "2026-12-14"
+ },
+ "coef_minutes": {
+  "dmin": -0.31728185970298933,
+  "rmin": 0.3167645625836394
+ },
+ "placebo": {
+  "n": 200,
+  "p95": 0.0003355840262130583,
+  "max": 0.0005748331180420524,
+  "mean": 0.00011961721330813871
+ },
+ "verdict_inputs": {
+  "lb_9875_above_0": false,
+  "beats_placebo_p95": false,
+  "same_sign_both_halves": false,
+  "coef_dmin_positive": false
+ },
+ "pass_candidate": false
+}
