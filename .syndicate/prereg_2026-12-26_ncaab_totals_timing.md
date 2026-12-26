@@ -76,3 +76,11 @@ AMENDMENT 4 (2026-12-26 ~12:35 PM CST, coordinator go-ahead, before any fouls fo
   Bonus at the spot = team fouls IN THE SECOND HALF up to the ledger tick (type 519 plays by that team before the tick): bonus at 7+, double at 10+ (same as the floor read).
   New cells, price test at the 5:00 spot, DEV/CONFIRM as before:  B2a close over, neither team in bonus;  B2b close over, one team in bonus;  B2c close over, both teams in bonus;
   B3a margin 6-14 over, both in bonus;  B3b margin 6-14 over, not both.   +5 cells: hypothesis count 47 + 5 = 52. Same pass rule. The join is by (date, home name, away name) between ledger/quotes and the ESPN game; unjoined games are dropped and counted.
+
+AMENDMENT 5 (2026-12-26 ~12:45 PM CST, Amyn: "conference games vs non conf matter", via coordinator; before any conference split was read, floor or price).
+  Split key: ESPN `conference_game` flag and `phase` from the game record: CONF = regular-season conference game (conference_game true, phase regular); NONCONF = conference_game false, phase regular;
+  CONFT = phase conf_tournament (reported separately, never pooled into CONF); postseason (ncaa_tournament, other_postseason) is excluded from the split and counted.
+  1. FLOOR (2025-26 corpus): for each of CONF, NONCONF, CONFT: close (margin <= 5 at the 5:00 spot), close with both teams in the bonus, close not both, margin 6-14, margin 20+: points over the clock alone, games, game-clustered interval. Descriptive; 15 cells; no pass rule, because the floor is not a bet.
+  2. PRICE test: B2, B3, B4 and A1, A2 each split CONF / NONCONF (10 new hypotheses on top of 52 = 62 in the Benjamini-Hochberg run). A split is only read where a cell has >= 60 games; fewer is "too thin" and not interpreted.
+  3. Counts of conference games in the priced 12-08..12-21 set are reported by spot BEFORE any price result is read by conference; if a cell has fewer than 30 games its result is not looked at.
+  4. Forward: the probe nights (12-29, 12-30, 01-02) and the forward window (12-27 on) carry the same CONF/NONCONF key, written into every row at grading time. The forward read (01-12) reads a conference cell only if it has >= 60 games; else it waits for the next registered date.
