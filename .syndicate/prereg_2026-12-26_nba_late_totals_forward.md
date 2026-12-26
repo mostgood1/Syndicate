@@ -1,0 +1,16 @@
+PRE-REGISTERED 2026-12-26 (~3:00 PM CST), before any game from 12-27 on was read. Basketball owner. Read only, betting change no. Two forward tests on NBA games from 12-27 (US date) on. Nothing here is called a bet; Ask says "Not proven yet" until a test passes.
+Basis: findings_2026-12-26_nba_late_totals_pbp.md (458 games 10-20..12-25, discovery only: nothing from that window counts toward either test).
+
+SPOT DEFINITIONS (same as the discovery read): state at the last play before the clock reaches T in period 4; spot wall clock = that play's wall clock; price = the first DraftKings full-game over/under pair (same line) captured AFTER that wall clock (its own American prices);
+the game total settles incl. OT; a push is dropped; one bet per game; ROI after the vig at the price actually quoted; bootstrap by game, 2,000 draws, seed 20270301. Games with no DraftKings pair after the spot are dropped and COUNTED (reported with the result).
+
+F1  UNDER with a lead of 25 or more.  One bet per game, at the FIRST of the 7:00 and 5:00 spots whose lead is >= 25 (the 7:00 spot if it qualifies, else 5:00).
+    Discovery rate: 64 of 458 games (14%) had such a spot, 63 priced; about 6.2 games a day, so about 0.85 bets a day. DEV prior (not counted): under +12% to +21% at 7:00 and 5:00 over 32-36 games, intervals include 0.
+    PASS = at >= 60 priced games, the ROI interval's lower bound > 0 AND the point ROI >= +3%.  FAIL = at >= 60 priced games, upper bound < +3%.  Otherwise OPEN.  Under 60 games is THIN: printed, not interpreted.
+    Reads: FIRST READ at 60 priced games (about 70 days of games from 12-27, so around 03-10 after the All-Star break; I will confirm the date from the count, not the calendar); FINAL READ at the end of the regular season (about 04-13, roughly 90 games). No read in between, and no read of F1 before 60 games.
+F2  OVER on a close game (lead <= 5) at 3:00 left with BOTH teams at 4 or more team fouls in period 4 at the spot (team fouls = ESPN play types containing "Foul" except "Offensive" and "Technical", by the committing team).
+    Discovery rate: 36 of 458 games (8%), 33 priced; about 0.45 priced bets a day. The discovery price result for the "both" cells was not readable (0 to 22 games); the floor said +5.7 [+2.4, +9.8] points over the clock over 36 games.
+    PASS = at >= 40 priced games, lower bound > 0 AND point ROI >= +3%.  FAIL = at >= 40 priced games, upper bound < +3%.  Otherwise OPEN.  (40, not 60: at 0.45 a day, 60 games would arrive after the season ends.)
+    Reads: FIRST READ at 40 priced games (about 90 days, around 03-26); FINAL READ at the end of the regular season (about 04-13, roughly 48 games). Expect OPEN: with 40 to 50 games an interval is wide (about +-30% ROI), so only a very large effect can PASS.
+    Companion floor number (not the verdict): points over the clock-alone expectation for the same games, reported with the result.
+Both: the same two numbers are logged for every qualifying game on the night (lead, penalty state, line, prices, gap in seconds, final) from the play-by-play script `scripts/collect_espn_nba_pbp.py` + `scripts/nba_late_totals_pbp.py` against the book_quotes files; no parameter above changes after today.
