@@ -1228,7 +1228,7 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 ### live-game-reader — OPEN — opened 2026-12-25 — session 0d750a2c-2847-5202-8f88-7defefac1127
 - Area: live-rail
 - Goal: NFL/NBA live game reader: next-drive forecast, line impact, act-now logic (default off); module handed to scenario-engine, not edited into it
-- Files: syndicate/features/live_reader/**,scripts/build_nfl_drive_model.py,scripts/nfl_drive_study/**,tests/test_live_reader.py,scripts/live_line_alerts_study.py,scripts/live_line_alerts_results*.txt,tests/test_live_line_alerts.py,scripts/nba_forward_inputs_refresh.py
+- Files: syndicate/features/live_reader/**,scripts/build_nfl_drive_model.py,scripts/nfl_drive_study/**,tests/test_live_reader.py,scripts/live_line_alerts_study.py,scripts/live_line_alerts_results*.txt,tests/test_live_line_alerts.py,scripts/nba_forward_inputs_refresh.py,syndicate/features/live_feed/**,scripts/run_live_feed_writer.py,tests/test_live_feed.py
 - Hypothesis: How teams are playing tonight predicts the next drive beyond pregame numbers
 - Falsification test: Held-out 2025-26 log loss no better with in-game form features
 - Verification: scripts/nfl_drive_study/model.py
