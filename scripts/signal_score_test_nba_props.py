@@ -40,7 +40,7 @@ def load_box(path):
                 try:
                     if int(float(r.get("dnp") or 0)) == 1 or float(r["min"]) <= 0:
                         continue
-                    row = {"date": r["date"], "game_id": r["game_id"], "team": r["team"], "home": int(float(r["home"] or 0)),
+                    row = {"date": r["date"], "game_id": r["game_id"], "team": r["team"], "opp": r.get("opp"), "home": int(float(r["home"] or 0)),
                            "start": int(float(r["starter"] or 0)), "min": float(r["min"]), "pts": float(r["pts"]), "reb": float(r["reb"]),
                            "ast": float(r["ast"]), "threes": float(r["threes"] or 0)}
                 except (ValueError, KeyError):
@@ -92,13 +92,14 @@ def rows_for_day(path, box, d):
             key = (r["event_id"], r["market"], nk(r["player_name"]), float(ln), r["bookmaker"], r["selection"])
             cur = last.get(key)
             if cur is None or cap > cur[0]:
-                last[key] = (cap, int(r["price"]), r["date"], r["home_team"])
+                last[key] = (cap, int(r["price"]), r["date"], r["home_team"], r["commence_time"], r["player_name"])
     # group two-sided
     lines = defaultdict(lambda: defaultdict(dict))
-    meta = {}
-    for (ev, mk, pl, ln, bk, sel), (cap, px, date, home) in last.items():
+    meta = {}; meta2 = {}
+    for (ev, mk, pl, ln, bk, sel), (cap, px, date, home, cts, pname) in last.items():
         lines[(ev, mk, pl, ln)][bk][sel] = px
         meta[(ev, mk, pl, ln)] = date
+        meta2[(ev, mk, pl, ln)] = (cts, pname)
     out = []
     for (ev, mk, pl, ln), books in lines.items():
         fairs = []
@@ -125,7 +126,7 @@ def rows_for_day(path, box, d):
             continue
         x[6] = float(res[0]["home"])  # home flag of THIS game (known pregame)
         dk = books.get("draftkings", {}); fd = books.get("fanatics", {})
-        out.append({"ev": ev, "mk": mk, "date": date, "fair": fair, "y": 1.0 if v > ln else 0.0, "x": x,
+        out.append({"ev": ev, "mk": mk, "date": date, "fair": fair, "y": 1.0 if v > ln else 0.0, "x": x, "pl": pl, "ln": ln, "ct": meta2[(ev, mk, pl, ln)][0], "pname": meta2[(ev, mk, pl, ln)][1], "team": res[0]["team"], "opp": res[0].get("opp"), "gid": res[0]["game_id"],
                     "dk_o": dk.get("over"), "dk_u": dk.get("under"), "fd_o": fd.get("over"), "fd_u": fd.get("under")})
     return out
 
