@@ -86,3 +86,22 @@ def test_proven_signals_open_the_opportunity_code():
     doc = ssc.build_counts([_rec("a")], now=NOW, proven=[{"name": "x", "gain_lb": 0.001}])
     assert doc["proven"]["any"] is True and doc["proven"]["why_empty"] is None
     assert doc["stages"][0]["blocked"]["opportunity"] != "no_proven_signal"
+
+
+def test_throttle_skips_a_second_count_inside_the_interval(tmp_path, monkeypatch):
+    monkeypatch.setenv(ssc.ENV_FLAG, "on")
+    monkeypatch.setenv(ssc.MIN_INTERVAL_ENV, "3600")
+    ssc._last_run.clear()
+    first = ssc.refresh_counts("2026-12-26", now=NOW, reports_root=tmp_path, data_root=tmp_path / "d", throttle=True)
+    second = ssc.refresh_counts("2026-12-26", now=NOW, reports_root=tmp_path, data_root=tmp_path / "d", throttle=True)
+    assert first["status"] == "written" and second == {"status": "throttled"}
+    # an unthrottled call (a script or test) is never skipped
+    assert ssc.refresh_counts("2026-12-26", now=NOW, reports_root=tmp_path, data_root=tmp_path / "d")["status"] == "written"
+
+
+def test_the_shortlist_build_calls_the_counter_behind_the_flag():
+    import inspect
+    import pipeline.layer2_shortlist as shortlist
+
+    src = inspect.getsource(shortlist.build_layer2_shortlist)
+    assert "signal_score_counts" in src and "write_enabled()" in src and "throttle=True" in src

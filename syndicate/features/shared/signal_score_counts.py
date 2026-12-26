@@ -144,12 +144,11 @@ def write_counts(doc: Mapping[str, Any], root: Path | str) -> Path:
     return target
 
 
-def load_day_records(date: str, *, reports_root: Path | str | None = None) -> list[dict[str, Any]]:
-    """Every population record of one board day, all sports. A malformed line is skipped, never fatal."""
+def iter_day_records(date: str, *, reports_root: Path | str | None = None) -> Iterable[dict[str, Any]]:
+    """Every population record of one board day, all sports, one at a time (nothing is held). A malformed line is skipped."""
     from syndicate.features.shared.opportunity_population_ledger import population_dir
 
     folder = population_dir(reports_root)
-    out: list[dict[str, Any]] = []
     for path in sorted(glob.glob(str(folder / f"{date}__*__part*.jsonl"))):
         try:
             with open(path, encoding="utf-8") as handle:
@@ -159,10 +158,25 @@ def load_day_records(date: str, *, reports_root: Path | str | None = None) -> li
                     except ValueError:
                         continue
                     if isinstance(rec, dict):
-                        out.append(rec)
+                        yield rec
         except OSError:
             continue
-    return out
+
+
+def load_day_records(date: str, *, reports_root: Path | str | None = None) -> list[dict[str, Any]]:
+    return list(iter_day_records(date, reports_root=reports_root))
+
+
+_last_run: dict[str, float] = {}
+MIN_INTERVAL_ENV = "SYNDICATE_SIGNAL_SCORE_MIN_INTERVAL_S"
+DEFAULT_MIN_INTERVAL_S = 60.0
+
+
+def _min_interval() -> float:
+    try:
+        return max(0.0, float(os.environ.get(MIN_INTERVAL_ENV) or DEFAULT_MIN_INTERVAL_S))
+    except ValueError:
+        return DEFAULT_MIN_INTERVAL_S
 
 
 def refresh_counts(
@@ -172,15 +186,34 @@ def refresh_counts(
     reports_root: Path | str | None = None,
     data_root: Path | str | None = None,
     proven: Iterable[Mapping[str, Any]] = (),
+    throttle: bool = False,
 ) -> dict[str, Any]:
-    """The worker's one call. OFF unless `SYNDICATE_SIGNAL_SCORE_WRITE` is on. Never raises; returns what happened."""
+    """The worker's one call. OFF unless `SYNDICATE_SIGNAL_SCORE_WRITE` is on. Never raises; returns what happened.
+
+    `throttle=True` (the worker's call) skips when the last count in this process was under `MIN_INTERVAL` ago, so a
+    count never runs on every board build. Records are streamed, so memory is the dedup set, not the day's file."""
     if not write_enabled():
         return {"status": "off"}
     try:
+        import time
+
+        if throttle:
+            gap = _min_interval()
+            last = _last_run.get(str(date))
+            if last is not None and time.monotonic() - last < gap:
+                return {"status": "throttled"}
+            _last_run[str(date)] = time.monotonic()
+        started = time.monotonic()
         root = data_root or os.environ.get("SYNDICATE_DATA_ROOT") or "data"
-        records = load_day_records(date, reports_root=reports_root)
-        doc = build_counts(records, now=now, proven=proven)
+        n = [0]
+
+        def _counted():
+            for rec in iter_day_records(date, reports_root=reports_root):
+                n[0] += 1
+                yield rec
+
+        doc = build_counts(_counted(), now=now, proven=proven)
         path = write_counts(doc, root)
-        return {"status": "written", "path": str(path), "records": len(records), "totals": doc["totals"]}
+        return {"status": "written", "path": str(path), "records": n[0], "totals": doc["totals"], "seconds": round(time.monotonic() - started, 2)}
     except Exception as exc:  # a counting failure must never reach the caller's build
         return {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
