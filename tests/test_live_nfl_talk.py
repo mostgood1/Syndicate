@@ -304,3 +304,21 @@ def test_follow_speaks_on_a_score_change_for_a_logged_total_bet():
     assert b == [] and st["tbet"]["seen_score"] is not None                                   # first look: nothing to say
     b, st = N.follow(st, _total_world(h=10, a=24, clock=560))
     assert b and "Score now" in b[0]["text"] and "chance" in b[0]["text"]
+
+
+def test_box_writer_loop_is_fast_while_live_slow_when_idle_and_backs_off_on_errors():
+    for name in ("nfl", "nba"):
+        W = _writer(name)
+        assert W.next_wait(5, False, 5, 60, 0, 2) == 5 and W.next_wait(5, False, 5, 60, 0, 0) == 60       # live: 5 s; nothing live: a slow check
+        assert W.next_wait(20, False, 0, 60, 20, 3) == 20                                                   # the old fixed --loop 20 still works
+        w = W.next_wait(5, True, 5, 60, 0, 2)
+        assert w == 15                                                                                      # 429 or 5xx: at least 15 s
+        assert W.next_wait(w, True, 5, 60, 0, 2) == 30 and W.next_wait(100, True, 5, 60, 0, 2) == 120        # then doubling, up to two minutes
+
+
+def test_the_age_of_the_feed_is_on_the_answer():
+    g = {**GAME, "updated": "2026-12-26T03:00:00Z"}
+    e = N.world_from_box(g)["event"]
+    from datetime import datetime
+    t0 = datetime.fromisoformat("2026-12-26T03:00:00+00:00").timestamp()
+    assert N.feed_age(e, now=t0 + 12) == " Feed 12 s old." and "min old" in N.feed_age(e, now=t0 + 300)

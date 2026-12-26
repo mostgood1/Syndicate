@@ -37,7 +37,7 @@ def world_from_box(game: dict, form: dict | None = None, now: float | None = Non
     team_att = {"home": 0.0, "away": 0.0}
     for p in players.values():
         team_att[p["side"]] = max(team_att.get(p["side"], 0.0), p["actual"].get("att", 0.0))
-    return {"event": {"home": game.get("home"), "away": game.get("away"), "event_id": game.get("event_id")}, "state": st, "players": players, "team_att": team_att}
+    return {"event": {"home": game.get("home"), "away": game.get("away"), "event_id": game.get("event_id"), "updated": game.get("updated")}, "state": st, "players": players, "team_att": team_att}
 
 
 def elapsed(st: dict) -> float:
@@ -148,7 +148,19 @@ def game_line(w: dict) -> str:
     if st.get("final"):
         return f"Final: {nick(e['away'])} {st['away_pts']}, {nick(e['home'])} {st['home_pts']}."
     p, c = int(st.get("period") or 1), float(st.get("clock_seconds") or 0)
-    return f"{nick(e['away'])} {st['away_pts']}, {nick(e['home'])} {st['home_pts']}, Q{p} {int(c // 60)}:{int(c % 60):02d}."
+    return f"{nick(e['away'])} {st['away_pts']}, {nick(e['home'])} {st['home_pts']}, Q{p} {int(c // 60)}:{int(c % 60):02d}." + feed_age(e)
+
+
+def feed_age(e: dict, now: float | None = None) -> str:
+    """' Feed 12 s old.' from the box file's own write time, so the age of what the answer rests on is always on screen."""
+    from datetime import datetime
+    try:
+        age = (now if now is not None else time.time()) - datetime.fromisoformat(str(e["updated"]).replace("Z", "+00:00")).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return ""
+    if age < 0:
+        return ""
+    return f" Feed {int(age)} s old." if age < 90 else f" Feed {age / 60:.0f} min old: check it is still updating."
 
 
 def numbers(legs: list[dict], w: dict, idx=None) -> dict:
@@ -631,7 +643,7 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     if sit.get("poss"):
         team = (w["event"]["home"] if sit["poss"] == "home" else w["event"]["away"]).split()[-1]
         extra = f" Their last drive ended in a {str(sit['last_drive']).lower()}." if sit.get("last_drive") else ""
-        out.append({"type": "text", "text": f"On the field: {team} have the ball, {sit.get('text') or ''} ({int(y2g)} yards from the goal).{extra} A drive from there uses about {round(nd['drive_seconds'] / 60, 1)} minutes."})
+        out.append({"type": "text", "text": f"On the field: {team} have the ball, {sit.get('text') or ''} ({int(y2g)} yards from the goal).{extra} A drive from there uses about {round(nd['drive_seconds'] / 60, 1)} minutes. The feed runs about 40 seconds behind the play, so the TV may be ahead of this."})
     else:
         out.append({"type": "text", "text": "The feed doesn't show who has the ball, so I use an average drive start."})
     need = line - score - 0.5
