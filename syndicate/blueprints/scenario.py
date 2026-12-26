@@ -489,6 +489,8 @@ def _nfl_game_total(game: dict) -> float | None:
         from syndicate.features.scenario import ticket_sources as S
         names = {str(game.get("home") or "").split()[-1].lower(), str(game.get("away") or "").split()[-1].lower()}
         g = next((x for x in S.games_from_board(_board_games("nfl")) if {x["home"].split()[-1].lower(), x["away"].split()[-1].lower()} == names), None)
+        if not g and game.get("home") and game.get("away"):       # a game that has started can drop off the pregame board: the candidates still carry its total
+            g = {"event_id": game.get("event_id"), "home": game["home"], "away": game["away"], "home_abbr": S.ABBR.get(game["home"]), "away_abbr": S.ABBR.get(game["away"])}
         if not g:
             return None
         t = S.story_for(g, S.offers_for(g, _candidates("nfl"))).get("game_total")
