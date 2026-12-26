@@ -36,3 +36,19 @@ bonus both                         games  2252  actual  22.81  clock-only  19.13
 - **B1 (blowout under): not supported by the pre-registered rule.** No cut-off in {12,15,18,20} had the next 5:00 scoring 15% below the all-game average (the best, margin 20+, is 7% below: 3.95 vs 4.25 points per minute). Under the rule written first, B1 stops here. Relative to the other margins, though, 20+ games score about 2.5 to 4 points less than games decided by 6 to 14 (+0.6 vs +4.7 to +5.0 over the clock). That is a real difference on the floor; whether the book already knows it is Q2.
 - **B2 (close-game over): partly.** Games decided by 5 or less score +3.1 to +3.5 over the clock, which is about the all-game figure (+3.1), not above it. The extra is in games decided by 6 to 14 (+4.7 to +5.0). Within close games, teams in the bonus matter: both teams in the bonus +3.9 [+3.4, +4.4] over 657 games, against +2.9 [+2.3, +3.5] over 451 games with neither. That supports "esp with teams in the bonus", about one point.
 - Not yet done: both teams' free-throw %, trailing-team fouling habit, and Q2 (real DraftKings price after the vig).
+
+## B2 add-on: free-throw shooting and the trailing team's fouling (scripts/ncaab_late_game_floor_ft.py)
+```
+close games with both teams' prior FT%: 1720 of 1859
+median of the two teams' mean FT%: 0.718
+close, FT% below median            games   860  actual  21.36  clock-only  17.98  diff  +3.39 [+2.95, +3.82]  pts/min  4.14
+close, FT% at/above median         games   860  actual  21.94  clock-only  18.69  diff  +3.25 [+2.81, +3.69]  pts/min  4.25
+-- trailing team's fouls in the 3:00 before the spot (spot at 5:00: clock 300..480)
+close, trailing 0-1 fouls          games   951  actual  21.26  clock-only  18.20  diff  +3.06 [+2.68, +3.44]  pts/min  4.12
+margin 6-14, trailing 0-1 fouls    games  1211  actual  23.09  clock-only  18.38  diff  +4.71 [+4.31, +5.09]  pts/min  4.48
+close, trailing 2+ fouls           games   732  actual  22.20  clock-only  18.57  diff  +3.64 [+3.14, +4.10]  pts/min  4.30
+margin 6-14, trailing 2+ fouls     games   935  actual  23.63  clock-only  18.54  diff  +5.09 [+4.62, +5.53]  pts/min  4.59
+```
+- Free-throw shooting does not matter: close games with weaker free-throw teams +3.4 [+3.0, +3.8] (860 games) vs stronger +3.3 [+2.8, +3.7] (860). FT% is walk-forward (each team's earlier games only).
+- The trailing team's fouling matters a little: 2+ fouls by the trailing team in the 3:00 before the spot, +3.6 [+3.1, +4.1] (732 games) vs 0-1 fouls +3.1 [+2.7, +3.4] (951). About half a point; the intervals overlap, so this is suggestive, not shown.
+- Same direction in games decided by 6 to 14 (+5.1 vs +4.7). Q2 (is it in the price) is still to do.
