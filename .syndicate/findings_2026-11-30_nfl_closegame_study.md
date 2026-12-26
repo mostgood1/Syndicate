@@ -123,3 +123,12 @@ C5 FROZEN (k 1.25, w 6.0, no refit), so this tests it on states it was never fit
 - **Final read after week 18**, on or after 2027-01-12. That is the same rule, with roughly 2.5x the games, so the
   SE should be about 0.011. Outputs: `C:/SyndicateProd/research/phase_b/f/score_F_look1_2026-12-16.out` and
   `score_F.json`. Nothing changed on the fleet. Betting change: no.
+
+## Phase B scripts not recoverable from the laptop `[2026-12-26, nfl-games owner]`
+Searched: git history of every ref (only this findings file mentions `build_states_F`, `market_F`, `replay_F`, `score_F`), the laptop's home, /tmp and the
+fleet's data root (read-only login; `research/` holds only forward_inputs, inplay_recorder, maker_pilot; `_archive/` holds vendor tarballs). No copy of
+`C:\tmp\nfl_closegame\`, `C:\SyndicateProd\research\phase_b\` or the 12-22 `pc_only_1222` backup is on this machine. Needed from the PC side: those four scripts,
+`C:\tmp\livrail\d4\` (D4's frozen inputs and its quarter-break replay) and the look-1 outputs `score_F_look1_2026-12-16.out` / `score_F.json`.
+A faithful rebuild from this file is partial: the design, candidates C0-C5 and the frozen k 1.25 / w 6.0 are written down, and `nfl/live_close_anchor.py` holds C5's live form,
+but D4's exact replay (state building from ESPN pbp, market join, 18-minute replay) is not specified here, so a rebuild would not be the same machinery the look-1 number used.
+Look 1 cannot be re-derived exactly; a rebuilt final read would need a note that it is a re-implementation.
