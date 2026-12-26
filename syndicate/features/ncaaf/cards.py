@@ -27,6 +27,7 @@ from syndicate.features.ncaaf.sources import format_moneyline
 from syndicate.features.ncaaf.sources import format_num
 from syndicate.features.ncaaf.sources import format_pct
 from syndicate.features.ncaaf.sources import load_json
+from syndicate.features.ncaaf.sources import ncaaf_source_artifacts_data_path
 from syndicate.features.ncaaf.sources import ncaaf_target_week
 from syndicate.features.ncaaf.sources import summary_path
 from syndicate.features.football.sim_engine.smartsim2.historical_truth.ncaaf_historical_loader import load_games_season
@@ -1315,6 +1316,37 @@ def _processed_artifact_path(*parts: str) -> Path:
     return Path(__file__).resolve().parents[3] / "data" / "ncaaf_source" / "source_artifacts" / "data" / "processed" / Path(*parts)
 
 
+_IDENTITY_MISSING_REPORTED: set[str] = set()
+
+
+def _identity_artifact_path(folder: str, name: str) -> Path:
+    """Where a team-identity snapshot (team registry, team branding) is read from.
+
+    THE DATA ROOT FIRST, THE CHECKOUT SECOND. `_processed_artifact_path` is hard-wired to `<checkout>/data/ncaaf_source`, and the fleet's
+    checkout (`~/Syndicate`) holds only `data/nhl_source`: the files live in the data root. `_load_csv_rows` answers a missing file with `[]`,
+    so every team resolved to no id and no logo, and the live-state join, which reads the ESPN team id out of the logo URL, matched 0 of 5
+    cards for days (2026-12-26: Virginia at Northwestern live, the card still PREGAME). Only these two snapshots move: roster, transfers and
+    returning production are model inputs, and changing what a model reads is a separate decision.
+    """
+    rel = ("processed", folder, name)
+    candidates: list[Path] = []
+    try:
+        candidates.append(ncaaf_source_artifacts_data_path(*rel))
+    except Exception:  # noqa: BLE001 -- a bad root falls through to the checkout
+        pass
+    candidates.append(_processed_artifact_path(folder, name))
+    for path in candidates:
+        try:
+            if path.exists():
+                return path
+        except OSError:
+            continue
+    if name not in _IDENTITY_MISSING_REPORTED:
+        _IDENTITY_MISSING_REPORTED.add(name)
+        print(f"NCAAF_TEAM_IDENTITY_FILE_MISSING file={name} tried={[str(c) for c in candidates]}", flush=True)
+    return candidates[-1]
+
+
 def _load_csv_rows(path: Path) -> list[dict[str, Any]]:
     try:
         if not path.exists():
@@ -1334,7 +1366,7 @@ def _normalize_text(value: Any) -> str:
 
 @lru_cache(maxsize=1)
 def _team_registry_rows() -> tuple[dict[str, Any], ...]:
-    return tuple(_load_csv_rows(_processed_artifact_path("team_registry", "ncaaf_team_registry.csv")))
+    return tuple(_load_csv_rows(_identity_artifact_path("team_registry", "ncaaf_team_registry.csv")))
 
 
 @lru_cache(maxsize=1)
@@ -1359,7 +1391,7 @@ def _roster_rows() -> tuple[dict[str, Any], ...]:
 
 @lru_cache(maxsize=1)
 def _team_branding_index() -> dict[str, Any]:
-    rows = read_team_branding_snapshot(_processed_artifact_path("team_branding", "ncaaf_team_branding.csv"))
+    rows = read_team_branding_snapshot(_identity_artifact_path("team_branding", "ncaaf_team_branding.csv"))
     return team_branding_index_by_id(rows)
 
 
