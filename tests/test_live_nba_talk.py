@@ -170,3 +170,16 @@ def test_unpriced_markets_are_said_plainly():
     assert it["intent"] == "no_price"
     b, _, ok = N.reply(it, N.new_state(), {"event": {"home": "Chicago Bears", "away": "Green Bay Packers"}, "state": {"period": 1, "clock_seconds": 600, "home_pts": 0, "away_pts": 0}, "players": {}})
     assert ok and "don't collect prices for NFL completions" in b[0]["text"]
+
+
+def test_scenario_page_goes_to_the_chat_page_when_the_switch_is_on(tmp_path, monkeypatch):
+    import json
+    from syndicate.app import app
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("SYNDICATE_ASK_TALK", raising=False)
+    c = app.test_client()
+    assert c.get("/scenario").status_code == 200                 # switch off: the old page as before
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "ask_talk.json").write_text(json.dumps({"on": True}))
+    r = c.get("/scenario?sport=nfl")
+    assert r.status_code == 302 and r.headers["Location"] == "/ask?sport=nfl"

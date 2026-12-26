@@ -45,6 +45,10 @@ def _log_entry(qid: str, question: str, choice: dict, res: dict) -> dict:
 
 @scenario_bp.route("/scenario")
 def scenario_page():
+    if talk_enabled():          # one page, one question box: the chat is on /ask, with the games list under it
+        from flask import redirect
+        qs = request.query_string.decode("utf-8", "ignore")
+        return redirect("/ask" + (("?" + qs) if qs else ""), code=302)
     return render_template("scenario/scenario.html")
 
 
@@ -371,8 +375,19 @@ def _nfl_live_game(text: str, state: dict | None) -> dict | None:
         eid = ((state or {}).get("game") or {}).get("event_id")
         return next((g for g in _nfl_box_games() if g["event_id"] == eid), None)
     t = " " + re.sub(r"[^a-z ]", " ", (text or "").lower()) + " "
+    wants_props = bool(re.search(r"\b(live|in.?play|right now)\b", t)) and bool(re.search(r"\bprops?\b", t))
+    for g in games:
+        named = any((len(k.split()[-1]) >= 4 and f" {k.split()[-1]} " in t) for k in [re.sub(r"[^a-z ]", " ", str((p or {}).get("name") or "").lower()).strip() for p in (g.get("players") or [])] if k)
+        if named and not any(f" {n.split()[-1].lower()} " in t for gg in games for n in (gg["home"], gg["away"]) if gg is not g):
+            return g
+    if wants_props and games and not any(f" {n.split()[-1].lower()} " in t for g in games for n in (g["home"], g["away"])):
+        return games[0]
     for g in games:
         if all(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"])) or (re.search(r"\b(live|in.?play|right now|pass catchers?)\b", t) and any(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"]))):
+            return g
+    # a game that has just finished: answer "that game is final" and grade what was logged, not "not on the board"
+    for g in (x for x in _nfl_box_games() if x.get("final") or x.get("state") == "post"):
+        if all(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"])):
             return g
     return None
 
@@ -391,7 +406,45 @@ def _live_total_lines(event_id: str) -> dict:
             if not v.get("fresh") or v.get("line") is None:
                 continue
             age = (datetime.now(timezone.utc) - datetime.fromisoformat(str(v["at"]).replace("Z", "+00:00"))).total_seconds() if v.get("at") else None
-            out[k] = {**v, "age_s": age}
+            now = datetime.now(timezone.utc)
+            bks = []
+            for b in v.get("books") or []:
+                try:
+                    bks.append({**b, "age_s": (now - datetime.fromisoformat(str(b["at"]).replace("Z", "+00:00"))).total_seconds()})
+                except Exception:  # noqa: BLE001
+                    continue
+            out[k] = {**v, "age_s": age, "books": bks}
+        return out
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _live_alerts() -> list[dict]:
+    """The small alerts file <data root>/scenario/live_alerts.json {"updated", "alerts": [{id, at, event_id, home, away, kind, market, text, ...}]} written by a script, never by web."""
+    try:
+        from pathlib import Path as _P
+        from syndicate.features.shared.refresh_state_store import data_root
+        doc = json.loads((_P(data_root()) / "scenario" / "live_alerts.json").read_text(encoding="utf-8"))
+        return [a for a in (doc.get("alerts") or []) if isinstance(a, dict)][-50:]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _live_prop_prices(event_id: str) -> dict:
+    """Live prop prices for this event from the same small file (`props` section, written by scripts/write_live_total_lines.py), each book quote with its age
+    in seconds from the BOOK's own update time. Empty when the file or the game is not there."""
+    try:
+        from pathlib import Path as _P
+        from syndicate.features.shared.refresh_state_store import data_root
+        doc = json.loads((_P(data_root()) / "scenario" / "live_total_lines.json").read_text(encoding="utf-8"))
+        now = datetime.now(timezone.utc)
+        out = {}
+        for k, rows in ((doc.get("props") or {}).get(str(event_id)) or {}).items():
+            for r in rows:
+                for sel in ("over", "under"):
+                    for b in r.get(sel) or []:
+                        b["age_s"] = (now - datetime.fromisoformat(str(b["at"]).replace("Z", "+00:00"))).total_seconds()
+            out[k] = rows
         return out
     except Exception:  # noqa: BLE001
         return {}
@@ -419,8 +472,9 @@ def _nfl_live_talk(game: dict, text: str, tap: str | None, state: dict | None):
     w["event"]["event_id"] = game["event_id"]
     w["event"]["game_total"] = _nfl_game_total(game)
     w["event"]["live_totals"] = _live_total_lines(game["event_id"])
+    w["event"]["live_props"] = _live_prop_prices(game["event_id"])
     if tap == "follow":
-        blocks, st2 = NL.follow(st or {}, w)
+        blocks, st2 = NL.follow(st or {}, w, None, _live_alerts())
         return {"state": st2 or st, "blocks": blocks, "quiet": not blocks}, True
     base = st or NL.new_state(ev)
     base["game"] = ev
@@ -445,6 +499,41 @@ def _is_nba_message(text: str, state: dict | None) -> bool:
         return bool(text) and bool(NT.find_game(text, NS.live_events()))
     except Exception:  # noqa: BLE001
         return False
+
+
+def _funnel_root():
+    from syndicate.features.shared.refresh_state_store import data_root
+    return Path(data_root())
+
+
+@scenario_bp.route("/api/ask/funnel")
+def ask_funnel():
+    """The betting funnel at the front of Ask, read from the shared scored list's small files. Display only; off unless scenario/ask_funnel.json {"on": true}."""
+    from syndicate.features.scenario import funnel as F
+    root = _funnel_root()
+    if not F.enabled(root):
+        return jsonify({"ok": True, "enabled": False})
+    a = request.args
+    res = F.overview(root, a.get("sport") or None, a.get("phase") or None, a.get("type") or None)
+    resp = jsonify({**res, "enabled": True})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@scenario_bp.route("/api/ask/funnel/bet")
+def ask_funnel_bet():
+    """One bet from the list as chat bubbles: reason, signals, what is missing, what would drop it, best price with its age, exit plan."""
+    from syndicate.features.scenario import funnel as F
+    root = _funnel_root()
+    if not F.enabled(root):
+        return jsonify({"ok": True, "enabled": False})
+    line = F.find_line(root, str(request.args.get("key") or "")[:300], str(request.args.get("game_key") or "")[:200] or None)
+    if line is None:
+        return jsonify({"ok": True, "enabled": True, "blocks": [{"type": "text", "text": "That bet is no longer on the scored list."}]})
+    if request.args.get("why") == "place":
+        return jsonify({"ok": True, "enabled": True, "blocks": F.why_not_place(line)})
+    ov = F.overview(root)
+    return jsonify({"ok": True, "enabled": True, "blocks": F.bet_blocks(line, unproven=bool(ov.get("unproven", True)))})
 
 
 @scenario_bp.route("/api/ask/talk", methods=["POST"])
@@ -477,12 +566,13 @@ def ask_talk():
             _log_miss("ask_talk_error", text, state, {"error": f"{type(exc).__name__}: {exc}"})
             return jsonify({"ok": False, "error": "The live conversation hit an error; nothing was priced."}), 500
         return jsonify({"ok": True, "enabled": True, **res})
-    games = S.games_from_board(_board_games("nfl"))
+    cands = _candidates("nfl")
+    games = S.merge_games(S.games_from_board(_board_games("nfl")), S.games_from_candidates(cands))
     game = (state or {}).get("game") or next((g for g in games if g["event_id"] in text), None)
-    offers = S.offers_for(game, _candidates("nfl")) if game else []
+    offers = S.offers_for(game, cands) if game else []
     if not game and text:
         game = T.pick_game(text, games, None)
-        offers = S.offers_for(game, _candidates("nfl")) if game else []
+        offers = S.offers_for(game, cands) if game else []
     try:
         res = T.talk(text, state, offers, S.story_for(game, offers) if game else {}, games, tap=tap, leg=body.get("leg") if isinstance(body.get("leg"), dict) else None)
     except Exception as exc:  # noqa: BLE001

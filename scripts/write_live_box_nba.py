@@ -22,6 +22,9 @@ from pathlib import Path
 SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
 SUM = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event="
 
+MAX_BACKOFF_S = 120
+RATE_LIMIT_WAIT_S = 15
+
 
 def _get(url: str) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": "syndicate-live-box/1.0"})
@@ -69,28 +72,73 @@ def game_from_summary(d: dict) -> dict | None:
         return None
 
 
-def one_pass(out: Path) -> int:
-    games = {}
+def _fetch_one(e: dict):
+    return game_from_summary(_get(SUM + e["id"]))
+
+
+def one_pass(out: Path, workers: int = 6) -> int:
+    """One scoreboard call, then the live games' summaries FETCHED SIDE BY SIDE (a thread each, at most `workers`). A finished game already in the
+    file is not fetched again, and one game that fails keeps its last record instead of failing the whole pass."""
+    from concurrent.futures import ThreadPoolExecutor
+    prev: dict = {}
+    try:
+        prev = (json.loads(out.read_text(encoding="utf-8")).get("games") or {})
+    except (OSError, ValueError):
+        pass
+    todo = []
     for e in (_get(SB).get("events") or []):
         state = (e.get("status") or {}).get("type", {}).get("state")
         if state not in ("in", "post"):
             continue
-        g = game_from_summary(_get(SUM + e["id"]))
+        todo.append((e, state))
+    games: dict = {}
+    fetch = [e for e, state in todo if not (state == "post" and (prev.get(e["id"]) or {}).get("final"))]
+    for e, state in todo:
+        if e not in fetch:
+            games[e["id"]] = prev[e["id"]]
+
+    def safe(e):
+        try:
+            return _fetch_one(e)
+        except Exception as exc:  # noqa: BLE001
+            print(f"LIVE_BOX_NBA_GAME_FAILED {e.get('id')} {type(exc).__name__}: {exc}", flush=True)
+            code = getattr(exc, "code", 0) or 0
+            if code == 429 or code >= 500:
+                one_pass.limited = True                       # told to slow down: the loop backs off
+            return None
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(fetch) or 1))) as ex:
+        results = list(ex.map(safe, fetch))
+    for e, g in zip(fetch, results):
         if g:
             games[e["id"]] = {**g, "updated": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        elif e["id"] in prev:
+            games[e["id"]] = prev[e["id"]]
     doc = {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": "ESPN public summary", "games": games}
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
     os.replace(tmp, out)
+    one_pass.live = sum(1 for g in games.values() if g.get("state") == "in")
     return len(games)
+
+
+def next_wait(prev: float, slowed: bool, live: int, idle: int, loop: int, n_live: int) -> float:
+    """Seconds to sleep before the next pass. After a 429, a 5xx or a failed pass: at least 15 s, doubling each time up to two minutes. After a good pass:
+    `live` seconds while a game is in play, `idle` when none is (with --live), else the fixed --loop."""
+    if slowed:
+        return min(MAX_BACKOFF_S, max(RATE_LIMIT_WAIT_S, prev * 2))
+    if live:
+        return live if n_live else idle
+    return loop
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=None, help="default: <data root>/scenario/live_box_nba.json")
     ap.add_argument("--once", action="store_true")
-    ap.add_argument("--loop", type=int, default=0)
+    ap.add_argument("--loop", type=int, default=0, help="seconds between passes (fixed)")
+    ap.add_argument("--live", type=int, default=0, help="seconds between passes while a game is in play (e.g. 5); with --idle this replaces --loop")
+    ap.add_argument("--idle", type=int, default=60, help="seconds between passes when no game is in play (used with --live)")
     a = ap.parse_args()
     if a.out:
         out = Path(a.out)
@@ -98,15 +146,21 @@ def main() -> int:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         from syndicate.features.shared.refresh_state_store import data_root
         out = Path(data_root()) / "scenario" / "live_box_nba.json"
+    wait = a.live or a.loop
     while True:
+        slowed = False
         try:
             n = one_pass(out)
+            slowed = bool(getattr(one_pass, "limited", False))
+            one_pass.limited = False
             print(f"LIVE_BOX_NBA games={n} -> {out}", flush=True)
         except Exception as exc:  # noqa: BLE001
+            slowed = True
             print(f"LIVE_BOX_NBA_FAILED {type(exc).__name__}: {exc}", flush=True)
-        if a.once or not a.loop:
+        wait = next_wait(wait, slowed, a.live, a.idle, a.loop, getattr(one_pass, "live", 0))
+        if a.once or not (a.loop or a.live):
             return 0
-        time.sleep(a.loop)
+        time.sleep(wait)
 
 
 if __name__ == "__main__":

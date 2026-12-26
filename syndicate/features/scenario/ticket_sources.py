@@ -27,6 +27,44 @@ def games_from_board(board_games: list[dict]) -> list[dict]:
     return out
 
 
+def games_from_candidates(cands: list[dict]) -> list[dict]:
+    """Today's games from the candidate rows (a game-line row carries 'Away @ Home' and the event id): so a game is listed BEFORE it is live. The board alone
+    is built from the in-play grid, which holds only games that are on or about to start."""
+    out, seen = [], set()
+    for c in cands or []:
+        mu = str(c.get("matchup") or "")
+        if " @ " not in mu or not c.get("event_id") or c["event_id"] in seen:
+            continue
+        a, h = [_team_name(x.strip()) for x in mu.split(" @ ", 1)]
+        if a and h:
+            seen.add(c["event_id"])
+            out.append({"event_id": c["event_id"], "home": h, "away": a, "home_abbr": ABBR[h], "away_abbr": ABBR[a]})
+    return out
+
+
+_SHORT = {"LAR": "LA", "WSH": "WAS", "JAC": "JAX"}
+
+
+def _team_name(token: str) -> str | None:
+    """'Los Angeles Rams' or 'LAR' (the candidate rows use abbreviations) -> the full team name."""
+    if token in ABBR:
+        return token
+    code = _SHORT.get(token.upper(), token.upper())
+    return next((n for n, a in ABBR.items() if a == code), None)
+
+
+def merge_games(*lists: list[dict]) -> list[dict]:
+    """First list wins when the same two teams appear twice."""
+    out, seen = [], set()
+    for lst in lists:
+        for g in lst:
+            k = frozenset((g["home"], g["away"]))
+            if k not in seen:
+                seen.add(k)
+                out.append(g)
+    return out
+
+
 def _stat_of(market: str | None) -> str | None:
     m = str(market or "").lower()
     for key, stat in MARKET_KEYS:
@@ -41,7 +79,8 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
     merged: dict[tuple, dict] = {}
     for c in candidates or []:
         mu = str(c.get("matchup") or "").lower()
-        if not all(n in mu for n in nicks):
+        same_event = bool(c.get("event_id")) and c.get("event_id") == game.get("event_id")
+        if not (same_event or all(n in mu for n in nicks)):
             continue
         mk = str(c.get("market") or "").lower()
         side = str(c.get("side") or "").lower()
@@ -74,7 +113,10 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
 
 def story_for(game: dict, offers: list[dict]) -> dict:
     tot = [o for o in offers if o["kind"] == "total" and o.get("line")]
-    total = sorted(o["line"] for o in tot)[len(tot) // 2] if tot else None
+    # the candidate rows carry no segment, so a half or quarter line looks like a game line: a full NFL game total is 30 or more,
+    # and the main line is the one nearest an even chance (the alternates sit far from it)
+    full = [o for o in tot if o["line"] >= 30 and o.get("p_market") is not None]
+    total = min(full, key=lambda o: abs(o["p_market"] - 0.5))["line"] if full else None
     sp = [o for o in offers if o["kind"] == "spread" and o["side"] == "home" and o.get("line") is not None and o.get("p_market") is not None]
     spread = min(sp, key=lambda o: abs(o["p_market"] - 0.5))["line"] if sp else None      # home line: negative = home favoured
     return {"spread": spread, "total": total, "game_total": total, "notes": []}

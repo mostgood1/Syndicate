@@ -1998,6 +1998,19 @@ def build_layer2_shortlist(
             per_sport_stats[sport] = {"error": f"{type(exc).__name__}: {exc}"}
             continue
 
+    # SIGNAL-SCORE STAGE COUNTS (`signal_score_counts`, lane `signal-scoring`, 2026-12-26). One count per build, after
+    # every sport's sink has recorded, so the file reflects this build's population. DEFAULT OFF
+    # (`SYNDICATE_SIGNAL_SCORE_WRITE`), throttled to one count a minute, records only, never raises.
+    try:
+        from syndicate.features.shared import signal_score_counts as _ssc
+
+        if _ssc.write_enabled():
+            _ssc_out = _ssc.refresh_counts(str(selected_date or ""), throttle=True)
+            if _ssc_out.get("status") not in ("off", "throttled"):
+                print("[signal_score] COUNTS " + json.dumps(_ssc_out, sort_keys=True, default=str), flush=True)
+    except Exception:
+        pass
+
     # Selection policy is layer2_board's, not re-specified here: 100 per sport,
     # floor 30 per kind, remainder on merit, unused floor flowing to the other
     # kind. That floor is load-bearing -- without it MLB's 1,221 prop rows would
