@@ -38,6 +38,12 @@ FIELDS = ["slug", "game_date", "club", "gte_n", "anchored_starter_mean", "sim_st
           "puck_drop", "captured_at"]
 
 
+# Polymarket's club token in a saves slug -> the NHL abbreviation the means and start times are keyed by. `[2026-12-26]` the first
+# live pass recorded only the clubs whose token equals the abbreviation (buf cgy fla min wpg) and silently dropped nj, nas, was
+# (their means existed): 8 of the 32 tokens differ. Tokens read from every polymarket__nhl__2026_12_* venue file.
+CLUB_ALIAS = {"nj": "njd", "mon": "mtl", "la": "lak", "tb": "tbl", "sj": "sjs", "nas": "nsh", "was": "wsh", "veg": "vgk"}
+
+
 def schedule_starts(date: str, fetch=None) -> dict[tuple[str, str], str]:
     """{(date, club abbrev lower): startTimeUTC} for ONE date from the public api-web schedule.
 
@@ -95,10 +101,11 @@ def snapshot(root: Path, date: str, now: datetime | None = None) -> tuple[list[d
             continue
         counts["listed"] += 1
         club, n = g["club"], int(g["n"])
-        if club not in means:
+        key = CLUB_ALIAS.get(club, club)          # the row keeps the slug's own token
+        if key not in means:
             counts["no_mean"] += 1
             continue
-        drop_s = st.get((date, club))
+        drop_s = st.get((date, key))
         if not drop_s:
             counts["no_start_time"] += 1
             continue
@@ -106,7 +113,7 @@ def snapshot(root: Path, date: str, now: datetime | None = None) -> tuple[list[d
         if drop <= now:
             counts["started"] += 1
             continue
-        sim, anc = means[club]
+        sim, anc = means[key]
         base = anc if anc else sim
         rows.append({
             "slug": slug, "game_date": date, "club": club, "gte_n": n,
