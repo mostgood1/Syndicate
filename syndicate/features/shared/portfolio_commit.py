@@ -700,6 +700,66 @@ def _refuses_in_play_market_fair(row: Mapping[str, Any]) -> bool:
     return (sport, _market_fair_family(row)) not in _in_play_market_fair_cells()
 
 
+_STARTED_REFUSAL_ENV = "SYNDICATE_PORTFOLIO_REFUSE_STARTED_GAME"
+# States whose kickoff time can pass while the game has NOT started. A delayed game keeps its pregame price, so the
+# clock alone must not refuse it. Matched as a substring so "Delayed", "Rain delay" and "Delayed - Weather" all pass.
+_NOT_YET_STARTED_WORDS = ("delay", "warmup", "warm-up", "warm up")
+
+
+def _refuse_started_game_on() -> bool:
+    """Is the kickoff-clock refusal switched on? Default OFF (a betting change: it drops plan rows).
+
+    Only the word `on` (or `1`, `true`, `yes`) enables it, so a typo cannot turn a gate on by accident.
+    """
+    raw = str(os.environ.get(_STARTED_REFUSAL_ENV) or "").strip().lower()
+    return raw in ("on", "1", "true", "yes")
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _refuses_started_game(row: Mapping[str, Any], *, now: datetime | None = None) -> bool:
+    """True for a row carrying a PREGAME MODEL VIEW on a game that has started by ANY signal.
+
+    Started means the grid says so (`market_state == "live"`, `is_live`, or a live game state) OR the row's own
+    kickoff has passed. Pregame model view means the board's `sim_view` is not a `live_*` verdict: the sim that
+    produced the edge priced the game as it stood before kickoff, so the edge describes a state of the game that no
+    longer exists. The grid saying live does NOT excuse it: a pregame verdict on a live game is the case to stop
+    (the 12-26 Virginia-Northwestern shape), and `in_play_market_fair` never sees it because it only judges rows with
+    no model edge.
+
+    The live Kalshi and Polymarket order builders refuse on the kickoff clock (`_refuse_after_commence`); the plan
+    did not. Measured 2026-12-26 over 10-03..now, ledger de-duplicated: 14,949 paper orders carried a pregame sim
+    verdict after kickoff.
+
+    What this does NOT refuse, on purpose:
+      * a row whose model view is LIVE (`live_agrees` / `live_disagrees` / `live_contradicts`): real live betting,
+        left to its own gates (`in_play_market_fair`, `key_player_out`);
+      * a row with NO model view (`unpriced` / `none`): not a pregame verdict, and the market-fair in-play cells are
+        deliberate; `in_play_market_fair` owns them;
+      * a delayed or warm-up game on the CLOCK signal alone: its kickoff time passes before it starts and its pregame
+        price still holds (a grid-live signal still counts);
+      * a row with no readable `commence_time` and no grid signal.
+    Every sport: nothing here is sport-specific. A game rescheduled later that still carries its old
+    `commence_time` is refused, the safe direction.
+    """
+    from syndicate.features.shared.opportunity_gate import _kickoff_has_passed, game_state_of
+
+    market_state = str(row.get("market_state") or "").strip().lower()
+    grid_live = market_state == "live" or row.get("is_live") is True or game_state_of(row) == "live"
+    if not grid_live:
+        state_text = str(row.get("game_state") or row.get("status_display") or row.get("status_context") or "").lower()
+        if any(word in state_text for word in _NOT_YET_STARTED_WORDS):
+            return False
+        if not _kickoff_has_passed(row, now=now or _utcnow()):
+            return False
+    view = str(_sim_view_of(row).get("sim_view") or "")
+    if not view or view in ("unpriced", "none") or view.startswith("live_"):
+        return False
+    return True
+
+
 def sizing_basis_of(row: Mapping[str, Any]) -> str:
     """`"model_edge"` or `"market_fair"` -- what this row's stake is bet ON.
 
@@ -1336,6 +1396,9 @@ def commit_portfolio(
             continue
         if _refuses_in_play_market_fair(row):
             refuse("in_play_market_fair", row)
+            continue
+        if _refuse_started_game_on() and _refuses_started_game(row):
+            refuse("game_started", row)
             continue
         inputs, reason, provenance = sizing_inputs_with_provenance(
             row, profile=blend_profile, selected_date=selected_date

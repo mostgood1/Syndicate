@@ -130,7 +130,9 @@ def build_ladder_plan(
     """
     from syndicate.features.shared.portfolio_commit import (
         _POSITION_IDENTITY_FIELDS,
+        _refuse_started_game_on,
         _refuses_in_play_market_fair,
+        _refuses_started_game,
         _sim_view_of,
         legacy_position_key,
         opening_key_for_row,
@@ -158,6 +160,9 @@ def build_ladder_plan(
             continue
         if _refuses_in_play_market_fair(row):
             refuse("in_play_market_fair")
+            continue
+        if _refuse_started_game_on() and _refuses_started_game(row):
+            refuse("game_started")
             continue
         inputs, why, _provenance = sizing_inputs_with_provenance(row)
         if inputs is None:
