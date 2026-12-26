@@ -2,13 +2,15 @@
 Orders come from the execution-ledger archive (paper rows only; live rows live in Redis and are not readable here); the archive is an event log,
 so lines are de-duplicated on idempotency_key (last line wins). Nothing is written. python tierA_staked_refit.py <tierA.csv> <fsp.py> <sport> <month>... [--upto ISO]"""
 import csv,json,subprocess,sys,importlib.util,collections
-csvp,fsp,sport=sys.argv[1:4]; rest=sys.argv[4:]; upto=None; PBO=("--portfolio" in rest); rest=[x for x in rest if x!="--portfolio"]
-if '--upto' in rest: i=rest.index('--upto'); upto=rest[i+1]; rest=rest[:i]+rest[i+2:]
+csvp,fsp,sport=sys.argv[1:4]; upto=None
+_args=sys.argv[4:]; PBO='--portfolio' in _args; _args=[x for x in _args if x!='--portfolio']
+if '--upto' in _args: _i=_args.index('--upto'); upto=_args[_i+1]; _args=_args[:_i]+_args[_i+2:]
+months=_args
 sys.path.insert(0,'.')
 spec=importlib.util.spec_from_file_location('fsp',fsp); m=importlib.util.module_from_spec(spec); sys.modules['fsp']=m; spec.loader.exec_module(m)
 tier={r['idempotency_key']:r['tier'][:1] for r in csv.DictReader(open(csvp))}
 recs={}
-for mo in rest:
+for mo in months:
     p=f'/home/mostgood/syndicate-prod/data/reports/intelligence/execution_ledger_archive/orders_{mo}.jsonl'
     pr=subprocess.Popen(['ssh','syndicate-ro',f'grep -a -e sport.:.{sport}. {p}'],stdout=subprocess.PIPE,text=True,bufsize=1<<20)
     for l in pr.stdout:
