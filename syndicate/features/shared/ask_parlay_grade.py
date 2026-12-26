@@ -46,11 +46,10 @@ def _num(value: Any) -> float | None:
     return out if out == out else None
 
 
-def _decimal(american: Any) -> float | None:
-    price = _num(american)
-    if price is None or abs(price) < 100:
-        return None
-    return 1.0 + (price / 100.0 if price > 0 else 100.0 / abs(price))
+def _dec(american: Any) -> float | None:
+    from syndicate.features.shared.bet_slip import american_to_decimal
+
+    return american_to_decimal(american)
 
 
 def _leg_outcome(leg: Mapping[str, Any], resolver: Resolver | None) -> str:
@@ -75,7 +74,7 @@ def grade_parlay(rec: Mapping[str, Any], resolver: Resolver | None = None) -> di
     snap = rec.get("features_snapshot") if isinstance(rec.get("features_snapshot"), Mapping) else {}
     legs = [l for l in (snap.get("legs") or []) if isinstance(l, Mapping)]
     stake = _num(rec.get("stake")) or 0.0
-    received = _decimal(rec.get("odds"))
+    received = _dec(rec.get("odds"))
     outcomes = [_leg_outcome(l, resolver) for l in legs]
     row: dict[str, Any] = {
         "id": str(rec.get("id") or rec.get("prediction_id") or ""),
@@ -95,7 +94,7 @@ def grade_parlay(rec: Mapping[str, Any], resolver: Resolver | None = None) -> di
     if len(live) == len(legs):
         return {**row, "result": "won", "pnl": stake * (received - 1.0)}
     # at least one void leg: recompute from the remaining legs' prices
-    decs = [_decimal(l.get("american_price")) for l in legs]
+    decs = [_dec(l.get("american_price")) for l in legs]
     if any(d is None for d in decs):
         return {**row, "result": "ungradable", "why": "a leg voided and a leg has no price"}
     full = 1.0
@@ -111,7 +110,7 @@ def grade_parlay(rec: Mapping[str, Any], resolver: Resolver | None = None) -> di
 def grade_single(rec: Mapping[str, Any], resolver: Resolver | None = None) -> dict[str, Any]:
     snap = rec.get("features_snapshot") if isinstance(rec.get("features_snapshot"), Mapping) else {}
     stake = _num(rec.get("stake")) or 0.0
-    dec = _decimal(rec.get("odds"))
+    dec = _dec(rec.get("odds"))
     row = {"id": str(rec.get("id") or ""), "stake": stake, "boosted": bool(snap.get("boosted")), "pnl": None}
     if dec is None or stake <= 0:
         return {**row, "result": "ungradable"}
