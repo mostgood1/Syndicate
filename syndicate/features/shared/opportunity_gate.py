@@ -140,17 +140,49 @@ def _number(value: Any) -> float | None:
     return None if parsed != parsed else parsed  # NaN
 
 
-def game_state_of(row: Mapping[str, Any]) -> str:
-    """`pregame` / `live` / `final`, from whatever this sport calls it."""
+# States whose kickoff time can pass while the game has NOT started. A delayed or warming-up game keeps its pregame
+# price, so the kickoff clock alone must not call it live. Matched as a substring ("Rain delay", "Delayed - Weather").
+# Same words and same rule as execution's `_refuses_started_game` in portfolio_commit (PR 517): the two must agree.
+_NOT_YET_STARTED_WORDS = ("delay", "warmup", "warm-up", "warm up")
+
+STARTED_GAME_CLOCK_ENV = "SYNDICATE_GATE_STARTED_GAME_CLOCK"
+
+
+def _started_game_clock_enabled() -> bool:
+    """Default OFF (a betting change: it moves started games out of the pregame lane). Read per call, never cached.
+
+    Only `on`, `1`, `true` or `yes` enable it, so a typo cannot turn the rule on.
+    """
+    import os
+
+    return str(os.environ.get(STARTED_GAME_CLOCK_ENV) or "").strip().lower() in ("on", "1", "true", "yes")
+
+
+def game_state_of(row: Mapping[str, Any], *, now: datetime | None = None) -> str:
+    """`pregame` / `live` / `final`, from whatever this sport calls it.
+
+    With `SYNDICATE_GATE_STARTED_GAME_CLOCK` on, a row the state text calls pregame is read as `live` when the grid
+    says so (`market_state == "live"`) or its own kickoff has passed. A delayed or warm-up game is exempt on the
+    clock signal only; the grid signal still counts. Measured 2026-12-26: Virginia-Northwestern sat on the college
+    football card as pregame at halftime. Off, the answer is exactly the old one.
+    """
     state = _text(row.get("game_state") or row.get("status_display") or row.get("status_context"))
     if state in _FINAL_TOKENS or any(token in state for token in ("final", "postponed")):
         return "final"
     if state in _PREGAME_TOKENS:
+        if _started_game_clock_enabled():
+            if row.get("is_live") is True or _text(row.get("market_state")) == "live":
+                return "live"
+            if not any(word in state for word in _NOT_YET_STARTED_WORDS) and _kickoff_has_passed(row, now=now):
+                return "live"
         return "pregame"
     # is_live is the only cross-sport boolean, but it is set on rows whose
     # game_state still says "scheduled" -- so the state text wins when it is a
     # word we recognise, and is_live only decides the ambiguous rest.
-    return "live" if row.get("is_live") else "pregame"
+    if row.get("is_live"):
+        return "live"
+    # A state word we do not list ("Rain delay") with the grid reading live is started on the grid signal.
+    return "live" if _started_game_clock_enabled() and _text(row.get("market_state")) == "live" else "pregame"
 
 
 def _unknown_state_demotion_enabled() -> bool:
@@ -258,7 +290,7 @@ def evaluate(
     """
     reasons: list[str] = []
     quote = quote if isinstance(quote, Mapping) else (row.get("quote") if isinstance(row.get("quote"), Mapping) else None)
-    state = game_state_of(row)
+    state = game_state_of(row, now=now)
 
     if not has_identity(row):
         return GateVerdict(lane=LANE_REJECTED, market_state=state, reasons=("no_identity",))
