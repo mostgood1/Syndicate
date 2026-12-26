@@ -163,11 +163,43 @@ def iter_day_records(date: str, *, reports_root: Path | str | None = None) -> It
             continue
 
 
+DAILY_KEEP_DAYS = 14
+
+
+def write_daily_copy(doc: Mapping[str, Any], root: Path | str, date: str, *, keep_days: int = DAILY_KEEP_DAYS, now: datetime | None = None) -> None:
+    """The ONE small daily copy kept for grading: `signal_score/daily/<date>.json`, overwritten by each run of that day (the
+    day's last counts win). Days older than `keep_days` are removed, and so is any orphaned temp file over an hour old, so
+    nothing here grows without bound. Every other file in `signal_score/` is overwritten in place by each run."""
+    folder = Path(root) / SUBDIR / "daily"
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{date}.json"
+    tmp = target.with_name(target.name + f".tmp{os.getpid()}")
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(doc, handle, sort_keys=True, separators=(",", ":"))
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, target)
+    today = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    for path in folder.iterdir():
+        try:
+            if ".tmp" in path.name:
+                if __import__("time").time() - path.stat().st_mtime > 3600:
+                    path.unlink(missing_ok=True)
+                continue
+            day = datetime.strptime(path.stem, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            if (today - day).days > keep_days:
+                path.unlink(missing_ok=True)
+        except (ValueError, OSError):
+            continue
+
+
 def load_day_records(date: str, *, reports_root: Path | str | None = None) -> list[dict[str, Any]]:
     return list(iter_day_records(date, reports_root=reports_root))
 
 
 _last_run: dict[str, float] = {}
+_last_lists: dict[str, float] = {}
+LISTS_INTERVAL_S = 600.0
 MIN_INTERVAL_ENV = "SYNDICATE_SIGNAL_SCORE_MIN_INTERVAL_S"
 DEFAULT_MIN_INTERVAL_S = 60.0
 
@@ -207,13 +239,43 @@ def refresh_counts(
         root = data_root or os.environ.get("SYNDICATE_DATA_ROOT") or "data"
         n = [0]
 
+        # The LISTS (top, games, graded) share this pass: own switch, own slower cadence, never fatal to the counts.
+        builder = None
+        try:
+            from syndicate.features.shared import signal_score_lists as ssl
+
+            last = _last_lists.get(str(date))
+            if ssl.lists_enabled() and not (throttle and last is not None and time.monotonic() - last < LISTS_INTERVAL_S):
+                builder = ssl.ListsBuilder(date, idmap=ssl.load_game_id_map(), proven=bool(list(proven or ())))
+        except Exception:
+            builder = None
+
         def _counted():
             for rec in iter_day_records(date, reports_root=reports_root):
                 n[0] += 1
+                if builder is not None:
+                    try:
+                        builder.add(rec)
+                    except Exception:
+                        pass
                 yield rec
 
         doc = build_counts(_counted(), now=now, proven=proven)
         path = write_counts(doc, root)
-        return {"status": "written", "path": str(path), "records": n[0], "totals": doc["totals"], "seconds": round(time.monotonic() - started, 2)}
+        try:
+            write_daily_copy(doc, root, str(date), now=now)
+        except Exception:
+            pass
+        out = {"status": "written", "path": str(path), "records": n[0], "totals": doc["totals"]}
+        if builder is not None:
+            try:
+                from syndicate.features.shared import signal_score_lists as ssl
+
+                out["lists"] = ssl.write_files(builder.files(now=now, graded=ssl.graded_with_asks()), root)
+                _last_lists[str(date)] = time.monotonic()
+            except Exception as exc:
+                out["lists_error"] = f"{type(exc).__name__}: {exc}"
+        out["seconds"] = round(time.monotonic() - started, 2)
+        return out
     except Exception as exc:  # a counting failure must never reach the caller's build
         return {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
