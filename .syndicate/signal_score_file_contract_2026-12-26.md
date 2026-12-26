@@ -1,4 +1,4 @@
-# Shared scored list: file contract (draft 2, 2026-12-26)
+# Shared scored list: file contract (draft 3, 2026-12-26)
 
 Owner of the writer: decision-engine lane. Readers: Ask front, Bet slip, parlay page, rail. Web never computes a score; it reads these files. Betting change: no (display and record only). Default OFF; shadow first (written, not shown).
 
@@ -53,13 +53,16 @@ Exit plan: `exit` {even_out_price: number|null, trigger: null}. `trigger` stays 
 `{schema, updated_at, game_key, live: {...}|null, lines: [<line>, ...up to 200 by rank], truncated: bool, total_lines: n}`.
 
 ## graded.json
-`{schema, updated_at, stages: [{stage, population:"recommended"|"logged", n, wins, losses, roi_pct, ci_95, n_games}], logged_bets: [{id, line_key, book, price, stake, logged_at, stage_at_log, score_at_log, result, pnl}] }`. Logged bets graded at the real price and stake with the same method as Suggested; reported separately from recommended (different population).
+`{schema, updated_at, stages: [{stage, population:"recommended"|"logged", n, wins, losses, roi_pct, ci_95, n_games}], populations: recommended | logged (Ask singles) | logged_parlay (Ask tickets) }`. Logged bets are graded at the real price and stake with the same method as Suggested; reported separately from recommended (a different population). Individual bets are not copied into this file (stakes are private); only counts, hit rates and ROI.
 
 ## Plainly empty last stage
 While `proven.any` is false: `stages[].place` and `opportunity` are 0 and `blocked` says why; `top.json` lists carry `empty_because`; the page must show the sentence from `reason_text`, not hide the stage.
 
 ## Ask side (question engine writes, I only read)
-`logged_bets` records, one JSON per line, in `<DATA_ROOT>/signal_score/logged_bets.jsonl` (append-only): `{id, line_key, book, price, stake, logged_at, stage, score}`.
+One bet log, settled 2026-12-26: Ask writes its bets to the manual ledger (`prediction_ledger`), the same store as the Bet slip's "I placed this". Ids start `ask:`, `source: "ask"`, joined to a scored line on `features_snapshot.line_key`. No `logged_bets.jsonl`. Stakes stay on the laptop's data disk, never in the repo or a PR.
+- **Singles** grade like slip bets (same grader, real price and stake).
+- **Parlays** have `bet_type: "parlay"` and their legs in `features_snapshot.legs`. Nothing grades them leg by leg yet; I own that grader: read-only, counts a ticket once (by ticket id), handles void legs (a void leg drops out and the payout is recomputed from the remaining legs, a ticket with all legs void is a push) and boosts (graded at the price actually received, with the boost shown separately). Output feeds `graded.json` as population `logged` (singles) and `logged_parlay` (tickets), with leg hit rates beside the ticket ROI.
+- **Exposure:** the exposure reader stays as it is. Counting Ask bets in exposure would change betting, so that is a separate default-off item for the 01-05 list or later.
 
 ## Versioning
 Add fields freely; never rename or change a field's meaning without bumping `schema`. Readers ignore unknown fields.
@@ -73,4 +76,4 @@ Add fields freely; never rename or change a field's meaning without bumping `sch
 6. **p_use** is null (never 0) with fewer than two books, as `p_market`.
 7. **Live** block carries `age_s` and `source` from the swings feed file, as in draft 1.
 8. **Price times.** Each price carries `updated_at` and `updated_at_basis` (`book` = the book's own clock, `capture` = our capture time). `book_updated_at` on the line is the best book's, with its basis.
-9. **Logged bets.** A web append is acceptable for a tiny line (one `write` under 4 KB, open for append, so lines never interleave). But one log should serve both: the app already stores "I placed this" in the manual-portfolio ledger (`bet_slip.record_placed`, read by `decision_manual_bets.all_manual_bets`) and in `most_likely/placed_<day>.jsonl`. Proposal: Ask writes to those, adding `source: "ask"`, `game_key`, `stage`, `score`, `label`, `boosted` and parlay `legs` with `joint_p`, so a bet is counted once. My grader reads both ledgers and de-duplicates on the bet id. Stakes stay on the laptop's data disk, never in the repo or a PR. A separate `logged_bets.jsonl` is dropped unless the question engine says the existing ledgers cannot hold the extra fields.
+9. **Logged bets.** Settled: one log, the manual ledger (`prediction_ledger`), ids `ask:...`, `source: "ask"`. See "Ask side" above.
