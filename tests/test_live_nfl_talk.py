@@ -272,3 +272,32 @@ def test_box_writers_fetch_games_side_by_side_skip_final_games_and_keep_a_failed
         assert time.time() - t0 < 0.5                                   # three 0.2 s fetches ran together, not one after another
         got = json.loads(out.read_text())["games"]
         assert "F" not in seen and got["F"]["home"] == "x" and got["B"]["home"] == "old B" and got["A"]["home"] == "new A"
+
+
+SAMPLE_ALERTS = [{"id": 7, "at": "2026-12-26T02:41:10Z", "event_id": "G1", "home": "Chicago Bears", "away": "Green Bay Packers", "kind": "line_jump", "market": "total", "segment": "full",
+                  "line_from": 37.5, "line_to": 40.5, "books": ["fanatics", "draftkings"], "text": "The game total jumped from 37.5 to 40.5 at two books: a score or a big play probably just happened."},
+                 {"id": 8, "at": "2026-12-26T02:44:00Z", "event_id": "OTHER", "home": "A B", "away": "C D", "kind": "market_pulled", "market": "total", "text": "not this game"}]
+
+
+def test_alert_banner_shows_once_for_this_game_with_what_it_means_for_the_logged_bet():
+    w = _total_world(clock=600)
+    w["event"]["event_id"] = "G1"
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    _, _, st, _ = say("i took under 37.5 at -125", st, w)
+    _, _, st, _ = say("i have $125 on it", st, w)
+    blocks, st2 = N.follow(st, w, None, SAMPLE_ALERTS)
+    t = " ".join(b["text"] for b in blocks)
+    assert "Heads up (02:41:10 UTC)" in t and "jumped from 37.5 to 40.5" in t and "chance now" in t and "Fair cash-out about $" in t and "not this game" not in t
+    assert st2["alert_seen"] == 7
+    blocks2, st3 = N.follow(st2, w, None, SAMPLE_ALERTS)
+    assert not any("Heads up" in b["text"] for b in blocks2)                                 # each alert once
+
+
+def test_follow_speaks_on_a_score_change_for_a_logged_total_bet():
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    w = _total_world(clock=600)
+    _, _, st, _ = say("i took under 37.5 at -125", st, w)
+    b, st = N.follow(st, w)
+    assert b == [] and st["tbet"]["seen_score"] is not None                                   # first look: nothing to say
+    b, st = N.follow(st, _total_world(h=10, a=24, clock=560))
+    assert b and "Score now" in b[0]["text"] and "chance" in b[0]["text"]

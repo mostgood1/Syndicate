@@ -419,6 +419,17 @@ def _live_total_lines(event_id: str) -> dict:
         return {}
 
 
+def _live_alerts() -> list[dict]:
+    """The small alerts file <data root>/scenario/live_alerts.json {"updated", "alerts": [{id, at, event_id, home, away, kind, market, text, ...}]} written by a script, never by web."""
+    try:
+        from pathlib import Path as _P
+        from syndicate.features.shared.refresh_state_store import data_root
+        doc = json.loads((_P(data_root()) / "scenario" / "live_alerts.json").read_text(encoding="utf-8"))
+        return [a for a in (doc.get("alerts") or []) if isinstance(a, dict)][-50:]
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def _live_prop_prices(event_id: str) -> dict:
     """Live prop prices for this event from the same small file (`props` section, written by scripts/write_live_total_lines.py), each book quote with its age
     in seconds from the BOOK's own update time. Empty when the file or the game is not there."""
@@ -463,7 +474,7 @@ def _nfl_live_talk(game: dict, text: str, tap: str | None, state: dict | None):
     w["event"]["live_totals"] = _live_total_lines(game["event_id"])
     w["event"]["live_props"] = _live_prop_prices(game["event_id"])
     if tap == "follow":
-        blocks, st2 = NL.follow(st or {}, w)
+        blocks, st2 = NL.follow(st or {}, w, None, _live_alerts())
         return {"state": st2 or st, "blocks": blocks, "quiet": not blocks}, True
     base = st or NL.new_state(ev)
     base["game"] = ev
