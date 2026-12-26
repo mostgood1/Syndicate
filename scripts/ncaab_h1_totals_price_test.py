@@ -63,7 +63,7 @@ def spots(h1, quotes, ledger, T=600):
         elapsed = 1200.0 - r["state_clock_seconds"]
         so_far = r["state_home_score"] + r["state_away_score"]
         hot = so_far - line * elapsed / 1200.0
-        out.append({"day": day, "total": fin, "ot": False, "line": line, "po": pair["over"][3], "pu": pair["under"][3], "gap": (t0 - rec).total_seconds(),
+        out.append({"ev": ev, "day": day, "total": fin, "ot": False, "line": line, "po": pair["over"][3], "pu": pair["under"][3], "gap": (t0 - rec).total_seconds(),
                     "margin": abs(r["state_home_score"] - r["state_away_score"]), "hot": hot, "clock": r["state_clock_seconds"]})
     return out
 
