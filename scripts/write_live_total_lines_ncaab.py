@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Men's college live total lines (first half "h1" and full game "g") per book, keyed by ESPN event id, in the same entry shape as the NFL file. DEFAULT OFF.
+
+Writes ITS OWN file `<data root>/scenario/live_total_lines_ncaab.json` (the NFL writer rewrites `live_total_lines.json` whole every pass, so a merged file would be clobbered):
+    {"updated", "source", "games": {espn_id: {"h1": {...}, "g": {...}}}, "skipped": {reason: count}}
+Reads, never writes: the fleet quote log  <data root>/ncaab_source/tracking/book_quotes/<ET date>.jsonl  (full game AND first half totals) and, when --probe-dir is given, the per-book probe
+recordings <dir>/<night>/books.jsonl (full game only, 30 s polling, decimal prices converted to American). The freshest quote per (game, segment, book, side) wins, whichever file it came from.
+No network, no book is called, no credit is spent. ESPN ids come from <data root>/ncaab_source/data/scoreboard/scoreboard_<date>.json by an EXACT, case-folded match of (home name, away name);
+a game with no exact match, or with two ESPN games of the same names, is skipped and counted (never guessed). Switch: SYNDICATE_COLLEGE_LIVE_LINES=1.
+LIVE RULE (no college score box exists, so the NFL "updated after the last score change" test cannot be used): a book counts live if it updated after tip-off and within LIVE_WINDOW_S of the
+freshest book on that game and segment; a book that stopped updating (suspended) falls behind and drops out. Preferred books fanatics, draftkings; else the median of 3 or more live books.
+Each entry carries `at` (the BOOK's own update time) so the web computes the age itself, and `source` ("fleet" or "probe")."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import statistics
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+PREFER = ("fanatics", "draftkings")
+SEG = {"h1": "h1", "full": "g"}
+LIVE_WINDOW_S = 120.0
+TAIL_BYTES = 6_000_000
+PROBE_TAIL_BYTES = 8_000_000
+ENV = "SYNDICATE_COLLEGE_LIVE_LINES"
+
+
+def enabled() -> bool:
+    return os.environ.get(ENV, "").strip().lower() in ("1", "true", "on", "yes")
+
+
+def _ts(s) -> float:
+    return datetime.fromisoformat(str(s).replace("Z", "+00:00").replace(" ", "T")).timestamp()
+
+
+def key(name) -> str:
+    return " ".join(str(name or "").casefold().split())
+
+
+def norm_key(name) -> str:
+    """OPT-IN looser key (--normalize-names): drops . ' and turns whole-word 'St' into 'State' ('Michigan St Spartans' = 'Michigan State Spartans'). Still needs BOTH team names to match one ESPN game."""
+    import re
+    t = re.sub(r"[.'\u2019]", "", str(name or "").casefold()).replace("&", "and").split()
+    return " ".join("state" if x == "st" else x for x in t)
+
+
+def american(dec: float) -> int:
+    return int(round((dec - 1) * 100)) if dec >= 2 else int(round(-100 / (dec - 1)))
+
+
+def tail_lines(path: Path, nbytes: int) -> list[str]:
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - nbytes))
+            raw = f.read().decode("utf-8", "ignore").splitlines()
+    except OSError:
+        return []
+    return raw[1:] if size > nbytes else raw
+
+
+def name_map(scoreboards: list[dict], keyfn=key) -> dict:
+    """{(home, away) casefolded: espn id}; a pair that occurs for two ESPN ids maps to None (ambiguous)."""
+    out: dict = {}
+    for sb in scoreboards:
+        for g in sb.get("games", []):
+            k = (keyfn(g["home"]["name"]), keyfn(g["away"]["name"]))
+            eid = str(g.get("event_id") or g.get("game_id"))
+            out[k] = eid if k not in out or out[k] == eid else None
+    return out
+
+
+def fleet_quotes(lines: list[str]):
+    """Yield (home, away, commence_ts, segment, book, side, line, price, at_ts) for totals rows of the quote log."""
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if r.get("kind") != "game" or r.get("market") != "totals" or r.get("segment") not in SEG or r.get("selection") not in ("over", "under"):
+            continue
+        if r.get("line") is None or r.get("price") is None:
+            continue
+        try:
+            yield (r["home_team"], r["away_team"], _ts(r["commence_time"]), SEG[r["segment"]], str(r["bookmaker"]).lower(), r["selection"], float(r["line"]), r["price"], _ts(r["book_updated_at"]), "fleet")
+        except (KeyError, ValueError):
+            continue
+
+
+def probe_quotes(lines: list[str]):
+    """The probe's books.jsonl rows: {"ts", "sport", "events": [OddsAPI events with bookmakers/markets, decimal prices]}. Full game only."""
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        for ev in r.get("events") or []:
+            try:
+                ct = _ts(ev["commence_time"])
+            except (KeyError, ValueError):
+                continue
+            for bk in ev.get("bookmakers") or []:
+                for m in bk.get("markets") or []:
+                    if m.get("key") != "totals":
+                        continue
+                    at = m.get("last_update") or bk.get("last_update")
+                    if not at:
+                        continue
+                    for o in m.get("outcomes") or []:
+                        side = str(o.get("name", "")).lower()
+                        if side in ("over", "under") and o.get("point") is not None and o.get("price"):
+                            try:
+                                yield (ev["home_team"], ev["away_team"], ct, "g", str(bk["key"]).lower(), side, float(o["point"]), american(float(o["price"])), _ts(at), "probe")
+                            except (KeyError, ValueError, ZeroDivisionError):
+                                continue
+
+
+def build(quotes, names: dict, now: float, keyfn=key):
+    """Pure. quotes: iterable of the tuples above. Returns (games, skipped)."""
+    skipped: dict = {}
+    last: dict = {}
+    for home, away, ct, seg, book, side, line, price, at, src in quotes:
+        eid = names.get((keyfn(home), keyfn(away)))
+        if eid is None:
+            why = "ambiguous_names" if (keyfn(home), keyfn(away)) in names else ("swapped_home_away" if (keyfn(away), keyfn(home)) in names else "no_exact_name_match")
+            skipped[why] = skipped.get(why, 0) + 1
+            continue
+        if at < ct:
+            continue                      # a pregame quote is never "live"
+        k = (eid, seg, book, side)
+        if k not in last or at >= last[k][0]:
+            last[k] = (at, line, price, src, ct)
+    books: dict = {}
+    for (eid, seg, book, side), (at, line, price, src, ct) in last.items():
+        b = books.setdefault(eid, {}).setdefault(seg, {}).setdefault(book, {"book": book})
+        b[side] = price
+        if "at" not in b or at > b["at"]:
+            b.update(at=at, line=line, source=src)
+    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")  # noqa: E731
+    games: dict = {}
+    for eid, segs in books.items():
+        for seg, bk in segs.items():
+            rows = [b for b in bk.values() if "line" in b]
+            newest = max(b["at"] for b in rows)
+            live = [b for b in rows if newest - b["at"] <= LIVE_WINDOW_S]
+            pick = next((b for p in PREFER for b in live if b["book"] == p and b.get("over") is not None and b.get("under") is not None), None)
+            entry = {"books": [{"book": b["book"], "line": b["line"], "over": b.get("over"), "under": b.get("under"), "at": iso(b["at"]), "live": b in live, "source": b["source"]} for b in rows],
+                     "since": iso(newest - LIVE_WINDOW_S)}
+            if pick:
+                entry.update(fresh=True, book=pick["book"], line=pick["line"], over=pick.get("over"), under=pick.get("under"), at=iso(pick["at"]), source=pick["source"])
+            elif len(live) >= 3:
+                med = statistics.median(b["line"] for b in live)
+                near = [b for b in live if b["line"] == med and b.get("over") is not None and b.get("under") is not None]
+                ref = near[0] if near else live[0]
+                entry.update(fresh=True, book="median of %d books" % len(live), line=med, over=ref.get("over"), under=ref.get("under"), at=iso(max(b["at"] for b in live)), source=ref["source"])
+            else:
+                entry.update(fresh=False, why="no preferred book (Fanatics, DraftKings) and fewer than 3 others updated within two minutes of the freshest book")
+            games.setdefault(eid, {})[seg] = entry
+    return games, skipped
+
+
+def probe_files(probe_dir: Path, now: datetime) -> list[Path]:
+    out = []
+    for k in (1, 0):
+        d = (now.astimezone(timezone.utc).date() - timedelta(days=k)).isoformat()
+        p = probe_dir / d / "books.jsonl"
+        if p.exists():
+            out.append(p)
+    return out
+
+
+def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
+    from zoneinfo import ZoneInfo
+    now = datetime.now(timezone.utc)
+    et = now.astimezone(ZoneInfo("America/New_York")).date()
+    days = [(et + timedelta(days=k)).isoformat() for k in (-1, 0, 1)]
+    sbs = []
+    for d in days:
+        try:
+            sbs.append(json.loads((root / "ncaab_source" / "data" / "scoreboard" / f"scoreboard_{d}.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+    names = name_map(sbs, keyfn)
+    qdir = root / "ncaab_source" / "tracking" / "book_quotes"
+    fleet_lines: list[str] = []
+    for d in days[:2]:
+        fleet_lines += tail_lines(qdir / f"{d}.jsonl", TAIL_BYTES)
+    probe_lines: list[str] = []
+    for p in (probe_files(probe_dir, now) if probe_dir else []):
+        probe_lines += tail_lines(p, PROBE_TAIL_BYTES)
+    games, skipped = build(list(fleet_quotes(fleet_lines)) + list(probe_quotes(probe_lines)), names, time.time(), keyfn)
+    doc = {"updated": now.isoformat(timespec="seconds"), "source": "fleet book_quotes log" + (" + probe recordings" if probe_lines else ""), "games": games, "skipped": skipped}
+    out = root / "scenario" / "live_total_lines_ncaab.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, out)
+    return len(games)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=None)
+    ap.add_argument("--probe-dir", default=None, help="folder with <night>/books.jsonl from the per-book probe (e.g. ~/inplay/ncaab_probe)")
+    ap.add_argument("--normalize-names", action="store_true", help="opt-in looser name key (St = State, punctuation dropped); measured 80% vs 61% matched on 12-19..12-21; default is the exact rule")
+    ap.add_argument("--once", action="store_true")
+    ap.add_argument("--loop", type=int, default=0)
+    a = ap.parse_args()
+    if not enabled():
+        print(f"{ENV} is not set: nothing written (default off).")
+        return 0
+    if a.root:
+        root = Path(a.root)
+    else:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from syndicate.features.shared.refresh_state_store import data_root
+        root = Path(data_root())
+    probe = Path(a.probe_dir).expanduser() if a.probe_dir else None
+    while True:
+        n = one_pass(root, probe, norm_key if a.normalize_names else key)
+        print(f"college live total lines for {n} game(s)", flush=True)
+        if a.once or not a.loop:
+            return 0
+        time.sleep(a.loop)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
