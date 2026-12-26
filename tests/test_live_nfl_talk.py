@@ -242,3 +242,33 @@ def test_a_leg_shows_the_best_book_price_with_its_age_on_the_exact_line():
     t = N.book_price_text(leg, w)
     assert t.startswith("Best price: +165 at fanduel (3 minutes old)") and "Check it is still up" in t
     assert N.book_price_text({**leg, "line": 5.5}, w) is None and N.book_price_text({**leg, "side": "under"}, w) is None
+
+
+def _writer(name):
+    import importlib.util, pathlib
+    spec = importlib.util.spec_from_file_location("wl_" + name, pathlib.Path(__file__).resolve().parents[1] / "scripts" / f"write_live_box_{name}.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_box_writers_fetch_games_side_by_side_skip_final_games_and_keep_a_failed_games_last_record(tmp_path, monkeypatch):
+    import json, threading, time
+    for name in ("nfl", "nba"):
+        W = _writer(name)
+        out = tmp_path / f"box_{name}.json"
+        out.write_text(json.dumps({"games": {"F": {"final": True, "home": "x"}, "B": {"final": False, "home": "old B"}}}))
+        events = [{"id": i, "status": {"type": {"state": st}}} for i, st in (("A", "in"), ("B", "in"), ("C", "in"), ("F", "post"))]
+        monkeypatch.setattr(W, "_get", lambda url, ev=events: {"events": ev})
+        seen, alive = [], []
+        def fake(e):
+            alive.append(threading.active_count()); seen.append(e["id"]); time.sleep(0.2)
+            if e["id"] == "B":
+                raise RuntimeError("espn down")
+            return {"home": "new " + e["id"], "final": False}
+        monkeypatch.setattr(W, "_fetch_one", fake)
+        t0 = time.time()
+        assert W.one_pass(out) == 4
+        assert time.time() - t0 < 0.5                                   # three 0.2 s fetches ran together, not one after another
+        got = json.loads(out.read_text())["games"]
+        assert "F" not in seen and got["F"]["home"] == "x" and got["B"]["home"] == "old B" and got["A"]["home"] == "new A"

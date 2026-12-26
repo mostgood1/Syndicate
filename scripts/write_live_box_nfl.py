@@ -21,6 +21,8 @@ from pathlib import Path
 SB = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
 SUM = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event="
 
+MAX_BACKOFF_S = 120
+
 
 def _get(url: str) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": "syndicate-live-box/1.0"})
@@ -73,14 +75,43 @@ def game_from_summary(d: dict, situation: dict | None = None) -> dict | None:
         return None
 
 
-def one_pass(out: Path) -> int:
-    games = {}
+def _fetch_one(e: dict):
+    return game_from_summary(_get(SUM + e["id"]), ((e.get("competitions") or [{}])[0]).get("situation"))
+
+
+def one_pass(out: Path, workers: int = 6) -> int:
+    """One scoreboard call, then the live games' summaries FETCHED SIDE BY SIDE (a thread each, at most `workers`). A finished game already in the
+    file is not fetched again, and one game that fails keeps its last record instead of failing the whole pass."""
+    from concurrent.futures import ThreadPoolExecutor
+    prev: dict = {}
+    try:
+        prev = (json.loads(out.read_text(encoding="utf-8")).get("games") or {})
+    except (OSError, ValueError):
+        pass
+    todo = []
     for e in (_get(SB).get("events") or []):
-        if (e.get("status") or {}).get("type", {}).get("state") not in ("in", "post"):
+        state = (e.get("status") or {}).get("type", {}).get("state")
+        if state not in ("in", "post"):
             continue
-        g = game_from_summary(_get(SUM + e["id"]), ((e.get("competitions") or [{}])[0]).get("situation"))
+        todo.append((e, state))
+    games: dict = {}
+    fetch = [e for e, state in todo if not (state == "post" and (prev.get(e["id"]) or {}).get("final"))]
+    for e, state in todo:
+        if e not in fetch:
+            games[e["id"]] = prev[e["id"]]
+    def safe(e):
+        try:
+            return _fetch_one(e)
+        except Exception as exc:  # noqa: BLE001
+            print(f"LIVE_BOX_NFL_GAME_FAILED {e.get('id')} {type(exc).__name__}: {exc}", flush=True)
+            return None
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(fetch) or 1))) as ex:
+        results = list(ex.map(safe, fetch))
+    for e, g in zip(fetch, results):
         if g:
             games[e["id"]] = {**g, "updated": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        elif e["id"] in prev:
+            games[e["id"]] = prev[e["id"]]
     doc = {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": "ESPN public summary", "games": games}
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp")
@@ -101,14 +132,17 @@ def main() -> int:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         from syndicate.features.shared.refresh_state_store import data_root
         out = Path(data_root()) / "scenario" / "live_box_nfl.json"
+    wait = a.loop
     while True:
         try:
             print(f"LIVE_BOX_NFL games={one_pass(out)} -> {out}", flush=True)
+            wait = a.loop                                  # a good pass: back to the set interval
         except Exception as exc:  # noqa: BLE001
             print(f"LIVE_BOX_NFL_FAILED {type(exc).__name__}: {exc}", flush=True)
+            wait = min(max(wait, a.loop) * 2, MAX_BACKOFF_S)  # ESPN erroring: wait twice as long each time, up to two minutes
         if a.once or not a.loop:
             return 0
-        time.sleep(a.loop)
+        time.sleep(wait)
 
 
 if __name__ == "__main__":
