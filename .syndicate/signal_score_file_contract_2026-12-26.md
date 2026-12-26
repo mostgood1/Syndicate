@@ -1,4 +1,4 @@
-# Shared scored list: file contract (draft 3, 2026-12-26)
+# Shared scored list: file contract (draft 4, 2026-12-26)
 
 Owner of the writer: decision-engine lane. Readers: Ask front, Bet slip, parlay page, rail. Web never computes a score; it reads these files. Betting change: no (display and record only). Default OFF; shadow first (written, not shown).
 
@@ -77,3 +77,6 @@ Add fields freely; never rename or change a field's meaning without bumping `sch
 7. **Live** block carries `age_s` and `source` from the swings feed file, as in draft 1.
 8. **Price times.** Each price carries `updated_at` and `updated_at_basis` (`book` = the book's own clock, `capture` = our capture time). `book_updated_at` on the line is the best book's, with its basis.
 9. **Logged bets.** Settled: one log, the manual ledger (`prediction_ledger`), ids `ask:...`, `source: "ask"`. See "Ask side" above.
+
+## Draft 4: ids from the game-id map
+`box_game_id` (the ESPN game id) is filled for every sport from `funnel_tables/game_id_map.csv` (missing-data thread, PR 492), one row per ESPN game, joined on `odds_event_id`. Only rows whose odds match grade is `certain` are used; any other grade, or a missing odds id, gives `box_game_id: null`. The map also carries `kalshi_milestone_id`; the line gets `kalshi_milestone_id` the same way (certain only, else null). NBA odds ids are already ESPN ids; college basketball and soccer use OddsAPI ids, so they join through the map. `event_id` stays the quote-log id. The map is read as a file on the data disk, never recomputed by the worker; a missing or old map means nulls, not a guess.
