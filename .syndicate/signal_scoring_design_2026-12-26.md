@@ -1,35 +1,58 @@
-# One shared signal score: design (decision-engine owner, 2026-12-26, step 2 of 3). Docs only; nothing is built or on.
+# One shared signal score, version 2: design (decision-engine owner, 2026-12-26). Docs only; nothing is built or on.
 
-## Idea in one paragraph
-Like lead scoring: every bet gets a **setup** (is this the kind of bet that wins at real prices?) and **signals** (fresh facts that say it is right now). A bet is an **Opportunity** when it has a good setup and at least one fresh signal. It becomes **Place This Bet** only when several independent signals agree, that mix has a winning record at real DraftKings/Fanatics prices, and the price passes a last check. One worker-side module computes the score and stamps it on the board row; everything else only reads the stamp.
+Revised after Amyn's four additions (use all data and sims; a funnel page; the standing rule that price is never the reason; four models) and the coordinator's corrections. Companion files: `signal_scoring_inventory_2026-12-26.md` (what we record; version 2 below adds used/unused), `signal_scoring_gaps_2026-12-26.md` (data we lack), `signal_scoring_prereg_2026-12-26.md` (the test, registered, NOT run).
 
-## Two scores per bet (kept apart)
-1. **P(right)**: probability the side wins. Start from the market's no-vig fair probability (with the favourite-longshot correction), then add each signal's learned log-odds, faded by age. This picks the bet.
-2. **Caught up?**: honest edge at the current best price (PR 413 line, net of exchange fee) against P(right). Price never picks a bet; it only gates placing.
+## The funnel
+ALL POSSIBLE BETS -> OPPORTUNITY FOR BETTING -> PLACE THIS BET. Every priced line with a quotable book is in stage 1. Each stage is a stamp on the board row written by the worker; the web only reads it.
 
-## Signals and fade
-Each signal has a family, a direction on a named side, a strength, and a read time. Weight = learned points x exp(-age / tau). Starting tau (a prior, refit from graded data): live game state 2 min (the state was usable up to 120 s in the college test); availability news 60 min; consensus move 3 h; time-to-start and book/cell record do not fade (they are state, not events). A signal older than 3 tau does not count as "fresh".
+## Two scores, never mixed (Amyn's standing rule)
+1. **Likely to be right** (a calibrated chance, not an edge). Built ONLY from the matchup, role, sims, scouting, availability and game state. **Price, consensus gap, book identity, fees and time to start earn no points here and cannot move a bet to Opportunity.** The market's no-vig fair may serve as the starting prior only where the prior is the sole way to keep the chance calibrated; it then earns no points and is labelled "prior".
+2. **Has the price caught up?** The honest edge at the best bettable price, net of fee and normal closing drift (PR 413), against score 1. It gates Place This Bet (worst price to take); it never picks a bet.
 
-## Overlap counts once
-Signals share a **family**: market (price vs consensus, consensus move, line-jump alert), availability (out, scratch, lineup), situation (rest, travel, coach), model (sim edge, likelihood), live state (score, clock, drive). Inside a family only the strongest counts; across families points add. Per game, a cap on total adjustment. A signal known to be priced in (news that already moved the line) gets 0 points toward edge; it may raise P(right) only through the price it already moved (so it is not double counted).
+Each signal is fitted on one question: **does it improve the chance on unseen games (log loss against the prior)?** That is separate from whether it makes money. A signal closed as "priced in" can still earn points here: the NBA minutes notes cut error 20-28%, foul trouble and blowouts improved live minutes, the NFL next-drive counts help.
 
-## Points come only from graded results
-Per cell (sport x market family x phase), per signal: log-odds contribution estimated on older games with shrinkage to 0 (empirical Bayes), validated on newer games, game-clustered intervals, Holm-adjusted for the number of signal x cell tries (counted and written down). No graded evidence means 0 points; the signal may still be shown as context, labelled "no points". Refit weekly; the fit and its date are stamped on the row.
+## Four models, same output
+**Pregame games, pregame props, live games, live props**, each with its own signals, fade times, points and record, fitted per sport where there is enough data, otherwise sport-pooled with shrinkage (stamped "borrowed from <sports>"). All four output the same two scores and the same stages, so the funnel shows them together or filtered. Pregame hands its setup score to live as the starting point; live signals then move it. If Amyn meant something different from these four, say so; this is my reading.
+
+**One game script per game.** Game-line models write one script for the game (expected pace, total, margin, minutes by role). Prop models read it, they do not invent their own. Bets in the same game are tagged `game_group`; the funnel shows "same game" and flags a contradiction (e.g. a player-points over beside a game-total under, or two bets that need opposite blowout outcomes). Place This Bet allows one bet per game axis (the existing concentration rule R1) and refuses a bet that contradicts a placed one.
+
+| Model | Sport | Have today | History | Missing | Build order |
+|---|---|---|---|---|---|
+| Pregame props | NBA | sim, scouting minutes notes (A pass, 20-28% error cut), NBA props 2025-26 backfill (370k lines graded), starters flag fix (off) | 2019-20..2025-26 box scores; props 2025-26 | pre-tip confirmed starters/inactives with timestamps, referee crew | **1st**: most graded history, the only signals that improved the chance (minutes) |
+| Pregame props | NFL, NHL, MLB, NCAAF | NFL model loses on pass TDs and rush attempts; NFL props closes 2023-25; MLB props 2026 (90k lines); NHL props only since 2026-09-30 | thin except MLB, NFL | inactives, weather use, lineup | after NBA |
+| Live games | NBA, NCAAB, NCAAF | live gameline model ties the market in NBA/NCAAB/NCAAF spreads and beats it in NCAAF totals (11-29); college men's spreads 36-40 min left; game clock on quotes (off) | live ledger since Oct | game state stamped on every quote (PR 477 off) | **2nd**: model has measured skill cells; time test exists |
+| Live games | NFL | next-drive model (PR 477, off) beats yardage-only; graded on 149 games at DK/Fanatics prices, no edge | 2021-26 | in-game form adds nothing beyond pregame | later; helps the chance, not the price |
+| Live games | NHL | puckline engine passes replay grade (upper bound, leaky inputs) | Oct-Nov | same-instant market grade | later |
+| Pregame games | all | sims: model loses to market (NFL) or is unmeasured (NBA); soccer parity | pregame_lines since Oct | game-script outputs stamped | **3rd**: setup is mostly market + sim; hardest to add chance |
+| Live props | NBA | live recorder from 12-25 (PRs 451/452), foul trouble and blowouts improve live minutes | 1 day | everything is new | **4th**: no history yet; record forward |
+
+## Signals, fade, overlap, points (unchanged in spirit)
+- Each signal: family, side, strength, read time. Points x exp(-age/tau). Starting tau (a prior, refit): live state 2 min, availability news 60 min, scouting notes until tip. State signals (cell record, role) do not fade.
+- Families: availability, situation (rest, travel, role, coach), model/sim, live state, matchup. Inside a family only the strongest counts; across families add; per-game cap. Price and book are not families here.
+- Points: log-odds contribution fitted on older games, shrunk to 0, checked on newer games, game-clustered intervals, Holm for the number of signal x cell x model tries (counted and written down). No evidence = 0 points; the signal is still shown as context.
+- Planned signal: **live line jumps and pulled markets** (swings thread, being tested). It joins the live state family when its alert timing and false-alarm rate are known.
 
 ## Tier rules
-- **Opportunity**: setup passes (cell not a graded loser per `cell_grades`; a bettable book exists; market open; not a disqualifier) AND at least one fresh signal with points above 0.
-- **Place This Bet**: Opportunity AND at least 3 independent families agree on the side AND that exact mix (the set of families) has a graded record at DraftKings/Fanatics prices with ROI lower bound > 0 over at least 100 graded picks on at least 30 games AND the price gate: honest edge after fee >= 0, quote age within limit, price still there. Below the sample bar it stays Opportunity (shadow, graded, counted).
-- **Disqualifiers (any one removes both)**: unclear injury (questionable/doubtful/unknown on the player the bet needs), stale data (quote or game state past its limit, collector state dead), blowout risk (live margin past a per-sport limit; pregame spread past a limit for props), price gone (best price no longer quoted), settled or started (pregame), cell tripped by `live_cell_gate`.
+- **Opportunity**: setup passes (the sims, matchup, role and scouting say the side is likely; the cell is not a measured loser) AND at least one fresh signal with points > 0 AND no disqualifier.
+- **Place This Bet**: Opportunity AND >= 3 independent families agree AND that mix has a graded record at DraftKings/Fanatics prices (ROI lower bound > 0, >= 100 picks, >= 30 games) AND the price gate (honest edge after fee >= 0, quote fresh, price quoted) AND no contradiction in the game group.
+- **Disqualifiers**: unclear injury, stale data, blowout risk, price gone, started/settled, cell tripped by `live_cell_gate`.
 
-## How it feeds each surface from one score
-- Worker (`layer2_board` build) computes `signal_score = {p_right, caught_up, tier, signals:[{name, family, points, age}], disqualifiers:[...]}` and stamps it on each row. Default OFF; absent = no stamp = nothing changes. First as SHADOW (stamped, graded, shown nowhere).
-- Bet slip: a rule becomes "tier = Place and mix qualifies"; the frozen RULES keep working beside it.
-- Ask: reads the stamp and says in plain English which signals fired and which are blocking ("injury unclear", "price gone"); no compute in the web process.
-- Parlay page: legs must be Opportunity or better; correlation uses the family tags.
-- Rail (live): the live-state family is the same stamp, refreshed per tick by the live worker; the line-jump alert from the swings thread plugs in as a market-family signal.
+## How many bets reach each stage (one day of saved data)
+Source: `opportunity_population`, 12-25 (every distinct line the board saw that day). Stage 1 = 49,298 lines. **Under these rules today: Opportunity = 0, Place This Bet = 0**, because no signal yet has fitted points (the test is not run) and no model is measured as beating the market. What that is made of:
 
-## Registered test (step 3, not started)
-Sport with the most graded history at DraftKings/Fanatics-class prices is the pregame Suggested population (24,492 graded picks, NBA the largest; to be counted before I start). Rule written first: fit points on games before 12-01, test on 12-01 on with no refit. Questions: do higher P(right) scores win more often on unseen games (calibration slope and game-clustered lift, top vs bottom tercile), and does the top tier return > 0 at the DraftKings/Fanatics price (lower bound, clustered). Every signal x cell combination tried is counted and Holm-adjusted. If nothing holds, the write-up says so. No heavy job before 09:00Z.
+| Sport / phase | Stage 1 | has a sim | measured loses to market | parity | sim unmeasured | no sim |
+|---|---|---|---|---|---|---|
+| NBA live | 15,938 | 15,463 | 0 | 0 | 15,463 | 475 |
+| NBA pregame | 10,937 | 9,930 | 0 | 0 | 9,930 | 1,007 |
+| NFL pregame | 7,666 | 7,061 | 6,576 | 242 | 243 | 605 |
+| NFL live | 5,867 | 0 | 0 | 0 | 0 | 5,867 |
+| Soccer pregame | 7,528 | 5,064 | 2,292 | 2,676 | 96 | 2,464 |
+| NCAAF pregame | 1,362 | 940 | 0 | 0 | 940 | 422 |
 
-## Known limits
-Almost every matchup signal tested so far is "not supported" and Suggested overall realizes about 0, so expect most points from market, availability and the cell record. The design can honestly end with a score that mostly says "no".
+Zero lines have a sim measured as beating the market. Setup-eligible (a sim exists and its cell is not a measured loser) is 29,590 lines, so the stage-2 ceiling if every signal fired is about 60% of the board, which is why the points must come from graded fits. After the fit I expect Opportunity in the low hundreds a day and Place This Bet at zero to a handful; I will report the real number from the registered test, including zero. (Counts are distinct lines across all sightings that day; one bet may appear under several books.)
+
+## Funnel page
+Three stage boxes with today's counts by sport, pregame and live, each stage showing how it has done on graded results (hit rate, ROI at DK/Fanatics, CI, n) so the funnel proves itself. Tap a stage: its bets, each with a one-sentence reason, its signals (fresh/old, points), "missing to move down" and "would drop it". Place This Bet shows book, worst price to take (where the honest edge reaches 0 after fee), stake (existing sizer), and an exit plan (existing exit rules: cash-out line and what triggers it). Worker stamps `signal_score`; Ask, Bet slip, parlay page and rail read it. Default off; first as a shadow stamp.
+
+## Limits
+Most matchup signals tested so far are not supported, Suggested realizes about 0, and Place This Bet may honestly be empty. Whether any of this beats the price is the second registered result, separate from whether the score ranks by hit rate.

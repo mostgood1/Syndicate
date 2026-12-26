@@ -63,3 +63,26 @@ Cell grade (`cell_grades.status_for`: CLV, then ROI, then Brier), Bet slip rule 
 
 ## What is NOT in the inventory
 No weather, lineup, or questionable-status test exists. No signal has a graded record at real DraftKings/Fanatics prices except the price-vs-consensus family (A). Almost every matchup signal tested to date is "not supported", so most points will come from A-C (price, time, movement, availability) and the cell record, not from matchup features.
+
+## Version 2 addendum: every source, used today or not (12-26)
+
+"Used" = it changes a board row's score, the Suggested flag, a gate or a stake today. I traced the board fields (`opportunity_population`, decision records) and the modules named; I did not trace every sim output field (the MLB engine audit found 26 fed-nothing inputs once; the standard is `docs/ai_context/model_engine_standard.md`).
+
+| Source | Used today? | Where | Unused part |
+|---|---|---|---|
+| Sim engines, all 8 sports (MLB, NBA, WNBA, NHL, NFL, NCAAF, NCAAB, soccer): win and over probabilities | YES, weakly | `model_edge` in ranking (weight 0.125, cap 1.5), sizing blend `w_model_source`, `skill_loses_to_market` gate | full distributions: margin, pace, minutes by role, game script, alt-line probabilities; nothing reads these for a chance score |
+| Sim skill registry (`measured_market_skill`, calibration cells, `w_star`) | YES | sizing weight and the model verdict (`ss`, `vc`) | not used to decide a stage |
+| Live gameline model and ledger (NBA, NCAAB, NCAAF, NHL) | YES | live rail, cell grades, live gate | the time-left accuracy cell; the model's per-state probabilities beyond the headline edge |
+| Cheat sheets (sections, scorecard `cheatsheets/scorecard/latest.json`) | PARTLY | their own record feeds `cell_grades` (shadow) | their per-bet reasons and tags are not row inputs |
+| Scouting notes (NBA minutes, NFL coaching and absences; PRs 449-460) | NO (page and Ask only) | scenario page, Ask block | not on any board row, no points |
+| Rail (live lens, cell gate, held rules) | YES | live placement and display | rail cell grade not a chance input |
+| Cell grades (`cell_grades`) | SHADOW | read-only aggregator | not read by any decision |
+| Bet slip rule records | YES | the slip's own levels | not a signal for other surfaces |
+| Injuries/availability (ESPN, NHL scratches, 10-min collector) | PARTLY | confirmed-out gate only | questionable/doubtful, status changes and timing are not used |
+| MLB posted lineups | PARTLY | resim fingerprint only | not a bet signal |
+| Prices, consensus, movement, time to start, book age | YES (heavily) | EV, score, movement term 0.05, freshness | under the new rule these leave the chance score and go only to the second score |
+| Line-jump and pulled-market alerts | NO (being built) | swings thread | planned live signal |
+| Weather (NFL, CFB, MLB collectors) | COLLECTED, NOT USED as a signal | collectors exist | no test found |
+| NFL next-drive model (PR 477) | NO (default off) | live reader | graded on 149 games at DK/Fanatics prices, no edge; helps the chance |
+| Game clock on saved quotes (PR 477) | NO (off, not loaded) | recorder | needed for every live fit |
+| NBA live recorder (PRs 451/452) | RECORDING from 12-25 | live scouting test | unread |
