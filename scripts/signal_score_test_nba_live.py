@@ -268,6 +268,8 @@ def evaluate(name, rows, fams, feat_names, res):
         res[name]["status"] = "UNREADABLE (fewer than 1,000 fit or test rows)"; return
     mA = fit_ridge([r["x"] for r in fit], [r["y"] for r in fit], [0.0] * len(fit))
     mC = fit_ridge([r["x"] for r in fit], [r["y"] for r in fit], [logit(r["fair"]) for r in fit])
+    if FREEZE.get("path") and name == "props":
+        json.dump({"model": mC, "split": SPLIT, "delay_s": D, "checkpoints": CHECK, "feats": FEATS, "fams": FAMS}, open(FREEZE["path"], "w"))
     pA, _ = predict(mA, [r["x"] for r in test], [0.0] * len(test))
     pC, contrib = predict(mC, [r["x"] for r in test], [logit(r["fair"]) for r in test])
     for i, r in enumerate(test):
@@ -316,11 +318,59 @@ def evaluate(name, rows, fams, feat_names, res):
     res[name]["coef_C"] = dict(zip(["intercept"] + feat_names, mC["b"]))
 
 
+FREEZE = {}
+
+
+def tier_picks(test, fams):
+    picks = {}
+    for r in sorted(test, key=lambda r: r["e"]):
+        side = "o" if r["pC"] >= 0.5 else "u"
+        p = r["pC"] if side == "o" else 1 - r["pC"]; fs = r["fair"] if side == "o" else 1 - r["fair"]
+        if p - fs < 0.02:
+            continue
+        sign = 1 if side == "o" else -1
+        agree = sum(1 for idxs in fams.values() if sum(r["contrib"][i] for i in idxs) * sign > 0)
+        px = r["px"]["over" if side == "o" else "under"]
+        if agree < 3 or not px:
+            continue
+        best = max(px, key=dec)
+        if 100 * ((fs + SHIFT_A + SHIFT_B * fs) * dec(best) - 1) < 0:
+            continue
+        key = (r["gid"], r["pl"], r["mk"])
+        if key in picks:
+            continue
+        win = r["y"] if side == "o" else 1 - r["y"]
+        picks[key] = {"ev": r["gid"], "date": r["date"], "roi": (dec(best) - 1) if win else -1.0}
+    return list(picks.values())
+
+
+def forward(model_path, start, end, home, out):
+    m = json.load(open(model_path)); box, games = load_box_days(home + "/espn_nba_box")
+    rows = []
+    for f in sorted(glob.glob(home + "/ledgers/nba_q/q_*.jsonl.gz")):
+        d = os.path.basename(f)[2:12]
+        if d < start or (end and d > end):
+            continue
+        rows += build_rows(f, box, games, home + "/ledgers/nba_espn", d)[0]
+    pC, contrib = predict(m["model"], [r["x"] for r in rows], [logit(r["fair"]) for r in rows]) if rows else ([], [])
+    for i, r in enumerate(rows):
+        r["pC"], r["contrib"] = float(pC[i]), contrib[i]
+    pk = tier_picks(rows, m["fams"] if "fams" in m else FAMS)
+    res = {"start": start, "end": end, "rows": len(rows), "picks": len(pk), "games": len({p["ev"] for p in pk})}
+    if pk:
+        res["roi_ci95_by_game"] = cluster_ci(pk, lambda ps: statistics.fmean(p["roi"] for p in ps))
+    json.dump(res, open(out, "w"), indent=1, default=str); print(json.dumps(res, indent=1, default=str))
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--out", default="signal_score_nba_live_result.json")
+    ap.add_argument("--freeze", default=""); ap.add_argument("--forward-model", default=""); ap.add_argument("--forward-start", default=""); ap.add_argument("--forward-end", default="")
     ap.add_argument("--max-days", type=int, default=0)
     a = ap.parse_args()
     home = os.path.expanduser("~")
+    if a.forward_model:
+        return forward(a.forward_model, a.forward_start, a.forward_end, home, a.out)
+    FREEZE["path"] = a.freeze
     box, games = load_box_days(home + "/espn_nba_box")
     files = sorted(glob.glob(home + "/ledgers/nba_q/q_*.jsonl.gz"))
     if a.max_days:
