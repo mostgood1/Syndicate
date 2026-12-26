@@ -118,7 +118,7 @@ def test_game_total_comes_from_odds_data_and_is_said_when_missing():
     w = N.world_from_box(g)
     st = N.new_state()
     it, t, st, ok = say("1H under 18.5", st, w)
-    assert "no total for this game, so I assumed 47.5" in t
+    assert "no total for this game and no live line, so I assumed 47.5" in t
     w["event"]["game_total"] = 41.5
     it, t, st, ok = say("check now they punted", st, w)
     assert "The game total is 41.5 (from our odds data)" in t
@@ -332,3 +332,49 @@ def test_hedge_after_a_ticket_and_a_total_bet_still_reads_as_a_hedge_on_the_tota
     _, _, st, _ = say("i have $125 on it", st, w)
     it, t, st, ok = say("hedge? the over is +130", st, w)
     assert it["intent"] == "hedge" and "Full hedge, $98" in t
+
+
+LT_LIVE = {"g": {"line": 55.5, "over": -140, "under": -105, "book": "fanatics", "age_s": 22,
+                 "books": [{"book": "fanatics", "line": 55.5, "over": -140, "under": -105, "age_s": 22}, {"book": "draftkings", "line": 56.5, "over": -130, "under": -102, "age_s": 30}]},
+           "h1": {"line": 29.5, "over": -130, "under": -102, "book": "draftkings", "age_s": 25, "books": [{"book": "draftkings", "line": 29.5, "over": -130, "under": -102, "age_s": 25}]}}
+
+
+def _live_world(**kw):
+    g = dict(GAME, period=1, clock_seconds=529, home_pts=0, away_pts=7, **kw)
+    w = N.world_from_box(g)
+    w["event"]["live_totals"] = LT_LIVE
+    return w
+
+
+def test_a_total_with_no_pregame_number_starts_from_the_books_live_line_not_47_5():
+    w = _live_world()
+    it, t, st, ok = say("I have $100 on the under 47.5 at -110", N.new_state(), w)
+    assert "The game total is 55.5 (the books' live line" in t and "assumed 47.5" not in t
+
+
+def test_what_is_the_total_gives_the_live_lines_per_book_with_ages():
+    w = _live_world()
+    it, t, st, ok = say("what is the total", N.new_state(), w)
+    assert it["intent"] == "totals_view" and "Full game: live line 55.5 (fanatics, 22 seconds old)" in t and "draftkings 56.5" in t and "30 s old" in t
+    assert "First half: live line 29.5" in t
+    w["event"]["live_totals"] = {}
+    it, t, st, ok = say("what's the total right now", N.new_state(), w)
+    assert "no fresh live line" in t
+
+
+def test_a_live_spread_question_is_not_priced_and_says_why():
+    w = _live_world()
+    it, t, st, ok = say("is Packers -3 at -110 good", N.new_state(), w)
+    assert it["intent"] == "game_side" and "can't price a live spread or moneyline" in t and "Tell me the price you see" not in t
+
+
+def test_should_i_hedge_with_no_bet_says_what_to_tell_it():
+    w = _live_world()
+    it, t, st, ok = say("should I hedge", N.new_state(), w)
+    assert it["intent"] == "hedge_help" and "Tell me the bet, its price and your stake" in t
+
+
+def test_a_live_sgp_too_early_says_what_it_cannot_price_and_what_it_can():
+    w = _live_world()
+    it, t, st, ok = say("need a live SGP for packers bears", N.new_state({"home": GAME["home"], "away": GAME["away"]}), dict(w, players={}))
+    assert "can't price a live ticket of player legs yet" in t and "no live model for the side" in t and "Full game: live line 55.5" in t and "Before the game I can build" in t
