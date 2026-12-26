@@ -183,5 +183,7 @@ def test_syndicate_page_is_the_ask_page_when_the_chat_is_on(tmp_path, monkeypatc
     r = c.get("/syndicate?sport=nba&q=x")
     assert r.status_code == 302 and r.headers["Location"] == "/ask?sport=nba&q=x"
     assert 'href="/ask"' in c.get("/ask").get_data(as_text=True)
+    assert c.get("/syndicate?view=classic").status_code == 200        # the old page stays reachable for its charts and edge list
+    assert "Charts and full edge list" in (Path(__file__).parent.parent / "syndicate/static/scenario/ask.js").read_text()
     (tmp_path / "scenario" / "ask_talk.json").write_text('{"on": false}')
     assert c.get("/syndicate").status_code == 200

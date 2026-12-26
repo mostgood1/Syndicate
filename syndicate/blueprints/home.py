@@ -8665,7 +8665,7 @@ def market_board_hub():
 def syndicate():
     """One page, one question box: with the chat on, /syndicate is /ask (query string kept). The old page stays as the fallback while the chat is off."""
     from syndicate.blueprints.scenario import talk_enabled
-    if talk_enabled():
+    if talk_enabled() and request.args.get("view") != "classic":
         qs = request.query_string.decode("utf-8", "ignore")
         return redirect("/ask" + (("?" + qs) if qs else ""), code=302)
     return render_template("syndicate.html")
