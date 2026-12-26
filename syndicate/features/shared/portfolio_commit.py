@@ -700,6 +700,52 @@ def _refuses_in_play_market_fair(row: Mapping[str, Any]) -> bool:
     return (sport, _market_fair_family(row)) not in _in_play_market_fair_cells()
 
 
+_STARTED_REFUSAL_ENV = "SYNDICATE_PORTFOLIO_REFUSE_STARTED_GAME"
+# States whose kickoff time can pass while the game has NOT started. A delayed game keeps its pregame price, so the
+# clock alone must not refuse it. Matched as a substring so "Delayed", "Rain delay" and "Delayed - Weather" all pass.
+_NOT_YET_STARTED_WORDS = ("delay", "warmup", "warm-up", "warm up")
+
+
+def _refuse_started_game_on() -> bool:
+    """Is the kickoff-clock refusal switched on? Default OFF (a betting change: it drops plan rows).
+
+    Only the word `on` (or `1`, `true`, `yes`) enables it, so a typo cannot turn a gate on by accident.
+    """
+    raw = str(os.environ.get(_STARTED_REFUSAL_ENV) or "").strip().lower()
+    return raw in ("on", "1", "true", "yes")
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _refuses_started_game(row: Mapping[str, Any], *, now: datetime | None = None) -> bool:
+    """True for a row priced as PREGAME whose own kickoff time has already passed.
+
+    The live Kalshi and Polymarket order builders refuse on this same clock (`_refuse_after_commence`); the plan
+    did not, so a PAPER position, and a row on the board, could be written against a game under way whenever the
+    row's state text said pregame. Measured 2026-12-23 (after-tip audit): no live order after tip-off, 5 paper
+    rows after it. A card stuck on "scheduled" while the grid reads live is the way in.
+
+    What this does NOT refuse, on purpose:
+      * a row that reads live by ANY signal (`market_state`, `is_live`, or the game state), because live betting is
+        a feature with its own gates (`in_play_market_fair`, `key_player_out`);
+      * a delayed or warm-up game, whose kickoff time passes before it starts and whose pregame price still holds;
+      * a row with no readable `commence_time`: an unreadable clock is not evidence a game began (the live order
+        builder is stricter and refuses `commence_unknown`).
+    Every sport: nothing here is sport-specific.
+    """
+    from syndicate.features.shared.opportunity_gate import _kickoff_has_passed, game_state_of
+
+    market_state = str(row.get("market_state") or "").strip().lower()
+    if market_state == "live" or row.get("is_live") is True or game_state_of(row) == "live":
+        return False
+    state_text = str(row.get("game_state") or row.get("status_display") or row.get("status_context") or "").lower()
+    if any(word in state_text for word in _NOT_YET_STARTED_WORDS):
+        return False
+    return _kickoff_has_passed(row, now=now or _utcnow())
+
+
 def sizing_basis_of(row: Mapping[str, Any]) -> str:
     """`"model_edge"` or `"market_fair"` -- what this row's stake is bet ON.
 
@@ -1336,6 +1382,9 @@ def commit_portfolio(
             continue
         if _refuses_in_play_market_fair(row):
             refuse("in_play_market_fair", row)
+            continue
+        if _refuse_started_game_on() and _refuses_started_game(row):
+            refuse("game_started", row)
             continue
         inputs, reason, provenance = sizing_inputs_with_provenance(
             row, profile=blend_profile, selected_date=selected_date
