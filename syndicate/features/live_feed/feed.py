@@ -43,7 +43,7 @@ STOP_AFTER = 5          # consecutive errors of any kind before a source goes in
 COOL_MIN_S = 300.0      # first cool-down; one probe request after it, and the wait doubles each time the probe fails
 COOL_MAX_S = 3600.0
 AHEAD_READS = 2     # consecutive ESPN reads with ESPN ahead before it replaces Kalshi (10 s)
-LIST_EVERY_S = 60.0
+LIST_EVERY_S = 300   # a list call costs 10 tokens (x-ratelimit-cost) of the anonymous 600-token bucket the fleet's combo capture also drains
 
 
 def enabled() -> bool:
