@@ -1,0 +1,7 @@
+== nfl: 26 game days; fit on 2026-10-04..2026-11-15 (81 games), judged on 2026-11-16..2026-12-24 (71 games)
+chosen on fitting dates: {'K': 5, 'W': 30.0, 'totals': 5.0, 'spreads': 4.0, 'h2h': 0.15} recall 0.298 false/game 2.0 events 914
+JUDGED on held-out dates with the 5 s loop: {'events': 779, 'recall': 0.39, 'false_per_game': 2.92, 'games': 71, 'lead_median': -71.24, 'lead_p25': -116.09, 'share_lead_over_10': 0.12, 'n_leads': 307}
+JUDGED on held-out dates with today's 20 s loop: {'events': 779, 'recall': 0.39, 'false_per_game': 2.92, 'games': 71, 'lead_median': -62.24, 'lead_p25': -107.09, 'share_lead_over_10': 0.14, 'n_leads': 307}
+market_pulled alone on held-out dates: {'events': 779, 'recall': 0.12, 'false_per_game': 2.54, 'games': 71, 'lead_median': -88.73, 'lead_p25': -147.64, 'share_lead_over_10': 0.18, 'n_leads': 93}
+== nba: 31 game days; fit on 2026-11-06..2026-11-25 (123 games), judged on 2026-11-27..2026-12-23 (151 games)
+no setting keeps false alerts under 2 a game on the fitting dates
