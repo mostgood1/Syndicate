@@ -425,6 +425,49 @@ def _nfl_live_game(text: str, state: dict | None) -> dict | None:
     return None
 
 
+def ncaab_enabled() -> bool:
+    """Live college basketball totals in Ask. Default off: `scenario/ask_ncaab.json` {"on": true} wins when present, else SYNDICATE_ASK_NCAAB=on."""
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        f = json.loads((Path(data_root()) / "scenario" / "ask_ncaab.json").read_text(encoding="utf-8"))
+        if isinstance(f, dict) and "on" in f:
+            return bool(f["on"])
+    except Exception:  # noqa: BLE001
+        pass
+    return str(os.environ.get("SYNDICATE_ASK_NCAAB", "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _ncaab_box_games() -> list[dict]:
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        doc = json.loads((Path(data_root()) / "scenario" / "live_box_ncaab.json").read_text(encoding="utf-8"))
+        return [{**g, "event_id": eid} for eid, g in (doc.get("games") or {}).items()]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _ncaab_talk(text: str, state: dict | None):
+    """A college total question on a game that is on now. Returns a response dict, or None when the message is not about a live college game."""
+    from syndicate.features.scenario import ncaab_talk as NC
+    from syndicate.features.scenario import ncaab_totals as NT
+    games = [g for g in _ncaab_box_games() if g.get("state") == "in" and not g.get("final")]
+    open_id = ((state or {}).get("game") or {}).get("event_id") if (state or {}).get("sport") == "ncaab_live" else None
+    g = next((x for x in _ncaab_box_games() if x["event_id"] == open_id), None) if open_id else None
+    if g is None and text:
+        hits = NC.find_games(text, games)
+        if len(hits) == 1:
+            g = hits[0]
+        elif len(hits) > 1:
+            return {"state": state, "blocks": [{"type": "text", "text": "Which game?"}, {"type": "buttons", "items": [{"label": f"{x['away']} @ {x['home']}", "turn": f"{NC.nick(x['home'])} {NC.nick(x['away'])} what is the total"} for x in hits[:6]]}]}
+        elif games and re.search(r"\b(college|ncaab|cbb|ncaa)\b", text.lower()) and re.search(r"\b(total|1h|first half|over|under)\b", text.lower()):
+            return {"state": state, "blocks": [{"type": "text", "text": "Which college game?"}, {"type": "buttons", "items": [{"label": f"{x['away']} @ {x['home']}", "turn": f"{NC.nick(x['home'])} {NC.nick(x['away'])} what is the total"} for x in games[:6]]}]}
+    if g is None:
+        return None
+    from syndicate.features.shared.refresh_state_store import data_root
+    model = NT.load_model(data_root())
+    return NC.reply(text, state, g, _live_total_lines(g["event_id"]), model)
+
+
 def _live_total_lines(event_id: str) -> dict:
     """Live first-half / game total lines for this event from the small file scripts/write_live_total_lines.py writes
     (<data root>/scenario/live_total_lines.json). Only entries marked fresh (a preferred book updated AFTER the last score or change of possession) are
@@ -639,6 +682,15 @@ def ask_talk():
                 print(f"ASK_TALK_NFL_LIVE_FAILED {type(exc).__name__}: {exc}", flush=True)
                 _log_miss("ask_talk_error", text, state, {"error": f"{type(exc).__name__}: {exc}", "sport": "nfl_live"})
                 return jsonify({"ok": False, "error": "The live conversation hit an error; nothing was priced."}), 500
+            return jsonify({"ok": True, "enabled": True, **res})
+    if ncaab_enabled() and not tap and ((state or {}).get("sport") == "ncaab_live" or (text and (state or {}).get("sport") not in ("nba", "nfl_live") and not _is_nba_message(text, state))):
+        try:
+            res = _ncaab_talk(text, state)
+        except Exception as exc:  # noqa: BLE001
+            print(f"ASK_TALK_NCAAB_FAILED {type(exc).__name__}: {exc}", flush=True)
+            _log_miss("ask_talk_error", text, state, {"error": f"{type(exc).__name__}: {exc}", "sport": "ncaab_live"})
+            return jsonify({"ok": False, "error": "The college conversation hit an error; nothing was priced."}), 500
+        if res is not None:
             return jsonify({"ok": True, "enabled": True, **res})
     if _is_nba_message(text, state) or (state or {}).get("sport") == "nba":
         try:
