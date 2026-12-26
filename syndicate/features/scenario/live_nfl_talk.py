@@ -284,6 +284,8 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
         return {"intent": "total", "text": t, "price": price, **tot}
     if AP.unpriced(tl):
         return {"intent": "no_price", "market": AP.unpriced(tl), "text": t}
+    if re.match(r"^(tell me about|talk about|about)\b", tl) and not legs:
+        return {"intent": "about", "keys": keys, "text": t}
     if re.search(r"\b(rebuild|redo (?:the|my|it)|build (?:it )?again|pick (?:the )?legs again)\b", tl) and not legs:
         return {"intent": "build", "keys": keys, "target": None, "rebuild": True, "text": t}
     special = AP.first(tl) if not legs else None
@@ -615,6 +617,15 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
     if it == "set_legs":
         st["legs"] = intent["legs"]
         return ticket(st["legs"], "Using these legs:"), st, True
+    if it == "about":
+        fl = flow_lines(w, [{"player": p["name"], "stat": "rec"} for p in list(w["players"].values())[:0]])
+        out = [{"type": "text", "text": head}]
+        sit = w["state"].get("situation") or {}
+        if sit.get("text"):
+            out.append({"type": "text", "text": f"On the field: {sit['text']}."})
+        out.append({"type": "text", "text": "What do you want on this game? I can build a live ticket, list the best live props, or check a first-half or game total."})
+        out.append(chips(("Build a live ticket", f"build me a live parlay for {w['event']['away'].split()[-1]} {w['event']['home'].split()[-1]}"), ("Best live props", "best live props right now"), ("Game total", "total is ")))
+        return out, st, True
     if it == "props":
         return props_reply(intent.get("keys") or [], w, idx), st, True
     if it == "ask_legs":

@@ -45,6 +45,10 @@ def _log_entry(qid: str, question: str, choice: dict, res: dict) -> dict:
 
 @scenario_bp.route("/scenario")
 def scenario_page():
+    if talk_enabled():          # one page, one question box: the chat is on /ask, with the games list under it
+        from flask import redirect
+        qs = request.query_string.decode("utf-8", "ignore")
+        return redirect("/ask" + (("?" + qs) if qs else ""), code=302)
     return render_template("scenario/scenario.html")
 
 
