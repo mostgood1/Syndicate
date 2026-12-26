@@ -513,3 +513,16 @@ def test_out_needs_two_sources_and_ignores_core_roster_flag():
     assert r[ml._player_key("Kaleb Johnson")] == "out"
     assert r[ml._player_key("Jager Burton")] == "unconfirmed"
     assert ml._player_key("Colston Loveland") not in r
+
+
+def test_spread_candidate_line_is_the_picks_own_and_the_reader_agrees_with_old_and_new_files():
+    from syndicate.features.scenario import ticket_sources as TS
+    row = {"market": "spreads", "line": -9.5, "home_team": "Indianapolis Colts", "away_team": "Cincinnati Bengals", "sides": ["away", "home"]}
+    assert ml._side_line(row, "away") == -9.5 and ml._side_line(row, "home") == 9.5
+    new = [{"market": "spreads", "side": s, "line": ml._side_line(row, s), "pick": ml._pick_label(row, s), "matchup": "Cincinnati Bengals @ Indianapolis Colts", "event_id": "e"} for s in ("away", "home")]
+    old = [dict(c, line=-9.5) for c in new]          # files written before the fix: the away number on both sides
+    for cands in (new, old):
+        offers = TS.offers_for({"event_id": "e", "home": "Indianapolis Colts", "away": "Cincinnati Bengals"}, cands)
+        got = {o["side"]: o["line"] for o in offers if o["kind"] == "spread"}
+        assert got == {"away": -9.5, "home": 9.5}
+    assert [c["line"] for c in new] == [-9.5, 9.5]
