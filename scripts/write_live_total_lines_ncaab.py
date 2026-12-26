@@ -41,11 +41,37 @@ def key(name) -> str:
     return " ".join(str(name or "").casefold().split())
 
 
-def norm_key(name) -> str:
-    """OPT-IN looser key (--normalize-names): drops . ' and turns whole-word 'St' into 'State' ('Michigan St Spartans' = 'Michigan State Spartans'). Still needs BOTH team names to match one ESPN game."""
+# Checked aliases: the odds feed's name -> ESPN's name, each seen on BOTH sides in the 12-08..12-21 quote log and scoreboards (one clear ESPN match each). Not guessed: names that did
+# not appear in both (Grand Canyon, N Colorado, SE Missouri St, UMKC) are left out and stay skipped.
+ALIASES = {
+    "Albany Great Danes": "UAlbany Great Danes", "American Eagles": "American University Eagles", "Appalachian St Mountaineers": "App State Mountaineers",
+    "Arkansas-Little Rock Trojans": "Little Rock Trojans", "Army Knights": "Army Black Knights", "Boston Univ. Terriers": "Boston University Terriers",
+    "CSU Bakersfield Roadrunners": "Cal State Bakersfield Roadrunners", "CSU Fullerton Titans": "Cal State Fullerton Titans", "CSU Northridge Matadors": "Cal State Northridge Matadors",
+    "Cal Baptist Lancers": "California Baptist Lancers", "Central Connecticut St Blue Devils": "Central Connecticut Blue Devils", "Florida Int'l Golden Panthers": "Florida International Panthers",
+    "Fort Wayne Mastodons": "Purdue Fort Wayne Mastodons", "GW Revolutionaries": "George Washington Revolutionaries", "Gardner-Webb Bulldogs": "Gardner-Webb Runnin' Bulldogs",
+    "Grambling St Tigers": "Grambling Tigers", "IUPUI Jaguars": "IU Indianapolis Jaguars", "LIU Sharks": "Long Island University Sharks", "Loyola (Chi) Ramblers": "Loyola Chicago Ramblers",
+    "Loyola (MD) Greyhounds": "Loyola Maryland Greyhounds", "Maryland-Eastern Shore Hawks": "Maryland Eastern Shore Hawks", "Miss Valley St Delta Devils": "Mississippi Valley State Delta Devils",
+    "Mt. St. Mary's Mountaineers": "Mount St. Mary's Mountaineers", "New Orleans Privateers": "LSU New Orleans Privateers", "Nicholls St Colonels": "Nicholls Colonels",
+    "Prairie View Panthers": "Prairie View A&M Panthers", "SIU-Edwardsville Cougars": "SIU Edwardsville Cougars", "Sam Houston St Bearkats": "Sam Houston Bearkats",
+    "Seattle Redhawks": "Seattle U Redhawks", "Tenn-Martin Skyhawks": "UT Martin Skyhawks", "Texas A&M-CC Islanders": "Texas A&M-Corpus Christi Islanders",
+    "UT-Arlington Mavericks": "UT Arlington Mavericks",
+}
+
+
+def _plain(name) -> str:
+    """Casefold, drop . ' and the curly apostrophe, & to 'and'. 'St' as the FIRST word means Saint; 'St' anywhere else means State."""
     import re
     t = re.sub(r"[.'\u2019]", "", str(name or "").casefold()).replace("&", "and").split()
-    return " ".join("state" if x == "st" else x for x in t)
+    return " ".join(("saint" if i == 0 else "state") if x == "st" else x for i, x in enumerate(t))
+
+
+_ALIAS_KEYS = {_plain(k): _plain(v) for k, v in ALIASES.items()}
+
+
+def norm_key(name) -> str:
+    """OPT-IN looser key (--normalize-names): _plain() plus the checked alias list. Both team names must still match one ESPN game; two ESPN games with the same names skip the game."""
+    k = _plain(name)
+    return _ALIAS_KEYS.get(k, k)
 
 
 def american(dec: float) -> int:
@@ -207,7 +233,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=None)
     ap.add_argument("--probe-dir", default=None, help="folder with <night>/books.jsonl from the per-book probe (e.g. ~/inplay/ncaab_probe)")
-    ap.add_argument("--normalize-names", action="store_true", help="opt-in looser name key (St = State, punctuation dropped); measured 80% vs 61% matched on 12-19..12-21; default is the exact rule")
+    ap.add_argument("--normalize-names", action="store_true", help="opt-in looser name key (St at the start = Saint, elsewhere State; punctuation dropped; a checked alias list); measured 93% vs 58% matched on 12-08..12-21 quote games; default is the exact rule")
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--loop", type=int, default=0)
     a = ap.parse_args()

@@ -74,3 +74,20 @@ def test_normalized_key_is_opt_in_and_still_needs_both_names():
     assert "9" in g and not sk
     strict, sk2 = W.build(W.fleet_quotes(lines), W.name_map([{"games": [{"event_id": "9", "home": {"name": "Michigan State Spartans"}, "away": {"name": "Gonzaga Bulldogs"}}]}]), 0)
     assert strict == {} and sk2 == {"no_exact_name_match": 2}
+
+
+def test_st_at_the_start_is_saint_elsewhere_state_and_aliases_apply():
+    assert W.norm_key("St John's Red Storm") == W.norm_key("St. John's Red Storm") == "saint johns red storm"
+    assert W.norm_key("Michigan St Spartans") == W.norm_key("Michigan State Spartans") == "michigan state spartans"
+    assert W.norm_key("St Francis Red Flash") != W.norm_key("State Francis Red Flash")
+    assert W.norm_key("GW Revolutionaries") == W.norm_key("George Washington Revolutionaries")
+    assert W.norm_key("Texas A&M-CC Islanders") == W.norm_key("Texas A&M-Corpus Christi Islanders")
+
+
+def test_two_games_that_could_fit_are_skipped_with_normalized_names():
+    sb = [{"games": [{"event_id": "1", "home": {"name": "Michigan State Spartans"}, "away": {"name": "Gonzaga Bulldogs"}},
+                     {"event_id": "2", "home": {"name": "Michigan St Spartans"}, "away": {"name": "Gonzaga Bulldogs"}}]}]
+    names = W.name_map(sb, W.norm_key)
+    lines = [row("Michigan St Spartans", "Gonzaga Bulldogs", "full", "draftkings", s, 150.5, -110, "2026-12-29T21:00:30+00:00") for s in ("over", "under")]
+    g, sk = W.build(W.fleet_quotes(lines), names, 0, W.norm_key)
+    assert g == {} and sk == {"ambiguous_names": 2}
