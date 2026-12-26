@@ -232,3 +232,13 @@ def test_a_finished_game_says_it_is_final_and_grades_the_logged_ticket_and_total
     assert "made (" in t or "lost (" in t
     it, t, st2, ok = say("thoughts on the total", st, wf)
     assert "The game is over" in t and "full-game under 37.5 lost" in t
+
+
+def test_a_leg_shows_the_best_book_price_with_its_age_on_the_exact_line():
+    w = N.world_from_box(GAME)
+    w["event"]["live_props"] = {"Christian Watson|rec": [{"line": 3.5, "over": [{"book": "fanatics", "price": 150, "age_s": 60}, {"book": "fanduel", "price": 165, "age_s": 200}], "under": []},
+                                                         {"line": 4.5, "over": [{"book": "draftkings", "price": 400, "age_s": 10}], "under": []}]}
+    leg = {"player": "Christian Watson", "stat": "rec", "side": "over", "line": 3.5}
+    t = N.book_price_text(leg, w)
+    assert t.startswith("Best price: +165 at fanduel (3 minutes old)") and "Check it is still up" in t
+    assert N.book_price_text({**leg, "line": 5.5}, w) is None and N.book_price_text({**leg, "side": "under"}, w) is None

@@ -105,6 +105,39 @@ def lines_from_quotes(records: list[dict], box_games: dict, prev_seen: dict, now
     return out, seen
 
 
+PROP_STAT = {"Receptions": "rec", "Receiving Yards": "rec_yds", "Rushing Yards": "rush_yds", "Rushing Attempts": "car", "Passing Yards": "pass_yds", "Passing Attempts": "att", "Passing Completions": "comp"}
+PROP_AGE_MAX_S = 1800.0      # a prop row older than this is left out: rows are written only on a change, and there is no suspended flag
+
+
+def props_from_quotes(records: list[dict], box_games: dict, now: float, abbr_of) -> dict:
+    """Pure function. Latest price per (event, player, stat, line, selection, book) from the quote log, for the games in `box_games`.
+    {event_id: {"<player>|<stat>": [{"line", "over": [{"book","price","at"}], "under": [...]}]}}. The age is the BOOK's own update time (book_updated_at)."""
+    by_home = {abbr_of(g.get("home")): eid for eid, g in box_games.items()}
+    last: dict = {}
+    for r in records:
+        stat = PROP_STAT.get(r.get("market")) if r.get("kind") == "prop" and r.get("segment") == "full" else None
+        if not stat or r.get("selection") not in ("over", "under") or r.get("line") is None or r.get("price") is None or not r.get("player_name"):
+            continue
+        eid = by_home.get(abbr_of(r.get("home_team")))
+        if not eid:
+            continue
+        try:
+            upd = _ts(r["book_updated_at"])
+        except (KeyError, ValueError):
+            continue
+        if now - upd > PROP_AGE_MAX_S:
+            continue
+        k = (eid, str(r["player_name"]), stat, float(r["line"]), r["selection"], str(r["bookmaker"]).lower())
+        if k not in last or upd >= last[k][0]:
+            last[k] = (upd, r["price"])
+    out: dict = {}
+    for (eid, name, stat, line, sel, book), (upd, price) in last.items():
+        lines = out.setdefault(eid, {}).setdefault(f"{name}|{stat}", {})
+        row = lines.setdefault(line, {"line": line, "over": [], "under": []})
+        row[sel].append({"book": book, "price": price, "at": datetime.fromtimestamp(upd, timezone.utc).isoformat(timespec="seconds")})
+    return {eid: {k: sorted(v.values(), key=lambda r: r["line"]) for k, v in d.items()} for eid, d in out.items()}
+
+
 def quote_files(qdir: Path, now: datetime) -> list[Path]:
     """The log is named by GAME date (US Eastern), not by when it was written. Today's file, and the day before for games that started late or run past midnight."""
     from zoneinfo import ZoneInfo
@@ -136,7 +169,8 @@ def one_pass(root: Path) -> int:
     games, seen = lines_from_quotes(recs, box, prev, time.time(), lambda n: nfl_abbr_for(n) if n else None)
     now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
     # entries carry `at` so the web can compute the age itself; add the top-level `at` the web reads as the entry's own time
-    doc = {"updated": now_iso, "source": "fleet book_quotes log + live box", "games": games, "seen": seen}
+    props = props_from_quotes(recs, box, time.time(), lambda n: nfl_abbr_for(n) if n else None)
+    doc = {"updated": now_iso, "source": "fleet book_quotes log + live box", "games": games, "seen": seen, "props": props}
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")

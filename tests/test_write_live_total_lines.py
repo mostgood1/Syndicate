@@ -52,3 +52,19 @@ def test_first_sight_counts_a_line_updated_in_the_last_three_minutes_as_live():
     games, seen = W.lines_from_quotes(recs, BOX, {}, T0, ABBR)
     e = games["E1"]["h1"]
     assert e["fresh"] and e["book"] == "fanatics" and e["line"] == 18.5 and {b["book"]: b["live"] for b in e["books"]} == {"fanatics": True, "draftkings": False}
+
+
+def pq(book, sel, line, price, upd, player="James Cook", market="Receptions", seg="full"):
+    return {"kind": "prop", "market": market, "segment": seg, "selection": sel, "line": line, "price": price, "bookmaker": book, "book_updated_at": iso(upd),
+            "home_team": "Denver Broncos", "player_name": player}
+
+
+def test_prop_prices_keep_the_latest_per_book_with_the_books_own_time_and_drop_old_rows():
+    recs = [pq("fanatics", "over", 4.5, 120, T0 - 300), pq("fanatics", "over", 4.5, 135, T0 - 100), pq("fanduel", "over", 4.5, 150, T0 - 200),
+            pq("draftkings", "over", 4.5, 110, T0 - 5000), pq("fanatics", "under", 4.5, -170, T0 - 100),
+            pq("fanatics", "over", 80.5, -120, T0 - 50, market="Receiving Yards", seg="h1"), pq("fanatics", "over", 3.5, 200, T0 - 50, market="Anytime TD")]
+    out = W.props_from_quotes(recs, BOX, T0, ABBR)
+    rows = out["E1"]["James Cook|rec"]
+    assert len(rows) == 1 and rows[0]["line"] == 4.5
+    assert {b["book"]: b["price"] for b in rows[0]["over"]} == {"fanatics": 135, "fanduel": 150} and [b["price"] for b in rows[0]["under"]] == [-170]
+    assert set(out["E1"]) == {"James Cook|rec"}                                   # a half-time row and a touchdown market are not read

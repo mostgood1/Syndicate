@@ -406,12 +406,38 @@ def new_state(game: dict | None = None) -> dict:
     return {"sport": "nfl_live", "game": game, "legs": [], "target": None, "boost": 0.25, "price_seen": None, "price_boosted": None, "placed": None, "n": 0}
 
 
+def _prop_key(name: str) -> str:
+    parts = [x for x in nk(name).split() if x not in SUFFIXES]
+    return " ".join(parts)
+
+
+def book_price_text(leg: dict, w: dict) -> str | None:
+    """The best price across the books we record for this leg, with the age of the book's own quote. The exact line, else none (a different line is a different bet)."""
+    props = (w.get("event") or {}).get("live_props") or {}
+    want = _prop_key(leg["player"])
+    for key, rows in props.items():
+        name, _, stat = key.rpartition("|")
+        if stat != leg["stat"] or _prop_key(name) != want:
+            continue
+        row = next((r for r in rows if abs(float(r["line"]) - float(leg["line"])) < 1e-6), None)
+        quotes = [b for b in (row or {}).get(leg["side"]) or [] if b.get("age_s") is not None and b["age_s"] <= 1800]
+        if not quotes:
+            return None
+        best = max(quotes, key=lambda b: dec_of(b["price"]))
+        mins = best["age_s"] / 60
+        age = f"{int(best['age_s'])} seconds old" if best["age_s"] < 90 else f"{mins:.0f} minutes old"
+        old = " Check it is still up." if best["age_s"] > 120 else ""
+        return f"Best price: {fmt_price(best['price'])} at {best['book']} ({age}).{old}"
+    return None
+
+
 def legs_blocks(legs: list[dict], w: dict, idx=None):
     tn = numbers(legs, w, idx)
     lines = []
     for l, s in zip(legs, tn["statuses"]):
         u = usage_note(l, w)
-        lines.append(f"{leg_text(l)}: {need_text(l, s)}" + (f"; {u}" if u else "") + (f". About {pct(s['p'])}." if s["state"] == "live" else "."))
+        bp = book_price_text(l, w) if s["state"] == "live" else None
+        lines.append(f"{leg_text(l)}: {need_text(l, s)}" + (f"; {u}" if u else "") + (f". About {pct(s['p'])}." if s["state"] == "live" else ".") + (f" {bp}" if bp else ""))
     return [{"type": "text", "text": "\n".join(lines)}], tn
 
 
@@ -820,11 +846,11 @@ def props_reply(keys: list[str], w: dict, idx=None, n: int = 5) -> list[dict]:
         leg = {k2: v for k2, v in best.items() if k2 != "_p"}
         s = leg_status(leg, w, idx)
         u = usage_note(leg, w)
-        rows.append(f"{leg_text(leg)}: {need_text(leg, s)}" + (f"; {u}" if u else "") + f". About {pct(best['_p'])}; price to beat {fmt_price(american_of(1 / best['_p']))}.")
+        rows.append(f"{leg_text(leg)}: {need_text(leg, s)}" + (f"; {u}" if u else "") + f". About {pct(best['_p'])}; price to beat {fmt_price(american_of(1 / best['_p']))}." + (" " + (book_price_text(leg, w) or "")).rstrip())
     if not rows:
         return [{"type": "text", "text": head + " I can't price those players: no stats for them in this game yet."}]
     out.append({"type": "text", "text": "\n".join(rows)})
-    out.append({"type": "text", "text": "I don't have live book prices for these props, so 'price to beat' is our fair price: take a prop only at that price or better. Tell me the price you see ('Kincaid 7+ at +120') and I'll say if it clears it. Chances are from past games in the same spot and are not proven live yet."})
+    out.append({"type": "text", "text": ("Where a book price is shown it is the best across the books we record, by the book's own update time; " if (w.get("event") or {}).get("live_props") else "I have no live book prices for this game, so ") + "'price to beat' is our fair price: take a prop only at that price or better. Tell me the price you see ('Kincaid 7+ at +120') and I'll say if it clears it. Chances are from past games in the same spot and are not proven live yet."})
     return out
 
 
