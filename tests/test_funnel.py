@@ -184,3 +184,21 @@ def test_log_and_stage_routes(root, monkeypatch):
     assert "did not log it" in bad["blocks"][0]["text"]
     st = c.post("/api/ask/funnel/stages", json={"watch": [{"key": "k1", "game_key": "g"}, {"key": "nope", "game_key": "g"}]}).get_json()
     assert st["stages"]["k1"]["stage"] == "all" and "nope" not in st["stages"]
+
+
+def test_cashout_and_hedge_rows_tell_the_true_result(tmp_path):
+    from syndicate.features import prediction_ledger as pl
+    from syndicate.features.shared import ask_bets as AB
+    path = tmp_path / "ledger.json"
+    AB.record_placed_ask(sport="nba", market="parlay", selection="3-leg", price=195, stake=125, ref="t9", ledger_path=path, joint_p=0.3, legs=[{"pick_id": "a"}, {"pick_id": "b"}])
+    AB.record_hedge(ref="t9", n=1, side="under", line=18.5, player="Jokic", stake=200, price=-120, ledger_path=path)
+    r = AB.record_cashout(ref="t9", amount=150, ledger_path=path)
+    rows = {x["id"]: x for x in pl.load_all_predictions(ledger_path=path)}
+    assert r["pnl"] == 25.0 and r["outcome"] == "win"
+    assert rows["ask:t9"]["features_snapshot"]["exit"]["kind"] == "cashout" and rows["ask:t9"]["result"]["pnl"] == 25.0
+    h = rows["ask:t9:h1"]
+    assert h["features_snapshot"]["hedge_of"] == "ask:t9" and h["odds"] == -120 and h["stake"] == 200 and h["bet_type"] == "straight"
+    with pytest.raises(ValueError):
+        AB.record_cashout(ref="nope", amount=10, ledger_path=path)
+    AB.record_placed_ask(sport="nba", market="parlay", selection="x", price=100, stake=50, ref="t10", ledger_path=path, legs=[{"pick_id": "a"}], joint_p=0.5)
+    assert AB.record_cashout(ref="t10", amount=20, ledger_path=path)["outcome"] == "loss"

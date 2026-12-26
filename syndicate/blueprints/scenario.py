@@ -353,7 +353,40 @@ def _nba_talk(body: dict, text: str, tap: str | None, state: dict | None):
         _log({"v": 1, "kind": "ask_talk_nba", "at": datetime.now(timezone.utc).isoformat(), "text": text, "event": (st2.get("game") or {}).get("event_id"), "state": w["state"],
               "legs": [{"player": l["player"], "stat": l["stat"], "side": l["side"], "line": l["line"], "p": s["p"], "need": s["need"]} for l, s in zip(st2["legs"], tn["statuses"])],
               "joint": tn["joint"], "price": st2.get("price_seen"), "boosted": st2.get("price_boosted"), "box": w["has_box"]})
+    _sync_ticket_log(st2)
     return {"state": st2, "blocks": blocks}, ok
+
+
+def _sync_ticket_log(st: dict) -> None:
+    """Write what the person said they placed, cashed out or hedged to the one manual ledger, once each (the state carries what was already written). Off unless
+    scenario/ask_log_bets.json; record only. Never raises."""
+    try:
+        from syndicate.features.shared import ask_bets as AB
+        root = _funnel_root()
+        pl = (st or {}).get("placed")
+        if not pl or not AB.enabled(root) or not pl.get("stake") or not pl.get("dec") or not pl.get("ref"):
+            return
+        ev = (st.get("game") or {})
+        legs = pl.get("legs") or []
+        key = [pl.get("price"), pl.get("stake"), bool(pl.get("boosted"))]
+        if pl.get("logged_key") != key:
+            names = {"pts": "points", "reb": "rebounds", "ast": "assists"}
+            sel = " + ".join(f"{l['player']} {l['side']} {l['line']:g} {names.get(l['stat'], l['stat'])}" for l in legs)
+            AB.record_placed_ask(sport="nba", market="parlay" if len(legs) > 1 else "player_prop", selection=sel, price=pl["price"], stake=pl["stake"], book="other", ref=pl["ref"],
+                                 game_key=str(ev.get("event_id") or "") or None, game_date=datetime.now(timezone.utc).strftime("%Y-%m-%d"), boosted=bool(pl.get("boosted")),
+                                 joint_p=pl.get("joint"), legs=[{"label": f"{l['player']} {l['side']} {l['line']:g} {names.get(l['stat'], l['stat'])}", "sport": "nba",
+                                                                        "game_date": datetime.now(timezone.utc).strftime("%Y-%m-%d")} for l in legs])
+            pl["logged_key"] = key
+        for h in pl.get("hedges") or []:
+            if not h.get("logged"):
+                AB.record_hedge(ref=pl["ref"], n=h["n"], side=h["side"], line=h["line"], player=h.get("player"), stake=h["stake"], price=h["price"])
+                h["logged"] = True
+        ex = pl.get("exit")
+        if ex and not pl.get("exit_logged"):
+            AB.record_cashout(ref=pl["ref"], amount=ex["amount"])
+            pl["exit_logged"] = True
+    except Exception as exc:  # noqa: BLE001 -- the record must never break an answer
+        print(f"ASK_TICKET_LOG_FAILED {type(exc).__name__}: {exc}", flush=True)
 
 
 def _nfl_box_games() -> list[dict]:

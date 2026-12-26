@@ -81,3 +81,57 @@ def record_placed_ask(*, sport: str, market: str, selection: str, price: Any, st
         implied_probability=round(1.0 / dec, 4), edge=round((p * dec - 1.0) * 100.0, 2) if p else None,
         bet_type="parlay" if clean_legs else "straight", legs=clean_legs or None, prediction_id=pid, features_snapshot=snapshot,
         timestamp=placed_at, ledger_path=ledger_path)
+
+
+def _find(pid: str, ledger_path: Any = None) -> dict[str, Any] | None:
+    from syndicate.features import prediction_ledger as pl
+
+    return next((r for r in pl.load_all_predictions(ledger_path=ledger_path) if r.get("id") == pid), None)
+
+
+def record_cashout(*, ref: str, amount: Any, now: datetime | None = None, ledger_path: Any = None) -> dict[str, Any]:
+    """The person cashed the logged bet out for `amount` dollars (stake included). Writes the true result: pnl = amount - stake, win if above 0, loss if below, push at 0.
+    The row's snapshot keeps `exit` so the record says it was a cash-out, not a graded result."""
+    from syndicate.features import prediction_ledger as pl
+
+    pid = ASK_ID_PREFIX + ref
+    row = _find(pid, ledger_path)
+    amt = _num(amount)
+    if row is None:
+        raise ValueError("I have no logged bet to cash out")
+    if amt is None or amt < 0 or amt > 100000:
+        raise ValueError("an amount between 0 and 100000 dollars is required")
+    stake = float(row.get("stake") or 0)
+    pnl = round(amt - stake, 2)
+    snap = dict(row.get("features_snapshot") or {})
+    at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    snap["exit"] = {"kind": "cashout", "amount": round(amt, 2), "at": at}
+    pl.delete_prediction(pid, ledger_path=ledger_path)
+    pl.record_prediction(sport=row.get("sport"), market=row.get("market"), selection=row.get("selection"), odds=row.get("odds"), stake=row.get("stake"),
+                         model_probability=row.get("model_probability"), implied_probability=row.get("implied_probability"), edge=row.get("edge"),
+                         bet_type=row.get("bet_type"), legs=row.get("legs"), prediction_id=pid, features_snapshot=snap, timestamp=row.get("timestamp"), ledger_path=ledger_path)
+    return pl.record_result(prediction_id=pid, outcome="win" if pnl > 0 else "loss" if pnl < 0 else "push", pnl=pnl, ledger_path=ledger_path)
+
+
+def record_hedge(*, ref: str, n: int, side: str, line: Any, player: str | None, stake: Any, price: Any, book: Any = "other", now: datetime | None = None,
+                 ledger_path: Any = None) -> dict[str, Any]:
+    """A hedge the person placed against the logged ticket: its own straight row `ask:<ref>:h<n>`, so it settles on its own and the two rows add up to the true result."""
+    parent = _find(ASK_ID_PREFIX + ref, ledger_path)
+    if parent is None:
+        raise ValueError("I have no logged bet to hedge")
+    ps = parent.get("features_snapshot") or {}
+    label = f"{player + ' ' if player else ''}{side} {line:g}" if isinstance(line, (int, float)) else f"{side} {line}"
+    return record_placed_ask(sport=parent.get("sport") or "", market="player_prop_hedge", selection=f"Hedge: {label}", price=price, stake=stake, book=book, ref=f"{ref}:h{n}",
+                             game_key=ps.get("game_key"), game_date=ps.get("game_date"), now=now, ledger_path=ledger_path) and _tag_hedge(f"{ASK_ID_PREFIX}{ref}:h{n}", ref, ledger_path)
+
+
+def _tag_hedge(pid: str, parent_ref: str, ledger_path: Any) -> dict[str, Any]:
+    from syndicate.features import prediction_ledger as pl
+
+    row = _find(pid, ledger_path)
+    snap = dict(row.get("features_snapshot") or {})
+    snap["hedge_of"] = ASK_ID_PREFIX + parent_ref
+    pl.delete_prediction(pid, ledger_path=ledger_path)
+    return pl.record_prediction(sport=row.get("sport"), market=row.get("market"), selection=row.get("selection"), odds=row.get("odds"), stake=row.get("stake"),
+                                implied_probability=row.get("implied_probability"), bet_type="straight", prediction_id=pid, features_snapshot=snap, timestamp=row.get("timestamp"),
+                                ledger_path=ledger_path)

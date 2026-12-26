@@ -188,7 +188,7 @@ def test_scenario_page_goes_to_the_chat_page_when_the_switch_is_on(tmp_path, mon
 def _one_leg_left(home, away):
     w = world(period=3, clock=1, home=home, away=away, towns_pf=2, towns_pts=15)
     st = T.new_state(EV)
-    it, b, st, ok = say("I played Brunson 15+, Hart 10+, KAT 18+ at +675 $20", st, w)
+    it, b, st, ok = say("I played Brunson 15+ points, Hart 10+ points, KAT 18+ points at +675 $20", st, w)
     assert len(st["legs"]) == 3
     return w, st
 
@@ -238,3 +238,58 @@ def test_close_game_points_chance_matches_the_recorded_table():
     p = T.leg_status(leg, w)["p"]
     assert 0.57 < p < 0.67
     assert T.PTS_Q4_SCALE[0] < T.PTS_Q4_SCALE[1] < 1.0
+
+
+# ---- logging a ticket from the live chat: read the line, one short question, log once, exit plan, cash-out and hedge
+def _den_gsw_world():
+    from datetime import datetime
+    ev = {"event_id": "E7", "home": "Denver Nuggets", "away": "Golden State Warriors"}
+    cards = []
+    for name, side, lines in (("Brandin Podziemski", "away", {"pts": 17.5, "reb": 4.5, "ast": 4.5}), ("Jamal Murray", "home", {"pts": 20.5, "reb": 4.5, "ast": 6.5}),
+                              ("Nikola Jokic", "home", {"pts": 27.5, "reb": 10.5, "ast": 9.5})):
+        for stat, line in lines.items():
+            cards.append({"event_id": "E7", "kind": "prop", "market": {"pts": "player_points", "reb": "player_rebounds", "ast": "player_assists"}[stat], "player_name": name,
+                          "player_side": side, "line": line, "side": "over", "odds": -110, "actual": 5.0, "quote": {"bookmaker": "draftkings"}})
+    box = {"games": {"1": {"home": ev["home"], "away": ev["away"], "updated": "2026-12-26T02:00:00Z", "period": 2, "clock_seconds": 300, "home_pts": 50, "away_pts": 48, "final": False,
+                           "players": [P("Brandin Podziemski", "away", 16, 1, 9), P("Jamal Murray", "home", 17, 1, 11), P("Nikola Jokic", "home", 18, 2, 12)]}}}
+    return ev, NS.world_for(ev, grid={"cards": cards}, state=None, box=box, now=datetime.fromisoformat("2026-12-26T02:00:20+00:00").timestamp())
+
+
+def test_a_whole_ticket_line_is_read_with_one_short_question_and_logged_once(tmp_path, monkeypatch):
+    ev, w = _den_gsw_world()
+    evs = [ev]
+    def talk(text, st):
+        it = T.understand(text, st, w, evs)
+        b, st2, ok = T.reply(it, st, w, evs)
+        return it, b, st2
+    it, b, st = talk("PodZ 19+, Murray 5+, Jokic 11+ placed $125 for +195", T.new_state(ev))
+    assert it["intent"] == "placed" and "Jokic 11+: rebounds or assists?" in txt(b) and [x["label"] for x in b[-1]["items"]] == ["Rebounds", "Assists"]
+    it, b, st = talk("assists", st)
+    assert it["intent"] == "stat_answer"
+    t = txt(b)
+    assert "Logged:" in t and "Podziemski 19+ as points" in t and "Murray 5+ as rebounds" in t and "Exit plan on $125 at +195" in t and "leg to watch" in t
+    pl = st["placed"]
+    assert pl["stake"] == 125.0 and pl["price"] == 195 and pl["ref"] and [l["stat"] for l in st["legs"]] == ["pts", "reb", "ast"]
+    # logged once, and only when the switch is on
+    from syndicate.blueprints import scenario as S
+    from syndicate.features import prediction_ledger as pls
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("SYNDICATE_ASK_LOG_BETS", raising=False)
+    S._sync_ticket_log(st)
+    assert pls.load_all_predictions() == []
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "ask_log_bets.json").write_text('{"on": true}')
+    S._sync_ticket_log(st); S._sync_ticket_log(st)
+    rows = pls.load_all_predictions()
+    assert len(rows) == 1 and rows[0]["bet_type"] == "parlay" and rows[0]["stake"] == 125 and rows[0]["odds"] == 195 and len(rows[0]["legs"]) == 3
+    # a hedge and a cash-out, in the person's words
+    it, b, st = talk("hedged Jokic under 10.5 assists, $60 at -120", st)
+    assert it["intent"] == "hedged" and "Recorded the hedge" in txt(b)
+    it, b, st = talk("cashed out for $150", st)
+    assert it["intent"] == "cashed_out" and "+$25" in txt(b) and st["placed"]["closed"] is True
+    S._sync_ticket_log(st)
+    rows = {r["id"]: r for r in pls.load_all_predictions()}
+    assert len(rows) == 2 and rows["ask:" + st["placed"]["ref"]]["result"]["pnl"] == 25.0 and rows["ask:" + st["placed"]["ref"] + ":h1"]["odds"] == -120
+    assert T.follow(st, w)[0] == []                                                # a closed ticket is not followed
+    it, b, _ = talk("what is the cash out", st)
+    assert it["intent"] == "status"                                               # a question is still a question
