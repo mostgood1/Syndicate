@@ -1,0 +1,38 @@
+PRE-REGISTERED 2026-12-26 (~12:15 PM CST), before any outcome of these spots was read. Basketball owner. Read only, betting change no.
+A PASS changes nothing by itself and nothing here is called a bet. Amyn's two spots (cmsg 12-26 18:09Z): ~10:00 left in the first half, ~5:00 left in the game.
+
+DATA (named, so the result says what it rests on). Men's NCAAB `live_gameline_ledger_<date>.jsonl` on the live box (read-only): rows with
+market=totals, segment h1 (spot A) or full (spots B, C), state_period / state_clock_seconds / live_state_as_of / quote_updated_at / line / books_key.
+The ledger holds the CONSENSUS line about once a minute. It does NOT hold DraftKings's or Fanatics's own price. So phase 1 grades against the
+consensus line at a standard -110 both ways (a proxy, labelled as such); phase 2 re-runs on the per-book probe nights (12-29, 12-30, 01-02) at the
+next real DraftKings/Fanatics line 15-45 s after the spot. Finals: ESPN corpus / scoreboard linescores (h1 = first-half points, full incl. OT).
+Dates: DEV 12-08..12-14 (choose nothing but the window inside each spot), CONFIRM 12-15..12-21, FORWARD 12-27 onward (graded once, on or after 01-12).
+The 12-22 21Z..12-26 flags belong to other registered reads and are not opened here.
+
+SPOTS (one decision per game per spot: the FIRST ledger row at or after the spot with quote age <= 60 s and state age <= 120 s, else the game has no spot).
+  A  first-half total, first row with clock <= 10:00 left in period 1 (window tried: 12:00..8:00; the primary is 10:00; the other cut points are sensitivity only)
+  B  full-game total, first row with clock <= 5:00 left in period 2 (window tried 7:00..3:00; primary 5:00)
+  C  full-game total at the A moment (the "does a full-game bet at 10:00 left in the first half look different" question)
+Games reaching overtime are kept in B and C (the line settles on the final incl. OT) and ALSO reported alone.
+
+WHAT IS REPORTED PER SPOT (every number with a game-clustered 95% interval, 2,000 bootstrap draws, seed 20270112, and the number of GAMES):
+  1. over / under hit rate against the line at the spot, pushes dropped; units won at -110 (+0.909 win, -1 loss). 
+  2. same split into the pre-listed SPLITS below.
+  3. WAIT test: for each game, the line at the spot vs the line at the first later row with clock <= 8:00 (A) / <= 3:00 (B) with the same freshness
+     rule. For the side a bettor would have taken, did waiting improve the number (a higher number for an over bettor is worse; lower number for under is worse)? Reported
+     as mean change in points and the share of games where waiting was better, by split. (Consensus line; real-book version in phase 2.)
+  4. FRESHNESS at B: the same hit rate split by state age at the spot (<=30, 30-60, 60-120 s) and by quote age (<=15, 15-60 s), to say how fresh our data must be.
+
+SPLITS (the ONLY ones tested; these are the multiplicity the correction counts)
+  A: pace-vs-shooting (points so far per possession bucket: terciles of (points/poss) minus the team-pair season mean, 3 cells), team fouls at the spot (either team >=5 vs none),
+     who is within 2 fouls of the bonus (yes/no), lead size (<=5 / >5 at the spot), line band (<=130 / >130), venue (home / neutral).   = 12 cells
+  B: margin (<=4, 5-10, >10), either team in the bonus (yes/no), trailing team already fouling (>=3 team fouls in last 3 minutes: yes/no), overtime reached (outcome, reported not split on), line band (<=140 / >140). = 10 cells
+  C: same cells as A.   Total tested cells: 34, plus the 3 pooled spots = 37 hypotheses.
+Multiplicity: Benjamini-Hochberg at q = 0.10 across the 37, run on DEV only to choose which cells go to CONFIRM; a cell counts as "held" only if its CONFIRM interval excludes 0 in the SAME direction.
+Nothing from DEV alone is reported as a finding. The hit-rate "edge" for a cell is (over-rate - 0.5) or its negation, in percentage points, and ROI at -110.
+
+PASS RULE (for calling a cell worth a phase-2 check, NOT a bet): CONFIRM interval lower bound > 0 at -110 ROI AND >= 60 games AND the same sign in DEV. FAIL: upper bound < 0 or sign flips. THIN: < 60 games. OPEN otherwise.
+A cell that PASSes goes to phase 2 on the probe-night book prices; only a pass THERE plus FORWARD is a candidate for any "Bet" word in Ask. Until then Ask says "Not proven yet".
+
+FRESHNESS PRIOR (written before looking): the existing exploratory read says the men's spread edge sits at state age < 120 s (+21.9 pp) vs older (+7.6 pp). For totals the time-block read showed
+no stable pattern except the last 4 minutes of the game (+16.8 pp, 122 flags, 81 games, discovery-only). I expect B to show the only sign; I expect A to show nothing.
