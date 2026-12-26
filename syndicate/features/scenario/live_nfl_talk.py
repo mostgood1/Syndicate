@@ -14,6 +14,7 @@ from typing import Any
 from syndicate.features.scenario import ticket_talk as TT
 from syndicate.features.scenario import ask_phrases as AP
 from syndicate.features.scenario import live_totals as LT
+from syndicate.features.scenario import hedge as HG
 from syndicate.features.scenario.live_nba_talk import american_of, chips, rank_text, dec_of, fmt_price, parse_price, pct
 
 LIVE_STATS = {"rec": "rec", "rec_yds": "rec_yds", "car": "rush_att", "rush_yds": "rush_yds", "att": "pass_att", "pass_yds": "pass_yds", "pass_td": "pass_td"}
@@ -279,6 +280,9 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     game = {"home": w["event"]["home"], "away": w["event"]["away"], "home_abbr": nfl_abbr_for(w["event"]["home"]), "away_abbr": nfl_abbr_for(w["event"]["away"])}
     legs = [l for l in TT.parse_legs(t, team_abbrs, game) if l["kind"] == "player"]
     placed = re.search(r"\b(i played|i placed|i bet|i took|i got|played|placed)\b", tl)
+    if (state or {}).get("tbet") and not (state or {}).get("legs") and not legs and re.search(r"\b(hedge|hedging|hedged|cash ?out|cashout|middle|get out|exit)\b", tl):
+        om = re.search(r"\b(over|under|o|u)\s?(\d{2}(?:\.\d)?)\b", tl)
+        return {"intent": "hedge", "price": price, "opp_line": float(om.group(2)) if om else None, "text": t}
     tot = parse_total(tl, state)
     if tot and not legs:
         return {"intent": "total", "text": t, "price": price, **tot}
@@ -430,6 +434,9 @@ def parse_total(tl: str, state: dict | None) -> dict | None:
         line = float(line)
         if line < 5 and kind is None:
             line = None
+    sm = re.search(r"\$\s?(\d+(?:\.\d+)?)", tl)
+    if had and sm and line is None and kind is None and re.search(r"\b(bet|on the|have|put|staked?|riding)\b", tl):
+        return {"kind": had.get("kind"), "side": had.get("side"), "line": had.get("line"), "stake": float(sm.group(1))}
     if line is None and kind is None and not had and re.search(r"\b(?:total|line) (?:is|at|now)\s*(?:2[89]|[3-6]\d)(?:\.\d)?\b", tl):
         kind = "g"                      # 'total is 37.5': the live game line stated, no side given
     if line is None and kind is None and not (had and re.search(AFTER_WORDS, tl) and re.search(r"\b(check|now|again|update|recheck|thoughts|what about)\b", tl)):
@@ -471,6 +478,57 @@ def half_time_left(st: dict, kind: str) -> float | None:
     return None if p > 4 else (4 - p) * 900.0 + c
 
 
+def hedge_blocks(bet: dict, intent: dict, st: dict, w: dict, now: float | None, mkt: dict | None, lt: dict | None, newly: bool, label: str, line: float, side: str) -> list[dict]:
+    """Dollars for hold, hedge and cash-out on a logged live total, and the exit plan the first time it is logged. Arithmetic plus the live line."""
+    asked = intent.get("intent") == "hedge"
+    if not (asked or newly) or bet.get("price") is None:
+        return []
+    if not bet.get("stake"):
+        return [{"type": "text", "text": "How much did you stake? Say it like 'I have $125 on it' and I'll put hold, hedge and cash-out in dollars."}]
+    stake, bp = float(bet["stake"]), bet["price"]
+    out = []
+    if newly and not asked:
+        be = HG.even_out_price(bp)
+        other = "over" if side == "under" else "under"
+        mid = f"the {other} at a line 2 or more points {'below' if side == 'under' else 'above'} yours ({line:g}), so both bets can win" if True else ""
+        out.append({"type": "text", "text": (f"Exit plan for {label} at {fmt_price(bp)}, ${stake:g}: act when the ball is past midfield, not in the red zone, because this feed runs a few minutes behind. "
+                                              f"The {other} at {fmt_price(be)} or better gets you out even. For a both-win middle, look for {mid}. Ask 'hedge' or 'cash out' any time for the dollars.")})
+    p_book = None if not mkt else (mkt["p_under"] if side == "under" else 1 - mkt["p_under"])
+    ch = HG.usable_chance(now, p_book)
+    if ch is None:
+        return out
+    capped = p_book is not None and now is not None and now > p_book + 0.005
+    opp_price = intent.get("price", {}).get("price") if asked else None
+    opp_line = intent.get("opp_line") if asked else None
+    if opp_price is None and lt and lt.get("line") is not None:
+        opp_price = lt.get("over" if side == "under" else "under")
+        opp_line = opp_line or lt.get("line")
+    opp_line = opp_line or line
+    fair = HG.cash_out_fair(stake, bp, ch)
+    msg = f"Your ${stake:g} on {label} at {fmt_price(bp)}: " + (f"I use the books' number, {pct(ch)}, not ours ({pct(now)}). " if capped else f"chance {pct(ch)}. ") + f"Fair cash-out about ${fair:,.0f}; an offer well under that is a bad sell."
+    out.append({"type": "text", "text": msg})
+    if opp_price is None:
+        out.append({"type": "text", "text": f"Tell me the other side's price ('{'over' if side == 'under' else 'under'} {opp_line:g} +130') and I'll work out the hedge. At {fmt_price(HG.even_out_price(bp))} or better you are out even."})
+        return out
+    key = ((w["state"].get("home_pts"), w["state"].get("away_pts")), opp_price, opp_line)
+    bad_gap = (side == "under" and opp_line > line) or (side == "over" and opp_line < line)
+    if bad_gap:
+        out.append({"type": "text", "text": f"The other side at {opp_line:g} is a worse line than yours ({line:g}): a total between them loses both bets, so that is not a hedge. Look for the other side at {line:g} or a lower/higher line the other way."})
+        return out
+    full, half = HG.hedge_numbers(stake, bp, opp_price), HG.hedge_numbers(stake, bp, opp_price, 0.5)
+    rows = [f"Hold: {HG.money(stake * (HG.dec_of(bp) - 1))} if it lands, {HG.money(-stake)} if not.",
+            f"Full hedge, ${full['hedge_stake']:,.0f} on the other side at {HG.money_price(opp_price)} ({opp_line:g}): {HG.money(full['if_bet_wins'])} if yours wins, {HG.money(full['if_hedge_wins'])} if theirs does.",
+            f"Half hedge, ${half['hedge_stake']:,.0f}: {HG.money(half['if_bet_wins'])} or {HG.money(half['if_hedge_wins'])}."]
+    if opp_line != line:
+        m = HG.middle_numbers(stake, bp, opp_price)
+        rows.append(f"Middle: if the total lands between {min(line, opp_line):g} and {max(line, opp_line):g}, both bets win: {HG.money(m['both_win'])}.")
+    out.append({"type": "text", "text": "\n".join(rows)})
+    adv = HG.advise(stake, bp, ch, opp_price, bet.get("rec"), key)
+    bet["rec"] = adv
+    out.append({"type": "text", "text": adv["text"]})
+    return out
+
+
 def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     head = game_line(w)
     s = w["state"]
@@ -479,8 +537,15 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
         if intent.get(k) is not None:
             bet[k] = intent[k]
     pr = intent.get("price") or {}
-    if pr.get("price") is not None:
+    newly = False
+    if pr.get("price") is not None and intent.get("intent") != "hedge":
+        newly = newly or bet.get("price") is None or bet.get("stake") is None
         bet["price"] = pr["price"]
+    if intent.get("stake") or pr.get("stake"):
+        newly = newly or bet.get("stake") is None
+        bet["stake"] = intent.get("stake") or pr.get("stake")
+    if intent.get("intent") != "hedge" and (intent.get("stake") or pr.get("stake") or pr.get("price") is not None):
+        bet.pop("rec", None) if newly else None
     if intent.get("game_total"):
         bet["game_total"] = intent["game_total"]
     if intent.get("mkt"):
@@ -548,6 +613,7 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     b_empty, b_td = flip(nd["branches"]["empty"]["p"]), flip(nd["branches"]["td"]["p"])
     other = 'over' if side == 'under' else 'under'
     out.append({"type": "text", "text": f"After it: if nothing happens, keep it ({pct(b_empty)}). If it scores a touchdown it falls to {pct(b_td)}: that is when a cash-out above about {pct(b_td)} of the payout is worth taking, or you add the {other} at the new line."})
+    out += hedge_blocks(bet, intent, st, w, now, mkt, lt, newly, label, line, side)
     out.append({"type": "text", "text": "The number uses past games at this clock and total only (field position changes how the drive ends, not the overall chance, which I measured and found adds almost nothing). " + LT.check_text() + (f" The game total is {total:g}" + (" (from our odds data)." if source == "odds" else " as you said." if source == "stated" else f": our odds data has no total for this game, so I assumed {total:g}. Tell me the real one ('total 44.5').") if True else "")})
     return out
 
@@ -559,7 +625,7 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
     if w is None:
         return [{"type": "text", "text": "I don't have that game live right now."}], st, True
     head = game_line(w)
-    if it == "total":
+    if it in ("total", "hedge"):
         return total_reply(intent, st, w), st, True
     if it == "no_price":
         return [{"type": "text", "text": AP.NO_PRICE_TEXT.format(m=intent["market"])}], st, True

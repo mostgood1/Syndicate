@@ -509,6 +509,7 @@ NOT_REACHABLE: list[tuple[str, str]] = []
 # a reason, so that "it isn't one" is a claim someone made and not an omission.
 NOT_A_SCALAR_CONVERTER: dict[str, str] = {
     # ADDED 2026-12-25 (lane scenario-engine): ticket conversation, display and a stateless what-if only.
+    "syndicate/features/scenario/hedge.py:american_of_dec": "decimal price in, American price out, for the hedge and cash-out arithmetic shown in the Ask conversation; no probability is derived from it",
     "syndicate/features/scenario/live_nba_talk.py:american_of": "decimal price in, American price out for display text in the live NBA ticket conversation; no probability is derived from it",
     "syndicate/features/scenario/live_nfl_talk.py:implied_of": "American price to implied chance, used only to remove the vig from a typed or quoted live total line and centre the totals answer; display only, never a bet decision",
     "syndicate/features/scenario/ticket_talk.py:american_of": "decimal price in, American price out for display text on the Ask page ticket answer; no probability is derived from it",

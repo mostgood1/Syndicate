@@ -174,3 +174,27 @@ def test_a_ticket_that_cannot_reach_the_payout_says_so_or_uses_fewer_legs():
     st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
     it, t, st, ok = say("I need a live ticket for Packers Bears: three pass catchers, Watson, Golden and Smith, +900", st, w)
     assert ok and ("cannot reach" in t or "reaches" in t or "aimed at about +900" in t)
+
+
+def _total_world(h=10, a=17, clock=263):
+    g = {**GAME, "period": 4, "clock_seconds": clock, "home_pts": h, "away_pts": a}
+    w = N.world_from_box(g)
+    w["event"]["game_total"] = 41.5
+    return w
+
+
+def test_tonights_under_replay_stake_hedge_and_cash_out_in_dollars():
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    w = _total_world()
+    it, t, st, ok = say("i took under 37.5 at -125", st, w)
+    assert it["intent"] == "total" and "How much did you stake" in t and "Exit plan" not in t.split("How much")[0]
+    it, t, st, ok = say("i have $125 bet on the under right now", st, w)
+    assert it["intent"] == "total" and st["tbet"]["stake"] == 125 and "Exit plan for full-game under 37.5 at -125, $125" in t and "past midfield" in t and "+125" in t
+    it, t, st, ok = say("hedge or cash out? the over is +130", st, w)
+    assert it["intent"] == "hedge" and "Fair cash-out" in t
+    assert "Full hedge, $98" in t and "+$2" in t and "Half hedge, $49" in t and "+$51" in t and "-$61" in t
+    it, t, st, ok = say("over 37.5 is +140 now, hedge?", st, _total_world(clock=263))
+    assert "Full hedge, $94" in t and "+$6" in t and "Hedge:" in t
+    rec = st["tbet"]["rec"]["text"]
+    it, t2, st, ok = say("hedge?", st, _total_world(clock=224))                      # a drive later: same score and price, same advice
+    assert st["tbet"]["rec"]["text"] == rec
