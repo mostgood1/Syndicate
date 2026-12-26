@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-CASHOUT = re.compile(r"cash ?-?out|cashing out|\bhold or\b.*\bcash|take (?:it|the offer)\b.*\boffer|\boffered\b.*\bcash")
+CASHOUT = re.compile(r"cash ?-?out|cashing out|\bhedg(?:e|ing)\b|lock (?:it |in |a )?(?:in|profit)|lock in|\bhold or\b.*\bcash|take (?:it|the offer)\b.*\boffer|\boffered\b.*\bcash")
 WATCH = re.compile(r"\b(follow|keep track|track (?:this|my|it)|let me know|ping me|alert me|notify|watch (?:this|it|my)|update me|tell me when|keep an eye|monitor)\b")
 NEEDS = re.compile(r"\b(what (?:does|do) (?:it|we|this|the ticket) need|what has to happen|what.?s left|what is left|how far (?:are|is)|one leg left|\d legs? left|legs? left|anything to do|what do (?:we|i) need|still need)\b|\bleg \d (?:lost|died|hit|missed)\b")
 REPLACE = re.compile(r"\b(swap|replace|better (?:\w+ )?leg|(?:3rd|third) leg|find (?:me )?a better|instead|something (?:else|different)|different (?:leg|one)|another (?:leg|one)|worse leg|drop (?:the|a))\b")
