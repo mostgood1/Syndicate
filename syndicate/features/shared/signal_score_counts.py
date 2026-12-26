@@ -163,6 +163,36 @@ def iter_day_records(date: str, *, reports_root: Path | str | None = None) -> It
             continue
 
 
+DAILY_KEEP_DAYS = 14
+
+
+def write_daily_copy(doc: Mapping[str, Any], root: Path | str, date: str, *, keep_days: int = DAILY_KEEP_DAYS, now: datetime | None = None) -> None:
+    """The ONE small daily copy kept for grading: `signal_score/daily/<date>.json`, overwritten by each run of that day (the
+    day's last counts win). Days older than `keep_days` are removed, and so is any orphaned temp file over an hour old, so
+    nothing here grows without bound. Every other file in `signal_score/` is overwritten in place by each run."""
+    folder = Path(root) / SUBDIR / "daily"
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{date}.json"
+    tmp = target.with_name(target.name + f".tmp{os.getpid()}")
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(doc, handle, sort_keys=True, separators=(",", ":"))
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, target)
+    today = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    for path in folder.iterdir():
+        try:
+            if ".tmp" in path.name:
+                if __import__("time").time() - path.stat().st_mtime > 3600:
+                    path.unlink(missing_ok=True)
+                continue
+            day = datetime.strptime(path.stem, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            if (today - day).days > keep_days:
+                path.unlink(missing_ok=True)
+        except (ValueError, OSError):
+            continue
+
+
 def load_day_records(date: str, *, reports_root: Path | str | None = None) -> list[dict[str, Any]]:
     return list(iter_day_records(date, reports_root=reports_root))
 
@@ -232,6 +262,10 @@ def refresh_counts(
 
         doc = build_counts(_counted(), now=now, proven=proven)
         path = write_counts(doc, root)
+        try:
+            write_daily_copy(doc, root, str(date), now=now)
+        except Exception:
+            pass
         out = {"status": "written", "path": str(path), "records": n[0], "totals": doc["totals"]}
         if builder is not None:
             try:

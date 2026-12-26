@@ -108,3 +108,21 @@ def test_a_lists_failure_never_breaks_the_counts(tmp_path, monkeypatch):
     monkeypatch.setattr(ssl, "write_files", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("disk")))
     out = ssc.refresh_counts("2026-12-26", now=NOW, reports_root=reports, data_root=tmp_path / "d")
     assert out["status"] == "written" and "lists_error" in out and (tmp_path / "d" / "signal_score" / "counts.json").exists()
+
+
+def test_each_run_overwrites_and_only_one_small_daily_copy_is_kept(tmp_path, monkeypatch):
+    import os, time
+    reports = tmp_path / "r"; pop = reports / "intelligence" / "opportunity_population"; pop.mkdir(parents=True)
+    (pop / "2026-12-26__nba__part000.jsonl").write_text(json.dumps(_rec(1)) + "\n")
+    monkeypatch.setenv(ssc.ENV_FLAG, "on"); monkeypatch.setenv(ssl.ENV_FLAG, "on")
+    root = tmp_path / "d"
+    daily = root / "signal_score" / "daily"; daily.mkdir(parents=True)
+    old, fresh_other = daily / "2026-11-01.json", daily / "2026-12-20.json"
+    old.write_text("{}"); fresh_other.write_text("{}")
+    orphan = daily / "2026-12-26.json.tmp999"; orphan.write_text("x"); os.utime(orphan, (time.time() - 7200,) * 2)
+    for _ in range(3):
+        ssc._last_lists.clear()
+        ssc.refresh_counts("2026-12-26", now=NOW, reports_root=reports, data_root=root)
+    base = root / "signal_score"
+    files = sorted(str(p.relative_to(base)) for p in base.rglob("*") if p.is_file())
+    assert files == ["counts.json", "daily/2026-12-20.json", "daily/2026-12-26.json", "games/nba_2026_12_26_magic_hawks.json", "graded.json", "top.json"]
