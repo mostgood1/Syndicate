@@ -377,6 +377,26 @@ def _nfl_live_game(text: str, state: dict | None) -> dict | None:
     return None
 
 
+def _live_total_lines(event_id: str) -> dict:
+    """Live first-half / game total lines for this event from the small file scripts/write_live_total_lines.py writes
+    (<data root>/scenario/live_total_lines.json). Only entries marked fresh (a preferred book updated AFTER the last score or change of possession) are
+    returned, each with its age in seconds; a stale or missing entry means no live line."""
+    try:
+        import json as _json
+        from pathlib import Path as _P
+        from syndicate.features.shared.refresh_state_store import data_root
+        doc = _json.loads((_P(data_root()) / "scenario" / "live_total_lines.json").read_text(encoding="utf-8"))
+        out = {}
+        for k, v in ((doc.get("games") or {}).get(str(event_id)) or {}).items():
+            if not v.get("fresh") or v.get("line") is None:
+                continue
+            age = (datetime.now(timezone.utc) - datetime.fromisoformat(str(v["at"]).replace("Z", "+00:00"))).total_seconds() if v.get("at") else None
+            out[k] = {**v, "age_s": age}
+        return out
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def _nfl_game_total(game: dict) -> float | None:
     """The game's total from our own odds data (the board's candidates), or None when it is not there."""
     try:
@@ -398,6 +418,7 @@ def _nfl_live_talk(game: dict, text: str, tap: str | None, state: dict | None):
     ev = {"event_id": game["event_id"], "home": game["home"], "away": game["away"]}
     w["event"]["event_id"] = game["event_id"]
     w["event"]["game_total"] = _nfl_game_total(game)
+    w["event"]["live_totals"] = _live_total_lines(game["event_id"])
     if tap == "follow":
         blocks, st2 = NL.follow(st or {}, w)
         return {"state": st2 or st, "blocks": blocks, "quiet": not blocks}, True

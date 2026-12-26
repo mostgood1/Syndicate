@@ -168,3 +168,12 @@ def test_a_named_ticket_is_not_taken_for_a_build_request():
     r = turn("open Bears Packers", None)
     r = turn("Odunze 3+, Watson 3+, under 57 is -135", r["state"])
     assert [l["kind"] for l in r["state"]["legs"]].count("player") == 2 and r["state"]["price_seen"] == -135
+
+
+def test_a_team_that_is_not_on_the_board_is_said_not_swapped_for_another_game():
+    r = turn("build me a parlay for Rams Seahawks", None)
+    t = text_of(r)
+    assert "don't have Los Angeles Rams's game on the board" in t or "don't have Seattle Seahawks's game on the board" in t
+    assert r["state"].get("game") is None
+    r2 = turn("build me a parlay for Bears Packers", None)
+    assert r2["state"]["game"]["event_id"] == "E1"

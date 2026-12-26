@@ -122,3 +122,22 @@ def test_game_total_comes_from_odds_data_and_is_said_when_missing():
     w["event"]["game_total"] = 41.5
     it, t, st, ok = say("check now they punted", st, w)
     assert "The game total is 41.5 (from our odds data)" in t
+
+
+def test_total_is_centred_on_the_live_line_and_says_when_there_is_none():
+    g = dict(GAME, period=2, clock_seconds=831, home_pts=3, away_pts=3)
+    w = N.world_from_box(g)
+    st = N.new_state()
+    it, t0, st, ok = say("1H under 18.5", st, w)
+    assert "rough count" in t0 and "run high on overs" in t0
+    chance0 = float(t0.split("Chance now: ")[1].split("%")[0])
+    it, t1, st, ok = say("1H under 18.5, live line 17.5 over -115 under -105", N.new_state(), w)
+    assert "Centred on the live line: 17.5" in t1
+    chance1 = float(t1.split("Chance now: ")[1].split("%")[0])
+    assert chance1 > 50 - 0.01 and chance1 > chance0          # a live line of 17.5 with the under favoured puts the 18.5 under well above the pre-total count
+
+
+def test_no_number_inside_the_last_two_and_a_half_minutes_of_a_half():
+    g = dict(GAME, period=2, clock_seconds=47, home_pts=3, away_pts=3)
+    it, t, st, ok = say("1H under 18.5", N.new_state(), N.world_from_box(g))
+    assert "too blunt" in t and "Chance now" not in t

@@ -331,6 +331,8 @@ def understand(text: str, state: dict, w: dict | None, events: list[dict]) -> di
             return {"intent": "which_game", "text": t}
         return {"intent": "unknown", "text": t}
     legs, unclear = parse_legs(t, w)
+    if AP.unpriced(tl):
+        return {"intent": "no_price", "market": AP.unpriced(tl), "text": t}
     special = AP.first(tl) if not legs else None
     if special in ("cashout", "watch", "needs", "rank"):
         return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch", "rank": special == "rank", "ask": tl}
@@ -442,7 +444,7 @@ def build_ticket(w: dict, n: int, target: int | None, unders_ok: bool, exclude: 
 
 def leg_text(leg: dict) -> str:
     stat = STATS[leg["stat"]][1]
-    last = leg["player"].split()[-1] if " " in leg["player"] else leg["player"]
+    last = (" ".join(p for p in leg["player"].split() if p.lower() not in {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv"}).split() or [leg["player"]])[-1]
     if leg["side"] == "over":
         n = int(math.floor(leg["line"])) + 1
         return f"{last} {n}+ {stat}"
@@ -718,6 +720,8 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         if intent.get("watch"):
             out.append({"type": "text", "text": WATCH_NOTE})
         return out, st, True
+    if it == "no_price":
+        return [{"type": "text", "text": AP.NO_PRICE_TEXT.format(m=intent["market"])}], st, True
     if it == "ack":
         return [{"type": "text", "text": "OK."}], st, True
     return [{"type": "text", "text": MISS}], st, False

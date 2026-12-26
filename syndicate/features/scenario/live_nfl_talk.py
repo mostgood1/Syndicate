@@ -97,8 +97,18 @@ def leg_status(leg: dict, w: dict, idx=None) -> dict:
     return out
 
 
+SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"}
+
+
+def last_name(name: str) -> str:
+    parts = name.split()
+    while len(parts) > 1 and parts[-1].lower() in SUFFIXES:
+        parts.pop()
+    return parts[-1]
+
+
 def leg_text(leg: dict) -> str:
-    last = leg["player"].split()[-1]
+    last = last_name(leg["player"])
     if leg["side"] == "over":
         return f"{last} {int(math.floor(leg['line'])) + 1}+ {LABEL[leg['stat']]}"
     return f"{last} under {leg['line']:g} {LABEL[leg['stat']]}"
@@ -228,6 +238,8 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     tot = parse_total(tl, state)
     if tot and not legs:
         return {"intent": "total", "text": t, "price": price, **tot}
+    if AP.unpriced(tl):
+        return {"intent": "no_price", "market": AP.unpriced(tl), "text": t}
     special = AP.first(tl) if not legs else None
     if special in ("cashout", "watch", "needs", "rank"):
         return {"intent": "status", "text": t, "cashout": special == "cashout", "watch": special == "watch", "rank": special == "rank", "ask": tl}
@@ -376,11 +388,28 @@ def parse_total(tl: str, state: dict | None) -> dict | None:
         kind = "g"
     if line is not None and kind is None and not had:
         kind = "h1" if line <= 27 else "g"
-    gt = re.search(r"\btotal (?:is |of |was )?(\d{2}(?:\.\d)?)\b(?!\s?(?:under|over))", tl)
+    lm = re.search(r"\b(?:live|current|book|books?|now)\s+(?:line|total)?\s*(?:is|at|:)?\s*(\d{1,2}(?:\.\d)?)\b(.{0,40})", tl) or re.search(r"\b(?:line|total) (?:is|at|now)\s*(\d{1,2}(?:\.\d)?)\b(.{0,40})", tl)
+    gt = re.search(r"\btotal (?:is |of |was )?(\d{2}(?:\.\d)?)\b(?!\s?(?:under|over))", tl) if not (lm and kind == "g") else None
     out = {"kind": kind or had.get("kind"), "side": side or had.get("side"), "line": line if line is not None else had.get("line")}
-    if gt and 35 <= float(gt.group(1)) <= 65 and not (m and m.group(0) in gt.group(0)):
+    if gt and 35 <= float(gt.group(1)) <= 65 and not (m and m.group(0) in gt.group(0)) and kind != "h1":
         out["game_total"] = float(gt.group(1))
+    if lm:
+        pv = [int(x.replace(" ", "")) for x in re.findall(r"([+-]\s?\d{3})", lm.group(2))]
+        mk = {"line": float(lm.group(1)), "source": "typed"}
+        if len(pv) >= 2:
+            a, b = implied_of(pv[0]), implied_of(pv[1])      # over price first, under second
+            mk["p_under"] = b / (a + b)
+        else:
+            mk["p_under"] = 0.5
+            mk["assumed_even"] = True
+        out["mkt"] = mk
+        if line is None and kind is not None and out.get("line") is None:
+            out["line"] = mk["line"]
     return out
+
+
+def implied_of(american: float) -> float:
+    return 100 / (american + 100) if american > 0 else -american / (-american + 100)
 
 
 def half_time_left(st: dict, kind: str) -> float | None:
@@ -402,6 +431,13 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
         bet["price"] = pr["price"]
     if intent.get("game_total"):
         bet["game_total"] = intent["game_total"]
+    if intent.get("mkt"):
+        bet["mkt"] = intent["mkt"]
+    lt = ((w.get("event") or {}).get("live_totals") or {}).get(bet.get("kind") or "")
+    mkt = bet.get("mkt") if (bet.get("mkt") or {}).get("source") == "typed" else None
+    if lt and lt.get("line") is not None and not mkt:
+        a, b = lt.get("over"), lt.get("under")
+        mkt = {"line": lt["line"], "p_under": (implied_of(b) / (implied_of(a) + implied_of(b))) if a is not None and b is not None else 0.5, "source": "feed", "age_s": lt.get("age_s"), "book": lt.get("book")}
     st["tbet"] = bet
     if not LT.available():
         return [{"type": "text", "text": "The totals tables are not loaded here, so I can't price a total."}]
@@ -418,7 +454,9 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     source = "stated" if bet.get("game_total") else "odds" if from_odds else "assumed"
     sit = s.get("situation") or {}
     y2g = sit.get("yards_to_goal") if sit.get("poss") else None
-    nd = LT.next_drive(kind, line, score, T, total, y2g)
+    if T < LT.MIN_SECONDS:
+        return [{"type": "text", "text": head + f" Inside the last {int(LT.MIN_SECONDS // 60)}:{int(LT.MIN_SECONDS % 60):02d} of a {'half' if kind == 'h1' else 'game'} the points still to come depend on who has the ball, where, and the clock, and the average over all past games at this clock is too blunt to price (about a quarter of games add a field goal or more in the last 5 seconds of a half, mostly from kicks snapped as time runs out). I give no number here; ask me again before it, or use the live line."}]
+    nd = LT.next_drive(kind, line, score, T, total, y2g, mkt)
     if nd is None:
         return [{"type": "text", "text": head + " I don't have enough past games at this clock to price that."}]
     flip = (lambda p: p) if side == "under" else (lambda p: None if p is None else 1 - p)
@@ -440,6 +478,11 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
         edge = now * dec - 1
         msg += f" At {fmt_price(bet['price'])} you need {pct(1 / dec)}, so it is {'worth betting' if edge >= 0.03 else 'about fair' if edge > -0.03 else 'a bad price'} ({edge * 100:+.0f}% edge)."
     out.append({"type": "text", "text": msg})
+    if mkt:
+        age = (f", {mkt['book']}" if mkt.get("book") else "") + (f", updated {int(mkt['age_s'])} seconds ago" if mkt.get("age_s") is not None else "")
+        out.append({"type": "text", "text": f"Centred on the live line: {mkt['line']:g} at about {pct(mkt['p_under'])} under{' (no prices given, so I took it as even)' if mkt.get('assumed_even') else ''}{age}. The past games only say how each next drive moves it."})
+    else:
+        out.append({"type": "text", "text": "No live line for this total in our quotes and none typed, so this is a rough count from past games at the same clock. Counts like this were less accurate than the live line and run high on overs. Tell me the live line ('live line 17.5 over -115 under -105') and I will centre on it."})
     names = {"empty": "nothing", "fg": "a field goal", "td": "a touchdown"}
     lines = []
     for k in ("empty", "fg", "td"):
@@ -448,9 +491,8 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
         lines.append(f"{names[k]} ({round(b['prob'] * 100)}%): {pct(pb)}, fair {LT.fair_line(pb)}")
     out.append({"type": "text", "text": "Next drive ends in " + "; ".join(lines) + "."})
     if bet.get("price") is not None:
-        exp = flip(nd["after_expected"])
-        out.append({"type": "text", "text": ("Before or after: the bet is worth the most if the drive ends in nothing and the least if it scores, and the book moves the line to about the fair lines above once it does. "
-                    f"Bet now only if your {fmt_price(bet['price'])} is better than the average of those lines; on these numbers it is {'better' if now * dec_of(bet['price']) - 1 >= 0.03 else 'not clearly better'}. Waiting costs you the early price if the drive is empty and saves you if it scores.")})
+        out.append({"type": "text", "text": ("What the drive does to the line: the bet is worth the most if it ends in nothing and the least if it scores, and the book reposts to about those fair lines. "
+                    f"Whether your {fmt_price(bet['price'])} is a good price is the 'worth betting / about fair / bad price' line above. Betting just before a drive is not an edge by itself: past games show no gain from timing it, and the vig takes it.")})
     b_empty, b_td = flip(nd["branches"]["empty"]["p"]), flip(nd["branches"]["td"]["p"])
     other = 'over' if side == 'under' else 'under'
     out.append({"type": "text", "text": f"After it: if nothing happens, keep it ({pct(b_empty)}). If it scores a touchdown it falls to {pct(b_td)}: that is when a cash-out above about {pct(b_td)} of the payout is worth taking, or you add the {other} at the new line."})
@@ -467,6 +509,8 @@ def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dic
     head = game_line(w)
     if it == "total":
         return total_reply(intent, st, w), st, True
+    if it == "no_price":
+        return [{"type": "text", "text": AP.NO_PRICE_TEXT.format(m=intent["market"])}], st, True
 
     def ticket(legs, intro):
         bl, tn = legs_blocks(legs, w, idx)
