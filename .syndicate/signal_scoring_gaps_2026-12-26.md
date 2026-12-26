@@ -15,3 +15,13 @@ Rank = my expectation of how much it improves the chance score (log loss on unse
 | 9 | Prop closing lines for more seasons (NHL skaters, NFL, NCAAF) | pregame props fits where history is thin | paid (OddsAPI history; NHL skaters est. ~66k credits, NBA/WNBA/MLB 2025-26 and NFL 2023-25 already held) | see inventory | missing-data thread to price it |
 | 10 | Soccer confirmed lineups and expected-goals data | soccer game lines | paid or free tiers vary | not held | soccer owner |
 | 11 | Same-instant market grade for NHL live puckline | NHL live games | free (v6 recorder) | recorder window only | NHL owner |
+
+## Which gaps can be filled free from sources we already use (for the missing-data thread)
+- **#2 starters and inactives** (ESPN pregame and the NHL scratches already collected): free; timestamps need the collector to keep a snapshot per poll, not only the latest state.
+- **#3 injury status changes with timestamps**: already collected every 10 minutes since 10-13; only the history keeping and a join are missing.
+- **#4 live play-by-play**: ESPN play-by-play with wall-clock is already saved for 276 NBA games (`~/ledgers/nba_espn`); on-court lineups can be derived from the substitution text or the stints data in `~/nba_stints_root`.
+- **#5 live prop prices**: already recorded (`~/ledgers/nba_q`, 15 million rows after tip); only the game-state join is missing.
+- **#7 referees**: the NHL officials are already collected; NBA box scores already carry an `officials` column in `~/espn_nba_box`.
+- **#8 weather**: collectors already run; needs outcomes joined and a test.
+- **#1 game state on quotes**: the worker already fetches it (PR 477); needs the load.
+Not free: #6 betting splits, #9 more prop-closing history, #10 soccer xG.

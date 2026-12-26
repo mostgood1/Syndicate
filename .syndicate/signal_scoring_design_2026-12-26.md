@@ -56,3 +56,9 @@ Three stage boxes with today's counts by sport, pregame and live, each stage sho
 
 ## Limits
 Most matchup signals tested so far are not supported, Suggested realizes about 0, and Place This Bet may honestly be empty. Whether any of this beats the price is the second registered result, separate from whether the score ranks by hit rate.
+
+## v2.1 changes (2026-12-26, after the coordinator's 04:08Z note and the first test)
+1. **Live moves up the build order.** Live history exists without a clock stamp: `~/ledgers/nba_q` holds 283 NBA games (11-06..12-23) with live game and live prop quotes (14.98 million rows after tip, each with the book's own time), and 276 ESPN play-by-play files carry wall-clock time, period, clock and score per play, so game state joins afterwards. NFL live quotes: `~/ledgers/nfl_q`, 26 days from 10-04. New order: (1) NBA live games and live props (283 games, join quotes to play-by-play); (2) NBA pregame props (tested, below: no gain from simple signals); (3) NFL live; (4) live NCAAB; (5) pregame games. The clock stamp (PR 477) only makes the join easier.
+2. **Show few.** Opportunity is ranked by chance score minus its own uncertainty; the page shows the best 3 per game and the best 10 per sport and live/pregame, the rest one tap away. Never promoted on score alone: a stage needs its rule, and Place This Bet can be zero.
+3. **Baseline reported both ways.** Every score is reported without price inputs and beside the market's own chance (market only; signals only; market + signals), as in the first test. The market chance is the yardstick to beat, not a source of points.
+4. **First test result (NBA pregame props, registered, run):** simple as-of signals do not improve the chance beyond the market, and the price-free score is worse than the market. See `findings_2026-12-26_signal_score_nba_props.md`.
