@@ -122,7 +122,9 @@ def story_text(game: dict, story: dict) -> list[str]:
         sc = tf.get("script") or {}
         tr, le = (sc.get("trailing_8_plus") or {}).get("pass_rate"), (sc.get("leading_8_plus") or {}).get("pass_rate")
         wx = (tf.get("games") or {}).get(f"{a}@{h}") or {}
-        wxs = (f"{wx.get('roof')}" + (f", {wx['wind']:g} mph wind" if wx.get("wind") is not None else ", no forecast loaded")) if wx else "weather not loaded"
+        roof = wx.get("roof") if isinstance(wx.get("roof"), str) else None
+        wind = wx.get("wind") if isinstance(wx.get("wind"), (int, float)) and not math.isnan(wx["wind"]) else None
+        wxs = ((roof or "roof not listed") + (f", {wind:g} mph wind" if wind is not None else ", no forecast loaded")) if wx and (roof or wind is not None) else "weather not loaded"
         inj = [f"{x['name']} ({x['status'].lower()}, {x['usage']})" for t in (a, h) for x in teams[t].get("injuries", [])][:4]
         tail = f"League passing climbs from {pct(le)} when leading by a score or more to {pct(tr)} when trailing by 8+, so a team behind throws more. Weather: {wxs}. " + ("Key injuries on the report: " + ", ".join(inj) + "." if inj else "No key players on the injury report.")
         out.append(tail)
@@ -418,6 +420,13 @@ def parse_legs(text: str, game_teams: set[str], game: dict | None = None) -> lis
             stat = default_stat(pl["pos"], num)
         legs.append({"kind": "player", "player": pl["name"], "team": pl["team"], "pos": pl["pos"], "stat": stat, "side": "over", "line": num - 0.5 if num == int(num) else num,
                      "plus": num, "price": None, "book": None, "source": "named"})
+    for m in re.finditer(r"([A-Za-z.'-]+(?:\s[A-Za-z.'-]+)?)\s+(over|under)\s+" + NUM + r"\s+(" + "|".join(w for _, w in STAT_WORDS) + r")", t, flags=re.I):
+        name, side, num, word = m.group(1), m.group(2).lower(), float(m.group(3)), m.group(4).lower()
+        pl = find_player(name, game_teams) or find_player(name.split()[-1], game_teams)
+        stat = next((k for k, pat in STAT_WORDS if re.fullmatch(pat, word)), None)
+        if pl and stat and not any(l.get("player") == pl["name"] and l["stat"] == stat for l in legs):
+            legs.append({"kind": "player", "player": pl["name"], "team": pl["team"], "pos": pl["pos"], "stat": stat, "side": side, "line": num, "plus": None,
+                         "price": None, "book": None, "source": "named"})
     m = re.search(r"\b(under|over)\s+" + NUM + r"\b", t, flags=re.I)
     if m and float(m.group(2)) >= 30 and not re.search(r"yards|yds|attempts|carries|catches", t[m.end():m.end() + 12], flags=re.I):
         legs.append({"kind": "total", "player": None, "team": None, "stat": "total", "side": m.group(1).lower(), "line": float(m.group(2)), "price": None, "book": None, "source": "named"})
@@ -606,6 +615,11 @@ def talk(text: str, state: dict | None, offers: list[dict], story: dict, games: 
     t = (text or "").strip()
     tl = t.lower()
     blocks: list[dict] = []
+    if not st.get("game") and t and games:
+        g0 = pick_game(t, games, None) if len(games) > 1 or re.search(r"[A-Za-z]+\s+" + NUM + r"\s?\+|\b(over|under)\b", t) else None
+        named_game = next((g for g in games if g["home"].split()[-1].lower() in t.lower() or g["away"].split()[-1].lower() in t.lower()), None) or game_from_players(t, games)
+        if named_game is not None or (g0 is not None and len(games) == 1 and re.search(NUM + r"\s?\+|\b(over|under)\b", t)):
+            st["game"] = named_game or g0
     teams = {st["game"]["home_abbr"], st["game"]["away_abbr"]} if st.get("game") else set()
     pp = parse_price(t) if t else {}
     if "boost" in pp:
@@ -632,6 +646,26 @@ def talk(text: str, state: dict | None, offers: list[dict], story: dict, games: 
         items = [{"label": " + ".join(leg_text(l) for l in (new, *c)), "turn": "ticket " + " ".join(l["id"] for l in (new, *c))} for c in combos]
         items.append({"label": f"All {len(st['legs']) + 1} legs", "turn": "ticket " + " ".join([l["id"] for l in st["legs"]] + [new["id"]])})
         return {"state": st, "blocks": [{"type": "text", "text": f"That price came with {leg_text(new)}, which is not on the ticket. Which ticket is it? (Or type the legs.)"}, {"type": "buttons", "items": items}]}
+    if intent == "market":
+        g = st.get("game") or pick_game(t, games or [], None)
+        if not g or not story:
+            return {"state": st, "blocks": [{"type": "text", "text": "Which game?"}] + [{"type": "buttons", "items": [{"label": f"{x['away']} @ {x['home']}", "turn": f"open {x['event_id']}"} for x in (games or [])[:6]]}]}
+        lines = story_text(g, story)
+        return {"state": st, "blocks": [{"type": "text", "text": lines[0] if lines else "I have no total or spread on the board for this game yet."}, buttons(st)]}
+    if intent == "hedge_help":
+        return {"state": st, "blocks": [{"type": "text", "text": "Tell me the bet, its price and your stake, for example \"I have $125 on the under 47 at -110\", and I'll give hold, hedge and cash-out in dollars. Once the game is live I also use the live score and the books' live price."}]}
+    if len(named) == 1 and st["legs"] and one_bet_question(tl) and intent in ("legs", "price", "fallthrough", "strength", "why"):
+        one = with_offer(named[0], offers, st["book"])
+        tmp = json.loads(json.dumps(st))
+        tmp["legs"] = [one]
+        tmp["price_seen"] = pp.get("price")
+        tmp["price_boosted"] = bool(pp.get("with_boost", False))
+        tmp.pop("price_ticket", None)
+        summ = ticket_summary(tmp, offers)
+        out = [{"type": "legs", "items": [leg_row(x, story, st.get("game")) for x in summ["lines"]]}] + verdict_blocks(tmp, summ["p_joint"], offers, story=story, fresh=True)
+        out.append({"type": "text", "text": "That was a look at one bet; your ticket is unchanged."})
+        out.append({"type": "pick", "text": f"Add {leg_text(one)} to the ticket", "add": one, "detail": []})
+        return {"state": st, "blocks": out}
     if intent == "no_price":
         return {"state": st, "blocks": [{"type": "text", "text": AP.NO_PRICE_TEXT.format(m=AP.unpriced(tl))}]}
     if intent == "ticket":
@@ -758,9 +792,20 @@ def build_asks(tl: str) -> dict:
     return AP.asks_of(tl)
 
 
+def one_bet_question(tl: str) -> bool:
+    """'Colts -9.5 at -110 good?', 'is Burrow over 2.5 a good bet at +120': a question about ONE bet, not an instruction to change the ticket."""
+    if re.search(r"\b(i have|i bet|i took|i placed|i got|i played|add|also|plus|put|swap|replace|instead|keep)\b", tl):
+        return False
+    return bool(re.search(r"\b(good|worth|fair|value|decent|ok|okay)\b", tl) or tl.rstrip().endswith("?") or re.match(r"^(is|are|would|should|do|does|can)\b", tl))
+
+
 def intent_of(tl: str, named: list[dict], pp: dict) -> str:
     if AP.unpriced(tl) and not named:
         return "no_price"
+    if not named and re.search(r"\b(what'?s|whats|what is|how'?s|how is|give me|show me)\s+the\s+(total|spread|line|over.?under|o/u|market)\b|\b(total|spread) looking\b", tl):
+        return "market"
+    if not named and re.search(r"\b(hedge|hedging|cash ?out|cash it out)\b", tl):
+        return "hedge_help"
     if tl.startswith("ticket ") and re.fullmatch(r"ticket(?: [a-z]+:[^ ]*)+", tl):
         return "ticket"
     if re.search(r"\b(lock in|keep|leave)\b.*\b(find|another|redo|change)\b|\bonly change\b", tl):
@@ -804,11 +849,29 @@ def unlisted_team(text: str, games: list[dict]) -> str | None:
     return None
 
 
+def game_from_players(text: str, games: list[dict]) -> dict | None:
+    """The one game whose players the message names ('Burrow over 2.5 passing TDs, Perine 7+ rushing attempts' is Bengals at Colts). None when no game or two tie."""
+    best, tie = (0, None), False
+    for g in games or []:
+        try:
+            n = len(parse_legs(text, {g["home_abbr"], g["away_abbr"]}, g))
+        except Exception:  # noqa: BLE001
+            n = 0
+        if n > best[0]:
+            best, tie = (n, g), False
+        elif n and n == best[0]:
+            tie = True
+    return None if tie else best[1]
+
+
 def pick_game(text: str, games: list[dict], current: dict | None) -> dict | None:
     tl = text.lower()
     for g in games:
         if g["event_id"] in tl or g["home"].split()[-1].lower() in tl or g["away"].split()[-1].lower() in tl:
             return g
+    by_players = game_from_players(text, games)
+    if by_players is not None:
+        return by_players
     return current or (games[0] if len(games) == 1 else None)
 
 
@@ -860,7 +923,19 @@ def verdict_blocks(state: dict, j: float | None, offers: list[dict], force: bool
     if stale:
         out.append({"type": "text", "text": f"The {fmt_price(state['price_seen'])} you gave was for a different ticket. What do you see for this one?"})
     n = len(state["legs"])
+    unreal = None
     if v:
+        carried = [l.get("price") for l in state["legs"]]
+        if carried and all(p is not None for p in carried):
+            best_dec = math.prod(dec_of(p) for p in carried)
+            books = sorted({l.get("book") for l in state["legs"] if l.get("book")})
+            if v["dec_plain"] > best_dec * 1.08:
+                unreal = (american_of(best_dec), books)
+    if v and unreal:
+        lead = football_lead(state, offers, story)
+        out.append({"type": "verdict", "yes": False, "text": lead + f"I can't back {fmt_price(v['seen'])}: the best price I have for this {'bet' if n == 1 else 'ticket'} is about {fmt_price(unreal[0])}" + (f" ({', '.join(unreal[1])})" if unreal[1] else "") + ". No book I have carries your price, so check the line and the side before betting it. "
+                    f"At the price I have you need {pct(1 / dec_of(unreal[0]))}; we have {pct(j)}."})
+    elif v:
         before = f" ({fmt_price(american_of(v['dec_plain']))} before the boost)" if v["boosted"] else ""
         head = f"At {fmt_price(v['seen'])}{' boosted' if v['boosted'] else ''}{before} you need {pct(v['break_even_boosted'])}" + ("" if v["boosted"] else f" with the {round(state['boost']*100)}% boost ({pct(v['break_even_plain'])} without)")
         tail = (f"We have {pct(j)} for all {n}: that clears it by {round((j - v['break_even_boosted']) * 100)} points." if v["yes"]

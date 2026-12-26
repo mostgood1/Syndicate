@@ -47,7 +47,8 @@ def test_repeated_reads_parse_the_file_once(tmp_path, monkeypatch):
     real_open = type(path).open
 
     def counting_open(self, *args, **kwargs):
-        opens["count"] += 1
+        if str(self) == str(path):  # only this shard: `Path.open` is process-wide
+            opens["count"] += 1
         return real_open(self, *args, **kwargs)
 
     monkeypatch.setattr(type(path), "open", counting_open)
@@ -165,11 +166,15 @@ def test_quote_ref_for_bet_reads_the_shard_once_across_many_rows(tmp_path, monke
 
     monkeypatch.setattr(odds_book_quotes, "read_book_quotes_latest", counting_read)
 
+    # `type(path).open` is every Path's `open` in the process, so count only opens of
+    # THIS shard: another thread or fixture opening any other file inside the loop made
+    # this `2 == 1` on CI (2026-12-26, run 51987098096) without the shard being parsed twice.
     opens = {"count": 0}
     real_open = type(path).open
 
     def counting_open(self, *args, **kwargs):
-        opens["count"] += 1
+        if str(self) == str(path):
+            opens["count"] += 1
         return real_open(self, *args, **kwargs)
 
     monkeypatch.setattr(type(path), "open", counting_open)

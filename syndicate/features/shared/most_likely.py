@@ -304,7 +304,8 @@ def build_candidates(rows: list[Mapping[str, Any]], sport: str, *, now: datetime
                 "our_p": None, "our_status": "not enough proof yet",
                 "sport": sport, "family": family, "market": row.get("market"), "player": row.get("player_name"),
                 "team": row.get("team") or row.get("team_abbr"),
-                "pick": _pick_label(row, side), "side": side, "line": row.get("line"),
+                "pick": _pick_label(row, side), "side": side,
+                "line": _side_line(row, side) if "spread" in str(row.get("market") or "").lower() and not row.get("player_name") else row.get("line"),
                 "event_id": row.get("event_id"), "matchup": game.get("matchup") or
                 f"{row.get('away_team')} @ {row.get('home_team')}", "commence_time": commence,
                 "p": round(p, 4), "p_market": round(p_market, 4), "books": n_books,
