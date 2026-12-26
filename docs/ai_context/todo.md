@@ -66,6 +66,13 @@
 - #830 live betting by game shape: registered verdict taken 12-02 (C3, C4r HOLD; C6 holds with a caveat; C2 FAILS; C1, C2x, C5 NOT CONFIRMED; C4 INSUFFICIENT). Decision owed: act on C3 / C4r; NFL longer-window re-run owed.
 - #618 residual (closed 2026-11-29, football-owner triage): `smartsim2_preseason_projections_*_wk*.csv` (NFL/NCAAF) has no `publish_hot_artifact` call. Wire the publisher before the 2027 preseason, and only if the fleet's roles stop sharing one disk (publishing is a no-op while they do).
 
+- **Bet scoring owner's dated reads `[2026-12-26, owner Bet scoring (decision engine, parlay builder, both strategy threads)]`.** Rules and bars are fixed in the files named; do nothing before the date.
+  - **2027-01-05, then weekly to 02-01:** W1-DK (women's college live totals at DraftKings, +$11 per $100 on the first read, range -4 to +24; lower 95% > 0 on >= 100 games, FAIL if upper < +2%), S2X (men's spreads) and B1X (women's totals), stricter versions that count a bet only when DraftKings or Fanatics still shows the flagged line or better 30+ s later (lower 95% > 0 on >= 60 games each). Rules: `prereg_2026-12-25_college_live_at_book_prices.md`, `prereg_2026-12-25_strategy_hunt_batch2.md` on branch `claude/project-thread-j3jd6b` (PR 467, not yet on main). The evaluation owner's 01-05 grade list (item 3, PR 458 branch) says it runs them unchanged; PR 467 must be on main first. Held loaders stop at 12-21 on purpose: move them only on 01-05. `college_exec.py` holds a whole ledger (about 1.4 GB for men's): one job at a time, `ulimit -v 1200000`.
+  - **2027-01-07:** G1 men's totals, real-price version (`prereg_2026-12-25_g1_real_price.md`). HOLD now (42 of 150 games); no flags since 12-16, so expect HOLD.
+  - **About 2027-01-20 (first read), a pass needs about 1,100 picks (early April):** frozen live NBA props top tier (`.syndicate/prereg_2026-12-26_live_props_top_tier_forward.md`). **2027-01-26 (extension 02-23):** Suggested first-3h forward test (`.syndicate/prereg_2026-12-24_suggested_first_3h.md`).
+  - **2027-01-05:** profit boosts of about 13% or more on ordinary 2-leg parlays: the live strategy; no grader exists yet, so build the ticket tracker read (`.syndicate/data_2026-12-25_test_tickets_tracked.jsonl`, branch `claude/project-thread-4j3xag`) before the date.
+  - **Closed, do not reopen:** slow-book prices ranked first (+8.1 was a replay bug; corrected -1.5 [-2.89, -0.17]); H2L second-half line lag (forward read cancelled); the four A1-A4 NBA pregame signal tests (market's own chance stays the best single number).
+
 ### 6. Hygiene
 
 - 78 lanes read OPEN or BLOCKED in `lanes.md`; 26 were opened in September or October. A pass that closes or
