@@ -172,3 +172,16 @@ def test_weather_never_prints_nan():
     games, g, offers, story = _talk_world()
     res = T.talk("tell me about Bengals Colts", None, offers, story, games)
     assert "nan" not in _txt(res).lower().split() and "Weather: nan" not in _txt(res) and "nan mph" not in _txt(res)
+
+
+def test_syndicate_page_is_the_ask_page_when_the_chat_is_on(tmp_path, monkeypatch):
+    from syndicate.app import app
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    (tmp_path / "scenario").mkdir()
+    c = app.test_client()
+    (tmp_path / "scenario" / "ask_talk.json").write_text('{"on": true}')
+    r = c.get("/syndicate?sport=nba&q=x")
+    assert r.status_code == 302 and r.headers["Location"] == "/ask?sport=nba&q=x"
+    assert 'href="/ask"' in c.get("/ask").get_data(as_text=True)
+    (tmp_path / "scenario" / "ask_talk.json").write_text('{"on": false}')
+    assert c.get("/syndicate").status_code == 200
