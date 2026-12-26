@@ -37,7 +37,7 @@ def world_from_box(game: dict, form: dict | None = None, now: float | None = Non
     team_att = {"home": 0.0, "away": 0.0}
     for p in players.values():
         team_att[p["side"]] = max(team_att.get(p["side"], 0.0), p["actual"].get("att", 0.0))
-    return {"event": {"home": game.get("home"), "away": game.get("away"), "event_id": game.get("event_id")}, "state": st, "players": players, "team_att": team_att}
+    return {"event": {"home": game.get("home"), "away": game.get("away"), "event_id": game.get("event_id"), "updated": game.get("updated")}, "state": st, "players": players, "team_att": team_att}
 
 
 def elapsed(st: dict) -> float:
@@ -148,7 +148,19 @@ def game_line(w: dict) -> str:
     if st.get("final"):
         return f"Final: {nick(e['away'])} {st['away_pts']}, {nick(e['home'])} {st['home_pts']}."
     p, c = int(st.get("period") or 1), float(st.get("clock_seconds") or 0)
-    return f"{nick(e['away'])} {st['away_pts']}, {nick(e['home'])} {st['home_pts']}, Q{p} {int(c // 60)}:{int(c % 60):02d}."
+    return f"{nick(e['away'])} {st['away_pts']}, {nick(e['home'])} {st['home_pts']}, Q{p} {int(c // 60)}:{int(c % 60):02d}." + feed_age(e)
+
+
+def feed_age(e: dict, now: float | None = None) -> str:
+    """' Feed 12 s old.' from the box file's own write time, so the age of what the answer rests on is always on screen."""
+    from datetime import datetime
+    try:
+        age = (now if now is not None else time.time()) - datetime.fromisoformat(str(e["updated"]).replace("Z", "+00:00")).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return ""
+    if age < 0:
+        return ""
+    return f" Feed {int(age)} s old." if age < 90 else f" Feed {age / 60:.0f} min old: the game may have moved since, so check it is still updating."
 
 
 def numbers(legs: list[dict], w: dict, idx=None) -> dict:
@@ -280,7 +292,7 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     game = {"home": w["event"]["home"], "away": w["event"]["away"], "home_abbr": nfl_abbr_for(w["event"]["home"]), "away_abbr": nfl_abbr_for(w["event"]["away"])}
     legs = [l for l in TT.parse_legs(t, team_abbrs, game) if l["kind"] == "player"]
     placed = re.search(r"\b(i played|i placed|i bet|i took|i got|played|placed)\b", tl)
-    if (state or {}).get("tbet") and not (state or {}).get("legs") and not legs and re.search(r"\b(hedge|hedging|hedged|cash ?out|cashout|middle|get out|exit)\b", tl):
+    if (state or {}).get("tbet") and (not (state or {}).get("legs") or re.search(r"\b(over|under|total|other side|opposite)\b", tl)) and not legs and re.search(r"\b(hedge|hedging|hedged|cash ?out|cashout|middle|get out|exit)\b", tl):
         om = re.search(r"\b(over|under|o|u)\s?(\d{2}(?:\.\d)?)\b", tl)
         return {"intent": "hedge", "price": price, "opp_line": float(om.group(2)) if om else None, "text": t}
     tot = parse_total(tl, state)
@@ -406,12 +418,38 @@ def new_state(game: dict | None = None) -> dict:
     return {"sport": "nfl_live", "game": game, "legs": [], "target": None, "boost": 0.25, "price_seen": None, "price_boosted": None, "placed": None, "n": 0}
 
 
+def _prop_key(name: str) -> str:
+    parts = [x for x in nk(name).split() if x not in SUFFIXES]
+    return " ".join(parts)
+
+
+def book_price_text(leg: dict, w: dict) -> str | None:
+    """The best price across the books we record for this leg, with the age of the book's own quote. The exact line, else none (a different line is a different bet)."""
+    props = (w.get("event") or {}).get("live_props") or {}
+    want = _prop_key(leg["player"])
+    for key, rows in props.items():
+        name, _, stat = key.rpartition("|")
+        if stat != leg["stat"] or _prop_key(name) != want:
+            continue
+        row = next((r for r in rows if abs(float(r["line"]) - float(leg["line"])) < 1e-6), None)
+        quotes = [b for b in (row or {}).get(leg["side"]) or [] if b.get("age_s") is not None and b["age_s"] <= 1800]
+        if not quotes:
+            return None
+        best = max(quotes, key=lambda b: dec_of(b["price"]))
+        mins = best["age_s"] / 60
+        age = f"{int(best['age_s'])} seconds old" if best["age_s"] < 90 else f"{mins:.0f} minutes old"
+        old = " Check it is still up." if best["age_s"] > 120 else ""
+        return f"Best price: {fmt_price(best['price'])} at {best['book']} ({age}).{old}"
+    return None
+
+
 def legs_blocks(legs: list[dict], w: dict, idx=None):
     tn = numbers(legs, w, idx)
     lines = []
     for l, s in zip(legs, tn["statuses"]):
         u = usage_note(l, w)
-        lines.append(f"{leg_text(l)}: {need_text(l, s)}" + (f"; {u}" if u else "") + (f". About {pct(s['p'])}." if s["state"] == "live" else "."))
+        bp = book_price_text(l, w) if s["state"] == "live" else None
+        lines.append(f"{leg_text(l)}: {need_text(l, s)}" + (f"; {u}" if u else "") + (f". About {pct(s['p'])}." if s["state"] == "live" else ".") + (f" {bp}" if bp else ""))
     return [{"type": "text", "text": "\n".join(lines)}], tn
 
 
@@ -474,6 +512,8 @@ def implied_of(american: float) -> float:
 
 
 def half_time_left(st: dict, kind: str) -> float | None:
+    if st.get("final"):
+        return None
     p, c = int(st.get("period") or 1), float(st.get("clock_seconds") or 0.0)
     if kind == "h1":
         return None if p > 2 else (900.0 if p == 1 else 0.0) + c
@@ -603,7 +643,7 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     if sit.get("poss"):
         team = (w["event"]["home"] if sit["poss"] == "home" else w["event"]["away"]).split()[-1]
         extra = f" Their last drive ended in a {str(sit['last_drive']).lower()}." if sit.get("last_drive") else ""
-        out.append({"type": "text", "text": f"On the field: {team} have the ball, {sit.get('text') or ''} ({int(y2g)} yards from the goal).{extra} A drive from there uses about {round(nd['drive_seconds'] / 60, 1)} minutes."})
+        out.append({"type": "text", "text": f"On the field: {team} have the ball, {sit.get('text') or ''} ({int(y2g)} yards from the goal).{extra} A drive from there uses about {round(nd['drive_seconds'] / 60, 1)} minutes. The feed runs about 40 seconds behind the play, so the TV may be ahead of this."})
     else:
         out.append({"type": "text", "text": "The feed doesn't show who has the ball, so I use an average drive start."})
     need = line - score - 0.5
@@ -643,6 +683,8 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
     if w is None:
         return [{"type": "text", "text": "I don't have that game live right now."}], st, True
     head = game_line(w)
+    if w["state"].get("final") and it in ("open", "build", "about", "props", "set_legs", "swap", "rebuild"):
+        return [{"type": "text", "text": game_line(w) + " That game is over, so there is nothing to build on. Ask about a game that is on, or say 'status' to see how a ticket you logged finished."}], st, True
     if it in ("total", "hedge"):
         return total_reply(intent, st, w), st, True
     if it == "no_price":
@@ -816,11 +858,11 @@ def props_reply(keys: list[str], w: dict, idx=None, n: int = 5) -> list[dict]:
         leg = {k2: v for k2, v in best.items() if k2 != "_p"}
         s = leg_status(leg, w, idx)
         u = usage_note(leg, w)
-        rows.append(f"{leg_text(leg)}: {need_text(leg, s)}" + (f"; {u}" if u else "") + f". About {pct(best['_p'])}; price to beat {fmt_price(american_of(1 / best['_p']))}.")
+        rows.append(f"{leg_text(leg)}: {need_text(leg, s)}" + (f"; {u}" if u else "") + f". About {pct(best['_p'])}; price to beat {fmt_price(american_of(1 / best['_p']))}." + (" " + (book_price_text(leg, w) or "")).rstrip())
     if not rows:
         return [{"type": "text", "text": head + " I can't price those players: no stats for them in this game yet."}]
     out.append({"type": "text", "text": "\n".join(rows)})
-    out.append({"type": "text", "text": "I don't have live book prices for these props, so 'price to beat' is our fair price: take a prop only at that price or better. Tell me the price you see ('Kincaid 7+ at +120') and I'll say if it clears it. Chances are from past games in the same spot and are not proven live yet."})
+    out.append({"type": "text", "text": ("Where a book price is shown it is the best across the books we record, by the book's own update time; " if (w.get("event") or {}).get("live_props") else "I have no live book prices for this game, so ") + "'price to beat' is our fair price: take a prop only at that price or better. Tell me the price you see ('Kincaid 7+ at +120') and I'll say if it clears it. Chances are from past games in the same spot and are not proven live yet."})
     return out
 
 
@@ -845,11 +887,110 @@ def reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[dic
     return blocks, st, ok
 
 
-def follow(state: dict, w: dict | None, idx=None) -> tuple[list[dict], dict]:
+def total_chance(bet: dict, w: dict) -> dict | None:
+    """The chance of a logged total bet now, from the same tables and the live line total_reply uses (None when it cannot be priced: over, inside the last 2:30, no tables)."""
+    if not LT.available() or bet.get("line") is None or not bet.get("kind"):
+        return None
+    s = w["state"]
+    kind, side, line = bet["kind"], bet.get("side") or "under", float(bet["line"])
+    T = half_time_left(s, kind)
+    if T is None or T < LT.MIN_SECONDS:
+        return None
+    lt = ((w.get("event") or {}).get("live_totals") or {}).get(kind)
+    mkt = bet.get("mkt") if (bet.get("mkt") or {}).get("source") == "typed" else None
+    if mkt and mkt.get("assumed_even") and lt and lt.get("line") == mkt.get("line") and lt.get("over") is not None and lt.get("under") is not None:
+        mkt = None
+    if lt and lt.get("line") is not None and not mkt:
+        a, b = lt.get("over"), lt.get("under")
+        mkt = {"line": lt["line"], "p_under": (implied_of(b) / (implied_of(a) + implied_of(b))) if a is not None and b is not None else 0.5, "source": "feed"}
+    score = float((s.get("home_pts") or 0) + (s.get("away_pts") or 0))
+    total = float(bet.get("game_total") or (w.get("event") or {}).get("game_total") or LT.DEFAULT_TOTAL)
+    sit = s.get("situation") or {}
+    nd = LT.next_drive(kind, line, score, T, total, sit.get("yards_to_goal") if sit.get("poss") else None, mkt)
+    if nd is None:
+        return None
+    now = nd["now"] if side == "under" else 1 - nd["now"]
+    p_book = None if not mkt else (mkt["p_under"] if side == "under" else 1 - mkt["p_under"])
+    return {"p": now, "p_book": p_book, "use": HG.usable_chance(now, p_book), "label": ("first-half" if kind == "h1" else "full-game") + f" {side} {line:g}"}
+
+
+ALERT_MAX_AGE_S = 120.0
+
+
+def alert_blocks(st: dict, w: dict, alerts: list[dict], now: float | None = None) -> list[dict]:
+    """Banner bubbles for alerts (from <data root>/scenario/live_alerts.json) on THIS game that the chat has not shown yet: the time, what probably happened, and what it
+    means for the logged total bet (chance now, hedge or cash-out in dollars). Each alert id is shown once."""
+    seen = int(st.get("alert_seen") or 0)
+    ev = w.get("event") or {}
+    from datetime import datetime, timezone
+    t_now = now if now is not None else time.time()
+
+    def fresh(a):
+        try:
+            return 0 <= t_now - datetime.fromisoformat(str(a["at"]).replace("Z", "+00:00")).timestamp() <= ALERT_MAX_AGE_S
+        except (KeyError, ValueError):
+            return False
+    # an alert older than about two minutes is not news: a reopened page must not show it as new
+    mine = [a for a in alerts or [] if int(a.get("id") or 0) > seen and _alert_is_here(a, ev) and fresh(a)]
+    out = []
+    for a in sorted(mine, key=lambda x: int(x["id"])):
+        st["alert_seen"] = max(int(st.get("alert_seen") or 0), int(a["id"]))
+        lines = [f"Heads up ({{{{t:{a.get('at')}}}}}): {a.get('text') or 'the odds just moved sharply'}"]
+        bet = st.get("tbet") or {}
+        tc = total_chance(bet, w) if bet.get("price") is not None else None
+        if tc:
+            line = f"Your {tc['label']} at {fmt_price(bet['price'])}: chance now {pct(tc['use'])}" + (f" (books {pct(tc['p_book'])})" if tc.get("p_book") is not None and abs(tc["p_book"] - tc["p"]) > 0.005 else "") + "."
+            if bet.get("stake"):
+                fair = HG.cash_out_fair(float(bet["stake"]), bet["price"], tc["use"])
+                line += f" Fair cash-out about ${fair:,.0f}; ask 'hedge' with the other side's price for the dollars."
+            lines.append(line)
+        elif bet.get("price") is not None:
+            lines.append("I can't price your total bet right now (too close to the end of the half or game).")
+        legs = (st.get("placed") or {}).get("legs") or st.get("legs") or []
+        if legs:
+            tn = numbers(legs, w)
+            if tn["joint"] is not None:
+                lines.append(f"Your ticket: about {pct(tn['joint'])} now. The feed may be behind the play, so check the field before acting.")
+        out.append({"type": "text", "text": "\n".join(lines)})
+    return out
+
+
+def _alert_is_here(a: dict, ev: dict) -> bool:
+    if str(a.get("event_id") or "") == str(ev.get("event_id") or ""):
+        return True
+    nick = lambda n: str(n or "").split()[-1].lower() if n else ""
+    return bool(a.get("home") and a.get("away") and nick(a["home"]) == nick(ev.get("home")) and nick(a["away"]) == nick(ev.get("away")))
+
+
+def follow(state: dict, w: dict | None, idx=None, alerts: list[dict] | None = None, now: float | None = None) -> tuple[list[dict], dict]:
     st = dict(state or {})
-    pl = st.get("placed")
-    if not pl or w is None:
+    if w is None:
         return [], st
+    blocks: list[dict] = []
+    bet = dict(st.get("tbet") or {})
+    if bet.get("price") is not None:
+        sc = [w["state"]["home_pts"], w["state"]["away_pts"]]
+        if bet.get("seen_score") is not None and bet["seen_score"] != sc:
+            tc = total_chance(bet, w)
+            if tc:
+                msg = f"Score now {game_line(w).rstrip('.')}. Your {tc['label']} at {fmt_price(bet['price'])}: chance {pct(tc['use'])} (it was {pct(bet['seen_chance'])})." if bet.get("seen_chance") is not None else f"Score now {game_line(w).rstrip('.')}. Your {tc['label']}: chance {pct(tc['use'])}."
+                if bet.get("stake"):
+                    msg += f" Fair cash-out about ${HG.cash_out_fair(float(bet['stake']), bet['price'], tc['use']):,.0f}."
+                blocks.append({"type": "text", "text": msg})
+                bet["seen_chance"] = tc["use"]
+        elif bet.get("seen_score") is None:
+            tc = total_chance(bet, w)
+            bet["seen_chance"] = tc["use"] if tc else None
+        bet["seen_score"] = sc
+        if w["state"].get("final") and not bet.get("final_said"):
+            T = w["state"]["home_pts"] + w["state"]["away_pts"]
+            blocks.append({"type": "text", "text": f"Final {game_line(w).rstrip('.')}. Your {'first-half' if bet.get('kind') == 'h1' else 'full-game'} {bet.get('side') or 'under'} {bet.get('line'):g}: " + ("see the half score" if bet.get("kind") == "h1" else ("won." if (T < bet["line"]) == ((bet.get("side") or "under") == "under") else "lost."))})
+            bet["final_said"] = True
+        st["tbet"] = bet
+    blocks += alert_blocks(st, w, alerts or [], now)
+    pl = st.get("placed")
+    if not pl:
+        return blocks, st
     tn = numbers(pl["legs"], w, idx)
     news = []
     note = score_change_note(pl.get("score"), w, pl["legs"])
@@ -866,6 +1007,6 @@ def follow(state: dict, w: dict | None, idx=None) -> tuple[list[dict], dict]:
     pl["last"] = [s["state"] for s in tn["statuses"]]
     st["placed"] = pl
     if not news:
-        return [], st
+        return blocks, st
     extra = f" Ticket now about {pct(tn['joint'])}." if tn["joint"] is not None and any(s["state"] == "live" for s in tn["statuses"]) else ""
-    return [{"type": "text", "text": " ".join(news) + extra}], st
+    return blocks + [{"type": "text", "text": " ".join(news) + extra}], st

@@ -385,6 +385,10 @@ def _nfl_live_game(text: str, state: dict | None) -> dict | None:
     for g in games:
         if all(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"])) or (re.search(r"\b(live|in.?play|right now|pass catchers?)\b", t) and any(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"]))):
             return g
+    # a game that has just finished: answer "that game is final" and grade what was logged, not "not on the board"
+    for g in (x for x in _nfl_box_games() if x.get("final") or x.get("state") == "post"):
+        if all(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"])):
+            return g
     return None
 
 
@@ -415,6 +419,37 @@ def _live_total_lines(event_id: str) -> dict:
         return {}
 
 
+def _live_alerts() -> list[dict]:
+    """The small alerts file <data root>/scenario/live_alerts.json {"updated", "alerts": [{id, at, event_id, home, away, kind, market, text, ...}]} written by a script, never by web."""
+    try:
+        from pathlib import Path as _P
+        from syndicate.features.shared.refresh_state_store import data_root
+        doc = json.loads((_P(data_root()) / "scenario" / "live_alerts.json").read_text(encoding="utf-8"))
+        return [a for a in (doc.get("alerts") or []) if isinstance(a, dict)][-50:]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _live_prop_prices(event_id: str) -> dict:
+    """Live prop prices for this event from the same small file (`props` section, written by scripts/write_live_total_lines.py), each book quote with its age
+    in seconds from the BOOK's own update time. Empty when the file or the game is not there."""
+    try:
+        from pathlib import Path as _P
+        from syndicate.features.shared.refresh_state_store import data_root
+        doc = json.loads((_P(data_root()) / "scenario" / "live_total_lines.json").read_text(encoding="utf-8"))
+        now = datetime.now(timezone.utc)
+        out = {}
+        for k, rows in ((doc.get("props") or {}).get(str(event_id)) or {}).items():
+            for r in rows:
+                for sel in ("over", "under"):
+                    for b in r.get(sel) or []:
+                        b["age_s"] = (now - datetime.fromisoformat(str(b["at"]).replace("Z", "+00:00"))).total_seconds()
+            out[k] = rows
+        return out
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def _nfl_game_total(game: dict) -> float | None:
     """The game's total from our own odds data (the board's candidates), or None when it is not there."""
     try:
@@ -437,8 +472,9 @@ def _nfl_live_talk(game: dict, text: str, tap: str | None, state: dict | None):
     w["event"]["event_id"] = game["event_id"]
     w["event"]["game_total"] = _nfl_game_total(game)
     w["event"]["live_totals"] = _live_total_lines(game["event_id"])
+    w["event"]["live_props"] = _live_prop_prices(game["event_id"])
     if tap == "follow":
-        blocks, st2 = NL.follow(st or {}, w)
+        blocks, st2 = NL.follow(st or {}, w, None, _live_alerts())
         return {"state": st2 or st, "blocks": blocks, "quiet": not blocks}, True
     base = st or NL.new_state(ev)
     base["game"] = ev

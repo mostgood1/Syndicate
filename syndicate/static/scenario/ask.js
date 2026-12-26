@@ -85,7 +85,7 @@
   }
   function addBlocks(blocks) {
     blocks.forEach(function (b) {
-      if (b.type === "text") chat.push({ who: "bot", text: b.text });
+      if (b.type === "text") chat.push({ who: "bot", text: localTimes(b.text) });
       else if (b.type === "verdict") chat.push({ who: "bot", text: b.text });
       else if (b.type === "legs") b.items.forEach(function (i) {
         chat.push({ who: "bot", text: (i.lead ? i.lead + "\n" : "") + i.text + ": " + pc(i.p_ours) + (i.p_market != null ? " (books " + pc(i.p_market) + ")" : "") + (i.price != null ? "  " + money(i.price) + " " + (i.book || "") : "") + (i.disagree ? "  (check)" : "") });
@@ -95,18 +95,30 @@
       else if (b.type === "buttons") chat.push({ k: "chips", items: b.items });
     });
   }
+  // the server writes a time as {{t:2026-12-26T03:59:58Z}}; it is shown in the viewer's own time zone
+  function localTimes(t) {
+    return String(t).replace(/\{\{t:([^}]+)\}\}/g, function (m, iso) { var d = new Date(iso); return isNaN(d) ? "just now" : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }); });
+  }
   function stopFollow() { if (follower) { clearInterval(follower); follower = null; } }
+  // follow: every 10 s while the page is open and visible and a live game has a logged ticket or total bet; a hidden tab checks once a minute. Each check reads two small files
+  // on the server and does arithmetic: no model, no network.
+  var FAST = 10000, SLOW = 60000, lastFollow = 0;
+  function followable() { return !!(tstate && (tstate.placed || (tstate.tbet && tstate.tbet.price != null))); }
   function startFollow() {
     stopFollow();
-    if (!tstate || !tstate.placed) return;
+    if (!followable()) return;
     follower = setInterval(function () {
+      if (!followable()) { stopFollow(); return; }
+      var now = Date.now();
+      if (document.hidden && now - lastFollow < SLOW) return;
+      lastFollow = now;
       post("/api/ask/talk", { text: "", tap: "follow", state: tstate }).then(function (r) {
         if (!r || !r.ok) return;
         if (r.state) tstate = r.state;
         if (r.blocks && r.blocks.length) { addBlocks(r.blocks); paint(); }
         save();
       }).catch(function () { /* a missed poll is fine: the next one catches up */ });
-    }, 30000);
+    }, FAST);
   }
   function talk(text, tap, leg, shown) {
     var c = box();
@@ -118,7 +130,7 @@
       var fall = r.blocks.length === 1 && r.blocks[0].type === "fallthrough";
       if (fall) { if (chat.length && chat[chat.length - 1].who === "me") chat.pop(); paint(); return null; }
       tstate = r.state; addBlocks(r.blocks); save(); paint();
-      if (tstate && tstate.placed) startFollow();
+      if (followable() && !follower) startFollow();
       return true;
     }).catch(function () { wait.remove(); return null; });
   }
@@ -126,7 +138,7 @@
     if (r && r.enabled) {
       talkOn = true; paint();
       var b = el("button", null, "Build a ticket"); b.type = "button"; b.onclick = function () { talk("open", null, null, "Build a ticket"); }; $("aqForm").appendChild(b);
-      if (tstate && tstate.placed) startFollow();
+      if (followable()) startFollow();
     }
   }).catch(function () { /* off */ });
 
