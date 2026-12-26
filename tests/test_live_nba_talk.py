@@ -240,56 +240,88 @@ def test_close_game_points_chance_matches_the_recorded_table():
     assert T.PTS_Q4_SCALE[0] < T.PTS_Q4_SCALE[1] < 1.0
 
 
-# ---- logging a ticket from the live chat: read the line, one short question, log once, exit plan, cash-out and hedge
+# ---- logging a ticket from the live chat: read the line, short stat questions, log once, exit plan, cash-out and hedge
 def _den_gsw_world():
     from datetime import datetime
     ev = {"event_id": "E7", "home": "Denver Nuggets", "away": "Golden State Warriors"}
+    mk = {"pts": "player_points", "reb": "player_rebounds", "ast": "player_assists", "threes": "player_threes"}
     cards = []
-    for name, side, lines in (("Brandin Podziemski", "away", {"pts": 17.5, "reb": 4.5, "ast": 4.5}), ("Jamal Murray", "home", {"pts": 20.5, "reb": 4.5, "ast": 6.5}),
-                              ("Nikola Jokic", "home", {"pts": 27.5, "reb": 10.5, "ast": 9.5})):
-        for stat, line in lines.items():
-            cards.append({"event_id": "E7", "kind": "prop", "market": {"pts": "player_points", "reb": "player_rebounds", "ast": "player_assists"}[stat], "player_name": name,
-                          "player_side": side, "line": line, "side": "over", "odds": -110, "actual": 5.0, "quote": {"bookmaker": "draftkings"}})
+    for name, side, lines in (("Brandin Podziemski", "away", {"pts": [17.5], "reb": [4.5], "ast": [4.5]}), ("Jamal Murray", "home", {"pts": [20.5], "reb": [4.5], "ast": [6.5], "threes": [2.5, 4.5]}),
+                              ("Nikola Jokic", "home", {"pts": [27.5], "reb": [10.5], "ast": [9.5]})):
+        for stat, ls in lines.items():
+            for line in ls:
+                cards.append({"event_id": "E7", "kind": "prop", "market": mk[stat], "player_name": name, "player_side": side, "line": line, "side": "over", "odds": -110, "actual": 5.0,
+                              "quote": {"bookmaker": "draftkings"}})
     box = {"games": {"1": {"home": ev["home"], "away": ev["away"], "updated": "2026-12-26T02:00:00Z", "period": 2, "clock_seconds": 300, "home_pts": 50, "away_pts": 48, "final": False,
                            "players": [P("Brandin Podziemski", "away", 16, 1, 9), P("Jamal Murray", "home", 17, 1, 11), P("Nikola Jokic", "home", 18, 2, 12)]}}}
     return ev, NS.world_for(ev, grid={"cards": cards}, state=None, box=box, now=datetime.fromisoformat("2026-12-26T02:00:20+00:00").timestamp())
 
 
-def test_a_whole_ticket_line_is_read_with_one_short_question_and_logged_once(tmp_path, monkeypatch):
-    ev, w = _den_gsw_world()
-    evs = [ev]
+TICKET = "PodZ 19+, Murray 5+, Jokic 11+ placed $125 for +195"
+
+
+def _talker(w, evs):
     def talk(text, st):
         it = T.understand(text, st, w, evs)
         b, st2, ok = T.reply(it, st, w, evs)
         return it, b, st2
-    it, b, st = talk("PodZ 19+, Murray 5+, Jokic 11+ placed $125 for +195", T.new_state(ev))
-    assert it["intent"] == "placed" and "Jokic 11+: rebounds or assists?" in txt(b) and [x["label"] for x in b[-1]["items"]] == ["Rebounds", "Assists"]
+    return talk
+
+
+def test_murray_5_plus_is_threes_when_ask_just_suggested_it_and_jokic_is_asked():
+    ev, w = _den_gsw_world()
+    talk = _talker(w, [ev])
+    st = T.new_state(ev)
+    st["legs"] = [{"key": "jamal murray", "player": "Jamal Murray", "stat": "threes", "side": "over", "line": 4.5, "stat_explicit": True}]      # Ask suggested "Murray over 4.5 threes"
+    it, b, st = talk(TICKET, st)
+    assert it["intent"] == "placed" and txt(b).startswith("Nikola Jokic 11+: ") and "Murray" not in txt(b)
+    assert "rebounds" in txt(b) and "assists" in txt(b)
     it, b, st = talk("assists", st)
-    assert it["intent"] == "stat_answer"
+    assert [l["stat"] for l in st["legs"]] == ["pts", "threes", "ast"]
     t = txt(b)
-    assert "Logged:" in t and "Podziemski 19+ as points" in t and "Murray 5+ as rebounds" in t and "Exit plan on $125 at +195" in t and "leg to watch" in t
-    pl = st["placed"]
-    assert pl["stake"] == 125.0 and pl["price"] == 195 and pl["ref"] and [l["stat"] for l in st["legs"]] == ["pts", "reb", "ast"]
-    # logged once, and only when the switch is on
+    assert "Murray 5+ as threes (what we were just talking about)" in t and "Podziemski 19+ as points" in t and "Exit plan on $125 at +195" in t and "leg to watch" in t
+
+
+def test_without_that_suggestion_murray_5_plus_is_asked_not_guessed_and_threes_is_offered():
+    ev, w = _den_gsw_world()
+    talk = _talker(w, [ev])
+    it, b, st = talk(TICKET, T.new_state(ev))
+    assert txt(b).startswith("Jamal Murray 5+: ") and "threes" in txt(b) and "rebounds" in txt(b)
+    assert "threes" in [x["turn"] for x in b[-1]["items"]]
+    it, b, st = talk("threes", st)
+    assert txt(b).startswith("Nikola Jokic 11+: ")
+    it, b, st = talk("assists", st)
+    assert [l["stat"] for l in st["legs"]] == ["pts", "threes", "ast"] and st["placed"]["stake"] == 125.0 and st["placed"]["price"] == 195
+    assert "Logged:" in txt(b)
+
+
+def test_ticket_logged_once_with_hedge_and_cashout(tmp_path, monkeypatch):
+    ev, w = _den_gsw_world()
+    talk = _talker(w, [ev])
+    st = T.new_state(ev)
+    st["legs"] = [{"key": "jamal murray", "player": "Jamal Murray", "stat": "threes", "side": "over", "line": 4.5, "stat_explicit": True}]
+    it, b, st = talk(TICKET, st)
+    it, b, st = talk("assists", st)
     from syndicate.blueprints import scenario as S
     from syndicate.features import prediction_ledger as pls
     monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
     monkeypatch.delenv("SYNDICATE_ASK_LOG_BETS", raising=False)
     S._sync_ticket_log(st)
-    assert pls.load_all_predictions() == []
+    assert pls.load_all_predictions() == []                                         # off: nothing written
     (tmp_path / "scenario").mkdir()
     (tmp_path / "scenario" / "ask_log_bets.json").write_text('{"on": true}')
     S._sync_ticket_log(st); S._sync_ticket_log(st)
     rows = pls.load_all_predictions()
     assert len(rows) == 1 and rows[0]["bet_type"] == "parlay" and rows[0]["stake"] == 125 and rows[0]["odds"] == 195 and len(rows[0]["legs"]) == 3
-    # a hedge and a cash-out, in the person's words
+    assert "Jamal Murray over 4.5 threes" in rows[0]["selection"]
     it, b, st = talk("hedged Jokic under 10.5 assists, $60 at -120", st)
     assert it["intent"] == "hedged" and "Recorded the hedge" in txt(b)
     it, b, st = talk("cashed out for $150", st)
     assert it["intent"] == "cashed_out" and "+$25" in txt(b) and st["placed"]["closed"] is True
     S._sync_ticket_log(st)
     rows = {r["id"]: r for r in pls.load_all_predictions()}
-    assert len(rows) == 2 and rows["ask:" + st["placed"]["ref"]]["result"]["pnl"] == 25.0 and rows["ask:" + st["placed"]["ref"] + ":h1"]["odds"] == -120
-    assert T.follow(st, w)[0] == []                                                # a closed ticket is not followed
+    ref = "ask:" + st["placed"]["ref"]
+    assert len(rows) == 2 and rows[ref]["result"]["pnl"] == 25.0 and rows[ref + ":h1"]["odds"] == -120
+    assert T.follow(st, w)[0] == []                                                 # a closed ticket is not followed
     it, b, _ = talk("what is the cash out", st)
-    assert it["intent"] == "status"                                               # a question is still a question
+    assert it["intent"] == "status"                                                 # a question is still a question

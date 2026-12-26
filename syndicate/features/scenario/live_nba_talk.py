@@ -280,33 +280,44 @@ def stat_in(chunk: str) -> str:
 
 
 def plausible_stats(pl: dict, line: float) -> list[str]:
-    """Which of points / rebounds / assists a bare threshold like 'Jokic 11+' could be for this player, from the lines the books quote for him (else his recent average)."""
-    out = []
-    for stat in ("pts", "reb", "ast"):
-        lines = [q["line"] for q in pl.get("quotes") or [] if q.get("stat") == stat and q.get("line") is not None]
+    """Which stats a bare threshold like 'Jokic 11+' could be for this player: any stat the books carry for him (points, rebounds, assists, threes, steals, blocks, combos)
+    with a quoted line near it, else a stat of his recent average near it. Closest first."""
+    stats = {q.get("stat") for q in pl.get("quotes") or [] if q.get("stat")} | set((pl.get("recent") or {}).keys()) | {"pts", "reb", "ast"}
+    scored = []
+    for stat in stats:
+        if stat not in STATS:
+            continue
+        lines = [float(q["line"]) for q in pl.get("quotes") or [] if q.get("stat") == stat and q.get("line") is not None]
         r = (pl.get("recent") or {}).get(stat)
         if lines:
-            ok = any(abs(float(l) - line) <= max(1.5, 0.2 * float(l)) for l in lines)
+            d = min(abs(l - line) for l in lines)
+            ok = any(abs(l - line) <= max(1.5, 0.2 * l) for l in lines)
         elif r:
+            d = abs(r - line - 0.5)
             ok = 0.45 * r <= line + 0.5 <= 1.6 * r
         else:
-            ok = False
+            continue
         if ok:
-            out.append(stat)
-    return out
+            scored.append((d, stat))
+    return [st for _, st in sorted(scored)]
 
 
-def resolve_stats(legs: list[dict], w: dict) -> tuple[list[dict], int | None, list[str]]:
-    """Fix the stat of a leg that named none when only one fits; return the first leg that is still unclear and its options."""
+def resolve_stats(legs: list[dict], w: dict, prior: list[dict] | None = None) -> tuple[list[dict], int | None, list[str]]:
+    """Fix the stat of a leg that named none: from the conversation first (Ask just suggested 'Murray over 4.5 threes', so 'Murray 5+' is that leg), then when the books'
+    lines leave exactly one fit. Return the first leg still unclear and its options."""
     legs = [dict(l) for l in legs]
     for i, l in enumerate(legs):
         if l.get("stat_explicit", True):
             continue
+        said = [p for p in (prior or []) if p.get("key") == l["key"] and abs(float(p["line"]) - float(l["line"])) < 0.01 and p.get("side") == l["side"]]
+        if said:
+            l["stat"], l["stat_explicit"], l["stat_from"] = said[0]["stat"], True, "talk"
+            continue
         opts = plausible_stats(w["players"].get(l["key"]) or {}, l["line"]) or (["pts"] if l["line"] >= 11.5 else ["pts", "reb", "ast"])
         if len(opts) == 1:
-            l["stat"], l["stat_explicit"] = opts[0], True
+            l["stat"], l["stat_explicit"], l["stat_from"] = opts[0], True, "books"
         else:
-            return legs, i, opts
+            return legs, i, opts[:4]
     return legs, None, []
 
 
@@ -693,9 +704,9 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
             return q, st, True
         st["legs"] = legs
         if pend["from"] == "placed":
-            said = [f"{l['player']} {int(math.floor(l['line'])) + 1}+ as {STATS[l['stat']][0]}" for k, l in enumerate(legs) if k < len(was) and not was[k] and k != pend["i"]]
+            said = [f"{l['player']} {int(math.floor(l['line'])) + 1}+ as {STATS[l['stat']][0]}" + (" (what we were just talking about)" if l.get("stat_from") == "talk" else " (the only prop the books carry near that line)") for k, l in enumerate(legs) if l.get("stat_from") and k != pend["i"]]
             if said:
-                note = (note + " " if note else "") + "I read " + ", ".join(said) + " (the lines the books carry for him)."
+                note = (note + " " if note else "") + "I read " + "; ".join(said) + "."
             return placed_reply(st, w, pend["price"], head, note, ticket_reply, legs, new=True)
         out, _ = ticket_reply(legs, "Using these legs:")
         return out, st, True
@@ -710,7 +721,7 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         q = ask_stat(st, w, legs, intent.get("price") or {}, "set_legs")
         if q:
             return q, st, True
-        legs = resolve_stats(legs, w)[0]
+        legs = resolve_stats(legs, w, st.get("legs"))[0]
         st["legs"] = legs
         out, _ = ticket_reply(legs, "Using these legs:")
         return out, st, True
@@ -793,11 +804,11 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         q = ask_stat(st, w, legs, pr, "placed")
         if q:
             return q, st, True
-        legs = resolve_stats(legs, w)[0]
+        legs = resolve_stats(legs, w, st.get("legs"))[0]
+        said = [f"{l['player']} {int(math.floor(l['line'])) + 1}+ as {STATS[l['stat']][0]}" + (" (what we were just talking about)" if l.get("stat_from") == "talk" else " (the only prop the books carry near that line)") for l in legs if l.get("stat_from")]
         st["legs"] = legs
-        said = [f"{l['player']} {int(math.floor(l['line'])) + 1}+ as {STATS[l['stat']][0]}" for l, l0 in zip(legs, intent["legs"]) if l0.get("stat_explicit") is False]
         if said:
-            note = (note + " " if note else "") + "I read " + ", ".join(said) + " (the lines the books carry for him)."
+            note = (note + " " if note else "") + "I read " + "; ".join(said) + "."
         return placed_reply(st, w, pr, head, note, ticket_reply, legs, new=True)
     if it == "price":
         if not st.get("legs"):
@@ -862,12 +873,12 @@ def rank_text(legs: list[dict], statuses: list[dict], ask: str) -> str | None:
 
 def ask_stat(st: dict, w: dict, legs: list[dict], pr: dict, origin: str) -> list[dict] | None:
     """One short question when a leg names no stat and more than one fits (Jokic 11+: rebounds or assists?). The answer carries on where the message left off."""
-    legs2, i, opts = resolve_stats(legs, w)
+    legs2, i, opts = resolve_stats(legs, w, st.get("legs"))
     if i is None:
         return None
     st["ask_stat"] = {"i": i, "legs": legs2, "price": pr, "from": origin, "orig": [bool(l.get("stat_explicit", True)) for l in legs]}
     l = legs2[i]
-    names = {"pts": "points", "reb": "rebounds", "ast": "assists"}
+    names = {k: v[0] for k, v in STATS.items()}
     return [{"type": "text", "text": f"{l['player']} {int(math.floor(l['line'])) + 1}+: {' or '.join(names[o] for o in opts)}?"}, chips(*[(names[o].capitalize(), names[o]) for o in opts])]
 
 
