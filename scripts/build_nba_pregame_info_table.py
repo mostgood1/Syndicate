@@ -64,16 +64,26 @@ def read_jsonl(pattern: str) -> pd.DataFrame:
 
 
 def replay_injuries(inj: pd.DataFrame, team: str, tip: pd.Timestamp) -> tuple[int, int, str | None]:
-    """Players listed Out / Day-To-Day for `team` at `tip`, replaying new/changed/cleared events captured before tip."""
-    d = inj[(inj.team == team) & (inj.captured_at < tip)].sort_values("captured_at")
-    state, last = {}, None
+    """Players listed Out / Day-To-Day for `team` at `tip`, replaying events captured before tip.
+
+    ESPN's `athlete_id` in this log is the id of the injury RECORD, not of the player: a status update arrives as a `new` event
+    for a fresh record id and a `cleared` event for the old one at the SAME instant. State is therefore kept per record id (a
+    cleared event removes only its own record), and players are counted by distinct name. (Keying by name and applying the
+    same-instant events in file order erased a player whose `cleared` followed his `new`; measured 2026-12-26: name-keyed lists
+    caught 29% of rotation players who then did not play, record-keyed 87%.)
+    """
+    d = inj[(inj.team == team) & (inj.captured_at < tip)].sort_values("captured_at", kind="stable")
+    records, last = {}, None
     for r in d.itertuples():
         if r.event == "cleared":
-            state.pop(r.athlete, None)
+            records.pop(r.athlete_id, None)
         else:
-            state[r.athlete] = r.status
+            records[r.athlete_id] = (r.athlete, r.status)
         last = r.captured_at
-    vals = list(state.values())
+    by_name = {}
+    for name, status in records.values():
+        by_name[name] = status
+    vals = list(by_name.values())
     return vals.count("Out"), vals.count("Day-To-Day"), (last.strftime("%Y-%m-%dT%H:%M:%SZ") if last is not None else None)
 
 

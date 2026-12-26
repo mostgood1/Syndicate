@@ -28,15 +28,20 @@ def read_jsonl(pattern: str) -> pd.DataFrame:
 
 
 def replay(inj: pd.DataFrame, team: str, kick: pd.Timestamp) -> dict:
-    d = inj[(inj.team_abbr == team) & (inj.captured_at < kick)].sort_values("captured_at")
-    state, last = {}, None
+    """Status counts for `team` at `kick`. State is kept per injury RECORD id (ESPN's `athlete_id` here is a record id: an update is a
+    `new` event for a new record and a `cleared` event for the old one at the same instant); players are then counted by distinct name."""
+    d = inj[(inj.team_abbr == team) & (inj.captured_at < kick)].sort_values("captured_at", kind="stable")
+    records, last = {}, None
     for r in d.itertuples():
         if r.event == "cleared":
-            state.pop(r.athlete, None)
+            records.pop(r.athlete_id, None)
         else:
-            state[r.athlete] = r.status
+            records[r.athlete_id] = (r.athlete, r.status)
         last = r.captured_at
-    v = list(state.values())
+    by_name = {}
+    for name, status in records.values():
+        by_name[name] = status
+    v = list(by_name.values())
     return {"out": v.count("Out"), "doubtful": v.count("Doubtful"), "questionable": v.count("Questionable"), "ir": v.count("Injured Reserve"),
             "last_change_before_kick": last.strftime("%Y-%m-%dT%H:%M:%SZ") if last is not None else None}
 
