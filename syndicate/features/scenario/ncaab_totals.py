@@ -16,6 +16,7 @@ from pathlib import Path
 MODEL_FILE = "ncaab_totals_model.json"
 BANDS = ((2, "0-2"), (5, "3-5"), (9, "6-9"), (14, "10-14"), (19, "15-19"))
 MAX_GAP_MIN = 3.0          # the nearest table row must be within this many minutes of the live clock
+H1_MIN_LEFT = 2.0          # a first-half total is not priced inside the last 2:00 of the half
 MIN_MIN_LEFT = 1.0         # inside the last minute the numbers are too blunt (fouling, stopped clock)
 PACE_CLAMP = 4.0           # points: how far a fast or slow game may move the table's number
 _CACHE: dict = {}

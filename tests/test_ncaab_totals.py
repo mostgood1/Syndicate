@@ -56,10 +56,10 @@ def test_a_big_lead_scores_fewer_points_than_a_medium_one():
 def test_a_total_bet_starts_from_the_books_line_then_the_basketball_and_never_says_bet_this():
     r, t = say("under 150.5 at -110, $100")
     assert "Best price for the under 150.5" in t and "Live line 150.5" in t
-    assert "fair total is about" in t and "Past games in this spot scored" in t
-    assert t.index("Best price") < t.index("fair total") < t.index("Chance for the under")
+    assert "past games here finished about" in t and "Past games in this spot scored" in t
+    assert t.index("Best price") < t.index("past games here finished") < t.index("Share of past games like this")
     assert "Not proven yet." in t and "bet this" not in t.lower() and "you should bet" not in t.lower()
-    assert "Margin 4" in t and "Next minutes" in t and "Fair cash-out about" in t and "Full hedge now" in t
+    assert "Margin 4" in t and "Rough guide for the next minutes" in t and "break-even cash-out is about" in t and "Full hedge now" in t
     assert r["state"]["tbet"]["line"] == 150.5 and r["state"]["tbet"]["stake"] == 100
 
 
@@ -72,7 +72,7 @@ def test_the_bonus_and_a_blowout_show_up_as_reasons():
 
 def test_old_score_or_old_line_means_no_price_advice():
     r, t = say("under 150.5 at -110", g=game(updated=iso(95)))
-    assert "won't give a price opinion" in t and "Chance for" not in t
+    assert "won't give a price opinion" in t and "Share of past games" not in t
     stale = {"g": dict(LTS["g"], age_s=130, books=[dict(LTS["g"]["books"][0], age_s=130)])}
     r, t = say("under 150.5 at -110", lts=stale)
     assert "seconds old: treat this as a rough read" in t
@@ -83,7 +83,7 @@ def test_old_score_or_old_line_means_no_price_advice():
 def test_first_half_total_and_what_is_the_total():
     g = game(period=1, clock_seconds=600, home_pts=30, away_pts=28)
     r, t = say("1H under 66.5 at -110", g=g)
-    assert "First-half under 66.5" in t and "Chance for the under 66.5" in t
+    assert "First-half under 66.5" in t and "Share of past games like this that finished under 66.5" in t
     r, t = say("what is the total", g=g)
     assert r["blocks"][0]["type"] == "text" and "Full game: draftkings 150.5" in t and "First half: draftkings 66.5" in t and "40 s old" in t
 
@@ -92,7 +92,7 @@ def test_spans_that_are_over_are_said_and_overtime_is_not_priced():
     r, t = say("1H under 66.5", g=game(period=2))
     assert "The first half is over" in t
     r, t = say("game under 150.5", g=game(period=3, clock_seconds=200))
-    assert "overtime" in t.lower() and "Chance for" not in t
+    assert "overtime" in t.lower() and "Share of past games" not in t
 
 
 def test_hedge_without_a_bet_says_what_to_tell_it():
@@ -145,9 +145,47 @@ def test_the_served_route_answers_a_college_total_only_when_the_switch_is_on(tmp
     c = app.test_client()
     r = c.post("/api/ask/talk", json={"text": "duke under 150.5 at -110, $100"}).get_json()
     t = " ".join(b.get("text", "") for b in r["blocks"])
-    assert r["state"]["sport"] == "ncaab_live" and "Chance for the under 150.5" in t and "Not proven yet." in t
+    assert r["state"]["sport"] == "ncaab_live" and "Share of past games like this that finished under 150.5" in t and "Not proven yet." in t
     r2 = c.post("/api/ask/talk", json={"text": "what is the total", "state": r["state"]}).get_json()
     assert "Full game: draftkings 150.5" in " ".join(b.get("text", "") for b in r2["blocks"])
     (tmp_path / "scenario" / "ask_ncaab.json").write_text('{"on": false}')
     r3 = c.post("/api/ask/talk", json={"text": "duke under 150.5 at -110"}).get_json()
     assert (r3.get("state") or {}).get("sport") != "ncaab_live"
+
+
+def test_the_pace_span_matches_the_table_for_a_full_game_question_asked_in_the_first_half(monkeypatch):
+    seen = {}
+    real = N.pace_shift
+    monkeypatch.setattr(N, "pace_shift", lambda cell, pts, elapsed, left: seen.update(pts=pts, elapsed=elapsed, left=left) or real(cell, pts, elapsed, left))
+    say("game under 150.5", g=game(period=1, clock_seconds=600, home_pts=30, away_pts=28))
+    assert seen == {"pts": 58.0, "elapsed": 10.0, "left": 30.0}          # half so far over the half's minutes; 10 left in the half plus the 20 of the second
+    seen.clear()
+    say("game under 150.5", g=game(period=2, clock_seconds=300, home_pts=68, away_pts=64))
+    assert seen == {"pts": 132.0, "elapsed": 35.0, "left": 5.0}           # whole game so far
+    seen.clear()
+    say("1H under 66.5", g=game(period=1, clock_seconds=600, home_pts=30, away_pts=28))
+    assert seen["left"] == 10.0
+
+
+def test_a_normal_pace_game_is_not_pushed_to_the_floor_in_a_first_half_game_question():
+    r, t = say("game under 150.5", g=game(period=1, clock_seconds=600, home_pts=30, away_pts=28))
+    assert "running slower than usual" not in t
+
+
+def test_first_half_totals_are_not_priced_inside_two_minutes():
+    r, t = say("1H under 66.5", g=game(period=1, clock_seconds=110, home_pts=30, away_pts=28))
+    assert "don't price a first-half total now" in t and "Share of past games" not in t
+    r, t = say("game under 150.5", g=game(period=1, clock_seconds=110, home_pts=30, away_pts=28))
+    assert "Share of past games like this that finished under 150.5" in t
+
+
+def test_with_no_live_quote_the_page_uses_the_typed_line_and_says_so():
+    r, t = say("under 150.5 at -110", lts={})
+    assert "no live book quote for this game, so I'm using the line you typed (150.5)" in t
+
+
+def test_the_wording_is_evidence_not_an_edge():
+    r, t = say("under 140.5 at -110, $100")
+    for bad in ("a lean", "bad price", "Lowest price worth taking", "edge", "fair total is", "bet this"):
+        assert bad not in t, bad
+    assert "the price needs 52%" in t and "Rough guide for the next minutes" in t and "Not proven yet." in t

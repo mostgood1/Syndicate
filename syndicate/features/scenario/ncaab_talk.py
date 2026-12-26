@@ -10,7 +10,7 @@ from typing import Any
 
 from syndicate.features.scenario import hedge as HG
 from syndicate.features.scenario import ncaab_totals as NT
-from syndicate.features.scenario.live_nba_talk import american_of, chips, dec_of, fmt_price, parse_price, pct
+from syndicate.features.scenario.live_nba_talk import chips, dec_of, fmt_price, parse_price, pct
 
 STALE_S = 60                 # score or line older than this: no price advice
 PLAY_QUIET_S = 150           # no new play for this long: a timeout or a stale feed
@@ -180,15 +180,19 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
         if kind == "h1" and period >= 2 or kind == "g" and period > 2:
             return head + [{"type": "text", "text": ("The first half is over." if kind == "h1" else "It is overtime.") + (f" It finished {score:g} in that span (the half's own points are in the box score)." if kind == "h1" else " The table has no overtime rows, so I can't price it.")}], bet
     mins = minutes_left(g)
+    if kind == "h1" and mins < NT.H1_MIN_LEFT:
+        return head + [{"type": "text", "text": f"Inside the last {int(NT.H1_MIN_LEFT)}:00 of a half the points still to come depend on fouling and the stopped clock, so I don't price a first-half total now."}], bet
     margin = float(g.get("home_pts") or 0) - float(g.get("away_pts") or 0)
     bonus_k = int(g.get("bonus_teams") or 0) if (period == 2 or mins <= 10) else None
     conf = "CONF" if g.get("conference") else "NONCONF"
     cell = NT.lookup(model, ctx, mins, margin, bonus_k, conf)
     if cell is None:
         return head + [{"type": "text", "text": f"With {int(mins)}:{int(round(mins % 1 * 60)):02d} left I have no past games close enough in the table to price that (the table runs from 18 minutes to 1 minute left, and withholds spots with under 30 games)."}], bet
+    # points per second over the current half for the two first-half contexts, over the whole game so far for the second-half one; the table's span to go
+    # is the minutes left in the half, or those plus the 20 of the second half for a full-game question asked in the first half
     elapsed = (20.0 - mins) if period == 1 else (40.0 - mins)
-    pts_span = score
-    shift = NT.pace_shift(cell, pts_span, elapsed, mins)
+    to_go_min = mins + 20.0 if ctx == "game_total_from_h1" else mins
+    shift = NT.pace_shift(cell, score, elapsed, to_go_min)
     to_go = cell["mean"] + shift
     sd = cell["sd"] or 8.0
     side = bet.get("side") or "under"
@@ -208,21 +212,17 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     if lt and lt.get("line") is not None:
         out.append({"type": "text", "text": f"Live line {lt['line']:g} ({lt.get('book') or 'books'}" + (f", {int(lt_age)} s old" if lt_age is not None else "") + ")."})
     elif not rows:
-        out.append({"type": "text", "text": "I have no live quote for this total, so the price check below uses only the price you give."})
+        out.append({"type": "text", "text": f"I have no live book quote for this game, so I'm using the line you typed ({bet['line']:g}) and the price you give. Type the line you see if it has moved."})
     need = float(bet["line"]) - score
     msg = (f"{label[0].upper() + label[1:]}: {score:g} points so far, {int(mins)}:{int(round(mins % 1 * 60)):02d} left in the {'half' if (kind == 'h1' or period == 1) else 'game'}. "
-           f"Past games in this spot scored {cell['mean']:.1f} more on average (10th to 90th: {cell['p10']:.0f} to {cell['p90']:.0f}, n={cell['n']}), so the fair total is about {fair:g}.")
+           f"Past games in this spot scored {cell['mean']:.1f} more on average (10th to 90th: {cell['p10']:.0f} to {cell['p90']:.0f}, n={cell['n']}), so past games here finished about {fair:g}.")
     out.append({"type": "text", "text": msg})
     for r in _reasons(cell, g, kind, margin, shift, bonus_k or 0, (model or {}).get("evidence"), mins):
         out.append({"type": "text", "text": r})
     stale_line = lt_age is not None and lt_age > STALE_S
-    verdict = f"Chance for the {side} {bet['line']:g}: {pct(p)}."
+    verdict = f"Share of past games like this that finished {side} {bet['line']:g}: {pct(p)} (a normal-curve estimate from the table's average and spread)."
     if bet.get("price") is not None:
-        d = dec_of(bet["price"])
-        edge = p * d - 1
-        verdict += f" At {fmt_price(bet['price'])} you need {pct(1 / d)}, so it is {'a lean' if edge >= 0.03 else 'about fair' if edge > -0.03 else 'a bad price'} ({edge * 100:+.0f}%)."
-        if edge > -0.03:
-            verdict += f" Lowest price worth taking: {fmt_price(american_of(1 / max(0.01, p - 0.03)) if p > 0.04 else 100)}."
+        verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
     if stale_line:
         verdict += f" The line I have is {int(lt_age)} seconds old: treat this as a rough read, not a price check."
     out.append({"type": "text", "text": verdict + " " + NOT_PROVEN})
@@ -232,7 +232,7 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     rpm = NT.per_minute(model, ctx, mins, margin, bonus_k, conf)
     if rpm:
         empty = rpm * 20 / 60
-        out.append({"type": "text", "text": f"Next minutes: the fair total falls about {rpm:.1f} points a minute with nothing scored. A possession of about 20 seconds with no score takes it down about {empty:.1f}; a made three then lifts it about {3 - empty:.1f}, a made two about {2 - empty:.1f}. A book's line follows the same arithmetic, a little late."})
+        out.append({"type": "text", "text": f"Rough guide for the next minutes: the number past games point to falls about {rpm:.1f} points a minute with nothing scored. A possession of about 20 seconds with no score takes it down about {empty:.1f}; a made three then lifts it about {3 - empty:.1f}, a made two about {2 - empty:.1f}. A book's line moves by similar arithmetic, a little late."})
     out += exit_plan(g, bet, p, lt, mins)
     ev = re.split(r"\s*Say 'Not proven", str((model.get("evidence") or {}).get("headline") or ""))[0].strip()
     if ev:
@@ -258,7 +258,7 @@ def exit_plan(g: dict, bet: dict, p: float, lt: dict | None, mins: float) -> lis
     out.append({"type": "text", "text": f"Exit plan for your ${stake:g} {side} {line:g} at {fmt_price(bp)}: the {oth} at {fmt_price(be)} or better at the same line gets you out even."})
     if ch is not None:
         capped = p_book is not None and p > p_book + 0.005
-        out.append({"type": "text", "text": f"Fair cash-out about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"books' number {pct(ch)}, not ours {pct(p)}" if capped else f"chance {pct(ch)}") + "); an offer well under that is a bad sell."})
+        out.append({"type": "text", "text": f"At that share the break-even cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"books' number {pct(ch)}, not ours {pct(p)}" if capped else f"share {pct(ch)}") + "); an offer well under that gives away value."})
     if opp is not None:
         full = HG.hedge_numbers(stake, bp, opp)
         out.append({"type": "text", "text": f"Full hedge now: ${full['hedge_stake']:,.0f} on the {oth} {line:g} at {fmt_price(opp)} locks {HG.money(full['if_bet_wins'])} either way if the prices hold. Quotes can be a minute old."})
