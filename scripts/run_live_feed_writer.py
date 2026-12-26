@@ -1,5 +1,5 @@
 """Run the live feed writer for NFL and NBA (syndicate/features/live_feed/feed.py). Off unless SYNDICATE_LIVE_FEED_WRITER=1. One process, no heavy work:
-about one small request a second while a game is live, one scoreboard call every 5 s, otherwise one list call a minute.
+one Kalshi batch request every 2 s (all live games of all sports in it), one scoreboard call every 5 s, one game list per sport every 5 min.
 
   SYNDICATE_LIVE_FEED_WRITER=1 python scripts/run_live_feed_writer.py [--sports nfl,nba] [--seconds N]
 """

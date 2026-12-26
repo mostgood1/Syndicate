@@ -61,8 +61,8 @@ class FakeHttp:
 
 
 MS = {"milestones": [{"id": "m1", "title": "DEN Nuggets at GS Warriors", "details": {"league": "NBA", "status": "inprogress"}}]}
-LIVE = {"live_data": {"details": {"away_points": 50, "home_points": 48, "period": 2, "period_remaining_time": "4:00", "status": "inprogress", "last_play": "x",
-                                   "score_last_updated_ts": 1}}}
+LIVE = {"live_datas": [{"milestone_id": "m1", "details": {"away_points": 50, "home_points": 48, "period": 2, "period_remaining_time": "4:00", "status": "inprogress", "last_play": "x",
+                                                           "score_last_updated_ts": 1}}]}
 SB = {"events": [{"competitions": [{"competitors": [{"homeAway": "home", "score": "48", "team": {"abbreviation": "GS"}},
                                                    {"homeAway": "away", "score": "50", "team": {"abbreviation": "DEN"}}]}],
                   "status": {"type": {"state": "in"}, "period": 2, "displayClock": "4:00"}}]}
@@ -70,14 +70,14 @@ SB = {"events": [{"competitions": [{"competitors": [{"homeAway": "home", "score"
 
 def test_writer_end_to_end_uses_kalshi_and_falls_back(tmp_path):
     t = [1000.0]
-    http = FakeHttp({"/milestones?": MS, "/live_data/milestone/m1": LIVE, "scoreboard": SB})
+    http = FakeHttp({"/milestones?": MS, "/live_data/batch": LIVE, "scoreboard": SB})
     w = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0])
     for _ in range(6):
         w.step(t[0]); t[0] += 1.0
     doc = F.read_feed("nba", tmp_path)
     assert doc["games"]["DEN@GS"]["source"] == "kalshi" and doc["games"]["DEN@GS"]["away_pts"] == 50
     # Kalshi goes away: after KALSHI_STALE_S the state comes from ESPN
-    http.routes["/live_data/milestone/m1"] = urllib.error.HTTPError("u", 500, "x", {}, None)
+    http.routes["/live_data/batch"] = urllib.error.HTTPError("u", 500, "x", {}, None)
     t[0] += 30
     for _ in range(6):
         w.step(t[0]); t[0] += 6.0
@@ -86,13 +86,13 @@ def test_writer_end_to_end_uses_kalshi_and_falls_back(tmp_path):
 
 def test_rate_cap_and_403_stop(tmp_path):
     t = [0.0]
-    http = FakeHttp({"/milestones?": MS, "/live_data/milestone/m1": LIVE, "scoreboard": SB})
+    http = FakeHttp({"/milestones?": MS, "/live_data/batch": LIVE, "scoreboard": SB})
     w = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0])
     for _ in range(400):                      # 100 s of 0.25 s ticks
         w.step(t[0]); t[0] += 0.25
     kalshi_calls = [c for c in http.calls if "kalshi" in c]
     assert len(kalshi_calls) <= 100 * F.MAX_RPS + 5
-    http.routes["/live_data/milestone/m1"] = urllib.error.HTTPError("u", 403, "no", {}, None)
+    http.routes["/live_data/batch"] = urllib.error.HTTPError("u", 403, "no", {}, None)
     for _ in range(40):
         w.step(t[0]); t[0] += 1.0
     assert w.kalshi_blocked
@@ -105,10 +105,11 @@ def test_rate_cap_and_403_stop(tmp_path):
 def test_repeated_429_cools_down_then_probes_and_recovers(tmp_path):
     t = [0.0]
     err = urllib.error.HTTPError("u", 429, "slow", {"Retry-After": "7"}, None)
-    http = FakeHttp({"/milestones?": MS, "/live_data/milestone/m1": err, "scoreboard": SB})
+    http = FakeHttp({"/milestones?": MS, "/live_data/batch": err, "scoreboard": SB})
     w = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0])
     for _ in range(200):
         w.step(t[0]); t[0] += 1.0
+        w.next_list = max(w.next_list, 1e9) if w.milestones else w.next_list    # keep list calls out of it: any success would end the cool-down
     n_before = len([c for c in http.calls if "/live_data/" in c])
     assert n_before <= F.STOP_AFTER + 1 and w.cool == F.COOL_MIN_S
     assert F.read_feed("nba", tmp_path)["games"]["DEN@GS"]["source"] == "espn"   # the page still gets a score
@@ -116,7 +117,7 @@ def test_repeated_429_cools_down_then_probes_and_recovers(tmp_path):
         w.step(t[0]); t[0] += 1.0
     assert w.cool == 2 * F.COOL_MIN_S
     assert len([c for c in http.calls if "/live_data/" in c]) == n_before + 1
-    http.routes["/live_data/milestone/m1"] = LIVE         # recovery
+    http.routes["/live_data/batch"] = LIVE         # recovery
     for _ in range(int(2 * F.COOL_MIN_S) + 5):
         w.step(t[0]); t[0] += 1.0
     assert w.cool == 0.0 and not w.probing
@@ -125,13 +126,42 @@ def test_repeated_429_cools_down_then_probes_and_recovers(tmp_path):
 
 def test_repeated_espn_errors_cool_down(tmp_path):
     t = [0.0]
-    http = FakeHttp({"/milestones?": MS, "/live_data/milestone/m1": LIVE, "scoreboard": urllib.error.HTTPError("u", 500, "x", {}, None)})
+    http = FakeHttp({"/milestones?": MS, "/live_data/batch": LIVE, "scoreboard": urllib.error.HTTPError("u", 500, "x", {}, None)})
     w = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0])
     for _ in range(600):
         w.step(t[0]); t[0] += 1.0
     calls = len([c for c in http.calls if "scoreboard" in c])
     assert w.espn_cool >= F.COOL_MIN_S and calls <= F.STOP_AFTER + 2
     assert F.read_feed("nba", tmp_path)["games"]["DEN@GS"]["source"] == "kalshi"
+
+
+def test_one_batch_call_covers_every_sport_and_cap_holds(tmp_path):
+    t = [0.0]
+    ms_nfl = {"milestones": [{"id": "n1", "title": "LA Rams at SEA Seahawks", "details": {"league": "NFL", "status": "inprogress"}}]}
+    football = {"live_datas": [{"milestone_id": "n1", "details": {"away_points": 13, "home_points": 20, "quarter": 3, "clock": "07:15", "status": "inprogress",
+                                                                  "last_play": {"description": "Pass"}, "situation": {"possession_team_id": "x"}, "last_updated_ts": 5}}]}
+    class H(FakeHttp):
+        def get(self, url, timeout=8.0):
+            self.calls.append(url)
+            if "/milestones?" in url:
+                return MS if "basketball" in url else ms_nfl
+            if "/live_data/batch" in url:
+                return {"live_datas": LIVE["live_datas"] + football["live_datas"]}
+            if "scoreboard" in url:
+                return {"events": []}
+            raise AssertionError(url)
+    http = H({})
+    shared = F.KalshiShared(http, lambda: t[0])
+    wn = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0], shared=shared)
+    wf = F.Writer("nfl", tmp_path, http=http, clock=lambda: t[0], shared=shared)
+    for _ in range(100):
+        wn.step(t[0]); wf.step(t[0]); t[0] += 1.0
+    batches = [c for c in http.calls if "/live_data/batch" in c]
+    assert batches and all("milestone_ids=m1" in c and "milestone_ids=n1" in c for c in batches[1:])
+    kalshi_calls = [c for c in http.calls if "kalshi" in c]
+    assert len(kalshi_calls) <= 100 * F.MAX_RPS + 4
+    g = F.read_feed("nfl", tmp_path)["games"]["LAR@SEA"]
+    assert (g["away_pts"], g["home_pts"], g["period"], g["clock"], g["last_play"], g["provider_ts"]) == (13, 20, 3, "07:15", "Pass", 5)
 
 
 def test_off_by_default(monkeypatch):
@@ -144,8 +174,8 @@ def test_off_by_default(monkeypatch):
 def test_halftime_status_is_kept_and_polled(tmp_path):
     t = [0.0]
     ms = {"milestones": [{"id": "m1", "title": "DEN Nuggets at GS Warriors", "details": {"league": "NBA", "status": "halftime"}}]}
-    live = {"live_data": {"details": {"away_points": 55, "home_points": 59, "period": 2, "period_remaining_time": "0:00", "status": "halftime"}}}
-    http = FakeHttp({"/milestones?": ms, "/live_data/milestone/m1": live, "scoreboard": {"events": []}})
+    live = {"live_datas": [{"milestone_id": "m1", "details": {"away_points": 55, "home_points": 59, "period": 2, "period_remaining_time": "0:00", "status": "halftime"}}]}
+    http = FakeHttp({"/milestones?": ms, "/live_data/batch": live, "scoreboard": {"events": []}})
     w = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0])
     for _ in range(6):
         w.step(t[0]); t[0] += 1.0

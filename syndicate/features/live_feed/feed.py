@@ -37,7 +37,7 @@ LEAGUE = {"nfl": "NFL", "nba": "NBA"}
 UA = "syndicate-live-feed"
 KALSHI_STALE_S = 20.0
 POLL_S = 1.5          # per live game
-MAX_RPS = 1.0         # all Kalshi requests together
+MAX_RPS = 0.5         # all Kalshi requests together, every sport: ONE batch call covers every live game (up to 100)
 ESPN_EVERY_S = 5.0
 STOP_AFTER = 5          # consecutive errors of any kind before a source goes into cool-down
 COOL_MIN_S = 300.0      # first cool-down; one probe request after it, and the wait doubles each time the probe fails
@@ -76,15 +76,18 @@ def _title_teams(title: str, sport: str) -> tuple[str | None, str | None]:
 
 
 def _kalshi_state(sport: str, home: str, away: str, d: Mapping[str, Any], read_at: float) -> dict | None:
-    det = (d.get("live_data") or {}).get("details") or {}
+    """`d` is one entry of /live_data/batch (or a single /live_data response): {"details": {...}} or {"live_data": {"details": {...}}}."""
+    det = d.get("details") or (d.get("live_data") or {}).get("details") or {}
     if not det:
         return None
-    status = str(det.get("status") or "")
-    clock = det.get("period_remaining_time")
-    poss = det.get("possession")
-    return {"away": away, "home": home, "away_pts": det.get("away_points"), "home_pts": det.get("home_points"), "period": det.get("period"),
-            "clock": clock, "clock_s": _seconds(clock), "possession": poss, "last_play": det.get("last_play"), "status": status,
-            "source": "kalshi", "provider_ts": det.get("score_last_updated_ts"), "read_at": read_at}
+    clock = det.get("period_remaining_time") or det.get("clock")        # basketball | football
+    lp = det.get("last_play")
+    if isinstance(lp, dict):
+        lp = lp.get("description")
+    poss = det.get("possession") or (det.get("situation") or {}).get("possession_team_id")
+    return {"away": away, "home": home, "away_pts": det.get("away_points"), "home_pts": det.get("home_points"), "period": det.get("period") or det.get("quarter"),
+            "clock": clock, "clock_s": _seconds(clock), "possession": poss, "last_play": lp, "status": str(det.get("status") or ""),
+            "source": "kalshi", "provider_ts": det.get("score_last_updated_ts") or det.get("last_updated_ts"), "read_at": read_at}
 
 
 def _espn_states(sport: str, payload: Mapping[str, Any], read_at: float) -> dict[str, dict]:
@@ -152,59 +155,107 @@ def read_feed(sport: str, root: Path | None = None) -> dict | None:
         return None
 
 
-class Writer:
-    """One sport's loop state. `step(now)` does at most one network call per Kalshi slot and returns whether it wrote."""
+class KalshiShared:
+    """Every Kalshi request of every sport goes through here, so the whole process stays under MAX_RPS and one error policy applies.
 
-    def __init__(self, sport: str, root: Path, http: Http | None = None, clock: Callable[[], float] = time.time):
+    A game list costs 10 tokens (x-ratelimit-cost) of the unsigned 600-token bucket; live data for up to 100 games is ONE batch request. Successful
+    responses carry no x-ratelimit headers, so the only signal of a shortage is a 429. Never signs: it cannot touch the signed Read bucket or the Write bucket."""
+
+    def __init__(self, http: Http, clock: Callable[[], float]):
+        self.http, self.clock = http, clock
+        self.want: dict[str, set] = {}               # sport -> live milestone ids
+        self.need_list: dict[str, bool] = {}         # sport -> its game list is due (a list call goes before a batch poll, or a busy sport starves the others)
+        self.results: dict[str, tuple[float, dict]] = {}   # milestone id -> (read_at, entry)
+        self.next_call = 0.0
+        self.wait_until = 0.0
+        self.backoff = 0.0
+        self.errors = 0
+        self.cool = 0.0
+        self.probing = False
+        self.blocked = False
+
+    def ready(self, now: float) -> bool:
+        return not self.blocked and now >= self.wait_until and now >= self.next_call
+
+    def run(self, now: float, fn: Callable[[], Any]) -> bool:
+        if not self.ready(now):
+            return False
+        self.next_call = now + 1.0 / MAX_RPS
+        try:
+            fn()
+        except Exception as exc:  # noqa: BLE001
+            self._bad(exc)
+            return False
+        self.errors, self.cool, self.probing, self.backoff = 0, 0.0, False, 0.0
+        return True
+
+    def poll(self, now: float) -> None:
+        ids = sorted(set().union(*self.want.values()) if self.want else set())[:100]
+        if not ids or not self.ready(now) or any(self.need_list.values()):
+            return
+
+        def go():
+            d = self.http.get(f"{KALSHI}/live_data/batch?" + "&".join(f"milestone_ids={i}" for i in ids))
+            for e in d.get("live_datas", []) or []:
+                if e.get("milestone_id"):
+                    self.results[e["milestone_id"]] = (now, e)
+        self.run(now, go)
+
+    def _bad(self, exc: Exception) -> None:
+        self.errors += 1
+        code = exc.code if isinstance(exc, urllib.error.HTTPError) else None
+        if code == 429:   # keep the evidence: status and every header
+            print(f"LIVE_FEED kalshi_429 t={self.clock():.0f} headers={dict(exc.headers or {})}", flush=True)
+        if code == 403:
+            self.blocked = True
+            print("LIVE_FEED kalshi_blocked http=403", flush=True)
+            return
+        if self.errors >= STOP_AFTER or self.probing:
+            self.cool = COOL_MIN_S if not self.cool else min(COOL_MAX_S, self.cool * 2)
+            self.wait_until = self.clock() + self.cool
+            self.probing, self.errors = True, 0
+            print(f"LIVE_FEED kalshi_cooldown wait={self.cool:.0f}s last={type(exc).__name__} {code or ''}", flush=True)
+            return
+        if code == 429 or (code or 0) >= 500:
+            try:
+                ra = float(exc.headers.get("Retry-After")) if exc.headers and exc.headers.get("Retry-After") else 0.0
+            except Exception:  # noqa: BLE001
+                ra = 0.0
+            self.backoff = min(60.0, max(ra, self.backoff * 2 or 2.0))
+            print(f"LIVE_FEED kalshi_backoff http={code} wait={self.backoff}s", flush=True)
+        else:
+            self.backoff = min(60.0, self.backoff * 2 or 2.0)
+        self.wait_until = self.clock() + self.backoff
+
+
+class Writer:
+    """One sport's loop state. `step(now)` makes no more than the shared Kalshi gate allows and returns whether it wrote."""
+
+    def __init__(self, sport: str, root: Path, http: Http | None = None, clock: Callable[[], float] = time.time, shared: KalshiShared | None = None):
         self.sport, self.root, self.http, self.clock = sport, root, http or Http(), clock
+        self.shared = shared or KalshiShared(self.http, clock)
         self.milestones: dict[str, tuple[str, str, str]] = {}    # milestone id -> (away, home, status)
         self.kalshi: dict[str, dict] = {}
         self.espn: dict[str, dict] = {}
         self.doc: dict | None = read_feed(sport, root)
         self.next_list = 0.0
         self.next_espn = 0.0
-        self.next_kalshi = 0.0
-        self.rr = 0
-        self.wait_until = 0.0
-        self.backoff = 0.0
-        self.kalshi_blocked = False
-        self.errors = 0          # consecutive Kalshi errors of any kind
-        self.cool = 0.0          # current Kalshi cool-down (0 = none)
-        self.probing = False     # the next Kalshi request after a cool-down is a single probe
         self.espn_errors = 0
         self.espn_cool = 0.0
         self.ahead: dict[str, int] = {}
         self.seen_disagree: dict[str, tuple] = {}
 
-    def _bad(self, exc: Exception) -> None:
-        self.errors += 1
-        if isinstance(exc, urllib.error.HTTPError) and exc.code == 429:   # keep the evidence: status and every header
-            print(f"LIVE_FEED kalshi_429 sport={self.sport} t={self.clock():.0f} headers={dict(exc.headers or {})}", flush=True)
-        if self.errors >= STOP_AFTER or self.probing:
-            if isinstance(exc, urllib.error.HTTPError) and exc.code == 403:
-                pass                                             # handled below: 403 stops for good
-            else:
-                self.cool = COOL_MIN_S if not self.cool else min(COOL_MAX_S, self.cool * 2)
-                self.wait_until = self.clock() + self.cool
-                self.probing, self.errors = True, 0
-                print(f"LIVE_FEED kalshi_cooldown sport={self.sport} wait={self.cool:.0f}s last={type(exc).__name__} {getattr(exc, 'code', '')}", flush=True)
-                return
-        if isinstance(exc, urllib.error.HTTPError):
-            if exc.code == 403:
-                self.kalshi_blocked = True
-                print(f"LIVE_FEED kalshi_blocked sport={self.sport} http=403", flush=True)
-                return
-            if exc.code == 429 or exc.code >= 500:
-                try:
-                    ra = float(exc.headers.get("Retry-After")) if exc.headers and exc.headers.get("Retry-After") else 0.0
-                except Exception:  # noqa: BLE001
-                    ra = 0.0
-                self.backoff = min(60.0, max(ra, self.backoff * 2 or 2.0))
-                self.wait_until = self.clock() + self.backoff
-                print(f"LIVE_FEED kalshi_backoff sport={self.sport} http={exc.code} wait={self.backoff}s", flush=True)
-                return
-        self.backoff = min(60.0, self.backoff * 2 or 2.0)
-        self.wait_until = self.clock() + self.backoff
+    @property
+    def kalshi_blocked(self) -> bool:
+        return self.shared.blocked
+
+    @property
+    def cool(self) -> float:
+        return self.shared.cool
+
+    @property
+    def probing(self) -> bool:
+        return self.shared.probing
 
     def _refresh_list(self, now: float) -> None:
         # games that started within the last 7 h (an NFL game runs about 3.5 h) or start in the next 2 h; follow the cursor, the API caps a page at 200
@@ -230,26 +281,20 @@ class Writer:
     def step(self, now: float | None = None) -> bool:
         now = self.clock() if now is None else now
         wrote = False
-        if not self.kalshi_blocked and now >= self.wait_until:
-            try:
-                if now >= self.next_list:
-                    self._refresh_list(now)
-                    self.next_list = now + LIST_EVERY_S
-                    self.next_kalshi = now + 1.0 / MAX_RPS
-                elif now >= self.next_kalshi and self.live_ids():
-                    ids = self.live_ids()
-                    mid = ids[self.rr % len(ids)]
-                    self.rr += 1
-                    away, home, _ = self.milestones[mid]
-                    d = self.http.get(f"{KALSHI}/live_data/milestone/{mid}")
-                    st = _kalshi_state(self.sport, home, away, d, now)
-                    if st:
-                        self.kalshi[f"{away}@{home}"] = st
-                    self.next_kalshi = now + max(1.0 / MAX_RPS, POLL_S / len(ids))
-                    self.backoff = 0.0
-                    self.errors, self.cool, self.probing = 0, 0.0, False    # only a live-data success clears the count
-            except Exception as exc:  # noqa: BLE001
-                self._bad(exc)
+        sh = self.shared
+        sh.want[self.sport] = set(self.live_ids())
+        sh.need_list[self.sport] = now >= self.next_list
+        if now >= self.next_list:
+            if sh.run(now, lambda: self._refresh_list(now)):
+                self.next_list = now + LIST_EVERY_S
+        else:
+            sh.poll(now)                         # one batch call for every sport's live games, at most every 1/MAX_RPS s
+        for mid, (away, home, _) in self.milestones.items():
+            got = sh.results.get(mid)
+            if got:
+                st = _kalshi_state(self.sport, home, away, got[1], got[0])
+                if st:
+                    self.kalshi[f"{away}@{home}"] = st
         if now >= self.next_espn:
             try:
                 self.espn = _espn_states(self.sport, self.http.get(ESPN.format(path=PATH[self.sport])), now)
