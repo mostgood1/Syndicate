@@ -10,6 +10,7 @@ A price the user says he SEES always wins over ours; a strong disagreement betwe
 from __future__ import annotations
 
 from syndicate.features.scenario import ask_log_nfl as ALN
+from syndicate.features.scenario import game_status as GS
 import json
 import math
 import re
@@ -116,6 +117,16 @@ def injury_note(tf: dict) -> str:
     return "No key players on the injury report."
 
 
+def _regular(name, pos, team) -> bool:
+    """The usage filter for the injury line: a quarterback, back or pass catcher who has been getting the ball in our form file (a lineman or a bench player is not listed)."""
+    p = form()["players"].get(nk(name))
+    if not p or pos not in ("QB", "RB", "WR", "TE"):
+        return False
+    last = p.get("last") or {}
+    avg = lambda k: (sum(last.get(k, [])[-6:]) / max(len(last.get(k, [])[-6:]), 1)) if last.get(k) else 0.0
+    return (avg("att") >= 15) if pos == "QB" else (avg("car") >= 5 or avg("rec") >= 2)
+
+
 def story_text(game: dict, story: dict) -> list[str]:
     """Two or three sentences on the game we expect: market, the two run games and pass games against each other's defenses, how a trailing team
     plays, weather and the key injuries. Every number comes from team_form (last 6 games) or the market."""
@@ -143,6 +154,13 @@ def story_text(game: dict, story: dict) -> list[str]:
         roof = wx.get("roof") if isinstance(wx.get("roof"), str) else None
         wind = wx.get("wind") if isinstance(wx.get("wind"), (int, float)) and not math.isnan(wx["wind"]) else None
         wxs = ((roof or "roof not listed") + (f", {wind:g} mph wind" if wind is not None else ", no forecast loaded")) if wx and (roof or wind is not None) else "weather not loaded"
+        gs = GS.load(); ge = GS.entry(gs, game)
+        if ge is not None:                       # the 20-minute status file (two sources, kickoff forecast): it replaces the old weather and injury words
+            wxs = GS.weather_text(ge)
+            inj_line = GS.injuries_text(ge, gs, game, _regular)
+            tail = f"League passing climbs from {pct(le)} when leading by a score or more to {pct(tr)} when trailing by 8+, so a team behind throws more. Weather: {wxs}. {inj_line}"
+            out.append(tail)
+            return out
         inj = [f"{x['name']} ({x['status'].lower()}, {x['usage']})" for t in (a, h) for x in teams[t].get("injuries", [])][:4]
         tail = f"League passing climbs from {pct(le)} when leading by a score or more to {pct(tr)} when trailing by 8+, so a team behind throws more. Weather: {wxs}. " + ("Key injuries on the report: " + ", ".join(inj) + "." if inj else injury_note(tf))
         out.append(tail)
@@ -1133,7 +1151,14 @@ def pulled_minutes(stamp: str | None) -> int | None:
 
 def leg_row(x: dict, story: dict | None = None, game: dict | None = None) -> dict:
     l = x["leg"]
-    return {"id": l["id"], "lead": lead_of(x, story, game), "text": leg_text(l), "p_ours": x["p_ours"], "p_market": x["p_market"], "price": l.get("price"), "book": l.get("book"),
+    alert = None
+    try:
+        gs = GS.load()
+        if gs and game and l.get("player"):
+            alert = GS.caution_for(GS.entry(gs, game), gs, l.get("team"), l["player"])
+    except Exception:  # noqa: BLE001 -- a caution must never break an answer
+        alert = None
+    return {"alert": alert, "id": l["id"], "lead": lead_of(x, story, game), "text": leg_text(l), "p_ours": x["p_ours"], "p_market": x["p_market"], "price": l.get("price"), "book": l.get("book"),
             "pulled_min": pulled_minutes(l.get("asof")), "strength": x["strength"], "disagree": (x["p_market"] is not None and x["p_ours"] is not None and abs(x["p_ours"] - x["p_market"]) > DISAGREE)}
 
 

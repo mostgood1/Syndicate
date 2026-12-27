@@ -92,6 +92,7 @@
       if (i.disagree) meta.appendChild(el("span", "legchk", "check"));
       card.appendChild(meta);
       var bar = el("div", "bar"), fill = el("i"); fill.style.width = Math.round(((nonum ? i.p_market : i.p_ours) || 0) * 100) + "%"; bar.appendChild(fill); card.appendChild(bar);
+      if (i.alert) card.appendChild(el("div", "legalert", i.alert));
       if (i.lead) card.appendChild(el("div", "legwhy", i.lead));
       return card;
     }
