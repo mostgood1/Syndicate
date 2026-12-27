@@ -119,6 +119,10 @@ def live_round(url: str, root: Path, sport: str = "nfl") -> int:
                 ok = bool(re.search(r"about \d+%", t))
                 if key != "where":
                     ok = ok and "cash-out" in t
+                if not ok and ("No ticket chance yet" in t or "can't put a cash-out" in t) and "has no close match" in t:
+                    ok = True            # an honest "no number: this leg has no close match in past games" is an answer; it is named, not guessed
+                    if "no number" not in row["note"]:
+                        row["note"] += "no number (a leg has no history match) "
                 row[key] = ok
                 if not ok:
                     row["note"] += f"{q}: {t[-110:]!r} "

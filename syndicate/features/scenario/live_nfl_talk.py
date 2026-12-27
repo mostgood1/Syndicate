@@ -12,6 +12,7 @@ import re
 import time
 from typing import Any
 
+from syndicate.features.scenario import ask_log_nfl as ALN
 from syndicate.features.scenario import ticket_talk as TT
 from syndicate.features.scenario import ask_phrases as AP
 from syndicate.features.scenario import live_totals as LT
@@ -865,7 +866,7 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
             msg += f" About {pct(j)} by my numbers; that price needs {pct(1 / dec)}, so it is {'ahead' if edge >= 0.08 else 'slightly ahead' if edge >= 0 else 'behind' if edge < -0.05 else 'about fair'}" + (f" ({fmt_price(american_of(plain))} before the boost)." if boosted else ".")
         if done and "lost" not in done:
             msg += " " + done
-        return [{"type": "text", "text": head}] + bl + [{"type": "text", "text": msg}, {"type": "text", "text": "I'll keep following it. Untested; kept to be graded after the final."}], st, True
+        return [{"type": "text", "text": head}] + bl + [{"type": "text", "text": msg}, {"type": "text", "text": "I'll keep following it here. Untested. " + ALN.saved_line()}], st, True
     if it == "status":
         if not st.get("legs"):
             return [{"type": "text", "text": head + " No ticket yet."}], st, True
@@ -881,6 +882,8 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
             elif pl.get("dec") and tn["joint"] is not None:
                 fair = tn["joint"] * pl["dec"]
                 out.append({"type": "text", "text": f"Fair cash-out about ${fair:.2f} per $1 staked" + (f" (${fair * pl['stake']:.2f} on ${pl['stake']:g})" if pl.get("stake") else "") + ". An offer below that is a bad sell."})
+            elif pl.get("dec") and tn["joint"] is None:
+                out.append({"type": "text", "text": "I can't put a cash-out on this ticket yet: one leg has no close match in past games, so the ticket has no number. Your price and stake are noted."})
             else:
                 out.append({"type": "text", "text": "Tell me the price you played and the stake (for example 'I got +150, $20') and I'll put a fair cash-out next to the offer."})
         if intent.get("cashout") and tb.get("price") is not None and tb.get("line") is not None:

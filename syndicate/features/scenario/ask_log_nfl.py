@@ -21,6 +21,18 @@ STAT_NAMES = {"rec": "receptions", "rec_yds": "receiving yards", "car": "carries
               "pass_yds": "passing yards", "pass_td": "passing TDs", "comp": "completions", "ints": "interceptions", "rush_td": "rushing TDs", "rec_td": "receiving TDs"}
 
 
+def saved_line() -> str:
+    """One plain sentence on whether a placed ticket is written down: true to the switch at the moment of the answer."""
+    try:
+        from syndicate.features.shared import ask_bets as AB
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        on = AB.enabled(data_root())
+    except Exception:  # noqa: BLE001 -- unreadable is off
+        on = False
+    return "Saved: it will be graded leg by leg after the final." if on else "Not saved: bet logging is off, so nothing is written down and it will not be graded."
+
+
 def _today() -> str:
     return datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
 

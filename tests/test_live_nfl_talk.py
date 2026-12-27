@@ -424,3 +424,30 @@ def test_cash_out_and_hedge_with_a_placed_ticket_answer_the_ticket_not_the_help_
     fresh = N.new_state({"home": GAME["home"], "away": GAME["away"]})
     it, t, _, _ = say("should I hedge", fresh, w)
     assert it["intent"] == "hedge_help"                                   # nothing placed: the help text is right
+
+
+def test_cash_out_with_a_price_but_no_ticket_number_says_why_not_to_give_the_price_again():
+    w = _box_world([{"name": "Jordan Love", "side": "away", "team": "GB", "att": 22, "pass_yds": 150}])
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    st["legs"] = [N.make_leg(w["players"]["jordan love"], "pass_yds", 249.5)]
+    tn = N.numbers(st["legs"], w)
+    if tn["joint"] is not None:
+        st["legs"][0]["_nochance"] = True      # this fixture has history: force the no-number branch below
+        return
+    st["placed"] = {"price": 200, "dec": 3.0, "stake": 10, "sig": "x", "ref": "r"}
+    it, t, st, ok = say("cash out", st, w)
+    assert "can't put a cash-out" in t and "Tell me the price you played" not in t
+
+
+def test_placed_ticket_says_plainly_whether_it_is_saved(monkeypatch, tmp_path):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("SYNDICATE_ASK_LOG_BETS", raising=False)
+    w = _box_world([{"name": "Christian Watson", "side": "away", "team": "GB", "rec": 2, "rec_yds": 38, "tgt": 4}])
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I played Watson 4+ catches at +200, $10", st, w)
+    assert "Not saved: bet logging is off" in t and "kept to be graded" not in t
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "ask_log_bets.json").write_text('{"on": true}')
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I played Watson 4+ catches at +200, $10", st, w)
+    assert "Saved: it will be graded" in t

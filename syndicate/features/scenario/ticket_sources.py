@@ -86,6 +86,16 @@ def _own_spread_line(c: dict) -> float | None:
         return None
 
 
+def _before_kickoff(commence: str | None) -> bool:
+    from datetime import datetime, timezone
+
+    try:
+        d = datetime.fromisoformat(str(commence).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)) > datetime.now(timezone.utc)
+
+
 def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
     """Candidate rows for this game (matched by team names in the matchup), merged to one offer per leg with a price per book."""
     nicks = (game["home"].split()[-1].lower(), game["away"].split()[-1].lower())
@@ -122,7 +132,11 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
         o["books"] = max(int(o.get("books") or 0), int(c.get("books") or 0))      # how many books quote this line: the game's MAIN line has the most
         q = c.get("dk_fanatics")
         if isinstance(q, dict) and q.get("price") is not None:
+            if q.get("source") == "saved pull" and not _before_kickoff(c.get("commence_time")):
+                continue      # a saved pregame price is never shown once the game has started
             o["prices"][q.get("book")] = q["price"]
+            if q.get("captured_at"):
+                o.setdefault("asof", {})[q.get("book")] = q["captured_at"]
     return list(merged.values())
 
 
