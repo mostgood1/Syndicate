@@ -1,0 +1,106 @@
+"""Pass bar for every Ask load: build a ticket on every game of a day from that day's REAL candidate file, and print one row per game.
+
+    PYTHONPATH=. python scripts/ask_day_check.py [--root <data root>] [--date YYYY-MM-DD] [--sport nfl] [--url http://127.0.0.1:10000]
+
+Offline (default): reads `<root>/most_likely/<sport>_<date>.json` and runs the same code the page runs (games from the candidates, offers, opening legs, `ticket_talk.talk`).
+With `--url`: asks the running app through POST /api/ask/talk instead (read only; it prices and answers, writes nothing to the ledger), so a load can run it after the load.
+
+Columns: legs found (the ticket the page opens with), offers priced (any book), legs with a DraftKings/Fanatics price, ticket built (legs + a verdict block), notes (what is missing,
+named, never guessed). Exit 0 only when EVERY game built a ticket with at least one leg; a game whose prices do not exist fails with the reason in the notes. Record only, betting change: no.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+BOOKS = ("draftkings", "fanatics")
+
+
+def _offline(root: Path, sport: str, date: str) -> list[dict]:
+    from syndicate.features.scenario import ticket_sources as S
+    from syndicate.features.scenario import ticket_talk as T
+
+    doc = json.loads((root / "most_likely" / f"{sport}_{date}.json").read_text(encoding="utf-8"))
+    cands = doc.get("candidates") or []
+    games = S.games_from_candidates(cands)
+    rows = []
+    for g in games:
+        offers = S.offers_for(g, cands)
+        story = S.story_for(g, offers)
+        res = T.talk(f"open {g['event_id']}", None, offers, story, games)
+        st = res["state"]
+        legs = st.get("legs") or []
+        kinds = {}
+        for o in offers:
+            kinds[o["kind"]] = kinds.get(o["kind"], 0) + 1
+        priced = sum(1 for o in offers if o.get("prices"))
+        dkfd = sum(1 for l in legs if l.get("book") in BOOKS and l.get("price") is not None)
+        types = [b.get("type") for b in res["blocks"]]
+        text = " ".join(b.get("text", "") for b in res["blocks"] if b.get("type") == "text")
+        built = bool(legs) and "no priced legs" not in text and any(t in ("verdict", "legs") for t in types)
+        notes = []
+        if not kinds.get("player"):
+            notes.append("no player props read")
+        elif not any(o.get("prices") for o in offers if o["kind"] == "player"):
+            notes.append("no book price on any prop (candidate file has no DraftKings/Fanatics prop quotes)")
+        if not legs:
+            notes.append("no leg passed the opening rules")
+        if story.get("total") is None and story.get("game_total") is None:
+            notes.append("no game total")
+        rows.append({"game": f"{g['away_abbr']} @ {g['home_abbr']}", "legs": len(legs), "offers": len(offers), "priced_offers": priced, "legs_dk_fd": dkfd,
+                     "ticket": built, "notes": "; ".join(notes)})
+    return rows
+
+
+def _live(url: str, sport: str, date: str, root: Path | None) -> list[dict]:
+    """Same table through the running app: games from the candidate file (names only), each opened with the page's own request."""
+    doc = json.loads((root / "most_likely" / f"{sport}_{date}.json").read_text(encoding="utf-8")) if root else {"candidates": []}
+    from syndicate.features.scenario import ticket_sources as S
+
+    rows = []
+    for g in S.games_from_candidates(doc.get("candidates") or []):
+        body = json.dumps({"text": f"open {g['event_id']}", "state": None}).encode()
+        req = urllib.request.Request(url.rstrip("/") + "/api/ask/talk", data=body, headers={"Content-Type": "application/json"})
+        res = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
+        st = res.get("state") or {}
+        legs = st.get("legs") or []
+        text = " ".join(b.get("text", "") for b in res.get("blocks") or [] if b.get("type") == "text")
+        rows.append({"game": f"{g['away_abbr']} @ {g['home_abbr']}", "legs": len(legs), "offers": None, "priced_offers": None,
+                     "legs_dk_fd": sum(1 for l in legs if l.get("book") in BOOKS and l.get("price") is not None),
+                     "ticket": bool(legs) and "no priced legs" not in text, "notes": "" if legs else "no ticket: " + text[:120]})
+    return rows
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--root", help="data root (default SYNDICATE_DATA_ROOT)")
+    ap.add_argument("--date", default=datetime.now().astimezone().strftime("%Y-%m-%d"))
+    ap.add_argument("--sport", default="nfl")
+    ap.add_argument("--url", help="ask the running app instead of the code in this checkout")
+    a = ap.parse_args(argv)
+    if a.root:
+        os.environ["SYNDICATE_DATA_ROOT"] = a.root
+    from syndicate.features.shared.refresh_state_store import data_root
+
+    root = Path(a.root) if a.root else Path(data_root())
+    try:
+        rows = _live(a.url, a.sport, a.date, root) if a.url else _offline(root, a.sport, a.date)
+    except FileNotFoundError:
+        print(f"NO CANDIDATE FILE for {a.sport} {a.date} under {root / 'most_likely'}", flush=True)
+        return 2
+    print(f"{'game':<12}{'legs':>5}{'offers':>8}{'priced':>8}{'DK/FD legs':>12}  ticket  notes", flush=True)
+    for r in rows:
+        print(f"{r['game']:<12}{r['legs']:>5}{str(r['offers'] if r['offers'] is not None else '-'):>8}{str(r['priced_offers'] if r['priced_offers'] is not None else '-'):>8}"
+              f"{r['legs_dk_fd']:>12}  {'yes' if r['ticket'] else 'NO ':<6}  {r['notes']}", flush=True)
+    bad = [r for r in rows if not r["ticket"]]
+    print(f"{len(rows)} game(s); {len(rows) - len(bad)} built a ticket; {len(bad)} did not", flush=True)
+    return 0 if rows and not bad else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
