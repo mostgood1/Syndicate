@@ -776,7 +776,7 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
             else:
                 same = "I multiplied the chances because I have no measured link between these players"
             out.append({"type": "text", "text": f"All {len(legs)} together: about {pct(tn['joint'])} ({same}). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else ".")})
-        out.append({"type": "text", "text": "These chances are from past games in the same spot and are not proven live yet. Each ticket is logged so it can be graded."})
+        out.append({"type": "text", "text": "These chances are from past games in the same spot and are not proven live yet. " + ALN.graded_clause()})
         out.append(chips(("Swap a leg", "swap a leg"), ("Why these", "why these legs"), ("Status", "status")))
         return out
 

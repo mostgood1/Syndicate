@@ -21,16 +21,25 @@ STAT_NAMES = {"rec": "receptions", "rec_yds": "receiving yards", "car": "carries
               "pass_yds": "passing yards", "pass_td": "passing TDs", "comp": "completions", "ints": "interceptions", "rush_td": "rushing TDs", "rec_td": "receiving TDs"}
 
 
-def saved_line() -> str:
-    """One plain sentence on whether a placed ticket is written down: true to the switch at the moment of the answer."""
+def logging_on() -> bool:
+    """Whether bet logging is switched on right now (unreadable counts as off)."""
     try:
         from syndicate.features.shared import ask_bets as AB
         from syndicate.features.shared.refresh_state_store import data_root
 
-        on = AB.enabled(data_root())
+        return bool(AB.enabled(data_root()))
     except Exception:  # noqa: BLE001 -- unreadable is off
-        on = False
-    return "Saved: it will be graded leg by leg after the final." if on else "Not saved: bet logging is off, so nothing is written down and it will not be graded."
+        return False
+
+
+def saved_line() -> str:
+    """One plain sentence on whether a placed ticket is written down: true to the switch at the moment of the answer."""
+    return "Saved: it will be graded leg by leg after the final." if logging_on() else "Not saved: bet logging is off, so nothing is written down and it will not be graded."
+
+
+def graded_clause() -> str:
+    """The sentence on a built (not yet placed) ticket: what happens to it, true to the switch."""
+    return "A ticket you tell me you placed is saved and graded after the final." if logging_on() else "Bet logging is off, so nothing here is saved or graded."
 
 
 def _today() -> str:
