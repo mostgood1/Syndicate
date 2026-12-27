@@ -64,7 +64,7 @@ def run_one(sport: str, date_str: str, *, min_free_mb: float = MIN_FREE_MB) -> d
     del rows
     saved = {}
     try:      # display only: a prop with no grid price gets the latest saved DraftKings/Fanatics pull (<= 90 min old, before kickoff), stamped with its capture time
-        saved = SP.overlay(cands, SP.read_saved_pulls(sport, date_str))
+        saved = SP.overlay(cands, SP.read_saved_pulls(sport, date_str) + SP.read_book_quotes(sport, date_str))
     except Exception as exc:  # noqa: BLE001  never stops the file being written
         saved = {"error": f"{type(exc).__name__}: {exc}"[:120]}
     ml.write_candidates(cands, sport, date_str)

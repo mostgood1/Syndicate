@@ -4,7 +4,8 @@ The alt-ladder job pays for DraftKings and Fanatics prop prices about 80 minutes
 `<sport>_source/tracking/alt_ladders/<date>.jsonl`. The book grid carries only a few of them before kickoff, so a prop candidate often had
 no DraftKings/Fanatics price although one was bought and saved. This fills ONLY a missing price, from the latest saved capture that matches
 the player, market, line and side exactly, never after kickoff, never older than 90 minutes, always stamped with its capture time
-(`captured_at`, `source: "saved pull"`). A name that two saved spellings could claim gets no price. Over-only: the saved ladders hold no unders.
+(`captured_at`, `source: "saved pull"`). A name that two saved spellings could claim gets no price. Two saved sources: the alt-ladder pulls (overs only) and
+the regular pull's latest-quote file `tracking/book_quotes/<date>.state.json` (main lines, overs AND unders).
 Nothing here places, sizes, grades or flags a bet; it calls no outside service.
 """
 from __future__ import annotations
@@ -20,6 +21,7 @@ MAX_AGE_SECONDS = 90 * 60
 MARKETS = {"receptions": "player_receptions", "receiving yards": "player_reception_yds", "rushing yards": "player_rush_yds",
            "rushing attempts": "player_rush_attempts", "passing yards": "player_pass_yds", "passing attempts": "player_pass_attempts",
            "passing tds": "player_pass_tds", "interceptions": "player_pass_interceptions"}
+BASE_TO_NAME = {v: k for k, v in MARKETS.items()}
 SOURCE = "saved pull"
 BOOKS = ("draftkings", "fanatics")
 
@@ -70,6 +72,36 @@ def read_saved_pulls(sport: str, date_str: str, *, now: datetime | None = None, 
     return out
 
 
+def read_book_quotes(sport: str, date_str: str, *, now: datetime | None = None, max_age: float = MAX_AGE_SECONDS, root=None) -> list[dict[str, Any]]:
+    """DraftKings/Fanatics main-line prop quotes (over and under) from the regular pull's latest-quote file, no older than `max_age` seconds.
+    Key: sport|prop|event|book|segment|market|selection|player|line  ->  [line, price, captured_at]. A missing or unreadable file is an empty list."""
+    from pathlib import Path
+
+    if root is None:
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        root = data_root()
+    now = now or datetime.now(timezone.utc)
+    path = Path(root) / f"{sport}_source" / "tracking" / "book_quotes" / f"{date_str}.state.json"
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out: list[dict[str, Any]] = []
+    for key, val in state.items():
+        if "|prop|" not in key or not isinstance(val, list) or len(val) < 3:
+            continue
+        parts = key.split("|")
+        if len(parts) < 9 or parts[3] not in BOOKS or parts[4] != "full" or parts[6] not in ("over", "under") or parts[5].lower() not in MARKETS:
+            continue
+        cap = parse_utc(val[2])
+        if cap is None or val[1] is None or not 0 <= (now - cap).total_seconds() <= max_age:
+            continue
+        line = val[0] if val[0] is not None else parts[8]
+        out.append({"captured_at": val[2], "event_id": parts[2], "bookmaker": parts[3], "market": parts[5], "player": parts[7], "side": parts[6], "line": line, "price": val[1]})
+    return out
+
+
 def overlay(cands: list[dict[str, Any]], pulls: list[dict[str, Any]], *, now: datetime | None = None, max_age: float = MAX_AGE_SECONDS) -> dict[str, int]:
     """Fill `dk_fanatics` on prop candidates that have none, in place. Never overwrites a grid price. Returns what happened, counted."""
     now = now or datetime.now(timezone.utc)
@@ -81,11 +113,13 @@ def overlay(cands: list[dict[str, Any]], pulls: list[dict[str, Any]], *, now: da
             line, price = float(r["line"]), int(r["price"])
         except (TypeError, ValueError, KeyError):
             continue
-        if cap is None or str(r.get("side")).lower() != "over" or not r.get("event_id") or r.get("bookmaker") not in BOOKS:
+        side = str(r.get("side")).lower()
+        market = str(r.get("market") or BASE_TO_NAME.get(str(r.get("base_market")), "")).lower()
+        if cap is None or side not in ("over", "under") or not market or not r.get("event_id") or r.get("bookmaker") not in BOOKS:
             continue
         who = (r["event_id"], name_key(r.get("player")))
         spellings.setdefault(who, set()).add(str(r.get("player")))
-        slot = index.setdefault((who, r.get("base_market"), line), {})
+        slot = index.setdefault((who, market, line, side), {})
         old = slot.get(r["bookmaker"])
         if old is None or cap > old[0]:
             slot[r["bookmaker"]] = (cap, price)
@@ -94,8 +128,9 @@ def overlay(cands: list[dict[str, Any]], pulls: list[dict[str, Any]], *, now: da
         if c.get("family") != "prop" or c.get("dk_fanatics") or not c.get("player"):
             continue
         counts["prop_rows_without_price"] += 1
-        base = MARKETS.get(str(c.get("market") or "").strip().lower())
-        if base is None or str(c.get("side")).lower() != "over" or c.get("line") is None:
+        market = str(c.get("market") or "").strip().lower()
+        side = str(c.get("side")).lower()
+        if market not in MARKETS or side not in ("over", "under") or c.get("line") is None:
             counts["unsupported"] += 1
             continue
         start = parse_utc(c.get("commence_time"))
@@ -107,7 +142,7 @@ def overlay(cands: list[dict[str, Any]], pulls: list[dict[str, Any]], *, now: da
             counts["ambiguous_name"] += 1
             continue
         try:
-            slot = index.get((who, base, float(c["line"])))
+            slot = index.get((who, market, float(c["line"]), side))
         except (TypeError, ValueError):
             slot = None
         best = None

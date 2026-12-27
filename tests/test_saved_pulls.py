@@ -61,7 +61,8 @@ def test_line_player_market_and_side_must_match_exactly():
         else:
             assert n["filled"] == 0 and c[0]["dk_fanatics"] is None
     under = [cand(side="under")]
-    assert SP.overlay(under, [pull(side="under")], now=NOW)["filled"] == 0
+    assert SP.overlay(under, [pull(side="over")], now=NOW)["filled"] == 0          # an over quote never prices an under
+    assert SP.overlay(under, [pull(side="under")], now=NOW)["filled"] == 1
 
 
 def test_two_spellings_that_could_match_get_no_price():
@@ -93,3 +94,26 @@ def test_ask_carries_the_capture_time_and_drops_a_saved_price_after_kickoff():
     leg = T.with_offer({"kind": "player", "player": "Jerry Jeudy", "stat": "rec", "side": "over", "line": 4.5, "plus": 5, "price": None, "book": None, "source": "ours"}, offers, "draftkings")
     assert leg["price"] == -140 and leg["asof"] == "2026-12-27T16:42:00Z"
     assert T.pulled_minutes(None) is None and T.pulled_minutes("2026-12-27T16:42:00Z") > 0
+
+
+def test_book_quotes_state_gives_overs_and_unders_and_never_an_in_play_quote(tmp_path):
+    d = tmp_path / "nfl_source" / "tracking" / "book_quotes"
+    d.mkdir(parents=True)
+    state = {
+        "nfl|prop|E1|draftkings|full|Receptions|over|Jerry Jeudy|4.5": [4.5, -140, "2026-12-27T16:42:00+00:00"],
+        "nfl|prop|E1|draftkings|full|Receptions|under|Jerry Jeudy|4.5": [4.5, 110, "2026-12-27T16:42:00+00:00"],
+        "nfl|prop|E1|draftkings|full|Anytime TD|yes|Jerry Jeudy|": [None, 300, "2026-12-27T16:42:00+00:00"],
+        "nfl|prop|E1|bovada|full|Receptions|over|Jerry Jeudy|4.5": [4.5, -150, "2026-12-27T16:42:00+00:00"],
+        "nfl|game|E1|draftkings|full|totals|over||43.5": [43.5, -110, "2026-12-27T16:42:00+00:00"],
+    }
+    (d / "2026-12-27.state.json").write_text(json.dumps(state))
+    rows = SP.read_book_quotes("nfl", "2026-12-27", now=NOW, root=tmp_path)
+    assert sorted(r["side"] for r in rows) == ["over", "under"]
+    over, under = [cand(), cand(side="under")]
+    SP.overlay([over, under], rows, now=NOW)
+    assert over["dk_fanatics"]["price"] == -140 and under["dk_fanatics"]["price"] == 110
+    # the latest-quote file keeps only the newest quote: once it is stamped at or after kickoff it is an in-play quote and is dropped
+    live = [cand()]
+    live_rows = [dict(rows[0], captured_at="2026-12-27T18:03:00+00:00")]
+    assert SP.overlay(live, live_rows, now=datetime(2026, 12, 27, 17, 59, tzinfo=timezone.utc))["filled"] == 0
+    assert SP.read_book_quotes("nfl", "2026-12-28", now=NOW, root=tmp_path) == []
