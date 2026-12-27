@@ -112,9 +112,17 @@
     var lines = t.split("\n"), legRe = /^([^:]+): (has [^.]*?(?:\.[^.]*?)*?)\.? About (\d+)%\.?$/;
     if (/^(Ticket: about \d+%|All \d+ together: about \d+%)/.test(t) && lines.length === 1) return el("div", "tk", t);
     if (/^[A-Z][A-Za-z .]+ \d+, [A-Z][A-Za-z .]+ \d+, /.test(t) && lines.length === 1) return el("div", "bub bot score", t);
-    if (!lines.length || !lines.every(function (l) { return legRe.test(l); })) return null;
+    var doneRe = /^([^:]+): (lost|made)\b(.*)$/;
+    if (!lines.length || !lines.every(function (l) { return legRe.test(l) || doneRe.test(l); })) return null;
     var wrap = el("div", "legs");
     lines.forEach(function (l) {
+      var dm = doneRe.exec(l);
+      if (dm && !legRe.test(l)) {
+        var dc = el("div", "legc " + (dm[2] === "lost" ? "lost" : "made")), dt = el("div", "legtop");
+        dt.appendChild(el("div", "legname", dm[1])); dt.appendChild(el("div", "legp", dm[2] === "lost" ? "Lost" : "Made")); dc.appendChild(dt);
+        dc.appendChild(el("div", "legwhy", cap(dm[3].trim().replace(/^\((\d+)\);?\s*/, "Finished with $1; ").replace(/^[;:,] ?/, "")) || cap(l)));
+        wrap.appendChild(dc); return;
+      }
       var mm = legRe.exec(l), card = el("div", "legc"), top = el("div", "legtop");
       top.appendChild(el("div", "legname", mm[1])); top.appendChild(el("div", "legp", mm[3] + "%")); card.appendChild(top);
       var bar = el("div", "bar"), fill = el("i"); fill.style.width = mm[3] + "%"; bar.appendChild(fill); card.appendChild(bar);
