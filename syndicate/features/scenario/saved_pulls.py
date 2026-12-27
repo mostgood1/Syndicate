@@ -160,3 +160,90 @@ def overlay(cands: list[dict[str, Any]], pulls: list[dict[str, Any]], *, now: da
                             "age_seconds": round((now - cap).total_seconds()), "captured_at": cap.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": SOURCE}
         counts["filled"] += 1
     return counts
+
+
+# ---------------------------------------------------------------- anytime touchdown prices (a price only: there is no tested chance number for it)
+def read_anytime_td(sport: str, date_str: str, *, now: datetime | None = None, max_age: float = MAX_AGE_SECONDS, root=None) -> list[dict[str, Any]]:
+    """DraftKings/Fanatics 'Anytime TD' yes-quotes from the regular pull's latest-quote file, no older than `max_age` seconds. A quote that changed after
+    kickoff is dropped by the caller (it needs the game's start time). A missing file is an empty list."""
+    from pathlib import Path
+
+    if root is None:
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        root = data_root()
+    now = now or datetime.now(timezone.utc)
+    path = Path(root) / f"{sport}_source" / "tracking" / "book_quotes" / f"{date_str}.state.json"
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out: list[dict[str, Any]] = []
+    for key, val in state.items():
+        if "|prop|" not in key or "|Anytime TD|" not in key or not isinstance(val, list) or len(val) < 3:
+            continue
+        parts = key.split("|")
+        if len(parts) < 8 or parts[3] not in BOOKS or parts[4] != "full" or parts[6] != "yes":
+            continue
+        cap = parse_utc(val[2])
+        if cap is None or val[1] is None or not 0 <= (now - cap).total_seconds() <= max_age:
+            continue
+        out.append({"captured_at": val[2], "event_id": parts[2], "book": parts[3], "player": parts[7], "price": val[1]})
+    return out
+
+
+def anytime_rows(quotes: list[dict[str, Any]], cands: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Candidate-shaped rows (one per player and book) for Ask: the game's matchup and kickoff come from the candidate rows of the same event; a quote for an
+    event the candidate file does not know, or captured at or after its kickoff, is dropped."""
+    info: dict[str, tuple[Any, Any]] = {}
+    for c in cands:
+        if c.get("event_id") and c.get("commence_time"):
+            info.setdefault(c["event_id"], (c.get("matchup"), c.get("commence_time")))
+    rows = []
+    for q in quotes:
+        mu, ct = info.get(q["event_id"], (None, None))
+        cap, start = parse_utc(q["captured_at"]), parse_utc(ct)
+        if mu is None or cap is None or start is None or cap >= start:
+            continue
+        try:
+            price = int(q["price"])
+        except (TypeError, ValueError):
+            continue
+        rows.append({"market": "Anytime TD", "side": "yes", "player": q["player"], "event_id": q["event_id"], "matchup": mu, "commence_time": ct,
+                     "dk_fanatics": {"book": q["book"], "label": BOOK_LABELS.get(q["book"], q["book"]), "price": price, "break_even": 1 / american_to_decimal(price),
+                                     "captured_at": q["captured_at"], "source": SOURCE}})
+    return rows
+
+
+def anytime_path(sport: str, date_str: str, root=None):
+    from pathlib import Path
+
+    if root is None:
+        from syndicate.features.shared.refresh_state_store import data_root
+
+        root = data_root()
+    return Path(root) / "most_likely" / f"anytime_td_{sport}_{date_str}.json"
+
+
+def write_anytime(rows: list[dict[str, Any]], sport: str, date_str: str, root=None) -> None:
+    """A temp file, then a rename: a reader never sees half a file."""
+    path = anytime_path(sport, date_str, root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"sport": sport, "date": date_str, "built_at": datetime.now(timezone.utc).isoformat(), "rows": rows}, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(path)
+
+
+def load_anytime(sport: str, date_str: str, *, now: datetime | None = None, max_age: float = MAX_AGE_SECONDS, root=None) -> list[dict[str, Any]]:
+    """What Ask reads (web-safe: one small file): the rows no older than `max_age` seconds. Missing or unreadable is empty."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        doc = json.loads(anytime_path(sport, date_str, root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    out = []
+    for r in doc.get("rows") or []:
+        cap = parse_utc(((r.get("dk_fanatics") or {}).get("captured_at")))
+        if cap is not None and 0 <= (now - cap).total_seconds() <= max_age:
+            out.append(r)
+    return out

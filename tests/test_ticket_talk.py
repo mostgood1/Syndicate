@@ -204,17 +204,18 @@ def test_unpriceable_legs_are_named_back():
     st = _open()
     r = turn("Chicago Bears team total over 22.5", st)
     assert 'I left out "Chicago Bears team total over 22.5"' in text_of(r) and "team total" in text_of(r)
-    r = turn("anytime TD Odunze", st)
-    assert 'I left out "anytime TD Odunze"' in text_of(r) and "anytime touchdowns" in text_of(r)
+    r = turn("anytime TD Odunze", st)            # parsed now: shown as a leg with no price saved, never dropped
+    item = next(i for b in r["blocks"] if b["type"] == "legs" for i in b["items"] if i["text"] == "Rome Odunze anytime TD")
+    assert item["price"] is None and item["p_ours"] is None and item["p_market"] is None
     r = turn("Joe Schmo 5+ catches", st)
     assert 'I left out "Joe Schmo 5+ catches"' in text_of(r)
 
 
 def test_part_of_a_message_skipped_is_said_but_the_rest_is_priced():
     st = _open()
-    r = turn("Odunze 3+ catches, anytime TD Watson", st)
+    r = turn("Odunze 3+ catches, Joe Schmo 5+ catches", st)
     t = text_of(r)
-    assert 'I left out "anytime TD Watson"' in t
+    assert 'I left out "Joe Schmo 5+ catches"' in t
     assert any(b["type"] == "legs" for b in r["blocks"])
     assert 'I left out "Odunze' not in t
 
@@ -229,3 +230,37 @@ def test_nicknames_and_a_slip_still_find_the_team():
     legs = T.parse_legs("Packrs +3", {"GB", "CHI"}, GAME)
     assert legs and legs[0]["kind"] == "spread" and legs[0]["team"] == "GB"
     assert T.alias_text("Niners -2.5", {"home": "Kansas City Chiefs", "away": "San Francisco 49ers"}) == "49ers -2.5"
+
+
+# ---- anytime touchdown: the book's price only, never a number for the whole ticket
+def _td_offers(player="Josh Jacobs", team="GB", price=-120, book="draftkings"):
+    return OFFERS + [{"kind": "td", "player": player, "team": team, "pos": "RB", "stat": "td", "side": "yes", "line": None, "p_market": None, "prices": {book: price}}]
+
+
+def test_anytime_td_leg_is_parsed_and_shows_the_books_chance_but_no_number_of_ours():
+    r = T.talk("Jacobs anytime TD", _open(), _td_offers(), STORY, GAMES)
+    item = next(i for b in r["blocks"] if b["type"] == "legs" for i in b["items"] if i["text"] == "Josh Jacobs anytime TD")
+    assert item["text"] == "Josh Jacobs anytime TD" and item["p_ours"] is None and abs(item["p_market"] - 120 / 220) < 1e-6 and item["price"] == -120
+    assert "don't have a tested number" in item["lead"]
+
+
+def test_ticket_with_an_anytime_td_never_claims_a_number_for_all_legs():
+    st = _open()
+    r = T.talk("Odunze 3+ catches, Jacobs anytime TD", st, _td_offers(), STORY, GAMES)
+    st = r["state"]
+    assert sum(1 for l in st["legs"] if l["kind"] == "td") == 1
+    r = T.talk("I bet 20 at +300", st, _td_offers(), STORY, GAMES)
+    t = text_of(r)
+    assert "can't say whether that price clears it" in t and "We have" not in t and "The other leg: " in t
+    summ = T.ticket_summary(st, _td_offers())
+    assert summ["td_n"] == 1 and "The other leg" in T.together_text(summ, 2) and "can't give a number for all 2" in T.together_text(summ, 2)
+
+
+def test_saved_anytime_td_quotes_become_candidate_rows_only_before_kickoff():
+    from syndicate.features.scenario import saved_pulls as SP
+    cands = [{"event_id": "E1", "matchup": "GB @ CHI", "commence_time": "2026-12-27T18:00:00Z"}]
+    q = [{"captured_at": "2026-12-27T17:00:00+00:00", "event_id": "E1", "book": "draftkings", "player": "Josh Jacobs", "price": -120},
+         {"captured_at": "2026-12-27T18:30:00+00:00", "event_id": "E1", "book": "fanatics", "player": "Josh Jacobs", "price": -125},
+         {"captured_at": "2026-12-27T17:00:00+00:00", "event_id": "ZZ", "book": "fanatics", "player": "X Y", "price": 100}]
+    rows = SP.anytime_rows(q, cands)
+    assert len(rows) == 1 and rows[0]["market"] == "Anytime TD" and rows[0]["dk_fanatics"]["price"] == -120 and rows[0]["dk_fanatics"]["source"] == "saved pull"

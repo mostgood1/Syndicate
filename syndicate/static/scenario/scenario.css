@@ -107,3 +107,4 @@ details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns:
 .chat .bub.score{font-weight:500;border-color:var(--teal,#4ecdc4)}
 .legc.lost{border-color:#ff7a7a}.legc.lost .legp{color:#ff9a9a;font-size:20px}
 .legc.made{border-color:var(--teal,#4ecdc4)}.legc.made .legp{font-size:20px}
+.legp.bk{font-size:18px;color:var(--gold,#ffbf69)}

@@ -68,7 +68,15 @@ def run_one(sport: str, date_str: str, *, min_free_mb: float = MIN_FREE_MB) -> d
     except Exception as exc:  # noqa: BLE001  never stops the file being written
         saved = {"error": f"{type(exc).__name__}: {exc}"[:120]}
     ml.write_candidates(cands, sport, date_str)
-    return {"sport": sport, "date": date_str, "candidates": len(cands), "saved_pulls": saved, "seconds": round(time.time() - t0, 2),
+    td = None
+    try:      # anytime touchdown prices for Ask (a price only: no tested chance exists for it); its own small file, so the candidate file is unchanged
+        td_rows = SP.anytime_rows(SP.read_anytime_td(sport, date_str), cands) if sport == "nfl" else []
+        if sport == "nfl":
+            SP.write_anytime(td_rows, sport, date_str)
+        td = len(td_rows)
+    except Exception as exc:  # noqa: BLE001
+        td = f"error {type(exc).__name__}: {exc}"[:120]
+    return {"sport": sport, "date": date_str, "candidates": len(cands), "saved_pulls": saved, "anytime_td_rows": td, "seconds": round(time.time() - t0, 2),
             "peak_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)}
 
 
