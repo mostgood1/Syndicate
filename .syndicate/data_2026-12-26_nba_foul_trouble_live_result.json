@@ -1,0 +1,192 @@
+{
+ "dropped": {
+  "no plays/quotes": 3882
+ },
+ "game_breaks": 816,
+ "games": 272,
+ "unmatched_foul_lines": 6,
+ "fit_games": 153,
+ "test_games": 119,
+ "share_game_breaks_with_trouble": {
+  "1": 0.588,
+  "2": 0.581,
+  "3": 0.57
+ },
+ "tau": {
+  "totals_b1": 2.979,
+  "totals_b2": 2.157,
+  "totals_b3": 1.093,
+  "spreads_b1": 2.344,
+  "spreads_b2": 1.69,
+  "spreads_b3": 0.876
+ },
+ "primary_totals": {
+  "bets": 82,
+  "games": 82,
+  "roi": -0.0343,
+  "lo97.5": -0.2412,
+  "hi": 0.175,
+  "placebo_p95": -0.0178,
+  "placebo_median": -0.1201,
+  "roi_first_half": -0.0573,
+  "roi_second_half": -0.0181,
+  "half_placebo_median": [
+   -0.1354,
+   -0.0996
+  ],
+  "verdict": "UNREADABLE (fewer than 100 bets or 30 games)"
+ },
+ "slope_totals": {
+  "test": {
+   "all": {
+    "n": 351,
+    "games": 119,
+    "slope": 0.2008,
+    "lo": -0.4535,
+    "hi": 0.8129
+   },
+   "b1": {
+    "n": 118,
+    "games": 118,
+    "slope": 0.4315,
+    "lo": -0.3895,
+    "hi": 1.3501
+   },
+   "b2": {
+    "n": 117,
+    "games": 117,
+    "slope": -0.0886,
+    "lo": -1.2768,
+    "hi": 0.9061
+   },
+   "b3": {
+    "n": 116,
+    "games": 116,
+    "slope": -0.1556,
+    "lo": -1.6774,
+    "hi": 1.1791
+   }
+  },
+  "fit": {
+   "all": {
+    "n": 403,
+    "games": 151,
+    "slope": -0.1892,
+    "lo": -0.824,
+    "hi": 0.496
+   },
+   "b1": {
+    "n": 139,
+    "games": 139,
+    "slope": -0.4635,
+    "lo": -1.2126,
+    "hi": 0.4683
+   },
+   "b2": {
+    "n": 129,
+    "games": 129,
+    "slope": 0.1608,
+    "lo": -0.8687,
+    "hi": 0.9769
+   },
+   "b3": {
+    "n": 135,
+    "games": 135,
+    "slope": 0.4295,
+    "lo": -1.0841,
+    "hi": 1.9012
+   }
+  }
+ },
+ "primary_spreads": {
+  "bets": 77,
+  "games": 77,
+  "roi": 0.0666,
+  "lo97.5": -0.1482,
+  "hi": 0.2706,
+  "placebo_p95": 0.0713,
+  "placebo_median": -0.0971,
+  "roi_first_half": -0.205,
+  "roi_second_half": 0.2703,
+  "half_placebo_median": [
+   -0.1037,
+   -0.0847
+  ],
+  "verdict": "UNREADABLE (fewer than 100 bets or 30 games)"
+ },
+ "slope_spreads": {
+  "test": {
+   "all": {
+    "n": 351,
+    "games": 119,
+    "slope": 0.6204,
+    "lo": -0.0917,
+    "hi": 1.4394
+   },
+   "b1": {
+    "n": 118,
+    "games": 118,
+    "slope": 0.6987,
+    "lo": -0.1088,
+    "hi": 1.6491
+   },
+   "b2": {
+    "n": 117,
+    "games": 117,
+    "slope": 0.6825,
+    "lo": -0.2931,
+    "hi": 1.7168
+   },
+   "b3": {
+    "n": 116,
+    "games": 116,
+    "slope": -0.1766,
+    "lo": -1.5866,
+    "hi": 1.1618
+   }
+  },
+  "fit": {
+   "all": {
+    "n": 403,
+    "games": 151,
+    "slope": 0.3603,
+    "lo": -0.1938,
+    "hi": 0.889
+   },
+   "b1": {
+    "n": 139,
+    "games": 139,
+    "slope": 0.3308,
+    "lo": -0.3348,
+    "hi": 0.9781
+   },
+   "b2": {
+    "n": 129,
+    "games": 129,
+    "slope": 0.4306,
+    "lo": -0.2674,
+    "hi": 1.105
+   },
+   "b3": {
+    "n": 135,
+    "games": 135,
+    "slope": 0.2944,
+    "lo": -1.0935,
+    "hi": 1.6157
+   }
+  }
+ },
+ "mechanism_half": {
+  "players_with_trouble": 244,
+  "players_without": 3244,
+  "mean_minutes_ratio_trouble": 0.921,
+  "mean_minutes_ratio_no_trouble": 0.994,
+  "difference_clustered": {
+   "n": 3488,
+   "games": 272,
+   "slope": -0.0733,
+   "lo": -0.0988,
+   "hi": -0.0481
+  }
+ }
+}

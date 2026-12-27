@@ -1,0 +1,74 @@
+{
+ "fit_games": 1127,
+ "test_games": 484,
+ "fit_until": "2026-04-07",
+ "test_from": "2026-04-07",
+ "foul_ratio_role": {
+  "starter": 1.004,
+  "rotation": 0.928,
+  "bench": 1.009
+ },
+ "all": {
+  "player_games": 9023,
+  "games": 484,
+  "brier_a": 0.20907,
+  "q4_min_mae_a": 2.77,
+  "q4_min_bias_a": -0.28,
+  "brier_b": 0.20379,
+  "q4_min_mae_b": 2.784,
+  "q4_min_bias_b": -0.016,
+  "brier_c": 0.20475,
+  "q4_min_mae_c": 2.782,
+  "q4_min_bias_c": -0.03,
+  "brier_d": 0.20224,
+  "q4_min_mae_d": 2.672,
+  "q4_min_bias_d": -0.155,
+  "brier_gain_a_minus_b": {
+   "mean": 0.00528,
+   "lo": 0.00195,
+   "hi": 0.00882
+  },
+  "brier_gain_a_minus_c": {
+   "mean": 0.00432,
+   "lo": 0.00158,
+   "hi": 0.00704
+  },
+  "brier_gain_a_minus_d": {
+   "mean": 0.00683,
+   "lo": 0.00518,
+   "hi": 0.00847
+  }
+ },
+ "starters": {
+  "player_games": 4826,
+  "games": 484,
+  "brier_a": 0.21428,
+  "q4_min_mae_a": 2.62,
+  "q4_min_bias_a": 0.231,
+  "brier_b": 0.21284,
+  "q4_min_mae_b": 2.703,
+  "q4_min_bias_b": -0.248,
+  "brier_c": 0.21632,
+  "q4_min_mae_c": 2.706,
+  "q4_min_bias_c": -0.262,
+  "brier_d": 0.21277,
+  "q4_min_mae_d": 2.564,
+  "q4_min_bias_d": -0.015,
+  "brier_gain_a_minus_b": {
+   "mean": 0.00143,
+   "lo": -0.00267,
+   "hi": 0.00527
+  },
+  "brier_gain_a_minus_c": {
+   "mean": -0.00204,
+   "lo": -0.00504,
+   "hi": 0.00093
+  },
+  "brier_gain_a_minus_d": {
+   "mean": 0.00151,
+   "lo": -0.00024,
+   "hi": 0.00327
+  }
+ },
+ "verdict": "NOT KEPT"
+}
