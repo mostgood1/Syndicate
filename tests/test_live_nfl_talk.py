@@ -451,3 +451,25 @@ def test_placed_ticket_says_plainly_whether_it_is_saved(monkeypatch, tmp_path):
     st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
     it, t, st, ok = say("I played Watson 4+ catches at +200, $10", st, w)
     assert "Saved: it will be graded" in t
+
+
+def test_built_ticket_wording_follows_the_logging_switch(monkeypatch, tmp_path):
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("SYNDICATE_ASK_LOG_BETS", raising=False)
+    w = _box_world([{"name": "Christian Watson", "side": "away", "team": "GB", "rec": 2, "rec_yds": 38, "tgt": 4}])
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("Watson 4+ catches", st, w)
+    assert "not proven live yet" in t and "Bet logging is off, so nothing here is saved or graded." in t and "is logged so it can be graded" not in t
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "ask_log_bets.json").write_text('{"on": true}')
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("Watson 4+ catches", st, w)
+    assert "A ticket you tell me you placed is saved and graded after the final." in t
+
+
+def test_early_in_the_game_the_chance_says_how_many_close_past_spots_it_rests_on(monkeypatch):
+    monkeypatch.setattr(N, "elapsed", lambda st: 600)
+    assert N.early_basis({"ess": 23.4}, {"state": {}}) == ", from about 23 close past spots"
+    monkeypatch.setattr(N, "elapsed", lambda st: 1500)
+    assert N.early_basis({"ess": 23.4}, {"state": {}}) == ""
+    assert N.early_basis({}, {"state": {}}) == ""

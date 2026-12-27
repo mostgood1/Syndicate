@@ -302,6 +302,12 @@ def _candidates(sport: str) -> list[dict]:
         for d in (today, (datetime.now(timezone.utc)).strftime("%Y-%m-%d")):
             c = ml._read_candidates(sport, d)
             if c:
+                if sport == "nfl":      # anytime touchdown prices: their own small file, rows shaped like candidates
+                    try:
+                        from syndicate.features.scenario import saved_pulls as SP
+                        c = list(c) + SP.load_anytime(sport, d)
+                    except Exception as exc:  # noqa: BLE001
+                        print(f"ASK_TALK_ANYTIME_FAILED {type(exc).__name__}: {exc}", flush=True)
                 return c
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_TALK_CANDIDATES_FAILED {type(exc).__name__}: {exc}", flush=True)

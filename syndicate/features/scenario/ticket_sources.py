@@ -127,6 +127,12 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
                 continue
             key = ("side", team)
             o = merged.setdefault(key, {"kind": "side", "side": "win", "team": team, "line": None, "p_market": c.get("p_market"), "prices": {}})
+        elif "anytime" in mk and c.get("player") and side == "yes":
+            pl = T.form()["players"].get(T.nk(c["player"]))
+            if not pl:
+                continue
+            key = ("td", T.nk(c["player"]))
+            o = merged.setdefault(key, {"kind": "td", "player": pl["name"], "team": pl["team"], "pos": pl["pos"], "stat": "td", "side": "yes", "line": None, "p_market": None, "prices": {}})
         else:
             continue
         o["books"] = max(int(o.get("books") or 0), int(c.get("books") or 0))      # how many books quote this line: the game's MAIN line has the most

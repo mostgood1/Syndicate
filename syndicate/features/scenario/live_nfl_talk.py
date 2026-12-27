@@ -469,13 +469,24 @@ def no_chance_text(legs: list[dict], statuses: list[dict]) -> str:
     return ("No ticket chance yet: " + ", ".join(miss) + " has no close match in past games at this point, so I won't guess a number.") if miss else "No ticket chance yet."
 
 
+def early_basis(s: dict, w: dict) -> str:
+    """In the first 20 minutes the chance rests on fewer close past spots; say how many. (Tested 2026-12-27 on 18,800 held-out player-game checkpoints, 2024-26: the live chance
+    beat the pregame chance from minute 5 on, and no blend toward the pregame chance helped, so the number is not blended; only its basis is stated.)"""
+    try:
+        if s.get("ess") and elapsed(w["state"]) < 1200:
+            return f", from about {round(s['ess'])} close past spots"
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 def legs_blocks(legs: list[dict], w: dict, idx=None):
     tn = numbers(legs, w, idx)
     lines = []
     for l, s in zip(legs, tn["statuses"]):
         u = usage_note(l, w)
         bp = book_price_text(l, w) if s["state"] == "live" else None
-        lines.append(f"{leg_text(l)}: {need_text(l, s)}" + (f"; {u}" if u else "") + (f". About {pct(s['p'])}." if s["state"] == "live" else ".") + (f" {bp}" if bp else ""))
+        lines.append(f"{leg_text(l)}: {need_text(l, s)}" + (f"; {u}" if u else "") + (f". About {pct(s['p'])}" + early_basis(s, w) + "." if s["state"] == "live" else ".") + (f" {bp}" if bp else ""))
     return [{"type": "text", "text": "\n".join(lines)}], tn
 
 
@@ -776,7 +787,7 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
             else:
                 same = "I multiplied the chances because I have no measured link between these players"
             out.append({"type": "text", "text": f"All {len(legs)} together: about {pct(tn['joint'])} ({same}). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else ".")})
-        out.append({"type": "text", "text": "These chances are from past games in the same spot and are not proven live yet. Each ticket is logged so it can be graded."})
+        out.append({"type": "text", "text": "These chances are from past games in the same spot and are not proven live yet. " + ALN.graded_clause()})
         out.append(chips(("Swap a leg", "swap a leg"), ("Why these", "why these legs"), ("Status", "status")))
         return out
 

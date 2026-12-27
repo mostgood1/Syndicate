@@ -683,7 +683,7 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         tail = []
         if tn["joint"] is not None:
             tail.append(f"All {len(legs)} together: about {pct(tn['joint'])} (players' points are almost unrelated: measured about 0 between teammates and opponents). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else "."))
-        tail.append("These are rate-based and untested; I log each one so it can be graded afterwards.")
+        tail.append("These are rate-based and untested. " + ALN.graded_clause())
         out.append({"type": "text", "text": " ".join(tail + (extra_lines or []))})
         out.append(chips(("Swap a leg", "swap a leg"), ("Why these", "why these legs"), ("Status", "status")))
         return out, tn
