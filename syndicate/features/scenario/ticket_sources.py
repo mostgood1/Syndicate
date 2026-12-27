@@ -9,7 +9,8 @@ from typing import Any
 from syndicate.features.scenario import ticket_talk as T
 
 MARKET_KEYS = [("reception_yds", "rec_yds"), ("receiving_yds", "rec_yds"), ("receptions", "rec"), ("rush_attempts", "car"), ("rushing_attempts", "car"),
-               ("rush_yds", "rush_yds"), ("rushing_yds", "rush_yds"), ("pass_attempts", "att"), ("pass_yds", "pass_yds"), ("passing_yds", "pass_yds"), ("pass_tds", "pass_td")]
+               ("rush_yds", "rush_yds"), ("rushing_yds", "rush_yds"), ("pass_attempts", "att"), ("pass_yds", "pass_yds"), ("passing_yds", "pass_yds"), ("pass_tds", "pass_td"),
+               ("passing_tds", "pass_td"), ("passing_attempts", "att"), ("passing_yards", "pass_yds"), ("receiving_yards", "rec_yds"), ("rushing_yards", "rush_yds")]
 ABBR = {"Arizona Cardinals": "ARI", "Atlanta Falcons": "ATL", "Baltimore Ravens": "BAL", "Buffalo Bills": "BUF", "Carolina Panthers": "CAR", "Chicago Bears": "CHI",
         "Cincinnati Bengals": "CIN", "Cleveland Browns": "CLE", "Dallas Cowboys": "DAL", "Denver Broncos": "DEN", "Detroit Lions": "DET", "Green Bay Packers": "GB",
         "Houston Texans": "HOU", "Indianapolis Colts": "IND", "Jacksonville Jaguars": "JAX", "Kansas City Chiefs": "KC", "Las Vegas Raiders": "LV", "Los Angeles Chargers": "LAC",
@@ -66,7 +67,7 @@ def merge_games(*lists: list[dict]) -> list[dict]:
 
 
 def _stat_of(market: str | None) -> str | None:
-    m = str(market or "").lower()
+    m = re.sub(r"[^a-z]+", "_", str(market or "").lower()).strip("_")      # "Passing TDs" and "player_pass_tds" are the same market
     for key, stat in MARKET_KEYS:
         if key in m:
             return stat

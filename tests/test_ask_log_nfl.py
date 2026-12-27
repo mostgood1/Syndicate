@@ -111,3 +111,12 @@ def test_a_question_without_a_stake_is_not_a_placed_bet():
     st = T.new_state(_game())
     res = T.talk("is under 47 at -110 good?", st, [], {}, [_game()])
     assert not res["state"].get("placed") and not any("Noted:" in b.get("text", "") for b in res["blocks"])
+
+
+def test_prop_markets_in_display_words_are_read_like_the_key_words():
+    """The 12-27 candidate file named props "Passing TDs" / "Rushing Attempts"; only the key spellings were read, so Ask saw no player legs."""
+    from syndicate.features.scenario import ticket_sources as TS
+    for name, stat in [("Passing TDs", "pass_td"), ("Passing Attempts", "att"), ("Rushing Attempts", "car"), ("Rushing Yards", "rush_yds"), ("Receiving Yards", "rec_yds"),
+                       ("Receptions", "rec"), ("Passing Yards", "pass_yds"), ("player_pass_tds", "pass_td"), ("player_rush_attempts", "car"), ("player_reception_yds", "rec_yds")]:
+        assert TS._stat_of(name) == stat, name
+    assert TS._stat_of("Anytime TD") is None
