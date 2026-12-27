@@ -15,7 +15,7 @@ import json
 import os
 import sys
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 BOOKS = ("draftkings", "fanatics")
@@ -63,6 +63,19 @@ def _live(url: str, sport: str, date: str, root: Path | None) -> list[dict]:
     from syndicate.features.scenario import ticket_sources as S
 
     rows = []
+    kick = {}
+    for c in doc.get("candidates") or []:
+        if c.get("event_id") and c.get("commence_time"):
+            kick.setdefault(c["event_id"], str(c["commence_time"]))
+    now = datetime.now(timezone.utc)
+
+    def started(eid, text):
+        try:
+            if datetime.fromisoformat(kick[eid].replace("Z", "+00:00")) <= now:
+                return True
+        except (KeyError, ValueError):
+            pass
+        return "That game is over" in text
     for g in S.games_from_candidates(doc.get("candidates") or []):
         body = json.dumps({"text": f"open {g['event_id']}", "state": None}).encode()
         req = urllib.request.Request(url.rstrip("/") + "/api/ask/talk", data=body, headers={"Content-Type": "application/json"})
@@ -72,7 +85,8 @@ def _live(url: str, sport: str, date: str, root: Path | None) -> list[dict]:
         text = " ".join(b.get("text", "") for b in res.get("blocks") or [] if b.get("type") == "text")
         rows.append({"game": f"{g['away_abbr']} @ {g['home_abbr']}", "legs": len(legs), "offers": None, "priced_offers": None,
                      "legs_dk_fd": sum(1 for l in legs if l.get("book") in BOOKS and l.get("price") is not None),
-                     "ticket": bool(legs) and "no priced legs" not in text, "notes": "" if legs else "no ticket: " + text[:120]})
+                     "ticket": bool(legs) and "no priced legs" not in text, "notes": "" if legs else "no ticket: " + text[:120],
+                     "started": started(g["event_id"], text) and not legs})
     return rows
 
 
@@ -162,9 +176,13 @@ def main(argv: list[str] | None = None) -> int:
     for r in rows:
         print(f"{r['game']:<12}{r['legs']:>5}{str(r['offers'] if r['offers'] is not None else '-'):>8}{str(r['priced_offers'] if r['priced_offers'] is not None else '-'):>8}"
               f"{r['legs_dk_fd']:>12}  {'yes' if r['ticket'] else 'NO ':<6}  {r['notes']}", flush=True)
-    bad = [r for r in rows if not r["ticket"]]
-    print(f"{len(rows)} game(s); {len(rows) - len(bad)} built a ticket; {len(bad)} did not", flush=True)
+    over = [r for r in rows if r.get("started")]            # kicked off or finished: a pregame ticket does not apply (the live round covers games in progress)
+    todo = [r for r in rows if not r.get("started")]
+    bad = [r for r in todo if not r["ticket"]]
+    print(f"{len(rows)} game(s); {len(todo) - len(bad)} built a ticket; {len(bad)} did not" + (f"; {len(over)} already started or over (not counted: no pregame ticket applies)" if over else ""), flush=True)
     code = 0 if rows and not bad else 1
+    if rows and not todo:
+        print("no game left to build before kickoff: nothing to check here", flush=True)
     if a.live_round and a.url:
         code = max(code, live_round(a.url, root, a.sport))
     return code
