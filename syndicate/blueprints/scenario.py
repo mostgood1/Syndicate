@@ -360,6 +360,10 @@ def _nba_talk(body: dict, text: str, tap: str | None, state: dict | None):
 def _sync_ticket_log(st: dict) -> None:
     """Write what the person said they placed, cashed out or hedged to the one manual ledger, once each (the state carries what was already written). Off unless
     scenario/ask_log_bets.json; record only. Never raises."""
+    if (st or {}).get("sport") in ("nfl_live", "nfl"):
+        from syndicate.features.scenario import ask_log_nfl as ALN
+        ALN.sync(st, _funnel_root())
+        return
     try:
         from syndicate.features.shared import ask_bets as AB
         root = _funnel_root()
@@ -565,6 +569,7 @@ def _nfl_live_talk(game: dict, text: str, tap: str | None, state: dict | None):
         _log({"v": 1, "kind": "ask_talk_nfl_live", "at": datetime.now(timezone.utc).isoformat(), "text": text, "event": ev["event_id"], "state": w["state"],
               "legs": [{"player": l["player"], "stat": l["stat"], "side": l["side"], "line": l["line"], "p": s["p"]} for l, s in zip(st2["legs"], tn["statuses"])],
               "joint": tn["joint"], "indep": tn["indep"], "price": st2.get("price_seen"), "boosted": st2.get("price_boosted")})
+    _sync_ticket_log(st2)
     return {"state": st2, "blocks": blocks}, ok
 
 
@@ -714,6 +719,7 @@ def ask_talk():
         return jsonify({"ok": False, "error": "The ticket conversation hit an error; nothing was priced."}), 500
     if res["blocks"] and res["blocks"][0].get("type") == "fallthrough" and text:
         _log_miss("ask_talk_fallthrough", text, state)
+    _sync_ticket_log(res["state"])
     _log({"v": 1, "kind": "ask_talk", "at": datetime.now(timezone.utc).isoformat(), "text": text, "tap": tap, "legs": [l.get("id") for l in (res["state"].get("legs") or [])],
           "price_seen": res["state"].get("price_seen"), "game": (res["state"].get("game") or {}).get("event_id")})
     return jsonify({"ok": True, "enabled": True, **res})
