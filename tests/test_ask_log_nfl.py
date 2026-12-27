@@ -120,3 +120,24 @@ def test_prop_markets_in_display_words_are_read_like_the_key_words():
                        ("Receptions", "rec"), ("Passing Yards", "pass_yds"), ("player_pass_tds", "pass_td"), ("player_rush_attempts", "car"), ("player_reception_yds", "rec_yds")]:
         assert TS._stat_of(name) == stat, name
     assert TS._stat_of("Anytime TD") is None
+
+
+def test_a_typed_spread_is_priced_from_the_spread_offer_at_its_own_line():
+    from syndicate.features.scenario import ticket_talk as TT
+    offers = [{"kind": "spread", "side": "away", "line": 3.0, "p_market": 0.5, "prices": {"draftkings": -107}},
+              {"kind": "spread", "side": "home", "line": -3.0, "p_market": 0.5, "prices": {"draftkings": -113}}]
+    away = TT.with_offer({"kind": "spread", "team": "CLE", "stat": "spread", "side": "cover", "line": 3.0, "home": False, "price": None, "book": None}, offers, "draftkings")
+    home = TT.with_offer({"kind": "spread", "team": "BAL", "stat": "spread", "side": "cover", "line": -3.0, "home": True, "price": None, "book": None}, offers, "draftkings")
+    assert away["price"] == -107 and home["price"] == -113
+    other = TT.with_offer({"kind": "spread", "team": "CLE", "stat": "spread", "side": "cover", "line": 4.0, "home": False, "price": None, "book": None}, offers, "draftkings")
+    assert other["price"] is None                                   # a line the books don't show: no invented price
+
+
+def test_game_line_fill_skips_half_and_team_totals_listed_as_totals():
+    from syndicate.features.scenario import ticket_talk as TT
+    g = {"home": "New York Jets", "away": "New England Patriots", "home_abbr": "NYJ", "away_abbr": "NE"}
+    def tot(line, side, books, p, price=-110):
+        return {"kind": "total", "side": side, "line": line, "p_market": p, "books": books, "prices": {"draftkings": price}}
+    offers = [tot(7.5, "over", 12, .5), tot(7.5, "under", 12, .5), tot(41.5, "over", 9, .49), tot(41.5, "under", 9, .51)]
+    legs = TT.game_line_legs(g, offers, "draftkings", 2)
+    assert [(l["kind"], l["side"], l["line"]) for l in legs] == [("total", "under", 41.5)]

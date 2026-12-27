@@ -501,6 +501,9 @@ def with_offer(leg: dict, offers: list[dict], book: str) -> dict:
     if "id" not in leg:
         leg["id"] = f"{leg['kind']}:{nk(leg.get('player') or leg.get('team') or '')}:{leg.get('stat')}:{leg['side']}".replace(" ", "_")
     o = market_for(leg, offers)
+    if o is None and leg.get("kind") == "spread" and leg.get("line") is not None:
+        want = "home" if leg.get("home") else "away"       # a spread offer is keyed home/away at its own line; the leg says "cover"
+        o = next((x for x in offers if x["kind"] == "spread" and x.get("side") == want and x.get("line") is not None and abs(x["line"] - leg["line"]) < 0.01), None)
     if o and leg.get("price") is None:
         leg["price"], leg["book"] = best_price(o, book)
     return leg
@@ -575,7 +578,8 @@ def game_line_legs(game: dict, offers: list[dict], book: str, k: int) -> list[di
         lines: dict[float, list[dict]] = {}
         for o in tot:
             lines.setdefault(o["line"], []).append(o)
-        main = min((v for v in lines.values() if len(v) >= 2), key=lambda v: abs(v[0]["p_market"] - 0.5), default=None)
+        # the candidate file also lists half and team totals as "totals" (7.5, 22.5): a game total is 30 or more, and its main line is the one most books quote (then closest to even)
+        main = min((v for k, v in lines.items() if len(v) >= 2 and k >= 30), key=lambda v: (-max(x.get("books", 0) for x in v), abs(v[0]["p_market"] - 0.5)), default=None)
         if main:
             o = max(main, key=lambda x: x["p_market"])
             price, bk = best_price(o, book)
@@ -584,7 +588,7 @@ def game_line_legs(game: dict, offers: list[dict], book: str, k: int) -> list[di
                             "id": f"total::total:{o['side']}"})
     sp = [o for o in offers if o["kind"] == "spread" and o.get("line") is not None and o.get("p_market") is not None and o.get("prices")]
     if sp and len(out) < k:
-        o = min(sp, key=lambda x: abs(x["p_market"] - 0.5))
+        o = min(sp, key=lambda x: (-x.get("books", 0), abs(x["p_market"] - 0.5)))
         price, bk = best_price(o, book)
         home = o["side"] == "home"
         abbr, name = (game["home_abbr"], game["home"]) if home else (game["away_abbr"], game["away"])

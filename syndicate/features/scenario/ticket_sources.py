@@ -119,6 +119,7 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
             o = merged.setdefault(key, {"kind": "side", "side": "win", "team": team, "line": None, "p_market": c.get("p_market"), "prices": {}})
         else:
             continue
+        o["books"] = max(int(o.get("books") or 0), int(c.get("books") or 0))      # how many books quote this line: the game's MAIN line has the most
         q = c.get("dk_fanatics")
         if isinstance(q, dict) and q.get("price") is not None:
             o["prices"][q.get("book")] = q["price"]
