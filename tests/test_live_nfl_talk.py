@@ -465,3 +465,11 @@ def test_built_ticket_wording_follows_the_logging_switch(monkeypatch, tmp_path):
     st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
     it, t, st, ok = say("Watson 4+ catches", st, w)
     assert "A ticket you tell me you placed is saved and graded after the final." in t
+
+
+def test_early_in_the_game_the_chance_says_how_many_close_past_spots_it_rests_on(monkeypatch):
+    monkeypatch.setattr(N, "elapsed", lambda st: 600)
+    assert N.early_basis({"ess": 23.4}, {"state": {}}) == ", from about 23 close past spots"
+    monkeypatch.setattr(N, "elapsed", lambda st: 1500)
+    assert N.early_basis({"ess": 23.4}, {"state": {}}) == ""
+    assert N.early_basis({}, {"state": {}}) == ""

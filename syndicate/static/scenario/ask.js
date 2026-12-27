@@ -112,7 +112,7 @@
   // Live replies are plain text from the server. The ticket's own lines are laid out as the pregame ones are (one card per leg, the ticket line on top); the words and
   // numbers are the server's, only moved. Anything that does not match exactly stays an ordinary bubble.
   function liveShape(t) {
-    var lines = t.split("\n"), legRe = /^([^:]+): (has [^.]*?(?:\.[^.]*?)*?)\.? About (\d+)%\.?$/;
+    var lines = t.split("\n"), legRe = /^([^:]+): (has [^.]*?(?:\.[^.]*?)*?)\.? About (\d+)%(, from about \d+ close past spots)?\.?$/;
     if (/^(Ticket: about \d+%|All \d+ together: about \d+%)/.test(t) && lines.length === 1) return el("div", "tk", t);
     if (/^[A-Z][A-Za-z .]+ \d+, [A-Z][A-Za-z .]+ \d+, /.test(t) && lines.length === 1) return el("div", "bub bot score", t);
     var doneRe = /^([^:]+): (lost|made)\b(.*)$/;
@@ -129,7 +129,7 @@
       var mm = legRe.exec(l), card = el("div", "legc"), top = el("div", "legtop");
       top.appendChild(el("div", "legname", mm[1])); top.appendChild(el("div", "legp", mm[3] + "%")); card.appendChild(top);
       var bar = el("div", "bar"), fill = el("i"); fill.style.width = mm[3] + "%"; bar.appendChild(fill); card.appendChild(bar);
-      card.appendChild(el("div", "legwhy", cap(mm[2]) + "."));
+      card.appendChild(el("div", "legwhy", cap(mm[2]) + "." + (mm[4] ? " Early in the game: " + mm[4].replace(/^, /, "") + "." : "")));
       wrap.appendChild(card);
     });
     return wrap;
