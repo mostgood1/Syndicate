@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games | Syndicate</title>
+<link rel="stylesheet" href="/static/scenario/scenario.css">
+</head><body>
+<main class="sc">
+  <header class="top"><a id="scHome" class="back" href="#/" hidden>&larr; Games</a><h1 id="scTitle">Games</h1><div id="scAge" class="muted"></div></header>
+  <div id="scBanner"></div>
+  <form id="scForm" autocomplete="off" class="ask">
+    <input id="scQ" type="search" placeholder="Shortcut: Stroud passing yards, Eagles Texans 14.5" aria-label="Ask about a bet">
+    <button type="submit" id="scGo">Go</button>
+  </form>
+  <div id="scAsk"></div>
+  <div id="scView" aria-live="polite"></div>
+  <details class="book"><summary>My book shows something else</summary>
+    <div class="grid">
+      <label>Price I see <input id="scPrice" placeholder="-115" inputmode="numeric"></label>
+      <label>Line I see <input id="scLine" placeholder="14.5" inputmode="decimal"></label>
+    </div>
+    <p class="muted">Only used by the shortcut box above. Everything else on this page is read for you.</p>
+  </details>
+</main>
+<script src="/static/scenario/scenario.js"></script>
+</body></html>

@@ -292,7 +292,7 @@ def test_without_that_suggestion_murray_5_plus_is_asked_not_guessed_and_threes_i
     assert txt(b).startswith("Nikola Jokic 11+: ")
     it, b, st = talk("assists", st)
     assert [l["stat"] for l in st["legs"]] == ["pts", "threes", "ast"] and st["placed"]["stake"] == 125.0 and st["placed"]["price"] == 195
-    assert "Logged:" in txt(b)
+    assert "Noted:" in txt(b)
 
 
 def test_ticket_logged_once_with_hedge_and_cashout(tmp_path, monkeypatch):
