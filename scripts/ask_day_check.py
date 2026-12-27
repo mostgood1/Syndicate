@@ -76,12 +76,73 @@ def _live(url: str, sport: str, date: str, root: Path | None) -> list[dict]:
     return rows
 
 
+def _post(url: str, text: str, state):
+    body = json.dumps({"text": text, "state": state}).encode()
+    req = urllib.request.Request(url.rstrip("/") + "/api/ask/talk", data=body, headers={"Content-Type": "application/json"})
+    res = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+    return " ".join(b.get("text", "") for b in res.get("blocks") or [] if b.get("type") == "text"), res.get("state")
+
+
+def _last(name: str) -> str:
+    parts = [x for x in name.split() if x.lower().strip(".") not in ("jr", "sr", "ii", "iii", "iv")]
+    return parts[-1] if parts else name
+
+
+def live_round(url: str, root: Path, sport: str = "nfl") -> int:
+    """Post-load LIVE round: on every game in progress place a ticket the way a user types it, then ask 'where are we', 'cash out', 'should I hedge'.
+    Each answer must carry the ticket's value ('about N%'); cash out and hedge must also give the fair cash-out. Writes nothing (chat is stateless, logging is a switch file)."""
+    import re
+
+    box = json.loads((root / "scenario" / f"live_box_{sport}.json").read_text(encoding="utf-8"))
+    rows, bad = [], 0
+    for eid, g in (box.get("games") or {}).items():
+        if g.get("state") != "in" or not g.get("players"):
+            continue
+        away, home = g["away"].split()[-1], g["home"].split()[-1]
+        rec = [p for p in g["players"] if (p.get("rec") or 0) >= 1 and p.get("tgt")]
+        rb = [p for p in g["players"] if (p.get("car") or 0) >= 2]
+        legs = []
+        if rec:
+            p = max(rec, key=lambda q: q.get("rec_yds") or 0)
+            legs.append(f"{_last(p['name'])} {int(p['rec']) + 2}+ catches")
+        if rb:
+            p = max(rb, key=lambda q: q.get("car") or 0)
+            legs.append(f"{_last(p['name'])} {int(p.get('rush_yds') or 0) + 30}+ rushing yards")
+        if not legs:
+            continue
+        row = {"game": f"{away}@{home}", "ticket": False, "where": False, "cash": False, "hedge": False, "note": ""}
+        try:
+            txt, st = _post(url, "I played " + " and ".join(legs) + f" at +200, $10 {away} {home}", None)
+            row["ticket"] = bool(st and st.get("legs"))
+            for key, q in (("where", "where are we"), ("cash", "cash out"), ("hedge", "should I hedge")):
+                t, st = _post(url, q, st)
+                ok = bool(re.search(r"about \d+%", t))
+                if key != "where":
+                    ok = ok and "cash-out" in t
+                row[key] = ok
+                if not ok:
+                    row["note"] += f"{q}: {t[-110:]!r} "
+        except Exception as exc:  # noqa: BLE001
+            row["note"] = f"error {str(exc)[:80]}"
+        if not all(row[k] for k in ("ticket", "where", "cash", "hedge")):
+            bad += 1
+        rows.append(row)
+    print(f"{'live game':<14}ticket  where  cash out  hedge  notes", flush=True)
+    for r in rows:
+        print(f"{r['game']:<14}{'yes' if r['ticket'] else 'NO':<8}{'yes' if r['where'] else 'NO':<7}{'yes' if r['cash'] else 'NO':<10}{'yes' if r['hedge'] else 'NO':<7}{r['note']}", flush=True)
+    print(f"{len(rows)} live game(s); {len(rows) - bad} gave a ticket value on every question; {bad} did not", flush=True)
+    if not rows:
+        print("no game in progress to test: re-run this check during a game", flush=True)
+    return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", help="data root (default SYNDICATE_DATA_ROOT)")
     ap.add_argument("--date", default=datetime.now().astimezone().strftime("%Y-%m-%d"))
     ap.add_argument("--sport", default="nfl")
     ap.add_argument("--url", help="ask the running app instead of the code in this checkout")
+    ap.add_argument("--live-round", action="store_true", help="with --url: also run the live round (ticket on each game in progress, then where are we / cash out / should I hedge)")
     a = ap.parse_args(argv)
     if a.root:
         os.environ["SYNDICATE_DATA_ROOT"] = a.root
@@ -99,7 +160,10 @@ def main(argv: list[str] | None = None) -> int:
               f"{r['legs_dk_fd']:>12}  {'yes' if r['ticket'] else 'NO ':<6}  {r['notes']}", flush=True)
     bad = [r for r in rows if not r["ticket"]]
     print(f"{len(rows)} game(s); {len(rows) - len(bad)} built a ticket; {len(bad)} did not", flush=True)
-    return 0 if rows and not bad else 1
+    code = 0 if rows and not bad else 1
+    if a.live_round and a.url:
+        code = max(code, live_round(a.url, root, a.sport))
+    return code
 
 
 if __name__ == "__main__":

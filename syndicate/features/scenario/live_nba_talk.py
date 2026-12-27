@@ -971,7 +971,7 @@ def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
     price = pr.get("price")
     if price is None:
         bl, _ = legs_blocks(legs, w, st)
-        return [{"type": "text", "text": "Logged these legs."}, {"type": "text", "text": head}] + bl + [{"type": "text", "text": "What price did you get, and was it with the boost?"}], st, True
+        return [{"type": "text", "text": "Noted these legs."}, {"type": "text", "text": head}] + bl + [{"type": "text", "text": "What price did you get, and was it with the boost?"}], st, True
     boosted = bool(pr.get("with_boost")) or st.get("price_boosted") is True and pr.get("with_boost") is None
     seen_dec = dec_of(price)
     plain_dec = 1 + (seen_dec - 1) / (1 + boost) if boosted else seen_dec
@@ -989,7 +989,7 @@ def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
         if k in prior:
             st["placed"][k] = prior[k]
     be = 1.0 / seen_dec
-    lines = [f"Logged: {', '.join(leg_text(l) for l in legs)} at {fmt_price(price)}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."]
+    lines = [f"Noted: {', '.join(leg_text(l) for l in legs)} at {fmt_price(price)}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."]
     if j is not None:
         edge = j * seen_dec - 1.0
         verdict = "slightly ahead" if 0.0 <= edge < 0.08 else "ahead" if edge >= 0.08 else "behind" if edge < -0.05 else "about fair"
@@ -1002,7 +1002,7 @@ def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
         plan.append(f"Exit plan on ${stake:g} at {fmt_price(price)}: I'll say when a leg is made or lost" + (f"; the leg to watch is {leg_text(live[0][1])} ({pct(live[0][0])})" if live else "")
                     + f"; with one leg left I lead with the fair cash-out (about ${fair:,.0f} now) and the exact hedge on the same line; an offer under the fair number is a bad sell.")
     out = [{"type": "text", "text": head + (" " + note if note else "")}] + bl + (_rotation_facts(legs) if new else []) + [{"type": "text", "text": " ".join(lines)}] + [{"type": "text", "text": x} for x in plan] + [
-           {"type": "text", "text": "I'll keep following it here. Rate-based and untested; logged to be graded."}, chips(("Status", "status"), ("Cash out?", "what is the cash out"))]
+           {"type": "text", "text": "I'll keep following it here. Rate-based and untested; kept to be graded after the final."}, chips(("Status", "status"), ("Cash out?", "what is the cash out"))]
     return out, st, True
 
 

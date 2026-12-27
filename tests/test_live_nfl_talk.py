@@ -378,3 +378,49 @@ def test_a_live_sgp_too_early_says_what_it_cannot_price_and_what_it_can():
     w = _live_world()
     it, t, st, ok = say("need a live SGP for packers bears", N.new_state({"home": GAME["home"], "away": GAME["away"]}), dict(w, players={}))
     assert "can't price a live ticket of player legs yet" in t and "no live model for the side" in t and "Full game: live line 55.5" in t and "Before the game I can build" in t
+
+
+def _box_world(players):
+    return N.world_from_box({**GAME, "players": players})
+
+
+def test_a_ticket_with_a_lost_leg_says_it_is_lost_not_zero_percent():
+    w = _box_world([{"name": "Jordan Love", "side": "away", "team": "GB", "att": 22, "pass_yds": 150}, {"name": "Christian Watson", "side": "away", "team": "GB", "rec": 5, "rec_yds": 60, "tgt": 7}])
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I played Watson under 40.5 receiving yards at +200, $10", st, w)
+    assert "already lost" in t and "Watson" in t and "0%" not in t
+    it, t, st, ok = say("cash out", st, w)
+    assert "already lost" in t and "nothing left to cash out" in t and "$0.00" not in t
+
+
+def test_a_ticket_with_no_history_match_names_the_leg_instead_of_a_dash():
+    w = _box_world([{"name": "Jordan Love", "side": "away", "team": "GB", "att": 22, "pass_yds": 150}])
+    legs = [N.make_leg(w["players"]["jordan love"], "pass_yds", 249.5)]
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    st["legs"] = legs
+    tn = N.numbers(legs, w)
+    if tn["joint"] is None:
+        assert "has no close match" in N.no_chance_text(legs, tn["statuses"])
+    it, t, st, ok = say("where are we", st, w)
+    assert t.strip()[-1:] != "-" and " - " not in t[-6:]
+
+
+def test_status_with_a_total_bet_open_says_which_bet_the_cash_out_is_for():
+    w = _box_world([{"name": "Christian Watson", "side": "away", "team": "GB", "rec": 2, "rec_yds": 38, "tgt": 4}])
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I played Watson 4+ catches at +200, $10", st, w)
+    st["tbet"] = {"kind": "g", "side": "under", "line": 42.5, "price": -110, "stake": 50}
+    it, t, st, ok = say("cash out", st, w)
+    assert "That is your ticket" in t and "hedge my total" in t
+
+
+def test_cash_out_and_hedge_with_a_placed_ticket_answer_the_ticket_not_the_help_text():
+    w = _box_world([{"name": "Christian Watson", "side": "away", "team": "GB", "rec": 2, "rec_yds": 38, "tgt": 4}])
+    st = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, st, ok = say("I played Watson 4+ catches at +200, $10", st, w)
+    for q in ("cash out", "should I hedge", "what is my cash out"):
+        it, t, st, ok = say(q, st, w)
+        assert it["intent"] != "hedge_help" and "Fair cash-out" in t, q
+    fresh = N.new_state({"home": GAME["home"], "away": GAME["away"]})
+    it, t, _, _ = say("should I hedge", fresh, w)
+    assert it["intent"] == "hedge_help"                                   # nothing placed: the help text is right

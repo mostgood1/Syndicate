@@ -296,7 +296,7 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     if (state or {}).get("tbet") and (not (state or {}).get("legs") or re.search(r"\b(over|under|total|other side|opposite)\b", tl)) and not legs and re.search(r"\b(hedge|hedging|hedged|cash ?out|cashout|middle|get out|exit)\b", tl):
         om = re.search(r"\b(over|under|o|u)\s?(\d{2}(?:\.\d)?)\b", tl)
         return {"intent": "hedge", "price": price, "opp_line": float(om.group(2)) if om else None, "text": t}
-    if not (state or {}).get("tbet") and not legs and re.search(r"\b(hedge|hedging|cash ?out|cashout|get out of|middle)\b", tl) and not re.search(r"\b(under|over|o|u)\s?\d", tl):
+    if not (state or {}).get("tbet") and not (state or {}).get("legs") and not legs and re.search(r"\b(hedge|hedging|cash ?out|cashout|get out of|middle)\b", tl) and not re.search(r"\b(under|over|o|u)\s?\d", tl):
         return {"intent": "hedge_help", "text": t}
     if not legs and not re.search(r"\\b(under|over|u|o)\\s?\\d", tl) and re.search(r"\b(what'?s|whats|what is|how'?s|how is|give me|show me|where'?s)\s+the\s+(total|line|over.?under|o/u|market|number)\b|\b(total|over.?under) (right )?now\b|^\s*(the )?total\??\s*$", tl):
         return {"intent": "totals_view", "text": t}
@@ -449,6 +449,23 @@ def book_price_text(leg: dict, w: dict) -> str | None:
         old = " Check it is still up." if best["age_s"] > 120 else ""
         return f"Best price: {fmt_price(best['price'])} at {best['book']} ({age}).{old}"
     return None
+
+
+def ticket_outcome(legs: list[dict], statuses: list[dict]) -> str | None:
+    """A ticket whose result is already settled by its legs: say so in words, never as '0%' or a $0.00 cash-out."""
+    dead = [(l, s) for l, s in zip(legs, statuses) if s["state"] == "dead"]
+    if dead:
+        l, s = dead[0]
+        return f"This ticket is already lost: {leg_text(l)} is lost ({s['actual']:g})."
+    if statuses and all(s["state"] == "done" for s in statuses):
+        return "Every leg has landed: this ticket has won."
+    return None
+
+
+def no_chance_text(legs: list[dict], statuses: list[dict]) -> str:
+    """Why there is no ticket number: name the leg(s) with no history match instead of printing a bare dash."""
+    miss = [leg_text(l) for l, s in zip(legs, statuses) if s["state"] not in ("done", "dead", "live")]
+    return ("No ticket chance yet: " + ", ".join(miss) + " has no close match in past games at this point, so I won't guess a number.") if miss else "No ticket chance yet."
 
 
 def legs_blocks(legs: list[dict], w: dict, idx=None):
@@ -839,24 +856,35 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
             st["placed"]["logged_key"] = prior["logged_key"]
         j = tn["joint"]
         bl, _ = legs_blocks(legs, w, idx)
-        msg = f"Logged at {fmt_price(pr['price'])}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."
-        if j is not None:
+        msg = f"Noted at {fmt_price(pr['price'])}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."
+        done = ticket_outcome(legs, tn["statuses"])
+        if done and "lost" in done:
+            msg += " " + done                      # a lost ticket has no chance to compare with the price
+        elif j is not None:
             edge = j * dec - 1
             msg += f" About {pct(j)} by my numbers; that price needs {pct(1 / dec)}, so it is {'ahead' if edge >= 0.08 else 'slightly ahead' if edge >= 0 else 'behind' if edge < -0.05 else 'about fair'}" + (f" ({fmt_price(american_of(plain))} before the boost)." if boosted else ".")
-        return [{"type": "text", "text": head}] + bl + [{"type": "text", "text": msg}, {"type": "text", "text": "I'll keep following it. Untested; logged to be graded."}], st, True
+        if done and "lost" not in done:
+            msg += " " + done
+        return [{"type": "text", "text": head}] + bl + [{"type": "text", "text": msg}, {"type": "text", "text": "I'll keep following it. Untested; kept to be graded after the final."}], st, True
     if it == "status":
         if not st.get("legs"):
             return [{"type": "text", "text": head + " No ticket yet."}], st, True
         bl, tn = legs_blocks(st["legs"], w, idx)
-        extra = f" Ticket: about {pct(tn['joint'])}." if tn["joint"] is not None else ""
-        out = [{"type": "text", "text": head}] + bl + [{"type": "text", "text": extra.strip() or "-"}]
+        done = ticket_outcome(st["legs"], tn["statuses"])
+        extra = done or (f"Ticket: about {pct(tn['joint'])}." if tn["joint"] is not None else no_chance_text(st["legs"], tn["statuses"]))
+        out = [{"type": "text", "text": head}] + bl + [{"type": "text", "text": extra.strip()}]
         pl = st.get("placed") or {}
+        tb = st.get("tbet") or {}
         if intent.get("cashout"):
-            if pl.get("dec") and tn["joint"] is not None:
+            if done:
+                out.append({"type": "text", "text": "There is nothing left to cash out or hedge on a settled ticket." if "lost" in done else "It has won: nothing to hedge."})
+            elif pl.get("dec") and tn["joint"] is not None:
                 fair = tn["joint"] * pl["dec"]
                 out.append({"type": "text", "text": f"Fair cash-out about ${fair:.2f} per $1 staked" + (f" (${fair * pl['stake']:.2f} on ${pl['stake']:g})" if pl.get("stake") else "") + ". An offer below that is a bad sell."})
             else:
                 out.append({"type": "text", "text": "Tell me the price you played and the stake (for example 'I got +150, $20') and I'll put a fair cash-out next to the offer."})
+        if intent.get("cashout") and tb.get("price") is not None and tb.get("line") is not None:
+            out.append({"type": "text", "text": f"That is your ticket. For your {'first-half' if tb.get('kind') == 'h1' else 'full-game'} {tb.get('side') or 'under'} {float(tb['line']):g} bet at {fmt_price(tb['price'])}, say 'hedge my total'."})
         if intent.get("rank"):
             rt = rank_text(st["legs"], tn["statuses"], intent.get("ask") or "")
             if rt:
