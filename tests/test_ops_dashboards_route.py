@@ -129,3 +129,13 @@ def test_no_credentials_configured_locks_with_503(gated, monkeypatch):
 
 def test_the_login_page_accepts_the_hub_as_its_return_target():
     assert route.auth.safe_next("/ops/dashboards") == "/ops/dashboards"
+
+
+def test_retired_tabs_say_so_and_live_ones_do_not(open_http):
+    client, _root = open_http
+    body = client.get("/ops/dashboards").get_data(as_text=True)
+    for key in ("engine", "owners"):
+        assert "retired, last updated 12-22" in route.DASHBOARDS[key][0]
+        assert f'id="tab-{key}" href="#{key}">{route.DASHBOARDS[key][0]}</a>' in body
+    for key in ("portfolio", "rail", "status"):
+        assert "retired" not in route.DASHBOARDS[key][0]
