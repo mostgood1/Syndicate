@@ -273,7 +273,7 @@ def build_game(game: dict, src: Sources, sport: str = "nfl") -> dict:
     except Exception:  # noqa: BLE001
         view["scouting"] = None
     if not any(m.get("status") == "ok" for m in markets):
-        view["missing"] = ["No live prices for this game's markets in the price grid right now."]
+        view["missing"] = ["No live prices for this game right now."]
     view["built_ms"] = round((time.time() - t0) * 1000, 1)
     return view
 

@@ -77,11 +77,51 @@
       });
       return row;
     }
+    if (m.k === "ticket") { var tk = el("div", "tk", m.text); return tk; }
+    if (m.k === "leg") {
+      var i = m.item, card = el("div", "legc" + (i.disagree ? " chk" : ""));
+      var top = el("div", "legtop");
+      top.appendChild(el("div", "legname", i.text));
+      var big = el("div", "legp", pc(i.p_ours)); top.appendChild(big); card.appendChild(top);
+      var meta = el("div", "legmeta");
+      if (i.p_market != null) meta.appendChild(el("span", null, "books " + pc(i.p_market)));
+      if (i.price == null) meta.appendChild(el("span", "legprice", "no price saved"));
+      if (i.price != null) meta.appendChild(el("span", "legprice", money(i.price) + " " + bookName(i.book) + (i.pulled_min != null ? " \u00b7 pulled " + i.pulled_min + " min ago" : "")));
+      if (i.disagree) meta.appendChild(el("span", "legchk", "check"));
+      card.appendChild(meta);
+      var bar = el("div", "bar"), fill = el("i"); fill.style.width = Math.round((i.p_ours || 0) * 100) + "%"; bar.appendChild(fill); card.appendChild(bar);
+      if (i.lead) card.appendChild(el("div", "legwhy", i.lead));
+      return card;
+    }
+    if (m.k === "story") {
+      var st = el("div", "story");
+      m.lines.forEach(function (l) { var r = el("div", "stline"); if (l.label) r.appendChild(el("span", "stl", l.label)); r.appendChild(el("span", "stt", cap(l.text))); st.appendChild(r); });
+      return st;
+    }
     if (m.k === "detail") { var d = el("details", "bub"); d.appendChild(el("summary", null, m.title)); m.lines.forEach(function (l) { d.appendChild(el("div", "muted", l)); }); return d; }
+    var lt = m.who === "me" ? null : liveShape(String(m.text || ""));
+    if (lt) return lt;
     var b = el("div", "bub " + (m.who === "me" ? "me" : "bot"));
     String(m.text || "").split("\n").forEach(function (ln) { b.appendChild(el("div", null, ln)); });
     if (m.add) { var add = el("button", null, "Add this leg"); add.type = "button"; add.onclick = function () { talk("", "add", m.add); }; b.appendChild(add); }
     return b;
+  }
+  // Live replies are plain text from the server. The ticket's own lines are laid out as the pregame ones are (one card per leg, the ticket line on top); the words and
+  // numbers are the server's, only moved. Anything that does not match exactly stays an ordinary bubble.
+  function liveShape(t) {
+    var lines = t.split("\n"), legRe = /^([^:]+): (has [^.]*?(?:\.[^.]*?)*?)\.? About (\d+)%\.?$/;
+    if (/^(Ticket: about \d+%|All \d+ together: about \d+%)/.test(t) && lines.length === 1) return el("div", "tk", t);
+    if (/^[A-Z][A-Za-z .]+ \d+, [A-Z][A-Za-z .]+ \d+, /.test(t) && lines.length === 1) return el("div", "bub bot score", t);
+    if (!lines.length || !lines.every(function (l) { return legRe.test(l); })) return null;
+    var wrap = el("div", "legs");
+    lines.forEach(function (l) {
+      var mm = legRe.exec(l), card = el("div", "legc"), top = el("div", "legtop");
+      top.appendChild(el("div", "legname", mm[1])); top.appendChild(el("div", "legp", mm[3] + "%")); card.appendChild(top);
+      var bar = el("div", "bar"), fill = el("i"); fill.style.width = mm[3] + "%"; bar.appendChild(fill); card.appendChild(bar);
+      card.appendChild(el("div", "legwhy", cap(mm[2]) + "."));
+      wrap.appendChild(card);
+    });
+    return wrap;
   }
   function paint() {
     var c = box(); c.textContent = "";
@@ -92,13 +132,34 @@
     }
     c.scrollIntoView && chat.length && c.lastChild.scrollIntoView({ block: "nearest" });
   }
+  // A reply that carries a ticket is laid out ticket first: the "All N together" line on top, one card per leg (player, line, our chance, the books' chance, the price and
+  // where it is from, the reason), then the game reasons under it as short labelled lines. Every number is the server's own text, only moved: nothing is recomputed here.
+  function cap(x) { x = String(x || ""); return x.charAt(0).toUpperCase() + x.slice(1); }
+  function bookName(b) { b = String(b || ""); return b.toLowerCase() === "draftkings" ? "DraftKings" : cap(b); }
+  function storyLines(t) {
+    var parts = String(t).split(/(?=(?:Run game|Pass game|Weather|Injuries):)/), out = [];
+    parts.forEach(function (seg, i) {
+      seg = seg.trim(); if (!seg) return;
+      var m = /^(Run game|Pass game|Weather|Injuries):\s*([\s\S]*)$/.exec(seg);
+      out.push(m ? { label: m[1], text: m[2].trim() } : { label: i === 0 ? "The game" : "", text: seg });
+    });
+    return out;
+  }
   function addBlocks(blocks) {
+    var hasLegs = blocks.some(function (b) { return b.type === "legs"; }), before = [], after = [], seenLegs = false;
+    if (hasLegs) {
+      blocks.forEach(function (b) { if (b.type === "legs") seenLegs = true; else if (!seenLegs && b.type === "text") before.push(b); else after.push(b); });
+      var head = null; after = after.filter(function (b) { if (!head && b.type === "text" && /^All \d+ together/.test(b.text)) { head = b; return false; } return true; });
+      var legsBlock = blocks.filter(function (b) { return b.type === "legs"; })[0];
+      if (head) chat.push({ k: "ticket", text: head.text });
+      legsBlock.items.forEach(function (i) { chat.push({ k: "leg", item: i }); });
+      before.forEach(function (b) { chat.push({ k: "story", lines: storyLines(localTimes(b.text)) }); });
+      blocks = after;
+    }
     blocks.forEach(function (b) {
       if (b.type === "text") chat.push({ who: "bot", text: localTimes(b.text) });
       else if (b.type === "verdict") chat.push({ who: "bot", text: b.text });
-      else if (b.type === "legs") b.items.forEach(function (i) {
-        chat.push({ who: "bot", text: (i.lead ? i.lead + "\n" : "") + i.text + ": " + pc(i.p_ours) + (i.p_market != null ? " (books " + pc(i.p_market) + ")" : "") + (i.price != null ? "  " + money(i.price) + " " + (i.book || "") + (i.pulled_min != null ? " (pulled " + i.pulled_min + " min ago)" : "") : "") + (i.disagree ? "  (check)" : "") });
-      });
+      else if (b.type === "legs") b.items.forEach(function (i) { chat.push({ k: "leg", item: i }); });
       else if (b.type === "detail") chat.push({ k: "detail", title: b.title, lines: b.lines });
       else if (b.type === "pick") { chat.push({ who: "bot", text: b.text, add: b.add }); }
       else if (b.type === "buttons") chat.push({ k: "chips", items: b.items });
@@ -146,7 +207,7 @@
   post("/api/ask/talk", { text: "", tap: "ping", state: null }).then(function (r) {
     if (r && r.enabled) {
       talkOn = true; paint();
-      var b = el("button", null, "Build a ticket"); b.type = "button"; b.onclick = function () { talk("open", null, null, "Build a ticket"); }; $("aqForm").appendChild(b);
+      var b = el("button", "alt", "Build a ticket"); b.type = "button"; b.onclick = function () { talk("open", null, null, "Build a ticket"); }; $("aqForm").appendChild(b);
       if (followable()) startFollow();
     }
   }).catch(function () { /* off */ });
@@ -263,7 +324,7 @@
     if (!t) return;
     ev.preventDefault();
     var q = "tell me about " + t.textContent.replace("@", "and");
-    talk(q, null, null, t.textContent).then(function (done) { if (!done) { location.hash = a.getAttribute("href"); } });
+    talk(q, null, null, t.textContent.replace(/\s*@\s*/, " at ")).then(function (done) { if (!done) { location.hash = a.getAttribute("href"); } });
     var c = $("aqChat"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" });
   }, true);
   $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q && funnelLog(q)) { $("aqQ").value = ""; return; } if (q) ask(q, {}); });

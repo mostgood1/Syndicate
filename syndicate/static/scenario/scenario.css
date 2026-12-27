@@ -52,7 +52,7 @@ td:first-child, th:first-child { text-align: left; }
 tr.hit td { font-weight: 700; color: var(--accent2); }
 ul { padding-left: 18px; margin: 6px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-.chips button { padding: 6px 12px; min-height: 34px; border-radius: 999px; border: 1px solid var(--line); background: rgba(10, 24, 38, 0.72); color: var(--text2); font-size: 12px; }
+.chips button { padding: 8px 16px; min-height: 44px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(10, 24, 38, 0.85); color: var(--text); font-size: 14px; font-weight: 600; }
 details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .grid label { font-size: .8rem; color: var(--dim); } .grid input { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(7, 19, 29, 0.9); color: var(--text); }
 
@@ -62,6 +62,7 @@ details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns:
 .bub.bot { align-self: flex-start; border-top-left-radius: 6px; }
 .bub.muted { color: var(--dim); }
 .bub button { margin-top: 6px; }
+.ask button.alt { background: rgba(10, 24, 38, 0.85); color: var(--accent2); border: 1px solid var(--line2); font-weight: 700; }
 .bub details summary { cursor: pointer; color: var(--accent2); }
 
 /* funnel at the front of Ask */
@@ -71,7 +72,7 @@ details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns:
 .fbar .fl, .fbar .fn { position: relative; z-index: 1; font-weight: 700; }
 .fbar.on { border-color: var(--accent2); }
 .ffilt .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-.ffilt .chips button { padding: 6px 12px; min-height: 34px; border-radius: 999px; border: 1px solid var(--line); background: rgba(10, 24, 38, 0.72); color: var(--text2); font-size: 13px; }
+.ffilt .chips button { padding: 6px 14px; min-height: 40px; border-radius: 999px; border: 1px solid var(--line); background: rgba(10, 24, 38, 0.72); color: var(--text2); font-size: 13px; }
 .ffilt .chips button.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; border-color: transparent; font-weight: 700; }
 .fbet { display: block; width: 100%; margin: 5px 0; padding: 11px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(10, 24, 38, 0.72); color: var(--text); text-align: left; }
 .fbet .fb1 { display: block; font-weight: 700; font-size: 14px; }
@@ -86,3 +87,21 @@ details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns:
   .ask button { flex: 1 1 40%; min-height: 48px; padding: 0 12px; }
   .grid { grid-template-columns: 1fr; }
 }
+
+/* the ticket first: header line, one card per leg, then the game reasons as short labelled lines */
+.tk { align-self: stretch; padding: 12px 16px; border-radius: 16px; border: 1px solid rgba(154, 243, 222, 0.5); background: linear-gradient(135deg, rgba(78, 205, 196, 0.2), rgba(154, 243, 222, 0.07)); color: var(--text); font-weight: 700; font-size: 16px; }
+.legc { align-self: stretch; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--line2); background: var(--panel); }
+.legc.chk { border-color: rgba(255, 191, 105, 0.55); }
+.legtop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.legname { font-weight: 700; font-size: 16px; }
+.legp { font-size: 26px; font-weight: 700; color: var(--accent2); line-height: 1; font-variant-numeric: tabular-nums; }
+.legmeta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 0; color: var(--text2); font-size: 13px; }
+.legprice { color: var(--text); font-weight: 600; }
+.legchk { color: var(--gold); font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: .06em; align-self: center; }
+.legwhy { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--text2); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; }
+.story { align-self: stretch; padding: 10px 16px; border-radius: 16px; border: 1px solid var(--line); background: rgba(10, 24, 38, 0.72); display: grid; gap: 8px; }
+.stline { display: grid; grid-template-columns: 92px 1fr; gap: 10px; font-size: 13.5px; line-height: 1.5; color: var(--text2); }
+.stl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--accent2); padding-top: 2px; }
+@media (max-width: 560px) { .stline { grid-template-columns: 1fr; gap: 2px; } .legname { font-size: 15px; } .tk { font-size: 15px; } }
+.chat .legs{display:grid;gap:10px}
+.chat .bub.score{font-weight:500;border-color:var(--teal,#4ecdc4)}

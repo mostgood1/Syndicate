@@ -39,7 +39,7 @@
         if (x.down_distance || x.possession) a.appendChild(el("div", "muted", [x.possession, x.down_distance].filter(Boolean).join(" | ")));
         if (x.missing) a.appendChild(el("div", "muted", x.missing[0]));
         else if (x.top) a.appendChild(el("div", null, x.top));
-        if (x.markets) { var meta = el("div", "muted", x.markets + " markets read" + (x.leans ? " | " + x.leans + " lean" + (x.leans > 1 ? "s" : "") : " | no leans")); a.appendChild(meta); }
+        if (x.markets) { var meta = el("div", "muted", x.markets + (x.markets === 1 ? " market read" : " markets read") + (x.leans ? " | " + x.leans + " lean" + (x.leans > 1 ? "s" : "") : " | no leans")); a.appendChild(meta); }
         view.appendChild(a);
       });
     });
