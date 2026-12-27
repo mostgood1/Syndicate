@@ -421,7 +421,7 @@ def parse_price(text: str) -> dict:
 
 def parse_legs(text: str, game_teams: set[str], game: dict | None = None) -> list[dict]:
     """Legs named in a message: 'Jacobs 16+ carries', 'Odunze 3+', 'Love 28+ attempts', 'under 57', 'Bears win'."""
-    t = text
+    t = alias_text(text, game)
     legs: list[dict] = []
     for m in re.finditer(r"([A-Za-z.'-]+(?:\s[A-Za-z.'-]+)?)\s+" + NUM + r"\s?\+\s*(" + "|".join(w for _, w in STAT_WORDS) + r")?", t, flags=re.I):
         name, num, word = m.group(1), float(m.group(2)), (m.group(3) or "").lower()
@@ -458,6 +458,69 @@ def parse_legs(text: str, game_teams: set[str], game: dict | None = None) -> lis
             if re.search(r"\b" + re.escape(nick) + r"s?\s+(?:to\s+)?(?:win|wins|ml|moneyline)\b", t, flags=re.I) or re.search(r"\b(?:win|wins) (?:for )?(?:the )?" + re.escape(nick), t, flags=re.I):
                 legs.append({"kind": "side", "player": None, "team": abbr, "stat": "win", "side": "win", "line": None, "price": None, "book": None, "source": "named", "team_name": name})
     return legs
+
+
+# ---------------------------------------------------------------- what people actually type
+PLAYER_ALIASES = {"cmc": "Christian McCaffrey", "deebo": "Deebo Samuel"}
+TEAM_ALIASES = {"niners": "49ers", "9ers": "49ers", "forty niners": "49ers"}
+
+
+def alias_text(text: str, game: dict | None) -> str:
+    """Nicknames and one-letter slips turned into the names the parser knows: 'Niners' -> 49ers, 'Chefs' -> Chiefs, 'CMC' -> Christian McCaffrey. Only words close to one of this game's two nicknames change."""
+    t = text or ""
+    for k, v in PLAYER_ALIASES.items():
+        t = re.sub(r"\b" + k + r"\b", v, t, flags=re.I)
+    if not game:
+        return t
+    import difflib
+    nicks = [game["home"].split()[-1], game["away"].split()[-1]]
+    low = [n.lower() for n in nicks]
+    for k, v in TEAM_ALIASES.items():
+        if v.lower() in low:
+            t = re.sub(r"\b" + k + r"\b", v, t, flags=re.I)
+
+    def fix(m):
+        w = m.group(0)
+        if w.lower() in low or w.lower().rstrip("s") in [n.rstrip("s") for n in low]:
+            return w
+        near = difflib.get_close_matches(w.lower(), low, n=1, cutoff=0.8)
+        return nicks[low.index(near[0])] if near else w
+    return re.sub(r"\b[A-Za-z]{5,}\b", fix, t)
+
+
+LEGLIKE = re.compile(r"\d\s?\+|\b(?:over|under)\s+\d|\banytime\b|\bto score\b|\btouchdown|\bteam total|\w\s[+-]\s?\d{1,2}(?:\.\d)?\b|\bmoneyline\b|\bml\b|\bto win\b", re.I)
+PRICEBIT = re.compile(r"\$|\bat [+-]?\d{3}\b|\bboost|\bstake|\bwager|\bunits?\b|^\W*[+-]\d{3}\b", re.I)
+
+
+def skipped_parts(text: str, game: dict | None) -> list[str]:
+    """Pieces of a message that read like a bet leg but that no parser took: each is named back to the person with the reason, so nothing is dropped in silence."""
+    if not text or not game:
+        return []
+    teams = {game["home_abbr"], game["away_abbr"]}
+    out = []
+    for f in re.split(r",|;|\band\b|\bplus\b|&", text, flags=re.I):
+        f = f.strip(" .?!")
+        if not f or not LEGLIKE.search(f) or PRICEBIT.search(f) or PLACED_WORDS.search(f.lower()):
+            continue
+        if parse_legs(f, teams, game):
+            continue
+        fl = f.lower()
+        pl = find_player(alias_text(f, game))
+        if re.search(r"team total", fl) or re.search(r"\b(?:over|under)\s+\d{1,2}(?:\.\d)?\s*$", fl) and re.search(r"\b(?:" + "|".join(re.escape(n.split()[-1].lower()) for n in (game["home"], game["away"])) + r")s?\b", fl):
+            why = "I can't price a team total yet; I only have the whole game's total."
+        elif re.search(r"anytime|to score|touchdown", fl):
+            why = "I can't price anytime touchdowns yet."
+        elif re.search(r"intercept", fl):
+            why = "I don't have a model for interceptions."
+        elif pl and pl["team"] not in teams:
+            why = f"{pl['name']} plays for {pl['team']}, not in this game."
+        elif pl:
+            why = f"I have no price or history for {pl['name']} on that."
+        else:
+            why = "I don't have a price or history for that in this game (I don't know the player, or he is not listed for it)."
+        out.append(f'I left out "{f}": {why}')
+    return out
+
 
 
 def default_stat(pos: str, n: float) -> str:
@@ -666,6 +729,18 @@ def price_verdict(state: dict, j: float | None) -> dict | None:
 def talk(text: str, state: dict | None, offers: list[dict], story: dict, games: list[dict] | None = None, tap: str | None = None, leg: dict | None = None) -> dict:
     """One turn, then, when the message says what the person placed, a note of it on the state (the answer itself is unchanged)."""
     res = _talk(text, state, offers, story, games, tap, leg)
+    try:
+        st0, t0 = res["state"], (text or "").strip()
+        sk = skipped_parts(t0, st0.get("game")) if t0 and not tap and not leg else []
+        if sk:
+            bl = list(res["blocks"])
+            note = [{"type": "text", "text": "\n".join(sk)}]
+            if all(b.get("type") == "fallthrough" for b in bl):
+                res["blocks"] = note
+            else:
+                res["blocks"] = bl[:-1] + note + bl[-1:] if bl and bl[-1].get("type") == "buttons" else bl + note
+    except Exception:  # noqa: BLE001 -- a note about what was skipped must never break an answer
+        pass
     try:
         st, t = res["state"], (text or "").strip()
         if t and not tap and st.get("game") and PLACED_WORDS.search(t.lower()):

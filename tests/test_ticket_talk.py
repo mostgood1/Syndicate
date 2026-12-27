@@ -193,3 +193,39 @@ def test_story_total_is_the_full_game_line_not_a_half_or_alternate():
     offers = [{"kind": "total", "side": "over", "line": ln, "p_market": pm, "prices": {}}
               for ln, pm in ((19.0, 0.50), (19.5, 0.45), (38.5, 0.49), (41.5, 0.40), (35.5, 0.60), (7.5, 0.5), (7.0, 0.5))]
     assert S.story_for({}, offers)["total"] == 38.5
+
+
+# ---- nothing typed is dropped in silence: a leg that cannot be priced is named back with the reason
+def _open():
+    return turn("open packers bears", None)["state"]
+
+
+def test_unpriceable_legs_are_named_back():
+    st = _open()
+    r = turn("Chicago Bears team total over 22.5", st)
+    assert 'I left out "Chicago Bears team total over 22.5"' in text_of(r) and "team total" in text_of(r)
+    r = turn("anytime TD Odunze", st)
+    assert 'I left out "anytime TD Odunze"' in text_of(r) and "anytime touchdowns" in text_of(r)
+    r = turn("Joe Schmo 5+ catches", st)
+    assert 'I left out "Joe Schmo 5+ catches"' in text_of(r)
+
+
+def test_part_of_a_message_skipped_is_said_but_the_rest_is_priced():
+    st = _open()
+    r = turn("Odunze 3+ catches, anytime TD Watson", st)
+    t = text_of(r)
+    assert 'I left out "anytime TD Watson"' in t
+    assert any(b["type"] == "legs" for b in r["blocks"])
+    assert 'I left out "Odunze' not in t
+
+
+def test_price_and_question_fragments_are_not_reported_as_skipped():
+    st = _open()
+    for msg in ("Odunze 3+ catches at +300", "I bet $20 at +400", "why?"):
+        assert "I left out" not in text_of(turn(msg, st))
+
+
+def test_nicknames_and_a_slip_still_find_the_team():
+    legs = T.parse_legs("Packrs +3", {"GB", "CHI"}, GAME)
+    assert legs and legs[0]["kind"] == "spread" and legs[0]["team"] == "GB"
+    assert T.alias_text("Niners -2.5", {"home": "Kansas City Chiefs", "away": "San Francisco 49ers"}) == "49ers -2.5"
