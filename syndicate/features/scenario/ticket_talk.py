@@ -609,6 +609,23 @@ def price_verdict(state: dict, j: float | None) -> dict | None:
 
 
 def talk(text: str, state: dict | None, offers: list[dict], story: dict, games: list[dict] | None = None, tap: str | None = None, leg: dict | None = None) -> dict:
+    """One turn, then, when the message says what the person placed, a note of it on the state (the answer itself is unchanged)."""
+    res = _talk(text, state, offers, story, games, tap, leg)
+    try:
+        st, t = res["state"], (text or "").strip()
+        if t and not tap and st.get("game") and PLACED_WORDS.search(t.lower()):
+            g = st["game"]
+            named = parse_legs(t, {g["home_abbr"], g["away_abbr"]}, g)
+            note = placed_ticket(st, t, t.lower(), named, offers)
+            if note:
+                bl = list(res["blocks"])
+                res["blocks"] = bl[:-1] + note + bl[-1:] if bl and bl[-1].get("type") == "buttons" else bl + note
+    except Exception:  # noqa: BLE001 -- a record note must never break an answer
+        pass
+    return res
+
+
+def _talk(text: str, state: dict | None, offers: list[dict], story: dict, games: list[dict] | None = None, tap: str | None = None, leg: dict | None = None) -> dict:
     """One turn. Returns {state, blocks}. `games` = [{event_id, home, away, home_abbr, away_abbr}] on the board."""
     st = json.loads(json.dumps(state)) if state else new_state()
     st["n"] = st.get("n", 0) + 1
@@ -769,6 +786,36 @@ def talk(text: str, state: dict | None, offers: list[dict], story: dict, games: 
     if intent == "add":
         add = next((l for l in st.get("pending", []) if l["id"] == tap), None)
     return {"state": st, "blocks": [{"type": "fallthrough"}]}
+
+
+PLACED_WORDS = re.compile(r"\b(i (?:placed|bet|took|played|got|have|put)|placed|just bet|just placed)\b")
+STAKE = re.compile(r"\$\s?(\d{1,5}(?:\.\d{1,2})?)|\b(\d{1,5}(?:\.\d{1,2})?)\s?(?:dollars|bucks)\b")
+
+
+def placed_ticket(st: dict, t: str, tl: str, named: list[dict], offers: list[dict]) -> list[dict] | None:
+    """'I bet the Burrow 2.5+ and Chase 60+ at +180, $20': the person says what they placed. Noted on the state (`placed`) so the page can keep it as a record
+    that is graded after the final; nothing here prices, places or sizes a bet. Needs placed words, a price and a dollar stake; anything less is today's answer."""
+    if not t or not PLACED_WORDS.search(tl) or not st.get("game"):
+        return None
+    sm = STAKE.search(tl)
+    price = st.get("price_seen")
+    if sm is None or price is None or not (named or st.get("legs")):
+        return None
+    stake = float(sm.group(1) or sm.group(2))
+    if stake <= 0 or stake > 10000:
+        return None
+    legs = [with_offer(l, offers, st["book"]) for l in named] if named else st["legs"]
+    if not legs:
+        return None
+    import hashlib
+    sig = "|".join(f"{l.get('player') or l.get('team')}:{l['stat']}:{l['side']}:{l['line']}" for l in legs)
+    prior = st.get("placed") or {}
+    boosted_ = bool(st.get("price_boosted"))
+    ref = prior["ref"] if prior.get("sig") == sig and prior.get("ref") else hashlib.sha1((sig + "|" + str(st["game"].get("event_id")) + "|" + str(st.get("n"))).encode()).hexdigest()[:16]
+    st["placed"] = {"legs": [dict(l) for l in legs], "price": price, "boosted": boosted_, "dec": dec_of(price), "stake": stake, "sig": sig, "ref": ref,
+                    **({"logged_key": prior["logged_key"]} if prior.get("sig") == sig and prior.get("logged_key") else {})}
+    what = " + ".join(leg_text(l) for l in legs)
+    return [{"type": "text", "text": f"Noted: {what} at {fmt_price(price)}{' with the boost' if boosted_ else ''}, ${stake:g}. It is kept as a record, not a recommendation, and graded leg by leg after the final. Nothing here places a bet."}]
 
 
 def merge_named(st: dict, newl: list[dict]) -> None:

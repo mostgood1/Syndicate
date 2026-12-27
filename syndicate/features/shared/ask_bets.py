@@ -27,6 +27,9 @@ from typing import Any, Mapping
 ASK_ID_PREFIX = "ask:"
 BOOKS = frozenset({"draftkings", "fanatics", "fanduel", "betmgm", "other"})
 ENV = "SYNDICATE_ASK_LOG_BETS"
+# a leg carries what the grader needs to settle it from the final box score: who/what/which side/which line, and the game
+LEG_KEYS = ("pick_id", "sport", "game_date", "american_price", "line_key", "label", "result",
+            "kind", "player", "team", "stat", "side", "line", "home", "away", "event_id")
 
 
 def enabled(root: Path | str | None = None) -> bool:
@@ -56,7 +59,7 @@ def bet_ref(*parts: Any) -> str:
 def record_placed_ask(*, sport: str, market: str, selection: str, price: Any, stake: Any, book: Any = "other", ref: str | None = None,
                       line_key: str | None = None, game_key: str | None = None, game_date: str | None = None, stage: str | None = None, score: Any = None,
                       boosted: bool = False, p_use: Any = None, legs: list[Mapping[str, Any]] | None = None, joint_p: Any = None,
-                      now: datetime | None = None, ledger_path: Any = None) -> dict[str, Any]:
+                      extra: Mapping[str, Any] | None = None, now: datetime | None = None, ledger_path: Any = None) -> dict[str, Any]:
     """Write one bet the person says they placed. Singles when `legs` is empty, a parlay ticket otherwise (each leg: pick_id, sport, game_date, american_price)."""
     from syndicate.features.shared.bet_slip import american_to_decimal   # the one converter Bet slip and the grader use
 
@@ -72,9 +75,10 @@ def record_placed_ask(*, sport: str, market: str, selection: str, price: Any, st
     pid = ASK_ID_PREFIX + (ref or str(uuid.uuid4()))
     pl.delete_prediction(pid, ledger_path=ledger_path)
     placed_at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    clean_legs = [{k: leg.get(k) for k in ("pick_id", "sport", "game_date", "american_price", "line_key", "label", "result") if leg.get(k) is not None} for leg in (legs or [])]
+    clean_legs = [{k: leg.get(k) for k in LEG_KEYS if leg.get(k) is not None} for leg in (legs or [])]
     snapshot = {"source": "ask", "line_key": line_key, "game_key": game_key, "game_date": game_date, "stage": stage, "score": score, "boosted": bool(boosted),
-                "book": book, "placed_at": placed_at, "joint_p": joint_p, **({"legs": clean_legs} if clean_legs else {})}
+                "book": book, "placed_at": placed_at, "joint_p": joint_p, **({"legs": clean_legs} if clean_legs else {}),
+                **{k: v for k, v in dict(extra or {}).items() if k not in ("source", "legs")}}
     p = _num(p_use) if not clean_legs else _num(joint_p)
     return pl.record_prediction(
         sport=sport, market=market, selection=selection, odds=int(float(price)), stake=round(st, 2), model_probability=p,

@@ -6,6 +6,7 @@ correlations (ticket_talk.corr_of), not treated as independent. Untested live: s
 State rides in the browser: {sport:'nfl_live', game, legs[], target, boost, price_seen, price_boosted, placed, n}."""
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 import time
@@ -620,6 +621,12 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     if lt and lt.get("line") is not None and not mkt:
         a, b = lt.get("over"), lt.get("under")
         mkt = {"line": lt["line"], "p_under": (implied_of(b) / (implied_of(a) + implied_of(b))) if a is not None and b is not None else 0.5, "source": "feed", "age_s": lt.get("age_s"), "book": lt.get("book")}
+    if bet.get("price") is not None and bet.get("stake") and bet.get("kind") and bet.get("line") is not None:
+        sig = f"{bet['kind']}:{bet.get('side') or 'under'}:{bet['line']}"
+        if bet.get("sig") != sig or not bet.get("ref"):
+            bet["ref"] = hashlib.sha1((sig + "|" + str((st.get("game") or {}).get("event_id")) + "|" + str(bet.get("price"))).encode()).hexdigest()[:16]
+            bet["sig"] = sig
+            bet.pop("logged_key", None)
     st["tbet"] = bet
     if not LT.available():
         return [{"type": "text", "text": "The totals tables are not loaded here, so I can't price a total."}]
@@ -822,8 +829,14 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
         dec = dec_of(pr["price"])
         plain = 1 + (dec - 1) / (1 + boost) if boosted else dec
         st.update(price_seen=pr["price"], price_boosted=boosted, boost=boost)
-        st["placed"] = {"legs": legs, "price": pr["price"], "boosted": boosted, "dec": dec, "last": [s["state"] for s in tn["statuses"]], "stake": pr.get("stake"),
-                        "score": {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"]}}
+        prior = st.get("placed") or {}
+        st["placed"] = {"legs": legs, "price": pr["price"], "boosted": boosted, "dec": dec, "last": [s["state"] for s in tn["statuses"]], "stake": pr.get("stake") or prior.get("stake"),
+                        "score": {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"]}, "joint": tn["joint"]}
+        sig = "|".join(f"{nk(l['player'])}:{l['stat']}:{l['side']}:{l['line']}" for l in legs)
+        st["placed"]["sig"] = sig
+        st["placed"]["ref"] = prior["ref"] if prior.get("sig") == sig and prior.get("ref") else hashlib.sha1((sig + "|" + str((st.get("game") or {}).get("event_id")) + "|" + str(st.get("n"))).encode()).hexdigest()[:16]
+        if prior.get("sig") == sig and prior.get("logged_key"):
+            st["placed"]["logged_key"] = prior["logged_key"]
         j = tn["joint"]
         bl, _ = legs_blocks(legs, w, idx)
         msg = f"Logged at {fmt_price(pr['price'])}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."
