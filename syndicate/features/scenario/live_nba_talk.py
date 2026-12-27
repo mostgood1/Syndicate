@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from syndicate.features.scenario.live_nba_sources import nk
+from syndicate.features.scenario import ask_log_nfl as ALN
 from syndicate.features.scenario import ask_phrases as AP
 from syndicate.features.scenario import hedge as HG
 
@@ -1002,7 +1003,7 @@ def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
         plan.append(f"Exit plan on ${stake:g} at {fmt_price(price)}: I'll say when a leg is made or lost" + (f"; the leg to watch is {leg_text(live[0][1])} ({pct(live[0][0])})" if live else "")
                     + f"; with one leg left I lead with the fair cash-out (about ${fair:,.0f} now) and the exact hedge on the same line; an offer under the fair number is a bad sell.")
     out = [{"type": "text", "text": head + (" " + note if note else "")}] + bl + (_rotation_facts(legs) if new else []) + [{"type": "text", "text": " ".join(lines)}] + [{"type": "text", "text": x} for x in plan] + [
-           {"type": "text", "text": "I'll keep following it here. Rate-based and untested; kept to be graded after the final."}, chips(("Status", "status"), ("Cash out?", "what is the cash out"))]
+           {"type": "text", "text": "I'll keep following it here. Rate-based and untested. " + ALN.saved_line()}, chips(("Status", "status"), ("Cash out?", "what is the cash out"))]
     return out, st, True
 
 

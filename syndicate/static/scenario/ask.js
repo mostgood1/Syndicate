@@ -97,7 +97,7 @@
       if (b.type === "text") chat.push({ who: "bot", text: localTimes(b.text) });
       else if (b.type === "verdict") chat.push({ who: "bot", text: b.text });
       else if (b.type === "legs") b.items.forEach(function (i) {
-        chat.push({ who: "bot", text: (i.lead ? i.lead + "\n" : "") + i.text + ": " + pc(i.p_ours) + (i.p_market != null ? " (books " + pc(i.p_market) + ")" : "") + (i.price != null ? "  " + money(i.price) + " " + (i.book || "") : "") + (i.disagree ? "  (check)" : "") });
+        chat.push({ who: "bot", text: (i.lead ? i.lead + "\n" : "") + i.text + ": " + pc(i.p_ours) + (i.p_market != null ? " (books " + pc(i.p_market) + ")" : "") + (i.price != null ? "  " + money(i.price) + " " + (i.book || "") + (i.pulled_min != null ? " (pulled " + i.pulled_min + " min ago)" : "") : "") + (i.disagree ? "  (check)" : "") });
       });
       else if (b.type === "detail") chat.push({ k: "detail", title: b.title, lines: b.lines });
       else if (b.type === "pick") { chat.push({ who: "bot", text: b.text, add: b.add }); }

@@ -9,6 +9,7 @@ A price the user says he SEES always wins over ours; a strong disagreement betwe
 """
 from __future__ import annotations
 
+from syndicate.features.scenario import ask_log_nfl as ALN
 import json
 import math
 import re
@@ -506,6 +507,9 @@ def with_offer(leg: dict, offers: list[dict], book: str) -> dict:
         o = next((x for x in offers if x["kind"] == "spread" and x.get("side") == want and x.get("line") is not None and abs(x["line"] - leg["line"]) < 0.01), None)
     if o and leg.get("price") is None:
         leg["price"], leg["book"] = best_price(o, book)
+        stamp = (o.get("asof") or {}).get(leg["book"])
+        if stamp:
+            leg["asof"] = stamp                      # the price is from a saved pull: its capture time travels with it
     return leg
 
 
@@ -866,7 +870,7 @@ def placed_ticket(st: dict, t: str, tl: str, named: list[dict], offers: list[dic
     st["placed"] = {"legs": [dict(l) for l in legs], "price": price, "boosted": boosted_, "dec": dec_of(price), "stake": stake, "sig": sig, "ref": ref,
                     **({"logged_key": prior["logged_key"]} if prior.get("sig") == sig and prior.get("logged_key") else {})}
     what = " + ".join(leg_text(l) for l in legs)
-    return [{"type": "text", "text": f"Noted: {what} at {fmt_price(price)}{' with the boost' if boosted_ else ''}, ${stake:g}. It is kept as a record, not a recommendation, and graded leg by leg after the final. Nothing here places a bet."}]
+    return [{"type": "text", "text": f"Noted: {what} at {fmt_price(price)}{' with the boost' if boosted_ else ''}, ${stake:g}. It is a record, not a recommendation. " + ALN.saved_line() + " Nothing here places a bet."}]
 
 
 def merge_named(st: dict, newl: list[dict]) -> None:
@@ -1005,10 +1009,23 @@ def lead_of(x: dict, story: dict | None = None, game: dict | None = None) -> str
     return leg_text(l)
 
 
+def pulled_minutes(stamp: str | None) -> int | None:
+    """Minutes since a saved pull was captured, or None when the price is not from one."""
+    from datetime import datetime, timezone
+
+    if not stamp:
+        return None
+    try:
+        d = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return max(0, round((datetime.now(timezone.utc) - (d if d.tzinfo else d.replace(tzinfo=timezone.utc))).total_seconds() / 60))
+
+
 def leg_row(x: dict, story: dict | None = None, game: dict | None = None) -> dict:
     l = x["leg"]
     return {"id": l["id"], "lead": lead_of(x, story, game), "text": leg_text(l), "p_ours": x["p_ours"], "p_market": x["p_market"], "price": l.get("price"), "book": l.get("book"),
-            "strength": x["strength"], "disagree": (x["p_market"] is not None and x["p_ours"] is not None and abs(x["p_ours"] - x["p_market"]) > DISAGREE)}
+            "pulled_min": pulled_minutes(l.get("asof")), "strength": x["strength"], "disagree": (x["p_market"] is not None and x["p_ours"] is not None and abs(x["p_ours"] - x["p_market"]) > DISAGREE)}
 
 
 def verdict_blocks(state: dict, j: float | None, offers: list[dict], force: bool = False, story: dict | None = None, fresh: bool = False) -> list[dict]:
