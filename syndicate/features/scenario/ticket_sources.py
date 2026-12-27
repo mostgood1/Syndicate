@@ -73,6 +73,18 @@ def _stat_of(market: str | None) -> str | None:
     return None
 
 
+def _own_spread_line(c: dict) -> float | None:
+    """The spread this pick carries, read from the sign in its own label ('Colts +9.5'). Candidate files written before 2026-12-26 put the AWAY
+    side's number in `line` for both sides, so the label is the one source that is right in old and new files; `line` is the fallback."""
+    m = re.search(r"([+-]\d+(?:\.\d+)?)\s*$", str(c.get("pick") or ""))
+    if m:
+        return float(m.group(1))
+    try:
+        return None if c.get("line") is None else float(c["line"])
+    except (TypeError, ValueError):
+        return None
+
+
 def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
     """Candidate rows for this game (matched by team names in the matchup), merged to one offer per leg with a price per book."""
     nicks = (game["home"].split()[-1].lower(), game["away"].split()[-1].lower())
@@ -94,9 +106,10 @@ def offers_for(game: dict, candidates: list[dict]) -> list[dict]:
         elif "total" in mk and side in ("over", "under") and not c.get("player"):
             key = ("total", side, c.get("line"))
             o = merged.setdefault(key, {"kind": "total", "side": side, "line": c.get("line"), "p_market": c.get("p_market"), "prices": {}})
-        elif "spread" in mk and not c.get("player") and side in ("home", "away") and c.get("line") is not None:
-            key = ("spread", side, c.get("line"))
-            o = merged.setdefault(key, {"kind": "spread", "side": side, "line": c.get("line"), "p_market": c.get("p_market"), "prices": {}})
+        elif "spread" in mk and not c.get("player") and side in ("home", "away") and _own_spread_line(c) is not None:
+            own = _own_spread_line(c)
+            key = ("spread", side, own)
+            o = merged.setdefault(key, {"kind": "spread", "side": side, "line": own, "p_market": c.get("p_market"), "prices": {}})
         elif mk in ("h2h", "moneyline") and not c.get("player"):
             team = game["home_abbr"] if side == "home" else game["away_abbr"] if side == "away" else None
             if not team:

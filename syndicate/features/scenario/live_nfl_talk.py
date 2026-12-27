@@ -6,6 +6,7 @@ correlations (ticket_talk.corr_of), not treated as independent. Untested live: s
 State rides in the browser: {sport:'nfl_live', game, legs[], target, boost, price_seen, price_boosted, placed, n}."""
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 import time
@@ -295,9 +296,16 @@ def understand(text: str, state: dict, w: dict | None) -> dict:
     if (state or {}).get("tbet") and (not (state or {}).get("legs") or re.search(r"\b(over|under|total|other side|opposite)\b", tl)) and not legs and re.search(r"\b(hedge|hedging|hedged|cash ?out|cashout|middle|get out|exit)\b", tl):
         om = re.search(r"\b(over|under|o|u)\s?(\d{2}(?:\.\d)?)\b", tl)
         return {"intent": "hedge", "price": price, "opp_line": float(om.group(2)) if om else None, "text": t}
+    if not (state or {}).get("tbet") and not legs and re.search(r"\b(hedge|hedging|cash ?out|cashout|get out of|middle)\b", tl) and not re.search(r"\b(under|over|o|u)\s?\d", tl):
+        return {"intent": "hedge_help", "text": t}
+    if not legs and not re.search(r"\\b(under|over|u|o)\\s?\\d", tl) and re.search(r"\b(what'?s|whats|what is|how'?s|how is|give me|show me|where'?s)\s+the\s+(total|line|over.?under|o/u|market|number)\b|\b(total|over.?under) (right )?now\b|^\s*(the )?total\??\s*$", tl):
+        return {"intent": "totals_view", "text": t}
     tot = parse_total(tl, state)
     if tot and not legs:
         return {"intent": "total", "text": t, "price": price, **tot}
+    sides = [l for l in TT.parse_legs(t, team_abbrs, game) if l["kind"] in ("spread", "side")]
+    if sides and not legs:
+        return {"intent": "game_side", "legs": sides, "price": price, "text": t}
     if AP.unpriced(tl):
         return {"intent": "no_price", "market": AP.unpriced(tl), "text": t}
     if re.match(r"^(tell me about|talk about|about)\b", tl) and not legs:
@@ -613,6 +621,12 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     if lt and lt.get("line") is not None and not mkt:
         a, b = lt.get("over"), lt.get("under")
         mkt = {"line": lt["line"], "p_under": (implied_of(b) / (implied_of(a) + implied_of(b))) if a is not None and b is not None else 0.5, "source": "feed", "age_s": lt.get("age_s"), "book": lt.get("book")}
+    if bet.get("price") is not None and bet.get("stake") and bet.get("kind") and bet.get("line") is not None:
+        sig = f"{bet['kind']}:{bet.get('side') or 'under'}:{bet['line']}"
+        if bet.get("sig") != sig or not bet.get("ref"):
+            bet["ref"] = hashlib.sha1((sig + "|" + str((st.get("game") or {}).get("event_id")) + "|" + str(bet.get("price"))).encode()).hexdigest()[:16]
+            bet["sig"] = sig
+            bet.pop("logged_key", None)
     st["tbet"] = bet
     if not LT.available():
         return [{"type": "text", "text": "The totals tables are not loaded here, so I can't price a total."}]
@@ -625,8 +639,9 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     if T is None:
         return [{"type": "text", "text": head + (" The first half is over." if kind == "h1" else " The game is over.") + f" It finished {score:g} in that span, so {label} " + ("won." if (score < line) == (side == "under") else "lost.")}]
     from_odds = (w.get("event") or {}).get("game_total")
-    total = float(bet.get("game_total") or from_odds or LT.DEFAULT_TOTAL)
-    source = "stated" if bet.get("game_total") else "odds" if from_odds else "assumed"
+    from_live = (((w.get("event") or {}).get("live_totals") or {}).get("g") or {}).get("line")      # the books' live full-game line: better than a made-up 47.5
+    total = float(bet.get("game_total") or from_odds or from_live or LT.DEFAULT_TOTAL)
+    source = "stated" if bet.get("game_total") else "odds" if from_odds else "live" if from_live else "assumed"
     sit = s.get("situation") or {}
     y2g = sit.get("yards_to_goal") if sit.get("poss") else None
     if T < LT.MIN_SECONDS:
@@ -672,7 +687,27 @@ def total_reply(intent: dict, st: dict, w: dict) -> list[dict]:
     other = 'over' if side == 'under' else 'under'
     out.append({"type": "text", "text": f"After it: if nothing happens, keep it ({pct(b_empty)}). If it scores a touchdown it falls to {pct(b_td)}: that is when a cash-out above about {pct(b_td)} of the payout is worth taking, or you add the {other} at the new line."})
     out += hedge_blocks(bet, intent, st, w, now, mkt, lt, newly, label, line, side)
-    out.append({"type": "text", "text": "The number uses past games at this clock and total only (field position changes how the drive ends, not the overall chance, which I measured and found adds almost nothing). " + LT.check_text() + (f" The game total is {total:g}" + (" (from our odds data)." if source == "odds" else " as you said." if source == "stated" else f": our odds data has no total for this game, so I assumed {total:g}. Tell me the real one ('total 44.5').") if True else "")})
+    out.append({"type": "text", "text": "The number uses past games at this clock and total only (field position changes how the drive ends, not the overall chance, which I measured and found adds almost nothing). " + LT.check_text() + (f" The game total is {total:g}" + (" (from our odds data)." if source == "odds" else " as you said." if source == "stated" else " (the books' live line, since we have no pregame total for this game)." if source == "live" else f": our odds data has no total for this game and no live line, so I assumed {total:g}. Tell me the real one ('total 44.5').") if True else "")})
+    return out
+
+
+def totals_view(w: dict) -> list[dict]:
+    """The live total lines the books have right now, per book with ages, and the pregame total. No bet needed: the line is the first thing to know."""
+    out = [{"type": "text", "text": game_line(w)}]
+    lts = (w.get("event") or {}).get("live_totals") or {}
+    pre = (w.get("event") or {}).get("game_total")
+    for kind, name in (("g", "Full game"), ("h1", "First half")):
+        lt = lts.get(kind)
+        if not lt:
+            out.append({"type": "text", "text": f"{name}: no fresh live line in our quotes right now." + (" The game is past that point." if kind == "h1" and int(w["state"].get("period") or 1) >= 3 else "")})
+            continue
+        rows = [b for b in lt.get("books") or [] if b.get("line") is not None and (b.get("age_s") is None or b["age_s"] <= 300)]
+        per = "; ".join(f"{b['book']} {b['line']:g} (o {fmt_price(b['over']) if b.get('over') is not None else '?'}, u {fmt_price(b['under']) if b.get('under') is not None else '?'}, {int(b['age_s'])} s old)" if b.get("age_s") is not None else f"{b['book']} {b['line']:g}" for b in rows[:5])
+        age = f", {int(lt['age_s'])} seconds old" if lt.get("age_s") is not None else ""
+        out.append({"type": "text", "text": f"{name}: live line {lt['line']:g} ({lt.get('book') or 'books'}{age})." + (f" By book: {per}." if per else "")})
+    if pre:
+        out.append({"type": "text", "text": f"Before the game the total was {pre:g}."})
+    out.append({"type": "text", "text": "Quotes reach us up to about a minute after a book posts them. Say 'under 55.5 at -110, $100' (or the over) and I'll price it and give the hedge and cash-out plan."})
     return out
 
 
@@ -689,6 +724,14 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
         return total_reply(intent, st, w), st, True
     if it == "no_price":
         return [{"type": "text", "text": AP.NO_PRICE_TEXT.format(m=intent["market"])}], st, True
+    if it == "totals_view":
+        return totals_view(w), st, True
+    if it == "hedge_help":
+        return [{"type": "text", "text": head + " Tell me the bet, its price and your stake, for example \"I have $125 on the under 47.5 at -110\", and I'll give hold, hedge and cash-out in dollars from the live score and the books' live line."}], st, True
+    if it == "game_side":
+        names = ", ".join(l.get("team_name") or l.get("team") or "that side" for l in intent["legs"][:2])
+        return ([{"type": "text", "text": head + f" I can't price a live spread or moneyline ({names}) yet: I have no live model for the side of a game, and no live spread quotes. What I can price now is the live game total, the first-half total and player props, and I can give the hedge and cash-out plan for a total you hold."}]
+                + totals_view(w)[1:3] + [chips(("Best live props", "best live props right now"), ("Game total", "what is the total"))]), st, True
 
     def built_stamp():
         return {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"], "period": w["state"].get("period"),
@@ -730,7 +773,8 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
             cand = sorted(w["players"].items(), key=lambda kv: -((kv[1].get("tgt") or 0) + (kv[1]["actual"].get("car") or 0)))
             keys = [k for k, p in cand if (p.get("tgt") or 0) >= 3 or (p["actual"].get("car") or 0) >= 5][:6]
             if len(keys) < 2:
-                return [{"type": "text", "text": head + " It is too early for a live ticket: nobody has enough catches or carries yet to price. Ask me again after a few drives, or I can build one before the game next time."}], st, True
+                return ([{"type": "text", "text": head + " I can't price a live ticket of player legs yet: nobody has enough catches or carries in this game to price. I also can't price a side (spread or moneyline) with a total live, because I have no live model for the side of a game."}]
+                        + totals_view(w)[1:3] + [{"type": "text", "text": "What I can do now: price the live game total or first-half total (say 'under 55.5 at -110'), or list props once a few drives are in. Before the game I can build the full ticket."}]), st, True
         if intent.get("target"):
             st["target"] = intent["target"]
         legs, note = choose_ticket(w, keys, None, st.get("target"), idx, pool=pool)
@@ -785,8 +829,14 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
         dec = dec_of(pr["price"])
         plain = 1 + (dec - 1) / (1 + boost) if boosted else dec
         st.update(price_seen=pr["price"], price_boosted=boosted, boost=boost)
-        st["placed"] = {"legs": legs, "price": pr["price"], "boosted": boosted, "dec": dec, "last": [s["state"] for s in tn["statuses"]], "stake": pr.get("stake"),
-                        "score": {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"]}}
+        prior = st.get("placed") or {}
+        st["placed"] = {"legs": legs, "price": pr["price"], "boosted": boosted, "dec": dec, "last": [s["state"] for s in tn["statuses"]], "stake": pr.get("stake") or prior.get("stake"),
+                        "score": {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"]}, "joint": tn["joint"]}
+        sig = "|".join(f"{nk(l['player'])}:{l['stat']}:{l['side']}:{l['line']}" for l in legs)
+        st["placed"]["sig"] = sig
+        st["placed"]["ref"] = prior["ref"] if prior.get("sig") == sig and prior.get("ref") else hashlib.sha1((sig + "|" + str((st.get("game") or {}).get("event_id")) + "|" + str(st.get("n"))).encode()).hexdigest()[:16]
+        if prior.get("sig") == sig and prior.get("logged_key"):
+            st["placed"]["logged_key"] = prior["logged_key"]
         j = tn["joint"]
         bl, _ = legs_blocks(legs, w, idx)
         msg = f"Logged at {fmt_price(pr['price'])}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."

@@ -1,0 +1,255 @@
+"""Signal-score LISTS: `top.json`, `games/<game key>.json` and `graded.json`, and what each bet still NEEDS to move up.
+
+Lane `signal-scoring` (Bet scoring owner), 2026-12-26. Contract: `.syndicate/signal_score_file_contract_2026-12-26.md`.
+Records only; nothing here places, sizes or holds a bet. Not a betting change. DEFAULT OFF (`SYNDICATE_SIGNAL_SCORE_LISTS`;
+absent = off; it also needs the counts writer's own switch for the shared pass, see `signal_score_counts.refresh_counts`).
+
+WHAT EACH BET CARRIES: `needs`, one entry per rule between it and the next stage, each `met | unmet | unknown` with the
+number behind it. A page answers "what is closest to moving up?" by sorting on `unmet_for_opportunity`. Today every line is
+`unmet` on "a proven signal" (the proven set is empty), so the rest of the list is what separates one line from another.
+
+Opportunity needs: has_sim, cell_not_a_measured_loser, two_or_more_books, fresh_quote, proven_signal.
+Place needs: opportunity, three_independent_families, mix_has_graded_record, price_gate (honest edge after fee >= 0),
+no_same_game_contradiction. The last two cannot be read from a population record, so they are `unknown`, never `met`.
+
+RANK IS A DISPLAY RANK, not a stage rule and not points: fewest unmet Opportunity needs, then most books quoting, then the
+chance used (capped at 0.90, so a lopsided -10000 alt line does not sit on top of a real choice). Price earns nothing.
+
+BOUNDED MEMORY: one streaming pass; per game only the best `GAME_CAP` raw records are kept, per cell only the best `TOP_N`.
+"""
+
+from __future__ import annotations
+
+import heapq
+import itertools
+import json
+import os
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from syndicate.features.shared import signal_score_counts as ssc
+
+ENV_FLAG = "SYNDICATE_SIGNAL_SCORE_LISTS"
+TOP_N = 10
+PER_GAME_TOP = 3
+GAME_CAP = 100  # contract allows 200; 100 keeps a full Saturday's files under ~25 MB (measured, see the PR)
+RANK_CAP_P = 0.90
+_KEEP = ("k", "sport", "kind", "gs", "mp", "fp", "bq", "vc", "ba", "px", "bk", "t", "ct", "ht", "at", "n2")
+_ON = frozenset({"1", "true", "on", "yes"})
+
+_FAMILY = (("rebound", "rebounding"), ("assist", "assists"), ("point", "scoring"), ("total", "total"), ("spread", "spread"),
+           ("h2h", "moneyline"), ("moneyline", "moneyline"), ("three", "threes"), ("pass", "passing"), ("rush", "rushing"),
+           ("rec", "receiving"), ("goal", "scoring"), ("shot", "shots"), ("save", "saves"))
+
+
+def lists_enabled() -> bool:
+    return str(os.environ.get(ENV_FLAG) or "").strip().lower() in _ON
+
+
+def _slug(value: Any) -> str:
+    return "".join(c if c.isalnum() else "_" for c in str(value or "").lower()).strip("_")
+
+
+def _family(market: str) -> str:
+    m = str(market or "").lower()
+    return next((f for k, f in _FAMILY if k in m), "other")
+
+
+def _need(name: str, status: str, **detail: Any) -> dict[str, Any]:
+    return {"need": name, "status": status, **detail}
+
+
+def needs_for(rec: Mapping[str, Any], phase: str, *, proven: bool = False) -> dict[str, Any]:
+    """The rules between this line and the next two stages. `unknown` is never counted as met."""
+    bq = rec.get("bq")
+    age = rec.get("ba")
+    limit = ssc.STALE_AFTER_S.get(phase, 1800)
+    opp = [
+        _need("has_sim", "met" if rec.get("mp") is not None else "unmet", sim_p=rec.get("mp")),
+        _need("cell_not_a_measured_loser", "unmet" if str(rec.get("vc") or "").lower() == ssc.LOSES else "met", verdict=rec.get("vc")),
+        _need("two_or_more_books", "met" if (bq or 0) >= 2 else "unmet", books=bq),
+        _need("fresh_quote", "unknown" if age is None else ("met" if age <= limit else "unmet"), age_s=age, limit_s=limit),
+        _need("proven_signal", "met" if proven else "unmet", detail="no signal has beaten the market's own chance on unseen games"),
+    ]
+    place = [
+        _need("opportunity", "unmet"),
+        _need("three_independent_families", "unmet"),
+        _need("mix_has_graded_record", "unmet"),
+        _need("price_gate", "unknown", fee_net_ev_pct=rec.get("n2")),
+        _need("no_same_game_contradiction", "unknown"),
+    ]
+    return {"opportunity": opp, "place": place, "unmet_for_opportunity": sum(1 for n in opp if n["status"] == "unmet")}
+
+
+def line_object(rec: Mapping[str, Any], date: str, idmap: Mapping[str, Mapping[str, str]] | None = None, *, proven: bool = False) -> dict[str, Any] | None:
+    from syndicate.features.shared.opportunity_population_ledger import parse_population_key
+
+    kp = parse_population_key(str(rec.get("k") or ""))
+    if not kp:
+        return None
+    phase = ssc._phase(rec)
+    ct = str(rec.get("ct") or "")
+    game_key = f"{rec.get('sport')}|{ct[:10] or date}|{_slug(rec.get('at'))}@{_slug(rec.get('ht'))}"
+    p_mkt = rec.get("fp") if (rec.get("bq") or 0) >= 2 else None
+    row = (idmap or {}).get(kp["event_id"]) or {}
+    player = kp.get("player_name") or None
+    side_team = rec.get("ht") if kp["side"] == "home" else (rec.get("at") if kp["side"] == "away" else None)
+    label = " ".join(str(x) for x in (player or side_team, kp["market"], kp["side"], "" if kp["line"] is None else f"{kp['line']:g}") if x)
+    needs = needs_for(rec, phase, proven=proven)
+    return {
+        "key": rec["k"], "event_id": kp["event_id"], "game_key": game_key, "box_game_id": row.get("espn_id") or None,
+        "kalshi_milestone_id": row.get("kalshi_milestone_id") or None, "sport": rec.get("sport"), "phase": phase, "type": ssc._kind(rec),
+        "market": kp["market"], "stat": kp["market"], "player": player, "line": kp["line"], "side": kp["side"], "label": label,
+        "graded_id": f"{rec.get('sport')}|{rec['k']}|{phase}",
+        "stage": "all", "score": None if p_mkt is None else round(100 * p_mkt, 1), "uncertainty": None,
+        "p_market": p_mkt, "p_use": p_mkt, "p_signals_only": None, "thresholds": {"opportunity": None, "place": None},
+        "best_price": rec.get("px"), "best_book": rec.get("bk"), "book_updated_at": None, "book_updated_at_basis": "capture",
+        "prices": [{"book": rec.get("bk"), "price": rec.get("px"), "updated_at": rec.get("t"), "updated_at_basis": "capture"}],
+        "fee_net_ev_pct": rec.get("n2"), "honest_edge_pct": None, "worst_price_to_take": None, "price_gate": "unknown",
+        "reason_code": "no_proven_signal" if not proven else "fewer_than_3_families",
+        "reason_numbers": {"sim_p": rec.get("mp"), "market_p": p_mkt, "books_quoting": rec.get("bq")},
+        "signals": [], "needs": needs, "unmet_for_opportunity": needs["unmet_for_opportunity"],
+        "missing": [{"what": n["need"], "effect": "blocks Opportunity"} for n in needs["opportunity"] if n["status"] == "unmet"],
+        "drop_if": [{"condition": "quote_older_than_s", "value": ssc.STALE_AFTER_S.get(phase, 1800)}], "disqualifiers": [],
+        "live": None if phase != "live" else {"score_home": None, "score_away": None, "period": None, "clock": None, "possession": None, "as_of": None, "age_s": None, "source": "none"},
+        "exit": {"even_out_price": None, "trigger": None},
+        "prev_stage": None, "stage_changed_at": rec.get("t"),
+        "correlation_group": f"{game_key}:{_family(kp['market'])}",
+    }
+
+
+def rank_key(rec: Mapping[str, Any], phase: str) -> tuple:
+    """Smaller sorts first. Display rank only (see the module docstring)."""
+    n = needs_for(rec, phase)["unmet_for_opportunity"]
+    p = rec.get("fp") if (rec.get("bq") or 0) >= 2 else None
+    return (n, -(rec.get("bq") or 0), -(min(p, RANK_CAP_P) if p is not None else -1.0))
+
+
+class ListsBuilder:
+    """One streaming pass: feed every record, then `.files()`."""
+
+    def __init__(self, date: str, *, idmap: Mapping[str, Mapping[str, str]] | None = None, proven: bool = False):
+        self.date, self.idmap, self.proven = date, idmap or {}, proven
+        self._seen: set[tuple[str, str, str]] = set()
+        self._n = itertools.count()
+        self._cell: dict[tuple[str, str, str], list] = defaultdict(list)
+        self._game: dict[str, list] = defaultdict(list)
+        self.lines = 0
+
+    def add(self, rec: Mapping[str, Any]) -> None:
+        k, sport = str(rec.get("k") or ""), str(rec.get("sport") or "").strip().lower()
+        if not k or not sport:
+            return
+        phase = ssc._phase(rec)
+        ident = (sport, phase, k)
+        if ident in self._seen:
+            return
+        self._seen.add(ident)
+        self.lines += 1
+        rk = rank_key(rec, phase)
+        in_game_file = (rec.get("bq") or 0) >= 2
+        item = (tuple(-x for x in rk), next(self._n), phase, {f: rec.get(f) for f in _KEEP})  # max-heap on the negated rank: the worst is popped
+        targets = [(self._cell[(sport, phase, ssc._kind(rec))], TOP_N)]
+        if in_game_file:
+            targets.append((self._game[self._gk(rec, sport)], GAME_CAP))
+        for heap, cap in targets:
+            if len(heap) < cap:
+                heapq.heappush(heap, item)
+            elif item[0] > heap[0][0]:
+                heapq.heapreplace(heap, item)
+
+    def _gk(self, rec: Mapping[str, Any], sport: str) -> str:
+        return f"{sport}|{str(rec.get('ct') or '')[:10] or self.date}|{_slug(rec.get('at'))}@{_slug(rec.get('ht'))}"
+
+    def _objs(self, heap: list, cap: int) -> list[dict[str, Any]]:
+        out = []
+        for item in sorted(heap, key=lambda it: it[0], reverse=True)[:cap]:
+            o = line_object(item[3], self.date, self.idmap, proven=self.proven)
+            if o:
+                out.append(o)
+        return out
+
+    def files(self, now: datetime | None = None, graded: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        meta = {"schema": ssc.SCHEMA, "updated_at": stamp, "model_version": ssc.MODEL_VERSION, "stale_after_s": dict(ssc.STALE_AFTER_S)}
+        lists = [{"sport": s, "phase": p, "type": t, "stage": "all", "rank_basis": "fewest unmet Opportunity needs, then most books, then chance used (capped 0.90)",
+                  "items": self._objs(h, TOP_N)} for (s, p, t), h in sorted(self._cell.items())]
+        for stage, code in (("opportunity", "no_proven_signal"), ("place", "no_opportunity")):
+            lists.append({"sport": "all", "phase": "all", "type": "all", "stage": stage, "items": [], "empty_because": code, "empty_text": ssc.REASON_TEXT[code]})
+        per_game = {}
+        games = {}
+        for gk, heap in self._game.items():
+            objs = self._objs(heap, GAME_CAP)
+            if objs:
+                per_game[gk] = objs[:PER_GAME_TOP]
+                games[gk] = {**meta, "game_key": gk, "live": None, "lines": objs, "truncated": len(heap) >= GAME_CAP, "total_lines": len(heap),
+                             "game_script": {"numbers": {"market_total": None, "market_spread": None, "sim_margin": None, "sim_total": None, "pace": None}, "codes": []}}
+        return {"top": {**meta, "lists": lists, "per_game": per_game}, "games": games,
+                "graded": {**meta, **(graded or default_graded())}}
+
+
+def default_graded() -> dict[str, Any]:
+    stages = [{"stage": s, "population": p, "n": 0, "wins": 0, "losses": 0, "roi_pct": None, "ci_95": None, "n_games": 0}
+              for s in ("opportunity", "place") for p in ("recommended", "logged", "logged_parlay")]
+    return {"stages": stages, "note": "no stage has a graded record yet (no proven signal)"}
+
+
+def graded_with_asks(*, ledger_path: Any = None) -> dict[str, Any]:
+    """Default graded body with Ask's logged singles and parlays filled from the manual ledger (counts, hit rates, ROI only)."""
+    body = default_graded()
+    try:
+        from syndicate.features.shared import ask_parlay_grade as apg
+
+        body["asks"] = apg.summarize(apg.ask_records(ledger_path=ledger_path), apg.slip_resolver())
+    except Exception as exc:
+        body["asks"] = {"error": f"{type(exc).__name__}"}
+    return body
+
+
+def write_json(path: Path, doc: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + f".tmp{os.getpid()}")
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(doc, handle, sort_keys=True, separators=(",", ":"), default=str)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, path)
+
+
+def write_files(files: Mapping[str, Any], root: Path | str) -> dict[str, int]:
+    base = Path(root) / ssc.SUBDIR
+    write_json(base / "top.json", files["top"])
+    write_json(base / "graded.json", files["graded"])
+    keep = set()
+    for gk, doc in files["games"].items():
+        name = _slug(gk) + ".json"
+        keep.add(name)
+        write_json(base / "games" / name, doc)
+    removed = 0
+    folder = base / "games"
+    if folder.exists():  # a game that left the board leaves the folder, so it never shows a stale file
+        for p in folder.glob("*.json"):
+            if p.name not in keep:
+                p.unlink(missing_ok=True)
+                removed += 1
+    return {"games_written": len(keep), "games_removed": removed}
+
+
+def load_game_id_map(path: str | None = None) -> dict[str, dict[str, str]]:
+    """`game_id_map.csv` (missing-data thread): only rows whose odds match is `certain`, keyed by odds event id. Missing file = {}."""
+    import csv
+
+    path = path or os.environ.get("SYNDICATE_GAME_ID_MAP") or ""
+    out: dict[str, dict[str, str]] = {}
+    try:
+        if path and os.path.exists(path):
+            with open(path, newline="", encoding="utf-8") as fh:
+                for r in csv.DictReader(fh):
+                    if r.get("odds_event_id") and r.get("match_odds") == "certain":
+                        out[r["odds_event_id"]] = r
+    except Exception:
+        return {}
+    return out

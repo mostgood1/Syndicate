@@ -353,7 +353,44 @@ def _nba_talk(body: dict, text: str, tap: str | None, state: dict | None):
         _log({"v": 1, "kind": "ask_talk_nba", "at": datetime.now(timezone.utc).isoformat(), "text": text, "event": (st2.get("game") or {}).get("event_id"), "state": w["state"],
               "legs": [{"player": l["player"], "stat": l["stat"], "side": l["side"], "line": l["line"], "p": s["p"], "need": s["need"]} for l, s in zip(st2["legs"], tn["statuses"])],
               "joint": tn["joint"], "price": st2.get("price_seen"), "boosted": st2.get("price_boosted"), "box": w["has_box"]})
+    _sync_ticket_log(st2)
     return {"state": st2, "blocks": blocks}, ok
+
+
+def _sync_ticket_log(st: dict) -> None:
+    """Write what the person said they placed, cashed out or hedged to the one manual ledger, once each (the state carries what was already written). Off unless
+    scenario/ask_log_bets.json; record only. Never raises."""
+    if (st or {}).get("sport") in ("nfl_live", "nfl"):
+        from syndicate.features.scenario import ask_log_nfl as ALN
+        ALN.sync(st, _funnel_root())
+        return
+    try:
+        from syndicate.features.shared import ask_bets as AB
+        root = _funnel_root()
+        pl = (st or {}).get("placed")
+        if not pl or not AB.enabled(root) or not pl.get("stake") or not pl.get("dec") or not pl.get("ref"):
+            return
+        ev = (st.get("game") or {})
+        legs = pl.get("legs") or []
+        key = [pl.get("price"), pl.get("stake"), bool(pl.get("boosted"))]
+        if pl.get("logged_key") != key:
+            names = {"pts": "points", "reb": "rebounds", "ast": "assists"}
+            sel = " + ".join(f"{l['player']} {l['side']} {l['line']:g} {names.get(l['stat'], l['stat'])}" for l in legs)
+            AB.record_placed_ask(sport="nba", market="parlay" if len(legs) > 1 else "player_prop", selection=sel, price=pl["price"], stake=pl["stake"], book="other", ref=pl["ref"],
+                                 game_key=str(ev.get("event_id") or "") or None, game_date=datetime.now(timezone.utc).strftime("%Y-%m-%d"), boosted=bool(pl.get("boosted")),
+                                 joint_p=pl.get("joint"), legs=[{"label": f"{l['player']} {l['side']} {l['line']:g} {names.get(l['stat'], l['stat'])}", "sport": "nba",
+                                                                        "game_date": datetime.now(timezone.utc).strftime("%Y-%m-%d")} for l in legs])
+            pl["logged_key"] = key
+        for h in pl.get("hedges") or []:
+            if not h.get("logged"):
+                AB.record_hedge(ref=pl["ref"], n=h["n"], side=h["side"], line=h["line"], player=h.get("player"), stake=h["stake"], price=h["price"])
+                h["logged"] = True
+        ex = pl.get("exit")
+        if ex and not pl.get("exit_logged"):
+            AB.record_cashout(ref=pl["ref"], amount=ex["amount"])
+            pl["exit_logged"] = True
+    except Exception as exc:  # noqa: BLE001 -- the record must never break an answer
+        print(f"ASK_TICKET_LOG_FAILED {type(exc).__name__}: {exc}", flush=True)
 
 
 def _nfl_box_games() -> list[dict]:
@@ -390,6 +427,49 @@ def _nfl_live_game(text: str, state: dict | None) -> dict | None:
         if all(f" {n.split()[-1].lower()} " in t for n in (g["home"], g["away"])):
             return g
     return None
+
+
+def ncaab_enabled() -> bool:
+    """Live college basketball totals in Ask. Default off: `scenario/ask_ncaab.json` {"on": true} wins when present, else SYNDICATE_ASK_NCAAB=on."""
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        f = json.loads((Path(data_root()) / "scenario" / "ask_ncaab.json").read_text(encoding="utf-8"))
+        if isinstance(f, dict) and "on" in f:
+            return bool(f["on"])
+    except Exception:  # noqa: BLE001
+        pass
+    return str(os.environ.get("SYNDICATE_ASK_NCAAB", "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _ncaab_box_games() -> list[dict]:
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        doc = json.loads((Path(data_root()) / "scenario" / "live_box_ncaab.json").read_text(encoding="utf-8"))
+        return [{**g, "event_id": eid} for eid, g in (doc.get("games") or {}).items()]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _ncaab_talk(text: str, state: dict | None):
+    """A college total question on a game that is on now. Returns a response dict, or None when the message is not about a live college game."""
+    from syndicate.features.scenario import ncaab_talk as NC
+    from syndicate.features.scenario import ncaab_totals as NT
+    games = [g for g in _ncaab_box_games() if g.get("state") == "in" and not g.get("final")]
+    open_id = ((state or {}).get("game") or {}).get("event_id") if (state or {}).get("sport") == "ncaab_live" else None
+    g = next((x for x in _ncaab_box_games() if x["event_id"] == open_id), None) if open_id else None
+    if g is None and text:
+        hits = NC.find_games(text, games)
+        if len(hits) == 1:
+            g = hits[0]
+        elif len(hits) > 1:
+            return {"state": state, "blocks": [{"type": "text", "text": "Which game?"}, {"type": "buttons", "items": [{"label": f"{x['away']} @ {x['home']}", "turn": f"{NC.nick(x['home'])} {NC.nick(x['away'])} what is the total"} for x in hits[:6]]}]}
+        elif games and re.search(r"\b(college|ncaab|cbb|ncaa)\b", text.lower()) and re.search(r"\b(total|1h|first half|over|under)\b", text.lower()):
+            return {"state": state, "blocks": [{"type": "text", "text": "Which college game?"}, {"type": "buttons", "items": [{"label": f"{x['away']} @ {x['home']}", "turn": f"{NC.nick(x['home'])} {NC.nick(x['away'])} what is the total"} for x in games[:6]]}]}
+    if g is None:
+        return None
+    from syndicate.features.shared.refresh_state_store import data_root
+    model = NT.load_model(data_root())
+    return NC.reply(text, state, g, _live_total_lines(g["event_id"]), model)
 
 
 def _live_total_lines(event_id: str) -> dict:
@@ -456,6 +536,8 @@ def _nfl_game_total(game: dict) -> float | None:
         from syndicate.features.scenario import ticket_sources as S
         names = {str(game.get("home") or "").split()[-1].lower(), str(game.get("away") or "").split()[-1].lower()}
         g = next((x for x in S.games_from_board(_board_games("nfl")) if {x["home"].split()[-1].lower(), x["away"].split()[-1].lower()} == names), None)
+        if not g and game.get("home") and game.get("away"):       # a game that has started can drop off the pregame board: the candidates still carry its total
+            g = {"event_id": game.get("event_id"), "home": game["home"], "away": game["away"], "home_abbr": S.ABBR.get(game["home"]), "away_abbr": S.ABBR.get(game["away"])}
         if not g:
             return None
         t = S.story_for(g, S.offers_for(g, _candidates("nfl"))).get("game_total")
@@ -487,6 +569,7 @@ def _nfl_live_talk(game: dict, text: str, tap: str | None, state: dict | None):
         _log({"v": 1, "kind": "ask_talk_nfl_live", "at": datetime.now(timezone.utc).isoformat(), "text": text, "event": ev["event_id"], "state": w["state"],
               "legs": [{"player": l["player"], "stat": l["stat"], "side": l["side"], "line": l["line"], "p": s["p"]} for l, s in zip(st2["legs"], tn["statuses"])],
               "joint": tn["joint"], "indep": tn["indep"], "price": st2.get("price_seen"), "boosted": st2.get("price_boosted")})
+    _sync_ticket_log(st2)
     return {"state": st2, "blocks": blocks}, ok
 
 
@@ -536,6 +619,44 @@ def ask_funnel_bet():
     return jsonify({"ok": True, "enabled": True, "blocks": F.bet_blocks(line, unproven=bool(ov.get("unproven", True)))})
 
 
+@scenario_bp.route("/api/ask/funnel/stages", methods=["POST"])
+def ask_funnel_stages():
+    """The current stage of each bet the page is watching: [{key, game_key}] -> {key: {stage, stage_changed_at}}. Reads the same small files."""
+    from syndicate.features.scenario import funnel as F
+    root = _funnel_root()
+    if not F.enabled(root):
+        return jsonify({"ok": True, "enabled": False})
+    out = {}
+    for it in (request.get_json(silent=True) or {}).get("watch", [])[:20]:
+        ln = F.find_line(root, str(it.get("key") or "")[:300], str(it.get("game_key") or "")[:200] or None)
+        if ln:
+            out[it["key"]] = {"stage": ln.get("stage"), "stage_changed_at": ln.get("stage_changed_at"), "label": F.plain_label(ln)}
+    return jsonify({"ok": True, "enabled": True, "stages": out})
+
+
+@scenario_bp.route("/api/ask/funnel/log", methods=["POST"])
+def ask_funnel_log():
+    """The person says they placed this bet: write it to the one manual ledger (id ask:<ref>) with its line key. Record only; off unless scenario/ask_log_bets.json."""
+    from syndicate.features.scenario import funnel as F
+    from syndicate.features.shared import ask_bets as AB
+    root = _funnel_root()
+    if not (F.enabled(root) and AB.enabled(root)):
+        return jsonify({"ok": True, "enabled": False})
+    b = request.get_json(silent=True) or {}
+    ln = F.find_line(root, str(b.get("key") or "")[:300], str(b.get("game_key") or "")[:200] or None)
+    if ln is None:
+        return jsonify({"ok": True, "enabled": True, "blocks": [{"type": "text", "text": "That bet is no longer on the scored list, so I can't log it against a line."}]})
+    gk = str(ln.get("game_key") or "")
+    try:
+        AB.record_placed_ask(sport=ln.get("sport") or "", market=ln.get("market") or "", selection=F.plain_label(ln), price=b.get("price"), stake=b.get("stake"),
+                             book=b.get("book") or ln.get("best_book") or "other", ref=str(b.get("ref") or "")[:40] or None, line_key=ln.get("key"), game_key=gk or None,
+                             game_date=gk.split("|")[1] if gk.count("|") >= 1 else None, stage=ln.get("stage"), score=ln.get("score"),
+                             p_use=ln.get("p_use") if ln.get("p_use") is not None else ln.get("p_market"))
+    except ValueError as exc:
+        return jsonify({"ok": True, "enabled": True, "blocks": [{"type": "text", "text": f"I did not log it: {exc}."}]})
+    return jsonify({"ok": True, "enabled": True, "blocks": [{"type": "text", "text": f"Logged: {F.plain_label(ln)} at {F.price_text(int(float(b.get('price'))))}, ${float(b['stake']):g}. It is on the {F.STAGE_NAME.get(ln.get('stage'), ln.get('stage'))} list now, and I will tell you here if that changes. Logging does not change what the app bets."}]})
+
+
 @scenario_bp.route("/api/ask/talk", methods=["POST"])
 def ask_talk():
     if not talk_enabled():
@@ -567,6 +688,15 @@ def ask_talk():
                 _log_miss("ask_talk_error", text, state, {"error": f"{type(exc).__name__}: {exc}", "sport": "nfl_live"})
                 return jsonify({"ok": False, "error": "The live conversation hit an error; nothing was priced."}), 500
             return jsonify({"ok": True, "enabled": True, **res})
+    if ncaab_enabled() and not tap and ((state or {}).get("sport") == "ncaab_live" or (text and (state or {}).get("sport") not in ("nba", "nfl_live") and not _is_nba_message(text, state))):
+        try:
+            res = _ncaab_talk(text, state)
+        except Exception as exc:  # noqa: BLE001
+            print(f"ASK_TALK_NCAAB_FAILED {type(exc).__name__}: {exc}", flush=True)
+            _log_miss("ask_talk_error", text, state, {"error": f"{type(exc).__name__}: {exc}", "sport": "ncaab_live"})
+            return jsonify({"ok": False, "error": "The college conversation hit an error; nothing was priced."}), 500
+        if res is not None:
+            return jsonify({"ok": True, "enabled": True, **res})
     if _is_nba_message(text, state) or (state or {}).get("sport") == "nba":
         try:
             res, ok = _nba_talk(body, text, tap, state)
@@ -589,6 +719,7 @@ def ask_talk():
         return jsonify({"ok": False, "error": "The ticket conversation hit an error; nothing was priced."}), 500
     if res["blocks"] and res["blocks"][0].get("type") == "fallthrough" and text:
         _log_miss("ask_talk_fallthrough", text, state)
+    _sync_ticket_log(res["state"])
     _log({"v": 1, "kind": "ask_talk", "at": datetime.now(timezone.utc).isoformat(), "text": text, "tap": tap, "legs": [l.get("id") for l in (res["state"].get("legs") or [])],
           "price_seen": res["state"].get("price_seen"), "game": (res["state"].get("game") or {}).get("event_id")})
     return jsonify({"ok": True, "enabled": True, **res})
