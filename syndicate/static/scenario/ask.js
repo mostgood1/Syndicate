@@ -45,9 +45,9 @@
       (b.top_picks || []).forEach(function (k) { var d = el("div", "row"); d.appendChild(el("span", "teams", k.selection || "Pick")); if (k.why) d.appendChild(el("span", "muted", k.why)); c.appendChild(d); });
     } else {
       var s = p && (p.summary || p.message || (p.structured_response && p.structured_response.summary));
-      c.appendChild(el("div", null, s || "No answer came back for that question."));
+      c.appendChild(el("div", null, s || "I couldn't answer that one. Tap Build a ticket, or name a game (for example: Browns Ravens)."));
     }
-    if (p && p.as_of) c.appendChild(el("div", "muted", "Data as of " + p.as_of));
+    if (p && p.as_of && (b || (p.summary || p.message))) c.appendChild(el("div", "muted", "Data as of " + p.as_of));
     var cl = el("a", "back", "Charts and full edge list"); cl.href = "/syndicate?view=classic"; c.appendChild(cl);   // the old page, until its charts and edge list move into /ask
     closeBtn(out, c); out.appendChild(c);
   }
@@ -138,7 +138,7 @@
       talkOn = true;
       var fall = r.blocks.length === 1 && r.blocks[0].type === "fallthrough";
       if (fall) { if (chat.length && chat[chat.length - 1].who === "me") chat.pop(); paint(); return null; }
-      tstate = r.state; addBlocks(r.blocks); save(); paint();
+      tstate = r.state; addBlocks(r.blocks); save(); paint(); $("aqOut").textContent = "";   // the chat answered: drop a stale old-engine panel
       if (followable() && !follower) startFollow();
       return true;
     }).catch(function () { wait.remove(); return null; });

@@ -98,6 +98,23 @@ def team_nick(game: dict, abbr: str) -> str:
     return (game["home"] if abbr == game["home_abbr"] else game["away"]).split()[-1]
 
 
+def injury_note(tf: dict) -> str:
+    """'No key players on the injury report' is only true when the injury data is loaded and covers the league. The 12-27 file (built 12-25) listed injuries for 2 of 32
+    teams, so an empty list meant 'not loaded', not 'healthy'. Say which."""
+    teams = tf.get("teams") or {}
+    listed = sum(1 for v in teams.values() if v.get("injuries"))
+    built = str(tf.get("built") or "")[:10]
+    age_days = None
+    try:
+        from datetime import datetime, timezone
+        age_days = (datetime.now(timezone.utc) - datetime.fromisoformat(str(tf.get("built")).replace("Z", "+00:00"))).total_seconds() / 86400
+    except (TypeError, ValueError):
+        pass
+    if listed < 8 or (age_days is not None and age_days > 3):
+        return f"Injuries: I have no usable injury data for this game (the file was built {built or 'on an unknown date'} and lists key injuries for only {listed} of {len(teams) or 32} teams), so check the injury report yourself."
+    return "No key players on the injury report."
+
+
 def story_text(game: dict, story: dict) -> list[str]:
     """Two or three sentences on the game we expect: market, the two run games and pass games against each other's defenses, how a trailing team
     plays, weather and the key injuries. Every number comes from team_form (last 6 games) or the market."""
@@ -126,7 +143,7 @@ def story_text(game: dict, story: dict) -> list[str]:
         wind = wx.get("wind") if isinstance(wx.get("wind"), (int, float)) and not math.isnan(wx["wind"]) else None
         wxs = ((roof or "roof not listed") + (f", {wind:g} mph wind" if wind is not None else ", no forecast loaded")) if wx and (roof or wind is not None) else "weather not loaded"
         inj = [f"{x['name']} ({x['status'].lower()}, {x['usage']})" for t in (a, h) for x in teams[t].get("injuries", [])][:4]
-        tail = f"League passing climbs from {pct(le)} when leading by a score or more to {pct(tr)} when trailing by 8+, so a team behind throws more. Weather: {wxs}. " + ("Key injuries on the report: " + ", ".join(inj) + "." if inj else "No key players on the injury report.")
+        tail = f"League passing climbs from {pct(le)} when leading by a score or more to {pct(tr)} when trailing by 8+, so a team behind throws more. Weather: {wxs}. " + ("Key injuries on the report: " + ", ".join(inj) + "." if inj else injury_note(tf))
         out.append(tail)
     return out
 
@@ -484,6 +501,9 @@ def with_offer(leg: dict, offers: list[dict], book: str) -> dict:
     if "id" not in leg:
         leg["id"] = f"{leg['kind']}:{nk(leg.get('player') or leg.get('team') or '')}:{leg.get('stat')}:{leg['side']}".replace(" ", "_")
     o = market_for(leg, offers)
+    if o is None and leg.get("kind") == "spread" and leg.get("line") is not None:
+        want = "home" if leg.get("home") else "away"       # a spread offer is keyed home/away at its own line; the leg says "cover"
+        o = next((x for x in offers if x["kind"] == "spread" and x.get("side") == want and x.get("line") is not None and abs(x["line"] - leg["line"]) < 0.01), None)
     if o and leg.get("price") is None:
         leg["price"], leg["book"] = best_price(o, book)
     return leg
@@ -544,7 +564,38 @@ def opening_legs(game: dict, offers: list[dict], book: str, n: int = 3) -> list[
         chosen.append(leg)
         if len(chosen) == n:
             break
+    if not chosen:                               # no prop passed (few quoted, or none we trust) (few quoted, or none we trust): fill with the game's priced main lines, stated as the books' own chance
+        chosen += game_line_legs(game, offers, book, min(n, 2))
     return chosen
+
+
+def game_line_legs(game: dict, offers: list[dict], book: str, k: int) -> list[dict]:
+    """The game's main total and spread as legs, each with a DraftKings/Fanatics price. Only offers that carry a price; the side with the higher consensus chance.
+    These legs are the books' number, no better (the verdict says so); they exist so a game with no priced props still opens a real ticket."""
+    out: list[dict] = []
+    tot = [o for o in offers if o["kind"] == "total" and o.get("line") is not None and o.get("p_market") is not None and o.get("prices")]
+    if tot and k > 0:
+        lines: dict[float, list[dict]] = {}
+        for o in tot:
+            lines.setdefault(o["line"], []).append(o)
+        # the candidate file also lists half and team totals as "totals" (7.5, 22.5): a game total is 30 or more, and its main line is the one most books quote (then closest to even)
+        main = min((v for k, v in lines.items() if len(v) >= 2 and k >= 30), key=lambda v: (-max(x.get("books", 0) for x in v), abs(v[0]["p_market"] - 0.5)), default=None)
+        if main:
+            o = max(main, key=lambda x: x["p_market"])
+            price, bk = best_price(o, book)
+            if price is not None:
+                out.append({"kind": "total", "player": None, "team": None, "stat": "total", "side": o["side"], "line": o["line"], "price": price, "book": bk, "source": "market",
+                            "id": f"total::total:{o['side']}"})
+    sp = [o for o in offers if o["kind"] == "spread" and o.get("line") is not None and o.get("p_market") is not None and o.get("prices")]
+    if sp and len(out) < k:
+        o = min(sp, key=lambda x: (-x.get("books", 0), abs(x["p_market"] - 0.5)))
+        price, bk = best_price(o, book)
+        home = o["side"] == "home"
+        abbr, name = (game["home_abbr"], game["home"]) if home else (game["away_abbr"], game["away"])
+        if price is not None:
+            out.append({"kind": "spread", "player": None, "team": abbr, "stat": "spread", "side": "cover", "line": o["line"], "home": home, "price": price, "book": bk,
+                        "source": "market", "team_name": name, "id": f"spread:{abbr.lower()}::cover"})
+    return out[:k]
 
 
 def replacements(state: dict, keep: list[dict], offers: list[dict], story: dict, k: int = 3) -> list[dict]:
