@@ -62,6 +62,16 @@
 ### 5. Later forward reads (do nothing before the date)
 
 - #831 FanDuel-led stale-book bets: LOOK 1 on/after 2026-12-16 (`fanduel-forward-look1-1216`), LOOK 2 2027-01-13.
+- **#885 BASKETBALL OWNER DATED READS** `[2026-12-27, lane basketball-owner]`. Findings and prereg files are on branch `claude/ncaab-totals-timing-prereg` (`.syndicate/prereg_2026-12-26_*`, `findings_2026-12-26_*`). Nothing college or NBA late-total is a bet until it passes its registered test; the label is "Not proven yet".
+  - **01-03 NBA:** starter fix (PR 385) and PR 386 live anchor via `scripts/score_nba_live_anchor.py` (still lacks error vs actual finals). PR 386 stays DRAFT until it reads.
+  - **Props:** `scripts/nba_live_props_time_cut.py`: pass = interval above 0, at least +3 points, 40 games, 300 rows; look again at 80 games, then stop.
+  - **12-29 and 01-02:** copy the `NCAAB_LIVE_RESIM_TICK` lines within about 6 hours.
+  - **Before 01-05:** dry-run `live_edge_prereg_1222.py`, `live_edge_prereg_1222_spread.py`, `live_edge_prereg_1224_spread_stateage.py` (commands in `.syndicate/findings_2026-12-24_college_s2_b1_forward_and_tradability.md` section 4) and `wncaab_total_quarter_bias_read.py` (women's totals first). 01-12: `live_edge_prereg_1224_rules.py`.
+  - **01-05 LOAD YES list (needs Amyn's own yes, in a window):** PRs 375 and 398, `SYNDICATE_NBA_CARDS_RESIM_NUMBERS`, PR 386 if it passes, the women's quarter offset `2:1.9,3:3.2,4:1.0`.
+  - **College probe nights 12-29, 12-30, 01-02** (`scripts/ncaab_probe_schedule.sh`, cap 18,000 credits, `RUNNER=$HOME/inplay_probe_runner`).
+  - **College forward read on/after 01-12** (conference cells only at 60+ games; close with both in bonus about 01-26).
+  - **NBA late totals F1/F2** (`.syndicate/prereg_2026-12-26_nba_late_totals_forward.md`): first read at 60 games for F1 (about 03-10) and 40 for F2 (about 03-26); final 04-13.
+  - **H-AW1 re-run** owed (12-15 dry run: 38 held-out games, 40 needed).
 - #825 WNBA quarter/half re-grade: 2027 season, first three weeks.
 - #830 live betting by game shape: registered verdict taken 12-02 (C3, C4r HOLD; C6 holds with a caveat; C2 FAILS; C1, C2x, C5 NOT CONFIRMED; C4 INSUFFICIENT). Decision owed: act on C3 / C4r; NFL longer-window re-run owed.
 - #618 residual (closed 2026-11-29, football-owner triage): `smartsim2_preseason_projections_*_wk*.csv` (NFL/NCAAF) has no `publish_hot_artifact` call. Wire the publisher before the 2027 preseason, and only if the fleet's roles stop sharing one disk (publishing is a no-op while they do).
