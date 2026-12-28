@@ -130,3 +130,17 @@ def test_a_tough_matchup_is_listed_against_the_leg():
         assert "tough matchup for the over (against the leg)" in T.follows(over, game, {})
         assert "soft matchup for the under (for the leg)" in T.follows({**over, "side": "under"}, game, {})
         assert "soft matchup for the over (for the leg)" in T.follows({**over, "team": "JAX"}, game, {})
+
+
+def test_entering_a_bet_by_script_writes_one_row_and_the_chat_ref_matches(tmp_path, monkeypatch):
+    import sys
+    sys.path.insert(0, "scripts")
+    import ask_enter_bet as E
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    args = ["--home", "Dallas Cowboys", "--away", "Jacksonville Jaguars", "--date", "2026-12-27", "--price", "381", "--stake", "100", "--boosted",
+            "--leg", "Trevor Lawrence|JAX|pass_td|over|1.5", "--leg", "George Pickens|DAL|rec|under|5.5", "--leg", "Ryan Flournoy|DAL|rec|over|2.5"]
+    assert E.main(args + ["--dry-run"]) == 0 and not (tmp_path / "ask_ledger.json").exists()
+    assert E.main(args) == 0 and E.main(args) == 0                          # twice: still one row
+    rows = pls.load_all_predictions(ledger_path=AB.ask_ledger_path())
+    assert len(rows) == 1 and rows[0]["stake"] == 100 and rows[0]["odds"] == 381 and rows[0]["features_snapshot"]["boosted"] is True and len(rows[0]["legs"]) == 3
+    assert rows[0]["id"] == "ask:" + _pregame_placed()["placed"]["ref"]       # the chat's own ref for the same ticket
