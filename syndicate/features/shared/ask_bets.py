@@ -51,6 +51,25 @@ def _num(v: Any) -> float | None:
     return x if x == x else None
 
 
+def ask_ledger_path(explicit: Any = None) -> Any:
+    """Where Ask's rows live: its OWN file, `<data root>/ask_ledger.json`, never `prediction_ledger.json` (2026-12-28: that file is read by the portfolio totals, the performance
+    aggregates and the settle jobs for the live-money bets; a separate file means no report or tuner of those bets can ever count an Ask row). An explicit path (tests) wins."""
+    if explicit:
+        return explicit
+    from syndicate.features.shared.refresh_state_store import data_root
+    return Path(data_root()) / "ask_ledger.json"
+
+
+def ticket_ref(game: Any, legs: Any, price: Any) -> str:
+    """One id for one ticket, whichever chat wrote it (pregame or live) and however many times it is typed: the two teams, the legs in any order and the price. The same ticket
+    typed pregame and again after kickoff is ONE row (2026-12-28: two refs would have written two $100 rows)."""
+    keys = sorted(f"{re.sub('[^a-z]', '', str(l.get('player') or l.get('team') or l.get('team_name') or '').lower())}|{l.get('stat')}|{l.get('side')}|{float(l['line']):g}"
+                  if l.get("line") is not None else f"{l.get('player') or l.get('team')}|{l.get('stat')}|{l.get('side')}" for l in (legs or []))
+    g = game if isinstance(game, Mapping) else {}
+    gk = re.sub("[^a-z]", "", str(g.get("home") or "").lower()) + "@" + re.sub("[^a-z]", "", str(g.get("away") or "").lower())     # the two chats name a game by different ids; its two teams are the same in both
+    return hashlib.sha1(("|".join(keys) + "@" + gk + "@" + str(price)).encode()).hexdigest()[:16]
+
+
 def bet_ref(*parts: Any) -> str:
     """A stable reference so saving the same bet twice is one row."""
     return hashlib.sha1("|".join(str(p) for p in parts).encode()).hexdigest()[:16]
@@ -72,6 +91,7 @@ def record_placed_ask(*, sport: str, market: str, selection: str, price: Any, st
         raise ValueError("book must be one of: " + ", ".join(sorted(BOOKS)))
     from syndicate.features import prediction_ledger as pl
 
+    ledger_path = ask_ledger_path(ledger_path)
     pid = ASK_ID_PREFIX + (ref or str(uuid.uuid4()))
     pl.delete_prediction(pid, ledger_path=ledger_path)
     placed_at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -90,6 +110,7 @@ def record_placed_ask(*, sport: str, market: str, selection: str, price: Any, st
 def _find(pid: str, ledger_path: Any = None) -> dict[str, Any] | None:
     from syndicate.features import prediction_ledger as pl
 
+    ledger_path = ask_ledger_path(ledger_path)
     return next((r for r in pl.load_all_predictions(ledger_path=ledger_path) if r.get("id") == pid), None)
 
 
@@ -98,6 +119,7 @@ def record_cashout(*, ref: str, amount: Any, now: datetime | None = None, ledger
     The row's snapshot keeps `exit` so the record says it was a cash-out, not a graded result."""
     from syndicate.features import prediction_ledger as pl
 
+    ledger_path = ask_ledger_path(ledger_path)
     pid = ASK_ID_PREFIX + ref
     row = _find(pid, ledger_path)
     amt = _num(amount)
@@ -132,6 +154,7 @@ def record_hedge(*, ref: str, n: int, side: str, line: Any, player: str | None, 
 def _tag_hedge(pid: str, parent_ref: str, ledger_path: Any) -> dict[str, Any]:
     from syndicate.features import prediction_ledger as pl
 
+    ledger_path = ask_ledger_path(ledger_path)
     row = _find(pid, ledger_path)
     snap = dict(row.get("features_snapshot") or {})
     snap["hedge_of"] = ASK_ID_PREFIX + parent_ref

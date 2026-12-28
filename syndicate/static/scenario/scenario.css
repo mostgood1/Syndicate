@@ -52,6 +52,15 @@ td:first-child, th:first-child { text-align: left; }
 tr.hit td { font-weight: 700; color: var(--accent2); }
 ul { padding-left: 18px; margin: 6px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.chips button.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; border-color: transparent; }
+.chips button.done { border-color: var(--accent); }
+.placedform { margin: 8px 0; padding: 12px; border: 1px solid var(--line2); border-radius: 14px; background: rgba(10, 24, 38, 0.85); display: grid; gap: 10px; }
+.placedform .pf-h { font-weight: 700; }
+.placedform .pf-r { display: grid; gap: 4px; font-size: 13px; color: var(--text2); }
+.placedform input[type=text], .placedform input[type=number] { padding: 10px 12px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(5, 14, 24, 0.9); color: var(--text); font-size: 16px; }
+.placedform .pf-c { font-size: 14px; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.placedform .pf-m { color: #ffb86b; font-size: 13px; }
+.placedform button { padding: 10px 16px; min-height: 44px; border-radius: 999px; border: 0; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; font-weight: 700; font-size: 15px; }
 .chips button { padding: 8px 16px; min-height: 44px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(10, 24, 38, 0.85); color: var(--text); font-size: 14px; font-weight: 600; }
 details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .grid label { font-size: .8rem; color: var(--dim); } .grid input { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(7, 19, 29, 0.9); color: var(--text); }

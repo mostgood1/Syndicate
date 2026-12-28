@@ -3,6 +3,7 @@ import json
 
 from syndicate.blueprints import scenario as S
 from syndicate.features import prediction_ledger as pls
+from syndicate.features.shared import ask_bets as AB
 from syndicate.features.scenario import ask_leg_grade as G
 from syndicate.features.scenario import ask_log_nfl as L
 from syndicate.features.scenario import live_nfl_talk as N
@@ -37,10 +38,10 @@ def test_live_ticket_is_logged_once_and_only_when_on(tmp_path, monkeypatch):
     st = _live_state()
     assert st["placed"]["ref"] and st["placed"]["stake"] == 20
     S._sync_ticket_log(st)
-    assert pls.load_all_predictions() == []                                   # off: nothing written
+    assert pls.load_all_predictions(ledger_path=AB.ask_ledger_path()) == []                                   # off: nothing written
     _on(tmp_path, monkeypatch)
     S._sync_ticket_log(st); S._sync_ticket_log(st)
-    rows = pls.load_all_predictions()
+    rows = pls.load_all_predictions(ledger_path=AB.ask_ledger_path())
     assert len(rows) == 1 and rows[0]["id"] == "ask:" + st["placed"]["ref"] and rows[0]["bet_type"] == "parlay" and rows[0]["odds"] == 260
     legs = rows[0]["legs"]
     assert {l["player"] for l in legs} == {"Ja'Marr Chase", "Tee Higgins"} and legs[0]["event_id"] == "G1" and legs[0]["stat"] == "rec"
@@ -50,7 +51,7 @@ def test_live_total_is_logged_as_one_straight_row(tmp_path, monkeypatch):
     _on(tmp_path, monkeypatch)
     st = {"sport": "nfl_live", "game": EV, "tbet": {"kind": "game", "side": "under", "line": 47.5, "price": -110, "stake": 50, "ref": "abc123", "sig": "x"}}
     S._sync_ticket_log(st); S._sync_ticket_log(st)
-    rows = pls.load_all_predictions()
+    rows = pls.load_all_predictions(ledger_path=AB.ask_ledger_path())
     assert len(rows) == 1 and rows[0]["market"] == "game_total" and rows[0]["stake"] == 50
     assert rows[0]["features_snapshot"]["total"] == {"kind": "game", "side": "under", "line": 47.5}
 
@@ -85,7 +86,7 @@ def test_settle_writes_each_decided_ticket_once_and_leaves_open_ones(tmp_path, m
     assert rep["ask:" + st["placed"]["ref"]]["result"] == "won" and not rep["ask:" + st["placed"]["ref"]]["written"]
     assert rep["ask:h1ref"]["result"] == "open" and rep["ask:h1ref"].get("needs_half_score")
     G.settle(tmp_path, write=True); G.settle(tmp_path, write=True)
-    rows = {r["id"]: r for r in pls.load_all_predictions()}
+    rows = {r["id"]: r for r in pls.load_all_predictions(ledger_path=AB.ask_ledger_path())}
     won = rows["ask:" + st["placed"]["ref"]]
     assert won["result"]["outcome"] == "win" and abs(won["result"]["pnl"] - 20 * 2.6) < 0.01
     assert not rows["ask:h1ref"].get("result")
@@ -103,7 +104,7 @@ def test_pregame_ticket_is_noted_with_its_stake_and_logged(tmp_path, monkeypatch
     assert placed["stake"] == 125 and placed["price"] == -110 and placed["ref"] and placed["legs"][0]["kind"] == "total"
     assert any("Noted:" in b.get("text", "") for b in res["blocks"])
     S._sync_ticket_log(res["state"]); S._sync_ticket_log(res["state"])
-    rows = pls.load_all_predictions()
+    rows = pls.load_all_predictions(ledger_path=AB.ask_ledger_path())
     assert len(rows) == 1 and rows[0]["stake"] == 125 and rows[0]["features_snapshot"]["leg"]["kind"] == "total"
 
 

@@ -131,6 +131,8 @@ def settle(root: Any, *, ledger_path: Any = None, write: bool = False) -> list[d
     from syndicate.features import prediction_ledger as pl
     from syndicate.features.shared import ask_parlay_grade as G
 
+    from syndicate.features.shared.ask_bets import ask_ledger_path
+    ledger_path = ask_ledger_path(ledger_path)
     games = final_games(root)
     out: list[dict[str, Any]] = []
     for rec in G.ask_records(ledger_path=ledger_path):

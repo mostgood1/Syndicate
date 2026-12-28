@@ -178,7 +178,7 @@ def test_log_and_stage_routes(root, monkeypatch):
     (root / "scenario" / "ask_log_bets.json").write_text('{"on": true}')
     r = c.post("/api/ask/funnel/log", json=body).get_json()
     assert "Logged:" in r["blocks"][0]["text"] and "does not change what the app bets" in r["blocks"][0]["text"]
-    rows = pl.load_all_predictions()
+    rows = pl.load_all_predictions(ledger_path=__import__("syndicate.features.shared.ask_bets", fromlist=["x"]).ask_ledger_path())
     assert [x["id"] for x in rows] == ["ask:abc"] and rows[0]["features_snapshot"]["line_key"] == "k1" and rows[0]["stake"] == 20
     bad = c.post("/api/ask/funnel/log", json={**body, "price": "-50"}).get_json()
     assert "did not log it" in bad["blocks"][0]["text"]

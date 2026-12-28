@@ -411,6 +411,55 @@ def _nfl_box_games() -> list[dict]:
         return []
 
 
+def _log_recs(res: dict, offers: list[dict]) -> None:
+    """Write the ticket the answer shows (once per distinct ticket) so recommendations can be graded. Off with the bet-saving switch. Never raises."""
+    try:
+        from syndicate.features.shared import ask_bets as AB
+        from syndicate.features.shared.refresh_state_store import data_root
+        root = data_root()
+        if not AB.enabled(root) or not any(b.get("type") == "legs" for b in res.get("blocks") or []):
+            return
+        from syndicate.features.scenario import ask_recs as AR
+        from syndicate.features.scenario import ticket_talk as T
+        summ = T.ticket_summary(res["state"], offers)
+        AR.record(root, res["state"], res["blocks"], summ.get("p_joint"), summ.get("book_n") or 0)
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_REC_LOG_FAILED {type(exc).__name__}: {exc}", flush=True)
+
+
+def _carry_pregame_to_live(state: dict | None) -> dict | None:
+    """A ticket placed in the pregame chat survives kickoff: once its game is on the live box file (in progress or final), the chat continues in the live engine with the same
+    legs, price, boost and stake, and the same row id (`ask_bets.ticket_ref`). Anything it cannot carry stays as it was. Never raises."""
+    try:
+        st = state or {}
+        pl = st.get("placed")
+        if st.get("sport") != "nfl" or not pl or not st.get("game") or not pl.get("legs") or not pl.get("price"):
+            return state
+        pg = st["game"]
+        hn, an = (str(pg.get("home") or "").lower().strip(), str(pg.get("away") or "").lower().strip())
+        g = next((x for x in _nfl_box_games() if x.get("state") in ("in", "post") and str(x.get("home") or "").lower().strip() == hn and str(x.get("away") or "").lower().strip() == an), None)
+        if not g:
+            return state
+        from syndicate.features.scenario import ticket_talk as T
+        legs = [l for l in pl["legs"] if l.get("kind") == "player"]
+        if not legs or len(legs) != len(pl["legs"]):
+            return state                                    # a spread or total leg has no live tracker: stay pregame rather than drop it
+        text = ("I played " + ", ".join(T.leg_text(l) for l in legs) + f" at {T.fmt_price(pl['price'])}" + (" boosted" if pl.get("boosted") else "")
+                + (f", ${pl['stake']:g}" if pl.get("stake") else ""))
+        res, ok = _nfl_live_talk(g, text, None, None)
+        st2 = res.get("state") or {}
+        new = st2.get("placed")
+        if not ok or not new or len(new.get("legs") or []) != len(legs):
+            return state
+        if pl.get("logged_key") and new.get("ref") == pl.get("ref"):
+            new["logged_key"] = pl["logged_key"]
+        st2["carried"] = True
+        return st2
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_CARRY_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return state
+
+
 def _nfl_live_game(text: str, state: dict | None) -> dict | None:
     """A game on the live NFL box-score file that is in progress and named in the text (or already in the conversation)."""
     games = [g for g in _nfl_box_games() if not g.get("final") and g.get("state") == "in"]
@@ -684,6 +733,7 @@ def ask_talk():
             fb = None
         if fb:
             return jsonify({"ok": True, "enabled": True, "state": state, "blocks": fb})
+    state = _carry_pregame_to_live(state)
     if (state or {}).get("sport") == "nfl_live" or (text and (state or {}).get("sport") != "nba" and not _is_nba_message(text, state) and _nfl_live_game(text, state)):
         g = _nfl_live_game(text, state)
         if g:
@@ -726,6 +776,7 @@ def ask_talk():
     if res["blocks"] and res["blocks"][0].get("type") == "fallthrough" and text:
         _log_miss("ask_talk_fallthrough", text, state)
     _sync_ticket_log(res["state"])
+    _log_recs(res, offers)
     _log({"v": 1, "kind": "ask_talk", "at": datetime.now(timezone.utc).isoformat(), "text": text, "tap": tap, "legs": [l.get("id") for l in (res["state"].get("legs") or [])],
           "price_seen": res["state"].get("price_seen"), "game": (res["state"].get("game") or {}).get("event_id")})
     return jsonify({"ok": True, "enabled": True, **res})
