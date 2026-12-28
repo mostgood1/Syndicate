@@ -64,10 +64,35 @@
     return c;
   }
   function bubbleOf(m) {
+    if (m.k === "placedform") {
+      var f = el("div", "placedform");
+      f.appendChild(el("div", "pf-h", "I placed this ticket"));
+      var r1 = el("label", "pf-r", "Stake $"), st = el("input"); st.type = "number"; st.min = "1"; st.step = "any"; st.inputMode = "decimal"; st.placeholder = "100"; r1.appendChild(st); f.appendChild(r1);
+      var r2 = el("label", "pf-r", "Odds (American)"), od = el("input"); od.type = "text"; od.inputMode = "numeric"; od.placeholder = "+381"; r2.appendChild(od); f.appendChild(r2);
+      var r3 = el("label", "pf-c"), bo = el("input"); bo.type = "checkbox"; r3.appendChild(bo); r3.appendChild(document.createTextNode(" These odds are boosted")); f.appendChild(r3);
+      var msg = el("div", "pf-m", ""); f.appendChild(msg);
+      var go = el("button", null, "Save"); go.type = "button";
+      go.onclick = function () {
+        var stake = parseFloat(st.value), o = String(od.value || "").replace(/\s/g, "");
+        if (!(stake > 0) || !/^[+-]?\d{3,4}$/.test(o)) { msg.textContent = "Enter the stake in dollars and the odds, like +381 or -110."; return; }
+        if (!/^[+-]/.test(o)) o = "+" + o;
+        var txt = "I bet $" + stake + " at " + o + (bo.checked ? " boosted" : "");
+        chat = chat.filter(function (x) { return x !== m; }); paint();
+        talk(txt, null, null, txt);
+      };
+      f.appendChild(go);
+      return f;
+    }
     if (m.k === "chips") {
       var row = el("div", "chips");
+      var picked = [];
       m.items.forEach(function (i) {
         var bt = el("button", null, i.label); bt.type = "button";
+        if (m.multi) {
+          bt.onclick = function () { var k = picked.indexOf(i); if (k >= 0) { picked.splice(k, 1); bt.className = ""; bt.setAttribute("aria-pressed", "false"); } else { picked.push(i); bt.className = "on"; bt.setAttribute("aria-pressed", "true"); } };
+          row.appendChild(bt); return;
+        }
+        if (i.placed_form) { bt.onclick = function () { if (!chat.some(function (x) { return x.k === "placedform"; })) { chat.push({ k: "placedform" }); save(); paint(); } }; row.appendChild(bt); return; }
         bt.onclick = function () {
           if (i.fun && i.turn === "funnel:watch") { watchBet(i.fun); return; }
           if (i.fun) { chat.push({ who: "me", text: i.label }); paint(); fetch("/api/ask/funnel/bet?why=place&key=" + encodeURIComponent(i.fun.key) + "&game_key=" + encodeURIComponent(i.fun.game_key || "")).then(function (r) { return r.json(); }).then(function (r) { if (r.blocks) { addBlocks(r.blocks); save(); paint(); } }); return; }
@@ -75,6 +100,11 @@
         };
         row.appendChild(bt);
       });
+      if (m.multi) {
+        var dn = el("button", "done", m.multi.done || "Done"); dn.type = "button";
+        dn.onclick = function () { if (!picked.length) return; talk((m.multi.prefix || "") + picked.map(function (x) { return x.turn; }).join(" "), null, null, "Keep: " + picked.map(function (x) { return x.label; }).join(", ")); };
+        row.appendChild(dn);
+      }
       return row;
     }
     if (m.k === "ticket") { var tk = el("div", "tk", m.text); return tk; }
@@ -173,7 +203,7 @@
       else if (b.type === "legs") b.items.forEach(function (i) { chat.push({ k: "leg", item: i }); });
       else if (b.type === "detail") chat.push({ k: "detail", title: b.title, lines: b.lines });
       else if (b.type === "pick") { chat.push({ who: "bot", text: b.text, add: b.add }); }
-      else if (b.type === "buttons") chat.push({ k: "chips", items: b.items });
+      else if (b.type === "buttons") chat.push({ k: "chips", items: b.items, multi: b.multi || null });
     });
   }
   // the server writes a time as {{t:2026-12-26T03:59:58Z}}; it is shown in the viewer's own time zone

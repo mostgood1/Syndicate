@@ -15,6 +15,15 @@ BOX = {"games": {"G1": {
 }}}
 
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _env_restored(monkeypatch, tmp_path):
+    """ask_day_check.main sets SYNDICATE_DATA_ROOT itself; without this it leaked into every later test on the worker (the ncaaf builder tests then wrote into this test's tmp dir)."""
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+
+
 def test_live_round_gives_a_ticket_value_on_every_question(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
     monkeypatch.setenv("SYNDICATE_ASK_TALK", "on")

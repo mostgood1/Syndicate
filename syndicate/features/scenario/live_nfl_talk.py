@@ -58,11 +58,45 @@ def p_calibrated(d, need_line: float) -> float:
     return calibrate(d.p_over(need_line))
 
 
+def _status_flag(name: str) -> str:
+    """'out' (listed Out/Doubtful/reserve/inactive anywhere in the status file), 'questionable', 'ok' (file read, not listed) or 'unknown' (no fresh file). Never raises."""
+    try:
+        from syndicate.features.scenario import game_status as GS
+        doc = GS.load()
+        if not doc:
+            return "unknown"
+        found = "ok"
+        for g in (doc.get("games") or {}).values():
+            for t in ((g or {}).get("teams") or {}).values():
+                for x in (t or {}).get("injuries") or []:
+                    if TT.nk(x.get("name")) != TT.nk(name):
+                        continue
+                    stt = str(x.get("status") or "").lower()
+                    if x.get("inactive") or x.get("list") == "reserve" or stt in ("out", "doubtful"):
+                        return "out"
+                    found = "questionable"
+        return found
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
 def leg_status(leg: dict, w: dict, idx=None) -> dict:
     out: dict[str, Any] = {"state": "unknown", "actual": None, "need": None, "p": None, "why": [], "basis": None}
     pl = w["players"].get(nk(leg["player"]))
     st = w["state"]
     act = (pl or {}).get("actual", {}).get(leg["stat"], 0.0 if pl else None)
+    if act is None and st.get("state", "in") != "post" and not st.get("final"):
+        # a player with no line in the box yet has done nothing so far (the feed lists a player once he has a stat): count him at 0, unless the status file says he is not playing
+        flag = _status_flag(leg["player"])
+        if flag == "out":
+            out["why"].append("He is listed out or inactive, so he is not playing; this leg can't be tracked")
+            return out
+        act = 0.0
+        out["so_far_zero"] = True
+        if flag == "unknown":
+            out["why"].append("He has no line in the box score yet, so I count 0 so far; I couldn't confirm he is active")
+        elif flag == "questionable":
+            out["why"].append("He has no line in the box score yet (0 so far); he is listed questionable, and this assumes he plays")
     if act is None:
         out["why"].append("He isn't in the live box score yet")
         return out
@@ -90,6 +124,12 @@ def leg_status(leg: dict, w: dict, idx=None) -> dict:
         return out
     from syndicate.features.scenario.props import similar_spot
     side = pl["side"] if pl else leg.get("side_of_team")
+    if side is None:                                       # not in the box yet: his side is the side of the box players who share his team
+        ft = ((TT.form()["players"].get(nk(leg["player"])) or {}).get("team"))
+        side = next((q.get("side") for q in w["players"].values() if ft and q.get("team") == ft), None)
+        if side is None:
+            out["why"].append("I can't tell which team's side he is on yet")
+            return out
     margin = (st["home_pts"] - st["away_pts"]) if side == "home" else (st["away_pts"] - st["home_pts"])
     d = similar_spot(idx, stat=LIVE_STATS[leg["stat"]], t=elapsed(st), so_far=act, margin=margin, expect=exp)
     if d is None:
@@ -788,7 +828,12 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
                 same = "I multiplied the chances because I have no measured link between these players"
             out.append({"type": "text", "text": f"All {len(legs)} together: about {pct(tn['joint'])} ({same}). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else ".")})
         out.append({"type": "text", "text": "These chances are from past games in the same spot and are not proven live yet. " + ALN.graded_clause()})
-        out.append(chips(("Swap a leg", "swap a leg"), ("Why these", "why these legs"), ("Status", "status")))
+        if st.get("placed"):
+            out.append(chips(("Where are we", "where are we"), ("Cash out", "cash out"), ("Should I hedge", "should I hedge"), ("Why these", "why these legs")))
+        else:
+            ch = chips(("Swap a leg", "swap a leg"), ("Why these", "why these legs"), ("Status", "status"))
+            ch["items"].insert(0, {"label": "I placed this", "turn": "", "placed_form": True})
+            out.append(ch)
         return out
 
     if it in ("open", "build"):
@@ -863,12 +908,13 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
                         "score": {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"]}, "joint": tn["joint"]}
         sig = "|".join(f"{nk(l['player'])}:{l['stat']}:{l['side']}:{l['line']}" for l in legs)
         st["placed"]["sig"] = sig
-        st["placed"]["ref"] = prior["ref"] if prior.get("sig") == sig and prior.get("ref") else hashlib.sha1((sig + "|" + str((st.get("game") or {}).get("event_id")) + "|" + str(st.get("n"))).encode()).hexdigest()[:16]
-        if prior.get("sig") == sig and prior.get("logged_key"):
+        from syndicate.features.shared import ask_bets as AB
+        st["placed"]["ref"] = AB.ticket_ref(st.get("game") or {}, legs, pr["price"])
+        if prior.get("ref") == st["placed"]["ref"] and prior.get("logged_key"):
             st["placed"]["logged_key"] = prior["logged_key"]
         j = tn["joint"]
         bl, _ = legs_blocks(legs, w, idx)
-        msg = f"Noted at {fmt_price(pr['price'])}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."
+        msg = f"Noted at {fmt_price(pr['price'])}{' boosted' if boosted else ''}."
         done = ticket_outcome(legs, tn["statuses"])
         if done and "lost" in done:
             msg += " " + done                      # a lost ticket has no chance to compare with the price
@@ -877,7 +923,8 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
             msg += f" About {pct(j)} by my numbers; that price needs {pct(1 / dec)}, so it is {'ahead' if edge >= 0.08 else 'slightly ahead' if edge >= 0 else 'behind' if edge < -0.05 else 'about fair'}" + (f" ({fmt_price(american_of(plain))} before the boost)." if boosted else ".")
         if done and "lost" not in done:
             msg += " " + done
-        return [{"type": "text", "text": head}] + bl + [{"type": "text", "text": msg}, {"type": "text", "text": "I'll keep following it here. Untested. " + ALN.saved_line()}], st, True
+        return [{"type": "text", "text": head}] + bl + [{"type": "text", "text": msg}, {"type": "text", "text": "I'll keep following it here. Untested. " + ALN.saved_line()},
+                                                                      chips(("Where are we", "where are we"), ("Cash out", "cash out"), ("Should I hedge", "should I hedge"))], st, True
     if it == "status":
         if not st.get("legs"):
             return [{"type": "text", "text": head + " No ticket yet."}], st, True
