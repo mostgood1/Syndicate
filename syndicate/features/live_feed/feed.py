@@ -305,18 +305,19 @@ class Writer:
         self.ahead: dict[str, int] = {}
         self.seen_disagree: dict[str, tuple] = {}
 
-    def _rec(self, src: str, key: str, g: Mapping[str, Any], now: float) -> None:
+    def _rec(self, src: str, key: str, g: Mapping[str, Any], now: float, always: bool = False) -> None:
         if not self.record:
             return
-        sig = (g.get("away_pts"), g.get("home_pts"), g.get("period"), g.get("clock"), g.get("status"), g.get("source"))
-        if self._rec_last.get((src, key)) == sig:
+        sig = (g.get("away_pts"), g.get("home_pts"), g.get("period"), g.get("clock"), g.get("status"), g.get("source"), g.get("down"), g.get("distance"), g.get("poss_team"))
+        if not always and self._rec_last.get((src, key)) == sig:
             return
         self._rec_last[(src, key)] = sig
         try:
             with open(self.record, "a") as f:
                 f.write(json.dumps({"t": now, "src": src, "sport": self.sport, "game": key, "score": f"{g.get('away_pts')}-{g.get('home_pts')}", "q": g.get("period"),
                                     "clock": g.get("clock"), "status": g.get("status"), "source": g.get("source"), "provider_ts": g.get("provider_ts"),
-                                    "last_play": (str(g.get("last_play") or ""))[:60]}) + "\n")
+                                    "poss_team": g.get("poss_team"), "down": g.get("down"), "distance": g.get("distance"), "yards_to_goal": g.get("yards_to_goal"),
+                                    "clock_s": g.get("clock_s"), "last_play": (str(g.get("last_play") or ""))[:60]}) + "\n")
         except OSError:
             pass
 
@@ -353,7 +354,15 @@ class Writer:
         self.team_ids = ids
 
     def live_ids(self) -> list[str]:
-        return [i for i, (_, _, st) in self.milestones.items() if st not in ("scheduled", "created", "not_started", "closed", "completed", "final", "")]
+        out = []
+        for i, (_, _, st) in self.milestones.items():
+            if st in ("scheduled", "created", "not_started", "closed", "completed", "final", ""):
+                continue
+            got = self.shared.results.get(i)
+            if got and norm_status((got[1].get("details") or {}).get("status")) == "final":     # the milestone's own status lags; live data says it ended
+                continue
+            out.append(i)
+        return out
 
     def step(self, now: float | None = None) -> bool:
         now = self.clock() if now is None else now
@@ -377,8 +386,8 @@ class Writer:
             try:
                 self.espn = _espn_states(self.sport, self.http.get(ESPN.format(path=PATH[self.sport])), now)
                 for key, e in self.espn.items():
-                    if e["status"] == "inprogress":
-                        self._rec("espn", key, e, now)
+                    if e["status"] in ("inprogress", "halftime") or self._rec_last.get(("espn", key), (None,) * 5)[4] in ("inprogress", "halftime"):
+                        self._rec("espn", key, e, now, always=True)     # every raw scoreboard read of a live game, with its fetch time
                 for key, e in self.espn.items():   # count consecutive ESPN reads with ESPN ahead
                     k = self.kalshi.get(key)
                     self.ahead[key] = self.ahead.get(key, 0) + 1 if espn_ahead(k, e) else 0

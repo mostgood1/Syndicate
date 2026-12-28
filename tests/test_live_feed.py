@@ -175,7 +175,7 @@ def test_record_saves_what_was_fetched_and_written(tmp_path):
     rows = [json.loads(x) for x in rec.read_text().splitlines()]
     assert {r["src"] for r in rows} == {"kalshi", "espn", "feed"}
     assert all(r["score"] == "50-48" and r["game"] == "DEN@GS" for r in rows)
-    assert len(rows) == 4                      # espn, feed (from espn), kalshi, feed (now from kalshi); a repeat of the same state is not logged again
+    assert len(rows) == 5                      # espn (every read: t=1000 and 1005), feed (from espn), kalshi, feed (now from kalshi); a repeat of the same kalshi or feed state is not logged again
     assert [r["source"] for r in rows if r["src"] == "feed"] == ["espn", "kalshi"]
 
 
@@ -246,3 +246,21 @@ def test_espn_possession_down_distance_halftime():
                            "status": {"type": {"state": "in", "name": "STATUS_HALFTIME"}, "period": 2, "displayClock": "0:00"}}]}
     g = F._espn_states("nfl", payload, 1.0)["LAR@SEA"]
     assert (g["status"], g["poss_team"], g["down"], g["distance"], g["yards_to_goal"], g["period"]) == ("halftime", "LAR", 3, 4, 31, 2)
+
+
+def test_finished_game_leaves_the_batch_and_espn_rows_are_every_read(tmp_path):
+    t = [1000.0]
+    done = {"live_datas": [{"milestone_id": "m1", "details": dict(LIVE["live_datas"][0]["details"], status="closed")}]}
+    http = FakeHttp({"/milestones?": MS, "/live_data/batch": done, "scoreboard": SB})
+    w = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0])
+    for _ in range(40):
+        w.step(t[0]); t[0] += 1.0
+    assert len([c for c in http.calls if "/live_data/batch" in c]) == 1     # polled once, saw "closed", then never again
+    rec = tmp_path / "r.jsonl"
+    http2 = FakeHttp({"/milestones?": MS, "/live_data/batch": LIVE, "scoreboard": SB})
+    w2 = F.Writer("nba", tmp_path, http=http2, clock=lambda: t[0], record=rec)
+    for _ in range(30):
+        w2.step(t[0]); t[0] += 1.0
+    espn_rows = [json.loads(x) for x in rec.read_text().splitlines() if '"src": "espn"' in x]
+    assert len(espn_rows) >= 5 and len({r["t"] for r in espn_rows}) == len(espn_rows)     # one row per 5 s read, unchanged score or not
+    assert {"poss_team", "down", "distance", "yards_to_goal", "clock_s"} <= set(espn_rows[0])
