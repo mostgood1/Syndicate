@@ -110,3 +110,23 @@ def test_recommendation_log_is_once_per_ticket_and_grades_origin_apart(tmp_path,
     (tmp_path / "off").mkdir()
     AR.record(tmp_path / "off", {"game": PRE_GAME, "legs": legs}, blocks, 0.3, 0)
     assert not (tmp_path / "off" / "ask_recs").exists()                          # off unless the switch is on
+
+
+def test_a_player_below_the_table_gets_no_tested_number():
+    pl = {"name": "Low Volume", "pos": "WR", "pre": {"rec": 0.7}, "last": {"rec": [1, 0, 1, 0, 1, 0]}}
+    assert T.matched_chance(pl, "rec", "over", 0.5) is None                     # 0.7 is under the lowest bin (0.8): WRs there caught 1+ in 46% of 2025-26 games, the bin said 63%
+    ok = T.matched_chance({**pl, "pre": {"rec": 1.0}}, "rec", "over", 0.5)
+    assert ok and 0.4 < ok["p"] < 0.9
+
+
+def test_a_tough_matchup_is_listed_against_the_leg():
+    game = {"home_abbr": "DAL", "away_abbr": "JAX", "home": "Dallas Cowboys", "away": "Jacksonville Jaguars"}
+    teams = {"DAL": {"off": {"pass_att": 33, "pass_ypa": 8.5, "rush_att": 29, "rush_ypc": 4.4}, "def_allowed": {"pass_ypa": 8.9, "rush_ypc": 5.2}, "rank_def_allowed": {"pass_ypa": 32, "rush_ypc": 31}},
+             "JAX": {"off": {"pass_att": 34, "pass_ypa": 6.5, "rush_att": 30, "rush_ypc": 3.8}, "def_allowed": {"pass_ypa": 6.1, "rush_ypc": 3.6}, "rank_def_allowed": {"pass_ypa": 1, "rush_ypc": 5}}}
+    import pytest
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(T, "team_form", lambda: {"teams": teams})
+        over = {"kind": "player", "player": "X", "team": "DAL", "stat": "rec", "side": "over", "line": 2.5}
+        assert "tough matchup for the over (against the leg)" in T.follows(over, game, {})
+        assert "soft matchup for the under (for the leg)" in T.follows({**over, "side": "under"}, game, {})
+        assert "soft matchup for the over (for the leg)" in T.follows({**over, "team": "JAX"}, game, {})
