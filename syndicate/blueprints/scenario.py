@@ -15,7 +15,18 @@ from flask import Blueprint, jsonify, render_template, request
 scenario_bp = Blueprint("scenario", __name__)
 
 
+def _is_dry() -> bool:
+    """A request that says "dry": true (the day check's test tickets) is answered but never saved: no bet row, no recommendation record, no scenario-log line."""
+    try:
+        from flask import g, has_request_context
+        return bool(has_request_context() and getattr(g, "ask_dry", False))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _log(entry: dict) -> None:
+    if _is_dry():
+        return
     try:
         from syndicate.features.shared.refresh_state_store import data_root
         d = Path(data_root()) / "scenario"
@@ -364,6 +375,12 @@ def _nba_talk(body: dict, text: str, tap: str | None, state: dict | None):
 
 
 def _sync_ticket_log(st: dict) -> None:
+    if _is_dry():
+        return
+    _sync_ticket_log_now(st)
+
+
+def _sync_ticket_log_now(st: dict) -> None:
     """Write what the person said they placed, cashed out or hedged to the one manual ledger, once each (the state carries what was already written). Off unless
     scenario/ask_log_bets.json; record only. Never raises."""
     if (st or {}).get("sport") in ("nfl_live", "nfl"):
@@ -414,6 +431,8 @@ def _nfl_box_games() -> list[dict]:
 def _log_recs(res: dict, offers: list[dict]) -> None:
     """Write the ticket the answer shows (once per distinct ticket) so recommendations can be graded. Off with the bet-saving switch. Never raises."""
     try:
+        if _is_dry():
+            return
         from syndicate.features.shared import ask_bets as AB
         from syndicate.features.shared.refresh_state_store import data_root
         root = data_root()
@@ -719,6 +738,8 @@ def ask_talk():
     from syndicate.features.scenario import ticket_sources as S
     from syndicate.features.scenario import ticket_talk as T
     body = request.get_json(silent=True) or {}
+    from flask import g as _g
+    _g.ask_dry = bool(body.get("dry"))
     text = str(body.get("text") or "").strip()[:400]
     tap = body.get("tap") if isinstance(body.get("tap"), str) else None
     state = body.get("state") if isinstance(body.get("state"), dict) else None
