@@ -546,10 +546,10 @@ def _ncaab_talk(text: str, state: dict | None):
         return None
     from syndicate.features.shared.refresh_state_store import data_root
     model = NT.load_model(data_root())
-    return NC.reply(text, state, g, _live_total_lines(g["event_id"]), model)
+    return NC.reply(text, state, g, _live_total_lines(g["event_id"], "live_total_lines_ncaab.json"), model)
 
 
-def _live_total_lines(event_id: str) -> dict:
+def _live_total_lines(event_id: str, file: str = "live_total_lines.json") -> dict:
     """Live first-half / game total lines for this event from the small file scripts/write_live_total_lines.py writes
     (<data root>/scenario/live_total_lines.json). Only entries marked fresh (a preferred book updated AFTER the last score or change of possession) are
     returned, each with its age in seconds; a stale or missing entry means no live line."""
@@ -557,7 +557,7 @@ def _live_total_lines(event_id: str) -> dict:
         import json as _json
         from pathlib import Path as _P
         from syndicate.features.shared.refresh_state_store import data_root
-        doc = _json.loads((_P(data_root()) / "scenario" / "live_total_lines.json").read_text(encoding="utf-8"))
+        doc = _json.loads((_P(data_root()) / "scenario" / file).read_text(encoding="utf-8"))
         out = {}
         for k, v in ((doc.get("games") or {}).get(str(event_id)) or {}).items():
             if not v.get("fresh") or v.get("line") is None:

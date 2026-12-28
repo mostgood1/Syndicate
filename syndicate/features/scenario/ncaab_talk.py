@@ -93,6 +93,8 @@ def understand(text: str, st: dict | None, g: dict | None) -> dict:
     price = parse_price(t)
     if re.search(VIEW, tl):
         return {"intent": "view", "text": t}
+    if re.search(r"\b(?:totals?|o/u|over.?under)\s*\??\s*$", tl) and not re.search(r"\d|\$|\bhave\b|\bbet\b|\bhedge\b|\bcash", tl) and not had.get("line"):
+        return {"intent": "view", "text": t}
     kind = "h1" if re.search(H1_WORDS, tl) else "g" if re.search(G_WORDS, tl) or re.search(r"\bgame\b", tl) else None
     m = re.search(r"\b(under|over|u|o)\s?(\d{2,3}(?:\.\d)?)\b", tl) or re.search(r"\b(\d{2,3}(?:\.\d)?)\s?(under|over)\b", tl)
     side = line = None
@@ -132,6 +134,36 @@ def view_blocks(g: dict, lts: dict, now: float | None = None) -> list[dict]:
         out.append({"type": "text", "text": f"{name}: {per}."})
     out.append({"type": "text", "text": "College quotes can be minutes old (first-half lines about every 4 minutes, full-game lines about every 90 seconds). Say 'under 141.5 at -110, $100' and I'll price it."})
     return out
+
+
+def need_line(g: dict, side: str, line: float, score: float, mins: float, elapsed: float, period: int, bonus_k) -> str:
+    """What the bet needs, in plain numbers: points still needed (or the most the other side can allow), the points a minute that takes against the pace so far, and the team fouls."""
+    import math
+    span = "half" if (period == 1 or mins <= 20 and period == 1) else "game"
+    left = f"{int(mins)}:{int(round(mins % 1 * 60)):02d}"
+    pace = score / elapsed if elapsed and elapsed > 0.5 else None
+    if side == "over":
+        pts = math.floor(line) + 1 - score
+        if pts <= 0:
+            txt = f"The over {line:g} has already cleared ({score:g} points)."
+        else:
+            txt = f"The over needs {pts:g} more points in the {left} left"
+            if mins > 0:
+                txt += f", {pts / mins:.1f} a minute" + (f" against {pace:.1f} a minute so far" if pace else "")
+            txt += "."
+    else:
+        room = math.ceil(line) - 1 - score
+        if room < 0:
+            txt = f"The under {line:g} is already dead ({score:g} points)."
+        else:
+            txt = f"The under can afford only {room:g} more points in the {left} left"
+            if mins > 0:
+                txt += f", {room / mins:.1f} a minute" + (f" against {pace:.1f} a minute so far" if pace else "")
+            txt += "."
+    hf, af = g.get("home_fouls_half"), g.get("away_fouls_half")
+    if hf is not None and af is not None:
+        txt += f" Team fouls this half: {g.get('home')} {hf}, {g.get('away')} {af}; " + ("both teams are in the bonus." if (bonus_k or 0) >= 2 else "one team is in the bonus." if bonus_k == 1 else "neither team is in the bonus yet (7 fouls puts a team there).")
+    return txt
 
 
 def _reasons(cell: dict, g: dict, kind: str, margin: float, shift: float, bonus_k: int, evidence: dict | None, mins_left: float = 10.0) -> list[str]:
@@ -217,6 +249,7 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     msg = (f"{label[0].upper() + label[1:]}: {score:g} points so far, {int(mins)}:{int(round(mins % 1 * 60)):02d} left in the {'half' if (kind == 'h1' or period == 1) else 'game'}. "
            f"Past games in this spot scored {cell['mean']:.1f} more on average (10th to 90th: {cell['p10']:.0f} to {cell['p90']:.0f}, n={cell['n']}), so past games here finished about {fair:g}.")
     out.append({"type": "text", "text": msg})
+    out.append({"type": "text", "text": need_line(g, side, float(bet["line"]), score, mins, elapsed, period, bonus_k)})
     for r in _reasons(cell, g, kind, margin, shift, bonus_k or 0, (model or {}).get("evidence"), mins):
         out.append({"type": "text", "text": r})
     stale_line = lt_age is not None and lt_age > STALE_S
