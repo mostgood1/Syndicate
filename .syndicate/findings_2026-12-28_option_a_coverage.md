@@ -24,3 +24,11 @@ Tonight, NYG@DET, softer matchup versions (`ticket_talk.MATCHUP_MODE`, default "
 - risk (tough matchup shown as a risk on the leg): Gibbs 21+ carries -115 (book 50%), Skattebo 2+ catches -103 (47%), Likely 5+ catches -149 (57%); the two pass-catchers carry "a tough defense, which works against the over"; all 3 together 13% by the book's chances.
 
 Not tuned. If Amyn wants more tickets, `not_tough` is the football-smallest relaxation (an average defense is not a reason against).
+
+## Does the in-game player model run high? (`scripts/ask_live_model_check.py`)
+Replayed the live engine's own chance (same `similar_spot` + `calibrate`) at the end of quarters 1-3 of 54 capture days (2026 weeks 4-15, 137 games) against final stats; his expectation is the
+as-of last-6 average (not the current form file, which would leak the game); lines are the 3 half-points around it; the packaged history index predates 2026, so out of sample. 20,575 legs.
+Result: it runs slightly LOW, not high. Said 33.6% on average, hit 36.8%. By band the gap (said minus hit) is -2 to -6 points from 0-80%, +2 at 80%+; legs it rates 60%+: said 76.4%, hit 78.2%
+(95% by game for the gap [-3.6, 0.0] points). Brier 0.171 against 0.233 for always saying the base rate. By quarter: Q1 said 42.0 hit 45.7; Q2 35.3 / 38.4; Q3 22.7 / 25.6.
+Caveats: captures are quarter ends only; the lines are generated around his average rather than the book's lines; the cutoff of "expectation" thresholds (rec 2, car 6, att 15, ...) is a judgment call.
+So the live "our estimate" is, if anything, a little cautious, unlike the pregame table numbers.
