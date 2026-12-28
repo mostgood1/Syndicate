@@ -218,3 +218,31 @@ def test_heartbeat_rewrites_unchanged_feed_with_same_seq(tmp_path, monkeypatch):
     monkeypatch.setattr(F.time, "time", lambda: d1["updated_at"] + F.HEARTBEAT_S + 1)
     d2 = F.write_feed("nba", tmp_path, g, d1)
     assert d2["seq"] == d1["seq"] and d2["updated_at"] > d1["updated_at"]
+
+
+def test_football_fields_poss_team_down_distance_yards_to_goal_and_status_words():
+    ids = {"id-lar": "LAR", "id-sea": "SEA"}
+    d = {"details": {"away_points": 13, "home_points": 20, "quarter": 5, "clock": "07:15", "status": "inprogress",
+                     "situation": {"down": 2, "yfd": 11, "yardline": 46, "possession_team_id": "id-lar", "side_team_id": "id-sea"}}}
+    k = F._kalshi_state("nfl", "SEA", "LAR", d, 1.0, ids)
+    assert (k["period"], k["clock_s"], k["status"]) == (5, 435.0, "inprogress")
+    assert (k["poss_team"], k["down"], k["distance"]) == ("LAR", 2, 11)
+    assert k["yards_to_goal"] == 46                 # LAR has the ball on SEA's 46: 46 yards from the SEA goal
+    done = F._kalshi_state("nfl", "SEA", "LAR", {"details": dict(d["details"], status="closed")}, 1.0, ids)
+    assert done["status"] == "final" and (done["poss_team"], done["down"], done["yards_to_goal"]) == (None, None, None)   # stale situation of a finished game
+    d["details"]["situation"]["side_team_id"] = "id-lar"
+    assert F._kalshi_state("nfl", "SEA", "LAR", d, 1.0, ids)["yards_to_goal"] == 54     # on its own 46
+    d["details"]["situation"]["possession_team_id"] = "unknown"
+    k2 = F._kalshi_state("nfl", "SEA", "LAR", d, 1.0, ids)
+    assert k2["poss_team"] is None and k2["yards_to_goal"] is None
+    assert F._kalshi_state("nba", "GS", "DEN", {"details": {"away_points": 1, "home_points": 2, "period": 3, "period_remaining_time": "4:00", "status": "halftime"}}, 1.0)["down"] is None
+    assert [F.norm_status(x) for x in ("closed", "halftime", "inprogress", "created", "live")] == ["final", "halftime", "inprogress", "scheduled", "inprogress"]
+
+
+def test_espn_possession_down_distance_halftime():
+    payload = {"events": [{"competitions": [{"competitors": [{"homeAway": "home", "id": "26", "score": "20", "team": {"abbreviation": "SEA"}},
+                                                             {"homeAway": "away", "id": "14", "score": "13", "team": {"abbreviation": "LAR"}}],
+                                             "situation": {"down": 3, "distance": 4, "possession": "14", "downDistanceText": "3rd & 4 at SEA 31"}}],
+                           "status": {"type": {"state": "in", "name": "STATUS_HALFTIME"}, "period": 2, "displayClock": "0:00"}}]}
+    g = F._espn_states("nfl", payload, 1.0)["LAR@SEA"]
+    assert (g["status"], g["poss_team"], g["down"], g["distance"], g["yards_to_goal"], g["period"]) == ("halftime", "LAR", 3, 4, 31, 2)

@@ -4,8 +4,10 @@ WHY. Measured 2026-12-26 on DEN@GS (NBA): Kalshi showed each score first (3 s af
 endpoint (what the box writers read) about 37 s behind the stamp, Polymarket's sports socket 16 s behind Kalshi. See scripts/live_line_alerts_study.py's sibling notes in the PR.
 
 WHAT IT WRITES. `<data_root>/live/feed_<sport>.json`, replaced atomically on every change (so a reader never sees half a file):
-  {"updated_at": epoch, "seq": int, "games": {"AWAY@HOME": {"away","home","away_pts","home_pts","period","clock","clock_s","possession","last_play","status",
-     "source": "kalshi"|"espn","provider_ts": epoch|null,"read_at": epoch}}}
+  {"updated_at": epoch, "seq": int, "games": {"AWAY@HOME": {"away","home","away_pts","home_pts","period"(int; overtime is 5+),"clock","clock_s"(seconds left in the period),
+     "possession"(opaque id),"poss_team"(abbreviation or null),"down","distance","yards_to_goal"(NFL, null otherwise or when unknown),"last_play",
+     "status"("scheduled"|"inprogress"|"halftime"|"final"),"source": "kalshi"|"espn","provider_ts": epoch|null,"read_at": epoch}}}
+Keys are ESPN-style abbreviations (JAX, WSH, LAR; GS, NY, NO, SA, UTAH).
 `seq` goes up by one whenever any game changes, so a page can ask "anything newer than seq N?" and get a 304-style answer cheaply. `read_feed(sport)` reads it.
 
 MERGE RULE, per game. Use Kalshi when its last successful read is under KALSHI_STALE_S old AND ESPN has not been ahead for AHEAD_READS consecutive ESPN reads
@@ -77,18 +79,60 @@ def _title_teams(title: str, sport: str) -> tuple[str | None, str | None]:
     return one(m.group(1)), one(m.group(2))
 
 
-def _kalshi_state(sport: str, home: str, away: str, d: Mapping[str, Any], read_at: float) -> dict | None:
-    """`d` is one entry of /live_data/batch (or a single /live_data response): {"details": {...}} or {"live_data": {"details": {...}}}."""
+def norm_status(raw: Any) -> str:
+    """Kalshi/ESPN status words -> scheduled | inprogress | halftime | final."""
+    w = str(raw or "").strip().lower()
+    if w in ("closed", "completed", "complete", "final", "finished", "post"):
+        return "final"
+    if w in ("halftime", "half", "end_of_half"):
+        return "halftime"
+    if w in ("", "scheduled", "created", "not_started", "pre", "pregame"):
+        return "scheduled"
+    return "inprogress"
+
+
+def _int(x: Any) -> int | None:
+    try:
+        return int(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def _yards_to_goal(side: str | None, poss: str | None, line: int | None) -> int | None:
+    """Ball on `side`'s `line`-yard line (1-50). Yards to the goal the offence is driving at: 100 - line if it is on its own side, else line."""
+    if line is None:
+        return None
+    if line == 50 or not side:
+        return line if line == 50 else None
+    if not poss:
+        return None
+    return 100 - line if side == poss else line
+
+
+def _kalshi_state(sport: str, home: str, away: str, d: Mapping[str, Any], read_at: float, ids: Mapping[str, str] | None = None) -> dict | None:
+    """`d` is one entry of /live_data/batch (or a single /live_data response): {"details": {...}} or {"live_data": {"details": {...}}}.
+    `ids` maps Kalshi's team uuids (milestone details away_team_id / home_team_id) to abbreviations."""
     det = d.get("details") or (d.get("live_data") or {}).get("details") or {}
     if not det:
         return None
+    ids = ids or {}
     clock = det.get("period_remaining_time") or det.get("clock")        # basketball | football
     lp = det.get("last_play")
     if isinstance(lp, dict):
         lp = lp.get("description")
-    poss = det.get("possession") or (det.get("situation") or {}).get("possession_team_id")
-    return {"away": away, "home": home, "away_pts": det.get("away_points"), "home_pts": det.get("home_points"), "period": det.get("period") or det.get("quarter"),
-            "clock": clock, "clock_s": _seconds(clock), "possession": poss, "last_play": lp, "status": str(det.get("status") or ""),
+    sit = det.get("situation") or {}
+    poss_id = det.get("possession") or sit.get("possession_team_id")
+    poss_team = ids.get(poss_id) if poss_id else None
+    side = ids.get(sit.get("side_team_id")) if sit.get("side_team_id") else None
+    line = _int(sit.get("yardline"))
+    status = norm_status(det.get("status"))
+    if status != "inprogress":      # a scheduled or finished game carries default or stale down/distance; say null
+        poss_team = poss_id = None
+        sit = {}
+        line = None
+    return {"away": away, "home": home, "away_pts": det.get("away_points"), "home_pts": det.get("home_points"), "period": _int(det.get("period") or det.get("quarter")),
+            "clock": clock, "clock_s": _seconds(clock), "possession": poss_id, "poss_team": poss_team, "last_play": lp, "status": status,
+            "down": _int(sit.get("down")), "distance": _int(sit.get("yfd")), "yards_to_goal": _yards_to_goal(side, poss_team, line),
             "source": "kalshi", "provider_ts": det.get("score_last_updated_ts") or det.get("last_updated_ts"), "read_at": read_at}
 
 
@@ -103,10 +147,19 @@ def _espn_states(sport: str, payload: Mapping[str, Any], read_at: float) -> dict
             state = st["type"]["state"]
             if not home or not away:
                 continue
+            sit = comp.get("situation") or {}
+            lp = sit.get("lastPlay")
+            poss_id = str(sit.get("possession") or "") or None
+            poss_team = {str(c["home"].get("id")): home, str(c["away"].get("id")): away}.get(poss_id) if poss_id else None
+            m = re.search(r"\bat ([A-Z]{2,4}) (\d+)\b", str(sit.get("downDistanceText") or sit.get("shortDownDistanceText") or ""))
+            ytg = _yards_to_goal(_abbr(sport, m.group(1)), poss_team, int(m.group(2))) if m else None
+            name = str(st["type"].get("name") or "")
             out[f"{away}@{home}"] = {"away": away, "home": home, "away_pts": int(c["away"]["score"] or 0), "home_pts": int(c["home"]["score"] or 0),
-                                     "period": st.get("period"), "clock": st.get("displayClock"), "clock_s": _seconds(st.get("displayClock")),
-                                     "possession": (comp.get("situation") or {}).get("possession"), "last_play": (comp.get("situation") or {}).get("lastPlay", {}).get("text") if isinstance((comp.get("situation") or {}).get("lastPlay"), dict) else None,
-                                     "status": {"in": "inprogress", "post": "closed", "pre": "scheduled"}.get(state, state), "source": "espn", "provider_ts": None, "read_at": read_at}
+                                     "period": _int(st.get("period")), "clock": st.get("displayClock"), "clock_s": _seconds(st.get("displayClock")),
+                                     "possession": poss_id, "poss_team": poss_team, "last_play": lp.get("text") if isinstance(lp, dict) else None,
+                                     "status": "halftime" if name == "STATUS_HALFTIME" else norm_status(state), "down": (_int(sit.get("down")) or None) if state == "in" else None,
+                                     "distance": _int(sit.get("distance")) if state == "in" else None, "yards_to_goal": ytg if state == "in" else None,
+                                     "source": "espn", "provider_ts": None, "read_at": read_at}
         except Exception:  # noqa: BLE001
             continue
     return out
@@ -126,7 +179,7 @@ def espn_ahead(kalshi: Mapping[str, Any] | None, espn: Mapping[str, Any] | None)
         return False
     k_tot = (kalshi.get("away_pts") or 0) + (kalshi.get("home_pts") or 0)
     e_tot = (espn.get("away_pts") or 0) + (espn.get("home_pts") or 0)
-    return e_tot > k_tot or (espn.get("status") == "closed" and kalshi.get("status") != "closed")
+    return e_tot > k_tot or (espn.get("status") == "final" and kalshi.get("status") != "final")
 
 
 def write_feed(sport: str, root: Path, games: Mapping[str, Any], prev: Mapping[str, Any] | None) -> dict | None:
@@ -241,6 +294,7 @@ class Writer:
         self._rec_last: dict[tuple, Any] = {}
         self.shared = shared or KalshiShared(self.http, clock)
         self.milestones: dict[str, tuple[str, str, str]] = {}    # milestone id -> (away, home, status)
+        self.team_ids: dict[str, dict] = {}                      # milestone id -> {kalshi team uuid: abbreviation}
         self.kalshi: dict[str, dict] = {}
         self.espn: dict[str, dict] = {}
         self.doc: dict | None = read_feed(sport, root)
@@ -281,7 +335,7 @@ class Writer:
     def _refresh_list(self, now: float) -> None:
         # games that started within the last 7 h (an NFL game runs about 3.5 h) or start in the next 2 h; follow the cursor, the API caps a page at 200
         start = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 7 * 3600))
-        found, cursor = {}, ""
+        found, ids, cursor = {}, {}, ""
         for _ in range(6):
             d = self.http.get(f"{KALSHI}/milestones?limit=200&type={MTYPE[self.sport]}&minimum_start_date={start}" + (f"&cursor={cursor}" if cursor else ""))
             for m in d.get("milestones", []):
@@ -291,10 +345,12 @@ class Writer:
                 away, home = _title_teams(m.get("title", ""), self.sport)
                 if away and home:
                     found[m["id"]] = (away, home, str(det.get("status") or ""))
+                    ids[m["id"]] = {det.get("away_team_id"): away, det.get("home_team_id"): home}
             cursor = d.get("cursor") or ""
             if not cursor or len(d.get("milestones") or []) < 200:
                 break
         self.milestones = found
+        self.team_ids = ids
 
     def live_ids(self) -> list[str]:
         return [i for i, (_, _, st) in self.milestones.items() if st not in ("scheduled", "created", "not_started", "closed", "completed", "final", "")]
@@ -313,7 +369,7 @@ class Writer:
         for mid, (away, home, _) in self.milestones.items():
             got = sh.results.get(mid)
             if got:
-                st = _kalshi_state(self.sport, home, away, got[1], got[0])
+                st = _kalshi_state(self.sport, home, away, got[1], got[0], self.team_ids.get(mid))
                 if st:
                     self.kalshi[f"{away}@{home}"] = st
                     self._rec("kalshi", f"{away}@{home}", st, got[0])
