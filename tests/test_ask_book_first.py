@@ -42,9 +42,19 @@ def test_used_p_follows_the_switch(monkeypatch):
 
 @pytest.mark.parametrize("rank,pre,ok", [(30, 4.0, True), (12, 4.0, False), (12, 4.2, False), (18, 4.2, True), (18, 3.6, False), (5, 9.0, False), (30, 3.0, False)])
 def test_pick_gap_needs_role_and_matchup(monkeypatch, rank, pre, ok):
+    monkeypatch.setattr(T, "MATCHUP_MODE", "helps")
     monkeypatch.setattr(T, "team_form", lambda: _teams(rank_pass=rank))
     sc, why, _ = T.pick_gap(_leg(), _c(pre=pre), GAME, {"total": 48.0})
     assert (sc is not None) == ok, why
+
+
+def test_average_matchup_leads_with_role_and_script_never_support(monkeypatch):
+    monkeypatch.setenv("SYNDICATE_ASK_BOOK_FIRST", "1")
+    monkeypatch.setattr(T, "team_form", lambda: _teams(rank_pass=15))
+    x = {"leg": _leg(), "p_ours": 0.4, "p_market": 0.52, **{"detail": _c()["detail"]}}
+    lead = T.lead_of(x, {"total": 48.0}, GAME)
+    assert lead.startswith("Support: A Player") and "Game script: the market total is 48" in lead and "matchup is average, so it neither helps nor hurts" in lead
+    assert "no help either way" not in lead
 
 
 def test_pick_gap_script_and_book_chance(monkeypatch):
@@ -98,3 +108,11 @@ def test_near_miss_names_the_failed_reason_and_unders_still_never_open(monkeypat
 def test_live_answer_says_what_the_ticket_was_before_kickoff():
     assert L.pre_line({"pre": {"main": "book", "book": 0.12, "ours": 0.08}}) == "Before kickoff the book gave this ticket 12% (ours was 8%, tested no better). The number above is the live read of the game so far."
     assert L.pre_line({"pre": {"main": "ours", "book": 0.12}}) is None and L.pre_line({}) is None
+
+
+def test_default_matchup_mode_only_blocks_a_tough_defense(monkeypatch):
+    assert T.MATCHUP_MODE == "not_tough"
+    monkeypatch.setattr(T, "team_form", lambda: _teams(rank_pass=15))
+    assert T.pick_gap(_leg(), _c(pre=4.0), GAME, {"total": 48.0})[0] is not None           # an average defense does not block
+    monkeypatch.setattr(T, "team_form", lambda: _teams(rank_pass=4))
+    assert "matchup is tough" in T.pick_gap(_leg(), _c(pre=4.0), GAME, {"total": 48.0})[1]

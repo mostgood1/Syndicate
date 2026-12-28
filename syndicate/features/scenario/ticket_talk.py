@@ -879,7 +879,7 @@ def book_first() -> bool:
 
 
 NO_EDGE = "This is a football read with no proven edge: our own number tested no better than the book's, so the book's chance is the one counted."
-MATCHUP_MODE = "helps"     # "helps": the defense must be weak (rank 23+, or 17-22 with a role 15% above the line); "not_tough": only rank 11+ is needed; "risk": a tough defense is stated on the leg, not a block
+MATCHUP_MODE = "not_tough"     # default chosen by the coordinator 2026-12-28 (easy to change later); "helps": the defense must be weak (rank 23+, or 17-22 with a role 15% above the line); "not_tough": only rank 11+ is needed; "risk": a tough defense is stated on the leg, not a block
 MIN_BOOK_P = 0.45          # a leg opens only when the book itself gives it at least this chance (the price is the last check, never the reason)
 
 
@@ -1361,6 +1361,19 @@ def keep_from(tl: str, legs: list[dict], named: list[dict]) -> list[dict]:
     return keep
 
 
+def script_text(leg: dict, game: dict | None, story: dict) -> str | None:
+    """The game-script half of a reason, from the market only."""
+    tot, sp = story.get("total"), story.get("spread")
+    if not game:
+        return None
+    if leg.get("stat") in ("rec", "rec_yds", "att", "pass_yds", "pass_td"):
+        return f"the market total is {tot:g}" if tot is not None else None
+    if sp is None:
+        return None
+    margin = -sp if leg.get("team") == game["home_abbr"] else sp
+    return f"his team is {'favored' if margin > 0 else 'an underdog'} by {abs(margin):g}, so " + ("it can lean on the run" if margin > 0 else "it may throw more than it runs")
+
+
 def lead_of(x: dict, story: dict | None = None, game: dict | None = None) -> str:
     """How a leg follows from the game story, then the recent hit count as support (never the reason)."""
     l = x["leg"]; d = x.get("detail")
@@ -1370,6 +1383,10 @@ def lead_of(x: dict, story: dict | None = None, game: dict | None = None) -> str
         sup = f"{l['player']}: {side_hit_text(l, d, short=True)} in his last {d['recent_n']} games (avg {d['pre']:.1f})"
         against = (used_p(x) is not None and used_p(x) < (0.4 if book_first() else 0.5)) or bool(d["recent_n"] and d["recent_side_hit"] / d["recent_n"] < 0.34)
         tag = "Against" if against else "Support"
+        if f and book_first() and "an average defense" in f and l.get("side") == "over":
+            # an average matchup is never presented as support: the role and the game script lead, and the matchup is said to add nothing
+            sc = script_text(l, game, story or {})
+            return f"{tag}: {sup}." + (f" Game script: {sc}." if sc else "") + " The matchup is average, so it neither helps nor hurts."
         return (f + f". {tag}: " + sup) if f else (f"Against: {sup}" if against else sup)
     if l["kind"] == "td":
         return f"{l['player']} to score a rushing or receiving touchdown. I don't have a tested number for this: a model from his last 8 games did worse than the book's price on past games."
