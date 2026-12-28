@@ -58,7 +58,7 @@
     },
     {
       "path": "syndicate/blueprints/scenario.py",
-      "new_sha256": "abf3a2423a320fc5588df609f4e41d1451d4bd4a6f48e19d3f0a355d651f80df",
+      "new_sha256": "daede56e1427fa7e754242e64229c3927f351ad9bc7c5194900e834df3dac450",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1228b"
@@ -896,7 +896,7 @@
     },
     {
       "path": "syndicate/features/scenario/ncaab_talk.py",
-      "new_sha256": "12ea47cf6e7bd1fb1f73274d96b942fa26c73a56cdef17617dcea44a724f00f8",
+      "new_sha256": "cbea5d2914d25dcde642d2ef122be97fe23d77ec73189d196e49a2ebcdc61d0b",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1228b"
@@ -908,7 +908,9 @@
       ],
       "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle.",
       "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free",
-      "also_live_sha256": []
+      "also_live_sha256": [
+        "12ea47cf6e7bd1fb1f73274d96b942fa26c73a56cdef17617dcea44a724f00f8"
+      ]
     },
     {
       "path": "syndicate/features/scenario/ncaab_totals.py",
@@ -1016,6 +1018,35 @@
       ],
       "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle.",
       "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/sport_guard.py",
+      "new_sha256": "3d69abe7055aa79ac08528298037effdb6c808ca9002800ba763179c1e70defe",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/basketball_lines.py",
+      "new_sha256": "49f2b365d156ebe5ff54f67c61911f70e200db89f067f44899fc807a6bb08597",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/ncaab_totals_model_v1.json",
+      "new_sha256": "c13be9d4c8c51a28256f5c94b508f5fca6ae7ba29b4b1fed018f7319cad4a341",
+      "live_sha256": "absent"
     }
   ]
 }
