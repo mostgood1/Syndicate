@@ -61,6 +61,7 @@
 
 ### 5. Later forward reads (do nothing before the date)
 
+- **ASK LOAD OWED (lane scenario-engine, 2026-12-28; number not taken, to avoid a clash):** Amyn runs `~/scout/sitting13.sh` (bundle ask-fix-1228b, merge `e58d32876`, sha256 `b5c0b914...ddb9`; scratch end-to-end passed twice) on the laptop: loads the Ask fixes, injuries/weather file, ticket check, typed bet saving ON (his 12-28 "yes so we can grade recos"), and 30-min grading crons. Display/record only, betting change: no. Then read `grade_ask_recs.py` (recommended vs typed legs, our number vs the book's). Open findings: pregame DK/FD cells sparse, college pregame needs basketball files, half-score source for 1H NFL totals, game switching when a player name matches another game. 12-27 JAX@DAL ticket lost (Pickens 10 catches, Flournoy 0 on 2 targets); recent target share is only a small adjustment (logloss .6489 to .6426).
 - #831 FanDuel-led stale-book bets: LOOK 1 on/after 2026-12-16 (`fanduel-forward-look1-1216`), LOOK 2 2027-01-13.
 - **#885 BASKETBALL OWNER DATED READS** `[2026-12-27, lane basketball-owner]`. Findings and prereg files are on branch `claude/ncaab-totals-timing-prereg` (`.syndicate/prereg_2026-12-26_*`, `findings_2026-12-26_*`). Nothing college or NBA late-total is a bet until it passes its registered test; the label is "Not proven yet".
   - **01-03 NBA:** starter fix (PR 385) and PR 386 live anchor via `scripts/score_nba_live_anchor.py` (still lacks error vs actual finals). PR 386 stays DRAFT until it reads.
