@@ -737,6 +737,34 @@ def ask_funnel_log():
     return jsonify({"ok": True, "enabled": True, "blocks": [{"type": "text", "text": f"Logged: {F.plain_label(ln)} at {F.price_text(int(float(b.get('price'))))}, ${float(b['stake']):g}. It is on the {F.STAGE_NAME.get(ln.get('stage'), ln.get('stage'))} list now, and I will tell you here if that changes. Logging does not change what the app bets."}]})
 
 
+def _other_sport_text(text: str, state: dict | None, nfl_games: list[dict]) -> str | None:
+    """The non-NFL sport a message is about, so the NFL ticket path never answers it (2026-12-28: a Cavaliers-Celtics question got the Lions-Giants ticket)."""
+    if not text or (state or {}).get("sport") in ("nfl", "nfl_live") or (state or {}).get("legs") or (state or {}).get("placed"):
+        return None
+    try:
+        from syndicate.features.scenario import sport_guard as SG
+        from syndicate.features.scenario import ticket_talk as T
+        named = any(n in text.lower() for g in nfl_games for n in (g["home"].split()[-1].lower(), g["away"].split()[-1].lower())) or SG.names_nfl(text) or T.game_from_players(text, nfl_games) is not None
+        return SG.other_sport(text, _basketball_names(), nfl_named=named)
+    except Exception as exc:  # noqa: BLE001 -- a guard must never break an answer
+        print(f"ASK_SPORT_GUARD_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return None
+
+
+def _basketball_names() -> dict[str, list[str]]:
+    """Team names of today's college and NBA games from the small basketball lines file, when it exists (the guard also knows the 30 NBA nicknames)."""
+    try:
+        from syndicate.features.scenario import basketball_lines as BL
+        return BL.team_names(_funnel_root())
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _other_sport_message(sport: str) -> str:
+    return (f"That looks like a {sport} question, and I can only build NFL tickets here today, so I won't answer it with an NFL game. "
+            f"For {sport} ask the main Ask the Syndicate on the home page, or tap an NFL game.")
+
+
 @scenario_bp.route("/api/ask/talk", methods=["POST"])
 def ask_talk():
     if not talk_enabled():
@@ -790,6 +818,9 @@ def ask_talk():
         return jsonify({"ok": True, "enabled": True, **res})
     cands = _candidates("nfl")
     games = S.merge_games(S.games_from_board(_board_games("nfl")), S.games_from_candidates(cands))
+    other = _other_sport_text(text, state, games)
+    if other and not tap:
+        return jsonify({"ok": True, "enabled": True, "state": state, "blocks": [{"type": "text", "text": _other_sport_message(other)}]})
     game = (state or {}).get("game") or next((g for g in games if g["event_id"] in text), None)
     offers = S.offers_for(game, cands) if game else []
     if not game and text:
