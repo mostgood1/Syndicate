@@ -43,3 +43,31 @@ def test_live_round_with_no_game_in_progress_says_so(tmp_path, capsys):
     (tmp_path / "scenario" / "live_box_nfl.json").write_text(json.dumps({"games": {"G": {"state": "pre", "players": []}}}))
     assert D.live_round("http://unused", tmp_path) == 0
     assert "no game in progress" in capsys.readouterr().out
+
+
+def test_games_already_started_or_over_are_not_counted_as_missing_tickets(tmp_path, monkeypatch, capsys):
+    """After kickoff 'open <game>' gives the live or final view (no legs): that is not a failed ticket. A game before kickoff still must build one."""
+    import io
+    import urllib.request
+    from datetime import datetime, timedelta, timezone
+    import ask_day_check as D
+
+    now = datetime.now(timezone.utc)
+    iso = lambda d: d.isoformat().replace("+00:00", "Z")
+    cands = [{"matchup": "GB @ CHI", "event_id": "A", "commence_time": iso(now - timedelta(hours=2))},
+             {"matchup": "DAL @ PHI", "event_id": "B", "commence_time": iso(now + timedelta(hours=3))}]
+    (tmp_path / "most_likely").mkdir()
+    (tmp_path / "most_likely" / "nfl_2026-12-27.json").write_text(json.dumps({"candidates": cands}))
+
+    def fake(req, timeout=0):
+        text = json.loads(req.data)["text"]
+        body = ({"blocks": [{"type": "text", "text": "Packers 7, Bears 10, Q2 6:40."}], "state": {"legs": []}} if text.endswith("A")
+                else {"blocks": [{"type": "legs", "items": []}], "state": {"legs": [{"id": "x"}]}})
+        return io.BytesIO(json.dumps(body).encode())
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    assert D.main(["--url", "http://x", "--root", str(tmp_path), "--date", "2026-12-27", "--sport", "nfl"]) == 0
+    out = capsys.readouterr().out
+    assert "1 built a ticket; 0 did not; 1 already started or over" in out
+    # a game before kickoff that builds nothing still fails the check
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: io.BytesIO(json.dumps({"blocks": [{"type": "text", "text": "no priced legs"}], "state": {"legs": []}}).encode()))
+    assert D.main(["--url", "http://x", "--root", str(tmp_path), "--date", "2026-12-27", "--sport", "nfl"]) == 1
