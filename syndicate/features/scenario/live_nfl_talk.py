@@ -205,6 +205,14 @@ def feed_age(e: dict, now: float | None = None) -> str:
     return f" Feed {int(age)} s old." if age < 90 else f" Feed {age / 60:.0f} min old: the game may have moved since, so check it is still updating."
 
 
+def pre_line(pl: dict) -> str | None:
+    """What the ticket was before kickoff, in the same numbers the pregame ticket showed (the book's chance first; ours beside it, tested no better)."""
+    pre = (pl or {}).get("pre") or {}
+    if pre.get("main") != "book" or pre.get("book") is None:
+        return None
+    return f"Before kickoff the book gave this ticket {pct(pre['book'])}" + (f" (ours was {pct(pre['ours'])}, tested no better)" if pre.get("ours") is not None else "") + ". The number above is the live read of the game so far."
+
+
 def numbers(legs: list[dict], w: dict, idx=None) -> dict:
     ss = [leg_status(l, w, idx) for l in legs]
     ps = [s["p"] for s in ss]
@@ -826,7 +834,7 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
                 same = "I multiplied the chances; these are on both teams, so a run-heavy game helps one side's legs and hurts the other's, and they can pull against each other"
             else:
                 same = "I multiplied the chances because I have no measured link between these players"
-            out.append({"type": "text", "text": f"All {len(legs)} together: about {pct(tn['joint'])} ({same}). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else ".")})
+            out.append({"type": "text", "text": f"All {len(legs)} together: about {pct(tn['joint'])}, our estimate ({same}). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else ".")})
         out.append({"type": "text", "text": "These chances are from past games in the same spot and are not proven live yet. " + ALN.graded_clause()})
         if st.get("placed"):
             out.append(chips(("Where are we", "where are we"), ("Cash out", "cash out"), ("Should I hedge", "should I hedge"), ("Why these", "why these legs")))
@@ -904,7 +912,7 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
         plain = 1 + (dec - 1) / (1 + boost) if boosted else dec
         st.update(price_seen=pr["price"], price_boosted=boosted, boost=boost)
         prior = st.get("placed") or {}
-        st["placed"] = {"legs": legs, "price": pr["price"], "boosted": boosted, "dec": dec, "last": [s["state"] for s in tn["statuses"]], "stake": pr.get("stake") or prior.get("stake"),
+        st["placed"] = {**({"pre": prior["pre"]} if prior.get("pre") else {}), "legs": legs, "price": pr["price"], "boosted": boosted, "dec": dec, "last": [s["state"] for s in tn["statuses"]], "stake": pr.get("stake") or prior.get("stake"),
                         "score": {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"]}, "joint": tn["joint"]}
         sig = "|".join(f"{nk(l['player'])}:{l['stat']}:{l['side']}:{l['line']}" for l in legs)
         st["placed"]["sig"] = sig
@@ -930,16 +938,19 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
             return [{"type": "text", "text": head + " No ticket yet."}], st, True
         bl, tn = legs_blocks(st["legs"], w, idx)
         done = ticket_outcome(st["legs"], tn["statuses"])
-        extra = done or (f"Ticket: about {pct(tn['joint'])}." if tn["joint"] is not None else no_chance_text(st["legs"], tn["statuses"]))
+        extra = done or (f"Ticket: about {pct(tn['joint'])} (our estimate)." if tn["joint"] is not None else no_chance_text(st["legs"], tn["statuses"]))
         out = [{"type": "text", "text": head}] + bl + [{"type": "text", "text": extra.strip()}]
         pl = st.get("placed") or {}
+        pre_t = pre_line(pl)
+        if pre_t:
+            out.append({"type": "text", "text": pre_t})
         tb = st.get("tbet") or {}
         if intent.get("cashout"):
             if done:
                 out.append({"type": "text", "text": "There is nothing left to cash out or hedge on a settled ticket." if "lost" in done else "It has won: nothing to hedge."})
             elif pl.get("dec") and tn["joint"] is not None:
                 fair = tn["joint"] * pl["dec"]
-                out.append({"type": "text", "text": f"Fair cash-out about ${fair:.2f} per $1 staked" + (f" (${fair * pl['stake']:.2f} on ${pl['stake']:g})" if pl.get("stake") else "") + ". An offer below that is a bad sell."})
+                out.append({"type": "text", "text": f"Fair cash-out about ${fair:.2f} per $1 staked (from our estimate of the ticket)" + (f" (${fair * pl['stake']:.2f} on ${pl['stake']:g})" if pl.get("stake") else "") + ". An offer below that is a bad sell."})
             elif pl.get("dec") and tn["joint"] is None:
                 out.append({"type": "text", "text": "I can't put a cash-out on this ticket yet: one leg has no close match in past games, so the ticket has no number. Your price and stake are noted."})
             else:
@@ -1089,7 +1100,7 @@ def alert_blocks(st: dict, w: dict, alerts: list[dict], now: float | None = None
         if legs:
             tn = numbers(legs, w)
             if tn["joint"] is not None:
-                lines.append(f"Your ticket: about {pct(tn['joint'])} now. The feed may be behind the play, so check the field before acting.")
+                lines.append(f"Your ticket: about {pct(tn['joint'])} now (our estimate). The feed may be behind the play, so check the field before acting.")
         out.append({"type": "text", "text": "\n".join(lines)})
     return out
 
@@ -1147,5 +1158,5 @@ def follow(state: dict, w: dict | None, idx=None, alerts: list[dict] | None = No
     st["placed"] = pl
     if not news:
         return blocks, st
-    extra = f" Ticket now about {pct(tn['joint'])}." if tn["joint"] is not None and any(s["state"] == "live" for s in tn["statuses"]) else ""
+    extra = f" Ticket now about {pct(tn['joint'])} (our estimate)." if tn["joint"] is not None and any(s["state"] == "live" for s in tn["statuses"]) else ""
     return blocks + [{"type": "text", "text": " ".join(news) + extra}], st

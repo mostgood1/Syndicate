@@ -112,11 +112,13 @@
       var i = m.item, card = el("div", "legc" + (i.disagree ? " chk" : ""));
       var top = el("div", "legtop");
       top.appendChild(el("div", "legname", i.text));
-      var nonum = i.p_ours == null && i.p_market != null;      // no tested number (an anytime touchdown): the book's chance is shown as the book's, not as ours
+      var bookmain = i.main === "book" && i.p_market != null;           // option A: the book's chance is the main number, ours sits beside it
+      var nonum = bookmain || (i.p_ours == null && i.p_market != null);      // no tested number (an anytime touchdown): the book's chance is shown as the book's, not as ours
       var big = el("div", "legp" + (nonum ? " bk" : ""), nonum ? pc(i.p_market) + " book" : pc(i.p_ours)); top.appendChild(big); card.appendChild(top);
       var meta = el("div", "legmeta");
       if (i.p_market != null && !nonum) meta.appendChild(el("span", null, "books " + pc(i.p_market)));
-      if (nonum) meta.appendChild(el("span", null, "no tested number"));
+      if (bookmain && i.p_ours != null) meta.appendChild(el("span", null, "ours " + pc(i.p_ours) + " (no better)"));
+      else if (nonum) meta.appendChild(el("span", null, "no tested number"));
       if (i.price == null) meta.appendChild(el("span", "legprice", "no price saved"));
       if (i.price != null) meta.appendChild(el("span", "legprice", money(i.price) + " " + bookName(i.book) + (i.pulled_min != null ? " \u00b7 pulled " + i.pulled_min + " min ago" : "")));
       if (i.disagree) meta.appendChild(el("span", "legchk", "check"));
