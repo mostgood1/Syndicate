@@ -421,8 +421,9 @@ def _nfl_box_games() -> list[dict]:
         from syndicate.features.shared.refresh_state_store import data_root
         doc = json.loads((Path(data_root()) / "scenario" / "live_box_nfl.json").read_text(encoding="utf-8"))
         out = []
+        from syndicate.features.scenario import live_feed_read as LF
         for eid, g in (doc.get("games") or {}).items():
-            out.append({**g, "event_id": eid})
+            out.append(LF.overlay({**g, "event_id": eid}, "nfl", data_root()))
         return out
     except Exception:  # noqa: BLE001
         return []
@@ -624,6 +625,7 @@ def _nfl_live_talk(game: dict, text: str, tap: str | None, state: dict | None):
     from syndicate.features.scenario import live_nfl_talk as NL
     st = state if (state or {}).get("sport") == "nfl_live" else None
     w = NL.world_from_box(game)
+    w["event"]["feed_note"] = game.get("feed_note")
     ev = {"event_id": game["event_id"], "home": game["home"], "away": game["away"]}
     w["event"]["event_id"] = game["event_id"]
     w["event"]["game_total"] = _nfl_game_total(game)
@@ -643,6 +645,8 @@ def _nfl_live_talk(game: dict, text: str, tap: str | None, state: dict | None):
         _log({"v": 1, "kind": "ask_talk_nfl_live", "at": datetime.now(timezone.utc).isoformat(), "text": text, "event": ev["event_id"], "state": w["state"],
               "legs": [{"player": l["player"], "stat": l["stat"], "side": l["side"], "line": l["line"], "p": s["p"]} for l, s in zip(st2["legs"], tn["statuses"])],
               "joint": tn["joint"], "indep": tn["indep"], "price": st2.get("price_seen"), "boosted": st2.get("price_boosted")})
+    if game.get("feed_note") and blocks:       # score from the fast feed ahead of the ESPN player box, or a fall back behind it: say so under every answer
+        blocks = list(blocks) + [{"type": "text", "text": game["feed_note"]}]
     _sync_ticket_log(st2)
     return {"state": st2, "blocks": blocks}, ok
 
