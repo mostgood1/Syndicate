@@ -58,11 +58,45 @@ def p_calibrated(d, need_line: float) -> float:
     return calibrate(d.p_over(need_line))
 
 
+def _status_flag(name: str) -> str:
+    """'out' (listed Out/Doubtful/reserve/inactive anywhere in the status file), 'questionable', 'ok' (file read, not listed) or 'unknown' (no fresh file). Never raises."""
+    try:
+        from syndicate.features.scenario import game_status as GS
+        doc = GS.load()
+        if not doc:
+            return "unknown"
+        found = "ok"
+        for g in (doc.get("games") or {}).values():
+            for t in ((g or {}).get("teams") or {}).values():
+                for x in (t or {}).get("injuries") or []:
+                    if TT.nk(x.get("name")) != TT.nk(name):
+                        continue
+                    stt = str(x.get("status") or "").lower()
+                    if x.get("inactive") or x.get("list") == "reserve" or stt in ("out", "doubtful"):
+                        return "out"
+                    found = "questionable"
+        return found
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
 def leg_status(leg: dict, w: dict, idx=None) -> dict:
     out: dict[str, Any] = {"state": "unknown", "actual": None, "need": None, "p": None, "why": [], "basis": None}
     pl = w["players"].get(nk(leg["player"]))
     st = w["state"]
     act = (pl or {}).get("actual", {}).get(leg["stat"], 0.0 if pl else None)
+    if act is None and st.get("state", "in") != "post" and not st.get("final"):
+        # a player with no line in the box yet has done nothing so far (the feed lists a player once he has a stat): count him at 0, unless the status file says he is not playing
+        flag = _status_flag(leg["player"])
+        if flag == "out":
+            out["why"].append("He is listed out or inactive, so he is not playing; this leg can't be tracked")
+            return out
+        act = 0.0
+        out["so_far_zero"] = True
+        if flag == "unknown":
+            out["why"].append("He has no line in the box score yet, so I count 0 so far; I couldn't confirm he is active")
+        elif flag == "questionable":
+            out["why"].append("He has no line in the box score yet (0 so far); he is listed questionable, and this assumes he plays")
     if act is None:
         out["why"].append("He isn't in the live box score yet")
         return out
@@ -90,6 +124,12 @@ def leg_status(leg: dict, w: dict, idx=None) -> dict:
         return out
     from syndicate.features.scenario.props import similar_spot
     side = pl["side"] if pl else leg.get("side_of_team")
+    if side is None:                                       # not in the box yet: his side is the side of the box players who share his team
+        ft = ((TT.form()["players"].get(nk(leg["player"])) or {}).get("team"))
+        side = next((q.get("side") for q in w["players"].values() if ft and q.get("team") == ft), None)
+        if side is None:
+            out["why"].append("I can't tell which team's side he is on yet")
+            return out
     margin = (st["home_pts"] - st["away_pts"]) if side == "home" else (st["away_pts"] - st["home_pts"])
     d = similar_spot(idx, stat=LIVE_STATS[leg["stat"]], t=elapsed(st), so_far=act, margin=margin, expect=exp)
     if d is None:

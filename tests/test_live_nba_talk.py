@@ -307,11 +307,11 @@ def test_ticket_logged_once_with_hedge_and_cashout(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
     monkeypatch.delenv("SYNDICATE_ASK_LOG_BETS", raising=False)
     S._sync_ticket_log(st)
-    assert pls.load_all_predictions() == []                                         # off: nothing written
+    assert pls.load_all_predictions(ledger_path=__import__('syndicate.features.shared.ask_bets', fromlist=['x']).ask_ledger_path()) == []                                         # off: nothing written
     (tmp_path / "scenario").mkdir()
     (tmp_path / "scenario" / "ask_log_bets.json").write_text('{"on": true}')
     S._sync_ticket_log(st); S._sync_ticket_log(st)
-    rows = pls.load_all_predictions()
+    rows = pls.load_all_predictions(ledger_path=__import__('syndicate.features.shared.ask_bets', fromlist=['x']).ask_ledger_path())
     assert len(rows) == 1 and rows[0]["bet_type"] == "parlay" and rows[0]["stake"] == 125 and rows[0]["odds"] == 195 and len(rows[0]["legs"]) == 3
     assert "Jamal Murray over 4.5 threes" in rows[0]["selection"]
     it, b, st = talk("hedged Jokic under 10.5 assists, $60 at -120", st)
@@ -319,7 +319,7 @@ def test_ticket_logged_once_with_hedge_and_cashout(tmp_path, monkeypatch):
     it, b, st = talk("cashed out for $150", st)
     assert it["intent"] == "cashed_out" and "+$25" in txt(b) and st["placed"]["closed"] is True
     S._sync_ticket_log(st)
-    rows = {r["id"]: r for r in pls.load_all_predictions()}
+    rows = {r["id"]: r for r in pls.load_all_predictions(ledger_path=__import__('syndicate.features.shared.ask_bets', fromlist=['x']).ask_ledger_path())}
     ref = "ask:" + st["placed"]["ref"]
     assert len(rows) == 2 and rows[ref]["result"]["pnl"] == 25.0 and rows[ref + ":h1"]["odds"] == -120
     assert T.follow(st, w)[0] == []                                                 # a closed ticket is not followed

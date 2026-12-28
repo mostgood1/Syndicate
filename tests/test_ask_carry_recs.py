@@ -134,7 +134,8 @@ def test_a_tough_matchup_is_listed_against_the_leg():
 
 def test_entering_a_bet_by_script_writes_one_row_and_the_chat_ref_matches(tmp_path, monkeypatch):
     import sys
-    sys.path.insert(0, "scripts")
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     import ask_enter_bet as E
     monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
     args = ["--home", "Dallas Cowboys", "--away", "Jacksonville Jaguars", "--date", "2026-12-27", "--price", "381", "--stake", "100", "--boosted",
