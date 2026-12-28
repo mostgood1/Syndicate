@@ -76,7 +76,25 @@ def test_games_already_started_or_over_are_not_counted_as_missing_tickets(tmp_pa
     monkeypatch.setattr(urllib.request, "urlopen", fake)
     assert D.main(["--url", "http://x", "--root", str(tmp_path), "--date", "2026-12-27", "--sport", "nfl"]) == 0
     out = capsys.readouterr().out
-    assert "1 built a ticket; 0 did not; 1 already started or over" in out
+    assert "1 built a ticket; 0 opened none by design" in out and "0 did not; 1 already started or over" in out
     # a game before kickoff that builds nothing still fails the check
     monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: io.BytesIO(json.dumps({"blocks": [{"type": "text", "text": "no priced legs"}], "state": {"legs": []}}).encode()))
     assert D.main(["--url", "http://x", "--root", str(tmp_path), "--date", "2026-12-27", "--sport", "nfl"]) == 1
+
+
+def test_no_ticket_by_design_is_not_counted_as_a_built_ticket(tmp_path, monkeypatch, capsys):
+    """NYG @ DET 12-28: Ask opened no leg because none is backed by our own numbers. That passes (it is by design) but is not 'built a ticket'."""
+    import io
+    import urllib.request
+    from datetime import datetime, timedelta, timezone
+    import ask_day_check as D
+
+    now = datetime.now(timezone.utc)
+    cands = [{"matchup": "NYG @ DET", "event_id": "B", "commence_time": (now + timedelta(hours=3)).isoformat().replace("+00:00", "Z")}]
+    (tmp_path / "most_likely").mkdir()
+    (tmp_path / "most_likely" / "nfl_2026-12-28.json").write_text(json.dumps({"candidates": cands}))
+    body = {"blocks": [{"type": "text", "text": "I have no priced legs for this game that our own numbers back, so I won't open a ticket on the price alone."}], "state": {"legs": []}}
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: io.BytesIO(json.dumps(body).encode()))
+    assert D.main(["--url", "http://x", "--root", str(tmp_path), "--date", "2026-12-28", "--sport", "nfl"]) == 0
+    out = capsys.readouterr().out
+    assert "0 built a ticket; 1 opened none by design" in out and "none*" in out and "0 did not" in out
