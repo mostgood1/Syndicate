@@ -1045,6 +1045,16 @@ Maker shadow 12-14: 1,316 counted, all `CONTINUE`; soccer:totals (778 settled) s
 - **Nightly flags (2026-12-21, 13:32Z):** 212 flags, 184 LOSES / 28 EDGE; 22 new, 14 cleared. Live-book EDGE: live|kalshi|ncaaf|spread|40-55c|pregame n 100 +13.5% [+1.3,+25.5]; live|kalshi|nhl|h2h|55-75c|in_game n 17 +25.9% [+0.2,+48.6]. Both are single cells among ~70 tested: unconfirmed. ladder|polymarket|ncaab|h2h|75c+|in_game EDGE cleared.
 - Full report: `weekly_2026-W51.md` in the side-session-notes folder.
 
+## s19. Test B LOOK 9 (NOT RUN: ledger dump refused, #658) + 2026-W52 `[read 2026-12-28 15:04-15:05Z, fleet ledger, read-only; scheduled Monday read]`
+
+- **Test B LOOK 9: no arm table.** `live_cell_scorecard.py dump` on the fleet printed `live_document_read_ok=False` and `REFUSED: the live ledger document did not read; a count now would be the archive alone (#658)`, exit 2. Per the read's stop rule, nothing downstream ran: no join, no testb, no P&L, no gate or pilot reads. Memory was fine (13.1 GB free), so this is not the W51 OOM. Cause not diagnosed.
+- **Test B status carried forward (not re-measured):** LOOK 7 (2026-12-14) P1 FUTILITY, P2 CONFIRMED. LOOK 8 (2026-12-21) also not run (join OOM, W51). P1 capture-age split: not measured this run.
+- **Weekly P&L (2026-12-21..12-28):** not measured. Live totals: not measured.
+- **Gate trips / maker shadow / nightly flags:** not read this run.
+- **Maker pilot tallies / taker check:** not read this run. The pilot stop rule (any taker fill) is OPEN until the ledger reads.
+- **Owed:** re-run the dump once the live ledger document reads; then the memory-safe join, testb, P&L and state reads. Coordinator decision: investigate #658 before the next look. Final look 2027-02-01; calendar stop 2027-01-31.
+- Full report: `weekly_2026-W52.md` in the side-session-notes folder.
+
 ## s5. Running it
 
 **NIGHTLY JOB (built 2026-10-24, NOT LIVE until the coordinator's restart).**
