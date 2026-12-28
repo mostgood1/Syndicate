@@ -20,3 +20,21 @@ Our under number is over-confident by 7 to 23 points in every band at or above 5
 **Decision (coordinator 2026-12-28).** Unders are shown in the closest-props list with the football reason, our number and the book's, and a line saying what past weeks showed; they never open a ticket (`ticket_talk.near_misses`, `UNDER_PAST`). Not a betting change.
 
 **Caveats.** One season, 12 weeks; DraftKings only; the quote log is change-only (last row stands until the next change); the "ours" number uses pre = last 6 games with no injury, role or game-script information (the book has these); alt lines are included. Re-run when weeks 16-18 are in the pack.
+
+## Correction of our player numbers (coordinator follow-up, same day)
+
+`scripts/ask_calibration_fit.py rows.csv 9`: P = sigmoid(a + b*logit(ours)) per side fitted on 2026 weeks 4-9 (10,837 DK lines), scored on weeks 10-15 (11,741), which it never saw. The under is the mirror image of the over, so both sides get the same fit (b = 0.222, a = -0.011 / +0.011); the shipped `CAL_B = 0.23` is the pooled fit with a = 0 (train 0.230; all 12 weeks 0.162; the test weeks alone 0.103).
+
+| test weeks 10-15 | log loss | Brier |
+|---|---|---|
+| ours raw | 0.7323 | 0.2657 |
+| ours corrected | 0.6936 | 0.2502 |
+| book (DraftKings no-vig) | 0.6893 | 0.2481 |
+| coin flip | 0.6931 | 0.2500 |
+| book + ours (logistic on both, fitted on weeks 4-9) | 0.6903 | |
+
+So the correction removes the over-confidence (raw is WORSE than a coin flip) and brings us to a coin flip, which is still behind the book; adding our number to the book's does not improve on the book alone (also true on main lines only: 0.6879 vs 0.6866). At book lines our matched-player number carries almost no information beyond the book's line.
+
+Tickets: with the 58% bar and the 10-point rule on test weeks, raw numbers pass 537 over legs in 84 of 88 games; corrected numbers pass 39 legs in 17 of 88 games (those 39 hit 66.7%, small n). Under legs: raw 901 legs (hit 50.7%, -9.9%), corrected 237 (hit 57.8%, +3.7% +-11.6, noise).
+
+Caveats: the backtest uses the table bins only; the live number also blends role matches and a catches shave that cannot be rebuilt for past weeks, so the live raw number is somewhat better than the backtest raw number; 12 weeks, one season, DraftKings only. The correction ships OFF (`SYNDICATE_ASK_CALIBRATE=1` or `scenario/ask_calibrate.json {"on": true}`); `matched_chance` then returns `p_raw` next to the corrected `p`.

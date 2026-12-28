@@ -48,7 +48,7 @@ for d in dates:
         if act != act: continue
         po, pu = imp(q["price"]), imp(u["price"])
         book_u = pu / (po + pu)
-        rows.append(dict(date=d, week=wk, player=pl, stat=stat, line=line, ours_o=pa[0], ours_u=1 - pa[0], book_u=book_u, book_o=1 - book_u, price_o=q["price"], price_u=u["price"], actual=float(act), n_bin=pa[1], hold=po + pu - 1))
+        rows.append(dict(date=d, week=wk, event=ev, player=pl, stat=stat, line=line, ours_o=pa[0], ours_u=1 - pa[0], book_u=book_u, book_o=1 - book_u, price_o=q["price"], price_u=u["price"], actual=float(act), n_bin=pa[1], hold=po + pu - 1))
     print(d, "pairs", n_pairs, "rows so far", len(rows), file=sys.stderr, flush=True)
 df = pd.DataFrame(rows); df.to_csv((sys.argv[1] if len(sys.argv) > 1 else "ask_under_rows.csv"), index=False)
 print(len(df), "pairs with a tested number")

@@ -12,6 +12,7 @@ from __future__ import annotations
 from syndicate.features.scenario import ask_log_nfl as ALN
 from syndicate.features.scenario import game_status as GS
 import json
+import os
 import math
 import re
 from functools import lru_cache
@@ -191,10 +192,10 @@ def follows(leg: dict, game: dict, story: dict) -> str | None:
             """Which way the opposing defense's rank cuts for THIS leg: rank 1 allows the least, 32 the most."""
             side = "the under" if leg.get("side") == "under" else "the over"
             if r <= 10:
-                return f"a tough matchup for {side} (against the leg)" if side == "the over" else f"a soft matchup for {side} (for the leg)"
+                return "a tough defense, which works against the over (against the leg)" if side == "the over" else "a tough defense, which helps the under (for the leg)"
             if r >= 23:
-                return f"a soft matchup for {side} (for the leg)" if side == "the over" else f"a tough matchup for {side} (against the leg)"
-            return "an average matchup"
+                return "a weak defense, which helps the over (for the leg)" if side == "the over" else "a weak defense, which works against the under (against the leg)"
+            return "an average defense, so no help either way"
         if leg["stat"] in ("rec", "rec_yds", "att", "pass_yds", "pass_td"):
             return f"The {team_nick(game, mine)} throw {o['off']['pass_att']:.0f} a game at {o['off']['pass_ypa']:.1f} a pass; the {team_nick(game, opp)} allow {d['def_allowed']['pass_ypa']:.1f} ({rank_phrase(rk['pass_ypa'])}), {cut(int(rk['pass_ypa']))}"
         return f"The {team_nick(game, mine)} run {o['off']['rush_att']:.0f} times at {o['off']['rush_ypc']:.1f}; the {team_nick(game, opp)} allow {d['def_allowed']['rush_ypc']:.1f} a carry ({rank_phrase(rk['rush_ypc'])}), {cut(int(rk['rush_ypc']))}"
@@ -253,6 +254,26 @@ def unboosted(dec_seen_with_boost: float, boost: float) -> float:
 
 
 # ---------------------------------------------------------------- chances of legs
+CAL_B = 0.23          # 2026-12-28: fitted on 2026 weeks 4-9 (10,837 DraftKings lines), checked on weeks 10-15 (11,741): see .syndicate/findings_2026-12-28_unders_vs_book.md
+
+
+def calibrate_enabled() -> bool:
+    """OFF by default. The matched-player number is over-confident on real DraftKings lines (said 67% on legs we rated 58%+, hit 53%); this pulls it toward 50%."""
+    if str(os.environ.get("SYNDICATE_ASK_CALIBRATE") or "").strip().lower() in {"1", "on", "true", "yes"}:
+        return True
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        return bool(json.loads((Path(data_root()) / "scenario" / "ask_calibrate.json").read_text(encoding="utf-8")).get("on"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def calibrated(p: float, b: float = CAL_B) -> float:
+    """sigmoid(b * logit(p)): the same pull for an over and its under (the under is the mirror image)."""
+    q = min(max(float(p), 1e-4), 1 - 1e-4)
+    return 1 / (1 + math.exp(-b * math.log(q / (1 - q))))
+
+
 def matched_chance(player: dict, stat: str, side: str, line: float, window: str = "last6") -> dict | None:
     """P(over/under) for a player's stat at a line from matched players; `window` rechecks with a different pre-game average."""
     tab = tables()["tables"].get(stat, {}).get(player["pos"])
@@ -283,7 +304,11 @@ def matched_chance(player: dict, stat: str, side: str, line: float, window: str 
     ho = tables()["held_out_2025"].get(stat) or {}
     last = player["last"].get(stat, [])
     hit = sum(1 for x in last if x >= line)
-    return {"p": p_over if side == "over" else 1 - p_over, "pre": pre, "matched_n": b["n"], "recent_hit": hit, "recent_side_hit": hit if side == "over" else len(last) - hit, "recent_n": len(last),
+    p_side = p_over if side == "over" else 1 - p_over
+    p_raw = None
+    if calibrate_enabled():
+        p_raw, p_side = p_side, calibrated(p_side)
+    return {"p": p_side, "p_raw": p_raw, "pre": pre, "matched_n": b["n"], "recent_hit": hit, "recent_side_hit": hit if side == "over" else len(last) - hit, "recent_n": len(last),
             "held_out_n": ho.get("n"), "held_out_gap": ho.get("max_gap"), "method": method,
             "record": test_record(stat, line) if method != "bins" else None}
 
