@@ -473,3 +473,17 @@ def test_early_in_the_game_the_chance_says_how_many_close_past_spots_it_rests_on
     monkeypatch.setattr(N, "elapsed", lambda st: 1500)
     assert N.early_basis({"ess": 23.4}, {"state": {}}) == ""
     assert N.early_basis({}, {"state": {}}) == ""
+
+
+def test_a_player_not_yet_in_the_box_counts_zero_so_far_unless_listed_out(monkeypatch):
+    from syndicate.features.scenario import live_nfl_talk as L
+    game = {"event_id": "9", "home": "Dallas Cowboys", "away": "Jacksonville Jaguars", "period": 1, "clock_seconds": 700, "home_pts": 0, "away_pts": 0, "final": False, "state": "in",
+            "players": [{"name": "Trevor Lawrence", "side": "away", "team": "JAX", "att": 3, "comp": 2, "pass_yds": 20, "pass_td": 0}]}
+    w = L.world_from_box(game)
+    leg = {"kind": "player", "player": "Ryan Flournoy", "stat": "rec", "side": "over", "line": 2.5}
+    monkeypatch.setattr(L, "_status_flag", lambda name: "ok")
+    s = L.leg_status(leg, w, idx=None)
+    assert s["actual"] == 0.0 and s["need"] == 3 and s.get("so_far_zero")
+    monkeypatch.setattr(L, "_status_flag", lambda name: "out")
+    s = L.leg_status(leg, w, idx=None)
+    assert s["actual"] is None and "not playing" in " ".join(s["why"])

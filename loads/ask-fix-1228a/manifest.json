@@ -625,7 +625,7 @@
     },
     {
       "path": "syndicate/features/scenario/live_nfl_talk.py",
-      "new_sha256": "b991df4eb6663fbc5d2f5b6b1cad77624aad7445e391d8a7613bc65d2dc66aa2",
+      "new_sha256": "a55fbd5b71da9d431cc91ae2b7766825f8aa8cdf4bd5c7d0df9ced5b60517f02",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-sunday-1227"
