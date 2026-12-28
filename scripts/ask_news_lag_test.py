@@ -24,7 +24,7 @@ st = pd.concat([pd.read_csv(f, usecols=lambda c: c in cols) for f in sorted(glob
 st = st[st.season_type == "REG"].copy(); st["nk"] = st.player_display_name.map(nk)
 st = st.sort_values(["player_id", "season", "week"]); g = st.groupby("player_id")
 st["tg3"] = g.targets.transform(lambda s: s.shift().rolling(3, min_periods=2).mean()); st["ca3"] = g.carries.transform(lambda s: s.shift().rolling(3, min_periods=2).mean())
-sch = pd.read_csv(f"{PACK}/schedules/schedules_games.csv.gz", usecols=["season", "week", "gameday", "game_type"]); sch = sch[(sch.season == 2026) & (sch.game_type == "REG")]
+sch_all = pd.read_csv(f"{PACK}/schedules/schedules_games.csv.gz", usecols=["season", "week", "gameday", "game_type"]); sch = sch_all[(sch_all.season == 2026) & (sch_all.game_type == "REG")]
 week_of = {str(r.gameday)[:10]: int(r.week) for r in sch.itertuples()}
 s26 = st[st.season == 2026].drop_duplicates(["nk", "week"]).set_index(["nk", "week"])
 # team name -> abbr for stats

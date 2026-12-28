@@ -22,11 +22,12 @@ for c in ("targets", "carries", "attempts", "target_share"):
     st[c + "_m3"] = g[c].transform(lambda s: s.shift().rolling(3, min_periods=2).mean())
     st[c + "_m6"] = g[c].transform(lambda s: s.shift().rolling(6, min_periods=3).mean())
 # snaps
-sn = pd.concat([pd.read_csv(f, usecols=["season", "week", "player", "team", "offense_pct", "game_type"]) for f in sorted(glob.glob(f"{PACK}/snap_counts/snap_counts_*.csv.gz"))], ignore_index=True)
-sn = sn[sn.game_type == "REG"].copy(); sn["nk"] = sn.player.map(nk); sn = sn.sort_values(["nk", "team", "season", "week"])
-sg = sn.groupby(["nk", "team"]).offense_pct
-sn["snap_m3"] = sg.transform(lambda s: s.shift().rolling(3, min_periods=2).mean()); sn["snap_m6"] = sg.transform(lambda s: s.shift().rolling(6, min_periods=3).mean())
-st = st.merge(sn[["nk", "team", "season", "week", "snap_m3", "snap_m6"]].drop_duplicates(["nk", "team", "season", "week"]), on=["nk", "team", "season", "week"], how="left")
+sn_all = pd.concat([pd.read_csv(f, usecols=["season", "week", "player", "team", "offense_pct", "game_type"]) for f in sorted(glob.glob(f"{PACK}/snap_counts/snap_counts_*.csv.gz"))], ignore_index=True)
+sn = sn_all[sn_all.game_type == "REG"].copy(); sn["nk"] = sn.player.map(nk)
+sn_s = sn.sort_values(["nk", "team", "season", "week"])
+sg = sn_s.groupby(["nk", "team"]).offense_pct
+sn_s["snap_m3"] = sg.transform(lambda s: s.shift().rolling(3, min_periods=2).mean()); sn_s["snap_m6"] = sg.transform(lambda s: s.shift().rolling(6, min_periods=3).mean())
+st = st.merge(sn_s[["nk", "team", "season", "week", "snap_m3", "snap_m6"]].drop_duplicates(["nk", "team", "season", "week"]), on=["nk", "team", "season", "week"], how="left")
 # opponent defense: what each defense allowed per game (sum over the opposing offense's players), trailing 6 games, as of the week
 tg = st.groupby(["opponent_team", "season", "week"])[["receptions", "receiving_yards", "carries", "rushing_yards", "attempts", "passing_yards", "passing_tds"]].sum().reset_index().sort_values(["opponent_team", "season", "week"])
 for c in ["receptions", "receiving_yards", "carries", "rushing_yards", "attempts", "passing_yards", "passing_tds"]:
