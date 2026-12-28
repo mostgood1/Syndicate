@@ -99,9 +99,9 @@ def nk(name: Any) -> str:
 
 # What one week of reports showed (2026 week 16, 30 of 32 teams; the inactive flags were read after the games): small sample, said as such
 MEASURED = {
-    "questionable": "Questionable means uncertain, not out: last week about 6 in 10 questionable players played (one week of data)",
-    "out": "Listed out has not meant playing: last week none of the players listed out played (one week of data)",
-    "inactive": "last week none of the 190 players it flagged played",
+    "questionable": "Questionable means uncertain, not out: in week 16 about 6 in 10 questionable players played (one week of data)",
+    "out": "Listed out has not meant playing: in week 16 none of the players listed out played (one week of data)",
+    "inactive": "in week 16 none of the 190 players it flagged played",
 }
 
 
@@ -168,4 +168,4 @@ def injuries_text(e: dict | None, doc: dict | None, game: dict, relevant, *, lim
         tail = " ESPN's inactive flag is a single source: check the team report." if any("inactive per ESPN" in p for p in shown) else ""
         return head + "; ".join(shown) + extra + "." + tail
     note = "Game-day inactives are not announced yet." if not announced else "ESPN has announced inactives."
-    return head + f"no usual starters are listed out, doubtful or questionable (that means not on the report, not that everyone is healthy: last week five regulars got no snaps without being listed anywhere). {note}"
+    return head + f"no usual starters are listed out, doubtful or questionable (that means not on the report, not that everyone is healthy: in week 16 five regulars got no snaps without being listed anywhere). {note}"

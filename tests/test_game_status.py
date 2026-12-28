@@ -54,9 +54,9 @@ def test_a_listed_player_on_a_ticket_gets_a_caution(tmp_path):
     assert GS.caution_for(e, d, "GB", "Jordan Love") is None
     out = GS.caution_for(e, d, "CHI", "Rome Odunze")
     assert "ESPN lists him inactive" in out and "check the team report" in out and "none of the 190" in out and "probably will not" in out
-    assert "Questionable means uncertain, not out" in c and "6 in 10" in c and "one week of data" in c        # measured wording, and no 'out' wording for a questionable player
+    assert "Questionable means uncertain, not out" in c and "in week 16 about 6 in 10" in c and "one week of data" in c        # measured wording, and no 'out' wording for a questionable player
     assert "not expected" not in c and "probably will not" not in c
-    assert "five regulars got no snaps without being listed" in GS.injuries_text(GS.entry(d, GAME), d, GAME, lambda n, p, t: False)
+    assert "in week 16 five regulars got no snaps without being listed" in GS.injuries_text(GS.entry(d, GAME), d, GAME, lambda n, p, t: False)
 
 
 def test_story_uses_the_status_file_when_fresh(tmp_path, monkeypatch):
