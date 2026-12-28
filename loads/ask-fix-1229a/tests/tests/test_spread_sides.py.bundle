@@ -187,3 +187,18 @@ def test_syndicate_page_is_the_ask_page_when_the_chat_is_on(tmp_path, monkeypatc
     assert "Charts and full edge list" in (Path(__file__).parent.parent / "syndicate/static/scenario/ask.js").read_text()
     (tmp_path / "scenario" / "ask_talk.json").write_text('{"on": false}')
     assert c.get("/syndicate").status_code == 200
+
+@pytest.fixture(autouse=True)
+def _ask_book_first_off():
+    """These tests pin Ask's previous numbers (ours first); option A (the book's chance first, 2026-12-28) is tested in tests/test_ask_book_first.py. Plain environ, no monkeypatch fixture
+    (a monkeypatch requested by an autouse fixture tears down after the cache-clearing fixtures in conftest and breaks other tests)."""
+    import os
+    had = os.environ.get("SYNDICATE_ASK_BOOK_FIRST")
+    os.environ["SYNDICATE_ASK_BOOK_FIRST"] = "0"
+    try:
+        yield
+    finally:
+        if had is None:
+            os.environ.pop("SYNDICATE_ASK_BOOK_FIRST", None)
+        else:
+            os.environ["SYNDICATE_ASK_BOOK_FIRST"] = had
