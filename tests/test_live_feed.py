@@ -1,5 +1,6 @@
 """Live feed writer: default off, merge rule (stale / persistence / correction downward), atomic file, back-off, no key needed."""
 import json
+from pathlib import Path
 import urllib.error
 
 import pytest
@@ -164,6 +165,34 @@ def test_one_batch_call_covers_every_sport_and_cap_holds(tmp_path):
     assert (g["away_pts"], g["home_pts"], g["period"], g["clock"], g["last_play"], g["provider_ts"]) == (13, 20, 3, "07:15", "Pass", 5)
 
 
+def test_record_saves_what_was_fetched_and_written(tmp_path):
+    t = [1000.0]
+    http = FakeHttp({"/milestones?": MS, "/live_data/batch": LIVE, "scoreboard": SB})
+    rec = tmp_path / "rec.jsonl"
+    w = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0], record=rec)
+    for _ in range(8):
+        w.step(t[0]); t[0] += 1.0
+    rows = [json.loads(x) for x in rec.read_text().splitlines()]
+    assert {r["src"] for r in rows} == {"kalshi", "espn", "feed"}
+    assert all(r["score"] == "50-48" and r["game"] == "DEN@GS" for r in rows)
+    assert len(rows) == 4                      # espn, feed (from espn), kalshi, feed (now from kalshi); a repeat of the same state is not logged again
+    assert [r["source"] for r in rows if r["src"] == "feed"] == ["espn", "kalshi"]
+
+
+def test_replay_of_a_recording_shows_every_score(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("live_feed_replay", Path(__file__).resolve().parents[1] / "scripts" / "live_feed_replay.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    rows = [{"t": 100.0, "src": "kalshi", "title": "LA Rams at SEA Seahawks", "score": "0-0", "q": 1, "clock": "15:00"},
+            {"t": 100.0, "src": "espn_sb", "id": "1", "teams": "LAR@SEA", "score": "0-0", "per": 1, "clock": "15:00"},
+            {"t": 160.0, "src": "kalshi", "title": "LA Rams at SEA Seahawks", "score": "0-7", "q": 1, "clock": "12:00"},
+            {"t": 175.0, "src": "espn_sb", "id": "1", "teams": "LAR@SEA", "score": "0-7", "per": 1, "clock": "12:00"}]
+    out = mod.replay(rows, "nfl")
+    assert out["espn_scores_never_in_feed"] == [] and out["feed_scores_not_on_espn_or_kalshi"] == []
+    assert out["feed_minus_espn_s"][-1] < 0       # the feed showed 0-7 before the scoreboard did
+
+
 def test_off_by_default(monkeypatch):
     monkeypatch.delenv("SYNDICATE_LIVE_FEED_WRITER", raising=False)
     assert not F.enabled()
@@ -180,3 +209,12 @@ def test_halftime_status_is_kept_and_polled(tmp_path):
     for _ in range(6):
         w.step(t[0]); t[0] += 1.0
     assert F.read_feed("nba", tmp_path)["games"]["DEN@GS"]["status"] == "halftime"
+
+
+def test_heartbeat_rewrites_unchanged_feed_with_same_seq(tmp_path, monkeypatch):
+    g = {"DEN@GS": {"away": "DEN", "home": "GS", "away_pts": 1, "home_pts": 0, "status": "inprogress", "source": "kalshi", "read_at": 1.0}}
+    d1 = F.write_feed("nba", tmp_path, g, None)
+    assert F.write_feed("nba", tmp_path, g, d1) is None                      # too soon
+    monkeypatch.setattr(F.time, "time", lambda: d1["updated_at"] + F.HEARTBEAT_S + 1)
+    d2 = F.write_feed("nba", tmp_path, g, d1)
+    assert d2["seq"] == d1["seq"] and d2["updated_at"] > d1["updated_at"]

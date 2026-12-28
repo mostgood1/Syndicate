@@ -39,6 +39,8 @@ KALSHI_STALE_S = 20.0
 POLL_S = 1.5          # per live game
 MAX_RPS = 0.5         # all Kalshi requests together, every sport: ONE batch call covers every live game (up to 100)
 ESPN_EVERY_S = 5.0
+HEARTBEAT_S = 5.0       # an unchanged feed is rewritten (same seq, new updated_at) this often, so readers can judge freshness
+ESPN_IDLE_S = 60.0     # no game in progress: one scoreboard read a minute
 STOP_AFTER = 5          # consecutive errors of any kind before a source goes into cool-down
 COOL_MIN_S = 300.0      # first cool-down; one probe request after it, and the wait doubles each time the probe fails
 COOL_MAX_S = 3600.0
@@ -133,9 +135,11 @@ def write_feed(sport: str, root: Path, games: Mapping[str, Any], prev: Mapping[s
         return {k: v for k, v in g.items() if k not in ("read_at",)}
     prev_games = (prev or {}).get("games") or {}
     changed = {k: core(v) for k, v in games.items()} != {k: core(v) for k, v in prev_games.items()}
-    if not changed:
+    now = time.time()
+    if not changed and (not prev or now - float(prev.get("updated_at") or 0) < HEARTBEAT_S):
         return None
-    doc = {"updated_at": time.time(), "seq": int((prev or {}).get("seq") or 0) + 1, "games": dict(games)}
+    # unchanged but HEARTBEAT_S old: rewrite with the same seq so a page can tell "nothing happened" from "the writer is dead"
+    doc = {"updated_at": now, "seq": int((prev or {}).get("seq") or 0) + (1 if changed else 0), "games": dict(games)}
     path = root / "live" / f"feed_{sport}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
@@ -231,8 +235,10 @@ class KalshiShared:
 class Writer:
     """One sport's loop state. `step(now)` makes no more than the shared Kalshi gate allows and returns whether it wrote."""
 
-    def __init__(self, sport: str, root: Path, http: Http | None = None, clock: Callable[[], float] = time.time, shared: KalshiShared | None = None):
+    def __init__(self, sport: str, root: Path, http: Http | None = None, clock: Callable[[], float] = time.time, shared: KalshiShared | None = None, record: Path | None = None):
         self.sport, self.root, self.http, self.clock = sport, root, http or Http(), clock
+        self.record = record          # optional: append what was fetched and what was written (one row per change) to this jsonl file, so a test needs no second poller
+        self._rec_last: dict[tuple, Any] = {}
         self.shared = shared or KalshiShared(self.http, clock)
         self.milestones: dict[str, tuple[str, str, str]] = {}    # milestone id -> (away, home, status)
         self.kalshi: dict[str, dict] = {}
@@ -244,6 +250,21 @@ class Writer:
         self.espn_cool = 0.0
         self.ahead: dict[str, int] = {}
         self.seen_disagree: dict[str, tuple] = {}
+
+    def _rec(self, src: str, key: str, g: Mapping[str, Any], now: float) -> None:
+        if not self.record:
+            return
+        sig = (g.get("away_pts"), g.get("home_pts"), g.get("period"), g.get("clock"), g.get("status"), g.get("source"))
+        if self._rec_last.get((src, key)) == sig:
+            return
+        self._rec_last[(src, key)] = sig
+        try:
+            with open(self.record, "a") as f:
+                f.write(json.dumps({"t": now, "src": src, "sport": self.sport, "game": key, "score": f"{g.get('away_pts')}-{g.get('home_pts')}", "q": g.get("period"),
+                                    "clock": g.get("clock"), "status": g.get("status"), "source": g.get("source"), "provider_ts": g.get("provider_ts"),
+                                    "last_play": (str(g.get("last_play") or ""))[:60]}) + "\n")
+        except OSError:
+            pass
 
     @property
     def kalshi_blocked(self) -> bool:
@@ -295,9 +316,13 @@ class Writer:
                 st = _kalshi_state(self.sport, home, away, got[1], got[0])
                 if st:
                     self.kalshi[f"{away}@{home}"] = st
+                    self._rec("kalshi", f"{away}@{home}", st, got[0])
         if now >= self.next_espn:
             try:
                 self.espn = _espn_states(self.sport, self.http.get(ESPN.format(path=PATH[self.sport])), now)
+                for key, e in self.espn.items():
+                    if e["status"] == "inprogress":
+                        self._rec("espn", key, e, now)
                 for key, e in self.espn.items():   # count consecutive ESPN reads with ESPN ahead
                     k = self.kalshi.get(key)
                     self.ahead[key] = self.ahead.get(key, 0) + 1 if espn_ahead(k, e) else 0
@@ -314,7 +339,8 @@ class Writer:
                     self.espn_cool = COOL_MIN_S if not self.espn_cool else min(COOL_MAX_S, self.espn_cool * 2)
                     self.espn_errors = STOP_AFTER - 1          # one probe after the cool-down; a failure doubles it
                     print(f"LIVE_FEED espn_cooldown sport={self.sport} wait={self.espn_cool:.0f}s", flush=True)
-            self.next_espn = now + (self.espn_cool or ESPN_EVERY_S * (2 ** min(self.espn_errors, 4)))
+            busy = bool(sh.want.get(self.sport)) or any(e["status"] == "inprogress" for e in self.espn.values())
+            self.next_espn = now + (self.espn_cool or (ESPN_EVERY_S if busy else ESPN_IDLE_S) * (2 ** min(self.espn_errors, 4)))
         games = {}
         for key in set(self.kalshi) | set(self.espn):
             g = merge(self.kalshi.get(key), self.espn.get(key), now, self.ahead.get(key, 0))
@@ -323,4 +349,6 @@ class Writer:
         doc = write_feed(self.sport, self.root, games, self.doc)
         if doc:
             self.doc, wrote = doc, True
+            for key, g in games.items():
+                self._rec("feed", key, g, now)
         return wrote
