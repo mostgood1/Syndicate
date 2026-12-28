@@ -97,6 +97,14 @@ def nk(name: Any) -> str:
     return re.sub(r"\s+(jr|sr|ii|iii|iv)$", "", s).strip()
 
 
+# What one week of reports showed (2026 week 16, 30 of 32 teams; the inactive flags were read after the games): small sample, said as such
+MEASURED = {
+    "questionable": "Questionable means uncertain, not out: last week about 6 in 10 questionable players played (one week of data)",
+    "out": "Listed out has not meant playing: last week none of the players listed out played (one week of data)",
+    "inactive": "last week none of the 190 players it flagged played",
+}
+
+
 def _word(x: dict) -> str:
     st = str(x.get("status") or "").lower()
     if x.get("list") == "reserve":
@@ -125,10 +133,14 @@ def caution_for(e: dict | None, doc: dict | None, team: str | None, name: str) -
     x = flag_for(e, doc, team, name)
     if not x:
         return None
+    st = str(x.get("status") or "").lower()
     bits = f"{name} is {_word(x)} ({x.get('injury') or 'no reason given'}; {_sources(x)})"
     if x.get("inactive"):
-        bits += ". ESPN lists him inactive; check the team report"
-    return bits + ". The chance assumes he plays."
+        bits += f". ESPN lists him inactive (ESPN's flag alone: check the team report; {MEASURED['inactive']})"
+    elif st in MEASURED:
+        bits += f". {MEASURED[st]}"
+    down = st in ("out", "doubtful") or x.get("list") == "reserve" or x.get("inactive")
+    return bits + (". The chance assumes he plays, which the report says he probably will not." if down else ". The chance assumes he plays.")
 
 
 def injuries_text(e: dict | None, doc: dict | None, game: dict, relevant, *, limit: int = 5) -> str:
@@ -156,4 +168,4 @@ def injuries_text(e: dict | None, doc: dict | None, game: dict, relevant, *, lim
         tail = " ESPN's inactive flag is a single source: check the team report." if any("inactive per ESPN" in p for p in shown) else ""
         return head + "; ".join(shown) + extra + "." + tail
     note = "Game-day inactives are not announced yet." if not announced else "ESPN has announced inactives."
-    return head + f"no usual starters are listed out, doubtful or questionable (that means not on the report, not that everyone is healthy). {note}"
+    return head + f"no usual starters are listed out, doubtful or questionable (that means not on the report, not that everyone is healthy: last week five regulars got no snaps without being listed anywhere). {note}"
