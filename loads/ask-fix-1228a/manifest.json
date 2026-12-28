@@ -550,7 +550,7 @@
     },
     {
       "path": "syndicate/features/scenario/ticket_talk.py",
-      "new_sha256": "0a9a9699c081a02f6eeedb47b3abd1eb9306c77655898b8d88246ba8f6ef459c",
+      "new_sha256": "7f983a06002536148021a976147fb904f0bd9129c295c51e0e84fdc75d7dcf5e",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-sunday-1227"

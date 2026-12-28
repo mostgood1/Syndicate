@@ -688,8 +688,8 @@ def opening_legs(game: dict, offers: list[dict], book: str, n: int = 3) -> list[
         chosen.append(leg)
         if len(chosen) == n:
             break
-    if not chosen:                               # no prop passed (few quoted, or none we trust) (few quoted, or none we trust): fill with the game's priced main lines, stated as the books' own chance
-        chosen += game_line_legs(game, offers, book, min(n, 2))
+    # No fallback to the game's main total/spread (2026-12-28, Amyn: the price is never the reason for a pick): when no prop passes OUR tested number, nothing opens and the
+    # chat says so. `game_line_legs` stays for legs the person asks for.
     return chosen
 
 
@@ -922,7 +922,7 @@ def _talk(text: str, state: dict | None, offers: list[dict], story: dict, games:
         summ = ticket_summary(st, offers)
         if not st["legs"]:
             blocks.append({"type": "text", "text": " ".join(story_text(game, story)) or f"{game['away']} at {game['home']}."})
-            blocks.append({"type": "text", "text": "I have no priced legs for this game right now, so there is no ticket to build. Name the legs you want (for example 'Watson 3+, under 47') and I'll price them against our numbers."})
+            blocks.append({"type": "text", "text": "I have no priced legs for this game that our own numbers back, so I won't open a ticket on the price alone. Name the legs you want (for example 'Watson 3+, under 47') and I'll price them against our numbers."})
             blocks.append(buttons(st))
             return {"state": st, "blocks": blocks}
         blocks += [{"type": "text", "text": " ".join(story_text(game, story)) or " ".join(sl[:2]) or f"{game['away']} at {game['home']}."},
