@@ -365,6 +365,8 @@ def _nba_talk(body: dict, text: str, tap: str | None, state: dict | None):
         w = w2
     if not ok:
         _log_miss("ask_talk_miss", text, st, {"intent": intent.get("intent")})
+    if w is not None and w.get("feed_note") and blocks:      # fast score feed ahead of (or dropped back behind) the ESPN player box: say so under the answer
+        blocks = list(blocks) + [{"type": "text", "text": w["feed_note"]}]
     if w is not None and st2.get("legs") and intent["intent"] in ("open", "build", "set_legs", "swap", "not_offered", "placed", "price"):
         tn = NT.ticket_numbers(st2["legs"], w, st2)
         _log({"v": 1, "kind": "ask_talk_nba", "at": datetime.now(timezone.utc).isoformat(), "text": text, "event": (st2.get("game") or {}).get("event_id"), "state": w["state"],
