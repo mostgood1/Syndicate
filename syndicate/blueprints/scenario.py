@@ -444,7 +444,7 @@ def _log_recs(res: dict, offers: list[dict]) -> None:
         from syndicate.features.scenario import ask_recs as AR
         from syndicate.features.scenario import ticket_talk as T
         summ = T.ticket_summary(res["state"], offers)
-        AR.record(root, res["state"], res["blocks"], summ.get("p_joint"), summ.get("book_n") or 0)
+        AR.record(root, res["state"], res["blocks"], summ.get("p_joint"), summ.get("book_n") or 0, extra=summ)
     except Exception as exc:  # noqa: BLE001
         print(f"ASK_REC_LOG_FAILED {type(exc).__name__}: {exc}", flush=True)
 

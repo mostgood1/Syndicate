@@ -43,7 +43,7 @@ def _offline(root: Path, sport: str, date: str) -> list[dict]:
         types = [b.get("type") for b in res["blocks"]]
         text = " ".join(b.get("text", "") for b in res["blocks"] if b.get("type") == "text")
         built = bool(legs) and "no priced legs" not in text and any(t in ("verdict", "legs") for t in types)
-        by_design = not legs and "that our own numbers back" in text
+        by_design = not legs and ("that our own numbers back" in text or "real football reason" in text)
         notes = []
         if not kinds.get("player"):
             notes.append("no player props read")
@@ -54,7 +54,7 @@ def _offline(root: Path, sport: str, date: str) -> list[dict]:
         if story.get("total") is None and story.get("game_total") is None:
             notes.append("no game total")
         if by_design:
-            notes.append("no leg our own numbers back: no ticket opened, by design (the price alone is never the reason)")
+            notes.append("no leg with a real football reason: no ticket opened, by design (the price alone is never the reason)")
         rows.append({"game": f"{g['away_abbr']} @ {g['home_abbr']}", "legs": len(legs), "offers": len(offers), "priced_offers": priced, "legs_dk_fd": dkfd,
                      "ticket": built or by_design, "by_design": bool(by_design and not built), "notes": "; ".join(notes)})
     return rows

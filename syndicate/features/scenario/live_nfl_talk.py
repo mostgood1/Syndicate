@@ -205,6 +205,14 @@ def feed_age(e: dict, now: float | None = None) -> str:
     return f" Feed {int(age)} s old." if age < 90 else f" Feed {age / 60:.0f} min old: the game may have moved since, so check it is still updating."
 
 
+def pre_line(pl: dict) -> str | None:
+    """What the ticket was before kickoff, in the same numbers the pregame ticket showed (the book's chance first; ours beside it, tested no better)."""
+    pre = (pl or {}).get("pre") or {}
+    if pre.get("main") != "book" or pre.get("book") is None:
+        return None
+    return f"Before kickoff the book gave this ticket {pct(pre['book'])}" + (f" (ours was {pct(pre['ours'])}, tested no better)" if pre.get("ours") is not None else "") + ". The number above is the live read of the game so far."
+
+
 def numbers(legs: list[dict], w: dict, idx=None) -> dict:
     ss = [leg_status(l, w, idx) for l in legs]
     ps = [s["p"] for s in ss]
@@ -904,7 +912,7 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
         plain = 1 + (dec - 1) / (1 + boost) if boosted else dec
         st.update(price_seen=pr["price"], price_boosted=boosted, boost=boost)
         prior = st.get("placed") or {}
-        st["placed"] = {"legs": legs, "price": pr["price"], "boosted": boosted, "dec": dec, "last": [s["state"] for s in tn["statuses"]], "stake": pr.get("stake") or prior.get("stake"),
+        st["placed"] = {**({"pre": prior["pre"]} if prior.get("pre") else {}), "legs": legs, "price": pr["price"], "boosted": boosted, "dec": dec, "last": [s["state"] for s in tn["statuses"]], "stake": pr.get("stake") or prior.get("stake"),
                         "score": {"home_pts": w["state"]["home_pts"], "away_pts": w["state"]["away_pts"]}, "joint": tn["joint"]}
         sig = "|".join(f"{nk(l['player'])}:{l['stat']}:{l['side']}:{l['line']}" for l in legs)
         st["placed"]["sig"] = sig
@@ -933,6 +941,9 @@ def _reply(intent: dict, state: dict, w: dict | None, idx=None) -> tuple[list[di
         extra = done or (f"Ticket: about {pct(tn['joint'])}." if tn["joint"] is not None else no_chance_text(st["legs"], tn["statuses"]))
         out = [{"type": "text", "text": head}] + bl + [{"type": "text", "text": extra.strip()}]
         pl = st.get("placed") or {}
+        pre_t = pre_line(pl)
+        if pre_t:
+            out.append({"type": "text", "text": pre_t})
         tb = st.get("tbet") or {}
         if intent.get("cashout"):
             if done:

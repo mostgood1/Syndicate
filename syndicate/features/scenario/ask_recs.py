@@ -30,7 +30,7 @@ def ticket_sig(game: dict, legs: list[dict]) -> str:
     return hashlib.sha1((_nk(game.get("home")) + "@" + _nk(game.get("away")) + "|" + "|".join(keys)).encode()).hexdigest()[:16]
 
 
-def rec_row(state: dict, blocks: list[dict], p_joint: float | None, book_n: int, now: datetime | None = None) -> dict | None:
+def rec_row(state: dict, blocks: list[dict], p_joint: float | None, book_n: int, now: datetime | None = None, extra: dict | None = None) -> dict | None:
     """The record for the ticket the answer shows, or None when no ticket card is in it."""
     items = next((b.get("items") for b in blocks if b.get("type") == "legs"), None)
     game = state.get("game") or {}
@@ -45,22 +45,22 @@ def rec_row(state: dict, blocks: list[dict], p_joint: float | None, book_n: int,
         if it is None:
             return None                                   # the card and the state disagree: write nothing rather than guess
         out_legs.append({"label": it.get("text"), "kind": l.get("kind"), "player": l.get("player"), "team": l.get("team"), "stat": l.get("stat"), "side": l.get("side"), "line": l.get("line"),
-                         "p_ours": it.get("p_ours"), "p_book": it.get("p_market"), "price": it.get("price"), "book": it.get("book"), "price_age_min": it.get("pulled_min"),
+                         "p_ours": it.get("p_ours"), "p_book": it.get("p_market"), "p_main": it.get("p_main"), "main": it.get("main"), "price": it.get("price"), "book": it.get("book"), "price_age_min": it.get("pulled_min"),
                          "reason": it.get("lead"), "strength": it.get("strength"),
                          "origin": "typed" if l.get("source") == "named" else "recommended"})
     origins = {x["origin"] for x in out_legs}
     return {"v": 1, "kind": "ask_rec", "at": at.isoformat(timespec="seconds"), "game_date": at.astimezone().strftime("%Y-%m-%d"), "sport": "nfl",
-            "event_id": game.get("event_id"), "home": game.get("home"), "away": game.get("away"), "sig": ticket_sig(game, legs), "p_joint": p_joint, "book_n": book_n,
+            "event_id": game.get("event_id"), "home": game.get("home"), "away": game.get("away"), "sig": ticket_sig(game, legs), "p_joint": p_joint, "book_n": book_n, **{k: v for k, v in (extra or {}).items() if k in ("p_joint_ours", "p_joint_book", "main")},
             "ticket_origin": "typed" if origins == {"typed"} else "recommended" if origins == {"recommended"} else "mixed", "legs": out_legs}
 
 
-def record(root: Any, state: dict, blocks: list[dict], p_joint: float | None, book_n: int, now: datetime | None = None) -> None:
+def record(root: Any, state: dict, blocks: list[dict], p_joint: float | None, book_n: int, now: datetime | None = None, extra: dict | None = None) -> None:
     """Append the record once per distinct ticket (marks `state['recs_logged']`). Off unless the switch is on. Never raises."""
     try:
         from syndicate.features.shared import ask_bets as AB
         if not AB.enabled(root):
             return
-        row = rec_row(state, blocks, p_joint, book_n, now)
+        row = rec_row(state, blocks, p_joint, book_n, now, extra)
         if row is None:
             return
         seen = list(state.get("recs_logged") or [])

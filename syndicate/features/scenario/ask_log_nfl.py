@@ -90,7 +90,7 @@ def sync(st: dict, root: Any, now: datetime | None = None) -> None:
                 AB.record_placed_ask(sport="nfl", market="parlay" if multi else "straight", selection=sel, price=pl["price"], stake=pl["stake"], book="other", ref=pl["ref"],
                                      game_key=str(game.get("event_id") or "") or None, game_date=date, boosted=bool(pl.get("boosted")), joint_p=pl.get("joint"),
                                      p_use=pl.get("joint") if not multi else None, legs=legs if multi else None,
-                                     extra=None if multi else {"leg": legs[0], "event_id": legs[0].get("event_id"), "home": game.get("home"), "away": game.get("away")}, now=now)
+                                     extra=({"pre": pl["pre"]} if pl.get("pre") else None) if multi else {"leg": legs[0], "event_id": legs[0].get("event_id"), "home": game.get("home"), "away": game.get("away"), **({"pre": pl["pre"]} if pl.get("pre") else {})}, now=now)
                 pl["logged_key"] = key
         bet = st.get("tbet")
         if bet and bet.get("price") is not None and bet.get("stake") and bet.get("ref") and bet.get("kind") and bet.get("line") is not None:
