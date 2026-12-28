@@ -127,3 +127,62 @@ def test_answer_ends_with_the_note_when_the_score_leads_the_box(tmp_path, monkey
     r = c.post("/api/ask/talk", json={"text": "live ticket jaguars cowboys, Lawrence 2 passing touchdowns", "state": None, "tap": None, "dry": True}).get_json()
     txt = " ".join(b.get("text", "") for b in r.get("blocks", []) if isinstance(b, dict))
     assert "27" in txt and "ahead of the player box" in txt
+
+
+# ---------------------------------------------------------------- NBA
+NBA_FULL = ["Atlanta Hawks", "Boston Celtics", "Brooklyn Nets", "Charlotte Hornets", "Chicago Bulls", "Cleveland Cavaliers", "Dallas Mavericks", "Denver Nuggets",
+            "Detroit Pistons", "Golden State Warriors", "Houston Rockets", "Indiana Pacers", "LA Clippers", "Los Angeles Lakers", "Memphis Grizzlies", "Miami Heat",
+            "Milwaukee Bucks", "Minnesota Timberwolves", "New Orleans Pelicans", "New York Knicks", "Oklahoma City Thunder", "Orlando Magic", "Philadelphia 76ers",
+            "Phoenix Suns", "Portland Trail Blazers", "Sacramento Kings", "San Antonio Spurs", "Toronto Raptors", "Utah Jazz", "Washington Wizards"]
+
+
+def test_every_nba_team_matches_by_name_nickname_and_feed_abbreviation():
+    assert len(NBA_FULL) == 30 and len(LF.NBA_TEAMS) == 30
+    seen = set()
+    for name in NBA_FULL:
+        a = LF.nba_abbr(name)
+        assert a in LF.NBA_TEAMS, f"no feed abbreviation for {name}"
+        assert LF.NBA_TEAMS[a][0] == name or name in (LF.NBA_TEAMS[a][1] or ()), name
+        assert LF.nba_abbr(name.split()[-1] if "Trail" not in name else "Trail Blazers") == a, f"nickname of {name}"
+        assert LF.nba_abbr(a) == a
+        seen.add(a)
+    assert len(seen) == 30
+    for alt, want in {"GSW": "GS", "NYK": "NY", "NOP": "NO", "SAS": "SA", "UTA": "UTAH", "WAS": "WSH", "PHO": "PHX", "BRK": "BKN", "Los Angeles Clippers": "LAC"}.items():
+        assert LF.nba_abbr(alt) == want, alt
+    assert LF.nba_abbr("Seattle Supersonics") is None
+
+
+def _nba_feed(root, **kw):
+    g = {"away": "NY", "home": "BKN", "away_pts": 60, "home_pts": 58, "period": 3, "clock_s": 300, "status": "inprogress", "source": "kalshi", "read_at": NOW - 2,
+         "poss_team": None, "down": None, "distance": None, "yards_to_goal": None}
+    g.update(kw)
+    (root / "live").mkdir(exist_ok=True)
+    (root / "live" / "feed_nba.json").write_text(json.dumps({"updated_at": NOW - 1, "seq": 1, "games": {"NY@BKN": g}}))
+
+
+def _nba_box(**kw):
+    g = {"event_id": "n1", "home": "Brooklyn Nets", "away": "New York Knicks", "period": 3, "clock_seconds": 330.0, "home_pts": 55, "away_pts": 58, "final": False}
+    g.update(kw)
+    return g
+
+
+def test_nba_overlay_uses_names_with_the_feeds_abbreviations_and_no_situation(tmp_path):
+    _on(tmp_path); _nba_feed(tmp_path)
+    out = LF.overlay(_nba_box(), "nba", tmp_path, NOW)
+    assert (out["away_pts"], out["home_pts"], out["period"], out["clock_seconds"]) == (60, 58, 3, 300.0)
+    assert "situation" not in out and "ahead of the player box" in out["feed_note"]
+    _nba_feed(tmp_path, away_pts=50)
+    box = _nba_box()
+    assert LF.overlay(box, "nba", tmp_path, NOW) == box                    # never backwards
+
+
+def test_nba_world_carries_the_feed_score_and_the_note(tmp_path, monkeypatch):
+    from syndicate.features.scenario import live_nba_sources as NS
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    _on(tmp_path); _nba_feed(tmp_path)
+    st = {"period": 3, "clock_seconds": 330.0, "home_pts": 55, "away_pts": 58, "final": False}
+    w = NS.world_for({"event_id": "n1", "home": "Brooklyn Nets", "away": "New York Knicks"}, grid={}, state=st, box={}, now=NOW)
+    assert w["state"]["away_pts"] == 60 and w["state"]["clock_seconds"] == 300.0 and "player box" in w["feed_note"]
+    (tmp_path / "scenario" / "ask_live_feed.json").write_text('{"on": false}')
+    w = NS.world_for({"event_id": "n1", "home": "Brooklyn Nets", "away": "New York Knicks"}, grid={}, state=dict(st), box={}, now=NOW)
+    assert w["state"]["away_pts"] == 58 and w["feed_note"] is None

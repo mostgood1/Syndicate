@@ -36,7 +36,40 @@ def enabled(root: Path | str | None = None) -> bool:
         return False
 
 
-def _abbr(x) -> str:
+# ESPN-style abbreviation -> (full name, other spellings seen in feeds and odds files)
+NBA_TEAMS = {
+    "ATL": ("Atlanta Hawks", ()), "BOS": ("Boston Celtics", ()), "BKN": ("Brooklyn Nets", ("BRK", "NJN")), "CHA": ("Charlotte Hornets", ("CHO",)),
+    "CHI": ("Chicago Bulls", ()), "CLE": ("Cleveland Cavaliers", ()), "DAL": ("Dallas Mavericks", ()), "DEN": ("Denver Nuggets", ()),
+    "DET": ("Detroit Pistons", ()), "GS": ("Golden State Warriors", ("GSW",)), "HOU": ("Houston Rockets", ()), "IND": ("Indiana Pacers", ()),
+    "LAC": ("LA Clippers", ("Los Angeles Clippers",)), "LAL": ("Los Angeles Lakers", ("LA Lakers",)), "MEM": ("Memphis Grizzlies", ()),
+    "MIA": ("Miami Heat", ()), "MIL": ("Milwaukee Bucks", ()), "MIN": ("Minnesota Timberwolves", ()), "NO": ("New Orleans Pelicans", ("NOP", "NOH")),
+    "NY": ("New York Knicks", ("NYK",)), "OKC": ("Oklahoma City Thunder", ()), "ORL": ("Orlando Magic", ()), "PHI": ("Philadelphia 76ers", ()),
+    "PHX": ("Phoenix Suns", ("PHO",)), "POR": ("Portland Trail Blazers", ()), "SAC": ("Sacramento Kings", ()), "SA": ("San Antonio Spurs", ("SAS",)),
+    "TOR": ("Toronto Raptors", ()), "UTAH": ("Utah Jazz", ("UTA",)), "WSH": ("Washington Wizards", ("WAS",)),
+}
+
+
+def _nba_key(x) -> str:
+    import re
+    return re.sub(r"[^a-z0-9]", "", str(x or "").lower())
+
+
+_NBA_LOOKUP: dict[str, str] = {}
+for _a, (_n, _alts) in NBA_TEAMS.items():
+    for _v in (_a, _n, _n.split()[-1] if _a not in ("POR",) else "Trail Blazers", *_alts):
+        _NBA_LOOKUP[_nba_key(_v)] = _a
+_NBA_LOOKUP[_nba_key("Trail Blazers")] = "POR"
+_NBA_LOOKUP[_nba_key("76ers")] = "PHI"
+
+
+def nba_abbr(x) -> str | None:
+    """The feed's abbreviation for a team given as a name, a nickname or any common abbreviation; None when it matches no team."""
+    return _NBA_LOOKUP.get(_nba_key(x))
+
+
+def _abbr(x, sport: str = "nfl") -> str:
+    if sport == "nba":
+        return nba_abbr(x) or "?" + _nba_key(x)
     try:
         from syndicate.features.football.features.team_identity import canonical_team_abbr
         a = canonical_team_abbr(x)
@@ -64,10 +97,10 @@ def read(sport: str, root: Path | str, now: float) -> dict | None:
     return doc
 
 
-def _match(doc: dict, game: dict, now: float) -> dict | None:
-    a, h = _abbr(game.get("away")), _abbr(game.get("home"))
+def _match(doc: dict, game: dict, now: float, sport: str = "nfl") -> dict | None:
+    a, h = _abbr(game.get("away"), sport), _abbr(game.get("home"), sport)
     for g in doc["games"].values():
-        if isinstance(g, dict) and _abbr(g.get("away")) == a and _abbr(g.get("home")) == h:
+        if isinstance(g, dict) and _abbr(g.get("away"), sport) == a and _abbr(g.get("home"), sport) == h:
             ra = _num(g.get("read_at"))
             if ra is None or now - ra > GAME_MAX_AGE:
                 return None
@@ -102,7 +135,7 @@ def overlay(game: dict, sport: str, root: Path | str | None, now: float | None =
         return game
     eid = str(game.get("event_id") or f"{game.get('away')}@{game.get('home')}")
     doc = read(sport, root, now)
-    g = _match(doc, game, now) if doc else None
+    g = _match(doc, game, now, sport) if doc else None
     box_tot = _total(game.get("home_pts"), game.get("away_pts"))
     prev = _last.get(eid)
     if g is None or str(g.get("status") or "") not in LIVE:
@@ -117,7 +150,8 @@ def overlay(game: dict, sport: str, root: Path | str | None, now: float | None =
         return game
     out = dict(game)
     out.update(home_pts=int(hp), away_pts=int(ap), period=int(per), clock_seconds=clk, score_source="feed", score_updated=now)
-    out["situation"] = _situation(game, g, same_score=(f_tot == box_tot))
+    if sport == "nfl":
+        out["situation"] = _situation(game, g, same_score=(f_tot == box_tot))
     _last[eid] = {"home_pts": int(hp), "away_pts": int(ap), "period": int(per), "clock_seconds": clk, "at": now}
     if box_tot is not None and f_tot != box_tot:
         out["feed_note"] = "The score is ahead of the player box (the box comes from ESPN, a play or two later), so player counts may be one play behind."
