@@ -12,6 +12,7 @@ from __future__ import annotations
 from syndicate.features.scenario import ask_log_nfl as ALN
 from syndicate.features.scenario import game_status as GS
 import json
+import os
 import math
 import re
 from functools import lru_cache
@@ -191,10 +192,10 @@ def follows(leg: dict, game: dict, story: dict) -> str | None:
             """Which way the opposing defense's rank cuts for THIS leg: rank 1 allows the least, 32 the most."""
             side = "the under" if leg.get("side") == "under" else "the over"
             if r <= 10:
-                return f"a tough matchup for {side} (against the leg)" if side == "the over" else f"a soft matchup for {side} (for the leg)"
+                return "a tough defense, which works against the over (against the leg)" if side == "the over" else "a tough defense, which helps the under (for the leg)"
             if r >= 23:
-                return f"a soft matchup for {side} (for the leg)" if side == "the over" else f"a tough matchup for {side} (against the leg)"
-            return "an average matchup"
+                return "a weak defense, which helps the over (for the leg)" if side == "the over" else "a weak defense, which works against the under (against the leg)"
+            return "an average defense, so no help either way"
         if leg["stat"] in ("rec", "rec_yds", "att", "pass_yds", "pass_td"):
             return f"The {team_nick(game, mine)} throw {o['off']['pass_att']:.0f} a game at {o['off']['pass_ypa']:.1f} a pass; the {team_nick(game, opp)} allow {d['def_allowed']['pass_ypa']:.1f} ({rank_phrase(rk['pass_ypa'])}), {cut(int(rk['pass_ypa']))}"
         return f"The {team_nick(game, mine)} run {o['off']['rush_att']:.0f} times at {o['off']['rush_ypc']:.1f}; the {team_nick(game, opp)} allow {d['def_allowed']['rush_ypc']:.1f} a carry ({rank_phrase(rk['rush_ypc'])}), {cut(int(rk['rush_ypc']))}"
@@ -253,6 +254,26 @@ def unboosted(dec_seen_with_boost: float, boost: float) -> float:
 
 
 # ---------------------------------------------------------------- chances of legs
+CAL_B = 0.23          # 2026-12-28: fitted on 2026 weeks 4-9 (10,837 DraftKings lines), checked on weeks 10-15 (11,741): see .syndicate/findings_2026-12-28_unders_vs_book.md
+
+
+def calibrate_enabled() -> bool:
+    """OFF by default. The matched-player number is over-confident on real DraftKings lines (said 67% on legs we rated 58%+, hit 53%); this pulls it toward 50%."""
+    if str(os.environ.get("SYNDICATE_ASK_CALIBRATE") or "").strip().lower() in {"1", "on", "true", "yes"}:
+        return True
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        return bool(json.loads((Path(data_root()) / "scenario" / "ask_calibrate.json").read_text(encoding="utf-8")).get("on"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def calibrated(p: float, b: float = CAL_B) -> float:
+    """sigmoid(b * logit(p)): the same pull for an over and its under (the under is the mirror image)."""
+    q = min(max(float(p), 1e-4), 1 - 1e-4)
+    return 1 / (1 + math.exp(-b * math.log(q / (1 - q))))
+
+
 def matched_chance(player: dict, stat: str, side: str, line: float, window: str = "last6") -> dict | None:
     """P(over/under) for a player's stat at a line from matched players; `window` rechecks with a different pre-game average."""
     tab = tables()["tables"].get(stat, {}).get(player["pos"])
@@ -283,7 +304,11 @@ def matched_chance(player: dict, stat: str, side: str, line: float, window: str 
     ho = tables()["held_out_2025"].get(stat) or {}
     last = player["last"].get(stat, [])
     hit = sum(1 for x in last if x >= line)
-    return {"p": p_over if side == "over" else 1 - p_over, "pre": pre, "matched_n": b["n"], "recent_hit": hit, "recent_side_hit": hit if side == "over" else len(last) - hit, "recent_n": len(last),
+    p_side = p_over if side == "over" else 1 - p_over
+    p_raw = None
+    if calibrate_enabled():
+        p_raw, p_side = p_side, calibrated(p_side)
+    return {"p": p_side, "p_raw": p_raw, "pre": pre, "matched_n": b["n"], "recent_hit": hit, "recent_side_hit": hit if side == "over" else len(last) - hit, "recent_n": len(last),
             "held_out_n": ho.get("n"), "held_out_gap": ho.get("max_gap"), "method": method,
             "record": test_record(stat, line) if method != "bins" else None}
 
@@ -704,37 +729,62 @@ def opening_legs(game: dict, offers: list[dict], book: str, n: int = 3) -> list[
     return chosen
 
 
-def near_misses(game: dict, offers: list[dict], book: str, k: int = 3) -> list[dict]:
-    """When nothing opens: the props closest to opening, each with OUR number, the book's number and one line on why it falls short, so the answer is never a dead end.
-    Ranked by our own tested number; a prop with no tested number of ours is listed last and says so."""
+UNDER_PAST = {
+    "same": "unders do not open a ticket yet: in 12 weeks of past DraftKings lines (2026 weeks 4-15, tables fitted before the season), unders we rated 58%+ with the book within 10 points hit 54% when we said 60% (1,789 lines), no better than the price",
+    "far": "we and the book are too far apart to lead with, and in those same 12 weeks unders we rated 58%+ that sat 10+ points above the book hit 53% when we said 69% (8,350 lines): the book was closer",
+}
+
+
+def near_misses(game: dict, offers: list[dict], book: str, k: int = 3, story: dict | None = None, k_under: int = 2) -> list[dict]:
+    """When nothing opens: the props closest to opening, each with OUR number, the book's number, one line on why it falls short and the football reason, so the answer is never a dead end.
+    Overs are ranked by our own tested number; a prop with no tested number of ours is listed last and says so. Unders are listed too (up to `k_under`), but they never open a ticket:
+    past weeks at real DraftKings lines gave unders no edge over the price (see UNDER_PAST)."""
     teams = {game["home_abbr"], game["away_abbr"]}
     rows, seen = [], set()
+    urows, useen = [], set()
     for o in offers:
-        if o["kind"] != "player" or o.get("side") != "over" or o.get("team") not in teams or o["player"] in seen:
+        if o["kind"] != "player" or o.get("side") not in ("over", "under") or o.get("team") not in teams:
             continue
-        leg = with_offer({"kind": "player", "player": o["player"], "team": o["team"], "pos": o.get("pos"), "stat": o["stat"], "side": "over", "line": o["line"], "plus": math.ceil(o["line"]),
-                          "price": None, "book": None, "source": "ours"}, offers, book)
+        under = o["side"] == "under"
+        if (o["player"] in (useen if under else seen)):
+            continue
+        leg = with_offer({"kind": "player", "player": o["player"], "team": o["team"], "pos": o.get("pos"), "stat": o["stat"], "side": o["side"], "line": o["line"],
+                          **({} if under else {"plus": math.ceil(o["line"])}), "price": None, "book": None, "source": "ours"}, offers, book)
         c = leg_chance(leg, offers)
         if c["p_market"] is None:
             continue
         if not c.get("detail"):
+            if under:
+                continue
             why = "we have no tested number for him at this line (his recent average is outside what our past-games table covers), only the book's"
             change = "a few more games of history or a bigger role"
             rank = -1.0
         elif c["p_ours"] < 0.58:
             why = f"our number {pct(c['p_ours'])} is under the 58% we need to lead with"
-            change = "a lower line (our number rises as the line drops) or a bigger role than his last games show"
+            change = "a lower line (our number rises as the line drops) or a bigger role than his last games show" if not under else "a bigger drop in his role than his last games show"
             rank = c["p_ours"]
         elif abs(c["p_ours"] - c["p_market"]) > DISAGREE:
-            why = f"we say {pct(c['p_ours'])} and the book says {pct(c['p_market'])}, too far apart to lead with"
+            why = f"we say {pct(c['p_ours'])} and the book says {pct(c['p_market'])}, " + (UNDER_PAST["far"] if under else "too far apart to lead with")
             change = "injury or role news that explains the gap"
             rank = c["p_ours"] - 0.3
+        elif under:
+            why = UNDER_PAST["same"]
+            change = "a tested record for unders that beats the price"
+            rank = c["p_ours"]
         else:
             continue
-        seen.add(o["player"])
-        rows.append({"leg": leg, "p_ours": c["p_ours"] if c.get("detail") else None, "p_market": c["p_market"], "why": why, "change": change, "rank": rank})
+        try:
+            fb = follows(leg, game, story or {}) if story is not None else None
+        except Exception:  # noqa: BLE001
+            fb = None
+        row = {"leg": leg, "p_ours": c["p_ours"] if c.get("detail") else None, "p_market": c["p_market"], "why": why, "change": change, "rank": rank, "football": fb}
+        if under:
+            useen.add(o["player"]); urows.append(row)
+        else:
+            seen.add(o["player"]); rows.append(row)
     rows.sort(key=lambda r: -r["rank"])
-    return rows[:k]
+    urows.sort(key=lambda r: -r["rank"])
+    return rows[:k] + urows[:k_under]
 
 
 def game_line_legs(game: dict, offers: list[dict], book: str, k: int) -> list[dict]:
@@ -967,12 +1017,12 @@ def _talk(text: str, state: dict | None, offers: list[dict], story: dict, games:
         if not st["legs"]:
             blocks.append({"type": "text", "text": " ".join(story_text(game, story)) or f"{game['away']} at {game['home']}."})
             blocks.append({"type": "text", "text": "I have no priced legs for this game that our own numbers back, so I won't open a ticket on the price alone. Name the legs you want (for example 'Watson 3+, under 47') and I'll price them against our numbers."})
-            nm = near_misses(game, offers, st["book"])
+            nm = near_misses(game, offers, st["book"], story=story)
             if nm:
                 blocks.append({"type": "text", "text": "The closest props, and why each falls short:"})
                 for r in nm:
                     pr = f", {fmt_price(r['leg']['price'])} at {r['leg']['book']}" if r["leg"]["price"] is not None else ""
-                    blocks.append({"type": "pick", "text": f"{leg_text(r['leg'])}{pr}: ours {pct(r['p_ours']) if r['p_ours'] is not None else 'no tested number'}, book {pct(r['p_market'])}. Falls short because {r['why']}. What would change it: {r['change']}.",
+                    blocks.append({"type": "pick", "text": f"{leg_text(r['leg'])}{pr}: ours {pct(r['p_ours']) if r['p_ours'] is not None else 'no tested number'}, book {pct(r['p_market'])}. Falls short because {r['why']}." + (f" Football: {r['football']}." if r.get("football") else "") + f" What would change it: {r['change']}.",
                                    "add": r["leg"], "detail": []})
             blocks.append(buttons(st))
             return {"state": st, "blocks": blocks}

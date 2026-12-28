@@ -127,9 +127,9 @@ def test_a_tough_matchup_is_listed_against_the_leg():
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(T, "team_form", lambda: {"teams": teams})
         over = {"kind": "player", "player": "X", "team": "DAL", "stat": "rec", "side": "over", "line": 2.5}
-        assert "tough matchup for the over (against the leg)" in T.follows(over, game, {})
-        assert "soft matchup for the under (for the leg)" in T.follows({**over, "side": "under"}, game, {})
-        assert "soft matchup for the over (for the leg)" in T.follows({**over, "team": "JAX"}, game, {})
+        assert "a tough defense, which works against the over (against the leg)" in T.follows(over, game, {})
+        assert "a tough defense, which helps the under (for the leg)" in T.follows({**over, "side": "under"}, game, {})
+        assert "a weak defense, which helps the over (for the leg)" in T.follows({**over, "team": "JAX"}, game, {})
 
 
 

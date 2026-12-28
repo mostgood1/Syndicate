@@ -56,7 +56,7 @@ def _offline(root: Path, sport: str, date: str) -> list[dict]:
         if by_design:
             notes.append("no leg our own numbers back: no ticket opened, by design (the price alone is never the reason)")
         rows.append({"game": f"{g['away_abbr']} @ {g['home_abbr']}", "legs": len(legs), "offers": len(offers), "priced_offers": priced, "legs_dk_fd": dkfd,
-                     "ticket": built or by_design, "notes": "; ".join(notes)})
+                     "ticket": built or by_design, "by_design": bool(by_design and not built), "notes": "; ".join(notes)})
     return rows
 
 
@@ -89,6 +89,7 @@ def _live(url: str, sport: str, date: str, root: Path | None) -> list[dict]:
         rows.append({"game": f"{g['away_abbr']} @ {g['home_abbr']}", "legs": len(legs), "offers": None, "priced_offers": None,
                      "legs_dk_fd": sum(1 for l in legs if l.get("book") in BOOKS and l.get("price") is not None),
                      "ticket": (bool(legs) and "no priced legs" not in text) or (not legs and "that our own numbers back" in text),
+                     "by_design": (not legs and "that our own numbers back" in text),
                      "notes": "" if legs else ("no leg our own numbers back: no ticket opened, by design" if "that our own numbers back" in text else "no ticket: " + text[:120]),
                      "started": started(g["event_id"], text) and not legs})
     return rows
@@ -179,11 +180,14 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{'game':<12}{'legs':>5}{'offers':>8}{'priced':>8}{'DK/FD legs':>12}  ticket  notes", flush=True)
     for r in rows:
         print(f"{r['game']:<12}{r['legs']:>5}{str(r['offers'] if r['offers'] is not None else '-'):>8}{str(r['priced_offers'] if r['priced_offers'] is not None else '-'):>8}"
-              f"{r['legs_dk_fd']:>12}  {'yes' if r['ticket'] else 'NO ':<6}  {r['notes']}", flush=True)
+              f"{r['legs_dk_fd']:>12}  {('none*' if r.get('by_design') else 'yes') if r['ticket'] else 'NO ':<6}  {r['notes']}", flush=True)
     over = [r for r in rows if r.get("started")]            # kicked off or finished: a pregame ticket does not apply (the live round covers games in progress)
     todo = [r for r in rows if not r.get("started")]
     bad = [r for r in todo if not r["ticket"]]
-    print(f"{len(rows)} game(s); {len(todo) - len(bad)} built a ticket; {len(bad)} did not" + (f"; {len(over)} already started or over (not counted: no pregame ticket applies)" if over else ""), flush=True)
+    none_by_design = [r for r in todo if r["ticket"] and r.get("by_design")]
+    built_n = len(todo) - len(bad) - len(none_by_design)
+    print(f"{len(rows)} game(s); {built_n} built a ticket; {len(none_by_design)} opened none by design (no leg our own numbers back: that is not a built ticket, and not a failure); {len(bad)} did not"
+          + (f"; {len(over)} already started or over (not counted: no pregame ticket applies)" if over else ""), flush=True)
     code = 0 if rows and not bad else 1
     if rows and not todo:
         print("no game left to build before kickoff: nothing to check here", flush=True)
