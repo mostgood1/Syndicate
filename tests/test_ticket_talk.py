@@ -1,4 +1,6 @@
 """Today's Packers-Bears exchange as the test script. Offer lines and prices below are FIXTURES (not live quotes)."""
+import pytest
+
 from syndicate.features.scenario import ticket_talk as T
 
 GAME = {"event_id": "E1", "home": "Chicago Bears", "away": "Green Bay Packers", "home_abbr": "CHI", "away_abbr": "GB"}
@@ -264,3 +266,19 @@ def test_saved_anytime_td_quotes_become_candidate_rows_only_before_kickoff():
          {"captured_at": "2026-12-27T17:00:00+00:00", "event_id": "ZZ", "book": "fanatics", "player": "X Y", "price": 100}]
     rows = SP.anytime_rows(q, cands)
     assert len(rows) == 1 and rows[0]["market"] == "Anytime TD" and rows[0]["dk_fanatics"]["price"] == -120 and rows[0]["dk_fanatics"]["source"] == "saved pull"
+
+
+@pytest.fixture(autouse=True)
+def _ask_book_first_off():
+    """These tests pin Ask's previous numbers (ours first); option A (the book's chance first, 2026-12-28) is tested in tests/test_ask_book_first.py. Plain environ, no monkeypatch fixture
+    (a monkeypatch requested by an autouse fixture tears down after the cache-clearing fixtures in conftest and breaks other tests)."""
+    import os
+    had = os.environ.get("SYNDICATE_ASK_BOOK_FIRST")
+    os.environ["SYNDICATE_ASK_BOOK_FIRST"] = "0"
+    try:
+        yield
+    finally:
+        if had is None:
+            os.environ.pop("SYNDICATE_ASK_BOOK_FIRST", None)
+        else:
+            os.environ["SYNDICATE_ASK_BOOK_FIRST"] = had

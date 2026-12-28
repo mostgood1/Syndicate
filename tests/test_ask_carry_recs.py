@@ -2,6 +2,8 @@
 league-rank wording, and a leg opening only on our own tested number."""
 import json
 
+import pytest
+
 from syndicate.blueprints import scenario as S
 from syndicate.features import prediction_ledger as pls
 from syndicate.features.shared import ask_bets as AB
@@ -150,3 +152,19 @@ def test_a_dry_request_is_answered_but_never_saved(tmp_path, monkeypatch):
         g.ask_dry = False
         S._sync_ticket_log(pre)
     assert len(pls.load_all_predictions(ledger_path=AB.ask_ledger_path())) == 1
+
+
+@pytest.fixture(autouse=True)
+def _ask_book_first_off():
+    """These tests pin Ask's previous numbers (ours first); option A (the book's chance first, 2026-12-28) is tested in tests/test_ask_book_first.py. Plain environ, no monkeypatch fixture
+    (a monkeypatch requested by an autouse fixture tears down after the cache-clearing fixtures in conftest and breaks other tests)."""
+    import os
+    had = os.environ.get("SYNDICATE_ASK_BOOK_FIRST")
+    os.environ["SYNDICATE_ASK_BOOK_FIRST"] = "0"
+    try:
+        yield
+    finally:
+        if had is None:
+            os.environ.pop("SYNDICATE_ASK_BOOK_FIRST", None)
+        else:
+            os.environ["SYNDICATE_ASK_BOOK_FIRST"] = had
