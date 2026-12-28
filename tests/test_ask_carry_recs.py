@@ -131,3 +131,22 @@ def test_a_tough_matchup_is_listed_against_the_leg():
         assert "soft matchup for the under (for the leg)" in T.follows({**over, "side": "under"}, game, {})
         assert "soft matchup for the over (for the leg)" in T.follows({**over, "team": "JAX"}, game, {})
 
+
+
+def test_a_dry_request_is_answered_but_never_saved(tmp_path, monkeypatch):
+    """The day check's test tickets ("I played ... at +200, $10") must not become bet rows once saving is on."""
+    monkeypatch.setenv("SYNDICATE_DATA_ROOT", str(tmp_path))
+    (tmp_path / "scenario").mkdir()
+    (tmp_path / "scenario" / "ask_log_bets.json").write_text('{"on": true}')
+    pre = _pregame_placed()
+    from flask import Flask, g
+    app = Flask("t")
+    with app.test_request_context("/"):
+        g.ask_dry = True
+        S._sync_ticket_log(pre)
+        S._log({"kind": "x"})
+    assert not (tmp_path / "ask_ledger.json").exists() and not list((tmp_path / "scenario").glob("scenario_log_*"))
+    with app.test_request_context("/"):
+        g.ask_dry = False
+        S._sync_ticket_log(pre)
+    assert len(pls.load_all_predictions(ledger_path=AB.ask_ledger_path())) == 1

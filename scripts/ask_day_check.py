@@ -80,7 +80,7 @@ def _live(url: str, sport: str, date: str, root: Path | None) -> list[dict]:
             pass
         return "That game is over" in text
     for g in S.games_from_candidates(doc.get("candidates") or []):
-        body = json.dumps({"text": f"open {g['event_id']}", "state": None}).encode()
+        body = json.dumps({"text": f"open {g['event_id']}", "state": None, "dry": True}).encode()
         req = urllib.request.Request(url.rstrip("/") + "/api/ask/talk", data=body, headers={"Content-Type": "application/json"})
         res = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
         st = res.get("state") or {}
@@ -95,7 +95,7 @@ def _live(url: str, sport: str, date: str, root: Path | None) -> list[dict]:
 
 
 def _post(url: str, text: str, state):
-    body = json.dumps({"text": text, "state": state}).encode()
+    body = json.dumps({"text": text, "state": state, "dry": True}).encode()
     req = urllib.request.Request(url.rstrip("/") + "/api/ask/talk", data=body, headers={"Content-Type": "application/json"})
     res = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
     return " ".join(b.get("text", "") for b in res.get("blocks") or [] if b.get("type") == "text"), res.get("state")
