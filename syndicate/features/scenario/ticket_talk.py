@@ -879,6 +879,7 @@ def book_first() -> bool:
 
 
 NO_EDGE = "This is a football read with no proven edge: our own number tested no better than the book's, so the book's chance is the one counted."
+MATCHUP_MODE = "helps"     # "helps": the defense must be weak (rank 23+, or 17-22 with a role 15% above the line); "not_tough": only rank 11+ is needed; "risk": a tough defense is stated on the leg, not a block
 MIN_BOOK_P = 0.45          # a leg opens only when the book itself gives it at least this chance (the price is the last check, never the reason)
 
 
@@ -899,9 +900,9 @@ def pick_gap(leg: dict, c: dict, game: dict, story: dict) -> tuple[float | None,
         return None, f"his role does not carry it: he averages {avg:.1f} {STAT_LABEL[leg['stat']]} over his last {d['recent_n']} games, under the {line:g} line", "a bigger role than his last games show"
     passing = leg["stat"] in ("rec", "rec_yds", "att", "pass_yds", "pass_td")
     rk = int(teams[opp]["rank_def_allowed"]["pass_ypa" if passing else "rush_ypc"])
-    if rk <= 10:
+    if rk <= 10 and MATCHUP_MODE != "risk":
         return None, f"the matchup is tough: the {team_nick(game, opp)} defense is {rank_phrase(rk)} against the {'pass' if passing else 'run'}", "a different matchup"
-    if rk < 23 and not (rk >= 17 and avg >= line * 1.15):
+    if MATCHUP_MODE == "helps" and rk < 23 and not (rk >= 17 and avg >= line * 1.15):
         return None, f"the matchup does not help: the {team_nick(game, opp)} defense is {rank_phrase(rk)} against the {'pass' if passing else 'run'} (an average one), and his average {avg:.1f} is not clearly above the {line:g} line", "a weaker defense or a bigger role"
     sp, tot = story.get("spread"), story.get("total")
     if passing and tot is not None and tot < 41:
