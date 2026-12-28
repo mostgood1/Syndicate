@@ -43,6 +43,7 @@ def _offline(root: Path, sport: str, date: str) -> list[dict]:
         types = [b.get("type") for b in res["blocks"]]
         text = " ".join(b.get("text", "") for b in res["blocks"] if b.get("type") == "text")
         built = bool(legs) and "no priced legs" not in text and any(t in ("verdict", "legs") for t in types)
+        by_design = not legs and "that our own numbers back" in text
         notes = []
         if not kinds.get("player"):
             notes.append("no player props read")
@@ -52,8 +53,10 @@ def _offline(root: Path, sport: str, date: str) -> list[dict]:
             notes.append("no leg passed the opening rules")
         if story.get("total") is None and story.get("game_total") is None:
             notes.append("no game total")
+        if by_design:
+            notes.append("no leg our own numbers back: no ticket opened, by design (the price alone is never the reason)")
         rows.append({"game": f"{g['away_abbr']} @ {g['home_abbr']}", "legs": len(legs), "offers": len(offers), "priced_offers": priced, "legs_dk_fd": dkfd,
-                     "ticket": built, "notes": "; ".join(notes)})
+                     "ticket": built or by_design, "notes": "; ".join(notes)})
     return rows
 
 
@@ -85,7 +88,8 @@ def _live(url: str, sport: str, date: str, root: Path | None) -> list[dict]:
         text = " ".join(b.get("text", "") for b in res.get("blocks") or [] if b.get("type") == "text")
         rows.append({"game": f"{g['away_abbr']} @ {g['home_abbr']}", "legs": len(legs), "offers": None, "priced_offers": None,
                      "legs_dk_fd": sum(1 for l in legs if l.get("book") in BOOKS and l.get("price") is not None),
-                     "ticket": bool(legs) and "no priced legs" not in text, "notes": "" if legs else "no ticket: " + text[:120],
+                     "ticket": (bool(legs) and "no priced legs" not in text) or (not legs and "that our own numbers back" in text),
+                     "notes": "" if legs else ("no leg our own numbers back: no ticket opened, by design" if "that our own numbers back" in text else "no ticket: " + text[:120]),
                      "started": started(g["event_id"], text) and not legs})
     return rows
 
