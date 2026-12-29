@@ -1058,7 +1058,7 @@
     },
     {
       "path": "syndicate/features/scenario/ncaab_chat.py",
-      "new_sha256": "a09520fd94f6a0eb644f43a03e4b061096d53581ee35c8a6ef7010769758d897",
+      "new_sha256": "8a155bde472b05ff7ecf95329bc678ec9893bbee44a8d7b1df02471303fcd714",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [

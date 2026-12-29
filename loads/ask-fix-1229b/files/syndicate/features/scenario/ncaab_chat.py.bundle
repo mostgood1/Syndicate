@@ -287,7 +287,7 @@ def call_for(c: dict, px: dict | None, g: dict, now_quiet: float | None = None) 
     if not px:
         return "wait", "I have no live book line for this game, so there is nothing to compare the table against. Type the line you see ('total 162.5 -110/-120')."
     if px.get("age_s") is not None and px["age_s"] > FRESH_LINE_S:
-        return "wait", f"The line I have is {age_txt(px['age_s'])} old (likely the pregame line; live college lines are not saved for most games). Type what your screen shows and I'll use it."
+        return "wait", f"The line I have is {age_txt(px['age_s'])} old" + (" (probably the pregame line)" if px['age_s'] > 900 else "") + ". Type what your screen shows and I'll use it."
     best = None
     for s in ("over", "under"):
         pr = px.get(s)
@@ -306,7 +306,7 @@ def call_for(c: dict, px: dict | None, g: dict, now_quiet: float | None = None) 
            f"the table says {pct(p)} for the {s} at {fmt_price(pr)}, which needs {pct(be)}" + (f" (the book's own number is {pct(pb)})" if pb is not None else "") + ".")
     need_edge = LEAN_EDGE + (CLOSE_EXTRA if abs(c["margin"]) <= 5 else 0.0)
     if edge >= need_edge:
-        return f"lean {s}", why + (" Our number only: the book's price is not that far off." if pb is not None and pb < be else "") + (" Close game: the table's close-game chances were off by up to 3 points in the check, so I asked for 2 points more edge." if abs(c["margin"]) <= 5 else "")
+        return f"lean {s}", why + (" The edge is against our table's count, not against the book's own number." if pb is not None else "") + (" Close game: the table's close-game chances were off by up to 3 points in the check, so I asked for 2 points more edge." if abs(c["margin"]) <= 5 else "")
     return "pass", why
 
 
