@@ -1,0 +1,25 @@
+tight games (lead <= 4) with a start-of-2H row: 389; matched regulation finals: 300
+
+## book live total vs final, tight games at the start of the 2nd half (line - final; positive = book too high)
+our model: games 300  model-final +3.07  (model line - final of the ledger's own first line +2.22)
+fresh<=20s    betrivers      games  108  line - final +2.82 [+0.68, +4.88]   model - line +0.82
+fresh<=20s    draftkings     games   83  line - final +2.09 [-0.20, +4.46]   model - line +0.91
+fresh<=20s    fanatics       games   75  line - final +2.38 [+0.21, +4.49]   model - line +0.49
+fresh<=20s    betmgm         games   68  line - final +1.51 [-1.26, +4.40]   model - line +0.87
+fresh<=20s    fanduel        games   64  line - final +4.11 [+1.80, +6.58]   model - line +0.35
+fresh<=20s    caesars        games   61  line - final +3.06 [+0.47, +5.70]   model - line +1.39
+fresh<=20s    bovada         games   40  line - final +3.91 [+0.81, +7.10]   model - line +1.03
+fresh<=20s    kalshi         games   23  line - final +2.67 [-1.98, +7.89]   model - line -0.52
+recent<=120s  betrivers      games  243  line - final +1.73 [+0.29, +3.13]   model - line +1.09
+recent<=120s  draftkings     games  190  line - final +2.06 [+0.46, +3.65]   model - line +1.00
+recent<=120s  betmgm         games  184  line - final +2.03 [+0.16, +4.03]   model - line +0.73
+recent<=120s  fanduel        games  180  line - final +3.31 [+1.75, +4.88]   model - line +0.74
+recent<=120s  fanatics       games  160  line - final +1.66 [+0.10, +3.26]   model - line +0.59
+recent<=120s  caesars        games  144  line - final +1.44 [-0.43, +3.19]   model - line +0.95
+recent<=120s  bovada         games  121  line - final +2.14 [+0.45, +3.90]   model - line +1.21
+recent<=120s  kalshi         games   91  line - final +2.76 [+0.05, +5.31]   model - line -1.76
+recent<=120s  polymarket     games   45  line - final +5.57 [+2.30, +8.97]   model - line -0.12
+
+## our live calls at that spot (gap >= 10 pp, quote <= 30 s, deduped per game-line-score)
+OVER  calls    2 in   2 games   hit 1.000  fair 0.579  hit - fair +42.1 pp (game-mean +42.1)
+UNDER calls   16 in   8 games   hit 0.688  fair 0.518  hit - fair +17.0 pp (game-mean -6.3)
