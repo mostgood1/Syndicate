@@ -138,6 +138,15 @@ def fanatics_first(rows: list[dict]) -> list[dict]:
     return sorted(rows, key=lambda b: 0 if _is_fanatics(b) else (1 if "draftking" in str(b.get("book") or "").lower() else 2))
 
 
+def fan_elsewhere(lt: dict | None, line: float) -> str:
+    """Fanatics has a fresh total, but not at the number asked about: say what its number is (never pass another book off as Fanatics)."""
+    f = next((b for b in fanatics_first(book_rows(lt)) if _is_fanatics(b)), None)
+    if not f or f["line"] == line:
+        return ""
+    age = f" ({int(f['age_s'])} s old)" if f.get("age_s") is not None else ""
+    return f"Fanatics' own total is {f['line']:g} (o {fmt_price(f.get('over'))}, u {fmt_price(f.get('under'))}){age}, not {line:g}. "
+
+
 def view_blocks(g: dict, lts: dict, now: float | None = None) -> list[dict]:
     out = [{"type": "text", "text": game_line(g, now)}]
     for kind, name in (("g", "Full game"), ("h1", "First half")):
@@ -278,11 +287,13 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
             out.append({"type": "text", "text": msg + " Quotes reach us up to about a minute after a book posts them."})
         elif top:
             b = top[0]
-            out.append({"type": "text", "text": f"Fanatics has no live quote for this line in our data right now, so check your Fanatics screen. For comparison, {b['book']} (not Fanatics) has the {side} {bet['line']:g} at {fmt_price(b[key])}{age(b)}."})
+            out.append({"type": "text", "text": fan_elsewhere(lt, float(bet['line'])) + f"Fanatics has no live quote for the {bet['line']:g} line in our data right now, so check your Fanatics screen. For comparison, {b['book']} (not Fanatics) has the {side} {bet['line']:g} at {fmt_price(b[key])}{age(b)}."})
     lt_age = (lt or {}).get("age_s")
     if lt and lt.get("line") is not None:
         out.append({"type": "text", "text": f"Live line {lt['line']:g} ({lt.get('book') or 'books'}" + (f", {int(lt_age)} s old" if lt_age is not None else "") + ")." + ("" if "fanatic" in str(lt.get("book") or "").lower() else " That is not a Fanatics line; Fanatics has none fresh in our quotes.")})
     elif not rows:
+        if fan_elsewhere(lt, float(bet["line"])):
+            out.append({"type": "text", "text": fan_elsewhere(lt, float(bet["line"])).strip()})
         out.append({"type": "text", "text": f"I have no live book quote for this game, so I'm using the line you typed ({bet['line']:g}) and the price you give. Type the line you see if it has moved."})
     need = float(bet["line"]) - score
     msg = (f"{label[0].upper() + label[1:]}: {score:g} points so far, {int(mins)}:{int(round(mins % 1 * 60)):02d} left in the {'half' if (kind == 'h1' or period == 1) else 'game'}. "

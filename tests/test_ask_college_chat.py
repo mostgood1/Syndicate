@@ -183,5 +183,12 @@ def test_no_fanatics_line_is_said_plainly_never_passed_off_as_fanatics():
     s = text({"blocks": NC.view_blocks(game(), lt, NOW)})
     assert "Fanatics has no live line in our quotes" in s
     t = text(NC.reply("I bet $100 on under 150.5 at -110", None, game(), lt, MODEL, NOW))
-    assert "Fanatics has no live quote for this line" in t and "(not Fanatics)" in t
+    assert "Fanatics has no live quote for the 150.5 line" in t and "(not Fanatics)" in t
     assert "not a Fanatics line" in t or "Fanatics has none fresh" in t
+
+
+def test_when_fanatics_has_its_own_number_at_another_line_it_is_named():
+    rows = [{"book": "draftkings", "line": 140.5, "over": -115, "under": -105, "age_s": 8}, {"book": "fanatics", "line": 141.5, "over": -110, "under": -110, "age_s": 20}]
+    lt = {"g": {"line": 141.5, "fresh": True, "age_s": 8, "book": "fanatics", "books": rows}}
+    t = text(NC.reply("I bet $100 on over 140.5 at -110", None, game(), lt, MODEL, NOW))
+    assert "Fanatics' own total is 141.5 (o -110, u -110) (20 s old), not 140.5." in t and "(not Fanatics)" in t
