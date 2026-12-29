@@ -30,3 +30,23 @@ def test_the_box_writer_keeps_not_started_games_as_upcoming(tmp_path, monkeypatc
     B.one_pass(out)
     doc = json.loads(out.read_text())
     assert doc["games"] == {} and doc["upcoming"] == [{"id": "55", "start": "2026-12-29T23:00Z", "home": "Clemson Tigers", "away": "Virginia Cavaliers"}]
+
+
+def test_lines_carry_when_we_last_looked_and_flag_a_book_missing_from_the_latest_pull():
+    spec = importlib.util.spec_from_file_location("wltn3", Path(__file__).resolve().parents[1] / "scripts" / "write_live_total_lines_ncaab.py")
+    W = importlib.util.module_from_spec(spec); spec.loader.exec_module(W)
+    names = W.name_map([{"games": [{"event_id": "4001", "home": {"name": "Duke Blue Devils"}, "away": {"name": "Campbell Fighting Camels"}}]}])
+    ct = "2026-12-29T20:00:00+00:00"
+    r = lambda book, side, at: json.dumps({"kind": "game", "market": "totals", "segment": "full", "selection": side, "line": 150.5, "price": -110, "bookmaker": book, "event_id": "OA1",  # noqa: E731
+                                           "home_team": "Duke Blue Devils", "away_team": "Campbell Fighting Camels", "commence_time": ct, "book_updated_at": at}, separators=(",", ":"))
+    lines = [r(b, s, "2026-12-29T20:10:00+00:00") for b in ("fanatics", "draftkings", "betmgm") for s in ("over", "under")]
+    state = {f"ncaab|game|OA1|{b}|full|totals|{s}||150.5": [150.5, -110, seen] for b, seen in (("fanatics", "2026-12-29T20:30:00+00:00"), ("draftkings", "2026-12-29T20:30:00+00:00"), ("betmgm", "2026-12-29T20:20:00+00:00")) for s in ("over", "under")}
+    sm = W.seen_map([state], W.event_names(lines), names)
+    assert sm[("4001", "g", "fanatics")] == W._ts("2026-12-29T20:30:00+00:00")
+    games, _ = W.build(list(W.fleet_quotes(lines)), names, W._ts("2026-12-29T20:30:30+00:00"), seen=sm)
+    e = games["4001"]["g"]
+    rows = {b["book"]: b for b in e["books"]}
+    assert rows["fanatics"]["seen"].startswith("2026-12-29T20:30:00") and rows["fanatics"]["gone"] is False and rows["betmgm"]["gone"] is True
+    assert e["checked"].startswith("2026-12-29T20:30:00") and e["seen"].startswith("2026-12-29T20:30:00")
+    games2, _ = W.build(list(W.fleet_quotes(lines)), names, 0.0)          # no state files: the old shape, no seen/gone
+    assert "seen" not in games2["4001"]["g"]["books"][0]

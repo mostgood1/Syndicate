@@ -47,13 +47,20 @@ def _pick(books):
     return o, False
 
 
+def _seen_age(row, now):
+    """Seconds since OUR pull last looked at this book's line (the writer's `seen`), or None when the writer did not record it."""
+    sn = _ts(row.get("seen")) if row.get("seen") else None
+    return round(now - sn) if sn is not None else None
+
+
 def _fan_row(books, now):
-    """Fanatics' live full-game row with its age in seconds, or None."""
+    """Fanatics' live full-game row with its age (since the book last moved the number) and, when recorded, how long ago we last checked it and whether our latest pull dropped it."""
     f = _fan([b for b in books or [] if b.get("live", True)])
     if not f:
         return None
     at = _ts(f.get("at"))
-    return {"line": f.get("line"), "over": f.get("over"), "under": f.get("under"), "age_s": round(now - at) if at is not None else None}
+    return {"line": f.get("line"), "over": f.get("over"), "under": f.get("under"), "age_s": round(now - at) if at is not None else None,
+            "seen_age_s": _seen_age(f, now), "gone": bool(f.get("gone"))}
 
 
 def _quote(row, is_fan, now, max_age):
@@ -61,9 +68,11 @@ def _quote(row, is_fan, now, max_age):
         return None
     at = _ts(row.get("at"))
     age = round(now - at) if at is not None else None
-    if age is not None and age > max_age:
-        return {"fanatics": is_fan, "stale": True, "age_s": age, "book": row.get("book")}
-    return {"fanatics": is_fan, "book": row.get("book"), "line": row.get("line"), "over": row.get("over"), "under": row.get("under"), "age_s": age, "stale": False}
+    seen, gone = _seen_age(row, now), bool(row.get("gone"))
+    if age is not None and age > max_age and not (seen is not None and seen <= max_age and not gone):
+        return {"fanatics": is_fan, "stale": True, "age_s": age, "book": row.get("book"), "seen_age_s": seen, "gone": gone}
+    return {"fanatics": is_fan, "book": row.get("book"), "line": row.get("line"), "over": row.get("over"), "under": row.get("under"), "age_s": age, "stale": False,
+            "seen_age_s": seen, "gone": gone}
 
 
 def clock_label(g, periods=2):
@@ -179,9 +188,11 @@ def card(league: str, root, eid: str, now: float | None = None) -> dict:
         for b in sorted(books, key=_order):
             at = _ts(b.get("at"))
             age = round(now - at) if at is not None else None
-            if age is not None and age > LINE_MAX_AGE_S:
-                continue
-            rows.append({"book": book_name(b.get("book")), "fanatics": "fanatic" in str(b.get("book") or "").lower(), "line": b.get("line"), "over": b.get("over"), "under": b.get("under"), "age_s": age})
+            sa = _seen_age(b, now)
+            if age is not None and age > LINE_MAX_AGE_S and not (sa is not None and sa <= LINE_MAX_AGE_S and not b.get("gone")):
+                continue            # old AND not recently re-checked (a quiet market we did check stays listed)
+            rows.append({"book": book_name(b.get("book")), "fanatics": "fanatic" in str(b.get("book") or "").lower(), "line": b.get("line"), "over": b.get("over"), "under": b.get("under"), "age_s": age,
+                         "seen_age_s": _seen_age(b, now), "gone": bool(b.get("gone"))})
         fan = next((r for r in rows if r["fanatics"]), None)
         segs[seg] = {"label": label, "fanatics": fan, "books": rows, "read": _read(seg, g, fan["line"] if fan else None, cfg["periods"])}
     return {"available": True, "league": league, "id": str(eid), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
