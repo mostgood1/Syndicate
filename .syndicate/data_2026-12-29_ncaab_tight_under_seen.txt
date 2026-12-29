@@ -1,0 +1,9 @@
+draftkings qualifying games  217
+fanduel    qualifying games  199
+fanatics   qualifying games  198
+draftkings qualifying games  217
+fanduel    qualifying games  199
+fanatics   qualifying games  198
+draftkings bets  213 games  213 return   -6.0% [-17.6, +6.9] -> OPEN
+fanduel    bets  195 games  195 return   -6.7% [-20.1, +5.8] -> secondary
+fanatics   bets  194 games  194 return   -7.0% [-20.3, +5.7] -> secondary
