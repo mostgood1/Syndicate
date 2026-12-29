@@ -615,10 +615,19 @@ def _live_total_lines(event_id: str, file: str = "live_total_lines.json") -> dic
             bks = []
             for b in v.get("books") or []:
                 try:
-                    bks.append({**b, "age_s": (now - datetime.fromisoformat(str(b["at"]).replace("Z", "+00:00"))).total_seconds()})
+                    row = {**b, "age_s": (now - datetime.fromisoformat(str(b["at"]).replace("Z", "+00:00"))).total_seconds()}
+                    if b.get("seen"):       # when OUR pull last looked at this book's line (the writer reads it from the quote log's state file)
+                        row["seen_age_s"] = (now - datetime.fromisoformat(str(b["seen"]).replace("Z", "+00:00"))).total_seconds()
+                    bks.append(row)
                 except Exception:  # noqa: BLE001
                     continue
-            out[k] = {**v, "age_s": age, "books": bks}
+            ent = {**v, "age_s": age, "books": bks}
+            if v.get("seen"):
+                try:
+                    ent["seen_age_s"] = (datetime.now(timezone.utc) - datetime.fromisoformat(str(v["seen"]).replace("Z", "+00:00"))).total_seconds()
+                except Exception:  # noqa: BLE001
+                    pass
+            out[k] = ent
         return out
     except Exception:  # noqa: BLE001
         return {}

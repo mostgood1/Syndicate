@@ -153,3 +153,17 @@ def test_card_bet_is_off_with_the_switch_and_for_a_game_not_live(client, tmp_pat
     assert client.get("/api/ask/card_bet?league=ncaamb&id=1&seg=g&side=under&line=141.5").get_json()["enabled"] is False
     (tmp_path / "scenario" / "ask_ncaab.json").write_text('{"on": true}')
     assert client.get("/api/ask/card_bet?league=ncaamb&id=zzz&seg=g&side=under&line=141.5").get_json()["available"] is False
+
+
+def test_quiet_market_we_checked_stays_listed_and_a_book_our_pull_dropped_is_flagged(tmp_path):
+    g = _live(period=2, clock_seconds=600.0)
+    old = ISO(NOW - 400)
+    books = [{"book": "fanatics", "line": 141.5, "over": -110, "under": -110, "at": old, "seen": ISO(NOW - 20), "gone": False, "live": True},
+             {"book": "draftkings", "line": 140.5, "over": -112, "under": -108, "at": ISO(NOW - 100), "seen": ISO(NOW - 100), "gone": True, "live": True},
+             {"book": "betmgm", "line": 141.5, "over": -110, "under": -110, "at": old, "live": True}]
+    _write(tmp_path, {"games": {"1": g}}, {"games": {"1": {"g": {"books": books}}}})
+    r = SL.build("ncaamb", tmp_path, NOW)["games"][0]["quote"]
+    assert r["fanatics"] and not r["stale"] and r["age_s"] == 400 and r["seen_age_s"] == 20 and r["gone"] is False   # moved 400 s ago, checked 20 s ago: still current
+    c = SL.card("ncaamb", tmp_path, "1", NOW)["segments"]["g"]
+    by = {b["book"]: b for b in c["books"]}
+    assert "Fanatics" in by and by["Fanatics"]["seen_age_s"] == 20 and by["DraftKings"]["gone"] is True and "BetMGM" not in by   # old and never re-checked: dropped from the table

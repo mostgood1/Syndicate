@@ -148,7 +148,7 @@ def probe_quotes(lines: list[str]):
                                 continue
 
 
-def build(quotes, names: dict, now: float, keyfn=key):
+def build(quotes, names: dict, now: float, keyfn=key, seen: dict | None = None):
     """Pure. quotes: iterable of the tuples above. Returns (games, skipped)."""
     skipped: dict = {}
     last: dict = {}
@@ -177,10 +177,21 @@ def build(quotes, names: dict, now: float, keyfn=key):
             newest = max(b["at"] for b in rows)
             live = [b for b in rows if newest - b["at"] <= LIVE_WINDOW_S]
             pick = next((b for p in PREFER for b in live if b["book"] == p and b.get("over") is not None and b.get("under") is not None), None)
-            entry = {"books": [{"book": b["book"], "line": b["line"], "over": b.get("over"), "under": b.get("under"), "at": iso(b["at"]), "live": b in live, "source": b["source"]} for b in rows],
-                     "since": iso(newest - LIVE_WINDOW_S)}
+            sn = {b["book"]: (seen or {}).get((eid, seg, b["book"])) for b in rows}
+            newest_seen = max([t for t in sn.values() if t] or [0])
+            def _row(b, live=live, sn=sn, newest_seen=newest_seen):
+                d = {"book": b["book"], "line": b["line"], "over": b.get("over"), "under": b.get("under"), "at": iso(b["at"]), "live": b in live, "source": b["source"]}
+                if sn.get(b["book"]):
+                    d["seen"] = iso(sn[b["book"]])
+                    d["gone"] = newest_seen - sn[b["book"]] > GONE_S      # our latest pull did not list this book's line
+                return d
+            entry = {"books": [_row(b) for b in rows], "since": iso(newest - LIVE_WINDOW_S)}
+            if newest_seen:
+                entry["checked"] = iso(newest_seen)
             if pick:
                 entry.update(fresh=True, book=pick["book"], line=pick["line"], over=pick.get("over"), under=pick.get("under"), at=iso(pick["at"]), source=pick["source"])
+                if sn.get(pick["book"]):
+                    entry["seen"] = iso(sn[pick["book"]])
             elif len(live) >= 3:
                 med = statistics.median(b["line"] for b in live)
                 near = [b for b in live if b["line"] == med and b.get("over") is not None and b.get("under") is not None]
@@ -214,6 +225,47 @@ def build_pre(quotes, names: dict, now: float, keyfn=key) -> dict:
             b.update(at=iso(at), line=line)
     for e in out.values():
         e["books"] = sorted(e.pop("_b").values(), key=lambda b: 0 if b["book"] == "fanatics" else (1 if b["book"] == "draftkings" else 2))
+    return out
+
+
+GONE_S = 100.0     # a book whose last check is this far behind the game's newest check is not offering the line in our latest pull
+
+
+def event_names(lines: list[str]) -> dict:
+    """{odds event id: (home, away)} from quote-log rows (the state file keys only carry the odds event id)."""
+    out: dict = {}
+    for ln in lines:
+        if '"market":"totals"' not in ln:
+            continue
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if r.get("event_id") and r.get("home_team") and r.get("away_team"):
+            out[str(r["event_id"])] = (r["home_team"], r["away_team"])
+    return out
+
+
+def seen_map(states: list[dict], ev_names: dict, names: dict, keyfn=key) -> dict:
+    """{(espn id, segment, book): newest time WE LOOKED} from the quote log's state files. Their third slot is the last-seen time, written every pull whether or not the price moved,
+    so a quiet market (seen now, moved long ago) and a book that dropped the line (seen long ago) can be told apart. Keys: ncaab|game|<event>|<book>|<segment>|totals|<side>||<line>."""
+    out: dict = {}
+    for st in states:
+        for k, v in st.items():
+            parts = k.split("|")
+            if len(parts) < 9 or parts[1] != "game" or parts[5] != "totals" or parts[4] not in SEG or len(v) < 3 or not v[2]:
+                continue
+            hn = ev_names.get(parts[2])
+            eid = names.get((keyfn(hn[0]), keyfn(hn[1]))) if hn else None
+            if eid is None:
+                continue
+            try:
+                t = _ts(v[2])
+            except ValueError:
+                continue
+            kk = (eid, SEG[parts[4]], parts[3].lower())
+            if t > out.get(kk, 0):
+                out[kk] = t
     return out
 
 
@@ -254,7 +306,15 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
     for p in (probe_files(probe_dir, now) if probe_dir else []):
         probe_lines += tail_lines(p, PROBE_TAIL_BYTES)
     quotes = list(fleet_quotes(fleet_lines)) + list(probe_quotes(probe_lines))
-    games, skipped = build(quotes, names, time.time(), keyfn)
+    states: list[dict] = []
+    for d in days[:2]:
+        try:
+            st = json.loads((qdir / f"{d}.state.json").read_text(encoding="utf-8"))
+            states.append(st if isinstance(st, dict) else {})
+        except (OSError, ValueError):
+            pass
+    seen = seen_map(states, event_names(fleet_lines), names, keyfn) if states else {}
+    games, skipped = build(quotes, names, time.time(), keyfn, seen)
     doc = {"updated": now.isoformat(timespec="seconds"), "source": "fleet book_quotes log" + (" + probe recordings" if probe_lines else ""), "games": games, "skipped": skipped,
            "pre": build_pre(quotes, names, time.time(), keyfn)}
     out = root / "scenario" / OUTNAME
