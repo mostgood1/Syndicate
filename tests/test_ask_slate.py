@@ -82,3 +82,29 @@ def test_endpoint_is_off_with_the_men_switch_and_lists_games_when_on(client, tmp
     j = client.get("/api/ask/slate?league=ncaamb").get_json()
     assert j["enabled"] and j["games"][0]["status"] == "live"
     assert client.get("/api/ask/slate?league=nba").get_json()["enabled"] is False
+
+
+def test_card_has_score_fanatics_first_books_table_and_a_read_that_is_not_a_bet_call(tmp_path):
+    g = _live(period=1, clock_seconds=600.0, home_pts=30, away_pts=28, home_fouls_half=2, away_fouls_half=3)
+    books = _books() + [{"book": "betmgm", "line": 141.5, "over": -110, "under": -110, "at": ISO(NOW - 70), "live": True}]
+    _write(tmp_path, {"games": {"1": g}}, {"games": {"1": {"g": {"books": books}, "h1": {"books": [{"book": "caesars", "line": 70.5, "over": -110, "under": -110, "at": ISO(NOW - 40), "live": True}]}}}})
+    c = SL.card("ncaamb", tmp_path, "1", NOW)
+    assert c["available"] and c["points"] == 58 and c["clock"] == "1st half 10:00"
+    s = c["segments"]["g"]
+    assert s["fanatics"]["line"] == 141.5 and s["books"][0]["book"] == "Fanatics" and [b["book"] for b in s["books"]] == ["Fanatics", "DraftKings", "BetMGM"]
+    assert any("not a bet call" in x for x in s["read"]) and any("58 points so far in 10 minutes" in x for x in s["read"])
+    assert any("needs the game to speed up" in x or "under needs the game to slow down" in x for x in s["read"])
+    h = c["segments"]["h1"]
+    assert h["fanatics"] is None and h["books"][0]["book"] == "Caesars"
+    g2 = dict(g, period=2)
+    _write(tmp_path, {"games": {"1": g2}}, {"games": {"1": {"g": {"books": books}}}})
+    assert "h1" not in SL.card("ncaamb", tmp_path, "1", NOW)["segments"]
+    assert SL.card("ncaamb", tmp_path, "nope", NOW)["available"] is False
+
+
+def test_card_endpoint_follows_the_men_switch(client, tmp_path):
+    _write(tmp_path, {"games": {"1": _live()}}, {"games": {}})
+    assert client.get("/api/ask/card?league=ncaamb&id=1").get_json()["enabled"] is False
+    (tmp_path / "scenario" / "ask_ncaab.json").write_text('{"on": true}')
+    j = client.get("/api/ask/card?league=ncaamb&id=1").get_json()
+    assert j["enabled"] and j["available"] and j["away"] == "Virginia Cavaliers"
