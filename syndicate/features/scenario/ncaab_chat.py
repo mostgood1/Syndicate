@@ -572,9 +572,7 @@ def _assess_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float,
         else:
             out.append({"type": "text", "text": "No live line with both prices, so I show no chance. This is not a bet call."})
     out += [{"type": "text", "text": t} for t in stretch_lines(g, c, px, model)]
-    bo = blowout_under_text(c, px)
-    if bo:
-        out.append({"type": "text", "text": bo})
+    # the blowout-under paragraph is held back until its past-game test result is in (blowout_under_text stays for then)
     return out
 
 
