@@ -5,7 +5,7 @@
 #   credits used and left, how many games were live, how many had totals, which books, and how many totals were updated after tip-off (the sign of a live price).
 # Never prints the key (it is read from the env file into this process only, and scrubbed from any error text). Touches nothing under ~/Syndicate, ~/inplay_runner, ~/inplay.
 # Output: $OUT/check_<UTC time>.json (+ the raw snapshots, gzipped) and $OUT/credits_ledger.json, which step 2's 100,000-credit cap also counts. World-readable.
-# Hard limits: refuses a second run if the ledger already holds step-1 spending; stops if the account's remaining credits are under RESERVE (default 500000).
+# Hard limits: refuses a second run only if the ledger already holds a response that was billed (a network error or an HTTP error before any response leaves no entry, so a retry is allowed); stops if the account's remaining credits are under RESERVE (default 500000).
 set -eu
 SRC_ENV="${SRC_ENV:-$HOME/inplay/.env}"
 OUT="${OUT:-$HOME/syndicate-prod/data/reports/intelligence/wncaab_history_probe}"
@@ -34,14 +34,16 @@ for snap in SNAPS:
     q = urllib.parse.urlencode({'apiKey': KEY, 'regions': 'us', 'markets': 'totals', 'oddsFormat': 'american', 'date': snap})
     try:
         r = urllib.request.urlopen(f'{BASE}/v4/historical/sports/{SPORT}/odds?{q}', timeout=60)
-        body, hd = json.loads(r.read()), r.headers
+        raw, hd = r.read(), r.headers
     except urllib.error.HTTPError as e:
         result['calls'].append({'snap': snap, 'error': f'HTTP {e.code} {scrub(e.read()[:200])}'}); break
     except Exception as e:  # noqa: BLE001
         result['calls'].append({'snap': snap, 'error': scrub(e)}); break
     used, last, rem = (hd.get(h) for h in ('x-requests-used', 'x-requests-last', 'x-requests-remaining'))
     led['calls'].append({'step': 'check', 'at': dt.datetime.now(dt.timezone.utc).isoformat(), 'snap': snap, 'last': last, 'used': used, 'remaining': rem})
-    json.dump(led, open(LED, 'w'), indent=1)
+    json.dump(led, open(LED, 'w'), indent=1)      # written as soon as a billed response arrives, before parsing
+    open(f"{OUT}/check_raw_{snap.replace(':', '')}.json", 'wb').write(raw)
+    body = json.loads(raw)
     gzip.open(f"{OUT}/check_snapshot_{snap.replace(':', '')}.json.gz", 'wt').write(json.dumps(body))
     ts = tparse(body.get('timestamp', snap)); live = []; books = collections.Counter(); upd = collections.Counter()
     for ev in body.get('data', []):
