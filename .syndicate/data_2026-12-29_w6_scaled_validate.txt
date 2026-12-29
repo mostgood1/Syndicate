@@ -1,0 +1,33 @@
+rate 4.2/min: bets 2330
+5-minute marks                           bets  594 games  234 win 0.670 px  -106 return  +24.2% [+12.2, +35.7]
+shifted grid 1                           bets  602 games  236 win 0.661 px  -106 return  +22.5% [+10.9, +34.3]
+shifted grid 2                           bets  576 games  230 win 0.655 px  -106 return  +21.1% [+9.2, +32.5]
+shifted grid 3                           bets  558 games  226 win 0.627 px  -105 return  +16.4% [+3.0, +29.3]
+-- by week / lead / book / rate / time left (5-minute marks) --
+week 47                                  bets  123 games   45 win 0.634 px  -106 return  +16.4% [-10.4, +42.5]
+week 48                                  bets  133 games   53 win 0.677 px  -108 return  +25.1% [-2.6, +51.5]
+week 49                                  bets  108 games   43 win 0.639 px  -107 return  +18.0% [-6.0, +40.7]
+week 50                                  bets  110 games   44 win 0.682 px  -108 return  +27.3% [-1.1, +53.8]
+week 51                                  bets  108 games   42 win 0.694 px  -103 return  +29.5% [-1.1, +57.5]
+week 52                                  bets   12 games    7 win 0.917 px   -79 return  +73.8% [+48.8, +92.0]
+margin 20-24                             bets  238 games   92 win 0.693 px  -108 return  +28.4% [+9.4, +45.4]
+margin 25-29                             bets  121 games   53 win 0.719 px  -111 return  +33.7% [+6.7, +59.4]
+margin 30-99                             bets  235 games   95 win 0.621 px  -101 return  +15.0% [-3.6, +33.7]
+book draftkings                          bets  100 games  100 win 0.640 px  -107 return  +19.8% [+1.7, +37.4]
+book fanduel                             bets  101 games  101 win 0.653 px  -102 return  +21.7% [+4.9, +38.8]
+book betmgm                              bets  126 games  126 win 0.706 px  -105 return  +33.1% [+17.0, +47.0]
+book williamhill_us                      bets    0 games    0 (too few)
+book caesars                             bets   31 games   31 win 0.581 px   -96 return   +8.0% [-27.0, +40.1]
+book betrivers                           bets  112 games  112 win 0.696 px  -125 return  +25.0% [+9.8, +39.8]
+book bovada                              bets   59 games   59 win 0.695 px   -73 return  +30.8% [+7.6, +51.8]
+book espnbet                             bets    0 games    0 (too few)
+book hardrockbet                         bets    0 games    0 (too few)
+book fanatics                            bets   65 games   65 win 0.646 px  -113 return  +17.7% [-3.9, +38.3]
+rate 4.2-4.8                             bets  492 games  215 win 0.652 px  -105 return  +21.1% [+8.0, +33.2]
+rate 4.8-5.5                             bets   98 games   66 win 0.765 px  -107 return  +40.6% [+21.4, +58.1]
+rate 5.5-99                              bets    4 games    3 (too few)
+left 3:00-4:00                           bets  178 games   96 win 0.725 px  -102 return  +34.5% [+13.6, +52.7]
+left 4:00-5:00                           bets  137 games   65 win 0.628 px  -102 return  +16.6% [-9.5, +38.5]
+left 5:00-6:00                           bets  135 games   57 win 0.770 px  -104 return  +42.7% [+21.7, +61.9]
+left 6:00-7:00                           bets  141 games   60 win 0.539 px  -115 return   -0.4% [-24.3, +25.2]
+mean (final - executed line): -1.5723905723905724  line moved between decision and bet: 0.6111111111111112

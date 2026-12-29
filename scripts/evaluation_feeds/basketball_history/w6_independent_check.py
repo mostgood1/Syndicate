@@ -13,7 +13,8 @@ B = '/home/mostgood/syndicate-prod/data'; SP = 'ncaab'
 BOOKS = ('draftkings', 'fanduel', 'betmgm', 'williamhill_us', 'caesars', 'betrivers', 'bovada', 'espnbet', 'hardrockbet', 'fanatics')
 T = lambda x: dt.datetime.fromisoformat(x.replace('Z', '+00:00')).timestamp() if x else None
 dec = lambda p: 1 + p / 100 if p > 0 else 1 + 100 / -p
-CLK = ['[0-2][0-9][0-9][.]', '[0-9][0-9][.]', '[0-9][.]', '300[.]']
+import os
+CLK = ['[0-4][0-9][0-9][.]', '[0-9][0-9][.]', '[0-9][.]'] if os.environ.get('W6_WIDE') else ['[0-2][0-9][0-9][.]', '[0-9][0-9][.]', '[0-9][.]', '300[.]']   # W6_WIDE: clock <= 499 s (for the clock-scaled rule)
 
 
 def ssh(cmd):
