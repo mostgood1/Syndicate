@@ -86,8 +86,11 @@ def pull(W, start, end):
 
 
 def spots(W):
+    import os
+    lo, hi = os.environ.get('W6_GAME_DATES', '0000-00-00,9999-99-99').split(',')   # US (ESPN scoreboard) game date, not the UTC file date
     cand = json.load(open(f'{W}/cand.json')); E = json.load(open(f'{W}/espn.json')); out = {}
     for ev, f in E['match'].items():
+        if not (lo <= f['d'] <= hi): continue
         plays = E['pbp'].get(ev, []); sp = None
         for per, clk, hs, as_, wc in plays:
             if per != 2 or hs is None or as_ is None: continue
