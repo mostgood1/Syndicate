@@ -4,13 +4,17 @@ python w6_timelines.py WORKDIR 2025-26 2024-25"""
 import sys, json, time, datetime as dt, urllib.request
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import os
 import w6_trigger_list as TL
+PERIOD = int(os.environ.get('W6_PERIOD', '2'))    # women's: W6_LEAGUE=womens W6_PERIOD=4 (4th quarter; timelines saved to timelines_<season>_w.json)
+WOMENS = os.environ.get('W6_LEAGUE') == 'womens'
+URL = TL.URL.replace('mens-college-basketball', 'womens-college-basketball') if WOMENS else TL.URL
 
 
 def season(W, sea):
     a, b = (dt.date.fromisoformat(x) for x in TL.SEASONS[sea]); games = []; d = a
     while d <= b:
-        j = TL.get(TL.URL + f'scoreboard?dates={d:%Y%m%d}&limit=500&groups=50')
+        j = TL.get(URL + f'scoreboard?dates={d:%Y%m%d}&limit=500&groups=50')
         for e in (j or {}).get('events', []):
             if (e.get('season') or {}).get('type') != 2: continue
             c = e['competitions'][0]
@@ -21,15 +25,15 @@ def season(W, sea):
     big = [g for g in games if abs(g['hs'] - g['as_']) >= 14]; out = []
     print(sea, 'games', len(games), 'big', len(big), flush=True)
     for g in big:
-        j = TL.get(TL.URL + f'summary?event={g["id"]}'); time.sleep(0.3)
+        j = TL.get(URL + f'summary?event={g["id"]}'); time.sleep(0.3)
         if not j: continue
         tl = []
         for p in j.get('plays', []):
-            if p['period']['number'] != 2 or p.get('homeScore') is None or not p.get('wallclock'): continue
+            if p['period']['number'] != PERIOD or p.get('homeScore') is None or not p.get('wallclock'): continue
             cl = p['clock']['displayValue']; m, s = cl.split(':') if ':' in cl else ('0', cl); left = int(m) * 60 + float(s)
             if left <= 600: tl.append([TL.T(p['wallclock']), left, p['homeScore'], p['awayScore']])
         out.append(dict(g, tl=tl))
-    json.dump(out, open(f'{W}/timelines_{sea}.json', 'w')); print(sea, 'saved', len(out), flush=True)
+    json.dump(out, open(f'{W}/timelines_{sea}{'_w' if WOMENS else ''}.json', 'w')); print(sea, 'saved', len(out), flush=True)
 
 
 if __name__ == '__main__':

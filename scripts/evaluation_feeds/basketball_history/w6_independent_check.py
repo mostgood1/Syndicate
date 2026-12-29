@@ -4,12 +4,12 @@ Bet the UNDER at ONE book at a time at the first recorder poll of that book >= T
 of a ledger row from 20 s before to 75 s after it; the main line = the line whose over and under prices are closest together among lines last recorded within 120 s. Price after vig; push void; ESPN final incl. overtime.
   python w6_independent_check.py pull WORKDIR [--start 2026-11-05 --end 2026-12-21]
   python w6_independent_check.py read WORKDIR"""
-import sys, json, subprocess, datetime as dt, collections, argparse, bisect, urllib.request, importlib.util
+import os, sys, json, subprocess, datetime as dt, collections, argparse, bisect, urllib.request, importlib.util
 from pathlib import Path
 import numpy as np
 HERE = Path(__file__).resolve().parent
 s = importlib.util.spec_from_file_location('slc', str(HERE.parent / 'strict_live_cells.py')); slc = importlib.util.module_from_spec(s); sys.modules['slc'] = slc; s.loader.exec_module(slc)
-B = '/home/mostgood/syndicate-prod/data'; SP = 'ncaab'
+B = '/home/mostgood/syndicate-prod/data'; SP = os.environ.get('W6_SPORT', 'ncaab'); PERIOD = int(os.environ.get('W6_PERIOD', '2')); LEAGUE = 'womens-college-basketball' if SP == 'wncaab' else 'mens-college-basketball'   # wncaab: 4th quarter
 BOOKS = ('draftkings', 'fanduel', 'betmgm', 'williamhill_us', 'caesars', 'betrivers', 'bovada', 'espnbet', 'hardrockbet', 'fanatics')
 T = lambda x: dt.datetime.fromisoformat(x.replace('Z', '+00:00')).timestamp() if x else None
 dec = lambda p: 1 + p / 100 if p > 0 else 1 + 100 / -p
@@ -30,7 +30,7 @@ def pull(W, start, end):
     cand = {}   # event -> dict(first strict row with lead >= 18 at <= 300 s)
     d = start
     while d <= end:
-        pats = ' '.join(f'-e .state_period.:2,.state_clock_seconds.:{c}' for c in CLK)
+        pats = ' '.join(f'-e .state_period.:{PERIOD},.state_clock_seconds.:{c}' for c in CLK)
         for r in ssh(f'grep -a {pats} {B}/{SP}_source/data/live_gameline_ledger/live_gameline_ledger_{d}.jsonl | grep -a totals | grep -a full'):
             if r.get('game_state') != 'live' or not slc.strict_ok(r): continue
             hs, a_s = r.get('state_home_score'), r.get('state_away_score')
@@ -43,7 +43,7 @@ def pull(W, start, end):
     # ESPN scoreboard for ids + finals
     fin = []; d = start - dt.timedelta(days=1)
     while d <= end + dt.timedelta(days=1):
-        try: j = json.load(urllib.request.urlopen(f'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates={d:%Y%m%d}&limit=500&groups=50', timeout=30))
+        try: j = json.load(urllib.request.urlopen(f'https://site.api.espn.com/apis/site/v2/sports/basketball/{LEAGUE}/scoreboard?dates={d:%Y%m%d}&limit=500&groups=50', timeout=30))
         except Exception as e: print('espn', d, e); d += dt.timedelta(days=1); continue
         for e in j.get('events', []):
             c = e['competitions'][0]
@@ -64,7 +64,7 @@ def pull(W, start, end):
     print('matched', len(match), 'of', len(cand), flush=True)
     import time
     for ev, f in match.items():
-        try: j = json.load(urllib.request.urlopen(f'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event={f["id"]}', timeout=30))
+        try: j = json.load(urllib.request.urlopen(f'https://site.api.espn.com/apis/site/v2/sports/basketball/{LEAGUE}/summary?event={f["id"]}', timeout=30))
         except Exception as e: print('pbp', f['id'], e); continue
         pbp[ev] = [[p['period']['number'], p['clock']['displayValue'], p.get('homeScore'), p.get('awayScore'), p.get('wallclock')] for p in j.get('plays', []) if p.get('wallclock')]
         time.sleep(0.3)
@@ -94,7 +94,7 @@ def spots(W):
         if not (lo <= f['d'] <= hi): continue
         plays = E['pbp'].get(ev, []); sp = None
         for per, clk, hs, as_, wc in plays:
-            if per != 2 or hs is None or as_ is None: continue
+            if per != PERIOD or hs is None or as_ is None: continue
             m, s = clk.split(':') if ':' in clk else ('0', clk); left = int(m) * 60 + float(s)
             if left <= 300 and abs(hs - as_) >= 20: sp = dict(t=T(wc), left=left, home=hs, away=as_, margin=abs(hs - as_)); break
         if sp: sp.update(final=f['hs'] + f['as_'], day=cand[ev]['day'], ledger=cand[ev]['rows']); out[ev] = sp

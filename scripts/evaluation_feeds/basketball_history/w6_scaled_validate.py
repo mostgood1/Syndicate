@@ -26,7 +26,7 @@ def load(Wd):
     for ev, plays in E['pbp'].items():
         L = []
         for per, clk, hs, as_, wc in plays:
-            if per != 2 or hs is None or not wc: continue
+            if per != W6.PERIOD or hs is None or not wc: continue
             m, s = clk.split(':') if ':' in clk else ('0', clk); L.append((T(wc), int(m) * 60 + float(s), hs, as_))
         tl[ev] = L
     return E, Q, polls, tl
