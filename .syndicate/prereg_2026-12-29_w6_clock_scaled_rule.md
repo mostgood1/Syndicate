@@ -13,3 +13,6 @@ Weak spots: 6:00-7:00 left -0.4% [-24, +25]; margin 30+ +15.0% [-3.6, +33.7]; Ca
 Not proof: the rule shape was chosen on these games.
 
 Pass mark (committed now): 2025-26 priced at snapshots, at least 300 qualifying games, lower 95% game-clustered bound above 0 AND return at least +5%; 2024-25 is an untouched second confirmation with the same mark, read once. One read per season; no rule change between them. Each fail is reported with its numbers.
+
+## Amendment 1 (before any price arrives): grader frozen
+`scripts/evaluation_feeds/basketball_history/w6_scaled_grade.py` is the grader for the 2025-26 snapshots. At a snapshot a game qualifies for a book when ESPN play-by-play at that moment shows 3:00-7:00 left in the 2nd half, a margin of 20 or more, and the book's total (last_update after tip-off) is at least 4.2 x minutes-left above the score. The bet is the under at the snapshot price; one bet per game and book (the first qualifying snapshot). The verdict uses lines updated within 120 s of the snapshot; 60 s and 300 s are shown for information only. Finals are ESPN's official score. Pass mark as above (>= 300 games, lower 95% bound > 0, return >= +5%). The ESPN timelines file used is built by w6_timelines.py; no rule or parameter changes after the first price is read.
