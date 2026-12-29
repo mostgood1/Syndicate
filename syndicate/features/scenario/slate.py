@@ -9,6 +9,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from syndicate.features.scenario import blowout as BO
+
 # league -> files under <data root>/scenario and the flags the talk engine reads off a game
 SLATES = {
     "ncaamb": {"title": "Men's college basketball", "box": "live_box_ncaab.json", "lines": "live_total_lines_ncaab.json", "periods": 2},
@@ -45,6 +47,15 @@ def _pick(books):
     return o, False
 
 
+def _fan_row(books, now):
+    """Fanatics' live full-game row with its age in seconds, or None."""
+    f = _fan([b for b in books or [] if b.get("live", True)])
+    if not f:
+        return None
+    at = _ts(f.get("at"))
+    return {"line": f.get("line"), "over": f.get("over"), "under": f.get("under"), "age_s": round(now - at) if at is not None else None}
+
+
 def _quote(row, is_fan, now, max_age):
     if not row:
         return None
@@ -74,7 +85,7 @@ def build(league: str, root, now: float | None = None) -> dict:
             continue
         books = (((lines.get("games") or {}).get(eid) or {}).get("g") or {}).get("books") or []
         row, is_fan = _pick([b for b in books if b.get("live", True)])
-        out.append({"id": eid, "status": "live", "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
+        out.append({"id": eid, "flag": BO.flag(g, _fan_row(books, now), now), "status": "live", "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
                     "clock": clock_label(g, cfg["periods"]), "quote": _quote(row, is_fan, now, LINE_MAX_AGE_S),
                     "turn": f"{g.get('away')} {g.get('home')} what is the total"})
     out.sort(key=lambda r: r["clock"])
@@ -175,4 +186,5 @@ def card(league: str, root, eid: str, now: float | None = None) -> dict:
         segs[seg] = {"label": label, "fanatics": fan, "books": rows, "read": _read(seg, g, fan["line"] if fan else None, cfg["periods"])}
     return {"available": True, "league": league, "id": str(eid), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
             "points": int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0), "clock": clock_label(g, cfg["periods"]), "final": done, "segments": segs,
-            "names": f"{g.get('away')} {g.get('home')}", "updated": box.get("updated")}
+            "names": f"{g.get('away')} {g.get('home')}", "updated": box.get("updated"),
+            "flag": None if done else BO.flag(g, _fan_row((((lines.get("games") or {}).get(str(eid)) or {}).get("g") or {}).get("books"), now), now)}

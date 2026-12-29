@@ -274,15 +274,24 @@
     if (q.stale) return (q.fanatics ? "Fanatics" : "Another book (not Fanatics)") + " total is " + ageShort(q.age_s) + ": not shown";
     return (q.fanatics ? "Fanatics total " : "No Fanatics total; " + (q.book || "another book") + " (not Fanatics) total ") + q.line + " (over " + fmtP(q.over) + ", under " + fmtP(q.under) + ")" + (q.age_s != null ? ", " + ageShort(q.age_s) : "");
   }
+  var CP_FLAG_RANK = { qualifies: 0, fails_fanatics: 1, close: 2 };
+  function cpFlag(fl, full) {
+    if (!fl) return null;
+    var d = el("div", "cp-flag cp-flag-" + fl.state); d.appendChild(el("div", "cp-flag-t", fl.title));
+    (full ? fl.lines : [fl.lines[0]]).forEach(function (t) { d.appendChild(el("p", null, t)); });
+    return d;
+  }
   function cpPaintList(box, r) {
     var live = r.games.filter(function (g) { return g.status === "live"; }), pre = r.games.filter(function (g) { return g.status !== "live"; });
     if (!live.length) box.appendChild(el("div", "cp-empty", "No men's college game is live right now." + (pre.length ? " Next tip: " + cpTip(pre[0]) + "." : "")));
+    live.sort(function (a, b) { var ra = a.flag ? CP_FLAG_RANK[a.flag.state] : 9, rb = b.flag ? CP_FLAG_RANK[b.flag.state] : 9; return ra - rb; });
     live.forEach(function (g) {
       var row = el("div", "cp-game");
       var b = cpBtn(g.away + " @ " + g.home, "cp-open", function () { CP.sel = g.id; CP.seg = "g"; CP.pv = null; cpLoadCard(); });
       row.appendChild(b);
       row.appendChild(el("div", "cp-score", g.away_pts + " - " + g.home_pts + "   " + g.clock));
       row.appendChild(el("div", "cp-sub", cpQuote(g.quote, true)));
+      var fb = cpFlag(g.flag, false); if (fb) row.appendChild(fb);
       box.appendChild(row);
     });
     if (pre.length) {
@@ -320,6 +329,7 @@
     box.appendChild(el("div", "cp-title", c.away + " @ " + c.home));
     box.appendChild(el("div", "cp-bigscore", c.away_pts + " - " + c.home_pts));
     box.appendChild(el("div", "cp-sub", c.clock + ". " + c.points + " points so far." + (c.final ? " Not live any more." : "")));
+    var cf = cpFlag(c.flag, true); if (cf) box.appendChild(cf);
     var segs = c.segments || {}, keys = Object.keys(segs);
     if (!segs[CP.seg]) CP.seg = keys[0];
     var tabs = el("div", "chips cp-tabs");

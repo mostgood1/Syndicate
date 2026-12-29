@@ -159,3 +159,10 @@ details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns:
 .cp button.cp-save { margin-top: 8px; width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid var(--accent); background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; font-weight: 800; }
 .cp button.cp-save.off { opacity: 0.45; }
 .cp-mybet { border-top: 1px solid var(--line); padding: 8px 0; }
+.cp-flag { margin: 8px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); }
+.cp-flag p { margin: 4px 0; line-height: 1.35; }
+.cp-flag-t { font-weight: 800; }
+.cp-flag-qualifies { border-color: var(--accent); background: rgba(80, 220, 190, 0.12); }
+.cp-flag-qualifies .cp-flag-t { color: var(--accent2); }
+.cp-flag-fails_fanatics { border-color: #c9a24a; background: rgba(201, 162, 74, 0.1); }
+.cp-flag-close { opacity: 0.85; border-style: dashed; }
