@@ -252,8 +252,43 @@
       talkOn = true; paint();
       var b = el("button", "alt", "Build a ticket"); b.type = "button"; b.onclick = function () { talk("open", null, null, "Build a ticket"); }; $("aqForm").appendChild(b);
       if (followable()) startFollow();
+      loadSlate(); if (!slateTimer) slateTimer = setInterval(loadSlate, 30000);
     }
   }).catch(function () { /* off */ });
+
+  // ---- today's games at the front (men's college first; a league joins by adding its own /api/ask/slate?league=): live rows tap into the same answer as typing,
+  // games not started show the tip time and the Fanatics pregame total marked NOT LIVE (no bet call).
+  var slateTimer = null;
+  function fmtP(p) { return p == null ? "" : (p > 0 ? "+" + p : String(p)); }
+  function quoteText(q, live) {
+    if (!q) return live ? "No Fanatics total in our quotes right now" : "No Fanatics total in our quotes yet";
+    if (q.stale) return (q.fanatics ? "Fanatics" : "Another book (not Fanatics)") + " total is " + ageShort(q.age_s) + ": not shown";
+    var t = (q.fanatics ? "Fanatics " : "No Fanatics total; " + (q.book || "another book") + " (not Fanatics) ") + "total " + q.line + " (o " + fmtP(q.over) + ", u " + fmtP(q.under) + ")";
+    return t + (q.age_s != null ? ", " + ageShort(q.age_s) : "");
+  }
+  function paintSlate(r) {
+    var box = $("aqSlate"); if (!box) { box = el("div", "slate"); box.id = "aqSlate"; $("aqForm").insertAdjacentElement("beforebegin", box); }
+    box.textContent = "";
+    if (!r || !r.enabled || !r.available || !r.games || !r.games.length) return;
+    box.appendChild(el("div", "head", (r.title || "Today's games") + " today" + (r.live ? " (" + r.live + " live)" : "")));
+    r.games.forEach(function (g) {
+      var row = el("div", "card");
+      var name = g.away + " @ " + g.home;
+      if (g.status === "live") {
+        var b = el("button", "alt", name + ": " + g.away_pts + "-" + g.home_pts + ", " + g.clock); b.type = "button";
+        b.onclick = function () { talk(g.turn, null, null, name); }; row.appendChild(b);
+        row.appendChild(el("div", "muted", "LIVE. " + quoteText(g.quote, true)));
+      } else {
+        var tip = g.tip ? new Date(g.tip).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "time not listed";
+        row.appendChild(el("div", "head", name));
+        row.appendChild(el("div", "muted", "NOT LIVE. Tips " + tip + ". " + quoteText(g.quote, false) + ". No bet call until it starts."));
+      }
+      box.appendChild(row);
+    });
+  }
+  function loadSlate() {
+    fetch("/api/ask/slate?league=ncaamb").then(function (r) { return r.json(); }).then(paintSlate).catch(function () { /* off */ });
+  }
 
   function ask(q, choice) {
     if (talkOn) { $("aqQ").value = ""; talk(q).then(function (done) { if (!done) askOld(q, choice); }); return; }

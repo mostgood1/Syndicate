@@ -192,6 +192,31 @@ def build(quotes, names: dict, now: float, keyfn=key):
     return games, skipped
 
 
+def build_pre(quotes, names: dict, now: float, keyfn=key) -> dict:
+    """Pure. The latest PREGAME full-game total per book for games not yet started (Ask's opening list shows it, marked not live). {eid: {"tip", "books": [...]}}"""
+    last: dict = {}
+    for home, away, ct, seg, book, side, line, price, at, src in quotes:
+        if seg != "g" or at >= ct or ct <= now:
+            continue
+        eid = names.get((keyfn(home), keyfn(away)))
+        if eid is None:
+            continue
+        k = (eid, book, side)
+        if k not in last or at >= last[k][0]:
+            last[k] = (at, line, price, ct)
+    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")  # noqa: E731
+    out: dict = {}
+    for (eid, book, side), (at, line, price, ct) in last.items():
+        e = out.setdefault(eid, {"tip": iso(ct), "_b": {}})
+        b = e["_b"].setdefault(book, {"book": book})
+        b[side] = price
+        if "at" not in b or at > _ts(b["at"]):
+            b.update(at=iso(at), line=line)
+    for e in out.values():
+        e["books"] = sorted(e.pop("_b").values(), key=lambda b: 0 if b["book"] == "fanatics" else (1 if b["book"] == "draftkings" else 2))
+    return out
+
+
 def probe_files(probe_dir: Path, now: datetime) -> list[Path]:
     out = []
     for k in (1, 0):
@@ -228,8 +253,10 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
     probe_lines: list[str] = []
     for p in (probe_files(probe_dir, now) if probe_dir else []):
         probe_lines += tail_lines(p, PROBE_TAIL_BYTES)
-    games, skipped = build(list(fleet_quotes(fleet_lines)) + list(probe_quotes(probe_lines)), names, time.time(), keyfn)
-    doc = {"updated": now.isoformat(timespec="seconds"), "source": "fleet book_quotes log" + (" + probe recordings" if probe_lines else ""), "games": games, "skipped": skipped}
+    quotes = list(fleet_quotes(fleet_lines)) + list(probe_quotes(probe_lines))
+    games, skipped = build(quotes, names, time.time(), keyfn)
+    doc = {"updated": now.isoformat(timespec="seconds"), "source": "fleet book_quotes log" + (" + probe recordings" if probe_lines else ""), "games": games, "skipped": skipped,
+           "pre": build_pre(quotes, names, time.time(), keyfn)}
     out = root / "scenario" / OUTNAME
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp")
