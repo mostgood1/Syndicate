@@ -732,6 +732,21 @@ def ask_slate():
         return jsonify({"ok": True, "enabled": True, "available": False, "games": []})
 
 
+@scenario_bp.route("/api/ask/card")
+def ask_card():
+    """One live game's card for Ask's college panel: score, clock, Fanatics total, the books table per segment and a plain read. Display only: two small files, no network."""
+    league = str(request.args.get("league") or "ncaamb")
+    if league != "ncaamb" or not ncaab_enabled():
+        return jsonify({"ok": True, "enabled": False})
+    try:
+        from syndicate.features.scenario import slate as SL
+        from syndicate.features.shared.refresh_state_store import data_root
+        return jsonify({"ok": True, "enabled": True, **SL.card(league, data_root(), str(request.args.get("id") or ""))})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_CARD_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "available": False})
+
+
 @scenario_bp.route("/api/ask/funnel")
 def ask_funnel():
     """The betting funnel at the front of Ask, read from the shared scored list's small files. Display only; off unless scenario/ask_funnel.json {"on": true}."""

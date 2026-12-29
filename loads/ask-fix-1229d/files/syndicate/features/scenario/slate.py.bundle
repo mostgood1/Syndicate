@@ -93,3 +93,86 @@ def build(league: str, root, now: float | None = None) -> dict:
     pre.sort(key=lambda r: (r["tip_ts"] is None, r["tip_ts"] or 0))
     games = (out + pre)[:MAX_ROWS]
     return {"league": league, "title": cfg["title"], "available": True, "updated": box.get("updated"), "live": len(out), "games": games}
+
+
+BOOK_NAMES = {"fanatics": "Fanatics", "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "betrivers": "BetRivers", "caesars": "Caesars", "espnbet": "ESPN BET",
+              "mybookie.ag": "MyBookie", "bovada": "Bovada", "betus": "BetUS", "betonlineag": "BetOnline", "lowvig": "LowVig", "hardrockbet": "Hard Rock Bet",
+              "williamhill_us": "Caesars", "pointsbetus": "PointsBet", "unibet_us": "Unibet", "wynnbet": "WynnBET", "barstool": "ESPN BET", "bally_bet": "Bally Bet"}
+
+
+def book_name(b: str) -> str:
+    return BOOK_NAMES.get(str(b or "").lower()) or str(b or "").replace("_", " ").title()
+
+
+def _order(b):
+    n = str(b.get("book") or "").lower()
+    return (0 if "fanatic" in n else 1 if "draftking" in n else 2, n)
+
+
+def _read(seg: str, g: dict, line, periods: int = 2) -> list[str]:
+    """Plain-English read for one total: points so far, pace so far, what the line needs from here, what to watch. Never a bet call."""
+    p = int(g.get("period") or 1)
+    clock = float(g.get("clock_seconds") or 0)
+    pts = int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0)
+    half = 20 * 60
+    if seg == "h1":
+        if p != 1:
+            return ["The first half is over."]
+        elapsed, span, so_far = half - clock, half, pts
+        what = "first half"
+    else:
+        if p > periods:
+            return ["The game is in overtime, so the regulation pace read does not apply."]
+        elapsed, span, so_far = (p - 1) * half + (half - clock), 2 * half, pts
+        what = "game"
+    out = []
+    em, left = elapsed / 60.0, (span - elapsed) / 60.0
+    if em < 2:
+        out.append(f"{so_far} points in the first {em:.0f} minutes: too early for a pace read.")
+    else:
+        pace = so_far / em
+        out.append(f"{so_far} points so far in {em:.0f} minutes: {pace:.1f} a minute.")
+        if line is not None and left > 0:
+            need = (float(line) - so_far) / left
+            if need >= pace:
+                direction = "The over needs the game to speed up; the under is on pace."
+            else:
+                direction = "The over is on pace; the under needs the game to slow down."
+            out.append(f"The {line:g} line, from here: {need:.1f} points a minute for the rest of the {what} ({left:.0f} minutes) lands exactly on it, against {pace:.1f} so far. {direction}")
+    fouls = [int(g.get("home_fouls_half") or 0), int(g.get("away_fouls_half") or 0)]
+    if seg == "g" and p <= periods:
+        if g.get("bonus_teams"):
+            out.append(f"{int(g.get('bonus_teams'))} team(s) are in the bonus this half, so fouls become free throws.")
+        else:
+            out.append(f"Team fouls this half: {g.get('home')} {fouls[0]}, {g.get('away')} {fouls[1]}; neither is in the bonus yet.")
+    out.append("What to watch: lines catch up a minute or so after a stoppage, and free throws late in a half move totals fast. This is a read of the pace, not a bet call.")
+    return out
+
+
+def card(league: str, root, eid: str, now: float | None = None) -> dict:
+    cfg = SLATES.get(league)
+    now = time.time() if now is None else now
+    if not cfg:
+        return {"available": False}
+    box, lines = _load(root, cfg["box"]), _load(root, cfg["lines"])
+    g = (box.get("games") or {}).get(str(eid))
+    if not g:
+        return {"available": False, "why": "That game is not on right now."}
+    done = bool(g.get("final")) or g.get("state") != "in"
+    segs = {}
+    for seg, label in (("g", "Full game"), ("h1", "1st half")):
+        if seg == "h1" and int(g.get("period") or 1) >= 2:
+            continue
+        books = [b for b in ((((lines.get("games") or {}).get(str(eid)) or {}).get(seg) or {}).get("books") or []) if b.get("line") is not None and b.get("live", True)]
+        rows = []
+        for b in sorted(books, key=_order):
+            at = _ts(b.get("at"))
+            age = round(now - at) if at is not None else None
+            if age is not None and age > LINE_MAX_AGE_S:
+                continue
+            rows.append({"book": book_name(b.get("book")), "fanatics": "fanatic" in str(b.get("book") or "").lower(), "line": b.get("line"), "over": b.get("over"), "under": b.get("under"), "age_s": age})
+        fan = next((r for r in rows if r["fanatics"]), None)
+        segs[seg] = {"label": label, "fanatics": fan, "books": rows, "read": _read(seg, g, fan["line"] if fan else None, cfg["periods"])}
+    return {"available": True, "league": league, "id": str(eid), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
+            "points": int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0), "clock": clock_label(g, cfg["periods"]), "final": done, "segments": segs,
+            "names": f"{g.get('away')} {g.get('home')}", "updated": box.get("updated")}

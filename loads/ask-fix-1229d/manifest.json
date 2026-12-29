@@ -58,7 +58,7 @@
     },
     {
       "path": "syndicate/blueprints/scenario.py",
-      "new_sha256": "0f3f292cffad049cdd1a8cf964a5ee17aeb254b8c328e662d4b21fb49167952a",
+      "new_sha256": "9d914a8de6dd1686d560c71a0f71b06aad820577566a545b448f2076e789c3ed",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -469,7 +469,7 @@
     },
     {
       "path": "syndicate/static/scenario/ask.js",
-      "new_sha256": "6e2629668a6b79ed6094be9910aaa2b29f1225a90f3fcc2436f1d38c4857e70f",
+      "new_sha256": "da316f711dde7deaef61c7663c472ffeb42541086f38db619a826aea9819058b",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -485,25 +485,27 @@
     },
     {
       "path": "syndicate/static/scenario/scenario.css",
-      "new_sha256": "7b5b3907ad07673971b247f530df58d38c7dc340ee0aab99c04ef0c8fb0c9e43",
+      "new_sha256": "d8e3a719f22c5eb111e3279df937a7dcee8d21ce506f0b24941debe8839c9094",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
       ],
       "also_live_sha256": [
         "0e5fb11b8cd5c07dd83708988b46fd5133903899093220eb1fda6cecc099da4f",
+        "7b5b3907ad07673971b247f530df58d38c7dc340ee0aab99c04ef0c8fb0c9e43",
         "a39c44d3413988c215aa1545d132a51fcb81cfbed5b8a7ca96a2ba14a6adf0dd",
         "c4a4fbc086a2f3dae8c7464da4ec41a5c52f60892197ca559b58db8fa6ec3aef"
       ]
     },
     {
       "path": "syndicate/static/scenario/scenario.js",
-      "new_sha256": "44077e868c167c220cff65756a6e0254c09f50845022954f512d369fedfb7343",
+      "new_sha256": "477f92c9161e6573fce8d07af309804b11b1192284c85007ea8a9ec754874a93",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
       ],
       "also_live_sha256": [
+        "44077e868c167c220cff65756a6e0254c09f50845022954f512d369fedfb7343",
         "f52dea7516323418877802a10d9d11400bc5431f25f96ee2036d858726337fca"
       ]
     },
@@ -900,7 +902,7 @@
     },
     {
       "path": "syndicate/features/scenario/ncaab_talk.py",
-      "new_sha256": "57926dbc9ade63cfe0f7dcc8cd729db4bed44f94f67c2c06bb9e7819b254fcbf",
+      "new_sha256": "3e4774e4a4e2b69a56ae336c50a7796e4d5fa6575bfab28020f2fe244e3d3559",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -1074,7 +1076,7 @@
     },
     {
       "path": "syndicate/features/scenario/ncaab_chat.py",
-      "new_sha256": "381934574ac6c4bedd42bb47825f960966295ae35c08564404d2bbf95a44d427",
+      "new_sha256": "872876923626b305e125082fd97cfd0cc836a1d9d3412b12937ddf66165c6164",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -1087,6 +1089,7 @@
       "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle.",
       "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free",
       "also_live_sha256": [
+        "381934574ac6c4bedd42bb47825f960966295ae35c08564404d2bbf95a44d427",
         "51c2ed6328b84223bf87dc05a06883ace9e299871e2798301f287f59ae9efb40"
       ]
     },
@@ -1119,7 +1122,7 @@
     },
     {
       "path": "syndicate/features/scenario/slate.py",
-      "new_sha256": "eb7f419ef793f11ac997f9ff17dd81ccf1b956e3882e5f4f45352ece2ee86b48",
+      "new_sha256": "2ab6a4efdf70c457773e93f14f1d07e7b4c27ffc7e037467996f586b700d1045",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [

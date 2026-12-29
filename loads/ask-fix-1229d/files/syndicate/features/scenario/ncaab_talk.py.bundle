@@ -95,6 +95,16 @@ def minutes_left(g: dict) -> float:
     return float(g.get("clock_seconds") or 0) / 60.0
 
 
+def assess_kind(text: str, st: dict | None) -> str:
+    """'what about this game 1H' answers the FIRST HALF: 1H, first half, 1st half, 'half' (not 2nd half / second half / halftime). Else the full game."""
+    tl = (text or "").lower()
+    if re.search(H1_WORDS, tl):
+        return "h1"
+    if re.search(r"\bhalf\b", tl) and not re.search(r"\b(?:2nd|second|2h)\s*half\b|\b2h\b|\bhalftime\b|\bhalf-time\b", tl):
+        return "h1"
+    return "g"
+
+
 def understand(text: str, st: dict | None, g: dict | None) -> dict:
     t = (text or "").strip()
     tl = t.lower()
@@ -303,12 +313,25 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     for r in _reasons(cell, g, kind, margin, shift, bonus_k or 0, (model or {}).get("evidence"), mins):
         out.append({"type": "text", "text": r})
     stale_line = lt_age is not None and lt_age > STALE_S
-    how = (f"counted from {emp['n']}+ past games at about this clock and lead (the share of them that finished {side} {bet['line']:g}), with the clock slid to this game's" if emp else "a normal-curve estimate from the table's average and spread")
-    verdict = f"Share of past games like this that finished {side} {bet['line']:g}: {pct(p)} ({how})."
-    if bet.get("price") is not None:
-        verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
+    p_book_here = None
+    rows_both = [b for b in rows if b.get("over") is not None and b.get("under") is not None]
+    if rows_both:
+        fb = next((b for b in rows_both if _is_fanatics(b)), rows_both[0])
+        ov, un = 1 / dec_of(fb["over"]), 1 / dec_of(fb["under"])
+        p_book_here = (ov if side == "over" else un) / (ov + un)
+    if p_book_here is not None:
+        pa = CH0.anchored(p, p_book_here)
+        lo_p, hi_p = sorted((p_book_here, pa))
+        rg = pct(lo_p) if round(lo_p * 100) == round(hi_p * 100) else f"{pct(lo_p)} to {pct(hi_p)}"
+        verdict = f"Book chance for the {side} {bet['line']:g}: about {rg} (the book's own number, nudged a little toward our past-game table; not a bet call)."
+        if bet.get("price") is not None:
+            verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
+    else:
+        verdict = f"I have no live line with both prices at {bet['line']:g}, so I show no chance."
+        if bet.get("price") is not None:
+            verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
     if stale_line:
-        verdict += f" The line I have is {CH.age_txt(lt_age)} old: treat this as a rough read, not a price check."
+        verdict += f" The line is {CH.age_txt(lt_age)} old and may have moved."
     out.append({"type": "text", "text": verdict + " " + NOT_PROVEN})
     quiet = play_quiet_s(g, now)
     if quiet is not None and quiet > PLAY_QUIET_S:
@@ -341,8 +364,10 @@ def exit_plan(g: dict, bet: dict, p: float, lt: dict | None, mins: float) -> lis
     out = []
     be = HG.even_out_price(bp)
     out.append({"type": "text", "text": f"Exit plan for your ${stake:g} {side} {line:g} at {fmt_price(bp)}: the {oth} at {fmt_price(be)} or better at the same line gets you out even."})
-    if ch is not None:
-        out.append({"type": "text", "text": f"The fair cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"the book's number nudged by the table {pct(ch)}; table alone {pct(pt)}, book's own {pct(p_book)}; about ${HG.cash_out_fair(stake, bp, pt):,.0f} by the table alone" if p_book is not None else f"table chance {pct(ch)}, no live line with prices, so the table alone") + "); an offer well under that gives away value."})
+    if p_book is not None:
+        out.append({"type": "text", "text": f"The fair cash-out is about {CH0.cash_text(stake, bp, ch, p_book)} (from the book's own chance, {pct(min(p_book, ch))}" + ("" if round(p_book * 100) == round(ch * 100) else f" to {pct(max(p_book, ch))}") + ", nudged a little toward our past-game table); an offer well under that gives away value."})
+    else:
+        out.append({"type": "text", "text": "I have no live line with both prices at this number, so I give no fair cash-out (our past-game table by itself is not good enough to price one)."})
     if opp is not None:
         full = HG.hedge_numbers(stake, bp, opp)
         out.append({"type": "text", "text": f"Full hedge now: ${full['hedge_stake']:,.0f} on the {oth} {line:g} at {fmt_price(opp)} locks {HG.money(full['if_bet_wins'])} either way if the prices hold. Quotes can be a minute old."})
@@ -388,7 +413,7 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
     if ci == "status":
         return {"state": st, "blocks": note + CH.status_blocks(g, st, lts, model, now)}
     if ci == "assess":
-        return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now)}
+        return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now, assess_kind(rest, st))}
     intent = understand(rest, st, g)
     it = intent["intent"]
     if it == "view":
@@ -406,4 +431,4 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
         if saved:
             blocks = blocks + [{"type": "text", "text": f"Saved: ${saved[0]['stake']:g} {saved[0]['side']} {saved[0]['line']:g} at {fmt_price(saved[0]['price'])}" + (f" ({len(st['tbets'])} bets on this game; say 'where are we' to see them together)." if len(st["tbets"]) > 1 else ". Say 'where are we' for points needed, chance, cash-out and protection.")}]
         return {"state": st, "blocks": note + blocks}
-    return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now)} if typed else {"state": st, "blocks": [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "I price live college totals: first-half and full game. Ask 'what about this game', 'what is the total', or say 'under 141.5 at -110, $100'."}, chips(("What about this game", "what about this game"), ("What is the total", "what is the total"))]}
+    return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now, assess_kind(rest, st))} if typed else {"state": st, "blocks": [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "I price live college totals: first-half and full game. Ask 'what about this game', 'what is the total', or say 'under 141.5 at -110, $100'."}, chips(("What about this game", "what about this game"), ("What is the total", "what is the total"))]}

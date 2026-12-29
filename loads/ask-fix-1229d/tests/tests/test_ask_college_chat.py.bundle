@@ -55,9 +55,10 @@ def test_a_trailing_period_after_the_price_still_reads_the_price():
     assert r["state"]["tbets"][0]["price"] == -125
 
 
-def test_assess_gives_a_call_the_chance_the_break_even_and_a_stretch():
+def test_assess_gives_the_line_what_it_needs_a_book_anchored_range_and_plain_points_ahead():
     s = text(NC.reply("what about this game", None, game(), lines(160.5, -110, -110), MODEL, NOW))
-    assert s.count("Not proven yet") >= 1 and "needs" in s and "Three minutes ahead" in s and "Numbers to wait for" in s
+    assert "needs" in s and "Three minutes ahead" in s and "Book chance at 160.5: about" in s and "not a bet call" in s
+    assert "Numbers to wait for" not in s and "worth a look" not in s and "Wait:" not in s
 
 
 def test_the_chance_is_a_count_of_past_games_and_grows_as_the_line_drops():
@@ -159,10 +160,10 @@ def test_with_a_live_line_the_main_chance_is_the_book_nudged_by_the_table_and_bo
     g = {"home": "A", "away": "B", "period": 2, "clock_seconds": 388.0, "home_pts": 69, "away_pts": 63, "final": False, "state": "in", "updated": "2026-12-29T00:00:00+00:00"}
     r = NC.reply("I bet $100 on over 158.5 at -115. 69-63, 6:28 left total 150.5 -110/-110", None, g, {}, M, 1000.0)
     t = " ".join(b.get("text", "") for b in NC.reply("where are we", r["state"], g, {}, M, 1005.0)["blocks"])
-    assert "nudged by the table" in t and "table alone" in t and "The table alone, for comparison" in t
+    assert "nudged a little toward our past-game table" in t and "The table alone, for comparison" not in t and "table alone says" not in t
     r2 = NC.reply("I bet $100 on over 158.5 at -115. 69-63, 6:28 left", None, g, {}, M, 2000.0)
     t2 = " ".join(b.get("text", "") for b in NC.reply("where are we", r2["state"], g, {}, M, 2005.0)["blocks"])
-    assert "no live line with prices" in t2 or "nudged" not in t2.split("Protection")[0]
+    assert "No live line with both prices" in t2 and "Table chance" not in t2
 
 
 def _two_books(fan_u=-110, dk_u=-105):
@@ -192,3 +193,53 @@ def test_when_fanatics_has_its_own_number_at_another_line_it_is_named():
     lt = {"g": {"line": 141.5, "fresh": True, "age_s": 8, "book": "fanatics", "books": rows}}
     t = text(NC.reply("I bet $100 on over 140.5 at -110", None, game(), lt, MODEL, NOW))
     assert "Fanatics' own total is 141.5 (o -110, u -110) (20 s old), not 140.5." in t and "(not Fanatics)" in t
+
+
+def _line_book(fan=True, age=30):
+    rows = [{"book": "fanatics", "line": 150.5, "over": -110, "under": -120, "age_s": age}] if fan else [{"book": "draftkings", "line": 150.5, "over": -110, "under": -120, "age_s": age}]
+    return {"g": {"line": 150.5, "fresh": True, "age_s": age, "book": rows[0]["book"], "over": -110, "under": -120, "books": rows},
+            "h1": {"line": 75.5, "fresh": True, "age_s": age, "book": "caesars", "over": -110, "under": -120, "books": [{"book": "caesars", "line": 75.5, "over": -110, "under": -120, "age_s": age}]}}
+
+
+def _first_half_game(clock=697.0, h=18, a=19):
+    g = game(h, a, clock)
+    g["period"] = 1
+    return g
+
+
+def test_1H_and_first_half_and_half_answer_the_first_half_not_the_full_game():
+    for q in ("what about this game 1H", "what about this game first half", "thoughts on the half", "what about this game 1st half"):
+        s = text(NC.reply(q, None, _first_half_game(), _line_book(), MODEL, NOW))
+        assert "first-half total" in s and "in the half" in s, q
+        assert "Fanatics has no live first-half total in our quotes right now. caesars (not Fanatics) has 75.5" in s, q
+        assert "150.5" not in s, q                                   # no full-game line in a first-half answer
+    full = text(NC.reply("what about this game", None, _first_half_game(), _line_book(), MODEL, NOW))
+    assert "Fanatics full-game total 150.5" in full and "first-half" not in full
+
+
+def test_second_half_wording_is_not_taken_for_the_first_half():
+    g = game()
+    for q in ("what about this game 2nd half", "what about this game at halftime"):
+        s = text(NC.reply(q, None, g, _line_book(), MODEL, NOW))
+        assert "full-game total" in s, q
+
+
+def test_1H_after_the_first_half_says_it_is_over():
+    s = text(NC.reply("what about this game 1H", None, game(), _line_book(), MODEL, NOW))
+    assert "The first half is over" in s
+
+
+def test_no_view_shows_a_table_only_percentage_or_a_worth_a_look_threshold():
+    import re
+    for q in ("what about this game", "what about this game 1H", "Virginia Clemson I bet $100 on under 150.5 at -110", "I have $100 on over 150.5 at -110. where are we"):
+        for lts in (_line_book(), {}):
+            for gm in (game(), _first_half_game()):
+                s = text(NC.reply(q.replace("Virginia Clemson ", ""), None, gm, lts, MODEL, NOW))
+                assert "worth a look" not in s and "Numbers to wait for" not in s and "table alone" not in s and "Share of past games" not in s and "Wait:" not in s, (q, s[:300])
+                assert not re.search(r"over at [\d.]+ then \d+%", s), (q, s[:300])
+
+
+def test_an_old_line_says_it_may_have_moved_and_shows_its_age_and_nothing_more():
+    s = text(NC.reply("what about this game", None, game(), _line_book(age=116), MODEL, NOW))
+    assert "It is 1 min 56 s old and may have moved." in s or "116" in s or "1:56" in s or "old and may have moved" in s
+    assert "Wait" not in s and "Type what your screen shows" not in s
