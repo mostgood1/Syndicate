@@ -19,3 +19,14 @@ Whether Amyn can bet those books by hand is a separate question (BetRivers/BetMG
 - The docs do not say whether snapshots carry in-play lines. Our own 2026-10-09 probe (`findings_2026-10-09_nba_live_situation_targets.md`) found they DO for NBA (a live 261.5 total at 01:55Z, 30 credits for three markets in one call).
 - Not confirmed from the docs: half and quarter market keys other than `h2h_q1`; full bookmaker list; whether the sport-wide call returns in-play events for women's college (needs a one-call probe).
 - Credits left this month: not readable from here (the key is outside my access). Last readings in the repo are old (4,127,431 on 2026-10-07).
+
+## 3. What a full 2025-26 women's season could settle (coordinator 12-29 question; estimate, nothing bought)
+Inputs, all from the fleet's 11-08..12-28 women's slates (count only; `power_count` run): 505 ledger games on 39 game days; games with >= 1 W1-qualifying bet (fresh or named, |x| >= 0.5): DraftKings 190 (4.9 a game-day), BetRivers 291, BetMGM 275, FanDuel 174, Bovada 139, Caesars 48; any `us` book 433 (11.1 a game-day). Bets a game about 2.3.
+Spread of the result: other-books read, 99% half-width ~20 points at ~115 games => per-game unit ~85 points, SE(N games) ~ 85/sqrt(N).
+Assuming ~125 game days in the season (an assumption): DraftKings ~610 games; any-us best-of ~1,390.
+| rule | games | 95% half-width | P(lower 95% > 0) if true edge 0% / 5% / 11% |
+|---|---|---|---|
+| DraftKings, as W1 | 610 | +-6.7 | 2% / 31% / 89% |
+| DraftKings, 5-min "persisted" version (x0.85) | 520 | +-7.3 | 2% / 27% / 84% |
+| best of `us` books | 1,390 | +-4.5 | 2% / 59% / 100% |
+A season separates 11% from 0% for DraftKings (84-89%) but misses a true 5% most of the time (27-31%). W1's +11% was found on this same data, so a true value nearer 5% is likely; the likeliest outcome at 5% is OPEN.
