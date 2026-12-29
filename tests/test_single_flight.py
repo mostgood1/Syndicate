@@ -37,11 +37,17 @@ def test_concurrent_misses_produce_exactly_ONE_rebuild():
     (WEB_CONCURRENCY=2 x GUNICORN_THREADS=4). Today all eight would rebuild."""
     calls = {"n": 0}
     started = threading.Event()
+    release = threading.Event()
 
     def build():
         calls["n"] += 1
         started.set()
-        time.sleep(0.4)          # stands in for the 5-18 second rebuild
+        # Stands in for the 5-18 second rebuild. It is held open until the main
+        # thread has seen the other seven callers served, NOT for a fixed 0.4 s:
+        # on a loaded CI runner a late-starting thread arrived after a 0.4 s build
+        # had finished, got "hit" instead of "stale", and failed the test with no
+        # fault in the cache (main load-tree run 52434506570, 2026-12-29).
+        release.wait(timeout=15)
         return "value"
 
     c = SingleFlightCache(ttl_seconds=60)
@@ -55,10 +61,22 @@ def test_concurrent_misses_produce_exactly_ONE_rebuild():
     c._values["k"] = (time.time() - 120, "old")
 
     results = []
-    threads = [threading.Thread(target=lambda: results.append(c.get_or_build("k", build)))
-               for _ in range(8)]
+    gate = threading.Barrier(8)
+
+    def call():
+        gate.wait(timeout=10)    # all eight enter get_or_build together
+        results.append(c.get_or_build("k", build))
+
+    threads = [threading.Thread(target=call) for _ in range(8)]
     for t in threads:
         t.start()
+    # Hold the build open until the seven non-builders have been served. If a
+    # second rebuild started, only six can be served: the wait times out, the
+    # build is released anyway, and the assertions below still fail.
+    deadline = time.time() + 5
+    while len(results) < 7 and time.time() < deadline:
+        time.sleep(0.01)
+    release.set()
     for t in threads:
         t.join(timeout=10)
 
