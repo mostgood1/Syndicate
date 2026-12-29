@@ -523,6 +523,26 @@ def book_quote(row: Mapping[str, Any], book: str, side: str, *, line: Any, max_s
             "line": cell_line if cell_line is not None else want, "seen_age_seconds": round(seen, 1)}
 
 
+def book_cell_any_line(row: Mapping[str, Any], book: str, side: str, *, line: Any, max_seen_age: float) -> dict[str, Any] | None:
+    """DISPLAY ONLY: the book's own current number for this side even when it is NOT the pick's line (Fanatics often quotes 149.5 where
+    the pick is 148.5). Same freshness rule as `book_quote`; `same_line` says whether it is the pick's own number. Never used to pick,
+    price, stake or grade: a different number is a different bet and our chance does not apply to it."""
+    cells = row.get("cells") if isinstance(row.get("cells"), Mapping) else {}
+    by_side = cells.get(book) if isinstance(cells.get(book), Mapping) else None
+    cell = by_side.get(side) if isinstance(by_side, Mapping) else None
+    if not isinstance(cell, Mapping) or cell.get("stale") or american_to_decimal(cell.get("price")) is None:
+        return None
+    seen = _num(cell.get("seen_age_seconds"))
+    if seen is None:
+        seen = _num(cell.get("age_seconds"))
+    if seen is None or seen > max_seen_age:
+        return None
+    cell_line, want = _num(cell.get("line")), _num(line)
+    same = want is None or cell_line is None or abs(cell_line - want) <= 1e-6 or abs(abs(cell_line) - abs(want)) <= 1e-6
+    return {"book": book, "price": int(float(cell.get("price"))), "line": cell_line if cell_line is not None else want,
+            "seen_age_seconds": round(seen, 1), "same_line": bool(same)}
+
+
 def best_book(row: Mapping[str, Any], side: str, *, line: Any, max_seen_age: float,
               books: Iterable[str] = BOOKS) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     quotes = [q for b in books if (q := book_quote(row, b, side, line=line, max_seen_age=max_seen_age))]
@@ -530,6 +550,19 @@ def best_book(row: Mapping[str, Any], side: str, *, line: Any, max_seen_age: flo
         return None, []
     quotes.sort(key=lambda q: -q["decimal"])
     return quotes[0], quotes
+
+
+def _other_line_quotes(c: "Candidate", quotes: list[dict[str, Any]], max_seen: float) -> list[dict[str, Any]]:
+    """Display only: Fanatics's (and DraftKings's) own number when it is not the pick's line, marked `same_line: False`."""
+    have = {q["book"] for q in quotes}
+    out = []
+    for book in BOOKS:
+        if book in have:
+            continue
+        q = book_cell_any_line(c.row, book, c.side, line=c.line, max_seen_age=max_seen)
+        if q is not None and not q["same_line"]:
+            out.append(q)
+    return out
 
 
 # --------------------------------------------------------------------------------------------------- candidate build
@@ -840,6 +873,11 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
         "price": book["price"],
         "book_seen_age_seconds": book["seen_age_seconds"],
         "other_book": ({"book": alt[0]["book"], "price": alt[0]["price"]} if alt else None),
+        # DISPLAY ONLY (Amyn 2026-12-29, "Fanatics is my PRIMARY book"): every book's own quote for this exact line, so the page can
+        # show the Fanatics line, price and age first. Nothing reads this to pick, price, stake or grade: the headline book, price,
+        # take-at and stake above are unchanged, and it is not part of `_pick_id`.
+        "quotes": [{"book": q["book"], "price": q["price"], "line": q.get("line"), "seen_age_seconds": q["seen_age_seconds"],
+                    "same_line": True} for q in quotes] + _other_line_quotes(c, quotes, max_seen),
         "take_at": decimal_to_american(bar),
         "stake_units": LEVEL_STAKE[eff_level],
         "stake_dollars": stake,

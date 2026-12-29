@@ -60,6 +60,12 @@ def trim_row(card: Mapping[str, Any]) -> dict[str, Any]:
     quote = card.get("quote")
     if isinstance(quote, Mapping):
         row["quote"] = {key: quote[key] for key in QUOTE_FIELDS if key in quote}
+        # DISPLAY ONLY (Amyn 2026-12-29, "Fanatics is my PRIMARY book"): Fanatics's price at THIS row's line, lifted out of `book_prices`
+        # before the wire drops it. `None` = book_prices present and Fanatics not in it ("no Fanatics line at this number"); the key is
+        # absent when the card carries no `book_prices` at all, so the page says nothing rather than something false.
+        prices = quote.get("book_prices")
+        if isinstance(prices, Mapping):
+            row["quote"]["fanatics_price"] = prices.get("fanatics")
     return row
 
 

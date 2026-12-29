@@ -196,6 +196,9 @@
 
   /* Book-column set control. */
   .l1-books-note { color: #6b7d94; font-size: 11px; }
+  .l1-book--primary, .l1-fan { font-weight: 600; }
+  .l1-fan-none { color: #6b7d94; font-weight: 400; font-size: 11px; }
+  .l1-fan-line { color: #d4a24c; font-size: 11px; }
 </style>
 {% endblock %}
 
@@ -848,7 +851,14 @@
   // on. The intersection is taken with the card's OWN books, so a default book
   // that is not quoting this game still gets no empty column -- the preference
   // narrows the set, it never widens it.
-  function booksFor(rows) {
+  // FANATICS FIRST (Amyn 2026-12-29: "Fanatics is my PRIMARY book"). DISPLAY ORDER ONLY: the column is moved to the front of whatever
+  // set is shown. `DEFAULT_BOOKS` (the list book selection reads in Python) is not touched, and no column is added for a book that
+  // does not quote any row on the card.
+  function fanaticsFirst(list) {
+    return list.indexOf("fanatics") < 0 ? list : ["fanatics"].concat(list.filter(function (b) { return b !== "fanatics"; }));
+  }
+  function booksFor(rows) { return fanaticsFirst(booksForUnordered(rows)); }
+  function booksForUnordered(rows) {
     var seen = {};
     rows.forEach(function (r) { (r.books || []).forEach(function (b) { seen[b] = 1; }); });
     var present = Object.keys(seen).sort();
@@ -1129,6 +1139,18 @@
             // shows it rather than re-deriving it.
             var cls = "l1-bookcell" + (cell.stale ? " l1-stale" : "");
             var ttl = cell.reason ? ' title="' + esc(cell.reason) + '"' : "";
+            if (bk === "fanatics") {
+              // The Fanatics cell says what it has: its own number when it differs from this row's line (a different bet, never
+              // the row's chance), its quote age, and "no line" when it has none. Display only.
+              var fl = cell.line, rl = r.line;
+              var diff = has && fl !== null && fl !== undefined && rl !== null && rl !== undefined
+                && Math.abs(Number(fl) - Number(rl)) > 1e-6 && Math.abs(Math.abs(Number(fl)) - Math.abs(Number(rl))) > 1e-6;
+              var age = cell.seen_age_seconds !== null && cell.seen_age_seconds !== undefined ? cell.seen_age_seconds : cell.age_seconds;
+              var tip = has ? ("Fanatics" + (diff ? " has " + fl + ", this row is " + rl + ": a different number, so our chance does not apply" : "")
+                + (age !== null && age !== undefined ? " · quote seen " + Math.round(age) + " s ago" : "")) : "no Fanatics line on this row";
+              return '<td class="' + cls + ' l1-fan"' + ' title="' + esc(cell.reason ? cell.reason + " · " + tip : tip) + '">'
+                + (has ? (diff ? '<span class="l1-fan-line">' + esc(String(fl)) + "</span> " : "") + odds(cell.price) : '<span class="l1-fan-none">no line</span>') + "</td>";
+            }
             return '<td class="' + cls + '"' + ttl + '>' + (has ? odds(cell.price) : "·") + "</td>";
           }).join("")
         + "<td>" + slipButton(priced) + askButton() + "</td>";
@@ -1235,7 +1257,7 @@
       // book's price reorders every row by a number most of them do not carry,
       // which looks like a ranking and is not one. `book_grid` reasoned this
       // out first and it is carried over unchanged.
-      +   books.map(function (b) { return '<th class="l1-book">' + esc(b) + "</th>"; }).join("")
+      +   books.map(function (b) { return '<th class="l1-book' + (b === "fanatics" ? " l1-book--primary" : "") + '">' + esc(b === "fanatics" ? "Fanatics" : b) + "</th>"; }).join("")
       +   "<th></th>"
       + "</tr></thead><tbody>" + rows + "</tbody></table></div>"
       + "</div>";
