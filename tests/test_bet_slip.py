@@ -589,3 +589,22 @@ def test_page_shows_fanatics_first_and_says_no_fanatics_line():
     html = (Path(__file__).resolve().parents[1] / "syndicate" / "templates" / "bet_slip.html").read_text(encoding="utf-8")
     assert "no Fanatics line" in html and html.index("booksHtml(p)") < html.index('<div class="action">')
     assert html.index('row("fanatics")') < html.index('row("draftkings")')
+
+
+def test_fanatics_at_a_different_number_is_shown_marked_and_never_changes_the_pick():
+    g = live_total(dk=(-110, -110), fan=(-105, -115))
+    g["cells"]["fanatics"] = {"over": _cell(-105, 149.5), "under": _cell(-115, 149.5)}
+    run([g])
+    p = slip()["picks"][0]
+    # headline, bar and other_book are exactly as before: a different number is not a quote for this bet
+    assert (p["book"], p["price"], p["line"], p["other_book"]) == ("draftkings", -110, 148.5, None)
+    fan = [q for q in p["quotes"] if q["book"] == "fanatics"]
+    assert len(fan) == 1 and fan[0]["line"] == 149.5 and fan[0]["same_line"] is False and fan[0]["price"] == -105
+    assert [q["same_line"] for q in p["quotes"] if q["book"] == "draftkings"] == [True]
+
+
+def test_stale_fanatics_cell_at_a_different_number_is_not_shown():
+    g = live_total()
+    g["cells"]["fanatics"] = {"over": _cell(-105, 149.5, stale=True), "under": _cell(-115, 149.5, stale=True)}
+    run([g])
+    assert [q["book"] for q in slip()["picks"][0]["quotes"]] == ["draftkings"]

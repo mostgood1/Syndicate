@@ -94,7 +94,7 @@
   const BOOK_NAMES = { fanatics: "Fanatics", draftkings: "DraftKings", betmgm: "BetMGM" };
   const quoteFor = (p, book) => {
     const q = (p.quotes || []).find((x) => x.book === book);
-    if (q) return { price: q.price, line: q.line, age: q.seen_age_seconds };
+    if (q) return { price: q.price, line: q.line, age: q.seen_age_seconds, same: q.same_line !== false };
     if (p.book === book) return { price: p.price, line: p.line, age: p.book_seen_age_seconds };
     if (p.other_book && p.other_book.book === book) return { price: p.other_book.price, line: null, age: null };
     return null;
@@ -104,8 +104,12 @@
     const lineTxt = (q) => (p.market === "totals" || p.market === "spreads" || p.kind === "prop") && q.line !== null && q.line !== undefined ? `${q.line > 0 && p.market === "spreads" ? "+" : ""}${q.line} ` : "";
     const row = (book) => {
       const q = quoteFor(p, book);
+      if (q && q.same === false) {
+        // A DIFFERENT number from the pick's: shown so you can see it, never as if our chance or record applied at that line.
+        return `<div class="take"><b>${BOOK_NAMES[book]}</b> has ${esc(lineTxt(q).trim())} at ${am(q.price)}${esc(fmtAge(q.age))} &mdash; a different number from the pick's ${esc(lineTxt({ line: p.line }).trim())}. The pick's chance and record do not apply at that line.</div>`;
+      }
       return q ? `<div class="take"><b>${BOOK_NAMES[book]}</b>: ${esc(lineTxt(q))}${am(q.price)}${esc(fmtAge(q.age))}</div>`
-               : (book === "fanatics" ? `<div class="take"><b>Fanatics</b>: no Fanatics line (not quoted, stale, or the line moved)</div>` : "");
+               : (book === "fanatics" ? `<div class="take"><b>Fanatics</b>: no Fanatics line (not quoted, or its quote is too old)</div>` : "");
     };
     return row("fanatics") + (p.book !== "fanatics" || quoteFor(p, "draftkings") ? row("draftkings") : "");
   };
