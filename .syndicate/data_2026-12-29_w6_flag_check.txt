@@ -1,0 +1,21 @@
+AS SHOWN: 3:00-6:00, age<90 s, price >= -125       bets  170 games  170 win 0.635 px   -84 return  +20.0% [+6.0, +34.3]
+    games that went to overtime: 0 of 170; their win share 0.00
+    excluding games that went to overtime          bets  170 games  170 win 0.635 px   -84 return  +20.0% [+6.0, +34.3]
+    lead 20-29                                     bets  104 games  104 win 0.548 px   -81 return   +3.6% [-14.5, +22.4]
+    lead 30+                                       bets   66 games   66 win 0.773 px   -88 return  +45.9% [+25.9, +63.7]
+    ages of the bets: median 26 s, share < 60 s 0.90
+same, any price                                    bets  234 games  234 win 0.671 px  -100 return  +23.1% [+11.7, +34.2]
+window 3:00-7:00 (registered), age<=120, any price (baseline) bets  296 games  296 win 0.639 px  -103 return  +17.3% [+7.3, +27.3]
+3:00-7:00, age<90, price >= -125                   bets  218 games  218 win 0.606 px   -90 return  +14.2% [+1.9, +26.9]
+3:00-6:00, age<90, any price                       bets  234 games  234 win 0.671 px  -100 return  +23.1% [+11.7, +34.2]
+AS SHOWN, state at the line's own update time      bets  136 games  136 win 0.596 px   -88 return  +12.4% [-3.4, +27.3]
+
+-- line-age cutoff, rule as shown otherwise --
+age < 30 s                                         bets   94 games   94 win 0.617 px   -76 return  +17.1% [-1.2, +35.0]
+age < 30 s, state at own update time               bets   81 games   81 win 0.630 px   -80 return  +19.1% [+0.0, +38.4]
+age < 60 s                                         bets  156 games  156 win 0.615 px   -82 return  +16.4% [+1.5, +31.7]
+age < 60 s, state at own update time               bets  129 games  129 win 0.597 px   -87 return  +12.6% [-3.4, +29.3]
+age < 90 s                                         bets  170 games  170 win 0.635 px   -84 return  +20.0% [+6.0, +34.3]
+age < 90 s, state at own update time               bets  136 games  136 win 0.596 px   -88 return  +12.4% [-3.4, +27.3]
+age < 121 s                                        bets  175 games  175 win 0.640 px   -85 return  +20.8% [+7.3, +33.6]
+age < 121 s, state at own update time              bets  139 games  139 win 0.597 px   -89 return  +12.6% [-2.9, +28.0]
