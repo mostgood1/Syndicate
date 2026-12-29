@@ -98,3 +98,15 @@ def test_endpoint_is_off_with_the_men_switch_and_lists_games_when_on(client, tmp
     j = client.get("/api/ask/slate?league=ncaamb").get_json()
     assert j["enabled"] and j["games"][0]["status"] == "live"
     assert client.get("/api/ask/slate?league=nba").get_json()["enabled"] is False
+
+
+def test_the_box_writer_keeps_not_started_games_as_upcoming(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("wlbn", Path(__file__).resolve().parents[1] / "scripts" / "write_live_box_ncaab.py")
+    B = importlib.util.module_from_spec(spec); spec.loader.exec_module(B)
+    ev = {"id": "55", "date": "2026-12-29T23:00Z", "status": {"type": {"state": "pre"}},
+          "competitions": [{"competitors": [{"homeAway": "home", "team": {"displayName": "Clemson Tigers"}}, {"homeAway": "away", "team": {"displayName": "Virginia Cavaliers"}}]}]}
+    monkeypatch.setattr(B, "_get", lambda url: {"events": [ev]})
+    out = tmp_path / "live_box_ncaab.json"
+    B.one_pass(out)
+    doc = json.loads(out.read_text())
+    assert doc["games"] == {} and doc["upcoming"] == [{"id": "55", "start": "2026-12-29T23:00Z", "home": "Clemson Tigers", "away": "Virginia Cavaliers"}]
