@@ -6,6 +6,7 @@ from __future__ import annotations
 import math
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 from syndicate.features.scenario import hedge as HG
 from syndicate.features.scenario import ncaab_totals as NT
@@ -24,11 +25,19 @@ def parse_state(text: str) -> tuple[dict | None, str]:
     """'72-66, 5:23 left, total 162.5 -110/-120' -> ({score: (72, 66), clock_s: 323, total: 162.5, over: -110, under: -120, period?}, the text with those pieces cut out)."""
     t = text or ""
     sm, cm = STATE_RE.search(t), CLOCK_RE.search(t)
-    if not (sm and cm):
+    half = re.search(r"\b(?:half ?time|at the half|at half)\b", t, flags=re.I)
+    if not sm or not (cm or half):
         return None, t
-    out = {"score": (int(sm.group(1)), int(sm.group(2))), "clock_s": int(cm.group(1)) * 60 + int(cm.group(2))}
+    out = {"score": (int(sm.group(1)), int(sm.group(2))), "clock_s": (int(cm.group(1)) * 60 + int(cm.group(2))) if cm else None}
+    if not cm:
+        out["halftime"] = True
     rest = t[:sm.start()] + " " + t[sm.end():]
     rest = CLOCK_RE.sub(" ", rest, count=1)
+    rest = re.sub(r"\b(?:half ?time|at the half|at half)\b", " ", rest, flags=re.I)
+    qm = re.search(r"\bq([1-4])\b|\b([1-4])(?:st|nd|rd|th)\s*(?:q|quarter)\b", t, flags=re.I)
+    if qm:
+        out["quarter"] = int(qm.group(1) or qm.group(2))
+        rest = rest.replace(qm.group(0), " ")
     rest = re.sub(r"\b(?:left|remaining|to go)\b", " ", rest, flags=re.I)
     tl = t.lower()
     if re.search(r"\b(?:2nd|second|h2)\b", tl):
@@ -50,9 +59,15 @@ def apply_state(g: dict, typed: dict | None, now: float) -> dict:
     a, b = typed["score"]
     g2 = dict(g)
     g2["home_pts"], g2["away_pts"] = max(a, b), min(a, b)
-    g2["clock_seconds"] = typed["clock_s"]
-    if typed.get("period"):
-        g2["period"] = typed["period"]
+    women = bool(g.get("women"))
+    if typed.get("halftime"):
+        g2["period"], g2["clock_seconds"] = ((3, 720.0 if g.get("nba") else 600.0) if women else (2, 1200.0))
+    else:
+        g2["clock_seconds"] = typed["clock_s"]
+        if typed.get("quarter") and women:
+            g2["period"] = typed["quarter"]
+        elif typed.get("period") and not women:
+            g2["period"] = typed["period"]
     g2["updated"] = datetime.fromtimestamp(now, timezone.utc).isoformat()
     g2["last_play_at"] = g2["updated"]
     return g2
@@ -67,8 +82,39 @@ def lines_with_typed(lts: dict, typed: dict | None) -> dict:
     return out
 
 
+WSPOTS = Path(__file__).with_name("wncaab_spots_v1.json")
+
+
+NSPOTS = Path(__file__).with_name("nba_spots_v1.json")
+
+
+def calc_women(g: dict) -> dict | str:
+    """Quarter games (women's college: 10-minute quarters; NBA, flagged g['nba']: 12-minute quarters): the full-game total only, chances counted from past games at the same
+    minute and lead (wncaab_spots_v1.json / nba_spots_v1.json). The flag name 'women' means 'four quarters'."""
+    nba = bool(g.get("nba"))
+    qm_len = 12.0 if nba else 10.0
+    period = int(g.get("period") or 1)
+    if period > 4:
+        return "It is overtime, where the table has no numbers."
+    qmins = float(g.get("clock_seconds") or 0) / 60.0
+    mins = (4 - period) * qm_len + qmins
+    elapsed = 4 * qm_len - mins
+    sp = NT.load_spots(NSPOTS if nba else WSPOTS)
+    if not sp:
+        return f"The {'NBA' if nba else 'women' + chr(39) + 's'} table is not loaded here."
+    score = float(g.get("home_pts") or 0) + float(g.get("away_pts") or 0)
+    margin = float(g.get("home_pts") or 0) - float(g.get("away_pts") or 0)
+    e = NT.spots_chance_over(sp, mins, margin, score, elapsed, score + (110 if nba else 30))
+    if not e:
+        return f"The table covers {int(sp.get('max_mins', 35))}:00 down to 1:00 left in the game; this spot is outside it, or no past games sit close enough."
+    return {"women": True, "nba": nba, "gmins": mins, "score": score, "mins": mins, "elapsed": elapsed, "period": period, "ctx": "w", "kind": "g", "margin": margin, "bonus_k": 0,
+            "to_go": e["mean_to_go"], "sd": 10.0, "n": e["n"], "fair": NT.fair_line(score, e["mean_to_go"])}
+
+
 def calc(g: dict, model: dict | None, kind: str = "g") -> dict | str:
     """The table's read of the game now, or a plain reason it cannot give one."""
+    if g.get("women"):
+        return calc_women(g)
     if not model:
         return "The college totals table is not loaded here."
     period = int(g.get("period") or 1)
@@ -98,6 +144,8 @@ def calc(g: dict, model: dict | None, kind: str = "g") -> dict | str:
 
 def emp(c: dict, line: float) -> dict | None:
     """The share of past games at this clock, lead and points needed (second half, 10:00 to 1:00 left), or None."""
+    if c.get("women"):
+        return NT.spots_chance_over(NT.load_spots(NSPOTS if c.get("nba") else WSPOTS), c["mins"], c["margin"], c["score"], c["elapsed"], line)
     if c.get("kind") != "g" or c.get("period") != 2:
         return None
     return NT.spots_chance_over(NT.load_spots(), c["mins"], c["margin"], c["score"], c["elapsed"], line)
@@ -105,12 +153,32 @@ def emp(c: dict, line: float) -> dict | None:
 
 def p_over(c: dict, line: float) -> float:
     e = emp(c, line)
-    return e["p"] if e else NT.chance_over(c["score"], line, c["to_go"], c["sd"])
+    if e:
+        return e["p"]
+    return NT.chance_over(c["score"], line, c["to_go"], c["sd"])
 
 
 def p_side(c: dict, side: str, line: float) -> float:
     p = p_over(c, line)
     return p if side == "over" else 1 - p
+
+
+def period_name(c: dict) -> str:
+    return f"Q{c['period']}" if c.get("women") else ("2nd half" if c["period"] == 2 else "1st half")
+
+
+def advance(g: dict, secs: float) -> dict:
+    """The game `secs` seconds later at the same pace of the clock (quarters for women, halves for men), no new points."""
+    g2 = dict(g)
+    left = float(g.get("clock_seconds") or 0) - secs
+    per = int(g.get("period") or 1)
+    qlen = (720.0 if g.get("nba") else 600.0) if g.get("women") else 1200.0
+    last = 4 if g.get("women") else 2
+    while left < 0 and per < last:
+        per += 1
+        left += qlen
+    g2["period"], g2["clock_seconds"] = per, max(0.0, left)
+    return g2
 
 
 def clock_txt(mins: float) -> str:
@@ -138,7 +206,7 @@ def live_prices(lts: dict, kind: str = "g") -> dict | None:
     return out
 
 
-def no_vig(over: int | None, under: int | None, side: str) -> float | None:
+def book_share(over: int | None, under: int | None, side: str) -> float | None:
     if over is None or under is None:
         return None
     a, b = 1 / dec_of(over), 1 / dec_of(under)
@@ -176,7 +244,8 @@ def fouls_text(g: dict, c: dict) -> str:
     if hf is None or af is None:
         return ""
     k = int(g.get("bonus_teams") or 0)
-    return f"Team fouls this half: {g.get('home')} {hf}, {g.get('away')} {af}; " + ("both teams are in the bonus." if k >= 2 else "one team is in the bonus." if k == 1 else "neither team is in the bonus yet (7 fouls puts a team there).")
+    w = bool(g.get("women"))
+    return (f"Team fouls this {'quarter' if w else 'half'}: {g.get('home')} {hf}, {g.get('away')} {af}; " + ("both teams are in the bonus." if k >= 2 else "one team is in the bonus." if k == 1 else f"neither team is in the bonus yet ({5 if w else 7} fouls puts a team there)."))
 
 
 def lead_text(g: dict) -> str:
@@ -205,7 +274,7 @@ def call_for(c: dict, px: dict | None, g: dict, now_quiet: float | None = None) 
     if best is None:
         return "wait", "I have the line but no prices for it."
     edge, s, p, be, pr = best
-    pb = no_vig(px.get("over"), px.get("under"), s)
+    pb = book_share(px.get("over"), px.get("under"), s)
     need = need_pts(s, px["line"], c["score"])
     why = (f"{s.capitalize()} {px['line']:g} needs {need:g} more in {clock_txt(c['gmins'])}, {need / c['gmins']:.1f} a minute; past games at this clock and lead finished about {c['fair']:g}, "
            f"the table says {pct(p)} for the {s} at {fmt_price(pr)}, which needs {pct(be)}" + (f" (the book's own number is {pct(pb)})" if pb is not None else "") + ".")
@@ -276,7 +345,17 @@ def table_blocks(c: dict, bets: list[dict], protect: dict | None, stakes=(50, 10
     return lines
 
 
+WOMEN_CAVEAT = "Women's table: built from 777 regulation games with no overtime, while books settle overtime, so overs are rated a little low and unders a little high (a point or two near the line)."
+
+
 def status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
+    out = _status_blocks(g, st, lts, model, now)
+    if g.get("women") and out:
+        out.append({"type": "text", "text": WOMEN_CAVEAT})
+    return out
+
+
+def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
     bets = st.get("tbets") or []
     c = calc(g, model)
     if isinstance(c, str):
@@ -291,7 +370,7 @@ def status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) 
         p = p_side(c, b["side"], b["line"])
         need = need_pts(b["side"], b["line"], c["score"])
         ch = p
-        pb = no_vig(px.get("over"), px.get("under"), b["side"]) if px and px["line"] == b["line"] else None
+        pb = book_share(px.get("over"), px.get("under"), b["side"]) if px and px["line"] == b["line"] else None
         usable = HG.usable_chance(p, pb)
         fair = HG.cash_out_fair(b["stake"], b["price"], usable)
         tot += fair
@@ -304,7 +383,7 @@ def status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) 
         out.append(line)
     if not out:
         return [{"type": "text", "text": "I have no bet saved on this game. Say 'I bet $100 on over 160.5 at -125'."}]
-    head = [f"{g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}, {'2nd half' if c['period'] == 2 else '1st half'} {clock_txt(c['mins'])}. {lead_text(g)} {c['score']:g} points so far.", fouls_text(g, c)]
+    head = [f"{g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}, {period_name(c)} {clock_txt(c['mins'] if not c.get('women') else float(g.get('clock_seconds') or 0) / 60)}. {lead_text(g)} {c['score']:g} points so far.", fouls_text(g, c)]
     blocks = [{"type": "text", "text": " ".join(x for x in head if x)}] + [{"type": "text", "text": o} for o in out]
     # hold / cash out / protect for the biggest bet
     main = max((b for b in bets if b.get("kind", "g") == "g"), key=lambda b: b["stake"])
@@ -330,12 +409,19 @@ def status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) 
 
 
 def assess_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
+    out = _assess_blocks(g, st, lts, model, now)
+    if g.get("women") and out:
+        out.append({"type": "text", "text": WOMEN_CAVEAT})
+    return out
+
+
+def _assess_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
     c = calc(g, model)
     if isinstance(c, str):
         return [{"type": "text", "text": c}]
     px = live_prices(lts)
     pace = pace_text(st, c)
-    head = (f"{g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}, {'2nd half' if c['period'] == 2 else '1st half'} {clock_txt(c['mins'])}. {lead_text(g)} "
+    head = (f"{g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}, {period_name(c)} {clock_txt(c['mins'] if not c.get('women') else float(g.get('clock_seconds') or 0) / 60)}. {lead_text(g)} "
             f"{c['score']:g} points so far, pace {pace}. {fouls_text(g, c)}")
     out = [{"type": "text", "text": head.strip()}]
     if px:
@@ -350,17 +436,16 @@ def stretch_lines(g: dict, c: dict, px: dict | None, model: dict | None) -> list
     """One stretch ahead: three minutes at a slow, the current and a fast pace; and the line to wait for and the line where it stops being worth it (at -110)."""
     out = []
     rate = c["score"] / c["elapsed"] if c["elapsed"] > 0.5 else None
-    if rate and c["mins"] > 4.5 and px:
+    if rate and c["gmins"] > 4.5 and (c["mins"] > 4.5 or c.get("women")) and px:
         parts = []
         for name, f in (("a slow", 0.8), ("the current", 1.0), ("a fast", 1.2)):
-            g2 = dict(g)
+            g2 = advance(g, 180)
             add = rate * f * 3
             g2["home_pts"] = float(g.get("home_pts") or 0) + add
-            g2["clock_seconds"] = max(0.0, c["mins"] * 60 - 180)
             c2 = calc(g2, model)
             if isinstance(c2, str):
                 continue
-            parts.append(f"{name} pace ({rate * f:.1f} a minute) leaves {c2['score']:.0f} points with {clock_txt(c2['mins'])} left, the over at {px['line']:g} then {pct(p_over(c2, px['line']))}")
+            parts.append(f"{name} pace ({rate * f:.1f} a minute) leaves {c2['score']:.0f} points with {clock_txt(c2['gmins'])} left in the game, the over at {px['line']:g} then {pct(p_over(c2, px['line']))}")
         if parts:
             out.append("Three minutes ahead: " + "; ".join(parts) + ".")
     if px:
@@ -396,3 +481,18 @@ def chat_intent(text: str, st: dict) -> str | None:
     if not tl.strip():
         return "assess"
     return None
+
+
+def women_bet_blocks(g: dict, st: dict, bet: dict, lts: dict, model, now: float) -> list[dict]:
+    """A typed women's bet: saved when it has a side, line, price and stake, then the same where-we-stand read as the men's."""
+    if bet.get("line") is None or not bet.get("side"):
+        return [{"type": "text", "text": "Which total? For example: over 126.5 at -110, $100 (women's games: full-game totals only)."}]
+    bet = {**bet, "kind": "g"}
+    save_bet(st, bet)
+    blocks = status_blocks(g, st, lts, model, now) if any(CH_key(b) == CH_key(bet) for b in st.get("tbets") or []) else assess_blocks(g, st, lts, model, now)
+    if not any(CH_key(b) == CH_key(bet) for b in st.get("tbets") or []):
+        blocks.append({"type": "text", "text": "Tell me your price and stake ('over 126.5 at -110, $100') and I will save the bet and show points needed, chance, cash-out and protection."})
+    return blocks
+
+
+CH_key = bet_key
