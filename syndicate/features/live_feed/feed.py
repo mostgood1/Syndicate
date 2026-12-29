@@ -20,6 +20,7 @@ Nothing here runs unless the caller starts it (scripts/run_live_feed_writer.py) 
 """
 from __future__ import annotations
 
+import collections
 import json
 import os
 import re
@@ -33,9 +34,13 @@ from syndicate.features.shared.quote_game_clock import NBA_NICK, NFL_NICK, _abbr
 
 KALSHI = "https://api.elections.kalshi.com/trade-api/v2"
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/{path}/scoreboard"
-PATH = {"nfl": "football/nfl", "nba": "basketball/nba"}
-MTYPE = {"nfl": "football_game", "nba": "basketball_game"}
-LEAGUE = {"nfl": "NFL", "nba": "NBA"}
+PATH = {"nfl": "football/nfl", "nba": "basketball/nba", "ncaamb": "basketball/mens-college-basketball",
+        "ncaawb": "basketball/womens-college-basketball", "ncaaf": "football/college-football"}
+ESPN_QUERY = {"ncaamb": "?groups=50&limit=400", "ncaawb": "?groups=50&limit=400", "ncaaf": "?groups=80&limit=300"}   # without groups ESPN lists only the top 25
+MTYPE = {"nfl": "football_game", "nba": "basketball_game", "ncaamb": "basketball_game", "ncaawb": "basketball_game", "ncaaf": "football_game"}
+LEAGUE = {"nfl": "NFL", "nba": "NBA", "ncaamb": "NCAAMB", "ncaawb": "NCAAWB", "ncaaf": "NCAAFB"}
+COLLEGE = {"ncaamb", "ncaawb", "ncaaf"}      # no team-name table: the ESPN game and the Kalshi game are paired by the game id map's matcher, "certain" only
+MAP_SPORT = {"ncaamb": "ncaab", "ncaawb": "wncaab", "ncaaf": "ncaaf"}    # the game id map's own sport names
 UA = "syndicate-live-feed"
 KALSHI_STALE_S = 20.0
 POLL_S = 1.5          # per live game
@@ -43,6 +48,7 @@ MAX_RPS = 0.5         # all Kalshi requests together, every sport: ONE batch cal
 ESPN_EVERY_S = 5.0
 HEARTBEAT_S = 5.0       # an unchanged feed is rewritten (same seq, new updated_at) this often, so readers can judge freshness
 ESPN_IDLE_S = 60.0     # no game in progress: one scoreboard read a minute
+ESPN_COLLEGE_S = 10.0  # a college scoreboard is about 45 KB compressed; read it less often
 STOP_AFTER = 5          # consecutive errors of any kind before a source goes into cool-down
 COOL_MIN_S = 300.0      # first cool-down; one probe request after it, and the wait doubles each time the probe fails
 COOL_MAX_S = 3600.0
@@ -52,6 +58,43 @@ LIST_EVERY_S = 300   # a list call costs 10 tokens (x-ratelimit-cost) of the ano
 
 def enabled() -> bool:
     return os.environ.get("SYNDICATE_LIVE_FEED_WRITER", "").strip().lower() in ("1", "true", "on", "yes")
+
+
+def collections_counter() -> collections.Counter:
+    return collections.Counter()
+
+
+def espn_url(sport: str) -> str:
+    return ESPN.format(path=PATH[sport]) + ESPN_QUERY.get(sport, "")
+
+
+_MAP_MOD: Any = False
+
+
+def game_id_map_module() -> Any:
+    """syndicate.features.shared.game_id_map (PR 492's matcher) once it is on this checkout; else the file named in SYNDICATE_GAME_ID_MAP_MODULE; else None (college stays off)."""
+    global _MAP_MOD
+    if _MAP_MOD is not False:
+        return _MAP_MOD
+    mod = None
+    try:
+        import importlib
+        mod = importlib.import_module("syndicate.features.shared.game_id_map")
+    except Exception:  # noqa: BLE001
+        path = os.environ.get("SYNDICATE_GAME_ID_MAP_MODULE", "").strip()
+        if path:
+            try:
+                import importlib.util
+                spec = importlib.util.spec_from_file_location("game_id_map_ext", path)
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+            except Exception as exc:  # noqa: BLE001
+                print(f"LIVE_FEED college_off could not load {path}: {type(exc).__name__}", flush=True)
+                mod = None
+    if mod is None:
+        print("LIVE_FEED college_off no game id map matcher on this checkout (PR 492)", flush=True)
+    _MAP_MOD = mod
+    return mod
 
 
 class Http:
@@ -122,7 +165,7 @@ def _kalshi_state(sport: str, home: str, away: str, d: Mapping[str, Any], read_a
         lp = lp.get("description")
     sit = det.get("situation") or {}
     poss_id = det.get("possession") or sit.get("possession_team_id")
-    poss_team = ids.get(poss_id) if poss_id else None
+    poss_team = {"home": home, "away": away}.get(poss_id) if poss_id in ("home", "away") else (ids.get(poss_id) if poss_id else None)    # basketball says home/away; football a team uuid
     side = ids.get(sit.get("side_team_id")) if sit.get("side_team_id") else None
     line = _int(sit.get("yardline"))
     status = norm_status(det.get("status"))
@@ -133,6 +176,7 @@ def _kalshi_state(sport: str, home: str, away: str, d: Mapping[str, Any], read_a
     return {"away": away, "home": home, "away_pts": det.get("away_points"), "home_pts": det.get("home_points"), "period": _int(det.get("period") or det.get("quarter")),
             "clock": clock, "clock_s": _seconds(clock), "possession": poss_id, "poss_team": poss_team, "last_play": lp, "status": status,
             "down": _int(sit.get("down")), "distance": _int(sit.get("yfd")), "yards_to_goal": _yards_to_goal(side, poss_team, line),
+            "period_type": det.get("period_type"), "timeout": det.get("last_event_is_timeout"), "clock_as_of": det.get("last_event_created_ts") or det.get("last_updated_ts"),
             "source": "kalshi", "provider_ts": det.get("score_last_updated_ts") or det.get("last_updated_ts"), "read_at": read_at}
 
 
@@ -142,7 +186,8 @@ def _espn_states(sport: str, payload: Mapping[str, Any], read_at: float) -> dict
         try:
             comp = e["competitions"][0]
             c = {x["homeAway"]: x for x in comp["competitors"]}
-            home, away = _abbr(sport, c["home"]["team"]["abbreviation"]), _abbr(sport, c["away"]["team"]["abbreviation"])
+            ab = (lambda x: str(x or "").strip().upper() or None) if sport in COLLEGE else (lambda x: _abbr(sport, x))
+            home, away = ab(c["home"]["team"]["abbreviation"]), ab(c["away"]["team"]["abbreviation"])
             st = e["status"]
             state = st["type"]["state"]
             if not home or not away:
@@ -151,15 +196,34 @@ def _espn_states(sport: str, payload: Mapping[str, Any], read_at: float) -> dict
             lp = sit.get("lastPlay")
             poss_id = str(sit.get("possession") or "") or None
             poss_team = {str(c["home"].get("id")): home, str(c["away"].get("id")): away}.get(poss_id) if poss_id else None
-            m = re.search(r"\bat ([A-Z]{2,4}) (\d+)\b", str(sit.get("downDistanceText") or sit.get("shortDownDistanceText") or ""))
-            ytg = _yards_to_goal(_abbr(sport, m.group(1)), poss_team, int(m.group(2))) if m else None
+            m = re.search(r"\bat ([A-Z]{2,5}) (\d+)\b", str(sit.get("downDistanceText") or sit.get("shortDownDistanceText") or ""))
+            ytg = _yards_to_goal(ab(m.group(1)), poss_team, int(m.group(2))) if m else None
             name = str(st["type"].get("name") or "")
             out[f"{away}@{home}"] = {"away": away, "home": home, "away_pts": int(c["away"]["score"] or 0), "home_pts": int(c["home"]["score"] or 0),
                                      "period": _int(st.get("period")), "clock": st.get("displayClock"), "clock_s": _seconds(st.get("displayClock")),
                                      "possession": poss_id, "poss_team": poss_team, "last_play": lp.get("text") if isinstance(lp, dict) else None,
                                      "status": "halftime" if name == "STATUS_HALFTIME" else norm_status(state), "down": (_int(sit.get("down")) or None) if state == "in" else None,
                                      "distance": _int(sit.get("distance")) if state == "in" else None, "yards_to_goal": ytg if state == "in" else None,
+                                     "period_type": None, "timeout": None, "clock_as_of": None, "espn_id": str(e.get("id") or ""),
                                      "source": "espn", "provider_ts": None, "read_at": read_at}
+        except Exception:  # noqa: BLE001
+            continue
+    return out
+
+
+def espn_spine(sport: str, payload: Mapping[str, Any], mod: Any) -> list[dict]:
+    """ESPN scoreboard events in the game id map's own shape (see its espn_games), plus our abbreviations."""
+    out = []
+    for e in payload.get("events", []) or []:
+        try:
+            comp = (e.get("competitions") or [{}])[0]
+            cs = {c.get("homeAway"): c.get("team", {}) for c in comp.get("competitors", [])}
+            if "home" not in cs or "away" not in cs:
+                continue
+            out.append({"sport": MAP_SPORT[sport], "league": MAP_SPORT[sport], "espn_id": str(e.get("id")), "start": mod.parse_ts(e.get("date")),
+                        "home": cs["home"].get("displayName", ""), "away": cs["away"].get("displayName", ""), "home_obj": cs["home"], "away_obj": cs["away"],
+                        "status": ((e.get("status") or {}).get("type") or {}).get("name", ""),
+                        "home_abbr": str(cs["home"].get("abbreviation") or "").upper(), "away_abbr": str(cs["away"].get("abbreviation") or "").upper()})
         except Exception:  # noqa: BLE001
             continue
     return out
@@ -221,6 +285,7 @@ class KalshiShared:
     def __init__(self, http: Http, clock: Callable[[], float]):
         self.http, self.clock = http, clock
         self.want: dict[str, set] = {}               # sport -> live milestone ids
+        self.list_cache: dict[str, tuple[float, list]] = {}
         self.need_list: dict[str, bool] = {}         # sport -> its game list is due (a list call goes before a batch poll, or a busy sport starves the others)
         self.results: dict[str, tuple[float, dict]] = {}   # milestone id -> (read_at, entry)
         self.next_call = 0.0
@@ -304,6 +369,7 @@ class Writer:
         self.espn_cool = 0.0
         self.ahead: dict[str, int] = {}
         self.seen_disagree: dict[str, tuple] = {}
+        self.spine: list[dict] = []        # college: this sport's ESPN scoreboard games, for the matcher
 
     def _rec(self, src: str, key: str, g: Mapping[str, Any], now: float, always: bool = False) -> None:
         if not self.record:
@@ -333,25 +399,71 @@ class Writer:
     def probing(self) -> bool:
         return self.shared.probing
 
-    def _refresh_list(self, now: float) -> None:
-        # games that started within the last 7 h (an NFL game runs about 3.5 h) or start in the next 2 h; follow the cursor, the API caps a page at 200
+    def _kalshi_games(self, now: float) -> list[dict]:
+        """Kalshi's game milestones of this sport's type (games that started within the last 7 h or are still to come), cached 30 s across sports that share a type."""
+        typ = MTYPE[self.sport]
+        hit = self.shared.list_cache.get(typ)
+        if hit and now - hit[0] < 30:
+            return hit[1]
         start = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 7 * 3600))
-        found, ids, cursor = {}, {}, ""
-        for _ in range(6):
-            d = self.http.get(f"{KALSHI}/milestones?limit=200&type={MTYPE[self.sport]}&minimum_start_date={start}" + (f"&cursor={cursor}" if cursor else ""))
-            for m in d.get("milestones", []):
+        rows, cursor = [], ""
+        for _ in range(6):     # follow the cursor, the API caps a page at 200
+            d = self.http.get(f"{KALSHI}/milestones?limit=200&type={typ}&minimum_start_date={start}" + (f"&cursor={cursor}" if cursor else ""))
+            rows += d.get("milestones", []) or []
+            cursor = d.get("cursor") or ""
+            if not cursor or len(d.get("milestones") or []) < 200:
+                break
+        self.shared.list_cache[typ] = (now, rows)
+        return rows
+
+    def _refresh_list(self, now: float) -> None:
+        rows = [m for m in self._kalshi_games(now) if (m.get("details") or {}).get("league") == LEAGUE[self.sport]]
+        found, ids = {}, {}
+        if self.sport in COLLEGE:
+            found, ids = self._match_college(rows)
+        else:
+            for m in rows:
                 det = m.get("details") or {}
-                if det.get("league") != LEAGUE[self.sport]:
-                    continue
                 away, home = _title_teams(m.get("title", ""), self.sport)
                 if away and home:
                     found[m["id"]] = (away, home, str(det.get("status") or ""))
                     ids[m["id"]] = {det.get("away_team_id"): away, det.get("home_team_id"): home}
-            cursor = d.get("cursor") or ""
-            if not cursor or len(d.get("milestones") or []) < 200:
-                break
         self.milestones = found
         self.team_ids = ids
+
+    def _match_college(self, rows: list[dict]) -> tuple[dict, dict]:
+        """Pair each Kalshi college game with an ESPN scoreboard game using the game id map's matcher; keep ONLY verdict 'certain'. Logs found and missed."""
+        mod = game_id_map_module()
+        if mod is None or not self.spine:
+            return {}, {}
+        items = []
+        for m in rows:
+            title, det = m.get("title") or "", m.get("details") or {}
+            if " at " not in title and " vs " not in title:
+                continue
+            sep = " at " if " at " in title else " vs "
+            a, h = title.split(sep, 1)
+            if sep == " vs ":
+                h, a = a, h
+            items.append({"sport": MAP_SPORT[self.sport], "league": det.get("league") or "", "home": h.strip(), "away": a.strip(), "start": mod.parse_ts(m.get("start_date")),
+                          "id": m["id"], "ticker": det.get("main_game_event_ticker") or "", "status": det.get("status") or "", "m": m})
+        left, out = mod.attach(self.spine, items)
+        found, ids, verdicts = {}, {}, collections_counter()
+        for i, mt in out.items():
+            verdicts[mt["verdict"]] += 1
+            if mt["verdict"] != "certain":
+                continue
+            it, g = mt["item"], self.spine[i]
+            det = it["m"].get("details") or {}
+            away, home = g["away_abbr"], g["home_abbr"]
+            if away and home:
+                found[it["id"]] = (away, home, str(det.get("status") or ""))
+                ids[it["id"]] = {det.get("away_team_id"): away, det.get("home_team_id"): home}
+        live = lambda it: str(it["status"]).lower() in ("inprogress", "in_progress", "live")      # noqa: E731
+        print(f"LIVE_FEED college_match sport={self.sport} kalshi_games={len(items)} matched_certain={sum(verdicts[k] for k in ('certain',))} "
+              f"not_certain={sum(v for k, v in verdicts.items() if k != 'certain')} unmatched={len(left)} live_unmatched={[x['away'] + ' at ' + x['home'] for x in left if live(x)][:12]} "
+              f"live_not_certain={[(mt['item']['away'] + ' at ' + mt['item']['home'], mt['verdict']) for mt in out.values() if mt['verdict'] != 'certain' and live(mt['item'])][:12]}", flush=True)
+        return found, ids
 
     def live_ids(self) -> list[str]:
         out = []
@@ -369,8 +481,11 @@ class Writer:
         wrote = False
         sh = self.shared
         sh.want[self.sport] = set(self.live_ids())
-        sh.need_list[self.sport] = now >= self.next_list
-        if now >= self.next_list:
+        listable = self.sport not in COLLEGE or (bool(self.spine) and game_id_map_module() is not None)     # a college list needs the ESPN spine first
+        sh.need_list[self.sport] = listable and now >= self.next_list
+        if not listable:
+            pass
+        elif now >= self.next_list:
             if sh.run(now, lambda: self._refresh_list(now)):
                 self.next_list = now + LIST_EVERY_S
         else:
@@ -384,7 +499,10 @@ class Writer:
                     self._rec("kalshi", f"{away}@{home}", st, got[0])
         if now >= self.next_espn:
             try:
-                self.espn = _espn_states(self.sport, self.http.get(ESPN.format(path=PATH[self.sport])), now)
+                payload = self.http.get(espn_url(self.sport))
+                self.espn = _espn_states(self.sport, payload, now)
+                if self.sport in COLLEGE and game_id_map_module() is not None:
+                    self.spine = espn_spine(self.sport, payload, game_id_map_module())
                 for key, e in self.espn.items():
                     if e["status"] in ("inprogress", "halftime") or self._rec_last.get(("espn", key), (None,) * 5)[4] in ("inprogress", "halftime"):
                         self._rec("espn", key, e, now, always=True)     # every raw scoreboard read of a live game, with its fetch time
@@ -405,7 +523,7 @@ class Writer:
                     self.espn_errors = STOP_AFTER - 1          # one probe after the cool-down; a failure doubles it
                     print(f"LIVE_FEED espn_cooldown sport={self.sport} wait={self.espn_cool:.0f}s", flush=True)
             busy = bool(sh.want.get(self.sport)) or any(e["status"] == "inprogress" for e in self.espn.values())
-            self.next_espn = now + (self.espn_cool or (ESPN_EVERY_S if busy else ESPN_IDLE_S) * (2 ** min(self.espn_errors, 4)))
+            self.next_espn = now + (self.espn_cool or ((ESPN_COLLEGE_S if self.sport in COLLEGE else ESPN_EVERY_S) if busy else ESPN_IDLE_S) * (2 ** min(self.espn_errors, 4)))
         games = {}
         for key in set(self.kalshi) | set(self.espn):
             g = merge(self.kalshi.get(key), self.espn.get(key), now, self.ahead.get(key, 0))

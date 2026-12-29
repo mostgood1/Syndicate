@@ -264,3 +264,43 @@ def test_finished_game_leaves_the_batch_and_espn_rows_are_every_read(tmp_path):
     espn_rows = [json.loads(x) for x in rec.read_text().splitlines() if '"src": "espn"' in x]
     assert len(espn_rows) >= 5 and len({r["t"] for r in espn_rows}) == len(espn_rows)     # one row per 5 s read, unchanged score or not
     assert {"poss_team", "down", "distance", "yards_to_goal", "clock_s"} <= set(espn_rows[0])
+
+
+def test_basketball_possession_words_timeout_and_clock_as_of():
+    d = {"details": {"away_points": 21, "home_points": 24, "period": 1, "period_remaining_time": "2:25", "period_type": "quarter", "possession": "home", "status": "inprogress",
+                     "last_event_is_timeout": True, "last_event_created_ts": 1798506107, "last_updated_ts": 1798506124, "score_last_updated_ts": 1798506107}}
+    k = F._kalshi_state("nba", "TOR", "NO", d, 5.0)
+    assert (k["poss_team"], k["period_type"], k["timeout"], k["clock_as_of"], k["provider_ts"]) == ("TOR", "quarter", True, 1798506107, 1798506107)
+
+
+def test_college_pairs_only_certain_matches_with_the_game_id_map_matcher(tmp_path, monkeypatch):
+    import types
+    mod = types.SimpleNamespace(parse_ts=lambda s: s)
+    def attach(spine, items):          # one certain, one uncertain, one unmatched
+        return [items[2]], {0: {"item": items[0], "verdict": "certain", "extra": []}, 1: {"item": items[1], "verdict": "uncertain", "extra": []}}
+    mod.attach = attach
+    monkeypatch.setattr(F, "_MAP_MOD", mod)
+    t = [0.0]
+    ms = {"milestones": [{"id": f"c{i}", "title": f"Away{i} at Home{i}", "start_date": "x", "details": {"league": "NCAAMB", "status": "inprogress", "away_team_id": f"a{i}", "home_team_id": f"h{i}"}} for i in range(3)]}
+    sb = {"events": [{"id": str(i), "date": "x", "competitions": [{"competitors": [{"homeAway": "home", "score": "1", "team": {"abbreviation": f"H{i}", "displayName": f"Home{i}"}},
+                                                                                  {"homeAway": "away", "score": "2", "team": {"abbreviation": f"A{i}", "displayName": f"Away{i}"}}]}],
+                      "status": {"type": {"state": "in"}, "period": 1, "displayClock": "5:00"}} for i in range(2)]}
+    live = {"live_datas": [{"milestone_id": "c0", "details": {"away_points": 2, "home_points": 1, "period": 1, "period_remaining_time": "5:00", "status": "inprogress", "possession": "away"}}]}
+    http = FakeHttp({"/milestones?": ms, "/live_data/batch": live, "scoreboard": sb})
+    w = F.Writer("ncaamb", tmp_path, http=http, clock=lambda: t[0])
+    for _ in range(12):
+        w.step(t[0]); t[0] += 1.0
+    assert set(w.milestones) == {"c0"}                       # the uncertain pair and the unmatched game are never used
+    assert w.milestones["c0"][:2] == ("A0", "H0")
+    g = F.read_feed("ncaamb", tmp_path)["games"]["A0@H0"]
+    assert g["source"] == "kalshi" and g["poss_team"] == "A0" and (g["away_pts"], g["home_pts"]) == (2, 1)
+
+
+def test_college_stays_off_without_the_matcher(tmp_path, monkeypatch):
+    monkeypatch.setattr(F, "_MAP_MOD", None)
+    t = [0.0]
+    http = FakeHttp({"/milestones?": {"milestones": []}, "/live_data/batch": {"live_datas": []}, "scoreboard": {"events": []}})
+    w = F.Writer("ncaaf", tmp_path, http=http, clock=lambda: t[0])
+    for _ in range(10):
+        w.step(t[0]); t[0] += 1.0
+    assert not [c for c in http.calls if "kalshi" in c]
