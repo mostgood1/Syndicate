@@ -150,3 +150,16 @@ def test_blowout_under_is_mentioned_only_in_its_spot():
     assert "Blowout under" in t and "Not confirmed yet" in t
     r = NC.reply("what about this game 80-58, 5:00 total 150.5 -110/-110", None, g, {}, M, 1000.0)
     assert "Blowout under" not in " ".join(b.get("text", "") for b in r["blocks"])
+
+
+def test_with_a_live_line_the_main_chance_is_the_book_nudged_by_the_table_and_both_are_shown():
+    import json
+    from syndicate.features.scenario import ncaab_talk as NC
+    M = json.load(open("syndicate/features/scenario/ncaab_totals_model_v1.json"))
+    g = {"home": "A", "away": "B", "period": 2, "clock_seconds": 388.0, "home_pts": 69, "away_pts": 63, "final": False, "state": "in", "updated": "2026-12-29T00:00:00+00:00"}
+    r = NC.reply("I bet $100 on over 158.5 at -115. 69-63, 6:28 left total 150.5 -110/-110", None, g, {}, M, 1000.0)
+    t = " ".join(b.get("text", "") for b in NC.reply("where are we", r["state"], g, {}, M, 1005.0)["blocks"])
+    assert "nudged by the table" in t and "table alone" in t and "The table alone, for comparison" in t
+    r2 = NC.reply("I bet $100 on over 158.5 at -115. 69-63, 6:28 left", None, g, {}, M, 2000.0)
+    t2 = " ".join(b.get("text", "") for b in NC.reply("where are we", r2["state"], g, {}, M, 2005.0)["blocks"])
+    assert "no live line with prices" in t2 or "nudged" not in t2.split("Protection")[0]

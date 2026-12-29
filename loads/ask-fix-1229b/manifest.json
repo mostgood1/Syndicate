@@ -897,7 +897,7 @@
     },
     {
       "path": "syndicate/features/scenario/ncaab_talk.py",
-      "new_sha256": "0893f2142e514625c9bf269d7da10bf48afffa409b1379b00b9aefa9f8cdfd37",
+      "new_sha256": "8f5d38479a8d9ff215d4bb11b30b5ba92e37aa1e2c7ab384420fe84a4fb5d3f3",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1228b"
@@ -1058,7 +1058,7 @@
     },
     {
       "path": "syndicate/features/scenario/ncaab_chat.py",
-      "new_sha256": "11fcbb7ee7e555162f4988a21fc968d9bc97db05b31b4838b52b181110f8407b",
+      "new_sha256": "381934574ac6c4bedd42bb47825f960966295ae35c08564404d2bbf95a44d427",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
