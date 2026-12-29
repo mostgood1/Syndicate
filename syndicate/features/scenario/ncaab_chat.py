@@ -14,6 +14,7 @@ from syndicate.features.scenario.live_nba_talk import dec_of, fmt_price, pct
 NOT_PROVEN = "Not proven yet."
 TYPED_TTL_S = 180
 LEAN_EDGE = 0.06            # our chance must beat the price's break-even by this much for a "lean"
+CLOSE_EXTRA = 0.02          # close games (lead of 5 or less): the held-out check was off by up to 3 points, either way, so a lean needs this much more
 FRESH_LINE_S = 60
 STATE_RE = re.compile(r"(?<![\d.])(\d{1,3})\s?[-\u2013]\s?(\d{1,3})(?![\d/.])")
 CLOCK_RE = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
@@ -208,8 +209,9 @@ def call_for(c: dict, px: dict | None, g: dict, now_quiet: float | None = None) 
     need = need_pts(s, px["line"], c["score"])
     why = (f"{s.capitalize()} {px['line']:g} needs {need:g} more in {clock_txt(c['mins'])}, {need / c['mins']:.1f} a minute; past games at this clock and lead finished about {c['fair']:g}, "
            f"the table says {pct(p)} for the {s} at {fmt_price(pr)}, which needs {pct(be)}" + (f" (the book's own number is {pct(pb)})" if pb is not None else "") + ".")
-    if edge >= LEAN_EDGE:
-        return f"lean {s}", why + (" Our number only: the book's price is not that far off." if pb is not None and pb < be else "")
+    need_edge = LEAN_EDGE + (CLOSE_EXTRA if abs(c["margin"]) <= 5 else 0.0)
+    if edge >= need_edge:
+        return f"lean {s}", why + (" Our number only: the book's price is not that far off." if pb is not None and pb < be else "") + (" Close game: the table's close-game chances were off by up to 3 points in the check, so I asked for 2 points more edge." if abs(c["margin"]) <= 5 else "")
     return "pass", why
 
 
