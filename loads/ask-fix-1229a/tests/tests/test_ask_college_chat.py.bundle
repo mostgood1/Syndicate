@@ -89,3 +89,10 @@ def test_a_close_game_needs_two_more_points_of_edge_before_a_lean():
     be = 1 / 1.909
     edge_close = max(CH.p_side(c2, s, 150.5) for s in ("over", "under")) - be
     assert (call_close.startswith("lean")) == (edge_close >= 0.08)
+
+
+def test_a_full_game_bet_in_the_first_half_counts_the_whole_game_clock():
+    g = dict(game(26, 22, 388), period=1)
+    st = {"tbets": [{"kind": "g", "side": "over", "line": 150.5, "price": -110, "stake": 50}]}
+    s = text(NC.reply("where are we", st, g, lines(148.5, -110, -110), MODEL, NOW))
+    assert "needs 103 more points in 26:28" in s and "in 6:28" not in s

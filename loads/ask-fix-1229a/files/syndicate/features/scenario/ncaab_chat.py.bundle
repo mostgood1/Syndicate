@@ -88,7 +88,7 @@ def calc(g: dict, model: dict | None, kind: str = "g") -> dict | str:
     elapsed = (20.0 - mins) if period == 1 else (40.0 - mins)
     to_go_min = mins + 20.0 if ctx == "game_total_from_h1" else mins
     shift = NT.pace_shift(cell, score, elapsed, to_go_min)
-    out = {"score": score, "mins": mins, "elapsed": elapsed, "period": period, "ctx": ctx, "kind": kind, "margin": margin, "bonus_k": bonus_k, "conf": conf,
+    out = {"gmins": to_go_min, "score": score, "mins": mins, "elapsed": elapsed, "period": period, "ctx": ctx, "kind": kind, "margin": margin, "bonus_k": bonus_k, "conf": conf,
            "cell": cell, "to_go": cell["mean"] + shift, "sd": cell["sd"] or 8.0, "n": cell["n"], "fair": NT.fair_line(score, cell["mean"] + shift)}
     e = emp(out, score + cell["mean"])
     if e:
@@ -207,7 +207,7 @@ def call_for(c: dict, px: dict | None, g: dict, now_quiet: float | None = None) 
     edge, s, p, be, pr = best
     pb = no_vig(px.get("over"), px.get("under"), s)
     need = need_pts(s, px["line"], c["score"])
-    why = (f"{s.capitalize()} {px['line']:g} needs {need:g} more in {clock_txt(c['mins'])}, {need / c['mins']:.1f} a minute; past games at this clock and lead finished about {c['fair']:g}, "
+    why = (f"{s.capitalize()} {px['line']:g} needs {need:g} more in {clock_txt(c['gmins'])}, {need / c['gmins']:.1f} a minute; past games at this clock and lead finished about {c['fair']:g}, "
            f"the table says {pct(p)} for the {s} at {fmt_price(pr)}, which needs {pct(be)}" + (f" (the book's own number is {pct(pb)})" if pb is not None else "") + ".")
     need_edge = LEAN_EDGE + (CLOSE_EXTRA if abs(c["margin"]) <= 5 else 0.0)
     if edge >= need_edge:
@@ -298,8 +298,8 @@ def status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) 
         if (need <= 0 and b["side"] == "over") or (need < 0 and b["side"] == "under"):
             line = f"Your ${b['stake']:g} {b['side']} {b['line']:g} at {fmt_price(b['price'])} has already {'won' if b['side'] == 'over' else 'lost'}."
         else:
-            line = (f"Your ${b['stake']:g} {b['side']} {b['line']:g} at {fmt_price(b['price'])}: {'needs' if b['side'] == 'over' else 'can afford only'} {need:g} more points in {clock_txt(c['mins'])}, "
-                    f"{need / c['mins']:.1f} a minute against {pace}. Table chance {pct(ch)}" + (f", book's number {pct(pb)}" if pb is not None else "") +
+            line = (f"Your ${b['stake']:g} {b['side']} {b['line']:g} at {fmt_price(b['price'])}: {'needs' if b['side'] == 'over' else 'can afford only'} {need:g} more points in {clock_txt(c['gmins'])}, "
+                    f"{need / c['gmins']:.1f} a minute against {pace}. Table chance {pct(ch)}" + (f", book's number {pct(pb)}" if pb is not None else "") +
                     f"; fair cash-out about ${fair:,.0f} (stake included; an offer well under that gives value away).")
         out.append(line)
     if not out:
