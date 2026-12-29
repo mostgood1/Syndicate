@@ -228,7 +228,12 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     to_go = cell["mean"] + shift
     sd = cell["sd"] or 8.0
     side = bet.get("side") or "under"
-    p_over = NT.chance_over(score, float(bet["line"]), to_go, sd)
+    from syndicate.features.scenario import ncaab_chat as CH
+    emp = CH.emp({"kind": kind, "period": period, "mins": mins, "margin": margin, "score": score, "elapsed": elapsed}, float(bet["line"]))
+    if emp:
+        to_go = emp["mean_to_go"]
+        fair = NT.fair_line(score, to_go)
+    p_over = emp["p"] if emp else NT.chance_over(score, float(bet["line"]), to_go, sd)
     p = p_over if side == "over" else 1 - p_over
     fair = NT.fair_line(score, to_go)
     out = list(head)
@@ -253,7 +258,8 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     for r in _reasons(cell, g, kind, margin, shift, bonus_k or 0, (model or {}).get("evidence"), mins):
         out.append({"type": "text", "text": r})
     stale_line = lt_age is not None and lt_age > STALE_S
-    verdict = f"Share of past games like this that finished {side} {bet['line']:g}: {pct(p)} (a normal-curve estimate from the table's average and spread)."
+    how = (f"counted from {emp['n']}+ past games at about this clock and lead (the share of them that finished {side} {bet['line']:g}), moved for this game's pace" if emp else "a normal-curve estimate from the table's average and spread")
+    verdict = f"Share of past games like this that finished {side} {bet['line']:g}: {pct(p)} ({how})."
     if bet.get("price") is not None:
         verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
     if stale_line:
@@ -300,19 +306,52 @@ def exit_plan(g: dict, bet: dict, p: float, lt: dict | None, mins: float) -> lis
 
 
 def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, now: float | None = None) -> dict:
+    from syndicate.features.scenario import ncaab_chat as CH
+    now = now or time.time()
     st = dict(st or {"sport": "ncaab_live"})
     st["sport"] = "ncaab_live"
     st["game"] = {"event_id": g.get("event_id"), "home": g.get("home"), "away": g.get("away")}
-    intent = understand(text, st, g)
+    typed, rest = CH.parse_state(text)
+    rest = re.sub(r"(?<=\d)\.(?=\s|$)", " ", rest or "").strip(" ,;")
+    if typed:
+        prev = st.get("typed") or {}
+        for k in ("total", "over", "under"):
+            if k not in typed and k in prev and now - float(prev.get("at") or 0) <= CH.TYPED_TTL_S and not typed.get("fresh_total"):
+                typed[k] = prev[k]
+        typed["at"] = now
+        st["typed"] = typed
+    elif st.get("typed") and now - float(st["typed"].get("at") or 0) > CH.TYPED_TTL_S:
+        st.pop("typed", None)
+    if re.search(r"\b(?:use|back to) the feed\b", (text or "").lower()):
+        st.pop("typed", None)
+    ty = st.get("typed")
+    g = CH.apply_state(g, ty, now)
+    lts = CH.lines_with_typed(lts, ty)
+    note = []
+    if ty:
+        note.append({"type": "text", "text": f"Using your numbers: {ty['score'][0]}-{ty['score'][1]}, {CH.clock_txt(ty['clock_s'] / 60)} left" + (f", total {ty['total']:g}" if ty.get("total") is not None else "") + (f" {fmt_price(ty['over'])}/{fmt_price(ty['under'])}" if ty.get("over") is not None else "") + " (typed numbers win over our feed, which runs 20 to 60 seconds behind a book's screen)."})
+    if ty:
+        st["trail"] = st.get("trail") or []
+    CH.trail_add(st, g, now)
+    ci = CH.chat_intent(rest, st) if (rest or typed) else None
+    if ci == "status":
+        return {"state": st, "blocks": note + CH.status_blocks(g, st, lts, model, now)}
+    if ci == "assess":
+        return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now)}
+    intent = understand(rest, st, g)
     it = intent["intent"]
     if it == "view":
         if intent.get("kind") and not st.get("tbet"):
             st["tbet"] = {"kind": intent["kind"]}
-        return {"state": st, "blocks": view_blocks(g, lts, now)}
+        return {"state": st, "blocks": note + view_blocks(g, lts, now)}
     if it == "hedge_help":
-        return {"state": st, "blocks": [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "Tell me the bet, its price and your stake, for example \"I have $125 on the under 141.5 at -110\", and I'll give hold, hedge and cash-out in dollars from the live score and the books' live line."}]}
+        return {"state": st, "blocks": note + [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "Tell me the bet, its price and your stake, for example \"I have $125 on the under 141.5 at -110\", and I'll give hold, hedge and cash-out in dollars."}]}
     if it in ("total", "hedge"):
         blocks, bet = total_blocks(g, st, intent, lts, model, now)
         st["tbet"] = bet
-        return {"state": st, "blocks": blocks}
-    return {"state": st, "blocks": [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "I price live college totals: first-half and full game. Ask 'what is the total', or say 'under 141.5 at -110, $100'."}, chips(("What is the total", "what is the total"), ("First-half total", "first half total"))]}
+        CH.save_bet(st, bet)
+        saved = [b for b in st.get("tbets") or [] if CH.bet_key(b) == CH.bet_key({**bet, "kind": bet.get("kind") or "g"})]
+        if saved:
+            blocks = blocks + [{"type": "text", "text": f"Saved: ${saved[0]['stake']:g} {saved[0]['side']} {saved[0]['line']:g} at {fmt_price(saved[0]['price'])}" + (f" ({len(st['tbets'])} bets on this game; say 'where are we' to see them together)." if len(st["tbets"]) > 1 else ". Say 'where are we' for points needed, chance, cash-out and protection.")}]
+        return {"state": st, "blocks": note + blocks}
+    return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now)} if typed else {"state": st, "blocks": [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "I price live college totals: first-half and full game. Ask 'what about this game', 'what is the total', or say 'under 141.5 at -110, $100'."}, chips(("What about this game", "what about this game"), ("What is the total", "what is the total"))]}
