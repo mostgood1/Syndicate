@@ -159,6 +159,9 @@ def need_line(g: dict, side: str, line: float, score: float, mins: float, elapse
             txt = f"The over needs {pts:g} more points in the {left} left"
             if mins > 0:
                 txt += f", {pts / mins:.1f} a minute" + (f" against {pace:.1f} a minute so far" if pace else "")
+                if pace:
+                    txt += (" (above the pace so far, so the game has to speed up)" if pts / mins > pace + 0.05 else
+                            " (below the pace so far, which helps the over)" if pts / mins < pace - 0.05 else " (about the pace so far)")
             txt += "."
     else:
         room = math.ceil(line) - 1 - score
@@ -168,6 +171,10 @@ def need_line(g: dict, side: str, line: float, score: float, mins: float, elapse
             txt = f"The under can afford only {room:g} more points in the {left} left"
             if mins > 0:
                 txt += f", {room / mins:.1f} a minute" + (f" against {pace:.1f} a minute so far" if pace else "")
+                if pace:
+                    # the most the under can take: a HIGHER allowed rate than the pace so far is room for the under, a lower one means the game must slow down
+                    txt += (" (above the pace so far, which helps the under)" if room / mins > pace + 0.05 else
+                            " (below the pace so far, so the game has to slow down)" if room / mins < pace - 0.05 else " (about the pace so far)")
             txt += "."
     hf, af = g.get("home_fouls_half"), g.get("away_fouls_half")
     if hf is not None and af is not None:
