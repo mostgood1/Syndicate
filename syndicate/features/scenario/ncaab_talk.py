@@ -254,7 +254,7 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     msg = (f"{label[0].upper() + label[1:]}: {score:g} points so far, {int(mins)}:{int(round(mins % 1 * 60)):02d} left in the {'half' if (kind == 'h1' or period == 1) else 'game'}. "
            f"Past games in this spot scored {cell['mean']:.1f} more on average (10th to 90th: {cell['p10']:.0f} to {cell['p90']:.0f}, n={cell['n']}), so past games here finished about {fair:g}.")
     out.append({"type": "text", "text": msg})
-    out.append({"type": "text", "text": need_line(g, side, float(bet["line"]), score, mins, elapsed, period, bonus_k)})
+    out.append({"type": "text", "text": need_line(g, side, float(bet["line"]), score, to_go_min, elapsed, period, bonus_k)})
     for r in _reasons(cell, g, kind, margin, shift, bonus_k or 0, (model or {}).get("evidence"), mins):
         out.append({"type": "text", "text": r})
     stale_line = lt_age is not None and lt_age > STALE_S
