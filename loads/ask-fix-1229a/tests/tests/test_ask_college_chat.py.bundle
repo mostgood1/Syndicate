@@ -66,3 +66,26 @@ def test_the_chance_is_a_count_of_past_games_and_grows_as_the_line_drops():
     b = NT.spots_chance_over(sp, 5.38, 6, 138, 34.6, 170.5)
     assert a["p"] > b["p"] and a["n"] >= 30 and 0 <= b["p"] <= a["p"] <= 1
     assert NT.spots_chance_over(sp, 14.0, 6, 100, 26.0, 150.5) is None  # more than 10:00 left: not covered, the page falls back
+
+
+def test_a_final_of_167_wins_both_overs_and_an_under_170_5():
+    over158 = {"side": "over", "line": 158.5, "price": -115, "stake": 100}
+    over160 = {"side": "over", "line": 160.5, "price": -125, "stake": 100}
+    under170 = {"side": "under", "line": 170.5, "price": -135, "stake": 100}
+    for b in (over158, over160, under170):
+        assert CH.pnl(b, 167) > 0
+    assert CH.pnl(under170, 171) == -100 and CH.pnl(over160, 160) == -100
+
+
+def test_a_close_game_needs_two_more_points_of_edge_before_a_lean():
+    c = CH.calc(game(70, 69, 300), MODEL)
+    px = {"line": 150.5, "over": -110, "under": -110, "age_s": 5}
+    c2 = dict(c, margin=1)
+    c3 = dict(c, margin=12)
+    # same table chance, same price: the close one leans only when its edge clears 8 points, the other when it clears 6
+    p = CH.p_side(c2, "over", 150.5)
+    call_close, _ = CH.call_for(c2, px, game())
+    call_open, _ = CH.call_for(c3, px, game())
+    be = 1 / 1.909
+    edge_close = max(CH.p_side(c2, s, 150.5) for s in ("over", "under")) - be
+    assert (call_close.startswith("lean")) == (edge_close >= 0.08)

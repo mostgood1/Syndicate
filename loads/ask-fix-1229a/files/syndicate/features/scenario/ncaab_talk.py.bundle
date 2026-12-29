@@ -258,7 +258,7 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     for r in _reasons(cell, g, kind, margin, shift, bonus_k or 0, (model or {}).get("evidence"), mins):
         out.append({"type": "text", "text": r})
     stale_line = lt_age is not None and lt_age > STALE_S
-    how = (f"counted from {emp['n']}+ past games at about this clock and lead (the share of them that finished {side} {bet['line']:g}), moved for this game's pace" if emp else "a normal-curve estimate from the table's average and spread")
+    how = (f"counted from {emp['n']}+ past games at about this clock and lead (the share of them that finished {side} {bet['line']:g}), with the clock slid to this game's" if emp else "a normal-curve estimate from the table's average and spread")
     verdict = f"Share of past games like this that finished {side} {bet['line']:g}: {pct(p)} ({how})."
     if bet.get("price") is not None:
         verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
