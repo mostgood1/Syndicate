@@ -12,6 +12,7 @@ import urllib.request
 from pathlib import Path
 
 URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/summary?event={}"
+QLEN, OTLEN, REG = 600, 300, 4          # --nba switches to 12-minute quarters
 
 
 def elapsed(period: int, clock: str) -> float | None:
@@ -20,7 +21,7 @@ def elapsed(period: int, clock: str) -> float | None:
         left = int(m) * 60 + float(s)
     except (ValueError, AttributeError):
         return None
-    return (period - 1) * 600 + (600 - left) if period <= 4 else 2400 + (period - 5) * 300 + (300 - left)
+    return (period - 1) * QLEN + (QLEN - left) if period <= REG else REG * QLEN + (period - REG - 1) * OTLEN + (OTLEN - left)
 
 
 def game_line(eid: str, d: dict, meta: dict) -> dict | None:
@@ -39,7 +40,7 @@ def game_line(eid: str, d: dict, meta: dict) -> dict | None:
             last = sc
     if len(tl) < 20:
         return None
-    return {"id": eid, "home": meta.get("home"), "away": meta.get("away"), "conf": meta.get("conference_game"), "final_home": last[0], "final_away": last[1], "ot": mx > 4, "tl": tl}
+    return {"id": eid, "home": meta.get("home"), "away": meta.get("away"), "conf": meta.get("conference_game"), "final_home": last[0], "final_away": last[1], "ot": mx > REG, "tl": tl}
 
 
 def main():
@@ -48,7 +49,12 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--every", type=int, default=4, help="take every Nth game")
     ap.add_argument("--max", type=int, default=700)
+    ap.add_argument("--nba", action="store_true", help="NBA: 12-minute quarters (the CSV needs an event_id column; ESPN ids)")
     a = ap.parse_args()
+    global URL, QLEN
+    if a.nba:
+        URL = URL.replace("womens-college-basketball", "nba")
+        QLEN = 720
     rows = list(csv.DictReader(open(a.csv)))[:: a.every][: a.max]
     out = Path(a.out)
     done = {json.loads(l)["id"] for l in out.read_text().splitlines()} if out.exists() else set()

@@ -324,6 +324,8 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
     st["game"] = {"event_id": g.get("event_id"), "home": g.get("home"), "away": g.get("away")}
     if g.get("women"):
         st["women"] = True
+    if g.get("nba"):
+        st["nba"] = True
     typed, rest = CH.parse_state(text)
     rest = re.sub(r"(?<=\d)\.(?=\s|$)", " ", rest or "").strip(" ,;")
     if typed:
