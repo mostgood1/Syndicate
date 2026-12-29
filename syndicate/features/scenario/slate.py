@@ -138,7 +138,7 @@ def _read(seg: str, g: dict, line, periods: int = 2) -> list[str]:
                 direction = "The over needs the game to speed up; the under is on pace."
             else:
                 direction = "The over is on pace; the under needs the game to slow down."
-            out.append(f"The {line:g} line, from here: {need:.1f} points a minute for the rest of the {what} ({left:.0f} minutes) lands exactly on it, against {pace:.1f} so far. {direction}")
+            out.append(f"The {line:g} line, from here: {need:.1f} points a minute for the rest of the {what} ({left:.0f} minutes) lands about on it, against {pace:.1f} so far. {direction}")
     fouls = [int(g.get("home_fouls_half") or 0), int(g.get("away_fouls_half") or 0)]
     if seg == "g" and p <= periods:
         if g.get("bonus_teams"):

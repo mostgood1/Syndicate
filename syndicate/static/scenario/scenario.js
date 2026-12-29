@@ -21,7 +21,7 @@
     var tabs = el("div", "chips");
     [["nfl", "NFL"], ["nba", "NBA"]].forEach(function (sp) { var a = el("a", null, sp[1]); a.href = "/scenario?sport=" + sp[0]; a.style.fontWeight = sp[0] === SPORT ? "700" : "400"; a.style.marginRight = "16px"; tabs.appendChild(a); });
     view.appendChild(tabs);
-    if (!r.ok) { if ($("aqForm")) { $("scTitle").parentNode.hidden = true; view.textContent = ""; banner(""); return; } banner(r.missing); return; }   // on Ask: no snapshot means no Games block at all
+    if (!r.ok) { if ($("aqForm")) { $("scTitle").parentNode.hidden = true; $("scTitle").parentNode.style.display = "none"; view.textContent = ""; banner(""); return; } banner(r.missing); return; }   // on Ask: no snapshot means no Games block at all
     $("scAge").textContent = "Updated " + ago(r.age_seconds) + (r.source === "replay" ? " - REPLAY of recorded data" : "");
     banner(r.stale ? "This snapshot is " + ageText(r.age_seconds) + ", older than 3 minutes. Live numbers may be behind; check your book." : (r.source === "replay" ? "Replay mode: recorded prices and scores, not live." : ""));
     var groups = [["live", "Live now"], ["soon", "Starting soon"], ["final", "Final"]];

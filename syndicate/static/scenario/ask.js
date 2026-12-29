@@ -259,8 +259,8 @@
 
   // ---- LIVE COLLEGE TOTALS: always at the top of Ask (own panel, not mixed with NFL/NBA). The list of games -> ONE game card that updates in place -> bet buttons
   // (Fanatics line and price filled in) -> the bet answer in a panel under the read. Display only; the card never makes a bet call.
-  var CP = { sel: null, seg: "g", showAll: false, stake: 100, side: null, manual: false, list: null, card: null, ans: null, ansAt: 0, timer: null, typed: { line: "", price: "", stake: "" } };
-  var CP_PRE_SHOWN = 12;
+  var CP = { sel: null, seg: "g", showAll: false, manual: false, list: null, card: null, timer: null };
+  var CP_PRE_SHOWN = 12; CP.tick = 0;
   function fmtP(p) { return p == null ? "-" : (p > 0 ? "+" + p : String(p)); }
   function cpBox() {
     var b = $("aqCollege");
@@ -279,7 +279,7 @@
     if (!live.length) box.appendChild(el("div", "cp-empty", "No men's college game is live right now." + (pre.length ? " Next tip: " + cpTip(pre[0]) + "." : "")));
     live.forEach(function (g) {
       var row = el("div", "cp-game");
-      var b = cpBtn(g.away + " @ " + g.home, "cp-open", function () { CP.sel = g.id; CP.seg = "g"; CP.ans = null; CP.side = null; cpLoadCard(); });
+      var b = cpBtn(g.away + " @ " + g.home, "cp-open", function () { CP.sel = g.id; CP.seg = "g"; CP.pv = null; cpLoadCard(); cpRefreshSaved(); });
       row.appendChild(b);
       row.appendChild(el("div", "cp-score", g.away_pts + " - " + g.home_pts + "   " + g.clock));
       row.appendChild(el("div", "cp-sub", cpQuote(g.quote, true)));
@@ -296,16 +296,33 @@
       box.appendChild(d);
     }
   }
-  function cpBetText(c, seg, side, line, price, stake) {
-    return c.names + " I bet $" + stake + " on " + (seg === "h1" ? "first half " : "full game ") + side + " " + line + " at " + price;
+  var CP_KEY = "cp_bets_v1";
+  CP.pv = null; CP.saved = {}; CP.stake = null; CP.typed = { side: "under", line: "", price: "", stake: "" };
+  function cpBets() { try { return JSON.parse(localStorage.getItem(CP_KEY) || "[]") || []; } catch (e) { return []; } }
+  function cpSaveBets(b) { try { localStorage.setItem(CP_KEY, JSON.stringify(b)); } catch (e) { /* storage off */ } }
+  function cpRowsInto(parent, res) {
+    var t = el("div", "cp-rows");
+    (res.rows || []).forEach(function (r) { var row = el("div", "cp-row"); row.appendChild(el("span", "cp-rl", r.label)); row.appendChild(el("span", "cp-rt", r.text)); t.appendChild(row); });
+    parent.appendChild(t);
+    if (res.details && res.details.length) { var md = el("details", "cp-more"); md.appendChild(el("summary", null, "More detail (" + res.details.length + ")")); res.details.forEach(function (x) { md.appendChild(el("p", null, x)); }); parent.appendChild(md); }
   }
-  function cpSend(c, seg, side, line, price, stake) {
-    CP.ans = ["Working it out..."];
-    cpPaint();
-    post("/api/ask/talk", { text: cpBetText(c, seg, side, line, price, stake), tap: null, state: null, dry: true }).then(function (r) {
-      var t = (r.blocks || []).filter(function (b) { return b.type === "text"; }).map(function (b) { return b.text; }).filter(function (x) { return !/^Saved:/.test(x); });
-      CP.ans = t.length ? t : ["I couldn't price that. Check the line and price."]; CP.ansAt = Date.now(); CP.last = [c, seg, side, line, price, stake]; cpPaint();
-    }).catch(function () { CP.ans = ["Couldn't reach the app."]; cpPaint(); });
+  function cpRowsUrl(b) {
+    return "/api/ask/card_bet?league=ncaamb&id=" + encodeURIComponent(b.id || b.game) + "&seg=" + b.seg + "&side=" + b.side + "&line=" + encodeURIComponent(b.line) + "&price=" + (b.price == null ? "" : b.price) + "&stake=" + (b.stake || "");
+  }
+  function cpPreview(p) { CP.pv = p; CP.pv.res = null; cpPaint(); cpPreviewFetch(); }
+  function cpPreviewFetch() {
+    var p = CP.pv; if (!p) return;
+    fetch(cpRowsUrl(p)).then(function (r) { return r.json(); }).then(function (r) {
+      if (CP.pv !== p) return;
+      p.res = r.available ? r : { rows: [{ label: "Chance", text: "That game is not live any more." }], details: [] }; cpPaint();
+    }).catch(function () { if (CP.pv === p) { p.err = "Couldn't reach the app."; cpPaint(); } });
+  }
+  function cpRefreshSaved() {
+    cpBets().forEach(function (b) {
+      fetch(cpRowsUrl({ id: b.game, seg: b.seg, side: b.side, line: b.line, price: b.price, stake: b.stake })).then(function (r) { return r.json(); }).then(function (r) {
+        CP.saved[b.id] = { res: r.available ? r : { rows: [{ label: "Status", text: "This game is not live any more." }], details: [] } }; cpPaint();
+      }).catch(function () { /* keep the last */ });
+    });
   }
   function cpPaintCard(box, c) {
     box.appendChild(cpBtn("\u2190 All live games", "cp-back", function () { CP.sel = null; CP.card = null; cpPaint(); }));
@@ -316,7 +333,7 @@
     var segs = c.segments || {}, keys = Object.keys(segs);
     if (!segs[CP.seg]) CP.seg = keys[0];
     var tabs = el("div", "chips cp-tabs");
-    keys.forEach(function (k) { var t = cpBtn(segs[k].label, k === CP.seg ? "on" : null, function () { CP.seg = k; CP.ans = null; CP.side = null; cpPaint(); }); tabs.appendChild(t); });
+    keys.forEach(function (k) { var t = cpBtn(segs[k].label, k === CP.seg ? "on" : null, function () { CP.seg = k; CP.pv = null; cpPaint(); }); tabs.appendChild(t); });
     box.appendChild(tabs);
     var s = segs[CP.seg]; if (!s) return;
     var fan = s.fanatics, f = el("div", "cp-fan");
@@ -334,42 +351,67 @@
     var rd = el("div", "cp-read"); rd.appendChild(el("div", "cp-h", "Our read (no bet call)"));
     s.read.forEach(function (x) { rd.appendChild(el("p", null, x)); });
     box.appendChild(rd);
-    // bet buttons
+    // bet buttons: tapping only PREVIEWS (nothing is saved or logged); "Save this bet" is its own tap and keeps the bet on this device only
     var bet = el("div", "cp-bet"); bet.appendChild(el("div", "cp-h", "Bet on this total"));
     var line = fan ? fan.line : null;
+    function stakeRow() {
+      var st = el("div", "chips"); st.appendChild(el("span", "cp-sub", "Stake "));
+      [25, 50, 100, 250].forEach(function (n) { st.appendChild(cpBtn("$" + n, CP.stake === n ? "on" : null, function () { CP.stake = n; if (CP.pv) { CP.pv.stake = n; cpPreviewFetch(); } else cpPaint(); })); });
+      return st;
+    }
     if (fan && !CP.manual) {
       var sides = el("div", "chips");
       [["under", "Under " + fan.line + " (" + fmtP(fan.under) + ")", fan.under], ["over", "Over " + fan.line + " (" + fmtP(fan.over) + ")", fan.over]].forEach(function (o) {
-        sides.appendChild(cpBtn(o[1], CP.side === o[0] ? "on" : null, function () { CP.side = o[0]; cpSend(c, CP.seg, o[0], fan.line, fmtP(o[2]), CP.stake); }));
+        sides.appendChild(cpBtn(o[1], CP.pv && CP.pv.side === o[0] && CP.pv.seg === CP.seg ? "on" : null, function () { cpPreview({ id: c.id, seg: CP.seg, side: o[0], line: fan.line, price: o[2], stake: CP.stake }); }));
       });
-      bet.appendChild(sides);
-      var st = el("div", "chips"); st.appendChild(el("span", "cp-sub", "Stake "));
-      [25, 50, 100, 250].forEach(function (n) { st.appendChild(cpBtn("$" + n, CP.stake === n ? "on" : null, function () { CP.stake = n; if (CP.side) { var o = CP.side === "under" ? fan.under : fan.over; cpSend(c, CP.seg, CP.side, fan.line, fmtP(o), n); } else cpPaint(); })); });
-      bet.appendChild(st);
-    } else if (!fan) { bet.appendChild(el("div", "cp-sub", "No Fanatics line to fill in: use \"I already bet this\" and type what you see on Fanatics.")); }
-    bet.appendChild(cpBtn(CP.manual ? "Use the Fanatics line instead" : "I already bet this (type my line and price)", "alt", function () { CP.manual = !CP.manual; cpPaint(); }));
+      bet.appendChild(sides); bet.appendChild(stakeRow());
+    } else if (!fan && !CP.manual) { bet.appendChild(el("div", "cp-sub", "No Fanatics line to fill in: use \"I already bet this\" and type what you see on Fanatics.")); }
+    bet.appendChild(cpBtn(CP.manual ? "Use the Fanatics line instead" : "I already bet this (type my line and price)", "alt", function () { CP.manual = !CP.manual; CP.pv = null; cpPaint(); }));
     if (CP.manual) {
       var form = el("div", "cp-form");
-      var iSide = el("select"); ["under", "over"].forEach(function (x) { var o = el("option", null, x); o.value = x; iSide.appendChild(o); });
-      var iLine = el("input"); iLine.type = "text"; iLine.inputMode = "decimal"; iLine.placeholder = "Line, e.g. " + (line != null ? line : "149.5"); iLine.value = CP.typed.line;
+      var iSide = el("select"); ["under", "over"].forEach(function (x) { var o = el("option", null, x); o.value = x; iSide.appendChild(o); }); iSide.value = CP.typed.side || "under";
+      var iLine = el("input"); iLine.type = "text"; iLine.inputMode = "decimal"; iLine.placeholder = "Line, e.g. " + (line != null ? line : "71.5"); iLine.value = CP.typed.line;
       var iPrice = el("input"); iPrice.type = "text"; iPrice.inputMode = "numeric"; iPrice.placeholder = "Price, e.g. -110"; iPrice.value = CP.typed.price;
-      var iStake = el("input"); iStake.type = "text"; iStake.inputMode = "decimal"; iStake.placeholder = "Stake, e.g. 100"; iStake.value = CP.typed.stake;
+      var iStake = el("input"); iStake.type = "text"; iStake.inputMode = "decimal"; iStake.placeholder = "Stake, e.g. 50"; iStake.value = CP.typed.stake;
       [iSide, iLine, iPrice, iStake].forEach(function (x) { form.appendChild(x); });
-      form.appendChild(cpBtn("Work it out", null, function () {
-        CP.typed = { line: iLine.value, price: iPrice.value, stake: iStake.value };
+      form.appendChild(cpBtn("Work it out (preview)", null, function () {
+        CP.typed = { side: iSide.value, line: iLine.value, price: iPrice.value, stake: iStake.value };
         var l = parseFloat(iLine.value), p = String(iPrice.value).replace(/\s/g, ""), sk = parseFloat(iStake.value);
-        if (isNaN(l) || !/^[+-]?\d{3,4}$/.test(p) || isNaN(sk)) { CP.ans = ["Type the line (a number), the price (like -110) and the stake."]; cpPaint(); return; }
-        cpSend(c, CP.seg, iSide.value, l, (p[0] === "+" || p[0] === "-") ? p : "+" + p, sk);
+        if (isNaN(l) || !/^[+-]?\d{3,4}$/.test(p) || isNaN(sk)) { CP.pv = { id: c.id, seg: CP.seg, err: "Type the line (a number), the price (like -110) and the stake." }; cpPaint(); return; }
+        cpPreview({ id: c.id, seg: CP.seg, side: iSide.value, line: l, price: parseInt(p, 10), stake: sk });
       }));
       bet.appendChild(form);
     }
     box.appendChild(bet);
-    if (CP.ans) {
-      var an = el("div", "cp-ans"); an.appendChild(el("div", "cp-h", "Your bet"));
-      var KEY = /^(Fanatics|Full-game|First-half|The (?:under|over) |Book chance|I have no live|Exit plan|The fair cash-out|Full hedge|Working|I couldn|Couldn|Type the|The score feed|The first half is over|Tell me)/, more = [];
-      CP.ans.forEach(function (x, i) { if (i === 0 || KEY.test(x)) an.appendChild(el("p", i === 0 ? "cp-first" : null, x)); else more.push(x); });
-      if (more.length) { var md = el("details", "cp-more"); md.appendChild(el("summary", null, "More detail (" + more.length + ")")); more.forEach(function (x) { md.appendChild(el("p", null, x)); }); an.appendChild(md); }
-      box.appendChild(an);
+    if (CP.pv && CP.pv.seg === CP.seg) {
+      var pv = el("div", "cp-ans"); pv.appendChild(el("div", "cp-h", "Preview: nothing is saved"));
+      if (CP.pv.err) pv.appendChild(el("p", null, CP.pv.err));
+      else if (!CP.pv.res) pv.appendChild(el("p", null, "Working it out..."));
+      else {
+        pv.appendChild(el("div", "cp-sub", (CP.pv.seg === "h1" ? "1st half " : "Full game ") + CP.pv.side + " " + CP.pv.line + (CP.pv.price != null ? " at " + fmtP(CP.pv.price) : "") + (CP.pv.stake ? ", $" + CP.pv.stake : ", no stake chosen")));
+        cpRowsInto(pv, CP.pv.res);
+        var sv = cpBtn("Save this bet (kept on this device only)", CP.pv.stake && CP.pv.price != null ? "cp-save" : "cp-save off", function () {
+          if (!CP.pv.stake || CP.pv.price == null) return;
+          var bets = cpBets(); bets.push({ id: Date.now(), game: c.id, names: c.away + " @ " + c.home, seg: CP.pv.seg, side: CP.pv.side, line: CP.pv.line, price: CP.pv.price, stake: CP.pv.stake });
+          cpSaveBets(bets); CP.pv = null; cpRefreshSaved(); cpPaint();
+        });
+        pv.appendChild(sv);
+        if (!CP.pv.stake) pv.appendChild(el("div", "cp-sub", "Pick a stake to see the cash-out and hedge, and to save."));
+      }
+      box.appendChild(pv);
+    }
+    var mine = cpBets().filter(function (b) { return b.game === c.id; });
+    if (mine.length) {
+      var mb = el("div", "cp-ans"); mb.appendChild(el("div", "cp-h", "My bets on this game (saved on this device)"));
+      mine.forEach(function (b) {
+        var one = el("div", "cp-mybet");
+        one.appendChild(el("div", "cp-first", (b.seg === "h1" ? "1st half " : "Full game ") + b.side + " " + b.line + " at " + fmtP(b.price) + ", $" + b.stake));
+        var rs = CP.saved[b.id];
+        if (rs && rs.res) cpRowsInto(one, rs.res); else one.appendChild(el("div", "cp-sub", "Working it out..."));
+        one.appendChild(cpBtn("Remove", "alt", function () { cpSaveBets(cpBets().filter(function (x) { return x.id !== b.id; })); delete CP.saved[b.id]; cpPaint(); }));
+        mb.appendChild(one);
+      });
+      box.appendChild(mb);
     }
     // other books, small table
     var d = el("details", "cp-books"); d.appendChild(el("summary", null, "All books for the " + s.label.toLowerCase() + " (" + s.books.length + ")"));
@@ -403,7 +445,7 @@
     CP.timer = setInterval(function () {
       if (document.hidden) return;
       if (CP.sel) {
-        cpLoadCard().then(function () { if (CP.last && CP.ans && Date.now() - CP.ansAt > 30000) { var l = CP.last; cpSend(l[0], l[1], l[2], l[3], l[4], l[5]); } });
+        cpLoadCard().then(function () { if (CP.pv && CP.pv.res) cpPreviewFetch(); if (++CP.tick % 2 === 0) cpRefreshSaved(); });
       } else cpLoadList();
     }, 15000);
   }
