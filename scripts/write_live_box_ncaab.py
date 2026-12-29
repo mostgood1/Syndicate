@@ -182,18 +182,24 @@ def next_wait(prev: float, slowed: bool, live: int, idle: int, loop: int, n_live
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=None, help="default: <data root>/scenario/live_box_ncaab.json")
+    ap.add_argument("--out", default=None, help="default: <data root>/scenario/live_box_ncaab.json (live_box_wncaab.json with --women)")
+    ap.add_argument("--women", action="store_true", help="women's college basketball: four 10-minute quarters, a quarter's fouls, bonus at 5 team fouls")
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--loop", type=int, default=0, help="seconds between passes (fixed)")
     ap.add_argument("--live", type=int, default=0, help="seconds between passes while a game is in play (e.g. 15); with --idle this replaces --loop")
     ap.add_argument("--idle", type=int, default=60, help="seconds between passes when no game is in play (used with --live)")
     a = ap.parse_args()
+    global SB, SUM, BONUS_FOULS, DOUBLE_BONUS_FOULS
+    if a.women:
+        SB = SB.replace("mens-college-basketball", "womens-college-basketball").replace("?groups=50&limit=400", "?limit=400")
+        SUM = SUM.replace("mens-college-basketball", "womens-college-basketball")
+        BONUS_FOULS, DOUBLE_BONUS_FOULS = 5, 99
     if a.out:
         out = Path(a.out)
     else:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         from syndicate.features.shared.refresh_state_store import data_root
-        out = Path(data_root()) / "scenario" / "live_box_ncaab.json"
+        out = Path(data_root()) / "scenario" / ("live_box_wncaab.json" if a.women else "live_box_ncaab.json")
     wait = a.live or a.loop
     while True:
         slowed = False

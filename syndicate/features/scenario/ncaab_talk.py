@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 from syndicate.features.scenario import hedge as HG
+from syndicate.features.scenario import ncaab_chat as CH0
 from syndicate.features.scenario import ncaab_totals as NT
 from syndicate.features.scenario.live_nba_talk import chips, dec_of, fmt_price, parse_price, pct
 
@@ -36,6 +37,8 @@ def find_games(text: str, games: list[dict]) -> list[dict]:
             full = " ".join(ws)
             if full and f" {full} " in t:
                 hits += 2
+            elif g.get("nba") and ws and (f" {ws[-1]} " in t or (len(ws) > 1 and f" {' '.join(ws[:-1])} " in t)):
+                hits += 1  # pros go by nickname or city ("Raptors", "Toronto")
             elif any(f" {w} " in t for w in ws[:-1] or ws) and ws:
                 hits += 1
         if hits:
@@ -53,6 +56,12 @@ def nick(n: str) -> str:
 def game_line(g: dict, now: float | None = None) -> str:
     p = int(g.get("period") or 1)
     c = float(g.get("clock_seconds") or 0)
+    if g.get("women"):
+        per = f"Q{p}" if p <= 4 else f"OT{p - 4}"
+        c = float(g.get("clock_seconds") or 0)
+        base = f"{g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}, {per} {int(c // 60)}:{int(c % 60):02d}."
+        age = feed_age(g, now)
+        return base + (f" Feed {age} old." if age else "")
     per = "1st half" if p == 1 else "2nd half" if p == 2 else f"OT{p - 2}"
     base = f"{g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}, {per} {int(c // 60)}:{int(c % 60):02d}."
     age = feed_age(g, now)
@@ -93,6 +102,8 @@ def understand(text: str, st: dict | None, g: dict | None) -> dict:
     price = parse_price(t)
     if re.search(VIEW, tl):
         return {"intent": "view", "text": t}
+    if re.search(r"\b(?:totals?|o/u|over.?under)\s*\??\s*$", tl) and not re.search(r"\d|\$|\bhave\b|\bbet\b|\bhedge\b|\bcash", tl) and not had.get("line"):
+        return {"intent": "view", "text": t}
     kind = "h1" if re.search(H1_WORDS, tl) else "g" if re.search(G_WORDS, tl) or re.search(r"\bgame\b", tl) else None
     m = re.search(r"\b(under|over|u|o)\s?(\d{2,3}(?:\.\d)?)\b", tl) or re.search(r"\b(\d{2,3}(?:\.\d)?)\s?(under|over)\b", tl)
     side = line = None
@@ -121,7 +132,7 @@ def book_rows(lt: dict | None, line: float | None = None) -> list[dict]:
 def view_blocks(g: dict, lts: dict, now: float | None = None) -> list[dict]:
     out = [{"type": "text", "text": game_line(g, now)}]
     for kind, name in (("g", "Full game"), ("h1", "First half")):
-        if kind == "h1" and int(g.get("period") or 1) >= 2:
+        if kind == "h1" and (g.get("women") or int(g.get("period") or 1) >= 2):
             continue
         lt = (lts or {}).get(kind)
         rows = book_rows(lt)
@@ -132,6 +143,36 @@ def view_blocks(g: dict, lts: dict, now: float | None = None) -> list[dict]:
         out.append({"type": "text", "text": f"{name}: {per}."})
     out.append({"type": "text", "text": "College quotes can be minutes old (first-half lines about every 4 minutes, full-game lines about every 90 seconds). Say 'under 141.5 at -110, $100' and I'll price it."})
     return out
+
+
+def need_line(g: dict, side: str, line: float, score: float, mins: float, elapsed: float, period: int, bonus_k) -> str:
+    """What the bet needs, in plain numbers: points still needed (or the most the other side can allow), the points a minute that takes against the pace so far, and the team fouls."""
+    import math
+    span = "half" if (period == 1 or mins <= 20 and period == 1) else "game"
+    left = f"{int(mins)}:{int(round(mins % 1 * 60)):02d}"
+    pace = score / elapsed if elapsed and elapsed > 0.5 else None
+    if side == "over":
+        pts = math.floor(line) + 1 - score
+        if pts <= 0:
+            txt = f"The over {line:g} has already cleared ({score:g} points)."
+        else:
+            txt = f"The over needs {pts:g} more points in the {left} left"
+            if mins > 0:
+                txt += f", {pts / mins:.1f} a minute" + (f" against {pace:.1f} a minute so far" if pace else "")
+            txt += "."
+    else:
+        room = math.ceil(line) - 1 - score
+        if room < 0:
+            txt = f"The under {line:g} is already dead ({score:g} points)."
+        else:
+            txt = f"The under can afford only {room:g} more points in the {left} left"
+            if mins > 0:
+                txt += f", {room / mins:.1f} a minute" + (f" against {pace:.1f} a minute so far" if pace else "")
+            txt += "."
+    hf, af = g.get("home_fouls_half"), g.get("away_fouls_half")
+    if hf is not None and af is not None:
+        txt += f" Team fouls this half: {g.get('home')} {hf}, {g.get('away')} {af}; " + ("both teams are in the bonus." if (bonus_k or 0) >= 2 else "one team is in the bonus." if bonus_k == 1 else "neither team is in the bonus yet (7 fouls puts a team there).")
+    return txt
 
 
 def _reasons(cell: dict, g: dict, kind: str, margin: float, shift: float, bonus_k: int, evidence: dict | None, mins_left: float = 10.0) -> list[str]:
@@ -161,6 +202,11 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
             bet[k] = intent[k]
     if intent.get("kind") and bet.get("kind") and intent["kind"] != (st.get("tbet") or {}).get("kind") and intent.get("line") is None:
         bet = {k: intent[k] for k in ("kind", "side", "line", "price", "stake") if intent.get(k) is not None}
+    if g.get("women"):
+        from syndicate.features.scenario import ncaab_chat as CH
+        if g.get("final"):
+            return [{"type": "text", "text": "That game is over."}], bet
+        return CH.women_bet_blocks(g, st, bet, lts, model, now), bet
     head = [{"type": "text", "text": game_line(g, now)}]
     age = feed_age_s(g, now)
     if g.get("final"):
@@ -196,7 +242,12 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     to_go = cell["mean"] + shift
     sd = cell["sd"] or 8.0
     side = bet.get("side") or "under"
-    p_over = NT.chance_over(score, float(bet["line"]), to_go, sd)
+    from syndicate.features.scenario import ncaab_chat as CH
+    emp = CH.emp({"kind": kind, "period": period, "mins": mins, "margin": margin, "score": score, "elapsed": elapsed}, float(bet["line"]))
+    if emp:
+        to_go = emp["mean_to_go"]
+        fair = NT.fair_line(score, to_go)
+    p_over = emp["p"] if emp else NT.chance_over(score, float(bet["line"]), to_go, sd)
     p = p_over if side == "over" else 1 - p_over
     fair = NT.fair_line(score, to_go)
     out = list(head)
@@ -217,14 +268,16 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     msg = (f"{label[0].upper() + label[1:]}: {score:g} points so far, {int(mins)}:{int(round(mins % 1 * 60)):02d} left in the {'half' if (kind == 'h1' or period == 1) else 'game'}. "
            f"Past games in this spot scored {cell['mean']:.1f} more on average (10th to 90th: {cell['p10']:.0f} to {cell['p90']:.0f}, n={cell['n']}), so past games here finished about {fair:g}.")
     out.append({"type": "text", "text": msg})
+    out.append({"type": "text", "text": need_line(g, side, float(bet["line"]), score, to_go_min, elapsed, period, bonus_k)})
     for r in _reasons(cell, g, kind, margin, shift, bonus_k or 0, (model or {}).get("evidence"), mins):
         out.append({"type": "text", "text": r})
     stale_line = lt_age is not None and lt_age > STALE_S
-    verdict = f"Share of past games like this that finished {side} {bet['line']:g}: {pct(p)} (a normal-curve estimate from the table's average and spread)."
+    how = (f"counted from {emp['n']}+ past games at about this clock and lead (the share of them that finished {side} {bet['line']:g}), with the clock slid to this game's" if emp else "a normal-curve estimate from the table's average and spread")
+    verdict = f"Share of past games like this that finished {side} {bet['line']:g}: {pct(p)} ({how})."
     if bet.get("price") is not None:
         verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
     if stale_line:
-        verdict += f" The line I have is {int(lt_age)} seconds old: treat this as a rough read, not a price check."
+        verdict += f" The line I have is {CH.age_txt(lt_age)} old: treat this as a rough read, not a price check."
     out.append({"type": "text", "text": verdict + " " + NOT_PROVEN})
     quiet = play_quiet_s(g, now)
     if quiet is not None and quiet > PLAY_QUIET_S:
@@ -252,13 +305,13 @@ def exit_plan(g: dict, bet: dict, p: float, lt: dict | None, mins: float) -> lis
     if rows and rows[0].get("over") is not None and rows[0].get("under") is not None:
         a, b = 1 / dec_of(rows[0]["over"]), 1 / dec_of(rows[0]["under"])
         p_book = (b / (a + b)) if side == "under" else (a / (a + b))
-    ch = HG.usable_chance(p, p_book)
+    pt = p  # the table's own chance
+    ch = CH0.anchored(p, p_book) if p_book is not None else p  # main chance: the book's number nudged by the table when a live line has both prices; else the table alone
     out = []
     be = HG.even_out_price(bp)
     out.append({"type": "text", "text": f"Exit plan for your ${stake:g} {side} {line:g} at {fmt_price(bp)}: the {oth} at {fmt_price(be)} or better at the same line gets you out even."})
     if ch is not None:
-        capped = p_book is not None and p > p_book + 0.005
-        out.append({"type": "text", "text": f"At that share the break-even cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"books' number {pct(ch)}, not ours {pct(p)}" if capped else f"share {pct(ch)}") + "); an offer well under that gives away value."})
+        out.append({"type": "text", "text": f"The fair cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"the book's number nudged by the table {pct(ch)}; table alone {pct(pt)}, book's own {pct(p_book)}; about ${HG.cash_out_fair(stake, bp, pt):,.0f} by the table alone" if p_book is not None else f"table chance {pct(ch)}, no live line with prices, so the table alone") + "); an offer well under that gives away value."})
     if opp is not None:
         full = HG.hedge_numbers(stake, bp, opp)
         out.append({"type": "text", "text": f"Full hedge now: ${full['hedge_stake']:,.0f} on the {oth} {line:g} at {fmt_price(opp)} locks {HG.money(full['if_bet_wins'])} either way if the prices hold. Quotes can be a minute old."})
@@ -267,19 +320,59 @@ def exit_plan(g: dict, bet: dict, p: float, lt: dict | None, mins: float) -> lis
 
 
 def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, now: float | None = None) -> dict:
+    from syndicate.features.scenario import ncaab_chat as CH
+    now = now or time.time()
     st = dict(st or {"sport": "ncaab_live"})
     st["sport"] = "ncaab_live"
     st["game"] = {"event_id": g.get("event_id"), "home": g.get("home"), "away": g.get("away")}
-    intent = understand(text, st, g)
+    if g.get("women"):
+        st["women"] = True
+    if g.get("nba"):
+        st["nba"] = True
+    typed, rest = CH.parse_state(text)
+    rest = re.sub(r"(?<=\d)\.(?=\s|$)", " ", rest or "").strip(" ,;")
+    if typed:
+        prev = st.get("typed") or {}
+        for k in ("total", "over", "under"):
+            if k not in typed and k in prev and now - float(prev.get("at") or 0) <= CH.TYPED_TTL_S and not typed.get("fresh_total"):
+                typed[k] = prev[k]
+        typed["at"] = now
+        st["typed"] = typed
+    elif st.get("typed") and now - float(st["typed"].get("at") or 0) > CH.TYPED_TTL_S:
+        st.pop("typed", None)
+    if re.search(r"\b(?:use|back to) the feed\b", (text or "").lower()):
+        st.pop("typed", None)
+    ty = st.get("typed")
+    g = CH.apply_state(g, ty, now)
+    lts = CH.lines_with_typed(lts, ty)
+    CH.remember_line(st, ty, None, now)
+    lts = CH.lines_with_last(lts, st, ty, now)
+    note = []
+    if ty:
+        note.append({"type": "text", "text": f"Using your numbers: {ty['score'][0]}-{ty['score'][1]}, " + ("halftime" if ty.get("halftime") else f"{CH.clock_txt(ty['clock_s'] / 60)} left") + (f", total {ty['total']:g}" if ty.get("total") is not None else "") + (f" {fmt_price(ty['over'])}/{fmt_price(ty['under'])}" if ty.get("over") is not None else "") + " (typed numbers win over our feed, which runs 20 to 60 seconds behind a book's screen)."})
+    if ty:
+        st["trail"] = st.get("trail") or []
+    CH.trail_add(st, g, now)
+    ci = CH.chat_intent(rest, st) if (rest or typed) else None
+    if ci == "status":
+        return {"state": st, "blocks": note + CH.status_blocks(g, st, lts, model, now)}
+    if ci == "assess":
+        return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now)}
+    intent = understand(rest, st, g)
     it = intent["intent"]
     if it == "view":
         if intent.get("kind") and not st.get("tbet"):
             st["tbet"] = {"kind": intent["kind"]}
-        return {"state": st, "blocks": view_blocks(g, lts, now)}
+        return {"state": st, "blocks": note + view_blocks(g, lts, now)}
     if it == "hedge_help":
-        return {"state": st, "blocks": [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "Tell me the bet, its price and your stake, for example \"I have $125 on the under 141.5 at -110\", and I'll give hold, hedge and cash-out in dollars from the live score and the books' live line."}]}
+        return {"state": st, "blocks": note + [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "Tell me the bet, its price and your stake, for example \"I have $125 on the under 141.5 at -110\", and I'll give hold, hedge and cash-out in dollars."}]}
     if it in ("total", "hedge"):
         blocks, bet = total_blocks(g, st, intent, lts, model, now)
         st["tbet"] = bet
-        return {"state": st, "blocks": blocks}
-    return {"state": st, "blocks": [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "I price live college totals: first-half and full game. Ask 'what is the total', or say 'under 141.5 at -110, $100'."}, chips(("What is the total", "what is the total"), ("First-half total", "first half total"))]}
+        CH.save_bet(st, bet)
+        CH.remember_line(st, None, bet, now)
+        saved = [b for b in st.get("tbets") or [] if CH.bet_key(b) == CH.bet_key({**bet, "kind": bet.get("kind") or "g"})]
+        if saved:
+            blocks = blocks + [{"type": "text", "text": f"Saved: ${saved[0]['stake']:g} {saved[0]['side']} {saved[0]['line']:g} at {fmt_price(saved[0]['price'])}" + (f" ({len(st['tbets'])} bets on this game; say 'where are we' to see them together)." if len(st["tbets"]) > 1 else ". Say 'where are we' for points needed, chance, cash-out and protection.")}]
+        return {"state": st, "blocks": note + blocks}
+    return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now)} if typed else {"state": st, "blocks": [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "I price live college totals: first-half and full game. Ask 'what about this game', 'what is the total', or say 'under 141.5 at -110, $100'."}, chips(("What about this game", "what about this game"), ("What is the total", "what is the total"))]}
