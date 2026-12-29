@@ -14,10 +14,14 @@ dec = lambda p: 1 + p / 100 if p > 0 else 1 + 100 / -p
 
 
 def snaps(d, local):
-    if local: return [(f, lambda f=f: json.load(gzip.open(f'{d}/{f}', 'rt'))) for f in sorted(os.listdir(d)) if f.startswith('snap_') or f.startswith('check_')]
+    if local: return [(f, lambda f=f: json.load(gzip.open(f'{d}/{f}', 'rt'))) for f in sorted(os.listdir(d)) if (f.startswith('snap_') or f.startswith('check_')) and f.endswith('.json.gz')]
     names = subprocess.run(['ssh', 'syndicate-ro', f'ls {d}'], capture_output=True, text=True).stdout.split()
-    def get(f): return json.loads(subprocess.run(['ssh', 'syndicate-ro', f'zcat {d}/{f}'], capture_output=True, text=True).stdout)
-    return [(f, lambda f=f: get(f)) for f in names if f.startswith('snap_') or f.startswith('check_')]
+    def get(f):                                  # I/O only: retry a dropped ssh; fail loudly rather than skip a snapshot
+        for k in range(4):
+            out = subprocess.run(['ssh', 'syndicate-ro', f'zcat {d}/{f}'], capture_output=True, text=True).stdout
+            if out.strip(): return json.loads(out)
+        raise SystemExit(f'unreadable snapshot {f} after 4 tries')
+    return [(f, lambda f=f: get(f)) for f in names if (f.startswith('snap_') or f.startswith('check_')) and f.endswith('.json.gz')]
 
 
 def build(timelines, sd, local):
