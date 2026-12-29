@@ -96,3 +96,30 @@ def test_a_full_game_bet_in_the_first_half_counts_the_whole_game_clock():
     st = {"tbets": [{"kind": "g", "side": "over", "line": 150.5, "price": -110, "stake": 50}]}
     s = text(NC.reply("where are we", st, g, lines(148.5, -110, -110), MODEL, NOW))
     assert "needs 103 more points in 26:28" in s and "in 6:28" not in s
+
+
+def test_typed_bet_line_carries_to_next_question_with_its_age():
+    import json
+    from syndicate.features.scenario import ncaab_talk as NC
+    M = json.load(open("syndicate/features/scenario/ncaab_totals_model_v1.json"))
+    g = {"home": "Old Dominion", "away": "Charleston Southern", "period": 2, "clock_seconds": 388.0, "home_pts": 69, "away_pts": 63,
+         "final": False, "state": "in", "updated": "2026-12-29T00:00:00+00:00"}
+    r = NC.reply("over 158.5 -115 $100 at 69-63, 6:28", None, g, {}, M, 1000.0)
+    r2 = NC.reply("what about this game", r["state"], g, {}, M, 1030.0)
+    txt = " ".join(b.get("text", "") for b in r2["blocks"])
+    assert "no live book line" not in txt and "158.5" in txt and "30 s old" in txt
+
+
+def test_cash_out_is_the_same_number_in_both_answers():
+    import json, re
+    from syndicate.features.scenario import ncaab_talk as NC
+    M = json.load(open("syndicate/features/scenario/ncaab_totals_model_v1.json"))
+    g = {"home": "Old Dominion", "away": "Charleston Southern", "period": 2, "clock_seconds": 388.0, "home_pts": 69, "away_pts": 63,
+         "final": False, "state": "in", "updated": "2026-12-29T00:00:00+00:00"}
+    r = NC.reply("I bet $100 on over 158.5 at -115. 69-63, 6:28 left total 158.5 -110/-110", None, g, {}, M, 1000.0)
+    t1 = " ".join(b.get("text", "") for b in r["blocks"])
+    r2 = NC.reply("where are we", r["state"], g, {}, M, 1005.0)
+    t2 = " ".join(b.get("text", "") for b in r2["blocks"])
+    a = re.search(r"fair cash-out is about \$(\d+)", t1).group(1)
+    b = re.search(r"fair cash-out about \$(\d+)", t2).group(1)
+    assert a == b

@@ -304,13 +304,12 @@ def exit_plan(g: dict, bet: dict, p: float, lt: dict | None, mins: float) -> lis
     if rows and rows[0].get("over") is not None and rows[0].get("under") is not None:
         a, b = 1 / dec_of(rows[0]["over"]), 1 / dec_of(rows[0]["under"])
         p_book = (b / (a + b)) if side == "under" else (a / (a + b))
-    ch = HG.usable_chance(p, p_book)
+    ch = p  # one fair number everywhere: our counted chance times the payout (the book's share is shown beside it, never swapped in)
     out = []
     be = HG.even_out_price(bp)
     out.append({"type": "text", "text": f"Exit plan for your ${stake:g} {side} {line:g} at {fmt_price(bp)}: the {oth} at {fmt_price(be)} or better at the same line gets you out even."})
     if ch is not None:
-        capped = p_book is not None and p > p_book + 0.005
-        out.append({"type": "text", "text": f"At that share the break-even cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"books' number {pct(ch)}, not ours {pct(p)}" if capped else f"share {pct(ch)}") + "); an offer well under that gives away value."})
+        out.append({"type": "text", "text": f"At the table's chance the fair cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"table chance {pct(ch)}, books' number {pct(p_book)}" if p_book is not None else f"table chance {pct(ch)}") + "); an offer well under that gives away value."})
     if opp is not None:
         full = HG.hedge_numbers(stake, bp, opp)
         out.append({"type": "text", "text": f"Full hedge now: ${full['hedge_stake']:,.0f} on the {oth} {line:g} at {fmt_price(opp)} locks {HG.money(full['if_bet_wins'])} either way if the prices hold. Quotes can be a minute old."})
@@ -344,6 +343,8 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
     ty = st.get("typed")
     g = CH.apply_state(g, ty, now)
     lts = CH.lines_with_typed(lts, ty)
+    CH.remember_line(st, ty, None, now)
+    lts = CH.lines_with_last(lts, st, ty, now)
     note = []
     if ty:
         note.append({"type": "text", "text": f"Using your numbers: {ty['score'][0]}-{ty['score'][1]}, " + ("halftime" if ty.get("halftime") else f"{CH.clock_txt(ty['clock_s'] / 60)} left") + (f", total {ty['total']:g}" if ty.get("total") is not None else "") + (f" {fmt_price(ty['over'])}/{fmt_price(ty['under'])}" if ty.get("over") is not None else "") + " (typed numbers win over our feed, which runs 20 to 60 seconds behind a book's screen)."})
@@ -367,6 +368,7 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
         blocks, bet = total_blocks(g, st, intent, lts, model, now)
         st["tbet"] = bet
         CH.save_bet(st, bet)
+        CH.remember_line(st, None, bet, now)
         saved = [b for b in st.get("tbets") or [] if CH.bet_key(b) == CH.bet_key({**bet, "kind": bet.get("kind") or "g"})]
         if saved:
             blocks = blocks + [{"type": "text", "text": f"Saved: ${saved[0]['stake']:g} {saved[0]['side']} {saved[0]['line']:g} at {fmt_price(saved[0]['price'])}" + (f" ({len(st['tbets'])} bets on this game; say 'where are we' to see them together)." if len(st["tbets"]) > 1 else ". Say 'where are we' for points needed, chance, cash-out and protection.")}]

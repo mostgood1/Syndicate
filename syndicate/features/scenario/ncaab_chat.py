@@ -73,6 +73,27 @@ def apply_state(g: dict, typed: dict | None, now: float) -> dict:
     return g2
 
 
+def remember_line(st: dict, typed: dict | None, bet: dict | None, now: float) -> None:
+    """Keep the last total line the user typed (a total with prices, or the line of a full-game bet) so the next question uses it, with its age, until a newer one arrives."""
+    if typed and typed.get("total") is not None:
+        st["last_line"] = {"line": typed["total"], "over": typed.get("over"), "under": typed.get("under"), "at": now}
+    elif bet and bet.get("kind", "g") == "g" and bet.get("line") is not None:
+        side, price = bet.get("side"), bet.get("price")
+        st["last_line"] = {"line": float(bet["line"]), "over": price if side == "over" else None, "under": price if side == "under" else None, "at": now}
+
+
+def lines_with_last(lts: dict, st: dict, typed: dict | None, now: float) -> dict:
+    """With no book line and no number typed in this message, use the last line the user typed, showing how old it is."""
+    ll = st.get("last_line")
+    if not ll or (typed and typed.get("total") is not None) or (lts or {}).get("g"):
+        return lts or {}
+    age = max(0.0, now - float(ll["at"]))
+    row = {"book": "the line you typed", "line": ll["line"], "over": ll.get("over"), "under": ll.get("under"), "age_s": age}
+    out = dict(lts or {})
+    out["g"] = {"line": ll["line"], "book": "the line you typed", "age_s": age, "fresh": age <= 60, "books": [row]}
+    return out
+
+
 def lines_with_typed(lts: dict, typed: dict | None) -> dict:
     if not typed or typed.get("total") is None:
         return lts or {}
@@ -377,8 +398,7 @@ def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
         need = need_pts(b["side"], b["line"], c["score"])
         ch = p
         pb = book_share(px.get("over"), px.get("under"), b["side"]) if px and px["line"] == b["line"] else None
-        usable = HG.usable_chance(p, pb)
-        fair = HG.cash_out_fair(b["stake"], b["price"], usable)
+        fair = HG.cash_out_fair(b["stake"], b["price"], p)  # same fair number as the exit plan: table chance times payout
         tot += fair
         if (need <= 0 and b["side"] == "over") or (need < 0 and b["side"] == "under"):
             line = f"Your ${b['stake']:g} {b['side']} {b['line']:g} at {fmt_price(b['price'])} has already {'won' if b['side'] == 'over' else 'lost'}."
