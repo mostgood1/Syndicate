@@ -34,3 +34,11 @@ def test_womens_games_use_quarters_their_own_table_and_say_so():
 def test_women_overtime_and_first_half_only_requests_are_answered_plainly():
     s = text(NC.reply("what about this game", None, wgame(period=5, clock=200), {}, MODEL, NOW))
     assert "overtime" in s.lower()
+
+
+def test_nba_teams_found_by_nickname_or_city():
+    from syndicate.features.scenario import ncaab_talk as NC
+    games = [{"home": "Toronto Raptors", "away": "New Orleans Pelicans", "nba": True},
+             {"home": "Boston Celtics", "away": "Cleveland Cavaliers", "nba": True}]
+    assert [g["home"] for g in NC.find_games("what about this game Pelicans Raptors", games)] == ["Toronto Raptors"]
+    assert [g["home"] for g in NC.find_games("cleveland total", games)] == ["Boston Celtics"]

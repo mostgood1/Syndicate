@@ -36,6 +36,8 @@ def find_games(text: str, games: list[dict]) -> list[dict]:
             full = " ".join(ws)
             if full and f" {full} " in t:
                 hits += 2
+            elif g.get("nba") and ws and (f" {ws[-1]} " in t or (len(ws) > 1 and f" {' '.join(ws[:-1])} " in t)):
+                hits += 1  # pros go by nickname or city ("Raptors", "Toronto")
             elif any(f" {w} " in t for w in ws[:-1] or ws) and ws:
                 hits += 1
         if hits:

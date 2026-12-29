@@ -13,14 +13,19 @@ import build_wncaab_spots as B  # noqa: E402
 from syndicate.features.scenario import ncaab_totals as NT  # noqa: E402
 
 
+GAME = 2400
+CLOCKS = range(2040, 120, -180)
+NBA = False
+
+
 def items(test, spots):
     out = []
     for g in test:
         tot = g["final_home"] + g["final_away"]
-        for sec in range(2040, 120, -180):
-            e, h, a = B.state_at(g["tl"], 2400 - sec)
-            score, mg, el = h + a, abs(h - a), 40 - sec / 60
-            base = NT.spots_chance_over(spots, sec / 60, mg, score, el, score + 30)
+        for sec in CLOCKS:
+            e, h, a = B.state_at(g["tl"], GAME - sec)
+            score, mg, el = h + a, abs(h - a), GAME / 60 - sec / 60
+            base = NT.spots_chance_over(spots, sec / 60, mg, score, el, score + (110 if NBA else 30))
             if not base:
                 continue
             fair = round((score + base["mean_to_go"]) * 2) / 2
@@ -31,13 +36,22 @@ def items(test, spots):
     return out
 
 
+def build(gs):
+    if NBA:
+        return B.build(B.rows_of(gs, list(range(2760, 0, -60)), 2880), 48.0, 46.0, 2.0, 280)
+    return B.build(B.rows_of(gs))
+
+
 def main():
-    games = [json.loads(l) for l in open(sys.argv[1])]
+    global GAME, CLOCKS, NBA
+    games = [json.loads(l) for f in sys.argv[1:] if not f.startswith("--") for l in open(f)]
+    if "--nba" in sys.argv:
+        GAME, CLOCKS, NBA = 2880, range(2760, 120, -180), True
     a = [g for g in games if int(g["id"]) % 2 == 0]
     b = [g for g in games if int(g["id"]) % 2 == 1]
     print("games", len(games), "overtime", sum(g["ot"] for g in games))
-    C.report("W-D. HELD OUT: table from %d games, tested on %d others" % (len(a), len(b)), items(b, B.build(B.rows_of(a))))
-    C.report("W-E. the other direction: table from %d games, tested on %d others" % (len(b), len(a)), items(a, B.build(B.rows_of(b))))
+    C.report("W-D. HELD OUT: table from %d games, tested on %d others" % (len(a), len(b)), items(b, build(a)))
+    C.report("W-E. the other direction: table from %d games, tested on %d others" % (len(b), len(a)), items(a, build(b)))
 
 
 if __name__ == "__main__":

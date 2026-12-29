@@ -549,7 +549,11 @@ def _nba_total_text(text: str | None, state: dict | None) -> bool:
     """A game-total question about an NBA game that is on now (not a player prop or a ticket)."""
     if (state or {}).get("sport") == "ncaab_live" and (state or {}).get("nba"):
         return True
-    return bool(text and NBA_TOTAL_RE.search(text) and _is_nba_message(text, state))
+    if not (text and NBA_TOTAL_RE.search(text)):
+        return False
+    from syndicate.features.scenario import ncaab_talk as NC
+    live = [g for g in _nba_totals_box_games() if g.get("state") == "in" and not g.get("final")]
+    return bool(NC.find_games(text, live))
 
 
 def _nba_totals_box_games() -> list[dict]:

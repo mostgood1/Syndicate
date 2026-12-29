@@ -345,14 +345,20 @@ def table_blocks(c: dict, bets: list[dict], protect: dict | None, stakes=(50, 10
     return lines
 
 
-WOMEN_CAVEAT = "Women's table: built from 777 regulation games with no overtime, while books settle overtime, so overs are rated a little low and unders a little high (a point or two near the line)."
+SMALL_TABLE_GAMES = 2500
+SMALL_TABLE_CAVEAT = "This table rests on about 1,700 past NBA games (two seasons), and in the check, halves of it differed from what happened by up to 3 points in the middle chances, so treat these chances as a little rough."
+
+
+def small_table_note(g: dict) -> list[dict]:
+    if not g.get("nba"):
+        return []
+    sp = NT.load_spots(NSPOTS) or {}
+    return [{"type": "text", "text": SMALL_TABLE_CAVEAT}] if int(sp.get("games") or 0) < SMALL_TABLE_GAMES else []
 
 
 def status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
     out = _status_blocks(g, st, lts, model, now)
-    if g.get("women") and out:
-        out.append({"type": "text", "text": WOMEN_CAVEAT})
-    return out
+    return out + (small_table_note(g) if out else [])
 
 
 def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
@@ -410,9 +416,7 @@ def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
 
 def assess_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
     out = _assess_blocks(g, st, lts, model, now)
-    if g.get("women") and out:
-        out.append({"type": "text", "text": WOMEN_CAVEAT})
-    return out
+    return out + (small_table_note(g) if out else [])
 
 
 def _assess_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
@@ -441,11 +445,12 @@ def stretch_lines(g: dict, c: dict, px: dict | None, model: dict | None) -> list
         for name, f in (("a slow", 0.8), ("the current", 1.0), ("a fast", 1.2)):
             g2 = advance(g, 180)
             add = rate * f * 3
-            g2["home_pts"] = float(g.get("home_pts") or 0) + add
+            g2["home_pts"] = float(g.get("home_pts") or 0) + add / 2  # split evenly so the lead (and its table band) does not move
+            g2["away_pts"] = float(g.get("away_pts") or 0) + add / 2
             c2 = calc(g2, model)
             if isinstance(c2, str):
                 continue
-            parts.append(f"{name} pace ({rate * f:.1f} a minute) leaves {c2['score']:.0f} points with {clock_txt(c2['gmins'])} left in the game, the over at {px['line']:g} then {pct(p_over(c2, px['line']))}")
+            parts.append(f"{name} pace ({rate * f:.1f} a minute) puts {c2['score']:.0f} points on the board with {clock_txt(c2['gmins'])} left in the game, the over at {px['line']:g} then {pct(p_over(c2, px['line']))}")
         if parts:
             out.append("Three minutes ahead: " + "; ".join(parts) + ".")
     if px:
