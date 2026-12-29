@@ -11,7 +11,7 @@ A status is `confirmed` only when BOTH sources list the same status for the play
 null until ESPN has announced them for that game (about 90 minutes before kickoff), a list afterwards.
 
     python scripts/build_nfl_game_status.py --out <data root>/scenario/nfl_status.json
-Refresh every 20 minutes (see the PR); a reader should treat `built` older than 3 hours as missing. Requests are paced (1.5 s) and the
+Refresh every 20 minutes, or run with --watch: every 5 minutes from 100 minutes before a kickoff until it; a reader should treat `built` older than 3 hours as missing. Requests are paced (1.5 s) and the
 National Weather Service forecasts are cached for 60 minutes and the rosters for 6 hours in --cache-dir.
 """
 from __future__ import annotations
@@ -81,13 +81,40 @@ def espn_status(x: dict) -> tuple[str | None, str | None, bool]:
     return None, None, False
 
 
+def apply_inactive_override(row: dict, announced: bool) -> dict:
+    """A player the week's report lists Questionable or Doubtful who is NOT on the game's announced inactive list is playing: the list beats the report."""
+    if announced and row.get("list") == "report" and row.get("status") in ("Questionable", "Doubtful") and not row.get("inactive"):
+        return {**row, "status": "Active", "report_status": row["status"], "active_per_inactives": True}
+    return row
+
+
+NEAR_KICKOFF_S = 100 * 60       # from this long before a kickoff...
+WATCH_PAUSE_S = 300             # ...rebuild every 5 minutes until the kickoff (the official inactive list arrives about 90 minutes before)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--cache-dir", type=Path, default=None, help="default: next to --out")
     ap.add_argument("--now", help="ISO UTC time to build as of (tests / the proof); default now")
     ap.add_argument("--no-weather", action="store_true")
+    ap.add_argument("--watch", action="store_true", help="after each build, if a game kicks off within 100 minutes, wait 5 minutes and build again until the kickoff (at most 3 hours); otherwise one build and exit")
     a = ap.parse_args(argv)
+    if not a.watch:
+        return build_once(a)
+    t0 = time.time()
+    while True:
+        rc = build_once(a)
+        doc = json.loads(a.out.read_text())
+        now = datetime.now(timezone.utc)
+        near = any(-120 <= (datetime.fromisoformat(g["kickoff_utc"].replace("Z", "+00:00")) - now).total_seconds() <= NEAR_KICKOFF_S
+                   for g in (doc.get("games") or {}).values() if g.get("game_status") == "STATUS_SCHEDULED")
+        if not near or time.time() - t0 > 3 * 3600:
+            return rc
+        time.sleep(WATCH_PAUSE_S)
+
+
+def build_once(a) -> int:
     now = datetime.fromisoformat(a.now.replace("Z", "+00:00")) if a.now else datetime.now(timezone.utc)
     cdir = a.cache_dir or a.out.parent / ".nfl_status_cache"
     # schedule
@@ -169,8 +196,11 @@ def main(argv=None) -> int:
                 if m["list"] == "report" and m["espn"] is None and m["nflverse"] is None:
                     continue
                 status = m["espn"] or m["nflverse"]
-                out.append(dict(name=m["name"], pos=m["pos"], status=status, list=m["list"], confirmed=bool(m["espn"] and m["nflverse"] and m["espn"] == m["nflverse"]),
-                                nflverse=m["nflverse"], espn=m["espn"], injury=m["injury"], inactive=m["inactive"] or None, as_of=m["as_of"]))
+                row = dict(name=m["name"], pos=m["pos"], status=status, list=m["list"], confirmed=bool(m["espn"] and m["nflverse"] and m["espn"] == m["nflverse"]),
+                           nflverse=m["nflverse"], espn=m["espn"], injury=m["injury"], inactive=m["inactive"] or None, as_of=m["as_of"])
+                # the game-day inactive list beats the week's report: a player listed Questionable or Doubtful who is NOT on the announced inactive list is playing
+                row = apply_inactive_override(row, bool(inactive_names))
+                out.append(row)
             out.sort(key=lambda z: (z["list"], z["status"] or "", z["name"] or ""))
             announced = bool(inactive_names)
             teams[abbr] = dict(injuries=out, inactives=sorted(set(inactive_names)) if announced else None,

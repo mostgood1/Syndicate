@@ -150,3 +150,60 @@ def per_minute(model: dict, context: str, mins_left: float, margin: float, bonus
         return None
     span = (mins_left + 1.0) - max(MIN_MIN_LEFT, mins_left - 1.0)
     return (a["mean"] - b["mean"]) / span if span > 0 else None
+
+
+# ---- empirical second-half spots: the share of past games at this clock, lead and points needed (no curve) ----
+SPOTS_FILE = Path(__file__).with_name("ncaab_spots_v1.json")
+_SPOTS: dict = {}
+
+
+def load_spots(path: Path | str | None = None) -> dict | None:
+    p = Path(path) if path else SPOTS_FILE
+    key = str(p)
+    if key not in _SPOTS:
+        try:
+            _SPOTS[key] = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _SPOTS[key] = None
+    return _SPOTS[key]
+
+
+USE_PACE = False   # the pace move did not improve the held-out score (Brier 0.1617 with it, 0.1615 without; close games 0.1868 vs 0.1856), so it is off
+
+
+def _cell_p(cell: dict, band_need: float, rate: float, cell_mins: float, slide: float = 0.0) -> tuple[float, float]:
+    """(chance of more than `band_need` points still to come, expected points to come) in one table cell. `slide` moves the cell's games to the live clock
+    (the points still to come at the live clock minus this cell's mean), so two clocks blend as one distribution, not two."""
+    shift = slide
+    if USE_PACE:
+        shift += max(-PACE_CLAMP, min(PACE_CLAMP, cell["b"] * (rate * cell_mins - cell["co"])))
+    t = band_need - shift
+    k = int(math.floor(t)) + 1
+    hist = cell["hist"]
+    over = sum(hist[max(k, 0):]) / cell["n"] if k <= len(hist) - 1 else 0.0
+    return over, cell["mean"] + shift
+
+
+def spots_chance_over(spots: dict | None, mins_left: float, margin: float, score_now: float, elapsed: float, line: float) -> dict | None:
+    """Share of past games, at the two table clocks around this one and this lead band, that finished above the line: {p, n, mean_to_go}. The two clocks are slid to the live
+    clock by the gap between their means (points still to come fall about 6 a minute) and averaged by distance. None when the table does not cover the spot
+    (first half, more than 10:00 or under 1:00 left, or a lead band with fewer than 30 games)."""
+    if not spots or elapsed < spots.get("min_elapsed", 20.0) - 1e-9 or mins_left > spots.get("max_mins", 10.0) or mins_left < MIN_MIN_LEFT:
+        return None
+    clocks = sorted(int(k) for k in spots["cells"])
+    sec = mins_left * 60.0
+    lo = max((c for c in clocks if c <= sec), default=None)
+    hi = min((c for c in clocks if c >= sec), default=None)
+    band = margin_band(margin)
+    if lo is None or hi is None:
+        return None
+    rate = score_now / elapsed if elapsed > 0 else 0.0
+    cl = spots["cells"].get(str(lo), {}).get(band)
+    ch = spots["cells"].get(str(hi), {}).get(band)
+    if not cl or not ch:
+        return None
+    w = 0.0 if hi == lo else (sec - lo) / (hi - lo)
+    live_mean = cl["mean"] + (ch["mean"] - cl["mean"]) * w
+    p1, m1 = _cell_p(cl, line - score_now, rate, lo / 60.0, live_mean - cl["mean"])
+    p2, m2 = _cell_p(ch, line - score_now, rate, hi / 60.0, live_mean - ch["mean"])
+    return {"p": p1 + (p2 - p1) * w, "n": min(cl["n"], ch["n"]), "mean_to_go": live_mean, "clock": sec}

@@ -27,6 +27,8 @@ LIVE_WINDOW_S = 120.0
 TAIL_BYTES = 6_000_000
 PROBE_TAIL_BYTES = 8_000_000
 ENV = "SYNDICATE_COLLEGE_LIVE_LINES"
+NBA = False
+FOLDER, OUTNAME = "ncaab_source", "live_total_lines_ncaab.json"      # --women switches these to the women's folder and file
 
 
 def enabled() -> bool:
@@ -206,13 +208,20 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
     et = now.astimezone(ZoneInfo("America/New_York")).date()
     days = [(et + timedelta(days=k)).isoformat() for k in (-1, 0, 1)]
     sbs = []
-    for d in days:
+    if NBA:
+        # the NBA has no saved scoreboard folder: the live box (ESPN ids with team names) is the id list
         try:
-            sbs.append(json.loads((root / "ncaab_source" / "data" / "scoreboard" / f"scoreboard_{d}.json").read_text(encoding="utf-8")))
+            lb = json.loads((root / "scenario" / "live_box_nba.json").read_text(encoding="utf-8"))
+            sbs.append({"games": [{"event_id": eid, "home": {"name": g["home"]}, "away": {"name": g["away"]}} for eid, g in (lb.get("games") or {}).items() if g.get("home") and g.get("away")]})
+        except (OSError, ValueError):
+            pass
+    for d in ([] if NBA else days):
+        try:
+            sbs.append(json.loads((root / FOLDER / "data" / "scoreboard" / f"scoreboard_{d}.json").read_text(encoding="utf-8")))
         except (OSError, ValueError):
             pass
     names = name_map(sbs, keyfn)
-    qdir = root / "ncaab_source" / "tracking" / "book_quotes"
+    qdir = root / FOLDER / "tracking" / "book_quotes"
     fleet_lines: list[str] = []
     for d in days[:2]:
         fleet_lines += tail_lines(qdir / f"{d}.jsonl", TAIL_BYTES)
@@ -221,7 +230,7 @@ def one_pass(root: Path, probe_dir: Path | None, keyfn=key) -> int:
         probe_lines += tail_lines(p, PROBE_TAIL_BYTES)
     games, skipped = build(list(fleet_quotes(fleet_lines)) + list(probe_quotes(probe_lines)), names, time.time(), keyfn)
     doc = {"updated": now.isoformat(timespec="seconds"), "source": "fleet book_quotes log" + (" + probe recordings" if probe_lines else ""), "games": games, "skipped": skipped}
-    out = root / "scenario" / "live_total_lines_ncaab.json"
+    out = root / "scenario" / OUTNAME
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
@@ -236,7 +245,14 @@ def main() -> int:
     ap.add_argument("--normalize-names", action="store_true", help="opt-in looser name key (St at the start = Saint, elsewhere State; punctuation dropped; a checked alias list); measured 93% vs 58% matched on 12-08..12-21 quote games; default is the exact rule")
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--loop", type=int, default=0)
+    ap.add_argument("--nba", action="store_true", help="NBA games (nba_source quotes; ids and names from scenario/live_box_nba.json) into live_total_lines_nba.json")
+    ap.add_argument("--women", action="store_true", help="the women's folder (wncaab_source) and file live_total_lines_wncaab.json")
     a = ap.parse_args()
+    global FOLDER, OUTNAME, NBA
+    if a.women:
+        FOLDER, OUTNAME = "wncaab_source", "live_total_lines_wncaab.json"
+    if a.nba:
+        FOLDER, OUTNAME, NBA = "nba_source", "live_total_lines_nba.json", True
     if not enabled():
         print(f"{ENV} is not set: nothing written (default off).")
         return 0

@@ -131,7 +131,7 @@ def _root(tmp_path, on=True):
     g.pop("event_id")
     (sc / "live_box_ncaab.json").write_text(json.dumps({"updated": iso(), "games": {"401": g}}))
     at = iso(10)
-    (sc / "live_total_lines.json").write_text(json.dumps({"updated": iso(), "games": {"401": {"g": {"line": 150.5, "fresh": True, "at": at, "book": "draftkings", "over": -110, "under": -110,
+    (sc / "live_total_lines_ncaab.json").write_text(json.dumps({"updated": iso(), "games": {"401": {"g": {"line": 150.5, "fresh": True, "at": at, "book": "draftkings", "over": -110, "under": -110,
                                                                                                     "books": [{"book": "draftkings", "line": 150.5, "over": -110, "under": -110, "at": at}]}}}}))
     if on:
         (sc / "ask_ncaab.json").write_text('{"on": true}')
