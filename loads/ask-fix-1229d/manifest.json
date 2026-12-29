@@ -58,7 +58,7 @@
     },
     {
       "path": "syndicate/blueprints/scenario.py",
-      "new_sha256": "9d914a8de6dd1686d560c71a0f71b06aad820577566a545b448f2076e789c3ed",
+      "new_sha256": "833fbf23a503047e68c5579777614dcc6774ad1784163bca84e38f4a590019df",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -469,7 +469,7 @@
     },
     {
       "path": "syndicate/static/scenario/ask.js",
-      "new_sha256": "da316f711dde7deaef61c7663c472ffeb42541086f38db619a826aea9819058b",
+      "new_sha256": "cbe965b27710b749c24c51c3cad15882677bb4750fe0873c63543a5d75b9ae85",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -485,7 +485,7 @@
     },
     {
       "path": "syndicate/static/scenario/scenario.css",
-      "new_sha256": "d8e3a719f22c5eb111e3279df937a7dcee8d21ce506f0b24941debe8839c9094",
+      "new_sha256": "32435770f9093575669dec7b98940ca9995ecc368cc6df5aa03bc311ddd8e65c",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -499,7 +499,7 @@
     },
     {
       "path": "syndicate/static/scenario/scenario.js",
-      "new_sha256": "477f92c9161e6573fce8d07af309804b11b1192284c85007ea8a9ec754874a93",
+      "new_sha256": "51fbc17d2d8c18c18bb67e43532532b563055852fdd790ab35de125939898930",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -902,7 +902,7 @@
     },
     {
       "path": "syndicate/features/scenario/ncaab_talk.py",
-      "new_sha256": "3e4774e4a4e2b69a56ae336c50a7796e4d5fa6575bfab28020f2fe244e3d3559",
+      "new_sha256": "aa4ec127b6b8c13112cac04190cb9080658d6a335eb98f55b71e20050d5d9eb1",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -1122,7 +1122,19 @@
     },
     {
       "path": "syndicate/features/scenario/slate.py",
-      "new_sha256": "2ab6a4efdf70c457773e93f14f1d07e7b4c27ffc7e037467996f586b700d1045",
+      "new_sha256": "d2b564f31bc8dbc688db42469bcc68e67147bc2c439ae3f12d2e8b7d6874d3f2",
+      "live_sha256": "absent",
+      "worker_imported": true,
+      "worker_roles": [
+        "scripts/run_live_odds_refresh_worker.py",
+        "scripts/run_refresh_worker.py"
+      ],
+      "worker_reason": "Reached by workers only because syndicate.app imports the page blueprints at start-up. Display and record-only code: every new feature (funnel, bet logging, stage alerts) is off unless its own switch file or variable is set. The proof test imports the page blueprints in a fresh interpreter under worker settings and checks that no data file is opened, nothing is written and the import stays small. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle. Ask option A (the book chance as the main number, legs picked on football reasons) is ON by default in the page code, display only, switch scenario/ask_book_first.json; the recorder script is not part of this bundle.",
+      "worker_test": "tests/test_load_pages_1225_worker_safety.py::test_importing_the_page_blueprints_is_cheap_and_side_effect_free"
+    },
+    {
+      "path": "syndicate/features/scenario/slate_bet.py",
+      "new_sha256": "894b9b5b9d9b26e8020f3aa81ae9cae08727c827c70024f4353041bd93fb48fc",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [

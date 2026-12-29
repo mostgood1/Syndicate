@@ -152,3 +152,10 @@ details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns:
 .cp-books th, .cp-books td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .cp-books tr.fan td { color: var(--accent2); font-weight: 700; }
 .cp-more summary { cursor: pointer; color: var(--accent2); padding: 6px 0; }
+.cp-rows { margin: 6px 0; }
+.cp-row { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.cp-rl { font-weight: 800; color: var(--accent2); }
+.cp-rt { line-height: 1.35; }
+.cp button.cp-save { margin-top: 8px; width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid var(--accent); background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; font-weight: 800; }
+.cp button.cp-save.off { opacity: 0.45; }
+.cp-mybet { border-top: 1px solid var(--line); padding: 8px 0; }

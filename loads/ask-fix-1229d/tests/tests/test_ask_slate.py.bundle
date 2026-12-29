@@ -108,3 +108,48 @@ def test_card_endpoint_follows_the_men_switch(client, tmp_path):
     (tmp_path / "scenario" / "ask_ncaab.json").write_text('{"on": true}')
     j = client.get("/api/ask/card?league=ncaamb&id=1").get_json()
     assert j["enabled"] and j["available"] and j["away"] == "Virginia Cavaliers"
+
+
+def _bet_root(tmp_path, period=1, clock=600.0, with_books=True):
+    import time as _t
+    now = _t.time()
+    g = _live(period=period, clock_seconds=clock, home_pts=20, away_pts=18)
+    bk = [{"book": "fanatics", "line": 71.5, "over": -110, "under": -110, "at": ISO(now - 10), "live": True}]
+    seg = lambda ln, b: {"line": ln, "fresh": True, "at": ISO(now - 10), "books": [dict(b, line=ln)]}  # noqa: E731
+    lines = {"games": {"1": {"h1": seg(71.5, bk[0]), "g": seg(141.5, bk[0])}}} if with_books else {"games": {}}
+    _write(tmp_path, {"games": {"1": g}}, lines)
+    (tmp_path / "scenario" / "ask_ncaab.json").write_text('{"on": true}')
+    import shutil
+    shutil.copy("syndicate/features/scenario/ncaab_totals_model_v1.json", tmp_path / "scenario" / "ncaab_totals_model.json")
+
+
+def test_card_bet_is_a_preview_with_four_labelled_rows_for_a_first_half_over(client, tmp_path):
+    _bet_root(tmp_path)
+    j = client.get("/api/ask/card_bet?league=ncaamb&id=1&seg=h1&side=over&line=71.5&price=-110&stake=50").get_json()
+    assert j["available"]
+    assert [r["label"] for r in j["rows"]] == ["Chance", "Needs", "Fair cash-out", "Hedge"]
+    assert "not a bet call" in j["rows"][0]["text"] and "$50" not in j["rows"][1]["text"]
+    assert not any("Saved:" in d for d in j["details"])
+    assert not (tmp_path / "scenario" / "ask_bets.json").exists()
+
+
+def test_card_bet_without_a_stake_shows_chance_and_needs_and_asks_for_a_stake(client, tmp_path):
+    _bet_root(tmp_path)
+    j = client.get("/api/ask/card_bet?league=ncaamb&id=1&seg=h1&side=over&line=71.5&price=-110").get_json()
+    rows = {r["label"]: r["text"] for r in j["rows"]}
+    assert "pick a stake" in rows["Fair cash-out"] and "pick a stake" in rows["Hedge"] and rows["Chance"].startswith("about")
+
+
+def test_card_bet_with_no_live_prices_gives_no_chance_and_no_cash_out(client, tmp_path):
+    _bet_root(tmp_path, with_books=False)
+    j = client.get("/api/ask/card_bet?league=ncaamb&id=1&seg=g&side=under&line=141.5&price=-110&stake=50").get_json()
+    rows = {r["label"]: r["text"] for r in j["rows"]}
+    assert rows["Chance"].startswith("none shown") and "not given" in rows["Fair cash-out"]
+
+
+def test_card_bet_is_off_with_the_switch_and_for_a_game_not_live(client, tmp_path):
+    _bet_root(tmp_path)
+    (tmp_path / "scenario" / "ask_ncaab.json").write_text('{"on": false}')
+    assert client.get("/api/ask/card_bet?league=ncaamb&id=1&seg=g&side=under&line=141.5").get_json()["enabled"] is False
+    (tmp_path / "scenario" / "ask_ncaab.json").write_text('{"on": true}')
+    assert client.get("/api/ask/card_bet?league=ncaamb&id=zzz&seg=g&side=under&line=141.5").get_json()["available"] is False
