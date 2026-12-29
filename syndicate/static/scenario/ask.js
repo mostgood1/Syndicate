@@ -274,7 +274,7 @@
     if (q.stale) return (q.fanatics ? "Fanatics" : "Another book (not Fanatics)") + " total is " + ageShort(q.age_s) + ": not shown";
     return (q.fanatics ? "Fanatics total " : "No Fanatics total; " + (q.book || "another book") + " (not Fanatics) total ") + q.line + " (over " + fmtP(q.over) + ", under " + fmtP(q.under) + ")" + (q.age_s != null ? ", " + ageShort(q.age_s) : "");
   }
-  var CP_FLAG_RANK = { qualifies: 0, fails_fanatics: 1, close: 2 };
+  var CP_FLAG_RANK = { qualifies: 0, weaker: 1, fails_fanatics: 2, close: 3 };
   function cpFlag(fl, full) {
     if (!fl) return null;
     var d = el("div", "cp-flag cp-flag-" + fl.state); d.appendChild(el("div", "cp-flag-t", fl.title));

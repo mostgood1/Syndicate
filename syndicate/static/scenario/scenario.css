@@ -166,3 +166,4 @@ details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns:
 .cp-flag-qualifies .cp-flag-t { color: var(--accent2); }
 .cp-flag-fails_fanatics { border-color: #c9a24a; background: rgba(201, 162, 74, 0.1); }
 .cp-flag-close { opacity: 0.85; border-style: dashed; }
+.cp-flag-weaker { border-color: var(--accent); background: rgba(80, 220, 190, 0.05); border-style: dashed; }

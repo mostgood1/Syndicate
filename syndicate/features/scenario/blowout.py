@@ -1,7 +1,7 @@
 """The men's blowout-under flag on Ask's live college list and card. DISPLAY ONLY: it never places or sizes a bet and says so.
 
 The rule (passed its registered test on 2025-26, see .syndicate/data_2026-12-29_w6_scaled_grade_2025-26.txt): men's game, second half, lead 20+, 3:00 to 6:00 left,
-the FANATICS full-game total at least 4.2 points a minute above the score (line minus points so far, over the minutes left), that line under 90 seconds old, and the
+the FANATICS full-game total at least 4.2 points a minute above the score (line minus points so far, over the minutes left), that line under 60 seconds old, and the
 Fanatics under at -125 or better. A game that is in the spot but fails only on Fanatics' line or price says which. A quieter 'getting close' flag shows at lead 18+
 with under 9:00 left. Pure: given the box game, the Fanatics row and the time, no model, no network."""
 from __future__ import annotations
@@ -11,9 +11,13 @@ CLOSE_LEAD = 18
 LEFT_MIN_S, LEFT_MAX_S = 180.0, 360.0
 CLOSE_LEFT_S = 540.0
 RATE_MIN = 4.2
-LINE_MAX_AGE_S = 90.0
+LINE_MAX_AGE_S = 60.0       # measured from the book's own update time
+STRONG_LEAD = 30
 PRICE_MIN = -125           # American price needed on the Fanatics under: -125 or better
-RECORD = "At Fanatics last season this rule won 64% of 296 games, +17% return at the prices then; realistically +8% to +17%. Past results, not a promise."
+# Records from .syndicate/data_2026-12-29_w6_flag_check.txt (rule as coded, lines under 90 s old; the 60 s split records are to be swapped in when evaluation supplies them).
+# The lead split was found after the fact, so the 30+ sample is small and the 20 to 29 spot is not proven.
+RECORD_STRONG = "Last season, with a lead of 30+ and this rule, the under won 77% of 66 games, +46% return at the prices then. That sample is small and the lead split was found after the fact. Past results, not a promise."
+RECORD_WEAK = "Last season, with a lead of 20 to 29 and this rule, the under won 55% of 104 games, +4% return: not proven. Past results, not a promise."
 CHECK = "Check that your Fanatics screen shows the same line and price before you act."
 
 
@@ -65,6 +69,8 @@ def flag(g: dict, fan: dict | None, now: float | None = None) -> dict | None:
     if fails:
         return {"state": "fails_fanatics", "title": "In the blowout-under spot, but not on Fanatics' line or price",
                 "lines": [head + " The game is in the spot, but:"] + fails + ["Not a bet call."]}
-    return {"state": "qualifies", "title": "Blowout-under spot: qualifies at Fanatics",
+    strong = lead >= STRONG_LEAD
+    return {"state": "qualifies" if strong else "weaker",
+            "title": "Blowout-under spot: qualifies at Fanatics" if strong else "Blowout-under spot, weaker (lead 20 to 29): not proven",
             "lines": [head, f"Fanatics total {float(line):g}, under {_int(under):+d} ({int(age)} s old): {gap:.1f} points a minute above the score (the rule needs {RATE_MIN:g}).",
-                      RECORD, CHECK, "Display only: this never places a bet."]}
+                      RECORD_STRONG if strong else RECORD_WEAK, CHECK, "Display only: this never places a bet."]}

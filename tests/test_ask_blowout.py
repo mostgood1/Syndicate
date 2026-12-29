@@ -2,31 +2,36 @@
 from syndicate.features.scenario import blowout as BO
 
 
-def g(home=80, away=58, left=270.0, period=2, **kw):
+def g(home=88, away=58, left=270.0, period=2, **kw):
     d = {"home": "Houston", "away": "Corpus Christi", "home_pts": home, "away_pts": away, "period": period, "clock_seconds": left, "state": "in", "final": False}
     d.update(kw)
     return d
 
 
-def fan(line=160.5, under=-115, age=30):
+def fan(line=170.5, under=-115, age=30):
     return {"line": line, "over": -105, "under": under, "age_s": age}
 
 
 def test_qualifies_only_when_every_part_of_the_rule_holds():
-    f = BO.flag(g(), fan())             # 138 pts, 4.5 min left: (160.5-138)/4.5 = 5.0 a minute
-    assert f["state"] == "qualifies" and "64%" in " ".join(f["lines"]) and "Check that your Fanatics screen" in " ".join(f["lines"]) and "never places a bet" in " ".join(f["lines"])
+    f = BO.flag(g(), fan())             # lead 30, 146 pts, 4.5 min left: (170.5-146)/4.5 = 5.4 a minute
+    assert f["state"] == "qualifies" and "77% of 66" in " ".join(f["lines"]) and "small" in " ".join(f["lines"]) and "Check that your Fanatics screen" in " ".join(f["lines"]) and "never places a bet" in " ".join(f["lines"])
 
 
 def test_each_fanatics_failure_is_named_when_the_game_is_in_the_spot():
-    for fr, word in ((None, "no live total"), (fan(age=120), "too old"), (fan(line=150.5), "only"), (fan(under=-135), "-135"), (fan(line=None), "no live total")):
+    for fr, word in ((None, "no live total"), (fan(age=75), "too old"), (fan(line=158.5), "only"), (fan(under=-135), "-135"), (fan(line=None), "no live total")):
         f = BO.flag(g(), fr)
         assert f["state"] == "fails_fanatics" and word in " ".join(f["lines"]), (fr, f)
     assert BO.flag(g(), fan(under=-125))["state"] == "qualifies" and BO.flag(g(), fan(under=100))["state"] == "qualifies"
 
 
+def test_a_lead_of_20_to_29_is_a_weaker_not_proven_state_with_its_own_record():
+    f = BO.flag(g(home=84, away=58), fan(line=165.5))      # lead 26
+    assert f["state"] == "weaker" and "not proven" in f["title"] and "55% of 104" in " ".join(f["lines"])
+
+
 def test_rule_edges_lead_and_time_and_half():
     assert BO.flag(g(home=77, away=58), fan(line=157.5))["state"] == "close"       # lead 19: only the quieter flag
-    assert BO.flag(g(left=190), fan())["state"] == "qualifies" and BO.flag(g(left=360), fan(line=170.5))["state"] == "qualifies"
+    assert BO.flag(g(left=190), fan())["state"] == "qualifies" and BO.flag(g(left=360), fan(line=186.5))["state"] == "qualifies"
     assert BO.flag(g(left=370), fan())["state"] == "close" and BO.flag(g(left=170), fan())["state"] == "close"
     assert BO.flag(g(period=1), fan()) is None and BO.flag(g(period=3), fan()) is None
     assert BO.flag(g(left=600.0), fan()) is None and BO.flag(g(home=70, away=60), fan()) is None
@@ -46,7 +51,7 @@ def test_list_and_card_carry_the_flag_from_the_fanatics_row_only(tmp_path):
     now = time.time()
     iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(t))  # noqa: E731
     (tmp_path / "scenario").mkdir()
-    bk = lambda name: [{"book": name, "line": 160.5, "over": -105, "under": -115, "at": iso(now - 20), "live": True}]  # noqa: E731
+    bk = lambda name: [{"book": name, "line": 170.5, "over": -105, "under": -115, "at": iso(now - 20), "live": True}]  # noqa: E731
     box = {"games": {"1": dict(g(), event_id="1")}}
     (tmp_path / "scenario" / "live_box_ncaab.json").write_text(json.dumps(box))
     (tmp_path / "scenario" / "live_total_lines_ncaab.json").write_text(json.dumps({"games": {"1": {"g": {"books": bk("fanatics")}}}}))
