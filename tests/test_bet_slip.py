@@ -560,3 +560,32 @@ def test_apply_pick_guards_same_round_keeps_the_better_side_and_ignores_shadow_h
     assert kept == [over] and counts == {"opposite_side_already_shown": 1}
     live = {**base, "phase": "live", "side": "over", "ev_after_shrink_pct": 2.0}
     assert bs.apply_pick_guards([live], [], now=NOW + timedelta(days=2), counts={}) == [live]
+
+
+def test_pick_carries_every_books_quote_for_the_page_and_the_headline_is_unchanged():
+    """Fanatics first is DISPLAY only: the pick lists both books' own line, price and age, and the headline book, price, take-at and
+    stake are exactly what they were. `quotes` is not part of the pick id."""
+    run([live_total(dk=(-110, -110), fan=(-115, -105), dk_seen=10.0)])
+    p = slip()["picks"][0]
+    assert (p["book"], p["price"], p["other_book"]) == ("draftkings", -110, {"book": "fanatics", "price": -115})
+    by_book = {q["book"]: q for q in p["quotes"]}
+    assert set(by_book) == {"draftkings", "fanatics"}
+    assert by_book["fanatics"]["price"] == -115 and by_book["fanatics"]["line"] == 148.5
+    assert by_book["draftkings"]["seen_age_seconds"] == 10.0
+    assert "quotes" not in p["pick_id"]
+
+
+def test_no_fanatics_quote_is_absent_from_quotes_not_invented():
+    g = live_total()
+    g["cells"].pop("fanatics")
+    run([g])
+    p = slip()["picks"][0]
+    assert [q["book"] for q in p["quotes"]] == ["draftkings"] and p["other_book"] is None
+
+
+def test_page_shows_fanatics_first_and_says_no_fanatics_line():
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[1] / "syndicate" / "templates" / "bet_slip.html").read_text(encoding="utf-8")
+    assert "no Fanatics line" in html and html.index("booksHtml(p)") < html.index('<div class="action">')
+    assert html.index('row("fanatics")') < html.index('row("draftkings")')

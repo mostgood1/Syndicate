@@ -840,6 +840,11 @@ def evaluate(c: Candidate, *, date_str: str, now: datetime, unit: float, counts:
         "price": book["price"],
         "book_seen_age_seconds": book["seen_age_seconds"],
         "other_book": ({"book": alt[0]["book"], "price": alt[0]["price"]} if alt else None),
+        # DISPLAY ONLY (Amyn 2026-12-29, "Fanatics is my PRIMARY book"): every book's own quote for this exact line, so the page can
+        # show the Fanatics line, price and age first. Nothing reads this to pick, price, stake or grade: the headline book, price,
+        # take-at and stake above are unchanged, and it is not part of `_pick_id`.
+        "quotes": [{"book": q["book"], "price": q["price"], "line": q.get("line"), "seen_age_seconds": q["seen_age_seconds"]}
+                   for q in quotes],
         "take_at": decimal_to_american(bar),
         "stake_units": LEVEL_STAKE[eff_level],
         "stake_dollars": stake,
