@@ -14,3 +14,9 @@ Scripts: `scripts/basketball_hunt/` (news_counts.py, espn_box.py, news_test.py, 
 
 ## Live late-game lookups (saved to `/home/syndicate-dev/basketball_lookups/`)
 Men's 2025-26 regular season, margin 0-5 at 5:08 of the 2nd half: 1,687 games, mean 24.85 more points (OT included), P(>= 20) 0.686. Women's 2026-27 (11-03..12-21, regulation-only): second halves average 3 to 6 points MORE than first halves even after a big halftime lead; halftime lead 17-26 with 56-68 first-half points: P(total < 126.5) 0.458, P(< 129.5) 0.547 (201 games).
+
+## Stretch rules S1-S5 (prereg_2026-12-28_live_stretch_markets.md): counts, and the one DEV read
+- Men's second half (DK h2 totals, DEV 12-08..12-14, CONFIRM 12-15..12-21): 213 spots with a DK pair within 120 s. S1 (a team with 7+ fouls in H2 at 10:00 left, over): 105 (DEV 49, CONFIRM 56). DEV read: 23 wins, 26 losses, return -13.2% [-39.4, +13.5]; wrong sign, so S1 is dropped and CONFIRM is not read. S2 (10+ point run in the last 5:00, under): 18 (DEV 13, CONFIRM 5), too few.
+- NBA (ESPN play-by-play, 458 games 10-20..12-25): S3 (Q4 at 6:00, lead 20+): 98 games meet the condition, 43 priced (DEV 29, CONFIRM 14); S4: 41 meet, 16 priced (9/7); S5: 31 meet, 16 priced (10/6). None reaches 30 in CONFIRM, so none is read.
+- Deviation to note: the NBA ledger has no game-clock field, so the NBA spot uses the play-by-play clock and its wallclock stamp (the price is the first DK pair at or after that time, within 120 s). The men's spots use the ledger tick as registered.
+- Forward reading: S2 about 1.3 priced games a day (60 by about 02-12), S3 about 0.7 a day (60 by about late March), S4 and S5 about 0.25 a day (read by season end only).
