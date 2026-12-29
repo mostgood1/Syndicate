@@ -30,3 +30,6 @@ Assuming ~125 game days in the season (an assumption): DraftKings ~610 games; an
 | DraftKings, 5-min "persisted" version (x0.85) | 520 | +-7.3 | 2% / 27% / 84% |
 | best of `us` books | 1,390 | +-4.5 | 2% / 59% / 100% |
 A season separates 11% from 0% for DraftKings (84-89%) but misses a true 5% most of the time (27-31%). W1's +11% was found on this same data, so a true value nearer 5% is likely; the likeliest outcome at 5% is OPEN.
+
+## 4. Correction from the coordinator, 12-29: the 5-minute rule may use only what is known at the snapshot
+The "same line still there at the next snapshot" idea looked forward, so it is dropped. The history version of W1 (W1-H) will count a book's price only by the book's own `last_update` against the snapshot time, with the model state lined up to that update time (the later of the two, never the future). Results are reported at several age limits (30, 60, 120, 300 s); ONE limit is named as the verdict before any pull, chosen after step 1's raw file shows how old the update times usually are. Before any pull: a 20-game replay proof from 2025-26 with measured compute, run once tonight's games are off the laptop; if it fails, no purchase.
