@@ -629,7 +629,7 @@ def leg_text(leg: dict) -> str:
 
 # ---------------------------------------------------------------- the conversation
 def new_state(game: dict | None = None) -> dict:
-    return {"sport": "nfl", "game": game, "legs": [], "boost": 0.25, "book": "draftkings", "price_seen": None, "price_boosted": None, "last_leg": None, "n": 0}
+    return {"sport": "nfl", "game": game, "legs": [], "boost": 0.25, "book": "fanatics", "price_seen": None, "price_boosted": None, "last_leg": None, "n": 0}
 
 
 def pct(p: float | None) -> str:

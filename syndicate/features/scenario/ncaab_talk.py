@@ -129,6 +129,15 @@ def book_rows(lt: dict | None, line: float | None = None) -> list[dict]:
     return [b for b in (lt or {}).get("books") or [] if b.get("line") is not None and (line is None or b["line"] == line) and (b.get("age_s") is None or b["age_s"] <= 300)]
 
 
+def _is_fanatics(b: dict) -> bool:
+    return "fanatic" in str(b.get("book") or "").lower()
+
+
+def fanatics_first(rows: list[dict]) -> list[dict]:
+    """Fanatics is Amyn's primary book: its row leads, then DraftKings, then the rest in their own order."""
+    return sorted(rows, key=lambda b: 0 if _is_fanatics(b) else (1 if "draftking" in str(b.get("book") or "").lower() else 2))
+
+
 def view_blocks(g: dict, lts: dict, now: float | None = None) -> list[dict]:
     out = [{"type": "text", "text": game_line(g, now)}]
     for kind, name in (("g", "Full game"), ("h1", "First half")):
@@ -139,6 +148,9 @@ def view_blocks(g: dict, lts: dict, now: float | None = None) -> list[dict]:
         if not rows:
             out.append({"type": "text", "text": f"{name}: no fresh live line in our quotes right now."})
             continue
+        rows = fanatics_first(rows)
+        if not any(_is_fanatics(b) for b in rows):
+            out.append({"type": "text", "text": f"{name}: Fanatics has no live line in our quotes right now. The others below are NOT Fanatics, so check your Fanatics screen."})
         per = "; ".join(f"{b['book']} {b['line']:g} (o {fmt_price(b.get('over'))}, u {fmt_price(b.get('under'))}" + (f", {int(b['age_s'])} s old)" if b.get("age_s") is not None else ")") for b in rows[:5])
         out.append({"type": "text", "text": f"{name}: {per}."})
     out.append({"type": "text", "text": "College quotes can be minutes old (first-half lines about every 4 minutes, full-game lines about every 90 seconds). Say 'under 141.5 at -110, $100' and I'll price it."})
@@ -262,13 +274,21 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     rows = book_rows(lt, float(bet["line"]))
     if rows:
         key = side
-        top = sorted([b for b in rows if b.get(key) is not None], key=lambda b: -dec_of(b[key]))
-        if top:
+        priced = [b for b in rows if b.get(key) is not None]
+        fan = next((b for b in priced if _is_fanatics(b)), None)
+        top = sorted(priced, key=lambda b: -dec_of(b[key]))
+        age = lambda b: f" ({int(b['age_s'])} s old)" if b.get("age_s") is not None else ""
+        if fan:
+            msg = f"Fanatics {side} {bet['line']:g}: {fmt_price(fan[key])}{age(fan)}."
+            if top and top[0] is not fan and dec_of(top[0][key]) > dec_of(fan[key]):
+                msg += f" Better elsewhere: {fmt_price(top[0][key])} at {top[0]['book']}{age(top[0])}."
+            out.append({"type": "text", "text": msg + " Quotes reach us up to about a minute after a book posts them."})
+        elif top:
             b = top[0]
-            out.append({"type": "text", "text": f"Best price for the {side} {bet['line']:g}: {fmt_price(b[key])} at {b['book']}" + (f" ({int(b['age_s'])} s old)" if b.get("age_s") is not None else "") + ". Quotes reach us up to about a minute after a book posts them."})
+            out.append({"type": "text", "text": f"Fanatics has no live quote for this line in our data right now, so check your Fanatics screen. For comparison, {b['book']} (not Fanatics) has the {side} {bet['line']:g} at {fmt_price(b[key])}{age(b)}."})
     lt_age = (lt or {}).get("age_s")
     if lt and lt.get("line") is not None:
-        out.append({"type": "text", "text": f"Live line {lt['line']:g} ({lt.get('book') or 'books'}" + (f", {int(lt_age)} s old" if lt_age is not None else "") + ")."})
+        out.append({"type": "text", "text": f"Live line {lt['line']:g} ({lt.get('book') or 'books'}" + (f", {int(lt_age)} s old" if lt_age is not None else "") + ")." + ("" if "fanatic" in str(lt.get("book") or "").lower() else " That is not a Fanatics line; Fanatics has none fresh in our quotes.")})
     elif not rows:
         out.append({"type": "text", "text": f"I have no live book quote for this game, so I'm using the line you typed ({bet['line']:g}) and the price you give. Type the line you see if it has moved."})
     need = float(bet["line"]) - score

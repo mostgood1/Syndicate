@@ -163,3 +163,25 @@ def test_with_a_live_line_the_main_chance_is_the_book_nudged_by_the_table_and_bo
     r2 = NC.reply("I bet $100 on over 158.5 at -115. 69-63, 6:28 left", None, g, {}, M, 2000.0)
     t2 = " ".join(b.get("text", "") for b in NC.reply("where are we", r2["state"], g, {}, M, 2005.0)["blocks"])
     assert "no live line with prices" in t2 or "nudged" not in t2.split("Protection")[0]
+
+
+def _two_books(fan_u=-110, dk_u=-105):
+    rows = [{"book": "draftkings", "line": 150.5, "over": -115, "under": dk_u, "age_s": 8}, {"book": "fanatics", "line": 150.5, "over": -110, "under": fan_u, "age_s": 20}]
+    return {"g": {"line": 150.5, "fresh": True, "age_s": 8, "book": "draftkings", "books": rows}}
+
+
+def test_fanatics_leads_the_view_and_the_bet_price_and_better_elsewhere_is_only_a_comparison():
+    s = text({"blocks": NC.view_blocks(game(), _two_books(), NOW)})
+    assert s.index("fanatics 150.5") < s.index("draftkings 150.5")
+    r = NC.reply("I bet $100 on under 150.5 at -110", None, game(), _two_books(), MODEL, NOW)
+    t = text(r)
+    assert "Fanatics under 150.5: -110 (20 s old). Better elsewhere: -105 at draftkings" in t
+
+
+def test_no_fanatics_line_is_said_plainly_never_passed_off_as_fanatics():
+    lt = lines(150.5, -115, -105)
+    s = text({"blocks": NC.view_blocks(game(), lt, NOW)})
+    assert "Fanatics has no live line in our quotes" in s
+    t = text(NC.reply("I bet $100 on under 150.5 at -110", None, game(), lt, MODEL, NOW))
+    assert "Fanatics has no live quote for this line" in t and "(not Fanatics)" in t
+    assert "not a Fanatics line" in t or "Fanatics has none fresh" in t
