@@ -11,7 +11,8 @@ CLOSE_LEAD = 18
 LEFT_MIN_S, LEFT_MAX_S = 180.0, 360.0
 CLOSE_LEFT_S = 540.0
 RATE_MIN = 4.2
-LINE_MAX_AGE_S = 60.0       # measured from the book's own update time
+LINE_MAX_AGE_S = 60.0       # the book's last change must be within this of OUR check (how the rule was graded: age at the snapshot)
+CHECK_MAX_AGE_S = 70.0      # and our check itself must be this recent
 STRONG_LEAD = 30
 PRICE_MIN = -125           # American price needed on the Fanatics under: -125 or better
 # Records from .syndicate/data_2026-12-29_w6_lead_split.txt: Fanatics, last season, rule as coded (lines under 60 s old).
@@ -52,12 +53,21 @@ def flag(g: dict, fan: dict | None, now: float | None = None) -> dict | None:
     line = fan.get("line") if fan else None
     under = fan.get("under") if fan else None
     age = fan.get("age_s") if fan else None
+    seen = fan.get("seen_age_s") if fan else None
     gap = None
     if fan is None or line is None:
         fails.append("Fanatics has no live total for this game in our quotes right now.")
     else:
         gap = (float(line) - pts) / mins
-        if age is None or age >= LINE_MAX_AGE_S:
+        if fan.get("gone"):
+            fails.append("Fanatics is not offering this total in our latest check, so the number we hold is not live.")
+        elif seen is not None:           # apples to apples with the grade: last change within 60 s of our check, and our check recent
+            moved = (age - seen) if age is not None else None
+            if seen >= CHECK_MAX_AGE_S:
+                fails.append(f"Our last check of Fanatics' total is {int(seen)} s old; the rule needs under {int(CHECK_MAX_AGE_S)} s.")
+            elif moved is None or moved >= LINE_MAX_AGE_S:
+                fails.append(f"Fanatics' total last moved {'at an unknown time' if moved is None else f'{int(moved)} s before our check'}; the rule needs it moved within {int(LINE_MAX_AGE_S)} s of our check.")
+        elif age is None or age >= LINE_MAX_AGE_S:
             fails.append(f"Fanatics' total is too old to use ({'age unknown' if age is None else f'{int(age)} s'}; the rule needs under {int(LINE_MAX_AGE_S)} s).")
         if gap < RATE_MIN:
             fails.append(f"Fanatics' total {float(line):g} is only {gap:.1f} points a minute above the score; the rule needs {RATE_MIN:g}.")
@@ -72,5 +82,5 @@ def flag(g: dict, fan: dict | None, now: float | None = None) -> dict | None:
     strong = lead >= STRONG_LEAD
     return {"state": "qualifies" if strong else "weaker",
             "title": "Blowout-under spot: qualifies at Fanatics" if strong else "Blowout-under spot, weaker (lead 20 to 29): not proven",
-            "lines": [head, f"Fanatics total {float(line):g}, under {_int(under):+d} ({int(age)} s old): {gap:.1f} points a minute above the score (the rule needs {RATE_MIN:g}).",
+            "lines": [head, f"Fanatics total {float(line):g}, under {_int(under):+d} (last moved {int(age)} s ago" + (f", checked {int(seen)} s ago" if seen is not None else "") + f"): {gap:.1f} points a minute above the score (the rule needs {RATE_MIN:g}).",
                       RECORD_STRONG if strong else RECORD_WEAK, CHECK, "Display only: this never places a bet."]}

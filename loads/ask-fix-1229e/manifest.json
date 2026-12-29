@@ -58,7 +58,7 @@
     },
     {
       "path": "syndicate/blueprints/scenario.py",
-      "new_sha256": "833fbf23a503047e68c5579777614dcc6774ad1784163bca84e38f4a590019df",
+      "new_sha256": "2b8311ae5eeae152d979a894167838719ec9f1543c51262bf532beb0e481bd28",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229d"
@@ -75,6 +75,7 @@
         "5a516f7493e6b704a2ff01583d8dc14c2386f605aef02cc1d6ec13edd3d7bb62",
         "7709f0178c177b70bf9158f365123b825f0a074b0af7570fb5b255c5d199fcaa",
         "7a200a7ded8970f14a237678eaec1c67d9301dd83fab6d88a309f0c1b66f0acb",
+        "833fbf23a503047e68c5579777614dcc6774ad1784163bca84e38f4a590019df",
         "9023cf3abc831f80aacd01fe4d9cd3674db5f3b08fd03d3bacd6535e6d7b5e40",
         "985f15956aa873523b676d1eacbf6907455c20e584c95079df85dbef67693b94"
       ]
@@ -469,7 +470,7 @@
     },
     {
       "path": "syndicate/static/scenario/ask.js",
-      "new_sha256": "0ad1cc7c5a1a0b2696b6c9655bbc0968d66cd904ab30e057d319e2310dff90b5",
+      "new_sha256": "2409bbd2dbf75e5d15961b6df9b7cfaa2ddffb358b415d1c3aa3da7c5b8be1d9",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229d"
@@ -1124,7 +1125,7 @@
     },
     {
       "path": "syndicate/features/scenario/slate.py",
-      "new_sha256": "63a56af5a0b2b327690627c0e48afffeca7faaf46f3b8a8d7da401f129119092",
+      "new_sha256": "a85c0633d052efdecd9b847b02e45a8dabe4c226d72dde9edfee0944299011c4",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229d"
@@ -1158,7 +1159,7 @@
     },
     {
       "path": "syndicate/features/scenario/blowout.py",
-      "new_sha256": "80eea844a40c0cc25b46f5cc5ff4ed3532385b5262ded277258ee18e7ce36428",
+      "new_sha256": "bf1fcd65331d93a598df625e445cdcc4582e47f5d0804e24832dbc791318152b",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [

@@ -269,10 +269,18 @@
   }
   function cpBtn(label, cls, fn) { var b = el("button", cls || null, label); b.type = "button"; b.onclick = fn; return b; }
   function cpTip(g) { return g.tip ? new Date(g.tip).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "time not listed"; }
+  function ageAgo(s) { return ageShort(s).replace(" old", " ago"); }
+  // "last moved X ago, checked Y ago" when the writer records our check time; else the old single age. A book our latest pull did not list is "not offering it".
+  function cpAge(o) {
+    if (o.gone) return "not offering this total in our latest check";
+    if (o.seen_age_s != null && o.age_s != null) return "last moved " + ageAgo(o.age_s) + ", checked " + ageAgo(o.seen_age_s);
+    return o.age_s != null ? ageShort(o.age_s) : "";
+  }
   function cpQuote(q, live) {
     if (!q) return live ? "No Fanatics total in our quotes right now" : "No Fanatics total in our quotes yet";
+    if (q.gone) return (q.fanatics ? "Fanatics" : (q.book || "Another book") + " (not Fanatics)") + " is not offering a total in our latest check";
     if (q.stale) return (q.fanatics ? "Fanatics" : "Another book (not Fanatics)") + " total is " + ageShort(q.age_s) + ": not shown";
-    return (q.fanatics ? "Fanatics total " : "No Fanatics total; " + (q.book || "another book") + " (not Fanatics) total ") + q.line + " (over " + fmtP(q.over) + ", under " + fmtP(q.under) + ")" + (q.age_s != null ? ", " + ageShort(q.age_s) : "");
+    return (q.fanatics ? "Fanatics total " : "No Fanatics total; " + (q.book || "another book") + " (not Fanatics) total ") + q.line + " (over " + fmtP(q.over) + ", under " + fmtP(q.under) + ")" + (q.age_s != null ? ", " + cpAge(q) : "");
   }
   var CP_FLAG_RANK = { qualifies: 0, weaker: 1, fails_fanatics: 2, close: 3 };
   function cpFlag(fl, full) {
@@ -336,15 +344,15 @@
     keys.forEach(function (k) { var t = cpBtn(segs[k].label, k === CP.seg ? "on" : null, function () { CP.seg = k; CP.pv = null; cpPaint(); }); tabs.appendChild(t); });
     box.appendChild(tabs);
     var s = segs[CP.seg]; if (!s) return;
-    var fan = s.fanatics, f = el("div", "cp-fan");
+    var fanGone = !!(s.fanatics && s.fanatics.gone), fan = fanGone ? null : s.fanatics, f = el("div", "cp-fan");
     if (fan) {
       f.appendChild(el("div", "cp-fanlabel", "Fanatics " + s.label.toLowerCase() + " total"));
       f.appendChild(el("div", "cp-fanline", String(fan.line)));
       f.appendChild(el("div", "cp-fanprices", "Over " + fmtP(fan.over) + "     Under " + fmtP(fan.under)));
-      f.appendChild(el("div", "cp-sub", fan.age_s != null ? "Fanatics line is " + ageShort(fan.age_s) : ""));
+      f.appendChild(el("div", "cp-sub", fan.gone ? "Fanatics is not offering this total in our latest check: the number above is its last one, not live." : (fan.age_s != null ? "Fanatics: " + cpAge(fan) : "")));
     } else {
       f.appendChild(el("div", "cp-fanlabel", "Fanatics " + s.label.toLowerCase() + " total"));
-      f.appendChild(el("div", "cp-nofan", "Fanatics has no live total for this in our quotes right now."));
+      f.appendChild(el("div", "cp-nofan", fanGone ? "Fanatics is not offering this total in our latest check." : "Fanatics has no live total for this in our quotes right now."));
       f.appendChild(el("div", "cp-sub", s.books.length ? "Other books are in the table below; they are NOT Fanatics, so check your Fanatics screen." : "No book has a fresh line for this yet."));
     }
     box.appendChild(f);
@@ -398,7 +406,7 @@
     var d = el("details", "cp-books"); d.appendChild(el("summary", null, "All books for the " + s.label.toLowerCase() + " (" + s.books.length + ")"));
     if (s.books.length) {
       var t = el("table"), hr = el("tr"); ["Book", "Line", "Over", "Under", "Age"].forEach(function (h) { hr.appendChild(el("th", null, h)); }); t.appendChild(hr);
-      s.books.forEach(function (b) { var tr = el("tr", b.fanatics ? "fan" : null); [b.book, b.line, fmtP(b.over), fmtP(b.under), b.age_s != null ? ageShort(b.age_s) : ""].forEach(function (x) { tr.appendChild(el("td", null, String(x))); }); t.appendChild(tr); });
+      s.books.forEach(function (b) { var tr = el("tr", b.fanatics ? "fan" : null); [b.book, b.line, fmtP(b.over), fmtP(b.under), b.gone ? "not offering" : cpAge(b)].forEach(function (x) { tr.appendChild(el("td", null, String(x))); }); t.appendChild(tr); });
       d.appendChild(t);
     } else d.appendChild(el("div", "cp-sub", "No fresh quotes."));
     box.appendChild(d);

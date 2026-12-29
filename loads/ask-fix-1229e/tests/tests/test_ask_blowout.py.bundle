@@ -60,3 +60,14 @@ def test_list_and_card_carry_the_flag_from_the_fanatics_row_only(tmp_path):
     (tmp_path / "scenario" / "live_total_lines_ncaab.json").write_text(json.dumps({"games": {"1": {"g": {"books": bk("draftkings")}}}}))
     f = SL.build("ncaamb", tmp_path, now)["games"][0]["flag"]
     assert f["state"] == "fails_fanatics" and "no live total" in " ".join(f["lines"])
+
+
+def test_age_rule_is_last_move_within_60_s_of_our_check_and_our_check_recent_when_the_writer_records_it():
+    ok = BO.flag(g(), dict(fan(age=150), seen_age_s=30))         # moved 120 s before our check? no: 150-30 = 120 -> fails
+    assert ok["state"] == "fails_fanatics" and "before our check" in " ".join(ok["lines"])
+    q = BO.flag(g(), dict(fan(age=80), seen_age_s=30))           # moved 50 s before our check, checked 30 s ago -> qualifies even though page age is 80 s
+    assert q["state"] == "qualifies" and "checked 30 s ago" in " ".join(q["lines"])
+    old = BO.flag(g(), dict(fan(age=100), seen_age_s=75))
+    assert old["state"] == "fails_fanatics" and "last check" in " ".join(old["lines"])
+    gone = BO.flag(g(), dict(fan(age=100), seen_age_s=30, gone=True))
+    assert gone["state"] == "fails_fanatics" and "not offering" in " ".join(gone["lines"])
