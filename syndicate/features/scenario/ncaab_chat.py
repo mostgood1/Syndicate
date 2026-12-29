@@ -181,11 +181,41 @@ def emp(c: dict, line: float) -> dict | None:
     return NT.spots_chance_over(NT.load_spots(), c["mins"], c["margin"], c["score"], c["elapsed"], line)
 
 
-def p_over(c: dict, line: float) -> float:
+def p_over_raw(c: dict, line: float) -> float:
+    """The table's own chance of a final total above the line."""
     e = emp(c, line)
     if e:
         return e["p"]
     return NT.chance_over(c["score"], line, c["to_go"], c["sd"])
+
+
+def p_over(c: dict, line: float) -> float:
+    """The main chance: with a live line anchored (c["anchor"]), the book's number nudged by the table, spread over every line by scaling the table's mass above and below the live line; else the table's own."""
+    p = p_over_raw(c, line)
+    a = c.get("anchor")
+    if not a:
+        return p
+    pt, pa, L = a["pt"], a["pa"], a["line"]
+    if line >= L:
+        return min(1.0, p * pa / pt)
+    return min(1.0, pa + (p - pt) * (1 - pa) / (1 - pt))
+
+
+def with_anchor(c: dict, px: dict | None) -> dict:
+    """c with its anchor set when a live line has both prices (the book's no-vig chance is then known); else c unchanged (table only)."""
+    if not px or px.get("over") is None or px.get("under") is None:
+        return c
+    pt = p_over_raw(c, px["line"])
+    pb = book_share(px["over"], px["under"], "over")
+    pa = anchored(pt, pb)
+    if pa is None or not 0.001 < pt < 0.999:
+        return c
+    return dict(c, anchor={"pt": pt, "pa": pa, "line": px["line"], "pb": pb})
+
+
+def p_side_raw(c: dict, side: str, line: float) -> float:
+    p = p_over_raw(c, line)
+    return p if side == "over" else 1 - p
 
 
 def p_side(c: dict, side: str, line: float) -> float:
@@ -383,7 +413,7 @@ def table_blocks(c: dict, bets: list[dict], protect: dict | None, stakes=(50, 10
             evs[i] += v * r["chance"]
             wins[i] += r["chance"] if v > 0 else 0
         lines.append(f"{r['label']} | {pct(r['chance'])} | " + " | ".join(row))
-    lines.append("Expected, by our table | | " + " | ".join(HG.money(e) for e in evs))
+    lines.append(("Expected, by the book's number nudged by the table" if c.get("anchor") else "Expected, by our table") + " | | " + " | ".join(HG.money(e) for e in evs))
     lines.append("Chance you end ahead | | " + " | ".join(pct(w) for w in wins))
     return lines
 
@@ -410,6 +440,8 @@ def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
     if isinstance(c, str):
         return [{"type": "text", "text": c}]
     px = live_prices(lts)
+    c = with_anchor(c, px)
+    anch = bool(c.get("anchor"))
     out = []
     pace = pace_text(st, c)
     tot = 0.0
@@ -419,16 +451,18 @@ def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
         p = p_side(c, b["side"], b["line"])
         need = need_pts(b["side"], b["line"], c["score"])
         ch = p
+        pt = p_side_raw(c, b["side"], b["line"])
         pb = book_share(px.get("over"), px.get("under"), b["side"]) if px and px["line"] == b["line"] else None
-        fair = HG.cash_out_fair(b["stake"], b["price"], p)  # same fair number as the exit plan: table chance times payout
+        fair = HG.cash_out_fair(b["stake"], b["price"], p)  # same fair number as the exit plan: main chance times payout
         tot += fair
         if (need <= 0 and b["side"] == "over") or (need < 0 and b["side"] == "under"):
             line = f"Your ${b['stake']:g} {b['side']} {b['line']:g} at {fmt_price(b['price'])} has already {'won' if b['side'] == 'over' else 'lost'}."
         else:
             line = (f"Your ${b['stake']:g} {b['side']} {b['line']:g} at {fmt_price(b['price'])}: {'needs' if b['side'] == 'over' else 'can afford only'} {need:g} more points in {clock_txt(c['gmins'])}, "
-                    f"{need / c['gmins']:.1f} a minute against {pace}. Table chance {pct(ch)}" + (f", book's number {pct(pb)}" if pb is not None else "") +
-                    f"; fair cash-out about ${fair:,.0f} (stake included; an offer well under that gives value away)." +
-                    (f" By the book's chance ({pct(pb)}) it is about ${HG.cash_out_fair(b['stake'], b['price'], pb):,.0f}." if pb is not None else ""))
+                    f"{need / c['gmins']:.1f} a minute against {pace}. " +
+                    (f"Chance {pct(ch)} (the book's number nudged by the table; the table alone says {pct(pt)}" + (f", the book's own {pct(pb)}" if pb is not None else "") + ")"
+                     if anch else f"Table chance {pct(ch)} (no live line with prices, so the table alone)") +
+                    f"; fair cash-out about ${fair:,.0f}" + (f" (about ${HG.cash_out_fair(b['stake'], b['price'], pt):,.0f} by the table alone)" if anch else "") + " (stake included; an offer well under that gives value away).")
         out.append(line)
     if not out:
         return [{"type": "text", "text": "I have no bet saved on this game. Say 'I bet $100 on over 160.5 at -125'."}]
@@ -437,21 +471,26 @@ def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
     # hold / cash out / protect for the biggest bet
     main = max((b for b in bets if b.get("kind", "g") == "g"), key=lambda b: b["stake"])
     pm = p_side(c, main["side"], main["line"])
+    who = "the book's number nudged by the table" if anch else "the table alone (no live line with prices)"
     opp_side = "under" if main["side"] == "over" else "over"
     protect = None
     if px and px.get(opp_side) is not None:
         protect = {"side": opp_side, "line": px["line"], "price": px[opp_side]}
     if pm >= 0.80:
-        verdict = f"Hold is the stronger read: the table gives your main bet {pct(pm)}. Protection costs more than it saves unless you need to lock a result."
+        verdict = f"Hold is the stronger read: {who} gives your main bet {pct(pm)}. Protection costs more than it saves unless you need to lock a result."
     elif pm <= 0.30:
-        verdict = f"Protect or cut: the table gives your main bet only {pct(pm)}."
+        verdict = f"Protect or cut: {who} gives your main bet only {pct(pm)}."
     else:
-        verdict = f"Between hold and protect: the table gives your main bet {pct(pm)}. The table below shows what each choice pays."
+        verdict = f"Between hold and protect: {who} gives your main bet {pct(pm)}. The table below shows what each choice pays."
     blocks.append({"type": "text", "text": verdict + " " + NOT_PROVEN})
     if protect is None:
         blocks.append({"type": "text", "text": f"I have no live {opp_side} price to build protection from. Type it ('total 162.5 -110/-120') and ask 'protect'."})
     else:
         blocks.append({"type": "text", "text": f"Protection: the {opp_side} {protect['line']:g} at {fmt_price(protect['price'])}.\n" + "\n".join(table_blocks(c, bets, protect))})
+        if anch:
+            raw = {k: v for k, v in c.items() if k != "anchor"}
+            tb = table_blocks(raw, bets, protect)
+            blocks.append({"type": "text", "text": "The table alone, for comparison:\n" + "\n".join(tb[-2:])})
     if len(bets) > 1:
         blocks.append({"type": "text", "text": f"All {len(bets)} bets together, fair cash-out about ${tot:,.0f} against ${sum(b['stake'] for b in bets):,.0f} staked."})
     return blocks
@@ -492,7 +531,7 @@ def blowout_under_text(c: dict, px: dict | None) -> str | None:
     under = 1 - e["p"]
     return (f"Blowout under: a {abs(c['margin']):g}-point lead with {clock_txt(c['mins'])} left and the total {px['line'] - c['score']:g} above the score is the spot where benches empty. "
             f"Counted from {e['n']:,}+ past games like this, {pct(under)} finished under {px['line']:g}. "
-            "In a replay of 114 games this season with the saved in-play lines, the under in this spot won 67% and returned +19% (range +4% to +32%, positive in both halves of the dates, fewer games than the 150 I asked for). Not confirmed yet.")
+            "In a replay of 114 games from 12-13 to 12-23 with the saved in-play lines, the under in this spot won 67% and returned +19% (range +4% to +32%, positive in both halves of the dates). Those games overlap the ones the rule was found on, and there are fewer than the 150 I asked for. Not confirmed yet.")
 
 
 def stretch_lines(g: dict, c: dict, px: dict | None, model: dict | None) -> list[str]:

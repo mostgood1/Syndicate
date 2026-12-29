@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 from syndicate.features.scenario import hedge as HG
+from syndicate.features.scenario import ncaab_chat as CH0
 from syndicate.features.scenario import ncaab_totals as NT
 from syndicate.features.scenario.live_nba_talk import chips, dec_of, fmt_price, parse_price, pct
 
@@ -304,12 +305,13 @@ def exit_plan(g: dict, bet: dict, p: float, lt: dict | None, mins: float) -> lis
     if rows and rows[0].get("over") is not None and rows[0].get("under") is not None:
         a, b = 1 / dec_of(rows[0]["over"]), 1 / dec_of(rows[0]["under"])
         p_book = (b / (a + b)) if side == "under" else (a / (a + b))
-    ch = p  # one fair number everywhere: our counted chance times the payout (the book's share is shown beside it, never swapped in)
+    pt = p  # the table's own chance
+    ch = CH0.anchored(p, p_book) if p_book is not None else p  # main chance: the book's number nudged by the table when a live line has both prices; else the table alone
     out = []
     be = HG.even_out_price(bp)
     out.append({"type": "text", "text": f"Exit plan for your ${stake:g} {side} {line:g} at {fmt_price(bp)}: the {oth} at {fmt_price(be)} or better at the same line gets you out even."})
     if ch is not None:
-        out.append({"type": "text", "text": f"At the table's chance the fair cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"table chance {pct(ch)}, books' number {pct(p_book)}" if p_book is not None else f"table chance {pct(ch)}") + "); an offer well under that gives away value."})
+        out.append({"type": "text", "text": f"The fair cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"the book's number nudged by the table {pct(ch)}; table alone {pct(pt)}, book's own {pct(p_book)}; about ${HG.cash_out_fair(stake, bp, pt):,.0f} by the table alone" if p_book is not None else f"table chance {pct(ch)}, no live line with prices, so the table alone") + "); an offer well under that gives away value."})
     if opp is not None:
         full = HG.hedge_numbers(stake, bp, opp)
         out.append({"type": "text", "text": f"Full hedge now: ${full['hedge_stake']:,.0f} on the {oth} {line:g} at {fmt_price(opp)} locks {HG.money(full['if_bet_wins'])} either way if the prices hold. Quotes can be a minute old."})
