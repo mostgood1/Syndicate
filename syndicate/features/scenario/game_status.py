@@ -133,6 +133,8 @@ def caution_for(e: dict | None, doc: dict | None, team: str | None, name: str) -
     x = flag_for(e, doc, team, name)
     if not x:
         return None
+    if x.get("active_per_inactives"):
+        return f"{name} was listed {str(x.get('report_status') or 'questionable').lower()} ({x.get('injury') or 'no reason given'}) but is not on the team's announced inactive list, so he is playing; the injury can still limit him."
     st = str(x.get("status") or "").lower()
     bits = f"{name} is {_word(x)} ({x.get('injury') or 'no reason given'}; {_sources(x)})"
     if x.get("inactive"):
@@ -155,10 +157,10 @@ def injuries_text(e: dict | None, doc: dict | None, game: dict, relevant, *, lim
         if t.get("inactives") is not None:
             announced = True
         for x in t.get("injuries") or []:
-            if x.get("status") not in ("Out", "Doubtful", "Questionable") and x.get("list") != "reserve":
+            if x.get("status") not in ("Out", "Doubtful", "Questionable") and x.get("list") != "reserve" and not x.get("active_per_inactives"):
                 continue
             if relevant(x.get("name"), x.get("pos"), abbr):
-                tag = "inactive per ESPN" if x.get("inactive") else _word(x)
+                tag = "inactive per ESPN" if x.get("inactive") else (f"active (was listed {str(x.get('report_status') or 'questionable').lower()})" if x.get("active_per_inactives") else _word(x))
                 parts.append((0 if _word(x).startswith(("out", "on the")) or x.get("inactive") else 1, f"{x['name']} ({x.get('pos')}) {tag}, {x.get('injury') or 'no reason given'}, {_sources(x)}"))
     parts.sort(key=lambda z: z[0])
     shown = [p for _, p in parts[:limit]]
