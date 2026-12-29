@@ -1,0 +1,39 @@
+=== A. Fanatics, rule as shown (3:00-6:00, price >= -125), line age < 60 s ===
+  score taken at the snapshot:
+    ALL                                            bets  156 games  156 win 0.615 px   -82 return  +16.4% [+1.5, +31.7]
+    lead 20-29                                     bets   97 games   97 win 0.526 px   -81 return   -0.6% [-19.2, +17.0]
+    lead 30+                                       bets   59 games   59 win 0.763 px   -85 return  +44.5% [+22.3, +63.7]
+  score taken at the line own update time:
+    ALL                                            bets  129 games  129 win 0.597 px   -87 return  +12.6% [-3.4, +29.3]
+    lead 20-29                                     bets   83 games   83 win 0.494 px   -87 return   -6.9% [-26.8, +13.9]
+    lead 30+                                       bets   46 games   46 win 0.783 px   -87 return  +47.9% [+23.3, +69.2]
+
+=== B. Does the gap appear at the other books? registered rule (3:00-7:00, age<=120, any price), score at snapshot ===
+  ALL
+    lead 20-29                                     bets 1369 games  416 win 0.644 px  -110 return  +19.3% [+9.7, +28.4]
+    lead 30+                                       bets  773 games  227 win 0.683 px  -113 return  +26.5% [+14.5, +37.8]
+  betmgm
+    lead 20-29                                     bets  264 games  264 win 0.674 px  -111 return  +25.8% [+15.2, +36.5]
+    lead 30+                                       bets  141 games  141 win 0.688 px  -112 return  +27.8% [+13.5, +41.7]
+  betrivers
+    lead 20-29                                     bets  219 games  219 win 0.621 px  -123 return  +12.8% [+1.0, +24.2]
+    lead 30+                                       bets  132 games  132 win 0.682 px  -124 return  +23.2% [+8.4, +36.9]
+  bovada
+    lead 20-29                                     bets  144 games  144 win 0.674 px  -112 return  +26.4% [+11.8, +40.6]
+    lead 30+                                       bets   96 games   96 win 0.708 px  -116 return  +32.1% [+14.1, +48.6]
+  draftkings
+    lead 20-29                                     bets  236 games  236 win 0.606 px  -110 return  +13.0% [+1.3, +24.5]
+    lead 30+                                       bets  139 games  139 win 0.691 px  -116 return  +28.9% [+14.1, +42.6]
+  fanatics
+    lead 20-29                                     bets  202 games  202 win 0.614 px  -102 return  +12.2% [+0.3, +24.2]
+    lead 30+                                       bets   94 games   94 win 0.691 px  -106 return  +28.1% [+10.1, +44.3]
+  fanduel
+    lead 20-29                                     bets  230 games  230 win 0.643 px  -107 return  +19.8% [+8.2, +30.7]
+    lead 30+                                       bets  135 games  135 win 0.644 px  -108 return  +19.8% [+4.2, +34.4]
+  williamhill_us
+    lead 20-29                                     bets   74 games   74 win 0.743 px  -101 return  +38.6% [+19.6, +56.5]
+    lead 30+                                       bets   36 games   36 win 0.694 px   -99 return  +30.7% [+0.8, +57.7]
+
+=== C. Non-Fanatics books pooled, rule as shown (3:00-6:00, age<60), any price ===
+  lead 20-29                                       bets  821 games  333 win 0.659 px  -111 return  +22.2% [+12.4, +31.7]
+  lead 30+                                         bets  516 games  190 win 0.725 px  -113 return  +34.1% [+21.4, +46.2]
