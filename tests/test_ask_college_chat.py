@@ -88,7 +88,21 @@ def test_a_close_game_needs_two_more_points_of_edge_before_a_lean():
     call_open, _ = CH.call_for(c3, px, game())
     be = 1 / 1.909
     edge_close = max(CH.p_side(c2, s, 150.5) for s in ("over", "under")) - be
-    assert (call_close.startswith("lean")) == (edge_close >= 0.08)
+    assert call_close in ("nocall", "pass") and (call_close == "nocall") == (edge_close >= 0.08)
+    CH.LEANS_ENABLED = True
+    try:
+        call_close, _ = CH.call_for(c2, px, game())
+        assert (call_close.startswith("lean")) == (edge_close >= 0.08)
+    finally:
+        CH.LEANS_ENABLED = False
+
+
+def test_no_lean_is_ever_said_while_leans_are_switched_off():
+    c = CH.calc(game(70, 69, 300), MODEL)
+    px = {"line": 130.5, "over": -110, "under": -110, "age_s": 5}
+    call, why = CH.call_for(c, px, game())
+    assert call == "nocall" and "disagree" in why and "357 games" in why and "nudged by the table" in why
+    assert "Lean" not in CH.say_call(call, why).split(":")[0]
 
 
 def test_a_full_game_bet_in_the_first_half_counts_the_whole_game_clock():

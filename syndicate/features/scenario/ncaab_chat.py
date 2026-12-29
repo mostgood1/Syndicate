@@ -16,7 +16,11 @@ NOT_PROVEN = "Not proven yet."
 TYPED_TTL_S = 180
 LEAN_EDGE = 0.06            # our chance must beat the price's break-even by this much for a "lean"
 CLOSE_EXTRA = 0.02          # close games (lead of 5 or less): the held-out check was off by up to 3 points, either way, so a lean needs this much more
-FRESH_LINE_S = 60
+FRESH_LINE_S = 90           # the quote log records changes only, so an unmoved line shows as old; 90 s is fine between baskets (shown with its age)
+LEANS_ENABLED = False       # replay of 357 games with this season's saved in-play lines (2026-12-29): the table said 68%, leans won 56%, ROI +5.7% [-2.5, +13.3], first half of dates -4.3%; pass mark failed, so no "lean"
+ANCHOR_B = 0.15             # book's chance moved this far (in log-odds) toward the table's: fit on the first dates, better than either alone on the later dates (Brier 0.2470 vs 0.2497 book, 0.2499 table)
+REPLAY_NOTE = ("In a replay of 357 games with this season's saved in-play lines, when the table said about 68% and disagreed with the book, those picks won 56% and returned +5.7% at the price you could get 30 seconds later "
+               "(range -2.5% to +13.3%, negative in the first half of the dates), so I do not call these.")
 STATE_RE = re.compile(r"(?<![\d.])(\d{1,3})\s?[-\u2013]\s?(\d{1,3})(?![\d/.])")
 CLOCK_RE = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
 
@@ -283,7 +287,7 @@ def lead_text(g: dict) -> str:
 
 
 def call_for(c: dict, px: dict | None, g: dict, now_quiet: float | None = None) -> tuple[str, str]:
-    """(call, reason): lean over / lean under / pass / wait."""
+    """(call, reason): nocall (table and book disagree; leans are switched off) / pass / wait; lean only when LEANS_ENABLED."""
     if not px:
         return "wait", "I have no live book line for this game, so there is nothing to compare the table against. Type the line you see ('total 162.5 -110/-120')."
     if px.get("age_s") is not None and px["age_s"] > FRESH_LINE_S:
@@ -305,13 +309,26 @@ def call_for(c: dict, px: dict | None, g: dict, now_quiet: float | None = None) 
     why = (f"{s.capitalize()} {px['line']:g} needs {need:g} more in {clock_txt(c['gmins'])}, {need / c['gmins']:.1f} a minute; past games at this clock and lead finished about {c['fair']:g}, "
            f"the table says {pct(p)} for the {s} at {fmt_price(pr)}, which needs {pct(be)}" + (f" (the book's own number is {pct(pb)})" if pb is not None else "") + ".")
     need_edge = LEAN_EDGE + (CLOSE_EXTRA if abs(c["margin"]) <= 5 else 0.0)
+    pa = anchored(p, pb)
+    if pa is not None:
+        why += f" The book's number nudged by the table: {pct(pa)}."
+    if edge >= need_edge and not LEANS_ENABLED:
+        return "nocall", why + f" Our table and the book disagree by {abs(p - (pb if pb is not None else be)) * 100:.0f} points. " + REPLAY_NOTE
     if edge >= need_edge:
         return f"lean {s}", why + (" The edge is against our table's count, not against the book's own number." if pb is not None else "") + (" Close game: the table's close-game chances were off by up to 3 points in the check, so I asked for 2 points more edge." if abs(c["margin"]) <= 5 else "")
     return "pass", why
 
 
+def anchored(p_table: float, p_book: float | None) -> float | None:
+    """The book's chance moved a small way toward the table's (log-odds, weight ANCHOR_B)."""
+    if p_book is None:
+        return None
+    lg = lambda x: math.log(min(.999, max(.001, x)) / (1 - min(.999, max(.001, x))))  # noqa: E731
+    return 1 / (1 + math.exp(-(lg(p_book) + ANCHOR_B * (lg(p_table) - lg(p_book)))))
+
+
 def say_call(call: str, why: str) -> str:
-    verb = {"pass": "Pass", "wait": "Wait"}.get(call, "Lean " + call.split()[-1] if call.startswith("lean") else call)
+    verb = {"pass": "Pass", "wait": "Wait", "nocall": "No call"}.get(call, "Lean " + call.split()[-1] if call.startswith("lean") else call)
     return f"{verb}: {why} {NOT_PROVEN}"
 
 
@@ -410,7 +427,8 @@ def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
         else:
             line = (f"Your ${b['stake']:g} {b['side']} {b['line']:g} at {fmt_price(b['price'])}: {'needs' if b['side'] == 'over' else 'can afford only'} {need:g} more points in {clock_txt(c['gmins'])}, "
                     f"{need / c['gmins']:.1f} a minute against {pace}. Table chance {pct(ch)}" + (f", book's number {pct(pb)}" if pb is not None else "") +
-                    f"; fair cash-out about ${fair:,.0f} (stake included; an offer well under that gives value away).")
+                    f"; fair cash-out about ${fair:,.0f} (stake included; an offer well under that gives value away)." +
+                    (f" By the book's chance ({pct(pb)}) it is about ${HG.cash_out_fair(b['stake'], b['price'], pb):,.0f}." if pb is not None else ""))
         out.append(line)
     if not out:
         return [{"type": "text", "text": "I have no bet saved on this game. Say 'I bet $100 on over 160.5 at -125'."}]
@@ -473,7 +491,8 @@ def blowout_under_text(c: dict, px: dict | None) -> str | None:
         return None
     under = 1 - e["p"]
     return (f"Blowout under: a {abs(c['margin']):g}-point lead with {clock_txt(c['mins'])} left and the total {px['line'] - c['score']:g} above the score is the spot where benches empty. "
-            f"Counted from {e['n']:,}+ past games like this, {pct(under)} finished under {px['line']:g}. Last season's price tests called the 20+ lead under promising, not proven. Not confirmed yet.")
+            f"Counted from {e['n']:,}+ past games like this, {pct(under)} finished under {px['line']:g}. "
+            "In a replay of 114 games this season with the saved in-play lines, the under in this spot won 67% and returned +19% (range +4% to +32%, positive in both halves of the dates, fewer games than the 150 I asked for). Not confirmed yet.")
 
 
 def stretch_lines(g: dict, c: dict, px: dict | None, model: dict | None) -> list[str]:
@@ -506,7 +525,7 @@ def stretch_lines(g: dict, c: dict, px: dict | None, model: dict | None) -> list
         if worth_under:
             bits.append(f"the under is worth a look at {min(worth_under):g} or higher and stops being worth it below {min(stop_under):g}")
         if bits:
-            out.append("Numbers to wait for, at -110 and by our table: " + "; ".join(bits) + ". " + NOT_PROVEN)
+            out.append("Numbers to wait for, at -110 and by our table alone (rough: it is too sure when it disagrees with the book): " + "; ".join(bits) + ". " + NOT_PROVEN)
     return out
 
 
