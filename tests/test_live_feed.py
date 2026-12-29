@@ -304,3 +304,44 @@ def test_college_stays_off_without_the_matcher(tmp_path, monkeypatch):
     for _ in range(10):
         w.step(t[0]); t[0] += 1.0
     assert not [c for c in http.calls if "kalshi" in c]
+
+
+def test_men_college_takes_the_newer_score_at_once_others_wait_two_reads():
+    k = {"away_pts": 10, "home_pts": 12, "status": "inprogress", "source": "kalshi", "read_at": 100.0}
+    e = {"away_pts": 10, "home_pts": 14, "status": "inprogress", "source": "espn", "read_at": 100.0}
+    assert F.merge(k, e, 101.0, 1, 1)["source"] == "espn"             # men's college: ESPN ahead on one read
+    assert F.merge(k, e, 101.0, 1, F.AHEAD_READS)["source"] == "kalshi"   # NBA/NFL: one read is not enough
+    assert F.merge(k, e, 101.0, 2, F.AHEAD_READS)["source"] == "espn"
+
+
+def test_a_429_doubles_the_request_interval_and_it_recovers(tmp_path):
+    t = [0.0]
+    err = urllib.error.HTTPError("u", 429, "slow", {"Retry-After": "0"}, None)
+    http = FakeHttp({"/milestones?": MS, "/live_data/batch": err, "scoreboard": SB})
+    w = F.Writer("nba", tmp_path, http=http, clock=lambda: t[0])
+    sh = w.shared
+    base = sh.interval
+    for _ in range(30):
+        w.step(t[0]); t[0] += 1.0
+    assert sh.interval > base and sh.interval <= F.MAX_INTERVAL_S
+    http.routes["/live_data/batch"] = LIVE
+    sh.wait_until, sh.errors, sh.cool, sh.probing = 0.0, 0, 0.0, False
+    for _ in range(int(F.INTERVAL_RECOVER_S * 4)):
+        w.step(t[0]); t[0] += 1.0
+    assert sh.interval == base
+
+
+def test_deadman_dead_stale_and_healthy(tmp_path):
+    now = 10_000.0
+    assert F.deadman(tmp_path, now)[0]["finding"] == "writer_dead"            # no heartbeat file at all
+    live = tmp_path / "live"
+    live.mkdir()
+    (live / "writer_heartbeat.json").write_text(json.dumps({"pid": 1, "started_at": 1.0, "at": now - 5, "sports": ["nba"], "kalshi_cooldown_s": 0}))
+    assert F.deadman(tmp_path, now) == []
+    (live / "writer_heartbeat.json").write_text(json.dumps({"pid": 1, "started_at": 1.0, "at": now - 120, "sports": ["nba"]}))
+    f = F.deadman(tmp_path, now)
+    assert f[0]["finding"] == "writer_dead" and f[0]["severity"] == "fail"
+    (live / "writer_heartbeat.json").write_text(json.dumps({"pid": 1, "started_at": 1.0, "at": now - 5, "sports": ["nba"], "kalshi_cooldown_s": 300}))
+    (live / "feed_nba.json").write_text(json.dumps({"updated_at": now - 100, "seq": 3, "games": {"DEN@GS": {"status": "inprogress"}}}))
+    names = {x["finding"] for x in F.deadman(tmp_path, now)}
+    assert names == {"kalshi_cooldown", "feed_stale:nba"}

@@ -46,6 +46,8 @@ KALSHI_STALE_S = 20.0
 POLL_S = 1.5          # per live game
 MAX_RPS = 0.5         # all Kalshi requests together, every sport: ONE batch call covers every live game (up to 100)
 ESPN_EVERY_S = 5.0
+INTERVAL_RECOVER_S = 300.0   # no 429 for this long: the request interval halves back toward 1/MAX_RPS
+MAX_INTERVAL_S = 8.0
 HEARTBEAT_S = 5.0       # an unchanged feed is rewritten (same seq, new updated_at) this often, so readers can judge freshness
 ESPN_IDLE_S = 60.0     # no game in progress: one scoreboard read a minute
 ESPN_COLLEGE_S = 10.0  # a college scoreboard is about 45 KB compressed; read it less often
@@ -53,6 +55,7 @@ STOP_AFTER = 5          # consecutive errors of any kind before a source goes in
 COOL_MIN_S = 300.0      # first cool-down; one probe request after it, and the wait doubles each time the probe fails
 COOL_MAX_S = 3600.0
 AHEAD_READS = 2     # consecutive ESPN reads with ESPN ahead before it replaces Kalshi (10 s)
+NEWER_WINS = {"ncaamb"}   # men's college: Kalshi's provider is sometimes slower than ESPN (ESPN first on 18% of changes), so the newer score wins at once (1 read)
 LIST_EVERY_S = 300   # a list call costs 10 tokens (x-ratelimit-cost) of the anonymous 600-token bucket the fleet's combo capture also drains
 
 
@@ -229,11 +232,11 @@ def espn_spine(sport: str, payload: Mapping[str, Any], mod: Any) -> list[dict]:
     return out
 
 
-def merge(kalshi: Mapping[str, Any] | None, espn: Mapping[str, Any] | None, now: float, ahead_reads: int = AHEAD_READS) -> dict | None:
+def merge(kalshi: Mapping[str, Any] | None, espn: Mapping[str, Any] | None, now: float, ahead_reads: int = AHEAD_READS, need: int = AHEAD_READS) -> dict | None:
     """The merge rule for ONE game (see the module docstring). `ahead_reads` = consecutive ESPN reads in which ESPN was ahead of Kalshi."""
     if kalshi and now - float(kalshi.get("read_at") or 0) > KALSHI_STALE_S:
         kalshi = None
-    if kalshi and espn and ahead_reads >= AHEAD_READS:
+    if kalshi and espn and ahead_reads >= need:
         return espn
     return kalshi or espn
 
@@ -286,6 +289,8 @@ class KalshiShared:
         self.http, self.clock = http, clock
         self.want: dict[str, set] = {}               # sport -> live milestone ids
         self.list_cache: dict[str, tuple[float, list]] = {}
+        self.interval = 1.0 / MAX_RPS                  # seconds between Kalshi requests; doubles (max 8 s) on every 429 and halves back after 5 clean minutes
+        self.last_429 = 0.0
         self.need_list: dict[str, bool] = {}         # sport -> its game list is due (a list call goes before a batch poll, or a busy sport starves the others)
         self.results: dict[str, tuple[float, dict]] = {}   # milestone id -> (read_at, entry)
         self.next_call = 0.0
@@ -302,7 +307,10 @@ class KalshiShared:
     def run(self, now: float, fn: Callable[[], Any]) -> bool:
         if not self.ready(now):
             return False
-        self.next_call = now + 1.0 / MAX_RPS
+        if self.interval > 1.0 / MAX_RPS and now - self.last_429 > INTERVAL_RECOVER_S:
+            self.interval = max(1.0 / MAX_RPS, self.interval / 2)
+            self.last_429 = now
+        self.next_call = now + self.interval
         try:
             fn()
         except Exception as exc:  # noqa: BLE001
@@ -327,6 +335,8 @@ class KalshiShared:
         self.errors += 1
         code = exc.code if isinstance(exc, urllib.error.HTTPError) else None
         if code == 429:   # keep the evidence: status and every header
+            self.interval = min(MAX_INTERVAL_S, self.interval * 2)
+            self.last_429 = self.clock()
             print(f"LIVE_FEED kalshi_429 t={self.clock():.0f} headers={dict(exc.headers or {})}", flush=True)
         if code == 403:
             self.blocked = True
@@ -526,7 +536,7 @@ class Writer:
             self.next_espn = now + (self.espn_cool or ((ESPN_COLLEGE_S if self.sport in COLLEGE else ESPN_EVERY_S) if busy else ESPN_IDLE_S) * (2 ** min(self.espn_errors, 4)))
         games = {}
         for key in set(self.kalshi) | set(self.espn):
-            g = merge(self.kalshi.get(key), self.espn.get(key), now, self.ahead.get(key, 0))
+            g = merge(self.kalshi.get(key), self.espn.get(key), now, self.ahead.get(key, 0), 1 if self.sport in NEWER_WINS else AHEAD_READS)
             if g and g.get("status") not in ("scheduled", "created", "not_started", "", None):
                 games[key] = g
         doc = write_feed(self.sport, self.root, games, self.doc)
@@ -535,3 +545,31 @@ class Writer:
             for key, g in games.items():
                 self._rec("feed", key, g, now)
         return wrote
+
+
+def deadman(root: Path, now: float | None = None, max_age_s: float = 60.0) -> list[dict]:
+    """Findings for a monitor (empty = healthy). Read-only: the writer's heartbeat file and the feed files, no network.
+
+    - writer_dead (fail): no heartbeat file, or it is older than max_age_s. The writer rewrites it every 10 s; a killed supervisor leaves it stale too.
+    - feed_stale (warn): the heartbeat is fresh but a feed file with a game in progress has not been rewritten for 3 heartbeat intervals (the writer rewrites an unchanged feed every HEARTBEAT_S).
+    - kalshi_cooldown (warn): the writer is up but Kalshi is in cool-down (the feed is on ESPN)."""
+    now = time.time() if now is None else now
+    out: list[dict] = []
+    hb_path = root / "live" / "writer_heartbeat.json"
+    try:
+        hb = json.loads(hb_path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return [{"finding": "writer_dead", "severity": "fail", "message": f"no live feed writer heartbeat at {hb_path}"}]
+    age = now - float(hb.get("at") or 0)
+    if age > max_age_s:
+        return [{"finding": "writer_dead", "severity": "fail", "message": f"live feed writer heartbeat is {age:.0f}s old (pid {hb.get('pid')}, started {hb.get('started_at')})"}]
+    if float(hb.get("kalshi_cooldown_s") or 0) > 0:
+        out.append({"finding": "kalshi_cooldown", "severity": "warn", "message": f"Kalshi is in a {hb['kalshi_cooldown_s']:.0f}s cool-down; the live feed is running from ESPN"})
+    for sport in hb.get("sports") or []:
+        doc = read_feed(sport, root)
+        if not doc:
+            continue
+        live = [k for k, g in (doc.get("games") or {}).items() if g.get("status") in ("inprogress", "halftime")]
+        if live and now - float(doc.get("updated_at") or 0) > 3 * HEARTBEAT_S + 10:
+            out.append({"finding": f"feed_stale:{sport}", "severity": "warn", "message": f"{sport} feed has {len(live)} game(s) in progress but was last written {now - float(doc.get('updated_at') or 0):.0f}s ago"})
+    return out

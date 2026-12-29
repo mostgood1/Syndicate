@@ -2,7 +2,7 @@
 one Kalshi batch request every 2 s (all live games of all sports in it), one scoreboard call per sport every 5-10 s while a game is live
 (a minute when none is), one game list per sport every 5 min.
 
-  SYNDICATE_LIVE_FEED_WRITER=1 python scripts/run_live_feed_writer.py [--sports nba,nfl,ncaamb,ncaawb,ncaaf] [--seconds N] [--record FILE] [--supervise]
+  SYNDICATE_LIVE_FEED_WRITER=1 python scripts/run_live_feed_writer.py [--sports nba,nfl,ncaamb] [--seconds N] [--record FILE] [--supervise]
 
 College sports need the game id map matcher (syndicate/features/shared/game_id_map.py, PR 492) or SYNDICATE_GAME_ID_MAP_MODULE=<path to that file>.
 --supervise: run the writer as a child process; when it exits (crash, kill, error) log `LIVE_FEED writer_exited rc=... after=...s` and start it again
@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from syndicate.features.live_feed import feed  # noqa: E402
 
-DEFAULT_SPORTS = "nba,nfl,ncaamb,ncaawb,ncaaf"
+DEFAULT_SPORTS = "nba,nfl,ncaamb"     # women's college basketball (no live data on Kalshi in the 12-28 test) and college football (ESPN was first) stay on ESPN; pass --sports to turn them on
 
 
 def _heartbeat(root: Path, started: float, writers) -> None:
