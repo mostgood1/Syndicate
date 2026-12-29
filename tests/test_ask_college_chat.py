@@ -107,7 +107,7 @@ def test_typed_bet_line_carries_to_next_question_with_its_age():
     r = NC.reply("over 158.5 -115 $100 at 69-63, 6:28", None, g, {}, M, 1000.0)
     r2 = NC.reply("what about this game", r["state"], g, {}, M, 1030.0)
     txt = " ".join(b.get("text", "") for b in r2["blocks"])
-    assert "no live book line" not in txt and "158.5" in txt and "30 s old" in txt
+    assert "no live book line" not in txt and "158.5" in txt and "30 seconds old" in txt
 
 
 def test_cash_out_is_the_same_number_in_both_answers():

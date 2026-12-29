@@ -73,6 +73,11 @@ def apply_state(g: dict, typed: dict | None, now: float) -> dict:
     return g2
 
 
+def age_txt(sec: float) -> str:
+    sec = float(sec)
+    return f"{int(sec)} seconds" if sec < 120 else (f"{sec / 60:.0f} minutes" if sec < 7200 else f"{sec / 3600:.1f} hours")
+
+
 def remember_line(st: dict, typed: dict | None, bet: dict | None, now: float) -> None:
     """Keep the last total line the user typed (a total with prices, or the line of a full-game bet) so the next question uses it, with its age, until a newer one arrives."""
     if typed and typed.get("total") is not None:
@@ -282,7 +287,7 @@ def call_for(c: dict, px: dict | None, g: dict, now_quiet: float | None = None) 
     if not px:
         return "wait", "I have no live book line for this game, so there is nothing to compare the table against. Type the line you see ('total 162.5 -110/-120')."
     if px.get("age_s") is not None and px["age_s"] > FRESH_LINE_S:
-        return "wait", f"The line I have is {int(px['age_s'])} seconds old. Type what your screen shows and I'll use it."
+        return "wait", f"The line I have is {age_txt(px['age_s'])} old (likely the pregame line; live college lines are not saved for most games). Type what your screen shows and I'll use it."
     best = None
     for s in ("over", "under"):
         pr = px.get(s)
@@ -449,7 +454,7 @@ def _assess_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
             f"{c['score']:g} points so far, pace {pace}. {fouls_text(g, c)}")
     out = [{"type": "text", "text": head.strip()}]
     if px:
-        out.append({"type": "text", "text": f"Live line {px['line']:g}: over {fmt_price(px['over'])}" + (f" ({px['book_over']})" if px.get("book_over") else "") + f", under {fmt_price(px['under'])}" + (f" ({px['book_under']})" if px.get("book_under") else "") + (f"; {int(px['age_s'])} s old." if px.get("age_s") is not None else ".")})
+        out.append({"type": "text", "text": f"Live line {px['line']:g}: over {fmt_price(px['over'])}" + (f" ({px['book_over']})" if px.get("book_over") else "") + f", under {fmt_price(px['under'])}" + (f" ({px['book_under']})" if px.get("book_under") else "") + (f"; {age_txt(px['age_s'])} old." if px.get("age_s") is not None else ".")})
     call, why = call_for(c, px, g)
     out.append({"type": "text", "text": say_call(call, why)})
     out += [{"type": "text", "text": t} for t in stretch_lines(g, c, px, model)]

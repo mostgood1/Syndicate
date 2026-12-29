@@ -75,7 +75,7 @@ def test_old_score_or_old_line_means_no_price_advice():
     assert "won't give a price opinion" in t and "Share of past games" not in t
     stale = {"g": dict(LTS["g"], age_s=130, books=[dict(LTS["g"]["books"][0], age_s=130)])}
     r, t = say("under 150.5 at -110", lts=stale)
-    assert "seconds old: treat this as a rough read" in t
+    assert "old: treat this as a rough read" in t
     r, t = say("under 150.5", g=game(last_play_at=iso(400)))
     assert "No new play for" in t
 

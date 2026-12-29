@@ -276,7 +276,7 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     if bet.get("price") is not None:
         verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
     if stale_line:
-        verdict += f" The line I have is {int(lt_age)} seconds old: treat this as a rough read, not a price check."
+        verdict += f" The line I have is {CH.age_txt(lt_age)} old: treat this as a rough read, not a price check."
     out.append({"type": "text", "text": verdict + " " + NOT_PROVEN})
     quiet = play_quiet_s(g, now)
     if quiet is not None and quiet > PLAY_QUIET_S:
