@@ -59,7 +59,7 @@ def test_a_total_bet_starts_from_the_books_line_then_the_basketball_and_never_sa
     assert "past games here finished about" in t and "Past games in this spot scored" in t
     assert t.index("Best price") < t.index("past games here finished") < t.index("Share of past games like this")
     assert "Not proven yet." in t and "bet this" not in t.lower() and "you should bet" not in t.lower()
-    assert "Margin 4" in t and "Rough guide for the next minutes" in t and "break-even cash-out is about" in t and "Full hedge now" in t
+    assert "Margin 4" in t and "Rough guide for the next minutes" in t and "fair cash-out is about" in t and "Full hedge now" in t
     assert r["state"]["tbet"]["line"] == 150.5 and r["state"]["tbet"]["stake"] == 100
 
 
@@ -75,7 +75,7 @@ def test_old_score_or_old_line_means_no_price_advice():
     assert "won't give a price opinion" in t and "Share of past games" not in t
     stale = {"g": dict(LTS["g"], age_s=130, books=[dict(LTS["g"]["books"][0], age_s=130)])}
     r, t = say("under 150.5 at -110", lts=stale)
-    assert "seconds old: treat this as a rough read" in t
+    assert "old: treat this as a rough read" in t
     r, t = say("under 150.5", g=game(last_play_at=iso(400)))
     assert "No new play for" in t
 

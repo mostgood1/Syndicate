@@ -16,7 +16,11 @@ NOT_PROVEN = "Not proven yet."
 TYPED_TTL_S = 180
 LEAN_EDGE = 0.06            # our chance must beat the price's break-even by this much for a "lean"
 CLOSE_EXTRA = 0.02          # close games (lead of 5 or less): the held-out check was off by up to 3 points, either way, so a lean needs this much more
-FRESH_LINE_S = 60
+FRESH_LINE_S = 90           # the quote log records changes only, so an unmoved line shows as old; 90 s is fine between baskets (shown with its age)
+LEANS_ENABLED = False       # replay of 357 games with this season's saved in-play lines (2026-12-29): the table said 68%, leans won 56%, ROI +5.7% [-2.5, +13.3], first half of dates -4.3%; pass mark failed, so no "lean"
+ANCHOR_B = 0.15             # book's chance moved this far (in log-odds) toward the table's: fit on the first dates, better than either alone on the later dates (Brier 0.2470 vs 0.2497 book, 0.2499 table)
+REPLAY_NOTE = ("In a replay of 357 games with this season's saved in-play lines, when the table said about 68% and disagreed with the book, those picks won 56% and returned +5.7% at the price you could get 30 seconds later "
+               "(range -2.5% to +13.3%, negative in the first half of the dates), so I do not call these.")
 STATE_RE = re.compile(r"(?<![\d.])(\d{1,3})\s?[-\u2013]\s?(\d{1,3})(?![\d/.])")
 CLOCK_RE = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
 
@@ -71,6 +75,32 @@ def apply_state(g: dict, typed: dict | None, now: float) -> dict:
     g2["updated"] = datetime.fromtimestamp(now, timezone.utc).isoformat()
     g2["last_play_at"] = g2["updated"]
     return g2
+
+
+def age_txt(sec: float) -> str:
+    sec = float(sec)
+    return f"{int(sec)} seconds" if sec < 120 else (f"{sec / 60:.0f} minutes" if sec < 7200 else f"{sec / 3600:.1f} hours")
+
+
+def remember_line(st: dict, typed: dict | None, bet: dict | None, now: float) -> None:
+    """Keep the last total line the user typed (a total with prices, or the line of a full-game bet) so the next question uses it, with its age, until a newer one arrives."""
+    if typed and typed.get("total") is not None:
+        st["last_line"] = {"line": typed["total"], "over": typed.get("over"), "under": typed.get("under"), "at": now}
+    elif bet and bet.get("kind", "g") == "g" and bet.get("line") is not None:
+        side, price = bet.get("side"), bet.get("price")
+        st["last_line"] = {"line": float(bet["line"]), "over": price if side == "over" else None, "under": price if side == "under" else None, "at": now}
+
+
+def lines_with_last(lts: dict, st: dict, typed: dict | None, now: float) -> dict:
+    """With no book line and no number typed in this message, use the last line the user typed, showing how old it is."""
+    ll = st.get("last_line")
+    if not ll or (typed and typed.get("total") is not None) or (lts or {}).get("g"):
+        return lts or {}
+    age = max(0.0, now - float(ll["at"]))
+    row = {"book": "the line you typed", "line": ll["line"], "over": ll.get("over"), "under": ll.get("under"), "age_s": age}
+    out = dict(lts or {})
+    out["g"] = {"line": ll["line"], "book": "the line you typed", "age_s": age, "fresh": age <= 60, "books": [row]}
+    return out
 
 
 def lines_with_typed(lts: dict, typed: dict | None) -> dict:
@@ -151,11 +181,41 @@ def emp(c: dict, line: float) -> dict | None:
     return NT.spots_chance_over(NT.load_spots(), c["mins"], c["margin"], c["score"], c["elapsed"], line)
 
 
-def p_over(c: dict, line: float) -> float:
+def p_over_raw(c: dict, line: float) -> float:
+    """The table's own chance of a final total above the line."""
     e = emp(c, line)
     if e:
         return e["p"]
     return NT.chance_over(c["score"], line, c["to_go"], c["sd"])
+
+
+def p_over(c: dict, line: float) -> float:
+    """The main chance: with a live line anchored (c["anchor"]), the book's number nudged by the table, spread over every line by scaling the table's mass above and below the live line; else the table's own."""
+    p = p_over_raw(c, line)
+    a = c.get("anchor")
+    if not a:
+        return p
+    pt, pa, L = a["pt"], a["pa"], a["line"]
+    if line >= L:
+        return min(1.0, p * pa / pt)
+    return min(1.0, pa + (p - pt) * (1 - pa) / (1 - pt))
+
+
+def with_anchor(c: dict, px: dict | None) -> dict:
+    """c with its anchor set when a live line has both prices (the book's no-vig chance is then known); else c unchanged (table only)."""
+    if not px or px.get("over") is None or px.get("under") is None:
+        return c
+    pt = p_over_raw(c, px["line"])
+    pb = book_share(px["over"], px["under"], "over")
+    pa = anchored(pt, pb)
+    if pa is None or not 0.001 < pt < 0.999:
+        return c
+    return dict(c, anchor={"pt": pt, "pa": pa, "line": px["line"], "pb": pb})
+
+
+def p_side_raw(c: dict, side: str, line: float) -> float:
+    p = p_over_raw(c, line)
+    return p if side == "over" else 1 - p
 
 
 def p_side(c: dict, side: str, line: float) -> float:
@@ -257,11 +317,11 @@ def lead_text(g: dict) -> str:
 
 
 def call_for(c: dict, px: dict | None, g: dict, now_quiet: float | None = None) -> tuple[str, str]:
-    """(call, reason): lean over / lean under / pass / wait."""
+    """(call, reason): nocall (table and book disagree; leans are switched off) / pass / wait; lean only when LEANS_ENABLED."""
     if not px:
         return "wait", "I have no live book line for this game, so there is nothing to compare the table against. Type the line you see ('total 162.5 -110/-120')."
     if px.get("age_s") is not None and px["age_s"] > FRESH_LINE_S:
-        return "wait", f"The line I have is {int(px['age_s'])} seconds old. Type what your screen shows and I'll use it."
+        return "wait", f"The line I have is {age_txt(px['age_s'])} old" + (" (probably the pregame line)" if px['age_s'] > 900 else "") + ". Type what your screen shows and I'll use it."
     best = None
     for s in ("over", "under"):
         pr = px.get(s)
@@ -279,13 +339,26 @@ def call_for(c: dict, px: dict | None, g: dict, now_quiet: float | None = None) 
     why = (f"{s.capitalize()} {px['line']:g} needs {need:g} more in {clock_txt(c['gmins'])}, {need / c['gmins']:.1f} a minute; past games at this clock and lead finished about {c['fair']:g}, "
            f"the table says {pct(p)} for the {s} at {fmt_price(pr)}, which needs {pct(be)}" + (f" (the book's own number is {pct(pb)})" if pb is not None else "") + ".")
     need_edge = LEAN_EDGE + (CLOSE_EXTRA if abs(c["margin"]) <= 5 else 0.0)
+    pa = anchored(p, pb)
+    if pa is not None:
+        why += f" The book's number nudged by the table: {pct(pa)}."
+    if edge >= need_edge and not LEANS_ENABLED:
+        return "nocall", why + f" Our table and the book disagree by {abs(p - (pb if pb is not None else be)) * 100:.0f} points. " + REPLAY_NOTE
     if edge >= need_edge:
-        return f"lean {s}", why + (" Our number only: the book's price is not that far off." if pb is not None and pb < be else "") + (" Close game: the table's close-game chances were off by up to 3 points in the check, so I asked for 2 points more edge." if abs(c["margin"]) <= 5 else "")
+        return f"lean {s}", why + (" The edge is against our table's count, not against the book's own number." if pb is not None else "") + (" Close game: the table's close-game chances were off by up to 3 points in the check, so I asked for 2 points more edge." if abs(c["margin"]) <= 5 else "")
     return "pass", why
 
 
+def anchored(p_table: float, p_book: float | None) -> float | None:
+    """The book's chance moved a small way toward the table's (log-odds, weight ANCHOR_B)."""
+    if p_book is None:
+        return None
+    lg = lambda x: math.log(min(.999, max(.001, x)) / (1 - min(.999, max(.001, x))))  # noqa: E731
+    return 1 / (1 + math.exp(-(lg(p_book) + ANCHOR_B * (lg(p_table) - lg(p_book)))))
+
+
 def say_call(call: str, why: str) -> str:
-    verb = {"pass": "Pass", "wait": "Wait"}.get(call, "Lean " + call.split()[-1] if call.startswith("lean") else call)
+    verb = {"pass": "Pass", "wait": "Wait", "nocall": "No call"}.get(call, "Lean " + call.split()[-1] if call.startswith("lean") else call)
     return f"{verb}: {why} {NOT_PROVEN}"
 
 
@@ -340,19 +413,25 @@ def table_blocks(c: dict, bets: list[dict], protect: dict | None, stakes=(50, 10
             evs[i] += v * r["chance"]
             wins[i] += r["chance"] if v > 0 else 0
         lines.append(f"{r['label']} | {pct(r['chance'])} | " + " | ".join(row))
-    lines.append("Expected, by our table | | " + " | ".join(HG.money(e) for e in evs))
+    lines.append(("Expected, by the book's number nudged by the table" if c.get("anchor") else "Expected, by our table") + " | | " + " | ".join(HG.money(e) for e in evs))
     lines.append("Chance you end ahead | | " + " | ".join(pct(w) for w in wins))
     return lines
 
 
-WOMEN_CAVEAT = "Women's table: built from 777 regulation games with no overtime, while books settle overtime, so overs are rated a little low and unders a little high (a point or two near the line)."
+SMALL_TABLE_GAMES = 2500
+SMALL_TABLE_CAVEAT = "This table rests on about 1,700 past NBA games (two seasons), and in the check, halves of it differed from what happened by up to 3 points in the middle chances, so treat these chances as a little rough."
+
+
+def small_table_note(g: dict) -> list[dict]:
+    if not g.get("nba"):
+        return []
+    sp = NT.load_spots(NSPOTS) or {}
+    return [{"type": "text", "text": SMALL_TABLE_CAVEAT}] if int(sp.get("games") or 0) < SMALL_TABLE_GAMES else []
 
 
 def status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
     out = _status_blocks(g, st, lts, model, now)
-    if g.get("women") and out:
-        out.append({"type": "text", "text": WOMEN_CAVEAT})
-    return out
+    return out + (small_table_note(g) if out else [])
 
 
 def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
@@ -361,6 +440,8 @@ def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
     if isinstance(c, str):
         return [{"type": "text", "text": c}]
     px = live_prices(lts)
+    c = with_anchor(c, px)
+    anch = bool(c.get("anchor"))
     out = []
     pace = pace_text(st, c)
     tot = 0.0
@@ -370,16 +451,18 @@ def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
         p = p_side(c, b["side"], b["line"])
         need = need_pts(b["side"], b["line"], c["score"])
         ch = p
+        pt = p_side_raw(c, b["side"], b["line"])
         pb = book_share(px.get("over"), px.get("under"), b["side"]) if px and px["line"] == b["line"] else None
-        usable = HG.usable_chance(p, pb)
-        fair = HG.cash_out_fair(b["stake"], b["price"], usable)
+        fair = HG.cash_out_fair(b["stake"], b["price"], p)  # same fair number as the exit plan: main chance times payout
         tot += fair
         if (need <= 0 and b["side"] == "over") or (need < 0 and b["side"] == "under"):
             line = f"Your ${b['stake']:g} {b['side']} {b['line']:g} at {fmt_price(b['price'])} has already {'won' if b['side'] == 'over' else 'lost'}."
         else:
             line = (f"Your ${b['stake']:g} {b['side']} {b['line']:g} at {fmt_price(b['price'])}: {'needs' if b['side'] == 'over' else 'can afford only'} {need:g} more points in {clock_txt(c['gmins'])}, "
-                    f"{need / c['gmins']:.1f} a minute against {pace}. Table chance {pct(ch)}" + (f", book's number {pct(pb)}" if pb is not None else "") +
-                    f"; fair cash-out about ${fair:,.0f} (stake included; an offer well under that gives value away).")
+                    f"{need / c['gmins']:.1f} a minute against {pace}. " +
+                    (f"Chance {pct(ch)} (the book's number nudged by the table; the table alone says {pct(pt)}" + (f", the book's own {pct(pb)}" if pb is not None else "") + ")"
+                     if anch else f"Table chance {pct(ch)} (no live line with prices, so the table alone)") +
+                    f"; fair cash-out about ${fair:,.0f}" + (f" (about ${HG.cash_out_fair(b['stake'], b['price'], pt):,.0f} by the table alone)" if anch else "") + " (stake included; an offer well under that gives value away).")
         out.append(line)
     if not out:
         return [{"type": "text", "text": "I have no bet saved on this game. Say 'I bet $100 on over 160.5 at -125'."}]
@@ -388,21 +471,26 @@ def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
     # hold / cash out / protect for the biggest bet
     main = max((b for b in bets if b.get("kind", "g") == "g"), key=lambda b: b["stake"])
     pm = p_side(c, main["side"], main["line"])
+    who = "the book's number nudged by the table" if anch else "the table alone (no live line with prices)"
     opp_side = "under" if main["side"] == "over" else "over"
     protect = None
     if px and px.get(opp_side) is not None:
         protect = {"side": opp_side, "line": px["line"], "price": px[opp_side]}
     if pm >= 0.80:
-        verdict = f"Hold is the stronger read: the table gives your main bet {pct(pm)}. Protection costs more than it saves unless you need to lock a result."
+        verdict = f"Hold is the stronger read: {who} gives your main bet {pct(pm)}. Protection costs more than it saves unless you need to lock a result."
     elif pm <= 0.30:
-        verdict = f"Protect or cut: the table gives your main bet only {pct(pm)}."
+        verdict = f"Protect or cut: {who} gives your main bet only {pct(pm)}."
     else:
-        verdict = f"Between hold and protect: the table gives your main bet {pct(pm)}. The table below shows what each choice pays."
+        verdict = f"Between hold and protect: {who} gives your main bet {pct(pm)}. The table below shows what each choice pays."
     blocks.append({"type": "text", "text": verdict + " " + NOT_PROVEN})
     if protect is None:
         blocks.append({"type": "text", "text": f"I have no live {opp_side} price to build protection from. Type it ('total 162.5 -110/-120') and ask 'protect'."})
     else:
         blocks.append({"type": "text", "text": f"Protection: the {opp_side} {protect['line']:g} at {fmt_price(protect['price'])}.\n" + "\n".join(table_blocks(c, bets, protect))})
+        if anch:
+            raw = {k: v for k, v in c.items() if k != "anchor"}
+            tb = table_blocks(raw, bets, protect)
+            blocks.append({"type": "text", "text": "The table alone, for comparison:\n" + "\n".join(tb[-2:])})
     if len(bets) > 1:
         blocks.append({"type": "text", "text": f"All {len(bets)} bets together, fair cash-out about ${tot:,.0f} against ${sum(b['stake'] for b in bets):,.0f} staked."})
     return blocks
@@ -410,9 +498,7 @@ def _status_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
 
 def assess_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
     out = _assess_blocks(g, st, lts, model, now)
-    if g.get("women") and out:
-        out.append({"type": "text", "text": WOMEN_CAVEAT})
-    return out
+    return out + (small_table_note(g) if out else [])
 
 
 def _assess_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float) -> list[dict]:
@@ -425,11 +511,27 @@ def _assess_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
             f"{c['score']:g} points so far, pace {pace}. {fouls_text(g, c)}")
     out = [{"type": "text", "text": head.strip()}]
     if px:
-        out.append({"type": "text", "text": f"Live line {px['line']:g}: over {fmt_price(px['over'])}" + (f" ({px['book_over']})" if px.get("book_over") else "") + f", under {fmt_price(px['under'])}" + (f" ({px['book_under']})" if px.get("book_under") else "") + (f"; {int(px['age_s'])} s old." if px.get("age_s") is not None else ".")})
+        out.append({"type": "text", "text": f"Live line {px['line']:g}: over {fmt_price(px['over'])}" + (f" ({px['book_over']})" if px.get("book_over") else "") + f", under {fmt_price(px['under'])}" + (f" ({px['book_under']})" if px.get("book_under") else "") + (f"; {age_txt(px['age_s'])} old." if px.get("age_s") is not None else ".")})
     call, why = call_for(c, px, g)
     out.append({"type": "text", "text": say_call(call, why)})
     out += [{"type": "text", "text": t} for t in stretch_lines(g, c, px, model)]
+    bo = blowout_under_text(c, px)
+    if bo:
+        out.append({"type": "text", "text": bo})
     return out
+
+
+def blowout_under_text(c: dict, px: dict | None) -> str | None:
+    """Men's game, 20+ lead, about 3 to 7 minutes left, and the total at least 21 above the score: the bench is coming in, so mention the blowout under with what past games did. Never a bet call."""
+    if not px or c.get("women") or c.get("kind") != "g" or c.get("period") != 2 or abs(c["margin"]) < 20 or not (3.0 <= c["mins"] <= 7.0) or px["line"] - c["score"] < 21:
+        return None
+    e = emp(c, px["line"])
+    if not e:
+        return None
+    under = 1 - e["p"]
+    return (f"Blowout under: a {abs(c['margin']):g}-point lead with {clock_txt(c['mins'])} left and the total {px['line'] - c['score']:g} above the score is the spot where benches empty. "
+            f"Counted from {e['n']:,}+ past games like this, {pct(under)} finished under {px['line']:g}. "
+            "In a replay of 114 games from 12-13 to 12-23 with the saved in-play lines, the under in this spot won 67% and returned +19% (range +4% to +32%, positive in both halves of the dates). Those games overlap the ones the rule was found on, and there are fewer than the 150 I asked for. Not confirmed yet.")
 
 
 def stretch_lines(g: dict, c: dict, px: dict | None, model: dict | None) -> list[str]:
@@ -441,11 +543,12 @@ def stretch_lines(g: dict, c: dict, px: dict | None, model: dict | None) -> list
         for name, f in (("a slow", 0.8), ("the current", 1.0), ("a fast", 1.2)):
             g2 = advance(g, 180)
             add = rate * f * 3
-            g2["home_pts"] = float(g.get("home_pts") or 0) + add
+            g2["home_pts"] = float(g.get("home_pts") or 0) + add / 2  # split evenly so the lead (and its table band) does not move
+            g2["away_pts"] = float(g.get("away_pts") or 0) + add / 2
             c2 = calc(g2, model)
             if isinstance(c2, str):
                 continue
-            parts.append(f"{name} pace ({rate * f:.1f} a minute) leaves {c2['score']:.0f} points with {clock_txt(c2['gmins'])} left in the game, the over at {px['line']:g} then {pct(p_over(c2, px['line']))}")
+            parts.append(f"{name} pace ({rate * f:.1f} a minute) puts {c2['score']:.0f} points on the board with {clock_txt(c2['gmins'])} left in the game, the over at {px['line']:g} then {pct(p_over(c2, px['line']))}")
         if parts:
             out.append("Three minutes ahead: " + "; ".join(parts) + ".")
     if px:
@@ -461,7 +564,7 @@ def stretch_lines(g: dict, c: dict, px: dict | None, model: dict | None) -> list
         if worth_under:
             bits.append(f"the under is worth a look at {min(worth_under):g} or higher and stops being worth it below {min(stop_under):g}")
         if bits:
-            out.append("Numbers to wait for, at -110 and by our table: " + "; ".join(bits) + ". " + NOT_PROVEN)
+            out.append("Numbers to wait for, at -110 and by our table alone (rough: it is too sure when it disagrees with the book): " + "; ".join(bits) + ". " + NOT_PROVEN)
     return out
 
 

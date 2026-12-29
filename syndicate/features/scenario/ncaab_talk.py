@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 from syndicate.features.scenario import hedge as HG
+from syndicate.features.scenario import ncaab_chat as CH0
 from syndicate.features.scenario import ncaab_totals as NT
 from syndicate.features.scenario.live_nba_talk import chips, dec_of, fmt_price, parse_price, pct
 
@@ -36,6 +37,8 @@ def find_games(text: str, games: list[dict]) -> list[dict]:
             full = " ".join(ws)
             if full and f" {full} " in t:
                 hits += 2
+            elif g.get("nba") and ws and (f" {ws[-1]} " in t or (len(ws) > 1 and f" {' '.join(ws[:-1])} " in t)):
+                hits += 1  # pros go by nickname or city ("Raptors", "Toronto")
             elif any(f" {w} " in t for w in ws[:-1] or ws) and ws:
                 hits += 1
         if hits:
@@ -274,7 +277,7 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     if bet.get("price") is not None:
         verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
     if stale_line:
-        verdict += f" The line I have is {int(lt_age)} seconds old: treat this as a rough read, not a price check."
+        verdict += f" The line I have is {CH.age_txt(lt_age)} old: treat this as a rough read, not a price check."
     out.append({"type": "text", "text": verdict + " " + NOT_PROVEN})
     quiet = play_quiet_s(g, now)
     if quiet is not None and quiet > PLAY_QUIET_S:
@@ -302,13 +305,13 @@ def exit_plan(g: dict, bet: dict, p: float, lt: dict | None, mins: float) -> lis
     if rows and rows[0].get("over") is not None and rows[0].get("under") is not None:
         a, b = 1 / dec_of(rows[0]["over"]), 1 / dec_of(rows[0]["under"])
         p_book = (b / (a + b)) if side == "under" else (a / (a + b))
-    ch = HG.usable_chance(p, p_book)
+    pt = p  # the table's own chance
+    ch = CH0.anchored(p, p_book) if p_book is not None else p  # main chance: the book's number nudged by the table when a live line has both prices; else the table alone
     out = []
     be = HG.even_out_price(bp)
     out.append({"type": "text", "text": f"Exit plan for your ${stake:g} {side} {line:g} at {fmt_price(bp)}: the {oth} at {fmt_price(be)} or better at the same line gets you out even."})
     if ch is not None:
-        capped = p_book is not None and p > p_book + 0.005
-        out.append({"type": "text", "text": f"At that share the break-even cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"books' number {pct(ch)}, not ours {pct(p)}" if capped else f"share {pct(ch)}") + "); an offer well under that gives away value."})
+        out.append({"type": "text", "text": f"The fair cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"the book's number nudged by the table {pct(ch)}; table alone {pct(pt)}, book's own {pct(p_book)}; about ${HG.cash_out_fair(stake, bp, pt):,.0f} by the table alone" if p_book is not None else f"table chance {pct(ch)}, no live line with prices, so the table alone") + "); an offer well under that gives away value."})
     if opp is not None:
         full = HG.hedge_numbers(stake, bp, opp)
         out.append({"type": "text", "text": f"Full hedge now: ${full['hedge_stake']:,.0f} on the {oth} {line:g} at {fmt_price(opp)} locks {HG.money(full['if_bet_wins'])} either way if the prices hold. Quotes can be a minute old."})
@@ -342,6 +345,8 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
     ty = st.get("typed")
     g = CH.apply_state(g, ty, now)
     lts = CH.lines_with_typed(lts, ty)
+    CH.remember_line(st, ty, None, now)
+    lts = CH.lines_with_last(lts, st, ty, now)
     note = []
     if ty:
         note.append({"type": "text", "text": f"Using your numbers: {ty['score'][0]}-{ty['score'][1]}, " + ("halftime" if ty.get("halftime") else f"{CH.clock_txt(ty['clock_s'] / 60)} left") + (f", total {ty['total']:g}" if ty.get("total") is not None else "") + (f" {fmt_price(ty['over'])}/{fmt_price(ty['under'])}" if ty.get("over") is not None else "") + " (typed numbers win over our feed, which runs 20 to 60 seconds behind a book's screen)."})
@@ -365,6 +370,7 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
         blocks, bet = total_blocks(g, st, intent, lts, model, now)
         st["tbet"] = bet
         CH.save_bet(st, bet)
+        CH.remember_line(st, None, bet, now)
         saved = [b for b in st.get("tbets") or [] if CH.bet_key(b) == CH.bet_key({**bet, "kind": bet.get("kind") or "g"})]
         if saved:
             blocks = blocks + [{"type": "text", "text": f"Saved: ${saved[0]['stake']:g} {saved[0]['side']} {saved[0]['line']:g} at {fmt_price(saved[0]['price'])}" + (f" ({len(st['tbets'])} bets on this game; say 'where are we' to see them together)." if len(st["tbets"]) > 1 else ". Say 'where are we' for points needed, chance, cash-out and protection.")}]

@@ -88,7 +88,21 @@ def test_a_close_game_needs_two_more_points_of_edge_before_a_lean():
     call_open, _ = CH.call_for(c3, px, game())
     be = 1 / 1.909
     edge_close = max(CH.p_side(c2, s, 150.5) for s in ("over", "under")) - be
-    assert (call_close.startswith("lean")) == (edge_close >= 0.08)
+    assert call_close in ("nocall", "pass") and (call_close == "nocall") == (edge_close >= 0.08)
+    CH.LEANS_ENABLED = True
+    try:
+        call_close, _ = CH.call_for(c2, px, game())
+        assert (call_close.startswith("lean")) == (edge_close >= 0.08)
+    finally:
+        CH.LEANS_ENABLED = False
+
+
+def test_no_lean_is_ever_said_while_leans_are_switched_off():
+    c = CH.calc(game(70, 69, 300), MODEL)
+    px = {"line": 130.5, "over": -110, "under": -110, "age_s": 5}
+    call, why = CH.call_for(c, px, game())
+    assert call == "nocall" and "disagree" in why and "357 games" in why and "nudged by the table" in why
+    assert "Lean" not in CH.say_call(call, why).split(":")[0]
 
 
 def test_a_full_game_bet_in_the_first_half_counts_the_whole_game_clock():
@@ -96,3 +110,56 @@ def test_a_full_game_bet_in_the_first_half_counts_the_whole_game_clock():
     st = {"tbets": [{"kind": "g", "side": "over", "line": 150.5, "price": -110, "stake": 50}]}
     s = text(NC.reply("where are we", st, g, lines(148.5, -110, -110), MODEL, NOW))
     assert "needs 103 more points in 26:28" in s and "in 6:28" not in s
+
+
+def test_typed_bet_line_carries_to_next_question_with_its_age():
+    import json
+    from syndicate.features.scenario import ncaab_talk as NC
+    M = json.load(open("syndicate/features/scenario/ncaab_totals_model_v1.json"))
+    g = {"home": "Old Dominion", "away": "Charleston Southern", "period": 2, "clock_seconds": 388.0, "home_pts": 69, "away_pts": 63,
+         "final": False, "state": "in", "updated": "2026-12-29T00:00:00+00:00"}
+    r = NC.reply("over 158.5 -115 $100 at 69-63, 6:28", None, g, {}, M, 1000.0)
+    r2 = NC.reply("what about this game", r["state"], g, {}, M, 1030.0)
+    txt = " ".join(b.get("text", "") for b in r2["blocks"])
+    assert "no live book line" not in txt and "158.5" in txt and "30 seconds old" in txt
+
+
+def test_cash_out_is_the_same_number_in_both_answers():
+    import json, re
+    from syndicate.features.scenario import ncaab_talk as NC
+    M = json.load(open("syndicate/features/scenario/ncaab_totals_model_v1.json"))
+    g = {"home": "Old Dominion", "away": "Charleston Southern", "period": 2, "clock_seconds": 388.0, "home_pts": 69, "away_pts": 63,
+         "final": False, "state": "in", "updated": "2026-12-29T00:00:00+00:00"}
+    r = NC.reply("I bet $100 on over 158.5 at -115. 69-63, 6:28 left total 158.5 -110/-110", None, g, {}, M, 1000.0)
+    t1 = " ".join(b.get("text", "") for b in r["blocks"])
+    r2 = NC.reply("where are we", r["state"], g, {}, M, 1005.0)
+    t2 = " ".join(b.get("text", "") for b in r2["blocks"])
+    a = re.search(r"fair cash-out is about \$(\d+)", t1).group(1)
+    b = re.search(r"fair cash-out about \$(\d+)", t2).group(1)
+    assert a == b
+
+
+def test_blowout_under_is_mentioned_only_in_its_spot():
+    import json
+    from syndicate.features.scenario import ncaab_talk as NC
+    M = json.load(open("syndicate/features/scenario/ncaab_totals_model_v1.json"))
+    g = {"home": "A", "away": "B", "period": 2, "clock_seconds": 300.0, "home_pts": 80, "away_pts": 58,
+         "final": False, "state": "in", "updated": "2026-12-29T00:00:00+00:00"}
+    r = NC.reply("what about this game 80-58, 5:00 total 160.5 -110/-110", None, g, {}, M, 1000.0)
+    t = " ".join(b.get("text", "") for b in r["blocks"])
+    assert "Blowout under" in t and "Not confirmed yet" in t
+    r = NC.reply("what about this game 80-58, 5:00 total 150.5 -110/-110", None, g, {}, M, 1000.0)
+    assert "Blowout under" not in " ".join(b.get("text", "") for b in r["blocks"])
+
+
+def test_with_a_live_line_the_main_chance_is_the_book_nudged_by_the_table_and_both_are_shown():
+    import json
+    from syndicate.features.scenario import ncaab_talk as NC
+    M = json.load(open("syndicate/features/scenario/ncaab_totals_model_v1.json"))
+    g = {"home": "A", "away": "B", "period": 2, "clock_seconds": 388.0, "home_pts": 69, "away_pts": 63, "final": False, "state": "in", "updated": "2026-12-29T00:00:00+00:00"}
+    r = NC.reply("I bet $100 on over 158.5 at -115. 69-63, 6:28 left total 150.5 -110/-110", None, g, {}, M, 1000.0)
+    t = " ".join(b.get("text", "") for b in NC.reply("where are we", r["state"], g, {}, M, 1005.0)["blocks"])
+    assert "nudged by the table" in t and "table alone" in t and "The table alone, for comparison" in t
+    r2 = NC.reply("I bet $100 on over 158.5 at -115. 69-63, 6:28 left", None, g, {}, M, 2000.0)
+    t2 = " ".join(b.get("text", "") for b in NC.reply("where are we", r2["state"], g, {}, M, 2005.0)["blocks"])
+    assert "no live line with prices" in t2 or "nudged" not in t2.split("Protection")[0]
