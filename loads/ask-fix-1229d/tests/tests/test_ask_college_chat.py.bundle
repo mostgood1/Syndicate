@@ -140,7 +140,7 @@ def test_cash_out_is_the_same_number_in_both_answers():
     assert a == b
 
 
-def test_blowout_under_is_mentioned_only_in_its_spot():
+def test_blowout_under_paragraph_is_held_back():
     import json
     from syndicate.features.scenario import ncaab_talk as NC
     M = json.load(open("syndicate/features/scenario/ncaab_totals_model_v1.json"))
@@ -148,7 +148,7 @@ def test_blowout_under_is_mentioned_only_in_its_spot():
          "final": False, "state": "in", "updated": "2026-12-29T00:00:00+00:00"}
     r = NC.reply("what about this game 80-58, 5:00 total 160.5 -110/-110", None, g, {}, M, 1000.0)
     t = " ".join(b.get("text", "") for b in r["blocks"])
-    assert "Blowout under" in t and "Not confirmed yet" in t
+    assert "Blowout under" not in t and "past games finished under" not in t  # held back until its test result is in
     r = NC.reply("what about this game 80-58, 5:00 total 150.5 -110/-110", None, g, {}, M, 1000.0)
     assert "Blowout under" not in " ".join(b.get("text", "") for b in r["blocks"])
 

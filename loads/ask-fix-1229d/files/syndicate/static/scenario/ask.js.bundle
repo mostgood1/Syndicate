@@ -279,7 +279,7 @@
     if (!live.length) box.appendChild(el("div", "cp-empty", "No men's college game is live right now." + (pre.length ? " Next tip: " + cpTip(pre[0]) + "." : "")));
     live.forEach(function (g) {
       var row = el("div", "cp-game");
-      var b = cpBtn(g.away + " @ " + g.home, "cp-open", function () { CP.sel = g.id; CP.seg = "g"; CP.pv = null; cpLoadCard(); cpRefreshSaved(); });
+      var b = cpBtn(g.away + " @ " + g.home, "cp-open", function () { CP.sel = g.id; CP.seg = "g"; CP.pv = null; cpLoadCard(); });
       row.appendChild(b);
       row.appendChild(el("div", "cp-score", g.away_pts + " - " + g.home_pts + "   " + g.clock));
       row.appendChild(el("div", "cp-sub", cpQuote(g.quote, true)));
@@ -296,10 +296,7 @@
       box.appendChild(d);
     }
   }
-  var CP_KEY = "cp_bets_v1";
-  CP.pv = null; CP.saved = {}; CP.stake = null; CP.typed = { side: "under", line: "", price: "", stake: "" };
-  function cpBets() { try { return JSON.parse(localStorage.getItem(CP_KEY) || "[]") || []; } catch (e) { return []; } }
-  function cpSaveBets(b) { try { localStorage.setItem(CP_KEY, JSON.stringify(b)); } catch (e) { /* storage off */ } }
+  CP.pv = null; CP.stake = null; CP.typed = { side: "under", line: "", price: "", stake: "" };
   function cpRowsInto(parent, res) {
     var t = el("div", "cp-rows");
     (res.rows || []).forEach(function (r) { var row = el("div", "cp-row"); row.appendChild(el("span", "cp-rl", r.label)); row.appendChild(el("span", "cp-rt", r.text)); t.appendChild(row); });
@@ -316,13 +313,6 @@
       if (CP.pv !== p) return;
       p.res = r.available ? r : { rows: [{ label: "Chance", text: "That game is not live any more." }], details: [] }; cpPaint();
     }).catch(function () { if (CP.pv === p) { p.err = "Couldn't reach the app."; cpPaint(); } });
-  }
-  function cpRefreshSaved() {
-    cpBets().forEach(function (b) {
-      fetch(cpRowsUrl({ id: b.game, seg: b.seg, side: b.side, line: b.line, price: b.price, stake: b.stake })).then(function (r) { return r.json(); }).then(function (r) {
-        CP.saved[b.id] = { res: r.available ? r : { rows: [{ label: "Status", text: "This game is not live any more." }], details: [] } }; cpPaint();
-      }).catch(function () { /* keep the last */ });
-    });
   }
   function cpPaintCard(box, c) {
     box.appendChild(cpBtn("\u2190 All live games", "cp-back", function () { CP.sel = null; CP.card = null; cpPaint(); }));
@@ -351,7 +341,7 @@
     var rd = el("div", "cp-read"); rd.appendChild(el("div", "cp-h", "Our read (no bet call)"));
     s.read.forEach(function (x) { rd.appendChild(el("p", null, x)); });
     box.appendChild(rd);
-    // bet buttons: tapping only PREVIEWS (nothing is saved or logged); "Save this bet" is its own tap and keeps the bet on this device only
+    // bet buttons: tapping only PREVIEWS (nothing is saved or logged); saving to the Ask ledger comes later
     var bet = el("div", "cp-bet"); bet.appendChild(el("div", "cp-h", "Bet on this total"));
     var line = fan ? fan.line : null;
     function stakeRow() {
@@ -390,28 +380,9 @@
       else {
         pv.appendChild(el("div", "cp-sub", (CP.pv.seg === "h1" ? "1st half " : "Full game ") + CP.pv.side + " " + CP.pv.line + (CP.pv.price != null ? " at " + fmtP(CP.pv.price) : "") + (CP.pv.stake ? ", $" + CP.pv.stake : ", no stake chosen")));
         cpRowsInto(pv, CP.pv.res);
-        var sv = cpBtn("Save this bet (kept on this device only)", CP.pv.stake && CP.pv.price != null ? "cp-save" : "cp-save off", function () {
-          if (!CP.pv.stake || CP.pv.price == null) return;
-          var bets = cpBets(); bets.push({ id: Date.now(), game: c.id, names: c.away + " @ " + c.home, seg: CP.pv.seg, side: CP.pv.side, line: CP.pv.line, price: CP.pv.price, stake: CP.pv.stake });
-          cpSaveBets(bets); CP.pv = null; cpRefreshSaved(); cpPaint();
-        });
-        pv.appendChild(sv);
-        if (!CP.pv.stake) pv.appendChild(el("div", "cp-sub", "Pick a stake to see the cash-out and hedge, and to save."));
+        if (!CP.pv.stake) pv.appendChild(el("div", "cp-sub", "Pick a stake to see the cash-out and hedge."));
       }
       box.appendChild(pv);
-    }
-    var mine = cpBets().filter(function (b) { return b.game === c.id; });
-    if (mine.length) {
-      var mb = el("div", "cp-ans"); mb.appendChild(el("div", "cp-h", "My bets on this game (saved on this device)"));
-      mine.forEach(function (b) {
-        var one = el("div", "cp-mybet");
-        one.appendChild(el("div", "cp-first", (b.seg === "h1" ? "1st half " : "Full game ") + b.side + " " + b.line + " at " + fmtP(b.price) + ", $" + b.stake));
-        var rs = CP.saved[b.id];
-        if (rs && rs.res) cpRowsInto(one, rs.res); else one.appendChild(el("div", "cp-sub", "Working it out..."));
-        one.appendChild(cpBtn("Remove", "alt", function () { cpSaveBets(cpBets().filter(function (x) { return x.id !== b.id; })); delete CP.saved[b.id]; cpPaint(); }));
-        mb.appendChild(one);
-      });
-      box.appendChild(mb);
     }
     // other books, small table
     var d = el("details", "cp-books"); d.appendChild(el("summary", null, "All books for the " + s.label.toLowerCase() + " (" + s.books.length + ")"));
@@ -445,7 +416,7 @@
     CP.timer = setInterval(function () {
       if (document.hidden) return;
       if (CP.sel) {
-        cpLoadCard().then(function () { if (CP.pv && CP.pv.res) cpPreviewFetch(); if (++CP.tick % 2 === 0) cpRefreshSaved(); });
+        cpLoadCard().then(function () { if (CP.pv && CP.pv.res) cpPreviewFetch(); });
       } else cpLoadList();
     }, 15000);
   }

@@ -469,7 +469,7 @@
     },
     {
       "path": "syndicate/static/scenario/ask.js",
-      "new_sha256": "cbe965b27710b749c24c51c3cad15882677bb4750fe0873c63543a5d75b9ae85",
+      "new_sha256": "646b024b1108078540149974e3da5527de9f7dc0899234e5f6c33abb2910fc88",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -1076,7 +1076,7 @@
     },
     {
       "path": "syndicate/features/scenario/ncaab_chat.py",
-      "new_sha256": "872876923626b305e125082fd97cfd0cc836a1d9d3412b12937ddf66165c6164",
+      "new_sha256": "723771deaab0a91730be29e911df1045c8cf9c894e62c6da43f9c3fe663b1a68",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
