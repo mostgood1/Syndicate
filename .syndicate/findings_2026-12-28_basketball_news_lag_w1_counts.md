@@ -20,3 +20,14 @@ Men's 2025-26 regular season, margin 0-5 at 5:08 of the 2nd half: 1,687 games, m
 - NBA (ESPN play-by-play, 458 games 10-20..12-25): S3 (Q4 at 6:00, lead 20+): 98 games meet the condition, 43 priced (DEV 29, CONFIRM 14); S4: 41 meet, 16 priced (9/7); S5: 31 meet, 16 priced (10/6). None reaches 30 in CONFIRM, so none is read.
 - Deviation to note: the NBA ledger has no game-clock field, so the NBA spot uses the play-by-play clock and its wallclock stamp (the price is the first DK pair at or after that time, within 120 s). The men's spots use the ledger tick as registered.
 - Forward reading: S2 about 1.3 priced games a day (60 by about 02-12), S3 about 0.7 a day (60 by about late March), S4 and S5 about 0.25 a day (read by season end only).
+
+## W6 and W2 reads (registered in amendments 1 and 2 before reading)
+
+- W6 men's full-game total under, margin 20+ with 5:00 left, bet only when line minus score is 21 or more (best line across all bettable books, fresh pair).
+  - Discovery 11-05..12-07: 218 games, under won 74.8%, mean price -111, return +37.2% [+26.9, +47.5]. Mean implied remaining points 23.3, actual 19.8.
+  - 12-08..12-21: 80 games, +44.1% [+26.8, +60.5]. Already read for B4, so descriptive only, not confirmation.
+  - By book (discovery): BetMGM 106 games +34.6%, BetRivers 55 +37.6%, FanDuel 21 +54.2%, DraftKings 14 +46.3%, Bovada 12 +39.4%.
+  - Not a bet yet: confirmation is forward games from 12-29 at 60 priced games. Family tries now 10.
+- W2 men's H2 total, 10-point run in last 5:00, under: discovery 58 games +12.6% [-11.3, +34.3] THIN; 12-08..12-21 27 games not read.
+- NBA W3-W5 not read (counts too small).
+Betting change: no.
