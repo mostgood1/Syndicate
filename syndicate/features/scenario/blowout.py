@@ -14,10 +14,10 @@ RATE_MIN = 4.2
 LINE_MAX_AGE_S = 60.0       # measured from the book's own update time
 STRONG_LEAD = 30
 PRICE_MIN = -125           # American price needed on the Fanatics under: -125 or better
-# Records from .syndicate/data_2026-12-29_w6_flag_check.txt (rule as coded, lines under 90 s old; the 60 s split records are to be swapped in when evaluation supplies them).
-# The lead split was found after the fact, so the 30+ sample is small and the 20 to 29 spot is not proven.
-RECORD_STRONG = "Last season, with a lead of 30+ and this rule, the under won 77% of 66 games, +46% return at the prices then. That sample is small and the lead split was found after the fact. Past results, not a promise."
-RECORD_WEAK = "Last season, with a lead of 20 to 29 and this rule, the under won 55% of 104 games, +4% return: not proven. Past results, not a promise."
+# Records from .syndicate/data_2026-12-29_w6_lead_split.txt: Fanatics, last season, rule as coded (lines under 60 s old).
+# The lead split was found after the fact, so the 30+ sample is small; 20 to 29 is not proven at Fanatics.
+RECORD_STRONG = "At Fanatics last season, with a lead of 30+ and this rule, the under won 76% of 59 games, +45% return at the prices then (range +22% to +64%). That sample is small and the lead split was found after the fact. Past results, not a promise."
+RECORD_WEAK = "At Fanatics last season, with a lead of 20 to 29 and this rule, the under won 53% of 97 games, about break-even (-1%, range -19% to +17%): not proven at Fanatics. Past results, not a promise."
 CHECK = "Check that your Fanatics screen shows the same line and price before you act."
 
 

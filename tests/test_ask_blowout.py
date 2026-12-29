@@ -14,7 +14,7 @@ def fan(line=170.5, under=-115, age=30):
 
 def test_qualifies_only_when_every_part_of_the_rule_holds():
     f = BO.flag(g(), fan())             # lead 30, 146 pts, 4.5 min left: (170.5-146)/4.5 = 5.4 a minute
-    assert f["state"] == "qualifies" and "77% of 66" in " ".join(f["lines"]) and "small" in " ".join(f["lines"]) and "Check that your Fanatics screen" in " ".join(f["lines"]) and "never places a bet" in " ".join(f["lines"])
+    assert f["state"] == "qualifies" and "76% of 59" in " ".join(f["lines"]) and "small" in " ".join(f["lines"]) and "Check that your Fanatics screen" in " ".join(f["lines"]) and "never places a bet" in " ".join(f["lines"])
 
 
 def test_each_fanatics_failure_is_named_when_the_game_is_in_the_spot():
@@ -26,7 +26,7 @@ def test_each_fanatics_failure_is_named_when_the_game_is_in_the_spot():
 
 def test_a_lead_of_20_to_29_is_a_weaker_not_proven_state_with_its_own_record():
     f = BO.flag(g(home=84, away=58), fan(line=165.5))      # lead 26
-    assert f["state"] == "weaker" and "not proven" in f["title"] and "55% of 104" in " ".join(f["lines"])
+    assert f["state"] == "weaker" and "not proven" in f["title"] and "53% of 97" in " ".join(f["lines"])
 
 
 def test_rule_edges_lead_and_time_and_half():
