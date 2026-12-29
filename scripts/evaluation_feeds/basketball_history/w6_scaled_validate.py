@@ -37,7 +37,7 @@ def state(L, TS, t):
     return L[i][1:] if i >= 0 else None
 
 
-def run(Wd, rate, age, phases):
+def run(Wd, rate, age, phases, delay=30, books=BOOKS):
     E, Q, polls, tl = load(Wd); rows = []; cand = json.load(open(f'{Wd}/cand.json')); TSs = {e: [x[0] for x in L] for e, L in tl.items()}
     rng = np.random.default_rng(20261229)
     for ph in phases:
@@ -46,7 +46,7 @@ def run(Wd, rate, age, phases):
             if not L: continue
             t0 = L[0][0]; t1 = L[-1][0]; off = 0 if ph == 0 else rng.uniform(0, 300)
             marks = [m for m in np.arange(np.ceil((t0 - off) / 300) * 300 + off, t1 + 1, 300)]
-            for b in BOOKS:
+            for b in books:
                 for t in marks:
                     st = state(L, TSs[ev], t)
                     if not st or not (180 <= st[0] <= 420) or abs(st[1] - st[2]) < 20: continue
@@ -55,8 +55,8 @@ def run(Wd, rate, age, phases):
                     line = min(ln, key=lambda x: abs(dec(ln[x]['over'][2]) - dec(ln[x]['under'][2])))
                     left, hs, as_ = st
                     if line - (hs + as_) < rate * left / 60: continue
-                    P = next((p for p in polls.get((ev, b), []) if p >= t + 30), None)       # execution: first poll >= 30 s later
-                    if P is None or P - (t + 30) > 300: break
+                    P = next((p for p in polls.get((ev, b), []) if p >= t + delay), None)       # execution: first poll >= `delay` s later
+                    if P is None or P - (t + delay) > 300: break
                     L2 = books_at(Q, ev, b, P)
                     if not L2: break
                     l2 = min(L2, key=lambda x: abs(dec(L2[x]['over'][2]) - dec(L2[x]['under'][2])))
@@ -79,8 +79,8 @@ def rep(rows, name, sel):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('workdir'); ap.add_argument('--rate', type=float, default=4.2); a = ap.parse_args()
-    rows = run(a.workdir, a.rate, 0, [0, 1, 2, 3]); json.dump(rows, open(f'{a.workdir}/r1_rows.json', 'w'))
+    ap = argparse.ArgumentParser(); ap.add_argument('workdir'); ap.add_argument('--delay', type=int, default=30); ap.add_argument('--books', default=','.join(BOOKS)); ap.add_argument('--rate', type=float, default=4.2); a = ap.parse_args()
+    rows = run(a.workdir, a.rate, 0, [0, 1, 2, 3], a.delay, tuple(a.books.split(','))); json.dump(rows, open(f'{a.workdir}/r1_rows_d{a.delay}.json', 'w'))
     print(f'rate {a.rate}/min: bets {len(rows)}')
     for ph, nm in ((0, '5-minute marks'), (1, 'shifted grid 1'), (2, 'shifted grid 2'), (3, 'shifted grid 3')): rep(rows, nm, lambda r, ph=ph: r['ph'] == ph)
     R = [r for r in rows if r['ph'] == 0]
