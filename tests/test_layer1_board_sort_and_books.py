@@ -112,7 +112,8 @@ def test_book_columns_are_not_sortable():
     keys = re.findall(r'\["(\w+)",', head)
     assert set(keys) <= {"mkt", "side", "proj", "edge", "best", "fair", "cons"}
     # The book header cells carry no sort key.
-    assert '\'<th class="l1-book">\' + esc(b) + "</th>"' in html
+    line = [l for l in html.splitlines() if "books.map(function (b) { return '<th class=\"l1-book" in l]
+    assert len(line) == 1 and "data-sort" not in line[0]
 
 
 def test_the_bare_book_count_column_is_gone():
