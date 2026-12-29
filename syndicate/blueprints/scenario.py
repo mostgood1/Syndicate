@@ -518,11 +518,23 @@ def ncaab_enabled() -> bool:
     return str(os.environ.get("SYNDICATE_ASK_NCAAB", "")).strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _ncaab_box_games() -> list[dict]:
+def wncaab_enabled() -> bool:
+    """Live women's college totals in Ask: its own switch (`scenario/ask_wncaab.json` {"on": true}, else SYNDICATE_ASK_WNCAAB=on) beside the men's."""
     try:
         from syndicate.features.shared.refresh_state_store import data_root
-        doc = json.loads((Path(data_root()) / "scenario" / "live_box_ncaab.json").read_text(encoding="utf-8"))
-        return [{**g, "event_id": eid} for eid, g in (doc.get("games") or {}).items()]
+        f = json.loads((Path(data_root()) / "scenario" / "ask_wncaab.json").read_text(encoding="utf-8"))
+        if isinstance(f, dict) and "on" in f:
+            return bool(f["on"])
+    except Exception:  # noqa: BLE001
+        pass
+    return str(os.environ.get("SYNDICATE_ASK_WNCAAB", "")).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _ncaab_box_games(women: bool = False) -> list[dict]:
+    try:
+        from syndicate.features.shared.refresh_state_store import data_root
+        doc = json.loads((Path(data_root()) / "scenario" / ("live_box_wncaab.json" if women else "live_box_ncaab.json")).read_text(encoding="utf-8"))
+        return [{**g, "event_id": eid, **({"women": True} if women else {})} for eid, g in (doc.get("games") or {}).items()]
     except Exception:  # noqa: BLE001
         return []
 
@@ -531,9 +543,10 @@ def _ncaab_talk(text: str, state: dict | None):
     """A college total question on a game that is on now. Returns a response dict, or None when the message is not about a live college game."""
     from syndicate.features.scenario import ncaab_talk as NC
     from syndicate.features.scenario import ncaab_totals as NT
-    games = [g for g in _ncaab_box_games() if g.get("state") == "in" and not g.get("final")]
+    every = _ncaab_box_games() + (_ncaab_box_games(True) if wncaab_enabled() else [])
+    games = [g for g in every if g.get("state") == "in" and not g.get("final")]
     open_id = ((state or {}).get("game") or {}).get("event_id") if (state or {}).get("sport") == "ncaab_live" else None
-    g = next((x for x in _ncaab_box_games() if x["event_id"] == open_id), None) if open_id else None
+    g = next((x for x in every if x["event_id"] == open_id), None) if open_id else None
     if g is None and text:
         hits = NC.find_games(text, games)
         if len(hits) == 1:
@@ -546,7 +559,7 @@ def _ncaab_talk(text: str, state: dict | None):
         return None
     from syndicate.features.shared.refresh_state_store import data_root
     model = NT.load_model(data_root())
-    return NC.reply(text, state, g, _live_total_lines(g["event_id"], "live_total_lines_ncaab.json"), model)
+    return NC.reply(text, state, g, _live_total_lines(g["event_id"], "live_total_lines_wncaab.json" if g.get("women") else "live_total_lines_ncaab.json"), model)
 
 
 def _live_total_lines(event_id: str, file: str = "live_total_lines.json") -> dict:

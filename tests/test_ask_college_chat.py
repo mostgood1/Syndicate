@@ -96,3 +96,23 @@ def test_a_full_game_bet_in_the_first_half_counts_the_whole_game_clock():
     st = {"tbets": [{"kind": "g", "side": "over", "line": 150.5, "price": -110, "stake": 50}]}
     s = text(NC.reply("where are we", st, g, lines(148.5, -110, -110), MODEL, NOW))
     assert "needs 103 more points in 26:28" in s and "in 6:28" not in s
+
+
+def wgame(h=26, a=12, period=2, clock=377):
+    return {"event_id": "w1", "home": "Virginia", "away": "Norfolk State", "home_pts": h, "away_pts": a, "period": period, "clock_seconds": clock, "state": "in", "women": True,
+            "updated": datetime.fromtimestamp(NOW, timezone.utc).isoformat(), "home_fouls_half": 2, "away_fouls_half": 3, "bonus_teams": 0}
+
+
+def test_womens_games_use_quarters_their_own_table_and_say_so():
+    r = NC.reply("what about this game 12-26, 6:17 Q2, total 122.5 -110/-110", None, wgame(), {}, MODEL, NOW)
+    s = text(r)
+    assert "Q2 6:17" in s and "Team fouls this quarter" in s and "5 fouls puts a team there" in s and "Not proven yet" in s
+    r2 = NC.reply("under 126.5 -130 $100 18-31, 3:45 Q2", r["state"], wgame(), {}, MODEL, NOW + 60)
+    assert r2["state"]["tbets"][0]["line"] == 126.5 and r2["state"]["women"] is True
+    s2 = text(NC.reply("21-41 halftime", r2["state"], wgame(), {}, MODEL, NOW + 90))
+    assert "Q3 10:00" in s2 and "20:00" in s2
+
+
+def test_women_overtime_and_first_half_only_requests_are_answered_plainly():
+    s = text(NC.reply("what about this game", None, wgame(period=5, clock=200), {}, MODEL, NOW))
+    assert "overtime" in s.lower()

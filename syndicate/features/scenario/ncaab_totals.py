@@ -188,7 +188,7 @@ def spots_chance_over(spots: dict | None, mins_left: float, margin: float, score
     """Share of past games, at the two table clocks around this one and this lead band, that finished above the line: {p, n, mean_to_go}. The two clocks are slid to the live
     clock by the gap between their means (points still to come fall about 6 a minute) and averaged by distance. None when the table does not cover the spot
     (first half, more than 10:00 or under 1:00 left, or a lead band with fewer than 30 games)."""
-    if not spots or elapsed < 20.0 - 1e-9 or mins_left > 10.0 or mins_left < MIN_MIN_LEFT:
+    if not spots or elapsed < spots.get("min_elapsed", 20.0) - 1e-9 or mins_left > spots.get("max_mins", 10.0) or mins_left < MIN_MIN_LEFT:
         return None
     clocks = sorted(int(k) for k in spots["cells"])
     sec = mins_left * 60.0

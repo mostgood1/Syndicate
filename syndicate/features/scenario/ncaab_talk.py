@@ -53,6 +53,12 @@ def nick(n: str) -> str:
 def game_line(g: dict, now: float | None = None) -> str:
     p = int(g.get("period") or 1)
     c = float(g.get("clock_seconds") or 0)
+    if g.get("women"):
+        per = f"Q{p}" if p <= 4 else f"OT{p - 4}"
+        c = float(g.get("clock_seconds") or 0)
+        base = f"{g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}, {per} {int(c // 60)}:{int(c % 60):02d}."
+        age = feed_age(g, now)
+        return base + (f" Feed {age} old." if age else "")
     per = "1st half" if p == 1 else "2nd half" if p == 2 else f"OT{p - 2}"
     base = f"{g.get('away')} {g.get('away_pts')}, {g.get('home')} {g.get('home_pts')}, {per} {int(c // 60)}:{int(c % 60):02d}."
     age = feed_age(g, now)
@@ -123,7 +129,7 @@ def book_rows(lt: dict | None, line: float | None = None) -> list[dict]:
 def view_blocks(g: dict, lts: dict, now: float | None = None) -> list[dict]:
     out = [{"type": "text", "text": game_line(g, now)}]
     for kind, name in (("g", "Full game"), ("h1", "First half")):
-        if kind == "h1" and int(g.get("period") or 1) >= 2:
+        if kind == "h1" and (g.get("women") or int(g.get("period") or 1) >= 2):
             continue
         lt = (lts or {}).get(kind)
         rows = book_rows(lt)
@@ -193,6 +199,11 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
             bet[k] = intent[k]
     if intent.get("kind") and bet.get("kind") and intent["kind"] != (st.get("tbet") or {}).get("kind") and intent.get("line") is None:
         bet = {k: intent[k] for k in ("kind", "side", "line", "price", "stake") if intent.get(k) is not None}
+    if g.get("women"):
+        from syndicate.features.scenario import ncaab_chat as CH
+        if g.get("final"):
+            return [{"type": "text", "text": "That game is over."}], bet
+        return CH.women_bet_blocks(g, st, bet, lts, model, now), bet
     head = [{"type": "text", "text": game_line(g, now)}]
     age = feed_age_s(g, now)
     if g.get("final"):
@@ -311,6 +322,8 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
     st = dict(st or {"sport": "ncaab_live"})
     st["sport"] = "ncaab_live"
     st["game"] = {"event_id": g.get("event_id"), "home": g.get("home"), "away": g.get("away")}
+    if g.get("women"):
+        st["women"] = True
     typed, rest = CH.parse_state(text)
     rest = re.sub(r"(?<=\d)\.(?=\s|$)", " ", rest or "").strip(" ,;")
     if typed:
@@ -329,7 +342,7 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
     lts = CH.lines_with_typed(lts, ty)
     note = []
     if ty:
-        note.append({"type": "text", "text": f"Using your numbers: {ty['score'][0]}-{ty['score'][1]}, {CH.clock_txt(ty['clock_s'] / 60)} left" + (f", total {ty['total']:g}" if ty.get("total") is not None else "") + (f" {fmt_price(ty['over'])}/{fmt_price(ty['under'])}" if ty.get("over") is not None else "") + " (typed numbers win over our feed, which runs 20 to 60 seconds behind a book's screen)."})
+        note.append({"type": "text", "text": f"Using your numbers: {ty['score'][0]}-{ty['score'][1]}, " + ("halftime" if ty.get("halftime") else f"{CH.clock_txt(ty['clock_s'] / 60)} left") + (f", total {ty['total']:g}" if ty.get("total") is not None else "") + (f" {fmt_price(ty['over'])}/{fmt_price(ty['under'])}" if ty.get("over") is not None else "") + " (typed numbers win over our feed, which runs 20 to 60 seconds behind a book's screen)."})
     if ty:
         st["trail"] = st.get("trail") or []
     CH.trail_add(st, g, now)
