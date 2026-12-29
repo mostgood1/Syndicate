@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# STEP 1 of the 2024-25 women's live-totals history test: ONE paid check, at most 2 calls = at most 20 credits. Run as the laptop user `mostgood`.
-# What it does: asks The Odds API for the historical snapshot of the women's college slate at 2025-02-02 00:05Z (a Saturday evening, 7:05 pm ET, games surely in play),
+# STEP 1 of the 2025-26 women's live-totals history test: ONE paid check, at most 2 calls = at most 20 credits. Run as the laptop user `mostgood`.
+# What it does: asks The Odds API for the historical snapshot of the women's college slate at 2026-02-01 00:05Z (a Saturday evening, 7:05 pm ET, games surely in play),
 #   `us` region, `totals` market, 10 credits a call. If that call shows no live game it makes ONE more call at 01:30Z. Then it prints, from the response:
 #   credits used and left, how many games were live, how many had totals, which books, and how many totals were updated after tip-off (the sign of a live price).
 # Never prints the key (it is read from the env file into this process only, and scrubbed from any error text). Touches nothing under ~/Syndicate, ~/inplay_runner, ~/inplay.
@@ -27,7 +27,7 @@ LED = f'{OUT}/credits_ledger.json'
 led = json.load(open(LED)) if os.path.exists(LED) else {'calls': []}
 if any(c.get('step') == 'check' for c in led['calls']):
     sys.exit('step 1 already ran (ledger holds it): not spending again. Results are in ' + OUT)
-SPORT, SNAPS = 'basketball_wncaab', ['2025-02-02T00:05:00Z', '2025-02-02T01:30:00Z']
+SPORT, SNAPS = 'basketball_wncaab', ['2026-02-01T00:05:00Z', '2026-02-01T01:30:00Z']
 tparse = lambda s: dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
 result = {'sport': SPORT, 'region': 'us', 'market': 'totals', 'calls': [], 'verdict': None}
 for snap in SNAPS:
