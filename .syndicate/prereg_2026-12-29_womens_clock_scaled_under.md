@@ -7,3 +7,10 @@ Execution, guard and grading: identical to the men's R1 (w6_scaled_validate.py; 
 The women's late-blowout under on its own quote log was +24.0% on 77 games [+0.7, +45.2] under the old trigger (a lead only); this check on the same season is NOT independent of that read. It is a no-look-ahead rebuild, not a confirmation.
 Pass mark for a past season priced at snapshots (committed now): at least 300 qualifying games, lower 95% bound > 0, return >= +5%, at the DraftKings-or-best-of-`us` pooled verdict set with the update-age limit named by dated amendment after the women's step-1 check, before any pull.
 No credit spent by this document.
+
+## Amendment 1 (2026-12-29, after Amyn's step-1 check of 2026-02-01 snapshots, before any women's price is bought): verdict books and age limit
+Step-1 raw output (`wncaab_history_probe/check_snapshot_2026-02-01T013000Z.json.gz`, 3 live games): live totals updated after tip-off at BetRivers, BetMGM and Fanatics; no DraftKings or FanDuel in that snapshot. Update ages at the snapshot: BetRivers 37 s (3 of 3), BetMGM 38 s (3 of 3), Fanatics 38 s (2) and 190 s (1).
+Verdict set: BetRivers and BetMGM, pooled, one bet per game and book, game-clustered bootstrap, lines updated within 120 s of the snapshot. They are the books with the widest women's coverage in our own quote log (586 and 599 live games, 11-01..12-28) and both showed ~37 s ages in history.
+Fanatics: read separately, information only. Our own quote log has no women's Fanatics lines, so the rule was never checked there, and one snapshot is too little to rest a verdict on. DraftKings, FanDuel and others: shown if present, information only.
+Pass mark unchanged (>= 300 qualifying games, lower 95% bound > 0, return >= +5%); with two books the game count may fall short of 300 even if the return is good, in which case the result is reported as underpowered, not as a pass.
+Cost unchanged: 24,760 credits (one call returns every book and every game at that snapshot; adding books does not add credits).
