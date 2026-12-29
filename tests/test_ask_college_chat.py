@@ -123,3 +123,16 @@ def test_cash_out_is_the_same_number_in_both_answers():
     a = re.search(r"fair cash-out is about \$(\d+)", t1).group(1)
     b = re.search(r"fair cash-out about \$(\d+)", t2).group(1)
     assert a == b
+
+
+def test_blowout_under_is_mentioned_only_in_its_spot():
+    import json
+    from syndicate.features.scenario import ncaab_talk as NC
+    M = json.load(open("syndicate/features/scenario/ncaab_totals_model_v1.json"))
+    g = {"home": "A", "away": "B", "period": 2, "clock_seconds": 300.0, "home_pts": 80, "away_pts": 58,
+         "final": False, "state": "in", "updated": "2026-12-29T00:00:00+00:00"}
+    r = NC.reply("what about this game 80-58, 5:00 total 160.5 -110/-110", None, g, {}, M, 1000.0)
+    t = " ".join(b.get("text", "") for b in r["blocks"])
+    assert "Blowout under" in t and "Not confirmed yet" in t
+    r = NC.reply("what about this game 80-58, 5:00 total 150.5 -110/-110", None, g, {}, M, 1000.0)
+    assert "Blowout under" not in " ".join(b.get("text", "") for b in r["blocks"])

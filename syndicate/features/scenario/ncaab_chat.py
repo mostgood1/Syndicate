@@ -458,7 +458,22 @@ def _assess_blocks(g: dict, st: dict, lts: dict, model: dict | None, now: float)
     call, why = call_for(c, px, g)
     out.append({"type": "text", "text": say_call(call, why)})
     out += [{"type": "text", "text": t} for t in stretch_lines(g, c, px, model)]
+    bo = blowout_under_text(c, px)
+    if bo:
+        out.append({"type": "text", "text": bo})
     return out
+
+
+def blowout_under_text(c: dict, px: dict | None) -> str | None:
+    """Men's game, 20+ lead, about 3 to 7 minutes left, and the total at least 21 above the score: the bench is coming in, so mention the blowout under with what past games did. Never a bet call."""
+    if not px or c.get("women") or c.get("kind") != "g" or c.get("period") != 2 or abs(c["margin"]) < 20 or not (3.0 <= c["mins"] <= 7.0) or px["line"] - c["score"] < 21:
+        return None
+    e = emp(c, px["line"])
+    if not e:
+        return None
+    under = 1 - e["p"]
+    return (f"Blowout under: a {abs(c['margin']):g}-point lead with {clock_txt(c['mins'])} left and the total {px['line'] - c['score']:g} above the score is the spot where benches empty. "
+            f"Counted from {e['n']:,}+ past games like this, {pct(under)} finished under {px['line']:g}. Last season's price tests called the 20+ lead under promising, not proven. Not confirmed yet.")
 
 
 def stretch_lines(g: dict, c: dict, px: dict | None, model: dict | None) -> list[str]:
