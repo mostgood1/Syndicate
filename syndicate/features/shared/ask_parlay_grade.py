@@ -130,7 +130,8 @@ def ask_records(*, ledger_path: Any = None) -> list[dict[str, Any]]:
     try:
         from syndicate.features import prediction_ledger as pl
 
-        records = pl.load_all_predictions(ledger_path=ledger_path)
+        from syndicate.features.shared.ask_bets import ask_ledger_path
+        records = pl.load_all_predictions(ledger_path=ask_ledger_path(ledger_path))
     except Exception:
         return []
     return select_ask(records)

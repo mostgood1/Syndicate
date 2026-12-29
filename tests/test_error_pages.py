@@ -45,7 +45,7 @@ class ErrorPageTests(unittest.TestCase):
         self.assertIn("Error 404", body)
         # The whole point of extending base.html: a person can leave.
         self.assertIn('href="/market-board"', body)
-        self.assertIn('href="/syndicate"', body)
+        self.assertIn('href="/ask"', body)
         # And the logo is the page's brand moment.
         self.assertIn("shared/syndicate-brand-hero.jpg", body)
 

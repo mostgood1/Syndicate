@@ -38,11 +38,52 @@ FIELDS = ["slug", "game_date", "club", "gte_n", "anchored_starter_mean", "sim_st
           "puck_drop", "captured_at"]
 
 
+# Polymarket's club token in a saves slug -> the NHL abbreviation the means and start times are keyed by. `[2026-12-26]` the first
+# live pass recorded only the clubs whose token equals the abbreviation (buf cgy fla min wpg) and silently dropped nj, nas, was
+# (their means existed): 8 of the 32 tokens differ. Tokens read from every polymarket__nhl__2026_12_* venue file.
+CLUB_ALIAS = {"nj": "njd", "mon": "mtl", "la": "lak", "tb": "tbl", "sj": "sjs", "nas": "nsh", "was": "wsh", "veg": "vgk"}
+
+
+def schedule_starts(date: str, fetch=None) -> dict[tuple[str, str], str]:
+    """{(date, club abbrev lower): startTimeUTC} for ONE date from the public api-web schedule.
+
+    `[2026-12-26, lane nhl-owner]` the boxscore cache (`V.starts`) only holds games already fetched, so on a game day at 11:00Z
+    it knew none of today's games: the 12-26 run logged `DONE last_drop=None` and recorded nothing. Boxscore wins where it has the game.
+    An unreachable schedule returns {} (the old behaviour), never raises."""
+    import urllib.request
+
+    def _get(url: str):
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Syndicate saves recorder)"})
+        with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 (public api-web)
+            return json.loads(resp.read().decode("utf-8"))
+
+    out: dict[tuple[str, str], str] = {}
+    try:
+        doc = (fetch or _get)(f"https://api-web.nhle.com/v1/schedule/{date}")
+    except Exception:  # noqa: BLE001 - record-only; fall back to the boxscore cache alone
+        return out
+    for day in (doc or {}).get("gameWeek") or []:
+        if str(day.get("date")) != date:
+            continue
+        for g in day.get("games") or []:
+            start = g.get("startTimeUTC")
+            for side in ("homeTeam", "awayTeam"):
+                abbr = (g.get(side) or {}).get("abbrev")
+                if abbr and start:
+                    out[(date, str(abbr).lower())] = str(start)
+    return out
+
+
+def starts_for(cache: Path, date: str, fetch=None) -> dict[tuple[str, str], str]:
+    """Boxscore-cache starts, plus the schedule's for `date` where the cache lacks the game."""
+    return {**schedule_starts(date, fetch), **V.starts(cache)}
+
+
 def snapshot(root: Path, date: str, now: datetime | None = None) -> tuple[list[dict], dict]:
     now = now or datetime.now(timezone.utc)
     cache = root / "nhl_source" / "data" / "ingestion_cache"
     names = G.team_names(cache)
-    st = V.starts(cache)
+    st = starts_for(cache, date)
     means = {}
     for club, (sim, anc) in F.means(root, date).items():
         abbr = names.get(club)
@@ -60,10 +101,11 @@ def snapshot(root: Path, date: str, now: datetime | None = None) -> tuple[list[d
             continue
         counts["listed"] += 1
         club, n = g["club"], int(g["n"])
-        if club not in means:
+        key = CLUB_ALIAS.get(club, club)          # the row keeps the slug's own token
+        if key not in means:
             counts["no_mean"] += 1
             continue
-        drop_s = st.get((date, club))
+        drop_s = st.get((date, key))
         if not drop_s:
             counts["no_start_time"] += 1
             continue
@@ -71,7 +113,7 @@ def snapshot(root: Path, date: str, now: datetime | None = None) -> tuple[list[d
         if drop <= now:
             counts["started"] += 1
             continue
-        sim, anc = means[club]
+        sim, anc = means[key]
         base = anc if anc else sim
         rows.append({
             "slug": slug, "game_date": date, "club": club, "gte_n": n,

@@ -15,13 +15,15 @@ import re
 from typing import Any
 
 from syndicate.features.scenario.live_nba_sources import nk
+from syndicate.features.scenario import ask_log_nfl as ALN
 from syndicate.features.scenario import ask_phrases as AP
+from syndicate.features.scenario import hedge as HG
 
 STATS = {"pts": ("points", "pts"), "reb": ("rebounds", "reb"), "ast": ("assists", "ast"), "threes": ("threes", "threes"), "pra": ("points + rebounds + assists", "PRA"),
          "pr": ("points + rebounds", "P+R"), "pa": ("points + assists", "P+A"), "ra": ("rebounds + assists", "R+A")}
 STAT_WORDS = [("pra", r"pra|p\+r\+a"), ("pr", r"pr|p\+r"), ("pa", r"pa|p\+a"), ("ra", r"ra|r\+a"), ("reb", r"reb|rebs|rebounds?|boards?"), ("ast", r"ast|assists?|dimes?"),
               ("threes", r"threes?|3s|3pm|3 pointers?|three pointers?"), ("pts", r"pts|points?|pt")]
-ALIAS = {"kat": "towns", "sga": "gilgeous alexander", "ad": "davis", "lbj": "james", "bron": "james", "lebron": "james", "kd": "durant", "wemby": "wembanyama", "joker": "jokic",
+ALIAS = {"kat": "towns", "podz": "podziemski", "sga": "gilgeous alexander", "ad": "davis", "lbj": "james", "bron": "james", "lebron": "james", "kd": "durant", "wemby": "wembanyama", "joker": "jokic",
          "giannis": "antetokounmpo", "greek freak": "antetokounmpo", "ant": "edwards", "luka": "doncic", "steph": "curry", "dame": "lillard", "book": "booker", "brow": "davis",
          "bam": "adebayo", "pg": "george", "pg13": "george", "jt": "tatum", "jb": "brown", "dlo": "russell", "kcp": "caldwell pope", "ja": "morant", "zion": "williamson",
          "trae": "young", "embiid": "embiid", "jimmy": "butler", "kawhi": "leonard", "jokic": "jokic", "melo": "anthony", "cp3": "paul", "tyrese": "maxey", "fox": "fox",
@@ -118,6 +120,39 @@ def blowout_factor(margin: int, mins_left: float) -> float:
     return 1.0
 
 
+# Fourth-quarter minutes by the team's lead after three quarters. Measured on 1,913 recorded games (18,852 starter-games), average fourth-quarter minutes:
+# within 3: 7.2, lead/trail 4-8: 7.1, 9-14: 6.5, 15+: 4.3-4.4 (the leading AND the trailing side sit their starters). Ratio to a close game below.
+Q4_LEAD_FACTOR = ((8.0, 1.0), (11.5, 0.91), (15.0, 0.62), (22.0, 0.55))
+
+
+def q4_lead_factor(margin_abs: float) -> float:
+    pts = Q4_LEAD_FACTOR
+    if margin_abs <= pts[0][0]:
+        return 1.0
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if margin_abs <= x1:
+            return y0 + (y1 - y0) * (margin_abs - x0) / (x1 - x0)
+    return pts[-1][1]
+
+
+def q4_minutes_factor(period: int, mins_left: float, margin: int) -> float:
+    """Share of his normal remaining minutes he keeps, given the lead and how much of what is left is the fourth quarter. Late in the third the lead counts half."""
+    if period < 3 or mins_left <= 0:
+        return 1.0
+    f = q4_lead_factor(abs(margin))
+    portion = min(mins_left, 12.0) / mins_left
+    weight = 1.0 if period >= 4 else 0.5
+    return 1.0 - portion * weight * (1.0 - f)
+
+
+# Points calibration, fitted on the earlier 70% of 1,913 recorded games (starters, end of the third quarter) and checked on the later 30% (5,869 starter-games):
+# a starter's points per minute so far is pulled toward the starters' average (0.532 a minute) with the weight of 45 minutes, and fourth-quarter scoring runs below the
+# first three quarters' pace (x0.825 within 8 points, x0.936 otherwise). Out of sample, Brier for 3+ points 0.245 -> 0.226; 2+ 0.248 -> 0.229; 4+ 0.225 -> 0.211; 5+ 0.200 -> 0.189.
+PTS_RATE_STARTER = 0.532
+PTS_SHRINK_MIN = 45.0
+PTS_Q4_SCALE = (0.825, 0.936)
+
+
 def leg_status(leg: dict, w: dict, override: dict | None = None) -> dict:
     """Where one leg stands and its chance of landing from here. {state: done|dead|live|unknown, actual, need, p, mu, why[], basis}"""
     st, pl = w["state"], w["players"].get(leg["key"])
@@ -165,7 +200,9 @@ def leg_status(leg: dict, w: dict, override: dict | None = None) -> dict:
         share = 0.7
     if period >= 4 and abs(margin) <= 8 and mp is not None and float(mp) >= 20:
         share = min(0.97, share * CLOSE_Q4_BUMP)             # in a close fourth quarter the regulars play more than their game average
-    M = share * R * foul_factor(pf, period, R) * blowout_factor(margin, R)
+    M = share * R * foul_factor(pf, period, R) * min(blowout_factor(margin, R), q4_minutes_factor(period, R, margin))
+    if period >= 4 and R >= 6 and pl.get("on") is False:
+        M *= 0.92                    # measured: a starter on the bench with 6+ minutes left gets 6.6 fourth-quarter minutes against 7.2 for all (1,913 games)
     if (override or {}).get("fouls"):
         M *= 0.8
     # his rate
@@ -174,8 +211,12 @@ def leg_status(leg: dict, w: dict, override: dict | None = None) -> dict:
         recent = pl["recent"].get(stat)
         prior = (recent / 30.0) if recent else None
         k = 12.0
+        if prior is None and stat == "pts" and pl.get("starter"):
+            prior, k = PTS_RATE_STARTER, PTS_SHRINK_MIN          # no history on the card: a starter's points rate is pulled toward the starters' average
         rate = (act + (prior * k if prior is not None else 0.0)) / (float(mp) + (k if prior is not None else 0.0))
         mu_rate = rate * M
+        if stat == "pts" and period >= 3:
+            mu_rate *= PTS_Q4_SCALE[0 if abs(margin) <= 8 else 1]
     mu_card = None
     if pl["proj"].get(stat) is not None:
         mu_card = max(pl["proj"][stat] - act, 0.0)
@@ -227,12 +268,58 @@ def resolve_player(text: str, w: dict) -> list[str]:
     return hits
 
 
-def stat_in(chunk: str) -> str:
+def stat_word(chunk: str) -> str | None:
     c = chunk.lower()
     for k, pat in STAT_WORDS:
         if re.search(r"(?<![a-z])(" + pat + r")(?![a-z])", c):
             return k
-    return "pts"
+    return None
+
+
+def stat_in(chunk: str) -> str:
+    return stat_word(chunk) or "pts"
+
+
+def plausible_stats(pl: dict, line: float) -> list[str]:
+    """Which stats a bare threshold like 'Jokic 11+' could be for this player: any stat the books carry for him (points, rebounds, assists, threes, steals, blocks, combos)
+    with a quoted line near it, else a stat of his recent average near it. Closest first."""
+    stats = {q.get("stat") for q in pl.get("quotes") or [] if q.get("stat")} | set((pl.get("recent") or {}).keys()) | {"pts", "reb", "ast"}
+    scored = []
+    for stat in stats:
+        if stat not in STATS:
+            continue
+        lines = [float(q["line"]) for q in pl.get("quotes") or [] if q.get("stat") == stat and q.get("line") is not None]
+        r = (pl.get("recent") or {}).get(stat)
+        if lines:
+            d = min(abs(l - line) for l in lines)
+            ok = any(abs(l - line) <= max(1.5, 0.2 * l) for l in lines)
+        elif r:
+            d = abs(r - line - 0.5)
+            ok = 0.45 * r <= line + 0.5 <= 1.6 * r
+        else:
+            continue
+        if ok:
+            scored.append((d, stat))
+    return [st for _, st in sorted(scored)]
+
+
+def resolve_stats(legs: list[dict], w: dict, prior: list[dict] | None = None) -> tuple[list[dict], int | None, list[str]]:
+    """Fix the stat of a leg that named none: from the conversation first (Ask just suggested 'Murray over 4.5 threes', so 'Murray 5+' is that leg), then when the books'
+    lines leave exactly one fit. Return the first leg still unclear and its options."""
+    legs = [dict(l) for l in legs]
+    for i, l in enumerate(legs):
+        if l.get("stat_explicit", True):
+            continue
+        said = [p for p in (prior or []) if p.get("key") == l["key"] and abs(float(p["line"]) - float(l["line"])) < 0.01 and p.get("side") == l["side"]]
+        if said:
+            l["stat"], l["stat_explicit"], l["stat_from"] = said[0]["stat"], True, "talk"
+            continue
+        opts = plausible_stats(w["players"].get(l["key"]) or {}, l["line"]) or (["pts"] if l["line"] >= 11.5 else ["pts", "reb", "ast"])
+        if len(opts) == 1:
+            l["stat"], l["stat_explicit"], l["stat_from"] = opts[0], True, "books"
+        else:
+            return legs, i, opts[:4]
+    return legs, None, []
 
 
 def parse_legs(text: str, w: dict) -> tuple[list[dict], list[str]]:
@@ -259,7 +346,8 @@ def parse_legs(text: str, w: dict) -> tuple[list[dict], list[str]]:
         else:
             line = num if num != int(num) else num - 0.5 if side == "over" else num + 0.5
         pl = w["players"][keys[0]]
-        legs.append({"key": keys[0], "player": pl["name"], "stat": stat_in(ch), "side": side, "line": line})
+        sw = stat_word(ch)
+        legs.append({"key": keys[0], "player": pl["name"], "stat": sw or "pts", "side": side, "line": line, "stat_explicit": sw is not None})
     return legs, unclear
 
 
@@ -331,6 +419,14 @@ def understand(text: str, state: dict, w: dict | None, events: list[dict]) -> di
             return {"intent": "which_game", "text": t}
         return {"intent": "unknown", "text": t}
     legs, unclear = parse_legs(t, w)
+    if state.get("ask_stat") and not legs and stat_word(tl):
+        return {"intent": "stat_answer", "stat": stat_word(tl), "text": t}
+    m = re.search(r"\b(?:cashed ?out|cashed it out|took (?:a |the )?cash ?out)\b(?:\s+(?:for|at))?\s*\$?\s?(\d+(?:\.\d+)?)", tl)
+    if m:
+        return {"intent": "cashed_out", "amount": float(m.group(1)), "text": t}
+    if re.search(r"\b(?:hedged|took the (?:under|over)|bought the (?:under|over)|hedged with)\b", tl) and re.search(r"\b(under|over)\b", tl):
+        hm = re.search(r"\b(under|over)\s*(\d+(?:\.\d+)?)?", tl)
+        return {"intent": "hedged", "side": hm.group(1), "line": float(hm.group(2)) if hm.group(2) else None, "price": price, "keys": resolve_player(t, w), "text": t}
     if AP.unpriced(tl):
         return {"intent": "no_price", "market": AP.unpriced(tl), "text": t}
     special = AP.first(tl) if not legs else None
@@ -519,6 +615,16 @@ def feed_note(w: dict) -> str | None:
     return "The app's feed has no minutes or fouls yet, so I can't see who is in foul trouble or on the bench."
 
 
+def _rotation_facts(legs: list[dict]) -> list[dict]:
+    """Usual minutes, rest pattern and with/without-teammate splits for the players on a ticket, from past games (facts, not a forecast)."""
+    try:
+        from syndicate.features.scenario import nba_rotation_facts as RF
+        blk = RF.block_for([str(l.get("player") or "") for l in legs if l.get("player")])
+        return [blk] if blk else []
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def legs_blocks(legs: list[dict], w: dict, state: dict, why: bool = True) -> list[dict]:
     tn = ticket_numbers(legs, w, state)
     lines = []
@@ -573,11 +679,11 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
 
     def ticket_reply(legs, intro: str, extra_lines: list[str] | None = None):
         bl, tn = legs_blocks(legs, w, st)
-        out = [{"type": "text", "text": head + (" " + note if note else "")}, {"type": "text", "text": intro}] + bl
+        out = [{"type": "text", "text": head + (" " + note if note else "")}, {"type": "text", "text": intro}] + bl + _rotation_facts(legs)
         tail = []
         if tn["joint"] is not None:
             tail.append(f"All {len(legs)} together: about {pct(tn['joint'])} (players' points are almost unrelated: measured about 0 between teammates and opponents). That breaks even at {fmt_price(tn['fair'])}" + (f"; you want {fmt_price(st['target'])} or better." if st.get("target") else "."))
-        tail.append("These are rate-based and untested; I log each one so it can be graded afterwards.")
+        tail.append("These are rate-based and untested. " + ALN.graded_clause())
         out.append({"type": "text", "text": " ".join(tail + (extra_lines or []))})
         out.append(chips(("Swap a leg", "swap a leg"), ("Why these", "why these legs"), ("Status", "status")))
         return out, tn
@@ -597,10 +703,36 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         intro = f"{n} legs aimed at about {fmt_price(target)}" + ("" if intent.get("target") or st.get("target") else " (tell me another price and I'll move it)") + ":"
         out, _ = ticket_reply(legs, intro)
         return out, st, True
+    if it == "stat_answer":
+        pend = st.pop("ask_stat", None)
+        if not pend:
+            return [{"type": "text", "text": "OK."}], st, True
+        legs = pend["legs"]
+        was = pend.get("orig") or []
+        legs[pend["i"]]["stat"], legs[pend["i"]]["stat_explicit"] = intent["stat"], True
+        q = ask_stat(st, w, legs, pend["price"], pend["from"])
+        if q:
+            return q, st, True
+        st["legs"] = legs
+        if pend["from"] == "placed":
+            said = [f"{l['player']} {int(math.floor(l['line'])) + 1}+ as {STATS[l['stat']][0]}" + (" (what we were just talking about)" if l.get("stat_from") == "talk" else " (the only prop the books carry near that line)") for k, l in enumerate(legs) if l.get("stat_from") and k != pend["i"]]
+            if said:
+                note = (note + " " if note else "") + "I read " + "; ".join(said) + "."
+            return placed_reply(st, w, pend["price"], head, note, ticket_reply, legs, new=True)
+        out, _ = ticket_reply(legs, "Using these legs:")
+        return out, st, True
+    if it == "cashed_out":
+        return cashed_out_reply(st, w, intent)
+    if it == "hedged":
+        return hedged_reply(st, w, intent)
     if it == "set_legs":
         legs = intent["legs"]
         if intent.get("unclear"):
             return [{"type": "text", "text": f"Which player did you mean by \"{intent['unclear'][0]}\"?"}], st, True
+        q = ask_stat(st, w, legs, intent.get("price") or {}, "set_legs")
+        if q:
+            return q, st, True
+        legs = resolve_stats(legs, w, st.get("legs"))[0]
         st["legs"] = legs
         out, _ = ticket_reply(legs, "Using these legs:")
         return out, st, True
@@ -679,8 +811,15 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         return out, st, True
     if it == "placed":
         legs = intent["legs"]
-        st["legs"] = legs
         pr = intent["price"]
+        q = ask_stat(st, w, legs, pr, "placed")
+        if q:
+            return q, st, True
+        legs = resolve_stats(legs, w, st.get("legs"))[0]
+        said = [f"{l['player']} {int(math.floor(l['line'])) + 1}+ as {STATS[l['stat']][0]}" + (" (what we were just talking about)" if l.get("stat_from") == "talk" else " (the only prop the books carry near that line)") for l in legs if l.get("stat_from")]
+        st["legs"] = legs
+        if said:
+            note = (note + " " if note else "") + "I read " + "; ".join(said) + "."
         return placed_reply(st, w, pr, head, note, ticket_reply, legs, new=True)
     if it == "price":
         if not st.get("legs"):
@@ -703,7 +842,9 @@ def reply(intent: dict, state: dict, w: dict | None, events: list[dict]) -> tupl
         if not legs:
             return [{"type": "text", "text": head + " No ticket yet. Ask for legs, for example 3 legs at +300."}], st, True
         bl, tn = legs_blocks(legs, w, st)
-        out = [{"type": "text", "text": head + (" " + note if note else "")}] + bl
+        opp = parse_price(intent.get("text") or "").get("price") if re.search(r"hedg|under|over|other side|opposite", (intent.get("text") or "").lower()) else None
+        lock = lock_in_blocks(st, tn, w, legs, opp)
+        out = [{"type": "text", "text": head + (" " + note if note else "")}] + lock + bl
         if tn["joint"] is not None:
             msg = f"Ticket: about {pct(tn['joint'])}."
             pl = st.get("placed")
@@ -741,6 +882,88 @@ def rank_text(legs: list[dict], statuses: list[dict], ask: str) -> str | None:
     return f"{'Weakest' if worst else 'Strongest'} still open: {leg_text(a[0])} at {pct(a[1])}; {'strongest' if worst else 'weakest'} is {leg_text(b[0])} at {pct(b[1])}. Dropping a leg raises the ticket's chance but lowers the payout, and I haven't tested that trade."
 
 
+def ask_stat(st: dict, w: dict, legs: list[dict], pr: dict, origin: str) -> list[dict] | None:
+    """One short question when a leg names no stat and more than one fits (Jokic 11+: rebounds or assists?). The answer carries on where the message left off."""
+    legs2, i, opts = resolve_stats(legs, w, st.get("legs"))
+    if i is None:
+        return None
+    st["ask_stat"] = {"i": i, "legs": legs2, "price": pr, "from": origin, "orig": [bool(l.get("stat_explicit", True)) for l in legs]}
+    l = legs2[i]
+    names = {k: v[0] for k, v in STATS.items()}
+    return [{"type": "text", "text": f"{l['player']} {int(math.floor(l['line'])) + 1}+: {' or '.join(names[o] for o in opts)}?"}, chips(*[(names[o].capitalize(), names[o]) for o in opts])]
+
+
+def _stake_dec(st: dict) -> tuple[dict | None, float | None, float | None]:
+    pl = st.get("placed")
+    if not pl or not pl.get("stake") or not pl.get("dec"):
+        return None, None, None
+    return pl, float(pl["stake"]), float(pl["dec"])
+
+
+def cashed_out_reply(st: dict, w: dict | None, intent: dict):
+    pl, stake, dec = _stake_dec(st)
+    if pl is None:
+        return [{"type": "text", "text": "I have no priced and staked ticket to close. Tell me what you played, the price and the stake first."}], st, True
+    amt = float(intent["amount"])
+    pl["exit"] = {"kind": "cashout", "amount": round(amt, 2)}
+    pl["closed"] = True
+    pnl = amt - stake
+    fair = ""
+    if w is not None and pl.get("legs"):
+        j = ticket_numbers(pl["legs"], w, st)["joint"]
+        if j is not None:
+            fair = f" My fair number was about ${j * stake * dec:,.0f}."
+    return [{"type": "text", "text": f"Recorded: cashed out for ${amt:,.0f} on your ${stake:g} ticket, {HG.money(pnl)}.{fair} I've stopped following it."}], st, True
+
+
+def hedged_reply(st: dict, w: dict | None, intent: dict):
+    pl, stake, dec = _stake_dec(st)
+    if pl is None or w is None:
+        return [{"type": "text", "text": "I have no priced and staked ticket to hedge. Tell me what you played, the price and the stake first."}], st, True
+    pr = intent.get("price") or {}
+    if pr.get("price") is None or not pr.get("stake"):
+        return [{"type": "text", "text": "Give me the hedge stake and price, like: hedged under 18.5, $200 at -120."}], st, True
+    legs = pl["legs"]
+    tn = ticket_numbers(legs, w, st)
+    keys = intent.get("keys") or []
+    hit = [l for l in legs if l["key"] in keys] or [l for l, s in zip(legs, tn["statuses"]) if s["state"] == "live"]
+    if len(hit) != 1:
+        return [{"type": "text", "text": "Which player was the hedge on?"}], st, True
+    leg = hit[0]
+    side = intent["side"]
+    line = intent.get("line") if intent.get("line") is not None else leg["line"]
+    h = {"n": len(pl.get("hedges") or []) + 1, "side": side, "line": line, "player": leg["player"], "stake": float(pr["stake"]), "price": int(pr["price"])}
+    pl.setdefault("hedges", []).append(h)
+    num = HG.hedge_numbers(stake, american_of(dec), h["price"])
+    hs = h["stake"]
+    both = f"If the ticket lands: {HG.money(stake * (dec - 1) - hs)}. If the hedge lands: {HG.money(hs * (HG.dec_of(h['price']) - 1) - stake)}."
+    gap = HG.line_gap(leg["side"], leg["line"], line) if side != leg["side"] else 0
+    warn = f" Careful: {leg['side']} {leg['line']:g} with {side} {line:g} leaves {gap} result{'s' if gap != 1 else ''} where both lose." if gap else ""
+    return [{"type": "text", "text": f"Recorded the hedge: {leg['player']} {side} {line:g}, ${hs:,.0f} at {fmt_price(h['price'])}, against your ${stake:g} ticket. {both}{warn}"}], st, True
+
+
+def lock_in_blocks(st: dict, tn: dict, w: dict, legs: list[dict], opp_price: int | None = None) -> list[dict]:
+    """One leg left on a ticket the person has priced and staked: lead with locking in profit (fair cash-out, exact hedge stake) before riding. Same line only."""
+    pl = st.get("placed") or {}
+    if not pl.get("dec") or not pl.get("stake") or tn.get("joint") is None:
+        return []
+    live = [(l, s) for l, s in zip(legs, tn["statuses"]) if s["state"] == "live"]
+    others = [s for s in tn["statuses"] if s["state"] != "live"]
+    if len(live) != 1 or any(s["state"] != "done" for s in others) or not others:
+        return []
+    l, s = live[0]
+    stake, dec = float(pl["stake"]), float(pl["dec"])
+    chance = HG.usable_chance(tn["joint"], None)
+    prices = (opp_price,) if opp_price else (-110, -130, -150)
+    t = HG.lock_in_table(stake, dec, chance, prices)
+    hl = HG.same_line_hedge(l["side"], l["line"])
+    out = [f"One leg left ({leg_text(l)}), so lock in profit first: the ticket pays ${t['payout']:,.0f} on ${stake:g}, and my fair cash-out is about ${t['fair']:,.0f} ({pct(chance)} to land). A cash-out offer below that is a bad sell."]
+    rows = "; ".join(f"{HG.money_price(r['opp'])}: ${r['hedge']:,.0f} locks {HG.money(r['locks'])}" for r in t["rows"])
+    out.append(f"Exact hedge, the {hl['side']} {l['line']:g} on {l['player']} (same line, so there is no result where both bets lose): {rows}." + ("" if opp_price else " Tell me the price you see and I'll use it."))
+    out.append("Taking at least half the hedge is worth it when it locks a profit; riding the last leg is the choice that keeps the whole payout.")
+    return [{"type": "text", "text": x} for x in out]
+
+
 def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
     boost = pr.get("boost") or st.get("boost") or 0.25
     out: list[dict] = []
@@ -749,7 +972,7 @@ def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
     price = pr.get("price")
     if price is None:
         bl, _ = legs_blocks(legs, w, st)
-        return [{"type": "text", "text": "Logged these legs."}, {"type": "text", "text": head}] + bl + [{"type": "text", "text": "What price did you get, and was it with the boost?"}], st, True
+        return [{"type": "text", "text": "Noted these legs."}, {"type": "text", "text": head}] + bl + [{"type": "text", "text": "What price did you get, and was it with the boost?"}], st, True
     boosted = bool(pr.get("with_boost")) or st.get("price_boosted") is True and pr.get("with_boost") is None
     seen_dec = dec_of(price)
     plain_dec = 1 + (seen_dec - 1) / (1 + boost) if boosted else seen_dec
@@ -757,15 +980,30 @@ def placed_reply(st, w, pr, head, note, ticket_reply, legs, new: bool):
     stake = pr.get("stake") or (st.get("placed") or {}).get("stake")
     st["placed"] = {"legs": legs, "price": price, "boosted": boosted, "dec": seen_dec, "stake": stake, "last": [s["state"] for s in tn["statuses"]],
                     "pf": {l["key"]: int(w["players"][l["key"]]["pf"]) for l in legs if (w["players"].get(l["key"]) or {}).get("pf") is not None}}
+    prior = (st.get("placed") or {})
+    import hashlib
+    sig = "|".join(f"{l['key']}:{l['stat']}:{l['side']}:{l['line']}" for l in legs)
+    st["placed"]["ref"] = prior.get("ref") if prior.get("sig") == sig and prior.get("ref") else hashlib.sha1((sig + "|" + str((st.get("game") or {}).get("event_id")) + "|" + str(st.get("n"))).encode()).hexdigest()[:16]
+    st["placed"]["sig"] = sig
+    st["placed"]["joint"] = j
+    for k in ("logged_key", "exit", "closed", "hedges", "exit_logged"):
+        if k in prior:
+            st["placed"][k] = prior[k]
     be = 1.0 / seen_dec
-    lines = [f"Logged: {', '.join(leg_text(l) for l in legs)} at {fmt_price(price)}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."]
+    lines = [f"Noted: {', '.join(leg_text(l) for l in legs)} at {fmt_price(price)}{' with the ' + str(int(boost * 100)) + '% boost' if boosted else ''}."]
     if j is not None:
         edge = j * seen_dec - 1.0
         verdict = "slightly ahead" if 0.0 <= edge < 0.08 else "ahead" if edge >= 0.08 else "behind" if edge < -0.05 else "about fair"
         lines.append(f"By my numbers it is about {pct(j)}; that price needs {pct(be)} to break even, so it is {verdict} of the price" + (f" (it is {fmt_price(american_of(plain_dec))} before the boost)." if boosted else "."))
     bl, _ = legs_blocks(legs, w, st)
-    out = [{"type": "text", "text": head + (" " + note if note else "")}] + bl + [{"type": "text", "text": " ".join(lines)},
-           {"type": "text", "text": "I'll keep following it here. Rate-based and untested; logged to be graded."}, chips(("Status", "status"), ("Cash out?", "what is the cash out"))]
+    plan = []
+    if stake and j is not None:
+        live = sorted([(s["p"], l) for l, s in zip(legs, tn["statuses"]) if s["state"] == "live" and s["p"] is not None], key=lambda x: x[0])
+        fair = j * stake * seen_dec
+        plan.append(f"Exit plan on ${stake:g} at {fmt_price(price)}: I'll say when a leg is made or lost" + (f"; the leg to watch is {leg_text(live[0][1])} ({pct(live[0][0])})" if live else "")
+                    + f"; with one leg left I lead with the fair cash-out (about ${fair:,.0f} now) and the exact hedge on the same line; an offer under the fair number is a bad sell.")
+    out = [{"type": "text", "text": head + (" " + note if note else "")}] + bl + (_rotation_facts(legs) if new else []) + [{"type": "text", "text": " ".join(lines)}] + [{"type": "text", "text": x} for x in plan] + [
+           {"type": "text", "text": "I'll keep following it here. Rate-based and untested. " + ALN.saved_line()}, chips(("Status", "status"), ("Cash out?", "what is the cash out"))]
     return out, st, True
 
 
@@ -773,7 +1011,7 @@ def follow(state: dict, w: dict | None) -> tuple[list[dict], dict]:
     """The page asks every ~30 seconds once a bet is placed. Speak only when something changed: a leg made or lost, foul trouble, benched, final."""
     st = dict(state or {})
     pl = st.get("placed")
-    if not pl or w is None:
+    if not pl or w is None or pl.get("closed"):
         return [], st
     legs = pl["legs"]
     tn = ticket_numbers(legs, w, st)
@@ -799,4 +1037,4 @@ def follow(state: dict, w: dict | None) -> tuple[list[dict], dict]:
         return [], st
     live = [s for s in tn["statuses"] if s["state"] == "live"]
     extra = f" Ticket now about {pct(tn['joint'])}." if tn["joint"] is not None and live else ""
-    return [{"type": "text", "text": " ".join(news) + extra}], st
+    return [{"type": "text", "text": " ".join(news) + extra}] + lock_in_blocks(st, tn, w, legs), st

@@ -59,7 +59,7 @@ def append_new(path: Path, new_rows: list[dict[str, Any]]) -> int:
 def last_drop(root: Path, date: str) -> datetime | None:
     """Latest puck drop of the date, from the snapshot's own start-time source; None when the date has no games."""
     cache = root / "nhl_source" / "data" / "ingestion_cache"
-    drops = [datetime.fromisoformat(v.replace("Z", "+00:00")) for (d, _c), v in S.V.starts(cache).items() if d == date and v]
+    drops = [datetime.fromisoformat(v.replace("Z", "+00:00")) for (d, _c), v in S.starts_for(cache, date).items() if d == date and v]
     return max(drops) if drops else None
 
 

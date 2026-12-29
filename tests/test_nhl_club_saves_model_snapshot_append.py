@@ -43,3 +43,44 @@ def test_a_second_identical_pass_is_a_noop(tmp_path):
     before = out.read_bytes()
     assert A.run_once(tmp_path, "2026-12-27", out, NOW, snap=snap)["appended"] == 0
     assert out.read_bytes() == before
+
+
+# --- 2026-12-26: start times for a game day come from the schedule, not only the boxscore cache ---------------------------
+
+SCHED = {"gameWeek": [{"date": "2026-12-26", "games": [
+    {"startTimeUTC": "2026-12-26T23:00:00Z", "homeTeam": {"abbrev": "FLA"}, "awayTeam": {"abbrev": "TBL"}},
+    {"startTimeUTC": "2026-12-27T00:00:00Z", "homeTeam": {"abbrev": "BOS"}, "awayTeam": {"abbrev": "NYI"}}]},
+    {"date": "2026-12-27", "games": [{"startTimeUTC": "2026-12-27T20:00:00Z", "homeTeam": {"abbrev": "CHI"}, "awayTeam": {"abbrev": "PHI"}}]}]}
+
+
+def test_last_drop_with_no_boxscores_comes_from_the_schedule(tmp_path):
+    """The 12-26 11:00Z run found no boxscore for any of that day's games and logged last_drop=None."""
+    (tmp_path / "nhl_source" / "data" / "ingestion_cache").mkdir(parents=True)
+    S = A.S
+    st = S.starts_for(tmp_path / "nhl_source" / "data" / "ingestion_cache", "2026-12-26", fetch=lambda url: SCHED)
+    assert st[("2026-12-26", "tbl")] == "2026-12-26T23:00:00Z" and st[("2026-12-26", "bos")] == "2026-12-27T00:00:00Z"
+    assert ("2026-12-27", "chi") not in st          # only the asked date
+
+
+def test_unreachable_schedule_falls_back_to_the_old_behaviour(tmp_path):
+    def boom(url):
+        raise OSError("down")
+    assert A.S.schedule_starts("2026-12-26", fetch=boom) == {}
+
+
+def test_polymarket_club_tokens_that_differ_from_the_nhl_abbreviation_are_priced(tmp_path, monkeypatch):
+    """12-26 first pass: nj, nas, was had means but were dropped as 'no_mean' because the slug token is not the abbreviation."""
+    import json
+    S = A.S
+    root = tmp_path
+    v = root / "reports" / "intelligence" / "venue_odds"; v.mkdir(parents=True)
+    slugs = {f"astatc-nhl-bos-nj-2026-12-26-saves-nj-gte22": 1, "astatc-nhl-buf-nas-2026-12-26-saves-nas-gte22": 1,
+             "astatc-nhl-wsh-fla-2026-12-26-saves-was-gte22": 1, "astatc-nhl-a-b-2026-12-26-saves-fla-gte22": 1}
+    (v / "polymarket__nhl__2026_12_26.json").write_text(json.dumps({"markets": slugs}), encoding="utf-8")
+    monkeypatch.setattr(S.G, "team_names", lambda cache: {"New Jersey Devils": "NJD", "Nashville Predators": "NSH",
+                                                            "Washington Capitals": "WSH", "Florida Panthers": "FLA"})
+    monkeypatch.setattr(S.F, "means", lambda r, d: {k: (28.0, 26.0) for k in
+                                                     ("New Jersey Devils", "Nashville Predators", "Washington Capitals", "Florida Panthers")})
+    monkeypatch.setattr(S, "starts_for", lambda cache, date, fetch=None: {("2026-12-26", c): "2026-12-27T00:00:00Z" for c in ("njd", "nsh", "wsh", "fla")})
+    rows, counts = S.snapshot(root, "2026-12-26", datetime(2026, 12, 26, 17, 0, tzinfo=timezone.utc))
+    assert sorted(r["club"] for r in rows) == ["fla", "nas", "nj", "was"] and counts["no_mean"] == 0

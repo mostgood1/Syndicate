@@ -45,9 +45,10 @@
       (b.top_picks || []).forEach(function (k) { var d = el("div", "row"); d.appendChild(el("span", "teams", k.selection || "Pick")); if (k.why) d.appendChild(el("span", "muted", k.why)); c.appendChild(d); });
     } else {
       var s = p && (p.summary || p.message || (p.structured_response && p.structured_response.summary));
-      c.appendChild(el("div", null, s || "No answer came back for that question."));
+      c.appendChild(el("div", null, s || "I couldn't answer that one. Tap Build a ticket, or name a game (for example: Browns Ravens)."));
     }
-    if (p && p.as_of) c.appendChild(el("div", "muted", "Data as of " + p.as_of));
+    if (p && p.as_of && (b || (p.summary || p.message))) c.appendChild(el("div", "muted", "Data as of " + p.as_of));
+    var cl = el("a", "back", "Charts and full edge list"); cl.href = "/syndicate?view=classic"; c.appendChild(cl);   // the old page, until its charts and edge list move into /ask
     closeBtn(out, c); out.appendChild(c);
   }
 
@@ -63,23 +64,107 @@
     return c;
   }
   function bubbleOf(m) {
+    if (m.k === "placedform") {
+      var f = el("div", "placedform");
+      f.appendChild(el("div", "pf-h", "I placed this ticket"));
+      var r1 = el("label", "pf-r", "Stake $"), st = el("input"); st.type = "number"; st.min = "1"; st.step = "any"; st.inputMode = "decimal"; st.placeholder = "100"; r1.appendChild(st); f.appendChild(r1);
+      var r2 = el("label", "pf-r", "Odds (American)"), od = el("input"); od.type = "text"; od.inputMode = "numeric"; od.placeholder = "+381"; r2.appendChild(od); f.appendChild(r2);
+      var r3 = el("label", "pf-c"), bo = el("input"); bo.type = "checkbox"; r3.appendChild(bo); r3.appendChild(document.createTextNode(" These odds are boosted")); f.appendChild(r3);
+      var msg = el("div", "pf-m", ""); f.appendChild(msg);
+      var go = el("button", null, "Save"); go.type = "button";
+      go.onclick = function () {
+        var stake = parseFloat(st.value), o = String(od.value || "").replace(/\s/g, "");
+        if (!(stake > 0) || !/^[+-]?\d{3,4}$/.test(o)) { msg.textContent = "Enter the stake in dollars and the odds, like +381 or -110."; return; }
+        if (!/^[+-]/.test(o)) o = "+" + o;
+        var txt = "I bet $" + stake + " at " + o + (bo.checked ? " boosted" : "");
+        chat = chat.filter(function (x) { return x !== m; }); paint();
+        talk(txt, null, null, txt);
+      };
+      f.appendChild(go);
+      return f;
+    }
     if (m.k === "chips") {
       var row = el("div", "chips");
+      var picked = [];
       m.items.forEach(function (i) {
         var bt = el("button", null, i.label); bt.type = "button";
+        if (m.multi) {
+          bt.onclick = function () { var k = picked.indexOf(i); if (k >= 0) { picked.splice(k, 1); bt.className = ""; bt.setAttribute("aria-pressed", "false"); } else { picked.push(i); bt.className = "on"; bt.setAttribute("aria-pressed", "true"); } };
+          row.appendChild(bt); return;
+        }
+        if (i.placed_form) { bt.onclick = function () { if (!chat.some(function (x) { return x.k === "placedform"; })) { chat.push({ k: "placedform" }); save(); paint(); } }; row.appendChild(bt); return; }
         bt.onclick = function () {
+          if (i.fun && i.turn === "funnel:watch") { watchBet(i.fun); return; }
           if (i.fun) { chat.push({ who: "me", text: i.label }); paint(); fetch("/api/ask/funnel/bet?why=place&key=" + encodeURIComponent(i.fun.key) + "&game_key=" + encodeURIComponent(i.fun.game_key || "")).then(function (r) { return r.json(); }).then(function (r) { if (r.blocks) { addBlocks(r.blocks); save(); paint(); } }); return; }
           talk(i.turn, null, null, i.label);
         };
         row.appendChild(bt);
       });
+      if (m.multi) {
+        var dn = el("button", "done", m.multi.done || "Done"); dn.type = "button";
+        dn.onclick = function () { if (!picked.length) return; talk((m.multi.prefix || "") + picked.map(function (x) { return x.turn; }).join(" "), null, null, "Keep: " + picked.map(function (x) { return x.label; }).join(", ")); };
+        row.appendChild(dn);
+      }
       return row;
     }
+    if (m.k === "ticket") { var tk = el("div", "tk", m.text); return tk; }
+    if (m.k === "leg") {
+      var i = m.item, card = el("div", "legc" + (i.disagree ? " chk" : ""));
+      var top = el("div", "legtop");
+      top.appendChild(el("div", "legname", i.text));
+      var bookmain = i.main === "book" && i.p_market != null;           // option A: the book's chance is the main number, ours sits beside it
+      var nonum = bookmain || (i.p_ours == null && i.p_market != null);      // no tested number (an anytime touchdown): the book's chance is shown as the book's, not as ours
+      var big = el("div", "legp" + (nonum ? " bk" : ""), nonum ? pc(i.p_market) + " book" : pc(i.p_ours)); top.appendChild(big); card.appendChild(top);
+      var meta = el("div", "legmeta");
+      if (i.p_market != null && !nonum) meta.appendChild(el("span", null, "books " + pc(i.p_market)));
+      if (bookmain && i.p_ours != null) meta.appendChild(el("span", null, "ours " + pc(i.p_ours) + " (no better)"));
+      else if (nonum) meta.appendChild(el("span", null, "no tested number"));
+      if (i.price == null) meta.appendChild(el("span", "legprice", "no price saved"));
+      if (i.price != null) meta.appendChild(el("span", "legprice", money(i.price) + " " + bookName(i.book) + (i.pulled_min != null ? " \u00b7 pulled " + i.pulled_min + " min ago" : "")));
+      if (i.disagree) meta.appendChild(el("span", "legchk", "check"));
+      card.appendChild(meta);
+      var bar = el("div", "bar"), fill = el("i"); fill.style.width = Math.round(((nonum ? i.p_market : i.p_ours) || 0) * 100) + "%"; bar.appendChild(fill); card.appendChild(bar);
+      if (i.alert) card.appendChild(el("div", "legalert", i.alert));
+      if (i.lead) card.appendChild(el("div", "legwhy", i.lead));
+      return card;
+    }
+    if (m.k === "story") {
+      var st = el("div", "story");
+      m.lines.forEach(function (l) { var r = el("div", "stline"); if (l.label) r.appendChild(el("span", "stl", l.label)); r.appendChild(el("span", "stt", cap(l.text))); st.appendChild(r); });
+      return st;
+    }
     if (m.k === "detail") { var d = el("details", "bub"); d.appendChild(el("summary", null, m.title)); m.lines.forEach(function (l) { d.appendChild(el("div", "muted", l)); }); return d; }
+    var lt = m.who === "me" ? null : liveShape(String(m.text || ""));
+    if (lt) return lt;
     var b = el("div", "bub " + (m.who === "me" ? "me" : "bot"));
     String(m.text || "").split("\n").forEach(function (ln) { b.appendChild(el("div", null, ln)); });
     if (m.add) { var add = el("button", null, "Add this leg"); add.type = "button"; add.onclick = function () { talk("", "add", m.add); }; b.appendChild(add); }
     return b;
+  }
+  // Live replies are plain text from the server. The ticket's own lines are laid out as the pregame ones are (one card per leg, the ticket line on top); the words and
+  // numbers are the server's, only moved. Anything that does not match exactly stays an ordinary bubble.
+  function liveShape(t) {
+    var lines = t.split("\n"), legRe = /^([^:]+): (has [^.]*?(?:\.[^.]*?)*?)\.? About (\d+)%(, from about \d+ close past spots)?\.?$/;
+    if (/^(Ticket: about \d+%|All \d+ together: about \d+%)/.test(t) && lines.length === 1) return el("div", "tk", t);
+    if (/^[A-Z][A-Za-z .]+ \d+, [A-Z][A-Za-z .]+ \d+, /.test(t) && lines.length === 1) return el("div", "bub bot score", t);
+    var doneRe = /^([^:]+): (lost|made)\b(.*)$/;
+    if (!lines.length || !lines.every(function (l) { return legRe.test(l) || doneRe.test(l); })) return null;
+    var wrap = el("div", "legs");
+    lines.forEach(function (l) {
+      var dm = doneRe.exec(l);
+      if (dm && !legRe.test(l)) {
+        var dc = el("div", "legc " + (dm[2] === "lost" ? "lost" : "made")), dt = el("div", "legtop");
+        dt.appendChild(el("div", "legname", dm[1])); dt.appendChild(el("div", "legp", dm[2] === "lost" ? "Lost" : "Made")); dc.appendChild(dt);
+        dc.appendChild(el("div", "legwhy", cap(dm[3].trim().replace(/^\((\d+)\);?\s*/, "Finished with $1; ").replace(/^[;:,] ?/, "")) || cap(l)));
+        wrap.appendChild(dc); return;
+      }
+      var mm = legRe.exec(l), card = el("div", "legc"), top = el("div", "legtop");
+      top.appendChild(el("div", "legname", mm[1])); top.appendChild(el("div", "legp", mm[3] + "%")); card.appendChild(top);
+      var bar = el("div", "bar"), fill = el("i"); fill.style.width = mm[3] + "%"; bar.appendChild(fill); card.appendChild(bar);
+      card.appendChild(el("div", "legwhy", cap(mm[2]) + "." + (mm[4] ? " Early in the game: " + mm[4].replace(/^, /, "") + "." : "")));
+      wrap.appendChild(card);
+    });
+    return wrap;
   }
   function paint() {
     var c = box(); c.textContent = "";
@@ -90,16 +175,37 @@
     }
     c.scrollIntoView && chat.length && c.lastChild.scrollIntoView({ block: "nearest" });
   }
+  // A reply that carries a ticket is laid out ticket first: the "All N together" line on top, one card per leg (player, line, our chance, the books' chance, the price and
+  // where it is from, the reason), then the game reasons under it as short labelled lines. Every number is the server's own text, only moved: nothing is recomputed here.
+  function cap(x) { x = String(x || ""); return x.charAt(0).toUpperCase() + x.slice(1); }
+  function bookName(b) { b = String(b || ""); return b.toLowerCase() === "draftkings" ? "DraftKings" : cap(b); }
+  function storyLines(t) {
+    var parts = String(t).split(/(?=(?:Run game|Pass game|Weather|Injuries):)/), out = [];
+    parts.forEach(function (seg, i) {
+      seg = seg.trim(); if (!seg) return;
+      var m = /^(Run game|Pass game|Weather|Injuries):\s*([\s\S]*)$/.exec(seg);
+      out.push(m ? { label: m[1], text: m[2].trim() } : { label: i === 0 ? "The game" : "", text: seg });
+    });
+    return out;
+  }
   function addBlocks(blocks) {
+    var hasLegs = blocks.some(function (b) { return b.type === "legs"; }), before = [], after = [], seenLegs = false;
+    if (hasLegs) {
+      blocks.forEach(function (b) { if (b.type === "legs") seenLegs = true; else if (!seenLegs && b.type === "text") before.push(b); else after.push(b); });
+      var head = null; after = after.filter(function (b) { if (!head && b.type === "text" && /^All \d+ together/.test(b.text)) { head = b; return false; } return true; });
+      var legsBlock = blocks.filter(function (b) { return b.type === "legs"; })[0];
+      if (head) chat.push({ k: "ticket", text: head.text });
+      legsBlock.items.forEach(function (i) { chat.push({ k: "leg", item: i }); });
+      before.forEach(function (b) { chat.push({ k: "story", lines: storyLines(localTimes(b.text)) }); });
+      blocks = after;
+    }
     blocks.forEach(function (b) {
       if (b.type === "text") chat.push({ who: "bot", text: localTimes(b.text) });
       else if (b.type === "verdict") chat.push({ who: "bot", text: b.text });
-      else if (b.type === "legs") b.items.forEach(function (i) {
-        chat.push({ who: "bot", text: (i.lead ? i.lead + "\n" : "") + i.text + ": " + pc(i.p_ours) + (i.p_market != null ? " (books " + pc(i.p_market) + ")" : "") + (i.price != null ? "  " + money(i.price) + " " + (i.book || "") : "") + (i.disagree ? "  (check)" : "") });
-      });
+      else if (b.type === "legs") b.items.forEach(function (i) { chat.push({ k: "leg", item: i }); });
       else if (b.type === "detail") chat.push({ k: "detail", title: b.title, lines: b.lines });
       else if (b.type === "pick") { chat.push({ who: "bot", text: b.text, add: b.add }); }
-      else if (b.type === "buttons") chat.push({ k: "chips", items: b.items });
+      else if (b.type === "buttons") chat.push({ k: "chips", items: b.items, multi: b.multi || null });
     });
   }
   // the server writes a time as {{t:2026-12-26T03:59:58Z}}; it is shown in the viewer's own time zone
@@ -136,7 +242,7 @@
       talkOn = true;
       var fall = r.blocks.length === 1 && r.blocks[0].type === "fallthrough";
       if (fall) { if (chat.length && chat[chat.length - 1].who === "me") chat.pop(); paint(); return null; }
-      tstate = r.state; addBlocks(r.blocks); save(); paint();
+      tstate = r.state; addBlocks(r.blocks); save(); paint(); $("aqOut").textContent = "";   // the chat answered: drop a stale old-engine panel
       if (followable() && !follower) startFollow();
       return true;
     }).catch(function () { wait.remove(); return null; });
@@ -144,7 +250,7 @@
   post("/api/ask/talk", { text: "", tap: "ping", state: null }).then(function (r) {
     if (r && r.enabled) {
       talkOn = true; paint();
-      var b = el("button", null, "Build a ticket"); b.type = "button"; b.onclick = function () { talk("open", null, null, "Build a ticket"); }; $("aqForm").appendChild(b);
+      var b = el("button", "alt", "Build a ticket"); b.type = "button"; b.onclick = function () { talk("open", null, null, "Build a ticket"); }; $("aqForm").appendChild(b);
       if (followable()) startFollow();
     }
   }).catch(function () { /* off */ });
@@ -177,10 +283,43 @@
     opts.forEach(function (o) { var b = el("button", fSel[key] === o[0] ? "on" : null, o[1]); b.type = "button"; b.onclick = function () { fSel[key] = o[0]; loadFunnel(); }; d.appendChild(b); });
     row.appendChild(d);
   }
+  var fOpen = null, WKEY = "ask_funnel_watch_v1", watching = {};
+  try { watching = JSON.parse(localStorage.getItem(WKEY) || "{}") || {}; } catch (e) { watching = {}; }
+  function saveWatch() { try { localStorage.setItem(WKEY, JSON.stringify(watching)); } catch (e) { /* storage off */ } }
+  function stageName(s) { return s === "place" ? "Place this bet" : s === "opportunity" ? "Opportunity for betting" : "All possible bets"; }
+  function watchBet(f) {
+    watching[f.key] = { game_key: f.game_key, stage: f.stage || null, label: f.label }; saveWatch();
+    chat.push({ who: "me", text: "Tell me if it moves" }); chat.push({ who: "bot", text: "OK. I'll tell you here if " + f.label + " moves to another list. This page has to be open to see it." }); save(); paint(); checkWatched();
+  }
+  function checkWatched() {
+    var keys = Object.keys(watching); if (!keys.length) return;
+    fetch("/api/ask/funnel/stages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ watch: keys.map(function (k) { return { key: k, game_key: watching[k].game_key }; }) }) })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.stages) return;
+        keys.forEach(function (k) {
+          var now = r.stages[k]; if (!now) return;
+          var w = watching[k];
+          if (w.stage == null) { w.stage = now.stage; return; }
+          if (now.stage !== w.stage) { chat.push({ who: "bot", text: w.label + " moved from " + stageName(w.stage) + " to " + stageName(now.stage) + "." }); w.stage = now.stage; save(); paint(); }
+        });
+        saveWatch();
+      }).catch(function () { /* off */ });
+  }
+  var LOGRE = /\b(?:i |we )?(?:bet|took|placed|played|got)\b.*?([+-]\s?\d{3,4}).*?\$\s?(\d+(?:\.\d+)?)|\b(?:i |we )?(?:bet|took|placed|played)\b.*?\$\s?(\d+(?:\.\d+)?).*?([+-]\s?\d{3,4})/i;
+  function funnelLog(q) {
+    if (!fOpen) return false;
+    var m = LOGRE.exec(q); if (!m) return false;
+    var price = (m[1] || m[4] || "").replace(/\s/g, ""), stake = m[2] || m[3];
+    chat.push({ who: "me", text: q }); paint();
+    fetch("/api/ask/funnel/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: fOpen.key, game_key: fOpen.game_key, price: price, stake: stake, ref: fOpen.ref }) })
+      .then(function (r) { return r.json(); }).then(function (r) { if (r.blocks) { addBlocks(r.blocks); if (fOpen && !watching[fOpen.key]) watching[fOpen.key] = { game_key: fOpen.game_key, stage: fOpen.stage || null, label: fOpen.label }; saveWatch(); save(); paint(); } });
+    return true;
+  }
   function openBet(b) {
+    fOpen = { key: b.key, game_key: b.game_key, label: b.label, stage: b.stage, ref: Math.random().toString(36).slice(2, 12) + Date.now().toString(36) };
     chat.push({ who: "me", text: b.label }); paint();
     fetch("/api/ask/funnel/bet?key=" + encodeURIComponent(b.key) + "&game_key=" + encodeURIComponent(b.game_key || "")).then(function (r) { return r.json(); }).then(function (r) {
-      if (r.blocks) { addBlocks(r.blocks.map(function (x) { if (x.type === "buttons") { x.items = x.items.map(function (i) { return { label: i.label, turn: i.turn, fun: { key: b.key, game_key: b.game_key } }; }); } return x; })); save(); paint(); }
+      if (r.blocks) { addBlocks(r.blocks.map(function (x) { if (x.type === "buttons") { x.items = x.items.map(function (i) { return { label: i.label, turn: i.turn, fun: { key: b.key, game_key: b.game_key, label: b.label, stage: b.stage } }; }); } return x; })); save(); paint(); }
     });
   }
   function paintFunnel(r) {
@@ -217,6 +356,7 @@
     fetch("/api/ask/funnel" + fQuery()).then(function (r) { return r.json(); }).then(function (r) { paintFunnel(r); if (r && r.enabled && !fTimer) fTimer = setInterval(function () { if (!document.hidden) loadFunnel(); }, 15000); }).catch(function () { /* off */ });
   }
   loadFunnel();
+  setInterval(function () { if (!document.hidden) checkWatched(); }, 15000);
 
   // a game tapped in the list under the chat starts a chat about that game (the old game page opens only when the chat is off)
   document.addEventListener("click", function (ev) {
@@ -227,8 +367,8 @@
     if (!t) return;
     ev.preventDefault();
     var q = "tell me about " + t.textContent.replace("@", "and");
-    talk(q, null, null, t.textContent).then(function (done) { if (!done) { location.hash = a.getAttribute("href"); } });
+    talk(q, null, null, t.textContent.replace(/\s*@\s*/, " at ")).then(function (done) { if (!done) { location.hash = a.getAttribute("href"); } });
     var c = $("aqChat"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" });
   }, true);
-  $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q) ask(q, {}); });
+  $("aqForm").addEventListener("submit", function (ev) { ev.preventDefault(); var q = $("aqQ").value.trim(); if (q && funnelLog(q)) { $("aqQ").value = ""; return; } if (q) ask(q, {}); });
 })();

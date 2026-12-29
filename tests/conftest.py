@@ -1396,3 +1396,20 @@ def _no_live_player_exit_network(monkeypatch):
     from syndicate.features.shared import live_player_exit_tick
 
     monkeypatch.setattr(live_player_exit_tick, "fetch_espn_summary", lambda sport, event_id: None)
+
+
+@pytest.fixture(autouse=True)
+def _ask_book_first_off_unless_a_test_sets_it():
+    """Ask's NFL player-leg picking and numbers (option A, 2026-12-28) default ON in code; the older Ask tests pin the previous behaviour, so they run with it off.
+    A test of the new behaviour sets SYNDICATE_ASK_BOOK_FIRST itself with its own monkeypatch. This fixture deliberately does NOT take `monkeypatch`: asking for it here made
+    pytest tear it down AFTER the cache-clearing fixtures, which then ran while a test's patch was still in place (50 CI failures, 2026-12-28)."""
+    import os
+    had = os.environ.get("SYNDICATE_ASK_BOOK_FIRST")
+    os.environ["SYNDICATE_ASK_BOOK_FIRST"] = "0"
+    try:
+        yield
+    finally:
+        if had is None:
+            os.environ.pop("SYNDICATE_ASK_BOOK_FIRST", None)
+        else:
+            os.environ["SYNDICATE_ASK_BOOK_FIRST"] = had

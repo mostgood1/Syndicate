@@ -79,3 +79,26 @@ def advise(stake: float, bet_price: float, chance: float, opp_price: float | Non
 
 def money_price(p: float) -> str:
     return f"+{int(p)}" if p > 0 else str(int(p))
+
+
+def line_gap(bet_side: str, bet_line: float, hedge_line: float) -> int:
+    """Whole-number results on which BOTH a bet on `bet_side` at `bet_line` and its hedge on the opposite side at `hedge_line` lose. 0 means no gap.
+    Over 18.5 with under 17.5 loses both on exactly 18; over 18.5 with under 19.5 loses never and wins both on 19 (a middle)."""
+    over_line, under_line = (bet_line, hedge_line) if bet_side == "over" else (hedge_line, bet_line)
+    # an over loses on x < over_line, an under on x > under_line (equal is a push, which is not a loss)
+    return sum(1 for x in range(0, 400) if x < over_line and x > under_line)
+
+
+def same_line_hedge(bet_side: str, bet_line: float) -> dict:
+    """The only hedge line suggested: the opposite side at the SAME line, which leaves no gap."""
+    return {"side": "under" if bet_side == "over" else "over", "line": bet_line}
+
+
+def lock_in_table(stake: float, ticket_dec: float, chance: float, opp_prices: tuple[int, ...] = (-110, -130, -150)) -> dict:
+    """One ticket leg left: the fair cash-out and, at each opposite price, the exact hedge stake and what it locks. Ticket decimal includes any boost."""
+    bet_price = american_of_dec(ticket_dec)
+    rows = []
+    for op in opp_prices:
+        h = hedge_numbers(stake, bet_price, op)
+        rows.append({"opp": op, "hedge": h["full_hedge_stake"], "locks": min(h["if_bet_wins"], h["if_hedge_wins"]), "if_win": h["if_bet_wins"], "if_lose": h["if_hedge_wins"]})
+    return {"fair": cash_out_fair(stake, bet_price, chance), "rows": rows, "payout": stake * ticket_dec}
