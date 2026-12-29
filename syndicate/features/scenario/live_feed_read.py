@@ -17,7 +17,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ENV = "SYNDICATE_ASK_LIVE_FEED"
-ENV_COLLEGE = "SYNDICATE_ASK_LIVE_FEED_COLLEGE"    # men's college has its OWN switch (scenario/ask_live_feed_college.json): off even when the NFL/NBA read is on
 FILE_MAX_AGE = 15.0
 GAME_MAX_AGE = 20.0
 MEMORY_S = 180.0
@@ -26,14 +25,13 @@ LIVE = {"inprogress", "halftime"}
 _last: dict[str, dict] = {}        # event id -> what the feed last showed (score, period, clock, when): so a fall back to ESPN can say it is behind
 
 
-def enabled(root: Path | str | None = None, sport: str | None = None) -> bool:
-    env, name = (ENV_COLLEGE, "ask_live_feed_college.json") if sport == "ncaamb" else (ENV, "ask_live_feed.json")
-    if str(os.environ.get(env) or "").strip().lower() in {"1", "on", "true", "yes"}:
+def enabled(root: Path | str | None = None) -> bool:
+    if str(os.environ.get(ENV) or "").strip().lower() in {"1", "on", "true", "yes"}:
         return True
     if root is None:
         return False
     try:
-        return bool(json.loads((Path(root) / "scenario" / name).read_text(encoding="utf-8")).get("on"))
+        return bool(json.loads((Path(root) / "scenario" / "ask_live_feed.json").read_text(encoding="utf-8")).get("on"))
     except Exception:  # noqa: BLE001
         return False
 
@@ -100,13 +98,6 @@ def read(sport: str, root: Path | str, now: float) -> dict | None:
 
 
 def _match(doc: dict, game: dict, now: float, sport: str = "nfl") -> dict | None:
-    if sport == "ncaamb":                                                         # college games are matched on the ESPN id the feed writer already carries, never on names
-        eid = str(game.get("event_id") or "")
-        for g in doc["games"].values():
-            if isinstance(g, dict) and eid and str(g.get("espn_id") or "") == eid:
-                ra = _num(g.get("read_at"))
-                return g if ra is not None and now - ra <= GAME_MAX_AGE else None
-        return None
     a, h = _abbr(game.get("away"), sport), _abbr(game.get("home"), sport)
     for g in doc["games"].values():
         if isinstance(g, dict) and _abbr(g.get("away"), sport) == a and _abbr(g.get("home"), sport) == h:
@@ -140,7 +131,7 @@ def _situation(game: dict, g: dict, same_score: bool) -> dict | None:
 def overlay(game: dict, sport: str, root: Path | str | None, now: float | None = None) -> dict:
     """The box game, or a copy of it with the fresh feed's score/period/clock/situation, plus `feed_note` when it matters."""
     now = time.time() if now is None else now
-    if root is None or not enabled(root, sport) or game.get("final"):
+    if root is None or not enabled(root) or game.get("final"):
         return game
     eid = str(game.get("event_id") or f"{game.get('away')}@{game.get('home')}")
     doc = read(sport, root, now)
@@ -155,10 +146,8 @@ def overlay(game: dict, sport: str, root: Path | str | None, now: float | None =
     if f_tot is None or per is None or clk is None:
         return _fallback(game, prev, box_tot, now)
     behind = (box_tot is not None and f_tot < box_tot) or (bp is not None and int(per) < int(bp)) or (bp is not None and int(per) == int(bp) and bc is not None and clk > bc + 1)
-    if prev and now - prev["at"] <= MEMORY_S and (f_tot < prev["home_pts"] + prev["away_pts"] or int(per) < prev["period"]):
-        behind = True                                                            # the feed itself stepped back (it fell to its ESPN source): same as behind the box
-    if behind:                                                                   # the feed is never allowed to take the game backwards; the box is newer here (ESPN was first)
-        return _fallback(game, prev, box_tot, now)
+    if behind:                                                                   # the feed is never allowed to take the game backwards
+        return game
     out = dict(game)
     out.update(home_pts=int(hp), away_pts=int(ap), period=int(per), clock_seconds=clk, score_source="feed", score_updated=now)
     if sport == "nfl":

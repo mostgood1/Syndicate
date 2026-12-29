@@ -569,11 +569,7 @@ def _ncaab_box_games(women: bool = False) -> list[dict]:
     try:
         from syndicate.features.shared.refresh_state_store import data_root
         doc = json.loads((Path(data_root()) / "scenario" / ("live_box_wncaab.json" if women else "live_box_ncaab.json")).read_text(encoding="utf-8"))
-        games = [{**g, "event_id": eid, **({"women": True} if women else {})} for eid, g in (doc.get("games") or {}).items()]
-        if women:
-            return games
-        from syndicate.features.scenario import live_feed_read as LF      # men's only, own switch (off by default): the newer of the feed and the ESPN box
-        return [LF.overlay(g, "ncaamb", data_root()) if g.get("state") == "in" else g for g in games]
+        return [{**g, "event_id": eid, **({"women": True} if women else {})} for eid, g in (doc.get("games") or {}).items()]
     except Exception:  # noqa: BLE001
         return []
 
@@ -598,10 +594,7 @@ def _ncaab_talk(text: str, state: dict | None):
         return None
     from syndicate.features.shared.refresh_state_store import data_root
     model = NT.load_model(data_root())
-    out = NC.reply(text, state, g, _live_total_lines(g["event_id"], "live_total_lines_nba.json" if g.get("nba") else ("live_total_lines_wncaab.json" if g.get("women") else "live_total_lines_ncaab.json")), model)
-    if g.get("feed_note") and isinstance(out, dict) and out.get("blocks"):    # score from the fast feed ahead of the ESPN box, or a fall back behind it: say so under the answer
-        out = {**out, "blocks": list(out["blocks"]) + [{"type": "text", "text": g["feed_note"]}]}
-    return out
+    return NC.reply(text, state, g, _live_total_lines(g["event_id"], "live_total_lines_nba.json" if g.get("nba") else ("live_total_lines_wncaab.json" if g.get("women") else "live_total_lines_ncaab.json")), model)
 
 
 def _live_total_lines(event_id: str, file: str = "live_total_lines.json") -> dict:
