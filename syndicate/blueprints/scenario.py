@@ -717,6 +717,62 @@ def _funnel_root():
     return Path(data_root())
 
 
+@scenario_bp.route("/api/ask/slate")
+def ask_slate():
+    """Ask's opening list of today's games for a league (men's college first). Display only: two small files, no network. Off with the league's Ask switch."""
+    league = str(request.args.get("league") or "ncaamb")
+    if league != "ncaamb" or not ncaab_enabled():
+        return jsonify({"ok": True, "enabled": False, "games": []})
+    try:
+        from syndicate.features.scenario import slate as SL
+        from syndicate.features.shared.refresh_state_store import data_root
+        return jsonify({"ok": True, "enabled": True, **SL.build(league, data_root())})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_SLATE_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "available": False, "games": []})
+
+
+@scenario_bp.route("/api/ask/card")
+def ask_card():
+    """One live game's card for Ask's college panel: score, clock, Fanatics total, the books table per segment and a plain read. Display only: two small files, no network."""
+    league = str(request.args.get("league") or "ncaamb")
+    if league != "ncaamb" or not ncaab_enabled():
+        return jsonify({"ok": True, "enabled": False})
+    try:
+        from syndicate.features.scenario import slate as SL
+        from syndicate.features.shared.refresh_state_store import data_root
+        return jsonify({"ok": True, "enabled": True, **SL.card(league, data_root(), str(request.args.get("id") or ""))})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_CARD_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "available": False})
+
+
+@scenario_bp.route("/api/ask/card_bet")
+def ask_card_bet():
+    """The four labelled rows of a bet PREVIEW on the college card (chance range, what it needs, fair cash-out, hedge) plus detail lines. Nothing is saved or logged."""
+    if request.args.get("league", "ncaamb") != "ncaamb" or not ncaab_enabled():
+        return jsonify({"ok": True, "enabled": False})
+    try:
+        from syndicate.features.scenario import ncaab_totals as NT
+        from syndicate.features.scenario import slate_bet as SB
+        from syndicate.features.shared.refresh_state_store import data_root
+        eid = str(request.args.get("id") or "")
+        g = next((x for x in _ncaab_box_games() if x["event_id"] == eid and x.get("state") == "in" and not x.get("final")), None)
+        if g is None:
+            return jsonify({"ok": True, "enabled": True, "available": False})
+        seg = "h1" if request.args.get("seg") == "h1" else "g"
+        side = "over" if request.args.get("side") == "over" else "under"
+        line = float(request.args.get("line"))
+        price = int(request.args.get("price")) if request.args.get("price") not in (None, "") else None
+        stake = float(request.args.get("stake")) if request.args.get("stake") not in (None, "") else None
+        lts = _live_total_lines(eid, "live_total_lines_ncaab.json")
+        res = SB.rows(g, lts, NT.load_model(data_root()), seg, side, line, price, stake, time.time())
+        return jsonify({"ok": True, "enabled": True, "available": True, **res})
+    except Exception as exc:  # noqa: BLE001
+        print(f"ASK_CARD_BET_FAILED {type(exc).__name__}: {exc}", flush=True)
+        return jsonify({"ok": True, "enabled": True, "available": False})
+
+
 @scenario_bp.route("/api/ask/funnel")
 def ask_funnel():
     """The betting funnel at the front of Ask, read from the shared scored list's small files. Display only; off unless scenario/ask_funnel.json {"on": true}."""

@@ -134,8 +134,15 @@ def one_pass(out: Path, workers: int = 6) -> int:
     except (OSError, ValueError):
         pass
     todo = []
+    upcoming = []
     for e in (_get(SB).get("events") or []):
         state = (e.get("status") or {}).get("type", {}).get("state")
+        if state == "pre":                                   # not started: only its tip time and names, from the same scoreboard call (Ask's opening list)
+            try:
+                side = {c["homeAway"]: c for c in e["competitions"][0]["competitors"]}
+                upcoming.append({"id": str(e["id"]), "start": e.get("date"), "home": side["home"]["team"]["displayName"], "away": side["away"]["team"]["displayName"]})
+            except (KeyError, IndexError, TypeError):
+                pass
         if state not in ("in", "post"):
             continue
         todo.append((e, state))
@@ -161,7 +168,7 @@ def one_pass(out: Path, workers: int = 6) -> int:
             games[e["id"]] = {**g, "updated": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         elif e["id"] in prev:
             games[e["id"]] = prev[e["id"]]
-    doc = {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": "ESPN public summary", "games": games}
+    doc = {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": "ESPN public summary", "games": games, "upcoming": upcoming}
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")

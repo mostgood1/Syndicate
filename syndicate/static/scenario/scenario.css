@@ -118,3 +118,44 @@ details.book { margin-top: 24px; } .grid { display: grid; grid-template-columns:
 .legc.made{border-color:var(--teal,#4ecdc4)}.legc.made .legp{font-size:20px}
 .legp.bk{font-size:18px;color:var(--gold,#ffbf69)}
 .legalert{margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid #ff9a9a;color:#ffb4b4;font-size:14px;line-height:1.35}
+
+/* Live college totals panel (Ask): list -> one game card -> bet buttons -> bet answer; books table small and collapsed */
+.cp { border: 1px solid var(--line2); border-radius: 20px; padding: 14px 16px; margin: 14px 0 18px; background: linear-gradient(180deg, rgba(14, 36, 52, 0.9), rgba(8, 20, 32, 0.9)); }
+.cp[hidden] { display: none; }
+.cp-head { margin: 0 0 10px; font-size: 1.15rem; color: var(--accent2); letter-spacing: 0.02em; }
+.cp-empty { padding: 8px 0; color: var(--muted, #9db3c4); }
+.cp-game { border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; margin: 8px 0; background: rgba(10, 24, 38, 0.7); }
+.cp button.cp-open { display: block; width: 100%; text-align: left; font-weight: 700; font-size: 1.02rem; padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(10, 24, 38, 0.85); color: var(--text, #e8f1f7); }
+.cp-score { font-size: 1.3rem; font-weight: 800; margin: 6px 2px 2px; }
+.cp-sub { color: var(--muted, #9db3c4); font-size: 0.9rem; margin: 2px 2px; }
+.cp-name { font-weight: 600; }
+.cp-pre { margin-top: 10px; }
+.cp-pre summary, .cp-books summary { cursor: pointer; color: var(--accent2); padding: 8px 0; }
+.cp-pregame { padding: 8px 2px; border-top: 1px solid var(--line); }
+.cp button.cp-back { background: none; border: none; color: var(--accent2); padding: 6px 0; min-height: 40px; font-weight: 700; }
+.cp-title { font-size: 1.1rem; font-weight: 700; margin-top: 4px; }
+.cp-bigscore { font-size: 2.4rem; font-weight: 800; line-height: 1.1; margin: 2px 0; }
+.cp-tabs { margin-top: 10px; }
+.cp-fan { border: 1px solid var(--accent); border-radius: 16px; padding: 12px 14px; margin: 10px 0; background: rgba(16, 56, 52, 0.35); }
+.cp-fanlabel { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent2); }
+.cp-fanline { font-size: 2.6rem; font-weight: 800; line-height: 1.1; }
+.cp-fanprices { font-size: 1.15rem; font-weight: 700; white-space: pre; }
+.cp-nofan { font-size: 1.05rem; font-weight: 700; padding: 6px 0; }
+.cp-read, .cp-bet, .cp-ans { margin: 12px 0; }
+.cp-h { font-weight: 800; margin-bottom: 4px; }
+.cp-read p, .cp-ans p { margin: 6px 0; line-height: 1.4; }
+.cp-ans { border: 1px solid var(--line2); border-radius: 14px; padding: 10px 12px; background: rgba(10, 24, 38, 0.7); }
+.cp-ans p.cp-first { font-weight: 700; }
+.cp-form { display: grid; gap: 8px; margin: 8px 0; }
+.cp-form input, .cp-form select { padding: 10px 12px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(10, 24, 38, 0.85); color: var(--text, #e8f1f7); font-size: 1rem; }
+.cp-books table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.cp-books th, .cp-books td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.cp-books tr.fan td { color: var(--accent2); font-weight: 700; }
+.cp-more summary { cursor: pointer; color: var(--accent2); padding: 6px 0; }
+.cp-rows { margin: 6px 0; }
+.cp-row { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.cp-rl { font-weight: 800; color: var(--accent2); }
+.cp-rt { line-height: 1.35; }
+.cp button.cp-save { margin-top: 8px; width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid var(--accent); background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #08211d; font-weight: 800; }
+.cp button.cp-save.off { opacity: 0.45; }
+.cp-mybet { border-top: 1px solid var(--line); padding: 8px 0; }

@@ -95,6 +95,16 @@ def minutes_left(g: dict) -> float:
     return float(g.get("clock_seconds") or 0) / 60.0
 
 
+def assess_kind(text: str, st: dict | None) -> str:
+    """'what about this game 1H' answers the FIRST HALF: 1H, first half, 1st half, 'half' (not 2nd half / second half / halftime). Else the full game."""
+    tl = (text or "").lower()
+    if re.search(H1_WORDS, tl):
+        return "h1"
+    if re.search(r"\bhalf\b", tl) and not re.search(r"\b(?:2nd|second|2h)\s*half\b|\b2h\b|\bhalftime\b|\bhalf-time\b", tl):
+        return "h1"
+    return "g"
+
+
 def understand(text: str, st: dict | None, g: dict | None) -> dict:
     t = (text or "").strip()
     tl = t.lower()
@@ -129,6 +139,24 @@ def book_rows(lt: dict | None, line: float | None = None) -> list[dict]:
     return [b for b in (lt or {}).get("books") or [] if b.get("line") is not None and (line is None or b["line"] == line) and (b.get("age_s") is None or b["age_s"] <= 300)]
 
 
+def _is_fanatics(b: dict) -> bool:
+    return "fanatic" in str(b.get("book") or "").lower()
+
+
+def fanatics_first(rows: list[dict]) -> list[dict]:
+    """Fanatics is Amyn's primary book: its row leads, then DraftKings, then the rest in their own order."""
+    return sorted(rows, key=lambda b: 0 if _is_fanatics(b) else (1 if "draftking" in str(b.get("book") or "").lower() else 2))
+
+
+def fan_elsewhere(lt: dict | None, line: float) -> str:
+    """Fanatics has a fresh total, but not at the number asked about: say what its number is (never pass another book off as Fanatics)."""
+    f = next((b for b in fanatics_first(book_rows(lt)) if _is_fanatics(b)), None)
+    if not f or f["line"] == line:
+        return ""
+    age = f" ({int(f['age_s'])} s old)" if f.get("age_s") is not None else ""
+    return f"Fanatics' own total is {f['line']:g} (o {fmt_price(f.get('over'))}, u {fmt_price(f.get('under'))}){age}, not {line:g}. "
+
+
 def view_blocks(g: dict, lts: dict, now: float | None = None) -> list[dict]:
     out = [{"type": "text", "text": game_line(g, now)}]
     for kind, name in (("g", "Full game"), ("h1", "First half")):
@@ -139,6 +167,9 @@ def view_blocks(g: dict, lts: dict, now: float | None = None) -> list[dict]:
         if not rows:
             out.append({"type": "text", "text": f"{name}: no fresh live line in our quotes right now."})
             continue
+        rows = fanatics_first(rows)
+        if not any(_is_fanatics(b) for b in rows):
+            out.append({"type": "text", "text": f"{name}: Fanatics has no live line in our quotes right now. The others below are NOT Fanatics, so check your Fanatics screen."})
         per = "; ".join(f"{b['book']} {b['line']:g} (o {fmt_price(b.get('over'))}, u {fmt_price(b.get('under'))}" + (f", {int(b['age_s'])} s old)" if b.get("age_s") is not None else ")") for b in rows[:5])
         out.append({"type": "text", "text": f"{name}: {per}."})
     out.append({"type": "text", "text": "College quotes can be minutes old (first-half lines about every 4 minutes, full-game lines about every 90 seconds). Say 'under 141.5 at -110, $100' and I'll price it."})
@@ -255,29 +286,51 @@ def total_blocks(g: dict, st: dict, intent: dict, lts: dict, model: dict | None,
     rows = book_rows(lt, float(bet["line"]))
     if rows:
         key = side
-        top = sorted([b for b in rows if b.get(key) is not None], key=lambda b: -dec_of(b[key]))
-        if top:
+        priced = [b for b in rows if b.get(key) is not None]
+        fan = next((b for b in priced if _is_fanatics(b)), None)
+        top = sorted(priced, key=lambda b: -dec_of(b[key]))
+        age = lambda b: f" ({int(b['age_s'])} s old)" if b.get("age_s") is not None else ""
+        if fan:
+            msg = f"Fanatics {side} {bet['line']:g}: {fmt_price(fan[key])}{age(fan)}."
+            if top and top[0] is not fan and dec_of(top[0][key]) > dec_of(fan[key]):
+                msg += f" Better elsewhere: {fmt_price(top[0][key])} at {top[0]['book']}{age(top[0])}."
+            out.append({"type": "text", "text": msg + " Quotes reach us up to about a minute after a book posts them."})
+        elif top:
             b = top[0]
-            out.append({"type": "text", "text": f"Best price for the {side} {bet['line']:g}: {fmt_price(b[key])} at {b['book']}" + (f" ({int(b['age_s'])} s old)" if b.get("age_s") is not None else "") + ". Quotes reach us up to about a minute after a book posts them."})
+            out.append({"type": "text", "text": fan_elsewhere(lt, float(bet['line'])) + f"Fanatics has no live quote for the {bet['line']:g} line in our data right now, so check your Fanatics screen. For comparison, {b['book']} (not Fanatics) has the {side} {bet['line']:g} at {fmt_price(b[key])}{age(b)}."})
     lt_age = (lt or {}).get("age_s")
     if lt and lt.get("line") is not None:
-        out.append({"type": "text", "text": f"Live line {lt['line']:g} ({lt.get('book') or 'books'}" + (f", {int(lt_age)} s old" if lt_age is not None else "") + ")."})
+        out.append({"type": "text", "text": f"Live line {lt['line']:g} ({lt.get('book') or 'books'}" + (f", {int(lt_age)} s old" if lt_age is not None else "") + ")." + ("" if "fanatic" in str(lt.get("book") or "").lower() else " That is not a Fanatics line; Fanatics has none fresh in our quotes.")})
     elif not rows:
+        if fan_elsewhere(lt, float(bet["line"])):
+            out.append({"type": "text", "text": fan_elsewhere(lt, float(bet["line"])).strip()})
         out.append({"type": "text", "text": f"I have no live book quote for this game, so I'm using the line you typed ({bet['line']:g}) and the price you give. Type the line you see if it has moved."})
     need = float(bet["line"]) - score
-    msg = (f"{label[0].upper() + label[1:]}: {score:g} points so far, {int(mins)}:{int(round(mins % 1 * 60)):02d} left in the {'half' if (kind == 'h1' or period == 1) else 'game'}. "
-           f"Past games in this spot scored {cell['mean']:.1f} more on average (10th to 90th: {cell['p10']:.0f} to {cell['p90']:.0f}, n={cell['n']}), so past games here finished about {fair:g}.")
+    msg = f"{label[0].upper() + label[1:]}: {score:g} points so far, {int(mins)}:{int(round(mins % 1 * 60)):02d} left in the {'half' if (kind == 'h1' or period == 1) else 'game'}."
     out.append({"type": "text", "text": msg})
     out.append({"type": "text", "text": need_line(g, side, float(bet["line"]), score, to_go_min, elapsed, period, bonus_k)})
     for r in _reasons(cell, g, kind, margin, shift, bonus_k or 0, (model or {}).get("evidence"), mins):
         out.append({"type": "text", "text": r})
     stale_line = lt_age is not None and lt_age > STALE_S
-    how = (f"counted from {emp['n']}+ past games at about this clock and lead (the share of them that finished {side} {bet['line']:g}), with the clock slid to this game's" if emp else "a normal-curve estimate from the table's average and spread")
-    verdict = f"Share of past games like this that finished {side} {bet['line']:g}: {pct(p)} ({how})."
-    if bet.get("price") is not None:
-        verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
+    p_book_here = None
+    rows_both = [b for b in rows if b.get("over") is not None and b.get("under") is not None]
+    if rows_both:
+        fb = next((b for b in rows_both if _is_fanatics(b)), rows_both[0])
+        ov, un = 1 / dec_of(fb["over"]), 1 / dec_of(fb["under"])
+        p_book_here = (ov if side == "over" else un) / (ov + un)
+    if p_book_here is not None:
+        pa = CH0.anchored(p, p_book_here)
+        lo_p, hi_p = sorted((p_book_here, pa))
+        rg = pct(lo_p) if round(lo_p * 100) == round(hi_p * 100) else f"{pct(lo_p)} to {pct(hi_p)}"
+        verdict = f"Book chance for the {side} {bet['line']:g}: about {rg} (the book's own number, nudged a little toward our past-game table; not a bet call)."
+        if bet.get("price") is not None:
+            verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
+    else:
+        verdict = f"I have no live line with both prices at {bet['line']:g}, so I show no chance."
+        if bet.get("price") is not None:
+            verdict += f" At {fmt_price(bet['price'])} the price needs {pct(1 / dec_of(bet['price']))}."
     if stale_line:
-        verdict += f" The line I have is {CH.age_txt(lt_age)} old: treat this as a rough read, not a price check."
+        verdict += f" The line is {CH.age_txt(lt_age)} old and may have moved."
     out.append({"type": "text", "text": verdict + " " + NOT_PROVEN})
     quiet = play_quiet_s(g, now)
     if quiet is not None and quiet > PLAY_QUIET_S:
@@ -310,8 +363,10 @@ def exit_plan(g: dict, bet: dict, p: float, lt: dict | None, mins: float) -> lis
     out = []
     be = HG.even_out_price(bp)
     out.append({"type": "text", "text": f"Exit plan for your ${stake:g} {side} {line:g} at {fmt_price(bp)}: the {oth} at {fmt_price(be)} or better at the same line gets you out even."})
-    if ch is not None:
-        out.append({"type": "text", "text": f"The fair cash-out is about ${HG.cash_out_fair(stake, bp, ch):,.0f} (" + (f"the book's number nudged by the table {pct(ch)}; table alone {pct(pt)}, book's own {pct(p_book)}; about ${HG.cash_out_fair(stake, bp, pt):,.0f} by the table alone" if p_book is not None else f"table chance {pct(ch)}, no live line with prices, so the table alone") + "); an offer well under that gives away value."})
+    if p_book is not None:
+        out.append({"type": "text", "text": f"The fair cash-out is about {CH0.cash_text(stake, bp, ch, p_book)} (from the book's own chance, {pct(min(p_book, ch))}" + ("" if round(p_book * 100) == round(ch * 100) else f" to {pct(max(p_book, ch))}") + ", nudged a little toward our past-game table); an offer well under that gives away value."})
+    else:
+        out.append({"type": "text", "text": "I have no live line with both prices at this number, so I give no fair cash-out (our past-game table by itself is not good enough to price one)."})
     if opp is not None:
         full = HG.hedge_numbers(stake, bp, opp)
         out.append({"type": "text", "text": f"Full hedge now: ${full['hedge_stake']:,.0f} on the {oth} {line:g} at {fmt_price(opp)} locks {HG.money(full['if_bet_wins'])} either way if the prices hold. Quotes can be a minute old."})
@@ -357,7 +412,7 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
     if ci == "status":
         return {"state": st, "blocks": note + CH.status_blocks(g, st, lts, model, now)}
     if ci == "assess":
-        return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now)}
+        return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now, assess_kind(rest, st))}
     intent = understand(rest, st, g)
     it = intent["intent"]
     if it == "view":
@@ -375,4 +430,4 @@ def reply(text: str, st: dict | None, g: dict, lts: dict, model: dict | None, no
         if saved:
             blocks = blocks + [{"type": "text", "text": f"Saved: ${saved[0]['stake']:g} {saved[0]['side']} {saved[0]['line']:g} at {fmt_price(saved[0]['price'])}" + (f" ({len(st['tbets'])} bets on this game; say 'where are we' to see them together)." if len(st["tbets"]) > 1 else ". Say 'where are we' for points needed, chance, cash-out and protection.")}]
         return {"state": st, "blocks": note + blocks}
-    return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now)} if typed else {"state": st, "blocks": [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "I price live college totals: first-half and full game. Ask 'what about this game', 'what is the total', or say 'under 141.5 at -110, $100'."}, chips(("What about this game", "what about this game"), ("What is the total", "what is the total"))]}
+    return {"state": st, "blocks": note + CH.assess_blocks(g, st, lts, model, now, assess_kind(rest, st))} if typed else {"state": st, "blocks": [{"type": "text", "text": game_line(g, now)}, {"type": "text", "text": "I price live college totals: first-half and full game. Ask 'what about this game', 'what is the total', or say 'under 141.5 at -110, $100'."}, chips(("What about this game", "what about this game"), ("What is the total", "what is the total"))]}
