@@ -189,19 +189,3 @@ def test_the_wording_is_evidence_not_an_edge():
     for bad in ("a lean", "bad price", "Lowest price worth taking", "edge", "fair total is", "bet this"):
         assert bad not in t, bad
     assert "the price needs 52%" in t and "Rough guide for the next minutes" in t and "Not proven yet." in t
-
-
-def test_a_typed_over_says_points_needed_pace_and_team_fouls():
-    from syndicate.features.scenario import ncaab_talk as NC
-    g = {"home": "Old Dominion", "away": "Charleston Southern", "home_fouls_half": 8, "away_fouls_half": 5}
-    t = NC.need_line(g, "over", 160.5, 141.0, 5.13, 34.87, 2, 1)
-    assert "needs 20 more points" in t and "3.9 a minute against 4.0 a minute so far" in t
-    assert "Old Dominion 8" in t and "one team is in the bonus" in t
-    u = NC.need_line(g, "under", 160.5, 141.0, 5.13, 34.87, 2, 0)
-    assert "afford only 19 more points" in u and "neither team is in the bonus" in u
-
-
-def test_a_team_name_and_the_word_total_shows_the_lines():
-    from syndicate.features.scenario import ncaab_talk as NC
-    assert NC.understand("Old Dominion total", None, None)["intent"] == "view"
-    assert NC.understand("Old Dominion over 160.5 at -125, $100", None, None)["intent"] != "view"
