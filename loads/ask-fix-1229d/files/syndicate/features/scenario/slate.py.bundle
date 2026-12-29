@@ -15,7 +15,7 @@ SLATES = {
 }
 LINE_MAX_AGE_S = 300.0          # a live quote older than this is not shown as a live total
 PRE_MAX_AGE_S = 6 * 3600.0      # a pregame quote older than this is "old", still shown with its age
-MAX_ROWS = 40
+MAX_ROWS = 150
 
 
 def _load(root, name):

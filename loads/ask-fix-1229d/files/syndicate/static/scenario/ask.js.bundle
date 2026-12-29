@@ -258,7 +258,7 @@
 
   // ---- today's games at the front (men's college first; a league joins by adding its own /api/ask/slate?league=): live rows tap into the same answer as typing,
   // games not started show the tip time and the Fanatics pregame total marked NOT LIVE (no bet call).
-  var slateTimer = null;
+  var slateTimer = null, slateAll = false, SLATE_PRE_SHOWN = 12;
   function fmtP(p) { return p == null ? "" : (p > 0 ? "+" + p : String(p)); }
   function quoteText(q, live) {
     if (!q) return live ? "No Fanatics total in our quotes right now" : "No Fanatics total in our quotes yet";
@@ -271,7 +271,9 @@
     box.textContent = "";
     if (!r || !r.enabled || !r.available || !r.games || !r.games.length) return;
     box.appendChild(el("div", "head", (r.title || "Today's games") + " today" + (r.live ? " (" + r.live + " live)" : "")));
+    var nPre = 0, hidden = 0;
     r.games.forEach(function (g) {
+      if (g.status !== "live" && ++nPre > SLATE_PRE_SHOWN && !slateAll) { hidden++; return; }
       var row = el("div", "card");
       var name = g.away + " @ " + g.home;
       if (g.status === "live") {
@@ -285,6 +287,7 @@
       }
       box.appendChild(row);
     });
+    if (hidden) { var more = el("button", "alt", "Show all " + (hidden + SLATE_PRE_SHOWN) + " games not started"); more.type = "button"; more.onclick = function () { slateAll = true; paintSlate(r); }; box.appendChild(more); }
   }
   function loadSlate() {
     fetch("/api/ask/slate?league=ncaamb").then(function (r) { return r.json(); }).then(paintSlate).catch(function () { /* off */ });

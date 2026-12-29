@@ -469,7 +469,7 @@
     },
     {
       "path": "syndicate/static/scenario/ask.js",
-      "new_sha256": "d867b633e53ffd70cbfa6ea73006315414a756e0f7552213b124215f256db30a",
+      "new_sha256": "6e2629668a6b79ed6094be9910aaa2b29f1225a90f3fcc2436f1d38c4857e70f",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229b2"
@@ -1119,7 +1119,7 @@
     },
     {
       "path": "syndicate/features/scenario/slate.py",
-      "new_sha256": "71928605e4a51efc47afa696bb1652be74b6bdc8545974e401d2fc7680b9ad9d",
+      "new_sha256": "eb7f419ef793f11ac997f9ff17dd81ccf1b956e3882e5f4f45352ece2ee86b48",
       "live_sha256": "absent",
       "worker_imported": true,
       "worker_roles": [
