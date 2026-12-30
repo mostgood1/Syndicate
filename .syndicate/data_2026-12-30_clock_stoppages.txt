@@ -14,3 +14,4 @@ Rule coded in syndicate/features/scenario/blowout.py: warn from 20 s ("clock has
 A 3-minute hide would drop about 7-13% of ordinary stoppages where the flag is still good.
 D. Tonight's live box (read-only polls every 15 s for 5.5 min, 23 polls, 70-game slate): 2nd-half games sat still 195, 210, 210, 225 and 225 s mid-half (media timeouts, scores unchanged);
    first-half games at 0:00 (halftime) 285 s. Nothing near 5 minutes in a live half. The stalled feeds named earlier (Bowling Green, Le Moyne, Central Connecticut) were not in the box at poll time.
+(load-tree on the first run hit the 60-minute job limit on a slow runner; re-pushed to run again.)
