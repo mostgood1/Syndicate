@@ -15,14 +15,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 from write_live_total_lines_ncaab import norm_key  # noqa: E402
 
-ROOT = "/home/mostgood/syndicate-prod/data/ncaab_source/tracking/book_quotes"
+WOMEN = len(sys.argv) > 1 and sys.argv[1] == "women"
+BASE = "wncaab_source" if WOMEN else "ncaab_source"
+ROOT = f"/home/mostgood/syndicate-prod/data/{BASE}/tracking/book_quotes"
+HB = f"/home/mostgood/syndicate-prod/data/{BASE}/tracking/book_quotes_heartbeat"
 OUT = os.environ.get("BLOWOUT_OUT", os.path.expanduser("~/basketball_lookups"))
-ROWS = os.path.join(OUT, "blowout_fwd_rows.jsonl")
-SNAP = os.path.join(OUT, "blowout_fwd_6min.jsonl")
-SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates=%s&limit=400&groups=50"
+TAG = "women_" if WOMEN else ""
+ROWS = os.path.join(OUT, f"blowout_fwd_{TAG}rows.jsonl")
+SNAP = os.path.join(OUT, f"blowout_fwd_{TAG}6min.jsonl")
+SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/%s-college-basketball/scoreboard?dates=%%s&limit=400&groups=50" % ("womens" if WOMEN else "mens")
+PERIOD = 4 if WOMEN else 2          # women's rule: 4th quarter; men's: 2nd half
+RATE = 3.8 if WOMEN else 4.2        # points per minute left above the score
+MIN_LEFT = 120 if WOMEN else 180    # women 2:00-6:00, men 3:00-6:00
+MAX_LEFT = 360
 BOOKS = {"fanatics", "draftkings", "fanduel", "betmgm", "caesars", "betrivers", "bovada", "espnbet", "hardrockbet",
          "betonline.ag", "betus", "williamhill_us", "pinnacle", "mybookieag", "lowvig", "circa sports", "fliff"}
 FOLLOW = (30, 45, 60)
+MISS_S = 300
 
 
 def T(s):
@@ -58,6 +67,34 @@ def read_quotes(now):
     return recs
 
 
+def read_heartbeat(now):
+    out = []
+    for day in days(now):
+        txt = subprocess.run(["ssh", "-n", "syndicate-ro", f"tail -n 300 {HB}/{day}.jsonl"], capture_output=True, text=True).stdout
+        for l in txt.splitlines():
+            try:
+                out.append(json.loads(l))
+            except ValueError:
+                pass
+    return out
+
+
+def listed_books(hb, event_id, now):
+    # books named in the latest recorder poll(s) of the last 90 s that list this event
+    s = set()
+    for x in hb:
+        if event_id in x.get("events", []) and now - T(x["captured_at"]) < 90:
+            s |= set(x.get("books", []))
+    return s
+
+
+def above_others(q_all, book, line):
+    others = sorted(v["under"]["line"] for bk, v in q_all.items() if bk != book)
+    if not others:
+        return None
+    return round(line - others[len(others) // 2], 1)
+
+
 def latest_by_book(recs, hk, ak):
     last = {}
     for x in recs:
@@ -73,22 +110,24 @@ def latest_by_book(recs, hk, ak):
     return {bk: d for bk, d in out.items() if "under" in d and "over" in d and d["under"]["line"] == d["over"]["line"]}
 
 
-def qualify(books, total_score, left_s, now):
+def qualify(books, total_score, left_s, now, rate=None, listed=None):
     """Return {book: row} for books meeting gap, price and age. Pure function (tested)."""
-    need = 4.2 * left_s / 60
+    need = (rate if rate else 4.2) * left_s / 60
     res = {}
     for bk, d in books.items():
         u, o = d["under"], d["over"]
         upd = u.get("book_updated_at") or u["captured_at"]
         age = now - T(upd)
         gap = u["line"] - total_score
+        if listed is not None and bk not in listed:
+            continue
         if gap >= need and u["price"] >= -125 and age < 60:
             res[bk] = {"book": bk, "line": u["line"], "under": u["price"], "over": o["price"], "age_s": round(age), "gap": round(gap, 1), "need": round(need, 1)}
     return res
 
 
-def pick_other(q):
-    c = [r for bk, r in q.items() if bk != "fanatics"]
+def pick_other(q, women=False):
+    c = [r for bk, r in q.items() if women or bk != "fanatics"]
     if not c:
         return None
     return sorted(c, key=lambda r: (-r["line"], -r["under"], r["book"]))[0]
@@ -127,7 +166,7 @@ def run_once(state):
             print("scoreboard error", e, flush=True)
     min_date = os.environ.get("BLOWOUT_MIN_DATE", "2026-12-30")
     us_date = lambda e: dt.datetime.fromtimestamp(T(e["date"].replace("Z", "+00:00").replace("T", " ")) - 6 * 3600, dt.timezone.utc).strftime("%Y-%m-%d")
-    live = [e for e in evs if e["status"]["type"]["state"] == "in" and e["status"]["period"] == 2 and us_date(e) >= min_date]
+    live = [e for e in evs if e["status"]["type"]["state"] == "in" and e["status"]["period"] == PERIOD and us_date(e) >= min_date]
     hot = []
     for e in live:
         c = e["competitions"][0]["competitors"]
@@ -135,13 +174,14 @@ def run_once(state):
         a = [x for x in c if x["homeAway"] == "away"][0]
         hs, as_ = int(h["score"]), int(a["score"])
         left = clock_s(e["status"]["displayClock"])
-        if abs(hs - as_) >= 20 and left <= 360:
+        if abs(hs - as_) >= 20 and left <= MAX_LEFT:
             hot.append((e, h, a, hs, as_, left))
     pending = [r for r in state["pending"] if now < r["t0"] + 330]
     if hot or pending:
         recs = read_quotes(now)
+        hb = read_heartbeat(now) if WOMEN else []
     else:
-        recs = []
+        recs, hb = [], []
     for e, h, a, hs, as_, left in hot:
         gid = e["id"]
         hk, ak = norm_key(h["team"]["displayName"]), norm_key(a["team"]["displayName"])
@@ -156,13 +196,23 @@ def run_once(state):
                        "books": {bk: {"line": d["under"]["line"], "under": d["under"]["price"], "over": d["over"]["price"],
                                       "book_updated_age_s": round(now - T(d["under"].get("book_updated_at") or d["under"]["captured_at"]))}
                                  for bk, d in books.items()}})
-        if left < 180:
+        if left < MIN_LEFT:
             continue
-        q = qualify(books, tot, left, now)
+        listed = None
+        if WOMEN and books:
+            ev_id = list(books.values())[0]["under"]["event_id"]
+            listed = listed_books(hb, ev_id, now)
+        q = qualify(books, tot, left, now, RATE, listed)
+        for bk, rw in q.items():
+            rw["above_others"] = above_others({b: d for b, d in books.items() if now - T(d["under"].get("book_updated_at") or d["under"]["captured_at"]) < 120}, bk, rw["line"])
         stalled = state["clk"].get(gid, (None, 0))
         if stalled[0] != left:
             state["clk"][gid] = (left, now)
-        for rec_name, row in (("FANATICS", q.get("fanatics")), ("OTHER", pick_other(q))):
+        if WOMEN:
+            rows_to_log = (("WOMEN", pick_other({k: v for k, v in q.items()}, women=True)),)
+        else:
+            rows_to_log = (("FANATICS", q.get("fanatics")), ("OTHER", pick_other(q)))
+        for rec_name, row in rows_to_log:
             key = (gid, rec_name)
             if row and key not in state["done"]:
                 state["done"].add(key)
