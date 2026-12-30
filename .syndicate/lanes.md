@@ -1311,6 +1311,14 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - Verification: 
 - Blocked by: none
 
+
+### ask-fanatics-both — OPEN — opened 2026-12-30 — football owner (coordinator ask 16:53Z: "take the fix now")
+- Area: scenario (LOAN from lanes scenario-engine and syndicate-decision-engine; no edit to the Ask list files the question-engine thread holds: slate.py, scenario.py, ask.js)
+- Goal: an Ask ticket priced at Fanatics. Candidate records carry BOTH books' own price at the pick's line (`book_quotes`) plus Fanatics's current other line when its cell at this line is stale; the ticket leads with Fanatics, a leg it does not offer says so and shows DraftKings; chat fixes ("over 32.5 pass attempts" no stray total, "what are the odds" answers). Display and Ask only; betting change: no.
+- Files: syndicate/features/shared/most_likely.py (build_candidates tail, two new helpers; `dk_fanatics` unchanged), syndicate/features/scenario/ticket_sources.py (offers_for), syndicate/features/scenario/ticket_talk.py (with_offer, leg_row, parse_legs, intent_of, opening_legs sort), scripts/ask_day_check.py (two columns), tests/test_ask_fanatics_prices.py (NEW)
+- Hypothesis: n/a (display fix). Verification: scripts/ask_day_check.py on the week-17 saved grids; off != on is the candidate field absent (old files still price as before).
+- Blocked by: none
+
 ## Archived lanes (full bodies in `lanes_closed.md`)
 
 > 2026-12-03 (lane ledger-owner): this section's index (one line per archived lane, plus the
@@ -1422,10 +1430,3 @@ ba_pool_replay.py`): 4 live games (late Q3/Q4), 3 workers, 22.8 s, 4 of 4 re-sim
 - RESULT 2026-12-09 ~6:15 PM CST (findings_2026-12-09_ncaaf_bowls.md): 44 2025 FBS bowls simmed at virtual wk16. Off arm: margin MAE gap to the close +1.13 [-0.58,+2.79] vs regular +0.92; bowls minus regular +0.22 [-1.53,+1.95] (no extra bowl penalty; falsification MET at n=44). m2 (12-22 anchors): +0.17 vs +0.04. No edge over the close on bowls in either arm. RECOMMEND display (PR #261 merge + SYNDICATE_NCAAF_POSTSEASON=display on refresh-worker and web at the 12-11 up; display-only, betting change no); `on` NOT recommended. Asked Amyn. Betting change no.
 
 
-
-### ask-fanatics-both — OPEN — opened 2026-12-30 — football owner (coordinator ask 16:53Z: "take the fix now")
-- Area: scenario (LOAN from lanes scenario-engine and syndicate-decision-engine; no edit to the Ask list files the question-engine thread holds: slate.py, scenario.py, ask.js)
-- Goal: an Ask ticket priced at Fanatics. Candidate records carry BOTH books' own price at the pick's line (`book_quotes`) plus Fanatics's current other line when its cell at this line is stale; the ticket leads with Fanatics, a leg it does not offer says so and shows DraftKings; chat fixes ("over 32.5 pass attempts" no stray total, "what are the odds" answers). Display and Ask only; betting change: no.
-- Files: syndicate/features/shared/most_likely.py (build_candidates tail, two new helpers; `dk_fanatics` unchanged), syndicate/features/scenario/ticket_sources.py (offers_for), syndicate/features/scenario/ticket_talk.py (with_offer, leg_row, parse_legs, intent_of, opening_legs sort), scripts/ask_day_check.py (two columns), tests/test_ask_fanatics_prices.py (NEW)
-- Hypothesis: n/a (display fix). Verification: scripts/ask_day_check.py on the week-17 saved grids; off != on is the candidate field absent (old files still price as before).
-- Blocked by: none
