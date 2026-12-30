@@ -201,7 +201,7 @@ expose)
     fi
     if ! tailscale funnel --bg "$(cat "$SERVE_SAVED")"; then
       serve_restore
-      echo "Funnel did not start; nothing is public. If Tailscale printed a link, open it. Otherwise, in the Tailscale admin console (login.tailscale.com/admin):"
+      echo "Funnel did not start; nothing is public. If it says 'Access denied: serve config denied', run ONCE: sudo tailscale set --operator=\$USER   (then run this again). If Tailscale printed a link, open it. Otherwise, in the Tailscale admin console (login.tailscale.com/admin):"
       echo "  1. DNS page: make sure 'HTTPS Certificates' is enabled."
       echo "  2. Access controls page: the policy file needs a 'nodeAttrs' entry giving this machine the 'funnel' attribute (the page's template has one; the default for a personal tailnet usually already allows it)."
       echo "  Then run this again. The sign-in stays on, nothing was exposed."
