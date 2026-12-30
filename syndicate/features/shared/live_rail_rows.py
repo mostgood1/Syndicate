@@ -68,6 +68,15 @@ def trim_row(card: Mapping[str, Any]) -> dict[str, Any]:
             row["quote"]["fanatics_price"] = prices.get("fanatics")
             # Same rule for DraftKings, second after Fanatics (display only): None = no DraftKings line at this number.
             row["quote"]["draftkings_price"] = prices.get("draftkings")
+    # DISPLAY ONLY (Amyn 2026-12-30, Creighton-Seton Hall: "ours 69%" came from a sim run on 28-25 when the game was 28-33): the score,
+    # period, clock and time of the RE-SIM RUN this row's number came from, so the page can say "the score has moved since" instead of
+    # showing an old run as current. Absent when the row carries no run state (every non-college-basketball row today).
+    lg = card.get("live_gameline")
+    if isinstance(lg, Mapping):
+        run = {"as_of": lg.get("as_of"), "home": lg.get("state_home_score"), "away": lg.get("state_away_score"),
+               "period": lg.get("state_period"), "clock_s": lg.get("state_clock_seconds")}
+        if any(v is not None for v in run.values()):
+            row["live_run"] = run
     return row
 
 

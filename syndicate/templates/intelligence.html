@@ -1316,6 +1316,17 @@
   // The one line that must always answer "what is this bet, actually" --
   // separate from the title, which can legitimately just be a player or
   // team name.
+  // Plain words for a market key (display only): "player_shots_on_target" -> "shots on target", "h2h" -> "to win", "totals" -> "total".
+  function plainMarket(market) {
+    const raw = String(market || "").trim();
+    if (!raw) return "";
+    const key = raw.toLowerCase();
+    const fixed = { h2h: "to win", moneyline: "to win", ml: "to win", spreads: "spread", spread: "spread", totals: "total", total: "total" };
+    if (fixed[key]) return fixed[key];
+    if (!/[_]/.test(raw) && raw !== raw.toUpperCase()) return raw;
+    return key.replace(/^(player|batter|pitcher)_/, "").replace(/_/g, " ");
+  }
+
   function propLine(item) {
     const title = displayTitle(item);
     const selection = displaySelection(item);
@@ -1330,7 +1341,7 @@
     if (side) parts.push(side);
     if (selection && selection !== title && selection !== side) parts.push(selection);
     if (line && !(selection && selection.includes(line)) && !(side && line === side)) parts.push(line);
-    if (market) parts.push(market);
+    if (market) parts.push(plainMarket(market));
     return parts.length ? parts.join(" · ") : null;
   }
 
@@ -1442,6 +1453,15 @@
     }
     const text = String(line ?? "").trim();
     return text && text !== "-" ? text : null;
+  }
+
+  // The book a price belongs to, in plain words; Fanatics and DraftKings spelled as the books spell them. "" when the row names none.
+  function bookWords(item) {
+    const quote = item && item.quote && typeof item.quote === "object" ? item.quote : {};
+    const raw = String((item && item.book) || quote.bookmaker || "").trim();
+    if (!raw) return "";
+    const names = { fanatics: "Fanatics", draftkings: "DraftKings", fanduel: "FanDuel", betmgm: "BetMGM", caesars: "Caesars", betrivers: "BetRivers", bovada: "Bovada", kalshi: "Kalshi", polymarket: "Polymarket" };
+    return names[raw.toLowerCase().replace(/[^a-z]/g, "")] || raw;
   }
 
   function displayOdds(item) {
@@ -3942,7 +3962,12 @@
     if (!liveRailTiersOn()) return "legacy";
     const s = String(sport || "").trim().toLowerCase();
     if (s === "nba") return "none";
-    if (liveRailReasonsOn() && liveRailCells) return liveRailCellGrade(liveRailCellFor(s, row, segment)).tier;
+    if (liveRailReasonsOn() && liveRailCells) {
+      const graded = liveRailCellGrade(liveRailCellFor(s, row, segment)).tier;
+      // NO COLOUR WHERE THE RECORD SHOWS NO EDGE (display only; Amyn 2026-12-30 main-page audit): the men's live moneyline record is "about as
+      // accurate as the books' own", so a yellow box on it reads as a lean it has not earned. It stays listed, with no colour.
+      return graded === "yellow" && s === "ncaab" && marketKey === "h2h" && segment === "full" ? "none" : graded;
+    }
     const raw = String((row && (row.market || row.market_type)) || "").trim().toLowerCase();
     if (raw.endsWith("_alt") || segment !== "full") return "red";
     const g = Number(gap);
@@ -3962,7 +3987,7 @@
     green_price: [" game-mini-card__edge-badge--green-price", "PRICE EDGE", "Green, price edge: this group has made money at the price shown, graded nightly against finals. The edge comes from the best book's price against the fair line, not from our sim's lean (see the line's reason)."],
     yellow: [" game-mini-card__edge-badge--yellow", "BORDERLINE", "Yellow: borderline. This sport, market and gap has been near break-even graded against finals: a small stake or a pass."],
     red: [" game-mini-card__edge-badge--red", "NO BET", "Red: no bet. Our sim disagrees with the line, but this sport, market and gap has lost money graded against finals."],
-    none: [" game-mini-card__edge-badge--none", "MODEL ≠ LINE", "No colour: NBA live projections are being fixed, so NBA lines carry no bet colour. Information only."],
+    none: [" game-mini-card__edge-badge--none", "MODEL ≠ LINE", "No colour: either NBA live projections are being fixed, or this group's graded record shows no edge. Information only."],
   };
   // The card's class and badge for its BEST flagged line (green over yellow over red over none).
   function liveRailCardTierClass(summary) {
@@ -4211,6 +4236,33 @@
   // pricing is off, #763), but they carry the live sim's probability for their
   // side, so they get callouts by the same rule as the full game (todo #803:
   // the rail is information, sim vs book).
+  // THE SCORE HAS MOVED SINCE THE RUN (display only; Amyn 2026-12-30, coordinator rule). A row's `live_run` is the score and time of the
+  // re-sim run its number came from. When the real score is now further along than that run, the number describes a game that is no
+  // longer being played, so the page must not offer it as a bet. Limits per sport (points scored since the run, seconds since the run):
+  // basketball 4 points / 120 s with any score change, and always at 300 s; football 7 points / 300 s with any change, always at 600 s.
+  // A chip with no score, or a row with no run, is not judged (nothing to compare).
+  const RUN_MOVED_LIMITS = { nba: [4, 120, 300], ncaab: [4, 120, 300], wncaab: [4, 120, 300], nfl: [7, 300, 600], ncaaf: [7, 300, 600] };
+  function liveRunMoved(row, chip, nowMs) {
+    const run = row && row.live_run;
+    if (!run || !chip) return null;
+    const sport = String((chip && chip.sport) || row.sport || row.sport_slug || "").toLowerCase();
+    const lim = RUN_MOVED_LIMITS[sport];
+    if (!lim) return null;
+    const rh = liveRailNum(run.home);
+    const ra = liveRailNum(run.away);
+    const ch = liveRailNum(chip.home && chip.home.score);
+    const ca = liveRailNum(chip.away && chip.away.score);
+    if (rh === null || ra === null || ch === null || ca === null) return null;
+    // chip sides can be the other way round from the run's home/away; compare totals so orientation cannot matter
+    const points = (ch + ca) - (rh + ra);
+    const asOf = Date.parse(run.as_of || "");
+    const ageS = Number.isFinite(asOf) && Number.isFinite(nowMs) ? Math.max(0, (nowMs - asOf) / 1000) : null;
+    if (points >= lim[0]) return { points, ageS };
+    if (ageS !== null && points > 0 && ageS >= lim[1]) return { points, ageS };
+    if (ageS !== null && ageS >= lim[2]) return { points, ageS };
+    return null;
+  }
+
   function liveRailSummary(rows, chip, response, nowMs) {
     const iv = chip && chip.intervals && chip.intervals.source === "live_resim" ? chip.intervals : null;
     const out = { markets: [], freshEdges: {}, hasFreshEdge: false };
@@ -4230,8 +4282,10 @@
         // biggest gap -- 18 of 27 flagged full-game markets named a different
         // line than the table on the served board 2026-11-14 19:16Z.
         let best = null;
+        let waiting = false;
         for (const row of marketRows) {
           const fresh = liveRowFreshEdge(row, response, nowMs);
+          if (fresh && liveRunMoved(row, chip, nowMs)) { waiting = true; continue; }
           if (fresh && (!best || fresh.edge > best.edge)) best = { ...fresh, row };
         }
         const main = best ? best.row : (marketRows.length ? liveRailMainRow(marketRows, spec.key) : null);
@@ -4384,6 +4438,7 @@
           if (!out.tier || LIVE_RAIL_TIER_RANK[tier] > LIVE_RAIL_TIER_RANK[out.tier]
               || (tier === out.tier && basis === "sim" && out.basis !== "sim")) { out.tier = tier; out.basis = basis; }
         }
+        const oldRun = !best && main ? liveRunMoved(main, chip, nowMs) : null;
         // ALTERNATE-LINE TAG (display only). The callout row can be an alternate number (todo #803), and the card never said so.
         // The market's main row is `liveRailMainRow`; what is shown for it is the same side as the shown row, Fanatics first, DraftKings second.
         // "Alternate line" is said only when both numbers are known and both quotes are fresh; otherwise the card says the main line is not known.
@@ -4430,6 +4485,7 @@
         }
         out.markets.push({
           key: spec.key, segment,
+          wait: waiting && !best, oldRun: Boolean(oldRun),
           label: prefix ? `${prefix} ${spec.label}` : spec.label,
           short: prefix ? `${prefix} ${spec.short}` : spec.short,
           ours, oursTip, book,
@@ -4595,9 +4651,26 @@
     return !railSport || railSport === "all" || railSportOf(game) === railSport;
   }
 
+  // WHAT THE RAIL'S COUNTS COUNT (display only, Amyn 2026-12-30 main-page audit): a finished game, or one more than 3 days away,
+  // is on the rail but is not counted in "All" / "Any colour" / the live count, so "113" is not mostly yesterday and next week.
+  // A game with no status stays counted (unknown is not hidden).
+  const RAIL_COUNT_HORIZON_MS = 72 * 3600 * 1000;
+  function railCountable(game, nowMs) {
+    const chip = typeof chipForGame === "function" ? chipForGame(game) : null;
+    const state = String((chip && chip.state) || "");
+    if (state === "final" || state === "postponed" || state === "cancelled") return false;
+    if (state === "pregame") {
+      const at = chipStartMs(chip.start_time_utc);
+      if (at !== null && at !== undefined && Number.isFinite(at) && at > (nowMs || Date.now()) + RAIL_COUNT_HORIZON_MS) return false;
+    }
+    return true;
+  }
   function railSportOptions(games, railSport) {
     const counts = new Map();
+    let counted = 0;
     for (const game of games || []) {
+      if (!railCountable(game)) continue;
+      counted += 1;
       const sport = railSportOf(game);
       if (sport) counts.set(sport, (counts.get(sport) || 0) + 1);
     }
@@ -4605,7 +4678,7 @@
     const sports = [...counts.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     // A picked sport with no game left on the rail stays listed, so it can be cleared.
     if (railSport && railSport !== "all" && !counts.has(railSport)) sports.push(railSport);
-    return [{ value: "all", label: "All", count: (games || []).length },
+    return [{ value: "all", label: "All", count: counted },
       ...sports.map((sport) => ({ value: sport, label: railSportLabel(sport), count: counts.get(sport) || 0 }))];
   }
 
@@ -4650,26 +4723,32 @@
       const shown = m.ageNow !== null ? m.ageNow : m.pricedAge;
       const age = shown === null ? null : formatAge(shown);
       const tip = `Quote ${m.pricedAge === null ? "age unknown" : `${formatAge(m.pricedAge)} old`} when the board priced it; ${m.ageNow === null ? "no board build time" : `≈${formatAge(m.ageNow)} now`}`;
-      const oursCell = m.oursTip
+      const oldTip = "Our number is from a run on an older score. Wait for the next update.";
+      const oursCell = m.oldRun
+        ? `<span class="game-mini-card__live-ours game-mini-card__live-ours--old" title="${escapeHtml(oldTip)}">${escapeHtml(m.ours === null ? "–" : m.ours)} (old)</span>`
+        : m.oursTip
         ? `<span class="game-mini-card__live-ours" title="${escapeHtml(m.oursTip)}">${escapeHtml(m.ours === null ? "–" : m.ours)}</span>`
         : span("ours", m.ours === null ? "–" : m.ours);
       const bookCell = m.bookOff
         ? `<span class="game-mini-card__live-book game-mini-card__live-book--off" title="${escapeHtml(`Book off: its last line here (${m.book}) is ${age || "?"} old late in the game, so it is not a price you can get now.`)}">off</span>`
         : span("book", m.book);
-      return span("mkt", m.short) + oursCell + bookCell
-        + `<span class="game-mini-card__live-age${liveRailAgeClass(m.ageNow)}"${liveRailAgeAttrs(m)} title="${escapeHtml(tip)}">${escapeHtml(age || "?")}</span>`;
+      return `<span class="game-mini-card__live-row">` + span("mkt", m.short) + oursCell + bookCell
+        + `<span class="game-mini-card__live-age${liveRailAgeClass(m.ageNow)}"${liveRailAgeAttrs(m)} title="${escapeHtml(tip)}">${escapeHtml(age || "?")}</span></span>`;
     }).join("");
     // FANATICS FIRST (display only): one line per market that says what Fanatics has at the number shown, or that it has none there.
     // Fanatics's own different number is on the Bet slip and the board; this rail row carries only the price at its own line.
     const signedPrice = (p) => `${p > 0 ? "+" : ""}${p}`;
     const bookTxt = (name, p) => (p === undefined ? "" : p === null ? `no ${name} line` : `${name} ${signedPrice(p)}`);
-    const fanLines = summary.markets.filter((m) => m.fanatics !== undefined && (m.segment === "full" || m.segment === undefined)).map((m) => {
+    const fanMarketOk = (m) => m.fanatics !== undefined && (m.segment === "full" || m.segment === undefined);
+    const fanNotes = [];
+    const fanLines = summary.markets.filter(fanMarketOk).map((m) => {
       const side = m.fanaticsSide ? ` ${String(m.fanaticsSide)}` : "";
       const num = m.fanaticsLine === null || m.fanaticsLine === undefined ? "" : ` ${m.fanaticsLine}`;
       const dk = m.draftkings === undefined ? "" : ` · ${bookTxt("DraftKings", m.draftkings)}`;
       let text = m.fanatics === null
         ? `${m.short}${num}: no Fanatics line at this number${dk}`
         : `${m.short}${num}${side}: Fanatics ${signedPrice(m.fanatics)}${dk}`;
+      const baseText = text;
       const bm = m.bookMains;
       const mi = m.mainInfo;
       if (bm) {
@@ -4687,16 +4766,33 @@
           ? ` · alternate line, main is ${mi.line}: ${[bookTxt("Fanatics", mi.fan), bookTxt("DraftKings", mi.dk)].filter(Boolean).join(" · ")}`
           : " · main line isn't known";
       }
+      fanNotes.push(text.slice(baseText.length).replace(/^ · /, ""));
       return text;
     });
+    // BOOK PRICES AS A SMALL TABLE (Amyn 2026-12-30, card sizes): one row per bet, Fanatics first, then DraftKings; the alternate-line / main-now
+    // note sits under its row. The whole sentence stays in the tooltip. Same numbers and same words as before, only laid out.
+    const priceCell = (p) => (p === undefined ? "–" : p === null ? "no line" : signedPrice(p));
     const fanRow = fanLines.length
-      ? `<div class="game-mini-card__live-fan" title="Fanatics, your primary book: its price at the number shown above. It does not say how old the quote is.">${fanLines.map(escapeHtml).join(" · ")}</div>`
+      ? `<div class="game-mini-card__books" title="${escapeHtml(`Fanatics, your primary book, then DraftKings: the price at the number shown. It does not say how old the quote is. ${fanLines.join(" · ")}`)}">`
+        + `<span class="game-mini-card__books-h">Bet</span><span class="game-mini-card__books-h">Fanatics</span><span class="game-mini-card__books-h">DraftKings</span>`
+        + summary.markets.filter(fanMarketOk).map((m, i) => {
+          const side = m.fanaticsSide ? ` ${String(m.fanaticsSide)}` : "";
+          const num = m.fanaticsLine === null || m.fanaticsLine === undefined ? "" : ` ${m.fanaticsLine}`;
+          return `<span class="game-mini-card__books-bet">${escapeHtml(`${m.short}${num}${side}`)}</span>`
+            + `<span class="game-mini-card__books-px${m.fanatics === null ? " is-none" : ""}">${escapeHtml(priceCell(m.fanatics))}</span>`
+            + `<span class="game-mini-card__books-px${m.draftkings === null ? " is-none" : ""}">${escapeHtml(priceCell(m.draftkings))}</span>`
+            + (fanNotes[i] ? `<span class="game-mini-card__books-note">${escapeHtml(fanNotes[i])}</span>` : "");
+        }).join("")
+        + `</div>`
       : "";
     const title = "Live, full game and each interval: OURS is the live re-sim, BOOK the market's live line (priced closest to even among the fresh quotes, or the line called out below). "
       + `AGE is how long the book's price has stood unchanged, as of now, and keeps counting between refreshes (green: ${LIVE_EDGE_FRESH_QUOTE_SECONDS}s or less; orange: over ${Math.round(LIVE_PRICE_STALE_AFTER_SECONDS / 60)} min). `
       + `A callout marks a line where our sim's probability for that side is ${LIVE_EDGE_MIN_PP} points or more above the book's no-vig price, priced on a quote ${LIVE_EDGE_FRESH_QUOTE_SECONDS}s old or less; it fades once the quote is older than that. `
       + "It is information -- the sim against the book -- not a graded bet signal.";
     const pct = (p) => `${Math.round(p * 100)}%`;
+    const whyList = [];
+    // A would-be flag withheld because the score has moved since the run it came from (liveRunMoved): say so, never show the old bet.
+    const waitHtml = summary.markets.filter((m) => m.wait).map((m) => `<div class="game-mini-card__live-edge game-mini-card__live-edge--none" title="The suggestion came from a run on an older score.">${escapeHtml(m.short)}: score has moved, wait for the next update</div>`).join("");
     const edges = summary.markets.filter((m) => m.edge).map((m) => {
       // THE CALLOUT IN THE CARD'S OWN UNITS (todo #803). It used to read
       // "model +31.8 pts": percentage points of PROBABILITY beside a table in
@@ -4722,9 +4818,15 @@
       const why = m.edge.reason && (m.edge.tier === "green" || m.edge.tier === "yellow")
         ? `<div class="game-mini-card__live-reason game-mini-card__live-reason--${m.edge.tier}${m.edge.basis === "price" ? "-price" : ""}">${m.edge.tier === "green" ? (m.edge.basis === "price" ? "PRICE EDGE" : "SIM EDGE") : "Why yellow"}: ${liveRailDetailsHtml(m.edge.reason, m.edge.reasonDetails)}</div>` : "";
       const tipWhy = m.edge.reason ? ` ${m.edge.tier === "red" ? "Why red" : `Why ${m.edge.tier}`}: ${m.edge.reason}${m.edge.reasonDetails ? ` Details: ${m.edge.reasonDetails}` : ""}` : "";
-      return `<div class="game-mini-card__live-edge${tierCls}"${liveRailAgeAttrs(m)}${aged ? ` style="opacity:${LIVE_RAIL_AGED_OPACITY}"` : ""} title="${escapeHtml(tip + tipWhy)}">≠ ${escapeHtml(m.label)} ${escapeHtml(m.edge.side)}: ${escapeHtml(ours)}${escapeHtml(probs)} · <span class="game-mini-card__live-edge-age">${escapeHtml(formatAge(ageNow) || "?")} old</span></div>${why}`;
+      const edgeHtml = `<div class="game-mini-card__live-edge${tierCls}"${liveRailAgeAttrs(m)}${aged ? ` style="opacity:${LIVE_RAIL_AGED_OPACITY}"` : ""} title="${escapeHtml(tip + tipWhy)}">≠ ${escapeHtml(m.label)} ${escapeHtml(m.edge.side)}: ${escapeHtml(ours)}${escapeHtml(probs)} · <span class="game-mini-card__live-edge-age">${escapeHtml(formatAge(ageNow) || "?")} old</span></div>`;
+      if (why) whyList.push(why);
+      return edgeHtml;
     }).join("");
-    return `<div class="game-mini-card__live" title="${escapeHtml(title)}">${head}${body}</div>${fanRow}${edges}`;
+    // The explanations (why yellow / sim edge / price edge) once per card, folded away, instead of one paragraph under every flagged line.
+    const whyBlock = whyList.length
+      ? `<details class="game-mini-card__why"><summary>${whyList.length === 1 ? "Why this colour" : "Why these colours"}</summary>${whyList.join("")}</details>`
+      : "";
+    return `<div class="game-mini-card__live" title="${escapeHtml(title)}">${head}${body}</div>${fanRow}${edges}${waitHtml}${whyBlock}`;
   }
 
   // The rail's ages count up between page refreshes (the board re-fetches every
@@ -4781,6 +4883,26 @@
   try {
     railLiveOnly = typeof localStorage !== "undefined" && localStorage.getItem(RAIL_LIVE_ONLY_STORE) === "1";
   } catch (error) { /* private mode: stays off */ }
+  // CARD SIZE (Amyn 2026-12-30, "we need some control on the game card sizes on the rail"). Display only; remembered per device.
+  // compact = score, clock, our number, the book's number, the best flagged bet. normal = adds the live table and the book prices.
+  // detailed = everything. A tapped (selected) card always shows everything.
+  const RAIL_SIZE_STORE = "syndicate:rail-size";
+  const RAIL_SIZES = [{ value: "compact", label: "Compact" }, { value: "normal", label: "Normal" }, { value: "detailed", label: "Detailed" }];
+  function railSizeFromStore() {
+    try {
+      const v = typeof localStorage !== "undefined" ? localStorage.getItem(RAIL_SIZE_STORE) : null;
+      return RAIL_SIZES.some((o) => o.value === v) ? v : "normal";
+    } catch (error) { return "normal"; }
+  }
+  let railSize = railSizeFromStore();
+  function setRailSize(value) {
+    if (!RAIL_SIZES.some((o) => o.value === value)) return;
+    railSize = value;
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(RAIL_SIZE_STORE, value); } catch (error) { /* ignore */ }
+  }
+  function railSizeControl() {
+    return `<div class="game-rail-filter game-rail-filter--size" role="group" aria-label="Card size"><span class="game-rail-filter__label">Card size</span>${RAIL_SIZES.map((o) => `<button type="button" class="game-rail-filter__tab${o.value === railSize ? " is-active" : ""}" aria-pressed="${o.value === railSize}" data-rail-size="${o.value}">${o.label}</button>`).join("")}</div>`;
+  }
   function setRailLiveOnly(on) {
     railLiveOnly = Boolean(on);
     try { if (typeof localStorage !== "undefined") localStorage.setItem(RAIL_LIVE_ONLY_STORE, railLiveOnly ? "1" : "0"); } catch (error) { /* ignore */ }
@@ -5644,18 +5766,23 @@
     // The selected game always stays on the rail: hiding the card a reader just
     // picked would strand the board's one-game filter with nothing to un-click.
     const colorMatch = (game) => railColorMatches(liveSummaries.get(game.key));
-    const shownGames = games.filter((game) => game.key === state.game || (railSportMatches(game, railSport) && edgeMatch(game) && colorMatch(game)));
+    // Live games with a flagged bet first; the rest keep their order (a stable sort, display only).
+    const hasFlag = (game) => { const sm = liveSummaries.get(game.key); return Boolean(sm && sm.markets && sm.markets.some((m) => m.edge)); };
+    const shownGames = games.filter((game) => game.key === state.game || (railSportMatches(game, railSport) && edgeMatch(game) && colorMatch(game)))
+      .map((game, index) => ({ game, index, rank: hasFlag(game) ? 0 : 1 }))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .map((entry) => entry.game);
     // The colour counts are taken under the sport and live-edge filters.
     const colorCounts = { all: 0 };
     for (const game of games) {
-      if (!railSportMatches(game, railSport) || !edgeMatch(game)) continue;
+      if (!railSportMatches(game, railSport) || !edgeMatch(game) || !railCountable(game, nowMs)) continue;
       const c = railColorOf(liveSummaries.get(game.key));
       colorCounts.all += 1;
       colorCounts[c] = (colorCounts[c] || 0) + 1;
     }
     const colorFilter = liveSummaries.size || railColorSelection.size ? railColorFilter(colorCounts) : "";
     // Each rail filter's counts are taken under the OTHER one (todo #806).
-    const sportGames = games.filter((game) => railSportMatches(game, railSport) && liveOnlyMatch(game));
+    const sportGames = games.filter((game) => railSportMatches(game, railSport) && liveOnlyMatch(game) && railCountable(game, nowMs));
     const edgeCounts = {};
     for (const tab of LIVE_EDGE_FILTER_TABS) {
       edgeCounts[tab.value] = tab.value === "all" ? sportGames.length
@@ -5689,8 +5816,8 @@
       : "";
     container.innerHTML = `
       <h2 class="board-section-title">Games${renderChipFreshness()}</h2>
-      ${liveButton}${sportFilter}${edgeFilter}${colorFilter}${railColorKey()}${emptyNote}
-      <div class="game-card-strip">
+      ${liveButton}${sportFilter}${edgeFilter}${colorFilter}${railColorKey()}${emptyNote}${railSizeControl()}
+      <div class="game-card-strip" data-rail-size="${railSize}">
         ${shownGames.map((game) => {
           const isSelected = state.game === game.key;
           const chip = chipForGame(game);
@@ -5751,6 +5878,19 @@
         }).join("")}
       </div>
     `;
+    container.querySelectorAll("[data-rail-size]").forEach((button) => {
+      if (!button.matches("button")) return;
+      button.addEventListener("click", () => {
+        setRailSize(button.getAttribute("data-rail-size"));
+        const strip = container.querySelector(".game-card-strip");
+        if (strip) strip.setAttribute("data-rail-size", railSize);
+        container.querySelectorAll("button[data-rail-size]").forEach((b) => {
+          const on = b.getAttribute("data-rail-size") === railSize;
+          b.classList.toggle("is-active", on);
+          b.setAttribute("aria-pressed", String(on));
+        });
+      });
+    });
     container.querySelectorAll("[data-game-key]").forEach((button) => {
       button.addEventListener("click", () => {
         const key = button.getAttribute("data-game-key");
@@ -5862,7 +6002,12 @@
         .sort(byScore);
     }
     const best = new Map();
+    // TOP BY SPORT SHOWS ONLY A POSITIVE EDGE (Amyn 2026-12-30: "-6.5% net" showed as a top play). The old rule took each sport's
+    // highest Score with no look at the edge, so a sport whose best Score was a negative-edge row still got a card. Now the card must
+    // beat the market on the number it shows (net of the venue's fee where one is charged); a sport with none gets no card.
     for (const item of items.slice().sort(byScore)) {
+      const shownEdge = evShownValue(item);
+      if (!(Number.isFinite(shownEdge) && shownEdge > 0)) continue;
       const sport = String(item.sport_slug || item.sport || "").toLowerCase();
       if (sport && !best.has(sport)) best.set(sport, item);
     }
@@ -5887,7 +6032,7 @@
         <span class="board-top-rail__sport">${escapeHtml(String(item.sport_slug || item.sport || "").toUpperCase())}</span>
         <span class="board-top-rail__who">${playerHeadshot(item)}${escapeHtml(displayTitle(item))}</span>
         <span class="board-top-rail__pick">${escapeHtml(propLine(item) || "")}</span>
-        <span class="board-top-rail__price">${Number.isFinite(ev) ? `<b>${ev > 0 ? "+" : ""}${ev.toFixed(1)}%${evFeeCharged(item) ? " net" : ""}</b>` : ""}${odds ? ` · ${escapeHtml(odds)}` : ""}</span>
+        <span class="board-top-rail__price">${Number.isFinite(ev) ? `<b>${ev > 0 ? "+" : ""}${ev.toFixed(1)}%${evFeeCharged(item) ? " net" : ""}</b>` : ""}${odds ? ` · ${escapeHtml(bookWords(item) || "book not named")} ${escapeHtml(odds)}` : ""}</span>
         <span class="board-top-rail__badges">${badges.join("")}</span>
       </button>
     `;
@@ -5912,7 +6057,7 @@
         </div>
         ${rows.length
           ? `<div class="board-top-rail__cards">${rows.map(topRailCard).join("")}</div>`
-          : `<div class="board-top-rail__empty">${topRailTab === "moving" ? `No market moved ${MOVING_MIN_PP} point or more in the last hour under these filters.` : "Nothing under these filters."}</div>`}
+          : `<div class="board-top-rail__empty">${topRailTab === "moving" ? `No market moved ${MOVING_MIN_PP} point or more in the last hour under these filters.` : topRailTab === "sport" ? "No pick with a positive edge under these filters." : "Nothing under these filters."}</div>`}
       </div>
     `;
     container.querySelectorAll("[data-top-rail-tab]").forEach((button) => {

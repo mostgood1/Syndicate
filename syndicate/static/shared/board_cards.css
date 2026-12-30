@@ -2675,3 +2675,50 @@ table.board-blotter tbody tr:last-child td {
 .game-rail-filter__tab.is-empty { opacity: 0.5; }
 .game-rail-filter__tab .board-tab-count { margin-left: 5px; }
 .game-rail-filter__empty { margin: 0 0 8px; font-size: 12px; color: var(--cards-text-dim); }
+
+/* RAIL CARD SIZE (Amyn 2026-12-30, "we need some control on the game card sizes on the rail"). Display only.
+   Every card on the rail is the same width (text wraps, nothing stretches a card), cards sit at the top of the strip,
+   and a Compact / Normal / Detailed switch (remembered per device, `data-rail-size` on the strip) decides how much
+   of each card shows. A tapped card (aria-pressed) always shows everything. */
+#board-game-cards .game-card-strip { --rail-card-w: 350px; align-items: flex-start; }
+#board-game-cards .game-card-strip .game-mini-card {
+  flex: 0 0 var(--rail-card-w);
+  width: var(--rail-card-w);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  #board-game-cards .game-card-strip { --rail-card-w: calc(100vw - 48px); }
+}
+#board-game-cards .game-mini-card__live-row { display: contents; }
+#board-game-cards .game-mini-card__live { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; white-space: normal; }
+#board-game-cards .game-mini-card__live-edge,
+#board-game-cards .game-mini-card__proj-line,
+#board-game-cards .game-mini-card__footer { white-space: normal; overflow: visible; text-overflow: clip; }
+#board-game-cards .game-mini-card__live-reason { overflow-wrap: anywhere; }
+#board-game-cards .game-mini-card__why { margin-top: 3px; font-size: 10px; color: var(--cards-text-dim); }
+#board-game-cards .game-mini-card__why summary { cursor: pointer; }
+#board-game-cards .game-mini-card__why > div { margin-top: 2px; }
+#board-game-cards .game-mini-card__books {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 10px; row-gap: 1px;
+  margin-top: 3px; font-size: 10.5px; font-variant-numeric: tabular-nums;
+}
+#board-game-cards .game-mini-card__books-h { font-size: 9.5px; letter-spacing: 0.04em; color: var(--cards-text-dim); text-align: right; }
+#board-game-cards .game-mini-card__books-h:first-child { text-align: left; }
+#board-game-cards .game-mini-card__books-px { text-align: right; color: var(--cards-text); font-weight: 600; }
+#board-game-cards .game-mini-card__books-px.is-none { color: var(--cards-text-dim); font-weight: 400; font-style: italic; }
+#board-game-cards .game-mini-card__books-note { grid-column: 1 / -1; color: var(--cards-text-dim); font-size: 10px; }
+.game-rail-filter--size { margin-left: 8px; }
+
+/* Compact: score, clock, our number, the book's number, the best flagged bet. */
+#board-game-cards .game-card-strip[data-rail-size="compact"] .game-mini-card:not([aria-pressed="true"]) :is(
+  .game-mini-card__box--proj, .game-mini-card__proj-line, .game-mini-card__books, .game-mini-card__why,
+  .game-mini-card__live-reason, .game-mini-card__live-fan, .game-mini-card__situation, .game-mini-card__footer) { display: none; }
+#board-game-cards .game-card-strip[data-rail-size="compact"] .game-mini-card:not([aria-pressed="true"]) .game-mini-card__live-edge ~ .game-mini-card__live-edge { display: none; }
+/* Normal: adds the live table and the book prices, but not the projection grid or the why text. */
+#board-game-cards .game-card-strip[data-rail-size="normal"] .game-mini-card:not([aria-pressed="true"]) :is(
+  .game-mini-card__box--proj, .game-mini-card__why) { display: none; }
+.game-rail-filter__label { font-size: 10.5px; color: var(--cards-text-dim); align-self: center; }
+#board-game-cards .game-mini-card__live-ours--old { opacity: .6; }
