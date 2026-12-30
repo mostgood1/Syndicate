@@ -528,12 +528,14 @@
     },
     {
       "path": "syndicate/templates/most_likely.html",
-      "new_sha256": "32467e26f22185623c9fe9bba3ddb819ac8121835e51fa83066de2c7c84ccd73",
+      "new_sha256": "4973586e24b1de0da794507171dc8a2514bfed76b8e592bd7c324b502c799d57",
       "live_sha256": "absent",
       "after_bundles": [
         "ask-fix-1229g"
       ],
-      "also_live_sha256": []
+      "also_live_sha256": [
+        "32467e26f22185623c9fe9bba3ddb819ac8121835e51fa83066de2c7c84ccd73"
+      ]
     },
     {
       "path": "syndicate/templates/scenario/ask.html",
