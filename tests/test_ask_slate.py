@@ -127,8 +127,9 @@ def test_card_bet_is_a_preview_with_four_labelled_rows_for_a_first_half_over(cli
     _bet_root(tmp_path)
     j = client.get("/api/ask/card_bet?league=ncaamb&id=1&seg=h1&side=over&line=71.5&price=-110&stake=50").get_json()
     assert j["available"]
-    assert [r["label"] for r in j["rows"]] == ["Chance", "Needs", "Fair cash-out", "Hedge"]
-    assert "not a bet call" in j["rows"][0]["text"] and "$50" not in j["rows"][1]["text"]
+    assert [r["label"] for r in j["rows"]] == ["Based on", "Chance", "Price check", "Needs", "Fair cash-out", "Hedge"]
+    by = {r["label"]: r["text"] for r in j["rows"]}
+    assert "not a bet call" in by["Chance"] and "$50" not in by["Needs"] and "trust your screen" in by["Based on"]
     assert not any("Saved:" in d for d in j["details"])
     assert not (tmp_path / "scenario" / "ask_bets.json").exists()
 

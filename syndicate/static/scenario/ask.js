@@ -354,6 +354,10 @@
       f.appendChild(el("div", "cp-sub", s.books.length ? "Other books are in the table below; they are NOT Fanatics, so check your Fanatics screen." : "No book has a fresh spread for this yet."));
     }
     box.appendChild(f);
+    if (s.books_read && s.books_read.lines && s.books_read.lines.length) {
+      var bp = el("div", "cp-read cp-booksread"); bp.appendChild(el("div", "cp-h", "What the BOOKS say" + (s.books_read.old ? " (all quotes old)" : "")));
+      s.books_read.lines.forEach(function (x) { bp.appendChild(el("p", null, x)); }); box.appendChild(bp);
+    }
     if (s.read && fan && !fan.gone) { var rd = el("div", "cp-read"); rd.appendChild(el("div", "cp-h", "Our read (no bet call)")); s.read.forEach(function (x) { rd.appendChild(el("p", null, x)); }); box.appendChild(rd); }
     box.appendChild(el("div", "cp-sub", "Spreads here are for reading the game only: no chance, no cash-out and no bet preview yet."));
     var d = el("details", "cp-books"); d.appendChild(el("summary", null, "All books for the " + s.label.toLowerCase() + " spread (" + s.books.length + ")"));
@@ -417,26 +421,36 @@
       f.appendChild(el("div", "cp-sub", s.books.length ? "Other books are in the table below; they are NOT Fanatics, so check your Fanatics screen." : "No book has a fresh line for this yet."));
     }
     box.appendChild(f);
-    var rd = el("div", "cp-read"); rd.appendChild(el("div", "cp-h", "Our read (no bet call)"));
+    if (s.basis) box.appendChild(el("div", "cp-sub cp-basis", s.basis));
+    if (s.ours && s.ours.length) {       // OUR data first: this game, our pregame number, our past-game table; then the books
+      var op = el("div", "cp-read cp-ours"); op.appendChild(el("div", "cp-h", "What OUR data says (not shown to beat the books)"));
+      s.ours.forEach(function (x) { op.appendChild(el("p", null, x)); }); box.appendChild(op);
+    }
+    if (s.books_read && s.books_read.lines && s.books_read.lines.length) {
+      var bp = el("div", "cp-read cp-booksread"); bp.appendChild(el("div", "cp-h", "What the BOOKS say" + (s.books_read.old ? " (all quotes old)" : "")));
+      s.books_read.lines.forEach(function (x) { bp.appendChild(el("p", null, x)); }); box.appendChild(bp);
+    }
+    var rd = el("div", "cp-read"); rd.appendChild(el("div", "cp-h", "Pace read (no bet call)"));
     s.read.forEach(function (x) { rd.appendChild(el("p", null, x)); });
     box.appendChild(rd);
     // bet buttons: tapping only PREVIEWS (nothing is saved or logged); saving to the Ask ledger comes later
     if (CP.league === "ncaaw") { box.appendChild(el("div", "cp-sub", "Women's games: Fanatics has no women's lines in our feed, and bet previews are not built for women's games yet. This card is the pace read and the books' totals only.")); var wd = el("details", "cp-books"); wd.appendChild(el("summary", null, "All books for the " + s.label.toLowerCase() + " (" + s.books.length + ")")); s.books.forEach(function (b) { wd.appendChild(el("div", "cp-sub", b.book + ": " + b.line + " (over " + fmtP(b.over) + ", under " + fmtP(b.under) + "), " + (b.gone ? "not offering" : cpAge(b)))); }); box.appendChild(wd); return; }
-    var bet = el("div", "cp-bet"); bet.appendChild(el("div", "cp-h", "Bet on this total"));
+    var bet = el("div", "cp-bet"); bet.appendChild(el("div", "cp-h", fan ? "Bet on this total" : "What does Fanatics show you?"));
     var line = fan ? fan.line : null;
     function stakeRow() {
       var st = el("div", "chips"); st.appendChild(el("span", "cp-sub", "Stake "));
       [25, 50, 100, 250].forEach(function (n) { st.appendChild(cpBtn("$" + n, CP.stake === n ? "on" : null, function () { CP.stake = n; if (CP.pv) { CP.pv.stake = n; cpPreviewFetch(); } else cpPaint(); })); });
       return st;
     }
+    if (!fan && !CP.manualTouched) CP.manual = true;      // no Fanatics line: open the type-it-in form straight away
     if (fan && !CP.manual) {
       var sides = el("div", "chips");
       [["under", "Under " + fan.line + " (" + fmtP(fan.under) + ")", fan.under], ["over", "Over " + fan.line + " (" + fmtP(fan.over) + ")", fan.over]].forEach(function (o) {
         sides.appendChild(cpBtn(o[1], CP.pv && CP.pv.side === o[0] && CP.pv.seg === CP.seg ? "on" : null, function () { cpPreview({ id: c.id, seg: CP.seg, side: o[0], line: fan.line, price: o[2], stake: CP.stake }); }));
       });
       bet.appendChild(sides); bet.appendChild(stakeRow());
-    } else if (!fan && !CP.manual) { bet.appendChild(el("div", "cp-sub", "No Fanatics line to fill in: use \"I already bet this\" and type what you see on Fanatics.")); }
-    bet.appendChild(cpBtn(CP.manual ? "Use the Fanatics line instead" : "I already bet this (type my line and price)", "alt", function () { CP.manual = !CP.manual; CP.pv = null; cpPaint(); }));
+    } else if (!fan && !CP.manual) { bet.appendChild(el("div", "cp-sub", "Type the line and price you see on Fanatics: you get the chance range, what the price needs and a price check BEFORE you bet. If you bet, one tap saves it.")); }
+    bet.appendChild(cpBtn(CP.manual ? (fan ? "Use the Fanatics line instead" : "Close") : (fan ? "Type a different line and price" : "Type the Fanatics line and price"), "alt", function () { CP.manualTouched = true; CP.manual = !CP.manual; CP.pv = null; cpPaint(); }));
     if (CP.manual) {
       var form = el("div", "cp-form");
       var iSide = el("select"); ["under", "over"].forEach(function (x) { var o = el("option", null, x); o.value = x; iSide.appendChild(o); }); iSide.value = CP.typed.side || "under";
@@ -444,7 +458,7 @@
       var iPrice = el("input"); iPrice.type = "text"; iPrice.inputMode = "numeric"; iPrice.placeholder = "Price, e.g. -110"; iPrice.value = CP.typed.price;
       var iStake = el("input"); iStake.type = "text"; iStake.inputMode = "decimal"; iStake.placeholder = "Stake, e.g. 50"; iStake.value = CP.typed.stake;
       [iSide, iLine, iPrice, iStake].forEach(function (x) { form.appendChild(x); });
-      form.appendChild(cpBtn("Work it out (preview)", null, function () {
+      form.appendChild(cpBtn("Check this price", null, function () {
         CP.typed = { side: iSide.value, line: iLine.value, price: iPrice.value, stake: iStake.value };
         var l = parseFloat(iLine.value), p = String(iPrice.value).replace(/\s/g, ""), sk = parseFloat(iStake.value);
         if (isNaN(l) || !/^[+-]?\d{3,4}$/.test(p) || isNaN(sk)) { CP.pv = { id: c.id, seg: CP.seg, err: "Type the line (a number), the price (like -110) and the stake." }; cpPaint(); return; }
