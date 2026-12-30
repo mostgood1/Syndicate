@@ -26,10 +26,15 @@ S=$STUB_STATE
 case "$1 $2" in
   "funnel status") [ "$(cat $S/funnel 2>/dev/null)" = on ] && echo "https://h.ts.net (Funnel on)" || echo "https://h.ts.net (tailnet only)"; exit 0;;
 esac
+if [ "$1 $2 $3" = "serve status --json" ]; then
+  [ -s $S/serve ] && printf '{"Web":{"h.ts.net:443":{"Handlers":{"/":{"Proxy": "%s"}}}}}\\n' "$(cat $S/serve)" || echo "{}"; exit 0
+fi
+if [ "$1 $2" = "serve --bg" ]; then echo "$3" > $S/serve; echo "$3" > $S/serve_restored; exit 0; fi
 if [ "$1" = funnel ]; then
   case "$*" in
-    *"--bg"*) echo on > $S/funnel; exit 0;;
-    *"off"*|*"reset"*) [ -f $S/funnel_stuck ] || echo off > $S/funnel; exit 0;;
+    *"--bg"*) [ -f $S/funnel_fails ] && { : > $S/serve; exit 1; }; echo on > $S/funnel; exit 0;;
+    *"reset"*) [ -f $S/funnel_stuck ] || echo off > $S/funnel; : > $S/serve; exit 0;;   # reset wipes the shared serve config
+    *"off"*) [ -f $S/funnel_stuck ] || echo off > $S/funnel; exit 0;;
   esac
 fi
 exit 0
@@ -88,6 +93,7 @@ def world(tmp_path, monkeypatch):
     for name, body in STUBS.items():
         f = stubdir / name; f.write_text(body); f.chmod(f.stat().st_mode | stat.S_IEXEC)
     state = tmp_path / "state"; state.mkdir()
+    (state / "serve").write_text("http://127.0.0.1:10000")      # the daily tailnet-only mapping
     site_auth_sha = hashlib.sha256((REPO / "syndicate/features/shared/site_auth.py").read_bytes()).hexdigest()
     tool_sha = hashlib.sha256((home / "bin" / "syndicate-load2").read_bytes()).hexdigest()
     text = (TEMPLATE.read_text().replace("@@MERGE@@", "0000000").replace("@@BUNDLE@@", "test").replace("@@SHA_SITE_AUTH@@", site_auth_sha))
@@ -254,3 +260,28 @@ def test_a_running_tunnel_with_the_sign_in_off_stops_every_step_but_rollback(wor
         assert r.returncode != 0 and "cloudflared is RUNNING while the sign-in is off" in r.stdout + r.stderr
     r = world.run("rollback")
     assert world.cf() == "off"
+
+
+def _serve(world): 
+    return (world.state / "serve").read_text().strip() if (world.state / "serve").exists() else ""
+
+
+def test_rollback_and_a_failed_expose_leave_the_tailnet_mapping_as_it_was(world):
+    (world.state / "serve").write_text("http://127.0.0.1:10000")
+    _sit(world)
+    world.run("expose", "funnel", stdin="GO PUBLIC\n", extra_env={"SIT_PUBLIC_URL_OVERRIDE": world.base})
+    assert world.funnel() == "on"
+    (world.state / "funnel_stuck").write_text("1")                    # `off` does nothing; only `reset` could help, and it wipes serve
+    world.run("rollback")
+    (world.state / "funnel_stuck").unlink()
+    world.run("rollback")
+    assert world.funnel() == "off" and _serve(world) == "http://127.0.0.1:10000"      # reset wiped it, the script put it back
+
+
+def test_a_failed_funnel_start_restores_the_mapping_and_exposes_nothing(world):
+    (world.state / "serve").write_text("http://127.0.0.1:10000")
+    _sit(world)
+    (world.state / "funnel_fails").write_text("1")
+    r = world.run("expose", "funnel", stdin="GO PUBLIC\n")
+    assert r.returncode != 0 and world.funnel() == "off"
+    assert _serve(world) == "http://127.0.0.1:10000"

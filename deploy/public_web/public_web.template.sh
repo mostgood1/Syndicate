@@ -48,6 +48,25 @@ os.replace(tmp, path)
 ' "$CFG"
 }
 ARMED=$(dirname "$DATA")/.site_auth_armed
+SERVE_SAVED=$(dirname "$DATA")/.serve_target_before_funnel
+serve_proxy() {   # the target of the tailnet-only mapping for "/", from `tailscale serve status --json`
+  tailscale serve status --json 2>/dev/null | grep -o '"Proxy": *"[^"]*"' | head -1 | sed 's/.*: *"\(.*\)"/\1/'
+}
+serve_restore() {   # `funnel reset` shares ONE config with `serve`; put the tailnet mapping back exactly as it was
+  command -v tailscale >/dev/null && [ -s "$SERVE_SAVED" ] || return 0
+  want=$(cat "$SERVE_SAVED"); have=$(serve_proxy)
+  if [ "$have" != "$want" ]; then
+    note "the tailnet-only mapping changed ($have), restoring $want"
+    tailscale serve --bg "$want" >/dev/null 2>&1 || true; have=$(serve_proxy)
+  fi
+  if [ "$have" = "$want" ]; then
+    note "tailnet address maps to $want as before"
+    if [ -z "${SIT_TEST:-}" ]; then c=$(curl -s -m 15 -o /dev/null -w '%{http_code}' "https://$TAILNET_HOST/healthz" || true); [ "$c" = 200 ] && note "tailnet address answers 200" || note "WARNING: the tailnet address answered $c; run: tailscale serve --bg $want"; fi
+    rm -f "$SERVE_SAVED"
+  else
+    note "WARNING: could not restore the tailnet mapping. Run: tailscale serve --bg $want   (saved in $SERVE_SAVED)"
+  fi
+}
 exposed() {   # is the public address up right now? (Funnel on any port, or cloudflared running in any way)
   tailscale funnel status 2>/dev/null | grep -q 'Funnel on' && return 0
   pgrep -x cloudflared >/dev/null 2>&1 && return 0
@@ -170,7 +189,12 @@ expose)
   typed GOPUBLIC "Type GO PUBLIC and press Enter (anything else changes nothing): " || { echo "RESULT: not exposed, nothing changed."; exit 0; }
   cfg_set SYNDICATE_SITE_ALLOWED_HOSTS "$TAILNET_HOST,$HOST,127.0.0.1,localhost" SYNDICATE_SITE_PUBLIC_URL "https://$HOST" SYNDICATE_SITE_TRUST_CF "$TRUSTCF" || die "could not write the settings"
   if [ "$MODE" = funnel ]; then
-    if ! tailscale funnel --bg "http://127.0.0.1:10000"; then
+    if [ ! -s "$SERVE_SAVED" ]; then
+      sp=$(serve_proxy); [ -n "$sp" ] || die "no tailnet-only Serve mapping found to protect (tailscale serve status); nothing exposed. Tell Claude"
+      printf '%s\n' "$sp" > "$SERVE_SAVED"
+    fi
+    if ! tailscale funnel --bg "$(cat "$SERVE_SAVED")"; then
+      serve_restore
       echo "Funnel did not start; nothing is public. If Tailscale printed a link, open it. Otherwise, in the Tailscale admin console (login.tailscale.com/admin):"
       echo "  1. DNS page: make sure 'HTTPS Certificates' is enabled."
       echo "  2. Access controls page: the policy file needs a 'nodeAttrs' entry giving this machine the 'funnel' attribute (the page's template has one; the default for a personal tailnet usually already allows it)."
@@ -227,6 +251,7 @@ rollback)
   if command -v tailscale >/dev/null; then
     tailscale funnel --https=443 off >/dev/null 2>&1 || true
     tailscale funnel status 2>&1 | grep -q 'Funnel on' && tailscale funnel reset >/dev/null 2>&1 || true   # any port, any leftover
+    exposed || serve_restore
   fi
   if systemctl is-active --quiet cloudflared 2>/dev/null; then sudo systemctl stop cloudflared; sudo systemctl disable cloudflared >/dev/null 2>&1; fi
   pgrep -x cloudflared >/dev/null 2>&1 && { sudo pkill -x cloudflared || true; sleep 2; }
