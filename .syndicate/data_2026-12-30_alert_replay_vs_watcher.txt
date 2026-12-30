@@ -7,3 +7,4 @@ Replay (lane scenario-engine, 2026-12-30): the 29 trigger rows in ~/basketball_l
 using each row's own score, clock, book lines, prices and ages (age = book age, seen = captured age). 25 of 29 would alert (8 qualify/weaker at Fanatics, 17 second-book only); 4 would not (the 4 lines above). Why they differ: pace 4.1 or 4.2 rounds to under the 4.2 line in our seconds-based
 clock; a second book at -130 or worse than the -125 price rule; a book line 71-104 s old; Polymarket/Kalshi are not sportsbooks; Bovada/Caesars under 4.2. The watcher sees more books
 (Pinnacle etc.) and fires on its own first-poll semantics; this replay uses no clock-stall information (not in the trigger rows). It is NOT a real-time replay of 12-29's feeds.
+(load-tree rerun: tests/test_decision_policy_paper.py::test_sigma_s2_is_dispersion_plus_fitted_residual failed once at 06:22Z on the assembled tree, a decision-engine test that passes on main; looks time-of-day dependent. Re-pushed to rerun.)
