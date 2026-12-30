@@ -58,8 +58,22 @@ So the desk is NOT a rebuild. The gaps are: one list across all sports (today on
 5. **Props.** Owner: Basketball for NBA/WNBA live data.
 
 ### The main page (`/`), built by Live from its PR 585 (rail) and Ask and pages (board)
-1. **Rail revamp (PR 585):** equal-size cards, live first then start time, label "Today's games 113", sport and day filters, hide zero-count filters, each card links to `/ask?league=<l>&game=<id>`. Every one of today's 113 games stays reachable (12 live, 99 not started, 2 final), finals and later days one tap away. Files: `intelligence.html`, `live_rail_rows.py`, `board_cards.css` (Live).
+1. **Rail revamp (PR 585):** equal-size cards (with left padding so the first card does not touch the edge), live first then start time, label "Today's games 113", sport and day filters, hide zero-count filters, each card links to `/ask?league=<l>&game=<id>`. Every one of today's 113 games stays reachable (12 live, 99 not started, 2 final), finals and later days one tap away. Files: `intelligence.html`, `live_rail_rows.py`, `board_cards.css` (Live).
 2. **Board of plays as one ranked list** across sports, live and pregame, games and props, merged from Top plays, the rail, the Bet slip and cheat-sheet Value, one row per bet. Row = sport reason, then book and price (Fanatics first), then the record for that kind of bet; unproven labelled; never the model's claimed edge as the headline. Drop rows priced below fair (8 of 16 today), with no book (4), or marked "Not a bet" by their own verdict (2); list them under "Not shown" with the reason. Files: `intelligence.html` (Live holds it open; a merge key for "the same bet from two places" lives in a new `board_ranked.py`), cheat-sheet data from `cheat_sheets.py`. Owner: Ask and pages with Live; records from Evaluation.
 3. **Coverage check as a test:** per sport, games and suggested bets in the data (counted from the chip feed by start time on the Central day, and the cheat-sheet files) against what the page renders; fail on a drop. Owner: Ask and pages.
+
+### Step on its own: every suggested bet carries a stored sport reason (the board stores none today)
+Measured 12-30: the board's candidate file (`layer2/order_candidates/order_candidates_<date>.json`, 8,539 prop rows) stores no sport reason; its `suggested_reasons` holds only why-not codes (`ev_below_min`, `single_book_fair`, `one_sided_fair`, `suspect_stale_quote`). Reasons that exist elsewhere, by sport (cheat-sheet rows, `cheatsheets/<sport>/<date>.json`, fill counts of today's rows):
+
+| Sport | Stored today, per row | Filled today | Empty fields |
+|---|---|---|---|
+| NBA | past games against this opponent (`vs_opponent`), last-10 form (`form_labels`), our projection (`projected`) | 161, 173, 173 of 175 | `dvp`, `matchup_ratings`, `injury`, `pvp` (0 of 175: no injury or matchup-quality data is stored) |
+| NHL | past games against this opponent, skater against the likely goalie (`pvp`), form, projection | 40, 40, 47, 47 of 47 | `dvp`, `matchup_ratings`, `injury` |
+| College football | matchup text (`matchup`), form, projection | 170, 170, 163 of 175 | `vs_opponent`, `injury` |
+| Soccer | matchup ratings, form, past games against this opponent | 140, 140, 75 of 146 | `projected`, `injury` |
+| Men's and women's college basketball | `our_read` (pace, fouls, bonus, pregame sim, similar-games points and range), team profiles (399 teams), the first-half and women's similar-games tables (1231c), `pregame_sim_<date>.json` | on the Syndicate page's cards | not on board rows |
+| Rest, travel, role and minutes | not found in the saved files | 0 | gap |
+
+How the board would read it: join on `event_id` + player + `market` + `side` + `line` (the same keys are in the candidate file and the cheat-sheet rows), write one plain-words `sport_reason` and its `source` onto the ranked-list row, and show "no reason stored" where the join finds nothing. Fill order by what is already complete: NBA and NHL (opponent history, form, goalie matchup), then soccer and college football, then college basketball from `our_read`. Injuries, rest and minutes need a data source first (Sports data owner). Display-only for the join; the fields themselves are worker-written, so a new field needs a worker change and the 01-05 restart. Owner: to be assigned (the sport owners hold the data; Ask and pages hold the board row).
 
 Open: Evaluation's split of the board's -1.8% (12-02 to 12-29, 87,778 bets, claimed +3.4%) and the month-old cheat-sheet records (through 11-29) before any record is shown as a label.
