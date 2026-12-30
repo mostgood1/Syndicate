@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import urllib.parse
 import urllib.request
@@ -72,7 +73,14 @@ def artifact_relative_path(date_str: str) -> str:
 
 def fetch(base_url: str, date_str: str, *, timeout: int = 60) -> dict[str, Any]:
     url = base_url.rstrip("/") + "/wnba/api/live_player_boxscore?" + urllib.parse.urlencode({"date": date_str})
-    request = urllib.request.Request(url, headers={"Accept": "application/json"})
+    headers = {"Accept": "application/json"}
+    # With the whole-site sign-in on (`SYNDICATE_SITE_AUTH`), web answers 302/401 to a caller with no session; the ops token
+    # in a HEADER is how a script proves it is the owner. Absent token: unchanged request.
+    token = (os.environ.get("ADMIN_TOKEN") or os.environ.get("SYNDICATE_ADMIN_TOKEN") or "").strip()
+    host = urllib.parse.urlsplit(url)
+    if token and (host.scheme == "https" or host.hostname in {"127.0.0.1", "localhost", "::1"}):   # never over plain http off-box
+        headers["X-Admin-Token"] = token
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
 

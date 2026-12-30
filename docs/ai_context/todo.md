@@ -7,6 +7,10 @@
 > 2026-11-24 08:30:37Z (`python scripts/betting_change.py clock`); every betting change loaded in a window restarts it.
 > After 12-08, betting changes are FROZEN until the gate reads (see 1). Re-read this block against `betting_change.py window` and the item's own STATUS line before acting on it.
 
+### 0. Public web address `[2026-12-30, lane public-web-login, #886]`
+
+- Built default-off: `syndicate/features/shared/site_auth.py` (owner + invited guests, file switch, CSRF, throttle), `scripts/route_exposure_audit.py`, `deploy/public_web/public_web.template.sh`; plan, comparison and odds terms: `docs/ai_context/public_web_access.md`. STATUS: PR open, not loaded. Next: bundle build after merge, Amyn runs `sitting`, then `expose`. Finding to fix regardless: 13 state-changing or credit-spending routes have no login (listed in the plan), incl. GET `/intelligence/run`.
+
 ### 1. The 12-08 window batch (`.syndicate/window_2026-12-08_batch.md`, lane `window-1208-batch`)
 
 - The ask task `window-ask-1207` (Mon 12-07 2:00 PM CST, backup 6:00 PM) collects the user's `LOAD YES` lines.
