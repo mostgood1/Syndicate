@@ -6,6 +6,9 @@ Fanatics under at -125 or better. A game that is in the spot but fails only on F
 with under 9:00 left. Pure: given the box game, the Fanatics row and the time, no model, no network."""
 from __future__ import annotations
 
+import time
+from datetime import datetime
+
 LEAD_MIN = 20
 CLOSE_LEAD = 18
 LEFT_MIN_S, LEFT_MAX_S = 180.0, 360.0
@@ -20,6 +23,21 @@ PRICE_MIN = -125           # American price needed on the Fanatics under: -125 o
 RECORD_STRONG = "At Fanatics last season, with a lead of 30+ and this rule, the under won 76% of 59 games, +45% return at the prices then (range +22% to +64%). That sample is small and the lead split was found after the fact. Past results, not a promise."
 RECORD_WEAK = "At Fanatics last season, with a lead of 20 to 29 and this rule, the under won 53% of 97 games, about break-even (-1%, range -19% to +17%): not proven at Fanatics. Past results, not a promise."
 CHECK = "Check that your Fanatics screen shows the same line and price before you act."
+# Second line when Fanatics fails and another SPORTSBOOK fits the same rule (never Kalshi or Polymarket). The record is the pooled non-Fanatics group from
+# .syndicate/data_2026-12-29_w6_lead_split.txt section C (rule as shown, lines under 60 s old, any price, last season), not that one book's own record.
+ALT_BOOKS = ("betmgm", "betrivers", "bovada", "draftkings", "fanduel", "williamhill_us", "caesars")   # the books in that record (Caesars = williamhill_us)
+ALT_NAMES = {"betmgm": "BetMGM", "betrivers": "BetRivers", "bovada": "Bovada", "draftkings": "DraftKings", "fanduel": "FanDuel", "williamhill_us": "Caesars", "caesars": "Caesars"}
+ALT_RECORD_STRONG = "At the other sportsbooks pooled (not Fanatics) last season, with a lead of 30+ and this rule, the under won 73% of 190 games, +34% return at the prices then (range +21% to +46%)."
+ALT_RECORD_WEAK = "At the other sportsbooks pooled (not Fanatics) last season, with a lead of 20 to 29 and this rule, the under won 66% of 333 games, +22% return at the prices then (range +12% to +32%)."
+ALT_RECORD_NOTE = "That record is the whole group of books, at any price (about -111 on average), not this one book's own; the lead split was found after the fact. Past results, not a promise."
+ALT_OUTLIER_PTS = 3.0       # a book this far above every other book's total may be about to move
+# Stoppages (measured on 52,537 play-to-play gaps in the 3:00-7:00 window of last season's 20+ point second halves, .syndicate/data_2026-12-30_clock_stoppages.txt): the clock sits still more than
+# 20 s in 12% of gaps, 60 s in 4%, 180 s in 0.7%, 300 s in 0.2%; media timeouts run to about 4 minutes. So a still clock is a WARNING from 20 s and hides the flag only at 5 minutes.
+CLOCK_WARN_S = 20.0         # the clock has been still this long between our reads: keep the flag, say so, and ask for a look at the screen
+CLOCK_HIDE_S = 300.0        # still this long: not a normal stoppage (media timeouts end by about 4 minutes), most likely a stalled feed: no flag
+CLOCK_SCORE_HIDE_S = 120.0  # still this long AND the score changed this long after the clock froze (free throws come in the first seconds): the feed is moving but its clock is not
+SCORE_AFTER_S = 60.0
+BOX_STALE_S = 90.0          # no record of when the clock last moved (older box writer): a game record not refreshed for this long is hidden
 
 
 def _int(v, d=0):
@@ -29,11 +47,104 @@ def _int(v, d=0):
         return d
 
 
-def flag(g: dict, fan: dict | None, now: float | None = None) -> dict | None:
-    """None when the game is not near the spot. Else {"state": "qualifies"|"fails_fanatics"|"close", "title", "lines": [...]}.
-    `fan` is Fanatics' live full-game row {line, over, under, age_s} or None when Fanatics has no live total."""
+def _t(s):
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def clock_still(g: dict, now: float) -> tuple[bool, float | None]:
+    """(hide, still_s): how long the game clock has sat unchanged between our box writer's reads (`clock_moved_at`) and whether that hides the flag. Without that record
+    (older box writer), only a game record not refreshed for BOX_STALE_S hides it and still_s is None."""
+    moved = _t(g.get("clock_moved_at"))
+    if moved is None:
+        upd = _t(g.get("updated"))
+        return (upd is not None and now - upd >= BOX_STALE_S), None
+    still = max(0.0, now - moved)
+    scored = _t(g.get("score_moved_at"))
+    late_score = scored is not None and scored - moved >= SCORE_AFTER_S
+    return (still >= CLOCK_HIDE_S or (still >= CLOCK_SCORE_HIDE_S and late_score)), still
+
+
+def _still_line(still: float | None) -> str | None:
+    if still is None or still < CLOCK_WARN_S:
+        return None
+    t = f"{int(still)} seconds" if still < 90 else f"{int(still // 60)} min {int(still % 60)} s"
+    return f"The game clock has not moved for {t} (a stoppage or a slow feed): check your screen before you act."
+
+
+def _fresh(row: dict) -> str | None:
+    """None when the row's age passes the rule, else the reason (same test the Fanatics line gets)."""
+    age, seen = row.get("age_s"), row.get("seen_age_s")
+    if row.get("gone"):
+        return "not offering this total in our latest check"
+    if seen is not None:
+        moved = (age - seen) if age is not None else None
+        if seen >= CHECK_MAX_AGE_S or moved is None or moved >= LINE_MAX_AGE_S:
+            return "line too old"
+    elif age is None or age >= LINE_MAX_AGE_S:
+        return "line too old"
+    return None
+
+
+def alt_fit(g: dict, rows: list[dict] | None, fan: dict | None) -> dict | None:
+    """When Fanatics fails, the best OTHER sportsbook (from `rows`: {book, line, over, under, age_s, seen_age_s, gone}) that passes the same rule, or None.
+    Best = the highest total (the most room for the under), then the better under price. Only the books in the record are used."""
+    if not rows:
+        return None
+    pts = _int(g.get("home_pts")) + _int(g.get("away_pts"))
+    mins = float(g.get("clock_seconds") or 0) / 60.0
+    lead = abs(_int(g.get("home_pts")) - _int(g.get("away_pts")))
+    if mins <= 0:
+        return None
+    fits = []
+    for r in rows:
+        key = str(r.get("book") or "").lower().replace(" ", "_")
+        if key not in ALT_BOOKS or r.get("line") is None or r.get("under") is None:
+            continue
+        if _fresh(r) or (float(r["line"]) - pts) / mins < RATE_MIN or _int(r["under"]) < PRICE_MIN:
+            continue
+        fits.append((float(r["line"]), _int(r["under"]), key, r))
+    if not fits:
+        return None
+    line, under, key, r = max(fits, key=lambda x: (x[0], x[1]))
+    others = [float(x["line"]) for x in rows if x is not r and x.get("line") is not None and not _fresh(x)]
+    if fan and fan.get("line") is not None and not _fresh(fan):
+        others.append(float(fan["line"]))
+    name = ALT_NAMES.get(key, key.title())
+    gap = (line - pts) / mins
+    lines = [f"Fits at {name}: under {line:g} at {under:+d} ({gap:.1f} points a minute above the score; the rule needs {RATE_MIN:g}; last moved {int(r['age_s'])} s ago"
+             + (f", checked {int(r['seen_age_s'])} s ago" if r.get("seen_age_s") is not None else "") + ").",
+             ALT_RECORD_STRONG if lead >= STRONG_LEAD else ALT_RECORD_WEAK, ALT_RECORD_NOTE]
+    outlier = bool(others) and line - max(others) >= ALT_OUTLIER_PTS
+    if outlier:
+        lines.append(f"{name}'s total is {line - max(others):g} points above every other book's right now, so it may move soon. Check it before you act.")
+    lines.append(f"Check that your {name} screen shows the same line and price. Fanatics comes first for you; this is the second line. Display only: this never places a bet.")
+    return {"book": name, "line": line, "under": under, "outlier": outlier, "title": f"Fits at {name}: under {line:g} at {under:+d}", "lines": lines}
+
+
+def flag(g: dict, fan: dict | None, now: float | None = None, others: list[dict] | None = None) -> dict | None:
+    """None when the game is not near the spot. Else {"state": "qualifies"|"fails_fanatics"|"close", "title", "lines": [...]} (a fails_fanatics flag may carry "alt": the
+    second line for another sportsbook that fits). `fan` is Fanatics' live full-game row {line, over, under, age_s} or None when Fanatics has no live total;
+    `others` is the other sportsbooks' live full-game rows. A game clock that has sat still gets a warning line; the flag hides only for a long stall."""
+    now = time.time() if now is None else now
     if int(g.get("period") or 1) != 2 or g.get("state") not in (None, "in") or g.get("final"):
         return None
+    hide, still = clock_still(g, now)
+    if hide:
+        return None
+    out = _flag(g, fan, now, others)
+    wl = _still_line(still)
+    if out and wl:
+        out["still_s"] = int(still)
+        out["lines"] = out["lines"][:1] + [wl] + out["lines"][1:]
+        if out.get("alt"):
+            out["alt"]["lines"] = [wl] + out["alt"]["lines"]
+    return out
+
+
+def _flag(g: dict, fan: dict | None, now: float, others: list[dict] | None) -> dict | None:
     home, away = _int(g.get("home_pts")), _int(g.get("away_pts"))
     lead = abs(home - away)
     left = float(g.get("clock_seconds") or 0)
@@ -77,8 +188,12 @@ def flag(g: dict, fan: dict | None, now: float | None = None) -> dict | None:
             fails.append(f"Fanatics' under is {_int(under):+d}; the rule needs {PRICE_MIN} or better.")
     head = f"{leader} lead by {lead} with {int(left // 60)}:{int(left % 60):02d} left."
     if fails:
-        return {"state": "fails_fanatics", "title": "In the blowout-under spot, but not on Fanatics' line or price",
-                "lines": [head + " The game is in the spot, but:"] + fails + ["Not a bet call."]}
+        out = {"state": "fails_fanatics", "title": "In the blowout-under spot, but not on Fanatics' line or price",
+               "lines": [head + " The game is in the spot, but:"] + fails + ["Not a bet call."]}
+        alt = alt_fit(g, others, fan)
+        if alt:
+            out["alt"] = alt
+        return out
     strong = lead >= STRONG_LEAD
     return {"state": "qualifies" if strong else "weaker",
             "title": "Blowout-under spot: qualifies at Fanatics" if strong else "Blowout-under spot, weaker (lead 20 to 29): not proven",

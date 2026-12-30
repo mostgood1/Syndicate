@@ -1,0 +1,17 @@
+How long does the game clock sit still in the Ask blowout-flag window? (lane scenario-engine, 2026-12-30; display only)
+Source: ~/scout/timelines/timelines_2025-26.json (2,473 men's games, [wall time, clock seconds left, home pts, away pts] per play). Window: 3:00-7:00 left, lead 20+,
+combined points 80+ (second-half proxy). Not Fanatics-specific, no betting data. Wall time includes ESPN feed delay.
+
+A. Gap between consecutive plays, stopped time = wall gap - clock seconds used (52,537 gaps, 1,804 games):
+   percentile 50/75/90/95/98/99/99.5 = 3 / 12 / 23 / 37 / 144 / 167 / 190 s
+   share over 20 s 11.8%, over 60 s 4.1%, over 120 s 2.9%, over 180 s 0.66%, over 240 s 0.23%, over 300 s 0.21%
+B. Runs of the SAME clock value (a stoppage as the feed shows it), 10,581 runs:
+   score unchanged (6,665):   median 23 s, p90 165 s, p99 229 s; over 60 s 18.8%, over 180 s 6.8%, over 300 s 0.15%
+   score changed in run (3,916): median 63 s, p90 196 s, p99 262 s; over 60 s 54.6%, over 180 s 13.3%, over 300 s 0.38%
+C. Score changed more than 60 s after the clock froze (runs where the clock stayed still): 6.4% of runs (90 s: 5.8%). Free throws alone do not explain a late score change.
+Reading: a still clock for 20 s to 3 minutes is NORMAL (fouls, free throws, media timeouts), 3 to 5 minutes is a long media break (7-13% of runs), over 5 minutes is almost never normal (0.2-0.4%).
+Rule coded in syndicate/features/scenario/blowout.py: warn from 20 s ("clock has not moved for X: check your screen"), hide at 300 s, or at 120 s when the score changed 60+ s after the clock froze.
+A 3-minute hide would drop about 7-13% of ordinary stoppages where the flag is still good.
+D. Tonight's live box (read-only polls every 15 s for 5.5 min, 23 polls, 70-game slate): 2nd-half games sat still 195, 210, 210, 225 and 225 s mid-half (media timeouts, scores unchanged);
+   first-half games at 0:00 (halftime) 285 s. Nothing near 5 minutes in a live half. The stalled feeds named earlier (Bowling Green, Le Moyne, Central Connecticut) were not in the box at poll time.
+(load-tree on the first run hit the 60-minute job limit on a slow runner; re-pushed to run again.)

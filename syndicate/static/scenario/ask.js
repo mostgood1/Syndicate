@@ -286,13 +286,17 @@
   function cpFlag(fl, full) {
     if (!fl) return null;
     var d = el("div", "cp-flag cp-flag-" + fl.state); d.appendChild(el("div", "cp-flag-t", fl.title));
-    (full ? fl.lines : [fl.lines[0]]).forEach(function (t) { d.appendChild(el("p", null, t)); });
-    return d;
+    (full ? fl.lines : (fl.still_s ? fl.lines.slice(0, 2) : [fl.lines[0]])).forEach(function (t) { d.appendChild(el("p", null, t)); });
+    if (!fl.alt) return d;
+    var w = el("div", "cp-flagwrap"); w.appendChild(d);
+    var a = el("div", "cp-flag cp-flag-alt" + (fl.alt.outlier ? " cp-flag-outlier" : "")); a.appendChild(el("div", "cp-flag-t", fl.alt.title));
+    (full ? fl.alt.lines : [fl.alt.lines[0]].concat(fl.alt.outlier ? [fl.alt.lines[fl.alt.lines.length - 2]] : [])).forEach(function (t) { a.appendChild(el("p", null, t)); });
+    w.appendChild(a); return w;
   }
   function cpPaintList(box, r) {
     var live = r.games.filter(function (g) { return g.status === "live"; }), pre = r.games.filter(function (g) { return g.status !== "live"; });
     if (!live.length) box.appendChild(el("div", "cp-empty", "No men's college game is live right now." + (pre.length ? " Next tip: " + cpTip(pre[0]) + "." : "")));
-    live.sort(function (a, b) { var ra = a.flag ? CP_FLAG_RANK[a.flag.state] : 9, rb = b.flag ? CP_FLAG_RANK[b.flag.state] : 9; return ra - rb; });
+    live.sort(function (a, b) { var ra = a.flag ? CP_FLAG_RANK[a.flag.state] - (a.flag.alt ? 0.5 : 0) : 9, rb = b.flag ? CP_FLAG_RANK[b.flag.state] - (b.flag.alt ? 0.5 : 0) : 9; return ra - rb; });
     live.forEach(function (g) {
       var row = el("div", "cp-game");
       var b = cpBtn(g.away + " @ " + g.home, "cp-open", function () { CP.sel = g.id; CP.seg = "g"; CP.pv = null; cpLoadCard(); });

@@ -63,6 +63,19 @@ def _fan_row(books, now):
             "seen_age_s": _seen_age(f, now), "gone": bool(f.get("gone"))}
 
 
+def _other_rows(books, now):
+    """The other sportsbooks' live full-game rows with their ages (for the blowout flag's second line). Kalshi and Polymarket are not in this file's books; skipped by name anyway."""
+    out = []
+    for b in books or []:
+        n = str(b.get("book") or "").lower()
+        if "fanatic" in n or "kalshi" in n or "polymarket" in n or not b.get("live", True) or b.get("line") is None:
+            continue
+        at = _ts(b.get("at"))
+        out.append({"book": n, "line": b.get("line"), "over": b.get("over"), "under": b.get("under"), "age_s": round(now - at) if at is not None else None,
+                    "seen_age_s": _seen_age(b, now), "gone": bool(b.get("gone"))})
+    return out
+
+
 def _quote(row, is_fan, now, max_age):
     if not row:
         return None
@@ -94,7 +107,7 @@ def build(league: str, root, now: float | None = None) -> dict:
             continue
         books = (((lines.get("games") or {}).get(eid) or {}).get("g") or {}).get("books") or []
         row, is_fan = _pick([b for b in books if b.get("live", True)])
-        out.append({"id": eid, "flag": BO.flag(g, _fan_row(books, now), now), "status": "live", "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
+        out.append({"id": eid, "flag": BO.flag(g, _fan_row(books, now), now, _other_rows(books, now)), "status": "live", "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
                     "clock": clock_label(g, cfg["periods"]), "quote": _quote(row, is_fan, now, LINE_MAX_AGE_S),
                     "turn": f"{g.get('away')} {g.get('home')} what is the total"})
     out.sort(key=lambda r: r["clock"])
@@ -198,4 +211,4 @@ def card(league: str, root, eid: str, now: float | None = None) -> dict:
     return {"available": True, "league": league, "id": str(eid), "away": g.get("away"), "home": g.get("home"), "away_pts": g.get("away_pts"), "home_pts": g.get("home_pts"),
             "points": int(g.get("home_pts") or 0) + int(g.get("away_pts") or 0), "clock": clock_label(g, cfg["periods"]), "final": done, "segments": segs,
             "names": f"{g.get('away')} {g.get('home')}", "updated": box.get("updated"),
-            "flag": None if done else BO.flag(g, _fan_row((((lines.get("games") or {}).get(str(eid)) or {}).get("g") or {}).get("books"), now), now)}
+            "flag": None if done else BO.flag(g, _fan_row(_gb := (((lines.get("games") or {}).get(str(eid)) or {}).get("g") or {}).get("books"), now), now, _other_rows(_gb, now))}
