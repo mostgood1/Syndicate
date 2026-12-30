@@ -494,7 +494,7 @@
   }
   var BD_LABEL = { ml: "Moneyline", spread: "Spread", total: "Total" };
   function bdLines(parent, g) {
-    if (!g.has_lines) { parent.appendChild(el("div", "cp-sub", "No lines saved for this game yet.")); return; }
+    if (!g.has_lines) { parent.appendChild(el("div", "cp-sub", CP.league === "nba" && g.status === "pre" ? "No lines saved yet: NBA lines post overnight." : "No lines saved for this game yet.")); return; }
     ["ml", "spread", "total"].forEach(function (k) {
       var v = g.lines[k], t = bdText(g, k, v);
       parent.appendChild(el("div", "cp-sub", t ? BD_LABEL[k] + " - " + t : BD_LABEL[k] + " - no Fanatics line saved"));
