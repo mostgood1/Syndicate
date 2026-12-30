@@ -4,7 +4,6 @@ South Dakota Coyotes 36 at Iowa Hawkeyes 63, 2H 5:46, lead 27, | need 24.2 | fan
 Pacific Tigers 35 at Utah State Aggies 63, 2H 5:27, lead 28, t | need 22.9 | fanatics [('fanatics', 122.5, -135, 77)] | other [('kalshi', 132.5, -669, 18, 6.3), ('caesars', 123.5, -115, 104, 4.7), ('fanduel', 122.5, -130, 78, 4.5)]
 
 Replay (lane scenario-engine, 2026-12-30): the 29 trigger rows in ~/basketball_lookups/blowout_triggers.jsonl (forward watcher, 12-29 evening) fed through blowout.flag + blowout_alerts.alert_for
-using each row's own score, clock, book lines, prices and ages (age = book age, seen = captured age). 24 of 29 would alert (8 qualify/weaker at Fanatics, 16 second-book only); 5 would not.
-The lines above are the 4 listed non-firing triggers that carry full data (a 5th had no book rows left to test). Why each differs: pace 4.1 or 4.2 rounds to under the 4.2 line in our seconds-based
+using each row's own score, clock, book lines, prices and ages (age = book age, seen = captured age). 25 of 29 would alert (8 qualify/weaker at Fanatics, 17 second-book only); 4 would not (the 4 lines above). Why they differ: pace 4.1 or 4.2 rounds to under the 4.2 line in our seconds-based
 clock; a second book at -130 or worse than the -125 price rule; a book line 71-104 s old; Polymarket/Kalshi are not sportsbooks; Bovada/Caesars under 4.2. The watcher sees more books
 (Pinnacle etc.) and fires on its own first-poll semantics; this replay uses no clock-stall information (not in the trigger rows). It is NOT a real-time replay of 12-29's feeds.
